@@ -1034,7 +1034,7 @@ class OC {
 			// NOTE: This will be replaced to use OCP
 			$userSession = Server::get(\OC\User\Session::class);
 			$userSession->listen('\OC\User', 'postLogin', function ($loggedInUser, $loginName, $password, bool $isTokenLogin) use ($userSession) {
-				if (!defined('PHPUNIT_RUN') && $userSession->isLoggedIn()) {
+				if (!self::$CLI && !defined('PHPUNIT_RUN') && $userSession->isLoggedIn()) {
 					// A token login does not prove knowledge of the password
 					if (!$isTokenLogin) {
 						// reset brute force delay for this IP address and username
