@@ -70,5 +70,10 @@ return [
 			'url' => '/api/v1/routes/routesphp/{app}',
 			'verb' => 'GET',
 		],
+		[
+			'name' => 'MailVerificationTest',
+			'url' => '/api/v1/mailverification',
+			'verb' => 'POST',
+		],
 	],
 ];
