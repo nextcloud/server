@@ -12,6 +12,7 @@ use OCA\User_LDAP\Configuration;
 use OCA\User_LDAP\Helper;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
+use OCP\IAppConfig;
 use OCP\IL10N;
 use OCP\Server;
 use OCP\Settings\IDelegatedSettings;
@@ -23,6 +24,7 @@ class Admin implements IDelegatedSettings {
 		private IL10N $l,
 		private ITemplateManager $templateManager,
 		private IInitialState $initialState,
+		private IAppConfig $appConfig,
 	) {
 	}
 
@@ -62,6 +64,7 @@ class Admin implements IDelegatedSettings {
 
 		$this->initialState->provideInitialState('ldapConfigs', $ldapConfigs);
 		$this->initialState->provideInitialState('ldapModuleInstalled', function_exists('ldap_connect'));
+		$this->initialState->provideInitialState('markRemnantsAsDisabled', $this->appConfig->getValueBool('user_ldap', 'backend_mark_remnants_as_disabled'));
 
 		Util::addStyle(Application::APP_ID, 'settings-admin');
 		Util::addScript(Application::APP_ID, 'settings-admin');
@@ -92,6 +95,9 @@ class Admin implements IDelegatedSettings {
 
 	#[\Override]
 	public function getAuthorizedAppConfig(): array {
-		return []; // Custom controller
+		// LDAP configurations are stored through a custom controller
+		return [
+			'user_ldap' => ['backend_mark_remnants_as_disabled'],
+		];
 	}
 }

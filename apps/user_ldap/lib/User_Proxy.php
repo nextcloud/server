@@ -11,6 +11,7 @@ namespace OCA\User_LDAP;
 use OCA\User_LDAP\User\DeletedUsersIndex;
 use OCA\User_LDAP\User\OfflineUser;
 use OCA\User_LDAP\User\User;
+use OCP\IAppConfig;
 use OCP\IUserBackend;
 use OCP\LDAP\Exceptions\MultipleUsersReturnedException;
 use OCP\Notification\IManager as INotificationManager;
@@ -45,6 +46,7 @@ class User_Proxy extends Proxy implements
 		private readonly UserPluginManager $userPluginManager,
 		private readonly LoggerInterface $logger,
 		private readonly DeletedUsersIndex $deletedUsersIndex,
+		private readonly IAppConfig $appConfig,
 	) {
 		parent::__construct($helper, $ldap, $accessFactory);
 	}
@@ -428,7 +430,10 @@ class User_Proxy extends Proxy implements
 
 	#[\Override]
 	public function isUserEnabled(string $uid, callable $queryDatabaseValue): bool {
-		return $this->handleRequest($uid, 'isUserEnabled', [$uid, $queryDatabaseValue]);
+		if ($this->treatRemnantsAsDisabled() && $this->deletedUsersIndex->isUserMarked($uid)) {
+			return false;
+		}
+		return $queryDatabaseValue();
 	}
 
 	#[\Override]
@@ -438,7 +443,7 @@ class User_Proxy extends Proxy implements
 
 	#[\Override]
 	public function getDisabledUserList(?int $limit = null, int $offset = 0, string $search = ''): array {
-		if ((int)$this->getAccess(array_key_first($this->backends) ?? '')->connection->markRemnantsAsDisabled !== 1) {
+		if (!$this->treatRemnantsAsDisabled()) {
 			return [];
 		}
 		$disabledUsers = $this->deletedUsersIndex->getUsers();
@@ -480,5 +485,9 @@ class User_Proxy extends Proxy implements
 			$user = $fetchUser; // may be null
 		}
 		return $user;
+	}
+
+	protected function treatRemnantsAsDisabled(): bool {
+		return $this->appConfig->getValueBool('user_ldap', 'backend_mark_remnants_as_disabled');
 	}
 }
