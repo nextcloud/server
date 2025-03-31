@@ -12,7 +12,10 @@ namespace OC\Core\Command\Background;
 use OC\BackgroundJob\JobClassesRegistry;
 use OC\BackgroundJob\JobRuns;
 use OC\Core\Command\InterruptedException;
+use OCP\BackgroundJob\Events\BeforeJobExecutedEvent;
+use OCP\BackgroundJob\Events\JobExecutedEvent;
 use OCP\BackgroundJob\IJobList;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\ISetupManager;
 use OCP\ITempManager;
 use Psr\Log\LoggerInterface;
@@ -29,6 +32,7 @@ class JobWorker extends JobBase {
 		private ISetupManager $setupManager,
 		private readonly JobRuns $jobRuns,
 		private readonly JobClassesRegistry $jobClassesRegistry,
+		private readonly IEventDispatcher $eventDispatcher,
 	) {
 		parent::__construct($jobList, $logger);
 	}
@@ -136,6 +140,7 @@ class JobWorker extends JobBase {
 				$this->printJobInfo($job->getId(), $job, $output);
 			}
 
+			$this->eventDispatcher->dispatchTyped(new BeforeJobExecutedEvent($job));
 			memory_reset_peak_usage();
 			$jobClassId = $this->jobClassesRegistry->getId($jobClassName);
 			$jobRunId = $this->jobRuns->started($jobClassId);
@@ -147,6 +152,7 @@ class JobWorker extends JobBase {
 			// The error will only be visible in server logs.
 			// It should be a temporary state until a proper job runner is implemented.
 			$this->jobRuns->finished($jobRunId, (int)($timeSpent * 1000), (int)($jobMemoryPeak / 1024));
+			$this->eventDispatcher->dispatchTyped(new JobExecutedEvent($job));
 
 			$output->writeln('Job ' . $job->getId() . ' has finished', OutputInterface::VERBOSITY_VERBOSE);
 
