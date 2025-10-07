@@ -24,7 +24,7 @@ use OCP\User\Exceptions\UserNotFoundException;
 #[Consumable(since: '8.0.0')]
 interface IRootFolder extends Folder {
 	/**
-	 * Returns a view to user's files folder
+	 * Returns a view to user's files folder.
 	 *
 	 * @param string $userId user ID
 	 * @throws UserNotFoundException
@@ -36,7 +36,7 @@ interface IRootFolder extends Folder {
 	public function getUserFolder(string $userId): IUserFolder;
 
 	/**
-	 * Get a file or folder by fileid, inside a parent path
+	 * Get a file or folder by fileId, inside a parent path.
 	 *
 	 * @param int $id
 	 * @param string $path
@@ -44,10 +44,10 @@ interface IRootFolder extends Folder {
 	 *
 	 * @since 24.0.0
 	 */
-	public function getByIdInPath(int $id, string $path);
+	public function getByIdInPath(int $id, string $path): array;
 
 	/**
-	 * get a file or folder inside the folder by its internal id
+	 * Get a file or folder inside the folder by its internal id.
 	 *
 	 * Unlike getByIdInPath, this method only returns a single node even if the user has
 	 * access to the file with the requested id multiple times.
@@ -58,8 +58,6 @@ interface IRootFolder extends Folder {
 	 * Apps that require accurate information about the users access to the file should use getByIdInPath
 	 * instead of pick the correct node out of the result.
 	 *
-	 * @param int $id
-	 * @return Node|null
 	 * @since 29.0.0
 	 */
 	public function getFirstNodeByIdInPath(int $id, string $path): ?Node;
@@ -72,7 +70,7 @@ interface IRootFolder extends Folder {
 	public function getMountsIn(string $mountPoint): array;
 
 	/**
-	 * Create a `Node` for a file or folder from the cache entry and mountpoint
+	 * Create a `Node` for a file or folder from the cache entry and mountpoint.
 	 *
 	 * @param ICacheEntry $cacheEntry
 	 * @param IMountPoint $mountPoint

@@ -11,7 +11,6 @@ namespace OC\Files\Node;
 use OC\Files\FileInfo;
 use OC\Files\Mount\Manager;
 use OC\Files\Mount\MountPoint;
-use OC\Files\Storage\Storage;
 use OC\Files\Utils\PathHelper;
 use OC\Files\View;
 use OC\Hooks\Emitter;
@@ -33,6 +32,7 @@ use OCP\Files\Mount\IMountPoint;
 use OCP\Files\Node as INode;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
+use OCP\Files\Storage\IStorage;
 use OCP\IAppConfig;
 use OCP\ICache;
 use OCP\ICacheFactory;
@@ -120,16 +120,11 @@ class Root extends Folder implements IRootFolder, Emitter {
 	 * @param string $method
 	 * @param Node[] $arguments
 	 */
-	public function emit($scope, $method, $arguments = []) {
+	public function emit(string $scope, string $method, array $arguments = []) {
 		$this->emitter->emit($scope, $method, $arguments);
 	}
 
-	/**
-	 * @param Storage $storage
-	 * @param string $mountPoint
-	 * @param array $arguments
-	 */
-	public function mount($storage, $mountPoint, $arguments = []) {
+	public function mount(IStorage $storage, string $mountPoint, array $arguments = []) {
 		$mount = new MountPoint($storage, $mountPoint, $arguments);
 		$this->mountManager->addMount($mount);
 	}
@@ -145,7 +140,7 @@ class Root extends Folder implements IRootFolder, Emitter {
 	}
 
 	#[\Override]
-	public function get($path) {
+	public function get(string $path): INode {
 		$path = $this->normalizePath($path);
 		if ($this->isValidPath($path)) {
 			$fullPath = $this->getFullPath($path);
@@ -162,158 +157,98 @@ class Root extends Folder implements IRootFolder, Emitter {
 
 	//most operations can't be done on the root
 
-	/**
-	 * @param string $targetPath
-	 * @return Node
-	 * @throws \OCP\Files\NotPermittedException
-	 */
-	public function rename($targetPath) {
+	#[\Override]
+	public function move(string $targetPath): INode {
 		throw new NotPermittedException();
 	}
 
 	#[\Override]
-	public function delete() {
+	public function delete(): void {
 		throw new NotPermittedException();
 	}
 
-	/**
-	 * @param string $targetPath
-	 * @return Node
-	 * @throws \OCP\Files\NotPermittedException
-	 */
 	#[\Override]
-	public function copy($targetPath) {
+	public function copy(string $targetPath): INode {
 		throw new NotPermittedException();
 	}
 
-	/**
-	 * @param int $mtime
-	 * @throws \OCP\Files\NotPermittedException
-	 */
 	#[\Override]
-	public function touch($mtime = null) {
+	public function touch(?int $mtime = null): void {
 		throw new NotPermittedException();
 	}
 
-	/**
-	 * @return Storage
-	 * @throws \OCP\Files\NotFoundException
-	 */
 	#[\Override]
-	public function getStorage() {
+	public function getStorage(): IStorage {
 		throw new NotFoundException();
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
-	public function getPath() {
+	public function getPath(): string {
 		return '/';
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
-	public function getInternalPath() {
+	public function getInternalPath(): string {
 		return '';
 	}
 
-	/**
-	 * @return int
-	 */
 	#[\Override]
-	public function getId() {
+	public function getId(): int {
 		return 0;
 	}
 
-	/**
-	 * @return array
-	 */
 	#[\Override]
-	public function stat() {
+	public function stat(): array {
 		return [];
 	}
 
-	/**
-	 * @return int
-	 */
 	#[\Override]
-	public function getMTime() {
+	public function getMTime(): int {
 		return 0;
 	}
 
-	/**
-	 * @param bool $includeMounts
-	 * @return int|float
-	 */
 	#[\Override]
-	public function getSize($includeMounts = true): int|float {
+	public function getSize(bool $includeMounts = true): int|float {
 		return 0;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
-	public function getEtag() {
+	public function getEtag(): string {
 		return '';
 	}
 
-	/**
-	 * @return int
-	 */
 	#[\Override]
-	public function getPermissions() {
+	public function getPermissions(): int {
 		return Constants::PERMISSION_CREATE;
 	}
 
-	/**
-	 * @return bool
-	 */
 	#[\Override]
-	public function isReadable() {
+	public function isReadable(): bool {
 		return false;
 	}
 
-	/**
-	 * @return bool
-	 */
 	#[\Override]
-	public function isUpdateable() {
+	public function isUpdateable(): bool {
 		return false;
 	}
 
-	/**
-	 * @return bool
-	 */
 	#[\Override]
-	public function isDeletable() {
+	public function isDeletable(): bool {
 		return false;
 	}
 
-	/**
-	 * @return bool
-	 */
 	#[\Override]
-	public function isShareable() {
+	public function isShareable(): bool {
 		return false;
 	}
 
-	/**
-	 * @throws \OCP\Files\NotFoundException
-	 */
 	#[\Override]
-	public function getParent(): INode|IRootFolder {
+	public function getParent(): \OCP\Files\Folder|IRootFolder {
 		throw new NotFoundException();
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
-	public function getName() {
+	public function getName(): string {
 		return '';
 	}
 
@@ -362,7 +297,7 @@ class Root extends Folder implements IRootFolder, Emitter {
 		return $this->userFolderCache->get($userId);
 	}
 
-	public function getUserMountCache() {
+	public function getUserMountCache(): IUserMountCache {
 		return $this->userMountCache;
 	}
 
@@ -379,7 +314,7 @@ class Root extends Folder implements IRootFolder, Emitter {
 					$node = $this->get($cachedPath);
 					// by validating that the cached path still has the requested fileid we can work around the need to invalidate the cached path
 					// if the cached path is invalid or a different file now we fall back to the uncached logic
-					if ($node && $node->getId() === $id) {
+					if ($node->getId() === $id) {
 						return $node;
 					}
 				} catch (NotFoundException|NotPermittedException) {
