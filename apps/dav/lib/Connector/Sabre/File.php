@@ -382,7 +382,7 @@ class File extends Node implements IFile {
 		$checksumHeader = $this->request->getHeader('oc-checksum');
 		if ($checksumHeader) {
 			$fileInfoUpdate['checksum'] = trim($checksumHeader);
-		} elseif ($this->getChecksum() !== null && $this->getChecksum() !== '') {
+		} elseif ($this->getChecksum() !== '') {
 			$fileInfoUpdate['checksum'] = '';
 		}
 
@@ -634,10 +634,8 @@ class File extends Node implements IFile {
 
 	/**
 	 * Get the checksum for this file
-	 *
-	 * @return string|null
 	 */
-	public function getChecksum() {
+	public function getChecksum(): string {
 		return $this->info->getChecksum();
 	}
 
