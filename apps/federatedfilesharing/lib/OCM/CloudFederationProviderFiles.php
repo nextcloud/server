@@ -359,7 +359,7 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 		$user = $this->getCorrectUser($share);
 
 		try {
-			$fileId = $share->getNode()->getId();
+			$fileId = $share->getNode()->getId() ?? -1;
 			[$file, $link] = $this->getFile($user, $fileId);
 		} catch (\Exception) {
 			throw new ShareNotFound();
@@ -434,7 +434,7 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 		$user = $this->getCorrectUser($share);
 
 		try {
-			$fileId = $share->getNode()->getId();
+			$fileId = $share->getNode()->getId() ?? -1;
 			[$file, $link] = $this->getFile($user, $fileId);
 		} catch (\Exception) {
 			throw new ShareNotFound();

@@ -52,23 +52,9 @@ class SimpleFile implements ISimpleFile {
 		return $this->file->getMTime();
 	}
 
-	/**
-	 * Get the content
-	 *
-	 * @throws GenericFileException
-	 * @throws LockedException
-	 * @throws NotFoundException
-	 * @throws NotPermittedException
-	 */
 	#[\Override]
 	public function getContent(): string {
-		try {
-			$result = $this->file->getContent();
-		} catch (GenericFileException) {
-			$this->checkFile();
-		}
-
-		return $result;
+		return $this->file->getContent();
 	}
 
 	/**
@@ -168,6 +154,6 @@ class SimpleFile implements ISimpleFile {
 	}
 
 	public function getId(): int {
-		return $this->file->getId();
+		return $this->file->getId() ?? -1;
 	}
 }

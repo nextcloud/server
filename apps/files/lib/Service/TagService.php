@@ -59,6 +59,9 @@ class TagService {
 		$tags = array_unique(array_filter($tags, static fn (string $tag): bool => $tag === ITags::TAG_FAVORITE));
 
 		$fileId = $this->homeFolder->get($path)->getId();
+		if ($fileId === null) {
+			return [];
+		}
 
 		$currentTags = $this->tagger->getTagsForObjects([$fileId]);
 
