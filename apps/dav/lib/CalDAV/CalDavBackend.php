@@ -3552,7 +3552,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 					}
 				}
 			}
-			// convert dates to timestamp and prevent negative values
+			// convert dates to timestamp
 			$firstOccurence = $startDate ? $startDate->getTimestamp() : 0;
 			$lastOccurence = $endDate ? $endDate->getTimestamp() : 0;
 			// Cover the floating range in every time zone, from UTC+14 to UTC-12
@@ -3562,8 +3562,8 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 					$lastOccurence += self::FLOATING_TIME_MAX_OFFSET_BEHIND;
 				}
 			}
-			$data['firstOccurence'] = $startDate ? max(0, $firstOccurence) : 0;
-			$data['lastOccurence'] = $endDate ? max(0, $lastOccurence) : 0;
+			$data['firstOccurence'] = $startDate ? $firstOccurence : 0;
+			$data['lastOccurence'] = $endDate ? $lastOccurence : 0;
 
 			return $data;
 		};
