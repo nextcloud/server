@@ -20,6 +20,7 @@ use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
 use OCP\HintException;
+use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IL10N;
@@ -27,8 +28,14 @@ use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Mail\EMailDetails;
+use OCP\Mail\IEMailTemplate;
 use OCP\Mail\IEmailValidator;
 use OCP\Mail\IMailer;
+use OCP\Mail\Provider\Address;
+use OCP\Mail\Provider\Exception\SendException;
+use OCP\Mail\Provider\IManager as IMailManager;
+use OCP\Mail\Provider\IMessageSend;
+use OCP\Mail\Provider\IService;
 use OCP\Security\Events\GenerateSecurePasswordEvent;
 use OCP\Security\IHasher;
 use OCP\Security\ISecureRandom;
@@ -61,6 +68,7 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 	}
 
 	public function __construct(
+		private IAppConfig $appConfig,
 		private IConfig $config,
 		private IDBConnection $dbConnection,
 		private ISecureRandom $secureRandom,
@@ -68,7 +76,8 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 		private IRootFolder $rootFolder,
 		private IL10N $l,
 		private LoggerInterface $logger,
-		private IMailer $mailer,
+		private IMailer $systemMailer,
+		private IMailManager $mailManager,
 		private IURLGenerator $urlGenerator,
 		private IManager $activityManager,
 		private SettingsManager $settingsManager,
@@ -358,9 +367,8 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 		if ($initiatorUser instanceof IUser && $this->settingsManager->replyToInitiator()) {
 			$initiatorEmail = $initiatorUser->getEMailAddress();
 		}
-		$message = $this->mailer->createMessage();
 
-		$emailTemplate = $this->mailer->createEMailTemplate('sharebymail.RecipientNotification', [
+		$emailTemplate = $this->systemMailer->createEMailTemplate('sharebymail.RecipientNotification', [
 			'filename' => $filename,
 			'link' => $link,
 			'initiator' => $initiatorDisplayName,
@@ -394,39 +402,27 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 			$link
 		);
 
-		// If multiple recipients are given, we send the mail to all of them
-		if (count($emails) > 1) {
-			// We do not want to expose the email addresses of the other recipients
-			$message->setBcc($emails);
-		} else {
-			$message->setTo($emails);
-		}
-
-		// The "From" contains the sharers name
-		$instanceName = $this->defaults->getName();
-		$senderName = $instanceName;
-		if ($this->settingsManager->replyToInitiator()) {
-			$senderName = $this->l->t(
-				'%1$s via %2$s',
-				[
-					$initiatorDisplayName,
-					$instanceName
-				]
-			);
-		}
-		$message->setFrom([Util::getDefaultEmailAddress($instanceName) => $senderName]);
-
-		// The "Reply-To" is set to the sharer if an mail address is configured
-		if ($initiatorEmail !== null) {
-			$message->setReplyTo([$initiatorEmail => $initiatorDisplayName]);
-		}
 		$emailTemplate->addFooter();
 
-		$message->useTemplate($emailTemplate);
-		$failedRecipients = $this->mailer->send($message);
-		if (!empty($failedRecipients)) {
-			$this->logger->error('Share notification mail could not be sent to: ' . implode(', ', $failedRecipients));
-			return;
+		$mailService = $this->findUserMailService($initiatorUser, $initiatorEmail);
+		if ($mailService !== null) {
+			foreach ($emails as $email) {
+				try {
+					$this->sendViaUserMailService($mailService, new Address($initiatorEmail, $initiatorDisplayName), $email, $emailTemplate);
+				} catch (SendException $e) {
+					// The provider may have queued the message already, so keep the share the
+					// link points to and do not send the message again with the system mailer
+					$this->logger->error('Share notification mail could not be sent to: ' . $email, [
+						'app' => 'sharebymail',
+						'exception' => $e,
+					]);
+				}
+			}
+		} else {
+			$failedRecipients = $this->sendViaSystemMailer($emails, $initiatorDisplayName, $initiatorEmail, $emailTemplate);
+			if (!empty($failedRecipients)) {
+				$this->logger->error('Share notification mail could not be sent to: ' . implode(', ', $failedRecipients));
+			}
 		}
 	}
 
@@ -457,9 +453,7 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 		$plainBodyPart = $this->l->t('%1$s shared %2$s with you. You should have already received a separate mail with a link to access it.', [$initiatorDisplayName, $filename]);
 		$htmlBodyPart = $this->l->t('%1$s shared %2$s with you. You should have already received a separate mail with a link to access it.', [$initiatorDisplayName, $filename]);
 
-		$message = $this->mailer->createMessage();
-
-		$emailTemplate = $this->mailer->createEMailTemplate('sharebymail.RecipientPasswordNotification', [
+		$emailTemplate = $this->systemMailer->createEMailTemplate('sharebymail.RecipientPasswordNotification', [
 			'filename' => $filename,
 			'password' => $password,
 			'initiator' => $initiatorDisplayName,
@@ -482,44 +476,17 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 			$emailTemplate->addBodyText($this->l->t('This password will expire at %s', [$expirationTime->format('r')]));
 		}
 
-		// If multiple recipients are given, we send the mail to all of them
-		if (count($emails) > 1) {
-			// We do not want to expose the email addresses of the other recipients
-			$message->setBcc($emails);
-		} else {
-			$message->setTo($emails);
-		}
+		// The sharer's address is only exposed when replies go to them
+		$replyToEmail = $this->settingsManager->replyToInitiator() ? $initiatorEmailAddress : null;
 
-		// The "From" contains the sharers name
-		$instanceName = $this->defaults->getName();
-		$senderName = $instanceName;
-		if ($this->settingsManager->replyToInitiator()) {
-			$senderName = $this->l->t(
-				'%1$s via %2$s',
-				[
-					$initiatorDisplayName,
-					$instanceName
-				]
-			);
-		}
-		$message->setFrom([Util::getDefaultEmailAddress($instanceName) => $senderName]);
-
-		// The "Reply-To" is set to the sharer if an mail address is configured
-		// also the default footer contains a "Do not reply" which needs to be adjusted.
-		if ($initiatorUser && $this->settingsManager->replyToInitiator()) {
-			$initiatorEmail = $initiatorUser->getEMailAddress();
-			if ($initiatorEmail !== null) {
-				$message->setReplyTo([$initiatorEmail => $initiatorDisplayName]);
-				$emailTemplate->addFooter($instanceName . ($this->defaults->getSlogan() !== '' ? ' - ' . $this->defaults->getSlogan() : ''));
-			} else {
-				$emailTemplate->addFooter();
-			}
+		// The default footer contains a "Do not reply" which needs to be adjusted
+		if ($replyToEmail !== null) {
+			$emailTemplate->addFooter($this->defaults->getName() . ($this->defaults->getSlogan() !== '' ? ' - ' . $this->defaults->getSlogan() : ''));
 		} else {
 			$emailTemplate->addFooter();
 		}
 
-		$message->useTemplate($emailTemplate);
-		$failedRecipients = $this->mailer->send($message);
+		$failedRecipients = $this->sendViaSystemMailer($emails, $initiatorDisplayName, $replyToEmail, $emailTemplate);
 		if (!empty($failedRecipients)) {
 			$this->logger->error('Share password mail could not be sent to: ' . implode(', ', $failedRecipients));
 			return false;
@@ -538,18 +505,20 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 
 		$initiatorUser = $this->userManager->get($initiator);
 		$initiatorDisplayName = ($initiatorUser instanceof IUser) ? $initiatorUser->getDisplayName() : $initiator;
-		$initiatorEmailAddress = ($initiatorUser instanceof IUser) ? $initiatorUser->getEMailAddress() : null;
+		// The sharer's address is only exposed when replies go to them
+		$initiatorEmail = null;
+		if ($initiatorUser instanceof IUser && $this->settingsManager->replyToInitiator()) {
+			$initiatorEmail = $initiatorUser->getEMailAddress();
+		}
 
 		$heading = $this->l->t('%1$s shared %2$s with you', [$initiatorDisplayName, $filename]);
 
-		$message = $this->mailer->createMessage();
-
-		$emailTemplate = $this->mailer->createEMailTemplate('shareByMail.sendNote');
+		$emailTemplate = $this->systemMailer->createEMailTemplate('shareByMail.sendNote');
 		$emailTemplate->setLanguage($this->l->getLanguageCode());
 
 		$emailTemplate->setSubject($this->l->t('%s added a note to a file shared with you', [$initiatorDisplayName]));
 		$emailTemplate->addHeader();
-		$emailTemplate->addBodySender($initiatorDisplayName, $this->settingsManager->replyToInitiator() ? ($initiatorEmailAddress ?? '') : '');
+		$emailTemplate->addBodySender($initiatorDisplayName, $initiatorEmail ?? '');
 		$emailTemplate->addHeading($heading, $heading);
 		$emailTemplate->addBodyNote($note, $this->l->t('Note'));
 
@@ -559,28 +528,23 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 			$this->l->t('Open shared item'),
 			$link
 		);
-
-		// The "From" contains the sharers name
-		$instanceName = $this->defaults->getName();
-		$senderName = $instanceName;
-		if ($this->settingsManager->replyToInitiator()) {
-			$senderName = $this->l->t(
-				'%1$s via %2$s',
-				[
-					$initiatorDisplayName,
-					$instanceName
-				]
-			);
-		}
-		$message->setFrom([Util::getDefaultEmailAddress($instanceName) => $senderName]);
-		if ($this->settingsManager->replyToInitiator() && $initiatorEmailAddress !== null) {
-			$message->setReplyTo([$initiatorEmailAddress => $initiatorDisplayName]);
-		}
 		$emailTemplate->addFooter();
 
-		$message->setTo([$recipient]);
-		$message->useTemplate($emailTemplate);
-		$this->mailer->send($message);
+		$mailService = $this->findUserMailService($initiatorUser, $initiatorEmail);
+		if ($mailService !== null) {
+			try {
+				$this->sendViaUserMailService($mailService, new Address($initiatorEmail, $initiatorDisplayName), $recipient, $emailTemplate);
+			} catch (SendException $e) {
+				// The share is already updated at this point, so only log the failure like the system mailer does
+				$this->logger->error('Share note mail could not be sent via the mail account of the initiator', [
+					'app' => 'sharebymail',
+					'exception' => $e,
+				]);
+			}
+			return;
+		}
+
+		$this->sendViaSystemMailer([$recipient], $initiatorDisplayName, $initiatorEmail, $emailTemplate);
 	}
 
 	/**
@@ -604,8 +568,8 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 
 		$bodyPart = $this->l->t('You just shared %1$s with %2$s. The share was already sent to the recipient. Due to the security policies defined by the administrator of %3$s each share needs to be protected by password and it is not allowed to send the password directly to the recipient. Therefore you need to forward the password manually to the recipient.', [$filename, $shareWith, $this->defaults->getName()]);
 
-		$message = $this->mailer->createMessage();
-		$emailTemplate = $this->mailer->createEMailTemplate('sharebymail.OwnerPasswordNotification', [
+		$message = $this->systemMailer->createMessage();
+		$emailTemplate = $this->systemMailer->createEMailTemplate('sharebymail.OwnerPasswordNotification', [
 			'filename' => $filename,
 			'password' => $password,
 			'initiator' => $initiatorDisplayName,
@@ -643,7 +607,7 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 		$message->setFrom([Util::getDefaultEmailAddress($instanceName) => $senderName]);
 		$message->setTo([$initiatorEMailAddress => $initiatorDisplayName]);
 		$message->useTemplate($emailTemplate);
-		$this->mailer->send($message);
+		$this->systemMailer->send($message);
 
 		$this->createPasswordSendActivity($share, $shareWith, true);
 
@@ -1309,5 +1273,79 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 			return $emails;
 		}
 		return [$share->getSharedWith()];
+	}
+
+	/**
+	 * Find the initiator's own mail account
+	 *
+	 * @param ?string $initiatorEmail null if the initiator has no address or it must not be exposed
+	 * @return (IService&IMessageSend)|null null if the system mailer has to be used
+	 */
+	private function findUserMailService(?IUser $initiatorUser, ?string $initiatorEmail): (IService&IMessageSend)|null {
+		if ($initiatorUser === null || $initiatorEmail === null) {
+			return null;
+		}
+		if (!$this->settingsManager->sendFromInitiator()) {
+			return null;
+		}
+		if (!$this->appConfig->getValueBool('core', 'mail_providers_enabled', true)) {
+			return null;
+		}
+
+		$mailService = $this->mailManager->findServiceByAddress($initiatorUser->getUID(), $initiatorEmail);
+		if ($mailService instanceof IMessageSend) {
+			return $mailService;
+		}
+		return null;
+	}
+
+	/**
+	 * @throws SendException
+	 */
+	private function sendViaUserMailService(IService&IMessageSend $mailService, Address $from, string $recipient, IEMailTemplate $emailTemplate): void {
+		$message = $mailService->initiateMessage();
+		$message->setFrom($from);
+		$message->setTo(new Address($recipient));
+		$message->setSubject($emailTemplate->renderSubject());
+		$message->setBodyPlain($emailTemplate->renderText());
+		$message->setBodyHtml($emailTemplate->renderHtml());
+		$mailService->sendMessage($message);
+	}
+
+	/**
+	 * @param string[] $recipients
+	 * @param ?string $initiatorEmail null if the initiator has no address or it must not be exposed
+	 * @return string[] recipients the mail could not be sent to
+	 */
+	private function sendViaSystemMailer(array $recipients, string $initiatorDisplayName, ?string $initiatorEmail, IEMailTemplate $emailTemplate): array {
+		$message = $this->systemMailer->createMessage();
+
+		if (count($recipients) > 1) {
+			// We do not want to expose the email addresses of the other recipients
+			$message->setBcc($recipients);
+		} else {
+			$message->setTo($recipients);
+		}
+
+		// The "From" contains the sharers name
+		$instanceName = $this->defaults->getName();
+		$senderName = $instanceName;
+		if ($this->settingsManager->replyToInitiator()) {
+			$senderName = $this->l->t(
+				'%1$s via %2$s',
+				[
+					$initiatorDisplayName,
+					$instanceName
+				]
+			);
+		}
+		$message->setFrom([Util::getDefaultEmailAddress($instanceName) => $senderName]);
+
+		if ($initiatorEmail !== null) {
+			$message->setReplyTo([$initiatorEmail => $initiatorDisplayName]);
+		}
+
+		$message->useTemplate($emailTemplate);
+		return $this->systemMailer->send($message);
 	}
 }

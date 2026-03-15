@@ -14,6 +14,14 @@
 		<NcCheckboxRadioSwitch v-model="replyToInitiator" type="switch">
 			{{ t('sharebymail', 'Reply to initiator') }}
 		</NcCheckboxRadioSwitch>
+
+		<NcCheckboxRadioSwitch
+			v-model="sendFromInitiator"
+			type="switch"
+			:disabled="!replyToInitiator"
+			:description="t('sharebymail', 'Applies to share and note emails. Requires “Reply to initiator” and mail providers to be enabled. Otherwise the system email account is used.')">
+			{{ t('sharebymail', 'Send from the email account of the initiator') }}
+		</NcCheckboxRadioSwitch>
 	</NcSettingsSection>
 </template>
 
@@ -43,6 +51,7 @@ export default {
 		return {
 			sendPasswordMail: loadState('sharebymail', 'sendPasswordMail'),
 			replyToInitiator: loadState('sharebymail', 'replyToInitiator'),
+			sendFromInitiator: loadState('sharebymail', 'sendFromInitiator'),
 		}
 	},
 
@@ -53,6 +62,10 @@ export default {
 
 		replyToInitiator(newValue) {
 			this.update('replyToInitiator', newValue)
+		},
+
+		sendFromInitiator(newValue) {
+			this.update('sendFromInitiator', newValue)
 		},
 	},
 

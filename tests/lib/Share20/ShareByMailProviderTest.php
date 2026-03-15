@@ -16,12 +16,14 @@ use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Defaults;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\IRootFolder;
+use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\Mail\IMailer;
+use OCP\Mail\Provider\IManager as IMailManager;
 use OCP\Security\IHasher;
 use OCP\Security\ISecureRandom;
 use OCP\Server;
@@ -112,6 +114,7 @@ class ShareByMailProviderTest extends TestCase {
 		$this->dbConn->getQueryBuilder()->delete('share')->executeStatement();
 
 		$this->provider = new ShareByMailProvider(
+			$this->createMock(IAppConfig::class),
 			$this->config,
 			$this->dbConn,
 			$this->secureRandom,
@@ -120,6 +123,7 @@ class ShareByMailProviderTest extends TestCase {
 			$this->l10n,
 			$this->logger,
 			$this->mailer,
+			$this->createMock(IMailManager::class),
 			$this->urlGenerator,
 			$this->activityManager,
 			$this->settingsManager,

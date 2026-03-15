@@ -21,6 +21,7 @@ use OCP\Files\File;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
 use OCP\HintException;
+use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IL10N;
@@ -31,6 +32,12 @@ use OCP\Mail\EMailDetails;
 use OCP\Mail\IEMailTemplate;
 use OCP\Mail\IMailer;
 use OCP\Mail\IMessage;
+use OCP\Mail\Provider\Exception\SendException;
+use OCP\Mail\Provider\IManager as IMailManager;
+use OCP\Mail\Provider\IMessage as IProviderMessage;
+use OCP\Mail\Provider\IMessageSend;
+use OCP\Mail\Provider\IService;
+use OCP\Mail\Provider\Message as ProviderMessage;
 use OCP\Security\Events\GenerateSecurePasswordEvent;
 use OCP\Security\IHasher;
 use OCP\Security\ISecureRandom;
@@ -59,8 +66,10 @@ class ShareByMailProviderTest extends TestCase {
 
 	private IL10N&MockObject $l;
 	private IShare&MockObject $share;
+	private IAppConfig&MockObject $appConfig;
 	private IConfig&MockObject $config;
 	private IMailer&MockObject $mailer;
+	private IMailManager&MockObject $mailManager;
 	private Defaults&MockObject $defaults;
 	private IManager&MockObject $shareManager;
 	private LoggerInterface&MockObject $logger;
@@ -83,12 +92,14 @@ class ShareByMailProviderTest extends TestCase {
 				return vsprintf($text, $parameters);
 			});
 		$this->l->method('getLanguageCode')->willReturn('de');
+		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->config = $this->createMock(IConfig::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->rootFolder = $this->createMock('OCP\Files\IRootFolder');
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->secureRandom = $this->createMock('\OCP\Security\ISecureRandom');
 		$this->mailer = $this->createMock('\OCP\Mail\IMailer');
+		$this->mailManager = $this->createMock(IMailManager::class);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->share = $this->createMock(IShare::class);
 		$this->activityManager = $this->createMock('OCP\Activity\IManager');
@@ -111,6 +122,7 @@ class ShareByMailProviderTest extends TestCase {
 		if (!empty($mockedMethods)) {
 			return $this->getMockBuilder(ShareByMailProvider::class)
 				->setConstructorArgs([
+					$this->appConfig,
 					$this->config,
 					$this->connection,
 					$this->secureRandom,
@@ -119,6 +131,7 @@ class ShareByMailProviderTest extends TestCase {
 					$this->l,
 					$this->logger,
 					$this->mailer,
+					$this->mailManager,
 					$this->urlGenerator,
 					$this->activityManager,
 					$this->settingsManager,
@@ -133,6 +146,7 @@ class ShareByMailProviderTest extends TestCase {
 		}
 
 		return new ShareByMailProvider(
+			$this->appConfig,
 			$this->config,
 			$this->connection,
 			$this->secureRandom,
@@ -141,6 +155,7 @@ class ShareByMailProviderTest extends TestCase {
 			$this->l,
 			$this->logger,
 			$this->mailer,
+			$this->mailManager,
 			$this->urlGenerator,
 			$this->activityManager,
 			$this->settingsManager,
@@ -1081,6 +1096,7 @@ class ShareByMailProviderTest extends TestCase {
 
 		$share = $this->createMock(IShare::class);
 		$share->expects($this->any())->method('getSharedWith')->willReturn('receiver@example.com');
+		$share->expects($this->any())->method('getSharedBy')->willReturn('initiator');
 		$share->expects($this->any())->method('getNode')->willReturn($node);
 		$share->expects($this->any())->method('getId')->willReturn('42');
 		$share->expects($this->any())->method('isPasswordHashed')->willReturn(true);
@@ -1091,7 +1107,7 @@ class ShareByMailProviderTest extends TestCase {
 			$this->mailer->expects($this->once())->method('createEMailTemplate')->with('sharebymail.RecipientPasswordNotification', [
 				'filename' => 'filename',
 				'password' => $plainTextPassword,
-				'initiator' => null,
+				'initiator' => 'initiator',
 				'initiatorEmail' => null,
 				'shareWith' => 'receiver@example.com',
 			]);
@@ -2278,5 +2294,286 @@ class ShareByMailProviderTest extends TestCase {
 		$share->method('getToken')->willReturn('token');
 
 		self::invokePrivate($provider, 'sendNote', [$share]);
+	}
+
+	/**
+	 * Set up an initiator with a mail address and the settings deciding which mailer is used
+	 */
+	private function setUpInitiator(bool $replyToInitiator = true, bool $sendFromInitiator = true, bool $mailProvidersEnabled = true): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('OwnerUser');
+		$user->method('getDisplayName')->willReturn('Mrs. Owner User');
+		$user->method('getEMailAddress')->willReturn('owner@example.com');
+		$this->userManager->method('get')->with('OwnerUser')->willReturn($user);
+
+		$this->settingsManager->method('replyToInitiator')->willReturn($replyToInitiator);
+		$this->settingsManager->method('sendFromInitiator')->willReturn($sendFromInitiator);
+		$this->appConfig->method('getValueBool')
+			->with('core', 'mail_providers_enabled', true)
+			->willReturn($mailProvidersEnabled);
+
+		$this->defaults->method('getName')->willReturn('UnitTestCloud');
+		$this->urlGenerator->method('linkToRouteAbsolute')
+			->with('files_sharing.sharecontroller.showShare', ['token' => 'token'])
+			->willReturn('https://example.com/file.txt');
+	}
+
+	private function setUpRenderedTemplate(): IEMailTemplate&MockObject {
+		$template = $this->createMock(IEMailTemplate::class);
+		$template->method('renderSubject')->willReturn('rendered subject');
+		$template->method('renderText')->willReturn('rendered text');
+		$template->method('renderHtml')->willReturn('<p>rendered html</p>');
+		$template->method('addFooter');
+		$this->mailer->expects($this->once())->method('createEMailTemplate')->willReturn($template);
+		return $template;
+	}
+
+	/**
+	 * @param list<string> $emails
+	 */
+	private function createShareForMail(array $emails, string $note = ''): IShare&MockObject {
+		$node = $this->createMock(File::class);
+		$node->method('getName')->willReturn('file.txt');
+
+		$attributes = $this->createMock(IAttributes::class);
+		$attributes->method('getAttribute')->with('shareWith', 'emails')->willReturn($emails);
+
+		$share = $this->createMock(IShare::class);
+		$share->method('getId')->willReturn('42');
+		$share->method('getSharedBy')->willReturn('OwnerUser');
+		$share->method('getSharedWith')->willReturn($emails[0]);
+		$share->method('getAttributes')->willReturn($attributes);
+		$share->method('getNode')->willReturn($node);
+		$share->method('getNote')->willReturn($note);
+		$share->method('getToken')->willReturn('token');
+		return $share;
+	}
+
+	/**
+	 * @param list<IProviderMessage> $sentMessages filled with the messages passed to the service
+	 */
+	private function createMailService(array &$sentMessages): IService&IMessageSend&MockObject {
+		$mailService = $this->createMockForIntersectionOfInterfaces([IService::class, IMessageSend::class]);
+		$mailService->method('initiateMessage')->willReturnCallback(static fn () => new ProviderMessage());
+		$mailService->method('sendMessage')->willReturnCallback(static function (IProviderMessage $message) use (&$sentMessages): void {
+			$sentMessages[] = $message;
+		});
+		return $mailService;
+	}
+
+	private function createFailingMailService(SendException $exception): IService&IMessageSend&MockObject {
+		$mailService = $this->createMockForIntersectionOfInterfaces([IService::class, IMessageSend::class]);
+		$mailService->method('initiateMessage')->willReturnCallback(static fn () => new ProviderMessage());
+		$mailService->expects($this->once())->method('sendMessage')->willThrowException($exception);
+		return $mailService;
+	}
+
+	private function expectServiceLookup(?IService $mailService): void {
+		$this->mailManager->expects($this->once())
+			->method('findServiceByAddress')
+			->with('OwnerUser', 'owner@example.com')
+			->willReturn($mailService);
+	}
+
+	private function expectSystemMailerUnused(): void {
+		$this->mailer->expects($this->never())->method('createMessage');
+		$this->mailer->expects($this->never())->method('send');
+	}
+
+	private function assertProviderMessage(string $expectedRecipient, IProviderMessage $message): void {
+		$this->assertSame('owner@example.com', $message->getFrom()?->getAddress());
+		$this->assertSame('Mrs. Owner User', $message->getFrom()->getLabel());
+		$this->assertCount(1, $message->getTo());
+		$this->assertSame($expectedRecipient, $message->getTo()[0]->getAddress());
+		$this->assertSame([], $message->getCc());
+		$this->assertSame([], $message->getBcc());
+		$this->assertSame('rendered subject', $message->getSubject());
+		$this->assertSame('rendered text', $message->getBodyPlain());
+		$this->assertSame('<p>rendered html</p>', $message->getBodyHtml());
+	}
+
+	public static function dataMailProviderRecipients(): array {
+		return [
+			'single recipient' => [['john@doe.com']],
+			'multiple recipients' => [['john@doe.com', 'jane@doe.com', 'bob@test.com']],
+		];
+	}
+
+	/**
+	 * @param list<string> $emails
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataMailProviderRecipients')]
+	public function testSendMailNotificationViaMailProvider(array $emails): void {
+		$this->setUpInitiator();
+		$template = $this->setUpRenderedTemplate();
+		$template->expects($this->once())->method('addBodySender')->with('Mrs. Owner User', 'owner@example.com');
+		$sentMessages = [];
+		$this->expectServiceLookup($this->createMailService($sentMessages));
+		$this->expectSystemMailerUnused();
+
+		$this->getInstance()->sendMailNotification($this->createShareForMail($emails));
+
+		// Every recipient gets a separate message that does not expose the others
+		$this->assertCount(count($emails), $sentMessages);
+		foreach ($emails as $index => $email) {
+			$this->assertProviderMessage($email, $sentMessages[$index]);
+		}
+	}
+
+	public static function dataMailProviderFailures(): array {
+		return [
+			'only recipient fails' => [['john@doe.com'], ['john@doe.com']],
+			'first of several recipients fails' => [['john@doe.com', 'jane@doe.com', 'bob@test.com'], ['john@doe.com']],
+			'all recipients fail' => [['john@doe.com', 'jane@doe.com'], ['john@doe.com', 'jane@doe.com']],
+		];
+	}
+
+	/**
+	 * @param list<string> $emails
+	 * @param list<string> $failingEmails
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataMailProviderFailures')]
+	public function testSendMailNotificationKeepsShareWhenMailProviderFails(array $emails, array $failingEmails): void {
+		$this->setUpInitiator();
+		$this->setUpRenderedTemplate();
+		$this->expectSystemMailerUnused();
+
+		$attemptedEmails = [];
+		$mailService = $this->createMockForIntersectionOfInterfaces([IService::class, IMessageSend::class]);
+		$mailService->method('initiateMessage')->willReturnCallback(static fn () => new ProviderMessage());
+		$mailService->method('sendMessage')->willReturnCallback(static function (IProviderMessage $message) use (&$attemptedEmails, $failingEmails): void {
+			$email = $message->getTo()[0]->getAddress();
+			$attemptedEmails[] = $email;
+			if (in_array($email, $failingEmails, true)) {
+				throw new SendException('SMTP failure');
+			}
+		});
+		$this->expectServiceLookup($mailService);
+
+		$loggedMessages = [];
+		$this->logger->method('error')->willReturnCallback(static function (string $message) use (&$loggedMessages): void {
+			$loggedMessages[] = $message;
+		});
+		$instance = $this->getInstance(['removeShareFromTable']);
+		$instance->expects($this->never())->method('removeShareFromTable');
+
+		$this->assertTrue($instance->sendMailNotification($this->createShareForMail($emails)));
+
+		$this->assertSame($emails, $attemptedEmails);
+		$this->assertCount(count($failingEmails), $loggedMessages);
+		foreach ($failingEmails as $index => $email) {
+			$this->assertStringContainsString($email, $loggedMessages[$index]);
+		}
+	}
+
+	public static function dataSystemMailerUsed(): array {
+		return [
+			'reply to initiator disabled' => [false, true, true, null],
+			'send from initiator disabled' => [true, false, true, null],
+			'mail providers disabled' => [true, true, false, null],
+			'no mail account' => [true, true, true, 'none'],
+			'mail account can not send' => [true, true, true, 'incapable'],
+		];
+	}
+
+	/**
+	 * @param ?string $service result of the service lookup, null if there must be no lookup
+	 */
+	private function setUpSystemMailer(bool $replyToInitiator, bool $sendFromInitiator, bool $mailProvidersEnabled, ?string $service): void {
+		$this->setUpInitiator($replyToInitiator, $sendFromInitiator, $mailProvidersEnabled);
+		$template = $this->setUpRenderedTemplate();
+		if ($service === null) {
+			$this->mailManager->expects($this->never())->method('findServiceByAddress');
+		} else {
+			$this->expectServiceLookup($service === 'incapable' ? $this->createMock(IService::class) : null);
+		}
+
+		$message = $this->createMock(Message::class);
+		$message->expects($this->once())->method('setTo')->with(['john@doe.com']);
+		$message->expects($this->once())->method('setFrom')->with([
+			Util::getDefaultEmailAddress('UnitTestCloud') => $replyToInitiator ? 'Mrs. Owner User via UnitTestCloud' : 'UnitTestCloud',
+		]);
+		if ($replyToInitiator) {
+			$message->expects($this->once())->method('setReplyTo')->with(['owner@example.com' => 'Mrs. Owner User']);
+		} else {
+			$message->expects($this->never())->method('setReplyTo');
+		}
+		$message->expects($this->once())->method('useTemplate')->with($template);
+		$this->mailer->expects($this->once())->method('createMessage')->willReturn($message);
+		$this->mailer->expects($this->once())->method('send')->with($message)->willReturn([]);
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataSystemMailerUsed')]
+	public function testSendMailNotificationViaSystemMailer(bool $replyToInitiator, bool $sendFromInitiator, bool $mailProvidersEnabled, ?string $service): void {
+		$this->setUpSystemMailer($replyToInitiator, $sendFromInitiator, $mailProvidersEnabled, $service);
+
+		$this->getInstance()->sendMailNotification($this->createShareForMail(['john@doe.com']));
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataSystemMailerUsed')]
+	public function testSendNoteViaSystemMailer(bool $replyToInitiator, bool $sendFromInitiator, bool $mailProvidersEnabled, ?string $service): void {
+		$this->setUpSystemMailer($replyToInitiator, $sendFromInitiator, $mailProvidersEnabled, $service);
+
+		self::invokePrivate($this->getInstance(), 'sendNote', [$this->createShareForMail(['john@doe.com'], 'A note')]);
+	}
+
+	public function testSendNoteViaMailProvider(): void {
+		$this->setUpInitiator();
+		$template = $this->setUpRenderedTemplate();
+		$template->expects($this->once())->method('addBodyNote')->with('A note', 'Note');
+		$sentMessages = [];
+		$this->expectServiceLookup($this->createMailService($sentMessages));
+		$this->expectSystemMailerUnused();
+
+		self::invokePrivate($this->getInstance(), 'sendNote', [$this->createShareForMail(['john@doe.com'], 'A note')]);
+
+		$this->assertCount(1, $sentMessages);
+		$this->assertProviderMessage('john@doe.com', $sentMessages[0]);
+	}
+
+	public function testSendNoteOnlyLogsWhenMailProviderFails(): void {
+		$this->setUpInitiator();
+		$this->setUpRenderedTemplate();
+		$exception = new SendException('SMTP failure');
+		$this->expectServiceLookup($this->createFailingMailService($exception));
+		$this->expectSystemMailerUnused();
+		$this->logger->expects($this->once())
+			->method('error')
+			->with($this->anything(), ['app' => 'sharebymail', 'exception' => $exception]);
+
+		self::invokePrivate($this->getInstance(), 'sendNote', [$this->createShareForMail(['john@doe.com'], 'A note')]);
+	}
+
+	public static function dataSendPassword(): array {
+		return [
+			'reply to initiator' => [true, 'Mrs. Owner User via UnitTestCloud', 'UnitTestCloud - Testing like 1990'],
+			'no reply to initiator' => [false, 'UnitTestCloud', ''],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataSendPassword')]
+	public function testSendPasswordUsesSystemMailer(bool $replyToInitiator, string $senderName, string $footer): void {
+		$this->setUpInitiator($replyToInitiator);
+		$this->defaults->method('getSlogan')->willReturn('Testing like 1990');
+		$template = $this->setUpRenderedTemplate();
+		$template->expects($this->once())->method('addFooter')->with($footer);
+		$this->settingsManager->method('sendPasswordByMail')->willReturn(true);
+		$this->mailManager->expects($this->never())->method('findServiceByAddress');
+
+		$message = $this->createMock(Message::class);
+		$message->expects($this->once())->method('setTo')->with(['john@doe.com']);
+		$message->expects($this->once())->method('setFrom')->with([Util::getDefaultEmailAddress('UnitTestCloud') => $senderName]);
+		if ($replyToInitiator) {
+			$message->expects($this->once())->method('setReplyTo')->with(['owner@example.com' => 'Mrs. Owner User']);
+		} else {
+			$message->expects($this->never())->method('setReplyTo');
+		}
+		$message->expects($this->once())->method('useTemplate')->with($template);
+		$this->mailer->expects($this->once())->method('createMessage')->willReturn($message);
+		$this->mailer->expects($this->once())->method('send')->with($message)->willReturn(['john@doe.com']);
+
+		$sent = self::invokePrivate($this->getInstance(), 'sendPassword', [$this->createShareForMail(['john@doe.com']), 'secret', ['john@doe.com']]);
+
+		$this->assertFalse($sent);
 	}
 }
