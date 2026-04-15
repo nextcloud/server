@@ -41,17 +41,35 @@ class Client implements IClient {
 	}
 
 	private function buildRequestOptions(array $options): array {
-		$proxy = $this->getProxyUri();
-
 		$defaults = [
 			RequestOptions::VERIFY => $this->getCertBundle(),
 			RequestOptions::TIMEOUT => IClient::DEFAULT_REQUEST_TIMEOUT,
 			// Prefer HTTP/2 globally (PSR-7 request version)
 			RequestOptions::VERSION => '2.0',
+			'curl' => [
+				\CURLOPT_HTTP_VERSION => \CURL_HTTP_VERSION_2TLS,
+			],
 		];
-		$defaults['curl'][\CURLOPT_HTTP_VERSION] = \CURL_HTTP_VERSION_2TLS;
 
 		$options['nextcloud']['allow_local_address'] = $this->isLocalAddressAllowed($options);
+		$this->applyProxyOption($defaults);
+
+		$options = array_merge($defaults, $options);
+		$options[RequestOptions::HEADERS] ??= [];
+
+		if ($options['nextcloud']['allow_local_address'] === false) {
+			$options = $this->addRedirectHostCheck($options);
+		}
+
+		$this->ensureDefaultUserAgent($options);
+		$this->ensureDefaultAcceptEncoding($options);
+		$this->normalizeLegacySaveToOption($options);
+
+		return $options;
+	}
+
+	private function applyProxyOption(array &$defaults): void {
+		$proxy = $this->getProxyUri();
 
 		// Only add RequestOptions::PROXY if Nextcloud is explicitly
 		// configured to use a proxy. This is needed in order not to override
@@ -59,40 +77,46 @@ class Client implements IClient {
 		if ($proxy !== null) {
 			$defaults[RequestOptions::PROXY] = $proxy;
 		}
+	}
 
-		$options = array_merge($defaults, $options);
-
-		if ($options['nextcloud']['allow_local_address'] === false) {
-			$options = $this->addRedirectHostCheck($options);
+	private function ensureDefaultUserAgent(array &$options): void {
+		if (isset($options[RequestOptions::HEADERS]['User-Agent'])) {
+			return;
 		}
 
-		if (!isset($options[RequestOptions::HEADERS]['User-Agent'])) {
-			$userAgent = 'Nextcloud-Server-Crawler/' . $this->serverVersion->getVersionString();
-			$overwriteCliUrl = $this->config->getSystemValueString('overwrite.cli.url');
-			if ($this->config->getSystemValueBool('http_client_add_user_agent_url') && !empty($overwriteCliUrl)) {
-				$userAgent .= '; +' . rtrim($overwriteCliUrl, '/');
-			}
-			$options[RequestOptions::HEADERS]['User-Agent'] = $userAgent;
+		$userAgent = 'Nextcloud-Server-Crawler/' . $this->serverVersion->getVersionString();
+		$overwriteCliUrl = $this->config->getSystemValueString('overwrite.cli.url');
+		$addUrl = !empty($overwriteCliUrl) && $this->config->getSystemValueBool('http_client_add_user_agent_url', false);
+
+		// Optionally append the instance URL to the crawler user agent.
+		if ($addUrl) {
+			$userAgent .= '; +' . rtrim($overwriteCliUrl, '/');
 		}
 
-		// Ensure headers array exists and set Accept-Encoding only if not present
-		$headers = $options[RequestOptions::HEADERS] ?? [];
-		if (!isset($headers['Accept-Encoding'])) {
-			$acceptEnc = 'gzip';
-			if (((curl_version()['features'] ?? 0) & CURL_VERSION_BROTLI) === CURL_VERSION_BROTLI) {
-				$acceptEnc = 'br, ' . $acceptEnc;
-			}
-			$options[RequestOptions::HEADERS] = $headers; // ensure headers are present
-			$options[RequestOptions::HEADERS]['Accept-Encoding'] = $acceptEnc;
+		$options[RequestOptions::HEADERS]['User-Agent'] = $userAgent;
+	}
+
+	private function ensureDefaultAcceptEncoding(array &$options): void {
+		if (isset($options[RequestOptions::HEADERS]['Accept-Encoding'])) {
+			return;
 		}
 
-		// Fallback for save_to
-		if (isset($options['save_to'])) {
-			$options['sink'] = $options['save_to'];
-			unset($options['save_to']);
+		$acceptEncoding = 'gzip';
+		if (((curl_version()['features'] ?? 0) & CURL_VERSION_BROTLI) === CURL_VERSION_BROTLI) {
+			$acceptEncoding = 'br, ' . $acceptEncoding;
 		}
 
-		return $options;
+		$options[RequestOptions::HEADERS]['Accept-Encoding'] = $acceptEncoding;
+	}
+
+	private function normalizeLegacySaveToOption(array &$options): void {
+		if (!isset($options['save_to'])) {
+			return;
+		}
+
+		// Support legacy 'save_to' by mapping it to Guzzle's 'sink'.
+		$options['sink'] = $options['save_to'];
+		unset($options['save_to']);
 	}
 
 	private function getCertBundle(): string {
@@ -146,7 +170,7 @@ class Client implements IClient {
 		return $proxy;
 	}
 
-	private function isLocalAddressAllowed(array $options) : bool {
+	private function isLocalAddressAllowed(array $options): bool {
 		if (($options['nextcloud']['allow_local_address'] ?? false)
 			|| $this->config->getSystemValueBool('allow_local_remote_servers', false)) {
 			return true;
