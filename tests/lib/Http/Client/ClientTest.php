@@ -748,7 +748,7 @@ class ClientTest extends \Test\TestCase {
 
 		$acceptEnc = (((curl_version()['features'] ?? 0) & CURL_VERSION_BROTLI) === CURL_VERSION_BROTLI) ? 'br, gzip' : 'gzip';
 
-		$this->assertEquals([
+		$expected = [
 			'verify' => '/my/path.crt',
 			'headers' => [
 				'User-Agent' => $userAgent,
