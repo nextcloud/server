@@ -310,8 +310,19 @@ class StatusService {
 
 		if ($createBackup) {
 			if ($this->backupCurrentStatus($userId) === false) {
+				// A backup already exists, meaning another automated status is active.
+				// If the active status already carries the same messageId, this is a
+				// duplicate/concurrent request for the same event — treat it as success.
+				try {
+					$currentStatus = $this->mapper->findByUserId($userId);
+					if ($currentStatus->getMessageId() === $messageId) {
+						return $currentStatus;
+					}
+				} catch (DoesNotExistException) {
+					// No active status row exists, fall through to abort
+				}
 				$this->logger->debug('Automated status change aborted for user ' . $userId . ': backup already exists (another automated status is active)', ['app' => 'user_status']);
-				return null; // Already a status set automatically => abort.
+				return null; // A different automated status is active => abort.
 			}
 
 			// If we just created the backup
