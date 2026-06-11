@@ -39,7 +39,6 @@ use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 use Test\Util\User\Dummy;
 
-#[Group(name: 'DB')]
 class UserTest extends TestCase {
 	protected IEventDispatcher&MockObject $dispatcher;
 
@@ -98,6 +97,7 @@ class UserTest extends TestCase {
 		$this->assertEquals('foo', $user->getDisplayName());
 	}
 
+	#[Group('DB')]
 	public function testSetPassword(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');
@@ -182,6 +182,7 @@ class UserTest extends TestCase {
 		$this->assertTrue($user->canChangeAvatar());
 	}
 
+	#[Group('DB')]
 	public function testDelete(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');
@@ -194,6 +195,7 @@ class UserTest extends TestCase {
 		$this->assertTrue($user->delete());
 	}
 
+	#[Group('DB')]
 	public function testDeleteWithDifferentHome(): void {
 		$homeProvider = Server::get(ObjectHomeMountProvider::class);
 		$user = $this->createMock(IUser::class);
@@ -371,6 +373,7 @@ class UserTest extends TestCase {
 		$this->assertEquals('foo', $user->getDisplayName());
 	}
 
+	#[Group('DB')]
 	public function testSetPasswordHooks(): void {
 		$hooksCalled = 0;
 
@@ -415,6 +418,7 @@ class UserTest extends TestCase {
 		];
 	}
 
+	#[Group('DB')]
 	#[DataProvider(methodName: 'dataDeleteEvent')]
 	public function testDeleteEvent(bool $result, int $expectedHooks): void {
 		$hooksCalled = 0;
@@ -559,6 +563,7 @@ class UserTest extends TestCase {
 		}
 	}
 
+	#[Group('DB')]
 	public function testDeleteRecoverState() {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');
@@ -626,6 +631,7 @@ class UserTest extends TestCase {
 		$this->assertEquals($cloudId, $user->getCloudId());
 	}
 
+	#[Group('DB')]
 	public function testSetEMailAddressEmpty(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');
@@ -651,6 +657,7 @@ class UserTest extends TestCase {
 		$user->setSystemEMailAddress('');
 	}
 
+	#[Group('DB')]
 	public function testSetEMailAddress(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');
@@ -698,6 +705,7 @@ class UserTest extends TestCase {
 		$user->setSystemEMailAddress('foo@bar.com');
 	}
 
+	#[Group('DB')]
 	public function testSetQuota(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');
@@ -817,6 +825,7 @@ class UserTest extends TestCase {
 		$this->assertSame(42, $user->getLastLogin());
 	}
 
+	#[Group('DB')]
 	public function testSetEnabled(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');

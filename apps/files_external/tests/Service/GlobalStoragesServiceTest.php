@@ -15,8 +15,8 @@ use OCA\Files_External\Event\StorageUpdatedEvent;
 use OCA\Files_External\Service\DBConfigService;
 use OCA\Files_External\Service\GlobalStoragesService;
 use OCP\Files\Events\InvalidateMountCacheEvent;
+use PHPUnit\Framework\Attributes\Group;
 
-#[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class GlobalStoragesServiceTest extends StoragesServiceTestCase {
 	protected function setUp(): void {
 		parent::setUp();
@@ -116,6 +116,7 @@ class GlobalStoragesServiceTest extends StoragesServiceTestCase {
 		];
 	}
 
+	#[Group('DB')]
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'storageDataProvider')]
 	public function testAddStorage($storageParams): void {
 		$storage = $this->makeStorageConfig($storageParams);

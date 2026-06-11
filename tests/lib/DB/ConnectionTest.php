@@ -20,7 +20,6 @@ use OCP\IDBConnection;
 use OCP\Server;
 use Test\TestCase;
 
-#[\PHPUnit\Framework\Attributes\Group('DB')]
 class ConnectionTest extends TestCase {
 
 	public function testSingleNodeConnectsToPrimaryOnly(): void {
