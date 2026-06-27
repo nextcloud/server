@@ -149,9 +149,9 @@ class CodeIntegrityTest extends TestCase {
 		$description = $result->getDescription();
 		$this->assertStringContainsString("\n\n#### Technical information\n", $description);
 		$this->assertStringContainsString("- core\n", $description);
-		$this->assertStringContainsString("\t- Unexpected file\n\t\t- /core/extra_file.php\n", $description);
-		$this->assertStringContainsString("\t- Invalid file (hash mismatch)\n\t\t- /lib/base.php\n", $description);
+		$this->assertStringContainsString("\t- Unexpected file\n\t\t- '/core/extra\\_file\\.php'\n", $description);
+		$this->assertStringContainsString("\t- Invalid file (hash mismatch)\n\t\t- '/lib/base\\.php'\n", $description);
 		$this->assertStringContainsString("- bookmarks\n\t- Exception\n", $description);
-		$this->assertStringContainsString("\t\t- Signature data not found.\n", $description);
+		$this->assertStringContainsString("\t\t- Signature data not found\\.\n", $description);
 	}
 }
