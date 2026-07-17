@@ -781,4 +781,21 @@ interface IUserConfig {
 	 * @since 32.0.0
 	 */
 	public function clearCacheAll(): void;
+
+	/**
+	 * Atomically add $step to an int config value and return the new value.
+	 * Creates the key with $default + $step if it does not exist yet.
+	 *
+	 * @return int the value after incrementing
+	 * @since 33.0.0
+	 */
+	public function updateValueInt(
+		string $userId,
+		string $app,
+		string $key,
+		int $step = 1,
+		int $default = 0,
+		bool $lazy = false,
+		int $flags = 0,
+	): int;
 }

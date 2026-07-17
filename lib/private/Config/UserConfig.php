@@ -2150,4 +2150,75 @@ class UserConfig implements IUserConfig {
 	public function ignoreLexiconAliases(bool $ignore): void {
 		$this->ignoreLexiconAliases = $ignore;
 	}
+
+
+	/**
+	 * Atomically add $step to an int config value and return the new value.
+	 * Creates the key with $default + $step if it does not exist yet.
+	 *
+	 * @return int the value after incrementing
+	 * @since 33.0.0
+	 */
+	#[\Override]
+	public function updateValueInt(
+		string $userId,
+		string $app,
+		string $key,
+		int $step = 1,
+		int $default = 0,
+		bool $lazy = false,
+		int $flags = 0,
+	): int {
+		$this->assertParams($userId, $app, $key);
+		$type = ValueType::INT;
+		if (!$this->matchAndApplyLexiconDefinition($userId, $app, $key, $lazy, $type, $flags)) {
+			return $default;
+		}
+
+		// Sensitive/indexed values are stored encrypted/derived and cannot be
+		// incremented in SQL. Guard against it rather than silently corrupting.
+		if ($this->isFlagged(self::FLAG_SENSITIVE, $flags)) {
+			throw new \InvalidArgumentException('sensitive values cannot be atomically incremented');
+		}
+
+		// Ensure the row exists so the UPDATE below has something to hit.
+		// Insert the base value; if another request wins the race, ignore it.
+		try {
+			$insert = $this->connection->getQueryBuilder();
+			$insert->insert('preferences')
+				->setValue('userid', $insert->createNamedParameter($userId))
+				->setValue('appid', $insert->createNamedParameter($app))
+				->setValue('configkey', $insert->createNamedParameter($key))
+				->setValue('configvalue', $insert->createNamedParameter((string)$default));
+			if ($this->migrationCompleted) {
+				$insert->setValue('lazy', $insert->createNamedParameter($lazy ? 1 : 0, IQueryBuilder::PARAM_INT))
+					->setValue('type', $insert->createNamedParameter($type->value, IQueryBuilder::PARAM_INT))
+					->setValue('flags', $insert->createNamedParameter($flags, IQueryBuilder::PARAM_INT))
+					->setValue('indexed', $insert->createNamedParameter(''));
+			}
+			$insert->executeStatement();
+		} catch (DBException $e) {
+			if ($e->getReason() !== DBException::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
+				throw $e;
+			}
+			// row already exists — fall through to the atomic UPDATE
+		}
+
+		// Atomic increment in a single statement.
+		$update = $this->connection->getQueryBuilder();
+		$update->update('preferences')
+			->set('configvalue', $update->createFunction(
+				$update->getColumnName('configvalue') . ' + ' . $update->createNamedParameter($step, IQueryBuilder::PARAM_INT)
+			))
+			->where($update->expr()->eq('userid', $update->createNamedParameter($userId)))
+			->andWhere($update->expr()->eq('appid', $update->createNamedParameter($app)))
+			->andWhere($update->expr()->eq('configkey', $update->createNamedParameter($key)));
+		$update->executeStatement();
+
+		// The value changed underneath our caches; invalidate so the next read
+		// is authoritative. (Simpler and safer than trying to patch the caches.)
+		$this->clearCache($userId);
+
+		return $this->getValueInt($userId, $app, $key, $default, $lazy);
+	}
 }
