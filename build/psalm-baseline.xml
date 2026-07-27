@@ -8169,11 +8169,6 @@
       <code><![CDATA[$clearData]]></code>
     </PossiblyUndefinedVariable>
   </file>
-  <file src="lib/private/Encryption/Manager.php">
-    <ImplementedReturnTypeMismatch>
-      <code><![CDATA[bool]]></code>
-    </ImplementedReturnTypeMismatch>
-  </file>
   <file src="lib/private/EventSource.php">
     <PossiblyFalseOperand>
       <code><![CDATA[json_encode($data, JSON_HEX_TAG)]]></code>

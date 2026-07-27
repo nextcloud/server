@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * SPDX-FileCopyrightText: 2016-2024 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
@@ -14,13 +16,10 @@ use OC\Encryption\Manager;
 use OCP\Encryption\IEncryptionModule;
 use OCP\IAppConfig;
 use OCP\IConfig;
-use OCP\Server;
-use PHPUnit\Framework\Attributes\Group;
 use Test\TestCase;
 
 class ManagerTest extends TestCase {
-	/** @var Manager */
-	private $manager;
+	private Manager $manager;
 
 	#[\Override]
 	protected function setUp(): void {
@@ -48,20 +47,17 @@ class ManagerTest extends TestCase {
 		$this->assertFalse($this->manager->isEnabled());
 	}
 
-	#[Group(name: 'DB')]
 	public function testManagerIsEnabled(): void {
-		$appConfig = Server::get(IAppConfig::class);
-		$appConfig->setValueBool('core', 'encryption_enabled', true);
+		$this->getAutoMock(IAppConfig::class)->expects($this->any())->method('getValueBool')->with('core', 'encryption_enabled')->willReturn(true);
 
 		$this->getAutoMock(IConfig::class)->expects($this->any())->method('getSystemValueBool')->willReturn(true);
 		$result = $this->manager->isEnabled();
 
-		$appConfig->deleteKey('core', 'encryption_enabled');
 		$this->assertTrue($result);
 	}
 
 	public function testModuleRegistration() {
-		$this->getAutoMock(IConfig::class)->expects($this->any())->method('getAppValue')->willReturn('yes');
+		$this->getAutoMock(IAppConfig::class)->expects($this->any())->method('getValueBool')->willReturn(true);
 
 		$this->addNewEncryptionModule($this->manager, 0);
 		$this->assertCount(1, $this->manager->getEncryptionModules());
@@ -78,7 +74,7 @@ class ManagerTest extends TestCase {
 	}
 
 	public function testModuleUnRegistration(): void {
-		$this->getAutoMock(IConfig::class)->expects($this->any())->method('getAppValue')->willReturn(true);
+		$this->getAutoMock(IAppConfig::class)->expects($this->any())->method('getValueBool')->willReturn(true);
 		$this->addNewEncryptionModule($this->manager, 0);
 		$this->assertCount(1, $this->manager->getEncryptionModules());
 
@@ -90,7 +86,7 @@ class ManagerTest extends TestCase {
 		$this->expectException(ModuleDoesNotExistsException::class);
 		$this->expectExceptionMessage('Module with ID: unknown does not exist.');
 
-		$this->getAutoMock(IConfig::class)->expects($this->any())->method('getAppValue')->willReturn(true);
+		$this->getAutoMock(IAppConfig::class)->expects($this->any())->method('getValueBool')->willReturn(true);
 		$this->addNewEncryptionModule($this->manager, 0);
 		$this->assertCount(1, $this->manager->getEncryptionModules());
 		$this->manager->getEncryptionModule('unknown');
@@ -98,10 +94,10 @@ class ManagerTest extends TestCase {
 
 	public function testGetEncryptionModuleEmpty(): void {
 		global $defaultId;
-		$defaultId = null;
+		$defaultId = '';
 
-		$this->getAutoMock(IConfig::class)->expects($this->any())
-			->method('getAppValue')
+		$this->getAutoMock(IAppConfig::class)->expects($this->any())
+			->method('getValueString')
 			->with('core', 'default_encryption_module')
 			->willReturnCallback(function () {
 				global $defaultId;
@@ -122,10 +118,10 @@ class ManagerTest extends TestCase {
 
 	public function testGetEncryptionModule(): void {
 		global $defaultId;
-		$defaultId = null;
+		$defaultId = '';
 
-		$this->getAutoMock(IConfig::class)->expects($this->any())
-			->method('getAppValue')
+		$this->getAutoMock(IAppConfig::class)->expects($this->any())
+			->method('getValueString')
 			->with('core', 'default_encryption_module')
 			->willReturnCallback(function () {
 				global $defaultId;
@@ -147,10 +143,10 @@ class ManagerTest extends TestCase {
 
 	public function testSetDefaultEncryptionModule(): void {
 		global $defaultId;
-		$defaultId = null;
+		$defaultId = '';
 
-		$this->getAutoMock(IConfig::class)->expects($this->any())
-			->method('getAppValue')
+		$this->getAutoMock(IAppConfig::class)->expects($this->any())
+			->method('getValueString')
 			->with('core', 'default_encryption_module')
 			->willReturnCallback(function () {
 				global $defaultId;
@@ -167,8 +163,8 @@ class ManagerTest extends TestCase {
 		$this->assertEquals('ID0', $this->manager->getDefaultEncryptionModuleId());
 
 		// Set to an existing module
-		$this->getAutoMock(IConfig::class)->expects($this->once())
-			->method('setAppValue')
+		$this->getAutoMock(IAppConfig::class)->expects($this->once())
+			->method('setValueString')
 			->with('core', 'default_encryption_module', 'ID1');
 		$this->assertTrue($this->manager->setDefaultEncryptionModule('ID1'));
 		$defaultId = 'ID1';
