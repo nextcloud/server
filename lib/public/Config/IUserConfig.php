@@ -801,7 +801,7 @@ interface IUserConfig {
 	 * @return int the value after incrementing
 	 * @since 33.0.8
 	 */
-	public function updateValueInt(
+	public function atomicIncrement(
 		string $userId,
 		string $app,
 		string $key,

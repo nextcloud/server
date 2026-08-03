@@ -2172,7 +2172,7 @@ class UserConfig implements IUserConfig {
 	 * @since 33.0.8
 	 */
 	#[\Override]
-	public function updateValueInt(
+	public function atomicIncrement(
 		string $userId,
 		string $app,
 		string $key,
@@ -2191,6 +2191,9 @@ class UserConfig implements IUserConfig {
 		// incremented in SQL. Guard against it rather than silently corrupting.
 		if ($this->isFlagged(self::FLAG_SENSITIVE, $flags)) {
 			throw new \InvalidArgumentException('sensitive values cannot be atomically incremented');
+		}
+		if ($this->isFlagged(self::FLAG_INDEXED, $flags)) {
+			throw new \InvalidArgumentException('indexed values cannot be atomically incremented');
 		}
 
 		// Ensure the row exists so the UPDATE below has something to hit.
