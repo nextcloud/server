@@ -2230,10 +2230,29 @@ class UserConfig implements IUserConfig {
 			->andWhere($update->expr()->eq('configkey', $update->createNamedParameter($key)));
 		$update->executeStatement();
 
-		// The value changed underneath our caches; invalidate so the next read
-		// is authoritative. (Simpler and safer than trying to patch the caches.)
-		$this->clearCache($userId);
+		// Read back just this key's authoritative value from the DB.
+		$select = $this->connection->getQueryBuilder();
+		$select->select('configvalue')
+			->from('preferences')
+			->where($select->expr()->eq('userid', $select->createNamedParameter($userId)))
+			->andWhere($select->expr()->eq('appid', $select->createNamedParameter($app)))
+			->andWhere($select->expr()->eq('configkey', $select->createNamedParameter($key)));
+		$result = $select->executeQuery();
+		$newValue = (int)$result->fetchOne();
+		$result->closeCursor();
 
-		return $this->getValueInt($userId, $app, $key, $default, $lazy);
+		// Update only the matching key in the local cache, leaving the rest of
+		// the user's loaded config untouched
+		if ($lazy && isset($this->lazyCache[$userId])) {
+			$this->lazyCache[$userId][$app][$key] = (string)$newValue;
+		} elseif (!$lazy && isset($this->fastCache[$userId])) {
+			$this->fastCache[$userId][$app][$key] = (string)$newValue;
+		}
+		$this->valueDetails[$userId][$app][$key] = [
+			'type' => $type,
+			'flags' => $flags,
+		];
+
+		return $newValue;
 	}
 }
