@@ -146,7 +146,8 @@ class PublicAuth extends AbstractBasic {
 		// If the share is protected but user is not authenticated
 		if ($share->getPassword() !== null) {
 			$this->throttler->registerAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress());
-			throw new NotAuthenticated();
+			// only a returned failure reaches Auth\Plugin::challenge()
+			return [false, 'No password supplied for password protected share'];
 		}
 
 		return [true, $this->principalPrefix . $token];
