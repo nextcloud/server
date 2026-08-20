@@ -483,7 +483,7 @@ class Session implements IUserSession, Emitter {
 	}
 
 	private function handleLoginFailed(IThrottler $throttler, int $currentDelay, string $remoteAddress, string $user, ?string $password) {
-		$this->logger->warning("Login failed: '" . $user . "' (Remote IP: '" . $remoteAddress . "')", ['app' => 'core']);
+		$this->logger->warning("Login failed: '" . $user . "' (Remote IP: '" . $remoteAddress . "')", ['app' => 'core', 'exception' => new \Exception()]);
 
 		$throttler->registerAttempt('login', $remoteAddress, ['user' => $user]);
 		$this->dispatcher->dispatchTyped(new OC\Authentication\Events\LoginFailed($user, $password));
@@ -809,12 +809,11 @@ class Session implements IUserSession, Emitter {
 	 *
 	 * Invalidates the token if checks fail
 	 *
-	 * @param string $token
-	 * @param string $user login name
+	 * @param ?string $user The login name
 	 * @param bool $checkOwner Whether the token must belong to the session user
 	 * @return ?\OCP\Authentication\Token\IToken the token if it is valid, null otherwise
 	 */
-	private function validateToken($token, $user = null, bool $checkOwner = false): ?\OCP\Authentication\Token\IToken {
+	private function validateToken(string $token, ?string $user = null, bool $checkOwner = false): ?\OCP\Authentication\Token\IToken {
 		try {
 			$dbToken = $this->tokenProvider->getToken($token);
 		} catch (InvalidTokenException $ex) {
