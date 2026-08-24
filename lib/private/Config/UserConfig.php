@@ -2241,17 +2241,22 @@ class UserConfig implements IUserConfig {
 		$newValue = (int)$result->fetchOne();
 		$result->closeCursor();
 
+		$entry = new UserConfigEntry(
+			value: $newValue,
+			type: $type,
+			flags: $flags,
+			crypto:$this->crypto,
+		);
+
 		// Update only the matching key in the local cache, leaving the rest of
 		// the user's loaded config untouched
 		if ($lazy && isset($this->lazyCache[$userId])) {
-			$this->lazyCache[$userId][$app][$key] = (string)$newValue;
+			/** @psalm-suppress InvalidArgument https://github.com/vimeo/psalm/issues/6350 */
+			$this->lazyCache[$userId][$app][$key] = $entry;
 		} elseif (!$lazy && isset($this->fastCache[$userId])) {
-			$this->fastCache[$userId][$app][$key] = (string)$newValue;
+			/** @psalm-suppress InvalidArgument https://github.com/vimeo/psalm/issues/6350 */
+			$this->fastCache[$userId][$app][$key] = $entry;
 		}
-		$this->valueDetails[$userId][$app][$key] = [
-			'type' => $type,
-			'flags' => $flags,
-		];
 
 		return $newValue;
 	}
