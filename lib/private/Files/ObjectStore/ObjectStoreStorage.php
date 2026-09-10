@@ -289,8 +289,9 @@ class ObjectStoreStorage extends \OC\Files\Storage\Common implements IChunkedFil
 	public function fopen(string $path, string $mode) {
 		$path = $this->normalizePath($path);
 
-		if (strrpos($path, '.') !== false) {
-			$ext = substr($path, strrpos($path, '.'));
+		$baseName = basename($path);
+		if (strrpos($baseName, '.') !== false) {
+			$ext = substr($baseName, strrpos($baseName, '.'));
 		} else {
 			$ext = '';
 		}
@@ -351,6 +352,9 @@ class ObjectStoreStorage extends \OC\Files\Storage\Common implements IChunkedFil
 				}
 
 				$tmpFile = \OC::$server->getTempManager()->getTemporaryFile($ext);
+				if ($tmpFile === false) {
+					return false;
+				}
 				$handle = fopen($tmpFile, $mode);
 				return CallbackWrapper::wrap($handle, null, null, function () use ($path, $tmpFile) {
 					$this->writeBack($tmpFile, $path);
@@ -365,6 +369,9 @@ class ObjectStoreStorage extends \OC\Files\Storage\Common implements IChunkedFil
 			case 'c':
 			case 'c+':
 				$tmpFile = \OC::$server->getTempManager()->getTemporaryFile($ext);
+				if ($tmpFile === false) {
+					return false;
+				}
 				if ($this->file_exists($path)) {
 					$source = $this->fopen($path, 'r');
 					file_put_contents($tmpFile, $source);
