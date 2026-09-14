@@ -68,7 +68,7 @@ abstract class StoragesService {
 
 		$options = $mount['options'];
 		if (!array_key_exists('filesystem_check_changes', $options)) {
-			$options['filesystem_check_changes'] = self::DEFAULT_FILESYSTEM_CHECK_CHANGES;
+			$options['filesystem_check_changes'] = self::DEFAULT_FILESYSTEM_CHECK_POLICY;
 		}
 
 		try {
@@ -238,7 +238,7 @@ abstract class StoragesService {
 		}
 
 		if (!array_key_exists('filesystem_check_changes', $newStorage->getMountOptions())) {
-			$newStorage->setMountOption('filesystem_check_changes', self::DEFAULT_FILESYSTEM_CHECK_CHANGES);
+			$newStorage->setMountOption('filesystem_check_changes', self::DEFAULT_FILESYSTEM_CHECK_POLICY);
 		}
 
 		foreach ($newStorage->getMountOptions() as $key => $value) {
