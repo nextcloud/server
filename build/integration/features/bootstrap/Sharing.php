@@ -91,6 +91,46 @@ trait Sharing {
 		$this->asCreatingAShareWith($this->currentUser, $body);
 	}
 
+	#[When('/^resolving a missing public share as a reference$/')]
+	public function resolvingMissingPublicShareAsReference(): void {
+		$reference = substr($this->baseUrl, 0, -4) . 's/missing-reference-token';
+		$this->sendRequestForJSON('GET', '/references/resolve?reference=' . urlencode($reference));
+	}
+
+	#[When('/^extracting the last public share as a public reference$/')]
+	public function extractingLastPublicShareAsPublicReference(): void {
+		if (count($this->lastShareData->data->element) > 0) {
+			$url = (string)$this->lastShareData->data[0]->url;
+			$token = (string)$this->lastShareData->data[0]->token;
+		} else {
+			$url = (string)$this->lastShareData->data->url;
+			$token = (string)$this->lastShareData->data->token;
+		}
+
+		$this->sendRequestForJSON('POST', '/references/extractPublic', [
+			'text' => 'Embed ' . $url,
+			'sharingToken' => $token,
+			'resolve' => true,
+		]);
+	}
+
+	#[Then('/^the last public share reference should resolve to "([^"]*)"$/')]
+	public function theLastPublicShareReferenceShouldResolveTo(string $fileName): void {
+		if (count($this->lastShareData->data->element) > 0) {
+			$url = (string)$this->lastShareData->data[0]->url;
+		} else {
+			$url = (string)$this->lastShareData->data->url;
+		}
+
+		$data = json_decode((string)$this->response->getBody(), true);
+		$reference = $data['ocs']['data']['references'][$url] ?? null;
+		Assert::assertIsArray($reference);
+		Assert::assertTrue($reference['accessible']);
+		Assert::assertSame('file', $reference['richObjectType']);
+		Assert::assertSame($fileName, $reference['richObject']['name']);
+		Assert::assertSame('yes', $reference['richObject']['is-public-link']);
+	}
+
 	#[When('/^opening last share accept confirmation page$/')]
 	public function openingLastShareAcceptConfirmationPage(): void {
 		$share_id = $this->lastShareData->data[0]->id;

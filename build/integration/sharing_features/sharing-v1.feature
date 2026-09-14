@@ -154,6 +154,35 @@ Feature: sharing
     And the HTTP status code should be "200"
     And last link share can be downloaded
 
+  Scenario: Resolving a public share as a reference
+    Given user "user0" exists
+    And As an "user0"
+    When creating a share with
+      | path | welcome.txt |
+      | shareType | 3 |
+    Then the OCS status code should be "100"
+    And the HTTP status code should be "200"
+    Given using api version "2"
+    And As an "anonymous"
+    When extracting the last public share as a public reference
+    Then the HTTP status code should be "200"
+    And the OCS status code should be "200"
+    And the last public share reference should resolve to "welcome.txt"
+
+  Scenario: A failed public share reference lookup affects other reference endpoints
+    Given using api version "2"
+    And As an "admin"
+    When resolving a missing public share as a reference
+    Then the HTTP status code should be "404"
+    And the OCS status code should be "404"
+    And The following headers should be set
+      | X-Nextcloud-Bruteforce-Throttled | 200ms |
+    When sending "POST" to "/references/extract" with
+      | text | plain text |
+    Then the HTTP status code should be "200"
+    And The following headers should be set
+      | X-Nextcloud-Bruteforce-Throttled | 200ms |
+
   Scenario: Creating a new public share with password
     Given user "user0" exists
     And As an "user0"
