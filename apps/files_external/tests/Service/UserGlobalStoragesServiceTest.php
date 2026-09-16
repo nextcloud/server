@@ -267,6 +267,7 @@ class UserGlobalStoragesServiceTest extends GlobalStoragesServiceTest {
 		}
 	}
 
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'filesystemCheckChangesProvider')]
 	public function testAddStoragePreservesFilesystemCheckChanges(int $value): void {
 		// we don't test this here
 		$this->addToAssertionCount(1);
