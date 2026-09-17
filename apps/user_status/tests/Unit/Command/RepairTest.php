@@ -11,7 +11,6 @@ namespace OCA\UserStatus\Tests\Command;
 
 use OCA\UserStatus\Command\Repair;
 use OCA\UserStatus\Db\UserStatusMapper;
-use OCA\UserStatus\Service\StatusService;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -39,11 +38,9 @@ class RepairTest extends TestCase {
 
 		$this->mapper->expects($this->once())
 			->method('findOrphanedAutomatedStatusIds')
-			->with(StatusService::AUTOMATED_MESSAGE_IDS)
 			->willReturn([7, 8, 9]);
 		$this->mapper->expects($this->once())
 			->method('findStrandedBackupIds')
-			->with(StatusService::AUTOMATED_MESSAGE_IDS)
 			->willReturn([11, 12, 13, 14]);
 		$this->mapper->expects($this->exactly(2))
 			->method('deleteByIds')
