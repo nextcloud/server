@@ -121,9 +121,8 @@ class MetadataRequestService {
 			} catch (FilesMetadataNotFoundException) {
 				continue;
 			}
-			$list[$fileId] = $metadata;
+			$result->closeCursor();
 		}
-		$result->closeCursor();
 
 		return $list;
 	}
