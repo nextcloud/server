@@ -1232,12 +1232,12 @@ class CardDavBackendTest extends TestCase {
 		$deleted = $this->backend->pruneOutdatedSyncTokens(0, 0);
 		// At least one from the object creation and one from the object update
 		$this->assertGreaterThanOrEqual(2, $deleted);
-		$changes = $this->backend->getChangesForAddressBook($addressBookId, $syncToken, 1);
-		$this->assertEmpty($changes['added']);
-		$this->assertEmpty($changes['modified']);
-		$this->assertEmpty($changes['deleted']);
+		// The changes since the sync token are gone, so it must be rejected instead of returning an incomplete delta
+		$this->assertNull($this->backend->getChangesForAddressBook($addressBookId, $syncToken, 1));
 
-		// Test that objects remain
+		// Start over with an initial sync
+		$changes = $this->backend->getChangesForAddressBook($addressBookId, '', 1);
+		$syncToken = $changes['syncToken'];
 
 		// Currently changes are empty
 		$changes = $this->backend->getChangesForAddressBook($addressBookId, $syncToken, 100);
@@ -1251,6 +1251,7 @@ class CardDavBackendTest extends TestCase {
 		$this->assertEquals(1, count($changes['added']));
 		$this->assertEmpty($changes['modified']);
 		$this->assertEmpty($changes['deleted']);
+		$syncTokenAfterAdd = $changes['syncToken'];
 
 		// Update card
 		$this->backend->updateCard($addressBookId, $uri, $this->vcardTest1);
@@ -1264,8 +1265,11 @@ class CardDavBackendTest extends TestCase {
 		$deleted = $this->backend->pruneOutdatedSyncTokens(1, 0);
 		$this->assertEquals(1, $deleted); // We had two changes before, now one
 
+		// The add is gone, so a delta from before it must be rejected
+		$this->assertNull($this->backend->getChangesForAddressBook($addressBookId, $syncToken, 100));
+
 		// Only update should remain
-		$changes = $this->backend->getChangesForAddressBook($addressBookId, $syncToken, 100);
+		$changes = $this->backend->getChangesForAddressBook($addressBookId, $syncTokenAfterAdd, 100);
 		$this->assertEmpty($changes['added']);
 		$this->assertEquals(1, count($changes['modified']));
 		$this->assertEmpty($changes['deleted']);
