@@ -9155,7 +9155,7 @@
       <code><![CDATA[$oldDisplayName]]></code>
     </PossiblyUndefinedVariable>
     <PropertyTypeCoercion>
-      <code><![CDATA[$this->getVerifiedUsers($userIds)]]></code>
+      <code><![CDATA[$this->getVerifiedUsers($this->getUserIds())]]></code>
       <code><![CDATA[$this->users]]></code>
       <code><![CDATA[$this->users]]></code>
     </PropertyTypeCoercion>
