@@ -35,6 +35,7 @@ use OCP\Preview\BeforePreviewFetchedEvent;
 use OCP\Server;
 use OCP\Share\IShare;
 use PHPUnit\Framework\MockObject\MockObject;
+use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
 class FileEventListenerTest extends TestCase {
@@ -47,7 +48,7 @@ class FileEventListenerTest extends TestCase {
 		parent::setUp();
 
 		$this->logger = $this->createMock(IAuditLogger::class);
-		$this->listener = new FileEventListener($this->logger);
+		$this->listener = new FileEventListener($this->logger, $this->createMock(LoggerInterface::class));
 
 		$this->source = $this->createMock(File::class);
 		$this->source->method('getId')->willReturn(41);
