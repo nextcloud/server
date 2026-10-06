@@ -42,6 +42,12 @@ class ShardedQueryBuilder extends ExtendedQueryBuilder {
 	/** @var array{column: string, order: string}[] */
 	private array $sortList = [];
 	private string $mainTable = '';
+	/**
+	 * Rows added with addValues() to a sharded table, inserted one by one
+	 * since they can belong to different shards
+	 * @var list<array>
+	 */
+	private array $bulkInsertRows = [];
 
 	public function __construct(
 		IQueryBuilder $builder,
@@ -192,6 +198,15 @@ class ShardedQueryBuilder extends ExtendedQueryBuilder {
 		return $this;
 	}
 
+	#[\Override]
+	public function addValues(array $values): self {
+		parent::addValues($values);
+		if ($this->shardDefinition) {
+			$this->bulkInsertRows[] = $values;
+		}
+		return $this;
+	}
+
 	private function actOnTable(string $table): void {
 		$this->mainTable = $table;
 		foreach ($this->shardDefinitions as $shardDefinition) {
@@ -219,6 +234,7 @@ class ShardedQueryBuilder extends ExtendedQueryBuilder {
 
 	#[\Override]
 	public function insert($insert = null) {
+		$this->bulkInsertRows = [];
 		if (is_string($insert) && $insert) {
 			$this->insertTable = $insert;
 			$this->actOnTable($insert);
@@ -408,6 +424,9 @@ class ShardedQueryBuilder extends ExtendedQueryBuilder {
 
 	#[\Override]
 	public function executeStatement(?IDBConnection $connection = null): int {
+		if ($this->shardDefinition && $this->insertTable && $this->bulkInsertRows) {
+			return $this->executeBulkInsert($this->insertTable, $this->bulkInsertRows);
+		}
 		$this->validate();
 		if ($this->shardDefinition) {
 			$runner = new ShardQueryRunner($this->shardConnectionManager, $this->shardDefinition);
@@ -435,6 +454,33 @@ class ShardedQueryBuilder extends ExtendedQueryBuilder {
 			}
 		}
 		return parent::executeStatement($connection);
+	}
+
+	/**
+	 * @param list<array> $rows
+	 */
+	private function executeBulkInsert(string $table, array $rows): int {
+		$count = 0;
+		try {
+			$this->getSQL(); // Validate the columns of the whole batch before writing to any shard.
+			foreach ($rows as $row) {
+				$this->insert($table);
+				$this->shardKeys = [];
+				$this->primaryKeys = [];
+				parent::values([]);
+				$this->values($row);
+				$count += $this->executeStatement();
+			}
+		} finally {
+			if ($this->bulkInsertRows === []) {
+				parent::values([]);
+			}
+			$this->insert($table);
+			$this->shardKeys = [];
+			$this->primaryKeys = [];
+			$this->setParameters([]);
+		}
+		return $count;
 	}
 
 	#[\Override]
