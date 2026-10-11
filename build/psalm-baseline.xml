@@ -1494,21 +1494,6 @@
       <code><![CDATA[$tree]]></code>
     </PossiblyInvalidIterator>
   </file>
-  <file src="apps/dav/lib/Connector/Sabre/ShareeList.php">
-    <InvalidArgument>
-      <code><![CDATA[$share->getShareType()]]></code>
-    </InvalidArgument>
-  </file>
-  <file src="apps/dav/lib/Connector/Sabre/SharesPlugin.php">
-    <PossiblyNullArrayOffset>
-      <code><![CDATA[$this->cachedShares]]></code>
-      <code><![CDATA[$this->cachedShares]]></code>
-      <code><![CDATA[$this->cachedShares]]></code>
-    </PossiblyNullArrayOffset>
-    <PossiblyNullReference>
-      <code><![CDATA[getUID]]></code>
-    </PossiblyNullReference>
-  </file>
   <file src="apps/dav/lib/Connector/Sabre/TagList.php">
     <PossiblyInvalidIterator>
       <code><![CDATA[$tree]]></code>

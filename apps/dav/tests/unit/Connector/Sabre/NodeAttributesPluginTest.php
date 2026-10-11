@@ -94,7 +94,7 @@ class NodeAttributesPluginTest extends TestCase {
 
 		$this->registry->expects(self::once())
 			->method('preload')
-			->with($this->context, [$directory->getNode(), $child1->getNode(), $child2->getNode()], [self::FAVORITE]);
+			->with($this->context, [$directory->getNode(), $child1->getNode(), $child2->getNode()], [self::FAVORITE], $directory->getNode());
 
 		$propFind = new PropFind('/dir', [self::FAVORITE], 1);
 		$this->server->emit('preloadCollection', [$propFind, $directory]);
