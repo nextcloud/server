@@ -8515,11 +8515,6 @@
       <code><![CDATA[current($this->querySearchHelper->searchInCaches($query, [$this]))]]></code>
     </FalsableReturnStatement>
   </file>
-  <file src="lib/private/Files/Config/LazyStorageMountInfo.php">
-    <PossiblyNullPropertyAssignmentValue>
-      <code><![CDATA[$this->mount->getNumericStorageId()]]></code>
-    </PossiblyNullPropertyAssignmentValue>
-  </file>
   <file src="lib/private/Files/Config/MountProviderCollection.php">
     <InvalidOperand>
       <code><![CDATA[$user]]></code>
@@ -9286,12 +9281,6 @@
       <code><![CDATA[releaseLock]]></code>
     </UndefinedInterfaceMethod>
   </file>
-  <file src="lib/private/FilesMetadata/FilesMetadataManager.php">
-    <PossiblyNullArgument>
-      <code><![CDATA[$node->getMountPoint()->getNumericStorageId()]]></code>
-      <code><![CDATA[$node->getMountPoint()->getNumericStorageId()]]></code>
-    </PossiblyNullArgument>
-  </file>
   <file src="lib/private/FilesMetadata/Model/MetadataValueWrapper.php">
     <PossiblyInvalidCast>
       <code><![CDATA[$this->value]]></code>
@@ -9729,7 +9718,6 @@
       <code><![CDATA[file_get_contents('/proc/cpuinfo')]]></code>
     </PossiblyFalseArgument>
     <PossiblyNullArgument>
-      <code><![CDATA[$file->getMountPoint()->getNumericStorageId()]]></code>
       <code><![CDATA[$preview->data()]]></code>
       <code><![CDATA[$preview->data()]]></code>
       <code><![CDATA[$preview->dataMimeType()]]></code>
@@ -9835,7 +9823,6 @@
       <code><![CDATA[$entry->getSize()]]></code>
     </PossiblyInvalidArgument>
     <PossiblyNullArgument>
-      <code><![CDATA[$rootFolderId]]></code>
       <code><![CDATA[$sourceMimeType]]></code>
     </PossiblyNullArgument>
     <PossiblyNullReference>
