@@ -24,12 +24,15 @@ use OCA\DAV\DAV\Sharing\Backend as DavSharingBackend;
 use OCA\DAV\DAV\Sharing\Plugin as SharingPlugin;
 use OCA\DAV\DAV\Sharing\SharingMapper;
 use OCA\DAV\Events\CalendarDeletedEvent;
+use OCA\DAV\Events\SubscriptionUpdatedEvent;
 use OCA\DAV\Exception\UidConflict;
 use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\EventDispatcher\Event;
 use OCP\IConfig;
 use OCP\IL10N;
 use OCP\IUser;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
+use OCP\Security\ICrypto;
 use OCP\Security\ISecureRandom;
 use OCP\Server;
 use Psr\Log\NullLogger;
@@ -1046,6 +1049,115 @@ EOD;
 		$this->assertNull($subscriptions[0]['{DAV:}displayname']);
 	}
 
+	public function testSubscriptionPassword(): void {
+		$id = $this->backend->createSubscription(self::UNIT_TEST_USER, 'Subscription', [
+			'{http://calendarserver.org/ns/}source' => new Href('webcal://us%40er:p%23ss@example.com/cal.ics'),
+		]);
+
+		$this->assertSame('webcal://us%40er@example.com/cal.ics', $this->backend->getSubscriptionById($id)['source']);
+		$this->assertSame('p#ss', $this->backend->getSubscriptionPassword($id));
+
+		// unchanged source without password keeps the password
+		$patch = new PropPatch([
+			'{http://calendarserver.org/ns/}source' => new Href('webcal://us%40er@example.com/cal.ics'),
+		]);
+		$this->backend->updateSubscription($id, $patch);
+		$patch->commit();
+		$this->assertSame('p#ss', $this->backend->getSubscriptionPassword($id));
+
+		$patch = new PropPatch([
+			'{http://calendarserver.org/ns/}source' => new Href('webcal://other:secret@example.com/cal.ics'),
+		]);
+		$this->backend->updateSubscription($id, $patch);
+		$patch->commit();
+		$this->assertSame('webcal://other@example.com/cal.ics', $this->backend->getSubscriptionById($id)['source']);
+		$this->assertSame('secret', $this->backend->getSubscriptionPassword($id));
+
+		// changed source without password drops the password
+		$patch = new PropPatch([
+			'{http://calendarserver.org/ns/}source' => new Href('webcal://other@example.org/cal.ics'),
+		]);
+		$this->backend->updateSubscription($id, $patch);
+		$patch->commit();
+		$this->assertSame('webcal://other@example.org/cal.ics', $this->backend->getSubscriptionById($id)['source']);
+		$this->assertNull($this->backend->getSubscriptionPassword($id));
+
+		$this->backend->deleteSubscription($id);
+	}
+
+	public function testSubscriptionPasswordIsNotListed(): void {
+		$id = $this->backend->createSubscription(self::UNIT_TEST_USER, 'Subscription', [
+			'{http://calendarserver.org/ns/}source' => new Href('https://user:pass@example.com/cal.ics'),
+		]);
+
+		$subscriptions = $this->backend->getSubscriptionsForUser(self::UNIT_TEST_USER);
+		$this->assertCount(1, $subscriptions);
+		$this->assertSame('https://user@example.com/cal.ics', $subscriptions[0]['source']);
+		$this->assertArrayNotHasKey('password', $subscriptions[0]);
+
+		$this->backend->deleteSubscription($id);
+	}
+
+	public function testSubscriptionPasswordInvalidUtf8(): void {
+		$id = $this->backend->createSubscription(self::UNIT_TEST_USER, 'Subscription', [
+			'{http://calendarserver.org/ns/}source' => new Href('https://user:p%E4ss@example.com/cal.ics'),
+		]);
+
+		$this->assertSame("p\xE4ss", $this->backend->getSubscriptionPassword($id));
+
+		$this->backend->deleteSubscription($id);
+	}
+
+	public function testSubscriptionUpdatedEventHasNoPassword(): void {
+		$id = $this->backend->createSubscription(self::UNIT_TEST_USER, 'Subscription', [
+			'{http://calendarserver.org/ns/}source' => new Href('https://example.com/cal.ics'),
+		]);
+
+		$event = null;
+		$this->dispatcher->method('dispatchTyped')->willReturnCallback(function (Event $dispatched) use (&$event): void {
+			if ($dispatched instanceof SubscriptionUpdatedEvent) {
+				$event = $dispatched;
+			}
+		});
+
+		$patch = new PropPatch([
+			'{http://calendarserver.org/ns/}source' => new Href('https://user:pass@example.com/new.ics'),
+		]);
+		$this->backend->updateSubscription($id, $patch);
+		$patch->commit();
+
+		$this->assertInstanceOf(SubscriptionUpdatedEvent::class, $event);
+		$this->assertSame('https://user@example.com/new.ics', $event->getMutations()['{http://calendarserver.org/ns/}source']->getHref());
+
+		$this->backend->deleteSubscription($id);
+	}
+
+	public function testUndecryptableSubscriptionPassword(): void {
+		$id = $this->backend->createSubscription(self::UNIT_TEST_USER, 'Subscription', [
+			'{http://calendarserver.org/ns/}source' => new Href('https://user:pass@example.com/cal.ics'),
+		]);
+		$query = $this->db->getQueryBuilder();
+		$query->update('calendarsubscriptions')
+			->set('password', $query->createNamedParameter('garbage'))
+			->where($query->expr()->eq('id', $query->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+
+		$this->assertNull($this->backend->getSubscriptionPassword($id));
+
+		$this->backend->deleteSubscription($id);
+	}
+
+	public function testSubscriptionWithoutPassword(): void {
+		$id = $this->backend->createSubscription(self::UNIT_TEST_USER, 'Subscription', [
+			'{http://calendarserver.org/ns/}source' => new Href('https://user@example.com/cal.ics'),
+		]);
+
+		$this->assertSame('https://user@example.com/cal.ics', $this->backend->getSubscriptionById($id)['source']);
+		$this->assertNull($this->backend->getSubscriptionPassword($id));
+
+		$this->backend->deleteSubscription($id);
+	}
+
 	public static function providesSchedulingData(): array {
 		$data = <<<EOS
 BEGIN:VCALENDAR
@@ -1572,6 +1684,7 @@ EOD;
 			$this->federatedCalendarMapper,
 			Server::get(CustomPropertiesService::class),
 			$this->cacheFactory,
+			Server::get(ICrypto::class),
 		);
 		$calendarId = $calendarType === CalDavBackend::CALENDAR_TYPE_CALENDAR ? $this->createTestCalendar() : $this->createTestSubscription();
 		$uri = static::getUniqueID('calobj');

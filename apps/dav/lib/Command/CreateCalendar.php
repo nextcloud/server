@@ -26,6 +26,7 @@ use OCP\IGroupManager;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
+use OCP\Security\ICrypto;
 use OCP\Security\ISecureRandom;
 use OCP\Server;
 use Psr\Log\LoggerInterface;
@@ -92,6 +93,7 @@ class CreateCalendar extends Command {
 			Server::get(FederatedCalendarMapper::class),
 			Server::get(CustomPropertiesService::class),
 			Server::get(ICacheFactory::class),
+			Server::get(ICrypto::class),
 		);
 		$caldav->createCalendar("principals/users/$user", $name, []);
 		return self::SUCCESS;

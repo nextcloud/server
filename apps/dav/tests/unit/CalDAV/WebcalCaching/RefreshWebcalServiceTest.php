@@ -239,6 +239,37 @@ class RefreshWebcalServiceTest extends TestCase {
 		$refreshWebcalService->refreshSubscription('principals/users/testuser', 'sub123');
 	}
 
+	public function testPasswordIsPassedToConnection(): void {
+		$refreshWebcalService = new RefreshWebcalService(
+			$this->caldavBackend,
+			$this->logger,
+			$this->connection,
+			$this->timeFactory,
+			$this->importService
+		);
+
+		$subscription = [
+			'id' => '42',
+			'uri' => 'sub123',
+			'source' => 'webcal://foo.bar/bla2',
+			'lastmodified' => 0,
+		];
+		$this->caldavBackend->method('getSubscriptionsForUser')
+			->with('principals/users/testuser')
+			->willReturn([$subscription]);
+		$this->caldavBackend->expects(self::once())
+			->method('getSubscriptionPassword')
+			->with(42)
+			->willReturn('pass');
+
+		$this->connection->expects(self::once())
+			->method('queryWebcalFeed')
+			->with($subscription, 'pass')
+			->willReturn(null);
+
+		$refreshWebcalService->refreshSubscription('principals/users/testuser', 'sub123');
+	}
+
 	public function testDeletedObjectsArePurged(): void {
 		$refreshWebcalService = new RefreshWebcalService(
 			$this->caldavBackend,

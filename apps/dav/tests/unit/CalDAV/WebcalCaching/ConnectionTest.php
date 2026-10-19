@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\DAV\Tests\unit\CalDAV\WebcalCaching;
 
+use GuzzleHttp\RequestOptions;
 use OCA\DAV\CalDAV\WebcalCaching\Connection;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
@@ -146,6 +147,48 @@ class ConnectionTest extends TestCase {
 		if (is_resource($output['data'])) {
 			fclose($output['data']);
 		}
+	}
+
+	public static function credentialsDataProvider(): array {
+		return [
+			'username and password' => ['webcal://us%40er@foo.bar/bla2', 'p#ss', ['us@er', 'p#ss']],
+			'username only' => ['webcal://token@foo.bar/bla2', null, ['token', '']],
+			'password only' => ['webcal://foo.bar/bla2', 'p#ss', ['', 'p#ss']],
+			'no credentials' => ['webcal://foo.bar/bla2', null, null],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'credentialsDataProvider')]
+	public function testConnectionCredentials(string $source, ?string $password, ?array $expectedAuth): void {
+		$client = $this->createMock(IClient::class);
+		$response = $this->createMock(IResponse::class);
+		$subscription = [
+			'id' => 42,
+			'uri' => 'sub123',
+			'source' => $source,
+			'lastmodified' => 0,
+		];
+
+		$this->clientService->expects($this->once())
+			->method('newClient')
+			->willReturn($client);
+
+		$this->config->expects($this->once())
+			->method('getValueString')
+			->with('dav', 'webcalAllowLocalAccess', 'no')
+			->willReturn('no');
+
+		$client->expects($this->once())
+			->method('get')
+			->with('https://foo.bar/bla2', $this->callback(fn (array $params): bool => ($params[RequestOptions::AUTH] ?? null) === $expectedAuth))
+			->willReturn($response);
+
+		$response->method('getHeader')
+			->willReturn('text/calendar');
+		$response->method('getBody')
+			->willReturn('not a resource');
+
+		$this->connection->queryWebcalFeed($subscription, $password);
 	}
 
 	public function testConnectionReturnsNullWhenBodyIsNotResource(): void {

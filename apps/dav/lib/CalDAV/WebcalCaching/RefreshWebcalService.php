@@ -54,7 +54,8 @@ class RefreshWebcalService {
 			}
 		}
 
-		$result = $this->connection->queryWebcalFeed($subscription);
+		$password = $this->calDavBackend->getSubscriptionPassword((int)$subscription['id']);
+		$result = $this->connection->queryWebcalFeed($subscription, $password);
 		if (!$result) {
 			return;
 		}

@@ -54,6 +54,7 @@ use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IUserManager;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
+use OCP\Security\ICrypto;
 use OCP\Security\ISecureRandom;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
@@ -68,6 +69,7 @@ use Sabre\DAV\Exception\BadRequest;
 use Sabre\DAV\Exception\Forbidden;
 use Sabre\DAV\Exception\NotFound;
 use Sabre\DAV\PropPatch;
+use Sabre\DAV\Xml\Property\Href;
 use Sabre\Uri;
 use Sabre\VObject\Component;
 use Sabre\VObject\Component\VCalendar;
@@ -231,6 +233,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 		private FederatedCalendarMapper $federatedCalendarMapper,
 		private CustomPropertiesService $customPropertiesService,
 		ICacheFactory $cacheFactory,
+		private ICrypto $crypto,
 		private bool $legacyEndpoint = false,
 	) {
 		$this->publishStatusCache = $cacheFactory->createInMemory();
@@ -3085,10 +3088,12 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			throw new Forbidden('The {http://calendarserver.org/ns/}source property is required when creating subscriptions');
 		}
 
+		[$source, $password] = self::splitSubscriptionSource($properties['{http://calendarserver.org/ns/}source']->getHref());
 		$values = [
 			'principaluri' => $principalUri,
 			'uri' => $uri,
-			'source' => $properties['{http://calendarserver.org/ns/}source']->getHref(),
+			'source' => $source,
+			'password' => $password === null ? null : $this->crypto->encrypt($password),
 			'lastmodified' => time(),
 		];
 
@@ -3155,7 +3160,10 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 
 			foreach ($mutations as $propertyName => $propertyValue) {
 				if ($propertyName === '{http://calendarserver.org/ns/}source') {
-					$newValues['source'] = $propertyValue->getHref();
+					[$source, $password] = self::splitSubscriptionSource($propertyValue->getHref());
+					$newValues['source'] = $source;
+					$newValues['password'] = $password === null ? null : $this->crypto->encrypt($password);
+					$mutations[$propertyName] = new Href($source);
 				} else {
 					$fieldName = $this->subscriptionPropertyMap[$propertyName][0];
 					$fieldType = $this->subscriptionPropertyMap[$propertyName][1];
@@ -3170,6 +3178,14 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			}
 
 			$subscriptionRow = $this->atomic(function () use ($subscriptionId, $newValues) {
+				// clients only see the source without password, so sending it back unchanged keeps the password
+				if (array_key_exists('password', $newValues) && $newValues['password'] === null) {
+					$currentSource = $this->getSubscriptionById($subscriptionId)['source'] ?? null;
+					if ($currentSource === $newValues['source']) {
+						unset($newValues['password']);
+					}
+				}
+
 				$query = $this->db->getQueryBuilder();
 				$query->update('calendarsubscriptions')
 					->set('lastmodified', $query->createNamedParameter(time()));
@@ -3186,6 +3202,59 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 
 			return true;
 		});
+	}
+
+	/**
+	 * Returns the decrypted password for the source of a subscription
+	 */
+	public function getSubscriptionPassword(int $subscriptionId): ?string {
+		$query = $this->db->getQueryBuilder();
+		$query->select('password')
+			->from('calendarsubscriptions')
+			->where($query->expr()->eq('id', $query->createNamedParameter($subscriptionId, IQueryBuilder::PARAM_INT)));
+		$result = $query->executeQuery();
+		$password = $result->fetchOne();
+		$result->closeCursor();
+
+		if (!is_string($password) || $password === '') {
+			return null;
+		}
+
+		try {
+			return $this->crypto->decrypt($password);
+		} catch (\Exception $e) {
+			$this->logger->error('Could not decrypt the password of subscription ' . $subscriptionId, [
+				'exception' => $e,
+			]);
+			return null;
+		}
+	}
+
+	/**
+	 * Splits the password off a subscription source url
+	 *
+	 * @return array{0: string, 1: ?string} the source without password and the percent-decoded password
+	 */
+	public static function splitSubscriptionSource(string $source): array {
+		// the greedy match stops at the last '@' of the authority
+		if (preg_match('/^([a-z][a-z0-9+.\-]*:\/\/)([^:\/?#]*):([^\/?#]*)@/i', $source, $matches) !== 1) {
+			return [$source, null];
+		}
+
+		[$prefix, $scheme, $username, $password] = $matches;
+		$source = $scheme . ($username === '' ? '' : $username . '@') . substr($source, strlen($prefix));
+		return [$source, $password === '' ? null : rawurldecode($password)];
+	}
+
+	/**
+	 * Adds a password to a subscription source url without password
+	 */
+	public static function joinSubscriptionSource(string $source, ?string $password): string {
+		if ($password === null || preg_match('/^([a-z][a-z0-9+.\-]*:\/\/)(?:([^\/?#]*)@)?/i', $source, $matches) !== 1) {
+			return $source;
+		}
+
+		return $matches[1] . ($matches[2] ?? '') . ':' . rawurlencode($password) . '@' . substr($source, strlen($matches[0]));
 	}
 
 	/**

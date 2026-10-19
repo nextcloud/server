@@ -40,6 +40,7 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\L10N\IFactory as IL10NFactory;
 use OCP\Security\Bruteforce\IThrottler;
+use OCP\Security\ICrypto;
 use OCP\Security\ISecureRandom;
 use OCP\Server;
 use Psr\Log\LoggerInterface;
@@ -88,6 +89,7 @@ $calDavBackend = new CalDavBackend(
 	Server::get(FederatedCalendarMapper::class),
 	Server::get(\OCA\DAV\DAV\CustomPropertiesService::class),
 	Server::get(ICacheFactory::class),
+	Server::get(ICrypto::class),
 	true
 );
 

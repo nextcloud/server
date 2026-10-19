@@ -29,7 +29,7 @@ class Connection {
 	 *
 	 * @return array{data: resource, format: string}|null
 	 */
-	public function queryWebcalFeed(array $subscription): ?array {
+	public function queryWebcalFeed(array $subscription, ?string $password = null): ?array {
 		$subscriptionId = $subscription['id'];
 		$url = $this->cleanURL($subscription['source']);
 		if ($url === null) {
@@ -59,10 +59,9 @@ class Connection {
 			'stream' => true,
 		];
 
-		$user = parse_url($subscription['source'], PHP_URL_USER);
-		$pass = parse_url($subscription['source'], PHP_URL_PASS);
-		if ($user !== null && $pass !== null) {
-			$params[RequestOptions::AUTH] = [$user, $pass];
+		$username = parse_url($subscription['source'], PHP_URL_USER);
+		if (is_string($username) || $password !== null) {
+			$params[RequestOptions::AUTH] = [rawurldecode((string)$username), (string)$password];
 		}
 
 		try {
