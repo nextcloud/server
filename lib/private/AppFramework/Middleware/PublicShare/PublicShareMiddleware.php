@@ -17,11 +17,13 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Middleware;
 use OCP\AppFramework\PublicShareController;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\NotFoundException;
 use OCP\IAppConfig;
 use OCP\IRequest;
 use OCP\ISession;
 use OCP\Security\Bruteforce\IThrottler;
+use OCP\Share\Events\ShareLinkAccessFailedEvent;
 
 class PublicShareMiddleware extends Middleware {
 
@@ -30,6 +32,7 @@ class PublicShareMiddleware extends Middleware {
 		private readonly ISession $session,
 		private readonly IAppConfig $appConfig,
 		private readonly IThrottler $throttler,
+		private readonly IEventDispatcher $eventDispatcher,
 	) {
 	}
 
@@ -59,6 +62,7 @@ class PublicShareMiddleware extends Middleware {
 
 		if (!$controller->isValidToken()) {
 			$this->throttle($bruteforceProtectionAction, $token);
+			$this->eventDispatcher->dispatchTyped(new ShareLinkAccessFailedEvent($token, null, ShareLinkAccessFailedEvent::REASON_NOT_FOUND));
 
 			$controller->shareNotFound();
 			throw new NotFoundException();

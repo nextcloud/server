@@ -16,11 +16,13 @@ use OCP\AppFramework\Http\Attribute\OpenAPI;
 use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\Constants;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\IRequest;
+use OCP\Share\Events\ShareLinkAccessFailedEvent;
 use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IManager;
 
@@ -35,11 +37,13 @@ class ShareInfoController extends ApiController {
 	 * @param string $appName
 	 * @param IRequest $request
 	 * @param IManager $shareManager
+	 * @param IEventDispatcher $eventDispatcher
 	 */
 	public function __construct(
 		string $appName,
 		IRequest $request,
 		private IManager $shareManager,
+		private IEventDispatcher $eventDispatcher,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -65,12 +69,14 @@ class ShareInfoController extends ApiController {
 		try {
 			$share = $this->shareManager->getShareByToken($t);
 		} catch (ShareNotFound $e) {
+			$this->eventDispatcher->dispatchTyped(new ShareLinkAccessFailedEvent($t, null, ShareLinkAccessFailedEvent::REASON_NOT_FOUND));
 			$response = new JSONResponse([], Http::STATUS_NOT_FOUND);
 			$response->throttle(['token' => $t]);
 			return $response;
 		}
 
 		if ($share->isPasswordProtected() && !$this->shareManager->checkPassword($share, $password)) {
+			$this->eventDispatcher->dispatchTyped(new ShareLinkAccessFailedEvent($t, $share, ShareLinkAccessFailedEvent::REASON_WRONG_PASSWORD));
 			$response = new JSONResponse([], Http::STATUS_FORBIDDEN);
 			$response->throttle(['token' => $t]);
 			return $response;

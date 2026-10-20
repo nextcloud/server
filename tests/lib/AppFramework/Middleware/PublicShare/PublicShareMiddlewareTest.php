@@ -17,11 +17,13 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\RedirectResponse;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\PublicShareController;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\NotFoundException;
 use OCP\IAppConfig;
 use OCP\IRequest;
 use OCP\ISession;
 use OCP\IURLGenerator;
+use OCP\Share\Events\ShareLinkAccessFailedEvent;
 
 class PublicShareMiddlewareTest extends \Test\TestCase {
 	private PublicShareMiddleware $middleware;
@@ -92,6 +94,9 @@ class PublicShareMiddlewareTest extends \Test\TestCase {
 			->willReturn(false);
 		$controller->expects($this->once())
 			->method('shareNotFound');
+		$this->getAutoMock(IEventDispatcher::class)->expects($this->once())
+			->method('dispatchTyped')
+			->with(new ShareLinkAccessFailedEvent('myToken', null, ShareLinkAccessFailedEvent::REASON_NOT_FOUND));
 
 		$this->expectException(NotFoundException::class);
 		$this->middleware->beforeController($controller, 'mehod');
