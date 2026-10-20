@@ -29,6 +29,7 @@ use OCP\AppFramework\Http\Attribute\PasswordConfirmationRequired;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\Authentication\Events\AppPasswordCreatedEvent;
 use OCP\Authentication\Exceptions\ExpiredTokenException;
 use OCP\Authentication\Exceptions\InvalidTokenException;
 use OCP\Authentication\Exceptions\WipeTokenException;
@@ -149,7 +150,7 @@ class AuthSettingsController extends Controller {
 		$tokenData['canDelete'] = true;
 		$tokenData['canRename'] = true;
 
-		$this->publishActivity(Provider::APP_TOKEN_CREATED, $deviceToken->getId(), ['name' => $deviceToken->getName()]);
+		$this->eventDispatcher->dispatchTyped(new AppPasswordCreatedEvent($deviceToken));
 		$this->auditLog(
 			'App password with ID "%s" and name "%s" was created, expires: %s',
 			['tokenId' => $deviceToken->getId(), 'tokenName' => $deviceToken->getName(), 'expires' => $this->describeExpiry($deviceToken)],
