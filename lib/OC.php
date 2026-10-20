@@ -12,6 +12,7 @@ use OC\Files\Filesystem;
 use OC\NavigationManager;
 use OC\Profiler\BuiltInProfiler;
 use OC\Security\CSP\ContentSecurityPolicyNonceManager;
+use OC\Security\Guard\RequestGuardManager;
 use OC\Share20\GroupDeletedListener;
 use OC\Share20\Hooks;
 use OC\Share20\UserDeletedListener;
@@ -418,6 +419,34 @@ class OC {
 			// ignore
 		}
 		return $productName;
+	}
+
+	/**
+	 * Lets apps refuse a request before the session is started,
+	 * e.g. one from a banned address. Browsers get the error page,
+	 * other clients a plain text message.
+	 */
+	private static function checkRequestGuards(): void {
+		$request = Server::get(IRequest::class);
+		$decision = Server::get(RequestGuardManager::class)->check($request);
+		if ($decision === null) {
+			return;
+		}
+
+		http_response_code(403);
+		header('Retry-After: ' . $decision->getRetryAfter());
+		header('Cache-Control: no-cache, no-store, must-revalidate');
+		self::addSecurityHeaders();
+		$message = Server::get(\OCP\L10N\IFactory::class)->get('lib')->t(
+			'Access from your network is temporarily blocked. If you think this is a mistake, contact your administrator and give them this reference: %s',
+			[$decision->getReference()]
+		);
+		if (str_contains($request->getHeader('Accept'), 'text/html')) {
+			Server::get(ITemplateManager::class)->printErrorPage($message, '', 403);
+		}
+		header('Content-Type: text/plain; charset=utf-8');
+		echo $message;
+		exit();
 	}
 
 	public static function initSession(): void {
@@ -832,6 +861,10 @@ class OC {
 		/** @var \OC\AppFramework\Bootstrap\Coordinator $bootstrapCoordinator */
 		$bootstrapCoordinator = Server::get(\OC\AppFramework\Bootstrap\Coordinator::class);
 		$bootstrapCoordinator->runInitialRegistration();
+
+		if (!self::$CLI) {
+			self::checkRequestGuards();
+		}
 
 		$eventLogger->start('init_session', 'Initialize session');
 
