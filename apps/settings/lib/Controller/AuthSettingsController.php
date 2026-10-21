@@ -104,7 +104,7 @@ class AuthSettingsController extends Controller {
 				$type = IToken::PERMANENT_TOKEN;
 				$scope = null;
 			}
-		} elseif ($name === '') {
+		} elseif (trim($name) === '') {
 			// No name is only allowed for one time logins
 			return $this->getServiceNotAvailableResponse();
 		} else {
