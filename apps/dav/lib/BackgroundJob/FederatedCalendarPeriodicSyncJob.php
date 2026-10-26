@@ -16,6 +16,7 @@ use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\TimedJob;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Log\LoggerInterface;
+use Sabre\Xml\ParseException;
 
 class FederatedCalendarPeriodicSyncJob extends TimedJob {
 	private const int DOWNLOAD_LIMIT = 500;
@@ -46,7 +47,7 @@ class FederatedCalendarPeriodicSyncJob extends TimedJob {
 		foreach ($calendars as $calendar) {
 			try {
 				$downloadedEvents += $this->syncService->syncOne($calendar);
-			} catch (ClientExceptionInterface $e) {
+			} catch (ClientExceptionInterface|ParseException $e) {
 				$name = $calendar->getUri();
 				$this->logger->error("Failed to sync federated calendar $name: " . $e->getMessage(), [
 					'exception' => $e,

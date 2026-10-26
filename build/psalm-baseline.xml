@@ -915,11 +915,6 @@
       <code><![CDATA[!isset($newProps['filters']['props']) || !is_array($newProps['filters']['props'])]]></code>
     </TypeDoesNotContainType>
   </file>
-  <file src="apps/dav/lib/CalDAV/SyncService.php">
-    <PossiblyNullArgument>
-      <code><![CDATA[$response['token']]]></code>
-    </PossiblyNullArgument>
-  </file>
   <file src="apps/dav/lib/CalDAV/TimezoneService.php">
     <UndefinedMagicPropertyFetch>
       <code><![CDATA[$vCalendar->VTIMEZONE]]></code>
