@@ -559,9 +559,10 @@ class Storage extends DAV implements ISharedStorage, IDisableEncryptionStorage, 
 	}
 
 	private function getDefaultRequestOptions(): array {
+		$timeout = $this->config->getSystemValueInt('sharing.federation.request_timeout', 10);
 		$options = [
-			'timeout' => 10,
-			'connect_timeout' => 10,
+			'timeout' => $timeout,
+			'connect_timeout' => $timeout,
 			'nextcloud' => [
 				'allow_local_address' => $this->config->getSystemValueBool('davstorage_allow_local_address', false),
 			],
