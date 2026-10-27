@@ -8,8 +8,10 @@
 
 namespace OCA\FederatedFileSharing;
 
+use DateTimeImmutable;
 use OC\Share20\Exception\InvalidShare;
 use OC\Share20\Share;
+use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Constants;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Federation\ICloudFederationProviderManager;
@@ -61,6 +63,7 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 		private \OCP\GlobalScale\IConfig $gsConfig,
 		private ICloudFederationProviderManager $cloudFederationProviderManager,
 		private LoggerInterface $logger,
+		private ITimeFactory $timeFactory,
 	) {
 	}
 
@@ -140,17 +143,37 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 
 		if ($remoteShare) {
 			$ownerCloudId = $this->cloudIdManager->getCloudId($remoteShare['owner'], $remoteShare['remote']);
-			$shareId = $this->addShareToDB($itemSource, $itemType, $shareWith, $sharedBy, $ownerCloudId->getId(), $permissions, 'tmp_token_' . time(), $shareType, $expirationDate);
-			[$token, $remoteId] = $this->notifications->requestReShare(
-				$remoteShare['refresh_token'],
-				$remoteShare['remote_id'],
-				$shareId,
-				$remoteShare['remote'],
+			$token = $share->getToken();
+			if ($token === null || $token === '') {
+				$token = $this->tokenHandler->generateToken();
+			}
+			$shareId = $this->addShareToDB(
+				$itemSource,
+				$itemType,
 				$shareWith,
+				$sharedBy,
+				$ownerCloudId->getId(),
 				$permissions,
-				$share->getNode()->getName(),
+				$token,
 				$shareType,
+				$expirationDate,
+				DateTimeImmutable::createFromInterface($share->getShareTime() ?? $this->timeFactory->now())
 			);
+			try {
+				[$token, $remoteId] = $this->notifications->requestReShare(
+					$remoteShare['refresh_token'],
+					$remoteShare['remote_id'],
+					$shareId,
+					$remoteShare['remote'],
+					$shareWith,
+					$permissions,
+					$share->getNode()->getName(),
+					$shareType,
+				);
+			} catch (\Exception $e) {
+				$this->removeShareFromTable($shareId);
+				throw $e;
+			}
 			// remote share was create successfully if we get a valid token as return
 			if (is_string($token) && $token !== '') {
 				$this->updateSuccessfulReshare($shareId, $token);
@@ -175,7 +198,11 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 	 * @throws \Exception
 	 */
 	protected function createFederatedShare(IShare $share): string {
-		$token = $this->tokenHandler->generateToken();
+		$token = $share->getToken();
+		if ($token === null || $token === '') {
+			$token = $this->tokenHandler->generateToken();
+		}
+
 		$shareId = $this->addShareToDB(
 			$share->getNodeId(),
 			$share->getNodeType(),
@@ -185,7 +212,8 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 			$share->getPermissions(),
 			$token,
 			$share->getShareType(),
-			$share->getExpirationDate()
+			$share->getExpirationDate(),
+			DateTimeImmutable::createFromInterface($share->getShareTime() ?? $this->timeFactory->now()),
 		);
 
 		$failure = false;
@@ -265,7 +293,7 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 	 * @param int $shareType
 	 * @param \DateTime $expirationDate
 	 */
-	private function addShareToDB($itemSource, $itemType, $shareWith, $sharedBy, $uidOwner, $permissions, $token, $shareType, $expirationDate): string {
+	private function addShareToDB($itemSource, $itemType, $shareWith, $sharedBy, $uidOwner, $permissions, $token, $shareType, $expirationDate, DateTimeImmutable $shareTime): string {
 		$qb = $this->dbConnection->getQueryBuilder();
 		$qb->insert('share')
 			->setValue('share_type', $qb->createNamedParameter($shareType))
@@ -278,7 +306,7 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 			->setValue('permissions', $qb->createNamedParameter($permissions))
 			->setValue('expiration', $qb->createNamedParameter($expirationDate, IQueryBuilder::PARAM_DATETIME_MUTABLE))
 			->setValue('token', $qb->createNamedParameter($token))
-			->setValue('stime', $qb->createNamedParameter(time()));
+			->setValue('stime', $qb->createNamedParameter($shareTime->getTimestamp()));
 
 		/*
 		 * Added to fix https://github.com/owncloud/core/issues/22215
