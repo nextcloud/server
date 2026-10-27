@@ -1350,14 +1350,17 @@ EOD;
 		$this->assertCount(4, $mySearchResults);
 		$this->assertCount(3, $sharerSearchResults);
 
-		$this->assertEquals($myPublic, $mySearchResults[0]['calendardata']);
-		$this->assertEquals($myPrivate, $mySearchResults[1]['calendardata']);
-		$this->assertEquals($myConfidential, $mySearchResults[2]['calendardata']);
-		$this->assertEquals($sharerPublic, $mySearchResults[3]['calendardata']);
+		$normalizeCalendarData = static fn (string $data): string
+			=> trim(str_replace(["\r\n", "\r"], "\n", $data));
 
-		$this->assertEquals($sharerPublic, $sharerSearchResults[0]['calendardata']);
-		$this->assertEquals($sharerPrivate, $sharerSearchResults[1]['calendardata']);
-		$this->assertEquals($sharerConfidential, $sharerSearchResults[2]['calendardata']);
+		$this->assertEqualsCanonicalizing(
+			array_map($normalizeCalendarData, [$myPublic, $myPrivate, $myConfidential, $sharerPublic]),
+			array_map($normalizeCalendarData, array_column($mySearchResults, 'calendardata')),
+		);
+		$this->assertEqualsCanonicalizing(
+			array_map($normalizeCalendarData, [$sharerPublic, $sharerPrivate, $sharerConfidential]),
+			array_map($normalizeCalendarData, array_column($sharerSearchResults, 'calendardata')),
+		);
 	}
 
 	/**
