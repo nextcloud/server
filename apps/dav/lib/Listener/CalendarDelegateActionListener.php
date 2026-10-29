@@ -19,6 +19,7 @@ use OCP\Calendar\Events\CalendarObjectUpdatedEvent;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
 use OCP\IL10N;
+use OCP\Import\IImportScope;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
@@ -38,6 +39,7 @@ use Throwable;
  *
  * The email body is built with IMipService so the owner sees the same event
  * card used for regular invitations, including previous values on update.
+ * No email is sent for events written by an import.
  *
  * @template-implements IEventListener<CalendarObjectCreatedEvent|CalendarObjectUpdatedEvent|CalendarObjectDeletedEvent|CalendarObjectMovedToTrashEvent|CalendarObjectRestoredEvent>
  */
@@ -57,11 +59,16 @@ class CalendarDelegateActionListener implements IEventListener {
 		private readonly IL10NFactory $l10nFactory,
 		private readonly IMipService $imipService,
 		private readonly LoggerInterface $logger,
+		private readonly IImportScope $importScope,
 	) {
 	}
 
 	#[\Override]
 	public function handle(Event $event): void {
+		if ($this->importScope->isActive()) {
+			return;
+		}
+
 		$action = match (true) {
 			$event instanceof CalendarObjectCreatedEvent => self::ACTION_CREATE,
 			$event instanceof CalendarObjectUpdatedEvent => self::ACTION_UPDATE,

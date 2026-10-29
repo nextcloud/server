@@ -20,6 +20,7 @@ use OCP\Config\IUserConfig;
 use OCP\IAppConfig;
 use OCP\IDBConnection;
 use OCP\IL10N;
+use OCP\Import\IImportScope;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
@@ -40,6 +41,7 @@ class CalendarDelegateActionListenerTest extends TestCase {
 	private IMailer&MockObject $mailer;
 	private IEMailTemplate&MockObject $template;
 	private LoggerInterface&MockObject $logger;
+	private IImportScope&MockObject $importScope;
 	private CalendarDelegateActionListener $listener;
 
 	protected function setUp(): void {
@@ -84,6 +86,7 @@ class CalendarDelegateActionListenerTest extends TestCase {
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->importScope = $this->createMock(IImportScope::class);
 
 		$this->listener = new CalendarDelegateActionListener(
 			$this->userSession,
@@ -93,6 +96,7 @@ class CalendarDelegateActionListenerTest extends TestCase {
 			$l10nFactory,
 			$imipService,
 			$this->logger,
+			$this->importScope,
 		);
 	}
 
@@ -103,8 +107,7 @@ class CalendarDelegateActionListenerTest extends TestCase {
 		];
 	}
 
-	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'actorEmailProvider')]
-	public function testMailShowsActorAndCalendar(?string $actorEmail, string $expectedSubline): void {
+	private function actAsDelegate(?string $actorEmail): void {
 		$actor = $this->createMock(IUser::class);
 		$actor->method('getUID')->willReturn('bob');
 		$actor->method('getDisplayName')->willReturn('Bob');
@@ -115,6 +118,40 @@ class CalendarDelegateActionListenerTest extends TestCase {
 		$owner->method('getUID')->willReturn('alice');
 		$owner->method('getEMailAddress')->willReturn('alice@example.com');
 		$this->userManager->method('get')->with('alice')->willReturn($owner);
+	}
+
+	private function createdEvent(): CalendarObjectCreatedEvent {
+		$calendarData = <<<ICS
+			BEGIN:VCALENDAR
+			VERSION:2.0
+			BEGIN:VEVENT
+			UID:event-1
+			DTSTART;TZID=Europe/Berlin:20240701T080000
+			DTEND;TZID=Europe/Berlin:20240701T090000
+			SUMMARY:Team sync
+			END:VEVENT
+			END:VCALENDAR
+			ICS;
+
+		return new CalendarObjectCreatedEvent(
+			1,
+			['principaluri' => 'principals/users/alice', '{DAV:}displayname' => 'Work'],
+			[],
+			['calendardata' => $calendarData],
+		);
+	}
+
+	public function testNoMailDuringImport(): void {
+		$this->actAsDelegate('bob@example.com');
+		$this->importScope->method('isActive')->willReturn(true);
+		$this->mailer->expects(self::never())->method('send');
+
+		$this->listener->handle($this->createdEvent());
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'actorEmailProvider')]
+	public function testMailShowsActorAndCalendar(?string $actorEmail, string $expectedSubline): void {
+		$this->actAsDelegate($actorEmail);
 
 		$this->template->expects(self::once())
 			->method('setLanguage')
@@ -136,23 +173,6 @@ class CalendarDelegateActionListenerTest extends TestCase {
 		$this->mailer->expects(self::once())->method('send');
 		$this->logger->expects(self::never())->method('warning');
 
-		$calendarData = <<<ICS
-			BEGIN:VCALENDAR
-			VERSION:2.0
-			BEGIN:VEVENT
-			UID:event-1
-			DTSTART;TZID=Europe/Berlin:20240701T080000
-			DTEND;TZID=Europe/Berlin:20240701T090000
-			SUMMARY:Team sync
-			END:VEVENT
-			END:VCALENDAR
-			ICS;
-
-		$this->listener->handle(new CalendarObjectCreatedEvent(
-			1,
-			['principaluri' => 'principals/users/alice', '{DAV:}displayname' => 'Work'],
-			[],
-			['calendardata' => $calendarData],
-		));
+		$this->listener->handle($this->createdEvent());
 	}
 }
