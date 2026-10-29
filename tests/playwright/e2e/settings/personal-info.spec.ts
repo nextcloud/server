@@ -79,7 +79,7 @@ test.describe('Settings: Change personal information', () => {
 		await saved1
 
 		// Profile is disabled: the public profile page shows a "not found" heading
-		await page.goto(`/u/${user.userId}`, { waitUntil: 'networkidle' })
+		await page.goto(`/u/${user.userId}`)
 		await expect(page.getByRole('heading', { name: /Profile not found/i })).toBeVisible()
 
 		// Re-enable the profile
@@ -134,10 +134,10 @@ test.describe('Settings: Change personal information', () => {
 			await page.goto('/settings/user')
 
 			await page.getByRole('combobox', { name: 'Locale' }).fill('German')
-			await page.getByRole('option', { name: /^German/ }).filter({ hasText: /\(Germany\)/ }).click()
-
 			// Locale change triggers a full page reload
-			await page.waitForLoadState('networkidle')
+			const reloaded = page.waitForEvent('load')
+			await page.getByRole('option', { name: /^German/ }).filter({ hasText: /\(Germany\)/ }).click()
+			await reloaded
 			// After reload the German locale option is reflected in the combobox
 			await expect(page.getByRole('combobox', { name: 'Locale' })).toBeVisible()
 			await expect(page.getByText(/German \(Germany\)/)).toBeVisible()
