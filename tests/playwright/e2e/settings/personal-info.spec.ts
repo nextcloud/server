@@ -59,16 +59,10 @@ test.describe('Settings: Change personal information', () => {
 	test.beforeAll(async () => {
 		// Prevent the Fediverse section from making outbound HTTP requests
 		await runOcc(['config:system:set', 'has_internet_connection', '--type', 'bool', '--value', 'false'])
-		// Let each user choose their own language and locale
-		await runOcc(['config:system:delete', 'force_language'])
-		await runOcc(['config:system:delete', 'force_locale'])
 	})
 
 	test.afterAll(async () => {
 		await runOcc(['config:system:delete', 'has_internet_connection'])
-		// Restore English defaults so other test suites are unaffected
-		await runOcc(['config:system:set', 'force_language', '--value', 'en'])
-		await runOcc(['config:system:set', 'force_locale', '--value', 'en_US'])
 	})
 
 	// ── Profile ───────────────────────────────────────────────────────────────
@@ -99,35 +93,55 @@ test.describe('Settings: Change personal information', () => {
 		await expect(page.getByRole('heading', { name: user.userId })).toBeVisible()
 	})
 
-	// ── Language ──────────────────────────────────────────────────────────────
+	// ── Language & locale ─────────────────────────────────────────────────────
 
-	// eslint-disable-next-line @typescript-eslint/no-unused-vars -- we need the user fixture to ensure the test user is created and cleaned up
-	test('can change language', async ({ page, user }) => {
-		await page.goto('/settings/user')
+	test.describe('Language & locale', () => {
+		// The section is read-only while a language or locale is enforced. Lifting
+		// the instance-wide enforcement must happen in a single worker, otherwise
+		// one worker's cleanup re-enforces it while another is still testing.
+		test.describe.configure({ mode: 'serial' })
 
-		// NcSelect: type to filter, click the option (teleported to <body>)
-		await page.getByRole('combobox', { name: 'Language' }).scrollIntoViewIfNeeded()
-		await page.getByRole('combobox', { name: 'Language' }).fill('Ned')
-		await page.getByRole('option', { name: /Neder\s?lands/ }).click()
+		test.beforeAll(async () => {
+			await runOcc(['config:system:delete', 'force_language'])
+			await runOcc(['config:system:delete', 'force_locale'])
+		})
 
-		// Language change triggers a full page reload; wait for Dutch UI
-		await expect(page.getByRole('combobox', { name: 'Taal' })).toBeVisible({ timeout: 15_000 })
-		await expect(page.getByText('Help met vertalen')).toBeVisible()
-	})
+		test.afterAll(async () => {
+			// Restore the test server's English defaults for the other suites
+			await runOcc(['config:system:set', 'force_language', '--value', 'en'])
+			await runOcc(['config:system:set', 'force_locale', '--value', 'en_US'])
+		})
 
-	// ── Locale ────────────────────────────────────────────────────────────────
+		// ── Language ──────────────────────────────────────────────────────────────
 
-	test('can change locale', async ({ page }) => {
-		await page.goto('/settings/user')
+		// eslint-disable-next-line @typescript-eslint/no-unused-vars -- we need the user fixture to ensure the test user is created and cleaned up
+		test('can change language', async ({ page, user }) => {
+			await page.goto('/settings/user')
 
-		await page.getByRole('combobox', { name: 'Locale' }).fill('German')
-		await page.getByRole('option', { name: /^German/ }).filter({ hasText: /\(Germany\)/ }).click()
+			// NcSelect: type to filter, click the option (teleported to <body>)
+			await page.getByRole('combobox', { name: 'Language' }).scrollIntoViewIfNeeded()
+			await page.getByRole('combobox', { name: 'Language' }).fill('Ned')
+			await page.getByRole('option', { name: /Neder\s?lands/ }).click()
 
-		// Locale change triggers a full page reload
-		await page.waitForLoadState('networkidle')
-		// After reload the German locale option is reflected in the combobox
-		await expect(page.getByRole('combobox', { name: 'Locale' })).toBeVisible()
-		await expect(page.getByText(/German \(Germany\)/)).toBeVisible()
+			// Language change triggers a full page reload; wait for Dutch UI
+			await expect(page.getByRole('combobox', { name: 'Taal' })).toBeVisible({ timeout: 15_000 })
+			await expect(page.getByText('Help met vertalen')).toBeVisible()
+		})
+
+		// ── Locale ────────────────────────────────────────────────────────────────
+
+		test('can change locale', async ({ page }) => {
+			await page.goto('/settings/user')
+
+			await page.getByRole('combobox', { name: 'Locale' }).fill('German')
+			await page.getByRole('option', { name: /^German/ }).filter({ hasText: /\(Germany\)/ }).click()
+
+			// Locale change triggers a full page reload
+			await page.waitForLoadState('networkidle')
+			// After reload the German locale option is reflected in the combobox
+			await expect(page.getByRole('combobox', { name: 'Locale' })).toBeVisible()
+			await expect(page.getByText(/German \(Germany\)/)).toBeVisible()
+		})
 	})
 
 	// ── Primary email ─────────────────────────────────────────────────────────
