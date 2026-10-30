@@ -20,8 +20,9 @@ use OCP\AppFramework\Attribute\Consumable;
  * can write millions of files and shares. While an import runs, the server
  * skips informing users about the changes it makes: activity events published
  * through {@see \OCP\Activity\IManager} are dropped, notifications are dropped
- * before they are stored or pushed and no mails are sent for new shares or to
- * calendar owners about events written by a delegate.
+ * before they are stored or pushed, no mails are sent for new shares or to
+ * calendar owners about events written by a delegate, and no "recently
+ * contacted" entries are recorded.
  * Everything else (events, hooks, file cache, versions, …) works as usual.
  *
  * Components that inform users on their own have to check
