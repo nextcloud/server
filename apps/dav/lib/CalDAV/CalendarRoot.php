@@ -52,7 +52,8 @@ class CalendarRoot extends \Sabre\CalDAV\CalendarRoot {
 			$principal,
 			$this->logger,
 			$this->federatedCalendarFactory,
-			array_key_exists($principal['uri'], $this->returnCachedSubscriptions)
+			array_key_exists($principal['uri'], $this->returnCachedSubscriptions),
+			$this->principalBackend,
 		);
 	}
 
