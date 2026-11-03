@@ -817,4 +817,60 @@ class PublicKeyTokenProviderTest extends TestCase {
 
 		$this->tokenProvider->updatePasswords($uid, 'bar2');
 	}
+
+	public function testUpdatePasswordsInvalidatesSessionsWithOutdatedPassword(): void {
+		$uid = 'myUID';
+		$this->config->method('getSystemValueBool')
+			->willReturnMap([
+				['auth.storeCryptedPassword', true, true],
+			]);
+
+		$generateToken = fn (string $token, ?string $password, int $type): PublicKeyToken => $this->tokenProvider->generateToken(
+			$token . 'tokentokentokentoken',
+			$uid,
+			$uid,
+			$password,
+			$token,
+			$type,
+		);
+		$currentSession1 = $generateToken('current1', 'bar2', IToken::TEMPORARY_TOKEN);
+		$outdatedAppPassword = $generateToken('app', 'bar', IToken::PERMANENT_TOKEN);
+		$outdatedSession1 = $generateToken('outdated1', 'bar', IToken::TEMPORARY_TOKEN);
+		$currentSession2 = $generateToken('current2', 'bar2', IToken::TEMPORARY_TOKEN);
+		$currentSession2->setPasswordHash($currentSession1->getPasswordHash());
+		$outdatedSession2 = $generateToken('outdated2', 'bar', IToken::TEMPORARY_TOKEN);
+		$outdatedSession2->setPasswordHash($outdatedSession1->getPasswordHash());
+		$passwordlessSession = $generateToken('passwordless', null, IToken::TEMPORARY_TOKEN);
+
+		$this->mapper->expects($this->once())
+			->method('getTokenByUser')
+			->with($uid)
+			->willReturn([
+				$currentSession1,
+				$outdatedAppPassword,
+				$outdatedSession1,
+				$currentSession2,
+				$outdatedSession2,
+				$passwordlessSession,
+			]);
+
+		$updated = [];
+		$this->mapper->method('update')
+			->willReturnCallback(function (PublicKeyToken $t) use (&$updated) {
+				$updated[] = $t;
+				return $t;
+			});
+		$invalidated = [];
+		$this->mapper->method('invalidate')
+			->willReturnCallback(function (string $token) use (&$invalidated): void {
+				$invalidated[] = $token;
+			});
+
+		$this->tokenProvider->updatePasswords($uid, 'bar2');
+
+		$this->assertSame([$outdatedAppPassword, $passwordlessSession], $updated);
+		$this->assertSame([$outdatedSession1->getToken(), $outdatedSession2->getToken()], $invalidated);
+		$this->assertSame('bar2', $this->tokenProvider->getPassword($outdatedAppPassword, 'apptokentokentokentoken'));
+		$this->assertSame('bar', $this->tokenProvider->getPassword($outdatedSession1, 'outdated1tokentokentokentoken'));
+	}
 }
