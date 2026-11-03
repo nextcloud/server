@@ -173,10 +173,8 @@ interface IProvider {
 	public function markPasswordInvalid(OCPIToken $token, string $tokenId);
 
 	/**
-	 * Update all the passwords of $uid if required
-	 *
-	 * @param string $uid
-	 * @param string $password
+	 * Update all the app passwords of $uid if required
+	 * Session tokens that were created with a different password are invalidated
 	 */
 	public function updatePasswords(string $uid, string $password);
 }
