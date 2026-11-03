@@ -144,11 +144,17 @@ class Session implements IUserSession, Emitter {
 	 *
 	 * @param IUser|null $user
 	 */
-	public function setUser($user) {
-		if (is_null($user)) {
+	#[\Override]
+	public function setUser($user): void {
+		$previousUserId = $this->session->get('user_id');
+		$newUserId = $user?->getUID();
+		if ($previousUserId !== null && $previousUserId !== $newUserId) {
+			$this->session->clear();
+		}
+		if (is_null($newUserId)) {
 			$this->session->remove('user_id');
 		} else {
-			$this->session->set('user_id', $user->getUID());
+			$this->session->set('user_id', $newUserId);
 		}
 		$this->activeUser = $user;
 	}
