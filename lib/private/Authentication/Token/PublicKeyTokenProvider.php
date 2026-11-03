@@ -542,6 +542,18 @@ class PublicKeyTokenProvider implements IProvider {
 						$hashNeedsUpdate[$passwordHash] = false;
 					}
 					$needsUpdating = $hashNeedsUpdate[$passwordHash] ?? true;
+				} else {
+					$needsUpdating = $hashNeedsUpdate[$passwordHash];
+				}
+
+				if ($needsUpdating && $passwordHash !== null && $t->getType() === OCPIToken::TEMPORARY_TOKEN) {
+					// Only app passwords follow a password change. A session that was
+					// opened with another password is deleted (like in setPassword),
+					// otherwise it would outlive the password change
+					$this->mapper->invalidate($t->getToken());
+					$this->cacheInvalidHash($t->getToken());
+					$this->eventDispatcher->dispatchTyped(new TokenInvalidatedEvent($t));
+					continue;
 				}
 
 				if ($needsUpdating) {
