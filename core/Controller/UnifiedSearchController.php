@@ -62,7 +62,7 @@ class UnifiedSearchController extends OCSController {
 	public function getProviders(string $from = ''): DataResponse {
 		[$route, $parameters] = $this->getRouteInformation($from);
 
-		$result = $this->composer->getProviders($route, $parameters);
+		$result = $this->composer->getProviders($this->userSession->getUser(), $route, $parameters);
 		$response = new DataResponse($result);
 		$response->setETag(md5(json_encode($result)));
 		return $response;
