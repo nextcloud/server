@@ -33,7 +33,7 @@ class UserDeletedTokenCleanupListenerTest extends TestCase {
 
 	public function testHandleUnrelated(): void {
 		$event = new Event();
-		$this->getAutoMock(Manager::class)->expects($this->never())->method('getTokenByUser');
+		$this->getAutoMock(Manager::class)->expects($this->never())->method('getAllTokensByUser');
 		$this->getAutoMock(RememberLoginTokenMapper::class)->expects($this->never())->method('deleteByUid');
 		$this->getAutoMock(LoggerInterface::class)->expects($this->never())->method('error');
 
@@ -46,7 +46,7 @@ class UserDeletedTokenCleanupListenerTest extends TestCase {
 		$event = new UserDeletedEvent($user);
 		$exception = new Exception('nope');
 		$this->getAutoMock(Manager::class)->expects($this->once())
-			->method('getTokenByUser')
+			->method('getAllTokensByUser')
 			->with('user123')
 			->willThrowException($exception);
 		$this->getAutoMock(RememberLoginTokenMapper::class)->expects($this->once())
@@ -64,7 +64,7 @@ class UserDeletedTokenCleanupListenerTest extends TestCase {
 		$event = new UserDeletedEvent($user);
 		$exception = new Exception('nope');
 		$this->getAutoMock(Manager::class)->expects($this->once())
-			->method('getTokenByUser')
+			->method('getAllTokensByUser')
 			->with('user123')
 			->willReturn([]);
 		$this->getAutoMock(RememberLoginTokenMapper::class)->expects($this->once())
@@ -88,7 +88,7 @@ class UserDeletedTokenCleanupListenerTest extends TestCase {
 		$token3 = $this->createMock(IToken::class);
 		$token3->method('getId')->willReturn(3);
 		$this->getAutoMock(Manager::class)->expects($this->once())
-			->method('getTokenByUser')
+			->method('getAllTokensByUser')
 			->with('user123')
 			->willReturn([
 				$token1,

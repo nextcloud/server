@@ -125,6 +125,15 @@ interface IProvider {
 	public function getTokenByUser(string $uid): array;
 
 	/**
+	 * Get every token of a user, without the limit of getTokenByUser()
+	 *
+	 * Tokens may be deleted or updated while iterating.
+	 *
+	 * @return iterable<OCPIToken>
+	 */
+	public function getAllTokensByUser(string $uid): iterable;
+
+	/**
 	 * Get the (unencrypted) password of the given token
 	 *
 	 * @param OCPIToken $savedToken
