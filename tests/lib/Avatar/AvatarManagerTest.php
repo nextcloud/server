@@ -280,7 +280,8 @@ class AvatarManagerTest extends \Test\TestCase {
 			->with('invalidUser')
 			->willReturn(null);
 
-		$this->avatarManager->getAvatar('invalidUser');
+		$avatar = $this->avatarManager->getAvatar('invalidUser');
+		$this->assertInstanceOf(\OC\Avatar\GuestAvatar::class, $avatar);
 	}
 
 	public function testGetAvatarForRemoteUser(): void {
