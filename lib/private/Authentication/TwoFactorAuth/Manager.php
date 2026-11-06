@@ -14,7 +14,6 @@ use Exception;
 use OC\Authentication\Token\IProvider as TokenProvider;
 use OC\User\Session;
 use OCP\Activity\IManager;
-use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Authentication\Exceptions\InvalidTokenException;
 use OCP\Authentication\TwoFactorAuth\IActivatableAtLogin;
@@ -216,8 +215,8 @@ class Manager {
 			// Clear token from db
 			$sessionId = $this->session->getId();
 			$token = $this->tokenProvider->getToken($sessionId);
-			$tokenId = $token->getId();
-			$this->config->deleteUserValue($user->getUID(), 'login_token_2fa', (string)$tokenId);
+			$loginId = $this->tokenProvider->getLoginId($token);
+			$this->config->deleteUserValue($user->getUID(), 'login_token_2fa', (string)$loginId);
 
 			$this->dispatcher->dispatchTyped(new TwoFactorProviderForUserEnabled($user, $provider));
 			$this->dispatcher->dispatchTyped(new TwoFactorProviderChallengePassed($user, $provider));
@@ -288,10 +287,10 @@ class Manager {
 			try {
 				$sessionId = $this->session->getId();
 				$token = $this->tokenProvider->getToken($sessionId);
-				$tokenId = $token->getId();
-				$tokensNeeding2FA = $this->config->getUserKeys($user->getUID(), 'login_token_2fa');
+				$loginId = $this->tokenProvider->getLoginId($token);
+				$loginsNeeding2FA = $this->config->getUserKeys($user->getUID(), 'login_token_2fa');
 
-				if (!\in_array((string)$tokenId, $tokensNeeding2FA, true)) {
+				if (!\in_array((string)$loginId, $loginsNeeding2FA, true)) {
 					$this->session->set(self::SESSION_UID_DONE, $user->getUID());
 					return false;
 				}
@@ -345,19 +344,16 @@ class Manager {
 
 		$id = $this->session->getId();
 		$token = $this->tokenProvider->getToken($id);
-		$this->config->setUserValue($user->getUID(), 'login_token_2fa', (string)$token->getId(), (string)$this->timeFactory->getTime());
+		// Tracked by login, as its session token gets a new id when it is renewed
+		$this->config->setUserValue($user->getUID(), 'login_token_2fa', (string)$this->tokenProvider->getLoginId($token), (string)$this->timeFactory->getTime());
 	}
 
 	public function clearTwoFactorPending(string $userId) {
-		$tokensNeeding2FA = $this->config->getUserKeys($userId, 'login_token_2fa');
+		$loginsNeeding2FA = $this->config->getUserKeys($userId, 'login_token_2fa');
 
-		foreach ($tokensNeeding2FA as $tokenId) {
-			$this->config->deleteUserValue($userId, 'login_token_2fa', $tokenId);
-
-			try {
-				$this->tokenProvider->invalidateTokenById($userId, (int)$tokenId);
-			} catch (DoesNotExistException $e) {
-			}
+		foreach ($loginsNeeding2FA as $loginId) {
+			$this->config->deleteUserValue($userId, 'login_token_2fa', $loginId);
+			$this->tokenProvider->invalidateTokenById($userId, (int)$loginId);
 		}
 	}
 }
