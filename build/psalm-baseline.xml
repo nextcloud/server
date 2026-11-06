@@ -8741,11 +8741,6 @@
       <code><![CDATA[getCache]]></code>
     </PossiblyNullReference>
   </file>
-  <file src="lib/private/Files/ObjectStore/Azure.php">
-    <PossiblyFalseArgument>
-      <code><![CDATA[strpos($this->endpoint, ':')]]></code>
-    </PossiblyFalseArgument>
-  </file>
   <file src="lib/private/Files/ObjectStore/ObjectStoreScanner.php">
     <PossiblyInvalidArrayAccess>
       <code><![CDATA[$stat['size']]]></code>
