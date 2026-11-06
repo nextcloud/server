@@ -216,6 +216,17 @@ class PublicKeyTokenMapper extends QBMapper {
 		return $qb->executeStatement() === 1;
 	}
 
+	/**
+	 * Delete the session tokens that a renewal superseded before $before, except those that are marked for wipe
+	 */
+	public function deleteSuperseded(int $before): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete($this->tableName)
+			->where($qb->expr()->lt('superseded_at', $qb->createNamedParameter($before, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->neq('type', $qb->createNamedParameter(IToken::WIPE_TOKEN, IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+	}
+
 	public function getTokenByUserAndId(string $uid, int $id): ?string {
 		/* @var $qb IQueryBuilder */
 		$qb = $this->db->getQueryBuilder();

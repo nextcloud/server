@@ -14,6 +14,7 @@ use OC\Authentication\Exceptions\ExpiredTokenException;
 use OC\Authentication\Exceptions\InvalidTokenException;
 use OC\Authentication\Exceptions\PasswordlessTokenException;
 use OC\Authentication\Exceptions\WipeTokenException;
+use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\PublicKeyToken;
 use OC\Authentication\Token\PublicKeyTokenMapper;
 use OC\Authentication\Token\PublicKeyTokenProvider;
@@ -685,7 +686,7 @@ class PublicKeyTokenProviderTest extends TestCase {
 			],
 			'renewal' => [
 				'call' => static fn (PublicKeyTokenProvider $provider) => $provider->renewSessionToken('sessionIdtokentokentokentoken', 'newIdtokentokentokentoken'),
-				'hidden' => ['newSessionTokenOfLogin' => [1, 2, 3]],
+				'hidden' => ['renew' => [0, 1], 'newSessionTokenOfLogin' => [1, 2, 3]],
 			],
 			'new token' => [
 				'call' => static fn (PublicKeyTokenProvider $provider) => $provider->generateToken('sessionIdtokentokentokentoken', 'user', 'User', str_repeat('e', 500), 'Firefox'),
@@ -978,6 +979,9 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$this->mapper->expects($this->once())
 			->method('invalidateExpired')
 			->with($this->time - 900);
+		$this->mapper->expects($this->once())
+			->method('deleteSuperseded')
+			->with($this->time - IProvider::SUPERSEDED_GRACE_PERIOD);
 
 		$this->tokenProvider->invalidateOldTokens();
 	}
@@ -1253,6 +1257,7 @@ class PublicKeyTokenProviderTest extends TestCase {
 			'app password' => ['type' => IToken::PERMANENT_TOKEN, 'meanwhile' => null],
 			'one-time token' => ['type' => IToken::ONETIME_TOKEN, 'meanwhile' => null],
 			'marked for wipe meanwhile' => ['type' => IToken::TEMPORARY_TOKEN, 'meanwhile' => static fn (PublicKeyToken $token) => $token->wipe()],
+			'grace period ended meanwhile' => ['type' => IToken::TEMPORARY_TOKEN, 'meanwhile' => static fn (PublicKeyToken $token) => $token->setSupersededAt(1)],
 			// As SQLite can do
 			'id reused for another token meanwhile' => ['type' => IToken::TEMPORARY_TOKEN, 'meanwhile' => static fn (PublicKeyToken $token) => $token->setToken('another token')],
 		];
@@ -1260,6 +1265,21 @@ class PublicKeyTokenProviderTest extends TestCase {
 
 	#[DataProvider(methodName: 'refusedRenewalSourceData')]
 	public function testRenewSessionTokenRefusesTheSource(int $type, ?\Closure $meanwhile): void {
+		$this->mockRefusedRenewalSource($type, $meanwhile);
+
+		$this->tokenProvider->renewSessionToken('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken');
+	}
+
+	#[DataProvider(methodName: 'refusedRenewalSourceData')]
+	public function testRenewSessionTokenWithGracePeriodRefusesTheSource(int $type, ?\Closure $meanwhile): void {
+		$this->mockRefusedRenewalSource($type, $meanwhile);
+		$this->mapper->expects($this->never())
+			->method('update');
+
+		$this->tokenProvider->renewSessionTokenWithGracePeriod('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken', fn () => $this->fail('Nothing is stored with a refused renewal'));
+	}
+
+	private function mockRefusedRenewalSource(int $type, ?\Closure $meanwhile): void {
 		$sourceToken = $this->sessionToken(type: $type);
 		// The token as this request found it, in the cache or the database
 		$this->mapper->method('getToken')->willReturn(clone $sourceToken);
@@ -1274,8 +1294,124 @@ class PublicKeyTokenProviderTest extends TestCase {
 			->method('insert');
 		// Includes the exceptions for expired and wiped tokens
 		$this->expectException(OCPInvalidTokenException::class);
+	}
 
-		$this->tokenProvider->renewSessionToken('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken');
+	public function testRenewSessionTokenWithGracePeriodKeepsTheSource(): void {
+		$source = $this->sessionToken();
+		$source->setLoginId(5);
+		$source->setLastActivity($this->time - 30);
+		$this->mapper->method('getToken')->willReturn($source);
+		$this->mapper->method('getTokenById')->with(9, true)->willReturn($source);
+
+		$this->mapper->expects($this->never())
+			->method('deleteSessionToken');
+		// Requests that still send the old session id can renew it as well during the grace period
+		$this->mapper->expects($this->once())
+			->method('update')
+			->with($this->callback(fn (PublicKeyToken $token): bool => $token->getId() === 9
+				&& $token->getSupersededAt() === $this->time
+				&& $token->getLastActivity() === $this->time));
+		$this->mapper->expects($this->once())
+			->method('insert')
+			->with($this->callback(fn (PublicKeyToken $token): bool => $token->getLoginId() === 5 && $token->getSupersededAt() === null));
+
+		$this->tokenProvider->renewSessionTokenWithGracePeriod('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken');
+	}
+
+	public function testRenewSessionTokenWithGracePeriodStoresInItsTransaction(): void {
+		/** @var list<string> $steps */
+		$steps = [];
+		$this->cache->method('set')
+			->willReturnCallback(function () use (&$steps): bool {
+				$steps[] = 'cache';
+				return true;
+			});
+		$source = $this->sessionToken();
+		$this->mapper->method('getToken')->willReturn($source);
+		$this->mapper->method('getTokenById')->with(9, true)->willReturn($source);
+		$commits = 0;
+		foreach (['beginTransaction', 'commit', 'rollBack'] as $method) {
+			$this->db->method($method)
+				->willReturnCallback(function () use (&$steps, &$commits, $method): void {
+					$steps[] = $method;
+					if ($method === 'commit' && ++$commits === 1) {
+						throw DbalException::wrap($this->createMock(DeadlockException::class));
+					}
+				});
+		}
+
+		$steps = [];
+		$this->tokenProvider->renewSessionTokenWithGracePeriod('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken', function () use (&$steps): void {
+			$steps[] = 'store';
+		});
+
+		// Looking up the source caches it, the result is cached after the commit
+		$this->assertSame(['cache', 'beginTransaction', 'store', 'commit', 'rollBack', 'beginTransaction', 'store', 'commit', 'cache', 'cache'], $steps);
+	}
+
+	public function testRenewSessionTokenWithGracePeriodOfASupersededSource(): void {
+		$source = $this->sessionToken();
+		// A concurrent request renewed it already
+		$source->setSupersededAt($this->time - 30);
+		$source->setLastActivity($this->time - 30);
+		$this->mapper->method('getToken')->willReturn($source);
+		$this->mapper->method('getTokenById')->with(9, true)->willReturn($source);
+
+		// Its grace period doesn't start again, but the renewal still writes it
+		$this->mapper->expects($this->once())
+			->method('update')
+			->with($this->callback(fn (PublicKeyToken $token): bool => $token->getSupersededAt() === $this->time - 30
+				&& $token->getLastActivity() === $this->time));
+		$this->mapper->expects($this->once())
+			->method('insert');
+
+		$this->tokenProvider->renewSessionTokenWithGracePeriod('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken');
+	}
+
+	public function testRenewSessionTokenWithGracePeriodWritesTheSourceInTheSameSecond(): void {
+		$source = $this->sessionToken();
+		$source->setSupersededAt($this->time);
+		$source->setLastActivity($this->time);
+		$source->resetUpdatedFields();
+		$this->mapper->method('getToken')->willReturn($source);
+		$this->mapper->method('getTokenById')->with(9, true)->willReturn($source);
+
+		$this->mapper->expects($this->once())
+			->method('update')
+			->with($this->callback(fn (PublicKeyToken $token): bool => array_keys($token->getUpdatedFields()) === ['lastActivity']
+				&& $token->getLastActivity() === $this->time + 1));
+
+		$this->tokenProvider->renewSessionTokenWithGracePeriod('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken');
+	}
+
+	public function testGetSupersededTokenMarkedForWipe(): void {
+		$token = $this->sessionToken();
+		$token->setSupersededAt($this->time - IProvider::SUPERSEDED_GRACE_PERIOD - 1);
+		$token->wipe();
+		$this->mapper->method('getToken')->willReturn($token);
+
+		$this->expectException(WipeTokenException::class);
+
+		$this->tokenProvider->getToken('sourceIdtokentokentokentoken');
+	}
+
+	public static function supersededTokenData(): array {
+		return [
+			'within the grace period' => ['supersededAgo' => IProvider::SUPERSEDED_GRACE_PERIOD, 'valid' => true],
+			'after the grace period' => ['supersededAgo' => IProvider::SUPERSEDED_GRACE_PERIOD + 1, 'valid' => false],
+		];
+	}
+
+	#[DataProvider(methodName: 'supersededTokenData')]
+	public function testGetSupersededToken(int $supersededAgo, bool $valid): void {
+		$token = $this->sessionToken();
+		$token->setSupersededAt($this->time - $supersededAgo);
+		$this->mapper->method('getToken')->willReturn($token);
+
+		if (!$valid) {
+			$this->expectException(InvalidTokenException::class);
+		}
+		$this->assertSame($token, $this->tokenProvider->getToken('sourceIdtokentokentokentoken'));
 	}
 
 	public function testGetToken(): void {

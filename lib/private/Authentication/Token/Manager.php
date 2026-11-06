@@ -158,6 +158,11 @@ class Manager implements IProvider, OCPIProvider {
 		}
 	}
 
+	#[\Override]
+	public function renewSessionTokenWithGracePeriod(string $oldSessionId, string $sessionId, ?\Closure $store = null): OCPIToken {
+		return $this->publicKeyTokenProvider->renewSessionTokenWithGracePeriod($oldSessionId, $sessionId, $store);
+	}
+
 	/**
 	 * @param OCPIToken $savedToken
 	 * @param string $tokenId session token
