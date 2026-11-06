@@ -1031,7 +1031,9 @@ class Session implements IUserSession, Emitter {
 			return false;
 		}
 
-		$isLegacyRememberLoginToken = false;
+		$now = $this->timeFactory->getTime();
+		$lifetime = $this->config->getSystemValueInt('remember_login_cookie_lifetime', 60 * 60 * 24 * 15);
+		$rememberLoginToken = null;
 		try {
 			// try to get token from 'remember_login_tokens' table
 			$rememberLoginToken = $this->getRememberLoginTokenMapper()->findByToken($currentToken);
@@ -1042,29 +1044,34 @@ class Session implements IUserSession, Emitter {
 				]);
 				return false;
 			}
+			$issuedAt = $this->getRememberLoginTokenMapper()->getIssuedAt($rememberLoginToken);
 		} catch (DoesNotExistException $ex) {
 			// TODO: remove in Nextcloud 37, after adding a repair step to delete legacy 'login_token' entries from the 'preferences' table
-			// try to get token from 'preferences' table
+			// try to get token from 'preferences' table, among the stored keys first, as a cookie can be too long for a preference key
 			$legacyRememberLoginTokens = $this->config->getUserKeys($uid, 'login_token');
-			$isLegacyRememberLoginToken = in_array($currentToken, $legacyRememberLoginTokens, true);
-			if ($isLegacyRememberLoginToken) {
-				// remove token from 'preferences' table
-				$this->config->deleteUserValue($uid, 'login_token', $currentToken);
-			} else {
-				$this->logger->info('Tried to log in but could not verify token', [
-					'app' => 'core',
-					'user' => $uid,
-				]);
-				return false;
-			}
+			// When the token was issued, moved back for a replaced token so that its lifetime ends with the grace period
+			$issuedAt = in_array($currentToken, $legacyRememberLoginTokens, true)
+				? (int)$this->config->getUserValue($uid, 'login_token', $currentToken)
+				: null;
+		}
+		if ($issuedAt === null || $issuedAt < $now - $lifetime
+			|| ($rememberLoginToken?->supersededAt ?? $now) < $now - IProvider::SUPERSEDED_GRACE_PERIOD) {
+			$this->logger->info('Tried to log in but could not verify token', [
+				'app' => 'core',
+				'user' => $uid,
+			]);
+			return false;
 		}
 
 		try {
 			$oldToken = $this->tokenProvider->getToken($oldSessionId);
 		} catch (InvalidTokenException $ex) {
-			if (!$isLegacyRememberLoginToken) {
+			if ($rememberLoginToken !== null) {
 				// remove token from 'remember_login_tokens' table
 				$this->getRememberLoginTokenMapper()->deleteByToken($currentToken);
+			} else {
+				// remove token from 'preferences' table
+				$this->config->deleteUserValue($uid, 'login_token', $currentToken);
 			}
 			$this->logger->warning('Could not find the session token to renew', [
 				'app' => 'core',
@@ -1086,19 +1093,13 @@ class Session implements IUserSession, Emitter {
 		// fork the session, as concurrent requests would otherwise lose its data.
 		$this->session->regenerateId();
 
-		if (!$isLegacyRememberLoginToken) {
-			$this->getRememberLoginTokenMapper()->deleteByToken($currentToken);
-		}
-		$newToken = $this->createRememberLoginToken($uid);
-
-		$this->logger->debug('Remember-me token replaced', [
-			'app' => 'core',
-			'user' => $uid,
-		]);
-
+		$newToken = $this->random->generate(32);
 		try {
 			$sessionId = $this->session->getId();
-			$token = $this->tokenProvider->renewSessionToken($oldSessionId, $sessionId);
+			// A login that can't be renewed must not leave a remember-me token behind that nobody has
+			$token = $this->tokenProvider->renewSessionTokenWithGracePeriod($oldSessionId, $sessionId, function () use ($uid, $newToken): void {
+				$this->storeRememberLoginToken($uid, $newToken);
+			});
 			$this->logger->debug('Session token replaced', [
 				'app' => 'core',
 				'user' => $uid,
@@ -1120,6 +1121,22 @@ class Session implements IUserSession, Emitter {
 		}
 
 		$this->setMagicInCookie($user->getUID(), $newToken);
+
+		// Keep the replaced token valid for requests that were sent with it before this response arrives. It is replaced
+		// last, so a login that fails halfway can be repeated with it.
+		$replacedAt = $this->timeFactory->getTime();
+		if ($rememberLoginToken === null) {
+			$movedBackIssuedAt = $replacedAt - $lifetime + IProvider::SUPERSEDED_GRACE_PERIOD;
+			if ($issuedAt > $movedBackIssuedAt) {
+				$this->config->setUserValue($uid, 'login_token', $currentToken, (string)$movedBackIssuedAt);
+			}
+		} elseif ($rememberLoginToken->supersededAt === null) {
+			$this->getRememberLoginTokenMapper()->markSuperseded($rememberLoginToken, $replacedAt);
+		}
+		$this->logger->debug('Remember-me token replaced', [
+			'app' => 'core',
+			'user' => $uid,
+		]);
 
 		//login
 		$this->setUser($user);
@@ -1145,21 +1162,20 @@ class Session implements IUserSession, Emitter {
 			return;
 		}
 
-		$token = $this->createRememberLoginToken($user->getUID());
+		$token = $this->random->generate(32);
+		$this->storeRememberLoginToken($user->getUID(), $token);
 		$this->setMagicInCookie($user->getUID(), $token);
 	}
 
-	/**
-	 * Generates a new remember login token, stores it for the given user and returns the plain token
-	 */
-	private function createRememberLoginToken(string $uid): string {
-		$token = $this->random->generate(32);
+	private function storeRememberLoginToken(
+		string $uid,
+		#[\SensitiveParameter]
+		string $token,
+	): void {
 		$rememberLoginToken = new RememberLoginToken();
 		$rememberLoginToken->uid = $uid;
 		$rememberLoginToken->token = $token;
 		$this->getRememberLoginTokenMapper()->insert($rememberLoginToken);
-
-		return $token;
 	}
 
 	/**

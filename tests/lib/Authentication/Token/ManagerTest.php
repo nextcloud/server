@@ -232,6 +232,18 @@ class ManagerTest extends TestCase {
 		$this->manager->renewSessionToken('oldId', 'newId');
 	}
 
+	public function testRenewSessionTokenWithGracePeriodPublicKey(): void {
+		$token = $this->createMock(PublicKeyToken::class);
+		$store = static function (): void {
+		};
+		$this->getAutoMock(PublicKeyTokenProvider::class)->expects($this->once())
+			->method('renewSessionTokenWithGracePeriod')
+			->with('oldId', 'newId', $store)
+			->willReturn($token);
+
+		$this->assertSame($token, $this->manager->renewSessionTokenWithGracePeriod('oldId', 'newId', $store));
+	}
+
 	public function testRenewSessionInvalid(): void {
 		$this->getAutoMock(PublicKeyTokenProvider::class)->expects($this->once())
 			->method('renewSessionToken')
