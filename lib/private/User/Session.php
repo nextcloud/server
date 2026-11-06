@@ -503,7 +503,11 @@ class Session implements IUserSession, Emitter {
 
 		if ($isTokenPassword) {
 			if ($dbToken instanceof PublicKeyToken && $dbToken->getType() === IToken::ONETIME_TOKEN) {
-				$this->tokenProvider->invalidateTokenById($dbToken->getUID(), $dbToken->getId());
+				if (!$this->tokenProvider->invalidateTokenById($dbToken->getUID(), $dbToken->getId())) {
+					// Another request already used the token
+					$this->setUser(null);
+					return false;
+				}
 				if ($request->getPathInfo() !== '/core/getapppassword-onetime') {
 					return false;
 				}
@@ -1001,7 +1005,11 @@ class Session implements IUserSession, Emitter {
 		if ($dbToken instanceof PublicKeyToken && $dbToken->getType() === IToken::PERMANENT_TOKEN) {
 			$this->session->set('app_password', $token);
 		} elseif ($dbToken instanceof PublicKeyToken && $dbToken->getType() === IToken::ONETIME_TOKEN) {
-			$this->tokenProvider->invalidateTokenById($dbToken->getUID(), $dbToken->getId());
+			if (!$this->tokenProvider->invalidateTokenById($dbToken->getUID(), $dbToken->getId())) {
+				// Another request already used the token
+				$this->setUser(null);
+				return false;
+			}
 			if ($request->getPathInfo() !== '/core/getapppassword-onetime') {
 				return false;
 			}
@@ -1275,12 +1283,38 @@ class Session implements IUserSession, Emitter {
 	 * Point the remember-me cookie at the regenerated session id, so cookie
 	 * login can still find the token that was renewed along with it.
 	 */
-	public function renewMagicSessionId(string $oldSessionId): void {
+	private function renewMagicSessionId(string $oldSessionId): void {
 		$cookies = $this->getRememberMeCookies();
 		if ($cookies === null || $cookies['nc_session_id'] !== $oldSessionId) {
 			return;
 		}
 		$this->setMagicInCookie($cookies['nc_username'], $cookies['nc_token']);
+	}
+
+	/**
+	 * Move the session token of the regenerated session $oldSessionId to its new id $sessionId, and point the
+	 * remember-me cookie at it
+	 *
+	 * When another request moved or ended the session token meanwhile, the session loses its login instead. Without a
+	 * session token, its next request would log out and remove the remember-me cookies, which may still be valid.
+	 * Sessions of app passwords don't depend on a session token.
+	 */
+	public function followRegeneratedSessionId(
+		#[\SensitiveParameter]
+		string $oldSessionId,
+		#[\SensitiveParameter]
+		string $sessionId,
+	): void {
+		assert($this->tokenProvider !== null);
+		try {
+			$this->tokenProvider->renewSessionToken($oldSessionId, $sessionId);
+		} catch (InvalidTokenException) {
+			if (!$this->session->exists('app_password')) {
+				$this->setUser(null);
+			}
+			return;
+		}
+		$this->renewMagicSessionId($oldSessionId);
 	}
 
 	/**

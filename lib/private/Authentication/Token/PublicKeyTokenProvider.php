@@ -220,75 +220,296 @@ class PublicKeyTokenProvider implements IProvider {
 
 	#[\Override]
 	public function renewSessionToken(string $oldSessionId, string $sessionId): OCPIToken {
-		return $this->atomic(function () use ($oldSessionId, $sessionId) {
-			$token = $this->getToken($oldSessionId, allowReadFromCache:false);
+		$token = $this->getToken($oldSessionId, allowReadFromCache: false);
 
-			if (!($token instanceof PublicKeyToken)) {
-				throw new InvalidTokenException('Invalid token type');
+		if (!($token instanceof PublicKeyToken)) {
+			throw new InvalidTokenException('Invalid token type');
+		}
+
+		$keyPair = $this->keyPairLike($token);
+		$newToken = $this->atomicRetryOutermost(function () use ($token, $oldSessionId, $sessionId, $keyPair): PublicKeyToken {
+			$source = $this->lockSessionToken($token);
+			$newToken = $this->newSessionTokenOfLogin($source, $oldSessionId, $sessionId, $keyPair);
+			// Without row locks, as on SQLite, deleting first is what lets only one request renew the token
+			if (!$this->mapper->deleteSessionToken($source->getId())) {
+				throw new InvalidTokenException('The session token was renewed or invalidated meanwhile');
 			}
-
-			$password = null;
-			if (!is_null($token->getPassword())) {
-				$privateKey = $this->decrypt($token->getPrivateKey(), $oldSessionId);
-				$password = $this->decryptPassword($token->getPassword(), $privateKey);
-			}
-
-			$scope = $token->getScope() === '' ? null : $token->getScopeAsArray();
-			$newToken = $this->generateToken(
-				$sessionId,
-				$token->getUID(),
-				$token->getLoginName(),
-				$password,
-				$token->getName(),
-				OCPIToken::TEMPORARY_TOKEN,
-				$token->getRemember(),
-				$scope,
-				$token->getExpires(),
-			);
-			$this->cacheToken($newToken);
-
-			// Pending second factors are tracked by token id
-			// @see \OC\Authentication\TwoFactorAuth\Manager::needsSecondFactor()
-			$uid = $token->getUID();
-			$oldId = (string)$token->getId();
-			if (in_array($oldId, $this->config->getUserKeys($uid, 'login_token_2fa'), true)) {
-				$pendingSince = $this->config->getUserValue($uid, 'login_token_2fa', $oldId);
-				$this->config->setUserValue($uid, 'login_token_2fa', (string)$newToken->getId(), $pendingSince);
-				$this->config->deleteUserValue($uid, 'login_token_2fa', $oldId);
-			}
-
-			$this->cacheInvalidHash($token->getToken());
-			$this->mapper->delete($token);
+			$this->mapper->insert($newToken);
 
 			return $newToken;
-		}, $this->db);
+		});
+		$this->cacheInvalidHash($token->getToken());
+		$this->cacheToken($newToken);
+
+		return $newToken;
+	}
+
+	/**
+	 * Lock the session token $token until the end of the transaction, and read its current state
+	 *
+	 * @throws InvalidTokenException when its row holds another token now, or it can't be used
+	 */
+	private function lockSessionToken(PublicKeyToken $token): PublicKeyToken {
+		try {
+			$current = $this->mapper->getTokenById($token->getId(), true);
+		} catch (DoesNotExistException $e) {
+			throw new InvalidTokenException('The session token was renewed or invalidated meanwhile', 0, $e);
+		}
+		$this->checkToken($current);
+		if ($current->getToken() !== $token->getToken()
+			|| $current->getType() !== OCPIToken::TEMPORARY_TOKEN) {
+			throw new InvalidTokenException('Only session tokens can be renewed');
+		}
+		return $current;
+	}
+
+	/**
+	 * A key pair of the size of the key of $token. Generated before locking the token, as that takes a while.
+	 *
+	 * @return array{privateKey: string, publicKey: string}
+	 * @throws \RuntimeException when OpenSSL reports a problem
+	 */
+	private function keyPairLike(PublicKeyToken $token): array {
+		$publicKey = openssl_pkey_get_public($token->getPublicKey());
+		$details = $publicKey === false ? false : openssl_pkey_get_details($publicKey);
+		return $this->generateKeyPair($details === false ? 2048 : $details['bits']);
+	}
+
+	/**
+	 * A new, not yet stored session token for $sessionId in the login of $token, the session token of $sourceSessionId
+	 *
+	 * @param array{privateKey: string, publicKey: string} $keyPair
+	 */
+	private function newSessionTokenOfLogin(
+		PublicKeyToken $token,
+		#[\SensitiveParameter]
+		string $sourceSessionId,
+		#[\SensitiveParameter]
+		string $sessionId,
+		#[\SensitiveParameter]
+		array $keyPair,
+	): PublicKeyToken {
+		$password = null;
+		if (!is_null($token->getPassword())) {
+			// Not invalidated on failure, the transaction this runs in is rolled back
+			$privateKey = $this->decrypt($token->getPrivateKey(), $sourceSessionId);
+			$password = $this->decryptPassword($token->getPassword(), $privateKey);
+		}
+
+		$newToken = $this->newToken(
+			$sessionId,
+			$token->getUID(),
+			$token->getLoginName(),
+			$password,
+			$token->getName(),
+			OCPIToken::TEMPORARY_TOKEN,
+			$token->getRemember(),
+			$token->getExpires(),
+			$token->getPasswordHash(),
+			$keyPair,
+		);
+		if ($token->getScope() !== '') {
+			$newToken->setScope($token->getScopeAsArray());
+		}
+		$newToken->setLoginId($token->getLoginId());
+
+		return $newToken;
 	}
 
 	#[\Override]
 	public function invalidateToken(string $token) {
 		$tokenHash = $this->hashToken($token);
-		$tokenEntry = null;
 		try {
-			$tokenEntry = $this->mapper->getToken($tokenHash);
+			// Transactions read from the primary, a replica may not know the token yet
+			$tokenEntry = $this->atomic(fn (): PublicKeyToken => $this->mapper->getToken($tokenHash), $this->db);
+			$this->invalidateTokensOfLogin($tokenEntry->getUID(), $tokenEntry->getLoginId());
 		} catch (DoesNotExistException) {
 		}
-		$this->mapper->invalidate($this->hashToken($token));
 		$this->mapper->invalidate($this->hashTokenWithEmptySecret($token));
 		$this->cacheInvalidHash($tokenHash);
-		if ($tokenEntry !== null) {
-			$this->eventDispatcher->dispatchTyped(new TokenInvalidatedEvent($tokenEntry));
+	}
+
+	#[\Override]
+	public function invalidateTokenById(string $uid, int $id): bool {
+		return $this->invalidateTokensOfLogin($uid, $id);
+	}
+
+	#[\Override]
+	public function invalidateOtherTokensOfLogin(OCPIToken $token): void {
+		if (!($token instanceof PublicKeyToken)) {
+			throw new InvalidTokenException('Invalid token type');
+		}
+
+		$this->invalidateTokensOfLogin($token->getUID(), $token->getLoginId(), $token->getId());
+	}
+
+	/**
+	 * Delete every token of a login of $uid, except the token $keptTokenId
+	 *
+	 * @param int $id The id of the login or of any of its tokens
+	 * @return bool Whether there was a token to delete
+	 */
+	private function invalidateTokensOfLogin(string $uid, int $id, ?int $keptTokenId = null): bool {
+		$tokens = $this->atomicRetryOutermost(function () use ($uid, $id, $keptTokenId): array {
+			$tokens = array_filter(
+				$this->lockTokensOfLogin($uid, $id),
+				static fn (PublicKeyToken $token): bool => $token->getId() !== $keptTokenId,
+			);
+			foreach ($tokens as $token) {
+				$this->mapper->delete($token);
+			}
+			return $tokens;
+		});
+		foreach ($tokens as $token) {
+			$this->cacheInvalidHash($token->getToken());
+			$this->eventDispatcher->dispatchTyped(new TokenInvalidatedEvent($token));
+		}
+		return $tokens !== [];
+	}
+
+	/**
+	 * Lock every token of a login of $uid until the end of the transaction
+	 *
+	 * Renewals lock their source until the new token is stored, so waiting for those locks can reveal tokens that were
+	 * not stored yet. The tokens are locked until there are no others, which blocks later renewals. They are locked one
+	 * by one, as MySQL would lock other tokens of the user as well while searching for those of the login.
+	 *
+	 * @param int $id The id of the login or of any of its tokens
+	 * @return list<PublicKeyToken>
+	 */
+	private function lockTokensOfLogin(string $uid, int $id): array {
+		$loginId = $this->resolveLoginId($id);
+		/** @var array<int, ?PublicKeyToken> $tokens */
+		$tokens = [];
+		do {
+			$unlocked = array_filter(
+				$this->mapper->getTokensOfLogin($uid, $loginId),
+				static fn (PublicKeyToken $token): bool => !array_key_exists($token->getId(), $tokens),
+			);
+			foreach ($unlocked as $token) {
+				try {
+					$tokens[$token->getId()] = $this->mapper->getTokenById($token->getId(), true);
+				} catch (DoesNotExistException) {
+					$tokens[$token->getId()] = null;
+				}
+			}
+		} while ($unlocked !== []);
+
+		return array_values(array_filter($tokens));
+	}
+
+	/**
+	 * Run $fn in a transaction and retry it when the database refuses it because of a concurrent one. Inside another
+	 * transaction it is not retried, as the database can end that one as a whole.
+	 *
+	 * @template T
+	 * @param \Closure(): T $fn
+	 * @return T
+	 */
+	private function atomicRetryOutermost(\Closure $fn): mixed {
+		return $this->db->inTransaction()
+			? $this->atomic($fn, $this->db)
+			: $this->atomicRetry($fn, $this->db);
+	}
+
+	/**
+	 * The login of the token $id, or $id itself when that token is gone, as the id of a login outlives its first token
+	 */
+	private function resolveLoginId(int $id): int {
+		try {
+			return $this->mapper->getTokenById($id)->getLoginId();
+		} catch (DoesNotExistException) {
+			return $id;
 		}
 	}
 
 	#[\Override]
-	public function invalidateTokenById(string $uid, int $id) {
-		$token = $this->mapper->getTokenById($id);
-		if ($token->getUID() !== $uid) {
-			return;
+	public function getLoginOfUser(string $uid, int $id): ?OCPIToken {
+		$tokens = $this->mapper->getTokensOfLogin($uid, $this->resolveLoginId($id));
+		return $tokens === [] ? null : $this->mostRecentlyUsed($tokens);
+	}
+
+	#[\Override]
+	public function getLoginsOfUser(string $uid): array {
+		$logins = [];
+		foreach ($this->mapper->getTokenByUser($uid) as $token) {
+			$logins[$token->getLoginId()][] = $token;
 		}
-		$this->mapper->invalidate($token->getToken());
-		$this->cacheInvalidHash($token->getToken());
-		$this->eventDispatcher->dispatchTyped(new TokenInvalidatedEvent($token));
+		return array_map($this->mostRecentlyUsed(...), $logins);
+	}
+
+	#[\Override]
+	public function getAllLoginsOfUser(string $uid): iterable {
+		$seen = [];
+		foreach ($this->mapper->getAllTokensByUser($uid) as $token) {
+			$loginId = $token->getLoginId();
+			if (!isset($seen[$loginId])) {
+				$seen[$loginId] = true;
+				yield $loginId => $token;
+			}
+		}
+	}
+
+	/**
+	 * @param non-empty-list<PublicKeyToken> $tokens
+	 */
+	private function mostRecentlyUsed(array $tokens): PublicKeyToken {
+		usort($tokens, fn (PublicKeyToken $a, PublicKeyToken $b): int => $b->getLastActivity() <=> $a->getLastActivity());
+		return $tokens[0];
+	}
+
+	#[\Override]
+	public function updateLogin(string $uid, int $id, ?string $name, ?array $scope): void {
+		$this->updateTokensOfLogin($uid, $id, static function (PublicKeyToken $token) use ($name, $scope): void {
+			if ($name !== null) {
+				$token->setName($name);
+			}
+			if ($scope !== null) {
+				$token->setScope($scope);
+			}
+		});
+	}
+
+	#[\Override]
+	public function getLoginId(OCPIToken $token): int {
+		if (!($token instanceof PublicKeyToken)) {
+			throw new InvalidTokenException('Invalid token type');
+		}
+
+		return $token->getLoginId();
+	}
+
+	#[\Override]
+	public function markForWipe(OCPIToken $token): array {
+		if (!($token instanceof PublicKeyToken)) {
+			throw new InvalidTokenException('Invalid token type');
+		}
+
+		return $this->updateTokensOfLogin($token->getUID(), $token->getLoginId(), static function (PublicKeyToken $loginToken): void {
+			$loginToken->wipe();
+		});
+	}
+
+	/**
+	 * Apply $change to every token of a login of $uid and store them, caching them once committed
+	 *
+	 * @param int $id The id of the login or of any of its tokens
+	 * @param \Closure(PublicKeyToken): void $change
+	 * @return list<PublicKeyToken> The changed tokens
+	 */
+	private function updateTokensOfLogin(string $uid, int $id, \Closure $change): array {
+		$tokens = $this->atomicRetryOutermost(function () use ($uid, $id, $change): array {
+			$tokens = $this->lockTokensOfLogin($uid, $id);
+			foreach ($tokens as $token) {
+				$change($token);
+				$this->mapper->update($token);
+			}
+			return $tokens;
+		});
+		foreach ($tokens as $token) {
+			$this->cacheToken($token);
+		}
+		return $tokens;
 	}
 
 	#[\Override]
@@ -318,7 +539,7 @@ class PublicKeyTokenProvider implements IProvider {
 
 	#[\Override]
 	public function invalidateLastUsedBefore(string $uid, int $before): void {
-		$this->mapper->invalidateLastUsedBefore($uid, $before);
+		$this->atomicRetryOutermost(fn (): int => $this->mapper->invalidateLastUsedBefore($uid, $before));
 	}
 
 	#[\Override]
@@ -369,32 +590,38 @@ class PublicKeyTokenProvider implements IProvider {
 		}
 
 		// Decrypt private key with tokenId
-		$privateKey = $this->decrypt($savedToken->getPrivateKey(), $tokenId);
+		$privateKey = $this->decryptOrInvalidate($savedToken->getPrivateKey(), $tokenId);
 
 		// Decrypt password with private key
 		return $this->decryptPassword($savedToken->getPassword(), $privateKey);
 	}
 
 	#[\Override]
-	public function setPassword(OCPIToken $token, string $tokenId, string $password) {
+	public function setPassword(
+		OCPIToken $token,
+		#[\SensitiveParameter]
+		string $tokenId,
+		#[\SensitiveParameter]
+		string $password,
+	) {
 		if (!($token instanceof PublicKeyToken)) {
 			throw new InvalidTokenException('Invalid token type');
 		}
 
-		$this->atomic(function () use ($password, $token): void {
+		$hashedPassword = $this->hashPassword($password);
+		$this->atomicRetryOutermost(function () use ($password, $hashedPassword, $token): void {
 			// When changing passwords all temp tokens are deleted
 			$this->mapper->deleteTempToken($token);
 
 			// Update the password for all tokens
 			$tokens = $this->mapper->getTokenByUser($token->getUID());
-			$hashedPassword = $this->hashPassword($password);
 			foreach ($tokens as $t) {
 				$publicKey = $t->getPublicKey();
 				$t->setPassword($this->encryptPassword($password, $publicKey));
 				$t->setPasswordHash($hashedPassword);
 				$this->updateToken($t);
 			}
-		}, $this->db);
+		});
 	}
 
 	private function hashPassword(string $password): string {
@@ -422,7 +649,7 @@ class PublicKeyTokenProvider implements IProvider {
 		}
 
 		// Decrypt private key with oldTokenId
-		$privateKey = $this->decrypt($token->getPrivateKey(), $oldTokenId);
+		$privateKey = $this->decryptOrInvalidate($token->getPrivateKey(), $oldTokenId);
 		// Encrypt with the new token
 		$token->setPrivateKey($this->encrypt($privateKey, $newTokenId));
 
@@ -445,6 +672,19 @@ class PublicKeyTokenProvider implements IProvider {
 	/**
 	 * @throws InvalidTokenException
 	 */
+	private function decryptOrInvalidate(string $cipherText, string $token): string {
+		try {
+			return $this->decrypt($cipherText, $token);
+		} catch (InvalidTokenException $ex) {
+			// Delete the invalid token
+			$this->invalidateToken($token);
+			throw $ex;
+		}
+	}
+
+	/**
+	 * @throws InvalidTokenException when $cipherText can't be decrypted with $token
+	 */
 	private function decrypt(string $cipherText, string $token): string {
 		$secret = $this->config->getSystemValueString('secret');
 		try {
@@ -454,8 +694,6 @@ class PublicKeyTokenProvider implements IProvider {
 			try {
 				return $this->crypto->decrypt($cipherText, $token);
 			} catch (\Exception $ex2) {
-				// Delete the invalid token
-				$this->invalidateToken($token);
 				throw new InvalidTokenException('Could not decrypt token password: ' . $ex->getMessage(), 0, $ex2);
 			}
 		}
@@ -491,17 +729,23 @@ class PublicKeyTokenProvider implements IProvider {
 	}
 
 	/**
+	 * @param ?string $passwordHash The hash of $password if already known
+	 * @param ?array{privateKey: string, publicKey: string} $keyPair The key pair of the token if already generated
 	 * @throws \RuntimeException when the password cannot be stored or OpenSSL reports a problem
 	 */
 	private function newToken(
+		#[\SensitiveParameter]
 		string $token,
 		string $uid,
 		string $loginName,
+		#[\SensitiveParameter]
 		?string $password,
 		string $name,
 		int $type,
 		int $remember,
 		?int $expires,
+		?string $passwordHash = null,
+		?array $keyPair = null,
 	): PublicKeyToken {
 		$dbToken = new PublicKeyToken();
 		$dbToken->setUid($uid);
@@ -523,33 +767,15 @@ class PublicKeyTokenProvider implements IProvider {
 			? 4096
 			: 2048;
 
-		$config = array_merge([
-			'digest_alg' => 'sha512',
-			'private_key_bits' => $requiredKeySize,
-		], $this->config->getSystemValue('openssl', []));
-
-		// Generate new key
-		$res = openssl_pkey_new($config);
-		if ($res === false) {
-			$this->logOpensslError();
-			throw new \RuntimeException('OpenSSL reported a problem');
-		}
-
-		if (openssl_pkey_export($res, $privateKey, null, $config) === false) {
-			$this->logOpensslError();
-			throw new \RuntimeException('OpenSSL reported a problem');
-		}
-
-		// Extract the public key from $res to $pubKey
-		$publicKey = openssl_pkey_get_details($res);
-		$publicKey = $publicKey['key'];
+		['privateKey' => $privateKey, 'publicKey' => $publicKey] = $keyPair
+			?? $this->generateKeyPair($requiredKeySize);
 
 		$dbToken->setPublicKey($publicKey);
 		$dbToken->setPrivateKey($this->encrypt($privateKey, $token));
 
 		if ($storeCryptedPassword) {
 			$dbToken->setPassword($this->encryptPassword($password, $publicKey));
-			$dbToken->setPasswordHash($this->hashPassword($password));
+			$dbToken->setPasswordHash($passwordHash ?? $this->hashPassword($password));
 		}
 
 		$dbToken->setName($name);
@@ -571,6 +797,34 @@ class PublicKeyTokenProvider implements IProvider {
 		return $dbToken;
 	}
 
+	/**
+	 * @return array{privateKey: string, publicKey: string}
+	 * @throws \RuntimeException when OpenSSL reports a problem
+	 */
+	private function generateKeyPair(int $bits): array {
+		$config = array_merge([
+			'digest_alg' => 'sha512',
+			'private_key_bits' => $bits,
+		], $this->config->getSystemValue('openssl', []));
+
+		// Generate new key
+		$res = openssl_pkey_new($config);
+		if ($res === false) {
+			$this->logOpensslError();
+			throw new \RuntimeException('OpenSSL reported a problem');
+		}
+
+		if (openssl_pkey_export($res, $privateKey, null, $config) === false) {
+			$this->logOpensslError();
+			throw new \RuntimeException('OpenSSL reported a problem');
+		}
+
+		// Extract the public key from $res to $pubKey
+		$publicKey = openssl_pkey_get_details($res);
+
+		return ['privateKey' => $privateKey, 'publicKey' => $publicKey['key']];
+	}
+
 	#[\Override]
 	public function markPasswordInvalid(OCPIToken $token, string $tokenId) {
 		if (!($token instanceof PublicKeyToken)) {
@@ -589,10 +843,11 @@ class PublicKeyTokenProvider implements IProvider {
 			return;
 		}
 
-		$this->atomic(function () use ($password, $uid): void {
+		$invalidated = $this->atomicRetryOutermost(function () use ($password, $uid): array {
 			// Update the password for all tokens
 			$tokens = $this->mapper->getTokenByUser($uid);
 			$newPasswordHash = null;
+			$invalidated = [];
 
 			/**
 			 * - true: The password hash could not be verified anymore
@@ -623,8 +878,7 @@ class PublicKeyTokenProvider implements IProvider {
 					// opened with another password is deleted (like in setPassword),
 					// otherwise it would outlive the password change
 					$this->mapper->invalidate($t->getToken());
-					$this->cacheInvalidHash($t->getToken());
-					$this->eventDispatcher->dispatchTyped(new TokenInvalidatedEvent($t));
+					$invalidated[] = $t;
 					continue;
 				}
 
@@ -647,7 +901,13 @@ class PublicKeyTokenProvider implements IProvider {
 				$newPasswordHash = $this->hashPassword($password);
 				$this->mapper->updateHashesForUser($uid, $newPasswordHash);
 			}
-		}, $this->db);
+
+			return $invalidated;
+		});
+		foreach ($invalidated as $token) {
+			$this->cacheInvalidHash($token->getToken());
+			$this->eventDispatcher->dispatchTyped(new TokenInvalidatedEvent($token));
+		}
 	}
 
 	private function logOpensslError() {
