@@ -851,6 +851,90 @@ class SessionTest extends TestCase {
 		self::assertTrue($loginResult);
 	}
 
+	public static function dataInvalidatedOneTimeToken(): array {
+		return [
+			'used for the first time' => ['invalidated' => true],
+			'already used by another request' => ['invalidated' => false],
+		];
+	}
+
+	#[DataProvider(methodName: 'dataInvalidatedOneTimeToken')]
+	public function testTryTokenLoginWithAOneTimeToken(bool $invalidated): void {
+		$request = $this->createMock(IRequest::class);
+		$request->method('getHeader')->with('Authorization')->willReturn('Bearer one-time-token');
+		$request->method('getPathInfo')->willReturn('/core/getapppassword-onetime');
+		$this->tokenProvider->method('getToken')
+			->with('one-time-token')
+			->willReturn($this->oneTimeToken());
+		$this->tokenProvider->expects(self::once())
+			->method('invalidateTokenById')
+			->with('johnny', 42)
+			->willReturn($invalidated);
+		$user = $this->createMock(IUser::class);
+		$user->method('isEnabled')->willReturn(true);
+		$user->method('getUID')->willReturn('johnny');
+		$this->manager->method('get')
+			->with('johnny')
+			->willReturn($user);
+		$stored = $removed = [];
+		$this->session->method('set')
+			->willReturnCallback(function (string $key) use (&$stored): void {
+				$stored[] = $key;
+			});
+		$this->session->method('remove')
+			->willReturnCallback(function (string $key) use (&$removed): void {
+				$removed[] = $key;
+			});
+
+		$this->assertSame($invalidated, $this->userSession->tryTokenLogin($request));
+
+		$this->assertSame($invalidated, in_array('one_time_token', $stored, true));
+		$this->assertSame(!$invalidated, in_array('user_id', $removed, true));
+	}
+
+	#[DataProvider(methodName: 'dataInvalidatedOneTimeToken')]
+	public function testLogClientInWithAOneTimeToken(bool $invalidated): void {
+		$manager = $this->createMock(Manager::class);
+		$session = $this->createMock(ISession::class);
+		$request = $this->createMock(IRequest::class);
+		$request->method('getRemoteAddress')->willReturn('192.168.0.1');
+		$request->method('getPathInfo')->willReturn('/core/getapppassword-onetime');
+		$userSession = $this->getMockBuilder(Session::class)
+			->setConstructorArgs([$manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher])
+			->onlyMethods(['loginWithCredentials'])
+			->getMock();
+		$userSession->method('loginWithCredentials')->willReturn(true);
+		$this->tokenProvider->method('getToken')->willReturn($this->oneTimeToken());
+		$this->tokenProvider->expects(self::once())
+			->method('invalidateTokenById')
+			->with('johnny', 42)
+			->willReturn($invalidated);
+		$stored = $removed = [];
+		$session->method('set')
+			->willReturnCallback(function (string $key) use (&$stored): void {
+				$stored[] = $key;
+			});
+		$session->method('remove')
+			->willReturnCallback(function (string $key) use (&$removed): void {
+				$removed[] = $key;
+			});
+
+		$this->assertSame($invalidated, $userSession->logClientIn('john', 'one-time-token', $request, $this->throttler));
+
+		$this->assertSame($invalidated, in_array('one_time_token', $stored, true));
+		$this->assertSame(!$invalidated, in_array('user_id', $removed, true));
+	}
+
+	private function oneTimeToken(): PublicKeyToken {
+		$token = new PublicKeyToken();
+		$token->setId(42);
+		$token->setUid('johnny');
+		$token->setLoginName('johnny');
+		$token->setLastCheck(0);
+		$token->setType(IToken::ONETIME_TOKEN);
+		return $token;
+	}
+
 	public function testTryTokenLoginOcmAccessTokenRejectedFromBearerByDefault(): void {
 		$request = $this->createMock(IRequest::class);
 		$request->method('getHeader')->with('Authorization')->willReturn('Bearer ocm-access-token');
@@ -1807,7 +1891,7 @@ class SessionTest extends TestCase {
 			->with('u', 't');
 		$this->mockRequestCookies($cookies);
 
-		$this->userSession->renewMagicSessionId('old');
+		$this->userSession->followRegeneratedSessionId('old', 'new');
 	}
 
 	#[RunInSeparateProcess]
@@ -1829,7 +1913,7 @@ class SessionTest extends TestCase {
 
 		// Unlocking a password-protected share in the same request moves the session again
 		$sessionId = 'sess789';
-		$userSession->renewMagicSessionId('sess456');
+		$userSession->followRegeneratedSessionId('sess456', 'sess789');
 
 		$this->assertSame(['sess456', 'sess789'], $issuedFor);
 	}
@@ -1845,7 +1929,7 @@ class SessionTest extends TestCase {
 			->method('getId');
 
 		$userSession->unsetMagicInCookie();
-		$userSession->renewMagicSessionId('sess123');
+		$userSession->followRegeneratedSessionId('sess123', 'sess456');
 
 		$this->assertNull($userSession->getRememberMeCookies());
 	}
@@ -1921,8 +2005,56 @@ class SessionTest extends TestCase {
 		$this->userSession->endInactiveSession();
 	}
 
-	private function createUserSessionWithRealCookies(): Session {
-		return new Session($this->manager, $this->session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher);
+	public function testFollowRegeneratedSessionIdWithoutTheSessionTokenLogsOut(): void {
+		$session = new Memory();
+		$session->set('user_id', 'foo');
+		$session->set('loginname', 'foo');
+		$session->set('token-id', 42);
+		$userSession = $this->createUserSessionWithRealCookies($session);
+		// A concurrent request moved it first
+		$this->tokenProvider->method('renewSessionToken')
+			->willThrowException(new InvalidTokenException());
+
+		$userSession->followRegeneratedSessionId('oldId', 'newId');
+
+		$this->assertFalse($session->exists('user_id'));
+		$this->assertFalse($session->exists('loginname'));
+		$this->assertFalse($session->exists('token-id'));
+	}
+
+	public function testFollowRegeneratedSessionIdWithoutTheSessionTokenKeepsTheRememberMeCookies(): void {
+		$this->mockRequestCookies(['nc_username' => 'foo', 'nc_token' => 'fooToken', 'nc_session_id' => 'oldId']);
+		$this->session->method('exists')->with('app_password')->willReturn(false);
+		$this->session->method('get')->willReturnMap([['user_id', 'foo']]);
+		$this->tokenProvider->method('renewSessionToken')
+			->willThrowException(new InvalidTokenException());
+
+		$this->userSession->expects($this->never())
+			->method('unsetMagicInCookie');
+		$this->userSession->expects($this->never())
+			->method('setMagicInCookie');
+		$this->tokenProvider->expects($this->never())
+			->method('invalidateToken');
+
+		$this->userSession->followRegeneratedSessionId('oldId', 'newId');
+	}
+
+	public function testFollowRegeneratedSessionIdKeepsAppPasswordSessions(): void {
+		$session = new Memory();
+		$session->set('app_password', 'appPasswordToken');
+		$session->set('user_id', 'foo');
+		$userSession = $this->createUserSessionWithRealCookies($session);
+		// Their session id has no session token
+		$this->tokenProvider->method('renewSessionToken')
+			->willThrowException(new InvalidTokenException());
+
+		$userSession->followRegeneratedSessionId('oldId', 'newId');
+
+		$this->assertSame('foo', $session->get('user_id'));
+	}
+
+	private function createUserSessionWithRealCookies(?ISession $session = null): Session {
+		return new Session($this->manager, $session ?? $this->session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher);
 	}
 
 	private function mockRequestCookies(array $cookies): void {

@@ -103,16 +103,21 @@ class PublicKeyTokenMapper extends QBMapper {
 	/**
 	 * Get the token for $id
 	 *
+	 * @param bool $forUpdate Lock the row until the end of the transaction
 	 * @throws DoesNotExistException
 	 */
-	public function getTokenById(int $id): PublicKeyToken {
+	public function getTokenById(int $id, bool $forUpdate = false): PublicKeyToken {
 		/* @var $qb IQueryBuilder */
 		$qb = $this->db->getQueryBuilder();
-		$result = $qb->select('*')
+		$qb->select('*')
 			->from($this->tableName)
-			->where($qb->expr()->eq('id', $qb->createNamedParameter($id)))
-			->andWhere($qb->expr()->eq('version', $qb->createNamedParameter(PublicKeyToken::VERSION, IQueryBuilder::PARAM_INT)))
-			->executeQuery();
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('version', $qb->createNamedParameter(PublicKeyToken::VERSION, IQueryBuilder::PARAM_INT)));
+		// SQLite has no row locks and allows only one writer at a time
+		if ($forUpdate && $this->db->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {
+			$qb->forUpdate();
+		}
+		$result = $qb->executeQuery();
 
 		$data = $result->fetchAssociative();
 		$result->closeCursor();
@@ -174,6 +179,41 @@ class PublicKeyTokenMapper extends QBMapper {
 				yield $token;
 			}
 		} while (count($tokens) === $chunkSize);
+	}
+
+	/**
+	 * Get the tokens of the login $loginId of $uid: the token with that id and every token that names it as its login
+	 *
+	 * @return list<PublicKeyToken>
+	 */
+	public function getTokensOfLogin(string $uid, int $loginId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->tableName)
+			->where($qb->expr()->eq('uid', $qb->createNamedParameter($uid)))
+			->andWhere($qb->expr()->orX(
+				$qb->expr()->eq('id', $qb->createNamedParameter($loginId, IQueryBuilder::PARAM_INT)),
+				$qb->expr()->eq('login_id', $qb->createNamedParameter($loginId, IQueryBuilder::PARAM_INT)),
+			))
+			->andWhere($qb->expr()->eq('version', $qb->createNamedParameter(PublicKeyToken::VERSION, IQueryBuilder::PARAM_INT)))
+			// The order they are locked in
+			->orderBy('id');
+
+		return $this->findEntities($qb);
+	}
+
+	/**
+	 * Delete the session token $id
+	 *
+	 * @return bool Whether this call deleted it
+	 */
+	public function deleteSessionToken(int $id): bool {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete($this->tableName)
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('type', $qb->createNamedParameter(IToken::TEMPORARY_TOKEN, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('version', $qb->createNamedParameter(PublicKeyToken::VERSION, IQueryBuilder::PARAM_INT)));
+		return $qb->executeStatement() === 1;
 	}
 
 	public function getTokenByUserAndId(string $uid, int $id): ?string {
