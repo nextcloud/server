@@ -4463,9 +4463,6 @@
     </DeprecatedInterface>
   </file>
   <file src="apps/settings/lib/Controller/AuthSettingsController.php">
-    <ArgumentTypeCoercion>
-      <code><![CDATA[$token]]></code>
-    </ArgumentTypeCoercion>
     <PossiblyNullArgument>
       <code><![CDATA[$this->userId]]></code>
       <code><![CDATA[$this->userId]]></code>
@@ -4628,25 +4625,6 @@
     </DeprecatedMethod>
   </file>
   <file src="apps/settings/lib/Settings/Personal/Security/Authtokens.php">
-    <ArgumentTypeCoercion>
-      <code><![CDATA[function (IToken $token) use ($sessionToken) {
-			$data = $token->jsonSerialize();
-			$data['canDelete'] = true;
-			$data['canRename'] = $token instanceof INamedToken && $data['type'] !== IToken::WIPE_TOKEN;
-			if ($sessionToken->getId() === $token->getId()) {
-				$data['canDelete'] = false;
-				$data['canRename'] = false;
-				$data['current'] = true;
-			}
-			return $data;
-		}]]></code>
-    </ArgumentTypeCoercion>
-    <DeprecatedClass>
-      <code><![CDATA[IToken::WIPE_TOKEN]]></code>
-    </DeprecatedClass>
-    <DeprecatedInterface>
-      <code><![CDATA[IToken]]></code>
-    </DeprecatedInterface>
     <PossiblyNullArgument>
       <code><![CDATA[$this->userId]]></code>
     </PossiblyNullArgument>
@@ -7641,9 +7619,6 @@
     </UndefinedMagicMethod>
   </file>
   <file src="lib/private/Authentication/Token/PublicKeyTokenProvider.php">
-    <ArgumentTypeCoercion>
-      <code><![CDATA[$newToken]]></code>
-    </ArgumentTypeCoercion>
     <PossiblyInvalidArrayAccess>
       <code><![CDATA[$publicKey['key']]]></code>
     </PossiblyInvalidArrayAccess>
@@ -7656,12 +7631,6 @@
     <ArgumentTypeCoercion>
       <code><![CDATA[$dbToken]]></code>
       <code><![CDATA[$dbToken]]></code>
-      <code><![CDATA[function (IToken $token) {
-			return $token instanceof IWipeableToken;
-		}]]></code>
-      <code><![CDATA[function (IToken $token) {
-			return $token instanceof IWipeableToken;
-		}]]></code>
     </ArgumentTypeCoercion>
   </file>
   <file src="lib/private/Authentication/TwoFactorAuth/ProviderSet.php">

@@ -16,6 +16,11 @@ use OCP\Authentication\Exceptions\InvalidTokenException;
 use OCP\Authentication\Exceptions\WipeTokenException;
 use OCP\Authentication\Token\IToken as OCPIToken;
 
+/**
+ * Every token belongs to a login. A session token and the tokens renewed from it are one login, identified by the id of
+ * the first of them. Every other token is a login of its own. The tokens of a login share their name, scope and wipe
+ * state.
+ */
 interface IProvider {
 	/**
 	 * Create and persist a new token
@@ -64,30 +69,89 @@ interface IProvider {
 	public function getTokenById(int $tokenId): OCPIToken;
 
 	/**
-	 * Duplicate an existing session token
+	 * Move the session token of $oldSessionId to $sessionId. The new token belongs to the same login.
 	 *
 	 * @param string $oldSessionId
 	 * @param string $sessionId
-	 * @throws InvalidTokenException
+	 * @throws InvalidTokenException also when a concurrent request renewed or invalidated the token first
 	 * @throws \RuntimeException when OpenSSL reports a problem
 	 * @return OCPIToken The new token
 	 */
 	public function renewSessionToken(string $oldSessionId, string $sessionId): OCPIToken;
 
 	/**
-	 * Invalidate (delete) the given session token
+	 * Invalidate (delete) the given token and the other tokens of its login
 	 *
 	 * @param string $token
 	 */
 	public function invalidateToken(string $token);
 
 	/**
-	 * Invalidate (delete) the given token
+	 * Invalidate (delete) the tokens of a login of $uid
 	 *
 	 * @param string $uid
-	 * @param int $id
+	 * @param int $id The id of the login or of any of its tokens
+	 * @return bool Whether there was a token to invalidate
 	 */
-	public function invalidateTokenById(string $uid, int $id);
+	public function invalidateTokenById(string $uid, int $id): bool;
+
+	/**
+	 * Invalidate (delete) the other tokens of the login the given token belongs to
+	 *
+	 * @throws InvalidTokenException
+	 */
+	public function invalidateOtherTokensOfLogin(OCPIToken $token): void;
+
+	/**
+	 * Get the most recently used token of a login of $uid, also when it is expired or marked for wipe
+	 *
+	 * @param int $id The id of the login or of any of its tokens
+	 * @return ?OCPIToken Null when $uid has no such login
+	 */
+	public function getLoginOfUser(string $uid, int $id): ?OCPIToken;
+
+	/**
+	 * Get the logins of a user, each as its most recently used token
+	 *
+	 * The provider may limit the number of tokens in case of an abuse
+	 * where a high number of (session) tokens is generated
+	 *
+	 * @return array<int, OCPIToken> Keyed by the id of the login
+	 */
+	public function getLoginsOfUser(string $uid): array;
+
+	/**
+	 * Get every login of a user, each as one of its tokens, without the limit of getLoginsOfUser()
+	 *
+	 * Logins may be invalidated or changed while iterating.
+	 *
+	 * @return iterable<int, OCPIToken> Keyed by the id of the login
+	 */
+	public function getAllLoginsOfUser(string $uid): iterable;
+
+	/**
+	 * Set the name and scope of every token of a login of $uid, also of those a concurrent request is storing
+	 *
+	 * @param int $id The id of the login or of any of its tokens
+	 * @param ?string $name The new name, null to keep it
+	 * @param ?array $scope The new scope, null to keep it
+	 */
+	public function updateLogin(string $uid, int $id, ?string $name, ?array $scope): void;
+
+	/**
+	 * Get the id of the login the given token belongs to
+	 *
+	 * @throws InvalidTokenException
+	 */
+	public function getLoginId(OCPIToken $token): int;
+
+	/**
+	 * Mark the given token and the other tokens of its login for remote wipe
+	 *
+	 * @return list<IWipeableToken> The marked tokens
+	 * @throws InvalidTokenException
+	 */
+	public function markForWipe(OCPIToken $token): array;
 
 	/**
 	 * Invalidate (delete) old session tokens
@@ -100,7 +164,8 @@ interface IProvider {
 	public function invalidateLastUsedBefore(string $uid, int $before): void;
 
 	/**
-	 * Save the updated token
+	 * Save the updated token, but not the other tokens of its login. Use updateLogin() and markForWipe() for what they
+	 * share.
 	 *
 	 * @param OCPIToken $token
 	 */
