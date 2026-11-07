@@ -8,13 +8,18 @@
 
 name: Lint eslint
 
-on: pull_request
+on:
+  pull_request:
+    branches: [cjh-stable35]
+  push:
+    branches: [cjh-stable35]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: lint-eslint-${{ github.head_ref || github.run_id }}
+  group: lint-eslint-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,23 +33,34 @@ jobs:
       src: ${{ steps.changes.outputs.src}}
 
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'push'
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        if: github.event_name != 'workflow_dispatch'
         id: changes
         continue-on-error: true
         with:
+          base: ${{ github.event_name == 'push' && github.event.before || github.ref }}
           filters: |
             src:
-              - '.github/workflows/**'
-              - '**/src/**'
+              - '.github/workflows/lint-eslint.yml'
               - '**/appinfo/info.xml'
-              - 'package.json'
-              - 'package-lock.json'
-              - 'tsconfig.json'
+              - '**/package.json'
+              - '**/package-lock.json'
+              - '**/tsconfig.json'
               - '.eslintrc.*'
               - '.eslintignore'
-              - '**.js'
-              - '**.ts'
-              - '**.vue'
+              - 'build/eslint-baseline*.json'
+              - '*.{js,mjs,cjs,ts,mts,vue}'
+              - 'apps/**/*.{js,mjs,cjs,ts,mts,vue}'
+              - 'core/**/*.{js,mjs,cjs,ts,mts,vue}'
+              - 'tests/playwright/**/*.{js,mjs,cjs,ts,mts,vue}'
+              - 'build/frontend/**/*.{js,mjs,cjs,ts,mts,vue}'
+              - 'build/frontend-legacy/**/*.{js,mjs,cjs,ts,mts,vue}'
 
   lint:
     runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}

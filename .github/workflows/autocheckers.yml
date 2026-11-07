@@ -4,12 +4,16 @@ name: Code checkers
 
 on:
   pull_request:
+    branches: [cjh-stable35]
+  push:
+    branches: [cjh-stable35]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: autocheckers-${{ github.head_ref || github.run_id }}
+  group: autocheckers-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -18,31 +22,40 @@ jobs:
 
     outputs:
       src: ${{ steps.changes.outputs.src }}
+      autoloader: ${{ steps.changes.outputs.autoloader }}
+      psalm: ${{ steps.changes.outputs.psalm }}
 
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'push'
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        if: github.event_name != 'workflow_dispatch'
         id: changes
         continue-on-error: true
         with:
+          base: ${{ github.event_name == 'push' && github.event.before || github.ref }}
           filters: |
             src:
-              - '.github/workflows/**'
+              - '.github/workflows/autocheckers.yml'
               - '3rdparty/**'
-              - '**/appinfo/**'
-              - '**/lib/**'
-              - '**/templates/**'
-              - 'vendor/**'
-              - 'vendor-bin/**'
-              - 'composer.json'
-              - 'composer.lock'
-              - '**.php'
-              - build/autoloaderchecker.sh
+              - '**/appinfo/info.xml'
+              - '**/composer.json'
+              - '**/composer.lock'
+              - '**/*.php'
+            autoloader:
+              - 'build/autoloaderchecker.sh'
+            psalm:
+              - 'build/psalm-checker.sh'
 
   autoloader:
     runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
 
     needs: changes
-    if: needs.changes.outputs.src != 'false'
+    if: needs.changes.outputs.src != 'false' || needs.changes.outputs.autoloader != 'false'
 
     name: PHP checkers
 
@@ -57,7 +70,7 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         timeout-minutes: 5
         with:
-          php-version: '8.3'
+          php-version: '8.5'
           extensions: bz2, ctype, curl, dom, fileinfo, gd, iconv, intl, json, libxml, mbstring, openssl, pcntl, posix, session, simplexml, xmlreader, xmlwriter, zip, zlib, sqlite, pdo_sqlite
           coverage: none
           ini-file: development
@@ -71,7 +84,7 @@ jobs:
     runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
 
     needs: changes
-    if: needs.changes.outputs.src != 'false'
+    if: needs.changes.outputs.src != 'false' || needs.changes.outputs.psalm != 'false'
 
     name: Translation and Files checkers
 
@@ -86,7 +99,7 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         timeout-minutes: 5
         with:
-          php-version: '8.3'
+          php-version: '8.5'
           extensions: bz2, ctype, curl, dom, fileinfo, gd, iconv, intl, json, libxml, mbstring, openssl, pcntl, posix, session, simplexml, xmlreader, xmlwriter, zip, zlib, sqlite, pdo_sqlite
           coverage: none
           ini-file: development
@@ -94,15 +107,19 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Check translations are JSON decodeable
+        if: needs.changes.outputs.src != 'false'
         run: php ./build/translation-checker.php
 
       - name: Check translations do not contain triple dot but ellipsis
+        if: needs.changes.outputs.src != 'false'
         run: php ./build/triple-dot-checker.php
 
       - name: Check .htaccess does not contain invalid changes
+        if: needs.changes.outputs.src != 'false'
         run: php ./build/htaccess-checker.php
 
       - name: Check that all and only expected files are included
+        if: needs.changes.outputs.src != 'false'
         run: php ./build/files-checker.php
 
       - name: Check that all shipped apps are linted by psalm
@@ -120,4 +137,4 @@ jobs:
 
     steps:
       - name: Summary status
-        run: if ${{ needs.changes.outputs.src != 'false' && (needs.autocheckers.result != 'success' || needs.autoloader.result != 'success') }}; then exit 1; fi
+        run: if ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}; then exit 1; fi
