@@ -210,12 +210,12 @@ class Dispatcher {
 			$format = $this->request->getParam('format');
 
 			// if none is given try the first Accept header
-			if ($format === null) {
+			if (!is_string($format)) {
 				$headers = $this->request->getHeader('Accept');
 				$format = $controller->getResponderByHTTPHeader($headers, null);
 			}
 
-			if ($format !== null) {
+			if ($format !== null && $this->isResponderRegistered($controller, $format)) {
 				$response = $controller->buildResponse($response, $format);
 			} else {
 				$response = $controller->buildResponse($response);
@@ -223,6 +223,10 @@ class Dispatcher {
 		}
 
 		return $response;
+	}
+
+	private function isResponderRegistered(Controller $controller, string $format): bool {
+		return $controller->getResponderByHTTPHeader($format, null) === $format;
 	}
 
 	/**

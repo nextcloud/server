@@ -544,6 +544,51 @@ class DispatcherTest extends \Test\TestCase {
 		$this->assertEquals('{"text":[3,false,4,1]}', $response[3]);
 	}
 
+	public function dataInvalidFormat(): array {
+		return [
+			'array parameter' => [['format' => ['']], '', '[3,false,4,1]'],
+			'array parameter falls back to header' => [['format' => ['json']], 'application/text', '{"text":[3,false,4,1]}'],
+			'unknown format' => [['format' => 'foo'], '', '[3,false,4,1]'],
+		];
+	}
+
+	/**
+	 * @dataProvider dataInvalidFormat
+	 */
+	public function testResponseIgnoresInvalidFormat(array $get, string $accept, string $expected): void {
+		$this->request = new Request(
+			[
+				'post' => [
+					'int' => '3',
+					'bool' => 'false',
+					'double' => 1.2,
+				],
+				'get' => $get,
+				'server' => [
+					'HTTP_ACCEPT' => $accept,
+				],
+				'method' => 'POST'
+			],
+			$this->createMock(IRequestId::class),
+			$this->createMock(IConfig::class)
+		);
+		$this->dispatcher = new Dispatcher(
+			$this->http, $this->middlewareDispatcher, $this->reflector,
+			$this->request,
+			$this->config,
+			\OC::$server->getDatabaseConnection(),
+			$this->logger,
+			$this->eventLogger,
+			$this->container
+		);
+		$controller = new TestController('app', $this->request);
+
+		$this->dispatcherPassthrough();
+		$response = $this->dispatcher->dispatch($controller, 'exec');
+
+		$this->assertEquals($expected, $response[3]);
+	}
+
 
 	public function rangeDataProvider(): array {
 		return [
