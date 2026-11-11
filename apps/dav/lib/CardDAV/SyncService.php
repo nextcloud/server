@@ -67,9 +67,8 @@ class SyncService extends ASyncService {
 		}
 
 		// 3. apply changes
-		// TODO: use multi-get for download
+		$changedResources = [];
 		foreach ($response['response'] as $resource => $status) {
-			$cardUri = basename($resource);
 			if (isset($status[200])) {
 				$absoluteUrl = $this->prepareUri($url, $resource);
 				$vCard = $this->download($absoluteUrl, $userName, $sharedSecret);
@@ -90,6 +89,33 @@ class SyncService extends ASyncService {
 			$response['token'],
 			$response['truncated'],
 		];
+	}
+
+	/**
+	 * Download the vCards of the given resources, using addressbook-multiget when the remote supports it.
+	 *
+	 * @param list<string> $hrefs
+	 * @return \Generator<string, string> vCard data keyed by href
+	 */
+	private function fetchCards(string $url, string $addressBookUrl, string $userName, string $sharedSecret, array $hrefs): \Generator {
+		$reportName = '{' . Plugin::NS_CARDDAV . '}addressbook-multiget';
+		if (!$this->requestReportSupport($addressBookUrl, $userName, $sharedSecret, $reportName)) {
+			foreach ($hrefs as $href) {
+				yield $href => $this->requestGet($this->prepareUri($url, $href), $userName, $sharedSecret);
+			}
+			return;
+		}
+
+		foreach (array_chunk($hrefs, self::MULTIGET_BATCH_SIZE) as $batch) {
+			yield from $this->requestMultiGet(
+				$addressBookUrl,
+				$userName,
+				$sharedSecret,
+				$batch,
+				$reportName,
+				'{' . Plugin::NS_CARDDAV . '}address-data',
+			);
+		}
 	}
 
 	/**
