@@ -469,6 +469,7 @@ return array(
     'OCA\\DAV\\Upload\\FutureFile' => $baseDir . '/../lib/Upload/FutureFile.php',
     'OCA\\DAV\\Upload\\PartFile' => $baseDir . '/../lib/Upload/PartFile.php',
     'OCA\\DAV\\Upload\\Resumable\\IResumableUploadWriter' => $baseDir . '/../lib/Upload/Resumable/IResumableUploadWriter.php',
+    'OCA\\DAV\\Upload\\Resumable\\MultipartWriter' => $baseDir . '/../lib/Upload/Resumable/MultipartWriter.php',
     'OCA\\DAV\\Upload\\Resumable\\PartFileWriter' => $baseDir . '/../lib/Upload/Resumable/PartFileWriter.php',
     'OCA\\DAV\\Upload\\Resumable\\ResumableUpload' => $baseDir . '/../lib/Upload/Resumable/ResumableUpload.php',
     'OCA\\DAV\\Upload\\Resumable\\ResumableUploadBackend' => $baseDir . '/../lib/Upload/Resumable/ResumableUploadBackend.php',

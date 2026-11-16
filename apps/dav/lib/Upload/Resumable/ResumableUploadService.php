@@ -47,14 +47,9 @@ final readonly class ResumableUploadService {
 		$upload->userId = $userId;
 		$upload->token = $this->secureRandom->generate(self::TOKEN_LENGTH, ISecureRandom::CHAR_ALPHANUMERIC);
 		$upload->targetPath = $targetPath;
-		$upload->partPath = $this->writerFactory->getPartPath($targetPath, $upload->token);
-
-		$backend = $this->writerFactory->getBackend($upload->targetPath, $upload->partPath);
-		if (!$backend instanceof ResumableUploadBackend) {
+		if (!$this->writerFactory->configure($upload)) {
 			return null;
 		}
-
-		$upload->backend = $backend;
 
 		try {
 			$writer = $this->writerFactory->get($upload);

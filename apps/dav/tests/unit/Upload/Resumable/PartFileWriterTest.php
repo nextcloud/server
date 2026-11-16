@@ -43,7 +43,8 @@ final class PartFileWriterTest extends TestCase {
 		$this->assertEquals(2, $writer->append($this->getStream('defgh'), 2));
 		$this->assertEquals(5, $writer->getOffset());
 
-		$this->assertEquals([$storage, 'test.part'], $writer->finalize());
+		$writer->complete();
+		$this->assertEquals([$storage, 'test.part'], $writer->getPartFile());
 		$this->assertEquals('abcde', $storage->file_get_contents('test.part'));
 
 		$writer->cancel();

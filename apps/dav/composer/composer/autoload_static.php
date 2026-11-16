@@ -484,6 +484,7 @@ class ComposerStaticInitDAV
         'OCA\\DAV\\Upload\\FutureFile' => __DIR__ . '/..' . '/../lib/Upload/FutureFile.php',
         'OCA\\DAV\\Upload\\PartFile' => __DIR__ . '/..' . '/../lib/Upload/PartFile.php',
         'OCA\\DAV\\Upload\\Resumable\\IResumableUploadWriter' => __DIR__ . '/..' . '/../lib/Upload/Resumable/IResumableUploadWriter.php',
+        'OCA\\DAV\\Upload\\Resumable\\MultipartWriter' => __DIR__ . '/..' . '/../lib/Upload/Resumable/MultipartWriter.php',
         'OCA\\DAV\\Upload\\Resumable\\PartFileWriter' => __DIR__ . '/..' . '/../lib/Upload/Resumable/PartFileWriter.php',
         'OCA\\DAV\\Upload\\Resumable\\ResumableUpload' => __DIR__ . '/..' . '/../lib/Upload/Resumable/ResumableUpload.php',
         'OCA\\DAV\\Upload\\Resumable\\ResumableUploadBackend' => __DIR__ . '/..' . '/../lib/Upload/Resumable/ResumableUploadBackend.php',

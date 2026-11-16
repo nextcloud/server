@@ -44,12 +44,16 @@ interface IResumableUploadWriter {
 	public function append($data, ?int $maxBytes): int;
 
 	/**
-	 * Makes the stored data available as the part file of the upload.
+	 * Turns the stored data into the content of the part file of the upload.
 	 *
-	 * @return array{IStorage, string} The storage and internal path of the part file
 	 * @throws GenericFileException
 	 */
-	public function finalize(): array;
+	public function complete(): void;
+
+	/**
+	 * @return array{IStorage, string} The storage and internal path of the part file
+	 */
+	public function getPartFile(): array;
 
 	/**
 	 * Removes all stored data.

@@ -64,7 +64,11 @@ final readonly class PartFileWriter implements IResumableUploadWriter {
 	}
 
 	#[Override]
-	public function finalize(): array {
+	public function complete(): void {
+	}
+
+	#[Override]
+	public function getPartFile(): array {
 		return [$this->storage, $this->internalPath];
 	}
 

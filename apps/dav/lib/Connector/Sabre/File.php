@@ -159,23 +159,7 @@ class File extends Node implements IFile {
 		}
 		try {
 			if (!$needsPartFile) {
-				try {
-					$this->changeLock(ILockingProvider::LOCK_EXCLUSIVE);
-				} catch (LockedException $e) {
-					// during very large uploads, the shared lock we got at the start might have been expired
-					// meaning that the above lock can fail not just only because somebody else got a shared lock
-					// or because there is no existing shared lock to make exclusive
-					//
-					// Thus we try to get a new exclusive lock, if the original lock failed because of a different shared
-					// lock this will still fail, if our original shared lock expired the new lock will be successful and
-					// the entire operation will be safe
-
-					try {
-						$this->acquireLock(ILockingProvider::LOCK_EXCLUSIVE);
-					} catch (LockedException $ex) {
-						throw new FileLocked($e->getMessage(), $e->getCode(), $e);
-					}
-				}
+				$this->lockExclusive();
 			}
 
 			if (!is_resource($data)) {
@@ -350,13 +334,59 @@ class File extends Node implements IFile {
 	}
 
 	/**
-	 * Moves the part file to the path of this file. The part file is removed if that fails.
+	 * Writes the content of this existing file in place, like put() does on storages without part files.
+	 *
+	 * @param callable(): void $write Replaces the content of the file on its storage
+	 * @throws Forbidden
+	 * @throws Exception
+	 * @throws ServiceUnavailable
+	 * @throws FileLocked
+	 * @return string The etag of the file
 	 */
-	private function movePartFile(IStorage $partStorage, string $internalPartPath, IStorage $storage, string $internalPath, bool $exists, ?View $view): void {
-		if ($view && !$this->emitPreHooks($exists)) {
-			$partStorage->unlink($internalPartPath);
-			throw new Exception($this->l10n->t('Could not rename part file to final file, canceled by hook'));
+	public function putInPlace(callable $write): string {
+		try {
+			if (!$this->fileView->file_exists($this->path)) {
+				throw new NotFound();
+			}
+
+			if (!$this->info->isUpdateable()) {
+				throw new Forbidden();
+			}
+		} catch (StorageNotAvailableException $e) {
+			throw new ServiceUnavailable($this->l10n->t('File is not updatable: %1$s', [$e->getMessage()]));
 		}
+
+		[$storage, $internalPath] = $this->fileView->resolvePath($this->path);
+		if ($storage === null) {
+			throw new ServiceUnavailable($this->l10n->t('Failed to get storage for file'));
+		}
+
+		$view = Filesystem::getView();
+		if ($view && !$this->emitPreHooks(true)) {
+			throw new Exception($this->l10n->t('Could not write to final file, canceled by hook'));
+		}
+
+		$this->lockExclusive();
+		try {
+			$write();
+		} catch (\Exception $e) {
+			$this->changeLock(ILockingProvider::LOCK_SHARED);
+			$this->convertToSabreException($e);
+		}
+
+		try {
+			$this->finalizeUpload($storage, $internalPath, true, $view);
+		} catch (StorageNotAvailableException $e) {
+			throw new ServiceUnavailable($this->l10n->t('Failed to check file size: %1$s', [$e->getMessage()]), 0, $e);
+		}
+
+		return '"' . $this->info->getEtag() . '"';
+	}
+
+	/**
+	 * @throws FileLocked
+	 */
+	private function lockExclusive(): void {
 		try {
 			$this->changeLock(ILockingProvider::LOCK_EXCLUSIVE);
 		} catch (LockedException $e) {
@@ -370,10 +400,25 @@ class File extends Node implements IFile {
 
 			try {
 				$this->acquireLock(ILockingProvider::LOCK_EXCLUSIVE);
-			} catch (LockedException $ex) {
-				$partStorage->unlink($internalPartPath);
+			} catch (LockedException) {
 				throw new FileLocked($e->getMessage(), $e->getCode(), $e);
 			}
+		}
+	}
+
+	/**
+	 * Moves the part file to the path of this file. The part file is removed if that fails.
+	 */
+	private function movePartFile(IStorage $partStorage, string $internalPartPath, IStorage $storage, string $internalPath, bool $exists, ?View $view): void {
+		if ($view && !$this->emitPreHooks($exists)) {
+			$partStorage->unlink($internalPartPath);
+			throw new Exception($this->l10n->t('Could not rename part file to final file, canceled by hook'));
+		}
+		try {
+			$this->lockExclusive();
+		} catch (FileLocked $fileLocked) {
+			$partStorage->unlink($internalPartPath);
+			throw $fileLocked;
 		}
 
 		// rename to correct path

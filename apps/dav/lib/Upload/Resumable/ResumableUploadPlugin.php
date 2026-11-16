@@ -442,7 +442,7 @@ final class ResumableUploadPlugin extends ServerPlugin {
 
 			$upload->complete = true;
 			$this->resumableUploadService->update($upload);
-			$this->complete($upload, $writer, $response, $headers);
+			$this->complete($upload, $writer, $request, $response, $headers);
 			return;
 		}
 
@@ -466,9 +466,7 @@ final class ResumableUploadPlugin extends ServerPlugin {
 	 *
 	 * @param array<string, string> $headers
 	 */
-	private function complete(ResumableUpload $upload, IResumableUploadWriter $writer, ResponseInterface $response, array $headers): void {
-		[$partStorage, $internalPartPath] = $writer->finalize();
-
+	private function complete(ResumableUpload $upload, IResumableUploadWriter $writer, RequestInterface $request, ResponseInterface $response, array $headers): void {
 		$targetPath = $this->getTreePath($upload);
 		[$parentPath, $name] = $this->splitPath($targetPath);
 		try {
@@ -481,17 +479,43 @@ final class ResumableUploadPlugin extends ServerPlugin {
 			throw new Conflict('The parent of the target is not a directory');
 		}
 
-		if ($parent->childExists($name)) {
-			$target = $parent->getChild($name);
-			if (!$target instanceof File) {
-				throw new Conflict('The target is not a file');
+		$target = $parent->childExists($name) ? $parent->getChild($name) : null;
+		if ($target !== null && !$target instanceof File) {
+			throw new Conflict('The target is not a file');
+		}
+
+		$isInPlace = $upload->partPath === $upload->targetPath;
+		if (!$target instanceof File) {
+			if ($isInPlace) {
+				throw new Conflict('The target does not exist anymore');
 			}
 
-			$target->putFromPartFile($partStorage, $internalPartPath);
-			$status = Http::STATUS_NO_CONTENT;
-		} else {
+			$writer->complete();
+			[$partStorage, $internalPartPath] = $writer->getPartFile();
 			$parent->createFileFromPartFile($name, $partStorage, $internalPartPath);
 			$status = Http::STATUS_CREATED;
+		} else {
+			// The LockPlugin only holds a shared lock on the target for PUT requests, like Directory::createFile() does for new files
+			$lockTarget = $request->getMethod() !== 'PUT';
+			if ($lockTarget) {
+				$target->acquireLock(ILockingProvider::LOCK_SHARED);
+			}
+
+			try {
+				if ($isInPlace) {
+					$target->putInPlace($writer->complete(...));
+				} else {
+					$writer->complete();
+					[$partStorage, $internalPartPath] = $writer->getPartFile();
+					$target->putFromPartFile($partStorage, $internalPartPath);
+				}
+			} finally {
+				if ($lockTarget) {
+					$target->releaseLock(ILockingProvider::LOCK_SHARED);
+				}
+			}
+
+			$status = Http::STATUS_NO_CONTENT;
 		}
 
 		$this->resumableUploadService->delete($upload);
