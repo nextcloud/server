@@ -9,40 +9,36 @@ declare(strict_types=1);
 
 namespace OCA\Files\Db;
 
-use OCP\AppFramework\Db\Entity;
+use OCP\AppFramework\ORM\Attribute\Column;
+use OCP\AppFramework\ORM\Attribute\Entity;
+use OCP\AppFramework\ORM\Attribute\Id;
+use OCP\DB\Schema\ColumnType;
+use OCP\Snowflake\ISnowflakeGenerator;
 
 /**
- * @method void setId(int $id)
- * @method int getId()
- * @method void setUserId(string $userId)
- * @method string getUserId()
- * @method void setToken(string $token)
- * @method string getToken()
- * @method void setPath(string $path)
- * @method string getPath()
- * @method void setSize(int|null $size)
- * @method int|null getSize()
- * @method void setComplete(bool|null $complete)
- * @method bool|null getComplete()
+ * @psalm-suppress MissingConstructor ORM based hydration
  */
-final class ResumableUpload extends Entity {
-	public $id;
+#[Entity(name: 'resumable_upload')]
+final class ResumableUpload {
+	/** Snowflake ID, which also records when the upload was created */
+	#[Id(generatorClass: ISnowflakeGenerator::class)]
+	#[Column(name: 'id', type: ColumnType::Bigint)]
+	public string $id;
 
-	protected string $userId = '';
+	#[Column(name: 'user_id', type: ColumnType::String, length: 64)]
+	public string $userId;
 
-	protected string $token = '';
+	#[Column(name: 'token', type: ColumnType::String, length: 32)]
+	public string $token;
 
-	protected string $path = '';
+	#[Column(name: 'path', type: ColumnType::Text)]
+	public string $path;
 
-	protected ?int $size = null;
+	/** Length of the representation data, null until it is known */
+	#[Column(name: 'size', type: ColumnType::Bigint, nullable: true)]
+	public ?int $size = null;
 
-	protected ?bool $complete = false;
-
-	public function __construct() {
-		$this->addType('userId', 'string');
-		$this->addType('token', 'string');
-		$this->addType('path', 'string');
-		$this->addType('size', 'integer');
-		$this->addType('complete', 'boolean');
-	}
+	/** Nullable because Oracle can not store false in a NOT NULL boolean column */
+	#[Column(name: 'complete', type: ColumnType::Boolean, nullable: true)]
+	public ?bool $complete = false;
 }

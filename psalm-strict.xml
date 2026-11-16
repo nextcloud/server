@@ -72,11 +72,15 @@
 		<file name="apps/files/lib/Controller/ResumableUploadController.php"/>
 		<file name="apps/files/lib/Db/ResumableUpload.php"/>
 		<file name="apps/files/lib/Db/ResumableUploadMapper.php"/>
-		<file name="apps/files/lib/Migration/Version2003Date20241126094807.php"/>
+		<file name="apps/files/lib/BackgroundJob/DeleteExpiredResumableUploads.php"/>
+		<file name="apps/files/lib/Migration/Version4000Date20261116120000.php"/>
 		<file name="apps/files/lib/Response/AProblemResponse.php"/>
 		<file name="apps/files/lib/Response/InconsistentLengthResponse.php"/>
 		<file name="apps/files/lib/Response/MismatchingOffsetResponse.php"/>
+		<file name="apps/files/lib/Service/ResumableUploadService.php"/>
+		<file name="apps/files/tests/BackgroundJob/DeleteExpiredResumableUploadsTest.php"/>
 		<file name="apps/files/tests/Controller/ResumableUploadControllerTest.php"/>
+		<file name="apps/files/tests/Service/ResumableUploadServiceTest.php"/>
 		<ignoreFiles>
 			<!-- Circles internals are used -->
 			<file name="core/Sharing/Recipient/TeamShareRecipientType.php"/>

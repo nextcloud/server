@@ -11,14 +11,18 @@ namespace OCA\Files\Controller;
 
 use OCA\Files\Db\ResumableUploadMapper;
 use OCA\Files\Response\AProblemResponse;
+use OCA\Files\Service\ResumableUploadService;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Response;
+use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
 use OCP\IRequest;
 use OCP\IURLGenerator;
 use OCP\Security\ISecureRandom;
 use OCP\Server;
+use OCP\Snowflake\ISnowflakeDecoder;
+use OCP\Snowflake\Snowflake;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -72,11 +76,35 @@ final class ResumableUploadControllerTest extends TestCase {
 
 	private const string PROBLEM = AProblemResponse::MEDIA_TYPE_PROBLEM_JSON;
 
+	/** Creation time of every upload, as decoded from its Snowflake ID */
+	private const int CREATED_AT = 1_800_000_000;
+
 	private const string INCONSISTENT_LENGTH_BODY = '{"type":"https:\/\/iana.org\/assignments\/http-problem-types#inconsistent-upload-length","title":"inconsistent length values for upload"}';
+
+	private const string FULL_LIMIT = 'max-age=' . ResumableUploadService::LIFETIME;
+
+	/** Seconds passed since the creation of the uploads */
+	private int $elapsed = 0;
+
+	private ResumableUploadService $resumableUploadService;
 
 	#[Override]
 	public function setUp(): void {
 		parent::setUp();
+
+		$snowflakeDecoder = $this->createMock(ISnowflakeDecoder::class);
+		$snowflakeDecoder
+			->method('decode')
+			->willReturn(new Snowflake(0, 0, false, 0, 0, new \DateTimeImmutable('@' . self::CREATED_AT)));
+		$timeFactory = $this->createMock(ITimeFactory::class);
+		$timeFactory
+			->method('getTime')
+			->willReturnCallback(fn (): int => self::CREATED_AT + $this->elapsed);
+		$this->resumableUploadService = new ResumableUploadService(
+			Server::get(ResumableUploadMapper::class),
+			$snowflakeDecoder,
+			$timeFactory,
+		);
 
 		$this->createUser(self::username, '');
 		self::loginAsUser(self::username);
@@ -105,6 +133,7 @@ final class ResumableUploadControllerTest extends TestCase {
 			self::username,
 			Server::get(IURLGenerator::class),
 			Server::get(ResumableUploadMapper::class),
+			$this->resumableUploadService,
 			Server::get(ISecureRandom::class),
 			$inputHandle,
 		);
@@ -180,7 +209,7 @@ final class ResumableUploadControllerTest extends TestCase {
 		$response = $this->check($token);
 		$this->assertResponse($response, Http::STATUS_NO_CONTENT, [
 			self::INTEROP => self::VERSION,
-			self::LIMIT => ResumableUploadController::UPLOAD_LIMIT,
+			self::LIMIT => 'max-age=' . (ResumableUploadService::LIFETIME - $this->elapsed),
 			...$expectedHeaders,
 		]);
 		$this->assertEquals('no-store', $response->getHeaders()[self::CACHE_CONTROL]);
@@ -196,7 +225,7 @@ final class ResumableUploadControllerTest extends TestCase {
 			self::INTEROP => self::VERSION,
 			self::COMPLETE => self::TRUE,
 			self::OFFSET => '3',
-			self::LIMIT => ResumableUploadController::UPLOAD_LIMIT,
+			self::LIMIT => self::FULL_LIMIT,
 			self::LOCATION => true,
 		]);
 
@@ -210,7 +239,7 @@ final class ResumableUploadControllerTest extends TestCase {
 			self::INTEROP => self::VERSION,
 			self::COMPLETE => self::TRUE,
 			self::OFFSET => '3',
-			self::LIMIT => ResumableUploadController::UPLOAD_LIMIT,
+			self::LIMIT => self::FULL_LIMIT,
 			self::LOCATION => true,
 		]);
 	}
@@ -221,7 +250,7 @@ final class ResumableUploadControllerTest extends TestCase {
 			self::INTEROP => self::VERSION,
 			self::COMPLETE => self::TRUE,
 			self::OFFSET => '0',
-			self::LIMIT => ResumableUploadController::UPLOAD_LIMIT,
+			self::LIMIT => self::FULL_LIMIT,
 			self::LOCATION => true,
 		]);
 	}
@@ -232,7 +261,7 @@ final class ResumableUploadControllerTest extends TestCase {
 			self::INTEROP => self::VERSION,
 			self::COMPLETE => self::FALSE,
 			self::OFFSET => '0',
-			self::LIMIT => ResumableUploadController::UPLOAD_LIMIT,
+			self::LIMIT => self::FULL_LIMIT,
 			self::LOCATION => true,
 		]);
 
@@ -533,6 +562,40 @@ final class ResumableUploadControllerTest extends TestCase {
 		$this->assertResponse($this->delete('404'), Http::STATUS_NOT_FOUND, [self::INTEROP => self::VERSION]);
 	}
 
+	public function testRemainingLifetime(): void {
+		$token = $this->createIncomplete('abc');
+
+		$this->elapsed = 3600;
+		$this->assertEquals('max-age=' . (ResumableUploadService::LIFETIME - 3600), $this->check($token)->getHeaders()[self::LIMIT]);
+	}
+
+	/**
+	 * @return list<array{callable(self, string): Response}>
+	 */
+	public static function expiredUploadRequests(): array {
+		return [
+			[fn (self $test, string $token): Response => $test->check($token)],
+			[fn (self $test, string $token): Response => $test->append($token, [self::COMPLETE => self::FALSE, self::OFFSET => '3', self::CONTENT_LENGTH => '0'])],
+			[fn (self $test, string $token): Response => $test->delete($token)],
+		];
+	}
+
+	/**
+	 * @param callable(self, string): Response $request
+	 */
+	#[DataProvider('expiredUploadRequests')]
+	public function testExpired(callable $request): void {
+		$token = $this->createIncomplete('abc');
+		$upload = Server::get(ResumableUploadMapper::class)->findByToken(self::username, $token);
+		$this->assertNotNull($upload);
+		$this->assertFileExists($upload->path);
+
+		$this->elapsed = ResumableUploadService::LIFETIME;
+		$this->assertEquals(Http::STATUS_NOT_FOUND, $request($this, $token)->getStatus());
+		$this->assertNull(Server::get(ResumableUploadMapper::class)->findByToken(self::username, $token));
+		$this->assertFileDoesNotExist($upload->path);
+	}
+
 	private function finish(string $token, bool $overwrite = false): Response {
 		return $this->request([], '', fn (ResumableUploadController $controller): Response => $controller->finishUpload($token, '/test.txt', 123, 456, $overwrite));
 	}
@@ -599,6 +662,15 @@ final class ResumableUploadControllerTest extends TestCase {
 		$end = time();
 
 		$this->assertFinishedFile('abc', $start, $end);
+	}
+
+	public function testFinishExpired(): void {
+		$token = $this->createIncomplete('abc', 3);
+		$this->assertEquals(Http::STATUS_NO_CONTENT, $this->append($token, [self::COMPLETE => self::TRUE, self::OFFSET => '3', self::CONTENT_LENGTH => '0'])->getStatus());
+
+		$this->elapsed = ResumableUploadService::LIFETIME;
+		$this->assertResponse($this->finish($token), Http::STATUS_NOT_FOUND, []);
+		$this->assertNull(Server::get(ResumableUploadMapper::class)->findByToken(self::username, $token));
 	}
 
 	public function testFinishNonExistent(): void {

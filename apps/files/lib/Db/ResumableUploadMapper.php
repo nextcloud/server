@@ -9,35 +9,23 @@ declare(strict_types=1);
 
 namespace OCA\Files\Db;
 
-use OCP\AppFramework\Db\QBMapper;
-use OCP\IDBConnection;
+use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\ORM\Repository;
 
 /**
- * @template-extends QBMapper<ResumableUpload>
+ * @template-extends Repository<ResumableUpload>
  */
-final class ResumableUploadMapper extends QBMapper {
-	public const string TABLE_NAME = 'resumable_upload';
-
-	public function __construct(IDBConnection $db) {
-		parent::__construct($db, self::TABLE_NAME, ResumableUpload::class);
-	}
+final class ResumableUploadMapper extends Repository {
+	public const string entityClass = ResumableUpload::class;
 
 	public function findByToken(string $userId, string $token): ?ResumableUpload {
-		$qb = $this->db->getQueryBuilder();
-		$qb
-			->select('id', 'user_id', 'token', 'path', 'size', 'complete')
-			->from(self::TABLE_NAME)
-			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
-			->andWhere($qb->expr()->eq('token', $qb->createNamedParameter($token)));
-
-		$result = $qb->executeQuery();
-		/** @var array|false $row */
-		$row = $result->fetch();
-		$result->closeCursor();
-		if ($row === false) {
+		try {
+			return $this->findOneBy([
+				'userId' => $userId,
+				'token' => $token,
+			]);
+		} catch (DoesNotExistException) {
 			return null;
 		}
-
-		return ResumableUpload::fromRow($row);
 	}
 }

@@ -13,6 +13,7 @@ use OCA\Files\Db\ResumableUpload;
 use OCA\Files\Db\ResumableUploadMapper;
 use OCA\Files\Response\InconsistentLengthResponse;
 use OCA\Files\Response\MismatchingOffsetResponse;
+use OCA\Files\Service\ResumableUploadService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\FrontpageRoute;
@@ -57,9 +58,6 @@ final class ResumableUploadController extends Controller {
 
 	public const string HTTP_HEADER_UPLOAD_LIMIT = 'Upload-Limit';
 
-	// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-5.2-3
-	public const string UPLOAD_LIMIT = 'min-size=0';
-
 	public const string SF_TRUE = '?1';
 
 	public const string SF_FALSE = '?0';
@@ -79,6 +77,7 @@ final class ResumableUploadController extends Controller {
 		private readonly ?string $userId,
 		private readonly IURLGenerator $urlGenerator,
 		private readonly ResumableUploadMapper $mapper,
+		private readonly ResumableUploadService $resumableUploadService,
 		private readonly ISecureRandom $secureRandom,
 		/**
 		 * Only meant for testing, there is no way to mock it otherwise
@@ -156,12 +155,12 @@ final class ResumableUploadController extends Controller {
 	 * @return non-negative-int|false
 	 */
 	private function getOffset(ResumableUpload $upload): int|false {
-		clearstatcache(true, $upload->getPath());
-		if (!is_file($upload->getPath())) {
+		clearstatcache(true, $upload->path);
+		if (!is_file($upload->path)) {
 			return false;
 		}
 
-		$size = filesize($upload->getPath());
+		$size = filesize($upload->path);
 		if ($size === false) {
 			return false;
 		}
@@ -169,13 +168,11 @@ final class ResumableUploadController extends Controller {
 		return max(0, $size);
 	}
 
-	private function deactivate(ResumableUpload $upload): void {
-		$path = $upload->getPath();
-		if (file_exists($path)) {
-			unlink($path);
-		}
-
-		$this->mapper->delete($upload);
+	/**
+	 * https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-5.1.5
+	 */
+	private function getUploadLimit(ResumableUpload $upload): string {
+		return 'max-age=' . $this->resumableUploadService->getRemainingLifetime($upload);
 	}
 
 	/**
@@ -213,15 +210,14 @@ final class ResumableUploadController extends Controller {
 		$token = $this->secureRandom->generate(self::TOKEN_LENGTH, ISecureRandom::CHAR_ALPHANUMERIC);
 
 		$upload = new ResumableUpload();
-		$upload->setUserId($this->userId);
-		$upload->setToken($token);
+		$upload->userId = $this->userId;
+		$upload->token = $token;
 		// TODO: Generate a proper path
-		$upload->setPath(sys_get_temp_dir() . '/upload-' . $token);
-		$upload->setSize(null);
+		$upload->path = sys_get_temp_dir() . '/upload-' . $token;
 
 		$this->mapper->insert($upload);
 
-		if (touch($upload->getPath()) === false) {
+		if (touch($upload->path) === false) {
 			$this->mapper->delete($upload); // @codeCoverageIgnore
 			return new Response(Http::STATUS_INTERNAL_SERVER_ERROR, self::BASE_HEADERS); // @codeCoverageIgnore
 		}
@@ -233,7 +229,7 @@ final class ResumableUploadController extends Controller {
 		if ($response->getStatus() >= 400) {
 			$upload = $this->mapper->findByToken($this->userId, $token);
 			if ($upload instanceof ResumableUpload) {
-				$this->deactivate($upload);
+				$this->resumableUploadService->delete($upload);
 			}
 		}
 
@@ -273,7 +269,7 @@ final class ResumableUploadController extends Controller {
 			return new Response(Http::STATUS_BAD_REQUEST, $headers);
 		}
 
-		$upload = $this->mapper->findByToken($this->userId, $token);
+		$upload = $this->resumableUploadService->find($this->userId, $token);
 		if (!$upload instanceof ResumableUpload) {
 			return new Response(Http::STATUS_NOT_FOUND, $headers);
 		}
@@ -287,7 +283,7 @@ final class ResumableUploadController extends Controller {
 
 		// No more representation data can be appended to a completed upload
 		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-4.2-1
-		if ($upload->getComplete() === true) {
+		if ($upload->complete === true) {
 			return new Response(Http::STATUS_BAD_REQUEST, $headers);
 		}
 
@@ -311,7 +307,7 @@ final class ResumableUploadController extends Controller {
 			$lengthIndicators[] = $offset + $contentLength;
 		}
 
-		$length = $upload->getSize();
+		$length = $upload->size;
 		foreach ($lengthIndicators as $lengthIndicator) {
 			if ($lengthIndicator === null) {
 				continue;
@@ -335,16 +331,16 @@ final class ResumableUploadController extends Controller {
 
 		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-8.2-8
 		if ($length !== null && $contentLength !== null && $offset + $contentLength > $length) {
-			$this->deactivate($upload);
+			$this->resumableUploadService->delete($upload);
 			return new InconsistentLengthResponse($headers);
 		}
 
-		if ($length !== $upload->getSize()) {
-			$upload->setSize($length);
+		if ($length !== $upload->size) {
+			$upload->size = $length;
 			$this->mapper->update($upload);
 		}
 
-		$tmpFileHandle = fopen($upload->getPath(), 'ab');
+		$tmpFileHandle = fopen($upload->path, 'ab');
 		if ($tmpFileHandle === false) {
 			return new Response(Http::STATUS_INTERNAL_SERVER_ERROR, $headers); // @codeCoverageIgnore
 		}
@@ -365,7 +361,7 @@ final class ResumableUploadController extends Controller {
 
 		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-8.2-8
 		if ($length !== null && $offset + $copied > $length) {
-			$this->deactivate($upload);
+			$this->resumableUploadService->delete($upload);
 			return new InconsistentLengthResponse($headers);
 		}
 
@@ -384,7 +380,7 @@ final class ResumableUploadController extends Controller {
 				return new InconsistentLengthResponse($headers);
 			}
 
-			$upload->setComplete(true);
+			$upload->complete = true;
 			$this->mapper->update($upload);
 			$headers[self::HTTP_HEADER_UPLOAD_COMPLETE] = self::SF_TRUE;
 		}
@@ -392,7 +388,7 @@ final class ResumableUploadController extends Controller {
 		if ($this->isCreation) {
 			// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-6.2-4
 			$headers[self::HTTP_HEADER_LOCATION] = $this->urlGenerator->linkToRouteAbsolute('files.ResumableUpload.appendResource', ['token' => $token]);
-			$headers[self::HTTP_HEADER_UPLOAD_LIMIT] = self::UPLOAD_LIMIT;
+			$headers[self::HTTP_HEADER_UPLOAD_LIMIT] = $this->getUploadLimit($upload);
 			return new Response(Http::STATUS_CREATED, $headers);
 		}
 
@@ -413,7 +409,7 @@ final class ResumableUploadController extends Controller {
 			return new Response(Http::STATUS_NOT_IMPLEMENTED, self::BASE_HEADERS);
 		}
 
-		$upload = $this->mapper->findByToken($this->userId, $token);
+		$upload = $this->resumableUploadService->find($this->userId, $token);
 		if (!$upload instanceof ResumableUpload) {
 			return new Response(Http::STATUS_NOT_FOUND, self::BASE_HEADERS);
 		}
@@ -427,12 +423,12 @@ final class ResumableUploadController extends Controller {
 		$headers = [
 			...self::BASE_HEADERS,
 			self::HTTP_HEADER_CACHE_CONTROL => 'no-store',
-			self::HTTP_HEADER_UPLOAD_COMPLETE => $upload->getComplete() === true ? self::SF_TRUE : self::SF_FALSE,
+			self::HTTP_HEADER_UPLOAD_COMPLETE => $upload->complete === true ? self::SF_TRUE : self::SF_FALSE,
 			self::HTTP_HEADER_UPLOAD_OFFSET => (string)$offset,
-			self::HTTP_HEADER_UPLOAD_LIMIT => self::UPLOAD_LIMIT,
+			self::HTTP_HEADER_UPLOAD_LIMIT => $this->getUploadLimit($upload),
 		];
 
-		$length = $upload->getSize();
+		$length = $upload->size;
 		if ($length !== null) {
 			$headers[self::HTTP_HEADER_UPLOAD_LENGTH] = (string)$length;
 		}
@@ -453,13 +449,13 @@ final class ResumableUploadController extends Controller {
 			return new Response(Http::STATUS_NOT_IMPLEMENTED, self::BASE_HEADERS);
 		}
 
-		$upload = $this->mapper->findByToken($this->userId, $token);
+		$upload = $this->resumableUploadService->find($this->userId, $token);
 		if (!$upload instanceof ResumableUpload) {
 			return new Response(Http::STATUS_NOT_FOUND, self::BASE_HEADERS);
 		}
 
 		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-9.2-1
-		$this->deactivate($upload);
+		$this->resumableUploadService->delete($upload);
 
 		return new Response(Http::STATUS_NO_CONTENT, self::BASE_HEADERS);
 	}
@@ -495,12 +491,12 @@ final class ResumableUploadController extends Controller {
 			return new Response(Http::STATUS_UNAUTHORIZED); // @codeCoverageIgnore
 		}
 
-		$upload = $this->mapper->findByToken($this->userId, $token);
+		$upload = $this->resumableUploadService->find($this->userId, $token);
 		if (!$upload instanceof ResumableUpload) {
 			return new Response(Http::STATUS_NOT_FOUND);
 		}
 
-		if (!$upload->getComplete()) {
+		if ($upload->complete !== true) {
 			return new Response(Http::STATUS_BAD_REQUEST);
 		}
 
@@ -514,7 +510,7 @@ final class ResumableUploadController extends Controller {
 			$userFolder->get($path)->delete();
 		}
 
-		$tmpFileHandle = fopen($upload->getPath(), 'rb');
+		$tmpFileHandle = fopen($upload->path, 'rb');
 		if ($tmpFileHandle === false) {
 			return new Response(Http::STATUS_INTERNAL_SERVER_ERROR);
 		}
@@ -530,8 +526,7 @@ final class ResumableUploadController extends Controller {
 			'mimetype' => Server::get(IMimeTypeDetector::class)->detectPath($path),
 		]);
 
-		unlink($upload->getPath());
-		$this->mapper->delete($upload);
+		$this->resumableUploadService->delete($upload);
 
 		return new Response(Http::STATUS_NO_CONTENT);
 	}
