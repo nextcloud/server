@@ -11,7 +11,6 @@ declare(strict_types=1);
 namespace OCA\Files;
 
 use OC\Files\FilenameValidator;
-use OCA\Files\Controller\ResumableUploadController;
 use OCA\Files\Service\ChunkedUploadConfig;
 use OCP\Capabilities\ICapability;
 use OCP\Files\Conversion\ConversionMimeProvider;
@@ -28,31 +27,7 @@ class Capabilities implements ICapability {
 	/**
 	 * Return this classes capabilities
 	 *
-	 * @return array{
-	 *     files: array{
-	 *         '$comment': ?string,
-	 *         bigfilechunking: bool,
-	 *         blacklisted_files: list<mixed>,
-	 *         forbidden_filenames: list<string>,
-	 *         forbidden_filename_basenames: list<string>,
-	 *         forbidden_filename_characters: list<string>,
-	 *         forbidden_filename_extensions: list<string>,
-	 *         chunked_upload: array{
-	 *             max_size: int,
-	 *             max_parallel_count: int,
-	 *         },
-	 *         file_conversions: list<array{
-	 *             from: string,
-	 *             to: string,
-	 *             extension: string,
-	 *             displayName: string,
-	 *         }>,
-	 *         resumable_upload: array{
-	 *             supported: bool,
-	 *             interop_version: string,
-	 *         }
-	 *     }
-	 * }
+	 * @return array{files: array{'$comment': ?string, bigfilechunking: bool, blacklisted_files: list<mixed>, forbidden_filenames: list<string>, forbidden_filename_basenames: list<string>, forbidden_filename_characters: list<string>, forbidden_filename_extensions: list<string>, chunked_upload: array{max_size: int, max_parallel_count: int}, file_conversions: list<array{from: string, to: string, extension: string, displayName: string}>}}
 	 */
 	#[\Override]
 	public function getCapabilities(): array {
@@ -70,14 +45,10 @@ class Capabilities implements ICapability {
 					'max_size' => ChunkedUploadConfig::getMaxChunkSize(),
 					'max_parallel_count' => ChunkedUploadConfig::getMaxParallelCount(),
 				],
+
 				'file_conversions' => array_map(function (ConversionMimeProvider $mimeProvider) {
 					return $mimeProvider->jsonSerialize();
 				}, $this->fileConversionManager->getProviders()),
-				// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-4.1-3
-				'resumable_upload' => [
-					'supported' => true,
-					'interop_version' => ResumableUploadController::UPLOAD_DRAFT_INTEROP_VERSION,
-				],
 			],
 		];
 	}

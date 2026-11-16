@@ -35,6 +35,9 @@ class CapabilitiesTest extends TestCase {
 				'search_supports_creation_time' => true,
 				'search_supports_upload_time' => true,
 				'search_supports_last_activity' => true,
+				'resumable_upload' => [
+					'interop_version' => '10',
+				],
 			],
 		];
 		$this->assertSame($expected, $capabilities->getCapabilities());
@@ -58,6 +61,9 @@ class CapabilitiesTest extends TestCase {
 				'search_supports_creation_time' => true,
 				'search_supports_upload_time' => true,
 				'search_supports_last_activity' => true,
+				'resumable_upload' => [
+					'interop_version' => '10',
+				],
 				'bulkupload' => '1.0',
 			],
 		];
@@ -82,6 +88,9 @@ class CapabilitiesTest extends TestCase {
 				'search_supports_creation_time' => true,
 				'search_supports_upload_time' => true,
 				'search_supports_last_activity' => true,
+				'resumable_upload' => [
+					'interop_version' => '10',
+				],
 				'absence-supported' => true,
 				'absence-replacement' => true,
 			],

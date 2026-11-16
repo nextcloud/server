@@ -7,7 +7,7 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\Files\Db;
+namespace OCA\DAV\Upload\Resumable;
 
 use OCP\AppFramework\ORM\Attribute\Column;
 use OCP\AppFramework\ORM\Attribute\Entity;
@@ -18,7 +18,7 @@ use OCP\Snowflake\ISnowflakeGenerator;
 /**
  * @psalm-suppress MissingConstructor ORM based hydration
  */
-#[Entity(name: 'resumable_upload')]
+#[Entity(name: 'dav_resumable_uploads')]
 final class ResumableUpload {
 	/** Snowflake ID, which also records when the upload was created */
 	#[Id(generatorClass: ISnowflakeGenerator::class)]
@@ -31,8 +31,20 @@ final class ResumableUpload {
 	#[Column(name: 'token', type: ColumnType::String, length: 32)]
 	public string $token;
 
-	#[Column(name: 'path', type: ColumnType::Text)]
-	public string $path;
+	/** Absolute path of the target file in the virtual filesystem */
+	#[Column(name: 'target_path', type: ColumnType::Text)]
+	public string $targetPath;
+
+	/** Absolute path in the virtual filesystem of the file collecting the representation data */
+	#[Column(name: 'part_path', type: ColumnType::Text)]
+	public string $partPath;
+
+	#[Column(name: 'backend', type: ColumnType::Smallint, enumType: ResumableUploadBackend::class)]
+	public ResumableUploadBackend $backend;
+
+	/** Upload ID of the object store multipart upload */
+	#[Column(name: 'multipart_id', type: ColumnType::String, length: 512, nullable: true)]
+	public ?string $multipartId = null;
 
 	/** Length of the representation data, null until it is known */
 	#[Column(name: 'size', type: ColumnType::Bigint, nullable: true)]

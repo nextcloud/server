@@ -63,18 +63,11 @@ return (require __DIR__ . '/rector-shared.php')
 		$nextcloudDir . '/lib/public/SystemReport',
 		$nextcloudDir . '/lib/private/SystemReport',
 		$nextcloudDir . '/tests/lib/SystemReport',
-		$nextcloudDir . '/apps/files/lib/Controller/ResumableUploadController.php',
-		$nextcloudDir . '/apps/files/lib/Db/ResumableUpload.php',
-		$nextcloudDir . '/apps/files/lib/Db/ResumableUploadMapper.php',
-		$nextcloudDir . '/apps/files/lib/BackgroundJob/DeleteExpiredResumableUploads.php',
-		$nextcloudDir . '/apps/files/lib/Migration/Version4000Date20261116120000.php',
-		$nextcloudDir . '/apps/files/lib/Response/AProblemResponse.php',
-		$nextcloudDir . '/apps/files/lib/Response/InconsistentLengthResponse.php',
-		$nextcloudDir . '/apps/files/lib/Response/MismatchingOffsetResponse.php',
-		$nextcloudDir . '/apps/files/lib/Service/ResumableUploadService.php',
-		$nextcloudDir . '/apps/files/tests/BackgroundJob/DeleteExpiredResumableUploadsTest.php',
-		$nextcloudDir . '/apps/files/tests/Controller/ResumableUploadControllerTest.php',
-		$nextcloudDir . '/apps/files/tests/Service/ResumableUploadServiceTest.php',
+		$nextcloudDir . '/apps/dav/lib/BackgroundJob/DeleteExpiredResumableUploads.php',
+		$nextcloudDir . '/apps/dav/lib/Migration/Version3000Date20261117000000.php',
+		$nextcloudDir . '/apps/dav/lib/Upload/Resumable',
+		$nextcloudDir . '/apps/dav/tests/unit/BackgroundJob/DeleteExpiredResumableUploadsTest.php',
+		$nextcloudDir . '/apps/dav/tests/unit/Upload/Resumable',
 	])
 	->withAutoloadPaths([
 		// ensure rector properly autoload the public interfaces

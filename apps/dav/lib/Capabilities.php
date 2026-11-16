@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\DAV;
 
+use OCA\DAV\Upload\Resumable\ResumableUploadPlugin;
 use OCP\Capabilities\ICapability;
 use OCP\IConfig;
 use OCP\User\IAvailabilityCoordinator;
@@ -21,7 +22,7 @@ class Capabilities implements ICapability {
 	}
 
 	/**
-	 * @return array{dav: array{chunking: string, public_shares_chunking: bool, search_supports_creation_time: bool, search_supports_upload_time: bool, search_supports_last_activity: bool, bulkupload?: string, absence-supported?: bool, absence-replacement?: bool}}
+	 * @return array{dav: array{chunking: string, public_shares_chunking: bool, search_supports_creation_time: bool, search_supports_upload_time: bool, search_supports_last_activity: bool, resumable_upload: array{interop_version: string}, bulkupload?: string, absence-supported?: bool, absence-replacement?: bool}}
 	 */
 	#[\Override]
 	public function getCapabilities() {
@@ -32,6 +33,9 @@ class Capabilities implements ICapability {
 				'search_supports_creation_time' => true,
 				'search_supports_upload_time' => true,
 				'search_supports_last_activity' => true,
+				'resumable_upload' => [
+					'interop_version' => ResumableUploadPlugin::UPLOAD_DRAFT_INTEROP_VERSION,
+				],
 			]
 		];
 		if ($this->config->getSystemValueBool('bulkupload.enabled', true)) {

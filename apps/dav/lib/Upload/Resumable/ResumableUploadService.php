@@ -7,24 +7,71 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\Files\Service;
+namespace OCA\DAV\Upload\Resumable;
 
-use OCA\Files\Db\ResumableUpload;
-use OCA\Files\Db\ResumableUploadMapper;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\Files\GenericFileException;
+use OCP\Security\ISecureRandom;
 use OCP\Snowflake\ISnowflakeDecoder;
+use Psr\Log\LoggerInterface;
 
+/**
+ * @internal
+ */
 final readonly class ResumableUploadService {
 	/** Seconds an upload resource stays available after its creation */
 	public const int LIFETIME = 24 * 60 * 60;
+
+	private const int TOKEN_LENGTH = 32;
 
 	private const int EXPIRY_BATCH_SIZE = 100;
 
 	public function __construct(
 		private ResumableUploadMapper $mapper,
+		private ResumableUploadWriterFactory $writerFactory,
+		private ISecureRandom $secureRandom,
 		private ISnowflakeDecoder $snowflakeDecoder,
 		private ITimeFactory $timeFactory,
+		private LoggerInterface $logger,
 	) {
+	}
+
+	/**
+	 * Creates a new upload resource for the target.
+	 *
+	 * @param string $targetPath Absolute path of the target in the virtual filesystem
+	 * @return ?ResumableUpload Null if the storage of the target does not support resumable uploads
+	 */
+	public function create(string $userId, string $targetPath): ?ResumableUpload {
+		$upload = new ResumableUpload();
+		$upload->userId = $userId;
+		$upload->token = $this->secureRandom->generate(self::TOKEN_LENGTH, ISecureRandom::CHAR_ALPHANUMERIC);
+		$upload->targetPath = $targetPath;
+		$upload->partPath = $this->writerFactory->getPartPath($targetPath, $upload->token);
+
+		$backend = $this->writerFactory->getBackend($upload->targetPath, $upload->partPath);
+		if (!$backend instanceof ResumableUploadBackend) {
+			return null;
+		}
+
+		$upload->backend = $backend;
+
+		try {
+			$writer = $this->writerFactory->get($upload);
+			$writer->start();
+		} catch (GenericFileException $genericFileException) {
+			$this->logger->warning('Could not start resumable upload', ['exception' => $genericFileException]);
+			return null;
+		}
+
+		try {
+			$this->mapper->insert($upload);
+		} catch (\Throwable $throwable) {
+			$writer->cancel();
+			throw $throwable;
+		}
+
+		return $upload;
 	}
 
 	/**
@@ -38,6 +85,17 @@ final readonly class ResumableUploadService {
 		}
 
 		return $upload;
+	}
+
+	/**
+	 * @throws GenericFileException
+	 */
+	public function getWriter(ResumableUpload $upload): IResumableUploadWriter {
+		return $this->writerFactory->get($upload);
+	}
+
+	public function update(ResumableUpload $upload): void {
+		$this->mapper->update($upload);
 	}
 
 	/**
@@ -57,8 +115,10 @@ final readonly class ResumableUploadService {
 	 * Deletes the upload together with its representation data.
 	 */
 	public function delete(ResumableUpload $upload): void {
-		if (file_exists($upload->path)) {
-			unlink($upload->path);
+		try {
+			$this->writerFactory->get($upload)->cancel();
+		} catch (GenericFileException $genericFileException) {
+			$this->logger->warning('Could not remove the data of resumable upload ' . $upload->id, ['exception' => $genericFileException]);
 		}
 
 		$this->mapper->delete($upload);

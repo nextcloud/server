@@ -183,6 +183,13 @@ class RootCollection extends SimpleCollection {
 		);
 		$uploadCollection->disableListing = $disableListing;
 
+		$resumableUploadCollection = new Upload\Resumable\RootCollection(
+			$userPrincipalBackend,
+			'principals/users',
+			Server::get(Upload\Resumable\ResumableUploadService::class),
+			$userSession,
+		);
+
 		$avatarCollection = new Avatars\RootCollection($userPrincipalBackend, 'principals/users');
 		$avatarCollection->disableListing = $disableListing;
 
@@ -213,6 +220,7 @@ class RootCollection extends SimpleCollection {
 			$systemTagInUseCollection,
 			$commentsCollection,
 			$uploadCollection,
+			$resumableUploadCollection,
 			$avatarCollection,
 			new SimpleCollection('provisioning', [
 				$appleProvisioning

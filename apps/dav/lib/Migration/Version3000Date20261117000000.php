@@ -7,7 +7,7 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\Files\Migration;
+namespace OCA\DAV\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
@@ -20,13 +20,13 @@ use OCP\Migration\SimpleMigrationStep;
 use Override;
 
 #[CreateTable(
-	table: 'resumable_upload',
-	columns: ['id', 'user_id', 'token', 'path', 'size', 'complete'],
+	table: 'dav_resumable_uploads',
+	columns: ['id', 'user_id', 'token', 'target_path', 'part_path', 'backend', 'multipart_id', 'size', 'complete'],
 	description: 'Upload resources of resumable uploads',
 )]
-#[AddIndex(table: 'resumable_upload', type: IndexType::PRIMARY)]
-#[AddIndex(table: 'resumable_upload', type: IndexType::UNIQUE, description: 'Look up uploads by their token')]
-final class Version4000Date20261116120000 extends SimpleMigrationStep {
+#[AddIndex(table: 'dav_resumable_uploads', type: IndexType::PRIMARY)]
+#[AddIndex(table: 'dav_resumable_uploads', type: IndexType::UNIQUE, description: 'Look up uploads by their token')]
+final class Version3000Date20261117000000 extends SimpleMigrationStep {
 	/**
 	 * @param Closure(): ISchemaWrapper $schemaClosure
 	 */
@@ -34,11 +34,11 @@ final class Version4000Date20261116120000 extends SimpleMigrationStep {
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {
 		$schema = $schemaClosure();
 
-		if ($schema->hasTable('resumable_upload')) {
+		if ($schema->hasTable('dav_resumable_uploads')) {
 			return null;
 		}
 
-		$table = $schema->createTable('resumable_upload');
+		$table = $schema->createTable('dav_resumable_uploads');
 		$table->addColumn('id', Types::BIGINT, [
 			'notnull' => true,
 			'unsigned' => true,
@@ -51,8 +51,19 @@ final class Version4000Date20261116120000 extends SimpleMigrationStep {
 			'notnull' => true,
 			'length' => 32,
 		]);
-		$table->addColumn('path', Types::TEXT, [
+		$table->addColumn('target_path', Types::TEXT, [
 			'notnull' => true,
+		]);
+		$table->addColumn('part_path', Types::TEXT, [
+			'notnull' => true,
+		]);
+		$table->addColumn('backend', Types::SMALLINT, [
+			'notnull' => true,
+			'unsigned' => true,
+		]);
+		$table->addColumn('multipart_id', Types::STRING, [
+			'notnull' => false,
+			'length' => 512,
 		]);
 		$table->addColumn('size', Types::BIGINT, [
 			'notnull' => false,
@@ -63,7 +74,7 @@ final class Version4000Date20261116120000 extends SimpleMigrationStep {
 			'default' => false,
 		]);
 		$table->setPrimaryKey(['id']);
-		$table->addUniqueIndex(['token'], 'resumable_upload_token');
+		$table->addUniqueIndex(['token'], 'dav_resumable_uploads_token');
 
 		return $schema;
 	}
