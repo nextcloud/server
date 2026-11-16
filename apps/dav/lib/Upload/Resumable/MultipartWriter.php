@@ -13,6 +13,7 @@ use OC\Files\ObjectStore\ObjectStoreStorage;
 use OC\Files\Storage\Wrapper\Wrapper;
 use OCP\Files\GenericFileException;
 use OCP\Files\IMimeTypeDetector;
+use OCP\Files\NotFoundException;
 use OCP\Files\ObjectStore\IObjectStoreMultiPartUpload;
 use OCP\Files\Storage\IStorage;
 use Override;
@@ -344,10 +345,13 @@ final readonly class MultipartWriter implements IResumableUploadWriter {
 	/**
 	 * The URN is looked up by the file ID, so wrappers that change paths do not matter.
 	 */
+	/**
+	 * @throws NotFoundException
+	 */
 	private function getUrn(): string {
 		$cacheEntry = $this->storage->getCache()->get($this->internalPath);
 		if ($cacheEntry === false) {
-			throw new GenericFileException('The part file does not exist');
+			throw new NotFoundException('The part file does not exist anymore');
 		}
 
 		return $this->getObjectStoreStorage()->getURN($cacheEntry->getId());

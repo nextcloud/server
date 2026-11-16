@@ -68,12 +68,12 @@ final class DeleteExpiredResumableUploadsTest extends TestCase {
 			Server::get(LoggerInterface::class),
 		);
 
-		$upload = $service->create(self::USER, '/' . self::USER . '/files/test.txt');
+		$upload = $service->create(self::USER, null, '/' . self::USER . '/files/test.txt', 'files/' . self::USER . '/test.txt');
 		$this->assertNotNull($upload);
 
 		self::invokePrivate(new DeleteExpiredResumableUploads($timeFactory, $service), 'run', [null]);
 
-		$this->assertNull($mapper->findByToken(self::USER, $upload->token));
+		$this->assertNull($mapper->findByToken(self::USER, null, $upload->token));
 		$this->assertFalse($this->partFileExists($upload->partPath));
 	}
 }

@@ -39,14 +39,19 @@ final readonly class ResumableUploadService {
 	/**
 	 * Creates a new upload resource for the target.
 	 *
+	 * @param string $userId Owner of the files the upload is written to
+	 * @param ?string $shareToken Token of the public share the upload is created through
 	 * @param string $targetPath Absolute path of the target in the virtual filesystem
+	 * @param string $davPath Path of the target in the DAV tree
 	 * @return ?ResumableUpload Null if the storage of the target does not support resumable uploads
 	 */
-	public function create(string $userId, string $targetPath): ?ResumableUpload {
+	public function create(string $userId, ?string $shareToken, string $targetPath, string $davPath): ?ResumableUpload {
 		$upload = new ResumableUpload();
 		$upload->userId = $userId;
+		$upload->shareToken = $shareToken;
 		$upload->token = $this->secureRandom->generate(self::TOKEN_LENGTH, ISecureRandom::CHAR_ALPHANUMERIC);
 		$upload->targetPath = $targetPath;
+		$upload->davPath = $davPath;
 		if (!$this->writerFactory->configure($upload)) {
 			return null;
 		}
@@ -72,8 +77,8 @@ final readonly class ResumableUploadService {
 	/**
 	 * Expired uploads are deleted and treated as missing.
 	 */
-	public function find(string $userId, string $token): ?ResumableUpload {
-		$upload = $this->mapper->findByToken($userId, $token);
+	public function find(string $userId, ?string $shareToken, string $token): ?ResumableUpload {
+		$upload = $this->mapper->findByToken($userId, $shareToken, $token);
 		if ($upload instanceof ResumableUpload && $this->isExpired($upload)) {
 			$this->delete($upload);
 			return null;
@@ -108,12 +113,15 @@ final readonly class ResumableUploadService {
 
 	/**
 	 * Deletes the upload together with its representation data.
+	 *
+	 * The upload is deleted even if its data can not be removed, for example because the owner was deleted,
+	 * so a broken upload can not block the deletion of expired uploads.
 	 */
 	public function delete(ResumableUpload $upload): void {
 		try {
 			$this->writerFactory->get($upload)->cancel();
-		} catch (GenericFileException $genericFileException) {
-			$this->logger->warning('Could not remove the data of resumable upload ' . $upload->id, ['exception' => $genericFileException]);
+		} catch (\Exception $exception) {
+			$this->logger->warning('Could not remove the data of resumable upload ' . $upload->id, ['exception' => $exception]);
 		}
 
 		$this->mapper->delete($upload);

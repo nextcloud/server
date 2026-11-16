@@ -10,7 +10,10 @@ declare(strict_types=1);
 namespace OCA\DAV\Tests\unit\Upload\Resumable;
 
 use OC\AppFramework\Http\Request as NcRequest;
+use OC\Files\View;
+use OCA\DAV\Connector\Sabre\Directory;
 use OCA\DAV\Files\FilesHome;
+use OCA\DAV\Files\Sharing\RootCollection as SharingRootCollection;
 use OCA\DAV\Upload\Resumable\ResumableUploadMapper;
 use OCA\DAV\Upload\Resumable\ResumableUploadPlugin;
 use OCA\DAV\Upload\Resumable\ResumableUploadService;
@@ -18,6 +21,7 @@ use OCA\DAV\Upload\Resumable\ResumableUploadWriterFactory;
 use OCA\DAV\Upload\Resumable\RootCollection;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\Constants;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IFilenameValidator;
@@ -32,6 +36,8 @@ use OCP\IUserSession;
 use OCP\Lock\ILockingProvider;
 use OCP\Security\ISecureRandom;
 use OCP\Server;
+use OCP\Share\IManager as IShareManager;
+use OCP\Share\IShare;
 use OCP\Snowflake\ISnowflakeDecoder;
 use OCP\Snowflake\Snowflake;
 use Override;
@@ -109,6 +115,9 @@ final class ResumableUploadPluginTest extends TestCase {
 
 	private Folder $userFolder;
 
+	/** Public share the requests are made through, null for requests of the user */
+	private ?IShare $share = null;
+
 	#[Override]
 	protected function setUp(): void {
 		parent::setUp();
@@ -145,10 +154,23 @@ final class ResumableUploadPluginTest extends TestCase {
 			->method('getPrincipalByPath')
 			->willReturnCallback(fn (string $path): array => ['uri' => $path]);
 
-		$root = new SimpleCollection('root', [
-			new SimpleCollection('files', [new FilesHome(['uri' => 'principals/users/' . $this->user], $this->userFolder)]),
-			new RootCollection($principalBackend, 'principals/users', $this->resumableUploadService, Server::get(IUserSession::class)),
-		]);
+		if ($this->share instanceof IShare) {
+			$sharedFolder = $this->share->getNode();
+			$this->assertInstanceOf(Folder::class, $sharedFolder);
+			/** @psalm-suppress InternalClass,InternalMethod The public DAV server roots the share with a view as well */
+			$shareRoot = new Directory(new View($sharedFolder->getPath()), $sharedFolder);
+			$root = new SimpleCollection('root', [
+				new SharingRootCollection($shareRoot, $principalBackend, 'principals/shares'),
+				new RootCollection($principalBackend, 'principals/shares', $this->resumableUploadService, Server::get(IUserSession::class), Server::get(IShareManager::class)),
+			]);
+		} else {
+			$currentUser = Server::get(IUserSession::class)->getUser()?->getUID();
+			$this->assertNotNull($currentUser);
+			$root = new SimpleCollection('root', [
+				new SimpleCollection('files', [new FilesHome(['uri' => 'principals/users/' . $currentUser], Server::get(IRootFolder::class)->getUserFolder($currentUser))]),
+				new RootCollection($principalBackend, 'principals/users', $this->resumableUploadService, Server::get(IUserSession::class), Server::get(IShareManager::class)),
+			]);
+		}
 
 		$server = new \Sabre\DAV\Server(new Tree($root), new class extends Sapi {
 			#[Override]
@@ -156,14 +178,20 @@ final class ResumableUploadPluginTest extends TestCase {
 			}
 		});
 		$server->setBaseUri('/');
-		$server->addPlugin(new ResumableUploadPlugin(
+
+		$plugin = new ResumableUploadPlugin(
 			$this->resumableUploadService,
 			Server::get(IUserSession::class),
 			Server::get(ILockingProvider::class),
 			Server::get(IURLGenerator::class),
 			Server::get(IFilenameValidator::class),
 			Server::get(IRootFolder::class),
-		));
+		);
+		if ($this->share instanceof IShare) {
+			$plugin->setShare($this->share);
+		}
+
+		$server->addPlugin($plugin);
 		$exceptions = [];
 		$server->on('exception', function (\Throwable $exception) use (&$exceptions): void {
 			$exceptions[] = $exception;
@@ -198,7 +226,7 @@ final class ResumableUploadPluginTest extends TestCase {
 	 * @param array<string, string> $headers
 	 */
 	private function create(array $headers, string $body = '', string $name = 'test.txt'): Response {
-		return $this->request('PUT', 'files/' . $this->user . '/' . $name, [self::INTEROP => self::VERSION, ...$headers], $body);
+		return $this->request('PUT', 'files/' . $this->getPrincipalName() . '/' . $name, [self::INTEROP => self::VERSION, ...$headers], $body);
 	}
 
 	/**
@@ -223,7 +251,11 @@ final class ResumableUploadPluginTest extends TestCase {
 	}
 
 	private function getResourcePath(string $token): string {
-		return RootCollection::NAME . '/' . $this->user . '/' . $token;
+		return RootCollection::NAME . '/' . $this->getPrincipalName() . '/' . $token;
+	}
+
+	private function getPrincipalName(): string {
+		return $this->share?->getToken() ?? $this->user;
 	}
 
 	/**
@@ -255,7 +287,7 @@ final class ResumableUploadPluginTest extends TestCase {
 		}
 
 		if (($expectedHeaders[self::LOCATION] ?? null) === true) {
-			$this->assertMatchesRegularExpression('#^http://localhost/resumable-uploads/' . $this->user . '/[A-Za-z0-9]{32}$#', $headers[self::LOCATION] ?? '');
+			$this->assertMatchesRegularExpression('#^http://localhost/resumable-uploads/' . preg_quote($this->getPrincipalName(), '#') . '/[A-Za-z0-9]{32}$#', $headers[self::LOCATION] ?? '');
 			unset($expectedHeaders[self::LOCATION], $headers[self::LOCATION]);
 		}
 
@@ -279,7 +311,7 @@ final class ResumableUploadPluginTest extends TestCase {
 
 	private function assertNotExists(string $token): void {
 		$this->assertEquals(Http::STATUS_NOT_FOUND, $this->check($token)->getStatus());
-		$this->assertNull(Server::get(ResumableUploadMapper::class)->findByToken($this->user, $token));
+		$this->assertNull(Server::get(ResumableUploadMapper::class)->findByToken($this->user, $this->share?->getToken(), $token));
 	}
 
 	private function assertFile(string $expectedContent, string $name = 'test.txt'): File {
@@ -760,8 +792,110 @@ final class ResumableUploadPluginTest extends TestCase {
 
 		$this->elapsed = ResumableUploadService::LIFETIME;
 		$this->assertEquals(Http::STATUS_NOT_FOUND, $request($this, $token)->getStatus());
-		$this->assertNull(Server::get(ResumableUploadMapper::class)->findByToken($this->user, $token));
+		$this->assertNull(Server::get(ResumableUploadMapper::class)->findByToken($this->user, $this->share?->getToken(), $token));
 		$this->assertFalse($this->userFolder->nodeExists('test.txt'));
 		$this->assertNoPartFiles();
+	}
+
+	/**
+	 * Shares the folder "shared" of the user by public link and makes the following requests through it.
+	 */
+	private function shareFolder(): Folder {
+		$folder = $this->userFolder->newFolder('shared');
+		$shareManager = Server::get(IShareManager::class);
+		$share = $shareManager->newShare();
+		$share->setNode($folder)
+			->setShareType(IShare::TYPE_LINK)
+			->setPermissions(Constants::PERMISSION_ALL)
+			->setSharedBy($this->user);
+		$this->share = $shareManager->createShare($share);
+		return $folder;
+	}
+
+	public function testPublicShare(): void {
+		$folder = $this->shareFolder();
+
+		$token = $this->createIncomplete('abc', 6);
+		$upload = Server::get(ResumableUploadMapper::class)->findByToken($this->user, $this->share?->getToken(), $token);
+		$this->assertNotNull($upload);
+		$this->assertEquals('files/' . $this->getPrincipalName() . '/test.txt', $upload->davPath);
+		$this->assertState($token, [self::COMPLETE => self::FALSE, self::OFFSET => '3', self::LENGTH => '6']);
+
+		$response = $this->append($token, [self::COMPLETE => self::TRUE, self::OFFSET => '3', self::CONTENT_LENGTH => '3'], 'def');
+		$this->assertEquals(Http::STATUS_CREATED, $response->getStatus());
+		$file = $folder->get('test.txt');
+		$this->assertInstanceOf(File::class, $file);
+		$this->assertEquals('abcdef', $file->getContent());
+		$this->assertNotExists($token);
+	}
+
+	public function testPublicShareUploadIsNotReachableByTheUser(): void {
+		$this->shareFolder();
+		$token = $this->createIncomplete('abc');
+
+		$share = $this->share;
+		$this->share = null;
+		$this->assertEquals(Http::STATUS_NOT_FOUND, $this->check($token)->getStatus());
+		$this->assertEquals(Http::STATUS_NOT_FOUND, $this->append($token, [self::COMPLETE => self::FALSE, self::OFFSET => '3'], 'def')->getStatus());
+		$this->assertEquals(Http::STATUS_NOT_FOUND, $this->delete($token)->getStatus());
+
+		$this->share = $share;
+		$this->assertState($token, [self::COMPLETE => self::FALSE, self::OFFSET => '3']);
+	}
+
+	public function testUserUploadIsNotReachableThroughShare(): void {
+		$token = $this->createIncomplete('abc');
+
+		$this->shareFolder();
+		$this->assertEquals(Http::STATUS_NOT_FOUND, $this->check($token)->getStatus());
+		$this->assertEquals(Http::STATUS_NOT_FOUND, $this->delete($token)->getStatus());
+
+		$this->share = null;
+		$this->assertState($token, [self::COMPLETE => self::FALSE, self::OFFSET => '3']);
+	}
+
+	public function testUploadOfOtherUserIsForbidden(): void {
+		$token = $this->createIncomplete('abc');
+
+		$otherUser = $this->getUniqueID('resumable-upload-other-');
+		$this->createUser($otherUser, '');
+		self::loginAsUser($otherUser);
+		$this->assertEquals(Http::STATUS_FORBIDDEN, $this->check($token)->getStatus());
+		$this->assertEquals(Http::STATUS_FORBIDDEN, $this->append($token, [self::COMPLETE => self::FALSE, self::OFFSET => '3'], 'def')->getStatus());
+		$this->assertEquals(Http::STATUS_FORBIDDEN, $this->delete($token)->getStatus());
+
+		self::loginAsUser($this->user);
+		$this->assertState($token, [self::COMPLETE => self::FALSE, self::OFFSET => '3']);
+	}
+
+	public function testAppendAfterParentWasDeleted(): void {
+		$this->userFolder->newFolder('folder');
+		$response = $this->create([self::COMPLETE => self::FALSE, self::LENGTH => '3'], '', 'folder/test.txt');
+		$this->assertEquals(Http::STATUS_CREATED, $response->getStatus());
+		$parts = explode('/', (string)$response->getHeader(self::LOCATION));
+		$token = end($parts);
+
+		$this->userFolder->get('folder')->delete();
+		$response = $this->append($token, [self::COMPLETE => self::TRUE, self::OFFSET => '0', self::CONTENT_LENGTH => '3'], 'abc');
+		$this->assertEquals(Http::STATUS_NOT_FOUND, $response->getStatus());
+		$this->assertFalse($this->userFolder->nodeExists('folder/test.txt'));
+		$this->assertNull(Server::get(ResumableUploadMapper::class)->findByToken($this->user, null, $token));
+	}
+
+	public function testCompleteAfterTargetBecameAFolder(): void {
+		$token = $this->createIncomplete('abc', 3);
+		$this->userFolder->newFolder('test.txt');
+
+		$response = $this->append($token, [self::COMPLETE => self::TRUE, self::OFFSET => '3', self::CONTENT_LENGTH => '0']);
+		$this->assertEquals(Http::STATUS_CONFLICT, $response->getStatus());
+		$this->assertInstanceOf(Folder::class, $this->userFolder->get('test.txt'));
+	}
+
+	public function testOverwriteKeepsFileId(): void {
+		$fileId = $this->userFolder->newFile('test.txt', 'old content')->getId();
+
+		$token = $this->createIncomplete('abc', 3);
+		$this->assertEquals(Http::STATUS_NO_CONTENT, $this->append($token, [self::COMPLETE => self::TRUE, self::OFFSET => '3', self::CONTENT_LENGTH => '0'])->getStatus());
+		$this->assertEquals($fileId, $this->assertFile('abc')->getId());
 	}
 }

@@ -58,6 +58,12 @@ final readonly class ResumableUploadWriterFactory {
 				return false;
 			}
 
+			// Appending to the part file needs permission to edit files in the folder, which create-only folders like file drops do not have
+			$partFolder = dirname($part[1]);
+			if (!$part[0]->isUpdatable($partFolder === '.' ? '' : $partFolder)) {
+				return false;
+			}
+
 			$upload->backend = ResumableUploadBackend::PartFile;
 			$upload->partPath = $partPath;
 			return true;

@@ -14,18 +14,23 @@ use Sabre\DAV\Collection;
 use Sabre\DAV\Exception\NotFound;
 
 /**
- * The upload resources of one user. Listing is not supported, upload resources are only reachable by their token.
+ * The upload resources of one user or public share. Listing is not supported, upload resources are only reachable by their token.
  */
 final class UploadHome extends Collection {
+	/**
+	 * @param string $userId Owner of the files the uploads are written to
+	 * @param ?string $shareToken Token of the public share, null for the uploads of the user
+	 */
 	public function __construct(
 		private readonly string $userId,
+		private readonly ?string $shareToken,
 		private readonly ResumableUploadService $resumableUploadService,
 	) {
 	}
 
 	#[Override]
 	public function getChild($name): UploadResource {
-		$upload = $this->resumableUploadService->find($this->userId, $name);
+		$upload = $this->resumableUploadService->find($this->userId, $this->shareToken, $name);
 		if (!$upload instanceof ResumableUpload) {
 			throw new NotFound('Upload resource not found');
 		}
@@ -43,6 +48,6 @@ final class UploadHome extends Collection {
 
 	#[Override]
 	public function getName(): string {
-		return $this->userId;
+		return $this->shareToken ?? $this->userId;
 	}
 }

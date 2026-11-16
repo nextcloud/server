@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\DAV\Upload\Resumable;
 
 use OCP\Files\GenericFileException;
+use OCP\Files\NotFoundException;
 use OCP\Files\Storage\IStorage;
 
 /**
@@ -29,6 +30,7 @@ interface IResumableUploadWriter {
 	 * Number of bytes that have been stored so far.
 	 *
 	 * @return non-negative-int
+	 * @throws NotFoundException if the stored data does not exist anymore
 	 * @throws GenericFileException
 	 */
 	public function getOffset(): int;

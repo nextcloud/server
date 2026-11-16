@@ -188,6 +188,7 @@ class RootCollection extends SimpleCollection {
 			'principals/users',
 			Server::get(Upload\Resumable\ResumableUploadService::class),
 			$userSession,
+			$shareManager,
 		);
 
 		$avatarCollection = new Avatars\RootCollection($userPrincipalBackend, 'principals/users');

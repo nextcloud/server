@@ -18,10 +18,14 @@ use OCP\AppFramework\ORM\Repository;
 final class ResumableUploadMapper extends Repository {
 	public const string entityClass = ResumableUpload::class;
 
-	public function findByToken(string $userId, string $token): ?ResumableUpload {
+	/**
+	 * @param ?string $shareToken Token of the public share the upload was created through, null for uploads of the user
+	 */
+	public function findByToken(string $userId, ?string $shareToken, string $token): ?ResumableUpload {
 		try {
 			return $this->findOneBy([
 				'userId' => $userId,
+				'shareToken' => $shareToken,
 				'token' => $token,
 			]);
 		} catch (DoesNotExistException) {

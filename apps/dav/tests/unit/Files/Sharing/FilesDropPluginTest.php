@@ -107,6 +107,36 @@ class FilesDropPluginTest extends TestCase {
 		$this->plugin->beforeMethod($this->request, $this->response);
 	}
 
+	/**
+	 * @return list<array{string}>
+	 */
+	public static function dataResumableUploadMethods(): array {
+		return [['PATCH'], ['HEAD'], ['DELETE']];
+	}
+
+	/**
+	 * The upload resource of a resumable upload is not part of the files drop, it was created with a PUT on the files drop.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataResumableUploadMethods')]
+	public function testResumableUploadResource(string $method): void {
+		$this->plugin->enable();
+		$this->plugin->setShare($this->share);
+
+		$this->request->method('getMethod')
+			->willReturn($method);
+
+		$this->request->method('getUrl')
+			->willReturn('/public.php/dav/resumable-uploads/token/upload');
+
+		$this->request->method('getBaseUrl')
+			->willReturn('/public.php/dav/');
+
+		$this->request->expects($this->never())
+			->method('setUrl');
+
+		$this->plugin->beforeMethod($this->request, $this->response);
+	}
+
 	public function testFileDropMKCOLWithoutNickname(): void {
 		$this->plugin->enable();
 		$this->plugin->setShare($this->share);

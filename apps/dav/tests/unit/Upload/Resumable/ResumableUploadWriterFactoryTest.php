@@ -59,9 +59,10 @@ final class ResumableUploadWriterFactoryTest extends TestCase {
 	/**
 	 * @param list<class-string> $classes
 	 */
-	private function getStorage(string $id, array $classes): IStorage&MockObject {
+	private function getStorage(string $id, array $classes, bool $updatable = true): IStorage&MockObject {
 		$storage = $this->createMock(IStorage::class);
 		$storage->method('getId')->willReturn($id);
+		$storage->method('isUpdatable')->willReturn($updatable);
 		$storage->method('instanceOfStorage')->willReturnCallback(fn (string $class): bool => in_array($class, $classes, true));
 		return $storage;
 	}
@@ -101,6 +102,12 @@ final class ResumableUploadWriterFactoryTest extends TestCase {
 		$part = $this->getStorage('part', [Local::class]);
 
 		$this->assertFalse($this->getFactory(fn (string $path): IStorage => str_ends_with($path, '.part') ? $part : $target)->configure($this->getUpload()));
+	}
+
+	public function testConfigureLocalCreateOnlyFolder(): void {
+		$storage = $this->getStorage('storage', [Local::class], false);
+
+		$this->assertFalse($this->getFactory(fn (): IStorage => $storage)->configure($this->getUpload()));
 	}
 
 	public function testConfigureEncryptionEnabled(): void {

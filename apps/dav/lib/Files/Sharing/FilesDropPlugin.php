@@ -7,6 +7,7 @@
 
 namespace OCA\DAV\Files\Sharing;
 
+use OCA\DAV\Upload\Resumable\RootCollection;
 use OCP\Files\Folder;
 use OCP\Files\NotFoundException;
 use OCP\Share\IShare;
@@ -64,11 +65,20 @@ class FilesDropPlugin extends ServerPlugin {
 		return false;
 	}
 
+	private function isResumableUpload(RequestInterface $request): bool {
+		return str_starts_with(substr($request->getUrl(), strlen($request->getBaseUrl()) - 1), '/' . RootCollection::NAME . '/');
+	}
+
 	private function isChunkedUpload(RequestInterface $request): bool {
 		return str_starts_with(substr($request->getUrl(), strlen($request->getBaseUrl()) - 1), '/uploads/');
 	}
 
 	public function beforeMethod(RequestInterface $request, ResponseInterface $response) {
+		// Resumable uploads are created with a PUT that is handled below, the upload resource only receives data
+		if ($this->isResumableUpload($request)) {
+			return;
+		}
+
 		$isChunkedUpload = $this->isChunkedUpload($request);
 
 		// For the PUT and MOVE requests of a chunked upload it is necessary to modify the Destination header.

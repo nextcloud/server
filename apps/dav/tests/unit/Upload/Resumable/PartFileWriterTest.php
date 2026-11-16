@@ -12,6 +12,7 @@ namespace OCA\DAV\Tests\unit\Upload\Resumable;
 use OC\Files\Storage\Temporary;
 use OCA\DAV\Upload\Resumable\PartFileWriter;
 use OCP\Files\GenericFileException;
+use OCP\Files\NotFoundException;
 use OCP\Files\Storage\IStorage;
 use PHPUnit\Framework\Attributes\Group;
 use Test\TestCase;
@@ -62,8 +63,14 @@ final class PartFileWriterTest extends TestCase {
 		(new PartFileWriter($storage, 'test.part'))->start();
 	}
 
+	public function testGetOffsetWithoutPartFile(): void {
+		$this->expectException(NotFoundException::class);
+		(new PartFileWriter(new Temporary([]), 'test.part'))->getOffset();
+	}
+
 	public function testGetOffsetFails(): void {
 		$storage = $this->createMock(IStorage::class);
+		$storage->method('file_exists')->willReturn(true);
 		$storage->method('filesize')->willReturn(false);
 
 		$this->expectException(GenericFileException::class);

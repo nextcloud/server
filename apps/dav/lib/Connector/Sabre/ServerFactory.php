@@ -19,6 +19,7 @@ use OCA\DAV\Db\PropertyMapper;
 use OCA\DAV\Files\BrowserErrorPagePlugin;
 use OCA\DAV\Files\Sharing\RootCollection;
 use OCA\DAV\Upload\CleanupService;
+use OCA\DAV\Upload\Resumable\ResumableUploadService;
 use OCA\Theming\ThemingDefaults;
 use OCP\Accounts\IAccountManager;
 use OCP\App\IAppManager;
@@ -289,6 +290,17 @@ class ServerFactory {
 				'principals/shares',
 				\OCP\Server::get(CleanupService::class),
 				\OCP\Server::get(IRootFolder::class),
+				\OCP\Server::get(IUserSession::class),
+				\OCP\Server::get(\OCP\Share\IManager::class),
+			)
+		);
+
+		// Mount the resumable upload collection at /public.php/dav/resumable-uploads/<share token>
+		$rootCollection->addChild(
+			new \OCA\DAV\Upload\Resumable\RootCollection(
+				$userPrincipalBackend,
+				'principals/shares',
+				\OCP\Server::get(ResumableUploadService::class),
 				\OCP\Server::get(IUserSession::class),
 				\OCP\Server::get(\OCP\Share\IManager::class),
 			)

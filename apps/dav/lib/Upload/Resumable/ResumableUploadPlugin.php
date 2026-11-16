@@ -22,6 +22,7 @@ use OCP\IURLGenerator;
 use OCP\IUserSession;
 use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
+use OCP\Share\IShare;
 use Override;
 use Sabre\DAV\Exception\Conflict;
 use Sabre\DAV\Exception\Forbidden;
@@ -74,6 +75,9 @@ final class ResumableUploadPlugin extends ServerPlugin {
 
 	private ?Server $server = null;
 
+	/** Public share the requests are authenticated for, null for requests of users */
+	private ?IShare $share = null;
+
 	public function __construct(
 		private readonly ResumableUploadService $resumableUploadService,
 		private readonly IUserSession $userSession,
@@ -96,6 +100,13 @@ final class ResumableUploadPlugin extends ServerPlugin {
 		$server->on('method:DELETE', $this->httpDelete(...), 90);
 	}
 
+	/**
+	 * Uploads of public share requests are written to the files of the share and are only accessible through the share.
+	 */
+	public function setShare(IShare $share): void {
+		$this->share = $share;
+	}
+
 	#[Override]
 	public function getPluginName(): string {
 		return 'resumable-upload';
@@ -114,7 +125,7 @@ final class ResumableUploadPlugin extends ServerPlugin {
 			return true;
 		}
 
-		$userId = $this->userSession->getUser()?->getUID();
+		$userId = $this->share instanceof IShare ? $this->share->getSharedBy() : $this->userSession->getUser()?->getUID();
 		if ($userId === null) {
 			return true;
 		}
@@ -157,7 +168,12 @@ final class ResumableUploadPlugin extends ServerPlugin {
 			return false;
 		}
 
-		$upload = $this->resumableUploadService->create($userId, $parent->getFileInfo()->getPath() . '/' . $name);
+		$upload = $this->resumableUploadService->create(
+			$userId,
+			$this->share?->getToken(),
+			$parent->getFileInfo()->getPath() . '/' . $name,
+			trim($request->getPath(), '/'),
+		);
 		if (!$upload instanceof ResumableUpload) {
 			return true;
 		}
@@ -210,7 +226,7 @@ final class ResumableUploadPlugin extends ServerPlugin {
 		}
 
 		$upload = $resource->upload;
-		$offset = $this->resumableUploadService->getWriter($upload)->getOffset();
+		$offset = $this->getOffset($upload, $this->resumableUploadService->getWriter($upload));
 
 		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-7.2-1
 		$headers = [
@@ -298,7 +314,7 @@ final class ResumableUploadPlugin extends ServerPlugin {
 
 		try {
 			// Reload, as another request might have changed the upload while waiting for the lock
-			$upload = $this->resumableUploadService->find($upload->userId, $upload->token);
+			$upload = $this->resumableUploadService->find($upload->userId, $upload->shareToken, $upload->token);
 			if (!$upload instanceof ResumableUpload) {
 				$this->respond($response, Http::STATUS_NOT_FOUND, $headers);
 				return;
@@ -315,7 +331,7 @@ final class ResumableUploadPlugin extends ServerPlugin {
 	 */
 	private function appendLocked(ResumableUpload $upload, bool $isCreation, bool $isUploadComplete, RequestInterface $request, ResponseInterface $response, array $headers): void {
 		$writer = $this->resumableUploadService->getWriter($upload);
-		$offset = $writer->getOffset();
+		$offset = $this->getOffset($upload, $writer);
 		$headers[self::HTTP_HEADER_UPLOAD_OFFSET] = (string)$offset;
 
 		// No more representation data can be appended to a completed upload
@@ -449,7 +465,7 @@ final class ResumableUploadPlugin extends ServerPlugin {
 		if ($isCreation) {
 			// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-6.2-4
 			$headers[self::HTTP_HEADER_LOCATION] = $this->urlGenerator->getAbsoluteURL(
-				$this->getServer()->getBaseUri() . RootCollection::NAME . '/' . $upload->userId . '/' . $upload->token,
+				$this->getServer()->getBaseUri() . RootCollection::NAME . '/' . ($upload->shareToken ?? $upload->userId) . '/' . $upload->token,
 			);
 			$headers[self::HTTP_HEADER_UPLOAD_LIMIT] = $this->getUploadLimit($upload);
 			$this->respond($response, Http::STATUS_CREATED, $headers);
@@ -467,7 +483,7 @@ final class ResumableUploadPlugin extends ServerPlugin {
 	 * @param array<string, string> $headers
 	 */
 	private function complete(ResumableUpload $upload, IResumableUploadWriter $writer, RequestInterface $request, ResponseInterface $response, array $headers): void {
-		$targetPath = $this->getTreePath($upload);
+		$targetPath = $upload->davPath;
 		[$parentPath, $name] = $this->splitPath($targetPath);
 		try {
 			$parent = $this->getServer()->tree->getNodeForPath($parentPath);
@@ -521,7 +537,13 @@ final class ResumableUploadPlugin extends ServerPlugin {
 		$this->resumableUploadService->delete($upload);
 
 		$this->getServer()->tree->markDirty($parentPath);
-		$target = $this->getServer()->tree->getNodeForPath($targetPath);
+		try {
+			$target = $this->getServer()->tree->getNodeForPath($targetPath);
+		} catch (NotFound) {
+			// The target can not be read, for example in a file drop
+			$target = null;
+		}
+
 		if ($target instanceof File) {
 			$headers['ETag'] = $target->getETag();
 			$headers['OC-ETag'] = $target->getETag();
@@ -530,6 +552,21 @@ final class ResumableUploadPlugin extends ServerPlugin {
 
 		$headers[self::HTTP_HEADER_UPLOAD_COMPLETE] = self::SF_TRUE;
 		$this->respond($response, $status, $headers);
+	}
+
+	/**
+	 * An upload whose data is gone, for example because the folder of its part file was deleted, can not be continued.
+	 *
+	 * @return non-negative-int
+	 * @throws NotFound
+	 */
+	private function getOffset(ResumableUpload $upload, IResumableUploadWriter $writer): int {
+		try {
+			return $writer->getOffset();
+		} catch (NotFoundException $notFoundException) {
+			$this->resumableUploadService->delete($upload);
+			throw new NotFound('The data of the upload does not exist anymore', 0, $notFoundException);
+		}
 	}
 
 	private function getServer(): Server {
@@ -553,18 +590,6 @@ final class ResumableUploadPlugin extends ServerPlugin {
 		}
 
 		return [substr($path, 0, $separator), substr($path, $separator + 1)];
-	}
-
-	/**
-	 * Path of the target in the DAV tree.
-	 */
-	private function getTreePath(ResumableUpload $upload): string {
-		$prefix = '/' . $upload->userId . '/files/';
-		if (!str_starts_with($upload->targetPath, $prefix)) {
-			throw new Conflict('The target is not in the files of the user');
-		}
-
-		return 'files/' . $upload->userId . '/' . substr($upload->targetPath, strlen($prefix));
 	}
 
 	private function getUploadResource(RequestInterface $request): ?UploadResource {

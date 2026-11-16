@@ -25,8 +25,13 @@ final class ResumableUpload {
 	#[Column(name: 'id', type: ColumnType::Bigint)]
 	public string $id;
 
+	/** Owner of the files the upload is written to */
 	#[Column(name: 'user_id', type: ColumnType::String, length: 64)]
 	public string $userId;
+
+	/** Token of the public share the upload was created through, null for uploads of the user */
+	#[Column(name: 'share_token', type: ColumnType::String, length: 64, nullable: true)]
+	public ?string $shareToken = null;
 
 	#[Column(name: 'token', type: ColumnType::String, length: 32)]
 	public string $token;
@@ -34,6 +39,10 @@ final class ResumableUpload {
 	/** Absolute path of the target file in the virtual filesystem */
 	#[Column(name: 'target_path', type: ColumnType::Text)]
 	public string $targetPath;
+
+	/** Path of the target in the DAV tree it was created in */
+	#[Column(name: 'dav_path', type: ColumnType::Text)]
+	public string $davPath;
 
 	/** Absolute path in the virtual filesystem of the file collecting the representation data */
 	#[Column(name: 'part_path', type: ColumnType::Text)]

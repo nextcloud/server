@@ -19,6 +19,7 @@ use OCA\DAV\Storage\PublicOwnerWrapper;
 use OCA\DAV\Storage\PublicShareWrapper;
 use OCA\DAV\Upload\ChunkingPlugin;
 use OCA\DAV\Upload\ChunkingV2Plugin;
+use OCA\DAV\Upload\Resumable\ResumableUploadPlugin;
 use OCA\FederatedFileSharing\FederatedShareProvider;
 use OCP\App\IAppManager;
 use OCP\BeforeSabrePubliclyLoadedEvent;
@@ -89,9 +90,10 @@ $serverFactory = new ServerFactory(
 
 $linkCheckPlugin = new PublicLinkCheckPlugin();
 $filesDropPlugin = new FilesDropPlugin();
+$resumableUploadPlugin = Server::get(ResumableUploadPlugin::class);
 
 /** @var string $baseuri defined in public.php */
-$server = $serverFactory->createServer(true, $baseuri, $requestUri, $authPlugin, function (\Sabre\DAV\Server $server) use ($baseuri, $requestUri, $authBackend, $bearerAuthBackend, $linkCheckPlugin, $filesDropPlugin) {
+$server = $serverFactory->createServer(true, $baseuri, $requestUri, $authPlugin, function (\Sabre\DAV\Server $server) use ($baseuri, $requestUri, $authBackend, $bearerAuthBackend, $linkCheckPlugin, $filesDropPlugin, $resumableUploadPlugin) {
 	// GET must be allowed for e.g. showing images and allowing Zip downloads
 	if ($server->httpRequest->getMethod() !== 'GET') {
 		// If this is *not* a GET request we only allow access to public DAV from AJAX or when Server2Server is allowed
@@ -174,6 +176,7 @@ $server = $serverFactory->createServer(true, $baseuri, $requestUri, $authPlugin,
 		$filesDropPlugin->enable();
 	}
 	$filesDropPlugin->setShare($share);
+	$resumableUploadPlugin->setShare($share);
 
 	$view = new View($node->getPath());
 	return $view;
@@ -183,6 +186,7 @@ $server->addPlugin($linkCheckPlugin);
 $server->addPlugin($filesDropPlugin);
 $server->addPlugin(new ChunkingV2Plugin(Server::get(ICacheFactory::class)));
 $server->addPlugin(new ChunkingPlugin());
+$server->addPlugin($resumableUploadPlugin);
 
 // allow setup of additional plugins
 $event = new BeforeSabrePubliclyLoadedEvent($server);

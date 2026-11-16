@@ -86,7 +86,7 @@ final class ResumableUploadServiceTest extends TestCase {
 	 * Creates an upload with data that was created the given number of seconds ago.
 	 */
 	private function createUpload(int $age): ResumableUpload {
-		$upload = $this->service->create(self::USER, '/' . self::USER . '/files/test-' . $age . '.txt');
+		$upload = $this->service->create(self::USER, null, '/' . self::USER . '/files/test-' . $age . '.txt', 'files/' . self::USER . '/test-' . $age . '.txt');
 		$this->assertNotNull($upload);
 		$this->assertTrue($this->partFileExists($upload->partPath));
 		if ($age === 0) {
@@ -100,18 +100,18 @@ final class ResumableUploadServiceTest extends TestCase {
 			->where($qb->expr()->eq('id', $qb->createNamedParameter($upload->id, IQueryBuilder::PARAM_INT)));
 		$qb->executeStatement();
 
-		$upload = $this->mapper->findByToken(self::USER, $upload->token);
+		$upload = $this->mapper->findByToken(self::USER, null, $upload->token);
 		$this->assertNotNull($upload);
 		return $upload;
 	}
 
 	private function assertUploadExists(ResumableUpload $upload): void {
-		$this->assertNotNull($this->mapper->findByToken(self::USER, $upload->token));
+		$this->assertNotNull($this->mapper->findByToken(self::USER, null, $upload->token));
 		$this->assertTrue($this->partFileExists($upload->partPath));
 	}
 
 	private function assertUploadDeleted(ResumableUpload $upload): void {
-		$this->assertNull($this->mapper->findByToken(self::USER, $upload->token));
+		$this->assertNull($this->mapper->findByToken(self::USER, null, $upload->token));
 		$this->assertFalse($this->partFileExists($upload->partPath));
 	}
 
@@ -134,7 +134,7 @@ final class ResumableUploadServiceTest extends TestCase {
 	}
 
 	public function testCreate(): void {
-		$upload = $this->service->create(self::USER, '/' . self::USER . '/files/test.txt');
+		$upload = $this->service->create(self::USER, null, '/' . self::USER . '/files/test.txt', 'files/' . self::USER . '/test.txt');
 		$this->assertNotNull($upload);
 		$this->assertEquals(self::USER, $upload->userId);
 		$this->assertMatchesRegularExpression('/^[A-Za-z0-9]{32}$/', $upload->token);
@@ -155,7 +155,7 @@ final class ResumableUploadServiceTest extends TestCase {
 
 		$this->service->update($upload);
 
-		$found = $this->service->find(self::USER, $upload->token);
+		$found = $this->service->find(self::USER, null, $upload->token);
 		$this->assertNotNull($found);
 		$this->assertEquals(9, $found->size);
 		$this->assertTrue($found->complete);
@@ -171,18 +171,25 @@ final class ResumableUploadServiceTest extends TestCase {
 	public function testFind(): void {
 		$upload = $this->createUpload(ResumableUploadService::LIFETIME - 1);
 
-		$found = $this->service->find(self::USER, $upload->token);
+		$found = $this->service->find(self::USER, null, $upload->token);
 		$this->assertNotNull($found);
 		$this->assertEquals($upload->id, $found->id);
-		$this->assertNull($this->service->find('other-user', $upload->token));
-		$this->assertNull($this->service->find(self::USER, 'unknown'));
+		$this->assertNull($this->service->find('other-user', null, $upload->token));
+		$this->assertNull($this->service->find(self::USER, null, 'unknown'));
+		$this->assertUploadExists($upload);
+	}
+
+	public function testFindOtherShare(): void {
+		$upload = $this->createUpload(0);
+
+		$this->assertNull($this->service->find(self::USER, 'share-token', $upload->token));
 		$this->assertUploadExists($upload);
 	}
 
 	public function testFindExpired(): void {
 		$upload = $this->createUpload(ResumableUploadService::LIFETIME);
 
-		$this->assertNull($this->service->find(self::USER, $upload->token));
+		$this->assertNull($this->service->find(self::USER, null, $upload->token));
 		$this->assertUploadDeleted($upload);
 	}
 
@@ -200,6 +207,19 @@ final class ResumableUploadServiceTest extends TestCase {
 
 		$this->service->delete($upload);
 		$this->assertUploadDeleted($upload);
+	}
+
+	public function testDeleteWithoutStorage(): void {
+		$upload = $this->createUpload(0);
+		$partPath = $upload->partPath;
+		$upload->partPath = '/missing-user/files/test.part';
+		$this->service->update($upload);
+
+		$this->service->delete($upload);
+		$this->assertNull($this->mapper->findByToken(self::USER, null, $upload->token));
+
+		[$storage, $internalPath] = $this->getPartStorage($partPath);
+		$storage->unlink($internalPath);
 	}
 
 	public function testDeleteExpired(): void {

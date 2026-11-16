@@ -21,7 +21,7 @@ use Override;
 
 #[CreateTable(
 	table: 'dav_resumable_uploads',
-	columns: ['id', 'user_id', 'token', 'target_path', 'part_path', 'backend', 'multipart_id', 'size', 'complete'],
+	columns: ['id', 'user_id', 'share_token', 'token', 'target_path', 'dav_path', 'part_path', 'backend', 'multipart_id', 'size', 'complete'],
 	description: 'Upload resources of resumable uploads',
 )]
 #[AddIndex(table: 'dav_resumable_uploads', type: IndexType::PRIMARY)]
@@ -47,11 +47,18 @@ final class Version3000Date20261117000000 extends SimpleMigrationStep {
 			'notnull' => true,
 			'length' => 64,
 		]);
+		$table->addColumn('share_token', Types::STRING, [
+			'notnull' => false,
+			'length' => 64,
+		]);
 		$table->addColumn('token', Types::STRING, [
 			'notnull' => true,
 			'length' => 32,
 		]);
 		$table->addColumn('target_path', Types::TEXT, [
+			'notnull' => true,
+		]);
+		$table->addColumn('dav_path', Types::TEXT, [
 			'notnull' => true,
 		]);
 		$table->addColumn('part_path', Types::TEXT, [

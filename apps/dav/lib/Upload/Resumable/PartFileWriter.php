@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\DAV\Upload\Resumable;
 
 use OCP\Files\GenericFileException;
+use OCP\Files\NotFoundException;
 use OCP\Files\Storage\IStorage;
 use Override;
 
@@ -34,6 +35,10 @@ final readonly class PartFileWriter implements IResumableUploadWriter {
 
 	#[Override]
 	public function getOffset(): int {
+		if (!$this->storage->file_exists($this->internalPath)) {
+			throw new NotFoundException('The part file does not exist anymore');
+		}
+
 		clearstatcache();
 		$size = $this->storage->filesize($this->internalPath);
 		if ($size === false) {
