@@ -11,7 +11,7 @@ namespace OCA\Files\Controller;
 
 use OCA\Files\Db\ResumableUpload;
 use OCA\Files\Db\ResumableUploadMapper;
-use OCA\Files\Response\CompleteUploadResponse;
+use OCA\Files\Response\InconsistentLengthResponse;
 use OCA\Files\Response\MismatchingOffsetResponse;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
@@ -24,15 +24,16 @@ use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
 use OCP\IRequest;
 use OCP\IURLGenerator;
+use OCP\Security\ISecureRandom;
 use OCP\Server;
 
 /**
- * Implementation of https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05
+ * Implementation of https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15
  * All functionality described by the draft RFC is excluded from OpenAPI, only the custom endpoint to finish the upload is included.
  */
 final class ResumableUploadController extends Controller {
-	// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-4.2-2
-	public const string UPLOAD_DRAFT_INTEROP_VERSION = '6';
+	// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#appendix-B
+	public const string UPLOAD_DRAFT_INTEROP_VERSION = '10';
 
 	public const string MEDIA_TYPE_PARTIAL_UPLOAD = 'application/partial-upload';
 
@@ -41,6 +42,8 @@ final class ResumableUploadController extends Controller {
 	public const string HTTP_HEADER_CONTENT_LENGTH = 'Content-Length';
 
 	public const string HTTP_HEADER_CONTENT_TYPE = 'Content-Type';
+
+	public const string HTTP_HEADER_CONTENT_ENCODING = 'Content-Encoding';
 
 	public const string HTTP_HEADER_CACHE_CONTROL = 'Cache-Control';
 
@@ -51,6 +54,17 @@ final class ResumableUploadController extends Controller {
 	public const string HTTP_HEADER_UPLOAD_OFFSET = 'Upload-Offset';
 
 	public const string HTTP_HEADER_UPLOAD_LENGTH = 'Upload-Length';
+
+	public const string HTTP_HEADER_UPLOAD_LIMIT = 'Upload-Limit';
+
+	// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-5.2-3
+	public const string UPLOAD_LIMIT = 'min-size=0';
+
+	public const string SF_TRUE = '?1';
+
+	public const string SF_FALSE = '?0';
+
+	private const int TOKEN_LENGTH = 32;
 
 	private const array BASE_HEADERS = [
 		self::HTTP_HEADER_UPLOAD_DRAFT_INTEROP_VERSION => self::UPLOAD_DRAFT_INTEROP_VERSION,
@@ -65,6 +79,7 @@ final class ResumableUploadController extends Controller {
 		private readonly ?string $userId,
 		private readonly IURLGenerator $urlGenerator,
 		private readonly ResumableUploadMapper $mapper,
+		private readonly ISecureRandom $secureRandom,
 		/**
 		 * Only meant for testing, there is no way to mock it otherwise
 		 * @var ?resource $inputHandle
@@ -78,39 +93,54 @@ final class ResumableUploadController extends Controller {
 		return $this->request->getHeader(self::HTTP_HEADER_UPLOAD_DRAFT_INTEROP_VERSION) === self::UPLOAD_DRAFT_INTEROP_VERSION;
 	}
 
-	private function getUploadComplete(): ?bool {
-		return match ($this->request->getHeader(self::HTTP_HEADER_UPLOAD_COMPLETE)) {
-			'1' => true,
-			'0' => false,
+	/**
+	 * Returns the bare item of a structured field item, ignoring its parameters.
+	 */
+	private function getStructuredFieldItem(string $name): string {
+		$value = $this->request->getHeader($name);
+		$parametersStart = strpos($value, ';');
+		if ($parametersStart !== false) {
+			$value = substr($value, 0, $parametersStart);
+		}
+
+		return trim($value, " \t");
+	}
+
+	/**
+	 * Parses a structured field boolean, invalid values are ignored.
+	 */
+	private function getStructuredFieldBoolean(string $name): ?bool {
+		return match ($this->getStructuredFieldItem($name)) {
+			self::SF_TRUE => true,
+			self::SF_FALSE => false,
 			default => null,
 		};
 	}
 
-	private function getUploadOffset(): ?int {
-		$value = $this->request->getHeader(self::HTTP_HEADER_UPLOAD_OFFSET);
-		if ($value !== '') {
-			return (int)$value;
+	/**
+	 * Parses a non-negative structured field integer, invalid values are ignored.
+	 *
+	 * @return ?non-negative-int
+	 */
+	private function getStructuredFieldNonNegativeInteger(string $name): ?int {
+		$value = $this->getStructuredFieldItem($name);
+		if (preg_match('/^\d{1,15}$/', $value) !== 1) {
+			return null;
 		}
 
-		return null;
+		return max(0, (int)$value);
 	}
 
-	private function getUploadLength(): ?int {
-		$value = $this->request->getHeader(self::HTTP_HEADER_UPLOAD_LENGTH);
-		if ($value !== '') {
-			return (int)$value;
-		}
-
-		return null;
-	}
-
+	/**
+	 * @return ?non-negative-int
+	 */
 	private function getContentLength(): ?int {
 		$value = $this->request->getHeader(self::HTTP_HEADER_CONTENT_LENGTH);
-		if ($value !== '') {
-			return (int)$value;
+		if (preg_match('/^\d+$/', $value) !== 1) {
+			return null;
 		}
 
-		return null;
+		return max(0, (int)$value);
 	}
 
 	private function getContentType(): ?string {
@@ -120,6 +150,44 @@ final class ResumableUploadController extends Controller {
 		}
 
 		return null;
+	}
+
+	/**
+	 * @return non-negative-int|false
+	 */
+	private function getOffset(ResumableUpload $upload): int|false {
+		clearstatcache(true, $upload->getPath());
+		if (!is_file($upload->getPath())) {
+			return false;
+		}
+
+		$size = filesize($upload->getPath());
+		if ($size === false) {
+			return false;
+		}
+
+		return max(0, $size);
+	}
+
+	private function deactivate(ResumableUpload $upload): void {
+		$path = $upload->getPath();
+		if (file_exists($path)) {
+			unlink($path);
+		}
+
+		$this->mapper->delete($upload);
+	}
+
+	/**
+	 * Headers of responses generated by the resumable upload protocol, as opposed to the target resource.
+	 *
+	 * @return array<string, string>
+	 */
+	private function getIncompleteHeaders(): array {
+		return [
+			...self::BASE_HEADERS,
+			self::HTTP_HEADER_UPLOAD_COMPLETE => self::SF_FALSE,
+		];
 	}
 
 	#[NoAdminRequired]
@@ -137,35 +205,39 @@ final class ResumableUploadController extends Controller {
 			return new Response(Http::STATUS_NOT_IMPLEMENTED, self::BASE_HEADERS);
 		}
 
-		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-4-3
-		$isUploadComplete = $this->getUploadComplete();
-		if ($isUploadComplete === null) {
+		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-6.1-1
+		if ($this->getStructuredFieldBoolean(self::HTTP_HEADER_UPLOAD_COMPLETE) === null) {
 			return new Response(Http::STATUS_BAD_REQUEST, self::BASE_HEADERS);
 		}
 
-		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-4-9
-		$contentLength = $this->getContentLength();
-		$uploadLength = $this->getUploadLength();
-		if ($isUploadComplete && $contentLength !== null && $uploadLength !== null && $contentLength !== $uploadLength) {
-			return new Response(Http::STATUS_BAD_REQUEST, self::BASE_HEADERS);
-		}
-
-		$token = uniqid('', true);
-		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-4-10.1.1
-		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-4-10.2.1
-		$size = $uploadLength ?? ($isUploadComplete ? $contentLength : null);
+		$token = $this->secureRandom->generate(self::TOKEN_LENGTH, ISecureRandom::CHAR_ALPHANUMERIC);
 
 		$upload = new ResumableUpload();
 		$upload->setUserId($this->userId);
 		$upload->setToken($token);
 		// TODO: Generate a proper path
-		$upload->setPath('/tmp/upload-' . $token);
-		$upload->setSize($size);
+		$upload->setPath(sys_get_temp_dir() . '/upload-' . $token);
+		$upload->setSize(null);
 
 		$this->mapper->insert($upload);
 
+		if (touch($upload->getPath()) === false) {
+			$this->mapper->delete($upload); // @codeCoverageIgnore
+			return new Response(Http::STATUS_INTERNAL_SERVER_ERROR, self::BASE_HEADERS); // @codeCoverageIgnore
+		}
+
 		$this->isCreation = true;
-		return $this->appendResource($token);
+		$response = $this->appendResource($token);
+
+		// Without a successful response the client can not learn the location of the upload resource, so it is removed
+		if ($response->getStatus() >= 400) {
+			$upload = $this->mapper->findByToken($this->userId, $token);
+			if ($upload instanceof ResumableUpload) {
+				$this->deactivate($upload);
+			}
+		}
+
+		return $response;
 	}
 
 	#[NoAdminRequired]
@@ -181,125 +253,150 @@ final class ResumableUploadController extends Controller {
 			return new Response(Http::STATUS_NOT_IMPLEMENTED, self::BASE_HEADERS);
 		}
 
-		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-6-2
-		if (!$this->isCreation && $this->getContentType() !== self::MEDIA_TYPE_PARTIAL_UPLOAD) {
-			return new Response(Http::STATUS_BAD_REQUEST, self::BASE_HEADERS);
+		$headers = $this->getIncompleteHeaders();
+
+		if (!$this->isCreation) {
+			// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-8.1-1
+			if ($this->getContentType() !== self::MEDIA_TYPE_PARTIAL_UPLOAD) {
+				return new Response(Http::STATUS_BAD_REQUEST, $headers);
+			}
+
+			// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-8.2-4
+			if ($this->request->getHeader(self::HTTP_HEADER_CONTENT_ENCODING) !== '') {
+				return new Response(Http::STATUS_UNSUPPORTED_MEDIA_TYPE, $headers);
+			}
 		}
 
-		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-6-5
+		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-8.2-3
+		$isUploadComplete = $this->getStructuredFieldBoolean(self::HTTP_HEADER_UPLOAD_COMPLETE);
+		if ($isUploadComplete === null) {
+			return new Response(Http::STATUS_BAD_REQUEST, $headers);
+		}
+
 		$upload = $this->mapper->findByToken($this->userId, $token);
 		if (!$upload instanceof ResumableUpload) {
-			return new Response(Http::STATUS_NOT_FOUND, self::BASE_HEADERS);
+			return new Response(Http::STATUS_NOT_FOUND, $headers);
+		}
+
+		$offset = $this->getOffset($upload);
+		if ($offset === false) {
+			return new Response(Http::STATUS_INTERNAL_SERVER_ERROR, $headers); // @codeCoverageIgnore
+		}
+
+		$headers[self::HTTP_HEADER_UPLOAD_OFFSET] = (string)$offset;
+
+		// No more representation data can be appended to a completed upload
+		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-4.2-1
+		if ($upload->getComplete() === true) {
+			return new Response(Http::STATUS_BAD_REQUEST, $headers);
+		}
+
+		if (!$this->isCreation) {
+			// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-8.2-3
+			$uploadOffset = $this->getStructuredFieldNonNegativeInteger(self::HTTP_HEADER_UPLOAD_OFFSET);
+			if ($uploadOffset === null) {
+				return new Response(Http::STATUS_BAD_REQUEST, $headers);
+			}
+
+			// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-8.2-3
+			if ($uploadOffset !== $offset) {
+				return new MismatchingOffsetResponse($offset, $uploadOffset, $headers);
+			}
+		}
+
+		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-4.3
+		$contentLength = $this->getContentLength();
+		$lengthIndicators = [$this->getStructuredFieldNonNegativeInteger(self::HTTP_HEADER_UPLOAD_LENGTH)];
+		if ($isUploadComplete && $contentLength !== null) {
+			$lengthIndicators[] = $offset + $contentLength;
+		}
+
+		$length = $upload->getSize();
+		foreach ($lengthIndicators as $lengthIndicator) {
+			if ($lengthIndicator === null) {
+				continue;
+			}
+
+			if ($length !== null && $length !== $lengthIndicator) {
+				return new InconsistentLengthResponse($headers);
+			}
+
+			$length = $lengthIndicator;
+		}
+
+		if ($length !== null && $length < $offset) {
+			return new InconsistentLengthResponse($headers);
+		}
+
+		// Without a length the completeness of the request content can not be verified
+		if ($isUploadComplete && $length === null) {
+			return new Response(Http::STATUS_LENGTH_REQUIRED, $headers);
+		}
+
+		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-8.2-8
+		if ($length !== null && $contentLength !== null && $offset + $contentLength > $length) {
+			$this->deactivate($upload);
+			return new InconsistentLengthResponse($headers);
+		}
+
+		if ($length !== $upload->getSize()) {
+			$upload->setSize($length);
+			$this->mapper->update($upload);
 		}
 
 		$tmpFileHandle = fopen($upload->getPath(), 'ab');
 		if ($tmpFileHandle === false) {
-			return new Response(Http::STATUS_INTERNAL_SERVER_ERROR, self::BASE_HEADERS); // @codeCoverageIgnore
-		}
-
-		$tmpFileStat = fstat($tmpFileHandle);
-		if ($tmpFileStat === false) {
-			return new Response(Http::STATUS_INTERNAL_SERVER_ERROR, self::BASE_HEADERS); // @codeCoverageIgnore
-		}
-
-		/** @var non-negative-int $tmpFileSize */
-		$tmpFileSize = $tmpFileStat['size'];
-
-		$headers = self::BASE_HEADERS;
-		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-6-10
-		$headers[self::HTTP_HEADER_UPLOAD_OFFSET] = $tmpFileSize;
-
-		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-6-11
-		if ($upload->getComplete() === true) {
-			return new CompleteUploadResponse($headers);
-		}
-
-		if (!$this->isCreation) {
-			$uploadOffset = $this->getUploadOffset();
-
-			// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-6-2
-			if ($uploadOffset === null || $uploadOffset < 0) {
-				return new Response(Http::STATUS_BAD_REQUEST, $headers);
-			}
-
-			// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-6-7
-			if ($uploadOffset !== $tmpFileSize) {
-				return new MismatchingOffsetResponse($tmpFileSize, $uploadOffset, $headers);
-			}
+			return new Response(Http::STATUS_INTERNAL_SERVER_ERROR, $headers); // @codeCoverageIgnore
 		}
 
 		$bodyHandle = $this->inputHandle ?? fopen('php://input', 'rb');
 		if ($bodyHandle === false) {
+			fclose($tmpFileHandle); // @codeCoverageIgnore
 			return new Response(Http::STATUS_INTERNAL_SERVER_ERROR, $headers); // @codeCoverageIgnore
 		}
 
-		if ($upload->getSize() !== null) {
-			$offset = 0;
-			while (true) {
-				$copied = stream_copy_to_stream($bodyHandle, $tmpFileHandle, 1024 * 1024 * 16, $offset);
-				if ($copied === false) {
-					return new Response(Http::STATUS_INTERNAL_SERVER_ERROR, $headers); // @codeCoverageIgnore
-				}
-
-				if ($copied === 0) {
-					// No more data, we can also skip checks since the size hasn't changed since the last checks
-					break;
-				}
-
-				$offset += $copied;
-
-				// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-6-15
-				if ($upload->getSize() < $tmpFileSize + $copied) {
-					return new Response(Http::STATUS_BAD_REQUEST, $headers);
-				}
-			}
-		} else {
-			$copied = stream_copy_to_stream($bodyHandle, $tmpFileHandle);
-			if ($copied === false) {
-				return new Response(Http::STATUS_INTERNAL_SERVER_ERROR, $headers); // @codeCoverageIgnore
-			}
-		}
-
+		// Copying one byte more than allowed is enough to detect that the length would be exceeded
+		$copied = stream_copy_to_stream($bodyHandle, $tmpFileHandle, $length === null ? null : $length - $offset + 1);
 		fclose($bodyHandle);
-
-		$tmpFileStat = fstat($tmpFileHandle);
-		if ($tmpFileStat === false) {
+		fclose($tmpFileHandle);
+		if ($copied === false) {
 			return new Response(Http::STATUS_INTERNAL_SERVER_ERROR, $headers); // @codeCoverageIgnore
 		}
 
-		/** @var non-negative-int $tmpFileSize */
-		$tmpFileSize = $tmpFileStat['size'];
+		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-8.2-8
+		if ($length !== null && $offset + $copied > $length) {
+			$this->deactivate($upload);
+			return new InconsistentLengthResponse($headers);
+		}
 
-		fclose($tmpFileHandle);
+		$offset += $copied;
+		$headers[self::HTTP_HEADER_UPLOAD_OFFSET] = (string)$offset;
 
-		$headers[self::HTTP_HEADER_UPLOAD_OFFSET] = $tmpFileSize;
+		// PHP does not report an interrupted request, the content just ends early.
+		// The received data is kept so the client can resume, but the upload can not be complete.
+		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-8.2-2
+		if ($contentLength !== null && $copied < $contentLength) {
+			return new Response(Http::STATUS_BAD_REQUEST, $headers);
+		}
 
-		$isUploadComplete = $this->getUploadComplete();
 		if ($isUploadComplete) {
+			if ($offset !== $length) {
+				return new InconsistentLengthResponse($headers);
+			}
+
 			$upload->setComplete(true);
-
-			// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-6-14
-			if ($upload->getSize() === null) {
-				$upload->setSize($tmpFileSize);
-			}
-
-			// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-6-14
-			if ($tmpFileSize !== $upload->getSize()) {
-				return new Response(Http::STATUS_BAD_REQUEST, $headers);
-			}
-
 			$this->mapper->update($upload);
+			$headers[self::HTTP_HEADER_UPLOAD_COMPLETE] = self::SF_TRUE;
 		}
 
 		if ($this->isCreation) {
-			// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-4-4
+			// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-6.2-4
 			$headers[self::HTTP_HEADER_LOCATION] = $this->urlGenerator->linkToRouteAbsolute('files.ResumableUpload.appendResource', ['token' => $token]);
+			$headers[self::HTTP_HEADER_UPLOAD_LIMIT] = self::UPLOAD_LIMIT;
+			return new Response(Http::STATUS_CREATED, $headers);
 		}
 
-		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-6-12
-		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-6-13
-		$headers[self::HTTP_HEADER_UPLOAD_COMPLETE] = $upload->getComplete() ? '1' : '0';
-		return new Response(Http::STATUS_CREATED, $headers);
+		return new Response(Http::STATUS_NO_CONTENT, $headers);
 	}
 
 	#[NoAdminRequired]
@@ -316,41 +413,30 @@ final class ResumableUploadController extends Controller {
 			return new Response(Http::STATUS_NOT_IMPLEMENTED, self::BASE_HEADERS);
 		}
 
-		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-5-2
-		if ($this->getUploadOffset() !== null || $this->getUploadComplete() !== null || $this->getUploadLength() !== null) {
-			return new Response(Http::STATUS_BAD_REQUEST, self::BASE_HEADERS);
-		}
-
-		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-5-9
 		$upload = $this->mapper->findByToken($this->userId, $token);
 		if (!$upload instanceof ResumableUpload) {
 			return new Response(Http::STATUS_NOT_FOUND, self::BASE_HEADERS);
 		}
 
-		$tmpFileHandle = fopen($upload->getPath(), 'rb');
-		if ($tmpFileHandle === false) {
+		$offset = $this->getOffset($upload);
+		if ($offset === false) {
 			return new Response(Http::STATUS_INTERNAL_SERVER_ERROR, self::BASE_HEADERS); // @codeCoverageIgnore
 		}
 
-		$tmpFileStat = fstat($tmpFileHandle);
-		if ($tmpFileStat === false) {
-			return new Response(Http::STATUS_INTERNAL_SERVER_ERROR, self::BASE_HEADERS); // @codeCoverageIgnore
+		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-7.2-1
+		$headers = [
+			...self::BASE_HEADERS,
+			self::HTTP_HEADER_CACHE_CONTROL => 'no-store',
+			self::HTTP_HEADER_UPLOAD_COMPLETE => $upload->getComplete() === true ? self::SF_TRUE : self::SF_FALSE,
+			self::HTTP_HEADER_UPLOAD_OFFSET => (string)$offset,
+			self::HTTP_HEADER_UPLOAD_LIMIT => self::UPLOAD_LIMIT,
+		];
+
+		$length = $upload->getSize();
+		if ($length !== null) {
+			$headers[self::HTTP_HEADER_UPLOAD_LENGTH] = (string)$length;
 		}
 
-		/** @var non-negative-int $tmpFileSize */
-		$tmpFileSize = $tmpFileStat['size'];
-
-		fclose($tmpFileHandle);
-
-		$headers = self::BASE_HEADERS;
-
-		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-5-8
-		$headers[self::HTTP_HEADER_CACHE_CONTROL] = 'no-store';
-
-		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-5-3
-		$headers[self::HTTP_HEADER_UPLOAD_COMPLETE] = $upload->getComplete() ? '1' : '0';
-		$headers[self::HTTP_HEADER_UPLOAD_OFFSET] = $tmpFileSize;
-		$headers[self::HTTP_HEADER_UPLOAD_LENGTH] = $upload->getSize();
 		return new Response(Http::STATUS_NO_CONTENT, $headers);
 	}
 
@@ -367,25 +453,14 @@ final class ResumableUploadController extends Controller {
 			return new Response(Http::STATUS_NOT_IMPLEMENTED, self::BASE_HEADERS);
 		}
 
-		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-7-3
-		if ($this->getUploadOffset() !== null || $this->getUploadComplete() !== null) {
-			return new Response(Http::STATUS_BAD_REQUEST, self::BASE_HEADERS);
-		}
-
-		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-7-6
 		$upload = $this->mapper->findByToken($this->userId, $token);
 		if (!$upload instanceof ResumableUpload) {
 			return new Response(Http::STATUS_NOT_FOUND, self::BASE_HEADERS);
 		}
 
-		$path = $upload->getPath();
-		if (file_exists($path)) {
-			unlink($path);
-		}
+		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-9.2-1
+		$this->deactivate($upload);
 
-		$this->mapper->delete($upload);
-
-		// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#section-7-4
 		return new Response(Http::STATUS_NO_CONTENT, self::BASE_HEADERS);
 	}
 

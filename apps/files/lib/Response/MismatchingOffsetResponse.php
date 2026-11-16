@@ -15,7 +15,7 @@ use OCP\AppFramework\Http;
  * @template H of array<string, mixed>
  * @template-extends AProblemResponse<Http::STATUS_CONFLICT, array<string, mixed>>
  */
-// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-05#name-mismatching-offset
+// https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-resumable-upload-15#section-14.1
 final class MismatchingOffsetResponse extends AProblemResponse {
 	/**
 	 * @psalm-param non-negative-int $expectedOffset
