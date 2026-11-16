@@ -29,6 +29,11 @@ trait WebDav {
 	/** @var string[] */
 	private array $parts = [];
 
+	/** Content, upload resource URL and stored offset of the current resumable upload */
+	private string $resumableUploadContent = '';
+	private string $resumableUploadLocation = '';
+	private int $resumableUploadOffset = 0;
+
 	/**
 	 * @Given /^using dav path "([^"]*)"$/
 	 */
@@ -1037,6 +1042,129 @@ trait WebDav {
 			// 4xx responses cause a client exception
 			$this->response = $e->getResponse();
 		}
+	}
+
+	/**
+	 * Sends a resumable upload request, as a public request if $user is empty.
+	 *
+	 * @param array<string, string> $headers
+	 */
+	private function makeResumableUploadRequest(string $user, string $method, string $url, array $headers = [], string $body = ''): void {
+		$options = [
+			'headers' => ['Upload-Draft-Interop-Version' => '10', ...$headers],
+			'body' => $body,
+			'http_errors' => false,
+		];
+		if ($user === 'admin') {
+			$options['auth'] = $this->adminUser;
+		} elseif ($user !== '') {
+			$options['auth'] = [$user, $this->regularUser];
+		} else {
+			// Non GET requests on the public DAV endpoint require the AJAX header
+			$options['headers']['X-Requested-With'] = 'XMLHttpRequest';
+		}
+
+		$this->response = (new GClient())->request($method, $url, $options);
+	}
+
+	private function createResumableUpload(string $user, string $url, int $size): void {
+		$this->resumableUploadContent = random_bytes($size);
+		$this->resumableUploadOffset = 0;
+		$this->makeResumableUploadRequest($user, 'PUT', $url, [
+			'Upload-Complete' => '?0',
+			'Upload-Length' => (string)$size,
+		]);
+		$this->resumableUploadLocation = $this->response->getHeaderLine('Location');
+	}
+
+	/**
+	 * @Given user :user creates a resumable upload of :size bytes to :path
+	 */
+	public function userCreatesAResumableUpload(string $user, int $size, string $path): void {
+		$this->createResumableUpload($user, substr($this->baseUrl, 0, -4) . $this->getDavFilesPath($user) . $path, $size);
+	}
+
+	/**
+	 * @Given a resumable upload of :size bytes is created on the last share at :path
+	 */
+	public function aResumableUploadIsCreatedOnTheLastShare(int $size, string $path): void {
+		$this->createResumableUpload('', $this->getPublicDavFilesUrl() . $path, $size);
+	}
+
+	/**
+	 * @When user :user appends :size bytes to the resumable upload
+	 */
+	public function userAppendsToTheResumableUpload(string $user, int $size): void {
+		$this->makeResumableUploadRequest($user, 'PATCH', $this->resumableUploadLocation, [
+			'Content-Type' => 'application/partial-upload',
+			'Upload-Complete' => '?0',
+			'Upload-Offset' => (string)$this->resumableUploadOffset,
+		], substr($this->resumableUploadContent, $this->resumableUploadOffset, $size));
+		if ($this->response->getStatusCode() === 204) {
+			$this->resumableUploadOffset += $size;
+		}
+	}
+
+	/**
+	 * @When user :user appends to the resumable upload at offset :offset
+	 */
+	public function userAppendsToTheResumableUploadAtOffset(string $user, int $offset): void {
+		$this->makeResumableUploadRequest($user, 'PATCH', $this->resumableUploadLocation, [
+			'Content-Type' => 'application/partial-upload',
+			'Upload-Complete' => '?0',
+			'Upload-Offset' => (string)$offset,
+		], 'x');
+	}
+
+	/**
+	 * @When user :user completes the resumable upload
+	 */
+	public function userCompletesTheResumableUpload(string $user): void {
+		$this->makeResumableUploadRequest($user, 'PATCH', $this->resumableUploadLocation, [
+			'Content-Type' => 'application/partial-upload',
+			'Upload-Complete' => '?1',
+			'Upload-Offset' => (string)$this->resumableUploadOffset,
+		], substr($this->resumableUploadContent, $this->resumableUploadOffset));
+	}
+
+	/**
+	 * @When user :user cancels the resumable upload
+	 */
+	public function userCancelsTheResumableUpload(string $user): void {
+		$this->makeResumableUploadRequest($user, 'DELETE', $this->resumableUploadLocation);
+	}
+
+	/**
+	 * @Then the resumable upload of user :user should have offset :offset
+	 */
+	public function theResumableUploadShouldHaveOffset(string $user, int $offset): void {
+		$this->makeResumableUploadRequest($user, 'HEAD', $this->resumableUploadLocation);
+		Assert::assertEquals(204, $this->response->getStatusCode());
+		Assert::assertEquals((string)$offset, $this->response->getHeaderLine('Upload-Offset'));
+		Assert::assertEquals((string)strlen($this->resumableUploadContent), $this->response->getHeaderLine('Upload-Length'));
+	}
+
+	/**
+	 * @Then the resumable upload of user :user should not exist
+	 */
+	public function theResumableUploadShouldNotExist(string $user): void {
+		$this->makeResumableUploadRequest($user, 'HEAD', $this->resumableUploadLocation);
+		Assert::assertEquals(404, $this->response->getStatusCode());
+	}
+
+	/**
+	 * @Then the response should have the resumable upload location
+	 */
+	public function theResponseShouldHaveTheResumableUploadLocation(): void {
+		Assert::assertMatchesRegularExpression('#/resumable-uploads/[^/]+/[A-Za-z0-9]{32}$#', $this->resumableUploadLocation);
+		Assert::assertEquals('?0', $this->response->getHeaderLine('Upload-Complete'));
+	}
+
+	/**
+	 * @Then Downloaded content should be the resumable upload
+	 */
+	public function downloadedContentShouldBeTheResumableUpload(): void {
+		Assert::assertEquals($this->resumableUploadContent, (string)$this->response->getBody());
 	}
 
 	private function getTargetDestination(string $user, string $destination): string {
