@@ -298,55 +298,7 @@ class File extends Node implements IFile {
 
 		try {
 			if ($needsPartFile) {
-				if ($view && !$this->emitPreHooks($exists)) {
-					$partStorage->unlink($internalPartPath);
-					throw new Exception($this->l10n->t('Could not rename part file to final file, canceled by hook'));
-				}
-				try {
-					$this->changeLock(ILockingProvider::LOCK_EXCLUSIVE);
-				} catch (LockedException $e) {
-					// during very large uploads, the shared lock we got at the start might have been expired
-					// meaning that the above lock can fail not just only because somebody else got a shared lock
-					// or because there is no existing shared lock to make exclusive
-					//
-					// Thus we try to get a new exclusive lock, if the original lock failed because of a different shared
-					// lock this will still fail, if our original shared lock expired the new lock will be successful and
-					// the entire operation will be safe
-
-					try {
-						$this->acquireLock(ILockingProvider::LOCK_EXCLUSIVE);
-					} catch (LockedException $ex) {
-						if ($needsPartFile) {
-							$partStorage->unlink($internalPartPath);
-						}
-						throw new FileLocked($e->getMessage(), $e->getCode(), $e);
-					}
-				}
-
-				// rename to correct path
-				try {
-					$renameOkay = $storage->moveFromStorage($partStorage, $internalPartPath, $internalPath);
-					$fileExists = $storage->file_exists($internalPath);
-					if ($renameOkay === false || $fileExists === false) {
-						Server::get(LoggerInterface::class)
-							->error('renaming part file to final file failed $renameOkay: ' . ($renameOkay ? 'true' : 'false') . ', $fileExists: ' . ($fileExists ? 'true' : 'false') . ')', [
-								'app' => 'webdav',
-								'source_storage' => $partStorage->getId(),
-								'target_storage' => $storage->getId(),
-								'source_internal_path' => $internalPartPath,
-								'target_internal_path' => $internalPath,
-							]);
-						throw new Exception($this->l10n->t('Could not rename part file to final file'));
-					}
-				} catch (ForbiddenException $ex) {
-					if (!$ex->getRetry()) {
-						$partStorage->unlink($internalPartPath);
-					}
-					throw new DAVForbiddenException($ex->getMessage(), $ex->getRetry());
-				} catch (\Exception $e) {
-					$partStorage->unlink($internalPartPath);
-					$this->convertToSabreException($e);
-				}
+				$this->movePartFile($partStorage, $internalPartPath, $storage, $internalPath, $exists, $view);
 			}
 
 			$this->finalizeUpload($storage, $internalPath, $exists, $view);
@@ -355,6 +307,99 @@ class File extends Node implements IFile {
 		}
 
 		return '"' . $this->info->getEtag() . '"';
+	}
+
+	/**
+	 * Publishes a part file that already holds the complete content of the file, like put() does with the data it received.
+	 *
+	 * @throws Forbidden
+	 * @throws UnsupportedMediaType
+	 * @throws BadRequest
+	 * @throws Exception
+	 * @throws EntityTooLarge
+	 * @throws ServiceUnavailable
+	 * @throws FileLocked
+	 * @return string The etag of the file
+	 */
+	public function putFromPartFile(IStorage $partStorage, string $internalPartPath): string {
+		try {
+			$exists = $this->fileView->file_exists($this->path);
+			if ($exists && !$this->info->isUpdateable()) {
+				throw new Forbidden();
+			}
+		} catch (StorageNotAvailableException $e) {
+			throw new ServiceUnavailable($this->l10n->t('File is not updatable: %1$s', [$e->getMessage()]));
+		}
+
+		$this->verifyPath();
+
+		[$storage, $internalPath] = $this->fileView->resolvePath($this->path);
+		if ($storage === null) {
+			throw new ServiceUnavailable($this->l10n->t('Failed to get storage for file'));
+		}
+
+		$view = Filesystem::getView();
+		try {
+			$this->movePartFile($partStorage, $internalPartPath, $storage, $internalPath, $exists, $view);
+			$this->finalizeUpload($storage, $internalPath, $exists, $view);
+		} catch (StorageNotAvailableException $e) {
+			throw new ServiceUnavailable($this->l10n->t('Failed to check file size: %1$s', [$e->getMessage()]), 0, $e);
+		}
+
+		return '"' . $this->info->getEtag() . '"';
+	}
+
+	/**
+	 * Moves the part file to the path of this file. The part file is removed if that fails.
+	 */
+	private function movePartFile(IStorage $partStorage, string $internalPartPath, IStorage $storage, string $internalPath, bool $exists, ?View $view): void {
+		if ($view && !$this->emitPreHooks($exists)) {
+			$partStorage->unlink($internalPartPath);
+			throw new Exception($this->l10n->t('Could not rename part file to final file, canceled by hook'));
+		}
+		try {
+			$this->changeLock(ILockingProvider::LOCK_EXCLUSIVE);
+		} catch (LockedException $e) {
+			// during very large uploads, the shared lock we got at the start might have been expired
+			// meaning that the above lock can fail not just only because somebody else got a shared lock
+			// or because there is no existing shared lock to make exclusive
+			//
+			// Thus we try to get a new exclusive lock, if the original lock failed because of a different shared
+			// lock this will still fail, if our original shared lock expired the new lock will be successful and
+			// the entire operation will be safe
+
+			try {
+				$this->acquireLock(ILockingProvider::LOCK_EXCLUSIVE);
+			} catch (LockedException $ex) {
+				$partStorage->unlink($internalPartPath);
+				throw new FileLocked($e->getMessage(), $e->getCode(), $e);
+			}
+		}
+
+		// rename to correct path
+		try {
+			$renameOkay = $storage->moveFromStorage($partStorage, $internalPartPath, $internalPath);
+			$fileExists = $storage->file_exists($internalPath);
+			if ($renameOkay === false || $fileExists === false) {
+				Server::get(LoggerInterface::class)
+					->error('renaming part file to final file failed $renameOkay: ' . ($renameOkay ? 'true' : 'false') . ', $fileExists: ' . ($fileExists ? 'true' : 'false') . ')', [
+						'app' => 'webdav',
+						'source_storage' => $partStorage->getId(),
+						'target_storage' => $storage->getId(),
+						'source_internal_path' => $internalPartPath,
+						'target_internal_path' => $internalPath,
+					]);
+				throw new Exception($this->l10n->t('Could not rename part file to final file'));
+			}
+		} catch (ForbiddenException $ex) {
+			if (!$ex->getRetry()) {
+				$partStorage->unlink($internalPartPath);
+			}
+			throw new DAVForbiddenException($ex->getMessage(), $ex->getRetry());
+		} catch (\Exception $e) {
+			$partStorage->unlink($internalPartPath);
+			$this->convertToSabreException($e);
+		}
 	}
 
 	private function finalizeUpload(IStorage $storage, string $internalPath, bool $exists, ?View $view): void {

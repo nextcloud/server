@@ -25,6 +25,7 @@ use OCP\Files\Mount\IMountManager;
 use OCP\Files\Mount\IMovableMount;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
+use OCP\Files\Storage\IStorage;
 use OCP\Files\StorageNotAvailableException;
 use OCP\IL10N;
 use OCP\IRequest;
@@ -103,6 +104,30 @@ class Directory extends Node implements
 	 */
 	#[\Override]
 	public function createFile($name, $data = null) {
+		return $this->createFileNode($name, fn (File $node): ?string => $node->put($data));
+	}
+
+	/**
+	 * Creates a new file from a part file that holds its complete content.
+	 *
+	 * @return string The etag of the file
+	 * @throws Exception\EntityTooLarge
+	 * @throws Exception\UnsupportedMediaType
+	 * @throws FileLocked
+	 * @throws InvalidPath
+	 * @throws \Sabre\DAV\Exception
+	 * @throws \Sabre\DAV\Exception\BadRequest
+	 * @throws \Sabre\DAV\Exception\Forbidden
+	 * @throws \Sabre\DAV\Exception\ServiceUnavailable
+	 */
+	public function createFileFromPartFile(string $name, IStorage $partStorage, string $internalPartPath): string {
+		return (string)$this->createFileNode($name, fn (File $node): string => $node->putFromPartFile($partStorage, $internalPartPath));
+	}
+
+	/**
+	 * @param callable(File): ?string $put Writes the content of the new file
+	 */
+	private function createFileNode(string $name, callable $put): ?string {
 		try {
 			if (!$this->fileView->isCreatable($this->path)) {
 				throw new \Sabre\DAV\Exception\Forbidden();
@@ -126,7 +151,7 @@ class Directory extends Node implements
 			$this->fileView->lockFile($this->path . '/' . $name . '.upload.part', ILockingProvider::LOCK_EXCLUSIVE);
 
 			try {
-				return $node->put($data);
+				return $put($node);
 			} finally {
 				// Always release the locks, even when the upload failed or was
 				// interrupted. Otherwise a failed attempt leaves the exclusive
