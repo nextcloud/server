@@ -11162,9 +11162,6 @@
     </PossiblyNullArgument>
   </file>
   <file src="lib/public/Collaboration/Reference/LinkReferenceProvider.php">
-    <PossiblyFalseArgument>
-      <code><![CDATA[$responseContent]]></code>
-    </PossiblyFalseArgument>
     <PossiblyNullArgument>
       <code><![CDATA[$object->images[0]->url]]></code>
       <code><![CDATA[$object->images[0]->url]]></code>
