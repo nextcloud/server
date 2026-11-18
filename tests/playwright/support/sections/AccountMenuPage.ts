@@ -33,9 +33,7 @@ export class AccountMenuPage {
 	}
 
 	entries(): Locator {
-		return this.panel()
-			.locator('ul.account-menu__list > *')
-			.and(this.page.getByRole('listitem'))
+		return this.panel().locator('ul.account-menu__list li:not(li li)')
 	}
 
 	/**
