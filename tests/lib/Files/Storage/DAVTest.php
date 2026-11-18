@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace Test\Files\Storage;
 
+use GuzzleHttp\Psr7\FnStream;
+use GuzzleHttp\Psr7\StreamWrapper;
+use GuzzleHttp\Psr7\Utils;
 use OC\Files\Storage\DAV;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
@@ -92,6 +95,20 @@ class DAVTest extends TestCase {
 
 		$source = Server::get(ITempManager::class)->getTemporaryFile();
 		$this->createStorage()->callUploadFile($source, 'file.txt');
+	}
+
+	public function testFopenFillsEachReadOfANetworkStream(): void {
+		$source = Utils::streamFor(str_repeat('a', 20000));
+		// A response body that returns at most 1000 bytes per read, like a network stream
+		$body = StreamWrapper::getResource(FnStream::decorate($source, [
+			'read' => static fn (int $length): string => $source->read(min($length, 1000)),
+		]));
+		$this->client->method('get')
+			->willReturn($this->createConfiguredStub(IResponse::class, ['getStatusCode' => 200, 'getBody' => $body]));
+
+		$handle = $this->createStorage()->fopen('file.txt', 'r');
+
+		$this->assertSame(8192, strlen(fread($handle, 8192)));
 	}
 }
 
