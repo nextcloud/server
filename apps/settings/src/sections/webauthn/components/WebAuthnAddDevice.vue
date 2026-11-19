@@ -7,24 +7,20 @@
 import type { RegistrationResponseJSON } from '@simplewebauthn/browser'
 import type { WebAuthnDevice } from '../../../service/WebAuthnRegistrationSerice.ts'
 
+import { mdiPlus } from '@mdi/js'
 import { showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import { confirmPassword } from '@nextcloud/password-confirmation'
-import { nextTick, ref, useTemplateRef } from 'vue'
-import NcButton from '@nextcloud/vue/components/NcButton'
-import NcTextField from '@nextcloud/vue/components/NcTextField'
+import { nextTick, ref, useTemplateRef, watch } from 'vue'
+import NcFormBoxButton from '@nextcloud/vue/components/NcFormBoxButton'
+import NcFormBoxField from '@nextcloud/vue/components/NcFormBoxField'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import logger from '../../../logger.ts'
 import {
 	finishRegistration,
 	startRegistration,
 } from '../../../service/WebAuthnRegistrationSerice.ts'
-
-defineProps<{
-	/** Whether the page is served over HTTPS */
-	isHttps?: boolean
-	/** Whether the page is served from localhost */
-	isLocalhost?: boolean
-}>()
 
 const emit = defineEmits<{
 	/** A device was registered on the server */
@@ -38,17 +34,42 @@ const RegistrationSteps = Object.freeze({
 	PERSIST: 4,
 })
 
-const name = ref('')
 const credential = ref<RegistrationResponseJSON>()
 const step = ref<number>(RegistrationSteps.READY)
+const error = ref('')
 
-const nameInput = useTemplateRef('nameInput')
+// Set after the field mounts, so it moves focus into the input
+const editingName = ref(false)
+
+const addButton = useTemplateRef('addButton')
+defineExpose({ focus: () => addButton.value?.focus() })
+
+// Any close of the field (Escape, blur, or empty Enter) with a pending credential
+// saves it unnamed rather than silently discarding, matching the old behavior.
+// The field unmounts, so focus moves to the add row instead of dropping to <body>.
+watch(editingName, async (editing) => {
+	if (editing) {
+		return
+	}
+	if (step.value === RegistrationSteps.NAMING && credential.value) {
+		await submit('')
+		if (step.value === RegistrationSteps.NAMING) {
+			showError(error.value)
+		}
+	}
+	reset()
+	await nextTick()
+	addButton.value?.focus()
+})
 
 /**
  * Start the registration process by loading the authenticator parameters
  * The next step is the naming of the device
  */
 async function start() {
+	if (step.value !== RegistrationSteps.READY) {
+		return
+	}
 	step.value = RegistrationSteps.REGISTRATION
 	logger.debug('Starting WebAuthn registration')
 
@@ -57,7 +78,7 @@ async function start() {
 		credential.value = await startRegistration()
 		step.value = RegistrationSteps.NAMING
 		await nextTick()
-		nameInput.value?.focus()
+		editingName.value = true
 	} catch (err) {
 		showError(String(err))
 		step.value = RegistrationSteps.READY
@@ -66,35 +87,24 @@ async function start() {
 
 /**
  * Save the new device with the given name on the server
+ *
+ * @param name The name for the new device
  */
-async function submit() {
+async function submit(name: string) {
 	step.value = RegistrationSteps.PERSIST
+	error.value = ''
 
 	try {
 		await confirmPassword()
 		logger.debug('confirmed password')
-		await saveRegistrationData()
-		logger.debug('registration data saved')
-		reset()
-		logger.debug('app reset')
-	} catch (error) {
-		logger.error(String(error), { error })
-	}
-}
-
-/**
- * Finish the registration on the server and add the new device to the list
- */
-async function saveRegistrationData() {
-	try {
-		const device = await finishRegistration(name.value, credential.value!)
-
+		const device = await finishRegistration(name, credential.value!)
 		logger.info('new device added', { device })
-
 		emit('added', device)
+		editingName.value = false
 	} catch (err) {
 		logger.error('Error persisting webauthn registration', { error: err })
-		throw new Error(t('settings', 'Server error while trying to complete WebAuthn device registration'), { cause: err })
+		error.value = t('settings', 'Server error while trying to complete WebAuthn device registration')
+		step.value = RegistrationSteps.NAMING
 	}
 }
 
@@ -102,74 +112,28 @@ async function saveRegistrationData() {
  * Back to the start, ready for the next device
  */
 function reset() {
-	name.value = ''
+	credential.value = undefined
+	error.value = ''
 	step.value = RegistrationSteps.READY
 }
 </script>
 
 <template>
-	<div v-if="!isHttps && !isLocalhost">
-		{{ t('settings', 'Passwordless authentication requires a secure connection.') }}
-	</div>
-	<div v-else>
-		<NcButton
-			v-if="step === RegistrationSteps.READY"
-			variant="primary"
-			@click="start">
-			{{ t('settings', 'Add WebAuthn device') }}
-		</NcButton>
-
-		<div
-			v-else-if="step === RegistrationSteps.REGISTRATION"
-			class="new-webauthn-device">
-			<span class="icon-loading-small webauthn-loading" />
-			{{ t('settings', 'Please authorize your WebAuthn device.') }}
-		</div>
-
-		<div
-			v-else-if="step === RegistrationSteps.NAMING"
-			class="new-webauthn-device">
-			<span class="icon-loading-small webauthn-loading" />
-			<form @submit.prevent="submit">
-				<NcTextField
-					ref="nameInput"
-					v-model="name"
-					class="new-webauthn-device__name"
-					:label="t('settings', 'Device name')"
-					showTrailingButton
-					:trailingButtonLabel="t('settings', 'Add')"
-					trailingButtonIcon="arrowEnd"
-					@trailingButtonClick="submit" />
-			</form>
-		</div>
-
-		<div
-			v-else-if="step === RegistrationSteps.PERSIST"
-			class="new-webauthn-device">
-			<span class="icon-loading-small webauthn-loading" />
-			{{ t('settings', 'Adding your device …') }}
-		</div>
-
-		<div v-else>
-			Invalid registration step. This should not have happened.
-		</div>
-	</div>
+	<NcFormBoxButton
+		ref="addButton"
+		:label="t('settings', 'Add passkey or security key')"
+		:description="step === RegistrationSteps.REGISTRATION ? t('settings', 'Confirm with your passkey or security key') : undefined"
+		@click="start">
+		<template #icon>
+			<NcLoadingIcon v-if="step === RegistrationSteps.REGISTRATION" />
+			<NcIconSvgWrapper v-else :path="mdiPlus" />
+		</template>
+	</NcFormBoxButton>
+	<NcFormBoxField
+		v-if="step >= RegistrationSteps.NAMING"
+		v-model:editing="editingName"
+		:label="t('settings', 'Device name')"
+		:loading="step === RegistrationSteps.PERSIST"
+		:error
+		@submit="submit" />
 </template>
-
-<style scoped lang="scss">
-.webauthn-loading {
-	display: inline-block;
-	vertical-align: sub;
-	margin-inline: 2px;
-}
-
-.new-webauthn-device {
-	display: flex;
-	gap: 22px;
-	align-items: center;
-
-	&__name {
-		max-width: min(100vw, 400px);
-	}
-}
-</style>
