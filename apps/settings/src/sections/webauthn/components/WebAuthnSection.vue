@@ -11,8 +11,11 @@ import type { WebAuthnDevice as Device } from '../../../service/WebAuthnRegistra
 import { t } from '@nextcloud/l10n'
 import { confirmPassword } from '@nextcloud/password-confirmation'
 import { browserSupportsWebAuthn } from '@simplewebauthn/browser'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import NcFormBox from '@nextcloud/vue/components/NcFormBox'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
+import SettingsColumn from '../../../components/SettingsColumn.vue'
 import WebAuthnAddDevice from './WebAuthnAddDevice.vue'
 import WebAuthnDevice from './WebAuthnDevice.vue'
 import logger from '../../../logger.ts'
@@ -31,7 +34,19 @@ const props = defineProps<{
 // Non reactive properties
 const supportsWebauthn = browserSupportsWebAuthn()
 
+const canAdd = supportsWebauthn && (props.isHttps || props.isLocalhost)
+
 const devices = ref(props.initialDevices)
+const addDevice = useTemplateRef('addDevice')
+const deviceRows: Record<number, InstanceType<typeof WebAuthnDevice> | null> = {}
+
+/**
+ * @param id The device the row shows
+ * @param row The mounted row, or null once unmounted
+ */
+function setDeviceRow(id: number, row: unknown) {
+	deviceRows[id] = row as InstanceType<typeof WebAuthnDevice> | null
+}
 
 const sortedDevices = computed(() => [...devices.value].sort((a, b) => naturalCollator.compare(a.name ?? '', b.name ?? '')))
 
@@ -45,57 +60,54 @@ function deviceAdded(device: Device) {
 }
 
 /**
+ * Delete a device and move focus to the row that took its place
+ *
  * @param id The device to delete
  */
 async function deleteDevice(id: number) {
 	logger.info(`deleting webauthn device ${id}`)
+	const index = sortedDevices.value.findIndex((d) => d.id === id)
 
-	await confirmPassword()
-	await removeRegistration(id)
+	try {
+		await confirmPassword()
+		await removeRegistration(id)
+	} catch (error) {
+		logger.error(`could not delete webauthn device ${id}`, { error })
+		return
+	}
 
 	devices.value = devices.value.filter((d) => d.id !== id)
-
 	logger.info(`webauthn device ${id} removed successfully`)
+
+	await nextTick()
+	const next = sortedDevices.value[index]
+	;(next ? deviceRows[next.id] : addDevice.value)?.focus()
 }
 </script>
 
 <template>
-	<div class="section">
-		<h2>{{ t('settings', 'Passwordless Authentication') }}</h2>
-		<p class="settings-hint hidden-when-empty">
-			{{ t('settings', 'Set up your account for passwordless authentication following the FIDO2 standard.') }}
-		</p>
-
-		<NcNoteCard v-if="devices.length === 0" type="info">
-			{{ t('settings', 'No devices configured.') }}
-		</NcNoteCard>
-		<template v-else>
-			<h3 id="security-webauthn__active-devices">
-				{{ t('settings', 'The following devices are configured for your account:') }}
-			</h3>
-			<ul aria-labelledby="security-webauthn__active-devices" class="security-webauthn__device-list">
+	<SettingsColumn>
+		<NcSettingsSection
+			:name="t('settings', 'Log in with passkey or security key')"
+			:description="t('settings', 'Passwordless authentication following the FIDO2 standard')">
+			<NcNoteCard v-if="!isHttps && !isLocalhost" type="warning">
+				{{ t('settings', 'Passwordless authentication requires a secure connection.') }}
+			</NcNoteCard>
+			<NcNoteCard v-else-if="!supportsWebauthn" type="warning">
+				{{ t('settings', 'Your browser does not support WebAuthn.') }}
+			</NcNoteCard>
+			<NcFormBox v-if="canAdd || devices.length > 0">
+				<WebAuthnAddDevice
+					v-if="canAdd"
+					ref="addDevice"
+					@added="deviceAdded" />
 				<WebAuthnDevice
 					v-for="device in sortedDevices"
 					:key="device.id"
+					:ref="(row) => setDeviceRow(device.id, row)"
 					:name="device.name"
 					@delete="deleteDevice(device.id)" />
-			</ul>
-		</template>
-
-		<NcNoteCard v-if="!supportsWebauthn" type="warning">
-			{{ t('settings', 'Your browser does not support WebAuthn.') }}
-		</NcNoteCard>
-
-		<WebAuthnAddDevice
-			v-if="supportsWebauthn"
-			:isHttps="isHttps"
-			:isLocalhost="isLocalhost"
-			@added="deviceAdded" />
-	</div>
+			</NcFormBox>
+		</NcSettingsSection>
+	</SettingsColumn>
 </template>
-
-<style scoped>
-.security-webauthn__device-list {
-	margin-block: 12px 18px;
-}
-</style>
