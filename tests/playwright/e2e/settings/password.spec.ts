@@ -19,8 +19,7 @@ test.describe('Settings: Change password', () => {
 		await passwordPage.changePassword(user.password, newPassword)
 
 		await expect(getToast(page, 'Saved')).toBeVisible()
-		await expect(passwordPage.currentPasswordInput()).toHaveValue('')
-		await expect(passwordPage.newPasswordInput()).toHaveValue('')
+		await expect(passwordPage.editButton()).toBeFocused()
 
 		const context = await request.newContext({ baseURL })
 		await expect(login(context, user)).rejects.toThrow()
@@ -28,9 +27,10 @@ test.describe('Settings: Change password', () => {
 		await context.dispose()
 	})
 
-	test('rejects a wrong current password', async ({ page, passwordPage }) => {
-		await passwordPage.changePassword('not-my-password', newPassword)
+	test('rejects a wrong current password', async ({ passwordPage }) => {
+		await passwordPage.enterCurrentPassword('not-my-password')
 
-		await expect(getToast(page, 'Wrong password')).toBeVisible()
+		await expect(passwordPage.currentPasswordInput()).toHaveJSProperty('validationMessage', 'Wrong password')
+		await expect(passwordPage.newPasswordInput()).toHaveCount(0)
 	})
 })

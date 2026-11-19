@@ -4,83 +4,119 @@
 -->
 
 <script setup lang="ts">
-import axios from '@nextcloud/axios'
-import { showError, showSuccess } from '@nextcloud/dialogs'
+import { mdiArrowRight } from '@mdi/js'
+import axios, { isAxiosError } from '@nextcloud/axios'
+import { showSuccess } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
-import { ref } from 'vue'
-import NcButton from '@nextcloud/vue/components/NcButton'
+import { computed, ref, watch } from 'vue'
 import NcFormBox from '@nextcloud/vue/components/NcFormBox'
-import NcPasswordField from '@nextcloud/vue/components/NcPasswordField'
+import NcFormBoxField from '@nextcloud/vue/components/NcFormBoxField'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
+import SettingsColumn from '../../components/SettingsColumn.vue'
 
-const passwordform = ref<HTMLFormElement>()
+const editing = ref(false)
+const step = ref<'current' | 'new'>('current')
+const loading = ref(false)
+const error = ref('')
+let oldPassword = ''
 
-const oldPass = ref('')
-const newPass = ref('')
+const label = computed(() => {
+	if (!editing.value) {
+		return t('settings', 'Change password')
+	}
+	return step.value === 'current'
+		? t('settings', 'Current password')
+		: t('settings', 'New password')
+})
+
+watch(editing, (isEditing) => {
+	if (!isEditing) {
+		step.value = 'current'
+		error.value = ''
+		oldPassword = ''
+	}
+})
 
 /**
- * Change the user's password
+ * Check the current password, then change it to the new one
+ *
+ * @param value The password typed in the current step
  */
-async function changePassword() {
-	const { data } = await axios.post(generateUrl('/settings/personal/changepassword'), {
-		oldpassword: oldPass.value,
-		newpassword: newPass.value,
-	})
-	if (data.status === 'error') {
-		showError(data.data.message)
-	} else {
-		showSuccess(data.data.message)
-		oldPass.value = ''
-		newPass.value = ''
-		passwordform.value?.reset()
+async function submit(value: string) {
+	loading.value = true
+	error.value = ''
+	try {
+		if (step.value === 'current') {
+			await checkCurrentPassword(value)
+		} else {
+			await changePassword(value)
+		}
+	} finally {
+		loading.value = false
+	}
+}
+
+/**
+ * @param password The current password
+ */
+async function checkCurrentPassword(password: string) {
+	try {
+		await axios.post(generateUrl('/login/confirm'), { password })
+		oldPassword = password
+		step.value = 'new'
+	} catch (e) {
+		error.value = isAxiosError(e) && e.response?.status === 403
+			? t('settings', 'Wrong password')
+			: t('settings', 'Unable to change personal password')
+	}
+}
+
+/**
+ * @param newPassword The new password
+ */
+async function changePassword(newPassword: string) {
+	try {
+		const { data } = await axios.post(generateUrl('/settings/personal/changepassword'), {
+			oldpassword: oldPassword,
+			newpassword: newPassword,
+		})
+		if (data.status === 'error') {
+			error.value = data.data.message
+		} else {
+			showSuccess(data.data.message)
+			editing.value = false
+		}
+	} catch {
+		error.value = t('settings', 'Unable to change personal password')
 	}
 }
 </script>
 
 <template>
-	<NcSettingsSection :name="t('settings', 'Password')">
-		<form
-			ref="passwordform"
-			:class="$style.passwordSection__form"
-			@submit.prevent="changePassword">
+	<SettingsColumn>
+		<NcSettingsSection :name="t('settings', 'Password')">
 			<NcFormBox>
-				<NcPasswordField
-					v-model="oldPass"
-					:label="t('settings', 'Current password')"
-					name="oldpassword"
-					autocomplete="current-password"
-					autocapitalize="none"
-					required
-					spellcheck="false" />
-
-				<NcPasswordField
-					v-model="newPass"
-					checkPasswordStrength
-					:label="t('settings', 'New password')"
+				<NcFormBoxField
+					v-model:editing="editing"
+					type="password"
+					:label
+					:autocomplete="step === 'current' ? 'current-password' : 'new-password'"
+					:enterkeyhint="step === 'current' ? 'next' : 'done'"
+					:submitLabel="step === 'current' ? t('settings', 'Next') : t('settings', 'Save')"
+					:checkPasswordStrength="step === 'new'"
 					:maxlength="469"
-					name="newpassword"
-					autocomplete="new-password"
 					autocapitalize="none"
-					required
-					spellcheck="false" />
+					spellcheck="false"
+					:loading
+					:error
+					@submit="submit">
+					<template v-if="step === 'current'" #submitIcon>
+						<NcIconSvgWrapper :path="mdiArrowRight" directional />
+					</template>
+				</NcFormBoxField>
 			</NcFormBox>
-
-			<NcButton
-				type="submit"
-				variant="primary"
-				wide>
-				{{ t('settings', 'Change password') }}
-			</NcButton>
-		</form>
-	</NcSettingsSection>
+		</NcSettingsSection>
+	</SettingsColumn>
 </template>
-
-<style module>
-.passwordSection__form {
-	display: flex;
-	flex-direction: column;
-	gap: calc(2 * var(--default-grid-baseline));
-	max-width: 300px !important;
-}
-</style>
