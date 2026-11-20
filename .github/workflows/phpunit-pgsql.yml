@@ -28,6 +28,7 @@ jobs:
           - postgres-versions: '19'
             php-versions: '8.6'
             partitioning: false
+            query-plans: true
 
     name: PostgreSQL ${{ matrix.postgres-versions }} (PHP ${{ matrix.php-versions }})${{ case(matrix.partitioning, ' Partitioning', '') }} - database tests
 
@@ -121,6 +122,7 @@ jobs:
         env:
           DB_ROOT_USER: root
           DB_ROOT_PASS: rootpassword
+          TEST_LOG_QUERIES: ${{ matrix.query-plans && format('{0}/queries.log', github.workspace) || '' }}
 
       - name: Show partition info
         if: ${{ matrix.partitioning }}
@@ -129,6 +131,26 @@ jobs:
           PGPASSWORD: rootpassword
         run: |
           psql -h 127.0.0.1 -p $DB_PORT -U root -d nextcloud -c "SELECT schemaname,relname,n_live_tup FROM pg_stat_user_tables where relname like 'oc_filecache_%' ORDER BY relname DESC"
+
+      - name: Check query plans
+        id: query-plans
+        if: matrix.query-plans
+        run: php tests/query-plan-analyzer.php queries.log tests/data/query-plan-baseline.json
+
+      - name: Write updated query plan baseline
+        if: failure() && steps.query-plans.outcome == 'failure'
+        run: |
+          cp tests/data/query-plan-baseline.json query-plan-baseline.json
+          php tests/query-plan-analyzer.php queries.log query-plan-baseline.json --update-baseline
+
+      - name: Upload recorded queries
+        if: failure() && steps.query-plans.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: query-plans
+          path: |
+            queries.log
+            query-plan-baseline.json
 
       - name: Print logs
         if: always()
