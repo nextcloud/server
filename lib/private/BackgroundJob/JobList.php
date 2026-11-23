@@ -35,6 +35,9 @@ class JobList implements IJobList {
 	/** @var array<string, string> */
 	protected array $alreadyVisitedParallelBlocked = [];
 
+	/** @var list<string> */
+	private array $excludedJobClasses;
+
 	public function __construct(
 		protected readonly IDBConnection $connection,
 		protected readonly IConfig $config,
@@ -42,6 +45,10 @@ class JobList implements IJobList {
 		protected readonly LoggerInterface $logger,
 		protected readonly ISnowflakeGenerator $snowflakeGenerator,
 	) {
+		$excludedJobClasses = $this->config->getSystemValue('excluded_jobs', []);
+		$this->excludedJobClasses = is_array($excludedJobClasses)
+			? array_values(array_map(static fn ($class): string => ltrim((string)$class, '\\'), $excludedJobClasses))
+			: [];
 	}
 
 	#[Override]
@@ -194,10 +201,8 @@ class JobList implements IJobList {
 			$query->andWhere($query->expr()->orX(...$orClasses));
 		}
 
-		$excludedClasses = $this->config->getSystemValue('excluded_jobs', []);
-		if (is_array($excludedClasses) && !empty($excludedClasses)) {
-			$excludedClasses = array_map(static fn ($class): string => ltrim((string)$class, '\\'), $excludedClasses);
-			$query->andWhere($query->expr()->notIn('class', $query->createNamedParameter($excludedClasses, IQueryBuilder::PARAM_STR_ARRAY)));
+		if (!empty($this->excludedJobClasses)) {
+			$query->andWhere($query->expr()->notIn('class', $query->createNamedParameter($this->excludedJobClasses, IQueryBuilder::PARAM_STR_ARRAY)));
 		}
 
 		$result = $query->executeQuery();
