@@ -13,6 +13,7 @@ use OCA\DAV\Connector\Sabre\File;
 use OCA\DAV\DAV\CustomPropertiesBackend;
 use OCP\IUser;
 use PHPUnit\Framework\MockObject\MockObject;
+use Sabre\DAV\INode;
 use Sabre\DAV\Tree;
 
 /**
@@ -50,9 +51,9 @@ class CustomPropertiesBackendTest extends \Test\TestCase {
 	protected function setUp(): void {
 		parent::setUp();
 		$this->server = new \Sabre\DAV\Server();
-		$this->tree = $this->getMockBuilder(Tree::class)
-			->disableOriginalConstructor()
-			->getMock();
+		$this->tree = $this->createMock(Tree::class);
+		$this->tree->method('getNodeForPath')
+			->willReturn($this->createMock(INode::class));
 
 		$userId = $this->getUniqueID('testcustompropertiesuser');
 
