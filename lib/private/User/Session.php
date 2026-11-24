@@ -36,6 +36,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>
  *
  */
+
 namespace OC\User;
 
 use OC;
@@ -120,6 +121,8 @@ class Session implements IUserSession, Emitter {
 	/** @var IEventDispatcher */
 	private $dispatcher;
 
+	private ?IThrottler $throttler = null;
+
 	public function __construct(Manager $manager,
 								ISession $session,
 								ITimeFactory $timeFactory,
@@ -139,6 +142,11 @@ class Session implements IUserSession, Emitter {
 		$this->lockdownManager = $lockdownManager;
 		$this->logger = $logger;
 		$this->dispatcher = $dispatcher;
+	}
+
+	private function getThrottler(): IThrottler {
+		$this->throttler ??= Server::get(IThrottler::class);
+		return $this->throttler;
 	}
 
 	/**
@@ -843,6 +851,7 @@ class Session implements IUserSession, Emitter {
 	 * @return boolean
 	 */
 	public function tryTokenLogin(IRequest $request) {
+		$throttler = $this->getThrottler();
 		$authHeader = $request->getHeader('Authorization');
 		$tokenFromCookie = false;
 		if (strpos($authHeader, 'Bearer ') === 0) {
@@ -857,10 +866,13 @@ class Session implements IUserSession, Emitter {
 			}
 		}
 
+		$remoteAddress = $request->getRemoteAddress();
+		$currentDelay = $throttler->sleepDelayOrThrowOnMax($remoteAddress, 'login');
+
 		try {
 			$dbToken = $this->tokenProvider->getToken($token);
 		} catch (InvalidTokenException $e) {
-			// Can't really happen but better safe than sorry
+			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, '', $token);
 			return false;
 		}
 
@@ -870,9 +882,11 @@ class Session implements IUserSession, Emitter {
 		}
 
 		if (!$this->loginWithToken($token)) {
+			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, $dbToken->getUID(), $token);
 			return false;
 		}
 		if (!$this->validateToken($token)) {
+			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, $dbToken->getUID(), $token);
 			return false;
 		}
 
