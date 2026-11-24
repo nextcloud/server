@@ -75,6 +75,7 @@ class Session implements IUserSession, Emitter {
 	private bool $incognitoMode = false;
 
 	private ?RememberLoginTokenMapper $rememberLoginTokenMapper = null;
+	private ?IThrottler $throttler = null;
 
 	public function __construct(
 		private Manager $manager,
@@ -94,6 +95,11 @@ class Session implements IUserSession, Emitter {
 			$this->rememberLoginTokenMapper = Server::get(RememberLoginTokenMapper::class);
 		}
 		return $this->rememberLoginTokenMapper;
+	}
+
+	private function getThrottler(): IThrottler {
+		$this->throttler ??= Server::get(IThrottler::class);
+		return $this->throttler;
 	}
 
 	/**
@@ -903,6 +909,7 @@ class Session implements IUserSession, Emitter {
 	 * @return boolean
 	 */
 	public function tryTokenLogin(IRequest $request, bool $allowOcmAccessToken = false) {
+		$throttler = $this->getThrottler();
 		$authHeader = $request->getHeader('Authorization');
 		$tokenFromCookie = false;
 		if (str_starts_with($authHeader, 'Bearer ')) {
@@ -920,10 +927,13 @@ class Session implements IUserSession, Emitter {
 			return false;
 		}
 
+		$remoteAddress = $request->getRemoteAddress();
+		$currentDelay = $throttler->sleepDelayOrThrowOnMax($remoteAddress, 'login');
+
 		try {
 			$dbToken = $this->tokenProvider->getToken($token);
 		} catch (InvalidTokenException $e) {
-			// Can't really happen but better safe than sorry
+			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, '', $token);
 			return false;
 		}
 
@@ -938,9 +948,11 @@ class Session implements IUserSession, Emitter {
 		$password = $this->getTokenLoginPassword($dbToken, $token);
 		$this->dispatcher->dispatchTyped(new BeforeUserLoggedInEvent($dbToken->getLoginName(), $password));
 		if (!$this->loginWithToken($dbToken, $password)) {
+			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, $dbToken->getUID(), $token);
 			return false;
 		}
 		if ($this->validateToken($token) === null) {
+			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, $dbToken->getUID(), $token);
 			return false;
 		}
 
