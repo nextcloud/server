@@ -5,6 +5,7 @@
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
 namespace OC\User;
 
 use OC;
@@ -72,6 +73,8 @@ class Session implements IUserSession, Emitter {
 	/** @var User $activeUser */
 	protected $activeUser;
 
+	private ?IThrottler $throttler = null;
+
 	public function __construct(
 		private Manager $manager,
 		private ISession $session,
@@ -83,6 +86,11 @@ class Session implements IUserSession, Emitter {
 		private LoggerInterface $logger,
 		private IEventDispatcher $dispatcher,
 	) {
+	}
+
+	private function getThrottler(): IThrottler {
+		$this->throttler ??= Server::get(IThrottler::class);
+		return $this->throttler;
 	}
 
 	/**
@@ -839,6 +847,7 @@ class Session implements IUserSession, Emitter {
 	 * @return boolean
 	 */
 	public function tryTokenLogin(IRequest $request) {
+		$throttler = $this->getThrottler();
 		$authHeader = $request->getHeader('Authorization');
 		$tokenFromCookie = false;
 		if (str_starts_with($authHeader, 'Bearer ')) {
@@ -856,10 +865,13 @@ class Session implements IUserSession, Emitter {
 			return false;
 		}
 
+		$remoteAddress = $request->getRemoteAddress();
+		$currentDelay = $throttler->sleepDelayOrThrowOnMax($remoteAddress, 'login');
+
 		try {
 			$dbToken = $this->tokenProvider->getToken($token);
 		} catch (InvalidTokenException $e) {
-			// Can't really happen but better safe than sorry
+			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, '', $token);
 			return false;
 		}
 
@@ -869,9 +881,11 @@ class Session implements IUserSession, Emitter {
 		}
 
 		if (!$this->loginWithToken($token)) {
+			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, $dbToken->getUID(), $token);
 			return false;
 		}
 		if (!$this->validateToken($token)) {
+			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, $dbToken->getUID(), $token);
 			return false;
 		}
 
