@@ -43,7 +43,7 @@ class XmlImporter {
 	/**
 	 * Analyzes the source data and creates a structure of components
 	 */
-	private function analyze() {
+	private function analyze(): void {
 		$this->praseLevel = 0;
 		$this->prasePath = [];
 		$this->componentStart = null;
@@ -54,7 +54,6 @@ class XmlImporter {
 		$this->componentIdProperty = false;
 		// Create the parser and assign tag handlers
 		$parser = xml_parser_create();
-		xml_set_object($parser, $this);
 		xml_set_element_handler($parser, $this->tagStart(...), $this->tagEnd(...));
 		xml_set_default_handler($parser, $this->tagContents(...));
 		// iterate through the source data chuck by chunk to trigger the handlers
