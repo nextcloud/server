@@ -79,8 +79,8 @@ abstract class AbstractCalDavBackend extends TestCase {
 			->setMethods(['getPrincipalByPath', 'getGroupMembership', 'findByUri'])
 			->getMock();
 		$this->principal->expects($this->any())->method('getPrincipalByPath')
-			->willReturn([
-				'uri' => 'principals/best-friend',
+			->willReturnCallback(static fn (string $path): array => [
+				'uri' => $path,
 				'{DAV:}displayname' => 'User\'s displayname',
 			]);
 		$this->principal->expects($this->any())->method('getGroupMembership')
@@ -97,7 +97,12 @@ abstract class AbstractCalDavBackend extends TestCase {
 			$this->principal,
 			$this->createMock(ICacheFactory::class),
 			new Service(new SharingMapper($this->db)),
-			$this->logger);
+			$this->logger,
+			$this->createConfiguredMock(ShareManager::class, [
+				'shareApiEnabled' => true,
+				'allowGroupSharing' => true,
+			]),
+			$this->createMock(IUserSession::class));
 		$this->backend = new CalDavBackend(
 			$this->db,
 			$this->principal,

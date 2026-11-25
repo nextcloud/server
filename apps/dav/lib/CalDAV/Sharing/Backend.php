@@ -13,6 +13,8 @@ use OCA\DAV\DAV\Sharing\Backend as SharingBackend;
 use OCP\ICacheFactory;
 use OCP\IGroupManager;
 use OCP\IUserManager;
+use OCP\IUserSession;
+use OCP\Share\IManager as IShareManager;
 use Psr\Log\LoggerInterface;
 
 class Backend extends SharingBackend {
@@ -24,7 +26,9 @@ class Backend extends SharingBackend {
 		private ICacheFactory $cacheFactory,
 		private Service $service,
 		private LoggerInterface $logger,
+		private IShareManager $shareManager,
+		private IUserSession $userSession,
 	) {
-		parent::__construct($this->userManager, $this->groupManager, $this->principalBackend, $this->cacheFactory, $this->service, $this->logger);
+		parent::__construct($this->userManager, $this->groupManager, $this->principalBackend, $this->cacheFactory, $this->service, $this->logger, $this->shareManager, $this->userSession);
 	}
 }
