@@ -8,10 +8,10 @@ declare(strict_types=1);
 
 namespace OCP\FilesMetadata\Schema;
 
+use OCP\Actor\Actor;
 use OCP\AppFramework\Attribute\Implementable;
 use OCP\Files\Node;
 use OCP\FilesMetadata\Exceptions\FilesMetadataValidationException;
-use OCP\IUser;
 
 /**
  * Implemented by apps to register metadata fields and decide who can access them.
@@ -41,24 +41,22 @@ interface IMetadataSchemaProvider {
 	public function validateValue(MetadataField $field, string|int|float|bool $value): void;
 
 	/**
-	 * Whether the user may see the value of the field on the node
+	 * Whether the actor may see the value of the field on the node
 	 *
 	 * @param MetadataField $field the metadata field to check for readability
-	 * @param Node $node the file to which the metadata field will apply
-	 * @param IUser|null $user null for unauthenticated access, e.g. public shares
-	 * @param string|null $appId app performing the check, null when not called by an app, e.g. from WebDAV
+	 * @param Node $node the node to which the metadata field applies
+	 * @param Actor|null $actor the user, app or visitor accessing the value, null for unauthenticated access
 	 * @since 36.0.0
 	 */
-	public function canRead(MetadataField $field, Node $node, ?IUser $user, ?string $appId): bool;
+	public function canRead(MetadataField $field, Node $node, ?Actor $actor): bool;
 
 	/**
-	 * Whether the user may change the value of the field on the node
+	 * Whether the actor may change the value of the field on the node
 	 *
 	 * @param MetadataField $field the metadata field to check for editability
-	 * @param Node $node the file to which the metadata field will apply
-	 * @param IUser|null $user null for unauthenticated access, e.g. public shares
-	 * @param string|null $appId app performing the check, null when not called by an app, e.g. from WebDAV
+	 * @param Node $node the node to which the metadata field applies
+	 * @param Actor|null $actor the user, app or visitor changing the value, null for unauthenticated access
 	 * @since 36.0.0
 	 */
-	public function canEdit(MetadataField $field, Node $node, ?IUser $user, ?string $appId): bool;
+	public function canEdit(MetadataField $field, Node $node, ?Actor $actor): bool;
 }
