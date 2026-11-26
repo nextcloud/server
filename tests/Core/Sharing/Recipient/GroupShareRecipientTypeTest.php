@@ -110,12 +110,9 @@ final class GroupShareRecipientTypeTest extends TestCase {
 	}
 
 	public function testGetRecipientDisplayName(): void {
-		// Clear display name cache, because setting the display name on the group doesn't update it in the cache of the manager
-		/** @var DisplayNameCache */
-		$displayNameCache = self::invokePrivate(Server::get(IGroupManager::class), 'displayNameCache');
-		$displayNameCache->clear();
-
 		$this->assertEquals('Group 1', $this->recipientType->getRecipientDisplayName($this->group1->getGID(), null));
+		$this->assertTrue($this->group1->setDisplayName('Renamed group'));
+		$this->assertEquals('Renamed group', $this->recipientType->getRecipientDisplayName($this->group1->getGID(), null));
 		$this->assertNull($this->recipientType->getRecipientDisplayName($this->group1->getGID(), 'https://example.com'));
 
 		$cardDavBackend = Server::get(CardDavBackend::class);
@@ -150,6 +147,7 @@ final class GroupShareRecipientTypeTest extends TestCase {
 		$this->assertEquals(array_map($generateRecipient(...), [$this->group2]), $this->recipientType->searchRecipients($accessContext, 'group', 1, 1));
 
 		$this->assertEquals(array_map($generateRecipient(...), [$this->group1]), $this->recipientType->searchRecipients($accessContext, 'group1', 1, 0));
+		$this->assertEquals(array_map($generateRecipient(...), [$this->group1]), $this->recipientType->searchRecipients($accessContext, 'Group 1', 5, 0));
 
 		$this->assertEquals([new ShareRecipient(GroupShareRecipientType::class, 'example', 'example.com')], $this->recipientType->searchRecipients($accessContext, 'example@example.com', 1, 0));
 		$this->assertEquals([new ShareRecipient(GroupShareRecipientType::class, 'example', 'https://example.com')], $this->recipientType->searchRecipients($accessContext, 'example@https://example.com', 1, 0));
@@ -167,9 +165,15 @@ final class GroupShareRecipientTypeTest extends TestCase {
 		$this->manager->addShareRecipient($accessContext, $share, new ShareRecipient($this->recipientType::class, $this->group1->getGID(), null));
 		$this->dbConnection->commit();
 
+		$gid = $this->group1->getGID();
+		$displayNameCache = Server::get(DisplayNameCache::class);
+		$this->assertSame([$gid => 'Group 1'], $displayNameCache->getDisplayNames([$gid]));
+
 		$before = $this->manager->getTime();
 		$this->group1->delete();
 		$after = $this->manager->getTime();
+
+		$this->assertSame([$gid => null], $displayNameCache->getDisplayNames([$gid]));
 
 		$this->dbConnection->beginTransaction();
 		$share = $this->manager->getShare($accessContext, $share->id);
