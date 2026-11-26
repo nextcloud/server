@@ -12,7 +12,7 @@ use OCP\AppFramework\Attribute\Catchable;
 use OCP\AppFramework\Attribute\Throwable;
 
 /**
- * Thrown when a value does not match the type of its metadata field
+ * Thrown when a value is not valid for its metadata field
  *
  * @since 36.0.0
  */

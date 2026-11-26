@@ -9,9 +9,11 @@ declare(strict_types=1);
 namespace OCP\FilesMetadata\Schema;
 
 use OCP\AppFramework\Attribute\Consumable;
+use OCP\FilesMetadata\Model\IMetadataValueWrapper;
 
 /**
  * Value type of a metadata field, defining how its value is validated and displayed.
+ * Each type is stored as one of the IMetadataValueWrapper::TYPE_* types, see {@see self::getStorageType()}.
  *
  * @since 36.0.0
  */
@@ -46,7 +48,8 @@ enum MetadataFieldType: string {
 	case BOOL = 'bool';
 
 	/**
-	 * Point in time, stored as a unix timestamp
+	 * Point in time (instant), stored as a unix timestamp.
+	 * Calendar dates without a time and time zone are not supported.
 	 *
 	 * @since 36.0.0
 	 */
@@ -59,4 +62,19 @@ enum MetadataFieldType: string {
 	 * @since 36.0.0
 	 */
 	case ENUM = 'enum';
+
+	/**
+	 * Type the value is stored as
+	 *
+	 * @psalm-return IMetadataValueWrapper::TYPE_*
+	 * @since 36.0.0
+	 */
+	public function getStorageType(): string {
+		return match ($this) {
+			self::STRING, self::ENUM => IMetadataValueWrapper::TYPE_STRING,
+			self::INT, self::DATE => IMetadataValueWrapper::TYPE_INT,
+			self::FLOAT => IMetadataValueWrapper::TYPE_FLOAT,
+			self::BOOL => IMetadataValueWrapper::TYPE_BOOL,
+		};
+	}
 }
