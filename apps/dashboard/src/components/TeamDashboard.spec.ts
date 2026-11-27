@@ -6,14 +6,12 @@
 import type * as L10n from '@nextcloud/l10n'
 import type { DashboardWidgetItems, TeamDashboardLayout, DashboardWidget as Widget } from '../dashboardApi.ts'
 
-import { destroyWidget, renderWidget } from '@nextcloud/vue/functions/registerReference'
 import { enableAutoUnmount, flushPromises, shallowMount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ApiDashboardWidget from './ApiDashboardWidget.vue'
 import TeamDashboard from './TeamDashboard.vue'
 import { fetchDashboardWidgetItems as fetchTeamDashboardItems, fetchDashboardWidgets as fetchTeamDashboardWidgets } from '../dashboardApi.ts'
-
-import '../team-dashboard.ts'
+import { mountTeamDashboard } from '../team-dashboard-widget.ts'
 
 const fetchTeamDashboardLayout = vi.fn<() => Promise<TeamDashboardLayout>>()
 const saveTeamDashboardLayout = vi.fn<(widgetIds: string[] | null) => Promise<void>>()
@@ -133,25 +131,29 @@ describe('TeamDashboard', () => {
 		wrapper.unmount()
 	})
 
-	it('clears widgets when a background reload reports that Dashboard is unavailable', async () => {
+	it('clears widgets and closes the picker when a background reload reports that Dashboard is unavailable', async () => {
 		const { wrapper } = render()
 		await flushPromises()
 		expect(wrapper.findAllComponents(ApiDashboardWidget)).toHaveLength(2)
+		await wrapper.get('button').trigger('click')
+		expect(wrapper.text()).toContain('Restore defaults')
 		vi.mocked(fetchTeamDashboardLayout).mockResolvedValueOnce({ ...layout(), available: false })
 		document.dispatchEvent(new Event('visibilitychange'))
 		await flushPromises()
 		expect(wrapper.findAllComponents(ApiDashboardWidget)).toHaveLength(0)
+		expect(wrapper.text()).not.toContain('Restore defaults')
 		expect(onUnavailable).toHaveBeenCalledOnce()
 		wrapper.unmount()
 	})
 
-	it.each([401, 403])('clears content after a %s response', async (status) => {
+	it.each([401, 403, 404])('clears content after a %s poll response and notifies the host only on 404', async (status) => {
 		const { wrapper } = render()
 		await flushPromises()
 		vi.mocked(fetchTeamDashboardItems).mockRejectedValueOnce({ response: { status } })
 		await vi.advanceTimersByTimeAsync(5000)
 		expect(wrapper.findAllComponents(ApiDashboardWidget)).toHaveLength(0)
 		expect(wrapper.text()).toContain('Could not load widgets')
+		expect(onUnavailable).toHaveBeenCalledTimes(status === 404 ? 1 : 0)
 		wrapper.unmount()
 	})
 
@@ -174,21 +176,16 @@ describe('TeamDashboard', () => {
 		wrapper.unmount()
 	})
 
-	it('mounts from the shared registry and aborts in-flight team requests when destroyed', async () => {
+	it('exposes a mount API that aborts in-flight team requests on cleanup', async () => {
 		vi.mocked(fetchTeamDashboardItems).mockImplementation(() => new Promise(() => {}))
 		const el = document.createElement('div')
-		renderWidget(el, {
-			richObjectType: 'dashboard-team',
-			richObject: { ...options, teamId: 'team-b' },
-			openGraphObject: { id: 'team-b', name: '', description: null, thumb: null, link: '' },
-			accessible: true,
-			interactive: true,
-		})
+		expect(window.OCA.Dashboard).toHaveProperty('mountTeamDashboard', mountTeamDashboard)
+		const unmount = mountTeamDashboard(el, { ...options, teamId: 'team-b' })
 		await flushPromises()
 		const [teamId, , signal] = vi.mocked(fetchTeamDashboardItems).mock.calls[0]!
 		expect(teamId).toBe('team-b')
 		expect(el.textContent).toContain('Overview')
-		destroyWidget('dashboard-team', el)
+		unmount()
 		expect(signal.aborted).toBe(true)
 		expect(el.innerHTML).toBe('')
 	})

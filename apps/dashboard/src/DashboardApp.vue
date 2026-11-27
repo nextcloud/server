@@ -155,7 +155,9 @@ export default {
 
 	setup() {
 		const layout = ref(loadState('dashboard', 'layout').filter((panelId) => panels[panelId]))
-		const { widgets, items, loading, reload, refresh } = useDashboardWidgets({ widgetIds: () => layout.value })
+		const { widgets, items, loading, reloadWidgets, refreshWidgetItems } = useDashboardWidgets({
+			getSelectedWidgetIds: () => layout.value,
+		})
 		const modalPanelList = ref([])
 		const isModalDragging = ref(false)
 
@@ -217,8 +219,8 @@ export default {
 			apiWidgets: widgets,
 			apiWidgetItems: items,
 			loadingItems: loading,
-			loadApiWidgets: reload,
-			refreshApiItems: refresh,
+			reloadWidgets,
+			refreshWidgetItems,
 		}
 	},
 
@@ -329,7 +331,7 @@ export default {
 	},
 
 	async created() {
-		await this.loadApiWidgets()
+		await this.reloadWidgets()
 		this.$nextTick(() => this.rerenderPanels())
 	},
 
@@ -456,7 +458,7 @@ export default {
 			} else {
 				this.layout.push(panel.id)
 				if (this.isApiWidgetV2(panel.id)) {
-					void this.refreshApiItems([panel.id])
+					this.refreshWidgetItems([panel.id])
 				}
 			}
 			this.panels[panel.id].mounted = false
@@ -529,6 +531,8 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+@use './widget-card.scss';
+
 :global(#content.app-dashboard) {
 	margin-inline: 0;
 	width: 100%;
@@ -564,20 +568,9 @@ export default {
 }
 
 .panel, .panels > div {
-	// Ensure the maxcontrast color is set for the background
-	--color-text-maxcontrast: var(--color-text-maxcontrast-background-blur, var(--color-main-text));
-	width: 320px;
-	max-width: 100%;
-	margin: 16px;
+	margin: widget-card.$gutter;
 	align-self: stretch;
-	background-color: var(--color-main-background-blur);
-	-webkit-backdrop-filter: var(--filter-background-blur);
-	backdrop-filter: var(--filter-background-blur);
-	border-radius: var(--border-radius-container-large);
-
-	#body-user.theme--highcontrast & {
-		border: 2px solid var(--color-border);
-	}
+	@include widget-card.surface;
 
 	&.sortable-ghost {
 		 opacity: 0.1;
@@ -587,7 +580,7 @@ export default {
 		display: flex;
 		z-index: 1;
 		top: 50px;
-		padding: 16px;
+		padding: widget-card.$header-padding;
 		cursor: grab;
 
 		&,
@@ -609,46 +602,22 @@ export default {
 		}
 
 		> h2 {
-			display: block;
 			align-items: center;
 			flex-grow: 1;
-			margin: 0;
-			font-size: 20px;
-			line-height: 24px;
-			font-weight: bold;
-			padding: 16px 8px;
-			height: 56px;
-			white-space: nowrap;
-			overflow: hidden;
-			text-overflow: ellipsis;
 			cursor: grab;
-
-			:deep(img),
-			:deep(span) {
-				background-size: 32px;
-				width: 32px;
-				height: 32px;
-				background-position: center;
-				float: left;
-				margin-top: -6px;
-				margin-inline: 6px 16px;
-			}
-
-			:deep(img) {
-				filter: var(--background-invert-if-dark);
-			}
+			@include widget-card.heading;
 		}
 	}
 
 	& > .panel--content {
-		margin: 0 16px 16px 16px;
-		height: 424px;
+		margin: 0 widget-card.$header-padding widget-card.$content-bottom-margin widget-card.$header-padding;
+		height: widget-card.$content-height;
 		// We specifically do not want scrollbars inside widgets
 		overflow: visible;
 	}
 
 	// No need to extend height of widgets if only one column is shown
-	@media only screen and (max-width: 709px) {
+	@media only screen and (max-width: widget-card.$compact-max-width) {
 		& > .panel--content {
 			height: auto;
 		}

@@ -14,27 +14,33 @@ use OCP\AppFramework\Attribute\Implementable;
 use OCP\Dashboard\Model\WidgetItems;
 
 /**
+ * A dashboard widget that can also be shown in a team's scope.
+ *
+ * In team scope, buttons from {@see IButtonWidget} are not shown.
+ *
  * @since 36.0.0
  */
 #[Consumable(since: '36.0.0')]
 #[Implementable(since: '36.0.0')]
 interface ITeamWidget extends IAPIWidgetV2 {
 	/**
-	 * Whether the widget has anything to show for this team; must not fetch items.
+	 * Whether the team has resources the user can access; must not fetch items.
 	 *
 	 * @since 36.0.0
 	 */
 	public function isEnabledForTeam(string $teamId, string $userId): bool;
 
 	/**
-	 * Team-specific destination, or null to fall back to getUrl().
+	 * Team-specific destination the user can access, or null to fall back to getUrl().
 	 *
 	 * @since 36.0.0
 	 */
 	public function getTeamUrl(string $teamId, string $userId): ?string;
 
 	/**
-	 * Implementations must enforce the user's access to the team's resources.
+	 * The dashboard checks team membership before calling this method.
+	 * Implementations must also apply the user's permissions to the team's
+	 * resources and items before returning them.
 	 *
 	 * @since 36.0.0
 	 */

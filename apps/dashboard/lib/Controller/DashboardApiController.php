@@ -208,7 +208,7 @@ class DashboardApiController extends OCSController {
 			$items = [];
 			foreach ($this->getTeamWidgets($teamId, []) as $id => $widget) {
 				try {
-					$items[$id] = $this->serializeWidget($widget, $widget->getTeamUrl($teamId, $this->userId) ?? $widget->getUrl());
+					$items[$id] = $this->serializeWidget($widget, $widget->getTeamUrl($teamId, $this->userId) ?? $widget->getUrl(), includeButtons: false);
 				} catch (\Throwable $e) {
 					$this->logger->warning('Failed to get dashboard widget metadata for team', [
 						'widget' => $id,
@@ -230,7 +230,7 @@ class DashboardApiController extends OCSController {
 	/**
 	 * @return DashboardWidget
 	 */
-	private function serializeWidget(IWidget $widget, ?string $url): array {
+	private function serializeWidget(IWidget $widget, ?string $url, bool $includeButtons = true): array {
 		$options = ($widget instanceof IOptionWidget) ? $widget->getWidgetOptions() : WidgetOptions::getDefault();
 		$data = [
 			'id' => $widget->getId(),
@@ -243,7 +243,7 @@ class DashboardApiController extends OCSController {
 			'item_api_versions' => [],
 			'reload_interval' => 0,
 		];
-		if ($widget instanceof IButtonWidget) {
+		if ($includeButtons && $widget instanceof IButtonWidget) {
 			$data += [
 				'buttons' => array_map(function (WidgetButton $button) {
 					return [

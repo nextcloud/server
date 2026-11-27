@@ -169,11 +169,12 @@ class DashboardApiControllerTest extends TestCase {
 	public function testTeamWidgetMetadataFiltersAndUsesTeamUrls(): void {
 		$this->teamManager->expects($this->once())->method('isMemberOfTeam')->with('team', 'alice')->willReturn(true);
 		$this->userConfig->expects($this->never())->method('getValueString');
-		$team = $this->createMock(ITeamWidget::class);
+		$team = $this->createMock(TestTeamWidget::class);
 		$team->method('getId')->willReturn('team-widget');
 		$team->expects($this->once())->method('isEnabledForTeam')->with('team', 'alice')->willReturn(true);
 		$team->expects($this->once())->method('getTeamUrl')->with('team', 'alice')->willReturn('/team');
 		$team->expects($this->never())->method('getUrl');
+		$team->expects($this->never())->method('getWidgetButtons');
 		$fallback = $this->createMock(ITeamWidget::class);
 		$fallback->method('getId')->willReturn('fallback');
 		$fallback->method('isEnabledForTeam')->willReturn(true);
@@ -194,7 +195,9 @@ class DashboardApiControllerTest extends TestCase {
 		$this->assertSame(['team-widget', 'fallback'], array_keys($data));
 		$this->assertSame('/team', $data['team-widget']['widget_url']);
 		$this->assertSame('/personal', $data['fallback']['widget_url']);
-		$this->assertSame([2], $data['team-widget']['item_api_versions']);
+		$this->assertSame([1, 2], $data['team-widget']['item_api_versions']);
+		$this->assertSame([2], $data['fallback']['item_api_versions']);
+		$this->assertArrayNotHasKey('buttons', $data['team-widget']);
 	}
 
 	public static function teamItemsProvider(): array {
