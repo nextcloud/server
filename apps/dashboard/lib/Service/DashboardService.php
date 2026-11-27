@@ -17,6 +17,9 @@ use OCP\Config\IUserConfig;
 use OCP\IUserManager;
 
 class DashboardService {
+	private const TEAM_LAYOUT_MAX_ID_LENGTH = 64;
+	private const TEAM_LAYOUT_MAX_ENTRIES = 100;
+
 	public function __construct(
 		private IUserConfig $userConfig,
 		private IAppConfig $appConfig,
@@ -54,6 +57,19 @@ class DashboardService {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Drop invalid and duplicate IDs and bound the size of a team selection.
+	 *
+	 * @return list<string>
+	 */
+	public function sanitizeTeamLayout(array $widgetIds): array {
+		$widgetIds = array_filter($widgetIds, static fn ($id): bool => is_string($id)
+			&& $id !== ''
+			&& strlen($id) <= self::TEAM_LAYOUT_MAX_ID_LENGTH);
+
+		return array_slice(array_values(array_unique($widgetIds)), 0, self::TEAM_LAYOUT_MAX_ENTRIES);
 	}
 
 	/**

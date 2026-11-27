@@ -44,6 +44,31 @@ interface ITeamManager {
 	public function isMemberOfTeam(string $teamId, string $userId): bool;
 
 	/**
+	 * Whether the user is at least an admin (direct or inherited) of the team.
+	 *
+	 * @since 36.0.0
+	 */
+	public function isAdminOfTeam(string $teamId, string $userId): bool;
+
+	/**
+	 * Get the widgets shown on the shared team dashboard.
+	 *
+	 * @return list<string>|null Null when the team uses the automatic defaults
+	 *                           or the user is not a member of the team.
+	 * @since 36.0.0
+	 */
+	public function getDashboardWidgetIds(string $teamId, string $userId): ?array;
+
+	/**
+	 * Set the widgets shown on the shared team dashboard.
+	 *
+	 * @param list<string>|null $widgetIds Null restores the automatic defaults
+	 * @throws \RuntimeException When the user is not an admin of the team or the team backend is unavailable
+	 * @since 36.0.0
+	 */
+	public function setDashboardWidgetIds(string $teamId, string $userId, ?array $widgetIds): void;
+
+	/**
 	 * Returns all team resources for a given team and user
 	 *
 	 * @return list<TeamResource>

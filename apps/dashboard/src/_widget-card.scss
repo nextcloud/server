@@ -1,0 +1,57 @@
+/*!
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+$width: 320px;
+$gutter: 16px;
+$heading-height: 56px;
+$header-padding: 16px;
+$content-height: 424px;
+$content-bottom-margin: 16px;
+$compact-max-width: 709px;
+
+@mixin surface($background: var(--color-main-background-blur)) {
+	--color-text-maxcontrast: var(--color-text-maxcontrast-background-blur, var(--color-main-text));
+	width: $width;
+	max-width: 100%;
+	background-color: $background;
+	-webkit-backdrop-filter: var(--filter-background-blur);
+	backdrop-filter: var(--filter-background-blur);
+	border-radius: var(--border-radius-container-large);
+
+	#body-user.theme--highcontrast & {
+		border: 2px solid var(--color-border);
+	}
+}
+
+@mixin heading($margin-bottom: 0) {
+	display: block;
+	margin: 0;
+	@if $margin-bottom != 0 {
+		margin-bottom: $margin-bottom;
+	}
+	font-size: 20px;
+	line-height: 24px;
+	font-weight: bold;
+	padding: 16px 8px;
+	height: $heading-height;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+
+	:deep(img),
+	:deep(span) {
+		background-size: 32px;
+		width: 32px;
+		height: 32px;
+		background-position: center;
+		float: left;
+		margin-top: -6px;
+		margin-inline: 6px 16px;
+	}
+
+	:deep(img) {
+		filter: var(--background-invert-if-dark);
+	}
+}
