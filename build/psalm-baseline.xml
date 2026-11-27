@@ -3164,11 +3164,6 @@
       <code><![CDATA[provideInitialState]]></code>
     </DeprecatedMethod>
   </file>
-  <file src="core/Controller/TaskProcessingApiController.php">
-    <DeprecatedClass>
-      <code><![CDATA[\OC_Util::setupFS($task->getUserId())]]></code>
-    </DeprecatedClass>
-  </file>
   <file src="core/Controller/TextProcessingApiController.php">
     <DeprecatedClass>
       <code><![CDATA[Task]]></code>
