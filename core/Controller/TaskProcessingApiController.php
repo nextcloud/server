@@ -11,8 +11,10 @@ declare(strict_types=1);
 namespace OC\Core\Controller;
 
 use OC\Core\ResponseDefinitions;
+use OC\Files\SetupManager;
 use OC\Files\SimpleFS\SimpleFile;
 use OC\TaskProcessing\Manager;
+use OC\User\NoUserException;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\ExAppRequired;
@@ -29,6 +31,7 @@ use OCP\Files\IRootFolder;
 use OCP\Files\NotPermittedException;
 use OCP\IL10N;
 use OCP\IRequest;
+use OCP\IUserManager;
 use OCP\Lock\LockedException;
 use OCP\TaskProcessing\Exception\Exception;
 use OCP\TaskProcessing\Exception\NotFoundException;
@@ -54,6 +57,8 @@ class TaskProcessingApiController extends OCSController {
 		private IRootFolder $rootFolder,
 		private IAppData $appData,
 		private IMimeTypeDetector $mimeTypeDetector,
+		private SetupManager $setupManager,
+		private IUserManager $userManager,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -445,6 +450,8 @@ class TaskProcessingApiController extends OCSController {
 			return new DataResponse(['message' => $this->l->t('Not found')], Http::STATUS_NOT_FOUND);
 		} catch (LockedException) {
 			return new DataResponse(['message' => $this->l->t('Node is locked')], Http::STATUS_INTERNAL_SERVER_ERROR);
+		} catch (NotPermittedException) {
+			return new DataResponse(['message' => $this->l->t('Internal error')], Http::STATUS_INTERNAL_SERVER_ERROR);
 		} catch (Exception) {
 			return new DataResponse(['message' => $this->l->t('Internal error')], Http::STATUS_INTERNAL_SERVER_ERROR);
 		}
@@ -470,6 +477,8 @@ class TaskProcessingApiController extends OCSController {
 			return new DataResponse(['message' => $this->l->t('Not found')], Http::STATUS_NOT_FOUND);
 		} catch (LockedException) {
 			return new DataResponse(['message' => $this->l->t('Node is locked')], Http::STATUS_INTERNAL_SERVER_ERROR);
+		} catch (NotPermittedException) {
+			return new DataResponse(['message' => $this->l->t('Internal error')], Http::STATUS_INTERNAL_SERVER_ERROR);
 		} catch (Exception) {
 			return new DataResponse(['message' => $this->l->t('Internal error')], Http::STATUS_INTERNAL_SERVER_ERROR);
 		}
@@ -521,10 +530,18 @@ class TaskProcessingApiController extends OCSController {
 		if (!in_array($fileId, $ids)) {
 			return new DataResponse(['message' => $this->l->t('Not found')], Http::STATUS_NOT_FOUND);
 		}
-		if ($task->getUserId() !== null) {
-			\OC_Util::setupFS($task->getUserId());
+		$node = null;
+		$taskUser = $task->getUserId() !== null ? $this->userManager->get($task->getUserId()) : null;
+		if ($taskUser !== null) {
+			$this->setupManager->setupForUser($taskUser);
+			try {
+				// Only look in the files the task's user can access right now,
+				// the root folder would also find the node in the files of other users
+				$node = $this->rootFolder->getUserFolder($taskUser->getUID())->getFirstNodeById($fileId);
+			} catch (NoUserException) {
+				// The task's user is gone, only the task's files in app data are left
+			}
 		}
-		$node = $this->rootFolder->getFirstNodeById($fileId);
 		if ($node === null) {
 			$node = $this->rootFolder->getFirstNodeByIdInPath($fileId, '/' . $this->rootFolder->getAppDataDirectoryName() . '/');
 			if (!$node instanceof File) {
