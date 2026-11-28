@@ -193,7 +193,7 @@ Feature: transfer-ownership
 		And Getting info of last share
 		And the OCS status code should be "100"
 		And Share fields of last share match with
-			| uid_owner | user0 |
+			| uid_owner | user1 |
 			| uid_file_owner | user3 |
 			| share_with | user2 |
 
@@ -251,7 +251,7 @@ Feature: transfer-ownership
 		And Getting info of last share
 		And the OCS status code should be "100"
 		And Share fields of last share match with
-			| uid_owner | user0 |
+			| uid_owner | user1 |
 			| uid_file_owner | user3 |
 			| share_with | group1 |
 

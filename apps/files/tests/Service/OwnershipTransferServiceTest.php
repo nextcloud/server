@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Files\Tests\Service;
 
+use OC\Console\NullOutput;
 use OCA\Files\Service\OwnershipTransferService;
 use OCP\Encryption\IManager as IEncryptionManager;
 use OCP\EventDispatcher\Event;
@@ -16,6 +17,7 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Config\IUserMountCache;
 use OCP\Files\IRootFolder;
 use OCP\Files\Mount\IMountManager;
+use OCP\Files\Node;
 use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -23,6 +25,7 @@ use OCP\L10N\IFactory;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Server;
 use OCP\Share\IManager as IShareManager;
+use OCP\Share\IShare;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
@@ -91,5 +94,37 @@ final class OwnershipTransferServiceTest extends TestCase {
 			'targetPath' => $this->targetUser->getUID() . '/files/',
 			'move' => true,
 		], $auditEvents[0]->getParameters());
+	}
+
+	public function testIncomingShareFailureIsReported(): void {
+		$share = $this->createMock(IShare::class);
+		$share->method('getId')->willReturn('42');
+		$share->method('getTarget')->willReturn('/test');
+		$share->method('getShareType')->willReturn(IShare::TYPE_USER);
+		$share->method('getSharedBy')->willReturn('owner');
+		$share->method('getShareOwner')->willReturn('owner');
+		$share->method('getNodeId')->willReturn(123);
+		$node = $this->createMock(Node::class);
+		$node->method('getId')->willReturn(123);
+		$share->method('getNode')->willReturn($node);
+
+		$shareManager = $this->createMock(IShareManager::class);
+		$shareManager->method('updateShare')->willThrowException(new \RuntimeException('share update failed'));
+		$service = new OwnershipTransferService(
+			Server::get(IEncryptionManager::class),
+			$shareManager,
+			Server::get(IMountManager::class),
+			Server::get(IUserMountCache::class),
+			Server::get(IUserManager::class),
+			Server::get(IFactory::class),
+			Server::get(IRootFolder::class),
+			$this->eventDispatcher,
+			Server::get(IDBConnection::class),
+		);
+
+		$errors = $this->invokePrivate($service, 'transferIncomingShares', [
+			'source', 'destination', [$share], [], new NullOutput(), '', 'destination/files/transferred', false,
+		]);
+		$this->assertSame(['Share 42: share update failed'], $errors);
 	}
 }

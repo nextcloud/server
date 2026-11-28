@@ -28,6 +28,7 @@ use OCP\Files\Config\IUserMountCache;
 use OCP\Files\FileInfo;
 use OCP\Files\InvalidPathException;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Files\Mount\IMountManager;
 use OCP\Files\NotFoundException;
 use OCP\IDBConnection;
@@ -205,7 +206,7 @@ class OwnershipTransferService {
 			$output,
 			null,
 		);
-		$this->transferIncomingShares(
+		$shareErrors = $this->transferIncomingShares(
 			$sourceUid,
 			$destinationUid,
 			$sourceShares,
@@ -215,16 +216,23 @@ class OwnershipTransferService {
 			$finalTarget,
 			$move
 		);
+		if ($sourceShares !== []) {
+			// Incoming shares changed recipient and target; reload mounts before restoring reshares.
+			Server::get(ISetupManager::class)->tearDown();
+		}
 
 		$destinationPath = $finalTarget . '/' . $path;
 		// restore the shares
-		$this->restoreShares(
+		$shareErrors = array_merge($shareErrors, $this->restoreShares(
 			$sourceUid,
 			$destinationUid,
 			$destinationPath,
 			$shares,
 			$output
-		);
+		));
+		if ($shareErrors !== []) {
+			throw new TransferOwnershipException('Files were transferred, but some shares could not be restored: ' . implode('; ', $shareErrors));
+		}
 		$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
 			'Ownership of "%s" was transferred from user "%s" to user "%s" into "%s"',
 			[
@@ -522,6 +530,7 @@ class OwnershipTransferService {
 	/**
 	 * @param string $targetLocation New location of the transfered node
 	 * @param array<array{share: IShare, suffix: string}> $shares previously collected share information
+	 * @return list<string> restoration errors
 	 */
 	private function restoreShares(
 		string $sourceUid,
@@ -529,9 +538,10 @@ class OwnershipTransferService {
 		string $targetLocation,
 		array $shares,
 		IOutput $output,
-	):void {
+	): array {
 		$output->writeln('Restoring shares ...');
 		$output->progressStart(count($shares));
+		$errors = [];
 
 		foreach ($shares as ['share' => $share, 'suffix' => $suffix]) {
 			try {
@@ -584,19 +594,23 @@ class OwnershipTransferService {
 				}
 			} catch (NotFoundException $e) {
 				$output->writeln('<error>Share with id ' . $share->getId() . ' points at deleted file, skipping</error>');
+				$errors[] = 'Share ' . $share->getId() . ' points at a deleted file';
 			} catch (\Throwable $e) {
 				$output->writeln('<error>Could not restore share with id ' . $share->getId() . ':' . $e->getMessage() . ' : ' . $e->getTraceAsString() . '</error>');
+				$errors[] = 'Share ' . $share->getId() . ': ' . $e->getMessage();
 			}
 			$this->eventDispatcher->dispatchTyped(new ShareTransferredEvent($share));
 			$output->progressAdvance();
 		}
 		$output->progressFinish();
 		$output->writeln('');
+		return $errors;
 	}
 
 	/**
 	 * @param array<int, IShare> $sourceShares shares of the source user, keyed by node ID
 	 * @param array<int, IShare> $destinationShares shares of the destination user, keyed by node ID
+	 * @return list<string> restoration errors
 	 */
 	private function transferIncomingShares(
 		string $sourceUid,
@@ -607,9 +621,10 @@ class OwnershipTransferService {
 		string $path,
 		string $finalTarget,
 		bool $move,
-	): void {
+	): array {
 		$output->writeln('Restoring incoming shares ...');
 		$output->progressStart(count($sourceShares));
+		$errors = [];
 		$prefix = "$destinationUid/files";
 		$finalShareTarget = '';
 		if (str_starts_with($finalTarget, $prefix)) {
@@ -652,7 +667,9 @@ class OwnershipTransferService {
 						$newMountPoint = $this->getShareMountPoint($destinationUid, $shareTarget);
 						$share->setTarget($shareTarget);
 						$this->shareManager->moveShare($share, $destinationUid);
-						$this->mountManager->moveMount($oldMountPoint, $newMountPoint);
+						if (isset($this->mountManager->getAll()[$oldMountPoint])) {
+							$this->mountManager->moveMount($oldMountPoint, $newMountPoint);
+						}
 						continue;
 					}
 					$this->promoteLinkShares($share, $destinationShare->getId());
@@ -676,18 +693,23 @@ class OwnershipTransferService {
 					$newMountPoint = $this->getShareMountPoint($destinationUid, $shareTarget);
 					$share->setTarget($shareTarget);
 					$this->shareManager->moveShare($share, $destinationUid);
-					$this->mountManager->moveMount($oldMountPoint, $newMountPoint);
+					if (isset($this->mountManager->getAll()[$oldMountPoint])) {
+						$this->mountManager->moveMount($oldMountPoint, $newMountPoint);
+					}
 					continue;
 				}
 			} catch (NotFoundException $e) {
 				$output->writeln('<error>Share with id ' . $share->getId() . ' points at deleted file, skipping</error>');
+				$errors[] = 'Share ' . $share->getId() . ' points at a deleted file';
 			} catch (\Throwable $e) {
 				$output->writeln('<error>Could not restore share with id ' . $share->getId() . ':' . $e->getTraceAsString() . '</error>');
+				$errors[] = 'Share ' . $share->getId() . ': ' . $e->getMessage();
 			}
 			$output->progressAdvance();
 		}
 		$output->progressFinish();
 		$output->writeln('');
+		return $errors;
 	}
 
 	/**
