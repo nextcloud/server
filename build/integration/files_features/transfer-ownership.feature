@@ -81,6 +81,7 @@ Feature: transfer-ownership
 		And user "user2" accepts last share
 		When transferring ownership from "user0" to "user1"
 		And the command was successful
+		And the command output does not contain the text "Could not restore share"
 		And As an "user2"
 		Then Downloaded content when downloading file "/test/somefile.txt" with range "bytes=0-6" should be "This is"
 		And using old dav path
@@ -181,6 +182,7 @@ Feature: transfer-ownership
 		And user "user2" accepts last share
 		When transferring ownership from "user0" to "user1"
 		And the command was successful
+		And the command output does not contain the text "Could not restore share"
 		And As an "user2"
 		Then Downloaded content when downloading file "/test/somefile.txt" with range "bytes=0-6" should be "This is"
 		And using old dav path
@@ -238,6 +240,7 @@ Feature: transfer-ownership
 		And user "user2" accepts last share
 		When transferring ownership from "user0" to "user1"
 		And the command was successful
+		And the command output does not contain the text "Could not restore share"
 		And As an "user2"
 		Then Downloaded content when downloading file "/test/somefile.txt" with range "bytes=0-6" should be "This is"
 		And using old dav path
@@ -350,6 +353,7 @@ Feature: transfer-ownership
 		And user "user0" accepts last share
 		When transferring ownership from "user0" to "user1"
 		And the command was successful
+		And the command output does not contain the text "Could not restore share"
 		And As an "user1"
 		And using received transfer folder of "user1" as dav path
 		Then as "user1" the folder "/test" exists
@@ -618,6 +622,7 @@ Feature: transfer-ownership
 		And user "user0" accepts last share
 		When transferring ownership of path "sub" from "user0" to "user1"
 		And the command was successful
+		And the command output does not contain the text "Could not restore share"
 		And As an "user1"
 		And using received transfer folder of "user1" as dav path
 		Then as "user1" the folder "/sub" exists
