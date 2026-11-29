@@ -56,6 +56,10 @@ class Throttler implements IThrottler {
 	public function registerAttempt(string $action,
 		string $ip,
 		array $metadata = []): void {
+		$this->registerAttemptInternal($action, $ip, $metadata);
+	}
+
+	private function registerAttemptInternal(string $action, string $ip, array $metadata, ?string $uniqueHash = null): void {
 		// No need to log if the bruteforce protection is disabled
 		if (!$this->config->getSystemValueBool('auth.bruteforce.protection.enabled', true)) {
 			return;
@@ -90,7 +94,8 @@ class Throttler implements IThrottler {
 			$ipAddress->getSubnet(),
 			$this->timeFactory->getTime(),
 			$action,
-			$metadata
+			$metadata,
+			$uniqueHash,
 		);
 	}
 
@@ -105,23 +110,25 @@ class Throttler implements IThrottler {
 		array|string $identifier,
 		array $metadata = [],
 	): void {
+		if (!$this->config->getSystemValueBool('auth.bruteforce.protection.enabled', true)) {
+			return;
+		}
 		$ipAddress = new IpAddress($ip);
-		$maxAgeHours = 48;
 
 		if (is_array($identifier)) {
 			$identifier = \json_encode($identifier);
 		}
 		if ($identifier === '' || $identifier === false) {
 			// Empty identifier or failed json encoding
-			$this->registerAttempt($action, $ip);
+			$this->registerAttempt($action, $ip, $metadata);
 			return;
 		}
 
-		$maxAgeTimestamp = (int)($this->timeFactory->getTime() - 3600 * $maxAgeHours);
+		$maxAgeTimestamp = $this->timeFactory->getTime() - IBackend::RETENTION_SECONDS;
 
-		$metadata['unique_hash'] = $this->crypto->calculateHMAC($identifier);
-		if ($this->backend->getAttempts($ipAddress->getSubnet(), $maxAgeTimestamp, $action, $metadata) === 0) {
-			$this->registerAttempt($action, $ip, $metadata);
+		$uniqueHash = base64_encode($this->crypto->calculateHMAC($identifier));
+		if ($this->backend->getAttempts($ipAddress->getSubnet(), $maxAgeTimestamp, $action, $metadata, $uniqueHash) === 0) {
+			$this->registerAttemptInternal($action, $ip, $metadata, $uniqueHash);
 		}
 	}
 
@@ -148,9 +155,9 @@ class Throttler implements IThrottler {
 	 */
 	#[\Override]
 	public function getAttempts(string $ip, string $action = '', float $maxAgeHours = 12): int {
-		if ($maxAgeHours > 48) {
+		if ($maxAgeHours * 3600 > IBackend::RETENTION_SECONDS) {
 			$this->logger->error('Bruteforce has to use less than 48 hours');
-			$maxAgeHours = 48;
+			$maxAgeHours = IBackend::RETENTION_SECONDS / 3600;
 		}
 
 		if ($ip === '' || isset($this->hasAttemptsDeleted[$action])) {
