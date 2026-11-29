@@ -52,7 +52,8 @@ interface IThrottler {
 	public function registerAttempt(string $action, string $ip, array $metadata = []): void;
 
 	/**
-	 * Register an attempt, but only once per value of identifier+metadata. Its content gets hashed so it’s safe to pass login and password in there
+	 * Register an attempt once per identifier and metadata within 48 hours.
+	 * The identifier is hashed separately and is not part of the reset metadata.
 	 *
 	 * @param array|string $identifier identifier to compare other attempts to. May be an array or a string. If an empty string, an attempt is always registered.
 	 *
