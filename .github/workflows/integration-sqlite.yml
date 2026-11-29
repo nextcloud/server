@@ -18,6 +18,7 @@ jobs:
 
     outputs:
       src: ${{ steps.changes.outputs.src}}
+      redis-webdav-auth: ${{ steps.changes.outputs.redis-webdav-auth }}
 
     steps:
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -25,6 +26,18 @@ jobs:
         continue-on-error: true
         with:
           filters: |
+            redis-webdav-auth:
+              - '.github/workflows/integration-sqlite.yml'
+              - 'build/integration/redis-webdav-auth.sh'
+              - '3rdparty/**'
+              - 'core/Migrations/**'
+              - 'apps/dav/lib/Connector/**'
+              - 'lib/private/Authentication/Token/**'
+              - 'lib/private/Security/Bruteforce/**'
+              - 'lib/private/Security/Crypto.php'
+              - 'lib/private/Server.php'
+              - 'lib/private/User/Session.php'
+              - 'lib/public/Security/Bruteforce/**'
             src:
               - '.github/workflows/**'
               - '3rdparty/**'
@@ -74,6 +87,7 @@ jobs:
         guests-versions: ['main']
         spreed-versions: ['main']
         activity-versions: ['main']
+        include: ${{ fromJSON(needs.changes.outputs.redis-webdav-auth != 'false' && '[{"test-suite":"redis-webdav-auth","php-versions":"8.6"}]' || '[]') }}
 
     services:
       redis:
@@ -155,7 +169,7 @@ jobs:
           NC_debug=true ./occ testing:prepare-ci
 
       - name: Configure caching
-        if: ${{ contains(matrix.test-suite,'ldap') }}
+        if: ${{ contains(matrix.test-suite,'ldap') || matrix.test-suite == 'redis-webdav-auth' }}
         run: |
           ./occ config:system:set redis host --value=localhost
           ./occ config:system:set redis port --value=6379 --type=integer
@@ -164,10 +178,15 @@ jobs:
           ./occ config:system:set memcache.distributed --value='\OC\Memcache\Redis'
 
       - name: Run integration
+        if: ${{ matrix.test-suite != 'redis-webdav-auth' }}
         working-directory: build/integration
         env:
           LDAP_HOST: localhost
         run: bash run.sh ${{ matrix.test-suite }} no-tail-log
+
+      - name: Check revoked app password with Redis
+        if: ${{ matrix.test-suite == 'redis-webdav-auth' }}
+        run: bash build/integration/redis-webdav-auth.sh
 
       - name: Print logs
         if: always()
