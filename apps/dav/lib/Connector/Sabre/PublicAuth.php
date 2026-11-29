@@ -105,6 +105,17 @@ class PublicAuth extends AbstractBasic {
 		}
 	}
 
+	#[\Override]
+	public function challenge(RequestInterface $request, ResponseInterface $response): void {
+		if (in_array('XMLHttpRequest', explode(',', $request->getHeader('X-Requested-With') ?? ''), true)) {
+			// do not challenge over ajax, use dummy auth name to prevent browser popup
+			$response->addHeader('WWW-Authenticate', 'DummyBasic realm="' . $this->realm . '"');
+			$response->setStatus(401);
+			return;
+		}
+		parent::challenge($request, $response);
+	}
+
 	/**
 	 * Extract token from request url
 	 * @throws NotFound
@@ -150,10 +161,6 @@ class PublicAuth extends AbstractBasic {
 		// If the share is protected but user is not authenticated
 		if ($share->isPasswordProtected()) {
 			$this->throttler->registerUniqueAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress(), $token);
-			if (in_array('XMLHttpRequest', explode(',', $this->request->getHeader('X-Requested-With')))) {
-				// do not challenge over ajax, it would trigger the browser password prompt
-				throw new NotAuthenticated();
-			}
 			// only a returned failure reaches Auth\Plugin::challenge()
 			return [false, 'No password supplied for password protected share'];
 		}
