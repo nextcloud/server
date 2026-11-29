@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OC\Security\Bruteforce;
 
+use OC\Security\Bruteforce\Backend\IBackend;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\TimedJob;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -28,8 +29,7 @@ class CleanupJob extends TimedJob {
 
 	#[\Override]
 	protected function run($argument): void {
-		// Delete all entries more than 48 hours old
-		$time = $this->time->getTime() - (48 * 3600);
+		$time = $this->time->getTime() - IBackend::RETENTION_SECONDS;
 
 		$qb = $this->connection->getQueryBuilder();
 		$qb->delete('bruteforce_attempts')
