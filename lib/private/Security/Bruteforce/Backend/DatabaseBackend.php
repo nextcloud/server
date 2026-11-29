@@ -10,12 +10,14 @@ declare(strict_types=1);
 namespace OC\Security\Bruteforce\Backend;
 
 use OCP\IDBConnection;
+use Psr\Log\LoggerInterface;
 
 class DatabaseBackend implements IBackend {
 	private const string TABLE_NAME = 'bruteforce_attempts';
 
 	public function __construct(
 		private IDBConnection $db,
+		private LoggerInterface $logger,
 	) {
 	}
 
@@ -28,6 +30,7 @@ class DatabaseBackend implements IBackend {
 		int $maxAgeTimestamp,
 		?string $action = null,
 		?array $metadata = null,
+		?string $uniqueHash = null,
 	): int {
 		$query = $this->db->getQueryBuilder();
 		$query->select($query->func()->count('*', 'attempts'))
@@ -39,9 +42,15 @@ class DatabaseBackend implements IBackend {
 			$query->andWhere($query->expr()->eq('action', $query->createNamedParameter($action)));
 
 			if ($metadata !== null) {
-				$trimmedMetaData = $this->trimMetaData($metadata);
-				$query->andWhere($query->expr()->eq('metadata', $query->createNamedParameter($trimmedMetaData)));
+				$encoded = AttemptMetadata::encode($metadata);
+				if ($encoded === null) {
+					return 0;
+				}
+				$query->andWhere($query->expr()->eq('metadata', $query->createNamedParameter($encoded)));
 			}
+		}
+		if ($uniqueHash !== null) {
+			$query->andWhere($query->expr()->eq('unique_hash', $query->createNamedParameter($uniqueHash)));
 		}
 
 		$result = $query->executeQuery();
@@ -68,8 +77,11 @@ class DatabaseBackend implements IBackend {
 			$query->andWhere($query->expr()->eq('action', $query->createNamedParameter($action)));
 
 			if ($metadata !== null) {
-				$trimmedMetaData = $this->trimMetaData($metadata);
-				$query->andWhere($query->expr()->eq('metadata', $query->createNamedParameter($trimmedMetaData)));
+				$encoded = AttemptMetadata::encode($metadata);
+				if ($encoded === null) {
+					return;
+				}
+				$query->andWhere($query->expr()->eq('metadata', $query->createNamedParameter($encoded)));
 			}
 		}
 
@@ -86,37 +98,26 @@ class DatabaseBackend implements IBackend {
 		int $timestamp,
 		string $action,
 		array $metadata = [],
+		?string $uniqueHash = null,
 	): void {
+		$encoded = AttemptMetadata::encode($metadata);
+		if ($encoded === null) {
+			$this->logger->warning('Recording brute-force attempt without matchable metadata: JSON encoding failed');
+		}
 		$values = [
 			'ip' => $ip,
 			'subnet' => $ipSubnet,
 			'action' => $action,
-			'metadata' => $metadata,
+			'metadata' => $encoded ?? 'INVALID',
+			'unique_hash' => $uniqueHash,
 			'occurred' => $timestamp,
 		];
 
 		$qb = $this->db->getQueryBuilder();
 		$qb->insert(self::TABLE_NAME);
 		foreach ($values as $column => $value) {
-			if ($column === 'metadata') {
-				$value = $this->trimMetaData($value);
-			}
 			$qb->setValue($column, $qb->createNamedParameter($value));
 		}
 		$qb->executeStatement();
-	}
-
-	protected function trimMetaData(array $metadata): string {
-		try {
-			$data = json_encode($metadata, JSON_THROW_ON_ERROR);
-		} catch (\JsonException) {
-			$data = 'INVALID';
-		}
-
-		$trimmed = substr($data, 0, 254);
-		if ($trimmed !== $data) {
-			$trimmed .= '…';
-		}
-		return $trimmed;
 	}
 }
