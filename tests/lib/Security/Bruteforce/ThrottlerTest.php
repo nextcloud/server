@@ -61,7 +61,7 @@ class ThrottlerTest extends TestCase {
 			->method('dispatchTyped');
 		$this->getAutoMock(IBackend::class)->expects($this->once())
 			->method('registerAttempt')
-			->with('10.10.10.10', '10.10.10.10/32', $this->anything(), 'login', []);
+			->with('10.10.10.10', '10.10.10.10/32', $this->anything(), 'login', [], null);
 
 		$this->throttler->registerAttempt('login', '10.10.10.10');
 	}
@@ -77,5 +77,15 @@ class ThrottlerTest extends TestCase {
 			->method('registerAttempt');
 
 		$this->throttler->registerAttempt('login', '10.10.10.10');
+	}
+
+	public function testRegisterUniqueAttemptWithProtectionDisabled(): void {
+		$this->getAutoMock(IConfig::class)->method('getSystemValueBool')
+			->with('auth.bruteforce.protection.enabled', true)
+			->willReturn(false);
+		$this->getAutoMock(IBackend::class)->expects($this->never())->method('getAttempts');
+		$this->getAutoMock(IBackend::class)->expects($this->never())->method('registerAttempt');
+
+		$this->throttler->registerUniqueAttempt('login', '10.10.10.10', ['alice', 'invalid']);
 	}
 }
