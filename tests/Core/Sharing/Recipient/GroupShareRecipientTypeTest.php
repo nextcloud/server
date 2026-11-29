@@ -15,6 +15,7 @@ use NCU\Sharing\Recipient\ShareRecipient;
 use NCU\Sharing\ShareAccessContext;
 use OC\Core\Sharing\Recipient\GroupShareRecipientType;
 use OC\Group\Database;
+use OC\Group\DisplayNameCache;
 use OC\Sharing\SharingManager;
 use OCA\DAV\CardDAV\CardDavBackend;
 use OCA\DAV\CardDAV\ContactsManager;
@@ -110,7 +111,7 @@ final class GroupShareRecipientTypeTest extends TestCase {
 
 	public function testGetRecipientDisplayName(): void {
 		// Clear display name cache, because setting the display name on the group doesn't update it in the cache of the manager
-		/** @var \OC\Group\DisplayNameCache */
+		/** @var DisplayNameCache */
 		$displayNameCache = self::invokePrivate(Server::get(IGroupManager::class), 'displayNameCache');
 		$displayNameCache->clear();
 
