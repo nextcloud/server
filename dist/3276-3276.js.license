@@ -224,7 +224,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 1.0.0-beta.19
 	- license: MIT
 - focus-trap
-	- version: 8.2.5
+	- version: 8.2.6
 	- license: MIT
 - hookable
 	- version: 5.5.3

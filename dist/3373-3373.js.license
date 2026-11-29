@@ -150,7 +150,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 3.0.0
 	- license: MIT
 - focus-trap
-	- version: 8.2.5
+	- version: 8.2.6
 	- license: MIT
 - hast-util-is-element
 	- version: 3.0.0
