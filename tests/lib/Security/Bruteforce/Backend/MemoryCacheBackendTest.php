@@ -73,7 +73,8 @@ class MemoryCacheBackendTest extends TestCase {
 			->method('set')
 			->with(
 				'8b9da631d1f7b022bb2c3c489e16092f82b42fd4',
-				json_encode(['223#' . hash('sha1', 'action1') . '#' . hash('sha1', json_encode(['metadata1']))])
+				json_encode(['223#' . hash('sha1', 'action1') . '#' . hash('sha1', json_encode(['metadata1']))]),
+				48 * 3600,
 			);
 
 		$this->backend->registerAttempt('10.10.10.10', '10.10.10.10/32', 223, 'action1', ['metadata1']);
@@ -83,7 +84,7 @@ class MemoryCacheBackendTest extends TestCase {
 		$this->getAutoMock(ITimeFactory::class)
 			->expects($this->once())
 			->method('getTime')
-			->willReturn(12 * 3600 + 86);
+			->willReturn(48 * 3600 + 86);
 
 		$this->getCacheAutoMock(MemoryCacheBackend::class)
 			->expects($this->once())
