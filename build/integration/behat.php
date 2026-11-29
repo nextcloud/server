@@ -67,6 +67,7 @@ $profile = (new Profile('default', [
 	->withSuite($commonContexts((new Suite('comments'))->withPaths('%paths.base%/comments_features'), 'FeatureContext'))
 	->withSuite(
 		$commonContexts((new Suite('dav'))->withPaths('%paths.base%/dav_features'), 'DavFeatureContext')
+			->addContext('BruteforceContext', ['baseUrl' => $baseUrl])
 			->addContext('PrincipalPropertySearchContext', ['baseUrl' => $baseUrl])
 	)
 	->withSuite(
