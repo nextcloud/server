@@ -15,6 +15,8 @@ namespace OC\Security\Bruteforce\Backend;
  * operation and one should thus make sure to only use sufficient fast backends.
  */
 interface IBackend {
+	public const int RETENTION_SECONDS = 48 * 3600;
+
 	/**
 	 * Gets the number of attempts for the specified subnet (and further filters)
 	 *
