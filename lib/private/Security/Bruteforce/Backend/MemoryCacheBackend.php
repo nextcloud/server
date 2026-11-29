@@ -12,6 +12,7 @@ namespace OC\Security\Bruteforce\Backend;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\ICache;
 use OCP\ICacheFactory;
+use Psr\Log\LoggerInterface;
 
 class MemoryCacheBackend implements IBackend {
 	private ICache $cache;
@@ -19,20 +20,22 @@ class MemoryCacheBackend implements IBackend {
 	public function __construct(
 		ICacheFactory $cacheFactory,
 		private ITimeFactory $timeFactory,
+		private LoggerInterface $logger,
 	) {
 		$this->cache = $cacheFactory->createDistributed(self::class);
 	}
 
 	private function hash(
-		null|string|array $data,
+		?string $data,
 	): ?string {
 		if ($data === null) {
 			return null;
 		}
-		if (!is_string($data)) {
-			$data = json_encode($data);
-		}
 		return hash('sha1', $data);
+	}
+
+	private function decodeAttempt(string $entry): array {
+		return explode('#', $entry, 4) + [3 => null];
 	}
 
 	private function getExistingAttempts(string $identifier): array {
@@ -58,21 +61,25 @@ class MemoryCacheBackend implements IBackend {
 		int $maxAgeTimestamp,
 		?string $action = null,
 		?array $metadata = null,
+		?string $uniqueHash = null,
 	): int {
 		$identifier = $this->hash($ipSubnet);
 		$actionHash = $this->hash($action);
-		$metadataHash = $this->hash($metadata);
+		$filterMetadata = $action !== null && $metadata !== null;
+		$metadataHash = $filterMetadata ? $this->hash(AttemptMetadata::encode($metadata)) : null;
+		if ($filterMetadata && $metadataHash === null) {
+			return 0;
+		}
 		$existingAttempts = $this->getExistingAttempts($identifier);
 
 		$count = 0;
 		foreach ($existingAttempts as $info) {
-			[$occurredTime, $attemptAction, $attemptMetadata] = explode('#', $info, 3);
-			if ($action === null || $attemptAction === $actionHash) {
-				if ($metadata === null || $attemptMetadata === $metadataHash) {
-					if ($occurredTime > $maxAgeTimestamp) {
-						$count++;
-					}
-				}
+			[$occurredTime, $attemptAction, $attemptMetadata, $attemptUniqueHash] = $this->decodeAttempt($info);
+			if ($occurredTime > $maxAgeTimestamp
+				&& ($action === null || $attemptAction === $actionHash)
+				&& (!$filterMetadata || $attemptMetadata === $metadataHash)
+				&& ($uniqueHash === null || $attemptUniqueHash === $uniqueHash)) {
+				$count++;
 			}
 		}
 
@@ -93,23 +100,23 @@ class MemoryCacheBackend implements IBackend {
 			$this->cache->remove($identifier);
 		} else {
 			$actionHash = $this->hash($action);
-			$metadataHash = $this->hash($metadata);
+			$metadataHash = $metadata === null ? null : $this->hash(AttemptMetadata::encode($metadata));
+			if ($metadata !== null && $metadataHash === null) {
+				return;
+			}
 			$existingAttempts = $this->getExistingAttempts($identifier);
-			$maxAgeTimestamp = $this->timeFactory->getTime() - 12 * 3600;
+			$maxAgeTimestamp = $this->timeFactory->getTime() - self::RETENTION_SECONDS;
 
 			foreach ($existingAttempts as $key => $info) {
-				[$occurredTime, $attemptAction, $attemptMetadata] = explode('#', $info, 3);
-				if ($attemptAction === $actionHash) {
-					if ($metadata === null || $attemptMetadata === $metadataHash) {
-						unset($existingAttempts[$key]);
-					} elseif ($occurredTime < $maxAgeTimestamp) {
-						unset($existingAttempts[$key]);
-					}
+				[$occurredTime, $attemptAction, $attemptMetadata] = $this->decodeAttempt($info);
+				if ($occurredTime < $maxAgeTimestamp
+					|| ($attemptAction === $actionHash && ($metadata === null || $attemptMetadata === $metadataHash))) {
+					unset($existingAttempts[$key]);
 				}
 			}
 
 			if (!empty($existingAttempts)) {
-				$this->cache->set($identifier, json_encode($existingAttempts), 12 * 3600);
+				$this->cache->set($identifier, json_encode(array_values($existingAttempts)), self::RETENTION_SECONDS);
 			} else {
 				$this->cache->remove($identifier);
 			}
@@ -126,10 +133,11 @@ class MemoryCacheBackend implements IBackend {
 		int $timestamp,
 		string $action,
 		array $metadata = [],
+		?string $uniqueHash = null,
 	): void {
 		$identifier = $this->hash($ipSubnet);
 		$existingAttempts = $this->getExistingAttempts($identifier);
-		$maxAgeTimestamp = $this->timeFactory->getTime() - 12 * 3600;
+		$maxAgeTimestamp = $this->timeFactory->getTime() - self::RETENTION_SECONDS;
 
 		// Unset all attempts that are already expired
 		foreach ($existingAttempts as $key => $info) {
@@ -141,8 +149,13 @@ class MemoryCacheBackend implements IBackend {
 		$existingAttempts = array_values($existingAttempts);
 
 		// Store the new attempt
-		$existingAttempts[] = $timestamp . '#' . $this->hash($action) . '#' . $this->hash($metadata);
+		$encoded = AttemptMetadata::encode($metadata);
+		if ($encoded === null) {
+			$this->logger->warning('Recording brute-force attempt without matchable metadata: JSON encoding failed');
+		}
+		$entry = $timestamp . '#' . $this->hash($action) . '#' . $this->hash($encoded);
+		$existingAttempts[] = $uniqueHash === null ? $entry : $entry . '#' . $uniqueHash;
 
-		$this->cache->set($identifier, json_encode($existingAttempts), 12 * 3600);
+		$this->cache->set($identifier, json_encode($existingAttempts), self::RETENTION_SECONDS);
 	}
 }
