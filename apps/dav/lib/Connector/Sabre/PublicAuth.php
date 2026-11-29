@@ -103,6 +103,17 @@ class PublicAuth extends AbstractBasic {
 		}
 	}
 
+	#[\Override]
+	public function challenge(RequestInterface $request, ResponseInterface $response): void {
+		if (in_array('XMLHttpRequest', explode(',', $request->getHeader('X-Requested-With') ?? ''), true)) {
+			// do not challenge over ajax, use dummy auth name to prevent browser popup
+			$response->addHeader('WWW-Authenticate', 'DummyBasic realm="' . $this->realm . '"');
+			$response->setStatus(401);
+			return;
+		}
+		parent::challenge($request, $response);
+	}
+
 	/**
 	 * Extract token from request url
 	 * @throws NotFound
