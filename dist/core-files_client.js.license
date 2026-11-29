@@ -34,7 +34,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 1.0.3
 	- license: MIT
 - jquery
-	- version: 3.7.1
+	- version: 3.8.0
 	- license: MIT
 - process
 	- version: 0.11.10

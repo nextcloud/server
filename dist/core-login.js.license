@@ -213,7 +213,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 6.1.0
 	- license: MIT
 - jquery
-	- version: 3.7.1
+	- version: 3.8.0
 	- license: MIT
 - moment
 	- version: 2.31.0
