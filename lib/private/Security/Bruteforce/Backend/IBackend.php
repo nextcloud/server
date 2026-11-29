@@ -24,6 +24,7 @@ interface IBackend {
 	 * @param int $maxAgeTimestamp
 	 * @param ?string $action Optional action to further limit attempts
 	 * @param ?array $metadata Optional metadata stored to further limit attempts (Only considered when $action is set)
+	 * @param ?string $uniqueHash Optional case-sensitive Base64 digest to further limit attempts
 	 * @return int
 	 * @since 28.0.0
 	 */
@@ -32,6 +33,7 @@ interface IBackend {
 		int $maxAgeTimestamp,
 		?string $action = null,
 		?array $metadata = null,
+		?string $uniqueHash = null,
 	): int;
 
 	/**
@@ -56,6 +58,7 @@ interface IBackend {
 	 * @param int $timestamp
 	 * @param string $action
 	 * @param array $metadata Optional metadata stored to further limit attempts when getting
+	 * @param ?string $uniqueHash Optional Base64 digest, independent of reset metadata
 	 * @since 28.0.0
 	 */
 	public function registerAttempt(
@@ -64,5 +67,6 @@ interface IBackend {
 		int $timestamp,
 		string $action,
 		array $metadata = [],
+		?string $uniqueHash = null,
 	): void;
 }
