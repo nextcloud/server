@@ -164,7 +164,7 @@ class OwnershipTransferService {
 		$sourceSize = $view->getFileInfo($sourcePath)->getSize();
 
 		// transfer the files
-		$this->transferFiles(
+		$destinationPath = $this->transferFiles(
 			$sourceUid,
 			$sourcePath,
 			$finalTarget,
@@ -234,7 +234,6 @@ class OwnershipTransferService {
 			Server::get(ISetupManager::class)->tearDown();
 		}
 
-		$destinationPath = Filesystem::normalizePath($finalTarget . '/' . $path);
 		// restore the shares
 		$shareErrors = array_merge($incomingResult['errors'], $this->restoreShares(
 			$sourceUid,
@@ -466,6 +465,7 @@ class OwnershipTransferService {
 	}
 
 	/**
+	 * @return string The normalized destination path of the transferred node
 	 * @throws TransferOwnershipException
 	 */
 	protected function transferFiles(
@@ -475,15 +475,14 @@ class OwnershipTransferService {
 		View $view,
 		IOutput $output,
 		bool $includeExternalStorage,
-	): void {
-		$output->writeln("Transferring files to $finalTarget ...");
-
-		// This change will help user to transfer the folder specified using --path option.
-		// Else only the content inside folder is transferred which is not correct.
+	): string {
 		if ($sourcePath !== "$sourceUid/files") {
 			$view->mkdir($finalTarget);
+			// A selected node is placed directly in the transfer directory.
 			$finalTarget = $finalTarget . '/' . basename($sourcePath);
 		}
+		$finalTarget = Filesystem::normalizePath($finalTarget);
+		$output->writeln("Transferring files to $finalTarget ...");
 		$sourceInfo = $view->getFileInfo($sourcePath);
 
 		/// handle the external storages mounted at the root, or the admin specifying an external storage with --path
@@ -509,6 +508,7 @@ class OwnershipTransferService {
 			// because the files folder is moved away we need to recreate it
 			$view->mkdir("$sourceUid/files");
 		}
+		return $finalTarget;
 	}
 
 	private function moveMountContents(View $rootView, string $source, string $target) {
