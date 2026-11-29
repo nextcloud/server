@@ -411,7 +411,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 1.1.15
 	- license: MIT
 - jquery
-	- version: 3.7.1
+	- version: 3.8.0
 	- license: MIT
 - lodash
 	- version: 4.18.1
