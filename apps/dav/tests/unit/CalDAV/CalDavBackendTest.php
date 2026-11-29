@@ -1457,7 +1457,7 @@ EOD;
 
 		$this->backend->createCalendarObject($subscriptionId, $uri, $calData, CalDavBackend::CALENDAR_TYPE_SUBSCRIPTION);
 		$object = $this->backend->getCalendarObject($subscriptionId, $uri, CalDavBackend::CALENDAR_TYPE_SUBSCRIPTION);
-		$this->backend->purgeCachedEventsForSubscription($subscriptionId, [(int)$object['id']], [$uri]);
+		$this->backend->purgeCachedEventsForSubscription((int)$subscriptionId, [(int)$object['id']], [$uri]);
 
 		$this->assertEquals(null, $this->backend->getCalendarObject($subscriptionId, $uri, CalDavBackend::CALENDAR_TYPE_SUBSCRIPTION));
 
