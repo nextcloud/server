@@ -9,15 +9,15 @@ declare(strict_types=1);
 
 namespace OCA\Files\Tests\Service;
 
-use OC\Console\NullOutput;
+use OCA\Files\Exception\PartialOwnershipTransferException;
 use OCA\Files\Service\OwnershipTransferService;
 use OCP\Encryption\IManager as IEncryptionManager;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Config\IUserMountCache;
+use OCP\Files\File;
 use OCP\Files\IRootFolder;
 use OCP\Files\Mount\IMountManager;
-use OCP\Files\Node;
 use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -40,6 +40,8 @@ final class OwnershipTransferServiceTest extends TestCase {
 	protected function setUp(): void {
 		parent::setUp();
 
+		// The SQLite runner can use a tmpfs smaller than the default free-space reserve.
+		$this->overwriteSystemConfig('localstorage.min_free_space', 0);
 		$userManager = Server::get(IUserManager::class);
 		$this->sourceUser = $userManager->createUser(static::getUniqueID('transfer-source'), 'test');
 		$this->targetUser = $userManager->createUser(static::getUniqueID('transfer-target'), 'test');
@@ -96,20 +98,36 @@ final class OwnershipTransferServiceTest extends TestCase {
 		], $auditEvents[0]->getParameters());
 	}
 
-	public function testIncomingShareFailureIsReported(): void {
+	public function testShareRestorationFailurePreservesFileMoveAndAudit(): void {
+		$source = $this->sourceUser->getUID();
+		$target = $this->targetUser->getUID();
+		$this->loginAsUser($source);
+		$rootFolder = Server::get(IRootFolder::class);
+		$sourceFolder = $rootFolder->getUserFolder($source);
+		$file = $sourceFolder->newFolder('transfer')->newFile('a.txt', 'content');
+
 		$share = $this->createMock(IShare::class);
 		$share->method('getId')->willReturn('42');
-		$share->method('getTarget')->willReturn('/test');
-		$share->method('getShareType')->willReturn(IShare::TYPE_USER);
-		$share->method('getSharedBy')->willReturn('owner');
-		$share->method('getShareOwner')->willReturn('owner');
-		$share->method('getNodeId')->willReturn(123);
-		$node = $this->createMock(Node::class);
-		$node->method('getId')->willReturn(123);
-		$share->method('getNode')->willReturn($node);
+		$share->method('getShareType')->willReturn(IShare::TYPE_LINK);
+		$share->method('getSharedBy')->willReturn($source);
+		$share->method('getShareOwner')->willReturn($source);
+		$share->method('getNode')->willReturn($file);
 
 		$shareManager = $this->createMock(IShareManager::class);
-		$shareManager->method('updateShare')->willThrowException(new \RuntimeException('share update failed'));
+		$shareManager->method('getSharesBy')->willReturnCallback(
+			static fn ($uid, $type, $node, $reshares, $limit, $offset): array
+				=> $type === IShare::TYPE_LINK && $offset === 0 ? [$share] : [],
+		);
+		$shareManager->expects($this->once())->method('updateShare')
+			->willThrowException(new \RuntimeException('share update failed'));
+		$auditOperations = [];
+		$this->eventDispatcher->method('dispatchTyped')->willReturnCallback(
+			static function (Event $event) use (&$auditOperations): void {
+				if ($event instanceof CriticalActionPerformedEvent) {
+					$auditOperations[] = $event->getOperation();
+				}
+			},
+		);
 		$service = new OwnershipTransferService(
 			Server::get(IEncryptionManager::class),
 			$shareManager,
@@ -117,14 +135,23 @@ final class OwnershipTransferServiceTest extends TestCase {
 			Server::get(IUserMountCache::class),
 			Server::get(IUserManager::class),
 			Server::get(IFactory::class),
-			Server::get(IRootFolder::class),
+			$rootFolder,
 			$this->eventDispatcher,
 			Server::get(IDBConnection::class),
 		);
 
-		$errors = $this->invokePrivate($service, 'transferIncomingShares', [
-			'source', 'destination', [$share], [], new NullOutput(), '', 'destination/files/transferred', false,
-		]);
-		$this->assertSame(['Share 42: share update failed'], $errors);
+		try {
+			$service->transfer($this->sourceUser, $this->targetUser, 'transfer', null, true);
+			$this->fail('Expected a partial transfer');
+		} catch (PartialOwnershipTransferException $e) {
+			$this->assertSame("/$target/files/transfer", $e->destinationPath);
+			$this->assertSame(['Share 42: share update failed'], $e->shareErrors);
+		}
+
+		$this->assertFalse($sourceFolder->nodeExists('transfer'));
+		$movedFile = $rootFolder->getUserFolder($target)->get('transfer/a.txt');
+		$this->assertInstanceOf(File::class, $movedFile);
+		$this->assertSame('content', $movedFile->getContent());
+		$this->assertSame(['files.ownership.transferred'], $auditOperations);
 	}
 }
