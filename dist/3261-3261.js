@@ -1,2 +1,2 @@
-"use strict";(globalThis.webpackChunknextcloud_ui_legacy||=[]).push([[3261],{93261(e,l,c){const i=(0,c(85471).$V)(()=>Promise.all([c.e(4208),c.e(3354)]).then(()=>c(83354)));c.d(l,["FilePickerVue",0,i])}}]);
-//# sourceMappingURL=3261-3261.js.map?v=6946c98ed94e715bd522
+"use strict";(Array.isArray(globalThis.webpackChunknextcloud_ui_legacy)?globalThis.webpackChunknextcloud_ui_legacy:globalThis.webpackChunknextcloud_ui_legacy=[]).push([[3261],{93261(e,l,a){const c=(0,a(85471).$V)(()=>Promise.all([a.e(4208),a.e(3354)]).then(()=>a(83354)));a.d(l,["FilePickerVue",0,c])}}]);
+//# sourceMappingURL=3261-3261.js.map?v=3266b1f627d8c8d483ce
