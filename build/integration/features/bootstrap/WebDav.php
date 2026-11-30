@@ -938,6 +938,54 @@ trait WebDav {
 		]);
 	}
 
+	#[When('moving public chunk :num of upload :id to :dest')]
+	public function movingPublicChunkOfUploadTo(string $num, string $id, string $dest): void {
+		$this->makePublicUploadsDavRequest('MOVE', '/' . $id . '/' . $num, [
+			'Destination' => $this->getPublicDavFilesUrl() . $dest,
+		]);
+	}
+
+	#[When('copying public upload folder :id to :dest')]
+	public function copyingPublicUploadFolderTo(string $id, string $dest): void {
+		$this->makePublicUploadsDavRequest('COPY', '/' . $id, [
+			'Destination' => $this->getPublicDavFilesUrl() . $dest,
+		]);
+	}
+
+	/**
+	 * Sends a request to the public DAV endpoint of the last share, "{token}" in the path is replaced by its token
+	 */
+	#[When('sending :method to public dav path :path')]
+	public function sendingToPublicDavPath(string $method, string $path): void {
+		$path = str_replace('{token}', $this->getLastShareToken(), $path);
+		$this->makeRawPublicDavRequest($method, 'public.php/dav/' . $path, []);
+	}
+
+	#[When('sending :method to legacy public webdav path :path')]
+	public function sendingToLegacyPublicWebdavPath(string $method, string $path): void {
+		$this->makeRawPublicDavRequest($method, 'public.php/webdav/' . $path, [
+			'auth' => [$this->getLastShareToken(), ''],
+		]);
+	}
+
+	/**
+	 * Performs a request on a public DAV endpoint without removing dot segments from the path
+	 */
+	private function makeRawPublicDavRequest(string $method, string $path, array $options): void {
+		$options['headers'] = [
+			'X-Requested-With' => 'XMLHttpRequest',
+			'Depth' => '0',
+		];
+		$options['curl'] = [CURLOPT_PATH_AS_IS => true];
+
+		$client = new GClient();
+		try {
+			$this->response = $client->request($method, substr($this->baseUrl, 0, -4) . $path, $options);
+		} catch (\GuzzleHttp\Exception\BadResponseException $e) {
+			$this->response = $e->getResponse();
+		}
+	}
+
 	private function getLastShareToken(): string {
 		if (count($this->lastShareData->data->element) > 0) {
 			return (string)$this->lastShareData->data[0]->token;
