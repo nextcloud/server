@@ -13,6 +13,8 @@ namespace Test\Preview;
 use OC\Preview\Db\Preview;
 use OC\Preview\Db\PreviewMapper;
 use OC\Preview\PreviewService;
+use OC\Preview\Storage\StorageFactory;
+use OCP\IDBConnection;
 use OCP\Server;
 use PHPUnit\Framework\TestCase;
 
@@ -100,5 +102,59 @@ class PreviewServiceTest extends TestCase {
 		$preview->setMtime(time());
 		$preview->setSize(0);
 		$this->previewMapper->insert($preview);
+	}
+
+	public function testDeleteExpiredPreviewsAcrossChunks(): void {
+		$now = time();
+		$expiredIds = [];
+		$recentIds = [];
+
+		for ($i = 0; $i < 1001; $i++) {
+			$expiredIds[] = $this->insertExpiryPreview(100000 + $i, $now - 10 * 86400);
+			if ($i === 0 || $i === 1000) {
+				$recentIds[] = $this->insertExpiryPreview(200000 + $i, $now);
+			}
+		}
+
+		$deletedIds = [];
+		$storage = $this->createMock(StorageFactory::class);
+		$storage->expects($this->exactly(1001))
+			->method('deletePreview')
+			->willReturnCallback(function (Preview $preview) use (&$deletedIds): void {
+				$deletedIds[] = $preview->getId();
+			});
+
+		$service = new PreviewService(
+			$storage,
+			$this->previewMapper,
+			Server::get(IDBConnection::class),
+		);
+		$service->deleteExpiredPreviews(7);
+
+		$this->assertEqualsCanonicalizing($expiredIds, $deletedIds);
+		$remainingIds = [];
+		foreach ($this->previewMapper->getPreviews('0') as $preview) {
+			$remainingIds[] = $preview->getId();
+		}
+		$this->assertEqualsCanonicalizing($recentIds, $remainingIds);
+	}
+
+	private function insertExpiryPreview(int $fileId, int $mtime): string {
+		$preview = new Preview();
+		$preview->generateId();
+		$preview->setFileId($fileId);
+		$preview->setStorageId(1);
+		$preview->setWidth(100);
+		$preview->setHeight(100);
+		$preview->setMax(true);
+		$preview->setSourceMimeType('image/jpeg');
+		$preview->setCropped(true);
+		$preview->setEncrypted(false);
+		$preview->setMimetype('image/jpeg');
+		$preview->setEtag('abc');
+		$preview->setMtime($mtime);
+		$preview->setSize(0);
+		$this->previewMapper->insert($preview);
+		return $preview->getId();
 	}
 }
