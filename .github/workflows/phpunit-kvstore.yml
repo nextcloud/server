@@ -14,7 +14,7 @@ env:
 
 jobs:
   phpunit-kvstore:
-    runs-on: ['ubuntu-latest', 'self-hosted']
+    runs-on: ubuntu-latest
 
     strategy:
       fail-fast: false
