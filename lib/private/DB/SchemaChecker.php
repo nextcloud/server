@@ -414,9 +414,6 @@ class SchemaChecker {
 		if ($columnDiff->hasFixedChanged()) {
 			$changes[] = 'fixed';
 		}
-		if ($columnDiff->hasCommentChanged()) {
-			$changes[] = 'comment';
-		}
 
 		return $changes;
 	}
