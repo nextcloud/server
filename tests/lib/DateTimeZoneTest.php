@@ -8,60 +8,61 @@
 namespace Test;
 
 use OC\DateTimeZone;
+use OC\User\Session;
 use OCP\IConfig;
 use OCP\ISession;
-use OCP\IUser;
-use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
 class DateTimeZoneTest extends TestCase {
-	public function testGetTimeZoneFromUserSession(): void {
+	public function testGetTimeZoneUsesCurrentSession(): void {
 		$config = $this->createMock(IConfig::class);
-		$session = $this->createMock(ISession::class);
+		$firstSession = $this->createMock(ISession::class);
+		$secondSession = $this->createMock(ISession::class);
 		$logger = $this->createMock(LoggerInterface::class);
-		$user = $this->createMock(IUser::class);
-		$userSession = $this->createMock(IUserSession::class);
+		$userSession = $this->createMock(Session::class);
 
-		$user->method('getUID')->willReturn('alice');
-		$userSession->method('getUser')->willReturn($user);
-		$config->method('getUserValue')
-			->with('alice', 'core', 'timezone', '')
-			->willReturn('Europe/Berlin');
+		$userSession->method('getSession')->willReturnOnConsecutiveCalls($firstSession, $secondSession);
+		$firstSession->method('get')->with('user_id')->willReturn('alice');
+		$secondSession->method('get')->with('user_id')->willReturn('bob');
+		$config->method('getUserValue')->willReturnMap([
+			['alice', 'core', 'timezone', '', 'Europe/Berlin'],
+			['bob', 'core', 'timezone', '', 'America/New_York'],
+		]);
 
-		$dtz = new DateTimeZone($config, $session, $logger, $userSession);
+		$dtz = new DateTimeZone($config, $userSession, $logger);
 		$this->assertSame('Europe/Berlin', $dtz->getTimeZone()->getName());
+		$this->assertSame('America/New_York', $dtz->getTimeZone()->getName());
 	}
 
 	public function testGetTimeZoneFallbackToSessionUserId(): void {
 		$config = $this->createMock(IConfig::class);
 		$session = $this->createMock(ISession::class);
 		$logger = $this->createMock(LoggerInterface::class);
-		$userSession = $this->createMock(IUserSession::class);
+		$userSession = $this->createMock(Session::class);
 
-		$userSession->method('getUser')->willReturn(null);
+		$userSession->method('getSession')->willReturn($session);
 		$session->method('get')->with('user_id')->willReturn('bob');
 		$config->method('getUserValue')
 			->with('bob', 'core', 'timezone', '')
 			->willReturn('America/New_York');
 
-		$dtz = new DateTimeZone($config, $session, $logger, $userSession);
+		$dtz = new DateTimeZone($config, $userSession, $logger);
 		$this->assertSame('America/New_York', $dtz->getTimeZone()->getName());
 	}
 
-	public function testGetTimeZoneExplicitUserIdOverridesUserSession(): void {
+	public function testGetTimeZoneExplicitUserIdOverridesSession(): void {
 		$config = $this->createMock(IConfig::class);
 		$session = $this->createMock(ISession::class);
 		$logger = $this->createMock(LoggerInterface::class);
-		$user = $this->createMock(IUser::class);
-		$userSession = $this->createMock(IUserSession::class);
+		$userSession = $this->createMock(Session::class);
 
-		$user->method('getUID')->willReturn('alice');
-		$userSession->method('getUser')->willReturn($user);
+		$userSession->method('getSession')->willReturn($session);
+		$session->method('get')->with('user_id')->willReturn('alice');
 		$config->method('getUserValue')
 			->with('charlie', 'core', 'timezone', '')
 			->willReturn('Asia/Tokyo');
 
-		$dtz = new DateTimeZone($config, $session, $logger, $userSession);
+		$dtz = new DateTimeZone($config, $userSession, $logger);
 		$this->assertSame('Asia/Tokyo', $dtz->getTimeZone(false, 'charlie')->getName());
 	}
 }
