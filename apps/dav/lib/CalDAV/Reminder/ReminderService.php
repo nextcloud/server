@@ -247,7 +247,7 @@ class ReminderService {
 			foreach ($recurrenceException->VALARM as $valarm) {
 				/** @var VAlarm $valarm */
 				$alarmHash = $this->getAlarmHash($valarm);
-				$triggerTime = $valarm->getEffectiveTriggerTime();
+				$triggerTime = $this->getEffectiveTriggerTime($valarm, $calendarTimeZone);
 				$diff = $now->diff($triggerTime);
 				if ($diff->invert === 1) {
 					continue;
@@ -309,17 +309,7 @@ class ReminderService {
 					}
 
 					try {
-						$triggerTime = $valarm->getEffectiveTriggerTime();
-						/**
-						 * @psalm-suppress DocblockTypeContradiction
-						 *   https://github.com/vimeo/psalm/issues/9244
-						 */
-						if ($triggerTime->getTimezone() === false || $triggerTime->getTimezone()->getName() === 'UTC') {
-							$triggerTime = new DateTimeImmutable(
-								$triggerTime->format('Y-m-d H:i:s'),
-								$calendarTimeZone
-							);
-						}
+						$triggerTime = $this->getEffectiveTriggerTime($valarm, $calendarTimeZone);
 					} catch (InvalidDataException $e) {
 						continue;
 					}
@@ -400,18 +390,7 @@ class ReminderService {
 
 		$recurrenceId = $this->getEffectiveRecurrenceIdOfVEvent($valarm->parent);
 		$isRelative = $this->isAlarmRelative($valarm);
-		/** @var DateTimeImmutable $notificationDate */
-		$notificationDate = $valarm->getEffectiveTriggerTime();
-		/**
-		 * @psalm-suppress DocblockTypeContradiction
-		 *   https://github.com/vimeo/psalm/issues/9244
-		 */
-		if ($notificationDate->getTimezone() === false || $notificationDate->getTimezone()->getName() === 'UTC') {
-			$notificationDate = new DateTimeImmutable(
-				$notificationDate->format('Y-m-d H:i:s'),
-				$calendarTimeZone
-			);
-		}
+		$notificationDate = $this->getEffectiveTriggerTime($valarm, $calendarTimeZone);
 		$clonedNotificationDate = new \DateTime('now', $notificationDate->getTimezone());
 		$clonedNotificationDate->setTimestamp($notificationDate->getTimestamp());
 
@@ -538,7 +517,7 @@ class ReminderService {
 						continue;
 					}
 
-					$triggerTime = $valarm->getEffectiveTriggerTime();
+					$triggerTime = $this->getEffectiveTriggerTime($valarm, $calendarTimeZone);
 
 					// If effective trigger time is in the past
 					// just skip and generate for next event
@@ -851,6 +830,25 @@ class ReminderService {
 	private function isAlarmRelative(VAlarm $valarm):bool {
 		$trigger = $valarm->TRIGGER;
 		return $trigger instanceof VObject\Property\ICalendar\Duration;
+	}
+
+	private function getEffectiveTriggerTime(VAlarm $valarm, DateTimeZone $calendarTimeZone): DateTimeImmutable {
+		$triggerTime = $valarm->getEffectiveTriggerTime();
+		if (!$this->isAlarmRelative($valarm)) {
+			return $triggerTime;
+		}
+
+		$relativeTo = $valarm->parent->DTSTART;
+		if (strcasecmp((string)$valarm->TRIGGER['RELATED'], 'END') === 0 && isset($valarm->parent->DTEND)) {
+			$relativeTo = $valarm->parent->DTEND;
+		}
+
+		// UTC is an explicit timezone; only floating dates use the calendar's timezone.
+		if ($relativeTo instanceof VObject\Property\ICalendar\DateTime && $relativeTo->isFloating()) {
+			return new DateTimeImmutable($triggerTime->format('Y-m-d H:i:s'), $calendarTimeZone);
+		}
+
+		return $triggerTime;
 	}
 
 	/**
