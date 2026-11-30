@@ -110,6 +110,43 @@ class GeneratorTest extends TestCase {
 		$this->assertSame(1000, $result->getSize());
 	}
 
+	public function testZeroSizeCachedPreviewIsDeleted(): void {
+		$file = $this->getFile(42, 'image/png');
+
+		$maxPreview = new Preview();
+		$maxPreview->setWidth(1000);
+		$maxPreview->setHeight(1000);
+		$maxPreview->setMax(true);
+		$maxPreview->setSize(1000);
+		$maxPreview->setVersion(null);
+		$maxPreview->setMimeType('image/png');
+
+		$cachedPreview = new Preview();
+		$cachedPreview->setWidth(256);
+		$cachedPreview->setHeight(256);
+		$cachedPreview->setMax(false);
+		$cachedPreview->setCropped(false);
+		$cachedPreview->setSize(0);
+		$cachedPreview->setVersion(null);
+		$cachedPreview->setMimeType('image/png');
+
+		$mapper = $this->getAutoMock(PreviewMapper::class);
+		$mapper->method('getAvailablePreviews')
+			->with([42])
+			->willReturn([42 => [$maxPreview, $cachedPreview]]);
+		$mapper->expects($this->once())
+			->method('delete')
+			->with($this->identicalTo($cachedPreview));
+		$this->getAutoMock(StorageFactory::class)
+			->expects($this->once())
+			->method('deletePreview')
+			->with($this->identicalTo($cachedPreview));
+
+		$this->expectException(NotFoundException::class);
+		$this->expectExceptionMessage('Cached preview size 0, invalid!');
+		$this->generator->getPreview($file, 100, 100);
+	}
+
 	public function testGeneratePreviewWithoutCachingResult(): void {
 		$file = $this->getFile(42, 'myMimeType');
 
