@@ -14,9 +14,13 @@ use OC\Preview\GeneratorHelper;
 use OC\Preview\IMagickSupport;
 use OC\Preview\Movie;
 use OC\Preview\MovieRemote;
+use OC\Preview\PNG;
 use OC\PreviewManager;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\File;
 use OCP\Files\IRootFolder;
+use OCP\Files\Mount\IMountPoint;
+use OCP\Files\NotFoundException;
 use OCP\IBinaryFinder;
 use OCP\IConfig;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -84,5 +88,27 @@ class PreviewManagerTest extends TestCase {
 
 		$this->assertSame([], $this->getVideoProviders());
 		$this->assertFalse($this->previewManager->isMimeSupported('video/mp4'));
+	}
+
+	public function testMountCanDisablePreviews(): void {
+		$this->systemConfig = [
+			'enabledPreviewProviders' => [PNG::class],
+		];
+
+		$mount = $this->createMock(IMountPoint::class);
+		$mount->expects($this->exactly(2))
+			->method('getOption')
+			->with('previews', true)
+			->willReturn(false);
+
+		$file = $this->createMock(File::class);
+		$file->method('getMimeType')->willReturn('image/png');
+		$file->method('getMountPoint')->willReturn($mount);
+
+		$this->assertTrue($this->previewManager->isMimeSupported('image/png'));
+		$this->assertFalse($this->previewManager->isAvailable($file));
+
+		$this->expectException(NotFoundException::class);
+		$this->previewManager->getPreview($file);
 	}
 }
