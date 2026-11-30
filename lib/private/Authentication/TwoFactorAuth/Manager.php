@@ -335,7 +335,7 @@ class Manager {
 		}
 
 		// If we are authenticated using an app password skip all this
-		if ($this->session->exists('app_password')) {
+		if ($this->isAppPasswordOf($user)) {
 			return false;
 		}
 
@@ -381,6 +381,23 @@ class Manager {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Check if the app password of the session belongs to the given user
+	 */
+	private function isAppPasswordOf(IUser $user): bool {
+		if (!$this->session->exists('app_password')) {
+			return false;
+		}
+
+		try {
+			$token = $this->tokenProvider->getToken($this->session->get('app_password'));
+		} catch (InvalidTokenException $e) {
+			return false;
+		}
+
+		return $token->getUID() === $user->getUID();
 	}
 
 	/**
