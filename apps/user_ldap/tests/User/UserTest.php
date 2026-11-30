@@ -1070,6 +1070,29 @@ class UserTest extends \Test\TestCase {
 		$this->assertSame($composedDisplayName, $displayName);
 	}
 
+	public function testMarkDisplayNameMissing(): void {
+		$this->userConfig->expects($this->once())
+			->method('hasKey')
+			->with($this->user->getUsername(), 'user_ldap', 'displayName')
+			->willReturn(false);
+		$this->userConfig->expects($this->once())
+			->method('setValueString')
+			->with($this->user->getUsername(), 'user_ldap', 'displayName', '');
+
+		$this->user->markDisplayNameMissing();
+	}
+
+	public function testMarkDisplayNameMissingKeepsStoredName(): void {
+		$this->userConfig->expects($this->once())
+			->method('hasKey')
+			->with($this->user->getUsername(), 'user_ldap', 'displayName')
+			->willReturn(true);
+		$this->userConfig->expects($this->never())
+			->method('setValueString');
+
+		$this->user->markDisplayNameMissing();
+	}
+
 	public function testHandlePasswordExpiryWarningDefaultPolicy(): void {
 		$this->connection->expects($this->any())
 			->method('__get')
