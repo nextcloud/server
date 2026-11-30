@@ -151,16 +151,16 @@ class PreviewService {
 					$i++;
 					$lastId = $preview->getId();
 				}
-
-				$this->connection->commit();
-
-				if ($i !== PreviewMapper::MAX_CHUNK_SIZE) {
-					break;
-				}
 			} catch (Exception $e) {
 				$this->connection->commit();
 
 				throw $e;
+			}
+
+			$this->connection->commit();
+
+			if ($i !== PreviewMapper::MAX_CHUNK_SIZE) {
+				break;
 			}
 
 			// Stop if execution time is more than one hour.
