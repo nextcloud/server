@@ -98,6 +98,19 @@ Feature: auth
 		And requesting "/index.php/apps/files" with "GET" using browser session
 		Then the HTTP status code should be "200"
 
+	Scenario: a remembered login ends when the password is changed on another device
+		Given a local memory cache is configured
+		And a new remembered browser session is started
+		And requesting "/ocs/v2.php/cloud/user" with "GET" using browser session
+		And the HTTP status code should be "200"
+		And the browser session is stored as "phone"
+		And a new browser session is started
+		When the password is changed from "123456" to "654321-new" using browser session
+		And the browser session "phone" is restored
+		And the session cookie expires
+		And requesting "/ocs/v2.php/cloud/user" with "GET" using browser session
+		Then the HTTP status code should be "401"
+
 	# AUTH TOKENS
 	Scenario: Creating an auth token with regular auth token should not work
 		When requesting "/index.php/apps/files" with "GET" using restricted basic token auth
