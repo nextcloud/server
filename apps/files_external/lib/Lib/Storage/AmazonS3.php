@@ -275,7 +275,7 @@ class AmazonS3 extends Common {
 				$objects = $connection->listObjectsV2($params);
 				// ... so we can delete the files in batches
 				if (isset($objects['Contents'])) {
-					$connection->deleteObjects([
+					$result = $connection->deleteObjects([
 						'Bucket' => $this->bucket,
 						'Delete' => [
 							'Quiet' => true,
@@ -285,6 +285,15 @@ class AmazonS3 extends Common {
 						]
 					]);
 					$this->testTimeout();
+					// a per-key failure does not throw, it is only reported in the result
+					if (!empty($result['Errors'])) {
+						foreach ($result['Errors'] as $error) {
+							$this->logger->error('Failed to delete ' . $error['Key'] . ' from bucket ' . $this->bucket . ': ' . ($error['Code'] ?? '') . ' ' . ($error['Message'] ?? ''), [
+								'app' => 'files_external',
+							]);
+						}
+						return false;
+					}
 				}
 				// we reached the end when the list is no longer truncated
 			} while ($objects['IsTruncated']);
