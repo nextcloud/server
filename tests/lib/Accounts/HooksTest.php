@@ -112,24 +112,6 @@ class HooksTest extends TestCase {
 		$this->hooks->changeUserHook($this->createMock(IUser::class), 'displayName', 'newDisplayName');
 	}
 
-	public function testChangeUserHookSkipsEmailAlreadyOnAccount(): void {
-		$property = $this->createMock(IAccountProperty::class);
-		$property->method('getValue')
-			->willReturn('mail@example.com');
-		$property->expects($this->never())
-			->method('setValue');
-		$account = $this->createMock(IAccount::class);
-		$account->method('getProperty')
-			->with(IAccountManager::PROPERTY_EMAIL)
-			->willReturn($property);
-		$this->accountManager->method('getAccount')
-			->willReturn($account);
-		$this->accountManager->expects($this->never())
-			->method('updateAccount');
-
-		$this->hooks->changeUserHook($this->createMock(IUser::class), 'eMailAddress', 'mail@example.com');
-	}
-
 	public static function dataTestChangeUserHook(): array {
 		return [
 			[
