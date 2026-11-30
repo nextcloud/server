@@ -12,6 +12,7 @@ namespace OC\DB;
 use Doctrine\Common\EventManager;
 use Doctrine\DBAL\Cache\QueryCacheProfile;
 use Doctrine\DBAL\Configuration;
+use Doctrine\DBAL\ConnectionException;
 use Doctrine\DBAL\Connections\PrimaryReadReplicaConnection;
 use Doctrine\DBAL\Driver;
 use Doctrine\DBAL\Driver\ServerInfoAwareConnection;
@@ -75,6 +76,8 @@ class Connection extends PrimaryReadReplicaConnection {
 
 	protected bool $logDbException = false;
 	private ?array $transactionBacktrace = null;
+	/** Whether a failed commit or a lost connection has ended the last transaction */
+	private bool $transactionEnded = false;
 
 	protected bool $logRequestId;
 	protected string $requestId;
@@ -850,12 +853,32 @@ class Connection extends PrimaryReadReplicaConnection {
 			$this->transactionBacktrace = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS);
 			$this->transactionActiveSince = microtime(true);
 		}
-		return parent::beginTransaction();
+		$result = parent::beginTransaction();
+		$this->transactionEnded = false;
+		return $result;
 	}
 
 	#[\Override]
 	public function commit() {
-		$result = parent::commit();
+		$outermost = $this->getTransactionNestingLevel() === 1;
+		try {
+			if ($this->isRollbackOnly()) {
+				// Like any other failed commit, a refused one ends the transaction
+				try {
+					$this->rollBack();
+				} catch (\Exception $e) {
+					$this->logger->warning('Could not roll back the transaction.', ['exception' => $e]);
+				}
+				throw ConnectionException::commitFailedRollbackOnly();
+			}
+			$result = parent::commit();
+		} catch (\Throwable $e) {
+			// A failed commit of the outermost transaction always ends it
+			if ($outermost) {
+				$this->transactionEnded = true;
+			}
+			throw $e;
+		}
 		if ($this->getTransactionNestingLevel() === 0) {
 			$timeTook = microtime(true) - $this->transactionActiveSince;
 			$this->transactionBacktrace = null;
@@ -882,6 +905,9 @@ class Connection extends PrimaryReadReplicaConnection {
 
 	#[\Override]
 	public function rollBack() {
+		if ($this->transactionEnded) {
+			return true;
+		}
 		$result = parent::rollBack();
 		if ($this->getTransactionNestingLevel() === 0) {
 			$timeTook = microtime(true) - $this->transactionActiveSince;
@@ -905,6 +931,14 @@ class Connection extends PrimaryReadReplicaConnection {
 			}
 		}
 		return $result;
+	}
+
+	#[\Override]
+	public function close() {
+		if ($this->isTransactionActive()) {
+			$this->transactionEnded = true;
+		}
+		parent::close();
 	}
 
 	private function reconnectIfNeeded(): void {
