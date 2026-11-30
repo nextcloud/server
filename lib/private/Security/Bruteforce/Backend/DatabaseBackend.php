@@ -10,12 +10,14 @@ declare(strict_types=1);
 namespace OC\Security\Bruteforce\Backend;
 
 use OCP\IDBConnection;
+use Psr\Log\LoggerInterface;
 
 class DatabaseBackend implements IBackend {
 	private const string TABLE_NAME = 'bruteforce_attempts';
 
 	public function __construct(
 		private IDBConnection $db,
+		private readonly LoggerInterface $logger,
 	) {
 	}
 
@@ -109,7 +111,8 @@ class DatabaseBackend implements IBackend {
 	protected function trimMetaData(array $metadata): string {
 		try {
 			$data = json_encode($metadata, JSON_THROW_ON_ERROR);
-		} catch (\JsonException) {
+		} catch (\JsonException $e) {
+			$this->logger->info('Invalid metadata passed to bruteforce backend', ['exception' => $e]);
 			$data = 'INVALID';
 		}
 
