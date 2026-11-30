@@ -151,7 +151,8 @@ interface IProvider {
 	 * @param OCPIToken $token
 	 * @param string $oldTokenId
 	 * @param string $newTokenId
-	 * @return OCPIToken
+	 * @return OCPIToken the rotated token as it is stored, not necessarily the given instance
+	 * @throws InvalidTokenException when the token does not exist (anymore)
 	 * @throws \RuntimeException when OpenSSL reports a problem
 	 */
 	public function rotate(OCPIToken $token, string $oldTokenId, string $newTokenId): OCPIToken;
