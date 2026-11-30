@@ -838,4 +838,47 @@ class GeneratorTest extends TestCase {
 		$this->expectExceptionMessage('Unable to save a preview because it already exists');
 		$this->generator->savePreview($entry, $this->getMockImage(256, 256, 'preview data'));
 	}
+
+	public function testOldVersionMaxPreviewIsNotReused(): void {
+		$file = $this->getFile(42, 'myMimeType', true);
+
+		$oldPreview = new Preview();
+		$oldPreview->setWidth(2048);
+		$oldPreview->setHeight(2048);
+		$oldPreview->setMax(true);
+		$oldPreview->setSize(1000);
+		$oldPreview->setVersion('old-version');
+		$oldPreview->setMimeType('image/png');
+
+		$mapper = $this->getAutoMock(PreviewMapper::class);
+		$mapper->method('getAvailablePreviews')
+			->with([42])
+			->willReturn([42 => [$oldPreview]]);
+		$mapper->expects($this->once())
+			->method('insert')
+			->willReturnCallback(function (Preview $preview): Preview {
+				$this->assertSame('abc', $preview->getVersion());
+				$this->assertTrue($preview->isMax());
+				return $preview;
+			});
+
+		$provider = $this->createMock(IProviderV2::class);
+		$provider->method('isAvailable')->with($file)->willReturn(true);
+		$this->getAutoMock(IPreview::class)->method('getProviders')
+			->willReturn(['/myMimeType/' => ['provider']]);
+		$this->getAutoMock(GeneratorHelper::class)->method('getProvider')
+			->with('provider')->willReturn($provider);
+		$this->getAutoMock(GeneratorHelper::class)->expects($this->once())
+			->method('getThumbnail')
+			->willReturn($this->getMockImage(2048, 2048, 'new preview'));
+		$this->getAutoMock(StorageFactory::class)->expects($this->once())
+			->method('writePreview')->willReturn(11);
+		$this->getAutoMock(IConfig::class)->method('getSystemValueInt')
+			->willReturnCallback(fn (string $key, int $default): int => $default);
+
+		$result = $this->generator->getPreview($file);
+
+		$this->assertSame('abc-2048-2048-max.png', $result->getName());
+		$this->assertSame(11, $result->getSize());
+	}
 }
