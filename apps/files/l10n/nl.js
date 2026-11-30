@@ -83,7 +83,7 @@ OC.L10N.register(
     "Checksum" : "Controlesom",
     "Share status" : "Deelstatus",
     "Shared with" : "Gedeeld met",
-    "Tags" : "Tags",
+    "Tags" : "Labels",
     "Content" : "Inhoud",
     "in %s" : "in %s",
     "Transferred from %1$s on %2$s" : "Overgezet van %1$s naar %2$s",

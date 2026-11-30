@@ -364,7 +364,7 @@ OC.L10N.register(
     "No contacts found" : "Geen contacten gevonden",
     "Contacts list" : "Contacten lijst",
     "Show all contacts" : "Toon alle contactpersonen",
-    "Install the Contacts app" : "Installeer de Contacts app",
+    "Install the Contacts app" : "Installeer de app Contactpersonen",
     "Forgot password?" : "Wachtwoord vergeten?",
     "Back to login form" : "Terug naar aanmelden",
     "Login form is disabled." : "Inlogscherm uitgeschakeld",
@@ -611,6 +611,6 @@ OC.L10N.register(
     "Group list is empty" : "Groepenlijst is leeg",
     "Unable to retrieve the group list" : "Kan groepenoverzicht niet ophalen",
     "Close \"{dialogTitle}\" dialog" : "Sluit \"{dialogTitle}\" dialoog",
-    "Search apps, files, tags, messages …" : "Zoek apps, bestanden, tags, berichten …"
+    "Search apps, files, tags, messages …" : "Zoek apps, bestanden, labels, berichten …"
 },
 "nplurals=2; plural=(n != 1);");
