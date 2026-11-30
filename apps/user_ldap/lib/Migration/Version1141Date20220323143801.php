@@ -56,8 +56,8 @@ class Version1141Date20220323143801 extends SimpleMigrationStep {
 		$page = 0;
 		do {
 			$subset = array_slice($dns, $page * $pageSize, $pageSize);
+			$this->dbc->beginTransaction();
 			try {
-				$this->dbc->beginTransaction();
 				foreach ($subset as $dn) {
 					$shortenedDN = mb_substr($dn, 0, 4000);
 					$qb->setParameter('shortenedDn', $shortenedDN);

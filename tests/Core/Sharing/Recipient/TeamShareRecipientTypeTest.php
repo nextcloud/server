@@ -17,6 +17,7 @@ use OC\Core\Sharing\Recipient\TeamShareRecipientType;
 use OC\Sharing\SharingManager;
 use OC\User\LazyUser;
 use OCA\Circles\CirclesManager;
+use OCA\Circles\Events\DestroyingCircleEvent;
 use OCA\Circles\Exceptions\CircleNotFoundException;
 use OCA\Circles\Service\CircleService;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -192,5 +193,19 @@ final class TeamShareRecipientTypeTest extends TestCase {
 		$this->manager->deleteShare($accessContext, $share);
 		$this->dbConnection->commit();
 		$registry->clear();
+	}
+
+	public function testHandleBeginTransactionFails(): void {
+		$exception = new \RuntimeException('The transaction could not be started');
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('beginTransaction')
+			->willThrowException($exception);
+		$connection->expects($this->never())
+			->method('rollBack');
+
+		$recipientType = new TeamShareRecipientType(Server::get(IEventDispatcher::class), $connection, $this->manager);
+
+		$this->expectExceptionObject($exception);
+		$recipientType->handle($this->createMock(DestroyingCircleEvent::class));
 	}
 }
