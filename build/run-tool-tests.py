@@ -80,7 +80,7 @@ def main(argv=None):
     for path in uncovered:
         print(f"::notice file={path}::No dedicated test is registered for this tool.", flush=True)
     if "Makefile" in files:
-        print("::notice file=Makefile::Dedicated tests cover distribution-support only.", flush=True)
+        print("::notice file=Makefile::Dedicated tests cover distribution-support and distribution-skeleton only.", flush=True)
     for test in tests:
         print(f"Running {test}", flush=True)
         if test == POLICY_TEST:

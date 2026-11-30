@@ -6,6 +6,7 @@
 import hashlib
 import importlib.util
 import io
+import itertools
 from pathlib import Path
 import shlex
 import subprocess
@@ -77,6 +78,103 @@ class SupportTest(unittest.TestCase):
             checksum.write_text("")
             with self.assertRaisesRegex(ValueError, "Invalid"):
                 PACK.repack(source, checksum, output)
+
+    def test_skeleton_repack(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "server.tar.bz2"
+            with tarfile.open(source, "w:bz2") as archive:
+                for name, data in (
+                    ("nextcloud/core/skeleton/welcome.txt", b"welcome"),
+                    ("nextcloud/core/skeleton/Templates/example.txt", b"template"),
+                    ("nextcloud/core/skeleton-other/not-included", b"other"),
+                    ("nextcloud/apps/support/appinfo/info.xml", b"support"),
+                ):
+                    member = tarfile.TarInfo(name)
+                    member.size = len(data)
+                    archive.addfile(member, io.BytesIO(data))
+            checksum = root / "checksum"
+            checksum.write_text(hashlib.sha256(source.read_bytes()).hexdigest())
+            output = root / "dist/skeleton-nextcloud-35.0.2.tar.xz"
+            PACK.repack(source, checksum, output, "skeleton")
+            with tarfile.open(output, "r:xz") as archive:
+                self.assertTrue(all(name == "nextcloud/core/skeleton"
+                                    or name.startswith("nextcloud/core/skeleton/")
+                                    for name in archive.getnames()))
+                archive.extractall(root / "install", filter="data")
+            self.assertEqual((root / "install/nextcloud/core/skeleton/welcome.txt").read_bytes(),
+                             b"welcome")
+            self.assertEqual(
+                (root / "install/nextcloud/core/skeleton/Templates/example.txt").read_bytes(),
+                b"template",
+            )
+            self.assertEqual(output.with_name(output.name + ".sha256").read_text(),
+                             f"{hashlib.sha256(output.read_bytes()).hexdigest()}  {output.name}\n")
+            checksum.write_text("0" * 64)
+            with self.assertRaisesRegex(ValueError, "mismatch"):
+                PACK.repack(source, checksum, output, "skeleton")
+
+    def test_skeleton_missing_and_unsafe_members(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for unsafe in (False, True):
+                source = root / "server.tar"
+                with tarfile.open(source, "w") as archive:
+                    if unsafe:
+                        archive.addfile(tarfile.TarInfo("nextcloud/core/skeleton/welcome.txt"))
+                        link = tarfile.TarInfo("nextcloud/core/skeleton/outside")
+                        link.type = tarfile.SYMTYPE
+                        link.linkname = "/etc"
+                        archive.addfile(link)
+                checksum = root / "checksum"
+                checksum.write_text(hashlib.sha256(source.read_bytes()).hexdigest())
+                with self.assertRaises((ValueError, tarfile.FilterError)):
+                    PACK.repack(source, checksum, root / "skeleton.tar.xz", "skeleton")
+                self.assertFalse((root / "skeleton.tar.xz").exists())
+
+    def test_empty_skeleton_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "server.tar"
+            with tarfile.open(source, "w") as archive:
+                member = tarfile.TarInfo("nextcloud/core/skeleton")
+                member.type = tarfile.DIRTYPE
+                archive.addfile(member)
+            checksum = root / "checksum"
+            checksum.write_text(hashlib.sha256(source.read_bytes()).hexdigest())
+            output = root / "skeleton.tar.xz"
+            PACK.repack(source, checksum, output, "skeleton")
+            with tarfile.open(output, "r:xz") as archive:
+                self.assertEqual(archive.getnames(), ["nextcloud/core/skeleton"])
+                self.assertTrue(archive.getmember("nextcloud/core/skeleton").isdir())
+
+    def test_skeleton_main_uses_selected_release_and_cache(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "version.php").write_text("<?php $OC_Version = [35, 0, 3, 0];")
+            cache = root / "cache"
+            cache.mkdir()
+            source = cache / "nextcloud-35.0.2.tar.bz2"
+            with tarfile.open(source, "w:bz2") as archive:
+                archive.addfile(tarfile.TarInfo("nextcloud/core/skeleton/welcome.txt"))
+            urls = []
+
+            def download(url, destination):
+                urls.append(url)
+                if url == PACK.RELEASES_URL:
+                    destination.write_text("nextcloud-35.0.2.tar.bz2")
+                elif url.endswith(".sha256"):
+                    destination.write_text(hashlib.sha256(source.read_bytes()).hexdigest())
+                else:
+                    self.fail("A valid cached archive should not be downloaded")
+
+            argv = ["pack-support-app.py", str(root), str(root / "dist"),
+                    "--component", "skeleton", "--use-cache", str(cache)]
+            with patch.object(PACK, "download", download), patch("sys.argv", argv):
+                PACK.main()
+            self.assertEqual(urls, [PACK.RELEASES_URL,
+                                    PACK.RELEASES_URL + source.name + ".sha256"])
+            self.assertTrue((root / "dist/skeleton-nextcloud-35.0.2.tar.xz").is_file())
 
     def test_main_downloads_selected_release(self):
         for state in ("disabled", "missing", "valid", "mismatched"):
@@ -163,17 +261,21 @@ class SupportTest(unittest.TestCase):
                     self.assertFalse((root / "dist").exists())
 
     def test_make_cache_option(self):
-        for cache in (None, "", "cache folder"):
-            with self.subTest(cache=cache):
+        for target, cache in itertools.product(
+            ("distribution-support", "distribution-skeleton"), (None, "", "cache folder")
+        ):
+            with self.subTest(target=target, cache=cache):
                 variables = ["WORKDIR=work folder", "DISTDIR=dist"]
                 if cache is not None:
                     variables.append(f"SUPPORT_CACHE={cache}")
                 command = subprocess.check_output(
-                    ["make", "--no-print-directory", "-n", "distribution-support",
+                    ["make", "--no-print-directory", "-n", target,
                      *variables],
                     cwd=Path(__file__).resolve().parents[2], text=True,
                 )
                 args = shlex.split(command)
+                if target == "distribution-skeleton":
+                    self.assertIn("--component skeleton", command)
                 if cache is None:
                     self.assertEqual(args[-2:], ["--use-cache", "work folder"])
                 elif cache:

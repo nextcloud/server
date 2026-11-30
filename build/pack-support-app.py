@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-"""Repack the support app from an official Nextcloud server distribution."""
+"""Repack the support app or skeleton from an official Nextcloud server distribution."""
 
 import argparse
 import hashlib
@@ -51,29 +51,39 @@ def checksum_matches(source, checksum):
     return actual == expected.lower()
 
 
-def repack(source, checksum, output):
-    """Verify the download and extract only the support app using safe tar filters."""
+def repack(source, checksum, output, component="support"):
+    """Verify the download and extract the selected component using safe tar filters."""
     if not checksum_matches(source, checksum):
         raise ValueError("Upstream distribution SHA256 checksum mismatch")
 
-    with tempfile.TemporaryDirectory(prefix="nextcloud-support-") as directory:
+    component_path = {
+        "support": "nextcloud/apps/support",
+        "skeleton": "nextcloud/core/skeleton",
+    }[component]
+    with tempfile.TemporaryDirectory(prefix=f"nextcloud-{component}-") as directory:
         root = Path(directory)
         with tarfile.open(source, "r:*") as archive:
             members = [
                 member for member in archive.getmembers()
-                if member.name == "nextcloud/apps/support"
-                or member.name.startswith("nextcloud/apps/support/")
+                if member.name == component_path
+                or member.name.startswith(component_path + "/")
             ]
-            if not any(member.name == "nextcloud/apps/support/appinfo/info.xml"
-                       and member.isfile() for member in members):
+            if component == "support" and not any(
+                member.name == component_path + "/appinfo/info.xml" and member.isfile()
+                for member in members
+            ):
                 raise ValueError("Official distribution contains no support appinfo/info.xml")
+            if component == "skeleton" and not any(
+                (member.name == component_path and member.isdir())
+                or (member.name.startswith(component_path + "/") and member.isfile())
+                for member in members
+            ):
+                raise ValueError("Official distribution contains no skeleton directory")
             archive.extractall(root, members=members, filter="data")
-        support = root / "nextcloud/apps/support"
-        # Keep upstream sources, license files and metadata verbatim.
-        with tarfile.open(root / "support.tar.xz", "w:xz") as archive:
-            archive.add(support, arcname="nextcloud/apps/support")
+        with tarfile.open(root / f"{component}.tar.xz", "w:xz") as archive:
+            archive.add(root / component_path, arcname=component_path)
         output.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(root / "support.tar.xz"), output)
+        shutil.move(str(root / f"{component}.tar.xz"), output)
     with output.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     output.with_name(output.name + ".sha256").write_text(f"{digest}  {output.name}\n")
@@ -84,13 +94,17 @@ def main():
         description=(
             __doc__ + " Uses the exact stable version from version.php or the newest "
             "older patch in the same major/minor series; prereleases are not selected. "
-            "Writes support-nextcloud-VERSION.tar.xz (paths nextcloud/apps/support/) and its "
-            "SHA256 checksum, preserving the upstream app's licenses and metadata."
+            "Writes COMPONENT-nextcloud-VERSION.tar.xz and its SHA256 checksum, "
+            "with paths under nextcloud/apps/support/ or nextcloud/core/skeleton/."
         ),
         epilog="Requires PHP and Python 3.12+. No app build or Nextcloud installation is needed.",
     )
     parser.add_argument("checkout", nargs="?", type=Path, default=Path("."))
     parser.add_argument("output_dir", nargs="?", type=Path, default=Path("."))
+    parser.add_argument(
+        "--component", choices=("support", "skeleton"), default="support",
+        help="Component to package (default: support).",
+    )
     parser.add_argument(
         "--use-cache", type=Path, metavar="FOLDER",
         help=(
@@ -136,8 +150,8 @@ def main():
                         pending.replace(source)
             else:
                 download(RELEASES_URL + name, source)
-            output = args.output_dir.resolve() / f"support-nextcloud-{release}.tar.xz"
-            repack(source, work / "checksum", output)
+            output = args.output_dir.resolve() / f"{args.component}-nextcloud-{release}.tar.xz"
+            repack(source, work / "checksum", output, args.component)
             print(f"Created {output}")
     except (OSError, ValueError, tarfile.TarError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"ERROR: {error}\n")

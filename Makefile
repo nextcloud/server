@@ -101,6 +101,11 @@ distribution-distdir:
 distribution-support: distribution-distdir
 	python3 "$(TOOLDIR)/pack-support-app.py" "$(SRCDIR)" "$(DISTDIR)" $(if $(SUPPORT_CACHE),--use-cache "$(SUPPORT_CACHE)")
 
+.PHONY: distribution-skeleton
+distribution-skeleton: distribution-distdir
+# Reuse SUPPORT_CACHE for the checksum-verified official server archive.
+	python3 "$(TOOLDIR)/pack-support-app.py" "$(SRCDIR)" "$(DISTDIR)" --component skeleton $(if $(SUPPORT_CACHE),--use-cache "$(SUPPORT_CACHE)")
+
 .PHONY: distribution-core
 distribution-core: distribution-distdir
 # server package
