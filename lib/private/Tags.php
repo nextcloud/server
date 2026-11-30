@@ -406,10 +406,12 @@ class Tags implements ITags {
 				try {
 					$qb->executeStatement();
 				} catch (Exception $e) {
-					$this->logger->error($e->getMessage(), [
-						'exception' => $e,
-						'app' => 'core',
-					]);
+					if ($e->getReason() !== Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
+						$this->logger->error($e->getMessage(), [
+							'exception' => $e,
+							'app' => 'core',
+						]);
+					}
 				}
 			}
 		}
@@ -514,10 +516,12 @@ class Tags implements ITags {
 		try {
 			$qb->executeStatement();
 		} catch (\Exception $e) {
-			\OCP\Server::get(LoggerInterface::class)->error($e->getMessage(), [
-				'app' => 'core',
-				'exception' => $e,
-			]);
+			if (!$e instanceof Exception || $e->getReason() !== Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
+				\OCP\Server::get(LoggerInterface::class)->error($e->getMessage(), [
+					'app' => 'core',
+					'exception' => $e,
+				]);
+			}
 			return false;
 		}
 		if ($tag === ITags::TAG_FAVORITE) {

@@ -182,7 +182,7 @@ class TagsPlugin extends \Sabre\DAV\ServerPlugin {
 		$tagger = $this->getTagger();
 		$currentTags = $this->getTags($fileId);
 
-		$newTags = array_diff($tags, $currentTags);
+		$newTags = array_unique(array_diff($tags, $currentTags));
 		foreach ($newTags as $tag) {
 			if ($tag === self::TAG_FAVORITE) {
 				continue;
