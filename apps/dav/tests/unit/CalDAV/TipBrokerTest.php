@@ -11,6 +11,7 @@ namespace OCA\DAV\Tests\unit\CalDAV;
 use OCA\DAV\CalDAV\TipBroker;
 use Sabre\VObject;
 use Sabre\VObject\Component\VCalendar;
+use Sabre\VObject\Component\VEvent;
 use Sabre\VObject\ITip\Message;
 use Test\TestCase;
 
@@ -609,6 +610,189 @@ class TipBrokerTest extends TestCase {
 		$this->assertEquals($mutatedCalendar->VEVENT->ATTENDEE->getValue(), $messages[0]->recipient);
 		// verify SCHEDULE-FORCE-SEND is removed from the message (sanitized)
 		$this->assertFalse(isset($messages[0]->message->VEVENT->ATTENDEE['SCHEDULE-FORCE-SEND']));
+	}
+
+	/**
+	 * Tests an attendee changing their participation status on a singleton event
+	 */
+	public function testParseEventForOrganizerModifiedPartstatIsNotSignificant(): void {
+		$originalCalendar = clone $this->vCalendar1a;
+		$originalEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$originalCalendar]);
+		$mutatedCalendar = clone $this->vCalendar1a;
+		$mutatedCalendar->VEVENT->ATTENDEE['PARTSTAT'] = 'ACCEPTED';
+		$mutatedEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$mutatedCalendar]);
+		// test iTip generation
+		$messages = $this->invokePrivate($this->broker, 'parseEventForOrganizer', [$mutatedCalendar, $mutatedEventInfo, $originalEventInfo]);
+		$this->assertCount(1, $messages);
+		$this->assertEquals('REQUEST', $messages[0]->method);
+		$this->assertFalse($messages[0]->significantChange);
+	}
+
+	/**
+	 * Tests processing a reply to a single occurrence, which stores the participation status in a new instance
+	 */
+	public function testParseEventForOrganizerReplyToOccurrenceIsNotSignificant(): void {
+		$originalCalendar = $this->createRecurringCalendarWithTwoAttendees();
+		$originalEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$originalCalendar]);
+		$mutatedCalendar = $this->invokePrivate($this->broker, 'processMessageReply', [$this->createDeclineReply('20240715T080000'), clone $originalCalendar]);
+		$mutatedEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$mutatedCalendar]);
+		// test iTip generation
+		$messages = $this->invokePrivate($this->broker, 'parseEventForOrganizer', [$mutatedCalendar, $mutatedEventInfo, $originalEventInfo]);
+		$this->assertCount(2, $mutatedCalendar->VEVENT);
+		$this->assertCount(2, $messages);
+		$this->assertEquals('mailto:attendee1@example.org', $messages[0]->recipient);
+		$this->assertFalse($messages[0]->significantChange);
+		$this->assertCount(2, $messages[0]->message->VEVENT);
+		$this->assertEquals('mailto:attendee2@example.org', $messages[1]->recipient);
+		$this->assertFalse($messages[1]->significantChange);
+	}
+
+	/**
+	 * Tests processing a reply to the first occurrence, where the recurrence id equals the master start
+	 */
+	public function testParseEventForOrganizerReplyToFirstOccurrenceIsNotSignificant(): void {
+		$originalCalendar = $this->createRecurringCalendarWithTwoAttendees();
+		$originalEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$originalCalendar]);
+		$mutatedCalendar = $this->invokePrivate($this->broker, 'processMessageReply', [$this->createDeclineReply('20240701T080000'), clone $originalCalendar]);
+		$mutatedEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$mutatedCalendar]);
+		// test iTip generation
+		$messages = $this->invokePrivate($this->broker, 'parseEventForOrganizer', [$mutatedCalendar, $mutatedEventInfo, $originalEventInfo]);
+		$this->assertCount(2, $mutatedCalendar->VEVENT);
+		$this->assertCount(2, $messages);
+		$this->assertFalse($messages[0]->significantChange);
+		$this->assertFalse($messages[1]->significantChange);
+	}
+
+	/**
+	 * Tests a new instance that moves a single occurrence
+	 */
+	public function testParseEventForOrganizerCreatedInstanceMovedIsSignificant(): void {
+		$originalCalendar = $this->createRecurringCalendarWithTwoAttendees();
+		$originalEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$originalCalendar]);
+		$mutatedCalendar = clone $originalCalendar;
+		$mutatedInstance = $this->createInstance($mutatedCalendar, '20240715T080000');
+		$mutatedInstance->ATTENDEE[1]['PARTSTAT'] = 'DECLINED';
+		$mutatedInstance->DTSTART->setValue('20240715T100000');
+		$mutatedInstance->DTEND->setValue('20240715T110000');
+		$mutatedEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$mutatedCalendar]);
+		// test iTip generation
+		$messages = $this->invokePrivate($this->broker, 'parseEventForOrganizer', [$mutatedCalendar, $mutatedEventInfo, $originalEventInfo]);
+		$this->assertCount(2, $messages);
+		$this->assertTrue($messages[0]->significantChange);
+		$this->assertTrue($messages[1]->significantChange);
+	}
+
+	/**
+	 * Tests a new instance that changes the summary of a single occurrence
+	 */
+	public function testParseEventForOrganizerCreatedInstanceModifiedSummaryIsSignificant(): void {
+		$originalCalendar = $this->createRecurringCalendarWithTwoAttendees();
+		$originalEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$originalCalendar]);
+		$mutatedCalendar = clone $originalCalendar;
+		$mutatedInstance = $this->createInstance($mutatedCalendar, '20240715T080000');
+		$mutatedInstance->ATTENDEE[1]['PARTSTAT'] = 'DECLINED';
+		$mutatedInstance->SUMMARY->setValue('Test Event Modified');
+		$mutatedEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$mutatedCalendar]);
+		// test iTip generation
+		$messages = $this->invokePrivate($this->broker, 'parseEventForOrganizer', [$mutatedCalendar, $mutatedEventInfo, $originalEventInfo]);
+		$this->assertCount(2, $messages);
+		$this->assertTrue($messages[0]->significantChange);
+		$this->assertTrue($messages[1]->significantChange);
+	}
+
+	/**
+	 * Tests a new instance that adds an attendee to a single occurrence
+	 */
+	public function testParseEventForOrganizerCreatedInstanceAddAttendeeIsSignificant(): void {
+		$originalCalendar = $this->createRecurringCalendarWithTwoAttendees();
+		$originalEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$originalCalendar]);
+		$mutatedCalendar = clone $originalCalendar;
+		$mutatedInstance = $this->createInstance($mutatedCalendar, '20240715T080000');
+		$mutatedInstance->add('ATTENDEE', 'mailto:attendee3@example.org', ['CN' => 'Attendee Three', 'PARTSTAT' => 'NEEDS-ACTION']);
+		$mutatedEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$mutatedCalendar]);
+		// test iTip generation
+		$messages = $this->invokePrivate($this->broker, 'parseEventForOrganizer', [$mutatedCalendar, $mutatedEventInfo, $originalEventInfo]);
+		$this->assertCount(3, $messages);
+		$this->assertTrue($messages[0]->significantChange);
+		$this->assertTrue($messages[1]->significantChange);
+		$this->assertEquals('mailto:attendee3@example.org', $messages[2]->recipient);
+		$this->assertTrue($messages[2]->significantChange);
+	}
+
+	/**
+	 * Tests a new instance that removes an attendee from a single occurrence
+	 */
+	public function testParseEventForOrganizerCreatedInstanceRemoveAttendeeIsSignificant(): void {
+		$originalCalendar = $this->createRecurringCalendarWithTwoAttendees();
+		$originalEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$originalCalendar]);
+		$mutatedCalendar = clone $originalCalendar;
+		$mutatedInstance = $this->createInstance($mutatedCalendar, '20240715T080000');
+		$mutatedInstance->remove($mutatedInstance->ATTENDEE[1]);
+		$mutatedEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$mutatedCalendar]);
+		// test iTip generation
+		$messages = $this->invokePrivate($this->broker, 'parseEventForOrganizer', [$mutatedCalendar, $mutatedEventInfo, $originalEventInfo]);
+		$this->assertCount(2, $messages);
+		$this->assertTrue($messages[0]->significantChange);
+		$this->assertEquals('mailto:attendee2@example.org', $messages[1]->recipient);
+		$this->assertTrue($messages[1]->significantChange);
+	}
+
+	/**
+	 * Tests a new instance without attendees, which removes everyone from a single occurrence
+	 */
+	public function testParseEventForOrganizerCreatedInstanceWithoutAttendeesIsSignificant(): void {
+		$originalCalendar = $this->createRecurringCalendarWithTwoAttendees();
+		$originalEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$originalCalendar]);
+		$mutatedCalendar = clone $originalCalendar;
+		$mutatedInstance = $this->createInstance($mutatedCalendar, '20240715T080000');
+		$mutatedInstance->remove('ATTENDEE');
+		$mutatedEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$mutatedCalendar]);
+		// test iTip generation
+		$messages = $this->invokePrivate($this->broker, 'parseEventForOrganizer', [$mutatedCalendar, $mutatedEventInfo, $originalEventInfo]);
+		$this->assertCount(2, $messages);
+		$this->assertTrue($messages[0]->significantChange);
+		$this->assertTrue($messages[1]->significantChange);
+	}
+
+	private function createRecurringCalendarWithTwoAttendees(): VCalendar {
+		$calendar = clone $this->vCalendar2a;
+		$calendar->VEVENT->add('ATTENDEE', 'mailto:attendee2@example.org', [
+			'CN' => 'Attendee Two',
+			'CUTYPE' => 'INDIVIDUAL',
+			'PARTSTAT' => 'NEEDS-ACTION',
+			'ROLE' => 'REQ-PARTICIPANT',
+			'RSVP' => 'TRUE'
+		]);
+		return $calendar;
+	}
+
+	/**
+	 * Adds an unmodified instance of the master event for the given occurrence
+	 */
+	private function createInstance(VCalendar $calendar, string $recurrenceId): VEvent {
+		$instance = clone $calendar->VEVENT;
+		$instance->remove('RRULE');
+		$instance->add('RECURRENCE-ID', $recurrenceId, ['TZID' => 'America/Toronto']);
+		$instance->SEQUENCE->setValue(0);
+		$instance->DTSTART->setValue($recurrenceId);
+		$instance->DTEND->setValue(date('Ymd\THis', strtotime($recurrenceId) + 3600));
+		$calendar->add($instance);
+		return $instance;
+	}
+
+	private function createDeclineReply(string $recurrenceId): Message {
+		$reply = new Message();
+		$reply->uid = $this->vCalendar2a->VEVENT->UID->getValue();
+		$reply->component = 'VEVENT';
+		$reply->sender = 'mailto:attendee2@example.org';
+		$reply->senderName = 'Attendee Two';
+		$reply->sequence = 1;
+		$reply->message = new VCalendar();
+		$replyEvent = $reply->message->add('VEVENT', []);
+		$replyEvent->add('UID', $reply->uid);
+		$replyEvent->add('RECURRENCE-ID', $recurrenceId, ['TZID' => 'America/Toronto']);
+		$replyEvent->add('ATTENDEE', $reply->sender, ['PARTSTAT' => 'DECLINED']);
+		return $reply;
 	}
 
 	public function testProcessMessageReplyDisallowsInvitationForwarding(): void {
