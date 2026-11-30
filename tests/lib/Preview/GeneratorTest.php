@@ -682,6 +682,46 @@ class GeneratorTest extends TestCase {
 		$this->assertSame('64-64.png', $result->getName());
 	}
 
+	#[TestWith(['old-version', 'image/png'])]
+	#[TestWith(['abc', 'image/jpeg'])]
+	public function testResizeIgnoresIncompatibleCachedPreview(string $version, string $mimeType): void {
+		$file = $this->getFile(42, 'myMimeType', true);
+		$this->getAutoMock(IPreview::class)->method('isMimeSupported')->willReturn(true);
+
+		$maxPreview = new Preview();
+		$maxPreview->setWidth(2048);
+		$maxPreview->setHeight(2048);
+		$maxPreview->setMax(true);
+		$maxPreview->setSize(1000);
+		$maxPreview->setVersion('abc');
+		$maxPreview->setMimeType('image/png');
+
+		$incompatible = new Preview();
+		$incompatible->setWidth(256);
+		$incompatible->setHeight(256);
+		$incompatible->setMax(false);
+		$incompatible->setCropped(false);
+		$incompatible->setSize(1000);
+		$incompatible->setVersion($version);
+		$incompatible->setMimeType($mimeType);
+
+		$this->getAutoMock(PreviewMapper::class)->method('getAvailablePreviews')
+			->willReturn([42 => [$maxPreview, $incompatible]]);
+		$this->getAutoMock(GeneratorHelper::class)->method('getScaledImage')->willReturn(null);
+		$this->getAutoMock(GeneratorHelper::class)->expects($this->once())
+			->method('getImage')
+			->willReturnCallback(function (ISimpleFile $source): IImage {
+				$this->assertSame('abc-2048-2048-max.png', $source->getName());
+				return $this->getMockImage(2048, 2048);
+			});
+		$this->getAutoMock(PreviewMapper::class)->method('insert')
+			->willReturnCallback(fn (Preview $preview): Preview => $preview);
+		$this->getAutoMock(StorageFactory::class)->method('writePreview')->willReturn(1000);
+
+		$result = $this->generator->getPreview($file, 32, 32);
+		$this->assertSame('abc-64-64.png', $result->getName());
+	}
+
 	#[TestWith([32, true, false, '64-64.png'])]
 	#[TestWith([32, false, true, '64-64.png'])]
 	#[TestWith([512, false, true, '1024-1024.png'])]
