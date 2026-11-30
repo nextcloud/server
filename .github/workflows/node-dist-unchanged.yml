@@ -9,7 +9,7 @@ on:
 
 jobs:
   changed_files:
-    runs-on: ['ubuntu-latest', 'self-hosted']
+    runs-on: ubuntu-latest-low
     name: Check node dist files
     permissions:
       pull-requests: read
