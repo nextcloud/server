@@ -90,6 +90,39 @@ class PreviewManagerTest extends TestCase {
 		$this->assertFalse($this->previewManager->isMimeSupported('video/mp4'));
 	}
 
+	public function testGloballyDisabledPreviews(): void {
+		$config = $this->createMock(IConfig::class);
+		$config->expects($this->once())
+			->method('getSystemValueBool')
+			->with('enable_previews', true)
+			->willReturn(false);
+
+		$helper = $this->createMock(GeneratorHelper::class);
+		$helper->expects($this->never())->method('getProvider');
+
+		$manager = new PreviewManager(
+			$config,
+			$this->createMock(IRootFolder::class),
+			$this->createMock(IEventDispatcher::class),
+			$helper,
+			null,
+			$this->createMock(Coordinator::class),
+			$this->createMock(ContainerInterface::class),
+			$this->createMock(IBinaryFinder::class),
+			$this->createMock(IMagickSupport::class),
+		);
+
+		$file = $this->createMock(File::class);
+		$file->expects($this->never())->method('getMimeType');
+
+		$this->assertFalse($manager->isMimeSupported('image/png'));
+		$this->assertFalse($manager->isAvailable($file));
+		$this->assertSame([], $manager->getProviders());
+
+		$this->expectException(NotFoundException::class);
+		$manager->getPreview($file);
+	}
+
 	public function testMountCanDisablePreviews(): void {
 		$this->systemConfig = [
 			'enabledPreviewProviders' => [PNG::class],
