@@ -881,4 +881,31 @@ class GeneratorTest extends TestCase {
 		$this->assertSame('abc-2048-2048-max.png', $result->getName());
 		$this->assertSame(11, $result->getSize());
 	}
+
+	public function testSavePreviewPropagatesUnexpectedDatabaseFailure(): void {
+		$entry = new Preview();
+		$exception = new class('database error') extends \OCP\DB\Exception {
+			#[\Override]
+			public function getReason(): int {
+				return self::REASON_DRIVER;
+			}
+		};
+
+		$storage = $this->getAutoMock(StorageFactory::class);
+		$storage->expects($this->once())
+			->method('writePreview')->willReturn(12);
+		$storage->expects($this->never())
+			->method('deleteUnreferencedPreview');
+
+		$mapper = $this->getAutoMock(PreviewMapper::class);
+		$mapper->expects($this->once())
+			->method('insert')
+			->with($this->identicalTo($entry))
+			->willThrowException($exception);
+		$mapper->expects($this->never())
+			->method('getPreviewForSpecification');
+
+		$this->expectExceptionObject($exception);
+		$this->generator->savePreview($entry, $this->getMockImage(256, 256, 'preview data'));
+	}
 }
