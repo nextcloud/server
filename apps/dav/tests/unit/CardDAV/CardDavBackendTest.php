@@ -8,6 +8,7 @@
 namespace OCA\DAV\Tests\unit\CardDAV;
 
 use OC\KnownUser\KnownUserService;
+use OC\Search\Filter\DateTimeFilter;
 use OCA\DAV\CalDAV\Federation\FederationSharingService;
 use OCA\DAV\CalDAV\Proxy\ProxyMapper;
 use OCA\DAV\CardDAV\AddressBook;
@@ -946,6 +947,42 @@ class CardDavBackendTest extends TestCase {
 			'find "_" escaped' => ['_', ['CLOUD'], [], [['uri2', 'find without options']]],
 			'find not empty CLOUD' => ['%_%', ['CLOUD'], ['escape_like_param' => false], [['uri0', 'John Doe'], ['uri2', 'find without options']]],
 		];
+	}
+
+	public static function dataSearchPrincipalUriWithDateFilter(): array {
+		$since = new DateTimeFilter('1960-01-01');
+		$until = new DateTimeFilter('1980-12-31');
+
+		return [
+			'no date filter' => [
+				'options' => ['since' => null, 'until' => null],
+				'expectedUris' => ['birthday.vcf', 'no-birthday.vcf'],
+			],
+			'since' => [
+				'options' => ['since' => $since, 'until' => null],
+				'expectedUris' => ['birthday.vcf'],
+			],
+			'until' => [
+				'options' => ['since' => null, 'until' => $until],
+				'expectedUris' => ['birthday.vcf'],
+			],
+			'since and until' => [
+				'options' => ['since' => $since, 'until' => $until],
+				'expectedUris' => ['birthday.vcf'],
+			],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataSearchPrincipalUriWithDateFilter')]
+	public function testSearchPrincipalUriWithDateFilter(array $options, array $expectedUris): void {
+		$bookId = $this->backend->createAddressBook(self::UNIT_TEST_USER, 'Example', []);
+		$vCard = new VCard(['UID' => 'birthday', 'FN' => 'Test Birthday', 'BDAY' => '19700101']);
+		$this->backend->createCard($bookId, 'birthday.vcf', $vCard->serialize());
+		$this->backend->createCard($bookId, 'no-birthday.vcf', $this->vcardTest0);
+
+		$result = $this->backend->searchPrincipalUri(self::UNIT_TEST_USER, 'Test', ['FN'], $options);
+
+		$this->assertEqualsCanonicalizing($expectedUris, array_column($result, 'uri'));
 	}
 
 	public function testGetCardUri(): void {
