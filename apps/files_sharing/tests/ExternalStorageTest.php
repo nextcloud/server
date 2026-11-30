@@ -12,10 +12,12 @@ use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use OC\Federation\CloudId;
+use OC\Files\Mount\Manager as MountManager;
 use OC\ForbiddenException;
 use OCA\Files_Sharing\External\Manager as ExternalShareManager;
 use OCA\Files_Sharing\External\Storage;
 use OCP\Files\NotFoundException;
+use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
@@ -292,6 +294,112 @@ class ExternalStorageTest extends \Test\TestCase {
 			$this->assertSame('Could not check whether the remote server is a Nextcloud server', $e->getMessage());
 			$this->assertSame($localServerException, $e->getPrevious());
 		}
+	}
+
+	/**
+	 * @param list<string> $methods
+	 */
+	private function getAvailabilityStorage(ExternalShareManager $manager, IUser $recipient, array $methods): Storage&\PHPUnit\Framework\MockObject\MockObject {
+		$uri = 'https://remoteserver';
+		$discoveryService = $this->createMock(IOCMDiscoveryService::class);
+		$discoveryService->method('discover')
+			->willReturn($this->createMock(IOCMProvider::class));
+
+		return $this->getMockBuilder(Storage::class)
+			->setConstructorArgs([[
+				'cloudId' => new CloudId('testOwner@' . $uri, 'testOwner', $uri),
+				'remote' => $uri,
+				'owner' => 'testOwner',
+				'mountpoint' => '/recipient/files/remoteshare',
+				'token' => 'abcdef',
+				'password' => '',
+				'manager' => $manager,
+				'certificateManager' => Server::get(ICertificateManager::class),
+				'HttpClientService' => $this->createMock(IClientService::class),
+				'discoveryService' => $discoveryService,
+				'recipient' => $recipient,
+			]])
+			->onlyMethods($methods)
+			->getMock();
+	}
+
+	public function testTestDoesNotCheckAvailabilityWhenRootIsReachable(): void {
+		$storage = $this->getAvailabilityStorage(
+			$this->createMock(ExternalShareManager::class),
+			$this->createMock(IUser::class),
+			['stat', 'checkStorageAvailability'],
+		);
+		$storage->method('stat')->with('')->willReturn(['mtime' => 1]);
+		$storage->expects($this->never())->method('checkStorageAvailability');
+
+		$this->assertTrue($storage->test());
+	}
+
+	public static function unreachableRootProvider(): array {
+		return [
+			'404 on the root' => [null],
+			'401 on the root' => [new StorageInvalidException('401')],
+			'503 on the root' => [new StorageNotAvailableException('503')],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'unreachableRootProvider')]
+	public function testTestChecksAvailabilityWhenRootIsUnreachable(?\Exception $statException): void {
+		$storage = $this->getAvailabilityStorage(
+			$this->createMock(ExternalShareManager::class),
+			$this->createMock(IUser::class),
+			['stat', 'checkStorageAvailability'],
+		);
+		if ($statException === null) {
+			$storage->method('stat')->willReturn(false);
+		} else {
+			$storage->method('stat')->willThrowException($statException);
+		}
+		$storage->expects($this->once())->method('checkStorageAvailability');
+
+		// share still exists on the remote: keep it, but unavailable
+		$this->assertFalse($storage->test());
+	}
+
+	public static function removedShareProvider(): array {
+		return [
+			'share not found' => [new NotFoundException()],
+			'access denied' => [new ForbiddenException('denied', false)],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'removedShareProvider')]
+	public function testTestRemovesShareThatNoLongerExistsOnRemote(\Exception $shareInfoException): void {
+		$recipient = $this->createMock(IUser::class);
+		$mountManager = $this->createMock(MountManager::class);
+		$mountManager->expects($this->once())->method('removeMount')->with('/recipient/files/remoteshare');
+		$manager = $this->createMock(ExternalShareManager::class);
+		$manager->expects($this->once())
+			->method('removeShare')
+			->with($recipient, '/recipient/files/remoteshare')
+			->willReturn(true);
+		$manager->method('getMountManager')->willReturn($mountManager);
+
+		$storage = $this->getAvailabilityStorage($manager, $recipient, ['stat', 'getShareInfo', 'testRemote']);
+		$storage->method('stat')->willReturn(false);
+		$storage->method('getShareInfo')->willThrowException($shareInfoException);
+		$storage->method('testRemote')->willReturn(true);
+
+		$this->expectException(StorageInvalidException::class);
+		$storage->test();
+	}
+
+	public function testTestKeepsShareWhenRemoteIsNotNextcloud(): void {
+		$manager = $this->createMock(ExternalShareManager::class);
+		$manager->expects($this->never())->method('removeShare');
+
+		$storage = $this->getAvailabilityStorage($manager, $this->createMock(IUser::class), ['stat', 'getShareInfo', 'testRemote']);
+		$storage->method('stat')->willReturn(false);
+		$storage->method('getShareInfo')->willThrowException(new NotFoundException());
+		$storage->method('testRemote')->willReturn(false);
+
+		$this->expectException(StorageNotAvailableException::class);
+		$storage->test();
 	}
 }
 

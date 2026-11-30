@@ -308,17 +308,22 @@ class Storage extends DAV implements ISharedStorage, IDisableEncryptionStorage, 
 
 	#[\Override]
 	public function test(): bool {
+		// Do not rely on Common::test(): it swallows every exception, and a 404
+		// on the root does not throw at all. Either way the share would stay
+		// mounted and unavailable forever instead of being diagnosed.
 		try {
-			return parent::test();
-		} catch (StorageInvalidException $e) {
-			// check if it needs to be removed
-			$this->checkStorageAvailability();
-			throw $e;
-		} catch (StorageNotAvailableException $e) {
-			// check if it needs to be removed or just temp unavailable
-			$this->checkStorageAvailability();
-			throw $e;
+			if ($this->stat('')) {
+				return true;
+			}
+		} catch (\Exception $e) {
+			$this->logger->info('Federated share root is not reachable, checking the share on the remote', ['exception' => $e]);
 		}
+
+		// Throws, and removes the share if it no longer exists on the remote
+		$this->checkStorageAvailability();
+
+		// The share still exists on the remote, but its root is not reachable right now
+		return false;
 	}
 
 	/**
