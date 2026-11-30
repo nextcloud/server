@@ -26,6 +26,7 @@ use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Server;
+use OCP\User\Events\BeforeUserDeletedEvent;
 use PHPUnit\Framework\Attributes\Group;
 use Test\TestCase;
 
@@ -186,5 +187,19 @@ final class UserShareRecipientTypeTest extends TestCase {
 		$this->manager->deleteShare($accessContext, $share);
 		$this->dbConnection->commit();
 		$registry->clear();
+	}
+
+	public function testHandleBeginTransactionFails(): void {
+		$exception = new \RuntimeException('The transaction could not be started');
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('beginTransaction')
+			->willThrowException($exception);
+		$connection->expects($this->never())
+			->method('rollBack');
+
+		$recipientType = new UserShareRecipientType(Server::get(IEventDispatcher::class), $connection, Server::get(IUserManager::class), $this->manager);
+
+		$this->expectExceptionObject($exception);
+		$recipientType->handle(new BeforeUserDeletedEvent($this->user1));
 	}
 }

@@ -547,8 +547,8 @@ class Manager implements IManager {
 		$this->validateOperation($row['class'], $name, $checks, $operation, $scopeContext, $entity, $events);
 
 		$checkIds = [];
+		$this->connection->beginTransaction();
 		try {
-			$this->connection->beginTransaction();
 			foreach ($checks as $check) {
 				$checkIds[] = $this->addCheck($check['class'], $check['operator'], $check['value']);
 			}
@@ -586,8 +586,8 @@ class Manager implements IManager {
 		};
 		$row = $this->getOperation($id);
 		$query = $this->connection->getQueryBuilder();
+		$this->connection->beginTransaction();
 		try {
-			$this->connection->beginTransaction();
 			$result = (bool)$query->delete('flow_operations')
 				->where($query->expr()->eq('id', $query->createNamedParameter($id)))
 				->executeStatement();

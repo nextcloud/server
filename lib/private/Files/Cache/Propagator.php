@@ -118,10 +118,14 @@ class Propagator implements IPropagator {
 			}
 		}
 
+		$useTransaction = $this->connection->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE;
 		for ($i = 0; $i < self::MAX_RETRIES; $i++) {
+			if ($useTransaction) {
+				$this->connection->beginTransaction();
+			}
+
 			try {
-				if ($this->connection->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {
-					$this->connection->beginTransaction();
+				if ($useTransaction) {
 					// Lock all the rows first with a SELECT FOR UPDATE ordered by path_hash
 					$forUpdate = $this->connection->getQueryBuilder();
 					$forUpdate->select('fileid')
@@ -138,7 +142,7 @@ class Propagator implements IPropagator {
 				}
 				break;
 			} catch (DbalException $e) {
-				if ($this->connection->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {
+				if ($useTransaction) {
 					$this->connection->rollBack();
 				}
 				if (!$e->isRetryable()) {
@@ -199,9 +203,8 @@ class Propagator implements IPropagator {
 		// here on every batched row (matches the check in propagateChange())
 		$reliableEtag = $this->storage->instanceOfStorage(IReliableEtagStorage::class);
 
+		$this->connection->beginTransaction();
 		try {
-			$this->connection->beginTransaction();
-
 			$storageId = $this->storage->getCache()->getNumericStorageId();
 
 			if ($this->connection->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {

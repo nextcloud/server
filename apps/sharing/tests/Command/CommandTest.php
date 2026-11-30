@@ -44,6 +44,7 @@ use OCP\IUserManager;
 use OCP\L10N\IFactory;
 use OCP\Server;
 use Override;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Symfony\Component\Console\Input\Input;
@@ -454,5 +455,46 @@ final class CommandTest extends AbstractSharingManagerTests {
 		);
 		/** @var SharingShare[] */
 		return json_decode($stdout, true, 512, JSON_THROW_ON_ERROR);
+	}
+
+	/**
+	 * @return array<string, array{class: class-string<SharingBase>}>
+	 */
+	public static function dataBeginTransactionFails(): array {
+		return [
+			'SharingBase' => ['class' => CreateShare::class],
+			'DeleteShare' => ['class' => DeleteShare::class],
+			'GetShares' => ['class' => GetShares::class],
+		];
+	}
+
+	/**
+	 * @param class-string<SharingBase> $class
+	 */
+	#[DataProvider(methodName: 'dataBeginTransactionFails')]
+	public function testBeginTransactionFails(string $class): void {
+		$exception = new \RuntimeException('The transaction could not be started');
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('beginTransaction')
+			->willThrowException($exception);
+		$connection->expects($this->never())
+			->method('rollBack');
+
+		/** @psalm-suppress UnsafeInstantiation */
+		$command = new $class(
+			Server::get(ISharingManager::class),
+			$this->registry,
+			Server::get(IFactory::class),
+			Server::get(IURLGenerator::class),
+			Server::get(IUserManager::class),
+			$connection,
+		);
+		$input = $this->createMock(Input::class);
+		$input->method('getArgument')
+			->willReturn($this->owner->getUID());
+
+		$this->expectExceptionObject($exception);
+		/** @psalm-suppress InaccessibleMethod */
+		$command->execute($input, $this->createMock(ConsoleOutput::class));
 	}
 }

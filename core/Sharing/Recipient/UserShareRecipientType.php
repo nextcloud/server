@@ -108,8 +108,8 @@ final class UserShareRecipientType extends AShareRecipientTypeSearchCollaborator
 
 	#[\Override]
 	public function handle(Event $event): void {
+		$this->dbConnection->beginTransaction();
 		try {
-			$this->dbConnection->beginTransaction();
 			$this->manager->onRecipientDeleted(new ShareAccessContext(overrideChecks: true), new ShareRecipient(self::class, $event->getUser()->getUID(), null));
 			$this->dbConnection->commit();
 		} catch (Exception $exception) {

@@ -8,6 +8,8 @@
 
 namespace Test\Files\Cache;
 
+use Doctrine\DBAL\Exception as DoctrineException;
+use OC\DB\Exceptions\DbalException;
 use OC\Files\Cache\Cache;
 use OC\Files\Cache\CacheDependencies;
 use OC\Files\Cache\CacheEntry;
@@ -1082,5 +1084,33 @@ class CacheTest extends \Test\TestCase {
 		$this->assertEquals(null, $entry->getMetadataEtag());
 
 		$this->cache->remove('sub');
+	}
+
+	public function testMoveFromCacheBeginTransactionFails(): void {
+		$folderData = ['size' => 100, 'mtime' => 50, 'mimetype' => ICacheEntry::DIRECTORY_MIMETYPE];
+		$this->cache2->put('folder', $folderData);
+
+		$exception = DbalException::wrap(new DoctrineException('The transaction could not be started'));
+		$realConnection = Server::get(IDBConnection::class);
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('getQueryBuilder')
+			->willReturnCallback($realConnection->getQueryBuilder(...));
+		$connection->method('beginTransaction')
+			->willThrowException($exception);
+		$connection->expects($this->never())
+			->method('rollBack');
+		$cache = new Cache($this->storage, new CacheDependencies(
+			Server::get(IMimeTypeLoader::class),
+			$connection,
+			Server::get(IEventDispatcher::class),
+			Server::get(QuerySearchHelper::class),
+			Server::get(SystemConfig::class),
+			Server::get(LoggerInterface::class),
+			Server::get(IFilesMetadataManager::class),
+			Server::get(DisplayNameCache::class),
+		));
+
+		$this->expectExceptionObject($exception);
+		$cache->moveFromCache($this->cache2, 'folder', 'targetfolder');
 	}
 }
