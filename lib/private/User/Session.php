@@ -244,7 +244,7 @@ class Session implements IUserSession, Emitter {
 			$token = $appPassword;
 		}
 
-		if (!$this->validateToken($token)) {
+		if (!$this->validateToken($token, checkOwner: true)) {
 			// Session was invalidated
 			$this->logout();
 		}
@@ -801,9 +801,10 @@ class Session implements IUserSession, Emitter {
 	 *
 	 * @param string $token
 	 * @param string $user login name
+	 * @param bool $checkOwner Whether the token must belong to the session user
 	 * @return boolean
 	 */
-	private function validateToken($token, $user = null) {
+	private function validateToken($token, $user = null, bool $checkOwner = false) {
 		try {
 			$dbToken = $this->tokenProvider->getToken($token);
 		} catch (InvalidTokenException $ex) {
@@ -816,6 +817,10 @@ class Session implements IUserSession, Emitter {
 		}
 
 		if (!is_null($user) && !$this->validateTokenLoginName($user, $dbToken)) {
+			return false;
+		}
+
+		if ($checkOwner && !$this->validateTokenOwner($dbToken)) {
 			return false;
 		}
 
@@ -833,6 +838,24 @@ class Session implements IUserSession, Emitter {
 		$this->tokenProvider->updateTokenActivity($dbToken);
 
 		return true;
+	}
+
+	/**
+	 * Check if the token that keeps the session alive belongs to the user of
+	 * the session, or to the user that impersonates them
+	 */
+	private function validateTokenOwner(IToken $dbToken): bool {
+		$tokenUid = $dbToken->getUID();
+		if ($tokenUid === $this->activeUser?->getUID() || $tokenUid === $this->getImpersonatingUserID()) {
+			return true;
+		}
+
+		$this->logger->warning('Session token belongs to a different user', [
+			'app' => 'core',
+			'user' => $this->activeUser?->getUID(),
+		]);
+
+		return false;
 	}
 
 	/**
