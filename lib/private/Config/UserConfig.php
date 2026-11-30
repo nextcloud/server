@@ -2223,7 +2223,8 @@ class UserConfig implements IUserConfig {
 		$update = $this->connection->getQueryBuilder();
 		$update->update('preferences')
 			->set('configvalue', $update->createFunction(
-				$update->getColumnName('configvalue') . ' + ' . $update->createNamedParameter($step, IQueryBuilder::PARAM_INT)
+				// configvalue is a text column: cast it, as PostgreSQL has no text + int
+				$update->expr()->castColumn('configvalue', IQueryBuilder::PARAM_INT) . ' + ' . $update->createNamedParameter($step, IQueryBuilder::PARAM_INT)
 			))
 			->where($update->expr()->eq('userid', $update->createNamedParameter($userId)))
 			->andWhere($update->expr()->eq('appid', $update->createNamedParameter($app)))
