@@ -34,9 +34,8 @@ final class DeleteShare extends SharingBase {
 		$this->applyActor($input);
 
 		try {
+			$this->dbConnection->beginTransaction();
 			try {
-				$this->dbConnection->beginTransaction();
-
 				$share = $this->manager->getShare($this->accessContext, $id);
 				$this->manager->deleteShare($this->accessContext, $share);
 				$this->dbConnection->commit();

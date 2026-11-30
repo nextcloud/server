@@ -305,11 +305,11 @@ class User implements IUser {
 		$accountManager->deleteUser($this);
 
 		$database = Server::get(IDBConnection::class);
+		// We need to create a transaction to make sure we are in a defined state
+		// because if all user values are removed also the flag is gone, but if an exception happens (e.g. database lost connection on the set operation)
+		// exactly here we are in an undefined state as the data is still present but the user does not exist on the system anymore.
+		$database->beginTransaction();
 		try {
-			// We need to create a transaction to make sure we are in a defined state
-			// because if all user values are removed also the flag is gone, but if an exception happens (e.g. database lost connection on the set operation)
-			// exactly here we are in an undefined state as the data is still present but the user does not exist on the system anymore.
-			$database->beginTransaction();
 			// Remove all user settings
 			$this->userConfig->deleteAllUserConfig($this->uid);
 			// But again set flag that this user is about to be deleted

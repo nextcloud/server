@@ -633,4 +633,28 @@ class CustomPropertiesBackendTest extends TestCase {
 		$this->assertInstanceOf(\Sabre\CalDAV\Xml\Property\ScheduleCalendarTransp::class, $decodeValue);
 		$this->assertEquals('opaque', $decodeValue->getValue());
 	}
+
+	public function testPropPatchBeginTransactionFails(): void {
+		$exception = new \RuntimeException('The transaction could not be started');
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('beginTransaction')
+			->willThrowException($exception);
+		$connection->expects($this->never())
+			->method('rollBack');
+		$connection->method('getQueryBuilder')
+			->willReturnCallback($this->dbConnection->getQueryBuilder(...));
+		$backend = new CustomPropertiesBackend(
+			$this->server,
+			$this->tree,
+			$connection,
+			$this->user,
+			$this->propertyMapper,
+			$this->defaultCalendarValidator,
+		);
+		$propPatch = new PropPatch(['{DAV:}displayname' => 'anything']);
+		$backend->propPatch('foo_bar_path_1337', $propPatch);
+
+		$this->expectExceptionObject($exception);
+		$propPatch->commit();
+	}
 }

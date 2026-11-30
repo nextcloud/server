@@ -13,6 +13,9 @@ namespace Test\Preview;
 use OC\Preview\Db\Preview;
 use OC\Preview\Db\PreviewMapper;
 use OC\Preview\PreviewService;
+use OC\Preview\Storage\StorageFactory;
+use OCP\DB\Exception;
+use OCP\IDBConnection;
 use OCP\Server;
 use PHPUnit\Framework\TestCase;
 
@@ -58,5 +61,18 @@ class PreviewServiceTest extends TestCase {
 		$files = iterator_to_array($this->previewService->getAvailableFileIds());
 		$this->assertCount(1, $files);
 		$this->assertCount(10, $files[0]['fileIds']);
+	}
+
+	public function testDeleteExpiredPreviewsBeginTransactionFails(): void {
+		$exception = new Exception('The transaction could not be started');
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('beginTransaction')
+			->willThrowException($exception);
+		$connection->expects($this->never())
+			->method('commit');
+		$previewService = new PreviewService(Server::get(StorageFactory::class), $this->previewMapper, $connection);
+
+		$this->expectExceptionObject($exception);
+		$previewService->deleteExpiredPreviews(1);
 	}
 }

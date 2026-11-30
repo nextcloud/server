@@ -142,9 +142,8 @@ class PreviewService {
 		$lastId = '0';
 		$startTime = time();
 		while (true) {
+			$this->connection->beginTransaction();
 			try {
-				$this->connection->beginTransaction();
-
 				$previews = $this->previewMapper->getPreviews($lastId, PreviewMapper::MAX_CHUNK_SIZE, $maxAgeDays);
 				$i = 0;
 				foreach ($previews as $preview) {

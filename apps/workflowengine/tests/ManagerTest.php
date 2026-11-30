@@ -13,6 +13,7 @@ use OCA\WorkflowEngine\Helper\ScopeContext;
 use OCA\WorkflowEngine\Manager;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Services\IAppConfig;
+use OCP\DB\Exception;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Events\Node\NodeCreatedEvent;
@@ -79,6 +80,8 @@ class TestUserOp extends TestAdminOp {
  */
 #[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class ManagerTest extends TestCase {
+	private const CHECK = ['class' => ICheck::class, 'operator' => 'is', 'value' => 'bar'];
+
 	protected Manager $manager;
 	protected IDBConnection $db;
 	protected LoggerInterface&MockObject $logger;
@@ -1015,5 +1018,51 @@ class ManagerTest extends TestCase {
 		} catch (\UnexpectedValueException $e) {
 			$this->assertSame('Operation OCP\WorkflowEngine\IOperation is invalid', $e->getMessage());
 		}
+	}
+
+	private function addOperation(): int {
+		$this->prepareContainerForRuntimeOperation();
+
+		return (int)$this->manager->addOperation(IOperation::class, 'Test01', [self::CHECK], 'foo', $this->buildScope(), IEntity::class, ['MyEvent'])['id'];
+	}
+
+	private function buildManagerWithFailingBeginTransaction(Exception $exception): Manager {
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('getQueryBuilder')
+			->willReturnCallback($this->db->getQueryBuilder(...));
+		$connection->method('beginTransaction')
+			->willThrowException($exception);
+		$connection->expects($this->never())
+			->method('rollBack');
+
+		return new Manager(
+			$connection,
+			$this->container,
+			$this->l,
+			$this->logger,
+			$this->session,
+			$this->dispatcher,
+			$this->config,
+			$this->cacheFactory,
+			$this->appManager,
+		);
+	}
+
+	public function testUpdateOperationBeginTransactionFails(): void {
+		$id = $this->addOperation();
+		$exception = new Exception('The transaction could not be started');
+		$manager = $this->buildManagerWithFailingBeginTransaction($exception);
+
+		$this->expectExceptionObject($exception);
+		$manager->updateOperation($id, 'Test02', [self::CHECK], 'foo', $this->buildScope(), IEntity::class, ['MyEvent']);
+	}
+
+	public function testDeleteOperationBeginTransactionFails(): void {
+		$id = $this->addOperation();
+		$exception = new Exception('The transaction could not be started');
+		$manager = $this->buildManagerWithFailingBeginTransaction($exception);
+
+		$this->expectExceptionObject($exception);
+		$manager->deleteOperation($id, $this->buildScope());
 	}
 }

@@ -573,8 +573,8 @@ class CustomPropertiesBackend implements BackendInterface {
 	private function updateProperties(string $path, array $properties): bool {
 		// TODO: use "insert or update" strategy ?
 		$existing = $this->getUserProperties($path, []);
+		$this->connection->beginTransaction();
 		try {
-			$this->connection->beginTransaction();
 			foreach ($properties as $propertyName => $propertyValue) {
 				// common parameters for all queries
 				$dbParameters = [
