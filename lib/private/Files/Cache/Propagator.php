@@ -13,6 +13,7 @@ namespace OC\Files\Cache;
 use OC\DB\Exceptions\DbalException;
 use OC\Files\Storage\LocalRootStorage;
 use OC\Files\Storage\Wrapper\Encryption;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\DB\QueryBuilder\ILiteral;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\Cache\IPropagator;
@@ -24,6 +25,8 @@ use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 
 class Propagator implements IPropagator {
+	use TTransactional;
+
 	public const MAX_RETRIES = 3;
 
 	private bool $inBatch = false;
@@ -117,14 +120,15 @@ class Propagator implements IPropagator {
 			}
 		}
 
-		$useTransaction = $this->connection->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE;
-		for ($i = 0; $i < self::MAX_RETRIES; $i++) {
-			if ($useTransaction) {
-				$this->connection->beginTransaction();
-			}
-
-			try {
-				if ($useTransaction) {
+		$inEnclosingTransaction = $this->connection->inTransaction();
+		try {
+			if ($this->connection->getDatabaseProvider() === IDBConnection::PLATFORM_SQLITE) {
+				// SQLite has no row locks to take first, and a single statement needs no transaction. Another
+				// attempt doesn't help either: it has waited for the lock already, or an open SELECT of this
+				// connection keeps it from waiting
+				$builder->executeStatement();
+			} else {
+				$this->atomicRetry(function () use ($builder, $storageId, $hashParams): void {
 					// Lock all the rows first with a SELECT FOR UPDATE ordered by path_hash
 					$forUpdate = $this->connection->getQueryBuilder();
 					$forUpdate->select('fileid')
@@ -135,22 +139,20 @@ class Propagator implements IPropagator {
 						->forUpdate()
 						->executeQuery();
 					$builder->executeStatement();
-					$this->connection->commit();
-				} else {
-					$builder->executeStatement();
-				}
-				break;
-			} catch (DbalException $e) {
-				if ($useTransaction) {
-					$this->connection->rollBack();
-				}
-				if (!$e->isRetryable()) {
-					throw $e;
-				}
-
-				$loggerInterface = Server::get(LoggerInterface::class);
-				$loggerInterface->warning('Retrying propagation query after retryable exception.', [ 'exception' => $e ]);
+				}, $this->connection, self::MAX_RETRIES);
 			}
+		} catch (DbalException $e) {
+			// The operation that caused the change is already done and must not fail halfway
+			if ($inEnclosingTransaction || !$e->isRetryable()) {
+				throw $e;
+			}
+
+			Server::get(LoggerInterface::class)->error('Could not propagate the change of {path} on storage {storage}', [
+				'app' => 'core',
+				'path' => $internalPath,
+				'storage' => $storageId,
+				'exception' => $e,
+			]);
 		}
 	}
 
@@ -195,20 +197,32 @@ class Propagator implements IPropagator {
 		}
 		$this->inBatch = false;
 
+		if ($this->batch === []) {
+			return;
+		}
+
 		// Etags are set for every storage, see propagateChange()
 
 		// Ensure rows are always locked in the same order
 		uasort($this->batch, static fn (array $a, array $b) => $a['hash'] <=> $b['hash']);
 
-		$this->connection->beginTransaction();
-		try {
+		$batch = $this->batch;
+		$this->batch = [];
+
+		// Transactions don't cover sharded tables, so another attempt would add the sizes twice.
+		// On SQLite, another attempt doesn't help either, see propagateChange().
+		$isSharded = $this->connection->getShardDefinition('filecache') !== null;
+		$isSqlite = $this->connection->getDatabaseProvider() === IDBConnection::PLATFORM_SQLITE;
+		$maxRetries = $isSharded || $isSqlite ? 1 : self::MAX_RETRIES;
+
+		$this->atomicRetry(function () use ($batch, $isSqlite): void {
 			$storageId = $this->storage->getCache()->getNumericStorageId();
 
-			if ($this->connection->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {
+			if (!$isSqlite) {
 				// Lock the rows before updating then with a SELECT FOR UPDATE
 				// The select also allow us to fetch the fileid and then use these in the UPDATE
 				// queries as a faster lookup than the path_hash
-				$hashes = array_map(static fn (array $a): string => $a['hash'], $this->batch);
+				$hashes = array_map(static fn (array $a): string => $a['hash'], $batch);
 
 				foreach (array_chunk($hashes, IQueryBuilder::MAX_IN_PARAMETERS) as $hashesChunk) {
 					$query = $this->connection->getQueryBuilder();
@@ -236,7 +250,7 @@ class Propagator implements IPropagator {
 						->andWhere($queryWithSize->expr()->eq('fileid', $queryWithSize->createParameter('fileid')));
 
 					while ($row = $result->fetchAssociative()) {
-						$item = $this->batch[$row['path'] ?? ''];
+						$item = $batch[$row['path'] ?? ''];
 						if ($item['size'] && $row['size'] > -1) {
 							$queryWithSize->setParameter('fileid', $row['fileid'], IQueryBuilder::PARAM_INT)
 								->setParameter('size', $item['size'], IQueryBuilder::PARAM_INT)
@@ -266,7 +280,7 @@ class Propagator implements IPropagator {
 					->where($queryWithSize->expr()->eq('storage', $queryWithSize->createNamedParameter($storageId, IQueryBuilder::PARAM_INT)))
 					->andWhere($queryWithSize->expr()->eq('path_hash', $queryWithSize->createParameter('hash')));
 
-				foreach ($this->batch as $item) {
+				foreach ($batch as $item) {
 					if ($item['size']) {
 						$queryWithSize->setParameter('hash', $item['hash'], IQueryBuilder::PARAM_STR)
 							->setParameter('time', $item['time'], IQueryBuilder::PARAM_INT)
@@ -279,13 +293,6 @@ class Propagator implements IPropagator {
 					}
 				}
 			}
-
-			$this->batch = [];
-
-			$this->connection->commit();
-		} catch (\Exception $e) {
-			$this->connection->rollback();
-			throw $e;
-		}
+		}, $this->connection, $maxRetries);
 	}
 }
