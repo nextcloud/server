@@ -1743,9 +1743,10 @@ class Manager implements IManager {
 		foreach ($inputShape + $optionalInputShape as $key => $descriptor) {
 			if (in_array(EShapeType::getScalarType($descriptor->getShapeType()), [EShapeType::File, EShapeType::Image, EShapeType::Audio, EShapeType::Video], true)) {
 				/** @var list<int>|int $inputSlot */
-				$inputSlot = $task->getInput()[$key];
-				// an optional file slot that the caller omitted resolves to null here;
-				// treating it as a file id crashes file resolution (TypeError, HTTP 500)
+				$inputSlot = $task->getInput()[$key] ?? null;
+				// an optional file slot that the caller omitted is not set at all: read it
+				// without a warning (CI fails the tests on one), and skip it below, because
+				// treating null as a file id crashes file resolution (TypeError, HTTP 500)
 				if ($inputSlot === null) {
 					continue;
 				}
