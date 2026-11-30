@@ -59,4 +59,10 @@ class ApplicationTest extends TestCase {
 	public function testContainerQuery(string $service, string $expected): void {
 		$this->assertTrue($this->container->get($service) instanceof $expected);
 	}
+
+	public function testMiddlewareDispatcherIncludesSubadminMiddleware(): void {
+		$middlewares = $this->container->get('MiddlewareDispatcher')->getMiddlewares();
+		$subadminMiddlewares = array_filter($middlewares, static fn ($middleware) => $middleware instanceof SubadminMiddleware);
+		$this->assertNotEmpty($subadminMiddlewares, 'Middleware dispatcher must include SubadminMiddleware');
+	}
 }
