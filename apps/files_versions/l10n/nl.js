@@ -2,7 +2,7 @@ OC.L10N.register(
     "files_versions",
     {
     "Block file versioning" : "Bestandsversiebeheer blokkeren",
-    "Automatic tag based blocking of file version creation." : "Automatisch op tags gebaseerd blokkeren van het aanmaken van bestandsversies.",
+    "Automatic tag based blocking of file version creation." : "Automatisch blokkeren van het aanmaken van bestandsversies op basis van labels.",
     "No rule given" : "Geen regel opgegeven",
     "A new version is created" : "Er wordt een nieuwe versie aangemaakt",
     "Versions" : "Versies",

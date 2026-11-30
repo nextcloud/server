@@ -19,7 +19,7 @@ OC.L10N.register(
     "File deleted" : "Bestand verwijderd",
     "File accessed" : "Bestand benaderd",
     "File copied" : "Bestand gekopieerd",
-    "Tag assigned" : "Tag toegewezen",
+    "Tag assigned" : "Label toegewezen",
     "Someone" : "Iemand",
     "%s created %s" : "%s creëerde %s",
     "%s modified %s" : "%s wijzigde %s",
