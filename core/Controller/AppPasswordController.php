@@ -154,14 +154,14 @@ class AppPasswordController extends OCSController {
 
 		$appPassword = $this->session->get('app_password');
 
+		$newToken = $this->random->generate(72, ISecureRandom::CHAR_UPPER . ISecureRandom::CHAR_LOWER . ISecureRandom::CHAR_DIGITS);
+
 		try {
 			$token = $this->tokenProvider->getToken($appPassword);
+			$this->tokenProvider->rotate($token, $appPassword, $newToken);
 		} catch (InvalidTokenException $e) {
 			throw new OCSForbiddenException('could not rotate apptoken');
 		}
-
-		$newToken = $this->random->generate(72, ISecureRandom::CHAR_UPPER . ISecureRandom::CHAR_LOWER . ISecureRandom::CHAR_DIGITS);
-		$this->tokenProvider->rotate($token, $appPassword, $newToken);
 
 		return new DataResponse([
 			'apppassword' => $newToken,
