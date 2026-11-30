@@ -2661,13 +2661,20 @@ $CONFIG = [
 	 * SQLite3 journal mode can be specified using this configuration parameter -
 	 * can be ``'WAL'`` or ``'DELETE'``. See https://www.sqlite.org/wal.html for more details.
 	 */
-	'sqlite.journal_mode' => 'DELETE',
+	'sqlite.journal_mode' => 'WAL',
 
 	/**
 	 * Number of milliseconds a SQLite3 connection will wait for a lock held by
 	 * another connection to clear before giving up with a "database is locked"
 	 * error. See https://www.sqlite.org/pragma.html#pragma_busy_timeout for
 	 * more details.
+	 *
+	 * With the journal mode ``'WAL'``, starting a transaction also waits for the write
+	 * lock for up to this time and then starts without it.
+	 *
+	 * A transaction without the write lock doesn't wait again if it has read something
+	 * before. Its first write fails right away if another connection is writing, or has
+	 * written since in the journal mode ``'WAL'``.
 	 */
 	'sqlite.busy_timeout' => 30000,
 
