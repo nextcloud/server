@@ -405,6 +405,30 @@ class GeneratorTest extends TestCase {
 		$this->generator->getPreview($file, 100, 100);
 	}
 
+	public function testZeroSizeMaxPreviewIsDeleted(): void {
+		$file = $this->getFile(42, 'image/png');
+		$maxPreview = new Preview();
+		$maxPreview->setMax(true);
+		$maxPreview->setVersion(null);
+		$maxPreview->setSize(0);
+
+		$mapper = $this->getAutoMock(PreviewMapper::class);
+		$mapper->method('getAvailablePreviews')
+			->with([42])
+			->willReturn([42 => [$maxPreview]]);
+		$mapper->expects($this->once())
+			->method('delete')
+			->with($this->identicalTo($maxPreview));
+		$this->getAutoMock(StorageFactory::class)
+			->expects($this->once())
+			->method('deletePreview')
+			->with($this->identicalTo($maxPreview));
+
+		$this->expectException(NotFoundException::class);
+		$this->expectExceptionMessage('Max preview size 0, invalid!');
+		$this->generator->getPreview($file, 100, 100);
+	}
+
 	public function testSavePreviewFailsWhenStorageWriteReturnsZero(): void {
 		$entry = new Preview();
 		$image = $this->getMockImage(256, 256, 'preview data');
