@@ -405,6 +405,24 @@ class GeneratorTest extends TestCase {
 		$this->generator->getPreview($file, 100, 100);
 	}
 
+	public function testSavePreviewFailsWhenStorageWriteReturnsZero(): void {
+		$entry = new Preview();
+		$image = $this->getMockImage(256, 256, 'preview data');
+
+		$this->getAutoMock(StorageFactory::class)
+			->expects($this->once())
+			->method('writePreview')
+			->with($entry, $this->anything())
+			->willReturn(0);
+		$this->getAutoMock(PreviewMapper::class)
+			->expects($this->never())
+			->method('insert');
+
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('Unable to write preview file');
+		$this->generator->savePreview($entry, $image);
+	}
+
 	public function testSavePreviewReturnsExistingPreviewAfterDuplicateInsert(): void {
 		$entry = new Preview();
 		$entry->setFileId(42);
