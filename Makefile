@@ -86,7 +86,7 @@ SRCDIR := $(CURDIR)
 TOOLDIR := $(SRCDIR)/build
 WORKDIR := $(SRCDIR)/tmp
 DISTDIR := $(WORKDIR)/$(shell date +%Y-%m-%d)
-DISTPAR := 1
+DISTPAR := 8
 # Optional server tarball cache, verified against upstream SHA256 on each run.
 SUPPORT_CACHE ?= $(WORKDIR)
 
@@ -154,7 +154,7 @@ distribution-legacy: distribution-distdir
 	$(OVERRIDE_CMDS)
 
 .PHONY: distribution
-distribution: distribution-cafevdb distribution-owned distribution-git distribution-no-git distribution-legacy distribution-core
+distribution: distribution-support distribution-skeleton distribution-cafevdb distribution-owned distribution-git distribution-no-git distribution-legacy distribution-core
 
 .PHONY: distribution-single
 distribution-single: distribution-distdir
