@@ -139,6 +139,29 @@ class PreviewServiceTest extends TestCase {
 		$this->assertEqualsCanonicalizing($recentIds, $remainingIds);
 	}
 
+	public function testDeletePreviewPreservesRecordWhenStorageDeletionFails(): void {
+		$preview = new Preview();
+		$exception = new \OCP\Files\NotPermittedException('Storage deletion failed');
+
+		$storage = $this->createMock(\OC\Preview\Storage\StorageFactory::class);
+		$storage->expects($this->once())
+			->method('deletePreview')
+			->with($this->identicalTo($preview))
+			->willThrowException($exception);
+
+		$mapper = $this->createMock(PreviewMapper::class);
+		$mapper->expects($this->never())->method('delete');
+
+		$service = new PreviewService(
+			$storage,
+			$mapper,
+			$this->createMock(\OCP\IDBConnection::class),
+		);
+
+		$this->expectExceptionObject($exception);
+		$service->deletePreview($preview);
+	}
+
 	private function insertExpiryPreview(int $fileId, int $mtime): string {
 		$preview = new Preview();
 		$preview->generateId();
