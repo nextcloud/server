@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   stale:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
 
     if: ${{ github.repository_owner != 'nextcloud-gmbh' }}
 
@@ -34,4 +34,3 @@ jobs:
         days-before-stale: 30
         days-before-close: 14
         # debug-only: true
-
