@@ -10,6 +10,8 @@ namespace Test\Files\Cache;
 
 use Doctrine\DBAL\Exception as DoctrineException;
 use OC\DB\Exceptions\DbalException;
+use OC\DB\QueryBuilder\Sharded\CrossShardMoveHelper;
+use OC\DB\QueryBuilder\Sharded\ShardDefinition;
 use OC\Files\Cache\Cache;
 use OC\Files\Cache\CacheDependencies;
 use OC\Files\Cache\CacheEntry;
@@ -1119,7 +1121,47 @@ class CacheTest extends \Test\TestCase {
 			->willThrowException($exception);
 		$connection->expects($this->never())
 			->method('rollBack');
-		$cache = new Cache($this->storage, new CacheDependencies(
+
+		$this->expectExceptionObject($exception);
+		$this->createCache($connection)->moveFromCache($this->cache2, 'folder', 'targetfolder');
+	}
+
+	public function testMoveFromCacheAcrossShardsSourceCommitFails(): void {
+		$this->cache2->put('file.txt', ['size' => 100, 'mtime' => 50, 'mimetype' => 'text/plain']);
+
+		$exception = DbalException::wrap(new DoctrineException('The commit failed'));
+		$sourceConnection = $this->createMock(IDBConnection::class);
+		$sourceConnection->method('commit')
+			->willThrowException($exception);
+		$sourceConnection->expects($this->once())
+			->method('rollBack');
+		$targetConnection = $this->createMock(IDBConnection::class);
+		$targetConnection->expects($this->never())
+			->method('commit');
+		$targetConnection->expects($this->once())
+			->method('rollBack');
+
+		$shardDefinition = $this->createMock(ShardDefinition::class);
+		$shardDefinition->method('getShardForKey')
+			->willReturnArgument(0);
+		$helper = $this->createMock(CrossShardMoveHelper::class);
+		$helper->method('getConnection')
+			->willReturnMap([
+				[$shardDefinition, $this->cache2->getNumericStorageId(), $sourceConnection],
+				[$shardDefinition, $this->cache->getNumericStorageId(), $targetConnection],
+			]);
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('getShardDefinition')
+			->willReturn($shardDefinition);
+		$connection->method('getCrossShardMoveHelper')
+			->willReturn($helper);
+
+		$this->expectExceptionObject($exception);
+		$this->createCache($connection)->moveFromCache($this->cache2, 'file.txt', 'target.txt');
+	}
+
+	private function createCache(IDBConnection $connection): Cache {
+		return new Cache($this->storage, new CacheDependencies(
 			Server::get(IMimeTypeLoader::class),
 			$connection,
 			Server::get(IEventDispatcher::class),
@@ -1129,8 +1171,5 @@ class CacheTest extends \Test\TestCase {
 			Server::get(IFilesMetadataManager::class),
 			Server::get(DisplayNameCache::class),
 		));
-
-		$this->expectExceptionObject($exception);
-		$cache->moveFromCache($this->cache2, 'folder', 'targetfolder');
 	}
 }

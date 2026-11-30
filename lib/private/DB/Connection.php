@@ -75,6 +75,8 @@ class Connection extends PrimaryReadReplicaConnection {
 
 	protected bool $logDbException = false;
 	private ?array $transactionBacktrace = null;
+	/** Whether the next rollBack() has nothing to do, because a failed commit or a closed connection has already ended its transaction */
+	private bool $transactionEnded = false;
 
 	protected bool $logRequestId;
 	protected string $requestId;
@@ -851,7 +853,7 @@ class Connection extends PrimaryReadReplicaConnection {
 			$this->transactionActiveSince = microtime(true);
 		}
 		try {
-			return parent::beginTransaction();
+			$result = parent::beginTransaction();
 		} catch (Exception $e) {
 			if ($this->transactionBacktrace) {
 				$this->logger->warning(
@@ -864,12 +866,23 @@ class Connection extends PrimaryReadReplicaConnection {
 			}
 			throw $e;
 		}
-
+		$this->transactionEnded = false;
+		return $result;
 	}
 
 	#[\Override]
 	public function commit() {
-		$result = parent::commit();
+		$level = $this->getTransactionNestingLevel();
+		try {
+			$result = parent::commit();
+		} catch (\Throwable $e) {
+			// Without a transaction, the flag set by a closed connection has to stay
+			if ($level > 0) {
+				// A refused commit keeps the transaction active, a failed one ends it
+				$this->transactionEnded = $this->getTransactionNestingLevel() < $level;
+			}
+			throw $e;
+		}
 		if ($this->getTransactionNestingLevel() === 0) {
 			$timeTook = microtime(true) - $this->transactionActiveSince;
 			$this->transactionBacktrace = null;
@@ -896,6 +909,11 @@ class Connection extends PrimaryReadReplicaConnection {
 
 	#[\Override]
 	public function rollBack() {
+		if ($this->transactionEnded) {
+			// If there is an enclosing transaction, the next call is for that one
+			$this->transactionEnded = !$this->isTransactionActive();
+			return true;
+		}
 		$result = parent::rollBack();
 		if ($this->getTransactionNestingLevel() === 0) {
 			$timeTook = microtime(true) - $this->transactionActiveSince;
@@ -919,6 +937,14 @@ class Connection extends PrimaryReadReplicaConnection {
 			}
 		}
 		return $result;
+	}
+
+	#[\Override]
+	public function close() {
+		if ($this->isTransactionActive()) {
+			$this->transactionEnded = true;
+		}
+		parent::close();
 	}
 
 	private function reconnectIfNeeded(): void {
