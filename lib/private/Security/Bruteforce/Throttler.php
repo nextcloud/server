@@ -119,7 +119,7 @@ class Throttler implements IThrottler {
 
 		$maxAgeTimestamp = (int)($this->timeFactory->getTime() - 3600 * $maxAgeHours);
 
-		$metadata['unique_hash'] = $this->crypto->calculateHMAC($identifier);
+		$metadata['unique_hash'] = bin2hex($this->crypto->calculateHMAC($identifier));
 		if ($this->backend->getAttempts($ipAddress->getSubnet(), $maxAgeTimestamp, $action, $metadata) === 0) {
 			$this->registerAttempt($action, $ip, $metadata);
 		}
