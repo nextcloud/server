@@ -23,6 +23,7 @@ use OCP\Files\Mount\IMountPoint;
 use OCP\Files\NotFoundException;
 use OCP\IBinaryFinder;
 use OCP\IConfig;
+use OCP\Preview\IProviderV2;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
@@ -30,6 +31,7 @@ use Psr\Log\LoggerInterface;
 class PreviewManagerTest extends TestCase {
 	private IConfig&MockObject $config;
 	private LoggerInterface&MockObject $logger;
+	private GeneratorHelper&MockObject $helper;
 	private PreviewManager $previewManager;
 	private array $systemConfig = [];
 
@@ -47,12 +49,13 @@ class PreviewManagerTest extends TestCase {
 		$container->method('get')->with(LoggerInterface::class)->willReturn($this->logger);
 		$binaryFinder = $this->createMock(IBinaryFinder::class);
 		$binaryFinder->method('findBinaryPath')->willReturn(false);
+		$this->helper = $this->createMock(GeneratorHelper::class);
 
 		$this->previewManager = new PreviewManager(
 			$this->config,
 			$this->createMock(IRootFolder::class),
 			$this->createMock(IEventDispatcher::class),
-			$this->createMock(GeneratorHelper::class),
+			$this->helper,
 			null,
 			$this->createMock(Coordinator::class),
 			$container,
@@ -88,6 +91,29 @@ class PreviewManagerTest extends TestCase {
 
 		$this->assertSame([], $this->getVideoProviders());
 		$this->assertFalse($this->previewManager->isMimeSupported('video/mp4'));
+	}
+
+	public function testUnavailableProviderRejectsPreview(): void {
+		$this->systemConfig = ['enabledPreviewProviders' => [PNG::class]];
+
+		$mount = $this->createMock(IMountPoint::class);
+		$mount->method('getOption')->with('previews', true)->willReturn(true);
+		$file = $this->createMock(File::class);
+		$file->method('getMimeType')->willReturn('image/png');
+		$file->method('getMountPoint')->willReturn($mount);
+
+		$provider = $this->createMock(IProviderV2::class);
+		$provider->expects($this->exactly(2))
+			->method('isAvailable')->with($file)->willReturn(false);
+		$this->helper->expects($this->exactly(2))
+			->method('getProvider')->willReturn($provider);
+		$this->helper->expects($this->never())->method('getThumbnail');
+
+		$this->assertTrue($this->previewManager->isMimeSupported('image/png'));
+		$this->assertFalse($this->previewManager->isAvailable($file));
+
+		$this->expectException(NotFoundException::class);
+		$this->previewManager->getPreview($file);
 	}
 
 	public function testGloballyDisabledPreviews(): void {
