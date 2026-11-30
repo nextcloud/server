@@ -189,4 +189,33 @@ class PreviewManagerTest extends TestCase {
 		$this->assertTrue($this->previewManager->isAvailable($file, 'image/png'));
 		$this->assertFalse($this->previewManager->isAvailable($file, 'text/plain'));
 	}
+
+	#[\PHPUnit\Framework\Attributes\TestWith([false])]
+	#[\PHPUnit\Framework\Attributes\TestWith([true])]
+	public function testAvailabilityFallsBackToNextProvider(bool $firstIsUnavailable): void {
+		$this->systemConfig = [
+			'enabledPreviewProviders' => [Movie::class, MovieRemote::class],
+			'preview_ffmpeg_path' => '/usr/bin/ffmpeg',
+			'preview_ffmpeg_address' => 'ffmpeg-over-ip:5050',
+		];
+
+		$mount = $this->createMock(IMountPoint::class);
+		$mount->method('getOption')->with('previews', true)->willReturn(true);
+		$file = $this->createMock(File::class);
+		$file->method('getMimeType')->willReturn('video/mp4');
+		$file->method('getMountPoint')->willReturn($mount);
+
+		$unavailable = $this->createMock(IProviderV2::class);
+		$unavailable->expects($firstIsUnavailable ? $this->once() : $this->never())
+			->method('isAvailable')->with($file)->willReturn(false);
+		$available = $this->createMock(IProviderV2::class);
+		$available->expects($this->once())
+			->method('isAvailable')->with($file)->willReturn(true);
+
+		$this->helper->expects($this->exactly(2))
+			->method('getProvider')
+			->willReturnOnConsecutiveCalls($firstIsUnavailable ? $unavailable : false, $available);
+
+		$this->assertTrue($this->previewManager->isAvailable($file));
+	}
 }
