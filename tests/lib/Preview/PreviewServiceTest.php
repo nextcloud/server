@@ -162,6 +162,37 @@ class PreviewServiceTest extends TestCase {
 		$service->deletePreview($preview);
 	}
 
+	public function testExpiredCleanupPropagatesDatabaseFailure(): void {
+		$preview = new Preview();
+		$exception = new \OCP\DB\Exception('Database deletion failed');
+
+		$storage = $this->createMock(\OC\Preview\Storage\StorageFactory::class);
+		$storage->expects($this->once())
+			->method('deletePreview')
+			->with($this->identicalTo($preview));
+
+		$mapper = $this->createMock(PreviewMapper::class);
+		$mapper->expects($this->once())
+			->method('getPreviews')
+			->with('0', PreviewMapper::MAX_CHUNK_SIZE, 7)
+			->willReturn((static function () use ($preview): \Generator {
+				yield $preview;
+			})());
+		$mapper->expects($this->once())
+			->method('delete')
+			->with($this->identicalTo($preview))
+			->willThrowException($exception);
+
+		$connection = $this->createMock(\OCP\IDBConnection::class);
+		$connection->expects($this->once())->method('beginTransaction');
+		$connection->expects($this->once())->method('commit');
+
+		$service = new PreviewService($storage, $mapper, $connection);
+
+		$this->expectExceptionObject($exception);
+		$service->deleteExpiredPreviews(7);
+	}
+
 	private function insertExpiryPreview(int $fileId, int $mtime): string {
 		$preview = new Preview();
 		$preview->generateId();
