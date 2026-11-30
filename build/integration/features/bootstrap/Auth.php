@@ -219,11 +219,10 @@ trait Auth {
 	}
 
 	/**
-	 * @Given a new browser session is started
-	 *
 	 * @param bool $remember
 	 */
-	public function aNewBrowserSessionIsStarted($remember = false) {
+	#[Given('a new browser session is started')]
+	public function aNewBrowserSessionIsStarted($remember = false, string $password = '123456') {
 		$baseUrl = substr($this->baseUrl, 0, -5);
 		$loginUrl = $baseUrl . '/login';
 		// Request a new session and extract CSRF token
@@ -239,7 +238,7 @@ trait Auth {
 			$loginUrl, [
 				'form_params' => [
 					'user' => 'user0',
-					'password' => '123456',
+					'password' => $password,
 					'rememberme' => $remember ? '1' : '0',
 					'requesttoken' => $this->requestToken,
 				],
@@ -252,9 +251,12 @@ trait Auth {
 		$this->extracRequestTokenFromResponse($response);
 	}
 
-	/**
-	 * @Given a new remembered browser session is started
-	 */
+	#[Given('a new browser session is started with password :password')]
+	public function aNewBrowserSessionIsStartedWithPassword(string $password): void {
+		$this->aNewBrowserSessionIsStarted(false, $password);
+	}
+
+	#[Given('a new remembered browser session is started')]
 	public function aNewRememberedBrowserSessionIsStarted() {
 		$this->aNewBrowserSessionIsStarted(true);
 	}
@@ -324,5 +326,17 @@ trait Auth {
 		]);
 		$body = json_decode($this->response->getBody()->getContents(), true);
 		Assert::assertSame('success', $body['status'] ?? null);
+	}
+
+	/**
+	 * The next request with any auth token of the user checks the stored password again
+	 */
+	#[Given('the credential check of the tokens of :user is due')]
+	public function theCredentialCheckOfTheTokensOfIsDue(string $user): void {
+		$this->runOcc(['testing:reset-token-last-check', $user]);
+		Assert::assertSame(0, $this->lastCode, $this->lastStdErr);
+		if (extension_loaded('apcu')) {
+			$this->client->get(substr($this->baseUrl, 0, -5) . '/apps/testing/clean_apcu_cache.php');
+		}
 	}
 }
