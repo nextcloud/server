@@ -105,6 +105,24 @@ class ChunkingV2PluginTest extends TestCase {
 		$this->plugin->forbiddenMethod($this->request);
 	}
 
+	public function testBeforeCopyBlocksUploadFolder(): void {
+		$this->expectException(MethodNotAllowed::class);
+
+		$this->request->method('getMethod')->willReturn('COPY');
+		$this->request->method('getPath')->willReturn('uploads/admin/web-file-upload-id');
+		$this->tree->method('getNodeForPath')->willReturn($this->createMock(UploadFolder::class));
+
+		$this->plugin->forbiddenMethod($this->request);
+	}
+
+	public function testBeforeGetAllowsUploadFolder(): void {
+		$this->request->method('getMethod')->willReturn('GET');
+		$this->request->method('getPath')->willReturn('uploads/admin/web-file-upload-id');
+		$this->tree->method('getNodeForPath')->willReturn($this->createMock(UploadFolder::class));
+
+		$this->assertTrue($this->plugin->forbiddenMethod($this->request));
+	}
+
 	public function testBeforeGetAllowsRegularNode(): void {
 		$this->request->method('getPath')->willReturn('files/admin/foo.txt');
 		$this->tree->method('getNodeForPath')->willReturn($this->createMock(Directory::class));

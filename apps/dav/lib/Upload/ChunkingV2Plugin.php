@@ -101,7 +101,10 @@ class ChunkingV2Plugin extends ServerPlugin {
 		try {
 			$sourceNode = $this->server->tree->getNodeForPath($request->getPath());
 
-			if ($sourceNode instanceof FutureFile || $sourceNode instanceof UploadFile) {
+			$isIntermediateUpload = $sourceNode instanceof FutureFile
+				|| $sourceNode instanceof UploadFile
+				|| ($sourceNode instanceof UploadFolder && $request->getMethod() === 'COPY');
+			if ($isIntermediateUpload) {
 				if ($request->getMethod() === 'GET') {
 					throw new MethodNotAllowed('Reading intermediate uploads is not allowed');
 				} else {
