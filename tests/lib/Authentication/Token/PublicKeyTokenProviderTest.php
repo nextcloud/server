@@ -12,9 +12,11 @@ namespace Test\Authentication\Token;
 use OC\Authentication\Exceptions\ExpiredTokenException;
 use OC\Authentication\Exceptions\InvalidTokenException;
 use OC\Authentication\Exceptions\PasswordlessTokenException;
+use OC\Authentication\Exceptions\WipeTokenException;
 use OC\Authentication\Token\PublicKeyToken;
 use OC\Authentication\Token\PublicKeyTokenMapper;
 use OC\Authentication\Token\PublicKeyTokenProvider;
+use OC\Memcache\ArrayCache;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Authentication\Token\IToken;
@@ -621,6 +623,9 @@ class PublicKeyTokenProviderTest extends TestCase {
 				['auth.storeCryptedPassword', true, true],
 			]);
 		$actual = $this->tokenProvider->generateToken($token, $uid, $user, $password, $name, $type, IToken::DO_NOT_REMEMBER);
+		$this->mapper->method('getToken')
+			->with($actual->getToken())
+			->willReturn($actual);
 
 		$new = $this->tokenProvider->rotate($actual, 'oldtokentokentokentokentoken', 'newtokentokentokentokentoken');
 
@@ -636,6 +641,9 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$type = IToken::PERMANENT_TOKEN;
 
 		$actual = $this->tokenProvider->generateToken($token, $uid, $user, $password, $name, $type, IToken::DO_NOT_REMEMBER);
+		$this->mapper->method('getToken')
+			->with($actual->getToken())
+			->willReturn($actual);
 
 		$oldPrivate = $actual->getPrivateKey();
 
@@ -645,6 +653,106 @@ class PublicKeyTokenProviderTest extends TestCase {
 
 		$this->assertNotSame($newPrivate, $oldPrivate);
 		$this->assertNull($new->getPassword());
+	}
+
+	public function testRotateInvalidatesOldTokenInCache(): void {
+		$oldToken = 'oldtokentokentokentokentoken';
+		$newToken = 'newtokentokentokentokentoken';
+
+		$this->cacheFactory->method('createInMemory')
+			->willReturn(new ArrayCache());
+		$tokenProvider = new PublicKeyTokenProvider(
+			$this->mapper,
+			$this->crypto,
+			$this->config,
+			$this->db,
+			$this->logger,
+			$this->timeFactory,
+			$this->hasher,
+			$this->cacheFactory,
+			$this->eventDispatcher,
+		);
+
+		$actual = $tokenProvider->generateToken($oldToken, 'user', 'User', null, 'name', IToken::PERMANENT_TOKEN);
+		$oldHash = $actual->getToken();
+		$this->assertSame($oldHash, $tokenProvider->getToken($oldToken)->getToken());
+
+		// Only the cache knows the token after the rotation
+		$stored = true;
+		$this->mapper->method('getToken')
+			->willReturnCallback(function (string $hash) use (&$stored, $oldHash, $actual) {
+				if ($stored && $hash === $oldHash) {
+					return $actual;
+				}
+				throw new DoesNotExistException('');
+			});
+
+		$tokenProvider->rotate($actual, $oldToken, $newToken);
+		$stored = false;
+
+		$this->assertSame($actual->getToken(), $tokenProvider->getToken($newToken)->getToken());
+
+		$this->expectException(InvalidTokenException::class);
+		$tokenProvider->getToken($oldToken);
+	}
+
+	public function testRotateStoredToken(): void {
+		$oldToken = 'oldtokentokentokentokentoken';
+		$newToken = 'newtokentokentokentokentoken';
+
+		// What the caller has, e.g. from the cache, is older than what is stored
+		$outdated = $this->tokenProvider->generateToken($oldToken, 'user', 'User', null, 'name', IToken::PERMANENT_TOKEN);
+		$stored = clone $outdated;
+		$stored->setScope([IToken::SCOPE_FILESYSTEM => false]);
+
+		$this->mapper->expects($this->once())
+			->method('getToken')
+			->with($outdated->getToken())
+			->willReturn($stored);
+		$this->mapper->expects($this->once())
+			->method('update')
+			->with($stored);
+
+		$new = $this->tokenProvider->rotate($outdated, $oldToken, $newToken);
+
+		$this->assertSame($stored, $new);
+		$this->assertSame([IToken::SCOPE_FILESYSTEM => false], $new->getScopeAsArray());
+	}
+
+	public function testRotateDeletedToken(): void {
+		$oldToken = 'oldtokentokentokentokentoken';
+		$newToken = 'newtokentokentokentokentoken';
+
+		$actual = $this->tokenProvider->generateToken($oldToken, 'user', 'User', null, 'name', IToken::PERMANENT_TOKEN);
+
+		$this->mapper->expects($this->once())
+			->method('getToken')
+			->with($actual->getToken())
+			->willThrowException(new DoesNotExistException(''));
+		$this->mapper->expects($this->never())
+			->method('update');
+
+		$this->expectException(InvalidTokenException::class);
+		$this->tokenProvider->rotate($actual, $oldToken, $newToken);
+	}
+
+	public function testRotateTokenMarkedForWipe(): void {
+		$oldToken = 'oldtokentokentokentokentoken';
+		$newToken = 'newtokentokentokentokentoken';
+
+		$actual = $this->tokenProvider->generateToken($oldToken, 'user', 'User', null, 'name', IToken::PERMANENT_TOKEN);
+
+		$stored = clone $actual;
+		$stored->setType(IToken::WIPE_TOKEN);
+		$this->mapper->expects($this->once())
+			->method('getToken')
+			->with($actual->getToken())
+			->willReturn($stored);
+		$this->mapper->expects($this->never())
+			->method('update');
+
+		$this->expectException(WipeTokenException::class);
+		$this->tokenProvider->rotate($actual, $oldToken, $newToken);
 	}
 
 	public function testMarkPasswordInvalidInvalidToken(): void {
