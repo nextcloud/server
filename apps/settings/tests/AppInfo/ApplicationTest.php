@@ -62,11 +62,7 @@ class ApplicationTest extends TestCase {
 
 	public function testMiddlewareDispatcherIncludesSubadminMiddleware(): void {
 		$middlewares = $this->container->get('MiddlewareDispatcher')->getMiddlewares();
-		foreach ($middlewares as $middleware) {
-			if ($middleware instanceof SubadminMiddleware) {
-				return;
-			}
-		}
-		self::fail('Middleware dispatcher must include SubadminMiddleware');
+		$subadminMiddlewares = array_filter($middlewares, static fn ($middleware) => $middleware instanceof SubadminMiddleware);
+		$this->assertNotEmpty($subadminMiddlewares, 'Middleware dispatcher must include SubadminMiddleware');
 	}
 }
