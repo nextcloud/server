@@ -80,7 +80,7 @@ $serverFactory = new ServerFactory(
 
 
 $linkCheckPlugin = new PublicLinkCheckPlugin();
-$filesDropPlugin = new FilesDropPlugin();
+$filesDropPlugin = new FilesDropPlugin(supportsChunkedUploads: true);
 
 /** @var string $baseuri defined in public.php */
 $server = $serverFactory->createServer(true, $baseuri, $requestUri, $authPlugin, function (\Sabre\DAV\Server $server) use ($authBackend, $linkCheckPlugin, $filesDropPlugin) {
@@ -108,10 +108,10 @@ $server = $serverFactory->createServer(true, $baseuri, $requestUri, $authPlugin,
 	Filesystem::addStorageWrapper('sharePermissions', function ($mountPoint, $storage) use ($isUpload, $share) {
 		$mask = $share->getPermissions() | Constants::PERMISSION_SHARE;
 
-		// For chunked uploads it is necessary to have read and delete permission,
-		// so the temporary directory, chunks and destination file can be read and delete after the assembly.
+		// For chunked uploads the destination file needs to be readable after the assembly.
+		// The chunks are stored outside of the shared files, so they are not affected by this mask.
 		if ($isUpload) {
-			$mask |= Constants::PERMISSION_READ | Constants::PERMISSION_DELETE;
+			$mask |= Constants::PERMISSION_READ;
 		}
 
 		if ($storage instanceof IHomeStorage) {
