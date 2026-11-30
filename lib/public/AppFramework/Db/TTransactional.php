@@ -65,7 +65,9 @@ trait TTransactional {
 	 * detection)
 	 *
 	 * Inside an enclosing transaction nothing is retried, because the error may
-	 * have ended the enclosing transaction too.
+	 * have ended the enclosing transaction too. Lock wait timeouts are only retried
+	 * on SQLite, which can report them without having waited. Each retry waits a
+	 * random time first, which grows with every attempt.
 	 *
 	 * @template T
 	 * @param callable $fn
@@ -87,9 +89,12 @@ trait TTransactional {
 			try {
 				return $this->atomic($fn, $db);
 			} catch (DbalException $e) {
-				if (!$ownsTransaction || !$e->isRetryable() || $i === ($maxRetries - 1)) {
+				$hasWaited = $e->getReason() === Exception::REASON_LOCK_WAIT_TIMEOUT && $db->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE;
+				if (!$ownsTransaction || $hasWaited || !$e->isRetryable() || $i === ($maxRetries - 1)) {
 					throw $e;
 				}
+				// Random, so that the competing transactions don't collide again
+				usleep(random_int(10, 50) * 1000 * ($i + 1));
 				logger('core')->warning('Retrying operation after retryable exception.', [ 'exception' => $e ]);
 			}
 		}
