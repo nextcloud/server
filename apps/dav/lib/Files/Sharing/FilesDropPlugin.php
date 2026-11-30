@@ -24,6 +24,14 @@ class FilesDropPlugin extends ServerPlugin {
 	private ?IShare $share = null;
 	private bool $enabled = false;
 
+	/**
+	 * @param bool $supportsChunkedUploads Whether the endpoint provides the `uploads` collection for chunked uploads
+	 */
+	public function __construct(
+		private readonly bool $supportsChunkedUploads = false,
+	) {
+	}
+
 	public function setShare(IShare $share): void {
 		$this->share = $share;
 	}
@@ -65,7 +73,8 @@ class FilesDropPlugin extends ServerPlugin {
 	}
 
 	private function isChunkedUpload(RequestInterface $request): bool {
-		return str_starts_with(substr($request->getUrl(), strlen($request->getBaseUrl()) - 1), '/uploads/');
+		// The normalized path is used, as this is the path the node is resolved with
+		return $this->supportsChunkedUploads && str_starts_with($request->getPath(), 'uploads/');
 	}
 
 	public function beforeMethod(RequestInterface $request, ResponseInterface $response) {
