@@ -14,6 +14,7 @@ use OC\Preview\Generator;
 use OC\Preview\GeneratorHelper;
 use OC\Preview\PreviewMigrationService;
 use OC\Preview\Storage\StorageFactory;
+use OCP\DB\Exception as DBException;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\File;
 use OCP\Files\Mount\IMountPoint;
@@ -367,6 +368,56 @@ class GeneratorTest extends TestCase {
 
 		$this->expectException(NotFoundException::class);
 		$this->generator->getPreview($file, 100, 100);
+	}
+
+	public function testSavePreviewReturnsExistingPreviewAfterDuplicateInsert(): void {
+		$entry = new Preview();
+		$entry->setFileId(42);
+		$entry->setWidth(256);
+		$entry->setHeight(256);
+		$entry->setMimetypeId(7);
+		$entry->setCropped(false);
+		$entry->setVersion(null);
+
+		$existing = new Preview();
+		$image = $this->getMockImage(256, 256, 'preview data');
+		$exception = new class('duplicate key') extends DBException {
+			#[\Override]
+			public function getReason(): int {
+				return self::REASON_UNIQUE_CONSTRAINT_VIOLATION;
+			}
+		};
+
+		$storage = $this->getAutoMock(StorageFactory::class);
+		$storage->expects($this->once())
+			->method('writePreview')
+			->with($entry, $this->anything())
+			->willReturnCallback(function (Preview $preview, mixed $stream): int {
+				$this->assertSame('preview data', stream_get_contents($stream));
+				return 12;
+			});
+		$storage->expects($this->once())
+			->method('deleteUnreferencedPreview')
+			->with($entry);
+
+		$mapper = $this->getAutoMock(PreviewMapper::class);
+		$mapper->expects($this->once())
+			->method('insert')
+			->with($entry)
+			->willThrowException($exception);
+		$mapper->expects($this->once())
+			->method('getPreviewForSpecification')
+			->with([
+				'file_id' => 42,
+				'width' => 256,
+				'height' => 256,
+				'mimetype_id' => 7,
+				'cropped' => false,
+				'version_id' => '-1',
+			])
+			->willReturn($existing);
+
+		$this->assertSame($existing, $this->generator->savePreview($entry, $image));
 	}
 
 	private function getMockImage(int $width, int $height, string $data = '') {
