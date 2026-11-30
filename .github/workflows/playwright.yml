@@ -20,7 +20,7 @@ jobs:
   playwright-setup:
     timeout-minutes: 15
     name: Playwright setup
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -49,7 +49,7 @@ jobs:
     needs: [playwright-setup]
     timeout-minutes: 60
     name: Playwright tests ${{ matrix.shardIndex }} / ${{ matrix.shardTotal }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
     strategy:
       fail-fast: false
       matrix:
@@ -119,7 +119,7 @@ jobs:
     needs: [playwright-setup]
     timeout-minutes: 30
     name: Playwright tests for installer
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
 
     # The installation-wizard tests exercise every supported database backend, so
     # they need reachable database service containers. The Nextcloud container is
@@ -229,7 +229,7 @@ jobs:
     if: ${{ !cancelled() }}
     needs: [playwright-tests, playwright-installer-tests]
 
-    runs-on: ubuntu-latest-low
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
     steps:
     - name: Restore context
       id: cache
@@ -282,7 +282,7 @@ jobs:
   summary:
     permissions:
       contents: none
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
     needs: [playwright-tests, playwright-installer-tests]
 
     if: always()
