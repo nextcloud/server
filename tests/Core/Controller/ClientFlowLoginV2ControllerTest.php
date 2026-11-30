@@ -117,6 +117,9 @@ class ClientFlowLoginV2ControllerTest extends TestCase {
 		$this->session->expects($this->once())
 			->method('set')
 			->with('client.flow.v2.login.token', 'token');
+		$this->session->expects($this->once())
+			->method('remove')
+			->with('client.flow.v2.state.token');
 
 		$this->loginFlowV2Service->method('startLoginFlow')
 			->with('token')
