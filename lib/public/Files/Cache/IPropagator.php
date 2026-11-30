@@ -34,14 +34,21 @@ interface IPropagator {
 	/**
 	 * Commit the active propagation batch.
 	 *
+	 * The batch is discarded also if this fails.
+	 *
+	 * @throws \OCP\DB\Exception
 	 * @since 9.1.0
 	 */
 	public function commitBatch(): void;
 
 	/**
+	 * If the change can't be propagated because of a retryable error such as a deadlock,
+	 * this is only logged, unless the caller has started a transaction.
+	 *
 	 * @param string $internalPath
 	 * @param int $time
 	 * @param int $sizeDifference The number of bytes the file has grown.
+	 * @throws \OCP\DB\Exception
 	 * @since 9.0.0
 	 */
 	public function propagateChange(string $internalPath, int $time, int $sizeDifference = 0): void;
