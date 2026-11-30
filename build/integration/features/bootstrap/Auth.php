@@ -5,6 +5,7 @@
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+use Behat\Hook\AfterScenario;
 use Behat\Hook\BeforeScenario;
 use Behat\Step\Given;
 use Behat\Step\When;
@@ -27,12 +28,25 @@ trait Auth {
 	private $client;
 	/** @var string */
 	private $responseXml;
+	/** @var array<string, array{CookieJar, ?string}> */
+	private array $storedBrowserSessions = [];
+	/** @var list<list<string>> system config keys to delete after the scenario */
+	private array $systemConfigToDelete = [];
 
 	#[BeforeScenario]
 	public function setUpScenario() {
 		$this->client = new Client();
 		$this->responseXml = '';
 		$this->cookieJar = new CookieJar();
+		$this->storedBrowserSessions = [];
+	}
+
+	#[AfterScenario]
+	public function deleteSystemConfigOfScenario(): void {
+		foreach (array_reverse($this->systemConfigToDelete) as $keys) {
+			$this->runOcc(['config:system:delete', ...$keys]);
+		}
+		$this->systemConfigToDelete = [];
 	}
 
 	#[When('requesting :url with :method')]
@@ -259,5 +273,58 @@ trait Auth {
 	#[When('the session cookie expires')]
 	public function whenTheSessionCookieExpires() {
 		$this->cookieJar->clearSessionCookies();
+	}
+
+	#[Given('the browser session is stored as :name')]
+	public function theBrowserSessionIsStoredAs(string $name): void {
+		$this->storedBrowserSessions[$name] = [$this->cookieJar, $this->requestToken];
+		$this->cookieJar = new CookieJar();
+		$this->requestToken = null;
+	}
+
+	#[Given('the browser session :name is restored')]
+	public function theBrowserSessionIsRestored(string $name): void {
+		[$this->cookieJar, $this->requestToken] = $this->storedBrowserSessions[$name];
+	}
+
+	/**
+	 * Configures memcache.local unless one is configured already: APCu when
+	 * the PHP extension is loaded, otherwise Redis on localhost
+	 */
+	#[Given('a local memory cache is configured')]
+	public function aLocalMemoryCacheIsConfigured(): void {
+		$this->runOcc(['config:system:get', 'memcache.local']);
+		if (trim($this->lastStdOut) !== '') {
+			return;
+		}
+
+		if (extension_loaded('apcu')) {
+			$this->runOcc(['config:system:set', 'memcache.local', '--value', '\\OC\\Memcache\\APCu']);
+		} else {
+			Assert::assertTrue(extension_loaded('redis'), 'Neither APCu nor Redis is available');
+			$this->runOcc(['config:system:set', 'redis', 'host', '--value', 'localhost']);
+			$this->runOcc(['config:system:set', 'redis', 'port', '--value', '6379', '--type', 'integer']);
+			$this->systemConfigToDelete[] = ['redis'];
+			$this->runOcc(['config:system:set', 'memcache.local', '--value', '\\OC\\Memcache\\Redis']);
+		}
+		Assert::assertSame(0, $this->lastCode, $this->lastStdErr);
+		$this->systemConfigToDelete[] = ['memcache.local'];
+	}
+
+	#[When('the password is changed from :oldPassword to :newPassword using browser session')]
+	public function thePasswordIsChangedUsingBrowserSession(string $oldPassword, string $newPassword): void {
+		$fullUrl = substr($this->baseUrl, 0, -5) . '/index.php/settings/personal/changepassword';
+		$this->response = $this->client->post($fullUrl, [
+			'form_params' => [
+				'oldpassword' => $oldPassword,
+				'newpassword' => $newPassword,
+			],
+			'headers' => [
+				'requesttoken' => $this->requestToken,
+			],
+			'cookies' => $this->cookieJar,
+		]);
+		$body = json_decode($this->response->getBody()->getContents(), true);
+		Assert::assertSame('success', $body['status'] ?? null);
 	}
 }
