@@ -1449,16 +1449,10 @@ class Cache implements ICache {
 			$helper->deleteItems($sourceConnection, 'filecache', 'fileid', $fileIds);
 			$helper->deleteItems($sourceConnection, 'filecache_extended', 'fileid', $fileIds);
 			$helper->deleteItems($sourceConnection, 'files_metadata', 'file_id', $fileIds);
-		} catch (\Exception $e) {
-			$targetConnection->rollback();
-			$sourceConnection->rollBack();
-			throw $e;
-		}
-
-		try {
 			$sourceConnection->commit();
 		} catch (\Exception $e) {
 			$targetConnection->rollback();
+			$sourceConnection->rollBack();
 			throw $e;
 		}
 		$targetConnection->commit();

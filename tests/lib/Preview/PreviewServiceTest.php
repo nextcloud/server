@@ -75,4 +75,16 @@ class PreviewServiceTest extends TestCase {
 		$this->expectExceptionObject($exception);
 		$previewService->deleteExpiredPreviews(1);
 	}
+
+	public function testDeleteExpiredPreviewsCommitFails(): void {
+		$exception = new Exception('The commit failed');
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->expects($this->once())
+			->method('commit')
+			->willThrowException($exception);
+		$previewService = new PreviewService(Server::get(StorageFactory::class), $this->previewMapper, $connection);
+
+		$this->expectExceptionObject($exception);
+		$previewService->deleteExpiredPreviews(1);
+	}
 }
