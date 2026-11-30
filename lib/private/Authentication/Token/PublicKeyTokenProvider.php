@@ -167,7 +167,7 @@ class PublicKeyTokenProvider implements IProvider {
 		} catch (DoesNotExistException $ex) {
 			try {
 				$token = $this->mapper->getToken($this->hashTokenWithEmptySecret($tokenId));
-				$this->rotate($token, $tokenId, $tokenId);
+				$token = $this->rotate($token, $tokenId, $tokenId);
 			} catch (DoesNotExistException) {
 				$this->cacheInvalidHash($tokenHash);
 				throw new InvalidTokenException('Token does not exist: ' . $ex->getMessage(), 0, $ex);
@@ -392,13 +392,32 @@ class PublicKeyTokenProvider implements IProvider {
 			throw new InvalidTokenException('Invalid token type');
 		}
 
+		// The given token might come from the cache, so rotate what is stored:
+		// it might have been invalidated, rotated or changed in the meantime
+		$oldTokenHash = $token->getToken();
+		try {
+			$token = $this->mapper->getToken($oldTokenHash);
+		} catch (DoesNotExistException $ex) {
+			$this->cacheInvalidHash($oldTokenHash);
+			throw new InvalidTokenException('Token does not exist: ' . $ex->getMessage(), 0, $ex);
+		}
+		if ($token->getType() === OCPIToken::WIPE_TOKEN) {
+			$this->cacheToken($token);
+			throw new WipeTokenException($token);
+		}
+
 		// Decrypt private key with oldTokenId
 		$privateKey = $this->decrypt($token->getPrivateKey(), $oldTokenId);
 		// Encrypt with the new token
 		$token->setPrivateKey($this->encrypt($privateKey, $newTokenId));
 
-		$token->setToken($this->hashToken($newTokenId));
+		$newTokenHash = $this->hashToken($newTokenId);
+		$token->setToken($newTokenHash);
 		$this->updateToken($token);
+
+		if ($oldTokenHash !== $newTokenHash) {
+			$this->cacheInvalidHash($oldTokenHash);
+		}
 
 		return $token;
 	}
