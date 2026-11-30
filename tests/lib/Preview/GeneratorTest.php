@@ -110,6 +110,41 @@ class GeneratorTest extends TestCase {
 		$this->assertSame(1000, $result->getSize());
 	}
 
+	public function testGeneratePreviewWithoutCachingResult(): void {
+		$file = $this->getFile(42, 'myMimeType');
+
+		$maxPreview = new Preview();
+		$maxPreview->setWidth(1000);
+		$maxPreview->setHeight(1000);
+		$maxPreview->setMax(true);
+		$maxPreview->setSize(1000);
+		$maxPreview->setVersion(null);
+		$maxPreview->setMimeType('image/png');
+
+		$mapper = $this->getAutoMock(PreviewMapper::class);
+		$mapper->method('getAvailablePreviews')
+			->with([42])
+			->willReturn([42 => [$maxPreview]]);
+		$mapper->expects($this->never())->method('insert');
+		$this->getAutoMock(StorageFactory::class)
+			->expects($this->never())->method('writePreview');
+		$this->getAutoMock(IPreview::class)
+			->method('isMimeSupported')->with('myMimeType')->willReturn(true);
+
+		$resized = $this->getMockImage(256, 256, 'resized preview');
+		$source = $this->createMock(IImage::class);
+		$source->method('valid')->willReturn(true);
+		$source->expects($this->once())
+			->method('resizeCopy')->with(256)->willReturn($resized);
+		$this->getAutoMock(GeneratorHelper::class)
+			->method('getImage')->willReturn($source);
+
+		$result = $this->generator->getPreview($file, 100, 100, cacheResult: false);
+
+		$this->assertSame('256-256.png', $result->getName());
+		$this->assertSame('resized preview', $result->getContent());
+	}
+
 	#[TestWith([true])]
 	#[TestWith([false])]
 	public function testGetNewPreview(bool $hasVersion): void {
