@@ -1030,27 +1030,15 @@ trait Provisioning {
 		}
 	}
 
-	/**
-	 * @Then user :user verifies email :email
-	 */
+	#[When('/^user "([^"]*)" verifies email "([^"]*)"$/')]
 	public function userVerifiesEmail(string $userId, string $email): void {
-		$fullUrl = $this->baseUrl . "v{$this->apiVersion}.php/apps/testing/api/v1/mailverification";
-		$client = new Client();
-		$options = [];
-		if ($this->currentUser === 'admin') {
-			$options['auth'] = $this->adminUser;
-		}
-
-		$options['form_params'] = [
-			'userid' => $userId,
-			'email' => $email,
-		];
-
-		$options['headers'] = [
-			'OCS-APIREQUEST' => 'true',
-		];
-
-		$this->response = $client->post($fullUrl, $options);
+		$previousUser = $this->currentUser;
+		$this->currentUser = 'admin';
+		$this->sendingToWith('POST', '/apps/testing/api/v1/mailverification', new TableNode([
+			['userId', $userId],
+			['email', $email],
+		]));
+		$this->currentUser = $previousUser;
+		$this->theHTTPStatusCodeShouldBe('200');
 	}
 }
-

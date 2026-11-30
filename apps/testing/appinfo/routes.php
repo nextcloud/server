@@ -71,7 +71,7 @@ return [
 			'verb' => 'GET',
 		],
 		[
-			'name' => 'MailVerificationTest',
+			'name' => 'MailVerificationTest#verify',
 			'url' => '/api/v1/mailverification',
 			'verb' => 'POST',
 		],

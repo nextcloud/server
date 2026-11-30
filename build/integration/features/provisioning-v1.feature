@@ -141,13 +141,11 @@ Feature: provisioning
       | value | no.reply@nextcloud.com |
     And the OCS status code should be "100"
     And the HTTP status code should be "200"
-    And user "brand-new-user" verifies email "no.reply@nextcloud.com"
     And sending "PUT" to "/cloud/users/brand-new-user" with
       | key | additional_mail |
       | value | noreply@nextcloud.com |
     And the OCS status code should be "100"
     And the HTTP status code should be "200"
-    And user "brand-new-user" verifies email "noreply@nextcloud.com"
     And sending "PUT" to "/cloud/users/brand-new-user" with
       | key | phone |
       | value | +49 711 / 25 24 28-90 |
@@ -277,11 +275,13 @@ Feature: provisioning
       | value | no.reply3@nextcloud.com |
     And the OCS status code should be "100"
     And the HTTP status code should be "200"
+    And user "brand-new-user" verifies email "no.reply3@nextcloud.com"
     And sending "PUT" to "/cloud/users/brand-new-user" with
       | key | additional_mail |
       | value | noreply4@nextcloud.com |
     And the OCS status code should be "100"
     And the HTTP status code should be "200"
+    And user "brand-new-user" verifies email "noreply4@nextcloud.com"
     When sending "PUT" to "/cloud/users/brand-new-user/additional_mailScope" with
       | key | no.reply3@nextcloud.com |
       | value | v2-federated |
@@ -343,7 +343,7 @@ Feature: provisioning
       | value | noreply7@nextcloud.com |
     And the OCS status code should be "100"
     And the HTTP status code should be "200"
-    And user "brand-new-user" verifies email "no.reply7@nextcloud.com"
+    And user "brand-new-user" verifies email "noreply7@nextcloud.com"
     When sending "PUT" to "/cloud/users/brand-new-user/additional_mail" with
       | key | no.reply6@nextcloud.com |
       | value | |
@@ -353,6 +353,20 @@ Feature: provisioning
       | additional_mail | noreply7@nextcloud.com |
     Then user "brand-new-user" has not
       | additional_mail | no.reply6@nextcloud.com |
+
+  Scenario: Unverified additional email addresses are not returned
+    Given user "brand-new-user" exists
+    And As an "brand-new-user"
+    When sending "PUT" to "/cloud/users/brand-new-user" with
+      | key | additional_mail |
+      | value | no.reply8@nextcloud.com |
+    And the OCS status code should be "100"
+    And the HTTP status code should be "200"
+    Then user "brand-new-user" has not
+      | additional_mail | no.reply8@nextcloud.com |
+    When user "brand-new-user" verifies email "no.reply8@nextcloud.com"
+    Then user "brand-new-user" has
+      | additional_mail | no.reply8@nextcloud.com |
 
   Scenario: An admin cannot edit user account property scopes
     Given As an "admin"
