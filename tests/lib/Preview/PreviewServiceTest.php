@@ -59,4 +59,46 @@ class PreviewServiceTest extends TestCase {
 		$this->assertCount(1, $files);
 		$this->assertCount(10, $files[0]['fileIds']);
 	}
+
+	public function testGetAvailableFileIdsAcrossPages(): void {
+		$expected = [];
+		for ($i = 0; $i < 1001; $i++) {
+			$fileId = 100000 + $i;
+			$storageId = 1 + ($i % 2);
+			$expected[$fileId] = $storageId;
+			$this->insertPreview($fileId, $storageId, 100);
+		}
+
+		// A second preview for the same file must not produce another file ID.
+		$this->insertPreview(100000, 1, 200);
+
+		$actual = [];
+		foreach ($this->previewService->getAvailableFileIds() as $group) {
+			foreach ($group['fileIds'] as $fileId) {
+				$this->assertArrayNotHasKey($fileId, $actual, "Duplicate file ID: $fileId");
+				$actual[$fileId] = $group['storageId'];
+			}
+		}
+
+		ksort($actual);
+		$this->assertSame($expected, $actual);
+	}
+
+	private function insertPreview(int $fileId, int $storageId, int $size): void {
+		$preview = new Preview();
+		$preview->generateId();
+		$preview->setFileId($fileId);
+		$preview->setStorageId($storageId);
+		$preview->setWidth($size);
+		$preview->setHeight($size);
+		$preview->setMax(true);
+		$preview->setSourceMimeType('image/jpeg');
+		$preview->setCropped(true);
+		$preview->setEncrypted(false);
+		$preview->setMimetype('image/jpeg');
+		$preview->setEtag('abc');
+		$preview->setMtime(time());
+		$preview->setSize(0);
+		$this->previewMapper->insert($preview);
+	}
 }
