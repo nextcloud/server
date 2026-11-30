@@ -170,4 +170,23 @@ class PreviewManagerTest extends TestCase {
 		$this->expectException(NotFoundException::class);
 		$this->previewManager->getPreview($file);
 	}
+
+	public function testAvailabilityUsesMimeTypeOverride(): void {
+		$this->systemConfig = ['enabledPreviewProviders' => [PNG::class]];
+
+		$mount = $this->createMock(IMountPoint::class);
+		$mount->method('getOption')->with('previews', true)->willReturn(true);
+		$file = $this->createMock(File::class);
+		$file->expects($this->never())->method('getMimeType');
+		$file->method('getMountPoint')->willReturn($mount);
+
+		$provider = $this->createMock(IProviderV2::class);
+		$provider->expects($this->once())
+			->method('isAvailable')->with($file)->willReturn(true);
+		$this->helper->expects($this->once())
+			->method('getProvider')->willReturn($provider);
+
+		$this->assertTrue($this->previewManager->isAvailable($file, 'image/png'));
+		$this->assertFalse($this->previewManager->isAvailable($file, 'text/plain'));
+	}
 }
