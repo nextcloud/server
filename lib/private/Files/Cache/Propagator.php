@@ -117,10 +117,14 @@ class Propagator implements IPropagator {
 			}
 		}
 
+		$useTransaction = $this->connection->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE;
 		for ($i = 0; $i < self::MAX_RETRIES; $i++) {
+			if ($useTransaction) {
+				$this->connection->beginTransaction();
+			}
+
 			try {
-				if ($this->connection->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {
-					$this->connection->beginTransaction();
+				if ($useTransaction) {
 					// Lock all the rows first with a SELECT FOR UPDATE ordered by path_hash
 					$forUpdate = $this->connection->getQueryBuilder();
 					$forUpdate->select('fileid')
@@ -137,7 +141,7 @@ class Propagator implements IPropagator {
 				}
 				break;
 			} catch (DbalException $e) {
-				if ($this->connection->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {
+				if ($useTransaction) {
 					$this->connection->rollBack();
 				}
 				if (!$e->isRetryable()) {
@@ -196,9 +200,8 @@ class Propagator implements IPropagator {
 		// Ensure rows are always locked in the same order
 		uasort($this->batch, static fn (array $a, array $b) => $a['hash'] <=> $b['hash']);
 
+		$this->connection->beginTransaction();
 		try {
-			$this->connection->beginTransaction();
-
 			$storageId = $this->storage->getCache()->getNumericStorageId();
 
 			if ($this->connection->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {

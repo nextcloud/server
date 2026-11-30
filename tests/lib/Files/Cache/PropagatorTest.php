@@ -8,9 +8,14 @@
 
 namespace Test\Files\Cache;
 
+use Doctrine\DBAL\Exception as DoctrineException;
+use OC\DB\Exceptions\DbalException;
+use OC\Files\Cache\Propagator;
 use OC\Files\Storage\Temporary;
 use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\Storage\IStorage;
+use OCP\IDBConnection;
+use OCP\Server;
 use Test\TestCase;
 
 #[\PHPUnit\Framework\Attributes\Group('DB')]
@@ -130,5 +135,38 @@ class PropagatorTest extends TestCase {
 		$this->assertEquals($oldInfos['foo']->getSize() + 2, $newInfos['foo']->getSize());
 		$this->assertEquals($oldInfos['foo/bar']->getSize() + 2, $newInfos['foo/bar']->getSize());
 		$this->assertEquals($oldInfos['foo/baz']->getSize(), $newInfos['foo/baz']->getSize());
+	}
+
+	public function testPropagateChangeBeginTransactionFails(): void {
+		$exception = DbalException::wrap(new DoctrineException('The transaction could not be started'));
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('getDatabaseProvider')
+			->willReturn(IDBConnection::PLATFORM_MYSQL);
+		$connection->method('getQueryBuilder')
+			->willReturnCallback(Server::get(IDBConnection::class)->getQueryBuilder(...));
+		$connection->method('beginTransaction')
+			->willThrowException($exception);
+		$connection->expects($this->never())
+			->method('rollBack');
+		$propagator = new Propagator($this->storage, $connection);
+
+		$this->expectExceptionObject($exception);
+		$propagator->propagateChange('foo/bar/file.txt', time(), 10);
+	}
+
+	public function testCommitBatchBeginTransactionFails(): void {
+		$exception = new \RuntimeException('The transaction could not be started');
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('beginTransaction')
+			->willThrowException($exception);
+		$connection->expects($this->never())
+			->method('rollBack');
+
+		$propagator = new Propagator($this->storage, $connection);
+		$propagator->beginBatch();
+		$propagator->propagateChange('foo/bar/file.txt', time(), 10);
+
+		$this->expectExceptionObject($exception);
+		$propagator->commitBatch();
 	}
 }

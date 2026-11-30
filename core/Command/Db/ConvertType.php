@@ -375,9 +375,8 @@ class ConvertType extends Command implements CompletionAwareInterface {
 
 			$result = $query->executeQuery();
 
+			$toDB->beginTransaction();
 			try {
-				$toDB->beginTransaction();
-
 				foreach ($result->iterateAssociative() as $row) {
 					$progress->advance();
 					if (!$parametersCreated) {
