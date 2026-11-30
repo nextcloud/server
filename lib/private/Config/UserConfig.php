@@ -2069,6 +2069,7 @@ class UserConfig implements IUserConfig {
 		}
 
 		$line = 'The user config key ' . $configAppKey . ' is not defined in the config lexicon';
+		$strictness = Strictness::IGNORE;
 		switch ($strictness) {
 			case Strictness::IGNORE:
 				return true;

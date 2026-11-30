@@ -1843,6 +1843,7 @@ class AppConfig implements IAppConfig {
 		}
 
 		$line = 'The app config key ' . $configAppKey . ' is not defined in the config lexicon';
+		$strictness = Strictness::IGNORE;
 		switch ($strictness) {
 			case Strictness::IGNORE:
 				return true;
