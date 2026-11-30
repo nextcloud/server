@@ -8,14 +8,22 @@
 
 namespace Test\Files\Cache;
 
+use Doctrine\DBAL\Driver\Exception as TheDriverException;
 use Doctrine\DBAL\Exception as DoctrineException;
+use Doctrine\DBAL\Exception\DeadlockException;
+use Doctrine\DBAL\Exception\LockWaitTimeoutException;
+use OC\DB\Connection;
+use OC\DB\ConnectionAdapter;
 use OC\DB\Exceptions\DbalException;
+use OC\DB\QueryBuilder\Sharded\ShardDefinition;
 use OC\Files\Cache\Propagator;
 use OC\Files\Storage\Temporary;
 use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\Storage\IStorage;
 use OCP\IDBConnection;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
 #[\PHPUnit\Framework\Attributes\Group('DB')]
@@ -140,8 +148,6 @@ class PropagatorTest extends TestCase {
 	public function testPropagateChangeBeginTransactionFails(): void {
 		$exception = DbalException::wrap(new DoctrineException('The transaction could not be started'));
 		$connection = $this->createMock(IDBConnection::class);
-		$connection->method('getDatabaseProvider')
-			->willReturn(IDBConnection::PLATFORM_MYSQL);
 		$connection->method('getQueryBuilder')
 			->willReturnCallback(Server::get(IDBConnection::class)->getQueryBuilder(...));
 		$connection->method('beginTransaction')
@@ -168,5 +174,210 @@ class PropagatorTest extends TestCase {
 
 		$this->expectExceptionObject($exception);
 		$propagator->commitBatch();
+	}
+
+	public function testPropagateChangeRetriesAfterFailedCommit(): void {
+		$connection = $this->createConnectionWithFailingCommits(1);
+		if ($connection->getDatabaseProvider() === IDBConnection::PLATFORM_SQLITE) {
+			$this->markTestSkipped('Changes are not repeated on SQLite');
+		}
+		$oldSize = $this->storage->getCache()->get('foo')->getSize();
+
+		(new Propagator($this->storage, $connection))->propagateChange('foo/bar/file.txt', time(), 10);
+
+		$this->assertSame(2, $connection->commits);
+		$this->assertEquals($oldSize + 10, $this->storage->getCache()->get('foo')->getSize());
+	}
+
+	public static function dataPropagateChangeLogsAnError(): array {
+		return [
+			'deadlock' => ['exceptionClass' => DeadlockException::class, 'expectedAttempts' => Propagator::MAX_RETRIES],
+			'lock wait timeout' => ['exceptionClass' => LockWaitTimeoutException::class, 'expectedAttempts' => 1],
+		];
+	}
+
+	/** @param class-string<DeadlockException|LockWaitTimeoutException> $exceptionClass */
+	#[DataProvider('dataPropagateChangeLogsAnError')]
+	public function testPropagateChangeLogsAnError(string $exceptionClass, int $expectedAttempts): void {
+		$connection = $this->createConnectionWithFailingCommits(Propagator::MAX_RETRIES, exceptionClass: $exceptionClass);
+		$oldSize = $this->storage->getCache()->get('foo')->getSize();
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())
+			->method('error')
+			->with('Could not propagate the change of {path} on storage {storage}', $this->callback(
+				fn (array $context): bool => $context['app'] === 'core'
+					&& $context['path'] === 'foo/bar/file.txt'
+					&& $context['storage'] === $this->storage->getCache()->getNumericStorageId()
+					&& $context['exception'] instanceof DbalException,
+			));
+		$this->overwriteService(LoggerInterface::class, $logger);
+
+		(new Propagator($this->storage, $connection))->propagateChange('foo/bar/file.txt', time(), 10);
+
+		$isSqlite = $connection->getDatabaseProvider() === IDBConnection::PLATFORM_SQLITE;
+		$this->assertSame($isSqlite ? 1 : $expectedAttempts, $connection->commits);
+		$this->assertEquals($oldSize, $this->storage->getCache()->get('foo')->getSize());
+	}
+
+	public function testPropagateChangeFailsInsideATransaction(): void {
+		$connection = $this->createConnectionWithFailingCommits(1);
+		$oldSize = $this->storage->getCache()->get('foo')->getSize();
+		$connection->beginTransaction();
+
+		try {
+			(new Propagator($this->storage, $connection))->propagateChange('foo/bar/file.txt', time(), 10);
+			$this->fail('The propagation should fail');
+		} catch (DbalException $e) {
+			$this->assertTrue($e->isRetryable());
+		} finally {
+			$connection->rollBack();
+		}
+
+		$this->assertSame(1, $connection->commits);
+		$this->assertEquals($oldSize, $this->storage->getCache()->get('foo')->getSize());
+	}
+
+	public function testPropagateChangeFailsIfTheEnclosingTransactionIsLost(): void {
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('getQueryBuilder')
+			->willReturnCallback(Server::get(IDBConnection::class)->getQueryBuilder(...));
+		$connection->method('inTransaction')
+			->willReturnOnConsecutiveCalls(true, true, false);
+		$exception = DbalException::wrap(new DeadlockException($this->createMock(TheDriverException::class), null));
+		$connection->expects($this->once())
+			->method('beginTransaction')
+			->willThrowException($exception);
+
+		$this->expectExceptionObject($exception);
+		(new Propagator($this->storage, $connection))->propagateChange('foo/bar/file.txt', time(), 10);
+	}
+
+	public static function dataCommitBatchAttempts(): array {
+		return [
+			'MySQL' => ['databaseProvider' => IDBConnection::PLATFORM_MYSQL, 'isSharded' => false, 'expectedAttempts' => Propagator::MAX_RETRIES],
+			'SQLite' => ['databaseProvider' => IDBConnection::PLATFORM_SQLITE, 'isSharded' => false, 'expectedAttempts' => 1],
+			'sharded' => ['databaseProvider' => IDBConnection::PLATFORM_MYSQL, 'isSharded' => true, 'expectedAttempts' => 1],
+		];
+	}
+
+	#[DataProvider('dataCommitBatchAttempts')]
+	public function testCommitBatchAttempts(string $databaseProvider, bool $isSharded, int $expectedAttempts): void {
+		$exception = DbalException::wrap(new DeadlockException($this->createMock(TheDriverException::class), null));
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('getDatabaseProvider')
+			->willReturn($databaseProvider);
+		$connection->method('getShardDefinition')
+			->willReturn($isSharded ? $this->createMock(ShardDefinition::class) : null);
+		$connection->expects($this->exactly($expectedAttempts))
+			->method('beginTransaction')
+			->willThrowException($exception);
+		$propagator = new Propagator($this->storage, $connection);
+		$propagator->beginBatch();
+		$propagator->propagateChange('foo/bar/file.txt', time(), 10);
+
+		$this->expectExceptionObject($exception);
+		$propagator->commitBatch();
+	}
+
+	public function testCommitEmptyBatch(): void {
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->expects($this->never())
+			->method('beginTransaction');
+		$propagator = new Propagator($this->storage, $connection);
+		$propagator->beginBatch();
+
+		$propagator->commitBatch();
+	}
+
+	public static function dataPropagateChangeAttempts(): array {
+		return [
+			'MySQL' => ['databaseProvider' => IDBConnection::PLATFORM_MYSQL, 'expectedAttempts' => Propagator::MAX_RETRIES],
+			'SQLite' => ['databaseProvider' => IDBConnection::PLATFORM_SQLITE, 'expectedAttempts' => 1],
+		];
+	}
+
+	#[DataProvider('dataPropagateChangeAttempts')]
+	public function testPropagateChangeAttempts(string $databaseProvider, int $expectedAttempts): void {
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('getDatabaseProvider')
+			->willReturn($databaseProvider);
+		$connection->method('getQueryBuilder')
+			->willReturnCallback(Server::get(IDBConnection::class)->getQueryBuilder(...));
+		$connection->expects($this->exactly($expectedAttempts))
+			->method('beginTransaction')
+			->willThrowException(DbalException::wrap(new DeadlockException($this->createMock(TheDriverException::class), null)));
+
+		(new Propagator($this->storage, $connection))->propagateChange('foo/bar/file.txt', time(), 10);
+	}
+
+	public function testCommitBatchRetriesAfterFailedCommit(): void {
+		$connection = $this->createConnectionWithFailingCommits(1);
+		if ($connection->getDatabaseProvider() === IDBConnection::PLATFORM_SQLITE) {
+			$this->markTestSkipped('Batches are not repeated on SQLite');
+		}
+		$oldSize = $this->storage->getCache()->get('foo')->getSize();
+		$propagator = new Propagator($this->storage, $connection);
+		$propagator->beginBatch();
+		$propagator->propagateChange('foo/bar/file.txt', time(), 10);
+
+		$propagator->commitBatch();
+
+		$this->assertSame(2, $connection->commits);
+		$this->assertEquals($oldSize + 10, $this->storage->getCache()->get('foo')->getSize());
+	}
+
+	public function testCommitBatchDiscardsTheBatchAfterTheLastAttempt(): void {
+		$connection = $this->createConnectionWithFailingCommits(Propagator::MAX_RETRIES);
+		$oldSize = $this->storage->getCache()->get('foo')->getSize();
+		$propagator = new Propagator($this->storage, $connection);
+		$propagator->beginBatch();
+		$propagator->propagateChange('foo/bar/file.txt', time(), 10);
+		try {
+			$propagator->commitBatch();
+			$this->fail('The batch should fail');
+		} catch (DbalException) {
+		}
+		$connection->failingCommits = 0;
+
+		$propagator->beginBatch();
+		$propagator->commitBatch();
+
+		$this->assertEquals($oldSize, $this->storage->getCache()->get('foo')->getSize());
+	}
+
+	/**
+	 * A connection whose first commits fail, as a rejected COMMIT on a Galera cluster does
+	 *
+	 * @param class-string<DeadlockException|LockWaitTimeoutException> $exceptionClass
+	 */
+	private function createConnectionWithFailingCommits(int $failingCommits, string $exceptionClass = DeadlockException::class): ConnectionAdapter {
+		/** @var ConnectionAdapter $connection */
+		$connection = Server::get(IDBConnection::class);
+		if ($connection->getShardDefinition('filecache') !== null) {
+			$this->markTestSkipped('Transactions do not cover sharded tables');
+		}
+
+		$exception = DbalException::wrap(new $exceptionClass($this->createMock(TheDriverException::class), null));
+
+		return new class($connection->getInner(), $failingCommits, $exception) extends ConnectionAdapter {
+			public int $commits = 0;
+
+			public function __construct(
+				Connection $inner,
+				public int $failingCommits,
+				private DbalException $exception,
+			) {
+				parent::__construct($inner);
+			}
+
+			#[\Override]
+			public function commit(): void {
+				if (++$this->commits <= $this->failingCommits) {
+					$this->getInner()->rollBack();
+					throw $this->exception;
+				}
+				parent::commit();
+			}
+		};
 	}
 }
