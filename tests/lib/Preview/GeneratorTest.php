@@ -805,4 +805,37 @@ class GeneratorTest extends TestCase {
 
 		$this->generator->getPreview($file, 100, 100, false);
 	}
+
+	public function testDuplicateInsertFailsWhenExistingPreviewIsMissing(): void {
+		$entry = new Preview();
+		$entry->setFileId(42);
+		$entry->setWidth(256);
+		$entry->setHeight(256);
+		$entry->setMimetypeId(7);
+		$entry->setCropped(false);
+		$entry->setVersion(null);
+
+		$exception = new class('duplicate key') extends \OCP\DB\Exception {
+			#[\Override]
+			public function getReason(): int {
+				return self::REASON_UNIQUE_CONSTRAINT_VIOLATION;
+			}
+		};
+
+		$storage = $this->getAutoMock(StorageFactory::class);
+		$storage->method('writePreview')->willReturn(12);
+		$storage->expects($this->once())
+			->method('deleteUnreferencedPreview')
+			->with($this->identicalTo($entry));
+
+		$mapper = $this->getAutoMock(PreviewMapper::class);
+		$mapper->method('insert')->willThrowException($exception);
+		$mapper->expects($this->once())
+			->method('getPreviewForSpecification')
+			->willReturn(null);
+
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('Unable to save a preview because it already exists');
+		$this->generator->savePreview($entry, $this->getMockImage(256, 256, 'preview data'));
+	}
 }
