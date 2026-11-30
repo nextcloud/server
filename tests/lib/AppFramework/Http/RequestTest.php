@@ -706,6 +706,70 @@ class RequestTest extends \Test\TestCase {
 				['HTTP_X_FORWARDED_FOR'],
 				'2001:db8:85a3:8d3:1319:8a2e:370:7348',
 			],
+			'IPv6 link-local with zone' => [
+				[
+					'REMOTE_ADDR' => '10.0.0.2',
+					'HTTP_X_FORWARDED_FOR' => '203.0.113.1, fe80::a%eth0',
+				],
+				['10.0.0.2'],
+				['HTTP_X_FORWARDED_FOR'],
+				'fe80::a',
+			],
+			'IPv6 link-local with zone, brackets and port' => [
+				[
+					'REMOTE_ADDR' => '10.0.0.2',
+					'HTTP_X_FORWARDED_FOR' => '203.0.113.1, [fe80::a%eth0]:8080',
+				],
+				['10.0.0.2'],
+				['HTTP_X_FORWARDED_FOR'],
+				'fe80::a',
+			],
+			'Trusted proxy configured without zone' => [
+				[
+					'REMOTE_ADDR' => '10.0.0.2',
+					'HTTP_X_FORWARDED_FOR' => '203.0.113.1, fe80::1%eth0',
+				],
+				['10.0.0.2', 'fe80::1'],
+				['HTTP_X_FORWARDED_FOR'],
+				'203.0.113.1',
+			],
+			'Invalid entry "unknown" stops the walk' => [
+				[
+					'REMOTE_ADDR' => '10.0.0.2',
+					'HTTP_X_FORWARDED_FOR' => '203.0.113.1, unknown',
+				],
+				['10.0.0.2'],
+				['HTTP_X_FORWARDED_FOR'],
+				'10.0.0.2',
+			],
+			'Invalid entry "unix:" stops the walk' => [
+				[
+					'REMOTE_ADDR' => '10.0.0.2',
+					'HTTP_X_FORWARDED_FOR' => '203.0.113.1, unix:',
+				],
+				['10.0.0.2'],
+				['HTTP_X_FORWARDED_FOR'],
+				'10.0.0.2',
+			],
+			'Invalid entry between trusted proxies' => [
+				[
+					'REMOTE_ADDR' => '10.0.0.2',
+					'HTTP_X_FORWARDED_FOR' => '203.0.113.1, unknown, 10.0.0.3',
+				],
+				['10.0.0.2', '10.0.0.3'],
+				['HTTP_X_FORWARDED_FOR'],
+				'10.0.0.2',
+			],
+			'Invalid entry does not fall back to another header' => [
+				[
+					'REMOTE_ADDR' => '10.0.0.2',
+					'HTTP_X_FORWARDED' => '203.0.113.2',
+					'HTTP_X_FORWARDED_FOR' => '203.0.113.1, unknown',
+				],
+				['10.0.0.2'],
+				['HTTP_X_FORWARDED', 'HTTP_X_FORWARDED_FOR'],
+				'10.0.0.2',
+			],
 		];
 	}
 
