@@ -1253,6 +1253,26 @@ class SessionTest extends \Test\TestCase {
 		$this->userSession->createRememberMeToken($user);
 	}
 
+	public function testCreateRememberMeTokenWithAutoLogout(): void {
+		$user = $this->createMock(IUser::class);
+		$this->config
+			->expects($this->once())
+			->method('getSystemValueBool')
+			->with('auto_logout', false)
+			->willReturn(true);
+		$this->random
+			->expects($this->never())
+			->method('generate');
+		$this->config
+			->expects($this->never())
+			->method('setUserValue');
+		$this->userSession
+			->expects($this->never())
+			->method('setMagicInCookie');
+
+		$this->userSession->createRememberMeToken($user);
+	}
+
 	public static function renewMagicSessionIdData(): array {
 		return [
 			'cookie holds the old session id' => ['cookies' => ['nc_username' => 'u', 'nc_token' => 't', 'nc_session_id' => 'old'], 'expectRenewal' => true],
