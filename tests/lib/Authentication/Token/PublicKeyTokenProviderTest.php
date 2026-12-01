@@ -376,7 +376,13 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$type = IToken::PERMANENT_TOKEN;
 
 		$oldToken = $this->tokenProvider->generateToken($token, $uid, $user, $password, $name, $type, IToken::DO_NOT_REMEMBER);
+		$oldToken->setId(1);
 
+		$this->config->method('getUserKeys')
+			->with($uid, 'login_token_2fa')
+			->willReturn([]);
+		$this->config->expects($this->never())
+			->method('setUserValue');
 		$this->mapper
 			->expects($this->once())
 			->method('getToken')
@@ -416,7 +422,13 @@ class PublicKeyTokenProviderTest extends TestCase {
 				['auth.storeCryptedPassword', true, true],
 			]);
 		$oldToken = $this->tokenProvider->generateToken($token, $uid, $user, $password, $name, $type, IToken::DO_NOT_REMEMBER);
+		$oldToken->setId(1);
 
+		$this->config->method('getUserKeys')
+			->with($uid, 'login_token_2fa')
+			->willReturn([]);
+		$this->config->expects($this->never())
+			->method('setUserValue');
 		$this->mapper
 			->expects($this->once())
 			->method('getToken')
@@ -442,6 +454,46 @@ class PublicKeyTokenProviderTest extends TestCase {
 			}));
 
 		$this->tokenProvider->renewSessionToken('oldIdtokentokentokentoken', 'newIdtokentokentokentoken');
+	}
+
+	public function testRenewSessionTokenKeepsPendingSecondFactor(): void {
+		$uid = 'user';
+
+		$oldToken = $this->tokenProvider->generateToken('oldIdtokentokentokentoken', $uid, 'User', null, 'name');
+		$oldToken->setId(1);
+
+		$this->mapper
+			->expects($this->once())
+			->method('getToken')
+			->with(hash('sha512', 'oldIdtokentokentokentoken' . '1f4h9s'))
+			->willReturn($oldToken);
+		$this->mapper
+			->expects($this->once())
+			->method('insert')
+			->willReturnCallback(function (PublicKeyToken $token): PublicKeyToken {
+				$token->setId(2);
+				return $token;
+			});
+		$this->mapper
+			->expects($this->once())
+			->method('delete')
+			->with($oldToken);
+		$this->config->method('getUserKeys')
+			->with($uid, 'login_token_2fa')
+			->willReturn(['1', '7']);
+		$this->config->method('getUserValue')
+			->with($uid, 'login_token_2fa', '1')
+			->willReturn('1234');
+		$this->config->expects($this->once())
+			->method('setUserValue')
+			->with($uid, 'login_token_2fa', '2', '1234');
+		$this->config->expects($this->once())
+			->method('deleteUserValue')
+			->with($uid, 'login_token_2fa', '1');
+
+		$newToken = $this->tokenProvider->renewSessionToken('oldIdtokentokentokentoken', 'newIdtokentokentokentoken');
+
+		$this->assertSame(2, $newToken->getId());
 	}
 
 	public function testGetToken(): void {
