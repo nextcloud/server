@@ -11,7 +11,6 @@ namespace OCA\DAV\Tests\unit\Connector\Sabre\RequestTest;
 
 use OC\Files\View;
 use OCP\IAppConfig;
-use OCP\ITempManager;
 use OCP\Server;
 use Test\Traits\EncryptionTrait;
 
@@ -26,13 +25,12 @@ class EncryptionUploadTest extends UploadTest {
 	use EncryptionTrait;
 
 	protected function setupUser($name, $password): View {
-		$this->createUser($name, $password);
-		$tmpFolder = Server::get(ITempManager::class)->getTemporaryFolder();
-		$this->registerMount($name, '\OC\Files\Storage\Local', '/' . $name, ['datadir' => $tmpFolder]);
-		// we use per-user keys
 		Server::get(IAppConfig::class)->setValueBool('encryption', 'useMasterKey', false);
-		$this->setupForUser($name, $password);
+		return parent::setupUser($name, $password);
+	}
+
+	protected function loginUser(string $name, string $password): void {
 		$this->loginWithEncryption($name);
-		return new View('/' . $name . '/files');
+		$this->setupForUser($name, $password);
 	}
 }
