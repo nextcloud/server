@@ -26,6 +26,9 @@ async function seedNumberedFiles(request: APIRequestContext, user: User, count: 
 }
 
 test.describe('Files: Scrolling to the selected file (list view)', () => {
+	// Seeding the files and the extra page load before each test take a large part of the default timeout on CI
+	test.slow()
+
 	let fileIds: Record<number, number>
 
 	test.beforeEach(async ({ page, user, filesListPage }) => {
@@ -65,6 +68,9 @@ test.describe('Files: Scrolling to the selected file (list view)', () => {
 })
 
 test.describe('Files: Scrolling to the selected file (grid view)', () => {
+	// Seeding the files and the extra page load before each test take a large part of the default timeout on CI
+	test.slow()
+
 	let fileIds: Record<number, number>
 
 	test.beforeEach(async ({ page, user, filesListPage }) => {
