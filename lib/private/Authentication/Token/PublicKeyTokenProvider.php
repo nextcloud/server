@@ -188,6 +188,16 @@ class PublicKeyTokenProvider implements IProvider {
 				$token->getRemember()
 			);
 
+			// Pending second factors are tracked by token id
+			// @see \OC\Authentication\TwoFactorAuth\Manager::needsSecondFactor()
+			$uid = $token->getUID();
+			$oldId = (string)$token->getId();
+			if (in_array($oldId, $this->config->getUserKeys($uid, 'login_token_2fa'), true)) {
+				$pendingSince = $this->config->getUserValue($uid, 'login_token_2fa', $oldId);
+				$this->config->setUserValue($uid, 'login_token_2fa', (string)$newToken->getId(), $pendingSince);
+				$this->config->deleteUserValue($uid, 'login_token_2fa', $oldId);
+			}
+
 			$this->mapper->delete($token);
 
 			return $newToken;
