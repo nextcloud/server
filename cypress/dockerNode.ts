@@ -124,6 +124,10 @@ export const configureNextcloud = async function() {
 	// Speed up test and make them less flaky. If a cron execution is needed, it can be triggered manually.
 	await runExec(container, ['php', 'occ', 'background:cron'], true)
 
+	// Disable bruteforce protection to not run into it
+	await runExec(container, ['php', 'occ', 'config:system:set', 'auth.bruteforce.protection.enabled', '--value', 'false', '--type', 'boolean'], true)
+	await runExec(container, ['php', 'occ', 'config:system:set', 'ratelimit.protection.enabled', '--value', 'false', '--type', 'boolean'], true)
+
 	console.log('└─ Nextcloud is now ready to use 🎉')
 }
 
