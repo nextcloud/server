@@ -196,7 +196,7 @@ class LoginListenerTest extends \Test\TestCase {
 		$this->logger->expects(self::once())
 			->method('warning')
 			->with(
-				self::stringContains($ppolicyDN),
+				self::stringContains('password policy entry'),
 				self::callback(static fn (array $context): bool => ($context['dn'] ?? null) === $ppolicyDN),
 			);
 		$this->notificationManager->expects(self::never())
