@@ -117,8 +117,8 @@ class PublicAuthTest extends \Test\TestCase {
 
 		$this->session->method('get')->with('public_link_authenticated_frontend')->willReturn(null);
 
-		$this->expectException(\Sabre\DAV\Exception\NotAuthenticated::class);
-		self::invokePrivate($this->auth, 'checkToken');
+		$result = self::invokePrivate($this->auth, 'checkToken');
+		$this->assertSame([false, 'No password supplied for password protected share'], $result);
 	}
 
 	public function testGetTokenInvalid(): void {
@@ -201,8 +201,8 @@ class PublicAuthTest extends \Test\TestCase {
 
 		$this->session->method('get')->with('public_link_authenticated_frontend')->willReturn('{"GX9HSGQrGE":"old-password"}');
 
-		$this->expectException(\Sabre\DAV\Exception\NotAuthenticated::class);
-		self::invokePrivate($this->auth, 'checkToken');
+		$result = self::invokePrivate($this->auth, 'checkToken');
+		$this->assertSame([false, 'No password supplied for password protected share'], $result);
 	}
 
 	public function testSessionInvalidatedByPasswordChange(): void {
@@ -244,8 +244,8 @@ class PublicAuthTest extends \Test\TestCase {
 
 		$passwordHash = 'new-password';
 
-		$this->expectException(\Sabre\DAV\Exception\NotAuthenticated::class);
-		self::invokePrivate($this->auth, 'checkToken');
+		$result = self::invokePrivate($this->auth, 'checkToken');
+		$this->assertSame([false, 'No password supplied for password protected share'], $result);
 	}
 
 	public function testCheckTokenPasswordNotAuthenticated(): void {
@@ -266,8 +266,8 @@ class PublicAuthTest extends \Test\TestCase {
 
 		$this->session->method('get')->with('public_link_authenticated_frontend')->willReturn(null);
 
-		$this->expectException(\Sabre\DAV\Exception\NotAuthenticated::class);
-		self::invokePrivate($this->auth, 'checkToken');
+		$result = self::invokePrivate($this->auth, 'checkToken');
+		$this->assertSame([false, 'No password supplied for password protected share'], $result);
 	}
 
 	public function testCheckTokenPasswordAuthenticatedWrongShare(): void {
@@ -288,8 +288,91 @@ class PublicAuthTest extends \Test\TestCase {
 
 		$this->session->method('get')->with('public_link_authenticated_frontend')->willReturn('{"other-token":"password"}');
 
-		$this->expectException(\Sabre\DAV\Exception\NotAuthenticated::class);
-		self::invokePrivate($this->auth, 'checkToken');
+		$result = self::invokePrivate($this->auth, 'checkToken');
+		$this->assertSame([false, 'No password supplied for password protected share'], $result);
+	}
+
+	public function testCheckWithoutCredentialsRunsStrictCookieCheck(): void {
+		$this->request->method('getRawPathInfo')
+			->willReturn('/dav/files/GX9HSGQrGE');
+		$this->request->method('passesStrictCookieCheck')->willReturn(false);
+
+		$share = $this->createMock(IShare::class);
+		$share->method('isPasswordProtected')->willReturn(true);
+
+		$this->shareManager->method('getShareByToken')
+			->with('GX9HSGQrGE')
+			->willReturn($share);
+
+		$this->urlGenerator->method('linkToRoute')->willReturn('/s/GX9HSGQrGE');
+
+		$cookies = $_COOKIE;
+		$_COOKIE = ['nc_session_id' => 'irrelevant'];
+
+		try {
+			$this->expectException(\Sabre\DAV\Exception\PreconditionFailed::class);
+			$this->auth->check(
+				new \Sabre\HTTP\Request('PROPFIND', '/public.php/dav/files/GX9HSGQrGE'),
+				new \Sabre\HTTP\Response(),
+			);
+		} finally {
+			$_COOKIE = $cookies;
+		}
+	}
+
+	public function testCheckWithCredentialsSkipsStrictCookieCheck(): void {
+		$this->request->method('getRawPathInfo')
+			->willReturn('/dav/files/GX9HSGQrGE');
+		$this->request->method('passesStrictCookieCheck')->willReturn(false);
+
+		$share = $this->createMock(IShare::class);
+		$share->method('isPasswordProtected')->willReturn(true);
+		$share->method('getShareType')->willReturn(IShare::TYPE_LINK);
+		$share->method('getToken')->willReturn('GX9HSGQrGE');
+		$share->method('getPassword')->willReturn('password-hash');
+		$share->method('isPasswordHashed')->willReturn(true);
+
+		$this->shareManager->method('getShareByToken')
+			->with('GX9HSGQrGE')
+			->willReturn($share);
+		$this->shareManager->method('checkPassword')
+			->with($share, 'password')
+			->willReturn(true);
+
+		$this->session->method('get')->with('public_link_authenticated_frontend')->willReturn('{"GX9HSGQrGE":"password-hash"}');
+
+		$request = new \Sabre\HTTP\Request('PROPFIND', '/public.php/dav/files/GX9HSGQrGE');
+		$request->addHeader('Authorization', 'Basic ' . base64_encode('GX9HSGQrGE:password'));
+
+		$cookies = $_COOKIE;
+		$_COOKIE = ['nc_session_id' => 'irrelevant'];
+
+		try {
+			$result = $this->auth->check($request, new \Sabre\HTTP\Response());
+		} finally {
+			$_COOKIE = $cookies;
+		}
+
+		$this->assertSame([true, 'principals/GX9HSGQrGE'], $result);
+	}
+
+	public static function dataChallenge(): array {
+		return [
+			'WebDAV client' => ['', 'Basic realm="Nextcloud", charset="UTF-8"'],
+			// a basic auth challenge would open the login popup of the browser
+			'ajax' => ['XMLHttpRequest', 'DummyBasic realm="Nextcloud"'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataChallenge')]
+	public function testChallenge(string $requestedWith, string $challenge): void {
+		$request = new \Sabre\HTTP\Request('PROPFIND', '/public.php/dav/files/GX9HSGQrGE', ['X-Requested-With' => $requestedWith]);
+		$response = new \Sabre\HTTP\Response();
+
+		$this->auth->challenge($request, $response);
+
+		$this->assertSame(401, $response->getStatus());
+		$this->assertSame($challenge, $response->getHeader('WWW-Authenticate'));
 	}
 
 	public function testNoShare(): void {

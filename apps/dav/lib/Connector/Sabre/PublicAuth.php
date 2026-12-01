@@ -64,10 +64,6 @@ class PublicAuth extends AbstractBasic {
 		try {
 			$this->throttler->sleepDelayOrThrowOnMax($this->request->getRemoteAddress(), self::BRUTEFORCE_ACTION);
 
-			if (count($_COOKIE) > 0 && !$this->request->passesStrictCookieCheck() && $this->getShare()->isPasswordProtected()) {
-				throw new PreconditionFailed('Strict cookie check failed');
-			}
-
 			$auth = new HTTP\Auth\Basic(
 				$this->realm,
 				$request,
@@ -75,6 +71,12 @@ class PublicAuth extends AbstractBasic {
 			);
 
 			$userpass = $auth->getCredentials();
+
+			// the check targets ambient session replay, supplied credentials are not ambient
+			if ($userpass === null && count($_COOKIE) > 0 && !$this->request->passesStrictCookieCheck() && $this->getShare()->isPasswordProtected()) {
+				throw new PreconditionFailed('Strict cookie check failed');
+			}
+
 			// If authentication provided, checking its validity
 			if ($userpass && !$this->validateUserPass($userpass[0], $userpass[1])) {
 				return [false, 'Username or password was incorrect'];
@@ -99,6 +101,17 @@ class PublicAuth extends AbstractBasic {
 			$this->logger->error($e->getMessage(), ['exception' => $e]);
 			throw new ServiceUnavailable("$class: $msg");
 		}
+	}
+
+	#[\Override]
+	public function challenge(RequestInterface $request, ResponseInterface $response): void {
+		if (in_array('XMLHttpRequest', explode(',', $request->getHeader('X-Requested-With') ?? ''), true)) {
+			// do not challenge over ajax, use dummy auth name to prevent browser popup
+			$response->addHeader('WWW-Authenticate', 'DummyBasic realm="' . $this->realm . '"');
+			$response->setStatus(401);
+			return;
+		}
+		parent::challenge($request, $response);
 	}
 
 	/**
@@ -146,7 +159,8 @@ class PublicAuth extends AbstractBasic {
 		// If the share is protected but user is not authenticated
 		if ($share->isPasswordProtected()) {
 			$this->throttler->registerAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress());
-			throw new NotAuthenticated();
+			// only a returned failure reaches Auth\Plugin::challenge()
+			return [false, 'No password supplied for password protected share'];
 		}
 
 		return [true, $this->principalPrefix . $token];
