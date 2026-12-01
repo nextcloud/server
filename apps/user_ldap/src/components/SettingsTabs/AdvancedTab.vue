@@ -119,9 +119,9 @@
 
 			<NcTextField
 				autocomplete="off"
-				:label="t('user_ldap', 'Dynamic Group Member URL')"
+				:label="t('user_ldap', 'Dynamic Group Member URL Attribute')"
 				:modelValue="ldapConfigProxy.ldapDynamicGroupMemberURL"
-				:helperText="t('user_ldap', 'The LDAP attribute that on group objects contains an LDAP search URL that determines what objects belong to the group. (An empty setting disables dynamic group membership functionality.)')"
+				:helperText="t('user_ldap', 'LDAP attribute on group entries containing member search URLs, for example memberURL. Leave empty to disable dynamic group membership.')"
 				@change="(event) => ldapConfigProxy.ldapDynamicGroupMemberURL = event.target.value" />
 
 			<NcCheckboxRadioSwitch
