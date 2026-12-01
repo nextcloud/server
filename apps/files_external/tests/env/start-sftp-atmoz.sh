@@ -32,7 +32,7 @@ password=12345
 
 container=`docker run -d atmoz/sftp $user:$password:1001`
 
-host=`docker inspect --format="{{.NetworkSettings.IPAddress}}" $container`
+host=`docker inspect --format="{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}" $container`
 
 cat > $thisFolder/config.sftp.php <<DELIM
 <?php
