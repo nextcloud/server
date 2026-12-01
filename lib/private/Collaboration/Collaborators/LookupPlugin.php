@@ -39,15 +39,15 @@ class LookupPlugin implements ISearchPlugin {
 		$isLookupServerEnabled = $this->config->getAppValue('files_sharing', 'lookupServerEnabled', 'no') === 'yes';
 		$hasInternetConnection = $this->config->getSystemValueBool('has_internet_connection', true);
 
-		// If case of Global Scale we always search the lookup server
-		// TODO: Reconsider using the lookup server for non-global scale
-		// if (!$isGlobalScaleEnabled && (!$isLookupServerEnabled || !$hasInternetConnection || $disableLookupServer)) {
-		if (!$isGlobalScaleEnabled) {
+		// If case of Global Scale we always search the lookup server,
+		// or, optionally, when the `files_sharing/lookupServerEnabled` setting is enabled.
+		// In both cases only when 'lookup_server' is configured in config.php
+		if (!$isGlobalScaleEnabled && !$isLookupServerEnabled) {
 			return false;
 		}
 
-		$lookupServerUrl = $this->config->getSystemValueString('lookup_server', 'https://lookup.nextcloud.com');
-		if (empty($lookupServerUrl)) {
+		$lookupServerUrl = $this->config->getSystemValueString('lookup_server', '');
+		if ($lookupServerUrl === '') {
 			return false;
 		}
 		$lookupServerUrl = rtrim($lookupServerUrl, '/');

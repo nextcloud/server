@@ -41,8 +41,8 @@ class RetryJob extends Job {
 	) {
 		parent::__construct($time);
 
-		$this->lookupServer = $this->config->getSystemValue('lookup_server', 'https://lookup.nextcloud.com');
-		if (!empty($this->lookupServer)) {
+		$this->lookupServer = $this->config->getSystemValueString('lookup_server', '');
+		if ($this->lookupServer !== '') {
 			$this->lookupServer = rtrim($this->lookupServer, '/');
 			$this->lookupServer .= '/users';
 		}
@@ -79,15 +79,16 @@ class RetryJob extends Job {
 	 *
 	 * - internet connection is disabled
 	 * - no valid lookup server URL given
-	 * - lookup server was disabled by the admin
+	 * - lookup server upload is not enabled (neither global scale nor files_sharing/lookupServerUploadEnabled)
 	 * - max retries are reached (set to 5)
 	 */
 	protected function shouldRemoveBackgroundJob(): bool {
-		// TODO: Remove global scale condition once lookup server is used for non-global scale federation
-		// return $this->config->getAppValue('files_sharing', 'lookupServerUploadEnabled', 'no') !== 'yes'
-		return !$this->config->getSystemValueBool('gs.enabled', false)
+		$uploadEnabled = $this->config->getSystemValueBool('gs.enabled', false)
+			|| $this->config->getAppValue('files_sharing', 'lookupServerUploadEnabled', 'no') === 'yes';
+
+		return !$uploadEnabled
 			|| $this->config->getSystemValueBool('has_internet_connection', true) === false
-			|| $this->config->getSystemValueString('lookup_server', 'https://lookup.nextcloud.com') === ''
+			|| $this->config->getSystemValueString('lookup_server', '') === ''
 			|| $this->retries >= 5;
 	}
 

@@ -23,7 +23,6 @@ use OCP\Collaboration\Collaborators\ISearch;
 use OCP\Collaboration\Collaborators\ISearchResult;
 use OCP\Collaboration\Collaborators\SearchResultType;
 use OCP\Constants;
-use OCP\GlobalScale\IConfig as GlobalScaleIConfig;
 use OCP\IConfig;
 use OCP\IRequest;
 use OCP\IURLGenerator;
@@ -180,8 +179,9 @@ class ShareesAPIController extends OCSController {
 		$this->offset = $perPage * ($page - 1);
 
 		// In global scale mode we always search the lookup server
-		$this->result['lookupEnabled'] = Server::get(GlobalScaleIConfig::class)->isGlobalScaleEnabled();
-		// TODO: Reconsider using lookup server for non-global-scale federation
+		// or, optionally, when the `files_sharing/lookupServerEnabled` setting is enabled.
+		// In both cases only when 'lookup_server' is configured in config.php
+		$this->result['lookupEnabled'] = $this->federatedShareProvider->isLookupServerQueriesEnabled();
 
 		[$result, $hasMoreResults] = $this->collaboratorSearch->search($search, $shareTypes, $this->result['lookupEnabled'], $this->limit, $this->offset);
 

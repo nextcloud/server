@@ -50,15 +50,17 @@ class UpdateLookupServer {
 	 * check if we should update the lookup server, we only do it if
 	 *
 	 * + we have an internet connection
-	 * + the lookup server update was not disabled by the admin
-	 * + we have a valid lookup server URL
+	 * + 'lookup_server' is configured in config.php
+	 * + global scale is enabled or the admin enabled files_sharing/lookupServerUploadEnabled
 	 *
 	 * @return bool
 	 */
 	private function shouldUpdateLookupServer(): bool {
-		// TODO: Consider reenable for non-global-scale setups by checking "'files_sharing', 'lookupServerUploadEnabled'" instead of "gs.enabled"
-		return $this->config->getSystemValueBool('gs.enabled', false)
-			&& $this->config->getSystemValueBool('has_internet_connection', true)
-			&& $this->config->getSystemValueString('lookup_server', 'https://lookup.nextcloud.com') !== '';
+		return $this->config->getSystemValueBool('has_internet_connection', true)
+			&& $this->config->getSystemValueString('lookup_server', '') !== ''
+			&& (
+				$this->config->getSystemValueBool('gs.enabled', false)
+				|| $this->config->getAppValue('files_sharing', 'lookupServerUploadEnabled', 'no') === 'yes'
+			);
 	}
 }
