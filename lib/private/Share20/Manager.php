@@ -999,7 +999,7 @@ class Manager implements IManager {
 		$result = $qb->executeQuery();
 		while ($row = $result->fetch()) {
 			try {
-				$reshare = $this->factory->getProviderForType((int)$row['share_type'])->getShareById((string)$row['id']);
+				$reshare = $this->factory->getProviderForType((int)$row['share_type'])->getShareById((int)$row['id']);
 				$reshares[$reshare->getFullId()] = $reshare;
 			} catch (ProviderException|ShareNotFound) {
 			}
