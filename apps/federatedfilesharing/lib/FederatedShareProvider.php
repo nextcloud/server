@@ -958,31 +958,35 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 
 	/**
 	 * Check if querying sharees on the lookup server is enabled
+	 * 
+	 * Enabled when global scale is enabled or the files_sharing/lookupServerEnabled
+	 * app config is 'yes', and in both cases only when 'lookup_server' is
+	 * configured in config.php.
 	 */
 	public function isLookupServerQueriesEnabled(): bool {
-		// in a global scale setup we should always query the lookup server
-		if ($this->gsConfig->isGlobalScaleEnabled()) {
-			return true;
+		if ($this->config->getSystemValueString('lookup_server', '') === '') {
+			return false;
 		}
-		$result = $this->config->getAppValue('files_sharing', 'lookupServerEnabled', 'no') === 'yes';
-		// TODO: Reenable if lookup server is used again
-		// return $result;
-		return false;
+
+		return $this->gsConfig->isGlobalScaleEnabled()
+			|| $this->config->getAppValue('files_sharing', 'lookupServerEnabled', 'no') === 'yes';
 	}
 
 
 	/**
 	 * Check if it is allowed to publish user specific data to the lookup server
+	 * 
+	 * Enabled when the files_sharing/lookupServerUploadEnabled app config is 'yes'
+	 * and 'lookup_server' is configured in config.php. 
+	 * 
+	 * In a global scale setup the admin is responsible to keep the lookup server up-to-date.
 	 */
 	public function isLookupServerUploadEnabled(): bool {
-		// in a global scale setup the admin is responsible to keep the lookup server up-to-date
-		if ($this->gsConfig->isGlobalScaleEnabled()) {
+		if ($this->config->getSystemValueString('lookup_server', '') === '') {
 			return false;
 		}
-		$result = $this->config->getAppValue('files_sharing', 'lookupServerUploadEnabled', 'no') === 'yes';
-		// TODO: Reenable if lookup server is used again
-		// return $result;
-		return false;
+		return $this->gsConfig->isGlobalScaleEnabled()
+			|| $this->config->getAppValue('files_sharing', 'lookupServerUploadEnabled', 'no') === 'yes';
 	}
 
 	/**
