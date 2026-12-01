@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\User_LDAP\Tests;
 
 use OCA\User_LDAP\Access;
+use OCA\User_LDAP\Configuration;
 use OCA\User_LDAP\Connection;
 use OCA\User_LDAP\Group_LDAP as GroupLDAP;
 use OCA\User_LDAP\GroupPluginManager;
@@ -459,6 +460,106 @@ class Group_LDAPTest extends TestCase {
 
 		$this->initBackend();
 		$this->groupBackend->inGroup($uid, $gid);
+	}
+
+	public static function dynamicGroupAssociations(): array {
+		return [
+			'dynamic only' => ['', false, []],
+			'static DNs and dynamic DNs' => ['member', false, ['alice', 'carol']],
+			'static UIDs and dynamic DNs' => ['memberuid', false, ['alice', 'carol']],
+			'static email addresses and dynamic DNs' => ['zimbramailforwardingaddress', false, ['alice', 'carol']],
+			'matching rule returns no static members' => ['member', true, []],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dynamicGroupAssociations')]
+	public function testDirectDynamicGroupMembership(string $association, bool $matchingRule, array $staticUsers): void {
+		$base = 'dc=example,dc=org';
+		$groupDN = "cn=staff,$base";
+		$groupFilter = '(objectClass=groupOfURLs)';
+		$memberFilter = '(departmentNumber=42)';
+		$url = "ldap:///$base??sub?$memberFilter";
+		$dns = [];
+		foreach (['alice', 'bob', 'carol', 'dave'] as $uid) {
+			$dns[$uid] = "uid=$uid,$base";
+		}
+		$staticMembers = array_map(fn (string $uid): string => match ($association) {
+			'memberuid' => $uid,
+			'zimbramailforwardingaddress' => "$uid@example.org",
+			default => $dns[$uid],
+		}, $staticUsers);
+
+		$settings = [
+			'ldapGroupFilter' => $groupFilter,
+			'ldapGroupMemberAssocAttr' => $association,
+			'ldapDynamicGroupMemberURL' => 'memberURL',
+			'ldapLoginFilter' => '(uid=%uid)',
+			'ldapUserFilter' => '(objectClass=inetOrgPerson)',
+			'ldapUserDisplayName' => 'cn',
+			'ldapGroupDisplayName' => 'cn',
+			'ldapNestedGroups' => $matchingRule,
+			'useMemberOfToDetectMembership' => $matchingRule,
+			'hasMemberOfFilterSupport' => $matchingRule,
+			'ldapMatchingRuleInChainState' => Configuration::LDAP_SERVER_FEATURE_AVAILABLE,
+		];
+		$this->access->connection->method('__get')->willReturnCallback(fn (string $name) => $settings[$name] ?? null);
+		$this->access->connection->method('getFromCache')->willReturnCallback(fn (string $key) => $key === 'groupExistsstaff' ? true : null);
+		$this->access->connection->hasPrimaryGroups = false;
+		$this->access->connection->hasGidNumber = false;
+
+		$this->access->method('groupname2dn')->with('staff')->willReturn($groupDN);
+		$this->access->method('dn2groupname')->with($groupDN)->willReturn('staff');
+		$this->access->method('username2dn')->willReturnCallback(fn (string $uid): string => $dns[$uid]);
+		$this->access->method('dn2username')->willReturnCallback(fn (string $dn) => array_search($dn, $dns, true));
+		$this->access->method('escapeFilterPart')->willReturnArgument(0);
+		$this->access->method('combineFilterWithOr')->willReturnCallback(fn (array $filters): string => '(|' . implode('', $filters) . ')');
+		$this->access->method('combineFilterWithAnd')->willReturnCallback(fn (array $filters): string => '(&' . implode('', $filters) . ')');
+		$this->access->method('readAttribute')->willReturnCallback(
+			function (string $dn, string $attr, string $filter = 'objectClass=*') use ($groupDN, $association, $staticMembers, $url, $groupFilter, $memberFilter, $dns) {
+				if ($dn === $groupDN) {
+					if (in_array($attr, ['primaryGroupToken', 'gidNumber'], true)) {
+						return false;
+					}
+					if ($attr === 'memberurl') {
+						$this->assertSame($groupFilter, $filter);
+						return [$url];
+					}
+					$this->assertNotSame('', $association);
+					$this->assertSame($association, $attr);
+					return $staticMembers;
+				}
+
+				return match ($attr) {
+					'cn' => $filter !== $memberFilter || in_array($dn, [$dns['alice'], $dns['bob']], true) ? ['name'] : false,
+					'uid' => [array_search($dn, $dns, true)],
+					default => false,
+				};
+			},
+		);
+		$this->access->method('searchUsers')->with($memberFilter, ['dn'])
+			->willReturn([['dn' => [$dns['alice']]], ['dn' => [$dns['bob']]]]);
+		$this->access->method('fetchListOfGroups')->willReturnCallback(
+			fn (string $filter, array $attrs): array => $attrs === ['dn', 'memberurl']
+				? [['dn' => [$groupDN], 'memberurl' => [$url]]]
+				: [],
+		);
+		$this->access->method('fetchListOfUsers')->willReturnCallback(
+			fn (string $filter): array => $filter === '(|(uid=alice)(uid=carol))'
+				? [['dn' => [$dns['alice']]], ['dn' => [$dns['carol']]]]
+				: [],
+		);
+
+		$this->initBackend();
+		$expectedUsers = $staticUsers === [] ? ['alice', 'bob'] : ['alice', 'bob', 'carol'];
+		$this->assertSame($expectedUsers, $this->groupBackend->usersInGroup('staff'));
+		$this->assertSame(count($expectedUsers), $this->groupBackend->countUsersInGroup('staff'));
+		foreach ($expectedUsers as $uid) {
+			$this->assertTrue($this->groupBackend->inGroup($uid, 'staff'), $uid);
+		}
+		$this->assertFalse($this->groupBackend->inGroup('dave', 'staff'));
+		$this->assertSame(['staff'], $this->groupBackend->getUserGroups('alice'));
+		$this->assertSame(['staff'], $this->groupBackend->getUserGroups('bob'));
+		$this->assertSame([], $this->groupBackend->getUserGroups('dave'));
 	}
 
 	public static function groupWithMembersProvider(): array {
