@@ -73,7 +73,7 @@ final readonly class ClientService {
 		$this->userManager->callForSeenUsers(function (IUser $user) use ($client): void {
 			// Skip tokens that are marked for remote wipe so revoking the
 			// OAuth2 client does not silently cancel a pending wipe.
-			$tokens = $this->tokenProvider->getTokenByUser($user->getUID());
+			$tokens = $this->tokenProvider->getAllTokensByUser($user->getUID());
 			foreach ($tokens as $token) {
 				if ($token->getName() !== $client->name) {
 					continue;

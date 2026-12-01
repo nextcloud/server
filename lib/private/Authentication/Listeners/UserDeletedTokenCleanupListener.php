@@ -39,7 +39,7 @@ class UserDeletedTokenCleanupListener implements IEventListener {
 		 */
 		try {
 			$uid = $event->getUser()->getUID();
-			$tokens = $this->manager->getTokenByUser($uid);
+			$tokens = $this->manager->getAllTokensByUser($uid);
 			foreach ($tokens as $token) {
 				$this->manager->invalidateTokenById($uid, $token->getId());
 			}
