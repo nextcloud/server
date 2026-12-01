@@ -96,34 +96,14 @@ class RestoreBackgroundImageColor extends QueuedJob {
 
 		$userIds = array_slice($allUserIds, 0, 1000);
 		foreach ($userIds as $userId) {
-			$backgroundColor = $this->config->getUserValue($userId, Application::APP_ID, 'background_color');
-			if ($backgroundColor !== '') {
-				continue;
-			}
-
-			$background = $this->config->getUserValue($userId, Application::APP_ID, 'background_image');
-			switch ($background) {
-				case BackgroundService::BACKGROUND_DEFAULT:
-					$this->service->setDefaultBackground($userId);
-					break;
-				case BackgroundService::BACKGROUND_COLOR:
-					break;
-				case BackgroundService::BACKGROUND_CUSTOM:
-					$this->service->recalculateMeanColor($userId);
-					break;
-				default:
-					// shipped backgrounds
-					// do not alter primary color
-					$primary = $this->config->getUserValue($userId, Application::APP_ID, 'primary_color');
-					if (isset(BackgroundService::SHIPPED_BACKGROUNDS[$background])) {
-						$this->service->setShippedBackground($background, $userId);
-					} else {
-						$this->service->setDefaultBackground($userId);
-					}
-					// Restore primary
-					if ($primary !== '') {
-						$this->config->setUserValue($userId, Application::APP_ID, 'primary_color', $primary);
-					}
+			try {
+				$this->restoreBackgroundColor($userId);
+			} catch (\Throwable $e) {
+				$this->logger->warning('Could not restore the background color of {user}', [
+					'app' => Application::APP_ID,
+					'user' => $userId,
+					'exception' => $e,
+				]);
 			}
 		}
 
@@ -133,6 +113,38 @@ class RestoreBackgroundImageColor extends QueuedJob {
 			$this->jobList->add(self::class, ['stage' => self::STAGE_EXECUTE]);
 		} else {
 			$this->deleteStateFile();
+		}
+	}
+
+	private function restoreBackgroundColor(string $userId): void {
+		$backgroundColor = $this->config->getUserValue($userId, Application::APP_ID, 'background_color');
+		if ($backgroundColor !== '') {
+			return;
+		}
+
+		$background = $this->config->getUserValue($userId, Application::APP_ID, 'background_image');
+		switch ($background) {
+			case BackgroundService::BACKGROUND_DEFAULT:
+				$this->service->setDefaultBackground($userId);
+				break;
+			case BackgroundService::BACKGROUND_COLOR:
+				break;
+			case BackgroundService::BACKGROUND_CUSTOM:
+				$this->service->recalculateMeanColor($userId);
+				break;
+			default:
+				// shipped backgrounds
+				// do not alter primary color
+				if (isset(BackgroundService::SHIPPED_BACKGROUNDS[$background])) {
+					$this->config->setUserValue($userId, Application::APP_ID, 'background_color', BackgroundService::SHIPPED_BACKGROUNDS[$background]['background_color']);
+				} else {
+					$primary = $this->config->getUserValue($userId, Application::APP_ID, 'primary_color');
+					$this->service->setDefaultBackground($userId);
+					// Restore primary
+					if ($primary !== '') {
+						$this->config->setUserValue($userId, Application::APP_ID, 'primary_color', $primary);
+					}
+				}
 		}
 	}
 
