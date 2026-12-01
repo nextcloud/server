@@ -15,11 +15,14 @@ use OCA\DAV\CardDAV\CardDavBackend;
 use OCA\DAV\CardDAV\Security\CardDavRateLimitingPlugin;
 use OCA\DAV\Connector\Sabre\Exception\TooManyRequests;
 use OCP\IAppConfig;
+use OCP\IConfig;
 use OCP\IUser;
 use OCP\IUserManager;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Sabre\DAV\Exception\Forbidden;
+use Sabre\HTTP\RequestInterface;
+use Sabre\HTTP\ResponseInterface;
 use Test\TestCase;
 
 class CardDavRateLimitingPluginTest extends TestCase {
@@ -28,7 +31,8 @@ class CardDavRateLimitingPluginTest extends TestCase {
 	private CardDavBackend&MockObject $cardDavBackend;
 	private IUserManager&MockObject $userManager;
 	private LoggerInterface&MockObject $logger;
-	private IAppConfig&MockObject $config;
+	private IAppConfig&MockObject $applicationConfig;
+	private IConfig&MockObject $systemConfig;
 	private string $userId = 'user123';
 	private CardDavRateLimitingPlugin $plugin;
 
@@ -39,13 +43,15 @@ class CardDavRateLimitingPluginTest extends TestCase {
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->cardDavBackend = $this->createMock(CardDavBackend::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
-		$this->config = $this->createMock(IAppConfig::class);
+		$this->applicationConfig = $this->createMock(IAppConfig::class);
+		$this->systemConfig = $this->createMock(IConfig::class);
 		$this->plugin = new CardDavRateLimitingPlugin(
 			$this->limiter,
 			$this->userManager,
 			$this->cardDavBackend,
 			$this->logger,
-			$this->config,
+			$this->applicationConfig,
+			$this->systemConfig,
 			$this->userId,
 		);
 	}
@@ -75,7 +81,7 @@ class CardDavRateLimitingPluginTest extends TestCase {
 			->method('get')
 			->with($this->userId)
 			->willReturn($user);
-		$this->config
+		$this->applicationConfig
 			->method('getValueInt')
 			->with('dav')
 			->willReturnArgument(2);
@@ -97,7 +103,7 @@ class CardDavRateLimitingPluginTest extends TestCase {
 			->method('get')
 			->with($this->userId)
 			->willReturn($user);
-		$this->config
+		$this->applicationConfig
 			->method('getValueInt')
 			->with('dav')
 			->willReturnArgument(2);
@@ -122,7 +128,7 @@ class CardDavRateLimitingPluginTest extends TestCase {
 			->with($this->userId)
 			->willReturn($user);
 		$user->method('getUID')->willReturn('user123');
-		$this->config
+		$this->applicationConfig
 			->method('getValueInt')
 			->with('dav')
 			->willReturnArgument(2);
@@ -141,6 +147,155 @@ class CardDavRateLimitingPluginTest extends TestCase {
 		$this->expectException(Forbidden::class);
 
 		$this->plugin->beforeBind('addressbooks/users/foo/addressbookname');
+	}
+
+	public function testBeforePutUnrelatedPath(): void {
+		$request = $this->createMock(RequestInterface::class);
+		$response = $this->createMock(ResponseInterface::class);
+		$request->method('getPath')->willReturn('foo/bar');
+
+		$this->userManager->expects(self::never())
+			->method('get')
+			->with($this->userId);
+
+		$result = $this->plugin->beforePut($request, $response);
+		self::assertTrue($result);
+	}
+
+	public function testBeforePutNoUser(): void {
+		$request = $this->createMock(RequestInterface::class);
+		$response = $this->createMock(ResponseInterface::class);
+		$request->method('getPath')->willReturn('addressbooks/users/user123/personal/contact.vcf');
+
+		$plugin = new CardDavRateLimitingPlugin(
+			$this->limiter,
+			$this->userManager,
+			$this->cardDavBackend,
+			$this->logger,
+			$this->applicationConfig,
+			$this->systemConfig,
+			null
+		);
+
+		$this->userManager->expects(self::never())
+			->method('get')
+			->with($this->userId);
+
+		$result = $plugin->beforePut($request, $response);
+		self::assertTrue($result);
+	}
+
+	public function testBeforePutUserNotFound(): void {
+		$request = $this->createMock(RequestInterface::class);
+		$response = $this->createMock(ResponseInterface::class);
+		$request->method('getPath')->willReturn('addressbooks/users/user123/personal/contact.vcf');
+
+		$this->userManager->expects(self::once())
+			->method('get')
+			->with($this->userId)
+			->willReturn(null);
+
+		$this->systemConfig->expects(self::never())
+			->method('getSystemValue')
+			->with('ratelimit_overwrite', null);
+
+		$result = $this->plugin->beforePut($request, $response);
+		self::assertTrue($result);
+	}
+
+	public function testBeforePutSuccessful(): void {
+		$request = $this->createMock(RequestInterface::class);
+		$response = $this->createMock(ResponseInterface::class);
+		$request->method('getPath')->willReturn('addressbooks/users/user123/personal/contact.vcf');
+
+		$user = $this->createMock(IUser::class);
+		$this->userManager->expects(self::once())
+			->method('get')
+			->with($this->userId)
+			->willReturn($user);
+
+		$this->systemConfig->expects(self::once())
+			->method('getSystemValue')
+			->with('ratelimit_overwrite', null)
+			->willReturn(null);
+
+		$this->limiter->expects(self::once())
+			->method('registerUserRequest')
+			->with(
+				'carddav.object.write',
+				120,
+				60,
+				$user,
+			);
+
+		$result = $this->plugin->beforePut($request, $response);
+		self::assertTrue($result);
+	}
+
+	public function testBeforePutExceeded(): void {
+		$request = $this->createMock(RequestInterface::class);
+		$response = $this->createMock(ResponseInterface::class);
+		$request->method('getPath')->willReturn('addressbooks/users/user123/personal/contact.vcf');
+
+		$user = $this->createMock(IUser::class);
+		$this->userManager->expects(self::once())
+			->method('get')
+			->with($this->userId)
+			->willReturn($user);
+
+		$this->systemConfig->expects(self::once())
+			->method('getSystemValue')
+			->with('ratelimit_overwrite', null)
+			->willReturn(null);
+
+		$this->limiter->expects(self::once())
+			->method('registerUserRequest')
+			->with(
+				'carddav.object.write',
+				120,
+				60,
+				$user,
+			)
+			->willThrowException(new RateLimitExceededException());
+
+		$this->expectException(TooManyRequests::class);
+		$this->plugin->beforePut($request, $response);
+	}
+
+	public function testBeforePutWithSystemConfigOverride(): void {
+		$request = $this->createMock(RequestInterface::class);
+		$response = $this->createMock(ResponseInterface::class);
+		$request->method('getPath')->willReturn('addressbooks/users/user123/personal/contact.vcf');
+
+		$user = $this->createMock(IUser::class);
+		$this->userManager->expects(self::once())
+			->method('get')
+			->with($this->userId)
+			->willReturn($user);
+
+		$this->systemConfig->expects(self::once())
+			->method('getSystemValue')
+			->with('ratelimit_overwrite', null)
+			->willReturn([
+				'carddav.object.write' => [
+					'user' => [
+						'limit' => 200,
+						'period' => 120,
+					],
+				],
+			]);
+
+		$this->limiter->expects(self::once())
+			->method('registerUserRequest')
+			->with(
+				'carddav.object.write',
+				200,
+				120,
+				$user,
+			);
+
+		$result = $this->plugin->beforePut($request, $response);
+		self::assertTrue($result);
 	}
 
 }
