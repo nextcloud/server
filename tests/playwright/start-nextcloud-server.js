@@ -76,6 +76,12 @@ async function start() {
 	await runOcc(['config:system:set', 'appstoreenabled', '--value', 'false', '--type', 'boolean'])
 	process.stdout.write('├─ Disabled app store\n')
 
+	await runOcc(['config:system:set', 'auth.bruteforce.protection.enabled', '--value', 'false', '--type', 'boolean'])
+	process.stdout.write('├─ Disabled bruteforce protection\n')
+
+	await runOcc(['config:system:set', 'ratelimit.protection.enabled', '--value', 'false', '--type', 'boolean'])
+	process.stdout.write('├─ Disabled ratelimit protection\n')
+
 	// createRandomUser() generates short passwords that the policy would reject
 	await runOcc(['app:disable', 'password_policy'])
 	process.stdout.write('├─ Disabled password policy for random test users\n')
