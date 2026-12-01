@@ -123,6 +123,10 @@ export const configureNextcloud = async function() {
 	await runExec(container, ['php', 'occ', 'config:system:set', 'force_locale', '--value', 'en_US'], true)
 	await runExec(container, ['php', 'occ', 'config:system:set', 'enforce_theme', '--value', 'light'], true)
 
+	// Disable bruteforce protection to not run into it
+	await runExec(container, ['php', 'occ', 'config:system:set', 'auth.bruteforce.protection.enabled', '--value', 'false', '--type', 'boolean'], true)
+	await runExec(container, ['php', 'occ', 'config:system:set', 'ratelimit.protection.enabled', '--value', 'false', '--type', 'boolean'], true)
+
 	console.log('└─ Nextcloud is now ready to use 🎉')
 }
 
