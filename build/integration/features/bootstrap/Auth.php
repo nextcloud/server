@@ -6,14 +6,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use Behat\Hook\AfterScenario;
-use Behat\Hook\BeforeScenario;
-use Behat\Step\Given;
-use Behat\Step\When;
 use GuzzleHttp\Client;
 use GuzzleHttp\Cookie\CookieJar;
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Exception\ServerException;
+use PHPUnit\Framework\Assert;
 
 require __DIR__ . '/autoload.php';
 
@@ -39,7 +36,7 @@ trait Auth {
 		$this->storedBrowserSessions = [];
 	}
 
-	#[AfterScenario]
+	/** @AfterScenario */
 	public function deleteSystemConfigOfScenario(): void {
 		foreach (array_reverse($this->systemConfigToDelete) as $keys) {
 			$this->runOcc(['config:system:delete', ...$keys]);
@@ -219,9 +216,9 @@ trait Auth {
 	}
 
 	/**
+	 * @Given a new browser session is started
 	 * @param bool $remember
 	 */
-	#[Given('a new browser session is started')]
 	public function aNewBrowserSessionIsStarted($remember = false, string $password = '123456') {
 		$baseUrl = substr($this->baseUrl, 0, -5);
 		$loginUrl = $baseUrl . '/login';
@@ -251,12 +248,16 @@ trait Auth {
 		$this->extracRequestTokenFromResponse($response);
 	}
 
-	#[Given('a new browser session is started with password :password')]
+	/**
+	 * @Given a new browser session is started with password :password
+	 */
 	public function aNewBrowserSessionIsStartedWithPassword(string $password): void {
 		$this->aNewBrowserSessionIsStarted(false, $password);
 	}
 
-	#[Given('a new remembered browser session is started')]
+	/**
+	 * @Given a new remembered browser session is started
+	 */
 	public function aNewRememberedBrowserSessionIsStarted() {
 		$this->aNewBrowserSessionIsStarted(true);
 	}
@@ -275,14 +276,18 @@ trait Auth {
 		$this->cookieJar->clearSessionCookies();
 	}
 
-	#[Given('the browser session is stored as :name')]
+	/**
+	 * @Given the browser session is stored as :name
+	 */
 	public function theBrowserSessionIsStoredAs(string $name): void {
 		$this->storedBrowserSessions[$name] = [$this->cookieJar, $this->requestToken];
 		$this->cookieJar = new CookieJar();
 		$this->requestToken = null;
 	}
 
-	#[Given('the browser session :name is restored')]
+	/**
+	 * @Given the browser session :name is restored
+	 */
 	public function theBrowserSessionIsRestored(string $name): void {
 		[$this->cookieJar, $this->requestToken] = $this->storedBrowserSessions[$name];
 	}
@@ -291,7 +296,9 @@ trait Auth {
 	 * Configures memcache.local unless one is configured already: APCu when
 	 * the PHP extension is loaded, otherwise Redis on localhost
 	 */
-	#[Given('a local memory cache is configured')]
+	/**
+	 * @Given a local memory cache is configured
+	 */
 	public function aLocalMemoryCacheIsConfigured(): void {
 		$this->runOcc(['config:system:get', 'memcache.local']);
 		if (trim($this->lastStdOut) !== '') {
@@ -311,7 +318,9 @@ trait Auth {
 		$this->systemConfigToDelete[] = ['memcache.local'];
 	}
 
-	#[When('the password is changed from :oldPassword to :newPassword using browser session')]
+	/**
+	 * @When the password is changed from :oldPassword to :newPassword using browser session
+	 */
 	public function thePasswordIsChangedUsingBrowserSession(string $oldPassword, string $newPassword): void {
 		$fullUrl = substr($this->baseUrl, 0, -5) . '/index.php/settings/personal/changepassword';
 		$this->response = $this->client->post($fullUrl, [
@@ -331,7 +340,9 @@ trait Auth {
 	/**
 	 * The next request with any auth token of the user checks the stored password again
 	 */
-	#[Given('the credential check of the tokens of :user is due')]
+	/**
+	 * @Given the credential check of the tokens of :user is due
+	 */
 	public function theCredentialCheckOfTheTokensOfIsDue(string $user): void {
 		$this->runOcc(['testing:reset-token-last-check', $user]);
 		Assert::assertSame(0, $this->lastCode, $this->lastStdErr);
