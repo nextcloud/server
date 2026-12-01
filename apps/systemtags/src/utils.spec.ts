@@ -37,6 +37,16 @@ describe('systemtags - utils', () => {
 				},
 			])
 		})
+
+		it('returns ids as strings', () => {
+			// The WebDAV client parses small ids as numbers and keeps larger ones as strings
+			const tags = parseTags([
+				{ props: { id: 3 } as unknown as DAVResultResponseProps },
+				{ props: { id: '187654321098765432' } as unknown as DAVResultResponseProps },
+			])
+
+			expect(tags.map((tag) => tag.id)).toEqual(['3', '187654321098765432'])
+		})
 	})
 
 	describe('parseIdFromLocation', () => {

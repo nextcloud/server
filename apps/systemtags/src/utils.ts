@@ -31,7 +31,7 @@ export function parseTags(tags: { props: DAVResultResponseProps }[]): TagWithId[
 	return tags.map(({ props }) => Object.fromEntries(Object.entries(props)
 		.map(([key, value]) => {
 			key = propertyMappings[key] ?? key
-			value = key === 'displayName' ? String(value) : value
+			value = key === 'displayName' || key === 'id' ? String(value) : value
 			return [key, value]
 		})) as unknown as TagWithId)
 }
