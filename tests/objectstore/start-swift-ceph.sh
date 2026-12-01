@@ -53,7 +53,7 @@ container=`docker run -d \
     --privileged \
     ${docker_image}`
 
-host=$(docker inspect --format="{{.NetworkSettings.IPAddress}}" "$container")
+host=$(docker inspect --format="{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}" "$container")
 
 
 echo "${docker_image} container: $container"
