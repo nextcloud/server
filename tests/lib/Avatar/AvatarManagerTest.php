@@ -74,16 +74,14 @@ class AvatarManagerTest extends \Test\TestCase {
 	}
 
 	public function testGetAvatarInvalidUser(): void {
-		$this->expectException(\Exception::class);
-		$this->expectExceptionMessage('user does not exist');
-
 		$this->userManager
 			->expects($this->once())
 			->method('get')
 			->with('invalidUser')
 			->willReturn(null);
 
-		$this->avatarManager->getAvatar('invalidUser');
+		$avatar = $this->avatarManager->getAvatar('invalidUser');
+		$this->assertInstanceOf(\OC\Avatar\GuestAvatar::class, $avatar);
 	}
 
 	public function testGetAvatarForSelf(): void {
