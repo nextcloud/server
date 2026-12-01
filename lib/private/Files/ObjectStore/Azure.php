@@ -76,14 +76,17 @@ class Azure implements IObjectStore {
 		return 'azure::blob::' . $this->containerName;
 	}
 
-	/**
-	 * @param string $urn the unified resource name used to identify the object
-	 * @return resource stream with the read data
-	 * @throws \Exception when something goes wrong, message will be logged
-	 */
 	#[\Override]
 	public function readObject($urn) {
-		$blob = $this->getBlobClient()->getBlob($this->containerName, $urn);
+		$client = $this->getBlobClient();
+		try {
+			$blob = $client->getBlob($this->containerName, $urn);
+		} catch (ServiceException $e) {
+			if ($e->getCode() === 404 && $e->getResponse()->getHeaderLine('x-ms-error-code') === 'BlobNotFound') {
+				throw new NotFoundException("Object $urn not found in object store", 0, $e);
+			}
+			throw $e;
+		}
 		return $blob->getContentStream();
 	}
 
@@ -96,27 +99,29 @@ class Azure implements IObjectStore {
 		$this->getBlobClient()->createBlockBlob($this->containerName, $urn, $stream, $options);
 	}
 
-	/**
-	 * @param string $urn the unified resource name used to identify the object
-	 * @return void
-	 * @throws \Exception when something goes wrong, message will be logged
-	 */
 	#[\Override]
 	public function deleteObject($urn) {
-		$this->getBlobClient()->deleteBlob($this->containerName, $urn);
+		$client = $this->getBlobClient();
+		try {
+			$client->deleteBlob($this->containerName, $urn);
+		} catch (ServiceException $e) {
+			if ($e->getCode() !== 404 || $e->getResponse()->getHeaderLine('x-ms-error-code') !== 'BlobNotFound') {
+				throw $e;
+			}
+		}
 	}
 
 	#[\Override]
 	public function objectExists($urn) {
+		$client = $this->getBlobClient();
 		try {
-			$this->getBlobClient()->getBlobMetadata($this->containerName, $urn);
+			$client->getBlobMetadata($this->containerName, $urn);
 			return true;
 		} catch (ServiceException $e) {
-			if ($e->getCode() === 404) {
+			if ($e->getCode() === 404 && $e->getResponse()->getHeaderLine('x-ms-error-code') === 'BlobNotFound') {
 				return false;
-			} else {
-				throw $e;
 			}
+			throw $e;
 		}
 	}
 
