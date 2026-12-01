@@ -344,6 +344,11 @@ class PublicKeyTokenProvider implements IProvider {
 	}
 
 	#[\Override]
+	public function getAllTokensByUser(string $uid): iterable {
+		return $this->mapper->getAllTokensByUser($uid);
+	}
+
+	#[\Override]
 	public function getPassword(OCPIToken $savedToken, string $tokenId): string {
 		if (!($savedToken instanceof PublicKeyToken)) {
 			throw new InvalidTokenException('Invalid token type');

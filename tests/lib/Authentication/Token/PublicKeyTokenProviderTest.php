@@ -212,6 +212,16 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$this->assertEquals(['token'], $this->tokenProvider->getTokenByUser('uid'));
 	}
 
+	public function testGetAllTokensByUser(): void {
+		$tokens = (fn () => yield new PublicKeyToken())();
+		$this->mapper->expects($this->once())
+			->method('getAllTokensByUser')
+			->with('uid')
+			->willReturn($tokens);
+
+		$this->assertSame($tokens, $this->tokenProvider->getAllTokensByUser('uid'));
+	}
+
 	public function testGetPassword(): void {
 		$token = 'tokentokentokentokentoken';
 		$uid = 'user';
