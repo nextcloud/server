@@ -31,7 +31,10 @@ if (!$dontLoadApps) {
 		if ($file->isDot()) {
 			continue;
 		}
-		$appManager->loadApp($file->getFilename());
+		$appId = $file->getFilename();
+		if ($appManager->isEnabledForAnyone($appId)) {
+			$appManager->loadApp($appId);
+		}
 	}
 }
 
