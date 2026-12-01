@@ -61,22 +61,28 @@ class RestoreBackgroundImageColor extends QueuedJob {
 	protected function runPreparation(): void {
 		try {
 			$qb = $this->dbc->getQueryBuilder();
-			$qb2 = $this->dbc->getQueryBuilder();
 
-			$innerSQL = $qb2->select('userid')
-				->from('preferences')
-				->where($qb2->expr()->eq('configkey', $qb->createNamedParameter('background_color')));
-
-			// Get those users, that have a background_image set - not the default, but no background_color.
-			$result = $qb->selectDistinct('a.userid')
+			// Get those users, that have a background_image set, but no background_color.
+			$result = $qb->select('a.userid', 'a.configvalue')
 				->from('preferences', 'a')
-				->leftJoin('a', $qb->createFunction('(' . $innerSQL->getSQL() . ')'), 'b', 'a.userid = b.userid')
-				->where($qb2->expr()->eq('a.configkey', $qb->createNamedParameter('background_image')))
-				->andWhere($qb2->expr()->neq('a.configvalue', $qb->createNamedParameter(BackgroundService::BACKGROUND_DEFAULT)))
-				->andWhere($qb2->expr()->isNull('b.userid'))
+				->leftJoin('a', 'preferences', 'b', $qb->expr()->andX(
+					$qb->expr()->eq('a.userid', 'b.userid'),
+					$qb->expr()->eq('b.appid', $qb->createNamedParameter(Application::APP_ID)),
+					$qb->expr()->eq('b.configkey', $qb->createNamedParameter('background_color')),
+				))
+				->where($qb->expr()->eq('a.appid', $qb->createNamedParameter(Application::APP_ID)))
+				->andWhere($qb->expr()->eq('a.configkey', $qb->createNamedParameter('background_image')))
+				->andWhere($qb->expr()->isNull('b.userid'))
 				->executeQuery();
 
-			$userIds = $result->fetchFirstColumn();
+			$userIds = [];
+			while ($row = $result->fetchAssociative()) {
+				// Filtered here instead of in the query, because Oracle can't convert a CLOB longer than 4000 bytes to a string
+				if ($row['configvalue'] !== BackgroundService::BACKGROUND_DEFAULT) {
+					$userIds[] = $row['userid'];
+				}
+			}
+			$result->closeCursor();
 			$this->logger->info('Prepare to restore background information for {users} users', ['users' => count($userIds)]);
 			$this->storeUserIdsToProcess($userIds);
 		} catch (\Throwable $t) {
