@@ -106,7 +106,7 @@ class PublicKeyTokenProvider implements IProvider {
 	}
 
 	#[\Override]
-	public function getToken(string $tokenId): OCPIToken {
+	public function getToken(string $tokenId, bool $allowReadFromCache = true): OCPIToken {
 		/**
 		 * Token length: 72
 		 * @see \OC\Core\Controller\ClientFlowLoginController::generateAppPassword
@@ -129,9 +129,11 @@ class PublicKeyTokenProvider implements IProvider {
 		}
 
 		$tokenHash = $this->hashToken($tokenId);
-		if ($token = $this->getTokenFromCache($tokenHash)) {
-			$this->checkToken($token);
-			return $token;
+		if ($allowReadFromCache) {
+			if ($token = $this->getTokenFromCache($tokenHash)) {
+				$this->checkToken($token);
+				return $token;
+			}
 		}
 
 		try {
@@ -212,7 +214,7 @@ class PublicKeyTokenProvider implements IProvider {
 	#[\Override]
 	public function renewSessionToken(string $oldSessionId, string $sessionId): OCPIToken {
 		return $this->atomic(function () use ($oldSessionId, $sessionId) {
-			$token = $this->getToken($oldSessionId);
+			$token = $this->getToken($oldSessionId, allowReadFromCache:false);
 
 			if (!($token instanceof PublicKeyToken)) {
 				throw new InvalidTokenException('Invalid token type');
