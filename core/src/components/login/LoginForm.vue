@@ -62,6 +62,7 @@ const visible = ref(false)
 const apacheAuthFailed = computed(() => props.errors.includes('apacheAuthFailed'))
 const csrfCheckFailed = computed(() => props.errors.includes('csrfCheckFailed'))
 const internalException = computed(() => props.errors.includes('internalexception'))
+const invalidOrigin = computed(() => props.errors.includes('invalidOrigin'))
 const invalidPassword = computed(() => props.errors.includes('invalidpassword'))
 const userDisabled = computed(() => props.errors.includes('userdisabled'))
 const isError = computed(() => invalidPassword.value || userDisabled.value || props.throttleDelay > 5000)
@@ -126,6 +127,12 @@ function submit(event: SubmitEvent) {
 				:heading="t('core', 'Server side authentication failed!')"
 				type="warning">
 				{{ t('core', 'Please contact your administrator.') }}
+			</NcNoteCard>
+			<NcNoteCard
+				v-if="invalidOrigin"
+				:heading="t('core', 'Untrusted origin')"
+				type="warning">
+				{{ t('core', 'The login request did not come from a trusted origin. Please reload the page and try again, or contact your administrator.') }}
 			</NcNoteCard>
 			<NcNoteCard
 				v-if="csrfCheckFailed"

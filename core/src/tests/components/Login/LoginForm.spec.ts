@@ -80,6 +80,8 @@ describe('core: LoginForm', () => {
 
 	it.each([
 		['apacheAuthFailed', 'Server side authentication failed!', 'Please contact your administrator.'],
+		['csrfCheckFailed', 'Session error', 'It appears your session token has expired, please refresh the page and try again.'],
+		['invalidOrigin', 'Untrusted origin', 'The login request did not come from a trusted origin. Please reload the page and try again, or contact your administrator.'],
 		['internalexception', 'An internal error occurred.', 'Please try again or contact your administrator.'],
 	])('shows the heading of the %s error', (error, heading, text) => {
 		const page = render(LoginForm, {
