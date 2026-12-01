@@ -80,6 +80,7 @@ Assisted-by: ClaudeCode:claude-sonnet-5-5
 
 ### Tests
 
+- Every logic change must come with tests that would fail if that logic broke. Test behavior (inputs, outputs, error paths), not implementation. Skip trivial code (getters, setters, plain delegation, wiring). Don't add tests that only check mocks or repeat an existing case. A bug fix needs a regression test that fails without the fix.
 - Every changed or added code segment must be covered by unit tests. Pull requests without tests for new or modified logic will not be accepted.
 - In areas where unit testing is currently difficult, refactoring to enable testability is encouraged alongside the bug fix.
 - Every change to runtime behavior must be validated on a live Nextcloud instance before submission. An agent may help with that testing, but the human contributor tests the change themselves as well.
