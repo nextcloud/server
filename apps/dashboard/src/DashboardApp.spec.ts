@@ -9,7 +9,7 @@ import type { Ref } from 'vue'
 
 import axios from '@nextcloud/axios'
 import { cleanup, fireEvent, render, screen } from '@testing-library/vue'
-import { flushPromises } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { moveArrayElement } from '@vueuse/integrations/useSortable'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -120,6 +120,31 @@ describe('DashboardApp.vue', () => {
 		})
 		const panelTitles = [...panels.element.value!.querySelectorAll('.panel--header')].map((header) => header.textContent?.trim())
 		expect(panelTitles).toEqual(['Second widget', 'Third widget', 'First widget'])
+	})
+
+	it('mounts a widget that registers after the widgets were loaded', async () => {
+		const wrapper = mount(DashboardApp)
+		await flushPromises()
+
+		const callback = vi.fn()
+		wrapper.vm.register('first', callback)
+		await flushPromises()
+
+		expect(callback).toHaveBeenCalledOnce()
+		expect(callback.mock.calls[0][0]).toBe(wrapper.find('[data-id="first"]').element)
+		expect(wrapper.find('[data-id="first"]').element.parentElement!.classList.contains('loading')).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('mounts a widget that registers before the widgets were loaded only once', async () => {
+		const wrapper = mount(DashboardApp)
+
+		const callback = vi.fn()
+		wrapper.vm.register('second', callback)
+		await flushPromises()
+
+		expect(callback).toHaveBeenCalledOnce()
+		wrapper.unmount()
 	})
 
 	it('applies the order of the customize modal to the layout', async () => {
