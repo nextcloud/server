@@ -90,10 +90,10 @@ ResponseDefinitions.php             @provokateurin @nextcloud/server-backend
 
 # Integration team
 /apps/appstore                      @lukasdotcom @oleksandr-nc
-/apps/comments                      @lukasdotcom @marcelklehr
 /apps/webhook_listeners             @janepie @julien-nc
 
 # AI team
+/apps/comments                                          @edward-ly @marcelklehr
 /lib/private/TaskProcessing                             @julien-nc @kyteinsky @marcelklehr
 /lib/public/TaskProcessing                              @julien-nc @kyteinsky @marcelklehr
 /core/Controller/TaskProcessingApiController.php        @julien-nc @kyteinsky @marcelklehr
