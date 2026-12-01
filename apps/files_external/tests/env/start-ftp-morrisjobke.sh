@@ -32,7 +32,7 @@ password=12345
 
 container=`docker run -d -e USERNAME=$user -e PASSWORD=$password morrisjobke/docker-proftpd`
 
-host=`docker inspect --format="{{.NetworkSettings.IPAddress}}" $container`
+host=`docker inspect --format="{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}" $container`
 
 cat > $thisFolder/config.ftp.php <<DELIM
 <?php
