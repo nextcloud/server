@@ -46,7 +46,7 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 	) {
 		$filter = $this->access->connection->ldapGroupFilter;
 		$gAssoc = $this->access->connection->ldapGroupMemberAssocAttr;
-		if (!empty($filter) && !empty($gAssoc)) {
+		if (!empty($filter) && (!empty($gAssoc) || (string)$this->access->connection->ldapDynamicGroupMemberURL !== '')) {
 			$this->enabled = true;
 		}
 
@@ -104,10 +104,30 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 			return true;
 		}
 
-		//usually, LDAP attributes are said to be case insensitive. But there are exceptions of course.
-		$members = $this->_groupMembers($groupDN);
+		[$members, $usesLoginIdentifiers] = $this->getGroupMembersForLookup($groupDN);
+		if ($usesLoginIdentifiers) {
+			$members = $this->resolveMemberDNs($members);
+		}
 
-		//extra work if we don't get back user DNs
+		if (count($members) === 0) {
+			$this->access->connection->writeToCache($cacheKey, false);
+			return false;
+		}
+
+		$isInGroup = in_array($userDN, $members, true);
+		$this->access->connection->writeToCache($cacheKey, $isInGroup);
+		$this->access->connection->writeToCache($cacheKeyMembers, $members);
+		$this->cachedGroupMembers[$gid] = $members;
+
+		return $isInGroup;
+	}
+
+	/**
+	 * @param array<int, string> $members
+	 * @return array<int, string>
+	 * @throws ServerNotAvailableException
+	 */
+	private function resolveMemberDNs(array $members): array {
 		switch ($this->ldapGroupMemberAssocAttr) {
 			case 'memberuid':
 			case 'zimbramailforwardingaddress':
@@ -152,24 +172,32 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 				break;
 		}
 
-		if (count($members) === 0) {
-			$this->access->connection->writeToCache($cacheKey, false);
-			return false;
-		}
-
-		$isInGroup = in_array($userDN, $members, true);
-		$this->access->connection->writeToCache($cacheKey, $isInGroup);
-		$this->access->connection->writeToCache($cacheKeyMembers, $members);
-		$this->cachedGroupMembers[$gid] = $members;
-
-		return $isInGroup;
+		return $members;
 	}
 
 	/**
-	 * For a group that has user membership defined by an LDAP search url
-	 * attribute returns the users that match the search url otherwise returns
-	 * an empty array.
-	 *
+	 * @return array{array<int, string>, bool} Members and whether they are login identifiers rather than DNs.
+	 * @throws ServerNotAvailableException
+	 */
+	private function getGroupMembersForLookup(string $groupDN): array {
+		$members = $this->ldapGroupMemberAssocAttr === '' ? [] : $this->_groupMembers($groupDN);
+		$usesLoginIdentifiers = $this->ldapGroupMemberAssocAttr === 'memberuid'
+			|| $this->ldapGroupMemberAssocAttr === 'zimbramailforwardingaddress';
+		$dynamicMembers = $this->getDynamicGroupMembers($groupDN);
+		unset($dynamicMembers[$groupDN]);
+		if ($dynamicMembers === []) {
+			return [$members, $usesLoginIdentifiers];
+		}
+
+		if ($usesLoginIdentifiers && $members !== []) {
+			$members = $this->resolveMemberDNs($members);
+		}
+ 
+		return [array_unique(array_merge($members, array_keys($dynamicMembers))), false];
+	}
+
+	/**
+	 * @return array<string, 1> DNs matching the group's LDAP URL filter, keyed by DN.
 	 * @throws ServerNotAvailableException
 	 */
 	public function getDynamicGroupMembers(string $dnGroup): array {
@@ -185,7 +213,7 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 			$dynamicGroupMemberURL,
 			$this->access->connection->ldapGroupFilter
 		);
-		if ($memberURLs !== false) {
+		if (isset($memberURLs[0])) {
 			// this group has the 'memberURL' attribute so this is a dynamic group
 			// example 1: ldap:///cn=users,cn=accounts,dc=dcsubbase,dc=dcbase??one?(o=HeadOffice)
 			// example 2: ldap:///cn=users,cn=accounts,dc=dcsubbase,dc=dcbase??one?(&(o=HeadOffice)(uidNumber>=500))
@@ -210,7 +238,7 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 	}
 
 	/**
-	 * Get group members from dn.
+	 * Get static group members from DN.
 	 * @psalm-param array<string, bool> $seen List of DN that have already been processed.
 	 * @throws ServerNotAvailableException
 	 */
@@ -222,7 +250,7 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 		$seen[$dnGroup] = true;
 
 		// used extensively in cron job, caching makes sense for nested groups
-		$cacheKey = '_groupMembers' . $dnGroup;
+		$cacheKey = 'staticGroupMembers-' . $dnGroup;
 		$groupMembers = $this->access->connection->getFromCache($cacheKey);
 		if ($groupMembers !== null) {
 			return $groupMembers;
@@ -278,8 +306,6 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 				$allMembers = $members;
 			}
 		}
-
-		$allMembers += $this->getDynamicGroupMembers($dnGroup);
 
 		$allMembers = array_unique($allMembers);
 
@@ -733,7 +759,8 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 		// if possible, read out membership via memberOf. It's far faster than
 		// performing a search, which still is a fallback later.
 		// memberof doesn't support memberuid, so skip it here.
-		if ((int)$this->access->connection->hasMemberOfFilterSupport === 1
+		if ($this->ldapGroupMemberAssocAttr !== ''
+			&& (int)$this->access->connection->hasMemberOfFilterSupport === 1
 			&& (int)$this->access->connection->useMemberOfToDetectMembership === 1
 			&& $this->ldapGroupMemberAssocAttr !== 'memberuid'
 			&& $this->ldapGroupMemberAssocAttr !== 'zimbramailforwardingaddress') {
@@ -746,7 +773,7 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 					$groups[] = $groupName;
 				}
 			}
-		} else {
+		} elseif ($this->ldapGroupMemberAssocAttr !== '') {
 			// uniqueMember takes DN, memberuid the uid, so we need to distinguish
 			switch ($this->ldapGroupMemberAssocAttr) {
 				case 'uniquemember':
@@ -901,7 +928,7 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 
 		$primaryUsers = $this->getUsersInPrimaryGroup($groupDN, $search, $limit, $offset);
 		$posixGroupUsers = $this->getUsersInGidNumber($groupDN, $search, $limit, $offset);
-		$members = $this->_groupMembers($groupDN);
+		[$members, $usesLoginIdentifiers] = $this->getGroupMembersForLookup($groupDN);
 		if (!$members && empty($posixGroupUsers) && empty($primaryUsers)) {
 			//in case users could not be retrieved, return empty result set
 			$this->access->connection->writeToCache($cacheKey, []);
@@ -911,7 +938,7 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 		$groupUsers = [];
 		$attrs = $this->access->userManager->getAttributes(true);
 		foreach ($members as $member) {
-			switch ($this->ldapGroupMemberAssocAttr) {
+			switch ($usesLoginIdentifiers ? $this->ldapGroupMemberAssocAttr : '') {
 				/** @noinspection PhpMissingBreakStatementInspection */
 				case 'zimbramailforwardingaddress':
 					//we get email addresses and need to convert them to uids
@@ -1008,7 +1035,7 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 			return false;
 		}
 
-		$members = $this->_groupMembers($groupDN);
+		[$members, $usesLoginIdentifiers] = $this->getGroupMembersForLookup($groupDN);
 		$primaryUserCount = $this->countUsersInPrimaryGroup($groupDN, '');
 		if (!$members && $primaryUserCount === 0) {
 			//in case users could not be retrieved, return empty result set
@@ -1022,9 +1049,6 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 			return $groupUsers;
 		}
 		$search = $this->access->escapeFilterPart($search, true);
-		$isMemberUid
-			= ($this->ldapGroupMemberAssocAttr === 'memberuid'
-				|| $this->ldapGroupMemberAssocAttr === 'zimbramailforwardingaddress');
 
 		//we need to apply the search filter
 		//alternatives that need to be checked:
@@ -1036,7 +1060,7 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 		//does not supply a search string
 		$groupUsers = [];
 		foreach ($members as $member) {
-			if ($isMemberUid) {
+			if ($usesLoginIdentifiers) {
 				if ($this->ldapGroupMemberAssocAttr === 'zimbramailforwardingaddress') {
 					//we get email addresses and need to convert them to uids
 					$parts = explode('@', $member);
