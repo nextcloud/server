@@ -22,6 +22,7 @@ use OCP\Migration\SimpleMigrationStep;
 #[ModifyColumn(table: 'systemtag', name: 'id', type: ColumnType::BIGINT, description: 'Remove auto-increment')]
 class Version36000Date20251104171300 extends SimpleMigrationStep {
 
+	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {
 		/** @var ISchemaWrapper $schema */
 		$schema = $schemaClosure();
