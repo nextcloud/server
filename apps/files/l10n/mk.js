@@ -187,7 +187,7 @@ OC.L10N.register(
     "Toggle selection for all files and folders" : "Префрли избор за сите датотеки и папки",
     "_{count} selected_::_{count} selected_" : ["{count} означена","{count} означени"],
     "{displayName}: failed on some elements" : "{displayName}: неуспешно на некои елементи",
-    "{displayName}: done" : "{displayName}: завршено",
+    "{displayName}: done" : "{displayName}: готово",
     "{displayName}: failed" : "{displayName}: неуспешно",
     "(selected)" : "(означени)",
     "List of files and folders." : "Листа на датотеки и папки.",
