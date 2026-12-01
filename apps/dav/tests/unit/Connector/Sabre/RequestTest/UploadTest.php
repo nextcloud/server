@@ -65,7 +65,9 @@ class UploadTest extends RequestTestCase {
 	public function testUploadOverWriteWriteLocked(): void {
 		$user = $this->getUniqueID();
 		$view = $this->setupUser($user, 'pass');
-		$this->loginAsUser($user);
+		// Avoid first login event later
+		$userObject = \OCP\Server::get(\OCP\IUserManager::class)->get($user);
+		$userObject->updateLastLoginTimestamp();
 
 		$view->file_put_contents('foo.txt', 'bar');
 

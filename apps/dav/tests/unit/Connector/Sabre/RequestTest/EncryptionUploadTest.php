@@ -20,14 +20,13 @@ use Test\Traits\EncryptionTrait;
 class EncryptionUploadTest extends UploadTest {
 	use EncryptionTrait;
 
-	protected function setupUser($name, $password) {
-		$this->createUser($name, $password);
-		$tmpFolder = \OC::$server->getTempManager()->getTemporaryFolder();
-		$this->registerMount($name, '\OC\Files\Storage\Local', '/' . $name, ['datadir' => $tmpFolder]);
-		// we use per-user keys
+	protected function setupUser($name, $password): View {
 		\OC::$server->getConfig()->setAppValue('encryption', 'useMasterKey', '0');
-		$this->setupForUser($name, $password);
+		return parent::setupUser($name, $password);
+	}
+
+	protected function loginUser(string $name, string $password): void {
 		$this->loginWithEncryption($name);
-		return new View('/' . $name . '/files');
+		$this->setupForUser($name, $password);
 	}
 }
