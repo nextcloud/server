@@ -127,11 +127,26 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 	 * @return array<int, string>
 	 * @throws ServerNotAvailableException
 	 */
-	private function resolveMemberDNs(array $members): array {
+	private function resolveMemberDNs(array $members, bool $eligibleOnly = false): array {
 		switch ($this->ldapGroupMemberAssocAttr) {
 			case 'memberuid':
 			case 'zimbramailforwardingaddress':
-				$requestAttributes = $this->access->userManager->getAttributes(true);
+				$lookup = function (array $filterParts) use ($eligibleOnly): array {
+					$filter = $this->access->combineFilterWithOr($filterParts);
+					if ($eligibleOnly) {
+						$filter = $this->access->combineFilterWithAnd([
+							$filter,
+							$this->access->getFilterForUserCount(),
+						]);
+						return $this->access->searchUsers($filter, ['dn']);
+					}
+
+					return $this->access->fetchListOfUsers(
+						$filter,
+						$this->access->userManager->getAttributes(true),
+						count($filterParts),
+					);
+				};
 				$users = [];
 				$filterParts = [];
 				$bytes = 0;
@@ -147,8 +162,7 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 						// AD has a default input buffer of 10 MB, we do not want
 						// to take even the chance to exceed it
 						// so we fetch results with the filterParts we collected so far
-						$filter = $this->access->combineFilterWithOr($filterParts);
-						$search = $this->access->fetchListOfUsers($filter, $requestAttributes, count($filterParts));
+						$search = $lookup($filterParts);
 						$bytes = 0;
 						$filterParts = [];
 						$users = array_merge($users, $search);
@@ -157,8 +171,7 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 
 				if (count($filterParts) > 0) {
 					// if there are filterParts left we need to add their result
-					$filter = $this->access->combineFilterWithOr($filterParts);
-					$search = $this->access->fetchListOfUsers($filter, $requestAttributes, count($filterParts));
+					$search = $lookup($filterParts);
 					$users = array_merge($users, $search);
 				}
 
@@ -190,10 +203,17 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 		}
 
 		if ($usesLoginIdentifiers && $members !== []) {
-			$members = $this->resolveMemberDNs($members);
+			$members = $this->resolveMemberDNs($members, eligibleOnly: true);
 		}
- 
+
 		return [array_unique(array_merge($members, array_keys($dynamicMembers))), false];
+	}
+
+	private function getEligibleDynamicMemberFilter(string $memberUrlFilter): string {
+		return $this->access->combineFilterWithAnd([
+			$memberUrlFilter,
+			$this->access->getFilterForUserCount(),
+		]);
 	}
 
 	/**
@@ -220,7 +240,7 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 			$pos = strpos($memberURLs[0], '(');
 			if ($pos !== false) {
 				$memberUrlFilter = substr($memberURLs[0], $pos);
-				$foundMembers = $this->access->searchUsers($memberUrlFilter, ['dn']);
+				$foundMembers = $this->access->searchUsers($this->getEligibleDynamicMemberFilter($memberUrlFilter), ['dn']);
 				$dynamicMembers = [];
 				foreach ($foundMembers as $value) {
 					$dynamicMembers[$value['dn'][0]] = 1;
@@ -734,7 +754,7 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 					$userMatch = $this->access->readAttribute(
 						$userDN,
 						$this->access->connection->ldapUserDisplayName,
-						$memberUrlFilter
+						$this->getEligibleDynamicMemberFilter($memberUrlFilter)
 					);
 					if ($userMatch !== false) {
 						// match found so this user is in this group
