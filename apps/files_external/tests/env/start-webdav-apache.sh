@@ -46,7 +46,7 @@ if [ -n "$RUN_DOCKER_MYSQL" ]; then
 fi
 
 container=`docker run -P $parameter -d --rm ghcr.io/nextcloud/continuous-integration-webdav-apache:latest`
-host=`docker inspect --format="{{.NetworkSettings.IPAddress}}" $container`
+host=`docker inspect --format="{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}" $container`
 
 echo -n "Waiting for Apache initialization on ${host}:${port}"
 if ! "$thisFolder"/env/wait-for-connection ${host} 80 60; then
