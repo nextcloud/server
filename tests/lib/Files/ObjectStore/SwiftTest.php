@@ -29,7 +29,7 @@ class SwiftTest extends ObjectStoreTestCase {
 	}
 
 	#[\Override]
-	public function testFseekSize(): void {
+	public function testFseekEnd(): void {
 		$this->markTestSkipped('Swift does not support seeking at the moment');
 	}
 }
