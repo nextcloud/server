@@ -45,7 +45,7 @@ class TagService {
 		}
 
 		// Only handle the favorite tag
-		$tags = array_filter($tags, static fn (string $tag): bool => $tag === ITags::TAG_FAVORITE);
+		$tags = array_unique(array_filter($tags, static fn (string $tag): bool => $tag === ITags::TAG_FAVORITE));
 
 		$fileId = $this->homeFolder->get($path)->getId();
 
