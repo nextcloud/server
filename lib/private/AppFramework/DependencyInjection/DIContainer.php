@@ -209,14 +209,15 @@ class DIContainer extends SimpleContainer implements IAppContainer {
 			$dispatcher->registerMiddleware($securityMiddleware);
 			$dispatcher->registerMiddleware($c->get(CSPMiddleware::class));
 			$dispatcher->registerMiddleware($c->get(FeaturePolicyMiddleware::class));
+			$dispatcher->registerMiddleware($c->get(AdditionalScriptsMiddleware::class));
+			// After AdditionalScriptsMiddleware, so pages are refused before their listeners run.
+			// Before the middlewares below, so a refused request doesn't count against the account
+			$dispatcher->registerMiddleware($c->get(TokenScopeMiddleware::class));
 			$dispatcher->registerMiddleware($c->get(PasswordConfirmationMiddleware::class));
 			$dispatcher->registerMiddleware($c->get(TwoFactorMiddleware::class));
 			$dispatcher->registerMiddleware($c->get(BruteForceMiddleware::class));
 			$dispatcher->registerMiddleware($c->get(RateLimitingMiddleware::class));
 			$dispatcher->registerMiddleware($c->get(PublicShareMiddleware::class));
-			$dispatcher->registerMiddleware($c->get(AdditionalScriptsMiddleware::class));
-			// After AdditionalScriptsMiddleware, so pages are refused before their listeners run
-			$dispatcher->registerMiddleware($c->get(TokenScopeMiddleware::class));
 
 			$coordinator = $c->get(Coordinator::class);
 			$registrationContext = $coordinator->getRegistrationContext();
