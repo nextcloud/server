@@ -76,7 +76,7 @@ class RemoteWipeTest extends TestCase {
 		$token1 = $this->createMock(IToken::class);
 		$token2 = $this->createMock(IToken::class);
 		$this->tokenProvider->expects($this->once())
-			->method('getTokenByUser')
+			->method('getAllTokensByUser')
 			->with('user123')
 			->willReturn([$token1, $token2]);
 
@@ -92,7 +92,7 @@ class RemoteWipeTest extends TestCase {
 		$token1 = $this->createMock(IToken::class);
 		$token2 = $this->createMock(IWipeableToken::class);
 		$this->tokenProvider->expects($this->once())
-			->method('getTokenByUser')
+			->method('getAllTokensByUser')
 			->with('user123')
 			->willReturn([$token1, $token2]);
 		$token2->expects($this->once())
