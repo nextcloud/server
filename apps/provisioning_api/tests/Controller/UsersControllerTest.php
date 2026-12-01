@@ -1632,6 +1632,10 @@ class UsersControllerTest extends TestCase {
 			IAccountManager::PROPERTY_BIOGRAPHY => ['value' => 'biography'],
 			IAccountManager::PROPERTY_PROFILE_ENABLED => ['value' => '1'],
 			IAccountManager::PROPERTY_PRONOUNS => ['value' => 'they/them'],
+		], [
+			'unverified@nextcloud.com' => IAccountManager::NOT_VERIFIED,
+			'verified@nextcloud.com' => IAccountManager::VERIFIED,
+			'pending@nextcloud.com' => IAccountManager::VERIFICATION_IN_PROGRESS,
 		]);
 		$this->config
 			->method('getUserValue')
@@ -1710,7 +1714,7 @@ class UsersControllerTest extends TestCase {
 				'setDisplayName' => true,
 				'setPassword' => true,
 			],
-			'additional_mail' => [],
+			'additional_mail' => ['verified@nextcloud.com'],
 			'organisation' => 'organisation',
 			'role' => 'role',
 			'headline' => 'headline',
@@ -2009,6 +2013,9 @@ class UsersControllerTest extends TestCase {
 			IAccountManager::PROPERTY_BIOGRAPHY => ['value' => 'biography'],
 			IAccountManager::PROPERTY_PROFILE_ENABLED => ['value' => '1'],
 			IAccountManager::PROPERTY_PRONOUNS => ['value' => 'they/them'],
+		], [
+			'verified@nextcloud.com' => IAccountManager::VERIFIED,
+			'pending@nextcloud.com' => IAccountManager::VERIFICATION_IN_PROGRESS,
 		]);
 
 		$this->l10nFactory
@@ -2042,7 +2049,7 @@ class UsersControllerTest extends TestCase {
 				'setDisplayName' => false,
 				'setPassword' => false,
 			],
-			'additional_mail' => [],
+			'additional_mail' => ['verified@nextcloud.com'],
 			'organisation' => 'organisation',
 			'role' => 'role',
 			'headline' => 'headline',
@@ -2322,6 +2329,54 @@ class UsersControllerTest extends TestCase {
 		$this->expectException(OCSException::class);
 		$this->expectExceptionCode(101);
 		$this->api->editUser('UserToEdit', 'additional_mail', 'demo1@nextcloud.com')->getData();
+	}
+
+	public static function dataEditUserAddAdditionalEmailVerification(): array {
+		return [
+			'user adds own address' => ['bob', 'bob', false, false],
+			'admin adds own address' => ['admin', 'admin', true, false],
+			'admin adds address for other user' => ['admin', 'bob', true, true],
+			'subadmin adds address for user in their group' => ['subadmin', 'bob', false, true],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataEditUserAddAdditionalEmailVerification')]
+	public function testEditUserAddAdditionalEmailVerification(string $currentUid, string $targetUid, bool $isAdmin, bool $expectVerified): void {
+		$currentUser = $this->createMock(IUser::class);
+		$currentUser->method('getUID')->willReturn($currentUid);
+		$this->userSession->method('getUser')->willReturn($currentUser);
+
+		$targetUser = $currentUid === $targetUid ? $currentUser : $this->createMock(IUser::class);
+		$targetUser->method('getUID')->willReturn($targetUid);
+		$targetUser->method('getBackend')->willReturn($this->createMock(UserInterface::class));
+		$this->userManager->method('get')->with($targetUid)->willReturn($targetUser);
+
+		$this->groupManager->method('isAdmin')->willReturnCallback(fn (string $uid): bool => $isAdmin && $uid === $currentUid);
+		$this->groupManager->method('isDelegatedAdmin')->willReturn(false);
+		$subAdmin = $this->createMock(ISubAdmin::class);
+		$subAdmin->method('isUserAccessible')->willReturnCallback(fn (IUser $a, IUser $b): bool => $a->getUID() === 'subadmin');
+		$this->groupManager->method('getSubAdmin')->willReturn($subAdmin);
+
+		$property = $this->createMock(IAccountProperty::class);
+		$property->expects($expectVerified ? $this->once() : $this->never())
+			->method('setLocallyVerified')
+			->with(IAccountManager::VERIFIED);
+		$collection = $this->createMock(IAccountPropertyCollection::class);
+		$added = false;
+		$collection->expects($this->once())->method('addPropertyWithDefaults')->with('new@example.com')
+			->willReturnCallback(function () use (&$added, $collection) {
+				$added = true;
+				return $collection;
+			});
+		$collection->method('getPropertyByValue')->willReturnCallback(function (string $v) use (&$added, $property) {
+			return $added && $v === 'new@example.com' ? $property : null;
+		});
+		$account = $this->createMock(IAccount::class);
+		$account->method('getPropertyCollection')->willReturn($collection);
+		$this->accountManager->method('getAccount')->willReturn($account);
+		$this->accountManager->expects($this->once())->method('updateAccount')->with($account);
+
+		$this->api->editUser($targetUid, IAccountManager::COLLECTION_EMAIL, 'New@example.com ');
 	}
 
 	public function testEditUserRegularUserSelfEditChangeEmailInvalid(): void {
@@ -5625,7 +5680,10 @@ class UsersControllerTest extends TestCase {
 		$this->assertEquals($expectedResp, $this->api->getEditableFields('userId'));
 	}
 
-	private function mockAccount($targetUser, $accountProperties) {
+	/**
+	 * @param array<string, string> $additionalMails email address => locally verified state
+	 */
+	private function mockAccount($targetUser, $accountProperties, array $additionalMails = []) {
 		$mockedProperties = [];
 
 		foreach ($accountProperties as $propertyName => $data) {
@@ -5635,9 +5693,22 @@ class UsersControllerTest extends TestCase {
 			$mockedProperties[] = [$propertyName, $mockedProperty];
 		}
 
+		$mailProperties = [];
+		foreach ($additionalMails as $email => $verified) {
+			$mailProperty = $this->createMock(IAccountProperty::class);
+			$mailProperty->method('getValue')->willReturn($email);
+			$mailProperty->method('getLocallyVerified')->willReturn($verified);
+			$mailProperties[] = $mailProperty;
+		}
+		$mailCollection = $this->createMock(IAccountPropertyCollection::class);
+		$mailCollection->method('getProperties')->willReturn($mailProperties);
+
 		$account = $this->createMock(IAccount::class);
 		$account->method('getProperty')
 			->willReturnMap($mockedProperties);
+		$account->method('getPropertyCollection')
+			->with(IAccountManager::COLLECTION_EMAIL)
+			->willReturn($mailCollection);
 
 		$this->accountManager->expects($this->any())->method('getAccount')
 			->with($targetUser)

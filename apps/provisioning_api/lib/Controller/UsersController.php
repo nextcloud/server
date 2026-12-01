@@ -1505,6 +1505,11 @@ class UsersController extends AUserDataOCSController {
 					}
 
 					$mailCollection->addPropertyWithDefaults($value);
+					$property = $mailCollection->getPropertyByValue($value);
+					if ($property && $targetUser->getUID() !== $currentLoggedInUser->getUID()) {
+						// mails set by an admin for another user are auto-verified
+						$property->setLocallyVerified(IAccountManager::VERIFIED);
+					}
 					$this->accountManager->updateAccount($userAccount);
 				} else {
 					throw new OCSException('', 101);

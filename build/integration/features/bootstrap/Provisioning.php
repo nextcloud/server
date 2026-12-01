@@ -1029,4 +1029,16 @@ trait Provisioning {
 			}
 		}
 	}
+
+	#[When('/^user "([^"]*)" verifies email "([^"]*)"$/')]
+	public function userVerifiesEmail(string $userId, string $email): void {
+		$previousUser = $this->currentUser;
+		$this->currentUser = 'admin';
+		$this->sendingToWith('POST', '/apps/testing/api/v1/mailverification', new TableNode([
+			['userId', $userId],
+			['email', $email],
+		]));
+		$this->currentUser = $previousUser;
+		$this->theHTTPStatusCodeShouldBe('200');
+	}
 }
