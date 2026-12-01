@@ -41,9 +41,11 @@ class Version1015Date20211104103506 extends SimpleMigrationStep {
 
 		while ($mount = $mounts->fetchAssociative()) {
 			$config = $this->getStorageConfig((int)$mount['mount_id']);
-			$hostname = $config['hostname'];
+			// Same defaults as S3ConnectionTrait::parseParams()
+			$region = empty($config['region']) ? 'eu-west-1' : $config['region'];
+			$hostname = empty($config['hostname']) ? 's3.' . $region . '.amazonaws.com' : $config['hostname'];
 			$bucket = $config['bucket'];
-			$key = $config['key'];
+			$key = $config['key'] ?? '';
 			$oldId = Storage::adjustStorageId('amazon::' . $bucket);
 			$newId = Storage::adjustStorageId('amazon::external::' . md5($hostname . ':' . $bucket . ':' . $key));
 			try {
