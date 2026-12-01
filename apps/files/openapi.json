@@ -30,13 +30,7 @@
                         "type": "object",
                         "required": [
                             "windows_compatible_filenames",
-                            "$comment",
                             "bigfilechunking",
-                            "blacklisted_files",
-                            "forbidden_filenames",
-                            "forbidden_filename_basenames",
-                            "forbidden_filename_characters",
-                            "forbidden_filename_extensions",
                             "chunked_upload",
                             "file_conversions",
                             "directEditing"
@@ -45,42 +39,8 @@
                             "windows_compatible_filenames": {
                                 "type": "boolean"
                             },
-                            "$comment": {
-                                "type": "string",
-                                "nullable": true
-                            },
                             "bigfilechunking": {
                                 "type": "boolean"
-                            },
-                            "blacklisted_files": {
-                                "type": "array",
-                                "items": {
-                                    "type": "object"
-                                }
-                            },
-                            "forbidden_filenames": {
-                                "type": "array",
-                                "items": {
-                                    "type": "string"
-                                }
-                            },
-                            "forbidden_filename_basenames": {
-                                "type": "array",
-                                "items": {
-                                    "type": "string"
-                                }
-                            },
-                            "forbidden_filename_characters": {
-                                "type": "array",
-                                "items": {
-                                    "type": "string"
-                                }
-                            },
-                            "forbidden_filename_extensions": {
-                                "type": "array",
-                                "items": {
-                                    "type": "string"
-                                }
                             },
                             "chunked_upload": {
                                 "type": "object",
@@ -198,6 +158,61 @@
                     },
                     "itemsperpage": {
                         "type": "string"
+                    }
+                }
+            },
+            "PublicCapabilities": {
+                "type": "object",
+                "required": [
+                    "files"
+                ],
+                "properties": {
+                    "files": {
+                        "type": "object",
+                        "required": [
+                            "$comment",
+                            "blacklisted_files",
+                            "forbidden_filenames",
+                            "forbidden_filename_basenames",
+                            "forbidden_filename_characters",
+                            "forbidden_filename_extensions"
+                        ],
+                        "properties": {
+                            "$comment": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "blacklisted_files": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object"
+                                }
+                            },
+                            "forbidden_filenames": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            },
+                            "forbidden_filename_basenames": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            },
+                            "forbidden_filename_characters": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            },
+                            "forbidden_filename_extensions": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -743,7 +758,8 @@
                         "description": "ID of the editor",
                         "required": true,
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                         }
                     },
                     {
@@ -752,7 +768,8 @@
                         "description": "ID of the creator",
                         "required": true,
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                         }
                     },
                     {
@@ -929,7 +946,8 @@
                                 "properties": {
                                     "path": {
                                         "type": "string",
-                                        "description": "Path of the file"
+                                        "description": "Path of the file",
+                                        "minLength": 1
                                     },
                                     "editorId": {
                                         "type": "string",
@@ -1136,15 +1154,18 @@
                                 "properties": {
                                     "path": {
                                         "type": "string",
-                                        "description": "Path of the file"
+                                        "description": "Path of the file",
+                                        "minLength": 1
                                     },
                                     "editorId": {
                                         "type": "string",
-                                        "description": "ID of the editor"
+                                        "description": "ID of the editor",
+                                        "minLength": 1
                                     },
                                     "creatorId": {
                                         "type": "string",
-                                        "description": "ID of the creator"
+                                        "description": "ID of the creator",
+                                        "minLength": 1
                                     },
                                     "templateId": {
                                         "type": "string",
@@ -2007,7 +2028,8 @@
                         "required": true,
                         "schema": {
                             "type": "integer",
-                            "format": "int64"
+                            "format": "int64",
+                            "minimum": 1
                         }
                     },
                     {
@@ -2158,7 +2180,8 @@
                         "required": true,
                         "schema": {
                             "type": "integer",
-                            "format": "int64"
+                            "format": "int64",
+                            "minimum": 1
                         }
                     },
                     {
@@ -2315,7 +2338,8 @@
                                 "properties": {
                                     "path": {
                                         "type": "string",
-                                        "description": "Path of the file"
+                                        "description": "Path of the file",
+                                        "minLength": 1
                                     }
                                 }
                             }
@@ -2473,7 +2497,8 @@
                                 "properties": {
                                     "path": {
                                         "type": "string",
-                                        "description": "Path of the file"
+                                        "description": "Path of the file",
+                                        "minLength": 1
                                     }
                                 }
                             }
@@ -2487,7 +2512,8 @@
                         "description": "Token of the local editor",
                         "required": true,
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                         }
                     },
                     {
@@ -2839,6 +2865,142 @@
                     },
                     "404": {
                         "description": "The file to be converted was not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/files/api/v1/opened": {
+            "post": {
+                "operationId": "opened-opened",
+                "summary": "Report that the current user opened a file or folder",
+                "description": "Clients call this when the user actually opens a node, not when they read its content (sync, previews, downloads). Apps can listen to it to know what the user works with. It is for statistics only: clients send it when they choose to, so it must not be relied on for access or auditing.",
+                "tags": [
+                    "opened"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "fileId"
+                                ],
+                                "properties": {
+                                    "fileId": {
+                                        "type": "integer",
+                                        "format": "int64",
+                                        "description": "ID of the opened file or folder"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Open reported",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The file or folder was not found",
                         "content": {
                             "application/json": {
                                 "schema": {

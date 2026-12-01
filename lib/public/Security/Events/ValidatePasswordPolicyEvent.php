@@ -11,6 +11,7 @@ namespace OCP\Security\Events;
 
 use OCP\EventDispatcher\Event;
 use OCP\Security\PasswordContext;
+use SensitiveParameter;
 
 /**
  * This event can be emitted to request a validation of a password.
@@ -18,6 +19,7 @@ use OCP\Security\PasswordContext;
  * If a password policy app is installed and the password
  * is invalid, an `\OCP\HintException` will be thrown.
  * @since 18.0.0
+ * @since 31.0.0 Provides ``getContext`` to apply different rules per password context, e.g. account or share passwords.
  */
 class ValidatePasswordPolicyEvent extends Event {
 
@@ -26,6 +28,7 @@ class ValidatePasswordPolicyEvent extends Event {
 	 * @since 31.0.0 - $context parameter added
 	 */
 	public function __construct(
+		#[SensitiveParameter]
 		private string $password,
 		private PasswordContext $context = PasswordContext::ACCOUNT,
 	) {

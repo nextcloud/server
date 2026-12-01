@@ -15,7 +15,6 @@ use OC\Files\Filesystem;
 use OC\Files\Storage\Temporary;
 use OC\Files\View;
 use OC\SystemConfig;
-use OC\User\NoUserException;
 use OCA\Files_Sharing\AppInfo\Application;
 use OCA\Files_Versions\Db\VersionEntity;
 use OCA\Files_Versions\Db\VersionsMapper;
@@ -25,11 +24,14 @@ use OCA\Files_Versions\Versions\IVersionManager;
 use OCP\Constants;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\IMimeTypeLoader;
+use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\IConfig;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Server;
 use OCP\Share\IShare;
+use OCP\User\Exceptions\UserNotFoundException;
 use OCP\Util;
 
 /**
@@ -177,7 +179,7 @@ class VersioningTest extends \Test\TestCase {
 					['version' => 4999997, 'path' => 'keep', 'size' => 1],
 					['version' => 4999995, 'path' => 'keep', 'size' => 1],
 					['version' => 4999994, 'path' => 'delete', 'size' => 1],
-					//next slice (60sec) starts at 4999990 keep one version every 10 secons
+					//next slice (60sec) starts at 4999990 keep one version every 10 seconds
 					['version' => 4999988, 'path' => 'keep', 'size' => 1],
 					['version' => 4999978, 'path' => 'keep', 'size' => 1],
 					['version' => 4999975, 'path' => 'delete', 'size' => 1],
@@ -205,7 +207,7 @@ class VersioningTest extends \Test\TestCase {
 					['version' => 4777201, 'path' => 'delete', 'size' => 1],
 					['version' => 4777501, 'path' => 'delete', 'size' => 1],
 					['version' => 4740000, 'path' => 'keep', 'size' => 1],
-					// final slice starts at 2408000 keep one version every 604800 secons
+					// final slice starts at 2408000 keep one version every 604800 seconds
 					['version' => 2408000, 'path' => 'keep', 'size' => 1],
 					['version' => 1803201, 'path' => 'delete', 'size' => 1],
 					['version' => 1803200, 'path' => 'keep', 'size' => 1],
@@ -219,7 +221,7 @@ class VersioningTest extends \Test\TestCase {
 			[
 				[
 					// first slice (10sec) keep one version every 2 seconds
-					// next slice (60sec) starts at 4999990 keep one version every 10 secons
+					// next slice (60sec) starts at 4999990 keep one version every 10 seconds
 					// next slice (3600sec) start at 4999940 keep one version every 60 seconds
 					// next slice (86400sec) start at 4996400 keep one version every 3600 seconds
 					['version' => 4996400, 'path' => 'keep', 'size' => 1],
@@ -237,7 +239,7 @@ class VersioningTest extends \Test\TestCase {
 					['version' => 4777201, 'path' => 'delete', 'size' => 1],
 					['version' => 4777501, 'path' => 'delete', 'size' => 1],
 					['version' => 4740000, 'path' => 'keep', 'size' => 1],
-					// final slice starts at 2408000 keep one version every 604800 secons
+					// final slice starts at 2408000 keep one version every 604800 seconds
 					['version' => 2408000, 'path' => 'keep', 'size' => 1],
 					['version' => 1803201, 'path' => 'delete', 'size' => 1],
 					['version' => 1803200, 'path' => 'keep', 'size' => 1],
@@ -256,7 +258,7 @@ class VersioningTest extends \Test\TestCase {
 					['version' => 4999997, 'path' => 'keep', 'size' => 1],
 					['version' => 4999995, 'path' => 'keep', 'size' => 1],
 					['version' => 4999994, 'path' => 'delete', 'size' => 1],
-					//next slice (60sec) starts at 4999990 keep one version every 10 secons
+					//next slice (60sec) starts at 4999990 keep one version every 10 seconds
 					['version' => 4999988, 'path' => 'keep', 'size' => 1],
 					['version' => 4999978, 'path' => 'keep', 'size' => 1],
 					//next slice (3600sec) start at 4999940 keep one version every 60 seconds
@@ -270,7 +272,7 @@ class VersioningTest extends \Test\TestCase {
 					['version' => 4777201, 'path' => 'delete', 'size' => 1],
 					['version' => 4777501, 'path' => 'delete', 'size' => 1],
 					['version' => 4740000, 'path' => 'keep', 'size' => 1],
-					// final slice starts at 2408000 keep one version every 604800 secons
+					// final slice starts at 2408000 keep one version every 604800 seconds
 					['version' => 2408000, 'path' => 'keep', 'size' => 1],
 					['version' => 1803201, 'path' => 'delete', 'size' => 1],
 					['version' => 1803200, 'path' => 'keep', 'size' => 1],
@@ -337,7 +339,7 @@ class VersioningTest extends \Test\TestCase {
 		$this->rootView->file_put_contents($v1, 'version1');
 		$this->rootView->file_put_contents($v2, 'version2');
 
-		$node = \OC::$server->getUserFolder(self::TEST_VERSIONS_USER)->get('folder1');
+		$node = Server::get(IRootFolder::class)->getUserFolder(self::TEST_VERSIONS_USER)->get('folder1');
 		$share = Server::get(\OCP\Share\IManager::class)->newShare();
 		$share->setNode($node)
 			->setShareType(IShare::TYPE_USER)
@@ -403,7 +405,7 @@ class VersioningTest extends \Test\TestCase {
 		Filesystem::mkdir('folder1');
 		$fileInfo = Filesystem::getFileInfo('folder1');
 
-		$node = \OC::$server->getUserFolder(self::TEST_VERSIONS_USER)->get('folder1');
+		$node = Server::get(IRootFolder::class)->getUserFolder(self::TEST_VERSIONS_USER)->get('folder1');
 		$share = Server::get(\OCP\Share\IManager::class)->newShare();
 		$share->setNode($node)
 			->setShareType(IShare::TYPE_USER)
@@ -453,7 +455,7 @@ class VersioningTest extends \Test\TestCase {
 	public function testMoveFolderIntoSharedFolderAsRecipient(): void {
 		Filesystem::mkdir('folder1');
 
-		$node = \OC::$server->getUserFolder(self::TEST_VERSIONS_USER)->get('folder1');
+		$node = Server::get(IRootFolder::class)->getUserFolder(self::TEST_VERSIONS_USER)->get('folder1');
 		$share = Server::get(\OCP\Share\IManager::class)->newShare();
 		$share->setNode($node)
 			->setShareType(IShare::TYPE_USER)
@@ -520,7 +522,7 @@ class VersioningTest extends \Test\TestCase {
 		$this->rootView->file_put_contents($v1, 'version1');
 		$this->rootView->file_put_contents($v2, 'version2');
 
-		$node = \OC::$server->getUserFolder(self::TEST_VERSIONS_USER)->get('test.txt');
+		$node = Server::get(IRootFolder::class)->getUserFolder(self::TEST_VERSIONS_USER)->get('test.txt');
 		$share = Server::get(\OCP\Share\IManager::class)->newShare();
 		$share->setNode($node)
 			->setShareType(IShare::TYPE_USER)
@@ -634,7 +636,7 @@ class VersioningTest extends \Test\TestCase {
 	}
 
 	public function testExpireNonexistingUser(): void {
-		$this->expectException(NoUserException::class);
+		$this->expectException(UserNotFoundException::class);
 
 		$this->logout();
 		// needed to have a FS setup (the background job does this)
@@ -659,7 +661,7 @@ class VersioningTest extends \Test\TestCase {
 	public function testRestoreNoPermission(): void {
 		$this->loginAsUser(self::TEST_VERSIONS_USER);
 
-		$userHome = \OC::$server->getUserFolder(self::TEST_VERSIONS_USER);
+		$userHome = Server::get(IRootFolder::class)->getUserFolder(self::TEST_VERSIONS_USER);
 		$node = $userHome->newFolder('folder');
 		$file = $node->newFile('test.txt');
 
@@ -695,11 +697,11 @@ class VersioningTest extends \Test\TestCase {
 		$this->markTestSkipped('Unreliable test');
 		$this->loginAsUser(self::TEST_VERSIONS_USER);
 
-		$userHome = \OC::$server->getUserFolder(self::TEST_VERSIONS_USER);
+		$userHome = Server::get(IRootFolder::class)->getUserFolder(self::TEST_VERSIONS_USER);
 		$node = $userHome->newFolder('folder');
 		$file = $node->newFile('test.txt');
 
-		$userHome2 = \OC::$server->getUserFolder(self::TEST_VERSIONS_USER2);
+		$userHome2 = Server::get(IRootFolder::class)->getUserFolder(self::TEST_VERSIONS_USER2);
 		$userHome2->newFolder('subfolder');
 
 		$share = Server::get(\OCP\Share\IManager::class)->newShare();
@@ -900,7 +902,7 @@ class VersioningTest extends \Test\TestCase {
 		Filesystem::mkdir('folder');
 		Filesystem::file_put_contents('folder/test.txt', 'test file');
 
-		$node = \OC::$server->getUserFolder(self::TEST_VERSIONS_USER)->get('folder');
+		$node = Server::get(IRootFolder::class)->getUserFolder(self::TEST_VERSIONS_USER)->get('folder');
 		$share = Server::get(\OCP\Share\IManager::class)->newShare();
 		$share->setNode($node)
 			->setShareType(IShare::TYPE_USER)
@@ -970,12 +972,10 @@ class VersioningTest extends \Test\TestCase {
 			Server::get(IUserManager::class)->registerBackend($backend);
 		}
 
-		\OC_Util::tearDownFS();
-		\OC_User::setUserId('');
-		Filesystem::tearDown();
+		Server::get(ISetupManager::class)->tearDown();
 		\OC_User::setUserId($user);
 		\OC_Util::setupFS($user);
-		\OC::$server->getUserFolder($user);
+		Server::get(IRootFolder::class)->getUserFolder($user);
 	}
 }
 

@@ -7,7 +7,6 @@
 
 namespace OC\DirectEditing;
 
-use Doctrine\DBAL\FetchMode;
 use OCA\Encryption\Util;
 use OCP\AppFramework\Http\NotFoundResponse;
 use OCP\AppFramework\Http\Response;
@@ -15,6 +14,7 @@ use OCP\AppFramework\Http\TemplateResponse;
 use OCP\Constants;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\DirectEditing\ACreateFromTemplate;
+use OCP\DirectEditing\ATemplate;
 use OCP\DirectEditing\IEditor;
 use OCP\DirectEditing\IManager;
 use OCP\DirectEditing\IToken;
@@ -26,6 +26,8 @@ use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\IDBConnection;
 use OCP\IL10N;
+use OCP\ISession;
+use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
 use OCP\Security\ISecureRandom;
@@ -36,7 +38,7 @@ use function array_key_exists;
 use function in_array;
 
 class Manager implements IManager {
-	private const TOKEN_CLEANUP_TIME = 12 * 60 * 60 ;
+	private const int TOKEN_CLEANUP_TIME = 12 * 60 * 60 ;
 
 	public const TABLE_TOKENS = 'direct_edit';
 
@@ -54,6 +56,8 @@ class Manager implements IManager {
 		private IRootFolder $rootFolder,
 		private IFactory $l10nFactory,
 		private EncryptionManager $encryptionManager,
+		private IUserManager $userManager,
+		private ISession $session,
 	) {
 		$this->userId = $userSession->getUser() ? $userSession->getUser()->getUID() : null;
 		$this->l10n = $l10nFactory->get('lib');
@@ -89,6 +93,10 @@ class Manager implements IManager {
 				}
 
 				$templates = array_map(function ($template) use ($creator) {
+					if ($template instanceof ATemplate) {
+						$template = $template->jsonSerialize();
+					}
+
 					$template['extension'] = $creator->getExtension();
 					$template['mimetype'] = $creator->getMimetype();
 					return $template;
@@ -125,6 +133,7 @@ class Manager implements IManager {
 		throw new \RuntimeException('No creator found');
 	}
 
+	#[\Override]
 	public function open(string $filePath, ?string $editorId = null, ?int $fileId = null): string {
 		$userFolder = $this->rootFolder->getUserFolder($this->userId);
 		$file = $userFolder->get($filePath);
@@ -157,7 +166,7 @@ class Manager implements IManager {
 
 	private function findEditorForFile(File $file) {
 		foreach ($this->editors as $editor) {
-			if (in_array($file->getMimeType(), $editor->getMimetypes())) {
+			if (in_array($file->getMimeType(), $editor->getMimetypes(), true)) {
 				return $editor->getId();
 			}
 		}
@@ -204,7 +213,7 @@ class Manager implements IManager {
 		$query->select('*')->from(self::TABLE_TOKENS)
 			->where($query->expr()->eq('token', $query->createNamedParameter($token, IQueryBuilder::PARAM_STR)));
 		$result = $query->executeQuery();
-		if ($tokenRow = $result->fetch(FetchMode::ASSOCIATIVE)) {
+		if ($tokenRow = $result->fetchAssociative()) {
 			return new Token($this, $tokenRow);
 		}
 		throw new \RuntimeException('Failed to validate the token');
@@ -215,6 +224,13 @@ class Manager implements IManager {
 		$query = $this->connection->getQueryBuilder();
 		$query->delete(self::TABLE_TOKENS)
 			->where($query->expr()->lt('timestamp', $query->createNamedParameter(time() - self::TOKEN_CLEANUP_TIME)));
+		return $query->executeStatement();
+	}
+
+	public function invalidateTokensForUser(string $uid): int {
+		$query = $this->connection->getQueryBuilder();
+		$query->delete(self::TABLE_TOKENS)
+			->where($query->expr()->eq('user_id', $query->createNamedParameter($uid)));
 		return $query->executeStatement();
 	}
 
@@ -245,8 +261,12 @@ class Manager implements IManager {
 		return $result !== 0;
 	}
 
-	public function invokeTokenScope($userId): void {
-		\OC_User::setUserId($userId);
+	public function invokeTokenScope(string $userId): void {
+		if ($user = $this->userManager->get($userId)) {
+			$this->userSession->setUser($user);
+		} else {
+			$this->session->set('user_id', $userId);
+		}
 	}
 
 	public function revertTokenScope(): void {

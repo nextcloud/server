@@ -21,7 +21,7 @@
 					{{ subtitle }}
 				</p>
 				<SharingEntryQuickShareSelect
-					v-if="share && share.permissions !== undefined"
+					v-if="share && share.permissions !== undefined && !config.sharingDialogEnabled"
 					:share="share"
 					:file-info="fileInfo"
 					@open-sharing-details="openShareDetailsForCustomSettings(share)" />
@@ -51,12 +51,14 @@
 		</div>
 
 		<!-- pending actions -->
+		<!-- Auto placement prevents top/bottom placement flip on items toggle -->
 		<NcActions
 			v-if="!pending && pendingDataIsMissing"
+			v-model:open="open"
 			class="sharing-entry__actions"
 			:aria-label="actionsTooltip"
 			menu-align="right"
-			:open.sync="open"
+			placement="auto"
 			@close="onCancel">
 			<!-- pending data menu -->
 			<NcActionText
@@ -88,7 +90,7 @@
 				:label="t('files_sharing', 'Enter a password')"
 				:disabled="saving"
 				:required="config.enableLinkPasswordByDefault || config.enforcePasswordForPublicLink"
-				:minlength="isPasswordPolicyEnabled && config.passwordPolicy.minLength"
+				:minlength="minPasswordLength"
 				autocomplete="new-password"
 				@submit="onNewLinkShare(true)">
 				<template #icon>
@@ -144,17 +146,27 @@
 		<!-- actions -->
 		<NcActions
 			v-else-if="!loading"
+			v-model:open="open"
 			class="sharing-entry__actions"
 			:aria-label="actionsTooltip"
-			menu-align="right"
-			:open.sync="open"
-			@close="onMenuClose">
+			menu-align="right">
 			<template v-if="share">
 				<template v-if="share.canEdit && canReshare">
 					<NcActionButton
+						v-if="!config.sharingDialogEnabled"
 						:disabled="saving"
 						:close-after-click="true"
 						@click.prevent="openSharingDetails">
+						<template #icon>
+							<Tune :size="20" />
+						</template>
+						{{ t('files_sharing', 'Customize link') }}
+					</NcActionButton>
+					<NcActionButton
+						v-else
+						:disabled="saving"
+						:close-after-click="true"
+						@click.prevent="openEditDialog">
 						<template #icon>
 							<Tune :size="20" />
 						</template>
@@ -229,32 +241,28 @@
 		<!-- Modal to open whenever we have a QR code -->
 		<NcDialog
 			v-if="showQRCode"
+			v-model:open="showQRCode"
 			size="normal"
-			:open.sync="showQRCode"
 			:name="title"
 			:close-on-click-outside="true"
 			@close="showQRCode = false">
 			<div class="qr-code-dialog">
-				<VueQrcode
-					tag="img"
-					:value="shareLink"
-					class="qr-code-dialog__img" />
+				<img :src="qrCode" alt="" class="qr-code-dialog__img">
 			</div>
 		</NcDialog>
 	</li>
 </template>
 
 <script>
-import VueQrcode from '@chenfengyuan/vue-qrcode'
 import { mdiCheck, mdiContentCopy } from '@mdi/js'
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
-import { t } from '@nextcloud/l10n'
-import moment from '@nextcloud/moment'
+import { formatRelativeTime, t } from '@nextcloud/l10n'
 import { generateUrl, getBaseUrl } from '@nextcloud/router'
 import { ShareType } from '@nextcloud/sharing'
 import { getSidebarInlineActions } from '@nextcloud/sharing/ui'
-import { toRaw } from 'vue'
+import { useQRCode } from '@vueuse/integrations/useQRCode'
+import { computed, ref, toRaw } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
 import NcActionInput from '@nextcloud/vue/components/NcActionInput'
@@ -280,6 +288,7 @@ import ShareDetails from '../mixins/ShareDetails.js'
 import SharesMixin from '../mixins/SharesMixin.js'
 import Share from '../models/Share.ts'
 import logger from '../services/logger.ts'
+import { openShareEditDialog } from '../services/SharingDialog.ts'
 import GeneratePassword from '../utils/GeneratePassword.ts'
 
 export default {
@@ -296,7 +305,6 @@ export default {
 		NcDialog,
 		NcIconSvgWrapper,
 		NcLoadingIcon,
-		VueQrcode,
 		Tune,
 		IconCalendarBlank,
 		IconQr,
@@ -324,10 +332,18 @@ export default {
 		},
 	},
 
-	setup() {
+	setup(props) {
+		// tracks whether modal should be opened or not
+		const showQRCode = ref(false)
+		const shareLink = computed(() => generateUrl('/s/{token}', { token: props.share?.token }, { baseURL: getBaseUrl() }))
+		const qrCode = useQRCode(() => showQRCode.value ? shareLink.value : '')
+
 		return {
 			mdiCheck,
 			mdiContentCopy,
+			qrCode,
+			shareLink,
+			showQRCode,
 		}
 	},
 
@@ -342,13 +358,20 @@ export default {
 
 			ExternalShareActions: OCA.Sharing.ExternalShareActions.state,
 			externalShareActions: getSidebarInlineActions(),
-
-			// tracks whether modal should be opened or not
-			showQRCode: false,
 		}
 	},
 
 	computed: {
+		minPasswordLength() {
+			if (this.isPasswordPolicyEnabled) {
+				if (this.config.passwordPolicy.policies?.sharing?.minLength) {
+					return this.config.passwordPolicy.policies.sharing.minLength
+				}
+				return this.config.passwordPolicy.minLength
+			}
+			return 0
+		},
+
 		/**
 		 * Link share label
 		 *
@@ -424,13 +447,13 @@ export default {
 				return null
 			}
 
-			const expirationTime = moment(this.share.passwordExpirationTime)
+			const expirationTime = new Date(this.share.passwordExpirationTime)
 
-			if (expirationTime.diff(moment()) < 0) {
+			if (expirationTime.getTime() < Date.now()) {
 				return false
 			}
 
-			return expirationTime.fromNow()
+			return formatRelativeTime(expirationTime)
 		},
 
 		/**
@@ -443,30 +466,6 @@ export default {
 		},
 
 		/**
-		 * Is it possible to protect the password by Talk?
-		 *
-		 * @return {boolean}
-		 */
-		isPasswordProtectedByTalkAvailable() {
-			return this.isPasswordProtected && this.isTalkEnabled
-		},
-
-		/**
-		 * Is the current share password protected by Talk?
-		 *
-		 * @return {boolean}
-		 */
-		isPasswordProtectedByTalk: {
-			get() {
-				return this.share.sendPasswordByTalk
-			},
-
-			async set(enabled) {
-				this.share.sendPasswordByTalk = enabled
-			},
-		},
-
-		/**
 		 * Is the current share an email share ?
 		 *
 		 * @return {boolean}
@@ -475,20 +474,6 @@ export default {
 			return this.share
 				? this.share.type === ShareType.Email
 				: false
-		},
-
-		canTogglePasswordProtectedByTalkAvailable() {
-			if (!this.isPasswordProtected) {
-				// Makes no sense
-				return false
-			} else if (this.isEmailShareType && !this.hasUnsavedPassword) {
-				// For email shares we need a new password in order to enable or
-				// disable
-				return false
-			}
-
-			// Anything else should be fine
-			return true
 		},
 
 		/**
@@ -556,15 +541,6 @@ export default {
 		},
 
 		/**
-		 * Return the public share link
-		 *
-		 * @return {string}
-		 */
-		shareLink() {
-			return generateUrl('/s/{token}', { token: this.share.token }, { baseURL: getBaseUrl() })
-		},
-
-		/**
 		 * Tooltip message for actions button
 		 *
 		 * @return {string}
@@ -629,6 +605,17 @@ export default {
 
 	methods: {
 		/**
+		 * Open the unified sharing dialog to edit this link share.
+		 */
+		async openEditDialog() {
+			try {
+				await openShareEditDialog(this.share.id, this.fileInfo.node)
+			} catch (error) {
+				logger.error('Failed to open the sharing dialog', { error })
+			}
+		},
+
+		/**
 		 * Check if the share requires review
 		 *
 		 * @param {boolean} shareReviewComplete if the share was reviewed
@@ -676,7 +663,7 @@ export default {
 				const share = new Share(shareDefaults)
 				// if password default or enforced, pre-fill with random one
 				if (this.config.enableLinkPasswordByDefault || this.config.enforcePasswordForPublicLink) {
-					this.$set(share, 'newPassword', await GeneratePassword(true))
+					share.newPassword = await GeneratePassword(true)
 				}
 
 				const component = await new Promise((resolve) => {
@@ -834,7 +821,7 @@ export default {
 		 * @param {string} password the changed password
 		 */
 		onPasswordChange(password) {
-			this.$set(this.share, 'newPassword', password)
+			this.share.newPassword = password
 		},
 
 		/**
@@ -845,52 +832,12 @@ export default {
 		 */
 		onPasswordDisable() {
 			// reset password state after sync
-			this.$set(this.share, 'newPassword', '')
+			this.share.newPassword = ''
 
 			// only update if valid share.
 			if (this.share.id) {
 				this.queueUpdate('password')
 			}
-		},
-
-		/**
-		 * Menu have been closed or password has been submitted.
-		 * The only property that does not get
-		 * synced automatically is the password
-		 * So let's check if we have an unsaved
-		 * password.
-		 * expireDate is saved on datepicker pick
-		 * or close.
-		 */
-		onPasswordSubmit() {
-			if (this.hasUnsavedPassword) {
-				this.share.newPassword = this.share.newPassword.trim()
-				this.queueUpdate('password')
-			}
-		},
-
-		/**
-		 * Update the password along with "sendPasswordByTalk".
-		 *
-		 * If the password was modified the new password is sent; otherwise
-		 * updating a mail share would fail, as in that case it is required that
-		 * a new password is set when enabling or disabling
-		 * "sendPasswordByTalk".
-		 */
-		onPasswordProtectedByTalkChange() {
-			if (this.hasUnsavedPassword) {
-				this.share.newPassword = this.share.newPassword.trim()
-			}
-
-			this.queueUpdate('sendPasswordByTalk', 'password')
-		},
-
-		/**
-		 * Save potential changed data on menu close
-		 */
-		onMenuClose() {
-			this.onPasswordSubmit()
-			this.onNoteSubmit()
 		},
 
 		/**
@@ -935,6 +882,7 @@ export default {
 		justify-content: space-between;
 		flex: 1 0;
 		min-width: 0;
+		align-items: center;
 	}
 
 		&__desc {

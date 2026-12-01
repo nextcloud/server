@@ -7,7 +7,9 @@
  */
 // Backends
 use OC\KnownUser\KnownUserService;
+use OC\Lockdown\LockdownManager;
 use OCA\DAV\AppInfo\PluginManager;
+use OCA\DAV\CalDAV\Principal\Collection as PrincipalCollection;
 use OCA\DAV\CalDAV\Proxy\ProxyMapper;
 use OCA\DAV\CardDAV\AddressBookRoot;
 use OCA\DAV\CardDAV\CardDavBackend;
@@ -20,6 +22,7 @@ use OCA\DAV\Connector\Sabre\Auth;
 use OCA\DAV\Connector\Sabre\ExceptionLoggerPlugin;
 use OCA\DAV\Connector\Sabre\MaintenancePlugin;
 use OCA\DAV\Connector\Sabre\Principal;
+use OCA\DAV\Connector\Sabre\TokenScopePlugin;
 use OCP\Accounts\IAccountManager;
 use OCP\App\IAppManager;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -70,7 +73,7 @@ $cardDavBackend = new CardDavBackend(
 $debugging = Server::get(IConfig::class)->getSystemValue('debug', false);
 
 // Root nodes
-$principalCollection = new \Sabre\CalDAV\Principal\Collection($principalBackend);
+$principalCollection = new PrincipalCollection($principalBackend);
 $principalCollection->disableListing = !$debugging; // Disable listing
 
 $pluginManager = new PluginManager(\OC::$server, Server::get(IAppManager::class));
@@ -91,6 +94,7 @@ $server->setBaseUri($baseuri);
 // Add plugins
 $server->addPlugin(new MaintenancePlugin(Server::get(IConfig::class), Server::get(IL10nFactory::class)->get('dav')));
 $server->addPlugin(new \Sabre\DAV\Auth\Plugin($authBackend));
+$server->addPlugin(new TokenScopePlugin(Server::get(LockdownManager::class)));
 $server->addPlugin(new Plugin());
 
 $server->addPlugin(new LegacyDAVACL());

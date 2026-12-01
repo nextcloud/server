@@ -15,6 +15,7 @@ use OCP\Constants;
 use OCP\EventDispatcher\GenericEvent;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Cache\ICacheEntry;
+use OCP\Files\DavUtil;
 use OCP\Files\FileInfo;
 use OCP\Files\InvalidPathException;
 use OCP\Files\IRootFolder;
@@ -29,21 +30,12 @@ use OCP\Server;
 // FIXME: this class really should be abstract (+1)
 class Node implements INode {
 	/**
-	 * @var View $view
-	 */
-	protected $view;
-
-	protected IRootFolder $root;
-
-	/**
-	 * @param View $view
-	 * @param \OCP\Files\IRootFolder $root
 	 * @param string $path
 	 * @param FileInfo $fileInfo
 	 */
 	public function __construct(
-		IRootFolder $root,
-		$view,
+		protected IRootFolder $root,
+		protected View $view,
 		protected $path,
 		protected ?FileInfo $fileInfo = null,
 		protected ?INode $parent = null,
@@ -52,8 +44,6 @@ class Node implements INode {
 		if (Filesystem::normalizePath($view->getRoot()) !== '/') {
 			throw new PreConditionNotMetException('The view passed to the node should not have any fake root set');
 		}
-		$this->view = $view;
-		$this->root = $root;
 	}
 
 	/**
@@ -103,7 +93,7 @@ class Node implements INode {
 		/** @var IEventDispatcher $dispatcher */
 		$dispatcher = Server::get(IEventDispatcher::class);
 		foreach ($hooks as $hook) {
-			if (method_exists($this->root, 'emit')) {
+			if ($hook === 'postWrite' && method_exists($this->root, 'emit')) {
 				$this->root->emit('\OC\Files', $hook, $args);
 			}
 
@@ -472,6 +462,17 @@ class Node implements INode {
 				)
 			)
 		) {
+			if (dirname($this->path) === dirname($targetPath)) {
+				$canMove = DavUtil::canRename($this, $parent);
+			} else {
+				// the source is removed from its folder, so it needs to be deletable unless it is a movable mount point
+				$canMove = $this->isDeletable()
+					|| ($this->getInternalPath() === '' && $this->getMountPoint() instanceof IMovableMount);
+			}
+			if (!$canMove) {
+				throw new NotPermittedException('No permission to move ' . $this->path);
+			}
+
 			$nonExisting = $this->createNonExistingNode($targetPath);
 			$this->sendHooks(['preRename'], [$this, $nonExisting]);
 			$this->sendHooks(['preWrite'], [$nonExisting]);
@@ -514,7 +515,7 @@ class Node implements INode {
 
 	#[\Override]
 	public function getParentId(): int {
-		return $this->fileInfo->getParentId();
+		return $this->getFileInfo()->getParentId();
 	}
 
 	/**
@@ -523,11 +524,11 @@ class Node implements INode {
 	 */
 	#[\Override]
 	public function getMetadata(): array {
-		return $this->fileInfo->getMetadata();
+		return $this->getFileInfo()->getMetadata();
 	}
 
 	#[\Override]
 	public function getData(): ICacheEntry {
-		return $this->fileInfo->getData();
+		return $this->getFileInfo()->getData();
 	}
 }

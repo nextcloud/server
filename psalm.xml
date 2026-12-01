@@ -14,7 +14,7 @@
 	findUnusedCode="false"
 	findUnusedIssueHandlerSuppression="false"
 	strictBinaryOperands="false"
-	phpVersion="8.2"
+	phpVersion="8.3"
 >
 	<plugins>
 		<plugin filename="build/psalm/AppFrameworkTainter.php" />
@@ -22,6 +22,8 @@
 		<plugin filename="build/psalm/LogicalOperatorChecker.php" />
 		<pluginClass class="Psalm\PhpUnitPlugin\Plugin"/>
 		<plugin filename="build/psalm/StaticVarsChecker.php" />
+		<plugin filename="build/psalm/UnstrictComparisonChecker.php" />
+		<plugin filename="build/psalm/InArrayStrictChecker.php" />
 	</plugins>
 	<projectFiles>
 		<directory name="apps/admin_audit"/>
@@ -46,6 +48,7 @@
 		<directory name="apps/provisioning_api"/>
 		<directory name="apps/settings"/>
 		<directory name="apps/sharebymail"/>
+		<directory name="apps/sharing"/>
 		<directory name="apps/systemtags"/>
 		<directory name="apps/testing"/>
 		<directory name="apps/theming"/>
@@ -53,6 +56,7 @@
 		<directory name="apps/updatenotification"/>
 		<directory name="apps/user_ldap"/>
 		<directory name="apps/user_status"/>
+		<directory name="apps/viewer"/>
 		<directory name="apps/weather_status"/>
 		<directory name="apps/webhook_listeners"/>
 		<directory name="apps/workflowengine"/>
@@ -69,9 +73,10 @@
 		<file name="version.php"/>
 		<file name="tests/lib/TestCase.php"/>
 		<file name="tests/lib/Files/Template/*.php"/>
+		<file name="tests/lib/Util/User/Dummy.php"/>
+		<file name="tests/lib/User/SessionTest.php"/>
 		<ignoreFiles>
 			<directory name="apps/admin_audit/tests"/>
-			<directory name="apps/cloud_federation_api/tests"/>
 			<directory name="apps/contactsinteraction/tests"/>
 			<directory name="apps/dashboard/tests"/>
 			<directory name="apps/dav/tests"/>
@@ -94,6 +99,7 @@
 			<directory name="apps/updatenotification/tests"/>
 			<directory name="apps/user_ldap/tests"/>
 			<directory name="apps/user_status/tests"/>
+			<directory name="apps/viewer/tests"/>
 			<directory name="apps/webhook_listeners/tests"/>
 			<directory name="apps/workflowengine/tests"/>
 			<directory name="apps/**/composer"/>
@@ -106,6 +112,7 @@
 	<extraFiles>
 		<directory name="3rdparty"/>
 		<directory name="vendor-bin/phpunit/vendor/phpunit"/>
+		<directory name="tests/lib/Sharing"/>
 	</extraFiles>
 	<stubs>
 		<file name="build/stubs/apcu.php"/>
@@ -147,6 +154,7 @@
 				<referencedClass name="OCA\Circles\Exceptions\CircleNotFoundException"/>
 				<referencedClass name="OCA\Circles\Model\Circle"/>
 				<referencedClass name="OCA\Circles\Model\Member"/>
+				<referencedClass name="OCA\Circles\Model\Probes\CircleProbe"/>
 				<referencedClass name="OCA\ContextChat\Public\ContentManager"/>
 				<referencedClass name="OCA\GroupFolders\Mount\GroupFolderStorage"/>
 				<referencedClass name="OCA\TwoFactorNextcloudNotification\Controller\APIController"/>
@@ -209,6 +217,7 @@
 		<DeprecatedClass>
 			<errorLevel type="suppress">
 				<directory name="lib" />
+				<directory name="tests" />
 				<directory name="apps/*/tests" />
 			</errorLevel>
 		</DeprecatedClass>

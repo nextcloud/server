@@ -9,6 +9,7 @@
 namespace OCA\DAV\Tests\unit\CardDAV;
 
 use OC\KnownUser\KnownUserService;
+use OC\Search\Filter\DateTimeFilter;
 use OCA\DAV\CalDAV\Federation\FederationSharingService;
 use OCA\DAV\CalDAV\Proxy\ProxyMapper;
 use OCA\DAV\CardDAV\AddressBook;
@@ -18,6 +19,7 @@ use OCA\DAV\CardDAV\Sharing\Service;
 use OCA\DAV\Connector\Sabre\Principal;
 use OCA\DAV\DAV\RemoteUserPrincipalBackend;
 use OCA\DAV\DAV\Sharing\SharingMapper;
+use OCA\DAV\Exception\UidConflict;
 use OCP\Accounts\IAccountManager;
 use OCP\App\IAppManager;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -30,6 +32,7 @@ use OCP\IL10N;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Server;
 use OCP\Share\IManager as ShareManager;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -116,13 +119,15 @@ class CardDavBackendTest extends TestCase {
 				$this->config,
 				$this->createMock(IFactory::class)
 			])
-			->onlyMethods(['getPrincipalByPath', 'getGroupMembership', 'findByUri'])
+			->onlyMethods(['getPrincipalByPath', 'getPrincipalPropertiesByPath', 'getGroupMembership', 'findByUri'])
 			->getMock();
 		$this->principal->method('getPrincipalByPath')
 			->willReturn([
 				'uri' => 'principals/best-friend',
 				'{DAV:}displayname' => 'User\'s displayname',
 			]);
+		$this->principal->method('getPrincipalPropertiesByPath')
+			->willReturnCallback(static fn (string $path): array => ['uri' => $path]);
 		$this->principal->method('getGroupMembership')
 			->withAnyParameters()
 			->willReturn([self::UNIT_TEST_GROUP]);
@@ -138,16 +143,15 @@ class CardDavBackendTest extends TestCase {
 			$this->createMock(ICacheFactory::class),
 			new Service(new SharingMapper($this->db)),
 			$this->federationSharingService,
-			$this->createMock(LoggerInterface::class)
+			$this->createMock(LoggerInterface::class),
+			$this->createConfiguredMock(ShareManager::class, [
+				'shareApiEnabled' => true,
+				'allowGroupSharing' => true,
+			]),
+			$this->createMock(IUserSession::class),
 		);
 
-		$this->backend = new CardDavBackend($this->db,
-			$this->principal,
-			$this->userManager,
-			$this->dispatcher,
-			$this->sharingBackend,
-			$this->config,
-		);
+		$this->backend = $this->createBackend();
 		// start every test with a empty cards_properties and cards table
 		$query = $this->db->getQueryBuilder();
 		$query->delete('cards_properties')->executeStatement();
@@ -161,6 +165,58 @@ class CardDavBackendTest extends TestCase {
 		foreach ($books as $book) {
 			$this->backend->deleteAddressBook($book['id']);
 		}
+	}
+
+	/**
+	 * A fresh instance starts with an empty in-memory etag cache, like a
+	 * subsequent request or background job would.
+	 */
+	private function createBackend(): CardDavBackend {
+		return new CardDavBackend($this->db,
+			$this->principal,
+			$this->userManager,
+			$this->dispatcher,
+			$this->sharingBackend,
+			$this->config,
+		);
+	}
+
+	/**
+	 * @return \ArrayObject<int, CriticalActionPerformedEvent>
+	 */
+	private function captureAuditEvents(): \ArrayObject {
+		$auditEvents = new \ArrayObject();
+		$this->dispatcher->method('dispatchTyped')
+			->willReturnCallback(function (object $event) use ($auditEvents): void {
+				if ($event instanceof CriticalActionPerformedEvent) {
+					$auditEvents[] = $event;
+				}
+			});
+		return $auditEvents;
+	}
+
+	private function countChanges(int $addressBookId): int {
+		$query = $this->db->getQueryBuilder();
+		$query->select($query->func()->count('*'))
+			->from('addressbookchanges')
+			->where($query->expr()->eq('addressbookid', $query->createNamedParameter($addressBookId)));
+		$result = $query->executeQuery();
+		$count = (int)$result->fetchOne();
+		$result->closeCursor();
+
+		return $count;
+	}
+
+	private function getSyncToken(int $addressBookId): int {
+		$query = $this->db->getQueryBuilder();
+		$query->select('synctoken')
+			->from('addressbooks')
+			->where($query->expr()->eq('id', $query->createNamedParameter($addressBookId)));
+		$result = $query->executeQuery();
+		$syncToken = (int)$result->fetchOne();
+		$result->closeCursor();
+
+		return $syncToken;
 	}
 
 	protected function tearDown(): void {
@@ -214,13 +270,12 @@ class CardDavBackendTest extends TestCase {
 		$this->groupManager->expects($this->any())
 			->method('groupExists')
 			->willReturn(true);
-		$this->principal->expects(self::atLeastOnce())
-			->method('findByUri')
-			->willReturnOnConsecutiveCalls(self::UNIT_TEST_USER1, self::UNIT_TEST_GROUP);
+		$auditEvents = $this->captureAuditEvents();
 
 		$this->backend->createAddressBook(self::UNIT_TEST_USER, 'Example', []);
 		$books = $this->backend->getAddressBooksForUser(self::UNIT_TEST_USER);
 		$this->assertEquals(1, count($books));
+		$addressBookId = (int)$books[0]['id'];
 		$l = $this->createMock(IL10N::class);
 		$addressBook = new AddressBook($this->backend, $books[0], $l);
 		$this->backend->updateShares($addressBook, [
@@ -238,6 +293,48 @@ class CardDavBackendTest extends TestCase {
 		$this->backend->deleteAddressBook($books[0]['id']);
 		$books = $this->backend->getAddressBooksForUser(self::UNIT_TEST_USER);
 		$this->assertEquals(0, count($books));
+
+		$this->assertSame(['dav.addressbook.created', 'dav.addressbook_share.updated', 'dav.addressbook.deleted'], array_map(
+			static fn (CriticalActionPerformedEvent $event): string => $event->getOperation(),
+			$auditEvents->getArrayCopy(),
+		));
+		$this->assertSame([
+			'addressBookId' => $addressBookId,
+			'owner' => self::UNIT_TEST_USER,
+			'uri' => 'Example',
+		], $auditEvents[0]->getParameters());
+		$this->assertSame([
+			'addressBookId' => $addressBookId,
+			'owner' => self::UNIT_TEST_USER,
+			'added' => 'principal:' . self::UNIT_TEST_USER1 . ', principal:' . self::UNIT_TEST_GROUP,
+			'removed' => '',
+		], $auditEvents[1]->getParameters());
+		$deletedParameters = $auditEvents[2]->getParameters();
+		$sharees = explode(', ', $deletedParameters['sharees']);
+		sort($sharees);
+		$this->assertSame(['principal:' . self::UNIT_TEST_GROUP, 'principal:' . self::UNIT_TEST_USER1], $sharees);
+		$this->assertSame($addressBookId, $deletedParameters['addressBookId']);
+		$this->assertSame(self::UNIT_TEST_USER, $deletedParameters['owner']);
+	}
+
+	public function testSystemAddressBookSharesAreIgnored(): void {
+		$this->userManager->method('userExists')
+			->willReturn(true);
+		$this->principal->method('findByUri')
+			->willReturn(self::UNIT_TEST_USER1);
+		$uri = $this->getUniqueID('system');
+		$addressBookId = $this->backend->createAddressBook('principals/system/system', $uri, []);
+		$addressBookInfo = $this->backend->getAddressBooksByUri('principals/system/system', $uri);
+		$addressBook = new AddressBook($this->backend, $addressBookInfo, $this->createMock(IL10N::class));
+		$this->backend->updateShares($addressBook, [['href' => 'principal:' . self::UNIT_TEST_USER1]], []);
+
+		try {
+			$books = $this->backend->getAddressBooksForUser(self::UNIT_TEST_USER1);
+		} finally {
+			$this->backend->deleteAddressBook($addressBookId);
+		}
+
+		$this->assertNotContains($addressBookId, array_map('intval', array_column($books, 'id')));
 	}
 
 	public function testCardOperations(): void {
@@ -251,7 +348,7 @@ class CardDavBackendTest extends TestCase {
 		$backend->createAddressBook(self::UNIT_TEST_USER, 'Example', []);
 		$books = $backend->getAddressBooksForUser(self::UNIT_TEST_USER);
 		$this->assertEquals(1, count($books));
-		$bookId = $books[0]['id'];
+		$bookId = (int)$books[0]['id'];
 
 		$uri = $this->getUniqueID('card');
 		// updateProperties is expected twice, once for createCard and once for updateCard
@@ -266,10 +363,7 @@ class CardDavBackendTest extends TestCase {
 				$this->assertEquals($expected, func_get_args());
 			});
 
-		// Expect event
-		$this->dispatcher
-			->expects($this->exactly(3))
-			->method('dispatchTyped');
+		$auditEvents = $this->captureAuditEvents();
 
 		// create a card
 		$backend->createCard($bookId, $uri, $this->vcardTest0);
@@ -299,6 +393,56 @@ class CardDavBackendTest extends TestCase {
 		$backend->deleteCard($bookId, $uri);
 		$cards = $backend->getCards($bookId);
 		$this->assertEquals(0, count($cards));
+
+		$this->assertCount(3, $auditEvents);
+		foreach (['created', 'updated', 'deleted'] as $i => $change) {
+			$this->assertSame('dav.card.' . $change, $auditEvents[$i]->getOperation());
+			$this->assertSame('Card "%s" in address book "%s" of "%s" was ' . $change, $auditEvents[$i]->getLogMessage());
+			$this->assertSame([
+				'cardUri' => $uri,
+				'addressBookId' => $bookId,
+				'owner' => self::UNIT_TEST_USER,
+			], $auditEvents[$i]->getParameters());
+		}
+	}
+
+	public function testCardsOfSystemAddressBookAreNotAuditLogged(): void {
+		$bookId = $this->backend->createAddressBook('principals/system/system', 'system-test', []);
+		$auditEvents = $this->captureAuditEvents();
+
+		try {
+			$this->backend->createCard($bookId, 'card.vcf', $this->vcardTest0);
+			$this->backend->updateCard($bookId, 'card.vcf', $this->vcardTest1);
+			$this->backend->deleteCard($bookId, 'card.vcf');
+		} finally {
+			$this->backend->deleteAddressBook($bookId);
+		}
+
+		$this->assertSame(['dav.addressbook.deleted'], array_map(
+			static fn (CriticalActionPerformedEvent $event): string => $event->getOperation(),
+			$auditEvents->getArrayCopy(),
+		));
+	}
+
+	public function testMoveCardIsAuditLogged(): void {
+		$this->backend->createAddressBook(self::UNIT_TEST_USER, 'Source', []);
+		$this->backend->createAddressBook(self::UNIT_TEST_USER, 'Target', []);
+		$books = $this->backend->getAddressBooksForUser(self::UNIT_TEST_USER);
+		$sourceBookId = (int)$books[0]['id'];
+		$targetBookId = (int)$books[1]['id'];
+		$this->backend->createCard($sourceBookId, 'card.vcf', $this->vcardTest0);
+		$auditEvents = $this->captureAuditEvents();
+
+		$this->assertTrue($this->backend->moveCard($sourceBookId, 'card.vcf', $targetBookId, 'moved.vcf'));
+
+		$this->assertCount(1, $auditEvents);
+		$this->assertSame('dav.card.moved', $auditEvents[0]->getOperation());
+		$this->assertSame([
+			'cardUri' => 'moved.vcf',
+			'sourceAddressBookId' => $sourceBookId,
+			'targetAddressBookId' => $targetBookId,
+			'owner' => self::UNIT_TEST_USER,
+		], $auditEvents[0]->getParameters());
 	}
 
 	public function testMultiCard(): void {
@@ -378,6 +522,28 @@ class CardDavBackendTest extends TestCase {
 		$this->backend->createCard($bookId1, $uri1, $this->vcardTest0);
 	}
 
+	public function testMoveCardToCollectionWithSameUID(): void {
+		$this->backend = $this->getMockBuilder(CardDavBackend::class)
+			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config])
+			->onlyMethods(['updateProperties'])
+			->getMock();
+
+		$this->backend->createAddressBook(self::UNIT_TEST_USER, 'Source', []);
+		$this->backend->createAddressBook(self::UNIT_TEST_USER, 'Target', []);
+		$books = $this->backend->getAddressBooksForUser(self::UNIT_TEST_USER);
+		$sourceBookId = (int)$books[0]['id'];
+		$targetBookId = (int)$books[1]['id'];
+
+		// Same UID in two different collections is allowed; moving the source
+		// into the target must then be rejected with the no-uid-conflict error.
+		$this->backend->createCard($sourceBookId, 'source.vcf', $this->vcardTest0);
+		$this->backend->createCard($targetBookId, 'target.vcf', $this->vcardTest0);
+
+		$this->expectException(UidConflict::class);
+		$this->expectExceptionMessage('VCard object with uid already exists in this addressbook collection.');
+		$this->backend->moveCard($sourceBookId, 'source.vcf', $targetBookId, 'moved.vcf');
+	}
+
 	public function testMultipleUIDDenied(): void {
 		$this->backend = $this->getMockBuilder(CardDavBackend::class)
 			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config])
@@ -396,7 +562,8 @@ class CardDavBackendTest extends TestCase {
 
 		// create another card with same uid
 		$uri1 = $this->getUniqueID('card');
-		$this->expectException(BadRequest::class);
+		$this->expectException(UidConflict::class);
+		$this->expectExceptionMessage('VCard object with uid already exists in this addressbook collection.');
 		$test = $this->backend->createCard($bookId, $uri1, $this->vcardTest0);
 	}
 
@@ -463,6 +630,69 @@ class CardDavBackendTest extends TestCase {
 		$this->assertTrue($this->backend->deleteCard($bookId, $uri));
 	}
 
+	public function testDeleteCardWithoutMatchingRowRecordsNoChange(): void {
+		$this->backend->createAddressBook(self::UNIT_TEST_USER, 'Example', []);
+		$books = $this->backend->getUsersOwnAddressBooks(self::UNIT_TEST_USER);
+		$bookId = (int)$books[0]['id'];
+
+		$this->assertFalse($this->backend->deleteCard($bookId, 'does-not-exist.vcf'));
+
+		$this->assertSame(0, $this->countChanges($bookId));
+		$this->assertSame(1, $this->getSyncToken($bookId));
+	}
+
+	public function testUpdateCardWithUnchangedDataRecordsNoChange(): void {
+		$this->backend->createAddressBook(self::UNIT_TEST_USER, 'Example', []);
+		$books = $this->backend->getUsersOwnAddressBooks(self::UNIT_TEST_USER);
+		$bookId = (int)$books[0]['id'];
+
+		$uri = $this->getUniqueID('card');
+		$this->backend->createCard($bookId, $uri, $this->vcardTest0);
+		$changesAfterCreate = $this->countChanges($bookId);
+		$syncTokenAfterCreate = $this->getSyncToken($bookId);
+
+		$etag = $this->createBackend()->updateCard($bookId, $uri, $this->vcardTest0);
+
+		$this->assertEquals('"' . md5($this->vcardTest0) . '"', $etag);
+		$this->assertSame($changesAfterCreate, $this->countChanges($bookId));
+		$this->assertSame($syncTokenAfterCreate, $this->getSyncToken($bookId));
+	}
+
+	public function testUpdateCardWithChangedDataRecordsChange(): void {
+		$this->backend->createAddressBook(self::UNIT_TEST_USER, 'Example', []);
+		$books = $this->backend->getUsersOwnAddressBooks(self::UNIT_TEST_USER);
+		$bookId = (int)$books[0]['id'];
+
+		$uri = $this->getUniqueID('card');
+		$this->backend->createCard($bookId, $uri, $this->vcardTest0);
+		$changesAfterCreate = $this->countChanges($bookId);
+		$syncTokenAfterCreate = $this->getSyncToken($bookId);
+
+		$this->createBackend()->updateCard($bookId, $uri, $this->vcardTest1);
+
+		$this->assertSame($changesAfterCreate + 1, $this->countChanges($bookId));
+		$this->assertSame($syncTokenAfterCreate + 1, $this->getSyncToken($bookId));
+	}
+
+	/**
+	 * Federated full syncs null `lastmodified` up front and delete whatever is
+	 * still null afterwards, so an unchanged card must still refresh the column.
+	 */
+	public function testUpdateCardWithUnchangedDataClearsPendingState(): void {
+		$this->backend->createAddressBook(self::UNIT_TEST_USER, 'Example', []);
+		$books = $this->backend->getUsersOwnAddressBooks(self::UNIT_TEST_USER);
+		$bookId = (int)$books[0]['id'];
+
+		$uri = $this->getUniqueID('card');
+		$this->backend->createCard($bookId, $uri, $this->vcardTest0);
+		$this->backend->markCardsAsPending($bookId);
+		$this->assertCount(1, $this->backend->getPendingCards($bookId));
+
+		$this->createBackend()->updateCard($bookId, $uri, $this->vcardTest0);
+
+		$this->assertEmpty($this->backend->getPendingCards($bookId));
+	}
+
 	public function testSyncSupport(): void {
 		$this->backend = $this->getMockBuilder(CardDavBackend::class)
 			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config])
@@ -488,6 +718,33 @@ class CardDavBackendTest extends TestCase {
 		$this->assertEquals($uri0, $changes['added'][0]);
 	}
 
+	public function testSyncSupportTruncatesIncrementalChanges(): void {
+		$this->config->method('getSystemValueInt')
+			->willReturnCallback(fn (string $key, int $default) => $key === 'carddav_sync_request_truncation' ? 2 : $default);
+
+		$bookId = $this->backend->createAddressBook(self::UNIT_TEST_USER, 'Example', []);
+		$syncToken = $this->backend->getChangesForAddressBook($bookId, '', 1)['syncToken'];
+
+		$uris = [];
+		for ($i = 0; $i < 3; $i++) {
+			$uri = $this->getUniqueID('card');
+			$this->backend->createCard($bookId, $uri, str_replace('UID:Test', 'UID:Test' . $i, $this->vcardTest0));
+			$uris[] = $uri;
+		}
+
+		$changes = $this->backend->getChangesForAddressBook($bookId, (string)$syncToken, 1, null);
+		$this->assertTrue($changes['result_truncated']);
+		$this->assertSame([$uris[0], $uris[1]], $changes['added']);
+
+		$changes = $this->backend->getChangesForAddressBook($bookId, (string)$changes['syncToken'], 1, null);
+		$this->assertTrue($changes['result_truncated']);
+		$this->assertSame([$uris[1], $uris[2]], $changes['added']);
+
+		$changes = $this->backend->getChangesForAddressBook($bookId, (string)$changes['syncToken'], 1, null);
+		$this->assertArrayNotHasKey('result_truncated', $changes);
+		$this->assertSame([$uris[2]], $changes['added']);
+	}
+
 	public function testSharing(): void {
 		$this->userManager->expects($this->any())
 			->method('userExists')
@@ -495,10 +752,6 @@ class CardDavBackendTest extends TestCase {
 		$this->groupManager->expects($this->any())
 			->method('groupExists')
 			->willReturn(true);
-		$this->principal->expects(self::any())
-			->method('findByUri')
-			->willReturn(self::UNIT_TEST_USER1);
-
 		$this->backend->createAddressBook(self::UNIT_TEST_USER, 'Example', []);
 		$books = $this->backend->getAddressBooksForUser(self::UNIT_TEST_USER);
 		$this->assertEquals(1, count($books));
@@ -806,6 +1059,42 @@ class CardDavBackendTest extends TestCase {
 		];
 	}
 
+	public static function dataSearchPrincipalUriWithDateFilter(): array {
+		$since = new DateTimeFilter('1960-01-01');
+		$until = new DateTimeFilter('1980-12-31');
+
+		return [
+			'no date filter' => [
+				'options' => ['since' => null, 'until' => null],
+				'expectedUris' => ['birthday.vcf', 'no-birthday.vcf'],
+			],
+			'since' => [
+				'options' => ['since' => $since, 'until' => null],
+				'expectedUris' => ['birthday.vcf'],
+			],
+			'until' => [
+				'options' => ['since' => null, 'until' => $until],
+				'expectedUris' => ['birthday.vcf'],
+			],
+			'since and until' => [
+				'options' => ['since' => $since, 'until' => $until],
+				'expectedUris' => ['birthday.vcf'],
+			],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataSearchPrincipalUriWithDateFilter')]
+	public function testSearchPrincipalUriWithDateFilter(array $options, array $expectedUris): void {
+		$bookId = $this->backend->createAddressBook(self::UNIT_TEST_USER, 'Example', []);
+		$vCard = new VCard(['UID' => 'birthday', 'FN' => 'Test Birthday', 'BDAY' => '19700101']);
+		$this->backend->createCard($bookId, 'birthday.vcf', $vCard->serialize());
+		$this->backend->createCard($bookId, 'no-birthday.vcf', $this->vcardTest0);
+
+		$result = $this->backend->searchPrincipalUri(self::UNIT_TEST_USER, 'Test', ['FN'], $options);
+
+		$this->assertEqualsCanonicalizing($expectedUris, array_column($result, 'uri'));
+	}
+
 	public function testGetCardUri(): void {
 		$query = $this->db->getQueryBuilder();
 		$query->insert($this->dbCardsTable)
@@ -898,11 +1187,12 @@ class CardDavBackendTest extends TestCase {
 		$this->backend->createCard($addressBookId, $uri, $this->vcardTest0);
 		$this->backend->updateCard($addressBookId, $uri, $this->vcardTest1);
 
-		// Do not delete anything if week data as old as ts=0
-		$deleted = $this->backend->pruneOutdatedSyncTokens(0, 0);
+		// Keep everything by using a retention duration larger than the row age
+		$deleted = $this->backend->pruneOutdatedSyncTokens(0, time());
 		self::assertSame(0, $deleted);
 
-		$deleted = $this->backend->pruneOutdatedSyncTokens(0, time());
+		// A retention duration of 0 means everything older than "now" is eligible
+		$deleted = $this->backend->pruneOutdatedSyncTokens(0, 0);
 		// At least one from the object creation and one from the object update
 		$this->assertGreaterThanOrEqual(2, $deleted);
 		$changes = $this->backend->getChangesForAddressBook($addressBookId, $syncToken, 1);
@@ -934,7 +1224,7 @@ class CardDavBackendTest extends TestCase {
 		$this->assertEmpty($changes['deleted']);
 
 		// Delete all but last change
-		$deleted = $this->backend->pruneOutdatedSyncTokens(1, time());
+		$deleted = $this->backend->pruneOutdatedSyncTokens(1, 0);
 		$this->assertEquals(1, $deleted); // We had two changes before, now one
 
 		// Only update should remain
@@ -944,6 +1234,6 @@ class CardDavBackendTest extends TestCase {
 		$this->assertEmpty($changes['deleted']);
 
 		// Check that no crash occurs when prune is called without current changes
-		$deleted = $this->backend->pruneOutdatedSyncTokens(1, time());
+		$deleted = $this->backend->pruneOutdatedSyncTokens(1, 0);
 	}
 }

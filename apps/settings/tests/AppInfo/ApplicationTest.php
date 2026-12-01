@@ -17,8 +17,8 @@ use OCA\Settings\Controller\MailSettingsController;
 use OCA\Settings\Controller\UsersController;
 use OCA\Settings\Middleware\SubadminMiddleware;
 use OCP\AppFramework\Controller;
-use OCP\AppFramework\IAppContainer;
 use OCP\AppFramework\Middleware;
+use Psr\Container\ContainerInterface;
 use Test\TestCase;
 
 /**
@@ -29,7 +29,7 @@ use Test\TestCase;
 #[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class ApplicationTest extends TestCase {
 	protected Application $app;
-	protected IAppContainer $container;
+	protected ContainerInterface $container;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -57,6 +57,12 @@ class ApplicationTest extends TestCase {
 
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataContainerQuery')]
 	public function testContainerQuery(string $service, string $expected): void {
-		$this->assertTrue($this->container->query($service) instanceof $expected);
+		$this->assertTrue($this->container->get($service) instanceof $expected);
+	}
+
+	public function testMiddlewareDispatcherIncludesSubadminMiddleware(): void {
+		$middlewares = $this->container->get('MiddlewareDispatcher')->getMiddlewares();
+		$subadminMiddlewares = array_filter($middlewares, static fn ($middleware) => $middleware instanceof SubadminMiddleware);
+		$this->assertNotEmpty($subadminMiddlewares, 'Middleware dispatcher must include SubadminMiddleware');
 	}
 }

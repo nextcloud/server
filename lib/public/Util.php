@@ -34,6 +34,18 @@ class Util {
 	private static ?bool $needUpgradeCache = null;
 
 	/**
+	 * Reset static vars
+	 * @since 36.0.0
+	 * @internal Only for internal use, may be removed at any point
+	 */
+	public static function resetStaticProperties(): void {
+		self::$scriptsInit = [];
+		self::$scripts = [];
+		self::$scriptDeps = [];
+		self::$needUpgradeCache = null;
+	}
+
+	/**
 	 * get the current installed version of Nextcloud
 	 * @return array
 	 * @since 4.0.0
@@ -101,7 +113,7 @@ class Util {
 	 *
 	 * Be careful loading scripts using this method as they are loaded early
 	 * and block the initial page rendering. They should not have dependencies
-	 * on any other scripts than core-common and core-main.
+	 * on any other scripts than core-main.
 	 *
 	 * @since 28.0.0
 	 */
@@ -189,7 +201,6 @@ class Util {
 	 */
 	private static function scriptOrderValue(string $name): int {
 		return match($name) {
-			'core/js/common' => 3,
 			'core/js/main' => 2,
 			default => str_starts_with($name, 'core/l10n/')
 				? 1 // core translations have to be loaded directly after core-main
@@ -246,9 +257,7 @@ class Util {
 	 */
 	public static function linkToAbsolute($app, $file, $args = []) {
 		$urlGenerator = Server::get(IURLGenerator::class);
-		return $urlGenerator->getAbsoluteURL(
-			$urlGenerator->linkTo($app, $file, $args)
-		);
+		return $urlGenerator->getAbsoluteURL($urlGenerator->linkTo($app, $file, $args));
 	}
 
 	/**
@@ -483,7 +492,7 @@ class Util {
 	 * @since 4.5.0
 	 */
 	public static function mb_array_change_key_case($input, $case = MB_CASE_LOWER, $encoding = 'UTF-8') {
-		$case = ($case !== MB_CASE_UPPER) ? MB_CASE_LOWER : MB_CASE_UPPER;
+		$case = $case !== MB_CASE_UPPER ? MB_CASE_LOWER : MB_CASE_UPPER;
 		$ret = [];
 		foreach ($input as $k => $v) {
 			$ret[mb_convert_case($k, $case, $encoding)] = $v;
@@ -518,7 +527,7 @@ class Util {
 			$freeSpace = max($freeSpace, 0);
 			return $freeSpace;
 		} else {
-			return (INF > 0)? INF: PHP_INT_MAX; // work around https://bugs.php.net/bug.php?id=69188
+			return INF > 0 ? INF : PHP_INT_MAX; // work around https://bugs.php.net/bug.php?id=69188
 		}
 	}
 
@@ -562,7 +571,8 @@ class Util {
 	 * @deprecated 34.0.0 use OCP\Share\IManager's shareApiLinkEnforcePassword directly
 	 */
 	public static function isPublicLinkPasswordRequired(bool $checkGroupMembership = true) {
-		return \OC_Util::isPublicLinkPasswordRequired($checkGroupMembership);
+		$shareManager = Server::get(\OCP\Share\IManager::class);
+		return $shareManager->shareApiLinkEnforcePassword($checkGroupMembership);
 	}
 
 	/**
@@ -573,7 +583,8 @@ class Util {
 	 * @deprecated 34.0.0 use OCP\Share\IManager's shareApiLinkDefaultExpireDateEnforced directly
 	 */
 	public static function isDefaultExpireDateEnforced() {
-		return \OC_Util::isDefaultExpireDateEnforced();
+		$shareManager = Server::get(\OCP\Share\IManager::class);
+		return $shareManager->shareApiLinkDefaultExpireDateEnforced();
 	}
 
 	/**
@@ -602,11 +613,17 @@ class Util {
 	 * This function shortens the string with by $accuracy (-5) from
 	 * $dataLength characters, until it fits within $dataLength bytes.
 	 *
+	 * @psalm-param positive-int $dataLength Maximum length to trim the data to
+	 * @psalm-param positive-int $accuracy Characters to cut off for each encoding attempt
 	 * @since 23.0.0
 	 */
 	public static function shortenMultibyteString(string $subject, int $dataLength, int $accuracy = 5): string {
+		if ($dataLength <= 0) {
+			return '';
+		}
+
 		$temp = mb_substr($subject, 0, $dataLength);
-		// json encodes encapsulates the string in double quotes, they need to be substracted
+		// json encodes encapsulates the string in double quotes, they need to be subtracted
 		while ((strlen(json_encode($temp)) - 2) > $dataLength) {
 			$temp = mb_substr($temp, 0, -$accuracy);
 		}
@@ -625,9 +642,29 @@ class Util {
 		$ini = Server::get(IniGetWrapper::class);
 		$disabled = explode(',', $ini->get('disable_functions') ?: '');
 		$disabled = array_map('trim', $disabled);
-		if (in_array($functionName, $disabled)) {
+		if (in_array($functionName, $disabled, true)) {
 			return false;
 		}
 		return true;
+	}
+
+	/**
+	 * Sanitize a name by removing unwanted characters
+	 *
+	 * This function removes any character that is not a letter, space, or symbol (including emojis).
+	 * It also normalizes spaces by replacing multiple consecutive spaces with a single space and trimming
+	 * leading and trailing spaces.
+	 *
+	 * @param string $input The input string to sanitize
+	 * @return string The sanitized string
+	 * @since 34.0.2
+	 */
+	public static function sanitizeWordsAndEmojis(string $input): string {
+		// Remove control characters and other invisible separators, but keep everything else.
+		// preg_replace returns null on a PCRE error (e.g. invalid UTF-8): keep the input untouched in that case.
+		$clean = preg_replace('/[\p{C}]+/u', '', $input) ?? $input;
+
+		// Normalize whitespace to single spaces
+		return preg_replace('/[[:space:]]+/u', ' ', trim($clean)) ?? $clean;
 	}
 }

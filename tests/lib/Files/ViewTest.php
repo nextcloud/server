@@ -16,6 +16,8 @@ use OC\Files\SetupManager;
 use OC\Files\Storage\Common;
 use OC\Files\Storage\Storage;
 use OC\Files\Storage\Temporary;
+use OC\Files\Storage\Wrapper\Jail;
+use OC\Files\Storage\Wrapper\PermissionsMask;
 use OC\Files\View;
 use OC\Share20\ShareDisableChecker;
 use OCA\Files_Trashbin\Trash\ITrashManager;
@@ -28,7 +30,9 @@ use OCP\Files\FileInfo;
 use OCP\Files\ForbiddenException;
 use OCP\Files\GenericFileException;
 use OCP\Files\InvalidPathException;
+use OCP\Files\IRootFolder;
 use OCP\Files\Mount\IMountManager;
+use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\Files\Storage\IStorage;
 use OCP\Files\Storage\IStorageFactory;
@@ -78,6 +82,16 @@ class TemporaryNoLocal extends Temporary {
 		} else {
 			return parent::instanceOfStorage($class);
 		}
+	}
+}
+
+/**
+ * Storage that always reports hasUpdated() = true for any path, simulating the
+ * behavior of Amazon S3 external storage (which has no real directory objects).
+ */
+class TemporaryAlwaysUpdated extends Temporary {
+	public function hasUpdated(string $path, int $time): bool {
+		return true;
 	}
 }
 
@@ -443,6 +457,55 @@ class ViewTest extends \Test\TestCase {
 		$this->assertEquals(3, $cachedData['size']);
 	}
 
+	/**
+	 * Regression test for View::getCacheEntry unconditionally calling propagateChange
+	 * when the watcher reports needsUpdate = true, regardless of whether the scanner
+	 * found any actual storage change.
+	 *
+	 * Backends like Amazon S3 always return hasUpdated() = true for directory paths
+	 * because S3 has no real directory objects. Before the fix, every getFileInfo()
+	 * call on a folder fired propagateChange(path, time()), stamping all ancestor
+	 * folders in the filecache with the current request timestamp.
+	 *
+	 * After the fix, propagateChange is only called when watcher->update() actually
+	 * changes the cached metadata for the path.
+	 */
+	public function testWatcherDoesNotPropagateWhenStorageMtimeUnchanged(): void {
+		$storage = $this->getTestStorage(true, TemporaryAlwaysUpdated::class);
+		Filesystem::mount($storage, [], '/');
+		$storage->getWatcher()->setPolicy(Watcher::CHECK_ALWAYS);
+
+		$rootView = new View('');
+
+		// Use an mtime that cannot accidentally equal the current timestamp. This makes
+		// the test fail reliably if propagateChange() is called during this request.
+		$rootEntry = $storage->getCache()->get('');
+		$storage->getCache()->update($rootEntry->getId(), [
+			'mtime' => 1,
+			'etag' => 'unchanged-root-etag',
+		]);
+
+		// Access a subfolder. The watcher will fire (hasUpdated always returns true),
+		// but the scanner leaves the cached metadata for 'folder' unchanged.
+		// getCacheEntry must therefore NOT call propagateChange('folder', time()),
+		// which would update the root entry's mtime and etag.
+		$rootView->getFileInfo('folder');
+
+		// Read the root entry directly from the cache to avoid triggering another watcher cycle.
+		$rootEntryAfter = $storage->getCache()->get('');
+
+		$this->assertSame(
+			1,
+			$rootEntryAfter->getMTime(),
+			'Root folder mtime must not change when the watcher finds no metadata change',
+		);
+		$this->assertSame(
+			'unchanged-root-etag',
+			$rootEntryAfter->getEtag(),
+			'Root folder etag must not change when the watcher finds no metadata change',
+		);
+	}
+
 	public function testCopyBetweenStorageNoCross(): void {
 		$storage1 = $this->getTestStorage(true, TemporaryNoCross::class);
 		$storage2 = $this->getTestStorage(true, TemporaryNoCross::class);
@@ -670,14 +733,9 @@ class ViewTest extends \Test\TestCase {
 
 	private $hookWritePath;
 	private $hookCreatePath;
-	private $hookUpdatePath;
 
 	public function dummyHookWrite($params) {
 		$this->hookWritePath = $params['path'];
-	}
-
-	public function dummyHookUpdate($params) {
-		$this->hookUpdatePath = $params['path'];
 	}
 
 	public function dummyHookCreate($params) {
@@ -691,26 +749,22 @@ class ViewTest extends \Test\TestCase {
 		Filesystem::mount($storage1, [], '/');
 		Filesystem::mount($storage2, [], $defaultRoot);
 		\OC_Hook::connect('OC_Filesystem', 'post_create', $this, 'dummyHookCreate');
-		\OC_Hook::connect('OC_Filesystem', 'post_update', $this, 'dummyHookUpdate');
 		\OC_Hook::connect('OC_Filesystem', 'post_write', $this, 'dummyHookWrite');
 
 		$view = new View($defaultRoot);
-		$this->hookWritePath = $this->hookUpdatePath = $this->hookCreatePath = null;
+		$this->hookWritePath = $this->hookCreatePath = null;
 
 		$view->file_put_contents('/asd.txt', 'foo');
 		$this->assertEquals('/asd.txt', $this->hookCreatePath);
-		$this->assertNull($this->hookUpdatePath);
 		$this->assertEquals('/asd.txt', $this->hookWritePath);
 
-		$this->hookWritePath = $this->hookUpdatePath = $this->hookCreatePath = null;
+		$this->hookWritePath = $this->hookCreatePath = null;
 
 		$view->file_put_contents('/asd.txt', 'foo');
 		$this->assertNull($this->hookCreatePath);
-		$this->assertEquals('/asd.txt', $this->hookUpdatePath);
 		$this->assertEquals('/asd.txt', $this->hookWritePath);
 
 		\OC_Hook::clear('OC_Filesystem', 'post_create');
-		\OC_Hook::clear('OC_Filesystem', 'post_update');
 		\OC_Hook::clear('OC_Filesystem', 'post_write');
 	}
 
@@ -1110,6 +1164,40 @@ class ViewTest extends \Test\TestCase {
 		$view->rename('/test/foo', '/test/sub/storage/foo');
 
 		$this->assertEquals($time, $view->filemtime('/test/sub/storage/foo/bar.txt'));
+	}
+
+	public static function renameFromNonDeletableJailProvider(): array {
+		return [
+			'local' => [Temporary::class, false],
+			'local, same storage' => [Temporary::class, true],
+			'common' => [TemporaryNoCross::class, false],
+			'common, same storage' => [TemporaryNoCross::class, true],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('renameFromNonDeletableJailProvider')]
+	public function testRenameFromNonDeletableJail(string $class, bool $sameStorage): void {
+		Server::get(IStorageFactory::class)->removeStorageWrapper('oc_encryption');
+
+		$storage = new $class([]);
+		$sourceStorage = $sameStorage ? $storage : new $class([]);
+		$sourceStorage->mkdir('shared');
+		$sourceStorage->file_put_contents('shared/foo.txt', 'foo');
+		$sourceStorage->getScanner()->scan('');
+
+		Filesystem::mount($storage, [], '/test/');
+		Filesystem::mount(new Jail([
+			'storage' => new PermissionsMask([
+				'storage' => $sourceStorage,
+				'mask' => Constants::PERMISSION_ALL & ~Constants::PERMISSION_DELETE,
+			]),
+			'root' => 'shared',
+		]), [], '/test/readonly');
+
+		$view = new View('/test');
+		$this->assertFalse($view->rename('readonly/foo.txt', 'foo.txt'));
+		$this->assertTrue($sourceStorage->file_exists('shared/foo.txt'));
+		$this->assertFalse($storage->file_exists('foo.txt'));
 	}
 
 	public function testRenameFailDeleteTargetKeepSource(): void {
@@ -1660,7 +1748,7 @@ class ViewTest extends \Test\TestCase {
 		$fileId = $view->getFileInfo('shareddir')->getId();
 		$userObject = Server::get(IUserManager::class)->createUser('test2', 'IHateNonMockableStaticClasses');
 
-		$userFolder = \OC::$server->getUserFolder(self::$user);
+		$userFolder = Server::get(IRootFolder::class)->getUserFolder(self::$user);
 		$shareDir = $userFolder->get('shareddir');
 		$shareManager = Server::get(IShareManager::class);
 		$share = $shareManager->newShare();
@@ -1693,6 +1781,46 @@ class ViewTest extends \Test\TestCase {
 
 		$shareManager->deleteShare($share);
 		$userObject->delete();
+	}
+
+	public function testMoveMountPointIntoLinkSharedFolder(): void {
+		self::loginAsUser(self::$user);
+
+		[$mount1] = $this->createTestMovableMountPoints([
+			self::$user . '/files/mount1',
+		]);
+		$mount1->expects($this->never())
+			->method('moveMount');
+
+		$view = new View('/' . self::$user . '/files/');
+		$userFolder = Server::get(IRootFolder::class)->getUserFolder(self::$user);
+		$shareManager = Server::get(IShareManager::class);
+		$shares = [];
+		// More links than a single page of shares, created before the shared target
+		for ($i = 0; $i <= 50; $i++) {
+			$view->mkdir('other' . $i);
+			$shares[] = $this->createLinkShare($shareManager, $userFolder->get('other' . $i));
+		}
+		$view->mkdir('linkdir');
+		$shares[] = $this->createLinkShare($shareManager, $userFolder->get('linkdir'));
+
+		try {
+			$this->expectException(ForbiddenException::class);
+			$view->rename('mount1', 'linkdir/mount1');
+		} finally {
+			foreach ($shares as $share) {
+				$shareManager->deleteShare($share);
+			}
+		}
+	}
+
+	private function createLinkShare(IShareManager $shareManager, Node $node): IShare {
+		$share = $shareManager->newShare();
+		$share->setSharedBy(self::$user)
+			->setShareType(IShare::TYPE_LINK)
+			->setPermissions(Constants::PERMISSION_READ)
+			->setNode($node);
+		return $shareManager->createShare($share);
 	}
 
 	public static function basicOperationProviderForLocks(): array {
@@ -2128,12 +2256,14 @@ class ViewTest extends \Test\TestCase {
 		Filesystem::mount($storage, [], self::$user . '/');
 		$storage->mkdir('files');
 
-		Util::connectHook(
-			Filesystem::CLASSNAME,
-			$hookType,
-			HookHelper::class,
-			'cancellingCallback'
-		);
+		if ($hookType !== '') {
+			Util::connectHook(
+				Filesystem::CLASSNAME,
+				$hookType,
+				HookHelper::class,
+				'cancellingCallback'
+			);
+		}
 
 		call_user_func_array([$view, $operation], $operationArgs);
 
@@ -2520,12 +2650,15 @@ class ViewTest extends \Test\TestCase {
 				$eventHandler,
 				'preCallback'
 			);
-			Util::connectHook(
-				Filesystem::CLASSNAME,
-				'post_' . $hookType,
-				$eventHandler,
-				'postCallback'
-			);
+			// there is no post_read signal, read is only emitted before the operation
+			if ($hookType !== 'read') {
+				Util::connectHook(
+					Filesystem::CLASSNAME,
+					'post_' . $hookType,
+					$eventHandler,
+					'postCallback'
+				);
+			}
 		}
 	}
 
@@ -2791,6 +2924,49 @@ class ViewTest extends \Test\TestCase {
 		$this->assertFalse($view->fopen('foo.txt', 'r'));
 
 		$this->assertFalse($cache->inCache('foo.txt'));
+	}
+
+	/**
+	 * Regression test: checks that when fopen fails, the view checks the correct path and removes the cache entry.
+	 */
+	public function testFopenGoneViewBelowMountRoot(): void {
+		$storage = new Temporary([]);
+		$storage->mkdir('sub');
+		$storage->file_put_contents('foo.txt', 'bar');
+		$storage->file_put_contents('sub/foo.txt', 'bar');
+		$storage->getScanner()->scan('');
+		$cache = $storage->getCache();
+
+		Filesystem::mount($storage, [], '/test/');
+		$view = new View('/test/sub');
+
+		$storage->unlink('sub/foo.txt');
+
+		$this->assertTrue($cache->inCache('sub/foo.txt'));
+		$this->assertFalse($view->fopen('foo.txt', 'r'));
+		$this->assertFalse($cache->inCache('sub/foo.txt'));
+	}
+
+	public function testFopenFailureOnExistingFileDoesNotPropagate(): void {
+		/** @var Temporary&MockObject $storage */
+		$storage = $this->getMockBuilder(Temporary::class)
+			->setConstructorArgs([[]])
+			->onlyMethods(['fopen'])
+			->getMock();
+		$storage->method('fopen')
+			->willReturn(false);
+		$storage->mkdir('sub');
+		$storage->file_put_contents('sub/foo.txt', 'bar');
+		$storage->getScanner()->scan('');
+		$cache = $storage->getCache();
+		$cache->update($cache->getId('sub'), ['mtime' => 100]);
+
+		Filesystem::mount($storage, [], '/test/');
+		$view = new View('/test/sub');
+
+		$this->assertFalse($view->fopen('foo.txt', 'r'));
+		$this->assertTrue($cache->inCache('sub/foo.txt'));
+		$this->assertEquals(100, $cache->get('sub')->getMTime());
 	}
 
 	public function testMountpointParentsCreated(): void {

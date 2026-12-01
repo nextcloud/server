@@ -9,6 +9,9 @@
 namespace OC\Core\Command\User;
 
 use OC\Core\Command\Base;
+use OCP\Config\BeforePreferenceDeletedEvent;
+use OCP\Config\BeforePreferenceSetEvent;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IConfig;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -22,6 +25,7 @@ class Setting extends Base {
 	public function __construct(
 		protected IUserManager $userManager,
 		protected IConfig $config,
+		protected IEventDispatcher $eventDispatcher,
 	) {
 		parent::__construct();
 	}
@@ -91,6 +95,12 @@ class Setting extends Base {
 				InputOption::VALUE_NONE,
 				'Checks whether the setting exists before deleting it'
 			)
+			->addOption(
+				'force',
+				null,
+				InputOption::VALUE_NONE,
+				'Set or delete the setting even if the app rejects it'
+			)
 		;
 	}
 
@@ -131,6 +141,9 @@ class Setting extends Base {
 		if ($input->getOption('error-if-not-exists') && !$input->getOption('delete')) {
 			throw new \InvalidArgumentException('The "error-if-not-exists" option can only be used together with "delete".');
 		}
+		if ($input->getOption('force') && !$input->getOption('delete') && $input->getArgument('value') === null) {
+			throw new \InvalidArgumentException('The "force" option can only be used together with "value" or "delete".');
+		}
 	}
 
 	#[\Override]
@@ -154,26 +167,38 @@ class Setting extends Base {
 					return 1;
 				}
 
-				if ($app === 'settings' && in_array($key, ['email', 'display_name'])) {
+				$event = new BeforePreferenceSetEvent($uid, $app, $key, $input->getArgument('value'));
+				$this->eventDispatcher->dispatchTyped($event);
+				if ($event->isRejected()) {
+					if (!$input->hasParameterOption('--force')) {
+						$output->writeln('<error>The value was rejected for setting "' . $key . '" of app "' . $app . '", use --force to set it anyway.</error>');
+						return 1;
+					}
+					$output->writeln('<comment>The value was rejected for setting "' . $key . '" of app "' . $app . '", setting it anyway.</comment>');
+				}
+
+				if ($app === 'settings' && in_array($key, ['email', 'display_name'], true)) {
 					$user = $this->userManager->get($uid);
 					if ($user instanceof IUser) {
 						if ($key === 'email') {
 							$email = $input->getArgument('value');
 							$user->setSystemEMailAddress(mb_strtolower(trim($email)));
-						} elseif ($key === 'display_name') {
-							if (!$user->setDisplayName($input->getArgument('value'))) {
-								if ($user->getDisplayName() === $input->getArgument('value')) {
-									$output->writeln('<error>New and old display name are the same</error>');
-								} elseif ($input->getArgument('value') === '') {
-									$output->writeln('<error>New display name can\'t be empty</error>');
-								} else {
-									$output->writeln('<error>Could not set display name</error>');
-								}
-								return 1;
-							}
+							return 0;
 						}
-						// setEmailAddress and setDisplayName both internally set the value
-						return 0;
+
+						// key === 'display_name'
+						if ($user->setDisplayName($input->getArgument('value'))) {
+							return 0;
+						}
+
+						if ($user->getDisplayName() === $input->getArgument('value')) {
+							$output->writeln('<error>New and old display name are the same</error>');
+						} elseif ($input->getArgument('value') === '') {
+							$output->writeln('<error>New display name can\'t be empty</error>');
+						} else {
+							$output->writeln('<error>Could not set display name</error>');
+						}
+						return 1;
 					}
 				}
 
@@ -185,14 +210,24 @@ class Setting extends Base {
 					return 1;
 				}
 
-				if ($app === 'settings' && in_array($key, ['email', 'display_name'])) {
+				$event = new BeforePreferenceDeletedEvent($uid, $app, $key);
+				$this->eventDispatcher->dispatchTyped($event);
+				if ($event->isRejected()) {
+					if (!$input->hasParameterOption('--force')) {
+						$output->writeln('<error>Deleting setting "' . $key . '" of app "' . $app . '" was rejected, use --force to delete it anyway.</error>');
+						return 1;
+					}
+					$output->writeln('<comment>Deleting setting "' . $key . '" of app "' . $app . '" was rejected, deleting it anyway.</comment>');
+				}
+
+				if ($app === 'settings' && in_array($key, ['email', 'display_name'], true)) {
 					$user = $this->userManager->get($uid);
 					if ($user instanceof IUser) {
 						if ($key === 'email') {
 							$user->setEMailAddress('');
 							// setEmailAddress already deletes the value
 							return 0;
-						} elseif ($key === 'display_name') {
+						} else {
 							$output->writeln('<error>Display name can\'t be deleted.</error>');
 							return 1;
 						}

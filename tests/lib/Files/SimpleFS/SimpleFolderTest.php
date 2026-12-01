@@ -10,9 +10,11 @@ namespace Test\File\SimpleFS;
 use OC\Files\SimpleFS\SimpleFolder;
 use OC\Files\Storage\Temporary;
 use OCP\Files\Folder;
+use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
 use OCP\Files\SimpleFS\ISimpleFile;
 use OCP\Files\SimpleFS\ISimpleFolder;
+use OCP\Server;
 use Test\Traits\MountProviderTrait;
 use Test\Traits\UserTrait;
 
@@ -41,7 +43,7 @@ class SimpleFolderTest extends \Test\TestCase {
 		$this->registerMount('simple', $this->storage, '/simple/files');
 		$this->loginAsUser('simple');
 
-		$this->parentFolder = \OC::$server->getUserFolder('simple');
+		$this->parentFolder = Server::get(IRootFolder::class)->getUserFolder('simple');
 
 		$this->folder = $this->parentFolder->newFolder('test');
 		$this->simpleFolder = new SimpleFolder($this->folder);
@@ -92,6 +94,19 @@ class SimpleFolderTest extends \Test\TestCase {
 		$this->assertCount(2, $result);
 		$this->assertInstanceOf(ISimpleFile::class, $result[0]);
 		$this->assertInstanceOf(ISimpleFile::class, $result[1]);
+	}
+
+	public function testGetFolderListing(): void {
+		$this->folder->newFile('file1');
+		$this->folder->newFolder('folder1');
+		$this->folder->newFolder('folder2');
+
+		$result = $this->simpleFolder->getFolderListing();
+		$this->assertCount(2, $result);
+		$this->assertContainsOnlyInstancesOf(ISimpleFolder::class, $result);
+		$names = array_map(static fn (ISimpleFolder $folder): string => $folder->getName(), $result);
+		sort($names);
+		$this->assertEquals(['folder1', 'folder2'], $names);
 	}
 
 	public function testGetFolder(): void {

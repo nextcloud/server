@@ -10,10 +10,12 @@ declare(strict_types=1);
 
 namespace OCA\DAV\Connector\Sabre;
 
+use OCP\AppFramework\PublicShareController;
 use OCP\Defaults;
 use OCP\IRequest;
 use OCP\ISession;
 use OCP\IURLGenerator;
+use OCP\IUserSession;
 use OCP\Security\Bruteforce\IThrottler;
 use OCP\Security\Bruteforce\MaxDelayReached;
 use OCP\Share\Exceptions\ShareNotFound;
@@ -35,7 +37,7 @@ use Sabre\HTTP\ResponseInterface;
  * @package OCA\DAV\Connector
  */
 class PublicAuth extends AbstractBasic {
-	private const BRUTEFORCE_ACTION = 'public_dav_auth';
+	private const string BRUTEFORCE_ACTION = 'public_dav_auth';
 	public const DAV_AUTHENTICATED = 'public_link_authenticated';
 
 	private ?IShare $share = null;
@@ -47,6 +49,7 @@ class PublicAuth extends AbstractBasic {
 		private IThrottler $throttler,
 		private LoggerInterface $logger,
 		private IURLGenerator $urlGenerator,
+		private IUserSession $userSession,
 	) {
 		// setup realm
 		$defaults = new Defaults();
@@ -63,10 +66,6 @@ class PublicAuth extends AbstractBasic {
 		try {
 			$this->throttler->sleepDelayOrThrowOnMax($this->request->getRemoteAddress(), self::BRUTEFORCE_ACTION);
 
-			if (count($_COOKIE) > 0 && !$this->request->passesStrictCookieCheck() && $this->getShare()->getPassword() !== null) {
-				throw new PreconditionFailed('Strict cookie check failed');
-			}
-
 			$auth = new HTTP\Auth\Basic(
 				$this->realm,
 				$request,
@@ -74,6 +73,12 @@ class PublicAuth extends AbstractBasic {
 			);
 
 			$userpass = $auth->getCredentials();
+
+			// the check targets ambient session replay, supplied credentials are not ambient
+			if ($userpass === null && count($_COOKIE) > 0 && !$this->request->passesStrictCookieCheck() && $this->getShare()->isPasswordProtected()) {
+				throw new PreconditionFailed('Strict cookie check failed');
+			}
+
 			// If authentication provided, checking its validity
 			if ($userpass && !$this->validateUserPass($userpass[0], $userpass[1])) {
 				return [false, 'Username or password was incorrect'];
@@ -81,7 +86,7 @@ class PublicAuth extends AbstractBasic {
 
 			return $this->checkToken();
 		} catch (NotAuthenticated|MaxDelayReached $e) {
-			$this->throttler->registerAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress());
+			$this->throttler->registerUniqueAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress(), $userpass ?? '');
 			throw $e;
 		} catch (PreconditionFailed $e) {
 			$response->setHeader(
@@ -100,12 +105,24 @@ class PublicAuth extends AbstractBasic {
 		}
 	}
 
+	#[\Override]
+	public function challenge(RequestInterface $request, ResponseInterface $response): void {
+		if (in_array('XMLHttpRequest', explode(',', $request->getHeader('X-Requested-With') ?? ''), true)) {
+			// do not challenge over ajax, use dummy auth name to prevent browser popup
+			$response->addHeader('WWW-Authenticate', 'DummyBasic realm="' . $this->realm . '"');
+			$response->setStatus(401);
+			return;
+		}
+		parent::challenge($request, $response);
+	}
+
 	/**
 	 * Extract token from request url
 	 * @throws NotFound
 	 */
 	private function getToken(): string {
-		$path = $this->request->getPathInfo() ?: '';
+		// Normalized the same way as Sabre resolves the requested node
+		$path = \Sabre\Uri\normalize($this->request->getRawPathInfo());
 		// ['', 'dav', 'files', 'token']
 		$splittedPath = explode('/', $path);
 
@@ -113,7 +130,7 @@ class PublicAuth extends AbstractBasic {
 			throw new NotFound();
 		}
 
-		return $splittedPath[3];
+		return rawurldecode($splittedPath[3]);
 	}
 
 	/**
@@ -129,22 +146,23 @@ class PublicAuth extends AbstractBasic {
 			/** @var IShare $share */
 			$share = $this->shareManager->getShareByToken($token);
 		} catch (ShareNotFound $e) {
-			$this->throttler->registerAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress());
+			$this->throttler->registerUniqueAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress(), $token);
 			throw new NotFound();
 		}
 
 		$this->share = $share;
-		\OC_User::setIncognitoMode(true);
+		$this->userSession->setIncognitoMode(true);
 
 		// If already authenticated
-		if ($this->isShareInSession($share)) {
+		if (self::isShareInSession($this->session, $share)) {
 			return [true, $this->principalPrefix . $token];
 		}
 
 		// If the share is protected but user is not authenticated
-		if ($share->getPassword() !== null) {
-			$this->throttler->registerAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress());
-			throw new NotAuthenticated();
+		if ($share->isPasswordProtected()) {
+			$this->throttler->registerUniqueAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress(), $token);
+			// only a returned failure reaches Auth\Plugin::challenge()
+			return [false, 'No password supplied for password protected share'];
 		}
 
 		return [true, $this->principalPrefix . $token];
@@ -169,45 +187,45 @@ class PublicAuth extends AbstractBasic {
 		try {
 			$share = $this->getShare();
 		} catch (ShareNotFound $e) {
-			$this->throttler->registerAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress());
+			$this->throttler->registerUniqueAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress(), [$username, $password]);
 			return false;
 		}
 
-		\OC_User::setIncognitoMode(true);
+		$this->userSession->setIncognitoMode(true);
 
 		// check if the share is password protected
-		if ($share->getPassword() !== null) {
+		if ($share->isPasswordProtected()) {
 			if ($share->getShareType() === IShare::TYPE_LINK
 				|| $share->getShareType() === IShare::TYPE_EMAIL
 				|| $share->getShareType() === IShare::TYPE_CIRCLE) {
 				// Validate password if provided
 				if ($this->shareManager->checkPassword($share, $password)) {
 					// If not set, set authenticated session cookie
-					if (!$this->isShareInSession($share)) {
-						$this->addShareToSession($share);
+					if (!self::isShareInSession($this->session, $share)) {
+						self::addShareToSession($this->session, $share);
 					}
 					return true;
 				}
 
 				// We are already authenticated for this share in the session
-				if ($this->isShareInSession($share)) {
+				if (self::isShareInSession($this->session, $share)) {
 					return true;
 				}
 
-				if (in_array('XMLHttpRequest', explode(',', $this->request->getHeader('X-Requested-With')))) {
+				if (in_array('XMLHttpRequest', explode(',', $this->request->getHeader('X-Requested-With')), true)) {
 					// do not re-authenticate over ajax, use dummy auth name to prevent browser popup
 					http_response_code(401);
 					header('WWW-Authenticate: DummyBasic realm="' . $this->realm . '"');
 					throw new NotAuthenticated('Cannot authenticate over ajax calls');
 				}
 
-				$this->throttler->registerAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress());
+				$this->throttler->registerUniqueAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress(), [$username, $password]);
 				return false;
 			} elseif ($share->getShareType() === IShare::TYPE_REMOTE) {
 				return true;
 			}
 
-			$this->throttler->registerAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress());
+			$this->throttler->registerUniqueAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress(), [$username, $password]);
 			return false;
 		}
 
@@ -225,26 +243,39 @@ class PublicAuth extends AbstractBasic {
 		return $this->share;
 	}
 
-	private function addShareToSession(IShare $share): void {
-		$allowedShareIds = $this->session->get(self::DAV_AUTHENTICATED) ?? [];
-		if (!is_array($allowedShareIds)) {
-			$allowedShareIds = [];
+	/**
+	 * Remember in the session that the password of the share was verified.
+	 *
+	 * The share token is stored together with the current password hash (shared
+	 * with the public share page), so changing the share password invalidates it.
+	 */
+	public static function addShareToSession(ISession $session, IShare $share): void {
+		// Never store a plain text password in the session
+		if (!$share->isPasswordHashed()) {
+			return;
 		}
 
-		$allowedShareIds[] = $share->getId();
-		$this->session->set(self::DAV_AUTHENTICATED, $allowedShareIds);
+		$allowedTokens = self::getAuthenticatedTokens($session);
+		$allowedTokens[$share->getToken()] = $share->getPassword();
+		$session->set(PublicShareController::DAV_AUTHENTICATED_FRONTEND, json_encode($allowedTokens));
 	}
 
-	private function isShareInSession(IShare $share): bool {
-		if (!$this->session->exists(self::DAV_AUTHENTICATED)) {
-			return false;
-		}
+	/**
+	 * Check if the current password of the share was verified in the session
+	 */
+	public static function isShareInSession(ISession $session, IShare $share): bool {
+		$passwordHash = $share->getPassword();
+		$sessionHash = self::getAuthenticatedTokens($session)[$share->getToken()] ?? null;
+		return is_string($passwordHash)
+			&& is_string($sessionHash)
+			&& hash_equals($passwordHash, $sessionHash);
+	}
 
-		$allowedShareIds = $this->session->get(self::DAV_AUTHENTICATED);
-		if (!is_array($allowedShareIds)) {
-			return false;
-		}
-
-		return in_array($share->getId(), $allowedShareIds);
+	/**
+	 * @return array<string, string> share token => password hash
+	 */
+	private static function getAuthenticatedTokens(ISession $session): array {
+		$allowedTokens = json_decode($session->get(PublicShareController::DAV_AUTHENTICATED_FRONTEND) ?? '[]', true);
+		return is_array($allowedTokens) ? $allowedTokens : [];
 	}
 }

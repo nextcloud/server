@@ -15,8 +15,6 @@ use OC\Files\Filesystem;
 use OC\Files\Node\NonExistingFile;
 use OC\Files\Node\NonExistingFolder;
 use OC\Files\View;
-use OC\User\NoUserException;
-use OC_User;
 use OCA\FederatedFileSharing\FederatedShareProvider;
 use OCA\Files_Trashbin\Command\Expire;
 use OCA\Files_Trashbin\Events\BeforeNodeRestoredEvent;
@@ -31,28 +29,31 @@ use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\EventDispatcher\IEventListener;
 use OCP\Exceptions\AbortedEventException;
+use OCP\Files\Cache\IPropagator;
 use OCP\Files\Events\Node\BeforeNodeDeletedEvent;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IMimeTypeLoader;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
+use OCP\Files\NotEnoughSpaceException;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\Files\Storage\ILockingStorage;
 use OCP\Files\Storage\IStorage;
 use OCP\FilesMetadata\IFilesMetadataManager;
 use OCP\IAppConfig;
-use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IRequest;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\IUserSession;
 use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
 use OCP\Server;
 use OCP\Share\Exceptions\ShareNotFound;
+use OCP\User\Exceptions\UserNotFoundException;
 use OCP\Util;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
@@ -62,6 +63,10 @@ use Psr\Log\LoggerInterface;
 class Trashbin implements IEventListener {
 	// unit: percentage; 50% of available disk space/quota
 	public const DEFAULTMAXSIZE = 50;
+
+	private static function getUser(): string|false {
+		return Server::get(IUserSession::class)->getUser()?->getUID() ?? false;
+	}
 
 	/**
 	 * Ensure we don't need to scan the file during the move to trash
@@ -81,7 +86,7 @@ class Trashbin implements IEventListener {
 	 *
 	 * @param string $filename
 	 * @return array
-	 * @throws NoUserException
+	 * @throws UserNotFoundException
 	 */
 	public static function getUidAndFilename($filename) {
 		$uid = Filesystem::getOwner($filename);
@@ -90,14 +95,14 @@ class Trashbin implements IEventListener {
 		// to a remote user with a federated cloud ID we use the current logged-in
 		// user. We need a valid local user to move the file to the right trash bin
 		if (!$userManager->userExists($uid)) {
-			$uid = OC_User::getUser();
+			$uid = self::getUser();
 		}
 		if (!$uid) {
 			// no owner, usually because of share link from ext storage
 			return [null, null];
 		}
 		Filesystem::initMountPoints($uid);
-		if ($uid !== OC_User::getUser()) {
+		if ($uid !== self::getUser()) {
 			$info = Filesystem::getFileInfo($filename);
 			$ownerView = new View('/' . $uid . '/files');
 			try {
@@ -389,7 +394,9 @@ class Trashbin implements IEventListener {
 					'timestamp' => $timestamp,
 				]
 			);
-			self::deleteTrashRow($user, $filename, $timestamp);
+			// The metadata row belongs to the owner, even when another user initiated
+			// the deletion.
+			self::deleteTrashRow($owner, $filename, $timestamp);
 			if ($trashStorage->file_exists($trashInternalPath)) {
 				if ($trashStorage->is_dir($trashInternalPath)) {
 					$trashStorage->rmdir($trashInternalPath);
@@ -449,7 +456,7 @@ class Trashbin implements IEventListener {
 	 */
 	private static function retainVersions($filename, $owner, $ownerPath, $timestamp) {
 		if (Server::get(IAppManager::class)->isEnabledForUser('files_versions') && !empty($ownerPath)) {
-			$user = OC_User::getUser();
+			$user = self::getUser();
 			$rootView = new View('/');
 
 			if ($rootView->is_dir($owner . '/files_versions/' . $ownerPath)) {
@@ -523,7 +530,7 @@ class Trashbin implements IEventListener {
 	 * @return bool true on success, false otherwise
 	 */
 	public static function restore($file, $filename, $timestamp) {
-		$user = OC_User::getUser();
+		$user = self::getUser();
 		if (!$user) {
 			throw new \Exception('Tried to restore a file while not logged in');
 		}
@@ -565,6 +572,14 @@ class Trashbin implements IEventListener {
 
 		$sourceNode = self::getNodeForPath($user, $sourcePath);
 		$targetNode = self::getNodeForPath($user, $targetPath, 'files');
+
+		$targetParent = $targetNode->getParent();
+
+		$free = $targetParent->getFreeSpace();
+		if ($free >= 0 && $free < $sourceNode->getSize(false)) {
+			throw new NotEnoughSpaceException('Not enough free space in ' . $targetParent->getPath() . ' to restore ' . $sourceNode->getPath());
+		}
+
 		$run = true;
 		$event = new BeforeNodeRestoredEvent($sourceNode, $targetNode, $run);
 		$dispatcher = Server::get(IEventDispatcher::class);
@@ -615,11 +630,11 @@ class Trashbin implements IEventListener {
 	 * @param string $uniqueFilename new file name to restore the file without overwriting existing files
 	 * @param string $location location if file
 	 * @param int $timestamp deletion time
-	 * @return false|null
+	 * @return bool|null
 	 */
 	private static function restoreVersions(View $view, $file, $filename, $uniqueFilename, $location, $timestamp) {
 		if (Server::get(IAppManager::class)->isEnabledForUser('files_versions')) {
-			$user = OC_User::getUser();
+			$user = self::getUser();
 			$rootView = new View('/');
 
 			$target = Filesystem::normalizePath('/' . $location . '/' . $uniqueFilename);
@@ -648,53 +663,50 @@ class Trashbin implements IEventListener {
 					}
 				}
 			}
+			return true;
 		}
+		return null;
 	}
 
 	/**
 	 * delete all files from the trash
 	 */
-	public static function deleteAll() {
-		$user = OC_User::getUser();
-		$userRoot = \OC::$server->getUserFolder($user)->getParent();
-		$view = new View('/' . $user);
-		$fileInfos = $view->getDirectoryContent('files_trashbin/files');
+	public static function deleteAll(IUser $user): bool {
+		$rootFolder = Server::get(IRootFolder::class);
+		$dispatcher = Server::get(IEventDispatcher::class);
+		$dbConnection = Server::get(IDBConnection::class);
+
+		$userRoot = $rootFolder->getUserFolder($user->getUID())->getParent();
 
 		try {
-			$trash = $userRoot->get('files_trashbin');
-		} catch (NotFoundException $e) {
+			/** @var Folder $trashRoot */
+			$trashRoot = $userRoot->get('files_trashbin');
+			/** @var Folder $trashFilesRoot */
+			$trashFilesRoot = $trashRoot->get('files');
+		} catch (NotFoundException|NotPermittedException) {
 			return false;
 		}
 
-		// Array to store the relative path in (after the file is deleted, the view won't be able to relativise the path anymore)
-		$filePaths = [];
-		foreach ($fileInfos as $fileInfo) {
-			$filePaths[] = $view->getRelativePath($fileInfo->getPath());
-		}
-		unset($fileInfos); // save memory
-
-		// Bulk PreDelete-Hook
-		\OC_Hook::emit('\OCP\Trashbin', 'preDeleteAll', ['paths' => $filePaths]);
+		$trashNodes = $trashFilesRoot->getDirectoryListing();
 
 		// Single-File Hooks
-		foreach ($filePaths as $path) {
-			self::emitTrashbinPreDelete($path);
+		foreach ($trashNodes as $trashNode) {
+			$event = new Events\BeforeNodeDeletedEvent($trashNode);
+			$dispatcher->dispatchTyped($event);
 		}
 
 		// actual file deletion
-		$trash->delete();
+		$trashRoot->delete();
 
-		$query = Server::get(IDBConnection::class)->getQueryBuilder();
+		$query = $dbConnection->getQueryBuilder();
 		$query->delete('files_trash')
-			->where($query->expr()->eq('user', $query->createNamedParameter($user)));
+			->where($query->expr()->eq('user', $query->createNamedParameter($user->getUID())));
 		$query->executeStatement();
 
-		// Bulk PostDelete-Hook
-		\OC_Hook::emit('\OCP\Trashbin', 'deleteAll', ['paths' => $filePaths]);
-
 		// Single-File Hooks
-		foreach ($filePaths as $path) {
-			self::emitTrashbinPostDelete($path);
+		foreach ($trashNodes as $trashNode) {
+			$event = new Events\NodeDeletedEvent($trashNode->getPath());
+			$dispatcher->dispatchTyped($event);
 		}
 
 		$trash = $userRoot->newFolder('files_trashbin');
@@ -704,35 +716,26 @@ class Trashbin implements IEventListener {
 	}
 
 	/**
-	 * wrapper function to emit the 'preDelete' hook of \OCP\Trashbin before a file is deleted
-	 *
-	 * @param string $path
-	 */
-	protected static function emitTrashbinPreDelete($path) {
-		\OC_Hook::emit('\OCP\Trashbin', 'preDelete', ['path' => $path]);
-	}
-
-	/**
-	 * wrapper function to emit the 'delete' hook of \OCP\Trashbin after a file has been deleted
-	 *
-	 * @param string $path
-	 */
-	protected static function emitTrashbinPostDelete($path) {
-		\OC_Hook::emit('\OCP\Trashbin', 'delete', ['path' => $path]);
-	}
-
-	/**
-	 * delete file from trash bin permanently
+	 * Delete file from trash bin permanently
 	 *
 	 * @param string $filename path to the file
-	 * @param string $user
-	 * @param int $timestamp of deletion time
-	 *
+	 * @param ?int $timestamp of deletion time
 	 * @return int|float size of deleted files
 	 */
-	public static function delete($filename, $user, $timestamp = null) {
-		$userRoot = \OC::$server->getUserFolder($user)->getParent();
-		$view = new View('/' . $user);
+	public static function delete(string $filename, string $user, ?int $timestamp = null): int|float {
+		$rootFolder = Server::get(IRootFolder::class);
+		$appManager = Server::get(IAppManager::class);
+		$dispatcher = Server::get(IEventDispatcher::class);
+
+		$userRoot = $rootFolder->getUserFolder($user)->getParent();
+
+		try {
+			/** @var Folder $trashRoot */
+			$trashRoot = $userRoot->get('files_trashbin');
+		} catch (NotFoundException|NotPermittedException) {
+			return 0;
+		}
+
 		$size = 0;
 
 		if ($timestamp) {
@@ -741,7 +744,9 @@ class Trashbin implements IEventListener {
 			$file = $filename;
 		}
 
-		$size += self::deleteVersions($view, $file, $filename, $timestamp, $user);
+		if ($appManager->isEnabledForUser('files_versions')) {
+			$size += Trashbin::deleteVersions($trashRoot, $file, $filename, $timestamp, $user);
+		}
 
 		try {
 			$node = $userRoot->get('/files_trashbin/files/' . $file);
@@ -752,15 +757,15 @@ class Trashbin implements IEventListener {
 			return $size;
 		}
 
-		if ($node instanceof Folder) {
-			$size += self::calculateSize(new View('/' . $user . '/files_trashbin/files/' . $file));
-		} elseif ($node instanceof File) {
-			$size += $view->filesize('/files_trashbin/files/' . $file);
-		}
+		$size += $node->getSize();
 
-		self::emitTrashbinPreDelete('/files_trashbin/files/' . $file);
+		$event = new Events\BeforeNodeDeletedEvent($node);
+		$dispatcher->dispatchTyped($event);
+
 		$node->delete();
-		self::emitTrashbinPostDelete('/files_trashbin/files/' . $file);
+
+		$event = new Events\NodeDeletedEvent($node->getPath());
+		$dispatcher->dispatchTyped($event);
 
 		if ($timestamp) {
 			self::deleteTrashRow($user, $filename, $timestamp);
@@ -779,26 +784,33 @@ class Trashbin implements IEventListener {
 	}
 
 	/**
-	 * @param string $file
-	 * @param string $filename
-	 * @param ?int $timestamp
+	 * Delete version files corresponding to a given file from trash bin permanently.
 	 */
-	private static function deleteVersions(View $view, $file, $filename, $timestamp, string $user): int|float {
+	private static function deleteVersions(Folder $trashRoot, string $file, string $filename, ?int $timestamp, string $user): int|float {
+		if (!Server::get(IAppManager::class)->isEnabledForUser('files_versions')) {
+			return 0;
+		}
+
 		$size = 0;
-		if (Server::get(IAppManager::class)->isEnabledForUser('files_versions')) {
-			if ($view->is_dir('files_trashbin/versions/' . $file)) {
-				$size += self::calculateSize(new View('/' . $user . '/files_trashbin/versions/' . $file));
-				$view->unlink('files_trashbin/versions/' . $file);
-			} elseif ($versions = self::getVersionsFromTrash($filename, $timestamp, $user)) {
-				foreach ($versions as $v) {
-					if ($timestamp) {
-						$size += $view->filesize('/files_trashbin/versions/' . static::getTrashFilename($filename . '.v' . $v, $timestamp));
-						$view->unlink('/files_trashbin/versions/' . static::getTrashFilename($filename . '.v' . $v, $timestamp));
-					} else {
-						$size += $view->filesize('/files_trashbin/versions/' . $filename . '.v' . $v);
-						$view->unlink('/files_trashbin/versions/' . $filename . '.v' . $v);
-					}
+		try {
+			$fileVersion = $trashRoot->get('versions/' . $file);
+		} catch (NotFoundException) {
+			$fileVersion = null;
+		}
+
+		if ($fileVersion) {
+			$size += $fileVersion->getSize();
+			$fileVersion->delete();
+		} elseif ($versions = self::getVersionsFromTrash($filename, $timestamp, $user)) {
+			foreach ($versions as $v) {
+				if ($timestamp) {
+					$node = $trashRoot->get('/files_trashbin/versions/' . static::getTrashFilename($filename . '.v' . $v, $timestamp));
+				} else {
+					$node = $trashRoot->get('/files_trashbin/versions/' . $filename . '.v' . $v);
 				}
+
+				$size += $node->getSize();
+				$node->delete();
 			}
 		}
 		return $size;
@@ -812,7 +824,7 @@ class Trashbin implements IEventListener {
 	 * @return bool true if file exists, otherwise false
 	 */
 	public static function file_exists($filename, $timestamp = null) {
-		$user = OC_User::getUser();
+		$user = self::getUser();
 		$view = new View('/' . $user);
 
 		if ($timestamp) {
@@ -850,7 +862,7 @@ class Trashbin implements IEventListener {
 
 		$softQuota = true;
 		$quota = $user->getQuota();
-		if ($quota === null || $quota === 'none') {
+		if ($quota === 'none') {
 			$quota = Filesystem::free_space('/');
 			$softQuota = false;
 			// inf or unknown free space
@@ -937,21 +949,27 @@ class Trashbin implements IEventListener {
 		$size = 0;
 
 		if ($availableSpace <= 0) {
-			foreach ($files as $file) {
-				if ($availableSpace <= 0 && $expiration->isExpired($file['mtime'], true)) {
-					$tmp = self::delete($file['name'], $user, $file['mtime']);
-					Server::get(LoggerInterface::class)->info(
-						'remove "' . $file['name'] . '" (' . $tmp . 'B) to meet the limit of trash bin size (50% of available quota) for user "{user}"',
-						[
-							'app' => 'files_trashbin',
-							'user' => $user,
-						]
-					);
-					$availableSpace += $tmp;
-					$size += $tmp;
-				} else {
-					break;
+			$propagator = self::getUserStoragePropagator($user);
+			$propagator?->beginBatch();
+			try {
+				foreach ($files as $file) {
+					if ($availableSpace <= 0 && $expiration->isExpired($file['mtime'], true)) {
+						$tmp = self::delete($file['name'], $user, $file['mtime']);
+						Server::get(LoggerInterface::class)->info(
+							'remove "' . $file['name'] . '" (' . $tmp . 'B) to meet the limit of trash bin size (50% of available quota) for user "{user}"',
+							[
+								'app' => 'files_trashbin',
+								'user' => $user,
+							]
+						);
+						$availableSpace += $tmp;
+						$size += $tmp;
+					} else {
+						break;
+					}
 				}
+			} finally {
+				$propagator?->commitBatch();
 			}
 		}
 		return $size;
@@ -968,10 +986,17 @@ class Trashbin implements IEventListener {
 		$expiration = Server::get(Expiration::class);
 		$size = 0;
 		$count = 0;
-		foreach ($files as $file) {
-			$timestamp = $file['mtime'];
-			$filename = $file['name'];
-			if ($expiration->isExpired($timestamp)) {
+
+		$propagator = self::getUserStoragePropagator($user);
+		$propagator?->beginBatch();
+		try {
+			foreach ($files as $file) {
+				$timestamp = $file['mtime'];
+				$filename = $file['name'];
+				if (!$expiration->isExpired($timestamp)) {
+					break;
+				}
+
 				try {
 					$size += self::delete($filename, $user, $timestamp);
 					$count++;
@@ -991,12 +1016,20 @@ class Trashbin implements IEventListener {
 						'user' => $user,
 					],
 				);
-			} else {
-				break;
 			}
+		} finally {
+			$propagator?->commitBatch();
 		}
 
 		return [$size, $count];
+	}
+
+	private static function getUserStoragePropagator(string $user): ?IPropagator {
+		try {
+			return Server::get(IRootFolder::class)->getUserFolder($user)->getStorage()->getPropagator();
+		} catch (\Exception) {
+			return null;
+		}
 	}
 
 	/**
@@ -1134,37 +1167,6 @@ class Trashbin implements IEventListener {
 	}
 
 	/**
-	 * get the size from a given root folder
-	 *
-	 * @param View $view file view on the root folder
-	 * @return int|float size of the folder
-	 */
-	private static function calculateSize(View $view): int|float {
-		$root = Server::get(IConfig::class)->getSystemValue('datadirectory', \OC::$SERVERROOT . '/data') . $view->getAbsolutePath('');
-		if (!file_exists($root)) {
-			return 0;
-		}
-		$iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root), \RecursiveIteratorIterator::CHILD_FIRST);
-		$size = 0;
-
-		/**
-		 * RecursiveDirectoryIterator on an NFS path isn't iterable with foreach
-		 * This bug is fixed in PHP 5.5.9 or before
-		 * See #8376
-		 */
-		$iterator->rewind();
-		while ($iterator->valid()) {
-			$path = $iterator->current();
-			$relpath = substr($path, strlen($root) - 1);
-			if (!$view->is_dir($relpath)) {
-				$size += $view->filesize($relpath);
-			}
-			$iterator->next();
-		}
-		return $size;
-	}
-
-	/**
 	 * get current size of trash bin from a given user
 	 *
 	 * @param string $user user who owns the trash bin
@@ -1211,12 +1213,13 @@ class Trashbin implements IEventListener {
 		// oc_filecache `name` column has a limit of 250 chars
 		$maxLength = 250;
 		if ($length > $maxLength) {
-			$trashFilename = substr_replace(
-				$trashFilename,
-				'',
-				$maxLength / 2,
-				$length - $maxLength
-			);
+			// truncate at the middle, since the last characters are fairly likely to have meaningful information such as version numbering
+
+			$charsToRemove = $length - $maxLength + 1;
+			$charLength = mb_strlen($trashFilename);
+			$start = mb_substr($trashFilename, 0, intdiv($charLength, 2) - $charsToRemove);
+			$end = mb_substr($trashFilename, intdiv($charLength, 2));
+			return $start . '_' . $end;
 		}
 		return $trashFilename;
 	}

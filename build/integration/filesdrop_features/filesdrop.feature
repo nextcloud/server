@@ -44,9 +44,10 @@ Feature: FilesDrop
     And user "user0" created a folder "/drop"
     And as "user0" creating a share with
       | path         | drop                                                     |
-      | shareType    | 3                                                        |
+      | shareType    | 4                                                        |
       | publicUpload | true                                                     |
       | attributes   | [{"scope":"fileRequest","key":"enabled","value":true}]   |
+      | shareWith    |                                                          |
     And Updating last share with
       | permissions | 4 |
     When Dropping file "/folder/a.txt" with "abc"
@@ -71,9 +72,10 @@ Feature: FilesDrop
     And user "user0" created a folder "/drop"
     And as "user0" creating a share with
       | path         | drop                                                     |
-      | shareType    | 3                                                        |
+      | shareType    | 4                                                        |
       | publicUpload | true                                                     |
       | attributes   | [{"scope":"fileRequest","key":"enabled","value":true}]   |
+      | shareWith    |                                                          |
     And Updating last share with
       | permissions | 4 |
     When Creating folder "folder" in drop
@@ -85,9 +87,10 @@ Feature: FilesDrop
     And user "user0" created a folder "/drop"
     And as "user0" creating a share with
       | path         | drop                                                     |
-      | shareType    | 3                                                        |
+      | shareType    | 4                                                        |
       | publicUpload | true                                                     |
       | attributes   | [{"scope":"fileRequest","key":"enabled","value":true}]   |
+      | shareWith    |                                                          |
     And Updating last share with
       | permissions | 4 |
     When Creating folder "folder" in drop as "nickname"
@@ -99,9 +102,10 @@ Feature: FilesDrop
     And user "user0" created a folder "/drop"
     And as "user0" creating a share with
       | path         | drop                                                     |
-      | shareType    | 3                                                        |
+      | shareType    | 4                                                        |
       | publicUpload | true                                                     |
       | attributes   | [{"scope":"fileRequest","key":"enabled","value":true}]   |
+      | shareWith    |                                                          |
     And Updating last share with
       | permissions | 4 |
     When dropping file "/folder/a.txt" with "abc"
@@ -214,9 +218,8 @@ Feature: FilesDrop
     Then the HTTP status code should be "405"
     And Downloading public folder "Mallory/folder"
     Then the HTTP status code should be "405"
-    # Individual files are not exposed at all (404 Not Found)
     And Downloading public file "Mallory/folder/a.txt"
-    Then the HTTP status code should be "404"
+    Then the HTTP status code should be "405"
 
   Scenario: Files drop requires nickname if file request is enabled
     Given user "user0" exists
@@ -274,3 +277,73 @@ Feature: FilesDrop
       | shareWith   |                                                          |
     When Dropping file "/folder/a.txt" with "abc" as ".Mallory"
     Then the HTTP status code should be "400"
+
+  Scenario: Chunked upload via files drop
+    Given user "user0" exists
+    And As an "user0"
+    And user "user0" created a folder "/drop"
+    And as "user0" creating a share with
+      | path        | drop |
+      | shareType   | 3    |
+      | permissions | 4    |
+    When Dropping file "/a.txt" with "abc"
+    And creating a new public chunking upload with id "chunking-drop"
+    And uploading new public chunk file "1" with "AAAAA" to id "chunking-drop"
+    And moving new public chunk file with id "chunking-drop" to "/a.txt"
+    Then the HTTP status code should be "201"
+    And Downloading file "/drop/a.txt"
+    And Downloaded content should be "abc"
+    And Downloading file "/drop/a (2).txt"
+    And Downloaded content should be "AAAAA"
+
+  Scenario: Copying a public upload folder onto a dropped file does not replace it
+    Given user "user0" exists
+    And As an "user0"
+    And user "user0" created a folder "/drop"
+    And as "user0" creating a share with
+      | path        | drop |
+      | shareType   | 3    |
+      | permissions | 4    |
+    When Dropping file "/a.txt" with "abc"
+    And creating a new public chunking upload with id "chunking-drop-copy"
+    And copying public upload folder "chunking-drop-copy" to "/a.txt"
+    Then the HTTP status code should be "405"
+    And Downloading file "/drop/a.txt"
+    And Downloaded content should be "abc"
+
+  Scenario: Files drop does not expose dropped files through a dot segment path
+    Given user "user0" exists
+    And As an "user0"
+    And user "user0" created a folder "/drop"
+    And as "user0" creating a share with
+      | path        | drop |
+      | shareType   | 3    |
+      | permissions | 4    |
+    When Dropping file "/a.txt" with "abc"
+    And sending "PROPFIND" to public dav path "uploads/{token}/../../files/{token}/a.txt"
+    Then the HTTP status code should be "405"
+
+  Scenario: Files drop does not expose dropped files through a dot segment path on the legacy endpoint
+    Given user "user0" exists
+    And As an "user0"
+    And user "user0" created a folder "/drop"
+    And as "user0" creating a share with
+      | path        | drop |
+      | shareType   | 3    |
+      | permissions | 4    |
+    When Dropping file "/a.txt" with "abc"
+    And sending "PROPFIND" to legacy public webdav path "uploads/../a.txt"
+    Then the HTTP status code should be "405"
+
+  Scenario: Files drop does not expose files of an uploads folder on the legacy endpoint
+    Given user "user0" exists
+    And As an "user0"
+    And user "user0" created a folder "/drop"
+    And user "user0" created a folder "/drop/uploads"
+    And User "user0" uploads file with content "abc" to "/drop/uploads/a.txt"
+    And as "user0" creating a share with
+      | path        | drop |
+      | shareType   | 3    |
+      | permissions | 4    |
+    When sending "PROPFIND" to legacy public webdav path "uploads/a.txt"
+    Then the HTTP status code should be "405"

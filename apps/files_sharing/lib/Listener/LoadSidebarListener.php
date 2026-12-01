@@ -37,6 +37,7 @@ class LoadSidebarListener implements IEventListener {
 		if (!($event instanceof LoadSidebar)) {
 			return;
 		}
+		Util::addStyle(Application::APP_ID, 'files_sharing_tab');
 		Util::addScript(Application::APP_ID, 'files_sharing_tab', 'files');
 
 		$appConfig = Server::get(IAppConfig::class);
@@ -44,8 +45,9 @@ class LoadSidebarListener implements IEventListener {
 		$showFederatedToTrustedAsInternal = $gsConfig->isGlobalScaleEnabled() || $appConfig->getValueBool('files_sharing', ConfigLexicon::SHOW_FEDERATED_TO_TRUSTED_AS_INTERNAL);
 		$showFederatedAsInternal = ($gsConfig->isGlobalScaleEnabled() && $gsConfig->onlyInternalFederation())
 			|| $appConfig->getValueBool('files_sharing', ConfigLexicon::SHOW_FEDERATED_AS_INTERNAL);
-		$showExternalSharing = $appConfig->getValueBool('files_sharing', 'outgoing_server2server_share_enabled', true)
-			|| $appConfig->getValueBool('core', 'shareapi_allow_links', true);
+		$showExternalSharing = $appConfig->getValueBool('core', 'shareapi_allow_links', true)
+			|| ($appConfig->getValueBool('files_sharing', 'outgoing_server2server_share_enabled', true)
+				&& !$showFederatedAsInternal);
 
 		$this->initialState->provideInitialState('showFederatedSharesAsInternal', $showFederatedAsInternal);
 		$this->initialState->provideInitialState('showFederatedSharesToTrustedServersAsInternal', $showFederatedToTrustedAsInternal);

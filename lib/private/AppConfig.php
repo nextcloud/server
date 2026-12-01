@@ -15,6 +15,7 @@ use OC\AppFramework\Bootstrap\Coordinator;
 use OC\Config\ConfigManager;
 use OC\Config\PresetManager;
 use OC\Memcache\Factory as CacheFactory;
+use OCP\Config\Exceptions\TypeConflictException;
 use OCP\Config\Lexicon\Entry;
 use OCP\Config\Lexicon\Strictness;
 use OCP\Config\ValueType;
@@ -52,12 +53,13 @@ use Psr\Log\LoggerInterface;
  * @since 29.0.0 - Supporting types and lazy loading
  */
 class AppConfig implements IAppConfig {
-	private const APP_MAX_LENGTH = 32;
-	private const KEY_MAX_LENGTH = 64;
-	private const ENCRYPTION_PREFIX = '$AppConfigEncryption$';
-	private const ENCRYPTION_PREFIX_LENGTH = 21; // strlen(self::ENCRYPTION_PREFIX)
-	private const LOCAL_CACHE_KEY = 'OC\\AppConfig';
-	private const LOCAL_CACHE_TTL = 3;
+	private const int APP_MAX_LENGTH = 32;
+	private const int KEY_MAX_LENGTH = 64;
+	private const string ENCRYPTION_PREFIX = '$AppConfigEncryption$';
+	private const int ENCRYPTION_PREFIX_LENGTH = 21; // strlen(self::ENCRYPTION_PREFIX)
+	private const string LOCAL_CACHE_KEY = 'OC\\AppConfig';
+	private const int LOCAL_CACHE_TTL = 3;
+	private const int MAX_NON_LAZY_SIZE = 128; // bytes
 
 	/** @var array<string, array<string, string>> ['app_id' => ['config_key' => 'config_value']] */
 	private array $fastCache = [];   // cache for normal config keys
@@ -265,6 +267,13 @@ class AppConfig implements IAppConfig {
 		);
 
 		if (!$filtered) {
+			foreach ($values as $key => $value) {
+				$sensitive = $this->isSensitive($app, $key, null);
+				if ($sensitive && is_string($value) && str_starts_with($value, self::ENCRYPTION_PREFIX)) {
+					$values[$key] = $this->crypto->decrypt(substr($value, self::ENCRYPTION_PREFIX_LENGTH));
+				}
+			}
+
 			return $values;
 		}
 
@@ -454,7 +463,7 @@ class AppConfig implements IAppConfig {
 		$value = $this->getTypedValue($app, $key, $default ? 'true' : 'false', $lazy, self::VALUE_BOOL) ?? ($default ? 'true' : 'false');
 		/** @psalm-suppress RedundantCast */
 		$b = strtolower((string)$value);
-		return in_array($b, ['1', 'true', 'yes', 'on']);
+		return in_array($b, ['1', 'true', 'yes', 'on'], true);
 	}
 
 	/**
@@ -531,8 +540,15 @@ class AppConfig implements IAppConfig {
 			&& $knownType > 0
 			&& !$this->isTyped(self::VALUE_MIXED, $knownType)
 			&& !$this->isTyped($type, $knownType)) {
-			$this->logger->warning('conflict with value type from database', ['app' => $app, 'key' => $key, 'type' => $type, 'knownType' => $knownType]);
-			throw new AppConfigTypeConflictException('conflict with value type from database');
+			$requestedType = $storedType = null;
+			try {
+				$requestedType = $this->convertTypeToString($type);
+				$storedType = $this->convertTypeToString($knownType);
+			} catch (AppConfigIncorrectTypeException) {
+				// can be ignored, this was just needed for a better exception message.
+			}
+			$this->logger->warning('Config value {app}/{key} is stored as {storedType} but was requested as {requestedType}', ['app' => $app, 'key' => $key, 'storedType' => $storedType ?? $knownType, 'requestedType' => $requestedType ?? $type]);
+			throw new AppConfigTypeConflictException('Config value ' . $app . '/' . $key . ' is stored as ' . ($storedType ?? (string)$knownType) . ' but was requested as ' . ($requestedType ?? (string)$type));
 		}
 
 		/**
@@ -829,8 +845,23 @@ class AppConfig implements IAppConfig {
 		int $type,
 	): bool {
 		$this->assertParams($app, $key);
+		$requestedType = $type & ~self::VALUE_SENSITIVE;
 		if (!$this->matchAndApplyLexiconDefinition($app, $key, $lazy, $type)) {
 			return false; // returns false as database is not updated
+		}
+		if ($requestedType === self::VALUE_MIXED) {
+			// mixed values are untyped strings, so they need to be validated against the type from the lexicon
+			try {
+				match ($type & ~self::VALUE_SENSITIVE) {
+					self::VALUE_INT => $this->configManager->convertToInt($value),
+					self::VALUE_FLOAT => $this->configManager->convertToFloat($value),
+					self::VALUE_BOOL => $this->configManager->convertToBool($value),
+					self::VALUE_ARRAY => $this->configManager->convertToArray($value),
+					default => null,
+				};
+			} catch (TypeConflictException $e) {
+				throw new AppConfigTypeConflictException('The value for app config key ' . $app . '/' . $key . ' does not match the type from the config lexicon: ' . $e->getMessage(), previous: $e);
+			}
 		}
 		$this->loadConfig(null, $lazy ?? true);
 
@@ -840,6 +871,17 @@ class AppConfig implements IAppConfig {
 		$origValue = $value;
 		if ($sensitive || ($this->hasKey($app, $key, $lazy) && $this->isSensitive($app, $key, $lazy))) {
 			$value = self::ENCRYPTION_PREFIX . $this->crypto->encrypt($value);
+		}
+
+		if (!$lazy && strlen($value) > self::MAX_NON_LAZY_SIZE) {
+			$this->logger->debug(
+				'[Deprecated] App config {app}:{key} is larger than {maxSize} bytes. It should be declared as lazy.',
+				[
+					'app' => $app,
+					'key' => $key,
+					'maxSize' => self::MAX_NON_LAZY_SIZE,
+				]
+			);
 		}
 
 		if ($this->hasKey($app, $key, $lazy)) {
@@ -974,7 +1016,7 @@ class AppConfig implements IAppConfig {
 		$this->isLazy($app, $key); // confirm key exists
 
 		// type can only be one type
-		if (!in_array($type, [self::VALUE_MIXED, self::VALUE_STRING, self::VALUE_INT, self::VALUE_FLOAT, self::VALUE_BOOL, self::VALUE_ARRAY])) {
+		if (!in_array($type, [self::VALUE_MIXED, self::VALUE_STRING, self::VALUE_INT, self::VALUE_FLOAT, self::VALUE_BOOL, self::VALUE_ARRAY], true)) {
 			throw new AppConfigIncorrectTypeException('Unknown value type');
 		}
 
@@ -1351,7 +1393,7 @@ class AppConfig implements IAppConfig {
 		}
 		if ($valueType > -1) {
 			$valueType &= ~self::VALUE_SENSITIVE;
-			if (!in_array($valueType, [self::VALUE_MIXED, self::VALUE_STRING, self::VALUE_INT, self::VALUE_FLOAT, self::VALUE_BOOL, self::VALUE_ARRAY])) {
+			if (!in_array($valueType, [self::VALUE_MIXED, self::VALUE_STRING, self::VALUE_INT, self::VALUE_FLOAT, self::VALUE_BOOL, self::VALUE_ARRAY], true)) {
 				throw new InvalidArgumentException('Unknown value type');
 			}
 		}
@@ -1420,7 +1462,7 @@ class AppConfig implements IAppConfig {
 			return;
 		}
 
-		$rows = $result->fetchAll();
+		$rows = $result->fetchAllAssociative();
 		foreach ($rows as $row) {
 			// most of the time, 'lazy' is not in the select because its value is already known
 			if ($this->migrationCompleted && $lazy && ((int)$row['lazy']) === 1) {
@@ -1573,7 +1615,7 @@ class AppConfig implements IAppConfig {
 			case self::VALUE_FLOAT:
 				return (float)$value;
 			case self::VALUE_BOOL:
-				return in_array(strtolower($value), ['1', 'true', 'yes', 'on']);
+				return in_array(strtolower($value), ['1', 'true', 'yes', 'on'], true);
 			case self::VALUE_ARRAY:
 				try {
 					return json_decode($value, true, flags: JSON_THROW_ON_ERROR);
@@ -1599,6 +1641,9 @@ class AppConfig implements IAppConfig {
 			],
 			'call_summary_bot' => [
 				'/^secret_(.*)$/',
+			],
+			'eurooffice' => [
+				'/^jwt_secret$/',
 			],
 			'external' => [
 				'/^sites$/',
@@ -1752,7 +1797,8 @@ class AppConfig implements IAppConfig {
 				'enabled',
 				'installed_version',
 				'types',
-			])) {
+			],
+			true)) {
 			return true; // we don't break stuff for this list of config keys.
 		}
 		$configDetails = $this->getConfigDetailsFromLexicon($app);

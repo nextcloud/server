@@ -12,6 +12,7 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use OCA\DAV\CalDAV\Trashbin\Plugin as TrashbinPlugin;
 use OCA\DAV\DAV\Sharing\IShareable;
+use OCA\DAV\DAV\Sharing\SharingPrivilegeSetTrait;
 use OCA\DAV\Exception\UnsupportedLimitOnInitialSyncException;
 use OCP\DB\Exception;
 use OCP\IConfig;
@@ -31,6 +32,8 @@ use Sabre\DAV\PropPatch;
  * @property CalDavBackend $caldavBackend
  */
 class Calendar extends \Sabre\CalDAV\Calendar implements IRestorable, IShareable, IMoveTarget {
+	use SharingPrivilegeSetTrait;
+
 	protected IL10N $l10n;
 	private bool $useTrashbin = true;
 
@@ -148,6 +151,11 @@ class Calendar extends \Sabre\CalDAV\Calendar implements IRestorable, IShareable
 				'principal' => $this->getOwner() . '/calendar-proxy-write',
 				'protected' => true,
 			];
+			$acl[] = [
+				'privilege' => '{DAV:}write-acl',
+				'principal' => $this->getOwner(),
+				'protected' => true,
+			];
 		} else {
 			$acl[] = [
 				'privilege' => '{DAV:}write-properties',
@@ -160,12 +168,6 @@ class Calendar extends \Sabre\CalDAV\Calendar implements IRestorable, IShareable
 				'protected' => true,
 			];
 		}
-
-		$acl[] = [
-			'privilege' => '{DAV:}write-properties',
-			'principal' => $this->getOwner() . '/calendar-proxy-read',
-			'protected' => true,
-		];
 
 		if (!$this->isShared()) {
 			return $acl;
@@ -284,7 +286,7 @@ class Calendar extends \Sabre\CalDAV\Calendar implements IRestorable, IShareable
 	public function getChild($name) {
 		$obj = $this->caldavBackend->getCalendarObject($this->calendarInfo['id'], $name, $this->getCalendarType());
 
-		if (!$obj) {
+		if (!$obj || isset($obj[TrashbinPlugin::PROPERTY_DELETED_AT])) {
 			throw new NotFound('Calendar object not found');
 		}
 
@@ -328,7 +330,7 @@ class Calendar extends \Sabre\CalDAV\Calendar implements IRestorable, IShareable
 	#[\Override]
 	public function childExists($name) {
 		$obj = $this->caldavBackend->getCalendarObject($this->calendarInfo['id'], $name, $this->getCalendarType());
-		if (!$obj) {
+		if (!$obj || isset($obj[TrashbinPlugin::PROPERTY_DELETED_AT])) {
 			return false;
 		}
 		if ($obj['classification'] === CalDavBackend::CLASSIFICATION_PRIVATE && $this->isShared()) {
@@ -415,9 +417,13 @@ class Calendar extends \Sabre\CalDAV\Calendar implements IRestorable, IShareable
 
 	/**
 	 * @inheritDoc
+	 * @throws Forbidden
 	 */
 	#[\Override]
 	public function restore(): void {
+		if ($this->isShared()) {
+			throw new Forbidden('Only the owner can restore a deleted calendar');
+		}
 		$this->caldavBackend->restoreCalendar((int)$this->calendarInfo['id']);
 	}
 

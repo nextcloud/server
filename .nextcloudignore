@@ -36,12 +36,11 @@ codecov.yml
 cs-fixer
 csfixer
 custom.d.ts
-cypress
-cypress.config.ts
 eslint.config.js
 flake.lock
 flake.nix
 openapi-extractor
+playwright.config.ts
 phpunit
 psalm
 psalm*.xml
@@ -55,6 +54,7 @@ window.d.ts
 
 # Server specific
 /.devcontainer
+/.oss-scanner
 /__mocks__
 /__tests__
 /apps/testing
@@ -65,3 +65,4 @@ window.d.ts
 /data
 /openapi.json
 /vendor-bin
+/Caddyfile

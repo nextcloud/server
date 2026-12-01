@@ -8,7 +8,6 @@
 
 namespace OCA\Files_Sharing\Tests\Controllers;
 
-use OC\Files\Filesystem;
 use OC\Files\Node\Folder;
 use OC\Share20\Manager;
 use OCA\FederatedFileSharing\FederatedShareProvider;
@@ -22,6 +21,7 @@ use OCP\Activity\IManager;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\DataResponse;
+use OCP\AppFramework\Http\RedirectResponse;
 use OCP\AppFramework\Http\Template\ExternalShareMenuAction;
 use OCP\AppFramework\Http\Template\LinkMenuAction;
 use OCP\AppFramework\Http\Template\PublicTemplateResponse;
@@ -32,6 +32,7 @@ use OCP\Defaults;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Files\NotFoundException;
 use OCP\Files\Template\ITemplateManager;
 use OCP\IAppConfig;
@@ -43,6 +44,7 @@ use OCP\ISession;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\IUserSession;
 use OCP\Security\ISecureRandom;
 use OCP\Server;
 use OCP\Share\Exceptions\ShareNotFound;
@@ -80,6 +82,7 @@ class ShareControllerTest extends \Test\TestCase {
 	private IEventDispatcher&MockObject $eventDispatcher;
 	private FederatedShareProvider&MockObject $federatedShareProvider;
 	private IPublicShareTemplateFactory&MockObject $publicShareTemplateFactory;
+	private IUserSession&MockObject $userSession;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -104,6 +107,7 @@ class ShareControllerTest extends \Test\TestCase {
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->secureRandom = $this->createMock(ISecureRandom::class);
 		$this->defaults = $this->createMock(Defaults::class);
+		$this->userSession = $this->createMock(IUserSession::class);
 		$this->publicShareTemplateFactory = $this->createMock(IPublicShareTemplateFactory::class);
 		$this->publicShareTemplateFactory
 			->expects($this->any())
@@ -144,6 +148,7 @@ class ShareControllerTest extends \Test\TestCase {
 			$this->secureRandom,
 			$this->defaults,
 			$this->publicShareTemplateFactory,
+			$this->userSession,
 		);
 
 		// Store current user
@@ -153,14 +158,13 @@ class ShareControllerTest extends \Test\TestCase {
 		$this->user = Server::get(ISecureRandom::class)->generate(12, ISecureRandom::CHAR_LOWER);
 
 		$this->createUser($this->user, $this->user);
-		\OC_Util::tearDownFS();
+		Server::get(ISetupManager::class)->tearDown();
 		$this->loginAsUser($this->user);
 	}
 
 	protected function tearDown(): void {
-		\OC_Util::tearDownFS();
+		Server::get(ISetupManager::class)->tearDown();
 		\OC_User::setUserId('');
-		Filesystem::tearDown();
 		$user = Server::get(IUserManager::class)->get($this->user);
 		if ($user !== null) {
 			$user->delete();
@@ -702,6 +706,7 @@ class ShareControllerTest extends \Test\TestCase {
 	public function testDownloadShareWithCreateOnlyShare(): void {
 		$share = $this->getMockBuilder(IShare::class)->getMock();
 		$share->method('getPassword')->willReturn('password');
+		$share->method('isPasswordProtected')->willReturn(true);
 		$share
 			->expects($this->once())
 			->method('getPermissions')
@@ -728,6 +733,7 @@ class ShareControllerTest extends \Test\TestCase {
 
 		$share = $this->createMock(IShare::class);
 		$share->method('getPassword')->willReturn('password');
+		$share->method('isPasswordProtected')->willReturn(true);
 		$share->expects(self::once())
 			->method('getPermissions')
 			->willReturn(Constants::PERMISSION_READ);
@@ -745,6 +751,47 @@ class ShareControllerTest extends \Test\TestCase {
 		$response = $this->shareController->downloadShare('validtoken');
 		$expectedResponse = new DataResponse('Share has no download permission', Http::STATUS_FORBIDDEN);
 		$this->assertEquals($expectedResponse, $response);
+	}
+
+	public static function dataDownloadShareRedirectEncodesPath(): array {
+		return [
+			'plain folder' => ['folder', null, 'folder', '/public.php/dav/files/validtoken/folder?accept=zip'],
+			'hash in folder' => ['a#b', null, 'a#b', '/public.php/dav/files/validtoken/a%23b?accept=zip'],
+			'nested special chars' => ['sub dir/50% ?x', null, 'sub dir/50% ?x', '/public.php/dav/files/validtoken/sub%20dir/50%25%20%3Fx?accept=zip'],
+			'legacy file name' => ['', 'notes #1.txt', 'notes #1.txt', '/public.php/dav/files/validtoken/notes%20%231.txt'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataDownloadShareRedirectEncodesPath')]
+	public function testDownloadShareRedirectEncodesPath(string $path, ?string $files, string $relativePath, string $expectedUrl): void {
+		$target = $files === null ? $this->createMock(Folder::class) : $this->createMock(File::class);
+		$target->method('getPath')->willReturn('/owner/files/shared/' . $relativePath);
+
+		$shareNode = $this->createMock(Folder::class);
+		$shareNode->method('isReadable')->willReturn(true);
+		$shareNode->method('isShareable')->willReturn(true);
+		$shareNode->method('getPath')->willReturn('/owner/files/shared');
+		$shareNode->method('get')
+			->with($files ?? $path)
+			->willReturn($target);
+
+		$share = $this->createMock(IShare::class);
+		$share->method('getPermissions')->willReturn(Constants::PERMISSION_READ);
+		$share->method('getNode')->willReturn($shareNode);
+
+		$this->shareManager
+			->method('getShareByToken')
+			->with('validtoken')
+			->willReturn($share);
+
+		$this->urlGenerator->expects(self::once())
+			->method('getAbsoluteURL')
+			->with($expectedUrl)
+			->willReturn('https://cloud.example.com' . $expectedUrl);
+
+		$response = $this->shareController->downloadShare('validtoken', $files, $path);
+		$this->assertInstanceOf(RedirectResponse::class, $response);
+		$this->assertSame('https://cloud.example.com' . $expectedUrl, $response->getRedirectURL());
 	}
 
 	public function testDisabledOwner(): void {

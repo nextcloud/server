@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace OCA\Theming\Service;
 
 use InvalidArgumentException;
-use OC\User\NoUserException;
 use OCA\Theming\AppInfo\Application;
 use OCP\Files\File;
 use OCP\Files\IAppData;
@@ -24,6 +23,7 @@ use OCP\IConfig;
 use OCP\Image;
 use OCP\Lock\LockedException;
 use OCP\PreConditionNotMetException;
+use OCP\User\Exceptions\UserNotFoundException;
 use RuntimeException;
 
 class BackgroundService {
@@ -82,7 +82,7 @@ class BackgroundService {
 		],
 		'hannah-maclean-soft-floral.jpg' => [
 			'attribution' => 'Soft floral (Hannah MacLean, CC0)',
-			'description' => 'Abstract background picture in yellow and white color whith a flower on it',
+			'description' => 'Abstract background picture in yellow and white color with a flower on it',
 			'attribution_url' => 'https://stocksnap.io/photo/soft-floral-XOYWCCW5PA',
 			'background_color' => '#e4d2c1',
 			'primary_color' => '#9f652f',
@@ -226,12 +226,11 @@ class BackgroundService {
 	}
 
 	/**
-	 * @param $path
 	 * @throws NotFoundException
 	 * @throws NotPermittedException
 	 * @throws LockedException
 	 * @throws PreConditionNotMetException
-	 * @throws NoUserException
+	 * @throws UserNotFoundException
 	 */
 	public function setFileBackground(string $path, ?string $userId = null): void {
 		$userId = $userId ?? $this->getUserId();

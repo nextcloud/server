@@ -15,13 +15,15 @@ export interface INavigationEntry {
 	href: string
 	/** The icon used for the naviation entry */
 	icon: string
-	/** Type of the navigation entry ('link' vs 'settings') */
-	type: 'link' | 'settings'
+	/** CSS color of the action indicator, only used by entries of type 'action' */
+	color?: string
+	/** Type of the navigation entry ('link' vs 'settings' vs 'action') */
+	type: 'link' | 'settings' | 'action'
 	/** Localized name of the navigation entry */
 	name: string
 	/** Whether this is the default app */
 	default?: boolean
-	/** App that registered this navigation entry (not necessarly the same as the id) */
+	/** App that registered this navigation entry (not necessarily the same as the id) */
 	app?: string
 	/** If this app has unread notification */
 	unread: number

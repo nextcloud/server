@@ -4,22 +4,19 @@
  */
 
 import { expect } from '@playwright/test'
-import { runOcc } from '@nextcloud/e2e-test-server/docker'
-import { test } from '../../support/fixtures/admin-session.ts'
-import { createTag, deleteTag, listTags } from '../../support/utils/systemtags.ts'
+import { test as adminTest } from '../../support/fixtures/admin-session.ts'
+import { createTag, tagNameFixture } from '../../support/utils/systemtags.ts'
 
-const tagName = 'foo'
-const updatedTagName = 'bar'
+const test = adminTest.extend<{ tagName: () => string }>({
+	tagName: tagNameFixture,
+})
+
+// NcEllipsisedOption splits names of 10+ chars across two spans, which breaks the
+// option's accessible name, so options are matched on their text content instead.
 
 test.describe('System tags admin settings', () => {
-	test.beforeEach(async () => {
-		const tags = await listTags()
-		for (const tag of tags) {
-			await deleteTag(tag.id)
-		}
-	})
-
-	test('Can create a tag', async ({ page }) => {
+	test('Can create a tag', async ({ page, tagName: generateTagName }) => {
+		const tagName = generateTagName()
 		await page.goto('settings/admin/server')
 
 		// Scroll the collaborative tags section into view — the admin settings page is long
@@ -29,27 +26,27 @@ test.describe('System tags admin settings', () => {
 		await expect(tagNameInput).toHaveValue('')
 
 		// Create the tag and intercept the DAV POST
-		const createResponse = page.waitForResponse(
-			(r) => r.url().includes('/remote.php/dav/systemtags') && r.request().method() === 'POST',
-		)
+		const createResponse = page.waitForResponse((r) => r.url().includes('/remote.php/dav/systemtags') && r.request().method() === 'POST')
 		await tagNameInput.fill(tagName)
 		await page.getByRole('button', { name: 'Create' }).click()
 		expect((await createResponse).status()).toBe(201)
 
 		// The form resets after creation — verify the tag now appears in the selection dropdown
 		await page.getByRole('combobox', { name: 'Search for a tag to edit' }).click()
-		await expect(page.getByRole('option', { name: tagName })).toBeVisible()
+		await expect(page.getByRole('option').filter({ hasText: tagName })).toBeVisible()
 	})
 
-	test('Can update a tag', async ({ page }) => {
-		const tag = await createTag(tagName)
+	test('Can update a tag', async ({ page, tagName: generateTagName }) => {
+		const tagName = generateTagName()
+		const updatedTagName = generateTagName()
+		await createTag(tagName)
 
 		await page.goto('settings/admin/server')
 		await page.getByRole('heading', { name: 'Collaborative tags' }).scrollIntoViewIfNeeded()
 
 		// Select the tag to edit
 		await page.getByRole('combobox', { name: 'Search for a tag to edit' }).click()
-		await page.getByRole('option', { name: tagName }).click()
+		await page.getByRole('option').filter({ hasText: tagName }).click()
 
 		// Verify the form reflects the selected tag
 		await expect(page.getByLabel('Tag name')).toHaveValue(tagName)
@@ -63,20 +60,16 @@ test.describe('System tags admin settings', () => {
 		await page.locator('#system-tag-level').click()
 		await page.getByRole('option', { name: 'Invisible' }).click()
 
-		const updateResponse = page.waitForResponse(
-			(r) => r.url().includes('/remote.php/dav/systemtags/') && r.request().method() === 'PROPPATCH',
-		)
+		const updateResponse = page.waitForResponse((r) => r.url().includes('/remote.php/dav/systemtags/') && r.request().method() === 'PROPPATCH')
 		await page.getByRole('button', { name: 'Update' }).click()
 		expect((await updateResponse).status()).toBe(207)
 
 		await page.getByRole('combobox', { name: 'Search for a tag to edit' }).click()
-		// NcEllipsisedOption splits names ≥ 10 chars across two spans, breaking the accessible name.
-		// "bar (invisible)" (15 chars) splits at position 8 → accessible name "bar (inv isible)".
-		// Use filter({ hasText }) to match on text content instead of the exact accessible name.
 		await expect(page.getByRole('option').filter({ hasText: updatedTagName })).toBeVisible()
 	})
 
-	test('Can delete a tag', async ({ page }) => {
+	test('Can delete a tag', async ({ page, tagName: generateTagName }) => {
+		const tagName = generateTagName()
 		await createTag(tagName)
 
 		await page.goto('settings/admin/server')
@@ -89,9 +82,7 @@ test.describe('System tags admin settings', () => {
 		// Verify the form reflects the selected tag
 		await expect(page.getByLabel('Tag name')).toHaveValue(tagName)
 
-		const deleteResponse = page.waitForResponse(
-			(r) => r.url().includes('/remote.php/dav/systemtags/') && r.request().method() === 'DELETE',
-		)
+		const deleteResponse = page.waitForResponse((r) => r.url().includes('/remote.php/dav/systemtags/') && r.request().method() === 'DELETE')
 		await page.locator('.system-tag-form__row').getByRole('button', { name: 'Delete' }).click()
 		expect((await deleteResponse).status()).toBe(204)
 

@@ -22,7 +22,7 @@ use Psr\Log\LoggerInterface;
 use RuntimeException;
 
 final readonly class JobRuns implements IJobRuns {
-	private const TABLE = 'job_runs';
+	private const string TABLE = 'job_runs';
 
 	public function __construct(
 		private IDBConnection $connection,
@@ -60,6 +60,17 @@ final readonly class JobRuns implements IJobRuns {
 			->executeStatement();
 
 		return $result === 1;
+	}
+
+	public function deleteBefore(int $timestamp): int {
+		$beforeSnowflake = $this->snowflakeGenerator->minForTimeId($timestamp);
+		$qb = $this->connection->getQueryBuilder();
+		$result = $qb
+			->delete(self::TABLE)
+			->where($qb->expr()->lt('run_id', $qb->createNamedParameter($beforeSnowflake)))
+			->executeStatement();
+
+		return $result;
 	}
 
 	#[Override]

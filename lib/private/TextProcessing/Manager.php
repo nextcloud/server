@@ -47,7 +47,7 @@ class Manager implements IManager {
 	/**
 	 * @var array<class-string, string>
 	 */
-	private const COMPATIBLE_TASK_TYPES = [
+	private const array COMPATIBLE_TASK_TYPES = [
 		FreePromptTaskType::class => TextToText::ID,
 		HeadlineTaskType::class => TextToTextHeadline::ID,
 		SummaryTaskType::class => TextToTextSummary::ID,
@@ -131,7 +131,7 @@ class Manager implements IManager {
 	}
 
 	public function canHandleTask(OCPTask $task): bool {
-		return in_array($task->getType(), $this->getAvailableTaskTypes());
+		return in_array($task->getType(), $this->getAvailableTaskTypes(), true);
 	}
 
 	/**

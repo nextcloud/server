@@ -58,22 +58,24 @@ class SyncLivePhotosListener implements IEventListener {
 		if ($event instanceof BeforeNodeCopiedEvent || $event instanceof NodeCopiedEvent) {
 			$this->handleCopyRecursive($event, $event->getSource(), $event->getTarget());
 		} else {
-			$peerFileId = null;
-
+			$node = null;
 			if ($event instanceof BeforeNodeRenamedEvent) {
-				$peerFileId = $this->livePhotosService->getLivePhotoPeerId($event->getSource()->getId());
+				$node = $event->getSource();
 			} elseif ($event instanceof BeforeNodeDeletedEvent) {
-				$peerFileId = $this->livePhotosService->getLivePhotoPeerId($event->getNode()->getId());
+				$node = $event->getNode();
 			} elseif ($event instanceof CacheEntriesRemovedEvent) {
 				$this->handleCacheEntriesRemovedEvent($event);
+				return;
 			}
+
+			$peerFileId = $this->livePhotosService->getLivePhotoPeerId($node);
 
 			if ($peerFileId === null) {
 				return; // Not a live photo.
 			}
 
 			// Check the user's folder.
-			$peerFile = $this->userFolder->getFirstNodeById($peerFileId);
+			$peerFile = $this->getPeerById($node, $peerFileId);
 
 			if ($peerFile === null) {
 				return; // Peer file not found.
@@ -88,21 +90,50 @@ class SyncLivePhotosListener implements IEventListener {
 		}
 	}
 
+	/**
+	 * Look for a peer file in the same directory as a file.
+	 *
+	 * If it's in a different folder, we consider the peer-relationship invalid
+	 */
+	private function getPeerById(Node $node, int $peerId): ?Node {
+		$parent = $node->getParent();
+		foreach ($parent->getDirectoryListing() as $sibling) {
+			if ($sibling->getId() === $peerId) {
+				return $sibling;
+			}
+		}
+		return null;
+	}
+
 	public function handleCacheEntriesRemovedEvent(CacheEntriesRemovedEvent $cacheEntriesRemovedEvent): void {
 		$entries = $cacheEntriesRemovedEvent->getCacheEntryRemovedEvents();
 		$fileIds = [];
+		$eventsById = [];
 		foreach ($entries as $entry) {
 			$fileIds[] = $entry->getFileId();
+			$eventsById[$entry->getFileId()] = $entry;
 		}
 
 		$peerFileIds = $this->livePhotosService->getLivePhotoPeerIds($fileIds);
 
-		foreach ($peerFileIds as $peerFileId) {
+		foreach ($peerFileIds as $sourceFileId => $peerFileId) {
+			if (in_array($peerFileId, $this->pendingRenames, true)) {
+				continue; // The file is moved to another storage along with its peer.
+			}
+
 			// Check the user's folder.
 			$peerFile = $this->userFolder->getFirstNodeById($peerFileId);
+			$sourceFile = $eventsById[$sourceFileId];
 
 			if ($peerFile === null) {
-				return; // Peer file not found.
+				continue; // Peer file not found.
+			}
+
+			if (
+				$sourceFile->getStorageId() !== $peerFile->getData()->getStorageId()
+				|| dirname($sourceFile->getPath()) !== dirname($peerFile->getInternalPath())
+			) {
+				continue; // Peer file is not in the same folder as the deleted file
 			}
 			$peerFile->delete();
 		}
@@ -149,7 +180,7 @@ class SyncLivePhotosListener implements IEventListener {
 		$peerTargetName = substr($targetName, 0, -strlen($sourceExtension)) . $peerFileExtension;
 
 		// in case the rename was initiated from this listener, we stop right now
-		if (in_array($peerFile->getId(), $this->pendingRenames)) {
+		if (in_array($peerFile->getId(), $this->pendingRenames, true)) {
 			return;
 		}
 
@@ -182,13 +213,11 @@ class SyncLivePhotosListener implements IEventListener {
 		}
 
 		/** @var FilesMetadata $targetMetadata */
-		$targetMetadata = $this->filesMetadataManager->getMetadata($targetFile->getId(), true);
-		$targetMetadata->setStorageId($targetFile->getStorage()->getCache()->getNumericStorageId());
+		$targetMetadata = $this->filesMetadataManager->getMetadataForNode($targetFile, true);
 		$targetMetadata->setString('files-live-photo', (string)$targetPeerFile->getId());
 		$this->filesMetadataManager->saveMetadata($targetMetadata);
 		/** @var FilesMetadata $peerMetadata */
-		$peerMetadata = $this->filesMetadataManager->getMetadata($targetPeerFile->getId(), true);
-		$peerMetadata->setStorageId($targetPeerFile->getStorage()->getCache()->getNumericStorageId());
+		$peerMetadata = $this->filesMetadataManager->getMetadataForNode($targetPeerFile, true);
 		$peerMetadata->setString('files-live-photo', (string)$targetFile->getId());
 		$this->filesMetadataManager->saveMetadata($peerMetadata);
 	}
@@ -245,15 +274,15 @@ class SyncLivePhotosListener implements IEventListener {
 			}
 		} elseif ($sourceNode instanceof File && $targetNode instanceof File) {
 			// in case the copy was initiated from this listener, we stop right now
-			if (in_array($sourceNode->getId(), $this->pendingCopies)) {
+			if (in_array($sourceNode->getId(), $this->pendingCopies, true)) {
 				return;
 			}
 
-			$peerFileId = $this->livePhotosService->getLivePhotoPeerId($sourceNode->getId());
+			$peerFileId = $this->livePhotosService->getLivePhotoPeerId($sourceNode);
 			if ($peerFileId === null) {
 				return;
 			}
-			$peerFile = $this->userFolder->getFirstNodeById($peerFileId);
+			$peerFile = $this->getPeerById($sourceNode, $peerFileId);
 			if ($peerFile === null) {
 				return;
 			}

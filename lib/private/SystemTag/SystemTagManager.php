@@ -17,6 +17,10 @@ use OCP\IDBConnection;
 use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserSession;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
+use OCP\SystemTag\Events\TagCreatedEvent;
+use OCP\SystemTag\Events\TagDeletedEvent;
+use OCP\SystemTag\Events\TagUpdatedEvent;
 use OCP\SystemTag\ISystemTag;
 use OCP\SystemTag\ISystemTagManager;
 use OCP\SystemTag\ManagerEvent;
@@ -24,6 +28,7 @@ use OCP\SystemTag\TagAlreadyExistsException;
 use OCP\SystemTag\TagCreationForbiddenException;
 use OCP\SystemTag\TagNotFoundException;
 use OCP\SystemTag\TagUpdateForbiddenException;
+use OCP\Util;
 
 /**
  * Manager class for system tags
@@ -60,9 +65,8 @@ class SystemTagManager implements ISystemTagManager {
 
 		$tags = [];
 
-		// note: not all databases will fail if it's a string or starts with a number
 		foreach ($tagIds as $tagId) {
-			if (!is_numeric($tagId)) {
+			if (!\is_int($tagId) && (!\is_string($tagId) || (string)(int)$tagId !== $tagId)) {
 				throw new \InvalidArgumentException('Tag id must be integer');
 			}
 		}
@@ -77,7 +81,7 @@ class SystemTagManager implements ISystemTagManager {
 			->setParameter('tagids', $tagIds, IQueryBuilder::PARAM_INT_ARRAY);
 
 		$result = $query->executeQuery();
-		while ($row = $result->fetch()) {
+		while ($row = $result->fetchAssociative()) {
 			$tag = $this->createSystemTagFromRow($row);
 			if ($user && !$this->canUserSeeTag($tag, $user)) {
 				// if a user is given, hide invisible tags
@@ -124,7 +128,7 @@ class SystemTagManager implements ISystemTagManager {
 			->addOrderBy('editable', 'ASC');
 
 		$result = $query->executeQuery();
-		while ($row = $result->fetch()) {
+		while ($row = $result->fetchAssociative()) {
 			$tags[$row['id']] = $this->createSystemTagFromRow($row);
 		}
 
@@ -143,7 +147,7 @@ class SystemTagManager implements ISystemTagManager {
 			->setParameter('editable', $userAssignable ? 1 : 0)
 			->executeQuery();
 
-		$row = $result->fetch();
+		$row = $result->fetchAssociative();
 		$result->closeCursor();
 		if (!$row) {
 			throw new TagNotFoundException(
@@ -169,6 +173,8 @@ class SystemTagManager implements ISystemTagManager {
 		if (!$this->canUserCreateTag($user)) {
 			throw new TagCreationForbiddenException();
 		}
+
+		$tagName = Util::sanitizeWordsAndEmojis($tagName);
 
 		// Check if tag already exists (case-insensitive)
 		$existingTags = $this->getAllTags(null, $tagName);
@@ -214,6 +220,7 @@ class SystemTagManager implements ISystemTagManager {
 		$this->dispatcher->dispatch(ManagerEvent::EVENT_CREATE, new ManagerEvent(
 			ManagerEvent::EVENT_CREATE, $tag
 		));
+		$this->dispatcher->dispatchTyped(new TagCreatedEvent($tag));
 
 		return $tag;
 	}
@@ -241,8 +248,9 @@ class SystemTagManager implements ISystemTagManager {
 		}
 
 		$beforeUpdate = array_shift($tags);
+		$newName = Util::sanitizeWordsAndEmojis($newName);
+
 		// Length of name column is 64
-		$newName = trim($newName);
 		$truncatedNewName = substr($newName, 0, 64);
 		$afterUpdate = new SystemTag(
 			$tagId,
@@ -295,6 +303,7 @@ class SystemTagManager implements ISystemTagManager {
 		$this->dispatcher->dispatch(ManagerEvent::EVENT_UPDATE, new ManagerEvent(
 			ManagerEvent::EVENT_UPDATE, $afterUpdate, $beforeUpdate
 		));
+		$this->dispatcher->dispatchTyped(new TagUpdatedEvent($afterUpdate, $beforeUpdate));
 	}
 
 	#[\Override]
@@ -338,6 +347,7 @@ class SystemTagManager implements ISystemTagManager {
 			$this->dispatcher->dispatch(ManagerEvent::EVENT_DELETE, new ManagerEvent(
 				ManagerEvent::EVENT_DELETE, $tag
 			));
+			$this->dispatcher->dispatchTyped(new TagDeletedEvent($tag));
 		}
 
 		if ($tagNotFoundException !== null) {
@@ -400,17 +410,12 @@ class SystemTagManager implements ISystemTagManager {
 	#[\Override]
 	public function canUserSeeTag(ISystemTag $tag, ?IUser $user): bool {
 		// If no user, then we only show public tags
-		if (!$user && $tag->getAccessLevel() === ISystemTag::ACCESS_LEVEL_PUBLIC) {
-			return true;
+		if ($user === null) {
+			return $tag->getAccessLevel() === ISystemTag::ACCESS_LEVEL_PUBLIC;
 		}
 
 		if ($tag->isUserVisible()) {
 			return true;
-		}
-
-		// if not returned yet, and user is not logged in, then the tag is not visible
-		if ($user === null) {
-			return false;
 		}
 
 		if ($this->groupManager->isAdmin($user->getUID())) {
@@ -441,10 +446,8 @@ class SystemTagManager implements ISystemTagManager {
 					'systemtagid' => $query->createNamedParameter($tag->getId()),
 					'gid' => $query->createParameter('gid'),
 				]);
+			$groupIds = array_values(array_filter($groupIds, static fn ($groupId): bool => $groupId !== ''));
 			foreach ($groupIds as $groupId) {
-				if ($groupId === '') {
-					continue;
-				}
 				$query->setParameter('gid', $groupId);
 				$query->executeStatement();
 			}
@@ -454,6 +457,16 @@ class SystemTagManager implements ISystemTagManager {
 			$this->connection->rollBack();
 			throw $e;
 		}
+
+		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			'Groups allowed to assign system tag %s were set to "%s"',
+			[
+				'tagId' => $tag->getId(),
+				'groupIds' => implode(', ', $groupIds),
+			],
+			false,
+			'systemtags.tag_groups.updated',
+		));
 	}
 
 	#[\Override]
@@ -466,7 +479,7 @@ class SystemTagManager implements ISystemTagManager {
 			->orderBy('gid');
 
 		$result = $query->executeQuery();
-		while ($row = $result->fetch()) {
+		while ($row = $result->fetchAssociative()) {
 			$groupIds[] = $row['gid'];
 		}
 
@@ -474,5 +487,4 @@ class SystemTagManager implements ISystemTagManager {
 
 		return $groupIds;
 	}
-
 }

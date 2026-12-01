@@ -9,13 +9,16 @@ declare(strict_types=1);
 
 namespace OC\Core\Controller;
 
+use NCU\AppFramework\Http\Attribute\TokenScope;
 use OC\Core\Db\ProfileConfigMapper;
 use OC\Core\ResponseDefinitions;
+use OC\Core\TokenScopes;
 use OC\Profile\ProfileManager;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\BruteForceProtection;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\NoSubAdminRequired;
 use OCP\AppFramework\Http\Attribute\PasswordConfirmationRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
@@ -49,8 +52,6 @@ class ProfileApiController extends OCSController {
 	}
 
 	/**
-	 * @NoSubAdminRequired
-	 *
 	 * Update the visibility of a parameter
 	 *
 	 * @param string $targetUserId ID of the user
@@ -63,6 +64,7 @@ class ProfileApiController extends OCSController {
 	 *
 	 * 200: Visibility updated successfully
 	 */
+	#[NoSubAdminRequired]
 	#[NoAdminRequired]
 	#[PasswordConfirmationRequired]
 	#[UserRateLimit(limit: 40, period: 600)]
@@ -106,6 +108,7 @@ class ProfileApiController extends OCSController {
 	#[ApiRoute(verb: 'GET', url: '/{targetUserId}', root: '/profile')]
 	#[BruteForceProtection(action: 'user')]
 	#[UserRateLimit(limit: 30, period: 120)]
+	#[TokenScope(scope: TokenScopes::PEOPLE_READ)]
 	public function getProfileFields(string $targetUserId): DataResponse {
 		$targetUser = $this->userManager->get($targetUserId);
 		if (!$targetUser instanceof IUser) {

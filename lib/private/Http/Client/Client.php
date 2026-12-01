@@ -53,19 +53,6 @@ class Client implements IClient {
 		$defaults['curl'][\CURLOPT_HTTP_VERSION] = \CURL_HTTP_VERSION_2TLS;
 
 		$options['nextcloud']['allow_local_address'] = $this->isLocalAddressAllowed($options);
-		if ($options['nextcloud']['allow_local_address'] === false) {
-			$onRedirectFunction = function (
-				\Psr\Http\Message\RequestInterface $request,
-				\Psr\Http\Message\ResponseInterface $response,
-				\Psr\Http\Message\UriInterface $uri,
-			) use ($options): void {
-				$this->preventLocalAddress($uri->__toString(), $options);
-			};
-
-			$defaults[RequestOptions::ALLOW_REDIRECTS] = [
-				'on_redirect' => $onRedirectFunction
-			];
-		}
 
 		// Only add RequestOptions::PROXY if Nextcloud is explicitly
 		// configured to use a proxy. This is needed in order not to override
@@ -75,6 +62,10 @@ class Client implements IClient {
 		}
 
 		$options = array_merge($defaults, $options);
+
+		if ($options['nextcloud']['allow_local_address'] === false) {
+			$options = $this->addRedirectHostCheck($options);
+		}
 
 		if (!isset($options[RequestOptions::HEADERS]['User-Agent'])) {
 			$userAgent = 'Nextcloud-Server-Crawler/' . $this->serverVersion->getVersionString();
@@ -180,6 +171,32 @@ class Client implements IClient {
 		}
 	}
 
+	private function addRedirectHostCheck(array $options): array {
+		$allowRedirects = array_key_exists(RequestOptions::ALLOW_REDIRECTS, $options)
+			? $options[RequestOptions::ALLOW_REDIRECTS]
+			: true;
+		if ($allowRedirects === true) {
+			$allowRedirects = [];
+		} elseif (!is_array($allowRedirects) || $allowRedirects === []) {
+			return $options;
+		}
+
+		$callerOnRedirect = $allowRedirects['on_redirect'] ?? null;
+		$allowRedirects['on_redirect'] = function (
+			\Psr\Http\Message\RequestInterface $request,
+			\Psr\Http\Message\ResponseInterface $response,
+			\Psr\Http\Message\UriInterface $uri,
+		) use ($options, $callerOnRedirect): void {
+			$this->preventLocalAddress($uri->__toString(), $options);
+			if ($callerOnRedirect !== null) {
+				$callerOnRedirect($request, $response, $uri);
+			}
+		};
+
+		$options[RequestOptions::ALLOW_REDIRECTS] = $allowRedirects;
+		return $options;
+	}
+
 	/**
 	 * Sends a GET request
 	 *
@@ -210,7 +227,12 @@ class Client implements IClient {
 	 * @throws \Exception If the request could not get completed
 	 */
 	#[\Override]
-	public function get(string $uri, array $options = []): IResponse {
+	public function get(
+		#[\SensitiveParameter]
+		string $uri,
+		#[\SensitiveParameter]
+		array $options = [],
+	): IResponse {
 		$this->preventLocalAddress($uri, $options);
 		$response = $this->client->request('get', $uri, $this->buildRequestOptions($options));
 		$isStream = isset($options['stream']) && $options['stream'];
@@ -242,7 +264,12 @@ class Client implements IClient {
 	 * @throws \Exception If the request could not get completed
 	 */
 	#[\Override]
-	public function head(string $uri, array $options = []): IResponse {
+	public function head(
+		#[\SensitiveParameter]
+		string $uri,
+		#[\SensitiveParameter]
+		array $options = [],
+	): IResponse {
 		$this->preventLocalAddress($uri, $options);
 		$response = $this->client->request('head', $uri, $this->buildRequestOptions($options));
 		return new Response($response);
@@ -278,7 +305,12 @@ class Client implements IClient {
 	 * @throws \Exception If the request could not get completed
 	 */
 	#[\Override]
-	public function post(string $uri, array $options = []): IResponse {
+	public function post(
+		#[\SensitiveParameter]
+		string $uri,
+		#[\SensitiveParameter]
+		array $options = [],
+	): IResponse {
 		$this->preventLocalAddress($uri, $options);
 
 		if (isset($options['body']) && is_array($options['body'])) {
@@ -320,7 +352,12 @@ class Client implements IClient {
 	 * @throws \Exception If the request could not get completed
 	 */
 	#[\Override]
-	public function put(string $uri, array $options = []): IResponse {
+	public function put(
+		#[\SensitiveParameter]
+		string $uri,
+		#[\SensitiveParameter]
+		array $options = [],
+	): IResponse {
 		$this->preventLocalAddress($uri, $options);
 		$response = $this->client->request('put', $uri, $this->buildRequestOptions($options));
 		return new Response($response);
@@ -356,7 +393,12 @@ class Client implements IClient {
 	 * @throws \Exception If the request could not get completed
 	 */
 	#[\Override]
-	public function patch(string $uri, array $options = []): IResponse {
+	public function patch(
+		#[\SensitiveParameter]
+		string $uri,
+		#[\SensitiveParameter]
+		array $options = [],
+	): IResponse {
 		$this->preventLocalAddress($uri, $options);
 		$response = $this->client->request('patch', $uri, $this->buildRequestOptions($options));
 		return new Response($response);
@@ -392,7 +434,12 @@ class Client implements IClient {
 	 * @throws \Exception If the request could not get completed
 	 */
 	#[\Override]
-	public function delete(string $uri, array $options = []): IResponse {
+	public function delete(
+		#[\SensitiveParameter]
+		string $uri,
+		#[\SensitiveParameter]
+		array $options = [],
+	): IResponse {
 		$this->preventLocalAddress($uri, $options);
 		$response = $this->client->request('delete', $uri, $this->buildRequestOptions($options));
 		return new Response($response);
@@ -428,7 +475,12 @@ class Client implements IClient {
 	 * @throws \Exception If the request could not get completed
 	 */
 	#[\Override]
-	public function options(string $uri, array $options = []): IResponse {
+	public function options(
+		#[\SensitiveParameter]
+		string $uri,
+		#[\SensitiveParameter]
+		array $options = [],
+	): IResponse {
 		$this->preventLocalAddress($uri, $options);
 		$response = $this->client->request('options', $uri, $this->buildRequestOptions($options));
 		return new Response($response);
@@ -482,7 +534,13 @@ class Client implements IClient {
 	 * @throws \Exception If the request could not get completed
 	 */
 	#[\Override]
-	public function request(string $method, string $uri, array $options = []): IResponse {
+	public function request(
+		string $method,
+		#[\SensitiveParameter]
+		string $uri,
+		#[\SensitiveParameter]
+		array $options = [],
+	): IResponse {
 		$this->preventLocalAddress($uri, $options);
 		$response = $this->client->request($method, $uri, $this->buildRequestOptions($options));
 		$isStream = isset($options['stream']) && $options['stream'];
@@ -531,7 +589,12 @@ class Client implements IClient {
 	 * @return IPromise
 	 */
 	#[\Override]
-	public function getAsync(string $uri, array $options = []): IPromise {
+	public function getAsync(
+		#[\SensitiveParameter]
+		string $uri,
+		#[\SensitiveParameter]
+		array $options = [],
+	): IPromise {
 		$this->preventLocalAddress($uri, $options);
 		$response = $this->client->requestAsync('get', $uri, $this->buildRequestOptions($options));
 		return $this->wrapGuzzlePromise($response);
@@ -561,7 +624,12 @@ class Client implements IClient {
 	 * @return IPromise
 	 */
 	#[\Override]
-	public function headAsync(string $uri, array $options = []): IPromise {
+	public function headAsync(
+		#[\SensitiveParameter]
+		string $uri,
+		#[\SensitiveParameter]
+		array $options = [],
+	): IPromise {
 		$this->preventLocalAddress($uri, $options);
 		$response = $this->client->requestAsync('head', $uri, $this->buildRequestOptions($options));
 		return $this->wrapGuzzlePromise($response);
@@ -596,7 +664,12 @@ class Client implements IClient {
 	 * @return IPromise
 	 */
 	#[\Override]
-	public function postAsync(string $uri, array $options = []): IPromise {
+	public function postAsync(
+		#[\SensitiveParameter]
+		string $uri,
+		#[\SensitiveParameter]
+		array $options = [],
+	): IPromise {
 		$this->preventLocalAddress($uri, $options);
 
 		if (isset($options['body']) && is_array($options['body'])) {
@@ -636,7 +709,12 @@ class Client implements IClient {
 	 * @return IPromise
 	 */
 	#[\Override]
-	public function putAsync(string $uri, array $options = []): IPromise {
+	public function putAsync(
+		#[\SensitiveParameter]
+		string $uri,
+		#[\SensitiveParameter]
+		array $options = [],
+	): IPromise {
 		$this->preventLocalAddress($uri, $options);
 		$response = $this->client->requestAsync('put', $uri, $this->buildRequestOptions($options));
 		return $this->wrapGuzzlePromise($response);
@@ -671,7 +749,12 @@ class Client implements IClient {
 	 * @return IPromise
 	 */
 	#[\Override]
-	public function deleteAsync(string $uri, array $options = []): IPromise {
+	public function deleteAsync(
+		#[\SensitiveParameter]
+		string $uri,
+		#[\SensitiveParameter]
+		array $options = [],
+	): IPromise {
 		$this->preventLocalAddress($uri, $options);
 		$response = $this->client->requestAsync('delete', $uri, $this->buildRequestOptions($options));
 		return $this->wrapGuzzlePromise($response);
@@ -706,7 +789,12 @@ class Client implements IClient {
 	 * @return IPromise
 	 */
 	#[\Override]
-	public function optionsAsync(string $uri, array $options = []): IPromise {
+	public function optionsAsync(
+		#[\SensitiveParameter]
+		string $uri,
+		#[\SensitiveParameter]
+		array $options = [],
+	): IPromise {
 		$this->preventLocalAddress($uri, $options);
 		$response = $this->client->requestAsync('options', $uri, $this->buildRequestOptions($options));
 		return $this->wrapGuzzlePromise($response);

@@ -128,7 +128,11 @@ class PublicKeyToken extends Entity implements INamedToken, IWipeableToken {
 	 */
 	#[\Override]
 	public function getPassword(): ?string {
-		return parent::getPassword();
+		$password = parent::getPassword();
+		if ($password === '') {
+			return null;
+		}
+		return $password;
 	}
 
 	#[\Override]
@@ -203,6 +207,15 @@ class PublicKeyToken extends Entity implements INamedToken, IWipeableToken {
 	#[\Override]
 	public function getRemember(): int {
 		return parent::getRemember();
+	}
+
+	public function getToken(): string {
+		return parent::getToken();
+	}
+
+	#[\Override]
+	public function getType(): int {
+		return $this->getter('type');
 	}
 
 	#[\Override]

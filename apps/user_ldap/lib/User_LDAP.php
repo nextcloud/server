@@ -72,8 +72,8 @@ class User_LDAP extends BackendUtility implements IUserBackend, UserInterface, I
 	 * @return string|false
 	 * @throws \Exception
 	 */
-	public function loginName2UserName($loginName, bool $forceLdapRefetch = false) {
-		$cacheKey = 'loginName2UserName-' . $loginName;
+	public function getUserNameFromLoginName($loginName, bool $forceLdapRefetch = false) {
+		$cacheKey = 'getUserNameFromLoginName-' . $loginName;
 		$username = $this->access->connection->getFromCache($cacheKey);
 		$knownDn = $username ? $this->access->username2dn($username) : false;
 
@@ -140,7 +140,7 @@ class User_LDAP extends BackendUtility implements IUserBackend, UserInterface, I
 	 * @return false|string
 	 */
 	public function checkPassword($uid, $password) {
-		$username = $this->loginName2UserName($uid, true);
+		$username = $this->getUserNameFromLoginName($uid, true);
 		if ($username === false) {
 			return false;
 		}
@@ -713,7 +713,6 @@ class User_LDAP extends BackendUtility implements IUserBackend, UserInterface, I
 		$filter = "($attribute=$searchTerm)";
 
 		$records = $this->access->searchUsers($filter, ['dn']);
-		$this->logger->error($filter);
 		if (count($records) === 1) {
 			return $this->access->dn2username($records[0]['dn'][0]) ?: null;
 		} elseif (count($records) > 1) {

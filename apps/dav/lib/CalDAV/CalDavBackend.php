@@ -32,6 +32,7 @@ use OCA\DAV\Events\CalendarUpdatedEvent;
 use OCA\DAV\Events\SubscriptionCreatedEvent;
 use OCA\DAV\Events\SubscriptionDeletedEvent;
 use OCA\DAV\Events\SubscriptionUpdatedEvent;
+use OCA\DAV\Exception\UidConflict;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\Calendar\CalendarExportOptions;
 use OCP\Calendar\Events\CalendarObjectCreatedEvent;
@@ -49,6 +50,7 @@ use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IUserManager;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Security\ISecureRandom;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
@@ -67,12 +69,10 @@ use Sabre\Uri;
 use Sabre\VObject\Component;
 use Sabre\VObject\Component\VCalendar;
 use Sabre\VObject\Component\VTimeZone;
-use Sabre\VObject\DateTimeParser;
 use Sabre\VObject\InvalidDataException;
 use Sabre\VObject\ParseException;
 use Sabre\VObject\Property;
 use Sabre\VObject\Reader;
-use Sabre\VObject\Recur\EventIterator;
 use Sabre\VObject\Recur\MaxInstancesExceededException;
 use Sabre\VObject\Recur\NoInstancesException;
 use function array_column;
@@ -154,6 +154,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 		'{' . \OCA\DAV\DAV\Sharing\Plugin::NS_NEXTCLOUD . '}deleted-at' => ['deleted_at', 'int'],
 		'{' . \OCA\DAV\DAV\Sharing\Plugin::NS_NEXTCLOUD . '}default-alarm-part-day' => ['default_alarm_pday', 'int'],
 		'{' . \OCA\DAV\DAV\Sharing\Plugin::NS_NEXTCLOUD . '}default-alarm-full-day' => ['default_alarm_fday', 'int'],
+		'{' . \OCA\DAV\DAV\Sharing\Plugin::NS_NEXTCLOUD . '}disable-alarm-notifications' => ['disable_alarm_notifications', 'bool'],
 	];
 
 	/**
@@ -178,7 +179,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 *
 	 * @see \OCP\Calendar\ICalendarQuery
 	 */
-	private const INDEXED_PROPERTIES = [
+	private const array INDEXED_PROPERTIES = [
 		'CATEGORIES',
 		'COMMENT',
 		'DESCRIPTION',
@@ -192,7 +193,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	];
 
 	/** @var array parameters to index */
-	private const INDEXED_PARAMETERS = [
+	private const array INDEXED_PARAMETERS = [
 		'ATTENDEE' => ['CN'],
 		'ORGANIZER' => ['CN'],
 	];
@@ -407,7 +408,9 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 				->join('s', 'calendars', 'a', $select->expr()->eq('s.resourceid', 'a.id', IQueryBuilder::PARAM_INT))
 				->where($select->expr()->in('s.principaluri', $select->createNamedParameter($principals, IQueryBuilder::PARAM_STR_ARRAY), IQueryBuilder::PARAM_STR_ARRAY))
 				->andWhere($select->expr()->eq('s.type', $select->createNamedParameter('calendar', IQueryBuilder::PARAM_STR), IQueryBuilder::PARAM_STR))
-				->andWhere($select->expr()->notIn('a.id', $select->createFunction($subSelect->getSQL()), IQueryBuilder::PARAM_INT_ARRAY));
+				->andWhere($select->expr()->notIn('a.id', $select->createFunction($subSelect->getSQL()), IQueryBuilder::PARAM_INT_ARRAY))
+				// calendars in the owner's trash bin are not available to sharees
+				->andWhere($select->expr()->isNull('a.deleted_at'));
 
 			$results = $select->executeQuery();
 
@@ -530,6 +533,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			->join('s', 'calendars', 'a', $query->expr()->eq('s.resourceid', 'a.id'))
 			->where($query->expr()->in('s.access', $query->createNamedParameter(self::ACCESS_PUBLIC)))
 			->andWhere($query->expr()->eq('s.type', $query->createNamedParameter('calendar')))
+			->andWhere($query->expr()->isNull('a.deleted_at'))
 			->executeQuery();
 
 		while ($row = $result->fetchAssociative()) {
@@ -588,6 +592,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			->where($query->expr()->in('s.access', $query->createNamedParameter(self::ACCESS_PUBLIC)))
 			->andWhere($query->expr()->eq('s.type', $query->createNamedParameter('calendar')))
 			->andWhere($query->expr()->eq('s.publicuri', $query->createNamedParameter($uri)))
+			->andWhere($query->expr()->isNull('a.deleted_at'))
 			->executeQuery();
 
 		$row = $result->fetchAssociative();
@@ -867,6 +872,11 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 		}, $this->db);
 
 		$this->dispatcher->dispatchTyped(new CalendarCreatedEvent((int)$calendarId, $calendarData));
+		$this->logAuditEvent('Calendar "%s" of "%s" was created with URI "%s"', [
+			'calendarId' => (int)$calendarId,
+			'owner' => $calendarData['principaluri'] ?? null,
+			'uri' => $calendarData['uri'] ?? null,
+		], 'dav.calendar.created');
 
 		return $calendarId;
 	}
@@ -939,6 +949,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 		$this->publishStatusCache->remove((string)$calendarId);
 
 		$this->atomic(function () use ($calendarId, $forceDeletePermanently): void {
+			$calendarId = (int)$calendarId;
 			// The calendar is deleted right away if this is either enforced by the caller
 			// or the special contacts birthday calendar or when the preference of an empty
 			// retention (0 seconds) is set, which signals a disabled trashbin.
@@ -949,7 +960,9 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 				$calendarData = $this->getCalendarById($calendarId);
 				$shares = $this->getShares($calendarId);
 
-				$this->purgeCalendarInvitations($calendarId);
+				if ($calendarData !== null) {
+					$this->purgeCalendarInvitations($calendarId, $calendarData['principaluri']);
+				}
 
 				$qbDeleteCalendarObjectProps = $this->db->getQueryBuilder();
 				$qbDeleteCalendarObjectProps->delete($this->dbObjectPropertiesTable)
@@ -979,6 +992,11 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 				// Only dispatch if we actually deleted anything
 				if ($calendarData) {
 					$this->dispatcher->dispatchTyped(new CalendarDeletedEvent($calendarId, $calendarData, $shares));
+					$this->logAuditEvent('Calendar "%s" of "%s" was deleted, removing the shares with "%s"', [
+						'calendarId' => $calendarId,
+						'owner' => $calendarData['principaluri'] ?? null,
+						'sharees' => $this->implodeShareHrefs($shares),
+					], 'dav.calendar.deleted');
 				}
 			} else {
 				$qbMarkCalendarDeleted = $this->db->getQueryBuilder();
@@ -995,6 +1013,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 						$calendarData,
 						$shares
 					));
+					$this->logCalendarAuditEvent('Calendar "%s" of "%s" was moved to trash', $calendarId, $calendarData, 'dav.calendar.trashed');
 				}
 			}
 		}, $this->db);
@@ -1018,6 +1037,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 				$calendarData,
 				$shares
 			));
+			$this->logCalendarAuditEvent('Calendar "%s" of "%s" was restored from trash', $id, $calendarData, 'dav.calendar.restored');
 		}, $this->db);
 	}
 
@@ -1060,20 +1080,25 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	}
 
 	/**
-	 * Returns all calendar objects with limited metadata for a calendar
+	 * Returns non-deleted calendar objects with a caller-selected set of fields.
 	 *
-	 * Every item contains an array with the following keys:
-	 *   * id - the table row id
-	 *   * etag - An arbitrary string
-	 *   * uri - a unique key which will be used to construct the uri. This can
-	 *     be any arbitrary string.
-	 *   * calendardata - The iCalendar-compatible calendar data
+	 * By default, the selected fields are id, uid, etag, uri, and calendardata.
+	 * The returned array is keyed by object UID, so uid MUST be included in
+	 * $fields when a custom field list is provided.
 	 *
-	 * @param mixed $calendarId
+	 * Values are returned in their raw database representation. Results are
+	 * restricted to the specified calendar type.
+	 *
+	 * @param int $calendarId
 	 * @param int $calendarType
-	 * @return array
+	 * @param list<string> $fields Empty to use the default field list.
+	 * @return array<string, array<string, mixed>>
 	 */
-	public function getLimitedCalendarObjects(int $calendarId, int $calendarType = self::CALENDAR_TYPE_CALENDAR, array $fields = []):array {
+	public function getLimitedCalendarObjects(
+		int $calendarId,
+		int $calendarType = self::CALENDAR_TYPE_CALENDAR,
+		array $fields = [],
+	): array {
 		$query = $this->db->getQueryBuilder();
 		$query->select($fields ?: ['id', 'uid', 'etag', 'uri', 'calendardata'])
 			->from('calendarobjects')
@@ -1102,39 +1127,20 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	}
 
 	/**
-	 * Returns all calendar objects within a calendar.
+	 * Returns metadata for all non-deleted calendar objects within a calendar.
 	 *
-	 * Every item contains an array with the following keys:
-	 *   * calendardata - The iCalendar-compatible calendar data
-	 *   * uri - a unique key which will be used to construct the uri. This can
-	 *     be any arbitrary string, but making sure it ends with '.ics' is a
-	 *     good idea. This is only the basename, or filename, not the full
-	 *     path.
-	 *   * lastmodified - a timestamp of the last modification time
-	 *   * etag - An arbitrary string, surrounded by double-quotes. (e.g.:
-	 *   '"abcdef"')
-	 *   * size - The size of the calendar objects, in bytes.
-	 *   * component - optional, a string containing the type of object, such
-	 *     as 'vevent' or 'vtodo'. If specified, this will be used to populate
-	 *     the Content-Type header.
+	 * Calendar data is intentionally not returned; getCalendarObject() can be
+	 * used when the iCalendar data is needed.
 	 *
-	 * Note that the etag is optional, but it's highly encouraged to return for
-	 * speed reasons.
-	 *
-	 * The calendardata is also optional. If it's not returned
-	 * 'getCalendarObject' will be called later, which *is* expected to return
-	 * calendardata.
-	 *
-	 * If neither etag or size are specified, the calendardata will be
-	 * used/fetched to determine these numbers. If both are specified the
-	 * amount of times this is needed is reduced by a great degree.
+	 * Results are restricted to the specified calendar type. Objects with a
+	 * non-null deleted_at value are excluded.
 	 *
 	 * @param mixed $calendarId
 	 * @param int $calendarType
 	 * @return array
 	 */
 	#[\Override]
-	public function getCalendarObjects($calendarId, $calendarType = self::CALENDAR_TYPE_CALENDAR):array {
+	public function getCalendarObjects($calendarId, $calendarType = self::CALENDAR_TYPE_CALENDAR): array {
 		$query = $this->db->getQueryBuilder();
 		$query->select(['id', 'uri', 'lastmodified', 'etag', 'calendarid', 'size', 'componenttype', 'classification'])
 			->from('calendarobjects')
@@ -1388,16 +1394,15 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	}
 
 	/**
-	 * Returns information from a single calendar object, based on it's object
-	 * uri.
+	 * Returns a calendar object based on its URI.
 	 *
-	 * The object uri is only the basename, or filename and not a full path.
+	 * The object URI is only the basename, or filename, and not a full path.
+	 * Unlike getCalendarObjects(), this method includes calendardata.
 	 *
-	 * The returned array must have the same keys as getCalendarObjects. The
-	 * 'calendardata' object is required here though, while it's not required
-	 * for getCalendarObjects.
+	 * Soft-deleted objects can also be returned when addressed by their
+	 * stored URI.
 	 *
-	 * This method must return null if the object did not exist.
+	 * This method returns null if the object does not exist.
 	 *
 	 * @param mixed $calendarId
 	 * @param string $objectUri
@@ -1405,7 +1410,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @return array|null
 	 */
 	#[\Override]
-	public function getCalendarObject($calendarId, $objectUri, int $calendarType = self::CALENDAR_TYPE_CALENDAR) {
+	public function getCalendarObject($calendarId, $objectUri, int $calendarType = self::CALENDAR_TYPE_CALENDAR): ?array {
 		$key = $calendarId . '::' . $objectUri . '::' . $calendarType;
 		if (isset($this->cachedObjects[$key])) {
 			return $this->cachedObjects[$key];
@@ -1415,7 +1420,8 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			->from('calendarobjects')
 			->where($query->expr()->eq('calendarid', $query->createNamedParameter($calendarId)))
 			->andWhere($query->expr()->eq('uri', $query->createNamedParameter($objectUri)))
-			->andWhere($query->expr()->eq('calendartype', $query->createNamedParameter($calendarType)));
+			->andWhere($query->expr()->eq('calendartype', $query->createNamedParameter($calendarType)))
+			->setMaxResults(1);
 		$stmt = $query->executeQuery();
 		$row = $stmt->fetchAssociative();
 		$stmt->closeCursor();
@@ -1446,12 +1452,14 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	}
 
 	/**
-	 * Returns a list of calendar objects.
+	 * Returns multiple non-deleted calendar objects by URI.
 	 *
-	 * This method should work identical to getCalendarObject, but instead
-	 * return all the calendar objects in the list as an array.
+	 * Performs a bulk lookup to avoid issuing one database query per URI.
+	 * The URI list is processed in chunks to avoid database parameter limits.
 	 *
-	 * If the backend supports this, it may allow for some speed-ups.
+	 * Objects whose deleted_at value is non-null are excluded. URIs without
+	 * a matching object are omitted, and result order is not guaranteed to
+	 * match the order of $uris.
 	 *
 	 * @param mixed $calendarId
 	 * @param string[] $uris
@@ -1459,7 +1467,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @return array
 	 */
 	#[\Override]
-	public function getMultipleCalendarObjects($calendarId, array $uris, $calendarType = self::CALENDAR_TYPE_CALENDAR):array {
+	public function getMultipleCalendarObjects($calendarId, array $uris, $calendarType = self::CALENDAR_TYPE_CALENDAR): array {
 		if (empty($uris)) {
 			return [];
 		}
@@ -1499,6 +1507,35 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	}
 
 	/**
+	 * Find an existing calendar object that already carries the given UID in a calendar collection
+	 *
+	 * @param int $calendarId
+	 * @param string $uid
+	 * @param int $calendarType
+	 * @param bool|null $deleted Whether to match trashed objects: false for live objects only, true for trashed only, null for any
+	 * @return array|null The existing object, or null when no match is found
+	 */
+	public function findCalendarObjectByUid(int $calendarId, string $uid, int $calendarType = self::CALENDAR_TYPE_CALENDAR, ?bool $deleted = false): ?array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from('calendarobjects')
+			->where($qb->expr()->eq('calendarid', $qb->createNamedParameter($calendarId, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('uid', $qb->createNamedParameter($uid, IQueryBuilder::PARAM_STR)))
+			->andWhere($qb->expr()->eq('calendartype', $qb->createNamedParameter($calendarType, IQueryBuilder::PARAM_INT)))
+			->setMaxResults(1);
+		if ($deleted === false) {
+			$qb->andWhere($qb->expr()->isNull('deleted_at'));
+		} elseif ($deleted === true) {
+			$qb->andWhere($qb->expr()->isNotNull('deleted_at'));
+		}
+		$result = $qb->executeQuery();
+		$row = $result->fetchAssociative();
+		$result->closeCursor();
+
+		return $row === false ? null : $this->rowToCalendarObject($row);
+	}
+
+	/**
 	 * Creates a new calendar object.
 	 *
 	 * The object uri is only the basename, or filename and not a full path.
@@ -1523,36 +1560,20 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 		$extraData = $this->getDenormalizedData($calendarData);
 
 		return $this->atomic(function () use ($calendarId, $objectUri, $calendarData, $extraData, $calendarType) {
-			// Try to detect duplicates
-			$qb = $this->db->getQueryBuilder();
-			$qb->select($qb->func()->count('*'))
-				->from('calendarobjects')
-				->where($qb->expr()->eq('calendarid', $qb->createNamedParameter($calendarId)))
-				->andWhere($qb->expr()->eq('uid', $qb->createNamedParameter($extraData['uid'])))
-				->andWhere($qb->expr()->eq('calendartype', $qb->createNamedParameter($calendarType)))
-				->andWhere($qb->expr()->isNull('deleted_at'));
-			$result = $qb->executeQuery();
-			$count = (int)$result->fetchOne();
-			$result->closeCursor();
-
-			if ($count !== 0) {
-				throw new BadRequest('Calendar object with uid already exists in this calendar collection.');
+			// Try to detect duplicate uids in the target collection
+			$existing = $this->findCalendarObjectByUid($calendarId, $extraData['uid'], $calendarType);
+			if ($existing !== null) {
+				// RFC 4791 no-uid-conflict (409) reporting the existing object's href.
+				throw UidConflict::forCalendar($existing['uri']);
 			}
-			// For a more specific error message we also try to explicitly look up the UID but as a deleted entry
-			$qbDel = $this->db->getQueryBuilder();
-			$qbDel->select('*')
-				->from('calendarobjects')
-				->where($qbDel->expr()->eq('calendarid', $qbDel->createNamedParameter($calendarId)))
-				->andWhere($qbDel->expr()->eq('uid', $qbDel->createNamedParameter($extraData['uid'])))
-				->andWhere($qbDel->expr()->eq('calendartype', $qbDel->createNamedParameter($calendarType)))
-				->andWhere($qbDel->expr()->isNotNull('deleted_at'));
-			$result = $qbDel->executeQuery();
-			$found = $result->fetchAssociative();
-			$result->closeCursor();
-			if ($found !== false) {
-				// the object existed previously but has been deleted
-				// remove the trashbin entry and continue as if it was a new object
-				$this->deleteCalendarObject($calendarId, $found['uri']);
+			// The URI may still belong to a trashed object, which is not served as a child of the calendar
+			if ($this->getCalendarObject($calendarId, $objectUri, $calendarType) !== null) {
+				throw new Forbidden("A calendar object with URI $objectUri already exists in calendar $calendarId");
+			}
+			// The UID may still belong to a trashed object; delete it and replace it with the new object.
+			$found = $this->findCalendarObjectByUid($calendarId, $extraData['uid'], $calendarType, true);
+			if ($found !== null) {
+				$this->deleteCalendarObject($calendarId, $found['uri'], $calendarType, true);
 			}
 
 			$query = $this->db->getQueryBuilder();
@@ -1584,6 +1605,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 				$shares = $this->getShares($calendarId);
 
 				$this->dispatcher->dispatchTyped(new CalendarObjectCreatedEvent($calendarId, $calendarRow, $shares, $objectRow));
+				$this->logCalendarObjectAuditEvent('created', $calendarId, $calendarRow, $objectRow, 'dav.calendar_object.created');
 			} elseif ($calendarType === self::CALENDAR_TYPE_SUBSCRIPTION) {
 				$subscriptionRow = $this->getSubscriptionById($calendarId);
 
@@ -1667,6 +1689,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 					$shares = $this->getShares($calendarId);
 
 					$this->dispatcher->dispatchTyped(new CalendarObjectUpdatedEvent($calendarId, $calendarRow, $shares, $objectRow, $oldObjectRow));
+					$this->logCalendarObjectAuditEvent('updated', $calendarId, $calendarRow, $objectRow, 'dav.calendar_object.updated');
 				} elseif ($calendarType === self::CALENDAR_TYPE_SUBSCRIPTION) {
 					$subscriptionRow = $this->getSubscriptionById($calendarId);
 
@@ -1700,8 +1723,15 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 				return false;
 			}
 
-			$sourceCalendarId = $object['calendarid'];
+			$sourceCalendarId = (int)$object['calendarid'];
 			$sourceObjectUri = $object['uri'];
+			$sourceObjectUid = $object['uid'];
+
+			// Try to detect duplicate uids in the target collection
+			$existing = $this->findCalendarObjectByUid($targetCalendarId, $sourceObjectUid, $calendarType);
+			if ($existing !== null) {
+				throw UidConflict::forCalendar($existing['uri']);
+			}
 
 			$query = $this->db->getQueryBuilder();
 			$query->update('calendarobjects')
@@ -1733,6 +1763,12 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 				$targetShares = $this->getShares($targetCalendarId);
 				$sourceCalendarRow = $this->getCalendarById($sourceCalendarId);
 				$this->dispatcher->dispatchTyped(new CalendarObjectMovedEvent($sourceCalendarId, $sourceCalendarRow, $targetCalendarId, $targetCalendarRow, $sourceShares, $targetShares, $object));
+				$this->logAuditEvent('Calendar object "%s" was moved from calendar "%s" to calendar "%s" of "%s"', [
+					'objectUri' => $object['uri'] ?? null,
+					'sourceCalendarId' => $sourceCalendarId,
+					'targetCalendarId' => $targetCalendarId,
+					'owner' => $targetCalendarRow['principaluri'] ?? null,
+				], 'dav.calendar_object.moved');
 			}
 			return true;
 		}, $this->db);
@@ -1761,18 +1797,23 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			}
 
 			if ($forceDeletePermanently || $this->config->getAppValue(Application::APP_ID, RetentionService::RETENTION_CONFIG_KEY) === '0') {
-				$stmt = $this->db->prepare('DELETE FROM `*PREFIX*calendarobjects` WHERE `calendarid` = ? AND `uri` = ? AND `calendartype` = ?');
-				$stmt->execute([$calendarId, $objectUri, $calendarType]);
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete('calendarobjects')
+					->where($qb->expr()->eq('calendarid', $qb->createNamedParameter($calendarId)))
+					->andWhere($qb->expr()->eq('uri', $qb->createNamedParameter($objectUri)))
+					->andWhere($qb->expr()->eq('calendartype', $qb->createNamedParameter($calendarType)))
+					->executeStatement();
 
 				$this->purgeProperties($calendarId, $data['id']);
-
-				$this->purgeObjectInvitations($data['uid']);
 
 				if ($calendarType === self::CALENDAR_TYPE_CALENDAR) {
 					$calendarRow = $this->getCalendarById($calendarId);
 					$shares = $this->getShares($calendarId);
 
+					$this->purgeObjectInvitations($data['uid'], $calendarRow['principaluri']);
+
 					$this->dispatcher->dispatchTyped(new CalendarObjectDeletedEvent($calendarId, $calendarRow, $shares, $data));
+					$this->logCalendarObjectAuditEvent('deleted', $calendarId, $calendarRow, $data, 'dav.calendar_object.deleted');
 				} else {
 					$subscriptionRow = $this->getSubscriptionById($calendarId);
 
@@ -1822,6 +1863,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 							$data
 						)
 					);
+					$this->logCalendarObjectAuditEvent('moved to trash', $calendarId, $calendarData, $data, 'dav.calendar_object.trashed');
 				}
 			}
 
@@ -1881,6 +1923,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 					$row
 				)
 			);
+			$this->logCalendarObjectAuditEvent('restored from trash', (int)$objectData['calendarid'], $calendarRow, $row, 'dav.calendar_object.restored');
 		}, $this->db);
 	}
 
@@ -2147,7 +2190,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			$result = [];
 			while ($row = $stmt->fetchAssociative()) {
 				$path = $uriMapper[$row['calendarid']] . '/' . $row['uri'];
-				if (!in_array($path, $result)) {
+				if (!in_array($path, $result, true)) {
 					$result[] = $path;
 				}
 			}
@@ -2370,6 +2413,10 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			}
 
 			try {
+				// The time-range filter is hardcoded to VEVENT: Sabre only
+				// expands VEVENT recurrences (EventIterator is VEVENT-only and
+				// VTodo::isInTimeRange ignores RRULE), so other component types
+				// would not be filtered correctly here.
 				$isValid = $this->validateFilterForObject($row, [
 					'name' => 'VCALENDAR',
 					'comp-filters' => [
@@ -2473,13 +2520,24 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	}
 
 	/**
+	 * Search calendar objects across a principal's calendars.
+	 *
+	 * This returns the stored calendar objects and does not expand recurring
+	 * events. Callers that need the concrete occurrence for a requested time
+	 * range must expand recurrences from `calendardata` themselves.
+	 *
+	 * Note: when a `timerange` option is given, the precise filtering assumes
+	 * VEVENT components (see searchCalendarObjects()). Passing other component
+	 * types together with a `timerange` would drop all results.
+	 *
 	 * @param string $principalUri
 	 * @param string $pattern
 	 * @param array $componentTypes
 	 * @param array $searchProperties
 	 * @param array $searchParameters
 	 * @param array $options
-	 * @return array
+	 *
+	 * @return list<array{uri: string, calendarid: int, calendartype: int, calendardata: string}>
 	 */
 	public function searchPrincipalUri(string $principalUri,
 		string $pattern,
@@ -2494,6 +2552,11 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			$calendarObjectIdQuery = $this->db->getQueryBuilder();
 			$calendarOr = [];
 			$searchOr = [];
+
+			$start = null;
+			$end = null;
+
+			// Todo: The retries when $hasLimit && $hasTimeRange from https://github.com/nextcloud/server/pull/45222 should also be applied here to the calendarObjectIdQuery
 
 			// Fetch calendars and subscription
 			$calendars = $this->getCalendarsForUser($principalUri);
@@ -2573,19 +2636,21 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			if (isset($options['offset'])) {
 				$calendarObjectIdQuery->setFirstResult($options['offset']);
 			}
-			if (isset($options['timerange'])) {
-				if (isset($options['timerange']['start']) && $options['timerange']['start'] instanceof DateTimeInterface) {
-					$calendarObjectIdQuery->andWhere($calendarObjectIdQuery->expr()->gt(
-						'lastoccurence',
-						$calendarObjectIdQuery->createNamedParameter($options['timerange']['start']->getTimeStamp()),
-					));
-				}
-				if (isset($options['timerange']['end']) && $options['timerange']['end'] instanceof DateTimeInterface) {
-					$calendarObjectIdQuery->andWhere($calendarObjectIdQuery->expr()->lt(
-						'firstoccurence',
-						$calendarObjectIdQuery->createNamedParameter($options['timerange']['end']->getTimeStamp()),
-					));
-				}
+			if (isset($options['timerange']['start']) && $options['timerange']['start'] instanceof DateTimeInterface) {
+				/** @var DateTimeInterface $start */
+				$start = $options['timerange']['start'];
+				$calendarObjectIdQuery->andWhere($calendarObjectIdQuery->expr()->gt(
+					'lastoccurence',
+					$calendarObjectIdQuery->createNamedParameter($start->getTimestamp()),
+				));
+			}
+			if (isset($options['timerange']['end']) && $options['timerange']['end'] instanceof DateTimeInterface) {
+				/** @var DateTimeInterface $end */
+				$end = $options['timerange']['end'];
+				$calendarObjectIdQuery->andWhere($calendarObjectIdQuery->expr()->lt(
+					'firstoccurence',
+					$calendarObjectIdQuery->createNamedParameter($end->getTimestamp()),
+				));
 			}
 
 			$result = $calendarObjectIdQuery->executeQuery();
@@ -2600,17 +2665,16 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 				->from('calendarobjects')
 				->where($query->expr()->in('id', $query->createNamedParameter($matches, IQueryBuilder::PARAM_INT_ARRAY)));
 
-			$result = $query->executeQuery();
-			$calendarObjects = [];
-			while (($array = $result->fetchAssociative()) !== false) {
-				$array['calendarid'] = (int)$array['calendarid'];
-				$array['calendartype'] = (int)$array['calendartype'];
-				$array['calendardata'] = $this->readBlob($array['calendardata']);
+			$calendarObjects = $this->searchCalendarObjects($query, $start, $end);
 
-				$calendarObjects[] = $array;
-			}
-			$result->closeCursor();
-			return $calendarObjects;
+			return array_values(array_map(function ($event) {
+				return [
+					'uri' => (string)$event['uri'],
+					'calendarid' => (int)$event['calendarid'],
+					'calendartype' => (int)$event['calendartype'],
+					'calendardata' => (string)$this->readBlob($event['calendardata']),
+				];
+			}, $calendarObjects));
 		}, $this->db);
 	}
 
@@ -2659,7 +2723,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 
 	public function getCalendarObjectById(string $principalUri, int $id): ?array {
 		$query = $this->db->getQueryBuilder();
-		$query->select(['co.id', 'co.uri', 'co.lastmodified', 'co.etag', 'co.calendarid', 'co.size', 'co.calendardata', 'co.componenttype', 'co.classification', 'co.deleted_at'])
+		$query->select(['co.id', 'co.uri', 'co.uid', 'co.lastmodified', 'co.etag', 'co.calendarid', 'co.size', 'co.calendardata', 'co.componenttype', 'co.classification', 'co.deleted_at'])
 			->selectAlias('c.uri', 'calendaruri')
 			->from('calendarobjects', 'co')
 			->join('co', 'calendars', 'c', $query->expr()->eq('c.id', 'co.calendarid', IQueryBuilder::PARAM_INT))
@@ -2676,6 +2740,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 		return [
 			'id' => $row['id'],
 			'uri' => $row['uri'],
+			'uid' => $row['uid'],
 			'lastmodified' => $row['lastmodified'],
 			'etag' => '"' . $row['etag'] . '"',
 			'calendarid' => $row['calendarid'],
@@ -2763,6 +2828,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			->join('co', 'calendars', 'c', $select->expr()->eq('c.id', 'co.calendarid', IQueryBuilder::PARAM_INT))
 			->andWhere($select->expr()->eq('co.id', $select->createNamedParameter($id, IQueryBuilder::PARAM_INT), IQueryBuilder::PARAM_INT))
 			->andWhere($select->expr()->isNotNull('co.deleted_at'))
+			->andWhere($select->expr()->isNull('c.deleted_at'))
 			->orderBy('s.access', 'ASC');
 		$this->applySharedCalendarFilters($select, $principals, $principalUri);
 
@@ -3002,7 +3068,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 		foreach ($this->subscriptionPropertyMap as $xmlName => [$dbName, $type]) {
 			if (array_key_exists($xmlName, $properties)) {
 				$values[$dbName] = $properties[$xmlName];
-				if (in_array($dbName, $propertiesBoolean)) {
+				if (in_array($dbName, $propertiesBoolean, true)) {
 					$values[$dbName] = true;
 				}
 			}
@@ -3374,99 +3440,134 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @return array
 	 */
 	public function getDenormalizedData(string $calendarData): array {
-		$vObject = Reader::read($calendarData);
-		$vEvents = [];
-		$componentType = null;
-		$component = null;
-		$firstOccurrence = null;
-		$lastOccurrence = null;
-		$uid = null;
-		$classification = self::CLASSIFICATION_PUBLIC;
-		$hasDTSTART = false;
-		foreach ($vObject->getComponents() as $component) {
-			if ($component->name !== 'VTIMEZONE') {
-				// Finding all VEVENTs, and track them
-				if ($component->name === 'VEVENT') {
-					$vEvents[] = $component;
-					if ($component->DTSTART) {
-						$hasDTSTART = true;
-					}
-				}
-				// Track first component type and uid
-				if ($uid === null) {
-					$componentType = $component->name;
-					$uid = (string)$component->UID;
-				}
-			}
-		}
-		if (!$componentType) {
-			throw new BadRequest('Calendar objects must have a VJOURNAL, VEVENT or VTODO component');
-		}
 
-		if ($hasDTSTART) {
-			$component = $vEvents[0];
-
-			// Finding the last occurrence is a bit harder
-			if (!isset($component->RRULE) && count($vEvents) === 1) {
-				$firstOccurrence = $component->DTSTART->getDateTime()->getTimeStamp();
-				if (isset($component->DTEND)) {
-					$lastOccurrence = $component->DTEND->getDateTime()->getTimeStamp();
-				} elseif (isset($component->DURATION)) {
-					$endDate = clone $component->DTSTART->getDateTime();
-					$endDate->add(DateTimeParser::parse($component->DURATION->getValue()));
-					$lastOccurrence = $endDate->getTimeStamp();
-				} elseif (!$component->DTSTART->hasTime()) {
-					$endDate = clone $component->DTSTART->getDateTime();
-					$endDate->modify('+1 day');
-					$lastOccurrence = $endDate->getTimeStamp();
-				} else {
-					$lastOccurrence = $firstOccurrence;
-				}
-			} else {
-				try {
-					$it = new EventIterator($vEvents);
-				} catch (NoInstancesException $e) {
-					$this->logger->debug('Caught no instance exception for calendar data. This usually indicates invalid calendar data.', [
-						'app' => 'dav',
-						'exception' => $e,
-					]);
-					throw new Forbidden($e->getMessage());
-				}
-				$maxDate = new DateTime(self::MAX_DATE);
-				$firstOccurrence = $it->getDtStart()->getTimestamp();
-				if ($it->isInfinite()) {
-					$lastOccurrence = $maxDate->getTimestamp();
-				} else {
-					$end = $it->getDtEnd();
-					while ($it->valid() && $end < $maxDate) {
-						$end = $it->getDtEnd();
-						$it->next();
-					}
-					$lastOccurrence = $end->getTimestamp();
-				}
-			}
-		}
-
-		if ($component->CLASS) {
-			$classification = CalDavBackend::CLASSIFICATION_PRIVATE;
-			switch ($component->CLASS->getValue()) {
-				case 'PUBLIC':
-					$classification = CalDavBackend::CLASSIFICATION_PUBLIC;
-					break;
-				case 'CONFIDENTIAL':
-					$classification = CalDavBackend::CLASSIFICATION_CONFIDENTIAL;
-					break;
-			}
-		}
-		return [
+		$derived = [
 			'etag' => md5($calendarData),
 			'size' => strlen($calendarData),
-			'componentType' => $componentType,
-			'firstOccurence' => is_null($firstOccurrence) ? null : max(0, $firstOccurrence),
-			'lastOccurence' => is_null($lastOccurrence) ? null : max(0, $lastOccurrence),
-			'uid' => $uid,
-			'classification' => $classification
 		];
+		// validate data and extract base component
+		/** @var VCalendar $vObject */
+		$vObject = Reader::read($calendarData);
+
+		// Extracts componentType, uid, classification, firstOccurence and lastOccurence from a single event/todo/journal component.
+		// RECURRENCE-ID is irrelevant here: it plays no part in this computation, so it works just as well on a recurrence exception as
+		// it does on a series master or a non-recurring component.
+		$extract = function (Component $component): array {
+			$data = [];
+			$data['componentType'] = $component->name;
+			$data['uid'] = $component->UID ? $component->UID->getValue() : null;
+			$data['classification'] = $component->CLASS ? match ($component->CLASS->getValue()) {
+				'PUBLIC' => self::CLASSIFICATION_PUBLIC,
+				'CONFIDENTIAL' => self::CLASSIFICATION_CONFIDENTIAL,
+				default => self::CLASSIFICATION_PRIVATE,
+			} : self::CLASSIFICATION_PUBLIC;
+			// extract start and end dates
+			// VTODO components can have no start date
+			$startDate = $component->DTSTART instanceof \Sabre\VObject\Property\ICalendar\DateTime ? $component->DTSTART->getDateTime() : null;
+			$endDate = $startDate ? clone $startDate : null;
+			if ($startDate) {
+				// Recurring
+				if ($component->RRULE || $component->RDATE) {
+					// RDATE can have both instances and multiple values
+					// RDATE;TZID=America/Toronto:20250701T000000,20260701T000000
+					// RDATE;TZID=America/Toronto:20270701T000000
+					if ($component->RDATE) {
+						foreach ($component->RDATE as $instance) {
+							foreach ($instance->getDateTimes() as $entry) {
+								if ($entry > $endDate) {
+									$endDate = $entry;
+								}
+							}
+						}
+					}
+					// RRULE can be infinate or limited by a UNTIL or COUNT
+					$isInfinite = false;
+					if ($component->RRULE) {
+						try {
+							$rule = new EventReaderRRule($component->RRULE->getValue(), $startDate);
+							$isInfinite = $rule->isInfinite();
+							$endDate = $isInfinite ? new DateTime(self::MAX_DATE) : $rule->concludes();
+						} catch (NoInstancesException $e) {
+							$this->logger->debug('Caught no instance exception for calendar data. This usually indicates invalid calendar data.', [
+								'app' => 'dav',
+								'exception' => $e,
+							]);
+							throw new Forbidden($e->getMessage());
+						}
+					}
+					// $endDate is still just the start of the last occurrence at this point.
+					// Add the duration of a single occurrence so time-range searches keep
+					// matching this object for as long as that last occurrence is ongoing.
+					// Skip this for an infinite RRULE, since $endDate is already the sentinel MAX_DATE.
+					if (!$isInfinite) {
+						if ($component->DTEND instanceof \Sabre\VObject\Property\ICalendar\DateTime) {
+							$endDate = $endDate->add($startDate->diff($component->DTEND->getDateTime()));
+						} elseif ($component->DURATION instanceof \Sabre\VObject\Property\ICalendar\Duration) {
+							$endDate = $endDate->add($component->DURATION->getDateInterval());
+						} elseif ($component->DUE instanceof \Sabre\VObject\Property\ICalendar\DateTime) {
+							$endDate = $endDate->add($startDate->diff($component->DUE->getDateTime()));
+						} elseif ($component->name === 'VEVENT' && !$component->DTSTART->hasTime()) {
+							$endDate = $endDate->modify('+1 day');
+						}
+					}
+					// Singleton
+				} else {
+					if ($component->DTEND instanceof \Sabre\VObject\Property\ICalendar\DateTime) {
+						// VEVENT component types
+						$endDate = $component->DTEND->getDateTime();
+					} elseif ($component->DURATION  instanceof \Sabre\VObject\Property\ICalendar\Duration) {
+						// VEVENT / VTODO component types
+						$endDate = $startDate->add($component->DURATION->getDateInterval());
+					} elseif ($component->DUE  instanceof \Sabre\VObject\Property\ICalendar\DateTime) {
+						// VTODO component types
+						$endDate = $component->DUE->getDateTime();
+					} elseif ($component->name === 'VEVENT' && !$component->DTSTART->hasTime()) {
+						// VEVENT component type without time is automatically one day
+						$endDate = (clone $startDate)->modify('+1 day');
+					}
+				}
+			}
+			// convert dates to timestamp and prevent negative values
+			$data['firstOccurence'] = $startDate ? max(0, $startDate->getTimestamp()) : 0;
+			$data['lastOccurence'] = $endDate ? max(0, $endDate->getTimestamp()) : 0;
+
+			return $data;
+		};
+
+		// $extract() only understands these component types; getBaseComponent() itself is not
+		// restricted to them and may also return e.g. a VFREEBUSY or VAVAILABILITY component.
+		$supportedComponentTypes = ['VEVENT', 'VTODO', 'VJOURNAL'];
+
+		// If there is exactly one base component of a supported type, extract its data directly.
+		$baseComponent = $vObject->getBaseComponent();
+		if ($baseComponent !== null && in_array($baseComponent->name, $supportedComponentTypes, true)) {
+			return $derived + $extract($baseComponent);
+		}
+
+		// No supported base component is present, e.g. a scheduling object made up solely of recurrence exceptions without an
+		// accompanying series master (for example, an attendee that was only added to specific occurrences of a recurring event).
+		// Derive the denormalized data by combining the occurrence range of every exception present.
+		/** @var list<Component> $exceptionComponents */
+		$exceptionComponents = array_values(array_filter(
+			$vObject->getComponents(),
+			static fn (Component $component): bool => in_array($component->name, $supportedComponentTypes, true)
+		));
+		if (empty($exceptionComponents)) {
+			throw new BadRequest('A valid calendar object must contain at least one VJOURNAL, VEVENT, or VTODO component type');
+		}
+
+		$combined = null;
+		foreach ($exceptionComponents as $component) {
+			$exceptionData = $extract($component);
+			if ($combined === null) {
+				$combined = $exceptionData;
+			} else {
+				$combined['firstOccurence'] = min($combined['firstOccurence'], $exceptionData['firstOccurence']);
+				$combined['lastOccurence'] = max($combined['lastOccurence'], $exceptionData['lastOccurence']);
+			}
+		}
+
+		return $derived + $combined;
 	}
 
 	/**
@@ -3497,6 +3598,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			$this->calendarSharingBackend->updateShares($shareable, $add, $remove, $oldShares);
 
 			$this->dispatcher->dispatchTyped(new CalendarShareUpdatedEvent($calendarId, $calendarRow, $oldShares, $add, $remove));
+			$this->logShareAuditEvent($calendarId, $calendarRow, $add, $remove);
 		}, $this->db);
 	}
 
@@ -3539,6 +3641,8 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 				$query->executeStatement();
 
 				$this->dispatcher->dispatchTyped(new CalendarPublishedEvent($calendarId, $calendarData, $publicUri));
+				// The public URI grants anonymous read access and is not logged
+				$this->logCalendarAuditEvent('Calendar "%s" of "%s" was published', $calendarId, $calendarData, 'dav.calendar.published');
 				return $publicUri;
 			}
 			$query->delete('dav_shares')
@@ -3547,6 +3651,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			$query->executeStatement();
 
 			$this->dispatcher->dispatchTyped(new CalendarUnpublishedEvent($calendarId, $calendarData));
+			$this->logCalendarAuditEvent('Calendar "%s" of "%s" was unpublished', $calendarId, $calendarData, 'dav.calendar.unpublished');
 			return null;
 		}, $this->db);
 
@@ -3659,7 +3764,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 
 			$indexComponents = ['VEVENT', 'VJOURNAL', 'VTODO'];
 			foreach ($vCalendar->getComponents() as $component) {
-				if (!in_array($component->name, $indexComponents)) {
+				if (!in_array($component->name, $indexComponents, true)) {
 					continue;
 				}
 
@@ -3670,7 +3775,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 						if (!$this->db->supports4ByteText()) {
 							$value = preg_replace('/[\x{10000}-\x{10FFFF}]/u', "\xEF\xBF\xBD", $value);
 						}
-						$value = mb_strcut($value, 0, 254);
 
 						$query->setParameter('name', $property->name);
 						$query->setParameter('parameter', null);
@@ -3683,9 +3787,9 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 						$indexedParametersForProperty = self::INDEXED_PARAMETERS[$property->name];
 
 						foreach ($parameters as $key => $value) {
-							if (in_array($key, $indexedParametersForProperty)) {
+							if (in_array($key, $indexedParametersForProperty, true)) {
 								// is this a shitty db?
-								if ($this->db->supports4ByteText()) {
+								if (!$this->db->supports4ByteText()) {
 									$value = preg_replace('/[\x{10000}-\x{10FFFF}]/u', "\xEF\xBF\xBD", $value);
 								}
 
@@ -3889,11 +3993,13 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			return 0;
 		}
 
+		$cutoff = max(0, time() - $retention);
+
 		$query = $this->db->getQueryBuilder();
 		$query->delete('calendarchanges')
 			->where(
 				$query->expr()->lte('id', $query->createNamedParameter($maxId - $keep, IQueryBuilder::PARAM_INT), IQueryBuilder::PARAM_INT),
-				$query->expr()->lte('created_at', $query->createNamedParameter($retention)),
+				$query->expr()->lte('created_at', $query->createNamedParameter($cutoff, IQueryBuilder::PARAM_INT), IQueryBuilder::PARAM_INT),
 			);
 		return $query->executeStatement();
 	}
@@ -3996,20 +4102,27 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @since 31.0.0
 	 *
 	 * @param int $calendarId
+	 * @param string $principalUri owner of the calendar
 	 *
 	 * @return void
 	 */
-	protected function purgeCalendarInvitations(int $calendarId): void {
+	protected function purgeCalendarInvitations(int $calendarId, string $principalUri): void {
+		$organizer = $this->getInvitationsOrganizer($principalUri);
+		if ($organizer === null) {
+			return;
+		}
 		// select all calendar object uid's
 		$cmd = $this->db->getQueryBuilder();
 		$cmd->select('uid')
 			->from($this->dbObjectsTable)
-			->where($cmd->expr()->eq('calendarid', $cmd->createNamedParameter($calendarId)));
+			->where($cmd->expr()->eq('calendarid', $cmd->createNamedParameter($calendarId)))
+			->andWhere($cmd->expr()->eq('calendartype', $cmd->createNamedParameter(self::CALENDAR_TYPE_CALENDAR)));
 		$allIds = $cmd->executeQuery()->fetchFirstColumn();
-		// delete all links that match object uid's
+		// delete all links that match object uid's and were sent by the calendar owner
 		$cmd = $this->db->getQueryBuilder();
 		$cmd->delete($this->dbObjectInvitationsTable)
-			->where($cmd->expr()->in('uid', $cmd->createParameter('uids'), IQueryBuilder::PARAM_STR_ARRAY));
+			->where($cmd->expr()->in('uid', $cmd->createParameter('uids'), IQueryBuilder::PARAM_STR_ARRAY))
+			->andWhere($cmd->expr()->eq('organizer', $cmd->createNamedParameter($organizer, IQueryBuilder::PARAM_STR), IQueryBuilder::PARAM_STR));
 		foreach (array_chunk($allIds, 1000) as $chunkIds) {
 			$cmd->setParameter('uids', $chunkIds, IQueryBuilder::PARAM_STR_ARRAY);
 			$cmd->executeStatement();
@@ -4022,14 +4135,36 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @since 31.0.0
 	 *
 	 * @param string $eventId UID of the event
+	 * @param string $principalUri owner of the calendar the event is deleted from
 	 *
 	 * @return void
 	 */
-	protected function purgeObjectInvitations(string $eventId): void {
+	protected function purgeObjectInvitations(string $eventId, string $principalUri): void {
+		$organizer = $this->getInvitationsOrganizer($principalUri);
+		if ($organizer === null) {
+			return;
+		}
 		$cmd = $this->db->getQueryBuilder();
 		$cmd->delete($this->dbObjectInvitationsTable)
-			->where($cmd->expr()->eq('uid', $cmd->createNamedParameter($eventId, IQueryBuilder::PARAM_STR), IQueryBuilder::PARAM_STR));
+			->where($cmd->expr()->eq('uid', $cmd->createNamedParameter($eventId, IQueryBuilder::PARAM_STR), IQueryBuilder::PARAM_STR))
+			->andWhere($cmd->expr()->eq('organizer', $cmd->createNamedParameter($organizer, IQueryBuilder::PARAM_STR), IQueryBuilder::PARAM_STR));
 		$cmd->executeStatement();
+	}
+
+	/**
+	 * UIDs are shared by every attendee's copy of an event, so invitations are attributed
+	 * by organizer. Like Principal::findByUri(), an address of several accounts belongs to none.
+	 */
+	private function getInvitationsOrganizer(string $principalUri): ?string {
+		$principalInformation = $this->principalBackend->getPrincipalPropertiesByPath($principalUri, [
+			'{http://sabredav.org/ns}email-address',
+		]);
+		$email = $principalInformation['{http://sabredav.org/ns}email-address'] ?? null;
+		if ($email === null || count($this->userManager->getByEmail($email)) !== 1) {
+			return null;
+		}
+		// the iTip broker stores the normalized, lower-cased mailto: address
+		return 'mailto:' . strtolower($email);
 	}
 
 	public function unshare(IShareable $shareable, string $principal): void {
@@ -4050,6 +4185,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 					[],
 					[$principal]
 				));
+				$this->logShareAuditEvent($shareable->getResourceId(), $calendarData, [], [$principal]);
 			}
 		}, $this->db);
 	}
@@ -4058,7 +4194,10 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @return array<string, mixed>[]
 	 */
 	public function getFederatedCalendarsForUser(string $principalUri): array {
-		$federatedCalendars = $this->federatedCalendarMapper->findByPrincipalUri($principalUri);
+		$federatedCalendars = $this->federatedCalendarMapper->findByPrincipalUri(
+			$principalUri,
+			FederatedCalendarEntity::STATE_ACCEPTED,
+		);
 		return array_map(
 			static fn (FederatedCalendarEntity $entity) => $entity->toCalendarInfo(),
 			$federatedCalendars,
@@ -4067,6 +4206,59 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 
 	public function getFederatedCalendarByUri(string $principalUri, string $uri): ?array {
 		$federatedCalendar = $this->federatedCalendarMapper->findByUri($principalUri, $uri);
-		return $federatedCalendar?->toCalendarInfo();
+		if ($federatedCalendar === null
+			|| $federatedCalendar->getState() !== FederatedCalendarEntity::STATE_ACCEPTED) {
+			return null;
+		}
+		return $federatedCalendar->toCalendarInfo();
+	}
+
+	private function logCalendarAuditEvent(string $message, int $calendarId, array $calendarData, string $operation): void {
+		$this->logAuditEvent($message, [
+			'calendarId' => $calendarId,
+			'owner' => $calendarData['principaluri'] ?? null,
+		], $operation);
+	}
+
+	/**
+	 * The birthday calendar is generated from the contacts, so its events are not logged.
+	 * Only the URI of the object is logged, never its content.
+	 */
+	private function logCalendarObjectAuditEvent(string $change, int $calendarId, array $calendarData, array $objectData, string $operation): void {
+		if (($calendarData['uri'] ?? null) === BirthdayService::BIRTHDAY_CALENDAR_URI) {
+			return;
+		}
+		$this->logAuditEvent('Calendar object "%s" in calendar "%s" of "%s" was ' . $change, [
+			'objectUri' => $objectData['uri'] ?? null,
+			'calendarId' => $calendarId,
+			'owner' => $calendarData['principaluri'] ?? null,
+		], $operation);
+	}
+
+	/**
+	 * @param list<array{href: string, ...}> $add
+	 * @param list<string> $remove
+	 */
+	private function logShareAuditEvent(int $calendarId, array $calendarData, array $add, array $remove): void {
+		$this->logAuditEvent('Shares of calendar "%s" of "%s" were updated, added: "%s", removed: "%s"', [
+			'calendarId' => $calendarId,
+			'owner' => $calendarData['principaluri'] ?? null,
+			'added' => $this->implodeShareHrefs($add),
+			'removed' => implode(', ', $remove),
+		], 'dav.calendar_share.updated');
+	}
+
+	/**
+	 * @param array<array{href: string, ...}> $shares
+	 */
+	private function implodeShareHrefs(array $shares): string {
+		return implode(', ', array_map(static fn (array $share): string => $share['href'], $shares));
+	}
+
+	/**
+	 * @param array<string, scalar|null> $parameters
+	 */
+	private function logAuditEvent(string $message, array $parameters, string $operation): void {
+		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent($message, $parameters, false, $operation));
 	}
 }

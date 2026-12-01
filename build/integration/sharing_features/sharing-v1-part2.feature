@@ -657,7 +657,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | shareType | 0 |
       | shareWith | user2 |
       | permissions | 31 |
-    Then the OCS status code should be "404"
+    Then the OCS status code should be "403"
     And the HTTP status code should be "200"
 
   Scenario: User is allowed to reshare file with more permissions if shares of same file to same user have them
@@ -708,7 +708,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | shareType | 0 |
       | shareWith | user2 |
       | permissions | 31 |
-    Then the OCS status code should be "404"
+    Then the OCS status code should be "403"
     And the HTTP status code should be "200"
 
   Scenario: User is not allowed to reshare file with more permissions even if shares of same file to other users have them
@@ -737,7 +737,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | shareType | 0 |
       | shareWith | user2 |
       | permissions | 19 |
-    Then the OCS status code should be "404"
+    Then the OCS status code should be "403"
     And the HTTP status code should be "200"
 
   Scenario: User is not allowed to reshare file with more permissions even if shares of other files from same user have them
@@ -765,7 +765,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | shareType | 0 |
       | shareWith | user2 |
       | permissions | 19 |
-    Then the OCS status code should be "404"
+    Then the OCS status code should be "403"
     And the HTTP status code should be "200"
 
   Scenario: User is not allowed to reshare file with more permissions even if shares of other files from other users have them
@@ -794,7 +794,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | shareType | 0 |
       | shareWith | user2 |
       | permissions | 19 |
-    Then the OCS status code should be "404"
+    Then the OCS status code should be "403"
     And the HTTP status code should be "200"
 
   Scenario: download restrictions can not be dropped
@@ -888,7 +888,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | shareType | 0 |
       | shareWith | user2 |
       | permissions | 25 |
-    Then the OCS status code should be "404"
+    Then the OCS status code should be "403"
     And the HTTP status code should be "200"
 
   Scenario: User is not allowed to reshare file with additional delete permissions for files
@@ -1197,7 +1197,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | permissions | 21 |
     When Updating last share with
       | permissions | 31 |
-    Then the OCS status code should be "404"
+    Then the OCS status code should be "403"
     And the HTTP status code should be "200"
 
   Scenario: Do not allow reshare to exceed permissions even if shares of same file to other users have them
@@ -1229,7 +1229,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | permissions | 21 |
     When Updating last share with
       | permissions | 31 |
-    Then the OCS status code should be "404"
+    Then the OCS status code should be "403"
     And the HTTP status code should be "200"
 
   Scenario: Do not allow reshare to exceed permissions even if shares of other files from same user have them
@@ -1260,7 +1260,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | permissions | 21 |
     When Updating last share with
       | permissions | 31 |
-    Then the OCS status code should be "404"
+    Then the OCS status code should be "403"
     And the HTTP status code should be "200"
 
   Scenario: Do not allow reshare to exceed permissions even if shares of other files from other users have them
@@ -1292,7 +1292,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | permissions | 21 |
     When Updating last share with
       | permissions | 31 |
-    Then the OCS status code should be "404"
+    Then the OCS status code should be "403"
     And the HTTP status code should be "200"
 
   Scenario: Do not allow sub reshare to exceed permissions
@@ -1316,7 +1316,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | permissions | 21 |
     When Updating last share with
       | permissions | 31 |
-    Then the OCS status code should be "404"
+    Then the OCS status code should be "403"
     And the HTTP status code should be "200"
 
   Scenario: Only allow 1 link share per file/folder
@@ -1371,6 +1371,29 @@ Scenario: getting all shares of a file with a received share after revoking the 
     And parameter "shareapi_allow_view_without_download" of app "core" is set to "yes"
     Then As an "user1"
     And Downloading file "/sharedviewonly/document.odt"
+    Then the HTTP status code should be "200"
+
+  Scenario: Cannot download a file from a view-only link share without shareapi_allow_view_without_download
+    Given As an "admin"
+    And parameter "shareapi_allow_view_without_download" of app "core" is set to "no"
+    Given user "user0" exists
+    And User "user0" created a folder "/sharedviewonly"
+    And User "user0" moves file "/textfile0.txt" to "/sharedviewonly/document.odt"
+    And As an "user0"
+    And creating a share with
+      | path        | /sharedviewonly |
+      | shareType   | 3 |
+      | permissions | 1 |
+      | attributes  | [{"scope":"permissions","key":"download","value":false}] |
+    When Downloading public file "document.odt"
+    Then the HTTP status code should be "403"
+    When Downloading public file "document.odt" from legacy public webdav
+    Then the HTTP status code should be "403"
+    Then As an "admin"
+    And parameter "shareapi_allow_view_without_download" of app "core" is set to "yes"
+    When Downloading public file "document.odt"
+    Then the HTTP status code should be "200"
+    When Downloading public file "document.odt" from legacy public webdav
     Then the HTTP status code should be "200"
 
   Scenario: Cannot copy a file when it's shared view-only even with shareapi_allow_view_without_download enabled

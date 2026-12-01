@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\AdminAudit\Actions;
 
 use OC\Files\Node\NonExistingFile;
+use OCA\AdminAudit\Operation;
 use OCP\Files\Events\Node\BeforeNodeDeletedEvent;
 use OCP\Files\Events\Node\BeforeNodeReadEvent;
 use OCP\Files\Events\Node\NodeCopiedEvent;
@@ -33,9 +34,10 @@ class Files extends Action {
 		try {
 			$node = $event->getNode();
 			$params = [
-				'id' => $node instanceof NonExistingFile ? null : $node->getId(),
+				'id' => $node instanceof NonExistingFile ? 'not-yet-assigned' : $node->getId(),
 				'path' => $node->getPath(),
-			];
+			] + $this->getRealPathParam('realPath', $node)
+				+ $this->getOwnerPathParam('ownerPath', $node);
 		} catch (InvalidPathException|NotFoundException $e) {
 			Server::get(LoggerInterface::class)->error(
 				'Exception thrown in file read: ' . $e->getMessage(), ['app' => 'admin_audit', 'exception' => $e]
@@ -43,7 +45,8 @@ class Files extends Action {
 			return;
 		}
 		$this->log(
-			'File with id "%s" accessed: "%s"',
+			Operation::FileRead,
+			$this->appendRealPathText('File with id "%s" accessed: "%s"', $params),
 			$params,
 			array_keys($params)
 		);
@@ -60,7 +63,10 @@ class Files extends Action {
 				'newid' => $target->getId(),
 				'oldpath' => $source->getPath(),
 				'newpath' => $target->getPath(),
-			];
+			] + $this->getRealPathParam('oldRealPath', $source)
+				+ $this->getRealPathParam('newRealPath', $target)
+				+ $this->getOwnerPathParam('oldOwnerPath', $source)
+				+ $this->getOwnerPathParam('newOwnerPath', $target);
 		} catch (InvalidPathException|NotFoundException $e) {
 			Server::get(LoggerInterface::class)->error(
 				'Exception thrown in file rename: ' . $e->getMessage(), ['app' => 'admin_audit', 'exception' => $e]
@@ -69,7 +75,8 @@ class Files extends Action {
 		}
 
 		$this->log(
-			'File renamed with id "%s" from "%s" to "%s"',
+			Operation::FileRenamed,
+			$this->appendRealPathText('File renamed with id "%s" from "%s" to "%s"', $params),
 			$params,
 			array_keys($params)
 		);
@@ -80,10 +87,12 @@ class Files extends Action {
 	 */
 	public function create(NodeCreatedEvent $event): void {
 		try {
+			$node = $event->getNode();
 			$params = [
-				'id' => $event->getNode()->getId(),
-				'path' => $event->getNode()->getPath(),
-			];
+				'id' => $node->getId(),
+				'path' => $node->getPath(),
+			] + $this->getRealPathParam('realPath', $node)
+				+ $this->getOwnerPathParam('ownerPath', $node);
 		} catch (InvalidPathException|NotFoundException $e) {
 			Server::get(LoggerInterface::class)->error(
 				'Exception thrown in file create: ' . $e->getMessage(), ['app' => 'admin_audit', 'exception' => $e]
@@ -94,7 +103,8 @@ class Files extends Action {
 			return;
 		}
 		$this->log(
-			'File with id "%s" created: "%s"',
+			Operation::FileCreated,
+			$this->appendRealPathText('File with id "%s" created: "%s"', $params),
 			$params,
 			array_keys($params)
 		);
@@ -105,12 +115,17 @@ class Files extends Action {
 	 */
 	public function copy(NodeCopiedEvent $event): void {
 		try {
+			$source = $event->getSource();
+			$target = $event->getTarget();
 			$params = [
-				'oldid' => $event->getSource()->getId(),
-				'newid' => $event->getTarget()->getId(),
-				'oldpath' => $event->getSource()->getPath(),
-				'newpath' => $event->getTarget()->getPath(),
-			];
+				'oldid' => $source->getId(),
+				'newid' => $target->getId(),
+				'oldpath' => $source->getPath(),
+				'newpath' => $target->getPath(),
+			] + $this->getRealPathParam('oldRealPath', $source)
+				+ $this->getRealPathParam('newRealPath', $target)
+				+ $this->getOwnerPathParam('oldOwnerPath', $source)
+				+ $this->getOwnerPathParam('newOwnerPath', $target);
 		} catch (InvalidPathException|NotFoundException $e) {
 			Server::get(LoggerInterface::class)->error(
 				'Exception thrown in file copy: ' . $e->getMessage(), ['app' => 'admin_audit', 'exception' => $e]
@@ -118,7 +133,8 @@ class Files extends Action {
 			return;
 		}
 		$this->log(
-			'File id copied from: "%s" to "%s", path from "%s" to "%s"',
+			Operation::FileCopied,
+			$this->appendRealPathText('File id copied from: "%s" to "%s", path from "%s" to "%s"', $params),
 			$params,
 			array_keys($params)
 		);
@@ -128,12 +144,13 @@ class Files extends Action {
 	 * Logs writing of files
 	 */
 	public function write(NodeWrittenEvent $event): void {
-		$node = $event->getNode();
 		try {
+			$node = $event->getNode();
 			$params = [
 				'id' => $node->getId(),
 				'path' => $node->getPath(),
-			];
+			] + $this->getRealPathParam('realPath', $node)
+				+ $this->getOwnerPathParam('ownerPath', $node);
 		} catch (InvalidPathException|NotFoundException $e) {
 			Server::get(LoggerInterface::class)->error(
 				'Exception thrown in file write: ' . $e->getMessage(), ['app' => 'admin_audit', 'exception' => $e]
@@ -145,7 +162,8 @@ class Files extends Action {
 		}
 
 		$this->log(
-			'File with id "%s" written to: "%s"',
+			Operation::FileWritten,
+			$this->appendRealPathText('File with id "%s" written to: "%s"', $params),
 			$params,
 			array_keys($params)
 		);
@@ -156,10 +174,12 @@ class Files extends Action {
 	 */
 	public function delete(BeforeNodeDeletedEvent $event): void {
 		try {
+			$node = $event->getNode();
 			$params = [
-				'id' => $event->getNode()->getId(),
-				'path' => $event->getNode()->getPath(),
-			];
+				'id' => $node->getId(),
+				'path' => $node->getPath(),
+			] + $this->getRealPathParam('realPath', $node)
+				+ $this->getOwnerPathParam('ownerPath', $node);
 		} catch (InvalidPathException|NotFoundException $e) {
 			Server::get(LoggerInterface::class)->error(
 				'Exception thrown in file delete: ' . $e->getMessage(), ['app' => 'admin_audit', 'exception' => $e]
@@ -167,7 +187,8 @@ class Files extends Action {
 			return;
 		}
 		$this->log(
-			'File with id "%s" deleted: "%s"',
+			Operation::FileDeleted,
+			$this->appendRealPathText('File with id "%s" deleted: "%s"', $params),
 			$params,
 			array_keys($params)
 		);

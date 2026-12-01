@@ -15,6 +15,7 @@ use OCA\FederatedFileSharing\AddressHandler;
 use OCA\FederatedFileSharing\FederatedShareProvider;
 use OCA\FederatedFileSharing\Notifications;
 use OCA\FederatedFileSharing\TokenHandler;
+use OCA\Files_Sharing\External\Storage as ExternalStorage;
 use OCP\Constants;
 use OCP\DB\IResult;
 use OCP\DB\QueryBuilder\IExpressionBuilder;
@@ -23,6 +24,7 @@ use OCP\Federation\ICloudFederationProviderManager;
 use OCP\Federation\ICloudIdManager;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\Mount\IMountPoint;
 use OCP\GlobalScale\IConfig as GlobalScaleConfig;
 use OCP\IConfig;
 use OCP\IDBConnection;
@@ -95,9 +97,20 @@ class FederatedShareProviderReshareRemoteTest extends \Test\TestCase {
 	public function testCreateRemoteOwner(): void {
 		$permissions = Constants::PERMISSION_READ | Constants::PERMISSION_CREATE | Constants::PERMISSION_UPDATE | Constants::PERMISSION_DELETE;
 
+		// the shared node is the root of the federated share mounted for alice
+		$storage = $this->createMock(ExternalStorage::class);
+		$storage->method('instanceOfStorage')
+			->with(ExternalStorage::class)
+			->willReturn(true);
+		$mount = $this->createMock(IMountPoint::class);
+		$mount->method('getMountPoint')->willReturn('/alice/files/Share1/');
+
 		$node = $this->createMock(Folder::class);
 		$node->method('getId')->willReturn(1000);
 		$node->method('getName')->willReturn('Share 1');
+		$node->method('getInternalPath')->willReturn('');
+		$node->method('getStorage')->willReturn($storage);
+		$node->method('getMountPoint')->willReturn($mount);
 
 		/*
 		 * Mocks getSharedWith ($alreadyShared and $alreadySharedGroup).
@@ -133,7 +146,7 @@ class FederatedShareProviderReshareRemoteTest extends \Test\TestCase {
 				'share_type' => 0,
 				'remote' => 'https://origin.test/',
 				'remote_id' => '10',
-				'share_token' => 'share_token1',
+				'refresh_token' => 'share_token1',
 				'password' => '',
 				'name' => '/Share1',
 				'owner' => 'jane', // owner in share_external is the user on the remote instance
@@ -167,7 +180,7 @@ class FederatedShareProviderReshareRemoteTest extends \Test\TestCase {
 				'share_type' => 0,
 				'remote' => 'https://origin.test/',
 				'remote_id' => '10',
-				'share_token' => 'share_token2',
+				'refresh_token' => 'share_token2',
 				'password' => '',
 				'name' => '/Share1',
 				'owner' => 'jane', // owner in share_external is the user on the remote instance

@@ -18,6 +18,7 @@ use OCP\Calendar\Events\CalendarObjectRestoredEvent;
 use OCP\Calendar\Events\CalendarObjectUpdatedEvent;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
+use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
@@ -35,19 +36,18 @@ use Throwable;
  * of their calendar-proxy delegates creates, modifies, deletes, trashes,
  * or restores an event on their behalf.
  *
- * The email body is built with IMipService so the owner sees the same rich
- * bullet-list rendering used for regular invitations, including diff
- * strike-throughs on update.
+ * The email body is built with IMipService so the owner sees the same event
+ * card used for regular invitations, including previous values on update.
  *
  * @template-implements IEventListener<CalendarObjectCreatedEvent|CalendarObjectUpdatedEvent|CalendarObjectDeletedEvent|CalendarObjectMovedToTrashEvent|CalendarObjectRestoredEvent>
  */
 class CalendarDelegateActionListener implements IEventListener {
 
-	private const ACTION_CREATE = 'create';
-	private const ACTION_UPDATE = 'update';
-	private const ACTION_DELETE = 'delete';
-	private const ACTION_TRASH = 'trash';
-	private const ACTION_RESTORE = 'restore';
+	private const string ACTION_CREATE = 'create';
+	private const string ACTION_UPDATE = 'update';
+	private const string ACTION_DELETE = 'delete';
+	private const string ACTION_TRASH = 'trash';
+	private const string ACTION_RESTORE = 'restore';
 
 	public function __construct(
 		private readonly IUserSession $userSession,
@@ -153,9 +153,8 @@ class CalendarDelegateActionListener implements IEventListener {
 		$actorName = $actor->getDisplayName() ?: $actor->getUID();
 		$calendarName = (string)($calendarInfo['{DAV:}displayname'] ?? $calendarInfo['uri'] ?? 'calendar');
 
-		// Build the same data payload IMipPlugin uses, so addBulletList renders
-		// the familiar title/when/location/url/description list — with diff
-		// strikethroughs when an old version is available.
+		// Build the same data payload IMipPlugin uses, so addEventDetails renders
+		// the familiar event card, with previous values when an old version is available.
 		$isCancellation = $action === self::ACTION_DELETE || $action === self::ACTION_TRASH;
 		$data = $isCancellation
 			? $this->imipService->buildCancelledBodyData($newVEvent)
@@ -170,16 +169,13 @@ class CalendarDelegateActionListener implements IEventListener {
 			'calendar' => $calendarName,
 			'event' => $summary,
 		]);
+		$template->setLanguage($l->getLanguageCode());
 		$template->addHeader();
 		$template->setSubject($subject);
+		$template->addBodySender($actorName, $actor->getEMailAddress() ?? '');
 		$template->addHeading($heading);
 
-		// Attribution row (who did it, on which calendar) — sits above the
-		// event details so the owner immediately sees the responsible delegate.
-		$template->addBodyListItem($actorName, $l->t('Delegate:'));
-		$template->addBodyListItem($calendarName, $l->t('Calendar:'));
-
-		$this->imipService->addBulletList($template, $newVEvent, $data);
+		$this->imipService->addEventDetails($template, $newVEvent, $data, $calendarName);
 
 		$template->addFooter();
 
@@ -210,7 +206,7 @@ class CalendarDelegateActionListener implements IEventListener {
 	/**
 	 * @return array{0: string, 1: string} [subject, heading]
 	 */
-	private function subjectAndHeading(\OCP\IL10N $l, string $action, string $actorName, string $summary, string $calendarName): array {
+	private function subjectAndHeading(IL10N $l, string $action, string $actorName, string $summary, string $calendarName): array {
 		return match ($action) {
 			self::ACTION_CREATE => [
 				$l->t('%1$s created "%2$s" on your behalf', [$actorName, $summary]),

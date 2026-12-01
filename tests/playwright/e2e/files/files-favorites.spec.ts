@@ -4,7 +4,8 @@
  */
 
 import type { Page } from '@playwright/test'
-import { test, expect } from '../../support/fixtures/files-page.ts'
+
+import { expect, test } from '../../support/fixtures/files-page.ts'
 import { mkdir, rm, uploadContent } from '../../support/utils/dav.ts'
 
 /**
@@ -14,10 +15,8 @@ import { mkdir, rm, uploadContent } from '../../support/utils/dav.ts'
  */
 async function toggleFavorite(page: Page, path: string, action: () => Promise<void>): Promise<void> {
 	const encoded = path.split('/').map(encodeURIComponent).join('/')
-	const response = page.waitForResponse(
-		(r) => r.url().includes(`/apps/files/api/v1/files/${encoded}`)
-			&& r.request().method() === 'POST',
-	)
+	const response = page.waitForResponse((r) => r.url().includes(`/apps/files/api/v1/files/${encoded}`)
+		&& r.request().method() === 'POST')
 	await action()
 	await response
 }
@@ -38,7 +37,7 @@ test.describe('Files: Favorites', () => {
 		const favoriteAction = filesListPage.getActionButtonInMenu(menu, 'favorite')
 		await expect(favoriteAction).toContainText('Add to favorites')
 
-		await toggleFavorite(page, 'file.txt', () => favoriteAction.click())
+		await toggleFavorite(page, 'file.txt', () => filesListPage.triggerActionForFile('file.txt', 'favorite'))
 
 		await expect(filesListPage.getFavoriteIconForFile('file.txt')).toBeVisible()
 	})
@@ -55,7 +54,7 @@ test.describe('Files: Favorites', () => {
 		const favoriteAction = filesListPage.getActionButtonInMenu(menu, 'favorite')
 		await expect(favoriteAction).toContainText('Remove from favorites')
 
-		await toggleFavorite(page, 'file.txt', () => favoriteAction.click())
+		await toggleFavorite(page, 'file.txt', () => filesListPage.triggerActionForFile('file.txt', 'favorite'))
 
 		await expect(filesListPage.getFavoriteIconForFile('file.txt')).toHaveCount(0)
 	})

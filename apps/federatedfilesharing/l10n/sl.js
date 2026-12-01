@@ -37,6 +37,7 @@ OC.L10N.register(
     "Copy" : "Kopiraj",
     "Copied!" : "Kopirano!",
     "Federated Cloud" : "Zvezni oblak",
+    "You can share with anyone who uses a {productName} server or other Open Cloud Mesh (OCM) compatible servers and services! Just put their Federated Cloud ID in the share dialog. It looks like person@cloud.example.com" : "Delite lahko s komerkoli, ki uporablja strežnik {productName} ali drug strežnik oziroma storitev združljivo s standardom Open Cloud Mesh (OCM)! V pogovorno okno za deljenje preprosto vnesite njegov zvezni ID v oblaku (Federated Cloud ID) v formatu: uporabnik@domena.com",
     "Share it so your friends can share files with you:" : "Objavite naslov in omogočite souporabo s prijatelji:",
     "Facebook" : "Facebook",
     "Mastodon" : "Mastodon",
@@ -46,7 +47,6 @@ OC.L10N.register(
     "Add remote share" : "Dodaj oddaljeno mesto za souporabo",
     "Remote share" : "Oddaljeno mesto za souporabo",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Ali želite dodati oddaljeno mesto uporabe {name} uporabnika {owner}@{remote}?",
-    "Remote share password" : "Geslo za oddaljeno souporabo",
-    "X (formerly Twitter)" : "X (prej Twitter)"
+    "Remote share password" : "Geslo za oddaljeno souporabo"
 },
 "nplurals=4; plural=(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3);");

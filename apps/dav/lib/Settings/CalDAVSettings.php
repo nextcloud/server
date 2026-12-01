@@ -20,7 +20,7 @@ use OCP\Util;
 
 class CalDAVSettings implements IDelegatedSettings {
 
-	private const defaults = [
+	private const array defaults = [
 		'sendInvitations' => 'yes',
 		'generateBirthdayCalendar' => 'yes',
 		'sendEventReminders' => 'yes',
@@ -80,7 +80,7 @@ class CalDAVSettings implements IDelegatedSettings {
 	#[\Override]
 	public function getAuthorizedAppConfig(): array {
 		return [
-			'dav' => ['/(' . implode('|', array_keys(self::defaults)) . ')/']
+			'dav' => array_keys(self::defaults),
 		];
 	}
 }

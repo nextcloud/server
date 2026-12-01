@@ -9,12 +9,13 @@ declare(strict_types=1);
 namespace OCA\DAV\CalDAV\Import;
 
 use Exception;
+use Sabre\VObject\UUIDUtil;
 
 class TextImporter {
 
-	public const OBJECT_PREFIX = 'BEGIN:VCALENDAR' . PHP_EOL;
-	public const OBJECT_SUFFIX = PHP_EOL . 'END:VCALENDAR';
-	private const COMPONENT_TYPES = ['VEVENT', 'VTODO', 'VJOURNAL', 'VTIMEZONE'];
+	public const string OBJECT_PREFIX = 'BEGIN:VCALENDAR' . PHP_EOL;
+	public const string OBJECT_SUFFIX = PHP_EOL . 'END:VCALENDAR';
+	private const array COMPONENT_TYPES = ['VEVENT', 'VTODO', 'VJOURNAL', 'VTIMEZONE'];
 
 	private bool $analyzed = false;
 	private array $structure = ['VCALENDAR' => [], 'VEVENT' => [], 'VTODO' => [], 'VJOURNAL' => [], 'VTIMEZONE' => []];
@@ -101,21 +102,14 @@ class TextImporter {
 			}
 			// if component start and end are found, add the component to the structure
 			if ($componentStart !== null && $componentEnd !== null) {
-				if ($componentId !== null) {
-					$this->structure[$componentType][$componentId][] = [
-						$componentType,
-						$componentId,
-						$componentStart,
-						$componentEnd
-					];
-				} else {
-					$this->structure[$componentType][] = [
-						$componentType,
-						$componentId,
-						$componentStart,
-						$componentEnd
-					];
-				}
+				// components without an id get a generated non-numeric key, so they neither share a
+				// bucket nor collide with numeric ids
+				$this->structure[$componentType][$componentId ?? UUIDUtil::getUUID()][] = [
+					$componentType,
+					$componentId,
+					$componentStart,
+					$componentEnd
+				];
 				$componentId = null;
 				$componentType = null;
 				$componentStart = null;

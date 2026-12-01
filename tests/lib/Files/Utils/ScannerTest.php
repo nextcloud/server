@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * SPDX-FileCopyrightText: 2016-2024 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
@@ -17,49 +19,41 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Config\IMountProvider;
 use OCP\Files\Config\IMountProviderCollection;
 use OCP\Files\Storage\IStorageFactory;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
 use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\LoggerInterface;
+use Test\TestCase;
+use Test\Util\User\Dummy;
 
 class TestScanner extends Scanner {
-	/**
-	 * @var MountPoint[] $mounts
-	 */
-	private $mounts = [];
+	/** @var array<string, MountPoint> $mounts */
+	private array $mounts = [];
 
-	/**
-	 * @param MountPoint $mount
-	 */
-	public function addMount($mount) {
-		$this->mounts[] = $mount;
+	public function addMount(MountPoint $mount): void {
+		$this->mounts[$mount->getMountPoint()] = $mount;
 	}
 
 	#[\Override]
-	protected function getMounts($dir) {
+	protected function getMounts(string $dir): array {
 		return $this->mounts;
 	}
 }
 
-/**
- * Class ScannerTest
- *
- *
- * @package Test\Files\Utils
- */
-#[\PHPUnit\Framework\Attributes\Group('DB')]
-class ScannerTest extends \Test\TestCase {
-	/**
-	 * @var \Test\Util\User\Dummy
-	 */
-	private $userBackend;
+#[Group('DB')]
+class ScannerTest extends TestCase {
+	private Dummy $userBackend;
 
 	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
 
-		$this->userBackend = new \Test\Util\User\Dummy();
+		$this->userBackend = new Dummy();
 		Server::get(IUserManager::class)->registerBackend($this->userBackend);
 		$this->loginAsUser();
 	}
@@ -166,25 +160,14 @@ class ScannerTest extends \Test\TestCase {
 		$this->assertTrue($cache->inCache('folder/bar.txt'));
 	}
 
-	public static function invalidPathProvider(): array {
-		return [
-			[
-				'../',
-			],
-			[
-				'..\\',
-			],
-			[
-				'../..\\../',
-			],
-		];
+	public static function invalidPathProvider(): \Generator {
+		yield [ '../' ];
+		yield [ '..\\' ];
+		yield [ '../..\\../' ];
 	}
 
-	/**
-	 * @param string $invalidPath
-	 */
-	#[\PHPUnit\Framework\Attributes\DataProvider('invalidPathProvider')]
-	public function testInvalidPathScanning($invalidPath): void {
+	#[DataProvider(methodName: 'invalidPathProvider')]
+	public function testInvalidPathScanning(string $invalidPath): void {
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage('Invalid path to scan');
 
@@ -249,18 +232,59 @@ class ScannerTest extends \Test\TestCase {
 		);
 		$scanner->addMount($mount);
 
-		$scanner->scan('', $recusive = false);
+		$scanner->scan('', false);
 		$this->assertTrue($cache->inCache('folder'));
 		$this->assertFalse($cache->inCache('folder/subfolder'));
 		$this->assertTrue($cache->inCache('foo.txt'));
 		$this->assertFalse($cache->inCache('folder/bar.txt'));
 		$this->assertFalse($cache->inCache('folder/subfolder/foobar.txt'));
 
-		$scanner->scan('folder', $recusive = false);
+		$scanner->scan('folder', false);
 		$this->assertTrue($cache->inCache('folder'));
 		$this->assertTrue($cache->inCache('folder/subfolder'));
 		$this->assertTrue($cache->inCache('foo.txt'));
 		$this->assertTrue($cache->inCache('folder/bar.txt'));
 		$this->assertFalse($cache->inCache('folder/subfolder/foobar.txt'));
+	}
+
+	public function testScanContinuesAfterInvalidStorage(): void {
+		$invalidStorage = new class([]) extends Temporary {
+			#[\Override]
+			public function getMetaData(string $path): ?array {
+				throw new StorageInvalidException('Remote share not found');
+			}
+		};
+		$storage = new Temporary([]);
+		$storage->file_put_contents('foo.txt', 'qwerty');
+
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())
+			->method('error')
+			->with(
+				'Storage ' . $invalidStorage->getId() . ' not available',
+				$this->callback(fn (array $context): bool => $context['exception'] instanceof StorageInvalidException),
+			);
+
+		$scanner = new TestScanner(
+			Server::get(IUserManager::class)->get(''),
+			Server::get(IDBConnection::class),
+			$this->createMock(IEventDispatcher::class),
+			$logger,
+			Server::get(SetupManager::class),
+		);
+		$scanner->addMount(new MountPoint($invalidStorage, '/invalid'));
+		$scanner->addMount(new MountPoint($storage, '/valid'));
+
+		$emitted = [];
+		$scanner->listen('\OC\Files\Utils\Scanner', 'StorageNotAvailable', function (StorageNotAvailableException|StorageInvalidException $e) use (&$emitted): void {
+			$emitted[] = $e;
+		});
+
+		$scanner->scan('');
+
+		$this->assertCount(1, $emitted);
+		$this->assertInstanceOf(StorageInvalidException::class, $emitted[0]);
+		$this->assertSame('Remote share not found', $emitted[0]->getMessage());
+		$this->assertTrue($storage->getCache()->inCache('foo.txt'));
 	}
 }

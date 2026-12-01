@@ -1,5 +1,6 @@
 <?php
 
+declare(strict_types=1);
 /**
  * SPDX-FileCopyrightText: 2016 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
@@ -31,6 +32,7 @@ use OCP\IPhoneNumberUtil;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\L10N\IFactory;
+use OCP\Mail\Headers\AutoSubmitted;
 use OCP\Mail\IMailer;
 use OCP\Security\ICrypto;
 use OCP\Security\VerificationToken\IVerificationToken;
@@ -121,7 +123,7 @@ class AccountManager implements IAccountManager {
 
 		if (
 			$property->getScope() === self::SCOPE_PRIVATE
-			&& in_array($property->getName(), [self::PROPERTY_DISPLAYNAME, self::PROPERTY_EMAIL])
+			&& in_array($property->getName(), [self::PROPERTY_DISPLAYNAME, self::PROPERTY_EMAIL], true)
 		) {
 			if ($throwOnData) {
 				// v2-private is not available for these fields
@@ -196,7 +198,7 @@ class AccountManager implements IAccountManager {
 			->where($query->expr()->eq('uid', $query->createParameter('uid')))
 			->setParameter('uid', $uid);
 		$result = $query->executeQuery();
-		$accountData = $result->fetchAll();
+		$accountData = $result->fetchAllAssociative();
 		$result->closeCursor();
 
 		if (empty($accountData)) {
@@ -233,7 +235,7 @@ class AccountManager implements IAccountManager {
 			$query->setParameter('values', $chunk, IQueryBuilder::PARAM_STR_ARRAY);
 			$result = $query->executeQuery();
 
-			while ($row = $result->fetch()) {
+			while ($row = $result->fetchAssociative()) {
 				$matches[$row['uid']] = $row['value'];
 			}
 			$result->closeCursor();
@@ -314,6 +316,7 @@ class AccountManager implements IAccountManager {
 		if (!$this->l10n) {
 			$this->l10n = $this->l10nFactory->get('core');
 		}
+		$emailTemplate->setLanguage($this->l10n->getLanguageCode());
 
 		$emailTemplate->setSubject($this->l10n->t('%s email verification', [$this->defaults->getName()]));
 		$emailTemplate->addHeader();
@@ -336,6 +339,7 @@ class AccountManager implements IAccountManager {
 			$message->setTo([$email => $user->getDisplayName()]);
 			$message->setFrom([Util::getDefaultEmailAddress('verification-noreply') => $this->defaults->getName()]);
 			$message->useTemplate($emailTemplate);
+			$message->setAutoSubmitted(AutoSubmitted::VALUE_AUTO_GENERATED);
 			$this->mailer->send($message);
 		} catch (Exception $e) {
 			// Log the exception and continue
@@ -790,6 +794,9 @@ class AccountManager implements IAccountManager {
 					$data = $response->getBody();
 					if (is_resource($data)) {
 						$data = stream_get_contents($data);
+					}
+					if ($data === false) {
+						throw new InvalidArgumentException();
 					}
 					$decoded = json_decode($data, true);
 					// ensure the username is the same the user passed

@@ -25,6 +25,8 @@ use OCP\IUser;
 use Override;
 use Sabre\CalDAV\Schedule\Inbox;
 use Sabre\DAV\Exception as DavException;
+use Sabre\DAV\Exception\NotFound;
+use Sabre\DAV\INode;
 use Sabre\DAV\PropertyStorage\Backend\BackendInterface;
 use Sabre\DAV\PropFind;
 use Sabre\DAV\PropPatch;
@@ -33,6 +35,7 @@ use Sabre\DAV\Tree;
 use Sabre\DAV\Xml\Property\Complex;
 use Sabre\DAV\Xml\Property\Href;
 use Sabre\DAV\Xml\Property\LocalHref;
+use Sabre\DAVACL\IACL;
 use Sabre\Xml\ParseException;
 use Sabre\Xml\Service as XmlService;
 use function array_intersect;
@@ -40,7 +43,7 @@ use function array_intersect;
 class CustomPropertiesBackend implements BackendInterface {
 
 	/** @var string */
-	private const TABLE_NAME = 'properties';
+	private const string TABLE_NAME = 'properties';
 
 	/**
 	 * Value is stored as string.
@@ -67,12 +70,16 @@ class CustomPropertiesBackend implements BackendInterface {
 	 *
 	 * @var string[]
 	 */
-	private const IGNORED_PROPERTIES = [
+	private const array IGNORED_PROPERTIES = [
 		'{DAV:}getcontentlength',
 		'{DAV:}getcontenttype',
 		'{DAV:}getetag',
 		'{DAV:}quota-used-bytes',
 		'{DAV:}quota-available-bytes',
+		'{DAV:}getlastmodified',
+		'{DAV:}creationdate',
+		'{DAV:}displayname',
+		'{http://open-collaboration-services.org/ns}share-permissions',
 	];
 
 	/**
@@ -80,7 +87,7 @@ class CustomPropertiesBackend implements BackendInterface {
 	 *
 	 * @var string[]
 	 */
-	private const ALLOWED_NC_PROPERTIES = [
+	private const array ALLOWED_NC_PROPERTIES = [
 		'{http://owncloud.org/ns}calendar-enabled',
 		'{http://owncloud.org/ns}enabled',
 	];
@@ -90,7 +97,7 @@ class CustomPropertiesBackend implements BackendInterface {
 	 *
 	 * @var string[]
 	 */
-	private const PUBLISHED_READ_ONLY_PROPERTIES = [
+	private const array PUBLISHED_READ_ONLY_PROPERTIES = [
 		'{urn:ietf:params:xml:ns:caldav}calendar-availability',
 		'{urn:ietf:params:xml:ns:caldav}schedule-default-calendar-URL',
 	];
@@ -100,7 +107,7 @@ class CustomPropertiesBackend implements BackendInterface {
 	 * \Sabre\DAV\Xml\Property\Complex to find a more specialized PROPERTY_TYPE_*
 	 * @var array<string, class-string>
 	 */
-	private const COMPLEX_XML_ELEMENT_MAP = [
+	private const array COMPLEX_XML_ELEMENT_MAP = [
 		'{urn:ietf:params:xml:ns:caldav}schedule-default-calendar-URL' => Href::class,
 	];
 
@@ -108,7 +115,7 @@ class CustomPropertiesBackend implements BackendInterface {
 	 * Map of well-known property names to default values
 	 * @var array<string, string>
 	 */
-	private const PROPERTY_DEFAULT_VALUES = [
+	private const array PROPERTY_DEFAULT_VALUES = [
 		'{http://owncloud.org/ns}calendar-enabled' => '1',
 	];
 
@@ -117,7 +124,7 @@ class CustomPropertiesBackend implements BackendInterface {
 	 *
 	 * @var class-string[]
 	 */
-	private const ALLOWED_SERIALIZED_CLASSES = [
+	private const array ALLOWED_SERIALIZED_CLASSES = [
 		\Sabre\CalDAV\Xml\Property\AllowedSharingModes::class,
 		\Sabre\CalDAV\Xml\Property\EmailAddressSet::class,
 		\Sabre\CalDAV\Xml\Property\Invite::class,
@@ -191,10 +198,11 @@ class CustomPropertiesBackend implements BackendInterface {
 				'{http://apple.com/ns/ical/}calendar-order',
 				'{http://apple.com/ns/ical/}calendar-color',
 				'{urn:ietf:params:xml:ns:caldav}schedule-calendar-transp',
+				'{http://nextcloud.com/ns}disable-alarm-notifications',
 			];
 
 			foreach ($customPropertiesForShares as $customPropertyForShares) {
-				if (in_array($customPropertyForShares, $allRequestedProps)) {
+				if (in_array($customPropertyForShares, $allRequestedProps, true)) {
 					$requestedProps[] = $customPropertyForShares;
 				}
 			}
@@ -253,7 +261,7 @@ class CustomPropertiesBackend implements BackendInterface {
 
 		// First fetch the published properties (set by another user), then get the ones set by
 		// the current user. If both are set then the latter as priority.
-		foreach ($this->getPublishedProperties($path, $requestedProps) as $propName => $propValue) {
+		foreach ($this->getPublishedProperties($path, $node, $requestedProps) as $propName => $propValue) {
 			try {
 				$this->validateProperty($path, $propName, $propValue);
 			} catch (DavException $e) {
@@ -272,11 +280,11 @@ class CustomPropertiesBackend implements BackendInterface {
 	}
 
 	private function isPropertyAllowed(string $property): bool {
-		if (in_array($property, self::IGNORED_PROPERTIES)) {
+		if (in_array($property, self::IGNORED_PROPERTIES, true)) {
 			return false;
 		}
 		if (str_starts_with($property, '{http://owncloud.org/ns}') || str_starts_with($property, '{http://nextcloud.org/ns}')) {
-			return in_array($property, self::ALLOWED_NC_PROPERTIES);
+			return in_array($property, self::ALLOWED_NC_PROPERTIES, true);
 		}
 		return true;
 	}
@@ -339,7 +347,11 @@ class CustomPropertiesBackend implements BackendInterface {
 				}
 
 				// $path is the principal here as this prop is only set on principals
-				$node = $this->tree->getNodeForPath($href);
+				try {
+					$node = $this->tree->getNodeForPath($href);
+				} catch (NotFound) {
+					throw new DavException('No such calendar');
+				}
 				if (!($node instanceof Calendar) || $node->getOwner() !== $path) {
 					throw new DavException('No such calendar');
 				}
@@ -350,12 +362,14 @@ class CustomPropertiesBackend implements BackendInterface {
 	}
 
 	/**
+	 * Returns the published properties of the given path that were set by the user owning the node
+	 *
 	 * @param string[] $requestedProperties
 	 *
 	 * @return array<string, mixed|Complex|Href|string>
 	 * @throws \OCP\DB\Exception
 	 */
-	private function getPublishedProperties(string $path, array $requestedProperties): array {
+	private function getPublishedProperties(string $path, INode $node, array $requestedProperties): array {
 		$allowedProps = array_intersect(self::PUBLISHED_READ_ONLY_PROPERTIES, $requestedProperties);
 
 		if (empty($allowedProps)) {
@@ -366,10 +380,21 @@ class CustomPropertiesBackend implements BackendInterface {
 			return $this->publishedCache[$path];
 		}
 
+		// The legacy webdav endpoint keys properties relative to the home folder, so a path
+		// alone may also match rows of another user's folder with the same name.
+		$owner = $node instanceof IACL ? $node->getOwner() : null;
+		if ($owner === null || !str_starts_with($owner, 'principals/users/')) {
+			$this->publishedCache[$path] = [];
+			return [];
+		}
+		$ownerUid = substr($owner, strlen('principals/users/'));
+
 		$qb = $this->connection->getQueryBuilder();
 		$qb->select('*')
 			->from(self::TABLE_NAME)
-			->where($qb->expr()->eq('propertypath', $qb->createNamedParameter($path)));
+			->where($qb->expr()->eq('userid', $qb->createNamedParameter($ownerUid)))
+			->andWhere($qb->expr()->eq('propertypath', $qb->createNamedParameter($path)))
+			->andWhere($qb->expr()->in('propertyname', $qb->createNamedParameter(self::PUBLISHED_READ_ONLY_PROPERTIES, IQueryBuilder::PARAM_STR_ARRAY)));
 		$result = $qb->executeQuery();
 		$props = [];
 		while ($row = $result->fetchAssociative()) {
@@ -464,8 +489,10 @@ class CustomPropertiesBackend implements BackendInterface {
 		$paths = array_unique($paths);
 
 		$propsByPath = array_fill_keys(array_values($paths), []);
-		$properties = $this->propertyMapper->findPropertiesByPaths($paths, $allowedProps);
 		foreach ($properties as $property) {
+			if (!in_array($property->getPropertyname(), self::PUBLISHED_READ_ONLY_PROPERTIES, true)) {
+				continue;
+			}
 			$propsByPath[$property->getPropertypath()][$property->getPropertyname()] = $this->decodeValueFromDatabase($property->getPropertyvalue(), $property->getValuetype());
 		}
 		$this->publishedCache = array_merge($this->publishedCache, $propsByPath);
@@ -647,7 +674,7 @@ class CustomPropertiesBackend implements BackendInterface {
 					"Property \"$name\" has an invalid value of type " . gettype($value),
 				);
 			} else {
-				if (!in_array($value::class, self::ALLOWED_SERIALIZED_CLASSES)) {
+				if (!in_array($value::class, self::ALLOWED_SERIALIZED_CLASSES, true)) {
 					throw new DavException(
 						"Property \"$name\" has an invalid value of class " . $value::class,
 					);

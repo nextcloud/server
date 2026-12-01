@@ -33,6 +33,10 @@ class TempManager implements ITempManager {
 		$this->tmpBaseDir = $this->getTempBaseDir();
 	}
 
+	public function __destruct() {
+		$this->clean();
+	}
+
 	private function generateTemporaryPath(string $postFix): string {
 		$secureRandom = Server::get(ISecureRandom::class);
 		$absolutePath = $this->tmpBaseDir . '/' . self::TMP_PREFIX . $secureRandom->generate(32, ISecureRandom::CHAR_ALPHANUMERIC);
@@ -50,13 +54,14 @@ class TempManager implements ITempManager {
 		$path = $this->generateTemporaryPath($postFix);
 
 		$old_umask = umask(0077);
-		$fp = fopen($path, 'x');
+		$fp = @fopen($path, 'x');
 		umask($old_umask);
 		if ($fp === false) {
 			$this->log->warning(
 				'Can not create a temporary file in directory {dir}. Check it exists and has correct permissions',
 				[
 					'dir' => $this->tmpBaseDir,
+					'error' => error_get_last(),
 				]
 			);
 			return false;
@@ -71,11 +76,12 @@ class TempManager implements ITempManager {
 	public function getTemporaryFolder($postFix = ''): string|false {
 		$path = $this->generateTemporaryPath($postFix) . '/';
 
-		if (mkdir($path, 0700) === false) {
+		if (@mkdir($path, 0700) === false) {
 			$this->log->warning(
 				'Can not create a temporary folder in directory {dir}. Check it exists and has correct permissions',
 				[
 					'dir' => $this->tmpBaseDir,
+					'error' => error_get_last(),
 				]
 			);
 			return false;
@@ -91,6 +97,7 @@ class TempManager implements ITempManager {
 	#[\Override]
 	public function clean() {
 		$this->cleanFiles($this->current);
+		$this->current = [];
 	}
 
 	/**

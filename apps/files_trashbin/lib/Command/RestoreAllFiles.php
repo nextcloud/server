@@ -26,11 +26,11 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 class RestoreAllFiles extends Base {
 
-	private const SCOPE_ALL = 0;
-	private const SCOPE_USER = 1;
-	private const SCOPE_GROUPFOLDERS = 2;
+	private const int SCOPE_ALL = 0;
+	private const int SCOPE_USER = 1;
+	private const int SCOPE_GROUPFOLDERS = 2;
 
-	private const SCOPE_MAP = [
+	private const array SCOPE_MAP = [
 		'user' => self::SCOPE_USER,
 		'groupfolders' => self::SCOPE_GROUPFOLDERS,
 		'all' => self::SCOPE_ALL
@@ -165,7 +165,7 @@ class RestoreAllFiles extends Base {
 			$output);
 
 		$trashCount = count($userTrashItems);
-		if ($trashCount == 0) {
+		if ($trashCount === 0) {
 			$output->writeln('User has no deleted files in the trashbin matching the given filters');
 			return;
 		}

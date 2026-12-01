@@ -6,6 +6,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use Behat\Step\Given;
+use Behat\Step\Then;
+use Behat\Step\When;
 use GuzzleHttp\Client as GClient;
 use PHPUnit\Framework\Assert;
 use Psr\Http\Message\ResponseInterface;
@@ -29,32 +32,24 @@ trait WebDav {
 	/** @var string[] */
 	private array $parts = [];
 
-	/**
-	 * @Given /^using dav path "([^"]*)"$/
-	 */
+	#[Given('/^using dav path "([^"]*)"$/')]
 	public function usingDavPath(string $davPath): void {
 		$this->davPath = $davPath;
 	}
 
-	/**
-	 * @Given /^using old dav path$/
-	 */
+	#[Given('/^using old dav path$/')]
 	public function usingOldDavPath(): void {
 		$this->davPath = 'remote.php/webdav';
 		$this->usingOldDavPath = true;
 	}
 
-	/**
-	 * @Given /^using new dav path$/
-	 */
+	#[Given('/^using new dav path$/')]
 	public function usingNewDavPath(): void {
 		$this->davPath = 'remote.php/dav';
 		$this->usingOldDavPath = false;
 	}
 
-	/**
-	 * @Given /^using new public dav path$/
-	 */
+	#[Given('/^using new public dav path$/')]
 	public function usingNewPublicDavPath(): void {
 		$this->davPath = 'public.php/dav';
 		$this->usingOldDavPath = false;
@@ -90,11 +85,11 @@ trait WebDav {
 	}
 
 	/**
-	 * @Given /^User "([^"]*)" moved (file|folder|entry) "([^"]*)" to "([^"]*)"$/
 	 * @param string $user
 	 * @param string $fileSource
 	 * @param string $fileDestination
 	 */
+	#[Given('/^User "([^"]*)" moved (file|folder|entry) "([^"]*)" to "([^"]*)"$/')]
 	public function userMovedFile($user, $entry, $fileSource, $fileDestination) {
 		$fullUrl = substr($this->baseUrl, 0, -4) . $this->getDavFilesPath($user);
 		$headers['Destination'] = $fullUrl . $fileDestination;
@@ -103,27 +98,27 @@ trait WebDav {
 	}
 
 	/**
-	 * @When /^User "([^"]*)" moves (file|folder|entry) "([^"]*)" to "([^"]*)"$/
 	 * @param string $user
 	 * @param string $fileSource
 	 * @param string $fileDestination
 	 */
+	#[When('/^User "([^"]*)" moves (file|folder|entry) "([^"]*)" to "([^"]*)"$/')]
 	public function userMovesFile($user, $entry, $fileSource, $fileDestination) {
 		$fullUrl = substr($this->baseUrl, 0, -4) . $this->getDavFilesPath($user);
 		$headers['Destination'] = $fullUrl . $fileDestination;
 		try {
 			$this->response = $this->makeDavRequest($user, 'MOVE', $fileSource, $headers);
-		} catch (\GuzzleHttp\Exception\ClientException $e) {
+		} catch (\GuzzleHttp\Exception\BadResponseException $e) {
 			$this->response = $e->getResponse();
 		}
 	}
 
 	/**
-	 * @When /^User "([^"]*)" copies file "([^"]*)" to "([^"]*)"$/
 	 * @param string $user
 	 * @param string $fileSource
 	 * @param string $fileDestination
 	 */
+	#[When('/^User "([^"]*)" copies file "([^"]*)" to "([^"]*)"$/')]
 	public function userCopiesFileTo($user, $fileSource, $fileDestination) {
 		$fullUrl = substr($this->baseUrl, 0, -4) . $this->getDavFilesPath($user);
 		$headers['Destination'] = $fullUrl . $fileDestination;
@@ -136,19 +131,19 @@ trait WebDav {
 	}
 
 	/**
-	 * @When /^Downloading file "([^"]*)" with range "([^"]*)"$/
 	 * @param string $fileSource
 	 * @param string $range
 	 */
+	#[When('/^Downloading file "([^"]*)" with range "([^"]*)"$/')]
 	public function downloadFileWithRange($fileSource, $range) {
 		$headers['Range'] = $range;
 		$this->response = $this->makeDavRequest($this->currentUser, 'GET', $fileSource, $headers);
 	}
 
 	/**
-	 * @When /^Downloading last public shared file with range "([^"]*)"$/
 	 * @param string $range
 	 */
+	#[When('/^Downloading last public shared file with range "([^"]*)"$/')]
 	public function downloadPublicFileWithRange($range) {
 		$token = $this->lastShareData->data->token;
 		$fullUrl = substr($this->baseUrl, 0, -4) . "public.php/dav/files/$token";
@@ -163,9 +158,9 @@ trait WebDav {
 	}
 
 	/**
-	 * @When /^Downloading last public shared file inside a folder "([^"]*)" with range "([^"]*)"$/
 	 * @param string $range
 	 */
+	#[When('/^Downloading last public shared file inside a folder "([^"]*)" with range "([^"]*)"$/')]
 	public function downloadPublicFileInsideAFolderWithRange($path, $range) {
 		$token = $this->lastShareData->data->token;
 		$fullUrl = substr($this->baseUrl, 0, -4) . "public.php/dav/files/$token/$path";
@@ -181,37 +176,33 @@ trait WebDav {
 	}
 
 	/**
-	 * @Then /^Downloaded content should be "([^"]*)"$/
 	 * @param string $content
 	 */
+	#[Then('/^Downloaded content should be "([^"]*)"$/')]
 	public function downloadedContentShouldBe($content) {
 		Assert::assertEquals($content, (string)$this->response->getBody());
 	}
 
 	/**
-	 * @Then /^File "([^"]*)" should have prop "([^"]*):([^"]*)" equal to "([^"]*)"$/
 	 * @param string $file
 	 * @param string $prefix
 	 * @param string $prop
 	 * @param string $value
 	 */
+	#[Then('/^File "([^"]*)" should have prop "([^"]*):([^"]*)" equal to "([^"]*)"$/')]
 	public function checkPropForFile($file, $prefix, $prop, $value) {
 		$elementList = $this->propfindFile($this->currentUser, $file, "<$prefix:$prop/>");
 		$property = $elementList['/' . $this->getDavFilesPath($this->currentUser) . $file][200]["{DAV:}$prop"];
 		Assert::assertEquals($property, $value);
 	}
 
-	/**
-	 * @Then /^Image search should work$/
-	 */
+	#[Then('/^Image search should work$/')]
 	public function search(): void {
 		$this->searchFile($this->currentUser);
 		Assert::assertEquals(207, $this->response->getStatusCode());
 	}
 
-	/**
-	 * @Then /^Favorite search should work$/
-	 */
+	#[Then('/^Favorite search should work$/')]
 	public function searchFavorite(): void {
 		$this->searchFile(
 			$this->currentUser,
@@ -228,19 +219,17 @@ trait WebDav {
 	}
 
 	/**
-	 * @Then /^Downloaded content when downloading file "([^"]*)" with range "([^"]*)" should be "([^"]*)"$/
 	 * @param string $fileSource
 	 * @param string $range
 	 * @param string $content
 	 */
+	#[Then('/^Downloaded content when downloading file "([^"]*)" with range "([^"]*)" should be "([^"]*)"$/')]
 	public function downloadedContentWhenDownloadindShouldBe($fileSource, $range, $content) {
 		$this->downloadFileWithRange($fileSource, $range);
 		$this->downloadedContentShouldBe($content);
 	}
 
-	/**
-	 * @When Downloading folder :folderName
-	 */
+	#[When('Downloading folder :folderName')]
 	public function downloadingFolder(string $folderName) {
 		try {
 			$this->response = $this->makeDavRequest($this->currentUser, 'GET', $folderName, ['Accept' => 'application/zip']);
@@ -249,9 +238,7 @@ trait WebDav {
 		}
 	}
 
-	/**
-	 * @When Downloading public folder :folderName
-	 */
+	#[When('Downloading public folder :folderName')]
 	public function downloadPublicFolder(string $folderName) {
 		$token = $this->lastShareData->data->token;
 		$fullUrl = substr($this->baseUrl, 0, -4) . "public.php/dav/files/$token/$folderName";
@@ -270,9 +257,9 @@ trait WebDav {
 	}
 
 	/**
-	 * @When Downloading file :fileName
 	 * @param string $fileName
 	 */
+	#[When('Downloading file :fileName')]
 	public function downloadingFile($fileName) {
 		try {
 			$this->response = $this->makeDavRequest($this->currentUser, 'GET', $fileName, []);
@@ -281,9 +268,7 @@ trait WebDav {
 		}
 	}
 
-	/**
-	 * @When Downloading public file :filename
-	 */
+	#[When('Downloading public file :filename')]
 	public function downloadingPublicFile(string $filename) {
 		$token = $this->lastShareData->data->token;
 		$fullUrl = substr($this->baseUrl, 0, -4) . "public.php/dav/files/$token/$filename";
@@ -302,9 +287,27 @@ trait WebDav {
 		}
 	}
 
-	/**
-	 * @When Downloading public file :filename without ajax header
-	 */
+	#[When('Downloading public file :filename from legacy public webdav')]
+	public function downloadingPublicFileFromLegacyWebdav(string $filename) {
+		$token = $this->lastShareData->data->token;
+		$fullUrl = substr($this->baseUrl, 0, -4) . "public.php/webdav/$filename";
+
+		$client = new GClient();
+		$options = [
+			'auth' => [$token, ''],
+			'headers' => [
+				'X-Requested-With' => 'XMLHttpRequest',
+			]
+		];
+
+		try {
+			$this->response = $client->request('GET', $fullUrl, $options);
+		} catch (\GuzzleHttp\Exception\ClientException $e) {
+			$this->response = $e->getResponse();
+		}
+	}
+
+	#[When('Downloading public file :filename without ajax header')]
 	public function downloadingPublicFileWithoutHeader(string $filename) {
 		$token = $this->lastShareData->data->token;
 		$fullUrl = substr($this->baseUrl, 0, -4) . "public.php/dav/files/$token/$filename";
@@ -318,10 +321,10 @@ trait WebDav {
 	}
 
 	/**
-	 * @Then Downloaded content should start with :start
 	 * @param int $start
 	 * @throws \Exception
 	 */
+	#[Then('Downloaded content should start with :start')]
 	public function downloadedContentShouldStartWith($start) {
 		if (strpos($this->response->getBody()->getContents(), $start) !== 0) {
 			throw new \Exception(
@@ -334,9 +337,7 @@ trait WebDav {
 		}
 	}
 
-	/**
-	 * @When Uploading public file :filename with content :content
-	 */
+	#[When('Uploading public file :filename with content :content')]
 	public function uploadingPublicFile(string $filename, string $content) {
 		$token = $this->lastShareData->data->token;
 		$fullUrl = substr($this->baseUrl, 0, -4) . "public.php/dav/files/$token/$filename";
@@ -352,12 +353,12 @@ trait WebDav {
 	}
 
 	/**
-	 * @Then /^as "([^"]*)" gets properties of (file|folder|entry) "([^"]*)" with$/
 	 * @param string $user
 	 * @param string $elementType
 	 * @param string $path
 	 * @param \Behat\Gherkin\Node\TableNode|null $propertiesTable
 	 */
+	#[Then('/^as "([^"]*)" gets properties of (file|folder|entry) "([^"]*)" with$/')]
 	public function asGetsPropertiesOfFolderWith($user, $elementType, $path, $propertiesTable) {
 		$properties = null;
 		if ($propertiesTable instanceof \Behat\Gherkin\Node\TableNode) {
@@ -369,12 +370,12 @@ trait WebDav {
 	}
 
 	/**
-	 * @Then /^as "([^"]*)" the (file|folder|entry) "([^"]*)" does not exist$/
 	 * @param string $user
 	 * @param string $entry
 	 * @param string $path
 	 * @param \Behat\Gherkin\Node\TableNode|null $propertiesTable
 	 */
+	#[Then('/^as "([^"]*)" the (file|folder|entry) "([^"]*)" does not exist$/')]
 	public function asTheFileOrFolderDoesNotExist($user, $entry, $path) {
 		$client = $this->getSabreClient($user);
 		$response = $client->request('HEAD', $this->makeSabrePath($user, $path));
@@ -386,19 +387,19 @@ trait WebDav {
 	}
 
 	/**
-	 * @Then /^as "([^"]*)" the (file|folder|entry) "([^"]*)" exists$/
 	 * @param string $user
 	 * @param string $entry
 	 * @param string $path
 	 */
+	#[Then('/^as "([^"]*)" the (file|folder|entry) "([^"]*)" exists$/')]
 	public function asTheFileOrFolderExists($user, $entry, $path) {
 		$this->response = $this->listFolder($user, $path, 0);
 	}
 
 	/**
-	 * @Then the response should be empty
 	 * @throws \Exception
 	 */
+	#[Then('the response should be empty')]
 	public function theResponseShouldBeEmpty(): void {
 		$response = ($this->response instanceof ResponseInterface) ? $this->convertResponseToDavEntries() : $this->response;
 		if ($response === []) {
@@ -409,11 +410,11 @@ trait WebDav {
 	}
 
 	/**
-	 * @Then the single response should contain a property :key with value :value
 	 * @param string $key
 	 * @param string $expectedValue
 	 * @throws \Exception
 	 */
+	#[Then('the single response should contain a property :key with value :value')]
 	public function theSingleResponseShouldContainAPropertyWithValue($key, $expectedValue) {
 		$response = ($this->response instanceof ResponseInterface) ? $this->convertResponseToDavSingleEntry() : $this->response;
 		if (!array_key_exists($key, $response)) {
@@ -434,9 +435,7 @@ trait WebDav {
 		}
 	}
 
-	/**
-	 * @Then the response should contain a share-types property with
-	 */
+	#[Then('the response should contain a share-types property with')]
 	public function theResponseShouldContainAShareTypesPropertyWith($table) {
 		$keys = $this->response;
 		if (!array_key_exists('{http://owncloud.org/ns}share-types', $keys)) {
@@ -468,10 +467,10 @@ trait WebDav {
 	}
 
 	/**
-	 * @Then the response should contain an empty property :property
 	 * @param string $property
 	 * @throws \Exception
 	 */
+	#[Then('the response should contain an empty property :property')]
 	public function theResponseShouldContainAnEmptyProperty($property) {
 		$properties = $this->response;
 		if (!array_key_exists($property, $properties)) {
@@ -670,10 +669,10 @@ trait WebDav {
 	}
 
 	/**
-	 * @Then /^user "([^"]*)" should see following elements$/
 	 * @param string $user
 	 * @param \Behat\Gherkin\Node\TableNode|null $expectedElements
 	 */
+	#[Then('/^user "([^"]*)" should see following elements$/')]
 	public function checkElementList($user, $expectedElements) {
 		$elementList = $this->listFolder($user, '/', 3);
 		if ($expectedElements instanceof \Behat\Gherkin\Node\TableNode) {
@@ -689,11 +688,11 @@ trait WebDav {
 	}
 
 	/**
-	 * @When User :user uploads file :source to :destination
 	 * @param string $user
 	 * @param string $source
 	 * @param string $destination
 	 */
+	#[When('User :user uploads file :source to :destination')]
 	public function userUploadsAFileTo($user, $source, $destination) {
 		$file = \GuzzleHttp\Psr7\Utils::streamFor(fopen($source, 'r'));
 		try {
@@ -708,11 +707,11 @@ trait WebDav {
 	}
 
 	/**
-	 * @When User :user adds a file of :bytes bytes to :destination
 	 * @param string $user
 	 * @param string $bytes
 	 * @param string $destination
 	 */
+	#[When('User :user adds a file of :bytes bytes to :destination')]
 	public function userAddsAFileTo($user, $bytes, $destination) {
 		$filename = 'filespecificSize.txt';
 		$this->createFileSpecificSize($filename, $bytes);
@@ -723,9 +722,7 @@ trait WebDav {
 		$this->checkElementList($user, $expectedElements);
 	}
 
-	/**
-	 * @When User :user uploads file with content :content to :destination
-	 */
+	#[When('User :user uploads file with content :content to :destination')]
 	public function userUploadsAFileWithContentTo($user, $content, $destination) {
 		$file = \GuzzleHttp\Psr7\Utils::streamFor($content);
 		try {
@@ -740,11 +737,51 @@ trait WebDav {
 	}
 
 	/**
-	 * @When /^User "([^"]*)" deletes (file|folder) "([^"]*)"$/
+	 * @param string $user
+	 * @param string $content
+	 * @param string $mtime
+	 * @param string $destination
+	 */
+	#[When('/^user "([^"]*)" uploads file with content "([^"]*)" and mtime "([^"]*)" to "([^"]*)"$/')]
+	public function userUploadsAFileWithContentAndMtimeTo($user, $content, $mtime, $destination) {
+		$file = \GuzzleHttp\Psr7\Utils::streamFor($content);
+		try {
+			$this->response = $this->makeDavRequest($user, 'PUT', $destination, ['X-OC-Mtime' => $mtime], $file);
+		} catch (\GuzzleHttp\Exception\ServerException $e) {
+			$this->response = $e->getResponse();
+		} catch (\GuzzleHttp\Exception\ClientException $e) {
+			$this->response = $e->getResponse();
+		}
+	}
+
+	/**
+	 * Downloads a specific version (identified by its revision/timestamp) of a
+	 * file through the versions DAV endpoint:
+	 *   GET remote.php/dav/versions/<user>/versions/<fileid>/<revision>
+	 *
+	 * @param string $user
+	 * @param string $revision
+	 * @param string $path
+	 */
+	#[When('/^user "([^"]*)" downloads version "([^"]*)" of file "([^"]*)"$/')]
+	public function userDownloadsVersionOfFile($user, $revision, $path) {
+		$fileId = $this->getFileIdForPath($user, $path);
+		$versionPath = '/' . $user . '/versions/' . $fileId . '/' . $revision;
+		try {
+			$this->response = $this->makeDavRequest($user, 'GET', $versionPath, [], null, 'versions');
+		} catch (\GuzzleHttp\Exception\ServerException $e) {
+			$this->response = $e->getResponse();
+		} catch (\GuzzleHttp\Exception\ClientException $e) {
+			$this->response = $e->getResponse();
+		}
+	}
+
+	/**
 	 * @param string $user
 	 * @param string $type
 	 * @param string $file
 	 */
+	#[When('/^User "([^"]*)" deletes (file|folder) "([^"]*)"$/')]
 	public function userDeletesFile($user, $type, $file) {
 		try {
 			$this->response = $this->makeDavRequest($user, 'DELETE', $file, []);
@@ -758,10 +795,10 @@ trait WebDav {
 	}
 
 	/**
-	 * @Given User :user created a folder :destination
 	 * @param string $user
 	 * @param string $destination
 	 */
+	#[Given('User :user created a folder :destination')]
 	public function userCreatedAFolder($user, $destination) {
 		try {
 			$destination = '/' . ltrim($destination, '/');
@@ -776,7 +813,6 @@ trait WebDav {
 	}
 
 	/**
-	 * @Given user :user uploads bulked files :name1 with :content1 and :name2 with :content2 and :name3 with :content3
 	 * @param string $user
 	 * @param string $name1
 	 * @param string $content1
@@ -785,6 +821,7 @@ trait WebDav {
 	 * @param string $name3
 	 * @param string $content3
 	 */
+	#[Given('user :user uploads bulked files :name1 with :content1 and :name2 with :content2 and :name3 with :content3')]
 	public function userUploadsBulkedFiles($user, $name1, $content1, $name2, $content2, $name3, $content3) {
 		$boundary = 'boundary_azertyuiop';
 
@@ -829,27 +866,31 @@ trait WebDav {
 		return $client->request('POST', substr($this->baseUrl, 0, -4) . 'remote.php/dav/bulk', $options);
 	}
 
-	/**
-	 * @Given user :user creates a new chunking upload with id :id
-	 */
+	#[Given('user :user creates a new chunking upload with id :id')]
 	public function userCreatesANewChunkingUploadWithId($user, $id) {
 		$this->parts = [];
 		$destination = '/uploads/' . $user . '/' . $id;
 		$this->makeDavRequest($user, 'MKCOL', $destination, [], null, 'uploads');
 	}
 
-	/**
-	 * @Given user :user uploads new chunk file :num with :data to id :id
-	 */
+	#[When('user :user creates a new chunking upload with id :id in the uploads folder for :uidOrToken')]
+	public function userCreatesANewChunkingUploadWithIdInFolderOf($user, $id, $uidOrToken): void {
+		$destination = '/uploads/' . $uidOrToken . '/' . $id;
+		try {
+			$this->response = $this->makeDavRequest($user, 'MKCOL', $destination, [], null, 'uploads');
+		} catch (\GuzzleHttp\Exception\ClientException $e) {
+			$this->response = $e->getResponse();
+		}
+	}
+
+	#[Given('user :user uploads new chunk file :num with :data to id :id')]
 	public function userUploadsNewChunkFileOfWithToId($user, $num, $data, $id) {
 		$data = \GuzzleHttp\Psr7\Utils::streamFor($data);
 		$destination = '/uploads/' . $user . '/' . $id . '/' . $num;
 		$this->makeDavRequest($user, 'PUT', $destination, [], $data, 'uploads');
 	}
 
-	/**
-	 * @Given user :user moves new chunk file with id :id to :dest
-	 */
+	#[Given('user :user moves new chunk file with id :id to :dest')]
 	public function userMovesNewChunkFileWithIdToMychunkedfile($user, $id, $dest) {
 		$source = '/uploads/' . $user . '/' . $id . '/.file';
 		$destination = substr($this->baseUrl, 0, -4) . $this->getDavFilesPath($user) . $dest;
@@ -858,9 +899,7 @@ trait WebDav {
 		], null, 'uploads');
 	}
 
-	/**
-	 * @Then user :user moves new chunk file with id :id to :dest with size :size
-	 */
+	#[Then('user :user moves new chunk file with id :id to :dest with size :size')]
 	public function userMovesNewChunkFileWithIdToMychunkedfileWithSize($user, $id, $dest, $size) {
 		$source = '/uploads/' . $user . '/' . $id . '/.file';
 		$destination = substr($this->baseUrl, 0, -4) . $this->getDavFilesPath($user) . $dest;
@@ -875,21 +914,128 @@ trait WebDav {
 		}
 	}
 
+	#[Given('creating a new public chunking upload with id :id')]
+	public function creatingANewPublicChunkingUploadWithId(string $id): void {
+		$this->makePublicUploadsDavRequest('MKCOL', '/' . $id);
+	}
+
+	#[Given('uploading new public chunk file :num with :data to id :id')]
+	public function uploadingNewPublicChunkFileWithToId(string $num, string $data, string $id): void {
+		$this->makePublicUploadsDavRequest('PUT', '/' . $id . '/' . $num, [], \GuzzleHttp\Psr7\Utils::streamFor($data));
+	}
+
+	#[When('moving new public chunk file with id :id to :dest')]
+	public function movingNewPublicChunkFileWithIdTo(string $id, string $dest): void {
+		$this->makePublicUploadsDavRequest('MOVE', '/' . $id . '/.file', [
+			'Destination' => $this->getPublicDavFilesUrl() . $dest,
+		]);
+	}
+
+	#[When('copying new public chunk file with id :id to :dest')]
+	public function copyingNewPublicChunkFileWithIdTo(string $id, string $dest): void {
+		$this->makePublicUploadsDavRequest('COPY', '/' . $id . '/.file', [
+			'Destination' => $this->getPublicDavFilesUrl() . $dest,
+		]);
+	}
+
+	#[When('moving public chunk :num of upload :id to :dest')]
+	public function movingPublicChunkOfUploadTo(string $num, string $id, string $dest): void {
+		$this->makePublicUploadsDavRequest('MOVE', '/' . $id . '/' . $num, [
+			'Destination' => $this->getPublicDavFilesUrl() . $dest,
+		]);
+	}
+
+	#[When('copying public upload folder :id to :dest')]
+	public function copyingPublicUploadFolderTo(string $id, string $dest): void {
+		$this->makePublicUploadsDavRequest('COPY', '/' . $id, [
+			'Destination' => $this->getPublicDavFilesUrl() . $dest,
+		]);
+	}
+
 	/**
-	 * @Given user :user creates a new chunking v2 upload with id :id and destination :targetDestination
+	 * Sends a request to the public DAV endpoint of the last share, "{token}" in the path is replaced by its token
 	 */
+	#[When('sending :method to public dav path :path')]
+	public function sendingToPublicDavPath(string $method, string $path): void {
+		$path = str_replace('{token}', $this->getLastShareToken(), $path);
+		$this->makeRawPublicDavRequest($method, 'public.php/dav/' . $path, []);
+	}
+
+	#[When('sending :method to legacy public webdav path :path')]
+	public function sendingToLegacyPublicWebdavPath(string $method, string $path): void {
+		$this->makeRawPublicDavRequest($method, 'public.php/webdav/' . $path, [
+			'auth' => [$this->getLastShareToken(), ''],
+		]);
+	}
+
+	/**
+	 * Performs a request on a public DAV endpoint without removing dot segments from the path
+	 */
+	private function makeRawPublicDavRequest(string $method, string $path, array $options): void {
+		$options['headers'] = [
+			'X-Requested-With' => 'XMLHttpRequest',
+			'Depth' => '0',
+		];
+		$options['curl'] = [CURLOPT_PATH_AS_IS => true];
+
+		$client = new GClient();
+		try {
+			$this->response = $client->request($method, substr($this->baseUrl, 0, -4) . $path, $options);
+		} catch (\GuzzleHttp\Exception\BadResponseException $e) {
+			$this->response = $e->getResponse();
+		}
+	}
+
+	private function getLastShareToken(): string {
+		if (count($this->lastShareData->data->element) > 0) {
+			return (string)$this->lastShareData->data[0]->token;
+		}
+		return (string)$this->lastShareData->data->token;
+	}
+
+	private function getPublicDavFilesUrl(): string {
+		return substr($this->baseUrl, 0, -4) . 'public.php/dav/files/' . $this->getLastShareToken();
+	}
+
+	/**
+	 * Performs a request on the public chunked upload endpoint of the last created share
+	 */
+	private function makePublicUploadsDavRequest(string $method, string $path, array $headers = [], $body = null): void {
+		$fullUrl = substr($this->baseUrl, 0, -4) . 'public.php/dav/uploads/' . $this->getLastShareToken() . $path;
+		// Non GET requests on the public DAV endpoint require the AJAX header
+		$headers['X-Requested-With'] = 'XMLHttpRequest';
+
+		$client = new GClient();
+		try {
+			$this->response = $client->request($method, $fullUrl, [
+				'headers' => $headers,
+				'body' => $body,
+			]);
+		} catch (\GuzzleHttp\Exception\BadResponseException $e) {
+			// 4xx and 5xx responses cause an exception
+			$this->response = $e->getResponse();
+		}
+	}
+
+	#[Given('user :user creates a new chunking v2 upload with id :id and destination :targetDestination')]
 	public function userCreatesANewChunkingv2UploadWithIdAndDestination($user, $id, $targetDestination) {
 		$this->s3MultipartDestination = $this->getTargetDestination($user, $targetDestination);
 		$this->newUploadId();
 		$destination = '/uploads/' . $user . '/' . $this->getUploadId($id);
-		$this->response = $this->makeDavRequest($user, 'MKCOL', $destination, [
-			'Destination' => $this->s3MultipartDestination,
-		], null, 'uploads');
+		try {
+			$this->response = $this->makeDavRequest($user, 'MKCOL', $destination, [
+				'Destination' => $this->s3MultipartDestination,
+			], null, 'uploads');
+		} catch (\GuzzleHttp\Exception\ServerException $e) {
+			// 5xx responses cause a server exception
+			$this->response = $e->getResponse();
+		} catch (\GuzzleHttp\Exception\ClientException $e) {
+			// 4xx responses cause a client exception
+			$this->response = $e->getResponse();
+		}
 	}
 
-	/**
-	 * @Given user :user uploads new chunk v2 file :num to id :id
-	 */
+	#[Given('user :user uploads new chunk v2 file :num to id :id')]
 	public function userUploadsNewChunkv2FileToIdAndDestination($user, $num, $id) {
 		$data = \GuzzleHttp\Psr7\Utils::streamFor(fopen('/tmp/part-upload-' . $num, 'r'));
 		$destination = '/uploads/' . $user . '/' . $this->getUploadId($id) . '/' . $num;
@@ -898,9 +1044,7 @@ trait WebDav {
 		], $data, 'uploads');
 	}
 
-	/**
-	 * @Given user :user moves new chunk v2 file with id :id
-	 */
+	#[Given('user :user moves new chunk v2 file with id :id')]
 	public function userMovesNewChunkv2FileWithIdToMychunkedfileAndDestination($user, $id) {
 		$source = '/uploads/' . $user . '/' . $this->getUploadId($id) . '/.file';
 		try {
@@ -928,9 +1072,7 @@ trait WebDav {
 		$this->uploadId = (string)time();
 	}
 
-	/**
-	 * @Given /^Downloading file "([^"]*)" as "([^"]*)"$/
-	 */
+	#[Given('/^Downloading file "([^"]*)" as "([^"]*)"$/')]
 	public function downloadingFileAs($fileName, $user) {
 		try {
 			$this->response = $this->makeDavRequest($user, 'GET', $fileName, []);
@@ -954,16 +1096,12 @@ trait WebDav {
 		return str_replace('%2F', '/', rawurlencode($path));
 	}
 
-	/**
-	 * @When user :user favorites element :path
-	 */
+	#[When('user :user favorites element :path')]
 	public function userFavoritesElement($user, $path) {
 		$this->response = $this->changeFavStateOfAnElement($user, $path, 1, 0, null);
 	}
 
-	/**
-	 * @When user :user unfavorites element :path
-	 */
+	#[When('user :user unfavorites element :path')]
 	public function userUnfavoritesElement($user, $path) {
 		$this->response = $this->changeFavStateOfAnElement($user, $path, 0, 0, null);
 	}
@@ -993,9 +1131,7 @@ trait WebDav {
 		return $response;
 	}
 
-	/**
-	 * @Given user :user stores etag of element :path
-	 */
+	#[Given('user :user stores etag of element :path')]
 	public function userStoresEtagOfElement($user, $path) {
 		$propertiesTable = new \Behat\Gherkin\Node\TableNode([['{DAV:}getetag']]);
 		$this->asGetsPropertiesOfFolderWith($user, 'entry', $path, $propertiesTable);
@@ -1003,27 +1139,21 @@ trait WebDav {
 		$this->storedETAG[$user] = $pathETAG;
 	}
 
-	/**
-	 * @Then etag of element :path of user :user has not changed
-	 */
+	#[Then('etag of element :path of user :user has not changed')]
 	public function checkIfETAGHasNotChanged($path, $user) {
 		$propertiesTable = new \Behat\Gherkin\Node\TableNode([['{DAV:}getetag']]);
 		$this->asGetsPropertiesOfFolderWith($user, 'entry', $path, $propertiesTable);
 		Assert::assertEquals($this->response['{DAV:}getetag'], $this->storedETAG[$user][$path]);
 	}
 
-	/**
-	 * @Then etag of element :path of user :user has changed
-	 */
+	#[Then('etag of element :path of user :user has changed')]
 	public function checkIfETAGHasChanged($path, $user) {
 		$propertiesTable = new \Behat\Gherkin\Node\TableNode([['{DAV:}getetag']]);
 		$this->asGetsPropertiesOfFolderWith($user, 'entry', $path, $propertiesTable);
 		Assert::assertNotEquals($this->response['{DAV:}getetag'], $this->storedETAG[$user][$path]);
 	}
 
-	/**
-	 * @When Connecting to dav endpoint
-	 */
+	#[When('Connecting to dav endpoint')]
 	public function connectingToDavEndpoint() {
 		try {
 			$this->response = $this->makeDavRequest($this->currentUser, 'PROPFIND', '', []);
@@ -1032,9 +1162,7 @@ trait WebDav {
 		}
 	}
 
-	/**
-	 * @When Requesting share note on dav endpoint
-	 */
+	#[When('Requesting share note on dav endpoint')]
 	public function requestingShareNote() {
 		$propfind = '<d:propfind xmlns:d="DAV:" xmlns:nc="http://nextcloud.org/ns"><d:prop><nc:note /></d:prop></d:propfind>';
 		if (count($this->lastShareData->data->element) > 0) {
@@ -1049,9 +1177,7 @@ trait WebDav {
 		}
 	}
 
-	/**
-	 * @Then there are no duplicate headers
-	 */
+	#[Then('there are no duplicate headers')]
 	public function thereAreNoDuplicateHeaders() {
 		$headers = $this->response->getHeaders();
 		foreach ($headers as $headerName => $headerValues) {
@@ -1063,11 +1189,11 @@ trait WebDav {
 	}
 
 	/**
-	 * @Then /^user "([^"]*)" in folder "([^"]*)" should have favorited the following elements$/
 	 * @param string $user
 	 * @param string $folder
 	 * @param \Behat\Gherkin\Node\TableNode|null $expectedElements
 	 */
+	#[Then('/^user "([^"]*)" in folder "([^"]*)" should have favorited the following elements$/')]
 	public function checkFavoritedElements($user, $folder, $expectedElements) {
 		$elementList = $this->reportFolder($user,
 			$folder,
@@ -1086,17 +1212,17 @@ trait WebDav {
 	}
 
 	/**
-	 * @When /^User "([^"]*)" deletes everything from folder "([^"]*)"$/
 	 * @param string $user
 	 * @param string $folder
 	 */
+	#[When('/^User "([^"]*)" deletes everything from folder "([^"]*)"$/')]
 	public function userDeletesEverythingInFolder($user, $folder) {
 		$elementList = $this->listFolder($user, $folder, 1);
 		$elementListKeys = array_keys($elementList);
 		array_shift($elementListKeys);
 		$davPrefix = '/' . $this->getDavFilesPath($user);
 		foreach ($elementListKeys as $element) {
-			if (substr($element, 0, strlen($davPrefix)) == $davPrefix) {
+			if (substr($element, 0, strlen($davPrefix)) === $davPrefix) {
 				$element = substr($element, strlen($davPrefix));
 			}
 			$this->userDeletesFile($user, 'element', $element);
@@ -1115,27 +1241,25 @@ trait WebDav {
 	}
 
 	/**
-	 * @Given /^User "([^"]*)" stores id of file "([^"]*)"$/
 	 * @param string $user
 	 * @param string $path
 	 */
+	#[Given('/^User "([^"]*)" stores id of file "([^"]*)"$/')]
 	public function userStoresFileIdForPath($user, $path) {
 		$this->storedFileID = $this->getFileIdForPath($user, $path);
 	}
 
 	/**
-	 * @Given /^User "([^"]*)" checks id of file "([^"]*)"$/
 	 * @param string $user
 	 * @param string $path
 	 */
+	#[Given('/^User "([^"]*)" checks id of file "([^"]*)"$/')]
 	public function userChecksFileIdForPath($user, $path) {
 		$currentFileID = $this->getFileIdForPath($user, $path);
 		Assert::assertEquals($currentFileID, $this->storedFileID);
 	}
 
-	/**
-	 * @Given /^user "([^"]*)" creates a file locally with "([^"]*)" x 5 MB chunks$/
-	 */
+	#[Given('/^user "([^"]*)" creates a file locally with "([^"]*)" x 5 MB chunks$/')]
 	public function userCreatesAFileLocallyWithChunks($arg1, $chunks) {
 		$this->parts = [];
 		for ($i = 1;$i <= (int)$chunks;$i++) {
@@ -1145,18 +1269,14 @@ trait WebDav {
 		}
 	}
 
-	/**
-	 * @Given user :user creates the chunk :id with a size of :size MB
-	 */
+	#[Given('user :user creates the chunk :id with a size of :size MB')]
 	public function userCreatesAChunk($user, $id, $size) {
 		$randomletter = substr(str_shuffle('abcdefghijklmnopqrstuvwxyz'), 0, 1);
 		file_put_contents('/tmp/part-upload-' . $id, str_repeat($randomletter, (int)$size * 1024 * 1024));
 		$this->parts[] = '/tmp/part-upload-' . $id;
 	}
 
-	/**
-	 * @Then /^Downloaded content should be the created file$/
-	 */
+	#[Then('/^Downloaded content should be the created file$/')]
 	public function downloadedContentShouldBeTheCreatedFile() {
 		$content = '';
 		sort($this->parts);
@@ -1166,16 +1286,12 @@ trait WebDav {
 		Assert::assertEquals($content, (string)$this->response->getBody());
 	}
 
-	/**
-	 * @Then /^the S3 multipart upload was successful with status "([^"]*)"$/
-	 */
+	#[Then('/^the S3 multipart upload was successful with status "([^"]*)"$/')]
 	public function theSmultipartUploadWasSuccessful($status) {
 		Assert::assertEquals((int)$status, $this->response->getStatusCode());
 	}
 
-	/**
-	 * @Then /^the upload should fail on object storage$/
-	 */
+	#[Then('/^the upload should fail on object storage$/')]
 	public function theUploadShouldFailOnObjectStorage() {
 		$descriptor = [
 			0 => ['pipe', 'r'],

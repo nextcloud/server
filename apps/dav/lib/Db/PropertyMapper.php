@@ -18,7 +18,7 @@ use OCP\IDBConnection;
  */
 class PropertyMapper extends QBMapper {
 
-	private const TABLE_NAME = 'properties';
+	private const string TABLE_NAME = 'properties';
 
 	public function __construct(IDBConnection $db) {
 		parent::__construct($db, self::TABLE_NAME, Property::class);
@@ -59,25 +59,6 @@ class PropertyMapper extends QBMapper {
 					$selectQb->expr()->in('propertypath', $selectQb->createNamedParameter($paths, IQueryBuilder::PARAM_STR_ARRAY)),
 				)
 			);
-		}
-
-		return $this->findEntities($selectQb);
-	}
-
-	/**
-	 * @param string[] $calendars
-	 * @param string[] $allowedProperties
-	 * @return Property[]
-	 * @throws \OCP\DB\Exception
-	 */
-	public function findPropertiesByPaths(array $calendars, array $allowedProperties = []): array {
-		$selectQb = $this->db->getQueryBuilder();
-		$selectQb->select('*')
-			->from(self::TABLE_NAME)
-			->where($selectQb->expr()->in('propertypath', $selectQb->createNamedParameter($calendars, IQueryBuilder::PARAM_STR_ARRAY)));
-
-		if ($allowedProperties) {
-			$selectQb->andWhere($selectQb->expr()->in('propertyname', $selectQb->createNamedParameter($allowedProperties, IQueryBuilder::PARAM_STR_ARRAY)));
 		}
 
 		return $this->findEntities($selectQb);

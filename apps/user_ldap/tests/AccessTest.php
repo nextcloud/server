@@ -112,8 +112,8 @@ class AccessTest extends TestCase {
 				$this->createMock(Image::class),
 				$this->createMock(IUserManager::class),
 				$this->createMock(INotificationManager::class),
-				$this->shareManager])
-			->getMock();
+				$this->shareManager,
+			])->getMock();
 		$helper = Server::get(Helper::class);
 
 		return [$lw, $connector, $um, $helper];
@@ -712,7 +712,7 @@ class AccessTest extends TestCase {
 			->method('__get')
 			->willReturnMap([
 				[ 'ldapUserDisplayName', 'displayName' ],
-				[ 'ldapUserDisplayName2', null],
+				[ 'ldapUserDisplayName2', ''],
 			]);
 
 		$offlineUserMock = $this->createMock(OfflineUser::class);

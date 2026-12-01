@@ -9,8 +9,9 @@ declare(strict_types=1);
 
 namespace Tests\Core\Command\Config\App;
 
-use OC\Config\ConfigManager;
 use OC\Core\Command\Config\App\DeleteConfig;
+use OCP\Config\BeforeAppConfigDeletedEvent;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IAppConfig;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\Console\Command\Command;
@@ -19,8 +20,6 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Test\TestCase;
 
 class DeleteConfigTest extends TestCase {
-	protected IAppConfig&MockObject $appConfig;
-	protected ConfigManager&MockObject $configManager;
 	protected InputInterface&MockObject $consoleInput;
 	protected OutputInterface&MockObject $consoleOutput;
 	protected Command $command;
@@ -28,13 +27,10 @@ class DeleteConfigTest extends TestCase {
 	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
-
-		$this->appConfig = $this->createMock(IAppConfig::class);
-		$this->configManager = $this->createMock(ConfigManager::class);
 		$this->consoleInput = $this->createMock(InputInterface::class);
 		$this->consoleOutput = $this->createMock(OutputInterface::class);
 
-		$this->command = new DeleteConfig($this->appConfig, $this->configManager);
+		$this->command = $this->createInstanceWithMocks(DeleteConfig::class);
 	}
 
 	public static function dataDelete(): array {
@@ -72,12 +68,12 @@ class DeleteConfigTest extends TestCase {
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataDelete')]
 	public function testDelete(string $configName, bool $configExists, bool $checkIfExists, int $expectedReturn, string $expectedMessage): void {
-		$this->appConfig->expects(($checkIfExists) ? $this->once() : $this->never())
+		$this->getAutoMock(IAppConfig::class)->expects(($checkIfExists) ? $this->once() : $this->never())
 			->method('getKeys')
 			->with('app-name')
 			->willReturn($configExists ? [$configName] : []);
 
-		$this->appConfig->expects(($expectedReturn === 0) ? $this->once() : $this->never())
+		$this->getAutoMock(IAppConfig::class)->expects(($expectedReturn === 0) ? $this->once() : $this->never())
 			->method('deleteKey')
 			->with('app-name', $configName);
 
@@ -95,5 +91,51 @@ class DeleteConfigTest extends TestCase {
 			->with($this->stringContains($expectedMessage));
 
 		$this->assertSame($expectedReturn, self::invokePrivate($this->command, 'execute', [$this->consoleInput, $this->consoleOutput]));
+	}
+
+	public function testDeleteRejected(): void {
+		$this->getAutoMock(IEventDispatcher::class)->expects($this->once())
+			->method('dispatchTyped')
+			->willReturnCallback(function (BeforeAppConfigDeletedEvent $event): void {
+				$this->assertSame('app-name', $event->getAppId());
+				$this->assertSame('name', $event->getConfigKey());
+				$event->setValid(false);
+			});
+		$this->getAutoMock(IAppConfig::class)->expects($this->never())
+			->method('deleteKey');
+
+		$this->consoleInput->method('getArgument')
+			->willReturnMap([
+				['app', 'app-name'],
+				['name', 'name'],
+			]);
+		$this->consoleOutput->expects($this->once())
+			->method('writeln')
+			->with($this->stringContains('error'));
+
+		$this->assertSame(1, self::invokePrivate($this->command, 'execute', [$this->consoleInput, $this->consoleOutput]));
+	}
+
+	public function testDeleteRejectedForced(): void {
+		$this->getAutoMock(IEventDispatcher::class)->expects($this->once())
+			->method('dispatchTyped')
+			->willReturnCallback(function (BeforeAppConfigDeletedEvent $event): void {
+				$event->setValid(false);
+			});
+		$this->getAutoMock(IAppConfig::class)->expects($this->once())
+			->method('deleteKey')
+			->with('app-name', 'name');
+
+		$this->consoleInput->method('getArgument')
+			->willReturnMap([
+				['app', 'app-name'],
+				['name', 'name'],
+			]);
+		$this->consoleInput->method('getOption')
+			->willReturnMap([
+				['force', true],
+			]);
+
+		$this->assertSame(0, self::invokePrivate($this->command, 'execute', [$this->consoleInput, $this->consoleOutput]));
 	}
 }

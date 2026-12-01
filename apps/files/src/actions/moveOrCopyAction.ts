@@ -16,9 +16,8 @@ import { FileType, getUniqueName, NodeStatus, Permission } from '@nextcloud/file
 import { defaultRootPath, getClient, getDefaultPropfind, resultToNode } from '@nextcloud/files/dav'
 import { n, t } from '@nextcloud/l10n'
 import { basename, join } from '@nextcloud/paths'
-import { getConflicts } from '@nextcloud/upload'
-import Vue from 'vue'
 import { getContents } from '../services/Files.ts'
+import { getConflicts } from '../utils/conflicts.ts'
 import { logger } from '../utils/logger.ts'
 import { canCopy, canMove, getQueue, MoveCopyAction } from './moveOrCopyActionUtils.ts'
 
@@ -159,13 +158,13 @@ export async function* handleCopyMoveNodesTo(nodes: INode[], destination: IFolde
 	const actionFinished = createLoadingNotification(
 		method,
 		nodes.map((node) => node.displayname),
-		join(destination.dirname, destination.displayname),
+		join(destination.dirname, destination.displayname).replace(/^\//, ''),
 	)
 	const queue = getQueue()
 	try {
 		for (const node of nodes) {
 			// Set loading state
-			Vue.set(node, 'status', NodeStatus.LOADING)
+			node.status = NodeStatus.LOADING
 			yield queue.add(async () => {
 				try {
 					const client = getClient()
@@ -211,7 +210,7 @@ export async function* handleCopyMoveNodesTo(nodes: INode[], destination: IFolde
 					}
 					throw error
 				} finally {
-					Vue.set(node, 'status', undefined)
+					node.status = undefined
 				}
 			})
 		}
@@ -299,6 +298,7 @@ async function openFilePickerForAction(
 			if (action === MoveCopyAction.COPY || action === MoveCopyAction.MOVE_OR_COPY) {
 				buttons.push({
 					label: target ? t('files', 'Copy to {target}', { target }, { escape: false, sanitize: false }) : t('files', 'Copy'),
+					disabled: selection.length === 0,
 					variant: 'primary',
 					icon: CopyIconSvg,
 					async callback(destination) {
@@ -329,6 +329,7 @@ async function openFilePickerForAction(
 			if (action === MoveCopyAction.MOVE || action === MoveCopyAction.MOVE_OR_COPY) {
 				buttons.push({
 					label: target ? t('files', 'Move to {target}', { target }, { escape: false, sanitize: false }) : t('files', 'Move'),
+					disabled: selection.length === 0,
 					variant: action === MoveCopyAction.MOVE ? 'primary' : 'secondary',
 					icon: FolderMoveSvg,
 					async callback(destination) {

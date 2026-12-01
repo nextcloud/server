@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\DAV\Controller;
 
+use NCU\AppFramework\Http\Attribute\TokenScope;
 use OCA\DAV\Db\Direct;
 use OCA\DAV\Db\DirectMapper;
 use OCP\AppFramework\Http;
@@ -22,23 +23,26 @@ use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Events\BeforeDirectFileDownloadEvent;
 use OCP\Files\File;
-use OCP\Files\IRootFolder;
+use OCP\Files\IUserFolder;
 use OCP\IRequest;
 use OCP\IURLGenerator;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Security\ISecureRandom;
+use OCP\Share\IManager;
 
 class DirectController extends OCSController {
 
 	public function __construct(
 		string $appName,
 		IRequest $request,
-		private IRootFolder $rootFolder,
+		private IUserFolder $userFolder,
 		private string $userId,
 		private DirectMapper $mapper,
 		private ISecureRandom $random,
 		private ITimeFactory $timeFactory,
 		private IURLGenerator $urlGenerator,
 		private IEventDispatcher $eventDispatcher,
+		private IManager $shareManager,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -56,10 +60,14 @@ class DirectController extends OCSController {
 	 * 200: Direct link returned
 	 */
 	#[NoAdminRequired]
+	// Not OCA\Files_Sharing\TokenScopes::SHARES_WRITE: files_sharing can be disabled, and its classes don't load then
+	#[TokenScope(scope: 'files_sharing:shares:write')]
 	public function getUrl(int $fileId, int $expirationTime = 60 * 60 * 8): DataResponse {
-		$userFolder = $this->rootFolder->getUserFolder($this->userId);
+		if (!$this->shareManager->shareApiAllowLinks()) {
+			throw new OCSForbiddenException('Creating direct links is disabled');
+		}
 
-		$file = $userFolder->getFirstNodeById($fileId);
+		$file = $this->userFolder->getFirstNodeById($fileId);
 
 		if (!$file) {
 			throw new OCSNotFoundException();
@@ -73,7 +81,7 @@ class DirectController extends OCSController {
 			throw new OCSBadRequestException('Direct download only works for files');
 		}
 
-		$event = new BeforeDirectFileDownloadEvent($userFolder->getRelativePath($file->getPath()));
+		$event = new BeforeDirectFileDownloadEvent($this->userFolder->getRelativePath($file->getPath()));
 		$this->eventDispatcher->dispatchTyped($event);
 
 		if ($event->isSuccessful() === false) {
@@ -90,6 +98,16 @@ class DirectController extends OCSController {
 		$direct->setExpiration($this->timeFactory->getTime() + $expirationTime);
 
 		$this->mapper->insert($direct);
+
+		$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			'Direct download link for file "%s" was created, valid for %s seconds',
+			[
+				'fileId' => $fileId,
+				'expirationTime' => $expirationTime,
+			],
+			false,
+			'dav.direct_link.created',
+		));
 
 		$url = $this->urlGenerator->getAbsoluteURL('remote.php/direct/' . $token);
 

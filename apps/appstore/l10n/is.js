@@ -1,6 +1,7 @@
 OC.L10N.register(
     "appstore",
     {
+    "App store" : "Forritasafn",
     "Apps" : "Forrit",
     "App name" : "Heiti forrits",
     "Version" : "Útgáfa",
@@ -9,6 +10,7 @@ OC.L10N.register(
     "Show details" : "Birta nánari upplýsingar",
     "Grid view" : "Reitasýn",
     "Cancel" : "Cancel",
+    "Features" : "Eiginleikar",
     "Learn more" : "Læra meira",
     "Daemon" : "Púki",
     "Deploy Daemon" : "Setja bakgrunnsþjónustu (daemon) í gang",
@@ -59,6 +61,7 @@ OC.L10N.register(
     "{index} of {total}" : "{index} af {total}",
     "Limit to groups" : "Takmarka við hópa",
     "Save" : "Vista",
+    "Update all" : "Uppfæra allt",
     "Loading app list" : "Hleð inn forritalista",
     "Search everywhere" : "Leita allsstaðar",
     "Download and enable all" : "Sækja og virkja allt",

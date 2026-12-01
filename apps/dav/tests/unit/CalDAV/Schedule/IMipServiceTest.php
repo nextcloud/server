@@ -14,19 +14,27 @@ use OCA\DAV\CalDAV\EventReader;
 use OCA\DAV\CalDAV\Schedule\IMipService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Config\IUserConfig;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IAppConfig;
 use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
+use OCP\Mail\EMailDetails;
+use OCP\Mail\EMailDetailsRow;
 use OCP\Mail\IEMailTemplate;
+use OCP\Mail\IMailer;
 use OCP\Security\ISecureRandom;
+use OCP\Server;
 use PHPUnit\Framework\MockObject\MockObject;
 use Sabre\VObject\Component\VCalendar;
+use Sabre\VObject\Component\VEvent;
+use Sabre\VObject\ITip\Message;
 use Sabre\VObject\Property\ICalendar\DateTime;
 use Test\TestCase;
 
+#[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class IMipServiceTest extends TestCase {
 	private URLGenerator&MockObject $urlGenerator;
 	private IUserConfig&MockObject $userConfig;
@@ -38,6 +46,7 @@ class IMipServiceTest extends TestCase {
 	private ITimeFactory&MockObject $timeFactory;
 	private IMipService $service;
 	private IUserManager&MockObject $userManager;
+	private IMailer&MockObject $mailer;
 
 	private VCalendar $vCalendar1a;
 	private VCalendar $vCalendar1b;
@@ -58,6 +67,7 @@ class IMipServiceTest extends TestCase {
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->timeFactory = $this->createMock(ITimeFactory::class);
 		$this->userManager = $this->createMock(IUserManager::class);
+		$this->mailer = $this->createMock(IMailer::class);
 		$this->l10nFactory->expects(self::once())
 			->method('findGenericLanguage')
 			->willReturn('en');
@@ -74,6 +84,7 @@ class IMipServiceTest extends TestCase {
 			$this->userManager,
 			$this->userConfig,
 			$this->appConfig,
+			$this->mailer,
 		);
 
 		// construct calendar with a 1 hour event and same start/end time zones
@@ -162,6 +173,12 @@ class IMipServiceTest extends TestCase {
 		$this->assertEquals($expected, $actual);
 	}
 
+	public function testGetLanguageCode(): void {
+		$this->l10n->method('getLanguageCode')->willReturn('ar');
+
+		$this->assertEquals('ar', $this->service->getLanguageCode());
+	}
+
 	public function testIsSystemUserWhenUserExists(): void {
 		$email = 'user@example.com';
 		$user = $this->createMock(IUser::class);
@@ -226,9 +243,7 @@ class IMipServiceTest extends TestCase {
 			'meeting_description' => '',
 			'meeting_title' => 'Testing Event',
 			'meeting_location' => '',
-			'meeting_location_html' => '',
 			'meeting_url' => '',
-			'meeting_url_html' => '',
 		];
 		// generate actual output
 		$actual = $this->service->buildBodyData($vCalendar->VEVENT[0], null);
@@ -284,9 +299,7 @@ class IMipServiceTest extends TestCase {
 			'meeting_description' => $testDescription,
 			'meeting_title' => $testTitle,
 			'meeting_location' => $testLocation,
-			'meeting_location_html' => null,
 			'meeting_url' => $testUrl,
-			'meeting_url_html' => null,
 		];
 
 		$actual = $this->service->buildBodyData($vCalendar->VEVENT[0], null);
@@ -337,11 +350,7 @@ class IMipServiceTest extends TestCase {
 			'meeting_title' => 'Testing Event',
 			'meeting_location' => '',
 			'meeting_url' => '',
-			'meeting_url_html' => null,
-			'meeting_when_html' => null,
-			'meeting_title_html' => sprintf('<span style="text-decoration: line-through">%s</span><br />%s', 'Testing Singleton Event', 'Testing Event'),
-			'meeting_description_html' => null,
-			'meeting_location_html' => null
+			'meeting_title_previous' => 'Testing Singleton Event',
 		];
 		// generate actual output
 		$actual = $this->service->buildBodyData($vCalendarNew->VEVENT[0], $vCalendarOld->VEVENT[0]);
@@ -410,20 +419,38 @@ class IMipServiceTest extends TestCase {
 
 		$expected = [
 			'meeting_when' => $this->service->generateWhenString($eventReaderNew),
-			'meeting_when_html' => null,
 			'meeting_description' => $newDescription,
 			'meeting_title' => $newTitle,
 			'meeting_location' => $newLocation,
 			'meeting_url' => $newUrl,
-			'meeting_url_html' => null,
-			'meeting_title_html' => sprintf('<span style="text-decoration: line-through">%s</span><br />%s', htmlspecialchars($oldTitle), htmlspecialchars($newTitle)),
-			'meeting_description_html' => sprintf('<span style="text-decoration: line-through">%s</span><br />%s', htmlspecialchars($oldDescription), htmlspecialchars($newDescription)),
-			'meeting_location_html' => sprintf('<span style="text-decoration: line-through">%s</span><br />%s', htmlspecialchars($oldLocation), htmlspecialchars($newLocation)),
+			'meeting_title_previous' => $oldTitle,
+			'meeting_description_previous' => $oldDescription,
+			'meeting_location_previous' => $oldLocation,
+			'meeting_url_previous' => $oldUrl,
 		];
 
 		$actual = $this->service->buildBodyData($vCalendarNew->VEVENT[0], $vCalendarOld->VEVENT[0]);
 
 		$this->assertEquals($expected, $actual);
+	}
+
+	public function testBuildBodyDataUpdatedWhen(): void {
+		$this->l10n->method('l')
+			->willReturnCallback(static fn (string $type, \DateTime $date): string => $date->format($type === 'time' ? 'H:i' : 'm-d'));
+		$this->l10n->method('n')
+			->willReturnCallback(static fn (string $singular, string $plural, int $count, array $parameters = []): string => implode(' ', $parameters));
+		$this->timeFactory->method('getDateTime')->willReturn(new \DateTime('20240601T000000'));
+
+		$vCalendarNew = clone $this->vCalendar1a;
+		$vCalendarOld = clone $this->vCalendar1a;
+		$vCalendarOld->VEVENT[0]->DTSTART->setValue('20240702T080000');
+		$vCalendarOld->VEVENT[0]->DTEND->setValue('20240702T090000');
+
+		$actual = $this->service->buildBodyData($vCalendarNew->VEVENT[0], $vCalendarOld->VEVENT[0]);
+
+		$this->assertSame('07-01 08:00 09:00 (America/Toronto)', $actual['meeting_when']);
+		$this->assertSame('07-02 08:00 09:00 (America/Toronto)', $actual['meeting_when_previous']);
+		$this->assertArrayNotHasKey('meeting_title_previous', $actual);
 	}
 
 	public function testBuildReplyBodyDataEscapesStrings(): void {
@@ -474,9 +501,7 @@ class IMipServiceTest extends TestCase {
 			'meeting_description' => $testDescription,
 			'meeting_title' => $testTitle,
 			'meeting_location' => $testLocation,
-			'meeting_location_html' => null,
 			'meeting_url' => $testUrl,
-			'meeting_url_html' => null,
 		];
 
 		$actual = $this->service->buildReplyBodyData($vCalendar->VEVENT[0]);
@@ -532,15 +557,10 @@ class IMipServiceTest extends TestCase {
 
 		$expected = [
 			'meeting_when' => $expectedWhenString,
-			'meeting_when_html' => sprintf('<span style="text-decoration: line-through">%s</span><br />', htmlspecialchars($expectedWhenString)),
 			'meeting_description' => $testDescription,
 			'meeting_title' => $testTitle,
 			'meeting_location' => $testLocation,
 			'meeting_url' => $testUrl,
-			'meeting_url_html' => null,
-			'meeting_title_html' => sprintf('<span style="text-decoration: line-through">%s</span><br />', htmlspecialchars($testTitle)),
-			'meeting_description_html' => sprintf('<span style="text-decoration: line-through">%s</span><br />', htmlspecialchars($testDescription)),
-			'meeting_location_html' => sprintf('<span style="text-decoration: line-through">%s</span><br />', htmlspecialchars($testLocation)),
 		];
 
 		$actual = $this->service->buildCancelledBodyData($vCalendar->VEVENT[0]);
@@ -2489,87 +2509,634 @@ class IMipServiceTest extends TestCase {
 		);
 	}
 
-	/**
-	 * Test that HTML properties are preferred over non-HTML ones
-	 * and that these will be passed through as is.
-	 */
-	public function testAddBulletListMaintainsHtmlProperties(): void {
-		$template = $this->createMock(IEMailTemplate::class);
+	private function createDetailsEvent(): \Sabre\VObject\Component\VEvent {
 		$vCalendar = new VCalendar();
 		$vEvent = $vCalendar->add('VEVENT', []);
-		$vEvent->add('SUMMARY', 'Test Event');
 		$vEvent->add('UID', 'test-uid');
+		$vEvent->add('DTSTART', '20240701T080000', ['TZID' => 'America/Toronto']);
+		$vEvent->add('SUMMARY', 'Test Event');
+		return $vEvent;
+	}
 
-		$data = [
-			'meeting_title' => 'Title',
-			'meeting_title_html' => '<strong>Title</strong>',
-			'meeting_when' => 'Monday & Tuesday',
-			'meeting_when_html' => '<em>Monday & Tuesday</em>',
-			'meeting_location' => 'Room A',
-			'meeting_location_html' => '<span>Room <b>A</b></span>',
-			'meeting_url' => 'https://example.com',
-			'meeting_url_html' => '<a href="https://example.com">https://example.com</a>',
-			'meeting_description' => 'Description',
-			'meeting_description_html' => '<p>Description</p>',
-			'meeting_occurring' => 'Every Monday',
-			'meeting_occurring_html' => '<em>Every Monday</em>',
-		];
-
-		$actualHtmlValues = [];
-		$template
-			->method('addBodyListItem')
-			->willReturnCallback(function (string $html) use (&$actualHtmlValues): void {
-				$actualHtmlValues[] = $html;
-			});
-
-		$this->appConfig->method('getValueBool')->willReturn(false);
-		$this->service->addBulletList($template, $vEvent, $data);
-
-		$this->assertCount(6, $actualHtmlValues);
-		$this->assertSame($data['meeting_title_html'], $actualHtmlValues[0]);
-		$this->assertSame($data['meeting_when_html'], $actualHtmlValues[1]);
-		$this->assertSame($data['meeting_location_html'], $actualHtmlValues[2]);
-		$this->assertSame($data['meeting_url_html'], $actualHtmlValues[3]);
-		$this->assertSame($data['meeting_occurring_html'], $actualHtmlValues[4]);
-		$this->assertSame($data['meeting_description_html'], $actualHtmlValues[5]);
+	private function mockDetailsL10n(): void {
+		$this->l10n->method('t')->willReturnCallback(
+			static fn (string $text, array $parameters = []): string => vsprintf($text, $parameters)
+		);
+		$this->l10n->method('n')->willReturnCallback(
+			static fn (string $singular, string $plural, int $count): string => str_replace('%n', (string)$count, $count === 1 ? $singular : $plural)
+		);
+		$this->l10n->method('l')->willReturnCallback(
+			static fn (string $type, \DateTimeInterface $date, array $options): string => match ($options['width']) {
+				'full' => $date->format('l, F j, Y'),
+				'~MMM' => $date->format('M'),
+				'~d' => $date->format('j'),
+			}
+		);
 	}
 
 	/**
-	 * Test that non-HTML properties are used when no HTML properties
-	 * being provided and that those are escaped through `htmlspecialchars()`.
+	 * @return list<array{0: string, 1: list<array{type: string, text: string, url: string}>}>
 	 */
-	public function testAddBulletListEscapesNonHtmlProperties(): void {
+	private static function rowsOf(EMailDetails $details): array {
+		return array_map(
+			static fn (EMailDetailsRow $row): array => [$row->getLabel(), $row->getParts()],
+			$details->getRows(),
+		);
+	}
+
+	public function testAddEventDetailsPutsDescriptionAfterCard(): void {
+		$this->mockDetailsL10n();
+		$this->appConfig->method('getValueBool')->willReturn(false);
 		$template = $this->createMock(IEMailTemplate::class);
-		$vCalendar = new VCalendar();
-		$vEvent = $vCalendar->add('VEVENT', []);
-		$vEvent->add('SUMMARY', 'Test Event');
-		$vEvent->add('UID', 'test-uid');
+		$order = [];
+		$template->method('addBodyNote')->willReturnCallback(function (string $text, string $label) use (&$order): void {
+			$order[] = 'note:' . $label;
+		});
+		$template->method('addBodyDetails')->willReturnCallback(function () use (&$order): void {
+			$order[] = 'details';
+		});
+
+		$this->service->addEventDetails($template, $this->createDetailsEvent(), [
+			'meeting_title' => 'Title',
+			'meeting_when' => 'Monday',
+			'meeting_location' => '',
+			'meeting_url' => '',
+			'meeting_description' => 'New description',
+			'meeting_description_previous' => 'Old description',
+			'meeting_occurring' => '',
+		]);
+
+		$this->assertSame(['details', 'note:Description', 'note:Previous description'], $order);
+	}
+
+	public function testAddEventDetails(): void {
+		$this->mockDetailsL10n();
+		$this->appConfig->method('getValueBool')->willReturn(false);
+		$template = $this->createMock(IEMailTemplate::class);
 
 		$data = [
-			'meeting_title' => '<script>alert("xss")</script>',
-			'meeting_when' => '<em>Monday & Tuesday</em>',
-			'meeting_location' => '<div onclick="hack()">Room "A" & B</div>',
-			'meeting_url' => 'https://example.com/?a=1&b=<script>',
-			'meeting_description' => '<p>Description with "quotes" & ampersands</p>',
-			'meeting_occurring' => '<b>Every Monday & Wednesday</b>',
+			'meeting_title' => '<b>Title</b>',
+			'meeting_when' => 'Monday & Tuesday',
+			'meeting_location' => 'Room "A"',
+			'meeting_url' => 'https://example.com/?a=1&b=2',
+			'meeting_description' => "Line 1\nLine 2",
+			'meeting_occurring' => 'Every Monday',
 		];
 
-		$actualHtmlValues = [];
-		$template
-			->method('addBodyListItem')
-			->willReturnCallback(function (string $html) use (&$actualHtmlValues): void {
-				$actualHtmlValues[] = $html;
+		$template->expects(self::once())
+			->method('addBodyDetails')
+			->with($this->callback(function (EMailDetails $details) use ($data): bool {
+				self::assertSame($data['meeting_title'], $details->getTitle());
+				self::assertSame('Monday, July 1, 2024', $details->getSubtitle());
+				self::assertSame(['month' => 'Jul', 'day' => '1'], $details->getDateBadge());
+				self::assertSame([
+					['When', [['type' => 'text', 'text' => $data['meeting_when'], 'url' => '']]],
+					['Occurring', [['type' => 'text', 'text' => $data['meeting_occurring'], 'url' => '']]],
+					['Where', [['type' => 'text', 'text' => $data['meeting_location'], 'url' => '']]],
+					['Link', [['type' => 'link', 'text' => $data['meeting_url'], 'url' => $data['meeting_url']]]],
+				], self::rowsOf($details));
+				return true;
+			}));
+		$template->expects(self::once())
+			->method('addBodyNote')
+			->with($data['meeting_description'], 'Description');
+
+		$this->service->addEventDetails($template, $this->createDetailsEvent(), $data);
+	}
+
+	public function testAddEventDetailsShowsPreviousValues(): void {
+		$this->mockDetailsL10n();
+		$this->appConfig->method('getValueBool')->willReturn(false);
+		$template = $this->createMock(IEMailTemplate::class);
+
+		$data = [
+			'meeting_title' => 'New title',
+			'meeting_title_previous' => 'Old title',
+			'meeting_when' => 'Tomorrow',
+			'meeting_when_previous' => 'Today',
+			'meeting_location' => 'https://example.com/new',
+			'meeting_location_previous' => 'https://example.com/old',
+			'meeting_url' => '',
+			'meeting_url_previous' => 'https://example.com/removed',
+			'meeting_description' => 'New description',
+			'meeting_description_previous' => 'Old description',
+		];
+
+		$template->expects(self::once())
+			->method('addBodyDetails')
+			->with($this->callback(function (EMailDetails $details): bool {
+				self::assertSame('New title', $details->getTitle());
+				self::assertSame([
+					['Title', [
+						['type' => 'text', 'text' => 'New title', 'url' => ''],
+						['type' => 'muted', 'text' => 'Previously: Old title', 'url' => ''],
+					]],
+					['When', [
+						['type' => 'text', 'text' => 'Tomorrow', 'url' => ''],
+						['type' => 'muted', 'text' => 'Previously: Today', 'url' => ''],
+					]],
+					['Where', [
+						['type' => 'link', 'text' => 'https://example.com/new', 'url' => 'https://example.com/new'],
+						['type' => 'muted', 'text' => 'Previously: https://example.com/old', 'url' => ''],
+					]],
+					['Calendar', [['type' => 'text', 'text' => 'Personal', 'url' => '']]],
+				], self::rowsOf($details));
+				return true;
+			}));
+		$calls = [
+			['New description', 'Description'],
+			['Old description', 'Previous description'],
+		];
+		$template->expects(self::exactly(2))
+			->method('addBodyNote')
+			->willReturnCallback(function (string $text, string $label) use (&$calls): void {
+				self::assertSame(array_shift($calls), [$text, $label]);
 			});
 
-		$this->appConfig->method('getValueBool')->willReturn(false);
-		$this->service->addBulletList($template, $vEvent, $data);
+		$this->service->addEventDetails($template, $this->createDetailsEvent(), $data, 'Personal');
+	}
 
-		$this->assertCount(6, $actualHtmlValues);
-		$this->assertSame(htmlspecialchars($data['meeting_title']), $actualHtmlValues[0]);
-		$this->assertSame(htmlspecialchars($data['meeting_when']), $actualHtmlValues[1]);
-		$this->assertSame(htmlspecialchars($data['meeting_location']), $actualHtmlValues[2]);
-		$this->assertSame(htmlspecialchars($data['meeting_url']), $actualHtmlValues[3]);
-		$this->assertSame(htmlspecialchars($data['meeting_occurring']), $actualHtmlValues[4]);
-		$this->assertSame(htmlspecialchars($data['meeting_description']), $actualHtmlValues[5]);
+	public function testAddEventDetailsWithoutOptionalValues(): void {
+		$this->mockDetailsL10n();
+		$this->appConfig->method('getValueBool')->willReturn(false);
+		$template = $this->createMock(IEMailTemplate::class);
+
+		$template->expects(self::once())
+			->method('addBodyDetails')
+			->with($this->callback(function (EMailDetails $details): bool {
+				self::assertSame('Untitled event', $details->getTitle());
+				self::assertSame(['When'], array_column(self::rowsOf($details), 0));
+				return true;
+			}));
+		$template->expects(self::never())
+			->method('addBodyNote');
+
+		$this->service->addEventDetails($template, $this->createDetailsEvent(), [
+			'meeting_title' => '',
+			'meeting_when' => 'Today',
+			'meeting_location' => '',
+			'meeting_url' => '',
+			'meeting_description' => '',
+		]);
+	}
+
+	public function testAddEventDetailsListsAttendees(): void {
+		$this->mockDetailsL10n();
+		$this->appConfig->method('getValueBool')
+			->with('dav', 'invitation_list_attendees')
+			->willReturn(true);
+		$template = $this->createMock(IEMailTemplate::class);
+
+		$vEvent = $this->createDetailsEvent();
+		$vEvent->add('ORGANIZER', 'mailto:organizer@example.com', ['CN' => 'Organizer', 'PARTSTAT' => 'ACCEPTED']);
+		$vEvent->add('ATTENDEE', 'mailto:a1@example.com', ['CN' => 'Attendee 1', 'PARTSTAT' => 'ACCEPTED']);
+		for ($i = 2; $i <= 7; $i++) {
+			$vEvent->add('ATTENDEE', 'mailto:a' . $i . '@example.com');
+		}
+
+		$template->expects(self::once())
+			->method('addBodyDetails')
+			->with($this->callback(function (EMailDetails $details): bool {
+				$rows = self::rowsOf($details);
+				self::assertSame(['Organizer', [
+					['type' => 'link', 'text' => 'Organizer ✔︎', 'url' => 'mailto:organizer@example.com'],
+				]], $rows[1]);
+				self::assertSame(['Attendees', [
+					['type' => 'link', 'text' => 'Attendee 1 ✔︎', 'url' => 'mailto:a1@example.com'],
+					['type' => 'link', 'text' => 'a2@example.com', 'url' => 'mailto:a2@example.com'],
+					['type' => 'link', 'text' => 'a3@example.com', 'url' => 'mailto:a3@example.com'],
+					['type' => 'link', 'text' => 'a4@example.com', 'url' => 'mailto:a4@example.com'],
+					['type' => 'link', 'text' => 'a5@example.com', 'url' => 'mailto:a5@example.com'],
+					['type' => 'muted', 'text' => 'and 2 others', 'url' => ''],
+				]], $rows[2]);
+				return true;
+			}));
+
+		$this->service->addEventDetails($template, $vEvent, [
+			'meeting_title' => 'Test Event',
+			'meeting_when' => 'Today',
+			'meeting_location' => '',
+			'meeting_url' => '',
+			'meeting_description' => '',
+		]);
+	}
+
+	public function testAddResponseButtons(): void {
+		$this->mockDetailsL10n();
+		$this->urlGenerator->method('linkToRouteAbsolute')
+			->willReturnCallback(static fn (string $route, array $parameters): string => $route . '/' . $parameters['token']);
+		$template = $this->createMock(IEMailTemplate::class);
+
+		$template->expects(self::once())
+			->method('addBodyButtons')
+			->with([
+				['text' => 'Accept', 'url' => 'dav.invitation_response.accept/token'],
+				['text' => 'Decline', 'url' => 'dav.invitation_response.decline/token'],
+				['text' => 'More options …', 'url' => 'dav.invitation_response.options/token'],
+			], 'Will you attend?');
+
+		$this->service->addResponseButtons($template, 'token');
+	}
+
+	/**
+	 * instanceKey() is what IMipPlugin::schedule() uses to pair a new
+	 * instance with its old counterpart - two unrelated events that happen
+	 * to share a RECURRENCE-ID (or lack one) must never produce the same
+	 * key just because their UID differs.
+	 */
+	public function testInstanceKeyNeverMatchesAcrossDifferentUids(): void {
+		$vCalendarOld = new VCalendar();
+		$vEventOld = $vCalendarOld->add('VEVENT', ['UID' => 'uid-old']);
+
+		$vCalendarNew = new VCalendar();
+		$vEventNew = $vCalendarNew->add('VEVENT', ['UID' => 'uid-new']);
+
+		$this->assertNotSame($this->service->instanceKey($vEventOld), $this->service->instanceKey($vEventNew));
+	}
+
+	/**
+	 * A recurring event's master and one of its overrides share a UID but
+	 * differ by RECURRENCE-ID - schedule()'s pairing relies on instanceKey()
+	 * telling them apart, and on it matching the same instance's old and
+	 * new version to each other.
+	 */
+	public function testInstanceKeyDistinguishesMasterFromOverrideButMatchesAcrossVersions(): void {
+		$recurrenceId = new \DateTime('2016-01-02 00:00:00');
+
+		$vCalendarOld = new VCalendar();
+		$oldMaster = $vCalendarOld->add('VEVENT', ['UID' => 'uid-1234']);
+		$oldOverride = $vCalendarOld->add('VEVENT', ['UID' => 'uid-1234', 'RECURRENCE-ID' => $recurrenceId]);
+
+		$vCalendarNew = new VCalendar();
+		$newMaster = $vCalendarNew->add('VEVENT', ['UID' => 'uid-1234', 'SEQUENCE' => 3]);
+		$newOverride = $vCalendarNew->add('VEVENT', ['UID' => 'uid-1234', 'RECURRENCE-ID' => $recurrenceId, 'SEQUENCE' => 2]);
+
+		$this->assertNotSame($this->service->instanceKey($oldMaster), $this->service->instanceKey($oldOverride));
+		$this->assertSame($this->service->instanceKey($oldMaster), $this->service->instanceKey($newMaster));
+		$this->assertSame($this->service->instanceKey($oldOverride), $this->service->instanceKey($newOverride));
+	}
+
+	// First test to certify fix for issue nextcloud/server#41084
+	public function testDiffInstanceSequenceNumberIncrementDetectedForFirstModificationToEventWithoutZeroInit(): void {
+		$vEventOld = (new VCalendar())->add('VEVENT', [
+			'UID' => 'uid-1234',
+			// 'SEQUENCE' => 0,			// sequence number may not be set to zero during event creation and instead fully omitted
+			'SUMMARY' => 'Fellowship meeting',
+		]);
+
+		$vEventNew = (new VCalendar())->add('VEVENT', [
+			'UID' => 'uid-1234',
+			'SEQUENCE' => 1,
+			'SUMMARY' => 'Fellowship meeting',
+		]);
+
+		$this->assertContains('SEQUENCE', $this->service->diffInstance($vEventNew, $vEventOld));
+	}
+
+	// Second test to certify fix for issue nextcloud/server#41084
+	public function testDiffInstanceSequenceNumberIncrementDetectedForFirstModificationToEventWithZeroInit(): void {
+		$vEventOld = (new VCalendar())->add('VEVENT', [
+			'UID' => 'uid-1234',
+			'SEQUENCE' => 0,
+			'SUMMARY' => 'Fellowship meeting',
+		]);
+
+		$vEventNew = (new VCalendar())->add('VEVENT', [
+			'UID' => 'uid-1234',
+			'SEQUENCE' => 1,
+			'SUMMARY' => 'Fellowship meeting',
+		]);
+
+		$this->assertContains('SEQUENCE', $this->service->diffInstance($vEventNew, $vEventOld));
+	}
+
+	/**
+	 * RDATE/EXDATE decide which occurrences of a recurring master exist, so
+	 * adding an extra occurrence or excluding one must register as a change
+	 * even when RRULE/SEQUENCE/LAST-MODIFIED are untouched - matching iTip's
+	 * own significantChangeProperties list.
+	 */
+	public function testDiffInstanceDetectsRdateAndExdateChanges(): void {
+		$vEventOld = (new VCalendar())->add('VEVENT', [
+			'UID' => 'uid-1234',
+			'RRULE' => 'FREQ=DAILY;INTERVAL=1;UNTIL=20160201T000000Z',
+			'EXDATE' => new \DateTime('2016-01-05 00:00:00'),
+		]);
+
+		$vEventNewRdate = (new VCalendar())->add('VEVENT', [
+			'UID' => 'uid-1234',
+			'RRULE' => 'FREQ=DAILY;INTERVAL=1;UNTIL=20160201T000000Z',
+			'EXDATE' => new \DateTime('2016-01-05 00:00:00'),
+			'RDATE' => new \DateTime('2016-03-01 00:00:00'),
+		]);
+		$this->assertContains('RDATE', $this->service->diffInstance($vEventNewRdate, $vEventOld));
+
+		$vEventNewExdate = (new VCalendar())->add('VEVENT', [
+			'UID' => 'uid-1234',
+			'RRULE' => 'FREQ=DAILY;INTERVAL=1;UNTIL=20160201T000000Z',
+			'EXDATE' => new \DateTime('2016-01-06 00:00:00'),
+		]);
+		$this->assertContains('EXDATE', $this->service->diffInstance($vEventNewExdate, $vEventOld));
+	}
+
+	/**
+	 * eventInstances() is what IMipPlugin::schedule() relies on to extract
+	 * the VEVENT(s) from an iTip message and from the stored old calendar:
+	 * it must return only the VEVENT components, in document order,
+	 * ignoring sibling components like VTIMEZONE.
+	 */
+	public function testEventInstancesReturnsOnlyVeventComponentsInOrder(): void {
+		$vCalendar = new VCalendar();
+		$vCalendar->add('VTIMEZONE', ['TZID' => 'America/Toronto']);
+		$vEvent1 = $vCalendar->add('VEVENT', ['UID' => 'uid-1234']);
+		$vEvent2 = $vCalendar->add('VEVENT', [
+			'UID' => 'uid-1234',
+			'RECURRENCE-ID' => new \DateTime('2016-01-02 00:00:00'),
+		]);
+
+		$this->assertSame([$vEvent1, $vEvent2], $this->service->eventInstances($vCalendar));
+	}
+
+	private function stubNow(): void {
+		$this->timeFactory->method('getDateTime')->willReturnCallback(
+			function ($v1, $v2) {
+				return match (true) {
+					$v1 === 'now' && $v2 === null => new \DateTime('2016-01-01 00:00:00'),
+				};
+			}
+		);
+	}
+
+	private function mockInvitationTokenStorage(): void {
+		$this->random->method('generate')->willReturn('sometoken');
+		$queryBuilder = $this->createMock(IQueryBuilder::class);
+		$queryBuilder->method('insert')->willReturnSelf();
+		$queryBuilder->method('values')->willReturnSelf();
+		$queryBuilder->method('createNamedParameter')->willReturnArgument(0);
+		$queryBuilder->method('executeStatement')->willReturn(1);
+		$this->db->method('getQueryBuilder')->willReturn($queryBuilder);
+	}
+
+	/**
+	 * Recreates the eligibility/config gate that used to be asserted at the
+	 * IMipPlugin level (schedule() no longer sees it at all - it's fully
+	 * internal to buildRequestEmail() now).
+	 */
+	public function testBuildRequestEmailAddsResponseButtonsWhenEligibleAndAllowed(): void {
+		$this->stubNow();
+		$vCalendar = new VCalendar();
+		$vEvent = $vCalendar->add('VEVENT', [
+			'UID' => 'uid-1234',
+			'SUMMARY' => 'Fellowship meeting',
+			'DTSTART' => new \DateTime('2016-01-01 00:00:00'),
+		]);
+		$attendee = $vEvent->add('ATTENDEE', 'mailto:frodo@hobb.it', ['RSVP' => 'TRUE']);
+
+		$template = $this->createMock(IEMailTemplate::class);
+		$this->mailer->method('createEMailTemplate')->willReturn($template);
+		$this->appConfig->method('getValueString')
+			->with('dav', 'invitation_link_recipients', 'yes')
+			->willReturn('yes');
+		$this->mockInvitationTokenStorage();
+
+		$iTipMessage = new Message();
+		$iTipMessage->recipient = 'mailto:frodo@hobb.it';
+		$iTipMessage->sender = 'mailto:gandalf@wiz.ard';
+		$iTipMessage->sequence = 1;
+
+		$this->l10n->method('getLanguageCode')->willReturn('ar');
+		$template->expects(self::once())->method('setLanguage')->with('ar');
+		$template->expects(self::once())->method('addBodySender')->with('Mr. Wizard', 'gandalf@wiz.ard');
+		$template->expects(self::once())->method('addBodyButtons');
+		$template->expects(self::once())->method('addFooter');
+
+		$result = $this->service->buildRequestEmail(
+			$iTipMessage,
+			$vEvent,
+			null,
+			$attendee,
+			'frodo@hobb.it',
+			null,
+			'gandalf@wiz.ard',
+			'Mr. Wizard',
+			1735689600,
+		);
+
+		$this->assertSame($template, $result);
+	}
+
+	public function testBuildRequestEmailOmitsResponseButtonsWhenLinkRecipientsDisallow(): void {
+		$this->stubNow();
+		$vCalendar = new VCalendar();
+		$vEvent = $vCalendar->add('VEVENT', [
+			'UID' => 'uid-1234',
+			'SUMMARY' => 'Fellowship meeting',
+			'DTSTART' => new \DateTime('2016-01-01 00:00:00'),
+		]);
+		$attendee = $vEvent->add('ATTENDEE', 'mailto:frodo@hobb.it', ['RSVP' => 'TRUE']);
+
+		$template = $this->createMock(IEMailTemplate::class);
+		$this->mailer->method('createEMailTemplate')->willReturn($template);
+		$this->appConfig->method('getValueString')
+			->with('dav', 'invitation_link_recipients', 'yes')
+			->willReturn('no');
+
+		$iTipMessage = new Message();
+		$iTipMessage->recipient = 'mailto:frodo@hobb.it';
+		$iTipMessage->sender = 'mailto:gandalf@wiz.ard';
+		$iTipMessage->sequence = 1;
+
+		$template->expects(self::never())->method('addBodyButtons');
+
+		$this->service->buildRequestEmail(
+			$iTipMessage,
+			$vEvent,
+			null,
+			$attendee,
+			'frodo@hobb.it',
+			null,
+			'gandalf@wiz.ard',
+			'Mr. Wizard',
+			1735689600,
+		);
+	}
+
+	public function testBuildRequestEmailOmitsResponseButtonsWhenAttendeeNotEligible(): void {
+		$this->stubNow();
+		$vCalendar = new VCalendar();
+		$vEvent = $vCalendar->add('VEVENT', [
+			'UID' => 'uid-1234',
+			'SUMMARY' => 'Fellowship meeting',
+			'DTSTART' => new \DateTime('2016-01-01 00:00:00'),
+		]);
+		$attendee = $vEvent->add('ATTENDEE', 'mailto:frodo@hobb.it', ['RSVP' => 'FALSE', 'ROLE' => 'NON-PARTICIPANT']);
+
+		$template = $this->createMock(IEMailTemplate::class);
+		$this->mailer->method('createEMailTemplate')->willReturn($template);
+
+		$iTipMessage = new Message();
+		$iTipMessage->recipient = 'mailto:frodo@hobb.it';
+		$iTipMessage->sender = 'mailto:gandalf@wiz.ard';
+		$iTipMessage->sequence = 1;
+
+		// eligibility is checked before the link-recipients config at all
+		$this->appConfig->expects(self::never())->method('getValueString');
+		$template->expects(self::never())->method('addBodyButtons');
+
+		$this->service->buildRequestEmail(
+			$iTipMessage,
+			$vEvent,
+			null,
+			$attendee,
+			'frodo@hobb.it',
+			null,
+			'gandalf@wiz.ard',
+			'Mr. Wizard',
+			1735689600,
+		);
+	}
+
+	/**
+	 * REPLY never offers Accept/Decline buttons (those belong on the
+	 * REQUEST the reply is answering, not on the reply notification the
+	 * organizer receives).
+	 */
+	public function testBuildReplyEmailNeverAddsResponseButtons(): void {
+		$this->stubNow();
+		$vCalendar = new VCalendar();
+		$vEvent = $vCalendar->add('VEVENT', [
+			'UID' => 'uid-1234',
+			'SUMMARY' => 'Fellowship meeting',
+			'DTSTART' => new \DateTime('2016-01-01 00:00:00'),
+		]);
+		$vEvent->add('ATTENDEE', 'mailto:frodo@hobb.it', ['PARTSTAT' => 'ACCEPTED']);
+
+		$template = $this->createMock(IEMailTemplate::class);
+		$this->mailer->method('createEMailTemplate')->willReturn($template);
+
+		$iTipMessage = new Message();
+		$iTipMessage->method = 'REPLY';
+		$iTipMessage->message = $vCalendar;
+		$iTipMessage->sender = 'mailto:frodo@hobb.it';
+
+		$template->expects(self::once())->method('addBodySender')->with('frodo@hobb.it', '');
+		$template->expects(self::never())->method('addBodyButtons');
+		$template->expects(self::once())->method('addFooter');
+
+		$result = $this->service->buildReplyEmail(
+			$iTipMessage,
+			$vEvent,
+			'gandalf@wiz.ard',
+			'Mr. Wizard',
+			'frodo@hobb.it',
+			null,
+		);
+
+		$this->assertSame($template, $result);
+	}
+
+	public function testBuildCancellationEmailNeverAddsResponseButtons(): void {
+		$this->stubNow();
+		$vCalendar = new VCalendar();
+		$vEvent = $vCalendar->add('VEVENT', [
+			'UID' => 'uid-1234',
+			'SUMMARY' => 'Fellowship meeting',
+			'DTSTART' => new \DateTime('2016-01-01 00:00:00'),
+		]);
+
+		$template = $this->createMock(IEMailTemplate::class);
+		$this->mailer->method('createEMailTemplate')->willReturn($template);
+
+		$template->expects(self::never())->method('addBodyButtons');
+		$template->expects(self::once())->method('addFooter');
+
+		$result = $this->service->buildCancellationEmail(
+			$vEvent,
+			'frodo@hobb.it',
+			null,
+			'gandalf@wiz.ard',
+			'Mr. Wizard',
+		);
+
+		$this->assertSame($template, $result);
+	}
+
+	public static function deleteInvitationTokensProvider(): array {
+		return [
+			'series cancelled' => [false, ['other-attendee', 'other-organizer', 'other-uid']],
+			'occurrence cancelled' => [true, ['series', 'other-occurrence', 'other-attendee', 'other-organizer', 'other-uid']],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'deleteInvitationTokensProvider')]
+	public function testDeleteInvitationTokens(bool $occurrenceOnly, array $expectedRemaining): void {
+		$db = Server::get(IDBConnection::class);
+		$l10nFactory = $this->createMock(IFactory::class);
+		$l10nFactory->method('get')->willReturn($this->l10n);
+		$service = new IMipService(
+			$this->urlGenerator,
+			$db,
+			$this->random,
+			$l10nFactory,
+			$this->timeFactory,
+			$this->userManager,
+			$this->userConfig,
+			$this->appConfig,
+			$this->mailer,
+		);
+		$uid = 'imip-service-test-' . $this->getUniqueID();
+		$organizer = 'mailto:organizer@testing.com';
+		$attendee = 'mailto:attendee1@testing.com';
+
+		$vCalendar = new VCalendar();
+		$series = $vCalendar->add('VEVENT', ['UID' => $uid, 'DTSTART' => '20240701T080000Z', 'RRULE' => 'FREQ=DAILY']);
+		$occurrence = $vCalendar->add('VEVENT', ['UID' => $uid, 'DTSTART' => '20240702T090000Z', 'RECURRENCE-ID' => '20240702T080000Z']);
+		$otherOccurrence = $vCalendar->add('VEVENT', ['UID' => $uid, 'DTSTART' => '20240703T090000Z', 'RECURRENCE-ID' => '20240703T080000Z']);
+		$otherEvent = (new VCalendar())->add('VEVENT', ['UID' => $uid . '-other', 'DTSTART' => '20240701T080000Z']);
+
+		$tokens = ['series', 'occurrence', 'other-occurrence', 'other-attendee', 'other-organizer', 'other-uid'];
+		$this->random->method('generate')->willReturnOnConsecutiveCalls(...array_map(fn (string $token) => $uid . $token, $tokens));
+		$invitations = [
+			[$organizer, $attendee, $series],
+			[$organizer, $attendee, $occurrence],
+			[$organizer, $attendee, $otherOccurrence],
+			[$organizer, 'mailto:attendee2@testing.com', $series],
+			['mailto:organizer2@testing.com', $attendee, $series],
+			[$organizer, $attendee, $otherEvent],
+		];
+		foreach ($invitations as [$sender, $recipient, $vEvent]) {
+			$message = new Message();
+			$message->sender = $sender;
+			$message->recipient = $recipient;
+			$message->sequence = 1;
+			$service->createInvitationToken($message, $vEvent, 2000000000);
+		}
+
+		$cancel = new Message();
+		$cancel->method = 'CANCEL';
+		$cancel->uid = $uid;
+		$cancel->sender = $organizer;
+		$cancel->recipient = $attendee;
+		$cancel->message = new VCalendar();
+		if (!$occurrenceOnly) {
+			$cancel->message->add(clone $series);
+		}
+		$cancel->message->add(clone $occurrence);
+		$service->deleteInvitationTokens($cancel);
+
+		$query = $db->getQueryBuilder();
+		$query->select('token')
+			->from('calendar_invitations')
+			->where($query->expr()->like('token', $query->createNamedParameter($db->escapeLikeParameter($uid) . '%')));
+		$remaining = array_map(fn (string $token) => substr($token, strlen($uid)), $query->executeQuery()->fetchFirstColumn());
+
+		$query = $db->getQueryBuilder();
+		$query->delete('calendar_invitations')
+			->where($query->expr()->like('token', $query->createNamedParameter($db->escapeLikeParameter($uid) . '%')))
+			->executeStatement();
+
+		sort($remaining);
+		sort($expectedRemaining);
+		$this->assertSame($expectedRemaining, $remaining);
 	}
 }

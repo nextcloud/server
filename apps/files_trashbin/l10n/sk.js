@@ -9,7 +9,7 @@ OC.L10N.register(
     "Restore" : "Obnoviť",
     "Not enough free space to restore the file/folder" : "Nedostatok voľného miesta na obnovenie súboru/zložky",
     "Empty deleted files" : "Vyprázdniť odstránené súbory",
-    "Confirm permanent deletion" : "Potvrdiť premanentné zmazanie",
+    "Confirm permanent deletion" : "Potvrdiť permanentné zmazanie",
     "Are you sure you want to permanently delete all files and folders in the trash? This cannot be undone." : "Naozaj chcete natrvalo odstrániť všetky súbory a priečinky v koši? Toto sa nedá vrátiť späť.",
     "Cancel" : "Zrušiť",
     "Original location" : "Pôvodné umiestnenie",
@@ -22,7 +22,7 @@ OC.L10N.register(
     "You" : "Vy",
     "List of files that have been deleted." : "Zoznam súborov, ktoré boli vymazané.",
     "No deleted files" : "Žiadne zmazané súbory",
-    "Files and folders you have deleted will show up here" : "Súbory a adresáre, ktoré ste vymazali, sa zobrazia tu",
+    "Files and folders you have deleted will show up here" : "Súbory a priečinky, ktoré ste vymazali, sa zobrazia tu",
     "All files have been permanently deleted" : "Všetky súbory boli trvalo vymazané",
     "Failed to empty deleted files" : "Nepodarilo sa vyprázdniť zmazané súbory"
 },

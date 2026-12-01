@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<files psalm-version="6.16.1@f1f5de594dc76faf8784e02d3dc4716c91c6f6ac">
+<files psalm-version="6.20.4@e53db692e6600cf729c88190b892bcf96e1c550e">
   <file src="apps/admin_audit/lib/AppInfo/Application.php">
     <DeprecatedClass>
       <code><![CDATA[Share::class]]></code>
@@ -7,12 +7,7 @@
       <code><![CDATA[Share::class]]></code>
       <code><![CDATA[Share::class]]></code>
     </DeprecatedClass>
-    <DeprecatedConstant>
-      <code><![CDATA[ManagerEvent::EVENT_CREATE]]></code>
-    </DeprecatedConstant>
     <DeprecatedMethod>
-      <code><![CDATA[Util::connectHook('\OCA\Files_Trashbin\Trashbin', 'post_restore', $trashActions, 'restore')]]></code>
-      <code><![CDATA[Util::connectHook('\OCP\Trashbin', 'preDelete', $trashActions, 'delete')]]></code>
       <code><![CDATA[Util::connectHook('\OCP\Versions', 'delete', $versionsActions, 'delete')]]></code>
       <code><![CDATA[Util::connectHook(Share::class, 'post_set_expiration_date', $shareActions, 'updateExpirationDate')]]></code>
       <code><![CDATA[Util::connectHook(Share::class, 'post_update_password', $shareActions, 'updatePassword')]]></code>
@@ -20,23 +15,8 @@
       <code><![CDATA[Util::connectHook(Share::class, 'share_link_access', $shareActions, 'shareAccessed')]]></code>
     </DeprecatedMethod>
   </file>
-  <file src="apps/admin_audit/lib/AuditLogger.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getAppValue]]></code>
-    </DeprecatedMethod>
-  </file>
-  <file src="apps/admin_audit/lib/BackgroundJobs/Rotate.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getAppValue]]></code>
-    </DeprecatedMethod>
-  </file>
   <file src="apps/cloud_federation_api/lib/Controller/RequestHandlerController.php">
     <DeprecatedMethod>
-      <code><![CDATA[Util::emitHook(
-			'\OCA\Files_Sharing\API\Server2Server',
-			'preLoginNameUsedAsUserName',
-			['uid' => &$uid]
-		)]]></code>
       <code><![CDATA[getFederationIdFromSharedSecret]]></code>
     </DeprecatedMethod>
   </file>
@@ -217,6 +197,20 @@
     <NullableReturnStatement>
       <code><![CDATA[null]]></code>
     </NullableReturnStatement>
+    <UndefinedMagicPropertyFetch>
+      <code><![CDATA[$component->CLASS]]></code>
+      <code><![CDATA[$component->DTEND]]></code>
+      <code><![CDATA[$component->DTEND]]></code>
+      <code><![CDATA[$component->DTSTART]]></code>
+      <code><![CDATA[$component->DUE]]></code>
+      <code><![CDATA[$component->DUE]]></code>
+      <code><![CDATA[$component->DURATION]]></code>
+      <code><![CDATA[$component->DURATION]]></code>
+      <code><![CDATA[$component->RDATE]]></code>
+      <code><![CDATA[$component->RDATE]]></code>
+      <code><![CDATA[$component->RRULE]]></code>
+      <code><![CDATA[$component->UID]]></code>
+    </UndefinedMagicPropertyFetch>
   </file>
   <file src="apps/dav/lib/CalDAV/Calendar.php">
     <DeprecatedMethod>
@@ -224,9 +218,6 @@
     </DeprecatedMethod>
   </file>
   <file src="apps/dav/lib/CalDAV/CalendarHome.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getL10N]]></code>
-    </DeprecatedMethod>
     <InvalidNullableReturnType>
       <code><![CDATA[INode]]></code>
     </InvalidNullableReturnType>
@@ -284,16 +275,6 @@
       <code><![CDATA[fread($this->source, $end - $start)]]></code>
     </FalsableReturnStatement>
   </file>
-  <file src="apps/dav/lib/CalDAV/InvitationResponse/InvitationResponseServer.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getL10N]]></code>
-    </DeprecatedMethod>
-  </file>
-  <file src="apps/dav/lib/CalDAV/Outbox.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getAppValue]]></code>
-    </DeprecatedMethod>
-  </file>
   <file src="apps/dav/lib/CalDAV/Plugin.php">
     <ImplementedReturnTypeMismatch>
       <code><![CDATA[string|null]]></code>
@@ -308,13 +289,6 @@
     <MoreSpecificImplementedParamType>
       <code><![CDATA[$paths]]></code>
     </MoreSpecificImplementedParamType>
-  </file>
-  <file src="apps/dav/lib/CalDAV/Publishing/PublishPlugin.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[getAppValue]]></code>
-    </DeprecatedMethod>
   </file>
   <file src="apps/dav/lib/CalDAV/Reminder/NotificationProvider/AbstractProvider.php">
     <LessSpecificReturnStatement>
@@ -428,10 +402,6 @@
     <RedundantCast>
       <code><![CDATA[(string)$iTipMessage->recipientName]]></code>
     </RedundantCast>
-    <RedundantCondition>
-      <code><![CDATA[!empty($modified['old']) && is_array($modified['old'])]]></code>
-      <code><![CDATA[is_array($modified['old'])]]></code>
-    </RedundantCondition>
   </file>
   <file src="apps/dav/lib/CalDAV/Schedule/IMipService.php">
     <UndefinedMagicPropertyFetch>
@@ -595,19 +565,6 @@
       <code><![CDATA[$vCard->UID]]></code>
     </UndefinedMagicPropertyFetch>
   </file>
-  <file src="apps/dav/lib/CardDAV/SystemAddressbook.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[getAppValue]]></code>
-    </DeprecatedMethod>
-  </file>
   <file src="apps/dav/lib/CardDAV/UserAddressBooks.php">
     <InvalidArgument>
       <code><![CDATA[$this->principalUri]]></code>
@@ -672,6 +629,9 @@
     </UndefinedInterfaceMethod>
   </file>
   <file src="apps/dav/lib/Connector/Sabre/Directory.php">
+    <DeprecatedMethod>
+      <code><![CDATA[\OC_Helper::getStorageInfo($relativePath, $this->info, false)]]></code>
+    </DeprecatedMethod>
     <InternalMethod>
       <code><![CDATA[copy]]></code>
       <code><![CDATA[file_exists]]></code>
@@ -760,11 +720,6 @@
       <code><![CDATA[getPath]]></code>
     </UndefinedInterfaceMethod>
   </file>
-  <file src="apps/dav/lib/Connector/Sabre/MaintenancePlugin.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getL10N]]></code>
-    </DeprecatedMethod>
-  </file>
   <file src="apps/dav/lib/Connector/Sabre/Node.php">
     <InternalMethod>
       <code><![CDATA[changeLock]]></code>
@@ -811,11 +766,6 @@
     </InvalidScalarArgument>
     <NullableReturnStatement>
       <code><![CDATA[$this->getPrincipalPropertiesByPath($path)]]></code>
-      <code><![CDATA[null]]></code>
-      <code><![CDATA[null]]></code>
-      <code><![CDATA[null]]></code>
-      <code><![CDATA[null]]></code>
-      <code><![CDATA[null]]></code>
     </NullableReturnStatement>
     <UndefinedClass>
       <code><![CDATA[Circles]]></code>
@@ -828,9 +778,6 @@
     </InternalMethod>
   </file>
   <file src="apps/dav/lib/Connector/Sabre/ServerFactory.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getUserFolder]]></code>
-    </DeprecatedMethod>
     <InternalMethod>
       <code><![CDATA[getFileInfo]]></code>
       <code><![CDATA[getRoot]]></code>
@@ -897,11 +844,6 @@
       <code><![CDATA[$principal]]></code>
       <code><![CDATA[null]]></code>
     </NullableReturnStatement>
-  </file>
-  <file src="apps/dav/lib/DAV/Sharing/Plugin.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getAppValue]]></code>
-    </DeprecatedMethod>
   </file>
   <file src="apps/dav/lib/DAV/SystemPrincipalBackend.php">
     <InvalidNullableReturnType>
@@ -972,6 +914,8 @@
   <file src="apps/dav/lib/Migration/RegenerateBirthdayCalendars.php">
     <DeprecatedMethod>
       <code><![CDATA[getAppValue]]></code>
+      <code><![CDATA[getAppValue]]></code>
+      <code><![CDATA[setAppValue]]></code>
       <code><![CDATA[setAppValue]]></code>
     </DeprecatedMethod>
   </file>
@@ -991,11 +935,6 @@
       <code><![CDATA[setAppValue]]></code>
       <code><![CDATA[setAppValue]]></code>
       <code><![CDATA[setAppValue]]></code>
-    </DeprecatedMethod>
-  </file>
-  <file src="apps/dav/lib/RootCollection.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getL10N]]></code>
     </DeprecatedMethod>
   </file>
   <file src="apps/dav/lib/Search/ACalendarSearchProvider.php">
@@ -1042,12 +981,6 @@
     <DeprecatedMethod>
       <code><![CDATA[dispatch]]></code>
       <code><![CDATA[dispatch]]></code>
-      <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[getL10N]]></code>
-      <code><![CDATA[getL10N]]></code>
-      <code><![CDATA[getUserFolder]]></code>
-      <code><![CDATA[getUserFolder]]></code>
     </DeprecatedMethod>
   </file>
   <file src="apps/dav/lib/Service/ExampleContactService.php">
@@ -1287,13 +1220,6 @@
     </DeprecatedMethod>
   </file>
   <file src="apps/encryption/lib/Recovery.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[getUserValue]]></code>
-      <code><![CDATA[setAppValue]]></code>
-      <code><![CDATA[setAppValue]]></code>
-      <code><![CDATA[setUserValue]]></code>
-    </DeprecatedMethod>
     <InternalMethod>
       <code><![CDATA[getDirectoryContent]]></code>
       <code><![CDATA[getDirectoryContent]]></code>
@@ -1310,31 +1236,10 @@
     </InternalMethod>
   </file>
   <file src="apps/encryption/lib/Util.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[getUserValue]]></code>
-      <code><![CDATA[setAppValue]]></code>
-      <code><![CDATA[setUserValue]]></code>
-    </DeprecatedMethod>
     <InternalMethod>
       <code><![CDATA[file_exists]]></code>
       <code><![CDATA[getMount]]></code>
     </InternalMethod>
-  </file>
-  <file src="apps/federatedfilesharing/lib/AddressHandler.php">
-    <DeprecatedMethod>
-      <code><![CDATA[Util::emitHook(
-				'\OCA\Files_Sharing\API\Server2Server',
-				'preLoginNameUsedAsUserName',
-				['uid' => &$user1]
-			)]]></code>
-      <code><![CDATA[Util::emitHook(
-				'\OCA\Files_Sharing\API\Server2Server',
-				'preLoginNameUsedAsUserName',
-				['uid' => &$user2]
-			)]]></code>
-    </DeprecatedMethod>
   </file>
   <file src="apps/federatedfilesharing/lib/FederatedShareProvider.php">
     <DeprecatedMethod>
@@ -1362,11 +1267,6 @@
   </file>
   <file src="apps/federatedfilesharing/lib/OCM/CloudFederationProviderFiles.php">
     <DeprecatedMethod>
-      <code><![CDATA[Util::emitHook(
-					'\OCA\Files_Sharing\API\Server2Server',
-					'preLoginNameUsedAsUserName',
-					['uid' => &$shareWith]
-				)]]></code>
       <code><![CDATA[getAppValue]]></code>
       <code><![CDATA[sendNotification]]></code>
       <code><![CDATA[sendNotification]]></code>
@@ -1408,25 +1308,9 @@
       <code><![CDATA[$this->fileIsEncrypted]]></code>
     </TypeDoesNotContainType>
   </file>
-  <file src="apps/files/lib/AppInfo/Application.php">
+  <file src="apps/files/lib/Command/RepairTree.php">
     <DeprecatedMethod>
-      <code><![CDATA[Util::connectHook('\OCP\Config', 'js', '\OCA\Files\App', 'extendJsConfig')]]></code>
-    </DeprecatedMethod>
-  </file>
-  <file src="apps/files/lib/BackgroundJob/ScanFiles.php">
-    <DeprecatedClass>
-      <code><![CDATA[\OC_Util::tearDownFS()]]></code>
-    </DeprecatedClass>
-    <DeprecatedMethod>
-      <code><![CDATA[\OC_Util::tearDownFS()]]></code>
-    </DeprecatedMethod>
-  </file>
-  <file src="apps/files/lib/Command/Object/Multi/Users.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getUsersForUserValue]]></code>
-      <code><![CDATA[getUsersForUserValue]]></code>
-      <code><![CDATA[getUsersForUserValue]]></code>
-      <code><![CDATA[getUsersForUserValue]]></code>
+      <code><![CDATA[md5]]></code>
     </DeprecatedMethod>
   </file>
   <file src="apps/files/lib/Command/Scan.php">
@@ -1451,6 +1335,7 @@
   </file>
   <file src="apps/files/lib/Controller/ApiController.php">
     <DeprecatedMethod>
+      <code><![CDATA[\OC_Helper::getStorageInfo($dir ?: '/')]]></code>
       <code><![CDATA[getUserValue]]></code>
       <code><![CDATA[setUserValue]]></code>
       <code><![CDATA[setUserValue]]></code>
@@ -1458,16 +1343,13 @@
     </DeprecatedMethod>
   </file>
   <file src="apps/files/lib/Controller/DirectEditingController.php">
-    <InvalidArgument>
-      <code><![CDATA[$templateId]]></code>
-    </InvalidArgument>
     <UndefinedInterfaceMethod>
       <code><![CDATA[getTemplates]]></code>
-      <code><![CDATA[open]]></code>
     </UndefinedInterfaceMethod>
   </file>
   <file src="apps/files/lib/Controller/ViewController.php">
     <DeprecatedMethod>
+      <code><![CDATA[\OC_Helper::getStorageInfo($dir, $rootInfo ?: null)]]></code>
       <code><![CDATA[getUserValue]]></code>
     </DeprecatedMethod>
   </file>
@@ -1534,17 +1416,83 @@
       <code><![CDATA[setUserValue]]></code>
     </DeprecatedMethod>
   </file>
+  <file src="apps/files_external/lib/Command/Applicable.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Applicable]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/files_external/lib/Command/Backends.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Backends]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/files_external/lib/Command/Config.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Config]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/files_external/lib/Command/Create.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Create]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/files_external/lib/Command/Delete.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Delete]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/files_external/lib/Command/Dependencies.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Dependencies]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/files_external/lib/Command/Export.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Export]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/files_external/lib/Command/Import.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Import]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/files_external/lib/Command/ListCommand.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ListCommand]]></code>
+    </DeprecatedInterface>
+  </file>
   <file src="apps/files_external/lib/Command/Notify.php">
     <DeprecatedClass>
       <code><![CDATA[\OC_Util::normalizeUnicode($parent)]]></code>
       <code><![CDATA[\OC_Util::normalizeUnicode($path)]]></code>
     </DeprecatedClass>
+    <DeprecatedInterface>
+      <code><![CDATA[Notify]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/files_external/lib/Command/Option.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Option]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="apps/files_external/lib/Command/Scan.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Scan]]></code>
+    </DeprecatedInterface>
     <DeprecatedMethod>
       <code><![CDATA[listen]]></code>
       <code><![CDATA[listen]]></code>
     </DeprecatedMethod>
+  </file>
+  <file src="apps/files_external/lib/Command/StorageAuthBase.php">
+    <DeprecatedInterface>
+      <code><![CDATA[StorageAuthBase]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/files_external/lib/Command/Verify.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Verify]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="apps/files_external/lib/Controller/StoragesController.php">
     <RedundantCast>
@@ -1600,47 +1548,18 @@
     </DeprecatedClass>
     <DeprecatedMethod>
       <code><![CDATA[dispatch]]></code>
-      <code><![CDATA[registerAuthMechanism]]></code>
-      <code><![CDATA[registerAuthMechanisms]]></code>
-      <code><![CDATA[registerBackend]]></code>
-      <code><![CDATA[registerBackends]]></code>
     </DeprecatedMethod>
   </file>
-  <file src="apps/files_external/lib/Service/EncryptionService.php">
-    <InternalMethod>
-      <code><![CDATA[decrypt]]></code>
-      <code><![CDATA[encrypt]]></code>
-      <code><![CDATA[setIV]]></code>
-      <code><![CDATA[setIV]]></code>
-    </InternalMethod>
-  </file>
-  <file src="apps/files_external/lib/Service/StoragesService.php">
-    <DeprecatedMethod>
-      <code><![CDATA[Util::emitHook(
-				Filesystem::CLASSNAME,
-				$signal,
-				[
-					Filesystem::signal_param_path => $mountPoint,
-					Filesystem::signal_param_mount_type => $mountType,
-					Filesystem::signal_param_users => $applicable,
-				]
-			)]]></code>
-    </DeprecatedMethod>
+  <file src="apps/files_reminders/lib/Command/ListCommand.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ListCommand]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="apps/files_reminders/lib/Model/RichReminder.php">
     <ConstructorSignatureMismatch>
       <code><![CDATA[public function __construct(]]></code>
       <code><![CDATA[public function __construct(]]></code>
     </ConstructorSignatureMismatch>
-  </file>
-  <file src="apps/files_sharing/lib/AppInfo/Application.php">
-    <DeprecatedMethod>
-      <code><![CDATA[query]]></code>
-      <code><![CDATA[query]]></code>
-    </DeprecatedMethod>
-    <RedundantCondition>
-      <code><![CDATA[$event instanceof OldGenericEvent]]></code>
-    </RedundantCondition>
   </file>
   <file src="apps/files_sharing/lib/Capabilities.php">
     <DeprecatedMethod>
@@ -1649,7 +1568,28 @@
       <code><![CDATA[getAppValue]]></code>
       <code><![CDATA[getAppValue]]></code>
       <code><![CDATA[getAppValue]]></code>
+      <code><![CDATA[getAppValue]]></code>
     </DeprecatedMethod>
+  </file>
+  <file src="apps/files_sharing/lib/Command/DeleteOrphanShares.php">
+    <DeprecatedInterface>
+      <code><![CDATA[DeleteOrphanShares]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/files_sharing/lib/Command/FixOwncloudGroupSubshareStatus.php">
+    <DeprecatedInterface>
+      <code><![CDATA[FixOwncloudGroupSubshareStatus]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/files_sharing/lib/Command/FixShareOwners.php">
+    <DeprecatedInterface>
+      <code><![CDATA[FixShareOwners]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/files_sharing/lib/Command/ListShares.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ListShares]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="apps/files_sharing/lib/Controller/DeletedShareAPIController.php">
     <DeprecatedClass>
@@ -1678,6 +1618,7 @@
       <code><![CDATA[(int)$code]]></code>
     </RedundantCast>
     <UndefinedClass>
+      <code><![CDATA[Circles]]></code>
       <code><![CDATA[Circles]]></code>
       <code><![CDATA[Circles]]></code>
     </UndefinedClass>
@@ -1718,7 +1659,6 @@
     <DeprecatedMethod>
       <code><![CDATA[Util::connectHook('OC_Filesystem', 'post_delete', '\OCA\Files_Sharing\Hooks', 'unshareChildren')]]></code>
       <code><![CDATA[Util::connectHook('OC_Filesystem', 'post_rename', '\OCA\Files_Sharing\Updater', 'renameHook')]]></code>
-      <code><![CDATA[Util::connectHook('OC_User', 'post_deleteUser', '\OCA\Files_Sharing\Hooks', 'deleteUser')]]></code>
       <code><![CDATA[getUserValue]]></code>
     </DeprecatedMethod>
     <InternalMethod>
@@ -1737,11 +1677,6 @@
       <code><![CDATA[new View('/')]]></code>
       <code><![CDATA[unlink]]></code>
     </InternalMethod>
-  </file>
-  <file src="apps/files_sharing/lib/Listener/UserAddedToGroupListener.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getUserValue]]></code>
-    </DeprecatedMethod>
   </file>
   <file src="apps/files_sharing/lib/Listener/UserShareAcceptanceListener.php">
     <DeprecatedMethod>
@@ -1835,20 +1770,33 @@
     </DeprecatedConstant>
   </file>
   <file src="apps/files_sharing/lib/Updater.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getUserFolder]]></code>
-    </DeprecatedMethod>
     <UndefinedMethod>
       <code><![CDATA[moveMount]]></code>
     </UndefinedMethod>
+  </file>
+  <file src="apps/files_trashbin/lib/Command/CleanUp.php">
+    <DeprecatedInterface>
+      <code><![CDATA[CleanUp]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="apps/files_trashbin/lib/Command/Expire.php">
     <DeprecatedInterface>
       <code><![CDATA[Expire]]></code>
     </DeprecatedInterface>
   </file>
+  <file src="apps/files_trashbin/lib/Command/ExpireTrash.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ExpireTrash]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/files_trashbin/lib/Command/RestoreAllFiles.php">
+    <DeprecatedInterface>
+      <code><![CDATA[RestoreAllFiles]]></code>
+    </DeprecatedInterface>
+  </file>
   <file src="apps/files_trashbin/lib/Command/Size.php">
     <DeprecatedInterface>
+      <code><![CDATA[Size]]></code>
       <code><![CDATA[private]]></code>
     </DeprecatedInterface>
     <DeprecatedMethod>
@@ -1860,12 +1808,18 @@
   <file src="apps/files_trashbin/lib/Helper.php">
     <InternalClass>
       <code><![CDATA[new View('/' . $user . '/files_trashbin/files')]]></code>
+      <code><![CDATA[new View('/' . $user . '/files_trashbin/files')]]></code>
     </InternalClass>
     <InternalMethod>
       <code><![CDATA[getAbsolutePath]]></code>
       <code><![CDATA[getAbsolutePath]]></code>
+      <code><![CDATA[getAbsolutePath]]></code>
+      <code><![CDATA[getAbsolutePath]]></code>
+      <code><![CDATA[getMount]]></code>
       <code><![CDATA[getMount]]></code>
       <code><![CDATA[is_dir]]></code>
+      <code><![CDATA[is_dir]]></code>
+      <code><![CDATA[new View('/' . $user . '/files_trashbin/files')]]></code>
       <code><![CDATA[new View('/' . $user . '/files_trashbin/files')]]></code>
     </InternalMethod>
   </file>
@@ -1898,19 +1852,6 @@
       <code><![CDATA[INode]]></code>
     </MismatchingDocblockReturnType>
   </file>
-  <file src="apps/files_trashbin/lib/Sabre/TrashRoot.php">
-    <InvalidReturnStatement>
-      <code><![CDATA[$entry]]></code>
-    </InvalidReturnStatement>
-    <InvalidReturnType>
-      <code><![CDATA[ITrash]]></code>
-    </InvalidReturnType>
-  </file>
-  <file src="apps/files_trashbin/lib/Sabre/TrashbinPlugin.php">
-    <InternalMethod>
-      <code><![CDATA[free_space]]></code>
-    </InternalMethod>
-  </file>
   <file src="apps/files_trashbin/lib/Storage.php">
     <DeprecatedMethod>
       <code><![CDATA[dispatch]]></code>
@@ -1929,18 +1870,12 @@
       <code><![CDATA[Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_moveToTrash', ['filePath' => Filesystem::normalizePath($file_path),
 				'trashPath' => Filesystem::normalizePath(static::getTrashFilename($filename, $timestamp))])]]></code>
       <code><![CDATA[Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_restore', ['filePath' => $targetPath, 'trashPath' => $sourcePath])]]></code>
-      <code><![CDATA[getUserFolder]]></code>
-      <code><![CDATA[getUserFolder]]></code>
     </DeprecatedMethod>
     <InternalClass>
       <code><![CDATA[new View('/' . $owner)]]></code>
       <code><![CDATA[new View('/' . $uid . '/files')]]></code>
       <code><![CDATA[new View('/' . $user . '/files_trashbin')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/files/' . $file)]]></code>
       <code><![CDATA[new View('/' . $user . '/files_trashbin/versions')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/versions/' . $file)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
       <code><![CDATA[new View('/' . $user)]]></code>
       <code><![CDATA[new View('/' . $user)]]></code>
       <code><![CDATA[new View('/' . $user)]]></code>
@@ -1966,23 +1901,14 @@
       <code><![CDATA[filesize]]></code>
       <code><![CDATA[filesize]]></code>
       <code><![CDATA[filesize]]></code>
-      <code><![CDATA[filesize]]></code>
-      <code><![CDATA[filesize]]></code>
-      <code><![CDATA[filesize]]></code>
-      <code><![CDATA[filesize]]></code>
       <code><![CDATA[free_space]]></code>
-      <code><![CDATA[getAbsolutePath]]></code>
-      <code><![CDATA[getDirectoryContent]]></code>
       <code><![CDATA[getDirectoryContent]]></code>
       <code><![CDATA[getFileInfo]]></code>
       <code><![CDATA[getFileInfo]]></code>
       <code><![CDATA[getPath]]></code>
-      <code><![CDATA[getRelativePath]]></code>
       <code><![CDATA[getRoot]]></code>
       <code><![CDATA[isCreatable]]></code>
       <code><![CDATA[isCreatable]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
       <code><![CDATA[is_dir]]></code>
       <code><![CDATA[is_dir]]></code>
       <code><![CDATA[is_dir]]></code>
@@ -2001,11 +1927,7 @@
       <code><![CDATA[new View('/' . $owner)]]></code>
       <code><![CDATA[new View('/' . $uid . '/files')]]></code>
       <code><![CDATA[new View('/' . $user . '/files_trashbin')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/files/' . $file)]]></code>
       <code><![CDATA[new View('/' . $user . '/files_trashbin/versions')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/versions/' . $file)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
       <code><![CDATA[new View('/' . $user)]]></code>
       <code><![CDATA[new View('/' . $user)]]></code>
       <code><![CDATA[new View('/' . $user)]]></code>
@@ -2028,18 +1950,10 @@
       <code><![CDATA[touch]]></code>
       <code><![CDATA[touch]]></code>
       <code><![CDATA[touch]]></code>
-      <code><![CDATA[unlink]]></code>
-      <code><![CDATA[unlink]]></code>
-      <code><![CDATA[unlink]]></code>
     </InternalMethod>
     <InvalidArgument>
       <code><![CDATA[$timestamp]]></code>
     </InvalidArgument>
-  </file>
-  <file src="apps/files_versions/lib/AppInfo/Application.php">
-    <DeprecatedClass>
-      <code><![CDATA[LegacyRollbackListener::class]]></code>
-    </DeprecatedClass>
   </file>
   <file src="apps/files_versions/lib/BackgroundJob/ExpireVersions.php">
     <DeprecatedClass>
@@ -2224,15 +2138,15 @@
       <code><![CDATA[setUserValue]]></code>
     </DeprecatedMethod>
   </file>
-  <file src="apps/lookup_server_connector/lib/UpdateLookupServer.php">
-    <DeprecatedMethod>
-      <code><![CDATA[deleteUserValue]]></code>
-    </DeprecatedMethod>
+  <file src="apps/oauth2/lib/Command/AddClient.php">
+    <DeprecatedInterface>
+      <code><![CDATA[AddClient]]></code>
+    </DeprecatedInterface>
   </file>
-  <file src="apps/oauth2/lib/Controller/OauthApiController.php">
-    <NoInterfaceProperties>
-      <code><![CDATA[$this->request->server]]></code>
-    </NoInterfaceProperties>
+  <file src="apps/oauth2/lib/Command/DeleteClient.php">
+    <DeprecatedInterface>
+      <code><![CDATA[DeleteClient]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="apps/provisioning_api/lib/Controller/AUserDataOCSController.php">
     <DeprecatedClass>
@@ -2244,6 +2158,7 @@
       <code><![CDATA[IAccountManager::PROPERTY_TWITTER]]></code>
     </DeprecatedConstant>
     <DeprecatedMethod>
+      <code><![CDATA[\OC_Helper::getStorageInfo('/', null, true, false)]]></code>
       <code><![CDATA[\OC_Util::tearDownFS()]]></code>
       <code><![CDATA[getUserValue]]></code>
       <code><![CDATA[getUserValue]]></code>
@@ -2270,7 +2185,6 @@
       <code><![CDATA[deleteUserValue]]></code>
       <code><![CDATA[getAppValue]]></code>
       <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[getAppValue]]></code>
       <code><![CDATA[getUserValue]]></code>
       <code><![CDATA[implementsActions]]></code>
       <code><![CDATA[implementsActions]]></code>
@@ -2287,18 +2201,25 @@
       <code><![CDATA[$groupid === null]]></code>
     </TypeDoesNotContainNull>
   </file>
-  <file src="apps/provisioning_api/lib/Middleware/ProvisioningApiMiddleware.php">
-    <DeprecatedMethod>
-      <code><![CDATA[hasAnnotation]]></code>
-    </DeprecatedMethod>
-    <InvalidReturnType>
-      <code><![CDATA[Response]]></code>
-    </InvalidReturnType>
-  </file>
   <file src="apps/settings/lib/BackgroundJobs/VerifyUserData.php">
     <DeprecatedConstant>
       <code><![CDATA[IAccountManager::PROPERTY_TWITTER]]></code>
     </DeprecatedConstant>
+  </file>
+  <file src="apps/settings/lib/Command/AdminDelegation/Add.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Add]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/settings/lib/Command/AdminDelegation/Remove.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Remove]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/settings/lib/Command/AdminDelegation/Show.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Show]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="apps/settings/lib/Controller/MailSettingsController.php">
     <DeprecatedMethod>
@@ -2384,10 +2305,7 @@
       <code><![CDATA[getAppValue]]></code>
     </DeprecatedMethod>
   </file>
-  <file src="apps/settings/lib/Settings/Personal/PersonalInfo.php">
-    <DeprecatedClass>
-      <code><![CDATA[\OC_Util::setupFS($user->getUID())]]></code>
-    </DeprecatedClass>
+  <file src="apps/settings/lib/Settings/Personal/APersonalInfoSettings.php">
     <DeprecatedConstant>
       <code><![CDATA[IAccountManager::PROPERTY_TWITTER]]></code>
       <code><![CDATA[IAccountManager::PROPERTY_TWITTER]]></code>
@@ -2414,11 +2332,6 @@
     </DeprecatedInterface>
     <DeprecatedMethod>
       <code><![CDATA[provideInitialState]]></code>
-    </DeprecatedMethod>
-  </file>
-  <file src="apps/settings/lib/Settings/Personal/ServerDevNotice.php">
-    <DeprecatedMethod>
-      <code><![CDATA[dispatch]]></code>
     </DeprecatedMethod>
   </file>
   <file src="apps/settings/lib/SetupChecks/CheckUserCertificates.php">
@@ -2448,53 +2361,85 @@
       <code><![CDATA[getAppValue]]></code>
     </DeprecatedMethod>
   </file>
-  <file src="apps/systemtags/lib/Activity/Listener.php">
-    <DeprecatedConstant>
-      <code><![CDATA[ManagerEvent::EVENT_CREATE]]></code>
-      <code><![CDATA[ManagerEvent::EVENT_CREATE]]></code>
-      <code><![CDATA[ManagerEvent::EVENT_DELETE]]></code>
-      <code><![CDATA[ManagerEvent::EVENT_UPDATE]]></code>
-      <code><![CDATA[ManagerEvent::EVENT_UPDATE]]></code>
-      <code><![CDATA[MapperEvent::EVENT_ASSIGN]]></code>
-      <code><![CDATA[MapperEvent::EVENT_ASSIGN]]></code>
-      <code><![CDATA[MapperEvent::EVENT_ASSIGN]]></code>
-      <code><![CDATA[MapperEvent::EVENT_UNASSIGN]]></code>
-      <code><![CDATA[MapperEvent::EVENT_UNASSIGN]]></code>
-    </DeprecatedConstant>
-    <DeprecatedMethod>
-      <code><![CDATA[getUserValue]]></code>
-      <code><![CDATA[setUserValue]]></code>
-    </DeprecatedMethod>
-    <FalsableReturnStatement>
-      <code><![CDATA[json_encode([
-			'id' => $tag->getId(),
-			'name' => $tag->getName(),
-			'assignable' => $tag->isUserAssignable(),
-			'visible' => $tag->isUserVisible(),
-		])]]></code>
-    </FalsableReturnStatement>
-    <InvalidArgument>
-      <code><![CDATA[$event->getObjectId()]]></code>
-      <code><![CDATA[$event->getObjectId()]]></code>
-    </InvalidArgument>
+  <file src="apps/sharing/lib/Command/AddShareRecipient.php">
+    <DeprecatedInterface>
+      <code><![CDATA[AddShareRecipient]]></code>
+    </DeprecatedInterface>
   </file>
-  <file src="apps/systemtags/lib/AppInfo/Application.php">
-    <DeprecatedConstant>
-      <code><![CDATA[ManagerEvent::EVENT_CREATE]]></code>
-      <code><![CDATA[ManagerEvent::EVENT_DELETE]]></code>
-      <code><![CDATA[ManagerEvent::EVENT_UPDATE]]></code>
-      <code><![CDATA[MapperEvent::EVENT_ASSIGN]]></code>
-      <code><![CDATA[MapperEvent::EVENT_UNASSIGN]]></code>
-    </DeprecatedConstant>
-    <DeprecatedMethod>
-      <code><![CDATA[query]]></code>
-      <code><![CDATA[query]]></code>
-    </DeprecatedMethod>
+  <file src="apps/sharing/lib/Command/AddShareSource.php">
+    <DeprecatedInterface>
+      <code><![CDATA[AddShareSource]]></code>
+    </DeprecatedInterface>
   </file>
-  <file src="apps/systemtags/lib/Controller/LastUsedController.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getUserValue]]></code>
-    </DeprecatedMethod>
+  <file src="apps/sharing/lib/Command/CreateShare.php">
+    <DeprecatedInterface>
+      <code><![CDATA[CreateShare]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/sharing/lib/Command/DeleteShare.php">
+    <DeprecatedInterface>
+      <code><![CDATA[DeleteShare]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/sharing/lib/Command/GetShare.php">
+    <DeprecatedInterface>
+      <code><![CDATA[GetShare]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/sharing/lib/Command/GetShares.php">
+    <DeprecatedInterface>
+      <code><![CDATA[GetShares]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/sharing/lib/Command/RemoveShareRecipient.php">
+    <DeprecatedInterface>
+      <code><![CDATA[RemoveShareRecipient]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/sharing/lib/Command/RemoveShareSource.php">
+    <DeprecatedInterface>
+      <code><![CDATA[RemoveShareSource]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/sharing/lib/Command/SelectSharePermissionPreset.php">
+    <DeprecatedInterface>
+      <code><![CDATA[SelectSharePermissionPreset]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/sharing/lib/Command/SharingBase.php">
+    <DeprecatedInterface>
+      <code><![CDATA[SharingBase]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/sharing/lib/Command/UpdateSharePermission.php">
+    <DeprecatedInterface>
+      <code><![CDATA[UpdateSharePermission]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/sharing/lib/Command/UpdateShareProperty.php">
+    <DeprecatedInterface>
+      <code><![CDATA[UpdateShareProperty]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/sharing/lib/Command/UpdateShareRecipientPermission.php">
+    <DeprecatedInterface>
+      <code><![CDATA[UpdateShareRecipientPermission]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/sharing/lib/Command/UpdateShareRecipientSecret.php">
+    <DeprecatedInterface>
+      <code><![CDATA[UpdateShareRecipientSecret]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/sharing/lib/Command/UpdateShareState.php">
+    <DeprecatedInterface>
+      <code><![CDATA[UpdateShareState]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/sharing/lib/Command/UpdateShareUserStatus.php">
+    <DeprecatedInterface>
+      <code><![CDATA[UpdateShareUserStatus]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="apps/testing/lib/AlternativeHomeUserBackend.php">
     <DeprecatedInterface>
@@ -2591,9 +2536,6 @@
       <code><![CDATA[deleteAppValue]]></code>
       <code><![CDATA[deleteAppValue]]></code>
       <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[getAppValue]]></code>
       <code><![CDATA[setAppValue]]></code>
       <code><![CDATA[setAppValue]]></code>
     </DeprecatedMethod>
@@ -2683,11 +2625,6 @@
       <code><![CDATA[$svg]]></code>
     </NullableReturnStatement>
   </file>
-  <file src="apps/twofactor_backupcodes/lib/Migration/Version1002Date20170919123342.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getName]]></code>
-    </DeprecatedMethod>
-  </file>
   <file src="apps/user_ldap/lib/Access.php">
     <DeprecatedMethod>
       <code><![CDATA[emit]]></code>
@@ -2709,20 +2646,10 @@
       <code><![CDATA[(int)$e->getCode()]]></code>
     </RedundantCast>
   </file>
-  <file src="apps/user_ldap/lib/AppInfo/Application.php">
+  <file src="apps/user_ldap/lib/Command/ShowConfig.php">
     <DeprecatedInterface>
-      <code><![CDATA[IAppContainer]]></code>
-      <code><![CDATA[IAppContainer]]></code>
+      <code><![CDATA[ShowConfig]]></code>
     </DeprecatedInterface>
-    <DeprecatedMethod>
-      <code><![CDATA[Util::connectHook(
-			'\OCA\Files_Sharing\API\Server2Server',
-			'preLoginNameUsedAsUserName',
-			'\OCA\User_LDAP\Helper',
-			'loginName2UserName'
-		)]]></code>
-      <code><![CDATA[dispatch]]></code>
-    </DeprecatedMethod>
   </file>
   <file src="apps/user_ldap/lib/Configuration.php">
     <DeprecatedMethod>
@@ -2799,18 +2726,10 @@
       <code><![CDATA[getDatabasePlatform]]></code>
     </DeprecatedMethod>
   </file>
-  <file src="apps/user_ldap/lib/User/Manager.php">
-    <InvalidDocblock>
-      <code><![CDATA[public function setLdapAccess(Access $access) {]]></code>
-    </InvalidDocblock>
-  </file>
   <file src="apps/user_ldap/lib/User/User.php">
     <DeprecatedConstant>
       <code><![CDATA[IAccountManager::PROPERTY_TWITTER]]></code>
     </DeprecatedConstant>
-    <DeprecatedMethod>
-      <code><![CDATA[Util::connectHook('OC_User', 'post_login', $this, 'handlePasswordExpiry')]]></code>
-    </DeprecatedMethod>
   </file>
   <file src="apps/user_ldap/lib/User_LDAP.php">
     <DeprecatedInterface>
@@ -2843,7 +2762,6 @@
       <code><![CDATA[getAppValue]]></code>
       <code><![CDATA[getAppValue]]></code>
       <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[query]]></code>
     </DeprecatedMethod>
     <UndefinedInterfaceMethod>
       <code><![CDATA[registerProvider]]></code>
@@ -2874,6 +2792,9 @@
     </DeprecatedMethod>
   </file>
   <file src="apps/webhook_listeners/lib/Command/ListWebhooks.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ListWebhooks]]></code>
+    </DeprecatedInterface>
     <FalsableReturnStatement>
       <code><![CDATA[is_array($value) ? json_encode($value) : $value]]></code>
     </FalsableReturnStatement>
@@ -2882,6 +2803,11 @@
     <RedundantCondition>
       <code><![CDATA[$event instanceof Event]]></code>
     </RedundantCondition>
+  </file>
+  <file src="apps/workflowengine/lib/Command/Runtime.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Runtime]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="apps/workflowengine/lib/Entity/File.php">
     <DeprecatedConstant>
@@ -2893,6 +2819,14 @@
       <code><![CDATA[getSubject]]></code>
       <code><![CDATA[getSubject]]></code>
     </DeprecatedMethod>
+  </file>
+  <file src="core/AppInfo/Application.php">
+    <InvalidArgument>
+      <code><![CDATA[TeamShareRecipientType::class]]></code>
+    </InvalidArgument>
+    <UndefinedClass>
+      <code><![CDATA[DestroyingCircleEvent]]></code>
+    </UndefinedClass>
   </file>
   <file src="core/BackgroundJobs/BackgroundCleanupUpdaterBackupsJob.php">
     <DeprecatedClass>
@@ -2921,10 +2855,68 @@
       <code><![CDATA[setUserValue]]></code>
     </DeprecatedMethod>
   </file>
+  <file src="core/Command/App/Disable.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Disable]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/App/Enable.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Enable]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/App/GetPath.php">
+    <DeprecatedInterface>
+      <code><![CDATA[GetPath]]></code>
+    </DeprecatedInterface>
+  </file>
   <file src="core/Command/App/ListApps.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ListApps]]></code>
+    </DeprecatedInterface>
     <LessSpecificImplementedReturnType>
       <code><![CDATA[array]]></code>
     </LessSpecificImplementedReturnType>
+  </file>
+  <file src="core/Command/App/Remove.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Remove]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Background/Delete.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Delete]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Background/JobBase.php">
+    <DeprecatedInterface>
+      <code><![CDATA[JobBase]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Background/JobWorker.php">
+    <DeprecatedInterface>
+      <code><![CDATA[JobWorker]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Background/JobsHistory.php">
+    <DeprecatedInterface>
+      <code><![CDATA[JobsHistory]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Background/ListCommand.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ListCommand]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Background/RunningJobs.php">
+    <DeprecatedInterface>
+      <code><![CDATA[RunningJobs]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Base.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Base]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="core/Command/Broadcast/Test.php">
     <DeprecatedMethod>
@@ -2935,8 +2927,34 @@
     <DeprecatedClass>
       <code><![CDATA[\OC_Util::checkServer($this->config)]]></code>
     </DeprecatedClass>
+    <DeprecatedInterface>
+      <code><![CDATA[Check]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Config/App/Base.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Base]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Config/App/DeleteConfig.php">
+    <DeprecatedInterface>
+      <code><![CDATA[DeleteConfig]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Config/App/GetConfig.php">
+    <DeprecatedInterface>
+      <code><![CDATA[GetConfig]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Config/App/SetConfig.php">
+    <DeprecatedInterface>
+      <code><![CDATA[SetConfig]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="core/Command/Config/Import.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Import]]></code>
+    </DeprecatedInterface>
     <DeprecatedMethod>
       <code><![CDATA[deleteAppValue]]></code>
       <code><![CDATA[setAppValue]]></code>
@@ -2951,15 +2969,47 @@
     </InvalidScalarArgument>
   </file>
   <file src="core/Command/Config/ListConfigs.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ListConfigs]]></code>
+    </DeprecatedInterface>
     <DeprecatedMethod>
       <code><![CDATA[getFilteredValues]]></code>
-      <code><![CDATA[getValues]]></code>
     </DeprecatedMethod>
-    <FalsableReturnStatement>
-      <code><![CDATA[$this->appConfig->getValues($app, false)]]></code>
-    </FalsableReturnStatement>
+  </file>
+  <file src="core/Command/Config/Preset.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Preset]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Config/System/Base.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Base]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Config/System/DeleteConfig.php">
+    <DeprecatedInterface>
+      <code><![CDATA[DeleteConfig]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Config/System/GetConfig.php">
+    <DeprecatedInterface>
+      <code><![CDATA[GetConfig]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Config/System/SetConfig.php">
+    <DeprecatedInterface>
+      <code><![CDATA[SetConfig]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Db/CheckSchema.php">
+    <DeprecatedInterface>
+      <code><![CDATA[CheckSchema]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="core/Command/Db/ConvertType.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ConvertType]]></code>
+    </DeprecatedInterface>
     <DeprecatedMethod>
       <code><![CDATA[getPrimaryKeyColumns]]></code>
     </DeprecatedMethod>
@@ -2968,16 +3018,42 @@
       <code><![CDATA[1]]></code>
     </InvalidScalarArgument>
   </file>
+  <file src="core/Command/Db/ExpectedSchema.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ExpectedSchema]]></code>
+    </DeprecatedInterface>
+  </file>
   <file src="core/Command/Db/ExportSchema.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ExportSchema]]></code>
+    </DeprecatedInterface>
     <DeprecatedMethod>
       <code><![CDATA[getDatabasePlatform]]></code>
       <code><![CDATA[getDatabasePlatform]]></code>
     </DeprecatedMethod>
   </file>
+  <file src="core/Command/Db/Migrations/ExecuteCommand.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ExecuteCommand]]></code>
+    </DeprecatedInterface>
+  </file>
   <file src="core/Command/Db/Migrations/GenerateCommand.php">
+    <DeprecatedInterface>
+      <code><![CDATA[GenerateCommand]]></code>
+    </DeprecatedInterface>
     <DeprecatedMethod>
       <code><![CDATA[Util::getVersion()]]></code>
     </DeprecatedMethod>
+  </file>
+  <file src="core/Command/Db/Migrations/MigrateCommand.php">
+    <DeprecatedInterface>
+      <code><![CDATA[MigrateCommand]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Db/Migrations/StatusCommand.php">
+    <DeprecatedInterface>
+      <code><![CDATA[StatusCommand]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="core/Command/Encryption/ChangeKeyStorageRoot.php">
     <DeprecatedClass>
@@ -2988,18 +3064,10 @@
       <code><![CDATA[\OC_Util::tearDownFS()]]></code>
     </DeprecatedMethod>
   </file>
-  <file src="core/Command/Encryption/Disable.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[setAppValue]]></code>
-    </DeprecatedMethod>
-  </file>
-  <file src="core/Command/Encryption/Enable.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[getAppValue]]></code>
-      <code><![CDATA[setAppValue]]></code>
-    </DeprecatedMethod>
+  <file src="core/Command/Encryption/ListModules.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ListModules]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="core/Command/Encryption/MigrateKeyStorage.php">
     <DeprecatedClass>
@@ -3010,7 +3078,70 @@
       <code><![CDATA[\OC_Util::tearDownFS()]]></code>
     </DeprecatedMethod>
   </file>
+  <file src="core/Command/Encryption/Status.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Status]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Group/Add.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Add]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Group/AddUser.php">
+    <DeprecatedInterface>
+      <code><![CDATA[AddUser]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Group/Delete.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Delete]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Group/Info.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Info]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Group/ListCommand.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ListCommand]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Group/RemoveUser.php">
+    <DeprecatedInterface>
+      <code><![CDATA[RemoveUser]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Info/Storage.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Storage]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Info/Storages.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Storages]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Integrity/CheckApp.php">
+    <DeprecatedInterface>
+      <code><![CDATA[CheckApp]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Integrity/CheckCore.php">
+    <DeprecatedInterface>
+      <code><![CDATA[CheckCore]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/L10n/CreateJs.php">
+    <DeprecatedInterface>
+      <code><![CDATA[CreateJs]]></code>
+    </DeprecatedInterface>
+  </file>
   <file src="core/Command/Log/File.php">
+    <DeprecatedInterface>
+      <code><![CDATA[File]]></code>
+    </DeprecatedInterface>
     <InvalidReturnStatement>
       <code><![CDATA[[0]]]></code>
     </InvalidReturnStatement>
@@ -3019,6 +3150,9 @@
     </InvalidReturnType>
   </file>
   <file src="core/Command/Log/Manage.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Manage]]></code>
+    </DeprecatedInterface>
     <InvalidArgument>
       <code><![CDATA[$levelNum]]></code>
     </InvalidArgument>
@@ -3028,16 +3162,197 @@
       <code><![CDATA[$this->timeFactory->getTime()]]></code>
     </InvalidScalarArgument>
   </file>
+  <file src="core/Command/Memcache/DistributedClear.php">
+    <DeprecatedInterface>
+      <code><![CDATA[DistributedClear]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Memcache/DistributedDelete.php">
+    <DeprecatedInterface>
+      <code><![CDATA[DistributedDelete]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Memcache/DistributedGet.php">
+    <DeprecatedInterface>
+      <code><![CDATA[DistributedGet]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Memcache/DistributedSet.php">
+    <DeprecatedInterface>
+      <code><![CDATA[DistributedSet]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Memcache/RedisCommand.php">
+    <DeprecatedInterface>
+      <code><![CDATA[RedisCommand]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/OCM/ActivateKey.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ActivateKey]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/OCM/ListKeys.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ListKeys]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/OCM/RetireKey.php">
+    <DeprecatedInterface>
+      <code><![CDATA[RetireKey]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/OCM/StageKey.php">
+    <DeprecatedInterface>
+      <code><![CDATA[StageKey]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Preview/Cleanup.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Cleanup]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Router/ListRoutes.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ListRoutes]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Router/MatchRoute.php">
+    <DeprecatedInterface>
+      <code><![CDATA[MatchRoute]]></code>
+    </DeprecatedInterface>
+  </file>
   <file src="core/Command/Security/BruteforceAttempts.php">
+    <DeprecatedInterface>
+      <code><![CDATA[BruteforceAttempts]]></code>
+    </DeprecatedInterface>
     <DeprecatedMethod>
       <code><![CDATA[getAttempts]]></code>
       <code><![CDATA[getDelay]]></code>
     </DeprecatedMethod>
   </file>
   <file src="core/Command/Security/BruteforceResetAttempts.php">
+    <DeprecatedInterface>
+      <code><![CDATA[BruteforceResetAttempts]]></code>
+    </DeprecatedInterface>
     <DeprecatedMethod>
       <code><![CDATA[resetDelayForIP]]></code>
     </DeprecatedMethod>
+  </file>
+  <file src="core/Command/Security/ExportCertificates.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ExportCertificates]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Security/ImportCertificate.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ImportCertificate]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Security/ListCertificates.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ListCertificates]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Security/RemoveCertificate.php">
+    <DeprecatedInterface>
+      <code><![CDATA[RemoveCertificate]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/SetupChecks.php">
+    <DeprecatedInterface>
+      <code><![CDATA[SetupChecks]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/SnowflakeDecodeId.php">
+    <DeprecatedInterface>
+      <code><![CDATA[SnowflakeDecodeId]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Status.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Status]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/SystemTag/Add.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Add]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/SystemTag/Delete.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Delete]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/SystemTag/Edit.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Edit]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/SystemTag/ListCommand.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ListCommand]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/TaskProcessing/Cleanup.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Cleanup]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/TaskProcessing/EnabledCommand.php">
+    <DeprecatedInterface>
+      <code><![CDATA[EnabledCommand]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/TaskProcessing/GetCommand.php">
+    <DeprecatedInterface>
+      <code><![CDATA[GetCommand]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/TaskProcessing/ListCommand.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ListCommand]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/TaskProcessing/Statistics.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Statistics]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/TaskProcessing/WorkerCommand.php">
+    <DeprecatedInterface>
+      <code><![CDATA[WorkerCommand]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/Testing/PrepareCi.php">
+    <DeprecatedInterface>
+      <code><![CDATA[PrepareCi]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/TwoFactorAuth/Base.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Base]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/TwoFactorAuth/Cleanup.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Cleanup]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/TwoFactorAuth/Disable.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Disable]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/TwoFactorAuth/Enable.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Enable]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/TwoFactorAuth/State.php">
+    <DeprecatedInterface>
+      <code><![CDATA[State]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="core/Command/Upgrade.php">
     <DeprecatedMethod>
@@ -3065,6 +3380,11 @@
       <code><![CDATA[IToken::PERMANENT_TOKEN]]></code>
     </DeprecatedClass>
   </file>
+  <file src="core/Command/User/AuthTokens/Delete.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Delete]]></code>
+    </DeprecatedInterface>
+  </file>
   <file src="core/Command/User/AuthTokens/ListCommand.php">
     <DeprecatedClass>
       <code><![CDATA[IToken::PERMANENT_TOKEN]]></code>
@@ -3073,19 +3393,66 @@
     </DeprecatedClass>
     <DeprecatedInterface>
       <code><![CDATA[IToken]]></code>
+      <code><![CDATA[ListCommand]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/User/ClearGeneratedAvatarCacheCommand.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ClearGeneratedAvatarCacheCommand]]></code>
     </DeprecatedInterface>
   </file>
   <file src="core/Command/User/Delete.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Delete]]></code>
+    </DeprecatedInterface>
     <DeprecatedMethod>
       <code><![CDATA[search]]></code>
     </DeprecatedMethod>
+  </file>
+  <file src="core/Command/User/Disable.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Disable]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/User/Enable.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Enable]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/User/Info.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Info]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/User/LastSeen.php">
+    <DeprecatedInterface>
+      <code><![CDATA[LastSeen]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/User/ListCommand.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ListCommand]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/User/Profile.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Profile]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="core/Command/User/Report.php">
     <DeprecatedMethod>
       <code><![CDATA[getUsersForUserValue]]></code>
     </DeprecatedMethod>
   </file>
+  <file src="core/Command/User/ResetPassword.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ResetPassword]]></code>
+    </DeprecatedInterface>
+  </file>
   <file src="core/Command/User/Setting.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Setting]]></code>
+    </DeprecatedInterface>
     <DeprecatedMethod>
       <code><![CDATA[deleteUserValue]]></code>
       <code><![CDATA[getAllUserValues]]></code>
@@ -3095,27 +3462,21 @@
       <code><![CDATA[setUserValue]]></code>
     </DeprecatedMethod>
   </file>
+  <file src="core/Command/User/SyncAccountDataCommand.php">
+    <DeprecatedInterface>
+      <code><![CDATA[SyncAccountDataCommand]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="core/Command/User/Welcome.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Welcome]]></code>
+    </DeprecatedInterface>
+  </file>
   <file src="core/Controller/AppPasswordController.php">
     <DeprecatedClass>
       <code><![CDATA[IToken::DO_NOT_REMEMBER]]></code>
       <code><![CDATA[IToken::PERMANENT_TOKEN]]></code>
     </DeprecatedClass>
-  </file>
-  <file src="core/Controller/AutoCompleteController.php">
-    <DeprecatedClass>
-      <code><![CDATA[new AutoCompleteEvent([
-			'search' => $search,
-			'results' => $results,
-			'itemType' => $itemType,
-			'itemId' => $itemId,
-			'sorter' => $sorter,
-			'shareTypes' => $shareTypes,
-			'limit' => $limit,
-		])]]></code>
-    </DeprecatedClass>
-    <DeprecatedMethod>
-      <code><![CDATA[dispatch]]></code>
-    </DeprecatedMethod>
   </file>
   <file src="core/Controller/ClientFlowLoginV2Controller.php">
     <TypeDoesNotContainType>
@@ -3129,17 +3490,11 @@
   </file>
   <file src="core/Controller/LoginController.php">
     <DeprecatedMethod>
-      <code><![CDATA[deleteUserValue]]></code>
       <code><![CDATA[getDelay]]></code>
     </DeprecatedMethod>
   </file>
   <file src="core/Controller/LostController.php">
     <DeprecatedMethod>
-      <code><![CDATA[Util::emitHook(
-			'\OCA\Files_Sharing\API\Server2Server',
-			'preLoginNameUsedAsUserName',
-			['uid' => &$user]
-		)]]></code>
       <code><![CDATA[deleteUserValue]]></code>
     </DeprecatedMethod>
     <RedundantCast>
@@ -3233,17 +3588,17 @@
   <file src="core/Controller/WebAuthnController.php">
     <DeprecatedMethod>
       <code><![CDATA[PublicKeyCredentialRequestOptions::createFromString($this->session->get(self::WEBAUTHN_LOGIN))]]></code>
-      <code><![CDATA[Util::emitHook(
-			'\OCA\Files_Sharing\API\Server2Server',
-			'preLoginNameUsedAsUserName',
-			['uid' => &$uid]
-		)]]></code>
     </DeprecatedMethod>
   </file>
   <file src="core/Middleware/TwoFactorMiddleware.php">
     <NoInterfaceProperties>
       <code><![CDATA[$this->request->server]]></code>
     </NoInterfaceProperties>
+  </file>
+  <file src="core/Migrations/Version24000Date20211230140012.php">
+    <DeprecatedMethod>
+      <code><![CDATA[md5]]></code>
+    </DeprecatedMethod>
   </file>
   <file src="core/Migrations/Version25000Date20220515204012.php">
     <DeprecatedConstant>
@@ -3261,6 +3616,18 @@
       <code><![CDATA[IToken::DO_NOT_REMEMBER]]></code>
       <code><![CDATA[IToken::PERMANENT_TOKEN]]></code>
     </DeprecatedClass>
+  </file>
+  <file src="core/Sharing/Recipient/TeamShareRecipientType.php">
+    <ImplementedParamTypeMismatch>
+      <code><![CDATA[$event]]></code>
+    </ImplementedParamTypeMismatch>
+    <InvalidTemplateParam>
+      <code><![CDATA[IEventListener]]></code>
+    </InvalidTemplateParam>
+    <UndefinedDocblockClass>
+      <code><![CDATA[$event]]></code>
+      <code><![CDATA[TeamShareRecipientType]]></code>
+    </UndefinedDocblockClass>
   </file>
   <file src="core/templates/publicshareauth.php">
     <DeprecatedMethod>
@@ -3385,9 +3752,6 @@
     </MoreSpecificImplementedParamType>
   </file>
   <file src="lib/private/AppFramework/Utility/SimpleContainer.php">
-    <MissingTemplateParam>
-      <code><![CDATA[ArrayAccess]]></code>
-    </MissingTemplateParam>
     <RedundantCast>
       <code><![CDATA[(int)$e->getCode()]]></code>
     </RedundantCast>
@@ -3414,6 +3778,7 @@
       <code><![CDATA[getPassword]]></code>
       <code><![CDATA[getRemember]]></code>
       <code><![CDATA[getScope]]></code>
+      <code><![CDATA[getToken]]></code>
       <code><![CDATA[setExpires]]></code>
       <code><![CDATA[setLastCheck]]></code>
       <code><![CDATA[setName]]></code>
@@ -3442,25 +3807,6 @@
     <UndefinedInterfaceMethod>
       <code><![CDATA[$this->providers]]></code>
     </UndefinedInterfaceMethod>
-  </file>
-  <file src="lib/private/Authentication/WebAuthn/Manager.php">
-    <InvalidNullableReturnType>
-      <code><![CDATA[string]]></code>
-    </InvalidNullableReturnType>
-    <NullableReturnStatement>
-      <code><![CDATA[preg_replace('/(:\d+$)/', '', $serverHost)]]></code>
-    </NullableReturnStatement>
-  </file>
-  <file src="lib/private/Avatar/Avatar.php">
-    <FalsableReturnStatement>
-      <code><![CDATA[$data]]></code>
-    </FalsableReturnStatement>
-  </file>
-  <file src="lib/private/Cache/File.php">
-    <LessSpecificImplementedReturnType>
-      <code><![CDATA[bool|mixed]]></code>
-      <code><![CDATA[bool|mixed]]></code>
-    </LessSpecificImplementedReturnType>
   </file>
   <file src="lib/private/Calendar/Manager.php">
     <LessSpecificReturnStatement>
@@ -3632,12 +3978,6 @@
     <InvalidReturnType>
       <code><![CDATA[TemplateResponse]]></code>
     </InvalidReturnType>
-    <UndefinedMethod>
-      <code><![CDATA[$template]]></code>
-      <code><![CDATA[$template]]></code>
-      <code><![CDATA[$template]]></code>
-      <code><![CDATA[$template]]></code>
-    </UndefinedMethod>
   </file>
   <file src="lib/private/DirectEditing/Token.php">
     <LessSpecificReturnStatement>
@@ -3773,32 +4113,12 @@
   <file src="lib/private/Files/Node/HookConnector.php">
     <UndefinedInterfaceMethod>
       <code><![CDATA[emit]]></code>
-      <code><![CDATA[emit]]></code>
-      <code><![CDATA[emit]]></code>
-      <code><![CDATA[emit]]></code>
-      <code><![CDATA[emit]]></code>
-      <code><![CDATA[emit]]></code>
-      <code><![CDATA[emit]]></code>
-      <code><![CDATA[emit]]></code>
-      <code><![CDATA[emit]]></code>
-      <code><![CDATA[emit]]></code>
-      <code><![CDATA[emit]]></code>
-      <code><![CDATA[emit]]></code>
-      <code><![CDATA[emit]]></code>
     </UndefinedInterfaceMethod>
   </file>
   <file src="lib/private/Files/Node/LazyFolder.php">
     <InvalidReturnStatement>
       <code><![CDATA[$this->__call(__FUNCTION__, func_get_args())]]></code>
     </InvalidReturnStatement>
-  </file>
-  <file src="lib/private/Files/Node/LazyUserFolder.php">
-    <LessSpecificReturnStatement>
-      <code><![CDATA[$node]]></code>
-    </LessSpecificReturnStatement>
-    <MoreSpecificReturnType>
-      <code><![CDATA[Folder]]></code>
-    </MoreSpecificReturnType>
   </file>
   <file src="lib/private/Files/Node/Node.php">
     <InvalidNullableReturnType>
@@ -3869,14 +4189,7 @@
     <FalsableReturnStatement>
       <code><![CDATA[$firstBlock]]></code>
     </FalsableReturnStatement>
-    <InvalidReturnStatement>
-      <code><![CDATA[$result]]></code>
-    </InvalidReturnStatement>
-    <InvalidReturnType>
-      <code><![CDATA[int]]></code>
-    </InvalidReturnType>
     <InvalidScalarArgument>
-      <code><![CDATA[$lastChunkPos]]></code>
       <code><![CDATA[$size]]></code>
     </InvalidScalarArgument>
   </file>
@@ -3923,17 +4236,7 @@
       <code><![CDATA[ob_get_clean()]]></code>
     </FalsableReturnStatement>
   </file>
-  <file src="lib/private/InitialStateService.php">
-    <UndefinedInterfaceMethod>
-      <code><![CDATA[query]]></code>
-    </UndefinedInterfaceMethod>
-  </file>
   <file src="lib/private/IntegrityCheck/Checker.php">
-    <InvalidArrayAccess>
-      <code><![CDATA[$x509->getDN(X509::DN_OPENSSL)['CN']]]></code>
-      <code><![CDATA[$x509->getDN(X509::DN_OPENSSL)['CN']]]></code>
-      <code><![CDATA[$x509->getDN(true)['CN']]]></code>
-    </InvalidArrayAccess>
     <UndefinedInterfaceMethod>
       <code><![CDATA[getOnlyDefaultAliases]]></code>
     </UndefinedInterfaceMethod>
@@ -4077,27 +4380,12 @@
       <code><![CDATA[filemtime($this->getDefaultCertificatesBundlePath())]]></code>
     </FalsableReturnStatement>
   </file>
-  <file src="lib/private/Security/Crypto.php">
-    <InternalMethod>
-      <code><![CDATA[decrypt]]></code>
-      <code><![CDATA[encrypt]]></code>
-      <code><![CDATA[setIV]]></code>
-      <code><![CDATA[setIV]]></code>
-      <code><![CDATA[setPassword]]></code>
-      <code><![CDATA[setPassword]]></code>
-    </InternalMethod>
-  </file>
   <file src="lib/private/Security/Normalizer/IpAddress.php">
     <FalsableReturnStatement>
       <code><![CDATA[inet_ntop(substr($binary, -4))]]></code>
     </FalsableReturnStatement>
   </file>
   <file src="lib/private/Session/Internal.php">
-    <MoreSpecificImplementedParamType>
-      <code><![CDATA[$value]]></code>
-    </MoreSpecificImplementedParamType>
-  </file>
-  <file src="lib/private/Session/Memory.php">
     <MoreSpecificImplementedParamType>
       <code><![CDATA[$value]]></code>
     </MoreSpecificImplementedParamType>
@@ -4114,12 +4402,6 @@
     <TypeDoesNotContainType>
       <code><![CDATA[ctype_digit($this->dbPort)]]></code>
     </TypeDoesNotContainType>
-    <UndefinedThisPropertyFetch>
-      <code><![CDATA[$this->dbprettyname]]></code>
-      <code><![CDATA[$this->dbprettyname]]></code>
-      <code><![CDATA[$this->dbprettyname]]></code>
-      <code><![CDATA[$this->dbprettyname]]></code>
-    </UndefinedThisPropertyFetch>
   </file>
   <file src="lib/private/Share20/DefaultShareProvider.php">
     <FalsableReturnStatement>
@@ -4140,29 +4422,20 @@
       <code><![CDATA[get]]></code>
     </UndefinedInterfaceMethod>
   </file>
-  <file src="lib/private/SubAdmin.php">
-    <UndefinedInterfaceMethod>
-      <code><![CDATA[listen]]></code>
-      <code><![CDATA[listen]]></code>
-    </UndefinedInterfaceMethod>
-  </file>
   <file src="lib/private/Support/Subscription/Registry.php">
     <UndefinedInterfaceMethod>
       <code><![CDATA[getSupportedApps]]></code>
     </UndefinedInterfaceMethod>
   </file>
-  <file src="lib/private/Tags.php">
-    <InvalidScalarArgument>
-      <code><![CDATA[$from]]></code>
-      <code><![CDATA[$names]]></code>
-    </InvalidScalarArgument>
-    <MoreSpecificImplementedParamType>
-      <code><![CDATA[$tag]]></code>
-    </MoreSpecificImplementedParamType>
-  </file>
   <file src="lib/private/Teams/TeamManager.php">
+    <LessSpecificReturnStatement>
+      <code><![CDATA[array_map($this->circleToTeam(...), $this->circlesManager->probeCircles())]]></code>
+    </LessSpecificReturnStatement>
+    <MoreSpecificReturnType>
+      <code><![CDATA[array]]></code>
+    </MoreSpecificReturnType>
     <UndefinedDocblockClass>
-      <code><![CDATA[Circle]]></code>
+      <code><![CDATA[Circle[]]]></code>
     </UndefinedDocblockClass>
   </file>
   <file src="lib/private/Template/Base.php">
@@ -4199,18 +4472,6 @@
       <code><![CDATA[$request->server]]></code>
       <code><![CDATA[$request->server]]></code>
     </NoInterfaceProperties>
-    <RedundantCondition>
-      <code><![CDATA[$this->manager instanceof PublicEmitter]]></code>
-    </RedundantCondition>
-  </file>
-  <file src="lib/private/User/User.php">
-    <UndefinedInterfaceMethod>
-      <code><![CDATA[emit]]></code>
-      <code><![CDATA[emit]]></code>
-      <code><![CDATA[emit]]></code>
-      <code><![CDATA[emit]]></code>
-      <code><![CDATA[emit]]></code>
-    </UndefinedInterfaceMethod>
   </file>
   <file src="lib/private/legacy/OC_App.php">
     <InvalidArgument>
@@ -4218,14 +4479,14 @@
     </InvalidArgument>
   </file>
   <file src="lib/private/legacy/OC_Helper.php">
+    <InternalClass>
+      <code><![CDATA[new View('/' . $user->getUID() . '/files')]]></code>
+    </InternalClass>
     <InternalMethod>
       <code><![CDATA[getAbsolutePath]]></code>
+      <code><![CDATA[getFileInfo]]></code>
+      <code><![CDATA[new View('/' . $user->getUID() . '/files')]]></code>
     </InternalMethod>
-  </file>
-  <file src="lib/private/legacy/OC_User.php">
-    <UndefinedClass>
-      <code><![CDATA[\Test\Util\User\Dummy]]></code>
-    </UndefinedClass>
   </file>
   <file src="lib/public/AppFramework/Http/Response.php">
     <LessSpecificReturnStatement>
@@ -4234,6 +4495,21 @@
     <MoreSpecificReturnType>
       <code><![CDATA[array{X-Request-Id: string, Cache-Control: string, Content-Security-Policy: string, Feature-Policy: string, X-Robots-Tag: string, Last-Modified?: string, ETag?: string, ...H}]]></code>
     </MoreSpecificReturnType>
+  </file>
+  <file src="lib/public/EventDispatcher/IEventListener.php">
+    <MismatchingDocblockParamType>
+      <code><![CDATA[T]]></code>
+    </MismatchingDocblockParamType>
+  </file>
+  <file src="lib/public/ICache.php">
+    <AmbiguousConstantInheritance>
+      <code><![CDATA[DEFAULT_TTL]]></code>
+    </AmbiguousConstantInheritance>
+  </file>
+  <file src="ocs/v1.php">
+    <InternalMethod>
+      <code><![CDATA[setup]]></code>
+    </InternalMethod>
   </file>
   <file src="public.php">
     <DeprecatedMethod>
@@ -4247,9 +4523,6 @@
     </DeprecatedMethod>
   </file>
   <file src="tests/lib/TestCase.php">
-    <DeprecatedMethod>
-      <code><![CDATA[$container]]></code>
-    </DeprecatedMethod>
     <InternalMethod>
       <code><![CDATA[lockFile]]></code>
       <code><![CDATA[unlockFile]]></code>

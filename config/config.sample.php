@@ -1,7 +1,7 @@
 <?php
 
 /**
- * SPDX-FileCopyrightText: 2016-2024 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-FileCopyrightText: 2016-2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
  * SPDX-License-Identifier: AGPL-3.0-only
  */
@@ -49,8 +49,8 @@ $CONFIG = [
 	 *
 	 * Value must be an integer, comprised between 0 and 511.
 	 *
-	 * When config.php is shared between different servers, this value should be overriden with "NC_serverid=<int>" on each server.
-	 * Note that it must be overriden for CLI and for your webserver.
+	 * When config.php is shared between different servers, this value should be overridden with "NC_serverid=<int>" on each server.
+	 * Note that it must be overridden for CLI and for your webserver.
 	 *
 	 * Example for CLI: NC_serverid=42 occ config:list system
 	 */
@@ -300,28 +300,71 @@ $CONFIG = [
 	'allow_user_to_change_display_name' => true,
 
 	/**
-	 * The directory where the skeleton files are located. These files will be
-	 * copied to the data directory of new users. Set empty string to not copy any
-	 * skeleton files. If unset and templatedirectory is an empty string, shipped
-	 * templates will be used to create a template directory for the user.
-	 * ``{lang}`` can be used as a placeholder for the language of the user.
-	 * If the directory does not exist, it falls back to non-dialect (from ``de_DE``
-	 * to ``de``). If that does not exist either, it falls back to ``default``
+	 * The directory containing initial content copied to a user's personal files
+	 * during their first login. This content can include ordinary files and
+	 * folders, such as welcome documents, example files, or organization-wide
+	 * reusable documents and folder structures.
 	 *
-	 * Defaults to ``core/skeleton`` in the Nextcloud directory.
+	 * The path may include the optional ``{lang}`` placeholder to select
+	 * language-specific content. The placeholder is replaced with the user's
+	 * language code. For example, when this is set to
+	 * ``/path/to/skeleton/{lang}`` and a user's language is ``de_DE``, Nextcloud
+	 * first looks for ``/path/to/skeleton/de_DE``. If that directory does not
+	 * exist, Nextcloud falls back to the base language code (``de`` in this
+	 * example), looking for ``/path/to/skeleton/de``. If that directory also does
+	 * not exist, Nextcloud looks for ``/path/to/skeleton/default``.
+	 *
+	 * If the path does not include ``{lang}``, Nextcloud uses the configured
+	 * directory directly. Only one matching directory is used; content from
+	 * fallback directories is not merged. If no matching directory exists, no
+	 * content is copied.
+	 *
+	 * Set to an empty string (``''``) to disable copying skeleton content.
+	 *
+	 * NOTE: Copying skeleton content also triggers automatic initialization of the
+	 * user's template directory (see ``templatedirectory``). Setting this
+	 * parameter to an empty string therefore prevents template initialization on
+	 * first login. Users can still initialize a template directory later through
+	 * the Files UI, which uses the OCS API, but doing so does not copy skeleton
+	 * content. The template source directory itself is configured separately and is
+	 * not derived from this directory.
+	 *
+	 * Defaults to ``core/skeleton`` relative to the Nextcloud installation root.
 	 */
 	'skeletondirectory' => '/path/to/nextcloud/core/skeleton',
 
 	/**
-	 * The directory where the template files are located. These files will be
-	 * copied to the template directory of new users. Set empty string to not copy any
-	 * template files.
-	 * ``{lang}`` can be used as a placeholder for the language of the user.
-	 * If the directory does not exist, it falls back to non-dialect (from ``de_DE``
-	 * to ``de``). If that does not exist either, it falls back to ``default``
+	 * The directory containing template content that can be copied to a user's
+	 * template directory. Template files are ordinary files that users can select
+	 * as reusable templates when creating supported file types in the Files app.
 	 *
-	 * To disable creating a template directory, set both skeletondirectory and
-	 * templatedirectory to empty strings.
+	 * Like ``skeletondirectory``, this path may contain the optional ``{lang}``
+	 * placeholder. Nextcloud resolves it using the same language, base-language,
+	 * and ``default`` fallback order described for ``skeletondirectory``. The
+	 * placeholder is resolved independently for this setting.
+	 *
+	 * If the path does not include ``{lang}``, Nextcloud uses the configured
+	 * directory directly. Only one matching directory is used; content from
+	 * fallback directories is not merged. If no matching directory exists, no
+	 * template content is copied.
+	 *
+	 * This setting is independent of ``skeletondirectory``. Its default value is
+	 * ``core/skeleton/Templates`` relative to the Nextcloud installation root.
+	 * Changing ``skeletondirectory`` does not change that value. If a custom
+	 * skeleton directory contains a ``Templates`` subdirectory, Nextcloud copies
+	 * it as ordinary skeleton content; it does not automatically use it as the
+	 * user's template directory.
+	 *
+	 * Template content is copied only when the target template folder is empty.
+	 *
+	 * Set to an empty string (``''``) to disable copying template content from
+	 * this source. During automatic first-login initialization, Nextcloud may
+	 * still create or reuse the default template folder, but it will not copy
+	 * content from this source or configure that folder as the user's template
+	 * directory.
+	 *
+	 * Defaults to ``core/skeleton/Templates`` relative to the Nextcloud
+	 * installation root, regardless of the ``skeletondirectory`` value.
 	 */
 	'templatedirectory' => '/path/to/nextcloud/templates',
 
@@ -330,20 +373,43 @@ $CONFIG = [
 	 */
 
 	/**
-	 * Lifetime of the remember login cookie. This should be larger than the
-	 * session_lifetime. If it is set to 0, remember me is disabled.
+	 * Lifetime of logins where the user selected "Remember me", in seconds.
 	 *
-	 * Defaults to ``60*60*24*15`` seconds (15 days)
+	 * A value > ``0`` means "Remember me" is available.
+	 * To make "Remember me" unavailable to users, set to ``0``.
+	 *
+	 * To avoid unexpected expiry, set this higher than ``session_lifetime``.
+	 *
+	 * Despite the key name, this also affects server-side expiration of remembered
+	 * login tokens. Clearing browser cookies removes remembered login on that
+	 * browser, but does not itself revoke server-side remember tokens.
+	 *
+	 * Defaults to ``60*60*24*15`` seconds (15 days).
 	 */
 	'remember_login_cookie_lifetime' => 60 * 60 * 24 * 15,
 
 	/**
-	 * The lifetime of a session after inactivity.
+	 * Lifetime of authenticated sessions after inactivity, in seconds.
 	 *
-	 * The maximum possible time is limited by the ``session.gc_maxlifetime`` php.ini setting
-	 * which would overwrite this option if it is less than the value in the ``config.php``
+	 * When "Remember me" is enabled, users may be transparently
+	 * re-authenticated after session expiry/logout while the remember-login
+	 * cookie remains valid.
 	 *
-	 * Defaults to ``60*60*24`` seconds (24 hours)
+	 * To avoid earlier-than-expected remembered-login expiry, set
+	 * ``remember_login_cookie_lifetime`` higher than this value.
+	 *
+	 * Effective behavior also depends on related settings:
+	 * - ``session_keepalive`` can extend active Web UI sessions via heartbeat requests.
+	 * - ``session_relaxed_expiry`` may allow sessions to persist longer than this value.
+	 * - ``auto_logout`` can enforce logout behavior in the Web UI.
+	 *
+	 * The effective maximum retention also depends on PHP settings and external
+	 * session-backend cleanup policies, including (but not limited to) PHP's
+	 * ``session.gc_maxlifetime`` and environment-specific cleanup behavior (e.g., distro
+	 * cron/tmpfiles policies and handler-specific GC behavior). These may override this
+	 * value.
+	 *
+	 * Defaults to ``60*60*24`` seconds (24 hours).
 	 */
 	'session_lifetime' => 60 * 60 * 24,
 
@@ -351,6 +417,19 @@ $CONFIG = [
 	 * The timeout in seconds for requests to servers made by the DAV component (e.g., needed for federated shares).
 	 */
 	'davstorage.request_timeout' => 30,
+
+	/**
+	 * Allow WebDAV based storages to connect to servers with local addresses
+	 * (e.g., a NAS on the local network). This applies to WebDAV and Nextcloud
+	 * external storages and to the file access of federated shares, without
+	 * allowing local addresses globally as ``allow_local_remote_servers`` does.
+	 *
+	 * Users who can create personal external storages can then make the server
+	 * send requests to hosts on the local network.
+	 *
+	 * Defaults to ``false``
+	 */
+	'davstorage_allow_local_address' => false,
 
 	/**
 	 * The timeout in seconds for synchronizing address books, e.g., federated system address books (as run by ``occ federation:sync-addressbooks``).
@@ -382,6 +461,18 @@ $CONFIG = [
 	 * Defaults to ``true``
 	 */
 	'session_keepalive' => true,
+
+	/**
+	 * When enabled, this flag allows the download of a directory to proceed
+	 * even if some files or subdirectories are marked as non-downloadable.
+	 * If files are corrupted, missing, or the server encounter temporary errors
+	 * they are logged in a `missing_files[_unique_id].json` within the archive,
+	 * along with the cause. When disabled, the download is denied if any file
+	 * or subdirectory is marked as non-downloadable. Files that cannot be read
+	 * while the archive is being streamed are left out or incomplete, and only
+	 * logged in the server log.
+	 */
+	'archive_report_missing_files' => true,
 
 	/**
 	 * Enable or disable the automatic logout after session_lifetime, even if session
@@ -967,6 +1058,15 @@ $CONFIG = [
 	'updatechecker' => true,
 
 	/**
+	 * Re-run the code integrity check once a day in a background job and notify
+	 * admins when its result changes, for example when a file inside the Nextcloud
+	 * or app folders is modified or added.
+	 *
+	 * Defaults to ``true``
+	 */
+	'integrity.check.scheduled' => true,
+
+	/**
 	 * URL that Nextcloud should use to look for updates
 	 *
 	 * Defaults to ``https://updates.nextcloud.com/updater_server/``
@@ -1547,16 +1647,61 @@ $CONFIG = [
 	'preview_imaginary_key' => 'secret',
 
 	/**
+	 * Set the address of an ffmpeg-over-ip server to generate video previews on,
+	 * as ``host:port``, ``tls://host:port`` or ``unix:/path/to/socket``. This is
+	 * not an HTTP URL. Also requires the ``OC\Preview\MovieRemote`` provider to
+	 * be enabled in the ``enabledPreviewProviders`` array. Neither ffmpeg nor the
+	 * ffmpeg-over-ip client is needed on the Nextcloud server in that case.
+	 *
+	 * The server reads the videos from Nextcloud over the same connection, so
+	 * it needs no access to the data directory. ffmpeg-over-ip itself does not
+	 * encrypt the connection and does not authenticate the server, so anyone
+	 * answering on this address can read the videos. Either only use it within
+	 * a trusted network, or put a TLS terminating proxy (e.g. stunnel) in front
+	 * of the server and use a ``tls://`` address. Like for other outgoing
+	 * connections of Nextcloud, its certificate is verified against Nextcloud's
+	 * certificate bundle, so a certificate of an internal CA has to be imported
+	 * with ``occ security:certificates:import``.
+	 *
+	 * Like with ``OC\Preview\Movie``, the server can only read up to 20 MB of
+	 * videos on storages that are not local (e.g. S3 or external storage), and
+	 * only the first 10 MB of videos on storages that cannot seek (e.g. WebDAV
+	 * or FTP external storage).
+	 *
+	 * If ``OC\Preview\Movie`` is enabled as well, the server is tried first and
+	 * the local ffmpeg is only used if the server could not generate a preview.
+	 *
+	 * See https://github.com/steelbrain/ffmpeg-over-ip
+	 */
+	'preview_ffmpeg_address' => 'ffmpeg-over-ip:5050',
+
+	/**
+	 * The ``authSecret`` configured on the ffmpeg-over-ip server.
+	 */
+	'preview_ffmpeg_key' => 'secret',
+
+	/**
+	 * Seconds generating a single video preview on the ffmpeg-over-ip server
+	 * may take in total. Values below 1 use the default.
+	 *
+	 * Defaults to ``120``
+	 */
+	'preview_ffmpeg_timeout' => 120,
+
+	/**
 	 * Only register providers that have been explicitly enabled
 	 *
 	 * The following providers are disabled by default due to performance or privacy
 	 * concerns:
 	 *
+	 *  - ``OC\Preview\AVIFImagick``
 	 *  - ``OC\Preview\EMF``
 	 *  - ``OC\Preview\Font``
 	 *  - ``OC\Preview\HEIC``
 	 *  - ``OC\Preview\Illustrator``
+	 *  - ``OC\Preview\JP2``
 	 *  - ``OC\Preview\Movie``
+	 *  - ``OC\Preview\MovieRemote``
 	 *  - ``OC\Preview\MP3``
 	 *  - ``OC\Preview\MSOffice2003``
 	 *  - ``OC\Preview\MSOffice2007``
@@ -1574,6 +1719,13 @@ $CONFIG = [
 	 *   - ``OC\Preview\Imaginary``
 	 *   - ``OC\Preview\ImaginaryPDF``
 	 *
+	 * AVIF has two providers for the same mimetype. ``OC\Preview\AVIF`` is enabled
+	 * by default and decodes with GD, which handles AVIF only when PHP was built
+	 * against a libgd that supports it. ``OC\Preview\AVIFImagick`` covers the
+	 * builds where it was not, and registers only when ImageMagick reports an
+	 * AVIF delegate. Enabling it alongside the default is the useful case: GD is
+	 * tried first, and ImageMagick is tried after it if GD returns nothing.
+	 *
 	 * Defaults to the following providers:
 	 *
 	 *  - ``OC\Preview\PNG``
@@ -1583,6 +1735,7 @@ $CONFIG = [
 	 *  - ``OC\Preview\XBitmap``
 	 *  - ``OC\Preview\Krita``
 	 *  - ``OC\Preview\WebP``
+	 *  - ``OC\Preview\AVIF``
 	 *  - ``OC\Preview\MarkDown``
 	 *  - ``OC\Preview\TXT``
 	 *  - ``OC\Preview\OpenDocument``
@@ -1596,26 +1749,34 @@ $CONFIG = [
 		'OC\Preview\XBitmap',
 		'OC\Preview\Krita',
 		'OC\Preview\WebP',
+		'OC\Preview\AVIF',
 		'OC\Preview\MarkDown',
 		'OC\Preview\TXT',
 		'OC\Preview\OpenDocument',
 	],
 
 	/**
-	 * Maximum file size for metadata generation.
-	 * If a file exceeds this size, metadata generation will be skipped.
+	 * Maximum file size for file metadata generation.
 	 *
-	 * NOTE: memory equivalent to this size will be used for metadata generation.
+	 * Files larger than this limit will be skipped.
 	 *
-	 * Default: 256 megabytes.
+	 * This limit helps bound resource usage during metadata generation. Actual
+	 * resource usage depends on the active metadata providers and how they
+	 * process files. As a rough guide, memory usage may scale with file size.
+	 *
+	 * Default: 256 MiB.
 	 */
 	'metadata_max_filesize' => 256,
 
 	/**
 	 * Maximum file size for file conversion.
-	 * If a file exceeds this size, the file will not be converted.
 	 *
-	 * Default: 100 MiB
+	 * Files larger than this limit will be skipped.
+	 *
+	 * Raising this limit may increase conversion time, resource usage, and the
+	 * risk of timeouts or conversion failures depending on the provider.
+	 *
+	 * Default: 100 MiB.
 	 */
 	'max_file_conversion_filesize' => 100,
 
@@ -1660,15 +1821,6 @@ $CONFIG = [
 	'comments.managerFactory' => '\OC\Comments\ManagerFactory',
 
 	/**
-	 * Replaces the default System Tags Manager Factory. This can be utilized if an
-	 * own or 3rd-party SystemTagsManager should be used that – for instance – uses the
-	 * filesystem instead of the database to keep the tags.
-	 *
-	 * Defaults to ``\OC\SystemTag\ManagerFactory``
-	 */
-	'systemtags.managerFactory' => '\OC\SystemTag\ManagerFactory',
-
-	/**
 	 * Maintenance
 	 *
 	 * These options are for halting user activity when you are performing server
@@ -1700,6 +1852,19 @@ $CONFIG = [
 	 * Defaults to ``100`` which disables the feature
 	 */
 	'maintenance_window_start' => 1,
+
+	/**
+	 * Background job classes that are never picked up by cron, webcron, AJAX
+	 * or ``occ background-job:worker``. The jobs stay registered and can still
+	 * be run manually with ``occ background-job:execute``.
+	 *
+	 * Use the fully qualified class names as listed by ``occ background-job:list``.
+	 *
+	 * Defaults to an empty array
+	 */
+	'excluded_jobs' => [
+		'OCA\\Files\\BackgroundJob\\DeleteOrphanedItems',
+	],
 
 	/**
 	 * Log all LDAP requests into a file
@@ -1769,6 +1934,94 @@ $CONFIG = [
 	 * Defaults to ``''`` (empty string)
 	 */
 	'memcache_customprefix' => 'mycustomprefix',
+
+	/**
+	 * Connection details for the Key-Value store used for in-memory caching,
+	 * for example when using Valkey or Redis.
+	 *
+	 * This is the brand-independent version of the ``redis`` and
+	 * ``redis.cluster`` options below without depending on ``php-redis``
+	 * meaning no additional PHP extension needs to be installed.
+	 * Redis and Valkey 4.0 up to 8.0 are supported, for SSL support Redis v6 or higher is required,
+	 * Valkey 9 is supported but without support for numbered databased when using cluster mode.
+	 *
+	 * Warning: If the cache server is not hosted on the same machine as Nextcloud,
+	 * this can have a network overhead compared to the ``php-redis`` based backend below.
+	 *
+	 * Three topologies are supported:
+	 * a single server, a Sentinel managed replication set, and a
+	 * server cluster. Configure exactly one of ``server``, ``sentinel`` or
+	 * ``seeds``.
+	 *
+	 * For enhanced security, it is recommended to configure ACLs in
+	 * the cache server and configure the ``user`` and ``password`` (or a TLS
+	 * client certificate). Alternatively, you can also configure the cache
+	 * server to just use a ``password``.
+	 * See https://valkey.io/topics/security/ for more information when using Valkey.
+	 */
+	'memcache.kvstore' => [
+		/**
+		 * Single server setup.
+		 *
+		 * Also used as the connection template for the ``sentinel`` managed
+		 * primary / replica connections.
+		 */
+		'server' => [
+			'host' => 'localhost', // can also be a Unix domain socket: '/tmp/cache.sock'
+			'port' => 6379, // ignored for Unix domain sockets
+			// Protocol used to connect. One of 'tcp', 'tls' or 'unix'.
+			// When omitted it is derived from the host (a leading '/' means 'unix').
+			'protocol' => 'tcp',
+		],
+
+		/**
+		 * Sentinel managed replication setup.
+		 *
+		 * Provide the name of the monitored service and one entry per Sentinel
+		 * node. Each seed uses the same format as the ``server`` entry above.
+		 * Uncomment to enable and remove the ``server`` / ``seeds`` entries.
+		 */
+		//'sentinel' => [
+		//	'service' => 'mymaster',
+		//	'seeds' => [
+		//		['host' => 'localhost', 'port' => 26379],
+		//		['host' => 'localhost', 'port' => 26380],
+		//	],
+		//],
+
+		/**
+		 * Cluster setup.
+		 *
+		 * Provide some or all of the cluster nodes to bootstrap discovery.
+		 * Each seed uses the same format as the ``server`` entry above.
+		 * Uncomment to enable and remove the ``server`` / ``sentinel`` entries.
+		 */
+		//'seeds' => [
+		//	['host' => 'localhost', 'port' => 7000],
+		//	['host' => 'localhost', 'port' => 7001],
+		//],
+
+		// Optional: username, only sent when the cache server uses ACLs.
+		'user' => '',
+		// Optional: if not defined, no password will be used.
+		'password' => '',
+		// Optional: select a numbered database. Only supported for single
+		// servers and Sentinel setups, clusters always use database 0.
+		'dbindex' => 0,
+		// Optional: connection timeout in seconds (float). 0 means no timeout.
+		'timeout' => 0.0,
+		// Optional: read/write timeout in seconds (float). 0 means no timeout.
+		'read_timeout' => 0.0,
+		// Optional: keep the connection open across requests. Defaults to false.
+		'persistent' => false,
+		// Optional: when the 'tls' protocol is used, provide the SSL context.
+		// SSL context options, see https://www.php.net/manual/en/context.ssl.php
+		//'ssl_context' => [
+		//	'local_cert' => '/certs/cache.crt',
+		//	'local_pk' => '/certs/cache.key',
+		//	'cafile' => '/certs/ca.crt',
+		//],
+	],
 
 	/**
 	 * Connection details for Redis to use for memory caching in a single server configuration.
@@ -2125,6 +2378,34 @@ $CONFIG = [
 	'sharing.federation.allowSelfSignedCertificates' => false,
 
 	/**
+	 * The timeout in seconds for requests made to remote servers when accessing
+	 * federated shares, e.g. fetching the share info or checking whether the
+	 * remote server is reachable. Increase it if the remote server is slow to
+	 * answer, e.g. under heavy load.
+	 *
+	 * Defaults to ``10`` seconds.
+	 */
+	'sharing.federation.request_timeout' => 10,
+
+	/**
+	 * Override the ``apiVersion`` advertised in the local OCM discovery document.
+	 * Setting this to a non-empty string also removes the non-standard ``version``
+	 * field. Leave empty for compatibility with older Nextcloud servers.
+	 *
+	 * Defaults to ``''`` (empty string)
+	 */
+	'sharing.federation.ocm.apiVersion' => '',
+
+	/**
+	 * Remove the non-standard ``publicKey`` field from the local OCM discovery
+	 * document. Enable this only when all federated peers support RFC 9421 HTTP
+	 * signatures, for example when all peers run Nextcloud 35 or higher.
+	 *
+	 * Defaults to ``false``
+	 */
+	'sharing.federation.ocm.removePublicKey' => false,
+
+	/**
 	 * Hashing
 	 */
 
@@ -2195,6 +2476,14 @@ $CONFIG = [
 	 * can be ``'WAL'`` or ``'DELETE'``. See https://www.sqlite.org/wal.html for more details.
 	 */
 	'sqlite.journal_mode' => 'DELETE',
+
+	/**
+	 * Number of milliseconds a SQLite3 connection will wait for a lock held by
+	 * another connection to clear before giving up with a "database is locked"
+	 * error. See https://www.sqlite.org/pragma.html#pragma_busy_timeout for
+	 * more details.
+	 */
+	'sqlite.busy_timeout' => 30000,
 
 	/**
 	 * During setup, if requirements are met (see below), this setting is set to true
@@ -2402,9 +2691,9 @@ $CONFIG = [
 	 * Changing this may cause older, unsupported clients to malfunction, potentially
 	 * leading to data loss or unexpected behavior.
 	 *
-	 * Defaults to ``3.2.50``
+	 * Defaults to ``3.4.50``
 	 */
-	'minimum.supported.desktop.version' => '3.2.50',
+	'minimum.supported.desktop.version' => '3.4.50',
 
 	/**
 	 * Specify the maximum Nextcloud desktop client version allowed to sync with this
@@ -2441,6 +2730,22 @@ $CONFIG = [
 	 * Defaults to ``false``
 	 */
 	'localstorage.unlink_on_truncate' => false,
+
+	/**
+	 * Amount of physical disk space (in bytes) to keep available on the data
+	 * directory's filesystem. The free space reported for local storage is
+	 * reduced by this margin, so uploads are rejected before the disk is
+	 * actually full. This prevents users (in particular those with unlimited
+	 * quota) from filling up all available space, which would starve the
+	 * database, temporary files and logs and can render the instance
+	 * unrecoverable.
+	 *
+	 * Set this to a value large enough to keep the instance operational, or
+	 * to ``0`` to report the free space as-is.
+	 *
+	 * Defaults to 100 MiB
+	 */
+	'localstorage.min_free_space' => 100 * 1024 * 1024,
 
 	/**
 	 * Include external storage mounts in quota calculations.
@@ -2592,6 +2897,19 @@ $CONFIG = [
 	 * Defaults to ``[]`` (empty array)
 	 */
 	'allowed_admin_ranges' => ['192.0.2.42/32', '233.252.0.0/24', '2001:db8::13:37/64'],
+
+	/**
+	 * List of trusted IP ranges that can bypass password confirmation.
+	 * If non-empty, all endpoints marked with the PasswordConfirmationRequired attribute
+	 * won't need a password confirmation when originating from IPs within these ranges.
+	 *
+	 * Supported formats:
+	 * - IPv4 addresses or ranges, e.g., ``192.0.2.42/32``, ``233.252.0.0/24``
+	 * - IPv6 addresses or ranges, e.g., ``2001:db8::13:37/64``
+	 *
+	 * Defaults to ``[]`` (empty array)
+	 */
+	'allowed_no_password_confirmation_ranges' => ['192.0.2.42/32', '233.252.0.0/24', '2001:db8::13:37/64'],
 
 	/**
 	 * Maximum file size (in megabytes) for animating GIFs on public sharing pages.
@@ -2900,13 +3218,6 @@ $CONFIG = [
 	'reference_opengraph' => true,
 
 	/**
-	 * Enable the legacy unified search.
-	 *
-	 * Defaults to ``false``
-	 */
-	'unified_search.enabled' => false,
-
-	/**
 	 * Enable features that do not yet comply with accessibility standards.
 	 *
 	 * Defaults to ``true``
@@ -3011,4 +3322,12 @@ $CONFIG = [
 	 * Defaults to ``0``.
 	 */
 	'preview_expiration_days' => 0,
+
+	/**
+	 * Delete job runs older than a certain number of days.
+	 * Less than one day is not allowed.
+	 *
+	 * Defaults to ``60``.
+	 */
+	'background_jobs_expiration_days' => 60,
 ];

@@ -11,7 +11,6 @@ namespace OCA\Files_Sharing;
 use OCA\FederatedFileSharing\FederatedShareProvider;
 use OCA\Files_Sharing\AppInfo\Application;
 use OCA\Files_Sharing\Event\BeforeTemplateRenderedEvent;
-use OCA\Viewer\Event\LoadViewer;
 use OCP\Accounts\IAccountManager;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\Template\ExternalShareMenuAction;
@@ -108,20 +107,18 @@ class DefaultPublicShareTemplateProvider implements IPublicShareTemplateProvider
 
 		// Load scripts and styles for UI
 		Util::addInitScript('files', 'init');
+		Util::addStyle(Application::APP_ID, 'init');
 		Util::addInitScript(Application::APP_ID, 'init');
 		Util::addInitScript(Application::APP_ID, 'init-public');
+		Util::addStyle('files', 'main');
 		Util::addScript('files', 'main');
+		Util::addStyle(Application::APP_ID, 'public-nickname-handler');
 		Util::addScript(Application::APP_ID, 'public-nickname-handler');
 
 		// Add file-request script if needed
 		$attributes = $share->getAttributes();
 		$isFileRequest = $attributes?->getAttribute('fileRequest', 'enabled') === true;
 		$this->initialState->provideInitialState('isFileRequest', $isFileRequest);
-
-		// Load Viewer scripts
-		if (class_exists(LoadViewer::class)) {
-			$this->eventDispatcher->dispatchTyped(new LoadViewer());
-		}
 
 		$this->initialState->provideInitialState('templates', $this->templateManager->listCreators());
 

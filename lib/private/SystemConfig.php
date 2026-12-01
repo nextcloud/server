@@ -42,6 +42,8 @@ class SystemConfig {
 		'trusted_proxies' => true,
 		'preview_imaginary_url' => true,
 		'preview_imaginary_key' => true,
+		'preview_ffmpeg_address' => true,
+		'preview_ffmpeg_key' => true,
 		'proxyuserpwd' => true,
 		'sentry.dsn' => true,
 		'sentry.public-dsn' => true,
@@ -107,6 +109,9 @@ class SystemConfig {
 					'password' => true,
 				],
 			],
+		],
+		'eurooffice' => [
+			'jwt_secret' => true,
 		],
 		'onlyoffice' => [
 			'jwt_secret' => true,

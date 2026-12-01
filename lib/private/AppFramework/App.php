@@ -17,12 +17,12 @@ use OCP\App\IAppManager;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\ICallbackResponse;
 use OCP\AppFramework\Http\IOutput;
-use OCP\AppFramework\QueryException;
 use OCP\Diagnostics\IEventLogger;
 use OCP\HintException;
 use OCP\IRequest;
 use OCP\Profiler\IProfiler;
 use OCP\Server;
+use Psr\Container\ContainerExceptionInterface;
 
 /**
  * Entry point for every request in your app. You can consider this as your
@@ -79,7 +79,7 @@ class App {
 		$profiler->setEnabled($profiler->isEnabled() && !is_null($urlParams) && isset($urlParams['_route']) && !str_starts_with($urlParams['_route'], 'profiler.'));
 		if ($profiler->isEnabled()) {
 			Server::get(IEventLogger::class)->activate();
-			$profiler->add(new RoutingDataCollector($container['appName'], $controllerName, $methodName));
+			$profiler->add(new RoutingDataCollector($container->get('appName'), $controllerName, $methodName));
 		}
 
 		$eventLogger->start('app:controller:params', 'Gather controller parameters');
@@ -88,12 +88,12 @@ class App {
 			/** @var Request $request */
 			$request = $container->get(IRequest::class);
 			$request->setUrlParameters($urlParams);
-		} elseif (isset($container['urlParams']) && !is_null($container['urlParams'])) {
+		} elseif ($container->has('urlParams') && !is_null($container->get('urlParams'))) {
 			/** @var Request $request */
 			$request = $container->get(IRequest::class);
-			$request->setUrlParameters($container['urlParams']);
+			$request->setUrlParameters($container->get('urlParams'));
 		}
-		$appName = $container['appName'];
+		$appName = $container->get('appName');
 
 		$eventLogger->end('app:controller:params');
 
@@ -102,7 +102,7 @@ class App {
 		// first try $controllerName then go for \OCA\AppName\Controller\$controllerName
 		try {
 			$controller = $container->get($controllerName);
-		} catch (QueryException $e) {
+		} catch (ContainerExceptionInterface) {
 			if (str_contains($controllerName, '\\Controller\\')) {
 				// This is from a global registered app route that is not enabled.
 				[/*OC(A)*/, $app, /* Controller/Name*/] = explode('\\', $controllerName, 3);
@@ -115,7 +115,7 @@ class App {
 				$appNameSpace = self::buildAppNamespace($appName);
 			}
 			$controllerName = $appNameSpace . '\\Controller\\' . $controllerName;
-			$controller = $container->query($controllerName);
+			$controller = $container->get($controllerName);
 		}
 
 		$eventLogger->end('app:controller:load');
@@ -139,7 +139,7 @@ class App {
 
 		$eventLogger->end('app:controller:run');
 
-		$io = $container[IOutput::class];
+		$io = $container->get(IOutput::class);
 
 		if ($profiler->isEnabled()) {
 			$eventLogger->end('runtime');
@@ -168,8 +168,8 @@ class App {
 				$name,
 				$value['value'],
 				$expireDate,
-				$container->getServer()->getWebRoot(),
-				null,
+				$container->get('webRoot'),
+				'',
 				$container->getServer()->get(IRequest::class)->getServerProtocol() === 'https',
 				true,
 				$sameSite

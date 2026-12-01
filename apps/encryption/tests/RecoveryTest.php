@@ -14,10 +14,13 @@ use OC\Files\View;
 use OCA\Encryption\Crypto\Crypt;
 use OCA\Encryption\KeyManager;
 use OCA\Encryption\Recovery;
+use OCP\Config\IUserConfig;
 use OCP\Encryption\IFile;
-use OCP\IConfig;
+use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IAppConfig;
 use OCP\IUser;
 use OCP\IUserSession;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
@@ -29,8 +32,10 @@ class RecoveryTest extends TestCase {
 	private IUserSession&MockObject $userSessionMock;
 	private IUser&MockObject $user;
 	private KeyManager&MockObject $keyManagerMock;
-	private IConfig&MockObject $configMock;
+	private IAppConfig&MockObject $appConfigMock;
+	private IUserConfig&MockObject $userConfigMock;
 	private Crypt&MockObject $cryptMock;
+	private IEventDispatcher&MockObject $eventDispatcherMock;
 
 	private Recovery $instance;
 
@@ -54,9 +59,14 @@ class RecoveryTest extends TestCase {
 			->method('checkRecoveryPassword')
 			->willReturnOnConsecutiveCalls(true, true);
 
+		$this->expectAuditEvents([
+			['encryption.recovery_key.enabled', 'Recovery key was enabled', []],
+			['encryption.recovery_key.enabled', 'Recovery key was enabled', []],
+		]);
+
 		$this->assertTrue($this->instance->enableAdminRecovery('password'));
 		$this->assertArrayHasKey('recoveryAdminEnabled', self::$tempStorage);
-		$this->assertEquals(1, self::$tempStorage['recoveryAdminEnabled']);
+		$this->assertTrue(self::$tempStorage['recoveryAdminEnabled']);
 
 		$this->assertTrue($this->instance->enableAdminRecovery('password'));
 	}
@@ -81,9 +91,13 @@ class RecoveryTest extends TestCase {
 			->method('checkRecoveryPassword')
 			->willReturnOnConsecutiveCalls(true, false);
 
+		$this->expectAuditEvents([
+			['encryption.recovery_key.enabled', 'Recovery key was enabled', []],
+		]);
+
 		$this->assertTrue($this->instance->enableAdminRecovery('password'));
 		$this->assertArrayHasKey('recoveryAdminEnabled', self::$tempStorage);
-		$this->assertEquals(1, self::$tempStorage['recoveryAdminEnabled']);
+		$this->assertTrue(self::$tempStorage['recoveryAdminEnabled']);
 
 		$this->assertFalse($this->instance->enableAdminRecovery('password'));
 	}
@@ -96,6 +110,8 @@ class RecoveryTest extends TestCase {
 		$this->cryptMock->expects($this->once())
 			->method('createKeyPair')
 			->willReturn(false);
+
+		$this->expectAuditEvents([]);
 
 		$this->assertFalse($this->instance->enableAdminRecovery('password'));
 	}
@@ -117,6 +133,10 @@ class RecoveryTest extends TestCase {
 			->with('decryptedPrivateKey', 'password')
 			->willReturn('privateKey');
 
+		$this->expectAuditEvents([
+			['encryption.recovery_key.password_changed', 'Recovery key password was changed', []],
+		]);
+
 		$this->assertTrue($this->instance->changeRecoveryKeyPassword('password', 'passwordOld'));
 	}
 
@@ -130,6 +150,8 @@ class RecoveryTest extends TestCase {
 			->method('decryptPrivateKey')
 			->willReturn(false);
 
+		$this->expectAuditEvents([]);
+
 		$this->assertFalse($this->instance->changeRecoveryKeyPassword('password', 'passwordOld'));
 	}
 
@@ -138,17 +160,21 @@ class RecoveryTest extends TestCase {
 			->method('checkRecoveryPassword')
 			->willReturnOnConsecutiveCalls(true, false);
 
+		$this->expectAuditEvents([
+			['encryption.recovery_key.disabled', 'Recovery key was disabled', []],
+		]);
+
 		$this->assertArrayHasKey('recoveryAdminEnabled', self::$tempStorage);
 		$this->assertTrue($this->instance->disableAdminRecovery('password'));
-		$this->assertEquals(0, self::$tempStorage['recoveryAdminEnabled']);
+		$this->assertFalse(self::$tempStorage['recoveryAdminEnabled']);
 
 		$this->assertFalse($this->instance->disableAdminRecovery('password'));
 	}
 
 	public function testIsRecoveryEnabledForUser(): void {
-		$this->configMock->expects($this->exactly(2))
-			->method('getUserValue')
-			->willReturnOnConsecutiveCalls('1', '0');
+		$this->userConfigMock->expects($this->exactly(2))
+			->method('getValueBool')
+			->willReturnOnConsecutiveCalls(true, false);
 
 		$this->assertTrue($this->instance->isRecoveryEnabledForUser());
 		$this->assertFalse($this->instance->isRecoveryEnabledForUser('admin'));
@@ -156,7 +182,7 @@ class RecoveryTest extends TestCase {
 
 	public function testIsRecoveryKeyEnabled(): void {
 		$this->assertFalse($this->instance->isRecoveryKeyEnabled());
-		self::$tempStorage['recoveryAdminEnabled'] = '1';
+		self::$tempStorage['recoveryAdminEnabled'] = true;
 		$this->assertTrue($this->instance->isRecoveryKeyEnabled());
 	}
 
@@ -164,8 +190,12 @@ class RecoveryTest extends TestCase {
 		$this->viewMock->expects($this->exactly(2))
 			->method('getDirectoryContent')
 			->willReturn([]);
-		$this->assertTrue($this->instance->setRecoveryForUser(0));
-		$this->assertTrue($this->instance->setRecoveryForUser('1'));
+		$this->expectAuditEvents([
+			['encryption.user_recovery.updated', 'Recovery key access for the files of user "%s" was %s', ['userId' => 'admin', 'status' => 'disabled']],
+			['encryption.user_recovery.updated', 'Recovery key access for the files of user "%s" was %s', ['userId' => 'admin', 'status' => 'enabled']],
+		]);
+		$this->assertTrue($this->instance->setRecoveryForUser(false));
+		$this->assertTrue($this->instance->setRecoveryForUser(true));
 	}
 
 	public function testRecoverUserFiles(): void {
@@ -176,8 +206,10 @@ class RecoveryTest extends TestCase {
 		$this->cryptMock->expects($this->once())
 			->method('decryptPrivateKey')
 			->willReturn('privateKey');
+		$this->expectAuditEvents([
+			['encryption.user_files.recovered', 'Files of user "%s" were recovered with the recovery key', ['userId' => 'admin']],
+		]);
 		$this->instance->recoverUsersFiles('password', 'admin');
-		$this->addToAssertionCount(1);
 	}
 
 	public function testRecoverFile(): void {
@@ -220,6 +252,28 @@ class RecoveryTest extends TestCase {
 			['/', 'testkey', 'admin']));
 	}
 
+	public function testRecoverUserFilesWrongPassword(): void {
+		$this->cryptMock->expects($this->once())
+			->method('decryptPrivateKey')
+			->willReturn(false);
+		$this->expectAuditEvents([]);
+		$this->instance->recoverUsersFiles('password', 'admin');
+	}
+
+	/**
+	 * @param list<array{string, string, array<string, string>}> $expected operation, message and parameters of each expected audit event
+	 */
+	private function expectAuditEvents(array $expected): void {
+		$this->eventDispatcherMock->expects($this->exactly(count($expected)))
+			->method('dispatchTyped')
+			->willReturnCallback(function (CriticalActionPerformedEvent $event) use (&$expected): void {
+				[$operation, $message, $parameters] = array_shift($expected);
+				$this->assertSame($operation, $event->getOperation());
+				$this->assertSame($message, $event->getLogMessage());
+				$this->assertSame($parameters, $event->getParameters());
+			});
+	}
+
 	protected function setUp(): void {
 		parent::setUp();
 
@@ -238,51 +292,33 @@ class RecoveryTest extends TestCase {
 
 		$this->cryptMock = $this->getMockBuilder(Crypt::class)->disableOriginalConstructor()->getMock();
 		$this->keyManagerMock = $this->getMockBuilder(KeyManager::class)->disableOriginalConstructor()->getMock();
-		$this->configMock = $this->createMock(IConfig::class);
+		$this->appConfigMock = $this->createMock(IAppConfig::class);
+		$this->userConfigMock = $this->createMock(IUserConfig::class);
 		$this->fileMock = $this->createMock(IFile::class);
 		$this->viewMock = $this->createMock(View::class);
+		$this->eventDispatcherMock = $this->createMock(IEventDispatcher::class);
 
-		$this->configMock->expects($this->any())
-			->method('setAppValue')
-			->willReturnCallback([$this, 'setValueTester']);
+		$this->appConfigMock->expects($this->any())
+			->method('setValueBool')
+			->willReturnCallback(function (string $app, string $key, bool $value): bool {
+				self::$tempStorage[$key] = $value;
+				return true;
+			});
 
-		$this->configMock->expects($this->any())
-			->method('getAppValue')
-			->willReturnCallback([$this, 'getValueTester']);
+		$this->appConfigMock->expects($this->any())
+			->method('getValueBool')
+			->willReturnCallback(function (string $app, string $key, bool $default = false): bool {
+				return self::$tempStorage[$key] ?? $default;
+			});
 
 		$this->instance = new Recovery($this->userSessionMock,
 			$this->cryptMock,
 			$this->keyManagerMock,
-			$this->configMock,
+			$this->appConfigMock,
+			$this->userConfigMock,
 			$this->fileMock,
-			$this->viewMock);
+			$this->viewMock,
+			$this->eventDispatcherMock);
 	}
 
-	/**
-	 * @param $app
-	 * @param $key
-	 * @param $value
-	 */
-	public function setValueTester($app, $key, $value) {
-		self::$tempStorage[$key] = $value;
-	}
-
-	/**
-	 * @param $key
-	 */
-	public function removeValueTester($key) {
-		unset(self::$tempStorage[$key]);
-	}
-
-	/**
-	 * @param $app
-	 * @param $key
-	 * @return mixed
-	 */
-	public function getValueTester($app, $key) {
-		if (!empty(self::$tempStorage[$key])) {
-			return self::$tempStorage[$key];
-		}
-		return null;
-	}
 }

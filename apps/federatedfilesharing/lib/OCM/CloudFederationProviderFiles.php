@@ -9,6 +9,8 @@ namespace OCA\FederatedFileSharing\OCM;
 
 use OC\AppFramework\Http;
 use OC\Files\Filesystem;
+use OC\OCM\OCMSignatoryManager;
+use OC\OCM\Rfc9421SignatoryManager;
 use OCA\FederatedFileSharing\AddressHandler;
 use OCA\FederatedFileSharing\FederatedShareProvider;
 use OCA\Federation\TrustedServers;
@@ -17,7 +19,6 @@ use OCA\Files_Sharing\External\ExternalShare;
 use OCA\Files_Sharing\External\ExternalShareMapper;
 use OCA\Files_Sharing\External\Manager;
 use OCA\GlobalSiteSelector\Service\SlaveService;
-use OCA\Polls\Db\Share;
 use OCP\Activity\IManager as IActivityManager;
 use OCP\App\IAppManager;
 use OCP\Constants;
@@ -34,18 +35,21 @@ use OCP\Files\IFilenameValidator;
 use OCP\Files\ISetupManager;
 use OCP\Files\NotFoundException;
 use OCP\HintException;
+use OCP\Http\Client\IClientService;
+use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IGroupManager;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Notification\IManager as INotificationManager;
+use OCP\OCM\IOCMDiscoveryService;
+use OCP\Security\Signature\ISignatureManager;
 use OCP\Server;
 use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IManager;
 use OCP\Share\IProviderFactory;
 use OCP\Share\IShare;
-use OCP\Util;
 use Override;
 use Psr\Log\LoggerInterface;
 use SensitiveParameter;
@@ -71,6 +75,11 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 		private readonly IProviderFactory $shareProviderFactory,
 		private readonly ISetupManager $setupManager,
 		private readonly ExternalShareMapper $externalShareMapper,
+		private readonly IOCMDiscoveryService $discoveryService,
+		private readonly IClientService $clientService,
+		private readonly ISignatureManager $signatureManager,
+		private readonly OCMSignatoryManager $signatoryManager,
+		private readonly IAppConfig $appConfig,
 	) {
 	}
 
@@ -86,7 +95,15 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 		}
 
 		$protocol = $share->getProtocol();
-		if ($protocol['name'] !== 'webdav') {
+		$protocolName = $protocol['name'] ?? '';
+		// The files provider serves the webdav protocol. It is named directly in the
+		// legacy and new single-protocol formats, and carried as a sibling entry in
+		// the OCM multi-protocol envelope (name => 'multi').
+		if ($protocolName === 'multi') {
+			if (!isset($protocol['webdav']) || !is_array($protocol['webdav'])) {
+				throw new ProviderCouldNotAddShareException('Unsupported protocol for data exchange.', '', Http::STATUS_NOT_IMPLEMENTED);
+			}
+		} elseif ($protocolName !== 'webdav') {
 			throw new ProviderCouldNotAddShareException('Unsupported protocol for data exchange.', '', Http::STATUS_NOT_IMPLEMENTED);
 		}
 
@@ -107,6 +124,32 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 		$ownerFederatedId = $share->getOwner();
 		$shareType = $this->mapShareTypeToNextcloud($share->getShareType());
 
+		// Check for must-exchange-token requirement
+		$requirements = $protocol['webdav']['requirements'] ?? $protocol['options']['requirements'] ?? [];
+		// $requirements comes from remote-supplied protocol data of unknown element types
+		/** @psalm-suppress UnrecognizedExpression */
+		$mustExchangeToken = in_array('must-exchange-token', $requirements);
+		$accessToken = '';
+
+		if ($mustExchangeToken) {
+			// Exchange the sharedSecret for an access token (required)
+			$accessToken = $this->exchangeToken($remote, $token);
+			if ($accessToken === null) {
+				throw new ProviderCouldNotAddShareException('Failed to exchange token as required by must-exchange-token', '', Http::STATUS_BAD_REQUEST);
+			}
+		} else {
+			// Check if remote has exchange-token capability and try to exchange (optional)
+			try {
+				$ocmProvider = $this->discoveryService->discover(rtrim($remote, '/'));
+				if ($ocmProvider->getCapabilities()->hasExchangeToken()) {
+					$accessToken = $this->exchangeToken($remote, $token) ?? '';
+					$this->logger->debug('Exchanged token for remote with exchange-token capability', ['remote' => $remote, 'success' => !empty($accessToken)]);
+				}
+			} catch (\Exception $e) {
+				$this->logger->debug('Could not discover remote capabilities for token exchange', ['remote' => $remote, 'exception' => $e]);
+			}
+		}
+
 		// if no explicit information about the person who created the share was sent
 		// we assume that the share comes from the owner
 		if ($sharedByFederatedId === null) {
@@ -123,11 +166,7 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 
 			if ($shareType === IShare::TYPE_USER) {
 				$this->logger->debug('shareWith before, ' . $shareWith, ['app' => 'files_sharing']);
-				Util::emitHook(
-					'\OCA\Files_Sharing\API\Server2Server',
-					'preLoginNameUsedAsUserName',
-					['uid' => &$shareWith]
-				);
+				$shareWith = $this->userManager->getUserNameFromLoginName($shareWith);
 				$this->logger->debug('shareWith after, ' . $shareWith, ['app' => 'files_sharing']);
 
 				$user = $this->userManager->get($shareWith);
@@ -147,8 +186,8 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 			$externalShare->generateId();
 			$externalShare->setRemote($remote);
 			$externalShare->setRemoteId($remoteId);
-			$externalShare->setShareToken($token);
-			$externalShare->setPassword('');
+			$externalShare->setRefreshToken($token);  // refresh token (sharedSecret)
+			$externalShare->setAccessToken($accessToken ?: null);
 			$externalShare->setName($name);
 			$externalShare->setOwner($owner);
 			$externalShare->setShareType($shareType);
@@ -170,18 +209,25 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 					}
 				}
 
+				$autoAccept = $this->federatedShareProvider->isFederatedTrustedShareAutoAccept() && $trustedServers?->isTrustedServer($remote) === true;
+				// Auto-accepted shares show up in "Shared with you", the others wait in "Pending shares"
+				$link = $this->urlGenerator->linkToRouteAbsolute('files.view.indexView', [
+					'view' => $autoAccept ? 'sharingin' : 'pendingshares',
+				]);
+
 				if ($shareType === IShare::TYPE_USER) {
 					$event = $this->activityManager->generateEvent();
 					$event->setApp('files_sharing')
 						->setType('remote_share')
 						->setSubject(RemoteShares::SUBJECT_REMOTE_SHARE_RECEIVED, [$ownerFederatedId, trim($name, '/'), $ownerDisplayName])
 						->setAffectedUser($shareWith)
+						->setLink($link)
 						->setObject('remote_share', (string)$externalShare->getId(), $name);
 					Server::get(IActivityManager::class)->publish($event);
 					$this->notifyAboutNewShare($shareWith, (string)$externalShare->getId(), $ownerFederatedId, $sharedByFederatedId, $name, $ownerDisplayName);
 
 					// If auto-accept is enabled, accept the share
-					if ($this->federatedShareProvider->isFederatedTrustedShareAutoAccept() && $trustedServers?->isTrustedServer($remote) === true) {
+					if ($autoAccept) {
 						$this->externalShareManager->acceptShare($externalShare, $user);
 					}
 				} else {
@@ -192,12 +238,13 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 							->setType('remote_share')
 							->setSubject(RemoteShares::SUBJECT_REMOTE_SHARE_RECEIVED, [$ownerFederatedId, trim($name, '/'), $ownerDisplayName])
 							->setAffectedUser($user->getUID())
+							->setLink($link)
 							->setObject('remote_share', (string)$externalShare->getId(), $name);
 						Server::get(IActivityManager::class)->publish($event);
 						$this->notifyAboutNewShare($user->getUID(), (string)$externalShare->getId(), $ownerFederatedId, $sharedByFederatedId, $name, $ownerDisplayName);
 
 						// If auto-accept is enabled, accept the share
-						if ($this->federatedShareProvider->isFederatedTrustedShareAutoAccept() && $trustedServers?->isTrustedServer($remote) === true) {
+						if ($autoAccept) {
 							$this->externalShareManager->acceptShare($externalShare, $user);
 						}
 					}
@@ -683,6 +730,100 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 			return $share->getSharedWith();
 		} else {
 			return $share->getShareOwner();
+		}
+	}
+
+	/**
+	 * Exchange a sharedSecret (refresh token) for an access token via the remote server's token endpoint
+	 *
+	 * @param string $remote The remote server URL
+	 * @param string $sharedSecret The shared secret to exchange
+	 * @return string|null The access token, or null on failure
+	 */
+	private function exchangeToken(string $remote, #[SensitiveParameter] string $sharedSecret): ?string {
+		try {
+			$ocmProvider = $this->discoveryService->discover(rtrim($remote, '/'));
+			$tokenEndpoint = $ocmProvider->getTokenEndPoint();
+
+			if ($tokenEndpoint === '') {
+				$this->logger->warning('Remote server does not expose tokenEndPoint', ['remote' => $remote]);
+				return null;
+			}
+
+			$client = $this->clientService->newClient();
+			$clientId = parse_url($this->urlGenerator->getAbsoluteURL('/'), PHP_URL_HOST);
+
+			$payload = [
+				'grant_type' => 'authorization_code',
+				'client_id' => $clientId,
+				'code' => $sharedSecret,
+			];
+
+			$options = [
+				'body' => http_build_query($payload),
+				'headers' => [
+					'Content-Type' => 'application/x-www-form-urlencoded',
+				],
+				'timeout' => 10,
+				'connect_timeout' => 10,
+			];
+
+			try {
+				$options = $this->signatureManager->signOutgoingRequestIClientPayload(
+					new Rfc9421SignatoryManager($this->signatoryManager),
+					$options,
+					'post',
+					$tokenEndpoint
+				);
+				$this->logger->debug('Token request signed successfully', ['remote' => $remote]);
+			} catch (\Exception $e) {
+				$this->logger->error('Failed to sign token request', [
+					'remote' => $remote,
+					'exception' => $e,
+					'endpoint' => $tokenEndpoint,
+				]);
+				return null;
+			}
+
+			$response = $client->post($tokenEndpoint, $options);
+
+			$statusCode = $response->getStatusCode();
+			if ($statusCode !== 200) {
+				$this->logger->warning('Token exchange returned unexpected HTTP status', [
+					'remote' => $remote,
+					'status' => $statusCode,
+				]);
+				return null;
+			}
+
+			$data = json_decode($response->getBody(), true);
+
+			if (!is_array($data)) {
+				$this->logger->warning('Token exchange response is not valid JSON', ['remote' => $remote]);
+				return null;
+			}
+
+			$accessToken = $data['access_token'] ?? null;
+			$tokenType = $data['token_type'] ?? null;
+
+			if (!is_string($accessToken) || $accessToken === '') {
+				$this->logger->warning('Token exchange response missing or invalid access_token', ['remote' => $remote]);
+				return null;
+			}
+
+			if (!is_string($tokenType) || strtolower($tokenType) !== 'bearer') {
+				$this->logger->warning('Token exchange response has unexpected token_type', [
+					'remote' => $remote,
+					'token_type' => $tokenType,
+				]);
+				return null;
+			}
+
+			$this->logger->debug('Successfully exchanged token for access token', ['remote' => $remote]);
+			return $accessToken;
+		} catch (\Exception $e) {
+			$this->logger->warning('Failed to exchange token', ['remote' => $remote, 'exception' => $e]);
+			return null;
 		}
 	}
 }
