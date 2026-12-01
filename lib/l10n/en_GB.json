@@ -263,6 +263,7 @@
     "A valid password must be provided" : "A valid password must be provided",
     "The Login is already being used" : "The Login is already being used",
     "Could not create account" : "Could not create account",
+    "Only the following characters are allowed in a Login: \"a-z\", \"A-Z\", \"0-9\", spaces and \"_.@-'\"" : "Only the following characters are allowed in a Login: \"a-z\", \"A-Z\", \"0-9\", spaces and \"_.@-'\"",
     "A valid Login must be provided" : "A valid Login must be provided",
     "Login contains whitespace at the beginning or at the end" : "Login contains whitespace at the beginning or at the end",
     "Login must not consist of dots only" : "Login must not consist of dots only",
