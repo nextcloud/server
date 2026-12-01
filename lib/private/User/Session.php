@@ -1092,6 +1092,10 @@ class Session implements IUserSession, Emitter {
 	 * @param IUser $user
 	 */
 	public function createRememberMeToken(IUser $user) {
+		if ($this->config->getSystemValueBool('auto_logout', false)) {
+			return;
+		}
+
 		$token = $this->createRememberLoginToken($user->getUID());
 		$this->setMagicInCookie($user->getUID(), $token);
 	}

@@ -11,7 +11,6 @@ namespace Test\Authentication\Login;
 
 use OC\Authentication\Login\FinishRememberedLoginCommand;
 use OC\User\Session;
-use OCP\IConfig;
 
 class FinishRememberedLoginCommandTest extends ALoginTestCommand {
 	#[\Override]
@@ -34,27 +33,9 @@ class FinishRememberedLoginCommandTest extends ALoginTestCommand {
 
 	public function testProcess(): void {
 		$data = $this->getLoggedInLoginData();
-		$this->getAutoMock(IConfig::class)->expects($this->once())
-			->method('getSystemValueBool')
-			->with('auto_logout', false)
-			->willReturn(false);
 		$this->getAutoMock(Session::class)->expects($this->once())
 			->method('createRememberMeToken')
 			->with($this->user);
-
-		$result = $this->cmd->process($data);
-
-		$this->assertTrue($result->isSuccess());
-	}
-
-	public function testProcessNotRemeberedLoginWithAutologout(): void {
-		$data = $this->getLoggedInLoginData();
-		$this->getAutoMock(IConfig::class)->expects($this->once())
-			->method('getSystemValueBool')
-			->with('auto_logout', false)
-			->willReturn(true);
-		$this->getAutoMock(Session::class)->expects($this->never())
-			->method('createRememberMeToken');
 
 		$result = $this->cmd->process($data);
 
