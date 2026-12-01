@@ -6,6 +6,7 @@ declare(strict_types=1);
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
 namespace OC\Avatar;
 
 use OC\KnownUser\KnownUserService;
@@ -53,7 +54,8 @@ class AvatarManager implements IAvatarManager {
 	public function getAvatar(string $userId): IAvatar {
 		$user = $this->userManager->get($userId);
 		if ($user === null) {
-			throw new \Exception('user does not exist');
+			$fakeUserId = $userId[0] . '%fake';
+			return $this->getGuestAvatar($fakeUserId);
 		}
 
 		if (!$user->isEnabled()) {
