@@ -38,4 +38,5 @@ class FeatureContext implements Context, SnippetAcceptingContext {
 	use Search;
 	use WebDav;
 	use Trashbin;
+	use TwoFactorAuth;
 }
