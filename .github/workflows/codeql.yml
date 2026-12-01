@@ -16,9 +16,10 @@ jobs:
     name: Analyze (${{ matrix.language }})
     runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
     permissions:
+      # required to fetch on gmbh
+      contents: read
       # required for all workflows
       security-events: write
-
       # required to fetch internal or private CodeQL packs
       packages: read
 
