@@ -23,6 +23,7 @@ class FeatureContext implements Context, SnippetAcceptingContext {
 	use Search;
 	use WebDav;
 	use Trashbin;
+	use TwoFactorAuth;
 
 	protected function resetAppConfigs(): void {
 		$this->deleteServerConfig('bruteForce', 'whitelist_0');
