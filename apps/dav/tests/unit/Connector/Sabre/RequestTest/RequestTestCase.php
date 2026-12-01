@@ -59,8 +59,12 @@ abstract class RequestTestCase extends TestCase {
 		$this->createUser($name, $password);
 		$tmpFolder = \OC::$server->getTempManager()->getTemporaryFolder();
 		$this->registerMount($name, '\OC\Files\Storage\Local', '/' . $name, ['datadir' => $tmpFolder]);
-		$this->loginAsUser($name);
+		$this->loginUser($name, $password);
 		return new View('/' . $name . '/files');
+	}
+
+	protected function loginUser(string $user, string $password): void {
+		self::loginAsUser($user);
 	}
 
 	/**
