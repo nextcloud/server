@@ -44,7 +44,7 @@ class UserDeletedTokenCleanupListenerTest extends TestCase {
 
 	public function testHandleUnrelated(): void {
 		$event = new Event();
-		$this->manager->expects($this->never())->method('getTokenByUser');
+		$this->manager->expects($this->never())->method('getAllTokensByUser');
 		$this->logger->expects($this->never())->method('error');
 
 		$this->listener->handle($event);
@@ -56,7 +56,7 @@ class UserDeletedTokenCleanupListenerTest extends TestCase {
 		$event = new UserDeletedEvent($user);
 		$exception = new Exception('nope');
 		$this->manager->expects($this->once())
-			->method('getTokenByUser')
+			->method('getAllTokensByUser')
 			->with('user123')
 			->willThrowException($exception);
 		$this->logger->expects($this->once())
@@ -76,7 +76,7 @@ class UserDeletedTokenCleanupListenerTest extends TestCase {
 		$token3 = $this->createMock(IToken::class);
 		$token3->method('getId')->willReturn(3);
 		$this->manager->expects($this->once())
-			->method('getTokenByUser')
+			->method('getAllTokensByUser')
 			->with('user123')
 			->willReturn([
 				$token1,

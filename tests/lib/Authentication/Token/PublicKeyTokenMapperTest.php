@@ -231,6 +231,59 @@ class PublicKeyTokenMapperTest extends TestCase {
 		$this->assertCount(0, $this->mapper->getTokenByUser('user1000'));
 	}
 
+	private function insertTokens(string $uid, int $count, int $version = 2): void {
+		$this->dbConnection->beginTransaction();
+		for ($i = 0; $i < $count; $i++) {
+			$qb = $this->dbConnection->getQueryBuilder();
+			$qb->insert('authtoken')->values([
+				'uid' => $qb->createNamedParameter($uid),
+				'login_name' => $qb->createNamedParameter($uid),
+				'name' => $qb->createNamedParameter('Token ' . $i),
+				'token' => $qb->createNamedParameter($uid . '-v' . $version . '-token-' . $i),
+				'type' => $qb->createNamedParameter(IToken::PERMANENT_TOKEN),
+				'last_activity' => $qb->createNamedParameter($this->time, IQueryBuilder::PARAM_INT),
+				'last_check' => $qb->createNamedParameter($this->time, IQueryBuilder::PARAM_INT),
+				'public_key' => $qb->createNamedParameter('public key'),
+				'private_key' => $qb->createNamedParameter('private key'),
+				'version' => $qb->createNamedParameter($version),
+			])->executeStatement();
+		}
+		$this->dbConnection->commit();
+	}
+
+	public function testGetAllTokensByUser(): void {
+		$this->insertTokens('user4', 1000);
+
+		$this->assertCount(1000, iterator_to_array($this->mapper->getAllTokensByUser('user4'), false));
+		$this->assertCount(2, iterator_to_array($this->mapper->getAllTokensByUser('user1'), false));
+		$this->assertCount(0, iterator_to_array($this->mapper->getAllTokensByUser('user1000'), false));
+	}
+
+	public function testGetAllTokensByUserSkipsOtherVersions(): void {
+		$this->insertTokens('user4', 1, 1);
+		$this->insertTokens('user4', 2);
+
+		$tokens = iterator_to_array($this->mapper->getAllTokensByUser('user4'), false);
+
+		$this->assertCount(2, $tokens);
+		foreach ($tokens as $token) {
+			$this->assertSame(PublicKeyToken::VERSION, $token->getVersion());
+		}
+	}
+
+	public function testGetAllTokensByUserWhileDeleting(): void {
+		$this->insertTokens('user4', 1001);
+
+		$seen = 0;
+		foreach ($this->mapper->getAllTokensByUser('user4') as $token) {
+			$this->mapper->delete($token);
+			$seen++;
+		}
+
+		$this->assertSame(1001, $seen);
+		$this->assertCount(0, $this->mapper->getTokenByUser('user4'));
+	}
+
 	public function testGetById(): void {
 		/** @var IUser|\PHPUnit\Framework\MockObject\MockObject $user */
 		$user = $this->createMock(IUser::class);
