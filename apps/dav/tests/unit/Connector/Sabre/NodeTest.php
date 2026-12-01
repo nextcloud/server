@@ -15,11 +15,13 @@ use OC\Files\Node\Folder;
 use OC\Files\View;
 use OC\Share20\ShareAttributes;
 use OCA\DAV\Connector\Sabre\File;
+use OCA\DAV\Storage\PublicShareWrapper;
 use OCA\Files_Sharing\SharedMount;
 use OCA\Files_Sharing\SharedStorage;
 use OCP\Constants;
 use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\Mount\IMountPoint;
+use OCP\Files\Storage\ISharedStorage;
 use OCP\Files\Storage\IStorage;
 use OCP\ICache;
 use OCP\Share\IManager;
@@ -105,6 +107,52 @@ class NodeTest extends \Test\TestCase {
 
 		$node = new File($view, $info);
 		$this->assertEquals($expected, $node->getDavPermissions());
+	}
+
+	public static function publicDavPermissionsProvider(): array {
+		return [
+			'reshare not granted' => [Constants::PERMISSION_ALL - Constants::PERMISSION_SHARE, 'GDNVCK'],
+			'reshare granted' => [Constants::PERMISSION_ALL, 'RGDNVCK'],
+			'read only, reshare not granted' => [Constants::PERMISSION_READ, 'G'],
+			'read only, reshare granted' => [Constants::PERMISSION_READ | Constants::PERMISSION_SHARE, 'RG'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'publicDavPermissionsProvider')]
+	public function testPublicDavPermissions(int $sharePermissions, string $expected): void {
+		$share = $this->createMock(IShare::class);
+		$share->method('getPermissions')->willReturn($sharePermissions);
+
+		$storage = $this->createMock(PublicShareWrapper::class);
+		$storage->method('instanceOfStorage')
+			->willReturnCallback(static fn (string $class): bool => $class === ISharedStorage::class);
+		$storage->method('getShare')->willReturn($share);
+
+		$info = $this->getMockBuilder(FileInfo::class)
+			->disableOriginalConstructor()
+			->onlyMethods(['getPermissions', 'isShared', 'isMounted', 'getType', 'getInternalPath', 'getStorage', 'getMountPoint'])
+			->getMock();
+		// public WebDAV masks the storage with the share permissions plus the share permission
+		$info->method('getPermissions')->willReturn($sharePermissions | Constants::PERMISSION_SHARE);
+		$info->method('isShared')->willReturn(false);
+		$info->method('isMounted')->willReturn(false);
+		$info->method('getType')->willReturn(FileInfo::TYPE_FOLDER);
+		$info->method('getInternalPath')->willReturn('files/folder');
+		$info->method('getStorage')->willReturn($storage);
+		$mountPoint = $this->createMock(MountPoint::class);
+		$mountPoint->method('getMountPoint')->willReturn('/owner/');
+		$info->method('getMountPoint')->willReturn($mountPoint);
+
+		$view = $this->createMock(View::class);
+		$view->method('getRelativePath')
+			->with(null)
+			->willReturn('');
+		$view->method('getAbsolutePath')
+			->with(null)
+			->willReturn('');
+
+		$node = new File($view, $info);
+		$this->assertSame($expected, $node->getPublicDavPermissions());
 	}
 
 	public static function sharePermissionsProvider(): array {
