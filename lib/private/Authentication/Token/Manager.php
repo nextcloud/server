@@ -110,6 +110,10 @@ class Manager implements IProvider, OCPIProvider {
 		return $this->publicKeyTokenProvider->getTokenByUser($uid);
 	}
 
+	public function getAllTokensByUser(string $uid): iterable {
+		return $this->publicKeyTokenProvider->getAllTokensByUser($uid);
+	}
+
 	/**
 	 * Get a token by token
 	 *
@@ -238,7 +242,7 @@ class Manager implements IProvider, OCPIProvider {
 	}
 
 	public function invalidateTokensOfUser(string $uid, ?string $clientName) {
-		$tokens = $this->getTokenByUser($uid);
+		$tokens = $this->getAllTokensByUser($uid);
 		foreach ($tokens as $token) {
 			if ($clientName === null || ($token->getName() === $clientName)) {
 				$this->invalidateTokenById($uid, $token->getId());
