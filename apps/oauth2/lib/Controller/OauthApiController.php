@@ -26,7 +26,6 @@ use OCP\Authentication\Exceptions\InvalidTokenException;
 use OCP\DB\Exception;
 use OCP\IDBConnection;
 use OCP\IRequest;
-use OCP\Security\Bruteforce\IThrottler;
 use OCP\Security\ICrypto;
 use OCP\Security\ISecureRandom;
 use Psr\Log\LoggerInterface;
@@ -46,7 +45,6 @@ class OauthApiController extends Controller {
 		private ISecureRandom $secureRandom,
 		private ITimeFactory $time,
 		private LoggerInterface $logger,
-		private IThrottler $throttler,
 		private ITimeFactory $timeFactory,
 		private IDBConnection $db,
 	) {
@@ -225,8 +223,6 @@ class OauthApiController extends Controller {
 
 			throw $e;
 		}
-
-		$this->throttler->resetDelay($this->request->getRemoteAddress(), 'login', ['user' => $appToken->getUID()]);
 
 		return new JSONResponse(
 			[
