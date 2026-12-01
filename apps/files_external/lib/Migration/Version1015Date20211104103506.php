@@ -69,7 +69,7 @@ class Version1015Date20211104103506 extends SimpleMigrationStep {
 		$qb->select('m.mount_id')
 			->selectAlias('c.value', 'bucket')
 			->from('external_mounts', 'm')
-			->innerJoin('m', 'external_config', 'c', 'c.mount_id = m.mount_id')
+			->innerJoin('m', 'external_config', 'c', $qb->expr()->eq('c.mount_id', 'm.mount_id'))
 			->where($qb->expr()->eq('m.storage_backend', $qb->createPositionalParameter('amazons3')))
 			->andWhere($qb->expr()->eq('c.key', $qb->createPositionalParameter('bucket')));
 		return $qb->executeQuery();
