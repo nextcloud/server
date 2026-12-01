@@ -3,9 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { Request } from '@playwright/test'
-
 import { expect, test } from '../../support/fixtures/files-page.ts'
+import { mkdir } from '../../support/utils/dav.ts'
 
 const FILES = [
 	'one.txt',
@@ -16,23 +15,24 @@ const FILES = [
 ]
 
 test.describe('files: Upload', () => {
-	test.beforeEach(async ({ filesListPage }) => {
+	test.beforeEach(async ({ page, user, filesListPage }) => {
+		await mkdir(page.request, user, '/empty')
 		await filesListPage.open()
+		await filesListPage.navigateToFolder('empty')
 	})
 
-	test('fetches only the uploaded files and reloads the folder once', async ({ page, user, filesListPage }) => {
-		const folderUrl = `/remote.php/dav/files/${user.userId}/`
-		const isFolderListing = (request: Request) => request.method() === 'PROPFIND'
-			&& request.headers().depth === '1'
-			&& new URL(request.url()).pathname.endsWith(folderUrl)
+	test('fetches each uploaded file once and reloads the folder once', async ({ page, user, filesListPage }) => {
+		const folderPath = `/remote.php/dav/files/${user.userId}/empty/`
 
-		const folderListings: Request[] = []
+		let uploading = false
+		const propfinds: string[] = []
 		page.on('request', (request) => {
-			if (isFolderListing(request)) {
-				folderListings.push(request)
+			if (request.method() === 'PUT') {
+				uploading = true
+			} else if (uploading && request.method() === 'PROPFIND') {
+				propfinds.push(`${request.headers().depth} ${decodeURIComponent(new URL(request.url()).pathname)}`)
 			}
 		})
-		const finalListing = page.waitForResponse((response) => isFolderListing(response.request()))
 
 		const chooser = page.waitForEvent('filechooser')
 		await page.locator('[data-cy-upload-picker]').first().getByRole('button', { name: 'New' }).click()
@@ -42,8 +42,8 @@ test.describe('files: Upload', () => {
 		for (const name of FILES) {
 			await expect(filesListPage.getRowForFile(name)).toBeVisible()
 		}
-		await finalListing
 
-		expect(folderListings).toHaveLength(1)
+		const expected = [`1 ${folderPath}`, ...FILES.map((name) => `0 ${folderPath}${name}`)]
+		await expect.poll(() => [...propfinds].sort()).toEqual(expected.sort())
 	})
 })

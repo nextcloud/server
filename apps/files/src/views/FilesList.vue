@@ -140,9 +140,7 @@
 							:content="getContent"
 							:destination="currentFolder"
 							multiple
-							data-cy-upload-picker
-							@finished="fetchContent"
-							@upload:finished="onUploadFinished" />
+							data-cy-upload-picker />
 						<NcButton v-else :to="toPreviousDir" variant="primary">
 							{{ t('files', 'Go back') }}
 						</NcButton>
