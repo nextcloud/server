@@ -71,6 +71,7 @@ use OCP\Session\Exceptions\SessionNotAvailableException;
 use OCP\User\Events\PostLoginEvent;
 use OCP\User\Events\UserFirstTimeLoggedInEvent;
 use OCP\Util;
+use OCP\Server;
 use Psr\Log\LoggerInterface;
 
 /**
