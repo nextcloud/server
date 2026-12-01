@@ -22,14 +22,14 @@ describe('Logout redirect ', { testIsolation: true }, () => {
 		// Login and see settings
 		cy.login(user)
 		cy.visit('/settings/user#profile')
-		cy.findByRole('checkbox', { name: /Enable profile/i })
+		cy.findByRole('switch', { name: /Enable profile/i })
 			.should('exist')
 
 		// clear session
 		cy.clearAllCookies()
 
 		// trigger an request
-		cy.findByRole('checkbox', { name: /Enable profile/i })
+		cy.findByRole('switch', { name: /Enable profile/i })
 			.click({ force: true })
 
 		// See that we are redirected
@@ -55,7 +55,7 @@ describe('Logout redirect ', { testIsolation: true }, () => {
 
 		// see that we are correctly redirected
 		cy.url().should('include', '/index.php/settings/user#profile')
-		cy.findByRole('checkbox', { name: /Enable profile/i })
+		cy.findByRole('switch', { name: /Enable profile/i })
 			.should('exist')
 	})
 

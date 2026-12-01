@@ -47,7 +47,7 @@ fi
 
 container=`docker run -P $parameter -d -e ADMINLOGIN=test -e ADMINPWD=test morrisjobke/owncloud`
 
-host=`docker inspect --format="{{.NetworkSettings.IPAddress}}" $container`
+host=`docker inspect --format="{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}" $container`
 
 echo -n "Waiting for Nextcloud initialization"
 if ! "$thisFolder"/env/wait-for-connection ${host} 80 60; then
