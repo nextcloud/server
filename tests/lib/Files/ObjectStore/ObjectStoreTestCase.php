@@ -1,12 +1,13 @@
 <?php
 
 /**
- * SPDX-FileCopyrightText: 2016 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-FileCopyrightText: 2016-2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 namespace Test\Files\ObjectStore;
 
+use OCP\Files\NotFoundException;
 use OCP\Files\ObjectStore\IObjectStore;
 use Test\TestCase;
 
@@ -50,137 +51,129 @@ abstract class ObjectStoreTestCase extends TestCase {
 		return $stream;
 	}
 
-	public function testWriteRead(): void {
+	public function testObjectExists(): void {
+		$instance = $this->instance;
+
+		$urn = __FUNCTION__ . '-' . bin2hex(random_bytes(16));
+		$this->cleanupAfter($urn);
 		$stream = $this->stringToStream('foobar');
 
-		$instance = $this->getInstance();
+		// @return false if object does not exist in the object store
+		$this->assertFalse($instance->objectExists($urn));
 
-		$instance->writeObject('1', $stream);
+		// @return true if the object does exist in the object store
+		$instance->writeObject($urn, $stream);
+		$this->assertTrue($instance->objectExists($urn));
 
-		$result = $instance->readObject('1');
-		$instance->deleteObject('1');
+		// TODO: Test failure propagation in backend-specific tests.
+	}
 
+	public function testReadObject(): void {
+		$instance = $this->instance;
+
+		$urn = __FUNCTION__ . '-' . bin2hex(random_bytes(16));
+		$this->cleanupAfter($urn);
+		$stream = $this->stringToStream('foobar');
+
+		$this->assertFalse($instance->objectExists($urn));
+		$instance->writeObject($urn, $stream);
+		$this->assertTrue($instance->objectExists($urn));
+
+		// @return stream resource with the read data
+		$result = $instance->readObject($urn);
+		$this->assertIsResource($result);
 		$this->assertEquals('foobar', stream_get_contents($result));
+
+		// @throws NotFoundException if file does not exist
+		$instance->deleteObject($urn);
+		$this->assertFalse($instance->objectExists($urn));
+		$this->expectException(NotFoundException::class);
+		$instance->readObject($urn);
+
+		// TODO: Test propagation of non-NotFound failures in backend-specific tests.
 	}
 
-	protected function assertOnlyExpectedWarnings(array $warnings): void {
-		$onlyFopenWarnings = array_reduce(
-			$warnings,
-			fn (bool $ok, string $warning) => $ok && str_starts_with($warning, 'fopen('),
-			true,
-		);
-		$this->assertTrue($onlyFopenWarnings);
-	}
+	public function testWriteObject(): void {
+		$instance = $this->instance;
 
-	public function testDelete(): void {
+		$urn = __FUNCTION__ . '-' . bin2hex(random_bytes(16));
+		$this->cleanupAfter($urn);
 		$stream = $this->stringToStream('foobar');
 
-		$instance = $this->getInstance();
+		// @return void if object is written to successfully
+		$this->assertFalse($instance->objectExists($urn));
+		$instance->writeObject($urn, $stream);
+		$this->assertTrue($instance->objectExists($urn));
 
-		$instance->writeObject('2', $stream);
+		// @param stream $stream is written successfully and fully to @param $urn
+		$result = $instance->readObject($urn);
+		$this->assertIsResource($result);
+		$this->assertEquals('foobar', stream_get_contents($result));
 
-		$instance->deleteObject('2');
-
-		$warnings = [];
-		try {
-			set_error_handler(
-				function (int $errno, string $errstr) use (&$warnings): void {
-					if ($errno === E_DEPRECATED || $errno === E_USER_DEPRECATED) {
-						return;
-					}
-					$warnings[] = $errstr;
-				},
-			);
-			// to to read to verify that the object no longer exists
-			$instance->readObject('2');
-			$this->fail();
-		} catch (\Exception $e) {
-			$this->assertOnlyExpectedWarnings($warnings);
-		} finally {
-			restore_error_handler();
-		}
+		// TODO: Test @param $mimetype
+		// TODO: Test failure propagation in backend-specific tests.
 	}
 
-	public function testReadNonExisting(): void {
-		$instance = $this->getInstance();
+	public function testDeleteObject(): void {
+		$instance = $this->instance;
 
-		$warnings = [];
-		try {
-			set_error_handler(
-				function (int $errno, string $errstr) use (&$warnings): void {
-					if ($errno === E_DEPRECATED || $errno === E_USER_DEPRECATED) {
-						return;
-					}
-					$warnings[] = $errstr;
-				},
-			);
-			$instance->readObject('non-existing');
-			$this->fail();
-		} catch (\Exception $e) {
-			$this->assertOnlyExpectedWarnings($warnings);
-		} finally {
-			restore_error_handler();
-		}
-	}
-
-	public function testDeleteNonExisting(): void {
-		$instance = $this->getInstance();
-
-		try {
-			$instance->deleteObject('non-existing');
-			$this->fail();
-		} catch (\Exception $e) {
-			// dummy assert to keep phpunit happy
-			$this->assertEquals(1, 1);
-		}
-	}
-
-	public function testExists(): void {
+		$urn = __FUNCTION__ . '-' . bin2hex(random_bytes(16));
+		$this->cleanupAfter($urn);
 		$stream = $this->stringToStream('foobar');
 
-		$instance = $this->getInstance();
-		$this->assertFalse($instance->objectExists('2'));
+		$this->assertFalse($instance->objectExists($urn));
+		$instance->writeObject($urn, $stream);
+		$this->assertTrue($instance->objectExists($urn));
 
-		$instance->writeObject('2', $stream);
+		// @param $urn is deleted successfully
+		$instance->deleteObject($urn);
+		$this->assertFalse($instance->objectExists($urn));
 
-		$this->assertTrue($instance->objectExists('2'));
+		// succeeds if already gone without throwing exception
+		$instance->deleteObject($urn);
 
-		$instance->deleteObject('2');
-
-		$this->assertFalse($instance->objectExists('2'));
+		// TODO: Test failure propagation in backend-specific tests.
 	}
 
-	public function testCopy(): void {
-		$this->cleanupAfter('source');
-		$this->cleanupAfter('target');
+	public function testCopyObject(): void {
+		$instance = $this->instance;
 
+		$source = __FUNCTION__ . '-source-' . bin2hex(random_bytes(16));
+		$target = __FUNCTION__ . '-target-' . bin2hex(random_bytes(16));
+		$this->cleanupAfter($source);
+		$this->cleanupAfter($target);
 		$stream = $this->stringToStream('foobar');
 
-		$instance = $this->getInstance();
+		$this->assertFalse($instance->objectExists($source));
+		$instance->writeObject($source, $stream);
+		$this->assertTrue($instance->objectExists($source));
 
-		$instance->writeObject('source', $stream);
+		// @param $from is copied successfully to @param $to
+		$this->assertFalse($instance->objectExists($target));
+		$instance->copyObject($source, $target);
+		$this->assertTrue($instance->objectExists($target));
+		$this->assertEquals('foobar', stream_get_contents($instance->readObject($target)));
 
-		$this->assertFalse($instance->objectExists('target'));
-
-		$instance->copyObject('source', 'target');
-
-		$this->assertTrue($instance->objectExists('target'));
-
-		$this->assertEquals('foobar', stream_get_contents($instance->readObject('target')));
+		// TODO: Test @throws NotFoundException if @param $from does not exist
+		// TODO: Test propagation of non-NotFound failures in backend-specific tests.
 	}
 
-	public function testFseekSize(): void {
-		$instance = $this->getInstance();
+	public function testFseekEnd(): void {
+		$instance = $this->instance;
 
+		$urn = __FUNCTION__ . '-' . bin2hex(random_bytes(16));
+		$this->cleanupAfter($urn);
 		$textFile = \OC::$SERVERROOT . '/tests/data/lorem.txt';
+		$stream = fopen($textFile, 'r');
+		$this->assertFalse($instance->objectExists($urn));
+		$instance->writeObject($urn, $stream);
+		$this->assertTrue($instance->objectExists($urn));
+
+		// fseek seeks properly + ftell returns expected position
 		$size = filesize($textFile);
-		$instance->writeObject('source', fopen($textFile, 'r'));
-
-		$fh = $instance->readObject('source');
-
+		$fh = $instance->readObject($urn);
 		fseek($fh, 0, SEEK_END);
 		$pos = ftell($fh);
-
 		$this->assertEquals($size, $pos);
 	}
 }
