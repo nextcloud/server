@@ -71,6 +71,18 @@ class Version1015Date20211104103506Test extends TestCase {
 				'config' => ['bucket' => self::BUCKET, 'hostname' => 's3.example.test', 'region' => 'us-east-1', 'key' => 'access-key'],
 				'expectedId' => 'amazon::external::' . md5('s3.example.test:' . self::BUCKET . ':access-key'),
 			],
+			'default hostname' => [
+				'config' => ['bucket' => self::BUCKET, 'hostname' => '', 'region' => '', 'key' => 'access-key'],
+				'expectedId' => 'amazon::external::' . md5('s3.eu-west-1.amazonaws.com:' . self::BUCKET . ':access-key'),
+			],
+			'default hostname of a region' => [
+				'config' => ['bucket' => self::BUCKET, 'hostname' => '', 'region' => 'us-east-1', 'key' => 'access-key'],
+				'expectedId' => 'amazon::external::' . md5('s3.us-east-1.amazonaws.com:' . self::BUCKET . ':access-key'),
+			],
+			'no optional settings' => [
+				'config' => ['bucket' => self::BUCKET],
+				'expectedId' => 'amazon::external::' . md5('s3.eu-west-1.amazonaws.com:' . self::BUCKET . ':'),
+			],
 		];
 	}
 
