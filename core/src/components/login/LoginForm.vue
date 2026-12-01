@@ -132,7 +132,7 @@ function submit(event: SubmitEvent) {
 				v-if="invalidOrigin"
 				:heading="t('core', 'Untrusted origin')"
 				type="warning">
-				{{ t('core', 'The login request did not come from a trusted origin. Please reload the page and try again, or contact your administrator.') }}
+				{{ t('core', 'The login request did not come from a trusted origin. Please try again, and contact your administrator if it keeps failing.') }}
 			</NcNoteCard>
 			<NcNoteCard
 				v-if="csrfCheckFailed"
