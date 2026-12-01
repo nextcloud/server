@@ -466,8 +466,8 @@ class Group_LDAPTest extends TestCase {
 		return [
 			'dynamic only' => ['', false, []],
 			'static DNs and dynamic DNs' => ['member', false, ['alice', 'carol']],
-			'static UIDs and dynamic DNs' => ['memberuid', false, ['alice', 'carol']],
-			'static email addresses and dynamic DNs' => ['zimbramailforwardingaddress', false, ['alice', 'carol']],
+			'static UIDs and dynamic DNs' => ['memberuid', false, ['alice', 'carol', 'dave']],
+			'static email addresses and dynamic DNs' => ['zimbramailforwardingaddress', false, ['alice', 'carol', 'dave']],
 			'matching rule returns no static members' => ['member', true, []],
 		];
 	}
@@ -478,9 +478,11 @@ class Group_LDAPTest extends TestCase {
 		$groupDN = "cn=staff,$base";
 		$groupFilter = '(objectClass=groupOfURLs)';
 		$memberFilter = '(departmentNumber=42)';
+		$eligibleUserFilter = '(&(objectClass=inetOrgPerson)(cn=*))';
+		$eligibleMemberFilter = "(&$memberFilter$eligibleUserFilter)";
 		$url = "ldap:///$base??sub?$memberFilter";
 		$dns = [];
-		foreach (['alice', 'bob', 'carol', 'dave'] as $uid) {
+		foreach (['alice', 'bob', 'carol', 'dave', 'erin'] as $uid) {
 			$dns[$uid] = "uid=$uid,$base";
 		}
 		$staticMembers = array_map(fn (string $uid): string => match ($association) {
@@ -512,10 +514,11 @@ class Group_LDAPTest extends TestCase {
 		$this->access->method('username2dn')->willReturnCallback(fn (string $uid): string => $dns[$uid]);
 		$this->access->method('dn2username')->willReturnCallback(fn (string $dn) => array_search($dn, $dns, true));
 		$this->access->method('escapeFilterPart')->willReturnArgument(0);
+		$this->access->method('getFilterForUserCount')->willReturn($eligibleUserFilter);
 		$this->access->method('combineFilterWithOr')->willReturnCallback(fn (array $filters): string => '(|' . implode('', $filters) . ')');
 		$this->access->method('combineFilterWithAnd')->willReturnCallback(fn (array $filters): string => '(&' . implode('', $filters) . ')');
 		$this->access->method('readAttribute')->willReturnCallback(
-			function (string $dn, string $attr, string $filter = 'objectClass=*') use ($groupDN, $association, $staticMembers, $url, $groupFilter, $memberFilter, $dns) {
+			function (string $dn, string $attr, string $filter = 'objectClass=*') use ($groupDN, $association, $staticMembers, $url, $groupFilter, $memberFilter, $eligibleMemberFilter, $dns) {
 				if ($dn === $groupDN) {
 					if (in_array($attr, ['primaryGroupToken', 'gidNumber'], true)) {
 						return false;
@@ -530,23 +533,37 @@ class Group_LDAPTest extends TestCase {
 				}
 
 				return match ($attr) {
-					'cn' => $filter !== $memberFilter || in_array($dn, [$dns['alice'], $dns['bob']], true) ? ['name'] : false,
+					'cn' => match ($filter) {
+						$memberFilter => in_array($dn, [$dns['alice'], $dns['bob'], $dns['erin']], true) ? ['name'] : false,
+						$eligibleMemberFilter => in_array($dn, [$dns['alice'], $dns['bob']], true) ? ['name'] : false,
+						default => ['name'],
+					},
 					'uid' => [array_search($dn, $dns, true)],
 					default => false,
 				};
 			},
 		);
-		$this->access->method('searchUsers')->with($memberFilter, ['dn'])
-			->willReturn([['dn' => [$dns['alice']]], ['dn' => [$dns['bob']]]]);
+		$this->access->method('searchUsers')->willReturnCallback(
+			function (string $filter, array $attrs) use ($memberFilter, $eligibleMemberFilter, $eligibleUserFilter, $dns): array {
+				$this->assertSame(['dn'], $attrs);
+				return match ($filter) {
+					$memberFilter => [['dn' => [$dns['alice']]], ['dn' => [$dns['bob']]], ['dn' => [$dns['erin']]]],
+					$eligibleMemberFilter => [['dn' => [$dns['alice']]], ['dn' => [$dns['bob']]]],
+					"(&(|(uid=alice)(uid=carol)(uid=dave))$eligibleUserFilter)" => [['dn' => [$dns['alice']]], ['dn' => [$dns['carol']]]],
+					default => throw new \LogicException("Unexpected user search: $filter"),
+				};
+			},
+		);
 		$this->access->method('fetchListOfGroups')->willReturnCallback(
 			fn (string $filter, array $attrs): array => $attrs === ['dn', 'memberurl']
 				? [['dn' => [$groupDN], 'memberurl' => [$url]]]
 				: [],
 		);
 		$this->access->method('fetchListOfUsers')->willReturnCallback(
-			fn (string $filter): array => $filter === '(|(uid=alice)(uid=carol))'
-				? [['dn' => [$dns['alice']]], ['dn' => [$dns['carol']]]]
-				: [],
+			function (string $filter): array {
+				$this->assertStringContainsString('memberof:1.2.840.113556.1.4.1941:=', $filter);
+				return [];
+			},
 		);
 
 		$this->initBackend();
@@ -557,9 +574,11 @@ class Group_LDAPTest extends TestCase {
 			$this->assertTrue($this->groupBackend->inGroup($uid, 'staff'), $uid);
 		}
 		$this->assertFalse($this->groupBackend->inGroup('dave', 'staff'));
+		$this->assertFalse($this->groupBackend->inGroup('erin', 'staff'));
 		$this->assertSame(['staff'], $this->groupBackend->getUserGroups('alice'));
 		$this->assertSame(['staff'], $this->groupBackend->getUserGroups('bob'));
 		$this->assertSame([], $this->groupBackend->getUserGroups('dave'));
+		$this->assertSame([], $this->groupBackend->getUserGroups('erin'));
 	}
 
 	public static function groupWithMembersProvider(): array {
