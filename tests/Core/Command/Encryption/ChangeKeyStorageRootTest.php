@@ -12,9 +12,11 @@ use OC\Core\Command\Encryption\ChangeKeyStorageRoot;
 use OC\Encryption\Keys\Storage;
 use OC\Encryption\Util;
 use OC\Files\View;
+use OCP\Files\ISetupManager;
 use OCP\IConfig;
 use OCP\IUserManager;
 use OCP\UserInterface;
+use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\Console\Formatter\OutputFormatterInterface;
 use Symfony\Component\Console\Helper\QuestionHelper;
 use Symfony\Component\Console\Input\InputInterface;
@@ -40,6 +42,8 @@ class ChangeKeyStorageRootTest extends TestCase {
 	/** @var QuestionHelper | \PHPUnit\Framework\MockObject\MockObject */
 	protected $questionHelper;
 
+	protected ISetupManager&MockObject $setupManager;
+
 	/** @var InputInterface | \PHPUnit\Framework\MockObject\MockObject */
 	protected $inputInterface;
 
@@ -58,6 +62,7 @@ class ChangeKeyStorageRootTest extends TestCase {
 		$this->config = $this->getMockBuilder(IConfig::class)->getMock();
 		$this->util = $this->getMockBuilder('OC\Encryption\Util')->disableOriginalConstructor()->getMock();
 		$this->questionHelper = $this->getMockBuilder(QuestionHelper::class)->getMock();
+		$this->setupManager = $this->createMock(ISetupManager::class);
 		$this->inputInterface = $this->getMockBuilder(InputInterface::class)->getMock();
 		$this->outputInterface = $this->getMockBuilder(OutputInterface::class)->getMock();
 		$this->userInterface = $this->getMockBuilder(UserInterface::class)->getMock();
@@ -75,7 +80,8 @@ class ChangeKeyStorageRootTest extends TestCase {
 			$this->userManager,
 			$this->config,
 			$this->util,
-			$this->questionHelper
+			$this->questionHelper,
+			$this->setupManager,
 		);
 	}
 
@@ -88,7 +94,8 @@ class ChangeKeyStorageRootTest extends TestCase {
 					$this->userManager,
 					$this->config,
 					$this->util,
-					$this->questionHelper
+					$this->questionHelper,
+					$this->setupManager,
 				]
 			)->onlyMethods(['moveAllKeys'])->getMock();
 
@@ -142,7 +149,8 @@ class ChangeKeyStorageRootTest extends TestCase {
 					$this->userManager,
 					$this->config,
 					$this->util,
-					$this->questionHelper
+					$this->questionHelper,
+					$this->setupManager,
 				]
 			)->onlyMethods(['prepareNewRoot', 'moveSystemKeys', 'moveUserKeys'])->getMock();
 
@@ -203,7 +211,8 @@ class ChangeKeyStorageRootTest extends TestCase {
 					$this->userManager,
 					$this->config,
 					$this->util,
-					$this->questionHelper
+					$this->questionHelper,
+					$this->setupManager,
 				]
 			)->onlyMethods(['targetExists'])->getMock();
 
@@ -239,7 +248,8 @@ class ChangeKeyStorageRootTest extends TestCase {
 					$this->userManager,
 					$this->config,
 					$this->util,
-					$this->questionHelper
+					$this->questionHelper,
+					$this->setupManager,
 				]
 			)->onlyMethods(['setupUserFS', 'moveUserEncryptionFolder'])->getMock();
 
@@ -269,7 +279,8 @@ class ChangeKeyStorageRootTest extends TestCase {
 					$this->userManager,
 					$this->config,
 					$this->util,
-					$this->questionHelper
+					$this->questionHelper,
+					$this->setupManager,
 				]
 			)->onlyMethods(['targetExists', 'prepareParentFolder'])->getMock();
 

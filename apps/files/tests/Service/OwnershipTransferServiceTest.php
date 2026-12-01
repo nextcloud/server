@@ -15,6 +15,7 @@ use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Config\IUserMountCache;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Files\Mount\IMountManager;
 use OCP\IDBConnection;
 use OCP\IUser;
@@ -54,6 +55,7 @@ final class OwnershipTransferServiceTest extends TestCase {
 			Server::get(IRootFolder::class),
 			$this->eventDispatcher,
 			Server::get(IDBConnection::class),
+			Server::get(ISetupManager::class),
 		);
 	}
 

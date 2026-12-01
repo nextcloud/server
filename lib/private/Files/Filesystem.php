@@ -247,7 +247,7 @@ class Filesystem {
 	 */
 	public static function getMountPoint($path) {
 		if (!self::$mounts) {
-			\OC_Util::setupFS();
+			Server::get(SetupManager::class)->setupForCurrentUser();
 		}
 		$mount = self::$mounts->find($path);
 		return $mount->getMountPoint();
@@ -261,7 +261,7 @@ class Filesystem {
 	 */
 	public static function getMountPoints($path) {
 		if (!self::$mounts) {
-			\OC_Util::setupFS();
+			Server::get(SetupManager::class)->setupForCurrentUser();
 		}
 		$result = [];
 		$mounts = self::$mounts->findIn($path);
@@ -387,7 +387,7 @@ class Filesystem {
 	 * @deprecated 36.0.0 Use {@see \OCP\Files\ISetupManager::tearDown()} instead.
 	 */
 	public static function tearDown() {
-		\OC_Util::tearDownFS();
+		Server::get(SetupManager::class)->tearDown();
 	}
 
 	/**
@@ -413,7 +413,7 @@ class Filesystem {
 	 */
 	public static function mount($class, $arguments, $mountpoint) {
 		if (!self::$mounts) {
-			\OC_Util::setupFS();
+			Server::get(SetupManager::class)->setupForCurrentUser();
 		}
 		$mount = new MountPoint($class, $mountpoint, $arguments, self::getLoader());
 		self::$mounts->addMount($mount);

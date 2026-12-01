@@ -47,6 +47,7 @@ class SetupManagerTest extends TestCase {
 	private FileAccess&MockObject $fileAccess;
 	private MountProviderCollection&MockObject $mountProviderCollection;
 	private IMountManager&MockObject $mountManager;
+	private IUserSession&MockObject $userSession;
 	private SetupManager $setupManager;
 	private IUser&MockObject $user;
 	private string $userId;
@@ -83,7 +84,7 @@ class SetupManagerTest extends TestCase {
 		$eventDispatcher->method('addListener');
 		$this->userMountCache = $this->createMock(IUserMountCache::class);
 		$lockdownManager = $this->createMock(ILockdownManager::class);
-		$userSession = $this->createMock(IUserSession::class);
+		$this->userSession = $this->createMock(IUserSession::class);
 		$cacheFactory = $this->createMock(ICacheFactory::class);
 		$cacheFactory->expects($this->once())
 			->method('createDistributed')
@@ -106,7 +107,7 @@ class SetupManagerTest extends TestCase {
 			$eventDispatcher,
 			$this->userMountCache,
 			$lockdownManager,
-			$userSession,
+			$this->userSession,
 			$cacheFactory,
 			$logger,
 			$config,
@@ -120,6 +121,36 @@ class SetupManagerTest extends TestCase {
 
 	public function testTearDown(): void {
 		$this->setupManager->tearDown();
+	}
+
+	public function testSetupForCurrentUserWithoutUserSetsUpRoot(): void {
+		$this->userSession->method('getUser')->willReturn(null);
+		$rootMount = $this->createMock(IMountPoint::class);
+
+		$this->mountProviderCollection->expects($this->once())
+			->method('getRootMounts')
+			->willReturn([$rootMount]);
+		$this->mountProviderCollection->expects($this->never())
+			->method('getHomeMountForUser');
+		$this->mountManager->expects($this->once())
+			->method('addMount')
+			->with($rootMount);
+
+		$this->setupManager->setupForCurrentUser();
+	}
+
+	public function testSetupForCurrentUserWithUserSetsUpUser(): void {
+		$this->userSession->method('getUser')->willReturn($this->user);
+		$homeMount = $this->createMock(IMountPoint::class);
+
+		$this->mountProviderCollection->expects($this->once())
+			->method('getHomeMountForUser')
+			->with($this->user)
+			->willReturn($homeMount);
+
+		$this->setupManager->setupForCurrentUser();
+
+		$this->assertTrue($this->setupManager->isSetupComplete($this->user));
 	}
 
 	/**

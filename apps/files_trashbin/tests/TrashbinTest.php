@@ -725,7 +725,7 @@ class TrashbinTest extends \Test\TestCase {
 		Server::get(ISetupManager::class)->tearDown();
 		\OC_User::setUserId('');
 		\OC_User::setUserId($user);
-		\OC_Util::setupFS($user);
+		Server::get(ISetupManager::class)->setupForUser(Server::get(IUserManager::class)->get($user));
 		Server::get(IRootFolder::class)->getUserFolder($user);
 	}
 
