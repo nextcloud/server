@@ -1045,4 +1045,98 @@ EOD;
 
 		$this->assertSame([1, 2], $removedReminders);
 	}
+
+	public static function dataProcessRemindersOutdated(): array {
+		$event = "DTSTART:20261110T000000Z\nDTEND:20261110T010000Z";
+		return [
+			'event ended a day ago' => ['event' => $event, 'due' => '2026-11-09T23:45:00Z', 'now' => '2026-11-11T01:00:00Z', 'isSent' => true],
+			'event ended more than a day ago' => ['event' => $event, 'due' => '2026-11-09T23:45:00Z', 'now' => '2026-11-11T01:00:01Z', 'isSent' => false],
+			'due a day ago, after the event ended' => ['event' => $event, 'due' => '2026-11-20T10:00:00Z', 'now' => '2026-11-21T10:00:00Z', 'isSent' => true],
+			'due more than a day ago, after the event ended' => ['event' => $event, 'due' => '2026-11-20T10:00:00Z', 'now' => '2026-11-21T10:00:01Z', 'isSent' => false],
+			'occurrence has not ended yet' => ['event' => "DTSTART:20261011T000000Z\nDURATION:P10D\nRRULE:FREQ=DAILY;INTERVAL=30", 'due' => '2026-11-09T23:45:00Z', 'now' => '2026-11-15T00:00:00Z', 'isSent' => true],
+			'event in its own timezone without an end' => ['event' => 'DTSTART;TZID=Europe/Berlin:20261110T010000', 'due' => '2026-11-09T23:45:00Z', 'now' => '2026-11-11T00:00:01Z', 'isSent' => false],
+			'all-day event without an end' => ['event' => 'DTSTART;VALUE=DATE:20261110', 'due' => '2026-11-10T09:00:00Z', 'now' => '2026-11-12T00:00:00Z', 'isSent' => true],
+		];
+	}
+
+	#[DataProvider('dataProcessRemindersOutdated')]
+	public function testProcessRemindersOutdated(string $event, string $due, string $now, bool $isSent): void {
+		$this->timeFactory->method('getTime')
+			->willReturn((new DateTime($now))->getTimestamp());
+		$this->backend->method('getRemindersToProcess')
+			->willReturn([[
+				'id' => 1,
+				'calendar_id' => 1337,
+				'object_id' => 42,
+				'uid' => 'outdated',
+				'is_recurring' => false,
+				'recurrence_id' => 1794268800,
+				'is_recurrence_exception' => false,
+				'event_hash' => 'event-hash',
+				'alarm_hash' => 'alarm-hash',
+				'type' => 'EMAIL',
+				'is_relative' => true,
+				'notification_date' => (new DateTime($due))->getTimestamp(),
+				'is_repeat_based' => false,
+				'calendardata' => "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:outdated\n$event\nEND:VEVENT\nEND:VCALENDAR",
+				'displayname' => 'Displayname 123',
+				'principaluri' => 'principals/users/alice',
+			]]);
+		$this->userManager->method('get')
+			->with('alice')
+			->willReturn($this->createMock(IUser::class));
+		$this->notificationProviderManager->method('hasProvider')
+			->willReturn(true);
+		$provider = $this->createMock(INotificationProvider::class);
+		$this->notificationProviderManager->method('getProvider')
+			->willReturn($provider);
+
+		$provider->expects($this->exactly($isSent ? 1 : 0))
+			->method('send');
+		$this->backend->expects($this->once())
+			->method('removeReminder')
+			->with(1);
+		$this->logger->expects($this->never())
+			->method('error');
+
+		$this->reminderService->processReminders();
+	}
+
+	public function testProcessRemindersReschedulesOutdatedOccurrence(): void {
+		$now = new DateTime('2016-06-29T00:00:00Z');
+		$this->timeFactory->method('getTime')
+			->willReturn($now->getTimestamp());
+		$this->timeFactory->method('getDateTime')
+			->willReturn($now);
+		$this->backend->method('getRemindersToProcess')
+			->willReturn([[
+				'id' => 1,
+				'calendar_id' => 1337,
+				'object_id' => 42,
+				'uid' => 'wej2z68l9h',
+				'is_recurring' => true,
+				'recurrence_id' => 1465430400,
+				'is_recurrence_exception' => false,
+				'event_hash' => 'fbdb2726bc0f7dfacac1d881c1453e20',
+				'alarm_hash' => 'de919af7429d3b5c11e8b9d289b411a6',
+				'type' => 'EMAIL',
+				'is_relative' => true,
+				'notification_date' => 1465429500,
+				'is_repeat_based' => false,
+				'calendardata' => self::CALENDAR_DATA_RECURRING,
+				'displayname' => 'Displayname 123',
+				'principaluri' => 'principals/users/alice',
+			]]);
+
+		$this->notificationProviderManager->expects($this->never())
+			->method('hasProvider');
+		$this->backend->expects($this->once())
+			->method('removeReminder')
+			->with(1);
+		$this->backend->expects($this->once())
+			->method('insertReminder')
+			->with(1337, 42, 'wej2z68l9h', true, 1467244800, false, 'fbdb2726bc0f7dfacac1d881c1453e20', 'de919af7429d3b5c11e8b9d289b411a6', 'EMAIL', true, 1467243900, false);
+
+		$this->reminderService->processReminders();
+	}
 }
