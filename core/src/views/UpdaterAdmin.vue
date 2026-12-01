@@ -174,7 +174,7 @@ function reloadPage() {
 			</ul>
 		</NcNoteCard>
 
-		<NcNoteCard v-if="updateInfo.incompatibleAppsList.length" type="info">
+		<NcNoteCard v-if="updateInfo.appsToUpgrade.length" type="info">
 			{{ t('core', 'These apps will be updated:') }}
 			<ul :aria-label="t('core', 'Apps to update')" :class="$style.updater__appsList">
 				<li v-for="app of updateInfo.appsToUpgrade" :key="'app-update-' + app.id">
