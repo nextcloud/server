@@ -18,7 +18,6 @@ use OCA\Encryption\Users\Setup;
 use OCP\App\IAppManager;
 use OCP\Encryption\IManager;
 use OCP\Files\IRootFolder;
-use OCP\Files\ISetupManager;
 use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IUserManager;
@@ -42,7 +41,7 @@ trait EncryptionTrait {
 	private $originalEncryptionModule;
 
 	private IUserManager $userManagerEncTrait;
-	private ISetupManager $setupManagerEncTrait;
+	private SetupManager $setupManagerEncTrait;
 
 	/**
 	 * @var IConfig
@@ -57,7 +56,6 @@ trait EncryptionTrait {
 	private $encryptionApp;
 
 	protected function loginWithEncryption($user = '') {
-		\OC_Util::tearDownFS();
 		\OC_User::setUserId('');
 		// needed for fully logout
 		Server::get(IUserSession::class)->setUser(null);
@@ -66,9 +64,12 @@ trait EncryptionTrait {
 
 		\OC_User::setUserId($user);
 		$this->postLogin();
-		\OC_Util::setupFS($user);
-		if ($this->userManagerEncTrait->userExists($user)) {
+		$userObject = $this->userManagerEncTrait->get($user);
+		if ($userObject !== null) {
+			$this->setupManagerEncTrait->setupForUser($userObject);
 			Server::get(IRootFolder::class)->getUserFolder($user);
+		} else {
+			$this->setupManagerEncTrait->setupRoot();
 		}
 	}
 

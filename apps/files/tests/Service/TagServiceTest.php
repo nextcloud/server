@@ -13,6 +13,7 @@ use OCA\Files\Service\TagService;
 use OCP\Activity\IManager;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Files\NotFoundException;
 use OCP\ITagManager;
 use OCP\ITags;
@@ -41,9 +42,9 @@ class TagServiceTest extends \Test\TestCase {
 		parent::setUp();
 		$this->user = static::getUniqueID('user');
 		$this->activityManager = $this->createMock(IManager::class);
-		Server::get(IUserManager::class)->createUser($this->user, 'test');
+		$userObject = Server::get(IUserManager::class)->createUser($this->user, 'test');
 		\OC_User::setUserId($this->user);
-		\OC_Util::setupFS($this->user);
+		Server::get(ISetupManager::class)->setupForUser($userObject);
 		$user = $this->createMock(IUser::class);
 		$user->expects($this->any())
 			->method('getUID')
