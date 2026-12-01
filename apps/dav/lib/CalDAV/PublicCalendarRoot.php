@@ -15,9 +15,12 @@ use OCP\IUserManager;
 use Psr\Log\LoggerInterface;
 use Sabre\DAV\Collection;
 use Sabre\DAV\Exception\NotFound;
+use Sabre\DAVACL\ACLTrait;
+use Sabre\DAVACL\IACL;
 use Sabre\Uri;
 
-class PublicCalendarRoot extends Collection {
+class PublicCalendarRoot extends Collection implements IACL {
+	use ACLTrait;
 
 	/**
 	 * PublicCalendarRoot constructor.
@@ -63,6 +66,17 @@ class PublicCalendarRoot extends Collection {
 	#[\Override]
 	public function getChildren() {
 		return [];
+	}
+
+	#[\Override]
+	public function getACL(): array {
+		return [
+			[
+				'privilege' => '{DAV:}read',
+				'principal' => '{DAV:}all',
+				'protected' => true,
+			],
+		];
 	}
 
 	/**

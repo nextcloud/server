@@ -194,7 +194,7 @@ class Server {
 		$this->server->addPlugin(new \Sabre\DAV\Sync\Plugin());
 
 		// acl
-		$acl = new DavAclPlugin();
+		$acl = new DavAclPlugin(restrictPublicPrincipal: true);
 		$acl->principalCollectionSet = [
 			'principals/users',
 			'principals/groups',
