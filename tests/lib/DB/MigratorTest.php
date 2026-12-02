@@ -179,6 +179,21 @@ class MigratorTest extends \Test\TestCase {
 		}
 	}
 
+	public function testTruncateTableWithPrefix(): void {
+		[$startSchema] = $this->getDuplicateKeySchemas();
+		$this->getMigrator()->migrate($startSchema);
+		$this->connection->insert($this->tableName, ['id' => 1, 'name' => 'foo']);
+		$this->connection->insert($this->tableName, ['id' => 2, 'name' => 'bar']);
+
+		$prefix = $this->connection->getPrefix();
+		$this->assertStringStartsWith($prefix, $this->tableName);
+		Server::get(IDBConnection::class)->truncateTable(substr($this->tableName, strlen($prefix)), false);
+
+		$result = $this->connection->executeQuery('SELECT COUNT(*) FROM ' . $this->connection->quoteIdentifier($this->tableName));
+		$this->assertEquals(0, $result->fetchOne());
+		$result->free();
+	}
+
 	public function testAddingPrimaryKeyWithAutoIncrement(): void {
 		$startSchema = new Schema([], [], $this->getSchemaConfig());
 		$table = $startSchema->createTable($this->tableName);
