@@ -3734,6 +3734,54 @@ class UsersControllerTest extends TestCase {
 		$this->api->editUserMultiValue($targetUid, IAccountManager::COLLECTION_EMAIL, $key, $value);
 	}
 
+	public static function dataEditUserMultiValuePrimaryEmail(): \Generator {
+		yield 'primary address removed' => ['primary@example.com', '', null, true];
+		yield 'primary address replaced' => ['primary@example.com', 'new@example.com', null, true];
+		yield 'primary address re-added unverified' => ['primary@example.com', 'primary@example.com', IAccountManager::NOT_VERIFIED, true];
+		yield 'primary address re-added verified' => ['primary@example.com', 'primary@example.com', IAccountManager::VERIFIED, false];
+		yield 'other address removed' => ['other@example.com', '', null, false];
+		yield 'other address replaced' => ['other@example.com', 'new@example.com', null, false];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataEditUserMultiValuePrimaryEmail')]
+	public function testEditUserMultiValuePrimaryEmail(string $key, string $value, ?string $keyVerification, bool $expectReset): void {
+		$currentUser = $this->createMock(IUser::class);
+		$currentUser->method('getUID')->willReturn('bob');
+		$currentUser->method('canEditProperty')->willReturn(true);
+		$currentUser->method('getPrimaryEMailAddress')->willReturn('primary@example.com');
+		$currentUser->expects($expectReset ? $this->once() : $this->never())
+			->method('setPrimaryEMailAddress')
+			->with('');
+		$this->userSession->method('getUser')->willReturn($currentUser);
+		$this->userManager->method('get')->with('bob')->willReturn($currentUser);
+
+		$this->groupManager->method('isAdmin')->willReturn(false);
+		$this->groupManager->method('isDelegatedAdmin')->willReturn(false);
+		$this->groupManager->method('getSubAdmin')->willReturn($this->createMock(ISubAdmin::class));
+
+		$keyProperty = null;
+		if ($keyVerification !== null) {
+			$keyProperty = $this->createMock(IAccountProperty::class);
+			$keyProperty->method('getLocallyVerified')->willReturn($keyVerification);
+		}
+		$updated = false;
+		$collection = $this->createMock(IAccountPropertyCollection::class);
+		$collection->method('getPropertyByValue')->willReturnCallback(
+			function (string $v) use (&$updated, $key, $keyProperty): ?IAccountProperty {
+				return $updated && $v === $key ? $keyProperty : null;
+			}
+		);
+		$account = $this->createMock(IAccount::class);
+		$account->method('getPropertyCollection')->willReturn($collection);
+		$this->accountManager->method('getAccount')->willReturn($account);
+		$this->accountManager->expects($this->once())->method('updateAccount')
+			->willReturnCallback(function () use (&$updated): void {
+				$updated = true;
+			});
+
+		$this->api->editUserMultiValue('bob', IAccountManager::COLLECTION_EMAIL, $key, $value);
+	}
+
 	public function testEditUserMultiValueRejectsExistingAddress(): void {
 		$currentUser = $this->createMock(IUser::class);
 		$currentUser->method('getUID')->willReturn('admin');

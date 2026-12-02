@@ -946,8 +946,11 @@ class UsersController extends AUserDataOCSController {
 					}
 				}
 				$this->accountManager->updateAccount($userAccount);
-				if ($value === '' && $key === $targetUser->getPrimaryEMailAddress()) {
-					$targetUser->setPrimaryEMailAddress('');
+				if ($key === $targetUser->getPrimaryEMailAddress()) {
+					$property = $mailCollection->getPropertyByValue($key);
+					if ($property === null || $property->getLocallyVerified() !== IAccountManager::VERIFIED) {
+						$targetUser->setPrimaryEMailAddress('');
+					}
 				}
 				break;
 
