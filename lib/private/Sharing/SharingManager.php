@@ -85,20 +85,22 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 	public function searchRecipients(
 		ShareAccessContext $accessContext, ?array $filterRecipientTypeClasses, string $query, int $limit, int $offset, ?Share $forShare = null,
 	): array {
+		$recipientTypes = $this->registry->getRecipientTypes();
+
+		if ($filterRecipientTypeClasses !== null) {
+			$filterRecipientTypeClasses = array_values(array_filter(array_unique($filterRecipientTypeClasses), fn (string $filterRecipientTypeClass): bool => isset($recipientTypes[$filterRecipientTypeClass])));
+		}
+
 		$user = $accessContext->currentUser;
 		if ($query === '' && $user instanceof IUser) {
 			$shareUser = new ShareUser($user->getUID(), null);
 			return $this->backend->getRecommendedRecipients($shareUser, $filterRecipientTypeClasses, $forShare?->id, $limit, $offset);
 		}
 
-		$recipientTypes = $this->registry->getRecipientTypes();
-
 		if ($filterRecipientTypeClasses !== null) {
 			$filteredRecipientTypes = [];
-			foreach (array_unique($filterRecipientTypeClasses) as $recipientTypeClass) {
-				if (($recipientType = $recipientTypes[$recipientTypeClass] ?? null) === null) {
-					throw new RuntimeException('The recipient type is not registered: ' . $recipientTypeClass);
-				}
+			foreach ($filterRecipientTypeClasses as $recipientTypeClass) {
+				$recipientType = $recipientTypes[$recipientTypeClass];
 
 				if (!$recipientType instanceof IShareRecipientTypeSearch) {
 					throw new RuntimeException('The recipient type is not searchable: ' . $recipientTypeClass);
