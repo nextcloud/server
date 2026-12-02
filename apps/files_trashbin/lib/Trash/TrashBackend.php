@@ -99,18 +99,29 @@ class TrashBackend implements ITrashBackend {
 			return false;
 		}
 		$normalized = Filesystem::normalizePath($storage->getMountPoint() . '/' . $internalPath, true, false, true);
+		if (isset($this->deletedFiles[$normalized])) {
+			return false;
+		}
+
+		// only files deleted from the filesystem of the user that is set up go to the trash bin
 		$view = Filesystem::getView();
-		if (!isset($this->deletedFiles[$normalized]) && $view instanceof View) {
-			$this->deletedFiles[$normalized] = $normalized;
-			if ($filesPath = $view->getRelativePath($normalized)) {
-				$filesPath = trim($filesPath, '/');
-				$result = Trashbin::move2trash($filesPath);
-			} else {
-				$result = false;
-			}
+		if (!$view instanceof View || $view->getRelativePath($normalized) === null) {
+			return false;
+		}
+		[, $user, $files] = explode('/', $normalized, 4) + [null, null, null];
+		if ($files !== 'files' || $user === null) {
+			return false;
+		}
+
+		$this->deletedFiles[$normalized] = $normalized;
+		try {
+			$node = $this->rootFolder->get($normalized);
+			$result = Trashbin::moveToTrash($node, $user);
+		} catch (NotFoundException) {
+			// file has been deleted in between
+			$result = true;
+		} finally {
 			unset($this->deletedFiles[$normalized]);
-		} else {
-			$result = false;
 		}
 
 		return $result;

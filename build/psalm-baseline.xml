@@ -1853,36 +1853,6 @@
 				'trashPath' => Filesystem::normalizePath(static::getTrashFilename($filename, $timestamp))])]]></code>
       <code><![CDATA[Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_restore', ['filePath' => $targetPath, 'trashPath' => $sourcePath])]]></code>
     </DeprecatedMethod>
-    <InternalClass>
-      <code><![CDATA[new View('/' . $owner)]]></code>
-      <code><![CDATA[new View('/' . $uid . '/files')]]></code>
-      <code><![CDATA[new View('/')]]></code>
-    </InternalClass>
-    <InternalMethod>
-      <code><![CDATA[copy]]></code>
-      <code><![CDATA[copy]]></code>
-      <code><![CDATA[file_exists]]></code>
-      <code><![CDATA[filemtime]]></code>
-      <code><![CDATA[filemtime]]></code>
-      <code><![CDATA[filemtime]]></code>
-      <code><![CDATA[filesize]]></code>
-      <code><![CDATA[filesize]]></code>
-      <code><![CDATA[filesize]]></code>
-      <code><![CDATA[free_space]]></code>
-      <code><![CDATA[getDirectoryContent]]></code>
-      <code><![CDATA[getFileInfo]]></code>
-      <code><![CDATA[getPath]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[mkdir]]></code>
-      <code><![CDATA[new View('/' . $owner)]]></code>
-      <code><![CDATA[new View('/' . $uid . '/files')]]></code>
-      <code><![CDATA[new View('/')]]></code>
-      <code><![CDATA[resolvePath]]></code>
-      <code><![CDATA[touch]]></code>
-      <code><![CDATA[touch]]></code>
-      <code><![CDATA[touch]]></code>
-    </InternalMethod>
     <InvalidArgument>
       <code><![CDATA[$timestamp]]></code>
     </InvalidArgument>

@@ -478,13 +478,23 @@ class TrashBackendTest extends \Test\TestCase {
 
 		$ownerItems = $this->backend->listTrashRoot($this->user);
 		$this->assertCount(1, $ownerItems);
-		$this->assertSame('share/test.txt', ltrim($ownerItems[0]->getOriginalLocation(), '/'));
+		$this->assertSame('share/test.txt', $ownerItems[0]->getOriginalLocation());
 		$this->assertSame($recipient->getUID(), $ownerItems[0]->getDeletedBy()?->getUID());
 
 		$recipientItems = $this->backend->listTrashRoot($recipient);
 		$this->assertCount(1, $recipientItems);
-		$this->assertSame('share/test.txt', ltrim($recipientItems[0]->getOriginalLocation(), '/'));
+		$this->assertSame('share/test.txt', $recipientItems[0]->getOriginalLocation());
 		$this->assertSame($recipient->getUID(), $recipientItems[0]->getDeletedBy()?->getUID());
 		$this->assertSame($ownerItems[0]->getDeletedTime(), $recipientItems[0]->getDeletedTime());
+	}
+
+	public function testDeleteOutsideOfTheSetUpFilesystemIsPermanent(): void {
+		$other = $this->createUser($this->getUniqueId('trash_other_'));
+		$this->userFolder($other)->newFile('test.txt', 'foo');
+
+		$this->userFolder($other)->get('test.txt')->delete();
+
+		$this->assertFalse($this->userFolder($other)->nodeExists('test.txt'));
+		$this->assertSame([], $this->backend->listTrashRoot($other));
 	}
 }

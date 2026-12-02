@@ -17,7 +17,6 @@ use OCA\FederatedFileSharing\FederatedShareProvider;
 use OCA\Files_Trashbin\Command\Expire;
 use OCA\Files_Trashbin\Events\BeforeNodeRestoredEvent;
 use OCA\Files_Trashbin\Events\NodeRestoredEvent;
-use OCA\Files_Trashbin\Exceptions\CopyRecursiveException;
 use OCA\Files_Versions\Storage;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -49,7 +48,6 @@ use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
 use OCP\Server;
 use OCP\Share\Exceptions\ShareNotFound;
-use OCP\User\Exceptions\UserNotFoundException;
 use OCP\Util;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
@@ -70,44 +68,10 @@ class Trashbin implements IEventListener {
 	 */
 	public static function ensureFileScannedHook(Node $node): void {
 		try {
-			self::getUidAndFilename($node->getPath());
+			self::getOwnerNode($node);
 		} catch (NotFoundException $e) {
 			// Nothing to scan for non existing files
 		}
-	}
-
-	/**
-	 * get the UID of the owner of the file and the path to the file relative to
-	 * owners files folder
-	 *
-	 * @param string $filename
-	 * @return array
-	 * @throws UserNotFoundException
-	 */
-	public static function getUidAndFilename($filename) {
-		$uid = Filesystem::getOwner($filename);
-		$userManager = Server::get(IUserManager::class);
-		// if the user with the UID doesn't exists, e.g. because the UID points
-		// to a remote user with a federated cloud ID we use the current logged-in
-		// user. We need a valid local user to move the file to the right trash bin
-		if (!$userManager->userExists($uid)) {
-			$uid = self::getUser();
-		}
-		if (!$uid) {
-			// no owner, usually because of share link from ext storage
-			return [null, null];
-		}
-		Filesystem::initMountPoints($uid);
-		if ($uid !== self::getUser()) {
-			$info = Filesystem::getFileInfo($filename);
-			$ownerView = new View('/' . $uid . '/files');
-			try {
-				$filename = $ownerView->getPath($info['fileid']);
-			} catch (NotFoundException $e) {
-				$filename = null;
-			}
-		}
-		return [$uid, $filename];
 	}
 
 	/**
@@ -178,34 +142,24 @@ class Trashbin implements IEventListener {
 	}
 
 	/**
-	 * copy file to owners trash
+	 * Copy a file that was moved to the owner's trash bin into the trash bin of the user who deleted it
 	 *
-	 * @param string $sourcePath
-	 * @param string $owner
-	 * @param string $targetPath
-	 * @param string $user
-	 * @param int $timestamp
+	 * @param Node $source the file in the owner's trash bin
+	 * @param string $targetPath path of the deleted file relative to the user's files folder
 	 */
-	private static function copyFilesToUser($sourcePath, $owner, $targetPath, $user, $timestamp): void {
-		self::setUpTrash($owner);
-
+	private static function copyFilesToUser(Node $source, string $targetPath, string $user, int $timestamp): void {
 		$targetFilename = basename($targetPath);
 		$targetLocation = dirname($targetPath);
 
-		$sourceFilename = basename($sourcePath);
-
-		$view = new View('/');
-
-		$target = $user . '/files_trashbin/files/' . static::getTrashFilename($targetFilename, $timestamp);
-		$source = $owner . '/files_trashbin/files/' . static::getTrashFilename($sourceFilename, $timestamp);
-		$free = $view->free_space($target);
-		$isUnknownOrUnlimitedFreeSpace = $free < 0;
-		$isEnoughFreeSpaceLeft = $view->filesize($source) < $free;
-		if ($isUnknownOrUnlimitedFreeSpace || $isEnoughFreeSpaceLeft) {
-			self::copy_recursive($source, $target, $view);
+		/** @var Folder $userTrash */
+		$userTrash = Server::get(IRootFolder::class)->getUserFolder($user)->getParent()->get('files_trashbin/files');
+		$trashFilename = static::getTrashFilename($targetFilename, $timestamp);
+		$free = $userTrash->getFreeSpace();
+		if ($free < 0 || $source->getSize() < $free) {
+			self::copyNode($source, $userTrash, $trashFilename);
 		}
 
-		if ($view->file_exists($target)) {
+		if ($userTrash->nodeExists($trashFilename)) {
 			$query = Server::get(IDBConnection::class)->getQueryBuilder();
 			$query->insert('files_trash')
 				->setValue('id', $query->createNamedParameter($targetFilename))
@@ -221,35 +175,21 @@ class Trashbin implements IEventListener {
 	}
 
 	/**
-	 * move file to the trash bin
+	 * Move a node to the trash bin of its owner, and to the trash bin of the user who deleted it
 	 *
-	 * @param string $file_path path to the deleted file/directory relative to the files root directory
-	 * @param bool $ownerOnly delete for owner only (if file gets moved out of a shared folder)
-	 *
-	 * @return bool
+	 * @param Node $node the node to move to the trash bin
+	 * @param string $user the user who deleted the node
 	 */
-	public static function move2trash($file_path, $ownerOnly = false) {
-		// get the user for which the filesystem is setup
-		$root = Filesystem::getRoot();
-		[, $user] = explode('/', $root);
-		[$owner, $ownerPath] = self::getUidAndFilename($file_path);
+	public static function moveToTrash(Node $node, string $user): bool {
+		$userFolder = Server::get(IRootFolder::class)->getUserFolder($user);
+		$file_path = ltrim($userFolder->getRelativePath($node->getPath()) ?? '', '/');
 
 		// if no owner found (ex: ext storage + share link), will use the current user's trashbin then
-		if (is_null($owner)) {
-			$owner = $user;
-			$ownerPath = $file_path;
-		}
-
-		$ownerView = new View('/' . $owner);
+		$ownerNode = self::getOwnerNode($node) ?? [$user, $node, $file_path];
+		[$owner, $sourceNode, $ownerPath] = $ownerNode;
 
 		// file has been deleted in between
-		if (is_null($ownerPath) || $ownerPath === '') {
-			return true;
-		}
-
-		$sourceInfo = $ownerView->getFileInfo('/files/' . $ownerPath);
-
-		if ($sourceInfo === false) {
+		if ($ownerPath === '') {
 			return true;
 		}
 
@@ -269,35 +209,33 @@ class Trashbin implements IEventListener {
 
 		$lockingProvider = Server::get(ILockingProvider::class);
 
-		// disable proxy to prevent recursive calls
-		$trashPath = '/files_trashbin/files/' . static::getTrashFilename($filename, $timestamp);
+		/** @var Folder $ownerTrash */
+		$ownerTrash = Server::get(IRootFolder::class)->getUserFolder($owner)->getParent()->get('files_trashbin/files');
+		/** @var ILockingStorage&IStorage $trashStorage */
+		$trashStorage = $ownerTrash->getStorage();
 		$gotLock = false;
 
 		do {
-			/** @var ILockingStorage & IStorage $trashStorage */
-			[$trashStorage, $trashInternalPath] = $ownerView->resolvePath($trashPath);
+			$trashInternalPath = ltrim($ownerTrash->getInternalPath() . '/' . static::getTrashFilename($filename, $timestamp), '/');
 			try {
 				$trashStorage->acquireLock($trashInternalPath, ILockingProvider::LOCK_EXCLUSIVE, $lockingProvider);
 				$gotLock = true;
 			} catch (LockedException $e) {
 				// a file with the same name is being deleted concurrently
 				// nudge the timestamp a bit to resolve the conflict
-
 				$timestamp = $timestamp + 1;
-
-				$trashPath = '/files_trashbin/files/' . static::getTrashFilename($filename, $timestamp);
 			}
 		} while (!$gotLock);
 
-		$sourceStorage = $sourceInfo->getStorage();
-		$sourceInternalPath = $sourceInfo->getInternalPath();
+		$sourceStorage = $sourceNode->getStorage();
+		$sourceInternalPath = $sourceNode->getInternalPath();
 
 		if ($trashStorage->file_exists($trashInternalPath)) {
 			$trashStorage->unlink($trashInternalPath);
 		}
 
 		$configuredTrashbinSize = static::getConfiguredTrashbinSize($owner);
-		if ($configuredTrashbinSize >= 0 && $sourceInfo->getSize() >= $configuredTrashbinSize) {
+		if ($configuredTrashbinSize >= 0 && $sourceNode->getSize() >= $configuredTrashbinSize) {
 			$trashStorage->releaseLock($trashInternalPath, ILockingProvider::LOCK_EXCLUSIVE, $lockingProvider);
 			return false;
 		}
@@ -348,7 +286,7 @@ class Trashbin implements IEventListener {
 			if ($inCache) {
 				$trashStorage->getUpdater()->renameFromStorage($sourceStorage, $sourceInternalPath, $trashInternalPath);
 			} else {
-				$sizeDifference = $sourceInfo->getSize();
+				$sizeDifference = $sourceNode->getSize();
 				if ($sizeDifference < 0) {
 					$sizeDifference = null;
 				} else {
@@ -410,8 +348,8 @@ class Trashbin implements IEventListener {
 			self::retainVersions($user, $filename, $owner, $ownerPath, $timestamp);
 
 			// if owner !== user we need to also add a copy to the users trash
-			if ($user !== $owner && $ownerOnly === false) {
-				self::copyFilesToUser($ownerPath, $owner, $file_path, $user, $timestamp);
+			if ($user !== $owner) {
+				self::copyFilesToUser($ownerTrash->get(static::getTrashFilename($filename, $timestamp)), $file_path, $user, $timestamp);
 			}
 		}
 
@@ -642,12 +580,12 @@ class Trashbin implements IEventListener {
 			return;
 		}
 
-		$owner = self::getOwnerAndPath($target);
+		$owner = self::getOwnerNode($target);
 		// file has been deleted in between
 		if ($owner === null) {
 			return;
 		}
-		[$owner, $ownerPath] = $owner;
+		[$owner, , $ownerPath] = $owner;
 
 		$rootFolder = Server::get(IRootFolder::class);
 		try {
@@ -683,11 +621,11 @@ class Trashbin implements IEventListener {
 	}
 
 	/**
-	 * Get the owner of a node and the path of the node relative to the owner's files folder
+	 * Get the owner of a node, the node as seen by the owner and its path relative to the owner's files folder
 	 *
-	 * @return array{0: string, 1: string}|null
+	 * @return array{0: string, 1: Node, 2: string}|null
 	 */
-	private static function getOwnerAndPath(Node $node): ?array {
+	private static function getOwnerNode(Node $node): ?array {
 		$owner = $node->getOwner()?->getUID();
 		// if the owner doesn't exist locally, e.g. a remote user of a federated share,
 		// we use the current logged-in user
@@ -703,7 +641,7 @@ class Trashbin implements IEventListener {
 		if ($ownerNode === null) {
 			return null;
 		}
-		return [$owner, $ownerFolder->getRelativePath($ownerNode->getPath()) ?? ''];
+		return [$owner, $ownerNode, ltrim($ownerFolder->getRelativePath($ownerNode->getPath()) ?? '', '/')];
 	}
 
 	private static function getOrCreateFolder(Folder $root, string $path): Folder {
@@ -1076,44 +1014,6 @@ class Trashbin implements IEventListener {
 		} catch (\Exception) {
 			return null;
 		}
-	}
-
-	/**
-	 * recursive copy to copy a whole directory
-	 *
-	 * @param string $source source path, relative to the users files directory
-	 * @param string $destination destination path relative to the users root directory
-	 * @param View $view file view for the users root directory
-	 * @return int|float
-	 * @throws Exceptions\CopyRecursiveException
-	 */
-	private static function copy_recursive($source, $destination, View $view): int|float {
-		$size = 0;
-		if ($view->is_dir($source)) {
-			$view->mkdir($destination);
-			$view->touch($destination, $view->filemtime($source));
-			foreach ($view->getDirectoryContent($source) as $i) {
-				$pathDir = $source . '/' . $i['name'];
-				if ($view->is_dir($pathDir)) {
-					$size += self::copy_recursive($pathDir, $destination . '/' . $i['name'], $view);
-				} else {
-					$size += $view->filesize($pathDir);
-					$result = $view->copy($pathDir, $destination . '/' . $i['name']);
-					if (!$result) {
-						throw new CopyRecursiveException();
-					}
-					$view->touch($destination . '/' . $i['name'], $view->filemtime($pathDir));
-				}
-			}
-		} else {
-			$size += $view->filesize($source);
-			$result = $view->copy($source, $destination);
-			if (!$result) {
-				throw new CopyRecursiveException();
-			}
-			$view->touch($destination, $view->filemtime($source));
-		}
-		return $size;
 	}
 
 	/**
