@@ -19,6 +19,7 @@ use OCP\GlobalScale\IConfig as GlobalScaleConfig;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
+use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IUser;
 use OCP\IUserSession;
@@ -29,6 +30,7 @@ use Test\TestCase;
 
 class LookupPluginTest extends TestCase {
 	protected IConfig&MockObject $config;
+	protected IAppConfig&MockObject $appConfig;
 	protected GlobalScaleConfig&MockObject $globalScaleConfig;
 	protected IClientService&MockObject $clientService;
 	protected IUserSession&MockObject $userSession;
@@ -43,6 +45,7 @@ class LookupPluginTest extends TestCase {
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->cloudIdManager = $this->createMock(ICloudIdManager::class);
 		$this->config = $this->createMock(IConfig::class);
+		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->globalScaleConfig = $this->createMock(GlobalScaleConfig::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->clientService = $this->createMock(IClientService::class);
@@ -72,16 +75,15 @@ class LookupPluginTest extends TestCase {
 			$this->logger,
 			null,
 			$this->globalScaleConfig,
+			$this->appConfig,
 		);
 	}
 
 	public function testSearchNoLookupServerURI(): void {
-		$this->config->expects($this->exactly(2))
+		$this->config->expects($this->once())
 			->method('getAppValue')
-			->willReturnMap([
-				['files_sharing', 'lookupServerEnabled', 'no', 'yes'],
-				['core', 'shareapi_lookup_label_show_email', 'no', 'no'],
-			]);
+			->with('files_sharing', 'lookupServerEnabled', 'no')
+			->willReturn('yes');
 		$this->config->expects($this->once())
 			->method('getSystemValueBool')
 			->willReturnMap([
@@ -107,12 +109,10 @@ class LookupPluginTest extends TestCase {
 	}
 
 	public function testSearchNoInternet(): void {
-		$this->config->expects($this->exactly(2))
+		$this->config->expects($this->once())
 			->method('getAppValue')
-			->willReturnMap([
-				['files_sharing', 'lookupServerEnabled', 'no', 'yes'],
-				['core', 'shareapi_lookup_label_show_email', 'no', 'no'],
-			]);
+			->with('files_sharing', 'lookupServerEnabled', 'no')
+			->willReturn('yes');
 		$this->config->expects($this->exactly(1))
 			->method('getSystemValueBool')
 			->willReturnMap([
@@ -145,12 +145,10 @@ class LookupPluginTest extends TestCase {
 			->method('addResultSet')
 			->with($type, $searchParams['expectedResult'], []);
 
-		$this->config->expects($this->exactly(2))
+		$this->config->expects($this->once())
 			->method('getAppValue')
-			->willReturnMap([
-				['files_sharing', 'lookupServerEnabled', 'no', 'yes'],
-				['core', 'shareapi_lookup_label_show_email', 'no', 'no'],
-			]);
+			->with('files_sharing', 'lookupServerEnabled', 'no')
+			->willReturn('yes');
 		$this->config->expects($this->exactly(2))
 			->method('getSystemValueBool')
 			->willReturnMap([
@@ -196,7 +194,7 @@ class LookupPluginTest extends TestCase {
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataSearchEmailLabel')]
-	public function testSearchEmailLabel(string $showEmailFlag, array $lookupEntry, string $expectedLabel): void {
+	public function testSearchEmailLabel(bool $showEmailInLabel, array $lookupEntry, string $expectedLabel): void {
 		$type = new SearchResultType('lookup');
 		$expectedResult = [
 			[
@@ -218,12 +216,14 @@ class LookupPluginTest extends TestCase {
 			->method('addResultSet')
 			->with($type, $expectedResult, []);
 
-		$this->config->expects($this->exactly(2))
+		$this->config->expects($this->once())
 			->method('getAppValue')
-			->willReturnMap([
-				['files_sharing', 'lookupServerEnabled', 'no', 'yes'],
-				['core', 'shareapi_lookup_label_show_email', 'no', $showEmailFlag],
-			]);
+			->with('files_sharing', 'lookupServerEnabled', 'no')
+			->willReturn('yes');
+		$this->appConfig->expects($this->once())
+			->method('getValueBool')
+			->with('core', 'shareapi_lookup_label_show_email')
+			->willReturn($showEmailInLabel);
 		$this->config->expects($this->exactly(2))
 			->method('getSystemValueBool')
 			->willReturnMap([
@@ -265,22 +265,22 @@ class LookupPluginTest extends TestCase {
 		$email = 'foo.bar@example.org';
 		return [
 			'flag disabled, email present: federation id label' => [
-				'no',
+				false,
 				['federationId' => $fedId, 'name' => ['value' => 'Foo Bar'], 'email' => ['value' => $email]],
 				'Foo Bar (foo@enceladus.moon)',
 			],
 			'flag enabled, email present: email label' => [
-				'yes',
+				true,
 				['federationId' => $fedId, 'name' => ['value' => 'Foo Bar'], 'email' => ['value' => $email]],
 				'Foo Bar (foo.bar@example.org)',
 			],
 			'flag enabled, email missing: fallback to federation id' => [
-				'yes',
+				true,
 				['federationId' => $fedId, 'name' => ['value' => 'Foo Bar']],
 				'Foo Bar (foo@enceladus.moon)',
 			],
 			'flag enabled, no name: bare email' => [
-				'yes',
+				true,
 				['federationId' => $fedId, 'email' => ['value' => $email]],
 				'foo.bar@example.org',
 			],
@@ -299,12 +299,10 @@ class LookupPluginTest extends TestCase {
 		/** @var ISearchResult|MockObject $searchResult */
 		$searchResult = $this->createMock(ISearchResult::class);
 
-		$this->config->expects($this->exactly(2))
+		$this->config->expects($this->once())
 			->method('getAppValue')
-			->willReturnMap([
-				['files_sharing', 'lookupServerEnabled', 'no', $LookupEnabled ? 'yes' : 'no'],
-				['core', 'shareapi_lookup_label_show_email', 'no', 'no'],
-			]);
+			->with('files_sharing', 'lookupServerEnabled', 'no')
+			->willReturn($LookupEnabled ? 'yes' : 'no');
 		if ($GSEnabled) {
 			$searchResult->expects($this->once())
 				->method('addResultSet')
