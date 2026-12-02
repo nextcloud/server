@@ -1856,11 +1856,7 @@
     <InternalClass>
       <code><![CDATA[new View('/' . $owner)]]></code>
       <code><![CDATA[new View('/' . $uid . '/files')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin')]]></code>
       <code><![CDATA[new View('/' . $user . '/files_trashbin/versions')]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
       <code><![CDATA[new View('/' . $user)]]></code>
       <code><![CDATA[new View('/')]]></code>
       <code><![CDATA[new View('/')]]></code>
@@ -1875,7 +1871,6 @@
       <code><![CDATA[file_exists]]></code>
       <code><![CDATA[file_exists]]></code>
       <code><![CDATA[file_exists]]></code>
-      <code><![CDATA[file_exists]]></code>
       <code><![CDATA[filemtime]]></code>
       <code><![CDATA[filemtime]]></code>
       <code><![CDATA[filemtime]]></code>
@@ -1886,7 +1881,6 @@
       <code><![CDATA[free_space]]></code>
       <code><![CDATA[getDirectoryContent]]></code>
       <code><![CDATA[getFileInfo]]></code>
-      <code><![CDATA[getFileInfo]]></code>
       <code><![CDATA[getPath]]></code>
       <code><![CDATA[getRoot]]></code>
       <code><![CDATA[isCreatable]]></code>
@@ -1896,28 +1890,14 @@
       <code><![CDATA[is_dir]]></code>
       <code><![CDATA[is_dir]]></code>
       <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[mkdir]]></code>
-      <code><![CDATA[mkdir]]></code>
-      <code><![CDATA[mkdir]]></code>
-      <code><![CDATA[mkdir]]></code>
       <code><![CDATA[mkdir]]></code>
       <code><![CDATA[new View('/' . $owner)]]></code>
       <code><![CDATA[new View('/' . $uid . '/files')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin')]]></code>
       <code><![CDATA[new View('/' . $user . '/files_trashbin/versions')]]></code>
       <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
       <code><![CDATA[new View('/')]]></code>
       <code><![CDATA[new View('/')]]></code>
       <code><![CDATA[new View('/')]]></code>
-      <code><![CDATA[opendir]]></code>
       <code><![CDATA[rename]]></code>
       <code><![CDATA[rename]]></code>
       <code><![CDATA[rename]]></code>
