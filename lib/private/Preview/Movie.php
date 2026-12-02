@@ -233,6 +233,8 @@ class Movie extends ProviderV2 {
 						$atomSize = (int)hexdec(bin2hex(stream_get_contents($content, 8, (int)($offset + 8))));
 						// 0 in the 64 bit field should not occur in a valid file, stop processing
 						if ($atomSize === 0) {
+							fclose($content);
+							fclose($sparseFile);
 							return false;
 						}
 					}
