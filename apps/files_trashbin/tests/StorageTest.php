@@ -171,8 +171,7 @@ class StorageTest extends \Test\TestCase {
 		$results = $this->rootView->getDirectoryContent($this->user . '/files_trashbin/files/');
 		$this->assertEmpty($results);
 
-		$trashData = Server::get(Trashbin::class)->getExtraData($this->user);
-		$this->assertEmpty($trashData);
+		$this->assertSame([], $this->metadataMapper->findAllForUser($this->user));
 	}
 
 	public function testTrashEntryNotCreatedWhenCacheRowFailed(): void {
@@ -202,8 +201,7 @@ class StorageTest extends \Test\TestCase {
 		$results = $this->rootView->getDirectoryContent($this->user . '/files_trashbin/files/');
 		$this->assertEmpty($results);
 
-		$trashData = Server::get(Trashbin::class)->getExtraData($this->user);
-		$this->assertEmpty($trashData);
+		$this->assertSame([], $this->metadataMapper->findAllForUser($this->user));
 	}
 
 	/**
@@ -360,7 +358,7 @@ class StorageTest extends \Test\TestCase {
 
 		$backend->removeItem($items[0]);
 
-		$this->assertArrayNotHasKey('test.txt', Server::get(Trashbin::class)->getExtraData($this->user));
+		$this->assertSame([], $this->metadataMapper->findAllForUser($this->user));
 	}
 
 	public function testPermanentlyDeleteFileRemovesItsVersions(): void {
@@ -372,7 +370,7 @@ class StorageTest extends \Test\TestCase {
 		$timestamp = (int)substr($trashed[0]->getName(), strlen('test.txt.d'));
 		$this->assertCount(1, $this->rootView->getDirectoryContent($this->user . '/files_trashbin/versions'));
 
-		Server::get(Trashbin::class)->delete('test.txt', $this->user, $timestamp);
+		$this->trashbin->delete('test.txt', $this->user, $timestamp);
 
 		$this->assertCount(0, $this->rootView->getDirectoryContent($this->user . '/files_trashbin/files/'));
 		$this->assertCount(0, $this->rootView->getDirectoryContent($this->user . '/files_trashbin/versions'));

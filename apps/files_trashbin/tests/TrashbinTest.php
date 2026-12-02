@@ -183,7 +183,7 @@ class TrashbinTest extends \Test\TestCase {
 		// every second file will get a date in the past so that it will get expired
 		$manipulatedList = $this->manipulateDeleteTime($filesInTrash, $this->trashRoot1, $expiredDate);
 
-		[$sizeOfDeletedFiles, $count] = Server::get(Trashbin::class)->deleteExpiredFiles($manipulatedList, self::TEST_TRASHBIN_USER1);
+		[$sizeOfDeletedFiles, $count] = $this->trashbin->deleteExpiredFiles($manipulatedList, self::TEST_TRASHBIN_USER1);
 
 		$this->assertSame(10, $sizeOfDeletedFiles);
 		$this->assertSame(2, $count);
@@ -342,7 +342,7 @@ class TrashbinTest extends \Test\TestCase {
 		$filesInTrash = Helper::getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'mtime');
 		$this->assertSame(3, count($filesInTrash));
 
-		$sizeOfDeletedFiles = self::invokePrivate(Server::get(Trashbin::class), 'deleteFiles', [$filesInTrash, self::TEST_TRASHBIN_USER1, -8]);
+		$sizeOfDeletedFiles = self::invokePrivate($this->trashbin, 'deleteFiles', [$filesInTrash, self::TEST_TRASHBIN_USER1, -8]);
 
 		// the two oldest files (file3.txt and file2.txt) should be deleted
 		$this->assertSame(10, $sizeOfDeletedFiles);
@@ -374,7 +374,7 @@ class TrashbinTest extends \Test\TestCase {
 		$trashedFile = $filesInTrash[0];
 
 		$this->assertTrue(
-			Server::get(Trashbin::class)->restore(
+			$this->trashbin->restore(
 				'file1.txt.d' . $trashedFile->getMtime(),
 				$trashedFile->getName(),
 				$trashedFile->getMtime()
@@ -408,7 +408,7 @@ class TrashbinTest extends \Test\TestCase {
 		$trashedFile = $filesInTrash[0];
 
 		$this->assertTrue(
-			Server::get(Trashbin::class)->restore(
+			$this->trashbin->restore(
 				'file1.txt.d' . $trashedFile->getMtime(),
 				$trashedFile->getName(),
 				$trashedFile->getMtime()
@@ -442,7 +442,7 @@ class TrashbinTest extends \Test\TestCase {
 		$trashedFolder = $filesInTrash[0];
 
 		$this->assertTrue(
-			Server::get(Trashbin::class)->restore(
+			$this->trashbin->restore(
 				'folder.d' . $trashedFolder->getMtime(),
 				$trashedFolder->getName(),
 				$trashedFolder->getMtime()
@@ -476,7 +476,7 @@ class TrashbinTest extends \Test\TestCase {
 		$trashedFile = $filesInTrash[0];
 
 		$this->assertTrue(
-			Server::get(Trashbin::class)->restore(
+			$this->trashbin->restore(
 				'folder.d' . $trashedFile->getMtime() . '/file1.txt',
 				'file1.txt',
 				$trashedFile->getMtime()
@@ -514,7 +514,7 @@ class TrashbinTest extends \Test\TestCase {
 		$folder->delete();
 
 		$this->assertTrue(
-			Server::get(Trashbin::class)->restore(
+			$this->trashbin->restore(
 				'file1.txt.d' . $trashedFile->getMtime(),
 				$trashedFile->getName(),
 				$trashedFile->getMtime()
@@ -552,7 +552,7 @@ class TrashbinTest extends \Test\TestCase {
 		$file->putContent('bar');
 
 		$this->assertTrue(
-			Server::get(Trashbin::class)->restore(
+			$this->trashbin->restore(
 				'file1.txt.d' . $trashedFile->getMtime(),
 				$trashedFile->getName(),
 				$trashedFile->getMtime()
@@ -595,7 +595,7 @@ class TrashbinTest extends \Test\TestCase {
 		$file->putContent('bar');
 
 		$this->assertTrue(
-			Server::get(Trashbin::class)->restore(
+			$this->trashbin->restore(
 				'file1.txt.d' . $trashedFile->getMtime(),
 				$trashedFile->getName(),
 				$trashedFile->getMtime()
@@ -616,7 +616,7 @@ class TrashbinTest extends \Test\TestCase {
 	 */
 	public function testRestoreUnexistingFile(): void {
 		$this->assertFalse(
-			Server::get(Trashbin::class)->restore(
+			$this->trashbin->restore(
 				'unexist.txt.d123456',
 				'unexist.txt',
 				'123456'
@@ -654,7 +654,7 @@ class TrashbinTest extends \Test\TestCase {
 			chmod($folderAbsPath, 0555);
 
 			$this->assertTrue(
-				Server::get(Trashbin::class)->restore(
+				$this->trashbin->restore(
 					'file1.txt.d' . $trashedFile->getMtime(),
 					$trashedFile->getName(),
 					$trashedFile->getMtime()
@@ -705,7 +705,7 @@ class TrashbinTest extends \Test\TestCase {
 		$this->assertCount(2, $filesInTrash);
 		$sizes = [];
 		foreach ($filesInTrash as $file) {
-			$sizes[$file['name']] = Server::get(Trashbin::class)->delete($file['name'], self::TEST_TRASHBIN_USER1, $file['mtime']);
+			$sizes[$file['name']] = $this->trashbin->delete($file['name'], self::TEST_TRASHBIN_USER1, $file['mtime']);
 		}
 
 		$this->assertEquals(['file.txt' => 1, 'folder' => 5], $sizes);
