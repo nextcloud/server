@@ -7,6 +7,7 @@
 		:id="id"
 		clickOnly
 		:icon="icon"
+		:iconSvg="iconSvg"
 		:href="href"
 		:label="label"
 		@click="onClick" />
@@ -21,6 +22,7 @@ const props = defineProps<{
 	id: string
 	label: string
 	icon: string
+	iconSvg?: string | null
 	href: string
 }>()
 

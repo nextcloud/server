@@ -157,18 +157,19 @@ class DefaultPublicShareTemplateProvider implements IPublicShareTemplateProvider
 			$downloadUrl = $this->urlGenerator->getAbsoluteURL('/public.php/dav/files/' . $token . '/?accept=zip');
 
 			// If not a file drop, then add the download header action
-			$headerActions[] = new SimpleMenuAction('download', $this->l10n->t('Download'), 'icon-download', $downloadUrl, 0, (string)$shareNode->getSize());
+			$headerActions[] = (new SimpleMenuAction('download', $this->l10n->t('Download'), '', $downloadUrl, 0, (string)$shareNode->getSize()))
+				->setIconSvgInline($this->getActionIcon('download'));
 
 			// If remote sharing is enabled also add the remote share action to the menu
 			if ($this->federatedShareProvider->isOutgoingServer2serverShareEnabled()) {
-				$headerActions[] = new ExternalShareMenuAction(
+				$headerActions[] = (new ExternalShareMenuAction(
 					// TRANSLATORS The placeholder refers to the software product name as in 'Add to your Nextcloud'
 					$this->l10n->t('Add to your %s', [$this->defaults->getProductName()]),
-					'icon-external',
+					'',
 					$ownerId,
 					$ownerName,
 					$shareNode->getName(),
-				);
+				))->setIconSvgInline($this->getActionIcon('external'));
 			}
 		}
 
@@ -183,7 +184,8 @@ class DefaultPublicShareTemplateProvider implements IPublicShareTemplateProvider
 			// Can read and no download restriction, so just download it
 			$directLink = $downloadUrl ?? $shareUrl;
 		}
-		$headerActions[] = new LinkMenuAction($this->l10n->t('Direct link'), 'icon-public', $directLink);
+		$headerActions[] = (new LinkMenuAction($this->l10n->t('Direct link'), '', $directLink))
+			->setIconSvgInline($this->getActionIcon('public'));
 		$response->setHeaderActions($headerActions);
 
 		return $response;
@@ -259,5 +261,12 @@ class DefaultPublicShareTemplateProvider implements IPublicShareTemplateProvider
 		Util::addHeader('meta', ['property' => 'twitter:description', 'content' => $description]);
 		Util::addHeader('meta', ['property' => 'twitter:card', 'content' => $hasImagePreview ? 'summary_large_image' : 'summary']);
 		Util::addHeader('meta', ['property' => 'twitter:image', 'content' => $ogPreview]);
+	}
+
+	/**
+	 * Inline SVG of a core action icon, colored by the menu entry text color
+	 */
+	private function getActionIcon(string $name): string {
+		return file_get_contents(\OC::$SERVERROOT . '/core/img/actions/' . $name . '.svg') ?: '';
 	}
 }

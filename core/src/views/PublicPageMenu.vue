@@ -11,7 +11,10 @@
 			:href="primaryAction.href"
 			variant="primary"
 			@click="openDialogIfNeeded">
-			<template v-if="primaryAction.icon" #icon>
+			<template v-if="primaryAction.iconSvg" #icon>
+				<NcIconSvgWrapper :svg="primaryAction.iconSvg" />
+			</template>
+			<template v-else-if="primaryAction.icon" #icon>
 				<div class="icon public-page-menu__primary-icon" :class="[primaryAction.icon]" />
 			</template>
 			{{ primaryAction.label }}
@@ -66,6 +69,7 @@ interface IPublicPageMenu {
 	label: string
 	href: string
 	icon?: string
+	iconSvg?: string | null
 	html?: string
 	details?: string
 }

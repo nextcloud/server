@@ -17,6 +17,7 @@ defineProps<{
 	id: string
 	label: string
 	icon: string
+	iconSvg?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -39,6 +40,7 @@ function openDialog() {
 		v-bind="$attrs"
 		:id="id"
 		:icon="icon"
+		:iconSvg="iconSvg"
 		href="#"
 		:label="label"
 		@click="openDialog" />

@@ -97,7 +97,13 @@ export interface CheckPlugin {
 export interface OperationCard {
 	name: string
 	description: string
+	/** URL of the icon */
 	icon: string
+	/**
+	 * Icon CSS class, shown instead of `icon` when set
+	 *
+	 * @deprecated 36.0.0 Icon classes are deprecated, use `icon`
+	 */
 	iconClass?: string
 	/** Colour of the card, defaults to the primary element colour */
 	color?: string

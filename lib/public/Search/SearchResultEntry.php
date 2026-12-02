@@ -74,7 +74,7 @@ class SearchResultEntry implements JsonSerializable {
 	 * @param string $title a main title of the entry
 	 * @param string $subline the secondary line of the entry
 	 * @param string $resourceUrl the URL where the user can find the detail, like a deep link inside the app
-	 * @param string $icon the icon class or url to the icon
+	 * @param string $icon a relative or absolute URL to the icon. Passing an icon CSS class is deprecated since 36.0.0
 	 * @param boolean $rounded is the thumbnail rounded
 	 *
 	 * @since 20.0.0

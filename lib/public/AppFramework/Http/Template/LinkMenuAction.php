@@ -17,7 +17,7 @@ class LinkMenuAction extends SimpleMenuAction {
 	 * LinkMenuAction constructor.
 	 *
 	 * @param string $label
-	 * @param string $icon
+	 * @param string $icon Icon CSS class. Deprecated since 36.0.0: pass an empty string and use {@see SimpleMenuAction::setIconSvgInline()}
 	 * @param string $link
 	 * @since 14.0.0
 	 */

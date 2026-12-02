@@ -18,7 +18,7 @@ class ExternalShareMenuAction extends SimpleMenuAction {
 	 * ExternalShareMenuAction constructor.
 	 *
 	 * @param string $label Translated label
-	 * @param string $icon Icon CSS class
+	 * @param string $icon Icon CSS class. Deprecated since 36.0.0: pass an empty string and use {@see SimpleMenuAction::setIconSvgInline()}
 	 * @param string $owner Owner user ID (unused)
 	 * @param string $displayname Display name of the owner (unused)
 	 * @param string $shareName Name of the share (unused)
