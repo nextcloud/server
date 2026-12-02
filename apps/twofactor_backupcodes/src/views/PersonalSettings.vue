@@ -50,6 +50,7 @@ async function generateBackupCodes() {
 		<NcFormBoxButton
 			:label="store.enabled ? t('twofactor_backupcodes', 'Regenerate backup codes') : t('twofactor_backupcodes', 'Generate backup codes')"
 			:description="store.enabled ? usage : undefined"
+			:variant="store.enabled ? 'error' : undefined"
 			@click="generateBackupCodes">
 			<template #icon>
 				<NcLoadingIcon v-if="generatingCodes" />
