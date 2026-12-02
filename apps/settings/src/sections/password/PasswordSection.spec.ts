@@ -89,4 +89,54 @@ describe('PasswordSection', () => {
 		expect(showSuccess).not.toHaveBeenCalled()
 		wrapper.unmount()
 	})
+
+	it('shows a generic error when the current password check fails for another reason', async () => {
+		post.mockRejectedValueOnce({ response: { status: 500 } })
+		const wrapper = mount(PasswordSection, { attachTo: document.body })
+		await wrapper.get('button').trigger('click')
+		await flushPromises()
+
+		await submitStep(wrapper, 'old-secret')
+
+		const input = wrapper.get('input[type="password"]').element as HTMLInputElement
+		expect(input.validationMessage).toBe('Unable to change personal password')
+		expect(wrapper.text()).toContain('Current password')
+		wrapper.unmount()
+	})
+
+	it('stays on the new password step when the change request fails', async () => {
+		post
+			.mockResolvedValueOnce({ data: {} })
+			.mockRejectedValueOnce(new Error('Network Error'))
+		const wrapper = mount(PasswordSection, { attachTo: document.body })
+		await wrapper.get('button').trigger('click')
+		await flushPromises()
+
+		await submitStep(wrapper, 'old-secret')
+		await submitStep(wrapper, 'new-secret')
+
+		const input = wrapper.get('input[type="password"]').element as HTMLInputElement
+		expect(input.validationMessage).toBe('Unable to change personal password')
+		expect(wrapper.text()).toContain('New password')
+		expect(showSuccess).not.toHaveBeenCalled()
+		wrapper.unmount()
+	})
+
+	it('starts over at the current password after cancelling', async () => {
+		post.mockResolvedValueOnce({ data: {} })
+		const wrapper = mount(PasswordSection, { attachTo: document.body })
+		await wrapper.get('button').trigger('click')
+		await flushPromises()
+		await submitStep(wrapper, 'old-secret')
+		expect(wrapper.text()).toContain('New password')
+
+		await wrapper.get('input[type="password"]').trigger('keydown', { key: 'Escape' })
+		await flushPromises()
+		expect(wrapper.find('input[type="password"]').exists()).toBe(false)
+
+		await wrapper.get('button').trigger('click')
+		await flushPromises()
+		expect(wrapper.text()).toContain('Current password')
+		wrapper.unmount()
+	})
 })
