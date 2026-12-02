@@ -242,7 +242,7 @@ export default defineComponent({
 		return {
 			status: Status.BASE,
 			opened: true,
-			openedPicker: false as number | false,
+			openedPicker: false as string | false,
 
 			input: '',
 			tags: [] as TagWithId[],
