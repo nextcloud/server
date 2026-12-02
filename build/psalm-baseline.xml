@@ -1856,9 +1856,6 @@
     <InternalClass>
       <code><![CDATA[new View('/' . $owner)]]></code>
       <code><![CDATA[new View('/' . $uid . '/files')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/versions')]]></code>
-      <code><![CDATA[new View('/')]]></code>
-      <code><![CDATA[new View('/')]]></code>
       <code><![CDATA[new View('/')]]></code>
     </InternalClass>
     <InternalMethod>
@@ -1877,23 +1874,10 @@
       <code><![CDATA[getPath]]></code>
       <code><![CDATA[is_dir]]></code>
       <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
       <code><![CDATA[mkdir]]></code>
       <code><![CDATA[new View('/' . $owner)]]></code>
       <code><![CDATA[new View('/' . $uid . '/files')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/versions')]]></code>
       <code><![CDATA[new View('/')]]></code>
-      <code><![CDATA[new View('/')]]></code>
-      <code><![CDATA[new View('/')]]></code>
-      <code><![CDATA[rename]]></code>
-      <code><![CDATA[rename]]></code>
-      <code><![CDATA[rename]]></code>
-      <code><![CDATA[resolvePath]]></code>
-      <code><![CDATA[resolvePath]]></code>
-      <code><![CDATA[resolvePath]]></code>
-      <code><![CDATA[resolvePath]]></code>
-      <code><![CDATA[resolvePath]]></code>
       <code><![CDATA[resolvePath]]></code>
       <code><![CDATA[touch]]></code>
       <code><![CDATA[touch]]></code>

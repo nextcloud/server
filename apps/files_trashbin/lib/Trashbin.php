@@ -8,8 +8,6 @@
 
 namespace OCA\Files_Trashbin;
 
-use OC\Files\Cache\Cache;
-use OC\Files\Cache\CacheEntry;
 use OC\Files\Cache\CacheQueryBuilder;
 use OC\Files\Filesystem;
 use OC\Files\Node\NonExistingFile;
@@ -33,7 +31,6 @@ use OCP\Files\Cache\IPropagator;
 use OCP\Files\Events\Node\BeforeNodeDeletedEvent;
 use OCP\Files\File;
 use OCP\Files\Folder;
-use OCP\Files\IMimeTypeLoader;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
 use OCP\Files\NotEnoughSpaceException;
@@ -410,7 +407,7 @@ class Trashbin implements IEventListener {
 			Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_moveToTrash', ['filePath' => Filesystem::normalizePath($file_path),
 				'trashPath' => Filesystem::normalizePath(static::getTrashFilename($filename, $timestamp))]);
 
-			self::retainVersions($filename, $owner, $ownerPath, $timestamp);
+			self::retainVersions($user, $filename, $owner, $ownerPath, $timestamp);
 
 			// if owner !== user we need to also add a copy to the users trash
 			if ($user !== $owner && $ownerOnly === false) {
@@ -448,74 +445,63 @@ class Trashbin implements IEventListener {
 	/**
 	 * Move file versions to trash so that they can be restored later
 	 *
+	 * @param string $user user whose trash bin receives the versions
 	 * @param string $filename of deleted file
 	 * @param string $owner owner user id
-	 * @param string $ownerPath path relative to the owner's home storage
+	 * @param string $ownerPath path relative to the owner's files folder
 	 * @param int $timestamp when the file was deleted
 	 */
-	private static function retainVersions($filename, $owner, $ownerPath, $timestamp) {
-		if (Server::get(IAppManager::class)->isEnabledForUser('files_versions') && !empty($ownerPath)) {
-			$user = self::getUser();
-			$rootView = new View('/');
+	private static function retainVersions(string $user, string $filename, string $owner, string $ownerPath, int $timestamp): void {
+		if (!Server::get(IAppManager::class)->isEnabledForUser('files_versions') || $ownerPath === '') {
+			return;
+		}
 
-			if ($rootView->is_dir($owner . '/files_versions/' . $ownerPath)) {
+		$rootFolder = Server::get(IRootFolder::class);
+		$ownerRoot = $rootFolder->getUserFolder($owner)->getParent();
+		/** @var Folder $ownerTrashVersions */
+		$ownerTrashVersions = $ownerRoot->get('files_trashbin/versions');
+		/** @var Folder $userTrashVersions */
+		$userTrashVersions = $rootFolder->getUserFolder($user)->getParent()->get('files_trashbin/versions');
+
+		try {
+			$versionsNode = $ownerRoot->get('files_versions/' . ltrim($ownerPath, '/'));
+		} catch (NotFoundException) {
+			$versionsNode = null;
+		}
+
+		if ($versionsNode instanceof Folder) {
+			if ($owner !== $user) {
+				self::copyNode($versionsNode, $ownerTrashVersions, static::getTrashFilename(basename($ownerPath), $timestamp));
+			}
+			self::moveNode($versionsNode, $userTrashVersions, static::getTrashFilename($filename, $timestamp));
+		} elseif ($versions = Storage::getVersions($owner, $ownerPath)) {
+			foreach ($versions as $v) {
+				try {
+					$versionNode = $ownerRoot->get('files_versions' . $v['path'] . '.v' . $v['version']);
+				} catch (NotFoundException) {
+					continue;
+				}
 				if ($owner !== $user) {
-					self::copy_recursive($owner . '/files_versions/' . $ownerPath, $owner . '/files_trashbin/versions/' . static::getTrashFilename(basename($ownerPath), $timestamp), $rootView);
+					self::copyNode($versionNode, $ownerTrashVersions, static::getTrashFilename($v['name'] . '.v' . $v['version'], $timestamp));
 				}
-				self::move($rootView, $owner . '/files_versions/' . $ownerPath, $user . '/files_trashbin/versions/' . static::getTrashFilename($filename, $timestamp));
-			} elseif ($versions = Storage::getVersions($owner, $ownerPath)) {
-				foreach ($versions as $v) {
-					if ($owner !== $user) {
-						self::copy($rootView, $owner . '/files_versions' . $v['path'] . '.v' . $v['version'], $owner . '/files_trashbin/versions/' . static::getTrashFilename($v['name'] . '.v' . $v['version'], $timestamp));
-					}
-					self::move($rootView, $owner . '/files_versions' . $v['path'] . '.v' . $v['version'], $user . '/files_trashbin/versions/' . static::getTrashFilename($filename . '.v' . $v['version'], $timestamp));
-				}
+				self::moveNode($versionNode, $userTrashVersions, static::getTrashFilename($filename . '.v' . $v['version'], $timestamp));
 			}
 		}
 	}
 
 	/**
-	 * Move a file or folder on storage level
-	 *
-	 * @param View $view
-	 * @param string $source
-	 * @param string $target
-	 * @return bool
+	 * Copy a node on the storage level, without emitting copy hooks.
 	 */
-	private static function move(View $view, $source, $target) {
-		/** @var \OC\Files\Storage\Storage $sourceStorage */
-		[$sourceStorage, $sourceInternalPath] = $view->resolvePath($source);
-		/** @var \OC\Files\Storage\Storage $targetStorage */
-		[$targetStorage, $targetInternalPath] = $view->resolvePath($target);
-		/** @var \OC\Files\Storage\Storage $ownerTrashStorage */
+	private static function copyNode(Node $source, Folder $targetParent, string $targetName): bool {
+		$sourceStorage = $source->getStorage();
+		$targetStorage = $targetParent->getStorage();
+		$targetInternalPath = ltrim($targetParent->getInternalPath() . '/' . $targetName, '/');
 
-		$result = $targetStorage->moveFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
-		if ($result) {
-			$targetStorage->getUpdater()->renameFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
+		if (!$targetStorage->copyFromStorage($sourceStorage, $source->getInternalPath(), $targetInternalPath)) {
+			return false;
 		}
-		return $result;
-	}
-
-	/**
-	 * Copy a file or folder on storage level
-	 *
-	 * @param View $view
-	 * @param string $source
-	 * @param string $target
-	 * @return bool
-	 */
-	private static function copy(View $view, $source, $target) {
-		/** @var \OC\Files\Storage\Storage $sourceStorage */
-		[$sourceStorage, $sourceInternalPath] = $view->resolvePath($source);
-		/** @var \OC\Files\Storage\Storage $targetStorage */
-		[$targetStorage, $targetInternalPath] = $view->resolvePath($target);
-		/** @var \OC\Files\Storage\Storage $ownerTrashStorage */
-
-		$result = $targetStorage->copyFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
-		if ($result) {
-			$targetStorage->getUpdater()->update($targetInternalPath);
-		}
-		return $result;
+		$targetStorage->getUpdater()->copyFromStorage($sourceStorage, $source->getInternalPath(), $targetInternalPath);
+		return true;
 	}
 
 	/**
@@ -604,7 +590,7 @@ class Trashbin implements IEventListener {
 		$event = new NodeRestoredEvent(self::getNonExistingNode($sourceNode, $sourceNode->getPath()), $targetNode);
 		$dispatcher->dispatchTyped($event);
 
-		self::restoreVersions($file, $filename, $targetPath, $timestamp);
+		self::restoreVersions($user, $file, $filename, $targetNode, $timestamp ? (int)$timestamp : null);
 
 		if ($timestamp) {
 			self::deleteTrashRow($user, $filename, $timestamp);
@@ -645,44 +631,98 @@ class Trashbin implements IEventListener {
 	/**
 	 * restore versions from trash bin
 	 *
+	 * @param string $user user whose trash bin holds the versions
 	 * @param string $file complete path to file
 	 * @param string $filename name of file once it was deleted
-	 * @param string $target path of the restored file relative to the user folder
-	 * @param int $timestamp deletion time
-	 * @return bool|null
+	 * @param Node $target the restored file
+	 * @param int|null $timestamp deletion time
 	 */
-	private static function restoreVersions($file, $filename, $target, $timestamp) {
-		if (Server::get(IAppManager::class)->isEnabledForUser('files_versions')) {
-			$user = self::getUser();
-			$rootView = new View('/');
-
-			[$owner, $ownerPath] = self::getUidAndFilename($target);
-
-			// file has been deleted in between
-			if (empty($ownerPath)) {
-				return false;
-			}
-
-			if ($timestamp) {
-				$versionedFile = $filename;
-			} else {
-				$versionedFile = $file;
-			}
-
-			if ($rootView->is_dir($user . '/files_trashbin/versions/' . $file)) {
-				$rootView->rename(Filesystem::normalizePath($user . '/files_trashbin/versions/' . $file), Filesystem::normalizePath($owner . '/files_versions/' . $ownerPath));
-			} elseif ($versions = self::getVersionsFromTrash($versionedFile, $timestamp, $user)) {
-				foreach ($versions as $v) {
-					if ($timestamp) {
-						$rootView->rename($user . '/files_trashbin/versions/' . static::getTrashFilename($versionedFile . '.v' . $v, $timestamp), $owner . '/files_versions/' . $ownerPath . '.v' . $v);
-					} else {
-						$rootView->rename($user . '/files_trashbin/versions/' . $versionedFile . '.v' . $v, $owner . '/files_versions/' . $ownerPath . '.v' . $v);
-					}
-				}
-			}
-			return true;
+	private static function restoreVersions(string $user, string $file, string $filename, Node $target, ?int $timestamp): void {
+		if (!Server::get(IAppManager::class)->isEnabledForUser('files_versions')) {
+			return;
 		}
-		return null;
+
+		$owner = self::getOwnerAndPath($target);
+		// file has been deleted in between
+		if ($owner === null) {
+			return;
+		}
+		[$owner, $ownerPath] = $owner;
+
+		$rootFolder = Server::get(IRootFolder::class);
+		try {
+			/** @var Folder $trashVersions */
+			$trashVersions = $rootFolder->getUserFolder($user)->getParent()->get('files_trashbin/versions');
+		} catch (NotFoundException) {
+			return;
+		}
+
+		$ownerVersionsPath = 'files_versions/' . ltrim($ownerPath, '/');
+		$ownerVersionsParent = self::getOrCreateFolder($rootFolder->getUserFolder($owner)->getParent(), dirname($ownerVersionsPath));
+		$versionedName = basename($ownerVersionsPath);
+
+		try {
+			$versionsFolder = $trashVersions->get($file);
+			if ($versionsFolder instanceof Folder) {
+				self::moveNode($versionsFolder, $ownerVersionsParent, $versionedName);
+				return;
+			}
+		} catch (NotFoundException) {
+		}
+
+		$versionedFile = $timestamp ? $filename : $file;
+		foreach (self::getVersionsFromTrash($trashVersions, $versionedFile, $timestamp) as $v) {
+			$versionName = $timestamp ? static::getTrashFilename($versionedFile . '.v' . $v, $timestamp) : $versionedFile . '.v' . $v;
+			try {
+				$version = $trashVersions->get($versionName);
+			} catch (NotFoundException) {
+				continue;
+			}
+			self::moveNode($version, $ownerVersionsParent, $versionedName . '.v' . $v);
+		}
+	}
+
+	/**
+	 * Get the owner of a node and the path of the node relative to the owner's files folder
+	 *
+	 * @return array{0: string, 1: string}|null
+	 */
+	private static function getOwnerAndPath(Node $node): ?array {
+		$owner = $node->getOwner()?->getUID();
+		// if the owner doesn't exist locally, e.g. a remote user of a federated share,
+		// we use the current logged-in user
+		if ($owner === null || !Server::get(IUserManager::class)->userExists($owner)) {
+			$owner = self::getUser();
+		}
+		if (!$owner) {
+			return null;
+		}
+
+		$ownerFolder = Server::get(IRootFolder::class)->getUserFolder($owner);
+		$ownerNode = $ownerFolder->getFirstNodeById($node->getId());
+		if ($ownerNode === null) {
+			return null;
+		}
+		return [$owner, $ownerFolder->getRelativePath($ownerNode->getPath()) ?? ''];
+	}
+
+	private static function getOrCreateFolder(Folder $root, string $path): Folder {
+		$folder = $root;
+		foreach (explode('/', trim($path, '/')) as $part) {
+			if ($part === '' || $part === '.') {
+				continue;
+			}
+			try {
+				$child = $folder->get($part);
+			} catch (NotFoundException) {
+				$child = $folder->newFolder($part);
+			}
+			if (!$child instanceof Folder) {
+				throw new NotPermittedException('Can not create folder ' . $path . ', a file with the same name exists');
+			}
+			$folder = $child;
+		}
+		return $folder;
 	}
 
 	/**
@@ -762,7 +802,7 @@ class Trashbin implements IEventListener {
 		}
 
 		if ($appManager->isEnabledForUser('files_versions')) {
-			$size += Trashbin::deleteVersions($trashRoot, $file, $filename, $timestamp, $user);
+			$size += Trashbin::deleteVersions($trashRoot, $file, $filename, $timestamp);
 		}
 
 		try {
@@ -803,7 +843,7 @@ class Trashbin implements IEventListener {
 	/**
 	 * Delete version files corresponding to a given file from trash bin permanently.
 	 */
-	private static function deleteVersions(Folder $trashRoot, string $file, string $filename, ?int $timestamp, string $user): int|float {
+	private static function deleteVersions(Folder $trashRoot, string $file, string $filename, ?int $timestamp): int|float {
 		if (!Server::get(IAppManager::class)->isEnabledForUser('files_versions')) {
 			return 0;
 		}
@@ -818,12 +858,20 @@ class Trashbin implements IEventListener {
 		if ($fileVersion) {
 			$size += $fileVersion->getSize();
 			$fileVersion->delete();
-		} elseif ($versions = self::getVersionsFromTrash($filename, $timestamp, $user)) {
-			foreach ($versions as $v) {
+		} else {
+			try {
+				$trashVersions = $trashRoot->get('versions');
+			} catch (NotFoundException) {
+				return $size;
+			}
+			if (!$trashVersions instanceof Folder) {
+				return $size;
+			}
+			foreach (self::getVersionsFromTrash($trashVersions, $filename, $timestamp) as $v) {
 				if ($timestamp) {
-					$node = $trashRoot->get('versions/' . static::getTrashFilename($filename . '.v' . $v, $timestamp));
+					$node = $trashVersions->get(static::getTrashFilename($filename . '.v' . $v, $timestamp));
 				} else {
-					$node = $trashRoot->get('versions/' . $filename . '.v' . $v);
+					$node = $trashVersions->get($filename . '.v' . $v);
 				}
 
 				$size += $node->getSize();
@@ -1071,20 +1119,27 @@ class Trashbin implements IEventListener {
 	/**
 	 * find all versions which belong to the file we want to restore
 	 *
+	 * @param Folder $trashVersions the versions folder of the trash bin
 	 * @param string $filename name of the file which should be restored
-	 * @param int $timestamp timestamp when the file was deleted
+	 * @param int|null $timestamp timestamp when the file was deleted
+	 * @return list<string>
 	 */
-	private static function getVersionsFromTrash($filename, $timestamp, string $user): array {
-		$view = new View('/' . $user . '/files_trashbin/versions');
-		$versions = [];
+	private static function getVersionsFromTrash(Folder $trashVersions, string $filename, ?int $timestamp): array {
+		$parentPath = dirname($filename);
+		try {
+			$parent = ($parentPath === '.' || $parentPath === '/') ? $trashVersions : $trashVersions->get($parentPath);
+		} catch (NotFoundException) {
+			return [];
+		}
+		if (!$parent instanceof Folder) {
+			return [];
+		}
 
-		/** @var \OC\Files\Storage\Storage $storage */
-		[$storage,] = $view->resolvePath('/');
-
-		$pattern = Server::get(IDBConnection::class)->escapeLikeParameter(basename($filename));
+		$connection = Server::get(IDBConnection::class);
+		$pattern = $connection->escapeLikeParameter(basename($filename));
 		if ($timestamp) {
 			// fetch for old versions
-			$escapedTimestamp = Server::get(IDBConnection::class)->escapeLikeParameter((string)$timestamp);
+			$escapedTimestamp = $connection->escapeLikeParameter((string)$timestamp);
 			$pattern .= '.v%.d' . $escapedTimestamp;
 			$offset = -strlen($escapedTimestamp) - 2;
 		} else {
@@ -1092,39 +1147,24 @@ class Trashbin implements IEventListener {
 		}
 
 		// Manually fetch all versions from the file cache to be able to filter them by their parent
-		$cache = $storage->getCache('');
 		$query = new CacheQueryBuilder(
-			Server::get(IDBConnection::class)->getQueryBuilder(),
+			$connection->getQueryBuilder(),
 			Server::get(IFilesMetadataManager::class),
 		);
-		$normalizedParentPath = ltrim(Filesystem::normalizePath(dirname('files_trashbin/versions/' . $filename)), '/');
-		$parentId = $cache->getId($normalizedParentPath);
-		if ($parentId === -1) {
-			return [];
-		}
-
 		$query->selectFileCache()
-			->whereStorageId($cache->getNumericStorageId())
-			->andWhere($query->expr()->eq('parent', $query->createNamedParameter($parentId)))
+			->whereStorageId($parent->getStorage()->getCache()->getNumericStorageId())
+			->andWhere($query->expr()->eq('parent', $query->createNamedParameter($parent->getId())))
 			->andWhere($query->expr()->iLike('name', $query->createNamedParameter($pattern)));
 
 		$result = $query->executeQuery();
 		$entries = $result->fetchAllAssociative();
 		$result->closeCursor();
 
-		/** @var CacheEntry[] $matches */
-		$matches = array_map(function (array $data) {
-			return Cache::cacheEntryFromData($data, Server::get(IMimeTypeLoader::class));
-		}, $entries);
-
-		foreach ($matches as $ma) {
-			if ($timestamp) {
-				$parts = explode('.v', substr($ma['path'], 0, $offset));
-				$versions[] = end($parts);
-			} else {
-				$parts = explode('.v', $ma['path']);
-				$versions[] = end($parts);
-			}
+		$versions = [];
+		foreach ($entries as $entry) {
+			$name = $timestamp ? substr($entry['name'], 0, $offset) : $entry['name'];
+			$parts = explode('.v', $name);
+			$versions[] = end($parts);
 		}
 
 		return $versions;
