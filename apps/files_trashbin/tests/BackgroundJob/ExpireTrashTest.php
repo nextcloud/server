@@ -12,6 +12,7 @@ namespace OCA\Files_Trashbin\Tests\BackgroundJob;
 use OCA\Files_Trashbin\AppInfo\Application;
 use OCA\Files_Trashbin\BackgroundJob\ExpireTrash;
 use OCA\Files_Trashbin\Expiration;
+use OCA\Files_Trashbin\Trashbin;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\Files\IRootFolder;
@@ -72,6 +73,7 @@ class ExpireTrashTest extends TestCase {
 			$this->setupManager,
 			$this->lockingProvider,
 			$this->rootFolder,
+			$this->createMock(Trashbin::class),
 			$this->time,
 		);
 		$job->start($this->jobList);
@@ -92,6 +94,7 @@ class ExpireTrashTest extends TestCase {
 			$this->setupManager,
 			$this->lockingProvider,
 			$this->rootFolder,
+			$this->createMock(Trashbin::class),
 			$this->time,
 		);
 		$job->start($this->jobList);

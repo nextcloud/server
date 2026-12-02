@@ -37,7 +37,7 @@ class Helper {
 			return [];
 		}
 
-		$extraData = Trashbin::getExtraData($user);
+		$extraData = Server::get(Trashbin::class)->getExtraData($user);
 
 		$result = [];
 		$storage = $folder->getStorage();
@@ -60,7 +60,7 @@ class Helper {
 		}
 
 		$timestamp = self::getDeletionTimestamp($node->getName(), $dir);
-		$extraData = Trashbin::getExtraData($user, self::getOriginalName($node->getName(), $timestamp), (int)$timestamp);
+		$extraData = Server::get(Trashbin::class)->getExtraData($user, self::getOriginalName($node->getName(), $timestamp), (int)$timestamp);
 
 		$parentInternalPath = dirname($node->getInternalPath());
 		return self::buildFileInfo(

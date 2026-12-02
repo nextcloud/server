@@ -13,6 +13,7 @@ use OC\Files\Node\HookConnector;
 use OCA\Files_Trashbin\Events\BeforeNodeRestoredEvent;
 use OCA\Files_Trashbin\Events\NodeRestoredEvent;
 use OCA\Files_Trashbin\Helper;
+use OCA\Files_Trashbin\Tests\RefreshTrashbinTrait;
 use OCA\Files_Trashbin\Trash\ITrashItem;
 use OCA\Files_Trashbin\Trash\TrashBackend;
 use OCA\Files_Trashbin\Trashbin;
@@ -35,6 +36,8 @@ use OCP\Share\IShare;
  */
 #[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class TrashBackendTest extends \Test\TestCase {
+	use RefreshTrashbinTrait;
+
 	private TrashBackend $backend;
 	private IRootFolder $rootFolder;
 	private IUser $user;
@@ -43,6 +46,7 @@ class TrashBackendTest extends \Test\TestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
+		$this->refreshTrashbin();
 
 		// files_versions reacts to node events, which are emitted from the legacy view hooks
 		\OC_Hook::clear();
@@ -61,6 +65,7 @@ class TrashBackendTest extends \Test\TestCase {
 			Server::get(IUserManager::class)->get($uid)?->delete();
 		}
 		\OC_Hook::clear();
+		$this->restoreTrashbin();
 		parent::tearDown();
 	}
 
@@ -161,6 +166,7 @@ class TrashBackendTest extends \Test\TestCase {
 			return $time;
 		});
 		$this->overwriteService(ITimeFactory::class, $timeFactory);
+		$this->refreshTrashbin();
 
 		$this->userFolder()->newFolder('a')->newFile('test.txt', 'a');
 		$this->userFolder()->newFolder('b')->newFile('test.txt', 'b');
@@ -178,7 +184,7 @@ class TrashBackendTest extends \Test\TestCase {
 		$this->assertSame($time, $second->getDeletedTime());
 		$this->assertSame(
 			['test.txt' => [(string)$firstTime => ['location' => 'a', 'deletedBy' => $this->user->getUID()]]],
-			Trashbin::getExtraData($this->user->getUID(), 'test.txt', $firstTime),
+			Server::get(Trashbin::class)->getExtraData($this->user->getUID(), 'test.txt', $firstTime),
 		);
 	}
 
@@ -238,7 +244,7 @@ class TrashBackendTest extends \Test\TestCase {
 		$this->assertInstanceOf(File::class, $restored);
 		$this->assertSame('foo', $restored->getContent());
 		$this->assertSame([], $this->backend->listTrashRoot($this->user));
-		$this->assertSame([], Trashbin::getExtraData($this->user->getUID()));
+		$this->assertSame([], Server::get(Trashbin::class)->getExtraData($this->user->getUID()));
 	}
 
 	public function testRestoreItemWithMissingOriginalFolder(): void {
@@ -429,7 +435,7 @@ class TrashBackendTest extends \Test\TestCase {
 		$this->backend->removeItem($item);
 
 		$this->assertSame([], $this->backend->listTrashRoot($this->user));
-		$this->assertSame([], Trashbin::getExtraData($this->user->getUID()));
+		$this->assertSame([], Server::get(Trashbin::class)->getExtraData($this->user->getUID()));
 		$this->assertCount(0, $this->userFolder()->getParent()->get('files_trashbin/versions')->getDirectoryListing());
 	}
 
@@ -445,7 +451,7 @@ class TrashBackendTest extends \Test\TestCase {
 		$children = $this->backend->listTrashFolder($root);
 		$this->assertCount(1, $children);
 		$this->assertSame('other.txt', $children[0]->getName());
-		$this->assertCount(1, Trashbin::getExtraData($this->user->getUID()));
+		$this->assertCount(1, Server::get(Trashbin::class)->getExtraData($this->user->getUID()));
 	}
 
 	public function testGetTrashNodeById(): void {

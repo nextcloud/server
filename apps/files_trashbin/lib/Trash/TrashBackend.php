@@ -30,6 +30,7 @@ class TrashBackend implements ITrashBackend {
 		private readonly IRootFolder $rootFolder,
 		private readonly IUserManager $userManager,
 		private readonly ICloudIdManager $cloudIdManager,
+		private readonly Trashbin $trashbin,
 	) {
 	}
 
@@ -79,7 +80,7 @@ class TrashBackend implements ITrashBackend {
 
 	#[\Override]
 	public function restoreItem(ITrashItem $item) {
-		Trashbin::restore($item->getTrashPath(), $item->getName(), $item->isRootItem() ? $item->getDeletedTime() : null);
+		$this->trashbin->restore($item->getTrashPath(), $item->getName(), $item->isRootItem() ? $item->getDeletedTime() : null);
 	}
 
 	#[\Override]
@@ -87,9 +88,9 @@ class TrashBackend implements ITrashBackend {
 		$user = $item->getUser();
 		if ($item->isRootItem()) {
 			$path = ltrim(substr($item->getTrashPath(), 0, -strlen('.d' . $item->getDeletedTime())), '/');
-			Trashbin::delete($path, $user->getUID(), $item->getDeletedTime());
+			$this->trashbin->delete($path, $user->getUID(), $item->getDeletedTime());
 		} else {
-			Trashbin::delete($item->getTrashPath(), $user->getUID(), null);
+			$this->trashbin->delete($item->getTrashPath(), $user->getUID(), null);
 		}
 	}
 
@@ -116,7 +117,7 @@ class TrashBackend implements ITrashBackend {
 		$this->deletedFiles[$normalized] = $normalized;
 		try {
 			$node = $this->rootFolder->get($normalized);
-			$result = Trashbin::moveToTrash($node, $user);
+			$result = $this->trashbin->moveToTrash($node, $user);
 		} catch (NotFoundException) {
 			// file has been deleted in between
 			$result = true;

@@ -31,6 +31,7 @@ class ExpireTrash extends Base {
 		private readonly SetupManager $setupManager,
 		private readonly IRootFolder $rootFolder,
 		private readonly LoggerInterface $logger,
+		private readonly Trashbin $trashbin,
 	) {
 		parent::__construct();
 	}
@@ -96,7 +97,7 @@ class ExpireTrash extends Base {
 				$output->writeln('No trashbin found for user <info>' . $user->getUID() . '</info>, skipping', OutputInterface::VERBOSITY_VERBOSE);
 				return;
 			}
-			Trashbin::expire($trashRoot, $user);
+			$this->trashbin->expire($trashRoot, $user);
 		} catch (\Throwable $e) {
 			$output->writeln('<error>Error while expiring trashbin for user ' . $user->getUID() . '</error>');
 			$this->logger->error('Error while expiring trashbin for user ' . $user->getUID(), ['exception' => $e]);

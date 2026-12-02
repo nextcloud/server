@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Files_Trashbin\Tests;
+
+use OCA\Files_Trashbin\Trash\ITrashManager;
+use OCA\Files_Trashbin\Trash\TrashBackend;
+use OCA\Files_Trashbin\Trashbin;
+use OCP\Files\Storage\IStorage;
+use OCP\Server;
+
+/**
+ * The trash bin services are shared for the whole test run, so they keep the
+ * services they were created with. Tests replacing one of their dependencies,
+ * like the time factory or the command bus, need fresh instances.
+ */
+trait RefreshTrashbinTrait {
+	protected function refreshTrashbin(): void {
+		/** @psalm-suppress InternalMethod */
+		$container = \OC::$server->getAppContainerForService(Trashbin::class);
+		$this->overwriteService(Trashbin::class, $container->resolve(Trashbin::class));
+		Server::get(ITrashManager::class)->registerBackend(IStorage::class, $container->resolve(TrashBackend::class));
+	}
+
+	protected function restoreTrashbin(): void {
+		$this->restoreService(Trashbin::class);
+		Server::get(ITrashManager::class)->registerBackend(IStorage::class, Server::get(TrashBackend::class));
+	}
+}

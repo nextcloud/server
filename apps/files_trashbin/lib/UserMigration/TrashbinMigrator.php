@@ -36,6 +36,7 @@ class TrashbinMigrator implements IMigrator, ISizeEstimationMigrator {
 		protected IRootFolder $root,
 		protected IDBConnection $dbc,
 		protected IL10N $l10n,
+		protected Trashbin $trashbin,
 	) {
 	}
 
@@ -75,7 +76,7 @@ class TrashbinMigrator implements IMigrator, ISizeEstimationMigrator {
 			$exportDestination->copyFolder($trashbinFolder, static::PATH_FILES_FOLDER);
 			$originalLocations = [];
 			// TODO Export all extra data and bump migrator to v2
-			foreach (Trashbin::getExtraData($uid) as $filename => $extraData) {
+			foreach ($this->trashbin->getExtraData($uid) as $filename => $extraData) {
 				$locationData = [];
 				foreach ($extraData as $timestamp => ['location' => $location]) {
 					$locationData[$timestamp] = $location;
