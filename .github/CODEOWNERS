@@ -99,6 +99,8 @@ ResponseDefinitions.php             @provokateurin @nextcloud/server-backend
 /core/Controller/TaskProcessingApiController.php        @julien-nc @kyteinsky @marcelklehr
 /core/Command/TaskProcessing                            @julien-nc @kyteinsky @marcelklehr
 /tests/lib/TaskProcessing                               @julien-nc @kyteinsky @marcelklehr
+/lib/private/ContextChat                                @julien-nc @kyteinsky @marcelklehr
+/lib/public/ContextChat                                 @julien-nc @kyteinsky @marcelklehr
 /lib/private/SpeechToText                               @julien-nc @kyteinsky @marcelklehr
 /lib/public/SpeechToText                                @julien-nc @kyteinsky @marcelklehr
 /tests/lib/TextProcessing                               @julien-nc @kyteinsky @marcelklehr
