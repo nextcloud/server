@@ -3813,22 +3813,6 @@
     </PossiblyNullArgument>
   </file>
   <file src="apps/files_trashbin/lib/Helper.php">
-    <InternalClass>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/files')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/files')]]></code>
-    </InternalClass>
-    <InternalMethod>
-      <code><![CDATA[getAbsolutePath]]></code>
-      <code><![CDATA[getAbsolutePath]]></code>
-      <code><![CDATA[getAbsolutePath]]></code>
-      <code><![CDATA[getAbsolutePath]]></code>
-      <code><![CDATA[getMount]]></code>
-      <code><![CDATA[getMount]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/files')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/files')]]></code>
-    </InternalMethod>
     <PossiblyNullArgument>
       <code><![CDATA[$pathparts['extension']]]></code>
     </PossiblyNullArgument>
