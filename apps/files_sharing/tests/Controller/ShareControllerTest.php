@@ -362,9 +362,9 @@ class ShareControllerTest extends \Test\TestCase {
 		$expectedResponse->setHeaderTitle($filename);
 		$expectedResponse->setHeaderDetails('shared by ownerDisplay');
 		$expectedResponse->setHeaderActions([
-			new SimpleMenuAction('download', $this->l10n->t('Download'), 'icon-download', 'downloadUrl', 0, '33'),
-			new ExternalShareMenuAction($this->l10n->t('Add to your Nextcloud'), 'icon-external', 'owner', 'ownerDisplay', $filename),
-			new LinkMenuAction($this->l10n->t('Direct link'), 'icon-public', 'downloadUrl'),
+			(new SimpleMenuAction('download', $this->l10n->t('Download'), '', 'downloadUrl', 0, '33'))->setIconSvgInline($this->actionIcon('download')),
+			(new ExternalShareMenuAction($this->l10n->t('Add to your Nextcloud'), '', 'owner', 'ownerDisplay', $filename))->setIconSvgInline($this->actionIcon('external')),
+			(new LinkMenuAction($this->l10n->t('Direct link'), '', 'downloadUrl'))->setIconSvgInline($this->actionIcon('public')),
 		]);
 
 		$this->assertEquals($expectedResponse, $response);
@@ -511,7 +511,7 @@ class ShareControllerTest extends \Test\TestCase {
 		$expectedResponse->setHeaderTitle('A label');
 		$expectedResponse->setHeaderDetails('shared by ownerDisplay');
 		$expectedResponse->setHeaderActions([
-			new LinkMenuAction($this->l10n->t('Direct link'), 'icon-public', 'shareUrl'),
+			(new LinkMenuAction($this->l10n->t('Direct link'), '', 'shareUrl'))->setIconSvgInline($this->actionIcon('public')),
 		]);
 
 		$this->assertEquals($expectedResponse, $response);
@@ -643,9 +643,9 @@ class ShareControllerTest extends \Test\TestCase {
 		$expectedResponse->setHeaderTitle($filename);
 		$expectedResponse->setHeaderDetails('');
 		$expectedResponse->setHeaderActions([
-			new SimpleMenuAction('download', $this->l10n->t('Download'), 'icon-download', 'downloadUrl', 0, '33'),
-			new ExternalShareMenuAction($this->l10n->t('Add to your Nextcloud'), 'icon-external', 'owner', 'ownerDisplay', $filename),
-			new LinkMenuAction($this->l10n->t('Direct link'), 'icon-public', 'downloadUrl'),
+			(new SimpleMenuAction('download', $this->l10n->t('Download'), '', 'downloadUrl', 0, '33'))->setIconSvgInline($this->actionIcon('download')),
+			(new ExternalShareMenuAction($this->l10n->t('Add to your Nextcloud'), '', 'owner', 'ownerDisplay', $filename))->setIconSvgInline($this->actionIcon('external')),
+			(new LinkMenuAction($this->l10n->t('Direct link'), '', 'downloadUrl'))->setIconSvgInline($this->actionIcon('public')),
 		]);
 
 		$this->assertEquals($expectedResponse, $response);
@@ -874,5 +874,9 @@ class ShareControllerTest extends \Test\TestCase {
 		$this->expectException(NotFoundException::class);
 
 		$this->shareController->showShare();
+	}
+
+	private function actionIcon(string $name): string {
+		return file_get_contents(\OC::$SERVERROOT . '/core/img/actions/' . $name . '.svg');
 	}
 }
