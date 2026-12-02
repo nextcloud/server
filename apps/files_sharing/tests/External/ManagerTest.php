@@ -9,17 +9,22 @@
 namespace OCA\Files_Sharing\Tests\External;
 
 use OC\Federation\CloudIdManager;
+use OC\Files\Cache\Storage as StorageCache;
 use OC\Files\Mount\MountPoint;
 use OC\Files\SetupManagerFactory;
 use OC\Files\Storage\StorageFactory;
 use OC\Files\Storage\Temporary;
+use OC\Share20\Exception\ProviderException;
+use OCA\Files_Sharing\BackgroundJob\CleanupReSharesJob;
 use OCA\Files_Sharing\External\ExternalShare;
 use OCA\Files_Sharing\External\ExternalShareMapper;
 use OCA\Files_Sharing\External\Manager;
 use OCA\Files_Sharing\External\MountProvider;
+use OCA\Files_Sharing\External\Storage;
 use OCA\Files_Sharing\Tests\TestCase;
 use OCP\BackgroundJob\IJobList;
 use OCP\Contacts\IManager;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Federation\ICloudFederationFactory;
@@ -44,7 +49,11 @@ use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\OCM\IOCMDiscoveryService;
 use OCP\OCS\IDiscoveryService;
 use OCP\Server;
+use OCP\Share\Exceptions\ShareNotFound;
+use OCP\Share\IManager as IShareManager;
+use OCP\Share\IProviderFactory;
 use OCP\Share\IShare;
+use OCP\Share\IShareProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\Traits\UserTrait;
@@ -80,6 +89,13 @@ class ManagerTest extends TestCase {
 	private ExternalShareMapper $externalShareMapper;
 	private IConfig $config;
 	private IJobList&MockObject $jobList;
+	private CloudIdManager $cloudIdManager;
+	private IShareManager&MockObject $reshareManager;
+	private IProviderFactory&MockObject $shareProviderFactory;
+	/** @var list<int> */
+	private array $createdShareIds = [];
+	/** @var list<int> */
+	private array $createdStorageIds = [];
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -125,17 +141,21 @@ class ManagerTest extends TestCase {
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->logger->expects($this->never())->method('emergency');
 
-		$this->manager = $this->createManager();
-
-		$this->testMountProvider = new MountProvider(Server::get(IDBConnection::class), function () {
-			return $this->manager;
-		}, new CloudIdManager(
+		$this->cloudIdManager = new CloudIdManager(
 			$this->createMock(ICacheFactory::class),
 			$this->createMock(IEventDispatcher::class),
 			$this->contactsManager,
 			$this->createMock(IURLGenerator::class),
 			$this->userManager,
-		), $this->config);
+		);
+		$this->reshareManager = $this->createMock(IShareManager::class);
+		$this->shareProviderFactory = $this->createMock(IProviderFactory::class);
+
+		$this->manager = $this->createManager();
+
+		$this->testMountProvider = new MountProvider(Server::get(IDBConnection::class), function () {
+			return $this->manager;
+		}, $this->cloudIdManager, $this->config);
 
 		$this->group1 = $this->createMock(IGroup::class);
 		$this->group1->expects($this->any())->method('getGID')->willReturn('group1');
@@ -155,8 +175,26 @@ class ManagerTest extends TestCase {
 	}
 
 	protected function tearDown(): void {
+		$connection = Server::get(IDBConnection::class);
+
 		// clear the share external table to avoid side effects
-		Server::get(IDBConnection::class)->getQueryBuilder()->delete('share_external')->executeStatement();
+		$connection->getQueryBuilder()->delete('share_external')->executeStatement();
+
+		$qb = $connection->getQueryBuilder();
+		$qb->delete('share')
+			->where($qb->expr()->in('id', $qb->createParameter('ids')));
+		foreach (array_chunk($this->createdShareIds, IQueryBuilder::MAX_IN_PARAMETERS) as $ids) {
+			$qb->setParameter('ids', $ids, IQueryBuilder::PARAM_INT_ARRAY);
+			$qb->executeStatement();
+		}
+		foreach ($this->createdStorageIds as $storageId) {
+			StorageCache::removeFileCacheEntries($storageId);
+		}
+		$qb = $connection->getQueryBuilder();
+		$qb->delete('storages')
+			->where($qb->expr()->in('numeric_id', $qb->createNamedParameter($this->createdStorageIds, IQueryBuilder::PARAM_INT_ARRAY)))
+			->executeStatement();
+		StorageCache::getGlobalCache()->clearCache();
 
 		parent::tearDown();
 	}
@@ -179,6 +217,9 @@ class ManagerTest extends TestCase {
 					$this->setupManagerEncTrait,
 					$this->externalShareMapper,
 					$this->jobList,
+					$this->cloudIdManager,
+					$this->reshareManager,
+					$this->shareProviderFactory,
 				]
 			)->onlyMethods(['tryOCMEndPoint'])->getMock();
 	}
@@ -827,6 +868,210 @@ class ManagerTest extends TestCase {
 		$this->assertCount(1, $user2Shares);
 		$this->assertEquals($user2Shares[0]->getShareType(), IShare::TYPE_USER);
 		$this->assertEquals($user2Shares[0]->getUser(), 'user2');
+	}
+
+	public function testScheduleReShareCleanupQueuesTheStorageOfTheShare(): void {
+		$storage = $this->insertStorage(Storage::getIdForShare('token-removed', $this->cloudIdManager->getCloudId('foobar', 'http://localhost')));
+		$this->insertStorage(Storage::getIdForShare('token-other', $this->cloudIdManager->getCloudId('foobar', 'http://localhost')));
+
+		$this->jobList->expects($this->once())
+			->method('add')
+			->with(CleanupReSharesJob::class, $this->identicalTo(['storage' => $storage]));
+
+		$this->manager->scheduleReShareCleanup($this->createExternalShare('token-removed'));
+	}
+
+	public function testScheduleReShareCleanupOfNeverMountedShare(): void {
+		$this->jobList->expects($this->never())->method('add');
+
+		$this->manager->scheduleReShareCleanup($this->createExternalShare('token-never-mounted'));
+	}
+
+	public function testRemoveReSharesInStorageDeletesAllFileSharesInTheStorageNewestFirst(): void {
+		$storage = $this->insertStorage('shared::removed');
+		$root = $this->insertFile($storage, '');
+		$subFolder = $this->insertFile($storage, 'sub');
+		$otherFile = $this->insertFile($this->insertStorage('shared::other'), '');
+
+		$userShare = $this->insertShare(IShare::TYPE_USER, $root);
+		$remoteShare = $this->insertShare(IShare::TYPE_REMOTE, $root);
+		$this->insertShare(IShare::TYPE_USERGROUP, $root);
+		$linkShare = $this->insertShare(IShare::TYPE_LINK, $subFolder);
+		$this->insertShare(IShare::TYPE_USER, $root, 'deck');
+		$this->insertShare(IShare::TYPE_USER, $otherFile);
+
+		$requestedTypes = [];
+		$provider = $this->createShareProvider();
+		$this->shareProviderFactory->method('getProviderForType')
+			->willReturnCallback(function (int $shareType) use (&$requestedTypes, $provider): IShareProvider {
+				$requestedTypes[] = $shareType;
+				return $provider;
+			});
+		$deletedShares = [];
+		$this->reshareManager->method('deleteShare')
+			->willReturnCallback(function (IShare $share) use (&$deletedShares): void {
+				$deletedShares[] = $share->getId();
+			});
+
+		$this->manager->removeReSharesInStorage($storage);
+
+		$this->assertSame([IShare::TYPE_LINK, IShare::TYPE_REMOTE, IShare::TYPE_USER], $requestedTypes);
+		$this->assertSame([(string)$linkShare, (string)$remoteShare, (string)$userShare], $deletedShares);
+	}
+
+	public function testRemoveReSharesInStorageWithMoreFilesThanFitIntoOneQuery(): void {
+		$storage = $this->insertStorage('shared::removed');
+		$expectedShares = [];
+		$connection = Server::get(IDBConnection::class);
+		$connection->beginTransaction();
+		try {
+			for ($i = 0; $i <= IQueryBuilder::MAX_IN_PARAMETERS; $i++) {
+				$expectedShares[] = (string)$this->insertShare(IShare::TYPE_USER, $this->insertFile($storage, 'file' . $i));
+			}
+			$connection->commit();
+		} catch (\Throwable $e) {
+			$connection->rollBack();
+			throw $e;
+		}
+
+		$this->shareProviderFactory->method('getProviderForType')->willReturn($this->createShareProvider());
+		$deletedShares = [];
+		$this->reshareManager->method('deleteShare')
+			->willReturnCallback(function (IShare $share) use (&$deletedShares): void {
+				$deletedShares[] = $share->getId();
+			});
+
+		$this->manager->removeReSharesInStorage($storage);
+
+		$this->assertSame(array_reverse($expectedShares), $deletedShares);
+	}
+
+	public function testRemoveReSharesInStorageWithoutFiles(): void {
+		$storage = $this->insertStorage('shared::removed');
+		$this->insertShare(IShare::TYPE_USER, $this->insertFile($this->insertStorage('shared::other'), ''));
+
+		$this->shareProviderFactory->expects($this->never())->method('getProviderForType');
+		$this->reshareManager->expects($this->never())->method('deleteShare');
+
+		$this->manager->removeReSharesInStorage($storage);
+	}
+
+	public function testRemoveReSharesInStorageContinuesAfterSharesThatCannotBeDeleted(): void {
+		$storage = $this->insertStorage('shared::removed');
+		$root = $this->insertFile($storage, '');
+
+		$deletedShare = $this->insertShare(IShare::TYPE_USER, $root);
+		$unmappedShare = $this->insertShare(IShare::TYPE_REMOTE, $root);
+		$failingShare = $this->insertShare(IShare::TYPE_USER, $root);
+		$brokenShare = $this->insertShare(IShare::TYPE_USER, $root);
+		$missingShare = $this->insertShare(IShare::TYPE_USER, $root);
+		$this->insertShare(IShare::TYPE_ROOM, $root);
+
+		$provider = $this->createShareProvider([(string)$missingShare], [(string)$brokenShare]);
+		$this->shareProviderFactory->method('getProviderForType')
+			->willReturnCallback(function (int $shareType) use ($provider): IShareProvider {
+				if ($shareType === IShare::TYPE_ROOM) {
+					throw new ProviderException('No share provider for share type ' . $shareType);
+				}
+				return $provider;
+			});
+		$deletedShares = [];
+		$this->reshareManager->method('deleteShare')
+			->willReturnCallback(function (IShare $share) use (&$deletedShares, $failingShare, $unmappedShare): void {
+				if ($share->getId() === (string)$failingShare) {
+					throw new \TypeError('Listener failed');
+				}
+				if ($share->getId() === (string)$unmappedShare) {
+					throw new ShareNotFound('No remote id for the federated share');
+				}
+				$deletedShares[] = $share->getId();
+			});
+		$loggedShares = [];
+		$this->logger->expects($this->exactly(3))
+			->method('error')
+			->willReturnCallback(function (string $message, array $context) use (&$loggedShares, $storage): void {
+				$this->assertSame('Could not delete a share of a removed federated share', $message);
+				$this->assertSame($storage, $context['storageId']);
+				$loggedShares[$context['shareId']] = get_class($context['exception']);
+			});
+
+		$this->manager->removeReSharesInStorage($storage);
+
+		$this->assertSame([(string)$deletedShare], $deletedShares);
+		$this->assertSame([
+			$brokenShare => \RuntimeException::class,
+			$failingShare => \TypeError::class,
+			$unmappedShare => ShareNotFound::class,
+		], $loggedShares);
+	}
+
+	private function createExternalShare(string $token): ExternalShare {
+		$externalShare = new ExternalShare();
+		$externalShare->generateId();
+		$externalShare->setRemote('http://localhost');
+		$externalShare->setRefreshToken($token);
+		$externalShare->setOwner('foobar');
+		return $externalShare;
+	}
+
+	/**
+	 * @param list<string> $missingShareIds shares that are not found
+	 * @param list<string> $brokenShareIds shares that can't be read
+	 */
+	private function createShareProvider(array $missingShareIds = [], array $brokenShareIds = []): IShareProvider&MockObject {
+		$provider = $this->createMock(IShareProvider::class);
+		$provider->method('getShareById')
+			->willReturnCallback(function (string $id) use ($missingShareIds, $brokenShareIds): IShare {
+				if (in_array($id, $missingShareIds, true)) {
+					throw new ShareNotFound();
+				}
+				if (in_array($id, $brokenShareIds, true)) {
+					throw new \RuntimeException('Share can not be read');
+				}
+				$share = $this->createMock(IShare::class);
+				$share->method('getId')->willReturn($id);
+				return $share;
+			});
+		return $provider;
+	}
+
+	private function insertStorage(string $storageId): int {
+		$numericId = (new StorageCache($storageId, true, Server::get(IDBConnection::class)))->getNumericId();
+		$this->createdStorageIds[] = $numericId;
+		return $numericId;
+	}
+
+	private function insertFile(int $storage, string $path): int {
+		$qb = Server::get(IDBConnection::class)->getQueryBuilder();
+		$qb->insert('filecache')
+			->values([
+				'storage' => $qb->createNamedParameter($storage, IQueryBuilder::PARAM_INT),
+				'path' => $qb->createNamedParameter($path),
+				'path_hash' => $qb->createNamedParameter(md5($path)),
+			])
+			->executeStatement();
+		return $qb->getLastInsertId();
+	}
+
+	private function insertShare(int $shareType, int $fileSource, string $itemType = 'folder'): int {
+		$qb = Server::get(IDBConnection::class)->getQueryBuilder();
+		$qb->insert('share')
+			->values([
+				'share_type' => $qb->createNamedParameter($shareType, IQueryBuilder::PARAM_INT),
+				'share_with' => $qb->createNamedParameter('bob'),
+				'uid_owner' => $qb->createNamedParameter('alice'),
+				'uid_initiator' => $qb->createNamedParameter('alice'),
+				'item_type' => $qb->createNamedParameter($itemType),
+				'item_source' => $qb->createNamedParameter((string)$fileSource),
+				'file_source' => $qb->createNamedParameter($fileSource, IQueryBuilder::PARAM_INT),
+				'file_target' => $qb->createNamedParameter('/SharedFolder'),
+				'permissions' => $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT),
+				'stime' => $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT),
+			])
+			->executeStatement();
+		$id = $qb->getLastInsertId();
+		$this->createdShareIds[] = $id;
+		return $id;
 	}
 
 	protected function assertExternalShareEntry(ExternalShare $expected, ExternalShare $actual, int $share, string $mountPoint, IUser|IGroup $targetEntity): void {
