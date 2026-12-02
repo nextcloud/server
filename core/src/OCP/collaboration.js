@@ -7,9 +7,10 @@ import escapeHTML from 'escape-html'
 
 /**
  * @typedef TypeDefinition
- * @function action This action is executed to let the user select a resource
- * @param {string} icon Contains the icon css class for the type
- * @function Object() { [native code] }
+ * @property {function(): Promise<number>} action This action is executed to let the user select a resource, resolves with its id
+ * @property {string} [typeString] Label of the type
+ * @property {string} [typeIconSvg] Inline SVG icon of the type, colored with `currentColor`
+ * @property {string} [typeIconClass] Icon CSS class of the type. Deprecated since 36.0.0, use `typeIconSvg`
  */
 
 /**
@@ -52,8 +53,21 @@ export default {
 	getTypes() {
 		return Object.keys(types)
 	},
+	/**
+	 * @param {string} type type
+	 * @return {string} the icon CSS class of the type
+	 * @deprecated 36.0.0 Icon classes are deprecated, use `getIconSvg`
+	 */
 	getIcon(type) {
 		return types[type].typeIconClass || ''
+	},
+	/**
+	 * @param {string} type type
+	 * @return {string} the inline SVG icon of the type
+	 * @since 36.0.0
+	 */
+	getIconSvg(type) {
+		return types[type].typeIconSvg || ''
 	},
 	getLabel(type) {
 		return escapeHTML(types[type].typeString || type)
