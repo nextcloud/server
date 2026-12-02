@@ -30,6 +30,8 @@ const actionOpen = ref(false)
 const confirmingDelete = ref(false)
 
 const displayName = computed(() => props.name || t('settings', 'Unnamed device'))
+// TRANSLATORS {name} is the name of a passkey or security key
+const deleteTitle = computed(() => t('settings', 'Delete {name}?', { name: displayName.value }))
 
 /**
  * Close the confirmation and give focus back to the row,
@@ -72,7 +74,7 @@ const deleteButtons = [
 	<NcDialog
 		v-if="confirmingDelete"
 		open
-		:name="t('settings', 'Delete {name}?', { name: displayName })"
+		:name="deleteTitle"
 		:message="t('settings', 'You will no longer be able to use it to log in.')"
 		:buttons="deleteButtons"
 		@update:open="closeConfirmation" />
