@@ -9,7 +9,6 @@ namespace OCA\Files_Trashbin\Trash;
 
 use OC\Files\Filesystem;
 use OC\Files\View;
-use OCA\Files_Trashbin\Helper;
 use OCA\Files_Trashbin\Storage;
 use OCA\Files_Trashbin\Trashbin;
 use OCP\Federation\ICloudIdManager;
@@ -31,6 +30,7 @@ class TrashBackend implements ITrashBackend {
 		private readonly IUserManager $userManager,
 		private readonly ICloudIdManager $cloudIdManager,
 		private readonly Trashbin $trashbin,
+		private readonly TrashListing $trashListing,
 	) {
 	}
 
@@ -58,13 +58,13 @@ class TrashBackend implements ITrashBackend {
 
 	#[\Override]
 	public function listTrashRoot(IUser $user): array {
-		$entries = Helper::getTrashFiles('/', $user->getUID());
+		$entries = $this->trashListing->getTrashFiles('/', $user->getUID());
 		return array_map(fn (FileInfo $fileInfo): ITrashItem => $this->mapTrashItem($fileInfo, $user), $entries);
 	}
 
 	#[\Override]
 	public function getTrashRootItem(IUser $user, string $name): ?ITrashItem {
-		$entry = Helper::getTrashFile('/', $user->getUID(), $name);
+		$entry = $this->trashListing->getTrashFile('/', $user->getUID(), $name);
 		if ($entry === null) {
 			return null;
 		}
@@ -74,7 +74,7 @@ class TrashBackend implements ITrashBackend {
 	#[\Override]
 	public function listTrashFolder(ITrashItem $folder): array {
 		$user = $folder->getUser();
-		$entries = Helper::getTrashFiles($folder->getTrashPath(), $user->getUID());
+		$entries = $this->trashListing->getTrashFiles($folder->getTrashPath(), $user->getUID());
 		return array_map(fn (FileInfo $fileInfo): ITrashItem => $this->mapTrashItem($fileInfo, $user, $folder), $entries);
 	}
 

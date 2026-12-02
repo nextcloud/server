@@ -18,7 +18,6 @@ use OC\User\Database;
 use OCA\Files_Sharing\AppInfo\Application;
 use OCA\Files_Trashbin\AppInfo\Application as TrashbinApplication;
 use OCA\Files_Trashbin\Expiration;
-use OCA\Files_Trashbin\Helper;
 use OCA\Files_Trashbin\Storage;
 use OCA\Files_Trashbin\Trashbin;
 use OCP\App\IAppManager;
@@ -177,7 +176,7 @@ class TrashbinTest extends \Test\TestCase {
 		Filesystem::unlink('file3.txt');
 
 		//make sure that files are in the trash bin
-		$filesInTrash = Helper::getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'name');
+		$filesInTrash = $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'name');
 		$this->assertSame(3, count($filesInTrash));
 
 		// every second file will get a date in the past so that it will get expired
@@ -196,7 +195,7 @@ class TrashbinTest extends \Test\TestCase {
 		#$this->assertSame('file2.txt', $remainingFile['name']);
 
 		// check that file1.txt and file3.txt was really deleted
-		$newTrashContent = Helper::getTrashFiles('/', self::TEST_TRASHBIN_USER1);
+		$newTrashContent = $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER1);
 		$this->assertCount(1, $newTrashContent);
 		$element = reset($newTrashContent);
 		// TODO: failing test
@@ -237,7 +236,7 @@ class TrashbinTest extends \Test\TestCase {
 		Filesystem::unlink($folder . 'user1-2.txt');
 		Filesystem::unlink($folder . 'user1-3.txt');
 
-		$filesInTrash = Helper::getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'name');
+		$filesInTrash = $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'name');
 		$this->assertSame(3, count($filesInTrash));
 
 		// every second file will get a date in the past so that it will get expired
@@ -256,7 +255,7 @@ class TrashbinTest extends \Test\TestCase {
 		Filesystem::unlink('user2-1.txt');
 		Filesystem::unlink('user2-2.txt');
 
-		$filesInTrashUser2 = Helper::getTrashFiles('/', self::TEST_TRASHBIN_USER2, 'name');
+		$filesInTrashUser2 = $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER2, 'name');
 		$this->assertSame(2, count($filesInTrashUser2));
 
 		// every second file will get a date in the past so that it will get expired
@@ -266,7 +265,7 @@ class TrashbinTest extends \Test\TestCase {
 
 		$this->runCommands();
 
-		$filesInTrashUser2AfterDelete = Helper::getTrashFiles('/', self::TEST_TRASHBIN_USER2);
+		$filesInTrashUser2AfterDelete = $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER2);
 
 		// user2-1.txt should have been expired
 		$this->verifyArray($filesInTrashUser2AfterDelete, ['user2-2.txt', 'user1-4.txt']);
@@ -274,7 +273,7 @@ class TrashbinTest extends \Test\TestCase {
 		self::loginHelper(self::TEST_TRASHBIN_USER1);
 
 		// user1-1.txt and user1-3.txt should have been expired
-		$filesInTrashUser1AfterDelete = Helper::getTrashFiles('/', self::TEST_TRASHBIN_USER1);
+		$filesInTrashUser1AfterDelete = $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER1);
 
 		$this->verifyArray($filesInTrashUser1AfterDelete, ['user1-2.txt', 'user1-4.txt']);
 	}
@@ -339,7 +338,7 @@ class TrashbinTest extends \Test\TestCase {
 		Filesystem::unlink('file1.txt');
 
 		//make sure that files are in the trash bin
-		$filesInTrash = Helper::getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'mtime');
+		$filesInTrash = $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'mtime');
 		$this->assertSame(3, count($filesInTrash));
 
 		$sizeOfDeletedFiles = self::invokePrivate($this->trashbin, 'deleteFiles', [$filesInTrash, self::TEST_TRASHBIN_USER1, -8]);
@@ -347,7 +346,7 @@ class TrashbinTest extends \Test\TestCase {
 		// the two oldest files (file3.txt and file2.txt) should be deleted
 		$this->assertSame(10, $sizeOfDeletedFiles);
 
-		$newTrashContent = Helper::getTrashFiles('/', self::TEST_TRASHBIN_USER1);
+		$newTrashContent = $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER1);
 		$this->assertSame(1, count($newTrashContent));
 		$element = reset($newTrashContent);
 		$this->assertSame('file1.txt', $element['name']);
@@ -367,7 +366,7 @@ class TrashbinTest extends \Test\TestCase {
 
 		$this->assertFalse($userFolder->nodeExists('file1.txt'));
 
-		$filesInTrash = Helper::getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'mtime');
+		$filesInTrash = $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'mtime');
 		$this->assertCount(1, $filesInTrash);
 
 		/** @var FileInfo */
@@ -401,7 +400,7 @@ class TrashbinTest extends \Test\TestCase {
 
 		$this->assertFalse($userFolder->nodeExists('folder/file1.txt'));
 
-		$filesInTrash = Helper::getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'mtime');
+		$filesInTrash = $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'mtime');
 		$this->assertCount(1, $filesInTrash);
 
 		/** @var FileInfo */
@@ -435,7 +434,7 @@ class TrashbinTest extends \Test\TestCase {
 
 		$this->assertFalse($userFolder->nodeExists('folder'));
 
-		$filesInTrash = Helper::getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'mtime');
+		$filesInTrash = $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'mtime');
 		$this->assertCount(1, $filesInTrash);
 
 		/** @var FileInfo */
@@ -469,7 +468,7 @@ class TrashbinTest extends \Test\TestCase {
 
 		$this->assertFalse($userFolder->nodeExists('folder'));
 
-		$filesInTrash = Helper::getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'mtime');
+		$filesInTrash = $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'mtime');
 		$this->assertCount(1, $filesInTrash);
 
 		/** @var FileInfo */
@@ -504,7 +503,7 @@ class TrashbinTest extends \Test\TestCase {
 
 		$this->assertFalse($userFolder->nodeExists('folder/file1.txt'));
 
-		$filesInTrash = Helper::getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'mtime');
+		$filesInTrash = $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'mtime');
 		$this->assertCount(1, $filesInTrash);
 
 		/** @var FileInfo */
@@ -541,7 +540,7 @@ class TrashbinTest extends \Test\TestCase {
 
 		$this->assertFalse($userFolder->nodeExists('file1.txt'));
 
-		$filesInTrash = Helper::getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'mtime');
+		$filesInTrash = $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'mtime');
 		$this->assertCount(1, $filesInTrash);
 
 		/** @var FileInfo */
@@ -584,7 +583,7 @@ class TrashbinTest extends \Test\TestCase {
 
 		$this->assertFalse($userFolder->nodeExists('folder/file1.txt'));
 
-		$filesInTrash = Helper::getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'mtime');
+		$filesInTrash = $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'mtime');
 		$this->assertCount(1, $filesInTrash);
 
 		/** @var FileInfo */
@@ -640,7 +639,7 @@ class TrashbinTest extends \Test\TestCase {
 
 		$this->assertFalse($userFolder->nodeExists('folder/file1.txt'));
 
-		$filesInTrash = Helper::getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'mtime');
+		$filesInTrash = $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'mtime');
 		$this->assertCount(1, $filesInTrash);
 
 		/** @var FileInfo */
@@ -701,7 +700,7 @@ class TrashbinTest extends \Test\TestCase {
 		$userFolder->get('file.txt')->delete();
 		$folder->delete();
 
-		$filesInTrash = Helper::getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'name');
+		$filesInTrash = $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'name');
 		$this->assertCount(2, $filesInTrash);
 		$sizes = [];
 		foreach ($filesInTrash as $file) {
@@ -709,7 +708,7 @@ class TrashbinTest extends \Test\TestCase {
 		}
 
 		$this->assertEquals(['file.txt' => 1, 'folder' => 5], $sizes);
-		$this->assertCount(0, Helper::getTrashFiles('/', self::TEST_TRASHBIN_USER1));
+		$this->assertCount(0, $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER1));
 	}
 
 	/**

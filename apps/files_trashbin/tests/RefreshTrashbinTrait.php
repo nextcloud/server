@@ -12,6 +12,7 @@ namespace OCA\Files_Trashbin\Tests;
 use OCA\Files_Trashbin\Db\TrashMetadataMapper;
 use OCA\Files_Trashbin\Trash\ITrashManager;
 use OCA\Files_Trashbin\Trash\TrashBackend;
+use OCA\Files_Trashbin\Trash\TrashListing;
 use OCA\Files_Trashbin\Trashbin;
 use OCP\Files\Storage\IStorage;
 use OCP\Server;
@@ -24,12 +25,14 @@ use OCP\Server;
 trait RefreshTrashbinTrait {
 	protected Trashbin $trashbin;
 	protected TrashMetadataMapper $metadataMapper;
+	protected TrashListing $trashListing;
 
 	protected function refreshTrashbin(): void {
 		/** @psalm-suppress InternalMethod */
 		$container = \OC::$server->getAppContainerForService(Trashbin::class);
 		$this->trashbin = $container->resolve(Trashbin::class);
 		$this->metadataMapper = $container->get(TrashMetadataMapper::class);
+		$this->trashListing = $container->get(TrashListing::class);
 		$this->overwriteService(Trashbin::class, $this->trashbin);
 		Server::get(ITrashManager::class)->registerBackend(IStorage::class, $container->resolve(TrashBackend::class));
 	}

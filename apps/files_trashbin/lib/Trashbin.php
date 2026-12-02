@@ -19,6 +19,7 @@ use OCA\Files_Trashbin\Db\TrashMetadata;
 use OCA\Files_Trashbin\Db\TrashMetadataMapper;
 use OCA\Files_Trashbin\Events\BeforeNodeRestoredEvent;
 use OCA\Files_Trashbin\Events\NodeRestoredEvent;
+use OCA\Files_Trashbin\Trash\TrashListing;
 use OCA\Files_Versions\Storage;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -65,6 +66,7 @@ class Trashbin implements IEventListener {
 		private readonly IRootFolder $rootFolder,
 		private readonly IDBConnection $connection,
 		private readonly TrashMetadataMapper $metadataMapper,
+		private readonly TrashListing $trashListing,
 		private readonly IUserSession $userSession,
 		private readonly IUserManager $userManager,
 		private readonly IUserConfig $userConfig,
@@ -833,7 +835,7 @@ class Trashbin implements IEventListener {
 		$trashBinSize = $trashRoot->getSize();
 		$availableSpace = $this->calculateFreeSpace($trashRoot->getParent(), $trashBinSize, $user);
 
-		$dirContent = Helper::getTrashFiles('/', $user->getUID(), 'mtime');
+		$dirContent = $this->trashListing->getTrashFiles('/', $user->getUID(), 'mtime');
 
 		// delete all files older then $retention_obligation
 		[$delSize, $count] = $this->deleteExpiredFiles($dirContent, $user->getUID());
