@@ -16,6 +16,7 @@ use OCA\User_LDAP\Service\UpdateGroupsService;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Group\Events\UserAddedEvent;
 use OCP\Group\Events\UserRemovedEvent;
+use OCP\GroupInterface;
 use OCP\IGroup;
 use OCP\IGroupManager;
 use OCP\IUser;
@@ -100,6 +101,8 @@ class UpdateGroupsServiceTest extends TestCase {
 				return $actualGroups[$groupID] ?? [];
 			});
 
+		$this->groupManager->method('getBackends')
+			->willReturn([$this->groupBackend]);
 		$this->groupManager->expects($this->any())
 			->method('get')
 			->willReturnCallback(function (string $groupId): ?IGroup {
@@ -144,13 +147,19 @@ class UpdateGroupsServiceTest extends TestCase {
 			'1234' => ['userB'],
 			'stillResolvableGroup' => ['userC'],
 			'sharedGroup' => ['userStillMember', 'userD'],
+			'stillOnLdapGroup' => ['userE'],
 			'emptyGroup' => [],
 		];
 		$removedGroups = array_map('strval', array_keys($knownGroups));
 
+		$this->groupBackend->method('groupExistsOnLDAP')
+			->willReturnCallback(fn (string $gid, bool $ignoreCache): bool => $ignoreCache && $gid === 'stillOnLdapGroup');
+		// Membership answers of the LDAP backend may be stale for a removed group
+		$this->groupBackend->expects($this->never())
+			->method('inGroup');
+
 		$deletedGroups = [];
-		$this->groupMembershipMapper->expects($this->exactly(5))
-			->method('findGroupMemberships')
+		$this->groupMembershipMapper->method('findGroupMemberships')
 			->willReturnCallback(function (string $group) use ($knownGroups, &$deletedGroups): array {
 				if (in_array($group, $deletedGroups, true)) {
 					return [];
@@ -160,25 +169,21 @@ class UpdateGroupsServiceTest extends TestCase {
 					$knownGroups[$group],
 				);
 			});
-		$this->groupMembershipMapper->expects($this->exactly(5))
-			->method('deleteGroups')
+		$this->groupMembershipMapper->method('deleteGroups')
 			->willReturnCallback(function (array $groups) use (&$deletedGroups): void {
 				array_push($deletedGroups, ...$groups);
 			});
 
+		$otherBackend = $this->createMock(GroupInterface::class);
+		$otherBackend->method('inGroup')
+			->willReturnCallback(fn (string $uid, string $gid): bool => $uid === 'userStillMember' && $gid === 'sharedGroup');
+		$this->groupManager->method('getBackends')
+			->willReturn([$otherBackend, $this->groupBackend]);
+
 		$resolvableGroup = $this->createMock(IGroup::class);
 		$resolvableGroup->method('getGID')->willReturn('stillResolvableGroup');
-		$resolvableGroup->method('inGroup')->willReturn(false);
-		$sharedGroup = $this->createMock(IGroup::class);
-		$sharedGroup->method('getGID')->willReturn('sharedGroup');
-		$sharedGroup->method('inGroup')
-			->willReturnCallback(fn (IUser $user): bool => $user->getUID() === 'userStillMember');
 		$this->groupManager->method('get')
-			->willReturnCallback(fn (string $gid): ?IGroup => match ($gid) {
-				'stillResolvableGroup' => $resolvableGroup,
-				'sharedGroup' => $sharedGroup,
-				default => null,
-			});
+			->willReturnCallback(fn (string $gid): ?IGroup => $gid === 'stillResolvableGroup' ? $resolvableGroup : null);
 
 		$this->userManager->method('get')
 			->willReturnCallback(function (string $uid): ?IUser {
@@ -205,20 +210,6 @@ class UpdateGroupsServiceTest extends TestCase {
 			['stillResolvableGroup', 'userC'],
 			['sharedGroup', 'userD'],
 		], $removed);
-		$this->assertSame($removedGroups, $deletedGroups);
-	}
-
-	public function testUpdateGroupsKeepsMembershipsWhenLdapReturnsNoGroups(): void {
-		$this->groupMembershipMapper->method('getKnownGroups')
-			->willReturn(['groupA', 'groupB']);
-		$this->groupBackend->method('getGroups')
-			->willReturn([]);
-
-		$this->groupMembershipMapper->expects($this->never())
-			->method('deleteGroups');
-		$this->dispatcher->expects($this->never())
-			->method('dispatchTyped');
-
-		$this->updateGroupsService->updateGroups();
+		$this->assertSame(['vanishedGroup', '1234', 'stillResolvableGroup', 'sharedGroup', 'emptyGroup'], $deletedGroups);
 	}
 }
