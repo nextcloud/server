@@ -291,6 +291,51 @@ class TrashBackendTest extends \Test\TestCase {
 		$this->assertCount(0, $this->userFolder()->getParent()->get('files_trashbin/versions')->getDirectoryListing());
 	}
 
+	public function testRestoreFolderRestoresVersions(): void {
+		$file = $this->userFolder()->newFolder('folder')->newFile('test.txt', 'v1');
+		$file->putContent('v2');
+		[$item] = $this->deleteAndGetRootItem('folder');
+		$userRoot = $this->userFolder()->getParent();
+		$this->assertFalse($userRoot->nodeExists('files_versions/folder'));
+
+		$this->backend->restoreItem($item);
+
+		$versions = $userRoot->get('files_versions/folder')->getDirectoryListing();
+		$this->assertCount(1, $versions);
+		$this->assertStringStartsWith('test.txt.v', $versions[0]->getName());
+		$this->assertCount(0, $userRoot->get('files_trashbin/versions')->getDirectoryListing());
+	}
+
+	public function testRestoreChildOfTrashedFolderRestoresVersions(): void {
+		$file = $this->userFolder()->newFolder('folder')->newFile('inside.txt', 'v1');
+		$file->putContent('v2');
+		[$root] = $this->deleteAndGetRootItem('folder');
+		$inside = $this->findByName($this->backend->listTrashFolder($root), 'inside.txt');
+
+		$this->backend->restoreItem($inside);
+
+		$versions = array_values(array_filter(
+			$this->userFolder()->getParent()->get('files_versions')->getDirectoryListing(),
+			fn ($node) => str_starts_with($node->getName(), 'inside.txt.v'),
+		));
+		$this->assertCount(1, $versions);
+		$trashedVersions = $this->userFolder()->getParent()->get('files_trashbin/versions/' . $root->getTrashPath());
+		$this->assertCount(0, $trashedVersions->getDirectoryListing());
+	}
+
+	public function testRemoveChildItemRemovesItsVersions(): void {
+		$file = $this->userFolder()->newFolder('folder')->newFile('inside.txt', 'v1');
+		$file->putContent('v2');
+		[$root] = $this->deleteAndGetRootItem('folder');
+		$trashedVersions = $this->userFolder()->getParent()->get('files_trashbin/versions/' . $root->getTrashPath());
+		$this->assertCount(1, $trashedVersions->getDirectoryListing());
+		$inside = $this->findByName($this->backend->listTrashFolder($root), 'inside.txt');
+
+		$this->backend->removeItem($inside);
+
+		$this->assertCount(0, $trashedVersions->getDirectoryListing());
+	}
+
 	public function testRestoreItemKeepsModificationTime(): void {
 		$this->userFolder()->newFile('test.txt', 'foo')->touch(1000000);
 		[$item] = $this->deleteAndGetRootItem('test.txt');
