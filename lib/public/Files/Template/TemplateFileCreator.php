@@ -51,7 +51,7 @@ final class TemplateFileCreator implements \JsonSerializable {
 
 	/**
 	 * @since 21.0.0
-	 * @deprecated 29.0.0
+	 * @deprecated 29.0.0 use {@see self::setIconSvgInline()}
 	 */
 	public function setIconClass(string $iconClass): TemplateFileCreator {
 		$this->iconClass = $iconClass;
