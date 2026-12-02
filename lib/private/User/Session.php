@@ -863,8 +863,11 @@ class Session implements IUserSession, Emitter {
 		$throttler = $this->getThrottler();
 		$authHeader = $request->getHeader('Authorization');
 		$tokenFromCookie = false;
+		$remoteAddress = $request->getRemoteAddress();
+		$currentDelay = 0;
 		if (strpos($authHeader, 'Bearer ') === 0) {
 			$token = substr($authHeader, 7);
+			$currentDelay = $throttler->sleepDelayOrThrowOnMax($remoteAddress, 'login');
 		} else {
 			// No auth header, let's try session id
 			try {
@@ -875,13 +878,12 @@ class Session implements IUserSession, Emitter {
 			}
 		}
 
-		$remoteAddress = $request->getRemoteAddress();
-		$currentDelay = $throttler->sleepDelayOrThrowOnMax($remoteAddress, 'login');
-
 		try {
 			$dbToken = $this->tokenProvider->getToken($token);
 		} catch (InvalidTokenException $e) {
-			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, '', $token);
+			if (!$tokenFromCookie) {
+				$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, '', $token);
+			}
 			return false;
 		}
 
