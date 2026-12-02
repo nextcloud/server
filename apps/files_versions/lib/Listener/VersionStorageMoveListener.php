@@ -98,7 +98,7 @@ class VersionStorageMoveListener implements IEventListener {
 	private function recursivelyHandleMoveOrCopy(Event $event, IUser $user, ?Node $source, Node $target, IVersionBackend $sourceBackend, IVersionBackend $targetBackend): void {
 		if ($target instanceof File) {
 			if ($event instanceof NodeRenamedEvent) {
-				$source = $this->movedNodes[$target->getId()];
+				$source = $this->movedNodes[$target->getId()] ?? null;
 			}
 
 			if ($source === null) {
