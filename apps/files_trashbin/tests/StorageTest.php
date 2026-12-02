@@ -345,6 +345,21 @@ class StorageTest extends \Test\TestCase {
 		$this->assertCount(0, $results);
 	}
 
+	public function testPermanentlyDeleteFileRemovesItsVersions(): void {
+		$this->userView->file_put_contents('test.txt', 'v1');
+		$this->userView->unlink('test.txt');
+
+		$trashed = $this->rootView->getDirectoryContent($this->user . '/files_trashbin/files/');
+		$this->assertCount(1, $trashed);
+		$timestamp = (int)substr($trashed[0]->getName(), strlen('test.txt.d'));
+		$this->assertCount(1, $this->rootView->getDirectoryContent($this->user . '/files_trashbin/versions'));
+
+		Trashbin::delete('test.txt', $this->user, $timestamp);
+
+		$this->assertCount(0, $this->rootView->getDirectoryContent($this->user . '/files_trashbin/files/'));
+		$this->assertCount(0, $this->rootView->getDirectoryContent($this->user . '/files_trashbin/versions'));
+	}
+
 	/**
 	 * Test that deleted versions properly land in the trashbin.
 	 */

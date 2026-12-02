@@ -804,9 +804,9 @@ class Trashbin implements IEventListener {
 		} elseif ($versions = self::getVersionsFromTrash($filename, $timestamp, $user)) {
 			foreach ($versions as $v) {
 				if ($timestamp) {
-					$node = $trashRoot->get('/files_trashbin/versions/' . static::getTrashFilename($filename . '.v' . $v, $timestamp));
+					$node = $trashRoot->get('versions/' . static::getTrashFilename($filename . '.v' . $v, $timestamp));
 				} else {
-					$node = $trashRoot->get('/files_trashbin/versions/' . $filename . '.v' . $v);
+					$node = $trashRoot->get('versions/' . $filename . '.v' . $v);
 				}
 
 				$size += $node->getSize();
