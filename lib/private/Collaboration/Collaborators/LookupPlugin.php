@@ -7,6 +7,7 @@
 
 namespace OC\Collaboration\Collaborators;
 
+use OC\Core\AppInfo\ConfigLexicon;
 use OCA\Federation\TrustedServers;
 use OCP\Collaboration\Collaborators\ISearchPlugin;
 use OCP\Collaboration\Collaborators\ISearchResult;
@@ -14,6 +15,7 @@ use OCP\Collaboration\Collaborators\SearchResultType;
 use OCP\Federation\ICloudIdManager;
 use OCP\GlobalScale\IConfig as GlobalScaleConfig;
 use OCP\Http\Client\IClientService;
+use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IUserSession;
 use OCP\Share\IShare;
@@ -29,6 +31,7 @@ class LookupPlugin implements ISearchPlugin {
 		private readonly LoggerInterface $logger,
 		private readonly ?TrustedServers $trustedServers,
 		private readonly GlobalScaleConfig $globalScaleConfig,
+		private readonly IAppConfig $appConfig,
 	) {
 		$currentUserCloudId = $userSession->getUser()->getCloudId();
 	}
@@ -38,6 +41,7 @@ class LookupPlugin implements ISearchPlugin {
 		$isGlobalScaleEnabled = $this->globalScaleConfig->isGlobalScaleEnabled();
 		$isLookupServerEnabled = $this->config->getAppValue('files_sharing', 'lookupServerEnabled', 'no') === 'yes';
 		$hasInternetConnection = $this->config->getSystemValueBool('has_internet_connection', true);
+		$showEmailInLabel = $this->appConfig->getValueBool('core', ConfigLexicon::SHARE_LOOKUP_LABEL_SHOW_EMAIL);
 
 		// If case of Global Scale we always search the lookup server
 		// TODO: Reconsider using the lookup server for non-global scale
@@ -80,7 +84,15 @@ class LookupPlugin implements ISearchPlugin {
 					continue;
 				}
 				$name = $lookup['name']['value'] ?? '';
-				$label = empty($name) ? $lookup['federationId'] : $name . ' (' . $lookup['federationId'] . ')';
+				$email = $lookup['email']['value'] ?? '';
+
+				if ($showEmailInLabel && $email !== '') {
+					$id = $email;
+				} else {
+					$id = $lookup['federationId'];
+				}
+				$label = $name === '' ? $id : $name . ' (' . $id . ')';
+
 				$result[] = [
 					'label' => $label,
 					'value' => [
