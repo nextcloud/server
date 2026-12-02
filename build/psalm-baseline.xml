@@ -3877,7 +3877,7 @@
       <code><![CDATA[userExists]]></code>
     </PossiblyNullReference>
   </file>
-  <file src="apps/files_trashbin/lib/Trash/LegacyTrashBackend.php">
+  <file src="apps/files_trashbin/lib/Trash/TrashBackend.php">
     <InternalMethod>
       <code><![CDATA[getRelativePath]]></code>
     </InternalMethod>

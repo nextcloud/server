@@ -20,7 +20,7 @@ use OCA\Files_Trashbin\AppInfo\Application;
 use OCA\Files_Trashbin\Events\MoveToTrashEvent;
 use OCA\Files_Trashbin\Storage;
 use OCA\Files_Trashbin\Trash\ITrashManager;
-use OCA\Files_Trashbin\Trash\LegacyTrashBackend;
+use OCA\Files_Trashbin\Trash\TrashBackend;
 use OCA\Files_Trashbin\Trashbin;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -350,7 +350,7 @@ class StorageTest extends \Test\TestCase {
 
 	public function testRemoveRootItemRemovesItsTrashRow(): void {
 		$this->userView->unlink('test.txt');
-		$backend = Server::get(LegacyTrashBackend::class);
+		$backend = Server::get(TrashBackend::class);
 		$user = Server::get(IUserManager::class)->get($this->user);
 		$items = array_values(array_filter($backend->listTrashRoot($user), fn ($item) => $item->getName() === 'test.txt'));
 		$this->assertCount(1, $items);
