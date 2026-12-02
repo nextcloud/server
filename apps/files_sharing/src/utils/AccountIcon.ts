@@ -22,7 +22,7 @@ export function generateAvatarSvg(userId: string, isGuest = false) {
 	// dark avatar url: /avatar/{userId}/32/dark?guestFallback=true
 	// guest avatar url: /avatar/guest/{userId}/32
 	// guest dark avatar url: /avatar/guest/{userId}/32/dark
-	const basePath = isGuest ? `/avatar/guest/${userId}` : `/avatar/${userId}`
+	const basePath = isGuest ? `/avatar/guest/{userId}` : `/avatar/{userId}`
 	const darkModePath = isDarkMode() ? '/dark' : ''
 	const guestFallback = isGuest ? '' : '?guestFallback=true'
 

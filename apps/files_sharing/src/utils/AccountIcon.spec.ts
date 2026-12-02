@@ -38,3 +38,8 @@ describe('AccountIcon', () => {
 		expect(svg).not.toContain('?guestFallback=true')
 	})
 })
+
+	it('should encode user id with special characters', () => {
+		const svg = generateAvatarSvg('a b#c')
+		expect(svg).toContain('a%20b%23c')
+	})
