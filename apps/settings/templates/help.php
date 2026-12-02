@@ -16,7 +16,7 @@
 				} ?>
 					href="<?php print_unescaped($_['urlUserDocs']); ?>">
 					<span class="help-list__text">
-						<?php p($l->t('Account documentation')); ?>
+						<?php p($l->t('User documentation')); ?>
 					</span>
 				</a>
 			</li>
@@ -66,7 +66,7 @@
 				<div class="help-content__body">
 				<a class="button" target="_blank" rel="noreferrer noopener"
 					href="<?php print_unescaped($_['urlUserDocs']); ?>">
-					<?php p($l->t('Account documentation')); ?>  ↗
+					<?php p($l->t('User documentation')); ?>  ↗
 				</a>
 				<a class="button" target="_blank" rel="noreferrer noopener"
 					href="<?php print_unescaped($_['urlAdminDocs']); ?>">
