@@ -34,6 +34,8 @@ class UpdateGroupsServiceTest extends TestCase {
 	protected UpdateGroupsService $updateGroupsService;
 
 	public function setUp(): void {
+		parent::setUp();
+
 		$this->groupBackend = $this->createMock(Group_Proxy::class);
 		$this->dispatcher = $this->createMock(IEventDispatcher::class);
 		$this->groupManager = $this->createMock(IGroupManager::class);
@@ -134,5 +136,64 @@ class UpdateGroupsServiceTest extends TestCase {
 		$this->assertSame(2, $removedEvents);
 		$this->assertSame(2, $addedEvents);
 		// and no event for the user that is already deleted, the DB is nevertheless updated, hence 5
+	}
+
+	public function testHandleRemovedGroups(): void {
+		$knownGroups = [
+			'vanishedGroup' => ['userA', 'userDeleted'],
+			'1234' => ['userB'],
+			'stillResolvableGroup' => ['userC'],
+			'emptyGroup' => [],
+		];
+		$removedGroups = array_map('strval', array_keys($knownGroups));
+
+		$membershipsDeleted = false;
+		$this->groupMembershipMapper->expects($this->exactly(4))
+			->method('findGroupMemberships')
+			->willReturnCallback(function (string $group) use ($knownGroups, &$membershipsDeleted): array {
+				if ($membershipsDeleted) {
+					return [];
+				}
+				return array_map(
+					fn (string $userid) => GroupMembership::fromParams(['groupid' => $group, 'userid' => $userid]),
+					$knownGroups[$group],
+				);
+			});
+		$this->groupMembershipMapper->expects($this->once())
+			->method('deleteGroups')
+			->with($removedGroups)
+			->willReturnCallback(function () use (&$membershipsDeleted): void {
+				$membershipsDeleted = true;
+			});
+
+		$resolvableGroup = $this->createMock(IGroup::class);
+		$resolvableGroup->method('getGID')->willReturn('stillResolvableGroup');
+		$this->groupManager->method('get')
+			->willReturnCallback(fn (string $gid): ?IGroup => $gid === 'stillResolvableGroup' ? $resolvableGroup : null);
+
+		$this->userManager->method('get')
+			->willReturnCallback(function (string $uid): ?IUser {
+				if ($uid === 'userDeleted') {
+					return null;
+				}
+				$user = $this->createMock(IUser::class);
+				$user->method('getUID')->willReturn($uid);
+				return $user;
+			});
+
+		$removed = [];
+		$this->dispatcher->method('dispatchTyped')
+			->willReturnCallback(function ($event) use (&$removed): void {
+				$this->assertInstanceOf(UserRemovedEvent::class, $event);
+				$removed[] = [$event->getGroup()->getGID(), $event->getUser()->getUID()];
+			});
+
+		$this->updateGroupsService->handleRemovedGroups($removedGroups);
+
+		$this->assertSame([
+			['vanishedGroup', 'userA'],
+			['1234', 'userB'],
+			['stillResolvableGroup', 'userC'],
+		], $removed);
 	}
 }

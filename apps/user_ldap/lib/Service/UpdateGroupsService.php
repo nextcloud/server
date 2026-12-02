@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace OCA\User_LDAP\Service;
 
+use OC\Group\Group;
 use OCA\User_LDAP\Db\GroupMembership;
 use OCA\User_LDAP\Db\GroupMembershipMapper;
 use OCA\User_LDAP\Group_Proxy;
@@ -197,16 +198,24 @@ class UpdateGroupsService {
 	public function handleRemovedGroups(array $removedGroups): void {
 		$this->logger->debug('service "updateGroups" - dealing with removed groups.');
 
+		$removedMemberships = array_map(
+			fn (string $group): array => $this->groupMembershipMapper->findGroupMemberships($group),
+			$removedGroups,
+		);
 		$this->groupMembershipMapper->deleteGroups($removedGroups);
-		foreach ($removedGroups as $group) {
-			$groupObject = $this->groupManager->get($group);
-			if ($groupObject instanceof IGroup) {
-				$groupMemberships = $this->groupMembershipMapper->findGroupMemberships($group);
-				foreach ($groupMemberships as $groupMembership) {
-					$userObject = $this->userManager->get($groupMembership->getUserid());
-					if ($userObject instanceof IUser) {
-						$this->dispatcher->dispatchTyped(new UserRemovedEvent($groupObject, $userObject));
-					}
+
+		foreach ($removedGroups as $index => $group) {
+			$groupMemberships = $removedMemberships[$index];
+			if ($groupMemberships === []) {
+				continue;
+			}
+			// The LDAP backend no longer knows the group, so the group manager usually cannot resolve it anymore
+			$groupObject = $this->groupManager->get($group)
+				?? new Group($group, [], $this->dispatcher, $this->userManager);
+			foreach ($groupMemberships as $groupMembership) {
+				$userObject = $this->userManager->get($groupMembership->getUserid());
+				if ($userObject instanceof IUser) {
+					$this->dispatcher->dispatchTyped(new UserRemovedEvent($groupObject, $userObject));
 				}
 			}
 		}
