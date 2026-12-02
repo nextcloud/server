@@ -15,6 +15,9 @@ use OCA\DAV\DAV\Sharing\Plugin as SharingPlugin;
 use OCA\DAV\Events\CalendarDeletedEvent;
 use OCA\DAV\Listener\ActivityUpdaterListener;
 use OCP\Calendar\Events\CalendarObjectDeletedEvent;
+use OCP\Calendar\Events\CalendarObjectMovedEvent;
+use OCP\Calendar\Events\CalendarObjectMovedToTrashEvent;
+use OCP\Calendar\Events\CalendarObjectUpdatedEvent;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -78,4 +81,37 @@ class ActivityUpdaterListenerTest extends TestCase {
 			[1, ['{' . SharingPlugin::NS_NEXTCLOUD . '}deleted-at' => 120], [], false],
 		];
 	}
+	public function testHandleCalendarObjectUpdatedEventLogsMatchingErrorMessage(): void {
+		$exception = new \Exception('boom');
+		$event = new CalendarObjectUpdatedEvent(1, [], [], []);
+		$this->activityBackend->expects($this->once())->method('onTouchCalendarObject')->willThrowException($exception);
+		$this->logger->expects($this->once())->method('error')->with(
+			'Error generating activity for an updated calendar object: boom',
+			['exception' => $exception]
+		);
+		$this->listener->handle($event);
+	}
+
+	public function testHandleCalendarObjectMovedEventLogsMatchingErrorMessage(): void {
+		$exception = new \Exception('boom');
+		$event = new CalendarObjectMovedEvent(1, [], 2, [], [], [], []);
+		$this->activityBackend->expects($this->once())->method('onMovedCalendarObject')->willThrowException($exception);
+		$this->logger->expects($this->once())->method('error')->with(
+			'Error generating activity for a moved calendar object: boom',
+			['exception' => $exception]
+		);
+		$this->listener->handle($event);
+	}
+
+	public function testHandleCalendarObjectMovedToTrashEventLogsMatchingErrorMessage(): void {
+		$exception = new \Exception('boom');
+		$event = new CalendarObjectMovedToTrashEvent(1, [], [], []);
+		$this->activityBackend->expects($this->once())->method('onTouchCalendarObject')->willThrowException($exception);
+		$this->logger->expects($this->once())->method('error')->with(
+			'Error generating activity for a calendar object moved to trash: boom',
+			['exception' => $exception]
+		);
+		$this->listener->handle($event);
+	}
+
 }
