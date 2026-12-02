@@ -787,9 +787,9 @@ interface IUserConfig {
 	 * Creates the key with $default + $step if it does not exist yet.
 	 *
 	 * @param string $userId
- 	 * @param string $app
- 	 * @param string $key
- 	 * @param int $step amount to add to the current value (may be negative to decrement)
+	 * @param string $app
+	 * @param string $key
+	 * @param int $step amount to add to the current value (may be negative to decrement)
 	 * @param int $default value used to initialise the key if it does not exist yet,
 	 *                     before $step is applied
 	 * @param int $flags bitmask of FLAG_* constants applied when the key is first

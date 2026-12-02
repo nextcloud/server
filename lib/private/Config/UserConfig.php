@@ -2151,15 +2151,14 @@ class UserConfig implements IUserConfig {
 		$this->ignoreLexiconAliases = $ignore;
 	}
 
-
 	/**
 	 * Atomically add $step to an int config value and return the new value.
 	 * Creates the key with $default + $step if it does not exist yet.
 	 *
 	 * @param string $userId
- 	 * @param string $app
- 	 * @param string $key
- 	 * @param int $step amount to add to the current value (may be negative to decrement)
+	 * @param string $app
+	 * @param string $key
+	 * @param int $step amount to add to the current value (may be negative to decrement)
 	 * @param int $default value used to initialise the key if it does not exist yet,
 	 *                     before $step is applied
 	 * @param int $flags bitmask of FLAG_* constants applied when the key is first
@@ -2189,10 +2188,10 @@ class UserConfig implements IUserConfig {
 
 		// Sensitive/indexed values are stored encrypted/derived and cannot be
 		// incremented in SQL. Guard against it rather than silently corrupting.
-		if ($this->isFlagged(self::FLAG_SENSITIVE, $flags)) {
+		if (($flags & self::FLAG_SENSITIVE) === self::FLAG_SENSITIVE) {
 			throw new \InvalidArgumentException('sensitive values cannot be atomically incremented');
 		}
-		if ($this->isFlagged(self::FLAG_INDEXED, $flags)) {
+		if (($flags & self::FLAG_INDEXED) === self::FLAG_INDEXED) {
 			throw new \InvalidArgumentException('indexed values cannot be atomically incremented');
 		}
 
@@ -2243,10 +2242,10 @@ class UserConfig implements IUserConfig {
 		$result->closeCursor();
 
 		$entry = new UserConfigEntry(
-			value: $newValue,
+			value: (string)$newValue,
 			type: $type,
 			flags: $flags,
-			crypto:$this->crypto,
+			crypto: $this->crypto,
 		);
 
 		// Update only the matching key in the local cache, leaving the rest of
