@@ -86,7 +86,7 @@ class LegacyTrashBackend implements ITrashBackend {
 	public function removeItem(ITrashItem $item) {
 		$user = $item->getUser();
 		if ($item->isRootItem()) {
-			$path = substr($item->getTrashPath(), 0, -strlen('.d' . $item->getDeletedTime()));
+			$path = ltrim(substr($item->getTrashPath(), 0, -strlen('.d' . $item->getDeletedTime())), '/');
 			Trashbin::delete($path, $user->getUID(), $item->getDeletedTime());
 		} else {
 			Trashbin::delete($item->getTrashPath(), $user->getUID(), null);
