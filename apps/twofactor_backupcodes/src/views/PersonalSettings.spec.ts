@@ -18,6 +18,9 @@ vi.mock('@nextcloud/password-confirmation', () => ({
 	confirmPassword: vi.fn(() => Promise.resolve()),
 }))
 
+const showError = vi.hoisted(() => vi.fn())
+vi.mock('@nextcloud/dialogs', () => ({ showError }))
+
 function mountSettings() {
 	return mount(PersonalSettings, {
 		global: {
@@ -76,5 +79,23 @@ describe('Backup codes settings', () => {
 
 		expect(store.codes).toEqual([])
 		expect(wrapper.findComponent(BackupCodesDialog).exists()).toBe(false)
+	})
+
+	it('keeps the existing codes and allows a retry when generating fails', async () => {
+		const wrapper = mountSettings()
+		const store = useStore()
+		vi.mocked(store.generate).mockRejectedValueOnce(new Error('Network Error'))
+
+		await wrapper.find('button').trigger('click')
+		await flushPromises()
+
+		expect(showError).toHaveBeenCalledWith('An error occurred while generating your backup codes')
+		expect(wrapper.text()).toContain('Regenerate backup codes')
+		expect(wrapper.text()).toContain('3 out of the 10 current codes have been used')
+		expect(wrapper.findComponent(BackupCodesDialog).exists()).toBe(false)
+
+		await wrapper.find('button').trigger('click')
+		await flushPromises()
+		expect(store.generate).toHaveBeenCalledTimes(2)
 	})
 })
