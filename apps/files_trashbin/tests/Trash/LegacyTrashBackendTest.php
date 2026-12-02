@@ -253,6 +253,7 @@ class LegacyTrashBackendTest extends \Test\TestCase {
 		$this->backend->removeItem($item);
 
 		$this->assertSame([], $this->backend->listTrashRoot($this->user));
+		$this->assertSame([], Trashbin::getExtraData($this->user->getUID()));
 		$this->assertCount(0, $this->userFolder()->getParent()->get('files_trashbin/versions')->getDirectoryListing());
 	}
 
