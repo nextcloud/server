@@ -42,8 +42,7 @@ class UpdateGroupsService {
 		$knownGroups = $this->groupMembershipMapper->getKnownGroups();
 		$actualGroups = $this->groupBackend->getGroups();
 
-		// An empty result usually means a broken group configuration, so keep the known memberships
-		if (empty($actualGroups)) {
+		if (empty($actualGroups) && empty($knownGroups)) {
 			$this->logger->info(
 				'service "updateGroups" - groups do not seem to be configured properly, aborting.',
 			);
@@ -106,7 +105,7 @@ class UpdateGroupsService {
 				}
 				$userObject = $this->userManager->get($removedUser);
 				if ($userObject instanceof IUser) {
-					$this->dispatcher->dispatchTyped(new UserRemovedEvent($groupObject, $userObject));
+					$this->dispatchUserRemovedEvent($group, $userObject);
 				}
 				$this->logger->info(
 					'service "updateGroups" - {user} removed from {group}',
@@ -200,9 +199,20 @@ class UpdateGroupsService {
 		$this->logger->debug('service "updateGroups" - dealing with removed groups.');
 
 		foreach ($removedGroups as $group) {
-			$groupMemberships = $this->groupMembershipMapper->findGroupMemberships($group);
-			if ($groupMemberships !== []) {
-				$this->dispatchRemovedFromGroup($group, $groupMemberships);
+			// Missing from the group list does not prove the group is gone, e.g. on incomplete search results
+			if ($this->groupBackend->groupExistsOnLDAP($group, true)) {
+				$this->logger->info(
+					'service "updateGroups" - group {group} is still on LDAP, keeping its memberships.',
+					['group' => $group]
+				);
+				continue;
+			}
+
+			foreach ($this->groupMembershipMapper->findGroupMemberships($group) as $groupMembership) {
+				$userObject = $this->userManager->get($groupMembership->getUserid());
+				if ($userObject instanceof IUser) {
+					$this->dispatchUserRemovedEvent($group, $userObject);
+				}
 			}
 			$this->groupMembershipMapper->deleteGroups([$group]);
 		}
@@ -216,22 +226,19 @@ class UpdateGroupsService {
 	}
 
 	/**
-	 * @param GroupMembership[] $groupMemberships
+	 * Dispatch a UserRemovedEvent for a user that lost the LDAP membership of a group,
+	 * unless another group backend still provides a group with that id containing the user.
 	 */
-	private function dispatchRemovedFromGroup(string $group, array $groupMemberships): void {
-		$groupObject = $this->groupManager->get($group);
-		// The LDAP backend no longer knows the group, so the group manager usually cannot resolve it anymore
-		$eventGroup = $groupObject ?? new Group($group, [], $this->dispatcher, $this->userManager);
-		foreach ($groupMemberships as $groupMembership) {
-			$userObject = $this->userManager->get($groupMembership->getUserid());
-			if (!($userObject instanceof IUser)) {
-				continue;
+	public function dispatchUserRemovedEvent(string $gid, IUser $user): void {
+		foreach ($this->groupManager->getBackends() as $backend) {
+			if (!($backend instanceof Group_Proxy) && $backend->inGroup($user->getUID(), $gid)) {
+				return;
 			}
-			// Another group backend may still provide a group with the same id containing the user
-			if ($groupObject?->inGroup($userObject)) {
-				continue;
-			}
-			$this->dispatcher->dispatchTyped(new UserRemovedEvent($eventGroup, $userObject));
 		}
+
+		// A group removed from LDAP can usually not be resolved by the group manager anymore
+		$group = $this->groupManager->get($gid)
+			?? new Group($gid, [], $this->dispatcher, $this->userManager);
+		$this->dispatcher->dispatchTyped(new UserRemovedEvent($group, $user));
 	}
 }

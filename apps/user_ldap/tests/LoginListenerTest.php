@@ -16,13 +16,12 @@ use OCA\User_LDAP\Db\GroupMembershipMapper;
 use OCA\User_LDAP\Group_Proxy;
 use OCA\User_LDAP\ILDAPWrapper;
 use OCA\User_LDAP\LoginListener;
+use OCA\User_LDAP\Service\UpdateGroupsService;
 use OCA\User_LDAP\User_Proxy;
 use OCP\Config\IUserConfig;
 use OCP\EventDispatcher\IEventDispatcher;
-use OCP\Group\Events\UserRemovedEvent;
 use OCP\IGroupManager;
 use OCP\IUser;
-use OCP\IUserManager;
 use OCP\Notification\IManager as INotificationManager;
 use OCP\Notification\INotification;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -39,7 +38,7 @@ class LoginListenerTest extends \Test\TestCase {
 	private GroupMembershipMapper&MockObject $groupMembershipMapper;
 	private IUserConfig&MockObject $userConfig;
 	private INotificationManager&MockObject $notificationManager;
-	private IUserManager&MockObject $userManager;
+	private UpdateGroupsService&MockObject $updateGroupsService;
 
 	private LoginListener $listener;
 
@@ -54,7 +53,7 @@ class LoginListenerTest extends \Test\TestCase {
 		$this->groupMembershipMapper = $this->createMock(GroupMembershipMapper::class);
 		$this->userConfig = $this->createMock(IUserConfig::class);
 		$this->notificationManager = $this->createMock(INotificationManager::class);
-		$this->userManager = $this->createMock(IUserManager::class);
+		$this->updateGroupsService = $this->createMock(UpdateGroupsService::class);
 
 		$this->listener = new LoginListener(
 			$this->dispatcher,
@@ -65,7 +64,7 @@ class LoginListenerTest extends \Test\TestCase {
 			$this->groupMembershipMapper,
 			$this->userConfig,
 			$this->notificationManager,
-			$this->userManager,
+			$this->updateGroupsService,
 		);
 	}
 
@@ -158,7 +157,7 @@ class LoginListenerTest extends \Test\TestCase {
 		self::invokePrivate($this->listener, 'handlePasswordExpiry', [$user]);
 	}
 
-	public function testUpdateGroupsDispatchesRemovalForVanishedGroup(): void {
+	public function testUpdateGroupsDispatchesRemovalForLostGroup(): void {
 		$this->groupMembershipMapper->method('findGroupMembershipsForUser')
 			->with('alice')
 			->willReturn([
@@ -170,18 +169,12 @@ class LoginListenerTest extends \Test\TestCase {
 			->willReturn(['keptGroup']);
 		$this->groupMembershipMapper->expects($this->once())
 			->method('delete');
-		$this->groupManager->method('get')
-			->with('vanishedGroup')
-			->willReturn(null);
-
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('alice');
 
-		$this->dispatcher->expects($this->once())
-			->method('dispatchTyped')
-			->with($this->callback(fn ($event): bool => $event instanceof UserRemovedEvent
-				&& $event->getGroup()->getGID() === 'vanishedGroup'
-				&& $event->getUser() === $user));
+		$this->updateGroupsService->expects($this->once())
+			->method('dispatchUserRemovedEvent')
+			->with('vanishedGroup', $user);
 
 		self::invokePrivate($this->listener, 'updateGroups', [$user]);
 	}
