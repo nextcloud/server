@@ -498,6 +498,7 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 			$mountpoint = $share->getMountpoint();
 			$user = $share->getUser();
 
+			$this->externalShareManager->scheduleReShareCleanup($share);
 			$this->externalShareMapper->delete($share);
 
 			$ownerDisplayName = $this->getUserDisplayName($owner->getId());

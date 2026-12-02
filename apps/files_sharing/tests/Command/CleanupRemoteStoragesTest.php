@@ -8,9 +8,12 @@
 
 namespace OCA\Files_Sharing\Tests\Command;
 
+use OC\Files\Cache\Storage as StorageCache;
+use OCA\Files_Sharing\BackgroundJob\CleanupReSharesJob;
 use OCA\Files_Sharing\Command\CleanupRemoteStorages;
 use OCA\Files_Sharing\External\ExternalShare;
 use OCA\Files_Sharing\External\ExternalShareMapper;
+use OCP\BackgroundJob\IJobList;
 use OCP\Federation\ICloudId;
 use OCP\Federation\ICloudIdManager;
 use OCP\IDBConnection;
@@ -28,6 +31,9 @@ class CleanupRemoteStoragesTest extends TestCase {
 	protected ExternalShareMapper $mapper;
 	protected CleanupRemoteStorages $command;
 	private ICloudIdManager&MockObject $cloudIdManager;
+	private IJobList&MockObject $jobList;
+	/** @var list<ExternalShare> */
+	private array $sharesWithoutToken = [];
 
 	private $storages = [
 		['id' => 'shared::7b4a322b22f9d0047c38d77d471ce3cf', 'refresh_token' => 'f2c69dad1dc0649f26976fd210fc62e1', 'remote' => 'https://hostname.tld/owncloud1', 'user' => 'user1'],
@@ -85,11 +91,31 @@ class CleanupRemoteStoragesTest extends TestCase {
 		}
 
 		$this->cloudIdManager = $this->createMock(ICloudIdManager::class);
+		$this->cloudIdManager
+			->expects($this->any())
+			->method('getCloudId')
+			->willReturnCallback(function (string $user, string $remote) {
+				$cloudIdMock = $this->createMock(ICloudId::class);
 
-		$this->command = new CleanupRemoteStorages($this->connection, $this->cloudIdManager);
+				// The remotes are already sanitized in the original data, so
+				// they can be directly returned.
+				$cloudIdMock
+					->expects($this->any())
+					->method('getRemote')
+					->willReturn($remote);
+
+				return $cloudIdMock;
+			});
+		$this->jobList = $this->createMock(IJobList::class);
+
+		$this->command = new CleanupRemoteStorages($this->connection, $this->cloudIdManager, $this->jobList);
 	}
 
 	protected function tearDown(): void {
+		foreach ($this->sharesWithoutToken as $share) {
+			$this->mapper->delete($share);
+		}
+
 		$storageQuery = Server::get(IDBConnection::class)->getQueryBuilder();
 		$storageQuery->delete('storages')
 			->where($storageQuery->expr()->eq('id', $storageQuery->createParameter('id')));
@@ -100,6 +126,10 @@ class CleanupRemoteStoragesTest extends TestCase {
 			->andWhere($shareExternalQuery->expr()->eq('remote', $shareExternalQuery->createParameter('remote')));
 
 		foreach ($this->storages as $storage) {
+			if (isset($storage['files_count'])) {
+				StorageCache::removeFileCacheEntries($storage['numeric_id']);
+			}
+
 			if (isset($storage['id'])) {
 				$storageQuery->setParameter('id', $storage['id']);
 				$storageQuery->executeStatement();
@@ -163,22 +193,6 @@ class CleanupRemoteStoragesTest extends TestCase {
 				$outputCalls[] = $text;
 			});
 
-		$this->cloudIdManager
-			->expects($this->any())
-			->method('getCloudId')
-			->willReturnCallback(function (string $user, string $remote) {
-				$cloudIdMock = $this->createMock(ICloudId::class);
-
-				// The remotes are already sanitized in the original data, so
-				// they can be directly returned.
-				$cloudIdMock
-					->expects($this->any())
-					->method('getRemote')
-					->willReturn($remote);
-
-				return $cloudIdMock;
-			});
-
 		$this->command->execute($input, $output);
 
 		$this->assertTrue($this->doesStorageExist($this->storages[0]['numeric_id']));
@@ -191,5 +205,33 @@ class CleanupRemoteStoragesTest extends TestCase {
 			'5 remote storage(s) need(s) to be checked',
 			'5 remote share(s) exist',
 		], array_slice($outputCalls, 0, 2));
+	}
+
+	public function testCleanupKeepsStoragesWithQueuedReShareCleanup(): void {
+		$this->jobList->method('has')
+			->willReturnCallback(fn (string $job, array $argument): bool => $job === CleanupReSharesJob::class
+				&& $argument === ['storage' => $this->storages[3]['numeric_id']]);
+
+		$this->command->execute($this->createMock(InputInterface::class), $this->createMock(OutputInterface::class));
+
+		$this->assertTrue($this->doesStorageExist($this->storages[3]['numeric_id']));
+		$this->assertFalse($this->doesStorageExist($this->storages[5]['numeric_id']));
+	}
+
+	public function testCleanupWithRemoteShareWithoutToken(): void {
+		$externalShare = new ExternalShare();
+		$externalShare->generateId();
+		$externalShare->setRemote('https://hostname.tld/owncloud8');
+		$externalShare->setName('irrelevant');
+		$externalShare->setOwner('irrelevant');
+		$externalShare->setUser('user8');
+		$externalShare->setMountpoint('irrelevant');
+		$this->mapper->insert($externalShare);
+		$this->sharesWithoutToken[] = $externalShare;
+
+		$this->command->execute($this->createMock(InputInterface::class), $this->createMock(OutputInterface::class));
+
+		$this->assertTrue($this->doesStorageExist($this->storages[0]['numeric_id']));
+		$this->assertFalse($this->doesStorageExist($this->storages[3]['numeric_id']));
 	}
 }
