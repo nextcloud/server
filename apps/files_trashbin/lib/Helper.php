@@ -40,10 +40,9 @@ class Helper {
 		$extraData = Trashbin::getExtraData($user);
 
 		$result = [];
-		$timestamp = null;
 		$storage = $folder->getStorage();
 		foreach ($storage->getCache()->getFolderContentsById($folder->getId()) as $entry) {
-			$result[] = self::buildFileInfo($entry, $dir, $timestamp, $extraData, $folder->getPath(), $storage, $folder->getInternalPath(), $folder->getMountPoint());
+			$result[] = self::buildFileInfo($entry, $dir, $extraData, $folder->getPath(), $storage, $folder->getInternalPath(), $folder->getMountPoint());
 		}
 
 		if ($sortAttribute !== '') {
@@ -60,13 +59,14 @@ class Helper {
 			return null;
 		}
 
+		$timestamp = self::getDeletionTimestamp($node->getName(), $dir);
+		$extraData = Trashbin::getExtraData($user, self::getOriginalName($node->getName(), $timestamp), (int)$timestamp);
+
 		$parentInternalPath = dirname($node->getInternalPath());
-		$timestamp = null;
 		return self::buildFileInfo(
 			$node->getData(),
 			$dir,
-			$timestamp,
-			Trashbin::getExtraData($user),
+			$extraData,
 			dirname($node->getPath()),
 			$node->getStorage(),
 			$parentInternalPath === '.' ? '' : $parentInternalPath,
@@ -98,20 +98,28 @@ class Helper {
 		return null;
 	}
 
-	private static function buildFileInfo(ICacheEntry $entry, string $dir, ?string &$timestamp, array $extraData, string $parentPath, IStorage $storage, string $parentInternalPath, IMountPoint $mount): FileInfo {
+	/**
+	 * Root items carry their deletion time as ".d<timestamp>" suffix, their
+	 * children inherit it from the root item they are in.
+	 */
+	private static function getDeletionTimestamp(string $entryName, string $dir): string {
+		$rootName = ($dir === '' || $dir === '/') ? $entryName : explode('/', ltrim($dir, '/'))[0];
+		return substr(pathinfo($rootName, PATHINFO_EXTENSION), 1);
+	}
+
+	private static function getOriginalName(string $entryName, string $timestamp): string {
+		return substr($entryName, 0, -strlen($timestamp) - 2);
+	}
+
+	private static function buildFileInfo(ICacheEntry $entry, string $dir, array $extraData, string $parentPath, IStorage $storage, string $parentInternalPath, IMountPoint $mount): FileInfo {
 		$entryName = $entry->getName();
 		$name = $entryName;
 		if ($dir === '' || $dir === '/') {
-			$pathparts = pathinfo($entryName);
-			$timestamp = substr($pathparts['extension'], 1);
-			$name = $pathparts['filename'];
-		} elseif ($timestamp === null) {
-			// for subfolders we need to calculate the timestamp only once
-			$parts = explode('/', ltrim($dir, '/'));
-			$timestamp = substr(pathinfo($parts[0], PATHINFO_EXTENSION), 1);
+			$name = pathinfo($entryName, PATHINFO_FILENAME);
 		}
+		$timestamp = self::getDeletionTimestamp($entryName, $dir);
 		$originalPath = '';
-		$originalName = substr($entryName, 0, -strlen($timestamp) - 2);
+		$originalName = self::getOriginalName($entryName, $timestamp);
 		if (isset($extraData[$originalName][$timestamp]['location'])) {
 			$originalPath = $extraData[$originalName][$timestamp]['location'];
 			if (substr($originalPath, -1) === '/') {
