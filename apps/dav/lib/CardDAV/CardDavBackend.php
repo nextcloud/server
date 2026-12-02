@@ -1279,7 +1279,7 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 			$query2->andWhere($query2->expr()->ilike('cp.value', $query2->createNamedParameter('%' . $this->db->escapeLikeParameter($options['person']) . '%')));
 		}
 		if (isset($options['since']) || isset($options['until'])) {
-			$query2->join('cp', $this->dbCardsPropertiesTable, 'cp_bday', 'cp.cardid = cp_bday.cardid');
+			$query2->join('cp', $this->dbCardsPropertiesTable, 'cp_bday', $query2->expr()->eq('cp.cardid', 'cp_bday.cardid'));
 			$query2->andWhere($query2->expr()->eq('cp_bday.name', $query2->createNamedParameter('BDAY')));
 			/**
 			 * FIXME Find a way to match only 4 last digits
