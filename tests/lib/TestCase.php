@@ -48,6 +48,16 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Container\ContainerExceptionInterface;
 
+/**
+ * Base class for the tests of the server and of apps.
+ *
+ * Tests run against the instance in `config/config.php`. They expect only their own data,
+ * so after each test class every folder in the data directory is deleted, including the
+ * files of all users and the app data, and so are all shares, storages and file cache entries.
+ * Never run tests on an instance with data you want to keep, such as a local development
+ * instance. Use a separate test instance, for example with `autotest.sh` or with haze
+ * (https://codeberg.org/icewind/haze).
+ */
 abstract class TestCase extends \PHPUnit\Framework\TestCase {
 	private QueueBus $commandBus;
 
@@ -548,7 +558,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 	}
 
 	/**
-	 * Remove all unused files from the data dir
+	 * Remove all folders from the data dir, including the files of all users and the app data
 	 *
 	 * @param string $dataDir
 	 */
