@@ -452,11 +452,7 @@ kbd {
 			width: var(--default-clickable-area);
 			margin: 0;
 			padding: 0;
-			background: none;
-			@include functions.icon-color('triangle-s', 'actions', variables.$color-black, 1, true);
-			background-size: 16px;
-			background-repeat: no-repeat;
-			background-position: center;
+			@include functions.icon-mask('../img/actions/triangle-s.svg');
 			border: none;
 			outline: none !important;
 			box-shadow: none;
@@ -519,8 +515,13 @@ kbd {
 		}
 		.app-navigation-entry-utils-menu-button {
 			/* Prevent bg img override if an icon class is set */
-			button:not([class^='icon-']):not([class*=' icon-']) {
-				@include functions.icon-color('more', 'actions', variables.$color-black, 1, true);
+			button:not([class^='icon-']):not([class*=' icon-'])::before {
+				content: '';
+				display: block;
+				width: 16px;
+				height: 16px;
+				margin: 0 auto;
+				@include functions.icon-mask('../img/actions/more.svg');
 			}
 			&:hover button,
 			&:focus button {
@@ -891,8 +892,7 @@ $min-content-width: variables.$breakpoint-mobile - variables.$navigation-width -
 		}
 
 		&::before {
-			background-image: var(--icon-settings-dark);
-			background-repeat: no-repeat;
+			@include functions.icon-mask('../img/actions/settings-dark.svg');
 			content: '';
 			width: var(--default-clickable-area);
 			height: var(--default-clickable-area);
@@ -910,7 +910,7 @@ $min-content-width: variables.$breakpoint-mobile - variables.$navigation-width -
 /* Background-position fix */
 body[dir='ltr'] #app-settings-header .settings-button {
 	&::before {
-		background-position: left 14px center;
+		mask-position: left 14px top 50%;
 	}
 	&:focus-visible {
 		background-position: left 12px center;
@@ -919,7 +919,7 @@ body[dir='ltr'] #app-settings-header .settings-button {
 
 body[dir='rtl'] #app-settings-header .settings-button {
 	&::before {
-		background-position: right 14px center;
+		mask-position: right 14px top 50%;
 	}
 	&:focus-visible {
 		background-position: right 12px center;
