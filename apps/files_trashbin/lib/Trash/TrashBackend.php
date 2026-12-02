@@ -22,7 +22,7 @@ use OCP\Files\Storage\IStorage;
 use OCP\IUser;
 use OCP\IUserManager;
 
-class LegacyTrashBackend implements ITrashBackend {
+class TrashBackend implements ITrashBackend {
 	/** @var array<string, string> */
 	private array $deletedFiles = [];
 

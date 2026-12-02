@@ -1839,7 +1839,7 @@
       <code><![CDATA[dispatch]]></code>
     </DeprecatedMethod>
   </file>
-  <file src="apps/files_trashbin/lib/Trash/LegacyTrashBackend.php">
+  <file src="apps/files_trashbin/lib/Trash/TrashBackend.php">
     <InternalMethod>
       <code><![CDATA[getRelativePath]]></code>
     </InternalMethod>

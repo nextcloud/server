@@ -14,7 +14,7 @@ use OCA\Files_Trashbin\Events\BeforeNodeRestoredEvent;
 use OCA\Files_Trashbin\Events\NodeRestoredEvent;
 use OCA\Files_Trashbin\Helper;
 use OCA\Files_Trashbin\Trash\ITrashItem;
-use OCA\Files_Trashbin\Trash\LegacyTrashBackend;
+use OCA\Files_Trashbin\Trash\TrashBackend;
 use OCA\Files_Trashbin\Trashbin;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Config\IUserConfig;
@@ -30,12 +30,12 @@ use OCP\Share\IManager as IShareManager;
 use OCP\Share\IShare;
 
 /**
- * Covers the ITrashBackend contract of the legacy trash backend end to end,
+ * Covers the ITrashBackend contract of the default trash backend end to end,
  * on a real filesystem.
  */
 #[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
-class LegacyTrashBackendTest extends \Test\TestCase {
-	private LegacyTrashBackend $backend;
+class TrashBackendTest extends \Test\TestCase {
+	private TrashBackend $backend;
 	private IRootFolder $rootFolder;
 	private IUser $user;
 	/** @var list<string> */
@@ -51,7 +51,7 @@ class LegacyTrashBackendTest extends \Test\TestCase {
 		$this->user = $this->createUser($this->getUniqueId('trash_user_'));
 		$this->loginAsUser($this->user->getUID());
 
-		$this->backend = Server::get(LegacyTrashBackend::class);
+		$this->backend = Server::get(TrashBackend::class);
 		$this->rootFolder = Server::get(IRootFolder::class);
 	}
 

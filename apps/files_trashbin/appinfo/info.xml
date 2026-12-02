@@ -52,6 +52,6 @@ To prevent an account from running out of disk space, the Deleted files app will
 	</sabre>
 
 	<trash>
-		<backend for="OCP\Files\Storage\IStorage">OCA\Files_Trashbin\Trash\LegacyTrashBackend</backend>
+		<backend for="OCP\Files\Storage\IStorage">OCA\Files_Trashbin\Trash\TrashBackend</backend>
 	</trash>
 </info>
