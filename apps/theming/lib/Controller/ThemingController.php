@@ -486,6 +486,7 @@ class ThemingController extends Controller {
 			}
 			$description = $info['summary'] ?? '';
 		}
+		$standalone = $this->config->getSystemValueBool('theming.standalone_window.enabled', true);
 		/**
 		 * @var string $description
 		 * @var string $shortName
@@ -512,8 +513,8 @@ class ThemingController extends Controller {
 						'sizes' => '16x16'
 					]
 				],
-			'display_override' => [$this->config->getSystemValueBool('theming.standalone_window.enabled', true) ? 'minimal-ui' : ''],
-			'display' => $this->config->getSystemValueBool('theming.standalone_window.enabled', true) ? 'standalone' : 'browser'
+			'display_override' => $standalone ? ['minimal-ui'] : [],
+			'display' => $standalone ? 'standalone' : 'browser'
 		];
 		$response = new JSONResponse($responseJS);
 		$response->cacheFor(3600);
