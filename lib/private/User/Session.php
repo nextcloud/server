@@ -5,6 +5,7 @@
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+
 namespace OC\User;
 
 use OC;
@@ -72,6 +73,8 @@ class Session implements IUserSession, Emitter {
 	/** @var User $activeUser */
 	protected $activeUser;
 
+	private ?IThrottler $throttler = null;
+
 	public function __construct(
 		private Manager $manager,
 		private ISession $session,
@@ -83,6 +86,11 @@ class Session implements IUserSession, Emitter {
 		private LoggerInterface $logger,
 		private IEventDispatcher $dispatcher,
 	) {
+	}
+
+	private function getThrottler(): IThrottler {
+		$this->throttler ??= Server::get(IThrottler::class);
+		return $this->throttler;
 	}
 
 	/**
@@ -870,10 +878,14 @@ class Session implements IUserSession, Emitter {
 	 * @return boolean
 	 */
 	public function tryTokenLogin(IRequest $request) {
+		$throttler = $this->getThrottler();
 		$authHeader = $request->getHeader('Authorization');
 		$tokenFromCookie = false;
+		$remoteAddress = $request->getRemoteAddress();
+		$currentDelay = 0;
 		if (str_starts_with($authHeader, 'Bearer ')) {
 			$token = substr($authHeader, 7);
+			$currentDelay = $throttler->sleepDelayOrThrowOnMax($remoteAddress, 'login');
 		} elseif ($request->getCookie($this->config->getSystemValueString('instanceid')) !== null) {
 			// No auth header, let's try session id, but only if this is an existing
 			// session and the request has a session cookie
@@ -890,7 +902,9 @@ class Session implements IUserSession, Emitter {
 		try {
 			$dbToken = $this->tokenProvider->getToken($token);
 		} catch (InvalidTokenException $e) {
-			// Can't really happen but better safe than sorry
+			if (!$tokenFromCookie) {
+				$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, '', $token);
+			}
 			return false;
 		}
 
@@ -900,9 +914,11 @@ class Session implements IUserSession, Emitter {
 		}
 
 		if (!$this->loginWithToken($token)) {
+			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, $dbToken->getUID(), $token);
 			return false;
 		}
 		if (!$this->validateToken($token)) {
+			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, $dbToken->getUID(), $token);
 			return false;
 		}
 
