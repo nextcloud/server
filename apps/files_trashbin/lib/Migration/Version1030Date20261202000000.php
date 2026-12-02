@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace OCA\Files_Trashbin\Migration;
 
 use Closure;
+use OCA\Files_Trashbin\BackgroundJob\BackfillFileIds;
+use OCP\BackgroundJob\IJobList;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\Types;
 use OCP\Migration\Attributes\AddColumn;
@@ -20,6 +22,11 @@ use Override;
 
 #[AddColumn(table: 'files_trash', name: 'fileid', type: ColumnType::BIGINT, description: 'file id of the item in the trash bin')]
 class Version1030Date20261202000000 extends SimpleMigrationStep {
+	public function __construct(
+		private readonly IJobList $jobList,
+	) {
+	}
+
 	#[Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {
 		/** @var ISchemaWrapper $schema */
@@ -39,5 +46,10 @@ class Version1030Date20261202000000 extends SimpleMigrationStep {
 			'length' => 20,
 		]);
 		return $schema;
+	}
+
+	#[Override]
+	public function postSchemaChange(IOutput $output, Closure $schemaClosure, array $options): void {
+		$this->jobList->add(BackfillFileIds::class, ['lastId' => null]);
 	}
 }
