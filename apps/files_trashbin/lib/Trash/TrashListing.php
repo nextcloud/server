@@ -6,7 +6,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-namespace OCA\Files_Trashbin;
+namespace OCA\Files_Trashbin\Trash;
 
 use OC\Files\FileInfo;
 use OCA\Files_Trashbin\Db\TrashMetadata;
@@ -21,10 +21,19 @@ use OCP\Files\Mount\IMountPoint;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\Files\Storage\IStorage;
-use OCP\Server;
 use OCP\Util;
 
-class Helper {
+/**
+ * Lists the contents of the trash bin with the metadata of the deleted items
+ */
+class TrashListing {
+	public function __construct(
+		private readonly IRootFolder $rootFolder,
+		private readonly TrashMetadataMapper $metadataMapper,
+		private readonly IMimeTypeDetector $mimeTypeDetector,
+	) {
+	}
+
 	/**
 	 * Sort the given file info array.
 	 *
@@ -69,13 +78,12 @@ class Helper {
 	 *
 	 * @param string $dir path to the directory inside the trashbin
 	 *                    or empty to retrieve the root of the trashbin
-	 * @param string $user
 	 * @param string $sortAttribute attribute to sort on or empty to disable sorting
 	 * @param bool $sortDescending true for descending sort, false otherwise
 	 * @return \OCP\Files\FileInfo[]
 	 */
-	public static function getTrashFiles($dir, $user, $sortAttribute = '', $sortDescending = false) {
-		$folder = self::getTrashDirectory($dir, $user);
+	public function getTrashFiles(string $dir, string $user, string $sortAttribute = '', bool $sortDescending = false): array {
+		$folder = $this->getTrashDirectory($dir, $user);
 		if ($folder === null) {
 			return [];
 		}
@@ -84,7 +92,7 @@ class Helper {
 		$metadataByFileId = [];
 		$metadataByName = [];
 		if ($isRoot) {
-			foreach (Server::get(TrashMetadataMapper::class)->findAllForUser($user) as $metadata) {
+			foreach ($this->metadataMapper->findAllForUser($user) as $metadata) {
 				if ($metadata->fileId !== null) {
 					$metadataByFileId[$metadata->fileId] = $metadata;
 				} else {
@@ -103,7 +111,7 @@ class Helper {
 					?? $metadataByName[self::getOriginalName($entry->getName(), $timestamp)][(int)$timestamp]
 					?? null;
 			}
-			$result[] = self::buildFileInfo($entry, $dir, $metadata, $folder->getPath(), $storage, $folder->getInternalPath(), $folder->getMountPoint());
+			$result[] = $this->buildFileInfo($entry, $dir, $metadata, $folder->getPath(), $storage, $folder->getInternalPath(), $folder->getMountPoint());
 		}
 
 		if ($sortAttribute !== '') {
@@ -112,8 +120,8 @@ class Helper {
 		return $result;
 	}
 
-	public static function getTrashFile(string $dir, string $user, string $name): ?FileInfo {
-		$userRoot = Server::get(IRootFolder::class)->getUserFolder($user)->getParent();
+	public function getTrashFile(string $dir, string $user, string $name): ?FileInfo {
+		$userRoot = $this->rootFolder->getUserFolder($user)->getParent();
 		try {
 			$node = $userRoot->get('files_trashbin/files/' . ltrim(rtrim($dir, '/') . '/' . $name, '/'));
 		} catch (NotFoundException|NotPermittedException) {
@@ -123,11 +131,11 @@ class Helper {
 		$metadata = null;
 		if (self::isRoot($dir)) {
 			$timestamp = self::getDeletionTimestamp($node->getName(), $dir);
-			$metadata = Server::get(TrashMetadataMapper::class)->findForItem($user, $node->getId(), self::getOriginalName($node->getName(), $timestamp), (int)$timestamp);
+			$metadata = $this->metadataMapper->findForItem($user, $node->getId(), self::getOriginalName($node->getName(), $timestamp), (int)$timestamp);
 		}
 
 		$parentInternalPath = dirname($node->getInternalPath());
-		return self::buildFileInfo(
+		return $this->buildFileInfo(
 			$node->getData(),
 			$dir,
 			$metadata,
@@ -143,8 +151,8 @@ class Helper {
 	 *
 	 * @throws \Exception if $dir is a subdirectory that does not exist
 	 */
-	private static function getTrashDirectory(string $dir, string $user): ?Folder {
-		$userRoot = Server::get(IRootFolder::class)->getUserFolder($user)->getParent();
+	private function getTrashDirectory(string $dir, string $user): ?Folder {
+		$userRoot = $this->rootFolder->getUserFolder($user)->getParent();
 		$relativeDir = trim($dir, '/');
 
 		try {
@@ -179,7 +187,7 @@ class Helper {
 		return substr($entryName, 0, -strlen($timestamp) - 2);
 	}
 
-	private static function buildFileInfo(ICacheEntry $entry, string $dir, ?TrashMetadata $metadata, string $parentPath, IStorage $storage, string $parentInternalPath, IMountPoint $mount): FileInfo {
+	private function buildFileInfo(ICacheEntry $entry, string $dir, ?TrashMetadata $metadata, string $parentPath, IStorage $storage, string $parentInternalPath, IMountPoint $mount): FileInfo {
 		$entryName = $entry->getName();
 		$name = $entryName;
 		if (self::isRoot($dir)) {
@@ -192,7 +200,7 @@ class Helper {
 		$i = [
 			'name' => $name,
 			'mtime' => $timestamp,
-			'mimetype' => $type === 'dir' ? 'httpd/unix-directory' : Server::get(IMimeTypeDetector::class)->detectPath($name),
+			'mimetype' => $type === 'dir' ? 'httpd/unix-directory' : $this->mimeTypeDetector->detectPath($name),
 			'type' => $type,
 			'directory' => ($dir === '/') ? '' : $dir,
 			'size' => $entry->getSize(),

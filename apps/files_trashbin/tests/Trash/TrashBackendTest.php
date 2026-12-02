@@ -15,7 +15,6 @@ use OC\Files\Node\HookConnector;
 use OC\Files\Storage\Temporary;
 use OCA\Files_Trashbin\Events\BeforeNodeRestoredEvent;
 use OCA\Files_Trashbin\Events\NodeRestoredEvent;
-use OCA\Files_Trashbin\Helper;
 use OCA\Files_Trashbin\Tests\RefreshTrashbinTrait;
 use OCA\Files_Trashbin\Trash\ITrashItem;
 use OCA\Files_Trashbin\Trash\TrashBackend;
@@ -239,7 +238,7 @@ class TrashBackendTest extends \Test\TestCase {
 		$this->deleteAndGetRootItem('test.txt');
 
 		$this->expectException(\Exception::class);
-		Helper::getTrashFiles('/missing.d1', $this->user->getUID());
+		$this->trashListing->getTrashFiles('/missing.d1', $this->user->getUID());
 	}
 
 	public function testRestoreItem(): void {
