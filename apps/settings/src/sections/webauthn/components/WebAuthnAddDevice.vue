@@ -45,7 +45,7 @@ const addButton = useTemplateRef('addButton')
 defineExpose({ focus: () => addButton.value?.focus() })
 
 // Any close of the field (Escape, blur, or empty Enter) with a pending credential
-// saves it unnamed rather than silently discarding, matching the old behavior.
+// saves it unnamed rather than silently discarding it.
 // The field unmounts, so focus moves to the add row instead of dropping to <body>.
 watch(editingName, async (editing) => {
 	if (editing) {
