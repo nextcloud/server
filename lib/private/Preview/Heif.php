@@ -110,17 +110,16 @@ abstract class Heif extends ProviderV2 {
 	 */
 	private function getResizedPreview($tmpPath, $maxX, $maxY) {
 		$bp = new \Imagick();
+		$format = $this->getFormatHint($tmpPath);
 
-		// Some files just contain (or at least are identified as) other formats
-		// like JPEG. We just need to check if the image is safe to process.
-		$bp->pingImage($this->formatHint() . ':' . $tmpPath . '[0]');
+		$bp->pingImage($format . ':' . $tmpPath . '[0]');
 		$mimeType = $bp->getImageMimeType();
 		if (!preg_match('/^image\/(x-)?(png|jpeg|gif|bmp|tiff|webp|hei(f|c)|avif)$/', $mimeType)) {
 			throw new \Exception('File mime type does not match the preview provider: ' . $mimeType);
 		}
 
 		// Layer 0 contains either the bitmap or a flat representation of all vector layers
-		$bp->readImage($this->formatHint() . ':' . $tmpPath . '[0]');
+		$bp->readImage($format . ':' . $tmpPath . '[0]');
 
 		// Fix orientation from EXIF
 		$bp->autoOrient();
@@ -130,6 +129,15 @@ abstract class Heif extends ProviderV2 {
 		$bp = $this->resize($bp, $maxX, $maxY);
 
 		return $bp;
+	}
+
+	/**
+	 * Some clients upload JPEGs under a HEIC name, which the HEIC decoder
+	 * refuses: read those as JPEG, still naming the decoder for ImageMagick.
+	 */
+	private function getFormatHint(string $tmpPath): string {
+		$firstBytes = file_get_contents($tmpPath, false, null, 0, 3);
+		return $firstBytes === "\xFF\xD8\xFF" ? 'jpeg' : $this->formatHint();
 	}
 
 	/**
