@@ -143,15 +143,16 @@ class UpdateGroupsServiceTest extends TestCase {
 			'vanishedGroup' => ['userA', 'userDeleted'],
 			'1234' => ['userB'],
 			'stillResolvableGroup' => ['userC'],
+			'sharedGroup' => ['userStillMember', 'userD'],
 			'emptyGroup' => [],
 		];
 		$removedGroups = array_map('strval', array_keys($knownGroups));
 
-		$membershipsDeleted = false;
-		$this->groupMembershipMapper->expects($this->exactly(4))
+		$deletedGroups = [];
+		$this->groupMembershipMapper->expects($this->exactly(5))
 			->method('findGroupMemberships')
-			->willReturnCallback(function (string $group) use ($knownGroups, &$membershipsDeleted): array {
-				if ($membershipsDeleted) {
+			->willReturnCallback(function (string $group) use ($knownGroups, &$deletedGroups): array {
+				if (in_array($group, $deletedGroups, true)) {
 					return [];
 				}
 				return array_map(
@@ -159,17 +160,25 @@ class UpdateGroupsServiceTest extends TestCase {
 					$knownGroups[$group],
 				);
 			});
-		$this->groupMembershipMapper->expects($this->once())
+		$this->groupMembershipMapper->expects($this->exactly(5))
 			->method('deleteGroups')
-			->with($removedGroups)
-			->willReturnCallback(function () use (&$membershipsDeleted): void {
-				$membershipsDeleted = true;
+			->willReturnCallback(function (array $groups) use (&$deletedGroups): void {
+				array_push($deletedGroups, ...$groups);
 			});
 
 		$resolvableGroup = $this->createMock(IGroup::class);
 		$resolvableGroup->method('getGID')->willReturn('stillResolvableGroup');
+		$resolvableGroup->method('inGroup')->willReturn(false);
+		$sharedGroup = $this->createMock(IGroup::class);
+		$sharedGroup->method('getGID')->willReturn('sharedGroup');
+		$sharedGroup->method('inGroup')
+			->willReturnCallback(fn (IUser $user): bool => $user->getUID() === 'userStillMember');
 		$this->groupManager->method('get')
-			->willReturnCallback(fn (string $gid): ?IGroup => $gid === 'stillResolvableGroup' ? $resolvableGroup : null);
+			->willReturnCallback(fn (string $gid): ?IGroup => match ($gid) {
+				'stillResolvableGroup' => $resolvableGroup,
+				'sharedGroup' => $sharedGroup,
+				default => null,
+			});
 
 		$this->userManager->method('get')
 			->willReturnCallback(function (string $uid): ?IUser {
@@ -194,6 +203,22 @@ class UpdateGroupsServiceTest extends TestCase {
 			['vanishedGroup', 'userA'],
 			['1234', 'userB'],
 			['stillResolvableGroup', 'userC'],
+			['sharedGroup', 'userD'],
 		], $removed);
+		$this->assertSame($removedGroups, $deletedGroups);
+	}
+
+	public function testUpdateGroupsKeepsMembershipsWhenLdapReturnsNoGroups(): void {
+		$this->groupMembershipMapper->method('getKnownGroups')
+			->willReturn(['groupA', 'groupB']);
+		$this->groupBackend->method('getGroups')
+			->willReturn([]);
+
+		$this->groupMembershipMapper->expects($this->never())
+			->method('deleteGroups');
+		$this->dispatcher->expects($this->never())
+			->method('dispatchTyped');
+
+		$this->updateGroupsService->updateGroups();
 	}
 }
