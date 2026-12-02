@@ -677,14 +677,70 @@ class ManagerTest extends TestCase {
 	}
 
 	public function testNeedsSecondFactorAppPassword(): void {
-		$user = $this->createMock(IUser::class);
 		$this->session->method('exists')
 			->willReturnMap([
 				['app_password', true],
 				['app_api', true]
 			]);
+		$this->session->method('get')
+			->willReturnMap([
+				['app_password', 'apppassword'],
+			]);
 
-		$this->assertFalse($this->manager->needsSecondFactor($user));
+		$token = $this->createMock(IToken::class);
+		$token->method('getUID')
+			->willReturn('user-uid');
+		$this->tokenProvider->expects($this->once())
+			->method('getToken')
+			->with('apppassword')
+			->willReturn($token);
+
+		$this->assertFalse($this->manager->needsSecondFactor($this->user));
+	}
+
+	public function testNeedsSecondFactorAppPasswordOfOtherUser(): void {
+		$this->prepareProviders();
+
+		$this->session->method('exists')
+			->willReturnMap([
+				['app_password', true],
+				[Manager::SESSION_UID_KEY, true],
+			]);
+		$this->session->method('get')
+			->willReturnMap([
+				['app_password', 'apppassword'],
+			]);
+
+		$token = $this->createMock(IToken::class);
+		$token->method('getUID')
+			->willReturn('other-uid');
+		$this->tokenProvider->expects($this->once())
+			->method('getToken')
+			->with('apppassword')
+			->willReturn($token);
+
+		$this->assertTrue($this->manager->needsSecondFactor($this->user));
+	}
+
+	public function testNeedsSecondFactorInvalidAppPassword(): void {
+		$this->prepareProviders();
+
+		$this->session->method('exists')
+			->willReturnMap([
+				['app_password', true],
+				[Manager::SESSION_UID_KEY, true],
+			]);
+		$this->session->method('get')
+			->willReturnMap([
+				['app_password', 'apppassword'],
+			]);
+
+		$this->tokenProvider->expects($this->once())
+			->method('getToken')
+			->with('apppassword')
+			->willThrowException(new InvalidTokenException());
+
+		$this->assertTrue($this->manager->needsSecondFactor($this->user));
 	}
 
 	public function testClearTwoFactorPending() {
