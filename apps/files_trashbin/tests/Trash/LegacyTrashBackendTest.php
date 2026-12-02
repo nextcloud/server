@@ -1,0 +1,323 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Files_Trashbin\Tests\Trash;
+
+use OC\Files\Node\HookConnector;
+use OCA\Files_Trashbin\Helper;
+use OCA\Files_Trashbin\Trash\ITrashItem;
+use OCA\Files_Trashbin\Trash\LegacyTrashBackend;
+use OCA\Files_Trashbin\Trashbin;
+use OCP\Config\IUserConfig;
+use OCP\Constants;
+use OCP\Files\File;
+use OCP\Files\Folder;
+use OCP\Files\IRootFolder;
+use OCP\IUser;
+use OCP\IUserManager;
+use OCP\Server;
+use OCP\Share\IManager as IShareManager;
+use OCP\Share\IShare;
+
+/**
+ * Covers the ITrashBackend contract of the legacy trash backend end to end,
+ * on a real filesystem.
+ */
+#[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
+class LegacyTrashBackendTest extends \Test\TestCase {
+	private LegacyTrashBackend $backend;
+	private IRootFolder $rootFolder;
+	private IUser $user;
+	/** @var list<string> */
+	private array $createdUsers = [];
+
+	protected function setUp(): void {
+		parent::setUp();
+
+		// files_versions reacts to node events, which are emitted from the legacy view hooks
+		\OC_Hook::clear();
+		Server::get(HookConnector::class)->viewToNode();
+
+		$this->user = $this->createUser($this->getUniqueId('trash_user_'));
+		$this->loginAsUser($this->user->getUID());
+
+		$this->backend = Server::get(LegacyTrashBackend::class);
+		$this->rootFolder = Server::get(IRootFolder::class);
+	}
+
+	protected function tearDown(): void {
+		$this->logout();
+		foreach ($this->createdUsers as $uid) {
+			Server::get(IUserManager::class)->get($uid)?->delete();
+		}
+		\OC_Hook::clear();
+		parent::tearDown();
+	}
+
+	private function createUser(string $uid): IUser {
+		$user = Server::get(IUserManager::class)->createUser($uid, $uid);
+		$this->createdUsers[] = $uid;
+		return $user;
+	}
+
+	private function userFolder(?IUser $user = null): Folder {
+		return $this->rootFolder->getUserFolder(($user ?? $this->user)->getUID());
+	}
+
+	/**
+	 * @return array{0: ITrashItem, 1: int} the single root item and the time window start
+	 */
+	private function deleteAndGetRootItem(string $path): array {
+		$before = time();
+		$this->userFolder()->get($path)->delete();
+
+		$items = $this->backend->listTrashRoot($this->user);
+		$this->assertCount(1, $items);
+		return [$items[0], $before];
+	}
+
+	private function findByName(array $items, string $name): ITrashItem {
+		foreach ($items as $item) {
+			if ($item->getName() === $name) {
+				return $item;
+			}
+		}
+		$this->fail('No trash item named ' . $name);
+	}
+
+	public function testListTrashRootWithoutTrashbin(): void {
+		$this->assertSame([], $this->backend->listTrashRoot($this->user));
+	}
+
+	public function testListTrashRootMapsDeletedFile(): void {
+		$this->userFolder()->newFolder('folder')->newFile('test.txt', 'foo');
+
+		[$item, $before] = $this->deleteAndGetRootItem('folder/test.txt');
+
+		$deletedTime = $item->getDeletedTime();
+		$this->assertGreaterThanOrEqual($before, $deletedTime);
+		$this->assertLessThanOrEqual(time(), $deletedTime);
+		$this->assertSame('test.txt', $item->getName());
+		$this->assertSame('folder/test.txt', $item->getOriginalLocation());
+		$this->assertSame('/test.txt.d' . $deletedTime, $item->getTrashPath());
+		$this->assertTrue($item->isRootItem());
+		$this->assertSame($deletedTime, (int)$item->getMtime());
+		$this->assertSame('text/plain', $item->getMimetype());
+		$this->assertSame(\OCP\Files\FileInfo::TYPE_FILE, $item->getType());
+		$this->assertSame(3, (int)$item->getSize());
+		$this->assertSame($this->user->getUID(), $item->getUser()->getUID());
+		$this->assertSame($this->user->getUID(), $item->getDeletedBy()?->getUID());
+	}
+
+	public function testListTrashRootFileFromRootFolder(): void {
+		$this->userFolder()->newFile('test.txt', 'foo');
+
+		[$item] = $this->deleteAndGetRootItem('test.txt');
+
+		$this->assertSame('test.txt', $item->getOriginalLocation());
+	}
+
+	public function testGetTrashRootItem(): void {
+		$this->userFolder()->newFile('test.txt', 'foo');
+		[$listed] = $this->deleteAndGetRootItem('test.txt');
+
+		$item = $this->backend->getTrashRootItem($this->user, 'test.txt.d' . $listed->getDeletedTime());
+
+		$this->assertNotNull($item);
+		$this->assertSame($listed->getTrashPath(), $item->getTrashPath());
+		$this->assertSame($listed->getOriginalLocation(), $item->getOriginalLocation());
+		$this->assertSame($listed->getDeletedTime(), $item->getDeletedTime());
+		$this->assertSame($listed->getId(), $item->getId());
+	}
+
+	public function testGetTrashRootItemNotFound(): void {
+		$this->userFolder()->newFile('test.txt', 'foo');
+		$this->deleteAndGetRootItem('test.txt');
+
+		$this->assertNull($this->backend->getTrashRootItem($this->user, 'missing.txt.d1'));
+	}
+
+	public function testListTrashFolderNested(): void {
+		$folder = $this->userFolder()->newFolder('folder');
+		$folder->newFile('inside.txt', 'bar');
+		$folder->newFolder('sub')->newFile('deep.txt', 'baz');
+
+		[$root] = $this->deleteAndGetRootItem('folder');
+		$deletedTime = $root->getDeletedTime();
+
+		$this->assertSame(\OCP\Files\FileInfo::TYPE_FOLDER, $root->getType());
+		$this->assertSame('/folder.d' . $deletedTime, $root->getTrashPath());
+
+		$children = $this->backend->listTrashFolder($root);
+		$this->assertCount(2, $children);
+
+		$inside = $this->findByName($children, 'inside.txt');
+		$this->assertSame('folder/inside.txt', $inside->getOriginalLocation());
+		$this->assertSame('/folder.d' . $deletedTime . '/inside.txt', $inside->getTrashPath());
+		$this->assertSame($deletedTime, $inside->getDeletedTime());
+		$this->assertFalse($inside->isRootItem());
+		$this->assertSame($this->user->getUID(), $inside->getDeletedBy()?->getUID());
+
+		$sub = $this->findByName($children, 'sub');
+		$grandChildren = $this->backend->listTrashFolder($sub);
+		$this->assertCount(1, $grandChildren);
+		$deep = $grandChildren[0];
+		$this->assertSame('deep.txt', $deep->getName());
+		$this->assertSame('folder/sub/deep.txt', $deep->getOriginalLocation());
+		$this->assertSame('/folder.d' . $deletedTime . '/sub/deep.txt', $deep->getTrashPath());
+		$this->assertSame($deletedTime, $deep->getDeletedTime());
+	}
+
+	public function testGetTrashFilesMissingSubdirectoryThrows(): void {
+		$this->userFolder()->newFile('test.txt', 'foo');
+		$this->deleteAndGetRootItem('test.txt');
+
+		$this->expectException(\Exception::class);
+		Helper::getTrashFiles('/missing.d1', $this->user->getUID());
+	}
+
+	public function testRestoreItem(): void {
+		$this->userFolder()->newFolder('folder')->newFile('test.txt', 'foo');
+		[$item] = $this->deleteAndGetRootItem('folder/test.txt');
+
+		$this->backend->restoreItem($item);
+
+		$restored = $this->userFolder()->get('folder/test.txt');
+		$this->assertInstanceOf(File::class, $restored);
+		$this->assertSame('foo', $restored->getContent());
+		$this->assertSame([], $this->backend->listTrashRoot($this->user));
+		$this->assertSame([], Trashbin::getExtraData($this->user->getUID()));
+	}
+
+	public function testRestoreItemWithMissingOriginalFolder(): void {
+		$this->userFolder()->newFolder('folder')->newFile('test.txt', 'foo');
+		[$item] = $this->deleteAndGetRootItem('folder/test.txt');
+		$this->userFolder()->get('folder')->delete();
+
+		$this->backend->restoreItem($item);
+
+		$this->assertSame('foo', $this->userFolder()->get('test.txt')->getContent());
+	}
+
+	public function testRestoreItemDoesNotOverwriteExisting(): void {
+		$this->userFolder()->newFile('test.txt', 'foo');
+		[$item] = $this->deleteAndGetRootItem('test.txt');
+		$this->userFolder()->newFile('test.txt', 'new');
+
+		$this->backend->restoreItem($item);
+
+		$this->assertSame('new', $this->userFolder()->get('test.txt')->getContent());
+		$this->assertSame('foo', $this->userFolder()->get('test (restored).txt')->getContent());
+	}
+
+	public function testRestoreChildOfTrashedFolderGoesToRoot(): void {
+		$this->userFolder()->newFolder('folder')->newFile('inside.txt', 'bar');
+		[$root] = $this->deleteAndGetRootItem('folder');
+		$inside = $this->findByName($this->backend->listTrashFolder($root), 'inside.txt');
+
+		$this->backend->restoreItem($inside);
+
+		$this->assertSame('bar', $this->userFolder()->get('inside.txt')->getContent());
+		$this->assertSame([], $this->backend->listTrashFolder($root));
+		$this->assertCount(1, $this->backend->listTrashRoot($this->user));
+	}
+
+	public function testRestoreItemRestoresVersions(): void {
+		$file = $this->userFolder()->newFile('test.txt', 'v1');
+		$file->putContent('v2');
+		$versionsFolder = $this->userFolder()->getParent()->get('files_versions');
+		$this->assertCount(1, $versionsFolder->getDirectoryListing());
+
+		[$item] = $this->deleteAndGetRootItem('test.txt');
+		$this->assertCount(0, $versionsFolder->getDirectoryListing());
+
+		$this->backend->restoreItem($item);
+
+		$versions = $versionsFolder->getDirectoryListing();
+		$this->assertCount(1, $versions);
+		$this->assertStringStartsWith('test.txt.v', $versions[0]->getName());
+		$this->assertCount(0, $this->userFolder()->getParent()->get('files_trashbin/versions')->getDirectoryListing());
+	}
+
+	public function testRemoveRootItem(): void {
+		$file = $this->userFolder()->newFile('test.txt', 'v1');
+		$file->putContent('v2');
+		[$item] = $this->deleteAndGetRootItem('test.txt');
+
+		$this->backend->removeItem($item);
+
+		$this->assertSame([], $this->backend->listTrashRoot($this->user));
+		$this->assertCount(0, $this->userFolder()->getParent()->get('files_trashbin/versions')->getDirectoryListing());
+	}
+
+	public function testRemoveChildItem(): void {
+		$folder = $this->userFolder()->newFolder('folder');
+		$folder->newFile('inside.txt', 'bar');
+		$folder->newFile('other.txt', 'baz');
+		[$root] = $this->deleteAndGetRootItem('folder');
+		$inside = $this->findByName($this->backend->listTrashFolder($root), 'inside.txt');
+
+		$this->backend->removeItem($inside);
+
+		$children = $this->backend->listTrashFolder($root);
+		$this->assertCount(1, $children);
+		$this->assertSame('other.txt', $children[0]->getName());
+		$this->assertCount(1, Trashbin::getExtraData($this->user->getUID()));
+	}
+
+	public function testGetTrashNodeById(): void {
+		$fileId = $this->userFolder()->newFile('test.txt', 'foo')->getId();
+		$this->deleteAndGetRootItem('test.txt');
+
+		$node = $this->backend->getTrashNodeById($this->user, $fileId);
+
+		$this->assertNotNull($node);
+		$this->assertSame($fileId, $node->getId());
+		$this->assertStringStartsWith('test.txt.d', $node->getName());
+	}
+
+	public function testFileLargerThanTrashbinSizeIsDeletedDirectly(): void {
+		Server::get(IUserConfig::class)->setValueString($this->user->getUID(), 'files_trashbin', 'trashbin_size', '2');
+		$this->userFolder()->newFile('test.txt', 'foo');
+
+		$this->userFolder()->get('test.txt')->delete();
+
+		$this->assertFalse($this->userFolder()->nodeExists('test.txt'));
+		$this->assertSame([], $this->backend->listTrashRoot($this->user));
+	}
+
+	public function testDeleteByShareRecipientLandsInBothTrashbins(): void {
+		$this->userFolder()->newFolder('share')->newFile('test.txt', 'foo');
+
+		$recipient = $this->createUser($this->getUniqueId('trash_recipient_'));
+		$shareManager = Server::get(IShareManager::class);
+		$share = $shareManager->newShare();
+		$share->setNode($this->userFolder()->get('share'))
+			->setShareType(IShare::TYPE_USER)
+			->setSharedBy($this->user->getUID())
+			->setSharedWith($recipient->getUID())
+			->setPermissions(Constants::PERMISSION_ALL);
+		$share = $shareManager->createShare($share);
+		$shareManager->acceptShare($share, $recipient->getUID());
+
+		$this->loginAsUser($recipient->getUID());
+		$this->userFolder($recipient)->get('share/test.txt')->delete();
+
+		$ownerItems = $this->backend->listTrashRoot($this->user);
+		$this->assertCount(1, $ownerItems);
+		$this->assertSame('share/test.txt', ltrim($ownerItems[0]->getOriginalLocation(), '/'));
+		$this->assertSame($recipient->getUID(), $ownerItems[0]->getDeletedBy()?->getUID());
+
+		$recipientItems = $this->backend->listTrashRoot($recipient);
+		$this->assertCount(1, $recipientItems);
+		$this->assertSame('share/test.txt', ltrim($recipientItems[0]->getOriginalLocation(), '/'));
+		$this->assertSame($recipient->getUID(), $recipientItems[0]->getDeletedBy()?->getUID());
+		$this->assertSame($ownerItems[0]->getDeletedTime(), $recipientItems[0]->getDeletedTime());
+	}
+}
