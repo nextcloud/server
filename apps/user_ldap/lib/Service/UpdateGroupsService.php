@@ -198,6 +198,7 @@ class UpdateGroupsService {
 	public function handleRemovedGroups(array $removedGroups): void {
 		$this->logger->debug('service "updateGroups" - dealing with removed groups.');
 
+		$deletedGroups = [];
 		foreach ($removedGroups as $group) {
 			// Missing from the group list does not prove the group is gone, e.g. on incomplete search results
 			if ($this->groupBackend->groupExistsOnLDAP($group, true)) {
@@ -215,12 +216,13 @@ class UpdateGroupsService {
 				}
 			}
 			$this->groupMembershipMapper->deleteGroups([$group]);
+			$deletedGroups[] = $group;
 		}
 
 		$this->logger->info(
 			'service "updateGroups" - groups {removedGroups} were removed.',
 			[
-				'removedGroups' => $removedGroups
+				'removedGroups' => $deletedGroups
 			]
 		);
 	}

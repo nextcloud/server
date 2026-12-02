@@ -202,6 +202,14 @@ class UpdateGroupsServiceTest extends TestCase {
 				$removed[] = [$event->getGroup()->getGID(), $event->getUser()->getUID()];
 			});
 
+		$this->logger->expects($this->atLeastOnce())
+			->method('info')
+			->willReturnCallback(function (string $message, array $context): void {
+				if (isset($context['removedGroups'])) {
+					$this->assertSame(['vanishedGroup', '1234', 'stillResolvableGroup', 'sharedGroup', 'emptyGroup'], $context['removedGroups']);
+				}
+			});
+
 		$this->updateGroupsService->handleRemovedGroups($removedGroups);
 
 		$this->assertSame([
