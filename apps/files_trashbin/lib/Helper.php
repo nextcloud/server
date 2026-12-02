@@ -9,11 +9,15 @@
 namespace OCA\Files_Trashbin;
 
 use OC\Files\FileInfo;
-use OC\Files\View;
 use OCP\Constants;
 use OCP\Files\Cache\ICacheEntry;
+use OCP\Files\Folder;
 use OCP\Files\IMimeTypeDetector;
+use OCP\Files\IRootFolder;
 use OCP\Files\Mount\IMountPoint;
+use OCP\Files\NotFoundException;
+use OCP\Files\NotPermittedException;
+use OCP\Files\Storage\IStorage;
 use OCP\Server;
 
 class Helper {
@@ -28,23 +32,18 @@ class Helper {
 	 * @return \OCP\Files\FileInfo[]
 	 */
 	public static function getTrashFiles($dir, $user, $sortAttribute = '', $sortDescending = false) {
-		$view = new View('/' . $user . '/files_trashbin/files');
-
-		if (ltrim($dir, '/') !== '' && !$view->is_dir($dir)) {
-			throw new \Exception('Directory does not exists');
+		$folder = self::getTrashDirectory($dir, $user);
+		if ($folder === null) {
+			return [];
 		}
 
-		$mount = $view->getMount($dir);
-		$storage = $mount->getStorage();
-		$absoluteDir = $view->getAbsolutePath($dir);
-		$internalPath = $mount->getInternalPath($absoluteDir);
 		$extraData = Trashbin::getExtraData($user);
 
 		$result = [];
 		$timestamp = null;
-		$dirContent = $storage->getCache()->getFolderContents($mount->getInternalPath($view->getAbsolutePath($dir)));
-		foreach ($dirContent as $entry) {
-			$result[] = self::buildFileInfo($entry, $dir, $timestamp, $extraData, $storage, $absoluteDir, $internalPath, $mount);
+		$storage = $folder->getStorage();
+		foreach ($storage->getCache()->getFolderContentsById($folder->getId()) as $entry) {
+			$result[] = self::buildFileInfo($entry, $dir, $timestamp, $extraData, $folder->getPath(), $storage, $folder->getInternalPath(), $folder->getMountPoint());
 		}
 
 		if ($sortAttribute !== '') {
@@ -54,30 +53,52 @@ class Helper {
 	}
 
 	public static function getTrashFile(string $dir, string $user, string $name): ?FileInfo {
-		$timestamp = null;
-
-		$view = new View('/' . $user . '/files_trashbin/files');
-
-		if (ltrim($dir, '/') !== '' && !$view->is_dir($dir)) {
-			throw new \Exception('Directory does not exists');
-		}
-
-		$mount = $view->getMount($dir);
-		$storage = $mount->getStorage();
-		$absoluteDir = $view->getAbsolutePath($dir);
-		$internalPath = $mount->getInternalPath($absoluteDir);
-
-		$extraData = Trashbin::getExtraData($user);
-		$entry = $storage->getCache()->get($mount->getInternalPath($view->getAbsolutePath($dir . '/' . $name)));
-		if ($entry === false) {
+		$userRoot = Server::get(IRootFolder::class)->getUserFolder($user)->getParent();
+		try {
+			$node = $userRoot->get('files_trashbin/files/' . ltrim(rtrim($dir, '/') . '/' . $name, '/'));
+		} catch (NotFoundException|NotPermittedException) {
 			return null;
 		}
 
+		$parentInternalPath = dirname($node->getInternalPath());
 		$timestamp = null;
-		return self::buildFileInfo($entry, $dir, $timestamp, $extraData, $storage, $absoluteDir, $internalPath, $mount);
+		return self::buildFileInfo(
+			$node->getData(),
+			$dir,
+			$timestamp,
+			Trashbin::getExtraData($user),
+			dirname($node->getPath()),
+			$node->getStorage(),
+			$parentInternalPath === '.' ? '' : $parentInternalPath,
+			$node->getMountPoint(),
+		);
 	}
 
-	private static function buildFileInfo(ICacheEntry $entry, string $dir, ?string &$timestamp, array $extraData, $storage, string $absoluteDir, string $internalPath, IMountPoint $mount): FileInfo {
+	/**
+	 * Returns null when the user has no trash bin yet
+	 *
+	 * @throws \Exception if $dir is a subdirectory that does not exist
+	 */
+	private static function getTrashDirectory(string $dir, string $user): ?Folder {
+		$userRoot = Server::get(IRootFolder::class)->getUserFolder($user)->getParent();
+		$relativeDir = trim($dir, '/');
+
+		try {
+			$folder = $userRoot->get(rtrim('files_trashbin/files/' . $relativeDir, '/'));
+		} catch (NotFoundException|NotPermittedException) {
+			$folder = null;
+		}
+
+		if ($folder instanceof Folder) {
+			return $folder;
+		}
+		if ($relativeDir !== '') {
+			throw new \Exception('Directory does not exists');
+		}
+		return null;
+	}
+
+	private static function buildFileInfo(ICacheEntry $entry, string $dir, ?string &$timestamp, array $extraData, string $parentPath, IStorage $storage, string $parentInternalPath, IMountPoint $mount): FileInfo {
 		$entryName = $entry->getName();
 		$name = $entryName;
 		if ($dir === '' || $dir === '/') {
@@ -117,6 +138,6 @@ class Helper {
 			}
 		}
 		$i['deletedBy'] = $extraData[$originalName][$timestamp]['deletedBy'] ?? null;
-		return new FileInfo($absoluteDir . '/' . $i['name'], $storage, $internalPath . '/' . $i['name'], $i, $mount);
+		return new FileInfo($parentPath . '/' . $i['name'], $storage, $parentInternalPath . '/' . $i['name'], $i, $mount);
 	}
 }
