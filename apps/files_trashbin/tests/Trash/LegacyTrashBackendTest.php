@@ -14,6 +14,7 @@ use OCA\Files_Trashbin\Helper;
 use OCA\Files_Trashbin\Trash\ITrashItem;
 use OCA\Files_Trashbin\Trash\LegacyTrashBackend;
 use OCA\Files_Trashbin\Trashbin;
+use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Config\IUserConfig;
 use OCP\Constants;
 use OCP\Files\File;
@@ -134,6 +135,34 @@ class LegacyTrashBackendTest extends \Test\TestCase {
 		$this->assertSame($listed->getOriginalLocation(), $item->getOriginalLocation());
 		$this->assertSame($listed->getDeletedTime(), $item->getDeletedTime());
 		$this->assertSame($listed->getId(), $item->getId());
+	}
+
+	public function testGetTrashRootItemWithSameNameDeletedTwice(): void {
+		$time = time();
+		$timeFactory = $this->createMock(ITimeFactory::class);
+		$timeFactory->method('getTime')->willReturnCallback(function () use (&$time) {
+			return $time;
+		});
+		$this->overwriteService(ITimeFactory::class, $timeFactory);
+
+		$this->userFolder()->newFolder('a')->newFile('test.txt', 'a');
+		$this->userFolder()->newFolder('b')->newFile('test.txt', 'b');
+		$firstTime = $time;
+		$this->userFolder()->get('a/test.txt')->delete();
+		$time++;
+		$this->userFolder()->get('b/test.txt')->delete();
+
+		$first = $this->backend->getTrashRootItem($this->user, 'test.txt.d' . $firstTime);
+		$second = $this->backend->getTrashRootItem($this->user, 'test.txt.d' . $time);
+
+		$this->assertSame('a/test.txt', $first?->getOriginalLocation());
+		$this->assertSame($firstTime, $first->getDeletedTime());
+		$this->assertSame('b/test.txt', $second?->getOriginalLocation());
+		$this->assertSame($time, $second->getDeletedTime());
+		$this->assertSame(
+			['test.txt' => [(string)$firstTime => ['location' => 'a', 'deletedBy' => $this->user->getUID()]]],
+			Trashbin::getExtraData($this->user->getUID(), 'test.txt', $firstTime),
+		);
 	}
 
 	public function testGetTrashRootItemNotFound(): void {

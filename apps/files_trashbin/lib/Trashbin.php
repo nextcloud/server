@@ -118,13 +118,21 @@ class Trashbin implements IEventListener {
 	 * get original location and deleted by of files for user
 	 *
 	 * @param string $user
+	 * @param ?string $filename only return the entries of this original file name
+	 * @param ?int $timestamp only return the entries deleted at this time
 	 * @return array<string, array<string, array{location: string, deletedBy: string}>>
 	 */
-	public static function getExtraData($user) {
+	public static function getExtraData($user, ?string $filename = null, ?int $timestamp = null) {
 		$query = Server::get(IDBConnection::class)->getQueryBuilder();
 		$query->select('id', 'timestamp', 'location', 'deleted_by')
 			->from('files_trash')
 			->where($query->expr()->eq('user', $query->createNamedParameter($user)));
+		if ($filename !== null) {
+			$query->andWhere($query->expr()->eq('id', $query->createNamedParameter($filename)));
+		}
+		if ($timestamp !== null) {
+			$query->andWhere($query->expr()->eq('timestamp', $query->createNamedParameter((string)$timestamp)));
+		}
 		$result = $query->executeQuery();
 		$array = [];
 		foreach ($result->iterateAssociative() as $row) {
