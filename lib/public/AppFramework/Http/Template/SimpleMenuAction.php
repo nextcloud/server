@@ -31,12 +31,14 @@ class SimpleMenuAction implements IMenuAction {
 	/** @var string */
 	private $detail;
 
+	private ?string $iconSvgInline = null;
+
 	/**
 	 * SimpleMenuAction constructor.
 	 *
 	 * @param string $id
 	 * @param string $label
-	 * @param string $icon
+	 * @param string $icon Icon CSS class. Deprecated since 36.0.0: pass an empty string and use {@see self::setIconSvgInline()}
 	 * @param string $link
 	 * @param int $priority
 	 * @param string $detail
@@ -74,9 +76,32 @@ class SimpleMenuAction implements IMenuAction {
 	 *
 	 * @return string
 	 * @since 14.0.0
+	 * @deprecated 36.0.0 Icon classes are deprecated, use {@see self::getIconSvgInline()}
 	 */
 	public function getIcon(): string {
 		return $this->icon;
+	}
+
+	/**
+	 * Set the icon as inline SVG markup.
+	 *
+	 * The SVG is colored with `currentColor`, so it follows the text color of
+	 * the menu entry. It takes precedence over the icon CSS class.
+	 *
+	 * @since 36.0.0
+	 */
+	public function setIconSvgInline(string $iconSvgInline): static {
+		$this->iconSvgInline = $iconSvgInline;
+		return $this;
+	}
+
+	/**
+	 * The icon as inline SVG markup, if set.
+	 *
+	 * @since 36.0.0
+	 */
+	public function getIconSvgInline(): ?string {
+		return $this->iconSvgInline;
 	}
 
 	/**
@@ -111,8 +136,9 @@ class SimpleMenuAction implements IMenuAction {
 
 	/**
 	 * Return JSON data to let the frontend render the menu entry.
-	 * @return array{id: string, label: string, href: string, icon: string, details: string|null}
+	 * @return array{id: string, label: string, href: string, icon: string, iconSvg: string|null, details: string|null}
 	 * @since 31.0.0
+	 * @since 36.0.0 includes `iconSvg`
 	 */
 	public function getData(): array {
 		return [
@@ -120,6 +146,7 @@ class SimpleMenuAction implements IMenuAction {
 			'label' => $this->label,
 			'href' => $this->link,
 			'icon' => $this->icon,
+			'iconSvg' => $this->iconSvgInline,
 			'details' => $this->detail,
 		];
 	}

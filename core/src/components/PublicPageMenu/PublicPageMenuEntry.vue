@@ -13,6 +13,7 @@
 		@click="$emit('click')">
 		<template #icon>
 			<slot v-if="$slots.icon" name="icon" />
+			<NcIconSvgWrapper v-else-if="iconSvg" :svg="iconSvg" />
 			<div
 				v-else
 				role="presentation"
@@ -24,6 +25,7 @@
 
 <script setup lang="ts">
 import { onMounted } from 'vue'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 
 const props = defineProps<{
@@ -33,6 +35,7 @@ const props = defineProps<{
 	id: string
 	label: string
 	icon?: string
+	iconSvg?: string | null
 	href: string
 	details?: string
 }>()
