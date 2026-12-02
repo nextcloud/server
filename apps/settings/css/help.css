@@ -3,6 +3,45 @@
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+.help-navigation {
+	/* Ensure the maxcontrast color is set for the background */
+	--color-text-maxcontrast: var(--color-text-maxcontrast-background-blur, var(--color-main-text));
+	position: sticky;
+	z-index: 500;
+	display: flex;
+	flex-direction: column;
+	flex: 0 0 auto;
+	width: 300px;
+	height: 100%;
+	overflow-x: hidden;
+	overflow-y: auto;
+	background-color: var(--color-main-background-blur);
+	backdrop-filter: var(--filter-background-blur);
+	-webkit-backdrop-filter: var(--filter-background-blur);
+	user-select: none;
+}
+
+.help-app-content {
+	position: initial;
+	z-index: 1000;
+	flex-basis: 100vw;
+	height: 100%;
+	overflow: auto;
+	background-color: var(--color-main-background);
+}
+
+.help-app-content::-webkit-scrollbar-button {
+	height: var(--body-container-radius);
+}
+
+@media only screen and (width < 1024px) {
+	.help-navigation {
+		position: fixed;
+		height: var(--body-height);
+		transform: translateX(-300px);
+	}
+}
+
 .help-includes {
 	overflow: hidden !important;
 }

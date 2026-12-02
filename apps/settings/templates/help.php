@@ -6,7 +6,7 @@
 \OCP\Util::addStyle('settings', 'help');
 ?>
 <?php if ($_['knowledgebaseEmbedded'] === true) : ?>
-	<div id="app-navigation" role="navigation" tabindex="0">
+	<div class="help-navigation" role="navigation" tabindex="0">
 		<ul>
 			<li>
 				<a class="help-list__link icon-user <?php if ($_['mode'] === 'user') {
@@ -52,12 +52,12 @@
 		</ul>
 	</div>
 
-	<div id="app-content" class="help-includes">
+	<div class="help-app-content help-includes">
 		<iframe src="<?php print_unescaped($_['url']); ?>" class="help-iframe" tabindex="0">
 		</iframe>
 	</div>
 <?php else: ?>
-	<div id="app-content">
+	<div class="help-app-content">
 		<div class="help-wrapper">
 			<div class="help-content">
 				<h2 class="help-content__heading">
