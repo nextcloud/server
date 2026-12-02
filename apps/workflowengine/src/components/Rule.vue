@@ -29,7 +29,11 @@
 			</p>
 		</div>
 		<div :class="$style.flowIcon">
-			<NcIconSvgWrapper :path="mdiArrowRight" :size="24" inline />
+			<NcIconSvgWrapper
+				:path="mdiArrowRight"
+				:size="24"
+				directional
+				inline />
 		</div>
 		<div :class="$style.action">
 			<Operation :operation="operation">
