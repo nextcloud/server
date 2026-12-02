@@ -8,6 +8,9 @@
 
 namespace OCA\Files_Sharing\Command;
 
+use OCA\Files_Sharing\BackgroundJob\CleanupReSharesJob;
+use OCA\Files_Sharing\External\Storage;
+use OCP\BackgroundJob\IJobList;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Federation\ICloudIdManager;
 use OCP\IDBConnection;
@@ -25,6 +28,7 @@ class CleanupRemoteStorages extends Command {
 	public function __construct(
 		protected readonly IDBConnection $connection,
 		private readonly ICloudIdManager $cloudIdManager,
+		private readonly IJobList $jobList,
 	) {
 		parent::__construct();
 	}
@@ -61,6 +65,14 @@ class CleanupRemoteStorages extends Command {
 				unset($remoteStorages[$remoteShareId]);
 			} else {
 				$output->writeln("<comment>$remoteShareId for share $id has no matching storage, yet</comment>");
+			}
+		}
+
+		foreach ($remoteStorages as $id => $numericId) {
+			// The files of the storage are needed to find the shares that are left of its removed remote share
+			if ($this->jobList->has(CleanupReSharesJob::class, ['storage' => (int)$numericId])) {
+				$output->writeln("<comment>$id [$numericId] is kept until the shares of its removed remote share are deleted</comment>");
+				unset($remoteStorages[$id]);
 			}
 		}
 
@@ -169,8 +181,7 @@ class CleanupRemoteStorages extends Command {
 
 		while ($row = $result->fetchAssociative()) {
 			$cloudId = $this->cloudIdManager->getCloudId($row['owner'], $row['remote']);
-			$remote = $cloudId->getRemote();
-			$remoteShareIds[$row['id']] = 'shared::' . md5($row['refresh_token'] . '@' . $remote);
+			$remoteShareIds[$row['id']] = Storage::getIdForShare((string)$row['refresh_token'], $cloudId);
 		}
 		$result->closeCursor();
 
