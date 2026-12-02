@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Files_Trashbin\Tests;
 
+use OCA\Files_Trashbin\Db\TrashMetadataMapper;
 use OCA\Files_Trashbin\Trash\ITrashManager;
 use OCA\Files_Trashbin\Trash\TrashBackend;
 use OCA\Files_Trashbin\Trashbin;
@@ -21,10 +22,15 @@ use OCP\Server;
  * like the time factory or the command bus, need fresh instances.
  */
 trait RefreshTrashbinTrait {
+	protected Trashbin $trashbin;
+	protected TrashMetadataMapper $metadataMapper;
+
 	protected function refreshTrashbin(): void {
 		/** @psalm-suppress InternalMethod */
 		$container = \OC::$server->getAppContainerForService(Trashbin::class);
-		$this->overwriteService(Trashbin::class, $container->resolve(Trashbin::class));
+		$this->trashbin = $container->resolve(Trashbin::class);
+		$this->metadataMapper = $container->get(TrashMetadataMapper::class);
+		$this->overwriteService(Trashbin::class, $this->trashbin);
 		Server::get(ITrashManager::class)->registerBackend(IStorage::class, $container->resolve(TrashBackend::class));
 	}
 

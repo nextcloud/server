@@ -15,6 +15,8 @@ use OC\Files\Node\NonExistingFolder;
 use OC\Files\View;
 use OCA\FederatedFileSharing\FederatedShareProvider;
 use OCA\Files_Trashbin\Command\Expire;
+use OCA\Files_Trashbin\Db\TrashMetadata;
+use OCA\Files_Trashbin\Db\TrashMetadataMapper;
 use OCA\Files_Trashbin\Events\BeforeNodeRestoredEvent;
 use OCA\Files_Trashbin\Events\NodeRestoredEvent;
 use OCA\Files_Versions\Storage;
@@ -62,6 +64,7 @@ class Trashbin implements IEventListener {
 	public function __construct(
 		private readonly IRootFolder $rootFolder,
 		private readonly IDBConnection $connection,
+		private readonly TrashMetadataMapper $metadataMapper,
 		private readonly IUserSession $userSession,
 		private readonly IUserManager $userManager,
 		private readonly IUserConfig $userConfig,
@@ -95,64 +98,6 @@ class Trashbin implements IEventListener {
 		}
 	}
 
-	/**
-	 * get original location and deleted by of files for user
-	 *
-	 * @param string $user
-	 * @param ?string $filename only return the entries of this original file name
-	 * @param ?int $timestamp only return the entries deleted at this time
-	 * @return array<string, array<string, array{location: string, deletedBy: string}>>
-	 */
-	public function getExtraData($user, ?string $filename = null, ?int $timestamp = null) {
-		$query = $this->connection->getQueryBuilder();
-		$query->select('id', 'timestamp', 'location', 'deleted_by')
-			->from('files_trash')
-			->where($query->expr()->eq('user', $query->createNamedParameter($user)));
-		if ($filename !== null) {
-			$query->andWhere($query->expr()->eq('id', $query->createNamedParameter($filename)));
-		}
-		if ($timestamp !== null) {
-			$query->andWhere($query->expr()->eq('timestamp', $query->createNamedParameter((string)$timestamp)));
-		}
-		$result = $query->executeQuery();
-		$array = [];
-		foreach ($result->iterateAssociative() as $row) {
-			$array[$row['id']][$row['timestamp']] = [
-				'location' => (string)$row['location'],
-				'deletedBy' => (string)$row['deleted_by'],
-			];
-		}
-		$result->closeCursor();
-		return $array;
-	}
-
-	/**
-	 * get original location of file
-	 *
-	 * @param string $user
-	 * @param string $filename
-	 * @param string $timestamp
-	 * @return string|false original location
-	 */
-	public function getLocation($user, $filename, $timestamp) {
-		$query = $this->connection->getQueryBuilder();
-		$query->select('location')
-			->from('files_trash')
-			->where($query->expr()->eq('user', $query->createNamedParameter($user)))
-			->andWhere($query->expr()->eq('id', $query->createNamedParameter($filename)))
-			->andWhere($query->expr()->eq('timestamp', $query->createNamedParameter($timestamp)));
-
-		$result = $query->executeQuery();
-		$row = $result->fetchAssociative();
-		$result->closeCursor();
-
-		if (isset($row['location'])) {
-			return $row['location'];
-		} else {
-			return false;
-		}
-	}
-
 	private function setUpTrash(string $user): void {
 		$userRoot = $this->rootFolder->getUserFolder($user)->getParent();
 		foreach (['files_trashbin', 'files_trashbin/files', 'files_trashbin/versions', 'files_trashbin/keys'] as $path) {
@@ -180,18 +125,16 @@ class Trashbin implements IEventListener {
 			$this->copyNode($source, $userTrash, $trashFilename);
 		}
 
-		if ($userTrash->nodeExists($trashFilename)) {
-			$query = $this->connection->getQueryBuilder();
-			$query->insert('files_trash')
-				->setValue('id', $query->createNamedParameter($targetFilename))
-				->setValue('timestamp', $query->createNamedParameter($timestamp))
-				->setValue('location', $query->createNamedParameter($targetLocation))
-				->setValue('user', $query->createNamedParameter($user))
-				->setValue('deleted_by', $query->createNamedParameter($user));
-			$result = $query->executeStatement();
-			if (!$result) {
-				$this->logger->error('trash bin database couldn\'t be updated for the files owner', ['app' => 'files_trashbin']);
-			}
+		try {
+			$copy = $userTrash->get($trashFilename);
+		} catch (NotFoundException) {
+			return;
+		}
+
+		try {
+			$this->metadataMapper->insert(TrashMetadata::create($user, $targetFilename, $timestamp, $targetLocation, $user, $copy->getId()));
+		} catch (\Throwable $e) {
+			$this->logger->error('trash bin database couldn\'t be updated for the files owner', ['app' => 'files_trashbin', 'exception' => $e]);
 		}
 	}
 
@@ -260,16 +203,10 @@ class Trashbin implements IEventListener {
 		// there is still a possibility that the file has been deleted by a remote user
 		$deletedBy = $this->overwriteDeletedBy($user);
 
-		$query = $this->connection->getQueryBuilder();
-		$query->insert('files_trash')
-			->setValue('id', $query->createNamedParameter($filename))
-			->setValue('timestamp', $query->createNamedParameter($timestamp))
-			->setValue('location', $query->createNamedParameter($location))
-			->setValue('user', $query->createNamedParameter($owner))
-			->setValue('deleted_by', $query->createNamedParameter($deletedBy));
 		$inserted = false;
 		try {
-			$inserted = ($query->executeStatement() === 1);
+			$this->metadataMapper->insert(TrashMetadata::create($owner, $filename, $timestamp, $location, $deletedBy, $sourceNode->getId()));
+			$inserted = true;
 		} catch (\Throwable $e) {
 			$this->logger->error(
 				'trash bin database insert failed',
@@ -347,7 +284,7 @@ class Trashbin implements IEventListener {
 			);
 			// The metadata row belongs to the owner, even when another user initiated
 			// the deletion.
-			$this->deleteTrashRow($owner, $filename, $timestamp);
+			$this->metadataMapper->deleteByName($owner, $filename, $timestamp);
 			if ($trashStorage->file_exists($trashInternalPath)) {
 				if ($trashStorage->is_dir($trashInternalPath)) {
 					$trashStorage->rmdir($trashInternalPath);
@@ -485,13 +422,14 @@ class Trashbin implements IEventListener {
 		}
 
 		$targetParent = $userFolder;
+		$metadata = null;
 		if ($timestamp) {
-			$location = $this->getLocation($user, $filename, $timestamp);
-			if ($location === false) {
+			$metadata = $this->metadataMapper->findForItem($user, $sourceNode->getId(), $filename, (int)$timestamp);
+			if ($metadata === null) {
 				$this->logger->error('trash bin database inconsistent! ($user: ' . $user . ' $filename: ' . $filename . ', $timestamp: ' . $timestamp . ')', ['app' => 'files_trashbin']);
 			} else {
 				try {
-					$locationNode = $userFolder->get($location);
+					$locationNode = $userFolder->get($metadata->location);
 					// if location no longer exists, restore file in the root directory
 					if ($locationNode instanceof Folder && $locationNode->isCreatable()) {
 						$targetParent = $locationNode;
@@ -502,7 +440,7 @@ class Trashbin implements IEventListener {
 		}
 
 		// we need a  extension in case a file/dir with the same name already exists
-		$uniqueFilename = $this->getUniqueFilename($targetParent, $filename);
+		$uniqueFilename = $this->getUniqueFilename($targetParent, $metadata?->name ?? $filename);
 		$targetPath = Filesystem::normalizePath($userFolder->getRelativePath($targetParent->getPath()) . '/' . $uniqueFilename);
 
 		if (!$targetParent->isCreatable()) {
@@ -546,8 +484,8 @@ class Trashbin implements IEventListener {
 
 		$this->restoreVersions($user, $file, $filename, $targetNode, $timestamp ? (int)$timestamp : null);
 
-		if ($timestamp) {
-			$this->deleteTrashRow($user, $filename, $timestamp);
+		if ($metadata !== null) {
+			$this->metadataMapper->delete($metadata);
 		}
 
 		return true;
@@ -683,7 +621,6 @@ class Trashbin implements IEventListener {
 	 */
 	public function deleteAll(IUser $user): bool {
 		$rootFolder = $this->rootFolder;
-		$dbConnection = $this->connection;
 
 		$userRoot = $rootFolder->getUserFolder($user->getUID())->getParent();
 
@@ -707,10 +644,7 @@ class Trashbin implements IEventListener {
 		// actual file deletion
 		$trashRoot->delete();
 
-		$query = $dbConnection->getQueryBuilder();
-		$query->delete('files_trash')
-			->where($query->expr()->eq('user', $query->createNamedParameter($user->getUID())));
-		$query->executeStatement();
+		$this->metadataMapper->deleteForUser($user->getUID());
 
 		// Single-File Hooks
 		foreach ($trashNodes as $trashNode) {
@@ -760,11 +694,12 @@ class Trashbin implements IEventListener {
 			$node = $userRoot->get('/files_trashbin/files/' . $file);
 		} catch (NotFoundException $e) {
 			if ($timestamp) {
-				$this->deleteTrashRow($user, $filename, $timestamp);
+				$this->metadataMapper->deleteByName($user, $filename, $timestamp);
 			}
 			return $size;
 		}
 
+		$metadata = $timestamp ? $this->metadataMapper->findForItem($user, $node->getId(), $filename, $timestamp) : null;
 		$size += $node->getSize();
 
 		$event = new Events\BeforeNodeDeletedEvent($node);
@@ -775,20 +710,11 @@ class Trashbin implements IEventListener {
 		$event = new Events\NodeDeletedEvent($node->getPath());
 		$this->eventDispatcher->dispatchTyped($event);
 
-		if ($timestamp) {
-			$this->deleteTrashRow($user, $filename, $timestamp);
+		if ($metadata !== null) {
+			$this->metadataMapper->delete($metadata);
 		}
 
 		return $size;
-	}
-
-	private function deleteTrashRow(string $user, string $filename, int $timestamp): void {
-		$query = $this->connection->getQueryBuilder();
-		$query->delete('files_trash')
-			->where($query->expr()->eq('user', $query->createNamedParameter($user)))
-			->andWhere($query->expr()->eq('id', $query->createNamedParameter($filename)))
-			->andWhere($query->expr()->eq('timestamp', $query->createNamedParameter($timestamp)));
-		$query->executeStatement();
 	}
 
 	/**
@@ -839,10 +765,7 @@ class Trashbin implements IEventListener {
 	 * @return bool result of db delete operation
 	 */
 	public function deleteUser($uid) {
-		$query = $this->connection->getQueryBuilder();
-		$query->delete('files_trash')
-			->where($query->expr()->eq('user', $query->createNamedParameter($uid)));
-		return (bool)$query->executeStatement();
+		return $this->metadataMapper->deleteForUser($uid) > 0;
 	}
 
 	/**

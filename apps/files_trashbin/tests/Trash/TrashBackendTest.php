@@ -16,7 +16,6 @@ use OCA\Files_Trashbin\Helper;
 use OCA\Files_Trashbin\Tests\RefreshTrashbinTrait;
 use OCA\Files_Trashbin\Trash\ITrashItem;
 use OCA\Files_Trashbin\Trash\TrashBackend;
-use OCA\Files_Trashbin\Trashbin;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Config\IUserConfig;
 use OCP\Constants;
@@ -182,10 +181,9 @@ class TrashBackendTest extends \Test\TestCase {
 		$this->assertSame($firstTime, $first->getDeletedTime());
 		$this->assertSame('b/test.txt', $second?->getOriginalLocation());
 		$this->assertSame($time, $second->getDeletedTime());
-		$this->assertSame(
-			['test.txt' => [(string)$firstTime => ['location' => 'a', 'deletedBy' => $this->user->getUID()]]],
-			Server::get(Trashbin::class)->getExtraData($this->user->getUID(), 'test.txt', $firstTime),
-		);
+		$metadata = $this->metadataMapper->findForItem($this->user->getUID(), $first->getId(), 'test.txt', $firstTime);
+		$this->assertSame('a', $metadata?->location);
+		$this->assertSame($this->user->getUID(), $metadata->deletedBy);
 	}
 
 	public function testGetTrashRootItemNotFound(): void {
@@ -244,7 +242,7 @@ class TrashBackendTest extends \Test\TestCase {
 		$this->assertInstanceOf(File::class, $restored);
 		$this->assertSame('foo', $restored->getContent());
 		$this->assertSame([], $this->backend->listTrashRoot($this->user));
-		$this->assertSame([], Server::get(Trashbin::class)->getExtraData($this->user->getUID()));
+		$this->assertSame([], $this->metadataMapper->findAllForUser($this->user->getUID()));
 	}
 
 	public function testRestoreItemWithMissingOriginalFolder(): void {
@@ -435,7 +433,7 @@ class TrashBackendTest extends \Test\TestCase {
 		$this->backend->removeItem($item);
 
 		$this->assertSame([], $this->backend->listTrashRoot($this->user));
-		$this->assertSame([], Server::get(Trashbin::class)->getExtraData($this->user->getUID()));
+		$this->assertSame([], $this->metadataMapper->findAllForUser($this->user->getUID()));
 		$this->assertCount(0, $this->userFolder()->getParent()->get('files_trashbin/versions')->getDirectoryListing());
 	}
 
@@ -451,7 +449,72 @@ class TrashBackendTest extends \Test\TestCase {
 		$children = $this->backend->listTrashFolder($root);
 		$this->assertCount(1, $children);
 		$this->assertSame('other.txt', $children[0]->getName());
-		$this->assertCount(1, Server::get(Trashbin::class)->getExtraData($this->user->getUID()));
+		$this->assertCount(1, $this->metadataMapper->findAllForUser($this->user->getUID()));
+	}
+
+	public function testTrashItemMetadataReferencesTheFileId(): void {
+		$this->userFolder()->newFile('test.txt', 'foo');
+		[$item] = $this->deleteAndGetRootItem('test.txt');
+
+		$metadata = $this->metadataMapper->findAllForUser($this->user->getUID());
+		$this->assertCount(1, $metadata);
+		$this->assertSame($item->getId(), $metadata[0]->fileId);
+	}
+
+	public function testRemoveRootItemWithTruncatedTrashName(): void {
+		$name = str_repeat('a', 240) . '.txt';
+		$this->userFolder()->newFolder('folder')->newFile($name, 'foo');
+		[$item] = $this->deleteAndGetRootItem('folder/' . $name);
+		$this->assertSame('folder/' . $name, $item->getOriginalLocation());
+
+		$this->backend->removeItem($item);
+
+		$this->assertSame([], $this->backend->listTrashRoot($this->user));
+		$this->assertSame([], $this->metadataMapper->findAllForUser($this->user->getUID()));
+	}
+
+	public function testRestoreItemWithTruncatedTrashName(): void {
+		$name = str_repeat('a', 240) . '.txt';
+		$this->userFolder()->newFolder('folder')->newFile($name, 'foo');
+		[$item] = $this->deleteAndGetRootItem('folder/' . $name);
+
+		$this->backend->restoreItem($item);
+
+		$this->assertTrue($this->userFolder()->nodeExists('folder/' . $name));
+		$this->assertSame([], $this->metadataMapper->findAllForUser($this->user->getUID()));
+	}
+
+	private function dropFileIdFromMetadata(): void {
+		foreach ($this->metadataMapper->findAllForUser($this->user->getUID()) as $metadata) {
+			$metadata->fileId = null;
+			$this->metadataMapper->update($metadata);
+		}
+	}
+
+	public function testItemWithoutFileIdInMetadata(): void {
+		$this->userFolder()->newFolder('folder')->newFile('test.txt', 'foo');
+		$this->userFolder()->get('folder/test.txt')->delete();
+		$this->dropFileIdFromMetadata();
+
+		[$item] = $this->backend->listTrashRoot($this->user);
+		$this->assertSame('folder/test.txt', $item->getOriginalLocation());
+		$this->assertSame('folder/test.txt', $this->backend->getTrashRootItem($this->user, basename($item->getTrashPath()))?->getOriginalLocation());
+
+		$this->backend->removeItem($item);
+
+		$this->assertSame([], $this->metadataMapper->findAllForUser($this->user->getUID()));
+	}
+
+	public function testRestoreItemWithoutFileIdInMetadata(): void {
+		$this->userFolder()->newFolder('folder')->newFile('test.txt', 'foo');
+		$this->userFolder()->get('folder/test.txt')->delete();
+		$this->dropFileIdFromMetadata();
+		[$item] = $this->backend->listTrashRoot($this->user);
+
+		$this->backend->restoreItem($item);
+
+		$this->assertTrue($this->userFolder()->nodeExists('folder/test.txt'));
+		$this->assertSame([], $this->metadataMapper->findAllForUser($this->user->getUID()));
 	}
 
 	public function testGetTrashNodeById(): void {

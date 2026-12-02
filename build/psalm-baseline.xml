@@ -1856,9 +1856,6 @@
 				'trashPath' => Filesystem::normalizePath(self::getTrashFilename($filename, $timestamp))])]]></code>
       <code><![CDATA[Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_restore', ['filePath' => $targetPath, 'trashPath' => $sourcePath])]]></code>
     </DeprecatedMethod>
-    <InvalidArgument>
-      <code><![CDATA[$timestamp]]></code>
-    </InvalidArgument>
   </file>
   <file src="apps/files_versions/lib/BackgroundJob/ExpireVersions.php">
     <DeprecatedClass>

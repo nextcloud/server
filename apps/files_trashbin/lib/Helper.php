@@ -9,6 +9,8 @@
 namespace OCA\Files_Trashbin;
 
 use OC\Files\FileInfo;
+use OCA\Files_Trashbin\Db\TrashMetadata;
+use OCA\Files_Trashbin\Db\TrashMetadataMapper;
 use OCP\Constants;
 use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\Folder;
@@ -37,12 +39,30 @@ class Helper {
 			return [];
 		}
 
-		$extraData = Server::get(Trashbin::class)->getExtraData($user);
+		$isRoot = self::isRoot($dir);
+		$metadataByFileId = [];
+		$metadataByName = [];
+		if ($isRoot) {
+			foreach (Server::get(TrashMetadataMapper::class)->findAllForUser($user) as $metadata) {
+				if ($metadata->fileId !== null) {
+					$metadataByFileId[$metadata->fileId] = $metadata;
+				} else {
+					$metadataByName[$metadata->name][$metadata->getTimestamp()] = $metadata;
+				}
+			}
+		}
 
 		$result = [];
 		$storage = $folder->getStorage();
 		foreach ($storage->getCache()->getFolderContentsById($folder->getId()) as $entry) {
-			$result[] = self::buildFileInfo($entry, $dir, $extraData, $folder->getPath(), $storage, $folder->getInternalPath(), $folder->getMountPoint());
+			$metadata = null;
+			if ($isRoot) {
+				$timestamp = self::getDeletionTimestamp($entry->getName(), $dir);
+				$metadata = $metadataByFileId[$entry->getId()]
+					?? $metadataByName[self::getOriginalName($entry->getName(), $timestamp)][(int)$timestamp]
+					?? null;
+			}
+			$result[] = self::buildFileInfo($entry, $dir, $metadata, $folder->getPath(), $storage, $folder->getInternalPath(), $folder->getMountPoint());
 		}
 
 		if ($sortAttribute !== '') {
@@ -59,14 +79,17 @@ class Helper {
 			return null;
 		}
 
-		$timestamp = self::getDeletionTimestamp($node->getName(), $dir);
-		$extraData = Server::get(Trashbin::class)->getExtraData($user, self::getOriginalName($node->getName(), $timestamp), (int)$timestamp);
+		$metadata = null;
+		if (self::isRoot($dir)) {
+			$timestamp = self::getDeletionTimestamp($node->getName(), $dir);
+			$metadata = Server::get(TrashMetadataMapper::class)->findForItem($user, $node->getId(), self::getOriginalName($node->getName(), $timestamp), (int)$timestamp);
+		}
 
 		$parentInternalPath = dirname($node->getInternalPath());
 		return self::buildFileInfo(
 			$node->getData(),
 			$dir,
-			$extraData,
+			$metadata,
 			dirname($node->getPath()),
 			$node->getStorage(),
 			$parentInternalPath === '.' ? '' : $parentInternalPath,
@@ -107,25 +130,23 @@ class Helper {
 		return substr(pathinfo($rootName, PATHINFO_EXTENSION), 1);
 	}
 
+	private static function isRoot(string $dir): bool {
+		return $dir === '' || $dir === '/';
+	}
+
 	private static function getOriginalName(string $entryName, string $timestamp): string {
 		return substr($entryName, 0, -strlen($timestamp) - 2);
 	}
 
-	private static function buildFileInfo(ICacheEntry $entry, string $dir, array $extraData, string $parentPath, IStorage $storage, string $parentInternalPath, IMountPoint $mount): FileInfo {
+	private static function buildFileInfo(ICacheEntry $entry, string $dir, ?TrashMetadata $metadata, string $parentPath, IStorage $storage, string $parentInternalPath, IMountPoint $mount): FileInfo {
 		$entryName = $entry->getName();
 		$name = $entryName;
-		if ($dir === '' || $dir === '/') {
+		if (self::isRoot($dir)) {
 			$name = pathinfo($entryName, PATHINFO_FILENAME);
 		}
 		$timestamp = self::getDeletionTimestamp($entryName, $dir);
-		$originalPath = '';
-		$originalName = self::getOriginalName($entryName, $timestamp);
-		if (isset($extraData[$originalName][$timestamp]['location'])) {
-			$originalPath = $extraData[$originalName][$timestamp]['location'];
-			if (substr($originalPath, -1) === '/') {
-				$originalPath = substr($originalPath, 0, -1);
-			}
-		}
+		$originalPath = rtrim($metadata?->location ?? '', '/');
+		$originalName = $metadata?->name ?? self::getOriginalName($entryName, $timestamp);
 		$type = $entry->getMimeType() === ICacheEntry::DIRECTORY_MIMETYPE ? 'dir' : 'file';
 		$i = [
 			'name' => $name,
@@ -145,7 +166,7 @@ class Helper {
 				$i['extraData'] = $originalName;
 			}
 		}
-		$i['deletedBy'] = $extraData[$originalName][$timestamp]['deletedBy'] ?? null;
+		$i['deletedBy'] = $metadata?->deletedBy;
 		return new FileInfo($parentPath . '/' . $i['name'], $storage, $parentInternalPath . '/' . $i['name'], $i, $mount);
 	}
 }
