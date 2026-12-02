@@ -146,7 +146,7 @@ class ClientFlowLoginControllerTest extends TestCase {
 			->expects($this->atLeastOnce())
 			->method('get')
 			->with('oauth.state')
-			->willReturn('OauthStateToken');
+			->willReturn(['clientIdentifier' => 'OtherClientIdentifier', 'state' => 'OauthStateToken']);
 		$this->defaults
 			->expects($this->once())
 			->method('getName')
@@ -184,7 +184,7 @@ class ClientFlowLoginControllerTest extends TestCase {
 					'instanceName' => 'ExampleCloud',
 					'stateToken' => 'StateToken',
 					'serverHost' => 'https://example.com',
-					'oauthState' => 'OauthStateToken',
+					'oauthState' => null,
 					'direct' => false,
 					'providedRedirectUri' => '',
 					'appTokenUrl' => '',
@@ -225,7 +225,7 @@ class ClientFlowLoginControllerTest extends TestCase {
 			->expects($this->atLeastOnce())
 			->method('get')
 			->with('oauth.state')
-			->willReturn('OauthStateToken');
+			->willReturn(['clientIdentifier' => 'MyClientIdentifier', 'state' => 'OauthStateToken']);
 		$this->defaults
 			->expects($this->once())
 			->method('getName')
@@ -421,16 +421,17 @@ class ClientFlowLoginControllerTest extends TestCase {
 	 * @param string $redirectUrl
 	 *
 	 * @testWith
-	 * ["https://example.com/redirect.php", "https://example.com/redirect.php?state=MyOauthState&code=MyAccessCode"]
-	 * ["https://example.com/redirect.php?hello=world", "https://example.com/redirect.php?hello=world&state=MyOauthState&code=MyAccessCode"]
+	 * ["https://example.com/redirect.php", "https://example.com/redirect.php?state=MyOauthState&code=MyAccessCode", "MyClientIdentifier"]
+	 * ["https://example.com/redirect.php?hello=world", "https://example.com/redirect.php?hello=world&state=MyOauthState&code=MyAccessCode", "MyClientIdentifier"]
+	 * ["https://example.com/redirect.php", "https://example.com/redirect.php?state=&code=MyAccessCode", "OtherClientIdentifier"]
 	 *
 	 */
-	public function testGeneratePasswordWithPasswordForOauthClient($redirectUri, $redirectUrl): void {
+	public function testGeneratePasswordWithPasswordForOauthClient($redirectUri, $redirectUrl, string $stateClientIdentifier): void {
 		$this->session
 			->method('get')
 			->willReturnMap([
 				['client.flow.state.token', 'MyStateToken'],
-				['oauth.state', 'MyOauthState'],
+				['oauth.state', ['clientIdentifier' => $stateClientIdentifier, 'state' => 'MyOauthState']],
 			]);
 		$calls = [
 			'client.flow.state.token',
