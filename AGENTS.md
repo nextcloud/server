@@ -85,6 +85,7 @@ Assisted-by: ClaudeCode:claude-sonnet-5-5
 - In areas where unit testing is currently difficult, refactoring to enable testability is encouraged alongside the bug fix.
 - Every change to runtime behavior must be validated on a live Nextcloud instance before submission. An agent may help with that testing, but the human contributor tests the change themselves as well.
 - You can run tests with `NOCOVERAGE=0 ./autotest.sh <db> <path>` with db being either sqlite or pgsql
+- Never run PHPUnit tests, of the server or of apps, on an instance with data to keep. That includes local development instances, which hold the test data a developer relies on. After each test class, the tests delete every folder in the data directory, including the files of all users and the app data, and all shares, storages and file cache entries. Run them on a separate test instance instead: `autotest.sh` installs one with its own data directory (it replaces `config/config.php` while it runs), and [haze](https://codeberg.org/icewind/haze) runs the tests in a fresh instance with `haze test sqlite <path>`.
 
 ### Developer Certificate of Origin (DCO)
 
