@@ -847,7 +847,7 @@ class Trashbin implements IEventListener {
 		$softQuota = true;
 		$quota = $user->getQuota();
 		if ($quota === 'none') {
-			$quota = Filesystem::free_space('/');
+			$quota = Server::get(IRootFolder::class)->getUserFolder($user->getUID())->getFreeSpace();
 			$softQuota = false;
 			// inf or unknown free space
 			if ($quota < 0) {
