@@ -11,6 +11,7 @@ use OC\Files\SetupManager;
 use OCA\Files_Trashbin\Command\ExpireTrash;
 use OCA\Files_Trashbin\Expiration;
 use OCA\Files_Trashbin\Helper;
+use OCA\Files_Trashbin\Trashbin;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
@@ -155,6 +156,7 @@ class ExpireTrashTest extends TestCase {
 			Server::get(SetupManager::class),
 			Server::get(IRootFolder::class),
 			$this->logger,
+			Server::get(Trashbin::class),
 		);
 
 		return $this->invokePrivate($command, 'execute', [$input, $this->createMock(OutputInterface::class)]);

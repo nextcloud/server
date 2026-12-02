@@ -25,6 +25,7 @@ class TrashRoot implements ICollection {
 	public function __construct(
 		private readonly IUser $user,
 		private readonly ITrashManager $trashManager,
+		private readonly Trashbin $trashbin,
 	) {
 	}
 
@@ -34,7 +35,7 @@ class TrashRoot implements ICollection {
 			throw new Forbidden('Not allowed to delete items from the trash bin');
 		}
 
-		Trashbin::deleteAll($this->user);
+		$this->trashbin->deleteAll($this->user);
 		foreach ($this->trashManager->listTrashRoot($this->user) as $trashItem) {
 			$this->trashManager->removeItem($trashItem);
 		}

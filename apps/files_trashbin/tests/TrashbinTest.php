@@ -40,6 +40,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
  */
 #[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class TrashbinTest extends \Test\TestCase {
+	use \OCA\Files_Trashbin\Tests\RefreshTrashbinTrait;
+
 	public const TEST_TRASHBIN_USER1 = 'test-trashbin-user1';
 	public const TEST_TRASHBIN_USER2 = 'test-trashbin-user2';
 
@@ -110,6 +112,7 @@ class TrashbinTest extends \Test\TestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
+		$this->refreshTrashbin();
 
 		Server::get(IAppManager::class)->enableApp('files_trashbin');
 		$config = Server::get(IConfig::class);
@@ -148,6 +151,7 @@ class TrashbinTest extends \Test\TestCase {
 		$connection = Server::get(IDBConnection::class);
 		$connection->getQueryBuilder()->delete('files_trash')->executeStatement();
 
+		$this->restoreTrashbin();
 		parent::tearDown();
 	}
 
@@ -179,8 +183,7 @@ class TrashbinTest extends \Test\TestCase {
 		// every second file will get a date in the past so that it will get expired
 		$manipulatedList = $this->manipulateDeleteTime($filesInTrash, $this->trashRoot1, $expiredDate);
 
-		$testClass = new TrashbinForTesting();
-		[$sizeOfDeletedFiles, $count] = $testClass->dummyDeleteExpiredFiles($manipulatedList, $expireAt);
+		[$sizeOfDeletedFiles, $count] = Server::get(Trashbin::class)->deleteExpiredFiles($manipulatedList, self::TEST_TRASHBIN_USER1);
 
 		$this->assertSame(10, $sizeOfDeletedFiles);
 		$this->assertSame(2, $count);
@@ -339,8 +342,7 @@ class TrashbinTest extends \Test\TestCase {
 		$filesInTrash = Helper::getTrashFiles('/', self::TEST_TRASHBIN_USER1, 'mtime');
 		$this->assertSame(3, count($filesInTrash));
 
-		$testClass = new TrashbinForTesting();
-		$sizeOfDeletedFiles = $testClass->dummyDeleteFiles($filesInTrash, -8);
+		$sizeOfDeletedFiles = self::invokePrivate(Server::get(Trashbin::class), 'deleteFiles', [$filesInTrash, self::TEST_TRASHBIN_USER1, -8]);
 
 		// the two oldest files (file3.txt and file2.txt) should be deleted
 		$this->assertSame(10, $sizeOfDeletedFiles);
@@ -372,7 +374,7 @@ class TrashbinTest extends \Test\TestCase {
 		$trashedFile = $filesInTrash[0];
 
 		$this->assertTrue(
-			Trashbin::restore(
+			Server::get(Trashbin::class)->restore(
 				'file1.txt.d' . $trashedFile->getMtime(),
 				$trashedFile->getName(),
 				$trashedFile->getMtime()
@@ -406,7 +408,7 @@ class TrashbinTest extends \Test\TestCase {
 		$trashedFile = $filesInTrash[0];
 
 		$this->assertTrue(
-			Trashbin::restore(
+			Server::get(Trashbin::class)->restore(
 				'file1.txt.d' . $trashedFile->getMtime(),
 				$trashedFile->getName(),
 				$trashedFile->getMtime()
@@ -440,7 +442,7 @@ class TrashbinTest extends \Test\TestCase {
 		$trashedFolder = $filesInTrash[0];
 
 		$this->assertTrue(
-			Trashbin::restore(
+			Server::get(Trashbin::class)->restore(
 				'folder.d' . $trashedFolder->getMtime(),
 				$trashedFolder->getName(),
 				$trashedFolder->getMtime()
@@ -474,7 +476,7 @@ class TrashbinTest extends \Test\TestCase {
 		$trashedFile = $filesInTrash[0];
 
 		$this->assertTrue(
-			Trashbin::restore(
+			Server::get(Trashbin::class)->restore(
 				'folder.d' . $trashedFile->getMtime() . '/file1.txt',
 				'file1.txt',
 				$trashedFile->getMtime()
@@ -512,7 +514,7 @@ class TrashbinTest extends \Test\TestCase {
 		$folder->delete();
 
 		$this->assertTrue(
-			Trashbin::restore(
+			Server::get(Trashbin::class)->restore(
 				'file1.txt.d' . $trashedFile->getMtime(),
 				$trashedFile->getName(),
 				$trashedFile->getMtime()
@@ -550,7 +552,7 @@ class TrashbinTest extends \Test\TestCase {
 		$file->putContent('bar');
 
 		$this->assertTrue(
-			Trashbin::restore(
+			Server::get(Trashbin::class)->restore(
 				'file1.txt.d' . $trashedFile->getMtime(),
 				$trashedFile->getName(),
 				$trashedFile->getMtime()
@@ -593,7 +595,7 @@ class TrashbinTest extends \Test\TestCase {
 		$file->putContent('bar');
 
 		$this->assertTrue(
-			Trashbin::restore(
+			Server::get(Trashbin::class)->restore(
 				'file1.txt.d' . $trashedFile->getMtime(),
 				$trashedFile->getName(),
 				$trashedFile->getMtime()
@@ -614,7 +616,7 @@ class TrashbinTest extends \Test\TestCase {
 	 */
 	public function testRestoreUnexistingFile(): void {
 		$this->assertFalse(
-			Trashbin::restore(
+			Server::get(Trashbin::class)->restore(
 				'unexist.txt.d123456',
 				'unexist.txt',
 				'123456'
@@ -652,7 +654,7 @@ class TrashbinTest extends \Test\TestCase {
 			chmod($folderAbsPath, 0555);
 
 			$this->assertTrue(
-				Trashbin::restore(
+				Server::get(Trashbin::class)->restore(
 					'file1.txt.d' . $trashedFile->getMtime(),
 					$trashedFile->getName(),
 					$trashedFile->getMtime()
@@ -703,7 +705,7 @@ class TrashbinTest extends \Test\TestCase {
 		$this->assertCount(2, $filesInTrash);
 		$sizes = [];
 		foreach ($filesInTrash as $file) {
-			$sizes[$file['name']] = Trashbin::delete($file['name'], self::TEST_TRASHBIN_USER1, $file['mtime']);
+			$sizes[$file['name']] = Server::get(Trashbin::class)->delete($file['name'], self::TEST_TRASHBIN_USER1, $file['mtime']);
 		}
 
 		$this->assertEquals(['file.txt' => 1, 'folder' => 5], $sizes);
@@ -753,26 +755,5 @@ class TrashbinTest extends \Test\TestCase {
 		$this->assertTrue(mb_check_encoding($result, 'UTF-8'));
 		$this->assertEquals($expected, $result);
 		$this->assertTrue(strlen($result) <= 250);
-	}
-}
-
-// just a dummy class to make protected methods available for testing
-class TrashbinForTesting extends Trashbin {
-
-	/**
-	 * @param FileInfo[] $files
-	 * @param integer $limit
-	 */
-	public function dummyDeleteExpiredFiles($files) {
-		// dummy value for $retention_obligation because it is not needed here
-		return parent::deleteExpiredFiles($files, TrashbinTest::TEST_TRASHBIN_USER1);
-	}
-
-	/**
-	 * @param FileInfo[] $files
-	 * @param integer $availableSpace
-	 */
-	public function dummyDeleteFiles($files, $availableSpace) {
-		return parent::deleteFiles($files, TrashbinTest::TEST_TRASHBIN_USER1, $availableSpace);
 	}
 }

@@ -9,10 +9,14 @@ declare(strict_types=1);
 
 namespace OCA\Files_Trashbin\Tests\Trash;
 
+use OC\AppFramework\Http\Request;
+use OC\Files\Filesystem;
 use OC\Files\Node\HookConnector;
+use OC\Files\Storage\Temporary;
 use OCA\Files_Trashbin\Events\BeforeNodeRestoredEvent;
 use OCA\Files_Trashbin\Events\NodeRestoredEvent;
 use OCA\Files_Trashbin\Helper;
+use OCA\Files_Trashbin\Tests\RefreshTrashbinTrait;
 use OCA\Files_Trashbin\Trash\ITrashItem;
 use OCA\Files_Trashbin\Trash\TrashBackend;
 use OCA\Files_Trashbin\Trashbin;
@@ -23,11 +27,18 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\IConfig;
+use OCP\IRequest;
+use OCP\IRequestId;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Server;
+use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IManager as IShareManager;
+use OCP\Share\IProviderFactory;
 use OCP\Share\IShare;
+use OCP\Share\IShareProvider;
+use PHPUnit\Framework\MockObject\MockObject;
 
 /**
  * Covers the ITrashBackend contract of the default trash backend end to end,
@@ -35,6 +46,8 @@ use OCP\Share\IShare;
  */
 #[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class TrashBackendTest extends \Test\TestCase {
+	use RefreshTrashbinTrait;
+
 	private TrashBackend $backend;
 	private IRootFolder $rootFolder;
 	private IUser $user;
@@ -43,6 +56,7 @@ class TrashBackendTest extends \Test\TestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
+		$this->refreshTrashbin();
 
 		// files_versions reacts to node events, which are emitted from the legacy view hooks
 		\OC_Hook::clear();
@@ -61,6 +75,7 @@ class TrashBackendTest extends \Test\TestCase {
 			Server::get(IUserManager::class)->get($uid)?->delete();
 		}
 		\OC_Hook::clear();
+		$this->restoreTrashbin();
 		parent::tearDown();
 	}
 
@@ -161,6 +176,7 @@ class TrashBackendTest extends \Test\TestCase {
 			return $time;
 		});
 		$this->overwriteService(ITimeFactory::class, $timeFactory);
+		$this->refreshTrashbin();
 
 		$this->userFolder()->newFolder('a')->newFile('test.txt', 'a');
 		$this->userFolder()->newFolder('b')->newFile('test.txt', 'b');
@@ -178,7 +194,7 @@ class TrashBackendTest extends \Test\TestCase {
 		$this->assertSame($time, $second->getDeletedTime());
 		$this->assertSame(
 			['test.txt' => [(string)$firstTime => ['location' => 'a', 'deletedBy' => $this->user->getUID()]]],
-			Trashbin::getExtraData($this->user->getUID(), 'test.txt', $firstTime),
+			Server::get(Trashbin::class)->getExtraData($this->user->getUID(), 'test.txt', $firstTime),
 		);
 	}
 
@@ -238,7 +254,7 @@ class TrashBackendTest extends \Test\TestCase {
 		$this->assertInstanceOf(File::class, $restored);
 		$this->assertSame('foo', $restored->getContent());
 		$this->assertSame([], $this->backend->listTrashRoot($this->user));
-		$this->assertSame([], Trashbin::getExtraData($this->user->getUID()));
+		$this->assertSame([], Server::get(Trashbin::class)->getExtraData($this->user->getUID()));
 	}
 
 	public function testRestoreItemWithMissingOriginalFolder(): void {
@@ -289,6 +305,22 @@ class TrashBackendTest extends \Test\TestCase {
 		$this->assertCount(1, $versions);
 		$this->assertStringStartsWith('test.txt.v', $versions[0]->getName());
 		$this->assertCount(0, $this->userFolder()->getParent()->get('files_trashbin/versions')->getDirectoryListing());
+	}
+
+	public function testRestoreItemRestoresVersionsNextToTheRestoredPath(): void {
+		$storage = new Temporary([]);
+		$uid = $this->user->getUID();
+		foreach (['first', 'second'] as $mountPoint) {
+			Filesystem::mount($storage, [], '/' . $uid . '/files/' . $mountPoint);
+		}
+		$this->userFolder()->get('second')->newFile('test.txt', 'v1')->putContent('v2');
+		[$item] = $this->deleteAndGetRootItem('second/test.txt');
+
+		$this->backend->restoreItem($item);
+
+		$userRoot = $this->userFolder()->getParent();
+		$this->assertCount(1, $userRoot->get('files_versions/second')->getDirectoryListing());
+		$this->assertFalse($userRoot->nodeExists('files_versions/first'));
 	}
 
 	public function testRestoreFolderRestoresVersions(): void {
@@ -421,6 +453,62 @@ class TrashBackendTest extends \Test\TestCase {
 		$this->assertSame([], $this->backend->listTrashRoot($recipient));
 	}
 
+	public function testRemoveRootItemKeepsVersionsOfItemsWithSimilarNames(): void {
+		$timeFactory = $this->createMock(ITimeFactory::class);
+		$timeFactory->method('getTime')->willReturn(time());
+		$this->overwriteService(ITimeFactory::class, $timeFactory);
+		$this->refreshTrashbin();
+
+		foreach (['test.txt', 'TEST.txt', 'test.txt.vtxt'] as $name) {
+			$this->userFolder()->newFile($name, 'v1')->putContent('v2');
+			$this->userFolder()->get($name)->delete();
+		}
+		$trashVersions = $this->userFolder()->getParent()->get('files_trashbin/versions');
+		$this->assertCount(3, $trashVersions->getDirectoryListing());
+
+		$this->backend->removeItem($this->findByName($this->backend->listTrashRoot($this->user), 'test.txt'));
+
+		$this->assertCount(2, $trashVersions->getDirectoryListing());
+	}
+
+	/**
+	 * @return array{IRequest, IShareProvider&MockObject}
+	 */
+	private function mockFederatedShareRequest(): array {
+		$request = new Request(['server' => ['PHP_AUTH_USER' => 'share-token']], Server::get(IRequestId::class), Server::get(IConfig::class));
+		$this->overwriteService(IRequest::class, $request);
+		$provider = $this->createMock(IShareProvider::class);
+		$providerFactory = $this->createMock(IProviderFactory::class);
+		$providerFactory->method('getProviderForType')
+			->with(IShare::TYPE_REMOTE)
+			->willReturn($provider);
+		$this->overwriteService(IProviderFactory::class, $providerFactory);
+		$this->refreshTrashbin();
+		return [$request, $provider];
+	}
+
+	public function testMoveToTrashByFederatedShareRecipient(): void {
+		[, $provider] = $this->mockFederatedShareRequest();
+		$share = $this->createMock(IShare::class);
+		$share->method('getSharedWith')->willReturn('recipient@remote.example');
+		$provider->method('getShareByToken')->with('share-token')->willReturn($share);
+
+		$this->userFolder()->newFile('test.txt', 'foo')->delete();
+
+		$extraData = Server::get(Trashbin::class)->getExtraData($this->user->getUID());
+		$this->assertSame('recipient@remote.example', array_values($extraData['test.txt'])[0]['deletedBy']);
+	}
+
+	public function testMoveToTrashWithUnknownShareToken(): void {
+		[, $provider] = $this->mockFederatedShareRequest();
+		$provider->method('getShareByToken')->willThrowException(new ShareNotFound());
+
+		$this->userFolder()->newFile('test.txt', 'foo')->delete();
+
+		$extraData = Server::get(Trashbin::class)->getExtraData($this->user->getUID());
+		$this->assertSame($this->user->getUID(), array_values($extraData['test.txt'])[0]['deletedBy']);
+	}
+
 	public function testRemoveRootItem(): void {
 		$file = $this->userFolder()->newFile('test.txt', 'v1');
 		$file->putContent('v2');
@@ -429,7 +517,7 @@ class TrashBackendTest extends \Test\TestCase {
 		$this->backend->removeItem($item);
 
 		$this->assertSame([], $this->backend->listTrashRoot($this->user));
-		$this->assertSame([], Trashbin::getExtraData($this->user->getUID()));
+		$this->assertSame([], Server::get(Trashbin::class)->getExtraData($this->user->getUID()));
 		$this->assertCount(0, $this->userFolder()->getParent()->get('files_trashbin/versions')->getDirectoryListing());
 	}
 
@@ -445,7 +533,7 @@ class TrashBackendTest extends \Test\TestCase {
 		$children = $this->backend->listTrashFolder($root);
 		$this->assertCount(1, $children);
 		$this->assertSame('other.txt', $children[0]->getName());
-		$this->assertCount(1, Trashbin::getExtraData($this->user->getUID()));
+		$this->assertCount(1, Server::get(Trashbin::class)->getExtraData($this->user->getUID()));
 	}
 
 	public function testGetTrashNodeById(): void {

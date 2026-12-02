@@ -36,6 +36,7 @@ class EventListener implements IEventListener {
 		private readonly IEventDispatcher $eventDispatcher,
 		private readonly LoggerInterface $logger,
 		private readonly ITrashManager $trashManager,
+		private readonly Trashbin $trashbin,
 		private readonly ?string $userId = null,
 	) {
 	}
@@ -56,13 +57,13 @@ class EventListener implements IEventListener {
 
 			$user = $this->userManager->get($this->userId);
 			if ($user) {
-				Trashbin::resizeTrash($trashRoot, $user);
+				$this->trashbin->resizeTrash($trashRoot, $user);
 			}
 		}
 
 		// Clean up user specific settings if user gets deleted
 		if ($event instanceof BeforeUserDeletedEvent) {
-			Trashbin::deleteUser($event->getUser()->getUID());
+			$this->trashbin->deleteUser($event->getUser()->getUID());
 		}
 
 		if ($event instanceof BeforeFileSystemSetupEvent) {

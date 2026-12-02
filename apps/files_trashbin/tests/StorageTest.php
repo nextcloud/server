@@ -58,6 +58,7 @@ class TemporaryNoCross extends Temporary {
  */
 #[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class StorageTest extends \Test\TestCase {
+	use RefreshTrashbinTrait;
 	use MountProviderTrait;
 	use UserTrait;
 
@@ -87,6 +88,7 @@ class StorageTest extends \Test\TestCase {
 		$this->loginAsUser($this->user);
 
 		Storage::setupStorage();
+		$this->refreshTrashbin();
 
 		$this->rootView = new View('/');
 		$this->userView = new View('/' . $this->user . '/files/');
@@ -106,6 +108,7 @@ class StorageTest extends \Test\TestCase {
 			$user->delete();
 		}
 		\OC_Hook::clear();
+		$this->restoreTrashbin();
 		parent::tearDown();
 	}
 
@@ -168,7 +171,7 @@ class StorageTest extends \Test\TestCase {
 		$results = $this->rootView->getDirectoryContent($this->user . '/files_trashbin/files/');
 		$this->assertEmpty($results);
 
-		$trashData = Trashbin::getExtraData($this->user);
+		$trashData = Server::get(Trashbin::class)->getExtraData($this->user);
 		$this->assertEmpty($trashData);
 	}
 
@@ -199,7 +202,7 @@ class StorageTest extends \Test\TestCase {
 		$results = $this->rootView->getDirectoryContent($this->user . '/files_trashbin/files/');
 		$this->assertEmpty($results);
 
-		$trashData = Trashbin::getExtraData($this->user);
+		$trashData = Server::get(Trashbin::class)->getExtraData($this->user);
 		$this->assertEmpty($trashData);
 	}
 
@@ -357,7 +360,7 @@ class StorageTest extends \Test\TestCase {
 
 		$backend->removeItem($items[0]);
 
-		$this->assertArrayNotHasKey('test.txt', Trashbin::getExtraData($this->user));
+		$this->assertArrayNotHasKey('test.txt', Server::get(Trashbin::class)->getExtraData($this->user));
 	}
 
 	public function testPermanentlyDeleteFileRemovesItsVersions(): void {
@@ -369,7 +372,7 @@ class StorageTest extends \Test\TestCase {
 		$timestamp = (int)substr($trashed[0]->getName(), strlen('test.txt.d'));
 		$this->assertCount(1, $this->rootView->getDirectoryContent($this->user . '/files_trashbin/versions'));
 
-		Trashbin::delete('test.txt', $this->user, $timestamp);
+		Server::get(Trashbin::class)->delete('test.txt', $this->user, $timestamp);
 
 		$this->assertCount(0, $this->rootView->getDirectoryContent($this->user . '/files_trashbin/files/'));
 		$this->assertCount(0, $this->rootView->getDirectoryContent($this->user . '/files_trashbin/versions'));
@@ -755,6 +758,7 @@ class StorageTest extends \Test\TestCase {
 		$lockingProvider = Server::get(ILockingProvider::class);
 
 		$this->overwriteService(ITimeFactory::class, $timeFactory);
+		$this->refreshTrashbin();
 
 		$this->userView->unlink('test.txt');
 
