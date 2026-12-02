@@ -90,8 +90,27 @@ ResponseDefinitions.php             @provokateurin @nextcloud/server-backend
 
 # Integration team
 /apps/appstore                      @lukasdotcom @oleksandr-nc
-/apps/comments                      @lukasdotcom @marcelklehr
 /apps/webhook_listeners             @janepie @julien-nc
+
+# AI team
+/apps/comments                                          @edward-ly @marcelklehr
+/lib/private/TaskProcessing                             @julien-nc @kyteinsky @marcelklehr
+/lib/public/TaskProcessing                              @julien-nc @kyteinsky @marcelklehr
+/core/Controller/TaskProcessingApiController.php        @julien-nc @kyteinsky @marcelklehr
+/core/Command/TaskProcessing                            @julien-nc @kyteinsky @marcelklehr
+/tests/lib/TaskProcessing                               @julien-nc @kyteinsky @marcelklehr
+/lib/private/SpeechToText                               @julien-nc @kyteinsky @marcelklehr
+/lib/public/SpeechToText                                @julien-nc @kyteinsky @marcelklehr
+/tests/lib/TextProcessing                               @julien-nc @kyteinsky @marcelklehr
+/lib/private/TextProcessing                             @julien-nc @kyteinsky @marcelklehr
+/lib/public/TextProcessing                              @julien-nc @kyteinsky @marcelklehr
+/lib/private/TextToImage                                @julien-nc @kyteinsky @marcelklehr
+/lib/public/TextToImage                                 @julien-nc @kyteinsky @marcelklehr
+/lib/private/Translation                                @julien-nc @kyteinsky @marcelklehr
+/lib/public/Translation                                 @julien-nc @kyteinsky @marcelklehr
+/core/Controller/TextProcessingApiController.php        @julien-nc @kyteinsky @marcelklehr
+/core/Controller/TextToImageApiController.php           @julien-nc @kyteinsky @marcelklehr
+/core/Controller/TranslationApiController.php           @julien-nc @kyteinsky @marcelklehr
 
 # Groupware team
 /build/integration/dav_features/caldav.feature            @ChristophWurst @SebastianKrupinski @tcitworld
