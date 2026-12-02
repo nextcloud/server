@@ -5205,9 +5205,6 @@
     <PossiblyNullArgument>
       <code><![CDATA[$sanitizedDn]]></code>
     </PossiblyNullArgument>
-    <RiskyCast>
-      <code><![CDATA[str_replace('s', '', $lastKey)]]></code>
-    </RiskyCast>
   </file>
   <file src="apps/user_ldap/lib/Jobs/CleanUp.php">
     <DeprecatedMethod>

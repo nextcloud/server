@@ -108,9 +108,7 @@ class Helper {
 		if (count($prefixes) === 0) {
 			$prefix = 's01';
 		} else {
-			sort($prefixes);
-			$lastKey = end($prefixes);
-			$lastNumber = (int)str_replace('s', '', $lastKey);
+			$lastNumber = max(array_map(static fn (string $prefix): int => (int)str_replace('s', '', $prefix), $prefixes));
 			$prefix = 's' . str_pad((string)($lastNumber + 1), 2, '0', STR_PAD_LEFT);
 		}
 
