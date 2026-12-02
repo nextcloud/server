@@ -29,6 +29,7 @@ use OCP\Group\INestedGroupBackend;
 use OCP\IDBConnection;
 use OCP\IUserManager;
 use OCP\Server;
+use Override;
 
 /**
  * Class for group management in a SQL Database (e.g. MySQL, SQLite)
@@ -635,6 +636,7 @@ class Database extends ABackend implements
 			: $displayName;
 	}
 
+	#[Override]
 	public function addGroupToGroup(string $childGid, string $parentGid): bool {
 		$this->fixDI();
 
@@ -687,6 +689,7 @@ class Database extends ABackend implements
 		return true;
 	}
 
+	#[Override]
 	public function removeGroupFromGroup(string $childGid, string $parentGid): bool {
 		$this->fixDI();
 
@@ -699,6 +702,7 @@ class Database extends ABackend implements
 		return $affected > 0;
 	}
 
+	#[Override]
 	public function getChildGroups(string $parentGid): array {
 		$this->fixDI();
 
@@ -716,6 +720,7 @@ class Database extends ABackend implements
 		return $gids;
 	}
 
+	#[Override]
 	public function getChildGroupsBatch(array $parentGids): array {
 		if ($parentGids === []) {
 			return [];
@@ -741,6 +746,7 @@ class Database extends ABackend implements
 		return $result;
 	}
 
+	#[Override]
 	public function getParentGroups(string $childGid): array {
 		$this->fixDI();
 
@@ -758,6 +764,7 @@ class Database extends ABackend implements
 		return $gids;
 	}
 
+	#[Override]
 	public function getParentGroupsBatch(array $childGids): array {
 		if ($childGids === []) {
 			return [];
@@ -783,6 +790,7 @@ class Database extends ABackend implements
 		return $result;
 	}
 
+	#[Override]
 	public function groupInGroup(string $childGid, string $parentGid): bool {
 		$this->fixDI();
 

@@ -22,6 +22,9 @@ use OCP\IGroup;
  * @since 36.0.0
  */
 class SubGroupAddedEvent extends Event {
+	/**
+	 * @since 36.0.0
+	 */
 	public function __construct(
 		private IGroup $parent,
 		private IGroup $child,

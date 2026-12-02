@@ -34,6 +34,7 @@ use OCP\IUser;
 use OCP\IUserSession;
 use OCP\Security\Ip\IRemoteAddress;
 use OCP\Server;
+use Override;
 use Psr\Log\LoggerInterface;
 use function is_string;
 
@@ -399,6 +400,7 @@ class Manager extends PublicEmitter implements IGroupManager {
 	 *
 	 * @return list<string>
 	 */
+	#[Override]
 	public function getUserEffectiveGroupIds(IUser $user): array {
 		$direct = $this->getUserIdGroupIds($user->getUID());
 		return $this->expandAncestors($direct);
@@ -442,6 +444,7 @@ class Manager extends PublicEmitter implements IGroupManager {
 	 *
 	 * @return list<string>
 	 */
+	#[Override]
 	public function getDirectChildGroupIds(string $gid): array {
 		$backend = $this->getNestedGroupBackend();
 		if ($backend === null) {
@@ -455,6 +458,7 @@ class Manager extends PublicEmitter implements IGroupManager {
 	 *
 	 * @return list<string>
 	 */
+	#[Override]
 	public function getDirectParentGroupIds(string $gid): array {
 		$backend = $this->getNestedGroupBackend();
 		if ($backend === null) {
@@ -463,10 +467,12 @@ class Manager extends PublicEmitter implements IGroupManager {
 		return array_values($backend->getParentGroups($gid));
 	}
 
+	#[Override]
 	public function getGroupEffectiveDescendantIds(IGroup $group): array {
 		return $this->expandDescendants($group->getGID());
 	}
 
+	#[Override]
 	public function getGroupEffectiveAncestorIds(IGroup $group): array {
 		return $this->expandAncestors([$group->getGID()]);
 	}
@@ -599,6 +605,7 @@ class Manager extends PublicEmitter implements IGroupManager {
 	 * @throws CycleDetectedException if the edge would create a cycle
 	 * @throws NestedGroupsNotSupportedException if no nested-group backend is registered
 	 */
+	#[Override]
 	public function addSubGroup(IGroup $parent, IGroup $child): bool {
 		$backend = $this->getNestedGroupBackend();
 		if ($backend === null) {
@@ -646,6 +653,7 @@ class Manager extends PublicEmitter implements IGroupManager {
 	 *
 	 * @throws NestedGroupsNotSupportedException if no nested-group backend is registered
 	 */
+	#[Override]
 	public function removeSubGroup(IGroup $parent, IGroup $child): bool {
 		$backend = $this->getNestedGroupBackend();
 		if ($backend === null) {
