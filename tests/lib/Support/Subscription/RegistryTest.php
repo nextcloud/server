@@ -18,6 +18,7 @@ use OCP\Support\Subscription\ISubscription;
 use OCP\Support\Subscription\ISupportedApps;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Container\ContainerInterface;
+use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
 class RegistryTest extends TestCase {
@@ -177,5 +178,28 @@ class RegistryTest extends TestCase {
 		}
 
 		$this->assertSame($expectedResult, $this->registry->delegateIsHardUserLimitReached($this->notificationManager));
+	}
+
+	public function testNegativeUserCountLogsActualCount(): void {
+		$this->getAutoMock(IConfig::class)->expects($this->once())
+			->method('getSystemValueBool')
+			->with('one-click-instance')
+			->willReturn(true);
+		$this->getAutoMock(IConfig::class)->expects($this->once())
+			->method('getSystemValueInt')
+			->with('one-click-instance.user-limit')
+			->willReturn(35);
+		$this->getAutoMock(IConfig::class)->expects($this->once())
+			->method('getUsersForUserValue')
+			->with('core', 'enabled', 'false')
+			->willReturn(array_fill(0, 55, ''));
+		$this->getAutoMock(IUserManager::class)->expects($this->once())
+			->method('countUsersTotal')
+			->willReturn(45);
+		$this->getAutoMock(LoggerInterface::class)->expects($this->once())
+			->method('warning')
+			->with('Total user count was negative (users: -10, disabled: 55)', ['app' => 'lib']);
+
+		$this->assertFalse($this->registry->delegateIsHardUserLimitReached($this->notificationManager));
 	}
 }
