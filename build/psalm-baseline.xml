@@ -60,6 +60,16 @@
       <code><![CDATA[stream_get_contents($card)]]></code>
     </FalsableReturnStatement>
   </file>
+  <file src="apps/dashboard/lib/Controller/DashboardApiController.php">
+    <DeprecatedMethod>
+      <code><![CDATA[getIconClass]]></code>
+    </DeprecatedMethod>
+  </file>
+  <file src="apps/dashboard/lib/Controller/DashboardController.php">
+    <DeprecatedMethod>
+      <code><![CDATA[getIconClass]]></code>
+    </DeprecatedMethod>
+  </file>
   <file src="apps/dav/appinfo/v1/publicwebdav.php">
     <InternalMethod>
       <code><![CDATA[Filesystem::logWarningWhenAddingStorageWrapper($previousLog)]]></code>

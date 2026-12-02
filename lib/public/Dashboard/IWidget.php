@@ -48,6 +48,7 @@ interface IWidget {
 	 *
 	 * @return string css class that displays an icon next to the widget title
 	 * @since 20.0.0
+	 * @deprecated 36.0.0 Icon classes are deprecated. Implement {@see IIconWidget::getIconUrl()} and return an empty string here
 	 */
 	public function getIconClass(): string;
 

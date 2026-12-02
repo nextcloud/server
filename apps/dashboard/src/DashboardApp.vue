@@ -34,7 +34,8 @@
 				<template v-else>
 					<div class="panel--header">
 						<h2>
-							<span :class="panels[panelId].iconClass" aria-hidden="true" />
+							<img v-if="panels[panelId].iconUrl" :src="panels[panelId].iconUrl" alt="">
+							<span v-else :class="panels[panelId].iconClass" aria-hidden="true" />
 							{{ panels[panelId].title }}
 						</h2>
 					</div>
