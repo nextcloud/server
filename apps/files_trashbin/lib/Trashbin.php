@@ -533,51 +533,48 @@ class Trashbin implements IEventListener {
 		if (!$user) {
 			throw new \Exception('Tried to restore a file while not logged in');
 		}
-		$view = new View('/' . $user);
+		$rootFolder = Server::get(IRootFolder::class);
+		$userFolder = $rootFolder->getUserFolder($user);
 
-		$location = '';
+		$sourcePath = Filesystem::normalizePath($file);
+		try {
+			$sourceNode = $userFolder->getParent()->get('files_trashbin/files' . $sourcePath);
+		} catch (NotFoundException) {
+			return false;
+		}
+
+		$targetParent = $userFolder;
 		if ($timestamp) {
 			$location = self::getLocation($user, $filename, $timestamp);
 			if ($location === false) {
 				Server::get(LoggerInterface::class)->error('trash bin database inconsistent! ($user: ' . $user . ' $filename: ' . $filename . ', $timestamp: ' . $timestamp . ')', ['app' => 'files_trashbin']);
 			} else {
-				// if location no longer exists, restore file in the root directory
-				if ($location !== '/'
-					&& (!$view->is_dir('files/' . $location)
-						|| !$view->isCreatable('files/' . $location))
-				) {
-					$location = '';
+				try {
+					$locationNode = $userFolder->get($location);
+					// if location no longer exists, restore file in the root directory
+					if ($locationNode instanceof Folder && $locationNode->isCreatable()) {
+						$targetParent = $locationNode;
+					}
+				} catch (NotFoundException) {
 				}
 			}
 		}
 
 		// we need a  extension in case a file/dir with the same name already exists
-		$uniqueFilename = self::getUniqueFilename($location, $filename, $view);
+		$uniqueFilename = self::getUniqueFilename($targetParent, $filename);
+		$targetPath = Filesystem::normalizePath($userFolder->getRelativePath($targetParent->getPath()) . '/' . $uniqueFilename);
 
-		$source = Filesystem::normalizePath('files_trashbin/files/' . $file);
-		$target = Filesystem::normalizePath('files/' . $location . '/' . $uniqueFilename);
-		if (!$view->file_exists($source)) {
-			return false;
-		}
-		$mtime = $view->filemtime($source);
-
-		// restore file
-		if (!$view->isCreatable(dirname($target))) {
+		if (!$targetParent->isCreatable()) {
 			throw new NotPermittedException("Can't restore trash item because the target folder is not writable");
 		}
-
-		$sourcePath = Filesystem::normalizePath($file);
-		$targetPath = Filesystem::normalizePath('/' . $location . '/' . $uniqueFilename);
-
-		$sourceNode = self::getNodeForPath($user, $sourcePath);
-		$targetNode = self::getNodeForPath($user, $targetPath, 'files');
-
-		$targetParent = $targetNode->getParent();
 
 		$free = $targetParent->getFreeSpace();
 		if ($free >= 0 && $free < $sourceNode->getSize(false)) {
 			throw new NotEnoughSpaceException('Not enough free space in ' . $targetParent->getPath() . ' to restore ' . $sourceNode->getPath());
 		}
+
+		$mtime = $sourceNode->getMTime();
+		$targetNode = self::getNonExistingNode($sourceNode, $targetParent->getPath() . '/' . $uniqueFilename);
 
 		$run = true;
 		$event = new BeforeNodeRestoredEvent($sourceNode, $targetNode, $run);
@@ -592,51 +589,72 @@ class Trashbin implements IEventListener {
 			return false;
 		}
 
-		$restoreResult = $view->rename($source, $target);
-
-		// handle the restore result
-		if ($restoreResult) {
-			$fakeRoot = $view->getRoot();
-			$view->chroot('/' . $user . '/files');
-			$view->touch('/' . $location . '/' . $uniqueFilename, $mtime);
-			$view->chroot($fakeRoot);
-			Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_restore', ['filePath' => $targetPath, 'trashPath' => $sourcePath]);
-
-			$sourceNode = self::getNodeForPath($user, $sourcePath);
-			$targetNode = self::getNodeForPath($user, $targetPath, 'files');
-			$event = new NodeRestoredEvent($sourceNode, $targetNode);
-			$dispatcher = Server::get(IEventDispatcher::class);
-			$dispatcher->dispatchTyped($event);
-
-			self::restoreVersions($view, $file, $filename, $uniqueFilename, $location, $timestamp);
-
-			if ($timestamp) {
-				self::deleteTrashRow($user, $filename, $timestamp);
-			}
-
-			return true;
+		if (!self::moveNode($sourceNode, $targetParent, $uniqueFilename)) {
+			return false;
 		}
 
-		return false;
+		$targetNode = $targetParent->get($uniqueFilename);
+		if ($targetNode->isUpdateable()) {
+			$targetNode->touch($mtime);
+		} else {
+			$targetNode->getStorage()->getCache()->update($targetNode->getId(), ['mtime' => $mtime]);
+		}
+		Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_restore', ['filePath' => $targetPath, 'trashPath' => $sourcePath]);
+
+		$event = new NodeRestoredEvent(self::getNonExistingNode($sourceNode, $sourceNode->getPath()), $targetNode);
+		$dispatcher->dispatchTyped($event);
+
+		self::restoreVersions($file, $filename, $targetPath, $timestamp);
+
+		if ($timestamp) {
+			self::deleteTrashRow($user, $filename, $timestamp);
+		}
+
+		return true;
+	}
+
+	/**
+	 * Move a node on the storage level, without emitting rename hooks.
+	 */
+	private static function moveNode(Node $source, Folder $targetParent, string $targetName): bool {
+		$lockingProvider = Server::get(ILockingProvider::class);
+		/** @var ILockingStorage&IStorage $sourceStorage */
+		$sourceStorage = $source->getStorage();
+		$sourceInternalPath = $source->getInternalPath();
+		/** @var ILockingStorage&IStorage $targetStorage */
+		$targetStorage = $targetParent->getStorage();
+		$targetInternalPath = ltrim($targetParent->getInternalPath() . '/' . $targetName, '/');
+
+		$sourceStorage->acquireLock($sourceInternalPath, ILockingProvider::LOCK_EXCLUSIVE, $lockingProvider);
+		try {
+			$targetStorage->acquireLock($targetInternalPath, ILockingProvider::LOCK_EXCLUSIVE, $lockingProvider);
+			try {
+				if (!$targetStorage->moveFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath)) {
+					return false;
+				}
+				$targetStorage->getUpdater()->renameFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
+				return true;
+			} finally {
+				$targetStorage->releaseLock($targetInternalPath, ILockingProvider::LOCK_EXCLUSIVE, $lockingProvider);
+			}
+		} finally {
+			$sourceStorage->releaseLock($sourceInternalPath, ILockingProvider::LOCK_EXCLUSIVE, $lockingProvider);
+		}
 	}
 
 	/**
 	 * restore versions from trash bin
 	 *
-	 * @param View $view file view
 	 * @param string $file complete path to file
 	 * @param string $filename name of file once it was deleted
-	 * @param string $uniqueFilename new file name to restore the file without overwriting existing files
-	 * @param string $location location if file
+	 * @param string $target path of the restored file relative to the user folder
 	 * @param int $timestamp deletion time
 	 * @return bool|null
 	 */
-	private static function restoreVersions(View $view, $file, $filename, $uniqueFilename, $location, $timestamp) {
+	private static function restoreVersions($file, $filename, $target, $timestamp) {
 		if (Server::get(IAppManager::class)->isEnabledForUser('files_versions')) {
 			$user = self::getUser();
 			$rootView = new View('/');
-
-			$target = Filesystem::normalizePath('/' . $location . '/' . $uniqueFilename);
 
 			[$owner, $ownerPath] = self::getUidAndFilename($target);
 
@@ -651,7 +669,7 @@ class Trashbin implements IEventListener {
 				$versionedFile = $file;
 			}
 
-			if ($view->is_dir('/files_trashbin/versions/' . $file)) {
+			if ($rootView->is_dir($user . '/files_trashbin/versions/' . $file)) {
 				$rootView->rename(Filesystem::normalizePath($user . '/files_trashbin/versions/' . $file), Filesystem::normalizePath($owner . '/files_versions/' . $ownerPath));
 			} elseif ($versions = self::getVersionsFromTrash($versionedFile, $timestamp, $user)) {
 				foreach ($versions as $v) {
@@ -1115,27 +1133,24 @@ class Trashbin implements IEventListener {
 	/**
 	 * find unique extension for restored file if a file with the same name already exists
 	 *
-	 * @param string $location where the file should be restored
+	 * @param Folder $folder folder the file is restored into
 	 * @param string $filename name of the file
-	 * @param View $view filesystem view relative to users root directory
 	 * @return string with unique extension
 	 */
-	private static function getUniqueFilename($location, $filename, View $view) {
+	private static function getUniqueFilename(Folder $folder, string $filename): string {
 		$ext = pathinfo($filename, PATHINFO_EXTENSION);
 		$name = pathinfo($filename, PATHINFO_FILENAME);
 		$l = Util::getL10N('files_trashbin');
-
-		$location = '/' . trim($location, '/');
 
 		// if extension is not empty we set a dot in front of it
 		if ($ext !== '') {
 			$ext = '.' . $ext;
 		}
 
-		if ($view->file_exists('files' . $location . '/' . $filename)) {
+		if ($folder->nodeExists($filename)) {
 			$i = 2;
 			$uniqueName = $name . ' (' . $l->t('restored') . ')' . $ext;
-			while ($view->file_exists('files' . $location . '/' . $uniqueName)) {
+			while ($folder->nodeExists($uniqueName)) {
 				$uniqueName = $name . ' (' . $l->t('restored') . ' ' . $i . ')' . $ext;
 				$i++;
 			}
@@ -1166,26 +1181,13 @@ class Trashbin implements IEventListener {
 		return $trashFilename;
 	}
 
-	private static function getNodeForPath(string $user, string $path, string $baseDir = 'files_trashbin/files'): Node {
+	private static function getNonExistingNode(Node $node, string $path): Node {
 		$rootFolder = Server::get(IRootFolder::class);
-		$path = ltrim($path, '/');
-
-		$userFolder = $rootFolder->getUserFolder($user);
-		/** @var Folder $trashFolder */
-		$trashFolder = $userFolder->getParent()->get($baseDir);
-		try {
-			return $trashFolder->get($path);
-		} catch (NotFoundException $ex) {
-		}
-
 		$view = Server::get(View::class);
-		$fullPath = '/' . $user . '/' . $baseDir . '/' . $path;
-
-		if (Filesystem::is_dir($path)) {
-			return new NonExistingFolder($rootFolder, $view, $fullPath);
-		} else {
-			return new NonExistingFile($rootFolder, $view, $fullPath);
+		if ($node instanceof Folder) {
+			return new NonExistingFolder($rootFolder, $view, $path);
 		}
+		return new NonExistingFile($rootFolder, $view, $path);
 	}
 
 	/**

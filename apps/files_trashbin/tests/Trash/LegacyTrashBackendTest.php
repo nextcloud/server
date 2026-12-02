@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace OCA\Files_Trashbin\Tests\Trash;
 
 use OC\Files\Node\HookConnector;
+use OCA\Files_Trashbin\Events\BeforeNodeRestoredEvent;
+use OCA\Files_Trashbin\Events\NodeRestoredEvent;
 use OCA\Files_Trashbin\Helper;
 use OCA\Files_Trashbin\Trash\ITrashItem;
 use OCA\Files_Trashbin\Trash\LegacyTrashBackend;
@@ -17,6 +19,7 @@ use OCA\Files_Trashbin\Trashbin;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Config\IUserConfig;
 use OCP\Constants;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
@@ -81,6 +84,20 @@ class LegacyTrashBackendTest extends \Test\TestCase {
 		$items = $this->backend->listTrashRoot($this->user);
 		$this->assertCount(1, $items);
 		return [$items[0], $before];
+	}
+
+	private function shareFolderWithNewUser(string $path, int $permissions = Constants::PERMISSION_ALL): IUser {
+		$recipient = $this->createUser($this->getUniqueId('trash_recipient_'));
+		$shareManager = Server::get(IShareManager::class);
+		$share = $shareManager->newShare();
+		$share->setNode($this->userFolder()->get($path))
+			->setShareType(IShare::TYPE_USER)
+			->setSharedBy($this->user->getUID())
+			->setSharedWith($recipient->getUID())
+			->setPermissions($permissions);
+		$share = $shareManager->createShare($share);
+		$shareManager->acceptShare($share, $recipient->getUID());
+		return $recipient;
 	}
 
 	private function findByName(array $items, string $name): ITrashItem {
@@ -274,6 +291,91 @@ class LegacyTrashBackendTest extends \Test\TestCase {
 		$this->assertCount(0, $this->userFolder()->getParent()->get('files_trashbin/versions')->getDirectoryListing());
 	}
 
+	public function testRestoreItemKeepsModificationTime(): void {
+		$this->userFolder()->newFile('test.txt', 'foo')->touch(1000000);
+		[$item] = $this->deleteAndGetRootItem('test.txt');
+
+		$this->backend->restoreItem($item);
+
+		$this->assertSame(1000000, $this->userFolder()->get('test.txt')->getMTime());
+	}
+
+	public function testRestoreItemDispatchesRestoredEvents(): void {
+		$this->userFolder()->newFolder('folder')->newFile('test.txt', 'foo');
+		[$item] = $this->deleteAndGetRootItem('folder/test.txt');
+		$uid = $this->user->getUID();
+
+		$events = [];
+		$dispatcher = Server::get(IEventDispatcher::class);
+		$listener = function (BeforeNodeRestoredEvent|NodeRestoredEvent $event) use (&$events): void {
+			$events[] = [$event::class, $event->getSource()->getPath(), $event->getTarget()->getPath(), $this->userFolder()->nodeExists('folder/test.txt')];
+		};
+		$dispatcher->addListener(BeforeNodeRestoredEvent::class, $listener);
+		$dispatcher->addListener(NodeRestoredEvent::class, $listener);
+		try {
+			$this->backend->restoreItem($item);
+		} finally {
+			$dispatcher->removeListener(BeforeNodeRestoredEvent::class, $listener);
+			$dispatcher->removeListener(NodeRestoredEvent::class, $listener);
+		}
+
+		$trashPath = '/' . $uid . '/files_trashbin/files' . $item->getTrashPath();
+		$this->assertSame([
+			[BeforeNodeRestoredEvent::class, $trashPath, '/' . $uid . '/files/folder/test.txt', false],
+			[NodeRestoredEvent::class, $trashPath, '/' . $uid . '/files/folder/test.txt', true],
+		], $events);
+	}
+
+	public function testRestoreItemAbortedByListener(): void {
+		$this->userFolder()->newFile('test.txt', 'foo');
+		[$item] = $this->deleteAndGetRootItem('test.txt');
+
+		$dispatcher = Server::get(IEventDispatcher::class);
+		$listener = fn (BeforeNodeRestoredEvent $event) => $event->abortOperation();
+		$dispatcher->addListener(BeforeNodeRestoredEvent::class, $listener);
+		try {
+			$this->backend->restoreItem($item);
+		} finally {
+			$dispatcher->removeListener(BeforeNodeRestoredEvent::class, $listener);
+		}
+
+		$this->assertFalse($this->userFolder()->nodeExists('test.txt'));
+		$this->assertCount(1, $this->backend->listTrashRoot($this->user));
+	}
+
+	public function testRestoreItemIntoSharedFolder(): void {
+		$this->userFolder()->newFolder('share')->newFile('test.txt', 'foo');
+		$recipient = $this->shareFolderWithNewUser('share');
+
+		$this->loginAsUser($recipient->getUID());
+		$this->userFolder($recipient)->get('share/test.txt')->delete();
+		$items = $this->backend->listTrashRoot($recipient);
+		$this->assertCount(1, $items);
+
+		$this->backend->restoreItem($items[0]);
+
+		$this->assertSame('foo', $this->userFolder($recipient)->get('share/test.txt')->getContent());
+		$this->assertSame('foo', $this->userFolder()->get('share/test.txt')->getContent());
+		$this->assertSame([], $this->backend->listTrashRoot($recipient));
+	}
+
+	public function testRestoreItemIntoSharedFolderWithoutUpdatePermission(): void {
+		$this->userFolder()->newFolder('share')->newFile('test.txt', 'foo')->touch(1000000);
+		$recipient = $this->shareFolderWithNewUser('share', Constants::PERMISSION_READ | Constants::PERMISSION_CREATE | Constants::PERMISSION_DELETE);
+
+		$this->loginAsUser($recipient->getUID());
+		$this->userFolder($recipient)->get('share/test.txt')->delete();
+		$items = $this->backend->listTrashRoot($recipient);
+		$this->assertCount(1, $items);
+
+		$this->backend->restoreItem($items[0]);
+
+		$restored = $this->userFolder($recipient)->get('share/test.txt');
+		$this->assertSame('foo', $restored->getContent());
+		$this->assertSame(1000000, $restored->getMTime());
+		$this->assertSame([], $this->backend->listTrashRoot($recipient));
+	}
+
 	public function testRemoveRootItem(): void {
 		$file = $this->userFolder()->newFile('test.txt', 'v1');
 		$file->putContent('v2');
@@ -324,17 +426,7 @@ class LegacyTrashBackendTest extends \Test\TestCase {
 
 	public function testDeleteByShareRecipientLandsInBothTrashbins(): void {
 		$this->userFolder()->newFolder('share')->newFile('test.txt', 'foo');
-
-		$recipient = $this->createUser($this->getUniqueId('trash_recipient_'));
-		$shareManager = Server::get(IShareManager::class);
-		$share = $shareManager->newShare();
-		$share->setNode($this->userFolder()->get('share'))
-			->setShareType(IShare::TYPE_USER)
-			->setSharedBy($this->user->getUID())
-			->setSharedWith($recipient->getUID())
-			->setPermissions(Constants::PERMISSION_ALL);
-		$share = $shareManager->createShare($share);
-		$shareManager->acceptShare($share, $recipient->getUID());
+		$recipient = $this->shareFolderWithNewUser('share');
 
 		$this->loginAsUser($recipient->getUID());
 		$this->userFolder($recipient)->get('share/test.txt')->delete();
