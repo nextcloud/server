@@ -52,10 +52,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Comma separated suites share one job and run one after another on a fresh instance each
         test-suite:
-          - 'capabilities_features'
-          - 'collaboration_features'
-          - 'comments_features'
+          - 'capabilities_features,collaboration_features,comments_features,file_conversions,files_reminders,filesdrop_features,routing_features,setup_features,theming_features,guests_features'
           - '--tags ~@requires-s3 dav_features'
           - 'encryption_features'
           - 'features'
@@ -72,7 +71,6 @@ jobs:
           - 'setup_features'
           - 'sharees_features'
           - 'sharing_features'
-          - 'theming_features'
           - 'videoverification_features'
 
         php-versions: ['8.4']
@@ -143,26 +141,48 @@ jobs:
         working-directory: apps/spreed
         run: composer i --no-dev
 
-      - name: Set up Nextcloud
-        run: |
-          mkdir data
-          ./occ maintenance:install --verbose ${{ contains(matrix.test-suite,'ldap') && '--data-dir=/dev/shm/nc_int' || '' }} --database=sqlite --database-name=nextcloud --database-user=root --database-pass=rootpassword --admin-user admin --admin-pass admin
-          NC_debug=true ./occ testing:prepare-ci
-
-      - name: Configure caching
-        if: ${{ contains(matrix.test-suite,'ldap') }}
-        run: |
-          ./occ config:system:set redis host --value=localhost
-          ./occ config:system:set redis port --value=6379 --type=integer
-          ./occ config:system:set redis timeout --value=0 --type=integer
-          ./occ config:system:set memcache.local --value='\OC\Memcache\Redis'
-          ./occ config:system:set memcache.distributed --value='\OC\Memcache\Redis'
-
       - name: Run integration
         working-directory: build/integration
         env:
           LDAP_HOST: localhost
-        run: bash run.sh ${{ matrix.test-suite }} no-tail-log
+          TEST_SUITES: ${{ matrix.test-suite }}
+          DATA_DIR: ${{ contains(matrix.test-suite, 'ldap') && '/dev/shm/nc_int' || '' }}
+          CONFIGURE_CACHING: ${{ contains(matrix.test-suite, 'ldap') }}
+        run: |
+          set_up_nextcloud() {
+            if [ -f ../../config/config.php ]; then
+              rm -rf "$(../../occ config:system:get datadirectory)" ../../config/config.php
+            fi
+            rm -rf work
+            mkdir -p ../../data
+            ../../occ maintenance:install --verbose ${DATA_DIR:+--data-dir="$DATA_DIR"} --database=sqlite --database-name=nextcloud --database-user=root --database-pass=rootpassword --admin-user admin --admin-pass admin
+            NC_debug=true ../../occ testing:prepare-ci
+            if [ "$CONFIGURE_CACHING" = 'true' ]; then
+              ../../occ config:system:set redis host --value=localhost
+              ../../occ config:system:set redis port --value=6379 --type=integer
+              ../../occ config:system:set redis timeout --value=0 --type=integer
+              ../../occ config:system:set memcache.local --value='\OC\Memcache\Redis'
+              ../../occ config:system:set memcache.distributed --value='\OC\Memcache\Redis'
+            fi
+          }
+
+          status=0
+          IFS=',' read -ra suites <<< "$TEST_SUITES"
+          for suite in "${suites[@]}"; do
+            echo "::group::Set up Nextcloud for $suite"
+            set_up_nextcloud
+            echo '::endgroup::'
+            # shellcheck disable=SC2086 # suites with --tags must be split into arguments
+            if ! bash run.sh $suite no-tail-log; then
+              status=1
+              echo "::error::Integration suite $suite failed"
+              # The next suite replaces the data directory, so print the log now
+              echo "::group::Nextcloud log of $suite"
+              cat "$(../../occ log:file | grep 'Log file' | cut -d' ' -f3)"
+              echo '::endgroup::'
+            fi
+          done
+          exit $status
 
       - name: Print logs
         if: always()
