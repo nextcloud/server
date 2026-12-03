@@ -10,7 +10,7 @@ import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
 import debounce from 'debounce'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcColorPicker from '@nextcloud/vue/components/NcColorPicker'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
@@ -32,9 +32,7 @@ const triggerElement = useTemplateRef('trigger')
 
 const loading = ref(false)
 const primaryColor = ref(initialPrimaryColor)
-watch(primaryColor, debounce((newColor) => {
-	onUpdate(newColor)
-}, 1000))
+const onPick = debounce((newColor: string) => onUpdate(newColor), 1000)
 
 const isDefaultPrimaryColor = computed(() => isSameColor(primaryColor.value, defaultPrimaryColor))
 
@@ -57,6 +55,7 @@ function reload() {
  * Reset primary color to default
  */
 function onReset() {
+	onPick.clear()
 	primaryColor.value = defaultPrimaryColor
 	onUpdate(null)
 }
@@ -104,7 +103,8 @@ function numberToHex(numeric: string): string {
 		<div :class="$style.userPrimaryColor">
 			<NcColorPicker
 				v-model="primaryColor"
-				data-user-theming-primary-color>
+				data-user-theming-primary-color
+				@update:modelValue="onPick">
 				<button
 					ref="trigger"
 					:class="$style.userPrimaryColor__trigger"
