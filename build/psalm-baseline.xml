@@ -3809,18 +3809,6 @@
       <code><![CDATA[$this->userSession->getUser()]]></code>
     </PossiblyNullArgument>
   </file>
-  <file src="apps/files_trashbin/lib/Helper.php">
-    <PossiblyNullArgument>
-      <code><![CDATA[$pathparts['extension']]]></code>
-    </PossiblyNullArgument>
-    <PossiblyNullReference>
-      <code><![CDATA[getCache]]></code>
-      <code><![CDATA[getCache]]></code>
-    </PossiblyNullReference>
-    <PossiblyUndefinedArrayOffset>
-      <code><![CDATA[$pathparts['extension']]]></code>
-    </PossiblyUndefinedArrayOffset>
-  </file>
   <file src="apps/files_trashbin/lib/Sabre/AbstractTrash.php">
     <InvalidNullableReturnType>
       <code><![CDATA[int]]></code>
@@ -3859,28 +3847,14 @@
     </PossiblyNullReference>
   </file>
   <file src="apps/files_trashbin/lib/Storage.php">
-    <ArgumentTypeCoercion>
-      <code><![CDATA[$parameters]]></code>
-    </ArgumentTypeCoercion>
     <DeprecatedMethod>
       <code><![CDATA[dispatch]]></code>
     </DeprecatedMethod>
-    <PossiblyNullReference>
-      <code><![CDATA[dispatchTyped]]></code>
-      <code><![CDATA[getById]]></code>
-      <code><![CDATA[getUserFolder]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[moveToTrash]]></code>
-      <code><![CDATA[userExists]]></code>
-    </PossiblyNullReference>
   </file>
   <file src="apps/files_trashbin/lib/Trash/TrashBackend.php">
     <InternalMethod>
       <code><![CDATA[getRelativePath]]></code>
     </InternalMethod>
-    <PossiblyNullArgument>
-      <code><![CDATA[$item->isRootItem() ? $item->getDeletedTime() : null]]></code>
-    </PossiblyNullArgument>
     <PossiblyNullReference>
       <code><![CDATA[getOriginalLocation]]></code>
     </PossiblyNullReference>
@@ -3888,40 +3862,21 @@
       <code><![CDATA[$file]]></code>
     </UndefinedInterfaceMethod>
   </file>
+  <file src="apps/files_trashbin/lib/Trash/TrashListing.php">
+    <ArgumentTypeCoercion>
+      <code><![CDATA[$storage]]></code>
+    </ArgumentTypeCoercion>
+  </file>
   <file src="apps/files_trashbin/lib/Trashbin.php">
     <DeprecatedInterface>
       <code><![CDATA[private]]></code>
     </DeprecatedInterface>
     <PossiblyFalseArgument>
-      <code><![CDATA[$location]]></code>
-      <code><![CDATA[$location]]></code>
-      <code><![CDATA[$user]]></code>
+      <code><![CDATA[$availableSpace]]></code>
     </PossiblyFalseArgument>
     <PossiblyFalseOperand>
-      <code><![CDATA[$location]]></code>
-      <code><![CDATA[$location]]></code>
-      <code><![CDATA[$location]]></code>
-      <code><![CDATA[$user]]></code>
-      <code><![CDATA[$user]]></code>
-      <code><![CDATA[$user]]></code>
-      <code><![CDATA[$user]]></code>
-      <code><![CDATA[$user]]></code>
-      <code><![CDATA[$user]]></code>
+      <code><![CDATA[$quota]]></code>
     </PossiblyFalseOperand>
-    <PossiblyFalseReference>
-      <code><![CDATA[$fileInfo]]></code>
-      <code><![CDATA[$info]]></code>
-    </PossiblyFalseReference>
-    <PossiblyInvalidArrayAccess>
-      <code><![CDATA[$info['fileid']]]></code>
-    </PossiblyInvalidArrayAccess>
-    <PossiblyNullArgument>
-      <code><![CDATA[$root]]></code>
-      <code><![CDATA[$timestamp]]></code>
-    </PossiblyNullArgument>
-    <PossiblyUndefinedVariable>
-      <code><![CDATA[$offset]]></code>
-    </PossiblyUndefinedVariable>
   </file>
   <file src="apps/files_trashbin/lib/UserMigration/TrashbinMigrator.php">
     <PossiblyFalseArgument>

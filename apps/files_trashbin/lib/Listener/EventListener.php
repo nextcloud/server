@@ -12,6 +12,7 @@ namespace OCA\Files_Trashbin\Listener;
 use OCA\Files_Trashbin\Storage;
 use OCA\Files_Trashbin\Trash\ITrashManager;
 use OCA\Files_Trashbin\Trashbin;
+use OCP\App\IAppManager;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\EventDispatcher\IEventListener;
@@ -37,6 +38,7 @@ class EventListener implements IEventListener {
 		private readonly LoggerInterface $logger,
 		private readonly ITrashManager $trashManager,
 		private readonly Trashbin $trashbin,
+		private readonly IAppManager $appManager,
 		private readonly ?string $userId = null,
 	) {
 	}
@@ -78,6 +80,7 @@ class EventListener implements IEventListener {
 						$this->eventDispatcher,
 						$this->rootFolder,
 						$this->request,
+						$this->appManager,
 					);
 				},
 				1);
