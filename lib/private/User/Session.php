@@ -975,6 +975,13 @@ class Session implements IUserSession, Emitter {
 			return false;
 		}
 
+		if (!$tokenFromCookie
+			&& $request->getCookie($this->config->getSystemValueString('instanceid')) !== null
+			&& $this->session->get('app_password') !== $token) {
+			// The client chose this session, so a header login starts an empty one instead of writing into it
+			$this->session->clear();
+		}
+
 		$password = $this->getTokenLoginPassword($dbToken, $token);
 		$this->dispatcher->dispatchTyped(new BeforeUserLoggedInEvent($dbToken->getLoginName(), $password));
 		if (!$this->loginWithToken($dbToken, $password)) {

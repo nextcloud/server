@@ -84,7 +84,7 @@ final class LoginRedirectorControllerTest extends TestCase {
 		$this->session
 			->expects($this->once())
 			->method('set')
-			->with('oauth.state', 'MyState');
+			->with('oauth.state', ['clientIdentifier' => 'MyClientIdentifier', 'state' => 'MyState']);
 		$this->urlGenerator
 			->expects($this->once())
 			->method('linkToRouteAbsolute')
@@ -118,9 +118,9 @@ final class LoginRedirectorControllerTest extends TestCase {
 		$this->session
 			->expects(static::exactly(2))
 			->method('set')
-			->willReturnCallback(function (string $key, string $value): void {
+			->willReturnCallback(function (string $key, string|array $value): void {
 				switch ([$key, $value]) {
-					case ['oauth.state', 'MyState']:
+					case ['oauth.state', ['clientIdentifier' => 'MyClientIdentifier', 'state' => 'MyState']]:
 					case [ClientFlowLoginController::STATE_NAME, 'MyStateToken']:
 						/* Expected */
 						break;
@@ -189,7 +189,7 @@ final class LoginRedirectorControllerTest extends TestCase {
 		$this->session
 			->expects($this->once())
 			->method('set')
-			->with('oauth.state', 'MyState');
+			->with('oauth.state', ['clientIdentifier' => 'MyClientIdentifier', 'state' => 'MyState']);
 		$this->urlGenerator
 			->expects($this->once())
 			->method('linkToRouteAbsolute')
@@ -223,7 +223,7 @@ final class LoginRedirectorControllerTest extends TestCase {
 		$this->session
 			->expects($this->once())
 			->method('set')
-			->with('oauth.state', 'MyState');
+			->with('oauth.state', ['clientIdentifier' => 'MyClientIdentifier', 'state' => 'MyState']);
 		$this->urlGenerator
 			->expects($this->once())
 			->method('linkToRouteAbsolute')

@@ -233,7 +233,7 @@ class AuthSettingsController extends Controller {
 		}
 
 		$revoked = [];
-		foreach ($this->tokenProvider->getTokenByUser($this->userId) as $token) {
+		foreach ($this->tokenProvider->getAllTokensByUser($this->userId) as $token) {
 			if ($token->getId() === $currentTokenId || $token->getType() === IToken::WIPE_TOKEN) {
 				continue;
 			}
