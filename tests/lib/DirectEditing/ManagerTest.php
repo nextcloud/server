@@ -13,6 +13,8 @@ use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\Http\NotFoundResponse;
 use OCP\AppFramework\Http\Response;
 use OCP\DirectEditing\ACreateEmpty;
+use OCP\DirectEditing\ACreateFromTemplate;
+use OCP\DirectEditing\ATemplate;
 use OCP\DirectEditing\IEditor;
 use OCP\DirectEditing\IToken;
 use OCP\Encryption\IManager;
@@ -53,6 +55,59 @@ class CreateEmpty extends ACreateEmpty {
 	}
 }
 
+class Template extends ATemplate {
+	public function __construct(
+		private string $id,
+		private string $title,
+	) {
+	}
+
+	#[\Override]
+	public function getId(): string {
+		return $this->id;
+	}
+
+	#[\Override]
+	public function getTitle(): string {
+		return $this->title;
+	}
+
+	#[\Override]
+	public function getPreview(): string {
+		return '';
+	}
+}
+
+class CreateFromTemplate extends ACreateFromTemplate {
+	#[\Override]
+	public function getId(): string {
+		return 'createFromTemplate';
+	}
+
+	#[\Override]
+	public function getName(): string {
+		return 'create file from template';
+	}
+
+	#[\Override]
+	public function getExtension(): string {
+		return '.md';
+	}
+
+	#[\Override]
+	public function getMimetype(): string {
+		return 'text/markdown';
+	}
+
+	#[\Override]
+	public function getTemplates(): array {
+		return [
+			new Template('42', 'Letter'),
+			new Template('43', 'Invoice'),
+		];
+	}
+}
+
 class Editor implements IEditor {
 	#[\Override]
 	public function getId(): string {
@@ -77,7 +132,8 @@ class Editor implements IEditor {
 	#[\Override]
 	public function getCreators(): array {
 		return [
-			new CreateEmpty()
+			new CreateEmpty(),
+			new CreateFromTemplate(),
 		];
 	}
 
@@ -332,5 +388,46 @@ class ManagerTest extends TestCase {
 			->willReturn(true);
 
 		$this->manager->create('/File.txt', 'testeditor', 'createEmpty');
+	}
+
+	public function testGetTemplatesEmpty(): void {
+		$this->l10n->method('t')->willReturnArgument(0);
+
+		$this->assertSame([
+			'templates' => [
+				'empty' => [
+					'id' => 'empty',
+					'title' => 'Empty file',
+					'preview' => null,
+					'extension' => '.txt',
+					'mimetype' => 'text/plain',
+				],
+			],
+		], $this->manager->getTemplates('testeditor', 'createEmpty'));
+	}
+
+	public function testGetTemplatesFromTemplateCreator(): void {
+		$result = $this->manager->getTemplates('testeditor', 'createFromTemplate');
+
+		$this->assertSame([
+			'templates' => [
+				'42' => [
+					'id' => '42',
+					'title' => 'Letter',
+					'preview' => '',
+					'extension' => '.md',
+					'mimetype' => 'text/markdown',
+				],
+				'43' => [
+					'id' => '43',
+					'title' => 'Invoice',
+					'preview' => '',
+					'extension' => '.md',
+					'mimetype' => 'text/markdown',
+				],
+			],
+		], $result);
+		// Clients expect a JSON object keyed by template id, not a list
+		$this->assertStringStartsWith('{"templates":{"42":{', json_encode($result));
 	}
 }
