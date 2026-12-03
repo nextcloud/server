@@ -285,7 +285,6 @@ class SearchComposerTest extends TestCase {
 		$this->assertFalse($result->jsonSerialize()['isPaginated']);
 	}
 
-
 	public function testProviderIconGeneration(): void {
 		$providerConfigs = [
 			'provider1' => ['service' => 'provider1_service', 'appId' => 'app1', 'order' => 10],

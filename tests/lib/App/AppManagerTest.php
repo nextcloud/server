@@ -638,8 +638,6 @@ class AppManagerTest extends TestCase {
 		$this->assertTrue($this->manager->isEnabledForUser('other', $user));
 	}
 
-
-
 	public function testIsEnabledForUserAccessFilterIgnoresProtectedAppType(): void {
 		$this->registerAppAccessFilter(['test']);
 		$this->appConfig->setValue('test', 'enabled', 'yes');
@@ -647,7 +645,6 @@ class AppManagerTest extends TestCase {
 
 		$this->assertTrue($this->manager->isEnabledForUser('test', $this->newUser('user1')));
 	}
-
 
 	public function testGetAppsForUserWithAccessFilter(): void {
 		$this->registerAppAccessFilter(['test1', 'test3', 'files']);
