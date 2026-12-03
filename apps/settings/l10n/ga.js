@@ -336,6 +336,7 @@ OC.L10N.register(
     "The Task Processing worker does not seem to be running. The last run was at %s." : "Is cosúil nach bhfuil an t-oibrí Próiseála Tascanna ag rith. Bhí an rith deireanach ag %s.",
     "The Task Processing worker does not seem to be running. It seems it has never run so far." : "Is cosúil nach bhfuil an t-oibrí Próiseála Tascanna ag rith. Is cosúil nár rith sé riamh go dtí seo.",
     "Temporary space available" : "Spás sealadach ar fáil",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "Díríonn eolaire sealadach an ásc seo chuig eolaire nach bhfuil ann nó nach bhfuil inscríofa.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "Earráid agus an cosán PHP sealadach á sheiceáil - níor socraíodh go heolaire é i gceart. Luach aischurtha: %s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "Tá an fheidhm PHP \"disk_free_space\" díchumasaithe, rud a chuireann cosc ​​​​ar an seiceáil le haghaidh spás leordhóthanach sna heolairí sealadacha.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "Earráid agus an spás diosca atá ar fáil de chonair PHP sealadach á sheiceáil nó níor cuireadh aon spás diosca saor in aisce ar ais. Conair shealadach: %s",
@@ -893,7 +894,6 @@ OC.L10N.register(
     "Could not register device" : "Níorbh fhéidir an gléas a chlárú",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Tháinig an iomarca iarratas ó do líonra. Bain triail eile as ar ball nó déan teagmháil le do riarthóir más earráid é seo.",
     "Error" : "Earráid",
-    "Account documentation" : "Doiciméadú cuntais",
     "Administration documentation" : "Doiciméid riaracháin",
     "Documentation" : "Doiciméadúchán",
     "Forum" : "Fóram",
@@ -1101,6 +1101,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "Tá an aip cumasaithe ach ní mór é a nuashonrú.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Earráid: Ní féidir an aip seo a chumasú toisc go ndéanann sé an freastalaí éagobhsaí",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Tá an aip cumasaithe ach ní mór é a nuashonrú. Déanfar tú a atreorú chuig an leathanach nuashonraithe i gceann 5 soicind.",
+    "Account documentation" : "Doiciméadú cuntais",
     "Time zone" : "Crios ama"
 },
 "nplurals=5; plural=(n==1 ? 0 : n==2 ? 1 : n<7 ? 2 : n<11 ? 3 : 4);");

@@ -549,7 +549,6 @@ OC.L10N.register(
     "Contacts" : "Tengiliðir",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Það komu of margar beiðnir frá netkerfinu þínu. Reyndu aftur eða hafðu samband við kerfisstjóra ef þetta er ekki rétt.",
     "Error" : "Villa",
-    "Account documentation" : "Hjálparskjöl fyrir notendaaðganga",
     "Administration documentation" : "Hjálparskjöl fyrir stjórnendur",
     "Documentation" : "Hjálparskjöl",
     "Forum" : "Vefspjall",
@@ -696,6 +695,7 @@ OC.L10N.register(
     "The app will be downloaded from the App Store" : "Forritið verður sótt úr forritabúðinni",
     "Error: This app cannot be enabled because it makes the server unstable" : "Villa: Ekki er hægt að virkja þetta forrit því það gerir þjóninn óstöðugan",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Forritið hefur verið virkjað, en það þarf að uppfæra það. Þú verður áframsendur á uppfærslusíðuna eftir 5 sekúndur.",
+    "Account documentation" : "Hjálparskjöl fyrir notendaaðganga",
     "Time zone" : "Tímabelti"
 },
 "nplurals=2; plural=(n % 10 != 1 || n % 100 == 11);");

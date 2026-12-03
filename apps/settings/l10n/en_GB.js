@@ -336,6 +336,7 @@ OC.L10N.register(
     "The Task Processing worker does not seem to be running. The last run was at %s." : "The Task Processing worker does not seem to be running. The last run was at %s.",
     "The Task Processing worker does not seem to be running. It seems it has never run so far." : "The Task Processing worker does not seem to be running. It seems it has never run so far.",
     "Temporary space available" : "Temporary space available",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "The temporary directory of this instance points to either a non-existing or an unwritable directory.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "The PHP function \"disk_free_space\" is disabled, preventing the system from checking for sufficient space in the temporary directories.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s",
@@ -893,7 +894,6 @@ OC.L10N.register(
     "Could not register device" : "Could not register device",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "There were too many requests from your network. Retry later or contact your administrator if this is an error.",
     "Error" : "Error",
-    "Account documentation" : "Account documentation",
     "Administration documentation" : "Administration documentation",
     "Documentation" : "Documentation",
     "Forum" : "Forum",
@@ -1101,6 +1101,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "The app has been enabled but needs to be updated.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Error: This app cannot be enabled because it makes the server unstable",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds.",
+    "Account documentation" : "Account documentation",
     "Time zone" : "Time zone"
 },
 "nplurals=2; plural=(n != 1);");

@@ -309,6 +309,7 @@ OC.L10N.register(
     "_The task pickup speed has been slow in the last day. Many tasks took longer than 4 minutes to be picked up. Consider setting up a worker to process tasks in the background._::_The task pickup speed has been slow in the last %n days. Many tasks took longer than 4 minutes to be picked up. Consider setting up a worker to process tasks in the background._" : ["Брзина прихватања задатака је била спора током последњег дана. Многим задацима је требало више од 4 минута да се прихвате. Размотрите могућност да подесите радника за обраду задатака у позадини.","Брзина прихватања задатака је била спора током последња %n дана. Многим задацима је требало више од 4 минута да се прихвате. Размотрите могућност да подесите радника за обраду задатака у позадини.","Брзина прихватања задатака је била спора током последњих %n дана. Многим задацима је требало више од 4 минута да се прихвате. Размотрите могућност да подесите радника за обраду задатака у позадини."],
     "_A lot of tasks failed in the last day. Consider checking the nextcloud log for errors and investigating whether the AI provider apps have been set up correctly._::_A lot of tasks failed in the last %n days. Consider checking the nextcloud log for errors and investigating whether the AI provider apps have been set up correctly._" : ["Многи задаци нису успели да се изврше током претходног дана. Проверите Nextcloud дневник и истражите да ли су исправно подешене апликације за пружање AI услуге.","Многи задаци нису успели да се изврше током претходна %n дана. Проверите Nextcloud дневник и истражите да ли су исправно подешене апликације за пружање AI услуге.","Многи задаци нису успели да се изврше током претходних %n дана. Проверите Nextcloud дневник и истражите да ли су исправно подешене апликације за пружање AI услуге."],
     "Temporary space available" : "Доступан привремени простор",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "Привремени директоријум ове инстанце показује или на непостојећи, или на директоријум у који не може да се уписује.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "Грешка приликом провере привремене PHP путање - није била исправно постављена на директоријум. Враћена вредност је: %s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "Искључена је PHP функција „disk_free_space”, па не може да се провери довољна количина слободног простора у привременим директоријумима.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "Грешка приликом провере доступног простора на диску за привремену PHP путању или уопште није враћен слободан простор на диску. Привремена путања: %s",
@@ -768,7 +769,6 @@ OC.L10N.register(
     "Could not register device" : "Уређај не може да се региструје ",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Са ваше мреже долази превише захтева. Покушајте поново касније или контактирајте администратора уколико је ово нека грешка.",
     "Error" : "Грешка",
-    "Account documentation" : "Документација налога",
     "Administration documentation" : "Администраторска документација",
     "Documentation" : "Документација",
     "Forum" : "Форум",
@@ -956,6 +956,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "Апликација је уљкучена, али је потребно да се ажурира.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Грешка: Ова апликација не може да се обрише јер ће сервер постати нестабилан",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Апликација је укључена, али треба да се ажурира. Бићете преусмерени на страну са ажурирањем за 5 секунди.",
+    "Account documentation" : "Документација налога",
     "Time zone" : "Временска зона"
 },
 "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);");

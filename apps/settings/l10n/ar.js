@@ -299,6 +299,7 @@ OC.L10N.register(
     "Architecture" : "معمار",
     "64-bit" : "64-بِت",
     "Temporary space available" : "مساحة مؤقتة متاحة",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "المجلد المؤقت لهذا النظام يشير إلى مجلد إمّا أن يكون غير موجود أو غير مسموح بالكتابة فيه.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "حدث خطأ أثناء فحص المسار المؤقت لـ PHP - لم يتم تعيينه إلى مُجلّد بالشكل الصحيح. القيمة الراجعة: %s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "دالة PHP المسماة  \"disk_free_space\" معطلة؛ الأمر الذي يمنع فحص مدى توافر المساحة الكافية للمجلدات المؤقتة.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "حدث خطأ أثناء فحص مساحة التخزين المتاحة للمسار المؤقت لـ PHP، أو لم يتم إرجاع أي مساحة متاحة للتخزين. المسار المؤقت: %s",
@@ -704,7 +705,6 @@ OC.L10N.register(
     "Could not register device" : "تعذّر تسجيل الجهاز",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "الطلبات الموجودة أكثر من الحد المسموح به في الشبكة. أعد المحاولة أو اتصل بمدير النظام.",
     "Error" : "خطأ",
-    "Account documentation" : "وثائق المستخدم",
     "Administration documentation" : "وثائق الإدارة",
     "Documentation" : "توثيق النظام",
     "Forum" : "المنتدى",
@@ -881,6 +881,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "هذا البرنامج سبق تمكينه لكنه بحاجة إلى تحديث.",
     "Error: This app cannot be enabled because it makes the server unstable" : "خطأ: لا يمكن تمكين هذا التطبيق لأنه يجعل الخادم غير مستقر",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "تمّ تمكين التطبيق ولكنه يحتاج إلى التحديث. ستتم إعادة توجيهك إلى صفحة التحديث خلال 5 ثوانٍ.",
+    "Account documentation" : "وثائق المستخدم",
     "Time zone" : "منطقة زمنية"
 },
 "nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;");

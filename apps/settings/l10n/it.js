@@ -319,6 +319,7 @@ OC.L10N.register(
     "The Task Processing worker does not seem to be running. The last run was at %s." : "Il worker di elaborazione delle attività non sembra essere in esecuzione. L’ultima esecuzione risale alle %s.",
     "The Task Processing worker does not seem to be running. It seems it has never run so far." : "Il worker di elaborazione delle attività non sembra essere in esecuzione. Sembra che non sia mai stato avviato finora.",
     "Temporary space available" : "Spazio temporaneo disponibile",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "La cartella temporanea di questa istanza punta ad una cartella inesistente oppure non scrivibile.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "Errore durante il controllo del percorso temporaneo di PHP: non è stato impostato correttamente su una directory. Valore restituito: %s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "La funzione PHP “disk_free_space” è disabilitata, il che impedisce il controllo dello spazio disponibile nelle directory temporanee.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "Errore durante il controllo dello spazio disponibile sul disco del percorso temporaneo PHP o spazio libero sul disco non restituito. Percorso temporaneo: %s",
@@ -795,7 +796,6 @@ OC.L10N.register(
     "Could not register device" : "Impossibile registrare il dispositivo",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Sono arrivate troppe richieste dalla tua rete. Riprova più tardi o contatta il tuo amministratore se questo è un errore.",
     "Error" : "Errore",
-    "Account documentation" : "Documentazione dell'account",
     "Administration documentation" : "Documentazione di amministrazione",
     "Documentation" : "Documentazione",
     "Forum" : "Forum",
@@ -998,6 +998,7 @@ OC.L10N.register(
     "If you continue you will still be able to install the app. Note that the app might not work as expected." : "Se continui, potrai comunque installare l'applicazione. Tieni presente che l'applicazione potrebbe non funzionare come previsto.",
     "The app has been enabled but needs to be updated." : "L'applicazione è stata abilitata ma deve essere aggiornata.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Errore: questa applicazione non può essere abilitata perché rende il server instabile",
-    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "L'applicazione è stata abilitata, ma deve essere aggiornata. Sarai rediretto alla pagina di aggiornamento in 5 secondi."
+    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "L'applicazione è stata abilitata, ma deve essere aggiornata. Sarai rediretto alla pagina di aggiornamento in 5 secondi.",
+    "Account documentation" : "Documentazione dell'account"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

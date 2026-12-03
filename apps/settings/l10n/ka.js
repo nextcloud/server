@@ -165,6 +165,7 @@ OC.L10N.register(
     "Unknown database platform" : "Unknown database platform",
     "Architecture" : "Architecture",
     "64-bit" : "64-bit",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "The temporary directory of this instance points to an either non-existing or non-writable directory.",
     "Database transaction isolation level" : "Database transaction isolation level",
     "Your database does not run with \"READ COMMITTED\" transaction isolation level. This can cause problems when multiple actions are executed in parallel." : "Your database does not run with \"READ COMMITTED\" transaction isolation level. This can cause problems when multiple actions are executed in parallel.",
     "Was not able to get transaction isolation level: %s" : "Was not able to get transaction isolation level: %s",
@@ -460,7 +461,6 @@ OC.L10N.register(
     "Contacts" : "Contacts",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "There were too many requests from your network. Retry later or contact your administrator if this is an error.",
     "Error" : "Error",
-    "Account documentation" : "Account documentation",
     "Administration documentation" : "Administration documentation",
     "Documentation" : "Documentation",
     "Forum" : "Forum",
@@ -559,6 +559,7 @@ OC.L10N.register(
     "Allow untested app" : "Allow untested app",
     "The app will be downloaded from the App Store" : "The app will be downloaded from the App Store",
     "Error: This app cannot be enabled because it makes the server unstable" : "Error: This app cannot be enabled because it makes the server unstable",
-    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds."
+    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds.",
+    "Account documentation" : "Account documentation"
 },
 "nplurals=2; plural=(n!=1);");

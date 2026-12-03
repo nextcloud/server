@@ -767,7 +767,6 @@ OC.L10N.register(
     "Could not register device" : "Could not register device",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "ມີຄໍາຮ້ອງຂໍຫຼາຍເກີນໄປຈາກເຄືອຂ່າຍຂອງທ່ານ. Retry ໃນເວລາຕໍ່ມາ ຫຼື ຕິດຕໍ່ຜູ້ບໍລິຫານຂອງທ່ານຖ້າຫາກວ່ານີ້ແມ່ນຄວາມຜິດພາດ",
     "Error" : "ຂໍ້ຜິດພາດ",
-    "Account documentation" : "Account documentation",
     "Administration documentation" : "Administration documentation",
     "Documentation" : "Documentation",
     "Forum" : "Forum",
@@ -955,6 +954,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "The app has been enabled but needs to be updated.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Error: This app cannot be enabled because it makes the server unstable",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds.",
+    "Account documentation" : "Account documentation",
     "Time zone" : "ເຂດເວລາ"
 },
 "nplurals=1; plural=0;");

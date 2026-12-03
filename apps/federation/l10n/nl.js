@@ -15,7 +15,7 @@ OC.L10N.register(
     "Add trusted server" : "Vertrouwde server toevoegen",
     "Server url" : "Server-URL",
     "Add" : "Toevoegen",
-    "Server ok" : " \nServer in orde",
+    "Server ok" : "Server in orde",
     "User list was exchanged at least once successfully with the remote server." : "De gebruikerslijst is ten minste één keer succesvol uitgewisseld met de externe server.",
     "Server pending" : "Server in afwachting",
     "Waiting for shared secret or initial user list exchange." : "Wachten op gedeeld geheim of eerste uitwisseling van de gebruikerslijst.",

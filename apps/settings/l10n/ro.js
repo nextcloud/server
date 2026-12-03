@@ -336,6 +336,7 @@ OC.L10N.register(
     "The Task Processing worker does not seem to be running. The last run was at %s." : "Workerul de procesare a sarcinilor nu pare să ruleze. Ultima rulare a fost la %s.",
     "The Task Processing worker does not seem to be running. It seems it has never run so far." : "Workerul de procesare a sarcinilor nu pare să ruleze. Se pare că nu a rulat niciodată până acum.",
     "Temporary space available" : "Spațiu temporar disponibil",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "Directorul temporar al acestei instanțe se referă la o locație inexistentă sau fără permisiune de scriere.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "Eroare la verificarea căii temporare PHP: nu a fost setată corect la un director. Valoare returnată: %s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "Funcția PHP „disk_free_space” este dezactivată, ceea ce împiedică verificarea spațiului suficient în directoarele temporare.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "Eroare la verificarea spațiului disponibil pe disc pentru calea temporară PHP sau nu a fost returnat spațiu liber. Cale temporară: %s",
@@ -859,7 +860,6 @@ OC.L10N.register(
     "Could not register device" : "Dispozitivul nu a putut fi înregistrat",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Prea multe cereri din rețeaua ta. Încearcă mai târziu sau contactează administratorul dacă este o eroare.",
     "Error" : "Eroare",
-    "Account documentation" : "Documentația contului",
     "Administration documentation" : "Documentația pentru administrare",
     "Documentation" : "Documentație",
     "Forum" : "Forum",
@@ -1067,6 +1067,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "Aplicația a fost activată, dar trebuie actualizată.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Eroare: această aplicație nu poate fi activată deoarece face serverul instabil",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Aplicația a fost activată, dar trebuie actualizată. Vei fi redirecționat la pagina de actualizare în 5 secunde.",
+    "Account documentation" : "Documentația contului",
     "Time zone" : "Fus orar"
 },
 "nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?2:1));");

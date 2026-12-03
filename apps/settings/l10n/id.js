@@ -853,7 +853,6 @@ OC.L10N.register(
     "Could not register device" : "Tidak dapat mendaftarkan perangkat",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Ada terlalu banyak permintaan dari jaringan Anda. Coba lagi nanti atau hubungi administrator Anda jika ini adalah kesalahan.",
     "Error" : "Galat",
-    "Account documentation" : "Dokumentasi akun",
     "Administration documentation" : "Dokumentasi administrasi",
     "Documentation" : "Dokumentasi",
     "Forum" : "Forum",
@@ -1061,6 +1060,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "Aplikasi telah diaktifkan tetapi perlu diperbarui.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Kesalahan: Aplikasi ini tidak dapat diaktifkan karena membuat server tidak stabil",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Aplikasi diaktifkan namun butuh diperbarui. Anda akan dialihkan ke halaman pembaruan dalam 5 detik.",
+    "Account documentation" : "Dokumentasi akun",
     "Time zone" : "Zona waktu"
 },
 "nplurals=1; plural=0;");

@@ -323,6 +323,7 @@ OC.L10N.register(
     "The Task Processing worker does not seem to be running. The last run was at %s." : "O worker de Procesamento de Tareas non semella estar en execución. A última execución foi ás %s.",
     "The Task Processing worker does not seem to be running. It seems it has never run so far." : "O worker de Procesamento de Tareas non semella estar en execución. Semella que nunca se executou ata agora.",
     "Temporary space available" : "Espazo temporal dispoñíbel",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "O directorio temporal desta instancia apunta a un directorio inexistente ou non escribíbel.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "Produciuse un erro ao comprobar a ruta temporal de PHP: non se axustou correctamente a un directorio. Valor devolto: %s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "A función PHP «disk_free_space» está desactivada, o que impide comprobar se hai espazo abondo nos directorios temporais.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "Produciuse un erro ao comprobar o espazo dispoñíbel no disco da ruta PHP temporal ou non se devolveu o espazo libre en disco. Ruta temporal: %s",
@@ -809,7 +810,6 @@ OC.L10N.register(
     "Could not register device" : "Non foi posíbel rexistrar o dispositivo",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Houbo demasiadas solicitudes da súa rede. Volva tentalo máis adiante ou póñase en contacto coa administración desta instancia. se se trata dun erro.",
     "Error" : "Erro",
-    "Account documentation" : "Documentación da conta",
     "Administration documentation" : "Documentación da administración da instancia",
     "Documentation" : "Documentación",
     "Forum" : "Foro",
@@ -1017,6 +1017,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "Activouse a aplicación mais cómpre actualizala.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Erro: non é posíbel activar esta aplicación porque fai que o servidor sexa inestábel",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "A aplicación foi activada pero necesita ser actualizada. Vai ser redirixido cara a páxina de actualizarións en 5 segundos.",
+    "Account documentation" : "Documentación da conta",
     "Time zone" : "Fuso horario"
 },
 "nplurals=2; plural=(n != 1);");

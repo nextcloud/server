@@ -236,6 +236,7 @@ OC.L10N.register(
     "Architecture" : "Arquitectura",
     "64-bit" : "64 bits",
     "Temporary space available" : "Espacio temporal disponible",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "El directorio temporal de esta instancia apunta a un directorio que no existe o que no tiene permisos de escritura.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "No se pudo verificar la ruta temporal de PHP - no fue apropiadamente establecida a un directorio. Valor retornado: %s",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "No se pudo verificar el espacio disponible de la ruta temporal de PHP o no se encontró espacio libre disponible. Ruta temporal: %s",
     "- %.1f GiB available in %s (PHP temporary directory)" : "- %.1f GiB disponibles en %s (directorio temporal de PHP)",
@@ -603,7 +604,6 @@ OC.L10N.register(
     "Could not register device" : "No se pudo registrar el dispositivo",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Hubieron demasiadas solicitudes desde su red. Vuelva a intentarlo más tarde o contacte a su administrador si se trata de un error.",
     "Error" : "Error",
-    "Account documentation" : "Documentación de la cuenta",
     "Administration documentation" : "Documentación de administración",
     "Documentation" : "Documentación",
     "Forum" : "Foro",
@@ -745,6 +745,7 @@ OC.L10N.register(
     "The app will be downloaded from the App Store" : "La aplicación será descargada de la tienda de aplicaciones",
     "The app has been enabled but needs to be updated." : "Esta app ha sido habilitada pero requiere ser actualizada.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Error: Esta aplicación no se puede habilitar porque genera inestabilidad en el servidor",
-    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "La aplicación ha sido habilitada pero necesita ser actualizada. Serás redireccionado a la página de actualización en 5 segundos. "
+    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "La aplicación ha sido habilitada pero necesita ser actualizada. Serás redireccionado a la página de actualización en 5 segundos. ",
+    "Account documentation" : "Documentación de la cuenta"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

@@ -336,6 +336,7 @@ OC.L10N.register(
     "The Task Processing worker does not seem to be running. The last run was at %s." : "Görev işleme işlemi çalışmıyor gibi görünüyor. En son %s zamanında çalıştı.",
     "The Task Processing worker does not seem to be running. It seems it has never run so far." : "Görev işleme işlemi çalışmıyor gibi görünüyor. Göründüğü kadarıyla şimdiye kadar hiç çalışmamış.",
     "Temporary space available" : "Geçici alan kullanılabilir",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "Bu kopyanın geçici klasörü, var olmayan veya yazılabilir olmayan bir klasörü gösteriyor.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "Geçici PHP yolu denetlenirken sorun çıktı. Doğru şekilde bir klasöre ayarlanmamış. Döndürülen değer: %s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "PHP \"disk_free_space\" işlevi kullanılamadığından geçici klasörlerde yeterli alan olup olmadığı denetlenemedi.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "Geçici PHP yolunun kullanılabilir disk alanı denetlenirken sorun çıktı veya boş disk alanı döndürülmedi. Geçici yol: %s",
@@ -893,7 +894,6 @@ OC.L10N.register(
     "Could not register device" : "Aygıt kaydedilemedi",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Ağınızdan çok fazla istekte bulunuldu. Bir süre sonra yeniden deneyin ya da bir sorun olduğunu düşünüyorsanız BT yöneticiniz ile görüşün.",
     "Error" : "Hata",
-    "Account documentation" : "Hesap belgeleri",
     "Administration documentation" : "Yönetim belgeleri",
     "Documentation" : "Belgeler",
     "Forum" : "Forum",
@@ -1101,6 +1101,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "Uygulama kullanıma alındı ancak güncellenmesi gerekiyor.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Hata: Bu uygulama sunucuda kararsızlığa yol açtığından kullanıma alınamaz",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Uygulama kullanıma alındı fakat güncellenmesi gerekiyor. 5 saniye içinde güncelleme sayfasına yönlendirileceksiniz.",
+    "Account documentation" : "Hesap belgeleri",
     "Time zone" : "Saat dilimi"
 },
 "nplurals=2; plural=(n > 1);");
