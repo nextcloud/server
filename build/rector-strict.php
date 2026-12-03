@@ -63,6 +63,23 @@ return (require __DIR__ . '/rector-shared.php')
 		$nextcloudDir . '/lib/private/SystemReport',
 		$nextcloudDir . '/tests/lib/SystemReport',
 		$nextcloudDir . '/apps/dav/lib/Connector/Sabre/QuotaPlugin.php',
+		$nextcloudDir . '/lib/private/Files/FileInfo.php',
+		$nextcloudDir . '/lib/private/Files/Node/File.php',
+		$nextcloudDir . '/lib/private/Files/Node/Folder.php',
+		$nextcloudDir . '/lib/private/Files/Node/LazyFolder.php',
+		$nextcloudDir . '/lib/private/Files/Node/LazyRoot.php',
+		$nextcloudDir . '/lib/private/Files/Node/LazyUserFolder.php',
+		$nextcloudDir . '/lib/private/Files/Node/Node.php',
+		$nextcloudDir . '/lib/private/Files/Node/NonExistingFile.php',
+		$nextcloudDir . '/lib/private/Files/Node/NonExistingFolder.php',
+		$nextcloudDir . '/lib/private/Files/Node/Root.php',
+		$nextcloudDir . '/lib/private/Files/Node/UserFolder.php',
+		$nextcloudDir . '/lib/public/Files/File.php',
+		$nextcloudDir . '/lib/public/Files/FileInfo.php',
+		$nextcloudDir . '/lib/public/Files/Folder.php',
+		$nextcloudDir . '/lib/public/Files/IRootFolder.php',
+		$nextcloudDir . '/lib/public/Files/IUserFolder.php',
+		$nextcloudDir . '/lib/public/Files/Node.php',
 	])
 	->withAutoloadPaths([
 		// ensure rector properly autoload the public interfaces

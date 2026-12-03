@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * SPDX-FileCopyrightText: 2016-2024 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
@@ -8,140 +10,134 @@
 
 namespace OC\Files\Node;
 
+use OCP\Files\FileInfo;
 use OCP\Files\NotFoundException;
 
-class NonExistingFile extends File {
+final class NonExistingFile extends File {
 	#[\Override]
-	public function delete() {
+	public function delete(): never {
 		throw new NotFoundException();
 	}
 
 	#[\Override]
-	public function copy($targetPath) {
+	public function copy($targetPath): never {
 		throw new NotFoundException();
 	}
 
 	#[\Override]
-	public function touch($mtime = null) {
+	public function touch($mtime = null): never {
 		throw new NotFoundException();
 	}
 
 	#[\Override]
-	public function getId() {
-		if ($this->fileInfo) {
+	public function getId(): int {
+		if ($this->fileInfo instanceof FileInfo) {
 			return parent::getId();
-		} else {
-			throw new NotFoundException();
 		}
-	}
 
-	#[\Override]
-	public function getInternalPath() {
-		if ($this->fileInfo) {
-			return parent::getInternalPath();
-		} else {
-			return $this->getParent()->getMountPoint()->getInternalPath($this->getPath());
-		}
-	}
-
-	#[\Override]
-	public function stat() {
 		throw new NotFoundException();
 	}
 
 	#[\Override]
-	public function getMTime() {
-		if ($this->fileInfo) {
-			return parent::getMTime();
-		} else {
-			throw new NotFoundException();
+	public function getInternalPath(): string {
+		if ($this->fileInfo instanceof FileInfo) {
+			return parent::getInternalPath();
 		}
+
+		return $this->getParent()->getMountPoint()->getInternalPath($this->getPath());
+	}
+
+	#[\Override]
+	public function stat(): never {
+		throw new NotFoundException();
+	}
+
+	#[\Override]
+	public function getMTime(): int {
+		if ($this->fileInfo instanceof FileInfo) {
+			return parent::getMTime();
+		}
+
+		throw new NotFoundException();
 	}
 
 	#[\Override]
 	public function getSize($includeMounts = true): int|float {
-		if ($this->fileInfo) {
+		if ($this->fileInfo instanceof FileInfo) {
 			return parent::getSize($includeMounts);
-		} else {
-			throw new NotFoundException();
 		}
-	}
-
-	#[\Override]
-	public function getEtag() {
-		if ($this->fileInfo) {
-			return parent::getEtag();
-		} else {
-			throw new NotFoundException();
-		}
-	}
-
-	#[\Override]
-	public function getPermissions(): int {
-		if ($this->fileInfo) {
-			return parent::getPermissions();
-		} else {
-			throw new NotFoundException();
-		}
-	}
-
-	#[\Override]
-	public function isReadable() {
-		if ($this->fileInfo) {
-			return parent::isReadable();
-		} else {
-			throw new NotFoundException();
-		}
-	}
-
-	#[\Override]
-	public function isUpdateable() {
-		if ($this->fileInfo) {
-			return parent::isUpdateable();
-		} else {
-			throw new NotFoundException();
-		}
-	}
-
-	#[\Override]
-	public function isDeletable() {
-		if ($this->fileInfo) {
-			return parent::isDeletable();
-		} else {
-			throw new NotFoundException();
-		}
-	}
-
-	#[\Override]
-	public function isShareable() {
-		if ($this->fileInfo) {
-			return parent::isShareable();
-		} else {
-			throw new NotFoundException();
-		}
-	}
-
-	#[\Override]
-	public function getContent() {
 		throw new NotFoundException();
 	}
 
 	#[\Override]
-	public function putContent($data) {
+	public function getEtag(): string {
+		if ($this->fileInfo instanceof FileInfo) {
+			return parent::getEtag();
+		}
+		throw new NotFoundException();
+	}
+
+	#[\Override]
+	public function getPermissions(): int {
+		if ($this->fileInfo instanceof FileInfo) {
+			return parent::getPermissions();
+		}
+		throw new NotFoundException();
+	}
+
+	#[\Override]
+	public function isReadable(): bool {
+		if ($this->fileInfo instanceof FileInfo) {
+			return parent::isReadable();
+		}
+		throw new NotFoundException();
+	}
+
+	#[\Override]
+	public function isUpdateable(): bool {
+		if ($this->fileInfo instanceof FileInfo) {
+			return parent::isUpdateable();
+		}
+		throw new NotFoundException();
+	}
+
+	#[\Override]
+	public function isDeletable(): bool {
+		if ($this->fileInfo instanceof FileInfo) {
+			return parent::isDeletable();
+		}
+		throw new NotFoundException();
+	}
+
+	#[\Override]
+	public function isShareable(): bool {
+		if ($this->fileInfo instanceof FileInfo) {
+			return parent::isShareable();
+		}
+		throw new NotFoundException();
+	}
+
+	#[\Override]
+	public function getContent(): string {
+		throw new NotFoundException();
+	}
+
+	#[\Override]
+	public function putContent($data): never {
 		throw new NotFoundException();
 	}
 
 	#[\Override]
 	public function getMimeType(): string {
-		if ($this->fileInfo) {
+		if ($this->fileInfo instanceof FileInfo) {
 			return parent::getMimeType();
-		} else {
-			throw new NotFoundException();
 		}
+
+		throw new NotFoundException();
 	}
 
 	#[\Override]
-	public function fopen($mode) {
+	public function fopen(string $mode): never {
 		throw new NotFoundException();
 	}
 }

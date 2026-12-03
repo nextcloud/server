@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * SPDX-FileCopyrightText: 2022 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
@@ -20,6 +22,7 @@ use OCP\Constants;
 use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\FileInfo;
 use OCP\Files\Folder as IFolder;
+use OCP\Files\GenericFileException;
 use OCP\Files\Mount\IMountPoint;
 use OCP\Files\Node as INode;
 use OCP\Files\NotFoundException;
@@ -39,48 +42,28 @@ class Folder extends Node implements IFolder {
 
 	private bool $wasDeleted = false;
 
-	/**
-	 * Creates a Folder that represents a non-existing path
-	 *
-	 * @param string $path path
-	 * @return NonExistingFolder non-existing node
-	 */
 	#[\Override]
-	protected function createNonExistingNode($path) {
+	protected function createNonExistingNode(string $path): NonExistingFolder {
 		return new NonExistingFolder($this->root, $this->view, $path);
 	}
 
-	/**
-	 * @param string $path path relative to the folder
-	 * @return string
-	 * @throws \OCP\Files\NotPermittedException
-	 */
 	#[\Override]
-	public function getFullPath($path) {
+	public function getFullPath($path): string {
 		$path = $this->normalizePath($path);
 		if (!Filesystem::isValidPath($path)) {
 			throw new NotPermittedException('Invalid path "' . $path . '"');
 		}
+
 		return $this->path . $path;
 	}
 
-	/**
-	 * @param string $path
-	 * @return string|null
-	 */
 	#[\Override]
-	public function getRelativePath($path) {
+	public function getRelativePath($path): ?string {
 		return PathHelper::getRelativePath($this->getPath(), $path);
 	}
 
-	/**
-	 * check if a node is a (grand-)child of the folder
-	 *
-	 * @param \OC\Files\Node\Node $node
-	 * @return bool
-	 */
 	#[\Override]
-	public function isSubNode($node) {
+	public function isSubNode(INode $node): bool {
 		return str_starts_with($node->getPath(), $this->path . '/');
 	}
 
@@ -91,33 +74,34 @@ class Folder extends Node implements IFolder {
 		return array_map(function (FileInfo $info): Node {
 			if ($info->getMimetype() === FileInfo::MIMETYPE_FOLDER) {
 				return new Folder($this->root, $this->view, $info->getPath(), $info, $this);
-			} else {
-				return new File($this->root, $this->view, $info->getPath(), $info, $this);
 			}
+
+			return new File($this->root, $this->view, $info->getPath(), $info, $this);
 		}, $folderContent);
 	}
 
 	protected function createNode(string $path, ?FileInfo $info = null, bool $infoHasSubMountsIncluded = true): INode {
 		if (is_null($info)) {
-			$isDir = $this->view->is_dir($path);
+			$isDir = $this->view->is_dir($path) === true;
 		} else {
 			$isDir = $info->getType() === FileInfo::TYPE_FOLDER;
 		}
+
 		$parent = dirname($path) === $this->getPath() ? $this : null;
 		if ($isDir) {
 			return new Folder($this->root, $this->view, $path, $info, $parent, $infoHasSubMountsIncluded);
-		} else {
-			return new File($this->root, $this->view, $path, $info, $parent);
 		}
+
+		return new File($this->root, $this->view, $path, $info, $parent);
 	}
 
 	#[\Override]
-	public function get($path) {
+	public function get($path): INode {
 		return $this->root->get($this->getFullPath($path));
 	}
 
 	#[\Override]
-	public function nodeExists($path) {
+	public function nodeExists($path): bool {
 		try {
 			$this->get($path);
 			return true;
@@ -126,53 +110,45 @@ class Folder extends Node implements IFolder {
 		}
 	}
 
-	/**
-	 * @param string $path
-	 * @return \OC\Files\Node\Folder
-	 * @throws \OCP\Files\NotPermittedException
-	 */
 	#[\Override]
-	public function newFolder($path) {
+	public function newFolder($path): self {
 		if ($this->checkPermissions(Constants::PERMISSION_CREATE)) {
 			$fullPath = $this->getFullPath($path);
 			$nonExisting = new NonExistingFolder($this->root, $this->view, $fullPath);
 			$this->sendHooks(['preWrite', 'preCreate'], [$nonExisting]);
 			if (!$this->view->mkdir($fullPath)) {
 				// maybe another concurrent process created the folder already
-				if (!$this->view->is_dir($fullPath)) {
+				if ($this->view->is_dir($fullPath) === false) {
 					throw new NotPermittedException('Could not create folder "' . $fullPath . '"');
-				} else {
-					// we need to ensure we don't return before the concurrent request has finished updating the cache
-					$tries = 5;
-					while (!$this->view->getFileInfo($fullPath)) {
-						if ($tries < 1) {
-							throw new NotPermittedException('Could not create folder "' . $fullPath . '", folder exists but unable to get cache entry');
-						}
-						usleep(5 * 1000);
-						$tries--;
+				}
+
+				// we need to ensure we don't return before the concurrent request has finished updating the cache
+				$tries = 5;
+				while (!$this->view->getFileInfo($fullPath)) {
+					if ($tries < 1) {
+						throw new NotPermittedException('Could not create folder "' . $fullPath . '", folder exists but unable to get cache entry');
 					}
+
+					usleep(5 * 1000);
+					--$tries;
 				}
 			}
+
 			$parent = dirname($fullPath) === $this->getPath() ? $this : null;
 			$node = new Folder($this->root, $this->view, $fullPath, null, $parent);
 			$this->sendHooks(['postWrite', 'postCreate'], [$node]);
 			return $node;
-		} else {
-			throw new NotPermittedException('No create permission for folder "' . $path . '"');
 		}
+
+		throw new NotPermittedException('No create permission for folder "' . $path . '"');
 	}
 
-	/**
-	 * @param string $path
-	 * @param string | resource | null $content
-	 * @return File
-	 * @throws \OCP\Files\NotPermittedException
-	 */
 	#[\Override]
-	public function newFile($path, $content = null) {
+	public function newFile($path, $content = null): \OCP\Files\File {
 		if ($path === '') {
 			throw new NotPermittedException('Could not create as provided path is empty');
 		}
+
 		$this->recreateIfNeeded();
 		if ($this->checkPermissions(Constants::PERMISSION_CREATE)) {
 			$fullPath = $this->getFullPath($path);
@@ -183,14 +159,17 @@ class Folder extends Node implements IFolder {
 			} else {
 				$result = $this->view->touch($fullPath);
 			}
+
 			if ($result === false) {
 				throw new NotPermittedException('Could not create path "' . $fullPath . '"');
 			}
+
 			$node = new File($this->root, $this->view, $fullPath, null, $this);
 			$this->view->putFileInfo($fullPath, ['creation_time' => time()]);
 			$this->sendHooks(['postWrite', 'postCreate'], [$node]);
 			return $node;
 		}
+
 		throw new NotPermittedException('No create permission for path "' . $path . '"');
 	}
 
@@ -198,21 +177,15 @@ class Folder extends Node implements IFolder {
 		if ($uid === null) {
 			$user = null;
 		} else {
-			/** @var IUserManager $userManager */
 			$userManager = Server::get(IUserManager::class);
 			$user = $userManager->get($uid);
 		}
+
 		return new SearchQuery($operator, $limit, $offset, [], $user);
 	}
 
-	/**
-	 * search for files with the name matching $query
-	 *
-	 * @param string|ISearchQuery $query
-	 * @return \OC\Files\Node\Node[]
-	 */
 	#[\Override]
-	public function search($query) {
+	public function search(string|ISearchQuery $query): array {
 		if (is_string($query)) {
 			$operator = new SearchComparison(
 				ISearchComparison::COMPARE_LIKE,
@@ -232,6 +205,7 @@ class Folder extends Node implements IFolder {
 					)
 				]);
 			}
+
 			$query = $this->queryFromOperator($operator, $uid);
 		}
 
@@ -243,23 +217,18 @@ class Folder extends Node implements IFolder {
 			throw new \InvalidArgumentException('searching by owner is only allowed in the users home folder');
 		}
 
-		/** @var QuerySearchHelper $searchHelper */
 		$searchHelper = Server::get(QuerySearchHelper::class);
 		[$caches, $mountByMountPoint] = $searchHelper->getCachesAndMountPointsForSearch($this->root, $this->path, $limitToHome);
 		$resultsPerCache = $searchHelper->searchInCaches($query, $caches);
 
 		// loop through all results per-cache, constructing the FileInfo object from the CacheEntry and merge them all
-		$files = array_merge(...array_map(function (array $results, string $relativeMountPoint) use ($mountByMountPoint) {
+		$files = array_merge(...array_map(function (array $results, string $relativeMountPoint) use ($mountByMountPoint): array {
 			$mount = $mountByMountPoint[$relativeMountPoint];
-			return array_map(function (ICacheEntry $result) use ($relativeMountPoint, $mount) {
-				return $this->cacheEntryToFileInfo($mount, $relativeMountPoint, $result);
-			}, $results);
+			return array_map(fn (ICacheEntry $result): FileInfo => $this->cacheEntryToFileInfo($mount, $relativeMountPoint, $result), $results);
 		}, array_values($resultsPerCache), array_keys($resultsPerCache)));
 
 		// don't include this folder in the results
-		$files = array_values(array_filter($files, function (FileInfo $file) {
-			return $file->getPath() !== $this->getPath();
-		}));
+		$files = array_values(array_filter($files, fn (FileInfo $file): bool => $file->getPath() !== $this->getPath()));
 
 		// since results were returned per-cache, they are no longer fully sorted
 		$order = $query->getOrder();
@@ -271,66 +240,56 @@ class Folder extends Node implements IFolder {
 						return $cmp;
 					}
 				}
+
 				return 0;
 			});
 		}
 
-		return array_map(function (FileInfo $file) {
-			return $this->createNode($file->getPath(), $file);
-		}, $files);
+		return array_map(fn (FileInfo $file): INode => $this->createNode($file->getPath(), $file), $files);
 	}
 
 	private function cacheEntryToFileInfo(IMountPoint $mount, string $appendRoot, ICacheEntry $cacheEntry): FileInfo {
-		$cacheEntry['internalPath'] = $cacheEntry['path'];
+		$cacheEntry['internalPath'] = $cacheEntry->getPath();
 		$cacheEntry['path'] = rtrim($appendRoot . $cacheEntry->getPath(), '/');
-		$subPath = $cacheEntry['path'] !== '' ? '/' . $cacheEntry['path'] : '';
+		$subPath = $cacheEntry->getPath() !== '' ? '/' . $cacheEntry->getPath() : '';
 		$storage = $mount->getStorage();
+		if ($storage === null) {
+			throw new \RuntimeException('Storage returned from mount point is null.');
+		}
 
 		$owner = null;
-		$ownerId = $storage->getOwner($cacheEntry['internalPath']);
+		$ownerId = $storage->getOwner((string)$cacheEntry['internalPath']);
 		if ($ownerId !== false) {
 			// Cache the user manager (for performance)
-			if ($this->userManager === null) {
-				$this->userManager = Server::get(IUserManager::class);
-			}
+			$this->userManager ??= Server::get(IUserManager::class);
+
+			/** @var non-empty-string $ownerId */
 			$owner = new LazyUser($ownerId, $this->userManager);
 		}
 
 		return new \OC\Files\FileInfo(
 			$this->path . $subPath,
 			$storage,
-			$cacheEntry['internalPath'],
+			(string)$cacheEntry['internalPath'],
 			$cacheEntry,
 			$mount,
 			$owner,
 		);
 	}
 
-	/**
-	 * search for files by mimetype
-	 *
-	 * @param string $mimetype
-	 * @return Node[]
-	 */
 	#[\Override]
-	public function searchByMime($mimetype) {
+	public function searchByMime(string $mimetype): array {
 		if (!str_contains($mimetype, '/')) {
 			$query = $this->queryFromOperator(new SearchComparison(ISearchComparison::COMPARE_LIKE, 'mimetype', $mimetype . '/%'));
 		} else {
 			$query = $this->queryFromOperator(new SearchComparison(ISearchComparison::COMPARE_EQUAL, 'mimetype', $mimetype));
 		}
+
 		return $this->search($query);
 	}
 
-	/**
-	 * search for files by tag
-	 *
-	 * @param string|int $tag name or tag id
-	 * @param string $userId owner of the tags
-	 * @return Node[]
-	 */
 	#[\Override]
-	public function searchByTag($tag, $userId) {
+	public function searchByTag($tag, $userId): array {
 		$query = $this->queryFromOperator(new SearchComparison(ISearchComparison::COMPARE_EQUAL, 'tagname', $tag), $userId);
 		return $this->search($query);
 	}
@@ -341,13 +300,9 @@ class Folder extends Node implements IFolder {
 		return $this->search($query);
 	}
 
-	/**
-	 * @param int $id
-	 * @return \OCP\Files\Node[]
-	 */
 	#[\Override]
-	public function getById($id) {
-		return $this->root->getByIdInPath((int)$id, $this->getPath());
+	public function getById(int $id): array {
+		return $this->root->getByIdInPath($id, $this->getPath());
 	}
 
 	#[\Override]
@@ -363,9 +318,7 @@ class Folder extends Node implements IFolder {
 	 * So in that case we directly check the mount of the root if it contains
 	 * the id. If it does we check if the path is inside the path we are working
 	 * in.
-	 *
-	 * @param int $id
-	 * @return array
+	 * @return list<INode>
 	 */
 	protected function getByIdInRootMount(int $id): array {
 		if (!method_exists($this->root, 'createNode')) {
@@ -374,9 +327,14 @@ class Folder extends Node implements IFolder {
 			// be exposed and made public, it is not part of an interface.
 			return [];
 		}
+
 		$mount = $this->root->getMount('');
 		$storage = $mount->getStorage();
-		$cacheEntry = $storage?->getCache($this->path)->get($id);
+		if ($storage === null) {
+			return [];
+		}
+
+		$cacheEntry = $storage->getCache($this->path)->get($id);
 		if (!$cacheEntry) {
 			return [];
 		}
@@ -388,7 +346,7 @@ class Folder extends Node implements IFolder {
 			return [];
 		}
 
-		return [$this->root->createNode(
+		return [$this->createNode(
 			$absolutePath, new \OC\Files\FileInfo(
 				$absolutePath,
 				$storage,
@@ -399,12 +357,16 @@ class Folder extends Node implements IFolder {
 	}
 
 	#[\Override]
-	public function getFreeSpace() {
-		return $this->view->free_space($this->path);
+	public function getFreeSpace(): int|float {
+		if (($freeSpace = $this->view->free_space($this->path)) !== false) {
+			return $freeSpace;
+		}
+
+		throw new GenericFileException();
 	}
 
 	#[\Override]
-	public function delete() {
+	public function delete(): void {
 		if ($this->checkPermissions(Constants::PERMISSION_DELETE)) {
 			$this->sendHooks(['preDelete']);
 			$fileInfo = $this->getFileInfo();
@@ -417,20 +379,14 @@ class Folder extends Node implements IFolder {
 		}
 	}
 
-	/**
-	 * Add a suffix to the name in case the file exists
-	 *
-	 * @param string $filename
-	 * @return string
-	 * @throws NotPermittedException
-	 */
 	#[\Override]
-	public function getNonExistingName($filename) {
+	public function getNonExistingName(string $filename): string {
 		$path = $this->getPath();
 		if ($path === '/') {
 			$path = '';
 		}
-		if ($pos = strrpos($filename, '.')) {
+
+		if (($pos = strrpos($filename, '.')) !== false) {
 			$name = substr($filename, 0, $pos);
 			$ext = substr($filename, $pos);
 		} else {
@@ -439,12 +395,13 @@ class Folder extends Node implements IFolder {
 		}
 
 		$newpath = $path . '/' . $filename;
-		if ($this->view->file_exists($newpath)) {
-			if (preg_match_all('/\((\d+)\)/', $name, $matches, PREG_OFFSET_CAPTURE)) {
-				/** @var array<int<0, max>, array> $matches */
+		if ($this->view->file_exists($newpath) !== false) {
+			if (($result = preg_match_all('/\((\d+)\)/', $name, $matches, PREG_OFFSET_CAPTURE)) !== false && $result > 0) {
+				/** @var list<list<array{string, int}>> $matches */
 				//Replace the last "(number)" with "(number+1)"
+				/** @var int $last_match */
 				$last_match = count($matches[0]) - 1;
-				$counter = $matches[1][$last_match][0] + 1;
+				$counter = (int)$matches[1][$last_match][0] + 1;
 				$offset = $matches[0][$last_match][1];
 				$match_length = strlen($matches[0][$last_match][0]);
 			} else {
@@ -452,28 +409,25 @@ class Folder extends Node implements IFolder {
 				$match_length = 0;
 				$offset = false;
 			}
+
 			do {
-				if ($offset) {
+				if ($offset !== false) {
 					//Replace the last "(number)" with "(number+1)"
 					$newname = substr_replace($name, '(' . $counter . ')', $offset, $match_length);
 				} else {
 					$newname = $name . ' (' . $counter . ')';
 				}
+
 				$newpath = $path . '/' . $newname . $ext;
-				$counter++;
+				++$counter;
 			} while ($this->view->file_exists($newpath));
 		}
 
-		return trim($this->getRelativePath($newpath), '/');
+		return trim($this->getRelativePath($newpath) ?? '', '/');
 	}
 
-	/**
-	 * @param int $limit
-	 * @param int $offset
-	 * @return INode[]
-	 */
 	#[\Override]
-	public function getRecent($limit, $offset = 0) {
+	public function getRecent(int $limit, int $offset = 0): array {
 		$filterOutNonEmptyFolder = new SearchBinaryOperator(
 			// filter out non empty folders
 			ISearchBinaryOperator::OPERATOR_OR,
@@ -537,7 +491,7 @@ class Folder extends Node implements IFolder {
 	}
 
 	#[\Override]
-	public function verifyPath($fileName, $readonly = false): void {
+	public function verifyPath(string $fileName, bool $readonly = false): void {
 		$this->view->verifyPath(
 			$this->getPath(),
 			$fileName,
@@ -567,9 +521,11 @@ class Folder extends Node implements IFolder {
 				if (!($folder instanceof Folder)) {
 					throw new NotPermittedException("Unable to create folder $path. Parent is not a directory.");
 				}
+
 				return $folder->newFolder(basename($path));
 			}
-			$i++;
+
+			++$i;
 			if ($i === $maxRetries) {
 				throw new NotPermittedException('Unable to load or create folder.');
 			}

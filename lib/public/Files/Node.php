@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * SPDX-FileCopyrightText: 2016-2024 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
@@ -10,7 +12,9 @@
 
 namespace OCP\Files;
 
+use OCP\Constants;
 use OCP\Files\Storage\IStorage;
+use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
 
 /**
@@ -23,133 +27,118 @@ interface Node extends FileInfo {
 	 * Move the file or folder to a new location
 	 *
 	 * @param string $targetPath the absolute target path
-	 * @return Node
 	 * @throws NotFoundException
 	 * @throws NotPermittedException if move not allowed or failed
 	 * @throws LockedException
 	 * @throws InvalidPathException
 	 * @since 6.0.0
 	 */
-	public function move($targetPath);
+	public function move(string $targetPath): Node;
 
 	/**
 	 * Delete the file or folder
 	 *
-	 * @return void
 	 * @throws NotPermittedException
 	 * @throws InvalidPathException
 	 * @throws NotFoundException
 	 * @since 6.0.0
 	 */
-	public function delete();
+	public function delete(): void;
 
 	/**
 	 * Copy the file or folder to a new location
 	 *
 	 * @param string $targetPath the absolute target path
-	 * @return Node
 	 * @since 6.0.0
 	 */
-	public function copy($targetPath);
+	public function copy(string $targetPath): Node;
 
 	/**
 	 * Change the modified date of the file or folder
 	 * If $mtime is omitted the current time will be used
 	 *
-	 * @param int $mtime (optional) modified date as unix timestamp
+	 * @param ?int $mtime (optional) modified date as unix timestamp
 	 * @throws InvalidPathException
 	 * @throws NotFoundException
 	 * @throws NotPermittedException
-	 * @return void
 	 * @since 6.0.0
 	 */
-	public function touch($mtime = null);
+	public function touch(?int $mtime = null): void;
 
 	/**
 	 * Get the storage backend the file or folder is stored on
 	 *
-	 * @return IStorage
 	 * @throws NotFoundException
 	 * @since 6.0.0
 	 */
 	#[\Override]
-	public function getStorage();
+	public function getStorage(): IStorage;
 
 	/**
 	 * Get the full path of the file or folder
 	 *
-	 * @return string
 	 * @since 6.0.0
 	 */
 	#[\Override]
-	public function getPath();
+	public function getPath(): string;
 
 	/**
 	 * Get the path of the file or folder relative to the mountpoint of it's storage
 	 *
-	 * @return string
 	 * @since 6.0.0
 	 */
 	#[\Override]
-	public function getInternalPath();
+	public function getInternalPath(): string;
 
 	/**
 	 * Get the internal file id for the file or folder
 	 *
-	 * @return int
 	 * @throws InvalidPathException
 	 * @throws NotFoundException
 	 * @since 6.0.0
 	 */
 	#[\Override]
-	public function getId();
+	public function getId(): int;
 
 	/**
 	 * Get metadata of the file or folder
-	 * The returned array contains the following values:
-	 *  - mtime
-	 *  - size
 	 *
-	 * @return array
+	 * @return array{mtime: int, size: int|float}
 	 * @since 6.0.0
 	 */
-	public function stat();
+	public function stat(): array;
 
 	/**
 	 * Get the modified date of the file or folder as unix timestamp
 	 *
-	 * @return int
 	 * @throws InvalidPathException
 	 * @throws NotFoundException
 	 * @since 6.0.0
 	 */
 	#[\Override]
-	public function getMTime();
+	public function getMTime(): int;
 
 	/**
 	 * Get the size of the file or folder in bytes
 	 *
-	 * @param bool $includeMounts
-	 * @return int|float
 	 * @throws InvalidPathException
 	 * @throws NotFoundException
 	 * @since 6.0.0
 	 */
 	#[\Override]
-	public function getSize($includeMounts = true);
+	public function getSize(bool $includeMounts = true): int|float;
 
 	/**
 	 * Get the Etag of the file or folder
 	 * The Etag is an string id used to detect changes to a file or folder,
 	 * every time the file or folder is changed the Etag will change to
 	 *
-	 * @return string
 	 * @throws InvalidPathException
 	 * @throws NotFoundException
 	 * @since 6.0.0
 	 */
 	#[\Override]
-	public function getEtag();
+	public function getEtag(): string;
 
 	/**
 	 * Get the permissions of the file or folder as a combination of one or more of the following constants:
@@ -170,63 +159,57 @@ interface Node extends FileInfo {
 	/**
 	 * Check if the file or folder is readable
 	 *
-	 * @return bool
 	 * @throws InvalidPathException
 	 * @throws NotFoundException
 	 * @since 6.0.0
 	 */
 	#[\Override]
-	public function isReadable();
+	public function isReadable(): bool;
 
 	/**
 	 * Check if the file or folder is writable
 	 *
-	 * @return bool
 	 * @throws InvalidPathException
 	 * @throws NotFoundException
 	 * @since 6.0.0
 	 */
 	#[\Override]
-	public function isUpdateable();
+	public function isUpdateable(): bool;
 
 	/**
 	 * Check if the file or folder is deletable
 	 *
-	 * @return bool
 	 * @throws InvalidPathException
 	 * @throws NotFoundException
 	 * @since 6.0.0
 	 */
 	#[\Override]
-	public function isDeletable();
+	public function isDeletable(): bool;
 
 	/**
 	 * Check if the file or folder is shareable
 	 *
-	 * @return bool
 	 * @throws InvalidPathException
 	 * @throws NotFoundException
 	 * @since 6.0.0
 	 */
 	#[\Override]
-	public function isShareable();
+	public function isShareable(): bool;
 
 	/**
 	 * Get the parent folder of the file or folder
 	 *
-	 * @return Folder
 	 * @since 6.0.0
 	 */
-	public function getParent();
+	public function getParent(): Folder;
 
 	/**
 	 * Get the filename of the file or folder
 	 *
-	 * @return string
 	 * @since 6.0.0
 	 */
 	#[\Override]
-	public function getName();
+	public function getName(): string;
 
 	/**
 	 * Acquire a lock on this file or folder.
@@ -245,11 +228,11 @@ interface Node extends FileInfo {
 	 * Note that in most cases you won't need to manually manage the locks for any files you're working with,
 	 * any filesystem operation will automatically acquire the relevant locks for that operation.
 	 *
-	 * @param int $type \OCP\Lock\ILockingProvider::LOCK_SHARED or \OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE
+	 * @param ILockingProvider::LOCK_* $type
 	 * @throws LockedException
 	 * @since 9.1.0
 	 */
-	public function lock($type);
+	public function lock(int $type): void;
 
 	/**
 	 * Check the type of an existing lock.
@@ -260,11 +243,11 @@ interface Node extends FileInfo {
 	 * A locked exception will be thrown when these preconditions are not met.
 	 * Note that this is also the case if no existing lock exists for the file.
 	 *
-	 * @param int $targetType \OCP\Lock\ILockingProvider::LOCK_SHARED or \OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE
+	 * @param ILockingProvider::LOCK_* $targetType
 	 * @throws LockedException
 	 * @since 9.1.0
 	 */
-	public function changeLock($targetType);
+	public function changeLock(int $targetType): void;
 
 	/**
 	 * Release an existing lock.
@@ -273,9 +256,9 @@ interface Node extends FileInfo {
 	 *
 	 * Note that this method will not give any sort of error when trying to free a lock that doesn't exist.
 	 *
-	 * @param int $type \OCP\Lock\ILockingProvider::LOCK_SHARED or \OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE
+	 * @param ILockingProvider::LOCK_* $type
 	 * @throws LockedException
 	 * @since 9.1.0
 	 */
-	public function unlock($type);
+	public function unlock(int $type): void;
 }

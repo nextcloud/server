@@ -38,13 +38,11 @@ interface IRootFolder extends Folder {
 	/**
 	 * Get a file or folder by fileid, inside a parent path
 	 *
-	 * @param int $id
-	 * @param string $path
-	 * @return Node[]
+	 * @return list<Node>
 	 *
 	 * @since 24.0.0
 	 */
-	public function getByIdInPath(int $id, string $path);
+	public function getByIdInPath(int $id, string $path): array;
 
 	/**
 	 * get a file or folder inside the folder by its internal id
@@ -58,11 +56,9 @@ interface IRootFolder extends Folder {
 	 * Apps that require accurate information about the users access to the file should use getByIdInPath
 	 * instead of pick the correct node out of the result.
 	 *
-	 * @param int $id
-	 * @return Node|null
 	 * @since 29.0.0
 	 */
-	public function getFirstNodeByIdInPath(int $id, string $path): ?Node;
+	public function getFirstNodeByIdInPath(int $id, string $path): ?INode;
 
 	/**
 	 * @return list<IMountPoint>
@@ -74,9 +70,6 @@ interface IRootFolder extends Folder {
 	/**
 	 * Create a `Node` for a file or folder from the cache entry and mountpoint
 	 *
-	 * @param ICacheEntry $cacheEntry
-	 * @param IMountPoint $mountPoint
-	 * @return Node
 	 * @since 28.0.0
 	 */
 	public function getNodeFromCacheEntryAndMount(ICacheEntry $cacheEntry, IMountPoint $mountPoint): INode;
@@ -87,7 +80,6 @@ interface IRootFolder extends Folder {
 	public function getMount(string $mountPoint): IMountPoint;
 
 	/**
-	 * @return string
 	 * @since 30.0.0
 	 */
 	public function getAppDataDirectoryName(): string;

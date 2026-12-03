@@ -70,6 +70,23 @@
 		<directory name="lib/private/SystemReport"/>
 		<directory name="tests/lib/SystemReport"/>
 		<file name="apps/dav/lib/Connector/Sabre/QuotaPlugin.php"/>
+		<file name="lib/private/Files/FileInfo.php"/>
+		<file name="lib/private/Files/Node/File.php"/>
+		<file name="lib/private/Files/Node/Folder.php"/>
+		<file name="lib/private/Files/Node/LazyFolder.php"/>
+		<file name="lib/private/Files/Node/LazyRoot.php"/>
+		<file name="lib/private/Files/Node/LazyUserFolder.php"/>
+		<file name="lib/private/Files/Node/Node.php"/>
+		<file name="lib/private/Files/Node/NonExistingFile.php"/>
+		<file name="lib/private/Files/Node/NonExistingFolder.php"/>
+		<file name="lib/private/Files/Node/Root.php"/>
+		<file name="lib/private/Files/Node/UserFolder.php"/>
+		<file name="lib/public/Files/File.php"/>
+		<file name="lib/public/Files/FileInfo.php"/>
+		<file name="lib/public/Files/Folder.php"/>
+		<file name="lib/public/Files/IRootFolder.php"/>
+		<file name="lib/public/Files/IUserFolder.php"/>
+		<file name="lib/public/Files/Node.php"/>
 		<ignoreFiles>
 			<!-- Circles internals are used -->
 			<file name="core/Sharing/Recipient/TeamShareRecipientType.php"/>

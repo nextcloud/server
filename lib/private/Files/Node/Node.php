@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * SPDX-FileCopyrightText: 2016-2024 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
@@ -13,31 +15,31 @@ use OC\Files\View;
 use OCP\Constants;
 use OCP\EventDispatcher\GenericEvent;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files;
 use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\DavUtil;
 use OCP\Files\FileInfo;
+use OCP\Files\Folder;
 use OCP\Files\InvalidPathException;
 use OCP\Files\IRootFolder;
+use OCP\Files\Mount\IMountPoint;
 use OCP\Files\Mount\IMovableMount;
 use OCP\Files\Node as INode;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
-use OCP\Lock\LockedException;
+use OCP\Files\Storage\IStorage;
+use OCP\IUser;
 use OCP\PreConditionNotMetException;
 use OCP\Server;
 
 // FIXME: this class really should be abstract (+1)
 class Node implements INode {
-	/**
-	 * @param string $path
-	 * @param FileInfo $fileInfo
-	 */
 	public function __construct(
 		protected IRootFolder $root,
 		protected View $view,
-		protected $path,
+		protected string $path,
 		protected ?FileInfo $fileInfo = null,
-		protected ?INode $parent = null,
+		protected ?Folder $parent = null,
 		private bool $infoHasSubMountsIncluded = true,
 	) {
 		if (Filesystem::normalizePath($view->getRoot()) !== '/') {
@@ -48,26 +50,25 @@ class Node implements INode {
 	/**
 	 * Creates a Node of the same type that represents a non-existing path
 	 *
-	 * @param string $path path
-	 * @return Node non-existing node
 	 * @throws \Exception
 	 */
-	protected function createNonExistingNode($path) {
+	protected function createNonExistingNode(string $path): INode {
 		throw new \Exception('Must be implemented by subclasses');
 	}
 
 	/**
 	 * Returns the matching file info
 	 *
-	 * @return FileInfo
 	 * @throws InvalidPathException
 	 * @throws NotFoundException
+	 * @psalm-suppress InvalidNullableReturnType false-positive
 	 */
-	public function getFileInfo(bool $includeMountPoint = true) {
-		if (!$this->fileInfo) {
+	public function getFileInfo(bool $includeMountPoint = true): FileInfo {
+		if (!$this->fileInfo instanceof FileInfo) {
 			if (!Filesystem::isValidPath($this->path)) {
 				throw new InvalidPathException();
 			}
+
 			$fileInfo = $this->view->getFileInfo($this->path, $includeMountPoint);
 			$this->infoHasSubMountsIncluded = $includeMountPoint;
 			if ($fileInfo instanceof FileInfo) {
@@ -79,17 +80,19 @@ class Node implements INode {
 			if ($this->fileInfo instanceof \OC\Files\FileInfo) {
 				$this->view->addSubMounts($this->fileInfo);
 			}
+
 			$this->infoHasSubMountsIncluded = true;
 		}
+
+		/** @psalm-suppress NullableReturnStatement false-positive */
 		return $this->fileInfo;
 	}
 
 	/**
-	 * @param string[] $hooks
+	 * @param list<string> $hooks
 	 */
-	protected function sendHooks($hooks, ?array $args = null) {
-		$args = !empty($args) ? $args : [$this];
-		/** @var IEventDispatcher $dispatcher */
+	protected function sendHooks(array $hooks, ?array $args = null): void {
+		$args = $args !== null && $args !== [] ? $args : [$this];
 		$dispatcher = Server::get(IEventDispatcher::class);
 		foreach ($hooks as $hook) {
 			if ($hook === 'postWrite' && method_exists($this->root, 'emit')) {
@@ -97,45 +100,40 @@ class Node implements INode {
 			}
 
 			if (in_array($hook, ['preWrite', 'postWrite', 'preCreate', 'postCreate', 'preTouch', 'postTouch', 'preDelete', 'postDelete'], true)) {
+				/** @psalm-suppress DeprecatedClass */
 				$event = new GenericEvent($args[0]);
 			} else {
+				/** @psalm-suppress DeprecatedClass */
 				$event = new GenericEvent($args);
 			}
 
-			$dispatcher->dispatch('\OCP\Files::' . $hook, $event);
+			/** @psalm-suppress DeprecatedMethod, DeprecatedClass */
+			$dispatcher->dispatch(Files::class . '::' . $hook, $event);
 		}
 	}
 
 	/**
-	 * @param int $permissions
-	 * @return bool
+	 * @param Constants::PERMISSION_* $permissions
 	 * @throws InvalidPathException
 	 * @throws NotFoundException
 	 */
-	protected function checkPermissions($permissions) {
+	protected function checkPermissions(int $permissions): bool {
 		return ($this->getPermissions() & $permissions) === $permissions;
 	}
 
 	#[\Override]
-	public function delete() {
+	public function delete(): void {
 	}
 
-	/**
-	 * @param int $mtime
-	 * @throws InvalidPathException
-	 * @throws NotFoundException
-	 * @throws NotPermittedException
-	 */
 	#[\Override]
-	public function touch($mtime = null) {
+	public function touch(?int $mtime = null): void {
 		if ($this->checkPermissions(Constants::PERMISSION_UPDATE)) {
 			$this->sendHooks(['preTouch']);
 			$this->view->touch($this->path, $mtime);
 			$this->sendHooks(['postTouch']);
-			if ($this->fileInfo) {
-				if (is_null($mtime)) {
-					$mtime = time();
-				}
+			if ($this->fileInfo instanceof \OC\Files\FileInfo) {
+				$mtime ??= time();
+
 				$this->fileInfo['mtime'] = $mtime;
 			}
 		} else {
@@ -144,143 +142,85 @@ class Node implements INode {
 	}
 
 	#[\Override]
-	public function getStorage() {
+	public function getStorage(): IStorage {
 		$storage = $this->getMountPoint()->getStorage();
 		if (!$storage) {
 			throw new \Exception('No storage for node');
 		}
+
 		return $storage;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
-	public function getPath() {
+	public function getPath(): string {
 		return $this->path;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
-	public function getInternalPath() {
+	public function getInternalPath(): string {
 		return $this->getFileInfo(false)->getInternalPath();
 	}
 
-	/**
-	 * @return int
-	 * @throws InvalidPathException
-	 * @throws NotFoundException
-	 */
 	#[\Override]
-	public function getId() {
+	public function getId(): int {
 		return $this->getFileInfo(false)->getId() ?? -1;
 	}
 
-	/**
-	 * @return array
-	 */
 	#[\Override]
-	public function stat() {
+	public function stat(): array {
 		return $this->view->stat($this->path);
 	}
 
-	/**
-	 * @return int
-	 * @throws InvalidPathException
-	 * @throws NotFoundException
-	 */
 	#[\Override]
-	public function getMTime() {
+	public function getMTime(): int {
 		return $this->getFileInfo()->getMTime();
 	}
 
-	/**
-	 * @param bool $includeMounts
-	 * @return int|float
-	 * @throws InvalidPathException
-	 * @throws NotFoundException
-	 */
 	#[\Override]
-	public function getSize($includeMounts = true): int|float {
+	public function getSize(bool $includeMounts = true): int|float {
 		return $this->getFileInfo()->getSize($includeMounts);
 	}
 
-	/**
-	 * @return string
-	 * @throws InvalidPathException
-	 * @throws NotFoundException
-	 */
 	#[\Override]
-	public function getEtag() {
+	public function getEtag(): string {
 		return $this->getFileInfo()->getEtag();
 	}
 
-	/**
-	 * @throws InvalidPathException
-	 * @throws NotFoundException
-	 */
 	#[\Override]
 	public function getPermissions(): int {
 		return $this->getFileInfo(false)->getPermissions();
 	}
 
-	/**
-	 * @return bool
-	 * @throws InvalidPathException
-	 * @throws NotFoundException
-	 */
 	#[\Override]
-	public function isReadable() {
+	public function isReadable(): bool {
 		return $this->getFileInfo(false)->isReadable();
 	}
 
-	/**
-	 * @return bool
-	 * @throws InvalidPathException
-	 * @throws NotFoundException
-	 */
 	#[\Override]
-	public function isUpdateable() {
+	public function isUpdateable(): bool {
 		return $this->getFileInfo(false)->isUpdateable();
 	}
 
-	/**
-	 * @return bool
-	 * @throws InvalidPathException
-	 * @throws NotFoundException
-	 */
 	#[\Override]
-	public function isDeletable() {
+	public function isDeletable(): bool {
 		return $this->getFileInfo(false)->isDeletable();
 	}
 
-	/**
-	 * @return bool
-	 * @throws InvalidPathException
-	 * @throws NotFoundException
-	 */
 	#[\Override]
-	public function isShareable() {
+	public function isShareable(): bool {
 		return $this->getFileInfo(false)->isShareable();
 	}
 
-	/**
-	 * @return bool
-	 * @throws InvalidPathException
-	 * @throws NotFoundException
-	 */
 	#[\Override]
-	public function isCreatable() {
+	public function isCreatable(): bool {
 		return $this->getFileInfo(false)->isCreatable();
 	}
 
 	#[\Override]
-	public function getParent(): INode|IRootFolder {
-		if ($this->parent === null) {
+	public function getParent(): Folder {
+		if (!$this->parent instanceof INode) {
 			$newPath = dirname($this->path);
-			if ($newPath === '' || $newPath === '.' || $newPath === '/') {
+			if (in_array($newPath, ['', '.', '/'], true)) {
 				return $this->root;
 			}
 
@@ -288,9 +228,9 @@ class Node implements INode {
 			try {
 				$fileInfo = $this->getFileInfo(false);
 			} catch (NotFoundException) {
-				$this->parent = $this->root->get($newPath);
-				/** @var \OCP\Files\Folder $this->parent */
-				return $this->parent;
+				/** @var Folder $parent */
+				$parent = $this->root->get($newPath);
+				return $this->parent = $parent;
 			}
 
 			// gather the metadata we already know about our parent
@@ -300,37 +240,32 @@ class Node implements INode {
 			];
 
 			// and create lazy folder with it instead of always querying
-			$this->parent = new LazyFolder($this->root, function () use ($newPath) {
-				return $this->root->get($newPath);
+			$this->parent = new LazyFolder($this->root, function () use ($newPath): Folder {
+				/** @var Folder $parent */
+				$parent = $this->root->get($newPath);
+				return $parent;
 			}, $parentData);
 		}
 
 		return $this->parent;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
-	public function getName() {
+	public function getName(): string {
 		return basename($this->path);
 	}
 
-	/**
-	 * @param string $path
-	 * @return string
-	 */
-	protected function normalizePath($path) {
+	protected function normalizePath(string $path): string {
 		return Filesystem::normalizePath($path);
 	}
 
 	#[\Override]
-	public function isMounted() {
+	public function isMounted(): bool {
 		return $this->getFileInfo(false)->isMounted();
 	}
 
 	#[\Override]
-	public function isShared() {
+	public function isShared(): bool {
 		return $this->getFileInfo(false)->isShared();
 	}
 
@@ -340,32 +275,33 @@ class Node implements INode {
 	}
 
 	#[\Override]
-	public function getMimePart() {
+	public function getMimePart(): string {
 		return $this->getFileInfo(false)->getMimePart();
 	}
 
 	#[\Override]
-	public function getType() {
+	public function getType(): string {
 		return $this->getFileInfo(false)->getType();
 	}
 
 	#[\Override]
-	public function isEncrypted() {
+	public function isEncrypted(): bool {
 		return $this->getFileInfo(false)->isEncrypted();
 	}
 
 	#[\Override]
-	public function getMountPoint() {
+	public function getMountPoint(): IMountPoint {
 		return $this->getFileInfo(false)->getMountPoint();
 	}
 
 	#[\Override]
-	public function getOwner() {
+	public function getOwner(): ?IUser {
 		return $this->getFileInfo(false)->getOwner();
 	}
 
 	#[\Override]
-	public function getChecksum() {
+	public function getChecksum(): string {
+		return '';
 	}
 
 	#[\Override]
@@ -373,70 +309,44 @@ class Node implements INode {
 		return $this->getFileInfo(false)->getExtension();
 	}
 
-	/**
-	 * @param int $type \OCP\Lock\ILockingProvider::LOCK_SHARED or \OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE
-	 * @throws LockedException
-	 */
 	#[\Override]
-	public function lock($type) {
+	public function lock(int $type): void {
 		$this->view->lockFile($this->path, $type);
 	}
 
-	/**
-	 * @param int $type \OCP\Lock\ILockingProvider::LOCK_SHARED or \OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE
-	 * @throws LockedException
-	 */
 	#[\Override]
-	public function changeLock($type) {
-		$this->view->changeLock($this->path, $type);
+	public function changeLock(int $targetType): void {
+		$this->view->changeLock($this->path, $targetType);
 	}
 
-	/**
-	 * @param int $type \OCP\Lock\ILockingProvider::LOCK_SHARED or \OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE
-	 * @throws LockedException
-	 */
 	#[\Override]
-	public function unlock($type) {
+	public function unlock(int $type): void {
 		$this->view->unlockFile($this->path, $type);
 	}
 
-	/**
-	 * @param string $targetPath
-	 * @return INode
-	 * @throws InvalidPathException
-	 * @throws NotFoundException
-	 * @throws NotPermittedException if copy not allowed or failed
-	 */
 	#[\Override]
-	public function copy($targetPath) {
+	public function copy(string $targetPath): INode {
 		$targetPath = $this->normalizePath($targetPath);
 		$parent = $this->root->get(dirname($targetPath));
 		if ($parent instanceof Folder && Filesystem::isValidPath($targetPath) && $parent->isCreatable()) {
 			$nonExisting = $this->createNonExistingNode($targetPath);
 			$this->sendHooks(['preCopy'], [$this, $nonExisting]);
 			$this->sendHooks(['preWrite'], [$nonExisting]);
-			if (!$this->view->copy($this->path, $targetPath)) {
+			if ($this->view->copy($this->path, $targetPath) === false) {
 				throw new NotPermittedException('Could not copy ' . $this->path . ' to ' . $targetPath);
 			}
+
 			$targetNode = $this->root->get($targetPath);
 			$this->sendHooks(['postCopy'], [$this, $targetNode]);
 			$this->sendHooks(['postWrite'], [$targetNode]);
 			return $targetNode;
-		} else {
-			throw new NotPermittedException('No permission to copy to path ' . $targetPath);
 		}
+
+		throw new NotPermittedException('No permission to copy to path ' . $targetPath);
 	}
 
-	/**
-	 * @param string $targetPath
-	 * @return INode
-	 * @throws InvalidPathException
-	 * @throws NotFoundException
-	 * @throws NotPermittedException if move not allowed or failed
-	 * @throws LockedException
-	 */
 	#[\Override]
-	public function move($targetPath) {
+	public function move($targetPath): INode {
 		$targetPath = $this->normalizePath($targetPath);
 		$parent = $this->root->get(dirname($targetPath));
 		if (
@@ -457,6 +367,7 @@ class Node implements INode {
 				$canMove = $this->isDeletable()
 					|| ($this->getInternalPath() === '' && $this->getMountPoint() instanceof IMovableMount);
 			}
+
 			if (!$canMove) {
 				throw new NotPermittedException('No permission to move ' . $this->path);
 			}
@@ -464,26 +375,24 @@ class Node implements INode {
 			$nonExisting = $this->createNonExistingNode($targetPath);
 			$this->sendHooks(['preRename'], [$this, $nonExisting]);
 			$this->sendHooks(['preWrite'], [$nonExisting]);
-			if (!$this->view->rename($this->path, $targetPath)) {
+			if ($this->view->rename($this->path, $targetPath) === false) {
 				throw new NotPermittedException('Could not move ' . $this->path . ' to ' . $targetPath);
 			}
 
 			$mountPoint = $this->getMountPoint();
-			if ($mountPoint) {
-				// update the cached fileinfo with the new (internal) path
-				/** @var \OC\Files\FileInfo $oldFileInfo */
-				$oldFileInfo = $this->getFileInfo();
-				$this->fileInfo = new \OC\Files\FileInfo($targetPath, $oldFileInfo->getStorage(), $mountPoint->getInternalPath($targetPath), $oldFileInfo->getData(), $mountPoint, $oldFileInfo->getOwner());
-			}
+			// update the cached fileinfo with the new (internal) path
+			/** @var \OC\Files\FileInfo $oldFileInfo */
+			$oldFileInfo = $this->getFileInfo();
+			$this->fileInfo = new \OC\Files\FileInfo($targetPath, $oldFileInfo->getStorage(), $mountPoint->getInternalPath($targetPath), $oldFileInfo->getData(), $mountPoint, $oldFileInfo->getOwner());
 
 			$targetNode = $this->root->get($targetPath);
 			$this->sendHooks(['postRename'], [$this, $targetNode]);
 			$this->sendHooks(['postWrite'], [$targetNode]);
 			$this->path = $targetPath;
 			return $targetNode;
-		} else {
-			throw new NotPermittedException('No permission to move to path ' . $targetPath);
 		}
+
+		throw new NotPermittedException('No permission to move to path ' . $targetPath);
 	}
 
 	#[\Override]
@@ -506,10 +415,6 @@ class Node implements INode {
 		return $this->getFileInfo()->getParentId();
 	}
 
-	/**
-	 * @inheritDoc
-	 * @return array<string, int|string|bool|float|string[]|int[]>
-	 */
 	#[\Override]
 	public function getMetadata(): array {
 		return $this->getFileInfo()->getMetadata();

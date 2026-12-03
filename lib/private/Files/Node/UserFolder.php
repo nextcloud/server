@@ -21,16 +21,16 @@ use OCP\IUser;
 /**
  * @since 32.0.0
  */
-class UserFolder extends Folder implements IUserFolder {
+final class UserFolder extends Folder implements IUserFolder {
 
 	public function __construct(
 		IRootFolder $root,
 		View $view,
 		string $path,
 		?IFolder $parent,
-		protected IConfig $config,
-		protected IUser $user,
-		protected ICacheFactory $cacheFactory,
+		private readonly IConfig $config,
+		private readonly IUser $user,
+		private readonly ICacheFactory $cacheFactory,
 	) {
 		parent::__construct($root, $view, $path, parent: $parent);
 	}
@@ -40,8 +40,9 @@ class UserFolder extends Folder implements IUserFolder {
 		// return from cache if requested and we already cached it
 		$memcache = $this->cacheFactory->createLocal('storage_info');
 		if ($useCache) {
+			/** @var ?array{used: int|float, free: int|float, total: int|float, quota: int|float, relative: float} $cached */
 			$cached = $memcache->get($this->getPath());
-			if ($cached) {
+			if ($cached !== null) {
 				return $cached;
 			}
 		}
@@ -49,7 +50,6 @@ class UserFolder extends Folder implements IUserFolder {
 		$quotaIncludeExternalStorage = $this->config->getSystemValueBool('quota_include_external_storage');
 		$rootInfo = $this->getFileInfo($quotaIncludeExternalStorage);
 
-		/** @var int|float $used */
 		$used = max($rootInfo->getSize(), 0.0);
 		/** @var int|float $quota */
 		$quota = FileInfo::SPACE_UNLIMITED;
@@ -71,13 +71,13 @@ class UserFolder extends Folder implements IUserFolder {
 		}
 
 		if ($free >= 0) {
-			$total = $free + $used;
+			$total = (float)$free + (float)$used;
 		} else {
 			$total = $free; //either unknown or unlimited
 		}
 
 		$relative = $total > 0
-			? $used / $total
+			? (float)$used / $total
 			: 0;
 
 		$info = [

@@ -12,10 +12,15 @@ use OC\Files\Filesystem;
 use OC\Files\Utils\PathHelper;
 use OCP\Constants;
 use OCP\Files\Cache\ICacheEntry;
+use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\Mount\IMountPoint;
 use OCP\Files\Node;
 use OCP\Files\NotPermittedException;
+use OCP\Files\Search\ISearchQuery;
+use OCP\Files\Storage\IStorage;
+use OCP\IUser;
 use Override;
 
 /**
@@ -28,19 +33,15 @@ use Override;
  */
 class LazyFolder implements Folder {
 	protected ?Folder $folder = null;
-	protected IRootFolder $rootFolder;
 
 	/**
-	 * @param IRootFolder $rootFolder
 	 * @param \Closure(): Folder $folderClosure
-	 * @param array $data
 	 */
 	public function __construct(
-		IRootFolder $rootFolder,
-		private \Closure $folderClosure,
+		protected IRootFolder $rootFolder,
+		private readonly \Closure $folderClosure,
 		protected array $data = [],
 	) {
-		$this->rootFolder = $rootFolder;
 	}
 
 	protected function getRootFolder(): IRootFolder {
@@ -48,9 +49,8 @@ class LazyFolder implements Folder {
 	}
 
 	protected function getRealFolder(): Folder {
-		if ($this->folder === null) {
-			$this->folder = call_user_func($this->folderClosure);
-		}
+		$this->folder ??= call_user_func($this->folderClosure);
+
 		return $this->folder;
 	}
 
@@ -62,12 +62,12 @@ class LazyFolder implements Folder {
 	 * @param $args
 	 * @return mixed
 	 */
-	public function __call($method, $args) {
+	public function __call(string $method, array $args) {
 		return call_user_func_array([$this->getRealFolder(), $method], $args);
 	}
 
 	#[\Override]
-	public function get($path) {
+	public function get($path): Node {
 		return $this->getRootFolder()->get($this->getFullPath($path));
 	}
 
@@ -76,351 +76,270 @@ class LazyFolder implements Folder {
 		return $this->getRootFolder()->getOrCreateFolder($this->getFullPath($path), $maxRetries);
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function delete() {
-		return $this->__call(__FUNCTION__, func_get_args());
-	}
-
-	/**
-	 * @inheritDoc
-	 */
-	#[\Override]
-	public function copy($targetPath) {
-		return $this->__call(__FUNCTION__, func_get_args());
-	}
-
-	/**
-	 * @inheritDoc
-	 */
-	#[\Override]
-	public function touch($mtime = null) {
+	public function delete(): void {
 		$this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function getStorage() {
+	public function copy($targetPath): Node {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function getPath() {
-		if (isset($this->data['path'])) {
-			return $this->data['path'];
-		}
+	public function touch($mtime = null): void {
+		$this->__call(__FUNCTION__, func_get_args());
+	}
+
+	#[\Override]
+	public function getStorage(): IStorage {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function getInternalPath() {
+	public function getPath(): string {
+		/** @psalm-suppress MixedReturnStatement */
+		return $this->data['path'] ?? $this->__call(__FUNCTION__, func_get_args());
+	}
+
+	#[\Override]
+	public function getInternalPath(): string {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function getId() {
-		if (isset($this->data['fileid'])) {
-			return $this->data['fileid'];
-		}
+	public function getId(): int {
+		/** @psalm-suppress MixedReturnStatement */
+		return $this->data['fileid'] ?? $this->__call(__FUNCTION__, func_get_args());
+	}
+
+	#[\Override]
+	public function stat(): array {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function stat() {
-		return $this->__call(__FUNCTION__, func_get_args());
+	public function getMTime(): int {
+		/** @psalm-suppress MixedReturnStatement */
+		return $this->data['mtime'] ?? $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
-	#[\Override]
-	public function getMTime() {
-		if (isset($this->data['mtime'])) {
-			return $this->data['mtime'];
-		}
-		return $this->__call(__FUNCTION__, func_get_args());
-	}
-
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
 	public function getSize($includeMounts = true): int|float {
-		if (isset($this->data['size'])) {
-			return $this->data['size'];
-		}
-		return $this->__call(__FUNCTION__, func_get_args());
+		/** @psalm-suppress MixedReturnStatement */
+		return $this->data['size'] ?? $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function getEtag() {
-		if (isset($this->data['etag'])) {
-			return $this->data['etag'];
-		}
-		return $this->__call(__FUNCTION__, func_get_args());
+	public function getEtag(): string {
+		/** @psalm-suppress MixedReturnStatement */
+		return $this->data['etag'] ?? $this->__call(__FUNCTION__, func_get_args());
 	}
 
 	#[\Override]
 	public function getPermissions(): int {
+		/** @psalm-suppress MixedReturnStatement */
+		return $this->data['permissions'] ?? $this->__call(__FUNCTION__, func_get_args());
+	}
+
+	#[\Override]
+	public function isReadable(): bool {
 		if (isset($this->data['permissions'])) {
-			return $this->data['permissions'];
+			return ((int)$this->data['permissions'] & Constants::PERMISSION_READ) === Constants::PERMISSION_READ;
 		}
+
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function isReadable() {
+	public function isUpdateable(): bool {
 		if (isset($this->data['permissions'])) {
-			return ($this->data['permissions'] & Constants::PERMISSION_READ) === Constants::PERMISSION_READ;
+			return ((int)$this->data['permissions'] & Constants::PERMISSION_UPDATE) === Constants::PERMISSION_UPDATE;
 		}
+
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function isUpdateable() {
+	public function isDeletable(): bool {
 		if (isset($this->data['permissions'])) {
-			return ($this->data['permissions'] & Constants::PERMISSION_UPDATE) === Constants::PERMISSION_UPDATE;
+			return ((int)$this->data['permissions'] & Constants::PERMISSION_DELETE) === Constants::PERMISSION_DELETE;
 		}
+
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function isDeletable() {
+	public function isShareable(): bool {
 		if (isset($this->data['permissions'])) {
-			return ($this->data['permissions'] & Constants::PERMISSION_DELETE) === Constants::PERMISSION_DELETE;
+			return ((int)$this->data['permissions'] & Constants::PERMISSION_SHARE) === Constants::PERMISSION_SHARE;
 		}
+
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function isShareable() {
-		if (isset($this->data['permissions'])) {
-			return ($this->data['permissions'] & Constants::PERMISSION_SHARE) === Constants::PERMISSION_SHARE;
-		}
+	public function getParent(): Folder {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function getParent() {
-		return $this->__call(__FUNCTION__, func_get_args());
-	}
-
-	/**
-	 * @inheritDoc
-	 */
-	#[\Override]
-	public function getName() {
+	public function getName(): string {
 		if (isset($this->data['path'])) {
-			return basename($this->data['path']);
+			return basename((string)$this->data['path']);
 		}
-		if (isset($this->data['name'])) {
-			return $this->data['name'];
-		}
-		return $this->__call(__FUNCTION__, func_get_args());
+
+		/** @psalm-suppress MixedReturnStatement */
+		return $this->data['name'] ?? $this->__call(__FUNCTION__, func_get_args());
 	}
 
 	#[\Override]
 	public function getMimetype(): string {
-		if (isset($this->data['mimetype'])) {
-			return $this->data['mimetype'];
-		}
-		return $this->__call(__FUNCTION__, func_get_args());
+		/** @psalm-suppress MixedReturnStatement */
+		return $this->data['mimetype'] ?? $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function getMimePart() {
+	public function getMimePart(): string {
 		if (isset($this->data['mimetype'])) {
-			[$part,] = explode('/', $this->data['mimetype']);
+			[$part,] = explode('/', (string)$this->data['mimetype']);
 			return $part;
 		}
+
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function isEncrypted() {
+	public function isEncrypted(): bool {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function getType() {
-		if (isset($this->data['type'])) {
-			return $this->data['type'];
-		}
+	public function getType(): string {
+		/** @psalm-suppress MixedReturnStatement */
+		return $this->data['type'] ?? $this->__call(__FUNCTION__, func_get_args());
+	}
+
+	#[\Override]
+	public function isShared(): bool {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function isShared() {
+	public function isMounted(): bool {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function isMounted() {
+	public function getMountPoint(): IMountPoint {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function getMountPoint() {
+	public function getOwner(): ?IUser {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function getOwner() {
-		return $this->__call(__FUNCTION__, func_get_args());
-	}
-
-	/**
-	 * @inheritDoc
-	 */
-	#[\Override]
-	public function getChecksum() {
+	public function getChecksum(): string {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
 	#[\Override]
 	public function getExtension(): string {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function getFullPath($path) {
+	public function getFullPath($path): string {
 		if (isset($this->data['path'])) {
 			$path = Filesystem::normalizePath($path);
 			if (!Filesystem::isValidPath($path)) {
 				throw new NotPermittedException('Invalid path "' . $path . '"');
 			}
+
+			/** @psalm-suppress MixedOperand psalm and rector fight over the cast */
 			return $this->data['path'] . $path;
 		}
+
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function isSubNode($node) {
+	public function isSubNode(Node $node): bool {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
 	#[Override]
 	public function getDirectoryListing(?string $mimetypeFilter = null): array {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
 	#[\Override]
-	public function nodeExists($path) {
-		return $this->__call(__FUNCTION__, func_get_args());
-	}
-
-	/**
-	 * @inheritDoc
-	 */
-	#[\Override]
-	public function newFolder($path) {
-		return $this->__call(__FUNCTION__, func_get_args());
-	}
-
-	/**
-	 * @inheritDoc
-	 */
-	#[\Override]
-	public function newFile($path, $content = null) {
-		return $this->__call(__FUNCTION__, func_get_args());
-	}
-
-	/**
-	 * @inheritDoc
-	 */
-	#[\Override]
-	public function search($query) {
-		return $this->__call(__FUNCTION__, func_get_args());
-	}
-
-	/**
-	 * @inheritDoc
-	 */
-	#[\Override]
-	public function searchByMime($mimetype) {
-		return $this->__call(__FUNCTION__, func_get_args());
-	}
-
-	/**
-	 * @inheritDoc
-	 */
-	#[\Override]
-	public function searchByTag($tag, $userId) {
+	public function nodeExists($path): bool {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
 	#[\Override]
-	public function searchBySystemTag(string $tagName, string $userId, int $limit = 0, int $offset = 0) {
+	public function newFolder($path): Folder {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function getById($id) {
-		return $this->getRootFolder()->getByIdInPath((int)$id, $this->getPath());
+	public function newFile(string $path, $content = null): File {
+		/** @psalm-suppress MixedReturnStatement */
+		return $this->__call(__FUNCTION__, func_get_args());
+	}
+
+	#[\Override]
+	public function search(string|ISearchQuery $query): array {
+		/** @psalm-suppress MixedReturnStatement */
+		return $this->__call(__FUNCTION__, func_get_args());
+	}
+
+	#[\Override]
+	public function searchByMime(string $mimetype): array {
+		/** @psalm-suppress MixedReturnStatement */
+		return $this->__call(__FUNCTION__, func_get_args());
+	}
+
+	#[\Override]
+	public function searchByTag($tag, $userId): array {
+		/** @psalm-suppress MixedReturnStatement */
+		return $this->__call(__FUNCTION__, func_get_args());
+	}
+
+	#[\Override]
+	public function searchBySystemTag(string $tagName, string $userId, int $limit = 0, int $offset = 0): array {
+		/** @psalm-suppress MixedReturnStatement */
+		return $this->__call(__FUNCTION__, func_get_args());
+	}
+
+	#[\Override]
+	public function getById(int $id): array {
+		return $this->getRootFolder()->getByIdInPath($id, $this->getPath());
 	}
 
 	#[\Override]
@@ -428,123 +347,94 @@ class LazyFolder implements Folder {
 		return $this->getRootFolder()->getFirstNodeByIdInPath($id, $this->getPath());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function getFreeSpace() {
+	public function getFreeSpace(): int {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function isCreatable() {
+	public function isCreatable(): bool {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function getNonExistingName($filename) {
+	public function getNonExistingName(string $filename): string {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function move($targetPath) {
+	public function move($targetPath): Node {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function lock($type) {
+	public function lock($type): void {
+		$this->__call(__FUNCTION__, func_get_args());
+	}
+
+	#[\Override]
+	public function changeLock($targetType): void {
+		$this->__call(__FUNCTION__, func_get_args());
+	}
+
+	#[\Override]
+	public function unlock($type): void {
+		$this->__call(__FUNCTION__, func_get_args());
+	}
+
+	#[\Override]
+	public function getRecent(int $limit, int $offset = 0): array {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
-	#[\Override]
-	public function changeLock($targetType) {
-		return $this->__call(__FUNCTION__, func_get_args());
-	}
-
-	/**
-	 * @inheritDoc
-	 */
-	#[\Override]
-	public function unlock($type) {
-		return $this->__call(__FUNCTION__, func_get_args());
-	}
-
-	/**
-	 * @inheritDoc
-	 */
-	#[\Override]
-	public function getRecent($limit, $offset = 0) {
-		return $this->__call(__FUNCTION__, func_get_args());
-	}
-
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
 	public function getCreationTime(): int {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
 	public function getUploadTime(): int {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
 	public function getLastActivity(): int {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
 	#[\Override]
-	public function getRelativePath($path) {
+	public function getRelativePath($path): ?string {
 		return PathHelper::getRelativePath($this->getPath(), $path);
 	}
 
 	#[\Override]
 	public function getParentId(): int {
-		if (isset($this->data['parent'])) {
-			return $this->data['parent'];
-		}
-		return $this->__call(__FUNCTION__, func_get_args());
+		/** @psalm-suppress MixedReturnStatement */
+		return $this->data['parent'] ?? $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 * @return array<string, int|string|bool|float|string[]|int[]>
-	 */
 	#[\Override]
 	public function getMetadata(): array {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->data['metadata'] ?? $this->__call(__FUNCTION__, func_get_args());
 	}
 
 	#[\Override]
 	public function getData(): ICacheEntry {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
 	#[\Override]
-	public function verifyPath($fileName, $readonly = false): void {
+	public function verifyPath(string $fileName, bool $readonly = false): void {
 		$this->__call(__FUNCTION__, func_get_args());
 	}
 }

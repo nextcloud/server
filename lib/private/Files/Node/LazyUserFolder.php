@@ -12,21 +12,23 @@ namespace OC\Files\Node;
 use OC\Files\View;
 use OCP\Constants;
 use OCP\Files\FileInfo;
+use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\IUserFolder;
 use OCP\Files\Mount\IMountManager;
+use OCP\Files\Mount\IMountPoint;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IUser;
 use OCP\Server;
 
-class LazyUserFolder extends LazyFolder implements IUserFolder {
-	private string $path;
+final class LazyUserFolder extends LazyFolder implements IUserFolder {
+	private readonly string $path;
 
 	public function __construct(
 		IRootFolder $rootFolder,
-		private IUser $user,
-		private IMountManager $mountManager,
+		IUser $user,
+		private readonly IMountManager $mountManager,
 		bool $useDefaultHomeFoldersPermissions = true,
 	) {
 		$this->path = '/' . $user->getUID() . '/files';
@@ -63,19 +65,22 @@ class LazyUserFolder extends LazyFolder implements IUserFolder {
 	}
 
 	#[\Override]
-	public function getMountPoint() {
-		if ($this->folder !== null) {
+	public function getMountPoint(): IMountPoint {
+		if ($this->folder instanceof Folder) {
 			return $this->folder->getMountPoint();
 		}
+
 		$mountPoint = $this->mountManager->find($this->path);
 		if (is_null($mountPoint)) {
 			throw new \Exception('No mountpoint for user folder');
 		}
+
 		return $mountPoint;
 	}
 
 	#[\Override]
 	public function getUserQuota(bool $useCache = true): array {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 }

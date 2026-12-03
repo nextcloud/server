@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * SPDX-FileCopyrightText: 2016-2024 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
@@ -11,7 +13,6 @@ namespace OC\Files\Node;
 use OC\Files\FileInfo;
 use OC\Files\Filesystem;
 use OC\Files\Mount\Manager;
-use OC\Files\Storage\Storage;
 use OC\Files\Utils\PathHelper;
 use OC\Files\View;
 use OC\Hooks\Emitter;
@@ -61,25 +62,30 @@ use Psr\Log\LoggerInterface;
  * - postRename(\OCP\Files\Node $source, \OCP\Files\Node $target)
  *
  * @package OC\Files\Node
+ * @psalm-suppress DeprecatedInterface, DeprecatedClass
  */
-class Root extends Folder implements IRootFolder, Emitter {
-	private PublicEmitter $emitter;
+final class Root extends Folder implements IRootFolder, Emitter {
+	private readonly PublicEmitter $emitter;
+
 	private CappedMemoryCache $userFolderCache;
-	private ICache $pathByIdCache;
-	private bool $useDefaultHomeFoldersPermissions = true;
+
+	private readonly ICache $pathByIdCache;
+
+	private readonly bool $useDefaultHomeFoldersPermissions;
 
 	public function __construct(
-		private Manager $mountManager,
+		private readonly Manager $mountManager,
 		View $view,
-		private ?IUser $user,
-		private IUserMountCache $userMountCache,
-		private LoggerInterface $logger,
-		private IUserManager $userManager,
+		private readonly ?IUser $user,
+		private readonly IUserMountCache $userMountCache,
+		private readonly LoggerInterface $logger,
+		private readonly IUserManager $userManager,
 		IEventDispatcher $eventDispatcher,
-		private ICacheFactory $cacheFactory,
+		private readonly ICacheFactory $cacheFactory,
 		IAppConfig $appConfig,
 	) {
 		parent::__construct($this, $view, '');
+		/** @psalm-suppress DeprecatedClass */
 		$this->emitter = new PublicEmitter();
 		$this->userFolderCache = new CappedMemoryCache();
 		$eventDispatcher->addListener(FilesystemTornDownEvent::class, function (): void {
@@ -89,23 +95,15 @@ class Root extends Folder implements IRootFolder, Emitter {
 		$this->useDefaultHomeFoldersPermissions = count($appConfig->getValueArray(Application::APP_ID, ConfigLexicon::OVERWRITES_HOME_FOLDERS)) === 0;
 	}
 
-	/**
-	 * @param string $scope
-	 * @param string $method
-	 * @param callable $callback
-	 */
 	#[\Override]
-	public function listen($scope, $method, callable $callback) {
+	public function listen($scope, $method, callable $callback): void {
+		/** @psalm-suppress DeprecatedMethod */
 		$this->emitter->listen($scope, $method, $callback);
 	}
 
-	/**
-	 * @param string $scope optional
-	 * @param string $method optional
-	 * @param callable $callback optional
-	 */
 	#[\Override]
-	public function removeListener($scope = null, $method = null, ?callable $callback = null) {
+	public function removeListener($scope = null, $method = null, ?callable $callback = null): void {
+		/** @psalm-suppress DeprecatedMethod */
 		$this->emitter->removeListener($scope, $method, $callback);
 	}
 
@@ -114,7 +112,8 @@ class Root extends Folder implements IRootFolder, Emitter {
 	 * @param string $method
 	 * @param Node[] $arguments
 	 */
-	public function emit($scope, $method, $arguments = []) {
+	public function emit($scope, $method, $arguments = []): void {
+		/** @psalm-suppress DeprecatedMethod */
 		$this->emitter->emit($scope, $method, $arguments);
 	}
 
@@ -129,102 +128,73 @@ class Root extends Folder implements IRootFolder, Emitter {
 	}
 
 	#[\Override]
-	public function get($path) {
+	public function get($path): INode {
 		$path = $this->normalizePath($path);
 		if (Filesystem::isValidPath($path)) {
 			$fullPath = $this->getFullPath($path);
 			$fileInfo = $this->view->getFileInfo($fullPath, false);
 			if ($fileInfo) {
 				return $this->createNode($fullPath, $fileInfo, false);
-			} else {
-				throw new NotFoundException($path);
 			}
-		} else {
-			throw new NotPermittedException();
+
+			throw new NotFoundException($path);
 		}
+
+		throw new NotPermittedException();
 	}
 
 	//most operations can't be done on the root
 
 	#[\Override]
-	public function delete() {
+	public function delete(): never {
 		throw new NotPermittedException();
 	}
 
-	/**
-	 * @param string $targetPath
-	 * @return Node
-	 * @throws \OCP\Files\NotPermittedException
-	 */
 	#[\Override]
-	public function copy($targetPath) {
+	public function copy(string $targetPath): never {
 		throw new NotPermittedException();
 	}
 
-	/**
-	 * @param int $mtime
-	 * @throws \OCP\Files\NotPermittedException
-	 */
 	#[\Override]
-	public function touch($mtime = null) {
+	public function touch(?int $mtime = null): never {
 		throw new NotPermittedException();
 	}
 
-	/**
-	 * @return Storage
-	 * @throws \OCP\Files\NotFoundException
-	 */
 	#[\Override]
-	public function getStorage() {
+	public function getStorage(): never {
 		throw new NotFoundException();
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
-	public function getPath() {
+	public function getPath(): string {
 		return '/';
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
-	public function getInternalPath() {
+	public function getInternalPath(): string {
 		return '';
 	}
 
-	/**
-	 * @return int
-	 */
 	#[\Override]
-	public function getId() {
+	public function getId(): int {
 		return 0;
 	}
 
-	/**
-	 * @return array
-	 */
 	#[\Override]
-	public function stat() {
-		return [];
+	public function stat(): array {
+		return [
+			'mtime' => 0,
+			'size' => 0,
+		];
 	}
 
-	/**
-	 * @return int
-	 */
 	#[\Override]
-	public function getMTime() {
+	public function getMTime(): int {
 		return 0;
 	}
 
-	/**
-	 * @param bool $includeMounts
-	 * @return int|float
-	 */
 	#[\Override]
-	public function getSize($includeMounts = true): int|float {
+	public function getSize(bool $includeMounts = true): int {
 		return 0;
 	}
 
@@ -248,35 +218,23 @@ class Root extends Folder implements IRootFolder, Emitter {
 		return false;
 	}
 
-	/**
-	 * @return bool
-	 */
 	#[\Override]
-	public function isDeletable() {
+	public function isDeletable(): bool {
 		return false;
 	}
 
-	/**
-	 * @return bool
-	 */
 	#[\Override]
-	public function isShareable() {
+	public function isShareable(): bool {
 		return false;
 	}
 
-	/**
-	 * @throws \OCP\Files\NotFoundException
-	 */
 	#[\Override]
-	public function getParent(): INode|IRootFolder {
+	public function getParent(): \OCP\Files\Folder {
 		throw new NotFoundException();
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
-	public function getName() {
+	public function getName(): string {
 		return '';
 	}
 
@@ -320,25 +278,29 @@ class Root extends Folder implements IRootFolder, Emitter {
 			}
 
 			$this->userFolderCache->set($userId, $folder);
+			return $folder;
 		}
 
-		return $this->userFolderCache->get($userId);
+		/** @var IUserFolder $folder */
+		$folder = $this->userFolderCache->get($userId);
+		return $folder;
 	}
 
 	#[\Override]
 	public function getFirstNodeByIdInPath(int $id, string $path): ?INode {
 		// scope the cache by user, so we don't return nodes for different users
-		if ($this->user) {
+		if ($this->user instanceof IUser) {
+			/** @var ?string $cachedPath */
 			$cachedPath = $this->pathByIdCache->get($this->user->getUID() . '::' . $id);
 			// the cached path has to be inside $path, sharing its prefix is not enough:
 			// "/user/files_trashbin/files/a.txt" starts with "/user/files" too
-			if ($cachedPath && PathHelper::getRelativePath($path, $cachedPath) !== null) {
+			if ($cachedPath !== null && PathHelper::getRelativePath($path, $cachedPath) !== null) {
 				// getting the node by path is significantly cheaper than finding it by id
 				try {
 					$node = $this->get($cachedPath);
 					// by validating that the cached path still has the requested fileid we can work around the need to invalidate the cached path
 					// if the cached path is invalid or a different file now we fall back to the uncached logic
-					if ($node && $node->getId() === $id) {
+					if ($node->getId() === $id) {
 						return $node;
 					}
 				} catch (NotFoundException|NotPermittedException) {
@@ -346,20 +308,19 @@ class Root extends Folder implements IRootFolder, Emitter {
 				}
 			}
 		}
+
 		$node = current($this->getByIdInPath($id, $path));
 		if (!$node) {
 			return null;
 		}
 
-		if ($this->user) {
+		if ($this->user instanceof IUser) {
 			$this->pathByIdCache->set($this->user->getUID() . '::' . $id, $node->getPath());
 		}
+
 		return $node;
 	}
 
-	/**
-	 * @return INode[]
-	 */
 	#[\Override]
 	public function getByIdInPath(int $id, string $path): array {
 		$setupManager = $this->mountManager->getSetupManager();
@@ -368,6 +329,7 @@ class Root extends Folder implements IRootFolder, Emitter {
 		} else {
 			$user = null;
 		}
+
 		$mountInfosContainingFiles = $this->userMountCache->getMountsForFileId($id, $user);
 
 		// if the mount isn't in the cache yet, perform a setup first, then try again
@@ -383,37 +345,30 @@ class Root extends Folder implements IRootFolder, Emitter {
 		//
 		// so instead of using the cached entries directly, we instead filter the current mounts by the rootid of the cache entry
 
-		$mountRootIds = array_map(function ($mount) {
-			return $mount->getRootId();
-		}, $mountInfosContainingFiles);
-		$mountRootPaths = array_map(function ($mount) {
-			return $mount->getRootInternalPath();
-		}, $mountInfosContainingFiles);
-		$mountProviders = array_unique(array_map(function ($mount) {
-			return $mount->getMountProvider();
-		}, $mountInfosContainingFiles));
-		$mountPoints = array_map(fn (ICachedMountInfo $mountInfo) => $mountInfo->getMountPoint(), $mountInfosContainingFiles);
+		$mountRootIds = array_map(fn (ICachedMountFileInfo $mount): int => $mount->getRootId(), $mountInfosContainingFiles);
+		$mountRootPaths = array_map(fn (ICachedMountFileInfo $mount): string => $mount->getRootInternalPath(), $mountInfosContainingFiles);
+		$mountProviders = array_unique(array_map(fn (ICachedMountFileInfo $mount): string => $mount->getMountProvider(), $mountInfosContainingFiles));
+		$mountPoints = array_map(fn (ICachedMountInfo $mountInfo): string => $mountInfo->getMountPoint(), $mountInfosContainingFiles);
 		$mountRoots = array_combine($mountRootIds, $mountRootPaths);
 
 		$mounts = $this->mountManager->getMountsByMountProvider($path, $mountProviders);
-		$mountsContainingFile = array_filter($mounts, fn (IMountPoint $mount) => in_array($mount->getMountPoint(), $mountPoints, true));
+		$mountsContainingFile = array_filter($mounts, fn (IMountPoint $mount): bool => in_array($mount->getMountPoint(), $mountPoints, true));
 
 		// if we haven't found a relevant mount that is setup, but we do have relevant mount infos
 		// we try to load them from the mount info.
 		if (count($mountsContainingFile) === 0 && count($mountInfosContainingFiles) > 0) {
 			// in order to minimize the cost of this, we only use the mount infos from one user.
-			if (!$user) {
-				// if we don't have a user from the path, use the user from the current filesystem setup
-				$user = $this->user?->getUID();
-			}
-			if (!$user) {
+			// if we don't have a user from the path, use the user from the current filesystem setup
+			$user ??= $this->user?->getUID();
+
+			if ($user === null) {
 				// if there also isn't a current filesystem user, just use the user from the first mount info
-				/** @var ICachedMountFileInfo $firstMount */
 				$firstMount = current($mountInfosContainingFiles);
 				$user = $firstMount->getUser()->getUID();
 			}
+
 			// get the mount infos for the user we picked, and get the mounts for it
-			$mountInfosContainingFiles = array_filter($mountInfosContainingFiles, fn (ICachedMountInfo $mountInfo) => $mountInfo->getUser()->getUID() === $user);
+			$mountInfosContainingFiles = array_filter($mountInfosContainingFiles, fn (ICachedMountInfo $mountInfo): bool => $mountInfo->getUser()->getUID() === $user);
 			$mountsContainingFile = array_filter(array_map($this->mountManager->getMountFromMountInfo(...), $mountInfosContainingFiles));
 		}
 
@@ -422,16 +377,22 @@ class Root extends Folder implements IRootFolder, Emitter {
 				$folder = $this->get($path);
 				if ($folder instanceof Folder) {
 					return $folder->getByIdInRootMount($id);
-				} else {
-					throw new \Exception('getByIdInPath with non folder');
 				}
+
+				throw new \Exception('getByIdInPath with non folder');
 			}
+
 			return [];
 		}
 
-		$nodes = array_map(function (IMountPoint $mount) use ($id, $mountRoots) {
+		$nodes = array_map(function (IMountPoint $mount) use ($id, $mountRoots): ?INode {
 			$rootInternalPath = $mountRoots[$mount->getStorageRootId()];
-			$cacheEntry = $mount->getStorage()->getCache()->get($id);
+			$storage = $mount->getStorage();
+			if ($storage === null) {
+				throw new \RuntimeException('Storage returned from mount point is null.');
+			}
+
+			$cacheEntry = $storage->getCache()->get($id);
 			if (!$cacheEntry) {
 				return null;
 			}
@@ -440,17 +401,20 @@ class Root extends Folder implements IRootFolder, Emitter {
 			$internalPath = ltrim($rootInternalPath . '/' . $cacheEntry->getPath(), '/');
 			$pathRelativeToMount = substr($internalPath, strlen($rootInternalPath));
 			$pathRelativeToMount = ltrim($pathRelativeToMount, '/');
+
 			$absolutePath = rtrim($mount->getMountPoint() . $pathRelativeToMount, '/');
 			$storage = $mount->getStorage();
 			if ($storage === null) {
 				return null;
 			}
+
 			$ownerId = $storage->getOwner($pathRelativeToMount);
 			if ($ownerId !== false) {
 				$owner = Server::get(IUserManager::class)->get($ownerId);
 			} else {
 				$owner = null;
 			}
+
 			return $this->createNode($absolutePath, new FileInfo(
 				$absolutePath,
 				$storage,
@@ -463,10 +427,8 @@ class Root extends Folder implements IRootFolder, Emitter {
 
 		$nodes = array_filter($nodes);
 
-		$folders = array_filter($nodes, function (Node $node) use ($path) {
-			return PathHelper::getRelativePath($path, $node->getPath()) !== null;
-		});
-		usort($folders, static fn (Node $a, Node $b): int => $b->getPath() <=> $a->getPath());
+		$folders = array_filter($nodes, fn (INode $node): bool => PathHelper::getRelativePath($path, $node->getPath()) !== null);
+		usort($folders, static fn (INode $a, INode $b): int => $b->getPath() <=> $a->getPath());
 		return $folders;
 	}
 
@@ -474,16 +436,21 @@ class Root extends Folder implements IRootFolder, Emitter {
 	public function getNodeFromCacheEntryAndMount(ICacheEntry $cacheEntry, IMountPoint $mountPoint): INode {
 		$path = $cacheEntry->getPath();
 		$fullPath = $mountPoint->getMountPoint() . $path;
+		$storage = $mountPoint->getStorage();
+		if ($storage === null) {
+			throw new \RuntimeException('Storage returned from mount point is null.');
+		}
+
 		// todo: LazyNode?
-		$info = new FileInfo($fullPath, $mountPoint->getStorage(), $path, $cacheEntry, $mountPoint);
+		$info = new FileInfo($fullPath, $storage, $path, $cacheEntry, $mountPoint);
 		$parentPath = dirname($fullPath);
-		$parent = new LazyFolder($this, function () use ($parentPath) {
+		$parent = new LazyFolder($this, function () use ($parentPath): \OCP\Files\Folder {
 			$parent = $this->get($parentPath);
 			if ($parent instanceof \OCP\Files\Folder) {
 				return $parent;
-			} else {
-				throw new \Exception("parent $parentPath is not a folder");
 			}
+
+			throw new \Exception("parent $parentPath is not a folder");
 		}, [
 			'path' => $parentPath,
 		]);
@@ -491,9 +458,9 @@ class Root extends Folder implements IRootFolder, Emitter {
 		$view = new View('');
 		if ($isDir) {
 			return new Folder($this, $view, $fullPath, $info, $parent);
-		} else {
-			return new File($this, $view, $fullPath, $info, $parent);
 		}
+
+		return new File($this, $view, $fullPath, $info, $parent);
 	}
 
 	#[Override]

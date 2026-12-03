@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * SPDX-FileCopyrightText: 2016-2024 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
@@ -14,24 +16,20 @@ use OCP\Constants;
 use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\Mount\IMountPoint;
 use OCP\Files\Mount\ISharedMountPoint;
+use OCP\Files\Storage\IStorage;
 use OCP\IUser;
 
 /**
  * @template-implements \ArrayAccess<string,mixed>
  */
-class FileInfo implements \OCP\Files\FileInfo, \ArrayAccess {
+final class FileInfo implements \OCP\Files\FileInfo, \ArrayAccess {
 	/**
-	 * @var \OCP\Files\Mount\IMountPoint
-	 */
-	private $mount;
-
-	/**
-	 * @var string[]
+	 * @var list<string>
 	 */
 	private array $childEtags = [];
 
 	/**
-	 * @var IMountPoint[]
+	 * @var list<IMountPoint>
 	 */
 	private array $subMounts = [];
 
@@ -40,29 +38,24 @@ class FileInfo implements \OCP\Files\FileInfo, \ArrayAccess {
 	/**
 	 * The size of the file/folder without any sub mount
 	 */
-	private int|float $rawSize = 0;
+	private int|float $rawSize;
 
-	/**
-	 * @param string $path
-	 * @param Storage\Storage $storage
-	 * @param string $internalPath
-	 * @param array|ICacheEntry $data
-	 * @param IMountPoint $mount
-	 * @param ?IUser $owner
-	 */
 	public function __construct(
-		private $path,
-		private $storage,
-		private $internalPath,
+		private readonly string $path,
+		private readonly IStorage $storage,
+		private readonly string $internalPath,
 		private array|ICacheEntry $data,
-		$mount,
-		private ?IUser $owner = null,
+		private readonly IMountPoint $mount,
+		private readonly ?IUser $owner = null,
 	) {
-		$this->mount = $mount;
-		if (self::hasPlaintextSize($this->data)) {
-			$this->rawSize = $this->data['unencrypted_size'];
+		if ($this->hasPlaintextSize($this->data)) {
+			/** @var int|float $unencryptedSize */
+			$unencryptedSize = $this->data['unencrypted_size'];
+			$this->rawSize = $unencryptedSize;
 		} else {
-			$this->rawSize = $this->data['size'] ?? 0;
+			/** @var null|int|float $size */
+			$size = $this->data['size'] ?? null;
+			$this->rawSize = $size ?? 0;
 		}
 	}
 
@@ -72,10 +65,8 @@ class FileInfo implements \OCP\Files\FileInfo, \ArrayAccess {
 	 * Server side encryption only marks files as encrypted, so on a folder the `encrypted`
 	 * flag comes from end-to-end encryption, which does not maintain `unencrypted_size`.
 	 * There the propagated value is only meaningful once a child entry contributed one.
-	 *
-	 * @param array|ICacheEntry $data
 	 */
-	private static function hasPlaintextSize($data): bool {
+	private function hasPlaintextSize(array|ICacheEntry $data): bool {
 		if (empty($data['encrypted']) || !isset($data['unencrypted_size'])) {
 			return false;
 		}
@@ -92,6 +83,7 @@ class FileInfo implements \OCP\Files\FileInfo, \ArrayAccess {
 		if (is_null($offset)) {
 			throw new \TypeError('Null offset not supported');
 		}
+
 		$this->data[$offset] = $value;
 	}
 
@@ -108,7 +100,7 @@ class FileInfo implements \OCP\Files\FileInfo, \ArrayAccess {
 	#[\Override]
 	public function offsetGet(mixed $offset): mixed {
 		return match ($offset) {
-			'path' => $this->getPath(),
+			'path' => $this->path,
 			'type' => $this->getType(),
 			'etag' => $this->getEtag(),
 			'size' => $this->getSize(),
@@ -118,107 +110,86 @@ class FileInfo implements \OCP\Files\FileInfo, \ArrayAccess {
 		};
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
-	public function getPath() {
+	public function getPath(): string {
 		return $this->path;
 	}
 
 	#[\Override]
-	public function getStorage() {
+	public function getStorage(): IStorage {
 		return $this->storage;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
-	public function getInternalPath() {
+	public function getInternalPath(): string {
 		return $this->internalPath;
 	}
 
-	/**
-	 * Get FileInfo ID or null in case of part file
-	 *
-	 * @return int|null
-	 */
 	#[\Override]
-	public function getId() {
+	public function getId(): ?int {
 		return isset($this->data['fileid']) ? (int)$this->data['fileid'] : null;
 	}
 
 	#[\Override]
 	public function getMimetype(): string {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->data['mimetype'] ?? 'application/octet-stream';
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
-	public function getMimePart() {
-		return $this->data['mimepart'];
+	public function getMimePart(): string {
+		/** @psalm-suppress MixedReturnStatement */
+		return $this->data['mimepart'] ?? 'application';
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
-	public function getName() {
-		return empty($this->data['name'])
-			? basename($this->getPath())
-			: $this->data['name'];
+	public function getName(): string {
+		if (isset($this->data['name'])) {
+			return (string)$this->data['name'];
+		}
+
+		return basename($this->path);
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
-	public function getEtag() {
+	public function getEtag(): string {
 		$this->updateEntryFromSubMounts();
 		if (count($this->childEtags) > 0) {
+			/** @psalm-suppress MixedOperand psalm and rector fight over the cast */
 			$combinedEtag = $this->data['etag'] . '::' . implode('::', $this->childEtags);
 			return md5($combinedEtag);
-		} else {
-			return $this->data['etag'];
 		}
+
+		return (string)$this->data['etag'];
 	}
 
-	/**
-	 * @param bool $includeMounts
-	 * @return int|float
-	 */
 	#[\Override]
-	public function getSize($includeMounts = true) {
+	public function getSize(bool $includeMounts = true): int|float {
 		if ($includeMounts) {
 			$this->updateEntryFromSubMounts();
 
-			if (self::hasPlaintextSize($this->data)) {
+			if ($this->hasPlaintextSize($this->data)) {
+				/** @psalm-suppress MixedReturnStatement */
 				return $this->data['unencrypted_size'];
-			} else {
-				return isset($this->data['size']) ? 0 + $this->data['size'] : 0;
 			}
-		} else {
-			return $this->rawSize;
+
+			/** @var int $size */
+			$size = $this->data['size'] ?? 0;
+			return 0 + $size;
 		}
+
+		return $this->rawSize;
 	}
 
-	/**
-	 * @return int
-	 */
 	#[\Override]
-	public function getMTime() {
+	public function getMTime(): int {
 		$this->updateEntryFromSubMounts();
 		return (int)$this->data['mtime'];
 	}
 
-	/**
-	 * @return bool
-	 */
 	#[\Override]
-	public function isEncrypted() {
+	public function isEncrypted(): bool {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->data['encrypted'] ?? false;
 	}
 
@@ -231,17 +202,16 @@ class FileInfo implements \OCP\Files\FileInfo, \ArrayAccess {
 
 	#[\Override]
 	public function getPermissions(): int {
-		return (int)$this->data['permissions'];
+		/** @var int-mask-of<Constants::PERMISSION_*> $permissions */
+		$permissions = (int)$this->data['permissions'];
+		return $permissions;
 	}
 
-	/**
-	 * @return string \OCP\Files\FileInfo::TYPE_FILE|\OCP\Files\FileInfo::TYPE_FOLDER
-	 */
 	#[\Override]
-	public function getType() {
-		if (!isset($this->data['type'])) {
-			$this->data['type'] = ($this->getMimetype() === self::MIMETYPE_FOLDER) ? self::TYPE_FOLDER : self::TYPE_FILE;
-		}
+	public function getType(): string {
+		$this->data['type'] ??= ($this->getMimetype() === self::MIMETYPE_FOLDER) ? self::TYPE_FOLDER : self::TYPE_FILE;
+
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->data['type'];
 	}
 
@@ -249,58 +219,40 @@ class FileInfo implements \OCP\Files\FileInfo, \ArrayAccess {
 	public function getData(): ICacheEntry {
 		if ($this->data instanceof ICacheEntry) {
 			return $this->data;
-		} else {
-			return new CacheEntry($this->data);
 		}
+
+		return new CacheEntry($this->data);
 	}
 
 	/**
-	 * @param int $permissions
-	 * @return bool
+	 * @param Constants::PERMISSION_* $permissions
 	 */
-	protected function checkPermissions($permissions) {
+	private function checkPermissions(int $permissions): bool {
 		return ($this->getPermissions() & $permissions) === $permissions;
 	}
 
-	/**
-	 * @return bool
-	 */
 	#[\Override]
-	public function isReadable() {
+	public function isReadable(): bool {
 		return $this->checkPermissions(Constants::PERMISSION_READ);
 	}
 
-	/**
-	 * @return bool
-	 */
 	#[\Override]
-	public function isUpdateable() {
+	public function isUpdateable(): bool {
 		return $this->checkPermissions(Constants::PERMISSION_UPDATE);
 	}
 
-	/**
-	 * Check whether new files or folders can be created inside this folder
-	 *
-	 * @return bool
-	 */
 	#[\Override]
-	public function isCreatable() {
+	public function isCreatable(): bool {
 		return $this->checkPermissions(Constants::PERMISSION_CREATE);
 	}
 
-	/**
-	 * @return bool
-	 */
 	#[\Override]
-	public function isDeletable() {
+	public function isDeletable(): bool {
 		return $this->checkPermissions(Constants::PERMISSION_DELETE);
 	}
 
-	/**
-	 * @return bool
-	 */
 	#[\Override]
-	public function isShareable() {
+	public function isShareable(): bool {
 		return $this->checkPermissions(Constants::PERMISSION_SHARE);
 	}
 
@@ -310,35 +262,25 @@ class FileInfo implements \OCP\Files\FileInfo, \ArrayAccess {
 	}
 
 	#[\Override]
-	public function isMounted() {
+	public function isMounted(): bool {
 		$isHome = $this->mount instanceof HomeMountPoint;
 		return !$isHome && !$this->isShared();
 	}
 
-	/**
-	 * Get the mountpoint the file belongs to
-	 *
-	 * @return \OCP\Files\Mount\IMountPoint
-	 */
 	#[\Override]
-	public function getMountPoint() {
+	public function getMountPoint(): IMountPoint {
 		return $this->mount;
 	}
 
-	/**
-	 * Get the owner of the file
-	 *
-	 * @return ?IUser
-	 */
 	#[\Override]
-	public function getOwner() {
+	public function getOwner(): ?IUser {
 		return $this->owner;
 	}
 
 	/**
-	 * @param IMountPoint[] $mounts
+	 * @param list<IMountPoint> $mounts
 	 */
-	public function setSubMounts(array $mounts) {
+	public function setSubMounts(array $mounts): void {
 		$this->subMounts = $mounts;
 	}
 
@@ -346,12 +288,17 @@ class FileInfo implements \OCP\Files\FileInfo, \ArrayAccess {
 		if ($this->subMountsUsed) {
 			return;
 		}
+
 		$this->subMountsUsed = true;
 		foreach ($this->subMounts as $mount) {
 			$subStorage = $mount->getStorage();
 			if ($subStorage) {
 				$subCache = $subStorage->getCache('');
 				$rootEntry = $subCache->get('');
+				if ($rootEntry === false) {
+					throw new \RuntimeException('The root entry returned from the cache is null.');
+				}
+
 				$this->addSubEntry($rootEntry, $mount->getMountPoint());
 			}
 		}
@@ -365,37 +312,44 @@ class FileInfo implements \OCP\Files\FileInfo, \ArrayAccess {
 	 * @param array|ICacheEntry $data cache entry for the child
 	 * @param string $entryPath full path of the child entry
 	 */
-	public function addSubEntry($data, $entryPath) {
-		if (!$data) {
+	public function addSubEntry(array|ICacheEntry $data, string $entryPath): void {
+		if ($data === []) {
 			return;
 		}
-		$hasUnencryptedSize = self::hasPlaintextSize($data);
+
+		$hasUnencryptedSize = $this->hasPlaintextSize($data);
 		if ($hasUnencryptedSize) {
+			/** @var int|float $subSize */
 			$subSize = $data['unencrypted_size'];
 		} else {
+			/** @var int|float $subSize */
 			$subSize = $data['size'] ?: 0;
 		}
+
+		/** @psalm-suppress MixedOperand */
 		$this->data['size'] += $subSize;
 		if ($hasUnencryptedSize) {
+			/** @psalm-suppress MixedOperand */
 			$this->data['unencrypted_size'] += $subSize;
 		}
+
 		if (isset($data['mtime'])) {
 			$this->data['mtime'] = max($this->data['mtime'], $data['mtime']);
 		}
+
 		if (isset($data['etag'])) {
 			// prefix the etag with the relative path of the subentry to propagate etag on mount moves
-			$relativeEntryPath = substr($entryPath, strlen($this->getPath()));
+			$relativeEntryPath = substr($entryPath, strlen($this->path));
 			// attach the permissions to propagate etag on permission changes of submounts
-			$permissions = isset($data['permissions']) ? $data['permissions'] : 0;
+			$permissions = isset($data['permissions']) ? (int)$data['permissions'] : 0;
+			/** @psalm-suppress MixedOperand psalm and rector fight over the cast */
 			$this->childEtags[] = $relativeEntryPath . '/' . $data['etag'] . $permissions;
 		}
 	}
 
-	/**
-	 * @inheritdoc
-	 */
 	#[\Override]
-	public function getChecksum() {
+	public function getChecksum(): string {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->data['checksum'] ?? '';
 	}
 
@@ -421,15 +375,13 @@ class FileInfo implements \OCP\Files\FileInfo, \ArrayAccess {
 
 	#[\Override]
 	public function getParentId(): int {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->data['parent'] ?? -1;
 	}
 
-	/**
-	 * @inheritDoc
-	 * @return array<string, int|string|bool|float|string[]|int[]>
-	 */
 	#[\Override]
 	public function getMetadata(): array {
+		/** @psalm-suppress MixedReturnStatement */
 		return $this->data['metadata'] ?? [];
 	}
 }

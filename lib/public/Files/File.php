@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * SPDX-FileCopyrightText: 2016-2024 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
@@ -23,13 +25,12 @@ interface File extends Node {
 	/**
 	 * Get the content of the file as string
 	 *
-	 * @return string
 	 * @throws NotPermittedException
 	 * @throws GenericFileException
 	 * @throws LockedException
 	 * @since 6.0.0
 	 */
-	public function getContent();
+	public function getContent(): string;
 
 	/**
 	 * Write to the file from string data
@@ -40,7 +41,7 @@ interface File extends Node {
 	 * @throws LockedException
 	 * @since 6.0.0
 	 */
-	public function putContent($data);
+	public function putContent($data): void;
 
 	/**
 	 * Get the mimetype of the file
@@ -53,40 +54,34 @@ interface File extends Node {
 	/**
 	 * Open the file as stream, resulting resource can be operated as stream like the result from php's own fopen
 	 *
-	 * @param string $mode
 	 * @return resource|false
 	 * @throws NotPermittedException
 	 * @throws LockedException
 	 * @since 6.0.0
 	 */
-	public function fopen($mode);
+	public function fopen(string $mode);
 
 	/**
 	 * Compute the hash of the file
 	 * Type of hash is set with $type and can be anything supported by php's hash_file
 	 *
-	 * @param string $type
-	 * @param bool $raw
-	 * @return string
 	 * @since 6.0.0
 	 */
-	public function hash($type, $raw = false);
+	public function hash(string $type, bool $raw = false): string|false;
 
 	/**
 	 * Get the stored checksum for this file
 	 *
-	 * @return string
 	 * @since 9.0.0
 	 * @throws InvalidPathException
 	 * @throws NotFoundException
 	 */
 	#[\Override]
-	public function getChecksum();
+	public function getChecksum(): string;
 
 	/**
 	 * Get the extension of this file
 	 *
-	 * @return string
 	 * @since 15.0.0
 	 */
 	#[\Override]

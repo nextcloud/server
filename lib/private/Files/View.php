@@ -359,7 +359,7 @@ class View {
 
 	/**
 	 * @param string $path
-	 * @return mixed
+	 * @return array{mtime: int, size: int|float}
 	 */
 	public function stat($path) {
 		return $this->basicOperation('stat', $path);
@@ -514,9 +514,8 @@ class View {
 
 	/**
 	 * @param string $path
-	 * @return bool|mixed
 	 */
-	public function file_exists($path) {
+	public function file_exists($path): bool {
 		if ($path === '/') {
 			return true;
 		}
@@ -603,10 +602,9 @@ class View {
 	/**
 	 * @param string $path
 	 * @param string|resource $data
-	 * @return bool|mixed
 	 * @throws LockedException
 	 */
-	public function file_put_contents($path, $data) {
+	public function file_put_contents($path, $data): int|float|false {
 		if (is_resource($data)) { //not having to deal with streams in file_put_contents makes life easier
 			$absolutePath = Filesystem::normalizePath($this->getAbsolutePath($path));
 			if (Filesystem::isValidPath($path)
@@ -715,10 +713,9 @@ class View {
 	 * @param string $target target path
 	 * @param array $options
 	 *
-	 * @return bool|mixed
 	 * @throws LockedException
 	 */
-	public function rename($source, $target, array $options = []) {
+	public function rename($source, $target, array $options = []): bool {
 		$checkSubMounts = $options['checkSubMounts'] ?? true;
 
 		$absolutePath1 = Filesystem::normalizePath($this->getAbsolutePath($source));
@@ -925,10 +922,8 @@ class View {
 	 * @param string $source source path
 	 * @param string $target target path
 	 * @param bool $preserveMtime whether to preserve mtime on the copy
-	 *
-	 * @return bool|mixed
 	 */
-	public function copy($source, $target, $preserveMtime = false) {
+	public function copy($source, $target, $preserveMtime = false): bool {
 		$absolutePath1 = Filesystem::normalizePath($this->getAbsolutePath($source));
 		$absolutePath2 = Filesystem::normalizePath($this->getAbsolutePath($target));
 		$result = false;
@@ -1143,7 +1138,7 @@ class View {
 	 * @param string $path
 	 * @param bool $raw
 	 */
-	public function hash($type, $path, $raw = false): string|bool {
+	public function hash($type, $path, $raw = false): string|false {
 		$postFix = (substr($path, -1) === '/') ? '/' : '';
 		$absolutePath = Filesystem::normalizePath($this->getAbsolutePath($path));
 		if (Filesystem::isValidPath($path)) {
@@ -1169,10 +1164,9 @@ class View {
 
 	/**
 	 * @param string $path
-	 * @return int|float|false
 	 * @throws InvalidPathException
 	 */
-	public function free_space($path = '/') {
+	public function free_space($path = '/'): int|float|false {
 		$this->assertPathLength($path);
 		$result = $this->basicOperation('free_space', $path);
 		if ($result === null) {
@@ -1497,7 +1491,7 @@ class View {
 	 *
 	 * @param string $directory path under datadirectory
 	 * @param ?non-empty-string $mimeTypeFilter limit returned content to this mimetype or mimepart
-	 * @return FileInfo[]
+	 * @return list<FileInfo>
 	 */
 	public function getDirectoryContent(string $directory, ?string $mimeTypeFilter = null, ?\OCP\Files\FileInfo $directoryInfo = null) {
 		$this->assertPathLength($directory);

@@ -20,8 +20,10 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Config\IUserMountCache;
 use OCP\Files\File;
 use OCP\Files\IUserFolder;
+use OCP\Files\Mount\IMountPoint;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
+use OCP\Files\Storage\IStorage;
 use OCP\IAppConfig;
 use OCP\ICacheFactory;
 use OCP\IUser;
@@ -79,10 +81,6 @@ class RootTest extends \Test\TestCase {
 		return $view;
 	}
 
-	protected function getFileInfo($data) {
-		return new FileInfo('', null, '', $data, null);
-	}
-
 	public function testGet(): void {
 		/**
 		 * @var Storage $storage
@@ -106,7 +104,7 @@ class RootTest extends \Test\TestCase {
 		$view->expects($this->once())
 			->method('getFileInfo')
 			->with('/bar/foo')
-			->willReturn($this->getFileInfo(['fileid' => 10, 'path' => 'bar/foo', 'name', 'mimetype' => 'text/plain']));
+			->willReturn(new FileInfo('', $this->createMock(IStorage::class), '', ['fileid' => 10, 'path' => 'bar/foo', 'name', 'mimetype' => 'text/plain'], $this->createMock(IMountPoint::class)));
 
 		Server::get(Manager::class)->addMount(new MountPoint($storage, ''));
 		$node = $root->get('/bar/foo');

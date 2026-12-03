@@ -227,14 +227,14 @@ class QuerySearchHelper {
 	}
 
 	/**
-	 * @return array{0?: array<array-key, ICache>, 1?: array<array-key, IMountPoint>}
+	 * @return array{array<string, ICache>, array<string, IMountPoint>}
 	 */
 	public function getCachesAndMountPointsForSearch(IRootFolder $root, string $path, bool $limitToHome = false): array {
 		$rootLength = strlen($path);
 		$mount = $root->getMount($path);
 		$storage = $mount->getStorage();
 		if ($storage === null) {
-			return [];
+			return [[], []];
 		}
 		$internalPath = $mount->getInternalPath($path);
 
@@ -246,7 +246,7 @@ class QuerySearchHelper {
 			/** @var ICache[] $caches */
 			$caches = ['' => $storage->getCache()];
 		}
-		/** @var IMountPoint[] $mountByMountPoint */
+		/** @var array<string, IMountPoint> $mountByMountPoint */
 		$mountByMountPoint = ['' => $mount];
 
 		if (!$limitToHome) {
