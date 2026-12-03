@@ -16,6 +16,7 @@ use OCP\Accounts\IAccountProperty;
 use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\Mail\IEmailValidator;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -26,6 +27,7 @@ class ProfileTest extends TestCase {
 
 	protected IAccountManager&MockObject $accountManager;
 	protected IUserManager&MockObject $userManager;
+	protected IEmailValidator&MockObject $emailValidator;
 	protected IDBConnection&MockObject $connection;
 	protected InputInterface&MockObject $consoleInput;
 	protected OutputInterface&MockObject $consoleOutput;
@@ -36,6 +38,7 @@ class ProfileTest extends TestCase {
 
 		$this->accountManager = $this->createMock(IAccountManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
+		$this->emailValidator = $this->createMock(IEmailValidator::class);
 		$this->connection = $this->createMock(IDBConnection::class);
 		$this->consoleInput = $this->createMock(InputInterface::class);
 		$this->consoleOutput = $this->createMock(OutputInterface::class);
@@ -43,12 +46,13 @@ class ProfileTest extends TestCase {
 
 	public function getCommand(array $methods = []): Profile|MockObject {
 		if (empty($methods)) {
-			return new Profile($this->userManager, $this->accountManager);
+			return new Profile($this->userManager, $this->accountManager, $this->emailValidator);
 		} else {
 			return $this->getMockBuilder(Profile::class)
 				->setConstructorArgs([
 					$this->userManager,
 					$this->accountManager,
+					$this->emailValidator,
 				])
 				->onlyMethods($methods)
 				->getMock();
@@ -320,10 +324,11 @@ class ProfileTest extends TestCase {
 
 	/**
 	 * Prepares a set (value given) or delete (value null) call for a key that must go through IUser.
+	 * The account property is expected to receive $synced, or to stay untouched when $synced is null.
 	 *
 	 * @return array{0: Profile&MockObject, 1: IUser&MockObject}
 	 */
-	private function prepareUserBackedProperty(string $key, ?string $inputValue, string $storedValue): array {
+	private function prepareUserBackedProperty(string $key, ?string $inputValue, ?string $synced, bool $errorIfNotExists = false, ?\Throwable $updateFails = null): array {
 		$command = $this->getCommand(['checkInput']);
 
 		$this->consoleInput->method('getArgument')
@@ -333,54 +338,146 @@ class ProfileTest extends TestCase {
 				['value', $inputValue],
 			]);
 		$this->consoleInput->method('hasParameterOption')
-			->willReturnCallback(fn (string $option): bool => $inputValue === null && $option === '--delete');
+			->willReturnCallback(fn (string $option): bool => $inputValue === null
+				&& ($option === '--delete' || ($errorIfNotExists && $option === '--error-if-not-exists')));
 
-		$mocks = $this->setupProfilePropertiesMock([$key => $storedValue]);
-		$command->method('checkInput')->willReturn($mocks['userMock']);
-		$mocks['accountMock']->method('getUser')->willReturn($mocks['userMock']);
+		$user = $this->createMock(IUser::class);
+		$property = $this->getAccountPropertyMock($key, 'drifted');
+		$account = $this->createMock(IAccount::class);
+		$account->method('getUser')->willReturn($user);
+		$account->method('getProperty')->with($key)->willReturn($property);
+		$this->accountManager->method('getAccount')->with($user)->willReturn($account);
+		$command->method('checkInput')->willReturn($user);
 
-		$mocks['profilePropertiesMocks'][0]->expects($this->never())
-			->method('setValue');
-		$this->accountManager->expects($this->never())
-			->method('updateAccount');
+		if ($synced === null) {
+			$property->expects($this->never())->method('setValue');
+			$this->accountManager->expects($this->never())->method('updateAccount');
+		} else {
+			$property->expects($this->once())->method('setValue')->with($synced);
+			$update = $this->accountManager->expects($this->once())->method('updateAccount')->with($account);
+			if ($updateFails !== null) {
+				$update->willThrowException($updateFails);
+			}
+		}
 
-		return [$command, $mocks['userMock']];
+		return [$command, $user];
 	}
 
 	public static function dataExecuteEmail(): array {
 		return [
-			'Setting email should update system email address' => ['new@example.com'],
-			'Deleting email should clear system email address' => [null],
+			'Setting email should update system address and account' => ['New@Example.com', 'old@example.com', 'new@example.com'],
+			'Setting unchanged email should still sync a drifted account' => ['old@example.com', 'old@example.com', 'old@example.com'],
+			'Deleting email should clear system address and account' => [null, 'old@example.com', ''],
 		];
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataExecuteEmail')]
-	public function testExecuteEmail(?string $inputValue): void {
-		[$command, $user] = $this->prepareUserBackedProperty('email', $inputValue, 'old@example.com');
+	public function testExecuteEmail(?string $inputValue, string $systemValue, string $synced): void {
+		[$command, $user] = $this->prepareUserBackedProperty('email', $inputValue, $synced);
+		$this->emailValidator->method('isValid')->willReturn(true);
 
 		$user->expects($this->once())
 			->method('setSystemEMailAddress')
 			->with($inputValue ?? '');
+		$user->method('getSystemEMailAddress')->willReturnOnConsecutiveCalls($systemValue, $synced === '' ? null : $synced);
 
 		$this->assertEquals(Command::SUCCESS, $this->invokePrivate($command, 'execute', [$this->consoleInput, $this->consoleOutput]));
 	}
 
+	public function testExecuteEmailAccountUpdateFails(): void {
+		[$command, $user] = $this->prepareUserBackedProperty('email', 'new@example.com', 'new@example.com', false, new \InvalidArgumentException('phone'));
+		$this->emailValidator->method('isValid')->willReturn(true);
+		$user->method('getSystemEMailAddress')->willReturnOnConsecutiveCalls('old@example.com', 'new@example.com');
+		$this->consoleOutput->expects($this->once())
+			->method('writeln')
+			->with('<error>Could not save: phone</error>');
+
+		$this->assertEquals(Command::FAILURE, $this->invokePrivate($command, 'execute', [$this->consoleInput, $this->consoleOutput]));
+	}
+
+	public function testExecuteInvalidEmail(): void {
+		[$command, $user] = $this->prepareUserBackedProperty('email', 'no mail', null);
+		$this->emailValidator->method('isValid')->with('no mail')->willReturn(false);
+
+		$user->expects($this->never())->method('setSystemEMailAddress');
+		$this->consoleOutput->expects($this->once())
+			->method('writeln')
+			->with('<error>Invalid email address</error>');
+
+		$this->assertEquals(Command::FAILURE, $this->invokePrivate($command, 'execute', [$this->consoleInput, $this->consoleOutput]));
+	}
+
+	public static function dataExecuteDeleteEmailErrorIfNotExists(): array {
+		return [
+			'System address set should delete' => ['old@example.com', Command::SUCCESS],
+			'System address empty should fail' => [null, Command::FAILURE],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataExecuteDeleteEmailErrorIfNotExists')]
+	public function testExecuteDeleteEmailErrorIfNotExists(?string $systemValue, int $expectedReturn): void {
+		$success = $expectedReturn === Command::SUCCESS;
+		[$command, $user] = $this->prepareUserBackedProperty('email', null, $success ? '' : null, true);
+
+		$user->method('getSystemEMailAddress')->willReturnOnConsecutiveCalls($systemValue, null);
+		$user->expects($success ? $this->once() : $this->never())->method('setSystemEMailAddress')->with('');
+
+		$this->assertEquals($expectedReturn, $this->invokePrivate($command, 'execute', [$this->consoleInput, $this->consoleOutput]));
+	}
+
+	public static function dataExecuteGetEmail(): array {
+		return [
+			'Getting email should print the system address' => [null, 'new@example.com', 'new@example.com', Command::SUCCESS],
+			'Getting unset email should fail' => [null, null, '<error>The property does not exist for user "username".</error>', Command::FAILURE],
+			'Updating unset email with update-only should fail' => ['a@example.com', null, '<error>The property does not exist for user "username".</error>', Command::FAILURE],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataExecuteGetEmail')]
+	public function testExecuteGetEmail(?string $inputValue, ?string $systemValue, string $expectedLine, int $expectedReturn): void {
+		$command = $this->getCommand(['checkInput']);
+		$this->consoleInput->method('getArgument')
+			->willReturnMap([
+				['uid', 'username'],
+				['key', 'email'],
+				['value', $inputValue],
+			]);
+		$this->consoleInput->method('hasParameterOption')
+			->willReturnCallback(fn (string $option): bool => $option === '--update-only');
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getSystemEMailAddress')->willReturn($systemValue);
+		$user->expects($this->never())->method('setSystemEMailAddress');
+		$account = $this->createMock(IAccount::class);
+		$account->method('getUser')->willReturn($user);
+		$account->expects($this->never())->method('getProperty');
+		$this->accountManager->method('getAccount')->willReturn($account);
+		$command->method('checkInput')->willReturn($user);
+
+		$this->consoleOutput->expects($this->once())
+			->method('writeln')
+			->with($expectedLine);
+
+		$this->assertEquals($expectedReturn, $this->invokePrivate($command, 'execute', [$this->consoleInput, $this->consoleOutput]));
+	}
+
 	public static function dataExecuteSetDisplayName(): array {
 		return [
-			'Setting new display name should succeed' => ['New Name', true],
-			'Setting unchanged display name should succeed' => ['Old Name', false],
+			'Setting new display name should succeed' => ['New Name', true, 'New Name'],
+			'Setting unchanged display name should still sync a drifted account' => ['Old Name', false, 'Old Name'],
+			'Surrounding whitespace should be ignored' => [' Old Name ', false, 'Old Name'],
 		];
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataExecuteSetDisplayName')]
-	public function testExecuteSetDisplayName(string $inputValue, bool $changed): void {
-		[$command, $user] = $this->prepareUserBackedProperty('displayname', $inputValue, 'Old Name');
+	public function testExecuteSetDisplayName(string $inputValue, bool $changed, string $synced): void {
+		[$command, $user] = $this->prepareUserBackedProperty('displayname', $inputValue, $synced);
 
 		$user->expects($this->once())
 			->method('setDisplayName')
-			->with($inputValue)
+			->with($synced)
 			->willReturn($changed);
-		$user->method('getDisplayName')->willReturn('Old Name');
+		$user->method('getDisplayName')->willReturn($synced);
 		$this->consoleOutput->expects($this->never())
 			->method('writeln');
 
@@ -389,19 +486,19 @@ class ProfileTest extends TestCase {
 
 	public static function dataExecuteDisplayNameFailure(): array {
 		return [
-			'Setting display name rejected by backend should fail' => ['New Name', '<error>Could not set display name</error>'],
-			'Deleting display name should fail' => [null, '<error>New display name can\'t be empty</error>'],
+			'Setting display name rejected by backend should fail' => ['New Name', false, '<error>Could not set display name</error>'],
+			'Setting display name the backend throws on should fail' => ['New Name', true, '<error>Could not save: Invalid displayname</error>'],
+			'Deleting display name should fail' => [null, false, '<error>New display name can\'t be empty</error>'],
+			'Whitespace-only display name should fail' => ['   ', false, '<error>New display name can\'t be empty</error>'],
 		];
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataExecuteDisplayNameFailure')]
-	public function testExecuteDisplayNameFailure(?string $inputValue, string $expectedLine): void {
-		[$command, $user] = $this->prepareUserBackedProperty('displayname', $inputValue, 'Old Name');
+	public function testExecuteDisplayNameFailure(?string $inputValue, bool $throws, string $expectedLine): void {
+		[$command, $user] = $this->prepareUserBackedProperty('displayname', $inputValue, null);
 
-		$user->expects($this->once())
-			->method('setDisplayName')
-			->with($inputValue ?? '')
-			->willReturn(false);
+		$setter = $user->method('setDisplayName');
+		$throws ? $setter->willThrowException(new \InvalidArgumentException('Invalid displayname')) : $setter->willReturn(false);
 		$user->method('getDisplayName')->willReturn('Old Name');
 		$this->consoleOutput->expects($this->once())
 			->method('writeln')
@@ -482,7 +579,10 @@ class ProfileTest extends TestCase {
 				['key', ''],
 			]);
 
-		$mocks = $this->setupProfilePropertiesMock(['address' => $profileData['address'], 'pronouns' => $profileData['pronouns']]);
+		$mocks = $this->setupProfilePropertiesMock(['address' => $profileData['address'], 'pronouns' => $profileData['pronouns'], 'email' => 'drifted@example.com', 'displayname' => 'Drifted']);
+		$mocks['accountMock']->method('getUser')->willReturn($mocks['userMock']);
+		$mocks['userMock']->method('getSystemEMailAddress')->willReturn(null);
+		$mocks['userMock']->method('getDisplayName')->willReturn('System Name');
 
 		$command->expects($this->once())
 			->method('checkInput')
@@ -490,7 +590,7 @@ class ProfileTest extends TestCase {
 
 		$command->expects($this->once())
 			->method('writeArrayInOutputFormat')
-			->with($this->consoleInput, $this->consoleOutput, $profileData);
+			->with($this->consoleInput, $this->consoleOutput, $profileData + ['displayname' => 'System Name']);
 
 		$this->assertEquals(0, $this->invokePrivate($command, 'execute', [$this->consoleInput, $this->consoleOutput]));
 	}

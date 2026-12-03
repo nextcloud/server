@@ -15,6 +15,7 @@ use OCP\Accounts\IAccountManager;
 use OCP\Accounts\PropertyDoesNotExistException;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\Mail\IEmailValidator;
 use Stecman\Component\Symfony\Console\BashCompletion\CompletionContext;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -25,6 +26,7 @@ class Profile extends Base {
 	public function __construct(
 		protected IUserManager $userManager,
 		protected IAccountManager $accountManager,
+		protected IEmailValidator $emailValidator,
 	) {
 		parent::__construct();
 	}
@@ -180,49 +182,66 @@ class Profile extends Base {
 
 	private function editProfileProperty(OutputInterface $output, IAccount $userAccount, string $key, string $value): int {
 		$user = $userAccount->getUser();
-		// Through IUser, so system values and events follow; a listener syncs the account.
-		if ($key === IAccountManager::PROPERTY_EMAIL) {
-			$user->setSystemEMailAddress($value);
-			return self::SUCCESS;
-		}
-		if ($key === IAccountManager::PROPERTY_DISPLAYNAME) {
-			if ($user->setDisplayName($value) || $user->getDisplayName() === $value) {
-				return self::SUCCESS;
-			}
-			if ($value === '') {
-				$output->writeln('<error>New display name can\'t be empty</error>');
-			} else {
-				$output->writeln('<error>Could not set display name</error>');
-			}
-			return self::FAILURE;
-		}
-
 		try {
+			// Through IUser, so system values and events follow; the account is written too, as it may have drifted.
+			if ($key === IAccountManager::PROPERTY_EMAIL) {
+				if ($value !== '' && !$this->emailValidator->isValid(trim($value))) {
+					$output->writeln('<error>Invalid email address</error>');
+					return self::FAILURE;
+				}
+				$user->setSystemEMailAddress($value);
+				$value = $user->getSystemEMailAddress() ?? '';
+			} elseif ($key === IAccountManager::PROPERTY_DISPLAYNAME) {
+				$value = trim($value);
+				if ($value === '') {
+					$output->writeln('<error>New display name can\'t be empty</error>');
+					return self::FAILURE;
+				}
+				if (!$user->setDisplayName($value) && $user->getDisplayName() !== $value) {
+					$output->writeln('<error>Could not set display name</error>');
+					return self::FAILURE;
+				}
+				$value = $user->getDisplayName();
+			}
+
 			$userAccount->getProperty($key)->setValue($value);
+			$this->accountManager->updateAccount($userAccount);
 		} catch (PropertyDoesNotExistException $exception) {
 			$output->writeln('<error>' . $exception->getMessage() . '</error>');
 			return self::FAILURE;
+		} catch (\InvalidArgumentException $exception) {
+			$output->writeln('<error>Could not save: ' . $exception->getMessage() . '</error>');
+			return self::FAILURE;
 		}
 
-		$this->accountManager->updateAccount($userAccount);
 		return self::SUCCESS;
 	}
 
 	private function getStoredValue(IAccount $userAccount, string $key): ?string {
-		try {
-			$property = $userAccount->getProperty($key);
-		} catch (PropertyDoesNotExistException) {
-			return null;
+		if ($key === IAccountManager::PROPERTY_EMAIL) {
+			$value = $userAccount->getUser()->getSystemEMailAddress() ?? '';
+		} elseif ($key === IAccountManager::PROPERTY_DISPLAYNAME) {
+			$value = $userAccount->getUser()->getDisplayName();
+		} else {
+			try {
+				$value = $userAccount->getProperty($key)->getValue();
+			} catch (PropertyDoesNotExistException) {
+				return null;
+			}
 		}
-		return $property->getValue() === '' ? null : $property->getValue();
+		return $value === '' ? null : $value;
 	}
 
 	private function getAllProfileProperties(IAccount $userAccount): array {
 		$properties = [];
 
 		foreach ($userAccount->getAllProperties() as $property) {
-			if ($property->getValue() !== '') {
-				$properties[$property->getName()] = $property->getValue();
+			$name = $property->getName();
+			$value = in_array($name, [IAccountManager::PROPERTY_EMAIL, IAccountManager::PROPERTY_DISPLAYNAME], true)
+				? $this->getStoredValue($userAccount, $name) ?? ''
+				: $property->getValue();
+			if ($value !== '') {
+				$properties[$name] = $value;
 			}
 		}
 
