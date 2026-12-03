@@ -352,7 +352,7 @@ class Database extends ABackend implements
 	 *
 	 * @param string $loginName The login name
 	 * @param string $password The password
-	 * @return string
+	 * @return string|false
 	 *
 	 * Check if the password is correct without logging in the user
 	 * returns the user id or false
@@ -379,7 +379,7 @@ class Database extends ABackend implements
 	 * Load an user in the cache
 	 *
 	 * @param string $loginName the username or email
-	 * @return array User if found, false otherwise
+	 * @return array|false User if found, false otherwise
 	 */
 	private function getUser(string $loginName, bool $tryEmail = true): array|false {
 		if (isset($this->cache[$loginName])) {
