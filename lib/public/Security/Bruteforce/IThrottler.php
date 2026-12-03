@@ -24,6 +24,11 @@ namespace OCP\Security\Bruteforce;
  */
 interface IThrottler {
 	/**
+	 * @since 36.0.0
+	 */
+	public const string UNIQUE_ATTEMPT_IDENTIFIER = 'unique_attempt_identifier';
+
+	/**
 	 * @since 25.0.0
 	 * @deprecated 28.0.0
 	 */

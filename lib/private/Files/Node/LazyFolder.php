@@ -403,7 +403,7 @@ class LazyFolder implements Folder {
 	#[\Override]
 	public function getFullPath($path) {
 		if (isset($this->data['path'])) {
-			$path = PathHelper::normalizePath($path);
+			$path = Filesystem::normalizePath($path);
 			if (!Filesystem::isValidPath($path)) {
 				throw new NotPermittedException('Invalid path "' . $path . '"');
 			}

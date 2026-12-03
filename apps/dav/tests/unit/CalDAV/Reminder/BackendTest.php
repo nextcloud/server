@@ -14,30 +14,37 @@ use OCA\DAV\CalDAV\Reminder\Backend as ReminderBackend;
 use OCA\DAV\Db\PropertyMapper;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\IDBConnection;
+use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
+#[Group('DB')]
 class BackendTest extends TestCase {
+	private IDBConnection $db;
 	private ReminderBackend $reminderBackend;
 	private ITimeFactory&MockObject $timeFactory;
 
 	protected function setUp(): void {
 		parent::setUp();
 
-		$query = self::$realDatabase->getQueryBuilder();
+		$this->db = Server::get(IDBConnection::class);
+
+		$query = $this->db->getQueryBuilder();
 		$query->delete('calendar_reminders')->executeStatement();
 		$query->delete('calendarobjects')->executeStatement();
 		$query->delete('calendars')->executeStatement();
 		$query->delete('properties')->executeStatement();
 
 		$this->timeFactory = $this->createMock(ITimeFactory::class);
-		$this->reminderBackend = new ReminderBackend(self::$realDatabase, $this->timeFactory, new PropertyMapper(self::$realDatabase));
+		$this->reminderBackend = new ReminderBackend($this->db, $this->timeFactory, new PropertyMapper($this->db));
 
 		$this->createRemindersTestSet();
 	}
 
 	protected function tearDown(): void {
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$query->delete('calendar_reminders')->executeStatement();
 		$query->delete('calendarobjects')->executeStatement();
 		$query->delete('calendars')->executeStatement();
@@ -47,7 +54,7 @@ class BackendTest extends TestCase {
 	}
 
 	public function testCleanRemindersForEvent(): void {
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$rows = $query->select('*')
 			->from('calendar_reminders')
 			->executeQuery()
@@ -57,7 +64,7 @@ class BackendTest extends TestCase {
 
 		$this->reminderBackend->cleanRemindersForEvent(1);
 
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$rows = $query->select('*')
 			->from('calendar_reminders')
 			->executeQuery()
@@ -67,7 +74,7 @@ class BackendTest extends TestCase {
 	}
 
 	public function testCleanRemindersForCalendar(): void {
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$rows = $query->select('*')
 			->from('calendar_reminders')
 			->executeQuery()
@@ -77,7 +84,7 @@ class BackendTest extends TestCase {
 
 		$this->reminderBackend->cleanRemindersForCalendar(1);
 
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$rows = $query->select('*')
 			->from('calendar_reminders')
 			->executeQuery()
@@ -87,7 +94,7 @@ class BackendTest extends TestCase {
 	}
 
 	public function testRemoveReminder(): void {
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$rows = $query->select('*')
 			->from('calendar_reminders')
 			->executeQuery()
@@ -97,7 +104,7 @@ class BackendTest extends TestCase {
 
 		$this->reminderBackend->removeReminder((int)$rows[3]['id']);
 
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$rows = $query->select('*')
 			->from('calendar_reminders')
 			->executeQuery()
@@ -117,12 +124,19 @@ class BackendTest extends TestCase {
 		$this->assertCount(2, $rows);
 		unset($rows[0]['id']);
 		unset($rows[1]['id']);
+		$rows = array_column($rows, null, 'type');
+		ksort($rows);
+		foreach ($rows as $type => $row) {
+			if (is_resource($row['calendardata'])) {
+				$rows[$type]['calendardata'] = stream_get_contents($row['calendardata']);
+			}
+		}
 
 		$expected1 = [
 			'calendar_id' => 1,
 			'object_id' => 1,
-			'uid' => 'asd',
 			'is_recurring' => false,
+			'uid' => 'asd',
 			'recurrence_id' => 123458,
 			'is_recurrence_exception' => false,
 			'event_hash' => 'asd123',
@@ -141,8 +155,8 @@ class BackendTest extends TestCase {
 		$expected2 = [
 			'calendar_id' => 1,
 			'object_id' => 1,
-			'uid' => 'asd',
 			'is_recurring' => false,
+			'uid' => 'asd',
 			'recurrence_id' => 123458,
 			'is_recurrence_exception' => false,
 			'event_hash' => 'asd123',
@@ -159,7 +173,18 @@ class BackendTest extends TestCase {
 			'disable_alarm_notifications' => false,
 		];
 
-		$this->assertEqualsCanonicalizing([$rows[0],$rows[1]], [$expected1,$expected2]);
+		$this->assertSame(['AUDIO' => $expected2, 'EMAIL' => $expected1], $rows);
+	}
+
+	public function testGetRemindersToProcessReturnsSimultaneousRemindersOfDifferentEvents(): void {
+		$this->timeFactory->method('getTime')
+			->willReturn(123457);
+		$this->reminderBackend->insertReminder(1, 2, 'fgh', false, 123458, false, 'asd123', 'asd567', 'EMAIL', true, 123456, false);
+
+		$rows = $this->reminderBackend->getRemindersToProcess();
+
+		$emailReminders = array_filter($rows, static fn (array $row): bool => $row['type'] === 'EMAIL');
+		$this->assertEqualsCanonicalizing([1, 2], array_column($emailReminders, 'object_id'));
 	}
 
 	public function testGetAllScheduledRemindersForEvent(): void {
@@ -168,12 +193,13 @@ class BackendTest extends TestCase {
 		$this->assertCount(2, $rows);
 		unset($rows[0]['id']);
 		unset($rows[1]['id']);
+		$rows = array_column($rows, null, 'type');
 
-		$this->assertEquals($rows[0], [
+		$this->assertSame([
 			'calendar_id' => 1,
 			'object_id' => 1,
-			'uid' => 'asd',
 			'is_recurring' => false,
+			'uid' => 'asd',
 			'recurrence_id' => 123458,
 			'is_recurrence_exception' => false,
 			'event_hash' => 'asd123',
@@ -182,12 +208,12 @@ class BackendTest extends TestCase {
 			'is_relative' => true,
 			'notification_date' => 123456,
 			'is_repeat_based' => false,
-		]);
-		$this->assertEquals($rows[1], [
+		], $rows['EMAIL']);
+		$this->assertSame([
 			'calendar_id' => 1,
 			'object_id' => 1,
-			'uid' => 'asd',
 			'is_recurring' => false,
+			'uid' => 'asd',
 			'recurrence_id' => 123458,
 			'is_recurrence_exception' => false,
 			'event_hash' => 'asd123',
@@ -196,11 +222,11 @@ class BackendTest extends TestCase {
 			'is_relative' => true,
 			'notification_date' => 123456,
 			'is_repeat_based' => false,
-		]);
+		], $rows['AUDIO']);
 	}
 
 	public function testInsertReminder(): void {
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$rows = $query->select('*')
 			->from('calendar_reminders')
 			->executeQuery()
@@ -211,9 +237,10 @@ class BackendTest extends TestCase {
 		$this->reminderBackend->insertReminder(42, 1337, 'uid99', true, 12345678,
 			true, 'hash99', 'hash42', 'AUDIO', false, 12345670, false);
 
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$rows = $query->select('*')
 			->from('calendar_reminders')
+			->orderBy('id')
 			->executeQuery()
 			->fetchAllAssociative();
 
@@ -238,9 +265,10 @@ class BackendTest extends TestCase {
 	}
 
 	public function testUpdateReminder(): void {
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$rows = $query->select('*')
 			->from('calendar_reminders')
+			->orderBy('id')
 			->executeQuery()
 			->fetchAllAssociative();
 
@@ -253,7 +281,7 @@ class BackendTest extends TestCase {
 
 		$this->reminderBackend->updateReminder($reminderId, $newNotificationDate);
 
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$row = $query->select('notification_date')
 			->from('calendar_reminders')
 			->where($query->expr()->eq('id', $query->createNamedParameter($reminderId)))
@@ -293,7 +321,7 @@ class BackendTest extends TestCase {
 		// ... but the sharee muted their own view of it.
 		$path = 'calendars/user002/personal_shared_by_user001';
 
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$query->insert('properties')
 			->values([
 				'userid' => $query->createNamedParameter('user002'),
@@ -308,7 +336,7 @@ class BackendTest extends TestCase {
 	}
 
 	private function createRemindersTestSet(): void {
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$query->insert('calendars')
 			->values([
 				'id' => $query->createNamedParameter(1),
@@ -318,7 +346,7 @@ class BackendTest extends TestCase {
 			])
 			->executeStatement();
 
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$query->insert('calendars')
 			->values([
 				'id' => $query->createNamedParameter(99),
@@ -328,38 +356,44 @@ class BackendTest extends TestCase {
 			])
 			->executeStatement();
 
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$query->insert('calendarobjects')
 			->values([
 				'id' => $query->createNamedParameter(1),
-				'calendardata' => $query->createNamedParameter('Calendar data 123'),
+				'calendardata' => $query->createNamedParameter('Calendar data 123', IQueryBuilder::PARAM_LOB),
 				'classification' => $query->createNamedParameter(CalDavBackend::CLASSIFICATION_PRIVATE),
+				'uri' => $query->createNamedParameter('event-1.ics'),
+				'uid' => $query->createNamedParameter('event-1'),
 				'calendarid' => $query->createNamedParameter(1),
 				'size' => $query->createNamedParameter(42),
 			])
 			->executeStatement();
 
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$query->insert('calendarobjects')
 			->values([
 				'id' => $query->createNamedParameter(2),
-				'calendardata' => $query->createNamedParameter('Calendar data 456'),
+				'calendardata' => $query->createNamedParameter('Calendar data 456', IQueryBuilder::PARAM_LOB),
+				'uri' => $query->createNamedParameter('event-2.ics'),
+				'uid' => $query->createNamedParameter('event-2'),
 				'calendarid' => $query->createNamedParameter(1),
 				'size' => $query->createNamedParameter(42),
 			])
 			->executeStatement();
 
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$query->insert('calendarobjects')
 			->values([
 				'id' => $query->createNamedParameter(10),
-				'calendardata' => $query->createNamedParameter('Calendar data 789'),
+				'calendardata' => $query->createNamedParameter('Calendar data 789', IQueryBuilder::PARAM_LOB),
+				'uri' => $query->createNamedParameter('event-3.ics'),
+				'uid' => $query->createNamedParameter('event-3'),
 				'calendarid' => $query->createNamedParameter(99),
 				'size' => $query->createNamedParameter(42),
 			])
 			->executeStatement();
 
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$query->insert('calendar_reminders')
 			->values([
 				'calendar_id' => $query->createNamedParameter(1),
@@ -377,7 +411,7 @@ class BackendTest extends TestCase {
 			])
 			->executeStatement();
 
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$query->insert('calendar_reminders')
 			->values([
 				'calendar_id' => $query->createNamedParameter(1),
@@ -395,7 +429,7 @@ class BackendTest extends TestCase {
 			])
 			->executeStatement();
 
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$query->insert('calendar_reminders')
 			->values([
 				'calendar_id' => $query->createNamedParameter(1),
@@ -413,7 +447,7 @@ class BackendTest extends TestCase {
 			])
 			->executeStatement();
 
-		$query = self::$realDatabase->getQueryBuilder();
+		$query = $this->db->getQueryBuilder();
 		$query->insert('calendar_reminders')
 			->values([
 				'calendar_id' => $query->createNamedParameter(99),
