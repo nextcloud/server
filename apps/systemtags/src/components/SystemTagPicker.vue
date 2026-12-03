@@ -57,7 +57,7 @@
 
 					<!-- Color picker -->
 					<NcColorPicker
-						v-if="canEditOrCreateTag"
+						v-if="isAdmin"
 						:data-cy-systemtags-picker-tag-color="tag.id"
 						:modelValue="`#${tag.color || '000000'}`"
 						:shown="openedPicker === tag.id"
@@ -175,7 +175,14 @@ import { createTag, fetchTag, fetchTags, getTagObjects, setTagObjects, updateTag
 import { getNodeSystemTags, setNodeSystemTags } from '../utils.ts'
 import { elementColor, invertTextColor, isDarkModeEnabled } from '../utils/colorUtils.ts'
 
-const debounceUpdateTag = debounce(updateTag, 500)
+const debounceUpdateTag = debounce(async (tag: TagWithId, previousColor: string) => {
+	try {
+		await updateTag(tag)
+	} catch {
+		tag.color = previousColor
+		showError(t('systemtags', 'Failed to update tag'))
+	}
+}, 500)
 const mainBackgroundColor = getComputedStyle(document.body)
 	.getPropertyValue('--color-main-background')
 	.replace('#', '') || (isDarkModeEnabled() ? '000000' : 'ffffff')
@@ -229,12 +236,14 @@ export default defineComponent({
 	},
 
 	setup() {
+		const isAdmin = getCurrentUser()?.isAdmin
 		return {
 			emit,
 			Status,
 			t,
 			// Either tag creation is not restricted to admins or the current user is an admin
-			canEditOrCreateTag: !restrictSystemTagsCreationToAdmin || getCurrentUser()?.isAdmin,
+			canEditOrCreateTag: !restrictSystemTagsCreationToAdmin || isAdmin,
+			isAdmin,
 		}
 	},
 
@@ -429,8 +438,9 @@ export default defineComponent({
 		},
 
 		onColorChange(tag: TagWithId, color: `#${string}`) {
+			const previousColor = tag.color
 			tag.color = color.replace('#', '')
-			debounceUpdateTag(tag)
+			debounceUpdateTag(tag, previousColor)
 		},
 
 		isChecked(tag: TagWithId): boolean {
