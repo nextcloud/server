@@ -1185,6 +1185,7 @@ class UserConfig implements IUserConfig {
 			value:$value,
 			crypto:$this->crypto,
 		);
+		$sensitive = $newEntry->isSensitive();
 		if ($newEntry->isSensitive() || ($this->hasKey($userId, $app, $key, $lazy) && $this->isSensitive($userId, $app, $key, $lazy))) {
 			$newEntry->setSensitive(true);
 		}
