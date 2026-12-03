@@ -171,7 +171,7 @@ export const useExAppsStore = defineStore('external-apps', () => {
 			app.installed = false
 			app.daemon = null
 			app.status = {}
-			if (app.update !== null) {
+			if (app.update) {
 				updateCount.value--
 			}
 			delete app.update

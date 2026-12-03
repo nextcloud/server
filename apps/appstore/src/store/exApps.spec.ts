@@ -81,6 +81,31 @@ describe('installing an ExApp', () => {
 	})
 })
 
+describe('uninstalling an ExApp', () => {
+	test('keeps the update counter when the app has no update', async () => {
+		const store = useExAppsStore()
+		await store.initialize()
+		store.updateCount = 1
+
+		await store.uninstallApp('test_app')
+
+		expect(store.updateCount).toBe(1)
+		expect(store.getById('test_app')!.installed).toBe(false)
+	})
+
+	test('decrements the update counter when the app has an update', async () => {
+		const store = useExAppsStore()
+		await store.initialize()
+		store.updateCount = 1
+		store.getById('test_app')!.update = '2.0.0'
+
+		await store.uninstallApp('test_app')
+
+		expect(store.updateCount).toBe(0)
+		expect(store.getById('test_app')!.update).toBeUndefined()
+	})
+})
+
 /**
  * Create a deploy daemon
  *
