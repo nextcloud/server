@@ -908,7 +908,7 @@ class Request implements \ArrayAccess, \Countable, IRequest {
 	#[\Override]
 	public function getFormat(): ?string {
 		$format = $this->getParam('format');
-		if ($format !== null) {
+		if (is_string($format)) {
 			return $format;
 		}
 

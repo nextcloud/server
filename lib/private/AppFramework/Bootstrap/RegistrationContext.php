@@ -11,6 +11,7 @@ namespace OC\AppFramework\Bootstrap;
 
 use Closure;
 use OC\Support\CrashReport\Registry;
+use OCP\App\IAppAccessFilter;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
 use OCP\AppFramework\Middleware;
@@ -173,6 +174,9 @@ class RegistrationContext {
 
 	/** @var class-string<IGlobalScaleService>|null */
 	private ?string $globalScaleService = null;
+
+	/** @var ServiceRegistration<IAppAccessFilter>[] */
+	private array $appAccessFilters = [];
 
 	public function __construct(
 		private LoggerInterface $logger,
@@ -513,6 +517,14 @@ class RegistrationContext {
 					$globalScaleServiceClass
 				);
 			}
+
+			#[\Override]
+			public function registerAppAccessFilter(string $appAccessFilterClass): void {
+				$this->context->registerAppAccessFilter(
+					$this->appId,
+					$appAccessFilterClass
+				);
+			}
 		};
 	}
 
@@ -743,6 +755,13 @@ class RegistrationContext {
 	 */
 	public function registerGlobalScaleService(string $class): void {
 		$this->globalScaleService = $class;
+	}
+
+	/**
+	 * @psalm-param class-string<IAppAccessFilter> $class
+	 */
+	public function registerAppAccessFilter(string $appId, string $class): void {
+		$this->appAccessFilters[] = new ServiceRegistration($appId, $class);
 	}
 
 	/**
@@ -1139,5 +1158,12 @@ class RegistrationContext {
 	 */
 	public function getGlobalScaleService(): ?string {
 		return $this->globalScaleService;
+	}
+
+	/**
+	 * @return ServiceRegistration<IAppAccessFilter>[]
+	 */
+	public function getAppAccessFilters(): array {
+		return $this->appAccessFilters;
 	}
 }
