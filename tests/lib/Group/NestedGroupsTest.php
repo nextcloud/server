@@ -353,4 +353,23 @@ class NestedGroupsTest extends TestCase {
 		$this->assertSame([], $this->backend->getChildGroups($parent));
 		$this->assertTrue($this->backend->addGroupToGroup($child, $parent));
 	}
+
+	public function testBatchLookupsSpanMultipleChunks(): void {
+		$parent = $this->newGroup('parent');
+		$child = $this->newGroup('child');
+		$this->backend->addGroupToGroup($child, $parent);
+
+		$filler = [];
+		for ($i = 0; $i < 1100; $i++) {
+			$filler[] = 'nest_missing_' . $i;
+		}
+
+		$children = $this->backend->getChildGroupsBatch([...$filler, $parent]);
+		$this->assertCount(1101, $children);
+		$this->assertSame([$child], $children[$parent]);
+
+		$parents = $this->backend->getParentGroupsBatch([...$filler, $child]);
+		$this->assertCount(1101, $parents);
+		$this->assertSame([$parent], $parents[$child]);
+	}
 }

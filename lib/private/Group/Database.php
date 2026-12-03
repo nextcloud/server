@@ -727,17 +727,17 @@ class Database extends ABackend implements
 		}
 
 		$qb = $this->dbConn->getQueryBuilder();
-		$cursor = $qb->select('parent_gid', 'child_gid')
+		$qb->select('parent_gid', 'child_gid')
 			->from('group_group')
-			->where($qb->expr()->in(
-				'parent_gid',
-				$qb->createNamedParameter($parentGids, IQueryBuilder::PARAM_STR_ARRAY)
-			))
-			->executeQuery();
-		while ($row = $cursor->fetch()) {
-			$result[$row['parent_gid']][] = $row['child_gid'];
+			->where($qb->expr()->in('parent_gid', $qb->createParameter('gids')));
+		foreach (array_chunk($parentGids, IQueryBuilder::MAX_IN_PARAMETERS) as $chunk) {
+			$qb->setParameter('gids', $chunk, IQueryBuilder::PARAM_STR_ARRAY);
+			$cursor = $qb->executeQuery();
+			while ($row = $cursor->fetch()) {
+				$result[$row['parent_gid']][] = $row['child_gid'];
+			}
+			$cursor->closeCursor();
 		}
-		$cursor->closeCursor();
 		return $result;
 	}
 
@@ -771,17 +771,17 @@ class Database extends ABackend implements
 		}
 
 		$qb = $this->dbConn->getQueryBuilder();
-		$cursor = $qb->select('parent_gid', 'child_gid')
+		$qb->select('parent_gid', 'child_gid')
 			->from('group_group')
-			->where($qb->expr()->in(
-				'child_gid',
-				$qb->createNamedParameter($childGids, IQueryBuilder::PARAM_STR_ARRAY)
-			))
-			->executeQuery();
-		while ($row = $cursor->fetch()) {
-			$result[$row['child_gid']][] = $row['parent_gid'];
+			->where($qb->expr()->in('child_gid', $qb->createParameter('gids')));
+		foreach (array_chunk($childGids, IQueryBuilder::MAX_IN_PARAMETERS) as $chunk) {
+			$qb->setParameter('gids', $chunk, IQueryBuilder::PARAM_STR_ARRAY);
+			$cursor = $qb->executeQuery();
+			while ($row = $cursor->fetch()) {
+				$result[$row['child_gid']][] = $row['parent_gid'];
+			}
+			$cursor->closeCursor();
 		}
-		$cursor->closeCursor();
 		return $result;
 	}
 
