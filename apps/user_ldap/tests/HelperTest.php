@@ -74,6 +74,16 @@ class HelperTest extends \Test\TestCase {
 		$this->assertEquals(['s1'], $result);
 	}
 
+	public function testGetNextServerConfigurationPrefixComparesNumerically(): void {
+		$this->appConfig->method('getValueArray')
+			->with('user_ldap', 'configuration_prefixes')
+			->willReturn(['s01', 's99', 's100']);
+
+		$result = $this->helper->getNextServerConfigurationPrefix();
+
+		$this->assertEquals('s101', $result);
+	}
+
 	public function testGetServerConfigurationHostFromAppKeys(): void {
 		$this->appConfig->method('getKeys')
 			->with('user_ldap')
