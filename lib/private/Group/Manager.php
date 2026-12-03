@@ -20,8 +20,6 @@ use OCP\Group\Events\BeforeGroupCreatedEvent;
 use OCP\Group\Events\GroupCreatedEvent;
 use OCP\Group\Events\SubGroupAddedEvent;
 use OCP\Group\Events\SubGroupRemovedEvent;
-use OCP\Group\Events\UserAddedEvent;
-use OCP\Group\Events\UserRemovedEvent;
 use OCP\Group\Exception\CycleDetectedException;
 use OCP\Group\Exception\NestedGroupsNotSupportedException;
 use OCP\Group\INestedGroupBackend;
@@ -62,20 +60,6 @@ class Manager extends PublicEmitter implements IGroupManager {
 	private ?SubAdmin $subAdmin = null;
 	private DisplayNameCache $displayNameCache;
 	private const int MAX_GROUP_LENGTH = 255;
-
-	/**
-	 * Soft warning threshold for the per-user UserAdded/UserRemoved events
-	 * synthesized by {@see addSubGroup()} and {@see removeSubGroup()}.
-	 *
-	 * If the affected-user count exceeds this number, a warning is logged so
-	 * admins can plan around the request duration; the events are still
-	 * dispatched in full, because dropping them would silently desynchronize
-	 * listener-driven state (notably server-side encryption key distribution).
-	 *
-	 * Exposed as a non-const property to allow tests to exercise the
-	 * above-threshold path without creating thousands of users.
-	 */
-	protected int $perUserEventWarnThreshold = 500;
 
 	public function __construct(
 		private \OC\User\Manager $userManager,
@@ -592,15 +576,9 @@ class Manager extends PublicEmitter implements IGroupManager {
 	/**
 	 * Add $child as a direct subgroup of $parent.
 	 *
-	 * After the edge is inserted, dispatches {@see SubGroupAddedEvent} and
-	 * synthesizes {@see UserAddedEvent} for every user who becomes a new
-	 * effective member of $parent, so listeners such as the server-side
-	 * encryption app can re-key files shared with $parent.
-	 *
-	 * Per-user events are always dispatched in full — even past the soft
-	 * warning threshold — so listener-driven state stays consistent. Large
-	 * deltas may take noticeable time; consider running bulk nesting
-	 * mutations via `occ` during off-hours.
+	 * Dispatches {@see SubGroupAddedEvent}. No per-user {@see \OCP\Group\Events\UserAddedEvent}
+	 * is dispatched, because the existing membership APIs and access checks
+	 * use direct membership only.
 	 *
 	 * @throws CycleDetectedException if the edge would create a cycle
 	 * @throws NestedGroupsNotSupportedException if no nested-group backend is registered
@@ -613,10 +591,6 @@ class Manager extends PublicEmitter implements IGroupManager {
 		}
 		$parentGid = $parent->getGID();
 		$childGid = $child->getGID();
-
-		// Snapshot users directly or transitively reachable from $parent
-		// *before* the edge. These are the users we will NOT emit events for.
-		$before = $this->collectEffectiveUserIds($parentGid);
 
 		try {
 			if (!$backend->addGroupToGroup($childGid, $parentGid)) {
@@ -632,24 +606,15 @@ class Manager extends PublicEmitter implements IGroupManager {
 		}
 		$this->invalidateNestingCaches();
 
-		// Users now effectively in $parent via the new child subtree are
-		// exactly the users in expandDescendants($childGid) that were not
-		// already in $before. One descendant sweep, not two.
-		$childSide = $this->collectEffectiveUserIds($childGid);
-		$added = array_diff_key($childSide, $before);
-
 		$this->dispatcher->dispatchTyped(new SubGroupAddedEvent($parent, $child));
-		$this->dispatchUserEventsForDelta(UserAddedEvent::class, $parent, $added);
 		return true;
 	}
 
 	/**
 	 * Remove the direct edge $parent -> $child.
 	 *
-	 * Dispatches {@see SubGroupRemovedEvent} and synthesizes
-	 * {@see UserRemovedEvent} for every user who loses effective membership
-	 * in $parent. All events are dispatched in full, even past the soft
-	 * warning threshold — see {@see addSubGroup()}.
+	 * Dispatches {@see SubGroupRemovedEvent}. No per-user
+	 * {@see \OCP\Group\Events\UserRemovedEvent} is dispatched, see {@see addSubGroup()}.
 	 *
 	 * @throws NestedGroupsNotSupportedException if no nested-group backend is registered
 	 */
@@ -662,20 +627,12 @@ class Manager extends PublicEmitter implements IGroupManager {
 		$parentGid = $parent->getGID();
 		$childGid = $child->getGID();
 
-		$before = $this->collectEffectiveUserIds($parentGid);
-
 		if (!$backend->removeGroupFromGroup($childGid, $parentGid)) {
 			return false;
 		}
 		$this->invalidateNestingCaches();
 
-		// Users that lose membership are those only reachable via the
-		// removed child branch. Compute "after" once.
-		$after = $this->collectEffectiveUserIds($parentGid);
-		$removed = array_diff_key($before, $after);
-
 		$this->dispatcher->dispatchTyped(new SubGroupRemovedEvent($parent, $child));
-		$this->dispatchUserEventsForDelta(UserRemovedEvent::class, $parent, $removed);
 		return true;
 	}
 
@@ -683,67 +640,6 @@ class Manager extends PublicEmitter implements IGroupManager {
 		$this->cachedAncestors = [];
 		$this->cachedDescendants = [];
 		$this->cachedUserGroups = [];
-	}
-
-	/**
-	 * Collect every uid that is transitively a member of $gid (self included).
-	 *
-	 * Returned as a map uid => true for O(1) diffing.
-	 *
-	 * @return array<string, true>
-	 */
-	private function collectEffectiveUserIds(string $gid): array {
-		$uids = [];
-		foreach ($this->expandDescendants($gid) as $descendant) {
-			$group = $this->get($descendant);
-			if ($group === null) {
-				continue;
-			}
-			foreach ($group->searchUsers('') as $user) {
-				$uids[$user->getUID()] = true;
-			}
-		}
-		return $uids;
-	}
-
-	/**
-	 * Dispatch UserAddedEvent or UserRemovedEvent for each uid in $delta.
-	 *
-	 * Every uid in $delta is dispatched. Dropping events would silently
-	 * desynchronize listener-driven state (notably server-side encryption
-	 * key distribution, share recipient updates, mount cache invalidation),
-	 * so when the count exceeds {@see $perUserEventWarnThreshold} we still
-	 * dispatch in full, but log a warning so admins can anticipate the
-	 * request duration on large hierarchies.
-	 *
-	 * @param class-string<UserAddedEvent|UserRemovedEvent> $eventClass
-	 * @param array<string, true> $delta
-	 */
-	private function dispatchUserEventsForDelta(string $eventClass, IGroup $group, array $delta): void {
-		$count = count($delta);
-		if ($count === 0) {
-			return;
-		}
-		if ($count > $this->perUserEventWarnThreshold) {
-			$this->logger->warning(
-				'Synthesizing {event} for {count} users on group {gid} (above warn threshold {threshold}); '
-				. 'this may take a moment — dispatching anyway to keep dependent state '
-				. '(encryption keys, share targets, mount cache, …) consistent.',
-				[
-					'event' => $eventClass,
-					'count' => $count,
-					'gid' => $group->getGID(),
-					'threshold' => $this->perUserEventWarnThreshold,
-				],
-			);
-		}
-		foreach ($delta as $uid => $_) {
-			$user = $this->userManager->get($uid);
-			if ($user === null) {
-				continue;
-			}
-			$this->dispatcher->dispatchTyped(new $eventClass($group, $user));
-		}
 	}
 
 	/**

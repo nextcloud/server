@@ -15,8 +15,6 @@ use OC\User\Manager as UserManager;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Group\Events\SubGroupAddedEvent;
 use OCP\Group\Events\SubGroupRemovedEvent;
-use OCP\Group\Events\UserAddedEvent;
-use OCP\Group\Events\UserRemovedEvent;
 use OCP\Group\Exception\CycleDetectedException;
 use OCP\ICacheFactory;
 use OCP\IUser;
@@ -30,8 +28,7 @@ use Test\TestCase;
  * Integration test for nested-group membership resolution.
  *
  * Exercises the real OC\Group\Database backend against the real
- * OC\Group\Manager to verify transitive closure, caching, and event
- * synthesis.
+ * OC\Group\Manager to verify transitive closure, caching, and events.
  */
 #[\PHPUnit\Framework\Attributes\Group('DB')]
 class NestedGroupsTest extends TestCase {
@@ -157,26 +154,17 @@ class NestedGroupsTest extends TestCase {
 		$this->assertCount(4, $effective);
 	}
 
-	public function testAddSubGroupDispatchesSubGroupAndUserEvents(): void {
+	public function testAddSubGroupDispatchesOnlySubGroupEvent(): void {
 		$parent = $this->newGroup('parent');
 		$child = $this->newGroup('child');
-
-		$uidA = 'nest_evt_a_' . bin2hex(random_bytes(4));
-		$uidB = 'nest_evt_b_' . bin2hex(random_bytes(4));
-		$this->backend->addToGroup($uidA, $child);
-		$this->backend->addToGroup($uidB, $child);
+		$this->backend->addToGroup('nest_evt_' . bin2hex(random_bytes(4)), $child);
 		$this->userManagerReturnsIdentity();
 
-		$subGroupEvents = 0;
-		$userEvents = [];
+		$dispatched = [];
 		$this->dispatcher->expects($this->atLeastOnce())
 			->method('dispatchTyped')
-			->willReturnCallback(function ($event) use (&$subGroupEvents, &$userEvents, $parent): void {
-				if ($event instanceof SubGroupAddedEvent && $event->getParent()->getGID() === $parent) {
-					$subGroupEvents++;
-				} elseif ($event instanceof UserAddedEvent && $event->getGroup()->getGID() === $parent) {
-					$userEvents[] = $event->getUser()->getUID();
-				}
+			->willReturnCallback(function ($event) use (&$dispatched): void {
+				$dispatched[] = $event;
 			});
 
 		$this->manager->addSubGroup(
@@ -184,18 +172,16 @@ class NestedGroupsTest extends TestCase {
 			$this->manager->get($child),
 		);
 
-		$this->assertSame(1, $subGroupEvents);
-		$this->assertContains($uidA, $userEvents);
-		$this->assertContains($uidB, $userEvents);
-		$this->assertCount(2, $userEvents);
+		$this->assertCount(1, $dispatched);
+		$this->assertInstanceOf(SubGroupAddedEvent::class, $dispatched[0]);
+		$this->assertSame($parent, $dispatched[0]->getParent()->getGID());
+		$this->assertSame($child, $dispatched[0]->getChild()->getGID());
 	}
 
-	public function testRemoveSubGroupDispatchesUserRemovedEvents(): void {
+	public function testRemoveSubGroupDispatchesOnlySubGroupEvent(): void {
 		$parent = $this->newGroup('parent');
 		$child = $this->newGroup('child');
-
-		$uid = 'nest_rm_' . bin2hex(random_bytes(4));
-		$this->backend->addToGroup($uid, $child);
+		$this->backend->addToGroup('nest_rm_' . bin2hex(random_bytes(4)), $child);
 		$this->userManagerReturnsIdentity();
 
 		$this->manager->addSubGroup(
@@ -203,16 +189,11 @@ class NestedGroupsTest extends TestCase {
 			$this->manager->get($child),
 		);
 
-		$removedUids = [];
-		$subGroupRemovedEvents = 0;
+		$dispatched = [];
 		$this->dispatcher->expects($this->atLeastOnce())
 			->method('dispatchTyped')
-			->willReturnCallback(function ($event) use (&$removedUids, &$subGroupRemovedEvents, $parent): void {
-				if ($event instanceof SubGroupRemovedEvent && $event->getParent()->getGID() === $parent) {
-					$subGroupRemovedEvents++;
-				} elseif ($event instanceof UserRemovedEvent && $event->getGroup()->getGID() === $parent) {
-					$removedUids[] = $event->getUser()->getUID();
-				}
+			->willReturnCallback(function ($event) use (&$dispatched): void {
+				$dispatched[] = $event;
 			});
 
 		$this->manager->removeSubGroup(
@@ -220,8 +201,10 @@ class NestedGroupsTest extends TestCase {
 			$this->manager->get($child),
 		);
 
-		$this->assertSame(1, $subGroupRemovedEvents);
-		$this->assertContains($uid, $removedUids);
+		$this->assertCount(1, $dispatched);
+		$this->assertInstanceOf(SubGroupRemovedEvent::class, $dispatched[0]);
+		$this->assertSame($parent, $dispatched[0]->getParent()->getGID());
+		$this->assertSame($child, $dispatched[0]->getChild()->getGID());
 	}
 
 	public function testCycleRejectedBetweenManagerEdges(): void {
@@ -333,70 +316,6 @@ class NestedGroupsTest extends TestCase {
 		sort($expected);
 		$this->assertSame($expected, $effective,
 			'getUserEffectiveGroupIds() must return the full transitive closure');
-	}
-
-	/**
-	 * Verify that per-user UserAddedEvent synthesis is never dropped when
-	 * the affected-user count exceeds the soft warning threshold.
-	 *
-	 * Dropping events would silently desynchronize listener-driven state —
-	 * notably server-side encryption key distribution, share recipient
-	 * updates, and mount cache invalidation — for users on the wrong side
-	 * of the threshold. Encryption-on instances would be left with admins
-	 * needing a manual re-key pass and no programmatic recovery, which is
-	 * not acceptable as a default behavior. This test locks down that the
-	 * threshold is advisory (a warning log) and never silently drops.
-	 */
-	public function testPerUserEventsAreNeverDroppedAboveWarnThreshold(): void {
-		// Subclass the Manager to lower the warning threshold so we can
-		// exercise the above-threshold path without creating 500+ users.
-		$manager = new class($this->userManager, $this->dispatcher, $this->logger, $this->cacheFactory, $this->remoteAddress, $this->createMock(IUserSession::class)) extends Manager {
-			public function setWarnThreshold(int $threshold): void {
-				$this->perUserEventWarnThreshold = $threshold;
-			}
-		};
-		$manager->addBackend($this->backend);
-		$manager->setWarnThreshold(2);
-
-		$parent = $this->newGroup('parent');
-		$child = $this->newGroup('child');
-
-		// Five users in the child: above the threshold of 2.
-		$uids = [];
-		for ($i = 0; $i < 5; $i++) {
-			$uids[] = $uid = 'nest_burst_' . $i . '_' . bin2hex(random_bytes(4));
-			$this->backend->addToGroup($uid, $child);
-		}
-		$this->userManagerReturnsIdentity();
-
-		// Expect a warning to be logged (advisory) ...
-		$this->logger->expects($this->atLeastOnce())
-			->method('warning')
-			->with(
-				$this->stringContains('above warn threshold'),
-				$this->callback(fn ($context) => ($context['count'] ?? 0) === 5),
-			);
-
-		// ... but every single user must still receive a UserAddedEvent.
-		$dispatched = [];
-		$this->dispatcher->method('dispatchTyped')
-			->willReturnCallback(function ($event) use (&$dispatched, $parent): void {
-				if ($event instanceof UserAddedEvent && $event->getGroup()->getGID() === $parent) {
-					$dispatched[] = $event->getUser()->getUID();
-				}
-			});
-
-		$manager->addSubGroup($manager->get($parent), $manager->get($child));
-
-		sort($dispatched);
-		$expected = $uids;
-		sort($expected);
-		$this->assertSame(
-			$expected,
-			$dispatched,
-			'Every effective user must receive UserAddedEvent even past the warn threshold; '
-			. 'silently dropping events would desynchronize encryption keys and share targets.',
-		);
 	}
 
 	public function testDirectChildListingIsShallow(): void {

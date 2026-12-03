@@ -114,10 +114,10 @@ interface IGroupManager {
 	 *
 	 * Users who are transitively members of $child become effective members
 	 * of $parent and will be reflected by {@see getUserEffectiveGroupIds()}.
-	 * A {@see \OCP\Group\Events\SubGroupAddedEvent} is dispatched, followed
-	 * by a best-effort batch of {@see \OCP\Group\Events\UserAddedEvent}s for
-	 * every user who gains effective membership of $parent (subject to an
-	 * internal synthesis cap; see the Manager implementation).
+	 * A {@see \OCP\Group\Events\SubGroupAddedEvent} is dispatched. No
+	 * per-user {@see \OCP\Group\Events\UserAddedEvent} is dispatched, because
+	 * {@see isInGroup()} and the other membership APIs return direct
+	 * membership only.
 	 *
 	 * @return bool true if the edge was inserted, false if it already existed
 	 * @throws \OCP\Group\Exception\CycleDetectedException if the edge would create a cycle
@@ -130,9 +130,8 @@ interface IGroupManager {
 	/**
 	 * Remove the direct edge $parent -> $child.
 	 *
-	 * A {@see \OCP\Group\Events\SubGroupRemovedEvent} is dispatched, followed
-	 * by a best-effort batch of {@see \OCP\Group\Events\UserRemovedEvent}s
-	 * for every user who loses effective membership of $parent.
+	 * A {@see \OCP\Group\Events\SubGroupRemovedEvent} is dispatched. No
+	 * per-user {@see \OCP\Group\Events\UserRemovedEvent} is dispatched.
 	 *
 	 * @return bool true if an edge was removed
 	 * @since 36.0.0

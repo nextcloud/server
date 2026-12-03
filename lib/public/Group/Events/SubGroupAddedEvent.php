@@ -15,9 +15,7 @@ use OCP\IGroup;
 /**
  * Dispatched after $child has been added as a direct subgroup of $parent.
  *
- * Listeners typically also see one {@see UserAddedEvent} per user who
- * transitively became an effective member of $parent, subject to the
- * synthesis cap configured on the group manager.
+ * No {@see UserAddedEvent} is dispatched for the users of $child.
  *
  * @since 36.0.0
  */
