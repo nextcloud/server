@@ -17,15 +17,16 @@ class DummyUserSession implements IUserSession {
 	private bool $incognitoMode = false;
 
 	#[\Override]
-	public function login($uid, $password) {
+	public function login(string $uid, string $password): bool {
+		return true;
 	}
 
 	#[\Override]
-	public function logout() {
+	public function logout(): void {
 	}
 
 	#[\Override]
-	public function setUser($user) {
+	public function setUser(?IUser $user): void {
 		$this->user = $user;
 	}
 
@@ -35,12 +36,12 @@ class DummyUserSession implements IUserSession {
 	}
 
 	#[\Override]
-	public function getUser() {
+	public function getUser(): ?IUser {
 		return $this->user;
 	}
 
 	#[\Override]
-	public function isLoggedIn() {
+	public function isLoggedIn(): bool {
 		return !is_null($this->user);
 	}
 
