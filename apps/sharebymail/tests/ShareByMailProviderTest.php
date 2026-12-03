@@ -965,7 +965,8 @@ class ShareByMailProviderTest extends TestCase {
 		$this->assertSame(1, count($result));
 		$this->assertSame($itemSource, (int)$result[0]['item_source']);
 		$this->assertSame($itemType, $result[0]['item_type']);
-		$this->assertSame($shareWith, $result[0]['share_with']);
+		// Oracle stores empty strings as NULL
+		$this->assertSame($shareWith, $result[0]['share_with'] ?? '');
 		$this->assertSame($sharedBy, $result[0]['uid_initiator']);
 		$this->assertSame($uidOwner, $result[0]['uid_owner']);
 		$this->assertSame($permissions, (int)$result[0]['permissions']);
