@@ -31,6 +31,7 @@ use OCP\Authentication\Exceptions\InvalidTokenException;
 use OCP\DB\Exception;
 use OCP\EventDispatcher\GenericEvent;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\ISetupManager;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IRequest;
@@ -366,8 +367,9 @@ class Session implements IUserSession {
 			$loginDetails['password'],
 			$isToken,
 		]);
+
 		if ($this->isLoggedIn()) {
-			$this->prepareUserLogin($firstTimeLogin, $regenerateSessionId);
+			$this->prepareUserLogin($user, $firstTimeLogin, $regenerateSessionId, $isToken);
 			return true;
 		}
 
@@ -518,7 +520,16 @@ class Session implements IUserSession {
 		}
 	}
 
-	private function prepareUserLogin(bool $firstTimeLogin, bool $refreshCsrfToken = true): void {
+	private function prepareUserLogin(IUser $user, bool $firstTimeLogin, bool $refreshCsrfToken, bool $isTokenLogin): void {
+		// A token login does not prove knowledge of the password
+		if (!$isTokenLogin) {
+			// Reset brute force delay for this IP address and username
+			$request = Server::get(IRequest::class);
+			$this->getThrottler()->resetDelay($request->getRemoteAddress(), 'login', ['user' => $user->getUID()]);
+		}
+
+		Server::get(ISetupManager::class)->setupForUser($user);
+
 		if ($refreshCsrfToken) {
 			// TODO: mock/inject/use non-static
 			// Refresh the token
@@ -527,8 +538,8 @@ class Session implements IUserSession {
 
 		if ($firstTimeLogin) {
 			// trigger any other initialization
-			$this->dispatcher->dispatch(IUser::class . '::firstLogin', new GenericEvent($this->getUser()));
-			$this->dispatcher->dispatchTyped(new UserFirstTimeLoggedInEvent($this->getUser()));
+			$this->dispatcher->dispatch(IUser::class . '::firstLogin', new GenericEvent($user));
+			$this->dispatcher->dispatchTyped(new UserFirstTimeLoggedInEvent($user));
 		}
 	}
 
