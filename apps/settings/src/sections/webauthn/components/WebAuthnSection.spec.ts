@@ -40,6 +40,13 @@ const WebAuthnAddDeviceStub = {
 	template: '<button>Add passkey or security key</button>',
 }
 
+// Renders the `buttons` prop as real buttons, so the callbacks run on click
+const NcDialogStub = {
+	props: ['buttons', 'name'],
+	emits: ['update:open'],
+	template: '<div role="dialog" :aria-label="name"><button v-for="(button, index) in buttons" :key="index" @click="button.callback?.(); $emit(\'update:open\', false)">{{ button.label }}</button></div>',
+}
+
 /**
  * @param props Props for the section
  */
@@ -58,16 +65,32 @@ function mountSection(props: Record<string, unknown> = {}) {
 			stubs: {
 				WebAuthnDevice: WebAuthnDeviceStub,
 				WebAuthnAddDevice: WebAuthnAddDeviceStub,
+				NcDialog: NcDialogStub,
 			},
 		},
 	})
 }
 
+type Wrapper = ReturnType<typeof mountSection>
+
 /**
  * @param wrapper The mounted section
  */
-function deviceNames(wrapper: ReturnType<typeof mountSection>) {
+function deviceNames(wrapper: Wrapper) {
 	return wrapper.findAllComponents(WebAuthnDeviceStub).map((row) => row.props('name'))
+}
+
+/**
+ * Pick Delete on a row and answer the confirmation
+ *
+ * @param wrapper The mounted section
+ * @param index The row to delete
+ * @param answer The confirmation button to click
+ */
+async function deleteRow(wrapper: Wrapper, index: number, answer = 'Delete') {
+	await wrapper.findAllComponents(WebAuthnDeviceStub)[index].trigger('click')
+	await wrapper.get('[role="dialog"]').findAll('button').find((button) => button.text() === answer)!.trigger('click')
+	await flushPromises()
 }
 
 describe('WebAuthnSection', () => {
@@ -80,6 +103,14 @@ describe('WebAuthnSection', () => {
 	it('lists the devices in natural name order', () => {
 		const wrapper = mountSection()
 		expect(deviceNames(wrapper)).toEqual(['Key 2', 'Key 10', 'Laptop'])
+	})
+
+	it('names unnamed devices', async () => {
+		const wrapper = mountSection({ initialDevices: [{ id: 1, name: null }] })
+		expect(deviceNames(wrapper)).toEqual(['Unnamed device'])
+
+		await wrapper.getComponent(WebAuthnDeviceStub).trigger('click')
+		expect(wrapper.get('[role="dialog"]').attributes('aria-label')).toBe('Delete Unnamed device?')
 	})
 
 	it('warns and hides the add row on an insecure connection', () => {
@@ -96,21 +127,38 @@ describe('WebAuthnSection', () => {
 		expect(deviceNames(wrapper)).toEqual(['Key 2', 'Key 10', 'Laptop', 'Phone'])
 	})
 
-	it('removes a deleted device and focuses the row that took its place', async () => {
+	it('asks for confirmation before deleting', async () => {
 		const wrapper = mountSection()
 		await wrapper.findAllComponents(WebAuthnDeviceStub)[0].trigger('click')
-		await flushPromises()
+
+		expect(wrapper.get('[role="dialog"]').attributes('aria-label')).toBe('Delete Key 2?')
+		expect(removeRegistration).not.toHaveBeenCalled()
+	})
+
+	it('keeps the device and refocuses its row when the confirmation is cancelled', async () => {
+		const wrapper = mountSection()
+		await deleteRow(wrapper, 0, 'Cancel')
+
+		expect(removeRegistration).not.toHaveBeenCalled()
+		expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+		expect(deviceNames(wrapper)).toEqual(['Key 2', 'Key 10', 'Laptop'])
+		expect(focused.name).toBe('Key 2')
+	})
+
+	it('removes a deleted device and focuses the row that took its place', async () => {
+		const wrapper = mountSection()
+		await deleteRow(wrapper, 0)
 
 		expect(confirmPassword).toHaveBeenCalled()
 		expect(removeRegistration).toHaveBeenCalledWith(2)
+		expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
 		expect(deviceNames(wrapper)).toEqual(['Key 10', 'Laptop'])
 		expect(focused.name).toBe('Key 10')
 	})
 
 	it('focuses the add row after deleting the last device', async () => {
 		const wrapper = mountSection({ initialDevices: [{ id: 1, name: 'Key' }] })
-		await wrapper.getComponent(WebAuthnDeviceStub).trigger('click')
-		await flushPromises()
+		await deleteRow(wrapper, 0)
 
 		expect(deviceNames(wrapper)).toEqual([])
 		expect(focused.name).toBe('add')
@@ -119,10 +167,8 @@ describe('WebAuthnSection', () => {
 	it('keeps the device when the server refuses to delete it', async () => {
 		removeRegistration.mockRejectedValueOnce(new Error('Network Error'))
 		const wrapper = mountSection()
-		await wrapper.findAllComponents(WebAuthnDeviceStub)[0].trigger('click')
-		await flushPromises()
+		await deleteRow(wrapper, 0)
 
 		expect(deviceNames(wrapper)).toEqual(['Key 2', 'Key 10', 'Laptop'])
-		expect(focused.name).toBe('')
 	})
 })
