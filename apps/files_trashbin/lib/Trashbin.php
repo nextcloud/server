@@ -32,6 +32,7 @@ use OCP\EventDispatcher\IEventListener;
 use OCP\Exceptions\AbortedEventException;
 use OCP\Files\Cache\IPropagator;
 use OCP\Files\Events\Node\BeforeNodeDeletedEvent;
+use OCP\Files\FileInfo;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
@@ -411,33 +412,28 @@ class Trashbin implements IEventListener {
 	}
 
 	/**
-	 * Restore a file or folder from trash bin
+	 * Restore a file or folder from the trash bin of the logged in user
 	 *
-	 * @param string $file path to the deleted file/folder relative to "files_trashbin/files/",
-	 *                     including the timestamp suffix ".d12345678"
-	 * @param string $filename name of the file/folder
-	 * @param int $timestamp time when the file/folder was deleted
-	 *
+	 * @param Node $sourceNode the file or folder inside "files_trashbin/files"
+	 * @param ?int $timestamp deletion time for items in the root of the trash bin,
+	 *                        null for items inside a deleted folder
 	 * @return bool true on success, false otherwise
+	 * @throws NotPermittedException if the node is not in the trash bin of the logged in user
 	 */
-	public function restore($file, $filename, $timestamp) {
+	public function restore(Node $sourceNode, ?int $timestamp): bool {
 		$user = $this->getUser();
 		if (!$user) {
 			throw new \Exception('Tried to restore a file while not logged in');
 		}
 		$userFolder = $this->rootFolder->getUserFolder($user);
 
-		$sourcePath = Filesystem::normalizePath($file);
-		try {
-			$sourceNode = $userFolder->getParent()->get('files_trashbin/files' . $sourcePath);
-		} catch (NotFoundException) {
-			return false;
-		}
+		$file = $this->getTrashPath($sourceNode, $user);
+		$filename = $this->getOriginalName($sourceNode, $timestamp);
 
 		$targetParent = $userFolder;
 		$metadata = null;
 		if ($timestamp) {
-			$metadata = $this->metadataMapper->findForItem($user, $sourceNode->getId(), $filename, (int)$timestamp);
+			$metadata = $this->metadataMapper->findForItem($user, $sourceNode->getId(), $filename, $timestamp);
 			if ($metadata === null) {
 				$this->logger->error('trash bin database inconsistent! ($user: ' . $user . ' $filename: ' . $filename . ', $timestamp: ' . $timestamp . ')', ['app' => 'files_trashbin']);
 			} else {
@@ -454,7 +450,6 @@ class Trashbin implements IEventListener {
 
 		// we need a  extension in case a file/dir with the same name already exists
 		$uniqueFilename = $this->getUniqueFilename($targetParent, $metadata?->name ?? $filename);
-		$targetPath = Filesystem::normalizePath($userFolder->getRelativePath($targetParent->getPath()) . '/' . $uniqueFilename);
 
 		if (!$targetParent->isCreatable()) {
 			throw new NotPermittedException("Can't restore trash item because the target folder is not writable");
@@ -490,12 +485,12 @@ class Trashbin implements IEventListener {
 		} else {
 			$targetNode->getStorage()->getCache()->update($targetNode->getId(), ['mtime' => $mtime]);
 		}
-		Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_restore', ['filePath' => $targetPath, 'trashPath' => $sourcePath]);
+		Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_restore', ['filePath' => $userFolder->getRelativePath($targetNode->getPath()), 'trashPath' => '/' . $file]);
 
 		$event = new NodeRestoredEvent($this->getNonExistingNode($sourceNode, $sourceNode->getPath()), $targetNode);
 		$this->eventDispatcher->dispatchTyped($event);
 
-		$this->restoreVersions($user, $file, $filename, $targetNode, $timestamp ? (int)$timestamp : null);
+		$this->restoreVersions($user, $file, $filename, $targetNode, $timestamp);
 
 		if ($metadata !== null) {
 			$this->metadataMapper->delete($metadata);
@@ -677,99 +672,99 @@ class Trashbin implements IEventListener {
 	}
 
 	/**
-	 * Delete file from trash bin permanently
+	 * Delete a file or folder from the trash bin permanently
 	 *
-	 * @param string $filename path to the file
-	 * @param ?int $timestamp of deletion time
+	 * @param Node $node the file or folder inside "files_trashbin/files"
+	 * @param ?int $timestamp deletion time for items in the root of the trash bin,
+	 *                        null for items inside a deleted folder
 	 * @return int|float size of deleted files
+	 * @throws NotPermittedException if the node is not in the trash bin of the user
 	 */
-	public function delete(string $filename, string $user, ?int $timestamp = null): int|float {
+	public function delete(Node $node, string $user, ?int $timestamp): int|float {
+		$trashPath = $this->getTrashPath($node, $user);
+		$fileId = $node->getId();
+		$size = $node->getSize();
 
-		$userRoot = $this->rootFolder->getUserFolder($user)->getParent();
+		$this->eventDispatcher->dispatchTyped(new Events\BeforeNodeDeletedEvent($node));
+		$node->delete();
+		$this->eventDispatcher->dispatchTyped(new NodeDeletedEvent($node->getPath()));
 
-		try {
-			/** @var Folder $trashRoot */
-			$trashRoot = $userRoot->get('files_trashbin');
-		} catch (NotFoundException|NotPermittedException) {
-			return 0;
-		}
+		return $size + $this->deleteVersionsAndMetadata($user, $trashPath, $timestamp, $fileId);
+	}
 
-		$size = 0;
+	/**
+	 * Delete the versions and the metadata of a trash bin item, also when its file no longer exists
+	 *
+	 * @param string $trashPath path of the item inside "files_trashbin/files"
+	 * @param ?int $timestamp deletion time for items in the root of the trash bin,
+	 *                        null for items inside a deleted folder
+	 * @return int|float size of deleted versions
+	 */
+	public function deleteVersionsAndMetadata(string $user, string $trashPath, ?int $timestamp, ?int $fileId): int|float {
+		$file = ltrim($trashPath, '/');
+		$filename = $timestamp ? substr($file, 0, -strlen('.d' . $timestamp)) : $file;
 
 		if ($timestamp) {
-			$file = self::getTrashFilename($filename, $timestamp);
-		} else {
-			$file = $filename;
-		}
-
-		if ($this->appManager->isEnabledForUser('files_versions')) {
-			$size += $this->deleteVersions($trashRoot, $file, $filename, $timestamp);
-		}
-
-		try {
-			$node = $userRoot->get('/files_trashbin/files/' . $file);
-		} catch (NotFoundException $e) {
-			if ($timestamp) {
-				$this->metadataMapper->deleteByName($user, $filename, $timestamp);
+			$metadata = $this->metadataMapper->findForItem($user, $fileId, $filename, $timestamp);
+			if ($metadata !== null) {
+				$this->metadataMapper->delete($metadata);
 			}
-			return $size;
 		}
 
-		$metadata = $timestamp ? $this->metadataMapper->findForItem($user, $node->getId(), $filename, $timestamp) : null;
-		$size += $node->getSize();
+		return $this->deleteVersions($user, $file, $filename, $timestamp);
+	}
 
-		$event = new Events\BeforeNodeDeletedEvent($node);
-		$this->eventDispatcher->dispatchTyped($event);
-
-		$node->delete();
-
-		$event = new NodeDeletedEvent($node->getPath());
-		$this->eventDispatcher->dispatchTyped($event);
-
-		if ($metadata !== null) {
-			$this->metadataMapper->delete($metadata);
+	/**
+	 * @return string path of the node relative to "files_trashbin/files"
+	 * @throws NotPermittedException if the node is not in the trash bin of the user
+	 */
+	private function getTrashPath(Node $node, string $user): string {
+		$prefix = '/' . $user . '/files_trashbin/files/';
+		if (!str_starts_with($node->getPath(), $prefix)) {
+			throw new NotPermittedException('The node is not in the trash bin of ' . $user);
 		}
+		return substr($node->getPath(), strlen($prefix));
+	}
 
-		return $size;
+	/**
+	 * Name of a trash bin item without the ".d<timestamp>" suffix of items in its root
+	 */
+	private function getOriginalName(Node $node, ?int $timestamp): string {
+		$name = $node->getName();
+		return $timestamp ? substr($name, 0, -strlen('.d' . $timestamp)) : $name;
 	}
 
 	/**
 	 * Delete version files corresponding to a given file from trash bin permanently.
 	 */
-	private function deleteVersions(Folder $trashRoot, string $file, string $filename, ?int $timestamp): int|float {
+	private function deleteVersions(string $user, string $file, string $filename, ?int $timestamp): int|float {
 		if (!$this->appManager->isEnabledForUser('files_versions')) {
 			return 0;
 		}
 
-		$size = 0;
 		try {
-			$fileVersion = $trashRoot->get('versions/' . $file);
+			$trashVersions = $this->rootFolder->getUserFolder($user)->getParent()->get('files_trashbin/versions');
 		} catch (NotFoundException) {
-			$fileVersion = null;
+			return 0;
+		}
+		if (!$trashVersions instanceof Folder) {
+			return 0;
 		}
 
-		if ($fileVersion) {
-			$size += $fileVersion->getSize();
-			$fileVersion->delete();
-		} else {
-			try {
-				$trashVersions = $trashRoot->get('versions');
-			} catch (NotFoundException) {
-				return $size;
-			}
-			if (!$trashVersions instanceof Folder) {
-				return $size;
-			}
-			foreach ($this->getVersionsFromTrash($trashVersions, $filename, $timestamp) as $v) {
-				if ($timestamp) {
-					$node = $trashVersions->get(self::getTrashFilename($filename . '.v' . $v, $timestamp));
-				} else {
-					$node = $trashVersions->get($filename . '.v' . $v);
-				}
+		try {
+			$fileVersions = $trashVersions->get($file);
+			$size = $fileVersions->getSize();
+			$fileVersions->delete();
+			return $size;
+		} catch (NotFoundException) {
+		}
 
-				$size += $node->getSize();
-				$node->delete();
-			}
+		$size = 0;
+		foreach ($this->getVersionsFromTrash($trashVersions, $filename, $timestamp) as $v) {
+			$versionName = $filename . '.v' . $v;
+			$version = $trashVersions->get($timestamp ? self::getTrashFilename($versionName, $timestamp) : $versionName);
+			$size += $version->getSize();
+			$version->delete();
 		}
 		return $size;
 	}
@@ -871,7 +866,7 @@ class Trashbin implements IEventListener {
 	 * if the size limit for the trash bin is reached, we delete the oldest
 	 * files in the trash bin until we meet the limit again
 	 *
-	 * @param array $files
+	 * @param FileInfo[] $files
 	 * @param string $user
 	 * @param int|float $availableSpace available disc space
 	 * @return int|float size of deleted files
@@ -884,10 +879,10 @@ class Trashbin implements IEventListener {
 			$propagator?->beginBatch();
 			try {
 				foreach ($files as $file) {
-					if ($availableSpace <= 0 && $this->expiration->isExpired($file['mtime'], true)) {
-						$tmp = $this->delete($file['name'], $user, $file['mtime']);
+					if ($availableSpace <= 0 && $this->expiration->isExpired($file->getMtime(), true)) {
+						$tmp = $this->deleteTrashFile($file, $user);
 						$this->logger->info(
-							'remove "' . $file['name'] . '" (' . $tmp . 'B) to meet the limit of trash bin size (' . self::DEFAULTMAXSIZE . '% of available quota) for user "{user}"',
+							'remove "' . $file->getName() . '" (' . $tmp . 'B) to meet the limit of trash bin size (' . self::DEFAULTMAXSIZE . '% of available quota) for user "{user}"',
 							[
 								'app' => 'files_trashbin',
 								'user' => $user,
@@ -909,7 +904,7 @@ class Trashbin implements IEventListener {
 	/**
 	 * delete files older then max storage time
 	 *
-	 * @param array $files list of files sorted by mtime
+	 * @param FileInfo[] $files list of files sorted by mtime
 	 * @return array{int|float, int} size of deleted files and number of deleted files
 	 */
 	public function deleteExpiredFiles(array $files, string $user): array {
@@ -920,14 +915,14 @@ class Trashbin implements IEventListener {
 		$propagator?->beginBatch();
 		try {
 			foreach ($files as $file) {
-				$timestamp = $file['mtime'];
-				$filename = $file['name'];
+				$timestamp = $file->getMtime();
+				$filename = $file->getName();
 				if (!$this->expiration->isExpired($timestamp)) {
 					break;
 				}
 
 				try {
-					$size += $this->delete($filename, $user, $timestamp);
+					$size += $this->deleteTrashFile($file, $user);
 					$count++;
 				} catch (NotPermittedException $e) {
 					$this->logger->warning('Removing "' . $filename . '" from trashbin failed for user "{user}"',
@@ -951,6 +946,18 @@ class Trashbin implements IEventListener {
 		}
 
 		return [$size, $count];
+	}
+
+	/**
+	 * @param FileInfo $file item in the root of the trash bin, as listed by TrashListing
+	 */
+	private function deleteTrashFile(FileInfo $file, string $user): int|float {
+		try {
+			$node = $this->rootFolder->get(dirname($file->getPath()) . '/' . self::getTrashFilename($file->getName(), $file->getMtime()));
+		} catch (NotFoundException) {
+			return 0;
+		}
+		return $this->delete($node, $user, $file->getMtime());
 	}
 
 	private function getUserStoragePropagator(string $user): ?IPropagator {

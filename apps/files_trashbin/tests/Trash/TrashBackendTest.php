@@ -417,6 +417,22 @@ class TrashBackendTest extends \Test\TestCase {
 		$this->assertCount(1, $this->backend->listTrashRoot($this->user));
 	}
 
+	public function testRemoveItemWithMissingFileRemovesMetadataAndVersions(): void {
+		$this->userFolder()->newFile('test.txt', 'v1')->putContent('v2');
+		[$item] = $this->deleteAndGetRootItem('test.txt');
+		$trashRoot = $this->userFolder()->getParent()->get('files_trashbin');
+		$this->assertCount(1, $trashRoot->get('versions')->getDirectoryListing());
+
+		$trashed = $trashRoot->get('files' . $item->getTrashPath());
+		$trashed->getStorage()->unlink($trashed->getInternalPath());
+		$trashed->getStorage()->getCache()->remove($trashed->getInternalPath());
+
+		$this->backend->removeItem($item);
+
+		$this->assertSame([], $this->metadataMapper->findAllForUser($this->user->getUID()));
+		$this->assertCount(0, $trashRoot->get('versions')->getDirectoryListing());
+	}
+
 	public function testRestoreItemIntoSharedFolder(): void {
 		$this->userFolder()->newFolder('share')->newFile('test.txt', 'foo');
 		$recipient = $this->shareFolderWithNewUser('share');

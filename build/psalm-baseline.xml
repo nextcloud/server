@@ -3898,7 +3898,7 @@
     <DeprecatedMethod>
       <code><![CDATA[Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_moveToTrash', ['filePath' => Filesystem::normalizePath($file_path),
 				'trashPath' => Filesystem::normalizePath(self::getTrashFilename($filename, $timestamp))])]]></code>
-      <code><![CDATA[Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_restore', ['filePath' => $targetPath, 'trashPath' => $sourcePath])]]></code>
+      <code><![CDATA[Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_restore', ['filePath' => $userFolder->getRelativePath($targetNode->getPath()), 'trashPath' => '/' . $file])]]></code>
     </DeprecatedMethod>
     <PossiblyFalseArgument>
       <code><![CDATA[$location]]></code>

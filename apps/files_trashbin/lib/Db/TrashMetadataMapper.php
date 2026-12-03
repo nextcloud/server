@@ -29,10 +29,12 @@ class TrashMetadataMapper extends Repository {
 	 * Find the metadata of a trash bin item by its file id, falling back to its
 	 * name and deletion time for items trashed before the file id was stored.
 	 */
-	public function findForItem(string $user, int $fileId, string $name, int $timestamp): ?TrashMetadata {
-		try {
-			return $this->findOneBy(['user' => $user, 'fileId' => $fileId]);
-		} catch (DoesNotExistException) {
+	public function findForItem(string $user, ?int $fileId, string $name, int $timestamp): ?TrashMetadata {
+		if ($fileId !== null) {
+			try {
+				return $this->findOneBy(['user' => $user, 'fileId' => $fileId]);
+			} catch (DoesNotExistException) {
+			}
 		}
 
 		try {
