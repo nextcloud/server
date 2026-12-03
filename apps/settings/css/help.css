@@ -51,11 +51,14 @@
 	align-items: center;
 	height: var(--default-clickable-area);
 	margin: 0 8px;
-	background-position: left center;
+}
+
+.help-list__icon {
+	flex: 0 0 20px;
 }
 
 .help-list__text {
-	margin-inline-start: 20px;
+	margin-inline-start: 8px;
 }
 
 .help-iframe {
