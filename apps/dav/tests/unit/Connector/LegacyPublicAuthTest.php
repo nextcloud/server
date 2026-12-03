@@ -10,10 +10,13 @@ declare(strict_types=1);
 namespace OCA\DAV\Tests\unit\Connector;
 
 use OCA\DAV\Connector\LegacyPublicAuth;
+use OCP\Files\ISetupManager;
 use OCP\IRequest;
 use OCP\ISession;
+use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Security\Bruteforce\IThrottler;
+use OCP\Server;
 use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IManager;
 use OCP\Share\IShare;
@@ -57,8 +60,9 @@ class LegacyPublicAuthTest extends TestCase {
 
 		// Set old user
 		\OC_User::setUserId($this->oldUser ?: null);
-		if ($this->oldUser !== false) {
-			\OC_Util::setupFS($this->oldUser);
+		$oldUser = Server::get(IUserManager::class)->get((string)$this->oldUser);
+		if ($oldUser !== null) {
+			Server::get(ISetupManager::class)->setupForUser($oldUser);
 		}
 
 		parent::tearDown();

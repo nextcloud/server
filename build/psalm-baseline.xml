@@ -620,10 +620,6 @@
     </MoreSpecificReturnType>
   </file>
   <file src="apps/dav/lib/Connector/Sabre/BearerAuth.php">
-    <DeprecatedClass>
-      <code><![CDATA[\OC_Util::setupFS($userId)]]></code>
-      <code><![CDATA[\OC_Util::setupFS()]]></code>
-    </DeprecatedClass>
     <UndefinedInterfaceMethod>
       <code><![CDATA[tryTokenLogin]]></code>
     </UndefinedInterfaceMethod>
@@ -1362,11 +1358,6 @@
     </UndefinedInterfaceMethod>
   </file>
   <file src="apps/files/lib/Service/OwnershipTransferService.php">
-    <DeprecatedClass>
-      <code><![CDATA[\OC_Util::setupFS($destinationUser->getUID())]]></code>
-      <code><![CDATA[\OC_Util::setupFS($destinationUser->getUID())]]></code>
-      <code><![CDATA[\OC_Util::setupFS($sourceUser->getUID())]]></code>
-    </DeprecatedClass>
     <InternalClass>
       <code><![CDATA[new View()]]></code>
     </InternalClass>
@@ -1956,30 +1947,16 @@
     </InvalidArgument>
   </file>
   <file src="apps/files_versions/lib/BackgroundJob/ExpireVersions.php">
-    <DeprecatedClass>
-      <code><![CDATA[\OC_Util::setupFS($user)]]></code>
-      <code><![CDATA[\OC_Util::tearDownFS()]]></code>
-    </DeprecatedClass>
     <DeprecatedMethod>
-      <code><![CDATA[\OC_Util::tearDownFS()]]></code>
       <code><![CDATA[getAppValue]]></code>
     </DeprecatedMethod>
     <InternalClass>
-      <code><![CDATA[new View('/' . $user)]]></code>
+      <code><![CDATA[new View('/' . $user->getUID())]]></code>
     </InternalClass>
     <InternalMethod>
       <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
+      <code><![CDATA[new View('/' . $user->getUID())]]></code>
     </InternalMethod>
-  </file>
-  <file src="apps/files_versions/lib/Command/CleanUp.php">
-    <DeprecatedClass>
-      <code><![CDATA[\OC_Util::setupFS($user)]]></code>
-      <code><![CDATA[\OC_Util::tearDownFS()]]></code>
-    </DeprecatedClass>
-    <DeprecatedMethod>
-      <code><![CDATA[\OC_Util::tearDownFS()]]></code>
-    </DeprecatedMethod>
   </file>
   <file src="apps/files_versions/lib/Command/Expire.php">
     <DeprecatedInterface>
@@ -1987,19 +1964,12 @@
     </DeprecatedInterface>
   </file>
   <file src="apps/files_versions/lib/Command/ExpireVersions.php">
-    <DeprecatedClass>
-      <code><![CDATA[\OC_Util::setupFS($user)]]></code>
-      <code><![CDATA[\OC_Util::tearDownFS()]]></code>
-    </DeprecatedClass>
-    <DeprecatedMethod>
-      <code><![CDATA[\OC_Util::tearDownFS()]]></code>
-    </DeprecatedMethod>
     <InternalClass>
-      <code><![CDATA[new View('/' . $user)]]></code>
+      <code><![CDATA[new View('/' . $user->getUID())]]></code>
     </InternalClass>
     <InternalMethod>
       <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
+      <code><![CDATA[new View('/' . $user->getUID())]]></code>
     </InternalMethod>
   </file>
   <file src="apps/files_versions/lib/Db/VersionEntity.php">
@@ -2041,9 +2011,6 @@
     </InvalidNullableReturnType>
   </file>
   <file src="apps/files_versions/lib/Storage.php">
-    <DeprecatedClass>
-      <code><![CDATA[\OC_Util::setupFS($uid)]]></code>
-    </DeprecatedClass>
     <DeprecatedInterface>
       <code><![CDATA[$bus]]></code>
     </DeprecatedInterface>
@@ -2149,17 +2116,12 @@
     </DeprecatedInterface>
   </file>
   <file src="apps/provisioning_api/lib/Controller/AUserDataOCSController.php">
-    <DeprecatedClass>
-      <code><![CDATA[\OC_Util::setupFS($user->getUID())]]></code>
-      <code><![CDATA[\OC_Util::tearDownFS()]]></code>
-    </DeprecatedClass>
     <DeprecatedConstant>
       <code><![CDATA[IAccountManager::PROPERTY_DISPLAYNAME_LEGACY]]></code>
       <code><![CDATA[IAccountManager::PROPERTY_TWITTER]]></code>
     </DeprecatedConstant>
     <DeprecatedMethod>
       <code><![CDATA[\OC_Helper::getStorageInfo('/', null, true, false)]]></code>
-      <code><![CDATA[\OC_Util::tearDownFS()]]></code>
       <code><![CDATA[getUserValue]]></code>
       <code><![CDATA[getUserValue]]></code>
       <code><![CDATA[getUserValue]]></code>
@@ -2837,14 +2799,7 @@
     </DeprecatedMethod>
   </file>
   <file src="core/BackgroundJobs/CheckForUserCertificates.php">
-    <DeprecatedClass>
-      <code><![CDATA[\OC_Util::setupFS($userId)]]></code>
-      <code><![CDATA[\OC_Util::tearDownFS()]]></code>
-      <code><![CDATA[\OC_Util::tearDownFS()]]></code>
-    </DeprecatedClass>
     <DeprecatedMethod>
-      <code><![CDATA[\OC_Util::tearDownFS()]]></code>
-      <code><![CDATA[\OC_Util::tearDownFS()]]></code>
       <code><![CDATA[deleteAppValue]]></code>
       <code><![CDATA[setAppValue]]></code>
     </DeprecatedMethod>
@@ -3055,28 +3010,10 @@
       <code><![CDATA[StatusCommand]]></code>
     </DeprecatedInterface>
   </file>
-  <file src="core/Command/Encryption/ChangeKeyStorageRoot.php">
-    <DeprecatedClass>
-      <code><![CDATA[\OC_Util::setupFS($uid)]]></code>
-      <code><![CDATA[\OC_Util::tearDownFS()]]></code>
-    </DeprecatedClass>
-    <DeprecatedMethod>
-      <code><![CDATA[\OC_Util::tearDownFS()]]></code>
-    </DeprecatedMethod>
-  </file>
   <file src="core/Command/Encryption/ListModules.php">
     <DeprecatedInterface>
       <code><![CDATA[ListModules]]></code>
     </DeprecatedInterface>
-  </file>
-  <file src="core/Command/Encryption/MigrateKeyStorage.php">
-    <DeprecatedClass>
-      <code><![CDATA[\OC_Util::setupFS($uid)]]></code>
-      <code><![CDATA[\OC_Util::tearDownFS()]]></code>
-    </DeprecatedClass>
-    <DeprecatedMethod>
-      <code><![CDATA[\OC_Util::tearDownFS()]]></code>
-    </DeprecatedMethod>
   </file>
   <file src="core/Command/Encryption/Status.php">
     <DeprecatedInterface>
@@ -3528,11 +3465,6 @@
       <code><![CDATA[provideInitialState]]></code>
       <code><![CDATA[provideInitialState]]></code>
     </DeprecatedMethod>
-  </file>
-  <file src="core/Controller/TaskProcessingApiController.php">
-    <DeprecatedClass>
-      <code><![CDATA[\OC_Util::setupFS($task->getUserId())]]></code>
-    </DeprecatedClass>
   </file>
   <file src="core/Controller/TextProcessingApiController.php">
     <DeprecatedClass>
