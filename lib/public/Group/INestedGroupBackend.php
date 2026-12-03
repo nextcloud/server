@@ -30,6 +30,7 @@ interface INestedGroupBackend {
 	 *
 	 * @return bool true if the edge was inserted, false if it already existed
 	 * @throws \InvalidArgumentException if the edge would create a cycle
+	 * @throws \OCP\Lock\LockedException if a concurrent edge insert holds the lock
 	 * @since 36.0.0
 	 */
 	public function addGroupToGroup(string $childGid, string $parentGid): bool;

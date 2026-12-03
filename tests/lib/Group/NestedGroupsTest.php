@@ -19,7 +19,11 @@ use OCP\Group\Exception\CycleDetectedException;
 use OCP\ICacheFactory;
 use OCP\IUser;
 use OCP\IUserSession;
+use OCP\Lock\ILockingProvider;
+use OCP\Lock\LockedException;
+use OCP\Lock\NoopLockingProvider;
 use OCP\Security\Ip\IRemoteAddress;
+use OCP\Server;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -327,5 +331,26 @@ class NestedGroupsTest extends TestCase {
 
 		$direct = $this->manager->getDirectChildGroupIds($top);
 		$this->assertSame([$mid], $direct);
+	}
+
+	public function testAddGroupToGroupFailsWhileEdgeLockIsHeld(): void {
+		$lockingProvider = Server::get(ILockingProvider::class);
+		if ($lockingProvider instanceof NoopLockingProvider) {
+			$this->markTestSkipped('File locking is disabled');
+		}
+		$parent = $this->newGroup('parent');
+		$child = $this->newGroup('child');
+
+		$lockingProvider->acquireLock('group_group', ILockingProvider::LOCK_EXCLUSIVE);
+		try {
+			$this->backend->addGroupToGroup($child, $parent);
+			$this->fail('Expected LockedException');
+		} catch (LockedException) {
+		} finally {
+			$lockingProvider->releaseLock('group_group', ILockingProvider::LOCK_EXCLUSIVE);
+		}
+
+		$this->assertSame([], $this->backend->getChildGroups($parent));
+		$this->assertTrue($this->backend->addGroupToGroup($child, $parent));
 	}
 }

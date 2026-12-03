@@ -28,6 +28,7 @@ use OCP\Group\Exception\CycleDetectedException;
 use OCP\Group\INestedGroupBackend;
 use OCP\IDBConnection;
 use OCP\IUserManager;
+use OCP\Lock\ILockingProvider;
 use OCP\Server;
 use Override;
 
@@ -50,6 +51,8 @@ class Database extends ABackend implements
 	INestedGroupBackend {
 	/** @var array<string, array{gid: string, displayname: string}> */
 	private $groupCache = [];
+
+	private const EDGE_LOCK_KEY = 'group_group';
 
 	/**
 	 * \OC\Group\Database constructor.
@@ -644,22 +647,22 @@ class Database extends ABackend implements
 			throw new CycleDetectedException('A group cannot be a subgroup of itself');
 		}
 
-		// Serialize the cycle check and insert to close the TOCTOU window
-		// between "is there already a path back to parent?" and "insert the edge".
-		// Concurrent writers on the same backend will contend on this transaction.
-		$this->dbConn->beginTransaction();
+		// A transaction does not serialize the cycle check and the insert:
+		// under READ COMMITTED nothing locks the rows that isDescendantOf()
+		// reads. Thus all edge inserts hold one exclusive lock. If file
+		// locking is disabled, the locking provider does no locking and
+		// concurrent inserts can still create a cycle.
+		$lockingProvider = Server::get(ILockingProvider::class);
+		$lockingProvider->acquireLock(self::EDGE_LOCK_KEY, ILockingProvider::LOCK_EXCLUSIVE, 'nested group edges');
 		try {
-			// Reject if the edge would introduce a cycle: if $parent is already
-			// reachable as a descendant of $child, adding parent -> child forms a loop.
+			// If $parent is already a descendant of $child, the edge parent -> child makes a loop.
 			if ($this->isDescendantOf($parentGid, $childGid)) {
-				$this->dbConn->rollBack();
 				throw new CycleDetectedException(
 					"Adding group '$childGid' under '$parentGid' would introduce a cycle"
 				);
 			}
 
 			if ($this->groupInGroup($childGid, $parentGid)) {
-				$this->dbConn->rollBack();
 				return false;
 			}
 
@@ -670,21 +673,13 @@ class Database extends ABackend implements
 					->setValue('child_gid', $qb->createNamedParameter($childGid))
 					->executeStatement();
 			} catch (Exception $e) {
-				$this->dbConn->rollBack();
 				if ($e->getReason() === Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
 					return false;
 				}
 				throw $e;
 			}
-			$this->dbConn->commit();
-		} catch (CycleDetectedException $e) {
-			// rollBack already called above
-			throw $e;
-		} catch (\Throwable $e) {
-			if ($this->dbConn->inTransaction()) {
-				$this->dbConn->rollBack();
-			}
-			throw $e;
+		} finally {
+			$lockingProvider->releaseLock(self::EDGE_LOCK_KEY, ILockingProvider::LOCK_EXCLUSIVE);
 		}
 		return true;
 	}
