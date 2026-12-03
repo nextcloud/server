@@ -138,4 +138,45 @@ class CommonTest extends Storage {
 		$instance->moveFromStorage($source, 'foo.txt', 'bar.txt');
 		$this->assertTrue($instance->file_exists('bar.txt'));
 	}
+
+	public function testCopyFromStorageCleanupFailure(): void {
+		/** @var \OC\Files\Storage\CommonTest|MockObject $instance */
+		$instance = $this->getMockBuilder(\OC\Files\Storage\CommonTest::class)
+			->onlyMethods(['writeStream', 'unlink'])
+			->setConstructorArgs([['datadir' => $this->tmpDir]])
+			->getMock();
+		$instance->method('writeStream')
+			->willThrowException(new \Exception('write'));
+		$instance->method('unlink')
+			->willThrowException(new \Exception('unlink'));
+
+		$source = new \OC\Files\Storage\Temporary([]);
+		$source->file_put_contents('foo.txt', 'bar');
+
+		$this->assertFalse($instance->copyFromStorage($source, 'foo.txt', 'foo.txt'));
+	}
+
+	public function testCopyFromStorageInvalidPath(): void {
+		/** @var \OC\Files\Storage\CommonTest|MockObject $instance */
+		$instance = $this->getMockBuilder(\OC\Files\Storage\CommonTest::class)
+			->onlyMethods(['writeStream'])
+			->setConstructorArgs([['datadir' => $this->tmpDir]])
+			->getMock();
+		$instance->method('writeStream')
+			->willReturnCallback(function (string $path) use ($instance): int {
+				$instance->file_put_contents($path, 'partial');
+				throw new InvalidPathException('invalid');
+			});
+
+		$source = new \OC\Files\Storage\Temporary([]);
+		$source->file_put_contents('foo.txt', 'bar');
+
+		try {
+			$instance->copyFromStorage($source, 'foo.txt', 'foo.txt');
+			$this->fail('Expected InvalidPathException');
+		} catch (InvalidPathException $e) {
+			$this->assertSame('invalid', $e->getMessage());
+		}
+		$this->assertFalse($instance->file_exists('foo.txt'));
+	}
 }
