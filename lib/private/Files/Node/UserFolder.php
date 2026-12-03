@@ -79,7 +79,6 @@ class UserFolder extends Folder implements IUserFolder {
 		$relative = $total > 0
 			? $used / $total
 			: 0;
-		$this->config->setUserValue($this->user->getUID(), 'files', 'lastSeenQuotaUsage', (string)$relative);
 
 		$info = [
 			'free' => $free,
