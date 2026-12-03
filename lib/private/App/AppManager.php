@@ -21,6 +21,7 @@ use OCP\App\AppPathNotFoundException;
 use OCP\App\Events\AppDisableEvent;
 use OCP\App\Events\AppEnableEvent;
 use OCP\App\Events\AppUpdateEvent;
+use OCP\App\IAppAccessFilter;
 use OCP\App\IAppManager;
 use OCP\App\ManagerEvent;
 use OCP\BackgroundJob\IJobList;
@@ -41,6 +42,7 @@ use OCP\L10N\IFactory;
 use OCP\Server;
 use OCP\ServerVersion;
 use OCP\Settings\IManager as ISettingsManager;
+use Psr\Container\ContainerExceptionInterface;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -92,6 +94,9 @@ class AppManager implements IAppManager {
 	private ?AppConfig $appConfig = null;
 	private ?IURLGenerator $urlGenerator = null;
 	private ?INavigationManager $navigationManager = null;
+
+	/** @var list<IAppAccessFilter>|null */
+	private ?array $appAccessFilters = null;
 
 	/**
 	 * Be extremely careful when injecting classes here. The AppManager is used by the installer,
@@ -242,10 +247,58 @@ class AppManager implements IAppManager {
 	#[\Override]
 	public function getEnabledAppsForUser(IUser $user) {
 		$apps = $this->getEnabledAppsValues();
-		$appsForUser = array_filter($apps, function ($enabled) use ($user) {
-			return $this->checkAppForUser($enabled, $user);
-		});
+		$appsForUser = array_filter($apps, function (string $enabled, string $appId) use ($user): bool {
+			return $this->checkAppForUser($enabled, $user)
+				&& $this->isAccessibleForUser($appId, $user);
+		}, ARRAY_FILTER_USE_BOTH);
 		return array_keys($appsForUser);
+	}
+
+	/**
+	 * Apply the registered app access filters. Always enabled apps and apps
+	 * with a protected type can't be restricted.
+	 */
+	private function isAccessibleForUser(string $appId, IUser $user): bool {
+		if ($this->isAlwaysEnabled($appId)) {
+			return true;
+		}
+
+		foreach ($this->getAppAccessFilters() as $filter) {
+			if (!$filter->isAppAccessible($appId, $user)) {
+				return $this->hasProtectedAppType($this->getAppTypes($appId));
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * @return list<IAppAccessFilter>
+	 */
+	private function getAppAccessFilters(): array {
+		if ($this->appAccessFilters !== null) {
+			return $this->appAccessFilters;
+		}
+
+		$context = Server::get(Coordinator::class)->getRegistrationContext();
+		if ($context === null) {
+			// Apps are not registered yet, so don't cache the empty list
+			return [];
+		}
+
+		$filters = [];
+		foreach ($context->getAppAccessFilters() as $registration) {
+			try {
+				$filters[] = Server::get($registration->getService());
+			} catch (ContainerExceptionInterface $e) {
+				$this->logger->error('Could not load app access filter: ' . $e->getMessage(), [
+					'exception' => $e,
+					'app' => $registration->getAppId(),
+				]);
+			}
+		}
+
+		return $this->appAccessFilters = $filters;
 	}
 
 	#[\Override]
@@ -362,11 +415,13 @@ class AppManager implements IAppManager {
 			$user = $this->userSession->getUser();
 		}
 		$enabledAppsValues = $this->getEnabledAppsValues();
-		if (isset($enabledAppsValues[$appId])) {
-			return $this->checkAppForUser($enabledAppsValues[$appId], $user);
-		} else {
+		if (!isset($enabledAppsValues[$appId])) {
 			return false;
 		}
+		if (!$this->checkAppForUser($enabledAppsValues[$appId], $user)) {
+			return false;
+		}
+		return $user === null || $this->isAccessibleForUser($appId, $user);
 	}
 
 	private function checkAppForUser(string $enabled, ?IUser $user): bool {

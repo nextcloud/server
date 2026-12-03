@@ -69,6 +69,17 @@ class ClientFlowLoginController extends Controller {
 		parent::__construct($appName, $request);
 	}
 
+	/**
+	 * The state the OAuth client passed to the authorize endpoint, if that client is the one being granted
+	 */
+	private function getOAuthState(string $clientIdentifier): ?string {
+		$stored = $this->session->get('oauth.state');
+		if (!is_array($stored) || ($stored['clientIdentifier'] ?? null) !== $clientIdentifier) {
+			return null;
+		}
+		return $stored['state'];
+	}
+
 	private function getClientName(): string {
 		$userAgent = $this->request->getHeader('user-agent');
 		return $userAgent !== '' ? $userAgent : 'unknown';
@@ -131,6 +142,7 @@ class ClientFlowLoginController extends Controller {
 			ISecureRandom::CHAR_LOWER . ISecureRandom::CHAR_UPPER . ISecureRandom::CHAR_DIGITS
 		);
 		$this->session->set(self::STATE_NAME, $stateToken);
+		$oauthState = $this->getOAuthState($clientIdentifier);
 
 		$csp = new ContentSecurityPolicy();
 		if ($client) {
@@ -146,7 +158,7 @@ class ClientFlowLoginController extends Controller {
 			'instanceName' => $this->defaults->getName(),
 			'stateToken' => $stateToken,
 			'serverHost' => $this->getServerPath(),
-			'oauthState' => $this->session->get('oauth.state'),
+			'oauthState' => $oauthState,
 			'direct' => (bool)$direct,
 			'providedRedirectUri' => $providedRedirectUri,
 			'loginRedirectUrl' => $this->urlGenerator->linkToRoute(
@@ -154,7 +166,7 @@ class ClientFlowLoginController extends Controller {
 				[
 					'stateToken' => $stateToken,
 					'clientIdentifier' => $clientIdentifier,
-					'oauthState' => $this->session->get('oauth.state'),
+					'oauthState' => $oauthState,
 					'user' => $user,
 					'direct' => $direct,
 					'providedRedirectUri' => $providedRedirectUri,
@@ -214,7 +226,7 @@ class ClientFlowLoginController extends Controller {
 			'instanceName' => $this->defaults->getName(),
 			'stateToken' => $stateToken,
 			'serverHost' => $this->getServerPath(),
-			'oauthState' => $this->session->get('oauth.state'),
+			'oauthState' => $this->getOAuthState($clientIdentifier),
 			'direct' => $direct,
 			'providedRedirectUri' => $providedRedirectUri,
 			'userDisplayName' => $user->getDisplayName(),
@@ -321,7 +333,7 @@ class ClientFlowLoginController extends Controller {
 
 			$redirectUri .= sprintf(
 				'state=%s&code=%s',
-				urlencode($this->session->get('oauth.state')),
+				urlencode($this->getOAuthState($clientIdentifier) ?? ''),
 				urlencode($code)
 			);
 			$this->session->remove('oauth.state');

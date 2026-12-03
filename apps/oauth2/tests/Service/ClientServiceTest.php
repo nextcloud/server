@@ -123,11 +123,11 @@ final class ClientServiceTest extends TestCase {
 		$user1->updateLastLoginTimestamp();
 		$tokenProviderMock = $this->getMockBuilder(IAuthTokenProvider::class)->getMock();
 
-		// One getTokenByUser call per user; we return no matching tokens here
+		// One getAllTokensByUser call per user; we return no matching tokens here
 		// so invalidateTokenById is never invoked.
 		$tokenProviderMock
 			->expects($this->exactly($count + 1))
-			->method('getTokenByUser')
+			->method('getAllTokensByUser')
 			->willReturn([]);
 		$tokenProviderMock
 			->expects($this->never())
@@ -197,7 +197,7 @@ final class ClientServiceTest extends TestCase {
 		$otherToken->method('getName')->willReturn('Some Other Client');
 
 		$this->authTokenProvider
-			->method('getTokenByUser')
+			->method('getAllTokensByUser')
 			->willReturnCallback(fn (string $uid): array => $uid === 'test_wipe_preserve'
 					? [$wipeToken, $regularToken, $otherToken]
 					: []);

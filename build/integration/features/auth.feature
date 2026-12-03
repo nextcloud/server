@@ -98,6 +98,51 @@ Feature: auth
 		And requesting "/index.php/apps/files" with "GET" using browser session
 		Then the HTTP status code should be "200"
 
+	Scenario: a remembered login ends when the password is changed on another device
+		Given a local memory cache is configured
+		And a new remembered browser session is started
+		And requesting "/ocs/v2.php/cloud/user" with "GET" using browser session
+		And the HTTP status code should be "200"
+		And the browser session is stored as "phone"
+		And a new browser session is started
+		When the password is changed from "123456" to "654321-new" using browser session
+		And the browser session "phone" is restored
+		And the session cookie expires
+		And requesting "/ocs/v2.php/cloud/user" with "GET" using browser session
+		Then the HTTP status code should be "401"
+
+	# PASSWORD CHANGE BY AN ADMIN
+	Scenario: a browser session ends at its credential check after the admin changed the password
+		Given a new browser session is started
+		And the browser session is stored as "old"
+		And As an "admin"
+		And sending "PUT" to "/cloud/users/user0" with
+			| key | password |
+			| value | 654321-new |
+		And the HTTP status code should be "200"
+		And the credential check of the tokens of "user0" is due
+		When the browser session "old" is restored
+		And requesting "/ocs/v2.php/cloud/user" with "GET" using browser session
+		Then the HTTP status code should be "401"
+
+	Scenario: a browser session opened with the previous password ends although the owner logged in with the new one
+		Given a new browser session is started
+		And requesting "/ocs/v2.php/cloud/user" with "GET" using browser session
+		And the HTTP status code should be "200"
+		And the browser session is stored as "old"
+		And As an "admin"
+		And sending "PUT" to "/cloud/users/user0" with
+			| key | password |
+			| value | 654321-new |
+		And the HTTP status code should be "200"
+		And a new browser session is started with password "654321-new"
+		And requesting "/ocs/v2.php/cloud/user" with "GET" using browser session
+		And the HTTP status code should be "200"
+		And the credential check of the tokens of "user0" is due
+		When the browser session "old" is restored
+		And requesting "/ocs/v2.php/cloud/user" with "GET" using browser session
+		Then the HTTP status code should be "401"
+
 	# AUTH TOKENS
 	Scenario: Creating an auth token with regular auth token should not work
 		When requesting "/index.php/apps/files" with "GET" using restricted basic token auth

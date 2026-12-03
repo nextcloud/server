@@ -13,7 +13,9 @@ use OC\User\User;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\HintException;
+use OCP\IConfig;
 use OCP\Security\Events\ValidatePasswordPolicyEvent;
+use OCP\Server;
 use PHPUnit\Framework\MockObject\MockObject;
 
 /**
@@ -159,5 +161,29 @@ class DatabaseTest extends Backend {
 		$user = $this->getUser();
 		$this->backend->createUser($user, $user);
 		self::assertEquals($base + 1, $this->backend->countUsers());
+	}
+
+	public function testEmailIsOnlyALoginName(): void {
+		$user = $this->getUser();
+		$this->backend->createUser($user, 'pass1');
+		$email = "$user@nextcloud.com";
+
+		$config = Server::get(IConfig::class);
+		$config->setUserValue($user, 'settings', 'email', $email);
+
+		try {
+			// The email address can be used to log in ...
+			$this->assertSame($user, $this->backend->checkPassword($email, 'pass1'));
+			$this->assertFalse($this->backend->checkPassword($email, 'pass2'));
+			$this->assertSame($user, $this->backend->loginName2UserName($email));
+			$this->assertSame($user, $this->backend->loginName2UserName(strtoupper($user)));
+
+			// ... but it is not a user id
+			$this->assertFalse($this->backend->userExists($email));
+			$this->assertFalse($this->backend->getHome($email));
+			$this->assertTrue($this->backend->userExists($user));
+		} finally {
+			$config->deleteUserValue($user, 'settings', 'email');
+		}
 	}
 }

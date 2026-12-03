@@ -8,7 +8,7 @@
 
 namespace OCA\DAV\Connector\Sabre;
 
-use OC\Files\Utils\PathHelper;
+use OC\Files\Filesystem;
 use OC\Files\View;
 use OCA\DAV\AppInfo\Application;
 use OCA\DAV\Connector\Sabre\Exception\FileLocked;
@@ -532,7 +532,7 @@ class Directory extends Node implements
 			throw new NotFound();
 		}
 
-		$destinationPath = PathHelper::normalizePath($this->getPath() . '/' . $path);
+		$destinationPath = Filesystem::normalizePath($this->getPath() . '/' . $path);
 		$destinationDir = dirname($destinationPath);
 
 		try {
