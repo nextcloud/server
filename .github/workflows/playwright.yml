@@ -169,6 +169,11 @@ jobs:
         name: playwright-assets
         path: ./
 
+    - name: Compile app styles
+      if: needs.playwright-setup.result == 'skipped'
+      # Only dist/ and core/css are recompiled after merges, so committed app styles can be outdated
+      run: npm run sass
+
     - name: Install Playwright browsers
       run: npm run playwright:install-ci --if-present
 
@@ -288,6 +293,11 @@ jobs:
       with:
         name: playwright-assets
         path: ./
+
+    - name: Compile app styles
+      if: needs.playwright-setup.result == 'skipped'
+      # Only dist/ and core/css are recompiled after merges, so committed app styles can be outdated
+      run: npm run sass
 
     - name: Install Playwright browsers
       run: npm run playwright:install-ci --if-present
