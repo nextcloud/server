@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace OCA\Settings\Tests\SetupChecks;
 
+use GuzzleHttp\Psr7\Request;
+use GuzzleHttp\TransferStats;
 use OCA\Settings\SetupChecks\SecurityHeaders;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
@@ -21,6 +23,15 @@ use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
 class SecurityHeadersTest extends TestCase {
+	private const VALID_HEADERS = [
+		'X-Content-Type-Options' => 'nosniff',
+		'X-Robots-Tag' => 'noindex, nofollow',
+		'X-Frame-Options' => 'SAMEORIGIN',
+		'Strict-Transport-Security' => 'max-age=15768000',
+		'X-Permitted-Cross-Domain-Policies' => 'none',
+		'Referrer-Policy' => 'no-referrer',
+	];
+
 	private IL10N&MockObject $l10n;
 	private IConfig&MockObject $config;
 	private IURLGenerator&MockObject $urlGenerator;
@@ -40,6 +51,7 @@ class SecurityHeadersTest extends TestCase {
 
 		$this->config = $this->createMock(IConfig::class);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
+		$this->urlGenerator->method('linkToRoute')->with('heartbeat')->willReturn('/heartbeat');
 		$this->clientService = $this->createMock(IClientService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 
@@ -111,14 +123,7 @@ class SecurityHeadersTest extends TestCase {
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataSuccess')]
 	public function testSuccess(array $headers): void {
 		$headers = array_merge(
-			[
-				'X-Content-Type-Options' => 'nosniff',
-				'X-Robots-Tag' => 'noindex, nofollow',
-				'X-Frame-Options' => 'SAMEORIGIN',
-				'Strict-Transport-Security' => 'max-age=15768000',
-				'X-Permitted-Cross-Domain-Policies' => 'none',
-				'Referrer-Policy' => 'no-referrer',
-			],
+			self::VALID_HEADERS,
 			$headers
 		);
 		$this->setupResponse(
@@ -151,14 +156,7 @@ class SecurityHeadersTest extends TestCase {
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataFailure')]
 	public function testFailure(array $headers, string $msg): void {
 		$headers = array_merge(
-			[
-				'X-Content-Type-Options' => 'nosniff',
-				'X-Robots-Tag' => 'noindex, nofollow',
-				'X-Frame-Options' => 'SAMEORIGIN',
-				'Strict-Transport-Security' => 'max-age=15768000',
-				'X-Permitted-Cross-Domain-Policies' => 'none',
-				'Referrer-Policy' => 'no-referrer',
-			],
+			self::VALID_HEADERS,
 			$headers
 		);
 		$this->setupResponse(
@@ -174,24 +172,70 @@ class SecurityHeadersTest extends TestCase {
 		$this->assertEquals(SetupResult::WARNING, $result->getSeverity());
 	}
 
+	public function testNoResponse(): void {
+		$this->setupResponses([]);
+		$result = $this->setupcheck->run();
+		$this->assertSame(SetupResult::INFO, $result->getSeverity());
+		$this->assertStringStartsWith('Could not check that your web server serves security headers correctly', $result->getDescription());
+	}
+
+	public function testHttpFallbackCannotVerifyHsts(): void {
+		$this->setupResponses([[200, ['Strict-Transport-Security' => ''] + self::VALID_HEADERS, 'http']]);
+		$result = $this->setupcheck->run();
+		$this->assertSame(SetupResult::INFO, $result->getSeverity());
+		$this->assertStringContainsString('no successful HTTPS response was received', $result->getDescription());
+	}
+
+	public function testHttpFallbackStillWarnsAboutOtherMissingHeaders(): void {
+		$this->setupResponses([[200, ['X-Content-Type-Options' => ''] + self::VALID_HEADERS, 'http']]);
+		$result = $this->setupcheck->run();
+		$this->assertSame(SetupResult::WARNING, $result->getSeverity());
+		$this->assertStringContainsString('X-Content-Type-Options', $result->getDescription());
+		$this->assertStringContainsString('no successful HTTPS response was received', $result->getDescription());
+	}
+
+	public function testUsesHttpsResponseForHstsAfterHttpResponse(): void {
+		$this->setupResponses([
+			[200, ['Strict-Transport-Security' => ''] + self::VALID_HEADERS, 'http'],
+			[200, self::VALID_HEADERS, 'https'],
+		]);
+		$this->assertSame(SetupResult::SUCCESS, $this->setupcheck->run()->getSeverity());
+	}
+
+	public function testHttpsResponseDoesNotHideAnEarlierWarningForAnotherHeader(): void {
+		$this->setupResponses([
+			[200, ['X-Content-Type-Options' => '', 'Strict-Transport-Security' => ''] + self::VALID_HEADERS, 'http'],
+			[200, self::VALID_HEADERS, 'https'],
+		]);
+		$result = $this->setupcheck->run();
+		$this->assertSame(SetupResult::WARNING, $result->getSeverity());
+		$this->assertStringContainsString('X-Content-Type-Options', $result->getDescription());
+		$this->assertStringNotContainsString('Strict-Transport-Security', $result->getDescription());
+	}
+
 	protected function setupResponse(int $statuscode, array $headers): void {
-		$response = $this->createMock(IResponse::class);
-		$response->expects($this->atLeastOnce())->method('getStatusCode')->willReturn($statuscode);
-		$response->expects($this->any())->method('getHeader')
-			->willReturnCallback(
-				fn (string $header): string => $headers[$header] ?? ''
-			);
+		$this->setupResponses([[$statuscode, $headers, 'https']]);
+	}
+
+	private function setupResponses(array $responses): void {
+		$fixtures = [];
+		foreach ($responses as [$statuscode, $headers, $scheme]) {
+			$response = $this->createMock(IResponse::class);
+			$response->expects($this->atLeastOnce())->method('getStatusCode')->willReturn($statuscode);
+			$response->expects($this->any())->method('getHeader')
+				->willReturnCallback(fn (string $header): string => $headers[$header] ?? '');
+			$fixtures[] = [$response, $scheme];
+		}
 
 		$this->setupcheck
 			->expects($this->atLeastOnce())
 			->method('runRequest')
-			->willReturn($this->generate([$response]));
-	}
-
-	/**
-	 * Helper function creates a nicer interface for mocking Generator behavior
-	 */
-	protected function generate(array $yield_values) {
-		yield from $yield_values;
+			->willReturnCallback(static function (string $method, string $url, array $options) use ($fixtures): \Generator {
+				foreach ($fixtures as [$response, $scheme]) {
+					$request = new Request($method, $scheme . '://nextcloud.example.test' . $url);
+					$options['options']['on_stats'](new TransferStats($request));
+					yield $response;
+				}
+			});
 	}
 }
