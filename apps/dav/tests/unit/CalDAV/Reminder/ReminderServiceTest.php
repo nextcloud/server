@@ -595,6 +595,7 @@ ICS;
 			'floating duration' => ["DTSTART:20230204T090000\nDURATION:PT2H", 'TRIGGER;RELATED=END:-PT1H', '2023-02-04T21:00:00Z'],
 			'all-day start' => ['DTSTART;VALUE=DATE:20230204', 'TRIGGER:-PT1H', '2023-02-04T10:00:00Z'],
 			'explicit event timezone' => ['DTSTART;TZID=Europe/Vienna:20230204T090000', 'TRIGGER:-PT1H', '2023-02-04T07:00:00Z'],
+			'Windows event timezone' => ['DTSTART;TZID=Belarus Standard Time:20230204T090000', 'TRIGGER:-PT1H', '2023-02-04T05:00:00Z'],
 			'expired UTC alarm' => ['DTSTART:20230204T090000Z', 'TRIGGER:-PT1H', null, '2023-02-04T08:30:00Z'],
 			'floating recurrence exception' => ["DTSTART:20230204T090000\nRECURRENCE-ID:20230204T090000",
 				'TRIGGER:-PT1H', '2023-02-04T19:00:00Z', '2023-02-04T10:00:00Z', true],
@@ -605,7 +606,7 @@ ICS;
 			'expired UTC exception' => ["DTSTART:20230204T090000Z\nRECURRENCE-ID:20230204T090000Z",
 				'TRIGGER:-PT1H', null, '2023-02-04T08:30:00Z', true],
 		];
-		foreach (['FLE Standard Time', 'Europe/Kiev', 'Customized Time Zone', 'Unresolvable Time Zone'] as $timeZone) {
+		foreach (['Europe/Kiev', 'Customized Time Zone', 'Unresolvable Time Zone'] as $timeZone) {
 			$cases[$timeZone] = ["DTSTART;TZID=$timeZone:20230204T090000", 'TRIGGER:-PT1H',
 				'2023-02-04T06:00:00Z', '2023-02-03T00:00:00Z', false, 'Europe/Helsinki',
 				$timeZone === 'Customized Time Zone' ? self::CUSTOM_VTIMEZONE_ICS : ''];
