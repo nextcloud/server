@@ -9,7 +9,6 @@
 namespace OCA\Files_Trashbin;
 
 use OC\Files\Cache\CacheQueryBuilder;
-use OC\Files\Filesystem;
 use OC\Files\Node\NonExistingFile;
 use OC\Files\Node\NonExistingFolder;
 use OC\Files\View;
@@ -18,6 +17,7 @@ use OCA\Files_Trashbin\Command\Expire;
 use OCA\Files_Trashbin\Db\TrashMetadata;
 use OCA\Files_Trashbin\Db\TrashMetadataMapper;
 use OCA\Files_Trashbin\Events\BeforeNodeRestoredEvent;
+use OCA\Files_Trashbin\Events\NodeMovedToTrashEvent;
 use OCA\Files_Trashbin\Events\NodeRestoredEvent;
 use OCA\Files_Trashbin\Trash\TrashListing;
 use OCA\Files_Versions\Storage;
@@ -299,8 +299,10 @@ class Trashbin implements IEventListener {
 		}
 
 		if ($moveSuccessful) {
-			Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_moveToTrash', ['filePath' => Filesystem::normalizePath($file_path),
-				'trashPath' => Filesystem::normalizePath(self::getTrashFilename($filename, $timestamp))]);
+			$this->eventDispatcher->dispatchTyped(new NodeMovedToTrashEvent(
+				$this->getNonExistingNode($sourceNode, $sourceNode->getPath()),
+				$ownerTrash->get(self::getTrashFilename($filename, $timestamp)),
+			));
 
 			$this->retainVersions($user, $filename, $owner, $ownerPath, $timestamp);
 
@@ -473,7 +475,6 @@ class Trashbin implements IEventListener {
 		} else {
 			$targetNode->getStorage()->getCache()->update($targetNode->getId(), ['mtime' => $mtime]);
 		}
-		Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_restore', ['filePath' => $userFolder->getRelativePath($targetNode->getPath()), 'trashPath' => '/' . $file]);
 
 		$event = new NodeRestoredEvent($this->getNonExistingNode($sourceNode, $sourceNode->getPath()), $targetNode);
 		$this->eventDispatcher->dispatchTyped($event);

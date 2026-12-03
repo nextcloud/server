@@ -11,6 +11,7 @@ namespace OCA\Files_Trashbin\Tests\Trash;
 
 use OC\Files\Node\HookConnector;
 use OCA\Files_Trashbin\Events\BeforeNodeRestoredEvent;
+use OCA\Files_Trashbin\Events\NodeMovedToTrashEvent;
 use OCA\Files_Trashbin\Events\NodeRestoredEvent;
 use OCA\Files_Trashbin\Tests\RefreshTrashbinTrait;
 use OCA\Files_Trashbin\Trash\ITrashItem;
@@ -371,6 +372,28 @@ class TrashBackendTest extends \Test\TestCase {
 		$this->assertSame([
 			[BeforeNodeRestoredEvent::class, $trashPath, '/' . $uid . '/files/folder/test.txt', false],
 			[NodeRestoredEvent::class, $trashPath, '/' . $uid . '/files/folder/test.txt', true],
+		], $events);
+	}
+
+	public function testMoveToTrashDispatchesMovedToTrashEvent(): void {
+		$fileId = $this->userFolder()->newFolder('folder')->newFile('test.txt', 'foo')->getId();
+		$uid = $this->user->getUID();
+
+		$events = [];
+		$dispatcher = Server::get(IEventDispatcher::class);
+		$listener = function (NodeMovedToTrashEvent $event) use (&$events): void {
+			$events[] = [$event->getSource()->getPath(), $event->getTarget()->getPath(), $event->getTarget()->getId()];
+		};
+		$dispatcher->addListener(NodeMovedToTrashEvent::class, $listener);
+		try {
+			$this->userFolder()->get('folder/test.txt')->delete();
+		} finally {
+			$dispatcher->removeListener(NodeMovedToTrashEvent::class, $listener);
+		}
+
+		[$item] = $this->backend->listTrashRoot($this->user);
+		$this->assertSame([
+			['/' . $uid . '/files/folder/test.txt', '/' . $uid . '/files_trashbin/files' . $item->getTrashPath(), $fileId],
 		], $events);
 	}
 
