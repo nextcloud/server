@@ -856,7 +856,6 @@ OC.L10N.register(
     "Could not register device" : "Төхөөрөмж бүртгүүлж чадсангүй",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Таны сүлжээнээс хэт олон хүсэлт ирсэн. Дараа дахин оролдоно уу эсвэл энэ нь алдаа бол администратор руугаа хандана уу.",
     "Error" : "Алдаа",
-    "Account documentation" : "Бүртгэлийн баримт бичиг",
     "Administration documentation" : "Удирдлагын баримт бичиг",
     "Documentation" : "Баримт бичиг",
     "Forum" : "Хэлэлцүүлэг",
@@ -1064,6 +1063,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "Апп идэвхжсэн боловч шинэчлэх шаардлагатай.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Алдаа: Энэ апп серверийг тогтворгүй болгодог тул идэвхжүүлэх боломжгүй",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Апп идэвхжсэн боловч шинэчлэх шаардлагатай. Та 5 секундын дараа шинэчлэлтийн хуудас руу шилжинэ.",
+    "Account documentation" : "Бүртгэлийн баримт бичиг",
     "Time zone" : "Цагийн бүс"
 },
 "nplurals=2; plural=(n != 1);");

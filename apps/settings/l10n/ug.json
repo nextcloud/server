@@ -770,7 +770,6 @@
     "Could not register device" : "ئۈسكۈنىنى تىزىملىتالمىدى",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "تورىڭىزدىن بەك كۆپ تەلەپلەر بار ئىدى. كېيىن قايتا سىناڭ ياكى باشقۇرغۇچى بىلەن ئالاقىلىشىڭ.",
     "Error" : "خاتالىق",
-    "Account documentation" : "ھېسابات ھۆججىتى",
     "Administration documentation" : "باشقۇرۇش ھۆججىتى",
     "Documentation" : "قوللانما",
     "Forum" : "مۇنبەر",
@@ -959,6 +958,7 @@
     "The app has been enabled but needs to be updated." : "بۇ دېتال قوزغىتىلغان ، ئەمما يېڭىلاشقا توغرا كېلىدۇ.",
     "Error: This app cannot be enabled because it makes the server unstable" : "خاتالىق: بۇ ئەپنى قوزغىتىشقا بولمايدۇ ، چۈنكى ئۇ مۇلازىمېتىرنى تۇراقسىز قىلىدۇ",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "بۇ دېتال قوزغىتىلغان ، ئەمما يېڭىلاشقا توغرا كېلىدۇ. يېڭىلاش بېتىگە 5 سېكۇنتتا قايتا نىشانلىنىسىز.",
+    "Account documentation" : "ھېسابات ھۆججىتى",
     "Time zone" : "ۋاقىت رايونى"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

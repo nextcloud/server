@@ -332,6 +332,7 @@ OC.L10N.register(
     "The Task Processing worker does not seem to be running. The last run was at %s." : "Oppgavebehandlingsarbeideren ser ikke ut til å kjøre. Siste kjøring var %s .",
     "The Task Processing worker does not seem to be running. It seems it has never run so far." : "Oppgavebehandlingsarbeideren ser ikke ut til å kjøre. Det ser ut til at den aldri har kjørt så langt.",
     "Temporary space available" : "Midlertidig plass tilgjengelig",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "Den midlertidige katalogen for denne forekomsten peker til en enten ikke-eksisterende eller ikke-skrivbar katalog.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "Feil under kontroll av den midlertidige PHP-banen - den var ikke riktig satt til en katalog. Returnert verdi: %s.",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "PHP-funksjonen \"disk_free_space\" er deaktivert, noe som forhindrer kontroll for nok plass i de midlertidige katalogene.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "Feil under kontroll av tilgjengelig diskplass på midlertidig PHP-bane eller ingen ledig diskplass returnert. Midlertidig bane: %s.",
@@ -754,7 +755,6 @@ OC.L10N.register(
     "Could not register device" : "Kunne ikke registrere enheten",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Det var for mange forespørsler fra ditt nettverk. Prøv igjen senere eller kontakt din administrator hvis dette er en feil.",
     "Error" : "Feil",
-    "Account documentation" : "Kontodokumentasjon",
     "Administration documentation" : "Dokumentasjon for administrasjon",
     "Documentation" : "Dokumentasjon",
     "Forum" : "Forum",
@@ -902,6 +902,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "Appen er aktivert, men må oppdateres.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Feil: denne appen kan ikke aktiveres fordi det gjør serveren ustabil",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Appen er aktivert men må oppdateres. Du vil bli videresendt til oppdateringssiden om 5 sekunder.",
+    "Account documentation" : "Kontodokumentasjon",
     "Time zone" : "Tidssone"
 },
 "nplurals=2; plural=(n != 1);");

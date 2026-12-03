@@ -318,6 +318,7 @@
     "_The task pickup speed has been slow in the last day. Many tasks took longer than 4 minutes to be picked up. Consider setting up a worker to process tasks in the background._::_The task pickup speed has been slow in the last %n days. Many tasks took longer than 4 minutes to be picked up. Consider setting up a worker to process tasks in the background._" : ["Швидкість виконання завдань була уповільненою за останній день. Завдання виконувалися із затримкою понад 4 хв. Рекомендується налаштувати обробник завдань для виконання на задньому фоні.","Швидкість виконання завдань була уповільненою за останні %n дні. Завдання виконувалися із затримкою понад 4 хв. Рекомендується налаштувати обробник завдань для виконання на задньому фоні.","Швидкість виконання завдань була уповільненою за останні %n днів. Завдання виконувалися із затримкою понад 4 хв. Рекомендується налаштувати обробник завдань для виконання на задньому фоні.","Швидкість виконання завдань була уповільненою за останні %n днів. Завдання виконувалися із затримкою понад 4 хв. Рекомендується налаштувати обробник завдань для виконання на задньому фоні."],
     "_A lot of tasks failed in the last day. Consider checking the nextcloud log for errors and investigating whether the AI provider apps have been set up correctly._::_A lot of tasks failed in the last %n days. Consider checking the nextcloud log for errors and investigating whether the AI provider apps have been set up correctly._" : ["Багато завдань не було успішно виконано протягом останнього дня. Перегляньте журнал помилок Nextcloud та перевірте, чи застосунки постачальника послуг ШІ налаштовано правильно.","Багато завдань не було успішно виконано протягом %n днів. Перегляньте журнал помилок Nextcloud та перевірте, чи застосунки постачальника послуг ШІ налаштовано правильно.","Багато завдань не було успішно виконано протягом %n днів. Перегляньте журнал помилок Nextcloud та перевірте, чи застосунки постачальника послуг ШІ налаштовано правильно.","Багато завдань не було успішно виконано протягом %n днів. Перегляньте журнал помилок Nextcloud та перевірте, чи застосунки постачальника послуг ШІ налаштовано правильно."],
     "Temporary space available" : "Тимчасовий простір доступний",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "Тимчасовий каталог цього сервера вказує на неіснуючий або доступний лише для читання каталог.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "Помилка під час перевірки шляху до тимчасового каталогу PHP, його не було правильно налаштовано яко каталог. Отримано значення: %s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "Функція PHP \"disk_free_space\" відключена, що перешкоджає перевірці наявності вільного місця в тимчасових каталогах.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "Помилка під час перевірки доступного дискового простору тимчасового каталогу PHP або отримано підтвердження про відсутність вільного дискового простору. Шлях до тимчасового каталогу: %s",
@@ -823,7 +824,6 @@
     "Could not register device" : "Не вдалося зареєструвати пристрій",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Забагато запитів із вашої мережі. Повторіть спробу пізніше або зверніться до адміністратора, якщо це помилка.",
     "Error" : "Помилка",
-    "Account documentation" : "Документація для користувача",
     "Administration documentation" : "Документація для адміністратора",
     "Documentation" : "Документація",
     "Forum" : "Форум",
@@ -1030,6 +1030,7 @@
     "The app has been enabled but needs to be updated." : "Застосунок увімкнено, але його потрібно оновити.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Помилка: цю програму неможливо увімкнути, оскільки вона робить сервер нестабільним",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Застосунок активовано, але його потрібно оновити. Вас буде переспрямовано на сторінку оновлення через 5 секунд.",
+    "Account documentation" : "Документація для користувача",
     "Time zone" : "Часовий пояс "
 },"pluralForm" :"nplurals=4; plural=(n % 1 == 0 && n % 10 == 1 && n % 100 != 11 ? 0 : n % 1 == 0 && n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : n % 1 == 0 && (n % 10 ==0 || (n % 10 >=5 && n % 10 <=9) || (n % 100 >=11 && n % 100 <=14 )) ? 2: 3);"
 }

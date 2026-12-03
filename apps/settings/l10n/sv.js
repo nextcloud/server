@@ -336,6 +336,7 @@ OC.L10N.register(
     "The Task Processing worker does not seem to be running. The last run was at %s." : "Uppgiftsbearbetaren verkar inte vara igång. Den kördes senast %s.",
     "The Task Processing worker does not seem to be running. It seems it has never run so far." : "Uppgiftsbearbetaren verkar inte vara igång. Den verkar aldrig ha körts.",
     "Temporary space available" : "Tillfälligt utrymme tillgängligt",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "Den tillfälliga katalogen för denna instans pekar på en icke-existerande eller icke-skrivbar katalog.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "Fel vid kontroll av den tillfälliga PHP-sökvägen - den är inte korrekt inställd till en katalog. Returnerat värde: %s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "PHP-funktionen \"disk_free_space\" är inaktiverad, vilket förhindrar kontrollen av ledigt utrymme i de tillfälliga katalogerna.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "Fel vid kontroll av ledigt diskutrymme för PHP:s tillfälliga sökväg, eller inget värde för ledigt diskutrymme returnerades. Tillfällig sökväg: %s",
@@ -893,7 +894,6 @@ OC.L10N.register(
     "Could not register device" : "Det gick inte att registrera enheten",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Det kom för många förfrågningar från ditt nätverk. Försök senare eller kontakta din administratör om detta är ett fel.",
     "Error" : "Fel",
-    "Account documentation" : "Kontodokumentation",
     "Administration documentation" : "Administratörsdokumentation",
     "Documentation" : "Dokumentation",
     "Forum" : "Forum",
@@ -1101,6 +1101,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "Appen har aktiverats men behöver uppdateras.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Fel: Appen kan inte aktiveras eftersom den gör servern instabil",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Appen har aktiverats men måste uppdateras. Du kommer att omdirigeras till uppdateringssidan om 5 sekunder.",
+    "Account documentation" : "Kontodokumentation",
     "Time zone" : "Tidszon"
 },
 "nplurals=2; plural=(n != 1);");

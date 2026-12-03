@@ -434,7 +434,6 @@ OC.L10N.register(
     "Contacts" : "Contautos",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Ficiéronse milenta solicitúes dende la to rede. Volvi tentalo dempués o ponte en contautu cola alministración si esti mensaxe ye un error.",
     "Error" : "Error",
-    "Account documentation" : "Documentación de la cuenta",
     "Administration documentation" : "Documentación de l'alministración",
     "Documentation" : "Documentación",
     "Forum" : "Foru",
@@ -538,6 +537,7 @@ OC.L10N.register(
     "Disable" : "Desactivar",
     "Allow untested app" : "Permitir l'aplicación ensin probar",
     "The app has been enabled but needs to be updated." : "Activóse l'aplicación mas tien que s'anovar.",
-    "Error: This app cannot be enabled because it makes the server unstable" : "Error: nun se pue activar esta aplicación porque fai que'l sirvidor seya inestable"
+    "Error: This app cannot be enabled because it makes the server unstable" : "Error: nun se pue activar esta aplicación porque fai que'l sirvidor seya inestable",
+    "Account documentation" : "Documentación de la cuenta"
 },
 "nplurals=2; plural=(n != 1);");

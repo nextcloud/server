@@ -145,6 +145,7 @@ OC.L10N.register(
     "Unknown database platform" : "Tuntematon tietokanta-alusta",
     "Architecture" : "Arkkitehtuuri",
     "64-bit" : "64-bit",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "Palvelimen väliaikaistiedostojen hakemiston polku viittaa olemattomaan tai kirjoitussuojattuun hakemistoon.",
     "Your database does not run with \"READ COMMITTED\" transaction isolation level. This can cause problems when multiple actions are executed in parallel." : "Tietokantaasi ei suoriteta \"READ COMMITTED\"-transaktioeristystasolla. Tämä saattaa aiheuttaa ongelmia, kun useita toimintoja suoritetaan rinnakkaisesti.",
     ".well-known URLs" : ".well-known-URL-osoitteet",
     "Profile information" : "Profiilitiedot",
@@ -459,7 +460,6 @@ OC.L10N.register(
     "Could not register device" : "Laitetta ei voitu rekisteröidä",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Verkostasi tehtiin liian monta pyyntöä. Yritä myöhemmin uudelleen tai ole yhteydessä ylläpitäjään, jos tämä on mielestäsi virhe.",
     "Error" : "Virhe",
-    "Account documentation" : "Tilin dokumentaatio",
     "Administration documentation" : "Ylläpidon dokumentaatio",
     "Documentation" : "Dokumentaatio",
     "Forum" : "Keskustelupalsta",
@@ -596,6 +596,7 @@ OC.L10N.register(
     "The app will be downloaded from the App Store" : "Sovellus ladataan sovelluskaupasta",
     "Error: This app cannot be enabled because it makes the server unstable" : "Virhe: Sovellusta ei voida ottaa käyttöön, koska se aiheuttaa palvelimen epävakauden",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Sovellus on käytössä, mutta se tulee päivittää. Sinut ohjataan sovelluksen päivityssivulle viiden sekunnin kuluttua.",
+    "Account documentation" : "Tilin dokumentaatio",
     "Time zone" : "Aikavyöhyke"
 },
 "nplurals=2; plural=(n != 1);");

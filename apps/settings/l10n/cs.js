@@ -328,6 +328,7 @@ OC.L10N.register(
     "The Task Processing worker does not seem to be running. The last run was at %s." : "Vlákno pro zpracovávání úloh zřejmě není spuštěné. Poslední spuštění bylo v %s.",
     "The Task Processing worker does not seem to be running. It seems it has never run so far." : "Vlákno pro zpracovávání úloh zřejmě není spuštěné. Zdá se, že dosud nikdy nebylo.",
     "Temporary space available" : "Dočasný prostor k dispozici",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "Dočasná složka této instance ukazuje na buď neexistující nebo pro zápis nepřístupnou složku.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "Chyba při kontrole popisu umístění dočasných souborů PHP – nebylo správně nastaveno na složku. Vrácená hodnota: %s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "PHP funkce „disk_free_space“ je vypnutá, což brání v kontrolách zda je k dispozici dostatek místa ve složkách pro dočasná data.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "Chyba při zjišťování dostupného prostoru na úložišti v popisu umístění dočasných souborů pro PHP, případně vráceno že není žádné volné místo. Popis umístění pro dočasné soubory: %s",
@@ -828,7 +829,6 @@ OC.L10N.register(
     "Could not register device" : "Zařízení se nepodařilo zaregistrovat",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Z vaší sítě bylo příliš mnoho požadavků. Zkuste to později nebo (pokud je toto chyba) se obraťte na svého správce.",
     "Error" : "Chyba",
-    "Account documentation" : "Dokumentace k účtům",
     "Administration documentation" : "Dokumentace ke správě",
     "Documentation" : "Dokumentace",
     "Forum" : "Diskuzní fórum",
@@ -1036,6 +1036,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "Aplikace byla zapnuta, ale je třeba ji zaktualizovat.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Chyba: tuto aplikaci nelze zapnout, protože způsobuje nestabilitu serveru",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Aplikace byla zapnuta ale je třeba ji ještě aktualizovat. Za 5 sekund budete přesměrování na stránku pro aktualizaci.",
+    "Account documentation" : "Dokumentace k účtům",
     "Time zone" : "Časové pásmo"
 },
 "nplurals=4; plural=(n == 1 && n % 1 == 0) ? 0 : (n >= 2 && n <= 4 && n % 1 == 0) ? 1: (n % 1 != 0 ) ? 2 : 3;");

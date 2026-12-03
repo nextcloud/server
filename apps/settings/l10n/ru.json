@@ -307,6 +307,7 @@
     "Could not check that your web server serves security headers correctly, unable to query `%s`" : "Не удалось проверить, правильно ли веб-сервер отдаёт заголовки безопасности: не удалось выполнить запрос `%s`",
     "Your server is correctly configured to send security headers." : "Ваш сервер правильно настроен для отправки заголовков безопасности.",
     "Configuration server ID" : "Идентификатор сервера в конфигурации",
+    "The ``serverid`` parameter is not configured. By default, Nextcloud uses a fallback based on the server hostname. The fallback is safe for a standalone setup.However, if you are running Nextcloud on multiple servers, you plan to expand your setup in the future, or simply want to suppress this message, you should explicitly set a unique integer ``serverid`` (0–1023) for each server. " : "Параметр ``serverid`` не настроен. По умолчанию Nextcloud использует резервный вариант на основе имени хоста сервера. Для одиночной установки этот вариант безопасен. Однако если Nextcloud работает на нескольких серверах, вы планируете расширять установку или просто хотите скрыть это сообщение, явно задайте уникальный целочисленный ``serverid`` (0–1023) для каждого сервера. ",
     "\"%d\" is not a valid server identifier. It must be between 0 and 511." : "«%d» — недопустимый идентификатор сервера. Допустимые значения — от 0 до 511.",
     "Server identifier is configured and valid." : "Идентификатор сервера настроен и действителен.",
     "Database version" : "Версия базы данных",
@@ -334,6 +335,7 @@
     "The Task Processing worker does not seem to be running. The last run was at %s." : "Похоже, обработчик задач не запущен. Последний запуск: %s.",
     "The Task Processing worker does not seem to be running. It seems it has never run so far." : "Похоже, обработчик задач не запущен и ещё ни разу не запускался.",
     "Temporary space available" : "Свободное место для временных файлов",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "Указанный в параметрах каталог для временных файлов не существует или недоступен для записи.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "Ошибка при проверке временного пути PHP — он указывает не на каталог. Возвращённое значение: %s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "Функция PHP «disk_free_space» отключена, поэтому нельзя проверить, хватает ли места во временных каталогах.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "Не удалось проверить свободное место во временном каталоге PHP: проверка завершилась ошибкой или не вернула результат. Временный путь: %s",
@@ -547,6 +549,8 @@
     "Revoke all others" : "Отозвать все остальные",
     "Revoke all other sessions?" : "Отозвать все остальные сеансы?",
     "Sync clients and connected services have to sign in again. This cannot be undone." : "Клиентам синхронизации и подключённым службам потребуется войти заново. Это действие нельзя отменить.",
+    "Apps and devices" : "Приложения и устройства",
+    "Web, desktop and mobile apps currently logged in to your account." : "Веб-, настольные и мобильные приложения, в которых сейчас выполнен вход в вашу учётную запись.",
     "Revoke all other sessions" : "Отозвать все остальные сеансы",
     "Signs out every device and app except this one." : "Завершает сеансы на всех устройствах и в приложениях, кроме этого.",
     "New app password" : "Новый пароль приложения",
@@ -891,7 +895,6 @@
     "Could not register device" : "Не удалось зарегистрировать устройство",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Из вашей сети поступило слишком много запросов. Повторите попытку позже, а если считаете это ошибкой, обратитесь к администратору.",
     "Error" : "Ошибка",
-    "Account documentation" : "Документация пользователя",
     "Administration documentation" : "Документация администратора",
     "Documentation" : "Документация",
     "Forum" : "Форум",
@@ -1099,6 +1102,7 @@
     "The app has been enabled but needs to be updated." : "Приложение включено, но его нужно обновить.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Ошибка: это приложение нельзя включить — оно нарушит стабильность сервера",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Приложение включено, но его нужно обновить. Через 5 секунд откроется страница обновления.",
+    "Account documentation" : "Документация пользователя",
     "Time zone" : "Часовой пояс"
 },"pluralForm" :"nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || (n%100>=11 && n%100<=14)? 2 : 3);"
 }

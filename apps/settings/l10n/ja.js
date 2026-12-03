@@ -336,6 +336,7 @@ OC.L10N.register(
     "The Task Processing worker does not seem to be running. The last run was at %s." : "タスク処理ワーカーが実行されていないようです。最後の実行は%sでした。",
     "The Task Processing worker does not seem to be running. It seems it has never run so far." : "タスク処理ワーカーが実行されていないようです。どうやら、これまで一度も実行されたことがないようです。",
     "Temporary space available" : "テンポラリ領域が利用可能です",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "このインスタンスで指定している一時ディレクトリは、存在しないか書き込みできないディレクトリです。",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "PHP のテンポラリパスのチェック中にエラーが発生しました - ディレクトリが正しく設定されていませんでした。返された値：%s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "PHPの関数 \"disk_free_space\"が無効になっており、一時的なディレクトリに十分な空き容量があるかどうかをチェックできません。",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "PHP のテンポラリパスの使用可能なディスク領域をチェック中にエラーが発生しました。または空きディスク領域が返されませんでした。テンポラリパス：%s",
@@ -860,7 +861,6 @@ OC.L10N.register(
     "Could not register device" : "デバイスを登録できませんでした",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "ネットワークからのリクエストが多すぎました。このようなエラーが発生した場合は、後で再試行するか、管理者に連絡してください。",
     "Error" : "エラー",
-    "Account documentation" : "アカウント・ドキュメント",
     "Administration documentation" : "管理者ドキュメント",
     "Documentation" : "ドキュメント",
     "Forum" : "フォーラム",
@@ -1068,6 +1068,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "アプリは有効になっていますが、アップデートが必要です。",
     "Error: This app cannot be enabled because it makes the server unstable" : "エラー：このアプリは、サーバーを不安定にするため、有効にすることができません。",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "アプリは有効ですが、更新が必要です。5秒後に更新ページにリダイレクトします。",
+    "Account documentation" : "アカウント・ドキュメント",
     "Time zone" : "タイムゾーン"
 },
 "nplurals=1; plural=0;");

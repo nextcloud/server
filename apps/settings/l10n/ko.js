@@ -276,6 +276,7 @@ OC.L10N.register(
     "Unknown database platform" : "알 수 없는 데이터베이스 플랫폼",
     "64-bit" : "64비트",
     "Temporary space available" : "임시 저장 공간을 사용할 수 있음",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "이 인스턴스의 임시 디렉토리가 존재하지 않거나 쓰기 불가능한 디렉토리를 가르키고 있습니다.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "PHP 임시 디렉토리를 확인하는 중 오류 발생 - 올바른 디렉토리 설정이 아닙니다. 리턴 값: %s",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "PHP 임시 디렉토리가 올바르게 설정되지 않았거나 해당 디렉토리에 여유 공간이 없습니다. 임시 디렉토리 경로: %s",
     "- %.1f GiB available in %s (PHP temporary directory)" : "- %s에서 %.1fGiB 사용할 수 있음 (PHP 임시 경로)",
@@ -624,7 +625,6 @@ OC.L10N.register(
     "Could not register device" : "기기를 등록할 수 없음",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "이 네트워크에 너무 요청이 많습니다. 나중에 다시 시도하십시오. 이것이 오류일 경우 관리자에게 문의하십시오.",
     "Error" : "오류",
-    "Account documentation" : "계정 문서",
     "Administration documentation" : "관리 문서",
     "Documentation" : "문서",
     "Forum" : "포럼",
@@ -762,6 +762,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "앱이 활성화 되었으나 업데이트가 필요합니다.",
     "Error: This app cannot be enabled because it makes the server unstable" : "오류: 이 앱은 서버를 불안정하게 만들 수 있어서 활성화할 수 없습니다.",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "앱이 활성화되었지만, 앱을 업데이트해야 합니다. 5초 후 앱 업데이트 페이지로 넘어갑니다.",
+    "Account documentation" : "계정 문서",
     "Time zone" : "시간대"
 },
 "nplurals=1; plural=0;");
