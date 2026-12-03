@@ -104,15 +104,19 @@ class DatabaseTest extends Backend {
 		$this->backend->addGroupToGroup($a, $c);
 	}
 
-	public function testDeleteGroupCleansNestedEdges(): void {
-		$parent = $this->getGroupName();
-		$child = $this->getGroupName();
-		$this->backend->createGroup($parent);
-		$this->backend->createGroup($child);
-		$this->backend->addGroupToGroup($child, $parent);
+	public function testRemoveGroupEdgesDropsEdgesInBothDirections(): void {
+		$top = $this->getGroupName();
+		$mid = $this->getGroupName();
+		$leaf = $this->getGroupName();
+		$this->backend->createGroup($top);
+		$this->backend->createGroup($mid);
+		$this->backend->createGroup($leaf);
+		$this->backend->addGroupToGroup($mid, $top);
+		$this->backend->addGroupToGroup($leaf, $mid);
 
-		$this->backend->deleteGroup($parent);
-		// The child group still exists but has no parents anymore
-		$this->assertSame([], $this->backend->getParentGroups($child));
+		$this->backend->removeGroupEdges($mid);
+
+		$this->assertSame([], $this->backend->getChildGroups($top));
+		$this->assertSame([], $this->backend->getParentGroups($leaf));
 	}
 }

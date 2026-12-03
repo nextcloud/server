@@ -131,24 +131,6 @@ class Database extends ABackend implements
 			->where($qb->expr()->eq('gid', $qb->createNamedParameter($gid)))
 			->executeStatement();
 
-		// Delete nested-group edges where this group appears on either side
-		$qb = $this->dbConn->getQueryBuilder();
-		$qb->delete('group_group')
-			->where($qb->expr()->orX(
-				$qb->expr()->eq('parent_gid', $qb->createNamedParameter($gid)),
-				$qb->expr()->eq('child_gid', $qb->createNamedParameter($gid)),
-			))
-			->executeStatement();
-
-		// Delete group-level sub-admin edges on either side
-		$qb = $this->dbConn->getQueryBuilder();
-		$qb->delete('group_group_admin')
-			->where($qb->expr()->orX(
-				$qb->expr()->eq('admin_gid', $qb->createNamedParameter($gid)),
-				$qb->expr()->eq('gid', $qb->createNamedParameter($gid)),
-			))
-			->executeStatement();
-
 		// Delete from cache
 		unset($this->groupCache[$gid]);
 
@@ -695,6 +677,27 @@ class Database extends ABackend implements
 			->executeStatement();
 
 		return $affected > 0;
+	}
+
+	#[Override]
+	public function removeGroupEdges(string $gid): void {
+		$this->fixDI();
+
+		$qb = $this->dbConn->getQueryBuilder();
+		$qb->delete('group_group')
+			->where($qb->expr()->orX(
+				$qb->expr()->eq('parent_gid', $qb->createNamedParameter($gid)),
+				$qb->expr()->eq('child_gid', $qb->createNamedParameter($gid)),
+			))
+			->executeStatement();
+
+		$qb = $this->dbConn->getQueryBuilder();
+		$qb->delete('group_group_admin')
+			->where($qb->expr()->orX(
+				$qb->expr()->eq('admin_gid', $qb->createNamedParameter($gid)),
+				$qb->expr()->eq('gid', $qb->createNamedParameter($gid)),
+			))
+			->executeStatement();
 	}
 
 	#[Override]

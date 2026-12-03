@@ -85,4 +85,17 @@ interface INestedGroupBackend {
 	 * @since 36.0.0
 	 */
 	public function groupInGroup(string $childGid, string $parentGid): bool;
+
+	/**
+	 * Remove all edges in which $gid is the parent or the child.
+	 *
+	 * The group manager calls this when a group of any backend is deleted
+	 * through Nextcloud. A group that is removed from an external source
+	 * (for example LDAP) without a deletion through Nextcloud keeps its
+	 * edges. If a group with the same gid comes back, it has the old
+	 * parents and children again.
+	 *
+	 * @since 36.0.0
+	 */
+	public function removeGroupEdges(string $gid): void;
 }

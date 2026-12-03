@@ -18,6 +18,7 @@ use OCP\Group\Backend\ICreateNamedGroupBackend;
 use OCP\Group\Backend\IGroupDetailsBackend;
 use OCP\Group\Events\BeforeGroupCreatedEvent;
 use OCP\Group\Events\GroupCreatedEvent;
+use OCP\Group\Events\GroupDeletedEvent;
 use OCP\Group\Events\SubGroupAddedEvent;
 use OCP\Group\Events\SubGroupRemovedEvent;
 use OCP\Group\Exception\CycleDetectedException;
@@ -76,6 +77,10 @@ class Manager extends PublicEmitter implements IGroupManager {
 			$this->cachedUserGroups = [];
 			$this->cachedAncestors = [];
 			$this->cachedDescendants = [];
+		});
+		$this->dispatcher->addListener(GroupDeletedEvent::class, function (GroupDeletedEvent $event): void {
+			$this->getNestedGroupBackend()?->removeGroupEdges($event->getGroup()->getGID());
+			$this->invalidateNestingCaches();
 		});
 		$this->listen('\OC\Group', 'preAddUser', function (IGroup $group): void {
 			$this->cachedUserGroups = [];

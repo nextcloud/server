@@ -13,6 +13,7 @@ use OC\Group\Database;
 use OC\Group\Manager;
 use OC\User\Manager as UserManager;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Group\Events\GroupDeletedEvent;
 use OCP\Group\Events\SubGroupAddedEvent;
 use OCP\Group\Events\SubGroupRemovedEvent;
 use OCP\Group\Exception\CycleDetectedException;
@@ -32,7 +33,8 @@ use Test\TestCase;
  * Integration test for nested-group membership resolution.
  *
  * Exercises the real OC\Group\Database backend against the real
- * OC\Group\Manager to verify transitive closure, caching, and events.
+ * OC\Group\Manager to verify transitive closure, caching, events, and
+ * edge cleanup.
  */
 #[\PHPUnit\Framework\Attributes\Group('DB')]
 class NestedGroupsTest extends TestCase {
@@ -75,6 +77,7 @@ class NestedGroupsTest extends TestCase {
 
 	protected function tearDown(): void {
 		foreach ($this->createdGroups as $gid) {
+			$this->backend->removeGroupEdges($gid);
 			$this->backend->deleteGroup($gid);
 		}
 		parent::tearDown();
@@ -352,6 +355,41 @@ class NestedGroupsTest extends TestCase {
 
 		$this->assertSame([], $this->backend->getChildGroups($parent));
 		$this->assertTrue($this->backend->addGroupToGroup($child, $parent));
+	}
+
+	public function testGroupDeletedEventRemovesEdges(): void {
+		$listeners = [];
+		$dispatcher = $this->createMock(IEventDispatcher::class);
+		$dispatcher->method('addListener')->willReturnCallback(
+			function (string $eventName, callable $listener) use (&$listeners): void {
+				$listeners[$eventName][] = $listener;
+			},
+		);
+		$manager = new Manager(
+			$this->userManager,
+			$dispatcher,
+			$this->logger,
+			$this->cacheFactory,
+			$this->remoteAddress,
+			$this->createMock(IUserSession::class),
+		);
+		$manager->addBackend($this->backend);
+
+		$top = $this->newGroup('top');
+		$mid = $this->newGroup('mid');
+		$leaf = $this->newGroup('leaf');
+		$manager->addSubGroup($manager->get($top), $manager->get($mid));
+		$manager->addSubGroup($manager->get($mid), $manager->get($leaf));
+		$midGroup = $manager->get($mid);
+
+		$this->assertNotEmpty($listeners[GroupDeletedEvent::class] ?? []);
+		foreach ($listeners[GroupDeletedEvent::class] as $listener) {
+			$listener(new GroupDeletedEvent($midGroup));
+		}
+
+		$this->assertSame([], $this->backend->getChildGroups($top));
+		$this->assertSame([], $this->backend->getChildGroups($mid));
+		$this->assertSame([], $this->backend->getParentGroupsBatch([$leaf])[$leaf]);
 	}
 
 	public function testBatchLookupsSpanMultipleChunks(): void {
