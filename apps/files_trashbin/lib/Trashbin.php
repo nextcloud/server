@@ -8,11 +8,10 @@
 
 namespace OCA\Files_Trashbin;
 
-use OC\Files\Cache\CacheQueryBuilder;
 use OC\Files\Node\NonExistingFile;
 use OC\Files\Node\NonExistingFolder;
 use OC\Files\View;
-use OCA\FederatedFileSharing\FederatedShareProvider;
+use OC\Share20\Exception\ProviderException;
 use OCA\Files_Trashbin\Command\Expire;
 use OCA\Files_Trashbin\Db\TrashMetadata;
 use OCA\Files_Trashbin\Db\TrashMetadataMapper;
@@ -41,9 +40,7 @@ use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\Files\Storage\ILockingStorage;
 use OCP\Files\Storage\IStorage;
-use OCP\FilesMetadata\IFilesMetadataManager;
 use OCP\IAppConfig;
-use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUser;
@@ -51,11 +48,10 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
-use OCP\Server;
 use OCP\Share\Exceptions\ShareNotFound;
+use OCP\Share\IProviderFactory;
+use OCP\Share\IShare;
 use OCP\Util;
-use Psr\Container\ContainerExceptionInterface;
-use Psr\Container\NotFoundExceptionInterface;
 use Psr\Log\LoggerInterface;
 
 /** @template-implements IEventListener<BeforeNodeDeletedEvent> */
@@ -65,7 +61,8 @@ class Trashbin implements IEventListener {
 
 	public function __construct(
 		private readonly IRootFolder $rootFolder,
-		private readonly IDBConnection $connection,
+		private readonly View $view,
+		private readonly IProviderFactory $shareProviderFactory,
 		private readonly TrashMetadataMapper $metadataMapper,
 		private readonly TrashListing $trashListing,
 		private readonly IUserSession $userSession,
@@ -76,7 +73,6 @@ class Trashbin implements IEventListener {
 		private readonly IEventDispatcher $eventDispatcher,
 		private readonly ITimeFactory $timeFactory,
 		private readonly ILockingProvider $lockingProvider,
-		private readonly IFilesMetadataManager $filesMetadataManager,
 		private readonly IRequest $request,
 		private readonly IBus $bus,
 		private readonly Expiration $expiration,
@@ -979,36 +975,20 @@ class Trashbin implements IEventListener {
 			return [];
 		}
 
-		$connection = $this->connection;
-		$pattern = $connection->escapeLikeParameter(basename($filename));
-		if ($timestamp) {
-			// fetch for old versions
-			$escapedTimestamp = $connection->escapeLikeParameter((string)$timestamp);
-			$pattern .= '.v%.d' . $escapedTimestamp;
-			$offset = -strlen($escapedTimestamp) - 2;
-		} else {
-			$pattern .= '.v%';
-		}
-
-		// Manually fetch all versions from the file cache to be able to filter them by their parent
-		$query = new CacheQueryBuilder(
-			$connection->getQueryBuilder(),
-			$this->filesMetadataManager,
-		);
-		$query->selectFileCache()
-			->whereStorageId($parent->getStorage()->getCache()->getNumericStorageId())
-			->andWhere($query->expr()->eq('parent', $query->createNamedParameter($parent->getId())))
-			->andWhere($query->expr()->iLike('name', $query->createNamedParameter($pattern)));
-
-		$result = $query->executeQuery();
-		$entries = $result->fetchAllAssociative();
-		$result->closeCursor();
-
+		$prefix = basename($filename) . '.v';
+		$suffix = $timestamp ? '.d' . $timestamp : '';
 		$versions = [];
-		foreach ($entries as $entry) {
-			$name = $timestamp ? substr($entry['name'], 0, $offset) : $entry['name'];
-			$parts = explode('.v', $name);
-			$versions[] = end($parts);
+		foreach ($parent->search($prefix) as $node) {
+			$name = $node->getName();
+			if (dirname($node->getPath()) !== $parent->getPath()
+				|| !str_starts_with($name, $prefix)
+				|| !str_ends_with($name, $suffix)) {
+				continue;
+			}
+			$version = substr($name, strlen($prefix), strlen($name) - strlen($prefix) - strlen($suffix));
+			if (ctype_digit($version)) {
+				$versions[] = $version;
+			}
 		}
 
 		return $versions;
@@ -1066,12 +1046,10 @@ class Trashbin implements IEventListener {
 	}
 
 	private function getNonExistingNode(Node $node, string $path): Node {
-		$rootFolder = $this->rootFolder;
-		$view = Server::get(View::class);
 		if ($node instanceof Folder) {
-			return new NonExistingFolder($rootFolder, $view, $path);
+			return new NonExistingFolder($this->rootFolder, $this->view, $path);
 		}
-		return new NonExistingFile($rootFolder, $view, $path);
+		return new NonExistingFile($this->rootFolder, $this->view, $path);
 	}
 
 	/**
@@ -1087,11 +1065,10 @@ class Trashbin implements IEventListener {
 				return $user;
 			}
 
-			$federatedShareProvider = Server::get(FederatedShareProvider::class);
-			$share = $federatedShareProvider->getShareByToken($token);
+			$share = $this->shareProviderFactory->getProviderForType(IShare::TYPE_REMOTE)->getShareByToken($token);
 
 			return $share->getSharedWith();
-		} catch (NotFoundExceptionInterface|ContainerExceptionInterface|ShareNotFound) {
+		} catch (ProviderException|ShareNotFound) {
 		}
 
 		return $user;

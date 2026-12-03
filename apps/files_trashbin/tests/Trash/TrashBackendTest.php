@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Files_Trashbin\Tests\Trash;
 
+use OC\AppFramework\Http\Request;
 use OC\Files\Node\HookConnector;
 use OCA\Files_Trashbin\Events\BeforeNodeRestoredEvent;
 use OCA\Files_Trashbin\Events\NodeMovedToTrashEvent;
@@ -23,11 +24,18 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\IConfig;
+use OCP\IRequest;
+use OCP\IRequestId;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Server;
+use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IManager as IShareManager;
+use OCP\Share\IProviderFactory;
 use OCP\Share\IShare;
+use OCP\Share\IShareProvider;
+use PHPUnit\Framework\MockObject\MockObject;
 
 /**
  * Covers the ITrashBackend contract of the default trash backend end to end,
@@ -445,6 +453,62 @@ class TrashBackendTest extends \Test\TestCase {
 		$this->assertSame('foo', $restored->getContent());
 		$this->assertSame(1000000, $restored->getMTime());
 		$this->assertSame([], $this->backend->listTrashRoot($recipient));
+	}
+
+	public function testRemoveRootItemKeepsVersionsOfItemsWithSimilarNames(): void {
+		$timeFactory = $this->createMock(ITimeFactory::class);
+		$timeFactory->method('getTime')->willReturn(time());
+		$this->overwriteService(ITimeFactory::class, $timeFactory);
+		$this->refreshTrashbin();
+
+		foreach (['test.txt', 'TEST.txt', 'test.txt.vtxt'] as $name) {
+			$this->userFolder()->newFile($name, 'v1')->putContent('v2');
+			$this->userFolder()->get($name)->delete();
+		}
+		$trashVersions = $this->userFolder()->getParent()->get('files_trashbin/versions');
+		$this->assertCount(3, $trashVersions->getDirectoryListing());
+
+		$this->backend->removeItem($this->findByName($this->backend->listTrashRoot($this->user), 'test.txt'));
+
+		$this->assertCount(2, $trashVersions->getDirectoryListing());
+	}
+
+	/**
+	 * @return array{IRequest, IShareProvider&MockObject}
+	 */
+	private function mockFederatedShareRequest(): array {
+		$request = new Request(['server' => ['PHP_AUTH_USER' => 'share-token']], Server::get(IRequestId::class), Server::get(IConfig::class));
+		$this->overwriteService(IRequest::class, $request);
+		$provider = $this->createMock(IShareProvider::class);
+		$providerFactory = $this->createMock(IProviderFactory::class);
+		$providerFactory->method('getProviderForType')
+			->with(IShare::TYPE_REMOTE)
+			->willReturn($provider);
+		$this->overwriteService(IProviderFactory::class, $providerFactory);
+		$this->refreshTrashbin();
+		return [$request, $provider];
+	}
+
+	public function testMoveToTrashByFederatedShareRecipient(): void {
+		[, $provider] = $this->mockFederatedShareRequest();
+		$share = $this->createMock(IShare::class);
+		$share->method('getSharedWith')->willReturn('recipient@remote.example');
+		$provider->method('getShareByToken')->with('share-token')->willReturn($share);
+
+		$this->userFolder()->newFile('test.txt', 'foo')->delete();
+
+		[$metadata] = $this->metadataMapper->findAllForUser($this->user->getUID());
+		$this->assertSame('recipient@remote.example', $metadata->deletedBy);
+	}
+
+	public function testMoveToTrashWithUnknownShareToken(): void {
+		[, $provider] = $this->mockFederatedShareRequest();
+		$provider->method('getShareByToken')->willThrowException(new ShareNotFound());
+
+		$this->userFolder()->newFile('test.txt', 'foo')->delete();
+
+		[$metadata] = $this->metadataMapper->findAllForUser($this->user->getUID());
+		$this->assertSame($this->user->getUID(), $metadata->deletedBy);
 	}
 
 	public function testRemoveRootItem(): void {
