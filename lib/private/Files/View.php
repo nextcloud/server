@@ -905,15 +905,15 @@ class View {
 			if ($sourceMount !== $targetMount) {
 				if ($sourceMount instanceof SharedMount) {
 					if ($targetMount instanceof SharedMount) {
-						throw new ForbiddenException($l->t('Moving a share (%s) into another share (%s) is not allowed', [$sourcePath, $targetPath]), false);
+						throw new ForbiddenException($l->t('Moving a share (%1$s) into another share (%2$s) is not allowed', [$sourcePath, $targetPath]), false);
 					} else {
-						throw new ForbiddenException($l->t('Moving a share (%s) into another storage (%s) is not allowed', [$sourcePath, $targetPath]), false);
+						throw new ForbiddenException($l->t('Moving a share (%1$s) into another storage (%2$s) is not allowed', [$sourcePath, $targetPath]), false);
 					}
 				} else {
 					if ($targetMount instanceof SharedMount) {
-						throw new ForbiddenException($l->t('Moving a storage (%s) into a share (%s) is not allowed', [$sourcePath, $targetPath]), false);
+						throw new ForbiddenException($l->t('Moving a storage (%1$s) into a share (%2$s) is not allowed', [$sourcePath, $targetPath]), false);
 					} else {
-						throw new ForbiddenException($l->t('Moving a storage (%s) into another storage (%s) is not allowed', [$sourcePath, $targetPath]), false);
+						throw new ForbiddenException($l->t('Moving a storage (%1$s) into another storage (%2$s) is not allowed', [$sourcePath, $targetPath]), false);
 					}
 				}
 			}
