@@ -80,17 +80,25 @@ class TrashBackend implements ITrashBackend {
 
 	#[\Override]
 	public function restoreItem(ITrashItem $item) {
-		$this->trashbin->restore($item->getTrashPath(), $item->getName(), $item->isRootItem() ? $item->getDeletedTime() : null);
+		$node = $this->getItemNode($item);
+		if ($node !== null) {
+			$this->trashbin->restore($node, $item->isRootItem() ? $item->getDeletedTime() : null);
+		}
 	}
 
 	#[\Override]
 	public function removeItem(ITrashItem $item) {
-		$user = $item->getUser();
-		if ($item->isRootItem()) {
-			$path = ltrim(substr($item->getTrashPath(), 0, -strlen('.d' . $item->getDeletedTime())), '/');
-			$this->trashbin->delete($path, $user->getUID(), $item->getDeletedTime());
-		} else {
-			$this->trashbin->delete($item->getTrashPath(), $user->getUID(), null);
+		$node = $this->getItemNode($item);
+		if ($node !== null) {
+			$this->trashbin->delete($node, $item->getUser()->getUID(), $item->isRootItem() ? $item->getDeletedTime() : null);
+		}
+	}
+
+	private function getItemNode(ITrashItem $item): ?Node {
+		try {
+			return $this->rootFolder->get('/' . $item->getUser()->getUID() . '/files_trashbin/files' . $item->getTrashPath());
+		} catch (NotFoundException) {
+			return null;
 		}
 	}
 

@@ -62,6 +62,7 @@ class StorageTest extends \Test\TestCase {
 	private string $user;
 	private View $rootView;
 	private View $userView;
+	private IRootFolder $rootFolder;
 
 	// 239 chars so appended timestamp of 12 chars will exceed max length of 250 chars
 	private const string LONG_FILENAME = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.txt';
@@ -86,6 +87,7 @@ class StorageTest extends \Test\TestCase {
 
 		Storage::setupStorage();
 		$this->refreshTrashbin();
+		$this->rootFolder = Server::get(IRootFolder::class);
 
 		$this->rootView = new View('/');
 		$this->userView = new View('/' . $this->user . '/files/');
@@ -355,7 +357,7 @@ class StorageTest extends \Test\TestCase {
 		$timestamp = (int)substr($trashed[0]->getName(), strlen('test.txt.d'));
 		$this->assertCount(1, $this->rootView->getDirectoryContent($this->user . '/files_trashbin/versions'));
 
-		$this->trashbin->delete('test.txt', $this->user, $timestamp);
+		$this->trashbin->delete($this->rootFolder->get('/' . $this->user . '/files_trashbin/files/' . $trashed[0]->getName()), $this->user, $timestamp);
 
 		$this->assertCount(0, $this->rootView->getDirectoryContent($this->user . '/files_trashbin/files/'));
 		$this->assertCount(0, $this->rootView->getDirectoryContent($this->user . '/files_trashbin/versions'));

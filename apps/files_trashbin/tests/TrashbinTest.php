@@ -27,6 +27,8 @@ use OCP\Files\File;
 use OCP\Files\FileInfo;
 use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
+use OCP\Files\Node;
+use OCP\Files\NotPermittedException;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IUserManager;
@@ -50,6 +52,7 @@ class TrashbinTest extends \Test\TestCase {
 	private static $rememberRetentionObligation;
 	private static bool $trashBinStatus;
 	private View $rootView;
+	private IRootFolder $rootFolder;
 
 	public static function setUpBeforeClass(): void {
 		parent::setUpBeforeClass();
@@ -112,6 +115,7 @@ class TrashbinTest extends \Test\TestCase {
 	protected function setUp(): void {
 		parent::setUp();
 		$this->refreshTrashbin();
+		$this->rootFolder = Server::get(IRootFolder::class);
 
 		Server::get(IAppManager::class)->enableApp('files_trashbin');
 		$config = Server::get(IConfig::class);
@@ -284,6 +288,10 @@ class TrashbinTest extends \Test\TestCase {
 	 * @param FileInfo[] $result
 	 * @param string[] $expected
 	 */
+	private function trashNode(FileInfo $fileInfo): Node {
+		return $this->rootFolder->get(dirname($fileInfo->getPath()) . '/' . Trashbin::getTrashFilename($fileInfo->getName(), $fileInfo->getMtime()));
+	}
+
 	private function verifyArray(array $result, array $expected): void {
 		$this->assertCount(count($expected), $result);
 		foreach ($expected as $expectedFile) {
@@ -374,9 +382,8 @@ class TrashbinTest extends \Test\TestCase {
 
 		$this->assertTrue(
 			$this->trashbin->restore(
-				'file1.txt.d' . $trashedFile->getMtime(),
-				$trashedFile->getName(),
-				$trashedFile->getMtime()
+				$this->trashNode($trashedFile),
+				$trashedFile->getMtime(),
 			)
 		);
 
@@ -408,9 +415,8 @@ class TrashbinTest extends \Test\TestCase {
 
 		$this->assertTrue(
 			$this->trashbin->restore(
-				'file1.txt.d' . $trashedFile->getMtime(),
-				$trashedFile->getName(),
-				$trashedFile->getMtime()
+				$this->trashNode($trashedFile),
+				$trashedFile->getMtime(),
 			)
 		);
 
@@ -442,9 +448,8 @@ class TrashbinTest extends \Test\TestCase {
 
 		$this->assertTrue(
 			$this->trashbin->restore(
-				'folder.d' . $trashedFolder->getMtime(),
-				$trashedFolder->getName(),
-				$trashedFolder->getMtime()
+				$this->trashNode($trashedFolder),
+				$trashedFolder->getMtime(),
 			)
 		);
 
@@ -476,9 +481,8 @@ class TrashbinTest extends \Test\TestCase {
 
 		$this->assertTrue(
 			$this->trashbin->restore(
-				'folder.d' . $trashedFile->getMtime() . '/file1.txt',
-				'file1.txt',
-				$trashedFile->getMtime()
+				$this->trashNode($trashedFile)->get('file1.txt'),
+				null,
 			)
 		);
 
@@ -514,9 +518,8 @@ class TrashbinTest extends \Test\TestCase {
 
 		$this->assertTrue(
 			$this->trashbin->restore(
-				'file1.txt.d' . $trashedFile->getMtime(),
-				$trashedFile->getName(),
-				$trashedFile->getMtime()
+				$this->trashNode($trashedFile),
+				$trashedFile->getMtime(),
 			)
 		);
 
@@ -552,9 +555,8 @@ class TrashbinTest extends \Test\TestCase {
 
 		$this->assertTrue(
 			$this->trashbin->restore(
-				'file1.txt.d' . $trashedFile->getMtime(),
-				$trashedFile->getName(),
-				$trashedFile->getMtime()
+				$this->trashNode($trashedFile),
+				$trashedFile->getMtime(),
 			)
 		);
 
@@ -595,9 +597,8 @@ class TrashbinTest extends \Test\TestCase {
 
 		$this->assertTrue(
 			$this->trashbin->restore(
-				'file1.txt.d' . $trashedFile->getMtime(),
-				$trashedFile->getName(),
-				$trashedFile->getMtime()
+				$this->trashNode($trashedFile),
+				$trashedFile->getMtime(),
 			)
 		);
 
@@ -610,17 +611,21 @@ class TrashbinTest extends \Test\TestCase {
 		$this->assertEquals('foo', $restoredFile->getContent());
 	}
 
-	/**
-	 * Test restoring a non-existing file from trashbin, returns false
-	 */
-	public function testRestoreUnexistingFile(): void {
-		$this->assertFalse(
-			$this->trashbin->restore(
-				'unexist.txt.d123456',
-				'unexist.txt',
-				'123456'
-			)
-		);
+	public function testRestoreNodeOutsideOfTheTrashbin(): void {
+		$file = $this->rootFolder->getUserFolder(self::TEST_TRASHBIN_USER1)->newFile('file1.txt', 'foo');
+
+		$this->expectException(NotPermittedException::class);
+		$this->trashbin->restore($file, null);
+	}
+
+	public function testRestoreNodeFromAnotherTrashbin(): void {
+		self::loginHelper(self::TEST_TRASHBIN_USER2);
+		$this->rootFolder->getUserFolder(self::TEST_TRASHBIN_USER2)->newFile('file1.txt', 'foo')->delete();
+		[$trashedFile] = $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER2);
+		self::loginHelper(self::TEST_TRASHBIN_USER1);
+
+		$this->expectException(NotPermittedException::class);
+		$this->trashbin->restore($this->trashNode($trashedFile), $trashedFile->getMtime());
 	}
 
 	/**
@@ -654,9 +659,8 @@ class TrashbinTest extends \Test\TestCase {
 
 			$this->assertTrue(
 				$this->trashbin->restore(
-					'file1.txt.d' . $trashedFile->getMtime(),
-					$trashedFile->getName(),
-					$trashedFile->getMtime()
+					$this->trashNode($trashedFile),
+					$trashedFile->getMtime(),
 				)
 			);
 
@@ -704,7 +708,7 @@ class TrashbinTest extends \Test\TestCase {
 		$this->assertCount(2, $filesInTrash);
 		$sizes = [];
 		foreach ($filesInTrash as $file) {
-			$sizes[$file['name']] = $this->trashbin->delete($file['name'], self::TEST_TRASHBIN_USER1, $file['mtime']);
+			$sizes[$file['name']] = $this->trashbin->delete($this->trashNode($file), self::TEST_TRASHBIN_USER1, $file['mtime']);
 		}
 
 		$this->assertEquals(['file.txt' => 1, 'folder' => 5], $sizes);
