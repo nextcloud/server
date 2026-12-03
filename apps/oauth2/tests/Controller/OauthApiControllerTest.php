@@ -409,7 +409,7 @@ class OauthApiControllerTest extends TestCase {
 				'validrefresh',
 				'random128',
 				'newEncryptedToken',
-				false,
+				'refresh_token',
 			)->willReturn(1);
 
 		$expected = new JSONResponse([
@@ -508,7 +508,7 @@ class OauthApiControllerTest extends TestCase {
 				'validrefresh',
 				'random128',
 				'newEncryptedToken',
-				false,
+				'refresh_token',
 			)->willReturn(1);
 
 		$expected = new JSONResponse([
@@ -610,7 +610,7 @@ class OauthApiControllerTest extends TestCase {
 				'validrefresh',
 				'random128',
 				'newEncryptedToken',
-				false,
+				'refresh_token',
 			)->willReturn(1);
 
 		$expected = new JSONResponse([
@@ -700,7 +700,7 @@ class OauthApiControllerTest extends TestCase {
 				'validrefresh',
 				'random128',
 				'newEncryptedToken',
-				false,
+				'refresh_token',
 			)->willReturn(0);
 
 		$this->assertEquals($expected, $this->oauthApiController->getToken('refresh_token', null, 'validrefresh', 'clientId', 'clientSecret'));
