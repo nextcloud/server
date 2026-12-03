@@ -342,12 +342,12 @@ class ManagerTest extends TestCase {
 		$this->logger->expects($this->once())
 			->method('info')
 			->with(
-				'Could not open direct editing token',
+				$this->callback(function (string $message) {
+					return $message === 'Could not open direct editing token: Failed to validate the token'
+						&& !str_contains($message, 'unknown-token');
+				}),
 				$this->callback(function (array $context) {
-					return $context['editor'] === null
-						&& $context['exception'] instanceof \RuntimeException
-						&& $context['exception']->getMessage() === 'Failed to validate the token'
-						&& !str_contains($context['exception']->getMessage(), 'unknown-token');
+					return $context === ['editor' => null];
 				}),
 			);
 		$result = $this->manager->edit('unknown-token');
@@ -384,12 +384,12 @@ class ManagerTest extends TestCase {
 		$this->logger->expects($this->once())
 			->method('info')
 			->with(
-				'Could not open direct editing token',
-				$this->callback(function (array $context) use ($expectedToken) {
-					return $context['editor'] === 'testeditor'
-						&& $context['exception'] instanceof \RuntimeException
-						&& $context['exception']->getMessage() === 'Token has already been used and can only be used for followup requests'
-						&& !str_contains($context['exception']->getMessage(), $expectedToken);
+				$this->callback(function (string $message) use ($expectedToken) {
+					return $message === 'Could not open direct editing token: Token has already been used and can only be used for followup requests'
+						&& !str_contains($message, $expectedToken);
+				}),
+				$this->callback(function (array $context) {
+					return $context === ['editor' => 'testeditor'];
 				}),
 			);
 		$secondResult = $this->manager->edit($expectedToken);

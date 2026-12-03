@@ -188,9 +188,8 @@ class Manager implements IManager {
 			$editor = $this->getEditor($editorId);
 			$this->accessToken($token);
 		} catch (Throwable $throwable) {
-			$this->logger->info('Could not open direct editing token', [
+			$this->logger->info('Could not open direct editing token: ' . $throwable->getMessage(), [
 				'editor' => $editorId,
-				'exception' => $throwable,
 			]);
 			$this->invalidateToken($token);
 			return new NotFoundResponse();
