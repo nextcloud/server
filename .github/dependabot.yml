@@ -187,6 +187,12 @@ updates:
   versioning-strategy: increase
   # Disable automatic rebasing because without a build CI will likely fail anyway
   rebase-strategy: "disabled"
+  groups:
+    # one weekly pull request per dependency type instead of one per package
+    development-dependencies:
+      dependency-type: development
+    production-dependencies:
+      dependency-type: production
   ignore:
     # no major updates on stable branches
     - dependency-name: "*"
@@ -239,6 +245,12 @@ updates:
   versioning-strategy: increase
   # Disable automatic rebasing because without a build CI will likely fail anyway
   rebase-strategy: "disabled"
+  groups:
+    # one weekly pull request per dependency type instead of one per package
+    development-dependencies:
+      dependency-type: development
+    production-dependencies:
+      dependency-type: production
   ignore:
     # no major updates on stable branches
     - dependency-name: "*"
