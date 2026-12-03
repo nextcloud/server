@@ -487,7 +487,6 @@ OC.L10N.register(
     "Could not register device" : "No se pudo registrar el dispositivo",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Hubo demasiadas solicitudes desde tu red. Volvé a intentarlo más tarde o ponete en contacto con tu administrador si se trata de un error.",
     "Error" : "Error",
-    "Account documentation" : "Documentación de la cuenta",
     "Administration documentation" : "Documentación de administración",
     "Documentation" : "Documentación",
     "Forum" : "Foro",
@@ -591,6 +590,7 @@ OC.L10N.register(
     "The app will be downloaded from the App Store" : "La aplicación será descargada de la tienda de aplicaciones",
     "The app has been enabled but needs to be updated." : "La aplicación ha sido habilitada pero necesita actualizarse.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Error: Esta aplicación no se puede habilitar porque genera inestabilidad en el servidor",
-    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "La aplicación está habilitada pero necesita ser actualizada. Serás redireccionado a la página de actualización en 5 segundos. "
+    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "La aplicación está habilitada pero necesita ser actualizada. Serás redireccionado a la página de actualización en 5 segundos. ",
+    "Account documentation" : "Documentación de la cuenta"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

@@ -5,7 +5,7 @@ OC.L10N.register(
     "Web updater is disabled" : "Web-updater is uitgeschakeld",
     "Configuration is read-only" : "Configuratie is alleen lezen",
     "App updated" : "App bijgewerkt",
-    "See what's new" : "Wat is nieuw?",
+    "See what's new" : "Bekijken wat er nieuw is",
     "{app} updated to version {version}" : "{app} bijgewerkt naar versie {version}",
     "Update notifications" : "Bijwerkmeldingen",
     "The update server could not be reached since %d days to check for new updates." : "De updateserver kon sinds %d dagen niet meer worden bereikt om op updates te controleren.",

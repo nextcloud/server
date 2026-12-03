@@ -326,6 +326,7 @@
     "The Task Processing worker does not seem to be running. The last run was at %s." : "Proces roboczy przetwarzania zadań prawdopodobnie nie działa. Ostatnie uruchomienie miało miejsce o %s.",
     "The Task Processing worker does not seem to be running. It seems it has never run so far." : "Proces roboczy przetwarzania zadań prawdopodobnie nie działa. Wygląda na to, że nigdy nie został uruchomiony",
     "Temporary space available" : "Dostępna przestrzeń tymczasowa",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "Katalog tymczasowy tej instancji wskazuje na katalog nieistniejący lub nie do zapisu.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "Błąd podczas sprawdzania tymczasowej ścieżki PHP - nie została ona poprawnie ustawiona na katalog. Wartość zwrócona: %s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "Funkcja PHP „disk_free_space” jest wyłączona, co uniemożliwia sprawdzenie wystarczającej ilości miejsca w katalogach tymczasowych.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "Błąd podczas sprawdzania dostępnego miejsca na dysku tymczasowej ścieżki PHP lub zwrócona informacja o braku wolnego miejsca na dysku. Ścieżka tymczasowa: %s",
@@ -821,7 +822,6 @@
     "Could not register device" : "Nie można zarejestrować urządzenia",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Zbyt wiele żądań z Twojej sieci. Spróbuj ponownie później lub skontaktuj się z administratorem, jeśli jest to błąd.",
     "Error" : "Błąd",
-    "Account documentation" : "Dokumentacja konta",
     "Administration documentation" : "Dokumentacja administracyjna",
     "Documentation" : "Dokumentacja",
     "Forum" : "Forum",
@@ -1029,6 +1029,7 @@
     "The app has been enabled but needs to be updated." : "Aplikacja została włączona, ale wymaga aktualizacji.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Błąd: Ta aplikacja nie zostanie włączona ze względu na możliwość niestabilnej pracy serwera",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Aplikacja została włączona, ale wymaga aktualizacji. Za 5 sekund nastąpi przekierowanie do strony aktualizacji.",
+    "Account documentation" : "Dokumentacja konta",
     "Time zone" : "Strefa czasowa"
 },"pluralForm" :"nplurals=4; plural=(n==1 ? 0 : (n%10>=2 && n%10<=4) && (n%100<12 || n%100>14) ? 1 : n!=1 && (n%10>=0 && n%10<=1) || (n%10>=5 && n%10<=9) || (n%100>=12 && n%100<=14) ? 2 : 3);"
 }

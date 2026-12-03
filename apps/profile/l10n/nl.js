@@ -1,7 +1,7 @@
 OC.L10N.register(
     "profile",
     {
-    "View profile" : "Bekijk profiel",
+    "View profile" : "Profiel bekijken",
     "Profile picker" : "Profielselector",
     "Profile" : "Profiel",
     "This application provides the profile" : "Deze applicatie biedt het profiel",

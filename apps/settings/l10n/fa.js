@@ -323,6 +323,7 @@ OC.L10N.register(
     "The Task Processing worker does not seem to be running. The last run was at %s." : "به نظر می‌رسد worker پردازش وظایف در حال اجرا نیست. آخرین اجرا در %s بوده است.",
     "The Task Processing worker does not seem to be running. It seems it has never run so far." : "به نظر می‌رسد worker پردازش وظایف در حال اجرا نیست. به نظر می‌رسد تاکنون هرگز اجرا نشده است.",
     "Temporary space available" : "فضای موقت موجود",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "The temporary directory of this instance points to an either non-existing or non-writable directory.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "خطا در بررسی مسیر موقت PHP - به درستی به یک دایرکتوری تنظیم نشده بود. مقدار بازگشتی: %s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "تابع PHP «disk_free_space» غیرفعال است که از بررسی فضای کافی در دایرکتوری‌های موقت جلوگیری می‌کند.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "خطا در بررسی فضای دیسک موجود مسیر موقت PHP یا هیچ فضای دیسک آزادی بازگردانده نشد. مسیر موقت: %s",
@@ -810,7 +811,6 @@ OC.L10N.register(
     "Could not register device" : "ثبت دستگاه امکان‌پذیر نیست",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "تعداد درخواست‌های زیادی از شبکه شما وجود داشت. بعداً دوباره تلاش کنید یا اگر این یک خطاست با مدیر خود تماس بگیرید.",
     "Error" : "خطا",
-    "Account documentation" : "مستندات حساب",
     "Administration documentation" : "مستندات مدیریت",
     "Documentation" : "مستندات",
     "Forum" : "انجمن",
@@ -1018,6 +1018,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "برنامه فعال شده است اما نیاز به به‌روزرسانی دارد.",
     "Error: This app cannot be enabled because it makes the server unstable" : "خطا: این برنامه نمی‌تواند فعال شود زیرا باعث ناپایداری سرور می‌شود.",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "برنامه فعال شده است اما نیاز به به‌روزرسانی دارد. تا ۵ ثانیه دیگر به صفحه به‌روزرسانی هدایت می‌شوید.",
+    "Account documentation" : "مستندات حساب",
     "Time zone" : "منطقه زمانی"
 },
 "nplurals=2; plural=(n > 1);");
