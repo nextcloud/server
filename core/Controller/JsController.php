@@ -62,6 +62,7 @@ class JsController extends Controller {
 		}
 
 		$response = new FileDisplayResponse($file, Http::STATUS_OK, ['Content-Type' => 'application/javascript']);
+		$response->addHeader('Vary', 'Accept-Encoding');
 		if ($gzip) {
 			$response->addHeader('Content-Encoding', 'gzip');
 		}

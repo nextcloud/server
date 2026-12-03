@@ -60,6 +60,7 @@ class CssController extends Controller {
 		}
 
 		$response = new FileDisplayResponse($file, Http::STATUS_OK, ['Content-Type' => 'text/css']);
+		$response->addHeader('Vary', 'Accept-Encoding');
 		if ($gzip) {
 			$response->addHeader('Content-Encoding', 'gzip');
 		}
