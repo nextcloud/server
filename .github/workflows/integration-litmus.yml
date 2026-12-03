@@ -43,15 +43,14 @@ jobs:
     runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
     needs: changes
 
-    if: needs.changes.outputs.src != 'false' && github.repository_owner != 'nextcloud-gmbh'
+    if: needs.changes.outputs.src != 'false'
 
     strategy:
       fail-fast: false
       matrix:
         php-versions: ['8.3', '8.5']
-        endpoint: ['webdav', 'dav']
 
-    name: Litmus WebDAV ${{ matrix.endpoint }}
+    name: Litmus WebDAV php${{ matrix.php-versions }}
 
     steps:
         - name: Checkout server
@@ -72,35 +71,47 @@ jobs:
           env:
             GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-        - name: Set up Nextcloud
-          run: |
-            mkdir data
-            ./occ maintenance:install \
-              --verbose \
-              --database=sqlite \
-              --database-name=nextcloud \
-              --database-user=root \
-              --database-pass=rootpassword \
-              --admin-user admin \
-              --admin-pass admin
-            ./occ config:system:set trusted_domains 2 --value=host.docker.internal:8080
-
         - name: Run Nextcloud
           run: |
             php -S 0.0.0.0:8080 &
 
         - name: Run Litmus test
           run: |
-            docker run \
-            --rm \
-            --add-host=host.docker.internal:host-gateway \
-            ghcr.io/nextcloud/continuous-integration-litmus-php8.3:latest \
-            bash -c '\
-              cd /tmp/litmus/litmus-0.13;
-              make URL=http://host.docker.internal:8080/remote.php/${{ matrix.endpoint }}${{ matrix.endpoint == 'dav' && '/files/admin' || ''}} CREDS="admin admin" TESTS="basic copymove props largefile" check;
-              status=$?;
-              cat debug.log;
-              exit $status;'
+            status=0
+            for endpoint in webdav dav/files/admin; do
+              echo "::group::Set up Nextcloud for remote.php/$endpoint"
+              rm -rf data config/config.php
+              mkdir data
+              ./occ maintenance:install \
+                --verbose \
+                --database=sqlite \
+                --database-name=nextcloud \
+                --database-user=root \
+                --database-pass=rootpassword \
+                --admin-user admin \
+                --admin-pass admin
+              ./occ config:system:set trusted_domains 2 --value=host.docker.internal:8080
+              echo '::endgroup::'
+
+              echo "::group::Litmus against remote.php/$endpoint"
+              if ! docker run \
+                --rm \
+                --add-host=host.docker.internal:host-gateway \
+                --env "LITMUS_URL=http://host.docker.internal:8080/remote.php/$endpoint" \
+                ghcr.io/nextcloud/continuous-integration-litmus-php8.3:latest \
+                bash -c '\
+                  cd /tmp/litmus/litmus-0.13;
+                  make URL="$LITMUS_URL" CREDS="admin admin" TESTS="basic copymove props largefile" check;
+                  status=$?;
+                  cat debug.log;
+                  exit $status;'; then
+                status=1
+                echo "::error::Litmus failed against remote.php/$endpoint"
+                cat data/nextcloud.log
+              fi
+              echo '::endgroup::'
+            done
+            exit $status
 
         - name: Print Nextcloud logs
           if: always()
