@@ -48,9 +48,9 @@ test.describe('Login: WebAuthn', () => {
 		await page.goto('/settings/user/security')
 
 		const securitySection = page.locator('#security-webauthn')
-		await expect(securitySection.getByRole('note').filter({ hasText: /No devices configured/i })).toBeVisible()
+		const deviceRow = securitySection.getByRole('button', { name: 'test device', exact: true })
 
-		await page.getByRole('button', { name: /Add WebAuthn device/i }).click()
+		await page.getByRole('button', { name: 'Add passkey or security key' }).click()
 		await awaitPasswordGuardedRequest(page, registrationChallenge)
 
 		const deviceNameInput = page.getByLabel('Device name')
@@ -61,26 +61,26 @@ test.describe('Login: WebAuthn', () => {
 		await deviceNameInput.press('Enter')
 		await registrationComplete
 
-		const deviceList = page.getByRole('list', { name: /following devices/i })
-		await expect(deviceList).toBeVisible()
-		const deviceItem = deviceList.getByRole('listitem').filter({ hasText: 'test device' })
-		await expect(deviceItem).toBeVisible()
+		await expect(deviceRow).toBeVisible()
 
-		await deviceItem.getByRole('button', { name: 'Actions' }).click()
+		await deviceRow.click()
 		await page.getByRole('menuitem', { name: 'Delete' }).click()
+		await page.getByRole('dialog', { name: 'Delete test device?' })
+			.getByRole('button', { name: 'Delete' })
+			.click()
 
-		await expect(securitySection.getByRole('note').filter({ hasText: /No devices configured/i })).toBeVisible()
-		await expect(deviceList).toHaveCount(0)
+		await expect(deviceRow).toHaveCount(0)
 
 		await page.reload()
-		await expect(securitySection.getByRole('note').filter({ hasText: /No devices configured/i })).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Add passkey or security key' })).toBeVisible()
+		await expect(deviceRow).toHaveCount(0)
 	})
 
 	test('add a WebAuthn device and use it to log in', async ({ page, context }) => {
 		const registrationChallenge = page.waitForResponse((r) => r.url().includes('/settings/api/personal/webauthn/registration') && r.request().method() === 'GET')
 		await page.goto('/settings/user/security')
 
-		await page.getByRole('button', { name: /Add WebAuthn device/i }).click()
+		await page.getByRole('button', { name: 'Add passkey or security key' }).click()
 		await awaitPasswordGuardedRequest(page, registrationChallenge)
 
 		const registrationComplete = page.waitForResponse((r) => r.url().includes('/settings/api/personal/webauthn/registration') && r.request().method() === 'POST')
@@ -89,8 +89,7 @@ test.describe('Login: WebAuthn', () => {
 		await deviceNameInput.press('Enter')
 		await registrationComplete
 
-		const deviceList = page.getByRole('list', { name: /following devices/i })
-		await expect(deviceList.getByRole('listitem').filter({ hasText: 'test device' })).toBeVisible()
+		await expect(page.locator('#security-webauthn').getByRole('button', { name: 'test device', exact: true })).toBeVisible()
 
 		// Log out and return to the login page
 		await context.clearCookies()
