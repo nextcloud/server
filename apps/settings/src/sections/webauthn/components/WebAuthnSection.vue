@@ -12,6 +12,7 @@ import { t } from '@nextcloud/l10n'
 import { confirmPassword } from '@nextcloud/password-confirmation'
 import { browserSupportsWebAuthn } from '@simplewebauthn/browser'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcFormBox from '@nextcloud/vue/components/NcFormBox'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
@@ -49,6 +50,32 @@ function setDeviceRow(id: number, row: unknown) {
 }
 
 const sortedDevices = computed(() => [...devices.value].sort((a, b) => naturalCollator.compare(a.name ?? '', b.name ?? '')))
+
+/**
+ * @param device The device to name
+ */
+function deviceName(device: Device) {
+	return device.name || t('settings', 'Unnamed device')
+}
+
+const confirmingDelete = ref<Device | null>(null)
+// TRANSLATORS {name} is the name of a passkey or security key
+const deleteTitle = computed(() => t('settings', 'Delete {name}?', { name: confirmingDelete.value ? deviceName(confirmingDelete.value) : '' }))
+const deleteButtons = [
+	{ label: t('settings', 'Cancel') },
+	{ label: t('settings', 'Delete'), variant: 'error' as const, callback: () => deleteDevice(confirmingDelete.value!.id) },
+]
+
+/**
+ * Close the confirmation and give focus back to the row,
+ * which the unmounting dialog cannot do itself
+ */
+async function closeConfirmation() {
+	const id = confirmingDelete.value!.id
+	confirmingDelete.value = null
+	await nextTick()
+	deviceRows[id]?.focus()
+}
 
 /**
  * @param device The device the server just registered
@@ -105,9 +132,18 @@ async function deleteDevice(id: number) {
 					v-for="device in sortedDevices"
 					:key="device.id"
 					:ref="(row) => setDeviceRow(device.id, row)"
-					:name="device.name"
-					@delete="deleteDevice(device.id)" />
+					:name="deviceName(device)"
+					@delete="confirmingDelete = device" />
 			</NcFormBox>
+
+			<!-- Outside the form box, whose context would give the dialog buttons the row radius -->
+			<NcDialog
+				v-if="confirmingDelete"
+				open
+				:name="deleteTitle"
+				:message="t('settings', 'You will no longer be able to use it to log in.')"
+				:buttons="deleteButtons"
+				@update:open="closeConfirmation" />
 		</NcSettingsSection>
 	</SettingsColumn>
 </template>
