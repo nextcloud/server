@@ -86,6 +86,7 @@ class PublicCalendarRootTest extends TestCase {
 			$this->logger,
 			$dispatcher,
 			$config,
+			$this->createMock(IAppConfig::class),
 			$sharingBackend,
 			$this->federatedCalendarMapper,
 			$this->cacheFactory,

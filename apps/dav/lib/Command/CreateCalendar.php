@@ -17,6 +17,7 @@ use OCA\DAV\Connector\Sabre\Principal;
 use OCP\Accounts\IAccountManager;
 use OCP\App\IAppManager;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IAppConfig;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IDBConnection;
@@ -85,6 +86,7 @@ class CreateCalendar extends Command {
 			$logger,
 			$dispatcher,
 			$config,
+			Server::get(IAppConfig::class),
 			Server::get(Backend::class),
 			Server::get(FederatedCalendarMapper::class),
 			Server::get(ICacheFactory::class),

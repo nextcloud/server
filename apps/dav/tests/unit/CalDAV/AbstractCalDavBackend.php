@@ -21,6 +21,7 @@ use OCA\DAV\DAV\Sharing\SharingMapper;
 use OCP\Accounts\IAccountManager;
 use OCP\App\IAppManager;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IAppConfig;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IDBConnection;
@@ -61,6 +62,7 @@ abstract class AbstractCalDavBackend extends TestCase {
 	protected FederationSharingService&MockObject $federationSharingService;
 	protected FederatedCalendarMapper&MockObject $federatedCalendarMapper;
 	protected ICacheFactory $cacheFactory;
+	protected ?bool $hideDisabledUserShares = null;
 
 	public const UNIT_TEST_USER = 'principals/users/caldav-unit-test';
 	public const UNIT_TEST_USER1 = 'principals/users/caldav-unit-test1';
@@ -86,7 +88,7 @@ abstract class AbstractCalDavBackend extends TestCase {
 				$this->createMock(IConfig::class),
 				$this->createMock(IFactory::class)
 			])
-			->onlyMethods(['getPrincipalPropertiesByPath', 'getGroupMembership', 'findByUri'])
+			->onlyMethods(['getPrincipalPropertiesByPath', 'getGroupMembership', 'getCircleMembership', 'findByUri'])
 			->getMock();
 		$this->principal->expects($this->any())->method('getPrincipalPropertiesByPath')
 			->willReturnCallback(static fn (string $path): array => [
@@ -119,6 +121,13 @@ abstract class AbstractCalDavBackend extends TestCase {
 			]),
 			$this->createMock(IUserSession::class));
 		$this->cacheFactory = $this->createMock(ICacheFactory::class);
+		$appConfig = $this->createMock(IAppConfig::class);
+		$appConfig->method('getValueBool')->willReturnCallback(
+			fn (string $app, string $key, bool $default = false): bool
+				=> $app === 'files_sharing' && $key === 'hide_disabled_user_shares'
+					? ($this->hideDisabledUserShares ?? $default)
+					: $default,
+		);
 		$this->backend = new CalDavBackend(
 			$this->db,
 			$this->principal,
@@ -127,6 +136,7 @@ abstract class AbstractCalDavBackend extends TestCase {
 			$this->logger,
 			$this->dispatcher,
 			$this->config,
+			$appConfig,
 			$this->sharingBackend,
 			$this->federatedCalendarMapper,
 			$this->cacheFactory,
