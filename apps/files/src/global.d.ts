@@ -5,6 +5,7 @@
 
 import type { ISidebar } from '@nextcloud/files'
 import type { Pinia } from 'pinia'
+import type { renderFilesView } from './services/renderFilesView.ts'
 import type Router from './services/RouterService.ts'
 import type { SidebarSharedState } from './sidebar/sharedState.ts'
 
@@ -17,6 +18,7 @@ declare global {
 			Files: {
 				/** The files router service to allow apps to interact with the files router instance */
 				Router: Router
+				renderFilesApp?: typeof renderFilesView
 			}
 		}
 
