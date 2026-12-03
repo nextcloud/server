@@ -83,7 +83,10 @@ class LoginRedirectorController extends Controller {
 			$providedRedirectUri = $redirect_uri;
 		}
 
-		$this->session->set('oauth.state', $state);
+		$this->session->set('oauth.state', [
+			'clientIdentifier' => $client->getClientIdentifier(),
+			'state' => $state,
+		]);
 
 		if (in_array($client->getName(), $this->appConfig->getValueArray('oauth2', 'skipAuthPickerApplications', []))) {
 			/** @see ClientFlowLoginController::showAuthPickerPage **/

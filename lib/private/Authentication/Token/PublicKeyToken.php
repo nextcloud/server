@@ -129,7 +129,7 @@ class PublicKeyToken extends Entity implements INamedToken, IWipeableToken {
 	public function jsonSerialize(): array {
 		return [
 			'id' => $this->id,
-			'name' => $this->name,
+			'name' => $this->getName(),
 			'lastActivity' => $this->lastActivity,
 			'type' => $this->type,
 			'scope' => $this->getScopeAsArray()
@@ -180,11 +180,13 @@ class PublicKeyToken extends Entity implements INamedToken, IWipeableToken {
 	}
 
 	public function getName(): string {
-		return parent::getName();
+		// Rows stored before names were scrubbed may hold invalid UTF-8
+		return mb_scrub(parent::getName() ?? '', 'UTF-8');
 	}
 
 	public function setName(string $name): void {
-		parent::setName($name);
+		// Names often come from the User-Agent header, which isn't guaranteed to be UTF-8
+		parent::setName(mb_scrub($name, 'UTF-8'));
 	}
 
 	public function getRemember(): int {

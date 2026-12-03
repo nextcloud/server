@@ -62,7 +62,10 @@ class RemoteWipe {
 	 * @return bool true if any tokens have been marked for remote wipe
 	 */
 	public function markAllTokensForWipe(IUser $user): bool {
-		$tokens = $this->tokenProvider->getTokenByUser($user->getUID());
+		$tokens = [];
+		foreach ($this->tokenProvider->getAllTokensByUser($user->getUID()) as $token) {
+			$tokens[] = $token;
+		}
 
 		/** @var IWipeableToken[] $wipeable */
 		$wipeable = array_filter($tokens, function (IToken $token) {
