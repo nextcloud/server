@@ -108,12 +108,12 @@ class UpdaterTest extends TestCase {
 
 		// trashbin should contain the local file but not the mount point
 		$rootView = new View('/' . self::TEST_FILES_SHARING_API_USER2);
-		$trashContent = \OCA\Files_Trashbin\Helper::getTrashFiles('/', self::TEST_FILES_SHARING_API_USER2);
-		$this->assertSame(1, count($trashContent));
-		$firstElement = reset($trashContent);
-		$timestamp = $firstElement['mtime'];
-		$this->assertTrue($rootView->file_exists('files_trashbin/files/localFolder.d' . $timestamp . '/localFile.txt'));
-		$this->assertFalse($rootView->file_exists('files_trashbin/files/localFolder.d' . $timestamp . '/' . $this->folder));
+		$trashContent = $rootView->getDirectoryContent('files_trashbin/files');
+		$this->assertCount(1, $trashContent);
+		$trashName = $trashContent[0]->getName();
+		$this->assertStringStartsWith('localFolder.d', $trashName);
+		$this->assertTrue($rootView->file_exists('files_trashbin/files/' . $trashName . '/localFile.txt'));
+		$this->assertFalse($rootView->file_exists('files_trashbin/files/' . $trashName . '/' . $this->folder));
 
 		//cleanup
 		$rootView->deleteAll('files_trashin');

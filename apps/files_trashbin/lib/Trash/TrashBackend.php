@@ -9,7 +9,6 @@ namespace OCA\Files_Trashbin\Trash;
 
 use OC\Files\Filesystem;
 use OC\Files\View;
-use OCA\Files_Trashbin\Helper;
 use OCA\Files_Trashbin\Storage;
 use OCA\Files_Trashbin\Trashbin;
 use OCP\Federation\ICloudIdManager;
@@ -22,7 +21,7 @@ use OCP\Files\Storage\IStorage;
 use OCP\IUser;
 use OCP\IUserManager;
 
-class LegacyTrashBackend implements ITrashBackend {
+class TrashBackend implements ITrashBackend {
 	/** @var array<string, string> */
 	private array $deletedFiles = [];
 
@@ -30,6 +29,8 @@ class LegacyTrashBackend implements ITrashBackend {
 		private readonly IRootFolder $rootFolder,
 		private readonly IUserManager $userManager,
 		private readonly ICloudIdManager $cloudIdManager,
+		private readonly Trashbin $trashbin,
+		private readonly TrashListing $trashListing,
 	) {
 	}
 
@@ -57,13 +58,13 @@ class LegacyTrashBackend implements ITrashBackend {
 
 	#[\Override]
 	public function listTrashRoot(IUser $user): array {
-		$entries = Helper::getTrashFiles('/', $user->getUID());
+		$entries = $this->trashListing->getTrashFiles('/', $user->getUID());
 		return array_map(fn (FileInfo $fileInfo): ITrashItem => $this->mapTrashItem($fileInfo, $user), $entries);
 	}
 
 	#[\Override]
 	public function getTrashRootItem(IUser $user, string $name): ?ITrashItem {
-		$entry = Helper::getTrashFile('/', $user->getUID(), $name);
+		$entry = $this->trashListing->getTrashFile('/', $user->getUID(), $name);
 		if ($entry === null) {
 			return null;
 		}
@@ -73,23 +74,31 @@ class LegacyTrashBackend implements ITrashBackend {
 	#[\Override]
 	public function listTrashFolder(ITrashItem $folder): array {
 		$user = $folder->getUser();
-		$entries = Helper::getTrashFiles($folder->getTrashPath(), $user->getUID());
+		$entries = $this->trashListing->getTrashFiles($folder->getTrashPath(), $user->getUID());
 		return array_map(fn (FileInfo $fileInfo): ITrashItem => $this->mapTrashItem($fileInfo, $user, $folder), $entries);
 	}
 
 	#[\Override]
 	public function restoreItem(ITrashItem $item) {
-		Trashbin::restore($item->getTrashPath(), $item->getName(), $item->isRootItem() ? $item->getDeletedTime() : null);
+		$node = $this->getItemNode($item);
+		if ($node !== null) {
+			$this->trashbin->restore($node, $item->isRootItem() ? $item->getDeletedTime() : null);
+		}
 	}
 
 	#[\Override]
 	public function removeItem(ITrashItem $item) {
-		$user = $item->getUser();
-		if ($item->isRootItem()) {
-			$path = substr($item->getTrashPath(), 0, -strlen('.d' . $item->getDeletedTime()));
-			Trashbin::delete($path, $user->getUID(), $item->getDeletedTime());
-		} else {
-			Trashbin::delete($item->getTrashPath(), $user->getUID(), null);
+		$node = $this->getItemNode($item);
+		if ($node !== null) {
+			$this->trashbin->delete($node, $item->getUser()->getUID(), $item->isRootItem() ? $item->getDeletedTime() : null);
+		}
+	}
+
+	private function getItemNode(ITrashItem $item): ?Node {
+		try {
+			return $this->rootFolder->get('/' . $item->getUser()->getUID() . '/files_trashbin/files' . $item->getTrashPath());
+		} catch (NotFoundException) {
+			return null;
 		}
 	}
 
@@ -99,18 +108,29 @@ class LegacyTrashBackend implements ITrashBackend {
 			return false;
 		}
 		$normalized = Filesystem::normalizePath($storage->getMountPoint() . '/' . $internalPath, true, false, true);
+		if (isset($this->deletedFiles[$normalized])) {
+			return false;
+		}
+
+		// only files deleted from the filesystem of the user that is set up go to the trash bin
 		$view = Filesystem::getView();
-		if (!isset($this->deletedFiles[$normalized]) && $view instanceof View) {
-			$this->deletedFiles[$normalized] = $normalized;
-			if ($filesPath = $view->getRelativePath($normalized)) {
-				$filesPath = trim($filesPath, '/');
-				$result = Trashbin::move2trash($filesPath);
-			} else {
-				$result = false;
-			}
+		if (!$view instanceof View || $view->getRelativePath($normalized) === null) {
+			return false;
+		}
+		[, $user, $files] = explode('/', $normalized, 4) + [null, null, null];
+		if ($files !== 'files' || $user === null) {
+			return false;
+		}
+
+		$this->deletedFiles[$normalized] = $normalized;
+		try {
+			$node = $this->rootFolder->get($normalized);
+			$result = $this->trashbin->moveToTrash($node, $user);
+		} catch (NotFoundException) {
+			// file has been deleted in between
+			$result = true;
+		} finally {
 			unset($this->deletedFiles[$normalized]);
-		} else {
-			$result = false;
 		}
 
 		return $result;

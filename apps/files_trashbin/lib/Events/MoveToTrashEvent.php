@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Files_Trashbin\Events;
 
+use OCP\AppFramework\Attribute\Listenable;
 use OCP\EventDispatcher\Event;
 use OCP\Files\Node;
 
@@ -20,6 +21,7 @@ use OCP\Files\Node;
  * @package OCA\Files_Trashbin\Events
  * @since 28.0.0 Dispatched as a typed event
  */
+#[Listenable(since: '28.0.0')]
 class MoveToTrashEvent extends Event {
 
 	/** @var bool */

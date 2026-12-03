@@ -10,7 +10,7 @@ namespace OCA\Files_Trashbin\Tests\Command;
 use OC\Files\SetupManager;
 use OCA\Files_Trashbin\Command\ExpireTrash;
 use OCA\Files_Trashbin\Expiration;
-use OCA\Files_Trashbin\Helper;
+use OCA\Files_Trashbin\Tests\RefreshTrashbinTrait;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
@@ -34,6 +34,8 @@ use Test\TestCase;
  */
 #[Group(name: 'DB')]
 class ExpireTrashTest extends TestCase {
+	use RefreshTrashbinTrait;
+
 	private Expiration $expiration;
 	private Folder $userFolder;
 	private IConfig $config;
@@ -44,6 +46,7 @@ class ExpireTrashTest extends TestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
+		$this->refreshTrashbin();
 
 		$this->config = Server::get(IConfig::class);
 		$this->timeFactory = $this->createMock(ITimeFactory::class);
@@ -67,6 +70,7 @@ class ExpireTrashTest extends TestCase {
 		}
 
 		$this->invokePrivate($this->expiration, 'timeFactory', [Server::get(ITimeFactory::class)]);
+		$this->restoreTrashbin();
 		parent::tearDown();
 	}
 
@@ -92,13 +96,13 @@ class ExpireTrashTest extends TestCase {
 			->put('files_trashbin', ['size' => $fileSize, 'unencrypted_size' => $fileSize]);
 
 		$userId = $this->user->getUID();
-		$trashFiles = Helper::getTrashFiles('/', $userId);
+		$trashFiles = $this->trashListing->getTrashFiles('/', $userId);
 		$this->assertEquals(1, count($trashFiles));
 
 		$this->logger->expects($this->never())->method('error');
 		$this->assertSame(0, $this->executeCommand([$userId]));
 
-		$trashFiles = Helper::getTrashFiles('/', $userId);
+		$trashFiles = $this->trashListing->getTrashFiles('/', $userId);
 		$this->assertEquals($shouldExpire ? 0 : 1, count($trashFiles));
 	}
 
@@ -127,6 +131,7 @@ class ExpireTrashTest extends TestCase {
 			Server::get(SetupManager::class),
 			Server::get(IRootFolder::class),
 			$this->logger,
+			$this->trashbin,
 		);
 
 		return $this->invokePrivate($command, 'execute', [$input, $this->createMock(OutputInterface::class)]);

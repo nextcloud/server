@@ -8,7 +8,6 @@
 use OC\Files\Cache\Scanner;
 use OC\Files\Filesystem;
 use OC\ServerNotAvailableException;
-use OCA\Files_Trashbin\Trashbin;
 use OCP\HintException;
 use OCP\Server;
 use OCP\Share;
@@ -45,12 +44,6 @@ class OC_Hook {
 		['OC\Files\Storage\Shared','fopen'],
 		['OC\Files\Storage\Shared','file_get_contents'],
 		['OC\Files\Storage\Shared','file_put_contents'],
-		[Trashbin::class,'post_moveToTrash'],
-		[Trashbin::class,'post_restore'],
-		['OCP\Trashbin','delete'],
-		['OCP\Trashbin','preDelete'],
-		['OCP\Trashbin','preDeleteAll'],
-		['OCP\Trashbin','deleteAll'],
 		['OCP\Versions','preDelete'],
 		['OCP\Versions','delete'],
 		['OC\User','assignedUserId'],
