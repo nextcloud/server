@@ -179,6 +179,24 @@ class Profile extends Base {
 	}
 
 	private function editProfileProperty(OutputInterface $output, IAccount $userAccount, string $key, string $value): int {
+		$user = $userAccount->getUser();
+		// Through IUser, so system values and events follow; a listener syncs the account.
+		if ($key === IAccountManager::PROPERTY_EMAIL) {
+			$user->setSystemEMailAddress($value);
+			return self::SUCCESS;
+		}
+		if ($key === IAccountManager::PROPERTY_DISPLAYNAME) {
+			if ($user->setDisplayName($value) || $user->getDisplayName() === $value) {
+				return self::SUCCESS;
+			}
+			if ($value === '') {
+				$output->writeln('<error>New display name can\'t be empty</error>');
+			} else {
+				$output->writeln('<error>Could not set display name</error>');
+			}
+			return self::FAILURE;
+		}
+
 		try {
 			$userAccount->getProperty($key)->setValue($value);
 		} catch (PropertyDoesNotExistException $exception) {

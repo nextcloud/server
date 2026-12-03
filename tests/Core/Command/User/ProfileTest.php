@@ -318,6 +318,98 @@ class ProfileTest extends TestCase {
 		$this->assertEquals(0, $this->invokePrivate($command, 'execute', [$this->consoleInput, $this->consoleOutput]));
 	}
 
+	/**
+	 * Prepares a set (value given) or delete (value null) call for a key that must go through IUser.
+	 *
+	 * @return array{0: Profile&MockObject, 1: IUser&MockObject}
+	 */
+	private function prepareUserBackedProperty(string $key, ?string $inputValue, string $storedValue): array {
+		$command = $this->getCommand(['checkInput']);
+
+		$this->consoleInput->method('getArgument')
+			->willReturnMap([
+				['uid', 'username'],
+				['key', $key],
+				['value', $inputValue],
+			]);
+		$this->consoleInput->method('hasParameterOption')
+			->willReturnCallback(fn (string $option): bool => $inputValue === null && $option === '--delete');
+
+		$mocks = $this->setupProfilePropertiesMock([$key => $storedValue]);
+		$command->method('checkInput')->willReturn($mocks['userMock']);
+		$mocks['accountMock']->method('getUser')->willReturn($mocks['userMock']);
+
+		$mocks['profilePropertiesMocks'][0]->expects($this->never())
+			->method('setValue');
+		$this->accountManager->expects($this->never())
+			->method('updateAccount');
+
+		return [$command, $mocks['userMock']];
+	}
+
+	public static function dataExecuteEmail(): array {
+		return [
+			'Setting email should update system email address' => ['new@example.com'],
+			'Deleting email should clear system email address' => [null],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataExecuteEmail')]
+	public function testExecuteEmail(?string $inputValue): void {
+		[$command, $user] = $this->prepareUserBackedProperty('email', $inputValue, 'old@example.com');
+
+		$user->expects($this->once())
+			->method('setSystemEMailAddress')
+			->with($inputValue ?? '');
+
+		$this->assertEquals(Command::SUCCESS, $this->invokePrivate($command, 'execute', [$this->consoleInput, $this->consoleOutput]));
+	}
+
+	public static function dataExecuteSetDisplayName(): array {
+		return [
+			'Setting new display name should succeed' => ['New Name', true],
+			'Setting unchanged display name should succeed' => ['Old Name', false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataExecuteSetDisplayName')]
+	public function testExecuteSetDisplayName(string $inputValue, bool $changed): void {
+		[$command, $user] = $this->prepareUserBackedProperty('displayname', $inputValue, 'Old Name');
+
+		$user->expects($this->once())
+			->method('setDisplayName')
+			->with($inputValue)
+			->willReturn($changed);
+		$user->method('getDisplayName')->willReturn('Old Name');
+		$this->consoleOutput->expects($this->never())
+			->method('writeln');
+
+		$this->assertEquals(Command::SUCCESS, $this->invokePrivate($command, 'execute', [$this->consoleInput, $this->consoleOutput]));
+	}
+
+	public static function dataExecuteDisplayNameFailure(): array {
+		return [
+			'Setting display name rejected by backend should fail' => ['New Name', '<error>Could not set display name</error>'],
+			'Deleting display name should fail' => [null, '<error>New display name can\'t be empty</error>'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataExecuteDisplayNameFailure')]
+	public function testExecuteDisplayNameFailure(?string $inputValue, string $expectedLine): void {
+		[$command, $user] = $this->prepareUserBackedProperty('displayname', $inputValue, 'Old Name');
+
+		$user->expects($this->once())
+			->method('setDisplayName')
+			->with($inputValue ?? '')
+			->willReturn(false);
+		$user->method('getDisplayName')->willReturn('Old Name');
+		$this->consoleOutput->expects($this->once())
+			->method('writeln')
+			->with($expectedLine);
+
+		$this->assertEquals(Command::FAILURE, $this->invokePrivate($command, 'execute', [$this->consoleInput, $this->consoleOutput]));
+	}
+
 	public static function dataExecuteGet(): array {
 		return [
 			'Get property with set value should pass' => ['configkey', 'value', null, 'value', Command::SUCCESS],
