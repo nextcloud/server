@@ -189,7 +189,7 @@ class Session implements IUserSession {
 	 * - For token-authenticated clients, the token validity is checked
 	 * - For browsers, the session token validity is checked
 	 */
-	private function validateSession(): void {
+	protected function validateSession(): void {
 		$token = null;
 		$appPassword = $this->session->get('app_password');
 
@@ -232,7 +232,7 @@ class Session implements IUserSession {
 	 *
 	 * @param string|null $loginName for the logged in user
 	 */
-	private function setLoginName(?string $loginName): void {
+	protected function setLoginName(?string $loginName): void {
 		if (is_null($loginName)) {
 			$this->session->remove('loginname');
 		} else {
@@ -308,7 +308,7 @@ class Session implements IUserSession {
 	 *
 	 * @throws LoginException
 	 */
-	private function loginWithCredentials(string $uid, string $password): bool {
+	protected function loginWithCredentials(string $uid, string $password): bool {
 		$this->session->regenerateId();
 		$dbToken = $this->validateToken($password, $uid);
 		if ($dbToken !== null) {
@@ -485,7 +485,7 @@ class Session implements IUserSession {
 		return $this->config->getSystemValueBool('token_auth_enforced', false);
 	}
 
-	private function isTwoFactorEnforced(string $username): bool {
+	protected function isTwoFactorEnforced(string $username): bool {
 		$username = $this->manager->getUserNameFromLoginName($username);
 		$user = $this->manager->get($username);
 		if (is_null($user)) {
@@ -520,7 +520,7 @@ class Session implements IUserSession {
 		}
 	}
 
-	private function prepareUserLogin(IUser $user, bool $firstTimeLogin, bool $refreshCsrfToken = true): void {
+	protected function prepareUserLogin(IUser $user, bool $firstTimeLogin, bool $refreshCsrfToken = true): void {
 		// Reset brute force delay for this IP address and username
 		$request = Server::get(IRequest::class);
 		$this->getThrottler()->resetDelay($request->getRemoteAddress(), 'login', ['user' => $user->getUID()]);
