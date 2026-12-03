@@ -158,9 +158,6 @@ abstract class NodeTestCase extends \Test\TestCase {
 	public function testDelete(): void {
 		$this->root->expects($this->never())
 			->method('emit');
-		$this->root->expects($this->any())
-			->method('getUser')
-			->willReturn($this->user);
 
 		$this->view->expects($this->once())
 			->method('getFileInfo')
@@ -235,10 +232,6 @@ abstract class NodeTestCase extends \Test\TestCase {
 	public function testDeleteNotPermitted(): void {
 		$this->expectException(NotPermittedException::class);
 
-		$this->root->expects($this->any())
-			->method('getUser')
-			->willReturn($this->user);
-
 		$this->view->expects($this->once())
 			->method('getFileInfo')
 			->with('/bar/foo')
@@ -249,10 +242,6 @@ abstract class NodeTestCase extends \Test\TestCase {
 	}
 
 	public function testStat(): void {
-		$this->root->expects($this->any())
-			->method('getUser')
-			->willReturn($this->user);
-
 		$stat = [
 			'fileid' => 1,
 			'size' => 100,
@@ -271,10 +260,6 @@ abstract class NodeTestCase extends \Test\TestCase {
 	}
 
 	public function testGetId(): void {
-		$this->root->expects($this->any())
-			->method('getUser')
-			->willReturn($this->user);
-
 		$stat = $this->getFileInfo([
 			'fileid' => 1,
 			'size' => 100,
@@ -292,10 +277,6 @@ abstract class NodeTestCase extends \Test\TestCase {
 	}
 
 	public function testGetSize(): void {
-		$this->root->expects($this->any())
-			->method('getUser')
-			->willReturn($this->user);
-
 		$stat = $this->getFileInfo([
 			'fileid' => 1,
 			'size' => 100,
@@ -313,10 +294,6 @@ abstract class NodeTestCase extends \Test\TestCase {
 	}
 
 	public function testGetEtag(): void {
-		$this->root->expects($this->any())
-			->method('getUser')
-			->willReturn($this->user);
-
 		$stat = $this->getFileInfo([
 			'fileid' => 1,
 			'size' => 100,
@@ -334,10 +311,6 @@ abstract class NodeTestCase extends \Test\TestCase {
 	}
 
 	public function testGetMTime(): void {
-		$this->root->expects($this->any())
-			->method('getUser')
-			->willReturn($this->user);
-
 		$stat = $this->getFileInfo([
 			'fileid' => 1,
 			'size' => 100,
@@ -355,9 +328,6 @@ abstract class NodeTestCase extends \Test\TestCase {
 	}
 
 	public function testGetStorage(): void {
-		$this->root->expects($this->any())
-			->method('getUser')
-			->willReturn($this->user);
 		/**
 		 * @var Storage|\PHPUnit\Framework\MockObject\MockObject $storage
 		 */
@@ -370,18 +340,11 @@ abstract class NodeTestCase extends \Test\TestCase {
 	}
 
 	public function testGetPath(): void {
-		$this->root->expects($this->any())
-			->method('getUser')
-			->willReturn($this->user);
-
 		$node = $this->createTestNode($this->root, $this->view, '/bar/foo');
 		$this->assertEquals('/bar/foo', $node->getPath());
 	}
 
 	public function testGetInternalPath(): void {
-		$this->root->expects($this->any())
-			->method('getUser')
-			->willReturn($this->user);
 		/**
 		 * @var Storage|\PHPUnit\Framework\MockObject\MockObject $storage
 		 */
@@ -399,19 +362,11 @@ abstract class NodeTestCase extends \Test\TestCase {
 	}
 
 	public function testGetName(): void {
-		$this->root->expects($this->any())
-			->method('getUser')
-			->willReturn($this->user);
-
 		$node = $this->createTestNode($this->root, $this->view, '/bar/foo');
 		$this->assertEquals('foo', $node->getName());
 	}
 
 	public function testTouchSetMTime(): void {
-		$this->root->expects($this->any())
-			->method('getUser')
-			->willReturn($this->user);
-
 		$this->view->expects($this->once())
 			->method('touch')
 			->with('/bar/foo', 100)
@@ -479,10 +434,6 @@ abstract class NodeTestCase extends \Test\TestCase {
 
 	public function testTouchNotPermitted(): void {
 		$this->expectException(NotPermittedException::class);
-
-		$this->root->expects($this->any())
-			->method('getUser')
-			->willReturn($this->user);
 
 		$this->view->expects($this->any())
 			->method('getFileInfo')

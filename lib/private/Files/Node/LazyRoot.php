@@ -62,10 +62,6 @@ class LazyRoot extends LazyFolder implements IRootFolder, Emitter {
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	public function emit($scope, $method, $arguments = []) {
-		$this->__call(__FUNCTION__, func_get_args());
-	}
-
 	#[\Override]
 	public function listen($scope, $method, callable $callback) {
 		$this->__call(__FUNCTION__, func_get_args());
@@ -74,5 +70,15 @@ class LazyRoot extends LazyFolder implements IRootFolder, Emitter {
 	#[\Override]
 	public function removeListener($scope = null, $method = null, ?callable $callback = null) {
 		$this->__call(__FUNCTION__, func_get_args());
+	}
+
+	#[\Override]
+	public function getMountsIn(string $mountPoint): array {
+		return $this->__call(__FUNCTION__, func_get_args());
+	}
+
+	#[\Override]
+	public function getMount(string $mountPoint): IMountPoint {
+		return $this->__call(__FUNCTION__, func_get_args());
 	}
 }

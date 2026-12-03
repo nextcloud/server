@@ -324,16 +324,6 @@ class Node implements INode {
 		return Filesystem::normalizePath($path);
 	}
 
-	/**
-	 * check if the requested path is valid
-	 *
-	 * @param string $path
-	 * @return bool
-	 */
-	public function isValidPath($path) {
-		return Filesystem::isValidPath($path);
-	}
-
 	#[\Override]
 	public function isMounted() {
 		return $this->getFileInfo(false)->isMounted();
@@ -421,7 +411,7 @@ class Node implements INode {
 	public function copy($targetPath) {
 		$targetPath = $this->normalizePath($targetPath);
 		$parent = $this->root->get(dirname($targetPath));
-		if ($parent instanceof Folder && $this->isValidPath($targetPath) && $parent->isCreatable()) {
+		if ($parent instanceof Folder && Filesystem::isValidPath($targetPath) && $parent->isCreatable()) {
 			$nonExisting = $this->createNonExistingNode($targetPath);
 			$this->sendHooks(['preCopy'], [$this, $nonExisting]);
 			$this->sendHooks(['preWrite'], [$nonExisting]);
@@ -451,7 +441,7 @@ class Node implements INode {
 		$parent = $this->root->get(dirname($targetPath));
 		if (
 			($parent instanceof Folder)
-			&& $this->isValidPath($targetPath)
+			&& Filesystem::isValidPath($targetPath)
 			&& (
 				$parent->isCreatable()
 				|| (

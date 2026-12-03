@@ -13,14 +13,6 @@ use OCP\Files\NotFoundException;
 use Override;
 
 class NonExistingFolder extends Folder {
-	/**
-	 * @param string $newPath
-	 * @throws \OCP\Files\NotFoundException
-	 */
-	public function rename($newPath) {
-		throw new NotFoundException();
-	}
-
 	#[\Override]
 	public function delete() {
 		throw new NotFoundException();

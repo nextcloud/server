@@ -8,6 +8,8 @@
 
 namespace Test\Files\Node;
 
+use OC\Files\Mount\Manager;
+use OC\Files\Mount\MountPoint;
 use OC\Files\Node\File;
 use OC\Files\Node\Root;
 use OC\Files\Storage\Storage;
@@ -81,8 +83,8 @@ class IntegrationTest extends \Test\TestCase {
 		$subStorage = new Temporary([]);
 		$this->storages[] = $storage;
 		$this->storages[] = $subStorage;
-		$this->root->mount($storage, '/');
-		$this->root->mount($subStorage, '/substorage/');
+		Server::get(Manager::class)->addMount(new MountPoint($storage, '/'));
+		Server::get(Manager::class)->addMount(new MountPoint($subStorage, '/substorage/'));
 		$manager->removeMount('/' . $user->getUID());
 	}
 

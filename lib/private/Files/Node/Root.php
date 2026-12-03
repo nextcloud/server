@@ -9,8 +9,8 @@
 namespace OC\Files\Node;
 
 use OC\Files\FileInfo;
+use OC\Files\Filesystem;
 use OC\Files\Mount\Manager;
-use OC\Files\Mount\MountPoint;
 use OC\Files\Storage\Storage;
 use OC\Files\Utils\PathHelper;
 use OC\Files\View;
@@ -40,6 +40,7 @@ use OCP\IConfig;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Server;
+use Override;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -89,13 +90,6 @@ class Root extends Folder implements IRootFolder, Emitter {
 	}
 
 	/**
-	 * Get the user for which the filesystem is setup
-	 */
-	public function getUser(): ?IUser {
-		return $this->user;
-	}
-
-	/**
 	 * @param string $scope
 	 * @param string $method
 	 * @param callable $callback
@@ -124,16 +118,6 @@ class Root extends Folder implements IRootFolder, Emitter {
 		$this->emitter->emit($scope, $method, $arguments);
 	}
 
-	/**
-	 * @param Storage $storage
-	 * @param string $mountPoint
-	 * @param array $arguments
-	 */
-	public function mount($storage, $mountPoint, $arguments = []) {
-		$mount = new MountPoint($storage, $mountPoint, $arguments);
-		$this->mountManager->addMount($mount);
-	}
-
 	#[\Override]
 	public function getMount(string $mountPoint): IMountPoint {
 		return $this->mountManager->find($mountPoint);
@@ -147,7 +131,7 @@ class Root extends Folder implements IRootFolder, Emitter {
 	#[\Override]
 	public function get($path) {
 		$path = $this->normalizePath($path);
-		if ($this->isValidPath($path)) {
+		if (Filesystem::isValidPath($path)) {
 			$fullPath = $this->getFullPath($path);
 			$fileInfo = $this->view->getFileInfo($fullPath, false);
 			if ($fileInfo) {
@@ -161,15 +145,6 @@ class Root extends Folder implements IRootFolder, Emitter {
 	}
 
 	//most operations can't be done on the root
-
-	/**
-	 * @param string $targetPath
-	 * @return Node
-	 * @throws \OCP\Files\NotPermittedException
-	 */
-	public function rename($targetPath) {
-		throw new NotPermittedException();
-	}
 
 	#[\Override]
 	public function delete() {
@@ -350,10 +325,6 @@ class Root extends Folder implements IRootFolder, Emitter {
 		return $this->userFolderCache->get($userId);
 	}
 
-	public function getUserMountCache() {
-		return $this->userMountCache;
-	}
-
 	#[\Override]
 	public function getFirstNodeByIdInPath(int $id, string $path): ?INode {
 		// scope the cache by user, so we don't return nodes for different users
@@ -391,19 +362,18 @@ class Root extends Folder implements IRootFolder, Emitter {
 	 */
 	#[\Override]
 	public function getByIdInPath(int $id, string $path): array {
-		$mountCache = $this->getUserMountCache();
 		$setupManager = $this->mountManager->getSetupManager();
 		if ($path !== '' && strpos($path, '/', 1) > 0) {
 			[, $user] = explode('/', $path);
 		} else {
 			$user = null;
 		}
-		$mountInfosContainingFiles = $mountCache->getMountsForFileId($id, $user);
+		$mountInfosContainingFiles = $this->userMountCache->getMountsForFileId($id, $user);
 
 		// if the mount isn't in the cache yet, perform a setup first, then try again
 		if (count($mountInfosContainingFiles) === 0) {
 			$setupManager->setupForPath($path, true);
-			$mountInfosContainingFiles = $mountCache->getMountsForFileId($id, $user);
+			$mountInfosContainingFiles = $this->userMountCache->getMountsForFileId($id, $user);
 		}
 
 		// when a user has access through the same storage through multiple paths
@@ -434,7 +404,7 @@ class Root extends Folder implements IRootFolder, Emitter {
 			// in order to minimize the cost of this, we only use the mount infos from one user.
 			if (!$user) {
 				// if we don't have a user from the path, use the user from the current filesystem setup
-				$user = $this->getUser()?->getUID();
+				$user = $this->user?->getUID();
 			}
 			if (!$user) {
 				// if there also isn't a current filesystem user, just use the user from the first mount info
@@ -524,5 +494,11 @@ class Root extends Folder implements IRootFolder, Emitter {
 		} else {
 			return new File($this, $view, $fullPath, $info, $parent);
 		}
+	}
+
+	#[Override]
+	public function getAppDataDirectoryName(): string {
+		$instanceId = Server::get(IConfig::class)->getSystemValueString('instanceid');
+		return 'appdata_' . $instanceId;
 	}
 }

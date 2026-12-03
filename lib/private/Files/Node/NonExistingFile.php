@@ -11,14 +11,6 @@ namespace OC\Files\Node;
 use OCP\Files\NotFoundException;
 
 class NonExistingFile extends File {
-	/**
-	 * @param string $newPath
-	 * @throws \OCP\Files\NotFoundException
-	 */
-	public function rename($newPath) {
-		throw new NotFoundException();
-	}
-
 	#[\Override]
 	public function delete() {
 		throw new NotFoundException();

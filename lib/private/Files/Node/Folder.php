@@ -9,6 +9,7 @@
 namespace OC\Files\Node;
 
 use OC\Files\Cache\QuerySearchHelper;
+use OC\Files\Filesystem;
 use OC\Files\Search\SearchBinaryOperator;
 use OC\Files\Search\SearchComparison;
 use OC\Files\Search\SearchOrder;
@@ -28,7 +29,6 @@ use OCP\Files\Search\ISearchComparison;
 use OCP\Files\Search\ISearchOperator;
 use OCP\Files\Search\ISearchOrder;
 use OCP\Files\Search\ISearchQuery;
-use OCP\IConfig;
 use OCP\IUserManager;
 use OCP\Server;
 use Override;
@@ -58,7 +58,7 @@ class Folder extends Node implements IFolder {
 	#[\Override]
 	public function getFullPath($path) {
 		$path = $this->normalizePath($path);
-		if (!$this->isValidPath($path)) {
+		if (!Filesystem::isValidPath($path)) {
 			throw new NotPermittedException('Invalid path "' . $path . '"');
 		}
 		return $this->path . $path;
@@ -353,11 +353,6 @@ class Folder extends Node implements IFolder {
 	#[\Override]
 	public function getFirstNodeById(int $id): ?INode {
 		return $this->root->getFirstNodeByIdInPath($id, $this->getPath());
-	}
-
-	public function getAppDataDirectoryName(): string {
-		$instanceId = Server::get(IConfig::class)->getSystemValueString('instanceid');
-		return 'appdata_' . $instanceId;
 	}
 
 	/**

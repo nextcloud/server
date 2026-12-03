@@ -10,6 +10,7 @@ namespace Test\Files\Node;
 
 use OC\Files\FileInfo;
 use OC\Files\Mount\Manager;
+use OC\Files\Mount\MountPoint;
 use OC\Files\Node\Root;
 use OC\Files\Storage\Storage;
 use OC\Files\View;
@@ -25,6 +26,7 @@ use OCP\IAppConfig;
 use OCP\ICacheFactory;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\Server;
 use OCP\User\Exceptions\UserNotFoundException;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
@@ -106,7 +108,7 @@ class RootTest extends \Test\TestCase {
 			->with('/bar/foo')
 			->willReturn($this->getFileInfo(['fileid' => 10, 'path' => 'bar/foo', 'name', 'mimetype' => 'text/plain']));
 
-		$root->mount($storage, '');
+		Server::get(Manager::class)->addMount(new MountPoint($storage, ''));
 		$node = $root->get('/bar/foo');
 		$this->assertEquals(10, $node->getId());
 		$this->assertInstanceOf('\OC\Files\Node\File', $node);
@@ -139,7 +141,7 @@ class RootTest extends \Test\TestCase {
 			->with('/bar/foo')
 			->willReturn(false);
 
-		$root->mount($storage, '');
+		Server::get(Manager::class)->addMount(new MountPoint($storage, ''));
 		$root->get('/bar/foo');
 	}
 
