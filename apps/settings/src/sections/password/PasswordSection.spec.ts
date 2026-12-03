@@ -18,7 +18,17 @@ vi.mock('@nextcloud/dialogs', () => ({ showSuccess }))
 import PasswordSection from './PasswordSection.vue'
 
 /**
- * Open the row and submit the given password in the current step
+ * Mount the section and open the row
+ */
+async function openSection() {
+	const wrapper = mount(PasswordSection, { attachTo: document.body })
+	await wrapper.get('button').trigger('click')
+	await flushPromises()
+	return wrapper
+}
+
+/**
+ * Submit the given password in the current step
  *
  * @param wrapper The mounted section
  * @param value The password to type
@@ -38,9 +48,7 @@ describe('PasswordSection', () => {
 
 	it('stays on the current password step when it is wrong', async () => {
 		post.mockRejectedValueOnce({ response: { status: 403 } })
-		const wrapper = mount(PasswordSection, { attachTo: document.body })
-		await wrapper.get('button').trigger('click')
-		await flushPromises()
+		const wrapper = await openSection()
 
 		await submitStep(wrapper, 'wrong')
 
@@ -55,9 +63,7 @@ describe('PasswordSection', () => {
 		post
 			.mockResolvedValueOnce({ data: {} })
 			.mockResolvedValueOnce({ data: { status: 'success', data: { message: 'Saved' } } })
-		const wrapper = mount(PasswordSection, { attachTo: document.body })
-		await wrapper.get('button').trigger('click')
-		await flushPromises()
+		const wrapper = await openSection()
 
 		await submitStep(wrapper, 'old-secret')
 		expect(post).toHaveBeenLastCalledWith(expect.stringContaining('/login/confirm'), { password: 'old-secret' })
@@ -77,9 +83,7 @@ describe('PasswordSection', () => {
 		post
 			.mockResolvedValueOnce({ data: {} })
 			.mockResolvedValueOnce({ data: { status: 'error', data: { message: 'Password is too short' } } })
-		const wrapper = mount(PasswordSection, { attachTo: document.body })
-		await wrapper.get('button').trigger('click')
-		await flushPromises()
+		const wrapper = await openSection()
 
 		await submitStep(wrapper, 'old-secret')
 		await submitStep(wrapper, 'x')
@@ -92,9 +96,7 @@ describe('PasswordSection', () => {
 
 	it('shows a generic error when the current password check fails for another reason', async () => {
 		post.mockRejectedValueOnce({ response: { status: 500 } })
-		const wrapper = mount(PasswordSection, { attachTo: document.body })
-		await wrapper.get('button').trigger('click')
-		await flushPromises()
+		const wrapper = await openSection()
 
 		await submitStep(wrapper, 'old-secret')
 
@@ -108,9 +110,7 @@ describe('PasswordSection', () => {
 		post
 			.mockResolvedValueOnce({ data: {} })
 			.mockRejectedValueOnce(new Error('Network Error'))
-		const wrapper = mount(PasswordSection, { attachTo: document.body })
-		await wrapper.get('button').trigger('click')
-		await flushPromises()
+		const wrapper = await openSection()
 
 		await submitStep(wrapper, 'old-secret')
 		await submitStep(wrapper, 'new-secret')
@@ -124,9 +124,7 @@ describe('PasswordSection', () => {
 
 	it('starts over at the current password after cancelling', async () => {
 		post.mockResolvedValueOnce({ data: {} })
-		const wrapper = mount(PasswordSection, { attachTo: document.body })
-		await wrapper.get('button').trigger('click')
-		await flushPromises()
+		const wrapper = await openSection()
 		await submitStep(wrapper, 'old-secret')
 		expect(wrapper.text()).toContain('New password')
 
