@@ -893,7 +893,6 @@ OC.L10N.register(
     "Could not register device" : "Seadme registreerimine polnud võimalik",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Sinu võrgust tuli liiga palju päringuid. Proovi hiljem uuesti, või võta ühendust peakasutajaga, kui tegu on veaga.",
     "Error" : "Viga",
-    "Account documentation" : "Kasutajakonto juhendid",
     "Administration documentation" : "Süsteemihalduse juhendid",
     "Documentation" : "Dokumentatsioon",
     "Forum" : "Foorum",
@@ -1101,6 +1100,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "See rakendus on kasutusel, aga vajab uuendamist.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Viga: Kuna ta muudaks selle serveri mittetöökindlaks, siis seda rakendust ei saa sisse lülitada",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Rakendus on kasutusel, aga vajab uuendamist. Suuname sind 5 sekundi pärast uuendamise lehele.",
+    "Account documentation" : "Kasutajakonto juhendid",
     "Time zone" : "Ajavöönd"
 },
 "nplurals=2; plural=(n != 1);");

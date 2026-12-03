@@ -309,6 +309,7 @@ OC.L10N.register(
     "Could not check that your web server serves security headers correctly, unable to query `%s`" : "Es konnte nicht überprüft werden, ob dein Webserver Sicherheitsheader korrekt bereitstellt. Die Abfrage von `%s` ist nicht möglich",
     "Your server is correctly configured to send security headers." : "Der Server ist korrekt für das Senden von Sicherheitsheadern konfiguriert.",
     "Configuration server ID" : "Konfiguration Server-ID",
+    "The ``serverid`` parameter is not configured. By default, Nextcloud uses a fallback based on the server hostname. The fallback is safe for a standalone setup.However, if you are running Nextcloud on multiple servers, you plan to expand your setup in the future, or simply want to suppress this message, you should explicitly set a unique integer ``serverid`` (0–1023) for each server. " : "Der Parameter ``serverid`` ist nicht eingerichtet. Standardmäßig verwendet Nextcloud einen Ersatzwert, der auf dem Hostnamen des Servers basiert. Dieser Ersatzwert ist für eine Einzelserver-Installation sicher. Wenn Nextcloud jedoch auf mehreren Servern läuft, eine spätere Erweiterung geplant ist oder diese Meldung einfach nicht mehr angezeigt werden soll, sollte für jeden Server explizit eine eindeutige Ganzzahl als ``serverid`` (0–1023) festgelegt werden. ",
     "\"%d\" is not a valid server identifier. It must be between 0 and 511." : "\"%d\" ist keine gültige Serverkennung. Sie muss zwischen 0 und 511 liegen.",
     "Server identifier is configured and valid." : "Die Server-ID ist eingerichtet und gültig.",
     "Database version" : "Datenbankversion",
@@ -549,6 +550,8 @@ OC.L10N.register(
     "Revoke all others" : "Alle anderen widerrufen",
     "Revoke all other sessions?" : "Alle anderen Sitzungen widerrufen?",
     "Sync clients and connected services have to sign in again. This cannot be undone." : "Synchronisierungsclients und verbundene Dienste müssen sich erneut anmelden. Dies kann nicht rückgängig gemacht werden.",
+    "Apps and devices" : "Apps und Geräte",
+    "Web, desktop and mobile apps currently logged in to your account." : "Aktuell in deinem Konto angemeldete Web-, Desktop- und Mobil-Apps.",
     "Revoke all other sessions" : "Alle anderen Sitzungen widerrufen",
     "Signs out every device and app except this one." : "Meldet alle Geräte und Apps außer diesem ab.",
     "New app password" : "Neues App-Passwort",
@@ -893,7 +896,6 @@ OC.L10N.register(
     "Could not register device" : "Gerät konnte nicht registriert werden",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Zu viele Anfragen aus diesem Netzwerk. Bitte später erneut versuchen oder an die Administration wenden, wenn dies ein Fehler sein sollte.",
     "Error" : "Fehler",
-    "Account documentation" : "Kontodokumentation",
     "Administration documentation" : "Administrationsdokumentation",
     "Documentation" : "Dokumentation",
     "Forum" : "Forum",
@@ -1101,6 +1103,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "Die App wurde aktiviert, muss jedoch aktualisiert werden.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Fehler: Diese App kann nicht aktiviert werden, da sie den Server instabil macht. ",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Die App wurde aktiviert, muss aber aktualisiert werden. In 5 Sekunden erfolgt eine Weiterleitung zur Aktualisierungsseite.",
+    "Account documentation" : "Kontodokumentation",
     "Time zone" : "Zeitzone"
 },
 "nplurals=2; plural=(n != 1);");

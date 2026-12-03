@@ -312,6 +312,7 @@ OC.L10N.register(
     "_The task pickup speed has been slow in the last day. Many tasks took longer than 4 minutes to be picked up. Consider setting up a worker to process tasks in the background._::_The task pickup speed has been slow in the last %n days. Many tasks took longer than 4 minutes to be picked up. Consider setting up a worker to process tasks in the background._" : ["Zereginak jasotzeko abiadura motela izan da azken egunean. Zeregin askok 4 minutu baino gehiago behar izan dituzte jasoak izateko. Baloratu ezartzea langile bat zereginak atzeko planoan prozesatzeko.","Zereginak jasotzeko abiadura motela izan da azken %n egunetan. Zeregin askok 4 minutu baino gehiago behar izan dituzte jasoak izateko. Baloratu ezartzea langile bat zereginak atzeko planoan prozesatzeko."],
     "_A lot of tasks failed in the last day. Consider checking the nextcloud log for errors and investigating whether the AI provider apps have been set up correctly._::_A lot of tasks failed in the last %n days. Consider checking the nextcloud log for errors and investigating whether the AI provider apps have been set up correctly._" : ["Zeregin askok huts egin dute azken egunean. Baloratu hodei-erregistroan akatsak dauden egiaztatzea eta AI hornitzailearen aplikazioak behar bezala konfiguratu diren ikertzea.","Zeregin askok huts egin dute azken %n egunetan. Baloratu hodei-erregistroan akatsak dauden egiaztatzea eta AI hornitzailearen aplikazioak behar bezala konfiguratu diren ikertzea."],
     "Temporary space available" : "Aldi baterako lekua eskura",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "Instantzia honen aldi baterako direktorioak existitzen ez den edo idatzi ezin den direktorio batera erreferentziatzen du.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "Errore bat gertatu da behin-behineko PHP bidea egiaztatzean - ez dago direktorio batera behar bezala ezarrita. Itzulitako balioa: %s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "PHP \"disk_free_space\" funtzioa desgaituta dago, eta horrek aldi baterako direktorioetan leku nahikoa egiaztatzea eragozten du.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "Errore bat gertatu da aldi baterako PHP bidearen disko-espazioa egiaztatzean edo ez da diskoko leku librerik itzuli. Behin-behineko bidea: %s",
@@ -730,7 +731,6 @@ OC.L10N.register(
     "Could not register device" : "Ezin izan da gailua erregistratu",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Eskaera gehiegi zeuden zure saretik. Saiatu beranduago edo kontaktatu zure administrailearekin hau errorea bada.",
     "Error" : "Errorea",
-    "Account documentation" : "Kontuen dokumentazioa",
     "Administration documentation" : "Administrazioaren dokumentazioa",
     "Documentation" : "Dokumentazioa",
     "Forum" : "Foroa",
@@ -884,6 +884,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "Aplikazioa gaitu da baina eguneratzea behar du.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Errorea: aplikazio hau ezin da gaitu zerbitzaria ezegonkorra izatea eragiten duelako",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Aplikazioa gaitu da baina eguneratu behar da. Eguneratze orrira joango zara 5 segundotan.",
+    "Account documentation" : "Kontuen dokumentazioa",
     "Time zone" : "Ordu-zona"
 },
 "nplurals=2; plural=(n != 1);");

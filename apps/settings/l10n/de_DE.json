@@ -307,6 +307,7 @@
     "Could not check that your web server serves security headers correctly, unable to query `%s`" : "Es konnte nicht überprüft werden, ob Ihr Webserver Sicherheitsheader korrekt bereitstellt. Die Abfrage von `%s` ist nicht möglich",
     "Your server is correctly configured to send security headers." : "Ihr Server ist korrekt für das Senden von Sicherheitsheadern konfiguriert.",
     "Configuration server ID" : "Konfiguration Server-ID",
+    "The ``serverid`` parameter is not configured. By default, Nextcloud uses a fallback based on the server hostname. The fallback is safe for a standalone setup.However, if you are running Nextcloud on multiple servers, you plan to expand your setup in the future, or simply want to suppress this message, you should explicitly set a unique integer ``serverid`` (0–1023) for each server. " : "Der Parameter ``serverid`` ist nicht eingerichtet. Standardmäßig verwendet Nextcloud einen Ersatzwert, der auf dem Hostnamen des Servers basiert. Dieser Ersatzwert ist für eine Einzelserver-Installation sicher. Wenn Nextcloud jedoch auf mehreren Servern läuft, eine spätere Erweiterung geplant ist oder diese Meldung einfach nicht mehr angezeigt werden soll, sollte für jeden Server explizit eine eindeutige Ganzzahl als ``serverid`` (0–1023) festgelegt werden. ",
     "\"%d\" is not a valid server identifier. It must be between 0 and 511." : "\"%d\" ist keine gültige Serverkennung. Sie muss zwischen 0 und 511 liegen.",
     "Server identifier is configured and valid." : "Die Server-ID ist eingerichtet und gültig.",
     "Database version" : "Datenbankversion",
@@ -334,6 +335,7 @@
     "The Task Processing worker does not seem to be running. The last run was at %s." : "Der Aufgabenverarbeitungsprozess scheint nicht zu laufen. Die letzte Ausführung war um %s.",
     "The Task Processing worker does not seem to be running. It seems it has never run so far." : "Der Aufgabenverarbeitungsprozess scheint nicht zu laufen. Er wurde bislang noch nicht ausgeführt.",
     "Temporary space available" : "Temporärer Platz verfügbar",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "Das temporäre Verzeichnis dieser Instanz verweist entweder auf ein nicht vorhandenes oder nicht beschreibbares Verzeichnis.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "Fehler beim Überprüfen des temporären PHP-Pfads - er wurde nicht ordnungsgemäß auf ein Verzeichnis festgelegt. Zurückgegebener Wert: %s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "Die PHP-Funktion \"disk_free_space\" ist deaktiviert, was die Überprüfung auf ausreichend Speicherplatz in den temporären Verzeichnissen verhindert.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "Fehler beim Prüfen des verfügbaren Festplattenspeichers des temporären PHP-Pfads oder kein freien Festplattenspeicherplatz zurückgegeben. Temporärer Pfad: %s",
@@ -547,6 +549,8 @@
     "Revoke all others" : "Alle anderen widerrufen",
     "Revoke all other sessions?" : "Alle anderen Sitzungen widerrufen?",
     "Sync clients and connected services have to sign in again. This cannot be undone." : "Synchronisierungsclients und verbundene Dienste müssen sich erneut anmelden. Dies kann nicht rückgängig gemacht werden.",
+    "Apps and devices" : "Apps und Geräte",
+    "Web, desktop and mobile apps currently logged in to your account." : "Aktuell in Ihrem Konto angemeldete Web-, Desktop- und Mobil-Apps.",
     "Revoke all other sessions" : "Alle anderen Sitzungen widerrufen",
     "Signs out every device and app except this one." : "Meldet alle Geräte und Apps außer diesem ab.",
     "New app password" : "Neues App-Passwort",
@@ -891,7 +895,6 @@
     "Could not register device" : "Gerät konnte nicht registriert werden",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Zu viele Anfragen aus Ihrem Netzwerk. Versuchen Sie es später erneut oder wenden Sie sich an Ihre Administration, wenn dies ein Fehler sein sollte.",
     "Error" : "Fehler",
-    "Account documentation" : "Kontodokumentation",
     "Administration documentation" : "Administrationsdokumentation",
     "Documentation" : "Dokumentation",
     "Forum" : "Forum",
@@ -1099,6 +1102,7 @@
     "The app has been enabled but needs to be updated." : "Die App wurde aktiviert, muss jedoch aktualisiert werden.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Fehler: Diese App kann nicht aktiviert werden, da sie den Server instabil macht. ",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Die App wurde aktiviert, muss aber aktualisiert werden. Sie werden in 5 Sekunden zur Aktualisierungsseite weitergeleitet.",
+    "Account documentation" : "Kontodokumentation",
     "Time zone" : "Zeitzone"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

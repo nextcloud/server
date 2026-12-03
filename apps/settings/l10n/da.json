@@ -307,6 +307,7 @@
     "Could not check that your web server serves security headers correctly, unable to query `%s`" : "Det kunne ikke kontrolleres, at din webserver leverer sikkerhedsheadere korrekt. `%s` kunne ikke forespørges",
     "Your server is correctly configured to send security headers." : "Din server er korrekt konfigureret til at sende sikkerhedsheadere.",
     "Configuration server ID" : "Server-ID i konfigurationen",
+    "The ``serverid`` parameter is not configured. By default, Nextcloud uses a fallback based on the server hostname. The fallback is safe for a standalone setup.However, if you are running Nextcloud on multiple servers, you plan to expand your setup in the future, or simply want to suppress this message, you should explicitly set a unique integer ``serverid`` (0–1023) for each server. " : "Parameteren ``serverid`` er ikke konfigureret. Som standard bruger Nextcloud en reserveværdi, der er baseret på serverens værtsnavn. Reserveværdien er sikker i en opsætning med én server. Men hvis du kører Nextcloud på flere servere, planlægger at udvide din opsætning senere eller blot vil fjerne denne besked, bør du udtrykkeligt angive et entydigt heltal som ``serverid`` (0–1023) for hver server. ",
     "\"%d\" is not a valid server identifier. It must be between 0 and 511." : "\"%d\" er ikke et gyldigt server-id. Det skal være mellem 0 og 511.",
     "Server identifier is configured and valid." : "Server-id er konfigureret og gyldigt.",
     "Database version" : "Databaseversion",
@@ -334,6 +335,7 @@
     "The Task Processing worker does not seem to be running. The last run was at %s." : "Baggrundsprocessen til opgavebehandling ser ikke ud til at køre. Den kørte sidst %s.",
     "The Task Processing worker does not seem to be running. It seems it has never run so far." : "Baggrundsprocessen til opgavebehandling ser ikke ud til at køre. Den ser ud til aldrig at have kørt.",
     "Temporary space available" : "Tilgængelig midlertidig plads",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "Den midlertidige mappe i denne instans peger på en enten ikke-eksisterende eller ikke-skrivbar mappe.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "Fejl under kontrol af den midlertidige PHP sti - den er ikke korrekt sat til en mappe. Returneret værdi: %s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "PHP funktionen \"disk_free_space\" er deaktiveret, hvilket forhindrer kontrollen af tilstrækkelig plads i de midlertidige mapper.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "Fejl under kontrol af den tilgængelige diskplads på midlertidig PHP sti eller ingen ledig diskplads returneret. Midlertidig sti: %s",
@@ -547,6 +549,8 @@
     "Revoke all others" : "Tilbagekald alle andre",
     "Revoke all other sessions?" : "Tilbagekald alle andre sessioner?",
     "Sync clients and connected services have to sign in again. This cannot be undone." : "Synkroniseringsklienter og forbundne tjenester skal logge ind igen. Det kan ikke fortrydes.",
+    "Apps and devices" : "Apps og enheder",
+    "Web, desktop and mobile apps currently logged in to your account." : "Web-, skrivebords- og mobil-apps, der lige nu er logget ind på din konto.",
     "Revoke all other sessions" : "Tilbagekald alle andre sessioner",
     "Signs out every device and app except this one." : "Logger alle enheder og apps af, undtagen denne.",
     "New app password" : "Ny app-adgangskode",
@@ -891,7 +895,6 @@
     "Could not register device" : "Enheden kunne ikke registreres",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Der har været for mange forespørgsler fra dit netværk. Prøv igen senere, eller kontakt din administrator, hvis det er en fejl.",
     "Error" : "Fejl",
-    "Account documentation" : "Kontodokumentation",
     "Administration documentation" : "Administratordokumentation",
     "Documentation" : "Dokumentation",
     "Forum" : "Forum",
@@ -1099,6 +1102,7 @@
     "The app has been enabled but needs to be updated." : "Appen er blevet aktiveret, men skal opdateres.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Fejl: Denne app kan ikke aktiveres, fordi den gør serveren ustabil",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Appen er blevet aktiveret, men skal opdateres. Du vil blive omdirigeret til opdateringssiden om 5 sekunder.",
+    "Account documentation" : "Kontodokumentation",
     "Time zone" : "Tidszone"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

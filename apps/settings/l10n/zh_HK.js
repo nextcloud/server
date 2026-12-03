@@ -336,6 +336,7 @@ OC.L10N.register(
     "The Task Processing worker does not seem to be running. The last run was at %s." : "任務處理 worker 似乎並未執行。上次執行為 %s。",
     "The Task Processing worker does not seem to be running. It seems it has never run so far." : "任務處理 worker 似乎並未執行。似乎從未執行過。",
     "Temporary space available" : "可用臨時空間",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "此實例的臨時目錄指向一個不存在或不可寫的目錄。",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "檢查臨時 PHP 路徑時發生錯誤 - 未正確設定為目錄。回傳值：%s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "PHP 函式「disk_free_space」已停用，這會導致無法檢查臨時目錄中的剩餘空間。",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "檢查臨時 PHP 路徑的可用磁碟空間時發生錯誤或未回傳可用磁碟空間。臨時路徑：%s",
@@ -893,7 +894,6 @@ OC.L10N.register(
     "Could not register device" : "無法註冊裝置",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "有太多請求來自你的網路，請稍後再試，若你認為這不該發生，請回報系統管理員這項錯誤。",
     "Error" : "錯誤",
-    "Account documentation" : "帳戶使用手冊",
     "Administration documentation" : "管理使用手冊",
     "Documentation" : "使用手冊",
     "Forum" : "論壇",
@@ -1101,6 +1101,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "應用程式已啟用，但需要更新。",
     "Error: This app cannot be enabled because it makes the server unstable" : "錯誤：此應用程序無法啟用，因為它造成伺服器不穩定",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "應用程式已啟用但是需要更新。您將會在5秒內被重新導向至更新頁面。",
+    "Account documentation" : "帳戶使用手冊",
     "Time zone" : "時區"
 },
 "nplurals=1; plural=0;");
