@@ -20,10 +20,8 @@ jobs:
       fail-fast: false
       matrix:
         php-versions: ["8.3", "8.5"]
-        # The three supported topologies for the key-value store cache
-        topology: ["single", "cluster", "sentinel"]
 
-    name: KV store ${{ matrix.topology }} (PHP ${{ matrix.php-versions }})
+    name: KV store (PHP ${{ matrix.php-versions }})
 
     steps:
       - name: Checkout server
@@ -46,14 +44,13 @@ jobs:
           fail-fast: true
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # The three supported topologies for the key-value store cache run side by side on distinct ports
       - name: Start Valkey (single server)
-        if: matrix.topology == 'single'
         run: |
           docker run -d --name kv-single -p 6379:6379 "${VALKEY_IMAGE}"
           timeout 60 sh -c 'until docker exec kv-single valkey-cli ping | grep -q PONG; do sleep 1; done'
 
       - name: Start Valkey (cluster)
-        if: matrix.topology == 'cluster'
         run: |
           for port in 7000 7001 7002 7003 7004 7005; do
             docker run -d --name "kv-cluster-$port" --network host "${VALKEY_IMAGE}" \
@@ -71,13 +68,12 @@ jobs:
             --cluster-replicas 1 --cluster-yes
 
       - name: Start Valkey (sentinel)
-        if: matrix.topology == 'sentinel'
         run: |
           docker run -d --name kv-master --network host "${VALKEY_IMAGE}" \
-            valkey-server --port 6379
+            valkey-server --port 6381
           docker run -d --name kv-replica --network host "${VALKEY_IMAGE}" \
-            valkey-server --port 6380 --replicaof 127.0.0.1 6379
-          printf 'port 26379\nsentinel monitor mymaster 127.0.0.1 6379 1\nsentinel down-after-milliseconds mymaster 5000\nsentinel failover-timeout mymaster 10000\n' > sentinel.conf
+            valkey-server --port 6382 --replicaof 127.0.0.1 6381
+          printf 'port 26379\nsentinel monitor mymaster 127.0.0.1 6381 1\nsentinel down-after-milliseconds mymaster 5000\nsentinel failover-timeout mymaster 10000\n' > sentinel.conf
           docker run -d --name kv-sentinel --network host -v "$PWD/sentinel.conf:/etc/valkey/sentinel.conf" \
             "${VALKEY_IMAGE}" valkey-sentinel /etc/valkey/sentinel.conf
           timeout 60 sh -c 'until docker exec kv-sentinel valkey-cli -p 26379 ping | grep -q PONG; do sleep 1; done'
@@ -85,19 +81,25 @@ jobs:
       - name: Set up dependencies
         run: composer i
 
-      - name: Set up Nextcloud
-        run: |
-          mkdir data
-          cp tests/kvstore-${{ matrix.topology }}.config.php config/
-          cp tests/preseed-config.php config/config.php
-          ./occ maintenance:install --verbose --database=sqlite --database-name=nextcloud --database-user=root --database-pass=rootpassword --admin-user admin --admin-pass admin
-          NC_debug=true ./occ testing:prepare-ci
-          php -f tests/enable_all.php
-
       - name: PHPUnit key-value store tests
-        run: composer run test -- --group KeyValueCache --log-junit junit.xml
-
-      - name: Print logs
-        if: always()
         run: |
-          cat data/nextcloud.log
+          status=0
+          for topology in single cluster sentinel; do
+            echo "::group::Set up Nextcloud for $topology"
+            rm -rf data config/config.php config/kvstore-*.config.php
+            mkdir data
+            cp "tests/kvstore-$topology.config.php" config/
+            cp tests/preseed-config.php config/config.php
+            ./occ maintenance:install --verbose --database=sqlite --database-name=nextcloud --database-user=root --database-pass=rootpassword --admin-user admin --admin-pass admin
+            NC_debug=true ./occ testing:prepare-ci
+            php -f tests/enable_all.php
+            echo '::endgroup::'
+            if ! composer run test -- --group KeyValueCache --log-junit "junit-$topology.xml"; then
+              status=1
+              echo "::error::Key-value store tests failed for the $topology topology"
+              echo "::group::Nextcloud log of $topology"
+              cat data/nextcloud.log
+              echo '::endgroup::'
+            fi
+          done
+          exit $status
