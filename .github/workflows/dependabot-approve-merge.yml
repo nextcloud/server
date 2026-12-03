@@ -35,7 +35,7 @@ jobs:
       IGNORE_PATTERN: ''
     permissions:
       # for auto-approve step to work
-      pull-requests: write
+      # pull-requests: write
       # for alexwilson/enable-github-automerge-action to approve PRs
       contents: write
 
@@ -98,4 +98,4 @@ jobs:
           )
           }}
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN }}
