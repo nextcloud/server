@@ -21,7 +21,6 @@ use OCP\App\Events\AppsLoadedEvent;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Events\BeforeFileSystemSetupEvent;
-use OCP\Files\ISetupManager;
 use OCP\Group\Events\GroupDeletedEvent;
 use OCP\Group\Events\UserRemovedEvent;
 use OCP\IAppConfig;
@@ -911,7 +910,6 @@ class OC {
 		}
 		$eventLogger->end('setup_backends');
 
-		self::registerCleanupHooks($systemConfig);
 		self::registerShareHooks($systemConfig);
 		self::registerEncryptionWrapperAndHooks();
 		self::registerAccountHooks();
@@ -1021,28 +1019,6 @@ class OC {
 				$logger->log($logLevel, $message, ['app' => 'core']);
 			}
 		});
-	}
-
-	/**
-	 * register hooks for the cleanup of cache and bruteforce protection
-	 */
-	public static function registerCleanupHooks(\OC\SystemConfig $systemConfig): void {
-		//don't try to do this before we are properly setup
-		if ($systemConfig->getValue('installed', false) && !\OCP\Util::needUpgrade()) {
-			// NOTE: This will be replaced to use OCP
-			$userSession = Server::get(\OC\User\Session::class);
-			$userSession->listen('\OC\User', 'postLogin', function () use ($userSession) {
-				if (!defined('PHPUNIT_RUN') && $userSession->isLoggedIn() && ($user = $userSession->getUser()) !== null) {
-					// reset brute force delay for this IP address and username
-					$uid = $user->getUID();
-					$request = Server::get(IRequest::class);
-					$throttler = Server::get(IThrottler::class);
-					$throttler->resetDelay($request->getRemoteAddress(), 'login', ['user' => $uid]);
-
-					Server::get(ISetupManager::class)->setupForUser($user);
-				}
-			});
-		}
 	}
 
 	private static function registerEncryptionWrapperAndHooks(): void {

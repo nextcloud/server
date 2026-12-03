@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * SPDX-FileCopyrightText: 2016-2025 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
@@ -8,6 +10,7 @@
 
 namespace OCP;
 
+use OCP\AppFramework\Attribute\Consumable;
 use OCP\User\Exceptions\UserNotFoundException;
 
 /**
@@ -18,6 +21,7 @@ use OCP\User\Exceptions\UserNotFoundException;
  *
  * @since 6.0.0
  */
+#[Consumable(since: '6.0.0')]
 interface IUserSession {
 	/**
 	 * Attempts to authenticate the given user and start a session.
@@ -27,34 +31,33 @@ interface IUserSession {
 	 * @return bool True on successful login, false otherwise.
 	 * @since 6.0.0
 	 */
-	public function login($uid, $password);
+	public function login(string $uid, string $password): bool;
 
 	/**
 	 * Logs out the current user and terminates their session.
 	 *
 	 * Clears authentication tokens and user-related session data.
 	 *
-	 * @return void
 	 * @since 6.0.0
 	 */
-	public function logout();
+	public function logout(): void;
 
 	/**
 	 * Sets the current active user for this session.
 	 *
 	 * Pass null to clear the active user and log out any existing session.
 	 *
-	 * @param \OCP\IUser|null $user The user to set as active, or null to unset.
+	 * @param ?IUser $user The user to set as active, or null to unset.
 	 * @since 8.0.0
 	 */
-	public function setUser($user);
+	public function setUser(?IUser $user): void;
 
 	/**
 	 * Temporarily sets the active user for this session without persisting it in the session storage.
 	 *
 	 * Useful for request-scoped user overrides that do not affect the actual session state.
 	 *
-	 * @param \OCP\IUser|null $user The user to set as active, or null to clear.
+	 * @param ?IUser $user The user to set as active, or null to clear.
 	 * @since 29.0.0
 	 */
 	public function setVolatileActiveUser(?IUser $user): void;
@@ -62,10 +65,10 @@ interface IUserSession {
 	/**
 	 * Returns the currently authenticated user for this session, or null if the session has no active user.
 	 *
-	 * @return \OCP\IUser|null The active user, or null if the session is anonymous, expired, or in incognito mode.
+	 * @return ?IUser The active user, or null if the session is anonymous, expired, or in incognito mode.
 	 * @since 8.0.0
 	 */
-	public function getUser();
+	public function getUser(): ?IUser;
 
 	/**
 	 * Checks whether a user is currently logged in for this session.
@@ -73,12 +76,12 @@ interface IUserSession {
 	 * @return bool True if a user is authenticated and enabled, false otherwise.
 	 * @since 8.0.0
 	 */
-	public function isLoggedIn();
+	public function isLoggedIn(): bool;
 
 	/**
 	 * Returns the user ID of the impersonator if another user is being impersonated.
 	 *
-	 * @return string|null The impersonating user's ID, or null if not impersonating.
+	 * @return ?string The impersonating user's ID, or null if not impersonating.
 	 * @since 18.0.0
 	 */
 	public function getImpersonatingUserID(): ?string;

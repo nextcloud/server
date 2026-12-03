@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * SPDX-FileCopyrightText: 2016-2024 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
@@ -837,6 +839,7 @@ class SessionTest extends TestCase {
 			});
 		$user = $this->createMock(IUser::class);
 		$user->method('isEnabled')->willReturn(true);
+		$user->method('getUID')->willReturn('johnny');
 		$this->manager->method('get')
 			->with('johnny')
 			->willReturn($user);
@@ -890,6 +893,7 @@ class SessionTest extends TestCase {
 			});
 		$user = $this->createMock(IUser::class);
 		$user->method('isEnabled')->willReturn(true);
+		$user->method('getUID')->willReturn('alice');
 		$this->manager->method('get')
 			->with('alice')
 			->willReturn($user);
@@ -917,6 +921,7 @@ class SessionTest extends TestCase {
 			->willReturn('secret');
 		$user = $this->createMock(IUser::class);
 		$user->method('isEnabled')->willReturn(true);
+		$user->method('getUID')->willReturn('alice');
 		$this->manager->method('get')
 			->with('alice')
 			->willReturn($user);
@@ -1025,7 +1030,7 @@ class SessionTest extends TestCase {
 			});
 		$userSession->expects($this->once())
 			->method('setLoginName')
-			->willReturn('foobar');
+			->with('foobar');
 
 		$granted = $userSession->loginWithCookie('foo', $token, $oldSessionId);
 
