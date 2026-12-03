@@ -19,6 +19,7 @@
 
 	<commands>
 		<command>OCA\Testing\Command\ResetTokenLastCheck</command>
+		<command>OCA\Testing\Command\SetUnencryptedSize</command>
 	</commands>
 
 	<category>monitoring</category>
@@ -26,8 +27,4 @@
 	<dependencies>
 		<nextcloud min-version="33" max-version="33"/>
 	</dependencies>
-
-	<commands>
-		<command>OCA\Testing\Command\SetUnencryptedSize</command>
-	</commands>
 </info>
