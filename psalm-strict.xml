@@ -87,6 +87,9 @@
 		<file name="lib/public/Files/IRootFolder.php"/>
 		<file name="lib/public/Files/IUserFolder.php"/>
 		<file name="lib/public/Files/Node.php"/>
+		<directory name="lib/public/Files/Safe"/>
+		<directory name="lib/private/Files/Safe"/>
+		<directory name="tests/lib/Files/Safe"/>
 		<ignoreFiles>
 			<!-- Circles internals are used -->
 			<file name="core/Sharing/Recipient/TeamShareRecipientType.php"/>

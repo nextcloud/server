@@ -80,6 +80,9 @@ return (require __DIR__ . '/rector-shared.php')
 		$nextcloudDir . '/lib/public/Files/IRootFolder.php',
 		$nextcloudDir . '/lib/public/Files/IUserFolder.php',
 		$nextcloudDir . '/lib/public/Files/Node.php',
+		$nextcloudDir . '/lib/public/Files/Safe',
+		$nextcloudDir . '/lib/private/Files/Safe',
+		$nextcloudDir . '/tests/lib/Files/Safe',
 	])
 	->withAutoloadPaths([
 		// ensure rector properly autoload the public interfaces
