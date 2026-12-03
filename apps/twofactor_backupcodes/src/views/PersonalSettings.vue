@@ -57,10 +57,11 @@ async function generateBackupCodes() {
 				<NcIconSvgWrapper v-else :path="mdiRefresh" />
 			</template>
 		</NcFormBoxButton>
-
-		<BackupCodesDialog
-			v-if="store.codes.length > 0"
-			:codes="store.codes"
-			@close="store.codes = []" />
 	</NcFormBox>
+
+	<!-- Outside the form box, whose context would give the dialog buttons the row radius -->
+	<BackupCodesDialog
+		v-if="store.codes.length > 0"
+		:codes="store.codes"
+		@close="store.codes = []" />
 </template>
