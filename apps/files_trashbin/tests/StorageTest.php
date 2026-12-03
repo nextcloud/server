@@ -21,6 +21,7 @@ use OCA\Files_Trashbin\Events\MoveToTrashEvent;
 use OCA\Files_Trashbin\Storage;
 use OCA\Files_Trashbin\Trash\ITrashManager;
 use OCA\Files_Trashbin\Trashbin;
+use OCP\App\IAppManager;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Constants;
@@ -30,6 +31,7 @@ use OCP\Files\IRootFolder;
 use OCP\Files\IUserFolder;
 use OCP\Files\Node;
 use OCP\Files\Storage\IStorage;
+use OCP\IRequest;
 use OCP\IUserManager;
 use OCP\Lock\ILockingProvider;
 use OCP\Server;
@@ -85,7 +87,6 @@ class StorageTest extends \Test\TestCase {
 		// this will setup the FS
 		$this->loginAsUser($this->user);
 
-		Storage::setupStorage();
 		$this->refreshTrashbin();
 		$this->rootFolder = Server::get(IRootFolder::class);
 
@@ -692,7 +693,9 @@ class StorageTest extends \Test\TestCase {
 					$userManager,
 					$logger,
 					$eventDispatcher,
-					$rootFolder
+					$rootFolder,
+					$this->createMock(IRequest::class),
+					$this->createMock(IAppManager::class),
 				]
 			)
 			->onlyMethods(['createMoveToTrashEvent'])
