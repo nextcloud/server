@@ -19,7 +19,9 @@ use OCP\AppFramework\Attribute\Consumable;
 #[Consumable(since: '36.0.0')]
 class TeamFolderPoolQuotaException extends \RuntimeException {
 	/** @since 36.0.0 */
-	public function __construct(public readonly TeamFolderStoragePool $pool) {
+	public function __construct(
+		public readonly TeamFolderStoragePool $pool,
+	) {
 		parent::__construct('The team folder quota exceeds the storage pool limit', 409);
 	}
 }
