@@ -14,6 +14,8 @@ use OCA\Files\Service\LivePhotosService;
 use OCP\Files\Cache\CacheEntriesRemovedEvent;
 use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\Cache\ICacheEvent;
+use OCP\Files\Events\Node\BeforeNodeDeletedEvent;
+use OCP\Files\Events\Node\BeforeNodeRenamedEvent;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
@@ -59,6 +61,28 @@ final class SyncLivePhotosListenerTest extends TestCase {
 		$peer->method('getData')->willReturn($cacheEntry);
 		$peer->method('getInternalPath')->willReturn($internalPath);
 		return $peer;
+	}
+
+	public static function dataEventsOutsideTheUserFolder(): array {
+		return [
+			'restore from the trash bin' => [true],
+			'permanent deletion from the trash bin' => [false],
+		];
+	}
+
+	#[DataProvider('dataEventsOutsideTheUserFolder')]
+	public function testIgnoresNodesOutsideTheUserFolder(bool $rename): void {
+		$this->userFolder->method('getRelativePath')->willReturnCallback(
+			fn (string $path) => str_starts_with($path, '/user/files/') ? substr($path, strlen('/user/files')) : null,
+		);
+		$source = $this->createMock(File::class);
+		$source->method('getPath')->willReturn('/user/files_trashbin/files/IMG.jpg.d1000');
+		$target = $this->createMock(File::class);
+		$target->method('getPath')->willReturn('/user/files/IMG.jpg');
+
+		$this->livePhotosService->expects($this->never())->method('getLivePhotoPeerId');
+
+		$this->listener->handle($rename ? new BeforeNodeRenamedEvent($source, $target) : new BeforeNodeDeletedEvent($source));
 	}
 
 	public function testCacheEntriesRemovedDeletesPeersAfterMissingOne(): void {

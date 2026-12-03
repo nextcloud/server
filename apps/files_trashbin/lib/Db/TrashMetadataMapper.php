@@ -44,10 +44,6 @@ class TrashMetadataMapper extends Repository {
 		}
 	}
 
-	public function deleteByName(string $user, string $name, int $timestamp): void {
-		$this->deleteBy(['user' => $user, 'name' => $name, 'timestamp' => (string)$timestamp]);
-	}
-
 	/**
 	 * @return int number of deleted rows
 	 */

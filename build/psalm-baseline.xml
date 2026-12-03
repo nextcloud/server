@@ -2814,9 +2814,6 @@
     <ArgumentTypeCoercion>
       <code><![CDATA[$peerFile]]></code>
     </ArgumentTypeCoercion>
-    <PossiblyNullArgument>
-      <code><![CDATA[$node]]></code>
-    </PossiblyNullArgument>
     <PossiblyNullReference>
       <code><![CDATA[getFirstNodeById]]></code>
     </PossiblyNullReference>
@@ -3895,11 +3892,6 @@
     <DeprecatedInterface>
       <code><![CDATA[private]]></code>
     </DeprecatedInterface>
-    <DeprecatedMethod>
-      <code><![CDATA[Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_moveToTrash', ['filePath' => Filesystem::normalizePath($file_path),
-				'trashPath' => Filesystem::normalizePath(self::getTrashFilename($filename, $timestamp))])]]></code>
-      <code><![CDATA[Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_restore', ['filePath' => $userFolder->getRelativePath($targetNode->getPath()), 'trashPath' => '/' . $file])]]></code>
-    </DeprecatedMethod>
     <PossiblyFalseArgument>
       <code><![CDATA[$location]]></code>
       <code><![CDATA[$location]]></code>

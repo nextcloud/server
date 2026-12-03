@@ -8,7 +8,6 @@
 
 namespace OCA\Files_Trashbin;
 
-use OC\Files\Filesystem;
 use OC\Files\Node\NonExistingFile;
 use OC\Files\Node\NonExistingFolder;
 use OC\Files\View;
@@ -18,6 +17,7 @@ use OCA\Files_Trashbin\Db\TrashMetadata;
 use OCA\Files_Trashbin\Db\TrashMetadataMapper;
 use OCA\Files_Trashbin\Events\BeforeNodeRestoredEvent;
 use OCA\Files_Trashbin\Events\NodeDeletedEvent;
+use OCA\Files_Trashbin\Events\NodeMovedToTrashEvent;
 use OCA\Files_Trashbin\Events\NodeRestoredEvent;
 use OCA\Files_Trashbin\Trash\TrashListing;
 use OCA\Files_Versions\Storage;
@@ -32,6 +32,8 @@ use OCP\EventDispatcher\IEventListener;
 use OCP\Exceptions\AbortedEventException;
 use OCP\Files\Cache\IPropagator;
 use OCP\Files\Events\Node\BeforeNodeDeletedEvent;
+use OCP\Files\Events\Node\BeforeNodeRenamedEvent;
+use OCP\Files\Events\Node\NodeRenamedEvent;
 use OCP\Files\FileInfo;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
@@ -192,133 +194,111 @@ class Trashbin implements IEventListener {
 		$sourceStorage = $sourceNode->getStorage();
 		$sourceInternalPath = $sourceNode->getInternalPath();
 
-		if ($trashStorage->file_exists($trashInternalPath)) {
-			$trashStorage->unlink($trashInternalPath);
-		}
-
-		$configuredTrashbinSize = $this->getConfiguredTrashbinSize($owner);
-		if ($configuredTrashbinSize >= 0 && $sourceNode->getSize() >= $configuredTrashbinSize) {
-			$trashStorage->releaseLock($trashInternalPath, ILockingProvider::LOCK_EXCLUSIVE, $this->lockingProvider);
-			return false;
-		}
-
-		// there is still a possibility that the file has been deleted by a remote user
-		$deletedBy = $this->overwriteDeletedBy($user);
-
-		$inserted = false;
 		try {
-			$this->metadataMapper->insert(TrashMetadata::create($owner, $filename, $timestamp, $location, $deletedBy, $sourceNode->getId()));
-			$inserted = true;
-		} catch (\Throwable $e) {
-			$this->logger->error(
-				'trash bin database insert failed',
-				[
-					'app' => 'files_trashbin',
-					'exception' => $e,
-					'user' => $owner,
-					'filename' => $filename,
-					'timestamp' => $timestamp,
-				]
-			);
-		}
-		if (!$inserted) {
-			$this->logger->error(
-				'trash bin database couldn\'t be updated, skipping trash move',
-				[
-					'app' => 'files_trashbin',
-					'user' => $owner,
-					'filename' => $filename,
-					'timestamp' => $timestamp,
-				]
-			);
-			$trashStorage->releaseLock($trashInternalPath, ILockingProvider::LOCK_EXCLUSIVE, $this->lockingProvider);
-			return false;
-		}
-
-		$moveSuccessful = true;
-		try {
-			$inCache = $sourceStorage->getCache()->inCache($sourceInternalPath);
-			$trashStorage->moveFromStorage($sourceStorage, $sourceInternalPath, $trashInternalPath);
-			if ($inCache) {
-				$trashStorage->getUpdater()->renameFromStorage($sourceStorage, $sourceInternalPath, $trashInternalPath);
-			} else {
-				$sizeDifference = $sourceNode->getSize();
-				if ($sizeDifference < 0) {
-					$sizeDifference = null;
-				} else {
-					$sizeDifference = (int)$sizeDifference;
-				}
-				$trashStorage->getUpdater()->update($trashInternalPath, null, $sizeDifference);
-			}
-		} catch (\Exception $e) {
-			$moveSuccessful = false;
 			if ($trashStorage->file_exists($trashInternalPath)) {
 				$trashStorage->unlink($trashInternalPath);
 			}
-			$this->logger->error('Couldn\'t move ' . $file_path . ' to the trash bin', ['app' => 'files_trashbin']);
-		}
 
-		if ($sourceStorage->file_exists($sourceInternalPath)) { // failed to delete the original file, abort
-			if ($sourceStorage->is_dir($sourceInternalPath)) {
-				$sourceStorage->rmdir($sourceInternalPath);
-			} else {
-				$sourceStorage->unlink($sourceInternalPath);
+			$configuredTrashbinSize = $this->getConfiguredTrashbinSize($owner);
+			if ($configuredTrashbinSize >= 0 && $sourceNode->getSize() >= $configuredTrashbinSize) {
+				return false;
 			}
 
-			if ($sourceStorage->file_exists($sourceInternalPath)) {
-				// undo the cache move
-				$sourceStorage->getUpdater()->renameFromStorage($trashStorage, $trashInternalPath, $sourceInternalPath);
-			} else {
-				$trashStorage->getUpdater()->remove($trashInternalPath);
-			}
-			$moveSuccessful = false;
-		}
+			// there is still a possibility that the file has been deleted by a remote user
+			$deletedBy = $this->overwriteDeletedBy($user);
+			$logContext = ['app' => 'files_trashbin', 'user' => $owner, 'filename' => $filename, 'timestamp' => $timestamp];
 
-		if (!$moveSuccessful) {
-			$this->logger->error(
-				'trash move failed, removing trash metadata and payload',
-				[
-					'app' => 'files_trashbin',
-					'user' => $owner,
-					'filename' => $filename,
-					'timestamp' => $timestamp,
-				]
-			);
-			// The metadata row belongs to the owner, even when another user initiated
-			// the deletion.
-			$this->metadataMapper->deleteByName($owner, $filename, $timestamp);
-			if ($trashStorage->file_exists($trashInternalPath)) {
-				if ($trashStorage->is_dir($trashInternalPath)) {
-					$trashStorage->rmdir($trashInternalPath);
+			try {
+				$metadata = $this->metadataMapper->insert(TrashMetadata::create($owner, $filename, $timestamp, $location, $deletedBy, $sourceNode->getId()));
+			} catch (\Throwable $e) {
+				$this->logger->error('trash bin database couldn\'t be updated, skipping trash move', $logContext + ['exception' => $e]);
+				return false;
+			}
+
+			$moveSuccessful = true;
+			try {
+				$inCache = $sourceStorage->getCache()->inCache($sourceInternalPath);
+				$trashStorage->moveFromStorage($sourceStorage, $sourceInternalPath, $trashInternalPath);
+				if ($inCache) {
+					$trashStorage->getUpdater()->renameFromStorage($sourceStorage, $sourceInternalPath, $trashInternalPath);
 				} else {
-					$trashStorage->unlink($trashInternalPath);
+					$size = $sourceNode->getSize();
+					$trashStorage->getUpdater()->update($trashInternalPath, null, $size < 0 ? null : (int)$size);
 				}
+			} catch (\Exception $e) {
+				$moveSuccessful = false;
+				$this->logger->error('Couldn\'t move ' . $file_path . ' to the trash bin', $logContext + ['exception' => $e]);
 			}
-			$trashStorage->getUpdater()->remove($trashInternalPath);
-		}
 
-		if ($moveSuccessful) {
-			Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_moveToTrash', ['filePath' => Filesystem::normalizePath($file_path),
-				'trashPath' => Filesystem::normalizePath(self::getTrashFilename($filename, $timestamp))]);
+			if ($sourceStorage->file_exists($sourceInternalPath)) { // failed to delete the original file, abort
+				if ($sourceStorage->is_dir($sourceInternalPath)) {
+					$sourceStorage->rmdir($sourceInternalPath);
+				} else {
+					$sourceStorage->unlink($sourceInternalPath);
+				}
 
-			$this->retainVersions($user, $filename, $owner, $ownerPath, $timestamp);
-
-			// if owner !== user we need to also add a copy to the users trash
-			if ($user !== $owner) {
-				$this->copyFilesToUser($ownerTrash->get(self::getTrashFilename($filename, $timestamp)), $file_path, $user, $timestamp);
+				if ($sourceStorage->file_exists($sourceInternalPath)) {
+					// undo the cache move
+					$sourceStorage->getUpdater()->renameFromStorage($trashStorage, $trashInternalPath, $sourceInternalPath);
+				} else {
+					$trashStorage->getUpdater()->remove($trashInternalPath);
+				}
+				$moveSuccessful = false;
 			}
-		}
 
-		$trashStorage->releaseLock($trashInternalPath, ILockingProvider::LOCK_EXCLUSIVE, $this->lockingProvider);
+			if (!$moveSuccessful) {
+				$this->logger->error('trash move failed, removing trash metadata and payload', $logContext);
+				$this->metadataMapper->delete($metadata);
+				if ($trashStorage->file_exists($trashInternalPath)) {
+					if ($trashStorage->is_dir($trashInternalPath)) {
+						$trashStorage->rmdir($trashInternalPath);
+					} else {
+						$trashStorage->unlink($trashInternalPath);
+					}
+				}
+				$trashStorage->getUpdater()->remove($trashInternalPath);
+				return false;
+			}
+
+			// The node is in the trash bin at this point, so failures below must not fail the deletion
+			try {
+				$trashNode = $ownerTrash->get(self::getTrashFilename($filename, $timestamp));
+
+				// Moving across storages can give the trashed node a new file id
+				if ($trashNode->getId() !== $metadata->fileId) {
+					$metadata->fileId = $trashNode->getId();
+					$this->metadataMapper->update($metadata);
+				}
+
+				try {
+					$this->eventDispatcher->dispatchTyped(new NodeMovedToTrashEvent(
+						$this->getNonExistingNode($sourceNode, $sourceNode->getPath()),
+						$trashNode,
+					));
+				} catch (\Throwable $e) {
+					$this->logger->error('A listener failed while moving ' . $file_path . ' to the trash bin', $logContext + ['exception' => $e]);
+				}
+
+				$this->retainVersions($user, $filename, $owner, $ownerPath, $timestamp);
+
+				// if owner !== user we need to also add a copy to the users trash
+				if ($user !== $owner) {
+					$this->copyFilesToUser($trashNode, $file_path, $user, $timestamp);
+				}
+			} catch (\Throwable $e) {
+				$this->logger->error('Couldn\'t finish moving ' . $file_path . ' to the trash bin', $logContext + ['exception' => $e]);
+			}
+		} finally {
+			$trashStorage->releaseLock($trashInternalPath, ILockingProvider::LOCK_EXCLUSIVE, $this->lockingProvider);
+		}
 
 		$this->scheduleExpire($user);
-
 		// if owner !== user we also need to update the owners trash size
 		if ($owner !== $user) {
 			$this->scheduleExpire($owner);
 		}
 
-		return $moveSuccessful;
+		return true;
 	}
 
 	private function getConfiguredTrashbinSize(string $user): int|float {
@@ -467,6 +447,10 @@ class Trashbin implements IEventListener {
 		$event = new BeforeNodeRestoredEvent($sourceNode, $targetNode, $run);
 		try {
 			$this->eventDispatcher->dispatchTyped($event);
+			if ($run) {
+				// Restoring is a rename for everything outside the trash bin
+				$this->eventDispatcher->dispatchTyped(new BeforeNodeRenamedEvent($sourceNode, $targetNode));
+			}
 		} catch (AbortedEventException) {
 			$run = false;
 		}
@@ -485,10 +469,10 @@ class Trashbin implements IEventListener {
 		} else {
 			$targetNode->getStorage()->getCache()->update($targetNode->getId(), ['mtime' => $mtime]);
 		}
-		Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_restore', ['filePath' => $userFolder->getRelativePath($targetNode->getPath()), 'trashPath' => '/' . $file]);
 
-		$event = new NodeRestoredEvent($this->getNonExistingNode($sourceNode, $sourceNode->getPath()), $targetNode);
-		$this->eventDispatcher->dispatchTyped($event);
+		$restoredFrom = $this->getNonExistingNode($sourceNode, $sourceNode->getPath());
+		$this->eventDispatcher->dispatchTyped(new NodeRenamedEvent($restoredFrom, $targetNode));
+		$this->eventDispatcher->dispatchTyped(new NodeRestoredEvent($restoredFrom, $targetNode));
 
 		$this->restoreVersions($user, $file, $filename, $targetNode, $timestamp);
 

@@ -10,21 +10,30 @@ declare(strict_types=1);
 namespace OCA\Files_Trashbin\Tests\Trash;
 
 use OC\AppFramework\Http\Request;
+use OC\Files\Cache\Cache;
 use OC\Files\Filesystem;
 use OC\Files\Node\HookConnector;
 use OC\Files\Storage\Temporary;
 use OCA\Files_Trashbin\Events\BeforeNodeRestoredEvent;
+use OCA\Files_Trashbin\Events\NodeMovedToTrashEvent;
 use OCA\Files_Trashbin\Events\NodeRestoredEvent;
 use OCA\Files_Trashbin\Tests\RefreshTrashbinTrait;
 use OCA\Files_Trashbin\Trash\ITrashItem;
 use OCA\Files_Trashbin\Trash\TrashBackend;
+use OCA\Files_Trashbin\Trashbin;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Config\IUserConfig;
 use OCP\Constants;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Exceptions\AbortedEventException;
+use OCP\Files\Cache\ICache;
+use OCP\Files\Events\Node\BeforeNodeRenamedEvent;
+use OCP\Files\Events\Node\NodeRenamedEvent;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\Storage\IStorage;
+use OCP\FilesMetadata\IFilesMetadataManager;
 use OCP\IConfig;
 use OCP\IRequest;
 use OCP\IRequestId;
@@ -400,6 +409,28 @@ class TrashBackendTest extends \Test\TestCase {
 		], $events);
 	}
 
+	public function testMoveToTrashDispatchesMovedToTrashEvent(): void {
+		$fileId = $this->userFolder()->newFolder('folder')->newFile('test.txt', 'foo')->getId();
+		$uid = $this->user->getUID();
+
+		$events = [];
+		$dispatcher = Server::get(IEventDispatcher::class);
+		$listener = function (NodeMovedToTrashEvent $event) use (&$events): void {
+			$events[] = [$event->getSource()->getPath(), $event->getTarget()->getPath(), $event->getTarget()->getId()];
+		};
+		$dispatcher->addListener(NodeMovedToTrashEvent::class, $listener);
+		try {
+			$this->userFolder()->get('folder/test.txt')->delete();
+		} finally {
+			$dispatcher->removeListener(NodeMovedToTrashEvent::class, $listener);
+		}
+
+		[$item] = $this->backend->listTrashRoot($this->user);
+		$this->assertSame([
+			['/' . $uid . '/files/folder/test.txt', '/' . $uid . '/files_trashbin/files' . $item->getTrashPath(), $fileId],
+		], $events);
+	}
+
 	public function testRestoreItemAbortedByListener(): void {
 		$this->userFolder()->newFile('test.txt', 'foo');
 		[$item] = $this->deleteAndGetRootItem('test.txt');
@@ -417,6 +448,91 @@ class TrashBackendTest extends \Test\TestCase {
 		$this->assertCount(1, $this->backend->listTrashRoot($this->user));
 	}
 
+	public function testRestoreItemDispatchesRenameEvents(): void {
+		$this->userFolder()->newFolder('folder')->newFile('test.txt', 'foo');
+		[$item] = $this->deleteAndGetRootItem('folder/test.txt');
+		$uid = $this->user->getUID();
+
+		$events = [];
+		$dispatcher = Server::get(IEventDispatcher::class);
+		$listener = function (BeforeNodeRenamedEvent|NodeRenamedEvent $event) use (&$events): void {
+			$events[] = [$event::class, $event->getSource()->getPath(), $event->getTarget()->getPath(), $this->userFolder()->nodeExists('folder/test.txt')];
+		};
+		$dispatcher->addListener(BeforeNodeRenamedEvent::class, $listener);
+		$dispatcher->addListener(NodeRenamedEvent::class, $listener);
+		try {
+			$this->backend->restoreItem($item);
+		} finally {
+			$dispatcher->removeListener(BeforeNodeRenamedEvent::class, $listener);
+			$dispatcher->removeListener(NodeRenamedEvent::class, $listener);
+		}
+
+		$trashPath = '/' . $uid . '/files_trashbin/files' . $item->getTrashPath();
+		$this->assertSame([
+			[BeforeNodeRenamedEvent::class, $trashPath, '/' . $uid . '/files/folder/test.txt', false],
+			[NodeRenamedEvent::class, $trashPath, '/' . $uid . '/files/folder/test.txt', true],
+		], $events);
+	}
+
+	public function testRestoreItemAbortedByRenameListener(): void {
+		$this->userFolder()->newFile('test.txt', 'foo');
+		[$item] = $this->deleteAndGetRootItem('test.txt');
+
+		$dispatcher = Server::get(IEventDispatcher::class);
+		$listener = fn (BeforeNodeRenamedEvent $event) => throw new AbortedEventException();
+		$dispatcher->addListener(BeforeNodeRenamedEvent::class, $listener);
+		try {
+			$this->backend->restoreItem($item);
+		} finally {
+			$dispatcher->removeListener(BeforeNodeRenamedEvent::class, $listener);
+		}
+
+		$this->assertFalse($this->userFolder()->nodeExists('test.txt'));
+		$this->assertCount(1, $this->backend->listTrashRoot($this->user));
+	}
+
+	public function testMoveToTrashWithFailingListener(): void {
+		$this->userFolder()->newFile('test.txt', 'foo');
+
+		$dispatcher = Server::get(IEventDispatcher::class);
+		$listener = fn (NodeMovedToTrashEvent $event) => throw new \RuntimeException('listener failure');
+		$dispatcher->addListener(NodeMovedToTrashEvent::class, $listener);
+		try {
+			[$item] = $this->deleteAndGetRootItem('test.txt');
+		} finally {
+			$dispatcher->removeListener(NodeMovedToTrashEvent::class, $listener);
+		}
+
+		$this->assertFalse($this->userFolder()->nodeExists('test.txt'));
+		$this->assertCount(1, $this->metadataMapper->findAllForUser($this->user->getUID()));
+
+		// the trash bin item must not stay locked
+		$this->backend->restoreItem($item);
+		$this->assertTrue($this->userFolder()->nodeExists('test.txt'));
+	}
+
+	public function testMoveToTrashStoresTheFileIdOfTheTrashedNode(): void {
+		// a trash bin cache that copies moved entries, which gives them a new file id
+		$trashStorage = new class([]) extends Temporary {
+			public function getCache(string $path = '', ?IStorage $storage = null): ICache {
+				return $this->cache ??= new class($this) extends Cache {
+					public function moveFromCache(ICache $sourceCache, $sourcePath, $targetPath) {
+						$this->moveFromCacheFallback($sourceCache, $sourcePath, $targetPath);
+					}
+				};
+			}
+		};
+		Filesystem::mount($trashStorage, [], '/' . $this->user->getUID() . '/files_trashbin');
+		$fileId = $this->userFolder()->newFile('test.txt', 'foo')->getId();
+
+		[$item] = $this->deleteAndGetRootItem('test.txt');
+
+		$this->assertNotSame($fileId, $item->getId());
+		$metadata = $this->metadataMapper->findAllForUser($this->user->getUID());
+		$this->assertCount(1, $metadata);
+		$this->assertSame($item->getId(), $metadata[0]->fileId);
+	}
+
 	public function testRemoveItemWithMissingFileRemovesMetadataAndVersions(): void {
 		$this->userFolder()->newFile('test.txt', 'v1')->putContent('v2');
 		[$item] = $this->deleteAndGetRootItem('test.txt');
@@ -431,6 +547,29 @@ class TrashBackendTest extends \Test\TestCase {
 
 		$this->assertSame([], $this->metadataMapper->findAllForUser($this->user->getUID()));
 		$this->assertCount(0, $trashRoot->get('versions')->getDirectoryListing());
+	}
+
+	public function testRestoreLivePhotoRestoresBothFiles(): void {
+		$jpg = $this->userFolder()->newFile('IMG.jpg', 'jpg');
+		$mov = $this->userFolder()->newFile('IMG.mov', 'mov');
+		$metadataManager = Server::get(IFilesMetadataManager::class);
+		foreach ([[$jpg, $mov], [$mov, $jpg]] as [$file, $peer]) {
+			$metadata = $metadataManager->getMetadata($file->getId(), true);
+			$metadata->setString('files-live-photo', (string)$peer->getId());
+			$metadataManager->saveMetadata($metadata);
+		}
+
+		$trashbin = Server::get(Trashbin::class);
+		$this->assertTrue($trashbin->moveToTrash($jpg, $this->user->getUID()));
+		$this->assertTrue($trashbin->moveToTrash($mov, $this->user->getUID()));
+		$items = $this->backend->listTrashRoot($this->user);
+		$this->assertEqualsCanonicalizing(['IMG.jpg', 'IMG.mov'], array_map(fn (ITrashItem $item) => $item->getName(), $items));
+
+		$this->backend->restoreItem($this->findByName($items, 'IMG.jpg'));
+
+		$this->assertSame([], $this->backend->listTrashRoot($this->user));
+		$this->assertSame('jpg', $this->userFolder()->get('IMG.jpg')->getContent());
+		$this->assertSame('mov', $this->userFolder()->get('IMG.mov')->getContent());
 	}
 
 	public function testRestoreItemIntoSharedFolder(): void {
