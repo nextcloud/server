@@ -218,7 +218,7 @@ async function onSubmit(event: SubmitEvent) {
 					<NcFormBox>
 						<NcTextField
 							name="user"
-							:label="t('core', 'Login')"
+							:label="t('core', 'Login name')"
 							required
 							:disabled="submitting || declining" />
 						<NcPasswordField
