@@ -890,6 +890,15 @@ class AccountManager implements IAccountManager {
 		$this->checkEmailVerification($account, $oldData);
 		$this->checkLocalEmailVerification($account, $oldData);
 
+		$data = $this->accountToData($account);
+		// The stored data leaves out default values, so bring it into the same form to compare
+		$storedData = $this->accountToData($this->parseAccountData($account->getUser(), $oldData));
+
+		$this->updateUser($account->getUser(), $data, $storedData, true);
+		$this->internalCache->set($account->getUser()->getUID(), $account);
+	}
+
+	private function accountToData(IAccount $account): array {
 		$data = [];
 		foreach ($account->getAllProperties() as $property) {
 			/** @var IAccountProperty $property */
@@ -901,8 +910,6 @@ class AccountManager implements IAccountManager {
 				'locallyVerified' => $property->getLocallyVerified(),
 			];
 		}
-
-		$this->updateUser($account->getUser(), $data, $oldData, true);
-		$this->internalCache->set($account->getUser()->getUID(), $account);
+		return $data;
 	}
 }
