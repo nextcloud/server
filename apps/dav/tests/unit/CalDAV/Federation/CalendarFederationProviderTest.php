@@ -228,7 +228,9 @@ class CalendarFederationProviderTest extends TestCase {
 		$share->method('getShareWith')
 			->willReturn('sharee1');
 		$share->method('getShareSecret')
-			->willReturn('new-token');
+			->willReturn('token');
+		$share->method('getOwner')
+			->willReturn('user1@nextcloud.remote');
 		$share->method('getSharedBy')
 			->willReturn('user1@nextcloud.remote');
 		$share->method('getSharedByDisplayName')
@@ -247,7 +249,7 @@ class CalendarFederationProviderTest extends TestCase {
 		$existingCalendar->setPrincipaluri('principals/users/sharee1');
 		$existingCalendar->setUri('ae4b8ab904076fff2b955ea21b1a0d92');
 		$existingCalendar->setRemoteUrl('https://nextcloud.remote/remote.php/dav/remote-calendars/abcdef123/cal1_shared_by_user1');
-		$existingCalendar->setToken('old-token');
+		$existingCalendar->setToken('token');
 		$existingCalendar->setPermissions(1);
 		$existingCalendar->setComponents('VEVENT');
 		$existingCalendar->setState(FederatedCalendarEntity::STATE_ACCEPTED);
@@ -266,7 +268,7 @@ class CalendarFederationProviderTest extends TestCase {
 		$this->federatedCalendarMapper->expects(self::once())
 			->method('update')
 			->willReturnCallback(function (FederatedCalendarEntity $calendar) {
-				$this->assertEquals('new-token', $calendar->getToken());
+				$this->assertEquals('token', $calendar->getToken());
 				$this->assertEquals(1, $calendar->getPermissions());
 				$this->assertEquals('VEVENT,VTODO', $calendar->getComponents());
 				$this->assertEquals(FederatedCalendarEntity::STATE_ACCEPTED, $calendar->getState());
@@ -305,7 +307,7 @@ class CalendarFederationProviderTest extends TestCase {
 		$share->method('getShareWith')
 			->willReturn('sharee1');
 		$share->method('getShareSecret')
-			->willReturn('new-token');
+			->willReturn('token');
 		$share->method('getOwner')
 			->willReturn('user1@nextcloud.remote');
 		$share->method('getSharedBy')
@@ -326,7 +328,7 @@ class CalendarFederationProviderTest extends TestCase {
 		$existingCalendar->setPrincipaluri('principals/users/sharee1');
 		$existingCalendar->setUri('ae4b8ab904076fff2b955ea21b1a0d92');
 		$existingCalendar->setRemoteUrl('https://nextcloud.remote/remote.php/dav/remote-calendars/abcdef123/cal1_shared_by_user1');
-		$existingCalendar->setToken('old-token');
+		$existingCalendar->setToken('token');
 		$existingCalendar->setState(FederatedCalendarEntity::STATE_PENDING);
 
 		$this->federatedCalendarMapper->expects(self::once())
@@ -337,7 +339,7 @@ class CalendarFederationProviderTest extends TestCase {
 		$this->federatedCalendarMapper->expects(self::once())
 			->method('update')
 			->willReturnCallback(function (FederatedCalendarEntity $calendar) {
-				$this->assertEquals('new-token', $calendar->getToken());
+				$this->assertEquals('token', $calendar->getToken());
 				$this->assertEquals(FederatedCalendarEntity::STATE_PENDING, $calendar->getState());
 				// A pending invitation keeps showing the sharer's metadata
 				$this->assertEquals('Calendar 1', $calendar->getDisplayName());
@@ -362,6 +364,83 @@ class CalendarFederationProviderTest extends TestCase {
 			->method('add');
 
 		$this->assertEquals(10, $this->calendarFederationProvider->shareReceived($share));
+	}
+
+	public static function provideUnrelatedSenderData(): array {
+		return [
+			'accepted' => [FederatedCalendarEntity::STATE_ACCEPTED],
+			'pending' => [FederatedCalendarEntity::STATE_PENDING],
+		];
+	}
+
+	#[DataProvider('provideUnrelatedSenderData')]
+	public function testShareReceivedWithExistingCalendarFromUnrelatedSender(int $state): void {
+		$share = $this->createMock(ICloudFederationShare::class);
+		$share->method('getShareType')
+			->willReturn('user');
+		$share->method('getProtocol')
+			->willReturn([
+				'version' => 'v1',
+				'url' => 'https://nextcloud.remote/remote.php/dav/remote-calendars/abcdef123/cal1_shared_by_user1',
+				'displayName' => 'Calendar 1',
+				'color' => '#ff0000',
+				'access' => 3,
+				'components' => 'VEVENT,VTODO',
+			]);
+		$share->method('getShareWith')
+			->willReturn('sharee1');
+		$share->method('getShareSecret')
+			->willReturn('new-token');
+		$share->method('getOwner')
+			->willReturn('user1@nextcloud.remote');
+		$share->method('getSharedBy')
+			->willReturn('user1@nextcloud.remote');
+		$share->method('getSharedByDisplayName')
+			->willReturn('User 1');
+
+		$this->calendarFederationConfig->expects(self::once())
+			->method('isFederationEnabled')
+			->willReturn(true);
+
+		$this->calendarFederationConfig->expects(self::once())
+			->method('isIncomingServer2serverShareEnabled')
+			->willReturn(true);
+
+		$existingCalendar = new FederatedCalendarEntity();
+		$existingCalendar->setId(10);
+		$existingCalendar->setPrincipaluri('principals/users/sharee1');
+		$existingCalendar->setUri('ae4b8ab904076fff2b955ea21b1a0d92');
+		$existingCalendar->setRemoteUrl('https://nextcloud.remote/remote.php/dav/remote-calendars/abcdef123/cal1_shared_by_user1');
+		$existingCalendar->setToken('old-token');
+		$existingCalendar->setSharedBy('user1@nextcloud.remote');
+		$existingCalendar->setPermissions(1);
+		$existingCalendar->setState($state);
+
+		$this->federatedCalendarMapper->expects(self::once())
+			->method('findByUri')
+			->willReturn($existingCalendar);
+
+		$this->assertExistingCalendarIsNotTouched();
+
+		$this->expectException(ProviderCouldNotAddShareException::class);
+		$this->expectExceptionMessage('Calendar is already shared with the sharee');
+		$this->expectExceptionCode(403);
+		$this->calendarFederationProvider->shareReceived($share);
+	}
+
+	private function assertExistingCalendarIsNotTouched(): void {
+		$this->federatedCalendarMapper->expects(self::never())
+			->method('insert');
+		$this->federatedCalendarMapper->expects(self::never())
+			->method('update');
+		$this->invitationService->expects(self::never())
+			->method('shouldAutoAccept');
+		$this->invitationService->expects(self::never())
+			->method('accept');
+		$this->invitationService->expects(self::never())
+			->method('notifyAboutNewShare');
+		$this->jobList->expects(self::never())
+			->method('add');
 	}
 
 	public function testShareReceivedWithInvalidProtocolVersion(): void {
