@@ -197,4 +197,17 @@ interface IFunctionBuilder {
 	 * @since 35.0.0
 	 */
 	public function coalesce(string|ILiteral|IParameter|IQueryFunction $value, string|ILiteral|IParameter|IQueryFunction $default): IQueryFunction;
+
+	/**
+	 * Builds a `CASE WHEN <condition> THEN <then> ELSE <else> END` expression.
+	 *
+	 * @param string|IQueryFunction|ICompositeExpression $condition SQL condition, e.g. built with `$query->expr()->gt()` or `$query->expr()->andX()`
+	 * @param string|ILiteral|IParameter|IQueryFunction $then Value when the condition is true
+	 * @param string|ILiteral|IParameter|IQueryFunction $else Value when the condition is false
+	 * @return IQueryFunction
+	 * @since 36.0.0
+	 *
+	 * @psalm-taint-sink sql $condition
+	 */
+	public function caseWhen(string|IQueryFunction|ICompositeExpression $condition, string|ILiteral|IParameter|IQueryFunction $then, string|ILiteral|IParameter|IQueryFunction $else): IQueryFunction;
 }

@@ -9,6 +9,7 @@ namespace OC\DB\QueryBuilder\FunctionBuilder;
 
 use OC\DB\QueryBuilder\QueryFunction;
 use OC\DB\QueryBuilder\QuoteHelper;
+use OCP\DB\QueryBuilder\ICompositeExpression;
 use OCP\DB\QueryBuilder\IFunctionBuilder;
 use OCP\DB\QueryBuilder\ILiteral;
 use OCP\DB\QueryBuilder\IParameter;
@@ -129,5 +130,15 @@ class FunctionBuilder implements IFunctionBuilder {
 	#[Override]
 	public function coalesce(string|ILiteral|IParameter|IQueryFunction $value, string|ILiteral|IParameter|IQueryFunction $default): IQueryFunction {
 		return new QueryFunction('COALESCE(' . $this->helper->quoteColumnName($value) . ', ' . $this->helper->quoteColumnName($default) . ')');
+	}
+
+	#[Override]
+	public function caseWhen(string|IQueryFunction|ICompositeExpression $condition, string|ILiteral|IParameter|IQueryFunction $then, string|ILiteral|IParameter|IQueryFunction $else): IQueryFunction {
+		return new QueryFunction(
+			'CASE WHEN ' . $condition
+			. ' THEN ' . $this->helper->quoteColumnName($then)
+			. ' ELSE ' . $this->helper->quoteColumnName($else)
+			. ' END'
+		);
 	}
 }

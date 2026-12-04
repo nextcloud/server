@@ -461,6 +461,59 @@ class CacheTest extends \Test\TestCase {
 		$this->assertEquals(16484, $entry['size'], 'Folder size should sum on-disk sizes (8192 + 8292)');
 	}
 
+	public function testCalculateFolderSizeEmptyFolder(): void {
+		$folder = 'empty_folder';
+		$this->cache->put($folder, ['size' => -1, 'mtime' => 20, 'mimetype' => ICacheEntry::DIRECTORY_MIMETYPE]);
+
+		$this->assertSame(0, $this->cache->calculateFolderSize($folder));
+		$this->assertSame(0, $this->cache->get($folder)['size']);
+	}
+
+	public function testCalculateFolderSizeSingleUnknownChild(): void {
+		$folder = 'unknown_folder';
+		$this->cache->put($folder, ['size' => 100, 'mtime' => 20, 'mimetype' => ICacheEntry::DIRECTORY_MIMETYPE]);
+		$this->cache->put($folder . '/unknown', ['size' => -1, 'mtime' => 20, 'mimetype' => 'foo/file']);
+
+		$this->assertSame(-1, $this->cache->calculateFolderSize($folder));
+		$this->assertSame(-1, $this->cache->get($folder)['size']);
+	}
+
+	public function testCalculateFolderSizeLargeSums(): void {
+		$folder = 'large_folder';
+		$this->cache->put($folder, ['size' => -1, 'mtime' => 20, 'mimetype' => ICacheEntry::DIRECTORY_MIMETYPE]);
+		$fiveTerabytes = 5 * 1024 ** 4;
+		$this->cache->put($folder . '/one', ['size' => $fiveTerabytes, 'mtime' => 20, 'mimetype' => 'foo/file']);
+		$this->cache->put($folder . '/two', ['size' => $fiveTerabytes, 'mtime' => 20, 'mimetype' => 'foo/file']);
+		$this->cache->put($folder . '/three', [
+			'size' => $fiveTerabytes,
+			'mtime' => 20,
+			'mimetype' => 'foo/file',
+			'encrypted' => 1,
+			'unencrypted_size' => $fiveTerabytes - 8192,
+		]);
+
+		$this->assertSame(3 * $fiveTerabytes, $this->cache->calculateFolderSize($folder));
+		$entry = $this->cache->get($folder);
+		$this->assertSame(3 * $fiveTerabytes, $entry['size']);
+		$this->assertSame(3 * $fiveTerabytes - 8192, $entry['unencrypted_size']);
+	}
+
+	public function testCalculateFolderSizeUnknownChildKeepsUnencryptedSizeUnknown(): void {
+		$folder = 'mixed_folder';
+		$this->cache->put($folder, ['size' => -1, 'mtime' => 20, 'mimetype' => ICacheEntry::DIRECTORY_MIMETYPE]);
+		$this->cache->put($folder . '/unknown', ['size' => -1, 'mtime' => 20, 'mimetype' => 'foo/file']);
+		$this->cache->put($folder . '/known', [
+			'size' => 8292,
+			'mtime' => 20,
+			'mimetype' => 'foo/file',
+			'encrypted' => 1,
+			'unencrypted_size' => 100,
+		]);
+
+		$this->assertSame(-1, $this->cache->calculateFolderSize($folder));
+		$this->assertSame(-1, $this->cache->get($folder)['unencrypted_size']);
+	}
+
 	public function testRootFolderSizeForNonHomeStorage(): void {
 		$dir1 = 'knownsize';
 		$dir2 = 'unknownsize';
