@@ -73,7 +73,7 @@ class ClearCalendarUnshares extends Command {
 			return self::SUCCESS;
 		}
 
-		$rows = array_map(fn ($share) => $this->formatCalendarUnshare($share), $shares);
+		$rows = array_map(fn ($share) => $this->formatCalendarUnshare($share), $unshares);
 
 		$table = new Table($output);
 		$table
