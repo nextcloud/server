@@ -158,10 +158,10 @@ class Registry implements IRegistry {
 		$userCount = $userCount - $disabledUsersCount;
 
 		if ($userCount < 0) {
-			$userCount = 0;
-
 			// this should never happen
 			$this->logger->warning("Total user count was negative (users: $userCount, disabled: $disabledUsersCount)", ['app' => 'lib']);
+
+			$userCount = 0;
 		}
 
 		return $userCount;
