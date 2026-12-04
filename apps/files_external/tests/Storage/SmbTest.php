@@ -9,9 +9,14 @@ declare(strict_types=1);
 
 namespace OCA\Files_External\Tests\Storage;
 
+use Icewind\SMB\AbstractShare;
+use Icewind\SMB\Native\NativeShare;
 use OC\Files\Notify\Change;
 use OC\Files\Notify\RenameChange;
+use OC\Files\Storage\Temporary;
 use OCA\Files_External\Lib\Storage\SMB;
+use OCP\Files\InvalidCharacterInPathException;
+use OCP\Files\InvalidPathException;
 use OCP\Files\Notify\IChange;
 use PHPUnit\Framework\ExpectationFailedException;
 
@@ -171,5 +176,64 @@ class SmbTest extends \Test\Files\Storage\Storage {
 	public function testRmdirRoot(): void {
 		// root can't be deleted
 		$this->assertFalse($this->instance->rmdir(''));
+	}
+
+	public function testInvalidPathDoesNotExist(): void {
+		$this->assertFalse($this->instance->file_exists('foo:bar.txt'));
+		$this->assertFalse($this->instance->is_dir('foo:bar'));
+		$this->assertFalse($this->instance->stat('foo:bar.txt'));
+	}
+
+	public function testForbiddenCharactersMatchIcewind(): void {
+		$share = (new \ReflectionClass(NativeShare::class))->newInstanceWithoutConstructor();
+		(new \ReflectionMethod(AbstractShare::class, '__construct'))->invoke($share);
+		$icewindCharacters = (new \ReflectionProperty(AbstractShare::class, 'forbiddenCharacters'))->getValue($share);
+
+		$this->assertEqualsCanonicalizing($icewindCharacters, (new \ReflectionClassConstant(SMB::class, 'FORBIDDEN_CHARACTERS'))->getValue());
+	}
+
+	public function testVerifyPathInvalidCharacter(): void {
+		$this->expectException(InvalidCharacterInPathException::class);
+		$this->expectExceptionMessage('":" is not allowed');
+
+		$this->instance->verifyPath('', 'foo:bar.txt');
+	}
+
+	public function testUnlinkInvalidPath(): void {
+		$this->assertFalse($this->instance->unlink('foo:bar.txt'));
+	}
+
+	public function testFopenInvalidPath(): void {
+		$this->expectException(InvalidPathException::class);
+		$this->expectExceptionMessage('foo:bar.txt');
+
+		$this->instance->fopen('foo:bar.txt', 'w');
+	}
+
+	public function testCopyFromStorageInvalidName(): void {
+		$source = new Temporary([]);
+		$source->mkdir('folder');
+		$source->file_put_contents('folder/a.txt', 'a');
+		$source->mkdir('folder/sub');
+		$source->file_put_contents('folder/sub/foo:bar.txt', 'foo');
+		$source->file_put_contents('folder/z.txt', 'z');
+
+		try {
+			$this->instance->copyFromStorage($source, 'folder', 'target');
+			$this->fail('Expected InvalidCharacterInPathException');
+		} catch (InvalidCharacterInPathException $e) {
+			$this->assertStringStartsWith('target/sub/foo:bar.txt: ', $e->getMessage());
+		}
+		$this->assertFalse($this->instance->file_exists('target'));
+	}
+
+	public function testCopyFromStorageValidNames(): void {
+		$source = new Temporary([]);
+		$source->mkdir('folder');
+		$source->mkdir('folder/sub');
+		$source->file_put_contents('folder/sub/foo bar.txt', 'foo');
+
+		$this->assertTrue($this->instance->copyFromStorage($source, 'folder', 'target'));
+		$this->assertEquals('foo', $this->instance->file_get_contents('target/sub/foo bar.txt'));
 	}
 }
