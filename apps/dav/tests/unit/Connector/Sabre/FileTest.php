@@ -17,6 +17,7 @@ use OC\Files\View;
 use OCA\DAV\Connector\Sabre\Exception\FileLocked;
 use OCA\DAV\Connector\Sabre\Exception\Forbidden;
 use OCA\DAV\Connector\Sabre\Exception\InvalidPath;
+use OCA\DAV\Connector\Sabre\Exception\StorageNotAvailable;
 use OCA\DAV\Connector\Sabre\File;
 use OCP\Constants;
 use OCP\Encryption\Exceptions\GenericEncryptionException;
@@ -145,7 +146,7 @@ class FileTest extends TestCase {
 			],
 			[
 				new StorageNotAvailableException(),
-				'Sabre\DAV\Exception\ServiceUnavailable'
+				StorageNotAvailable::class
 			],
 			[
 				new \Sabre\DAV\Exception('Generic sabre exception'),
@@ -209,6 +210,10 @@ class FileTest extends TestCase {
 		}
 
 		$this->assertInstanceOf($expectedException, $caughtException);
+		if ($caughtException instanceof StorageNotAvailable) {
+			// what desktop clients look for to tell it from maintenance mode
+			$this->assertStringStartsWith('Storage is temporarily not available', $caughtException->getMessage());
+		}
 		if ($checkPreviousClass) {
 			$this->assertInstanceOf(get_class($thrownException), $caughtException->getPrevious());
 		}
