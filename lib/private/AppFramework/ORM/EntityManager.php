@@ -602,6 +602,58 @@ final class EntityManager {
 	}
 
 	/**
+	 * Resolves a property used in a condition to its column, the column type and the
+	 * parameter value.
+	 *
+	 * Besides mapped columns, the owning side of a relation (ManyToOne, or OneToOne with a
+	 * JoinColumn) is supported. It matches on the join column and accepts the related entity,
+	 * its primary key, null or a list of related entities or primary keys.
+	 *
+	 * @param EntityInfo<object> $entityInfo
+	 * @return array{0: string, 1: ColumnType, 2: mixed}
+	 * @throws \InvalidArgumentException if the property cannot be used in a condition
+	 */
+	public function resolveCriterion(EntityInfo $entityInfo, string $property, mixed $value): array {
+		$column = $entityInfo->mappingPropertyToColumn[$property] ?? null;
+		if ($column !== null) {
+			return [$column, $entityInfo->mappingColumnToTypes[$column], $this->toParameterValue($value)];
+		}
+
+		$propertyAttributes = $entityInfo->getPropertyAttributes($property);
+		$targetEntityClass = $propertyAttributes?->getOwningRelationTarget();
+		$joinColumn = $propertyAttributes?->joinColumn;
+		if ($targetEntityClass === null || $joinColumn === null) {
+			throw new \InvalidArgumentException($entityInfo->entityClass . '::' . $property . ' is neither a mapped column nor the owning side of a relation, so it cannot be used as criterion.');
+		}
+
+		$targetEntityInfo = $this->getEntityInfo($targetEntityClass);
+		$idProperty = $targetEntityInfo->getSingleIdProperty();
+		$idColumn = $targetEntityInfo->mappingPropertyToColumn[$idProperty->getName()];
+
+		$toId = static function (mixed $value) use ($targetEntityClass, $idProperty): mixed {
+			if (!is_object($value)) {
+				return $value;
+			}
+
+			if (!$value instanceof $targetEntityClass) {
+				throw new \InvalidArgumentException('Expected an instance of ' . $targetEntityClass . ' or its primary key, got ' . $value::class . '.');
+			}
+
+			/** @psalm-suppress MixedAssignment the primary key is a scalar */
+			$id = $idProperty->getValue($value);
+			if ($id === null) {
+				throw new \InvalidArgumentException('The given ' . $targetEntityClass . ' has no primary key, insert it before using it as criterion.');
+			}
+
+			return $id;
+		};
+
+		/** @psalm-suppress MixedAssignment */
+		$value = is_array($value) ? array_map($toId, $value) : $toId($value);
+		return [$joinColumn->name, $targetEntityInfo->mappingColumnToTypes[$idColumn], $value];
+	}
+
+	/**
 	 * @internal Only for unit tests.
 	 *
 	 * @param class-string $entityClass

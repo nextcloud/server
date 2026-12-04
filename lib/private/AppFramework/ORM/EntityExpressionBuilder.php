@@ -102,20 +102,14 @@ final readonly class EntityExpressionBuilder implements IEntityExpressionBuilder
 	}
 
 	private function column(string $property): string {
-		return $this->columnPrefix . $this->resolveColumn($property);
+		return $this->columnPrefix . $this->entityManager->resolveCriterion($this->entityInfo, $property, null)[0];
 	}
 
 	private function parameter(string $property, mixed $value, bool $isArray = false): IParameter {
-		$column = $this->resolveColumn($property);
-		/** @psalm-suppress MixedAssignment $value is caller-supplied, unwrapped of any \BackedEnum case. */
-		$value = $this->entityManager->toParameterValue($value);
-		$type = $this->entityManager->getParameterType($this->entityInfo->mappingColumnToTypes[$column], $isArray);
+		/** @psalm-suppress MixedAssignment $value is caller-supplied, normalized to a scalar or a list of scalars */
+		[, $columnType, $value] = $this->entityManager->resolveCriterion($this->entityInfo, $property, $value);
+		$type = $this->entityManager->getParameterType($columnType, $isArray);
 
 		return $this->qb->createNamedParameter($value, $type);
-	}
-
-	private function resolveColumn(string $property): string {
-		return $this->entityInfo->mappingPropertyToColumn[$property]
-			?? throw new \InvalidArgumentException($this->entityInfo->entityClass . ' has no property named ' . $property);
 	}
 }

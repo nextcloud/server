@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace OCP\AppFramework\ORM;
 
 use OC\AppFramework\ORM\EntityDeleteStatementBuilder;
+use OC\AppFramework\ORM\EntityExpressionBuilder;
 use OC\AppFramework\ORM\EntityInfo;
 use OC\AppFramework\ORM\EntityManager;
 use OC\AppFramework\ORM\EntityQueryBuilder;
@@ -109,7 +110,14 @@ class Repository {
 	/**
 	 * Finds entities by a set of criteria, keyed by property name.
 	 *
-	 * @param array<string, int|float|string|null|\DateTime|\BackedEnum|list<int|float|string|\BackedEnum>> $criteria
+	 * The owning side of a relation (ManyToOne, or OneToOne with a JoinColumn) can be used as
+	 * criterion as well, by passing the related entity or its primary key:
+	 *
+	 * ```php
+	 * $orders = $orderRepository->findBy(['merchant' => $merchant]);
+	 * ```
+	 *
+	 * @param array<string, int|float|string|null|\DateTime|\BackedEnum|object|list<int|float|string|\BackedEnum|object>> $criteria
 	 * @param array<string, \SortDirection> $orderBy
 	 * @return \Generator<T>
 	 *
@@ -143,7 +151,7 @@ class Repository {
 	 *
 	 * @warning This does not support tables with composite primary keys
 	 *
-	 * @param array<string, int|float|string|null|\DateTime|\BackedEnum|list<int|float|string|\BackedEnum>> $criteria
+	 * @param array<string, int|float|string|null|\DateTime|\BackedEnum|object|list<int|float|string|\BackedEnum|object>> $criteria
 	 * @param int|string|null $lastId The primary key of the last entity from the previous
 	 *                                page, or null to fetch the first page.
 	 * @return \Generator<T>
@@ -179,7 +187,7 @@ class Repository {
 	 *
 	 * @warning This does not support tables with composite primary keys
 	 *
-	 * @param array<string, int|float|string|null|\DateTime|\BackedEnum|list<int|float|string|\BackedEnum>> $criteria
+	 * @param array<string, int|float|string|null|\DateTime|\BackedEnum|object|list<int|float|string|\BackedEnum|object>> $criteria
 	 * @param int|string|null $lastId The primary key of the last entity from the previous
 	 *                                page, or null to fetch the first page.
 	 * @return \Generator<T>
@@ -204,7 +212,7 @@ class Repository {
 	}
 
 	/**
-	 * @param array<string, int|float|string|null|\DateTime|\BackedEnum|list<int|float|string|\BackedEnum>> $criteria
+	 * @param array<string, int|float|string|null|\DateTime|\BackedEnum|object|list<int|float|string|\BackedEnum|object>> $criteria
 	 * @return int The number of rows deleted
 	 * @throws Exception
 	 * @since 35.0.0
@@ -214,22 +222,7 @@ class Repository {
 
 		$qb = $this->connection->getQueryBuilder();
 		$qb->delete($entityInfo->tableName);
-
-		foreach ($criteria as $property => $value) {
-			$column = $entityInfo->mappingPropertyToColumn[$property];
-			/** @psalm-suppress MixedAssignment can be anything */
-			$value = $this->entityManager->toParameterValue($value);
-			$type = $this->entityManager->getParameterType($entityInfo->mappingColumnToTypes[$column], is_array($value));
-			if ($value === null) {
-				$qb->andWhere($qb->expr()->isNull($column));
-			} elseif (is_array($value)) {
-				// IN expression
-				$qb->andWhere($qb->expr()->in($column, $qb->createNamedParameter($value, $type)));
-			} else {
-				// = expression
-				$qb->andWhere($qb->expr()->eq($column, $qb->createNamedParameter($value, $type)));
-			}
-		}
+		$this->addCriteria($qb, $entityInfo, $criteria, '');
 
 		if ($limit !== null) {
 			$qb->setMaxResults($limit);
@@ -255,7 +248,7 @@ class Repository {
 	/**
 	 * Finds a single entity by a set of criteria, keyed by property name.
 	 *
-	 * @param array<string, int|float|string|null|\DateTime|\BackedEnum|list<int|float|string|\BackedEnum>> $criteria
+	 * @param array<string, int|float|string|null|\DateTime|\BackedEnum|object|list<int|float|string|\BackedEnum|object>> $criteria
 	 * @param array<string, \SortDirection> $orderBy
 	 * @return T
 	 * @throws DoesNotExistException
@@ -283,29 +276,14 @@ class Repository {
 	}
 
 	/**
-	 * @param array<string, int|float|string|null|\DateTime|\BackedEnum|list<int|float|string|\BackedEnum>> $criteria
+	 * @param array<string, int|float|string|null|\DateTime|\BackedEnum|object|list<int|float|string|\BackedEnum|object>> $criteria
 	 * @param array<string, \SortDirection> $orderBy
 	 * @return array{0: IQueryBuilder, 1: array<string, array{attributes: PropertyAttributes, entityInfo: EntityInfo}>}
 	 */
 	private function getJoinedSelectQueryBuilder(array $criteria, array $orderBy = []): array {
 		$entityInfo = $this->entityManager->getEntityInfo($this->getEntityClass());
 		[$qb, $relations] = $this->entityManager->buildJoinedSelectQuery($entityInfo);
-
-		foreach ($criteria as $property => $value) {
-			$column = $entityInfo->mappingPropertyToColumn[$property];
-			/** @psalm-suppress MixedAssignment $value is caller-supplied criteria, unwrapped of any \BackedEnum case. */
-			$value = $this->entityManager->toParameterValue($value);
-			$type = $this->entityManager->getParameterType($entityInfo->mappingColumnToTypes[$column], is_array($value));
-			if ($value === null) {
-				$qb->andWhere($qb->expr()->isNull('e.' . $column));
-			} elseif (is_array($value)) {
-				// IN expression
-				$qb->andWhere($qb->expr()->in('e.' . $column, $qb->createNamedParameter($value, $type)));
-			} else {
-				// = expression
-				$qb->andWhere($qb->expr()->eq('e.' . $column, $qb->createNamedParameter($value, $type)));
-			}
-		}
+		$this->addCriteria($qb, $entityInfo, $criteria, 'e.');
 
 		foreach ($orderBy as $field => $direction) {
 			$column = $entityInfo->mappingPropertyToColumn[$field];
@@ -313,6 +291,27 @@ class Repository {
 		}
 
 		return [$qb, $relations];
+	}
+
+	/**
+	 * Adds the criteria, keyed by property name, as conditions to the query.
+	 *
+	 * @param EntityInfo<T> $entityInfo
+	 * @param array<string, int|float|string|null|\DateTime|\BackedEnum|object|list<int|float|string|\BackedEnum|object>> $criteria
+	 * @param string $columnPrefix Prepended to every column, e.g. the table alias and a dot
+	 * @throws \InvalidArgumentException if a property cannot be used as criterion
+	 */
+	private function addCriteria(IQueryBuilder $qb, EntityInfo $entityInfo, array $criteria, string $columnPrefix): void {
+		$expr = new EntityExpressionBuilder($qb, $this->entityManager, $entityInfo, $columnPrefix);
+		foreach ($criteria as $property => $value) {
+			if ($value === null) {
+				$qb->andWhere($expr->isNull($property));
+			} elseif (is_array($value)) {
+				$qb->andWhere($expr->in($property, $value));
+			} else {
+				$qb->andWhere($expr->eq($property, $value));
+			}
+		}
 	}
 
 	/**
