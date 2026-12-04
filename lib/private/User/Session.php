@@ -98,7 +98,7 @@ class Session implements IUserSession {
 		return $this->rememberLoginTokenMapper;
 	}
 
-	private function getThrottler(): IThrottler {
+	protected function getThrottler(): IThrottler {
 		$this->throttler ??= Server::get(IThrottler::class);
 		return $this->throttler;
 	}
@@ -390,10 +390,9 @@ class Session implements IUserSession {
 		string $user,
 		string $password,
 		IRequest $request,
-		IThrottler $throttler,
 	): bool {
 		$remoteAddress = $request->getRemoteAddress();
-		$currentDelay = $throttler->sleepDelayOrThrowOnMax($remoteAddress, 'login');
+		$currentDelay = $this->getThrottler()->sleepDelayOrThrowOnMax($remoteAddress, 'login');
 
 		$this->dispatcher->dispatchTyped(new BeforeUserLoggedInEvent($user, $password));
 
@@ -412,7 +411,7 @@ class Session implements IUserSession {
 		}
 
 		if (!$isTokenPassword && ($this->isTokenAuthEnforced() || $this->isTwoFactorEnforced($user))) {
-			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, $user, $password);
+			$this->handleLoginFailed($currentDelay, $remoteAddress, $user, $password);
 			throw new PasswordLoginForbiddenException();
 		}
 
@@ -420,7 +419,7 @@ class Session implements IUserSession {
 		if (!$this->loginWithCredentials($user, $password)) {
 			// Failed, maybe the user used their email address
 			if (!filter_var($user, FILTER_VALIDATE_EMAIL)) {
-				$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, $user, $password);
+				$this->handleLoginFailed($currentDelay, $remoteAddress, $user, $password);
 				return false;
 			}
 
@@ -435,7 +434,7 @@ class Session implements IUserSession {
 			}
 
 			if (!$isValidEmailLogin) {
-				$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, $user, $password);
+				$this->handleLoginFailed($currentDelay, $remoteAddress, $user, $password);
 				return false;
 			}
 		}
@@ -462,14 +461,14 @@ class Session implements IUserSession {
 		return true;
 	}
 
-	private function handleLoginFailed(IThrottler $throttler, int $currentDelay, string $remoteAddress, string $user, ?string $password) {
+	private function handleLoginFailed(int $currentDelay, string $remoteAddress, string $user, ?string $password) {
 		$this->logger->debug("Login failed: '" . $user . "' (Remote IP: '" . $remoteAddress . "')", ['app' => 'core', 'exception' => new \Exception()]);
 
-		$throttler->registerUniqueAttempt('login', $remoteAddress, [$user, $password], ['user' => $user]);
+		$this->getThrottler()->registerUniqueAttempt('login', $remoteAddress, [$user, $password], ['user' => $user]);
 		$this->dispatcher->dispatchTyped(new LoginFailed($user, $password));
 
 		if ($currentDelay === 0) {
-			$throttler->sleepDelayOrThrowOnMax($remoteAddress, 'login');
+			$this->getThrottler()->sleepDelayOrThrowOnMax($remoteAddress, 'login');
 		}
 	}
 
@@ -551,11 +550,10 @@ class Session implements IUserSession {
 	 */
 	public function tryBasicAuthLogin(
 		IRequest $request,
-		IThrottler $throttler,
 	): bool {
 		if (!empty($request->server['PHP_AUTH_USER']) && !empty($request->server['PHP_AUTH_PW'])) {
 			try {
-				if ($this->logClientIn($request->server['PHP_AUTH_USER'], $request->server['PHP_AUTH_PW'], $request, $throttler)) {
+				if ($this->logClientIn($request->server['PHP_AUTH_USER'], $request->server['PHP_AUTH_PW'], $request)) {
 					/**
 					 * Add DAV authenticated. This should in an ideal world not be
 					 * necessary but the iOS App reads cookies from anywhere instead
@@ -881,14 +879,13 @@ class Session implements IUserSession {
 	 * @todo check remember me cookie
 	 */
 	public function tryTokenLogin(IRequest $request, bool $allowOcmAccessToken = false): bool {
-		$throttler = $this->getThrottler();
 		$authHeader = $request->getHeader('Authorization');
 		$tokenFromCookie = false;
 		$remoteAddress = $request->getRemoteAddress();
 		$currentDelay = 0;
 		if (str_starts_with($authHeader, 'Bearer ')) {
 			$token = substr($authHeader, 7);
-			$currentDelay = $throttler->sleepDelayOrThrowOnMax($remoteAddress, 'login');
+			$currentDelay = $this->getThrottler()->sleepDelayOrThrowOnMax($remoteAddress, 'login');
 		} elseif ($request->getCookie($this->config->getSystemValueString('instanceid')) !== null) {
 			// No auth header, let's try session id, but only if this is an existing
 			// session and the request has a session cookie
@@ -906,7 +903,7 @@ class Session implements IUserSession {
 			$dbToken = $this->tokenProvider->getToken($token);
 		} catch (InvalidTokenException $e) {
 			if (!$tokenFromCookie) {
-				$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, '', $token);
+				$this->handleLoginFailed($currentDelay, $remoteAddress, '', $token);
 			}
 			return false;
 		}
@@ -929,11 +926,11 @@ class Session implements IUserSession {
 		$password = $this->getTokenLoginPassword($dbToken, $token);
 		$this->dispatcher->dispatchTyped(new BeforeUserLoggedInEvent($dbToken->getLoginName(), $password));
 		if (!$this->loginWithToken($dbToken, $password)) {
-			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, $dbToken->getUID(), $token);
+			$this->handleLoginFailed($currentDelay, $remoteAddress, $dbToken->getUID(), $token);
 			return false;
 		}
 		if ($this->validateToken($token) === null) {
-			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, $dbToken->getUID(), $token);
+			$this->handleLoginFailed($currentDelay, $remoteAddress, $dbToken->getUID(), $token);
 			return false;
 		}
 

@@ -86,7 +86,7 @@ class Auth extends AbstractBasic {
 				return false;
 			}
 			try {
-				if ($this->userSession->logClientIn($username, $password, $this->request, $this->throttler)) {
+				if ($this->userSession->logClientIn($username, $password, $this->request)) {
 					$this->session->set(self::DAV_AUTHENTICATED, $this->userSession->getUser()->getUID());
 					$this->session->close();
 					return true;
