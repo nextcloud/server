@@ -14,6 +14,7 @@ use OCA\DAV\AppInfo\Application;
 use OCA\DAV\Connector\Sabre\Exception\FileLocked;
 use OCA\DAV\Connector\Sabre\Exception\Forbidden;
 use OCA\DAV\Connector\Sabre\Exception\InvalidPath;
+use OCA\DAV\Connector\Sabre\Exception\StorageNotAvailable;
 use OCA\DAV\Storage\PublicShareWrapper;
 use OCP\App\IAppManager;
 use OCP\Constants;
@@ -136,7 +137,7 @@ class Directory extends Node implements
 				$node->releaseLock(ILockingProvider::LOCK_SHARED);
 			}
 		} catch (StorageNotAvailableException $e) {
-			throw new \Sabre\DAV\Exception\ServiceUnavailable($e->getMessage(), $e->getCode(), $e);
+			throw new StorageNotAvailable($e->getMessage(), $e);
 		} catch (InvalidPathException $ex) {
 			throw new InvalidPath($ex->getMessage(), false, $ex);
 		} catch (ForbiddenException $ex) {
@@ -168,7 +169,7 @@ class Directory extends Node implements
 				throw new \Sabre\DAV\Exception\Forbidden('Could not create directory ' . $newPath);
 			}
 		} catch (StorageNotAvailableException $e) {
-			throw new \Sabre\DAV\Exception\ServiceUnavailable($e->getMessage(), 0, $e);
+			throw new StorageNotAvailable($e->getMessage(), $e);
 		} catch (InvalidPathException $ex) {
 			throw new InvalidPath($ex->getMessage(), false, $ex);
 		} catch (ForbiddenException $ex) {
@@ -214,7 +215,7 @@ class Directory extends Node implements
 				$this->fileView->verifyPath($this->path, $name, true);
 				$info = $this->fileView->getFileInfo($path);
 			} catch (StorageNotAvailableException $e) {
-				throw new \Sabre\DAV\Exception\ServiceUnavailable($e->getMessage(), 0, $e);
+				throw new StorageNotAvailable($e->getMessage(), $e);
 			} catch (InvalidPathException $ex) {
 				throw new InvalidPath($ex->getMessage(), false, $ex);
 			} catch (ForbiddenException $e) {
@@ -318,6 +319,8 @@ class Directory extends Node implements
 				// assume it wasn't possible to remove due to permission issue
 				throw new \Sabre\DAV\Exception\Forbidden();
 			}
+		} catch (StorageNotAvailableException $e) {
+			throw new StorageNotAvailable($e->getMessage(), $e);
 		} catch (ForbiddenException $ex) {
 			throw new Forbidden($ex->getMessage(), $ex->getRetry());
 		} catch (LockedException $e) {
@@ -461,7 +464,7 @@ class Directory extends Node implements
 				throw new \Sabre\DAV\Exception\Forbidden('');
 			}
 		} catch (StorageNotAvailableException $e) {
-			throw new ServiceUnavailable($e->getMessage(), $e->getCode(), $e);
+			throw new StorageNotAvailable($e->getMessage(), $e);
 		} catch (ForbiddenException $ex) {
 			throw new Forbidden($ex->getMessage(), $ex->getRetry(), $ex);
 		} catch (LockedException $e) {
@@ -496,7 +499,7 @@ class Directory extends Node implements
 
 				return true;
 			} catch (StorageNotAvailableException $e) {
-				throw new ServiceUnavailable($e->getMessage(), $e->getCode(), $e);
+				throw new StorageNotAvailable($e->getMessage(), $e);
 			} catch (ForbiddenException $ex) {
 				throw new Forbidden($ex->getMessage(), $ex->getRetry(), $ex);
 			} catch (LockedException $e) {
@@ -541,7 +544,7 @@ class Directory extends Node implements
 			throw new \Sabre\DAV\Exception\NotFound('File with name ' . $destinationPath
 				. ' could not be located', previous: $e);
 		} catch (StorageNotAvailableException $e) {
-			throw new \Sabre\DAV\Exception\ServiceUnavailable($e->getMessage(), 0, $e);
+			throw new StorageNotAvailable($e->getMessage(), $e);
 		} catch (NotPermittedException $ex) {
 			throw new InvalidPath($ex->getMessage(), false, $ex);
 		}
