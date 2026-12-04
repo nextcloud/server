@@ -781,4 +781,33 @@ interface IUserConfig {
 	 * @since 32.0.0
 	 */
 	public function clearCacheAll(): void;
+
+	/**
+	 * Atomically add $step to an int config value and return the new value.
+	 * Creates the key with $default + $step if it does not exist yet.
+	 *
+	 * @param string $userId
+	 * @param string $app
+	 * @param string $key
+	 * @param int $step amount to add to the current value (may be negative to decrement)
+	 * @param int $default value used to initialise the key if it does not exist yet,
+	 *                     before $step is applied
+	 * @param int $flags bitmask of FLAG_* constants applied when the key is first
+	 *                   created (e.g. lexicon-driven storage options). Only plain
+	 *                   integer values can be incremented: FLAG_SENSITIVE is rejected
+	 *                   because the stored value would be encrypted, and indexed
+	 *                   values are unsupported because the indexed column is not
+	 *                   recomputed on increment.
+	 * @return int the value after incrementing
+	 * @since 33.0.8
+	 */
+	public function atomicIncrement(
+		string $userId,
+		string $app,
+		string $key,
+		int $step = 1,
+		int $default = 0,
+		bool $lazy = false,
+		int $flags = 0,
+	): int;
 }
