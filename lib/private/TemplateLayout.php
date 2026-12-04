@@ -82,6 +82,8 @@ class TemplateLayout {
 
 				$this->initialState->provideInitialState('core', 'active-app', $this->navigationManager->getActiveEntry());
 				$this->initialState->provideInitialState('core', 'apps', array_values($this->navigationManager->getAll()));
+				// Configured default app, ignoring the user's app order and the built-in fallbacks. Empty when none is configured.
+				$this->initialState->provideInitialState('core', 'enforcedDefaultApp', $this->navigationManager->getDefaultEntryIdForUser(null, false));
 				$this->initialState->provideInitialState('core', 'navigationActions', array_values($this->navigationManager->getAll(INavigationManager::TYPE_ACTION)));
 				$this->initialState->provideInitialState('core', 'appStoreLinkShown', Server::get(AppStoreLinkVisibility::class)->isShownToUsers());
 
