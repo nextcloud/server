@@ -11,6 +11,7 @@ $expectedFiles = [
 	'..',
 	'.devcontainer',
 	'.editorconfig',
+	'.env',
 	'.envrc',
 	'.git',
 	'.git-blame-ignore-revs',

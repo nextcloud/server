@@ -4,6 +4,7 @@
 
 # Global exclude
 .editorconfig
+.env
 .envrc
 .git
 .git-blame-ignore-revs
