@@ -15,7 +15,8 @@ use OCP\Files\Search\ISearchComparison;
 use OCP\Files\Search\ISearchOperator;
 
 /**
- * transform IN (1000+ element) into (IN (1000 elements) OR IN(...))
+ * Split an IN comparison with more than IQueryBuilder::MAX_IN_PARAMETERS values
+ * into multiple IN comparisons joined by OR
  */
 class SplitLargeIn extends ReplacingOptimizerStep {
 	#[\Override]
