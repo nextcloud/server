@@ -966,6 +966,7 @@ class SessionTest extends TestCase {
 			->willReturn($dbToken);
 		$user = $this->createMock(IUser::class);
 		$user->method('isEnabled')->willReturn(true);
+		$user->method('getUID')->willReturn('alice');
 		$this->manager->method('get')
 			->with('alice')
 			->willReturn($user);
