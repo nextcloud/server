@@ -18,6 +18,7 @@ use OC\Files\View;
 use OCA\DAV\Connector\Sabre\Exception\FileLocked;
 use OCA\DAV\Connector\Sabre\Exception\Forbidden;
 use OCA\DAV\Connector\Sabre\Exception\InvalidPath;
+use OCA\DAV\Connector\Sabre\Exception\StorageNotAvailable;
 use OCA\DAV\Connector\Sabre\File;
 use OCP\Constants;
 use OCP\Encryption\Exceptions\GenericEncryptionException;
@@ -144,7 +145,7 @@ class FileTest extends TestCase {
 			],
 			[
 				new StorageNotAvailableException(),
-				'Sabre\DAV\Exception\ServiceUnavailable'
+				StorageNotAvailable::class
 			],
 			[
 				new \Sabre\DAV\Exception('Generic sabre exception'),
@@ -208,6 +209,10 @@ class FileTest extends TestCase {
 		}
 
 		$this->assertInstanceOf($expectedException, $caughtException);
+		if ($caughtException instanceof StorageNotAvailable) {
+			// what desktop clients look for to tell it from maintenance mode
+			$this->assertStringStartsWith('Storage is temporarily not available', $caughtException->getMessage());
+		}
 		if ($checkPreviousClass) {
 			$this->assertInstanceOf(get_class($thrownException), $caughtException->getPrevious());
 		}
@@ -808,6 +813,25 @@ class FileTest extends TestCase {
 
 		// action
 		$file->delete();
+	}
+
+	public function testDeleteThrowsWhenStorageNotAvailable(): void {
+		$view = $this->createMock(View::class);
+		$view->method('getRelativePath')
+			->with('/test.txt')
+			->willReturn('');
+		$view->expects($this->once())
+			->method('unlink')
+			->willThrowException(new StorageNotAvailableException());
+
+		$info = new \OC\Files\FileInfo('/test.txt', $this->getMockStorage(), null, [
+			'permissions' => Constants::PERMISSION_ALL,
+			'type' => FileInfo::TYPE_FILE,
+		], null);
+
+		$this->expectException(StorageNotAvailable::class);
+		$this->expectExceptionMessage('Storage is temporarily not available: Failed to unlink: ');
+		(new File($view, $info))->delete();
 	}
 
 	public function testDeleteThrowsWhenDeletionThrows(): void {
