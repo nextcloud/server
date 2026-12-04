@@ -1067,7 +1067,16 @@ class Cache implements ICache {
 			$id = $entry['fileid'];
 
 			$query = $this->getQueryBuilder();
-			$query->select('size', 'unencrypted_size', 'encrypted')
+			$unencryptedSize = $query->func()->caseWhen(
+				$query->expr()->neq('encrypted', $query->createNamedParameter(0, IQueryBuilder::PARAM_INT)),
+				'unencrypted_size',
+				'size'
+			);
+			$query->selectAlias($query->func()->sum('size'), 'size_sum')
+				->selectAlias($query->func()->min('size'), 'size_min')
+				->selectAlias($query->func()->max('unencrypted_size'), 'unencrypted_max')
+				->selectAlias($query->func()->sum($unencryptedSize), 'unencrypted_sum')
+				->selectAlias($query->func()->min($unencryptedSize), 'unencrypted_min')
 				->from('filecache')
 				->whereStorageId($this->getNumericStorageId())
 				->whereParent($id);
@@ -1076,29 +1085,18 @@ class Cache implements ICache {
 			}
 
 			$result = $query->executeQuery();
-			$rows = $result->fetchAllAssociative();
+			$aggregates = $result->fetchAssociative();
 			$result->closeCursor();
 
-			if ($rows) {
-				$sizes = array_map(function (array $row) {
-					return Util::numericToNumber($row['size']);
-				}, $rows);
-				$unencryptedOnlySizes = array_map(function (array $row) {
-					return Util::numericToNumber($row['unencrypted_size']);
-				}, $rows);
-				$unencryptedSizes = array_map(function (array $row) {
-					return Util::numericToNumber($row['encrypted'] ? $row['unencrypted_size'] : $row['size']);
-				}, $rows);
+			// without children the aggregates are NULL
+			if ($aggregates && $aggregates['size_sum'] !== null) {
+				$sum = Util::numericToNumber($aggregates['size_sum']);
+				$min = Util::numericToNumber($aggregates['size_min']);
 
-				$sum = array_sum($sizes);
-				$min = min($sizes);
+				$unencryptedSum = Util::numericToNumber($aggregates['unencrypted_sum']);
+				$unencryptedMin = Util::numericToNumber($aggregates['unencrypted_min']);
+				$unencryptedMax = Util::numericToNumber($aggregates['unencrypted_max']);
 
-				$unencryptedSum = array_sum($unencryptedSizes);
-				$unencryptedMin = min($unencryptedSizes);
-				$unencryptedMax = max($unencryptedOnlySizes);
-
-				$sum = 0 + $sum;
-				$min = 0 + $min;
 				if ($min === -1) {
 					$totalSize = $min;
 				} else {
