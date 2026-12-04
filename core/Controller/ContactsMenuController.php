@@ -42,10 +42,10 @@ class ContactsMenuController extends Controller {
 		$entries = $this->manager->getEntries($this->userSession->getUser(), $filter);
 		if ($teamId !== null) {
 			$memberIds = $this->teamManager->getMembersOfTeam($teamId, $this->userSession->getUser()->getUID());
-			$entries['contacts'] = array_filter(
+			$entries['contacts'] = array_values(array_filter(
 				$entries['contacts'],
 				fn (IEntry $entry) => array_key_exists($entry->getProperty('UID'), $memberIds)
-			);
+			));
 		}
 		return $entries;
 	}
