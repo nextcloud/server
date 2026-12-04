@@ -97,6 +97,92 @@ class CompressionMiddlewareTest extends \Test\TestCase {
 		$this->assertSame($output, gzdecode($result));
 	}
 
+	public function testNoGzipQ0(): void {
+		$this->getAutoMock(IRequest::class)->method('getHeader')
+			->with('Accept-Encoding')
+			->willReturn('gzip;q=0');
+
+		$response = $this->createMock(JSONResponse::class);
+		$response->expects($this->never())
+			->method('addHeader');
+
+		$response->method('getStatus')
+			->willReturn(Http::STATUS_OK);
+
+		$this->middleWare->beforeController($this->controller, 'myMethod');
+		$this->middleWare->afterController($this->controller, 'myMethod', $response);
+
+		$output = 'myoutput';
+		$result = $this->middleWare->beforeOutput($this->controller, 'myMethod', $output);
+
+		$this->assertSame($output, $result);
+	}
+
+	public function testGzipQ05(): void {
+		$this->getAutoMock(IRequest::class)->method('getHeader')
+			->with('Accept-Encoding')
+			->willReturn('gzip;q=0.5');
+
+		$response = $this->createMock(JSONResponse::class);
+		$response->expects($this->once())
+			->method('addHeader')
+			->with('Content-Encoding', 'gzip');
+
+		$response->method('getStatus')
+			->willReturn(Http::STATUS_OK);
+
+		$this->middleWare->beforeController($this->controller, 'myMethod');
+		$this->middleWare->afterController($this->controller, 'myMethod', $response);
+
+		$output = 'myoutput';
+		$result = $this->middleWare->beforeOutput($this->controller, 'myMethod', $output);
+
+		$this->assertSame($output, gzdecode($result));
+	}
+
+	public function testNoGzipWildcardQ0(): void {
+		$this->getAutoMock(IRequest::class)->method('getHeader')
+			->with('Accept-Encoding')
+			->willReturn('*;q=0');
+
+		$response = $this->createMock(JSONResponse::class);
+		$response->expects($this->never())
+			->method('addHeader');
+
+		$response->method('getStatus')
+			->willReturn(Http::STATUS_OK);
+
+		$this->middleWare->beforeController($this->controller, 'myMethod');
+		$this->middleWare->afterController($this->controller, 'myMethod', $response);
+
+		$output = 'myoutput';
+		$result = $this->middleWare->beforeOutput($this->controller, 'myMethod', $output);
+
+		$this->assertSame($output, $result);
+	}
+
+	public function testGzipWildcard(): void {
+		$this->getAutoMock(IRequest::class)->method('getHeader')
+			->with('Accept-Encoding')
+			->willReturn('*');
+
+		$response = $this->createMock(JSONResponse::class);
+		$response->expects($this->once())
+			->method('addHeader')
+			->with('Content-Encoding', 'gzip');
+
+		$response->method('getStatus')
+			->willReturn(Http::STATUS_OK);
+
+		$this->middleWare->beforeController($this->controller, 'myMethod');
+		$this->middleWare->afterController($this->controller, 'myMethod', $response);
+
+		$output = 'myoutput';
+		$result = $this->middleWare->beforeOutput($this->controller, 'myMethod', $output);
+
+		$this->assertSame($output, gzdecode($result));
+	}
+
 	public function testNoGzipDataResponse(): void {
 		$this->getAutoMock(IRequest::class)->method('getHeader')
 			->with('Accept-Encoding')
