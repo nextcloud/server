@@ -26,14 +26,23 @@ class Manager {
 	}
 
 	/**
+	 * @param string[]|null $teamMemberIds
 	 * @throws Exception
 	 */
-	public function getEntries(IUser $user, ?string $filter): array {
+	public function getEntries(IUser $user, ?string $filter, ?array $teamMemberIds = null): array {
 		$maxAutocompleteResults = max(0, $this->config->getSystemValueInt('sharing.maxAutocompleteResults', Constants::SHARING_MAX_AUTOCOMPLETE_RESULTS_DEFAULT));
 		$minSearchStringLength = $this->config->getSystemValueInt('sharing.minSearchStringLength');
 		$topEntries = [];
 		if (strlen($filter ?? '') >= $minSearchStringLength) {
-			$entries = $this->store->getContacts($user, $filter, $maxAutocompleteResults);
+			if ($teamMemberIds !== null) {
+				$entries = $this->store->getContacts($user, $filter);
+				$entries = array_values(array_filter(
+					$entries,
+					fn (IEntry $entry) => in_array($entry->getProperty('UID'), $teamMemberIds, true)
+				));
+			} else {
+				$entries = $this->store->getContacts($user, $filter, $maxAutocompleteResults);
+			}
 
 			$sortedEntries = $this->sortEntries($entries);
 			$topEntries = array_slice($sortedEntries, 0, $maxAutocompleteResults);

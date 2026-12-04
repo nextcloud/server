@@ -16,7 +16,6 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\FrontpageRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\JSONResponse;
-use OCP\Contacts\ContactsMenu\IEntry;
 use OCP\IRequest;
 use OCP\IUserSession;
 use OCP\Teams\ITeamManager;
@@ -39,15 +38,12 @@ class ContactsMenuController extends Controller {
 	#[NoAdminRequired]
 	#[FrontpageRoute(verb: 'POST', url: '/contactsmenu/contacts')]
 	public function index(?string $filter = null, ?string $teamId = null): array {
-		$entries = $this->manager->getEntries($this->userSession->getUser(), $filter);
+		$teamMemberIds = null;
 		if ($teamId !== null) {
 			$memberIds = $this->teamManager->getMembersOfTeam($teamId, $this->userSession->getUser()->getUID());
-			$entries['contacts'] = array_filter(
-				$entries['contacts'],
-				fn (IEntry $entry) => array_key_exists($entry->getProperty('UID'), $memberIds)
-			);
+			$teamMemberIds = array_keys($memberIds);
 		}
-		return $entries;
+		return $this->manager->getEntries($this->userSession->getUser(), $filter, $teamMemberIds);
 	}
 
 	/**
