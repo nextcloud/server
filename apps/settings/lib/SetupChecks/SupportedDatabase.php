@@ -18,7 +18,7 @@ use OCP\SetupCheck\SetupResult;
 class SupportedDatabase implements ISetupCheck {
 
 	private const string MIN_MARIADB = '10.11';
-	private const string MAX_MARIADB = '12.3';
+	private const string MAX_MARIADB = '13.2';
 	private const string MIN_MYSQL = '8.4';
 	private const string MAX_MYSQL = '9.7';
 	private const string MIN_POSTGRES = '14';

@@ -179,7 +179,6 @@
     "Email test was successfully sent" : "Eメールテストは正常に送信されました",
     "You have not set or verified your email server configuration, yet. Please head over to the \"Basic settings\" in order to set them. Afterwards, use the \"Send email\" button below the form to verify your settings." : "メールサーバーの設定が未設定または未確認です。「基本設定」で設定を行ってください。その後、フォームの下にある「メールを送信」ボタンで設定を確認してください。",
     "Transactional File Locking" : "トランザクションファイルロック",
-    "Transactional File Locking is disabled. This is not a a supported configuraton. It may lead to difficult to isolate problems including file corruption. Please remove the `'filelocking.enabled' => false` configuration entry from your `config.php` to avoid these problems." : "トランザクションファイルロックが無効になっています。これはサポートされていない設定です。ファイルの破損を含む問題の切り分けが困難になる可能性があります。これらの問題を回避するには、`'filelocking.enabled' => false` 設定エントリを `config.php` から削除してください。",
     "The database is used for transactional file locking. To enhance performance, please configure memcache, if available." : "データベースがトランザクションファイルロックに使われています。パフォーマンスをあげるには、可能であればメモリーのキャッシュを設定してください。",
     "Forwarded for headers" : "Forwarded for headers",
     "Your \"trusted_proxies\" setting is not correctly set, it should be an array." : "あなたの「trusted_proxies」の設定が正しく設定されていません。配列である必要があります。",
@@ -334,6 +333,7 @@
     "The Task Processing worker does not seem to be running. The last run was at %s." : "タスク処理ワーカーが実行されていないようです。最後の実行は%sでした。",
     "The Task Processing worker does not seem to be running. It seems it has never run so far." : "タスク処理ワーカーが実行されていないようです。どうやら、これまで一度も実行されたことがないようです。",
     "Temporary space available" : "テンポラリ領域が利用可能です",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "このインスタンスで指定している一時ディレクトリは、存在しないか書き込みできないディレクトリです。",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "PHP のテンポラリパスのチェック中にエラーが発生しました - ディレクトリが正しく設定されていませんでした。返された値：%s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "PHPの関数 \"disk_free_space\"が無効になっており、一時的なディレクトリに十分な空き容量があるかどうかをチェックできません。",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "PHP のテンポラリパスの使用可能なディスク領域をチェック中にエラーが発生しました。または空きディスク領域が返されませんでした。テンポラリパス：%s",
@@ -858,7 +858,6 @@
     "Could not register device" : "デバイスを登録できませんでした",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "ネットワークからのリクエストが多すぎました。このようなエラーが発生した場合は、後で再試行するか、管理者に連絡してください。",
     "Error" : "エラー",
-    "Account documentation" : "アカウント・ドキュメント",
     "Administration documentation" : "管理者ドキュメント",
     "Documentation" : "ドキュメント",
     "Forum" : "フォーラム",
@@ -883,6 +882,7 @@
     "The new email address is %s" : "新しいメールアドレスは、%s です",
     "Apps" : "アプリ",
     "Personal info" : "個人情報",
+    "Transactional File Locking is disabled. This is not a a supported configuraton. It may lead to difficult to isolate problems including file corruption. Please remove the `'filelocking.enabled' => false` configuration entry from your `config.php` to avoid these problems." : "トランザクションファイルロックが無効になっています。これはサポートされていない設定です。ファイルの破損を含む問題の切り分けが困難になる可能性があります。これらの問題を回避するには、`'filelocking.enabled' => false` 設定エントリを `config.php` から削除してください。",
     "for Argon2 for password hashing" : "パスワードハッシュ用の Argon2",
     "Server identifier isn’t configured. It is recommended if your Nextcloud instance is running on several PHP servers. Add a server ID in your configuration." : "サーバー識別子が設定されていません。Nextcloudインスタンスが複数のPHPサーバー上で動作している場合、設定することを推奨します。設定ファイルにサーバーIDを追加してください。",
     "MariaDB version 10.3 detected, this version is end-of-life and only supported as part of Ubuntu 20.04. MariaDB >=%1$s and <=%2$s is suggested for best performance, stability and functionality with this version of Nextcloud." : "MariaDBバージョン10.3が検出されましたが、このバージョンはサポートが終了しており、Ubuntu 20.04の一部としてのみサポートされています。このバージョンのNextcloudで最高のパフォーマンス、安定性、機能性を実現するには、MariaDB >=%1$s および <=%2$sを推奨します。",
@@ -1066,6 +1066,7 @@
     "The app has been enabled but needs to be updated." : "アプリは有効になっていますが、アップデートが必要です。",
     "Error: This app cannot be enabled because it makes the server unstable" : "エラー：このアプリは、サーバーを不安定にするため、有効にすることができません。",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "アプリは有効ですが、更新が必要です。5秒後に更新ページにリダイレクトします。",
+    "Account documentation" : "アカウント・ドキュメント",
     "Time zone" : "タイムゾーン"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

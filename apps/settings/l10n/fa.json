@@ -173,7 +173,6 @@
     "Email test was successfully sent" : "تست ایمیل با موفقیت ارسال شد",
     "You have not set or verified your email server configuration, yet. Please head over to the \"Basic settings\" in order to set them. Afterwards, use the \"Send email\" button below the form to verify your settings." : "شما هنوز پیکربندی سرور ایمیل خود را تنظیم یا تأیید نکرده‌اید. لطفاً برای تنظیم آن به \"تنظیمات پایه\" بروید. سپس، از دکمه \"ارسال ایمیل\" در زیر فرم برای تأیید تنظیمات خود استفاده کنید.",
     "Transactional File Locking" : "قفل‌گذاری فایل تراکنشی",
-    "Transactional File Locking is disabled. This is not a a supported configuraton. It may lead to difficult to isolate problems including file corruption. Please remove the `'filelocking.enabled' => false` configuration entry from your `config.php` to avoid these problems." : "قفل‌گذاری فایل تراکنشی غیرفعال است. این یک پیکربندی پشتیبانی شده نیست. ممکن است منجر به مشکلاتی شود که جداسازی آنها دشوار است، از جمله خرابی فایل. لطفاً ورودی پیکربندی `'filelocking.enabled' => false` را از `config.php` خود حذف کنید تا از این مشکلات جلوگیری شود.",
     "The database is used for transactional file locking. To enhance performance, please configure memcache, if available." : "از پایگاه داده برای قفل‌گذاری فایل تراکنشی استفاده می‌شود. برای بهبود عملکرد، لطفاً در صورت وجود، memcache را پیکربندی کنید.",
     "Forwarded for headers" : "هدرهای ارسال شده",
     "Your \"trusted_proxies\" setting is not correctly set, it should be an array." : "تنظیمات \"trusted_proxies\" شما به درستی تنظیم نشده است، باید یک آرایه باشد.",
@@ -321,6 +320,7 @@
     "The Task Processing worker does not seem to be running. The last run was at %s." : "به نظر می‌رسد worker پردازش وظایف در حال اجرا نیست. آخرین اجرا در %s بوده است.",
     "The Task Processing worker does not seem to be running. It seems it has never run so far." : "به نظر می‌رسد worker پردازش وظایف در حال اجرا نیست. به نظر می‌رسد تاکنون هرگز اجرا نشده است.",
     "Temporary space available" : "فضای موقت موجود",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "The temporary directory of this instance points to an either non-existing or non-writable directory.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "خطا در بررسی مسیر موقت PHP - به درستی به یک دایرکتوری تنظیم نشده بود. مقدار بازگشتی: %s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "تابع PHP «disk_free_space» غیرفعال است که از بررسی فضای کافی در دایرکتوری‌های موقت جلوگیری می‌کند.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "خطا در بررسی فضای دیسک موجود مسیر موقت PHP یا هیچ فضای دیسک آزادی بازگردانده نشد. مسیر موقت: %s",
@@ -808,7 +808,6 @@
     "Could not register device" : "ثبت دستگاه امکان‌پذیر نیست",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "تعداد درخواست‌های زیادی از شبکه شما وجود داشت. بعداً دوباره تلاش کنید یا اگر این یک خطاست با مدیر خود تماس بگیرید.",
     "Error" : "خطا",
-    "Account documentation" : "مستندات حساب",
     "Administration documentation" : "مستندات مدیریت",
     "Documentation" : "مستندات",
     "Forum" : "انجمن",
@@ -833,6 +832,7 @@
     "The new email address is %s" : "آدرس ایمیل جدید %s است",
     "Apps" : "برنامه‌ها",
     "Personal info" : "اطلاعات شخصی",
+    "Transactional File Locking is disabled. This is not a a supported configuraton. It may lead to difficult to isolate problems including file corruption. Please remove the `'filelocking.enabled' => false` configuration entry from your `config.php` to avoid these problems." : "قفل‌گذاری فایل تراکنشی غیرفعال است. این یک پیکربندی پشتیبانی شده نیست. ممکن است منجر به مشکلاتی شود که جداسازی آنها دشوار است، از جمله خرابی فایل. لطفاً ورودی پیکربندی `'filelocking.enabled' => false` را از `config.php` خود حذف کنید تا از این مشکلات جلوگیری شود.",
     "for Argon2 for password hashing" : "برای Argon2 جهت هش کردن رمز عبور",
     "Server identifier isn’t configured. It is recommended if your Nextcloud instance is running on several PHP servers. Add a server ID in your configuration." : "شناسه سرور پیکربندی نشده است. اگر نمونه نکست‌کلود شما روی چندین سرور PHP اجرا می‌شود، توصیه می‌شود. یک شناسه سرور در پیکربندی خود اضافه کنید.",
     "MariaDB version 10.3 detected, this version is end-of-life and only supported as part of Ubuntu 20.04. MariaDB >=%1$s and <=%2$s is suggested for best performance, stability and functionality with this version of Nextcloud." : "نسخه MariaDB 10.3 شناسایی شد، این نسخه به پایان عمر خود رسیده و فقط به عنوان بخشی از Ubuntu 20.04 پشتیبانی می‌شود. برای بهترین عملکرد، پایداری و قابلیت‌ها با این نسخه از نکست‌کلود، MariaDB >=%1$s و <=%2$s توصیه می‌شود.",
@@ -1016,6 +1016,7 @@
     "The app has been enabled but needs to be updated." : "برنامه فعال شده است اما نیاز به به‌روزرسانی دارد.",
     "Error: This app cannot be enabled because it makes the server unstable" : "خطا: این برنامه نمی‌تواند فعال شود زیرا باعث ناپایداری سرور می‌شود.",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "برنامه فعال شده است اما نیاز به به‌روزرسانی دارد. تا ۵ ثانیه دیگر به صفحه به‌روزرسانی هدایت می‌شوید.",
+    "Account documentation" : "مستندات حساب",
     "Time zone" : "منطقه زمانی"
 },"pluralForm" :"nplurals=2; plural=(n > 1);"
 }

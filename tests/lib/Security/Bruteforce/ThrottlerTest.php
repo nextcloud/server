@@ -78,4 +78,24 @@ class ThrottlerTest extends TestCase {
 
 		$this->throttler->registerAttempt('login', '10.10.10.10');
 	}
+
+	public function testGetAttemptsAfterResetDelay(): void {
+		$this->getAutoMock(IConfig::class)->method('getSystemValueBool')
+			->with('auth.bruteforce.protection.enabled', true)
+			->willReturn(true);
+		$this->getAutoMock(BruteforceAllowList::class)->method('isBypassListed')
+			->with('10.10.10.10')
+			->willReturn(false);
+
+		$this->getAutoMock(IBackend::class)->expects($this->once())
+			->method('resetAttempts')
+			->with('10.10.10.10/32', 'login', ['user' => 'bob']);
+		$this->getAutoMock(IBackend::class)->expects($this->once())
+			->method('getAttempts')
+			->with('10.10.10.10/32', $this->anything(), 'login')
+			->willReturn(11);
+
+		$this->throttler->resetDelay('10.10.10.10', 'login', ['user' => 'bob']);
+		$this->assertSame(11, $this->throttler->getAttempts('10.10.10.10', 'login'));
+	}
 }

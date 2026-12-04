@@ -178,7 +178,6 @@ OC.L10N.register(
     "Email test was successfully sent" : "Uji email berhasil dikirim",
     "You have not set or verified your email server configuration, yet. Please head over to the \"Basic settings\" in order to set them. Afterwards, use the \"Send email\" button below the form to verify your settings." : "Anda belum menetapkan atau memverifikasi konfigurasi server email Anda. Silakan buka \"Pengaturan dasar\" untuk mengaturnya. Setelah itu, gunakan tombol \"Kirim email\" di bawah formulir untuk memverifikasi pengaturan Anda.",
     "Transactional File Locking" : "Penguncian File Transaksional",
-    "Transactional File Locking is disabled. This is not a a supported configuraton. It may lead to difficult to isolate problems including file corruption. Please remove the `'filelocking.enabled' => false` configuration entry from your `config.php` to avoid these problems." : "Penguncian File Transaksional dinonaktifkan. Ini bukan konfigurasi yang didukung. Hal ini dapat menyebabkan masalah yang sulit diisolasi termasuk kerusakan file. Silakan hapus entri konfigurasi `'filelocking.enabled' => false` dari `config.php` Anda untuk menghindari masalah ini.",
     "The database is used for transactional file locking. To enhance performance, please configure memcache, if available." : "Database digunakan untuk penguncian file transaksional. Untuk meningkatkan kinerja, silakan konfigurasi memcache, jika tersedia.",
     "Forwarded for headers" : "Header forwarded for",
     "Your \"trusted_proxies\" setting is not correctly set, it should be an array." : "Pengaturan \"trusted_proxies\" Anda tidak disetel dengan benar, seharusnya berupa array.",
@@ -853,7 +852,6 @@ OC.L10N.register(
     "Could not register device" : "Tidak dapat mendaftarkan perangkat",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Ada terlalu banyak permintaan dari jaringan Anda. Coba lagi nanti atau hubungi administrator Anda jika ini adalah kesalahan.",
     "Error" : "Galat",
-    "Account documentation" : "Dokumentasi akun",
     "Administration documentation" : "Dokumentasi administrasi",
     "Documentation" : "Dokumentasi",
     "Forum" : "Forum",
@@ -878,6 +876,7 @@ OC.L10N.register(
     "The new email address is %s" : "Alamat email barunya yaitu %s",
     "Apps" : "Aplikasi",
     "Personal info" : "Info pribadi",
+    "Transactional File Locking is disabled. This is not a a supported configuraton. It may lead to difficult to isolate problems including file corruption. Please remove the `'filelocking.enabled' => false` configuration entry from your `config.php` to avoid these problems." : "Penguncian File Transaksional dinonaktifkan. Ini bukan konfigurasi yang didukung. Hal ini dapat menyebabkan masalah yang sulit diisolasi termasuk kerusakan file. Silakan hapus entri konfigurasi `'filelocking.enabled' => false` dari `config.php` Anda untuk menghindari masalah ini.",
     "for Argon2 for password hashing" : "untuk Argon2 untuk hashing kata sandi",
     "Server identifier isn’t configured. It is recommended if your Nextcloud instance is running on several PHP servers. Add a server ID in your configuration." : "Pengenal server belum dikonfigurasi. Disarankan jika instans Nextcloud Anda berjalan pada beberapa server PHP. Tambahkan ID server dalam konfigurasi Anda.",
     "MariaDB version 10.3 detected, this version is end-of-life and only supported as part of Ubuntu 20.04. MariaDB >=%1$s and <=%2$s is suggested for best performance, stability and functionality with this version of Nextcloud." : "Terdeteksi MariaDB versi 10.3, versi ini sudah end-of-life dan hanya didukung sebagai bagian dari Ubuntu 20.04. MariaDB >=%1$s dan <=%2$s disarankan untuk kinerja, stabilitas, dan fungsionalitas terbaik dengan versi Nextcloud ini.",
@@ -1061,6 +1060,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "Aplikasi telah diaktifkan tetapi perlu diperbarui.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Kesalahan: Aplikasi ini tidak dapat diaktifkan karena membuat server tidak stabil",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Aplikasi diaktifkan namun butuh diperbarui. Anda akan dialihkan ke halaman pembaruan dalam 5 detik.",
+    "Account documentation" : "Dokumentasi akun",
     "Time zone" : "Zona waktu"
 },
 "nplurals=1; plural=0;");

@@ -14,7 +14,6 @@ use OC\Files\Cache\Scanner;
 use OC\Files\Mount\MountPoint;
 use OC\Files\Storage\Storage;
 use OC\Files\Storage\Wrapper\Quota;
-use OC\Files\Utils\PathHelper;
 use OC\Lock\NoopLockingProvider;
 use OC\User\LazyUser;
 use OC\User\Manager as UserManager;
@@ -108,7 +107,7 @@ class View {
 			return null;
 		}
 		$this->assertPathLength($path);
-		return PathHelper::normalizePath($this->fakeRoot . '/' . $path);
+		return Filesystem::normalizePath($this->fakeRoot . '/' . $path);
 	}
 
 	/**

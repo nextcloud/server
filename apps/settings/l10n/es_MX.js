@@ -158,7 +158,6 @@ OC.L10N.register(
     "Email test was successfully sent" : "Correo de prueba enviado correctamente",
     "You have not set or verified your email server configuration, yet. Please head over to the \"Basic settings\" in order to set them. Afterwards, use the \"Send email\" button below the form to verify your settings." : "No has introducido o verificado la configuración de tu servidor de correo todavía. Por favor, ve a \"Ajustes básicos\" para configurarlo. A continuación, usa el botón \"Enviar correo\" bajo el formulario para verificar tus ajustes.",
     "Transactional File Locking" : "Bloqueo transaccional de archivos",
-    "Transactional File Locking is disabled. This is not a a supported configuraton. It may lead to difficult to isolate problems including file corruption. Please remove the `'filelocking.enabled' => false` configuration entry from your `config.php` to avoid these problems." : "El bloqueo transaccional de archivos está deshabilitado. Esta no es una configuración soportada. Podría causar problemas difíciles de aislar incluyendo la corrupción de archivos. Por favor, remueva la configuración 'filelocking.enabled' => false` de su archivo config.php para evitar estos problemas.",
     "The database is used for transactional file locking. To enhance performance, please configure memcache, if available." : "La base de datos está siendo utilizada para bloqueo de ficheros transaccionales. Para mejorar el rendimiento, por favor configure memcache, si está disponible.",
     "Forwarded for headers" : "Cabeceras Reenviado para",
     "Your \"trusted_proxies\" setting is not correctly set, it should be an array." : "La configuración de \"trusted_proxies\" es incorrecta, debería ser un arreglo.",
@@ -236,6 +235,7 @@ OC.L10N.register(
     "Architecture" : "Arquitectura",
     "64-bit" : "64 bits",
     "Temporary space available" : "Espacio temporal disponible",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "El directorio temporal de esta instancia apunta a un directorio que no existe o que no tiene permisos de escritura.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "No se pudo verificar la ruta temporal de PHP - no fue apropiadamente establecida a un directorio. Valor retornado: %s",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "No se pudo verificar el espacio disponible de la ruta temporal de PHP o no se encontró espacio libre disponible. Ruta temporal: %s",
     "- %.1f GiB available in %s (PHP temporary directory)" : "- %.1f GiB disponibles en %s (directorio temporal de PHP)",
@@ -603,7 +603,6 @@ OC.L10N.register(
     "Could not register device" : "No se pudo registrar el dispositivo",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Hubieron demasiadas solicitudes desde su red. Vuelva a intentarlo más tarde o contacte a su administrador si se trata de un error.",
     "Error" : "Error",
-    "Account documentation" : "Documentación de la cuenta",
     "Administration documentation" : "Documentación de administración",
     "Documentation" : "Documentación",
     "Forum" : "Foro",
@@ -626,6 +625,7 @@ OC.L10N.register(
     "The new email address is %s" : "La nueva dirección de correo electrónico es %s",
     "Apps" : "Aplicaciones",
     "Personal info" : "Información Personal",
+    "Transactional File Locking is disabled. This is not a a supported configuraton. It may lead to difficult to isolate problems including file corruption. Please remove the `'filelocking.enabled' => false` configuration entry from your `config.php` to avoid these problems." : "El bloqueo transaccional de archivos está deshabilitado. Esta no es una configuración soportada. Podría causar problemas difíciles de aislar incluyendo la corrupción de archivos. Por favor, remueva la configuración 'filelocking.enabled' => false` de su archivo config.php para evitar estos problemas.",
     "for Argon2 for password hashing" : "para el hash de contraseñas para Argon2",
     "It seems like you are running a 32-bit PHP version. Nextcloud needs 64-bit to run well. Please upgrade your OS and PHP to 64-bit!" : "Parece que está utilizando una versión de PHP de 32 bits. Nextcloud necesita la versión de 64 bits para funcionar correctamente. ¡Por favor, actualice su sistema operativo y PHP a 64 bits!",
     "Machine translation" : "Traducción de máquina",
@@ -745,6 +745,7 @@ OC.L10N.register(
     "The app will be downloaded from the App Store" : "La aplicación será descargada de la tienda de aplicaciones",
     "The app has been enabled but needs to be updated." : "Esta app ha sido habilitada pero requiere ser actualizada.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Error: Esta aplicación no se puede habilitar porque genera inestabilidad en el servidor",
-    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "La aplicación ha sido habilitada pero necesita ser actualizada. Serás redireccionado a la página de actualización en 5 segundos. "
+    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "La aplicación ha sido habilitada pero necesita ser actualizada. Serás redireccionado a la página de actualización en 5 segundos. ",
+    "Account documentation" : "Documentación de la cuenta"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

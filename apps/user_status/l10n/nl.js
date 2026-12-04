@@ -28,7 +28,7 @@ OC.L10N.register(
     "Status message" : "Statusbericht",
     "Set absence period" : "Afwezigheidsperiode instellen",
     "Set absence period and replacement" : "Afwezigheidsperiode en vervanging instellen",
-    "Your status was set automatically" : "Uw status is automatisch ingesteld",
+    "Your status was set automatically" : "Je status is automatisch ingesteld",
     "Clear status message" : "Statusbericht wissen",
     "Set status message" : "Statusbericht instellen",
     "Online" : "Online",
@@ -46,6 +46,6 @@ OC.L10N.register(
     "Today" : "Vandaag",
     "This week" : "Deze week",
     "Mute all notifications" : "Onderdruk alle meldingen",
-    "Appear offline" : "Toon afwezig"
+    "Appear offline" : "Offline weergeven"
 },
 "nplurals=2; plural=(n != 1);");

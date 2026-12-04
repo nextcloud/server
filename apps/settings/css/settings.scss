@@ -53,10 +53,8 @@ input {
 		outline: 2px solid var(--color-main-text) !important;
 	}
 
-	.icon-file-text {
-		filter: var(--primary-invert-if-dark);
-		width: 20px;
-		height: 20px;
+	&__icon {
+		flex: 0 0 20px;
 	}
 }
 
@@ -351,6 +349,18 @@ table.grid td.date {
 }
 
 /* correctly display help icons next to headings */
+
+.settings-docs-link {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--default-clickable-area);
+	height: var(--default-clickable-area);
+	// Keep the clickable area without growing the heading line
+	margin-block: calc((var(--default-clickable-area) - 16px) / -2);
+	vertical-align: middle;
+	color: var(--color-text-maxcontrast);
+}
 
 .icon-info {
 	padding: 11px 20px;

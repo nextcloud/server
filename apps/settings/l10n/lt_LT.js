@@ -177,7 +177,6 @@ OC.L10N.register(
     "Email test was successfully sent" : "Bandomasis laiškas buvo sėkmingai išsiųstas",
     "You have not set or verified your email server configuration, yet. Please head over to the \"Basic settings\" in order to set them. Afterwards, use the \"Send email\" button below the form to verify your settings." : "Jūs dar nenustatėte ir nepatikrinote savo el. pašto serverio konfigūracijos. Norėdami ją nustatyti, eikite į skyrių „Pagrindiniai nustatymai“. Po to naudokite mygtuką „Siųsti el. laišką“, esantį po forma, kad patikrintumėte savo nustatymus.",
     "Transactional File Locking" : "Transakcinis failų užrakinimas",
-    "Transactional File Locking is disabled. This is not a a supported configuraton. It may lead to difficult to isolate problems including file corruption. Please remove the `'filelocking.enabled' => false` configuration entry from your `config.php` to avoid these problems." : "Transakcinių failų užrakinimas išjungtas. Tai nėra palaikoma konfigūracija. Tai gali sukelti sunkumų išskiriant problemas, įskaitant failų sugadinimą. Norėdami išvengti šių problemų, pašalinkite konfigūracijos įrašą „filelocking.enabled“ => false iš savo `config.php` failo.",
     "The database is used for transactional file locking. To enhance performance, please configure memcache, if available." : "Duomenų bazė naudojama transakciniams failams užrakinti. Norėdami pagerinti našumą, sukonfigūruokite „memcache“, jei yra.",
     "Forwarded for headers" : "Persiųsta dėl antraščių",
     "Your \"trusted_proxies\" setting is not correctly set, it should be an array." : "Jūsų nustatymas „trusted_proxies“ nustatytas neteisingai, tai turėtų būti masyvas.",
@@ -840,7 +839,6 @@ OC.L10N.register(
     "Could not register device" : "Nepavyko registruoti įrenginio",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Iš jūsų tinklo buvo per daug užklausų. Bandykite dar kartą vėliau arba, jeigu tai klaida, susisiekite su savo administratoriumi.",
     "Error" : "Klaida",
-    "Account documentation" : "Paskyros dokumentacija",
     "Administration documentation" : "Administracinė dokumentacija",
     "Documentation" : "Dokumentacija",
     "Forum" : "Forumas",
@@ -865,6 +863,7 @@ OC.L10N.register(
     "The new email address is %s" : "Naujasis el. pašto adresas yra %s",
     "Apps" : "Programėlės",
     "Personal info" : "Asmeninė informacija",
+    "Transactional File Locking is disabled. This is not a a supported configuraton. It may lead to difficult to isolate problems including file corruption. Please remove the `'filelocking.enabled' => false` configuration entry from your `config.php` to avoid these problems." : "Transakcinių failų užrakinimas išjungtas. Tai nėra palaikoma konfigūracija. Tai gali sukelti sunkumų išskiriant problemas, įskaitant failų sugadinimą. Norėdami išvengti šių problemų, pašalinkite konfigūracijos įrašą „filelocking.enabled“ => false iš savo `config.php` failo.",
     "for Argon2 for password hashing" : "„Argon2“ slaptažodžių maišymui",
     "Server identifier isn’t configured. It is recommended if your Nextcloud instance is running on several PHP servers. Add a server ID in your configuration." : "Serverio identifikatorius nėra nustatytas. Tai rekomenduojama, jei jūsų „Nextcloud“ elementas veikia keliuose PHP serveriuose. Konfigūracijoje įveskite serverio ID.",
     "MariaDB version 10.3 detected, this version is end-of-life and only supported as part of Ubuntu 20.04. MariaDB >=%1$s and <=%2$s is suggested for best performance, stability and functionality with this version of Nextcloud." : "Aptikta „MariaDB“ 10.3 versija, ši versija yra nebenaudojama ir palaikoma tik kaip „Ubuntu 20.04“ dalis. Siekiant geriausio našumo, stabilumo ir funkcionalumo su šia „Nextcloud“ versija, rekomenduojama naudoti MariaDB „>=%1$s“ ir „<=%2$s“.",
@@ -1048,6 +1047,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "Programėlė įjungta, bet turi būti atnaujinta.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Klaida: Ši programėlė negali būti įjungta, nes ji neigiamai veikia serverio stabilumą",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Programėlė įjungta, tačiau turi būti atnaujinta. Po 5 sekundžių būsite peradresuoti į atnaujinimo puslapį.",
+    "Account documentation" : "Paskyros dokumentacija",
     "Time zone" : "Laiko juosta"
 },
 "nplurals=4; plural=(n % 10 == 1 && (n % 100 > 19 || n % 100 < 11) ? 0 : (n % 10 >= 2 && n % 10 <=9) && (n % 100 > 19 || n % 100 < 11) ? 1 : n % 1 != 0 ? 2: 3);");

@@ -162,7 +162,6 @@
     "Email test was successfully sent" : "A tesztlevél sikeresen elküldve",
     "You have not set or verified your email server configuration, yet. Please head over to the \"Basic settings\" in order to set them. Afterwards, use the \"Send email\" button below the form to verify your settings." : "Még nincs beállítva vagy kipróbálva az e-mail-kiszolgáló. Ugorjon az „Alapvető beállítások” szakaszhoz, hogy beállítsa. Ezután a lenti „E-mail küldése” gombbal ellenőrizheti a beállításokat.",
     "Transactional File Locking" : "Tranzakciós fájlzárolás",
-    "Transactional File Locking is disabled. This is not a a supported configuraton. It may lead to difficult to isolate problems including file corruption. Please remove the `'filelocking.enabled' => false` configuration entry from your `config.php` to avoid these problems." : "A tranzakciós fájlzárolás le van tiltva. Ez a konfiguráció nem támogatott. Nehezen kibogozható problémákhoz vezethet, többek között adatvesztéshez. Távolítsa el a `'filelocking.enabled' => false` bejegyzést a `config.php` fájlból, hogy elkerülje ezeket a problémákat.",
     "The database is used for transactional file locking. To enhance performance, please configure memcache, if available." : "A tranzakciós fájlzárolás jelenleg az adatbázis segítségével történik. A teljesítmény javítása érdekében állítsa be a memcache-t, ha elérhető.",
     "Forwarded for headers" : "Továbbítva a fejlécekhez",
     "Your \"trusted_proxies\" setting is not correctly set, it should be an array." : "A „trusted_proxies” beállítás nincs megfelelően megadva, egy tömbnek kell lennie.",
@@ -221,6 +220,7 @@
     "Database version" : "Adatbázis-verzió",
     "Architecture" : "Architektúra",
     "64-bit" : "64 bites",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "A példány ideiglenes könyvtára egy nem létező vagy egy nem írható könyvtárra mutat.",
     "Your database does not run with \"READ COMMITTED\" transaction isolation level. This can cause problems when multiple actions are executed in parallel." : "Az adatbázis nem „READ COMMITTED” tranzakcióizolációs szinttel fut. Ez problémákat okozhat több egyidejű esemény végrehajtásakor.",
     "Profile information" : "Profilinformációk",
     "Profile picture, full name, email, phone number, address, website, Twitter, organisation, role, headline, biography, and whether your profile is enabled" : "Profilkép, teljes név, e-mail-cím, telefonszám, cím, weboldal, Twitter-fiók, szervezet, szerepkör, címsor, életrajz és hogy engedélyezett-e",
@@ -542,7 +542,6 @@
     "Contacts" : "Névjegyek",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Túl sok kérés érkezett a hálózatától. Próbálja újra később, vagy ha ez egy hiba, akkor forduljon a rendszergazdához.",
     "Error" : "Hiba",
-    "Account documentation" : "Fiók dokumentációja",
     "Administration documentation" : "Rengszergazdai dokumentáció",
     "Documentation" : "Dokumentáció",
     "Forum" : "Fórum",
@@ -566,6 +565,7 @@
     "The new email address is %s" : "Az új e-mail-cím: %s",
     "Apps" : "Alkalmazások",
     "Personal info" : "Személyes információk",
+    "Transactional File Locking is disabled. This is not a a supported configuraton. It may lead to difficult to isolate problems including file corruption. Please remove the `'filelocking.enabled' => false` configuration entry from your `config.php` to avoid these problems." : "A tranzakciós fájlzárolás le van tiltva. Ez a konfiguráció nem támogatott. Nehezen kibogozható problémákhoz vezethet, többek között adatvesztéshez. Távolítsa el a `'filelocking.enabled' => false` bejegyzést a `config.php` fájlból, hogy elkerülje ezeket a problémákat.",
     "Machine translation" : "Gépi fordítás",
     "Image generation" : "Képelőállítás",
     "Text processing" : "Szövegfeldolgozás",
@@ -663,6 +663,7 @@
     "The app will be downloaded from the App Store" : "Az alkalmazás letöltésre kerül az alkalmazástárból",
     "Error: This app cannot be enabled because it makes the server unstable" : "Hiba: az alkalmazás nem nem engedélyezhető, mert instabillá tenné a kiszolgálót",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Ez az alkalmazás engedélyezett, de frissíteni kell. 5 másodpercen belül a frissítési oldalra lesz irányítva.",
+    "Account documentation" : "Fiók dokumentációja",
     "Time zone" : "Időzóna"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

@@ -170,7 +170,6 @@ OC.L10N.register(
     "Email test was successfully sent" : "Тестът на имейла беше изпратен успешно",
     "You have not set or verified your email server configuration, yet. Please head over to the \"Basic settings\" in order to set them. Afterwards, use the \"Send email\" button below the form to verify your settings." : "Все още не сте задали или потвърдили конфигурацията на имейл сървъра си. Моля, отидете на „Основни настройки“, за да ги зададете. След това използвайте бутона „Изпращане на имейл“ под формата, за да потвърдите настройките си.",
     "Transactional File Locking" : "Заключване на транзакционни файлове",
-    "Transactional File Locking is disabled. This is not a a supported configuraton. It may lead to difficult to isolate problems including file corruption. Please remove the `'filelocking.enabled' => false` configuration entry from your `config.php` to avoid these problems." : "Заключването на транзакционни файлове е деактивирано. Това не е поддържана конфигурация. Може да доведе до трудни за изолиране проблеми, включително повреда на файлове. Моля, премахнете конфигурационния запис `'filelocking.enabled' => false` от вашия `config.php`, за да избегнете тези проблеми.",
     "The database is used for transactional file locking. To enhance performance, please configure memcache, if available." : "Базата данни се използва за заключване на транзакционни файлове. За да подобрите производителността, моля конфигурирайте memcache, ако е наличен.",
     "Forwarded for headers" : "Препратено за хедери",
     "Your \"trusted_proxies\" setting is not correctly set, it should be an array." : "Настройката ви „trusted_proxies“ не е зададена правилно, трябва да е масив.",
@@ -308,6 +307,7 @@ OC.L10N.register(
     "_The task pickup speed has been slow in the last day. Many tasks took longer than 4 minutes to be picked up. Consider setting up a worker to process tasks in the background._::_The task pickup speed has been slow in the last %n days. Many tasks took longer than 4 minutes to be picked up. Consider setting up a worker to process tasks in the background._" : ["Скоростта на получаване на задачи е бавна през последния ден. Много задачи отнемаха повече от 4 минути, за да бъдат получени. Помислете за настройване на работник, който да обработва задачите във фонов режим.","Скоростта на получаване на задачи е бавна през последните %nдни. Много задачи отнемаха повече от 4 минути, за да бъдат получени. Помислете за настройване на работник, който да обработва задачите във фонов режим."],
     "_A lot of tasks failed in the last day. Consider checking the nextcloud log for errors and investigating whether the AI provider apps have been set up correctly._::_A lot of tasks failed in the last %n days. Consider checking the nextcloud log for errors and investigating whether the AI provider apps have been set up correctly._" : ["Много задачи се провалиха през последния ден. Помислете за проверка на лога на nextcloud за грешки и за проучване дали приложенията на доставчика на изкуствен интелект са настроени правилно.","Много задачи се провалиха през последните %n дни. Помислете за проверка на лога на nextcloud за грешки и за проучване дали приложенията на доставчика на изкуствен интелект са настроени правилно."],
     "Temporary space available" : "Налично временно място",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "Временната директория на този екземпляр сочи към несъществуваща директория или такава, която не може да се записва.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "Грешка при проверка на временния PHP път - не беше правилно зададен към директория. Върната стойност: %s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "PHP функцията \"disk_free_space\" е деактивирана, което предотвратява проверката за достатъчно място във временните директории.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "Грешка при проверка на наличното дисково пространство за временния PHP път или не е върнато свободно дисково пространство. Временен път: %s",
@@ -764,7 +764,6 @@ OC.L10N.register(
     "Could not register device" : "Устройството не може да се регистрира",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Имаше твърде много заявки от вашата мрежа. Опитайте отново по-късно или се свържете с вашия администратор, ако това е грешка.",
     "Error" : "Грешка",
-    "Account documentation" : "Документация по сметката",
     "Administration documentation" : "Административна документация",
     "Documentation" : "Документация",
     "Forum" : "Форум",
@@ -789,6 +788,7 @@ OC.L10N.register(
     "The new email address is %s" : "Новият имейл адрес е %s",
     "Apps" : "Приложения",
     "Personal info" : "Лични данни",
+    "Transactional File Locking is disabled. This is not a a supported configuraton. It may lead to difficult to isolate problems including file corruption. Please remove the `'filelocking.enabled' => false` configuration entry from your `config.php` to avoid these problems." : "Заключването на транзакционни файлове е деактивирано. Това не е поддържана конфигурация. Може да доведе до трудни за изолиране проблеми, включително повреда на файлове. Моля, премахнете конфигурационния запис `'filelocking.enabled' => false` от вашия `config.php`, за да избегнете тези проблеми.",
     "for Argon2 for password hashing" : "за Argon2 за хеширане на пароли",
     "MariaDB version 10.3 detected, this version is end-of-life and only supported as part of Ubuntu 20.04. MariaDB >=%1$s and <=%2$s is suggested for best performance, stability and functionality with this version of Nextcloud." : "Открита е версия 10.3 на MariaDB. Тази версия е с изтекъл срок на експлоатация и се поддържа само като част от Ubuntu 20.04. За най-добра производителност, стабилност и функционалност с тази версия на Nextcloud се препоръчва MariaDB >= %1$s и <= %2$s.",
     "It seems like you are running a 32-bit PHP version. Nextcloud needs 64-bit to run well. Please upgrade your OS and PHP to 64-bit!" : "Изглежда, че използвате 32-битова версия на PHP. Nextcloud се нуждае от 64-битова версия, за да работи правилно. Моля, актуализирайте операционната си система и PHP до 64-битова!",
@@ -951,6 +951,7 @@ OC.L10N.register(
     "If you continue you will still be able to install the app. Note that the app might not work as expected." : "Ако продължите, пак ще можете да инсталирате приложението. Обърнете внимание, че приложението може да не работи както се очаква.",
     "The app has been enabled but needs to be updated." : "Приложението е активирано, но е необходимо да се актуализира.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Грешка: Това приложение не може да бъде активирано, защото прави сървъра нестабилен",
-    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Приложението е активирано, но трябва да бъде актуализирано. Ще бъдете пренасочени към страницата за актуализация след 5 секунди."
+    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Приложението е активирано, но трябва да бъде актуализирано. Ще бъдете пренасочени към страницата за актуализация след 5 секунди.",
+    "Account documentation" : "Документация по сметката"
 },
 "nplurals=2; plural=(n != 1);");

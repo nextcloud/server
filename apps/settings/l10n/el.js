@@ -175,7 +175,6 @@ OC.L10N.register(
     "Email test was successfully sent" : "Το δοκιμαστικό email στάλθηκε με επιτυχία",
     "You have not set or verified your email server configuration, yet. Please head over to the \"Basic settings\" in order to set them. Afterwards, use the \"Send email\" button below the form to verify your settings." : "Δεν έχετε ορίσει ή επαληθεύσει τις ρυθμίσεις του διακομιστή email ακόμη. Παρακαλούμε μεταβείτε στις \"Βασικές ρυθμίσεις\" για να τις ορίσετε. Στη συνέχεια, χρησιμοποιήστε το κουμπί \"Αποστολή email\" κάτω από τη φόρμα για να επαληθεύσετε τις ρυθμίσεις σας.",
     "Transactional File Locking" : "Συναλλακτικό κλείδωμα αρχείων",
-    "Transactional File Locking is disabled. This is not a a supported configuraton. It may lead to difficult to isolate problems including file corruption. Please remove the `'filelocking.enabled' => false` configuration entry from your `config.php` to avoid these problems." : "Το συναλλακτικό κλείδωμα αρχείων είναι απενεργοποιημένο. Αυτή δεν είναι μια υποστηριζόμενη διαμόρφωση. Μπορεί να οδηγήσει σε δύσκολα στον εντοπισμό προβλήματα, συμπεριλαμβανομένης της καταστροφής αρχείων. Παρακαλούμε αφαιρέστε την καταχώριση `'filelocking.enabled' => false` από το αρχείο `config.php` για να αποφύγετε αυτά τα προβλήματα.",
     "The database is used for transactional file locking. To enhance performance, please configure memcache, if available." : "Η βάση δεδομένων χρησιμοποιείται για το συναλλακτικό κλείδωμα αρχείων. Για να βελτιώσετε την απόδοση, παρακαλούμε ρυθμίστε το memcache, εάν είναι διαθέσιμο.",
     "Forwarded for headers" : "Επικεφαλίδες Forwarded for",
     "Your \"trusted_proxies\" setting is not correctly set, it should be an array." : "Η ρύθμιση \"trusted_proxies\" δεν είναι σωστά ορισμένη, θα πρέπει να είναι πίνακας.",
@@ -328,6 +327,7 @@ OC.L10N.register(
     "The Task Processing worker does not seem to be running. The last run was at %s." : "Η διεργασία επεξεργασίας εργασιών δεν φαίνεται να εκτελείται. Η τελευταία εκτέλεση ήταν στις %s.",
     "The Task Processing worker does not seem to be running. It seems it has never run so far." : "Η διεργασία επεξεργασίας εργασιών δεν φαίνεται να εκτελείται. Φαίνεται ότι δεν έχει εκτελεστεί ποτέ μέχρι στιγμής.",
     "Temporary space available" : "Διαθέσιμος προσωρινός χώρος",
+    "The temporary directory of this instance points to an either non-existing or non-writable directory." : "Ο προσωρινός κατάλογος αυτής της εγκατάστασης οδηγεί σε έναν κατάλογο είτε ανύπαρκτο είτε μη εγγράψιμο.",
     "Error while checking the temporary PHP path - it was not properly set to a directory. Returned value: %s" : "Σφάλμα κατά τον έλεγχο της προσωρινής διαδρομής PHP - δεν είχε οριστεί σωστά σε κατάλογο. Επιστράφηκε η τιμή: %s",
     "The PHP function \"disk_free_space\" is disabled, which prevents the check for enough space in the temporary directories." : "Η συνάρτηση PHP \"disk_free_space\" είναι απενεργοποιημένη, κάτι που εμποδίζει τον έλεγχο για επαρκή χώρο στους προσωρινούς καταλόγους.",
     "Error while checking the available disk space of temporary PHP path or no free disk space returned. Temporary path: %s" : "Σφάλμα κατά τον έλεγχο του διαθέσιμου χώρου δίσκου της προσωρινής διαδρομής PHP ή δεν επιστράφηκε ελεύθερος χώρος δίσκου. Προσωρινή διαδρομή: %s",
@@ -826,7 +826,6 @@ OC.L10N.register(
     "Could not register device" : "Δεν ήταν δυνατή η καταχώριση της συσκευής",
     "There were too many requests from your network. Retry later or contact your administrator if this is an error." : "Υπήρξαν πάρα πολλά αιτήματα από το δίκτυό σας. Δοκιμάστε ξανά αργότερα ή επικοινωνήστε με τον διαχειριστή σας εάν πρόκειται για σφάλμα.",
     "Error" : "Σφάλμα",
-    "Account documentation" : "Τεκμηρίωση λογαριασμού",
     "Administration documentation" : "Τεκμηρίωση διαχειριστή",
     "Documentation" : "Τεκμηρίωση",
     "Forum" : "Φόρουμ",
@@ -851,6 +850,7 @@ OC.L10N.register(
     "The new email address is %s" : "Η νέα διεύθυνση ηλεκτρονικής αλληλογραφίας είναι %s",
     "Apps" : "Εφαρμογές",
     "Personal info" : "Προσωπικές πληροφορίες",
+    "Transactional File Locking is disabled. This is not a a supported configuraton. It may lead to difficult to isolate problems including file corruption. Please remove the `'filelocking.enabled' => false` configuration entry from your `config.php` to avoid these problems." : "Το συναλλακτικό κλείδωμα αρχείων είναι απενεργοποιημένο. Αυτή δεν είναι μια υποστηριζόμενη διαμόρφωση. Μπορεί να οδηγήσει σε δύσκολα στον εντοπισμό προβλήματα, συμπεριλαμβανομένης της καταστροφής αρχείων. Παρακαλούμε αφαιρέστε την καταχώριση `'filelocking.enabled' => false` από το αρχείο `config.php` για να αποφύγετε αυτά τα προβλήματα.",
     "for Argon2 for password hashing" : "για Argon2 για κατακερματισμό συνθηματικών",
     "Server identifier isn’t configured. It is recommended if your Nextcloud instance is running on several PHP servers. Add a server ID in your configuration." : "Το αναγνωριστικό διακομιστή δεν έχει ρυθμιστεί. Συνιστάται εάν η εγκατάσταση του Nextcloud εκτελείται σε πολλαπλούς διακομιστές PHP. Προσθέστε ένα αναγνωριστικό διακομιστή (server ID) στις ρυθμίσεις σας.",
     "MariaDB version 10.3 detected, this version is end-of-life and only supported as part of Ubuntu 20.04. MariaDB >=%1$s and <=%2$s is suggested for best performance, stability and functionality with this version of Nextcloud." : "Εντοπίστηκε η έκδοση MariaDB 10.3. Αυτή η έκδοση έχει φτάσει στο τέλος της διάρκειας ζωής της (end-of-life) και υποστηρίζεται μόνο ως μέρος του Ubuntu 20.04. Προτείνεται MariaDB >=%1$s και <=%2$s για βέλτιστη απόδοση, σταθερότητα και λειτουργικότητα με αυτήν την έκδοση του Nextcloud.",
@@ -1033,6 +1033,7 @@ OC.L10N.register(
     "If you continue you will still be able to install the app. Note that the app might not work as expected." : "Εάν συνεχίσετε, θα μπορείτε ακόμα να εγκαταστήσετε την εφαρμογή. Σημειώστε ότι η εφαρμογή ενδέχεται να μην λειτουργεί όπως αναμένεται.",
     "The app has been enabled but needs to be updated." : "Η εφαρμογή έχει ενεργοποιηθεί αλλά χρειάζεται ενημέρωση.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Σφάλμα: Αυτή η εφαρμογή δεν μπορεί να ενεργοποιηθεί επειδή καθιστά τον διακομιστή ασταθή",
-    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Η εφαρμογή έχει ενεργοποιηθεί αλλά χρειάζεται ενημέρωση. Θα μεταφερθείτε στη σελίδα ενημέρωσης σε 5 δευτερόλεπτα."
+    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Η εφαρμογή έχει ενεργοποιηθεί αλλά χρειάζεται ενημέρωση. Θα μεταφερθείτε στη σελίδα ενημέρωσης σε 5 δευτερόλεπτα.",
+    "Account documentation" : "Τεκμηρίωση λογαριασμού"
 },
 "nplurals=2; plural=(n != 1);");

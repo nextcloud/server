@@ -12,6 +12,7 @@ import { emit } from '@nextcloud/event-bus'
 import { t } from '@nextcloud/l10n'
 import { confirmPassword } from '@nextcloud/password-confirmation'
 import { generateOcsUrl, generateUrl } from '@nextcloud/router'
+import escapeHTML from 'escape-html'
 import logger from '../logger.ts'
 import { formatTag, parseIdFromLocation, parseTags } from '../utils.ts'
 import { davClient } from './davClient.ts'
@@ -121,10 +122,10 @@ export async function updateTag(tag: TagWithId): Promise<void> {
 	<d:propertyupdate xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns">
 		<d:set>
 			<d:prop>
-				<oc:display-name>${tag.displayName}</oc:display-name>
+				<oc:display-name>${escapeHTML(tag.displayName)}</oc:display-name>
 				<oc:user-visible>${tag.userVisible}</oc:user-visible>
 				<oc:user-assignable>${tag.userAssignable}</oc:user-assignable>
-				<nc:color>${tag?.color || null}</nc:color>
+				<nc:color>${tag.color ? escapeHTML(tag.color) : null}</nc:color>
 			</d:prop>
 		</d:set>
 	</d:propertyupdate>`

@@ -375,7 +375,7 @@ class AuthSettingsControllerTest extends TestCase {
 			->with('sessionid')
 			->willReturn($currentToken);
 		$this->tokenProvider->expects($this->once())
-			->method('getTokenByUser')
+			->method('getAllTokensByUser')
 			->with($this->uid)
 			->willReturn([$currentToken, $otherToken, $appPassword]);
 
@@ -412,7 +412,7 @@ class AuthSettingsControllerTest extends TestCase {
 
 		$this->session->method('getId')->willReturn('sessionid');
 		$this->tokenProvider->method('getToken')->willReturn($currentToken);
-		$this->tokenProvider->method('getTokenByUser')->willReturn([$currentToken, $otherToken, $wipingToken]);
+		$this->tokenProvider->method('getAllTokensByUser')->willReturn([$currentToken, $otherToken, $wipingToken]);
 
 		$this->tokenProvider->expects($this->once())
 			->method('invalidateTokenById')
@@ -428,7 +428,7 @@ class AuthSettingsControllerTest extends TestCase {
 
 		$this->session->method('getId')->willReturn('sessionid');
 		$this->tokenProvider->method('getToken')->willReturn($currentToken);
-		$this->tokenProvider->method('getTokenByUser')
+		$this->tokenProvider->method('getAllTokensByUser')
 			->willReturn([$currentToken, $this->mockAuthToken(11), $this->mockAuthToken(12)]);
 
 		$event = $this->createMock(IEvent::class);
@@ -458,7 +458,7 @@ class AuthSettingsControllerTest extends TestCase {
 
 		$this->session->method('getId')->willReturn('sessionid');
 		$this->tokenProvider->method('getToken')->willReturn($currentToken);
-		$this->tokenProvider->method('getTokenByUser')->willReturn([$currentToken]);
+		$this->tokenProvider->method('getAllTokensByUser')->willReturn([$currentToken]);
 
 		$this->tokenProvider->expects($this->never())->method('invalidateTokenById');
 		$this->activityManager->expects($this->never())->method('publish');
