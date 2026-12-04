@@ -334,7 +334,11 @@ abstract class Node implements INode {
 	 * Returns the DAV Permissions with share and mount information stripped.
 	 */
 	public function getPublicDavPermissions(): string {
-		return str_replace(['S', 'M'], '', $this->getDavPermissions());
+		$permissions = str_replace(['S', 'M'], '', $this->getDavPermissions());
+		if (($this->getSharePermissions(null) & Constants::PERMISSION_SHARE) === 0) {
+			$permissions = str_replace('R', '', $permissions);
+		}
+		return $permissions;
 	}
 
 	public function getOwner(): ?IUser {
