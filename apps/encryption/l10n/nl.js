@@ -31,6 +31,7 @@ OC.L10N.register(
     "Cannot read this file, probably this is a shared file. Please ask the file owner to reshare the file with you." : "Kan dit bestand niet lezen, waarschijnlijk is het een gedeeld bestand. Vraag de eigenaar om het bestand opnieuw met je te delen.",
     "Encrypt the home storage" : "Versleutel de eigen serveropslag",
     "Recovery key password" : "Wachtwoord herstelsleulel",
+    "Passwords fields do not match" : "Wachtwoordvelden komen niet overeen",
     "Repeat recovery key password" : "Herhaal wachtwoord herstelsleutel",
     "Old recovery key password" : "Oude wachtwoord herstelsleutel",
     "New recovery key password" : "Nieuwe wachtwoord herstelsleutel",
