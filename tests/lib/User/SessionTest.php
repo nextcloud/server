@@ -107,6 +107,8 @@ class SessionTest extends TestCase {
 				'unsetMagicInCookie',
 			])
 			->getMock();
+
+		self::invokePrivate($this->userSession, 'throttler', [$this->throttler]);
 	}
 
 	public static function isLoggedInData(): array {
@@ -539,8 +541,10 @@ class SessionTest extends TestCase {
 
 		$userSession = $this->getMockBuilder(Session::class)
 			->setConstructorArgs([$manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher])
-			->onlyMethods(['loginWithCredentials', 'supportsCookies', 'createSessionToken', 'getUser'])
+			->onlyMethods(['loginWithCredentials', 'supportsCookies', 'createSessionToken', 'getUser','getThrottler'])
 			->getMock();
+
+		$userSession->method('getThrottler')->willReturn($this->throttler);
 
 		$this->tokenProvider->expects($this->once())
 			->method('getToken')
@@ -583,7 +587,7 @@ class SessionTest extends TestCase {
 				}
 			);
 
-		$userSession->logClientIn('john', 'doe', $request, $this->throttler);
+		$userSession->logClientIn('john', 'doe', $request);
 	}
 
 	public function testLogClientInUnexist(): void {
@@ -612,7 +616,7 @@ class SessionTest extends TestCase {
 			->with('unexist')
 			->willReturn([]);
 
-		$this->assertFalse($userSession->logClientIn('unexist', 'doe', $request, $this->throttler));
+		$this->assertFalse($userSession->logClientIn('unexist', 'doe', $request));
 	}
 
 	public function testLogClientInWithTokenPassword(): void {
@@ -622,8 +626,10 @@ class SessionTest extends TestCase {
 
 		$userSession = $this->getMockBuilder(Session::class)
 			->setConstructorArgs([$manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher])
-			->onlyMethods(['loginWithCredentials', 'supportsCookies', 'createSessionToken', 'getUser'])
+			->onlyMethods(['loginWithCredentials', 'supportsCookies', 'createSessionToken', 'getUser', 'getThrottler'])
 			->getMock();
+
+		$userSession->method('getThrottler')->willReturn($this->throttler);
 
 		$this->tokenProvider->expects($this->once())
 			->method('getToken')
@@ -651,7 +657,7 @@ class SessionTest extends TestCase {
 			->with('192.168.0.1')
 			->willReturn(0);
 
-		$this->assertTrue($userSession->logClientIn('john', 'I-AM-AN-APP-PASSWORD', $request, $this->throttler));
+		$this->assertTrue($userSession->logClientIn('john', 'I-AM-AN-APP-PASSWORD', $request));
 	}
 
 	public function testLogClientInWithTokenPasswordDispatchesBeforeLoginOnce(): void {
@@ -681,8 +687,10 @@ class SessionTest extends TestCase {
 
 		$userSession = $this->getMockBuilder(Session::class)
 			->setConstructorArgs([$this->manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher])
-			->onlyMethods(['prepareUserLogin'])
+			->onlyMethods(['prepareUserLogin','getThrottler'])
 			->getMock();
+
+		$userSession->method('getThrottler')->willReturn($this->throttler);
 
 		$beforeLoginEvents = [];
 		$this->dispatcher->method('dispatchTyped')
@@ -692,7 +700,7 @@ class SessionTest extends TestCase {
 				}
 			});
 
-		$this->assertTrue($userSession->logClientIn('john', 'I-AM-AN-APP-PASSWORD', $request, $this->throttler));
+		$this->assertTrue($userSession->logClientIn('john', 'I-AM-AN-APP-PASSWORD', $request));
 		$this->assertEquals([new BeforeUserLoggedInEvent('john', 'I-AM-AN-APP-PASSWORD')], $beforeLoginEvents);
 	}
 
@@ -705,8 +713,10 @@ class SessionTest extends TestCase {
 
 		$userSession = $this->getMockBuilder(Session::class)
 			->setConstructorArgs([$manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher])
-			->onlyMethods(['loginWithCredentials', 'isTwoFactorEnforced'])
+			->onlyMethods(['loginWithCredentials', 'isTwoFactorEnforced', 'getThrottler'])
 			->getMock();
+
+		$userSession->method('getThrottler')->willReturn($this->throttler);
 
 		$this->tokenProvider->expects($this->once())
 			->method('getToken')
@@ -756,7 +766,7 @@ class SessionTest extends TestCase {
 				}
 			);
 
-		$userSession->logClientIn('john', 'doe', $request, $this->throttler);
+		$userSession->logClientIn('john', 'doe', $request);
 	}
 
 	public function testTryTokenLoginNoHeaderNoSessionCookie(): void {
@@ -1014,9 +1024,11 @@ class SessionTest extends TestCase {
 			->getMock();
 		$userSession = $this->getMockBuilder(Session::class)
 			//override, otherwise tests will fail because of setcookie()
-			->onlyMethods(['setMagicInCookie', 'setLoginName'])
+			->onlyMethods(['setMagicInCookie', 'setLoginName','getThrottler'])
 			->setConstructorArgs([$manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher])
 			->getMock();
+
+		$userSession->method('getThrottler')->willReturn($this->throttler);
 
 		$user = $this->createMock(IUser::class);
 		$token = 'goodToken';
@@ -1115,9 +1127,11 @@ class SessionTest extends TestCase {
 			->getMock();
 		$userSession = $this->getMockBuilder(Session::class)
 			//override, otherwise tests will fail because of setcookie()
-			->onlyMethods(['setMagicInCookie'])
+			->onlyMethods(['setMagicInCookie','getThrottler'])
 			->setConstructorArgs([$manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher])
 			->getMock();
+
+		$userSession->method('getThrottler')->willReturn($this->throttler);
 
 		$user = $this->createMock(IUser::class);
 		$token = 'goodToken';
@@ -1911,7 +1925,6 @@ class SessionTest extends TestCase {
 				$this->equalTo('username'),
 				$this->equalTo('password'),
 				$this->equalTo($request),
-				$this->equalTo($this->throttler)
 			)->willReturn(true);
 
 		$user = $this->createMock(IUser::class);
@@ -1921,7 +1934,7 @@ class SessionTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 
-		$this->assertTrue($userSession->tryBasicAuthLogin($request, $this->throttler));
+		$this->assertTrue($userSession->tryBasicAuthLogin($request));
 
 		/** @var string|false $davAuthenticatedSet */
 		$this->assertSame('username', $davAuthenticatedSet);
@@ -1958,7 +1971,7 @@ class SessionTest extends TestCase {
 		$userSession->expects($this->never())
 			->method('logClientIn');
 
-		$this->assertFalse($userSession->tryBasicAuthLogin($request, $this->throttler));
+		$this->assertFalse($userSession->tryBasicAuthLogin($request));
 	}
 
 	public function testUpdateTokens(): void {
@@ -1976,8 +1989,10 @@ class SessionTest extends TestCase {
 
 		$userSession = $this->getMockBuilder(Session::class)
 			->setConstructorArgs([$manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher])
-			->onlyMethods(['loginWithCredentials', 'supportsCookies', 'createSessionToken', 'getUser'])
+			->onlyMethods(['loginWithCredentials', 'supportsCookies', 'createSessionToken', 'getUser', 'getThrottler'])
 			->getMock();
+
+		$userSession->method('getThrottler')->willReturn($this->throttler);
 
 		$this->tokenProvider->expects($this->once())
 			->method('getToken')
@@ -2022,7 +2037,7 @@ class SessionTest extends TestCase {
 				}
 			);
 
-		$this->assertFalse($userSession->logClientIn('john', 'I-AM-A-PASSWORD', $request, $this->throttler));
+		$this->assertFalse($userSession->logClientIn('john', 'I-AM-A-PASSWORD', $request));
 	}
 
 	public function testLogClientInThrottlerEmail(): void {
@@ -2035,8 +2050,10 @@ class SessionTest extends TestCase {
 
 		$userSession = $this->getMockBuilder(Session::class)
 			->setConstructorArgs([$manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher])
-			->onlyMethods(['loginWithCredentials', 'supportsCookies', 'createSessionToken', 'getUser'])
+			->onlyMethods(['loginWithCredentials', 'supportsCookies', 'createSessionToken', 'getUser', 'getThrottler'])
 			->getMock();
+
+		$userSession->method('getThrottler')->willReturn($this->throttler);
 
 		$this->tokenProvider->expects($this->once())
 			->method('getToken')
@@ -2085,7 +2102,7 @@ class SessionTest extends TestCase {
 				}
 			);
 
-		$this->assertFalse($userSession->logClientIn('john@foo.bar', 'I-AM-A-PASSWORD', $request, $this->throttler));
+		$this->assertFalse($userSession->logClientIn('john@foo.bar', 'I-AM-A-PASSWORD', $request));
 	}
 
 }
