@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace OCA\DAV\Connector\Sabre;
 
 use OC\Files\View;
+use OCA\DAV\Connector\Sabre\Exception\StorageNotAvailable;
 use OCA\DAV\Upload\UploadFolder;
 use OCP\Files\StorageNotAvailableException;
 use OCP\Util;
