@@ -16,9 +16,11 @@ use OCP\AppFramework\ORM\Attribute\Id;
 use OCP\AppFramework\ORM\Attribute\JoinColumn;
 use OCP\AppFramework\ORM\Attribute\ManyToOne;
 use OCP\AppFramework\ORM\Attribute\OneToOne;
+use OCP\AppFramework\ORM\IEntityExpressionBuilder;
 use OCP\AppFramework\ORM\Repository;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\DB\Schema\ColumnType;
+use OCP\IDBConnection;
 use OCP\Server;
 use Test\TestCase;
 
@@ -252,6 +254,32 @@ final class Order {
 	#[ManyToOne(targetEntity: Merchant::class)]
 	#[JoinColumn(name: 'merchant_id', referencedColumnName: 'id', nullable: true)]
 	public ?Merchant $merchant = null;
+}
+
+/**
+ * Exposes the query builders of Repository to the tests.
+ *
+ * @extends Repository<Order>
+ */
+final class OrderRepository extends Repository {
+	public const string entityClass = Order::class;
+
+	/**
+	 * @param \Closure(IEntityExpressionBuilder): list<string> $predicates
+	 * @return list<Order>
+	 */
+	public function findWhere(\Closure $predicates): array {
+		$qb = $this->getSelectQueryBuilder();
+		return $qb->where(...$predicates($qb->expr()))->getArrayResult();
+	}
+
+	/**
+	 * @param \Closure(IEntityExpressionBuilder): list<string> $predicates
+	 */
+	public function deleteWhere(\Closure $predicates): int {
+		$qb = $this->getDeleteStatementBuilder();
+		return $qb->where(...$predicates($qb->expr()))->executeStatement();
+	}
 }
 
 #[Entity(name: 'repository_binary')]
@@ -969,5 +997,44 @@ class RepositoryTest extends TestCase {
 		$repo->deleteBy(['value' => $binaryValue->value]);
 
 		$this->assertCount(0, iterator_to_array($repo->findBy(['id' => $binaryValue->id])));
+	}
+
+	/**
+	 * @return list<Order>
+	 */
+	private function createOrders(int $count): array {
+		$orderRepo = $this->getRepository(Order::class);
+		$orders = [];
+		for ($i = 0; $i < $count; $i++) {
+			$order = new Order();
+			$orderRepo->insert($order);
+			$orders[] = $order;
+		}
+		return $orders;
+	}
+
+	public function testSelectQueryBuilder(): void {
+		$orders = $this->createOrders(3);
+		$orderRepo = new OrderRepository(Server::get(IDBConnection::class), Server::get(EntityManager::class));
+
+		$found = $orderRepo->findWhere(fn (IEntityExpressionBuilder $expr) => [
+			$expr->gt('id', $orders[0]->id),
+			$expr->lte('id', $orders[1]->id),
+		]);
+		$this->assertCount(1, $found);
+		$this->assertEquals($orders[1]->id, $found[0]->id);
+	}
+
+	public function testDeleteStatementBuilder(): void {
+		$orders = $this->createOrders(3);
+		$orderRepo = new OrderRepository(Server::get(IDBConnection::class), Server::get(EntityManager::class));
+
+		$this->assertEquals(2, $orderRepo->deleteWhere(fn (IEntityExpressionBuilder $expr) => [
+			$expr->in('id', [$orders[0]->id, $orders[2]->id]),
+		]));
+
+		$remaining = iterator_to_array($orderRepo->findBy(['id' => [$orders[0]->id, $orders[1]->id, $orders[2]->id]]), false);
+		$this->assertCount(1, $remaining);
+		$this->assertEquals($orders[1]->id, $remaining[0]->id);
 	}
 }
