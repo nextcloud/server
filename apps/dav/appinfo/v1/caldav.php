@@ -83,6 +83,7 @@ $calDavBackend = new CalDavBackend(
 	$logger,
 	$dispatcher,
 	$config,
+	Server::get(IAppConfig::class),
 	Server::get(\OCA\DAV\CalDAV\Sharing\Backend::class),
 	Server::get(FederatedCalendarMapper::class),
 	Server::get(ICacheFactory::class),
