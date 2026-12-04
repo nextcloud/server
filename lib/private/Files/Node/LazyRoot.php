@@ -43,7 +43,7 @@ class LazyRoot extends LazyFolder implements IRootFolder, Emitter {
 	}
 
 	#[\Override]
-	public function getByIdInPath(int $id, string $path) {
+	public function getByIdInPath(int $id, string $path): array {
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
@@ -59,6 +59,16 @@ class LazyRoot extends LazyFolder implements IRootFolder, Emitter {
 
 	#[\Override]
 	public function getAppDataDirectoryName(): string {
+		return $this->__call(__FUNCTION__, func_get_args());
+	}
+
+	#[\Override]
+	public function getMountsIn(string $mountPoint): array {
+		return $this->__call(__FUNCTION__, func_get_args());
+	}
+
+	#[\Override]
+	public function getMount(string $mountPoint): IMountPoint {
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 

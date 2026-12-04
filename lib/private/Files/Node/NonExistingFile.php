@@ -11,31 +11,28 @@ namespace OC\Files\Node;
 use OCP\Files\NotFoundException;
 
 class NonExistingFile extends File {
-	/**
-	 * @param string $newPath
-	 * @throws \OCP\Files\NotFoundException
-	 */
-	public function rename($newPath) {
+	#[\Override]
+	public function move(string $targetPath): \OCP\Files\Node {
 		throw new NotFoundException();
 	}
 
 	#[\Override]
-	public function delete() {
+	public function delete(): void {
 		throw new NotFoundException();
 	}
 
 	#[\Override]
-	public function copy($targetPath) {
+	public function copy(string $targetPath): \OCP\Files\Node {
 		throw new NotFoundException();
 	}
 
 	#[\Override]
-	public function touch($mtime = null) {
+	public function touch(?int $mtime = null): void {
 		throw new NotFoundException();
 	}
 
 	#[\Override]
-	public function getId() {
+	public function getId(): ?int {
 		if ($this->fileInfo) {
 			return parent::getId();
 		} else {
@@ -44,7 +41,7 @@ class NonExistingFile extends File {
 	}
 
 	#[\Override]
-	public function getInternalPath() {
+	public function getInternalPath(): string {
 		if ($this->fileInfo) {
 			return parent::getInternalPath();
 		} else {
@@ -53,12 +50,12 @@ class NonExistingFile extends File {
 	}
 
 	#[\Override]
-	public function stat() {
+	public function stat(): array {
 		throw new NotFoundException();
 	}
 
 	#[\Override]
-	public function getMTime() {
+	public function getMTime(): int {
 		if ($this->fileInfo) {
 			return parent::getMTime();
 		} else {
@@ -67,7 +64,7 @@ class NonExistingFile extends File {
 	}
 
 	#[\Override]
-	public function getSize($includeMounts = true): int|float {
+	public function getSize(bool $includeMounts = true): int|float {
 		if ($this->fileInfo) {
 			return parent::getSize($includeMounts);
 		} else {
@@ -76,7 +73,7 @@ class NonExistingFile extends File {
 	}
 
 	#[\Override]
-	public function getEtag() {
+	public function getEtag(): string {
 		if ($this->fileInfo) {
 			return parent::getEtag();
 		} else {
@@ -85,7 +82,7 @@ class NonExistingFile extends File {
 	}
 
 	#[\Override]
-	public function getPermissions() {
+	public function getPermissions(): int {
 		if ($this->fileInfo) {
 			return parent::getPermissions();
 		} else {
@@ -94,7 +91,7 @@ class NonExistingFile extends File {
 	}
 
 	#[\Override]
-	public function isReadable() {
+	public function isReadable(): bool {
 		if ($this->fileInfo) {
 			return parent::isReadable();
 		} else {
@@ -103,7 +100,7 @@ class NonExistingFile extends File {
 	}
 
 	#[\Override]
-	public function isUpdateable() {
+	public function isUpdateable(): bool {
 		if ($this->fileInfo) {
 			return parent::isUpdateable();
 		} else {
@@ -112,7 +109,7 @@ class NonExistingFile extends File {
 	}
 
 	#[\Override]
-	public function isDeletable() {
+	public function isDeletable(): bool {
 		if ($this->fileInfo) {
 			return parent::isDeletable();
 		} else {
@@ -121,7 +118,7 @@ class NonExistingFile extends File {
 	}
 
 	#[\Override]
-	public function isShareable() {
+	public function isShareable(): bool {
 		if ($this->fileInfo) {
 			return parent::isShareable();
 		} else {
@@ -130,12 +127,12 @@ class NonExistingFile extends File {
 	}
 
 	#[\Override]
-	public function getContent() {
+	public function getContent(): string {
 		throw new NotFoundException();
 	}
 
 	#[\Override]
-	public function putContent($data) {
+	public function putContent($data): void {
 		throw new NotFoundException();
 	}
 

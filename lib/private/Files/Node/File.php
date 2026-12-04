@@ -10,29 +10,17 @@ namespace OC\Files\Node;
 
 use OCP\Constants;
 use OCP\Files\GenericFileException;
+use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
-use OCP\Lock\LockedException;
 
 class File extends Node implements \OCP\Files\File {
-	/**
-	 * Creates a Folder that represents a non-existing path
-	 *
-	 * @param string $path path
-	 * @return NonExistingFile non-existing node
-	 */
 	#[\Override]
-	protected function createNonExistingNode($path) {
+	protected function createNonExistingNode(string $path): NonExistingFile {
 		return new NonExistingFile($this->root, $this->view, $path);
 	}
 
-	/**
-	 * @return string
-	 * @throws NotPermittedException
-	 * @throws GenericFileException
-	 * @throws LockedException
-	 */
 	#[\Override]
-	public function getContent() {
+	public function getContent(): string {
 		if ($this->checkPermissions(Constants::PERMISSION_READ)) {
 			$content = $this->view->file_get_contents($this->path);
 			if ($content === false) {
@@ -44,14 +32,8 @@ class File extends Node implements \OCP\Files\File {
 		}
 	}
 
-	/**
-	 * @param string|resource $data
-	 * @throws NotPermittedException
-	 * @throws GenericFileException
-	 * @throws LockedException
-	 */
 	#[\Override]
-	public function putContent($data) {
+	public function putContent($data): void {
 		if ($this->checkPermissions(Constants::PERMISSION_UPDATE)) {
 			$this->sendHooks(['preWrite']);
 			if ($this->view->file_put_contents($this->path, $data) === false) {
@@ -64,14 +46,8 @@ class File extends Node implements \OCP\Files\File {
 		}
 	}
 
-	/**
-	 * @param string $mode
-	 * @return resource|false
-	 * @throws NotPermittedException
-	 * @throws LockedException
-	 */
 	#[\Override]
-	public function fopen($mode) {
+	public function fopen(string $mode) {
 		$preHooks = [];
 		$postHooks = [];
 		$requiredPermissions = Constants::PERMISSION_READ;
@@ -106,13 +82,8 @@ class File extends Node implements \OCP\Files\File {
 		}
 	}
 
-	/**
-	 * @throws NotPermittedException
-	 * @throws \OCP\Files\InvalidPathException
-	 * @throws \OCP\Files\NotFoundException
-	 */
 	#[\Override]
-	public function delete() {
+	public function delete(): void {
 		if ($this->checkPermissions(Constants::PERMISSION_DELETE)) {
 			$this->sendHooks(['preDelete']);
 			$fileInfo = $this->getFileInfo();
@@ -125,22 +96,13 @@ class File extends Node implements \OCP\Files\File {
 		}
 	}
 
-	/**
-	 * @param string $type
-	 * @param bool $raw
-	 * @return string
-	 */
 	#[\Override]
-	public function hash($type, $raw = false) {
-		return $this->view->hash($type, $this->path, $raw);
-	}
-
-	/**
-	 * @inheritdoc
-	 */
-	#[\Override]
-	public function getChecksum() {
-		return $this->getFileInfo()->getChecksum();
+	public function hash(string $type, bool $raw = false): string {
+		$hash = $this->view->hash($type, $this->path, $raw);
+		if ($hash === false) {
+			throw new NotFoundException('Unable to compute hash of non-exiting file');
+		}
+		return $hash;
 	}
 
 	#[\Override]

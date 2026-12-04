@@ -35,7 +35,7 @@ abstract class AbstractTrash implements ITrash {
 
 	#[\Override]
 	public function getFileId(): int {
-		return $this->data->getId();
+		return $this->data->getId() ?? -1;
 	}
 
 	#[\Override]

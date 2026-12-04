@@ -1057,6 +1057,7 @@ class ManagerTest extends \Test\TestCase {
 			File::class,
 			[
 				'getId' => 108,
+				'getPath' => 'path',
 			],
 			'default',
 		];
@@ -1065,6 +1066,7 @@ class ManagerTest extends \Test\TestCase {
 			Node::class,
 			[
 				'getId' => 108,
+				'getPath' => 'path',
 			],
 			'default',
 		];
@@ -1105,6 +1107,7 @@ class ManagerTest extends \Test\TestCase {
 				'getPath' => 'path',
 				'getName' => 'name',
 				'getOwner' => $user0,
+				'getInternalPath' => 'not-null',
 			],
 			'default',
 		];
@@ -1122,6 +1125,7 @@ class ManagerTest extends \Test\TestCase {
 				'getPath' => 'path',
 				'getName' => 'name',
 				'getOwner' => $user0,
+				'getInternalPath' => 'not-null',
 			],
 			'default',
 		];
@@ -1159,6 +1163,8 @@ class ManagerTest extends \Test\TestCase {
 				'isShareable' => true,
 				'getPermissions' => Constants::PERMISSION_ALL,
 				'getId' => 42,
+				'getPath' => 'path',
+				'getInternalPath' => 'not-null',
 			],
 			'none',
 		];
@@ -1174,6 +1180,8 @@ class ManagerTest extends \Test\TestCase {
 				'getPermissions' => Constants::PERMISSION_ALL,
 				'getId' => 108,
 				'getOwner' => $user0,
+				'getPath' => 'path',
+				'getInternalPath' => 'not-null',
 			],
 			'default',
 		];
@@ -1190,6 +1198,8 @@ class ManagerTest extends \Test\TestCase {
 				'getPermissions' => Constants::PERMISSION_ALL,
 				'getId' => 108,
 				'getOwner' => $user0,
+				'getPath' => 'path',
+				'getInternalPath' => 'not-null',
 			],
 			'default',
 		];
@@ -1214,13 +1224,15 @@ class ManagerTest extends \Test\TestCase {
 				'getPermissions' => Constants::PERMISSION_READ | Constants::PERMISSION_UPDATE | Constants::PERMISSION_SHARE,
 				'getId' => 108,
 				'getOwner' => $user0,
+				'getPath' => 'path',
+				'getInternalPath' => 'not-null',
 			],
 			'remote',
 		];
 
 		$data[] = [[null, IShare::TYPE_REMOTE, $remoteFile, $user2, $user0, $user0, 1, null, null], null, false];
 		$data[] = [[null, IShare::TYPE_REMOTE, $remoteFile, $user2, $user0, $user0, 3, null, null], null, false];
-		$data[] = [[null, IShare::TYPE_REMOTE, $remoteFile, $user2, $user0, $user0, 31, null, null], 'You cannot share "" with more permission than you have yourself.', true];
+		$data[] = [[null, IShare::TYPE_REMOTE, $remoteFile, $user2, $user0, $user0, 31, null, null], 'You cannot share "path" with more permission than you have yourself.', true];
 
 		return $data;
 	}
@@ -1234,7 +1246,7 @@ class ManagerTest extends \Test\TestCase {
 				$return->method('getUID')
 					->willReturn($uid);
 			} elseif ($methodName === 'getMountPoint') {
-				$return = $this->createMock($return);
+				$return = $this->createMockForIntersectionOfInterfaces([IMountPoint::class, $return]);
 			}
 			$mock->method($methodName)->willReturn($return);
 		}
@@ -1295,6 +1307,7 @@ class ManagerTest extends \Test\TestCase {
 		]);
 
 		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->method('getInternalPath')->willReturn('files');
 
 		$userFolder
 			->method('getId')
@@ -1372,6 +1385,7 @@ class ManagerTest extends \Test\TestCase {
 		]);
 
 		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->method('getInternalPath')->willReturn('files');
 		$userFolder
 			->method('isSubNode')
 			->with($userFolder)
@@ -2081,6 +2095,7 @@ class ManagerTest extends \Test\TestCase {
 
 	public function testUserCreateChecksShareWithGroupMembersOnlySharedGroup(): void {
 		$node = $this->createMock(Folder::class);
+		$node->method('getInternalPath')->willReturn('files');
 		$node
 			->method('getId')
 			->willReturn(108);
@@ -2092,6 +2107,7 @@ class ManagerTest extends \Test\TestCase {
 			->willReturn(true);
 
 		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->method('getInternalPath')->willReturn('files');
 		$userFolder
 			->method('getById')
 			->with(108)
@@ -2266,6 +2282,7 @@ class ManagerTest extends \Test\TestCase {
 
 	public function testUserCreateChecksIdenticalPathNotSharedWithUser(): void {
 		$node = $this->createMock(Folder::class);
+		$node->method('getInternalPath')->willReturn('files');
 		$node
 			->method('getId')
 			->willReturn(108);
@@ -2277,6 +2294,7 @@ class ManagerTest extends \Test\TestCase {
 			->willReturn(true);
 
 		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->method('getInternalPath')->willReturn('files');
 		$userFolder
 			->method('getById')
 			->with(108)
@@ -2489,6 +2507,7 @@ class ManagerTest extends \Test\TestCase {
 
 	public function testGroupCreateChecksShareWithGroupMembersOnlyInGroup(): void {
 		$node = $this->createMock(Folder::class);
+		$node->method('getInternalPath')->willReturn('files');
 		$node
 			->method('getId')
 			->willReturn(108);
@@ -2500,6 +2519,7 @@ class ManagerTest extends \Test\TestCase {
 			->willReturn(true);
 
 		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->method('getInternalPath')->willReturn('files');
 		$userFolder
 			->method('getById')
 			->with(108)
@@ -2678,6 +2698,7 @@ class ManagerTest extends \Test\TestCase {
 
 	public function testFileLinkCreateChecksNoPublicUpload(): void {
 		$node = $this->createMock(File::class);
+		$node->method('getInternalPath')->willReturn('files');
 		$node
 			->method('getId')
 			->willReturn(108);
@@ -2689,6 +2710,7 @@ class ManagerTest extends \Test\TestCase {
 			->willReturn(true);
 
 		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->method('getInternalPath')->willReturn('files');
 		$userFolder
 			->method('getById')
 			->with(108)
@@ -2743,6 +2765,7 @@ class ManagerTest extends \Test\TestCase {
 		$this->expectExceptionMessage('Public upload is not allowed.');
 
 		$node = $this->createMock(Folder::class);
+		$node->method('getInternalPath')->willReturn('files');
 		$node
 			->method('getId')
 			->willReturn(108);
@@ -2754,6 +2777,7 @@ class ManagerTest extends \Test\TestCase {
 			->willReturn(true);
 
 		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->method('getInternalPath')->willReturn('files');
 		$userFolder
 			->method('getById')
 			->with(108)
@@ -2805,6 +2829,7 @@ class ManagerTest extends \Test\TestCase {
 
 	public function testLinkCreateChecksPublicUpload(): void {
 		$node = $this->createMock(Folder::class);
+		$node->method('getInternalPath')->willReturn('files');
 		$node
 			->method('getId')
 			->willReturn(108);
@@ -2816,6 +2841,7 @@ class ManagerTest extends \Test\TestCase {
 			->willReturn(true);
 
 		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->method('getInternalPath')->willReturn('files');
 		$userFolder
 			->method('getById')
 			->with(108)
@@ -2867,6 +2893,7 @@ class ManagerTest extends \Test\TestCase {
 
 	public function testLinkCreateChecksReadOnly(): void {
 		$node = $this->createMock(Folder::class);
+		$node->method('getInternalPath')->willReturn('files');
 		$node
 			->method('getId')
 			->willReturn(108);
@@ -2878,6 +2905,7 @@ class ManagerTest extends \Test\TestCase {
 			->willReturn(true);
 
 		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->method('getInternalPath')->willReturn('files');
 		$userFolder
 			->method('getById')
 			->with(108)
@@ -3078,6 +3106,7 @@ class ManagerTest extends \Test\TestCase {
 		self::invokePrivate(Server::get(\OC\Core\Listener\RestrictInteractionListener::class), 'manager', [$manager]);
 
 		$node = $this->createMock(File::class);
+		$node->method('getInternalPath')->willReturn('files');
 		$node
 			->method('getId')
 			->willReturn(108);
@@ -3089,6 +3118,7 @@ class ManagerTest extends \Test\TestCase {
 			->willReturn(true);
 
 		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->method('getInternalPath')->willReturn('files');
 		$userFolder
 			->method('getById')
 			->with(108)
@@ -3735,7 +3765,7 @@ class ManagerTest extends \Test\TestCase {
 	}
 
 	public function testGetSharesByOwnerless(): void {
-		$mount = $this->createMock(IShareOwnerlessMount::class);
+		$mount = $this->createMockForIntersectionOfInterfaces([IMountPoint::class, IShareOwnerlessMount::class]);
 
 		$node = $this->createMock(Folder::class);
 		$node
@@ -5594,7 +5624,7 @@ class ManagerTest extends \Test\TestCase {
 		$share1 = $this->createMock(IShare::class);
 		$share2 = $this->createMock(IShare::class);
 
-		$mount = $this->createMock(IShareOwnerlessMount::class);
+		$mount = $this->createMockForIntersectionOfInterfaces([IMountPoint::class, IShareOwnerlessMount::class]);
 
 		$folder = $this->createMock(Folder::class);
 		$folder
@@ -5959,11 +5989,13 @@ class ManagerTest extends \Test\TestCase {
 		$storage1->method('instanceOfStorage')->willReturn(false);
 
 		$node1 = $this->createMock(File::class);
+		$node1->method('getInternalPath')->willReturn('files');
 		$node1->method('getId')->willReturn(1);
 		$node1->method('getPermissions')->willReturn(Constants::PERMISSION_ALL);
 		$node1->method('getStorage')->willReturn($storage1);
 
 		$userFolder1 = $this->createMock(IUserFolder::class);
+		$userFolder1->method('getInternalPath')->willReturn('files');
 		$userFolder1->method('getById')->willReturn([$node1]);
 		$userFolder1->method('getFirstNodeById')->willReturn($node1);
 		$this->rootFolder->method('getUserFolder')->willReturn($userFolder1);
@@ -5988,11 +6020,13 @@ class ManagerTest extends \Test\TestCase {
 		$storage2->method('instanceOfStorage')->willReturn(false);
 
 		$node2 = $this->createMock(File::class);
+		$node2->method('getInternalPath')->willReturn('files');
 		$node2->method('getId')->willReturn(2);
 		$node2->method('getPermissions')->willReturn(Constants::PERMISSION_ALL);
 		$node2->method('getStorage')->willReturn($storage2);
 
 		$userFolder2 = $this->createMock(IUserFolder::class);
+		$userFolder2->method('getInternalPath')->willReturn('files');
 		$userFolder2->method('getById')->willReturn([$node2]);
 		$userFolder2->method('getFirstNodeById')->willReturn($node2);
 		$this->rootFolder->method('getUserFolder')->willReturn($userFolder2);

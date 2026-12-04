@@ -87,7 +87,7 @@ class SimpleFileTest extends \Test\TestCase {
 
 	public function testGetContentInvalidAppData(): void {
 		$this->getAutoMock(File::class)->method('getContent')
-			->willReturn(false);
+			->willThrowException($this->createMock(NotFoundException::class));
 		$this->getAutoMock(File::class)->method('stat')->willReturn(false);
 
 		$parent = $this->createMock(Folder::class);

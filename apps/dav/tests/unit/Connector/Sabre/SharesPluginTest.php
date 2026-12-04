@@ -348,7 +348,7 @@ class SharesPluginTest extends \Test\TestCase {
 		$node->method('getInternalPath')
 			->willReturn($internalPath);
 		$node->method('getMountPoint')
-			->willReturn($mountPoint);
+			->willReturn($mountPoint ?? $this->createMock(IMountPoint::class));
 		if ($parent !== null) {
 			$node->method('getParent')
 				->willReturn($parent);

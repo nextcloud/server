@@ -9,6 +9,8 @@ namespace OCA\Files_Trashbin\Trash;
 
 use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\FileInfo;
+use OCP\Files\Mount\IMountPoint;
+use OCP\Files\Storage\IStorage;
 use OCP\IUser;
 
 class TrashItem implements ITrashItem {
@@ -54,33 +56,37 @@ class TrashItem implements ITrashItem {
 		return $this->user;
 	}
 
+	public function getDeletedBy(): ?IUser {
+		return $this->deletedBy;
+	}
+
 	#[\Override]
-	public function getEtag() {
+	public function getEtag(): string {
 		return $this->fileInfo->getEtag();
 	}
 
 	#[\Override]
-	public function getSize($includeMounts = true) {
+	public function getSize(bool $includeMounts = true): int|float {
 		return $this->fileInfo->getSize($includeMounts);
 	}
 
 	#[\Override]
-	public function getMtime() {
+	public function getMtime(): int {
 		return $this->fileInfo->getMtime();
 	}
 
 	#[\Override]
-	public function getName() {
+	public function getName(): string {
 		return $this->fileInfo->getName();
 	}
 
 	#[\Override]
-	public function getInternalPath() {
+	public function getInternalPath(): string {
 		return $this->fileInfo->getInternalPath();
 	}
 
 	#[\Override]
-	public function getPath() {
+	public function getPath(): string {
 		return $this->fileInfo->getPath();
 	}
 
@@ -90,82 +96,82 @@ class TrashItem implements ITrashItem {
 	}
 
 	#[\Override]
-	public function getMimePart() {
+	public function getMimePart(): string {
 		return $this->fileInfo->getMimePart();
 	}
 
 	#[\Override]
-	public function getStorage() {
+	public function getStorage(): IStorage {
 		return $this->fileInfo->getStorage();
 	}
 
 	#[\Override]
-	public function getId() {
+	public function getId(): ?int {
 		return $this->fileInfo->getId();
 	}
 
 	#[\Override]
-	public function isEncrypted() {
+	public function isEncrypted(): bool {
 		return $this->fileInfo->isEncrypted();
 	}
 
 	#[\Override]
-	public function getPermissions() {
+	public function getPermissions(): int {
 		return $this->fileInfo->getPermissions();
 	}
 
 	#[\Override]
-	public function getType() {
+	public function getType(): string {
 		return $this->fileInfo->getType();
 	}
 
 	#[\Override]
-	public function isReadable() {
+	public function isReadable(): bool {
 		return $this->fileInfo->isReadable();
 	}
 
 	#[\Override]
-	public function isUpdateable() {
+	public function isUpdateable(): bool {
 		return $this->fileInfo->isUpdateable();
 	}
 
 	#[\Override]
-	public function isCreatable() {
+	public function isCreatable(): bool {
 		return $this->fileInfo->isCreatable();
 	}
 
 	#[\Override]
-	public function isDeletable() {
+	public function isDeletable(): bool {
 		return $this->fileInfo->isDeletable();
 	}
 
 	#[\Override]
-	public function isShareable() {
+	public function isShareable(): bool {
 		return $this->fileInfo->isShareable();
 	}
 
 	#[\Override]
-	public function isShared() {
+	public function isShared(): bool {
 		return $this->fileInfo->isShared();
 	}
 
 	#[\Override]
-	public function isMounted() {
+	public function isMounted(): bool {
 		return $this->fileInfo->isMounted();
 	}
 
 	#[\Override]
-	public function getMountPoint() {
+	public function getMountPoint(): IMountPoint {
 		return $this->fileInfo->getMountPoint();
 	}
 
 	#[\Override]
-	public function getOwner() {
+	public function getOwner(): ?IUser {
 		return $this->fileInfo->getOwner();
 	}
 
 	#[\Override]
-	public function getChecksum() {
+	public function getChecksum(): string {
 		return $this->fileInfo->getChecksum();
 	}
 
@@ -199,15 +205,6 @@ class TrashItem implements ITrashItem {
 		return $this->fileInfo->getParentId();
 	}
 
-	#[\Override]
-	public function getDeletedBy(): ?IUser {
-		return $this->deletedBy;
-	}
-
-	/**
-	 * @inheritDoc
-	 * @return array<string, int|string|bool|float|string[]|int[]>
-	 */
 	#[\Override]
 	public function getMetadata(): array {
 		return $this->fileInfo->getMetadata();
