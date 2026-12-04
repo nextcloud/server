@@ -196,9 +196,22 @@ class LoginListener implements IEventListener {
 			$connection->writeToCache($cacheKey, $result);
 		}
 
-		$pwdGraceAuthNLimit = array_key_exists('pwdgraceauthnlimit', $result[0]) ? $result[0]['pwdgraceauthnlimit'] : [];
-		$pwdMaxAge = array_key_exists('pwdmaxage', $result[0]) ? $result[0]['pwdmaxage'] : [];
-		$pwdExpireWarning = array_key_exists('pwdexpirewarning', $result[0]) ? $result[0]['pwdexpirewarning'] : [];
+		if (!empty($result)) {
+			$pwdGraceAuthNLimit = array_key_exists('pwdgraceauthnlimit', $result[0]) ? $result[0]['pwdgraceauthnlimit'] : [];
+			$pwdMaxAge = array_key_exists('pwdmaxage', $result[0]) ? $result[0]['pwdmaxage'] : [];
+			$pwdExpireWarning = array_key_exists('pwdexpirewarning', $result[0]) ? $result[0]['pwdexpirewarning'] : [];
+		} else {
+			$pwdGraceAuthNLimit = [];
+			$pwdMaxAge = [];
+			$pwdExpireWarning = [];
+			$this->logger->warning(
+				self::class . ' - password policy entry {dn} could not be read',
+				[
+					'app' => 'user_ldap',
+					'dn' => $ppolicyDN,
+				]
+			);
+		}
 
 		// Handle grace login
 		if (!empty($pwdGraceUseTime)) {
