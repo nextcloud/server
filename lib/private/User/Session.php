@@ -63,10 +63,10 @@ use OCP\IUserSession;
 use OCP\Lockdown\ILockdownManager;
 use OC\Security\Bruteforce\Throttler;
 use OCP\Security\ISecureRandom;
+use OCP\Server;
 use OCP\Session\Exceptions\SessionNotAvailableException;
 use OCP\User\Events\PostLoginEvent;
 use OCP\Util;
-use OCP\Server;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\GenericEvent;
 
