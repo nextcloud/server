@@ -30,7 +30,12 @@ class Loader implements IMimeTypeLoader {
 	/** @psalm-var array<string, int> */
 	protected array $mimetypeIds;
 
-	private bool $loadedFromDatabase = false;
+	/** @psalm-var array<int, true> */
+	private array $reloadedMimetypeIds = [];
+
+	/** @psalm-var array<string, true> */
+	private array $reloadedMimetypes = [];
+
 	private ICache $cache;
 
 	public function __construct(
@@ -50,7 +55,8 @@ class Loader implements IMimeTypeLoader {
 		if (!$this->mimetypes) {
 			$this->loadMimetypes();
 		}
-		if (!isset($this->mimetypes[$id]) && !$this->loadedFromDatabase) {
+		if (!isset($this->mimetypes[$id]) && !isset($this->reloadedMimetypeIds[$id])) {
+			$this->reloadedMimetypeIds[$id] = true;
 			$this->loadMimetypes(true);
 		}
 		return $this->mimetypes[$id] ?? null;
@@ -75,7 +81,8 @@ class Loader implements IMimeTypeLoader {
 		if (!$this->mimetypeIds) {
 			$this->loadMimetypes();
 		}
-		if (!isset($this->mimetypeIds[$mimetype]) && !$this->loadedFromDatabase) {
+		if (!isset($this->mimetypeIds[$mimetype]) && !isset($this->reloadedMimetypes[$mimetype])) {
+			$this->reloadedMimetypes[$mimetype] = true;
 			$this->loadMimetypes(true);
 		}
 		return isset($this->mimetypeIds[$mimetype]);
@@ -88,7 +95,8 @@ class Loader implements IMimeTypeLoader {
 	public function reset(): void {
 		$this->mimetypes = [];
 		$this->mimetypeIds = [];
-		$this->loadedFromDatabase = false;
+		$this->reloadedMimetypeIds = [];
+		$this->reloadedMimetypes = [];
 		$this->cache->remove('mimetypes');
 	}
 
@@ -152,7 +160,6 @@ class Loader implements IMimeTypeLoader {
 			}
 			$result->closeCursor();
 			$this->cache->set('mimetypes', $mimetypes);
-			$this->loadedFromDatabase = true;
 		}
 
 		$this->mimetypes = $mimetypes;
