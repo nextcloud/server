@@ -23,7 +23,7 @@ OC.L10N.register(
     "Someone" : "Irgendjemand",
     "%s created %s" : "%s hat %s erstellt",
     "%s modified %s" : "%s hat %s geändert",
-    "%s deleted %s" : "%s hat  %s gelöscht",
+    "%s deleted %s" : "%s hat %s gelöscht",
     "%s accessed %s" : "%s hat auf %s zugegriffen",
     "%s renamed %s" : "%s hat %s umbenannt",
     "%s copied %s" : "%s hat %s kopiert",
