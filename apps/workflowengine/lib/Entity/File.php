@@ -166,17 +166,17 @@ class File implements IEntity, IDisplayText, IUrl, IIcon, IContextPortation {
 
 		switch ($this->eventName) {
 			case self::EVENT_NAMESPACE . 'postCreate':
-				return $this->l10n->t('%s created %s', $options);
+				return $this->l10n->t('%1$s created %2$s', $options);
 			case self::EVENT_NAMESPACE . 'postWrite':
-				return $this->l10n->t('%s modified %s', $options);
+				return $this->l10n->t('%1$s modified %2$s', $options);
 			case self::EVENT_NAMESPACE . 'postDelete':
-				return $this->l10n->t('%s deleted %s', $options);
+				return $this->l10n->t('%1$s deleted %2$s', $options);
 			case self::EVENT_NAMESPACE . 'postTouch':
-				return $this->l10n->t('%s accessed %s', $options);
+				return $this->l10n->t('%1$s accessed %2$s', $options);
 			case self::EVENT_NAMESPACE . 'postRename':
-				return $this->l10n->t('%s renamed %s', $options);
+				return $this->l10n->t('%1$s renamed %2$s', $options);
 			case self::EVENT_NAMESPACE . 'postCopy':
-				return $this->l10n->t('%s copied %s', $options);
+				return $this->l10n->t('%1$s copied %2$s', $options);
 			case MapperEvent::EVENT_ASSIGN:
 				$tagNames = [];
 				if ($this->event instanceof MapperEvent) {
