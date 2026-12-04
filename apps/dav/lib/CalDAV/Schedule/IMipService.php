@@ -706,9 +706,9 @@ class IMipService {
 	 *
 	 * @param EventReader $er
 	 *
-	 * @return string
+	 * @return string|null
 	 */
-	public function generateOccurringString(EventReader $er): string {
+	public function generateOccurringString(EventReader $er): ?string {
 		// initialize
 		$occurrence = null;
 		$occurrence2 = null;
@@ -717,6 +717,10 @@ class IMipService {
 		$er->recurrenceRewind();
 		// forward to current date
 		$er->recurrenceAdvanceTo($this->timeFactory->getDateTime());
+		// the last occurrence may still be in progress even though no future start remains
+		if ($er->recurrenceDate() === null) {
+			return null;
+		}
 		// calculate time difference from now to start of next event occurrence and minimize it
 		$occurrenceIn = $this->minimizeInterval($this->timeFactory->getDateTime()->diff($er->recurrenceDate()));
 		// store next occurrence value
