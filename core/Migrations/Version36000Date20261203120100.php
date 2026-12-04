@@ -26,7 +26,9 @@ class Version36000Date20261203120100 extends SimpleMigrationStep {
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {
 		/** @var ISchemaWrapper $schema */
 		$schema = $schemaClosure();
-		$schema->dropAutoincrementColumn('systemtag', 'id');
+		if ($schema->hasTable('systemtag')) {
+			$schema->dropAutoincrementColumn('systemtag', 'id');
+		}
 		return $schema;
 	}
 }
