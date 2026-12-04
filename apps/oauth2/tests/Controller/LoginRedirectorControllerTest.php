@@ -317,6 +317,100 @@ final class LoginRedirectorControllerTest extends TestCase {
 		$this->assertEquals($expected, $this->loginRedirectorController->authorize('MyClientId', 'MyState', 'code', '', 'short', 'S256'));
 	}
 
+	public function testAuthorizeRejectsCodeChallengeWithTrailingNewline(): void {
+		$client = new Client();
+		$client->clientIdentifier = 'MyClientIdentifier';
+		$client->redirectUri = 'http://foo.bar';
+		$this->clientMapper
+			->expects($this->once())
+			->method('getByIdentifier')
+			->with('MyClientId')
+			->willReturn($client);
+		$this->session
+			->expects($this->never())
+			->method('set');
+		$this->config
+			->expects($this->once())
+			->method('getSystemValueBool')
+			->with('oauth2.enable_oc_clients', false)
+			->willReturn(false);
+
+		$expected = new RedirectResponse('http://foo.bar?error=invalid_request&error_description=Invalid+code_challenge&state=MyState');
+		$this->assertEquals($expected, $this->loginRedirectorController->authorize('MyClientId', 'MyState', 'code', '', str_repeat('a', 43) . "\n", 'S256'));
+	}
+
+	public function testAuthorizeRejectsCodeChallengeThatIsNotASha256Hash(): void {
+		// 44 characters of the right alphabet can never be the S256 transform of a verifier
+		$client = new Client();
+		$client->clientIdentifier = 'MyClientIdentifier';
+		$client->redirectUri = 'http://foo.bar';
+		$this->clientMapper
+			->expects($this->once())
+			->method('getByIdentifier')
+			->with('MyClientId')
+			->willReturn($client);
+		$this->session
+			->expects($this->never())
+			->method('set');
+		$this->config
+			->expects($this->once())
+			->method('getSystemValueBool')
+			->with('oauth2.enable_oc_clients', false)
+			->willReturn(false);
+
+		$expected = new RedirectResponse('http://foo.bar?error=invalid_request&error_description=Invalid+code_challenge&state=MyState');
+		$this->assertEquals($expected, $this->loginRedirectorController->authorize('MyClientId', 'MyState', 'code', '', str_repeat('a', 44), 'S256'));
+	}
+
+	public function testAuthorizeStoresChallengeAndDropsPendingFlowToken(): void {
+		$codeChallenge = str_repeat('a', 43);
+		$client = new Client();
+		$client->name = 'MyClientName';
+		$client->clientIdentifier = 'MyClientIdentifier';
+		$client->redirectUri = 'http://foo.bar';
+		$this->clientMapper
+			->expects($this->once())
+			->method('getByIdentifier')
+			->with('MyClientId')
+			->willReturn($client);
+		$stored = [];
+		$this->session
+			->expects($this->exactly(3))
+			->method('set')
+			->willReturnCallback(function (string $key, string|array $value) use (&$stored): void {
+				$stored[$key] = $value;
+			});
+		// A consent page of an earlier request must not complete with the values of this one
+		$this->session
+			->expects($this->once())
+			->method('remove')
+			->with(ClientFlowLoginController::STATE_NAME);
+		$this->urlGenerator
+			->expects($this->once())
+			->method('linkToRouteAbsolute')
+			->with(
+				'core.ClientFlowLogin.showAuthPickerPage',
+				[
+					'clientIdentifier' => 'MyClientIdentifier',
+					'providedRedirectUri' => '',
+				]
+			)
+			->willReturn('https://example.com/?clientIdentifier=foo');
+		$this->config
+			->expects($this->once())
+			->method('getSystemValueBool')
+			->with('oauth2.enable_oc_clients', false)
+			->willReturn(false);
+
+		$expected = new RedirectResponse('https://example.com/?clientIdentifier=foo');
+		$this->assertEquals($expected, $this->loginRedirectorController->authorize('MyClientId', 'MyState', 'code', '', $codeChallenge, 'S256'));
+		$this->assertSame([
+			'oauth.state' => ['clientIdentifier' => 'MyClientIdentifier', 'state' => 'MyState'],
+			'oauth.code_challenge' => $codeChallenge,
+			'oauth.code_challenge_method' => 'S256',
+		], $stored);
+	}
+
 	public function testAuthorizeWithLegacyOcClient(): void {
 		$client = new Client();
 		$client->name = 'MyClientName';

@@ -30,9 +30,10 @@ use OCP\Security\ISecureRandom;
 
 #[OpenAPI(scope: OpenAPI::SCOPE_DEFAULT)]
 final class LoginRedirectorController extends Controller {
-	private const string PKCE_STRING_PATTERN = '/^[A-Za-z0-9._~-]{43,128}$/';
+	// An S256 code challenge is the unpadded base64url encoding of a SHA-256 hash, which is always 43 characters
+	private const string CODE_CHALLENGE_PATTERN = '/^[A-Za-z0-9_-]{43}$/D';
 
-	private const string LEGACY_LOCALHOST_REDIRECT_PATTERN = '/^http:\/\/localhost:[0-9]+$/';
+	private const string LEGACY_LOCALHOST_REDIRECT_PATTERN = '/^http:\/\/localhost:[0-9]+$/D';
 
 	public function __construct(
 		string $appName,
@@ -81,7 +82,7 @@ final class LoginRedirectorController extends Controller {
 		$params['state'] = $state;
 
 		$separator = str_contains($redirectUri, '?') ? '&' : '?';
-		return new RedirectResponse($redirectUri . $separator . http_build_query($params) . $fragment);
+		return new RedirectResponse($redirectUri . $separator . http_build_query($params, '', '&') . $fragment);
 	}
 
 	/**
@@ -126,7 +127,7 @@ final class LoginRedirectorController extends Controller {
 			return $this->buildErrorRedirectResponse($client->redirectUri, $redirect_uri, 'invalid_request', $state, 'code_challenge required');
 		}
 
-		if ($code_challenge !== '' && preg_match(self::PKCE_STRING_PATTERN, $code_challenge) !== 1) {
+		if ($code_challenge !== '' && preg_match(self::CODE_CHALLENGE_PATTERN, $code_challenge) !== 1) {
 			return $this->buildErrorRedirectResponse($client->redirectUri, $redirect_uri, 'invalid_request', $state, 'Invalid code_challenge');
 		}
 
@@ -144,6 +145,9 @@ final class LoginRedirectorController extends Controller {
 			$providedRedirectUri = $redirect_uri;
 		}
 
+		// The values below are stored once per session. A consent page that is still open from an
+		// earlier request must not be able to complete with them, so its flow token is dropped here.
+		$this->session->remove(ClientFlowLoginController::STATE_NAME);
 		$this->session->set('oauth.state', [
 			'clientIdentifier' => $client->clientIdentifier,
 			'state' => $state,

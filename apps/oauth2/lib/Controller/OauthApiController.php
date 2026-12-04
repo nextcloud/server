@@ -44,7 +44,7 @@ final class OauthApiController extends Controller {
 	// the authorization code expires after 10 minutes
 	public const int AUTHORIZATION_CODE_EXPIRES_AFTER = 10 * 60;
 
-	private const string PKCE_STRING_PATTERN = '/^[A-Za-z0-9._~-]{43,128}$/';
+	private const string PKCE_STRING_PATTERN = '/^[A-Za-z0-9._~-]{43,128}$/D';
 
 	public function __construct(
 		string $appName,
@@ -74,7 +74,7 @@ final class OauthApiController extends Controller {
 	 * @param ?string $refresh_token Refresh token
 	 * @param ?string $client_id Client ID
 	 * @param ?string $client_secret Client secret
-	 * @param ?string $code_verifier PKCE code verifier in RFC 7636 format (required if code_challenge was provided)
+	 * @param ?string $code_verifier PKCE code verifier in RFC 7636 format (required if code_challenge was provided, rejected otherwise)
 	 * @throws Exception
 	 * @return JSONResponse<Http::STATUS_OK, array{access_token: string, token_type: string, expires_in: int, refresh_token: string, user_id: string, "x.nc-gss.secondary_url"?: ?string}, array{}>|JSONResponse<Http::STATUS_BAD_REQUEST, array{error: string}, array{}>
 	 *
@@ -148,44 +148,6 @@ final class OauthApiController extends Controller {
 				$response->throttle(['invalid_request' => 'authorization_code_expired', 'expired_since' => $expiredSince]);
 				return $response;
 			}
-
-			// verify PKCE code_verifier if code_challenge was provided
-			$hashedCodeChallenge = $accessToken->hashedCodeChallenge;
-			if ($hashedCodeChallenge !== null && $hashedCodeChallenge !== '') {
-				if ($code_verifier === null || $code_verifier === '') {
-					$response = new JSONResponse([
-						'error' => 'invalid_request',
-					], Http::STATUS_BAD_REQUEST);
-					$response->throttle(['invalid_request' => 'code_verifier_required']);
-					return $response;
-				}
-
-				if (preg_match(self::PKCE_STRING_PATTERN, $code_verifier) !== 1) {
-					$response = new JSONResponse([
-						'error' => 'invalid_grant',
-					], Http::STATUS_BAD_REQUEST);
-					$response->throttle(['invalid_grant' => 'invalid_code_verifier']);
-					return $response;
-				}
-
-				$codeChallengeMethod = $accessToken->codeChallengeMethod;
-				if ($codeChallengeMethod !== 'S256') {
-					$response = new JSONResponse([
-						'error' => 'invalid_grant',
-					], Http::STATUS_BAD_REQUEST);
-					$response->throttle(['invalid_grant' => 'unsupported_code_challenge_method']);
-					return $response;
-				}
-
-				$expectedHash = rtrim(strtr(base64_encode(hash('sha256', $code_verifier, true)), '+/', '-_'), '=');
-				if (!hash_equals($hashedCodeChallenge, $expectedHash)) {
-					$response = new JSONResponse([
-						'error' => 'invalid_grant',
-					], Http::STATUS_BAD_REQUEST);
-					$response->throttle(['invalid_grant' => 'pkce_verification_failed']);
-					return $response;
-				}
-			}
 		}
 
 		try {
@@ -233,6 +195,54 @@ final class OauthApiController extends Controller {
 			], Http::STATUS_BAD_REQUEST);
 			$response->throttle(['invalid_client' => 'client ID or secret does not match']);
 			return $response;
+		}
+
+		if ($grant_type === 'authorization_code') {
+			// Verify the PKCE code verifier only for an authenticated client, so the answer says nothing to anybody else
+			$hashedCodeChallenge = $accessToken->hashedCodeChallenge;
+			if ($hashedCodeChallenge !== null && $hashedCodeChallenge !== '') {
+				if ($code_verifier === null || $code_verifier === '') {
+					$response = new JSONResponse([
+						'error' => 'invalid_request',
+					], Http::STATUS_BAD_REQUEST);
+					$response->throttle(['invalid_request' => 'code_verifier_required']);
+					return $response;
+				}
+
+				if (preg_match(self::PKCE_STRING_PATTERN, $code_verifier) !== 1) {
+					$response = new JSONResponse([
+						'error' => 'invalid_grant',
+					], Http::STATUS_BAD_REQUEST);
+					$response->throttle(['invalid_grant' => 'invalid_code_verifier']);
+					return $response;
+				}
+
+				$codeChallengeMethod = $accessToken->codeChallengeMethod;
+				if ($codeChallengeMethod !== 'S256') {
+					$response = new JSONResponse([
+						'error' => 'invalid_grant',
+					], Http::STATUS_BAD_REQUEST);
+					$response->throttle(['invalid_grant' => 'unsupported_code_challenge_method']);
+					return $response;
+				}
+
+				$expectedHash = rtrim(strtr(base64_encode(hash('sha256', $code_verifier, true)), '+/', '-_'), '=');
+				if (!hash_equals($hashedCodeChallenge, $expectedHash)) {
+					$response = new JSONResponse([
+						'error' => 'invalid_grant',
+					], Http::STATUS_BAD_REQUEST);
+					$response->throttle(['invalid_grant' => 'pkce_verification_failed']);
+					return $response;
+				}
+			} elseif ($code_verifier !== null && $code_verifier !== '') {
+				// A code verifier is only valid for a code that was requested with a code challenge (RFC 9700 section 2.1.1).
+				// Accepting it here would hide that the challenge was stripped from the authorization request.
+				$response = new JSONResponse([
+					'error' => 'invalid_grant',
+				], Http::STATUS_BAD_REQUEST);
+				$response->throttle(['invalid_grant' => 'unexpected_code_verifier']);
+				return $response;
+			}
 		}
 
 		$decryptedToken = $this->crypto->decrypt($accessToken->encryptedToken, $code);

@@ -241,7 +241,9 @@ final class OauthApiControllerTest extends TestCase {
 		$this->timeFactory->method('now')
 			->willReturn($dateNow);
 
-		$this->assertEquals($expected, $this->oauthApiController->getToken('authorization_code', 'validcode', null, null, null));
+		$this->arrangeAuthenticatedClient();
+
+		$this->assertEquals($expected, $this->oauthApiController->getToken('authorization_code', 'validcode', null, 'clientId', 'clientSecret'));
 	}
 
 	public function testGetTokenPkceRejectsInvalidVerifierFormat(): void {
@@ -266,7 +268,93 @@ final class OauthApiControllerTest extends TestCase {
 		$this->timeFactory->method('now')
 			->willReturn($dateNow);
 
-		$this->assertEquals($expected, $this->oauthApiController->getToken('authorization_code', 'validcode', null, null, null, 'short'));
+		$this->arrangeAuthenticatedClient();
+
+		$this->assertEquals($expected, $this->oauthApiController->getToken('authorization_code', 'validcode', null, 'clientId', 'clientSecret', 'short'));
+	}
+
+	public function testGetTokenPkceRejectsVerifierWithTrailingNewline(): void {
+		$expected = new JSONResponse([
+			'error' => 'invalid_grant',
+		], Http::STATUS_BAD_REQUEST);
+		$expected->throttle(['invalid_grant' => 'invalid_code_verifier']);
+
+		$accessToken = new AccessToken();
+		$accessToken->clientId = 42;
+		$accessToken->codeCreatedAt = 100;
+		$accessToken->hashedCodeChallenge = str_repeat('a', 43);
+		$accessToken->codeChallengeMethod = 'S256';
+
+		$this->accessTokenMapper->method('getByCode')
+			->with('validcode')
+			->willReturn($accessToken);
+
+		$dateNow = (new \DateTimeImmutable())->setTimestamp(101);
+		$this->timeFactory->method('now')
+			->willReturn($dateNow);
+
+		$this->arrangeAuthenticatedClient();
+
+		$this->assertEquals($expected, $this->oauthApiController->getToken('authorization_code', 'validcode', null, 'clientId', 'clientSecret', str_repeat('a', 43) . "\n"));
+	}
+
+	public function testGetTokenRejectsVerifierWithoutChallenge(): void {
+		// The authorization request had no code challenge, so a code verifier must not be accepted
+		$expected = new JSONResponse([
+			'error' => 'invalid_grant',
+		], Http::STATUS_BAD_REQUEST);
+		$expected->throttle(['invalid_grant' => 'unexpected_code_verifier']);
+
+		$accessToken = new AccessToken();
+		$accessToken->clientId = 42;
+		$accessToken->codeCreatedAt = 100;
+
+		$this->accessTokenMapper->method('getByCode')
+			->with('validcode')
+			->willReturn($accessToken);
+
+		$dateNow = (new \DateTimeImmutable())->setTimestamp(101);
+		$this->timeFactory->method('now')
+			->willReturn($dateNow);
+
+		$this->arrangeAuthenticatedClient();
+
+		$this->assertEquals($expected, $this->oauthApiController->getToken('authorization_code', 'validcode', null, 'clientId', 'clientSecret', str_repeat('a', 43)));
+	}
+
+	public function testGetTokenChecksClientBeforePkce(): void {
+		// A caller that cannot authenticate as the client must not learn whether the verifier matches
+		$expected = new JSONResponse([
+			'error' => 'invalid_client',
+		], Http::STATUS_BAD_REQUEST);
+		$expected->throttle(['invalid_client' => 'client ID or secret does not match']);
+
+		$accessToken = new AccessToken();
+		$accessToken->clientId = 42;
+		$accessToken->codeCreatedAt = 100;
+		$accessToken->hashedCodeChallenge = str_repeat('a', 43);
+		$accessToken->codeChallengeMethod = 'S256';
+
+		$this->accessTokenMapper->method('getByCode')
+			->with('validcode')
+			->willReturn($accessToken);
+
+		$dateNow = (new \DateTimeImmutable())->setTimestamp(101);
+		$this->timeFactory->method('now')
+			->willReturn($dateNow);
+
+		$client = new Client();
+		$client->clientIdentifier = 'clientId';
+		$client->secret = bin2hex('hashedClientSecret');
+		$this->clientMapper->method('getByUid')
+			->with(42)
+			->willReturn($client);
+		$this->crypto
+			->method('calculateHMAC')
+			->with('wrongSecret')
+			->willReturn('otherHash');
+
+		$this->assertEquals($expected, $this->oauthApiController->getToken('authorization_code', 'validcode', null, 'clientId', 'wrongSecret', str_repeat('b', 43)));
 	}
 
 	public function testGetTokenPkceS256VerifierMismatch(): void {
@@ -289,7 +377,9 @@ final class OauthApiControllerTest extends TestCase {
 		$this->timeFactory->method('now')
 			->willReturn($dateNow);
 
-		$this->assertEquals($expected, $this->oauthApiController->getToken('authorization_code', 'validcode', null, null, null, str_repeat('b', 43)));
+		$this->arrangeAuthenticatedClient();
+
+		$this->assertEquals($expected, $this->oauthApiController->getToken('authorization_code', 'validcode', null, 'clientId', 'clientSecret', str_repeat('b', 43)));
 	}
 
 	public function testGetTokenPkceRejectsUnsupportedStoredMethod(): void {
@@ -312,7 +402,9 @@ final class OauthApiControllerTest extends TestCase {
 		$this->timeFactory->method('now')
 			->willReturn($dateNow);
 
-		$this->assertEquals($expected, $this->oauthApiController->getToken('authorization_code', 'validcode', null, null, null, str_repeat('a', 43)));
+		$this->arrangeAuthenticatedClient();
+
+		$this->assertEquals($expected, $this->oauthApiController->getToken('authorization_code', 'validcode', null, 'clientId', 'clientSecret', str_repeat('a', 43)));
 	}
 
 	public function testGetTokenPkceS256VerifierMatch(): void {
@@ -915,6 +1007,19 @@ final class OauthApiControllerTest extends TestCase {
 	 * arrange a successful "refresh_token" exchange, shared by the secondary-push tests below.
 	 * returns the resulting app token, so tests can further configure push-related mocks.
 	 */
+	private function arrangeAuthenticatedClient(): void {
+		$client = new Client();
+		$client->clientIdentifier = 'clientId';
+		$client->secret = bin2hex('hashedClientSecret');
+		$this->clientMapper->method('getByUid')
+			->with(42)
+			->willReturn($client);
+		$this->crypto
+			->method('calculateHMAC')
+			->with('clientSecret')
+			->willReturn('hashedClientSecret');
+	}
+
 	private function arrangeSuccessfulTokenExchange(): PublicKeyToken {
 		$accessToken = new AccessToken();
 		$accessToken->id = 21;

@@ -31090,7 +31090,7 @@
                                         "type": "string",
                                         "nullable": true,
                                         "default": null,
-                                        "description": "PKCE code verifier in RFC 7636 format (required if code_challenge was provided)"
+                                        "description": "PKCE code verifier in RFC 7636 format (required if code_challenge was provided, rejected otherwise)"
                                     }
                                 }
                             }
