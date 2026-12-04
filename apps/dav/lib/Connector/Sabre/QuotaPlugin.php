@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace OCA\DAV\Connector\Sabre;
 
 use OC\Files\View;
+use OCA\DAV\Connector\Sabre\Exception\StorageNotAvailable;
 use OCA\DAV\Upload\UploadFolder;
 use OCP\Files\StorageNotAvailableException;
 use OCP\Util;
@@ -311,7 +312,7 @@ class QuotaPlugin extends \Sabre\DAV\ServerPlugin {
 		try {
 			return $this->view->free_space(ltrim($uri, '/'));
 		} catch (StorageNotAvailableException $e) {
-			throw new ServiceUnavailable($e->getMessage());
+			throw new StorageNotAvailable($e->getMessage(), $e);
 		}
 	}
 }
