@@ -185,6 +185,8 @@ class ObjectTree extends CachingTree {
 			throw new \Sabre\DAV\Exception\ServiceUnavailable($e->getMessage());
 		} catch (ForbiddenException $ex) {
 			throw new Forbidden($ex->getMessage(), $ex->getRetry());
+		} catch (InvalidPathException $ex) {
+			throw new InvalidPath($ex->getMessage(), false, $ex);
 		} catch (LockedException $e) {
 			throw new FileLocked($e->getMessage(), $e->getCode(), $e);
 		}
