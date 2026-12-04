@@ -226,7 +226,7 @@ class Dispatcher {
 	}
 
 	private function isResponderRegistered(Controller $controller, string $format): bool {
-		return $controller->getResponderByHTTPHeader($format, null) === $format;
+		return $controller->getResponderByHTTPHeader($format) === $format;
 	}
 
 	/**
