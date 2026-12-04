@@ -985,6 +985,9 @@ class Manager implements IManager {
 		} else {
 			$user = $this->userManager->get($userId);
 		}
+		if ($user === null) {
+			return false;
+		}
 
 		$guestsAllowed = $this->appConfig->getValueString('core', 'ai.taskprocessing_guests', 'false');
 		if ($guestsAllowed == 'true' || !class_exists(\OCA\Guests\UserBackend::class) || !($user->getBackend() instanceof \OCA\Guests\UserBackend)) {
