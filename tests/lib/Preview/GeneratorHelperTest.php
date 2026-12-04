@@ -59,4 +59,26 @@ class GeneratorHelperTest extends TestCase {
 	public function testGetScaledImageOfPng(): void {
 		$this->assertNull($this->getHelper(true)->getScaledImage($this->getPreviewFile('image/png', 800, 600), 64, 48));
 	}
+
+	public function testGetScaledImageOfCorruptJpeg(): void {
+		if (!extension_loaded('imagick')) {
+			$this->markTestSkipped('Imagick is required to decode JPEG images');
+		}
+
+		$file = $this->createMock(ISimpleFile::class);
+		$file->method('getMimeType')->willReturn('image/jpeg');
+		$file->method('getContent')->willReturn('not a JPEG');
+
+		$this->assertNull($this->getHelper(true)->getScaledImage($file, 64, 48));
+	}
+
+	public function testGetScaledImageSmallerThanRequested(): void {
+		if (!extension_loaded('imagick')) {
+			$this->markTestSkipped('Imagick is required to decode JPEG images');
+		}
+
+		$file = $this->getPreviewFile('image/jpeg', 16, 16);
+
+		$this->assertNull($this->getHelper(true)->getScaledImage($file, 64, 48));
+	}
 }

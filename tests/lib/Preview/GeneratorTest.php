@@ -14,6 +14,7 @@ use OC\Preview\Generator;
 use OC\Preview\GeneratorHelper;
 use OC\Preview\PreviewMigrationService;
 use OC\Preview\Storage\StorageFactory;
+use OCP\DB\Exception as DBException;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\File;
 use OCP\Files\Mount\IMountPoint;
@@ -107,6 +108,78 @@ class GeneratorTest extends TestCase {
 		$result = $this->generator->getPreview($file, 100, 100);
 		$this->assertSame($hasPreview ? 'abc-256-256.png' : '256-256.png', $result->getName());
 		$this->assertSame(1000, $result->getSize());
+	}
+
+	public function testZeroSizeCachedPreviewIsDeleted(): void {
+		$file = $this->getFile(42, 'image/png');
+
+		$maxPreview = new Preview();
+		$maxPreview->setWidth(1000);
+		$maxPreview->setHeight(1000);
+		$maxPreview->setMax(true);
+		$maxPreview->setSize(1000);
+		$maxPreview->setVersion(null);
+		$maxPreview->setMimeType('image/png');
+
+		$cachedPreview = new Preview();
+		$cachedPreview->setWidth(256);
+		$cachedPreview->setHeight(256);
+		$cachedPreview->setMax(false);
+		$cachedPreview->setCropped(false);
+		$cachedPreview->setSize(0);
+		$cachedPreview->setVersion(null);
+		$cachedPreview->setMimeType('image/png');
+
+		$mapper = $this->getAutoMock(PreviewMapper::class);
+		$mapper->method('getAvailablePreviews')
+			->with([42])
+			->willReturn([42 => [$maxPreview, $cachedPreview]]);
+		$mapper->expects($this->once())
+			->method('delete')
+			->with($this->identicalTo($cachedPreview));
+		$this->getAutoMock(StorageFactory::class)
+			->expects($this->once())
+			->method('deletePreview')
+			->with($this->identicalTo($cachedPreview));
+
+		$this->expectException(NotFoundException::class);
+		$this->expectExceptionMessage('Cached preview size 0, invalid!');
+		$this->generator->getPreview($file, 100, 100);
+	}
+
+	public function testGeneratePreviewWithoutCachingResult(): void {
+		$file = $this->getFile(42, 'myMimeType');
+
+		$maxPreview = new Preview();
+		$maxPreview->setWidth(1000);
+		$maxPreview->setHeight(1000);
+		$maxPreview->setMax(true);
+		$maxPreview->setSize(1000);
+		$maxPreview->setVersion(null);
+		$maxPreview->setMimeType('image/png');
+
+		$mapper = $this->getAutoMock(PreviewMapper::class);
+		$mapper->method('getAvailablePreviews')
+			->with([42])
+			->willReturn([42 => [$maxPreview]]);
+		$mapper->expects($this->never())->method('insert');
+		$this->getAutoMock(StorageFactory::class)
+			->expects($this->never())->method('writePreview');
+		$this->getAutoMock(IPreview::class)
+			->method('isMimeSupported')->with('myMimeType')->willReturn(true);
+
+		$resized = $this->getMockImage(256, 256, 'resized preview');
+		$source = $this->createMock(IImage::class);
+		$source->method('valid')->willReturn(true);
+		$source->expects($this->once())
+			->method('resizeCopy')->with(256)->willReturn($resized);
+		$this->getAutoMock(GeneratorHelper::class)
+			->method('getImage')->willReturn($source);
+
+		$result = $this->generator->getPreview($file, 100, 100, cacheResult: false);
+
+		$this->assertSame('256-256.png', $result->getName());
+		$this->assertSame('resized preview', $result->getContent());
 	}
 
 	#[TestWith([true])]
@@ -369,6 +442,98 @@ class GeneratorTest extends TestCase {
 		$this->generator->getPreview($file, 100, 100);
 	}
 
+	public function testZeroSizeMaxPreviewIsDeleted(): void {
+		$file = $this->getFile(42, 'image/png');
+		$maxPreview = new Preview();
+		$maxPreview->setMax(true);
+		$maxPreview->setVersion(null);
+		$maxPreview->setSize(0);
+
+		$mapper = $this->getAutoMock(PreviewMapper::class);
+		$mapper->method('getAvailablePreviews')
+			->with([42])
+			->willReturn([42 => [$maxPreview]]);
+		$mapper->expects($this->once())
+			->method('delete')
+			->with($this->identicalTo($maxPreview));
+		$this->getAutoMock(StorageFactory::class)
+			->expects($this->once())
+			->method('deletePreview')
+			->with($this->identicalTo($maxPreview));
+
+		$this->expectException(NotFoundException::class);
+		$this->expectExceptionMessage('Max preview size 0, invalid!');
+		$this->generator->getPreview($file, 100, 100);
+	}
+
+	public function testSavePreviewFailsWhenStorageWriteReturnsZero(): void {
+		$entry = new Preview();
+		$image = $this->getMockImage(256, 256, 'preview data');
+
+		$this->getAutoMock(StorageFactory::class)
+			->expects($this->once())
+			->method('writePreview')
+			->with($entry, $this->anything())
+			->willReturn(0);
+		$this->getAutoMock(PreviewMapper::class)
+			->expects($this->never())
+			->method('insert');
+
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('Unable to write preview file');
+		$this->generator->savePreview($entry, $image);
+	}
+
+	public function testSavePreviewReturnsExistingPreviewAfterDuplicateInsert(): void {
+		$entry = new Preview();
+		$entry->setFileId(42);
+		$entry->setWidth(256);
+		$entry->setHeight(256);
+		$entry->setMimetypeId(7);
+		$entry->setCropped(false);
+		$entry->setVersion(null);
+
+		$existing = new Preview();
+		$image = $this->getMockImage(256, 256, 'preview data');
+		$exception = new class('duplicate key') extends DBException {
+			#[\Override]
+			public function getReason(): int {
+				return self::REASON_UNIQUE_CONSTRAINT_VIOLATION;
+			}
+		};
+
+		$storage = $this->getAutoMock(StorageFactory::class);
+		$storage->expects($this->once())
+			->method('writePreview')
+			->with($entry, $this->anything())
+			->willReturnCallback(function (Preview $preview, mixed $stream): int {
+				$this->assertSame('preview data', stream_get_contents($stream));
+				return 12;
+			});
+		$storage->expects($this->once())
+			->method('deleteUnreferencedPreview')
+			->with($entry);
+
+		$mapper = $this->getAutoMock(PreviewMapper::class);
+		$mapper->expects($this->once())
+			->method('insert')
+			->with($entry)
+			->willThrowException($exception);
+		$mapper->expects($this->once())
+			->method('getPreviewForSpecification')
+			->with([
+				'file_id' => 42,
+				'width' => 256,
+				'height' => 256,
+				'mimetype_id' => 7,
+				'cropped' => false,
+				'version_id' => '-1',
+			])
+			->willReturn($existing);
+
+		$this->assertSame($existing, $this->generator->savePreview($entry, $image));
+	}
+
 	private function getMockImage(int $width, int $height, string $data = '') {
 		$image = $this->createMock(IImage::class);
 		$image->method('height')->willReturn($width);
@@ -554,6 +719,46 @@ class GeneratorTest extends TestCase {
 		$this->assertSame('64-64.png', $result->getName());
 	}
 
+	#[TestWith(['old-version', 'image/png'])]
+	#[TestWith(['abc', 'image/jpeg'])]
+	public function testResizeIgnoresIncompatibleCachedPreview(string $version, string $mimeType): void {
+		$file = $this->getFile(42, 'myMimeType', true);
+		$this->getAutoMock(IPreview::class)->method('isMimeSupported')->willReturn(true);
+
+		$maxPreview = new Preview();
+		$maxPreview->setWidth(2048);
+		$maxPreview->setHeight(2048);
+		$maxPreview->setMax(true);
+		$maxPreview->setSize(1000);
+		$maxPreview->setVersion('abc');
+		$maxPreview->setMimeType('image/png');
+
+		$incompatible = new Preview();
+		$incompatible->setWidth(256);
+		$incompatible->setHeight(256);
+		$incompatible->setMax(false);
+		$incompatible->setCropped(false);
+		$incompatible->setSize(1000);
+		$incompatible->setVersion($version);
+		$incompatible->setMimeType($mimeType);
+
+		$this->getAutoMock(PreviewMapper::class)->method('getAvailablePreviews')
+			->willReturn([42 => [$maxPreview, $incompatible]]);
+		$this->getAutoMock(GeneratorHelper::class)->method('getScaledImage')->willReturn(null);
+		$this->getAutoMock(GeneratorHelper::class)->expects($this->once())
+			->method('getImage')
+			->willReturnCallback(function (ISimpleFile $source): IImage {
+				$this->assertSame('abc-2048-2048-max.png', $source->getName());
+				return $this->getMockImage(2048, 2048);
+			});
+		$this->getAutoMock(PreviewMapper::class)->method('insert')
+			->willReturnCallback(fn (Preview $preview): Preview => $preview);
+		$this->getAutoMock(StorageFactory::class)->method('writePreview')->willReturn(1000);
+
+		$result = $this->generator->getPreview($file, 32, 32);
+		$this->assertSame('abc-64-64.png', $result->getName());
+	}
+
 	#[TestWith([32, true, false, '64-64.png'])]
 	#[TestWith([32, false, true, '64-64.png'])]
 	#[TestWith([512, false, true, '1024-1024.png'])]
@@ -599,5 +804,108 @@ class GeneratorTest extends TestCase {
 		$this->expectException(NotFoundException::class);
 
 		$this->generator->getPreview($file, 100, 100, false);
+	}
+
+	public function testDuplicateInsertFailsWhenExistingPreviewIsMissing(): void {
+		$entry = new Preview();
+		$entry->setFileId(42);
+		$entry->setWidth(256);
+		$entry->setHeight(256);
+		$entry->setMimetypeId(7);
+		$entry->setCropped(false);
+		$entry->setVersion(null);
+
+		$exception = new class('duplicate key') extends \OCP\DB\Exception {
+			#[\Override]
+			public function getReason(): int {
+				return self::REASON_UNIQUE_CONSTRAINT_VIOLATION;
+			}
+		};
+
+		$storage = $this->getAutoMock(StorageFactory::class);
+		$storage->method('writePreview')->willReturn(12);
+		$storage->expects($this->once())
+			->method('deleteUnreferencedPreview')
+			->with($this->identicalTo($entry));
+
+		$mapper = $this->getAutoMock(PreviewMapper::class);
+		$mapper->method('insert')->willThrowException($exception);
+		$mapper->expects($this->once())
+			->method('getPreviewForSpecification')
+			->willReturn(null);
+
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('Unable to save a preview because it already exists');
+		$this->generator->savePreview($entry, $this->getMockImage(256, 256, 'preview data'));
+	}
+
+	public function testOldVersionMaxPreviewIsNotReused(): void {
+		$file = $this->getFile(42, 'myMimeType', true);
+
+		$oldPreview = new Preview();
+		$oldPreview->setWidth(2048);
+		$oldPreview->setHeight(2048);
+		$oldPreview->setMax(true);
+		$oldPreview->setSize(1000);
+		$oldPreview->setVersion('old-version');
+		$oldPreview->setMimeType('image/png');
+
+		$mapper = $this->getAutoMock(PreviewMapper::class);
+		$mapper->method('getAvailablePreviews')
+			->with([42])
+			->willReturn([42 => [$oldPreview]]);
+		$mapper->expects($this->once())
+			->method('insert')
+			->willReturnCallback(function (Preview $preview): Preview {
+				$this->assertSame('abc', $preview->getVersion());
+				$this->assertTrue($preview->isMax());
+				return $preview;
+			});
+
+		$provider = $this->createMock(IProviderV2::class);
+		$provider->method('isAvailable')->with($file)->willReturn(true);
+		$this->getAutoMock(IPreview::class)->method('getProviders')
+			->willReturn(['/myMimeType/' => ['provider']]);
+		$this->getAutoMock(GeneratorHelper::class)->method('getProvider')
+			->with('provider')->willReturn($provider);
+		$this->getAutoMock(GeneratorHelper::class)->expects($this->once())
+			->method('getThumbnail')
+			->willReturn($this->getMockImage(2048, 2048, 'new preview'));
+		$this->getAutoMock(StorageFactory::class)->expects($this->once())
+			->method('writePreview')->willReturn(11);
+		$this->getAutoMock(IConfig::class)->method('getSystemValueInt')
+			->willReturnCallback(fn (string $key, int $default): int => $default);
+
+		$result = $this->generator->getPreview($file);
+
+		$this->assertSame('abc-2048-2048-max.png', $result->getName());
+		$this->assertSame(11, $result->getSize());
+	}
+
+	public function testSavePreviewPropagatesUnexpectedDatabaseFailure(): void {
+		$entry = new Preview();
+		$exception = new class('database error') extends \OCP\DB\Exception {
+			#[\Override]
+			public function getReason(): int {
+				return self::REASON_DRIVER;
+			}
+		};
+
+		$storage = $this->getAutoMock(StorageFactory::class);
+		$storage->expects($this->once())
+			->method('writePreview')->willReturn(12);
+		$storage->expects($this->never())
+			->method('deleteUnreferencedPreview');
+
+		$mapper = $this->getAutoMock(PreviewMapper::class);
+		$mapper->expects($this->once())
+			->method('insert')
+			->with($this->identicalTo($entry))
+			->willThrowException($exception);
+		$mapper->expects($this->never())
+			->method('getPreviewForSpecification');
+
+		$this->expectExceptionObject($exception);
+		$this->generator->savePreview($entry, $this->getMockImage(256, 256, 'preview data'));
 	}
 }
