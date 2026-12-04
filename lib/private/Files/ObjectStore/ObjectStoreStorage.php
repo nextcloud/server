@@ -13,8 +13,10 @@ use Aws\S3\Exception\S3MultipartUploadException;
 use Icewind\Streams\CallbackWrapper;
 use Icewind\Streams\CountWrapper;
 use Icewind\Streams\IteratorDirectory;
+use OC\Core\AppInfo\ConfigLexicon;
 use OC\Files\Cache\Cache;
 use OC\Files\Cache\CacheEntry;
+use OC\Files\Cache\Storage;
 use OC\Files\Storage\Common;
 use OC\Files\Storage\PolyFill\CopyDirectory;
 use OC\Files\Storage\Wrapper\Encryption;
@@ -32,6 +34,7 @@ use OCP\Files\ObjectStore\IObjectStoreMetaData;
 use OCP\Files\ObjectStore\IObjectStoreMultiPartUpload;
 use OCP\Files\Storage\IChunkedFileWrite;
 use OCP\Files\Storage\IStorage;
+use OCP\IAppConfig;
 use OCP\IDBConnection;
 use OCP\ITempManager;
 use OCP\Server;
@@ -76,6 +79,29 @@ class ObjectStoreStorage extends Common implements IChunkedFileWrite {
 		}
 
 		$this->logger = Server::get(LoggerInterface::class);
+
+		if ($this->totalSizeLimit !== null) {
+			$this->registerHashedStorageId();
+		}
+	}
+
+	/**
+	 * Storage ids longer than 64 characters are stored as their md5 hash, which
+	 * free_space() can't match by prefix, so remember them
+	 */
+	private function registerHashedStorageId(): void {
+		$id = $this->getId();
+		$storageId = Storage::adjustStorageId($id);
+		if ($storageId === $id) {
+			return;
+		}
+
+		$appConfig = Server::get(IAppConfig::class);
+		$hashedStorages = $appConfig->getValueArray('core', ConfigLexicon::OBJECTSTORE_HASHED_STORAGES, lazy: true);
+		if (!in_array($storageId, $hashedStorages, true)) {
+			$hashedStorages[] = $storageId;
+			$appConfig->setValueArray('core', ConfigLexicon::OBJECTSTORE_HASHED_STORAGES, $hashedStorages, lazy: true);
+		}
 	}
 
 	#[\Override]
@@ -934,10 +960,16 @@ class ObjectStoreStorage extends Common implements IChunkedFileWrite {
 
 		// To avoid iterating all objects in the object store, calculate the sum of the cached sizes of the root folders of all object storages.
 		$qb = Server::get(IDBConnection::class)->getQueryBuilder();
+		$storageConditions = [$qb->expr()->like('s.id', $qb->createNamedParameter('object::%'), IQueryBuilder::PARAM_STR)];
+		$hashedStorages = Server::get(IAppConfig::class)->getValueArray('core', ConfigLexicon::OBJECTSTORE_HASHED_STORAGES, lazy: true);
+		foreach (array_chunk($hashedStorages, IQueryBuilder::MAX_IN_PARAMETERS) as $chunk) {
+			$storageConditions[] = $qb->expr()->in('s.id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_STR_ARRAY));
+		}
+
 		$result = $qb->select($qb->func()->sum('f.size'))
 			->from('storages', 's')
 			->leftJoin('s', 'filecache', 'f', $qb->expr()->eq('f.storage', 's.numeric_id'))
-			->where($qb->expr()->like('s.id', $qb->createNamedParameter('object::%'), IQueryBuilder::PARAM_STR))
+			->where($qb->expr()->orX(...$storageConditions))
 			->andWhere($qb->expr()->eq('f.path', $qb->createNamedParameter('')))
 			->executeQuery();
 		$used = $result->fetchOne();
