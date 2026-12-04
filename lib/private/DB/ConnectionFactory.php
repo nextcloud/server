@@ -269,7 +269,7 @@ class ConnectionFactory {
 	 * @param string $host
 	 * @return array
 	 */
-	protected function splitHostFromPortAndSocket($host): array {
+	public function splitHostFromPortAndSocket($host): array {
 		$params = [
 			'host' => $host,
 		];

@@ -241,22 +241,11 @@ class ConvertType extends Command implements CompletionAwareInterface {
 			'dbname' => $input->getArgument('database'),
 		]);
 
-		// parse port
 		if ($input->getOption('port')) {
 			$connectionParams['port'] = $input->getOption('port');
 		}
 
-		// parse hostname for unix socket
-		if (preg_match('/^(.+)(:(\d+|[^:]+))?$/', $input->getArgument('hostname'), $matches)) {
-			$connectionParams['host'] = $matches[1];
-			if (isset($matches[3])) {
-				if (is_numeric($matches[3])) {
-					$connectionParams['port'] = $matches[3];
-				} else {
-					$connectionParams['unix_socket'] = $matches[3];
-				}
-			}
-		}
+		$connectionParams = array_merge($connectionParams, $this->connectionFactory->splitHostFromPortAndSocket($input->getArgument('hostname')));
 
 		return $this->connectionFactory->getConnection($type, $connectionParams);
 	}
