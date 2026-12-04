@@ -442,9 +442,9 @@ class Session implements IUserSession {
 
 		$this->dispatcher->dispatchTyped(new BeforeUserLoggedInEvent($user, $password));
 
+		$dbToken = null;
 		try {
 			$dbToken = $this->getTokenFromPassword($password);
-			$isTokenPassword = $dbToken !== null;
 			if (($dbToken instanceof PublicKeyToken)
 				&& !in_array($dbToken->getType(), [IToken::PERMANENT_TOKEN,IToken::ONETIME_TOKEN], true)
 			) {
@@ -455,6 +455,7 @@ class Session implements IUserSession {
 			// Just return on an expired token no need to check further or record a failed login
 			return false;
 		}
+		$isTokenPassword = $dbToken !== null;
 
 		if (!$isTokenPassword && ($this->isTokenAuthEnforced() || $this->isTwoFactorEnforced($user))) {
 			$this->handleLoginFailed($currentDelay, $remoteAddress, $user, $password);
@@ -470,7 +471,6 @@ class Session implements IUserSession {
 			}
 
 			if ($isTokenPassword) {
-				$dbToken = $this->tokenProvider->getToken($password);
 				$userFromToken = $this->manager->get($dbToken->getUID());
 				$isValidEmailLogin = $userFromToken->getEMailAddress() === $user
 					&& $this->validateTokenLoginName($userFromToken->getEMailAddress(), $dbToken);
