@@ -8,6 +8,7 @@ declare(strict_types=1);
  */
 namespace OCA\DAV\Tests\unit\CalDAV\Reminder;
 
+use OCA\DAV\CalDAV\CalDavBackend;
 use OCA\DAV\CalDAV\Reminder\Backend as ReminderBackend;
 use OCP\AppFramework\Utility\ITimeFactory;
 use Test\TestCase;
@@ -132,6 +133,7 @@ class BackendTest extends TestCase {
 			'notification_date' => 123456,
 			'is_repeat_based' => false,
 			'calendardata' => 'Calendar data 123',
+			'classification' => CalDavBackend::CLASSIFICATION_PRIVATE,
 			'displayname' => 'Displayname 123',
 			'principaluri' => 'principals/users/user001',
 		];
@@ -149,6 +151,7 @@ class BackendTest extends TestCase {
 			'notification_date' => 123456,
 			'is_repeat_based' => false,
 			'calendardata' => 'Calendar data 123',
+			'classification' => CalDavBackend::CLASSIFICATION_PRIVATE,
 			'displayname' => 'Displayname 123',
 			'principaluri' => 'principals/users/user001',
 		];
@@ -282,6 +285,7 @@ class BackendTest extends TestCase {
 			->values([
 				'id' => $query->createNamedParameter(1),
 				'calendardata' => $query->createNamedParameter('Calendar data 123'),
+				'classification' => $query->createNamedParameter(CalDavBackend::CLASSIFICATION_PRIVATE),
 				'calendarid' => $query->createNamedParameter(1),
 				'size' => $query->createNamedParameter(42),
 			])
