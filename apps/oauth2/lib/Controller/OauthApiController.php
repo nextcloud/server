@@ -90,9 +90,9 @@ final class OauthApiController extends Controller {
 		/** @psalm-suppress DocblockTypeContradiction We don't trust user input */
 		if ($grant_type !== 'authorization_code' && $grant_type !== 'refresh_token') {
 			$response = new JSONResponse([
-				'error' => 'invalid_grant',
+				'error' => 'unsupported_grant_type',
 			], Http::STATUS_BAD_REQUEST);
-			$response->throttle(['invalid_grant' => $grant_type]);
+			$response->throttle(['unsupported_grant_type' => $grant_type]);
 			return $response;
 		}
 
@@ -113,9 +113,9 @@ final class OauthApiController extends Controller {
 			$accessToken = $this->accessTokenMapper->getByCode($code);
 		} catch (AccessTokenNotFoundException) {
 			$response = new JSONResponse([
-				'error' => 'invalid_request',
+				'error' => 'invalid_grant',
 			], Http::STATUS_BAD_REQUEST);
-			$response->throttle(['invalid_request' => 'token not found']);
+			$response->throttle(['invalid_grant' => 'token not found']);
 			return $response;
 		}
 
@@ -124,9 +124,9 @@ final class OauthApiController extends Controller {
 			$deliveredTokenCount = $accessToken->tokenCount;
 			if ($deliveredTokenCount > 0) {
 				$response = new JSONResponse([
-					'error' => 'invalid_request',
+					'error' => 'invalid_grant',
 				], Http::STATUS_BAD_REQUEST);
-				$response->throttle(['invalid_request' => 'authorization_code_received_for_active_token']);
+				$response->throttle(['invalid_grant' => 'authorization_code_received_for_active_token']);
 				return $response;
 			}
 
@@ -138,10 +138,10 @@ final class OauthApiController extends Controller {
 				$this->accessTokenMapper->delete($accessToken);
 
 				$response = new JSONResponse([
-					'error' => 'invalid_request',
+					'error' => 'invalid_grant',
 				], Http::STATUS_BAD_REQUEST);
 				$expiredSince = $now - self::AUTHORIZATION_CODE_EXPIRES_AFTER - $codeCreatedAt;
-				$response->throttle(['invalid_request' => 'authorization_code_expired', 'expired_since' => $expiredSince]);
+				$response->throttle(['invalid_grant' => 'authorization_code_expired', 'expired_since' => $expiredSince]);
 				return $response;
 			}
 		}
@@ -150,9 +150,9 @@ final class OauthApiController extends Controller {
 			$client = $this->clientMapper->getByUid($accessToken->clientId);
 		} catch (ClientNotFoundException) {
 			$response = new JSONResponse([
-				'error' => 'invalid_request',
+				'error' => 'invalid_grant',
 			], Http::STATUS_BAD_REQUEST);
-			$response->throttle(['invalid_request' => 'client not found', 'client_id' => $accessToken->clientId]);
+			$response->throttle(['invalid_grant' => 'client not found', 'client_id' => $accessToken->clientId]);
 			return $response;
 		}
 
@@ -204,9 +204,9 @@ final class OauthApiController extends Controller {
 			//We can't do anything...
 			$this->accessTokenMapper->delete($accessToken);
 			$response = new JSONResponse([
-				'error' => 'invalid_request',
+				'error' => 'invalid_grant',
 			], Http::STATUS_BAD_REQUEST);
-			$response->throttle(['invalid_request' => 'token is invalid']);
+			$response->throttle(['invalid_grant' => 'token is invalid']);
 			return $response;
 		}
 
@@ -231,9 +231,9 @@ final class OauthApiController extends Controller {
 			if ($updatedRows !== 1) {
 				$this->db->rollBack();
 				$response = new JSONResponse([
-					'error' => 'invalid_request',
+					'error' => 'invalid_grant',
 				], Http::STATUS_BAD_REQUEST);
-				$response->throttle(['invalid_request' => $redeemedThrottleReason]);
+				$response->throttle(['invalid_grant' => $redeemedThrottleReason]);
 				return $response;
 			}
 
