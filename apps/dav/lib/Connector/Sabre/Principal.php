@@ -14,7 +14,6 @@ use OCA\Circles\Model\Circle;
 use OCA\DAV\CalDAV\Proxy\ProxyMapper;
 use OCA\DAV\Traits\PrincipalProxyTrait;
 use OCP\Accounts\IAccountManager;
-use OCP\Accounts\IAccountProperty;
 use OCP\Accounts\PropertyDoesNotExistException;
 use OCP\App\IAppManager;
 use OCP\AppFramework\QueryException;
@@ -429,7 +428,7 @@ class Principal implements BackendInterface {
 	/**
 	 * @param string $uri
 	 * @param string $principalPrefix
-	 * @return string
+	 * @return string|null
 	 */
 	public function findByUri($uri, $principalPrefix) {
 		// If sharing is disabled, return the empty array
@@ -447,7 +446,10 @@ class Principal implements BackendInterface {
 				return null;
 			}
 
-			$restrictGroups = $this->groupManager->getUserGroupIds($user);
+			$restrictGroups = array_values(array_diff(
+				$this->groupManager->getUserGroupIds($user),
+				$this->shareManager->shareWithGroupMembersOnlyExcludeGroupsList(),
+			));
 		}
 
 		if (str_starts_with($uri, 'mailto:')) {
@@ -471,9 +473,23 @@ class Principal implements BackendInterface {
 		if (str_starts_with($uri, 'principal:')) {
 			$principal = substr($uri, 10);
 			$principal = $this->getPrincipalByPath($principal);
-			if ($principal !== null) {
-				return $principal['uri'];
+			if ($principal === null) {
+				return null;
 			}
+
+			if ($restrictGroups !== false) {
+				[$prefix, $name] = \Sabre\Uri\split($principal['uri']);
+				if ($prefix === $this->principalPrefix) {
+					$user = $this->userManager->get(urldecode($name));
+					if ($user === null || count(array_intersect($this->groupManager->getUserGroupIds($user), $restrictGroups)) === 0) {
+						return null;
+					}
+				} elseif ($prefix === 'principals/groups' && !in_array(urldecode($name), $restrictGroups, true)) {
+					return null;
+				}
+			}
+
+			return $principal['uri'];
 		}
 
 		return null;
@@ -515,7 +531,13 @@ class Principal implements BackendInterface {
 
 		if ($wantsProperty('{DAV:}alternate-URI-set')) {
 			$account = $this->accountManager->getAccount($user);
-			$alternativeEmails = array_map(static fn (IAccountProperty $property) => 'mailto:' . $property->getValue(), $account->getPropertyCollection(IAccountManager::COLLECTION_EMAIL)->getProperties());
+			$alternativeEmails = [];
+			foreach ($account->getPropertyCollection(IAccountManager::COLLECTION_EMAIL)->getProperties() as $property) {
+				// Additional addresses only identify the user once they have been verified
+				if ($property->getLocallyVerified() === IAccountManager::VERIFIED) {
+					$alternativeEmails[] = 'mailto:' . $property->getValue();
+				}
+			}
 			if (!empty($alternativeEmails)) {
 				$principal['{DAV:}alternate-URI-set'] = $alternativeEmails;
 			}

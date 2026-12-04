@@ -20,6 +20,7 @@ use Sabre\CardDAV\Backend\SyncSupport;
 use Sabre\CardDAV\Card;
 use Sabre\DAV\Exception\Forbidden;
 use Sabre\DAV\Exception\NotFound;
+use Sabre\DAV\PropPatch;
 use Sabre\VObject\Component\VCard;
 use Sabre\VObject\Reader;
 use function array_filter;
@@ -153,6 +154,7 @@ class SystemAddressbook extends AddressBook {
 			} else {
 				$obj['carddata'] = $carddata;
 			}
+			$obj['acl'] = $this->getChildACL();
 			$children[] = new Card($this->carddavBackend, $this->addressBookInfo, $obj);
 		}
 		return $children;
@@ -209,6 +211,7 @@ class SystemAddressbook extends AddressBook {
 		} else {
 			$obj['carddata'] = $carddata;
 		}
+		$obj['acl'] = $this->getChildACL();
 		return new Card($this->carddavBackend, $this->addressBookInfo, $obj);
 	}
 	public function getChanges($syncToken, $syncLevel, $limit = null) {
@@ -218,7 +221,15 @@ class SystemAddressbook extends AddressBook {
 		}
 
 		if (!$this->isFederation()) {
-			return parent::getChanges($syncToken, $syncLevel, $limit);
+			$changed = parent::getChanges($syncToken, $syncLevel, $limit);
+			if (empty($changed)) {
+				return $changed;
+			}
+			// Deleted cards are reported by URI without being loaded, so they are filtered here as well
+			foreach (['added', 'modified', 'deleted'] as $type) {
+				$changed[$type] = $this->filterCardUrisForSessionUser($changed[$type]);
+			}
+			return $changed;
 		}
 
 		$changed = $this->carddavBackend->getChangesForAddressBook(
@@ -286,6 +297,43 @@ class SystemAddressbook extends AddressBook {
 	}
 
 	/**
+	 * Applies the enumeration settings of the share dialog for the session user.
+	 *
+	 * @param string[] $cardUris
+	 * @return string[] the card URIs the session user can access
+	 */
+	private function filterCardUrisForSessionUser(array $cardUris): array {
+		$shareEnumeration = $this->config->getAppValue('core', 'shareapi_allow_share_dialog_user_enumeration', 'yes') === 'yes';
+		$shareEnumerationGroup = $this->config->getAppValue('core', 'shareapi_restrict_user_enumeration_to_group', 'no') === 'yes';
+		$shareEnumerationPhone = $this->config->getAppValue('core', 'shareapi_restrict_user_enumeration_to_phone', 'no') === 'yes';
+		$user = $this->userSession->getUser();
+		if (($user !== null && $user->getBackendClassName() === 'Guests') || !$shareEnumeration || (!$shareEnumerationGroup && $shareEnumerationPhone)) {
+			if ($user === null) {
+				return [];
+			}
+			$ownCardUri = SyncService::getCardUri($user);
+			return in_array($ownCardUri, $cardUris, true) ? [$ownCardUri] : [];
+		}
+		if ($shareEnumerationGroup) {
+			if ($this->groupManager === null || $user === null) {
+				// Group manager or user is not available, so we can't determine which data is safe
+				return [];
+			}
+			$allowedNames = [];
+			foreach ($this->groupManager->getUserGroups($user) as $group) {
+				foreach ($group->getUsers() as $groupUser) {
+					if ($groupUser->getBackendClassName() === 'Guests') {
+						continue;
+					}
+					$allowedNames[] = SyncService::getCardUri($groupUser);
+				}
+			}
+			return array_values(array_intersect($cardUris, $allowedNames));
+		}
+		return $cardUris;
+	}
+
+	/**
 	 * If the validation doesn't work the card is "not found" so we
 	 * return empty carddata even if the carddata might exist in the local backend.
 	 * This can happen when a user sets the required properties
@@ -298,7 +346,6 @@ class SystemAddressbook extends AddressBook {
 	 * @return string|null
 	 */
 	private function extractCarddata(array $obj): ?string {
-		$obj['acl'] = $this->getChildACL();
 		$cardData = $obj['carddata'];
 		/** @var VCard $vCard */
 		$vCard = Reader::read($cardData);
@@ -327,9 +374,27 @@ class SystemAddressbook extends AddressBook {
 		throw new Forbidden();
 	}
 
+	/**
+	 * A sharee would get a regular address book for the same cards, without
+	 * the restrictions of this class.
+	 *
+	 * @throws Forbidden
+	 */
+	public function updateShares(array $add, array $remove): void {
+		throw new Forbidden();
+	}
+
+	/**
+	 * The address book is shared by all accounts, so its own properties are
+	 * never changed. The properties are left to the custom properties
+	 * backend, which stores them per account.
+	 */
+	public function propPatch(PropPatch $propPatch) {
+	}
+
 	public function getACL() {
 		return array_filter(parent::getACL(), function ($acl) {
-			if (in_array($acl['privilege'], ['{DAV:}write', '{DAV:}all'], true)) {
+			if (in_array($acl['privilege'], ['{DAV:}write', '{DAV:}write-acl', '{DAV:}all'], true)) {
 				return false;
 			}
 			return true;
