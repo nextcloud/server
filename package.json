@@ -114,5 +114,13 @@
   "engines": {
     "node": "^24.0.0",
     "npm": "^11.3.0"
+  },
+  "allowScripts": {
+    "core-js": true,
+    "cpu-features": true,
+    "esbuild": true,
+    "protobufjs": true,
+    "ssh2": true,
+    "@parcel/watcher": true
   }
 }
