@@ -39,7 +39,7 @@ export async function fetchTagsForFile(fileId: number): Promise<TagWithId[]> {
  * @param tag The tag to create
  * @param fileId Id of the file to tag
  */
-export async function createTagForFile(tag: Tag, fileId: number): Promise<number> {
+export async function createTagForFile(tag: Tag, fileId: number): Promise<string> {
 	const tagToCreate = formatTag(tag)
 	const tagId = await createTag(tagToCreate)
 	const tagToSet: ServerTagWithId = {

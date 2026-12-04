@@ -14,10 +14,14 @@ use OC\App\AppManager;
 use OC\App\DependencyAnalyzer;
 use OC\App\Platform;
 use OC\AppConfig;
+use OC\AppFramework\Bootstrap\Coordinator;
+use OC\AppFramework\Bootstrap\RegistrationContext;
+use OC\AppFramework\Bootstrap\ServiceRegistration;
 use OC\Config\ConfigManager;
 use OCP\App\AppPathNotFoundException;
 use OCP\App\Events\AppDisableEvent;
 use OCP\App\Events\AppEnableEvent;
+use OCP\App\IAppAccessFilter;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\ICache;
 use OCP\ICacheFactory;
@@ -601,6 +605,67 @@ class AppManagerTest extends TestCase {
 			'workflowengine',
 		];
 		$this->assertEquals($enabled, $this->manager->getEnabledAppsForUser($user));
+	}
+
+	/**
+	 * @param list<string> $deniedApps
+	 */
+	private function registerAppAccessFilter(array $deniedApps): IAppAccessFilter&MockObject {
+		$filter = $this->createMock(IAppAccessFilter::class);
+		$filter->method('isAppAccessible')
+			->willReturnCallback(fn (string $appId): bool => !in_array($appId, $deniedApps, true));
+
+		$registrationContext = $this->createMock(RegistrationContext::class);
+		$registrationContext->method('getAppAccessFilters')
+			->willReturn([new ServiceRegistration('guests', IAppAccessFilter::class)]);
+		$coordinator = $this->createMock(Coordinator::class);
+		$coordinator->method('getRegistrationContext')
+			->willReturn($registrationContext);
+
+		$this->overwriteService(Coordinator::class, $coordinator);
+		$this->overwriteService(IAppAccessFilter::class, $filter);
+
+		return $filter;
+	}
+
+	public function testIsEnabledForUserDeniedByAccessFilter(): void {
+		$this->registerAppAccessFilter(['test']);
+		$this->appConfig->setValue('test', 'enabled', 'yes');
+		$this->appConfig->setValue('other', 'enabled', 'yes');
+		$user = $this->newUser('user1');
+
+		$this->assertFalse($this->manager->isEnabledForUser('test', $user));
+		$this->assertTrue($this->manager->isEnabledForUser('other', $user));
+	}
+
+	public function testIsEnabledForUserAccessFilterIgnoresProtectedAppType(): void {
+		$this->registerAppAccessFilter(['test']);
+		$this->appConfig->setValue('test', 'enabled', 'yes');
+		$this->appConfig->setValue('test', 'types', 'filesystem');
+
+		$this->assertTrue($this->manager->isEnabledForUser('test', $this->newUser('user1')));
+	}
+
+	public function testGetAppsForUserWithAccessFilter(): void {
+		$this->registerAppAccessFilter(['test1', 'test3', 'files']);
+		$user = $this->newUser('user1');
+		$this->groupManager->method('getUserGroupIds')
+			->with($user)
+			->willReturn(['foo']);
+
+		$this->appConfig->setValue('test1', 'enabled', 'yes');
+		$this->appConfig->setValue('test2', 'enabled', 'yes');
+		$this->appConfig->setValue('test3', 'enabled', '["foo"]');
+		$this->appConfig->setValue('test4', 'enabled', 'yes');
+		$this->appConfig->setValue('test4', 'types', 'authentication');
+
+		$apps = $this->manager->getEnabledAppsForUser($user);
+
+		$this->assertNotContains('test1', $apps);
+		$this->assertContains('test2', $apps);
+		$this->assertNotContains('test3', $apps);
+		$this->assertContains('test4', $apps);
+		$this->assertContains('files', $apps);
 	}
 
 	public function testGetAppsNeedingUpgrade(): void {

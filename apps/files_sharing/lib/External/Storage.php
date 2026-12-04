@@ -371,10 +371,10 @@ class Storage extends DAV implements ISharedStorage, IDisableEncryptionStorage, 
 	 */
 	protected function testRemote(): bool {
 		try {
-			return $this->testRemoteUrl($this->getRemote() . '/ocm-provider/index.php')
-				   || $this->testRemoteUrl($this->getRemote() . '/ocm-provider/')
-				   || $this->testRemoteUrl($this->getRemote() . '/.well-known/ocm')
-				   || $this->testRemoteUrl($this->getRemote() . '/status.php');
+			return $this->testRemoteUrl($this->getRemote() . '/.well-known/ocm')
+				|| $this->testRemoteUrl($this->getRemote() . '/ocm-provider/')
+				|| $this->testRemoteUrl($this->getRemote() . '/ocm-provider/index.php')
+				|| $this->testRemoteUrl($this->getRemote() . '/status.php');
 		} catch (\Exception $e) {
 			return false;
 		}
@@ -563,6 +563,9 @@ class Storage extends DAV implements ISharedStorage, IDisableEncryptionStorage, 
 		$options = [
 			'timeout' => $timeout,
 			'connect_timeout' => $timeout,
+			'nextcloud' => [
+				'allow_local_address' => $this->config->getSystemValueBool('davstorage_allow_local_address', false),
+			],
 		];
 		if ($this->config->getSystemValueBool('sharing.federation.allowSelfSignedCertificates')) {
 			$options['verify'] = false;

@@ -281,15 +281,23 @@ $CONFIG = [
 	'default_timezone' => 'Europe/Berlin',
 
 	/**
-	 * ``true`` enables the Help menu item in the user menu (top right of the
-	 * Nextcloud Web interface).
-	 * ``false`` removes the Help item.
+	 * Controls the visibility of the "Help & privacy" navigation entry for
+	 * signed-in users. Set to ``false`` to hide it.
+	 *
+	 * Defaults to ``true``
 	 */
 	'knowledgebaseenabled' => true,
 
 	/**
-	 * ``true`` embeds the documentation in an iframe inside Nextcloud.
-	 * ``false`` only shows buttons to the online documentation.
+	 * Determines how documentation is displayed on the "Help & privacy" page.
+	 *
+	 * - ``true``: Embeds bundled documentation within an iframe.
+	 * - ``false``: Displays links to external documentation and other help and
+	 *   privacy resources.
+	 *
+	 * Custom themes may override the external documentation URLs.
+	 *
+	 * Defaults to ``false``
 	 */
 	'knowledgebase.embedded' => false,
 
@@ -417,6 +425,19 @@ $CONFIG = [
 	 * The timeout in seconds for requests to servers made by the DAV component (e.g., needed for federated shares).
 	 */
 	'davstorage.request_timeout' => 30,
+
+	/**
+	 * Allow WebDAV based storages to connect to servers with local addresses
+	 * (e.g., a NAS on the local network). This applies to WebDAV and Nextcloud
+	 * external storages and to the file access of federated shares, without
+	 * allowing local addresses globally as ``allow_local_remote_servers`` does.
+	 *
+	 * Users who can create personal external storages can then make the server
+	 * send requests to hosts on the local network.
+	 *
+	 * Defaults to ``false``
+	 */
+	'davstorage_allow_local_address' => false,
 
 	/**
 	 * The timeout in seconds for synchronizing address books, e.g., federated system address books (as run by ``occ federation:sync-addressbooks``).
@@ -2678,9 +2699,9 @@ $CONFIG = [
 	 * Changing this may cause older, unsupported clients to malfunction, potentially
 	 * leading to data loss or unexpected behavior.
 	 *
-	 * Defaults to ``3.3.81``
+	 * Defaults to ``3.4.50``
 	 */
-	'minimum.supported.desktop.version' => '3.3.81',
+	'minimum.supported.desktop.version' => '3.4.50',
 
 	/**
 	 * Specify the maximum Nextcloud desktop client version allowed to sync with this

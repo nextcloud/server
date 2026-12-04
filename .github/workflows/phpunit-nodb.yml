@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   phpunit-nodb:
-    runs-on: ['ubuntu-latest', 'self-hosted']
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
 
     strategy:
       fail-fast: false

@@ -211,7 +211,7 @@ class ConvertType extends Command implements CompletionAwareInterface {
 		$currentMigration = $fromMS->getMigration('current');
 		if ($currentMigration !== '0') {
 			$toMS = new MigrationService('core', $toDB);
-			$toMS->migrate($currentMigration);
+			$toMS->migrate($currentMigration, true);
 		}
 
 		$apps = $input->getOption('all-apps')
@@ -221,6 +221,7 @@ class ConvertType extends Command implements CompletionAwareInterface {
 			$output->writeln('<info> - ' . $app . '</info>');
 			// Make sure autoloading works...
 			$this->appManager->loadApp($app);
+
 			$fromMS = new MigrationService($app, $fromDB);
 			$currentMigration = $fromMS->getMigration('current');
 			if ($currentMigration !== '0') {
@@ -275,9 +276,9 @@ class ConvertType extends Command implements CompletionAwareInterface {
 			/** @var string|AbstractAsset $asset */
 			$filterExpression = '/^' . preg_quote($this->config->getSystemValue('dbtableprefix', 'oc_')) . '/';
 			if ($asset instanceof AbstractAsset) {
-				return preg_match($filterExpression, $asset->getName()) !== false;
+				return preg_match($filterExpression, $asset->getName()) === 1;
 			}
-			return preg_match($filterExpression, $asset) !== false;
+			return preg_match($filterExpression, $asset) === 1;
 		});
 		return $db->createSchemaManager()->listTableNames();
 	}

@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   update-minimum-supported-desktop-version:
-    runs-on: ['ubuntu-latest', 'self-hosted']
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

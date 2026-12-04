@@ -18,6 +18,7 @@ use OCP\IConfig;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Security\Bruteforce\IThrottler;
 use OCP\Security\Bruteforce\MaxDelayReached;
+use OCP\Security\ICrypto;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -34,9 +35,6 @@ use Psr\Log\LoggerInterface;
  * @package OC\Security\Bruteforce
  */
 class Throttler implements IThrottler {
-	/** @var bool[] */
-	private array $hasAttemptsDeleted = [];
-
 	public function __construct(
 		private ITimeFactory $timeFactory,
 		private LoggerInterface $logger,
@@ -44,6 +42,7 @@ class Throttler implements IThrottler {
 		private IBackend $backend,
 		private BruteforceAllowList $allowList,
 		private IEventDispatcher $dispatcher,
+		private ICrypto $crypto,
 	) {
 	}
 
@@ -93,6 +92,37 @@ class Throttler implements IThrottler {
 	}
 
 	/**
+	 * {@inheritDoc}
+	 */
+	#[\Override]
+	public function registerUniqueAttempt(
+		string $action,
+		string $ip,
+		#[\SensitiveParameter]
+		array|string $identifier,
+		array $metadata = [],
+	): void {
+		$ipAddress = new IpAddress($ip);
+		$maxAgeHours = 48;
+
+		if (is_array($identifier)) {
+			$identifier = \json_encode($identifier);
+		}
+		if ($identifier === '' || $identifier === false) {
+			// Empty identifier or failed json encoding
+			$this->registerAttempt($action, $ip);
+			return;
+		}
+
+		$maxAgeTimestamp = (int)($this->timeFactory->getTime() - 3600 * $maxAgeHours);
+
+		$metadata['unique_hash'] = bin2hex($this->crypto->calculateHMAC($identifier));
+		if ($this->backend->getAttempts($ipAddress->getSubnet(), $maxAgeTimestamp, $action, $metadata) === 0) {
+			$this->registerAttempt($action, $ip, $metadata);
+		}
+	}
+
+	/**
 	 * Check if the IP is whitelisted
 	 */
 	#[\Override]
@@ -120,7 +150,7 @@ class Throttler implements IThrottler {
 			$maxAgeHours = 48;
 		}
 
-		if ($ip === '' || isset($this->hasAttemptsDeleted[$action])) {
+		if ($ip === '') {
 			return 0;
 		}
 
@@ -188,8 +218,6 @@ class Throttler implements IThrottler {
 			$action,
 			$metadata,
 		);
-
-		$this->hasAttemptsDeleted[$action] = true;
 	}
 
 	/**

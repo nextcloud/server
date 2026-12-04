@@ -18,6 +18,7 @@ use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserSession;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
+use OCP\Snowflake\ISnowflakeGenerator;
 use OCP\SystemTag\Events\TagCreatedEvent;
 use OCP\SystemTag\Events\TagDeletedEvent;
 use OCP\SystemTag\Events\TagUpdatedEvent;
@@ -48,6 +49,7 @@ class SystemTagManager implements ISystemTagManager {
 		protected IEventDispatcher $dispatcher,
 		private IUserSession $userSession,
 		private IAppConfig $appConfig,
+		private ISnowflakeGenerator $generator,
 	) {
 		$query = $this->connection->getQueryBuilder();
 		$this->selectTagQuery = $query->select('*')
@@ -65,9 +67,8 @@ class SystemTagManager implements ISystemTagManager {
 
 		$tags = [];
 
-		// note: not all databases will fail if it's a string or starts with a number
 		foreach ($tagIds as $tagId) {
-			if (!is_numeric($tagId)) {
+			if (!\is_int($tagId) && (!\is_string($tagId) || (string)(int)$tagId !== $tagId)) {
 				throw new \InvalidArgumentException('Tag id must be integer');
 			}
 		}
@@ -188,8 +189,10 @@ class SystemTagManager implements ISystemTagManager {
 		// Length of name column is 64
 		$truncatedTagName = substr($tagName, 0, 64);
 		$query = $this->connection->getQueryBuilder();
+		$tagId = $this->generator->nextId();
 		$query->insert(self::TAG_TABLE)
 			->values([
+				'id' => $query->createNamedParameter($tagId),
 				'name' => $query->createNamedParameter($truncatedTagName),
 				'visibility' => $query->createNamedParameter($userVisible ? 1 : 0),
 				'editable' => $query->createNamedParameter($userAssignable ? 1 : 0),
@@ -209,10 +212,8 @@ class SystemTagManager implements ISystemTagManager {
 			throw $e;
 		}
 
-		$tagId = $query->getLastInsertId();
-
 		$tag = new SystemTag(
-			(string)$tagId,
+			$tagId,
 			$truncatedTagName,
 			$userVisible,
 			$userAssignable
@@ -411,17 +412,12 @@ class SystemTagManager implements ISystemTagManager {
 	#[\Override]
 	public function canUserSeeTag(ISystemTag $tag, ?IUser $user): bool {
 		// If no user, then we only show public tags
-		if (!$user && $tag->getAccessLevel() === ISystemTag::ACCESS_LEVEL_PUBLIC) {
-			return true;
+		if ($user === null) {
+			return $tag->getAccessLevel() === ISystemTag::ACCESS_LEVEL_PUBLIC;
 		}
 
 		if ($tag->isUserVisible()) {
 			return true;
-		}
-
-		// if not returned yet, and user is not logged in, then the tag is not visible
-		if ($user === null) {
-			return false;
 		}
 
 		if ($this->groupManager->isAdmin($user->getUID())) {

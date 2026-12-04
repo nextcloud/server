@@ -166,7 +166,7 @@ OC.L10N.register(
     "Organizer" : "Organisator",
     "Attendees" : "Teilnehmende",
     "_and %n other_::_and %n others_" : ["und %n weiterer","und %n weitere"],
-    "More options …" : "Weitere Optionen …",
+    "More options …" : "Weitere Optionen …",
     "Will you attend?" : "Werden Sie teilnehmen?",
     "Monday" : "Montag",
     "Tuesday" : "Dienstag",

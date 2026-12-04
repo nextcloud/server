@@ -9,7 +9,7 @@ on:
 jobs:
   add-version-label:
     if: contains(github.event.issue.title, '[Bug]')
-    runs-on: ['ubuntu-latest', 'self-hosted']
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
     permissions:
       issues: write
     steps:

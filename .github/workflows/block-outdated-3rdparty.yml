@@ -17,7 +17,7 @@ jobs:
   block-outdated-3rdparty:
     name: Block merging with outdated 3rdparty/
 
-    runs-on: ['ubuntu-latest', 'self-hosted']
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
 
     steps:
       - name: Check requirement

@@ -800,7 +800,7 @@ class ThemingControllerTest extends TestCase {
 				['theming.Icon.getFavicon', ['app' => 'core'], 'favicon'],
 			]);
 		$this->config
-			->expects($this->exactly(2))
+			->expects($this->once())
 			->method('getSystemValueBool')
 			->with('theming.standalone_window.enabled', true)
 			->willReturn($standalone);
@@ -820,7 +820,7 @@ class ThemingControllerTest extends TestCase {
 						'sizes' => '16x16'
 					]
 				],
-			'display_override' => [$standalone ? 'minimal-ui' : ''],
+			'display_override' => $standalone ? ['minimal-ui'] : [],
 			'display' => $standalone ? 'standalone' : 'browser',
 			'short_name' => 'Nextcloud',
 			'theme_color' => null,

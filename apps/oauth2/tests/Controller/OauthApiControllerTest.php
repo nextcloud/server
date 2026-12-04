@@ -31,7 +31,6 @@ use OCP\IRequest;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
-use OCP\Security\Bruteforce\IThrottler;
 use OCP\Security\ICrypto;
 use OCP\Security\ISecureRandom;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -60,8 +59,6 @@ final class OauthApiControllerTest extends TestCase {
 
 	private ITimeFactory&MockObject $time;
 
-	private IThrottler&MockObject $throttler;
-
 	private LoggerInterface&MockObject $logger;
 
 	private ITimeFactory&MockObject $timeFactory;
@@ -89,7 +86,6 @@ final class OauthApiControllerTest extends TestCase {
 		$this->tokenProvider = $this->createMock(TokenProvider::class);
 		$this->secureRandom = $this->createMock(ISecureRandom::class);
 		$this->time = $this->createMock(ITimeFactory::class);
-		$this->throttler = $this->createMock(IThrottler::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->timeFactory = $this->createMock(ITimeFactory::class);
 		$this->db = $this->createMock(IDBConnection::class);
@@ -108,7 +104,6 @@ final class OauthApiControllerTest extends TestCase {
 			$this->secureRandom,
 			$this->time,
 			$this->logger,
-			$this->throttler,
 			$this->timeFactory,
 			$this->db,
 			$this->globalScaleConfig,
@@ -245,6 +240,7 @@ final class OauthApiControllerTest extends TestCase {
 
 		$accessToken = new AccessToken();
 		$accessToken->clientId = 42;
+		$accessToken->tokenCount = 1;
 
 		$this->accessTokenMapper->method('getByCode')
 			->with('validrefresh')
@@ -279,6 +275,7 @@ final class OauthApiControllerTest extends TestCase {
 
 		$accessToken = new AccessToken();
 		$accessToken->clientId = 42;
+		$accessToken->tokenCount = 1;
 
 		$this->accessTokenMapper->method('getByCode')
 			->with('validrefresh')
@@ -309,6 +306,7 @@ final class OauthApiControllerTest extends TestCase {
 
 		$accessToken = new AccessToken();
 		$accessToken->clientId = 42;
+		$accessToken->tokenCount = 1;
 		$accessToken->tokenId = 1337;
 		$accessToken->encryptedToken = 'encryptedToken';
 
@@ -348,6 +346,7 @@ final class OauthApiControllerTest extends TestCase {
 		$accessToken = new AccessToken();
 		$accessToken->id = 21;
 		$accessToken->clientId = 42;
+		$accessToken->tokenCount = 1;
 		$accessToken->tokenId = 1337;
 		$accessToken->encryptedToken = 'encryptedToken';
 
@@ -425,7 +424,7 @@ final class OauthApiControllerTest extends TestCase {
 				'validrefresh',
 				'random128',
 				'newEncryptedToken',
-				false,
+				'refresh_token',
 			)->willReturn(1);
 
 		$expected = new JSONResponse([
@@ -436,17 +435,6 @@ final class OauthApiControllerTest extends TestCase {
 			'user_id' => 'userId',
 		]);
 
-		$this->request->method('getRemoteAddress')
-			->willReturn('1.2.3.4');
-
-		$this->throttler->expects($this->once())
-			->method('resetDelay')
-			->with(
-				'1.2.3.4',
-				'login',
-				['user' => 'userId']
-			);
-
 		$this->assertEquals($expected, $this->oauthApiController->getToken('refresh_token', null, 'validrefresh', 'clientId', 'clientSecret'));
 	}
 
@@ -454,6 +442,7 @@ final class OauthApiControllerTest extends TestCase {
 		$accessToken = new AccessToken();
 		$accessToken->id = 21;
 		$accessToken->clientId = 42;
+		$accessToken->tokenCount = 1;
 		$accessToken->tokenId = 1337;
 		$accessToken->encryptedToken = 'encryptedToken';
 
@@ -531,7 +520,7 @@ final class OauthApiControllerTest extends TestCase {
 				'validrefresh',
 				'random128',
 				'newEncryptedToken',
-				false,
+				'refresh_token',
 			)->willReturn(1);
 
 		$expected = new JSONResponse([
@@ -545,17 +534,6 @@ final class OauthApiControllerTest extends TestCase {
 		$this->request->server['PHP_AUTH_USER'] = 'clientId';
 		$this->request->server['PHP_AUTH_PW'] = 'clientSecret';
 
-		$this->request->method('getRemoteAddress')
-			->willReturn('1.2.3.4');
-
-		$this->throttler->expects($this->once())
-			->method('resetDelay')
-			->with(
-				'1.2.3.4',
-				'login',
-				['user' => 'userId']
-			);
-
 		$this->assertEquals($expected, $this->oauthApiController->getToken('refresh_token', null, 'validrefresh', null, null));
 	}
 
@@ -563,6 +541,7 @@ final class OauthApiControllerTest extends TestCase {
 		$accessToken = new AccessToken();
 		$accessToken->id = 21;
 		$accessToken->clientId = 42;
+		$accessToken->tokenCount = 1;
 		$accessToken->tokenId = 1337;
 		$accessToken->encryptedToken = 'encryptedToken';
 
@@ -640,7 +619,7 @@ final class OauthApiControllerTest extends TestCase {
 				'validrefresh',
 				'random128',
 				'newEncryptedToken',
-				false,
+				'refresh_token',
 			)->willReturn(1);
 
 		$expected = new JSONResponse([
@@ -650,17 +629,6 @@ final class OauthApiControllerTest extends TestCase {
 			'refresh_token' => 'random128',
 			'user_id' => 'userId',
 		]);
-
-		$this->request->method('getRemoteAddress')
-			->willReturn('1.2.3.4');
-
-		$this->throttler->expects($this->once())
-			->method('resetDelay')
-			->with(
-				'1.2.3.4',
-				'login',
-				['user' => 'userId']
-			);
 
 		$this->assertEquals($expected, $this->oauthApiController->getToken('refresh_token', null, 'validrefresh', 'clientId', 'clientSecret'));
 	}
@@ -674,6 +642,7 @@ final class OauthApiControllerTest extends TestCase {
 		$accessToken = new AccessToken();
 		$accessToken->id = 21;
 		$accessToken->clientId = 42;
+		$accessToken->tokenCount = 1;
 		$accessToken->tokenId = 1337;
 		$accessToken->encryptedToken = 'encryptedToken';
 
@@ -739,11 +708,8 @@ final class OauthApiControllerTest extends TestCase {
 				'validrefresh',
 				'random128',
 				'newEncryptedToken',
-				false,
+				'refresh_token',
 			)->willReturn(0);
-
-		$this->throttler->expects($this->never())
-			->method('resetDelay');
 
 		$this->assertEquals($expected, $this->oauthApiController->getToken('refresh_token', null, 'validrefresh', 'clientId', 'clientSecret'));
 	}
@@ -756,6 +722,7 @@ final class OauthApiControllerTest extends TestCase {
 		$accessToken = new AccessToken();
 		$accessToken->id = 21;
 		$accessToken->clientId = 42;
+		$accessToken->tokenCount = 1;
 		$accessToken->tokenId = 1337;
 		$accessToken->encryptedToken = 'encryptedToken';
 
@@ -796,7 +763,6 @@ final class OauthApiControllerTest extends TestCase {
 			->willReturnCallback(fn (int $len): string => 'random' . $len);
 		$this->time->method('getTime')->willReturn(1000);
 		$this->accessTokenMapper->method('rotateToken')->willReturn(1);
-		$this->request->method('getRemoteAddress')->willReturn('1.2.3.4');
 
 		return $appToken;
 	}

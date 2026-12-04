@@ -489,7 +489,7 @@ class OC {
 			if (isset($_COOKIE[session_name()])) {
 				setcookie(session_name(), '', -1, self::$WEBROOT ? : '/');
 			}
-			Server::get(IUserSession::class)->logout();
+			Server::get(\OC\User\Session::class)->endInactiveSession();
 		}
 
 		if (!self::hasSessionRelaxedExpiry()) {
@@ -1031,13 +1031,16 @@ class OC {
 		if ($systemConfig->getValue('installed', false) && !\OCP\Util::needUpgrade()) {
 			// NOTE: This will be replaced to use OCP
 			$userSession = Server::get(\OC\User\Session::class);
-			$userSession->listen('\OC\User', 'postLogin', function () use ($userSession) {
+			$userSession->listen('\OC\User', 'postLogin', function ($loggedInUser, $loginName, $password, bool $isTokenLogin) use ($userSession) {
 				if (!defined('PHPUNIT_RUN') && $userSession->isLoggedIn() && ($user = $userSession->getUser()) !== null) {
-					// reset brute force delay for this IP address and username
-					$uid = $user->getUID();
-					$request = Server::get(IRequest::class);
-					$throttler = Server::get(IThrottler::class);
-					$throttler->resetDelay($request->getRemoteAddress(), 'login', ['user' => $uid]);
+					// A token login does not prove knowledge of the password
+					if (!$isTokenLogin) {
+						// reset brute force delay for this IP address and username
+						$uid = $user->getUID();
+						$request = Server::get(IRequest::class);
+						$throttler = Server::get(IThrottler::class);
+						$throttler->resetDelay($request->getRemoteAddress(), 'login', ['user' => $uid]);
+					}
 
 					Server::get(ISetupManager::class)->setupForUser($user);
 				}
@@ -1297,10 +1300,12 @@ class OC {
 		if ($userSession->tryTokenLogin($request)) {
 			return true;
 		}
-		if (isset($_COOKIE['nc_username'])
-			&& isset($_COOKIE['nc_token'])
-			&& isset($_COOKIE['nc_session_id'])
-			&& $userSession->loginWithCookie($_COOKIE['nc_username'], $_COOKIE['nc_token'], $_COOKIE['nc_session_id'])) {
+		// From $_COOKIE, where an earlier logout or Apache auth in this request removes them. They can be arrays.
+		$username = $_COOKIE['nc_username'] ?? null;
+		$token = $_COOKIE['nc_token'] ?? null;
+		$sessionId = $_COOKIE['nc_session_id'] ?? null;
+		if (is_string($username) && is_string($token) && is_string($sessionId)
+			&& $userSession->loginWithCookie($username, $token, $sessionId)) {
 			return true;
 		}
 		if ($userSession->tryBasicAuthLogin($request, Server::get(IThrottler::class))) {

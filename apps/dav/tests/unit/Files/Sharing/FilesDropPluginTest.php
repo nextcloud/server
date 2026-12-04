@@ -13,9 +13,12 @@ use OCP\Files\Folder;
 use OCP\Files\NotFoundException;
 use OCP\Share\IAttributes;
 use OCP\Share\IShare;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Sabre\DAV\Exception\BadRequest;
+use Sabre\DAV\Exception\MethodNotAllowed;
 use Sabre\DAV\Server;
+use Sabre\HTTP\Request;
 use Sabre\HTTP\RequestInterface;
 use Sabre\HTTP\ResponseInterface;
 use Test\TestCase;
@@ -269,5 +272,53 @@ class FilesDropPluginTest extends TestCase {
 
 		$response = $this->plugin->onMkcol($this->request, $this->response);
 		$this->assertFalse($response);
+	}
+
+	public function testChunkedUploadIsNotRestricted(): void {
+		$plugin = new FilesDropPlugin(supportsChunkedUploads: true);
+		$plugin->enable();
+		$plugin->setShare($this->share);
+
+		$request = new Request('DELETE', '/public.php/dav/uploads/token/upload-id');
+		$request->setBaseUrl('/public.php/dav/');
+
+		$this->share->expects($this->never())
+			->method('getNode');
+
+		$plugin->beforeMethod($request, $this->response);
+	}
+
+	public static function dataRestrictedMethods(): array {
+		return [
+			['GET'],
+			['PROPFIND'],
+			['DELETE'],
+			['COPY'],
+		];
+	}
+
+	#[DataProvider('dataRestrictedMethods')]
+	public function testDotSegmentsAreNoChunkedUpload(string $method): void {
+		$plugin = new FilesDropPlugin(supportsChunkedUploads: true);
+		$plugin->enable();
+		$plugin->setShare($this->share);
+
+		$request = new Request($method, '/public.php/dav/uploads/token/../../files/token/file.txt');
+		$request->setBaseUrl('/public.php/dav/');
+
+		$this->expectException(MethodNotAllowed::class);
+		$plugin->beforeMethod($request, $this->response);
+	}
+
+	#[DataProvider('dataRestrictedMethods')]
+	public function testUploadsPathWithoutChunkedUploadSupport(string $method): void {
+		$this->plugin->enable();
+		$this->plugin->setShare($this->share);
+
+		$request = new Request($method, '/public.php/webdav/uploads/file.txt');
+		$request->setBaseUrl('/public.php/webdav/');
+
+		$this->expectException(MethodNotAllowed::class);
+		$this->plugin->beforeMethod($request, $this->response);
 	}
 }

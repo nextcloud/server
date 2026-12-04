@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   init:
-    runs-on: ['ubuntu-latest', 'self-hosted']
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
 
     # On pull requests and if the comment starts with `/compile`
     if: github.event.issue.pull_request != '' && startsWith(github.event.comment.body, '/compile')
@@ -92,7 +92,7 @@ jobs:
           reactions: '-1'
 
   process:
-    runs-on: ['ubuntu-latest', 'self-hosted']
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
     needs: init
 
     steps:
@@ -118,9 +118,6 @@ jobs:
       - name: Read package.json node and npm engines version
         uses: nextcloud-libraries/parse-package-engines-action@39fcc545a815c353dd0a3fd8fd2ef6e59fd02b92 # v0.2.0
         id: package-engines-versions
-        with:
-          fallbackNode: '^24'
-          fallbackNpm: '^11.3'
 
       - name: Set up node ${{ steps.package-engines-versions.outputs.node-version }}
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

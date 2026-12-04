@@ -16,9 +16,7 @@ permissions:
 
 jobs:
   phpunit-oci:
-    runs-on: ['ubuntu-latest', 'self-hosted']
-
-    if: ${{ github.repository_owner != 'nextcloud-gmbh' }}
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
 
     strategy:
       fail-fast: false

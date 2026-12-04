@@ -766,11 +766,6 @@
     </InvalidScalarArgument>
     <NullableReturnStatement>
       <code><![CDATA[$this->getPrincipalPropertiesByPath($path)]]></code>
-      <code><![CDATA[null]]></code>
-      <code><![CDATA[null]]></code>
-      <code><![CDATA[null]]></code>
-      <code><![CDATA[null]]></code>
-      <code><![CDATA[null]]></code>
     </NullableReturnStatement>
     <UndefinedClass>
       <code><![CDATA[Circles]]></code>
@@ -4080,14 +4075,6 @@
     <MoreSpecificReturnType>
       <code><![CDATA[array{int, string, int}]]></code>
     </MoreSpecificReturnType>
-  </file>
-  <file src="lib/private/Files/Filesystem.php">
-    <InvalidNullableReturnType>
-      <code><![CDATA[string]]></code>
-    </InvalidNullableReturnType>
-    <NullableReturnStatement>
-      <code><![CDATA[$path]]></code>
-    </NullableReturnStatement>
   </file>
   <file src="lib/private/Files/Mount/MountPoint.php">
     <UndefinedInterfaceMethod>
