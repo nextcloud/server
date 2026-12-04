@@ -11,13 +11,13 @@ namespace OCA\User_LDAP;
 
 use OCA\User_LDAP\Db\GroupMembership;
 use OCA\User_LDAP\Db\GroupMembershipMapper;
+use OCA\User_LDAP\Service\UpdateGroupsService;
 use OCP\Config\IUserConfig;
 use OCP\DB\Exception;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\EventDispatcher\IEventListener;
 use OCP\Group\Events\UserAddedEvent;
-use OCP\Group\Events\UserRemovedEvent;
 use OCP\IGroupManager;
 use OCP\IURLGenerator;
 use OCP\IUser;
@@ -39,6 +39,7 @@ class LoginListener implements IEventListener {
 		private GroupMembershipMapper $groupMembershipMapper,
 		private IUserConfig $userConfig,
 		private INotificationManager $notificationManager,
+		private UpdateGroupsService $updateGroupsService,
 	) {
 	}
 
@@ -132,19 +133,7 @@ class LoginListener implements IEventListener {
 				/* We failed to delete the groupmembership so we do not want to advertise it */
 				continue;
 			}
-			$groupObject = $this->groupManager->get($groupId);
-			if ($groupObject === null) {
-				$this->logger->error(
-					self::class . ' - group {group} could not be found (user {user})',
-					[
-						'app' => 'user_ldap',
-						'user' => $userId,
-						'group' => $groupId
-					]
-				);
-				continue;
-			}
-			$this->dispatcher->dispatchTyped(new UserRemovedEvent($groupObject, $userObject));
+			$this->updateGroupsService->dispatchUserRemovedEvent($groupId, $userObject);
 			$this->logger->info(
 				'service "updateGroups" - {user} removed from {group}',
 				[
