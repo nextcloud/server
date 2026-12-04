@@ -396,7 +396,9 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 				->join('s', 'calendars', 'a', $select->expr()->eq('s.resourceid', 'a.id', IQueryBuilder::PARAM_INT))
 				->where($select->expr()->in('s.principaluri', $select->createNamedParameter($principals, IQueryBuilder::PARAM_STR_ARRAY), IQueryBuilder::PARAM_STR_ARRAY))
 				->andWhere($select->expr()->eq('s.type', $select->createNamedParameter('calendar', IQueryBuilder::PARAM_STR), IQueryBuilder::PARAM_STR))
-				->andWhere($select->expr()->notIn('a.id', $select->createFunction($subSelect->getSQL()), IQueryBuilder::PARAM_INT_ARRAY));
+				->andWhere($select->expr()->notIn('a.id', $select->createFunction($subSelect->getSQL()), IQueryBuilder::PARAM_INT_ARRAY))
+				// calendars in the owner's trash bin are not available to sharees
+				->andWhere($select->expr()->isNull('a.deleted_at'));
 
 			$results = $select->executeQuery();
 
@@ -519,6 +521,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			->join('s', 'calendars', 'a', $query->expr()->eq('s.resourceid', 'a.id'))
 			->where($query->expr()->in('s.access', $query->createNamedParameter(self::ACCESS_PUBLIC)))
 			->andWhere($query->expr()->eq('s.type', $query->createNamedParameter('calendar')))
+			->andWhere($query->expr()->isNull('a.deleted_at'))
 			->executeQuery();
 
 		while ($row = $result->fetch()) {
@@ -577,6 +580,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			->where($query->expr()->in('s.access', $query->createNamedParameter(self::ACCESS_PUBLIC)))
 			->andWhere($query->expr()->eq('s.type', $query->createNamedParameter('calendar')))
 			->andWhere($query->expr()->eq('s.publicuri', $query->createNamedParameter($uri)))
+			->andWhere($query->expr()->isNull('a.deleted_at'))
 			->executeQuery();
 
 		$row = $result->fetch();
@@ -896,7 +900,9 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 				$calendarData = $this->getCalendarById($calendarId);
 				$shares = $this->getShares($calendarId);
 
-				$this->purgeCalendarInvitations($calendarId);
+				if ($calendarData !== null) {
+					$this->purgeCalendarInvitations($calendarId, $calendarData['principaluri']);
+				}
 
 				$qbDeleteCalendarObjectProps = $this->db->getQueryBuilder();
 				$qbDeleteCalendarObjectProps->delete($this->dbObjectPropertiesTable)
@@ -1285,6 +1291,10 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			if ($count !== 0) {
 				throw new BadRequest('Calendar object with uid already exists in this calendar collection.');
 			}
+			// The URI may still belong to a trashed object, which is not served as a child of the calendar
+			if ($this->getCalendarObject($calendarId, $objectUri, $calendarType) !== null) {
+				throw new Forbidden("A calendar object with URI $objectUri already exists in calendar $calendarId");
+			}
 			// For a more specific error message we also try to explicitly look up the UID but as a deleted entry
 			$qbDel = $this->db->getQueryBuilder();
 			$qbDel->select('*')
@@ -1509,11 +1519,11 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 
 				$this->purgeProperties($calendarId, $data['id']);
 
-				$this->purgeObjectInvitations($data['uid']);
-
 				if ($calendarType === self::CALENDAR_TYPE_CALENDAR) {
 					$calendarRow = $this->getCalendarById($calendarId);
 					$shares = $this->getShares($calendarId);
+
+					$this->purgeObjectInvitations($data['uid'], $calendarRow['principaluri']);
 
 					$this->dispatcher->dispatchTyped(new CalendarObjectDeletedEvent($calendarId, $calendarRow, $shares, $data));
 					$this->dispatcher->dispatchTyped(new LegacyCalendarObjectDeletedEvent($calendarId, $calendarRow, $shares, $data));
@@ -3592,20 +3602,27 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @since 31.0.0
 	 *
 	 * @param int $calendarId
+	 * @param string $principalUri owner of the calendar
 	 *
 	 * @return void
 	 */
-	protected function purgeCalendarInvitations(int $calendarId): void {
+	protected function purgeCalendarInvitations(int $calendarId, string $principalUri): void {
+		$organizer = $this->getInvitationsOrganizer($principalUri);
+		if ($organizer === null) {
+			return;
+		}
 		// select all calendar object uid's
 		$cmd = $this->db->getQueryBuilder();
 		$cmd->select('uid')
 			->from($this->dbObjectsTable)
-			->where($cmd->expr()->eq('calendarid', $cmd->createNamedParameter($calendarId)));
+			->where($cmd->expr()->eq('calendarid', $cmd->createNamedParameter($calendarId)))
+			->andWhere($cmd->expr()->eq('calendartype', $cmd->createNamedParameter(self::CALENDAR_TYPE_CALENDAR)));
 		$allIds = $cmd->executeQuery()->fetchAll(\PDO::FETCH_COLUMN);
-		// delete all links that match object uid's
+		// delete all links that match object uid's and were sent by the calendar owner
 		$cmd = $this->db->getQueryBuilder();
 		$cmd->delete($this->dbObjectInvitationsTable)
-			->where($cmd->expr()->in('uid', $cmd->createParameter('uids'), IQueryBuilder::PARAM_STR_ARRAY));
+			->where($cmd->expr()->in('uid', $cmd->createParameter('uids'), IQueryBuilder::PARAM_STR_ARRAY))
+			->andWhere($cmd->expr()->eq('organizer', $cmd->createNamedParameter($organizer, IQueryBuilder::PARAM_STR), IQueryBuilder::PARAM_STR));
 		foreach (array_chunk($allIds, 1000) as $chunkIds) {
 			$cmd->setParameter('uids', $chunkIds, IQueryBuilder::PARAM_STR_ARRAY);
 			$cmd->executeStatement();
@@ -3618,14 +3635,34 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @since 31.0.0
 	 *
 	 * @param string $eventId UID of the event
+	 * @param string $principalUri owner of the calendar the event is deleted from
 	 *
 	 * @return void
 	 */
-	protected function purgeObjectInvitations(string $eventId): void {
+	protected function purgeObjectInvitations(string $eventId, string $principalUri): void {
+		$organizer = $this->getInvitationsOrganizer($principalUri);
+		if ($organizer === null) {
+			return;
+		}
 		$cmd = $this->db->getQueryBuilder();
 		$cmd->delete($this->dbObjectInvitationsTable)
-			->where($cmd->expr()->eq('uid', $cmd->createNamedParameter($eventId, IQueryBuilder::PARAM_STR), IQueryBuilder::PARAM_STR));
+			->where($cmd->expr()->eq('uid', $cmd->createNamedParameter($eventId, IQueryBuilder::PARAM_STR), IQueryBuilder::PARAM_STR))
+			->andWhere($cmd->expr()->eq('organizer', $cmd->createNamedParameter($organizer, IQueryBuilder::PARAM_STR), IQueryBuilder::PARAM_STR));
 		$cmd->executeStatement();
+	}
+
+	/**
+	 * UIDs are shared by every attendee's copy of an event, so invitations are attributed
+	 * by organizer. Like Principal::findByUri(), an address of several accounts belongs to none.
+	 */
+	private function getInvitationsOrganizer(string $principalUri): ?string {
+		$principalInformation = $this->principalBackend->getPrincipalByPath($principalUri);
+		$email = $principalInformation['{http://sabredav.org/ns}email-address'] ?? null;
+		if ($email === null || count($this->userManager->getByEmail($email)) !== 1) {
+			return null;
+		}
+		// the iTip broker stores the normalized, lower-cased mailto: address
+		return 'mailto:' . strtolower($email);
 	}
 
 	public function unshare(IShareable $shareable, string $principal): void {
