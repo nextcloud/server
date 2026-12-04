@@ -36,6 +36,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>
  *
  */
+
 namespace OC\User;
 
 use OC;
@@ -63,6 +64,7 @@ use OCP\IUserSession;
 use OCP\Lockdown\ILockdownManager;
 use OC\Security\Bruteforce\Throttler;
 use OCP\Security\ISecureRandom;
+use OCP\Server;
 use OCP\Session\Exceptions\SessionNotAvailableException;
 use OCP\User\Events\PostLoginEvent;
 use OCP\Util;
@@ -120,6 +122,8 @@ class Session implements IUserSession, Emitter {
 	/** @var IEventDispatcher */
 	private $dispatcher;
 
+	private ?Throttler $throttler = null;
+
 	/**
 	 * @param Manager $manager
 	 * @param ISession $session
@@ -149,6 +153,11 @@ class Session implements IUserSession, Emitter {
 		$this->lockdownManager = $lockdownManager;
 		$this->logger = $logger;
 		$this->dispatcher = $dispatcher;
+	}
+
+	private function getThrottler(): Throttler {
+		$this->throttler ??= Server::get(Throttler::class);
+		return $this->throttler;
 	}
 
 	/**
@@ -853,6 +862,7 @@ class Session implements IUserSession, Emitter {
 	 * @return boolean
 	 */
 	public function tryTokenLogin(IRequest $request) {
+		$throttler = $this->getThrottler();
 		$authHeader = $request->getHeader('Authorization');
 		$tokenFromCookie = false;
 		if (strpos($authHeader, 'Bearer ') === 0) {
@@ -870,9 +880,11 @@ class Session implements IUserSession, Emitter {
 		try {
 			$dbToken = $this->tokenProvider->getToken($token);
 		} catch (InvalidTokenException $e) {
-			// Can't really happen but better safe than sorry
 			return false;
 		}
+
+		$remoteAddress = $request->getRemoteAddress();
+		$currentDelay = $throttler->sleepDelayOrThrowOnMax($remoteAddress, 'login');
 
 		if ($dbToken instanceof PublicKeyToken && $dbToken->getType() === IToken::TEMPORARY_TOKEN && !$tokenFromCookie) {
 			// Session token but from Bearer header, not allowed
@@ -880,9 +892,11 @@ class Session implements IUserSession, Emitter {
 		}
 
 		if (!$this->loginWithToken($token)) {
+			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, $dbToken->getUID(), $token);
 			return false;
 		}
 		if (!$this->validateToken($token)) {
+			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, $dbToken->getUID(), $token);
 			return false;
 		}
 
