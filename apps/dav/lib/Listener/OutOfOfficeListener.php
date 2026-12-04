@@ -167,14 +167,15 @@ class OutOfOfficeListener implements IEventListener {
 			->modify('+ 1 days')
 			->setTime(0, 0);
 		$vCalendar = new VCalendar();
-		$vCalendar->add('VEVENT', [
+		$vEvent = $vCalendar->add('VEVENT', [
 			'SUMMARY' => $shortMessage,
 			'DESCRIPTION' => $longMessage,
 			'STATUS' => 'CONFIRMED',
-			'DTSTART' => $start,
-			'DTEND' => $end,
 			'X-NEXTCLOUD-OUT-OF-OFFICE' => $data->getId(),
 		]);
+		// All-day: the days of the user's timezone, shown as days in every client
+		$vEvent->add('DTSTART', $start, ['VALUE' => 'DATE']);
+		$vEvent->add('DTEND', $end, ['VALUE' => 'DATE']);
 		return $vCalendar;
 	}
 }
