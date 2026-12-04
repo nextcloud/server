@@ -77,6 +77,7 @@ class PhpOpcacheSetup implements ISetupCheck {
 			if ($status === false) {
 				$recommendations[] = $this->l10n->t('OPcache is not working as it should, opcache_get_status() returns false, please check configuration.');
 				$level = 'error';
+				return [$level, $recommendations];
 			}
 
 			// Check whether OPcache is full, which can be either the overall OPcache size or limit of cached keys reached.
