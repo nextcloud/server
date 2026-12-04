@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 ?>
 
+<div class="settings-column">
 <div id="two-factor-auth" class="section">
 	<h2><?php p($l->t('Two-Factor Authentication'));?></h2>
 	<a target="_blank" rel="noreferrer noopener" class="settings-docs-link"
@@ -42,4 +43,5 @@ declare(strict_types=1);
 		</li>
 	<?php } ?>
 	</ul>
+</div>
 </div>
