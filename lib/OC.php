@@ -16,6 +16,8 @@ use OC\Share20\GroupDeletedListener;
 use OC\Share20\Hooks;
 use OC\Share20\UserDeletedListener;
 use OC\Share20\UserRemovedListener;
+use OC\User\AllAccounts;
+use OC\User\Db\AccountRepository;
 use OC\User\DisabledUserException;
 use OCP\App\Events\AppsLoadedEvent;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -898,7 +900,9 @@ class OC {
 		}
 
 		$eventLogger->start('setup_backends', 'Setup group and user backends');
-		Server::get(\OCP\IUserManager::class)->registerBackend(new \OC\User\Database());
+		$userManager = Server::get(\OCP\IUserManager::class);
+		$userManager->registerBackend(new \OC\User\Database());
+		$userManager->registerBackend(new AllAccounts(Server::get(AccountRepository::class)));
 		Server::get(\OCP\IGroupManager::class)->addBackend(new \OC\Group\Database());
 		$userSession = Server::get(\OCP\IUserSession::class);
 
