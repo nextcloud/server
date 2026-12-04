@@ -291,6 +291,52 @@ class Session implements IUserSession {
 	}
 
 	/**
+	 * Check login: apache auth, auth token, basic auth
+	 */
+	public function handleLogin(IRequest $request): bool {
+		if ($request->getHeader('X-Nextcloud-Federation')) {
+			return false;
+		}
+		if (OC_User::handleApacheAuth()) {
+			return true;
+		}
+		if ($this->tryAppAPILogin($request)) {
+			return true;
+		}
+		if ($this->tryTokenLogin($request)) {
+			return true;
+		}
+		// From $_COOKIE, where an earlier logout or Apache auth in this request removes them. They can be arrays.
+		$username = $_COOKIE['nc_username'] ?? null;
+		$token = $_COOKIE['nc_token'] ?? null;
+		$sessionId = $_COOKIE['nc_session_id'] ?? null;
+		if (is_string($username) && is_string($token) && is_string($sessionId)
+			&& $this->loginWithCookie($username, $token, $sessionId)) {
+			return true;
+		}
+		if ($this->tryBasicAuthLogin($request)) {
+			return true;
+		}
+		return false;
+	}
+
+	protected function tryAppAPILogin(IRequest $request): bool {
+		if (!$request->getHeader('AUTHORIZATION-APP-API')) {
+			return false;
+		}
+		$appManager = Server::get(\OCP\App\IAppManager::class);
+		if (!$appManager->isEnabledForAnyone('app_api')) {
+			return false;
+		}
+		try {
+			$appAPIService = Server::get(\OCA\AppAPI\Service\AppAPIService::class);
+			return $appAPIService->validateExAppRequestToNC($request);
+		} catch (\Psr\Container\NotFoundExceptionInterface|\Psr\Container\ContainerExceptionInterface $e) {
+			return false;
+		}
+	}
+
+	/**
 	 * try to log in with the provided credentials
 	 *
 	 * @throws LoginException

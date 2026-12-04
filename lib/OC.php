@@ -31,7 +31,6 @@ use OCP\IRequest;
 use OCP\ISession;
 use OCP\IURLGenerator;
 use OCP\IUserSession;
-use OCP\Security\Bruteforce\IThrottler;
 use OCP\Server;
 use OCP\Template\ITemplateManager;
 use OCP\User\Events\UserChangedEvent;
@@ -1149,7 +1148,7 @@ class OC {
 				// inside Nextcloud and the Login exception would ruin it.
 				if ($request->getRawPathInfo() !== '/apps/oauth2/api/v1/token') {
 					try {
-						self::handleLogin($request);
+						Server::get(\OC\User\Session::class)->handleLogin($request);
 					} catch (DisabledUserException $e) {
 						// Disabled users would not be seen as logged in and
 						// trying to log them in would fail, so the login
@@ -1256,37 +1255,6 @@ class OC {
 		}
 	}
 
-	/**
-	 * Check login: apache auth, auth token, basic auth
-	 */
-	public static function handleLogin(OCP\IRequest $request): bool {
-		if ($request->getHeader('X-Nextcloud-Federation')) {
-			return false;
-		}
-		$userSession = Server::get(\OC\User\Session::class);
-		if (OC_User::handleApacheAuth()) {
-			return true;
-		}
-		if (self::tryAppAPILogin($request)) {
-			return true;
-		}
-		if ($userSession->tryTokenLogin($request)) {
-			return true;
-		}
-		// From $_COOKIE, where an earlier logout or Apache auth in this request removes them. They can be arrays.
-		$username = $_COOKIE['nc_username'] ?? null;
-		$token = $_COOKIE['nc_token'] ?? null;
-		$sessionId = $_COOKIE['nc_session_id'] ?? null;
-		if (is_string($username) && is_string($token) && is_string($sessionId)
-			&& $userSession->loginWithCookie($username, $token, $sessionId)) {
-			return true;
-		}
-		if ($userSession->tryBasicAuthLogin($request, Server::get(IThrottler::class))) {
-			return true;
-		}
-		return false;
-	}
-
 	protected static function handleAuthHeaders(): void {
 		//copy http auth headers for apache+php-fcgid work around
 		if (isset($_SERVER['HTTP_XAUTHORIZATION']) && !isset($_SERVER['HTTP_AUTHORIZATION'])) {
@@ -1307,22 +1275,6 @@ class OC {
 					break;
 				}
 			}
-		}
-	}
-
-	protected static function tryAppAPILogin(OCP\IRequest $request): bool {
-		if (!$request->getHeader('AUTHORIZATION-APP-API')) {
-			return false;
-		}
-		$appManager = Server::get(OCP\App\IAppManager::class);
-		if (!$appManager->isEnabledForAnyone('app_api')) {
-			return false;
-		}
-		try {
-			$appAPIService = Server::get(OCA\AppAPI\Service\AppAPIService::class);
-			return $appAPIService->validateExAppRequestToNC($request);
-		} catch (\Psr\Container\NotFoundExceptionInterface|\Psr\Container\ContainerExceptionInterface $e) {
-			return false;
 		}
 	}
 
