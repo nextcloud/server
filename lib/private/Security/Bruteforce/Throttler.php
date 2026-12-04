@@ -114,6 +114,7 @@ class Throttler implements IThrottler {
 
 		$maxAgeTimestamp = (int)($this->timeFactory->getTime() - 3600 * $maxAgeHours);
 
+		unset($metadata[self::UNIQUE_ATTEMPT_IDENTIFIER]);
 		$metadata['unique_hash'] = $uniqueHash;
 		if ($this->backend->getAttempts($ipAddress->getSubnet(), $maxAgeTimestamp, $action, $metadata) === 0) {
 			$this->registerAttempt($action, $ip, $metadata);
@@ -213,6 +214,7 @@ class Throttler implements IThrottler {
 
 		if (isset($metadata[self::UNIQUE_ATTEMPT_IDENTIFIER])) {
 			$uniqueHash = $this->getUniqueHash($metadata[self::UNIQUE_ATTEMPT_IDENTIFIER]);
+			unset($metadata[self::UNIQUE_ATTEMPT_IDENTIFIER]);
 			if ($uniqueHash !== null) {
 				$metadata['unique_hash'] = $uniqueHash;
 			}

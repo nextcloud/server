@@ -110,7 +110,7 @@ class ThrottlerTest extends TestCase {
 			->willReturn('hmac');
 
 		$metadata = ['token' => 'token', IThrottler::UNIQUE_ATTEMPT_IDENTIFIER => 'token'];
-		$stored = $metadata + ['unique_hash' => bin2hex('hmac')];
+		$stored = ['token' => 'token', 'unique_hash' => bin2hex('hmac')];
 
 		$this->getAutoMock(IBackend::class)->method('getAttempts')->willReturn(0);
 		$this->getAutoMock(IBackend::class)->expects($this->once())
