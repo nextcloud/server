@@ -49,6 +49,10 @@ class WebAuthnController extends Controller {
 	public function startAuthentication(string $loginName): JSONResponse {
 		$this->logger->debug('Starting WebAuthn login');
 
+		if (!$this->webAuthnManger->isWebAuthnAvailable()) {
+			return new JSONResponse([], Http::STATUS_FORBIDDEN);
+		}
+
 		$this->logger->debug('Converting login name to UID');
 		$uid = $this->userManager->getUserNameFromLoginName($loginName);
 		$this->logger->debug('Got UID: ' . $uid);
@@ -66,6 +70,10 @@ class WebAuthnController extends Controller {
 	#[FrontpageRoute(verb: 'POST', url: 'login/webauthn/finish')]
 	public function finishAuthentication(string $data): JSONResponse {
 		$this->logger->debug('Validating WebAuthn login');
+
+		if (!$this->webAuthnManger->isWebAuthnAvailable()) {
+			return new JSONResponse([], Http::STATUS_FORBIDDEN);
+		}
 
 		if (!$this->session->exists(self::WEBAUTHN_LOGIN)
 			|| !$this->session->exists(self::WEBAUTHN_LOGIN_UID)

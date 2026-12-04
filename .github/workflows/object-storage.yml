@@ -15,8 +15,6 @@ jobs:
   object-storage:
     runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
 
-    if: ${{ github.repository_owner != 'nextcloud-gmbh' }}
-
     strategy:
       fail-fast: false
       matrix:

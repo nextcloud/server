@@ -22,8 +22,6 @@ jobs:
   openapi:
     runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
 
-    if: ${{ github.repository_owner != 'nextcloud-gmbh' }}
-
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
