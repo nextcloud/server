@@ -89,8 +89,7 @@ export function userToFormData(user, allGroups, quotaOptions, serverLanguages) {
 
 	let quota
 	if (user.quota?.quota >= 0) {
-		const label = formatFileSize(user.quota.quota)
-		quota = quotaOptions.find((q) => q.id === label) ?? { id: label, label }
+		quota = quotaOptions.find((q) => parseFileSize(q.id, true) === user.quota.quota) ?? toQuotaOption(user.quota.quota)
 	} else if (user.quota?.quota === 'default') {
 		quota = quotaOptions[0]
 	} else {
@@ -170,10 +169,21 @@ export function diffPayload(initial: FormData, current: FormData) {
 export function validateQuota(quota: string, fallback: QuotaOption) {
 	const parsed = parseFileSize(quota, true)
 	if (parsed !== null && parsed >= 0) {
-		const label = formatFileSize(parsed)
-		return { id: label, label }
+		return toQuotaOption(parsed)
 	}
 	return fallback
+}
+
+/**
+ * Builds a quota option for a size in bytes.
+ * The id is sent to the server as is, so it stays the plain byte count,
+ * while the label is formatted for the user's locale.
+ *
+ * @param bytes Quota size in bytes
+ * @return Quota option with id and label
+ */
+function toQuotaOption(bytes: number): QuotaOption {
+	return { id: String(bytes), label: formatFileSize(bytes) }
 }
 
 /**
