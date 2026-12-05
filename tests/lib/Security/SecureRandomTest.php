@@ -106,7 +106,7 @@ class SecureRandomTest extends \Test\TestCase {
 		// While collisions are technically possible, extremely unlikely for these sizes
 		$first = $this->rng->generate(1000);
 		$second = $this->rng->generate(1000);
-		$this->assertNotEquals($first, $second, "Random output should not be repeated.");
+		$this->assertNotEquals($first, $second, 'Random output should not be repeated.');
 	}
 
 	public function testMinimumValidCharset(): void {

@@ -12,8 +12,8 @@ namespace OCP\Security;
 /**
  * Secure random string generator for tokens, passwords, secrets, and similar security use cases.
  *
- * A wrapper around PHP's random_int(), utilizing the native CSPRNG.
- * @link https://www.php.net/manual/en/function.random-int.php
+ * Uses PHP's native CSPRNG through Random\Randomizer.
+ * @link https://www.php.net/manual/en/class.random-randomizer.php
  *
  * By default, uses the RFC 4648 Base64 alphabet for random string generation, and allows
  * custom character sets if desired.
@@ -60,7 +60,7 @@ interface ISecureRandom {
 	/**
 	 * Standard Base64 alphabet per RFC4648.
 	 * @link https://datatracker.ietf.org/doc/html/rfc4648#section-4
-	 * @since 33.0.0
+	 * @since 36.0.0
 	 */
 	public const CHAR_BASE64_RFC4648 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
@@ -74,14 +74,14 @@ interface ISecureRandom {
 	 *
 	 * @param int $length Number of characters (must be > 0).
 	 * @param string $characters Optional list of unique, single-byte (ASCII) characters
-	 *        to use. Defaults to the CHAR_BASE64_RFC4648 alphabet. A custom set should contain at least 4
-	 *        characters, and must not contain duplicates or multibyte (non-ASCII) characters. It is strongly
-	 *        recommended to use predefined constants from ISecureRandom, which all meet the requirements.
+	 *                           to use. Defaults to the CHAR_BASE64_RFC4648 alphabet. A custom set should contain at least 4
+	 *                           characters, and must not contain duplicates or multibyte (non-ASCII) characters. It is strongly
+	 *                           recommended to use predefined constants from ISecureRandom, which all meet the requirements.
 	 * @return non-empty-string The randomly generated string.
 	 * @throws \LengthException If $length <= 0.
 	 * @throws \InvalidArgumentException if $characters contains non-ASCII characters, duplicates,
-	 *         or fewer than 4 unique characters.
-	 * @since 35.0.0 $characters has to be >4 chars long, non-ASCII characters are rejected, not contain duplicates.
+	 *                                   or fewer than 4 unique characters.
+	 * @since 36.0.0 $characters must be at least 4 characters long, ASCII-only and must not contain duplicates.
 	 * @since 8.0.0
 	 */
 	public function generate(
