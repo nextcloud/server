@@ -815,9 +815,9 @@ class ManagerTest extends \Test\TestCase {
 	}
 
 	public function testGetShareByIdOfDisabledInitiatorAsShareOwner(): void {
-		$this->config->method('getAppValue')
+		$this->appConfig->method('getValueString')
 			->willReturnMap([
-				['files_sharing', 'hide_disabled_user_shares', 'yes', 'yes'],
+				['files_sharing', 'hide_disabled_user_shares', 'yes', false, 'yes'],
 			]);
 
 		$share = $this->manager->newShare();
@@ -844,9 +844,9 @@ class ManagerTest extends \Test\TestCase {
 		$this->expectException(ShareNotFound::class);
 		$this->expectExceptionMessage('The requested share does not exist anymore');
 
-		$this->config->method('getAppValue')
+		$this->appConfig->method('getValueString')
 			->willReturnMap([
-				['files_sharing', 'hide_disabled_user_shares', 'yes', 'yes'],
+				['files_sharing', 'hide_disabled_user_shares', 'yes', false, 'yes'],
 			]);
 
 		$share = $this->manager->newShare();
@@ -3213,9 +3213,9 @@ class ManagerTest extends \Test\TestCase {
 		$share = $this->createShare(null, IShare::TYPE_USER, $path, 'sharedWith', 'sharedBy', null, Constants::PERMISSION_ALL);
 		$existingShare = $this->createShare('42', IShare::TYPE_USER, $path, 'sharedWith', 'shareOwner', 'shareOwner', Constants::PERMISSION_READ);
 
-		$this->config->method('getAppValue')
+		$this->appConfig->method('getValueString')
 			->willReturnMap([
-				['files_sharing', 'hide_disabled_user_shares', 'yes', 'yes'],
+				['files_sharing', 'hide_disabled_user_shares', 'yes', false, 'yes'],
 			]);
 		$this->userManager->method('get')->willReturnMap([
 			['shareOwner', $this->createEnabledUser(true)],
@@ -3253,9 +3253,9 @@ class ManagerTest extends \Test\TestCase {
 		$share = $this->createShare(null, IShare::TYPE_USER, $path, 'sharedWith', 'shareOwner', null, Constants::PERMISSION_ALL);
 		$existingShare = $this->createShare('42', IShare::TYPE_USER, $path, 'sharedWith', 'initiator', 'shareOwner', Constants::PERMISSION_READ);
 
-		$this->config->method('getAppValue')
+		$this->appConfig->method('getValueString')
 			->willReturnMap([
-				['files_sharing', 'hide_disabled_user_shares', 'yes', 'yes'],
+				['files_sharing', 'hide_disabled_user_shares', 'yes', false, 'yes'],
 			]);
 		$this->userManager->method('get')->willReturnMap([
 			['shareOwner', $this->createEnabledUser(true)],
@@ -3759,10 +3759,72 @@ class ManagerTest extends \Test\TestCase {
 		$this->assertSame($share, $shares[0]);
 	}
 
-	public function testGetSharesByOfDisabledInitiatorAsShareOwner(): void {
-		$this->config->method('getAppValue')
+	public function testGetSharesByOfDisabledUserWithDefaultConfig(): void {
+		/*
+		 * With the setting unset, the default ('yes') applies and the shares
+		 * of a disabled account are hidden before querying the provider.
+		 */
+		$this->appConfig->method('getValueString')
 			->willReturnMap([
-				['files_sharing', 'hide_disabled_user_shares', 'yes', 'yes'],
+				['files_sharing', 'hide_disabled_user_shares', 'yes', false, 'yes'],
+			]);
+
+		$this->userManager->method('get')->willReturnMap([
+			['user', $this->createEnabledUser(false)],
+		]);
+
+		$this->defaultProvider->expects($this->never())
+			->method('getSharesBy');
+
+		$shares = $this->manager->getSharesBy('user', IShare::TYPE_USER);
+
+		$this->assertSame([], $shares);
+	}
+
+	public function testGetSharesByOfDisabledUserWithExplicitYes(): void {
+		$this->appConfig->method('getValueString')
+			->willReturnMap([
+				['files_sharing', 'hide_disabled_user_shares', 'yes', false, 'yes'],
+			]);
+
+		$this->userManager->method('get')->willReturnMap([
+			['user', $this->createEnabledUser(false)],
+		]);
+
+		$this->defaultProvider->expects($this->never())
+			->method('getSharesBy');
+
+		$shares = $this->manager->getSharesBy('user', IShare::TYPE_USER);
+
+		$this->assertSame([], $shares);
+	}
+
+	public function testGetSharesByOfDisabledUserWithExplicitNo(): void {
+		$this->appConfig->method('getValueString')
+			->willReturnMap([
+				['files_sharing', 'hide_disabled_user_shares', 'yes', false, 'no'],
+			]);
+
+		$share = $this->manager->newShare();
+		$share->setShareType(IShare::TYPE_USER)
+			->setShareOwner('user')
+			->setSharedBy('user')
+			->setSharedWith('recipient');
+
+		$this->defaultProvider->expects($this->once())
+			->method('getSharesBy')
+			->willReturn([$share]);
+
+		$shares = $this->manager->getSharesBy('user', IShare::TYPE_USER);
+
+		$this->assertCount(1, $shares);
+		$this->assertSame($share, $shares[0]);
+	}
+
+	public function testGetSharesByOfDisabledInitiatorAsShareOwner(): void {
+		$this->appConfig->method('getValueString')
+			->willReturnMap([
+				['files_sharing', 'hide_disabled_user_shares', 'yes', false, 'yes'],
 			]);
 
 		$share = $this->manager->newShare();
@@ -3787,9 +3849,9 @@ class ManagerTest extends \Test\TestCase {
 	}
 
 	public function testGetSharesByOfDisabledInitiatorAsOtherUser(): void {
-		$this->config->method('getAppValue')
+		$this->appConfig->method('getValueString')
 			->willReturnMap([
-				['files_sharing', 'hide_disabled_user_shares', 'yes', 'yes'],
+				['files_sharing', 'hide_disabled_user_shares', 'yes', false, 'yes'],
 			]);
 
 		$share = $this->manager->newShare();
@@ -3814,9 +3876,9 @@ class ManagerTest extends \Test\TestCase {
 	}
 
 	public function testGetSharedWithOfDisabledInitiator(): void {
-		$this->config->method('getAppValue')
+		$this->appConfig->method('getValueString')
 			->willReturnMap([
-				['files_sharing', 'hide_disabled_user_shares', 'yes', 'yes'],
+				['files_sharing', 'hide_disabled_user_shares', 'yes', false, 'yes'],
 			]);
 
 		$share = $this->manager->newShare();
@@ -3922,11 +3984,14 @@ class ManagerTest extends \Test\TestCase {
 
 	public function testGetShareByToken(): void {
 		$this->config
-			->expects($this->exactly(2))
+			->expects($this->once())
 			->method('getAppValue')
 			->willReturnMap([
 				['core', 'shareapi_allow_links', 'yes', 'yes'],
-				['files_sharing', 'hide_disabled_user_shares', 'no', 'no'],
+			]);
+		$this->appConfig->method('getValueString')
+			->willReturnMap([
+				['files_sharing', 'hide_disabled_user_shares', 'yes', false, 'no'],
 			]);
 
 		$factory = $this->createMock(IProviderFactory::class);
@@ -3951,11 +4016,14 @@ class ManagerTest extends \Test\TestCase {
 
 	public function testGetShareByTokenRoom(): void {
 		$this->config
-			->expects($this->exactly(2))
+			->expects($this->once())
 			->method('getAppValue')
 			->willReturnMap([
 				['core', 'shareapi_allow_links', 'yes', 'no'],
-				['files_sharing', 'hide_disabled_user_shares', 'no', 'no'],
+			]);
+		$this->appConfig->method('getValueString')
+			->willReturnMap([
+				['files_sharing', 'hide_disabled_user_shares', 'yes', false, 'no'],
 			]);
 
 		$factory = $this->createMock(IProviderFactory::class);
@@ -3987,11 +4055,14 @@ class ManagerTest extends \Test\TestCase {
 
 	public function testGetShareByTokenWithException(): void {
 		$this->config
-			->expects($this->exactly(2))
+			->expects($this->once())
 			->method('getAppValue')
 			->willReturnMap([
 				['core', 'shareapi_allow_links', 'yes', 'yes'],
-				['files_sharing', 'hide_disabled_user_shares', 'no', 'no'],
+			]);
+		$this->appConfig->method('getValueString')
+			->willReturnMap([
+				['files_sharing', 'hide_disabled_user_shares', 'yes', false, 'no'],
 			]);
 
 		$factory = $this->createMock(IProviderFactory::class);
@@ -4029,11 +4100,14 @@ class ManagerTest extends \Test\TestCase {
 		$this->expectExceptionMessage('The requested share does not exist anymore');
 
 		$this->config
-			->expects($this->exactly(2))
+			->expects($this->once())
 			->method('getAppValue')
 			->willReturnMap([
 				['core', 'shareapi_allow_links', 'yes', 'yes'],
-				['files_sharing', 'hide_disabled_user_shares', 'yes', 'yes'],
+			]);
+		$this->appConfig->method('getValueString')
+			->willReturnMap([
+				['files_sharing', 'hide_disabled_user_shares', 'yes', false, 'yes'],
 			]);
 
 		$this->l->expects($this->once())
@@ -4115,11 +4189,14 @@ class ManagerTest extends \Test\TestCase {
 
 	public function testGetShareByTokenNotExpired(): void {
 		$this->config
-			->expects($this->exactly(2))
+			->expects($this->once())
 			->method('getAppValue')
 			->willReturnMap([
 				['core', 'shareapi_allow_links', 'yes', 'yes'],
-				['files_sharing', 'hide_disabled_user_shares', 'no', 'no'],
+			]);
+		$this->appConfig->method('getValueString')
+			->willReturnMap([
+				['files_sharing', 'hide_disabled_user_shares', 'yes', false, 'no'],
 			]);
 
 		$date = new \DateTime();
@@ -4151,13 +4228,16 @@ class ManagerTest extends \Test\TestCase {
 
 	public function testGetShareByTokenPublicUploadDisabled(): void {
 		$this->config
-			->expects($this->exactly(5))
+			->expects($this->exactly(4))
 			->method('getAppValue')
 			->willReturnMap([
 				['core', 'shareapi_allow_links', 'yes', 'yes'],
 				['core', 'shareapi_allow_public_upload', 'yes', 'no'],
-				['files_sharing', 'hide_disabled_user_shares', 'no', 'no'],
 				['core', 'shareapi_allow_links_exclude_groups', '[]', '[]'],
+			]);
+		$this->appConfig->method('getValueString')
+			->willReturnMap([
+				['files_sharing', 'hide_disabled_user_shares', 'yes', false, 'no'],
 			]);
 
 		$share = $this->manager->newShare();
@@ -4189,12 +4269,15 @@ class ManagerTest extends \Test\TestCase {
 		$this->expectExceptionMessage('The requested share does not exist anymore');
 
 		$this->config
-			->expects($this->exactly(4))
+			->expects($this->exactly(3))
 			->method('getAppValue')
 			->willReturnMap([
 				['core', 'shareapi_allow_links', 'yes', 'yes'],
-				['files_sharing', 'hide_disabled_user_shares', 'no', 'no'],
 				['core', 'shareapi_allow_links_exclude_groups', '[]', '["excludedGroup"]'],
+			]);
+		$this->appConfig->method('getValueString')
+			->willReturnMap([
+				['files_sharing', 'hide_disabled_user_shares', 'yes', false, 'no'],
 			]);
 
 		$this->l->expects($this->once())
@@ -4229,12 +4312,15 @@ class ManagerTest extends \Test\TestCase {
 
 	public function testGetShareByTokenShareOwnerNotExcludedFromLinkShares(): void {
 		$this->config
-			->expects($this->exactly(4))
+			->expects($this->exactly(3))
 			->method('getAppValue')
 			->willReturnMap([
 				['core', 'shareapi_allow_links', 'yes', 'yes'],
-				['files_sharing', 'hide_disabled_user_shares', 'no', 'no'],
 				['core', 'shareapi_allow_links_exclude_groups', '[]', '["excludedGroup"]'],
+			]);
+		$this->appConfig->method('getValueString')
+			->willReturnMap([
+				['files_sharing', 'hide_disabled_user_shares', 'yes', false, 'no'],
 			]);
 
 		$share = $this->manager->newShare();
