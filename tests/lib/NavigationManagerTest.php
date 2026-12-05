@@ -260,7 +260,7 @@ class NavigationManagerTest extends TestCase {
 	#[\PHPUnit\Framework\Attributes\DataProvider('providesNavigationConfig')]
 	public function testWithAppManager($expected, $navigation, $isAdmin = false): void {
 		$l = $this->createMock(IL10N::class);
-		$l->expects($this->any())->method('t')->willReturnCallback(function ($text, $parameters = []) {
+		$l->method('t')->willReturnCallback(function ($text, $parameters = []) {
 			return vsprintf($text, $parameters);
 		});
 
@@ -268,7 +268,7 @@ class NavigationManagerTest extends TestCase {
 		$this->getAutoMock(IConfig::class)->method('getUserValue')
 			->willReturnArgument(3);
 
-		$this->getAutoMock(IAppManager::class)->expects($this->any())
+		$this->getAutoMock(IAppManager::class)
 			->method('isEnabledForUser')
 			->with('theming')
 			->willReturn(true);
@@ -276,36 +276,36 @@ class NavigationManagerTest extends TestCase {
 			->method('getAppInfo')
 			->with('test')
 			->willReturn($navigation);
-		$this->getAutoMock(IAppManager::class)->expects($this->any())
+		$this->getAutoMock(IAppManager::class)
 			->method('isAppLoaded')
 			->willReturnMap([
 				['test', true],
 				['files', true],
 			]);
-		$this->getAutoMock(IURLGenerator::class)->expects($this->any())
+		$this->getAutoMock(IURLGenerator::class)
 			->method('imagePath')
 			->willReturnCallback(function ($appName, $file) {
 				return "/apps/$appName/img/$file";
 			});
-		$this->getAutoMock(IAppManager::class)->expects($this->any())
+		$this->getAutoMock(IAppManager::class)
 			->method('getAppIcon')
 			->willReturnCallback(fn (string $appName) => "/apps/$appName/img/app.svg");
-		$this->getAutoMock(IFactory::class)->expects($this->any())->method('get')->willReturn($l);
-		$this->getAutoMock(IURLGenerator::class)->expects($this->any())->method('linkToRoute')->willReturnCallback(function ($route) {
+		$this->getAutoMock(IFactory::class)->method('get')->willReturn($l);
+		$this->getAutoMock(IURLGenerator::class)->method('linkToRoute')->willReturnCallback(function ($route) {
 			if ($route === 'core.login.logout') {
 				return 'https://example.com/logout';
 			}
 			return '/apps/test/';
 		});
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())->method('getUID')->willReturn('user001');
-		$this->getAutoMock(IUserSession::class)->expects($this->any())->method('getUser')->willReturn($user);
-		$this->getAutoMock(IUserSession::class)->expects($this->any())->method('isLoggedIn')->willReturn(true);
-		$this->getAutoMock(IAppManager::class)->expects($this->any())
+		$user->method('getUID')->willReturn('user001');
+		$this->getAutoMock(IUserSession::class)->method('getUser')->willReturn($user);
+		$this->getAutoMock(IUserSession::class)->method('isLoggedIn')->willReturn(true);
+		$this->getAutoMock(IAppManager::class)
 			->method('getEnabledAppsForUser')
 			->with($user)
 			->willReturn(['test']);
-		$this->getAutoMock(IGroupManager::class)->expects($this->any())->method('isAdmin')->willReturn($isAdmin);
+		$this->getAutoMock(IGroupManager::class)->method('isAdmin')->willReturn($isAdmin);
 
 		$this->navigationManager->clear();
 		$this->getAutoMock(IEventDispatcher::class)->expects($this->atLeastOnce())
@@ -436,7 +436,7 @@ class NavigationManagerTest extends TestCase {
 
 	public function testWithAppManagerAndApporder(): void {
 		$l = $this->createMock(IL10N::class);
-		$l->expects($this->any())->method('t')->willReturnCallback(function ($text, $parameters = []) {
+		$l->method('t')->willReturnCallback(function ($text, $parameters = []) {
 			return vsprintf($text, $parameters);
 		});
 
@@ -473,7 +473,7 @@ class NavigationManagerTest extends TestCase {
 				}
 			);
 
-		$this->getAutoMock(IAppManager::class)->expects($this->any())
+		$this->getAutoMock(IAppManager::class)
 			->method('isEnabledForUser')
 			->with('theming')
 			->willReturn(true);
@@ -491,25 +491,25 @@ class NavigationManagerTest extends TestCase {
 				['test', true],
 				['files', true],
 			]);
-		$this->getAutoMock(IFactory::class)->expects($this->any())->method('get')->willReturn($l);
-		$this->getAutoMock(IURLGenerator::class)->expects($this->any())->method('imagePath')->willReturnCallback(function ($appName, $file) {
+		$this->getAutoMock(IFactory::class)->method('get')->willReturn($l);
+		$this->getAutoMock(IURLGenerator::class)->method('imagePath')->willReturnCallback(function ($appName, $file) {
 			return "/apps/$appName/img/$file";
 		});
-		$this->getAutoMock(IURLGenerator::class)->expects($this->any())->method('linkToRoute')->willReturnCallback(function ($route) {
+		$this->getAutoMock(IURLGenerator::class)->method('linkToRoute')->willReturnCallback(function ($route) {
 			if ($route === 'core.login.logout') {
 				return 'https://example.com/logout';
 			}
 			return '/apps/test/';
 		});
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())->method('getUID')->willReturn('user001');
-		$this->getAutoMock(IUserSession::class)->expects($this->any())->method('getUser')->willReturn($user);
-		$this->getAutoMock(IUserSession::class)->expects($this->any())->method('isLoggedIn')->willReturn(true);
-		$this->getAutoMock(IAppManager::class)->expects($this->any())
+		$user->method('getUID')->willReturn('user001');
+		$this->getAutoMock(IUserSession::class)->method('getUser')->willReturn($user);
+		$this->getAutoMock(IUserSession::class)->method('isLoggedIn')->willReturn(true);
+		$this->getAutoMock(IAppManager::class)
 			->method('getEnabledAppsForUser')
 			->with($user)
 			->willReturn(['test']);
-		$this->getAutoMock(IGroupManager::class)->expects($this->any())->method('isAdmin')->willReturn(false);
+		$this->getAutoMock(IGroupManager::class)->method('isAdmin')->willReturn(false);
 
 		$this->navigationManager->clear();
 		$this->getAutoMock(IEventDispatcher::class)->expects($this->once())
@@ -552,7 +552,7 @@ class NavigationManagerTest extends TestCase {
 		$this->getAutoMock(IUserSession::class)->method('isLoggedIn')->willReturn(true);
 		$this->getAutoMock(IAppManager::class)->method('getEnabledAppsForUser')->willReturn([]);
 		$this->getAutoMock(IAppManager::class)->method('isEnabledForUser')->willReturn(true);
-		$this->getAutoMock(IGroupManager::class)->expects($this->any())->method('isAdmin')->willReturn(false);
+		$this->getAutoMock(IGroupManager::class)->method('isAdmin')->willReturn(false);
 		$this->getAutoMock(IConfig::class)->method('getUserValue')
 			->willReturnCallback(static function (string $userId, string $appName, string $key, mixed $default = '') {
 				return $key === 'apporder' ? json_encode(['other' => ['app' => 'other', 'order' => 0]]) : $default;
@@ -582,7 +582,7 @@ class NavigationManagerTest extends TestCase {
 		$this->getAutoMock(IUserSession::class)->method('getUser')->willReturn($user);
 		$this->getAutoMock(IUserSession::class)->method('isLoggedIn')->willReturn(true);
 		$this->getAutoMock(IAppManager::class)->method('getEnabledAppsForUser')->with($user)->willReturn(['test']);
-		$this->getAutoMock(IGroupManager::class)->expects($this->any())->method('isAdmin')->willReturn(false);
+		$this->getAutoMock(IGroupManager::class)->method('isAdmin')->willReturn(false);
 
 		// The app is enabled but not booted yet ...
 		$this->getAutoMock(IAppManager::class)->expects($this->atLeastOnce())
@@ -622,7 +622,7 @@ class NavigationManagerTest extends TestCase {
 		$this->getAutoMock(IUserSession::class)->method('isLoggedIn')->willReturn(true);
 		$this->getAutoMock(IAppManager::class)->method('getEnabledAppsForUser')->with($user)->willReturn(['test']);
 		$this->getAutoMock(IAppManager::class)->method('isAppLoaded')->with('test')->willReturn(true);
-		$this->getAutoMock(IGroupManager::class)->expects($this->any())->method('isAdmin')->willReturn(false);
+		$this->getAutoMock(IGroupManager::class)->method('isAdmin')->willReturn(false);
 
 		// App has no navigation entries; info.xml must only be read once
 		$this->getAutoMock(IAppManager::class)->expects($this->once())
@@ -648,7 +648,7 @@ class NavigationManagerTest extends TestCase {
 		$this->getAutoMock(IUserSession::class)->method('isLoggedIn')->willReturn(true);
 		$this->getAutoMock(IAppManager::class)->method('getEnabledAppsForUser')->with($user)->willReturn(['test']);
 		$this->getAutoMock(IAppManager::class)->method('isAppLoaded')->with('test')->willReturn(true);
-		$this->getAutoMock(IGroupManager::class)->expects($this->any())->method('isAdmin')->willReturn(false);
+		$this->getAutoMock(IGroupManager::class)->method('isAdmin')->willReturn(false);
 
 		// Resolved once for the initial getAll(), then again after clear(true) resets the state
 		$this->getAutoMock(IAppManager::class)->expects($this->exactly(2))
@@ -866,7 +866,7 @@ class NavigationManagerTest extends TestCase {
 				['user1', 'core', 'defaultapp', '', $userDefaultApps],
 				['user1', 'core', 'apporder', '[]', $userApporder],
 			]);
-		$this->getAutoMock(IGroupManager::class)->expects($this->any())->method('isAdmin')->willReturn(false);
+		$this->getAutoMock(IGroupManager::class)->method('isAdmin')->willReturn(false);
 
 		$this->navigationManager->setup();
 		$this->assertEquals($expectedApp, $this->navigationManager->getDefaultEntryIdForUser(null, $withFallbacks));
@@ -875,7 +875,7 @@ class NavigationManagerTest extends TestCase {
 	public function testDefaultEntryUpdated(): void {
 		$this->getAutoMock(IAppManager::class)->method('getEnabledApps')->willReturn([]);
 		$this->getAutoMock(IAppManager::class)->method('getEnabledAppsForUser')->willReturn([]);
-		$this->getAutoMock(IGroupManager::class)->expects($this->any())->method('isAdmin')->willReturn(false);
+		$this->getAutoMock(IGroupManager::class)->method('isAdmin')->willReturn(false);
 
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('user1');

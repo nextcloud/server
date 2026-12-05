@@ -94,7 +94,7 @@ class TwoFactorCommandTest extends ALoginTestCommand {
 			->method('getLoginSetupProviders')
 			->with($this->user)
 			->willReturn([]);
-		$this->getAutoMock(MandatoryTwoFactor::class)->expects($this->any())
+		$this->getAutoMock(MandatoryTwoFactor::class)
 			->method('isEnforcedFor')
 			->with($this->user)
 			->willReturn(false);
@@ -141,7 +141,7 @@ class TwoFactorCommandTest extends ALoginTestCommand {
 			->method('getLoginSetupProviders')
 			->with($this->user)
 			->willReturn([]);
-		$this->getAutoMock(MandatoryTwoFactor::class)->expects($this->any())
+		$this->getAutoMock(MandatoryTwoFactor::class)
 			->method('isEnforcedFor')
 			->with($this->user)
 			->willReturn(false);
@@ -187,7 +187,7 @@ class TwoFactorCommandTest extends ALoginTestCommand {
 			->method('getLoginSetupProviders')
 			->with($this->user)
 			->willReturn([]);
-		$this->getAutoMock(MandatoryTwoFactor::class)->expects($this->any())
+		$this->getAutoMock(MandatoryTwoFactor::class)
 			->method('isEnforcedFor')
 			->with($this->user)
 			->willReturn(false);
@@ -222,7 +222,7 @@ class TwoFactorCommandTest extends ALoginTestCommand {
 			->method('getLoginSetupProviders')
 			->with($this->user)
 			->willReturn([]);
-		$this->getAutoMock(MandatoryTwoFactor::class)->expects($this->any())
+		$this->getAutoMock(MandatoryTwoFactor::class)
 			->method('isEnforcedFor')
 			->with($this->user)
 			->willReturn(true);
@@ -260,7 +260,7 @@ class TwoFactorCommandTest extends ALoginTestCommand {
 			->method('getLoginSetupProviders')
 			->with($this->user)
 			->willReturn([]);
-		$this->getAutoMock(MandatoryTwoFactor::class)->expects($this->any())
+		$this->getAutoMock(MandatoryTwoFactor::class)
 			->method('isEnforcedFor')
 			->with($this->user)
 			->willReturn(true);
@@ -295,7 +295,7 @@ class TwoFactorCommandTest extends ALoginTestCommand {
 			->method('getLoginSetupProviders')
 			->with($this->user)
 			->willReturn([]);
-		$this->getAutoMock(MandatoryTwoFactor::class)->expects($this->any())
+		$this->getAutoMock(MandatoryTwoFactor::class)
 			->method('isEnforcedFor')
 			->with($this->user)
 			->willReturn(true);
@@ -333,7 +333,7 @@ class TwoFactorCommandTest extends ALoginTestCommand {
 			->method('getLoginSetupProviders')
 			->with($this->user)
 			->willReturn([]);
-		$this->getAutoMock(MandatoryTwoFactor::class)->expects($this->any())
+		$this->getAutoMock(MandatoryTwoFactor::class)
 			->method('isEnforcedFor')
 			->with($this->user)
 			->willReturn(false);

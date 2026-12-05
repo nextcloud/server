@@ -51,12 +51,10 @@ class TagsTest extends \Test\TestCase {
 			->willReturn($userId);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->userManager
-			->expects($this->any())
 			->method('getExistingUser')
 			->willReturn($this->user);
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->userSession
-			->expects($this->any())
 			->method('getUser')
 			->willReturn($this->user);
 		$userFolder = $this->createMock(IUserFolder::class);
@@ -97,7 +95,6 @@ class TagsTest extends \Test\TestCase {
 	public function testTagManagerWithoutUserReturnsNull(): void {
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->userSession
-			->expects($this->any())
 			->method('getUser')
 			->willReturn(null);
 		$this->tagMgr = new TagManager(

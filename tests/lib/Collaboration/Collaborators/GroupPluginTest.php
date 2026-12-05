@@ -64,12 +64,10 @@ class GroupPluginTest extends TestCase {
 	public function getUserMock(string $uid, string $displayName): IUser&MockObject {
 		$user = $this->createMock(IUser::class);
 
-		$user->expects($this->any())
-			->method('getUID')
+		$user->method('getUID')
 			->willReturn($uid);
 
-		$user->expects($this->any())
-			->method('getDisplayName')
+		$user->method('getDisplayName')
 			->willReturn($displayName);
 
 		return $user;
@@ -78,8 +76,7 @@ class GroupPluginTest extends TestCase {
 	protected function getGroupMock(string $gid, ?string $displayName = null, bool $hide = false): IGroup&MockObject {
 		$group = $this->createMock(IGroup::class);
 
-		$group->expects($this->any())
-			->method('getGID')
+		$group->method('getGID')
 			->willReturn($gid);
 
 		if (is_null($displayName)) {
@@ -87,8 +84,7 @@ class GroupPluginTest extends TestCase {
 			$displayName = $gid;
 		}
 
-		$group->expects($this->any())
-			->method('getDisplayName')
+		$group->method('getDisplayName')
 			->willReturn($displayName);
 
 		$group->method('hideFromCollaboration')
@@ -429,8 +425,7 @@ class GroupPluginTest extends TestCase {
 			fn ($args) => $this->getGroupMock(...$args),
 			$userGroupsResponse
 		);
-		$this->config->expects($this->any())
-			->method('getAppValue')
+		$this->config->method('getAppValue')
 			->willReturnCallback(
 				function ($appName, $key, $default) use ($shareWithGroupOnly, $shareeEnumeration, $groupSharingDisabled) {
 					if ($appName !== 'core') {
@@ -466,8 +461,7 @@ class GroupPluginTest extends TestCase {
 		}
 
 		if ($shareWithGroupOnly) {
-			$this->session->expects($this->any())
-				->method('getUser')
+			$this->session->method('getUser')
 				->willReturn($this->user);
 
 			$numGetUserGroupsCalls = empty($groupResponse) ? 0 : 1;

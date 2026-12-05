@@ -108,8 +108,8 @@ class DefaultShareProviderTest extends \Test\TestCase {
 		$this->shareManager = $this->createMock(IShareManager::class);
 		$this->config = $this->createMock(IConfig::class);
 
-		$this->userManager->expects($this->any())->method('userExists')->willReturn(true);
-		$this->timeFactory->expects($this->any())->method('now')->willReturn(new \DateTimeImmutable('2023-05-04 00:00 Europe/Berlin'));
+		$this->userManager->method('userExists')->willReturn(true);
+		$this->timeFactory->method('now')->willReturn(new \DateTimeImmutable('2023-05-04 00:00 Europe/Berlin'));
 
 		//Empty share table
 		$this->dbConn->getQueryBuilder()->delete('share')->executeStatement();

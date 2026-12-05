@@ -66,8 +66,7 @@ class CSPMiddlewareTest extends \Test\TestCase {
 	public function testAfterControllerEmptyCSP(): void {
 		$response = $this->createMock(Response::class);
 		$emptyPolicy = new EmptyContentSecurityPolicy();
-		$response->expects($this->any())
-			->method('getContentSecurityPolicy')
+		$response->method('getContentSecurityPolicy')
 			->willReturn($emptyPolicy);
 		$response->expects($this->never())
 			->method('setContentSecurityPolicy');

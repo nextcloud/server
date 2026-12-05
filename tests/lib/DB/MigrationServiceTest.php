@@ -46,7 +46,6 @@ class MigrationServiceTest extends \Test\TestCase {
 
 		$this->db = $this->createMock(Connection::class);
 		$this->db
-			->expects($this->any())
 			->method('getPrefix')
 			->willReturn('test_oc_');
 
@@ -91,7 +90,7 @@ class MigrationServiceTest extends \Test\TestCase {
 			->onlyMethods(['findMigrations'])
 			->setConstructorArgs(['testing', $this->db])
 			->getMock();
-		$migrationService->expects($this->any())->method('findMigrations')->willReturn(
+		$migrationService->method('findMigrations')->willReturn(
 			['20170130180000' => 'X', '20170130180001' => 'Y', '20170130180002' => 'Z', '20170130180003' => 'A']
 		);
 		$migrationService->executeStep('20170130180000');
@@ -99,8 +98,7 @@ class MigrationServiceTest extends \Test\TestCase {
 
 	public function testExecuteStepWithSchemaChange(): void {
 		$schema = $this->createMock(Schema::class);
-		$this->db->expects($this->any())
-			->method('createSchema')
+		$this->db->method('createSchema')
 			->willReturn($schema);
 
 		$this->db->expects($this->once())
@@ -133,8 +131,7 @@ class MigrationServiceTest extends \Test\TestCase {
 			->setConstructorArgs(['testing', $this->db])
 			->getMock();
 
-		$migrationService->expects($this->any())
-			->method('createInstance')
+		$migrationService->method('createInstance')
 			->with('20170130180000')
 			->willReturn($step);
 
@@ -143,8 +140,7 @@ class MigrationServiceTest extends \Test\TestCase {
 
 	public function testExecuteStepWithoutSchemaChange(): void {
 		$schema = $this->createMock(Schema::class);
-		$this->db->expects($this->any())
-			->method('createSchema')
+		$this->db->method('createSchema')
 			->willReturn($schema);
 
 		$this->db->expects($this->never())
@@ -164,8 +160,7 @@ class MigrationServiceTest extends \Test\TestCase {
 			->setConstructorArgs(['testing', $this->db])
 			->getMock();
 
-		$migrationService->expects($this->any())
-			->method('createInstance')
+		$migrationService->method('createInstance')
 			->with('20170130180000')
 			->willReturn($step);
 
@@ -192,13 +187,13 @@ class MigrationServiceTest extends \Test\TestCase {
 			->setConstructorArgs(['testing', $this->db])
 			->getMock();
 
-		$migrationService->expects($this->any())->method('getMigratedVersions')->willReturn(
+		$migrationService->method('getMigratedVersions')->willReturn(
 			[
 				'8000Date20200407115318',
 				'10000Date20200819121721',
 			]
 		);
-		$migrationService->expects($this->any())->method('findMigrations')->willReturn(
+		$migrationService->method('findMigrations')->willReturn(
 			[
 				'20000Date20240718031959' => 'D',
 				'10000Date20200819121721' => 'B',
@@ -280,13 +275,13 @@ class MigrationServiceTest extends \Test\TestCase {
 			->setConstructorArgs(['testing', $this->db])
 			->getMock();
 
-		$migrationService->expects($this->any())->method('getMigratedVersions')->willReturn(
+		$migrationService->method('getMigratedVersions')->willReturn(
 			[
 				'8000Date20200407115318',
 				'10000Date20200819121721',
 			]
 		);
-		$migrationService->expects($this->any())->method('findMigrations')->willReturn(
+		$migrationService->method('findMigrations')->willReturn(
 			[
 				'20000Date20240718031959' => 'D',
 				'10000Date20200819121721' => 'B',
@@ -327,14 +322,11 @@ class MigrationServiceTest extends \Test\TestCase {
 		$table->expects($this->atLeastOnce())
 			->method('getName')
 			->willReturn($name);
-		$table->expects($this->any())
-			->method('getColumns')
+		$table->method('getColumns')
 			->willReturn([]);
-		$table->expects($this->any())
-			->method('getIndexes')
+		$table->method('getIndexes')
 			->willReturn([]);
-		$table->expects($this->any())
-			->method('getForeignKeys')
+		$table->method('getForeignKeys')
 			->willReturn([]);
 
 		$schema = $this->createMock(Schema::class);
@@ -346,14 +338,12 @@ class MigrationServiceTest extends \Test\TestCase {
 			->willReturn([]);
 
 		$sourceSchema = $this->createMock(Schema::class);
-		$sourceSchema->expects($this->any())
-			->method('getTable')
+		$sourceSchema->method('getTable')
 			->willReturnCallback(fn () => match($tableExists) {
 				false => throw new SchemaException(),
 				true => $table,
 			});
-		$sourceSchema->expects($this->any())
-			->method('hasSequence')
+		$sourceSchema->method('hasSequence')
 			->willReturn(false);
 
 		$this->migrationService->ensureNamingConstraints($sourceSchema, $schema, $prefixLength);
@@ -411,16 +401,13 @@ class MigrationServiceTest extends \Test\TestCase {
 		};
 
 		$index = $this->createMock(Index::class);
-		$index->expects($this->any())
-			->method('getName')
+		$index->method('getName')
 			->willReturn($defaultName);
-		$index->expects($this->any())
-			->method('getColumns')
+		$index->method('getColumns')
 			->willReturn([]);
 
 		$table = $this->createMock(Table::class);
-		$table->expects($this->any())
-			->method('getName')
+		$table->method('getName')
 			->willReturn($tableName);
 
 		$table->expects($this->once())
@@ -445,11 +432,9 @@ class MigrationServiceTest extends \Test\TestCase {
 			->willReturn([]);
 
 		$sourceSchema = $this->createMock(Schema::class);
-		$sourceSchema->expects($this->any())
-			->method('getTable')
+		$sourceSchema->method('getTable')
 			->willThrowException(new SchemaException());
-		$sourceSchema->expects($this->any())
-			->method('hasSequence')
+		$sourceSchema->method('hasSequence')
 			->willReturn(false);
 
 		$this->migrationService->ensureNamingConstraints($sourceSchema, $schema, $prefixLength);
@@ -486,23 +471,18 @@ class MigrationServiceTest extends \Test\TestCase {
 		}
 
 		$index = $this->createMock(Index::class);
-		$index->expects($this->any())
-			->method('getName')
+		$index->method('getName')
 			->willReturn($name);
 
 		$table = $this->createMock(Table::class);
-		$table->expects($this->any())
-			->method('getName')
+		$table->method('getName')
 			->willReturn('tablename');
 
-		$table->expects($this->any())
-			->method('getColumns')
+		$table->method('getColumns')
 			->willReturn([]);
-		$table->expects($this->any())
-			->method('getIndexes')
+		$table->method('getIndexes')
 			->willReturn([]);
-		$table->expects($this->any())
-			->method('getForeignKeys')
+		$table->method('getForeignKeys')
 			->willReturn([]);
 		$table->expects($this->atLeastOnce())
 			->method('getPrimaryKey')
@@ -517,14 +497,12 @@ class MigrationServiceTest extends \Test\TestCase {
 			->willReturn([]);
 
 		$sourceSchema = $this->createMock(Schema::class);
-		$sourceSchema->expects($this->any())
-			->method('getTable')
+		$sourceSchema->method('getTable')
 			->willReturnCallback(fn () => match($newIndex) {
 				true => throw new SchemaException(),
 				false => $table,
 			});
-		$sourceSchema->expects($this->any())
-			->method('hasSequence')
+		$sourceSchema->method('hasSequence')
 			->willReturn(false);
 
 		$this->migrationService->ensureNamingConstraints($sourceSchema, $schema, $prefixLength);
@@ -701,8 +679,7 @@ class MigrationServiceTest extends \Test\TestCase {
 		}
 
 		$sequence = $this->createMock(Sequence::class);
-		$sequence->expects($this->any())
-			->method('getName')
+		$sequence->method('getName')
 			->willReturn($name);
 
 		$schema = $this->createMock(Schema::class);
@@ -714,11 +691,9 @@ class MigrationServiceTest extends \Test\TestCase {
 			->willReturn([$sequence]);
 
 		$sourceSchema = $this->createMock(Schema::class);
-		$sourceSchema->expects($this->any())
-			->method('getTable')
+		$sourceSchema->method('getTable')
 			->willThrowException(new SchemaException());
-		$sourceSchema->expects($this->any())
-			->method('hasSequence')
+		$sourceSchema->method('hasSequence')
 			->willReturn(false);
 
 		$this->migrationService->ensureNamingConstraints($sourceSchema, $schema, 3);
@@ -760,11 +735,9 @@ class MigrationServiceTest extends \Test\TestCase {
 			->willReturn([$sequence]);
 
 		$sourceSchema = $this->createMock(Schema::class);
-		$sourceSchema->expects($this->any())
-			->method('getTable')
+		$sourceSchema->method('getTable')
 			->willThrowException(new SchemaException());
-		$sourceSchema->expects($this->any())
-			->method('hasSequence')
+		$sourceSchema->method('hasSequence')
 			->willReturn(false);
 
 		$this->migrationService->ensureOracleConstraints($sourceSchema, $schema);
@@ -772,13 +745,11 @@ class MigrationServiceTest extends \Test\TestCase {
 
 	public function testEnsureOracleConstraintsValidWithPrimaryKey(): void {
 		$index = $this->createMock(Index::class);
-		$index->expects($this->any())
-			->method('getName')
+		$index->method('getName')
 			->willReturn(\str_repeat('a', 30));
 
 		$table = $this->createMock(Table::class);
-		$table->expects($this->any())
-			->method('getName')
+		$table->method('getName')
 			->willReturn(\str_repeat('a', 26));
 
 		$table->expects($this->once())
@@ -797,11 +768,9 @@ class MigrationServiceTest extends \Test\TestCase {
 			->willReturn([]);
 
 		$sourceSchema = $this->createMock(Schema::class);
-		$sourceSchema->expects($this->any())
-			->method('getTable')
+		$sourceSchema->method('getTable')
 			->willThrowException(new SchemaException());
-		$sourceSchema->expects($this->any())
-			->method('hasSequence')
+		$sourceSchema->method('hasSequence')
 			->willReturn(false);
 
 		$this->migrationService->ensureOracleConstraints($sourceSchema, $schema);
@@ -816,16 +785,13 @@ class MigrationServiceTest extends \Test\TestCase {
 		}
 
 		$index = $this->createMock(Index::class);
-		$index->expects($this->any())
-			->method('getName')
+		$index->method('getName')
 			->willReturn($defaultName);
-		$index->expects($this->any())
-			->method('getColumns')
+		$index->method('getColumns')
 			->willReturn([\str_repeat('b', 30)]);
 
 		$table = $this->createMock(Table::class);
-		$table->expects($this->any())
-			->method('getName')
+		$table->method('getName')
 			->willReturn(\str_repeat('a', 25));
 
 		$table->expects($this->once())
@@ -844,11 +810,9 @@ class MigrationServiceTest extends \Test\TestCase {
 			->willReturn([]);
 
 		$sourceSchema = $this->createMock(Schema::class);
-		$sourceSchema->expects($this->any())
-			->method('getTable')
+		$sourceSchema->method('getTable')
 			->willThrowException(new SchemaException());
-		$sourceSchema->expects($this->any())
-			->method('hasSequence')
+		$sourceSchema->method('hasSequence')
 			->willReturn(false);
 
 		$this->migrationService->ensureOracleConstraints($sourceSchema, $schema);
@@ -878,11 +842,9 @@ class MigrationServiceTest extends \Test\TestCase {
 			->willReturn([]);
 
 		$sourceSchema = $this->createMock(Schema::class);
-		$sourceSchema->expects($this->any())
-			->method('getTable')
+		$sourceSchema->method('getTable')
 			->willThrowException(new SchemaException());
-		$sourceSchema->expects($this->any())
-			->method('hasSequence')
+		$sourceSchema->method('hasSequence')
 			->willReturn(false);
 
 		$this->migrationService->ensureOracleConstraints($sourceSchema, $schema);
@@ -912,11 +874,9 @@ class MigrationServiceTest extends \Test\TestCase {
 			->willReturn([]);
 
 		$sourceSchema = $this->createMock(Schema::class);
-		$sourceSchema->expects($this->any())
-			->method('getTable')
+		$sourceSchema->method('getTable')
 			->willThrowException(new SchemaException());
-		$sourceSchema->expects($this->any())
-			->method('hasSequence')
+		$sourceSchema->method('hasSequence')
 			->willReturn(false);
 
 		$logger = $this->createMock(LoggerInterface::class);
@@ -934,19 +894,15 @@ class MigrationServiceTest extends \Test\TestCase {
 			->willReturn($isOracle ? IDBConnection::PLATFORM_ORACLE : IDBConnection::PLATFORM_MARIADB);
 
 		$column = $this->createMock(Column::class);
-		$column->expects($this->any())
-			->method('getName')
+		$column->method('getName')
 			->willReturn('aaaa');
-		$column->expects($this->any())
-			->method('getType')
+		$column->method('getType')
 			->willReturn(Type::getType('boolean'));
-		$column->expects($this->any())
-			->method('getNotnull')
+		$column->method('getNotnull')
 			->willReturn(true);
 
 		$table = $this->createMock(Table::class);
-		$table->expects($this->any())
-			->method('getName')
+		$table->method('getName')
 			->willReturn('tablename');
 		$table->method('getIndexes')->willReturn([]);
 		$table->method('getForeignKeys')->willReturn([]);
@@ -962,11 +918,9 @@ class MigrationServiceTest extends \Test\TestCase {
 		$schema->method('getSequences')->willReturn([]);
 
 		$sourceSchema = $this->createMock(Schema::class);
-		$sourceSchema->expects($this->any())
-			->method('getTable')
+		$sourceSchema->method('getTable')
 			->willThrowException(new SchemaException());
-		$sourceSchema->expects($this->any())
-			->method('hasSequence')
+		$sourceSchema->method('hasSequence')
 			->willReturn(false);
 
 		if ($isOracle) {
@@ -985,19 +939,15 @@ class MigrationServiceTest extends \Test\TestCase {
 		$this->expectException(\InvalidArgumentException::class);
 
 		$column = $this->createMock(Column::class);
-		$column->expects($this->any())
-			->method('getName')
+		$column->method('getName')
 			->willReturn('aaaa');
-		$column->expects($this->any())
-			->method('getType')
+		$column->method('getType')
 			->willReturn(Type::getType('string'));
-		$column->expects($this->any())
-			->method('getLength')
+		$column->method('getLength')
 			->willReturn(4001);
 
 		$table = $this->createMock(Table::class);
-		$table->expects($this->any())
-			->method('getName')
+		$table->method('getName')
 			->willReturn('tablename');
 
 		$table->expects($this->once())
@@ -1010,11 +960,9 @@ class MigrationServiceTest extends \Test\TestCase {
 			->willReturn([$table]);
 
 		$sourceSchema = $this->createMock(Schema::class);
-		$sourceSchema->expects($this->any())
-			->method('getTable')
+		$sourceSchema->method('getTable')
 			->willThrowException(new SchemaException());
-		$sourceSchema->expects($this->any())
-			->method('hasSequence')
+		$sourceSchema->method('hasSequence')
 			->willReturn(false);
 
 		$this->migrationService->ensureOracleConstraints($sourceSchema, $schema);

@@ -80,8 +80,7 @@ class LoginControllerTest extends TestCase {
 		$this->alternativeLoginService = $this->createMock(AlternativeLoginService::class);
 		$this->rememberLoginTokenMapper = $this->createMock(RememberLoginTokenMapper::class);
 
-		$this->l->expects($this->any())
-			->method('t')
+		$this->l->method('t')
 			->willReturnCallback(function (string $text, array $parameters = []): string {
 				return vsprintf($text, $parameters);
 			});
@@ -584,8 +583,7 @@ class LoginControllerTest extends TestCase {
 	#[DataProvider('remembermeProvider')]
 	public function testLoginWithoutPassedCsrfCheckAndNotLoggedIn(bool $rememberme): void {
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())
-			->method('getUID')
+		$user->method('getUID')
 			->willReturn('jane');
 		$password = 'secret';
 		$originalUrl = 'another%20url';
@@ -614,8 +612,7 @@ class LoginControllerTest extends TestCase {
 	#[DataProvider('remembermeProvider')]
 	public function testLoginWithoutPassedCsrfCheckAndLoggedIn(bool $rememberme): void {
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())
-			->method('getUID')
+		$user->method('getUID')
 			->willReturn('jane');
 		$password = 'secret';
 		$originalUrl = 'another url';

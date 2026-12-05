@@ -1568,7 +1568,6 @@ class QueryBuilderTest extends \Test\TestCase {
 	public function testExecuteWithLoggerAndNamedArray(): void {
 		$queryBuilder = $this->createMock(\Doctrine\DBAL\Query\QueryBuilder::class);
 		$queryBuilder
-			->expects($this->any())
 			->method('getParameters')
 			->willReturn([
 				'foo' => 'bar',
@@ -1581,7 +1580,6 @@ class QueryBuilderTest extends \Test\TestCase {
 				'key' => IQueryBuilder::PARAM_STR,
 			]);
 		$queryBuilder
-			->expects($this->any())
 			->method('getSQL')
 			->willReturn('UPDATE FOO SET bar = 1 WHERE BAR = ?');
 		$this->logger
@@ -1609,14 +1607,12 @@ class QueryBuilderTest extends \Test\TestCase {
 	public function testExecuteWithLoggerAndUnnamedArray(): void {
 		$queryBuilder = $this->createMock(\Doctrine\DBAL\Query\QueryBuilder::class);
 		$queryBuilder
-			->expects($this->any())
 			->method('getParameters')
 			->willReturn(['Bar']);
 		$queryBuilder
 			->method('getParameterTypes')
 			->willReturn([IQueryBuilder::PARAM_STR]);
 		$queryBuilder
-			->expects($this->any())
 			->method('getSQL')
 			->willReturn('UPDATE FOO SET bar = false WHERE BAR = ?');
 		$this->logger
@@ -1644,14 +1640,12 @@ class QueryBuilderTest extends \Test\TestCase {
 	public function testExecuteWithLoggerAndNoParams(): void {
 		$queryBuilder = $this->createMock(\Doctrine\DBAL\Query\QueryBuilder::class);
 		$queryBuilder
-			->expects($this->any())
 			->method('getParameters')
 			->willReturn([]);
 		$queryBuilder
 			->method('getParameterTypes')
 			->willReturn([]);
 		$queryBuilder
-			->expects($this->any())
 			->method('getSQL')
 			->willReturn('UPDATE FOO SET bar = false WHERE BAR = ?');
 		$this->logger
@@ -1679,18 +1673,15 @@ class QueryBuilderTest extends \Test\TestCase {
 		$queryBuilder = $this->createMock(\Doctrine\DBAL\Query\QueryBuilder::class);
 		$p = array_fill(0, 1001, 'foo');
 		$queryBuilder
-			->expects($this->any())
 			->method('getParameters')
 			->willReturn([$p]);
 		$queryBuilder
 			->method('getParameterTypes')
 			->willReturn([IQueryBuilder::PARAM_STR_ARRAY]);
 		$queryBuilder
-			->expects($this->any())
 			->method('getType')
 			->willReturn(\Doctrine\DBAL\Query\QueryBuilder::SELECT);
 		$queryBuilder
-			->expects($this->any())
 			->method('getSQL')
 			->willReturn('SELECT * FROM FOO WHERE BAR IN (?)');
 		$this->logger
@@ -1718,18 +1709,15 @@ class QueryBuilderTest extends \Test\TestCase {
 		$queryBuilder = $this->createMock(\Doctrine\DBAL\Query\QueryBuilder::class);
 		$p = array_fill(0, 999, 'foo');
 		$queryBuilder
-			->expects($this->any())
 			->method('getParameters')
 			->willReturn(array_fill(0, 66, $p));
 		$queryBuilder
 			->method('getParameterTypes')
 			->willReturn([IQueryBuilder::PARAM_STR_ARRAY]);
 		$queryBuilder
-			->expects($this->any())
 			->method('getType')
 			->willReturn(\Doctrine\DBAL\Query\QueryBuilder::SELECT);
 		$queryBuilder
-			->expects($this->any())
 			->method('getSQL')
 			->willReturn('SELECT * FROM FOO WHERE BAR IN (?) OR BAR IN (?)');
 		$this->logger

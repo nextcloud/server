@@ -69,12 +69,10 @@ class RemotePluginTest extends TestCase {
 
 	public function instantiatePlugin() {
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())
-			->method('getUID')
+		$user->method('getUID')
 			->willReturn('admin');
 		$userSession = $this->createMock(IUserSession::class);
-		$userSession->expects($this->any())
-			->method('getUser')
+		$userSession->method('getUser')
 			->willReturn($user);
 		$this->plugin = new RemotePlugin($this->contactsManager, $this->cloudIdManager, $this->config, $this->userManager, $userSession, $this->appConfig, $this->trustedServers);
 	}
@@ -90,8 +88,7 @@ class RemotePluginTest extends TestCase {
 	 */
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataGetRemote')]
 	public function testSearch($searchTerm, array $contacts, $shareeEnumeration, array $expected, $exactIdMatch, $reachedEnd): void {
-		$this->config->expects($this->any())
-			->method('getAppValue')
+		$this->config->method('getAppValue')
 			->willReturnCallback(
 				function ($appName, $key, $default) use ($shareeEnumeration) {
 					if ($appName === 'core' && $key === 'shareapi_allow_share_dialog_user_enumeration') {
@@ -103,8 +100,7 @@ class RemotePluginTest extends TestCase {
 
 		$this->instantiatePlugin();
 
-		$this->contactsManager->expects($this->any())
-			->method('search')
+		$this->contactsManager->method('search')
 			->willReturnCallback(function ($search, $searchAttributes) use ($searchTerm, $contacts) {
 				if ($search === $searchTerm) {
 					return $contacts;
@@ -130,8 +126,7 @@ class RemotePluginTest extends TestCase {
 	public function testSplitUserRemote($remote, $expectedUser, $expectedUrl): void {
 		$this->instantiatePlugin();
 
-		$this->contactsManager->expects($this->any())
-			->method('search')
+		$this->contactsManager->method('search')
 			->willReturn([]);
 
 		[$remoteUser, $remoteUrl] = $this->plugin->splitUserRemote($remote);
@@ -151,8 +146,7 @@ class RemotePluginTest extends TestCase {
 	}
 
 	public function testTrustedServerMetadata(): void {
-		$this->config->expects($this->any())
-			->method('getAppValue')
+		$this->config->method('getAppValue')
 			->willReturnCallback(
 				function ($appName, $key, $default) {
 					if ($appName === 'core' && $key === 'shareapi_allow_share_dialog_user_enumeration') {
@@ -162,16 +156,14 @@ class RemotePluginTest extends TestCase {
 				}
 			);
 
-		$this->trustedServers->expects($this->any())
-			->method('isTrustedServer')
+		$this->trustedServers->method('isTrustedServer')
 			->willReturnCallback(function ($serverUrl) {
 				return $serverUrl === 'trustedserver.com';
 			});
 
 		$this->instantiatePlugin();
 
-		$this->contactsManager->expects($this->any())
-			->method('search')
+		$this->contactsManager->method('search')
 			->willReturn([]);
 
 		$this->plugin->search('test@trustedserver.com', 2, 0, $this->searchResult);
@@ -182,8 +174,7 @@ class RemotePluginTest extends TestCase {
 	}
 
 	public function testEmailSearchInContacts(): void {
-		$this->config->expects($this->any())
-			->method('getAppValue')
+		$this->config->method('getAppValue')
 			->willReturnCallback(
 				function ($appName, $key, $default) {
 					if ($appName === 'core' && $key === 'shareapi_allow_share_dialog_user_enumeration') {
@@ -193,8 +184,7 @@ class RemotePluginTest extends TestCase {
 				}
 			);
 
-		$this->trustedServers->expects($this->any())
-			->method('isTrustedServer')
+		$this->trustedServers->method('isTrustedServer')
 			->willReturnCallback(function ($serverUrl) {
 				return $serverUrl === 'trustedserver.com';
 			});

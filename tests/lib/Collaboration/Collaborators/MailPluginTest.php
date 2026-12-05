@@ -92,8 +92,7 @@ class MailPluginTest extends TestCase {
 
 	#[DataProvider('dataSearchEmail')]
 	public function testSearchEmail(string $searchTerm, array $contacts, bool $shareeEnumeration, array $expectedResult, bool $expectedExactIdMatch, bool $expectedMoreResults, bool $validEmail): void {
-		$this->config->expects($this->any())
-			->method('getAppValue')
+		$this->config->method('getAppValue')
 			->willReturnCallback(
 				function ($appName, $key, $default) use ($shareeEnumeration) {
 					if ($appName === 'core' && $key === 'shareapi_allow_share_dialog_user_enumeration') {
@@ -111,8 +110,7 @@ class MailPluginTest extends TestCase {
 		$this->userSession->method('getUser')
 			->willReturn($currentUser);
 
-		$this->contactsManager->expects($this->any())
-			->method('search')
+		$this->contactsManager->method('search')
 			->willReturnCallback(function ($search, $searchAttributes) use ($searchTerm, $contacts) {
 				if ($search === $searchTerm) {
 					return $contacts;
@@ -560,8 +558,7 @@ class MailPluginTest extends TestCase {
 
 	#[DataProvider('dataSearchUser')]
 	public function testSearchUser(string $searchTerm, array $contacts, bool $shareeEnumeration, array $expectedResult, bool $expectedExactIdMatch, bool $expectedMoreResults): void {
-		$this->config->expects($this->any())
-			->method('getAppValue')
+		$this->config->method('getAppValue')
 			->willReturnCallback(
 				function ($appName, $key, $default) use ($shareeEnumeration) {
 					if ($appName === 'core' && $key === 'shareapi_allow_share_dialog_user_enumeration') {
@@ -579,8 +576,7 @@ class MailPluginTest extends TestCase {
 		$this->userSession->method('getUser')
 			->willReturn($currentUser);
 
-		$this->contactsManager->expects($this->any())
-			->method('search')
+		$this->contactsManager->method('search')
 			->willReturnCallback(function ($search, $searchAttributes) use ($searchTerm, $contacts) {
 				if ($search === $searchTerm) {
 					return $contacts;
@@ -847,8 +843,7 @@ class MailPluginTest extends TestCase {
 
 	#[DataProvider('dataSearchEmailGroupsOnly')]
 	public function testSearchEmailGroupsOnly(string $searchTerm, array $contacts, array $expectedResult, bool $expectedExactIdMatch, bool $expectedMoreResults, array $userToGroupMapping, bool $validEmail): void {
-		$this->config->expects($this->any())
-			->method('getAppValue')
+		$this->config->method('getAppValue')
 			->willReturnCallback(
 				function ($appName, $key, $default) {
 					if ($appName === 'core' && $key === 'shareapi_allow_share_dialog_user_enumeration') {
@@ -865,12 +860,10 @@ class MailPluginTest extends TestCase {
 		/** @var IUser|\PHPUnit\Framework\MockObject\MockObject */
 		$currentUser = $this->createMock('\OCP\IUser');
 
-		$currentUser->expects($this->any())
-			->method('getUID')
+		$currentUser->method('getUID')
 			->willReturn('currentUser');
 
-		$this->contactsManager->expects($this->any())
-			->method('search')
+		$this->contactsManager->method('search')
 			->willReturnCallback(function ($search, $searchAttributes) use ($searchTerm, $contacts) {
 				if ($search === $searchTerm) {
 					return $contacts;
@@ -878,12 +871,10 @@ class MailPluginTest extends TestCase {
 				return [];
 			});
 
-		$this->userSession->expects($this->any())
-			->method('getUser')
+		$this->userSession->method('getUser')
 			->willReturn($currentUser);
 
-		$this->groupManager->expects($this->any())
-			->method('getUserGroupIds')
+		$this->groupManager->method('getUserGroupIds')
 			->willReturnCallback(function (IUser $user) use ($userToGroupMapping) {
 				return $userToGroupMapping[$user->getUID()];
 			});
@@ -966,8 +957,7 @@ class MailPluginTest extends TestCase {
 
 	#[DataProvider('dataSearchUserGroupsOnly')]
 	public function testSearchUserGroupsOnly(string $searchTerm, array $contacts, array $expectedResult, bool $expectedExactIdMatch, bool $expectedMoreResults, array $userToGroupMapping): void {
-		$this->config->expects($this->any())
-			->method('getAppValue')
+		$this->config->method('getAppValue')
 			->willReturnCallback(
 				function ($appName, $key, $default) {
 					if ($appName === 'core' && $key === 'shareapi_allow_share_dialog_user_enumeration') {
@@ -983,12 +973,10 @@ class MailPluginTest extends TestCase {
 
 		$currentUser = $this->createMock(IUser::class);
 
-		$currentUser->expects($this->any())
-			->method('getUID')
+		$currentUser->method('getUID')
 			->willReturn('currentUser');
 
-		$this->contactsManager->expects($this->any())
-			->method('search')
+		$this->contactsManager->method('search')
 			->willReturnCallback(function ($search, $searchAttributes) use ($searchTerm, $contacts) {
 				if ($search === $searchTerm) {
 					return $contacts;
@@ -996,12 +984,10 @@ class MailPluginTest extends TestCase {
 				return [];
 			});
 
-		$this->userSession->expects($this->any())
-			->method('getUser')
+		$this->userSession->method('getUser')
 			->willReturn($currentUser);
 
-		$this->groupManager->expects($this->any())
-			->method('getUserGroupIds')
+		$this->groupManager->method('getUserGroupIds')
 			->willReturnCallback(function (IUser $user) use ($userToGroupMapping) {
 				return $userToGroupMapping[$user->getUID()];
 			});

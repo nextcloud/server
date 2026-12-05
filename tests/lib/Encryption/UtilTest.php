@@ -74,7 +74,7 @@ class UtilTest extends TestCase {
 	#[\PHPUnit\Framework\Attributes\DataProvider('providesHeaders')]
 	public function testCreateHeader($expected, $header, $moduleId): void {
 		$em = $this->createMock(IEncryptionModule::class);
-		$em->expects($this->any())->method('getId')->willReturn($moduleId);
+		$em->method('getId')->willReturn($moduleId);
 
 		$result = $this->util->createHeader($header, $em);
 		$this->assertEquals($expected, $result);
@@ -95,7 +95,7 @@ class UtilTest extends TestCase {
 		$header = ['header1' => 1, 'header2' => 2, 'oc_encryption_module' => 'foo'];
 
 		$em = $this->createMock(IEncryptionModule::class);
-		$em->expects($this->any())->method('getId')->willReturn('moduleId');
+		$em->method('getId')->willReturn('moduleId');
 
 		$this->util->createHeader($header, $em);
 	}
@@ -107,7 +107,6 @@ class UtilTest extends TestCase {
 			->with('core', 'encryption_key_storage_root', '')
 			->willReturn($keyStorageRoot);
 		$this->userManager
-			->expects($this->any())
 			->method('userExists')
 			->willReturnCallback([$this, 'isExcludedCallback']);
 

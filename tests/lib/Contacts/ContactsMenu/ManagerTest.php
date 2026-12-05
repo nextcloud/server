@@ -32,8 +32,7 @@ class ManagerTest extends TestCase {
 		$entries = [];
 		foreach (range('Z', 'A') as $char) {
 			$entry = $this->createMock(Entry::class);
-			$entry->expects($this->any())
-				->method('getFullName')
+			$entry->method('getFullName')
 				->willReturn('Contact ' . $char);
 			$entries[] = $entry;
 		}

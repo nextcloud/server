@@ -239,16 +239,14 @@ class DeclarativeManagerTest extends TestCase {
 		$this->declarativeManager = $this->createInstanceWithMocks(DeclarativeManager::class);
 
 		$this->user = $this->createMock(IUser::class);
-		$this->user->expects($this->any())
-			->method('getUID')
+		$this->user->method('getUID')
 			->willReturn('test_user');
 
 		$this->adminUser = $this->createMock(IUser::class);
-		$this->adminUser->expects($this->any())
-			->method('getUID')
+		$this->adminUser->method('getUID')
 			->willReturn('admin_test_user');
 
-		$this->getAutoMock(IGroupManager::class)->expects($this->any())
+		$this->getAutoMock(IGroupManager::class)
 			->method('isAdmin')
 			->willReturnCallback(function ($userId) {
 				return $userId === 'admin_test_user';
@@ -399,7 +397,7 @@ class DeclarativeManagerTest extends TestCase {
 		$schema = self::validSchemaAllFields;
 		$this->declarativeManager->registerSchema($app, $schema);
 
-		$this->getAutoMock(IConfig::class)->expects($this->any())
+		$this->getAutoMock(IConfig::class)
 			->method('getAppValue')
 			->willReturnCallback(fn ($app, $configkey, $default) => $default);
 
@@ -462,7 +460,7 @@ class DeclarativeManagerTest extends TestCase {
 		$this->declarativeManager->registerSchema($app, $schema);
 		self::$testSetInternalValueAfterChange = false;
 
-		$this->getAutoMock(IConfig::class)->expects($this->any())
+		$this->getAutoMock(IConfig::class)
 			->method('getAppValue')
 			->willReturnCallback(function ($app, $configkey, $default) {
 				if ($configkey === 'some_real_setting' && self::$testSetInternalValueAfterChange) {

@@ -121,8 +121,7 @@ class TwoFactorMiddlewareTest extends TestCase {
 
 	public function testBeforeSetupController(): void {
 		$user = $this->createMock(IUser::class);
-		$this->userSession->expects($this->any())
-			->method('getUser')
+		$this->userSession->method('getUser')
 			->willReturn($user);
 		$this->twoFactorManager->expects($this->once())
 			->method('needsSecondFactor')

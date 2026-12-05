@@ -69,8 +69,7 @@ class TwoFactorChallengeControllerTest extends TestCase {
 			$this->urlGenerator,
 			$this->logger,
 		);
-		$this->urlGenerator->expects($this->any())
-			->method('getLogoutUrl')
+		$this->urlGenerator->method('getLogoutUrl')
 			->willReturn('logoutAttribute');
 	}
 
@@ -394,8 +393,7 @@ class TwoFactorChallengeControllerTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 		$provider = $this->createMock(IActivatableAtLogin::class);
-		$provider->expects($this->any())
-			->method('getId')
+		$provider->method('getId')
 			->willReturn('prov1');
 		$this->twoFactorManager->expects($this->once())
 			->method('getLoginSetupProviders')
@@ -420,8 +418,7 @@ class TwoFactorChallengeControllerTest extends TestCase {
 			->method('getUser')
 			->willReturn($user);
 		$provider = $this->createMock(IActivatableAtLogin::class);
-		$provider->expects($this->any())
-			->method('getId')
+		$provider->method('getId')
 			->willReturn('prov1');
 		$this->twoFactorManager->expects($this->once())
 			->method('getLoginSetupProviders')
@@ -430,8 +427,7 @@ class TwoFactorChallengeControllerTest extends TestCase {
 				$provider,
 			]);
 		$loginSetup = $this->createMock(ILoginSetupProvider::class);
-		$provider->expects($this->any())
-			->method('getLoginSetup')
+		$provider->method('getLoginSetup')
 			->with($user)
 			->willReturn($loginSetup);
 		$tmpl = $this->createMock(ITemplate::class);

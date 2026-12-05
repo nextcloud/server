@@ -130,8 +130,7 @@ class ScannerTest extends TestCase {
 		$storage = new Temporary([]);
 		$mount = new MountPoint($storage, '/' . $uid . '/files/foo');
 
-		$mountProvider->expects($this->any())
-			->method('getMountsForUser')
+		$mountProvider->method('getMountsForUser')
 			->willReturnCallback(function (IUser $user, IStorageFactory $storageFactory) use ($mount, $uid) {
 				if ($user->getUID() === $uid) {
 					return [$mount];

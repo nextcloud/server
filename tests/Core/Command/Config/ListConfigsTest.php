@@ -273,30 +273,23 @@ class ListConfigsTest extends TestCase {
 	 */
 	#[\PHPUnit\Framework\Attributes\DataProvider('listData')]
 	public function testList($app, $systemConfigs, $systemConfigMap, $appConfig, $private, $expected): void {
-		$this->systemConfig->expects($this->any())
-			->method('getKeys')
+		$this->systemConfig->method('getKeys')
 			->willReturn($systemConfigs);
 		if ($private) {
-			$this->systemConfig->expects($this->any())
-				->method('getValue')
+			$this->systemConfig->method('getValue')
 				->willReturnMap($systemConfigMap);
-			$this->appConfig->expects($this->any())
-				->method('getAllValues')
+			$this->appConfig->method('getAllValues')
 				->willReturnMap($appConfig);
 		} else {
-			$this->systemConfig->expects($this->any())
-				->method('getFilteredValue')
+			$this->systemConfig->method('getFilteredValue')
 				->willReturnMap($systemConfigMap);
-			$this->appConfig->expects($this->any())
-				->method('getFilteredValues')
+			$this->appConfig->method('getFilteredValues')
 				->willReturnMap($appConfig);
 		}
 
-		$this->appConfig->expects($this->any())
-			->method('getApps')
+		$this->appConfig->method('getApps')
 			->willReturn(['core', 'files']);
-		$this->appConfig->expects($this->any())
-			->method('getAllValues')
+		$this->appConfig->method('getAllValues')
 			->willReturnMap($appConfig);
 
 		$this->consoleInput->expects($this->once())
@@ -304,8 +297,7 @@ class ListConfigsTest extends TestCase {
 			->with('app')
 			->willReturn($app);
 
-		$this->consoleInput->expects($this->any())
-			->method('getOption')
+		$this->consoleInput->method('getOption')
 			->willReturnMap([
 				['output', 'json'],
 				['private', $private],
@@ -314,8 +306,7 @@ class ListConfigsTest extends TestCase {
 		global $output;
 
 		$output = '';
-		$this->consoleOutput->expects($this->any())
-			->method('writeln')
+		$this->consoleOutput->method('writeln')
 			->willReturnCallback(function ($value) use (&$output) {
 				$output .= $value . "\n";
 				return $output;

@@ -158,8 +158,7 @@ class JSResourceLocatorTest extends \Test\TestCase {
 		touch("$new_apps_path/test-js-app/plain.js");
 
 		// Use the app path
-		$this->appManager->expects($this->any())
-			->method('getAppPath')
+		$this->appManager->method('getAppPath')
 			->with('test-js-app')
 			->willReturn("$new_apps_path/test-js-app");
 

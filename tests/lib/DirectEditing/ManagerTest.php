@@ -154,8 +154,7 @@ class ManagerTest extends TestCase {
 			->method('get')
 			->willReturn($this->l10n);
 
-		$this->rootFolder->expects($this->any())
-			->method('getUserFolder')
+		$this->rootFolder->method('getUserFolder')
 			->willReturn($this->userFolder);
 
 		$user = $this->createMock(IUser::class);
@@ -187,8 +186,7 @@ class ManagerTest extends TestCase {
 	public function testCreateToken(): void {
 		$expectedToken = 'TOKEN' . time();
 		$file = $this->createMock(File::class);
-		$file->expects($this->any())
-			->method('getId')
+		$file->method('getId')
 			->willReturn(123);
 		$this->random->expects($this->once())
 			->method('generate')
@@ -214,8 +212,7 @@ class ManagerTest extends TestCase {
 	public function testCreateTokenAccess(): void {
 		$expectedToken = 'TOKEN' . time();
 		$file = $this->createMock(File::class);
-		$file->expects($this->any())
-			->method('getId')
+		$file->method('getId')
 			->willReturn(123);
 		$this->random->expects($this->once())
 			->method('generate')
@@ -244,11 +241,9 @@ class ManagerTest extends TestCase {
 	public function testOpenByPath(): void {
 		$expectedToken = 'TOKEN' . time();
 		$file = $this->createMock(File::class);
-		$file->expects($this->any())
-			->method('getId')
+		$file->method('getId')
 			->willReturn(123);
-		$file->expects($this->any())
-			->method('getPath')
+		$file->method('getPath')
 			->willReturn('/admin/files/File.txt');
 		$this->random->expects($this->once())
 			->method('generate')
@@ -278,27 +273,22 @@ class ManagerTest extends TestCase {
 		$fileRead = $this->createMock(File::class);
 		$fileRead->method('getPermissions')
 			->willReturn(1);
-		$fileRead->expects($this->any())
-			->method('getId')
+		$fileRead->method('getId')
 			->willReturn(123);
-		$fileRead->expects($this->any())
-			->method('getPath')
+		$fileRead->method('getPath')
 			->willReturn('/admin/files/shared_file.txt');
 		$file = $this->createMock(File::class);
 		$file->method('getPermissions')
 			->willReturn(1);
-		$file->expects($this->any())
-			->method('getId')
+		$file->method('getId')
 			->willReturn(123);
-		$file->expects($this->any())
-			->method('getPath')
+		$file->method('getPath')
 			->willReturn('/admin/files/File.txt');
 		$this->random->expects($this->once())
 			->method('generate')
 			->willReturn($expectedToken);
 		$folder = $this->createMock(Folder::class);
-		$folder->expects($this->any())
-			->method('getById')
+		$folder->method('getById')
 			->willReturn([
 				$fileRead,
 				$file

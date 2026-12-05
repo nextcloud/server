@@ -38,17 +38,14 @@ class DecryptAllTest extends TestCase {
 		$this->decryptAll = $this->createMock(\OC\Encryption\DecryptAll::class);
 
 		$this->consoleInput = $this->getMockBuilder(InputInterface::class)->getMock();
-		$this->consoleInput->expects($this->any())
-			->method('isInteractive')
+		$this->consoleInput->method('isInteractive')
 			->willReturn(true);
 		$this->consoleOutput = $this->getMockBuilder(OutputInterface::class)->getMock();
 
-		$this->config->expects($this->any())
-			->method('getSystemValue')
+		$this->config->method('getSystemValue')
 			->with('maintenance', false)
 			->willReturn(false);
-		$this->appManager->expects($this->any())
-			->method('isEnabledForUser')
+		$this->appManager->method('isEnabledForUser')
 			->with('files_trashbin')->willReturn(true);
 	}
 
@@ -106,8 +103,7 @@ class DecryptAllTest extends TestCase {
 			->with('core', 'encryption_enabled', false)
 			->willReturn($encryptionEnabled);
 
-		$this->consoleInput->expects($this->any())
-			->method('getArgument')
+		$this->consoleInput->method('getArgument')
 			->with('user')
 			->willReturn('user1');
 
@@ -178,8 +174,7 @@ class DecryptAllTest extends TestCase {
 			->with('core', 'encryption_enabled', false)
 			->willReturn(true);
 
-		$this->consoleInput->expects($this->any())
-			->method('getArgument')
+		$this->consoleInput->method('getArgument')
 			->with('user')
 			->willReturn('user1');
 

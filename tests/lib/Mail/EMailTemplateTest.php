@@ -55,11 +55,9 @@ class EMailTemplateTest extends TestCase {
 			->method('getDefaultColorPrimary')
 			->willReturn('#0082c9');
 		$this->defaults
-			->expects($this->any())
 			->method('getLogo')
 			->willReturn('/img/logo-mail-header.png');
 		$this->defaults
-			->expects($this->any())
 			->method('getName')
 			->willReturn('TestCloud');
 		$this->defaults
@@ -96,15 +94,12 @@ class EMailTemplateTest extends TestCase {
 			->method('getDefaultColorPrimary')
 			->willReturn('#0082c9');
 		$this->defaults
-			->expects($this->any())
 			->method('getName')
 			->willReturn('TestCloud');
 		$this->defaults
-			->expects($this->any())
 			->method('getSlogan')
 			->willReturn('A safe home for your data');
 		$this->defaults
-			->expects($this->any())
 			->method('getLogo')
 			->willReturn('/img/logo-mail-header.png');
 		$this->defaults
@@ -139,15 +134,12 @@ class EMailTemplateTest extends TestCase {
 			->method('getDefaultColorPrimary')
 			->willReturn('#0082c9');
 		$this->defaults
-			->expects($this->any())
 			->method('getName')
 			->willReturn('TestCloud');
 		$this->defaults
-			->expects($this->any())
 			->method('getSlogan')
 			->willReturn('A safe home for your data');
 		$this->defaults
-			->expects($this->any())
 			->method('getLogo')
 			->willReturn('/img/logo-mail-header.png');
 		$this->defaults
@@ -182,15 +174,12 @@ class EMailTemplateTest extends TestCase {
 			->method('getDefaultColorPrimary')
 			->willReturn('#0082c9');
 		$this->defaults
-			->expects($this->any())
 			->method('getName')
 			->willReturn('TestCloud');
 		$this->defaults
-			->expects($this->any())
 			->method('getSlogan')
 			->willReturn('A safe home for your data');
 		$this->defaults
-			->expects($this->any())
 			->method('getLogo')
 			->willReturn('/img/logo-mail-header.png');
 		$this->defaults

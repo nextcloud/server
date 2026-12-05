@@ -30,8 +30,7 @@ class AccountPropertyCollectionTest extends TestCase {
 
 	protected function makePropertyMock(string $propertyName): IAccountProperty&MockObject {
 		$mock = $this->createMock(IAccountProperty::class);
-		$mock->expects($this->any())
-			->method('getName')
+		$mock->method('getName')
 			->willReturn($propertyName);
 
 		return $mock;
@@ -141,8 +140,7 @@ class AccountPropertyCollectionTest extends TestCase {
 
 	public function testRemovePropertyByValue(): void {
 		$additionalProperty = $this->makePropertyMock(self::COLLECTION_NAME);
-		$additionalProperty->expects($this->any())
-			->method('getValue')
+		$additionalProperty->method('getValue')
 			->willReturn('Lorem ipsum');
 
 		$additionalPropertyTwo = clone $additionalProperty;
@@ -168,8 +166,7 @@ class AccountPropertyCollectionTest extends TestCase {
 
 	public function testRemovePropertyByValueNotFound(): void {
 		$additionalProperty = $this->makePropertyMock(self::COLLECTION_NAME);
-		$additionalProperty->expects($this->any())
-			->method('getValue')
+		$additionalProperty->method('getValue')
 			->willReturn('Lorem ipsum');
 
 		$props = [

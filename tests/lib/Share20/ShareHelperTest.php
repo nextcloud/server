@@ -107,19 +107,15 @@ class ShareHelperTest extends TestCase {
 		foreach ($nodes as $nodeId => $nodeName) {
 			/** @var Node|\PHPUnit\Framework\MockObject\MockObject $node */
 			$node = $this->createMock(Node::class);
-			$node->expects($this->any())
-				->method('getId')
+			$node->method('getId')
 				->willReturn($nodeId);
-			$node->expects($this->any())
-				->method('getName')
+			$node->method('getName')
 				->willReturn($nodeName);
 			if ($lastNode === null) {
-				$node->expects($this->any())
-					->method('getParent')
+				$node->method('getParent')
 					->willThrowException(new NotFoundException());
 			} else {
-				$node->expects($this->any())
-					->method('getParent')
+				$node->method('getParent')
 					->willReturn($lastNode);
 			}
 			$lastNode = $node;
@@ -164,19 +160,15 @@ class ShareHelperTest extends TestCase {
 		foreach ($nodes as $nodeId => $nodePath) {
 			/** @var Node|\PHPUnit\Framework\MockObject\MockObject $node */
 			$node = $this->createMock(Node::class);
-			$node->expects($this->any())
-				->method('getId')
+			$node->method('getId')
 				->willReturn($nodeId);
-			$node->expects($this->any())
-				->method('getPath')
+			$node->method('getPath')
 				->willReturn($nodePath);
 			if ($lastNode === null) {
-				$node->expects($this->any())
-					->method('getParent')
+				$node->method('getParent')
 					->willThrowException(new NotFoundException());
 			} else {
-				$node->expects($this->any())
-					->method('getParent')
+				$node->method('getParent')
 					->willReturn($lastNode);
 			}
 			$lastNode = $node;

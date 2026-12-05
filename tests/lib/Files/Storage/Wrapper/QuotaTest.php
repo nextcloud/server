@@ -86,8 +86,7 @@ class QuotaTest extends \Test\Files\Storage\Storage {
 			->onlyMethods(['free_space'])
 			->setConstructorArgs([['datadir' => $this->tmpDir]])
 			->getMock();
-		$storage->expects($this->any())
-			->method('free_space')
+		$storage->method('free_space')
 			->willReturn(-2);
 		$storage->getScanner()->scan('');
 
@@ -140,8 +139,7 @@ class QuotaTest extends \Test\Files\Storage\Storage {
 			->onlyMethods(['fopen'])
 			->setConstructorArgs([['datadir' => $this->tmpDir]])
 			->getMock();
-		$failStorage->expects($this->any())
-			->method('fopen')
+		$failStorage->method('fopen')
 			->willReturn(false);
 
 		$instance = new Quota(['storage' => $failStorage, 'quota' => 1000]);
@@ -277,8 +275,7 @@ class QuotaTest extends \Test\Files\Storage\Storage {
 			->onlyMethods(['free_space'])
 			->setConstructorArgs([['datadir' => $this->tmpDir]])
 			->getMock();
-		$storage->expects($this->any())
-			->method('free_space')
+		$storage->method('free_space')
 			->willReturn(FileInfo::SPACE_UNLIMITED);
 		$storage->mkdir('uploads');
 

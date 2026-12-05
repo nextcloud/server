@@ -37,8 +37,7 @@ class CreateSessionTokenCommandTest extends ALoginTestCommand {
 				60 * 60 * 24 * 15
 			)
 			->willReturn(100);
-		$this->user->expects($this->any())
-			->method('getUID')
+		$this->user->method('getUID')
 			->willReturn($this->username);
 		$this->getAutoMock(Session::class)->expects($this->once())
 			->method('createSessionToken')
@@ -75,8 +74,7 @@ class CreateSessionTokenCommandTest extends ALoginTestCommand {
 				60 * 60 * 24 * 15
 			)
 			->willReturn(0);
-		$this->user->expects($this->any())
-			->method('getUID')
+		$this->user->method('getUID')
 			->willReturn($this->username);
 		$this->getAutoMock(Session::class)->expects($this->once())
 			->method('createSessionToken')
@@ -118,8 +116,7 @@ class CreateSessionTokenCommandTest extends ALoginTestCommand {
 				60 * 60 * 24 * 15
 			)
 			->willReturn(100);
-		$this->user->expects($this->any())
-			->method('getUID')
+		$this->user->method('getUID')
 			->willReturn($this->username);
 		$this->getAutoMock(Session::class)->expects($this->once())
 			->method('createSessionToken')

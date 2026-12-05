@@ -47,23 +47,20 @@ class AppManagerTest extends TestCase {
 		$appConfig = [];
 		$config = $this->createMock(AppConfig::class);
 
-		$config->expects($this->any())
-			->method('getValue')
+		$config->method('getValue')
 			->willReturnCallback(function ($app, $key, $default) use (&$appConfig) {
 				return (isset($appConfig[$app]) && isset($appConfig[$app][$key]))
 					? $appConfig[$app][$key]
 					: $default;
 			});
-		$config->expects($this->any())
-			->method('setValue')
+		$config->method('setValue')
 			->willReturnCallback(function ($app, $key, $value) use (&$appConfig): void {
 				if (!isset($appConfig[$app])) {
 					$appConfig[$app] = [];
 				}
 				$appConfig[$app][$key] = $value;
 			});
-		$config->expects($this->any())
-			->method('getValues')
+		$config->method('getValues')
 			->willReturnCallback(function ($app, $key) use (&$appConfig) {
 				if ($app) {
 					return $appConfig[$app];
@@ -77,8 +74,7 @@ class AppManagerTest extends TestCase {
 					return $values;
 				}
 			});
-		$config->expects($this->any())
-			->method('searchValues')
+		$config->method('searchValues')
 			->willReturnCallback(function ($key, $lazy, $type) use (&$appConfig) {
 				$values = [];
 				foreach ($appConfig as $appid => $appData) {
@@ -128,8 +124,7 @@ class AppManagerTest extends TestCase {
 		$this->overwriteService(AppConfig::class, $this->appConfig);
 		$this->overwriteService(IURLGenerator::class, $this->urlGenerator);
 
-		$this->cacheFactory->expects($this->any())
-			->method('createDistributed')
+		$this->cacheFactory->method('createDistributed')
 			->with('settings')
 			->willReturn($this->cache);
 
@@ -575,8 +570,7 @@ class AppManagerTest extends TestCase {
 
 	public function testGetAppsForUser(): void {
 		$user = $this->newUser('user1');
-		$this->groupManager->expects($this->any())
-			->method('getUserGroupIds')
+		$this->groupManager->method('getUserGroupIds')
 			->with($user)
 			->willReturn(['foo', 'bar']);
 
@@ -706,8 +700,7 @@ class AppManagerTest extends TestCase {
 			'oauth2' => ['id' => 'oauth2'],
 		];
 
-		$manager->expects($this->any())
-			->method('getAppInfo')
+		$manager->method('getAppInfo')
 			->willReturnCallback(
 				function ($appId) use ($appInfos) {
 					return $appInfos[$appId];
@@ -769,8 +762,7 @@ class AppManagerTest extends TestCase {
 			'viewer' => ['id' => 'viewer'],
 		];
 
-		$manager->expects($this->any())
-			->method('getAppInfo')
+		$manager->method('getAppInfo')
 			->willReturnCallback(
 				function ($appId) use ($appInfos) {
 					return $appInfos[$appId];
@@ -790,8 +782,7 @@ class AppManagerTest extends TestCase {
 
 	public function testGetEnabledAppsForGroup(): void {
 		$group = $this->createMock(IGroup::class);
-		$group->expects($this->any())
-			->method('getGID')
+		$group->method('getGID')
 			->willReturn('foo');
 
 		$this->appConfig->setValue('test1', 'enabled', 'yes');

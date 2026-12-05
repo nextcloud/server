@@ -56,8 +56,7 @@ class NavigationControllerTest extends TestCase {
 			->with('link')
 			->willReturn(['files' => ['id' => 'files', 'href' => '/index.php/apps/files', 'icon' => 'icon' ] ]);
 		if ($absolute) {
-			$this->urlGenerator->expects($this->any())
-				->method('getBaseURL')
+			$this->urlGenerator->method('getBaseURL')
 				->willReturn('http://localhost/');
 			$this->urlGenerator->expects($this->exactly(2))
 				->method('getAbsoluteURL')
@@ -84,8 +83,7 @@ class NavigationControllerTest extends TestCase {
 			->with('settings')
 			->willReturn(['settings' => ['id' => 'settings', 'href' => '/index.php/settings/user', 'icon' => '/core/img/settings.svg'] ]);
 		if ($absolute) {
-			$this->urlGenerator->expects($this->any())
-				->method('getBaseURL')
+			$this->urlGenerator->method('getBaseURL')
 				->willReturn('http://localhost/');
 			$this->urlGenerator->expects($this->exactly(2))
 				->method('getAbsoluteURL')

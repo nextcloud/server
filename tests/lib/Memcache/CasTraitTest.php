@@ -26,26 +26,22 @@ class CasTraitTest extends TestCase {
 			'remove',
 		])->getMock();
 
-		$mock->expects($this->any())
-			->method('set')
+		$mock->method('set')
 			->willReturnCallback(function ($key, $value, $ttl) use ($sourceCache) {
 				return $sourceCache->set($key, $value, $ttl);
 			});
 
-		$mock->expects($this->any())
-			->method('get')
+		$mock->method('get')
 			->willReturnCallback(function ($key) use ($sourceCache) {
 				return $sourceCache->get($key);
 			});
 
-		$mock->expects($this->any())
-			->method('add')
+		$mock->method('add')
 			->willReturnCallback(function ($key, $value, $ttl) use ($sourceCache) {
 				return $sourceCache->add($key, $value, $ttl);
 			});
 
-		$mock->expects($this->any())
-			->method('remove')
+		$mock->method('remove')
 			->willReturnCallback(function ($key) use ($sourceCache) {
 				return $sourceCache->remove($key);
 			});

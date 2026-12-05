@@ -50,12 +50,12 @@ class LookupPluginTest extends TestCase {
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->clientService = $this->createMock(IClientService::class);
 		$cloudId = $this->createMock(ICloudId::class);
-		$cloudId->expects($this->any())->method('getRemote')->willReturn('myNextcloud.net');
+		$cloudId->method('getRemote')->willReturn('myNextcloud.net');
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())->method('getCloudId')->willReturn('user@myNextcloud.net');
-		$this->userSession->expects($this->any())->method('getUser')
+		$user->method('getCloudId')->willReturn('user@myNextcloud.net');
+		$this->userSession->method('getUser')
 			->willReturn($user);
-		$this->cloudIdManager->expects($this->any())->method('resolveCloudId')
+		$this->cloudIdManager->method('resolveCloudId')
 			->willReturnCallback(function ($cloudId) {
 				if ($cloudId === 'user@myNextcloud.net') {
 					return new CloudId('user@myNextcloud.net', 'user', 'myNextcloud.net');

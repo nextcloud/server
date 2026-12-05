@@ -34,8 +34,7 @@ class AppDataTest extends \Test\TestCase {
 		$this->systemConfig = $this->createMock(SystemConfig::class);
 		$this->appData = new AppData($this->rootFolder, $this->systemConfig, 'myApp');
 
-		$this->systemConfig->expects($this->any())
-			->method('getValue')
+		$this->systemConfig->method('getValue')
 			->with('instanceid', null)
 			->willReturn('iid');
 	}
@@ -43,8 +42,7 @@ class AppDataTest extends \Test\TestCase {
 	private function setupAppFolder() {
 		$appFolder = $this->createMock(Folder::class);
 
-		$this->rootFolder->expects($this->any())
-			->method('get')
+		$this->rootFolder->method('get')
 			->with($this->equalTo('appdata_iid/myApp'))
 			->willReturn($appFolder);
 

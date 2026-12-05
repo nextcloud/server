@@ -673,12 +673,10 @@ class DispatcherTest extends \Test\TestCase {
 	public function testEnsureParameterValueSatisfiesRange(?int $min, ?int $max, int $input, bool $throw, string $param = 'myArgument', ?int $default = null): void {
 		$this->reflector = $this->createMock(ControllerMethodReflector::class);
 		if ($min === null && $max === null) {
-			$this->reflector->expects($this->any())
-				->method('getRange')
+			$this->reflector->method('getRange')
 				->willReturn(null);
 		} else {
-			$this->reflector->expects($this->any())
-				->method('getRange')
+			$this->reflector->method('getRange')
 				->willReturn([
 					'min' => $min,
 					'max' => $max,
@@ -720,11 +718,9 @@ class DispatcherTest extends \Test\TestCase {
 	#[\PHPUnit\Framework\Attributes\DataProvider('stringConstraintDataProvider')]
 	public function testEnsureParameterValueSatisfiesStringConstraint(bool $satisfies, ?string $constraint, bool $throw): void {
 		$this->reflector = $this->createMock(ControllerMethodReflector::class);
-		$this->reflector->expects($this->any())
-			->method('satisfiesStringConstraint')
+		$this->reflector->method('satisfiesStringConstraint')
 			->willReturn($satisfies);
-		$this->reflector->expects($this->any())
-			->method('getStringConstraint')
+		$this->reflector->method('getStringConstraint')
 			->willReturn($constraint);
 
 		$this->dispatcher = new Dispatcher(

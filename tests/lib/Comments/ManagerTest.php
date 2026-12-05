@@ -360,8 +360,7 @@ class ManagerTest extends TestCase {
 		$this->addDatabaseEntry('0', '0', (new \DateTime())->modify('-2 days'), null, $fileIds[0]);
 		/** @var IUser|\PHPUnit\Framework\MockObject\MockObject $user */
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())
-			->method('getUID')
+		$user->method('getUID')
 			->willReturn('comment_test');
 
 		$manager = $this->getManager();
@@ -804,8 +803,7 @@ class ManagerTest extends TestCase {
 	public function testSetMarkRead(): void {
 		/** @var IUser|\PHPUnit\Framework\MockObject\MockObject $user */
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())
-			->method('getUID')
+		$user->method('getUID')
 			->willReturn('alice');
 
 		$dateTimeSet = new \DateTime();
@@ -821,8 +819,7 @@ class ManagerTest extends TestCase {
 	public function testSetMarkReadUpdate(): void {
 		/** @var IUser|\PHPUnit\Framework\MockObject\MockObject $user */
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())
-			->method('getUID')
+		$user->method('getUID')
 			->willReturn('alice');
 
 		$dateTimeSet = new \DateTime('yesterday');
@@ -840,8 +837,7 @@ class ManagerTest extends TestCase {
 
 	public function testReadMarkDeleteUser(): void {
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())
-			->method('getUID')
+		$user->method('getUID')
 			->willReturn('alice');
 
 		$dateTimeSet = new \DateTime();
@@ -857,8 +853,7 @@ class ManagerTest extends TestCase {
 
 	public function testReadMarkDeleteObject(): void {
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())
-			->method('getUID')
+		$user->method('getUID')
 			->willReturn('alice');
 
 		$dateTimeSet = new \DateTime();

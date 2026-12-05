@@ -27,33 +27,26 @@ class DependencyAnalyzerTest extends TestCase {
 		$this->platformMock = $this->getMockBuilder(Platform::class)
 			->disableOriginalConstructor()
 			->getMock();
-		$this->platformMock->expects($this->any())
-			->method('getPhpVersion')
+		$this->platformMock->method('getPhpVersion')
 			->willReturn('5.4.3');
-		$this->platformMock->expects($this->any())
-			->method('getIntSize')
+		$this->platformMock->method('getIntSize')
 			->willReturn(4);
-		$this->platformMock->expects($this->any())
-			->method('getDatabase')
+		$this->platformMock->method('getDatabase')
 			->willReturn('mysql');
-		$this->platformMock->expects($this->any())
-			->method('getOS')
+		$this->platformMock->method('getOS')
 			->willReturn('Linux');
-		$this->platformMock->expects($this->any())
-			->method('isCommandKnown')
+		$this->platformMock->method('isCommandKnown')
 			->willReturnCallback(function ($command) {
 				return ($command === 'grep');
 			});
-		$this->platformMock->expects($this->any())
-			->method('getLibraryVersion')
+		$this->platformMock->method('getLibraryVersion')
 			->willReturnCallback(function ($lib) {
 				if ($lib === 'curl') {
 					return '2.3.4';
 				}
 				return null;
 			});
-		$this->platformMock->expects($this->any())
-			->method('getOcVersion')
+		$this->platformMock->method('getOcVersion')
 			->willReturn('8.0.2');
 
 		$this->analyser = new DependencyAnalyzer($this->platformMock);

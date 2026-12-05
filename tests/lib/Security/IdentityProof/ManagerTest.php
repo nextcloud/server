@@ -43,16 +43,14 @@ class ManagerTest extends TestCase {
 		$this->factory = $this->createMock(Factory::class);
 		$this->appData = $this->createMock(AppData::class);
 		$this->config = $this->createMock(IConfig::class);
-		$this->factory->expects($this->any())
-			->method('get')
+		$this->factory->method('get')
 			->with('identityproof')
 			->willReturn($this->appData);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->cacheFactory = $this->createMock(ICacheFactory::class);
 		$this->cache = $this->createMock(ICache::class);
 
-		$this->cacheFactory->expects($this->any())
-			->method('createDistributed')
+		$this->cacheFactory->method('createDistributed')
 			->willReturn($this->cache);
 
 		$this->crypto = $this->createMock(ICrypto::class);

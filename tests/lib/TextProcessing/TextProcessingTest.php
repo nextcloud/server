@@ -121,7 +121,7 @@ class TextProcessingTest extends \Test\TestCase {
 		];
 
 		$this->serverContainer = $this->createMock(ContainerInterface::class);
-		$this->serverContainer->expects($this->any())->method('get')->willReturnCallback(function ($class) {
+		$this->serverContainer->method('get')->willReturnCallback(function ($class) {
 			return $this->providers[$class];
 		});
 
@@ -133,14 +133,13 @@ class TextProcessingTest extends \Test\TestCase {
 
 		$this->registrationContext = $this->createMock(RegistrationContext::class);
 		$this->coordinator = $this->createMock(Coordinator::class);
-		$this->coordinator->expects($this->any())->method('getRegistrationContext')->willReturn($this->registrationContext);
+		$this->coordinator->method('getRegistrationContext')->willReturn($this->registrationContext);
 
 		$this->currentTime = new \DateTimeImmutable('now');
 
 		$this->taskMapper = $this->createMock(TaskMapper::class);
 		$this->tasksDb = [];
 		$this->taskMapper
-			->expects($this->any())
 			->method('insert')
 			->willReturnCallback(function (DbTask $task) {
 				$task->setId(count($this->tasksDb) ? max(array_keys($this->tasksDb)) : 1);
@@ -149,7 +148,6 @@ class TextProcessingTest extends \Test\TestCase {
 				return $task;
 			});
 		$this->taskMapper
-			->expects($this->any())
 			->method('update')
 			->willReturnCallback(function (DbTask $task) {
 				$task->setLastUpdated($this->currentTime->getTimestamp());
@@ -157,7 +155,6 @@ class TextProcessingTest extends \Test\TestCase {
 				return $task;
 			});
 		$this->taskMapper
-			->expects($this->any())
 			->method('find')
 			->willReturnCallback(function (int $id) {
 				if (!isset($this->tasksDb[$id])) {
@@ -166,7 +163,6 @@ class TextProcessingTest extends \Test\TestCase {
 				return DbTask::fromRow($this->tasksDb[$id]);
 			});
 		$this->taskMapper
-			->expects($this->any())
 			->method('deleteOlderThan')
 			->willReturnCallback(function (int $timeout): void {
 				$this->tasksDb = array_filter($this->tasksDb, function (array $task) use ($timeout) {
@@ -175,7 +171,7 @@ class TextProcessingTest extends \Test\TestCase {
 			});
 
 		$this->jobList = $this->createPartialMock(DummyJobList::class, ['add']);
-		$this->jobList->expects($this->any())->method('add')->willReturnCallback(function (): void {
+		$this->jobList->method('add')->willReturnCallback(function (): void {
 		});
 
 		$config = $this->createMock(IConfig::class);
@@ -195,7 +191,7 @@ class TextProcessingTest extends \Test\TestCase {
 	}
 
 	public function testShouldNotHaveAnyProviders(): void {
-		$this->registrationContext->expects($this->any())->method('getTextProcessingProviders')->willReturn([]);
+		$this->registrationContext->method('getTextProcessingProviders')->willReturn([]);
 		$this->assertCount(0, $this->manager->getAvailableTaskTypes());
 		$this->assertFalse($this->manager->hasProviders());
 		$this->expectException(PreConditionNotMetException::class);
@@ -203,7 +199,7 @@ class TextProcessingTest extends \Test\TestCase {
 	}
 
 	public function testProviderShouldBeRegisteredAndRun(): void {
-		$this->registrationContext->expects($this->any())->method('getTextProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTextProcessingProviders')->willReturn([
 			new ServiceRegistration('test', SuccessfulSummaryProvider::class)
 		]);
 		$this->assertCount(1, $this->manager->getAvailableTaskTypes());
@@ -217,7 +213,7 @@ class TextProcessingTest extends \Test\TestCase {
 
 	public function testProviderShouldBeRegisteredAndScheduled(): void {
 		// register provider
-		$this->registrationContext->expects($this->any())->method('getTextProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTextProcessingProviders')->willReturn([
 			new ServiceRegistration('test', SuccessfulSummaryProvider::class)
 		]);
 		$this->assertCount(1, $this->manager->getAvailableTaskTypes());
@@ -267,7 +263,7 @@ class TextProcessingTest extends \Test\TestCase {
 	}
 
 	public function testMultipleProvidersShouldBeRegisteredAndRunCorrectly(): void {
-		$this->registrationContext->expects($this->any())->method('getTextProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTextProcessingProviders')->willReturn([
 			new ServiceRegistration('test', SuccessfulSummaryProvider::class),
 			new ServiceRegistration('test', FreePromptProvider::class),
 		]);
@@ -292,7 +288,7 @@ class TextProcessingTest extends \Test\TestCase {
 
 	public function testTaskFailure(): void {
 		// register provider
-		$this->registrationContext->expects($this->any())->method('getTextProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTextProcessingProviders')->willReturn([
 			new ServiceRegistration('test', FailingSummaryProvider::class),
 		]);
 		$this->assertCount(1, $this->manager->getAvailableTaskTypes());
@@ -342,7 +338,7 @@ class TextProcessingTest extends \Test\TestCase {
 	}
 
 	public function testOldTasksShouldBeCleanedUp(): void {
-		$this->registrationContext->expects($this->any())->method('getTextProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTextProcessingProviders')->willReturn([
 			new ServiceRegistration('test', SuccessfulSummaryProvider::class)
 		]);
 		$this->assertCount(1, $this->manager->getAvailableTaskTypes());

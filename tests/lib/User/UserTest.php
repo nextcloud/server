@@ -56,8 +56,7 @@ class UserTest extends TestCase {
 			->with($this->equalTo('foo'))
 			->willReturn('Foo');
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->with($this->equalTo(\OC\User\Backend::GET_DISPLAYNAME))
 			->willReturn(true);
 
@@ -75,8 +74,7 @@ class UserTest extends TestCase {
 			->with($this->equalTo('foo'))
 			->willReturn('  ');
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->with($this->equalTo(\OC\User\Backend::GET_DISPLAYNAME))
 			->willReturn(true);
 
@@ -89,8 +87,7 @@ class UserTest extends TestCase {
 		$backend->expects($this->never())
 			->method('getDisplayName');
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->with($this->equalTo(\OC\User\Backend::GET_DISPLAYNAME))
 			->willReturn(false);
 
@@ -106,8 +103,7 @@ class UserTest extends TestCase {
 			->with($this->equalTo('foo'), $this->equalTo('bar'))
 			->willReturn(true);
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturnCallback(static fn (int $actions): bool => $actions === \OC\User\Backend::SET_PASSWORD);
 
 		$user = new User('foo', $backend, $this->dispatcher);
@@ -119,8 +115,7 @@ class UserTest extends TestCase {
 		$backend->expects($this->never())
 			->method('setPassword');
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturn(false);
 
 		$user = new User('foo', $backend, $this->dispatcher);
@@ -134,8 +129,7 @@ class UserTest extends TestCase {
 			->with($this->equalTo('foo'))
 			->willReturn(true);
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturnCallback(function ($actions) {
 				if ($actions === \OC\User\Backend::PROVIDE_AVATAR) {
 					return true;
@@ -155,8 +149,7 @@ class UserTest extends TestCase {
 			->with($this->equalTo('foo'))
 			->willReturn(false);
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturnCallback(function ($actions) {
 				if ($actions === \OC\User\Backend::PROVIDE_AVATAR) {
 					return true;
@@ -174,8 +167,7 @@ class UserTest extends TestCase {
 		$backend->expects($this->never())
 			->method('canChangeAvatar');
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturn(false);
 
 		$user = new User('foo', $backend, $this->dispatcher);
@@ -234,8 +226,7 @@ class UserTest extends TestCase {
 			->with($this->equalTo('foo'))
 			->willReturn('/home/foo');
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturnCallback(static fn (int $actions): bool => $actions === \OC\User\Backend::GET_HOME);
 
 		$user = new User('foo', $backend, $this->dispatcher);
@@ -254,21 +245,18 @@ class UserTest extends TestCase {
 		$backend->expects($this->never())
 			->method('getHome');
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturn(false);
 
 		$allConfig = $this->getMockBuilder(IConfig::class)
 			->disableOriginalConstructor()
 			->getMock();
-		$allConfig->expects($this->any())
-			->method('getSystemValueString')
+		$allConfig->method('getSystemValueString')
 			->with($this->equalTo('datadirectory'))
 			->willReturn('arbitrary/path');
 
 		$userConfig = $this->createMock(IUserConfig::class);
-		$userConfig->expects($this->any())
-			->method('getValueBool')
+		$userConfig->method('getValueBool')
 			->willReturn(true);
 
 		$user = new User('foo', $backend, $this->dispatcher, $allConfig, $userConfig);
@@ -278,8 +266,7 @@ class UserTest extends TestCase {
 	public function testCanChangePassword(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturnCallback(static fn (int $actions): bool => $actions === \OC\User\Backend::SET_PASSWORD);
 
 		$user = new User('foo', $backend, $this->dispatcher);
@@ -289,8 +276,7 @@ class UserTest extends TestCase {
 	public function testCanChangePasswordNotSupported(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturn(false);
 
 		$user = new User('foo', $backend, $this->dispatcher);
@@ -300,8 +286,7 @@ class UserTest extends TestCase {
 	public function testCanChangeDisplayName(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturnCallback(static fn (int $actions): bool => $actions === \OC\User\Backend::SET_DISPLAYNAME);
 
 		$config = $this->createMock(IConfig::class);
@@ -316,8 +301,7 @@ class UserTest extends TestCase {
 	public function testCanChangeDisplayNameNotSupported(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturn(false);
 
 		$user = new User('foo', $backend, $this->dispatcher);
@@ -327,8 +311,7 @@ class UserTest extends TestCase {
 	public function testSetDisplayNameSupported(): void {
 		$backend = $this->createMock(Database::class);
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturnCallback(static fn (int $actions): bool => $actions === \OC\User\Backend::SET_DISPLAYNAME);
 
 		$backend->expects($this->once())
@@ -347,8 +330,7 @@ class UserTest extends TestCase {
 	public function testSetDisplayNameEmpty(): void {
 		$backend = $this->createMock(Database::class);
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturnCallback(static fn (int $actions): bool => $actions === \OC\User\Backend::SET_DISPLAYNAME);
 
 		$user = new User('foo', $backend, $this->dispatcher);
@@ -359,8 +341,7 @@ class UserTest extends TestCase {
 	public function testSetDisplayNameNotSupported(): void {
 		$backend = $this->createMock(Database::class);
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturn(false);
 
 		$backend->expects($this->never())
@@ -398,8 +379,7 @@ class UserTest extends TestCase {
 				}
 			);
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturnCallback(static fn (int $actions): bool => $actions === \OC\User\Backend::SET_PASSWORD);
 
 		$user = new User('foo', $backend, $this->dispatcher);
@@ -688,11 +668,9 @@ class UserTest extends TestCase {
 			->method('dispatchTyped');
 
 		$userConfig = $this->createMock(IUserConfig::class);
-		$userConfig->expects($this->any())
-			->method('getValueString')
+		$userConfig->method('getValueString')
 			->willReturn('foo@bar.com');
-		$userConfig->expects($this->any())
-			->method('setValueString');
+		$userConfig->method('setValueString');
 
 		$user = new User('foo', $backend, $dispatcher, null, $userConfig);
 		$user->setSystemEMailAddress('foo@bar.com');
@@ -785,8 +763,7 @@ class UserTest extends TestCase {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 
 		$userConfig = $this->createMock(IUserConfig::class);
-		$userConfig->expects($this->any())
-			->method('getValueString')
+		$userConfig->method('getValueString')
 			->willReturn('23 TB');
 		$userConfig->expects($this->never())
 			->method('setValueString');

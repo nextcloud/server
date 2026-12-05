@@ -44,7 +44,6 @@ class SignAppTest extends TestCase {
 			'*',
 		];
 		$outputInterface
-			->expects($this->any())
 			->method('writeln')
 			->willReturnCallback(function (string $message) use (&$calls): void {
 				$expected = array_shift($calls);
@@ -77,7 +76,6 @@ class SignAppTest extends TestCase {
 			'*',
 		];
 		$outputInterface
-			->expects($this->any())
 			->method('writeln')
 			->willReturnCallback(function (string $message) use (&$calls): void {
 				$expected = array_shift($calls);
@@ -110,7 +108,6 @@ class SignAppTest extends TestCase {
 			'*',
 		];
 		$outputInterface
-			->expects($this->any())
 			->method('writeln')
 			->willReturnCallback(function (string $message) use (&$calls): void {
 				$expected = array_shift($calls);
@@ -138,14 +135,12 @@ class SignAppTest extends TestCase {
 			]);
 
 		$this->getAutoMock(FileAccessHelper::class)
-			->expects($this->any())
 			->method('file_get_contents')
 			->willReturnMap([
 				['privateKey', false],
 			]);
 
 		$outputInterface
-			->expects($this->any())
 			->method('writeln')
 			->willReturnCallback(function (string $message): void {
 				$this->assertEquals('Private key "privateKey" does not exists.', $message);
@@ -168,7 +163,6 @@ class SignAppTest extends TestCase {
 			]);
 
 		$this->getAutoMock(FileAccessHelper::class)
-			->expects($this->any())
 			->method('file_get_contents')
 			->willReturnMap([
 				['privateKey', file_get_contents(\OC::$SERVERROOT . '/tests/data/integritycheck/core.key')],
@@ -176,7 +170,6 @@ class SignAppTest extends TestCase {
 			]);
 
 		$outputInterface
-			->expects($this->any())
 			->method('writeln')
 			->willReturnCallback(function (string $message): void {
 				$this->assertEquals('Certificate "certificate" does not exists.', $message);
@@ -199,7 +192,6 @@ class SignAppTest extends TestCase {
 			]);
 
 		$this->getAutoMock(FileAccessHelper::class)
-			->expects($this->any())
 			->method('file_get_contents')
 			->willReturnMap([
 				['privateKey', file_get_contents(\OC::$SERVERROOT . '/tests/data/integritycheck/core.key')],
@@ -212,7 +204,6 @@ class SignAppTest extends TestCase {
 			->willThrowException(new \Exception('My error message'));
 
 		$outputInterface
-			->expects($this->any())
 			->method('writeln')
 			->willReturnCallback(function (string $message): void {
 				$this->assertEquals('Error: My error message', $message);
@@ -235,7 +226,6 @@ class SignAppTest extends TestCase {
 			]);
 
 		$this->getAutoMock(FileAccessHelper::class)
-			->expects($this->any())
 			->method('file_get_contents')
 			->willReturnMap([
 				['privateKey', file_get_contents(\OC::$SERVERROOT . '/tests/data/integritycheck/core.key')],
@@ -247,7 +237,6 @@ class SignAppTest extends TestCase {
 			->method('writeAppSignature');
 
 		$outputInterface
-			->expects($this->any())
 			->method('writeln')
 			->willReturnCallback(function (string $message): void {
 				$this->assertEquals('Successfully signed "AppId"', $message);

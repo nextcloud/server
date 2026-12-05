@@ -81,8 +81,7 @@ class ContactsManagerTest extends \Test\TestCase {
 			->method('search')
 			->willReturn($search1);
 
-		$addressbook1->expects($this->any())
-			->method('getKey')
+		$addressbook1->method('getKey')
 			->willReturn('simple:1');
 
 		$addressbook2 = $this->getMockBuilder('\OCP\IAddressBookEnabled')
@@ -97,8 +96,7 @@ class ContactsManagerTest extends \Test\TestCase {
 			->method('search')
 			->willReturn($search2);
 
-		$addressbook2->expects($this->any())
-			->method('getKey')
+		$addressbook2->method('getKey')
 			->willReturn('simple:2');
 
 		$this->cm->registerAddressBook($addressbook1);
@@ -122,8 +120,7 @@ class ContactsManagerTest extends \Test\TestCase {
 			->method('search')
 			->willReturn($search1);
 
-		$addressbook1->expects($this->any())
-			->method('getKey')
+		$addressbook1->method('getKey')
 			->willReturn('simple:1');
 
 		$addressbook2 = $this->getMockBuilder('\OCP\IAddressBookEnabled')
@@ -149,16 +146,14 @@ class ContactsManagerTest extends \Test\TestCase {
 			->disableOriginalConstructor()
 			->getMock();
 
-		$addressbook->expects($this->any())
-			->method('getPermissions')
+		$addressbook->method('getPermissions')
 			->willReturn(Constants::PERMISSION_ALL);
 
 		$addressbook->expects($this->once())
 			->method('delete')
 			->willReturn('returnMe');
 
-		$addressbook->expects($this->any())
-			->method('getKey')
+		$addressbook->method('getKey')
 			->willReturn('addressbookKey');
 
 		$this->cm->registerAddressBook($addressbook);
@@ -172,15 +167,13 @@ class ContactsManagerTest extends \Test\TestCase {
 			->disableOriginalConstructor()
 			->getMock();
 
-		$addressbook->expects($this->any())
-			->method('getPermissions')
+		$addressbook->method('getPermissions')
 			->willReturn(Constants::PERMISSION_READ);
 
 		$addressbook->expects($this->never())
 			->method('delete');
 
-		$addressbook->expects($this->any())
-			->method('getKey')
+		$addressbook->method('getKey')
 			->willReturn('addressbookKey');
 
 		$this->cm->registerAddressBook($addressbook);
@@ -197,8 +190,7 @@ class ContactsManagerTest extends \Test\TestCase {
 		$addressbook->expects($this->never())
 			->method('delete');
 
-		$addressbook->expects($this->any())
-			->method('getKey')
+		$addressbook->method('getKey')
 			->willReturn('addressbookKey');
 
 		$this->cm->registerAddressBook($addressbook);
@@ -212,16 +204,14 @@ class ContactsManagerTest extends \Test\TestCase {
 			->disableOriginalConstructor()
 			->getMock();
 
-		$addressbook->expects($this->any())
-			->method('getPermissions')
+		$addressbook->method('getPermissions')
 			->willReturn(Constants::PERMISSION_ALL);
 
 		$addressbook->expects($this->once())
 			->method('createOrUpdate')
 			->willReturn('returnMe');
 
-		$addressbook->expects($this->any())
-			->method('getKey')
+		$addressbook->method('getKey')
 			->willReturn('addressbookKey');
 
 		$this->cm->registerAddressBook($addressbook);
@@ -235,15 +225,13 @@ class ContactsManagerTest extends \Test\TestCase {
 			->disableOriginalConstructor()
 			->getMock();
 
-		$addressbook->expects($this->any())
-			->method('getPermissions')
+		$addressbook->method('getPermissions')
 			->willReturn(Constants::PERMISSION_READ);
 
 		$addressbook->expects($this->never())
 			->method('createOrUpdate');
 
-		$addressbook->expects($this->any())
-			->method('getKey')
+		$addressbook->method('getKey')
 			->willReturn('addressbookKey');
 
 		$this->cm->registerAddressBook($addressbook);
@@ -260,8 +248,7 @@ class ContactsManagerTest extends \Test\TestCase {
 		$addressbook->expects($this->never())
 			->method('createOrUpdate');
 
-		$addressbook->expects($this->any())
-			->method('getKey')
+		$addressbook->method('getKey')
 			->willReturn('addressbookKey');
 
 		$this->cm->registerAddressBook($addressbook);
@@ -280,8 +267,7 @@ class ContactsManagerTest extends \Test\TestCase {
 			->disableOriginalConstructor()
 			->getMock();
 
-		$addressbook->expects($this->any())
-			->method('getKey')
+		$addressbook->method('getKey')
 			->willReturn('addressbookKey');
 
 		$this->cm->registerAddressBook($addressbook);
@@ -297,11 +283,9 @@ class ContactsManagerTest extends \Test\TestCase {
 			->getMock();
 
 		// setup return for method calls
-		$addressbook->expects($this->any())
-			->method('getKey')
+		$addressbook->method('getKey')
 			->willReturn('SIMPLE_ADDRESS_BOOK');
-		$addressbook->expects($this->any())
-			->method('getDisplayName')
+		$addressbook->method('getDisplayName')
 			->willReturn('A very simple Addressbook');
 
 		// register the address book

@@ -63,8 +63,7 @@ class FileDisplayResponseTest extends \Test\TestCase {
 			->disableOriginalConstructor()
 			->getMock();
 
-		$output->expects($this->any())
-			->method('getHttpResponseCode')
+		$output->method('getHttpResponseCode')
 			->willReturn(Http::STATUS_NOT_MODIFIED);
 		$output->expects($this->never())
 			->method('setOutput');
@@ -82,7 +81,7 @@ class FileDisplayResponseTest extends \Test\TestCase {
 		$this->getAutoMock(File::class)->expects($this->once())
 			->method('fopen')
 			->willReturn($resource);
-		$this->getAutoMock(File::class)->expects($this->any())
+		$this->getAutoMock(File::class)
 			->method('getSize')
 			->willReturn(7);
 
@@ -175,8 +174,7 @@ class FileDisplayResponseTest extends \Test\TestCase {
 		$file->expects($this->once())
 			->method('read')
 			->willReturn($resource);
-		$file->expects($this->any())
-			->method('getSize')
+		$file->method('getSize')
 			->willReturn(7);
 
 		$response = new FileDisplayResponse($file);

@@ -64,7 +64,6 @@ class SetupTest extends \Test\TestCase {
 			->method('is_callable')
 			->willReturn(false);
 		$this->setupClass
-			->expects($this->any())
 			->method('getAvailableDbDriversForPdo')
 			->willReturn(['sqlite']);
 		$result = $this->setupClass->getSupportedDatabases();
@@ -83,11 +82,9 @@ class SetupTest extends \Test\TestCase {
 				['sqlite', 'mysql', 'oci', 'pgsql']
 			);
 		$this->setupClass
-			->expects($this->any())
 			->method('is_callable')
 			->willReturn(false);
 		$this->setupClass
-			->expects($this->any())
 			->method('getAvailableDbDriversForPdo')
 			->willReturn([]);
 		$result = $this->setupClass->getSupportedDatabases();
@@ -103,11 +100,9 @@ class SetupTest extends \Test\TestCase {
 				['sqlite', 'mysql', 'pgsql', 'oci']
 			);
 		$this->setupClass
-			->expects($this->any())
 			->method('is_callable')
 			->willReturn(true);
 		$this->setupClass
-			->expects($this->any())
 			->method('getAvailableDbDriversForPdo')
 			->willReturn(['sqlite', 'mysql', 'pgsql']);
 		$result = $this->setupClass->getSupportedDatabases();

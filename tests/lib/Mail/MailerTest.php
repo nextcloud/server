@@ -201,7 +201,6 @@ class MailerTest extends TestCase {
 
 	public function testCreateMessage(): void {
 		$this->config
-			->expects($this->any())
 			->method('getSystemValueBool')
 			->with('mail_send_plaintext_only', false)
 			->willReturn(false);

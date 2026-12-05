@@ -60,7 +60,6 @@ class ClientFlowLoginV2ControllerTest extends TestCase {
 		$this->initialState = $this->createMock(IInitialState::class);
 		$this->l = $this->createMock(IL10N::class);
 		$this->l
-			->expects($this->any())
 			->method('t')
 			->willReturnCallback(function ($text, $parameters = []) {
 				return vsprintf($text, $parameters);

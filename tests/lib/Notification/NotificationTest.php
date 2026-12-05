@@ -620,27 +620,22 @@ class NotificationTest extends TestCase {
 			->setConstructorArgs([$this->getAutoMock(IValidator::class), $this->getAutoMock(IRichTextFormatter::class)])
 			->getMock();
 
-		$notification->expects($this->any())
-			->method('getApp')
+		$notification->method('getApp')
 			->willReturn($app);
 
-		$notification->expects($this->any())
-			->method('getUser')
+		$notification->method('getUser')
 			->willReturn($user);
 
 		$dateTime = new \DateTime();
 		$dateTime->setTimestamp($timestamp);
 
-		$notification->expects($this->any())
-			->method('getDateTime')
+		$notification->method('getDateTime')
 			->willReturn($dateTime);
 
-		$notification->expects($this->any())
-			->method('getObjectType')
+		$notification->method('getObjectType')
 			->willReturn($objectType);
 
-		$notification->expects($this->any())
-			->method('getObjectId')
+		$notification->method('getObjectId')
 			->willReturn($objectId);
 
 		$this->assertEquals($expected, $this->invokePrivate($notification, 'isValidCommon'));

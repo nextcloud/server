@@ -43,8 +43,7 @@ class DBLockingProviderTest extends LockingProvider {
 	protected function setUp(): void {
 		$this->currentTime = time();
 		$this->timeFactory = $this->createMock(ITimeFactory::class);
-		$this->timeFactory->expects($this->any())
-			->method('getTime')
+		$this->timeFactory->method('getTime')
 			->willReturnCallback(function () {
 				return $this->currentTime;
 			});

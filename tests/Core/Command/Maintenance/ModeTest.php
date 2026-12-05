@@ -128,8 +128,7 @@ class ModeTest extends TestCase {
 		$expectedMaintenanceState,
 		string $expectedOutput,
 	): void {
-		$this->config->expects($this->any())
-			->method('getSystemValueBool')
+		$this->config->method('getSystemValueBool')
 			->willReturn($currentMaintenanceState);
 
 		if ($expectedMaintenanceState !== null) {
@@ -138,8 +137,7 @@ class ModeTest extends TestCase {
 				->with('maintenance', $expectedMaintenanceState);
 		}
 
-		$this->input->expects($this->any())
-			->method('getOption')
+		$this->input->method('getOption')
 			->willReturnCallback(function ($callOption) use ($option) {
 				return $callOption === $option;
 			});

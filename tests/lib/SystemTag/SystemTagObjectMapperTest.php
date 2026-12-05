@@ -86,8 +86,7 @@ class SystemTagObjectMapperTest extends TestCase {
 		$this->tag2 = new SystemTag(2, 'testtag2', true, false);
 		$this->tag3 = new SystemTag(3, 'testtag3', false, false);
 
-		$this->tagManager->expects($this->any())
-			->method('getTagsByIds')
+		$this->tagManager->method('getTagsByIds')
 			->willReturnCallback(function ($tagIds) {
 				$result = [];
 				if (in_array(1, $tagIds)) {
@@ -213,7 +212,7 @@ class SystemTagObjectMapperTest extends TestCase {
 
 	public function testAssignUnassignTags(): void {
 		$event = null;
-		$this->dispatcher->expects($this->any())->method('dispatchTyped')->willReturnCallback(function (Event $e) use (&$event): void {
+		$this->dispatcher->method('dispatchTyped')->willReturnCallback(function (Event $e) use (&$event): void {
 			$event = $e;
 		});
 
@@ -261,7 +260,7 @@ class SystemTagObjectMapperTest extends TestCase {
 
 	public function testSetObjectIdsForTagDispatchesUnassignEventOncePerObject(): void {
 		$unassignedObjectIds = [];
-		$this->dispatcher->expects($this->any())->method('dispatch')->willReturnCallback(
+		$this->dispatcher->method('dispatch')->willReturnCallback(
 			function (string $eventName, Event $event) use (&$unassignedObjectIds): void {
 				if ($eventName === MapperEvent::EVENT_UNASSIGN) {
 					$unassignedObjectIds[] = $event->getObjectId();

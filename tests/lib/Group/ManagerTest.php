@@ -38,11 +38,9 @@ class ManagerTest extends TestCase {
 
 	private function getTestUser($userId) {
 		$mockUser = $this->createMock(IUser::class);
-		$mockUser->expects($this->any())
-			->method('getUID')
+		$mockUser->method('getUID')
 			->willReturn($userId);
-		$mockUser->expects($this->any())
-			->method('getDisplayName')
+		$mockUser->method('getDisplayName')
 			->willReturn($userId);
 		return $mockUser;
 	}
@@ -75,8 +73,7 @@ class ManagerTest extends TestCase {
 				'searchInGroup',
 			])
 			->getMock();
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturnCallback(function ($actions) use ($implementedActions) {
 				return (bool)($actions & $implementedActions);
 			});
@@ -85,8 +82,7 @@ class ManagerTest extends TestCase {
 
 	public function testGet(): void {
 		$backend = $this->getTestBackend();
-		$backend->expects($this->any())
-			->method('groupExists')
+		$backend->method('groupExists')
 			->with('group1')
 			->willReturn(true);
 
@@ -131,14 +127,12 @@ class ManagerTest extends TestCase {
 
 	public function testGetMultipleBackends(): void {
 		$backend1 = $this->getTestBackend();
-		$backend1->expects($this->any())
-			->method('groupExists')
+		$backend1->method('groupExists')
 			->with('group1')
 			->willReturn(false);
 
 		$backend2 = $this->getTestBackend();
-		$backend2->expects($this->any())
-			->method('groupExists')
+		$backend2->method('groupExists')
 			->with('group1')
 			->willReturn(true);
 
@@ -154,8 +148,7 @@ class ManagerTest extends TestCase {
 	public function testCreate(): void {
 		$backendGroupCreated = false;
 		$backend = $this->getTestBackend();
-		$backend->expects($this->any())
-			->method('groupExists')
+		$backend->method('groupExists')
 			->with('group1')
 			->willReturnCallback(function () use (&$backendGroupCreated) {
 				return $backendGroupCreated;
@@ -184,8 +177,7 @@ class ManagerTest extends TestCase {
 			| GroupInterface::DELETE_GROUP
 			| GroupInterface::GROUP_DETAILS
 		);
-		$backend->expects($this->any())
-			->method('groupExists')
+		$backend->method('groupExists')
 			->with('group1')
 			->willReturn(false);
 		$backend->expects($this->once())
@@ -213,8 +205,7 @@ class ManagerTest extends TestCase {
 			| GroupInterface::GROUP_DETAILS
 		);
 		$groupName = str_repeat('x', 256);
-		$backend->expects($this->any())
-			->method('groupExists')
+		$backend->method('groupExists')
 			->with($groupName)
 			->willReturn(false);
 
@@ -227,8 +218,7 @@ class ManagerTest extends TestCase {
 
 	public function testCreateExists(): void {
 		$backend = $this->getTestBackend();
-		$backend->expects($this->any())
-			->method('groupExists')
+		$backend->method('groupExists')
 			->with('group1')
 			->willReturn(true);
 		$backend->expects($this->never())
@@ -268,8 +258,7 @@ class ManagerTest extends TestCase {
 			->method('getGroups')
 			->with('1')
 			->willReturn(['group1']);
-		$backend1->expects($this->any())
-			->method('getGroupDetails')
+		$backend1->method('getGroupDetails')
 			->willReturnMap([
 				['group1', ['displayName' => 'group1']],
 				['group12', []],
@@ -280,8 +269,7 @@ class ManagerTest extends TestCase {
 			->method('getGroups')
 			->with('1')
 			->willReturn(['group12', 'group1']);
-		$backend2->expects($this->any())
-			->method('getGroupDetails')
+		$backend2->method('getGroupDetails')
 			->willReturnMap([
 				['group12', ['displayName' => 'group12']],
 				['group1', ['displayName' => 'group1']],
@@ -305,8 +293,7 @@ class ManagerTest extends TestCase {
 			->method('getGroups')
 			->with('1', 2, 1)
 			->willReturn(['group1']);
-		$backend1->expects($this->any())
-			->method('getGroupDetails')
+		$backend1->method('getGroupDetails')
 			->willReturnMap([
 				[1, []],
 				[2, []],
@@ -319,8 +306,7 @@ class ManagerTest extends TestCase {
 			->method('getGroups')
 			->with('1', 2, 1)
 			->willReturn(['group12']);
-		$backend2->expects($this->any())
-			->method('getGroupDetails')
+		$backend2->method('getGroupDetails')
 			->willReturnMap([
 				[1, []],
 				[2, []],
@@ -366,8 +352,7 @@ class ManagerTest extends TestCase {
 			->method('getUserGroups')
 			->with('user1')
 			->willReturn(['group1']);
-		$backend->expects($this->any())
-			->method('getGroupDetails')
+		$backend->method('getGroupDetails')
 			->with('group1')
 			->willReturn(['displayName' => 'group1']);
 
@@ -407,8 +392,7 @@ class ManagerTest extends TestCase {
 			->method('getUserGroups')
 			->with('user1')
 			->willReturn(['group1']);
-		$backend->expects($this->any())
-			->method('getGroupsDetails')
+		$backend->method('getGroupsDetails')
 			->with(['group1'])
 			->willReturn(['group1' => []]);
 
@@ -430,8 +414,7 @@ class ManagerTest extends TestCase {
 			->method('getUserGroups')
 			->with('user1')
 			->willReturn(['group1', 'admin', 'group2']);
-		$backend->expects($this->any())
-			->method('groupExists')
+		$backend->method('groupExists')
 			->willReturn(true);
 
 		$manager = $this->createInstanceWithMocks(\OC\Group\Manager::class);
@@ -446,8 +429,7 @@ class ManagerTest extends TestCase {
 			->method('getUserGroups')
 			->with('user1')
 			->willReturn(['group1', 'admin', 'group2']);
-		$backend->expects($this->any())
-			->method('groupExists')
+		$backend->method('groupExists')
 			->willReturn(true);
 
 		$manager = $this->createInstanceWithMocks(\OC\Group\Manager::class);
@@ -462,8 +444,7 @@ class ManagerTest extends TestCase {
 			->method('getUserGroups')
 			->with('user1')
 			->willReturn(['group1', 'group2']);
-		$backend->expects($this->any())
-			->method('groupExists')
+		$backend->method('groupExists')
 			->willReturn(true);
 
 		$manager = $this->createInstanceWithMocks(\OC\Group\Manager::class);
@@ -478,8 +459,7 @@ class ManagerTest extends TestCase {
 			->method('getUserGroups')
 			->with('user1')
 			->willReturn(['group1']);
-		$backend1->expects($this->any())
-			->method('getGroupDetails')
+		$backend1->method('getGroupDetails')
 			->willReturnCallback(fn ($gid) => $gid === 'group1' ? ['displayName' => 'group1'] : []);
 
 		$backend2 = $this->getTestBackend();
@@ -487,8 +467,7 @@ class ManagerTest extends TestCase {
 			->method('getUserGroups')
 			->with('user1')
 			->willReturn(['group1', 'group2']);
-		$backend2->expects($this->any())
-			->method('getGroupDetails')
+		$backend2->method('getGroupDetails')
 			->willReturnCallback(fn ($gid) => ['displayName' => $gid]);
 
 		$manager = $this->createInstanceWithMocks(\OC\Group\Manager::class);
@@ -510,8 +489,7 @@ class ManagerTest extends TestCase {
 			->with('testgroup')
 			->willReturn(true);
 
-		$backend->expects($this->any())
-			->method('inGroup')
+		$backend->method('inGroup')
 			->willReturnCallback(function ($uid, $gid) {
 				switch ($uid) {
 					case 'user1': return false;
@@ -523,7 +501,7 @@ class ManagerTest extends TestCase {
 				}
 			});
 
-		$this->getAutoMock(Manager::class)->expects($this->any())
+		$this->getAutoMock(Manager::class)
 			->method('searchDisplayName')
 			->with('user3')
 			->willReturnCallback(function ($search, $limit, $offset) {
@@ -534,7 +512,7 @@ class ManagerTest extends TestCase {
 				}
 				return null;
 			});
-		$this->getAutoMock(Manager::class)->expects($this->any())
+		$this->getAutoMock(Manager::class)
 			->method('get')
 			->willReturnCallback(function ($uid) {
 				switch ($uid) {
@@ -565,8 +543,7 @@ class ManagerTest extends TestCase {
 			->with('testgroup')
 			->willReturn(true);
 
-		$backend->expects($this->any())
-			->method('inGroup')
+		$backend->method('inGroup')
 			->willReturnCallback(function ($uid, $gid) {
 				switch ($uid) {
 					case 'user1': return false;
@@ -579,7 +556,7 @@ class ManagerTest extends TestCase {
 				}
 			});
 
-		$this->getAutoMock(Manager::class)->expects($this->any())
+		$this->getAutoMock(Manager::class)
 			->method('searchDisplayName')
 			->with('user3')
 			->willReturnCallback(function ($search, $limit, $offset) {
@@ -590,7 +567,7 @@ class ManagerTest extends TestCase {
 				}
 				return null;
 			});
-		$this->getAutoMock(Manager::class)->expects($this->any())
+		$this->getAutoMock(Manager::class)
 			->method('get')
 			->willReturnCallback(function ($uid) {
 				switch ($uid) {
@@ -623,8 +600,7 @@ class ManagerTest extends TestCase {
 			->with('testgroup')
 			->willReturn(true);
 
-		$backend->expects($this->any())
-			->method('inGroup')
+		$backend->method('inGroup')
 			->willReturnCallback(function ($uid) {
 				switch ($uid) {
 					case 'user1': return false;
@@ -637,7 +613,7 @@ class ManagerTest extends TestCase {
 				}
 			});
 
-		$this->getAutoMock(Manager::class)->expects($this->any())
+		$this->getAutoMock(Manager::class)
 			->method('searchDisplayName')
 			->with('user3')
 			->willReturnCallback(function ($search, $limit, $offset) {
@@ -651,7 +627,7 @@ class ManagerTest extends TestCase {
 				}
 				return null;
 			});
-		$this->getAutoMock(Manager::class)->expects($this->any())
+		$this->getAutoMock(Manager::class)
 			->method('get')
 			->willReturnCallback(function ($uid) {
 				switch ($uid) {
@@ -755,18 +731,15 @@ class ManagerTest extends TestCase {
 	public function testGetUserGroupsWithAddUser(): void {
 		$backend = $this->getTestBackend();
 		$expectedGroups = [];
-		$backend->expects($this->any())
-			->method('getUserGroups')
+		$backend->method('getUserGroups')
 			->with('user1')
 			->willReturnCallback(function () use (&$expectedGroups) {
 				return $expectedGroups;
 			});
-		$backend->expects($this->any())
-			->method('groupExists')
+		$backend->method('groupExists')
 			->with('group1')
 			->willReturn(true);
-		$backend->expects($this->any())
-			->method('getGroupDetails')
+		$backend->method('getGroupDetails')
 			->with('group1')
 			->willReturn(['displayName' => 'group1']);
 
@@ -793,14 +766,12 @@ class ManagerTest extends TestCase {
 	public function testGetUserGroupsWithRemoveUser(): void {
 		$backend = $this->getTestBackend();
 		$expectedGroups = ['group1'];
-		$backend->expects($this->any())
-			->method('getUserGroups')
+		$backend->method('getUserGroups')
 			->with('user1')
 			->willReturnCallback(function () use (&$expectedGroups) {
 				return $expectedGroups;
 			});
-		$backend->expects($this->any())
-			->method('getGroupDetails')
+		$backend->method('getGroupDetails')
 			->with('group1')
 			->willReturn(['displayName' => 'group1']);
 		$backend->expects($this->once())
@@ -832,8 +803,7 @@ class ManagerTest extends TestCase {
 
 	public function testGetUserIdGroups(): void {
 		$backend = $this->getTestBackend();
-		$backend->expects($this->any())
-			->method('getUserGroups')
+		$backend->method('getUserGroups')
 			->with('user1')
 			->willReturn(null);
 
@@ -853,8 +823,7 @@ class ManagerTest extends TestCase {
 			| GroupInterface::DELETE_GROUP
 			| GroupInterface::GROUP_DETAILS
 		);
-		$backend->expects($this->any())
-			->method('getGroupDetails')
+		$backend->method('getGroupDetails')
 			->willReturnMap([
 				['group1', ['gid' => 'group1', 'displayName' => 'Group One']],
 				['group2', ['gid' => 'group2']],

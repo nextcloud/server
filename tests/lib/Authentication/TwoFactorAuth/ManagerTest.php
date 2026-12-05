@@ -42,8 +42,7 @@ class ManagerTest extends TestCase {
 		parent::setUp();
 
 		$this->user = $this->createMock(IUser::class);
-		$this->user->expects($this->any())
-			->method('getUID')
+		$this->user->method('getUID')
 			->willReturn('user-uid');
 
 		$this->manager = $this->createInstanceWithMocks(Manager::class);

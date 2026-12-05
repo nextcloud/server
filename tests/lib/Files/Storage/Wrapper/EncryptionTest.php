@@ -67,8 +67,7 @@ class EncryptionTest extends Storage {
 			->disableOriginalConstructor()
 			->onlyMethods(['getEncryptionModule', 'isEnabled'])
 			->getMock();
-		$this->encryptionManager->expects($this->any())
-			->method('getEncryptionModule')
+		$this->encryptionManager->method('getEncryptionModule')
 			->willReturn($mockModule);
 
 		$this->arrayCache = $this->createMock(ArrayCache::class);
@@ -88,13 +87,11 @@ class EncryptionTest extends Storage {
 				$this->createMock(LoggerInterface::class),
 			), $this->groupManager, $this->config, $this->arrayCache])
 			->getMock();
-		$this->util->expects($this->any())
-			->method('getUidAndFilename')
+		$this->util->method('getUidAndFilename')
 			->willReturnCallback(function ($path) {
 				return ['user1', $path];
 			});
-		$this->util->expects($this->any())
-			->method('stripPartialFileExtension')
+		$this->util->method('stripPartialFileExtension')
 			->willReturnCallback(function ($path) {
 				return $path;
 			});
@@ -103,7 +100,7 @@ class EncryptionTest extends Storage {
 			->disableOriginalConstructor()
 			->onlyMethods(['getAccessList'])
 			->getMock();
-		$this->file->expects($this->any())->method('getAccessList')->willReturn([]);
+		$this->file->method('getAccessList')->willReturn([]);
 
 		$this->logger = $this->createMock(LoggerInterface::class);
 
@@ -115,7 +112,7 @@ class EncryptionTest extends Storage {
 			->disableOriginalConstructor()
 			->onlyMethods(['getOption'])
 			->getMock();
-		$this->mount->expects($this->any())->method('getOption')->willReturnCallback(function ($option, $default) {
+		$this->mount->method('getOption')->willReturnCallback(function ($option, $default) {
 			if ($option === 'encrypt' && $default === true) {
 				global $mockedMountPointEncryptionEnabled;
 				if ($mockedMountPointEncryptionEnabled !== null) {
@@ -127,8 +124,7 @@ class EncryptionTest extends Storage {
 
 		$this->cache = $this->getMockBuilder('\OC\Files\Cache\Cache')
 			->disableOriginalConstructor()->getMock();
-		$this->cache->expects($this->any())
-			->method('get')
+		$this->cache->method('get')
 			->willReturnCallback(function ($path) {
 				return ['encrypted' => false, 'path' => $path];
 			});
@@ -159,18 +155,15 @@ class EncryptionTest extends Storage {
 			->onlyMethods(['getMetaData', 'getCache', 'getEncryptionModule'])
 			->getMock();
 
-		$this->instance->expects($this->any())
-			->method('getMetaData')
+		$this->instance->method('getMetaData')
 			->willReturnCallback(function ($path) {
 				return ['encrypted' => true, 'size' => $this->dummySize, 'path' => $path];
 			});
 
-		$this->instance->expects($this->any())
-			->method('getCache')
+		$this->instance->method('getCache')
 			->willReturn($this->cache);
 
-		$this->instance->expects($this->any())
-			->method('getEncryptionModule')
+		$this->instance->method('getEncryptionModule')
 			->willReturn($mockModule);
 	}
 
@@ -180,17 +173,17 @@ class EncryptionTest extends Storage {
 			->onlyMethods(['getId', 'getDisplayName', 'begin', 'end', 'encrypt', 'decrypt', 'update', 'shouldEncrypt', 'getUnencryptedBlockSize', 'isReadable', 'encryptAll', 'prepareDecryptAll', 'isReadyForUser', 'needDetailedAccessList'])
 			->getMock();
 
-		$this->encryptionModule->expects($this->any())->method('getId')->willReturn('UNIT_TEST_MODULE');
-		$this->encryptionModule->expects($this->any())->method('getDisplayName')->willReturn('Unit test module');
-		$this->encryptionModule->expects($this->any())->method('begin')->willReturn([]);
-		$this->encryptionModule->expects($this->any())->method('end')->willReturn('');
-		$this->encryptionModule->expects($this->any())->method('encrypt')->willReturnArgument(0);
-		$this->encryptionModule->expects($this->any())->method('decrypt')->willReturnArgument(0);
-		$this->encryptionModule->expects($this->any())->method('update')->willReturn(true);
-		$this->encryptionModule->expects($this->any())->method('shouldEncrypt')->willReturn(true);
-		$this->encryptionModule->expects($this->any())->method('getUnencryptedBlockSize')->willReturn(8192);
-		$this->encryptionModule->expects($this->any())->method('isReadable')->willReturn(true);
-		$this->encryptionModule->expects($this->any())->method('needDetailedAccessList')->willReturn(false);
+		$this->encryptionModule->method('getId')->willReturn('UNIT_TEST_MODULE');
+		$this->encryptionModule->method('getDisplayName')->willReturn('Unit test module');
+		$this->encryptionModule->method('begin')->willReturn([]);
+		$this->encryptionModule->method('end')->willReturn('');
+		$this->encryptionModule->method('encrypt')->willReturnArgument(0);
+		$this->encryptionModule->method('decrypt')->willReturnArgument(0);
+		$this->encryptionModule->method('update')->willReturn(true);
+		$this->encryptionModule->method('shouldEncrypt')->willReturn(true);
+		$this->encryptionModule->method('getUnencryptedBlockSize')->willReturn(8192);
+		$this->encryptionModule->method('isReadable')->willReturn(true);
+		$this->encryptionModule->method('needDetailedAccessList')->willReturn(false);
 		return $this->encryptionModule;
 	}
 
@@ -210,8 +203,7 @@ class EncryptionTest extends Storage {
 
 		$cache = $this->getMockBuilder('\OC\Files\Cache\Cache')
 			->disableOriginalConstructor()->getMock();
-		$cache->expects($this->any())
-			->method('get')
+		$cache->method('get')
 			->willReturnCallback(
 				function ($path) use ($encrypted) {
 					return new CacheEntry(['encrypted' => $encrypted, 'path' => $path, 'size' => 0, 'fileid' => 1]);
@@ -248,19 +240,17 @@ class EncryptionTest extends Storage {
 			->disableOriginalConstructor()->getMock();
 		$sourceStorage->expects($this->once())->method('getMetaData')->with($path)
 			->willReturn($metaData);
-		$sourceStorage->expects($this->any())
-			->method('getCache')
+		$sourceStorage->method('getCache')
 			->with($path)
 			->willReturn($fileEntry);
 		if ($metaData !== null) {
-			$fileEntry->expects($this->any())
-				->method('get')
+			$fileEntry->method('get')
 				->with($metaData['fileid']);
 		}
 
-		$this->instance->expects($this->any())->method('getCache')->willReturn($cache);
+		$this->instance->method('getCache')->willReturn($cache);
 		if ($expected !== null) {
-			$this->instance->expects($this->any())->method('verifyUnencryptedSize')
+			$this->instance->method('verifyUnencryptedSize')
 				->with($path, 0)->willReturn($expected['size']);
 		}
 
@@ -292,8 +282,7 @@ class EncryptionTest extends Storage {
 	public function testFilesize(): void {
 		$cache = $this->getMockBuilder('\OC\Files\Cache\Cache')
 			->disableOriginalConstructor()->getMock();
-		$cache->expects($this->any())
-			->method('get')
+		$cache->method('get')
 			->willReturn(new CacheEntry(['encrypted' => true, 'path' => '/test.txt', 'size' => 0, 'fileid' => 1]));
 
 		$this->instance = $this->getMockBuilder(Encryption::class)
@@ -318,8 +307,8 @@ class EncryptionTest extends Storage {
 			->onlyMethods(['getCache', 'verifyUnencryptedSize'])
 			->getMock();
 
-		$this->instance->expects($this->any())->method('getCache')->willReturn($cache);
-		$this->instance->expects($this->any())->method('verifyUnencryptedSize')
+		$this->instance->method('getCache')->willReturn($cache);
+		$this->instance->method('verifyUnencryptedSize')
 			->willReturn(42);
 
 		$this->assertSame(42,
@@ -362,7 +351,7 @@ class EncryptionTest extends Storage {
 	 */
 	private function getInstanceWithCache(ICache $cache) {
 		$instance = $this->getInstanceWithMockedMethods(['getCache', 'verifyUnencryptedSize']);
-		$instance->expects($this->any())->method('getCache')->willReturn($cache);
+		$instance->method('getCache')->willReturn($cache);
 
 		return $instance;
 	}
@@ -376,8 +365,8 @@ class EncryptionTest extends Storage {
 		$sourceStorage = $this->createMock(\OC\Files\Storage\Storage::class);
 
 		$instance = $this->getInstanceWithMockedMethods(['getCache', 'getEncryptionModule'], $sourceStorage);
-		$instance->expects($this->any())->method('getCache')->willReturn($this->cache);
-		$instance->expects($this->any())->method('getEncryptionModule')->willReturn($this->encryptionModule);
+		$instance->method('getCache')->willReturn($this->cache);
+		$instance->method('getEncryptionModule')->willReturn($this->encryptionModule);
 
 		return [$instance, $sourceStorage];
 	}
@@ -426,8 +415,7 @@ class EncryptionTest extends Storage {
 		$cachedUnencryptedSize = 0;
 
 		$cache = $this->createMock(Cache::class);
-		$cache->expects($this->any())
-			->method('get')
+		$cache->method('get')
 			->willReturnCallback(function () use (&$cachedUnencryptedSize) {
 				return new CacheEntry([
 					'encrypted' => true,
@@ -446,8 +434,7 @@ class EncryptionTest extends Storage {
 			});
 
 		$instance = $this->getInstanceWithCache($cache);
-		$instance->expects($this->any())
-			->method('verifyUnencryptedSize')
+		$instance->method('verifyUnencryptedSize')
 			->willReturnCallback(fn (string $path, int $unencryptedSize): int => $unencryptedSize);
 		$instance->updateUnencryptedSize('/test.txt', 42);
 
@@ -460,8 +447,7 @@ class EncryptionTest extends Storage {
 	public function testUnencryptedSizeIsKeptForUncachedFiles(): void {
 		$cache = $this->createMock(Cache::class);
 		// part files have no file cache entry
-		$cache->expects($this->any())
-			->method('get')
+		$cache->method('get')
 			->willReturn(['encrypted' => true, 'path' => '/test.txt.part']);
 		$cache->expects($this->never())->method('update');
 
@@ -474,8 +460,7 @@ class EncryptionTest extends Storage {
 
 	public function testUnencryptedSizeIsKeptIfFileCacheIsNotFlaggedEncrypted(): void {
 		$cache = $this->createMock(Cache::class);
-		$cache->expects($this->any())
-			->method('get')
+		$cache->method('get')
 			->willReturn(new CacheEntry(['encrypted' => false, 'path' => '/test.txt', 'size' => 8192, 'fileid' => 1]));
 
 		$instance = $this->getInstanceWithCache($cache);
@@ -510,8 +495,8 @@ class EncryptionTest extends Storage {
 	public function testUnencryptedSizeIsMovedOnRename(): void {
 		[$instance, $sourceStorage] = $this->getInstanceWithMockedStorage();
 		$sourceStorage->expects($this->exactly(2))->method('rename')->willReturn(true);
-		$this->encryptionManager->expects($this->any())->method('isEnabled')->willReturn(true);
-		$this->keyStore->expects($this->any())->method('renameKeys')->willReturn(true);
+		$this->encryptionManager->method('isEnabled')->willReturn(true);
+		$this->keyStore->method('renameKeys')->willReturn(true);
 
 		$instance->updateUnencryptedSize('/source.txt', 42);
 		$instance->updateUnencryptedSize('/folder/source.txt', 12);
@@ -527,8 +512,7 @@ class EncryptionTest extends Storage {
 
 	public function testUnencryptedSizesDoNotAccumulate(): void {
 		$cache = $this->createMock(Cache::class);
-		$cache->expects($this->any())
-			->method('get')
+		$cache->method('get')
 			->willReturnCallback(fn (string $path) => new CacheEntry([
 				'encrypted' => true,
 				'encryptedVersion' => 1,
@@ -551,8 +535,7 @@ class EncryptionTest extends Storage {
 
 	public function testUnencryptedSizeIsForgottenOnceTheFileCacheAgrees(): void {
 		$cache = $this->createMock(Cache::class);
-		$cache->expects($this->any())
-			->method('get')
+		$cache->method('get')
 			->willReturn(new CacheEntry([
 				'encrypted' => true,
 				'encryptedVersion' => 1,
@@ -569,7 +552,7 @@ class EncryptionTest extends Storage {
 			->willReturn(['size' => 8192, 'encrypted' => false, 'fileid' => 1]);
 
 		$instance = $this->getInstanceWithMockedMethods(['getCache'], $sourceStorage);
-		$instance->expects($this->any())->method('getCache')->willReturn($cache);
+		$instance->method('getCache')->willReturn($cache);
 		$instance->updateUnencryptedSize('/test.txt', 42);
 
 		$metaData = $instance->getMetaData('/test.txt');
@@ -613,7 +596,7 @@ class EncryptionTest extends Storage {
 
 		$sourceStorage->expects($this->once())->method('filesize')->willReturn($encryptedSize);
 
-		$this->instance->expects($this->any())->method('fixUnencryptedSize')
+		$this->instance->method('fixUnencryptedSize')
 			->with('/test.txt', $encryptedSize, $unencryptedSize)
 			->willReturnCallback(
 				function () use ($failure, $expected) {
@@ -788,8 +771,7 @@ class EncryptionTest extends Storage {
 			$this->keyStore
 				->expects($this->never())->method('renameKeys');
 		}
-		$this->util->expects($this->any())
-			->method('isFile')->willReturn(true);
+		$this->util->method('isFile')->willReturn(true);
 		$this->encryptionManager->expects($this->once())
 			->method('isEnabled')->willReturn($encryptionEnabled);
 
@@ -844,8 +826,8 @@ class EncryptionTest extends Storage {
 		$util = $this->getMockBuilder('\OC\Encryption\Util')->disableOriginalConstructor()->getMock();
 
 		$sourceStorage->expects($this->once())->method('rmdir')->willReturn($rmdirResult);
-		$util->expects($this->any())->method('isExcluded')->willReturn($isExcluded);
-		$this->encryptionManager->expects($this->any())->method('isEnabled')->willReturn($encryptionEnabled);
+		$util->method('isExcluded')->willReturn($isExcluded);
+		$this->encryptionManager->method('isEnabled')->willReturn($encryptionEnabled);
 
 		$encryptionStorage = new Encryption(
 			[
@@ -944,8 +926,7 @@ class EncryptionTest extends Storage {
 
 		$cache = $this->getMockBuilder('\OC\Files\Cache\Cache')
 			->disableOriginalConstructor()->getMock();
-		$cache->expects($this->any())
-			->method('get')
+		$cache->method('get')
 			->willReturnCallback(function ($path) {
 				return ['encrypted' => true, 'path' => $path];
 			});
@@ -1028,15 +1009,13 @@ class EncryptionTest extends Storage {
 				$this->createMock(LoggerInterface::class),
 			), $this->groupManager, $this->config, $this->arrayCache])
 			->getMock();
-		$util->expects($this->any())
-			->method('stripPartialFileExtension')
+		$util->method('stripPartialFileExtension')
 			->willReturnCallback(function ($path) {
 				return $path;
 			});
 
 		$cache = $this->createMock(Cache::class);
-		$cache->expects($this->any())
-			->method('get')
+		$cache->method('get')
 			->willReturnCallback(function ($path) use ($isEncrypted) {
 				return ['encrypted' => $isEncrypted, 'path' => $path];
 			});
@@ -1154,8 +1133,7 @@ class EncryptionTest extends Storage {
 		$instance->method('getCache')->willReturn($targetCache);
 		$instance->method('getEncryptionModule')->willReturn($this->encryptionModule);
 
-		$this->encryptionManager->expects($this->any())
-			->method('isEnabled')
+		$this->encryptionManager->method('isEnabled')
 			->willReturn(true);
 		global $mockedMountPointEncryptionEnabled;
 		$mockedMountPointEncryptionEnabled = true;
@@ -1169,8 +1147,7 @@ class EncryptionTest extends Storage {
 		$sourceInternalPath = $targetInternalPath = 'file.txt';
 		$preserveMtime = $isRename = false;
 
-		$storage2->expects($this->any())
-			->method('fopen')
+		$storage2->method('fopen')
 			->willReturnCallback(function ($path, $mode) {
 				$temp = Server::get(ITempManager::class);
 				return fopen($temp->getTemporaryFile(), $mode);
@@ -1185,8 +1162,7 @@ class EncryptionTest extends Storage {
 		$storage2->expects($this->once())
 			->method('getCache')
 			->willReturn($cache);
-		$this->encryptionManager->expects($this->any())
-			->method('isEnabled')
+		$this->encryptionManager->method('isEnabled')
 			->willReturn(true);
 		global $mockedMountPointEncryptionEnabled;
 		$mockedMountPointEncryptionEnabled = true;
@@ -1218,8 +1194,7 @@ class EncryptionTest extends Storage {
 		$sourceInternalPath = $targetInternalPath = 'file.txt';
 		$preserveMtime = $isRename = false;
 
-		$storage2->expects($this->any())
-			->method('fopen')
+		$storage2->method('fopen')
 			->willReturnCallback(function ($path, $mode) {
 				$temp = Server::get(ITempManager::class);
 				return fopen($temp->getTemporaryFile(), $mode);
@@ -1236,8 +1211,7 @@ class EncryptionTest extends Storage {
 				->method('getCache')
 				->willReturn($cache);
 		}
-		$this->encryptionManager->expects($this->any())
-			->method('isEnabled')
+		$this->encryptionManager->method('isEnabled')
 			->willReturn($encryptionEnabled);
 		// FIXME can not overwrite the return after definition
 		//		$this->mount->expects($this->at(0))
@@ -1310,7 +1284,7 @@ class EncryptionTest extends Storage {
 			->with($sourceStorage, $sourceInternalPath, $targetInternalPath)
 			->willReturn($copyResult);
 
-		$instance->expects($this->any())->method('getCache')
+		$instance->method('getCache')
 			->willReturn($cache);
 
 		$this->arrayCache->expects($this->once())->method('set')

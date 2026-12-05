@@ -60,14 +60,11 @@ class StorageTest extends TestCase {
 		$this->config->method('getSystemValueString')
 			->with('version')
 			->willReturn('20.0.0.2');
-		$this->util->expects($this->any())
-			->method('getUidAndFilename')
+		$this->util->method('getUidAndFilename')
 			->willReturn(['user1', '/files/foo.txt']);
-		$this->util->expects($this->any())
-			->method('stripPartialFileExtension')
+		$this->util->method('stripPartialFileExtension')
 			->willReturnArgument(0);
-		$this->util->expects($this->any())
-			->method('isSystemWideMountPoint')
+		$this->util->method('isSystemWideMountPoint')
 			->willReturn(false);
 
 		$data = json_encode(['key' => base64_encode('key')]);
@@ -86,14 +83,11 @@ class StorageTest extends TestCase {
 		$this->config->method('getSystemValueString')
 			->with('version')
 			->willReturn('20.0.0.0');
-		$this->util->expects($this->any())
-			->method('getUidAndFilename')
+		$this->util->method('getUidAndFilename')
 			->willReturn(['user1', '/files/foo.txt']);
-		$this->util->expects($this->any())
-			->method('stripPartialFileExtension')
+		$this->util->method('stripPartialFileExtension')
 			->willReturnArgument(0);
-		$this->util->expects($this->any())
-			->method('isSystemWideMountPoint')
+		$this->util->method('isSystemWideMountPoint')
 			->willReturn(false);
 		$this->crypto->expects($this->never())
 			->method('encrypt');
@@ -128,8 +122,7 @@ class StorageTest extends TestCase {
 		$this->config->method('getSystemValueString')
 			->with('version')
 			->willReturn('20.0.0.2');
-		$this->util->expects($this->any())
-			->method('getUidAndFilename')
+		$this->util->method('getUidAndFilename')
 			->willReturnMap([
 				['user1/files/foo.txt', ['user1', '/files/foo.txt']],
 				['user1/files/foo.txt.ocTransferId2111130212.part', ['user1', '/files/foo.txt.ocTransferId2111130212.part']],
@@ -139,8 +132,7 @@ class StorageTest extends TestCase {
 		$this->util->expects($this->once())
 			->method('stripPartialFileExtension')
 			->willReturn('user1' . $strippedPartialName);
-		$this->util->expects($this->any())
-			->method('isSystemWideMountPoint')
+		$this->util->method('isSystemWideMountPoint')
 			->willReturn(false);
 
 		$this->crypto->method('decrypt')
@@ -182,14 +174,11 @@ class StorageTest extends TestCase {
 			->with('version')
 			->willReturn('20.0.0.2');
 
-		$this->util->expects($this->any())
-			->method('getUidAndFilename')
+		$this->util->method('getUidAndFilename')
 			->willReturn(['user1', '/files/foo.txt']);
-		$this->util->expects($this->any())
-			->method('isSystemWideMountPoint')
+		$this->util->method('isSystemWideMountPoint')
 			->willReturn(true);
-		$this->util->expects($this->any())
-			->method('stripPartialFileExtension')
+		$this->util->method('stripPartialFileExtension')
 			->willReturnArgument(0);
 
 		$this->crypto->method('encrypt')
@@ -214,14 +203,11 @@ class StorageTest extends TestCase {
 			->with('version')
 			->willReturn('20.0.0.2');
 
-		$this->util->expects($this->any())
-			->method('getUidAndFilename')
+		$this->util->method('getUidAndFilename')
 			->willReturn(['user1', '/files/foo.txt']);
-		$this->util->expects($this->any())
-			->method('stripPartialFileExtension')
+		$this->util->method('stripPartialFileExtension')
 			->willReturnArgument(0);
-		$this->util->expects($this->any())
-			->method('isSystemWideMountPoint')
+		$this->util->method('isSystemWideMountPoint')
 			->willReturn(true);
 		$this->view->expects($this->once())
 			->method('file_get_contents')
@@ -354,14 +340,11 @@ class StorageTest extends TestCase {
 	}
 
 	public function testDeleteFileKeySystemWide(): void {
-		$this->util->expects($this->any())
-			->method('getUidAndFilename')
+		$this->util->method('getUidAndFilename')
 			->willReturn(['user1', '/files/foo.txt']);
-		$this->util->expects($this->any())
-			->method('stripPartialFileExtension')
+		$this->util->method('stripPartialFileExtension')
 			->willReturnArgument(0);
-		$this->util->expects($this->any())
-			->method('isSystemWideMountPoint')
+		$this->util->method('isSystemWideMountPoint')
 			->willReturn(true);
 		$this->view->expects($this->once())
 			->method('file_exists')
@@ -378,14 +361,11 @@ class StorageTest extends TestCase {
 	}
 
 	public function testDeleteFileKey(): void {
-		$this->util->expects($this->any())
-			->method('getUidAndFilename')
+		$this->util->method('getUidAndFilename')
 			->willReturn(['user1', '/files/foo.txt']);
-		$this->util->expects($this->any())
-			->method('stripPartialFileExtension')
+		$this->util->method('stripPartialFileExtension')
 			->willReturnArgument(0);
-		$this->util->expects($this->any())
-			->method('isSystemWideMountPoint')
+		$this->util->method('isSystemWideMountPoint')
 			->willReturn(false);
 		$this->view->expects($this->once())
 			->method('file_exists')
@@ -569,11 +549,9 @@ class StorageTest extends TestCase {
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataProviderCopyRename')]
 	public function testRenameKeys($source, $target, $systemWideMountSource, $systemWideMountTarget, $expectedSource, $expectedTarget): void {
-		$this->view->expects($this->any())
-			->method('file_exists')
+		$this->view->method('file_exists')
 			->willReturn(true);
-		$this->view->expects($this->any())
-			->method('is_dir')
+		$this->view->method('is_dir')
 			->willReturn(true);
 		$this->view->expects($this->once())
 			->method('rename')
@@ -581,11 +559,9 @@ class StorageTest extends TestCase {
 				$this->equalTo($expectedSource),
 				$this->equalTo($expectedTarget))
 			->willReturn(true);
-		$this->util->expects($this->any())
-			->method('getUidAndFilename')
+		$this->util->method('getUidAndFilename')
 			->willReturnCallback([$this, 'getUidAndFilenameCallback']);
-		$this->util->expects($this->any())
-			->method('isSystemWideMountPoint')
+		$this->util->method('isSystemWideMountPoint')
 			->willReturnCallback(function ($path, $owner) use ($systemWideMountSource, $systemWideMountTarget) {
 				if (strpos($path, 'source.txt') !== false) {
 					return $systemWideMountSource;
@@ -598,11 +574,9 @@ class StorageTest extends TestCase {
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataProviderCopyRename')]
 	public function testCopyKeys($source, $target, $systemWideMountSource, $systemWideMountTarget, $expectedSource, $expectedTarget): void {
-		$this->view->expects($this->any())
-			->method('file_exists')
+		$this->view->method('file_exists')
 			->willReturn(true);
-		$this->view->expects($this->any())
-			->method('is_dir')
+		$this->view->method('is_dir')
 			->willReturn(true);
 		$this->view->expects($this->once())
 			->method('copy')
@@ -610,11 +584,9 @@ class StorageTest extends TestCase {
 				$this->equalTo($expectedSource),
 				$this->equalTo($expectedTarget))
 			->willReturn(true);
-		$this->util->expects($this->any())
-			->method('getUidAndFilename')
+		$this->util->method('getUidAndFilename')
 			->willReturnCallback([$this, 'getUidAndFilenameCallback']);
-		$this->util->expects($this->any())
-			->method('isSystemWideMountPoint')
+		$this->util->method('isSystemWideMountPoint')
 			->willReturnCallback(function ($path, $owner) use ($systemWideMountSource, $systemWideMountTarget) {
 				if (strpos($path, 'source.txt') !== false) {
 					return $systemWideMountSource;
@@ -675,11 +647,9 @@ class StorageTest extends TestCase {
 	public function testGetPathToKeys($path, $systemWideMountPoint, $storageRoot, $expected): void {
 		$this->invokePrivate($this->storage, 'root_dir', [$storageRoot]);
 
-		$this->util->expects($this->any())
-			->method('getUidAndFilename')
+		$this->util->method('getUidAndFilename')
 			->willReturnCallback([$this, 'getUidAndFilenameCallback']);
-		$this->util->expects($this->any())
-			->method('isSystemWideMountPoint')
+		$this->util->method('isSystemWideMountPoint')
 			->willReturn($systemWideMountPoint);
 
 		$this->assertSame($expected,
@@ -697,14 +667,11 @@ class StorageTest extends TestCase {
 	}
 
 	public function testKeySetPreparation(): void {
-		$this->view->expects($this->any())
-			->method('file_exists')
+		$this->view->method('file_exists')
 			->willReturn(false);
-		$this->view->expects($this->any())
-			->method('is_dir')
+		$this->view->method('is_dir')
 			->willReturn(false);
-		$this->view->expects($this->any())
-			->method('mkdir')
+		$this->view->method('mkdir')
 			->willReturnCallback([$this, 'mkdirCallback']);
 
 		$this->mkdirStack = [
@@ -732,7 +699,7 @@ class StorageTest extends TestCase {
 			->onlyMethods(['getTimestamp'])
 			->getMock();
 
-		$storage->expects($this->any())->method('getTimestamp')->willReturn('1234567');
+		$storage->method('getTimestamp')->willReturn('1234567');
 
 		$this->view->expects($this->once())->method('file_exists')
 			->with('user1/files_encryption/backup')->willReturn(!$createBackupDir);

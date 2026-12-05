@@ -52,17 +52,17 @@ class LanguageIteratorTest extends TestCase {
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('languageSettingsProvider')]
 	public function testIterator($forcedLang, $userLang, $sysLang, $expectedValues): void {
-		$this->getAutoMock(IConfig::class)->expects($this->any())
+		$this->getAutoMock(IConfig::class)
 			->method('getSystemValue')
 			->willReturnMap([
 				['force_language', false, $forcedLang],
 			]);
-		$this->getAutoMock(IConfig::class)->expects($this->any())
+		$this->getAutoMock(IConfig::class)
 			->method('getSystemValueString')
 			->willReturnMap([
 				['default_language', 'en', $sysLang],
 			]);
-		$this->getAutoMock(IConfig::class)->expects($this->any())
+		$this->getAutoMock(IConfig::class)
 			->method('getUserValue')
 			->willReturn($userLang);
 
