@@ -5,7 +5,6 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-use Rector\DeadCode\Rector\ClassMethod\RemoveDuplicatedReturnSelfDocblockRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveReturnTagIncompatibleWithNativeTypeRector;
 use Rector\Php81\Rector\Property\ReadOnlyPropertyRector;
 use Rector\Php82\Rector\Class_\ReadOnlyClassRector;
@@ -98,8 +97,4 @@ return (require __DIR__ . '/rector-shared.php')
 			$nextcloudDir . '/lib/unstable/Sharing/Property/ISharePropertyType.php',
 			$nextcloudDir . '/lib/unstable/Sharing/Property/ShareProperty.php',
 		],
-		// `@return $this` is more specific than the native `: self` on a
-		// non-final type; removing it breaks psalm's
-		// LessSpecificImplementedReturnType check (psalm-strict).
-		RemoveDuplicatedReturnSelfDocblockRector::class,
 	]);
