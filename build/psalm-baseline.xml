@@ -10958,39 +10958,6 @@
     <ArgumentTypeCoercion>
       <code><![CDATA[$previousEnableStates[$app]]]></code>
     </ArgumentTypeCoercion>
-    <PossiblyNullReference>
-      <code><![CDATA[debug]]></code>
-      <code><![CDATA[debug]]></code>
-      <code><![CDATA[debug]]></code>
-      <code><![CDATA[error]]></code>
-      <code><![CDATA[error]]></code>
-      <code><![CDATA[error]]></code>
-      <code><![CDATA[error]]></code>
-      <code><![CDATA[error]]></code>
-      <code><![CDATA[error]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[warning]]></code>
-    </PossiblyNullReference>
     <PossiblyUndefinedArrayOffset>
       <code><![CDATA[$stacks[$type]]]></code>
     </PossiblyUndefinedArrayOffset>
