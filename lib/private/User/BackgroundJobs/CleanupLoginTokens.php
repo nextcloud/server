@@ -11,6 +11,7 @@ namespace OC\User\BackgroundJobs;
 
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\TimedJob;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IConfig;
 use OCP\IDBConnection;
 
@@ -28,11 +29,13 @@ class CleanupLoginTokens extends TimedJob {
 	#[\Override]
 	protected function run($argument): void {
 		$rememberMeMaxAge = $this->config->getSystemValueInt('remember_login_cookie_lifetime', 60 * 60 * 24 * 15);
+		// The timestamps are compared as text, which needs the same number of digits
+		$cutoff = max($this->time->getTime() - $rememberMeMaxAge, 1_000_000_000);
 		$qb = $this->connection->getQueryBuilder();
 		$qb
 			->delete('preferences')
 			->where($qb->expr()->eq('appid', $qb->expr()->literal('login_token')))
-			->andWhere($qb->expr()->lt('configvalue', $qb->createNamedParameter(time() - $rememberMeMaxAge)))
+			->andWhere($qb->expr()->lt('configvalue', $qb->createNamedParameter($cutoff), IQueryBuilder::PARAM_STR))
 			->executeStatement();
 	}
 }
