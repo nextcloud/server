@@ -19,9 +19,12 @@ use OCA\Files_Sharing\SharedMount;
 use OCA\Files_Sharing\SharedStorage;
 use OCP\Constants;
 use OCP\Files\Cache\ICacheEntry;
+use OCP\Files\ForbiddenException;
 use OCP\Files\Mount\IMountPoint;
 use OCP\Files\Storage\IStorage;
+use OCP\Files\StorageNotAvailableException;
 use OCP\ICache;
+use OCP\Lock\LockedException;
 use OCP\Share\IManager;
 use OCP\Share\IShare;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -296,5 +299,95 @@ class NodeTest extends \Test\TestCase {
 
 		$node = new File($view, $info);
 		self::invokePrivate($node, 'sanitizeMtime', [$mtime]);
+	}
+
+	private function getRenamableFileNode(View&MockObject $view, string $path = 'd/big.bin'): File {
+		/** @var \OC\Files\Node\File&MockObject $info */
+		$info = $this->getMockBuilder(\OC\Files\Node\File::class)
+			->disableOriginalConstructor()
+			->onlyMethods(['getPath', 'getMountPoint', 'isUpdateable', 'getParent'])
+			->getMock();
+		$info->method('getPath')
+			->willReturn('/admin/files/' . $path);
+		$info->method('getMountPoint')
+			->willReturn($this->createMock(MountPoint::class));
+		$info->method('isUpdateable')
+			->willReturn(true);
+		$info->method('getParent')
+			->willReturn($this->createMock(FileInfo::class));
+		$view->method('getRelativePath')
+			->willReturn($path);
+
+		return new File($view, $info);
+	}
+
+	public function testSetNameLockedFileThrowsFileLocked(): void {
+		$this->expectException(\OCA\DAV\Connector\Sabre\Exception\FileLocked::class);
+
+		/** @var View&MockObject $view */
+		$view = $this->createMock(View::class);
+		$view->method('rename')
+			->with('d/big.bin', 'd/renamed.bin')
+			->willThrowException(new LockedException('/d/big.bin'));
+
+		$node = $this->getRenamableFileNode($view);
+		$node->setName('renamed.bin');
+	}
+
+	public function testSetNameForbiddenMountThrowsForbidden(): void {
+		$this->expectException(\Sabre\DAV\Exception\Forbidden::class);
+
+		/** @var View&MockObject $view */
+		$view = $this->createMock(View::class);
+		$view->method('rename')
+			->with('d/big.bin', 'd/renamed.bin')
+			->willThrowException(new ForbiddenException('Storage Team cannot be moved', false));
+
+		$node = $this->getRenamableFileNode($view);
+		$node->setName('renamed.bin');
+	}
+
+	public function testSetNameStorageNotAvailableThrowsServiceUnavailable(): void {
+		$this->expectException(\Sabre\DAV\Exception\ServiceUnavailable::class);
+
+		/** @var View&MockObject $view */
+		$view = $this->createMock(View::class);
+		$view->method('rename')
+			->with('d/big.bin', 'd/renamed.bin')
+			->willThrowException(new StorageNotAvailableException());
+
+		$node = $this->getRenamableFileNode($view);
+		$node->setName('renamed.bin');
+	}
+
+	public function testSetNameFailedRenameThrowsForbidden(): void {
+		$this->expectException(\Sabre\DAV\Exception\Forbidden::class);
+
+		/** @var View&MockObject $view */
+		$view = $this->createMock(View::class);
+		$view->method('rename')
+			->with('d/big.bin', 'd/renamed.bin')
+			->willReturn(false);
+
+		$node = $this->getRenamableFileNode($view);
+		$node->setName('renamed.bin');
+	}
+
+	public function testSetNameRenamesFile(): void {
+		/** @var View&MockObject $view */
+		$view = $this->createMock(View::class);
+		$view->method('rename')
+			->with('d/big.bin', 'd/renamed.bin')
+			->willReturn(true);
+		$renamedInfo = $this->createMock(FileInfo::class);
+		$renamedInfo->method('getType')
+			->willReturn(FileInfo::TYPE_FILE);
+		$view->method('getFileInfo')
+			->with('d/renamed.bin')
+			->willReturn($renamedInfo);
+
+		$node = $this->getRenamableFileNode($view);
+		$node->setName('renamed.bin');
+		$this->assertSame('d/renamed.bin', $node->getPath());
 	}
 }
