@@ -1695,18 +1695,29 @@ class Manager implements IManager {
 			$provider->groupDeleted($gid);
 		}
 
-		$excludedGroups = $this->config->getAppValue('core', 'shareapi_exclude_groups_list', '');
-		if ($excludedGroups === '') {
+		$this->removeGroupFromSharingGroupList('shareapi_exclude_groups_list', $gid);
+		$this->removeGroupFromSharingGroupList('shareapi_allow_links_exclude_groups', $gid);
+		$this->removeGroupFromSharingGroupList('shareapi_enforce_links_password_excluded_groups', $gid);
+		$this->removeGroupFromSharingGroupList('shareapi_only_share_with_group_members_exclude_group_list', $gid);
+	}
+
+	private function removeGroupFromSharingGroupList(string $key, string $gid): void {
+		$groups = $this->config->getAppValue('core', $key, '');
+		if ($groups === '') {
 			return;
 		}
 
-		$excludedGroups = json_decode($excludedGroups, true);
-		if (json_last_error() !== JSON_ERROR_NONE) {
+		$groups = json_decode($groups, true);
+		if (!is_array($groups) || json_last_error() !== JSON_ERROR_NONE) {
 			return;
 		}
 
-		$excludedGroups = array_diff($excludedGroups, [$gid]);
-		$this->config->setAppValue('core', 'shareapi_exclude_groups_list', json_encode($excludedGroups));
+		if (!in_array($gid, $groups, true)) {
+			return;
+		}
+
+		$groups = array_values(array_diff($groups, [$gid]));
+		$this->config->setAppValue('core', $key, json_encode($groups));
 	}
 
 	#[Override]
