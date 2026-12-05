@@ -156,7 +156,7 @@ class FilesSearchProvider implements IFilteringProvider {
 				'max-size' => new SearchComparison(ISearchComparison::COMPARE_LESS_THAN_EQUAL, 'size', $filter->get()),
 				'mime' => new SearchComparison(ISearchComparison::COMPARE_EQUAL, 'mimetype', $filter->get()),
 				'type' => new SearchComparison(ISearchComparison::COMPARE_LIKE, 'mimetype', $filter->get() . '/%'),
-				'path' => new SearchComparison(ISearchComparison::COMPARE_LIKE, 'path', 'files/' . ltrim($filter->get(), '/') . '%'),
+				'path' => $this->buildPathSearchQuery($filter),
 				'person' => $this->buildPersonSearchQuery($filter),
 				default => throw new InvalidArgumentException('Unsupported comparison'),
 			};
@@ -171,6 +171,14 @@ class FilesSearchProvider implements IFilteringProvider {
 				: [],
 			$user
 		);
+	}
+
+	private function buildPathSearchQuery(IFilter $filter): SearchComparison {
+		$path = trim($filter->get(), '/');
+		if ($path === '') {
+			return new SearchComparison(ISearchComparison::COMPARE_LIKE, 'path', 'files/%');
+		}
+		return new SearchComparison(ISearchComparison::COMPARE_LIKE, 'path', 'files/' . SearchComparison::escapeLikeParameter($path) . '/%');
 	}
 
 	private function buildPersonSearchQuery(IFilter $person): ISearchOperator {
