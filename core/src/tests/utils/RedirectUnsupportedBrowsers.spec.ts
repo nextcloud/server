@@ -4,6 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { minimumChromiumVersion } from '../../services/BrowsersListService.ts'
 import { testSupportedBrowser } from '../../utils/RedirectUnsupportedBrowsers.js'
 
 // Mock the router so generateUrl returns a predictable path
@@ -21,6 +22,25 @@ vi.mock('../../services/BrowserStorageService.ts', () => ({ default: browserStor
 
 const supportedUA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36'
 const unsupportedUA = 'Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1; Trident/5.0)'
+// A Chromium derivative that does not send a `Chrome/` token
+const derivativeUA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Bertina/158.0.0.0 Safari/537.36'
+
+/**
+ * Expose `navigator.userAgentData` with the given Chromium brand version
+ *
+ * @param version - Major version reported for the `Chromium` brand
+ */
+function mockChromiumBrand(version: number) {
+	Object.defineProperty(window.navigator, 'userAgentData', {
+		configurable: true,
+		value: {
+			brands: [
+				{ brand: 'Not)A;Brand', version: '8' },
+				{ brand: 'Chromium', version: String(version) },
+			],
+		},
+	})
+}
 
 describe('testSupportedBrowser', () => {
 	let originalLocation: Location
@@ -52,6 +72,7 @@ describe('testSupportedBrowser', () => {
 			writable: true,
 			value: originalLocation,
 		})
+		Reflect.deleteProperty(window.navigator, 'userAgentData')
 		vi.restoreAllMocks()
 	})
 
@@ -62,6 +83,35 @@ describe('testSupportedBrowser', () => {
 
 		expect(window.history.pushState).not.toHaveBeenCalled()
 		expect(window.location.reload).not.toHaveBeenCalled()
+	})
+
+	it('does nothing for a Chromium derivative reporting a supported Chromium brand', () => {
+		Object.defineProperty(window.navigator, 'userAgent', { configurable: true, value: derivativeUA })
+		mockChromiumBrand(minimumChromiumVersion)
+
+		testSupportedBrowser()
+
+		expect(window.history.pushState).not.toHaveBeenCalled()
+		expect(window.location.reload).not.toHaveBeenCalled()
+	})
+
+	it('redirects a Chromium derivative reporting an outdated Chromium brand', () => {
+		Object.defineProperty(window.navigator, 'userAgent', { configurable: true, value: derivativeUA })
+		mockChromiumBrand(minimumChromiumVersion - 1)
+
+		testSupportedBrowser()
+
+		expect(window.history.pushState).toHaveBeenCalledOnce()
+		expect(window.location.reload).toHaveBeenCalledOnce()
+	})
+
+	it('falls back to the user agent when userAgentData is not exposed', () => {
+		Object.defineProperty(window.navigator, 'userAgent', { configurable: true, value: derivativeUA })
+
+		testSupportedBrowser()
+
+		expect(window.history.pushState).toHaveBeenCalledOnce()
+		expect(window.location.reload).toHaveBeenCalledOnce()
 	})
 
 	it('redirects an unsupported browser to the warning page', () => {
