@@ -21,8 +21,11 @@ use OC\Session\CryptoWrapper;
 use OC\Session\Memory;
 use OC\User\Session;
 use OCP\App\IAppManager;
+use OCP\BackgroundJob\Events\BeforeJobExecutedEvent;
+use OCP\BackgroundJob\Events\JobExecutedEvent;
 use OCP\BackgroundJob\IJob;
 use OCP\BackgroundJob\IJobList;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\ISetupManager;
 use OCP\IAppConfig;
 use OCP\IConfig;
@@ -54,6 +57,7 @@ class CronService {
 		private readonly JobRuns $jobRuns,
 		private readonly JobClassesRegistry $jobClassesRegistry,
 		private readonly ISetupManager $setupManager,
+		private readonly IEventDispatcher $eventDispatcher,
 		private readonly bool $isCLI,
 	) {
 	}
@@ -195,6 +199,7 @@ class CronService {
 
 			$this->verboseOutput('Starting job ' . $jobDetails);
 
+			$this->eventDispatcher->dispatchTyped(new BeforeJobExecutedEvent($job));
 			$referenceMemory = memory_get_usage();
 			memory_reset_peak_usage();
 
@@ -210,6 +215,7 @@ class CronService {
 			// The error will only be visible in server logs.
 			// It should be a temporary state until a proper job runner is implemented.
 			$this->jobRuns->finished($jobRunId, (int)($timeSpent * 1000), (int)($jobMemoryPeak / 1024));
+			$this->eventDispatcher->dispatchTyped(new JobExecutedEvent($job));
 
 			$cronInterval = 5 * 60;
 			if ($timeSpent > $cronInterval) {
