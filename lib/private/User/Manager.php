@@ -725,8 +725,9 @@ class Manager extends PublicEmitter implements IUserManager {
 	public function getByEmail($email): array {
 		$users = [];
 		$userConfig = $this->getUserConfig();
-		// looking for 'email' only (and not primary_mail) is intentional
-		$userIds = $userConfig->searchUsersByValueString('settings', 'email', $email, caseInsensitive: true);
+		// looking for 'email' only (and not primary_mail) is intentional.
+		// Stored lowercase in the indexed column, so compare that column directly.
+		$userIds = $userConfig->searchUsersByValueString('settings', 'email', strtolower($email));
 		foreach ($userIds as $userId) {
 			$user = $this->get($userId);
 			if ($user !== null) {
