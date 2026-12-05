@@ -54,8 +54,7 @@ class GroupTest extends \Test\TestCase {
 		$user1 = $this->newUser('user1', $backend);
 		$user2 = $this->newUser('user2', $backend);
 		$user3 = $this->newUser('user3', $backend);
-		$userManager->expects($this->any())
-			->method('get')
+		$userManager->method('get')
 			->willReturnMap([
 				['user1', $user1],
 				['user2', $user2],
@@ -174,8 +173,7 @@ class GroupTest extends \Test\TestCase {
 			->method('inGroup')
 			->with('user1', 'group1')
 			->willReturn(false);
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturn(true);
 
 		$backend->expects($this->once())
@@ -199,8 +197,7 @@ class GroupTest extends \Test\TestCase {
 			->method('inGroup')
 			->with('user1', 'group1')
 			->willReturn(true);
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturn(true);
 
 		$backend->expects($this->never())
@@ -223,8 +220,7 @@ class GroupTest extends \Test\TestCase {
 			->method('inGroup')
 			->with('user1', 'group1')
 			->willReturn(true);
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturn(true);
 
 		$backend->expects($this->once())
@@ -248,8 +244,7 @@ class GroupTest extends \Test\TestCase {
 			->method('inGroup')
 			->with('user1', 'group1')
 			->willReturn(false);
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturn(true);
 
 		$backend->expects($this->never())
@@ -275,8 +270,7 @@ class GroupTest extends \Test\TestCase {
 			->method('inGroup')
 			->with('user1', 'group1')
 			->willReturn(true);
-		$backend1->expects($this->any())
-			->method('implementsActions')
+		$backend1->method('implementsActions')
 			->willReturn(true);
 
 		$backend1->expects($this->once())
@@ -287,8 +281,7 @@ class GroupTest extends \Test\TestCase {
 			->method('inGroup')
 			->with('user1', 'group1')
 			->willReturn(true);
-		$backend2->expects($this->any())
-			->method('implementsActions')
+		$backend2->method('implementsActions')
 			->willReturn(true);
 
 		$backend2->expects($this->once())
@@ -402,8 +395,7 @@ class GroupTest extends \Test\TestCase {
 			->with('group1', '2')
 			->willReturn(3);
 
-		$backend1->expects($this->any())
-			->method('implementsActions')
+		$backend1->method('implementsActions')
 			->willReturn(true);
 
 		$users = $group->count('2');
@@ -425,16 +417,14 @@ class GroupTest extends \Test\TestCase {
 			->method('countUsersInGroup')
 			->with('group1', '2')
 			->willReturn(3);
-		$backend1->expects($this->any())
-			->method('implementsActions')
+		$backend1->method('implementsActions')
 			->willReturn(true);
 
 		$backend2->expects($this->once())
 			->method('countUsersInGroup')
 			->with('group1', '2')
 			->willReturn(4);
-		$backend2->expects($this->any())
-			->method('implementsActions')
+		$backend2->method('implementsActions')
 			->willReturn(true);
 
 		$users = $group->count('2');
@@ -451,8 +441,7 @@ class GroupTest extends \Test\TestCase {
 
 		$backend1->expects($this->never())
 			->method('countUsersInGroup');
-		$backend1->expects($this->any())
-			->method('implementsActions')
+		$backend1->method('implementsActions')
 			->willReturn(false);
 
 		$users = $group->count('2');
@@ -505,8 +494,7 @@ class GroupTest extends \Test\TestCase {
 		$backend->expects($this->once())
 			->method('deleteGroup')
 			->with('group1');
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturn(true);
 
 		$group->delete();

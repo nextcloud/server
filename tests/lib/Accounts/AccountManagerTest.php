@@ -106,15 +106,12 @@ class AccountManagerTest extends TestCase {
 
 	protected function makeUser(string $uid, string $name, ?string $email = null): IUser {
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())
-			->method('getUid')
+		$user->method('getUid')
 			->willReturn($uid);
-		$user->expects($this->any())
-			->method('getDisplayName')
+		$user->method('getDisplayName')
 			->willReturn($name);
 		if ($email !== null) {
-			$user->expects($this->any())
-				->method('getEMailAddress')
+			$user->method('getEMailAddress')
 				->willReturn($email);
 		}
 

@@ -61,8 +61,7 @@ class FolderTest extends NodeTestCase {
 
 	#[\Override]
 	protected function createTestNode(IRootFolder $root, View&MockObject $view, string $path, array $data = [], string $internalPath = '', ?IStorage $storage = null): Folder {
-		$view->expects($this->any())
-			->method('getRoot')
+		$view->method('getRoot')
 			->willReturn('');
 		if ($data || $internalPath || $storage) {
 			return new Folder($root, $view, $path, $this->getFileInfo($data, $internalPath, $storage));
@@ -91,12 +90,10 @@ class FolderTest extends NodeTestCase {
 		$root = $this->getMockBuilder(Root::class)
 			->setConstructorArgs([$manager, $this->view, $this->user, $this->userMountCache, $this->logger, $this->userManager, $this->eventDispatcher, $this->cacheFactory, $this->appConfig])
 			->getMock();
-		$root->expects($this->any())
-			->method('getUser')
+		$root->method('getUser')
 			->willReturn($this->user);
 
-		$this->view->expects($this->any())
-			->method('getDirectoryContent')
+		$this->view->method('getDirectoryContent')
 			->with('/bar/foo')
 			->willReturn([
 				new FileInfo('/bar/foo/asd', null, 'foo/asd', ['fileid' => 2, 'path' => '/bar/foo/asd', 'name' => 'asd', 'size' => 100, 'mtime' => 50, 'mimetype' => 'text/plain'], null),
@@ -124,8 +121,7 @@ class FolderTest extends NodeTestCase {
 		$root = $this->getMockBuilder(Root::class)
 			->setConstructorArgs([$manager, $view, $this->user, $this->userMountCache, $this->logger, $this->userManager, $this->eventDispatcher, $this->cacheFactory, $this->appConfig])
 			->getMock();
-		$root->expects($this->any())
-			->method('getUser')
+		$root->method('getUser')
 			->willReturn($this->user);
 
 		$node = new File($root, $view, '/bar/foo/asd');
@@ -143,8 +139,7 @@ class FolderTest extends NodeTestCase {
 		$root = $this->getMockBuilder(Root::class)
 			->setConstructorArgs([$manager, $view, $this->user, $this->userMountCache, $this->logger, $this->userManager, $this->eventDispatcher, $this->cacheFactory, $this->appConfig])
 			->getMock();
-		$root->expects($this->any())
-			->method('getUser')
+		$root->method('getUser')
 			->willReturn($this->user);
 
 		$child = new Folder($root, $view, '/bar/foo/asd');
@@ -163,8 +158,7 @@ class FolderTest extends NodeTestCase {
 		$root = $this->getMockBuilder(Root::class)
 			->setConstructorArgs([$manager, $view, $this->user, $this->userMountCache, $this->logger, $this->userManager, $this->eventDispatcher, $this->cacheFactory, $this->appConfig])
 			->getMock();
-		$root->expects($this->any())
-			->method('getUser')
+		$root->method('getUser')
 			->willReturn($this->user);
 
 		$root->method('get')
@@ -181,8 +175,7 @@ class FolderTest extends NodeTestCase {
 		$root = $this->getMockBuilder(Root::class)
 			->setConstructorArgs([$manager, $view, $this->user, $this->userMountCache, $this->logger, $this->userManager, $this->eventDispatcher, $this->cacheFactory, $this->appConfig])
 			->getMock();
-		$root->expects($this->any())
-			->method('getUser')
+		$root->method('getUser')
 			->willReturn($this->user);
 
 		$view->method('getFileInfo')
@@ -205,8 +198,7 @@ class FolderTest extends NodeTestCase {
 		$root = $this->getMockBuilder(Root::class)
 			->setConstructorArgs([$manager, $view, $this->user, $this->userMountCache, $this->logger, $this->userManager, $this->eventDispatcher, $this->cacheFactory, $this->appConfig])
 			->getMock();
-		$root->expects($this->any())
-			->method('getUser')
+		$root->method('getUser')
 			->willReturn($this->user);
 
 		$view->method('getFileInfo')
@@ -248,8 +240,7 @@ class FolderTest extends NodeTestCase {
 		$root = $this->getMockBuilder(Root::class)
 			->setConstructorArgs([$manager, $view, $this->user, $this->userMountCache, $this->logger, $this->userManager, $this->eventDispatcher, $this->cacheFactory, $this->appConfig])
 			->getMock();
-		$root->expects($this->any())
-			->method('getUser')
+		$root->method('getUser')
 			->willReturn($this->user);
 
 		$view->method('getFileInfo')
@@ -356,8 +347,7 @@ class FolderTest extends NodeTestCase {
 			->onlyMethods(['getUser', 'getMountsIn', 'getMount'])
 			->setConstructorArgs([$manager, $view, $this->user, $this->userMountCache, $this->logger, $this->userManager, $this->eventDispatcher, $this->cacheFactory, $this->appConfig])
 			->getMock();
-		$root->expects($this->any())
-			->method('getUser')
+		$root->method('getUser')
 			->willReturn($this->user);
 		$storage = $this->createMock(IStorage::class);
 		$storage->method('getId')->willReturn('test::2');
@@ -440,8 +430,7 @@ class FolderTest extends NodeTestCase {
 		$root = $this->getMockBuilder(Root::class)
 			->setConstructorArgs([$manager, $view, $this->user, $this->userMountCache, $this->logger, $this->userManager, $this->eventDispatcher, $this->cacheFactory, $this->appConfig])
 			->getMock();
-		$root->expects($this->any())
-			->method('getUser')
+		$root->method('getUser')
 			->willReturn($this->user);
 		$storage = $this->createMock(IStorage::class);
 		$storage->method('getId')->willReturn('test::1');
@@ -526,8 +515,7 @@ class FolderTest extends NodeTestCase {
 		$storage->method('getOwner')
 			->willReturn('owner');
 
-		$this->userMountCache->expects($this->any())
-			->method('getMountsForFileId')
+		$this->userMountCache->method('getMountsForFileId')
 			->with(1)
 			->willReturn([new CachedMountInfo(
 				$this->user,
@@ -577,8 +565,7 @@ class FolderTest extends NodeTestCase {
 		$storage->method('getOwner')
 			->willReturn('owner');
 
-		$this->userMountCache->expects($this->any())
-			->method('getMountsForFileId')
+		$this->userMountCache->method('getMountsForFileId')
 			->with(1)
 			->willReturn([new CachedMountInfo(
 				$this->user,
@@ -624,8 +611,7 @@ class FolderTest extends NodeTestCase {
 		$storage->method('getOwner')
 			->willReturn('owner');
 
-		$this->userMountCache->expects($this->any())
-			->method('getMountsForFileId')
+		$this->userMountCache->method('getMountsForFileId')
 			->with(1)
 			->willReturn([new CachedMountInfo(
 				$this->user,
@@ -737,8 +723,7 @@ class FolderTest extends NodeTestCase {
 			->setConstructorArgs([$manager, $view, $this->user, $this->userMountCache, $this->logger, $this->userManager, $this->eventDispatcher, $this->cacheFactory, $this->appConfig])
 			->getMock();
 
-		$view->expects($this->any())
-			->method('file_exists')
+		$view->method('file_exists')
 			->willReturnCallback(function ($path) use ($existingFiles, $folderPath) {
 				foreach ($existingFiles as $existing) {
 					if ($folderPath . '/' . $existing === $path) {
@@ -769,8 +754,7 @@ class FolderTest extends NodeTestCase {
 		$storage = new Temporary();
 		$mount = new MountPoint($storage, '');
 
-		$folderInfo->expects($this->any())
-			->method('getMountPoint')
+		$folderInfo->method('getMountPoint')
 			->willReturn($mount);
 		$root->method('getMount')
 			->willReturn($mount);
@@ -837,8 +821,7 @@ class FolderTest extends NodeTestCase {
 		$storage = new Temporary();
 		$mount = new MountPoint($storage, '');
 
-		$folderInfo->expects($this->any())
-			->method('getMountPoint')
+		$folderInfo->method('getMountPoint')
 			->willReturn($mount);
 
 		$root->method('getMount')
@@ -907,8 +890,7 @@ class FolderTest extends NodeTestCase {
 		]);
 		$mount = new MountPoint($jail, '/bar/foo');
 
-		$folderInfo->expects($this->any())
-			->method('getMountPoint')
+		$folderInfo->method('getMountPoint')
 			->willReturn($mount);
 		$root->method('getMount')
 			->willReturn($mount);
@@ -982,8 +964,7 @@ class FolderTest extends NodeTestCase {
 		$root = $this->getMockBuilder(Root::class)
 			->setConstructorArgs([$manager, $view, $this->user, $this->userMountCache, $this->logger, $this->userManager, $this->eventDispatcher, $this->cacheFactory, $this->appConfig])
 			->getMock();
-		$root->expects($this->any())
-			->method('getUser')
+		$root->method('getUser')
 			->willReturn($this->user);
 		$storage = $this->createMock(IStorage::class);
 		$storage->method('getId')->willReturn('test::1');
@@ -1085,8 +1066,7 @@ class FolderTest extends NodeTestCase {
 		$root = $this->getMockBuilder(Root::class)
 			->setConstructorArgs([$manager, $view, $this->user, $this->userMountCache, $this->logger, $this->userManager, $this->eventDispatcher, $this->cacheFactory, $this->appConfig])
 			->getMock();
-		$root->expects($this->any())
-			->method('getUser')
+		$root->method('getUser')
 			->willReturn($this->user);
 
 		$view->method('getFileInfo')
@@ -1110,8 +1090,7 @@ class FolderTest extends NodeTestCase {
 			case 0:
 				$child = new Folder($root, $view, '/bar/foo/' . $folderName, null, $node);
 
-				$root->expects($this->any())
-					->method('get')
+				$root->method('get')
 					->willReturnCallback(function (string $path) use ($root, $view, $folderName) {
 						if ($path === '/bar/foo/') {
 							return new Folder($root, $view, '/bar/foo/');
@@ -1125,16 +1104,14 @@ class FolderTest extends NodeTestCase {
 			case 1:
 				$child = new Folder($root, $view, '/bar/foo/' . $folderName, null, $node);
 
-				$root->expects($this->any())
-					->method('get')
+				$root->method('get')
 					->with('/bar/foo/' . $folderName)
 					->willReturn($child);
 				$node->newFolder($folderName);
 				break;
 			case 2:
 				$child = new Folder($root, $view, '/bar/foo/' . $folderName . ' (1)', null, $node);
-				$root->expects($this->any())
-					->method('get')
+				$root->method('get')
 					->willReturnCallback(function (string $path) use ($root, $view, $folderName) {
 						if ($path === '/bar/foo/') {
 							return new Folder($root, $view, '/bar/foo/');

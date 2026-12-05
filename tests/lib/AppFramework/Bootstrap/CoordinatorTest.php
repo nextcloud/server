@@ -29,7 +29,7 @@ class CoordinatorTest extends TestCase {
 		parent::setUp();
 
 		$this->coordinator = $this->createInstanceWithMocks(Coordinator::class);
-		$this->getAutoMock(AppManager::class)->expects($this->any())
+		$this->getAutoMock(AppManager::class)
 			->method('getAppNamespace')
 			->with('settings')
 			->willReturn('OCA\\Settings');

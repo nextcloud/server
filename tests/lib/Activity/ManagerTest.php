@@ -132,14 +132,12 @@ class ManagerTest extends TestCase {
 
 	protected function mockRSSToken($requestToken, $userToken, $users) {
 		if ($requestToken !== null) {
-			$this->request->expects($this->any())
-				->method('getParam')
+			$this->request->method('getParam')
 				->with('token', '')
 				->willReturn($requestToken);
 		}
 
-		$this->config->expects($this->any())
-			->method('getUsersForUserValue')
+		$this->config->method('getUsersForUserValue')
 			->with('activity', 'rsstoken', $userToken)
 			->willReturn($users);
 	}
@@ -148,15 +146,12 @@ class ManagerTest extends TestCase {
 		$mockUser = $this->getMockBuilder(IUser::class)
 			->disableOriginalConstructor()
 			->getMock();
-		$mockUser->expects($this->any())
-			->method('getUID')
+		$mockUser->method('getUID')
 			->willReturn($user);
 
-		$this->session->expects($this->any())
-			->method('isLoggedIn')
+		$this->session->method('isLoggedIn')
 			->willReturn(true);
-		$this->session->expects($this->any())
-			->method('getUser')
+		$this->session->method('getUser')
 			->willReturn($mockUser);
 	}
 

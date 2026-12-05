@@ -98,8 +98,7 @@ class CloudIdManagerTest extends TestCase {
 	public function testResolveCloudId(string $cloudId, string $user, string $noProtocolRemote, string $cleanId): void {
 		$displayName = 'Ample Ex';
 
-		$this->contactsManager->expects($this->any())
-			->method('search')
+		$this->contactsManager->method('search')
 			->with($cleanId, ['CLOUD'])
 			->willReturn([
 				[
@@ -149,8 +148,7 @@ class CloudIdManagerTest extends TestCase {
 	#[\PHPUnit\Framework\Attributes\DataProvider('getCloudIdProvider')]
 	public function testGetCloudId(string $user, ?string $remote, string $id, ?string $searchCloudId = null, ?string $localHost = 'https://example.com', ?string $expectedRemoteId = null): void {
 		if ($remote !== null) {
-			$this->contactsManager->expects($this->any())
-				->method('search')
+			$this->contactsManager->method('search')
 				->with($searchCloudId ?? $id, ['CLOUD'])
 				->willReturn([
 					[

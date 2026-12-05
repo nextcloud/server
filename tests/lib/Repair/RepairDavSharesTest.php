@@ -35,7 +35,7 @@ class RepairDavSharesTest extends TestCase {
 	}
 
 	public function testRun(): void {
-		$this->getAutoMock(IConfig::class)->expects($this->any())
+		$this->getAutoMock(IConfig::class)
 			->method('getSystemValueString')
 			->with('version', '0.0.0')
 			->willReturn('20.0.2');
@@ -95,8 +95,7 @@ class RepairDavSharesTest extends TestCase {
 		];
 
 		$shareResults = $this->createMock(IResult::class);
-		$shareResults->expects($this->any())
-			->method('fetchAssociative')
+		$shareResults->method('fetchAssociative')
 			->willReturnCallback(function () use (&$shareResultData) {
 				return array_pop($shareResultData) ?? false;
 			});
@@ -104,8 +103,7 @@ class RepairDavSharesTest extends TestCase {
 		$expressionBuilder = $this->createMock(IExpressionBuilder::class);
 
 		$selectMock = $this->createMock(IQueryBuilder::class);
-		$selectMock->expects($this->any())
-			->method('expr')
+		$selectMock->method('expr')
 			->willReturn($expressionBuilder);
 		$selectMock->expects($this->once())
 			->method('select')
@@ -122,14 +120,12 @@ class RepairDavSharesTest extends TestCase {
 
 		$updateCalls = [];
 		$updateMock = $this->createMock(IQueryBuilder::class);
-		$updateMock->expects($this->any())
-			->method('expr')
+		$updateMock->method('expr')
 			->willReturn($expressionBuilder);
 		$updateMock->expects($this->once())
 			->method('update')
 			->willReturnSelf();
-		$updateMock->expects($this->any())
-			->method('set')
+		$updateMock->method('set')
 			->willReturnSelf();
 		$updateMock->expects($this->once())
 			->method('where')
@@ -147,7 +143,7 @@ class RepairDavSharesTest extends TestCase {
 			->method('getQueryBuilder')
 			->willReturnOnConsecutiveCalls($selectMock, $updateMock);
 
-		$this->getAutoMock(IGroupManager::class)->expects($this->any())
+		$this->getAutoMock(IGroupManager::class)
 			->method('groupExists')
 			->willReturnCallback(function (string $gid) use ($existingGroups) {
 				return in_array($gid, $existingGroups, true);

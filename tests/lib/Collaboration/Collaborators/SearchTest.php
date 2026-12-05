@@ -44,8 +44,7 @@ class SearchTest extends TestCase {
 		$searchResult = new SearchResult();
 
 		$userPlugin = $this->createMock(ISearchPlugin::class);
-		$userPlugin->expects($this->any())
-			->method('search')
+		$userPlugin->method('search')
 			->willReturnCallback(function (string $search, int $limit, int $offset, ISearchResult $searchResult) use ($mockedUserResult, $expectedMoreResults) {
 				$type = new SearchResultType('users');
 				$searchResult->addResultSet($type, $mockedUserResult);
@@ -53,8 +52,7 @@ class SearchTest extends TestCase {
 			});
 
 		$groupPlugin = $this->createMock(ISearchPlugin::class);
-		$groupPlugin->expects($this->any())
-			->method('search')
+		$groupPlugin->method('search')
 			->willReturnCallback(function (string $search, int $limit, int $offset, ISearchResult $searchResult) use ($mockedGroupsResult, $expectedMoreResults) {
 				$type = new SearchResultType('groups');
 				$searchResult->addResultSet($type, $mockedGroupsResult);
@@ -62,8 +60,7 @@ class SearchTest extends TestCase {
 			});
 
 		$remotePlugin = $this->createMock(ISearchPlugin::class);
-		$remotePlugin->expects($this->any())
-			->method('search')
+		$remotePlugin->method('search')
 			->willReturnCallback(function (string $search, int $limit, int $offset, ISearchResult $searchResult) use ($mockedRemotesResult, $expectedMoreResults) {
 				if ($mockedRemotesResult !== null) {
 					$type = new SearchResultType('remotes');
@@ -76,15 +73,14 @@ class SearchTest extends TestCase {
 			});
 
 		$mailPlugin = $this->createMock(ISearchPlugin::class);
-		$mailPlugin->expects($this->any())
-			->method('search')
+		$mailPlugin->method('search')
 			->willReturnCallback(function (string $search, int $limit, int $offset, ISearchResult $searchResult) use ($mockedMailResult, $expectedMoreResults) {
 				$type = new SearchResultType('emails');
 				$searchResult->addResultSet($type, $mockedMailResult);
 				return $expectedMoreResults;
 			});
 
-		$this->getAutoMock(IContainer::class)->expects($this->any())
+		$this->getAutoMock(IContainer::class)
 			->method('get')
 			->willReturnCallback(function ($class) use ($userPlugin, $groupPlugin, $remotePlugin, $mailPlugin) {
 				if ($class === 'user') {

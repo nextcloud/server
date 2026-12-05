@@ -47,12 +47,10 @@ class AvatarManagerTest extends \Test\TestCase {
 	public function testGetAvatarForSelf(): void {
 		$user = $this->createMock(User::class);
 		$user
-			->expects($this->any())
 			->method('getUID')
 			->willReturn('valid-user');
 
 		$user
-			->expects($this->any())
 			->method('isEnabled')
 			->willReturn(true);
 
@@ -83,7 +81,7 @@ class AvatarManagerTest extends \Test\TestCase {
 			->method('getScope')
 			->willReturn(IAccountManager::SCOPE_PRIVATE);
 
-		$this->getAutoMock(KnownUserService::class)->expects($this->any())
+		$this->getAutoMock(KnownUserService::class)
 			->method('isKnownToUser')
 			->with('valid-user', 'valid-user')
 			->willReturn(true);
@@ -111,7 +109,6 @@ class AvatarManagerTest extends \Test\TestCase {
 			->willReturn('valid-user');
 
 		$user
-			->expects($this->any())
 			->method('isEnabled')
 			->willReturn(true);
 
@@ -184,7 +181,6 @@ class AvatarManagerTest extends \Test\TestCase {
 			->willReturn('valid-user');
 
 		$user
-			->expects($this->any())
 			->method('isEnabled')
 			->willReturn(true);
 
@@ -218,7 +214,7 @@ class AvatarManagerTest extends \Test\TestCase {
 			->willReturn($folder);
 
 		if (!$isPublicCall) {
-			$this->getAutoMock(KnownUserService::class)->expects($this->any())
+			$this->getAutoMock(KnownUserService::class)
 				->method('isKnownToUser')
 				->with('requesting-user', 'valid-user')
 				->willReturn($isKnownUser);

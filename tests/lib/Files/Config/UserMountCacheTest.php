@@ -52,11 +52,9 @@ class UserMountCacheTest extends TestCase {
 			->disableOriginalConstructor()
 			->getMock();
 		$config
-			->expects($this->any())
 			->method('getUserValue')
 			->willReturnArgument(3);
 		$config
-			->expects($this->any())
 			->method('getAppValue')
 			->willReturnArgument(2);
 
@@ -97,23 +95,19 @@ class UserMountCacheTest extends TestCase {
 		$rootId = $this->createCacheEntry($rootInternalPath, $storageId);
 
 		$storageCache = $this->createMock(\OC\Files\Cache\Storage::class);
-		$storageCache->expects($this->any())
-			->method('getNumericId')
+		$storageCache->method('getNumericId')
 			->willReturn($storageId);
 
 		$cache = $this->createMock(Cache::class);
-		$cache->expects($this->any())
-			->method('getId')
+		$cache->method('getId')
 			->willReturn($rootId);
 		$cache->method('getNumericStorageId')
 			->willReturn($storageId);
 
 		$storage = $this->createMock(Storage::class);
-		$storage->expects($this->any())
-			->method('getStorageCache')
+		$storage->method('getStorageCache')
 			->willReturn($storageCache);
-		$storage->expects($this->any())
-			->method('getCache')
+		$storage->method('getCache')
 			->willReturn($cache);
 
 		return [$storage, $rootId];
@@ -488,8 +482,7 @@ class UserMountCacheTest extends TestCase {
 			->onlyMethods(['getStorageRootId'])
 			->getMock();
 
-		$mount1->expects($this->any())
-			->method('getStorageRootId')
+		$mount1->method('getStorageRootId')
 			->willReturn($folderId);
 
 		$this->cache->registerMounts($user1, [$mount1]);
@@ -521,8 +514,7 @@ class UserMountCacheTest extends TestCase {
 			->onlyMethods(['getStorageRootId'])
 			->getMock();
 
-		$mount1->expects($this->any())
-			->method('getStorageRootId')
+		$mount1->method('getStorageRootId')
 			->willReturn($folderId);
 
 		$this->cache->registerMounts($user1, [$mount1]);
@@ -569,12 +561,10 @@ class UserMountCacheTest extends TestCase {
 			->onlyMethods(['getStorageRootId', 'getNumericStorageId'])
 			->getMock();
 
-		$mount1->expects($this->any())
-			->method('getStorageRootId')
+		$mount1->method('getStorageRootId')
 			->willReturn($rootId);
 
-		$mount1->expects($this->any())
-			->method('getNumericStorageId')
+		$mount1->method('getNumericStorageId')
 			->willReturn(2);
 
 		$this->cache->registerMounts($user1, [$mount1]);

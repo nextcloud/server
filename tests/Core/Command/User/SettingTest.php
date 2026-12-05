@@ -201,14 +201,11 @@ class SettingTest extends TestCase {
 	 */
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataCheckInput')]
 	public function testCheckInput($arguments, $options, $parameterOptions, $user, $expectedException): void {
-		$this->consoleInput->expects($this->any())
-			->method('getArgument')
+		$this->consoleInput->method('getArgument')
 			->willReturnMap($arguments);
-		$this->consoleInput->expects($this->any())
-			->method('getOption')
+		$this->consoleInput->method('getOption')
 			->willReturnMap($options);
-		$this->consoleInput->expects($this->any())
-			->method('hasParameterOption')
+		$this->consoleInput->method('hasParameterOption')
 			->willReturnCallback(function (string|array $config, bool $default = false) use ($parameterOptions): bool {
 				foreach ($parameterOptions as $parameterOption) {
 					if ($config === $parameterOption[0]
@@ -275,8 +272,7 @@ class SettingTest extends TestCase {
 			'getUserSettings',
 		]);
 
-		$this->consoleInput->expects($this->any())
-			->method('getArgument')
+		$this->consoleInput->method('getArgument')
 			->willReturnMap([
 				['uid', 'username'],
 				['app', 'appname'],
@@ -519,8 +515,7 @@ class SettingTest extends TestCase {
 			'getUserSettings',
 		]);
 
-		$this->consoleInput->expects($this->any())
-			->method('getArgument')
+		$this->consoleInput->method('getArgument')
 			->willReturnMap([
 				['uid', 'username'],
 				['app', 'appname'],
@@ -570,8 +565,7 @@ class SettingTest extends TestCase {
 			'getUserSettings',
 		]);
 
-		$this->consoleInput->expects($this->any())
-			->method('getArgument')
+		$this->consoleInput->method('getArgument')
 			->willReturnMap([
 				['uid', 'username'],
 				['app', 'appname'],

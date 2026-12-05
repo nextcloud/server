@@ -850,8 +850,7 @@ class CacheTest extends \Test\TestCase {
 			->setConstructorArgs([$this->storage])
 			->getMock();
 
-		$cacheMock->expects($this->any())
-			->method('normalize')
+		$cacheMock->method('normalize')
 			->willReturnArgument(0);
 
 		$data = ['size' => 100, 'mtime' => 50, 'mimetype' => ICacheEntry::DIRECTORY_MIMETYPE];

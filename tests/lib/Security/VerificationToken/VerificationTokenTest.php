@@ -82,7 +82,7 @@ class VerificationTokenTest extends TestCase {
 			->method('getUserValue')
 			->with('alice', 'core', 'fingerprintToken', null)
 			->willReturn('encryptedToken');
-		$this->getAutoMock(IConfig::class)->expects($this->any())
+		$this->getAutoMock(IConfig::class)
 			->method('getSystemValueString')
 			->with('secret')
 			->willReturn('357111317');
@@ -109,7 +109,7 @@ class VerificationTokenTest extends TestCase {
 			->method('getUserValue')
 			->with('alice', 'core', 'fingerprintToken', null)
 			->willReturn('encryptedToken');
-		$this->getAutoMock(IConfig::class)->expects($this->any())
+		$this->getAutoMock(IConfig::class)
 			->method('getSystemValueString')
 			->with('secret')
 			->willReturn('357111317');
@@ -136,7 +136,7 @@ class VerificationTokenTest extends TestCase {
 			->method('getUserValue')
 			->with('alice', 'core', 'fingerprintToken', null)
 			->willReturn('encryptedToken');
-		$this->getAutoMock(IConfig::class)->expects($this->any())
+		$this->getAutoMock(IConfig::class)
 			->method('getSystemValueString')
 			->with('secret')
 			->willReturn('357111317');
@@ -145,7 +145,7 @@ class VerificationTokenTest extends TestCase {
 			->with('encryptedToken', 'foobar' . '357111317')
 			->willReturn('604800:barfoo');
 
-		$this->getAutoMock(ITimeFactory::class)->expects($this->any())
+		$this->getAutoMock(ITimeFactory::class)
 			->method('getTime')
 			->willReturn(604800 * 3);
 
@@ -168,7 +168,7 @@ class VerificationTokenTest extends TestCase {
 			->method('getUserValue')
 			->with('alice', 'core', 'fingerprintToken', null)
 			->willReturn('encryptedToken');
-		$this->getAutoMock(IConfig::class)->expects($this->any())
+		$this->getAutoMock(IConfig::class)
 			->method('getSystemValueString')
 			->with('secret')
 			->willReturn('357111317');
@@ -177,7 +177,7 @@ class VerificationTokenTest extends TestCase {
 			->with('encryptedToken', 'foobar' . '357111317')
 			->willReturn('604800:barfoo');
 
-		$this->getAutoMock(ITimeFactory::class)->expects($this->any())
+		$this->getAutoMock(ITimeFactory::class)
 			->method('getTime')
 			->willReturn(604801);
 
@@ -203,7 +203,7 @@ class VerificationTokenTest extends TestCase {
 			->method('getUserValue')
 			->with('alice', 'core', 'fingerprintToken', null)
 			->willReturn('encryptedToken');
-		$this->getAutoMock(IConfig::class)->expects($this->any())
+		$this->getAutoMock(IConfig::class)
 			->method('getSystemValueString')
 			->with('secret')
 			->willReturn('357111317');
@@ -212,7 +212,7 @@ class VerificationTokenTest extends TestCase {
 			->with('encryptedToken', 'foobar' . '357111317')
 			->willReturn('604800:barfoo');
 
-		$this->getAutoMock(ITimeFactory::class)->expects($this->any())
+		$this->getAutoMock(ITimeFactory::class)
 			->method('getTime')
 			->willReturn(604801);
 
@@ -232,7 +232,7 @@ class VerificationTokenTest extends TestCase {
 			->method('getUserValue')
 			->with('alice', 'core', 'fingerprintToken', null)
 			->willReturn('encryptedToken');
-		$this->getAutoMock(IConfig::class)->expects($this->any())
+		$this->getAutoMock(IConfig::class)
 			->method('getSystemValueString')
 			->with('secret')
 			->willReturn('357111317');
@@ -241,7 +241,7 @@ class VerificationTokenTest extends TestCase {
 			->with('encryptedToken', 'foobar' . '357111317')
 			->willReturn('604802:mY70K3n');
 
-		$this->getAutoMock(ITimeFactory::class)->expects($this->any())
+		$this->getAutoMock(ITimeFactory::class)
 			->method('getTime')
 			->willReturn(604801);
 
@@ -263,7 +263,7 @@ class VerificationTokenTest extends TestCase {
 			->method('getUserValue')
 			->with('alice', 'core', 'fingerprintToken', null)
 			->willReturn('encryptedToken');
-		$this->getAutoMock(IConfig::class)->expects($this->any())
+		$this->getAutoMock(IConfig::class)
 			->method('getSystemValueString')
 			->with('secret')
 			->willReturn('357111317');
@@ -272,7 +272,7 @@ class VerificationTokenTest extends TestCase {
 			->with('encryptedToken', 'foobar' . '357111317')
 			->willReturn('604802:barfoo');
 
-		$this->getAutoMock(ITimeFactory::class)->expects($this->any())
+		$this->getAutoMock(ITimeFactory::class)
 			->method('getTime')
 			->willReturn(604801);
 
@@ -281,8 +281,7 @@ class VerificationTokenTest extends TestCase {
 
 	public function testCreate(): void {
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())
-			->method('getUID')
+		$user->method('getUID')
 			->willReturn('alice');
 
 		$this->getAutoMock(ISecureRandom::class)->expects($this->atLeastOnce())

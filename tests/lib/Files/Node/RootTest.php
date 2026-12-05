@@ -71,8 +71,7 @@ class RootTest extends \Test\TestCase {
 	 */
 	protected function getRootViewMock() {
 		$view = $this->createMock(View::class);
-		$view->expects($this->any())
-			->method('getRoot')
+		$view->method('getRoot')
 			->willReturn('');
 		return $view;
 	}

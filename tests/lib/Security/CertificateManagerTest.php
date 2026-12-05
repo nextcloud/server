@@ -50,10 +50,9 @@ class CertificateManagerTest extends \Test\TestCase {
 		Server::get(ISetupManager::class)->setupForUser(Server::get(IUserManager::class)->get($this->username));
 
 		$config = $this->createMock(IConfig::class);
-		$config->expects($this->any())->method('getSystemValueBool')
+		$config->method('getSystemValueBool')
 			->with('installed', false)->willReturn(true);
 		$config
-			->expects($this->any())
 			->method('getSystemValueString')
 			->with('default_certificates_bundle_path', \OC::$SERVERROOT . '/resources/config/ca-bundle.crt')
 			->willReturn(\OC::$SERVERROOT . '/resources/config/ca-bundle.crt');
@@ -162,17 +161,17 @@ class CertificateManagerTest extends \Test\TestCase {
 			->onlyMethods(['getFilemtimeOfCaBundle', 'getCertificateBundle'])
 			->getMock();
 
-		$certificateManager->expects($this->any())->method('getFilemtimeOfCaBundle')
+		$certificateManager->method('getFilemtimeOfCaBundle')
 			->willReturn($CaBundleMtime);
 
 		$certificateManager->expects($this->once())->method('getCertificateBundle')
 			->willReturn('targetBundlePath');
 
-		$view->expects($this->any())->method('file_exists')
+		$view->method('file_exists')
 			->with('targetBundlePath')
 			->willReturn($targetBundleExists);
 
-		$view->expects($this->any())->method('filemtime')
+		$view->method('filemtime')
 			->willReturnCallback(function ($path) use ($targetBundleMtime) {
 				if ($path === 'targetBundlePath') {
 					return $targetBundleMtime;

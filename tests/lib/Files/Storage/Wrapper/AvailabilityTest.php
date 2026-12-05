@@ -28,8 +28,7 @@ class AvailabilityTest extends \Test\TestCase {
 		$this->storageCache = $this->createMock(StorageCache::class);
 
 		$this->storage = $this->createMock(Temporary::class);
-		$this->storage->expects($this->any())
-			->method('getStorageCache')
+		$this->storage->method('getStorageCache')
 			->willReturn($this->storageCache);
 
 		$this->wrapper = new Availability(['storage' => $this->storage]);

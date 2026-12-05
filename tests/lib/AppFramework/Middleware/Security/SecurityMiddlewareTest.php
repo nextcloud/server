@@ -83,8 +83,7 @@ class SecurityMiddlewareTest extends \Test\TestCase {
 
 	private function getMiddleware(bool $isLoggedIn, bool $isAdminUser, bool $isSubAdmin, bool $isAppEnabledForUser = true): SecurityMiddleware {
 		$this->appManager = $this->createMock(IAppManager::class);
-		$this->appManager->expects($this->any())
-			->method('isEnabledForUser')
+		$this->appManager->method('isEnabledForUser')
 			->willReturn($isAppEnabledForUser);
 		$remoteIpAddress = $this->createMock(IRemoteAddress::class);
 		$remoteIpAddress->method('allowsAdminActions')->willReturn(true);
