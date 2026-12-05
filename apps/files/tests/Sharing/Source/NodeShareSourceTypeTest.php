@@ -16,6 +16,7 @@ use OC\Sharing\SharingManager;
 use OCA\Files\Sharing\Source\NodeShareSourceType;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Cache\IFileAccess;
+use OCP\Files\Events\Node\NodeDeletedEvent;
 use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
 use OCP\Files\Node;
@@ -131,5 +132,26 @@ final class NodeShareSourceTypeTest extends TestCase {
 		$this->manager->deleteShare($accessContext, $share);
 		$this->dbConnection->commit();
 		$registry->clear();
+	}
+
+	public function testHandleBeginTransactionFails(): void {
+		$exception = new \RuntimeException('The transaction could not be started');
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('beginTransaction')
+			->willThrowException($exception);
+		$connection->expects($this->never())
+			->method('rollBack');
+
+		$sourceType = new NodeShareSourceType(
+			Server::get(IEventDispatcher::class),
+			$connection,
+			Server::get(IRootFolder::class),
+			Server::get(IURLGenerator::class),
+			$this->manager,
+			Server::get(IFileAccess::class),
+		);
+
+		$this->expectExceptionObject($exception);
+		$sourceType->handle(new NodeDeletedEvent($this->node));
 	}
 }

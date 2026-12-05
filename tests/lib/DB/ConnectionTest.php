@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Test\DB;
 
 use Doctrine\DBAL\Configuration;
+use Doctrine\DBAL\ConnectionException;
 use Doctrine\DBAL\Driver;
 use Doctrine\DBAL\Driver\Connection as DriverConnection;
 use Doctrine\DBAL\Platforms\MySQLPlatform;
@@ -18,6 +19,8 @@ use OC\DB\Connection;
 use OC\DB\ConnectionAdapter;
 use OCP\IDBConnection;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
 #[\PHPUnit\Framework\Attributes\Group('DB')]
@@ -137,6 +140,213 @@ class ConnectionTest extends TestCase {
 		}
 
 		return $connection->getInner();
+	}
+
+	public function testRollBackAfterFailedCommit(): void {
+		$driverConnection = $this->createMock(DriverConnection::class);
+		$driverConnection->method('commit')
+			->willThrowException(new \LogicException('The commit failed'));
+		$driverConnection->expects(self::never())
+			->method('rollBack');
+		$connection = $this->createConnection($driverConnection);
+		$connection->beginTransaction();
+
+		try {
+			$connection->commit();
+			self::fail('The commit should fail');
+		} catch (\LogicException) {
+		}
+
+		self::assertFalse($connection->inTransaction());
+		$connection->rollBack();
+	}
+
+	public function testRollBackAfterRefusedCommit(): void {
+		$driverConnection = $this->createMock(DriverConnection::class);
+		$driverConnection->expects(self::once())
+			->method('rollBack');
+		$connection = $this->createConnection($driverConnection);
+		$connection->beginTransaction();
+		$connection->setRollbackOnly();
+
+		try {
+			$connection->commit();
+			self::fail('The commit should be refused');
+		} catch (ConnectionException) {
+		}
+
+		self::assertFalse($connection->inTransaction());
+		$connection->rollBack();
+	}
+
+	public function testRefusedNestedCommit(): void {
+		$statements = [];
+		$driverConnection = $this->createMock(DriverConnection::class);
+		$driverConnection->expects(self::once())
+			->method('rollBack');
+		$driverConnection->method('exec')
+			->willReturnCallback(static function (string $sql) use (&$statements): int {
+				$statements[] = $sql;
+				return 0;
+			});
+		$connection = $this->createConnection($driverConnection);
+		$connection->beginTransaction();
+		$connection->beginTransaction();
+		$connection->setRollbackOnly();
+
+		try {
+			$connection->commit();
+			self::fail('The commit should be refused');
+		} catch (ConnectionException) {
+		}
+
+		self::assertSame(['SAVEPOINT DOCTRINE_2', 'ROLLBACK TO SAVEPOINT DOCTRINE_2'], $statements);
+		self::assertSame(1, $connection->getTransactionNestingLevel());
+		self::assertTrue($connection->isRollbackOnly());
+		$connection->rollBack();
+		self::assertFalse($connection->inTransaction());
+	}
+
+	public function testCommitAfterFailedNestedCommit(): void {
+		$driverConnection = $this->createMock(DriverConnection::class);
+		$driverConnection->method('exec')
+			->willReturnCallback(static fn (string $sql): int => $sql === 'RELEASE SAVEPOINT DOCTRINE_2' ? throw new \LogicException('The nested commit failed') : 0);
+		$driverConnection->expects(self::never())
+			->method('commit');
+		$connection = $this->createConnection($driverConnection);
+		$connection->beginTransaction();
+		$connection->beginTransaction();
+		try {
+			$connection->commit();
+			self::fail('The nested commit should fail');
+		} catch (\LogicException) {
+		}
+
+		$this->expectExceptionObject(ConnectionException::commitFailedRollbackOnly());
+		$connection->commit();
+	}
+
+	public function testRefusedCommitIfTheRollbackFails(): void {
+		$rollBackException = new \LogicException('The rollback failed');
+		$driverConnection = $this->createMock(DriverConnection::class);
+		$driverConnection->expects(self::once())
+			->method('rollBack')
+			->willThrowException($rollBackException);
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects(self::once())
+			->method('warning')
+			->with('Could not roll back the transaction.', ['exception' => $rollBackException]);
+		$this->overwriteService(LoggerInterface::class, $logger);
+		$connection = $this->createConnection($driverConnection);
+		$connection->beginTransaction();
+		$connection->setRollbackOnly();
+
+		$this->expectExceptionObject(ConnectionException::commitFailedRollbackOnly());
+		$connection->commit();
+	}
+
+	public function testRollBackAfterLostConnection(): void {
+		$driverConnection = $this->createMock(DriverConnection::class);
+		$driverConnection->expects(self::never())
+			->method('rollBack');
+		$connection = $this->createConnection($driverConnection);
+		$connection->beginTransaction();
+		$connection->beginTransaction();
+
+		$connection->close();
+
+		self::assertFalse($connection->inTransaction());
+		$connection->rollBack();
+		$connection->rollBack();
+	}
+
+	public function testRollBackOfNewTransactionAfterFailedCommit(): void {
+		$driverConnection = $this->createMock(DriverConnection::class);
+		$driverConnection->method('commit')
+			->willThrowException(new \LogicException('The commit failed'));
+		$driverConnection->expects(self::once())
+			->method('rollBack');
+		$connection = $this->createConnection($driverConnection);
+		$connection->beginTransaction();
+		try {
+			$connection->commit();
+			self::fail('The commit should fail');
+		} catch (\LogicException) {
+		}
+
+		$connection->beginTransaction();
+		$connection->rollBack();
+	}
+
+	public function testRollBackAfterFailedBegin(): void {
+		$driverConnection = $this->createMock(DriverConnection::class);
+		$driverConnection->method('beginTransaction')
+			->willReturnOnConsecutiveCalls(true, self::throwException(new \LogicException('The begin failed')));
+		$driverConnection->method('commit')
+			->willThrowException(new \LogicException('The commit failed'));
+		$driverConnection->expects(self::never())
+			->method('rollBack');
+		$connection = $this->createConnection($driverConnection);
+		$connection->beginTransaction();
+		foreach ([$connection->commit(...), $connection->beginTransaction(...)] as $failingCall) {
+			try {
+				$failingCall();
+				self::fail('The call should fail');
+			} catch (\LogicException) {
+			}
+		}
+
+		self::assertFalse($connection->inTransaction());
+		$connection->rollBack();
+	}
+
+	public static function dataRollBackWithoutTransaction(): array {
+		return [
+			'after a commit' => ['before' => static function (Connection $connection): void {
+				$connection->beginTransaction();
+				$connection->commit();
+			}],
+			'after a commit without transaction' => ['before' => static function (Connection $connection): void {
+				try {
+					$connection->commit();
+				} catch (ConnectionException) {
+				}
+			}],
+			'after closing the connection' => ['before' => static function (Connection $connection): void {
+				$connection->close();
+			}],
+		];
+	}
+
+	/** @param \Closure(Connection): void $before */
+	#[DataProvider('dataRollBackWithoutTransaction')]
+	public function testRollBackWithoutTransaction(\Closure $before): void {
+		$connection = $this->createConnection($this->createMock(DriverConnection::class));
+		$before($connection);
+
+		$this->expectException(ConnectionException::class);
+		$connection->rollBack();
+	}
+
+	private function createConnection(DriverConnection $driverConnection): Connection {
+		$connection = $this->getMockBuilder(Connection::class)
+			->onlyMethods(['connectTo'])
+			->setConstructorArgs([
+				[
+					'adapter' => Adapter::class,
+					'platform' => new MySQLPlatform(),
+					'tablePrefix' => 'nctest',
+					'primary' => [],
+					'replica' => [[]],
+				],
+				$this->createMock(Driver::class),
+				new Configuration(),
+			])
+			->getMock();
+		$connection->method('connectTo')
+			->willReturn($driverConnection);
+
+		return $connection;
 	}
 
 	/**

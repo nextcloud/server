@@ -8,6 +8,7 @@
 
 namespace Test\User;
 
+use OC\Accounts\AccountManager;
 use OC\AllConfig;
 use OC\Avatar\AvatarManager;
 use OC\Files\Mount\ObjectHomeMountProvider;
@@ -21,6 +22,8 @@ use OCP\Files\FileInfo;
 use OCP\Files\IRootFolder;
 use OCP\Files\Storage\IStorageFactory;
 use OCP\IConfig;
+use OCP\IDBConnection;
+use OCP\IGroupManager;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -923,5 +926,33 @@ class UserTest extends TestCase {
 
 		$user = new User('foo', $backend, $this->dispatcher, null, $userConfig);
 		$this->assertSame('foo@bar.com', $user->getEMailAddress());
+	}
+
+	public function testDeleteBeginTransactionFails(): void {
+		$backend = $this->createMock(Dummy::class);
+		$backend->method('getBackendName')->willReturn('foo');
+		$backend->method('deleteUser')
+			->willReturn(true);
+		$exception = new \RuntimeException('The transaction could not be started');
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('beginTransaction')
+			->willThrowException($exception);
+		$connection->expects($this->never())
+			->method('rollBack');
+		$user = new User('foo', $backend, $this->dispatcher, $this->createMock(IConfig::class), $this->createMock(IUserConfig::class));
+		foreach ([
+			IGroupManager::class,
+			ICommentsManager::class,
+			AvatarManager::class,
+			ICredentialsManager::class,
+			INotificationManager::class,
+			AccountManager::class,
+		] as $service) {
+			$this->overwriteService($service, $this->createMock($service));
+		}
+		$this->overwriteService(IDBConnection::class, $connection);
+
+		$this->expectExceptionObject($exception);
+		$user->delete();
 	}
 }

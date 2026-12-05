@@ -64,4 +64,17 @@ class StorageTest extends TestCase {
 			->where($qb->expr()->eq($column, $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
 		return (int)$qb->executeQuery()->fetchOne();
 	}
+
+	public function testCleanByMountIdBeginTransactionFails(): void {
+		$exception = new \RuntimeException('The transaction could not be started');
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('beginTransaction')
+			->willThrowException($exception);
+		$connection->expects($this->never())
+			->method('rollBack');
+		$this->overwriteService(IDBConnection::class, $connection);
+
+		$this->expectExceptionObject($exception);
+		Storage::cleanByMountId(1);
+	}
 }

@@ -24,7 +24,7 @@ trait TTransactional {
 	 * Run an atomic database operation
 	 *
 	 * - Commit if no exceptions are thrown, return the callable result
-	 * - Revert otherwise and rethrows the exception
+	 * - Revert otherwise and rethrows the exception, also if reverting fails
 	 *
 	 * @template T
 	 * @param callable $fn
@@ -34,7 +34,7 @@ trait TTransactional {
 	 * @return mixed the result of the passed callable
 	 * @psalm-return T
 	 *
-	 * @throws Exception for possible errors of commit or rollback or the custom operations within the closure
+	 * @throws Exception for possible errors of commit or the custom operations within the closure
 	 * @throws Throwable any other error caused by the closure
 	 *
 	 * @since 24.0.0
@@ -44,12 +44,16 @@ trait TTransactional {
 		$db->beginTransaction();
 		try {
 			$result = $fn();
-			$db->commit();
-			return $result;
 		} catch (Throwable $e) {
-			$db->rollBack();
+			try {
+				$db->rollBack();
+			} catch (Throwable $rollBackException) {
+				logger('core')->warning('Could not roll back the transaction.', ['exception' => $rollBackException]);
+			}
 			throw $e;
 		}
+		$db->commit();
+		return $result;
 	}
 
 	/**
@@ -60,6 +64,11 @@ trait TTransactional {
 	 * without waiting for the lock to be freed (e.g. due to MySQL/MariaDB deadlock
 	 * detection)
 	 *
+	 * Inside an enclosing transaction nothing is retried, because the error may
+	 * have ended the enclosing transaction too. Lock wait timeouts are only retried
+	 * on SQLite, which can report them without having waited. Each retry waits a
+	 * random time first, which grows with every attempt.
+	 *
 	 * @template T
 	 * @param callable $fn
 	 * @psalm-param callable():T $fn
@@ -69,19 +78,23 @@ trait TTransactional {
 	 * @return mixed the result of the passed callable
 	 * @psalm-return T
 	 *
-	 * @throws Exception for possible errors of commit or rollback or the custom operations within the closure
+	 * @throws Exception for possible errors of commit or the custom operations within the closure
 	 * @throws Throwable any other error caused by the closure
 	 *
 	 * @since 27.0.0
 	 */
 	protected function atomicRetry(callable $fn, IDBConnection $db, int $maxRetries = 3): mixed {
+		$ownsTransaction = !$db->inTransaction();
 		for ($i = 0; $i < $maxRetries; $i++) {
 			try {
 				return $this->atomic($fn, $db);
 			} catch (DbalException $e) {
-				if (!$e->isRetryable() || $i === ($maxRetries - 1)) {
+				$hasWaited = $e->getReason() === Exception::REASON_LOCK_WAIT_TIMEOUT && $db->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE;
+				if (!$ownsTransaction || $hasWaited || !$e->isRetryable() || $i === ($maxRetries - 1)) {
 					throw $e;
 				}
+				// Random, so that the competing transactions don't collide again
+				usleep(random_int(10, 50) * 1000 * ($i + 1));
 				logger('core')->warning('Retrying operation after retryable exception.', [ 'exception' => $e ]);
 			}
 		}
