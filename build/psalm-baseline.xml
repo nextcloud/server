@@ -8931,48 +8931,6 @@
       <code><![CDATA[$response->getBody()]]></code>
     </PossiblyInvalidArgument>
   </file>
-  <file src="lib/private/Files/Storage/FailedStorage.php">
-    <PossiblyInvalidArgument>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-    </PossiblyInvalidArgument>
-  </file>
   <file src="lib/private/Files/Storage/Local.php">
     <ArgumentTypeCoercion>
       <code><![CDATA['OCA\GroupFolders\ACL\ACLStorageWrapper']]></code>
