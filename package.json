@@ -14,7 +14,7 @@
   "author": "Nextcloud GmbH and Nextcloud contributors",
   "type": "module",
   "scripts": {
-    "build": "vite build",
+    "build": "NODE_OPTIONS=--max-old-space-size=4096 vite build",
     "postbuild": "build/npm-post-build.sh",
     "dev": "NODE_ENV=development vite build --mode development",
     "lint": "eslint --suppressions-location build/eslint-baseline.json --no-error-on-unmatched-pattern",
