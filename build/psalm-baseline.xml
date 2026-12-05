@@ -2546,6 +2546,7 @@
       <code><![CDATA[getUserValue]]></code>
       <code><![CDATA[getUserValue]]></code>
       <code><![CDATA[setUserValue]]></code>
+      <code><![CDATA[setUserValue]]></code>
     </DeprecatedMethod>
   </file>
   <file src="apps/theming/lib/Listener/BeforeTemplateRenderedListener.php">
@@ -2562,6 +2563,7 @@
       <code><![CDATA[deleteUserValue]]></code>
       <code><![CDATA[deleteUserValue]]></code>
       <code><![CDATA[getUserValue]]></code>
+      <code><![CDATA[setUserValue]]></code>
       <code><![CDATA[setUserValue]]></code>
       <code><![CDATA[setUserValue]]></code>
       <code><![CDATA[setUserValue]]></code>
