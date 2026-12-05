@@ -30,6 +30,7 @@ Feature: encryption
 		And invoking occ with "info:file user0/files/non-encrypted.txt"
 		And the command was successful
 		Then the command output contains the text "server-side encrypted: yes"
+		And the command output contains the text "size: 9 B"
 		And Downloading file "/non-encrypted.txt" with range "bytes=0-8"
 		And Downloaded content should be "BLABLABLA"
 		# Run encryption:decrypt-all and checks that files gets decrypted

@@ -667,6 +667,10 @@ class Encryption extends Wrapper {
 			}
 
 			$cacheInformation['encryptedVersion'] = $encryptedVersion;
+			$targetFullPath = $this->getFullPath($targetInternalPath);
+			if (isset($this->unencryptedSize[$targetFullPath])) {
+				$cacheInformation['unencrypted_size'] = $this->unencryptedSize[$targetFullPath];
+			}
 		}
 
 		// in case of a rename we need to manipulate the source cache because
