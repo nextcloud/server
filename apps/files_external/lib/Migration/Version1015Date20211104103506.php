@@ -41,9 +41,11 @@ class Version1015Date20211104103506 extends SimpleMigrationStep {
 
 		while ($mount = $mounts->fetchAssociative()) {
 			$config = $this->getStorageConfig((int)$mount['mount_id']);
-			$hostname = $config['hostname'];
+			// Same defaults as S3ConnectionTrait::parseParams()
+			$region = empty($config['region']) ? 'eu-west-1' : $config['region'];
+			$hostname = empty($config['hostname']) ? 's3.' . $region . '.amazonaws.com' : $config['hostname'];
 			$bucket = $config['bucket'];
-			$key = $config['key'];
+			$key = $config['key'] ?? '';
 			$oldId = Storage::adjustStorageId('amazon::' . $bucket);
 			$newId = Storage::adjustStorageId('amazon::external::' . md5($hostname . ':' . $bucket . ':' . $key));
 			try {
@@ -69,7 +71,7 @@ class Version1015Date20211104103506 extends SimpleMigrationStep {
 		$qb->select('m.mount_id')
 			->selectAlias('c.value', 'bucket')
 			->from('external_mounts', 'm')
-			->innerJoin('m', 'external_config', 'c', 'c.mount_id = m.mount_id')
+			->innerJoin('m', 'external_config', 'c', $qb->expr()->eq('c.mount_id', 'm.mount_id'))
 			->where($qb->expr()->eq('m.storage_backend', $qb->createPositionalParameter('amazons3')))
 			->andWhere($qb->expr()->eq('c.key', $qb->createPositionalParameter('bucket')));
 		return $qb->executeQuery();
