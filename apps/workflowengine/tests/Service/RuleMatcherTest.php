@@ -29,12 +29,19 @@ use UnexpectedValueException;
 
 class RuleMatcherTest extends TestCase {
 	private IUserSession&MockObject $session;
+
 	private ContainerInterface&MockObject $container;
+
 	private IL10N&MockObject $l;
+
 	private Manager&MockObject $manager;
+
 	private Logger&MockObject $logger;
+
 	private RuleMatcher $ruleMatcher;
+
 	private IOperation&MockObject $operation;
+
 	private IEntity&MockObject $entity;
 
 	protected function setUp(): void {
@@ -104,26 +111,33 @@ class RuleMatcherTest extends TestCase {
 		$this->ruleMatcher->getFlows();
 	}
 
+	/**
+	 * @param string[] $events
+	 * @return array<string, bool|int|string>
+	 */
 	private function buildDbOperation(string $name = 'DbOp', array $events = ['MyEvent']): array {
 		return [
 			'id' => 1,
-			'class' => get_class($this->operation),
+			'class' => $this->operation::class,
 			'name' => $name,
 			'checks' => '[]',
 			'operation' => '',
-			'entity' => get_class($this->entity),
+			'entity' => $this->entity::class,
 			'events' => json_encode($events),
 		];
 	}
 
+	/**
+	 * @param string[] $events
+	 */
 	private function buildRuntimeOperation(string $name = 'RuntimeOp', array $events = ['MyEvent']): RuntimeOperation {
 		return new RuntimeOperation(
 			id: 'runtime-op-1',
-			class: get_class($this->operation),
+			class: $this->operation::class,
 			name: $name,
 			checks: [],
 			operation: '',
-			entity: get_class($this->entity),
+			entity: $this->entity::class,
 			events: $events,
 			appId: 'testapp',
 		);
