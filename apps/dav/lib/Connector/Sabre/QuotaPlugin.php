@@ -166,7 +166,12 @@ final class QuotaPlugin extends ServerPlugin {
 			return true;
 		}
 
-		$quotaPath = $this->getPathForDestination($destinationPath);
+		try {
+			$quotaPath = $this->getPathForDestination($destinationPath);
+		} catch (Exception) {
+			// The destination might not be a node, so we can't check any quotas.
+			return true;
+		}
 
 		if ($this->getServer()->tree->nodeExists($destinationPath)) {
 			$targetNode = $this->getServer()->tree->getNodeForPath($destinationPath);
@@ -195,7 +200,12 @@ final class QuotaPlugin extends ServerPlugin {
 			return true;
 		}
 
-		$quotaPath = $this->getPathForDestination($destinationPath);
+		try {
+			$quotaPath = $this->getPathForDestination($destinationPath);
+		} catch (Exception) {
+			// The destination might not be a node, so we can't check any quotas.
+			return true;
+		}
 
 		if ($this->getServer()->tree->nodeExists($destinationPath)) {
 			$targetNode = $this->getServer()->tree->getNodeForPath($destinationPath);
