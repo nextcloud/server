@@ -115,6 +115,12 @@ class Quota extends Wrapper {
 		if (!$this->hasQuota()) {
 			return $this->storage->file_put_contents($path, $data);
 		}
+
+		$size = strlen($data);
+		if ($this->getWrapperStorage()->file_exists($path)) {
+			$size -= $this->getSize($path);
+		}
+
 		$free = $this->free_space($path);
 		if ($free < 0 || strlen($data) < $free) {
 			return $this->storage->file_put_contents($path, $data);
@@ -127,6 +133,12 @@ class Quota extends Wrapper {
 		if (!$this->hasQuota()) {
 			return $this->storage->copy($source, $target);
 		}
+
+		$size = $this->getSize($source);
+		if ($this->getWrapperStorage()->file_exists($target)) {
+			$size -= $this->getSize($target);
+		}
+
 		$free = $this->free_space($target);
 		if ($free < 0 || $this->getSize($source) < $free) {
 			return $this->storage->copy($source, $target);
@@ -182,6 +194,12 @@ class Quota extends Wrapper {
 		if (!$this->hasQuota()) {
 			return $this->storage->copyFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
 		}
+
+		$size = $this->getSize($sourceInternalPath, $sourceStorage);
+		if ($this->getWrapperStorage()->file_exists($targetInternalPath)) {
+			$size -= $this->getSize($targetInternalPath);
+		}
+
 		$free = $this->free_space($targetInternalPath);
 		if ($free < 0 || $this->getSize($sourceInternalPath, $sourceStorage) < $free) {
 			return $this->storage->copyFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
@@ -194,6 +212,12 @@ class Quota extends Wrapper {
 		if (!$this->hasQuota()) {
 			return $this->storage->moveFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
 		}
+
+		$size = $this->getSize($sourceInternalPath, $sourceStorage);
+		if ($this->getWrapperStorage()->file_exists($targetInternalPath)) {
+			$size -= $this->getSize($targetInternalPath);
+		}
+
 		$free = $this->free_space($targetInternalPath);
 		if ($free < 0 || $this->getSize($sourceInternalPath, $sourceStorage) < $free) {
 			return $this->storage->moveFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
