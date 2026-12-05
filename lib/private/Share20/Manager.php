@@ -118,10 +118,16 @@ class Manager implements IManager {
 	/**
 	 * Convert from a full share id to a tuple (providerId, shareId)
 	 *
-	 * @return string[]
+	 * @return array{0: string, 1: string}
+	 * @throws ShareNotFound
 	 */
 	private function splitFullId(string $id): array {
-		return explode(':', $id, 2);
+		$parts = explode(':', $id, 2);
+		if (count($parts) !== 2) {
+			throw new ShareNotFound();
+		}
+
+		return $parts;
 	}
 
 	/**
