@@ -60,6 +60,8 @@ OC.L10N.register(
     "e.g. httpd/unix-directory" : "ad es. httpd/unix-directory",
     "Select a file type" : "Seleziona un tipo di file",
     "Tag" : "Etichetta",
+    "Start time" : "Ora di inizio",
+    "End time" : "Ora di fine",
     "Please enter a valid time span" : "Digita un intervallo temporale valido",
     "Timezone" : "Fuso orario",
     "Files WebDAV" : "File WebDAV",
