@@ -15,6 +15,7 @@ use OC\Console\NullOutput;
 use OC\Files\Filesystem;
 use OC\Files\View;
 use OCA\Encryption\Util;
+use OCA\Files\Exception\PartialOwnershipTransferException;
 use OCA\Files\Exception\TransferOwnershipException;
 use OCA\Files_External\Config\ConfigAdapter;
 use OCA\GroupFolders\Mount\GroupMountPoint;
@@ -28,6 +29,7 @@ use OCP\Files\Config\IUserMountCache;
 use OCP\Files\FileInfo;
 use OCP\Files\InvalidPathException;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Files\Mount\IMountManager;
 use OCP\Files\NotFoundException;
 use OCP\IDBConnection;
@@ -162,7 +164,7 @@ class OwnershipTransferService {
 		$sourceSize = $view->getFileInfo($sourcePath)->getSize();
 
 		// transfer the files
-		$this->transferFiles(
+		$destinationPath = $this->transferFiles(
 			$sourceUid,
 			$sourcePath,
 			$finalTarget,
@@ -170,6 +172,18 @@ class OwnershipTransferService {
 			$output,
 			$includeExternalStorage,
 		);
+		$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			'Ownership of "%s" was transferred from user "%s" to user "%s" into "%s"',
+			[
+				'path' => $path,
+				'sourceUser' => $sourceUid,
+				'targetUser' => $destinationUid,
+				'targetPath' => $finalTarget,
+				'move' => $move,
+			],
+			false,
+			'files.ownership.transferred',
+		));
 		$sizeDifference = $sourceSize - $view->getFileInfo($finalTarget)->getSize();
 
 		// Files in Team folders are not transferred, so their size needs to be subtracted to avoid warnings about size differences
@@ -205,7 +219,7 @@ class OwnershipTransferService {
 			$output,
 			null,
 		);
-		$this->transferIncomingShares(
+		$incomingResult = $this->transferIncomingShares(
 			$sourceUid,
 			$destinationUid,
 			$sourceShares,
@@ -215,30 +229,24 @@ class OwnershipTransferService {
 			$finalTarget,
 			$move
 		);
+		if ($incomingResult['mountsChanged']) {
+			// Reshare validation must see the updated incoming-share mounts.
+			Server::get(ISetupManager::class)->tearDown();
+		}
 
-		$destinationPath = $finalTarget . '/' . $path;
 		// restore the shares
-		$this->restoreShares(
+		$shareErrors = array_merge($incomingResult['errors'], $this->restoreShares(
 			$sourceUid,
 			$destinationUid,
 			$destinationPath,
 			$shares,
 			$output
-		);
-		$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
-			'Ownership of "%s" was transferred from user "%s" to user "%s" into "%s"',
-			[
-				'path' => $path,
-				'sourceUser' => $sourceUid,
-				'targetUser' => $destinationUid,
-				'targetPath' => $finalTarget,
-				'move' => $move,
-			],
-			false,
-			'files.ownership.transferred',
 		));
 		if ($sizeDifference !== 0) {
 			$output->writeln("Transferred folder have a size difference of: $sizeDifference Bytes which means the transfer may be incomplete. Please check the logs if there was any issue during the transfer operation.");
+		}
+		if ($shareErrors !== []) {
+			throw new PartialOwnershipTransferException($destinationPath, $shareErrors);
 		}
 	}
 
@@ -457,6 +465,7 @@ class OwnershipTransferService {
 	}
 
 	/**
+	 * @return string The normalized destination path of the transferred node
 	 * @throws TransferOwnershipException
 	 */
 	protected function transferFiles(
@@ -466,15 +475,14 @@ class OwnershipTransferService {
 		View $view,
 		IOutput $output,
 		bool $includeExternalStorage,
-	): void {
-		$output->writeln("Transferring files to $finalTarget ...");
-
-		// This change will help user to transfer the folder specified using --path option.
-		// Else only the content inside folder is transferred which is not correct.
+	): string {
 		if ($sourcePath !== "$sourceUid/files") {
 			$view->mkdir($finalTarget);
+			// A selected node is placed directly in the transfer directory.
 			$finalTarget = $finalTarget . '/' . basename($sourcePath);
 		}
+		$finalTarget = Filesystem::normalizePath($finalTarget);
+		$output->writeln("Transferring files to $finalTarget ...");
 		$sourceInfo = $view->getFileInfo($sourcePath);
 
 		/// handle the external storages mounted at the root, or the admin specifying an external storage with --path
@@ -500,6 +508,7 @@ class OwnershipTransferService {
 			// because the files folder is moved away we need to recreate it
 			$view->mkdir("$sourceUid/files");
 		}
+		return $finalTarget;
 	}
 
 	private function moveMountContents(View $rootView, string $source, string $target) {
@@ -522,6 +531,7 @@ class OwnershipTransferService {
 	/**
 	 * @param string $targetLocation New location of the transfered node
 	 * @param array<array{share: IShare, suffix: string}> $shares previously collected share information
+	 * @return list<string> restoration errors
 	 */
 	private function restoreShares(
 		string $sourceUid,
@@ -529,9 +539,10 @@ class OwnershipTransferService {
 		string $targetLocation,
 		array $shares,
 		IOutput $output,
-	):void {
+	): array {
 		$output->writeln('Restoring shares ...');
 		$output->progressStart(count($shares));
+		$errors = [];
 
 		foreach ($shares as ['share' => $share, 'suffix' => $suffix]) {
 			try {
@@ -584,19 +595,23 @@ class OwnershipTransferService {
 				}
 			} catch (NotFoundException $e) {
 				$output->writeln('<error>Share with id ' . $share->getId() . ' points at deleted file, skipping</error>');
+				$errors[] = 'Share ' . $share->getId() . ' points at a deleted file';
 			} catch (\Throwable $e) {
 				$output->writeln('<error>Could not restore share with id ' . $share->getId() . ':' . $e->getMessage() . ' : ' . $e->getTraceAsString() . '</error>');
+				$errors[] = 'Share ' . $share->getId() . ': ' . $e->getMessage();
 			}
 			$this->eventDispatcher->dispatchTyped(new ShareTransferredEvent($share));
 			$output->progressAdvance();
 		}
 		$output->progressFinish();
 		$output->writeln('');
+		return $errors;
 	}
 
 	/**
 	 * @param array<int, IShare> $sourceShares shares of the source user, keyed by node ID
 	 * @param array<int, IShare> $destinationShares shares of the destination user, keyed by node ID
+	 * @return array{errors: list<string>, mountsChanged: bool}
 	 */
 	private function transferIncomingShares(
 		string $sourceUid,
@@ -607,9 +622,11 @@ class OwnershipTransferService {
 		string $path,
 		string $finalTarget,
 		bool $move,
-	): void {
+	): array {
 		$output->writeln('Restoring incoming shares ...');
 		$output->progressStart(count($sourceShares));
+		$errors = [];
+		$mountsChanged = false;
 		$prefix = "$destinationUid/files";
 		$finalShareTarget = '';
 		if (str_starts_with($finalTarget, $prefix)) {
@@ -631,12 +648,14 @@ class OwnershipTransferService {
 					&& $share->getSharedBy() === $destinationUid) {
 					$this->promoteLinkShares($share);
 					$this->shareManager->deleteShare($share);
+					$mountsChanged = true;
 				} elseif (isset($destinationShares[$share->getNodeId()])) {
 					$destinationShare = $destinationShares[$share->getNodeId()];
 					// Keep the share which has the most permissions and discard the other one.
 					if ($destinationShare->getPermissions() < $share->getPermissions()) {
 						$this->promoteLinkShares($destinationShare, $share->getId());
 						$this->shareManager->deleteShare($destinationShare);
+						$mountsChanged = true;
 						$share->setSharedWith($destinationUid);
 						// trigger refetching of the node so that the new owner and mountpoint are taken into account
 						// otherwise the checks on the share update will fail due to the original node not being available in the new user scope
@@ -652,18 +671,23 @@ class OwnershipTransferService {
 						$newMountPoint = $this->getShareMountPoint($destinationUid, $shareTarget);
 						$share->setTarget($shareTarget);
 						$this->shareManager->moveShare($share, $destinationUid);
-						$this->mountManager->moveMount($oldMountPoint, $newMountPoint);
+						if (isset($this->mountManager->getAll()[$oldMountPoint])) {
+							$this->mountManager->moveMount($oldMountPoint, $newMountPoint);
+						}
 						continue;
 					}
 					$this->promoteLinkShares($share, $destinationShare->getId());
 					$this->shareManager->deleteShare($share);
+					$mountsChanged = true;
 				} elseif ($share->getShareOwner() === $destinationUid) {
 					$this->promoteLinkShares($share);
 					$this->shareManager->deleteShare($share);
+					$mountsChanged = true;
 				} else {
 					$share->setSharedWith($destinationUid);
 					$share->setNodeId($share->getNode()->getId());
 					$this->shareManager->updateShare($share);
+					$mountsChanged = true;
 					// trigger refetching of the node so that the new owner and mountpoint are taken into account
 					// otherwise the checks on the share update will fail due to the original node not being available in the new user scope
 					$this->userMountCache->clear();
@@ -676,18 +700,23 @@ class OwnershipTransferService {
 					$newMountPoint = $this->getShareMountPoint($destinationUid, $shareTarget);
 					$share->setTarget($shareTarget);
 					$this->shareManager->moveShare($share, $destinationUid);
-					$this->mountManager->moveMount($oldMountPoint, $newMountPoint);
+					if (isset($this->mountManager->getAll()[$oldMountPoint])) {
+						$this->mountManager->moveMount($oldMountPoint, $newMountPoint);
+					}
 					continue;
 				}
 			} catch (NotFoundException $e) {
 				$output->writeln('<error>Share with id ' . $share->getId() . ' points at deleted file, skipping</error>');
+				$errors[] = 'Share ' . $share->getId() . ' points at a deleted file';
 			} catch (\Throwable $e) {
 				$output->writeln('<error>Could not restore share with id ' . $share->getId() . ':' . $e->getTraceAsString() . '</error>');
+				$errors[] = 'Share ' . $share->getId() . ': ' . $e->getMessage();
 			}
 			$output->progressAdvance();
 		}
 		$output->progressFinish();
 		$output->writeln('');
+		return ['errors' => $errors, 'mountsChanged' => $mountsChanged];
 	}
 
 	/**
