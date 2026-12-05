@@ -18,11 +18,10 @@
 			<div v-for="panelId in layout" :key="panelId" class="panel">
 				<template v-if="isApiWidgetV2(panels[panelId].id)">
 					<div class="panel--header">
-						<h2>
-							<img v-if="apiWidgets[panels[panelId].id].icon_url" :src="apiWidgets[panels[panelId].id].icon_url" alt="">
-							<span v-else :class="apiWidgets[panels[panelId].id].icon_class" aria-hidden="true" />
-							{{ apiWidgets[panels[panelId].id].title }}
-						</h2>
+						<DashboardWidgetHeading
+							:title="apiWidgets[panels[panelId].id].title"
+							:iconUrl="apiWidgets[panels[panelId].id].icon_url"
+							:iconClass="apiWidgets[panels[panelId].id].icon_class" />
 					</div>
 					<div class="panel--content">
 						<ApiDashboardWidget
@@ -33,10 +32,7 @@
 				</template>
 				<template v-else>
 					<div class="panel--header">
-						<h2>
-							<span :class="panels[panelId].iconClass" aria-hidden="true" />
-							{{ panels[panelId].title }}
-						</h2>
+						<DashboardWidgetHeading :title="panels[panelId].title" :iconClass="panels[panelId].iconClass" />
 					</div>
 					<div class="panel--content" :class="{ loading: !panels[panelId].mounted }">
 						<div :ref="panels[panelId].id" :data-id="panels[panelId].id" />
@@ -62,34 +58,32 @@
 			<div class="modal__content">
 				<h2>{{ t('dashboard', 'Edit widgets') }}</h2>
 				<ol class="panels">
-					<li v-for="status in sortedAllStatuses" :key="status" :class="'panel-' + status">
-						<input
-							:id="'status-checkbox-' + status"
-							type="checkbox"
-							class="checkbox"
-							:checked="isStatusActive(status)"
-							@input="updateStatusCheckbox(status, $event.target.checked)">
-						<label :for="'status-checkbox-' + status">
-							<NcUserStatusIcon v-if="status === 'status'" status="online" aria-hidden="true" />
-							<span v-else :class="statusInfo[status].icon" aria-hidden="true" />
-							{{ statusInfo[status].text }}
-						</label>
-					</li>
+					<DashboardWidgetChoice
+						v-for="status in sortedAllStatuses"
+						:id="'status-checkbox-' + status"
+						:key="status"
+						:class="'panel-' + status"
+						:selected="isStatusActive(status)"
+						:iconClass="statusInfo[status].icon"
+						:label="statusInfo[status].text"
+						@change="updateStatusCheckbox(status, $event)">
+						<template v-if="status === 'status'" #icon>
+							<NcUserStatusIcon status="online" />
+						</template>
+					</DashboardWidgetChoice>
 				</ol>
 				<ol ref="modalPanelsElement" class="panels">
-					<li v-for="panel in modalPanelList" :key="panel.id" :class="'panel-' + panel.id">
-						<input
-							:id="'panel-checkbox-' + panel.id"
-							type="checkbox"
-							class="checkbox"
-							:checked="isActive(panel)"
-							@input="updateCheckbox(panel, $event.target.checked)">
-						<label :for="'panel-checkbox-' + panel.id" :class="{ draggable: isActive(panel) }">
-							<img v-if="panel.iconUrl" alt="" :src="panel.iconUrl">
-							<span v-else :class="panel.iconClass" aria-hidden="true" />
-							{{ panel.title }}
-						</label>
-					</li>
+					<DashboardWidgetChoice
+						v-for="panel in modalPanelList"
+						:id="'panel-checkbox-' + panel.id"
+						:key="panel.id"
+						:class="'panel-' + panel.id"
+						:selected="isActive(panel)"
+						:iconUrl="panel.iconUrl"
+						:iconClass="panel.iconClass"
+						:label="panel.title"
+						sortable
+						@change="updateCheckbox(panel, $event)" />
 				</ol>
 				<a v-if="isAdmin && appStoreEnabled" :href="appStoreUrl" class="button">{{ t('dashboard', 'Get more widgets from the App Store') }}</a>
 
@@ -123,8 +117,11 @@ import NcModal from '@nextcloud/vue/components/NcModal'
 import NcUserStatusIcon from '@nextcloud/vue/components/NcUserStatusIcon'
 import Pencil from 'vue-material-design-icons/Pencil.vue'
 import ApiDashboardWidget from './components/ApiDashboardWidget.vue'
+import DashboardWidgetChoice from './components/DashboardWidgetChoice.vue'
+import DashboardWidgetHeading from './components/DashboardWidgetHeading.vue'
 import { logger } from './logger.ts'
 import isMobile from './mixins/isMobile.js'
+import { useDashboardWidgets } from './useDashboardWidgets.ts'
 
 const panels = loadState('dashboard', 'panels')
 const firstRun = loadState('dashboard', 'firstRun')
@@ -144,6 +141,8 @@ export default {
 	name: 'DashboardApp',
 	components: {
 		ApiDashboardWidget,
+		DashboardWidgetChoice,
+		DashboardWidgetHeading,
 		NcButton,
 		NcModal,
 		Pencil,
@@ -156,6 +155,9 @@ export default {
 
 	setup() {
 		const layout = ref(loadState('dashboard', 'layout').filter((panelId) => panels[panelId]))
+		const { widgets, items, loading, reloadWidgets, refreshWidgetItems } = useDashboardWidgets({
+			getSelectedWidgetIds: () => layout.value,
+		})
 		const modalPanelList = ref([])
 		const isModalDragging = ref(false)
 
@@ -214,6 +216,11 @@ export default {
 			panelsElement,
 			modalPanelsElement,
 			saveLayout,
+			apiWidgets: widgets,
+			apiWidgetItems: items,
+			loadingItems: loading,
+			reloadWidgets,
+			refreshWidgetItems,
 		}
 	},
 
@@ -235,9 +242,6 @@ export default {
 			appStoreUrl: generateUrl('/settings/apps/dashboard'),
 			appStoreEnabled: loadState('dashboard', 'appStoreEnabled', true),
 			statuses: {},
-			apiWidgets: [],
-			apiWidgetItems: {},
-			loadingItems: true,
 			birthdate,
 		}
 	},
@@ -327,26 +331,7 @@ export default {
 	},
 
 	async created() {
-		await this.fetchApiWidgets()
-
-		const apiWidgetIdsToFetch = Object
-			.values(this.apiWidgets)
-			.filter((widget) => this.isApiWidgetV2(widget.id) && this.layout.includes(widget.id))
-			.map((widget) => widget.id)
-		await Promise.all(apiWidgetIdsToFetch.map((id) => this.fetchApiWidgetItems([id], true)))
-
-		for (const widget of Object.values(this.apiWidgets)) {
-			if (widget.reload_interval > 0) {
-				setInterval(async () => {
-					if (!this.layout.includes(widget.id)) {
-						return
-					}
-
-					await this.fetchApiWidgetItems([widget.id], true)
-				}, widget.reload_interval * 1000)
-			}
-		}
-
+		await this.reloadWidgets()
 		this.$nextTick(() => this.rerenderPanels())
 	},
 
@@ -473,7 +458,7 @@ export default {
 			} else {
 				this.layout.push(panel.id)
 				if (this.isApiWidgetV2(panel.id)) {
-					this.fetchApiWidgetItems([panel.id], true)
+					this.refreshWidgetItems([panel.id])
 				}
 			}
 			this.panels[panel.id].mounted = false
@@ -538,40 +523,16 @@ export default {
 			}
 		},
 
-		async fetchApiWidgets() {
-			const { data } = await axios.get(generateOcsUrl('/apps/dashboard/api/v1/widgets'))
-			this.apiWidgets = data.ocs.data
-		},
-
-		async fetchApiWidgetItems(widgetIds, merge = false) {
-			try {
-				const url = generateOcsUrl('/apps/dashboard/api/v2/widget-items')
-				const params = new URLSearchParams(widgetIds.map((id) => ['widgets[]', id]))
-				const response = await axios.get(`${url}?${params.toString()}`)
-				const widgetItems = response.data.ocs.data
-				if (merge) {
-					this.apiWidgetItems = { ...this.apiWidgetItems, ...widgetItems }
-				} else {
-					this.apiWidgetItems = widgetItems
-				}
-			} finally {
-				this.loadingItems = false
-			}
-		},
-
 		isApiWidgetV2(id) {
-			for (const widget of Object.values(this.apiWidgets)) {
-				if (widget.id === id && widget.item_api_versions.includes(2)) {
-					return true
-				}
-			}
-			return false
+			return this.apiWidgets[id]?.item_api_versions?.includes(2) ?? false
 		},
 	},
 }
 </script>
 
 <style lang="scss" scoped>
+@use './widget-card.scss';
+
 :global(#content.app-dashboard) {
 	margin-inline: 0;
 	width: 100%;
@@ -607,20 +568,9 @@ export default {
 }
 
 .panel, .panels > div {
-	// Ensure the maxcontrast color is set for the background
-	--color-text-maxcontrast: var(--color-text-maxcontrast-background-blur, var(--color-main-text));
-	width: 320px;
-	max-width: 100%;
-	margin: 16px;
+	margin: widget-card.$gutter;
 	align-self: stretch;
-	background-color: var(--color-main-background-blur);
-	-webkit-backdrop-filter: var(--filter-background-blur);
-	backdrop-filter: var(--filter-background-blur);
-	border-radius: var(--border-radius-container-large);
-
-	#body-user.theme--highcontrast & {
-		border: 2px solid var(--color-border);
-	}
+	@include widget-card.surface;
 
 	&.sortable-ghost {
 		 opacity: 0.1;
@@ -630,7 +580,7 @@ export default {
 		display: flex;
 		z-index: 1;
 		top: 50px;
-		padding: 16px;
+		padding: widget-card.$header-padding;
 		cursor: grab;
 
 		&,
@@ -652,46 +602,22 @@ export default {
 		}
 
 		> h2 {
-			display: block;
 			align-items: center;
 			flex-grow: 1;
-			margin: 0;
-			font-size: 20px;
-			line-height: 24px;
-			font-weight: bold;
-			padding: 16px 8px;
-			height: 56px;
-			white-space: nowrap;
-			overflow: hidden;
-			text-overflow: ellipsis;
 			cursor: grab;
-
-			img,
-			span {
-				background-size: 32px;
-				width: 32px;
-				height: 32px;
-				background-position: center;
-				float: left;
-				margin-top: -6px;
-				margin-inline: 6px 16px;
-			}
-
-			img {
-				filter: var(--background-invert-if-dark);
-			}
+			@include widget-card.heading;
 		}
 	}
 
 	& > .panel--content {
-		margin: 0 16px 16px 16px;
-		height: 424px;
+		margin: 0 widget-card.$header-padding widget-card.$content-bottom-margin widget-card.$header-padding;
+		height: widget-card.$content-height;
 		// We specifically do not want scrollbars inside widgets
 		overflow: visible;
 	}
 
 	// No need to extend height of widgets if only one column is shown
-	@media only screen and (max-width: 709px) {
+	@media only screen and (max-width: widget-card.$compact-max-width) {
 		& > .panel--content {
 			height: auto;
 		}
@@ -750,54 +676,6 @@ export default {
 		justify-content: center;
 		list-style-type: none;
 		padding-bottom: 16px;
-	}
-	li {
-		label {
-			position: relative;
-			display: block;
-			padding: 48px 16px 14px 16px;
-			margin: 8px;
-			width: 140px;
-			background-color: var(--color-background-hover);
-			border: 2px solid var(--color-main-background);
-			border-radius: var(--border-radius-large);
-			text-align: start;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-
-			img,
-			span {
-				position: absolute;
-				top: 16px;
-				width: 24px;
-				height: 24px;
-				background-size: 24px;
-			}
-
-			img {
-				filter: var(--background-invert-if-dark);
-			}
-
-			&:hover {
-				border-color: var(--color-primary-element);
-			}
-		}
-
-		// Do not invert status icons
-		&:not(.panel-status) label span {
-			filter: var(--background-invert-if-dark);
-		}
-
-		input[type='checkbox'].checkbox + label:before {
-			position: absolute;
-			inset-inline-end: 12px;
-			top: 16px;
-		}
-
-		input:focus + label {
-			border-color: var(--color-primary-element);
-		}
 	}
 
 	h2 {

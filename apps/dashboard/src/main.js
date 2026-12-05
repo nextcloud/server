@@ -9,7 +9,7 @@ import DashboardApp from './DashboardApp.vue'
 const app = createApp(DashboardApp)
 const Instance = app.mount('#app-content-vue')
 
-window.OCA.Dashboard = {
+Object.assign(window.OCA.Dashboard ??= {}, {
 	register: (app, callback) => Instance.register(app, callback),
 	registerStatus: (app, callback) => Instance.registerStatus(app, callback),
-}
+})
