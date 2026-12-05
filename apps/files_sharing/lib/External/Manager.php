@@ -8,16 +8,21 @@
 
 namespace OCA\Files_Sharing\External;
 
+use OC\Files\Cache\Storage as StorageCache;
 use OC\Files\Filesystem;
+use OC\Share20\Exception\ProviderException;
 use OCA\FederatedFileSharing\Events\FederatedShareAddedEvent;
+use OCA\Files_Sharing\BackgroundJob\CleanupReSharesJob;
 use OCA\Files_Sharing\BackgroundJob\ExternalShareScanJob;
 use OCA\Files_Sharing\Helper;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\BackgroundJob\IJobList;
 use OCP\DB\Exception;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Federation\ICloudFederationFactory;
 use OCP\Federation\ICloudFederationProviderManager;
+use OCP\Federation\ICloudIdManager;
 use OCP\Files\Events\InvalidateMountCacheEvent;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
@@ -32,6 +37,9 @@ use OCP\IUser;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Notification\IManager;
 use OCP\OCS\IDiscoveryService;
+use OCP\Share\Exceptions\ShareNotFound;
+use OCP\Share\IManager as IShareManager;
+use OCP\Share\IProviderFactory;
 use OCP\Share\IShare;
 use OCP\User\Exceptions\UserNotFoundException;
 use Psr\Log\LoggerInterface;
@@ -52,6 +60,9 @@ class Manager {
 		private readonly ISetupManager $setupManager,
 		private readonly ExternalShareMapper $externalShareMapper,
 		private readonly IJobList $jobList,
+		private readonly ICloudIdManager $cloudIdManager,
+		private readonly IShareManager $shareManager,
+		private readonly IProviderFactory $shareProviderFactory,
 	) {
 	}
 
@@ -476,6 +487,92 @@ class Manager {
 		$deleteReShares->delete('share')
 			->where($deleteReShares->expr()->eq('file_source', $deleteReShares->createNamedParameter($mountPointId)));
 		$deleteReShares->executeStatement();
+	}
+
+	/**
+	 * Queue the deletion of all shares of files received through a federated share that no
+	 * longer exists, including the reshares of users who received them from the recipient
+	 */
+	public function scheduleReShareCleanup(ExternalShare $externalShare): void {
+		$ownerCloudId = $this->cloudIdManager->getCloudId($externalShare->getOwner(), $externalShare->getRemote());
+		$storage = StorageCache::getStorageById(Storage::getIdForShare($externalShare->getRefreshToken(), $ownerCloudId));
+		if ($storage === null) {
+			// The share was never mounted, so nothing was reshared from it
+			return;
+		}
+
+		$this->jobList->add(CleanupReSharesJob::class, ['storage' => $storage['numeric_id']]);
+	}
+
+	/**
+	 * Delete all shares of files in the storage of a federated share that no longer exists.
+	 *
+	 * The shares are deleted through the share manager, so that their own recipients are
+	 * notified. Newer shares go first, so reshares are gone before the shares they were
+	 * created from.
+	 */
+	public function removeReSharesInStorage(int $storageId): void {
+		$shares = $this->connection->getQueryBuilder();
+		$shares->select('id', 'share_type')
+			->from('share')
+			->where($shares->expr()->in('file_source', $shares->createParameter('fileIds')))
+			->andWhere($shares->expr()->in('item_type', $shares->createNamedParameter(['file', 'folder'], IQueryBuilder::PARAM_STR_ARRAY)))
+			// Group share entries of single members are deleted together with their group share
+			->andWhere($shares->expr()->neq('share_type', $shares->createNamedParameter(IShare::TYPE_USERGROUP, IQueryBuilder::PARAM_INT)));
+
+		/** @var array<int, int> $shareTypes share type by share id */
+		$shareTypes = [];
+		$lastPathHash = null;
+		do {
+			// Paged along the unique index on storage and path hash, so large storages need neither all file ids in memory nor a sort
+			$files = $this->connection->getQueryBuilder();
+			$files->select('fileid', 'path_hash')
+				->from('filecache')
+				->where($files->expr()->eq('storage', $files->createNamedParameter($storageId, IQueryBuilder::PARAM_INT)))
+				->orderBy('path_hash')
+				->setMaxResults(IQueryBuilder::MAX_IN_PARAMETERS);
+			if ($lastPathHash !== null) {
+				$files->andWhere($files->expr()->gt('path_hash', $files->createNamedParameter($lastPathHash)));
+			}
+
+			$fileIds = [];
+			$result = $files->executeQuery();
+			while ($row = $result->fetchAssociative()) {
+				$fileIds[] = (int)$row['fileid'];
+				$lastPathHash = (string)$row['path_hash'];
+			}
+			$result->closeCursor();
+			if ($fileIds === []) {
+				break;
+			}
+
+			$shares->setParameter('fileIds', $fileIds, IQueryBuilder::PARAM_INT_ARRAY);
+			$result = $shares->executeQuery();
+			while ($row = $result->fetchAssociative()) {
+				$shareTypes[(int)$row['id']] = (int)$row['share_type'];
+			}
+			$result->closeCursor();
+		} while (count($fileIds) === IQueryBuilder::MAX_IN_PARAMETERS);
+
+		krsort($shareTypes);
+		foreach ($shareTypes as $shareId => $shareType) {
+			try {
+				try {
+					$share = $this->shareProviderFactory->getProviderForType($shareType)->getShareById((string)$shareId);
+				} catch (ProviderException|ShareNotFound) {
+					// The app providing the share type is disabled, or the share was deleted together with another one
+					continue;
+				}
+
+				$this->shareManager->deleteShare($share);
+			} catch (\Throwable $e) {
+				$this->logger->error('Could not delete a share of a removed federated share', [
+					'exception' => $e,
+					'shareId' => $shareId,
+					'storageId' => $storageId,
+				]);
+			}
+		}
 	}
 
 	/**
