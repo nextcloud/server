@@ -314,7 +314,7 @@ class TrashbinTest extends \Test\TestCase {
 				$file['mtime'] = $expireDate;
 			}
 		}
-		return \OCA\Files\Helper::sortFiles($files, 'mtime');
+		return Helper::sortFiles($files, 'mtime');
 	}
 
 	/**
