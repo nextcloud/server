@@ -23,6 +23,7 @@ use OCP\Config\ValueType;
 class ConfigLexicon implements ILexicon {
 	public const ALLOW_USER_MOUNTING = 'allow_user_mounting';
 	public const USER_MOUNTING_BACKENDS = 'user_mounting_backends';
+	public const USER_CERTIFICATE_SCAN = 'user_certificate_scan';
 
 	#[\Override]
 	public function getStrictness(): Strictness {
@@ -34,6 +35,7 @@ class ConfigLexicon implements ILexicon {
 		return [
 			new Entry(self::ALLOW_USER_MOUNTING, ValueType::BOOL, false, 'allow users to mount their own external filesystems', true),
 			new Entry(self::USER_MOUNTING_BACKENDS, ValueType::STRING, '', 'list of mounting backends available for users', true),
+			new Entry(self::USER_CERTIFICATE_SCAN, ValueType::STRING, '', 'result of the scan for administration imported SSL certificates in user directories', true),
 		];
 	}
 
