@@ -12,6 +12,7 @@ use OCA\Files_Versions\BackgroundJob\ExpireVersions;
 use OCA\Files_Versions\Expiration;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
+use OCP\Files\ISetupManager;
 use OCP\IConfig;
 use OCP\IUserManager;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -49,7 +50,7 @@ class ExpireVersionsTest extends TestCase {
 			->with()
 			->willReturn(999999999);
 
-		$job = new ExpireVersions($this->config, $this->userManager, $this->expiration, $timeFactory);
+		$job = new ExpireVersions($this->config, $this->userManager, $this->expiration, $this->createMock(ISetupManager::class), $timeFactory);
 		$job->start($this->jobList);
 	}
 }

@@ -29,6 +29,7 @@ use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\AppFramework\OCSController;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Group\ISubAdmin;
 use OCP\IAppConfig;
 use OCP\IConfig;
@@ -45,6 +46,7 @@ use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Mail\IEMailTemplate;
 use OCP\Security\Events\GenerateSecurePasswordEvent;
 use OCP\Security\ISecureRandom;
+use OCP\Server;
 use OCP\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -1307,7 +1309,6 @@ class UsersControllerTest extends TestCase {
 			->method('getUID')
 			->willReturn($uid);
 		$user
-			->expects($this->once())
 			->method('getHome')
 			->willReturn($this->config->getSystemValueString('datadirectory', \OC::$SERVERROOT . '/data') . '/' . $uid);
 		$this->userManager
@@ -1341,6 +1342,7 @@ class UsersControllerTest extends TestCase {
 			});
 
 		$this->assertArrayHasKey('id', $this->api->addUser($uid, 'PasswordOfTheNewUser', '', '', ['ExistingGroup'])->getData());
+		$this->assertTrue(Server::get(ISetupManager::class)->isSetupComplete($user));
 	}
 
 	public function testAddUserUnsuccessful(): void {
