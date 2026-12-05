@@ -96,6 +96,10 @@ class Backend {
 		$this->triggerCalendarActivity($publishStatus ? Calendar::SUBJECT_PUBLISH : Calendar::SUBJECT_UNPUBLISH, $calendarData);
 	}
 
+	protected function isUserCalendar(array $calendarData): bool {
+		return isset($calendarData['principaluri']) && str_starts_with($calendarData['principaluri'], 'principals/users/');
+	}
+
 	/**
 	 * Creates activities for all related users when a calendar was touched
 	 *
@@ -105,7 +109,7 @@ class Backend {
 	 * @param array $changedProperties
 	 */
 	protected function triggerCalendarActivity($action, array $calendarData, array $shares = [], array $changedProperties = []) {
-		if (!isset($calendarData['principaluri'])) {
+		if (!$this->isUserCalendar($calendarData)) {
 			return;
 		}
 
@@ -168,6 +172,10 @@ class Backend {
 	 * @param array $remove
 	 */
 	public function onCalendarUpdateShares(array $calendarData, array $shares, array $add, array $remove) {
+		if (!$this->isUserCalendar($calendarData)) {
+			return;
+		}
+
 		$principal = explode('/', $calendarData['principaluri']);
 		$owner = $principal[2];
 
@@ -400,7 +408,7 @@ class Backend {
 	 * @param array $objectData
 	 */
 	public function onTouchCalendarObject($action, array $calendarData, array $shares, array $objectData) {
-		if (!isset($calendarData['principaluri'])) {
+		if (!$this->isUserCalendar($calendarData)) {
 			return;
 		}
 
@@ -502,6 +510,10 @@ class Backend {
 				$targetShares,
 				$objectData
 			);
+			return;
+		}
+
+		if (!$this->isUserCalendar($targetCalendarData)) {
 			return;
 		}
 
