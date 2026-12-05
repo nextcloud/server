@@ -185,22 +185,20 @@ async function updateTreeChildren(path: string = '/') {
 }
 
 /**
- * Remove a folder view from the navigation.
+ * Remove the folder tree views of a folder and of all its subfolders from the navigation.
  *
- * @param folder - The folder for which to remove the view
+ * @param path - The path of the folder
  */
-function removeFolderView(folder: IFolder) {
-	const viewId = folder.encodedSource
-	Navigation.remove(viewId)
-}
-
-/**
- * Remove a folder view from the navigation by its source URL.
- *
- * @param source - The source URL of the folder for which to remove the view
- */
-function removeFolderViewSource(source: string) {
-	Navigation.remove(source)
+function removeFolderViews(path: string) {
+	const views = Navigation.views.filter((view) => {
+		const dir = view.params?.dir
+		return view.id.startsWith(`${folderTreeId}::`)
+			&& dir !== undefined
+			&& (isSamePath(dir, path) || dir.startsWith(`${path}/`))
+	})
+	for (const view of views) {
+		Navigation.remove(view.id)
+	}
 }
 
 /**
@@ -224,7 +222,7 @@ function onDeleteNode(node: INode) {
 	if (node.type !== FileType.Folder) {
 		return
 	}
-	removeFolderView(node as IFolder)
+	removeFolderViews(node.path)
 }
 
 /**
@@ -238,24 +236,8 @@ function onMoveNode({ node, oldSource }) {
 	if (node.type !== FileType.Folder) {
 		return
 	}
-	removeFolderViewSource(oldSource)
+	removeFolderViews(oldSource.replace(sourceRoot, ''))
 	registerNodeViews([node as IFolder])
-
-	const newPath = node.source.replace(sourceRoot, '')
-	const oldPath = oldSource.replace(sourceRoot, '')
-	const childViews = Navigation.views.filter((view) => {
-		if (!view.params?.dir) {
-			return false
-		}
-		if (isSamePath(view.params.dir, oldPath)) {
-			return false
-		}
-		return view.params.dir.startsWith(oldPath)
-	})
-	for (const view of childViews) {
-		view.parent = getSourceParent(node.source)
-		view.params!.dir = view.params!.dir!.replace(oldPath, newPath)
-	}
 }
 
 /**
