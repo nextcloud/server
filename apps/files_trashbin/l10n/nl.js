@@ -10,7 +10,7 @@ OC.L10N.register(
     "Not enough free space to restore the file/folder" : "Er is niet genoeg vrije opslag over om het bestand/de map te herstellen",
     "Empty deleted files" : "Verwijderde bestanden definitief verwijderen",
     "Confirm permanent deletion" : "Definitief verwijderen bevestigen",
-    "Are you sure you want to permanently delete all files and folders in the trash? This cannot be undone." : "Weet je zeker dat je parmanent alle bestanden en mappen in de prullenbak wilt verwijderen? Dit kan niet ongedaan worden gemaakt.",
+    "Are you sure you want to permanently delete all files and folders in the trash? This cannot be undone." : "Weet je zeker dat je permanent alle bestanden en mappen in de prullenbak wilt verwijderen? Dit kan niet ongedaan worden gemaakt.",
     "Cancel" : "Annuleren",
     "Original location" : "Originele locatie",
     "Deleted by" : "Verwijderd door",
@@ -19,11 +19,11 @@ OC.L10N.register(
     "A long time ago" : "Een lange tijd geleden",
     "Unknown" : "Onbekend",
     "All files" : "Alle bestanden",
-    "You" : "Jou",
+    "You" : "Jij",
     "List of files that have been deleted." : "Lijst van bestanden die verwijderd zijn.",
     "No deleted files" : "Geen verwijderde bestanden",
     "Files and folders you have deleted will show up here" : "Bestanden en mappen die je verwijderd hebt worden hier getoond",
     "All files have been permanently deleted" : "Alle bestanden zijn permanent verwijderd",
-    "Failed to empty deleted files" : "Mislukt om de verwijderde bestanden leeg te maken"
+    "Failed to empty deleted files" : "Legen van verwijderde bestanden mislukt"
 },
 "nplurals=2; plural=(n != 1);");
