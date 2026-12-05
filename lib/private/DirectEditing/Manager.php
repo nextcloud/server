@@ -33,6 +33,7 @@ use OCP\L10N\IFactory;
 use OCP\Security\ISecureRandom;
 use OCP\Server;
 use OCP\Share\IShare;
+use Psr\Log\LoggerInterface;
 use Throwable;
 use function array_key_exists;
 use function in_array;
@@ -58,6 +59,7 @@ class Manager implements IManager {
 		private EncryptionManager $encryptionManager,
 		private IUserManager $userManager,
 		private ISession $session,
+		private LoggerInterface $logger,
 	) {
 		$this->userId = $userSession->getUser() ? $userSession->getUser()->getUID() : null;
 		$this->l10n = $l10nFactory->get('lib');
@@ -175,15 +177,20 @@ class Manager implements IManager {
 
 	#[\Override]
 	public function edit(string $token): Response {
+		$editorId = null;
 		try {
 			/** @var IEditor $editor */
 			$tokenObject = $this->getToken($token);
 			if ($tokenObject->hasBeenAccessed()) {
 				throw new \RuntimeException('Token has already been used and can only be used for followup requests');
 			}
-			$editor = $this->getEditor($tokenObject->getEditor());
+			$editorId = $tokenObject->getEditor();
+			$editor = $this->getEditor($editorId);
 			$this->accessToken($token);
 		} catch (Throwable $throwable) {
+			$this->logger->info('Could not open direct editing token: ' . $throwable->getMessage(), [
+				'editor' => $editorId,
+			]);
 			$this->invalidateToken($token);
 			return new NotFoundResponse();
 		}
