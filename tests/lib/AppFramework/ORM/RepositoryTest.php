@@ -16,10 +16,11 @@ use OCP\AppFramework\ORM\Attribute\Id;
 use OCP\AppFramework\ORM\Attribute\JoinColumn;
 use OCP\AppFramework\ORM\Attribute\ManyToOne;
 use OCP\AppFramework\ORM\Attribute\OneToOne;
+use OCP\AppFramework\ORM\IEntityExpressionBuilder;
 use OCP\AppFramework\ORM\Repository;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\DB\Schema\ColumnType;
-use OCP\IConfig;
+use OCP\IDBConnection;
 use OCP\Server;
 use Test\TestCase;
 
@@ -255,6 +256,32 @@ final class Order {
 	public ?Merchant $merchant = null;
 }
 
+/**
+ * Exposes the query builders of Repository to the tests.
+ *
+ * @extends Repository<Order>
+ */
+final class OrderRepository extends Repository {
+	public const string entityClass = Order::class;
+
+	/**
+	 * @param \Closure(IEntityExpressionBuilder): list<string> $predicates
+	 * @return list<Order>
+	 */
+	public function findWhere(\Closure $predicates): array {
+		$qb = $this->getSelectQueryBuilder();
+		return $qb->where(...$predicates($qb->expr()))->getArrayResult();
+	}
+
+	/**
+	 * @param \Closure(IEntityExpressionBuilder): list<string> $predicates
+	 */
+	public function deleteWhere(\Closure $predicates): int {
+		$qb = $this->getDeleteStatementBuilder();
+		return $qb->where(...$predicates($qb->expr()))->executeStatement();
+	}
+}
+
 #[Entity(name: 'repository_binary')]
 final class BinaryValue {
 	#[Id]
@@ -297,10 +324,9 @@ class RepositoryTest extends TestCase {
 
 	public static function tearDownAfterClass(): void {
 		$entityManager = Server::get(EntityManager::class);
-		$prefix = Server::get(IConfig::class)->getSystemValueString('dbtableprefix', 'oc_');
 		foreach (array_reverse(static::$entitiesClasses) as $entityClass) {
 			try {
-				$entityManager->dropTable($entityClass, $prefix);
+				$entityManager->dropTable($entityClass);
 			} catch (\RuntimeException) {
 				self::assertEquals(NoPrimaryKey::class, $entityClass);
 			}
@@ -971,5 +997,208 @@ class RepositoryTest extends TestCase {
 		$repo->deleteBy(['value' => $binaryValue->value]);
 
 		$this->assertCount(0, iterator_to_array($repo->findBy(['id' => $binaryValue->id])));
+	}
+
+	/**
+	 * @return list<Order>
+	 */
+	private function createOrders(int $count): array {
+		$orderRepo = $this->getRepository(Order::class);
+		$orders = [];
+		for ($i = 0; $i < $count; $i++) {
+			$order = new Order();
+			$orderRepo->insert($order);
+			$orders[] = $order;
+		}
+		return $orders;
+	}
+
+	public function testSelectQueryBuilder(): void {
+		$orders = $this->createOrders(3);
+		$orderRepo = new OrderRepository(Server::get(IDBConnection::class), Server::get(EntityManager::class));
+
+		$found = $orderRepo->findWhere(fn (IEntityExpressionBuilder $expr) => [
+			$expr->gt('id', $orders[0]->id),
+			$expr->lte('id', $orders[1]->id),
+		]);
+		$this->assertCount(1, $found);
+		$this->assertEquals($orders[1]->id, $found[0]->id);
+	}
+
+	public function testDeleteStatementBuilder(): void {
+		$orders = $this->createOrders(3);
+		$orderRepo = new OrderRepository(Server::get(IDBConnection::class), Server::get(EntityManager::class));
+
+		$this->assertEquals(2, $orderRepo->deleteWhere(fn (IEntityExpressionBuilder $expr) => [
+			$expr->in('id', [$orders[0]->id, $orders[2]->id]),
+		]));
+
+		$remaining = iterator_to_array($orderRepo->findBy(['id' => [$orders[0]->id, $orders[1]->id, $orders[2]->id]]), false);
+		$this->assertCount(1, $remaining);
+		$this->assertEquals($orders[1]->id, $remaining[0]->id);
+	}
+
+	/**
+	 * @return array{0: Merchant, 1: Merchant, 2: list<Order>}
+	 */
+	private function createMerchantsWithOrders(): array {
+		$merchantRepo = $this->getRepository(Merchant::class);
+		$orderRepo = $this->getRepository(Order::class);
+
+		$merchant1 = new Merchant();
+		$merchant1->name = 'first';
+		$merchantRepo->insert($merchant1);
+		$merchant2 = new Merchant();
+		$merchant2->name = 'second';
+		$merchantRepo->insert($merchant2);
+
+		$orders = [];
+		foreach ([$merchant1, $merchant1, $merchant2, null] as $merchant) {
+			$order = new Order();
+			$order->merchant = $merchant;
+			$orderRepo->insert($order);
+			$orders[] = $order;
+		}
+
+		return [$merchant1, $merchant2, $orders];
+	}
+
+	/**
+	 * @param iterable<Order> $orders
+	 * @return list<int|null>
+	 */
+	private function getIds(iterable $orders): array {
+		$ids = [];
+		foreach ($orders as $order) {
+			$ids[] = $order->id;
+		}
+		sort($ids);
+		return $ids;
+	}
+
+	public function testFindByManyToOneRelation(): void {
+		[$merchant1, $merchant2, $orders] = $this->createMerchantsWithOrders();
+		$orderRepo = $this->getRepository(Order::class);
+		$orderIds = $this->getIds($orders);
+
+		// by related entity
+		$found = iterator_to_array($orderRepo->findBy(['merchant' => $merchant1]), false);
+		$this->assertEquals([$orders[0]->id, $orders[1]->id], $this->getIds($found));
+		foreach ($found as $order) {
+			$this->assertEquals($merchant1->name, $order->merchant?->name);
+		}
+
+		// by primary key of the related entity
+		$this->assertEquals([$orders[2]->id], $this->getIds($orderRepo->findBy(['merchant' => $merchant2->id])));
+
+		// by a list of related entities and primary keys
+		$this->assertEquals(
+			[$orders[0]->id, $orders[1]->id, $orders[2]->id],
+			$this->getIds($orderRepo->findBy(['merchant' => [$merchant1, $merchant2->id]])),
+		);
+
+		// by missing relation
+		$this->assertEquals([$orders[3]->id], $this->getIds($orderRepo->findBy(['merchant' => null, 'id' => $orderIds])));
+
+		// combined with other criteria
+		$this->assertEquals($orders[1]->id, $orderRepo->findOneBy(['merchant' => $merchant1, 'id' => $orders[1]->id])->id);
+		$this->assertEquals([$orders[1]->id], $this->getIds($orderRepo->findByAfterId(['merchant' => $merchant1], $orders[0]->id, 10)));
+		$this->assertEquals([$orders[0]->id], $this->getIds($orderRepo->findByBeforeId(['merchant' => $merchant1], $orders[1]->id, 10)));
+	}
+
+	public function testDeleteByManyToOneRelation(): void {
+		[$merchant1, $merchant2, $orders] = $this->createMerchantsWithOrders();
+		$orderRepo = $this->getRepository(Order::class);
+
+		$this->assertEquals(2, $orderRepo->deleteBy(['merchant' => $merchant1]));
+		$this->assertEquals(
+			[$orders[2]->id, $orders[3]->id],
+			$this->getIds($orderRepo->findBy(['id' => $this->getIds($orders)])),
+		);
+
+		$this->assertEquals(1, $orderRepo->deleteBy(['merchant' => [$merchant2->id]]));
+	}
+
+	public function testSelectQueryBuilderWithManyToOneRelation(): void {
+		[$merchant1, $merchant2, $orders] = $this->createMerchantsWithOrders();
+		$orderIds = $this->getIds($orders);
+		$orderRepo = new OrderRepository(Server::get(IDBConnection::class), Server::get(EntityManager::class));
+
+		$found = $orderRepo->findWhere(fn (IEntityExpressionBuilder $expr) => [$expr->eq('merchant', $merchant1)]);
+		$this->assertEquals([$orders[0]->id, $orders[1]->id], $this->getIds($found));
+		$this->assertEquals($merchant1->name, $found[0]->merchant?->name);
+
+		$this->assertEquals(
+			[$orders[0]->id, $orders[1]->id, $orders[2]->id],
+			$this->getIds($orderRepo->findWhere(fn (IEntityExpressionBuilder $expr) => [$expr->in('merchant', [$merchant1, $merchant2->id])])),
+		);
+		$this->assertEquals(
+			[$orders[2]->id],
+			$this->getIds($orderRepo->findWhere(fn (IEntityExpressionBuilder $expr) => [$expr->neq('merchant', $merchant1), $expr->in('id', $orderIds)])),
+		);
+		$this->assertEquals(
+			[$orders[3]->id],
+			$this->getIds($orderRepo->findWhere(fn (IEntityExpressionBuilder $expr) => [$expr->isNull('merchant'), $expr->in('id', $orderIds)])),
+		);
+	}
+
+	public function testDeleteStatementBuilderWithManyToOneRelation(): void {
+		[$merchant1, , $orders] = $this->createMerchantsWithOrders();
+		$orderIds = $this->getIds($orders);
+		$orderRepo = new OrderRepository(Server::get(IDBConnection::class), Server::get(EntityManager::class));
+
+		$this->assertEquals(1, $orderRepo->deleteWhere(fn (IEntityExpressionBuilder $expr) => [$expr->notIn('merchant', [$merchant1]), $expr->in('id', $orderIds)]));
+		$this->assertEquals(
+			[$orders[0]->id, $orders[1]->id, $orders[3]->id],
+			$this->getIds($orderRepo->findBy(['id' => $orderIds])),
+		);
+
+		$this->assertEquals(1, $orderRepo->deleteWhere(fn (IEntityExpressionBuilder $expr) => [$expr->isNull('merchant'), $expr->in('id', $orderIds)]));
+	}
+
+	public function testFindByOneToOneOwningSide(): void {
+		$cartRepo = $this->getRepository(Cart::class);
+		$customerRepo = $this->getRepository(Customer::class);
+
+		$customer = new Customer();
+		$customer->name = 'owning side criteria';
+		$customerRepo->insert($customer);
+
+		$cart = new Cart();
+		$cart->customer = $customer;
+		$cartRepo->insert($cart);
+
+		$this->assertEquals($cart->id, $cartRepo->findOneBy(['customer' => $customer])->id);
+		$this->assertEquals($cart->id, $cartRepo->findOneBy(['customer' => $customer->id])->id);
+	}
+
+	public function testFindByInverseSideThrows(): void {
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionMessage('Customer::cart is neither a mapped column nor the owning side of a relation');
+
+		$this->getRepository(Customer::class)->findBy(['cart' => 1])->current();
+	}
+
+	public function testFindByUnknownPropertyThrows(): void {
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionMessage('Order::unknown is neither a mapped column nor the owning side of a relation');
+
+		$this->getRepository(Order::class)->deleteBy(['unknown' => 1]);
+	}
+
+	public function testFindByUnsavedRelatedEntityThrows(): void {
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionMessage('has no primary key');
+
+		$this->getRepository(Order::class)->findBy(['merchant' => new Merchant()])->current();
+	}
+
+	public function testFindByWrongRelatedEntityClassThrows(): void {
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionMessage('Expected an instance of ' . Merchant::class);
+
+		$customer = new Customer();
+		$customer->id = 1;
+		$this->getRepository(Order::class)->findBy(['merchant' => $customer])->current();
 	}
 }
