@@ -93,6 +93,8 @@ abstract class StorageAuthBase extends Base {
 			$noAuth = true;
 		} catch (StorageNotAvailableException $e) {
 			$noAuth = true;
+		} catch (\InvalidArgumentException $e) {
+			$noAuth = true;
 		}
 
 		try {
