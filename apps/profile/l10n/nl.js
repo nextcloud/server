@@ -15,7 +15,7 @@ OC.L10N.register(
     "You & {user}" : "Jij en {user}",
     "You have not added any info yet" : "Je hebt nog geen info toegevoegd",
     "{user} has not added any info yet" : "{user} heeft nog geen info toegevoegd",
-    "Error opening the user status modal, try hard refreshing the page" : "Fout bij het openen van het gebruiker status model, probeer een harde refresh van de pagina",
+    "Error opening the user status modal, try hard refreshing the page" : "Fout bij het openen van het venster voor de gebruikersstatus, probeer de pagina geforceerd te vernieuwen",
     "Edit profile" : "Profiel bewerken",
     "The headline and about sections will show up here" : "Je kopregel en het gedeelte Over verschijnen hier",
     "Profile not found" : "Profiel niet gevonden",

@@ -29,8 +29,8 @@ OC.L10N.register(
     "Tomorrow" : "Morgen",
     "Set reminder for tomorrow" : "Herinnering voor morgen instellen",
     "This weekend" : "Dit weekend",
-    "Set reminder for this weekend" : "Herinnering voor het weekend instellen",
+    "Set reminder for this weekend" : "Herinnering voor dit weekend instellen",
     "Next week" : "Volgende week",
-    "Set reminder for next week" : "Herinnering instellen voor volgende week"
+    "Set reminder for next week" : "Herinnering voor volgende week instellen"
 },
 "nplurals=2; plural=(n != 1);");
