@@ -567,7 +567,6 @@ class AppManagerTest extends TestCase {
 			'test1',
 			'test3',
 			'theming',
-			'twofactor_backupcodes',
 			'viewer',
 			'workflowengine',
 		];
@@ -600,7 +599,6 @@ class AppManagerTest extends TestCase {
 			'test1',
 			'test3',
 			'theming',
-			'twofactor_backupcodes',
 			'viewer',
 			'workflowengine',
 		];
@@ -815,7 +813,6 @@ class AppManagerTest extends TestCase {
 			'test1',
 			'test3',
 			'theming',
-			'twofactor_backupcodes',
 			'viewer',
 			'workflowengine',
 		];
