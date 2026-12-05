@@ -156,8 +156,9 @@ abstract class AuthPublicShareController extends PublicShareController {
 			return $response;
 		}
 
-		$this->session->regenerateId(true, true);
+		// Read first, as the session is cleared when its login can't follow the new session id
 		$response = $this->getRedirect();
+		$this->session->regenerateId(true, true);
 
 		$this->storeTokenSession($this->getToken(), $this->getPasswordHash());
 

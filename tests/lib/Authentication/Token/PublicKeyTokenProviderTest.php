@@ -9,24 +9,31 @@ declare(strict_types=1);
 
 namespace Test\Authentication\Token;
 
+use Doctrine\DBAL\Exception\DeadlockException;
 use OC\Authentication\Exceptions\ExpiredTokenException;
 use OC\Authentication\Exceptions\InvalidTokenException;
 use OC\Authentication\Exceptions\PasswordlessTokenException;
 use OC\Authentication\Exceptions\WipeTokenException;
+use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\PublicKeyToken;
 use OC\Authentication\Token\PublicKeyTokenMapper;
 use OC\Authentication\Token\PublicKeyTokenProvider;
+use OC\DB\Exceptions\DbalException;
 use OC\Memcache\ArrayCache;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\Authentication\Events\TokenInvalidatedEvent;
+use OCP\Authentication\Exceptions\InvalidTokenException as OCPInvalidTokenException;
 use OCP\Authentication\Token\IToken;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\Security\ICrypto;
 use OCP\Security\IHasher;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -40,11 +47,12 @@ class PublicKeyTokenProviderTest extends TestCase {
 	private LoggerInterface&MockObject $logger;
 	private ITimeFactory&MockObject $timeFactory;
 	private ICacheFactory&MockObject $cacheFactory;
+	private ICache&MockObject $cache;
 
 	private int $time;
 	private IHasher $hasher;
 	private ICrypto $crypto;
-	private IEventDispatcher $eventDispatcher;
+	private IEventDispatcher&MockObject $eventDispatcher;
 
 	#[\Override]
 	protected function setUp(): void {
@@ -67,10 +75,12 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$this->timeFactory->method('getTime')
 			->willReturn($this->time);
 		$this->cacheFactory = $this->createMock(ICacheFactory::class);
+		$this->cache = $this->createMock(ICache::class);
+		$this->cacheFactory->method('createInMemory')->willReturn($this->cache);
 
 		$this->hasher = Server::get(IHasher::class);
 		$this->crypto = Server::get(ICrypto::class);
-		$this->eventDispatcher = Server::get(IEventDispatcher::class);
+		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
 
 		$this->tokenProvider = new PublicKeyTokenProvider(
 			$this->mapper,
@@ -268,6 +278,10 @@ class PublicKeyTokenProviderTest extends TestCase {
 			]);
 		$actual = $this->tokenProvider->generateToken($token, $uid, $user, $password, $name, $type, IToken::DO_NOT_REMEMBER);
 
+		$this->mapper->expects($this->once())
+			->method('invalidate')
+			->with(hash('sha512', 'wrongtoken'));
+
 		$this->tokenProvider->getPassword($actual, 'wrongtoken');
 	}
 
@@ -299,6 +313,7 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$this->tokenProvider->setPassword($actual, $token, $newpass);
 
 		$this->assertSame($newpass, $this->tokenProvider->getPassword($actual, 'tokentokentokentokentoken'));
+		$this->assertTrue($this->hasher->verify(sha1($newpass) . $newpass, $actual->getPasswordHash()));
 	}
 
 	public function testSetPasswordInvalidToken(): void {
@@ -312,29 +327,488 @@ class PublicKeyTokenProviderTest extends TestCase {
 	}
 
 	public function testInvalidateToken(): void {
-		$calls = [
-			[hash('sha512', 'token7' . '1f4h9s')],
-			[hash('sha512', 'token7')]
-		];
-
-		$this->mapper->expects($this->exactly(2))
+		$token = $this->loginToken(42, null);
+		$sibling = $this->loginToken(43, 42);
+		$this->mapper->method('getToken')
+			->with(hash('sha512', 'token7' . '1f4h9s'))
+			->willReturn($token);
+		$this->mockLogin($token, $sibling);
+		$deleted = $this->recordDeletedTokens();
+		// A token stored while the instance had no secret
+		$this->mapper->expects($this->once())
 			->method('invalidate')
-			->willReturnCallback(function () use (&$calls): void {
-				$expected = array_shift($calls);
-				$this->assertEquals($expected, func_get_args());
-			});
+			->with(hash('sha512', 'token7'));
+
+		$this->tokenProvider->invalidateToken('token7');
+
+		$this->assertSame([42, 43], $deleted->getArrayCopy());
+	}
+
+	public function testInvalidateTokenThatIsNotStored(): void {
+		$this->mapper->method('getToken')
+			->willThrowException(new DoesNotExistException('nope'));
+		$this->mapper->expects($this->never())
+			->method('getTokensOfLogin');
+		$this->mapper->expects($this->once())
+			->method('invalidate')
+			->with(hash('sha512', 'token7'));
 
 		$this->tokenProvider->invalidateToken('token7');
 	}
 
 	public function testInvalidateTokenById(): void {
-		$id = 123;
+		$this->mockLogin($this->loginToken(42, null), $this->loginToken(43, 42));
+		$deleted = $this->recordDeletedTokens();
+		$this->eventDispatcher->expects($this->exactly(2))
+			->method('dispatchTyped')
+			->with($this->isInstanceOf(TokenInvalidatedEvent::class));
 
+		$this->assertTrue($this->tokenProvider->invalidateTokenById('user', 43));
+
+		$this->assertSame([42, 43], $deleted->getArrayCopy());
+	}
+
+	public function testInvalidateTokenByIdOfALoginWhoseFirstTokenIsGone(): void {
+		$this->mockLogin($this->loginToken(43, 42));
+		$deleted = $this->recordDeletedTokens();
+
+		$this->assertTrue($this->tokenProvider->invalidateTokenById('user', 42));
+
+		$this->assertSame([43], $deleted->getArrayCopy());
+	}
+
+	public function testInvalidateTokenByIdOfAnInvalidatedLogin(): void {
+		$this->mapper->method('getTokenById')
+			->willThrowException(new DoesNotExistException('nope'));
+		$this->mapper->method('getTokensOfLogin')
+			->willReturn([]);
+		$this->mapper->expects($this->never())
+			->method('delete');
+
+		$this->assertFalse($this->tokenProvider->invalidateTokenById('user', 42));
+	}
+
+	public function testInvalidateTokenByIdOfALoginInvalidatedWhileWaitingForTheLock(): void {
+		$this->mapper->method('getTokensOfLogin')
+			->willReturnOnConsecutiveCalls([$this->loginToken(42, null)], []);
+		$this->mapper->method('getTokenById')
+			->willReturnCallback(fn (int $id, bool $forUpdate = false): PublicKeyToken => $forUpdate
+				? throw new DoesNotExistException('nope')
+				: $this->loginToken($id, null));
+		$this->mapper->expects($this->never())
+			->method('delete');
+		$this->eventDispatcher->expects($this->never())
+			->method('dispatchTyped');
+
+		$this->assertFalse($this->tokenProvider->invalidateTokenById('user', 42));
+	}
+
+	public function testInvalidateTokenByIdAlsoInvalidatesTokensRenewedTwiceWhileWaitingForTheLocks(): void {
+		// Token 42 is renewed into 43 while this request waits for its lock, and 43 into 44
+		$this->mapper->expects($this->exactly(4))
+			->method('getTokensOfLogin')
+			->with('user', 42)
+			->willReturnOnConsecutiveCalls(
+				[$this->loginToken(42, null)],
+				[$this->loginToken(43, 42)],
+				[$this->loginToken(44, 42)],
+				[$this->loginToken(44, 42)],
+			);
+		$locked = [];
+		$this->mapper->method('getTokenById')
+			->willReturnCallback(function (int $id, bool $forUpdate = false) use (&$locked): PublicKeyToken {
+				if ($forUpdate) {
+					$locked[] = $id;
+					if ($id !== 44) {
+						throw new DoesNotExistException('nope');
+					}
+				}
+				return $this->loginToken($id, $id === 42 ? null : 42);
+			});
+		$deleted = $this->recordDeletedTokens();
+
+		$this->tokenProvider->invalidateTokenById('user', 42);
+
+		$this->assertSame([42, 43, 44], $locked);
+		$this->assertSame([44], $deleted->getArrayCopy());
+	}
+
+	public function testUpdateLoginKeepsWhatWasChangedWhileWaitingForTheLock(): void {
+		$scanned = $this->loginToken(42, null);
+		$scanned->setName('Firefox');
+		$locked = $this->loginToken(42, null);
+		$locked->setName('Laptop');
+		$this->mapper->method('getTokensOfLogin')
+			->willReturn([$scanned]);
+		$this->mapper->method('getTokenById')
+			->willReturnCallback(fn (int $id, bool $forUpdate = false): PublicKeyToken => $forUpdate ? $locked : $scanned);
 		$this->mapper->expects($this->once())
-			->method('getTokenById')
-			->with($id);
+			->method('update')
+			->with($locked);
 
-		$this->tokenProvider->invalidateTokenById('uid', $id);
+		$this->tokenProvider->updateLogin('user', 42, null, [IToken::SCOPE_FILESYSTEM => false]);
+
+		$this->assertSame('Laptop', $locked->getName());
+		$this->assertSame([IToken::SCOPE_FILESYSTEM => false], $locked->getScopeAsArray());
+	}
+
+	public static function retriedTransactionData(): array {
+		// Each with what every attempt has to run again
+		$cases = [
+			'renewal' => [
+				'transaction' => static fn (PublicKeyTokenProvider $provider) => $provider->renewSessionToken('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken'),
+				'repeated' => ['getTokenById', 'deleteSessionToken', 'insert'],
+			],
+			'change of a login' => [
+				'transaction' => static fn (PublicKeyTokenProvider $provider) => $provider->invalidateTokenById('user', 9),
+				'repeated' => ['getTokensOfLogin', 'delete'],
+			],
+			'password change' => [
+				'transaction' => static fn (PublicKeyTokenProvider $provider, PublicKeyToken $token) => $provider->setPassword($token, 'sourceIdtokentokentokentoken', 'password'),
+				'repeated' => ['deleteTempToken', 'getTokenByUser', 'update'],
+			],
+			'password update' => [
+				'transaction' => static fn (PublicKeyTokenProvider $provider) => $provider->updatePasswords('user', 'password'),
+				'repeated' => ['getTokenByUser', 'invalidate'],
+			],
+			'invalidation of unused tokens' => [
+				'transaction' => static fn (PublicKeyTokenProvider $provider) => $provider->invalidateLastUsedBefore('user', 1000),
+				'repeated' => ['invalidateLastUsedBefore'],
+			],
+		];
+		$data = [];
+		foreach ($cases as $name => $case) {
+			$data[$name] = [...$case, 'nested' => false];
+			$data[$name . ' inside another transaction'] = [...$case, 'nested' => true];
+		}
+		return $data;
+	}
+
+	#[DataProvider(methodName: 'retriedTransactionData')]
+	public function testOnlyTheOutermostTransactionIsRetriedAfterADeadlock(\Closure $transaction, array $repeated, bool $nested): void {
+		$this->config->method('getSystemValueBool')
+			->willReturnMap([
+				['auth.storeCryptedPassword', true, true],
+			]);
+		$token = $this->sessionToken();
+		$token->setPasswordHash('outdated');
+		/** @var array<string, array<int, true>> $calls The attempts that called the method */
+		$calls = [];
+		$attempt = 0;
+		$this->db->method('beginTransaction')->willReturnCallback(function () use (&$attempt): void {
+			$attempt++;
+		});
+		$results = [
+			'getToken' => $token,
+			'getTokenById' => $token,
+			'getTokensOfLogin' => [$token],
+			'getTokenByUser' => [$token],
+			'deleteSessionToken' => true,
+			'invalidateLastUsedBefore' => 1,
+			'insert' => $token,
+			'update' => $token,
+			'delete' => $token,
+			'deleteTempToken' => null,
+			'invalidate' => null,
+		];
+		foreach ($results as $method => $result) {
+			$this->mapper->method($method)->willReturnCallback(function () use (&$calls, &$attempt, $method, $result): mixed {
+				$calls[$method][$attempt] = true;
+				// Every attempt reads rows of its own
+				return is_array($result) ? array_map(static fn (PublicKeyToken $token): PublicKeyToken => clone $token, $result) : $result;
+			});
+		}
+		$this->db->method('inTransaction')->willReturn($nested);
+		$attempts = $nested ? 1 : 2;
+		$this->db->expects($this->exactly($attempts))
+			->method('commit')
+			->willReturnCallback(function () use (&$attempt): void {
+				if ($attempt === 1) {
+					throw DbalException::wrap($this->createMock(DeadlockException::class));
+				}
+			});
+
+		try {
+			$transaction($this->tokenProvider, $token);
+			$this->assertFalse($nested);
+		} catch (DbalException) {
+			$this->assertTrue($nested);
+		}
+
+		foreach ($repeated as $method) {
+			$this->assertSame(range(1, $attempts), array_keys($calls[$method]), $method . ' must run in every attempt and only inside the transaction');
+		}
+	}
+
+	public static function secretsData(): array {
+		return [
+			'password change' => [
+				'call' => static fn (PublicKeyTokenProvider $provider, PublicKeyToken $token) => $provider->setPassword($token, 'sessionIdtokentokentokentoken', 'secret password'),
+				'hidden' => ['setPassword' => [1, 2]],
+			],
+			'renewal' => [
+				'call' => static fn (PublicKeyTokenProvider $provider) => $provider->renewSessionToken('sessionIdtokentokentokentoken', 'newIdtokentokentokentoken'),
+				'hidden' => ['renew' => [0, 1], 'newSessionTokenOfLogin' => [1, 2, 3]],
+			],
+			'new token' => [
+				'call' => static fn (PublicKeyTokenProvider $provider) => $provider->generateToken('sessionIdtokentokentokentoken', 'user', 'User', str_repeat('e', 500), 'Firefox'),
+				'hidden' => ['newToken' => [0, 3]],
+			],
+		];
+	}
+
+	#[DataProvider(methodName: 'secretsData')]
+	public function testSecretsAreKeptOutOfExceptions(\Closure $call, array $hidden): void {
+		$token = $this->loginToken(42, null);
+		$token->setPassword('encrypted password');
+		$token->setPrivateKey('not encrypted with this session id');
+		$token->setPublicKey('public key');
+		$this->db->method('inTransaction')->willReturn(true);
+		$this->mapper->method('getToken')->willReturn($token);
+		$this->mapper->method('getTokenById')->willReturn($token);
+		$this->mapper->method('deleteTempToken')->willReturnCallback(fn () => throw new \LogicException('failed'));
+		$this->config->method('getSystemValueBool')
+			->willReturnMap([
+				['auth.storeCryptedPassword', true, true],
+			]);
+		$ignoreArgs = ini_set('zend.exception_ignore_args', '0');
+		$frames = [];
+
+		try {
+			$call($this->tokenProvider, $token);
+		} catch (\LogicException|\RuntimeException|InvalidTokenException $e) {
+			$frames = $e->getTrace();
+		} finally {
+			ini_set('zend.exception_ignore_args', (string)$ignoreArgs);
+		}
+
+		foreach ($hidden as $function => $positions) {
+			$args = array_column($frames, 'args', 'function');
+			$this->assertArrayHasKey($function, $args);
+			foreach ($positions as $position) {
+				$this->assertInstanceOf(\SensitiveParameterValue::class, $args[$function][$position], $function . ' ' . $position);
+			}
+		}
+	}
+
+	public function testAChangeOfALoginReadsTheTokensAgainAfterADeadlock(): void {
+		$first = $this->loginToken(42, null);
+		$first->setName('Firefox');
+		// Renamed by the transaction that won the deadlock
+		$second = $this->loginToken(42, null);
+		$second->setName('Laptop');
+		$this->mapper->method('getTokensOfLogin')->willReturn([$first]);
+		$locked = [$first, $second];
+		$this->mapper->method('getTokenById')
+			->willReturnCallback(function (int $id, bool $forUpdate = false) use (&$locked, $first): PublicKeyToken {
+				return $forUpdate ? array_shift($locked) : $first;
+			});
+		$updated = [];
+		$this->mapper->method('update')->willReturnCallback(function (PublicKeyToken $token) use (&$updated): PublicKeyToken {
+			$updated[] = $token;
+			if (count($updated) === 1) {
+				throw DbalException::wrap($this->createMock(DeadlockException::class));
+			}
+			return $token;
+		});
+
+		$this->tokenProvider->updateLogin('user', 42, null, [IToken::SCOPE_FILESYSTEM => false]);
+
+		$this->assertSame([$first, $second], $updated);
+		$this->assertSame('Laptop', $second->getName());
+	}
+
+	public static function changeOfALoginData(): array {
+		return [
+			'invalidated by id' => [
+				'change' => static fn (PublicKeyTokenProvider $provider) => $provider->invalidateTokenById('user', 43),
+				'expectedSteps' => ['beginTransaction', 'read 43', 'lock 42', 'lock 43', 'delete 42', 'delete 43', 'commit', 'forget', 'event', 'forget', 'event'],
+			],
+			'invalidated' => [
+				'change' => static fn (PublicKeyTokenProvider $provider) => $provider->invalidateToken('token43'),
+				'expectedSteps' => ['beginTransaction', 'find', 'commit', 'beginTransaction', 'read 42', 'lock 42', 'lock 43', 'delete 42', 'delete 43', 'commit', 'forget', 'event', 'forget', 'event', 'forget'],
+			],
+			'updated' => [
+				'change' => static fn (PublicKeyTokenProvider $provider) => $provider->updateLogin('user', 43, 'Laptop', null),
+				'expectedSteps' => ['beginTransaction', 'read 43', 'lock 42', 'lock 43', 'update 42', 'update 43', 'commit', 'cache', 'cache'],
+			],
+		];
+	}
+
+	#[DataProvider(methodName: 'changeOfALoginData')]
+	public function testALoginIsChangedInOneTransactionAndCachedAfterwards(\Closure $change, array $expectedSteps): void {
+		/** @var list<string> $steps */
+		$steps = [];
+		$tokens = [42 => $this->loginToken(42, null), 43 => $this->loginToken(43, 42)];
+		foreach (['beginTransaction', 'commit', 'rollBack'] as $method) {
+			$this->db->method($method)->willReturnCallback(function () use (&$steps, $method): void {
+				$steps[] = $method;
+			});
+		}
+		$this->mapper->method('getToken')->willReturnCallback(function () use (&$steps, $tokens): PublicKeyToken {
+			$steps[] = 'find';
+			return $tokens[43];
+		});
+		$this->mapper->method('getTokenById')->willReturnCallback(function (int $id, bool $forUpdate = false) use (&$steps, $tokens): PublicKeyToken {
+			$steps[] = ($forUpdate ? 'lock ' : 'read ') . $id;
+			return $tokens[$id];
+		});
+		$this->mapper->method('getTokensOfLogin')->with('user', 42)->willReturn(array_values($tokens));
+		foreach (['delete', 'update'] as $method) {
+			$this->mapper->method($method)->willReturnCallback(function (PublicKeyToken $token) use (&$steps, $method): PublicKeyToken {
+				$steps[] = $method . ' ' . $token->getId();
+				return $token;
+			});
+		}
+		$this->eventDispatcher->method('dispatchTyped')->willReturnCallback(function () use (&$steps): void {
+			$steps[] = 'event';
+		});
+		$this->cache->method('set')->willReturnCallback(function (string $key, mixed $value) use (&$steps): bool {
+			$steps[] = $value === false ? 'forget' : 'cache';
+			return true;
+		});
+
+		$change($this->tokenProvider);
+
+		$this->assertSame($expectedSteps, $steps);
+	}
+
+	public function testInvalidateOtherTokensOfLogin(): void {
+		$current = $this->loginToken(43, 42);
+		$this->mockLogin($this->loginToken(42, null), $current, $this->loginToken(44, 42));
+		$deleted = $this->recordDeletedTokens();
+		$this->eventDispatcher->expects($this->exactly(2))
+			->method('dispatchTyped')
+			->with($this->isInstanceOf(TokenInvalidatedEvent::class));
+
+		$this->tokenProvider->invalidateOtherTokensOfLogin($current);
+
+		$this->assertSame([42, 44], $deleted->getArrayCopy());
+	}
+
+	public function testGetLoginId(): void {
+		$this->assertSame(42, $this->tokenProvider->getLoginId($this->loginToken(43, 42)));
+		$this->assertSame(42, $this->tokenProvider->getLoginId($this->loginToken(42, null)));
+	}
+
+	public static function methodsForPublicKeyTokensData(): array {
+		return [
+			'getLoginId' => ['method' => 'getLoginId'],
+			'markForWipe' => ['method' => 'markForWipe'],
+			'invalidateOtherTokensOfLogin' => ['method' => 'invalidateOtherTokensOfLogin'],
+		];
+	}
+
+	#[DataProvider(methodName: 'methodsForPublicKeyTokensData')]
+	public function testOtherTokenTypesAreRefused(string $method): void {
+		$this->expectException(InvalidTokenException::class);
+
+		$this->tokenProvider->$method($this->createMock(IToken::class));
+	}
+
+	public function testRenewalCachesTheNewTokenAndForgetsTheOldOne(): void {
+		$cached = [];
+		$this->cache->method('set')
+			->willReturnCallback(function (string $key, mixed $value) use (&$cached): bool {
+				$cached[$key] = $value;
+				return true;
+			});
+		$source = $this->sessionToken();
+		$this->mapper->method('getToken')->willReturn($source);
+		$this->mapper->method('getTokenById')->willReturn($source);
+		$this->mapper->method('deleteSessionToken')->willReturn(true);
+
+		$this->tokenProvider->renewSessionToken('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken');
+
+		$this->assertFalse($cached[hash('sha512', 'sourceIdtokentokentokentoken' . '1f4h9s')]);
+		$this->assertArrayHasKey(hash('sha512', 'newIdtokentokentokentoken' . '1f4h9s'), $cached);
+	}
+
+	public function testGetLoginOfUserResolvesAnyTokenOfTheLogin(): void {
+		$first = $this->loginToken(42, null);
+		$first->setLastActivity(1000);
+		$sibling = $this->loginToken(43, 42);
+		$sibling->setLastActivity(1500);
+		$this->mapper->method('getTokenById')
+			->with(43)
+			->willReturn($this->loginToken(43, 42));
+		$this->mapper->expects($this->once())
+			->method('getTokensOfLogin')
+			->with('user', 42)
+			->willReturn([$first, $sibling]);
+
+		// The most recently used token
+		$this->assertSame($sibling, $this->tokenProvider->getLoginOfUser('user', 43));
+	}
+
+	public function testGetLoginOfUserWhoseFirstTokenIsGone(): void {
+		$sibling = $this->loginToken(43, 42);
+		$this->mapper->method('getTokenById')
+			->with(42)
+			->willThrowException(new DoesNotExistException('nope'));
+		$this->mapper->expects($this->once())
+			->method('getTokensOfLogin')
+			->with('user', 42)
+			->willReturn([$sibling]);
+
+		$this->assertSame($sibling, $this->tokenProvider->getLoginOfUser('user', 42));
+	}
+
+	public function testGetLoginOfUserWithoutSuchLogin(): void {
+		$this->mapper->method('getTokenById')
+			->willThrowException(new DoesNotExistException('nope'));
+		$this->mapper->method('getTokensOfLogin')
+			->willReturn([]);
+
+		$this->assertNull($this->tokenProvider->getLoginOfUser('user', 42));
+	}
+
+	public function testGetLoginsOfUser(): void {
+		$first = $this->loginToken(42, null);
+		$first->setLastActivity(1000);
+		$sibling = $this->loginToken(43, 42);
+		$sibling->setLastActivity(1500);
+		$appPassword = $this->loginToken(50, null);
+		$appPassword->setType(IToken::PERMANENT_TOKEN);
+		$this->mapper->method('getTokenByUser')
+			->with('user')
+			->willReturn([$first, $appPassword, $sibling]);
+
+		// Each login as its most recently used token
+		$this->assertSame([42 => $sibling, 50 => $appPassword], $this->tokenProvider->getLoginsOfUser('user'));
+	}
+
+	public function testGetAllLoginsOfUser(): void {
+		$first = $this->loginToken(42, null);
+		$appPassword = $this->loginToken(50, null);
+		$appPassword->setType(IToken::PERMANENT_TOKEN);
+		$sibling = $this->loginToken(51, 42);
+		$this->mapper->method('getAllTokensByUser')
+			->with('user')
+			->willReturnCallback(function () use ($first, $appPassword, $sibling): \Generator {
+				yield $first;
+				yield $appPassword;
+				yield $sibling;
+			});
+
+		// Each login once, as the first of its tokens
+		$this->assertSame([42 => $first, 50 => $appPassword], iterator_to_array($this->tokenProvider->getAllLoginsOfUser('user')));
+	}
+
+	public function testMarkForWipe(): void {
+		$first = $this->loginToken(42, null);
+		$sibling = $this->loginToken(43, 42);
+		$this->mockLogin($first, $sibling);
+		$updated = [];
+		$this->mapper->method('update')
+			->willReturnCallback(function (PublicKeyToken $token) use (&$updated): PublicKeyToken {
+				$updated[$token->getId()] = $token->getType();
+				return $token;
+			});
+
+		$this->assertSame([$first, $sibling], $this->tokenProvider->markForWipe($sibling));
+
+		$this->assertSame([42 => IToken::WIPE_TOKEN, 43 => IToken::WIPE_TOKEN], $updated);
 	}
 
 	public function testInvalidateOldTokens(): void {
@@ -367,6 +841,9 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$this->mapper->expects($this->once())
 			->method('invalidateExpired')
 			->with($this->time - 900);
+		$this->mapper->expects($this->once())
+			->method('deleteSuperseded')
+			->with($this->time - IProvider::SUPERSEDED_GRACE_PERIOD);
 
 		$this->tokenProvider->invalidateOldTokens();
 	}
@@ -385,16 +862,13 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$user = 'User';
 		$password = null;
 		$name = 'User-Agent: Mozilla/5.0 (Windows; U; Windows NT 5.1; en-US; rv:1.9.2.12) Gecko/20101026 Firefox/3.6.12';
-		$type = IToken::PERMANENT_TOKEN;
+		$type = IToken::TEMPORARY_TOKEN;
 
 		$oldToken = $this->tokenProvider->generateToken($token, $uid, $user, $password, $name, $type, IToken::DO_NOT_REMEMBER);
-		$oldToken->setId(1);
+		$this->assertInstanceOf(PublicKeyToken::class, $oldToken);
+		$oldToken->setId(7);
+		$this->mapper->method('getTokenById')->with(7, true)->willReturn($oldToken);
 
-		$this->config->method('getUserKeys')
-			->with($uid, 'login_token_2fa')
-			->willReturn([]);
-		$this->config->expects($this->never())
-			->method('setUserValue');
 		$this->mapper
 			->expects($this->once())
 			->method('getToken')
@@ -403,20 +877,21 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$this->mapper
 			->expects($this->once())
 			->method('insert')
-			->with($this->callback(function (PublicKeyToken $token) use ($user, $uid, $name) {
+			->with($this->callback(function (PublicKeyToken $token) use ($user, $uid, $name, $oldToken) {
 				return $token->getUID() === $uid
 					&& $token->getLoginName() === $user
 					&& $token->getName() === $name
 					&& $token->getType() === IToken::DO_NOT_REMEMBER
 					&& $token->getLastActivity() === $this->time
-					&& $token->getPassword() === null;
+					&& $token->getPassword() === null
+					&& $token->getLoginId() === 7
+					&& $token->getPublicKey() !== $oldToken->getPublicKey();
 			}));
 		$this->mapper
 			->expects($this->once())
-			->method('delete')
-			->with($this->callback(function ($token) use ($oldToken) {
-				return $token === $oldToken;
-			}));
+			->method('deleteSessionToken')
+			->with(7)
+			->willReturn(true);
 
 		$this->tokenProvider->renewSessionToken('oldIdtokentokentokentoken', 'newIdtokentokentokentoken');
 	}
@@ -427,20 +902,17 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$user = 'User';
 		$password = 'password';
 		$name = 'User-Agent: Mozilla/5.0 (Windows; U; Windows NT 5.1; en-US; rv:1.9.2.12) Gecko/20101026 Firefox/3.6.12';
-		$type = IToken::PERMANENT_TOKEN;
+		$type = IToken::TEMPORARY_TOKEN;
 
 		$this->config->method('getSystemValueBool')
 			->willReturnMap([
 				['auth.storeCryptedPassword', true, true],
 			]);
 		$oldToken = $this->tokenProvider->generateToken($token, $uid, $user, $password, $name, $type, IToken::DO_NOT_REMEMBER);
-		$oldToken->setId(1);
+		$this->assertInstanceOf(PublicKeyToken::class, $oldToken);
+		$oldToken->setId(7);
+		$this->mapper->method('getTokenById')->with(7, true)->willReturn($oldToken);
 
-		$this->config->method('getUserKeys')
-			->with($uid, 'login_token_2fa')
-			->willReturn([]);
-		$this->config->expects($this->never())
-			->method('setUserValue');
 		$this->mapper
 			->expects($this->once())
 			->method('getToken')
@@ -449,63 +921,359 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$this->mapper
 			->expects($this->once())
 			->method('insert')
-			->with($this->callback(function (PublicKeyToken $token) use ($user, $uid, $name): bool {
+			->with($this->callback(function (PublicKeyToken $token) use ($user, $uid, $name, $oldToken): bool {
 				return $token->getUID() === $uid
 					&& $token->getLoginName() === $user
 					&& $token->getName() === $name
 					&& $token->getType() === IToken::DO_NOT_REMEMBER
 					&& $token->getLastActivity() === $this->time
 					&& $token->getPassword() !== null
-					&& $this->tokenProvider->getPassword($token, 'newIdtokentokentokentoken') === 'password';
+					&& $this->tokenProvider->getPassword($token, 'newIdtokentokentokentoken') === 'password'
+					&& $token->getPasswordHash() === $oldToken->getPasswordHash()
+					&& $token->getLoginId() === 7;
 			}));
 		$this->mapper
 			->expects($this->once())
-			->method('delete')
-			->with($this->callback(function ($token) use ($oldToken): bool {
-				return $token === $oldToken;
-			}));
+			->method('deleteSessionToken')
+			->with(7)
+			->willReturn(true);
 
 		$this->tokenProvider->renewSessionToken('oldIdtokentokentokentoken', 'newIdtokentokentokentoken');
 	}
 
-	public function testRenewSessionTokenKeepsPendingSecondFactor(): void {
-		$uid = 'user';
+	public function testRenewSessionTokenThatWasRenewedOrInvalidatedMeanwhile(): void {
+		$oldToken = $this->sessionToken();
+		// Found by the lookup and, without row locks, by the read that follows it
+		$this->mapper->method('getToken')->willReturn($oldToken);
+		$this->mapper->method('getTokenById')->with(9, true)->willReturn($oldToken);
+		$this->mapper->method('deleteSessionToken')->with(9)->willReturn(false);
 
-		$oldToken = $this->tokenProvider->generateToken('oldIdtokentokentokentoken', $uid, 'User', null, 'name');
-		$oldToken->setId(1);
+		$this->mapper->expects($this->never())
+			->method('insert');
+		$this->expectException(InvalidTokenException::class);
 
-		$this->mapper
-			->expects($this->once())
-			->method('getToken')
-			->with(hash('sha512', 'oldIdtokentokentokentoken' . '1f4h9s'))
-			->willReturn($oldToken);
-		$this->mapper
-			->expects($this->once())
+		$this->tokenProvider->renewSessionToken('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken');
+	}
+
+	public function testRenewSessionTokenThatIsGoneOnceLocked(): void {
+		$oldToken = $this->sessionToken();
+		$this->mapper->method('getToken')->willReturn($oldToken);
+		// A concurrent renewal or an invalidation deleted it while this request waited for the lock
+		$this->mapper->method('getTokenById')->with(9, true)->willThrowException(new DoesNotExistException('nope'));
+
+		$this->mapper->expects($this->never())
+			->method('insert');
+		$this->expectException(InvalidTokenException::class);
+
+		$this->tokenProvider->renewSessionToken('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken');
+	}
+
+	public function testRenewSessionTokenThatWasEncryptedWithoutTheSecret(): void {
+		$this->config->method('getSystemValueBool')
+			->willReturnMap([
+				['auth.storeCryptedPassword', true, true],
+			]);
+		$source = $this->sessionToken('password');
+		$source->setPrivateKey($this->crypto->encrypt(
+			$this->crypto->decrypt($source->getPrivateKey(), 'sourceIdtokentokentokentoken' . '1f4h9s'),
+			'sourceIdtokentokentokentoken',
+		));
+		$this->mapper->method('getToken')->willReturn($source);
+		$this->mapper->method('getTokenById')->with(9, true)->willReturn($source);
+		$this->mapper->method('deleteSessionToken')->willReturn(true);
+
+		$renewed = $this->tokenProvider->renewSessionToken('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken');
+
+		$this->assertSame('password', $this->tokenProvider->getPassword($renewed, 'newIdtokentokentokentoken'));
+	}
+
+	public function testARenewedSessionTokenKeepsALongPassword(): void {
+		$this->config->method('getSystemValueBool')
+			->willReturnMap([
+				['auth.storeCryptedPassword', true, true],
+			]);
+		// Doesn't fit the default key size
+		$password = str_repeat('p', 300);
+		$source = $this->sessionToken($password);
+		$this->mapper->method('getToken')->willReturn($source);
+		$this->mapper->method('getTokenById')->with(9, true)->willReturn($source);
+		$this->mapper->method('deleteSessionToken')->willReturn(true);
+
+		$renewed = $this->tokenProvider->renewSessionToken('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken');
+
+		$this->assertSame($password, $this->tokenProvider->getPassword($renewed, 'newIdtokentokentokentoken'));
+	}
+
+	public function testRenewalIsRetriedAfterADeadlock(): void {
+		/** @var list<string> $steps */
+		$steps = [];
+		$this->cache->method('set')
+			->willReturnCallback(function () use (&$steps): bool {
+				$steps[] = 'cache';
+				return true;
+			});
+		$source = $this->sessionToken();
+		// The transaction that won the deadlock renamed and restricted the login
+		$changed = clone $source;
+		$changed->setName('Laptop');
+		$changed->setScope([IToken::SCOPE_FILESYSTEM => false]);
+		$this->mapper->method('getToken')->willReturn($source);
+		$this->mapper->expects($this->exactly(2))
+			->method('getTokenById')
+			->with(9, true)
+			->willReturnOnConsecutiveCalls($source, $changed);
+		$this->mapper->method('deleteSessionToken')->willReturn(true);
+		$this->db->method('commit')
+			->willReturnCallback(function () use (&$steps): void {
+				$steps[] = 'commit';
+			});
+		$attempts = 0;
+		$this->mapper->method('insert')->willReturnCallback(function (PublicKeyToken $token) use (&$steps, &$attempts): PublicKeyToken {
+			$steps[] = 'insert';
+			if (++$attempts === 1) {
+				throw DbalException::wrap($this->createMock(DeadlockException::class));
+			}
+			return $token;
+		});
+		$steps = [];
+
+		$renewed = $this->tokenProvider->renewSessionToken('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken');
+
+		$this->assertSame('Laptop', $renewed->getName());
+		$this->assertSame([IToken::SCOPE_FILESYSTEM => false], $renewed->getScopeAsArray());
+		// Looking up the source caches it, the result is cached after the commit
+		$this->assertSame(['cache', 'insert', 'insert', 'commit', 'cache', 'cache'], $steps);
+	}
+
+	public function testRenewedSessionTokenTakesTheCurrentStateOfTheSource(): void {
+		$this->config->method('getSystemValueBool')
+			->willReturnMap([
+				['auth.storeCryptedPassword', true, true],
+			]);
+		// Renamed, restricted and given a new password by other requests after this one read it from the cache
+		$current = $this->sessionToken('new password', 'Laptop');
+		$current->setScope([IToken::SCOPE_FILESYSTEM => false]);
+		$current->setExpires($this->time + 3600);
+		$cached = $this->sessionToken('old password');
+		$this->mapper->method('getToken')->willReturn($cached);
+		$this->mapper->method('getTokenById')->with(9, true)->willReturn($current);
+		$this->mapper->method('deleteSessionToken')->willReturn(true);
+
+		$this->mapper->expects($this->once())
 			->method('insert')
-			->willReturnCallback(function (PublicKeyToken $token): PublicKeyToken {
-				$token->setId(2);
+			->with($this->callback(fn (PublicKeyToken $token): bool => $token->getName() === 'Laptop'
+				&& $token->getScopeAsArray() === [IToken::SCOPE_FILESYSTEM => false]
+				&& $token->getRemember() === IToken::REMEMBER
+				&& $token->getExpires() === $this->time + 3600
+				&& $this->tokenProvider->getPassword($token, 'newIdtokentokentokentoken') === 'new password'));
+
+		$this->tokenProvider->renewSessionToken('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken');
+	}
+
+	public function testUpdateLogin(): void {
+		$first = $this->loginToken(42, null);
+		$first->setName('Firefox');
+		$sibling = $this->loginToken(43, 42);
+		$sibling->setName('Firefox');
+		$this->mockLogin($first, $sibling);
+		$updated = [];
+		$this->mapper->method('update')
+			->willReturnCallback(function (PublicKeyToken $token) use (&$updated): PublicKeyToken {
+				$updated[$token->getId()] = ['name' => $token->getName(), 'scope' => $token->getScopeAsArray()];
 				return $token;
 			});
-		$this->mapper
-			->expects($this->once())
-			->method('delete')
-			->with($oldToken);
-		$this->config->method('getUserKeys')
-			->with($uid, 'login_token_2fa')
-			->willReturn(['1', '7']);
-		$this->config->method('getUserValue')
-			->with($uid, 'login_token_2fa', '1')
-			->willReturn('1234');
-		$this->config->expects($this->once())
-			->method('setUserValue')
-			->with($uid, 'login_token_2fa', '2', '1234');
-		$this->config->expects($this->once())
-			->method('deleteUserValue')
-			->with($uid, 'login_token_2fa', '1');
 
-		$newToken = $this->tokenProvider->renewSessionToken('oldIdtokentokentokentoken', 'newIdtokentokentokentoken');
+		// By any token of the login
+		$this->tokenProvider->updateLogin('user', 43, 'Laptop', null);
 
-		$this->assertSame(2, $newToken->getId());
+		$this->assertSame([
+			42 => ['name' => 'Laptop', 'scope' => [IToken::SCOPE_FILESYSTEM => true]],
+			43 => ['name' => 'Laptop', 'scope' => [IToken::SCOPE_FILESYSTEM => true]],
+		], $updated);
+	}
+
+	public function testRenewSessionTokenThatCannotBeDecrypted(): void {
+		$this->config->method('getSystemValueBool')
+			->willReturnMap([
+				['auth.storeCryptedPassword', true, true],
+			]);
+		$oldToken = $this->sessionToken('password');
+		$oldToken->setPrivateKey('not encrypted with this session id');
+		$this->mapper->method('getToken')->willReturn($oldToken);
+		$this->mapper->method('getTokenById')->with(9, true)->willReturn($oldToken);
+
+		// The renewal fails as a whole, it does not invalidate the login on the side
+		$this->mapper->expects($this->never())
+			->method('getTokensOfLogin');
+		$this->mapper->expects($this->never())
+			->method('invalidate');
+		$this->mapper->expects($this->never())
+			->method('deleteSessionToken');
+		$this->expectException(InvalidTokenException::class);
+
+		$this->tokenProvider->renewSessionToken('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken');
+	}
+
+	public static function refusedRenewalSourceData(): array {
+		return [
+			'app password' => ['type' => IToken::PERMANENT_TOKEN, 'meanwhile' => null],
+			'one-time token' => ['type' => IToken::ONETIME_TOKEN, 'meanwhile' => null],
+			'marked for wipe meanwhile' => ['type' => IToken::TEMPORARY_TOKEN, 'meanwhile' => static fn (PublicKeyToken $token) => $token->wipe()],
+			'grace period ended meanwhile' => ['type' => IToken::TEMPORARY_TOKEN, 'meanwhile' => static fn (PublicKeyToken $token) => $token->setSupersededAt(1)],
+			// As SQLite can do
+			'id reused for another token meanwhile' => ['type' => IToken::TEMPORARY_TOKEN, 'meanwhile' => static fn (PublicKeyToken $token) => $token->setToken('another token')],
+		];
+	}
+
+	#[DataProvider(methodName: 'refusedRenewalSourceData')]
+	public function testRenewSessionTokenRefusesTheSource(int $type, ?\Closure $meanwhile): void {
+		$this->mockRefusedRenewalSource($type, $meanwhile);
+
+		$this->tokenProvider->renewSessionToken('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken');
+	}
+
+	#[DataProvider(methodName: 'refusedRenewalSourceData')]
+	public function testRenewSessionTokenWithGracePeriodRefusesTheSource(int $type, ?\Closure $meanwhile): void {
+		$this->mockRefusedRenewalSource($type, $meanwhile);
+		$this->mapper->expects($this->never())
+			->method('update');
+
+		$this->tokenProvider->renewSessionTokenWithGracePeriod('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken', fn () => $this->fail('Nothing is stored with a refused renewal'));
+	}
+
+	private function mockRefusedRenewalSource(int $type, ?\Closure $meanwhile): void {
+		$sourceToken = $this->sessionToken(type: $type);
+		// The token as this request found it, in the cache or the database
+		$this->mapper->method('getToken')->willReturn(clone $sourceToken);
+		if ($meanwhile !== null) {
+			$meanwhile($sourceToken);
+		}
+		$this->mapper->method('getTokenById')->with(9, true)->willReturn($sourceToken);
+
+		$this->mapper->expects($this->never())
+			->method('deleteSessionToken');
+		$this->mapper->expects($this->never())
+			->method('insert');
+		// Includes the exceptions for expired and wiped tokens
+		$this->expectException(OCPInvalidTokenException::class);
+	}
+
+	public function testRenewSessionTokenWithGracePeriodKeepsTheSource(): void {
+		$source = $this->sessionToken();
+		$source->setLoginId(5);
+		$source->setLastActivity($this->time - 30);
+		$this->mapper->method('getToken')->willReturn($source);
+		$this->mapper->method('getTokenById')->with(9, true)->willReturn($source);
+
+		$this->mapper->expects($this->never())
+			->method('deleteSessionToken');
+		// Requests that still send the old session id can renew it as well during the grace period
+		$this->mapper->expects($this->once())
+			->method('update')
+			->with($this->callback(fn (PublicKeyToken $token): bool => $token->getId() === 9
+				&& $token->getSupersededAt() === $this->time
+				&& $token->getLastActivity() === $this->time));
+		$this->mapper->expects($this->once())
+			->method('insert')
+			->with($this->callback(fn (PublicKeyToken $token): bool => $token->getLoginId() === 5 && $token->getSupersededAt() === null));
+
+		$this->tokenProvider->renewSessionTokenWithGracePeriod('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken');
+	}
+
+	public function testRenewSessionTokenWithGracePeriodStoresInItsTransaction(): void {
+		/** @var list<string> $steps */
+		$steps = [];
+		$this->cache->method('set')
+			->willReturnCallback(function () use (&$steps): bool {
+				$steps[] = 'cache';
+				return true;
+			});
+		$source = $this->sessionToken();
+		$this->mapper->method('getToken')->willReturn($source);
+		$this->mapper->method('getTokenById')->with(9, true)->willReturn($source);
+		$commits = 0;
+		foreach (['beginTransaction', 'commit', 'rollBack'] as $method) {
+			$this->db->method($method)
+				->willReturnCallback(function () use (&$steps, &$commits, $method): void {
+					$steps[] = $method;
+					if ($method === 'commit' && ++$commits === 1) {
+						throw DbalException::wrap($this->createMock(DeadlockException::class));
+					}
+				});
+		}
+
+		$steps = [];
+		$this->tokenProvider->renewSessionTokenWithGracePeriod('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken', function () use (&$steps): void {
+			$steps[] = 'store';
+		});
+
+		// Looking up the source caches it, the result is cached after the commit
+		$this->assertSame(['cache', 'beginTransaction', 'store', 'commit', 'rollBack', 'beginTransaction', 'store', 'commit', 'cache', 'cache'], $steps);
+	}
+
+	public function testRenewSessionTokenWithGracePeriodOfASupersededSource(): void {
+		$source = $this->sessionToken();
+		// A concurrent request renewed it already
+		$source->setSupersededAt($this->time - 30);
+		$source->setLastActivity($this->time - 30);
+		$this->mapper->method('getToken')->willReturn($source);
+		$this->mapper->method('getTokenById')->with(9, true)->willReturn($source);
+
+		// Its grace period doesn't start again, but the renewal still writes it
+		$this->mapper->expects($this->once())
+			->method('update')
+			->with($this->callback(fn (PublicKeyToken $token): bool => $token->getSupersededAt() === $this->time - 30
+				&& $token->getLastActivity() === $this->time));
+		$this->mapper->expects($this->once())
+			->method('insert');
+
+		$this->tokenProvider->renewSessionTokenWithGracePeriod('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken');
+	}
+
+	public function testRenewSessionTokenWithGracePeriodWritesTheSourceInTheSameSecond(): void {
+		$source = $this->sessionToken();
+		$source->setSupersededAt($this->time);
+		$source->setLastActivity($this->time);
+		$source->resetUpdatedFields();
+		$this->mapper->method('getToken')->willReturn($source);
+		$this->mapper->method('getTokenById')->with(9, true)->willReturn($source);
+
+		$this->mapper->expects($this->once())
+			->method('update')
+			->with($this->callback(fn (PublicKeyToken $token): bool => array_keys($token->getUpdatedFields()) === ['lastActivity']
+				&& $token->getLastActivity() === $this->time + 1));
+
+		$this->tokenProvider->renewSessionTokenWithGracePeriod('sourceIdtokentokentokentoken', 'newIdtokentokentokentoken');
+	}
+
+	public function testGetSupersededTokenMarkedForWipe(): void {
+		$token = $this->sessionToken();
+		$token->setSupersededAt($this->time - IProvider::SUPERSEDED_GRACE_PERIOD - 1);
+		$token->wipe();
+		$this->mapper->method('getToken')->willReturn($token);
+
+		$this->expectException(WipeTokenException::class);
+
+		$this->tokenProvider->getToken('sourceIdtokentokentokentoken');
+	}
+
+	public static function supersededTokenData(): array {
+		return [
+			'within the grace period' => ['supersededAgo' => IProvider::SUPERSEDED_GRACE_PERIOD, 'valid' => true],
+			'after the grace period' => ['supersededAgo' => IProvider::SUPERSEDED_GRACE_PERIOD + 1, 'valid' => false],
+		];
+	}
+
+	#[DataProvider(methodName: 'supersededTokenData')]
+	public function testGetSupersededToken(int $supersededAgo, bool $valid): void {
+		$token = $this->sessionToken();
+		$token->setSupersededAt($this->time - $supersededAgo);
+		$this->mapper->method('getToken')->willReturn($token);
+
+		if (!$valid) {
+			$this->expectException(InvalidTokenException::class);
+		}
+		$this->assertSame($token, $this->tokenProvider->getToken('sourceIdtokentokentokentoken'));
 	}
 
 	public function testGetToken(): void {
@@ -659,7 +1427,8 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$oldToken = 'oldtokentokentokentokentoken';
 		$newToken = 'newtokentokentokentokentoken';
 
-		$this->cacheFactory->method('createInMemory')
+		$cacheFactory = $this->createMock(ICacheFactory::class);
+		$cacheFactory->method('createInMemory')
 			->willReturn(new ArrayCache());
 		$tokenProvider = new PublicKeyTokenProvider(
 			$this->mapper,
@@ -669,7 +1438,7 @@ class PublicKeyTokenProviderTest extends TestCase {
 			$this->logger,
 			$this->timeFactory,
 			$this->hasher,
-			$this->cacheFactory,
+			$cacheFactory,
 			$this->eventDispatcher,
 		);
 
@@ -872,5 +1641,86 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$this->assertSame([$outdatedSession1->getToken(), $outdatedSession2->getToken()], $invalidated);
 		$this->assertSame('bar2', $this->tokenProvider->getPassword($outdatedAppPassword, 'apptokentokentokentoken'));
 		$this->assertSame('bar', $this->tokenProvider->getPassword($outdatedSession1, 'outdated1tokentokentokentoken'));
+	}
+
+	public function testUpdatePasswordsForgetsInvalidatedSessionsOnceCommitted(): void {
+		$this->config->method('getSystemValueBool')
+			->willReturnMap([
+				['auth.storeCryptedPassword', true, true],
+			]);
+		$session = $this->sessionToken('old password');
+		$this->mapper->method('getTokenByUser')
+			->with('user')
+			->willReturn([$session]);
+		/** @var list<string> $steps */
+		$steps = [];
+		foreach (['beginTransaction', 'commit', 'rollBack'] as $method) {
+			$this->db->method($method)->willReturnCallback(function () use (&$steps, $method): void {
+				$steps[] = $method;
+			});
+		}
+		$this->mapper->method('invalidate')->willReturnCallback(function () use (&$steps): void {
+			$steps[] = 'invalidate';
+		});
+		$this->eventDispatcher->method('dispatchTyped')->willReturnCallback(function () use (&$steps): void {
+			$steps[] = 'event';
+		});
+		$this->cache->method('set')->willReturnCallback(function (string $key, mixed $value) use (&$steps): bool {
+			$steps[] = $value === false ? 'forget' : 'cache';
+			return true;
+		});
+
+		$this->tokenProvider->updatePasswords('user', 'new password');
+
+		$this->assertSame(['beginTransaction', 'invalidate', 'commit', 'forget', 'event'], $steps);
+	}
+
+	/**
+	 * A session token with the id 9 and the session id 'sourceIdtokentokentokentoken'
+	 */
+	private function sessionToken(?string $password = null, string $name = 'Firefox', int $type = IToken::TEMPORARY_TOKEN): PublicKeyToken {
+		$token = $this->tokenProvider->generateToken('sourceIdtokentokentokentoken', 'user', 'User', $password, $name, $type, IToken::REMEMBER);
+		$this->assertInstanceOf(PublicKeyToken::class, $token);
+		$token->setId(9);
+		return $token;
+	}
+
+	/**
+	 * A session token $id that belongs to the login $loginId, or starts its own login if null
+	 */
+	private function loginToken(int $id, ?int $loginId): PublicKeyToken {
+		$token = new PublicKeyToken();
+		$token->setId($id);
+		$token->setUid('user');
+		$token->setLoginId($loginId);
+		$token->setToken('hash' . $id);
+		$token->setType(IToken::TEMPORARY_TOKEN);
+		$token->setRemember(IToken::REMEMBER);
+		return $token;
+	}
+
+	/**
+	 * The tokens of login 42, each found by the search and locked by its id
+	 */
+	private function mockLogin(PublicKeyToken ...$tokens): void {
+		$this->mapper->method('getTokensOfLogin')
+			->with('user', 42)
+			->willReturn($tokens);
+		$tokensById = array_combine(array_map(fn (PublicKeyToken $token): int => $token->getId(), $tokens), $tokens);
+		$this->mapper->method('getTokenById')
+			->willReturnCallback(fn (int $id): PublicKeyToken => $tokensById[$id] ?? throw new DoesNotExistException('nope'));
+	}
+
+	/**
+	 * @return \ArrayObject<int, int> The ids of the tokens the mapper deletes, in order
+	 */
+	private function recordDeletedTokens(): \ArrayObject {
+		$deleted = new \ArrayObject();
+		$this->mapper->method('delete')
+			->willReturnCallback(function (PublicKeyToken $token) use ($deleted): PublicKeyToken {
+				$deleted[] = $token->getId();
+				return $token;
+			});
+		return $deleted;
 	}
 }

@@ -36,10 +36,11 @@ class RememberLoginTokenMapperTest extends TestCase {
 		parent::tearDown();
 	}
 
-	private function createToken(string $token): void {
+	private function createToken(string $token, ?int $supersededAt = null): void {
 		$rememberLoginToken = new RememberLoginToken();
 		$rememberLoginToken->uid = self::UID;
 		$rememberLoginToken->token = $token;
+		$rememberLoginToken->supersededAt = $supersededAt;
 		$this->mapper->insert($rememberLoginToken);
 	}
 
@@ -53,6 +54,42 @@ class RememberLoginTokenMapperTest extends TestCase {
 
 		$this->expectException(DoesNotExistException::class);
 		$this->mapper->findByToken('token');
+	}
+
+	public function testGetIssuedAt(): void {
+		$before = time();
+		$this->createToken('token');
+
+		$issuedAt = $this->mapper->getIssuedAt($this->mapper->findByToken('token'));
+		$this->assertGreaterThanOrEqual($before, $issuedAt);
+		$this->assertLessThanOrEqual(time(), $issuedAt);
+	}
+
+	public function testMarkSuperseded(): void {
+		$this->createToken('token');
+		$this->createToken('otherToken');
+		$token = $this->mapper->findByToken('token');
+		$this->assertNull($token->supersededAt);
+
+		$this->mapper->markSuperseded($token, 1000);
+		// a concurrent request with the same token must not extend the grace period
+		$this->mapper->markSuperseded($token, 2000);
+
+		$this->assertSame(1000, $this->mapper->findByToken('token')->supersededAt);
+		$this->assertNull($this->mapper->findByToken('otherToken')->supersededAt);
+	}
+
+	public function testDeleteSupersededBefore(): void {
+		$this->createToken('current');
+		$this->createToken('replaced', 1000);
+		$this->createToken('replacedInGrace', 1001);
+
+		$this->assertSame(1, $this->mapper->deleteSupersededBefore(1001));
+		$this->assertSame(self::UID, $this->mapper->findByToken('current')->uid);
+		$this->assertSame(self::UID, $this->mapper->findByToken('replacedInGrace')->uid);
+
+		$this->expectException(DoesNotExistException::class);
+		$this->mapper->findByToken('replaced');
 	}
 
 	public function testDeleteOlderThanBeforeSnowflakeEpoch(): void {

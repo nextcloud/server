@@ -39,11 +39,14 @@ use OCP\IUser;
 use OCP\Lockdown\ILockdownManager;
 use OCP\Security\Bruteforce\IThrottler;
 use OCP\Security\ISecureRandom;
+use OCP\Session\Exceptions\SessionNotAvailableException;
 use OCP\User\Events\BeforeUserLoggedInEvent;
 use OCP\User\Events\PostLoginEvent;
 use OCP\User\Events\UserLoggedInEvent;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\ExpectationFailedException;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
@@ -53,6 +56,8 @@ use function get_class_methods;
 
 #[Group(name: 'DB')]
 class SessionTest extends TestCase {
+	private const REMEMBER_ME_LIFETIME = 60 * 60 * 24 * 15;
+
 	private ITimeFactory&MockObject $timeFactory;
 	private IProvider&MockObject $tokenProvider;
 	private IConfig&MockObject $config;
@@ -848,6 +853,90 @@ class SessionTest extends TestCase {
 		self::assertTrue($loginResult);
 	}
 
+	public static function dataInvalidatedOneTimeToken(): array {
+		return [
+			'used for the first time' => ['invalidated' => true],
+			'already used by another request' => ['invalidated' => false],
+		];
+	}
+
+	#[DataProvider(methodName: 'dataInvalidatedOneTimeToken')]
+	public function testTryTokenLoginWithAOneTimeToken(bool $invalidated): void {
+		$request = $this->createMock(IRequest::class);
+		$request->method('getHeader')->with('Authorization')->willReturn('Bearer one-time-token');
+		$request->method('getPathInfo')->willReturn('/core/getapppassword-onetime');
+		$this->tokenProvider->method('getToken')
+			->with('one-time-token')
+			->willReturn($this->oneTimeToken());
+		$this->tokenProvider->expects(self::once())
+			->method('invalidateTokenById')
+			->with('johnny', 42)
+			->willReturn($invalidated);
+		$user = $this->createMock(IUser::class);
+		$user->method('isEnabled')->willReturn(true);
+		$user->method('getUID')->willReturn('johnny');
+		$this->manager->method('get')
+			->with('johnny')
+			->willReturn($user);
+		$stored = $removed = [];
+		$this->session->method('set')
+			->willReturnCallback(function (string $key) use (&$stored): void {
+				$stored[] = $key;
+			});
+		$this->session->method('remove')
+			->willReturnCallback(function (string $key) use (&$removed): void {
+				$removed[] = $key;
+			});
+
+		$this->assertSame($invalidated, $this->userSession->tryTokenLogin($request));
+
+		$this->assertSame($invalidated, in_array('one_time_token', $stored, true));
+		$this->assertSame(!$invalidated, in_array('user_id', $removed, true));
+	}
+
+	#[DataProvider(methodName: 'dataInvalidatedOneTimeToken')]
+	public function testLogClientInWithAOneTimeToken(bool $invalidated): void {
+		$manager = $this->createMock(Manager::class);
+		$session = $this->createMock(ISession::class);
+		$request = $this->createMock(IRequest::class);
+		$request->method('getRemoteAddress')->willReturn('192.168.0.1');
+		$request->method('getPathInfo')->willReturn('/core/getapppassword-onetime');
+		$userSession = $this->getMockBuilder(Session::class)
+			->setConstructorArgs([$manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher])
+			->onlyMethods(['loginWithCredentials'])
+			->getMock();
+		$userSession->method('loginWithCredentials')->willReturn(true);
+		$this->tokenProvider->method('getToken')->willReturn($this->oneTimeToken());
+		$this->tokenProvider->expects(self::once())
+			->method('invalidateTokenById')
+			->with('johnny', 42)
+			->willReturn($invalidated);
+		$stored = $removed = [];
+		$session->method('set')
+			->willReturnCallback(function (string $key) use (&$stored): void {
+				$stored[] = $key;
+			});
+		$session->method('remove')
+			->willReturnCallback(function (string $key) use (&$removed): void {
+				$removed[] = $key;
+			});
+
+		$this->assertSame($invalidated, $userSession->logClientIn('john', 'one-time-token', $request, $this->throttler));
+
+		$this->assertSame($invalidated, in_array('one_time_token', $stored, true));
+		$this->assertSame(!$invalidated, in_array('user_id', $removed, true));
+	}
+
+	private function oneTimeToken(): PublicKeyToken {
+		$token = new PublicKeyToken();
+		$token->setId(42);
+		$token->setUid('johnny');
+		$token->setLoginName('johnny');
+		$token->setLastCheck(0);
+		$token->setType(IToken::ONETIME_TOKEN);
+		return $token;
+	}
+
 	public function testTryTokenLoginOcmAccessTokenRejectedFromBearerByDefault(): void {
 		$request = $this->createMock(IRequest::class);
 		$request->method('getHeader')->with('Authorization')->willReturn('Bearer ocm-access-token');
@@ -993,7 +1082,16 @@ class SessionTest extends TestCase {
 		$this->assertTrue($this->userSession->tryTokenLogin($request));
 	}
 
-	public function testRememberLoginValidToken(): void {
+	public static function rememberLoginValidTokenData(): array {
+		// The clock of the tests says 10000
+		return [
+			'current token' => ['supersededAt' => null],
+			'token replaced by a concurrent request' => ['supersededAt' => 10000 - IProvider::SUPERSEDED_GRACE_PERIOD],
+		];
+	}
+
+	#[DataProvider(methodName: 'rememberLoginValidTokenData')]
+	public function testRememberLoginValidToken(?int $supersededAt): void {
 		$session = $this->createMock(Memory::class);
 		$managerMethods = get_class_methods(Manager::class);
 		//keep following methods intact in order to ensure hooks are working
@@ -1028,18 +1126,26 @@ class SessionTest extends TestCase {
 		$storedRememberLoginToken = new RememberLoginToken();
 		$storedRememberLoginToken->uid = 'foo';
 		$storedRememberLoginToken->token = $token;
+		$storedRememberLoginToken->supersededAt = $supersededAt;
 
 		$this->rememberLoginTokenMapper->expects($this->once())
 			->method('findByToken')
 			->with($token)
 			->willReturn($storedRememberLoginToken);
+		$this->rememberLoginTokenMapper->method('getIssuedAt')
+			->with($storedRememberLoginToken)
+			->willReturn(10000 - self::REMEMBER_ME_LIFETIME);
+		$this->mockRememberMeLifetime();
 		$this->random->expects($this->once())
 			->method('generate')
 			->with(32)
 			->willReturn('abcdefg123456');
-		$this->rememberLoginTokenMapper->expects($this->once())
-			->method('deleteByToken')
-			->with($token);
+		// Requests that were sent with the replaced token can still use it for the grace period
+		$this->rememberLoginTokenMapper->expects($supersededAt === null ? $this->once() : $this->never())
+			->method('markSuperseded')
+			->with($storedRememberLoginToken, 10000);
+		$this->rememberLoginTokenMapper->expects($this->never())
+			->method('deleteByToken');
 		$this->rememberLoginTokenMapper->expects($this->once())
 			->method('insert')
 			->with($this->callback(fn (RememberLoginToken $newToken): bool => $newToken->uid === 'foo' && $newToken->token === 'abcdefg123456'));
@@ -1055,9 +1161,12 @@ class SessionTest extends TestCase {
 			->method('getId')
 			->willReturn($sessionId);
 		$this->tokenProvider->expects($this->once())
-			->method('renewSessionToken')
+			->method('renewSessionTokenWithGracePeriod')
 			->with($oldSessionId, $sessionId)
-			->willReturn($tokenObject);
+			->willReturnCallback(function (string $oldSessionId, string $sessionId, \Closure $store) use ($tokenObject): IToken {
+				$store();
+				return $tokenObject;
+			});
 
 		$oldTokenObject = $this->createMock(IToken::class);
 		$oldTokenObject->expects($this->once())
@@ -1092,6 +1201,93 @@ class SessionTest extends TestCase {
 		$this->assertTrue($setUID);
 
 		$this->assertTrue($granted);
+	}
+
+	public static function rememberLoginOrderData(): array {
+		return [
+			'current token' => ['legacy' => false],
+			'legacy token' => ['legacy' => true],
+		];
+	}
+
+	#[DataProvider(methodName: 'rememberLoginOrderData')]
+	public function testRememberLoginReplacesTheTokenLast(bool $legacy): void {
+		$session = $this->createMock(Memory::class);
+		$session->method('getId')
+			->willReturn('sess123');
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')
+			->willReturn('foo');
+		$manager = $this->createMock(Manager::class);
+		$manager->method('get')
+			->willReturn($user);
+		$now = 10000;
+		$timeFactory = $this->createMock(ITimeFactory::class);
+		$timeFactory->method('getTime')
+			->willReturnCallback(function () use (&$now): int {
+				return $now;
+			});
+		$userSession = $this->getMockBuilder(Session::class)
+			//override, otherwise tests will fail because of setcookie()
+			->onlyMethods(['setMagicInCookie', 'setLoginName'])
+			->setConstructorArgs([$manager, $session, $timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher])
+			->getMock();
+		$this->mockRememberMeLifetime();
+		$token = $this->createMock(IToken::class);
+		$token->method('getUID')
+			->willReturn('foo');
+		$this->tokenProvider->method('getToken')
+			->willReturn($token);
+		$this->random->method('generate')
+			->willReturn('abcdefg123456');
+
+		/** @var list<string> $steps */
+		$steps = [];
+		if ($legacy) {
+			$this->rememberLoginTokenMapper->method('findByToken')
+				->willThrowException(new DoesNotExistException(''));
+			$this->config->method('getUserKeys')
+				->willReturn(['goodToken']);
+			$this->config->method('getUserValue')
+				->willReturn('10000');
+			$this->config->method('setUserValue')
+				->with('foo', 'login_token', 'goodToken', (string)(10050 - self::REMEMBER_ME_LIFETIME + IProvider::SUPERSEDED_GRACE_PERIOD))
+				->willReturnCallback(function () use (&$steps): void {
+					$steps[] = 'replace';
+				});
+		} else {
+			$storedToken = new RememberLoginToken();
+			$storedToken->uid = 'foo';
+			$this->rememberLoginTokenMapper->method('findByToken')
+				->willReturn($storedToken);
+			$this->rememberLoginTokenMapper->method('getIssuedAt')
+				->willReturn(10000);
+			$this->rememberLoginTokenMapper->method('markSuperseded')
+				->with($storedToken, 10050)
+				->willReturnCallback(function () use (&$steps): void {
+					$steps[] = 'replace';
+				});
+		}
+		$this->rememberLoginTokenMapper->method('insert')
+			->willReturnCallback(function (RememberLoginToken $newToken) use (&$steps): RememberLoginToken {
+				$steps[] = 'store the new token';
+				return $newToken;
+			});
+		$this->tokenProvider->method('renewSessionTokenWithGracePeriod')
+			->willReturnCallback(function (string $oldSessionId, string $sessionId, \Closure $store) use (&$steps, &$now, $token): IToken {
+				$store();
+				$steps[] = 'renew the session token';
+				// Waited for another request that had locked the session token
+				$now += 50;
+				return $token;
+			});
+		$userSession->method('setMagicInCookie')
+			->willReturnCallback(function () use (&$steps): void {
+				$steps[] = 'set the cookies';
+			});
+
+		$this->assertTrue($userSession->loginWithCookie('foo', 'goodToken', 'sess321'));
+		$this->assertSame(['store the new token', 'renew the session token', 'set the cookies', 'replace'], $steps);
 	}
 
 	public function testRememberLoginInvalidSessionToken(): void {
@@ -1134,17 +1330,22 @@ class SessionTest extends TestCase {
 			->method('findByToken')
 			->with($token)
 			->willReturn($storedRememberLoginToken);
-		$this->rememberLoginTokenMapper->expects($this->once())
-			->method('deleteByToken')
-			->with($token);
-		$this->rememberLoginTokenMapper->expects($this->once())
+		$this->rememberLoginTokenMapper->method('getIssuedAt')
+			->with($storedRememberLoginToken)
+			->willReturn(10000);
+		$this->mockRememberMeLifetime();
+		$this->rememberLoginTokenMapper->expects($this->never())
+			->method('markSuperseded');
+		$this->rememberLoginTokenMapper->expects($this->never())
+			->method('deleteByToken');
+		$this->rememberLoginTokenMapper->expects($this->never())
 			->method('insert');
 
 		$session->expects($this->once())
 			->method('getId')
 			->willReturn($sessionId);
 		$this->tokenProvider->expects($this->once())
-			->method('renewSessionToken')
+			->method('renewSessionTokenWithGracePeriod')
 			->with($oldSessionId, $sessionId)
 			->willThrowException(new InvalidTokenException());
 
@@ -1212,6 +1413,10 @@ class SessionTest extends TestCase {
 			->method('findByToken')
 			->with($token)
 			->willReturn($storedRememberLoginToken);
+		$this->rememberLoginTokenMapper->method('getIssuedAt')
+			->with($storedRememberLoginToken)
+			->willReturn(10000);
+		$this->mockRememberMeLifetime();
 		$this->tokenProvider->expects($this->once())
 			->method('getToken')
 			->with($oldSessionId)
@@ -1220,10 +1425,12 @@ class SessionTest extends TestCase {
 		$this->rememberLoginTokenMapper->expects($this->once())
 			->method('deleteByToken')
 			->with($token);
+		$this->rememberLoginTokenMapper->expects($this->never())
+			->method('markSuperseded');
 		$this->config->expects($this->never())
 			->method('deleteUserValue');
 		$this->tokenProvider->expects($this->never())
-			->method('renewSessionToken');
+			->method('renewSessionTokenWithGracePeriod');
 		$userSession->expects($this->never())
 			->method('setMagicInCookie');
 		$session->expects($this->never())
@@ -1235,7 +1442,17 @@ class SessionTest extends TestCase {
 		$this->assertFalse($granted);
 	}
 
-	public function testRememberLoginInvalidToken(): void {
+	public static function rememberLoginInvalidTokenData(): array {
+		return [
+			'token not stored' => ['legacyTokens' => ['anothertoken' => '10000']],
+			'token older than its lifetime' => ['issuedAt' => 10000 - self::REMEMBER_ME_LIFETIME - 1],
+			'token whose grace period ended' => ['issuedAt' => 10000, 'supersededAt' => 10000 - IProvider::SUPERSEDED_GRACE_PERIOD - 1],
+			'legacy token older than its lifetime' => ['legacyTokens' => ['goodToken' => (string)(10000 - self::REMEMBER_ME_LIFETIME - 1)]],
+		];
+	}
+
+	#[DataProvider(methodName: 'rememberLoginInvalidTokenData')]
+	public function testRememberLoginInvalidToken(?int $issuedAt = null, ?int $supersededAt = null, array $legacyTokens = []): void {
 		$session = $this->createMock(Memory::class);
 		$managerMethods = get_class_methods(Manager::class);
 		//keep following methods intact in order to ensure hooks are working
@@ -1265,19 +1482,36 @@ class SessionTest extends TestCase {
 			->method('get')
 			->with('foo')
 			->willReturn($user);
-		$this->rememberLoginTokenMapper->expects($this->once())
+		$findByToken = $this->rememberLoginTokenMapper->expects($this->once())
 			->method('findByToken')
-			->with($token)
-			->willThrowException(new DoesNotExistException(''));
-		$this->config->expects($this->once())
+			->with($token);
+		if ($issuedAt === null) {
+			$findByToken->willThrowException(new DoesNotExistException(''));
+		} else {
+			$storedRememberLoginToken = new RememberLoginToken();
+			$storedRememberLoginToken->uid = 'foo';
+			$storedRememberLoginToken->supersededAt = $supersededAt;
+			$findByToken->willReturn($storedRememberLoginToken);
+			$this->rememberLoginTokenMapper->method('getIssuedAt')
+				->willReturn($issuedAt);
+		}
+		$this->config->expects($issuedAt === null ? $this->once() : $this->never())
 			->method('getUserKeys')
 			->with('foo', 'login_token')
-			->willReturn([]);
+			->willReturn(array_keys($legacyTokens));
+		$this->config->method('getUserValue')
+			->willReturnCallback(fn (string $uid, string $app, string $key): string => $legacyTokens[$key]);
+		$this->mockRememberMeLifetime();
+		$this->rememberLoginTokenMapper->expects($this->never())
+			->method('markSuperseded');
 		$this->rememberLoginTokenMapper->expects($this->never())
 			->method('deleteByToken');
-
+		$this->config->expects($this->never())
+			->method('setUserValue');
 		$this->tokenProvider->expects($this->never())
-			->method('renewSessionToken');
+			->method('getToken');
+		$this->tokenProvider->expects($this->never())
+			->method('renewSessionTokenWithGracePeriod');
 		$userSession->expects($this->never())
 			->method('setMagicInCookie');
 		$user->expects($this->never())
@@ -1334,7 +1568,17 @@ class SessionTest extends TestCase {
 		$this->assertFalse($userSession->loginWithCookie('foo', $token, $oldSessionId));
 	}
 
-	public function testRememberLoginLegacyToken(): void {
+	public static function rememberLoginLegacyTokenData(): array {
+		// The clock of the tests says 10000, a remember-me token lives 15 days, a replaced one until its grace period ends
+		$movedBackIssuedAt = (string)(10000 - self::REMEMBER_ME_LIFETIME + IProvider::SUPERSEDED_GRACE_PERIOD);
+		return [
+			'token issued now' => ['storedValue' => '10000', 'movedBackIssuedAt' => $movedBackIssuedAt],
+			'token replaced by a concurrent request' => ['storedValue' => $movedBackIssuedAt, 'movedBackIssuedAt' => null],
+		];
+	}
+
+	#[DataProvider(methodName: 'rememberLoginLegacyTokenData')]
+	public function testRememberLoginLegacyToken(string $storedValue, ?string $movedBackIssuedAt): void {
 		$session = $this->createMock(Memory::class);
 		$manager = $this->createMock(Manager::class);
 		$userSession = $this->getMockBuilder(Session::class)
@@ -1363,8 +1607,15 @@ class SessionTest extends TestCase {
 			->with('foo', 'login_token')
 			->willReturn(['otherToken', $token]);
 		$this->config->expects($this->once())
-			->method('deleteUserValue')
-			->with('foo', 'login_token', $token);
+			->method('getUserValue')
+			->with('foo', 'login_token', $token)
+			->willReturn($storedValue);
+		$this->mockRememberMeLifetime();
+		$this->config->expects($movedBackIssuedAt === null ? $this->never() : $this->once())
+			->method('setUserValue')
+			->with('foo', 'login_token', $token, $movedBackIssuedAt);
+		$this->config->expects($this->never())
+			->method('deleteUserValue');
 
 		$oldTokenObject = $this->createMock(IToken::class);
 		$oldTokenObject->method('getUID')
@@ -1394,14 +1645,57 @@ class SessionTest extends TestCase {
 		$session->method('getId')
 			->willReturn($sessionId);
 		$this->tokenProvider->expects($this->once())
-			->method('renewSessionToken')
+			->method('renewSessionTokenWithGracePeriod')
 			->with($oldSessionId, $sessionId)
-			->willReturn($tokenObject);
+			->willReturnCallback(function (string $oldSessionId, string $sessionId, \Closure $store) use ($tokenObject): IToken {
+				$store();
+				return $tokenObject;
+			});
 		$userSession->expects($this->once())
 			->method('setMagicInCookie')
 			->with('foo', 'abcdefg123456');
 
 		$this->assertTrue($userSession->loginWithCookie('foo', $token, $oldSessionId));
+	}
+
+	public function testRememberLoginLegacyTokenMissingSessionToken(): void {
+		$this->manager->method('get')
+			->willReturn($this->createMock(IUser::class));
+		$this->rememberLoginTokenMapper->method('findByToken')
+			->willThrowException(new DoesNotExistException(''));
+		$this->config->method('getUserKeys')
+			->willReturn(['legacyToken']);
+		$this->config->method('getUserValue')
+			->willReturn('10000');
+		$this->mockRememberMeLifetime();
+		$this->tokenProvider->method('getToken')
+			->willThrowException(new InvalidTokenException());
+
+		$this->config->expects($this->once())
+			->method('deleteUserValue')
+			->with('foo', 'login_token', 'legacyToken');
+		$this->rememberLoginTokenMapper->expects($this->never())
+			->method('deleteByToken');
+		$this->session->expects($this->never())
+			->method('regenerateId');
+
+		$this->assertFalse($this->userSession->loginWithCookie('foo', 'legacyToken', 'sess321'));
+	}
+
+	public function testRememberLoginLegacyTokenIsComparedStrictly(): void {
+		$this->manager->method('get')
+			->willReturn($this->createMock(IUser::class));
+		$this->rememberLoginTokenMapper->method('findByToken')
+			->willThrowException(new DoesNotExistException(''));
+		$this->config->method('getUserKeys')
+			->willReturn(['10']);
+		$this->mockRememberMeLifetime();
+		$this->config->expects($this->never())
+			->method('getUserValue');
+		$this->tokenProvider->expects($this->never())
+			->method('getToken');
+
+		$this->assertFalse($this->userSession->loginWithCookie('foo', '1e1', 'sess321'));
 	}
 
 	public function testRememberLoginInvalidUser(): void {
@@ -1436,7 +1730,7 @@ class SessionTest extends TestCase {
 			->method('findByToken');
 
 		$this->tokenProvider->expects($this->never())
-			->method('renewSessionToken');
+			->method('renewSessionTokenWithGracePeriod');
 		$userSession->expects($this->never())
 			->method('setMagicInCookie');
 		$session->expects($this->never())
@@ -1804,7 +2098,75 @@ class SessionTest extends TestCase {
 			->with('u', 't');
 		$this->mockRequestCookies($cookies);
 
-		$this->userSession->renewMagicSessionId('old');
+		$this->userSession->followRegeneratedSessionId('old', 'new');
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(enabled: false)]
+	public function testRenewMagicSessionIdFollowsTheCookiesThisRequestSet(): void {
+		// The request came with cookies for sess123, then a remember-me login moved its session to sess456
+		$this->mockRequestCookies(['nc_username' => 'foo', 'nc_token' => 'oldToken', 'nc_session_id' => 'sess123']);
+		/** @var string $sessionId */
+		$sessionId = 'sess456';
+		/** @var list<string> $issuedFor */
+		$issuedFor = [];
+		// Read once for every nc_session_id cookie
+		$this->session->method('getId')->willReturnCallback(function () use (&$sessionId, &$issuedFor): string {
+			$issuedFor[] = $sessionId;
+			return $sessionId;
+		});
+		$userSession = $this->createUserSessionWithRealCookies();
+		$userSession->setMagicInCookie('foo', 'newToken');
+
+		// Unlocking a password-protected share in the same request moves the session again
+		$sessionId = 'sess789';
+		$userSession->followRegeneratedSessionId('sess456', 'sess789');
+
+		$this->assertSame(['sess456', 'sess789'], $issuedFor);
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(enabled: false)]
+	public function testRenewMagicSessionIdAfterTheCookiesWereRemoved(): void {
+		$this->mockRequestCookies(['nc_username' => 'foo', 'nc_token' => 'fooToken', 'nc_session_id' => 'sess123']);
+		$userSession = $this->createUserSessionWithRealCookies();
+
+		// Issuing an nc_session_id cookie reads the session id
+		$this->session->expects($this->never())
+			->method('getId');
+
+		$userSession->unsetMagicInCookie();
+		$userSession->followRegeneratedSessionId('sess123', 'sess456');
+
+		$this->assertNull($userSession->getRememberMeCookies());
+	}
+
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState(enabled: false)]
+	public function testGetRememberMeCookiesThisRequestSetWithoutASession(): void {
+		$this->mockRequestCookies(['nc_username' => 'foo', 'nc_token' => 'oldToken', 'nc_session_id' => 'sess123']);
+		$this->session->method('getId')->willThrowException(new SessionNotAvailableException());
+		$userSession = $this->createUserSessionWithRealCookies();
+
+		$userSession->setMagicInCookie('foo', 'newToken');
+
+		$this->assertNull($userSession->getRememberMeCookies());
+	}
+
+	public static function rememberMeCookiesData(): array {
+		$cookies = ['nc_username' => 'foo', 'nc_token' => 'fooToken', 'nc_session_id' => 'sess123'];
+		return [
+			'all three are strings' => ['cookies' => $cookies, 'expected' => $cookies],
+			'no session id cookie' => ['cookies' => ['nc_username' => 'foo', 'nc_token' => 'fooToken'], 'expected' => null],
+			'token cookie is an array' => ['cookies' => ['nc_token' => ['fooToken']] + $cookies, 'expected' => null],
+		];
+	}
+
+	#[DataProvider(methodName: 'rememberMeCookiesData')]
+	public function testGetRememberMeCookiesTheRequestCameWith(array $cookies, ?array $expected): void {
+		$this->mockRequestCookies($cookies);
+
+		$this->assertSame($expected, $this->userSession->getRememberMeCookies());
 	}
 
 	public function testEndInactiveSessionKeepsTheRememberMeCookies(): void {
@@ -1848,6 +2210,63 @@ class SessionTest extends TestCase {
 			->method('clear');
 
 		$this->userSession->endInactiveSession();
+	}
+
+	public function testFollowRegeneratedSessionIdWithoutTheSessionTokenLogsOut(): void {
+		$session = new Memory();
+		$session->set('user_id', 'foo');
+		$session->set('loginname', 'foo');
+		$session->set('token-id', 42);
+		$userSession = $this->createUserSessionWithRealCookies($session);
+		// A concurrent request moved it first
+		$this->tokenProvider->method('renewSessionToken')
+			->willThrowException(new InvalidTokenException());
+
+		$userSession->followRegeneratedSessionId('oldId', 'newId');
+
+		$this->assertFalse($session->exists('user_id'));
+		$this->assertFalse($session->exists('loginname'));
+		$this->assertFalse($session->exists('token-id'));
+	}
+
+	public function testFollowRegeneratedSessionIdWithoutTheSessionTokenKeepsTheRememberMeCookies(): void {
+		$this->mockRequestCookies(['nc_username' => 'foo', 'nc_token' => 'fooToken', 'nc_session_id' => 'oldId']);
+		$this->session->method('exists')->with('app_password')->willReturn(false);
+		$this->session->method('get')->willReturnMap([['user_id', 'foo']]);
+		$this->tokenProvider->method('renewSessionToken')
+			->willThrowException(new InvalidTokenException());
+
+		$this->userSession->expects($this->never())
+			->method('unsetMagicInCookie');
+		$this->userSession->expects($this->never())
+			->method('setMagicInCookie');
+		$this->tokenProvider->expects($this->never())
+			->method('invalidateToken');
+
+		$this->userSession->followRegeneratedSessionId('oldId', 'newId');
+	}
+
+	public function testFollowRegeneratedSessionIdKeepsAppPasswordSessions(): void {
+		$session = new Memory();
+		$session->set('app_password', 'appPasswordToken');
+		$session->set('user_id', 'foo');
+		$userSession = $this->createUserSessionWithRealCookies($session);
+		// Their session id has no session token
+		$this->tokenProvider->method('renewSessionToken')
+			->willThrowException(new InvalidTokenException());
+
+		$userSession->followRegeneratedSessionId('oldId', 'newId');
+
+		$this->assertSame('foo', $session->get('user_id'));
+	}
+
+	private function createUserSessionWithRealCookies(?ISession $session = null): Session {
+		return new Session($this->manager, $session ?? $this->session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher);
+	}
+
+	private function mockRememberMeLifetime(): void {
+		$this->config->method('getSystemValueInt')
+			->willReturnMap([['remember_login_cookie_lifetime', self::REMEMBER_ME_LIFETIME, self::REMEMBER_ME_LIFETIME]]);
 	}
 
 	private function mockRequestCookies(array $cookies): void {

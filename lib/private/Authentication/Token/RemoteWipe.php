@@ -18,7 +18,6 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IUser;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
 use Psr\Log\LoggerInterface;
-use function array_filter;
 
 class RemoteWipe {
 	public function __construct(
@@ -29,8 +28,10 @@ class RemoteWipe {
 	}
 
 	/**
+	 * Mark the token and the other tokens of its login for remote wipe
+	 *
 	 * @param IToken $token
-	 * @return bool
+	 * @return bool true if any tokens have been marked for remote wipe
 	 *
 	 * @throws InvalidTokenException
 	 * @throws WipeTokenException
@@ -40,12 +41,16 @@ class RemoteWipe {
 			return false;
 		}
 
-		$token->wipe();
-		$this->tokenProvider->updateToken($token);
+		$markedTokens = $this->tokenProvider->markForWipe($token);
+		foreach ($markedTokens as $markedToken) {
+			try {
+				$this->eventDispatcher->dispatchTyped(new RemoteWipeMarked($markedToken));
+			} catch (\Throwable $e) {
+				$this->logger->error('Error while marking device for remote wipe', ['exception' => $e]);
+			}
+		}
 
-		$this->eventDispatcher->dispatchTyped(new RemoteWipeMarked($token));
-
-		return true;
+		return $markedTokens !== [];
 	}
 
 	/**
@@ -54,29 +59,12 @@ class RemoteWipe {
 	 * @return bool true if any tokens have been marked for remote wipe
 	 */
 	public function markAllTokensForWipe(IUser $user): bool {
-		$tokens = iterator_to_array($this->tokenProvider->getAllTokensByUser($user->getUID()), false);
-
-		/** @var IWipeableToken[] $wipeable */
-		$wipeable = array_filter($tokens, function (IToken $token) {
-			return $token instanceof IWipeableToken;
-		});
-
-		if (empty($wipeable)) {
-			return false;
+		$marked = false;
+		foreach ($this->tokenProvider->getAllLoginsOfUser($user->getUID()) as $token) {
+			$marked = $this->markTokenForWipe($token) || $marked;
 		}
 
-		foreach ($wipeable as $token) {
-			$token->wipe();
-			$this->tokenProvider->updateToken($token);
-
-			try {
-				$this->eventDispatcher->dispatchTyped(new RemoteWipeMarked($token));
-			} catch (\Throwable $e) {
-				$this->logger->error('Error while marking device for remote wipe', ['exception' => $e]);
-			}
-		}
-
-		return true;
+		return $marked;
 	}
 
 	/**

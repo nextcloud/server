@@ -26,4 +26,8 @@ final class RememberLoginToken {
 
 	#[Column(name: 'token', type: ColumnType::Binary, length: 64)]
 	public string $token;
+
+	/** When a remember-me login replaced the token, which then stays valid for a grace period */
+	#[Column(name: 'superseded_at', type: ColumnType::Integer, nullable: true)]
+	public ?int $supersededAt = null;
 }

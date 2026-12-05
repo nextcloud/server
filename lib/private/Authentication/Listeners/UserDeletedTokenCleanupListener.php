@@ -42,10 +42,7 @@ class UserDeletedTokenCleanupListener implements IEventListener {
 		 * user deletion.
 		 */
 		try {
-			$tokens = $this->manager->getAllTokensByUser($uid);
-			foreach ($tokens as $token) {
-				$this->manager->invalidateTokenById($uid, $token->getId());
-			}
+			$this->manager->invalidateTokensOfUser($uid, null);
 		} catch (Throwable $e) {
 			$this->logger->error('Could not clean up auth tokens after user deletion: ' . $e->getMessage(), [
 				'exception' => $e,
