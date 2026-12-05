@@ -879,11 +879,8 @@ class Session implements IUserSession, Emitter {
 		$throttler = $this->getThrottler();
 		$authHeader = $request->getHeader('Authorization');
 		$tokenFromCookie = false;
-		$remoteAddress = $request->getRemoteAddress();
-		$currentDelay = 0;
 		if (str_starts_with($authHeader, 'Bearer ')) {
 			$token = substr($authHeader, 7);
-			$currentDelay = $throttler->sleepDelayOrThrowOnMax($remoteAddress, 'login');
 		} elseif ($request->getCookie($this->config->getSystemValueString('instanceid')) !== null) {
 			// No auth header, let's try session id, but only if this is an existing
 			// session and the request has a session cookie
@@ -900,9 +897,6 @@ class Session implements IUserSession, Emitter {
 		try {
 			$dbToken = $this->tokenProvider->getToken($token);
 		} catch (InvalidTokenException $e) {
-			if (!$tokenFromCookie) {
-				$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, '', $token);
-			}
 			return false;
 		}
 
