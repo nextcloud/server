@@ -66,12 +66,30 @@ class Version2006Date20240905111627Test extends TestCase {
 			});
 
 		$output = $this->createMock(IOutput::class);
-		$this->migration->changeSchema($output, fn () => $this->createMock(ISchemaWrapper::class), []);
+		$this->migration->postSchemaChange($output, fn () => $this->createMock(ISchemaWrapper::class), []);
 
 		$this->assertEquals([
 			['theming', 'background_color', 'ffab00', false, false],
 			['theming', 'primary_color', 'ffab00', false, false],
 		], $setValueCalls);
+	}
+
+	public function testChangeSchemaDoesNotRestoreColors(): void {
+		$this->appConfig->expects(self::never())
+			->method('getValueString');
+		$this->appConfig->expects(self::never())
+			->method('getValueBool');
+		$this->appConfig->expects(self::never())
+			->method('setValueString');
+		$this->appConfig->expects(self::never())
+			->method('deleteKey');
+		$this->connection->expects(self::never())
+			->method('getQueryBuilder');
+		$this->jobList->expects(self::never())
+			->method('add');
+
+		$output = $this->createMock(IOutput::class);
+		$this->migration->changeSchema($output, fn () => $this->createMock(ISchemaWrapper::class), []);
 	}
 
 	#[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
@@ -95,12 +113,13 @@ class Version2006Date20240905111627Test extends TestCase {
 
 		// expect some output
 		$output = $this->createMock(IOutput::class);
-		$output->expects(self::exactly(3))
+		$output->expects(self::exactly(4))
 			->method('info')
 			->willReturnCallback(fn ($txt) => match($txt) {
 				'No custom system color configured - skipping' => true,
 				'Restoring user primary color' => true,
 				'Primary color of users restored' => true,
+				'Initialize restoring of background colors for custom background images' => true,
 				default => self::fail('output.info called with unexpected argument: ' . $txt)
 			});
 		// Create the migration class
@@ -110,7 +129,7 @@ class Version2006Date20240905111627Test extends TestCase {
 			Server::get(IDBConnection::class),
 		);
 		// Run the migration
-		$migration->changeSchema($output, fn () => $this->createMock(ISchemaWrapper::class), []);
+		$migration->postSchemaChange($output, fn () => $this->createMock(ISchemaWrapper::class), []);
 
 		// See new value
 		$config->clearCache('theming_legacy');
@@ -149,12 +168,13 @@ class Version2006Date20240905111627Test extends TestCase {
 
 		// expect some output
 		$output = $this->createMock(IOutput::class);
-		$output->expects(self::exactly(3))
+		$output->expects(self::exactly(4))
 			->method('info')
 			->willReturnCallback(fn ($txt) => match($txt) {
 				'No custom system color configured - skipping' => true,
 				'Restoring user primary color' => true,
 				'Primary color of users restored' => true,
+				'Initialize restoring of background colors for custom background images' => true,
 				default => self::fail('output.info called with unexpected argument: ' . $txt)
 			});
 		// Create the migration class
@@ -164,7 +184,7 @@ class Version2006Date20240905111627Test extends TestCase {
 			Server::get(IDBConnection::class),
 		);
 		// Run the migration
-		$migration->changeSchema($output, fn () => $this->createMock(ISchemaWrapper::class), []);
+		$migration->postSchemaChange($output, fn () => $this->createMock(ISchemaWrapper::class), []);
 
 		// See new value of only the legacy user
 		$config->clearCacheAll();
