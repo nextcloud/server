@@ -56,6 +56,7 @@ class CompressionMiddleware extends Middleware {
 		if ($allowGzip) {
 			$this->useGZip = true;
 			$response->addHeader('Content-Encoding', 'gzip');
+			$response->addHeader('Vary', 'Accept-Encoding');
 		}
 
 		return $response;
