@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * SPDX-FileCopyrightText: 2025 Nextcloud GmbH
+ * SPDX-FileCopyrightText: 2025 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileContributor: Carl Schwan
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -31,19 +31,20 @@ final class DeleteClient extends Base {
 		parent::configure();
 
 		$this->setName('oauth2:delete-client');
-		$this->setDescription('This command removes an existing oauth2 client.');
+		$this->setDescription('Delete a registered OAuth 2.0 client.');
+		$this->setHelp('Deleting a client revokes its associated access tokens.');
 		$this->addArgument(
 			self::ARGUMENT_CLIENT_ID,
 			InputArgument::REQUIRED,
-			'Id of the oauth2 client',
+			'Numeric internal ID of the client (the id returned by oauth2:add-client, not clientId)',
 		);
 	}
 
 	#[\Override]
 	protected function execute(InputInterface $input, OutputInterface $output): int {
-		$id = (int)$input->getArgument(self::ARGUMENT_CLIENT_ID);
-		if ($id === 0) {
-			$output->writeln('<error>The given id is not a valid positive integer.</error>');
+		$id = filter_var($input->getArgument(self::ARGUMENT_CLIENT_ID), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+		if ($id === false) {
+			$output->writeln('<error>The numeric internal ID of the client must be a positive integer.</error>');
 			return Command::FAILURE;
 		}
 
