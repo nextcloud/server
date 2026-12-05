@@ -33,13 +33,11 @@ interface IEntityExpressionBuilder {
 	public function orX(string|ICompositeExpression ...$x): ICompositeExpression;
 
 	/**
-	 * @param int|float|string|null|\DateTime|\BackedEnum|object $value
 	 * @since 36.0.0
 	 */
 	public function eq(string $property, int|float|string|null|object $value): string;
 
 	/**
-	 * @param int|float|string|null|\DateTime|\BackedEnum|object $value
 	 * @since 36.0.0
 	 */
 	public function neq(string $property, int|float|string|null|object $value): string;

@@ -622,7 +622,7 @@ final class EntityManager {
 		$propertyAttributes = $entityInfo->getPropertyAttributes($property);
 		$targetEntityClass = $propertyAttributes?->getOwningRelationTarget();
 		$joinColumn = $propertyAttributes?->joinColumn;
-		if ($targetEntityClass === null || $joinColumn === null) {
+		if ($targetEntityClass === null || !$joinColumn instanceof JoinColumn) {
 			throw new \InvalidArgumentException($entityInfo->entityClass . '::' . $property . ' is neither a mapped column nor the owning side of a relation, so it cannot be used as criterion.');
 		}
 
