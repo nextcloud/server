@@ -51,8 +51,7 @@ trait MountProviderTrait {
 	protected function setUpMountProviderTrait() {
 		$this->storageFactory = new StorageFactory();
 		$this->mountProvider = $this->getMockBuilder('\OCP\Files\Config\IMountProvider')->getMock();
-		$this->mountProvider->expects($this->any())
-			->method('getMountsForUser')
+		$this->mountProvider->method('getMountsForUser')
 			->willReturnCallback(function (IUser $user) {
 				if (isset($this->mounts[$user->getUID()])) {
 					return array_map(function ($config) {

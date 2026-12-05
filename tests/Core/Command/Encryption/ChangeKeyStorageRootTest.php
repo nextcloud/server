@@ -72,7 +72,7 @@ class ChangeKeyStorageRootTest extends TestCase {
 		$outputFormatter->method('isDecorated')->willReturn(false);
 		$outputFormatter->method('format')->willReturnArgument(0);
 
-		$this->outputInterface->expects($this->any())->method('getFormatter')
+		$this->outputInterface->method('getFormatter')
 			->willReturn($outputFormatter);
 
 		$this->changeKeyStorageRoot = new ChangeKeyStorageRoot(
@@ -183,7 +183,7 @@ class ChangeKeyStorageRootTest extends TestCase {
 
 		$this->view->expects($this->once())->method('is_dir')->with('newRoot')
 			->willReturn($dirExists);
-		$this->view->expects($this->any())->method('file_put_contents')->willReturn($couldCreateFile);
+		$this->view->method('file_put_contents')->willReturn($couldCreateFile);
 
 		$this->invokePrivate($this->changeKeyStorageRoot, 'prepareNewRoot', ['newRoot']);
 	}
@@ -218,7 +218,7 @@ class ChangeKeyStorageRootTest extends TestCase {
 
 		$this->view->expects($this->once())->method('is_dir')
 			->with('oldRoot/files_encryption')->willReturn($dirExists);
-		$changeKeyStorageRoot->expects($this->any())->method('targetExists')
+		$changeKeyStorageRoot->method('targetExists')
 			->with('newRoot/files_encryption')->willReturn($targetExists);
 
 		if ($executeRename) {
@@ -286,9 +286,9 @@ class ChangeKeyStorageRootTest extends TestCase {
 
 		$this->userManager->expects($this->once())->method('userExists')
 			->willReturn($userExists);
-		$this->view->expects($this->any())->method('is_dir')
+		$this->view->method('is_dir')
 			->willReturn($isDir);
-		$changeKeyStorageRoot->expects($this->any())->method('targetExists')
+		$changeKeyStorageRoot->method('targetExists')
 			->willReturn($targetExists);
 
 		if ($shouldRename) {
@@ -318,7 +318,7 @@ class ChangeKeyStorageRootTest extends TestCase {
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataTestPrepareParentFolder')]
 	public function testPrepareParentFolder($path, $pathExists): void {
-		$this->view->expects($this->any())->method('file_exists')
+		$this->view->method('file_exists')
 			->willReturnCallback(
 				function ($fileExistsPath) use ($path, $pathExists) {
 					if ($path === $fileExistsPath) {

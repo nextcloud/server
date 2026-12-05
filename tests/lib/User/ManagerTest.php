@@ -130,8 +130,7 @@ class ManagerTest extends TestCase {
 			->with($this->equalTo('foo'), $this->equalTo('bar'))
 			->willReturn('foo');
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturnCallback(function ($actions) {
 				if ($actions === BACKEND::CHECK_PASSWORD) {
 					return true;
@@ -151,8 +150,7 @@ class ManagerTest extends TestCase {
 		$backend->expects($this->never())
 			->method('checkPassword');
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturn(false);
 
 		$this->manager->registerBackend($backend);
@@ -165,8 +163,7 @@ class ManagerTest extends TestCase {
 		$backend->expects($this->never())
 			->method('checkPassword');
 
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturnCallback(function ($actions) {
 				if ($actions === BACKEND::CHECK_PASSWORD) {
 					return true;
@@ -326,8 +323,7 @@ class ManagerTest extends TestCase {
 
 	public function testCreateUserSingleBackendNotExists(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturn(true);
 
 		$backend->expects($this->once())
@@ -352,8 +348,7 @@ class ManagerTest extends TestCase {
 		$this->expectException(\Exception::class);
 
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturn(true);
 
 		$backend->expects($this->never())
@@ -371,8 +366,7 @@ class ManagerTest extends TestCase {
 
 	public function testCreateUserSingleBackendNotSupported(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
-		$backend->expects($this->any())
-			->method('implementsActions')
+		$backend->method('implementsActions')
 			->willReturn(false);
 
 		$backend->expects($this->never())
@@ -409,8 +403,7 @@ class ManagerTest extends TestCase {
 		$this->expectException(\Exception::class);
 
 		$backend1 = $this->createMock(\Test\Util\User\Dummy::class);
-		$backend1->expects($this->any())
-			->method('implementsActions')
+		$backend1->method('implementsActions')
 			->willReturn(true);
 
 		$backend1->expects($this->never())
@@ -422,8 +415,7 @@ class ManagerTest extends TestCase {
 			->willReturn(false);
 
 		$backend2 = $this->createMock(\Test\Util\User\Dummy::class);
-		$backend2->expects($this->any())
-			->method('implementsActions')
+		$backend2->method('implementsActions')
 			->willReturn(true);
 
 		$backend2->expects($this->never())
@@ -664,11 +656,9 @@ class ManagerTest extends TestCase {
 			->disableOriginalConstructor()
 			->getMock();
 		$config
-			->expects($this->any())
 			->method('getUserValue')
 			->willReturnArgument(3);
 		$config
-			->expects($this->any())
 			->method('getAppValue')
 			->willReturnArgument(2);
 

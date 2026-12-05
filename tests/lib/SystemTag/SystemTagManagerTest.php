@@ -436,13 +436,11 @@ class SystemTagManagerTest extends TestCase {
 	#[DataProvider('visibilityCheckProvider')]
 	public function testVisibilityCheck($userVisible, $userAssignable, $isAdmin, $expectedResult): void {
 		$user = $this->getMockBuilder(IUser::class)->getMock();
-		$user->expects($this->any())
-			->method('getUID')
+		$user->method('getUID')
 			->willReturn('test');
 		$tag1 = $this->tagManager->createTag('one', $userVisible, $userAssignable);
 
-		$this->groupManager->expects($this->any())
-			->method('isAdmin')
+		$this->groupManager->method('isAdmin')
 			->with('test')
 			->willReturn($isAdmin);
 
@@ -502,18 +500,15 @@ class SystemTagManagerTest extends TestCase {
 	#[DataProvider('assignabilityCheckProvider')]
 	public function testAssignabilityCheck($userVisible, $userAssignable, $isAdmin, $expectedResult, $userGroupIds = [], $tagGroupIds = []): void {
 		$user = $this->getMockBuilder(IUser::class)->getMock();
-		$user->expects($this->any())
-			->method('getUID')
+		$user->method('getUID')
 			->willReturn('test');
 		$tag1 = $this->tagManager->createTag('one', $userVisible, $userAssignable);
 		$this->tagManager->setTagGroups($tag1, $tagGroupIds);
 
-		$this->groupManager->expects($this->any())
-			->method('isAdmin')
+		$this->groupManager->method('isAdmin')
 			->with('test')
 			->willReturn($isAdmin);
-		$this->groupManager->expects($this->any())
-			->method('getUserGroupIds')
+		$this->groupManager->method('getUserGroupIds')
 			->with($user)
 			->willReturn($userGroupIds);
 
@@ -581,18 +576,14 @@ class SystemTagManagerTest extends TestCase {
 		\OC::$CLI = $isCli;
 
 		$user = $this->getMockBuilder(IUser::class)->getMock();
-		$user->expects($this->any())
-			->method('getUID')
+		$user->method('getUID')
 			->willReturn('test');
-		$this->userSession->expects($this->any())
-			->method('getUser')
+		$this->userSession->method('getUser')
 			->willReturn($isAdmin === null ? null : $user);
-		$this->groupManager->expects($this->any())
-			->method('isAdmin')
+		$this->groupManager->method('isAdmin')
 			->with('test')
 			->willReturn($isAdmin);
-		$this->appConfig->expects($this->any())
-			->method('getValueBool')
+		$this->appConfig->method('getValueBool')
 			->with('systemtags', 'restrict_creation_to_admin')
 			->willReturn($isRestricted);
 
@@ -617,18 +608,14 @@ class SystemTagManagerTest extends TestCase {
 		\OC::$CLI = false;
 
 		$user = $this->getMockBuilder(IUser::class)->getMock();
-		$user->expects($this->any())
-			->method('getUID')
+		$user->method('getUID')
 			->willReturn('test');
-		$this->userSession->expects($this->any())
-			->method('getUser')
+		$this->userSession->method('getUser')
 			->willReturn($isAdmin === null ? null : $user);
-		$this->groupManager->expects($this->any())
-			->method('isAdmin')
+		$this->groupManager->method('isAdmin')
 			->with('test')
 			->willReturn($isAdmin);
-		$this->appConfig->expects($this->any())
-			->method('getValueBool')
+		$this->appConfig->method('getValueBool')
 			->with('systemtags', 'restrict_creation_to_admin')
 			->willReturn(true);
 

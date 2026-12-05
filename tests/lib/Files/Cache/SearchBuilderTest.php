@@ -37,7 +37,7 @@ class SearchBuilderTest extends TestCase {
 		$this->builder = Server::get(IDBConnection::class)->getQueryBuilder();
 		$this->searchBuilder = $this->createInstanceWithMocks(SearchBuilder::class);
 
-		$this->getAutoMock(IMimeTypeLoader::class)->expects($this->any())
+		$this->getAutoMock(IMimeTypeLoader::class)
 			->method('getId')
 			->willReturnMap([
 				['text', 1],
@@ -48,7 +48,7 @@ class SearchBuilderTest extends TestCase {
 				['image', 6],
 			]);
 
-		$this->getAutoMock(IMimeTypeLoader::class)->expects($this->any())
+		$this->getAutoMock(IMimeTypeLoader::class)
 			->method('getMimetypeById')
 			->willReturnMap([
 				[1, 'text'],

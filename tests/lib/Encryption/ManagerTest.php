@@ -32,15 +32,15 @@ class ManagerTest extends TestCase {
 	}
 
 	public function testManagerIsDisabledIfEnabledButNoModules(): void {
-		$this->getAutoMock(IConfig::class)->expects($this->any())->method('getAppValue')->willReturn(true);
+		$this->getAutoMock(IConfig::class)->method('getAppValue')->willReturn(true);
 		$this->assertFalse($this->manager->isEnabled());
 	}
 
 	public function testManagerIsDisabledIfDisabledButModules(): void {
-		$this->getAutoMock(IConfig::class)->expects($this->any())->method('getAppValue')->willReturn(false);
+		$this->getAutoMock(IConfig::class)->method('getAppValue')->willReturn(false);
 		$em = $this->createMock(IEncryptionModule::class);
-		$em->expects($this->any())->method('getId')->willReturn('id');
-		$em->expects($this->any())->method('getDisplayName')->willReturn('TestDummyModule0');
+		$em->method('getId')->willReturn('id');
+		$em->method('getDisplayName')->willReturn('TestDummyModule0');
 		$this->manager->registerEncryptionModule('id', 'TestDummyModule0', function () use ($em) {
 			return $em;
 		});
@@ -52,7 +52,7 @@ class ManagerTest extends TestCase {
 		$appConfig = Server::get(IAppConfig::class);
 		$appConfig->setValueBool('core', 'encryption_enabled', true);
 
-		$this->getAutoMock(IConfig::class)->expects($this->any())->method('getSystemValueBool')->willReturn(true);
+		$this->getAutoMock(IConfig::class)->method('getSystemValueBool')->willReturn(true);
 		$result = $this->manager->isEnabled();
 
 		$appConfig->deleteKey('core', 'encryption_enabled');
@@ -60,7 +60,7 @@ class ManagerTest extends TestCase {
 	}
 
 	public function testModuleRegistration() {
-		$this->getAutoMock(IConfig::class)->expects($this->any())->method('getAppValue')->willReturn('yes');
+		$this->getAutoMock(IConfig::class)->method('getAppValue')->willReturn('yes');
 
 		$this->addNewEncryptionModule($this->manager, 0);
 		$this->assertCount(1, $this->manager->getEncryptionModules());
@@ -77,7 +77,7 @@ class ManagerTest extends TestCase {
 	}
 
 	public function testModuleUnRegistration(): void {
-		$this->getAutoMock(IConfig::class)->expects($this->any())->method('getAppValue')->willReturn(true);
+		$this->getAutoMock(IConfig::class)->method('getAppValue')->willReturn(true);
 		$this->addNewEncryptionModule($this->manager, 0);
 		$this->assertCount(1, $this->manager->getEncryptionModules());
 
@@ -89,7 +89,7 @@ class ManagerTest extends TestCase {
 		$this->expectException(ModuleDoesNotExistsException::class);
 		$this->expectExceptionMessage('Module with ID: unknown does not exist.');
 
-		$this->getAutoMock(IConfig::class)->expects($this->any())->method('getAppValue')->willReturn(true);
+		$this->getAutoMock(IConfig::class)->method('getAppValue')->willReturn(true);
 		$this->addNewEncryptionModule($this->manager, 0);
 		$this->assertCount(1, $this->manager->getEncryptionModules());
 		$this->manager->getEncryptionModule('unknown');
@@ -99,7 +99,7 @@ class ManagerTest extends TestCase {
 		global $defaultId;
 		$defaultId = null;
 
-		$this->getAutoMock(IConfig::class)->expects($this->any())
+		$this->getAutoMock(IConfig::class)
 			->method('getAppValue')
 			->with('core', 'default_encryption_module')
 			->willReturnCallback(function () {
@@ -123,7 +123,7 @@ class ManagerTest extends TestCase {
 		global $defaultId;
 		$defaultId = null;
 
-		$this->getAutoMock(IConfig::class)->expects($this->any())
+		$this->getAutoMock(IConfig::class)
 			->method('getAppValue')
 			->with('core', 'default_encryption_module')
 			->willReturnCallback(function () {
@@ -148,7 +148,7 @@ class ManagerTest extends TestCase {
 		global $defaultId;
 		$defaultId = null;
 
-		$this->getAutoMock(IConfig::class)->expects($this->any())
+		$this->getAutoMock(IConfig::class)
 			->method('getAppValue')
 			->with('core', 'default_encryption_module')
 			->willReturnCallback(function () {
@@ -238,11 +238,9 @@ class ManagerTest extends TestCase {
 
 	protected function addNewEncryptionModule(Manager $manager, $id) {
 		$encryptionModule = $this->createMock(IEncryptionModule::class);
-		$encryptionModule->expects($this->any())
-			->method('getId')
+		$encryptionModule->method('getId')
 			->willReturn('ID' . $id);
-		$encryptionModule->expects($this->any())
-			->method('getDisplayName')
+		$encryptionModule->method('getDisplayName')
 			->willReturn('TestDummyModule' . $id);
 		/** @var IEncryptionModule $encryptionModule */
 		$manager->registerEncryptionModule('ID' . $id, 'TestDummyModule' . $id, function () use ($encryptionModule) {

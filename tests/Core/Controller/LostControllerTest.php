@@ -79,22 +79,17 @@ class LostControllerTest extends TestCase {
 		parent::setUp();
 
 		$this->existingUser = $this->createMock(IUser::class);
-		$this->existingUser->expects($this->any())
-			->method('getEMailAddress')
+		$this->existingUser->method('getEMailAddress')
 			->willReturn('test@example.com');
-		$this->existingUser->expects($this->any())
-			->method('getUID')
+		$this->existingUser->method('getUID')
 			->willReturn('ExistingUser');
-		$this->existingUser->expects($this->any())
-			->method('getDisplayName')
+		$this->existingUser->method('getDisplayName')
 			->willReturn('Existing User');
-		$this->existingUser->expects($this->any())
-			->method('isEnabled')
+		$this->existingUser->method('isEnabled')
 			->willReturn(true);
 
 		$this->config = $this->createMock(IConfig::class);
-		$this->config->expects($this->any())
-			->method('getSystemValue')
+		$this->config->method('getSystemValue')
 			->willReturnCallback(function (string $key, $default = '') {
 				return match ($key) {
 					'secret' => 'SECRET',
@@ -104,7 +99,6 @@ class LostControllerTest extends TestCase {
 			});
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n
-			->expects($this->any())
 			->method('t')
 			->willReturnCallback(function ($text, $parameters = []) {
 				return vsprintf($text, $parameters);
@@ -119,8 +113,7 @@ class LostControllerTest extends TestCase {
 		$this->mailer = $this->createMock(IMailer::class);
 		$this->request = $this->createMock(IRequest::class);
 		$this->encryptionManager = $this->createMock(IManager::class);
-		$this->encryptionManager->expects($this->any())
-			->method('isEnabled')
+		$this->encryptionManager->method('isEnabled')
 			->willReturn(true);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->twofactorManager = $this->createMock(Manager::class);
@@ -230,7 +223,6 @@ class LostControllerTest extends TestCase {
 		$existingUser = 'ExistingUser';
 		$nonExistingUser = 'NonExistingUser';
 		$this->userManager
-			->expects($this->any())
 			->method('userExists')
 			->willReturnMap([
 				[true, $existingUser],
@@ -258,7 +250,6 @@ class LostControllerTest extends TestCase {
 
 		// With no mail address
 		$this->config
-			->expects($this->any())
 			->method('getUserValue')
 			->with($existingUser, 'settings', 'email')
 			->willReturn(null);
@@ -272,7 +263,6 @@ class LostControllerTest extends TestCase {
 
 	public function testEmailSuccessful(): void {
 		$this->userManager
-			->expects($this->any())
 			->method('get')
 			->with('ExistingUser')
 			->willReturn($this->existingUser);
@@ -299,11 +289,9 @@ class LostControllerTest extends TestCase {
 		$emailTemplate->expects($this->once())
 			->method('setLanguage')
 			->with('de');
-		$emailTemplate->expects($this->any())
-			->method('renderHtml')
+		$emailTemplate->method('renderHtml')
 			->willReturn('HTML body');
-		$emailTemplate->expects($this->any())
-			->method('renderText')
+		$emailTemplate->method('renderText')
 			->willReturn('text body');
 
 		$message
@@ -338,12 +326,10 @@ class LostControllerTest extends TestCase {
 
 	public function testEmailWithMailSuccessful(): void {
 		$this->userManager
-			->expects($this->any())
 			->method('get')
 			->with('test@example.com')
 			->willReturn(null);
 		$this->userManager
-			->expects($this->any())
 			->method('getByEmail')
 			->with('test@example.com')
 			->willReturn([$this->existingUser]);
@@ -367,11 +353,9 @@ class LostControllerTest extends TestCase {
 			->with(['lostpassword-noreply@localhost' => null]);
 
 		$emailTemplate = $this->createMock(IEMailTemplate::class);
-		$emailTemplate->expects($this->any())
-			->method('renderHtml')
+		$emailTemplate->method('renderHtml')
 			->willReturn('HTML body');
-		$emailTemplate->expects($this->any())
-			->method('renderText')
+		$emailTemplate->method('renderText')
 			->willReturn('text body');
 
 		$message
@@ -400,7 +384,6 @@ class LostControllerTest extends TestCase {
 
 	public function testEmailCantSendException(): void {
 		$this->userManager
-			->expects($this->any())
 			->method('get')
 			->with('ExistingUser')
 			->willReturn($this->existingUser);
@@ -423,11 +406,9 @@ class LostControllerTest extends TestCase {
 			->with(['lostpassword-noreply@localhost' => null]);
 
 		$emailTemplate = $this->createMock(IEMailTemplate::class);
-		$emailTemplate->expects($this->any())
-			->method('renderHtml')
+		$emailTemplate->method('renderHtml')
 			->willReturn('HTML body');
-		$emailTemplate->expects($this->any())
-			->method('renderText')
+		$emailTemplate->method('renderText')
 			->willReturn('text body');
 
 		$message
@@ -579,13 +560,11 @@ class LostControllerTest extends TestCase {
 
 	public function testSetPasswordForDisabledUser(): void {
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())
-			->method('isEnabled')
+		$user->method('isEnabled')
 			->willReturn(false);
 		$user->expects($this->never())
 			->method('setPassword');
-		$user->expects($this->any())
-			->method('getEMailAddress')
+		$user->method('getEMailAddress')
 			->willReturn('random@example.org');
 
 		$this->config->method('getUserValue')
@@ -609,8 +588,7 @@ class LostControllerTest extends TestCase {
 
 	public function testSendEmailNoEmail(): void {
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())
-			->method('isEnabled')
+		$user->method('isEnabled')
 			->willReturn(true);
 		$this->userManager->method('userExists')
 			->with('ExistingUser')
@@ -673,25 +651,19 @@ class LostControllerTest extends TestCase {
 
 	public function testTwoUsersWithSameEmail(): void {
 		$user1 = $this->createMock(IUser::class);
-		$user1->expects($this->any())
-			->method('getEMailAddress')
+		$user1->method('getEMailAddress')
 			->willReturn('test@example.com');
-		$user1->expects($this->any())
-			->method('getUID')
+		$user1->method('getUID')
 			->willReturn('User1');
-		$user1->expects($this->any())
-			->method('isEnabled')
+		$user1->method('isEnabled')
 			->willReturn(true);
 
 		$user2 = $this->createMock(IUser::class);
-		$user2->expects($this->any())
-			->method('getEMailAddress')
+		$user2->method('getEMailAddress')
 			->willReturn('test@example.com');
-		$user2->expects($this->any())
-			->method('getUID')
+		$user2->method('getUID')
 			->willReturn('User2');
-		$user2->expects($this->any())
-			->method('isEnabled')
+		$user2->method('isEnabled')
 			->willReturn(true);
 
 		$this->userManager

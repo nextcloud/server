@@ -816,19 +816,19 @@ class TaskProcessingTest extends \Test\TestCase {
 		}
 
 		$this->serverContainer = $this->createMock(ContainerInterface::class);
-		$this->serverContainer->expects($this->any())->method('get')->willReturnCallback(function ($class) {
+		$this->serverContainer->method('get')->willReturnCallback(function ($class) {
 			return $this->providers[$class];
 		});
 
 		$this->registrationContext = $this->createMock(RegistrationContext::class);
 		$this->coordinator = $this->createMock(Coordinator::class);
-		$this->coordinator->expects($this->any())->method('getRegistrationContext')->willReturn($this->registrationContext);
+		$this->coordinator->method('getRegistrationContext')->willReturn($this->registrationContext);
 
 		$this->rootFolder = Server::get(IRootFolder::class);
 		$this->taskMapper = Server::get(TaskMapper::class);
 
 		$this->jobList = $this->createPartialMock(DummyJobList::class, ['add']);
-		$this->jobList->expects($this->any())->method('add')->willReturnCallback(function (): void {
+		$this->jobList->method('add')->willReturnCallback(function (): void {
 		});
 
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
@@ -848,7 +848,7 @@ class TaskProcessingTest extends \Test\TestCase {
 		$this->invalidRemoteHosts = [];
 		$this->rejectAllRemoteHosts = false;
 		$this->remoteHostValidator = $this->createMock(IRemoteHostValidator::class);
-		$this->remoteHostValidator->expects($this->any())->method('isValid')
+		$this->remoteHostValidator->method('isValid')
 			->willReturnCallback(fn (string $host): bool => !$this->rejectAllRemoteHosts && !in_array($host, $this->invalidRemoteHosts, true));
 		$this->config = Server::get(IConfig::class);
 		$this->appConfig = Server::get(IAppConfig::class);
@@ -883,7 +883,7 @@ class TaskProcessingTest extends \Test\TestCase {
 	}
 
 	public function testShouldNotHaveAnyProviders(): void {
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([]);
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([]);
 		self::assertCount(0, $this->manager->getAvailableTaskTypes());
 		self::assertCount(0, $this->manager->getAvailableTaskTypeIds());
 		self::assertFalse($this->manager->hasProviders());
@@ -892,7 +892,7 @@ class TaskProcessingTest extends \Test\TestCase {
 	}
 
 	public function testProviderShouldBeRegisteredAndTaskTypeDisabled(): void {
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', SuccessfulSyncProvider::class)
 		]);
 		$taskProcessingTypeSettings = [
@@ -931,7 +931,7 @@ class TaskProcessingTest extends \Test\TestCase {
 
 	public function testProviderShouldBeRegisteredAndTaskFailValidation(): void {
 		$this->appConfig->setValueString('core', 'ai.taskprocessing_type_preferences', '', lazy: true);
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', BrokenSyncProvider::class)
 		]);
 		self::assertCount(1, $this->manager->getAvailableTaskTypes());
@@ -967,7 +967,7 @@ class TaskProcessingTest extends \Test\TestCase {
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('invalidWebhookDataProvider')]
 	public function testProviderShouldBeRegisteredAndWebhookFailValidation(?string $webhookUri, ?string $webhookMethod): void {
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', SuccessfulSyncProvider::class)
 		]);
 		$task = new Task(TextToText::ID, ['input' => 'Hello'], 'test', null);
@@ -992,7 +992,7 @@ class TaskProcessingTest extends \Test\TestCase {
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('validWebhookDataProvider')]
 	public function testProviderShouldBeRegisteredAndWebhookPassValidation(?string $webhookUri, ?string $webhookMethod): void {
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', SuccessfulSyncProvider::class)
 		]);
 		$task = new Task(TextToText::ID, ['input' => 'Hello'], 'test', null);
@@ -1017,7 +1017,7 @@ class TaskProcessingTest extends \Test\TestCase {
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('localWebhookHostDataProvider')]
 	public function testProviderShouldBeRegisteredAndLocalWebhookHostFailValidation(string $webhookUri, string $host): void {
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', SuccessfulSyncProvider::class)
 		]);
 		$this->invalidRemoteHosts = [$host];
@@ -1029,7 +1029,7 @@ class TaskProcessingTest extends \Test\TestCase {
 	}
 
 	public function testProviderShouldBeRegisteredAndAppApiWebhookSkipsHostValidation(): void {
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', SuccessfulSyncProvider::class)
 		]);
 		// AppAPI webhooks use an absolute path, so no remote host is involved
@@ -1044,17 +1044,17 @@ class TaskProcessingTest extends \Test\TestCase {
 	}
 
 	public function testProviderShouldBeRegisteredAndTaskWithFilesFailValidation(): void {
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingTaskTypes')->willReturn([
+		$this->registrationContext->method('getTaskProcessingTaskTypes')->willReturn([
 			new ServiceRegistration('test', AudioToImage::class)
 		]);
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', AsyncProvider::class)
 		]);
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())->method('getUID')->willReturn('uid');
+		$user->method('getUID')->willReturn('uid');
 		$mount = $this->createMock(ICachedMountInfo::class);
-		$mount->expects($this->any())->method('getUser')->willReturn($user);
-		$this->userMountCache->expects($this->any())->method('getMountsForFileId')->willReturn([$mount]);
+		$mount->method('getUser')->willReturn($user);
+		$this->userMountCache->method('getMountsForFileId')->willReturn([$mount]);
 
 		self::assertCount(1, $this->manager->getAvailableTaskTypes());
 		self::assertCount(1, $this->manager->getAvailableTaskTypeIds());
@@ -1069,7 +1069,7 @@ class TaskProcessingTest extends \Test\TestCase {
 	}
 
 	public function testProviderShouldBeRegisteredAndFail(): void {
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', FailingSyncProvider::class)
 		]);
 		self::assertCount(1, $this->manager->getAvailableTaskTypes());
@@ -1098,7 +1098,7 @@ class TaskProcessingTest extends \Test\TestCase {
 	}
 
 	public function testProviderShouldBeRegisteredAndFailWithUserFacingMessage(): void {
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', FailingSyncProviderWithUserFacingError::class)
 		]);
 		self::assertCount(1, $this->manager->getAvailableTaskTypes());
@@ -1128,7 +1128,7 @@ class TaskProcessingTest extends \Test\TestCase {
 	}
 
 	public function testProviderShouldBeRegisteredAndFailOutputValidation(): void {
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', BrokenSyncProvider::class)
 		]);
 		self::assertCount(1, $this->manager->getAvailableTaskTypes());
@@ -1157,7 +1157,7 @@ class TaskProcessingTest extends \Test\TestCase {
 	}
 
 	public function testProviderShouldBeRegisteredAndRun(): void {
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', SuccessfulSyncProvider::class)
 		]);
 		self::assertCount(1, $this->manager->getAvailableTaskTypes());
@@ -1204,7 +1204,7 @@ class TaskProcessingTest extends \Test\TestCase {
 	}
 
 	public function testTaskTypeExplicitlyEnabled(): void {
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', SuccessfulSyncProvider::class)
 		]);
 
@@ -1241,18 +1241,18 @@ class TaskProcessingTest extends \Test\TestCase {
 	}
 
 	public function testAsyncProviderWithFilesShouldBeRegisteredAndRunReturningRawFileData(): void {
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingTaskTypes')->willReturn([
+		$this->registrationContext->method('getTaskProcessingTaskTypes')->willReturn([
 			new ServiceRegistration('test', AudioToImage::class)
 		]);
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', AsyncProvider::class)
 		]);
 
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())->method('getUID')->willReturn('testuser');
+		$user->method('getUID')->willReturn('testuser');
 		$mount = $this->createMock(ICachedMountInfo::class);
-		$mount->expects($this->any())->method('getUser')->willReturn($user);
-		$this->userMountCache->expects($this->any())->method('getMountsForFileId')->willReturn([$mount]);
+		$mount->method('getUser')->willReturn($user);
+		$this->userMountCache->method('getMountsForFileId')->willReturn([$mount]);
 
 		self::assertCount(1, $this->manager->getAvailableTaskTypes());
 		self::assertCount(1, $this->manager->getAvailableTaskTypeIds());
@@ -1294,18 +1294,18 @@ class TaskProcessingTest extends \Test\TestCase {
 	}
 
 	public function testAsyncProviderWithFilesShouldBeRegisteredAndRunReturningFileShapedData(): void {
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingTaskTypes')->willReturn([
+		$this->registrationContext->method('getTaskProcessingTaskTypes')->willReturn([
 			new ServiceRegistration('test', AudioToImage::class)
 		]);
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', AsyncProvider::class)
 		]);
 
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())->method('getUID')->willReturn('testuser');
+		$user->method('getUID')->willReturn('testuser');
 		$mount = $this->createMock(ICachedMountInfo::class);
-		$mount->expects($this->any())->method('getUser')->willReturn($user);
-		$this->userMountCache->expects($this->any())->method('getMountsForFileId')->willReturn([$mount]);
+		$mount->method('getUser')->willReturn($user);
+		$this->userMountCache->method('getMountsForFileId')->willReturn([$mount]);
 
 		self::assertCount(1, $this->manager->getAvailableTaskTypes());
 		self::assertCount(1, $this->manager->getAvailableTaskTypeIds());
@@ -1350,17 +1350,17 @@ class TaskProcessingTest extends \Test\TestCase {
 	}
 
 	public function testAsyncProviderWithFilesShouldBeRegisteredAndRunReturningFileIds(): void {
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingTaskTypes')->willReturn([
+		$this->registrationContext->method('getTaskProcessingTaskTypes')->willReturn([
 			new ServiceRegistration('test', AudioToImage::class)
 		]);
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', AsyncProvider::class)
 		]);
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())->method('getUID')->willReturn('testuser');
+		$user->method('getUID')->willReturn('testuser');
 		$mount = $this->createMock(ICachedMountInfo::class);
-		$mount->expects($this->any())->method('getUser')->willReturn($user);
-		$this->userMountCache->expects($this->any())->method('getMountsForFileId')->willReturn([$mount]);
+		$mount->method('getUser')->willReturn($user);
+		$this->userMountCache->method('getMountsForFileId')->willReturn([$mount]);
 		self::assertCount(1, $this->manager->getAvailableTaskTypes());
 		self::assertCount(1, $this->manager->getAvailableTaskTypeIds());
 
@@ -1458,15 +1458,15 @@ class TaskProcessingTest extends \Test\TestCase {
 	public function testOldTasksShouldBeCleanedUp(): void {
 		$currentTime = new \DateTime('now');
 		$timeFactory = $this->createMock(ITimeFactory::class);
-		$timeFactory->expects($this->any())->method('getDateTime')->willReturnCallback(fn () => $currentTime);
-		$timeFactory->expects($this->any())->method('getTime')->willReturnCallback(fn () => $currentTime->getTimestamp());
+		$timeFactory->method('getDateTime')->willReturnCallback(fn () => $currentTime);
+		$timeFactory->method('getTime')->willReturnCallback(fn () => $currentTime->getTimestamp());
 
 		$this->taskMapper = new TaskMapper(
 			Server::get(IDBConnection::class),
 			$timeFactory,
 		);
 
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', SuccessfulSyncProvider::class)
 		]);
 		self::assertCount(1, $this->manager->getAvailableTaskTypes());
@@ -1504,10 +1504,10 @@ class TaskProcessingTest extends \Test\TestCase {
 	}
 
 	public function testShouldTransparentlyHandleTextProcessingProviders(): void {
-		$this->registrationContext->expects($this->any())->method('getTextProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTextProcessingProviders')->willReturn([
 			new ServiceRegistration('test', SuccessfulTextProcessingSummaryProvider::class)
 		]);
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 		]);
 		$taskTypes = $this->manager->getAvailableTaskTypes();
 		self::assertCount(1, $taskTypes);
@@ -1536,10 +1536,10 @@ class TaskProcessingTest extends \Test\TestCase {
 	}
 
 	public function testShouldTransparentlyHandleFailingTextProcessingProviders(): void {
-		$this->registrationContext->expects($this->any())->method('getTextProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTextProcessingProviders')->willReturn([
 			new ServiceRegistration('test', FailingTextProcessingSummaryProvider::class)
 		]);
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 		]);
 		$taskTypes = $this->manager->getAvailableTaskTypes();
 		self::assertCount(1, $taskTypes);
@@ -1567,10 +1567,10 @@ class TaskProcessingTest extends \Test\TestCase {
 	}
 
 	public function testShouldTransparentlyHandleText2ImageProviders(): void {
-		$this->registrationContext->expects($this->any())->method('getTextToImageProviders')->willReturn([
+		$this->registrationContext->method('getTextToImageProviders')->willReturn([
 			new ServiceRegistration('test', SuccessfulTextToImageProvider::class)
 		]);
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 		]);
 		$taskTypes = $this->manager->getAvailableTaskTypes();
 		self::assertCount(1, $taskTypes);
@@ -1604,10 +1604,10 @@ class TaskProcessingTest extends \Test\TestCase {
 	}
 
 	public function testShouldTransparentlyHandleFailingText2ImageProviders(): void {
-		$this->registrationContext->expects($this->any())->method('getTextToImageProviders')->willReturn([
+		$this->registrationContext->method('getTextToImageProviders')->willReturn([
 			new ServiceRegistration('test', FailingTextToImageProvider::class)
 		]);
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 		]);
 		$taskTypes = $this->manager->getAvailableTaskTypes();
 		self::assertCount(1, $taskTypes);
@@ -1636,12 +1636,12 @@ class TaskProcessingTest extends \Test\TestCase {
 
 	public function testMergeProvidersLocalAndEvent() {
 		// Arrange: Local provider registered, DIFFERENT external provider via event
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', SuccessfulSyncProvider::class)
 		]);
-		$this->registrationContext->expects($this->any())->method('getTextProcessingProviders')->willReturn([]);
-		$this->registrationContext->expects($this->any())->method('getTextToImageProviders')->willReturn([]);
-		$this->registrationContext->expects($this->any())->method('getSpeechToTextProviders')->willReturn([]);
+		$this->registrationContext->method('getTextProcessingProviders')->willReturn([]);
+		$this->registrationContext->method('getTextToImageProviders')->willReturn([]);
+		$this->registrationContext->method('getSpeechToTextProviders')->willReturn([]);
 
 		$externalProvider = new ExternalProvider(); // ID = 'event:external:provider'
 		$this->configureEventDispatcherMock(providersToAdd: [$externalProvider]);
@@ -1660,10 +1660,10 @@ class TaskProcessingTest extends \Test\TestCase {
 
 	public function testGetProvidersIncludesExternalViaEvent() {
 		// Arrange: No local providers, one external provider via event
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([]);
-		$this->registrationContext->expects($this->any())->method('getTextProcessingProviders')->willReturn([]);
-		$this->registrationContext->expects($this->any())->method('getTextToImageProviders')->willReturn([]);
-		$this->registrationContext->expects($this->any())->method('getSpeechToTextProviders')->willReturn([]);
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([]);
+		$this->registrationContext->method('getTextProcessingProviders')->willReturn([]);
+		$this->registrationContext->method('getTextToImageProviders')->willReturn([]);
+		$this->registrationContext->method('getSpeechToTextProviders')->willReturn([]);
 
 		$externalProvider = new ExternalProvider();
 		$this->configureEventDispatcherMock(providersToAdd: [$externalProvider]);
@@ -1681,11 +1681,11 @@ class TaskProcessingTest extends \Test\TestCase {
 
 	public function testGetAvailableTaskTypesIncludesExternalViaEvent() {
 		// Arrange: No local types/providers, one external type and provider via event
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([]);
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingTaskTypes')->willReturn([]);
-		$this->registrationContext->expects($this->any())->method('getTextProcessingProviders')->willReturn([]);
-		$this->registrationContext->expects($this->any())->method('getTextToImageProviders')->willReturn([]);
-		$this->registrationContext->expects($this->any())->method('getSpeechToTextProviders')->willReturn([]);
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([]);
+		$this->registrationContext->method('getTaskProcessingTaskTypes')->willReturn([]);
+		$this->registrationContext->method('getTextProcessingProviders')->willReturn([]);
+		$this->registrationContext->method('getTextToImageProviders')->willReturn([]);
+		$this->registrationContext->method('getSpeechToTextProviders')->willReturn([]);
 
 		$externalProvider = new ExternalProvider(); // Provides ExternalTaskType
 		$externalTaskType = new ExternalTaskType();
@@ -1711,12 +1711,12 @@ class TaskProcessingTest extends \Test\TestCase {
 
 	public function testLocalProviderWinsConflictWithEvent() {
 		// Arrange: Local provider registered, conflicting external provider via event
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', SuccessfulSyncProvider::class)
 		]);
-		$this->registrationContext->expects($this->any())->method('getTextProcessingProviders')->willReturn([]);
-		$this->registrationContext->expects($this->any())->method('getTextToImageProviders')->willReturn([]);
-		$this->registrationContext->expects($this->any())->method('getSpeechToTextProviders')->willReturn([]);
+		$this->registrationContext->method('getTextProcessingProviders')->willReturn([]);
+		$this->registrationContext->method('getTextToImageProviders')->willReturn([]);
+		$this->registrationContext->method('getSpeechToTextProviders')->willReturn([]);
 
 		$conflictingExternalProvider = new ConflictingExternalProvider(); // ID = 'test:sync:success'
 		$this->configureEventDispatcherMock(providersToAdd: [$conflictingExternalProvider]);
@@ -1733,10 +1733,10 @@ class TaskProcessingTest extends \Test\TestCase {
 
 	public function testTriggerableProviderWithNoOtherRunningTasks() {
 		// Arrange: Local provider registered, conflicting external provider via event
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([]);
-		$this->registrationContext->expects($this->any())->method('getTextProcessingProviders')->willReturn([]);
-		$this->registrationContext->expects($this->any())->method('getTextToImageProviders')->willReturn([]);
-		$this->registrationContext->expects($this->any())->method('getSpeechToTextProviders')->willReturn([]);
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([]);
+		$this->registrationContext->method('getTextProcessingProviders')->willReturn([]);
+		$this->registrationContext->method('getTextToImageProviders')->willReturn([]);
+		$this->registrationContext->method('getSpeechToTextProviders')->willReturn([]);
 
 		$externalProvider = $this->createPartialMock(ExternalTriggerableProvider::class, ['trigger']);
 		$externalProvider->expects($this->once())->method('trigger');
@@ -1750,10 +1750,10 @@ class TaskProcessingTest extends \Test\TestCase {
 
 	public function testTriggerableProviderWithOtherRunningTasks() {
 		// Arrange: Local provider registered, conflicting external provider via event
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([]);
-		$this->registrationContext->expects($this->any())->method('getTextProcessingProviders')->willReturn([]);
-		$this->registrationContext->expects($this->any())->method('getTextToImageProviders')->willReturn([]);
-		$this->registrationContext->expects($this->any())->method('getSpeechToTextProviders')->willReturn([]);
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([]);
+		$this->registrationContext->method('getTextProcessingProviders')->willReturn([]);
+		$this->registrationContext->method('getTextToImageProviders')->willReturn([]);
+		$this->registrationContext->method('getSpeechToTextProviders')->willReturn([]);
 
 		$externalProvider = $this->createPartialMock(ExternalTriggerableProvider::class, ['trigger']);
 		$externalProvider->expects($this->once())->method('trigger');
@@ -1771,15 +1771,15 @@ class TaskProcessingTest extends \Test\TestCase {
 
 	public function testMergeTaskTypesLocalAndEvent() {
 		// Arrange: Local type registered, DIFFERENT external type via event
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', AsyncProvider::class)
 		]);
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingTaskTypes')->willReturn([
+		$this->registrationContext->method('getTaskProcessingTaskTypes')->willReturn([
 			new ServiceRegistration('test', AudioToImage::class)
 		]);
-		$this->registrationContext->expects($this->any())->method('getTextProcessingProviders')->willReturn([]);
-		$this->registrationContext->expects($this->any())->method('getTextToImageProviders')->willReturn([]);
-		$this->registrationContext->expects($this->any())->method('getSpeechToTextProviders')->willReturn([]);
+		$this->registrationContext->method('getTextProcessingProviders')->willReturn([]);
+		$this->registrationContext->method('getTextToImageProviders')->willReturn([]);
+		$this->registrationContext->method('getSpeechToTextProviders')->willReturn([]);
 
 		$externalTaskType = new ExternalTaskType(); // ID = 'event:external:tasktype'
 		$externalProvider = new ExternalProvider(); // Handles 'event:external:tasktype'
@@ -1877,7 +1877,7 @@ class TaskProcessingTest extends \Test\TestCase {
 		$db->getQueryBuilder()->delete('taskprocessing_tasks')->executeStatement();
 
 		$this->appConfig->setValueString('core', 'ai.taskprocessing_type_preferences', '', lazy: true);
-		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+		$this->registrationContext->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', SuccessfulSyncProvider::class)
 		]);
 		self::assertTrue($this->manager->hasProviders());

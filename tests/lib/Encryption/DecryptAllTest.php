@@ -60,7 +60,7 @@ class DecryptAllTest extends TestCase {
 			->disableOriginalConstructor()->getMock();
 		$this->outputInterface = $this->getMockBuilder(OutputInterface::class)
 			->disableOriginalConstructor()->getMock();
-		$this->outputInterface->expects($this->any())->method('isDecorated')
+		$this->outputInterface->method('isDecorated')
 			->willReturn(false);
 		$this->userInterface = $this->getMockBuilder(UserInterface::class)
 			->disableOriginalConstructor()->getMock();
@@ -70,7 +70,7 @@ class DecryptAllTest extends TestCase {
 		$outputFormatter->method('format')->willReturn('foo');
 		$outputFormatter->method('isDecorated')->willReturn(false);
 
-		$this->outputInterface->expects($this->any())->method('getFormatter')
+		$this->outputInterface->method('getFormatter')
 			->willReturn($outputFormatter);
 
 		$this->instance = new DecryptAll($this->encryptionManager, $this->userManager, $this->view, $this->setupManager);
@@ -197,8 +197,7 @@ class DecryptAllTest extends TestCase {
 			$this->userManager->expects($this->once())
 				->method('getBackends')
 				->willReturn([$this->userInterface]);
-			$this->userInterface->expects($this->any())
-				->method('getUsers')
+			$this->userInterface->method('getUsers')
 				->willReturn(['user1', 'user2']);
 			$calls = [
 				'user1',
@@ -270,7 +269,7 @@ class DecryptAllTest extends TestCase {
 				],
 			]);
 
-		$this->view->expects($this->any())->method('is_dir')
+		$this->view->method('is_dir')
 			->willReturnCallback(
 				function ($path) {
 					if ($path === '/user1/files/foo') {
@@ -298,8 +297,7 @@ class DecryptAllTest extends TestCase {
 		$outputFormatter->method('format')->willReturn('foo');
 
 		$output = $this->createMock(OutputInterface::class);
-		$output->expects($this->any())
-			->method('getFormatter')
+		$output->method('getFormatter')
 			->willReturn($outputFormatter);
 		$progressBar = new ProgressBar($output);
 
@@ -324,13 +322,13 @@ class DecryptAllTest extends TestCase {
 			->getMock();
 
 		$fileInfo = $this->createMock(FileInfo::class);
-		$fileInfo->expects($this->any())->method('isEncrypted')
+		$fileInfo->method('isEncrypted')
 			->willReturn($isEncrypted);
-		$this->view->expects($this->any())->method('getFileInfo')
+		$this->view->method('getFileInfo')
 			->willReturn($fileInfo);
 
 		if ($isEncrypted) {
-			$instance->expects($this->any())->method('getTimestamp')->willReturn(42);
+			$instance->method('getTimestamp')->willReturn(42);
 
 			$this->view->expects($this->once())
 				->method('copy')
@@ -365,12 +363,12 @@ class DecryptAllTest extends TestCase {
 			->getMock();
 
 		$fileInfo = $this->createMock(FileInfo::class);
-		$fileInfo->expects($this->any())->method('isEncrypted')
+		$fileInfo->method('isEncrypted')
 			->willReturn(true);
-		$this->view->expects($this->any())->method('getFileInfo')
+		$this->view->method('getFileInfo')
 			->willReturn($fileInfo);
 
-		$instance->expects($this->any())->method('getTimestamp')->willReturn(42);
+		$instance->method('getTimestamp')->willReturn(42);
 
 		$this->view->expects($this->once())
 			->method('copy')

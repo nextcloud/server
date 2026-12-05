@@ -2008,7 +2008,6 @@ class RequestTest extends \Test\TestCase {
 			])
 			->getMock();
 		$request
-			->expects($this->any())
 			->method('getCookieParams')
 			->willReturn([
 				'secure' => true,
@@ -2040,7 +2039,6 @@ class RequestTest extends \Test\TestCase {
 			])
 			->getMock();
 		$request
-			->expects($this->any())
 			->method('getCookieParams')
 			->willReturn([
 				'secure' => true,
@@ -2336,7 +2334,6 @@ class RequestTest extends \Test\TestCase {
 
 		$token = new CsrfToken($invalidToken);
 		$this->csrfTokenManager
-			->expects($this->any())
 			->method('isTokenValid')
 			->with($token)
 			->willReturn(false);

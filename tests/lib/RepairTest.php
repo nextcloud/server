@@ -94,11 +94,9 @@ class RepairTest extends TestCase {
 
 	public function testRunRepairStepsWithException(): void {
 		$mock = $this->createMock(TestRepairStep::class);
-		$mock->expects($this->any())
-			->method('run')
+		$mock->method('run')
 			->willThrowException(new \Exception('Exception text'));
-		$mock->expects($this->any())
-			->method('getName')
+		$mock->method('getName')
 			->willReturn('Exception Test');
 
 		$this->repair->addStep($mock);
