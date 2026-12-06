@@ -333,7 +333,7 @@ class OC_Util {
 		}
 		foreach ($invalidIniSettings as $setting) {
 			$errors[] = [
-				'error' => $l->t('PHP setting "%s" is not set to "%s".', [$setting[0], var_export($setting[1], true)]),
+				'error' => $l->t('PHP setting "%1$s" is not set to "%2$s".', [$setting[0], var_export($setting[1], true)]),
 				'hint' => $l->t('Adjusting this setting in php.ini will make Nextcloud run again')
 			];
 			$webServerRestart = true;
