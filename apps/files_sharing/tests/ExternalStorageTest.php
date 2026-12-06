@@ -119,6 +119,11 @@ class ExternalStorageTest extends \Test\TestCase {
 		$this->assertEquals($baseUri, $storage->getBaseUri());
 	}
 
+	public function testGetIdUsesTheTokenAndTheOwnerRemote(): void {
+		$storage = $this->getTestStorage('https://remoteserver/');
+		$this->assertSame('shared::' . md5('abcdef@https://remoteserver/'), $storage->getId());
+	}
+
 	public static function allowLocalAddressProvider(): array {
 		return [
 			'not configured' => [null, false],
