@@ -105,7 +105,7 @@ test.describe('Login: WebAuthn', () => {
 		const passwordlessForm = page.getByRole('form', { name: /Log in with a device/i })
 		await expect(passwordlessForm).toBeVisible()
 
-		await passwordlessForm.getByLabel('Login or email').fill(user.userId)
+		await passwordlessForm.getByLabel('Login name or email').fill(user.userId)
 
 		const webauthnLogin = page.waitForResponse((r) => r.url().includes('/login/webauthn/start') && r.request().method() === 'POST')
 		await page.getByRole('button', { name: 'Log in' }).click()
