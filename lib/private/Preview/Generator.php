@@ -274,7 +274,7 @@ class Generator {
 			return null;
 		}
 
-		$previewEntry = $this->createPreviewEntry($file, $width, $height, false, $crop, $preview->dataMimeType(), $version);
+		$previewEntry = $this->createPreviewEntry($file, $width, $height, false, $crop, $maxPreview->getMimetype(), $version);
 		return new PreviewFile($this->savePreview($previewEntry, $preview), $this->storageFactory, $this->previewMapper);
 	}
 
@@ -296,7 +296,7 @@ class Generator {
 		}
 	}
 
-	private function createPreviewEntry(File $file, int $width, int $height, bool $max, bool $crop, ?string $mimeType, ?string $version): Preview {
+	private function createPreviewEntry(File $file, int $width, int $height, bool $max, bool $crop, string $mimeType, ?string $version): Preview {
 		$previewEntry = new Preview();
 		$previewEntry->generateId();
 		$previewEntry->setFileId($file->getId());
@@ -653,11 +653,12 @@ class Generator {
 			self::unguardWithSemaphore($sem);
 		}
 
-		if (!$preview->valid() || $preview->dataMimeType() === null) {
+		$previewMimeType = $preview->dataMimeType();
+		if (!$preview->valid() || $previewMimeType === null) {
 			throw new \InvalidArgumentException('Preview generation failed: invalid or null MIME type');
 		}
 
-		$previewEntry = $this->createPreviewEntry($file, $width, $height, false, $crop, $preview->dataMimeType(), $version);
+		$previewEntry = $this->createPreviewEntry($file, $width, $height, false, $crop, $previewMimeType, $version);
 
 		if ($cacheResult) {
 			$previewEntry = $this->savePreview($previewEntry, $preview);
