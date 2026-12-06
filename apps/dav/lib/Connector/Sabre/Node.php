@@ -13,6 +13,7 @@ namespace OCA\DAV\Connector\Sabre;
 use OC\Files\Node\File;
 use OC\Files\Node\Folder;
 use OC\Files\View;
+use OCA\DAV\Connector\Sabre\Exception\FileLocked;
 use OCA\DAV\Connector\Sabre\Exception\InvalidPath;
 use OCP\Constants;
 use OCP\Files\DavUtil;
@@ -126,7 +127,7 @@ abstract class Node implements INode {
 	 * @throws Forbidden
 	 * @throws InvalidPath
 	 * @throws PreConditionNotMetException
-	 * @throws LockedException
+	 * @throws FileLocked
 	 */
 	#[\Override]
 	public function setName($name): void {
@@ -143,7 +144,12 @@ abstract class Node implements INode {
 		// verify path of the target
 		$this->verifyPath($newPath);
 
-		if ($this->fileView->rename($this->path, $newPath) === false) {
+		try {
+			$renamed = $this->fileView->rename($this->path, $newPath);
+		} catch (LockedException $e) {
+			throw new FileLocked($e->getMessage(), $e->getCode(), $e);
+		}
+		if ($renamed === false) {
 			throw new Exception('Failed to rename ' . $this->path . ' to ' . $newPath);
 		}
 

@@ -9,6 +9,9 @@ declare(strict_types=1);
 namespace OCA\Files\Settings;
 
 use OCA\Files\AppInfo\Application;
+use OCA\Files\Service\ClickSettings;
+use OCA\Files\Service\FileOperationExecutionSettings;
+use OCA\Files\Service\OperationDisplaySettings;
 use OCA\Files\Service\SettingsService;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
@@ -22,6 +25,9 @@ class AdminSettings implements ISettings {
 	public function __construct(
 		private IL10N $l,
 		private SettingsService $service,
+		private ClickSettings $clickSettings,
+		private OperationDisplaySettings $operationDisplaySettings,
+		private FileOperationExecutionSettings $fileOperationExecutionSettings,
 		private IURLGenerator $urlGenerator,
 		private IInitialState $initialState,
 	) {
@@ -46,6 +52,15 @@ class AdminSettings implements ISettings {
 			'windowsSupport' => $windowSupport,
 		]);
 
+		$this->initialState->provideInitialState('defaultSelectOnClick', $this->clickSettings->getDefault());
+		foreach (array_keys(OperationDisplaySettings::BEHAVIOUR) as $key) {
+			$this->initialState->provideInitialState($key . '_default', $this->operationDisplaySettings->getBehaviourDefault($key));
+		}
+		$this->initialState->provideInitialState('trash_available', \OCP\Server::get(\OCP\App\IAppManager::class)->isEnabledForAnyone('files_trashbin'));
+		$this->initialState->provideInitialState('defaultOperationsBeta', $this->operationDisplaySettings->getDefault());
+		$this->initialState->provideInitialState('operationExecutionMode', $this->fileOperationExecutionSettings->getMode());
+
+		Util::addStyle(Application::APP_ID, 'settings-admin');
 		Util::addScript(Application::APP_ID, 'settings-admin');
 		return new TemplateResponse(Application::APP_ID, 'settings-admin', renderAs: TemplateResponse::RENDER_AS_BLANK);
 	}

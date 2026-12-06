@@ -122,17 +122,17 @@ class Directory extends Node implements
 			$node = new File($this->fileView, $info);
 
 			// only allow 1 process to upload a file at once but still allow reading the file while writing the part file
+			$partLock = $this->path . '/' . $name . '.upload.part';
 			$node->acquireLock(ILockingProvider::LOCK_SHARED);
-			$this->fileView->lockFile($this->path . '/' . $name . '.upload.part', ILockingProvider::LOCK_EXCLUSIVE);
-
 			try {
-				return $node->put($data);
+				$this->fileView->lockFile($partLock, ILockingProvider::LOCK_EXCLUSIVE);
+				try {
+					return $node->put($data);
+				} finally {
+					$this->fileView->unlockFile($partLock, ILockingProvider::LOCK_EXCLUSIVE);
+				}
 			} finally {
-				// Always release the locks, even when the upload failed or was
-				// interrupted. Otherwise a failed attempt leaves the exclusive
-				// part-file lock behind and every later upload to the same path
-				// keeps getting rejected with 423 until the lock TTL expires.
-				$this->fileView->unlockFile($this->path . '/' . $name . '.upload.part', ILockingProvider::LOCK_EXCLUSIVE);
+				// A competing writer can own the part lock while we still hold the shared target lock.
 				$node->releaseLock(ILockingProvider::LOCK_SHARED);
 			}
 		} catch (StorageNotAvailableException $e) {

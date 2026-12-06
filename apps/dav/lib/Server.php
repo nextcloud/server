@@ -9,6 +9,7 @@
 namespace OCA\DAV;
 
 use OC\Files\Filesystem;
+use OC\Files\View;
 use OC\Lockdown\LockdownManager;
 use OCA\DAV\AppInfo\Application;
 use OCA\DAV\AppInfo\PluginManager;
@@ -108,7 +109,9 @@ use OCP\SystemTag\ISystemTagManager;
 use OCP\SystemTag\ISystemTagObjectMapper;
 use Psr\Log\LoggerInterface;
 use Sabre\CardDAV\VCFExportPlugin;
+use Sabre\DAV\Auth\Backend\BackendInterface;
 use Sabre\DAV\Auth\Plugin;
+use Sabre\DAV\Exception\PreconditionFailed;
 use Sabre\DAV\UUIDUtil;
 use SearchDAV\DAV\SearchPlugin;
 
@@ -116,9 +119,14 @@ class Server {
 	public Connector\Sabre\Server $server;
 	private IProfiler $profiler;
 
+	/**
+	 * @param BackendInterface|null $internalAuth Backend for an in-process request from a trusted job.
+	 *                                            HTTP entry points use the standard authentication chain.
+	 */
 	public function __construct(
 		private IRequest $request,
 		private string $baseUri,
+		?BackendInterface $internalAuth = null,
 	) {
 		$debugEnabled = \OCP\Server::get(IConfig::class)->getSystemValue('debug', false);
 		$this->profiler = \OCP\Server::get(IProfiler::class);
@@ -162,25 +170,27 @@ class Server {
 		));
 		$this->server->addPlugin(new AnonymousOptionsPlugin());
 		$authPlugin = new Plugin();
-		$authPlugin->addBackend(new PublicAuth(\OCP\Server::get(IUserSession::class)));
+		$authPlugin->addBackend($internalAuth ?? new PublicAuth(\OCP\Server::get(IUserSession::class)));
 		$this->server->addPlugin($authPlugin);
 
-		// allow setup of additional auth backends
 		$event = new SabrePluginEvent($this->server);
-		$eventDispatcher->dispatch('OCA\DAV\Connector\Sabre::authInit', $event);
+		if ($internalAuth === null) {
+			// allow setup of additional auth backends
+			$eventDispatcher->dispatch('OCA\DAV\Connector\Sabre::authInit', $event);
 
-		$newAuthEvent = new SabrePluginAuthInitEvent($this->server);
-		$eventDispatcher->dispatchTyped($newAuthEvent);
+			$newAuthEvent = new SabrePluginAuthInitEvent($this->server);
+			$eventDispatcher->dispatchTyped($newAuthEvent);
 
-		$bearerAuthBackend = new BearerAuth(
-			\OCP\Server::get(IUserSession::class),
-			\OCP\Server::get(ISession::class),
-			\OCP\Server::get(IRequest::class),
-			\OCP\Server::get(IConfig::class),
-		);
-		$authPlugin->addBackend($bearerAuthBackend);
-		// because we are throwing exceptions this plugin has to be the last one
-		$authPlugin->addBackend($authBackend);
+			$bearerAuthBackend = new BearerAuth(
+				\OCP\Server::get(IUserSession::class),
+				\OCP\Server::get(ISession::class),
+				\OCP\Server::get(IRequest::class),
+				\OCP\Server::get(IConfig::class),
+			);
+			$authPlugin->addBackend($bearerAuthBackend);
+			// because we are throwing exceptions this plugin has to be the last one
+			$authPlugin->addBackend($authBackend);
+		}
 		$pluginManager = new PluginManager(\OC::$server, \OCP\Server::get(IAppManager::class));
 		$this->server->addPlugin(new TokenScopePlugin(\OCP\Server::get(LockdownManager::class), $pluginManager));
 
@@ -436,13 +446,50 @@ class Server {
 		/** @var IEventLogger $eventLogger */
 		$eventLogger = \OCP\Server::get(IEventLogger::class);
 		$eventLogger->start('dav_server_exec', '');
-		$this->server->start();
+		$this->startWithDestinationGuard();
 		$eventLogger->end('dav_server_exec');
 		if ($this->profiler->isEnabled()) {
 			$eventLogger->end('runtime');
 			$profile = $this->profiler->collect(\OCP\Server::get(IRequest::class), new Response());
 			$this->profiler->saveProfile($profile);
 		}
+	}
+
+	private function startWithDestinationGuard(): void {
+		$request = $this->server->httpRequest;
+		$operation = strtolower($request->getMethod());
+		if (($operation !== 'move' && $operation !== 'copy')
+			|| strtoupper($request->getHeader('Overwrite') ?? '') !== 'F') {
+			$this->server->start();
+			return;
+		}
+
+		View::withMutationGuard(
+			function (string $mutation, array $paths) use ($operation, $request): void {
+				if ($mutation !== $operation) {
+					return;
+				}
+				// Sabre has already validated both HTTP paths before the filesystem mutation.
+				$source = $this->getFilesViewPath($request->getPath());
+				$destination = $this->getFilesViewPath($this->server->calculateUri($request->getHeader('Destination')));
+				if ($source === null || $destination === null || !isset($paths[$source], $paths[$destination])) {
+					return;
+				}
+				[$storage, $internalPath] = $paths[$destination];
+				if ($storage?->file_exists($internalPath)) {
+					throw new PreconditionFailed('The destination exists, and the Overwrite header is set to false.', 'Overwrite');
+				}
+			},
+			$this->server->start(...),
+		);
+	}
+
+	private function getFilesViewPath(string $davPath): ?string {
+		$parts = explode('/', $davPath, 3);
+		if ($parts[0] !== 'files' || count($parts) !== 3 || $parts[1] === '' || $parts[2] === '') {
+			return null;
+		}
+		return Filesystem::normalizePath('/' . $parts[1] . '/files/' . $parts[2]);
 	}
 
 	private function requestIsForSubtree(array $subTrees): bool {

@@ -22,4 +22,7 @@ while (ob_get_level()) {
 $request = \OCP\Server::get(IRequest::class);
 /** @var string $baseuri defined in remote.php */
 $server = new Server($request, $baseuri);
+if ($request->getHeader('X-NC-Operation-Queue') === '1' && \OCP\Server::get(\OCP\App\IAppManager::class)->isEnabledForUser('files')) {
+	\OCP\Server::get(\OCA\Files\Service\DavFileOperationQueue::class)->register($server->server);
+}
 $server->exec();

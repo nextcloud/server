@@ -21,7 +21,12 @@ class TrashItem implements ITrashItem {
 		private FileInfo $fileInfo,
 		private IUser $user,
 		private ?IUser $deletedBy,
+		private ?int $trashRecordId = null,
 	) {
+	}
+
+	public function getTrashRecordId(): ?int {
+		return $this->trashRecordId;
 	}
 
 	#[\Override]

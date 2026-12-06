@@ -26,6 +26,23 @@ use Psr\Log\LoggerInterface;
 class Storage extends Wrapper {
 	private string $mountPoint;
 	private bool $trashEnabled = true;
+	private static ?int $trashOnlyFileId = null;
+
+	/** In a reversible delete, never fall back to unlinking the selected object. */
+	public static function requireTrash(int $fileId, \Closure $operation): mixed {
+		$previous = self::$trashOnlyFileId;
+		self::$trashOnlyFileId = $fileId;
+		try {
+			return $operation();
+		} finally {
+			self::$trashOnlyFileId = $previous;
+		}
+	}
+
+	private function permitsPermanentDeletion(string $path): bool {
+		return self::$trashOnlyFileId === null || (int)$this->getCache()->getId($path) !== self::$trashOnlyFileId;
+	}
+
 
 	/**
 	 * Storage constructor.
@@ -55,10 +72,10 @@ class Storage extends Wrapper {
 					"Can't move file " . $path
 					. ' to the trash bin, therefore it was deleted right away');
 
-				return $this->getWrapperStorage()->unlink($path);
+				return $this->permitsPermanentDeletion($path) && $this->getWrapperStorage()->unlink($path);
 			}
 		} else {
-			return $this->getWrapperStorage()->unlink($path);
+			return $this->permitsPermanentDeletion($path) && $this->getWrapperStorage()->unlink($path);
 		}
 	}
 
@@ -67,7 +84,7 @@ class Storage extends Wrapper {
 		if ($this->trashEnabled) {
 			return $this->doDelete($path, 'rmdir');
 		} else {
-			return $this->getWrapperStorage()->rmdir($path);
+			return $this->permitsPermanentDeletion($path) && $this->getWrapperStorage()->rmdir($path);
 		}
 	}
 
@@ -145,7 +162,7 @@ class Storage extends Wrapper {
 			}
 		}
 
-		return call_user_func([$this->getWrapperStorage(), $method], $path);
+		return $this->permitsPermanentDeletion($path) && $this->getWrapperStorage()->$method($path);
 	}
 
 	/**

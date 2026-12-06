@@ -18,6 +18,7 @@ use Sabre\DAV\Server;
 use Sabre\DAV\ServerPlugin;
 
 class ChunkingPlugin extends ServerPlugin {
+	public const CREATE_ONLY = 'X-NC-Create-Only';
 
 	/** @var Server */
 	private $server;
@@ -76,7 +77,25 @@ class ChunkingPlugin extends ServerPlugin {
 		$fileExists = $this->server->tree->nodeExists($destination);
 		// do a move manually, skipping Sabre's default "delete" for existing nodes
 		try {
-			$this->server->tree->move($path, $destination);
+			if ($this->server->httpRequest->getHeader(self::CREATE_ONLY) === '1') {
+				// Stream through File::put, which defends the final name while holding its write lock.
+				[$parentPath, $name] = \Sabre\Uri\split($destination);
+				$parent = $this->server->tree->getNodeForPath($parentPath);
+				if (!$parent instanceof Directory || $fileExists) {
+					throw new \Sabre\DAV\Exception\PreconditionFailed('Cannot create the destination file');
+				}
+				$stream = $this->sourceNode->get();
+				try {
+					$parent->createFile($name, $stream);
+				} finally {
+					if (is_resource($stream)) {
+						fclose($stream);
+					}
+				}
+				$this->sourceNode->delete();
+			} else {
+				$this->server->tree->move($path, $destination);
+			}
 		} catch (Forbidden $e) {
 			$sourceNode = $this->server->tree->getNodeForPath($path);
 			if ($sourceNode instanceof FutureFile) {

@@ -71,7 +71,9 @@ class ServerFactory {
 		string $requestUri,
 		Plugin $authPlugin,
 		callable $viewCallBack,
+		?IRequest $request = null,
 	): Server {
+		$request ??= $this->request;
 		// /public.php/webdav/ shows the files in the share in the root itself
 		// and not under /public.php/webdav/files/{token} so we should keep
 		// compatibility for that.
@@ -109,7 +111,7 @@ class ServerFactory {
 		$server->addPlugin(new ExceptionLoggerPlugin('webdav', $this->logger));
 		$server->addPlugin(new LockPlugin());
 
-		$server->addPlugin(new RequestIdHeaderPlugin($this->request));
+		$server->addPlugin(new RequestIdHeaderPlugin($request));
 		$server->addPlugin(new UserIdHeaderPlugin($this->userSession));
 
 		$server->addPlugin(new ZipFolderPlugin(
@@ -123,7 +125,7 @@ class ServerFactory {
 
 		// Some WebDAV clients do require Class 2 WebDAV support (locking), since
 		// we do not provide locking we emulate it using a fake locking plugin.
-		if ($this->request->isUserAgent([
+		if ($request->isUserAgent([
 			'/WebDAVFS/',
 			'/OneNote/',
 			'/Microsoft-WebDAV-MiniRedir/',
@@ -131,13 +133,13 @@ class ServerFactory {
 			$server->addPlugin(new FakeLockerPlugin());
 		}
 
-		if (BrowserErrorPagePlugin::isBrowserRequest($this->request)) {
+		if (BrowserErrorPagePlugin::isBrowserRequest($request)) {
 			$server->addPlugin(new BrowserErrorPagePlugin());
 		}
 
 		// wait with registering these until auth is handled and the filesystem is setup
 		$server->on('beforeMethod:*', function () use ($server,
-			$tree, $viewCallBack, $isPublicShare, $rootCollection, $debugEnabled): void {
+			$tree, $viewCallBack, $isPublicShare, $rootCollection, $debugEnabled, $request): void {
 			// ensure the skeleton is copied
 			$userFolder = null;
 			$rootFolder = \OCP\Server::get(IRootFolder::class);
@@ -172,7 +174,7 @@ class ServerFactory {
 				new FilesPlugin(
 					$tree,
 					$this->config,
-					$this->request,
+					$request,
 					$this->previewManager,
 					$this->userSession,
 					\OCP\Server::get(IFilenameValidator::class),

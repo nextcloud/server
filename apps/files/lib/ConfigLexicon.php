@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace OCA\Files;
 
+use OCA\Files\Service\FileOperationExecutionSettings;
+use OCA\Files\Service\OperationDisplaySettings;
 use OCP\Config\Lexicon\Entry;
 use OCP\Config\Lexicon\ILexicon;
 use OCP\Config\Lexicon\Strictness;
@@ -79,11 +81,33 @@ class ConfigLexicon implements ILexicon {
 				definition: 'Whether to enable local client integration',
 				lazy: false,
 			),
+			new Entry('operation_auto_open_default', ValueType::BOOL, defaultRaw: false, definition: 'Open active file operations automatically by default'),
+			new Entry('show_dialog_deletion_default', ValueType::BOOL, defaultRaw: true, definition: 'Ask before moving files to the trash by default'),
+			new Entry(
+				OperationDisplaySettings::DEFAULT_KEY,
+				ValueType::BOOL,
+				defaultRaw: false,
+				definition: 'Whether to enable the beta display for file operations by default',
+			),
+			new Entry(
+				FileOperationExecutionSettings::CONFIG_KEY,
+				ValueType::BOOL,
+				defaultRaw: false,
+				definition: 'Whether authenticated web Files operations are submitted to the server queue',
+			),
 		];
 	}
 
 	#[\Override]
 	public function getUserConfigs(): array {
-		return [];
+		return [
+			new Entry('operation_auto_open', ValueType::STRING, definition: 'Open active file operations automatically (1 or 0)'),
+			new Entry('show_dialog_deletion', ValueType::STRING, definition: 'Ask before moving files to the trash (1 or 0)'),
+			new Entry(
+				OperationDisplaySettings::PERSONAL_KEY,
+				ValueType::STRING,
+				definition: 'Whether to enable the beta display for file operations (1 or 0)',
+			),
+		];
 	}
 }

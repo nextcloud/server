@@ -38,7 +38,7 @@ class Helper {
 		$storage = $mount->getStorage();
 		$absoluteDir = $view->getAbsolutePath($dir);
 		$internalPath = $mount->getInternalPath($absoluteDir);
-		$extraData = Trashbin::getExtraData($user);
+		$extraData = Trashbin::getExtraData($user, byTrashName: ltrim($dir, '/') === '');
 
 		$result = [];
 		$timestamp = null;
@@ -67,7 +67,9 @@ class Helper {
 		$absoluteDir = $view->getAbsolutePath($dir);
 		$internalPath = $mount->getInternalPath($absoluteDir);
 
-		$extraData = Trashbin::getExtraData($user);
+		$isRoot = ltrim($dir, '/') === '';
+		$timestampFilter = $isRoot && preg_match('/\.d([0-9]+)$/D', $name, $matches) === 1 ? $matches[1] : null;
+		$extraData = Trashbin::getExtraData($user, $timestampFilter, $isRoot);
 		$entry = $storage->getCache()->get($mount->getInternalPath($view->getAbsolutePath($dir . '/' . $name)));
 		if ($entry === false) {
 			return null;
@@ -91,8 +93,9 @@ class Helper {
 		}
 		$originalPath = '';
 		$originalName = substr($entryName, 0, -strlen($timestamp) - 2);
-		if (isset($extraData[$originalName][$timestamp]['location'])) {
-			$originalPath = $extraData[$originalName][$timestamp]['location'];
+		$metadata = $extraData[ltrim($dir, '/') === '' ? $entryName : $originalName][$timestamp] ?? [];
+		if (isset($metadata['location'])) {
+			$originalPath = $metadata['location'];
 			if (substr($originalPath, -1) === '/') {
 				$originalPath = substr($originalPath, 0, -1);
 			}
@@ -116,7 +119,8 @@ class Helper {
 				$i['extraData'] = $originalName;
 			}
 		}
-		$i['deletedBy'] = $extraData[$originalName][$timestamp]['deletedBy'] ?? null;
+		$i['deletedBy'] = $metadata['deletedBy'] ?? null;
+		$i['trashRecordId'] = $metadata['recordId'] ?? null;
 		return new FileInfo($absoluteDir . '/' . $i['name'], $storage, $internalPath . '/' . $i['name'], $i, $mount);
 	}
 }

@@ -13,6 +13,7 @@ use OC\Files\Filesystem;
 use OC\Files\Stream\HashWrapper;
 use OC\Files\View;
 use OCA\DAV\AppInfo\Application;
+use OCA\DAV\Upload\ChunkingPlugin;
 use OCA\DAV\Connector\Sabre\Exception\EntityTooLarge;
 use OCA\DAV\Connector\Sabre\Exception\FileLocked;
 use OCA\DAV\Connector\Sabre\Exception\Forbidden as DAVForbiddenException;
@@ -47,6 +48,7 @@ use Sabre\DAV\Exception;
 use Sabre\DAV\Exception\BadRequest;
 use Sabre\DAV\Exception\Forbidden;
 use Sabre\DAV\Exception\NotFound;
+use Sabre\DAV\Exception\PreconditionFailed;
 use Sabre\DAV\Exception\ServiceUnavailable;
 use Sabre\DAV\IFile;
 
@@ -112,6 +114,7 @@ class File extends Node implements IFile {
 	 */
 	#[\Override]
 	public function put($data) {
+		$createOnly = $this->requiresCreateOnly();
 		try {
 			$exists = $this->fileView->file_exists($this->path);
 			if ($exists && !$this->info->isUpdateable()) {
@@ -174,6 +177,9 @@ class File extends Node implements IFile {
 					} catch (LockedException $ex) {
 						throw new FileLocked($e->getMessage(), $e->getCode(), $e);
 					}
+				}
+				if ($createOnly) {
+					$this->checkCreateOnly($storage, $internalPath);
 				}
 			}
 
@@ -324,6 +330,9 @@ class File extends Node implements IFile {
 
 				// rename to correct path
 				try {
+					if ($createOnly) {
+						$this->checkCreateOnly($storage, $internalPath);
+					}
 					$renameOkay = $storage->moveFromStorage($partStorage, $internalPartPath, $internalPath);
 					$fileExists = $storage->file_exists($internalPath);
 					if ($renameOkay === false || $fileExists === false) {
@@ -405,6 +414,31 @@ class File extends Node implements IFile {
 
 		if ($view) {
 			$this->emitPostHooks($exists);
+		}
+	}
+
+	private function requiresCreateOnly(): bool {
+		if ($this->request->getHeader(ChunkingPlugin::CREATE_ONLY) !== '1') {
+			return false;
+		}
+		// Chunk retries may replace a part in the internal /<uid>/uploads/<workspace>/<number> collection.
+		// User-visible paths are under /<uid>/files/, including a user folder named "uploads".
+		$absolute = Filesystem::normalizePath($this->fileView->getAbsolutePath($this->path));
+		if ($this->request->getMethod() === 'PUT' && preg_match('~^/[^/]+/uploads/[^/]+/[0-9]+$~D', $absolute) === 1) {
+			return false;
+		}
+		if (!Server::get(IConfig::class)->getSystemValueBool('filelocking.enabled', true)
+			|| preg_match('~^/[^/]+/files/.+~sD', $absolute) !== 1) {
+			throw new PreconditionFailed('The destination cannot be locked for creation');
+		}
+		return true;
+	}
+
+	// The initial DAV precondition check precedes the write lock and can race with a concurrent creator.
+	private function checkCreateOnly(IStorage $storage, string $path): void {
+		if ($storage->file_exists($path)) {
+			$this->changeLock(ILockingProvider::LOCK_SHARED);
+			throw new PreconditionFailed('The destination already exists');
 		}
 	}
 

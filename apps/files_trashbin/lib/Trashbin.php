@@ -25,6 +25,7 @@ use OCP\App\IAppManager;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Command\IBus;
 use OCP\Config\IUserConfig;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\EventDispatcher\IEventListener;
@@ -66,6 +67,22 @@ class Trashbin implements IEventListener {
 
 	private static function getUser(): string|false {
 		return Server::get(IUserSession::class)->getUser()?->getUID() ?? false;
+	}
+
+	/** @var array{user: string, name: string, recordId: int, defer: \Closure}|null */
+	private static ?array $snapshotDeletion = null;
+
+	/**
+	 * Defer per-item deletion side effects until the queued source is checked under its storage lock.
+	 */
+	public static function withSnapshotDeletion(string $user, string $name, int $recordId, \Closure $defer, \Closure $delete): mixed {
+		$previous = self::$snapshotDeletion;
+		self::$snapshotDeletion = ['user' => $user, 'name' => $name, 'recordId' => $recordId, 'defer' => $defer];
+		try {
+			return $delete();
+		} finally {
+			self::$snapshotDeletion = $previous;
+		}
 	}
 
 	/**
@@ -118,19 +135,25 @@ class Trashbin implements IEventListener {
 	 * get original location and deleted by of files for user
 	 *
 	 * @param string $user
-	 * @return array<string, array<string, array{location: string, deletedBy: string}>>
+	 * @return array<string, array<string, array{location: string, deletedBy: string, recordId: int}>>
 	 */
-	public static function getExtraData($user) {
+	public static function getExtraData($user, ?string $timestamp = null, bool $byTrashName = false) {
 		$query = Server::get(IDBConnection::class)->getQueryBuilder();
-		$query->select('id', 'timestamp', 'location', 'deleted_by')
+		$query->select('auto_id', 'id', 'timestamp', 'location', 'deleted_by')
 			->from('files_trash')
-			->where($query->expr()->eq('user', $query->createNamedParameter($user)));
+			->where($query->expr()->eq('user', $query->createNamedParameter($user)))
+			->orderBy('auto_id', 'ASC');
+		if ($timestamp !== null) {
+			$query->andWhere($query->expr()->eq('timestamp', $query->createNamedParameter($timestamp)));
+		}
 		$result = $query->executeQuery();
 		$array = [];
 		foreach ($result->iterateAssociative() as $row) {
-			$array[$row['id']][$row['timestamp']] = [
+			$name = $byTrashName ? self::getTrashFilename($row['id'], (int)$row['timestamp']) : $row['id'];
+			$array[$name][$row['timestamp']] = [
 				'location' => (string)$row['location'],
 				'deletedBy' => (string)$row['deleted_by'],
+				'recordId' => (int)$row['auto_id'],
 			];
 		}
 		$result->closeCursor();
@@ -198,29 +221,41 @@ class Trashbin implements IEventListener {
 
 		$sourceFilename = basename($sourcePath);
 
-		$view = new View('/');
-
 		$target = $user . '/files_trashbin/files/' . static::getTrashFilename($targetFilename, $timestamp);
 		$source = $owner . '/files_trashbin/files/' . static::getTrashFilename($sourceFilename, $timestamp);
+		$view = new View('/', prelockedPaths: ['/' . $source, '/' . $target]);
 		$free = $view->free_space($target);
 		$isUnknownOrUnlimitedFreeSpace = $free < 0;
 		$isEnoughFreeSpaceLeft = $view->filesize($source) < $free;
-		if ($isUnknownOrUnlimitedFreeSpace || $isEnoughFreeSpaceLeft) {
-			self::copy_recursive($source, $target, $view);
+		if (!$isUnknownOrUnlimitedFreeSpace && !$isEnoughFreeSpaceLeft) {
+			return;
 		}
 
-		if ($view->file_exists($target)) {
-			$query = Server::get(IDBConnection::class)->getQueryBuilder();
-			$query->insert('files_trash')
-				->setValue('id', $query->createNamedParameter($targetFilename))
-				->setValue('timestamp', $query->createNamedParameter($timestamp))
-				->setValue('location', $query->createNamedParameter($targetLocation))
-				->setValue('user', $query->createNamedParameter($user))
-				->setValue('deleted_by', $query->createNamedParameter($user));
-			$result = $query->executeStatement();
-			if (!$result) {
-				Server::get(LoggerInterface::class)->error('trash bin database couldn\'t be updated for the files owner', ['app' => 'files_trashbin']);
+		/** @var ILockingStorage&IStorage $targetStorage */
+		[$targetStorage, $targetInternalPath] = $view->resolvePath($target);
+		$lockingProvider = Server::get(ILockingProvider::class);
+		try {
+			$targetStorage->acquireLock($targetInternalPath, ILockingProvider::LOCK_EXCLUSIVE, $lockingProvider);
+		} catch (LockedException) {
+			return;
+		}
+		try {
+			self::copy_recursive($source, $target, $view);
+			if ($view->file_exists($target)) {
+				$query = Server::get(IDBConnection::class)->getQueryBuilder();
+				$query->insert('files_trash')
+					->setValue('id', $query->createNamedParameter($targetFilename))
+					->setValue('timestamp', $query->createNamedParameter($timestamp))
+					->setValue('location', $query->createNamedParameter($targetLocation))
+					->setValue('user', $query->createNamedParameter($user))
+					->setValue('deleted_by', $query->createNamedParameter($user));
+				$result = $query->executeStatement();
+				if (!$result) {
+					Server::get(LoggerInterface::class)->error('trash bin database couldn\'t be updated for the files owner', ['app' => 'files_trashbin']);
+				}
 			}
+		} finally {
+			$targetStorage->releaseLock($targetInternalPath, ILockingProvider::LOCK_EXCLUSIVE, $lockingProvider);
 		}
 	}
 
@@ -407,19 +442,24 @@ class Trashbin implements IEventListener {
 			$trashStorage->getUpdater()->remove($trashInternalPath);
 		}
 
-		if ($moveSuccessful) {
-			Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_moveToTrash', ['filePath' => Filesystem::normalizePath($file_path),
-				'trashPath' => Filesystem::normalizePath(static::getTrashFilename($filename, $timestamp))]);
+		try {
+			if ($moveSuccessful) {
+				Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_moveToTrash', ['filePath' => Filesystem::normalizePath($file_path),
+					'trashPath' => Filesystem::normalizePath(static::getTrashFilename($filename, $timestamp))]);
 
-			self::retainVersions($filename, $owner, $ownerPath, $timestamp);
+				if (self::$deletionObserver !== null && $user === $owner) {
+					(self::$deletionObserver)($owner, $file_path, $filename, $timestamp, $trashStorage, $trashInternalPath);
+				}
+				self::retainVersions($filename, $owner, $ownerPath, $timestamp);
 
-			// if owner !== user we need to also add a copy to the users trash
-			if ($user !== $owner && $ownerOnly === false) {
-				self::copyFilesToUser($ownerPath, $owner, $file_path, $user, $timestamp);
+				// if owner !== user we need to also add a copy to the users trash
+				if ($user !== $owner && $ownerOnly === false) {
+					self::copyFilesToUser($ownerPath, $owner, $file_path, $user, $timestamp);
+				}
 			}
+		} finally {
+			$trashStorage->releaseLock($trashInternalPath, ILockingProvider::LOCK_EXCLUSIVE, $lockingProvider);
 		}
-
-		$trashStorage->releaseLock($trashInternalPath, ILockingProvider::LOCK_EXCLUSIVE, $lockingProvider);
 
 		self::scheduleExpire($user);
 
@@ -430,6 +470,19 @@ class Trashbin implements IEventListener {
 
 		return $moveSuccessful;
 	}
+
+	/** Scope a receipt to this synchronous deletion, while the trash entry is locked. */
+	public static function observeDeletion(\Closure $observer, \Closure $delete): mixed {
+		$previous = self::$deletionObserver;
+		self::$deletionObserver = $observer;
+		try {
+			return $delete();
+		} finally {
+			self::$deletionObserver = $previous;
+		}
+	}
+
+	private static ?\Closure $deletionObserver = null;
 
 	private static function getConfiguredTrashbinSize(string $user): int|float {
 		$userConfig = Server::get(IUserConfig::class);
@@ -724,7 +777,6 @@ class Trashbin implements IEventListener {
 	 */
 	public static function delete(string $filename, string $user, ?int $timestamp = null): int|float {
 		$rootFolder = Server::get(IRootFolder::class);
-		$appManager = Server::get(IAppManager::class);
 		$dispatcher = Server::get(IEventDispatcher::class);
 
 		$userRoot = $rootFolder->getUserFolder($user)->getParent();
@@ -744,13 +796,19 @@ class Trashbin implements IEventListener {
 			$file = $filename;
 		}
 
-		if ($appManager->isEnabledForUser('files_versions')) {
-			$size += Trashbin::deleteVersions($trashRoot, $file, $filename, $timestamp, $user);
+		$snapshot = self::$snapshotDeletion;
+		if ($snapshot === null || $snapshot['user'] !== $user || $snapshot['name'] !== ltrim($file, '/') || !$timestamp) {
+			$snapshot = null;
+			$size += self::deleteVersions($trashRoot, $file, $filename, $timestamp, $user);
 		}
 
+		$path = '/files_trashbin/files/' . ltrim($file, '/');
 		try {
-			$node = $userRoot->get('/files_trashbin/files/' . $file);
+			$node = $userRoot->get($path);
 		} catch (NotFoundException $e) {
+			if ($snapshot !== null) {
+				throw $e;
+			}
 			if ($timestamp) {
 				self::deleteTrashRow($user, $filename, $timestamp);
 			}
@@ -760,26 +818,41 @@ class Trashbin implements IEventListener {
 		$size += $node->getSize();
 
 		$event = new Events\BeforeNodeDeletedEvent($node);
-		$dispatcher->dispatchTyped($event);
-
+		$removed = false;
+		if ($snapshot !== null) {
+			($snapshot['defer'])(
+				static fn () => $dispatcher->dispatchTyped($event),
+				static function () use ($trashRoot, $file, $filename, $timestamp, $user, &$size, &$removed): void {
+					$size += self::deleteVersions($trashRoot, $file, $filename, $timestamp, $user);
+					$removed = true;
+				},
+			);
+		} else {
+			$dispatcher->dispatchTyped($event);
+		}
 		$node->delete();
-
-		$event = new Events\NodeDeletedEvent($node->getPath());
-		$dispatcher->dispatchTyped($event);
+		if ($snapshot !== null && !$removed) {
+			throw new NotPermittedException('A queued trash deletion did not remove its source');
+		}
+		$dispatcher->dispatchTyped(new Events\NodeDeletedEvent($node->getPath()));
 
 		if ($timestamp) {
-			self::deleteTrashRow($user, $filename, $timestamp);
+			self::deleteTrashRow($user, $filename, $timestamp, $snapshot['recordId'] ?? null);
 		}
 
 		return $size;
 	}
 
-	private static function deleteTrashRow(string $user, string $filename, int $timestamp): void {
+	private static function deleteTrashRow(string $user, string $filename, int $timestamp, ?int $recordId = null): void {
 		$query = Server::get(IDBConnection::class)->getQueryBuilder();
 		$query->delete('files_trash')
-			->where($query->expr()->eq('user', $query->createNamedParameter($user)))
-			->andWhere($query->expr()->eq('id', $query->createNamedParameter($filename)))
-			->andWhere($query->expr()->eq('timestamp', $query->createNamedParameter($timestamp)));
+			->where($query->expr()->eq('user', $query->createNamedParameter($user)));
+		if ($recordId === null) {
+			$query->andWhere($query->expr()->eq('id', $query->createNamedParameter($filename)))
+				->andWhere($query->expr()->eq('timestamp', $query->createNamedParameter($timestamp)));
+		} else {
+			$query->andWhere($query->expr()->eq('auto_id', $query->createNamedParameter($recordId, IQueryBuilder::PARAM_INT)));
+		}
 		$query->executeStatement();
 	}
 
@@ -804,9 +877,9 @@ class Trashbin implements IEventListener {
 		} elseif ($versions = self::getVersionsFromTrash($filename, $timestamp, $user)) {
 			foreach ($versions as $v) {
 				if ($timestamp) {
-					$node = $trashRoot->get('/files_trashbin/versions/' . static::getTrashFilename($filename . '.v' . $v, $timestamp));
+					$node = $trashRoot->get('versions/' . static::getTrashFilename($filename . '.v' . $v, $timestamp));
 				} else {
-					$node = $trashRoot->get('/files_trashbin/versions/' . $filename . '.v' . $v);
+					$node = $trashRoot->get('versions/' . $filename . '.v' . $v);
 				}
 
 				$size += $node->getSize();

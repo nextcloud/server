@@ -417,7 +417,10 @@ class ApiController extends Controller {
 	#[NoAdminRequired]
 	public function setConfig(string $key, $value): JSONResponse {
 		try {
-			$this->userConfig->setConfig($key, (string)$value);
+			if (!is_scalar($value)) {
+				throw new \InvalidArgumentException('Invalid config value');
+			}
+			$this->userConfig->setConfig($key, is_bool($value) ? ($value ? '1' : '0') : (string)$value);
 		} catch (\InvalidArgumentException $e) {
 			return new JSONResponse(['message' => $e->getMessage()], Http::STATUS_BAD_REQUEST);
 		}

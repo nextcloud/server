@@ -8,6 +8,7 @@
 namespace OCA\Files\Service;
 
 use OCA\Files\AppInfo\Application;
+use OCP\App\IAppManager;
 use OCP\IConfig;
 use OCP\IUser;
 use OCP\IUserSession;
@@ -38,10 +39,21 @@ class UserConfig {
 			'default' => false,
 			'allowed' => [true, false],
 		],
+		['key' => 'operation_auto_open', 'default' => false, 'allowed' => [true, false]],
+		[
+			'key' => OperationDisplaySettings::PERSONAL_KEY,
+			'default' => false,
+			'allowed' => [true, false],
+		],
+		[
+			'key' => ClickSettings::PERSONAL_KEY,
+			'default' => false,
+			'allowed' => [true, false],
+		],
 		[
 			// Whether to show the "confirm file deletion" warning
 			'key' => 'show_dialog_deletion',
-			'default' => false,
+			'default' => true,
 			'allowed' => [true, false],
 		],
 		[
@@ -86,6 +98,9 @@ class UserConfig {
 	public function __construct(
 		protected IConfig $config,
 		IUserSession $userSession,
+		private ClickSettings $clickSettings,
+		private OperationDisplaySettings $operationDisplaySettings,
+		private IAppManager $apps,
 	) {
 		$this->user = $userSession->getUser();
 	}
@@ -116,21 +131,6 @@ class UserConfig {
 	}
 
 	/**
-	 * Get the default config value for a given key
-	 *
-	 * @param string $key a valid config key
-	 * @return string|bool
-	 */
-	private function getDefaultConfigValue(string $key) {
-		foreach (self::ALLOWED_CONFIGS as $config) {
-			if ($config['key'] === $key) {
-				return $config['default'];
-			}
-		}
-		return '';
-	}
-
-	/**
 	 * Set a user config
 	 *
 	 * @param string $key
@@ -153,6 +153,12 @@ class UserConfig {
 			throw new \InvalidArgumentException('Invalid config value');
 		}
 
+		if ($key === 'show_dialog_deletion' && !$this->apps->isEnabledForUser('files_trashbin', $this->user)) {
+			throw new \InvalidArgumentException('Trash is unavailable');
+		}
+		if (array_key_exists($key, OperationDisplaySettings::BEHAVIOUR) && !in_array($value, [true, false, '1', '0', 1, 0], true)) {
+			throw new \InvalidArgumentException('Invalid config value');
+		}
 		if (is_bool($value)) {
 			$value = $value ? '1' : '0';
 		}
@@ -171,15 +177,29 @@ class UserConfig {
 		}
 
 		$userId = $this->user->getUID();
-		$userConfigs = array_map(function (string $key) use ($userId) {
-			$value = $this->config->getUserValue($userId, Application::APP_ID, $key, $this->getDefaultConfigValue($key));
-			// If the default is expected to be a boolean, we need to cast the value
-			if (is_bool($this->getDefaultConfigValue($key)) && is_string($value)) {
-				return $value === '1';
-			}
-			return $value;
-		}, $this->getAllowedConfigKeys());
-
-		return array_combine($this->getAllowedConfigKeys(), $userConfigs);
+		$clickDefault = $this->clickSettings->getDefault();
+		$operationDisplayDefault = $this->operationDisplaySettings->getDefault();
+		$userConfigs = [
+			ClickSettings::DEFAULT_KEY => $clickDefault,
+			OperationDisplaySettings::DEFAULT_KEY => $operationDisplayDefault,
+		];
+		$serverDefaults = [
+			ClickSettings::PERSONAL_KEY => $clickDefault,
+			OperationDisplaySettings::PERSONAL_KEY => $operationDisplayDefault,
+		];
+		$userConfigs['trash_available'] = $this->apps->isEnabledForUser('files_trashbin', $this->user);
+		foreach (array_keys(OperationDisplaySettings::BEHAVIOUR) as $key) {
+			$serverDefaults[$key] = $this->operationDisplaySettings->getBehaviourDefault($key);
+			$userConfigs[$key . '_default'] = $serverDefaults[$key];
+		}
+		foreach (self::ALLOWED_CONFIGS as ['key' => $key, 'default' => $default]) {
+			$default = $serverDefaults[$key] ?? $default;
+			$value = $this->config->getUserValue($userId, Application::APP_ID, $key, $default);
+			$userConfigs[$key] = is_bool($default) && is_string($value) ? $value === '1' : $value;
+		}
+		if (!$userConfigs['trash_available']) {
+			$userConfigs['show_dialog_deletion'] = true;
+		}
+		return $userConfigs;
 	}
 }

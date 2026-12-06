@@ -10,7 +10,7 @@
 	<name>Files</name>
 	<summary>File Management</summary>
 	<description>File Management</description>
-	<version>4.0.0-dev.0</version>
+	<version>4.0.0-dev.3</version>
 	<licence>agpl</licence>
 	<author>John Molakvoæ</author>
 	<author>Robin Appelman</author>
@@ -28,6 +28,7 @@
 	</dependencies>
 
 	<background-jobs>
+		<job>OCA\Files\BackgroundJob\FileOperationQueueJob</job>
 		<job>OCA\Files\BackgroundJob\ScanFiles</job>
 		<job>OCA\Files\BackgroundJob\DeleteOrphanedItems</job>
 		<job>OCA\Files\BackgroundJob\CleanupFileLocks</job>

@@ -13,8 +13,8 @@ use OCP\Server;
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 class ConfigService {
-	public static function getDeleteFromTrashEnabled(): bool {
-		return Server::get(IConfig::class)->getSystemValueBool('files.trash.delete', true);
+	public static function getDeleteFromTrashEnabled(?IConfig $config = null): bool {
+		return ($config ?? Server::get(IConfig::class))->getSystemValueBool('files.trash.delete', true);
 	}
 
 	public static function injectInitialState(IInitialState $initialState): void {

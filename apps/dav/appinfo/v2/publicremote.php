@@ -5,18 +5,14 @@
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
  * SPDX-License-Identifier: AGPL-3.0-only
  */
-use OC\Files\Filesystem;
-use OC\Files\Storage\Wrapper\DirPermissionsMask;
-use OC\Files\Storage\Wrapper\PermissionsMask;
 use OC\Files\View;
 use OC\OCM\OCMSignatoryManager;
 use OCA\DAV\Connector\Sabre\BearerAuth;
 use OCA\DAV\Connector\Sabre\PublicAuth;
 use OCA\DAV\Connector\Sabre\ServerFactory;
 use OCA\DAV\Files\Sharing\FilesDropPlugin;
+use OCA\DAV\Files\Sharing\PublicFileOperationShareView;
 use OCA\DAV\Files\Sharing\PublicLinkCheckPlugin;
-use OCA\DAV\Storage\PublicOwnerWrapper;
-use OCA\DAV\Storage\PublicShareWrapper;
 use OCA\DAV\Upload\ChunkingPlugin;
 use OCA\DAV\Upload\ChunkingV2Plugin;
 use OCA\FederatedFileSharing\FederatedShareProvider;
@@ -24,10 +20,8 @@ use OCP\App\IAppManager;
 use OCP\BeforeSabrePubliclyLoadedEvent;
 use OCP\Constants;
 use OCP\EventDispatcher\IEventDispatcher;
-use OCP\Files\IHomeStorage;
-use OCP\Files\IRootFolder;
 use OCP\Files\Mount\IMountManager;
-use OCP\Files\Storage\IStorage;
+use OCP\Files\NotFoundException;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IDBConnection;
@@ -109,63 +103,14 @@ $server = $serverFactory->createServer(true, $baseuri, $requestUri, $authPlugin,
 		$share = $bearerAuthBackend->getShare();
 	}
 	$isReadable = $share->getPermissions() & Constants::PERMISSION_READ;
-	$fileId = $share->getNodeId();
 	$isUpload = str_starts_with($server->httpRequest->getPath(), 'uploads/');
 
-	// FIXME: should not add storage wrappers outside of preSetup, need to find a better way
-	/** @psalm-suppress InternalMethod */
-	$previousLog = Filesystem::logWarningWhenAddingStorageWrapper(false);
-
-	/** @psalm-suppress MissingClosureParamType */
-	Filesystem::addStorageWrapper('sharePermissions', function (string $mountPoint, IStorage $storage) use ($isUpload, $share) {
-		$mask = $share->getPermissions() | Constants::PERMISSION_SHARE;
-
-		// For chunked uploads the destination file needs to be readable after the assembly.
-		// The chunks are stored outside of the shared files, so they are not affected by this mask.
-		if ($isUpload) {
-			$mask |= Constants::PERMISSION_READ;
-		}
-
-		if ($storage instanceof IHomeStorage) {
-			return new DirPermissionsMask([
-				'storage' => $storage,
-				'mask' => $mask,
-				'path' => 'files',
-			]);
-		} else {
-			return new PermissionsMask(['storage' => $storage, 'mask' => $mask]);
-		}
-	});
-
-	/** @psalm-suppress MissingClosureParamType */
-	Filesystem::addStorageWrapper('shareOwner', function (string $mountPoint, IStorage $storage) use ($share) {
-		return new PublicOwnerWrapper(['storage' => $storage, 'owner' => $share->getShareOwner()]);
-	});
-
-	// Ensure that also private shares have the `getShare` method
-	/** @psalm-suppress MissingClosureParamType */
-	Filesystem::addStorageWrapper('getShare', function (string $mountPoint, IStorage $storage) use ($share) {
-		return new PublicShareWrapper(['storage' => $storage, 'share' => $share]);
-	}, 0);
-
-	/** @psalm-suppress InternalMethod */
-	Filesystem::logWarningWhenAddingStorageWrapper($previousLog);
-
-	$rootFolder = Server::get(IRootFolder::class);
-	$userFolder = $rootFolder->getUserFolder($share->getSharedBy());
-	$node = $userFolder->getFirstNodeById($fileId);
-	if (!$node) {
+	$publicShareView = Server::get(PublicFileOperationShareView::class);
+	$publicShareView->addStorageWrappers($share, $isUpload);
+	try {
+		$node = $publicShareView->getRoot($share);
+	} catch (NotFoundException) {
 		throw new NotFound();
-	}
-
-	// getFirstNodeById might return a node without share permission -> try to find a node which is shareable
-	if (!$node->isShareable()) {
-		foreach ($userFolder->getById($fileId) as $candidate) {
-			if ($candidate->isShareable()) {
-				$node = $candidate;
-				break;
-			}
-		}
 	}
 
 	$linkCheckPlugin->setFileInfo($node);

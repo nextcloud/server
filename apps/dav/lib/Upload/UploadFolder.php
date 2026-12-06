@@ -12,6 +12,7 @@ use OC\Files\ObjectStore\ObjectStoreStorage;
 use OCA\DAV\Connector\Sabre\Directory;
 use OCP\Files\ObjectStore\IObjectStoreMultiPartUpload;
 use OCP\Files\Storage\IStorage;
+use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\Server;
 use Sabre\DAV\Exception\Forbidden;
@@ -69,7 +70,7 @@ class UploadFolder implements ICollection {
 			$objectStore = $this->storage->getObjectStore();
 			if ($objectStore instanceof IObjectStoreMultiPartUpload) {
 				$cache = Server::get(ICacheFactory::class)->createDistributed(ChunkingV2Plugin::CACHE_KEY);
-				$uploadSession = $cache->get($this->getName());
+				$uploadSession = $this->getChunkingSession($cache);
 				if ($uploadSession) {
 					$uploadId = $uploadSession[ChunkingV2Plugin::UPLOAD_ID];
 					$id = $uploadSession[ChunkingV2Plugin::UPLOAD_TARGET_ID];
@@ -103,6 +104,21 @@ class UploadFolder implements ICollection {
 	#[\Override]
 	public function getName() {
 		return $this->node->getName();
+	}
+
+	public function getChunkingCacheKey(): ?string {
+		$id = $this->node->getId();
+		return $id === null ? null : 'folder-id/' . $id;
+	}
+
+	public function getChunkingSession(ICache $cache): ?array {
+		$key = $this->getChunkingCacheKey();
+		$session = $key === null ? null : $cache->get($key);
+		if (!is_array($session)) {
+			// Sessions started before folder IDs were used can still finish.
+			$session = $cache->get($this->getName());
+		}
+		return is_array($session) ? $session : null;
 	}
 
 	#[\Override]

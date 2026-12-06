@@ -24,6 +24,7 @@ use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
 use OCP\Files\ObjectStore\IObjectStoreMultiPartUpload;
 use OCP\Files\Storage\IChunkedFileWrite;
+use OCP\Files\Storage\IStorage;
 use OCP\Files\StorageInvalidException;
 use OCP\ICache;
 use OCP\ICacheFactory;
@@ -195,20 +196,27 @@ class ChunkingV2Plugin extends ServerPlugin {
 			throw new BadRequest('Invalid chunk name, must be numeric between 1 and 10000');
 		}
 
-		$uploadFile = $this->getUploadFile($this->uploadPath);
 		$tempTargetFile = null;
+		$tempSize = 0;
+		$newSize = 0;
 
 		$additionalSize = (int)$request->getHeader('Content-Length');
 		if ($this->uploadFolder->childExists(self::TEMP_TARGET) && $this->uploadPath) {
 			/** @var UploadFile $tempTargetFile */
 			$tempTargetFile = $this->uploadFolder->getChild(self::TEMP_TARGET);
-			[$destinationDir, $destinationName] = Uri\split($this->uploadPath);
+			[$destinationDir] = Uri\split($this->uploadPath);
 			/** @var Directory $destinationParent */
 			$destinationParent = $this->server->tree->getNodeForPath($destinationDir);
 			$free = $destinationParent->getNode()->getFreeSpace();
-			$newSize = $tempTargetFile->getSize() + $additionalSize;
-			if ($free >= 0 && ($tempTargetFile->getSize() > $free || $newSize > $free)) {
-				throw new InsufficientStorage("Insufficient space in $this->uploadPath");
+			$tempSize = $tempTargetFile->getSize();
+			$newSize = $tempSize + $additionalSize;
+			if ($free >= 0 && ($tempSize > $free || $newSize > $free)) {
+				// An existing part is replaced on retry. Query authoritative sizes only if the estimate fails.
+				$otherPartsSize = $this->getMultipartSize($storage, $tempTargetFile->getId(), $partId);
+				if ($otherPartsSize === null || $otherPartsSize + $additionalSize > $free) {
+					throw new InsufficientStorage("Insufficient space in $this->uploadPath");
+				}
+				$newSize = $otherPartsSize + $additionalSize;
 			}
 		}
 
@@ -218,9 +226,9 @@ class ChunkingV2Plugin extends ServerPlugin {
 		// Refresh the session metadata TTL on every successful chunk
 		$this->storeUploadSession();
 
-		$storage->getCache()->update($uploadFile->getId(), ['size' => $uploadFile->getSize() + $additionalSize]);
 		if ($tempTargetFile) {
-			$storage->getPropagator()->propagateChange($tempTargetFile->getInternalPath(), time(), $additionalSize);
+			$storage->getCache()->update($tempTargetFile->getId(), ['size' => $newSize]);
+			$storage->getPropagator()->propagateChange($tempTargetFile->getInternalPath(), time(), (int)($newSize - $tempSize));
 		}
 
 		$response->setStatus(201);
@@ -255,15 +263,8 @@ class ChunkingV2Plugin extends ServerPlugin {
 		}
 		$updateFileInfo['mimetype'] = \OCP\Server::get(IMimeTypeDetector::class)->detectPath($destinationName);
 
-		if ($storage->instanceOfStorage(ObjectStoreStorage::class) && $storage->getObjectStore() instanceof IObjectStoreMultiPartUpload) {
-			/** @var ObjectStoreStorage $storage */
-			/** @var IObjectStoreMultiPartUpload $objectStore */
-			$objectStore = $storage->getObjectStore();
-			$parts = $objectStore->getMultipartUploads($storage->getURN($targetFile->getId()), $this->uploadId);
-			$size = 0;
-			foreach ($parts as $part) {
-				$size += $part['Size'];
-			}
+		$size = $this->getMultipartSize($storage, $targetFile->getId());
+		if ($size !== null) {
 			$free = $destinationParent->getNode()->getFreeSpace();
 			if ($free >= 0 && ($size > $free)) {
 				throw new InsufficientStorage("Insufficient space in $this->uploadPath");
@@ -292,16 +293,48 @@ class ChunkingV2Plugin extends ServerPlugin {
 		return false;
 	}
 
+	private function getMultipartSize(IStorage $storage, ?int $fileId, ?int $excludedPart = null): int|float|null {
+		if ($fileId === null || !$storage->instanceOfStorage(ObjectStoreStorage::class)) {
+			return null;
+		}
+		/** @var ObjectStoreStorage $storage */
+		$objectStore = $storage->getObjectStore();
+		if (!$objectStore instanceof IObjectStoreMultiPartUpload) {
+			return null;
+		}
+		$size = 0;
+		foreach ($objectStore->getMultipartUploads($storage->getURN($fileId), $this->uploadId) as $part) {
+			if ((int)$part['PartNumber'] !== $excludedPart) {
+				$size += $part['Size'];
+			}
+		}
+		return $size;
+	}
+
 	public function beforeDelete(RequestInterface $request, ResponseInterface $response) {
 		try {
-			$this->prepareUpload(dirname($request->getPath()));
-			$this->checkPrerequisites();
+			$folder = $this->server->tree->getNodeForPath(rtrim($request->getPath(), '/'));
+			if (!$folder instanceof UploadFolder) {
+				return true;
+			}
+			$key = $folder->getChunkingCacheKey();
+			if ($key === null) {
+				return true;
+			}
+			$session = $this->cache->get($key);
+			if (!isset($session[self::UPLOAD_ID], $session[self::UPLOAD_TARGET_ID])) {
+				return true;
+			}
+			$storage = $this->checkChunkingStorage($folder);
 		} catch (StorageInvalidException|BadRequest|NotFound $e) {
 			return true;
 		}
 
-		[$storage, $storagePath] = $this->getUploadStorage($this->uploadPath);
-		$storage->cancelChunkedWrite($storagePath, $this->uploadId);
+		$path = $storage->getCache()->getPathById($session[self::UPLOAD_TARGET_ID]);
+		if ($path !== null) {
+			$storage->cancelChunkedWrite($path, $session[self::UPLOAD_ID]);
+		}
+		$this->cache->remove($key);
 		return true;
 	}
 
@@ -311,29 +344,43 @@ class ChunkingV2Plugin extends ServerPlugin {
 	 * @throws StorageInvalidException
 	 */
 	private function checkPrerequisites(bool $checkUploadMetadata = true): void {
+		if (!$this->uploadFolder instanceof UploadFolder || empty($this->server->httpRequest->getHeader(self::DESTINATION_HEADER))) {
+			throw new BadRequest('Skipping chunked file writing as the destination header was not passed');
+		}
+		if ($this->server->httpRequest->getHeader(ChunkingPlugin::CREATE_ONLY) === '1') {
+			if ($this->uploadId !== null) {
+				throw new \Sabre\DAV\Exception\Conflict('The upload workspace was initialized for multipart writing');
+			}
+			// Optimized multipart may write directly into the final object. Use isolated chunks for create-only transfers.
+			throw new BadRequest('Use the stream assembly handler for this upload');
+		}
+		$this->checkChunkingStorage($this->uploadFolder);
+
+		if ($checkUploadMetadata && ($this->uploadId === null || $this->uploadPath === null)) {
+			throw new PreconditionFailed('Missing metadata for chunked upload. The distributed cache does not hold the information of previous requests.');
+		}
+	}
+
+	/** @return IChunkedFileWrite */
+	private function checkChunkingStorage(UploadFolder $folder): IStorage {
 		$distributedCacheConfig = \OCP\Server::get(IConfig::class)->getSystemValue('memcache.distributed', null);
 
 		if ($distributedCacheConfig === null || (!$this->cache instanceof Redis && !$this->cache instanceof Memcached)) {
 			throw new BadRequest('Skipping chunking v2 since no proper distributed cache is available');
 		}
-		if (!$this->uploadFolder instanceof UploadFolder || empty($this->server->httpRequest->getHeader(self::DESTINATION_HEADER))) {
-			throw new BadRequest('Skipping chunked file writing as the destination header was not passed');
-		}
-		if (!$this->uploadFolder->getStorage()->instanceOfStorage(IChunkedFileWrite::class)) {
+		$storage = $folder->getStorage();
+		if (!$storage->instanceOfStorage(IChunkedFileWrite::class)) {
 			throw new StorageInvalidException('Storage does not support chunked file writing');
 		}
-		if ($this->uploadFolder->getStorage()->instanceOfStorage(Encryption::class)) {
+		if ($storage->instanceOfStorage(Encryption::class)) {
 			throw new StorageInvalidException('Chunked file writing is not supported with server-side encryption');
 		}
-		if ($this->uploadFolder->getStorage()->instanceOfStorage(ObjectStoreStorage::class) && !$this->uploadFolder->getStorage()->getObjectStore() instanceof IObjectStoreMultiPartUpload) {
+		if ($storage->instanceOfStorage(ObjectStoreStorage::class) && !$storage->getObjectStore() instanceof IObjectStoreMultiPartUpload) {
 			throw new StorageInvalidException('Storage does not support multi part uploads');
 		}
 
-		if ($checkUploadMetadata) {
-			if ($this->uploadId === null || $this->uploadPath === null) {
-				throw new PreconditionFailed('Missing metadata for chunked upload. The distributed cache does not hold the information of previous requests.');
-			}
-		}
+		/** @var IChunkedFileWrite $storage */
+		return $storage;
 	}
 
 	/**
@@ -358,7 +405,7 @@ class ChunkingV2Plugin extends ServerPlugin {
 	 */
 	public function prepareUpload($path): void {
 		$this->uploadFolder = $this->server->tree->getNodeForPath($path);
-		$uploadMetadata = $this->cache->get($this->uploadFolder->getName());
+		$uploadMetadata = $this->uploadFolder instanceof UploadFolder ? $this->uploadFolder->getChunkingSession($this->cache) : null;
 		$this->uploadId = $uploadMetadata[self::UPLOAD_ID] ?? null;
 		$this->uploadPath = $uploadMetadata[self::UPLOAD_TARGET_PATH] ?? null;
 		$this->uploadTargetId = $uploadMetadata[self::UPLOAD_TARGET_ID] ?? null;
@@ -369,11 +416,12 @@ class ChunkingV2Plugin extends ServerPlugin {
 	 * (re)set its TTL to provide a sliding expiration based on activity rather than a fixed lifetime.
 	 */
 	private function storeUploadSession(): void {
-		if ($this->uploadId === null || $this->uploadPath === null || $this->uploadTargetId === null) {
+		$key = $this->uploadFolder->getChunkingCacheKey();
+		if ($key === null || $this->uploadId === null || $this->uploadPath === null || $this->uploadTargetId === null) {
 			return;
 		}
 
-		$this->cache->set($this->uploadFolder->getName(), [
+		$this->cache->set($key, [
 			self::UPLOAD_ID => $this->uploadId,
 			self::UPLOAD_TARGET_PATH => $this->uploadPath,
 			self::UPLOAD_TARGET_ID => $this->uploadTargetId,
