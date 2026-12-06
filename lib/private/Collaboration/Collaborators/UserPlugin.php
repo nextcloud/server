@@ -11,19 +11,19 @@ use OCP\Collaboration\Collaborators\ISearchPlugin;
 use OCP\Collaboration\Collaborators\ISearchResult;
 use OCP\Collaboration\Collaborators\SearchResultType;
 use OCP\DB\QueryBuilder\IQueryBuilder;
-use OCP\IAppConfig;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
+use OCP\Share\IManager;
 use OCP\Share\IShare;
 use OCP\UserStatus\IManager as IUserStatusManager;
 use OCP\UserStatus\IUserStatus;
 
 readonly class UserPlugin implements ISearchPlugin {
 	public function __construct(
-		private IAppConfig $appConfig,
+		private IManager $shareManager,
 		private IUserManager $userManager,
 		private IGroupManager $groupManager,
 		private IUserSession $userSession,
@@ -36,16 +36,15 @@ readonly class UserPlugin implements ISearchPlugin {
 		/** @var IUser $currentUser */
 		$currentUser = $this->userSession->getUser();
 
-		$shareWithGroupOnlyExcludeGroupsList = json_decode($this->appConfig->getValueString('core', 'shareapi_only_share_with_group_members_exclude_group_list', '[]'), true, 512, JSON_THROW_ON_ERROR) ?? [];
+		$shareWithGroupOnlyExcludeGroupsList = $this->shareManager->shareWithGroupMembersOnlyExcludeGroupsList();
 		$allowedGroups = array_diff($this->groupManager->getUserGroupIds($currentUser), $shareWithGroupOnlyExcludeGroupsList);
 
 		/** @var array<string, array{0: 'wide'|'exact', 1: IUser}> $users */
 		$users = [];
 
-		$shareeEnumeration = $this->appConfig->getValueString('core', 'shareapi_allow_share_dialog_user_enumeration', 'yes') === 'yes';
-		if ($shareeEnumeration) {
-			$shareeEnumerationRestrictToGroup = $this->appConfig->getValueString('core', 'shareapi_restrict_user_enumeration_to_group', 'no') === 'yes';
-			$shareeEnumerationRestrictToPhone = $this->appConfig->getValueString('core', 'shareapi_restrict_user_enumeration_to_phone', 'no') === 'yes';
+		if ($this->shareManager->allowEnumeration()) {
+			$shareeEnumerationRestrictToGroup = $this->shareManager->limitEnumerationToGroups();
+			$shareeEnumerationRestrictToPhone = $this->shareManager->limitEnumerationToPhone();
 
 			if (!$shareeEnumerationRestrictToGroup && !$shareeEnumerationRestrictToPhone) {
 				// No restrictions, search everything.
@@ -94,13 +93,13 @@ readonly class UserPlugin implements ISearchPlugin {
 				// Re-use the results from earlier if possible
 				$usersByDisplayName ??= $this->userManager->searchDisplayName($search, $limit, $offset);
 				foreach ($usersByDisplayName as $user) {
-					if ($user->isEnabled() && (mb_strtolower($user->getDisplayName()) === $lowerSearch || ($shareeEnumerationFullMatchIgnoreSecondDisplayName && trim(mb_strtolower(preg_replace('/ \(.*\)$/', '', $user->getDisplayName()))) === $lowerSearch))) {
+					if ($user->isEnabled() && (mb_strtolower($user->getDisplayName()) === $lowerSearch || ($this->shareManager->ignoreSecondDisplayName() && trim(mb_strtolower(preg_replace('/ \(.*\)$/', '', $user->getDisplayName()))) === $lowerSearch))) {
 						$users[$user->getUID()] = ['exact', $user];
 					}
 				}
 			}
 
-			if ($shareeEnumerationFullMatchUserId) {
+			if ($this->shareManager->matchUserId()) {
 				$user = $this->userManager->get($search);
 				// User backends may also resolve email addresses or other login names here
 				// (e.g. for login via email). Only an actual user id match counts as user id
@@ -110,7 +109,7 @@ readonly class UserPlugin implements ISearchPlugin {
 				}
 			}
 
-			if ($shareeEnumerationFullMatchEmail) {
+			if ($this->shareManager->matchEmail()) {
 				$qb = $this->connection->getQueryBuilder();
 				$qb
 					->select('uid', 'value', 'name')
@@ -137,8 +136,7 @@ readonly class UserPlugin implements ISearchPlugin {
 			unset($users[$currentUser->getUID()]);
 		}
 
-		$shareWithGroupOnly = $this->appConfig->getValueString('core', 'shareapi_only_share_with_group_members', 'no') === 'yes';
-		if ($shareWithGroupOnly) {
+		if ($this->shareManager->shareWithGroupMembersOnly()) {
 			$users = array_filter($users, fn (array $match) => array_intersect($allowedGroups, $this->groupManager->getUserGroupIds($match[1])) !== []);
 		}
 
