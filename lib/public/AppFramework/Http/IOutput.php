@@ -64,7 +64,7 @@ interface IOutput {
 	 *
 	 * @return bool true if the connection was closed, false if the response was
 	 *              only flushed because the SAPI does not support closing it
-	 * @since 35.0.0
+	 * @since 36.0.0
 	 */
 	public function finishRequest(): bool;
 }

@@ -113,17 +113,17 @@ class AppTest extends \Test\TestCase {
 		$session = $this->createMock(ISession::class);
 		$session->expects($this->once())
 			->method('close');
-		$this->container[ISession::class] = $session;
+		$this->container->setInInternalContainer(ISession::class, $session);
 
 		$connection = $this->createMock(IDBConnection::class);
 		$connection->method('inTransaction')
 			->willReturn(false);
-		$this->container[IDBConnection::class] = $connection;
+		$this->container->setInInternalContainer(IDBConnection::class, $connection);
 
 		$logger = $this->createMock(LoggerInterface::class);
 		$logger->expects($this->never())
 			->method('warning');
-		$this->container[LoggerInterface::class] = $logger;
+		$this->container->setInInternalContainer(LoggerInterface::class, $logger);
 
 		$this->io->expects($this->once())
 			->method('finishRequest');
@@ -143,7 +143,7 @@ class AppTest extends \Test\TestCase {
 		$config->method('getSystemValueBool')
 			->with('flush_response_early', true)
 			->willReturn(false);
-		$this->container[IConfig::class] = $config;
+		$this->container->setInInternalContainer(IConfig::class, $config);
 
 		$this->io->expects($this->never())
 			->method('finishRequest');
@@ -159,17 +159,17 @@ class AppTest extends \Test\TestCase {
 			->method('dispatch')
 			->willReturn(['HTTP/2.0 200 OK', [], [], $this->output, $response]);
 
-		$this->container[ISession::class] = $this->createMock(ISession::class);
+		$this->container->setInInternalContainer(ISession::class, $this->createMock(ISession::class));
 
 		$connection = $this->createMock(IDBConnection::class);
 		$connection->method('inTransaction')
 			->willReturn(true);
-		$this->container[IDBConnection::class] = $connection;
+		$this->container->setInInternalContainer(IDBConnection::class, $connection);
 
 		$logger = $this->createMock(LoggerInterface::class);
 		$logger->expects($this->once())
 			->method('warning');
-		$this->container[LoggerInterface::class] = $logger;
+		$this->container->setInInternalContainer(LoggerInterface::class, $logger);
 
 		$this->io->expects($this->once())
 			->method('finishRequest');

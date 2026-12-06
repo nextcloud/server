@@ -417,7 +417,7 @@ class Response {
 	 * - Administrators can turn this off globally with the `flush_response_early`
 	 *   system config option
 	 *
-	 * @since 35.0.0
+	 * @since 36.0.0
 	 */
 	public function setFlushEarly(bool $flushEarly): void {
 		$this->flushEarly = $flushEarly;
@@ -426,7 +426,7 @@ class Response {
 	/**
 	 * Whether the response should be sent to the client as soon as it is complete
 	 *
-	 * @since 35.0.0
+	 * @since 36.0.0
 	 */
 	public function getFlushEarly(): bool {
 		return $this->flushEarly;
