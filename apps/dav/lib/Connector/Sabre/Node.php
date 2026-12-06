@@ -235,16 +235,13 @@ abstract class Node implements INode {
 	}
 
 	/**
-	 * @param string|null $user
 	 * @return int-mask-of<Constants::PERMISSION_*>
 	 */
 	public function getSharePermissions(?string $user): int {
 		// check of we access a federated share
 		if ($user !== null) {
 			try {
-				/** @var int-mask-of<Constants::PERMISSION_*> $permissions */
-				$permissions = $this->shareManager->getShareByToken($user)->getPermissions();
-				return $permissions;
+				return $this->shareManager->getShareByToken($user)->getPermissions();
 			} catch (ShareNotFound) {
 				// ignore
 			}
