@@ -21,7 +21,9 @@ use OCP\IConfig;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Server;
+use OCP\User\Backend\ILimitAwareCountUsersBackend;
 use OCP\User\Events\UserDeletedEvent;
+use OCP\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
@@ -513,6 +515,41 @@ class ManagerTest extends TestCase {
 		$users = array_shift($result);
 		//users from backends shall be summed up
 		$this->assertEquals(7 + 16, $users);
+	}
+
+	/**
+	 * Registers limit-aware backends holding the given number of users and
+	 * records the limit each one is asked for.
+	 *
+	 * @param int[] $userCounts
+	 * @param int[] $askedLimits
+	 */
+	private function registerLimitAwareBackends(array $userCounts, array &$askedLimits): void {
+		foreach ($userCounts as $userCount) {
+			$backend = $this->createMockForIntersectionOfInterfaces([UserInterface::class, ILimitAwareCountUsersBackend::class]);
+			$backend->method('countUsers')
+				->willReturnCallback(function (int $limit) use ($userCount, &$askedLimits): int {
+					$askedLimits[] = $limit;
+					return $limit > 0 ? min($userCount, $limit) : $userCount;
+				});
+			$this->manager->registerBackend($backend);
+		}
+	}
+
+	public function testCountUsersTotalWithLimitAcrossBackends(): void {
+		$askedLimits = [];
+		$this->registerLimitAwareBackends([30, 30, 50], $askedLimits);
+
+		$this->assertSame(100, $this->manager->countUsersTotal(100));
+		$this->assertSame([100, 70, 40], $askedLimits);
+	}
+
+	public function testCountUsersTotalStopsAtLimit(): void {
+		$askedLimits = [];
+		$this->registerLimitAwareBackends([60, 50, 10], $askedLimits);
+
+		$this->assertSame(100, $this->manager->countUsersTotal(100));
+		$this->assertSame([100, 40], $askedLimits);
 	}
 
 	public function testCountUsersOnlyDisabled(): void {
