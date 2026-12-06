@@ -169,6 +169,11 @@ class Generator {
 					&& $preview->getHeight() === $height && $preview->getMimetype() === $maxPreview->getMimetype()
 					&& $preview->getVersion() === $previewVersion && $preview->isCropped() === $crop);
 
+				if ($preview !== null && !$this->storageFactory->previewExists($preview)) {
+					$this->dropStalePreview($previews, $preview, $file);
+					$preview = null;
+				}
+
 				if ($preview) {
 					$previewFile = new PreviewFile($preview, $this->storageFactory, $this->previewMapper);
 				} else {
@@ -327,6 +332,12 @@ class Generator {
 			if ($preview->isMax() && ($version === $preview->getVersion())) {
 				return $preview;
 			}
+
+			// The row outlived its file. Everything below assumes the max preview
+			// can be read, so drop the row and generate a new one instead of
+			// failing on this and every later request. It has to go from the
+			// caller's list too, which is still searched for cached previews.
+			$this->dropStalePreview($previews, $preview, $file);
 		}
 
 		$maxWidth = $this->config->getSystemValueInt('preview_max_x', 4096);
