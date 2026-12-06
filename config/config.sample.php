@@ -3526,6 +3526,28 @@ $CONFIG = [
 	'background_jobs_expiration_days' => 60,
 
 	/**
+	 * Additional system configuration values to redact from filtered output,
+	 * such as ``occ config:list system`` and the system report.
+	 *
+	 * The structure mirrors the configuration: set a top-level key to ``true``
+	 * to redact its whole value, or use a nested array to select individual
+	 * keys. Entries are merged with the built-in rules using ``array_merge``.
+	 * Therefore, an entry for a key that already has built-in nested rules,
+	 * such as ``objectstore`` or ``redis``, replaces those nested rules instead
+	 * of extending them. Include every nested rule that should remain active.
+	 *
+	 * Example::
+	 *
+	 *   'config_extra_sensitive_values' => [
+	 *       'trusted_domains' => true,
+	 *       'overwrite.cli.url' => true,
+	 *   ],
+	 *
+	 * Defaults to ``[]``
+	 */
+	'config_extra_sensitive_values' => [],
+
+	/**
 	 * Set server-wide default values for user config keys managed by the Config
 	 * Lexicon. These defaults are used when the user has not explicitly set a value.
 	 * The structure mirrors the app config lexicon: ``appId => [ configKey => value ]``.
