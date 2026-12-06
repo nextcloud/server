@@ -282,7 +282,7 @@ class Image implements IImage {
 				$retVal = imagebmp($this->resource, $filePath);
 				break;
 			case IMAGETYPE_WEBP:
-				$retVal = imagewebp($this->resource, null, $this->getWebpQuality());
+				$retVal = imagewebp($this->resource, $filePath, $this->getWebpQuality());
 				break;
 			case IMAGETYPE_AVIF:
 				$retVal = imageavif($this->resource, $filePath);
@@ -647,9 +647,8 @@ class Image implements IImage {
 					if (!$this->checkImageSize($imagePath)) {
 						return false;
 					}
-					if (@getimagesize($imagePath) !== false) {
-						$this->resource = @imagecreatefromjpeg($imagePath);
-					} else {
+					$this->resource = @imagecreatefromjpeg($imagePath);
+					if (!$this->resource) {
 						$this->logger->debug('Image->loadFromFile, JPG image not valid: ' . $imagePath, ['app' => 'core']);
 					}
 				} else {

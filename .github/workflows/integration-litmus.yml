@@ -13,7 +13,10 @@ concurrency:
 
 jobs:
   changes:
-    runs-on: ubuntu-latest-low
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
+    permissions:
+      contents: read
+      pull-requests: read
 
     outputs:
       src: ${{ steps.changes.outputs.src}}
@@ -37,15 +40,15 @@ jobs:
               - 'composer.lock'
 
   integration-litmus:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
     needs: changes
 
-    if: needs.changes.outputs.src != 'false' && github.repository_owner != 'nextcloud-gmbh'
+    if: needs.changes.outputs.src != 'false'
 
     strategy:
       fail-fast: false
       matrix:
-        php-versions: ['8.3', '8.5']
+        php-versions: ['8.3', '8.6']
         endpoint: ['webdav', 'dav']
 
     name: Litmus WebDAV ${{ matrix.endpoint }}
@@ -84,7 +87,7 @@ jobs:
 
         - name: Run Nextcloud
           run: |
-            php -S 0.0.0.0:8080 &
+            php -d post_max_size=0 -S 0.0.0.0:8080 &
 
         - name: Run Litmus test
           run: |
@@ -106,7 +109,7 @@ jobs:
   integration-litmus-summary:
     permissions:
       contents: none
-    runs-on: ubuntu-latest-low
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
     needs: [changes, integration-litmus]
 
     if: always()

@@ -16,9 +16,7 @@ permissions:
 
 jobs:
   phpunit-oci:
-    runs-on: ubuntu-latest
-
-    if: ${{ github.repository_owner != 'nextcloud-gmbh' }}
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
 
     strategy:
       fail-fast: false
@@ -27,7 +25,7 @@ jobs:
           - oracle-versions: '18'
             php-versions: '8.3'
           - oracle-versions: '23'
-            php-versions: '8.5'
+            php-versions: '8.6'
 
     name: Oracle ${{ matrix.oracle-versions }} (PHP ${{ matrix.php-versions }}) - database tests
 

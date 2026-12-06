@@ -13,6 +13,7 @@ namespace OCA\Provisioning_API\Controller;
 use InvalidArgumentException;
 use OC\AppFramework\Http\PaginationTrait;
 use OC\Authentication\Token\RemoteWipe;
+use OC\Files\Filesystem;
 use OC\Group\DisplayNameCache as GroupDisplayNameCache;
 use OC\Group\Group;
 use OC\KnownUser\KnownUserService;
@@ -634,6 +635,11 @@ class UsersController extends AUserDataOCSController {
 				throw new OCSException($this->l10n->t('User creation failed'), 111);
 			}
 
+			if ($groups !== []) {
+				// Make sure we init the Filesystem for the user, in case we need to init some group shares.
+				Filesystem::init($newUser, '');
+			}
+
 			$this->logger->info('Successful addUser call with userid: ' . $userid, ['app' => 'ocs_api']);
 			foreach ($groups as $group) {
 				$this->groupManager->get($group)->addUser($newUser);
@@ -930,13 +936,18 @@ class UsersController extends AUserDataOCSController {
 			case IAccountManager::COLLECTION_EMAIL:
 				$userAccount = $this->accountManager->getAccount($targetUser);
 				$mailCollection = $userAccount->getPropertyCollection(IAccountManager::COLLECTION_EMAIL);
-				$mailCollection->removePropertyByValue($key);
 				if ($value !== '') {
 					$value = mb_strtolower(trim($value));
+					if ($value !== $key && $mailCollection->getPropertyByValue($value)) {
+						throw new OCSException('', 101);
+					}
+				}
+				$mailCollection->removePropertyByValue($key);
+				if ($value !== '') {
 					$mailCollection->addPropertyWithDefaults($value);
-					$property = $mailCollection->getPropertyByValue($key);
-					if ($isAdminOrSubadmin && $property) {
-						// admin set mails are auto-verified
+					$property = $mailCollection->getPropertyByValue($value);
+					if ($isAdminOrSubadmin && $property && $targetUser->getUID() !== $currentLoggedInUser->getUID()) {
+						// mails set by an admin for another user are auto-verified
 						$property->setLocallyVerified(IAccountManager::VERIFIED);
 					}
 				}
@@ -1500,6 +1511,11 @@ class UsersController extends AUserDataOCSController {
 					}
 
 					$mailCollection->addPropertyWithDefaults($value);
+					$property = $mailCollection->getPropertyByValue($value);
+					if ($property && $targetUser->getUID() !== $currentLoggedInUser->getUID()) {
+						// mails set by an admin for another user are auto-verified
+						$property->setLocallyVerified(IAccountManager::VERIFIED);
+					}
 					$this->accountManager->updateAccount($userAccount);
 				} else {
 					throw new OCSException('', 101);

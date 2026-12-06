@@ -457,6 +457,19 @@ class SetupManager implements ISetupManager {
 	}
 
 	/**
+	 * Set up the filesystem for the logged-in user, or only the root
+	 * filesystem if no user is logged in.
+	 */
+	public function setupForCurrentUser(): void {
+		$user = $this->userSession->getUser();
+		if ($user !== null) {
+			$this->setupForUser($user);
+		} else {
+			$this->setupRoot();
+		}
+	}
+
+	/**
 	 * Get the user to setup for a path or `null` if the root needs to be setup
 	 *
 	 * @param string $path

@@ -3,7 +3,7 @@
     "info": {
         "title": "oauth2",
         "version": "0.0.1",
-        "description": "Allows OAuth2 compatible authentication from other web applications.",
+        "description": "Allows external applications to access Nextcloud using OAuth 2.0.",
         "license": {
             "name": "agpl"
         }

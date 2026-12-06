@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\DAV\Tests\unit\Connector\Sabre;
 
 use Firebase\JWT\JWT;
+use OC\Files\SetupManager;
 use OC\OCM\OCMSignatoryManager;
 use OC\User\Session;
 use OCA\DAV\Connector\Sabre\BearerAuth;
@@ -39,6 +40,7 @@ class BearerAuthTest extends TestCase {
 
 	private IShareManager&MockObject $shareManager;
 	private OCMSignatoryManager&MockObject $ocmSignatoryManager;
+	private SetupManager&MockObject $setupManager;
 
 	/** Private key matching the JWK Set served by $ocmSignatoryManager. */
 	private string $jwksPrivateKeyPem = '';
@@ -53,12 +55,14 @@ class BearerAuthTest extends TestCase {
 		$this->shareManager = $this->createMock(IShareManager::class);
 		$this->ocmSignatoryManager = $this->createMock(OCMSignatoryManager::class);
 		$this->ocmSignatoryManager->method('getLocalJwks')->willReturn([$this->generateJwk()]);
+		$this->setupManager = $this->createMock(SetupManager::class);
 
 		$this->bearerAuth = new BearerAuth(
 			$this->userSession,
 			$this->session,
 			$this->request,
 			$this->config,
+			setupManager: $this->setupManager,
 		);
 	}
 
@@ -159,6 +163,7 @@ class BearerAuthTest extends TestCase {
 			allowOcmAccessToken: $allowOcmAccessToken,
 			shareManager: $this->shareManager,
 			ocmSignatoryManager: $this->ocmSignatoryManager,
+			setupManager: $this->setupManager,
 		);
 	}
 
@@ -187,6 +192,10 @@ class BearerAuthTest extends TestCase {
 			->expects($this->once())
 			->method('getUser')
 			->willReturn($user);
+		$this->setupManager
+			->expects($this->once())
+			->method('setupForUser')
+			->with($user);
 
 		$this->assertSame('principals/users/admin', $this->bearerAuth->validateBearerToken('Token'));
 	}

@@ -8,7 +8,7 @@
 
 namespace OCA\DAV\Connector\Sabre;
 
-use OC\Files\Utils\PathHelper;
+use OC\Files\Filesystem;
 use OC\Files\View;
 use OCA\DAV\AppInfo\Application;
 use OCA\DAV\Connector\Sabre\Exception\FileLocked;
@@ -372,7 +372,7 @@ class Directory extends Node implements
 	/**
 	 * Moves a node into this collection.
 	 *
-	 * It is up to the implementors to:
+	 * It is up to the implementers to:
 	 *   1. Create the new resource.
 	 *   2. Remove the old resource.
 	 *   3. Transfer any properties or other data.
@@ -472,7 +472,12 @@ class Directory extends Node implements
 	}
 
 	#[\Override]
-	public function copyInto($targetName, $sourcePath, INode $sourceNode) {
+	public function copyInto($targetName, $sourcePath, INode $sourceNode, int $depth): bool {
+		if ($sourceNode instanceof Directory && $depth !== \Sabre\DAV\Server::DEPTH_INFINITY) {
+			// Fall back to sabre default copyNode() implementation
+			return false;
+		}
+
 		if ($sourceNode instanceof File || $sourceNode instanceof Directory) {
 			try {
 				$destinationPath = $this->getPath() . '/' . $targetName;
@@ -532,7 +537,7 @@ class Directory extends Node implements
 			throw new NotFound();
 		}
 
-		$destinationPath = PathHelper::normalizePath($this->getPath() . '/' . $path);
+		$destinationPath = Filesystem::normalizePath($this->getPath() . '/' . $path);
 		$destinationDir = dirname($destinationPath);
 
 		try {

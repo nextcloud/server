@@ -12,6 +12,7 @@ import { emit } from '@nextcloud/event-bus'
 import { t } from '@nextcloud/l10n'
 import { confirmPassword } from '@nextcloud/password-confirmation'
 import { generateOcsUrl, generateUrl } from '@nextcloud/router'
+import escapeHTML from 'escape-html'
 import logger from '../logger.ts'
 import { formatTag, parseIdFromLocation, parseTags } from '../utils.ts'
 import { davClient } from './davClient.ts'
@@ -52,7 +53,7 @@ export async function fetchTags(): Promise<TagWithId[]> {
  *
  * @param tagId - The ID of the tag to fetch
  */
-export async function fetchTag(tagId: number): Promise<TagWithId> {
+export async function fetchTag(tagId: string): Promise<TagWithId> {
 	const path = '/systemtags/' + tagId
 	try {
 		const { data: tag } = await davClient.stat(path, {
@@ -69,11 +70,11 @@ export async function fetchTag(tagId: number): Promise<TagWithId> {
 /**
  * Get the last used tag IDs.
  */
-export async function fetchLastUsedTagIds(): Promise<number[]> {
+export async function fetchLastUsedTagIds(): Promise<string[]> {
 	const url = generateUrl('/apps/systemtags/lastused')
 	try {
 		const { data: lastUsedTagIds } = await axios.get<string[]>(url)
-		return lastUsedTagIds.map(Number)
+		return lastUsedTagIds.map(String)
 	} catch (error) {
 		logger.error(t('systemtags', 'Failed to load last used tags'), { error })
 		throw new Error(t('systemtags', 'Failed to load last used tags'), { cause: error })
@@ -85,7 +86,7 @@ export async function fetchLastUsedTagIds(): Promise<number[]> {
  *
  * @param tag The tag to create
  */
-export async function createTag(tag: Tag | ServerTag): Promise<number> {
+export async function createTag(tag: Tag | ServerTag): Promise<string> {
 	const path = '/systemtags'
 	const tagToPost = formatTag(tag)
 	try {
@@ -121,10 +122,10 @@ export async function updateTag(tag: TagWithId): Promise<void> {
 	<d:propertyupdate xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns">
 		<d:set>
 			<d:prop>
-				<oc:display-name>${tag.displayName}</oc:display-name>
+				<oc:display-name>${escapeHTML(tag.displayName)}</oc:display-name>
 				<oc:user-visible>${tag.userVisible}</oc:user-visible>
 				<oc:user-assignable>${tag.userAssignable}</oc:user-assignable>
-				<nc:color>${tag?.color || null}</nc:color>
+				<nc:color>${tag.color ? escapeHTML(tag.color) : null}</nc:color>
 			</d:prop>
 		</d:set>
 	</d:propertyupdate>`

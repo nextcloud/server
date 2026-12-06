@@ -17,6 +17,10 @@ export interface SearchNodesOptions {
 	signal?: AbortSignal
 }
 
+function escapeLike(value: string): string {
+	return value.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')
+}
+
 /**
  * Search for nodes matching the given query.
  *
@@ -65,7 +69,7 @@ export async function searchNodes(query: string, { dir, signal }: SearchNodesOpt
 				 <d:prop>
 					 <d:displayname/>
 				 </d:prop>
-				 <d:literal>%${query.replace('%', '')}%</d:literal>
+				 <d:literal>%${escapeHTML(escapeLike(query))}%</d:literal>
 			 </d:like>
 		 </d:where>
 		 <d:orderby/>

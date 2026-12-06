@@ -10,7 +10,9 @@ declare(strict_types=1);
 
 namespace Test\Http\Client;
 
+use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use GuzzleHttp\Psr7\Uri;
 use OC\Http\Client\Client;
 use OCP\Http\Client\LocalServerException;
 use OCP\ICertificateManager;
@@ -33,7 +35,37 @@ class ClientTest extends \Test\TestCase {
 	protected function setUp(): void {
 		parent::setUp();
 
-		$this->client = $this->createInstanceWithMocks(Client::class);
+		$this->client = $this->newClientWithHttp2Support(true);
+	}
+
+	private function newClientWithHttp2Support(bool $supportsHttp2): Client {
+		$client = $this->getMockBuilder(Client::class)
+			->setConstructorArgs([
+				$this->getAutoMock(IConfig::class),
+				$this->getAutoMock(ICertificateManager::class),
+				$this->getAutoMock(\GuzzleHttp\Client::class),
+				$this->getAutoMock(IRemoteHostValidator::class),
+				$this->getAutoMock(\Psr\Log\LoggerInterface::class),
+				$this->getAutoMock(ServerVersion::class),
+			])
+			->onlyMethods(['supportsHttp2'])
+			->getMock();
+
+		$client->method('supportsHttp2')
+			->willReturn($supportsHttp2);
+
+		return $client;
+	}
+
+	private function addExpectedHttp2Options(array $options): array {
+		$options['version'] = '2.0';
+		$options['curl'] = [
+			\CURLOPT_HTTP_VERSION => \defined('CURL_HTTP_VERSION_2TLS')
+				? \CURL_HTTP_VERSION_2TLS
+				: \CURL_HTTP_VERSION_2_0,
+		];
+
+		return $options;
 	}
 
 	public function testGetProxyUri(): void {
@@ -232,7 +264,9 @@ class ClientTest extends \Test\TestCase {
 		$this->client->delete($uri);
 	}
 
-	private function setUpDefaultRequestOptions(): void {
+	private function setUpDefaultRequestOptions(bool $supportsHttp2 = true): void {
+		$this->client = $this->newClientWithHttp2Support($supportsHttp2);
+
 		$this->getAutoMock(IConfig::class)
 			->method('getSystemValue')
 			->willReturnMap([
@@ -277,11 +311,11 @@ class ClientTest extends \Test\TestCase {
 			'nextcloud' => [
 				'allow_local_address' => true,
 			],
-			'version' => '2.0',
-			'curl' => [
-				\CURLOPT_HTTP_VERSION => \CURL_HTTP_VERSION_2TLS,
-			],
 		];
+
+		if ($supportsHttp2) {
+			$this->defaultRequestOptions = $this->addExpectedHttp2Options($this->defaultRequestOptions);
+		}
 	}
 
 	public function testGet(): void {
@@ -441,8 +475,9 @@ class ClientTest extends \Test\TestCase {
 	}
 
 	public function testSetDefaultOptionsWithNotInstalled(): void {
+		$this->client = $this->newClientWithHttp2Support(true);
+
 		$this->getAutoMock(IConfig::class)
-			->expects($this->exactly(3))
 			->method('getSystemValueBool')
 			->willReturnMap([
 				['installed', false, false],
@@ -469,7 +504,7 @@ class ClientTest extends \Test\TestCase {
 
 		$acceptEnc = (((curl_version()['features'] ?? 0) & CURL_VERSION_BROTLI) === CURL_VERSION_BROTLI) ? 'br, gzip' : 'gzip';
 
-		$this->assertEquals([
+		$expected = [
 			'verify' => \OC::$SERVERROOT . '/resources/config/ca-bundle.crt',
 			'headers' => [
 				'User-Agent' => 'Nextcloud-Server-Crawler/123.45.6',
@@ -487,16 +522,17 @@ class ClientTest extends \Test\TestCase {
 				): void {
 				},
 			],
-			'version' => '2.0',
-			'curl' => [
-				\CURLOPT_HTTP_VERSION => \CURL_HTTP_VERSION_2TLS,
-			],
-		], self::invokePrivate($this->client, 'buildRequestOptions', [[]]));
+		];
+
+		$expected = $this->addExpectedHttp2Options($expected);
+
+		$this->assertEquals($expected, self::invokePrivate($this->client, 'buildRequestOptions', [[]]));
 	}
 
 	public function testSetDefaultOptionsWithProxy(): void {
+		$this->client = $this->newClientWithHttp2Support(true);
+
 		$this->getAutoMock(IConfig::class)
-			->expects($this->exactly(3))
 			->method('getSystemValueBool')
 			->willReturnMap([
 				['installed', false, true],
@@ -527,7 +563,7 @@ class ClientTest extends \Test\TestCase {
 
 		$acceptEnc = (((curl_version()['features'] ?? 0) & CURL_VERSION_BROTLI) === CURL_VERSION_BROTLI) ? 'br, gzip' : 'gzip';
 
-		$this->assertEquals([
+		$expected = [
 			'verify' => '/my/path.crt',
 			'proxy' => [
 				'http' => 'foo',
@@ -549,16 +585,17 @@ class ClientTest extends \Test\TestCase {
 				): void {
 				},
 			],
-			'version' => '2.0',
-			'curl' => [
-				\CURLOPT_HTTP_VERSION => \CURL_HTTP_VERSION_2TLS,
-			],
-		], self::invokePrivate($this->client, 'buildRequestOptions', [[]]));
+		];
+
+		$expected = $this->addExpectedHttp2Options($expected);
+
+		$this->assertEquals($expected, self::invokePrivate($this->client, 'buildRequestOptions', [[]]));
 	}
 
 	public function testSetDefaultOptionsWithProxyAndExclude(): void {
+		$this->client = $this->newClientWithHttp2Support(true);
+
 		$this->getAutoMock(IConfig::class)
-			->expects($this->exactly(3))
 			->method('getSystemValueBool')
 			->willReturnMap([
 				['installed', false, true],
@@ -589,7 +626,7 @@ class ClientTest extends \Test\TestCase {
 
 		$acceptEnc = (((curl_version()['features'] ?? 0) & CURL_VERSION_BROTLI) === CURL_VERSION_BROTLI) ? 'br, gzip' : 'gzip';
 
-		$this->assertEquals([
+		$expected = [
 			'verify' => '/my/path.crt',
 			'proxy' => [
 				'http' => 'foo',
@@ -612,11 +649,62 @@ class ClientTest extends \Test\TestCase {
 				): void {
 				},
 			],
-			'version' => '2.0',
-			'curl' => [
-				\CURLOPT_HTTP_VERSION => \CURL_HTTP_VERSION_2TLS,
+		];
+
+		$expected = $this->addExpectedHttp2Options($expected);
+
+		$this->assertEquals($expected, self::invokePrivate($this->client, 'buildRequestOptions', [[]]));
+	}
+
+	public function testSetDefaultOptionsWithoutHttp2Support(): void {
+		$this->client = $this->newClientWithHttp2Support(false);
+
+		$this->getAutoMock(IConfig::class)
+			->method('getSystemValueBool')
+			->willReturnMap([
+				['installed', false, true],
+				['allow_local_remote_servers', false, false],
+				['http_client_add_user_agent_url', false, false],
+			]);
+		$this->getAutoMock(IConfig::class)
+			->expects($this->exactly(2))
+			->method('getSystemValueString')
+			->willReturnMap([
+				['proxy', '', ''],
+				['overwrite.cli.url', '', ''],
+			]);
+
+		$this->getAutoMock(ICertificateManager::class)
+			->expects($this->once())
+			->method('getAbsoluteBundlePath')
+			->willReturn('/my/path.crt');
+
+		$this->getAutoMock(ServerVersion::class)->method('getVersionString')
+			->willReturn('123.45.6');
+
+		$acceptEnc = (((curl_version()['features'] ?? 0) & CURL_VERSION_BROTLI) === CURL_VERSION_BROTLI) ? 'br, gzip' : 'gzip';
+
+		$expected = [
+			'verify' => '/my/path.crt',
+			'headers' => [
+				'User-Agent' => 'Nextcloud-Server-Crawler/123.45.6',
+				'Accept-Encoding' => $acceptEnc,
 			],
-		], self::invokePrivate($this->client, 'buildRequestOptions', [[]]));
+			'timeout' => 30,
+			'nextcloud' => [
+				'allow_local_address' => false,
+			],
+			'allow_redirects' => [
+				'on_redirect' => function (
+					\Psr\Http\Message\RequestInterface $request,
+					\Psr\Http\Message\ResponseInterface $response,
+					\Psr\Http\Message\UriInterface $uri,
+				): void {
+				},
+			],
+		];
+
+		$this->assertEquals($expected, self::invokePrivate($this->client, 'buildRequestOptions', [[]]));
 	}
 
 	public static function dataForTestSetServerUrlInUserAgent(): array {
@@ -628,8 +716,9 @@ class ClientTest extends \Test\TestCase {
 
 	#[DataProvider('dataForTestSetServerUrlInUserAgent')]
 	public function testSetServerUrlInUserAgent(string $url, string $userAgent): void {
+		$this->client = $this->newClientWithHttp2Support(true);
+
 		$this->getAutoMock(IConfig::class)
-			->expects($this->exactly(3))
 			->method('getSystemValueBool')
 			->willReturnMap([
 				['installed', false, true],
@@ -653,7 +742,8 @@ class ClientTest extends \Test\TestCase {
 			->willReturn('123.45.6');
 
 		$acceptEnc = (((curl_version()['features'] ?? 0) & CURL_VERSION_BROTLI) === CURL_VERSION_BROTLI) ? 'br, gzip' : 'gzip';
-		$this->assertEquals([
+
+		$expected = [
 			'verify' => '/my/path.crt',
 			'headers' => [
 				'User-Agent' => $userAgent,
@@ -671,10 +761,58 @@ class ClientTest extends \Test\TestCase {
 				): void {
 				},
 			],
-			'version' => '2.0',
-			'curl' => [
-				\CURLOPT_HTTP_VERSION => \CURL_HTTP_VERSION_2TLS,
-			],
-		], self::invokePrivate($this->client, 'buildRequestOptions', [[]]));
+		];
+
+		$expected = $this->addExpectedHttp2Options($expected);
+
+		$this->assertEquals($expected, self::invokePrivate($this->client, 'buildRequestOptions', [[]]));
+	}
+
+	public static function dataAllowRedirectsKeepsRedirectCheck(): array {
+		return [
+			[['max' => 1], ['max' => 1]],
+			[true, []],
+		];
+	}
+
+	#[DataProvider('dataAllowRedirectsKeepsRedirectCheck')]
+	public function testAllowRedirectsKeepsRedirectCheck(array|bool $allowRedirects, array $expected): void {
+		$options = self::invokePrivate($this->client, 'buildRequestOptions', [['allow_redirects' => $allowRedirects]]);
+		$onRedirect = $options['allow_redirects']['on_redirect'];
+		unset($options['allow_redirects']['on_redirect']);
+		$this->assertSame($expected, $options['allow_redirects']);
+
+		$this->expectException(LocalServerException::class);
+		$onRedirect(new Request('GET', 'https://example.com'), new Response(302), new Uri('http://127.0.0.1/'));
+	}
+
+	public function testAllowRedirectsCallsCallerOnRedirect(): void {
+		$this->getAutoMock(IRemoteHostValidator::class)->method('isValid')->willReturn(true);
+		$called = false;
+		$options = self::invokePrivate($this->client, 'buildRequestOptions', [['allow_redirects' => [
+			'on_redirect' => function () use (&$called): void {
+				$called = true;
+			},
+		]]]);
+
+		$options['allow_redirects']['on_redirect'](new Request('GET', 'https://example.com'), new Response(302), new Uri('https://example.org/'));
+		$this->assertTrue($called);
+	}
+
+	public static function dataAllowRedirectsUnchanged(): array {
+		return [
+			[false],
+			[null],
+			[[]],
+			[0],
+			[''],
+			['yes'],
+		];
+	}
+
+	#[DataProvider('dataAllowRedirectsUnchanged')]
+	public function testAllowRedirectsUnchanged(mixed $allowRedirects): void {
+		$options = self::invokePrivate($this->client, 'buildRequestOptions', [['allow_redirects' => $allowRedirects]]);
+		$this->assertSame($allowRedirects, $options['allow_redirects']);
 	}
 }

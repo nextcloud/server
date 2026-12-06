@@ -456,8 +456,13 @@ class ThemingController extends Controller {
 		$customCss = $theme->getCustomCss();
 
 		// Generate variables
+		$themeVariables = $theme->getCSSVariables();
+		if (!$plain && $theme->getType() !== ITheme::TYPE_FONT) {
+			// Scoped color themes must not reset the font set by the font theme
+			$themeVariables = array_diff_key($themeVariables, ['--font-face' => true]);
+		}
 		$variables = '';
-		foreach ($theme->getCSSVariables() as $variable => $value) {
+		foreach ($themeVariables as $variable => $value) {
 			$variables .= "$variable:$value; ";
 		};
 
@@ -539,6 +544,7 @@ class ThemingController extends Controller {
 			}
 			$description = $info['summary'] ?? '';
 		}
+		$standalone = $this->config->getSystemValueBool('theming.standalone_window.enabled', true);
 		/**
 		 * @var string $description
 		 * @var string $shortName
@@ -565,8 +571,8 @@ class ThemingController extends Controller {
 						'sizes' => '16x16'
 					]
 				],
-			'display_override' => [$this->config->getSystemValueBool('theming.standalone_window.enabled', true) ? 'minimal-ui' : ''],
-			'display' => $this->config->getSystemValueBool('theming.standalone_window.enabled', true) ? 'standalone' : 'browser'
+			'display_override' => $standalone ? ['minimal-ui'] : [],
+			'display' => $standalone ? 'standalone' : 'browser'
 		];
 		$response = new JSONResponse($responseJS);
 		$response->cacheFor(3600);

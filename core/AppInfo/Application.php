@@ -28,6 +28,12 @@ use OC\Core\Listener\LoadAdditionalEntriesListener;
 use OC\Core\Listener\PasswordUpdatedListener;
 use OC\Core\Listener\RestrictInteractionListener;
 use OC\Core\Notification\CoreNotifier;
+use OC\Core\Resource\Permission\CreatePermission;
+use OC\Core\Resource\Permission\DeletePermission;
+use OC\Core\Resource\Permission\DownloadPermission;
+use OC\Core\Resource\Permission\ReadPermission;
+use OC\Core\Resource\Permission\SharePermission;
+use OC\Core\Resource\Permission\UpdatePermission;
 use OC\Core\Sharing\Permission\EditSharePermissionPreset;
 use OC\Core\Sharing\Permission\ReshareSharePermissionType;
 use OC\Core\Sharing\Permission\ViewSharePermissionPreset;
@@ -44,6 +50,7 @@ use OC\DirectEditing\Listeners\UserDeletedTokenCleanupListener as UserDeletedDir
 use OC\DirectEditing\Listeners\UserDisabledTokenCleanupListener as UserDisabledDirectEditingTokenCleanupListener;
 use OC\OCM\OCMDiscoveryHandler;
 use OC\TagManager;
+use OCA\Circles\Events\DestroyingCircleEvent;
 use OCP\Accounts\UserUpdatedEvent;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
@@ -55,6 +62,7 @@ use OCP\Config\BeforeAppConfigDeletedEvent;
 use OCP\Config\BeforeAppConfigSetEvent;
 use OCP\DB\Events\AddMissingIndicesEvent;
 use OCP\DB\Events\AddMissingPrimaryKeyEvent;
+use OCP\Group\Events\BeforeGroupDeletedEvent;
 use OCP\IAppConfig;
 use OCP\Interaction\RestrictInteractionEvent;
 use OCP\Navigation\Events\LoadAdditionalEntriesEvent;
@@ -86,6 +94,13 @@ class Application extends App implements IBootstrap {
 		$context->registerService('defaultMailAddress', function () {
 			return Util::getDefaultEmailAddress('lostpassword-noreply');
 		});
+
+		$context->registerResourcePermission(ReadPermission::class);
+		$context->registerResourcePermission(DownloadPermission::class);
+		$context->registerResourcePermission(UpdatePermission::class);
+		$context->registerResourcePermission(CreatePermission::class);
+		$context->registerResourcePermission(DeletePermission::class);
+		$context->registerResourcePermission(SharePermission::class);
 
 		// register notifier
 		$context->registerNotifierService(CoreNotifier::class);
@@ -166,6 +181,10 @@ class Application extends App implements IBootstrap {
 		if (!Server::get(IAppConfig::class)->getValueBool('files_sharing', 'shareapi_exclude_reshare_from_edit')) {
 			$registry->markPermissionTypeCompatibleWithPermissionPreset(ReshareSharePermissionType::class, EditSharePermissionPreset::class);
 		}
+
+		$context->registerEventListener(BeforeGroupDeletedEvent::class, GroupShareRecipientType::class);
+		$context->registerEventListener(DestroyingCircleEvent::class, TeamShareRecipientType::class);
+		$context->registerEventListener(BeforeUserDeletedEvent::class, UserShareRecipientType::class);
 	}
 
 	#[\Override]

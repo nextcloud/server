@@ -106,7 +106,7 @@ class PublicKeyTokenProvider implements IProvider {
 	}
 
 	#[\Override]
-	public function getToken(string $tokenId): OCPIToken {
+	public function getToken(string $tokenId, bool $allowReadFromCache = true): OCPIToken {
 		/**
 		 * Token length: 72
 		 * @see \OC\Core\Controller\ClientFlowLoginController::generateAppPassword
@@ -129,9 +129,11 @@ class PublicKeyTokenProvider implements IProvider {
 		}
 
 		$tokenHash = $this->hashToken($tokenId);
-		if ($token = $this->getTokenFromCache($tokenHash)) {
-			$this->checkToken($token);
-			return $token;
+		if ($allowReadFromCache) {
+			if ($token = $this->getTokenFromCache($tokenHash)) {
+				$this->checkToken($token);
+				return $token;
+			}
 		}
 
 		try {
@@ -140,7 +142,7 @@ class PublicKeyTokenProvider implements IProvider {
 		} catch (DoesNotExistException $ex) {
 			try {
 				$token = $this->mapper->getToken($this->hashTokenWithEmptySecret($tokenId));
-				$this->rotate($token, $tokenId, $tokenId);
+				$token = $this->rotate($token, $tokenId, $tokenId);
 			} catch (DoesNotExistException) {
 				$this->cacheInvalidHash($tokenHash);
 				throw new InvalidTokenException('Token does not exist: ' . $ex->getMessage(), 0, $ex);
@@ -212,7 +214,7 @@ class PublicKeyTokenProvider implements IProvider {
 	#[\Override]
 	public function renewSessionToken(string $oldSessionId, string $sessionId): OCPIToken {
 		return $this->atomic(function () use ($oldSessionId, $sessionId) {
-			$token = $this->getToken($oldSessionId);
+			$token = $this->getToken($oldSessionId, allowReadFromCache:false);
 
 			if (!($token instanceof PublicKeyToken)) {
 				throw new InvalidTokenException('Invalid token type');
@@ -237,6 +239,16 @@ class PublicKeyTokenProvider implements IProvider {
 				$token->getExpires(),
 			);
 			$this->cacheToken($newToken);
+
+			// Pending second factors are tracked by token id
+			// @see \OC\Authentication\TwoFactorAuth\Manager::needsSecondFactor()
+			$uid = $token->getUID();
+			$oldId = (string)$token->getId();
+			if (in_array($oldId, $this->config->getUserKeys($uid, 'login_token_2fa'), true)) {
+				$pendingSince = $this->config->getUserValue($uid, 'login_token_2fa', $oldId);
+				$this->config->setUserValue($uid, 'login_token_2fa', (string)$newToken->getId(), $pendingSince);
+				$this->config->deleteUserValue($uid, 'login_token_2fa', $oldId);
+			}
 
 			$this->cacheInvalidHash($token->getToken());
 			$this->mapper->delete($token);
@@ -289,6 +301,12 @@ class PublicKeyTokenProvider implements IProvider {
 		$authTokenThreshold = $this->time->getTime() - $this->config->getSystemValueInt('token_auth_token_retention', 60 * 60 * 24 * 365);
 		$this->logger->debug('Invalidating auth tokens older than ' . date('c', $authTokenThreshold), ['app' => 'cron']);
 		$this->mapper->invalidateOld($authTokenThreshold, OCPIToken::PERMANENT_TOKEN);
+
+		// Tokens past their explicit expiration date can't be used anymore. They are kept for a grace period,
+		// so a client still sending one is rejected quietly instead of counting as a failed login.
+		$expiredThreshold = $this->time->getTime() - $this->config->getSystemValueInt('token_auth_expired_token_retention', 60 * 60 * 24 * 7);
+		$this->logger->debug('Deleting auth tokens that expired before ' . date('c', $expiredThreshold), ['app' => 'cron']);
+		$this->mapper->invalidateExpired($expiredThreshold);
 	}
 
 	#[\Override]
@@ -326,6 +344,11 @@ class PublicKeyTokenProvider implements IProvider {
 	#[\Override]
 	public function getTokenByUser(string $uid): array {
 		return $this->mapper->getTokenByUser($uid);
+	}
+
+	#[\Override]
+	public function getAllTokensByUser(string $uid): iterable {
+		return $this->mapper->getAllTokensByUser($uid);
 	}
 
 	#[\Override]
@@ -377,13 +400,32 @@ class PublicKeyTokenProvider implements IProvider {
 			throw new InvalidTokenException('Invalid token type');
 		}
 
+		// The given token might come from the cache, so rotate what is stored:
+		// it might have been invalidated, rotated or changed in the meantime
+		$oldTokenHash = $token->getToken();
+		try {
+			$token = $this->mapper->getToken($oldTokenHash);
+		} catch (DoesNotExistException $ex) {
+			$this->cacheInvalidHash($oldTokenHash);
+			throw new InvalidTokenException('Token does not exist: ' . $ex->getMessage(), 0, $ex);
+		}
+		if ($token->getType() === OCPIToken::WIPE_TOKEN) {
+			$this->cacheToken($token);
+			throw new WipeTokenException($token);
+		}
+
 		// Decrypt private key with oldTokenId
 		$privateKey = $this->decrypt($token->getPrivateKey(), $oldTokenId);
 		// Encrypt with the new token
 		$token->setPrivateKey($this->encrypt($privateKey, $newTokenId));
 
-		$token->setToken($this->hashToken($newTokenId));
+		$newTokenHash = $this->hashToken($newTokenId);
+		$token->setToken($newTokenHash);
 		$this->updateToken($token);
+
+		if ($oldTokenHash !== $newTokenHash) {
+			$this->cacheInvalidHash($oldTokenHash);
+		}
 
 		return $token;
 	}
@@ -548,6 +590,18 @@ class PublicKeyTokenProvider implements IProvider {
 						$hashNeedsUpdate[$passwordHash] = false;
 					}
 					$needsUpdating = $hashNeedsUpdate[$passwordHash] ?? true;
+				} else {
+					$needsUpdating = $hashNeedsUpdate[$passwordHash];
+				}
+
+				if ($needsUpdating && $passwordHash !== null && $t->getType() === OCPIToken::TEMPORARY_TOKEN) {
+					// Only app passwords follow a password change. A session that was
+					// opened with another password is deleted (like in setPassword),
+					// otherwise it would outlive the password change
+					$this->mapper->invalidate($t->getToken());
+					$this->cacheInvalidHash($t->getToken());
+					$this->eventDispatcher->dispatchTyped(new TokenInvalidatedEvent($t));
+					continue;
 				}
 
 				if ($needsUpdating) {

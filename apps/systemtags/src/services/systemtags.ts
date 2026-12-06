@@ -21,7 +21,7 @@ const client = getClient()
  *
  * @param tagId - The tag ID
  */
-function formatReportPayload(tagId: number) {
+function formatReportPayload(tagId: string) {
 	return `<?xml version="1.0"?>
 <oc:filter-files ${getDavNameSpaces()}>
 	<d:prop>
@@ -75,12 +75,11 @@ export async function getContents(path = '/'): Promise<ContentsWithRoot> {
 		}
 	}
 
-	const tagIdStr = path.split('/', 2)[1]
-	if (!tagIdStr || isNaN(parseInt(tagIdStr))) {
+	const tagId = path.split('/', 2)[1]
+	if (!tagId) {
 		throw new Error('Invalid tag ID')
 	}
 
-	const tagId = parseInt(tagIdStr)
 	const tag = tagsCache.find((tag) => tag.id === tagId)
 	if (!tag) {
 		throw new Error('Tag not found')
