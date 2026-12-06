@@ -507,14 +507,34 @@ class Cache implements ICache {
 						// Boolean to integer conversion
 						$value = $value ? 1 : 0;
 					}
+				} elseif ($name === 'etag') {
+					$value = $this->sanitizeEtag($value);
 				}
 				$params[$name] = $value;
 			}
 			if (in_array($name, $extensionFields, true)) {
+				if ($name === 'metadata_etag') {
+					$value = $this->sanitizeEtag($value);
+				}
 				$extensionParams[$name] = $value;
 			}
 		}
 		return [$params, array_filter($extensionParams)];
+	}
+
+	/**
+	 * The etag columns are limited to 40 characters, but some storages (for
+	 * example S3 providers returning SHA-256 based ETags) report longer
+	 * etags. Truncate those to the column length so writing them to the
+	 * cache does not fail on databases that enforce it. The etag is an
+	 * opaque change token, so keeping the original prefix is enough.
+	 */
+	private function sanitizeEtag($value): string {
+		$value = (string)$value;
+		if (strlen($value) > 40) {
+			$value = substr($value, 0, 40);
+		}
+		return $value;
 	}
 
 	/**

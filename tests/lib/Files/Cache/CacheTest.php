@@ -1083,4 +1083,37 @@ class CacheTest extends \Test\TestCase {
 
 		$this->cache->remove('sub');
 	}
+
+	public function testLongEtagIsTruncated(): void {
+		// some storages (e.g. S3 providers returning SHA-256 based ETags) report
+		// etags longer than the 40 characters the database column can hold
+		$longEtag = '0d5c617e0df59ed6219879e5890dc5805647d886bd0962a0e27a9cc8b79bc442';
+		$this->assertGreaterThan(40, strlen($longEtag));
+
+		$id = $this->cache->put('foo', [
+			'size' => 100,
+			'mtime' => 50,
+			'mimetype' => 'video/quicktime',
+			'etag' => $longEtag,
+			'metadata_etag' => $longEtag,
+		]);
+
+		$entry = $this->cache->get($id);
+		$this->assertEquals(substr($longEtag, 0, 40), $entry->getEtag());
+		$this->assertEquals(substr($longEtag, 0, 40), $entry->getMetadataEtag());
+		$this->assertLessThanOrEqual(40, strlen($entry->getEtag()));
+		$this->assertLessThanOrEqual(40, strlen($entry->getMetadataEtag()));
+
+		// updating with another long etag is truncated as well
+		$otherLongEtag = '2ead1234530f5de5adc12345e86377d6aa5b9385678901234567890543fbb523';
+		$this->cache->update($id, ['etag' => $otherLongEtag]);
+		$entry = $this->cache->get($id);
+		$this->assertEquals(substr($otherLongEtag, 0, 40), $entry->getEtag());
+
+		// short etags are stored verbatim
+		$shortEtag = '9f86d081884c7d659a2feaa0c55ad015';
+		$this->cache->update($id, ['etag' => $shortEtag]);
+		$entry = $this->cache->get($id);
+		$this->assertEquals($shortEtag, $entry->getEtag());
+	}
 }
