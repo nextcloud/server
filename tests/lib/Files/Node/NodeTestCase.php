@@ -66,8 +66,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 		$this->view = $this->getMockBuilder(View::class)
 			->disableOriginalConstructor()
 			->getMock();
-		$this->view->expects($this->any())
-			->method('getRoot')
+		$this->view->method('getRoot')
 			->willReturn('');
 		$this->userMountCache = $this->getMockBuilder('\OCP\Files\Config\IUserMountCache')
 			->disableOriginalConstructor()
@@ -115,8 +114,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 	 */
 	protected function getRootViewMock() {
 		$view = $this->createMock(View::class);
-		$view->expects($this->any())
-			->method('getRoot')
+		$view->method('getRoot')
 			->willReturn('');
 		return $view;
 	}
@@ -142,8 +140,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 		$storage = $this->getMockBuilder(IStorage::class)
 			->disableOriginalConstructor()
 			->getMock();
-		$storage->expects($this->any())
-			->method('getId')
+		$storage->method('getId')
 			->willReturn('home::someuser');
 		return $storage;
 	}
@@ -158,8 +155,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 	public function testDelete(): void {
 		$this->root->expects($this->never())
 			->method('emit');
-		$this->root->expects($this->any())
-			->method('getUser')
+		$this->root->method('getUser')
 			->willReturn($this->user);
 
 		$this->view->expects($this->once())
@@ -217,8 +213,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 		$this->listenToNodeHook('preDelete', $preListener);
 		$this->listenToNodeHook('postDelete', $postListener);
 
-		$this->view->expects($this->any())
-			->method('getFileInfo')
+		$this->view->method('getFileInfo')
 			->with('/bar/foo')
 			->willReturn($this->getFileInfo(['permissions' => Constants::PERMISSION_ALL, 'fileid' => 1, 'mimetype' => 'text/plain'], 'foo'));
 
@@ -235,8 +230,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 	public function testDeleteNotPermitted(): void {
 		$this->expectException(NotPermittedException::class);
 
-		$this->root->expects($this->any())
-			->method('getUser')
+		$this->root->method('getUser')
 			->willReturn($this->user);
 
 		$this->view->expects($this->once())
@@ -249,8 +243,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 	}
 
 	public function testStat(): void {
-		$this->root->expects($this->any())
-			->method('getUser')
+		$this->root->method('getUser')
 			->willReturn($this->user);
 
 		$stat = [
@@ -271,8 +264,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 	}
 
 	public function testGetId(): void {
-		$this->root->expects($this->any())
-			->method('getUser')
+		$this->root->method('getUser')
 			->willReturn($this->user);
 
 		$stat = $this->getFileInfo([
@@ -292,8 +284,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 	}
 
 	public function testGetSize(): void {
-		$this->root->expects($this->any())
-			->method('getUser')
+		$this->root->method('getUser')
 			->willReturn($this->user);
 
 		$stat = $this->getFileInfo([
@@ -313,8 +304,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 	}
 
 	public function testGetEtag(): void {
-		$this->root->expects($this->any())
-			->method('getUser')
+		$this->root->method('getUser')
 			->willReturn($this->user);
 
 		$stat = $this->getFileInfo([
@@ -334,8 +324,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 	}
 
 	public function testGetMTime(): void {
-		$this->root->expects($this->any())
-			->method('getUser')
+		$this->root->method('getUser')
 			->willReturn($this->user);
 
 		$stat = $this->getFileInfo([
@@ -355,8 +344,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 	}
 
 	public function testGetStorage(): void {
-		$this->root->expects($this->any())
-			->method('getUser')
+		$this->root->method('getUser')
 			->willReturn($this->user);
 		/**
 		 * @var Storage|\PHPUnit\Framework\MockObject\MockObject $storage
@@ -370,8 +358,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 	}
 
 	public function testGetPath(): void {
-		$this->root->expects($this->any())
-			->method('getUser')
+		$this->root->method('getUser')
 			->willReturn($this->user);
 
 		$node = $this->createTestNode($this->root, $this->view, '/bar/foo');
@@ -379,8 +366,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 	}
 
 	public function testGetInternalPath(): void {
-		$this->root->expects($this->any())
-			->method('getUser')
+		$this->root->method('getUser')
 			->willReturn($this->user);
 		/**
 		 * @var Storage|\PHPUnit\Framework\MockObject\MockObject $storage
@@ -399,8 +385,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 	}
 
 	public function testGetName(): void {
-		$this->root->expects($this->any())
-			->method('getUser')
+		$this->root->method('getUser')
 			->willReturn($this->user);
 
 		$node = $this->createTestNode($this->root, $this->view, '/bar/foo');
@@ -408,8 +393,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 	}
 
 	public function testTouchSetMTime(): void {
-		$this->root->expects($this->any())
-			->method('getUser')
+		$this->root->method('getUser')
 			->willReturn($this->user);
 
 		$this->view->expects($this->once())
@@ -467,8 +451,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 			->with('/bar/foo', 100)
 			->willReturn(true);
 
-		$this->view->expects($this->any())
-			->method('getFileInfo')
+		$this->view->method('getFileInfo')
 			->with('/bar/foo')
 			->willReturn($this->getFileInfo(['permissions' => Constants::PERMISSION_ALL], 'foo'));
 
@@ -480,12 +463,10 @@ abstract class NodeTestCase extends \Test\TestCase {
 	public function testTouchNotPermitted(): void {
 		$this->expectException(NotPermittedException::class);
 
-		$this->root->expects($this->any())
-			->method('getUser')
+		$this->root->method('getUser')
 			->willReturn($this->user);
 
-		$this->view->expects($this->any())
-			->method('getFileInfo')
+		$this->view->method('getFileInfo')
 			->with('/bar/foo')
 			->willReturn($this->getFileInfo(['permissions' => Constants::PERMISSION_READ]));
 
@@ -501,13 +482,11 @@ abstract class NodeTestCase extends \Test\TestCase {
 	}
 
 	public function testCopySameStorage(): void {
-		$this->view->expects($this->any())
-			->method('copy')
+		$this->view->method('copy')
 			->with('/bar/foo', '/bar/asd')
 			->willReturn(true);
 
-		$this->view->expects($this->any())
-			->method('getFileInfo')
+		$this->view->method('getFileInfo')
 			->willReturn($this->getFileInfo(['permissions' => Constants::PERMISSION_ALL, 'fileid' => 3]));
 
 		$node = $this->createTestNode($this->root, $this->view, '/bar/foo');
@@ -539,8 +518,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 		$storage->expects($this->never())
 			->method('copy');
 
-		$this->view->expects($this->any())
-			->method('getFileInfo')
+		$this->view->method('getFileInfo')
 			->willReturn($this->getFileInfo(['permissions' => Constants::PERMISSION_READ, 'fileid' => 3]));
 
 		$node = $this->createTestNode($this->root, $this->view, '/bar/foo');
@@ -590,20 +568,17 @@ abstract class NodeTestCase extends \Test\TestCase {
 	}
 
 	public function testMoveSameStorage(): void {
-		$this->view->expects($this->any())
-			->method('rename')
+		$this->view->method('rename')
 			->with('/bar/foo', '/bar/asd')
 			->willReturn(true);
 
-		$this->view->expects($this->any())
-			->method('getFileInfo')
+		$this->view->method('getFileInfo')
 			->willReturn($this->getFileInfo(['permissions' => Constants::PERMISSION_ALL, 'fileid' => 1]));
 
 		$node = $this->createTestNode($this->root, $this->view, '/bar/foo');
 		$parentNode = new Folder($this->root, $this->view, '/bar');
 
-		$this->root->expects($this->any())
-			->method('get')
+		$this->root->method('get')
 			->willReturnMap([['/bar', $parentNode], ['/bar/asd', $node]]);
 
 		$target = $node->move('/bar/asd');
@@ -633,13 +608,11 @@ abstract class NodeTestCase extends \Test\TestCase {
 			->onlyMethods(['get'])
 			->getMock();
 
-		$this->view->expects($this->any())
-			->method($viewMethod)
+		$this->view->method($viewMethod)
 			->with('/bar/foo', '/bar/asd')
 			->willReturn(true);
 
-		$this->view->expects($this->any())
-			->method('getFileInfo')
+		$this->view->method('getFileInfo')
 			->willReturn($this->getFileInfo(['permissions' => Constants::PERMISSION_ALL, 'fileid' => 1]));
 
 		/**
@@ -649,8 +622,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 		$parentNode = new Folder($root, $this->view, '/bar');
 		$targetTestNode = $this->createTestNode($root, $this->view, '/bar/asd');
 
-		$root->expects($this->any())
-			->method('get')
+		$root->method('get')
 			->willReturnMap([['/bar', $parentNode], ['/bar/asd', $targetTestNode]]);
 
 		$hooksRun = 0;
@@ -696,8 +668,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 	public function testMoveNotPermitted(): void {
 		$this->expectException(NotPermittedException::class);
 
-		$this->view->expects($this->any())
-			->method('getFileInfo')
+		$this->view->method('getFileInfo')
 			->willReturn($this->getFileInfo(['permissions' => Constants::PERMISSION_READ]));
 
 		$this->view->expects($this->never())
@@ -798,20 +769,17 @@ abstract class NodeTestCase extends \Test\TestCase {
 	public function testMoveFailed(): void {
 		$this->expectException(NotPermittedException::class);
 
-		$this->view->expects($this->any())
-			->method('rename')
+		$this->view->method('rename')
 			->with('/bar/foo', '/bar/asd')
 			->willReturn(false);
 
-		$this->view->expects($this->any())
-			->method('getFileInfo')
+		$this->view->method('getFileInfo')
 			->willReturn($this->getFileInfo(['permissions' => Constants::PERMISSION_ALL, 'fileid' => 1]));
 
 		$node = $this->createTestNode($this->root, $this->view, '/bar/foo');
 		$parentNode = new Folder($this->root, $this->view, '/bar');
 
-		$this->root->expects($this->any())
-			->method('get')
+		$this->root->method('get')
 			->willReturnMap([['/bar', $parentNode], ['/bar/asd', $node]]);
 
 		$node->move('/bar/asd');
@@ -820,20 +788,17 @@ abstract class NodeTestCase extends \Test\TestCase {
 	public function testCopyFailed(): void {
 		$this->expectException(NotPermittedException::class);
 
-		$this->view->expects($this->any())
-			->method('copy')
+		$this->view->method('copy')
 			->with('/bar/foo', '/bar/asd')
 			->willReturn(false);
 
-		$this->view->expects($this->any())
-			->method('getFileInfo')
+		$this->view->method('getFileInfo')
 			->willReturn($this->getFileInfo(['permissions' => Constants::PERMISSION_ALL, 'fileid' => 1]));
 
 		$node = $this->createTestNode($this->root, $this->view, '/bar/foo');
 		$parentNode = new Folder($this->root, $this->view, '/bar');
 
-		$this->root->expects($this->any())
-			->method('get')
+		$this->root->method('get')
 			->willReturnMap([['/bar', $parentNode], ['/bar/asd', $node]]);
 
 		$node->copy('/bar/asd');

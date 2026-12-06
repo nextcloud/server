@@ -29,7 +29,6 @@ class ResourceLocatorTest extends \Test\TestCase {
 
 	public function getResourceLocator(string $theme): ResourceLocator&MockObject {
 		$this->config
-			->expects($this->any())
 			->method('getSystemValueString')
 			->with('theme', '')
 			->willReturn($theme);

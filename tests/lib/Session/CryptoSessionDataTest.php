@@ -26,13 +26,11 @@ class CryptoSessionDataTest extends Session {
 
 		$this->wrappedSession = new Memory();
 		$this->crypto = $this->createMock(ICrypto::class);
-		$this->crypto->expects($this->any())
-			->method('encrypt')
+		$this->crypto->method('encrypt')
 			->willReturnCallback(function ($input) {
 				return '#' . $input . '#';
 			});
-		$this->crypto->expects($this->any())
-			->method('decrypt')
+		$this->crypto->method('decrypt')
 			->willReturnCallback(function ($input) {
 				if ($input === '') {
 					return '';

@@ -38,8 +38,7 @@ class LoggerTest extends TestCase implements IWriter {
 	}
 
 	private function mockDefaultLogLevel(): void {
-		$this->config->expects($this->any())
-			->method('getValue')
+		$this->config->method('getValue')
 			->willReturnMap([
 				['loglevel', ILogger::WARN, ILogger::WARN],
 			]);
@@ -55,8 +54,7 @@ class LoggerTest extends TestCase implements IWriter {
 	}
 
 	public function testAppCondition(): void {
-		$this->config->expects($this->any())
-			->method('getValue')
+		$this->config->method('getValue')
 			->willReturnMap([
 				['loglevel', ILogger::WARN, ILogger::WARN],
 				['log.condition', [], ['apps' => ['files']]]
@@ -134,8 +132,7 @@ class LoggerTest extends TestCase implements IWriter {
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataMatchesCondition')]
 	public function testMatchesCondition(string $userId, array $conditions, array $expectedLogs): void {
-		$this->config->expects($this->any())
-			->method('getValue')
+		$this->config->method('getValue')
 			->willReturnMap([
 				['loglevel', ILogger::WARN, ILogger::WARN],
 				['log.condition', [], ['matches' => [
@@ -161,8 +158,7 @@ class LoggerTest extends TestCase implements IWriter {
 	}
 
 	public function testMatchesConditionIncreaseLoglevel(): void {
-		$this->config->expects($this->any())
-			->method('getValue')
+		$this->config->method('getValue')
 			->willReturnMap([
 				['loglevel', ILogger::WARN, ILogger::INFO],
 				['log.condition', [], ['matches' => [

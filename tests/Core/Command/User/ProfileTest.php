@@ -170,14 +170,11 @@ class ProfileTest extends TestCase {
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataCheckInput')]
 	public function testCheckInput(array $arguments, array $options, array $parameterOptions, bool $existingUser, ?string $expectedException): void {
-		$this->consoleInput->expects($this->any())
-			->method('getArgument')
+		$this->consoleInput->method('getArgument')
 			->willReturnMap($arguments);
-		$this->consoleInput->expects($this->any())
-			->method('getOption')
+		$this->consoleInput->method('getOption')
 			->willReturnMap($options);
-		$this->consoleInput->expects($this->any())
-			->method('hasParameterOption')
+		$this->consoleInput->method('hasParameterOption')
 			->willReturnCallback(function (string|array $values, bool $onlyParams = false) use ($parameterOptions): bool {
 				$arguments = func_get_args();
 				foreach ($parameterOptions as $parameterOption) {
@@ -243,8 +240,7 @@ class ProfileTest extends TestCase {
 			'checkInput',
 		]);
 
-		$this->consoleInput->expects($this->any())
-			->method('getArgument')
+		$this->consoleInput->method('getArgument')
 			->willReturnMap([
 				['uid', $uid],
 				['app', $appName],
@@ -335,8 +331,7 @@ class ProfileTest extends TestCase {
 
 		$uid = 'username';
 
-		$this->consoleInput->expects($this->any())
-			->method('getArgument')
+		$this->consoleInput->method('getArgument')
 			->willReturnMap([
 				['uid', $uid],
 				['key', $key],
@@ -383,8 +378,7 @@ class ProfileTest extends TestCase {
 			'checkInput',
 		]);
 
-		$this->consoleInput->expects($this->any())
-			->method('getArgument')
+		$this->consoleInput->method('getArgument')
 			->willReturnMap([
 				['uid', $uid],
 				['key', ''],
@@ -454,11 +448,9 @@ class ProfileTest extends TestCase {
 		$propertyMock = $this->getMockBuilder(IAccountProperty::class)
 			->disableOriginalConstructor()
 			->getMock();
-		$propertyMock->expects($this->any())
-			->method('getName')
+		$propertyMock->method('getName')
 			->willReturn($name);
-		$propertyMock->expects($this->any())
-			->method('getValue')
+		$propertyMock->method('getValue')
 			->willReturn($value);
 
 		return $propertyMock;

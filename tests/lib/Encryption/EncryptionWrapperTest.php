@@ -32,8 +32,7 @@ class EncryptionWrapperTest extends TestCase {
 			->disableOriginalConstructor()
 			->getMock();
 
-		$storage->expects($this->any())
-			->method('instanceOfStorage')
+		$storage->method('instanceOfStorage')
 			->willReturnCallback(fn (string $storage): bool => in_array($storage, $wrappedStorages, true));
 
 		$mount = $this->getMockBuilder(IMountPoint::class)

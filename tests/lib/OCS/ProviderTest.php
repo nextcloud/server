@@ -143,7 +143,6 @@ class ProviderTest extends \Test\TestCase {
 
 	public function testBuildProviderListWithEverythingEnabled(): void {
 		$this->appManager
-			->expects($this->any())
 			->method('isEnabledForUser')
 			->willReturn(true);
 

@@ -28,7 +28,7 @@ class CleanPreviewsBackgroundJobTest extends TestCase {
 		parent::setUp();
 
 		$this->job = $this->createInstanceWithMocks(CleanPreviewsBackgroundJob::class);
-		$this->getAutoMock(IUserManager::class)->expects($this->any())->method('userExists')->willReturn(true);
+		$this->getAutoMock(IUserManager::class)->method('userExists')->willReturn(true);
 	}
 
 	public function testCleanupPreviewsUnfinished(): void {
