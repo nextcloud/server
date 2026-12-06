@@ -19,6 +19,7 @@ use OCP\Files\Storage\IStorageFactory;
 use OCP\IUser;
 use OCP\Share\IManager;
 use OCP\Share\IShare;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\Traits\UserTrait;
 
@@ -63,6 +64,8 @@ class ShareRecipientUpdaterTest extends \Test\TestCase {
 		$this->userMountCache->method('getMountsForUser')
 			->with($user1)
 			->willReturn([]);
+		$this->userMountCache->method('getMountsForFileId')
+			->willReturn([]);
 
 		$this->shareTargetValidator->method('verifyMountPoint')
 			->with($user1, $share, fn ($path) => null, [$share])
@@ -71,6 +74,64 @@ class ShareRecipientUpdaterTest extends \Test\TestCase {
 		$this->userMountCache->expects($this->exactly(1))
 			->method('addMount')
 			->with($user1, '/user1/files/new-target/', $cacheEntry, MountProvider::class);
+
+		$this->updater->updateForAddedShare($user1, $share);
+	}
+
+	public static function dataUpdateForAddedShareWithExistingMount(): array {
+		return [
+			'share mount of the same node' => [111, MountProvider::class, true],
+			'share mount of a parent folder' => [100, MountProvider::class, false],
+			'other mount of the same node' => [111, 'OCA\Files_External\Config\ConfigAdapter', false],
+		];
+	}
+
+	/**
+	 * A share for a node the user already received a share for is merged into
+	 * the existing share mount instead of getting a mount of its own.
+	 */
+	#[DataProvider('dataUpdateForAddedShareWithExistingMount')]
+	public function testUpdateForAddedShareWithExistingMount(int $mountRootId, string $mountProvider, bool $expectMerge): void {
+		$share = $this->createMock(IShare::class);
+		$share->method('getNodeId')
+			->willReturn(111);
+		$share->method('getTarget')
+			->willReturn('/target');
+		$node = $this->createMock(Node::class);
+		$node->method('getData')
+			->willReturn($this->createMock(ICacheEntry::class));
+		$share->method('getNode')
+			->willReturn($node);
+		$existingShare = $this->createMock(IShare::class);
+		$existingShare->method('getNodeId')
+			->willReturn(111);
+		$existingShare->method('getTarget')
+			->willReturn('/renamed');
+		$user1 = $this->createUser('user1', '');
+
+		$existingMount = $this->createMock(ICachedMountInfo::class);
+		$existingMount->method('getRootId')
+			->willReturn($mountRootId);
+		$existingMount->method('getMountProvider')
+			->willReturn($mountProvider);
+		$this->userMountCache->method('getMountsForFileId')
+			->with(111, 'user1')
+			->willReturn([$existingMount]);
+
+		$this->shareMountProvider->expects($expectMerge ? $this->once() : $this->never())
+			->method('getSuperSharesForUser')
+			->with($user1)
+			->willReturn([[$existingShare, [$existingShare, $share]]]);
+		$this->setCachedMounts($user1, [
+			['fileid' => 111, 'mount_point' => '/user1/files/renamed/', 'provider' => MountProvider::class],
+		]);
+		$this->shareTargetValidator->method('verifyMountPoint')
+			->willReturn('/target');
+
+		$this->userMountCache->expects($this->never())
+			->method('registerMounts');
+		$this->userMountCache->expects($expectMerge ? $this->never() : $this->once())
+			->method('addMount');
 
 		$this->updater->updateForAddedShare($user1, $share);
 	}
