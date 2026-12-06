@@ -20,9 +20,11 @@ use OCA\Files_Sharing\External\MountProvider;
 use OCA\Files_Sharing\Tests\TestCase;
 use OCP\BackgroundJob\IJobList;
 use OCP\Contacts\IManager;
+use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Federation\ICloudFederationFactory;
 use OCP\Federation\ICloudFederationProviderManager;
+use OCP\Files\Events\InvalidateMountCacheEvent;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
@@ -610,6 +612,23 @@ class ManagerTest extends TestCase {
 
 		// second time must fail as the mount point is gone
 		$this->assertFalse($this->manager->removeShare($this->user, $this->user->getUID() . '/files/' . $shareData->getName()));
+	}
+
+	public function testAcceptAndDeclineGroupShareInvalidateMountCache(): void {
+		$invalidatedUsers = new \ArrayObject();
+		$this->eventDispatcher->method('dispatchTyped')
+			->willReturnCallback(function (Event $event) use ($invalidatedUsers): void {
+				if ($event instanceof InvalidateMountCacheEvent) {
+					$invalidatedUsers->append($event->getUser()?->getUID());
+				}
+			});
+		[, $groupShare] = $this->createTestGroupShare();
+
+		$this->assertTrue($this->manager->acceptShare($groupShare, $this->user));
+		$this->assertSame([$this->user->getUID()], $invalidatedUsers->getArrayCopy());
+
+		$this->assertTrue($this->manager->declineShare($groupShare, $this->user));
+		$this->assertSame([$this->user->getUID(), $this->user->getUID()], $invalidatedUsers->getArrayCopy());
 	}
 
 	public function testDeclineThenAcceptGroupShareAgainThroughGroupShare(): void {
