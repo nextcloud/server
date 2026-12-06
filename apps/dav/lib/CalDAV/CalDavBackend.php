@@ -3291,26 +3291,72 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	/**
 	 * Deletes all scheduling objects last modified before $modifiedBefore from the inbox collection.
 	 *
+	 * Counter proposals (METHOD:COUNTER) wait for the organizer to act on them, so they are
+	 * only deleted once they were last modified before $counterModifiedBefore.
+	 *
 	 * @param int $modifiedBefore
 	 * @param int $limit
+	 * @param int|null $counterModifiedBefore defaults to $modifiedBefore
 	 * @return void
 	 */
-	public function deleteOutdatedSchedulingObjects(int $modifiedBefore, int $limit): void {
+	public function deleteOutdatedSchedulingObjects(int $modifiedBefore, int $limit, ?int $counterModifiedBefore = null): void {
+		$counterModifiedBefore = min($counterModifiedBefore ?? $modifiedBefore, $modifiedBefore);
+
 		$query = $this->db->getQueryBuilder();
 		$query->select('id')
 			->from('schedulingobjects')
-			->where($query->expr()->lt('lastmodified', $query->createNamedParameter($modifiedBefore)))
+			->where($query->expr()->lt('lastmodified', $query->createNamedParameter($counterModifiedBefore)))
 			->setMaxResults($limit);
-		$result = $query->executeQuery();
-		$count = $result->rowCount();
-		if ($count === 0) {
+		do {
+			$result = $query->executeQuery();
+			$ids = array_map(static function (array $id) {
+				return (int)$id[0];
+			}, $result->fetchAllNumeric());
+			$result->closeCursor();
+			$numDeleted = $this->deleteSchedulingObjectsByIds($ids);
+			if ($numDeleted === $limit) {
+				$this->logger->info("Deleted $limit scheduling objects, continuing with next batch");
+			}
+		} while ($numDeleted === $limit);
+
+		if ($counterModifiedBefore === $modifiedBefore) {
 			return;
 		}
-		$ids = array_map(static function (array $id) {
-			return (int)$id[0];
-		}, $result->fetchAllNumeric());
-		$result->closeCursor();
 
+		// Between the two thresholds only objects that are not counter proposals are outdated,
+		// which can only be told from their content, so read them in smaller batches.
+		$batchSize = min($limit, 1000);
+		$lastId = 0;
+		$query = $this->db->getQueryBuilder();
+		$query->select('id', 'calendardata')
+			->from('schedulingobjects')
+			->where($query->expr()->gte('lastmodified', $query->createNamedParameter($counterModifiedBefore)))
+			->andWhere($query->expr()->lt('lastmodified', $query->createNamedParameter($modifiedBefore)))
+			->andWhere($query->expr()->gt('id', $query->createParameter('lastId')))
+			->orderBy('id')
+			->setMaxResults($batchSize);
+		do {
+			$query->setParameter('lastId', $lastId, IQueryBuilder::PARAM_INT);
+			$result = $query->executeQuery();
+			$ids = [];
+			$numSelected = 0;
+			while (($row = $result->fetchAssociative()) !== false) {
+				$numSelected++;
+				$lastId = (int)$row['id'];
+				if (!$this->isCounterProposal($this->readBlob($row['calendardata']))) {
+					$ids[] = $lastId;
+				}
+			}
+			$result->closeCursor();
+			$this->deleteSchedulingObjectsByIds($ids);
+		} while ($numSelected === $batchSize);
+	}
+
+	/**
+	 * @param list<int> $ids
+	 * @return int the number of deleted scheduling objects
+	 */
+	private function deleteSchedulingObjectsByIds(array $ids): int {
 		$numDeleted = 0;
 		$deleteQuery = $this->db->getQueryBuilder();
 		$deleteQuery->delete('schedulingobjects')
@@ -3319,11 +3365,19 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			$deleteQuery->setParameter('ids', $chunk, IQueryBuilder::PARAM_INT_ARRAY);
 			$numDeleted += $deleteQuery->executeStatement();
 		}
+		return $numDeleted;
+	}
 
-		if ($numDeleted === $limit) {
-			$this->logger->info("Deleted $limit scheduling objects, continuing with next batch");
-			$this->deleteOutdatedSchedulingObjects($modifiedBefore, $limit);
+	private function isCounterProposal(string|false|null $calendarData): bool {
+		if (!is_string($calendarData) || stripos($calendarData, 'COUNTER') === false) {
+			return false;
 		}
+		try {
+			$vObject = Reader::read($calendarData);
+		} catch (ParseException $e) {
+			return false;
+		}
+		return isset($vObject->METHOD) && strtoupper($vObject->METHOD->getValue()) === 'COUNTER';
 	}
 
 	/**

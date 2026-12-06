@@ -32,8 +32,8 @@ class DeleteSchedulingObjects implements IRepairStepExpensive {
 	#[\Override]
 	public function run(IOutput $output): void {
 		$output->info('Cleaning up old scheduling events');
-		$time = $this->time->getTime() - (60 * 60);
-		$this->calDavBackend->deleteOutdatedSchedulingObjects($time, 50000);
+		$now = $this->time->getTime();
+		$this->calDavBackend->deleteOutdatedSchedulingObjects($now - (60 * 60), 50000, $now - DeleteOutdatedSchedulingObjects::COUNTER_RETENTION);
 		if (!$this->jobList->has(DeleteOutdatedSchedulingObjects::class, null)) {
 			$output->info('Adding background job to delete old scheduling objects');
 			$this->jobList->add(DeleteOutdatedSchedulingObjects::class, null);
