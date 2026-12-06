@@ -74,6 +74,19 @@ class DateTimeFormatter implements IDateTimeFormatter {
 	}
 
 	/**
+	 * Generates a DateTime object in the default timezone without modifying the given one
+	 *
+	 * @param int|\DateTime|null $timestamp
+	 * @return \DateTime
+	 */
+	protected function getDateTimeInDefaultTimeZone($timestamp) {
+		if ($timestamp instanceof \DateTime) {
+			$timestamp = clone $timestamp;
+		}
+		return $this->getDateTime($timestamp, $this->getTimeZone());
+	}
+
+	/**
 	 * Formats the date of the given timestamp
 	 *
 	 * @param int|\DateTime $timestamp Either a Unix timestamp or DateTime object
@@ -131,14 +144,14 @@ class DateTimeFormatter implements IDateTimeFormatter {
 	#[\Override]
 	public function formatDateSpan($timestamp, $baseTimestamp = null, ?IL10N $l = null) {
 		$l = $this->getLocale($l);
-		$timestamp = $this->getDateTime($timestamp);
-		$timestamp->setTime(0, 0, 0);
+		// Compare calendar days in UTC, since local midnight does not exist on some DST changes
+		$utc = new \DateTimeZone('UTC');
+		$timestamp = new \DateTime($this->getDateTimeInDefaultTimeZone($timestamp)->format('Y-m-d'), $utc);
 
 		if ($baseTimestamp === null) {
 			$baseTimestamp = time();
 		}
-		$baseTimestamp = $this->getDateTime($baseTimestamp);
-		$baseTimestamp->setTime(0, 0, 0);
+		$baseTimestamp = new \DateTime($this->getDateTimeInDefaultTimeZone($baseTimestamp)->format('Y-m-d'), $utc);
 		$dateInterval = $timestamp->diff($baseTimestamp);
 
 		if ($dateInterval->y === 0 && $dateInterval->m === 0 && $dateInterval->d === 0) {
