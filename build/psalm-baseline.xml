@@ -9736,10 +9736,8 @@
     </PossiblyFalseArgument>
     <PossiblyNullArgument>
       <code><![CDATA[$file->getMountPoint()->getNumericStorageId()]]></code>
-      <code><![CDATA[$file->getMountPoint()->getNumericStorageId()]]></code>
       <code><![CDATA[$preview->data()]]></code>
       <code><![CDATA[$preview->data()]]></code>
-      <code><![CDATA[$preview->dataMimeType()]]></code>
       <code><![CDATA[$preview->dataMimeType()]]></code>
     </PossiblyNullArgument>
   </file>
