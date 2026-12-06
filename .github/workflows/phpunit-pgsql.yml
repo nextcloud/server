@@ -22,9 +22,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - postgres-versions: '14'
+          - postgres-versions: '16'
             php-versions: '8.3'
-          - postgres-versions: '18'
+          - postgres-versions: '19'
             php-versions: '8.6'
 
     name: PostgreSQL ${{ matrix.postgres-versions }} (PHP ${{ matrix.php-versions }}) - database tests
