@@ -367,7 +367,6 @@
     "Context write" : "Konteksto įrašymas",
     "Writes text in a given style based on the provided source material." : "Rengia tekstą nurodytu stiliumi, remdamasis pateikta medžiaga.",
     "Writing style" : "Rašymo stilius",
-    "Demonstrate a writing style that you would like to immitate" : "Pademonstruokite rašymo stilių, kurį norėtumėte imituoti",
     "Source material" : "Pirminė medžiaga",
     "The content that would like to be rewritten in the new writing style" : "Tekstas, kurį norima perrašyti nauju stiliumi",
     "Generated text" : "Sugeneruotas tekstas",
@@ -534,6 +533,7 @@
     "Application is not enabled" : "Programa neįjungta",
     "Authentication error" : "Tapatybės nustatymo klaida",
     "Token expired. Please reload page." : "Žymuo nebegalioja. Įkelkite puslapį iš naujo.",
+    "Demonstrate a writing style that you would like to immitate" : "Pademonstruokite rašymo stilių, kurį norėtumėte imituoti",
     "Share recipient is not a valid circle" : "Dalijimosi gavėjas nepriklauso galiojančiam ratui"
 },"pluralForm" :"nplurals=4; plural=(n % 10 == 1 && (n % 100 > 19 || n % 100 < 11) ? 0 : (n % 10 >= 2 && n % 10 <=9) && (n % 100 > 19 || n % 100 < 11) ? 1 : n % 1 != 0 ? 2: 3);"
 }

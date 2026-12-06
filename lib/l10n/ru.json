@@ -372,7 +372,6 @@
     "Context write" : "Написание по образцу",
     "Writes text in a given style based on the provided source material." : "Пишет текст в заданном стиле по исходным материалам.",
     "Writing style" : "Стиль письма",
-    "Demonstrate a writing style that you would like to immitate" : "Приведите образец стиля, которому нужно подражать",
     "Source material" : "Исходный материал",
     "The content that would like to be rewritten in the new writing style" : "Текст, который нужно переписать в новом стиле",
     "Generated text" : "Сгенерированный текст",
@@ -546,6 +545,7 @@
     "Application is not enabled" : "Приложение не включено",
     "Authentication error" : "Ошибка аутентификации",
     "Token expired. Please reload page." : "Токен просрочен. Перезагрузите страницу.",
+    "Demonstrate a writing style that you would like to immitate" : "Приведите образец стиля, которому нужно подражать",
     "Share recipient is not a valid circle" : "Получатель общего ресурса — недопустимая команда"
 },"pluralForm" :"nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || (n%100>=11 && n%100<=14)? 2 : 3);"
 }

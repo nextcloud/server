@@ -372,7 +372,6 @@
     "Context write" : "Im Kontext schreiben",
     "Writes text in a given style based on the provided source material." : "Schreibt Text in einem vorgegebenen Stil auf Basis des bereitgestellten Quellmaterials.",
     "Writing style" : "Schreibstil",
-    "Demonstrate a writing style that you would like to immitate" : "Zeigen Sie einen Schreibstil, den Sie gerne nachahmen würden",
     "Source material" : "Quellmaterial",
     "The content that would like to be rewritten in the new writing style" : "Der Inhalt, der in den neuen Schreibstil umgeschrieben werden soll",
     "Generated text" : "Erstellter Text",
@@ -546,6 +545,7 @@
     "Application is not enabled" : "Die Anwendung ist nicht aktiviert",
     "Authentication error" : "Authentifizierungsfehler",
     "Token expired. Please reload page." : "Token abgelaufen. Bitte laden Sie die Seite neu.",
+    "Demonstrate a writing style that you would like to immitate" : "Zeigen Sie einen Schreibstil, den Sie gerne nachahmen würden",
     "Share recipient is not a valid circle" : "Freigabeempfänger ist kein gültiger Kreis"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

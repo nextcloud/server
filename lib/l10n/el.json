@@ -364,7 +364,6 @@
     "Context write" : "Συμφραζόμενη γραφή",
     "Writes text in a given style based on the provided source material." : "Γράφει κείμενο σε ένα δεδομένο στυλ βασισμένο στο παρεχόμενο υλικό πηγής.",
     "Writing style" : "Στυλ γραφής",
-    "Demonstrate a writing style that you would like to immitate" : "Παρουσιάστε ένα στυλ γραφής που θα θέλατε να μιμηθείτε",
     "Source material" : "Υλικό πηγής",
     "The content that would like to be rewritten in the new writing style" : "Το περιεχόμενο που θα θέλατε να ξαναγραφτεί στο νέο στυλ γραφής",
     "Generated text" : "Παραγόμενο κείμενο",
@@ -514,6 +513,7 @@
     "Application is not enabled" : "Δεν ενεργοποιήθηκε η εφαρμογή",
     "Authentication error" : "Σφάλμα πιστοποίησης",
     "Token expired. Please reload page." : "Το αναγνωριστικό έληξε. Παρακαλούμε φορτώστε ξανά την σελίδα.",
+    "Demonstrate a writing style that you would like to immitate" : "Παρουσιάστε ένα στυλ γραφής που θα θέλατε να μιμηθείτε",
     "Share recipient is not a valid circle" : "Ο παραλήπτης του διαμοιρασμού δεν είναι έγκυρος κύκλος"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }
