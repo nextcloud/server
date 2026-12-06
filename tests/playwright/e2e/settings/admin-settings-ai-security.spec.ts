@@ -8,6 +8,7 @@ import { expect } from '@playwright/test'
 import { test as adminTest } from '../../support/fixtures/admin-session.ts'
 import { awaitPasswordGuardedRequest } from '../../support/utils/password-confirmation.ts'
 import { pickSelectOption } from '../../support/utils/select.ts'
+import { getToast } from '../../support/utils/toast.ts'
 
 const test = adminTest.extend<{ pageErrors: void }>({
 	pageErrors: [async ({ page }, use) => {
@@ -57,7 +58,7 @@ test.describe('Settings: artificial intelligence', () => {
 		// check() would fail once the rollback unchecks the switch again
 		await guests.click({ force: true })
 
-		await expect(page.getByText('Could not save the AI settings')).toBeVisible()
+		await expect(getToast(page, 'Could not save the AI settings')).toBeVisible()
 		await expect(guests).not.toBeChecked()
 	})
 
