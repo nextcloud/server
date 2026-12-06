@@ -372,7 +372,6 @@
     "Context write" : "Kontekstuaalne kirjutamine",
     "Writes text in a given style based on the provided source material." : "Kirjutab etteantud lähtematerjali alusel teksti üles.",
     "Writing style" : "Kirjutamisstiil",
-    "Demonstrate a writing style that you would like to immitate" : "Näita sellist kirjutamisstiili, mida tahad jäljendada",
     "Source material" : "Lähtematerjal",
     "The content that would like to be rewritten in the new writing style" : "Sisu, mida tahaksid uues stiilis ümber kirjutada",
     "Generated text" : "Koostatud tekst",
@@ -546,6 +545,7 @@
     "Application is not enabled" : "Rakendus pole kasutusel",
     "Authentication error" : "Viga autentimisel",
     "Token expired. Please reload page." : "Tunnusluba aegus. Palun laadi leht uuesti.",
+    "Demonstrate a writing style that you would like to immitate" : "Näita sellist kirjutamisstiili, mida tahad jäljendada",
     "Share recipient is not a valid circle" : "Jaosmeedia vastuvõtja pole korrektne tiim"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

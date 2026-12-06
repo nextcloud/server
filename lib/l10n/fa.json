@@ -347,7 +347,6 @@
     "Context write" : "نگارش زمینه",
     "Writes text in a given style based on the provided source material." : "متنی را با سبکی مشخص بر اساس منبع ارائه‌شده می‌نویسد",
     "Writing style" : "سبک نگارش",
-    "Demonstrate a writing style that you would like to immitate" : "سبک نگارشی را که می‌خواهید تقلید کنید نشان دهید",
     "Source material" : "منبع",
     "The content that would like to be rewritten in the new writing style" : "محتوایی که می‌خواهید با سبک نگارش جدید بازنویسی شود",
     "Generated text" : "متن تولیدشده",
@@ -489,6 +488,7 @@
     "Application is not enabled" : "برنامه فعال نیست",
     "Authentication error" : "خطای احراز هویت",
     "Token expired. Please reload page." : "توکن منقضی شده است. لطفاً صفحه را مجدداً بارگذاری کنید.",
+    "Demonstrate a writing style that you would like to immitate" : "سبک نگارشی را که می‌خواهید تقلید کنید نشان دهید",
     "Share recipient is not a valid circle" : "دریافت‌کننده اشتراک یک حلقه معتبر نیست"
 },"pluralForm" :"nplurals=2; plural=(n > 1);"
 }

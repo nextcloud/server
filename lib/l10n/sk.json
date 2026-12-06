@@ -372,7 +372,6 @@
     "Context write" : "Písanie v kontexte",
     "Writes text in a given style based on the provided source material." : "Napíše text v danom štýle na základe poskytnutého zdrojového materiálu.",
     "Writing style" : "Štýl písania",
-    "Demonstrate a writing style that you would like to immitate" : "Ukážte štýl písania, ktorý by ste chceli napodobniť",
     "Source material" : "Zdrojový materiál",
     "The content that would like to be rewritten in the new writing style" : "Obsah, ktorý chcete prepísať v novom štýle písania",
     "Generated text" : "Vygenerovaný text",
@@ -546,6 +545,7 @@
     "Application is not enabled" : "Aplikácia nie je zapnutá",
     "Authentication error" : "Chyba autentifikácie",
     "Token expired. Please reload page." : "Platnosť tokenu vypršala. Obnovte, prosím, stránku.",
+    "Demonstrate a writing style that you would like to immitate" : "Ukážte štýl písania, ktorý by ste chceli napodobniť",
     "Share recipient is not a valid circle" : "Príjemca zdieľania nie je platný kruh"
 },"pluralForm" :"nplurals=4; plural=(n % 1 == 0 && n == 1 ? 0 : n % 1 == 0 && n >= 2 && n <= 4 ? 1 : n % 1 != 0 ? 2: 3);"
 }
