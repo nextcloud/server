@@ -4,7 +4,7 @@
  */
 
 import { generateUrl } from '@nextcloud/router'
-import { supportedBrowsersRegExp } from '../services/BrowsersListService.ts'
+import { isSupportedChromium, supportedBrowsersRegExp } from '../services/BrowsersListService.ts'
 import browserStorage from '../services/BrowserStorageService.ts'
 import { logger } from './logger.ts'
 
@@ -14,11 +14,12 @@ const redirectPath = generateUrl('/unsupported')
 const isBrowserOverridden = browserStorage.getItem(browserStorageKey) === 'true'
 
 /**
- * Test the current browser user agent against our official browserslist config
+ * Test the current browser against our official browserslist config
  * and redirect if unsupported
  */
 export function testSupportedBrowser() {
-	if (supportedBrowsersRegExp.test(navigator.userAgent)) {
+	// userAgentData is only exposed by Chromium based browsers in secure contexts, so the user agent is still needed
+	if (isSupportedChromium(navigator.userAgentData?.brands) || supportedBrowsersRegExp.test(navigator.userAgent)) {
 		logger.debug('this browser is officially supported ! 🚀')
 		return
 	}
