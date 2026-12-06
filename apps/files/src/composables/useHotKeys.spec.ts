@@ -16,7 +16,9 @@ import { action as deleteAction } from '../actions/deleteAction.ts'
 import { useActiveStore } from '../store/active.ts'
 import { useFilesStore } from '../store/files.ts'
 import { pinia } from '../store/index.ts'
+import { useSelectionStore } from '../store/selection.ts'
 import { useUserConfigStore } from '../store/userconfig.ts'
+import { filesPreviewStateKey } from '../utils/fileUtils.ts'
 import { useHotKeys } from './useHotKeys.ts'
 
 // this is the mocked current route
@@ -26,7 +28,7 @@ const route = vi.hoisted(() => ({
 		fileId: 123,
 	},
 	query: {
-		openFile: 'false',
+		openfile: 'false',
 		dir: '/parent/dir',
 	},
 }))
@@ -34,6 +36,7 @@ const route = vi.hoisted(() => ({
 // mocked router
 const router = vi.hoisted(() => ({
 	push: vi.fn<(route: RouteLocation) => void>(),
+	back: vi.fn(),
 }))
 
 vi.mock('../actions/sidebarAction.ts', { spy: true })
@@ -48,6 +51,7 @@ vi.mock('vue-router', async (importOriginal) => ({
 }))
 
 let file: File
+let folder: Folder
 const view = {
 	id: 'files',
 	name: 'Files',
@@ -71,13 +75,13 @@ beforeAll(() => {
 		...router,
 		goToRoute: vi.fn(),
 	}
+	registerFileAction(deleteAction)
 })
 
 describe('HotKeysService testing', () => {
 	const activeStore = useActiveStore(pinia)
 
 	let initialState: HTMLInputElement
-	let component: ReturnType<typeof mount>
 
 	enableAutoUnmount(afterEach)
 
@@ -89,13 +93,20 @@ describe('HotKeysService testing', () => {
 		// Make sure the router is reset before each test
 		router.push.mockClear()
 
+		// Make sure the action spies are reset before each test
+		// (mocks are not cleared automatically with the vitest version used here)
+		vi.mocked(deleteAction.exec).mockClear().mockResolvedValue(null)
+		vi.mocked(deleteAction.execBatch!).mockClear()
+		useSelectionStore(pinia).reset()
+		vi.mocked(deleteAction.enabled!).mockClear()
+
 		// Make sure the file is reset before each test
 		file = new File({
 			id: 2,
-			source: 'https://cloud.domain.com/remote.php/dav/files/admin/foobar.txt',
+			source: 'https://cloud.domain.com/remote.php/dav/files/admin/archive.zip',
 			root: '/files/admin',
 			owner: 'admin',
-			mime: 'text/plain',
+			mime: 'application/zip',
 			permissions: Permission.ALL,
 		})
 
@@ -109,10 +120,19 @@ describe('HotKeysService testing', () => {
 
 		const files = useFilesStore(pinia)
 		files.setRoot({ service: 'files', root })
+		folder = new Folder({
+			id: 3,
+			source: 'https://cloud.domain.com/remote.php/dav/files/admin/archive',
+			root: '/files/admin',
+			owner: 'admin',
+			permissions: Permission.ALL,
+		})
+		files.updateNodes([file, folder])
 
 		// Setting the view first as it reset the active node
 		activeStore.activeView = view
-		activeStore.activeNode = file
+		activeStore.isFolderNavigating = false
+		activeStore.activeNode = folder
 		activeStore.activeFolder = root
 
 		// @ts-expect-error mocking for tests
@@ -125,37 +145,85 @@ describe('HotKeysService testing', () => {
 		})))
 		document.body.appendChild(initialState)
 
-		component = mount(TestComponent)
+		mount(TestComponent)
 	})
 
-	// tests for register action handling
+	it('does not delete a checked item while its folder is still visible during navigation', () => {
+		useSelectionStore(pinia).set([file.source])
+		activeStore.isFolderNavigating = true
 
-	it('registeres actions', () => {
-		component.unmount()
-		registerFileAction(deleteAction)
-		component = mount(TestComponent)
+		window.document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
 
-		dispatchEvent({ key: 'Delete', code: 'Delete' })
-
-		// Modifier keys should not trigger the action
-		dispatchEvent({ key: 'Delete', code: 'Delete', ctrlKey: true })
-		dispatchEvent({ key: 'Delete', code: 'Delete', altKey: true })
-		dispatchEvent({ key: 'Delete', code: 'Delete', shiftKey: true })
-		dispatchEvent({ key: 'Delete', code: 'Delete', metaKey: true })
-
-		expect(deleteAction.enabled).toHaveReturnedWith(true)
-		expect(deleteAction.exec).toHaveBeenCalledOnce()
+		expect(deleteAction.exec).not.toHaveBeenCalled()
+		expect(deleteAction.enabled).not.toHaveBeenCalled()
 	})
 
-	it('passes the hotkey trigger to the action', () => {
-		component.unmount()
-		registerFileAction(deleteAction)
-		component = mount(TestComponent)
+	it('uses the visibly selected ZIP instead of the active folder', () => {
+		useSelectionStore(pinia).set([file.source])
 
-		dispatchEvent({ key: 'Delete', code: 'Delete' })
+		dispatchEvent({ key: 'Delete' })
 
-		expect(deleteAction.exec).toHaveBeenCalledOnce()
-		expect(deleteAction.exec).toHaveBeenCalledWith(expect.objectContaining({ trigger: 'hotkey' }))
+		expect(deleteAction.exec).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+			nodes: [file],
+			trigger: 'hotkey',
+		}))
+	})
+
+	it('deletes the selection when there is no active row', () => {
+		activeStore.activeNode = undefined
+		useSelectionStore(pinia).set([file.source])
+
+		dispatchEvent({ key: 'Delete' })
+
+		expect(deleteAction.exec).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ nodes: [file] }))
+	})
+
+	it('does not delete an active but unselected folder', () => {
+		dispatchEvent({ key: 'Delete' })
+
+		expect(deleteAction.exec).not.toHaveBeenCalled()
+		expect(deleteAction.execBatch).not.toHaveBeenCalled()
+	})
+
+	it('passes the full selection to the batch action', () => {
+		useSelectionStore(pinia).set([file.source, folder.source])
+		vi.mocked(deleteAction.execBatch!).mockResolvedValueOnce([null, null])
+
+		dispatchEvent({ key: 'Delete' })
+
+		expect(deleteAction.exec).not.toHaveBeenCalled()
+		expect(deleteAction.execBatch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+			nodes: [file, folder],
+			trigger: 'hotkey',
+		}))
+	})
+
+	it('handles Delete on a focused checkbox without intercepting text editing', () => {
+		useSelectionStore(pinia).set([file.source])
+		const input = document.createElement('input')
+		document.body.appendChild(input)
+
+		try {
+			const textDelete = new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true })
+			input.dispatchEvent(textDelete)
+			expect(textDelete.defaultPrevented).toBe(false)
+			expect(deleteAction.exec).not.toHaveBeenCalled()
+
+			input.type = 'checkbox'
+			input.focus()
+			input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
+			expect(deleteAction.exec).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ nodes: [file] }))
+		} finally {
+			input.remove()
+		}
+	})
+
+	it.each(['ctrlKey', 'altKey', 'shiftKey', 'metaKey'])('does not handle Delete with %s', (modifier) => {
+		useSelectionStore(pinia).set([file.source])
+
+		dispatchEvent({ key: 'Delete', [modifier]: true })
+
+		expect(deleteAction.exec).not.toHaveBeenCalled()
 	})
 
 	// actions implemented by the composable
@@ -166,6 +234,37 @@ describe('HotKeysService testing', () => {
 
 		expect(router.push).toHaveBeenCalledOnce()
 		expect(router.push.mock.calls[0][0].query?.dir).toBe('/parent')
+	})
+
+	it('uses Backspace to open the parent folder', () => {
+		dispatchEvent({ key: 'Backspace', code: 'Backspace' })
+
+		expect(router.push).toHaveBeenCalledOnce()
+		expect(router.push.mock.calls[0][0].query?.dir).toBe('/parent')
+	})
+
+	it('uses Backspace to close a file preview opened from Files', () => {
+		const previousState = window.history.state
+		const viewer = document.createElement('div')
+		const editor = document.createElement('textarea')
+		viewer.id = 'viewer'
+		viewer.appendChild(editor)
+		document.body.appendChild(viewer)
+		route.query.openfile = 'true'
+		window.history.replaceState({ [filesPreviewStateKey]: true }, '')
+
+		try {
+			editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }))
+			expect(router.back).not.toHaveBeenCalled()
+
+			viewer.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }))
+			expect(router.back).toHaveBeenCalledOnce()
+			expect(router.push).not.toHaveBeenCalled()
+		} finally {
+			route.query.openfile = 'false'
+			window.history.replaceState(previousState, '')
+			viewer.remove()
+		}
 	})
 
 	it('Pressing v should toggle grid view', async () => {

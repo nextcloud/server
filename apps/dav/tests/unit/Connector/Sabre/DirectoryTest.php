@@ -215,6 +215,23 @@ class DirectoryTest extends \Test\TestCase {
 		);
 	}
 
+	public function testCreateFileReleasesTargetLockWhenPartLockIsBusy(): void {
+		$this->view->method('getRelativePath')->willReturnArgument(0);
+		$this->view->method('getAbsolutePath')->willReturnArgument(0);
+		$this->view->method('isCreatable')->willReturn(true);
+		$this->view->method('getFileInfo')->willReturn(false);
+		$this->view->method('lockFile')->willReturnCallback(static function (string $path): void {
+			if (str_ends_with($path, '.upload.part')) {
+				throw new \OCP\Lock\LockedException($path);
+			}
+		});
+		$this->view->expects($this->once())->method('unlockFile')->with(
+			$this->stringEndsWith('/busy.txt'), ILockingProvider::LOCK_SHARED,
+		);
+		$this->expectException(\OCA\DAV\Connector\Sabre\Exception\FileLocked::class);
+		(new Directory($this->view, $this->info))->createFile('busy.txt', 'test data');
+	}
+
 	public function testGetChildren(): void {
 		$info1 = $this->createMock(FileInfo::class);
 		$info2 = $this->createMock(FileInfo::class);

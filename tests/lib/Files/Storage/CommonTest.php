@@ -14,6 +14,7 @@ use OCP\Files;
 use OCP\Files\IFilenameValidator;
 use OCP\Files\InvalidCharacterInPathException;
 use OCP\Files\InvalidPathException;
+use OCP\Files\Storage\IStorage;
 use OCP\ITempManager;
 use OCP\Server;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -65,6 +66,37 @@ class CommonTest extends Storage {
 			->with('valid-char.txt');
 
 		$this->instance->verifyPath('/', 'valid-char.txt');
+	}
+
+	public function testMoveKeepsSourceWhenDirectoryListingFails(): void {
+		$source = $this->createMock(IStorage::class);
+		$source->method('isDeletable')->willReturn(true);
+		$source->method('is_dir')->willReturn(true);
+		$source->method('opendir')->willReturn(false);
+		$source->expects(self::never())->method('rmdir');
+
+		self::assertFalse($this->instance->moveFromStorage($source, 'folder', 'copy'));
+		self::assertFalse($this->instance->file_exists('copy'));
+	}
+
+	public function testMoveKeepsSourceWhenStreamIsShorterThanFile(): void {
+		$stream = fopen('php://temp', 'w+');
+		fwrite($stream, 'partial');
+		rewind($stream);
+		$source = $this->createMock(IStorage::class);
+		$source->method('isDeletable')->willReturn(true);
+		$source->method('filesize')->willReturn(20);
+		$source->method('fopen')->willReturn($stream);
+		$source->expects(self::never())->method('unlink');
+
+		try {
+			self::assertFalse($this->instance->moveFromStorage($source, 'original.txt', 'copy.txt'));
+			self::assertFalse($this->instance->file_exists('copy.txt'));
+		} finally {
+			if (is_resource($stream)) {
+				fclose($stream);
+			}
+		}
 	}
 
 	public function testMoveFromStorageWrapped(): void {

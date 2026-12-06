@@ -121,7 +121,7 @@ describe('files_trashbin: file list actions - empty trashbin', () => {
 	describe('execute', () => {
 		const folder = new Folder({ owner: 'test', source: 'https://example.com/remote.php/dav/trashbin/test/', root: '/trashbin/test/' })
 		const contents = [
-			new Folder({ owner: 'test', source: 'https://example.com/remote.php/dav/trashbin/test/folder', root: '/trashbin/test/' }),
+			new Folder({ id: 42, owner: 'test', source: 'https://example.com/remote.php/dav/trashbin/test/trash/folder.d123', root: '/trashbin/test/trash' }),
 		]
 
 		let dialogBuilder = {
@@ -176,7 +176,7 @@ describe('files_trashbin: file list actions - empty trashbin', () => {
 		})
 
 		it('will trigger the API request if confirmed', async () => {
-			const apiSpy = vi.spyOn(api, 'emptyTrash').mockImplementationOnce(async () => true)
+			const apiSpy = vi.spyOn(api, 'emptyTrash').mockResolvedValueOnce({ type: 'native-empty' })
 			const dialogSpy = vi.spyOn(ncDialogs, 'showInfo')
 			const eventBusSpy = vi.spyOn(ncEventBus, 'emit')
 
@@ -198,7 +198,7 @@ describe('files_trashbin: file list actions - empty trashbin', () => {
 		})
 
 		it('will not emit files deleted event if API request failed', async () => {
-			const apiSpy = vi.spyOn(api, 'emptyTrash').mockImplementationOnce(async () => false)
+			const apiSpy = vi.spyOn(api, 'emptyTrash').mockResolvedValueOnce({ type: 'unavailable' })
 			const dialogSpy = vi.spyOn(ncDialogs, 'showInfo')
 			const eventBusSpy = vi.spyOn(ncEventBus, 'emit')
 
@@ -217,6 +217,34 @@ describe('files_trashbin: file list actions - empty trashbin', () => {
 			expect(apiSpy).toBeCalled()
 			expect(dialogSpy).not.toBeCalled()
 			expect(eventBusSpy).not.toBeCalled()
+		})
+
+		it('removes only browser nodes with a matching confirmed server result', async () => {
+			vi.spyOn(api, 'emptyTrash').mockResolvedValueOnce({
+				type: 'server-items',
+				entries: [
+					{ source: 'trashbin/test/trash/folder.d123', fileId: 42 },
+					{ source: 'trashbin/test/trash/replacement.d123', fileId: 98 },
+					{ source: 'trashbin/test/trash/missing.d123', fileId: 100 },
+				],
+			})
+			const eventBusSpy = vi.spyOn(ncEventBus, 'emit')
+			const replacement = new Folder({ id: 99, owner: 'test', source: 'https://example.com/remote.php/dav/trashbin/test/trash/replacement.d123', root: '/trashbin/test/trash' })
+			const reTrashed = new Folder({ id: 42, owner: 'test', source: 'https://example.com/remote.php/dav/trashbin/test/trash/folder.d124', root: '/trashbin/test/trash' })
+
+			dialogBuilder.build.mockImplementationOnce(() => ({
+				show: async () => {
+					const buttons = dialogBuilder.setButtons.mock.calls[0]![0]
+					await buttons.find(({ label }) => label === 'Empty deleted files').callback()
+				},
+			}))
+			await emptyTrashAction.exec({
+				view: trashbinView,
+				folder,
+				contents: [contents[0]!, replacement, reTrashed],
+			})
+
+			expect(eventBusSpy).toHaveBeenCalledExactlyOnceWith('files:node:deleted', contents[0])
 		})
 	})
 })

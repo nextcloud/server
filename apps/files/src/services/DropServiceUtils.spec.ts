@@ -3,16 +3,21 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import { getClient } from '@nextcloud/files/dav'
 import { join } from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DataTransferItem as DataTransferItemMock, FileSystemDirectoryEntry, fileSystemEntryToDataTransferItem, FileSystemFileEntry } from '../../../../__tests__/FileSystemAPIUtils.ts'
 import { logger } from '../utils/logger.ts'
 import { newNodeName } from '../utils/newNodeDialog.ts'
 import { dataTransferToFileTree } from './DropService.ts'
-import { Directory, renameInvalidDroppedEntries, traverseTree } from './DropServiceUtils.ts'
+import { createDirectoryIfNotExists, Directory, renameInvalidDroppedEntries, traverseTree } from './DropServiceUtils.ts'
 
 vi.mock('@nextcloud/dialogs')
 vi.mock('../utils/newNodeDialog.ts')
+vi.mock('@nextcloud/files/dav', async (importOriginal) => ({
+	...await importOriginal<Record<string, unknown>>(),
+	getClient: vi.fn(),
+}))
 vi.mock('@nextcloud/capabilities', () => ({
 	getCapabilities: () => ({
 		files: {
@@ -62,6 +67,42 @@ function buildDataTransferItemArray(path: string, tree: any, isFileSystemAPIAvai
 }
 
 describe('Filesystem API traverseTree', () => {
+	it('cancels a browser read that never calls back', async () => {
+		const controller = new AbortController()
+		const reader = vi.fn()
+		const folder = { name: 'folder', isFile: false, createReader: () => ({ readEntries: reader }) }
+		const result = traverseTree(folder as unknown as FileSystemEntry, vi.fn(), '', controller.signal)
+
+		expect(reader).toHaveBeenCalledOnce()
+		controller.abort()
+
+		await expect(result).rejects.toMatchObject({ name: 'AbortError' })
+	})
+
+	it('keeps entries already read when a later directory page fails', async () => {
+		const file = new FileSystemFileEntry('folder/good.txt', 'hello')
+		let first = true
+		const folder = {
+			name: 'folder',
+			isFile: false,
+			createReader: () => ({
+				readEntries(resolve: (files: FileSystemFileEntry[]) => void, reject: (error: Error) => void) {
+					if (first) {
+						first = false
+						resolve([file])
+					} else {
+						reject(new Error('Second page failed'))
+					}
+				},
+			}),
+		}
+		const failure = vi.fn()
+		const tree = await traverseTree(folder as unknown as FileSystemEntry, failure) as Directory
+
+		expect(tree.contents.map(({ name }) => name)).toEqual(['good.txt'])
+		expect(failure).toHaveBeenCalledWith({ path: 'folder', kind: 'directory', error: 'Error: Second page failed' })
+	})
+
 	it('Should traverse a file tree from root', async () => {
 		// Fake a FileSystemEntry tree
 		const root = buildFileSystemDirectoryEntry('root', dataTree)
@@ -96,6 +137,20 @@ describe('Filesystem API traverseTree', () => {
 		const dir2 = buildFileSystemDirectoryEntry('root', dataTree.dir2)
 		const dir2Tree = await traverseTree(dir2 as unknown as FileSystemEntry) as Directory
 		expect(dir2Tree.lastModified).toBe(1234567890)
+	})
+})
+
+describe('createDirectoryIfNotExists', () => {
+	it('rejects an existing file as the target of an empty directory', async () => {
+		const createDirectory = vi.fn()
+		vi.mocked(getClient).mockReturnValue({
+			exists: vi.fn().mockResolvedValue(true),
+			stat: vi.fn().mockResolvedValue({ data: { type: 'file' } }),
+			createDirectory,
+		} as never)
+
+		await expect(createDirectoryIfNotExists('/nested')).rejects.toThrow('The destination is a file')
+		expect(createDirectory).not.toHaveBeenCalled()
 	})
 })
 
@@ -234,6 +289,31 @@ describe('DropService dataTransferToFileTree', () => {
 		expect(fileTree.contents).toHaveLength(1)
 		expect(fileTree.contents[0].name).toBe('notes.unknown-ext')
 		expect(showWarning).not.toHaveBeenCalled()
+	})
+
+	it('keeps a readable empty file with no MIME type', async () => {
+		const item = fileSystemEntryToDataTransferItem(new FileSystemFileEntry('empty', ''), false)
+		const tree = await dataTransferToFileTree([item as unknown as DataTransferItem])
+		expect(tree.contents.map(({ name, size }) => ({ name, size }))).toEqual([{ name: 'empty', size: 0 }])
+	})
+
+	it('keeps readable siblings and reports the path of an unreadable dropped entry', async () => {
+		const unreadable = new FileSystemFileEntry('folder/bad.txt', 'unknown')
+		Object.defineProperty(unreadable, 'file', {
+			value: (_resolve: unknown, reject: (error: Error) => void) => reject(new Error('Not readable')),
+		})
+		const folder = new FileSystemDirectoryEntry('folder', [
+			unreadable,
+			new FileSystemFileEntry('folder/good.txt', 'hello'),
+		])
+		const item = fileSystemEntryToDataTransferItem(folder)
+
+		const tree = await dataTransferToFileTree([item as unknown as DataTransferItem])
+
+		expect((tree.contents[0] as Directory).contents.map(({ name }) => name)).toEqual(['good.txt'])
+		expect(tree.unreadableEntries).toEqual([
+			{ path: 'folder/bad.txt', kind: 'file', error: 'Error: Not readable' },
+		])
 	})
 
 	it('Should still skip unix directories with a warning', async () => {

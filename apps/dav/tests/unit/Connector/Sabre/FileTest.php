@@ -337,6 +337,44 @@ class FileTest extends TestCase {
 		$this->assertNotEmpty($this->doPut('/foo.txt'));
 	}
 
+	public function testCreateOnlyRefusesToReplaceExistingFile(): void {
+		$view = Filesystem::getView();
+		$view->file_put_contents('/existing.txt', 'original');
+		$request = new Request([
+			'method' => 'PUT',
+			'server' => ['HTTP_X_NC_CREATE_ONLY' => '1', 'HTTP_DESTINATION' => 'https://example.invalid/synthetic-target'],
+		], $this->requestId, $this->config, null);
+
+		try {
+			$this->doPut('/existing.txt', request: $request);
+			$this->fail('A create-only PUT must not replace the target');
+		} catch (\Sabre\DAV\Exception\PreconditionFailed) {
+			$this->assertSame('original', $view->file_get_contents('/existing.txt'));
+		} finally {
+			$view->unlockFile('/existing.txt', ILockingProvider::LOCK_SHARED);
+		}
+	}
+
+	public function testCreateOnlyRequiresFileLocking(): void {
+		$config = Server::get(IConfig::class);
+		$before = $config->getSystemValue('filelocking.enabled', null);
+		$config->setSystemValue('filelocking.enabled', false);
+		try {
+			$request = new Request(['method' => 'PUT', 'server' => ['HTTP_X_NC_CREATE_ONLY' => '1']], $this->requestId, $this->config, null);
+			$this->doPut('/new.txt', request: $request);
+			$this->fail('A create-only PUT without transactional locking must be refused');
+		} catch (\Sabre\DAV\Exception\PreconditionFailed) {
+			$this->assertFalse(Filesystem::getView()->file_exists('/new.txt'));
+		} finally {
+			Filesystem::getView()->unlockFile('/new.txt', ILockingProvider::LOCK_SHARED);
+			if ($before === null) {
+				$config->deleteSystemValue('filelocking.enabled');
+			} else {
+				$config->setSystemValue('filelocking.enabled', $before);
+			}
+		}
+	}
+
 	public static function legalMtimeProvider(): array {
 		return [
 			'string' => [
@@ -683,6 +721,22 @@ class FileTest extends TestCase {
 		$file = new File($view, $info);
 
 		$file->setName("/i\nvalid");
+	}
+
+	public function testSetNameReportsStorageLock(): void {
+		$view = $this->getMockBuilder(View::class)
+			->onlyMethods(['getRelativePath', 'rename'])
+			->getMock();
+		$view->method('getRelativePath')->willReturnArgument(0);
+		$view->expects($this->once())->method('rename')->willThrowException(new LockedException('/valid'));
+		$info = new \OC\Files\FileInfo('/valid', $this->getMockStorage(), null, [
+			'permissions' => Constants::PERMISSION_ALL,
+			'type' => FileInfo::TYPE_FILE,
+		], null);
+		$file = new File($view, $info);
+
+		$this->expectException(FileLocked::class);
+		$file->setName('new-name');
 	}
 
 	public function testUploadAbort(): void {

@@ -9,7 +9,10 @@ declare(strict_types=1);
 namespace OCA\Files_External\Tests\Storage;
 
 use Aws\Command;
+use Aws\MockHandler;
+use Aws\Result;
 use Aws\S3\Exception\S3Exception;
+use Aws\S3\S3Client;
 use OC\Files\FileInfo;
 use OCA\Files_External\Lib\Storage\AmazonS3;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -35,6 +38,28 @@ class Amazons3CopyTest extends \Test\TestCase {
 		(new \ReflectionProperty(AmazonS3::class, 'test'))->setValue($storage, false);
 
 		return $storage;
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('storedObjectSizes')]
+	public function testExactObjectIsNotADirectoryWhenTrailingSlashCanResolveToIt(int $size): void {
+		$client = new S3Client([
+			'version' => 'latest',
+			'region' => 'us-east-1',
+			'credentials' => false,
+			'handler' => new MockHandler([
+				new Result([]),
+				new Result(['ContentLength' => $size]),
+			]),
+		]);
+		$storage = $this->getStorageMock(['getConnection']);
+		$storage->expects(self::exactly(2))->method('getConnection')->willReturn($client);
+		(new \ReflectionProperty(AmazonS3::class, 'bucket'))->setValue($storage, 'fixture-bucket');
+
+		self::assertFalse($storage->is_dir('file.txt'));
+	}
+
+	public static function storedObjectSizes(): array {
+		return ['regular file' => [6], 'empty file' => [0]];
 	}
 
 	private function failingCopyException(): S3Exception {

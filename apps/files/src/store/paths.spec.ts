@@ -223,4 +223,40 @@ describe('Path store', () => {
 		expect(root._children).toEqual([renamedNode.source])
 		expect(store.paths).toEqual({})
 	})
+
+	test('Moving a previously unseen folder initializes the path index', () => {
+		const node = new Folder({ owner: 'test', source: root.source + '/new', id: 2, root: '/files/test' })
+		store.onMovedNode({ node, oldSource: root.source + '/old' })
+		expect(store.paths).toEqual({ files: { '/new': node.source } })
+	})
+
+	test('Moving a folder invalidates cached child paths while preserving similar names', () => {
+		const folder = (path: string) => new Folder({ owner: 'test', source: root.source + '/' + path, id: 2, root: '/files/test' })
+		for (const path of ['old', 'old/child', 'older']) {
+			store.onCreatedNode(folder(path))
+		}
+		store.onMovedNode({ node: folder('new'), oldSource: folder('old').source })
+		expect(store.paths).toEqual({ files: { '/new': folder('new').source, '/older': folder('older').source } })
+	})
+
+	test('A delayed move refreshes the cached DAV parent while removing stale virtual entries', () => {
+		const source = root.source + '/old/subfolder'
+		const destination = new Folder({ source: root.source + '/subfolder', owner: 'test', id: 2, root: '/files/test' })
+		const recent = new Folder({ source: root.source, owner: 'test', id: 0, root: '/files/test' }) as typeof root
+		recent._children = [source, source + '-other']
+		files.setRoot({ service: 'recent', root: recent })
+		store.addPath({ service: 'files', path: '/old/subfolder', source })
+		store.addPath({ service: 'recent', path: '/subfolder', source })
+		store.addPath({ service: 'recent', path: '/subfolder/child', source: source + '/child' })
+		store.addPath({ service: 'recent', path: '/subfolder-other', source: source + '-other' })
+
+		store.onMovedNode({ node: destination, oldSource: source })
+
+		expect(store.paths).toEqual({
+			files: { '/subfolder': destination.source },
+			recent: { '/subfolder-other': source + '-other' },
+		})
+		expect(root._children).toEqual([destination.source])
+		expect(recent._children).toEqual([source + '-other'])
+	})
 })
