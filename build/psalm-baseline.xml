@@ -3258,10 +3258,10 @@
     </ArgumentTypeCoercion>
     <PossiblyNullArgument>
       <code><![CDATA[$config]]></code>
-      <code><![CDATA[$deletedStorage]]></code>
     </PossiblyNullArgument>
     <PossiblyNullReference>
       <code><![CDATA[getBackend]]></code>
+      <code><![CDATA[getMountPoint]]></code>
     </PossiblyNullReference>
   </file>
   <file src="apps/files_external/lib/Service/UserGlobalStoragesService.php">

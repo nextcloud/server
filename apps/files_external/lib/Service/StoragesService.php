@@ -409,8 +409,6 @@ abstract class StoragesService {
 		$this->dbConfig->removeMount($id);
 
 		$deletedStorage = $this->getStorageConfigFromDBMount($existingMount);
-		$this->eventDispatcher->dispatchTyped(new StorageDeletedEvent($deletedStorage));
-		$this->eventDispatcher->dispatchTyped(new InvalidateMountCacheEvent(null));
 		$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
 			'External storage "%s" with mount point "%s" and scope "%s" was deleted',
 			[
@@ -424,6 +422,10 @@ abstract class StoragesService {
 
 		// delete oc_storages entries and oc_filecache
 		Storage::cleanByMountId($id);
+
+		// listeners remove the oc_mounts rows that cleanByMountId() uses to find the storages
+		$this->eventDispatcher->dispatchTyped(new StorageDeletedEvent($deletedStorage));
+		$this->eventDispatcher->dispatchTyped(new InvalidateMountCacheEvent(null));
 
 		$this->updateOverwriteHomeFolders();
 	}
