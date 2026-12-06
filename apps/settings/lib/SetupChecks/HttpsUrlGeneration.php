@@ -36,7 +36,14 @@ class HttpsUrlGeneration implements ISetupCheck {
 	#[\Override]
 	public function run(): SetupResult {
 		if (!\OC::$CLI && $this->request->getServerProtocol() !== 'https') {
-			if (!preg_match('/(?:^(?:localhost|127\.0\.0\.1|::1)|\.onion)$/', $this->request->getInsecureServerHost())) {
+			$host = $this->request->getInsecureServerHost();
+			if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+				$parsedHost = parse_url('http://' . $host, PHP_URL_HOST);
+				if (is_string($parsedHost)) {
+					$host = trim($parsedHost, '[]');
+				}
+			}
+			if (!preg_match('/(?:^(?:localhost|127\.0\.0\.1|::1)|\.onion)$/i', $host)) {
 				return SetupResult::error(
 					$this->l10n->t('Accessing site insecurely via HTTP. You are strongly advised to set up your server to require HTTPS instead. Without it some important web functionality like "copy to clipboard" or "service workers" will not work!'),
 					$this->urlGenerator->linkToDocs('admin-security')
