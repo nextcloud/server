@@ -24,6 +24,7 @@ use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Federation\ICloudFederationFactory;
 use OCP\Federation\ICloudFederationProviderManager;
+use OCP\Files\Events\InvalidateMountCacheEvent;
 use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
 use OCP\Files\IUserFolder;
@@ -662,6 +663,23 @@ class ManagerTest extends TestCase {
 			'The federated share "%s" with ID "%s" from "%s" on "%s" was declined for user "%s"',
 			$expectedParameters,
 		);
+	}
+
+	public function testAcceptAndDeclineGroupShareInvalidateMountCache(): void {
+		$invalidatedUsers = new \ArrayObject();
+		$this->eventDispatcher->method('dispatchTyped')
+			->willReturnCallback(function (Event $event) use ($invalidatedUsers): void {
+				if ($event instanceof InvalidateMountCacheEvent) {
+					$invalidatedUsers->append($event->getUser()?->getUID());
+				}
+			});
+		[, $groupShare] = $this->createTestGroupShare();
+
+		$this->assertTrue($this->manager->acceptShare($groupShare, $this->user));
+		$this->assertSame([$this->user->getUID()], $invalidatedUsers->getArrayCopy());
+
+		$this->assertTrue($this->manager->declineShare($groupShare, $this->user));
+		$this->assertSame([$this->user->getUID(), $this->user->getUID()], $invalidatedUsers->getArrayCopy());
 	}
 
 	public function testAcceptUserShareOfOtherUserDoesNotLog(): void {
