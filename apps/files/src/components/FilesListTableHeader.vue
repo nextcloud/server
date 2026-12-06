@@ -196,6 +196,7 @@ export default defineComponent({
 			const label = t('files', 'Toggle selection for all files and folders')
 			return {
 				'aria-label': label,
+				disabled: this.selectableNodes.length === 0,
 				indeterminate: this.isSomeSelected,
 				modelValue: this.isAllSelected,
 				title: label,
@@ -206,8 +207,13 @@ export default defineComponent({
 			return this.selectionStore.selected
 		},
 
+		selectableNodes() {
+			return this.nodes.filter((node) => this.selectionStore.isSelectable(node.source))
+		},
+
 		isAllSelected() {
-			return this.selectedNodes.length === this.nodes.length
+			const selected = new Set(this.selectedNodes)
+			return this.selectableNodes.length > 0 && this.selectableNodes.every((node) => selected.has(node.source))
 		},
 
 		isNoneSelected() {
@@ -252,10 +258,13 @@ export default defineComponent({
 		},
 
 		onToggleAll(selected = true) {
+			if (this.activeStore.isFolderNavigating) {
+				return
+			}
 			if (selected) {
-				const selection = this.nodes.map((node) => node.source).filter(Boolean) as FileSource[]
+				const selection = this.selectableNodes.map((node) => node.source).filter(Boolean) as FileSource[]
 				logger.debug('Added all nodes to selection', { selection })
-				this.selectionStore.setLastIndex(null)
+				this.selectionStore.setAnchor()
 				this.selectionStore.set(selection)
 			} else {
 				logger.debug('Cleared selection')
@@ -264,7 +273,7 @@ export default defineComponent({
 		},
 
 		resetSelection() {
-			if (this.isNoneSelected) {
+			if (this.isNoneSelected || this.activeStore.isFolderNavigating) {
 				return
 			}
 			this.selectionStore.reset()

@@ -8,16 +8,20 @@ import type { UploaderStore } from '../types.ts'
 
 import { getUploader } from '@nextcloud/files/upload'
 import { defineStore } from 'pinia'
+import { observeUploadOperations } from './uploadOperations.ts'
+import { observeUploadBatches } from './uploadBatches.ts'
 
 let uploader: Uploader
 
 /**
  *
- * @param args
+ * @param args Arguments forwarded to Pinia
  */
 export function useUploaderStore(...args) {
 	// Only init on runtime
 	uploader = getUploader()
+	observeUploadBatches(uploader)
+	observeUploadOperations(uploader)
 
 	const store = defineStore('uploader', {
 		state: () => ({

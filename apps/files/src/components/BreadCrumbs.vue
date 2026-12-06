@@ -76,7 +76,8 @@ import NcBreadcrumbs from '@nextcloud/vue/components/NcBreadcrumbs'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import { useFileListWidth } from '../composables/useFileListWidth.ts'
 import { useViews } from '../composables/useViews.ts'
-import { dataTransferToFileTree, onDropExternalFiles, onDropInternalFiles } from '../services/DropService.ts'
+import { onDropExternalFiles, onDropInternalFiles, readDroppedFiles } from '../services/DropService.ts'
+import { defaultGetContents } from '../services/Files.ts'
 import { useActiveStore } from '../store/active.ts'
 import { useDragAndDropStore } from '../store/dragging.ts'
 import { useFilesStore } from '../store/files.ts'
@@ -99,6 +100,11 @@ export default defineComponent({
 		path: {
 			type: String,
 			default: '/',
+		},
+
+		hideUploadProgress: {
+			type: Boolean,
+			default: false,
 		},
 	},
 
@@ -189,7 +195,7 @@ export default defineComponent({
 		wrapUploadProgressBar(): boolean {
 			// if an upload is ongoing, and on small screens / mobile, then
 			// show the progress bar for the upload below breadcrumbs
-			return this.isUploadInProgress && this.isNarrow
+			return !this.hideUploadProgress && this.isUploadInProgress && this.isNarrow
 		},
 
 		// used to show the views icon for the first breadcrumb
@@ -280,15 +286,21 @@ export default defineComponent({
 
 			// Caching the selection
 			const selection = this.draggingFiles
+			const view = this.activeStore.activeView
 			const items = [...event.dataTransfer?.items || []] as DataTransferItem[]
 
 			// We need to process the dataTransfer ASAP before the
 			// browser clears it. This is why we cache the items too.
-			const fileTree = await dataTransferToFileTree(items)
+			const fileTree = await readDroppedFiles(items)
+			if (!fileTree) {
+				return
+			}
 
-			// We might not have the target directory fetched yet
+			const isExternalDrop = fileTree.contents.length > 0 || Boolean(fileTree.unreadableEntries?.length)
 			const controller = new AbortController()
-			const contents = await this.activeStore.activeView?.getContents(path, { signal: controller.signal })
+			const contents = isExternalDrop
+				? await view?.getContents(path, { signal: controller.signal })
+				: await defaultGetContents(path, { signal: controller.signal })
 			const folder = contents?.folder
 			if (!folder) {
 				showError(this.t('files', 'Target folder does not exist any more'))
@@ -307,20 +319,19 @@ export default defineComponent({
 			logger.debug('Dropped', { event, folder, selection, fileTree })
 
 			// Check whether we're uploading files
-			if (fileTree.contents.length > 0) {
+			if (isExternalDrop) {
 				await onDropExternalFiles(fileTree, folder, contents.contents)
 				return
 			}
 
 			// Else we're moving/copying files
 			const nodes = selection.map((source) => this.filesStore.getNode(source)) as Node[]
-			await onDropInternalFiles(nodes, folder, contents.contents, isCopy)
+			const results = await onDropInternalFiles(nodes, folder, contents.contents, isCopy)
 
-			// Reset selection after we dropped the files
-			// if the dropped files are within the selection
-			if (selection.some((source) => this.selectedFiles.includes(source))) {
-				logger.debug('Dropped selection, resetting select store...')
-				this.selectionStore.reset()
+			const completed = new Set(selection.filter((_, index) => results[index] === true))
+			if (this.selectedFiles.some((source) => completed.has(source))) {
+				this.selectionStore.set(this.selectedFiles.filter((source) => !completed.has(source)))
+				this.selectionStore.setAnchor(null)
 			}
 		},
 

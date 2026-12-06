@@ -12,6 +12,9 @@ import { generateOcsUrl } from '@nextcloud/router'
 import { ref } from 'vue'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
+import SettingsClickBehavior from '../components/Settings/SettingsClickBehavior.vue'
+import SettingsOperationDisplay from '../components/Settings/SettingsOperationDisplay.vue'
+import SettingsOperationExecution from '../components/Settings/SettingsOperationExecution.vue'
 import SettingsSanitizeFilenames from '../components/Settings/SettingsSanitizeFilenames.vue'
 import { logger } from '../utils/logger.ts'
 
@@ -51,24 +54,29 @@ async function toggleWindowsFilenameSupport(enabled: boolean) {
 </script>
 
 <template>
-	<NcSettingsSection
-		:docUrl="docUrl"
-		:name="t('files', 'Files compatibility')"
-		:description="description">
-		<NcCheckboxRadioSwitch
-			:modelValue="hasWindowsSupport"
-			:disabled="isRunningSanitization"
-			:loading="loading"
-			type="switch"
-			@update:modelValue="toggleWindowsFilenameSupport">
-			{{ t('files', 'Enforce Windows compatibility') }}
-		</NcCheckboxRadioSwitch>
-		<p class="hint">
-			{{ t('files', 'This will block filenames not valid on Windows systems, like using reserved names or special characters. But this will not enforce compatibility of case sensitivity.') }}
-		</p>
+	<div>
+		<NcSettingsSection
+			:doc-url="docUrl"
+			:name="t('files', 'Files compatibility')"
+			:description="description">
+			<NcCheckboxRadioSwitch
+				:model-value="hasWindowsSupport"
+				:disabled="isRunningSanitization"
+				:loading="loading"
+				type="switch"
+				@update:model-value="toggleWindowsFilenameSupport">
+				{{ t('files', 'Enforce Windows compatibility') }}
+			</NcCheckboxRadioSwitch>
+			<p class="hint">
+				{{ t('files', 'This will block filenames not valid on Windows systems, like using reserved names or special characters. But this will not enforce compatibility of case sensitivity.') }}
+			</p>
 
-		<SettingsSanitizeFilenames v-if="hasWindowsSupport" />
-	</NcSettingsSection>
+			<SettingsSanitizeFilenames v-if="hasWindowsSupport" />
+		</NcSettingsSection>
+		<SettingsClickBehavior />
+		<SettingsOperationDisplay />
+		<SettingsOperationExecution />
+	</div>
 </template>
 
 <style scoped>

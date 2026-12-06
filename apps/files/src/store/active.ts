@@ -44,6 +44,7 @@ export const useActiveStore = defineStore('active', () => {
 	 * The currently active folder
 	 */
 	const activeFolder = ref<IFolder>(dummyFolder)
+	const isFolderNavigating = ref(false)
 
 	// Set the active node on the router params
 	watch(activeNode, () => {
@@ -110,6 +111,7 @@ export const useActiveStore = defineStore('active', () => {
 	return {
 		activeAction,
 		activeFolder,
+		isFolderNavigating,
 		activeNode,
 		activeView,
 	}

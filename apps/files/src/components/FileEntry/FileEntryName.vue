@@ -111,7 +111,7 @@ export default defineComponent({
 
 	computed: {
 		isRenaming() {
-			return this.renamingStore.renamingNode === this.source
+			return this.renamingStore.isRenamingNode(this.source)
 		},
 
 		isRenamingSmallScreen() {
@@ -244,6 +244,9 @@ export default defineComponent({
 
 		// Rename and move the file
 		async onRename() {
+			if (!this.isRenaming) {
+				return
+			}
 			const newName = this.newName.trim?.() || ''
 			const form = this.$refs.renameForm as HTMLFormElement
 			if (!form.checkValidity()) {
@@ -259,7 +262,7 @@ export default defineComponent({
 
 			try {
 				const status = await this.renamingStore.rename()
-				if (status) {
+				if (status && document.activeElement === document.body) {
 					this.$nextTick(() => {
 						const nameContainer = this.$refs.basename as HTMLElement | undefined
 						nameContainer?.focus()
@@ -271,7 +274,9 @@ export default defineComponent({
 				logger.error(error as Error)
 				showError((error as Error).message)
 				// And ensure we reset to the renaming state
-				this.startRenaming()
+				if (this.isRenaming) {
+					this.startRenaming()
+				}
 			}
 		},
 

@@ -31,6 +31,7 @@ import { useActiveStore } from '../../store/active.ts'
 import { useKeyboardStore } from '../../store/keyboard.ts'
 import { useSelectionStore } from '../../store/selection.ts'
 import { logger } from '../../utils/logger.ts'
+import { isFileNavigationTarget } from '../../utils/selectionNavigation.ts'
 
 export default defineComponent({
 	name: 'FileEntryCheckbox',
@@ -103,6 +104,9 @@ export default defineComponent({
 		},
 
 		loadingLabel() {
+			if (this.selectionStore.isOperationBusy(this.source.source)) {
+				return t('files', 'The files are locked')
+			}
 			return this.isFile
 				? t('files', 'File is loading')
 				: t('files', 'Folder is loading')
@@ -110,29 +114,28 @@ export default defineComponent({
 	},
 
 	created() {
-		// ctrl+space toggle selection
-		useHotKey(' ', this.onToggleSelect, {
+		useHotKey((event) => event.key === ' ' && this.isToggleTarget(event), this.onToggleSelect, {
+			allowInInput: true,
 			stop: true,
 			prevent: true,
 			ctrl: true,
-		})
-
-		// ctrl+shift+space toggle range selection
-		useHotKey(' ', this.onToggleSelect, {
-			stop: true,
-			prevent: true,
-			ctrl: true,
-			shift: true,
 		})
 	},
 
 	methods: {
-		onSelectionChange(selected: boolean) {
+		onSelectionChange(selected: boolean, range = this.keyboardStore.shiftKey) {
+			if (this.isLoading) {
+				return
+			}
+			const list = this.$el.closest<HTMLElement>('[data-cy-files-list]')
+			if (list && !list.contains(document.activeElement)) {
+				list.focus({ preventScroll: true })
+			}
 			const newSelectedIndex = this.index
-			const lastSelectedIndex = this.selectionStore.lastSelectedIndex
+			const lastSelectedIndex = this.nodes.findIndex((node) => node.source === this.selectionStore.anchor)
 
 			// Get the last selected and select all files in between
-			if (this.keyboardStore?.shiftKey && lastSelectedIndex !== null) {
+			if (range && lastSelectedIndex >= 0 && newSelectedIndex >= 0) {
 				const isAlreadySelected = this.selectedFiles.includes(this.source.source)
 
 				const start = Math.min(newSelectedIndex, lastSelectedIndex)
@@ -149,7 +152,7 @@ export default defineComponent({
 					.filter((source) => !isAlreadySelected || source !== this.source.source)
 
 				logger.debug('Shift key pressed, selecting all files in between', { start, end, filesToSelect, isAlreadySelected })
-				// Keep previous lastSelectedIndex to be use for further shift selections
+				// Preserve the anchor for further Shift selections.
 				this.selectionStore.set(selection)
 				return
 			}
@@ -160,21 +163,29 @@ export default defineComponent({
 
 			logger.debug('Updating selection', { selection })
 			this.selectionStore.set(selection)
-			this.selectionStore.setLastIndex(newSelectedIndex)
+			this.selectionStore.setAnchor(this.source.source as FileSource)
 		},
 
 		resetSelection() {
 			this.selectionStore.reset()
 		},
 
-		onToggleSelect() {
-			// Don't react if the node is not active
-			if (!this.isActive) {
-				return
+		isToggleTarget(event: KeyboardEvent): boolean {
+			if (this.activeStore.isFolderNavigating || this.isLoading
+				|| event.isComposing || event.defaultPrevented || !isFileNavigationTarget(event.target)) {
+				return false
 			}
 
+			const focusedRow = event.target.closest('[data-cy-files-list-row-fileid]')
+			if (focusedRow) {
+				return focusedRow === this.$el.parentElement
+			}
+			return this.selectedFiles.length === 1 ? this.isSelected : this.isActive
+		},
+
+		onToggleSelect(event: KeyboardEvent) {
 			logger.debug('Toggling selection for file', { source: this.source })
-			this.onSelectionChange(!this.isSelected)
+			this.onSelectionChange(!this.isSelected, event.shiftKey)
 		},
 	},
 })

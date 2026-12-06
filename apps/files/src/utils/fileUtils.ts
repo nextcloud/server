@@ -48,3 +48,43 @@ export function getSummaryFor(nodes: Node[], hidden = 0): string {
 
 	return summary.join(' · ')
 }
+
+/**
+ * Find the immediate child to select when returning to an ancestor directory.
+ *
+ * @param directory The destination directory
+ * @param previousDirectory The directory being left
+ */
+export function getFolderOnReturn(directory: string, previousDirectory: string): string | null {
+	const prefix = directory === '/' ? '/' : directory + '/'
+	if (!previousDirectory.startsWith(prefix)) {
+		return null
+	}
+	return previousDirectory.slice(prefix.length).split('/', 1)[0] || null
+}
+
+const openedFileStateKey = 'nextcloudFilesOpenedSource'
+export const filesPreviewStateKey = 'nextcloudFilesPreview'
+
+/**
+ * Remember the opened item on the history entry for its Files page.
+ *
+ * @param source The WebDAV source of the opened file
+ */
+export function rememberOpenedFile(source: string): void {
+	window.history.replaceState({ ...window.history.state, [openedFileStateKey]: source }, '')
+}
+
+/**
+ * Read and clear the opened file saved on this history entry.
+ */
+export function takeOpenedFile(): string | null {
+	const state = window.history.state
+	if (typeof state?.[openedFileStateKey] !== 'string') {
+		return null
+	}
+
+	const { [openedFileStateKey]: source, ...remainingState } = state
+	window.history.replaceState(remainingState, '')
+	return source
+}

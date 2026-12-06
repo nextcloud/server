@@ -11,14 +11,17 @@ import { FileType, Folder, File as NcFile, Node, NodeStatus, Permission } from '
 import { t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
 import { isPublicShare } from '@nextcloud/sharing/public'
+import { useHotKey } from '@nextcloud/vue/composables/useHotKey'
 import { extname } from 'path'
 import { computed, defineComponent } from 'vue'
 import { action as sidebarAction } from '../actions/sidebarAction.ts'
-import { dataTransferToFileTree, onDropExternalFiles, onDropInternalFiles } from '../services/DropService.ts'
+import { onDropExternalFiles, onDropInternalFiles, readDroppedFiles } from '../services/DropService.ts'
 import { getDragAndDropPreview } from '../utils/dragUtils.ts'
+import { filesPreviewStateKey, rememberOpenedFile } from '../utils/fileUtils.ts'
 import { hashCode } from '../utils/hashUtils.ts'
 import { logger } from '../utils/logger.ts'
 import { isDownloadable } from '../utils/permissions.ts'
+import { isFileNavigationTarget } from '../utils/selectionNavigation.ts'
 
 export default defineComponent({
 	props: {
@@ -64,7 +67,16 @@ export default defineComponent({
 		},
 
 		isLoading() {
-			return this.source.status === NodeStatus.LOADING
+			return this.source.status === NodeStatus.LOADING || this.isServerBusy
+		},
+
+		isServerBusy() {
+			return this.selectionStore.isOperationBusy(this.source.source)
+		},
+
+		canNavigateBusyFolder() {
+			// A child reservation blocks mutations of the folder while it is still readable.
+			return this.isServerBusy && this.source.type === FileType.Folder && this.defaultFileAction?.id === 'open-folder'
 		},
 
 		/**
@@ -104,9 +116,12 @@ export default defineComponent({
 		isSelected() {
 			return this.selectedFiles.includes(this.source.source)
 		},
+		isOnlySelected() {
+			return this.isSelected && this.selectedFiles.length === 1
+		},
 
 		isRenaming() {
-			return this.renamingStore.renamingNode === this.source
+			return this.renamingStore.isRenamingNode(this.source)
 		},
 		isRenamingSmallScreen() {
 			return this.isRenaming && this.isNarrow
@@ -126,7 +141,7 @@ export default defineComponent({
 		},
 
 		canDrag(): boolean {
-			if (this.isRenaming) {
+			if (this.isRenaming || this.isServerBusy) {
 				return false
 			}
 
@@ -148,7 +163,7 @@ export default defineComponent({
 		},
 
 		canDrop(): boolean {
-			if (this.source.type !== FileType.Folder) {
+			if (this.source.type !== FileType.Folder || this.isServerBusy) {
 				return false
 			}
 
@@ -284,11 +299,32 @@ export default defineComponent({
 		},
 	},
 
+	created() {
+		useHotKey(
+			(event) => event.key === 'Enter' && this.isOpenKeyTarget(event),
+			() => this.openDefaultAction(),
+			{ allowInInput: true, shift: false, stop: true, prevent: true },
+		)
+	},
+
 	beforeUnmount() {
 		this.resetState()
 	},
 
 	methods: {
+		isOpenKeyTarget(event: KeyboardEvent): boolean {
+			if (this.activeStore.isFolderNavigating || (this.isLoading && !this.canNavigateBusyFolder) || this.isFailedSource || this.isRenaming
+				|| event.isComposing || event.defaultPrevented || !isFileNavigationTarget(event.target)) {
+				return false
+			}
+			if (this.selectedFiles.length > 0) {
+				return this.isOnlySelected
+			}
+
+			const row = event.target.closest('[data-cy-files-list-row-fileid]')
+			return row ? row === this.$el : this.isActive
+		},
+
 		resetState() {
 			// Reset the preview state
 			this.$refs?.preview?.reset?.()
@@ -369,7 +405,61 @@ export default defineComponent({
 			root.style.setProperty('--mouse-pos-y', Math.max(0, event.clientY - contentRect.top) + 'px')
 		},
 
+		isDesktopEntryClick(event: MouseEvent) {
+			if (!this.userConfigStore.userConfig.select_on_click || isPublicShare() || event.button !== 0 || event.detail === 0) {
+				return false
+			}
+
+			const pointerType = (event as PointerEvent).pointerType
+			const sourceCapabilities = (event as MouseEvent & { sourceCapabilities?: { firesTouchEvents: boolean } }).sourceCapabilities
+			return !sourceCapabilities?.firesTouchEvents && (pointerType ? pointerType !== 'touch' : window.matchMedia('(any-pointer: fine)').matches)
+		},
+
+		onEntryClick(event: MouseEvent) {
+			if (!this.isDesktopEntryClick(event)) {
+				this.execDefaultAction(event)
+				return
+			}
+
+			event.preventDefault()
+			event.stopPropagation()
+			if (event.detail !== 1 || this.isRenaming || this.isFailedSource || this.isLoading) {
+				return
+			}
+
+			this.selectionStore.selectEntry(this.nodes, this.source.source as FileSource, {
+				range: event.shiftKey,
+				additive: event.ctrlKey || event.metaKey,
+			})
+		},
+
+		onEntrySurfaceClick(event: MouseEvent) {
+			if (this.isDesktopEntryClick(event)) {
+				this.onEntryClick(event)
+			}
+		},
+
+		onEntryMetadataClick(event: MouseEvent) {
+			if (this.isDesktopEntryClick(event)) {
+				this.onEntryClick(event)
+			} else {
+				this.openDetailsIfAvailable(event)
+			}
+		},
+
+		onEntryDoubleClick(event: MouseEvent) {
+			if (this.isDesktopEntryClick(event) && !event.shiftKey && !event.ctrlKey && !event.metaKey
+				&& (!this.isLoading || this.canNavigateBusyFolder)) {
+				this.execDefaultAction(event)
+			}
+		},
+
 		execDefaultAction(event: MouseEvent) {
+			if (this.isServerBusy && !this.canNavigateBusyFolder) {
+				event.preventDefault()
+				return
+			}
+
 			// Ignore click if we are renaming
 			if (this.isRenaming) {
 				return
@@ -408,8 +498,36 @@ export default defineComponent({
 			// every special case handled so just execute the default action
 			event.preventDefault()
 			event.stopPropagation()
-			// Execute the first default action if any
-			this.defaultFileAction.exec({
+			this.openDefaultAction()
+		},
+
+		openDefaultAction() {
+			const action = this.defaultFileAction
+			if (!action || this.isRenaming || this.isFailedSource || (this.isLoading && !this.canNavigateBusyFolder)) {
+				return
+			}
+			if (!isPublicShare() && this.source.type === FileType.File && action.id !== 'download') {
+				this.selectionStore.set([this.source.source])
+				this.selectionStore.setAnchor(this.source.source)
+				rememberOpenedFile(this.source.source)
+			}
+
+			const router = window.OCP?.Files?.Router
+			if (action.id === 'view' && router && this.fileid && !isPublicShare()) {
+				const fileid = String(this.fileid)
+				const query = { ...router.query }
+				delete query.opendetails
+				router.goToRoute(null, { ...router.params, fileid }, { ...query, openfile: 'true' })
+					.then(() => {
+						if (router.params.fileid === fileid && router.query.openfile === 'true') {
+							window.history.replaceState({ ...window.history.state, [filesPreviewStateKey]: true }, '')
+						}
+					})
+					.catch((error) => logger.error('Could not open the file preview', { error }))
+				return
+			}
+
+			action.exec({
 				nodes: [this.source],
 				folder: this.activeFolder!,
 				contents: this.nodes,
@@ -516,13 +634,19 @@ export default defineComponent({
 			const items = Array.from(event.dataTransfer?.items || [])
 
 			if (selection.length === 0 && items.some((item) => item.kind === 'file')) {
+				const target = this.source
+				const view = this.activeView
 				// Snapshot DataTransfer items immediately so Blink clears data.items
 				// after the first async yield. Then convert FileSystemEntry to File
 				// inside dataTransferToFileTree (duck-typed via entry.isFile) rather
 				// than deferring to @nextcloud/upload's batchUpload, whose
 				// instanceof-based conversion silently no-ops on some Chromium builds.
 				// See https://github.com/nextcloud/server/issues/60139
-				const fileTree = await dataTransferToFileTree(items)
+				const fileTree = await readDroppedFiles(items)
+				if (!fileTree) {
+					this.dragover = false
+					return
+				}
 
 				// canDrop already gates this branch on FileType.Folder, but the
 				// type system can't see that — narrow defensively so a future
@@ -530,29 +654,23 @@ export default defineComponent({
 				// Use the `type` field rather than `instanceof Folder`: apps
 				// bundle their own copy of @nextcloud/files, so a Folder from
 				// an app would not be `instanceof` the server's Folder class.
-				if (this.source.type !== FileType.Folder) {
-					logger.error('onDrop: external drop target is not a Folder', { source: this.source })
+				if (target.type !== FileType.Folder) {
+					logger.error('onDrop: external drop target is not a Folder', { source: target })
 					this.dragover = false
 					return
 				}
 
 				// Fetch destination contents for conflict resolution
-				const cachedContents = this.filesStore.getNodesByPath(this.activeView.id, this.source.path)
+				const cachedContents = this.filesStore.getNodesByPath(view.id, target.path)
 				const contents = cachedContents.length === 0
-					? (await this.activeView!.getContents(this.source.path)).contents
+					? (await view.getContents(target.path)).contents
 					: cachedContents
 
-				logger.debug('Start uploading dropped files', { target: this.source.path, fileTree })
-				await onDropExternalFiles(fileTree, this.source as Folder, contents)
+				logger.debug('Start uploading dropped files', { target: target.path, fileTree })
+				await onDropExternalFiles(fileTree, target as Folder, contents)
 				this.dragover = false
 				return
 			}
-
-			// We might not have the target directory fetched yet
-			const cachedContents = this.filesStore.getNodesByPath(this.activeView.id, this.source.path)
-			const contents = cachedContents.length === 0
-				? (await this.activeView!.getContents(this.source.path)).contents
-				: cachedContents
 
 			const isCopy = event.ctrlKey
 			this.dragover = false
@@ -560,13 +678,12 @@ export default defineComponent({
 			logger.debug('Dropped', { event, folder: this.source, selection })
 
 			const nodes = selection.map((source) => this.filesStore.getNode(source)) as Node[]
-			await onDropInternalFiles(nodes, this.source, contents, isCopy)
+			const results = await onDropInternalFiles(nodes, this.source, undefined, isCopy)
 
-			// Reset selection after we dropped the files
-			// if the dropped files are within the selection
-			if (selection.some((source) => this.selectedFiles.includes(source))) {
-				logger.debug('Dropped selection, resetting select store...')
-				this.selectionStore.reset()
+			const completed = new Set(selection.filter((_, index) => results[index] === true))
+			if (this.selectedFiles.some((source) => completed.has(source))) {
+				this.selectionStore.set(this.selectedFiles.filter((source) => !completed.has(source)))
+				this.selectionStore.setAnchor(null)
 			}
 		},
 

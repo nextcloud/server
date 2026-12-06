@@ -4,16 +4,21 @@
 -->
 <template>
 	<NcAppContent :pageHeading="pageHeading" data-cy-files-content>
-		<div class="files-list__header" :class="{ 'files-list__header--public': isPublic }">
+		<div class="files-list__header" :class="{ 'files-list__header--public': isPublic, 'files-list__header--operations': showUploadOperations }">
 			<!-- Uploader -->
 			<Teleport :disabled="!isNarrow" to="body">
 				<NcUploadPicker
 					v-if="canUpload && !isQuotaExceeded && currentFolder"
+					ref="uploadPicker"
+					:disabled="isFolderNavigating"
 					:actions="newFileMenuActions"
 					directory
 					:iconOnly="isNarrow"
 					class="files-list__header-upload-button"
-					:class="{ 'files-list__header-upload-button--narrow': isNarrow }"
+					:class="{
+						'files-list__header-upload-button--narrow': isNarrow,
+						'files-list__header-upload-button--operations': showUploadOperations,
+					}"
 					:content="getContent"
 					:destination="currentFolder"
 					multiple
@@ -24,7 +29,10 @@
 			</Teleport>
 
 			<!-- Current folder breadcrumbs -->
-			<BreadCrumbs :path="directory" @reload="fetchContent" />
+			<BreadCrumbs
+				:path="displayedDirectory"
+				:hide-upload-progress="showUploadOperations"
+				@reload="fetchContent" />
 
 			<!-- Loading indicator -->
 			<NcLoadingIcon
@@ -41,7 +49,7 @@
 				<NcActionButton
 					v-for="action in enabledFileListActions"
 					:key="action.id"
-					:disabled="!!loadingAction"
+					:disabled="!!loadingAction || isFolderNavigating"
 					:data-cy-files-list-action="action.id"
 					closeAfterClick
 					@click="execFileListAction(action)">
@@ -58,6 +66,8 @@
 			<!-- Filters thats can be applied to the file list -->
 			<FileListFilters />
 
+			<FileUploadOperations v-if="showUploadOperations" />
+
 			<!-- Grid view toggle -->
 			<NcButton
 				v-if="enableGridView"
@@ -72,6 +82,17 @@
 				</template>
 			</NcButton>
 		</div>
+
+		<Teleport v-if="newMenuPosition && canUpload && !isQuotaExceeded" to="body">
+			<FilesNewContextMenu
+				:key="newMenuPosition.id"
+				:destination="currentFolder"
+				:content="getContent"
+				:x="newMenuPosition.x"
+				:y="newMenuPosition.y"
+				@upload="openFilePicker"
+				@close="newMenuPosition = null" />
+		</Teleport>
 
 		<!-- Drag and drop notice -->
 		<DragAndDropNotice v-if="!loading && canUpload && currentFolder" :currentFolder />
@@ -94,8 +115,12 @@
 			:navigating="navigating"
 			:currentFolder
 			:currentView
+			:inert="isFolderNavigating && loading"
+			:aria-busy="isFolderNavigating && loading"
 			:nodes="dirContentsSorted"
-			:summary="summary">
+			:summary="summary"
+			@background-context-menu="openNewMenu"
+			@clear-selection="clearSelection">
 			<template #empty>
 				<!-- Initial loading -->
 				<NcLoadingIcon
@@ -137,6 +162,7 @@
 							:actions="newFileMenuActions"
 							directory
 							class="files-list__header-upload-button"
+							:class="{ 'files-list__header-upload-button--operations': showUploadOperations }"
 							:content="getContent"
 							:destination="currentFolder"
 							multiple
@@ -155,7 +181,7 @@
 </template>
 
 <script lang="ts">
-import type { ContentsWithRoot, IFileListAction, INode, Node } from '@nextcloud/files'
+import type { ContentsWithRoot, IFileListAction, IFolder, INode, Node } from '@nextcloud/files'
 import type { IUpload } from '@nextcloud/files/upload'
 import type { ComponentPublicInstance } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
@@ -163,7 +189,7 @@ import type { UserConfig } from '../types.ts'
 
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
-import { Permission, sortNodes } from '@nextcloud/files'
+import { FileType, Permission, sortNodes } from '@nextcloud/files'
 import { UploadStatus } from '@nextcloud/files/upload'
 import { loadState } from '@nextcloud/initial-state'
 import { translate as t } from '@nextcloud/l10n'
@@ -192,12 +218,19 @@ import { useFilesSorting } from '../composables/filesSorting.ts'
 import { useEnabledFileListActions } from '../composables/useFileListActions.ts'
 import { useFileListWidth } from '../composables/useFileListWidth.ts'
 import { useNewFileMenuActions } from '../composables/useNewFileMenuActions.ts'
+import { Directory } from '../services/DropServiceUtils.ts'
+import { onDropExternalFiles } from '../services/DropService.ts'
+import FilesNewContextMenu from '../components/FilesNewContextMenu.vue'
+import FileUploadOperations from '../components/FileUploadOperations.vue'
+import { useFileClipboard } from '../composables/useFileClipboard.ts'
+import { useFileOperationBusy } from '../composables/useFileOperationBusy.ts'
 import { useRouteParameters } from '../composables/useRouteParameters.ts'
 import { fetchNode } from '../services/WebdavClient.ts'
 import { useActiveStore } from '../store/active.ts'
 import { useFilesStore } from '../store/files.ts'
 import { useFiltersStore } from '../store/filters.ts'
 import { usePathsStore } from '../store/paths.ts'
+import { useSearchStore } from '../store/search.ts'
 import { useSelectionStore } from '../store/selection.ts'
 import { useSidebarStore } from '../store/sidebar.ts'
 import { useUploaderStore } from '../store/uploader.ts'
@@ -205,8 +238,13 @@ import { useUserConfigStore } from '../store/userconfig.ts'
 import { useViewConfigStore } from '../store/viewConfig.ts'
 import { humanizeWebDAVError } from '../utils/davUtils.ts'
 import { defaultView } from '../utils/filesViews.ts'
-import { getSummaryFor } from '../utils/fileUtils.ts'
+import { getFolderOnReturn, getSummaryFor, takeOpenedFile } from '../utils/fileUtils.ts'
 import { logger } from '../utils/logger.ts'
+
+interface FolderLocation {
+	view?: string
+	directory: string
+}
 
 export default defineComponent({
 	name: 'FilesList',
@@ -216,6 +254,8 @@ export default defineComponent({
 		DragAndDropNotice,
 		FileListFilters,
 		FilesListVirtual,
+		FilesNewContextMenu,
+		FileUploadOperations,
 		ListViewIcon,
 		NcAppContent,
 		NcActions,
@@ -238,6 +278,7 @@ export default defineComponent({
 	},
 
 	setup() {
+		useFileClipboard()
 		const sidebar = useSidebarStore()
 		const activeStore = useActiveStore()
 		const filesStore = useFilesStore()
@@ -261,6 +302,11 @@ export default defineComponent({
 				.filter(Boolean) as INode[]
 		})
 
+		const fileOperationActivity = useFileOperationBusy(
+			() => `${currentView.value?.id ?? ''}:${currentFolder.value?.source ?? ''}`,
+			() => dirContents.value,
+		)
+
 		const enabledFileListActions = useEnabledFileListActions(
 			currentFolder,
 			dirContents,
@@ -283,6 +329,7 @@ export default defineComponent({
 			dirContents,
 			directory,
 			enabledFileListActions,
+			fileOperationActivity,
 			fileId,
 			isNarrow,
 			newFileMenuActions,
@@ -292,6 +339,7 @@ export default defineComponent({
 			filesStore,
 			filtersStore,
 			pathsStore,
+			searchStore: useSearchStore(),
 			selectionStore,
 			uploaderStore,
 			userConfigStore,
@@ -303,6 +351,7 @@ export default defineComponent({
 			enableGridView,
 			ShareType,
 			t,
+			folderCache: new Map<string, IFolder>(),
 		}
 	},
 
@@ -316,20 +365,39 @@ export default defineComponent({
 			error: null as string | null,
 			controller: new AbortController(),
 			promise: null as Promise<ContentsWithRoot> | null,
+			displayedLocation: null as FolderLocation | null,
+			newMenuPosition: null as { x: number, y: number, id: number } | null,
+			returnFolder: null as string | null,
+			returnFile: takeOpenedFile(),
 
 			dirContentsFiltered: [] as INode[],
 		}
 	},
 
 	computed: {
+		viewLocation() {
+			return { view: this.currentView?.id, directory: this.directory }
+		},
+
+		isFolderNavigating() {
+			return this.activeStore.isFolderNavigating
+		},
+
+		displayedDirectory() {
+			return this.displayedLocation?.view === this.currentView?.id && !this.error
+				? this.displayedLocation?.directory ?? this.directory
+				: this.directory
+		},
+
 		/**
 		 * Get a callback function for the uploader to fetch directory contents for conflict resolution
 		 */
 		getContent() {
 			const view = this.currentView!
+			const basePath = this.currentFolder?.path ?? ''
 			return async (path?: string) => {
 				// as the path is allowed to be undefined we need to normalize the path ('//' to '/')
-				const normalizedPath = normalize(`${this.currentFolder?.path ?? ''}/${path ?? ''}`)
+				const normalizedPath = normalize(`${basePath}/${path ?? ''}`)
 				// Try cache first
 				const nodes = this.filesStore.getNodesByPath(view.id, normalizedPath)
 				if (nodes.length > 0) {
@@ -346,10 +414,14 @@ export default defineComponent({
 			return this.userConfigStore.userConfig
 		},
 
+		showUploadOperations(): boolean {
+			return !this.isPublic && this.userConfig.operations_beta
+		},
+
 		pageHeading(): string {
 			const title = this.currentView?.name ?? t('files', 'Files')
 
-			if (this.currentFolder === undefined || this.directory === '/') {
+			if (this.currentFolder === undefined || this.displayedDirectory === '/' || this.error) {
 				return title
 			}
 			return `${this.currentFolder.displayname} - ${title}`
@@ -359,7 +431,8 @@ export default defineComponent({
 		 * The current directory contents.
 		 */
 		dirContentsSorted(): INode[] {
-			if (!this.currentView) {
+			if (!this.currentView
+				|| (this.isFolderNavigating && this.displayedLocation?.view !== this.currentView.id)) {
 				return []
 			}
 
@@ -457,6 +530,10 @@ export default defineComponent({
 	},
 
 	watch: {
+		fileOperationActivity() {
+			this.debouncedFetchContent()
+		},
+
 		/**
 		 * Handle rendering the custom empty view
 		 *
@@ -472,29 +549,14 @@ export default defineComponent({
 			}
 		},
 
-		currentView(newView, oldView) {
-			if (newView?.id === oldView?.id) {
+		viewLocation(to, from) {
+			if (to.view === from.view && to.directory === from.directory) {
 				return
 			}
 
-			logger.debug('View changed', { newView, oldView })
-			this.navigating = true
-			this.selectionStore.reset()
-			this.fetchContent()
-		},
-
-		directory(newDir, oldDir) {
-			logger.debug('Directory changed', { newDir, oldDir })
-			// TODO: preserve selection on browsing?
-			this.selectionStore.reset()
+			this.newMenuPosition = null
 			this.sidebar.close()
 			this.fetchContent()
-
-			// Scroll to top, force virtual scroller to re-render
-			const filesListVirtual = this.$refs?.filesListVirtual as ComponentPublicInstance<typeof FilesListVirtual> | undefined
-			if (filesListVirtual?.$el) {
-				filesListVirtual.$el.scrollTop = 0
-			}
 		},
 
 		dirContents(contents) {
@@ -506,6 +568,7 @@ export default defineComponent({
 	},
 
 	async mounted() {
+		window.addEventListener('files:operation-refresh', this.onOperationRefresh)
 		subscribe('files:node:updated', this.onUpdatedNode)
 
 		// reload on settings change
@@ -529,7 +592,11 @@ export default defineComponent({
 		}
 	},
 
-	unmounted() {
+	beforeUnmount() {
+		window.removeEventListener('files:operation-refresh', this.onOperationRefresh)
+		this.controller.abort()
+		this.promise = null
+		this.activeStore.isFolderNavigating = false
 		unsubscribe('files:node:updated', this.onUpdatedNode)
 		unsubscribe('files:config:updated', this.fetchContent)
 		unsubscribe('files:filters:changed', this.filterDirContent)
@@ -537,6 +604,105 @@ export default defineComponent({
 	},
 
 	methods: {
+		onOperationRefresh(event: Event) {
+			const view = (event as CustomEvent<string | undefined>).detail
+			if (!view || this.currentView?.id === view) {
+				void this.fetchContent()
+			}
+		},
+		displayFolder(folder: IFolder, location: FolderLocation) {
+			const previous = this.displayedLocation
+			if (previous?.view !== location.view || previous?.directory !== location.directory) {
+				if (previous) {
+					this.clearSelection()
+					if (previous.view === location.view) {
+						this.returnFolder = getFolderOnReturn(location.directory, previous.directory)
+					}
+				}
+				this.activeStore.activeNode = undefined
+				this.displayedLocation = location
+				const list = this.$refs.filesListVirtual as ComponentPublicInstance<typeof FilesListVirtual> | undefined
+				if (list?.$el) {
+					list.$el.scrollTop = 0
+				}
+			}
+			this.activeStore.activeFolder = folder
+			this.activeStore.isFolderNavigating = false
+		},
+
+		openNewMenu(event: MouseEvent) {
+			if (this.isPublic || this.loading || !this.canUpload || this.isQuotaExceeded || !this.$refs.uploadPicker) {
+				return
+			}
+
+			event.preventDefault()
+			this.newMenuPosition = { x: event.clientX, y: event.clientY, id: event.timeStamp }
+		},
+
+		openFilePicker(folders: boolean) {
+			const target = this.currentFolder
+			if (!target) {
+				return
+			}
+			const getContent = this.getContent
+			const input = document.createElement('input')
+			input.type = 'file'
+			input.multiple = true
+			input.webkitdirectory = folders
+			input.onchange = async () => {
+				const root = new Directory('')
+				for (const file of Array.from(input.files ?? [])) {
+					let folder = root
+					for (const segment of file.webkitRelativePath.split('/').slice(0, -1)) {
+						let child = folder.contents.find((node) => node instanceof Directory && node.name === segment) as Directory | undefined
+						if (!child) {
+							child = new Directory(segment)
+							folder.contents.push(child)
+						}
+						folder = child
+					}
+					folder.contents.push(file)
+				}
+				try {
+					const contents = await getContent()
+					await onDropExternalFiles(root, target, contents)
+				} catch (error) {
+					logger.error('Could not upload the selected files', { error })
+					showError(t('files', 'Some files could not be uploaded'))
+				}
+			}
+			input.click()
+		},
+
+		clearSelection() {
+			this.returnFolder = null
+			this.returnFile = null
+			this.selectionStore.reset()
+		},
+
+		restoreSelection() {
+			const { returnFolder, returnFile } = this
+			this.returnFolder = null
+			this.returnFile = null
+			if ((!returnFolder && !returnFile) || this.selectionStore.selected.length > 0) {
+				return
+			}
+
+			const item = this.dirContentsSorted.find((node) => returnFolder
+				? node.type === FileType.Folder && node.basename === returnFolder
+				: node.source === returnFile)
+			if (!item || !this.selectionStore.isSelectable(item.source)) {
+				return
+			}
+
+			this.selectionStore.set([item.source])
+			this.selectionStore.setAnchor(item.source)
+			this.activeStore.activeNode = item
+			const fileList = this.$refs.filesListVirtual as ComponentPublicInstance<typeof FilesListVirtual> | undefined
+			fileList?.scrollToFile(item.fileid ?? null, false)
+			fileList?.focusFileList()
+		},
+
 		onUpdateSearch({ query, scope }) {
 			if (query && scope !== 'filter') {
 				this.debouncedFetchContent()
@@ -571,11 +737,28 @@ export default defineComponent({
 				logger.debug('Cancelled previous ongoing fetch')
 			}
 
+			const location = { view: currentView.id, directory: dir }
+			const changingFolder = this.displayedLocation?.view !== location.view || this.displayedLocation?.directory !== dir
+			const cacheable = currentView.id === 'files' && this.searchStore.query.length === 0
+			const cached = changingFolder && cacheable ? this.folderCache.get(dir) : undefined
+			this.activeStore.isFolderNavigating = changingFolder && !cached
+
 			// Fetch the current dir contents
 			this.controller = new AbortController()
-			this.promise = currentView.getContents(dir, { signal: this.controller.signal })
+			const request = currentView.getContents(dir, { signal: this.controller.signal })
+			this.promise = request
 			try {
-				const { folder, contents } = await this.promise
+				if (cached) {
+					this.displayFolder(cached, location)
+					await this.$nextTick()
+					if (this.promise === request) {
+						this.restoreSelection()
+					}
+				}
+				const { folder, contents } = await request
+				if (this.promise !== request || this.directory !== dir || this.currentView?.id !== currentView.id) {
+					return
+				}
 				logger.debug('Fetched contents', { dir, folder, contents })
 
 				// Update store
@@ -605,13 +788,40 @@ export default defineComponent({
 					this.pathsStore.addPath({ service: currentView.id, source: node.source, path: join(dir, node.basename) })
 				})
 
-				this.activeStore.activeFolder = folder
+				if (cacheable) {
+					this.folderCache.delete(dir)
+					this.folderCache.set(dir, folder)
+					if (this.folderCache.size > 16) {
+						this.folderCache.delete(this.folderCache.keys().next().value!)
+					}
+				}
+				this.displayFolder(folder, location)
+				if (this.returnFolder || this.returnFile) {
+					await this.$nextTick()
+					if (this.promise === request && this.directory === dir && this.currentView?.id === currentView.id) {
+						this.restoreSelection()
+					}
+				}
 			} catch (error) {
+				if (this.promise !== request) {
+					return
+				}
 				logger.error('Error while fetching content', { error })
+				if (changingFolder) {
+					if (cacheable) {
+						this.folderCache.delete(dir)
+					}
+					this.clearSelection()
+					this.displayedLocation = null
+					this.activeStore.isFolderNavigating = true
+				}
 				this.error = humanizeWebDAVError(error)
 			} finally {
-				this.loading = false
-				this.navigating = false
+				if (this.promise === request) {
+					this.promise = null
+					this.loading = false
+					this.navigating = false
+				}
 			}
 		},
 
@@ -674,6 +884,8 @@ export default defineComponent({
 
 		toggleGridView() {
 			this.userConfigStore.update('grid_view', !this.userConfig.grid_view)
+			const fileList = this.$refs.filesListVirtual as ComponentPublicInstance<typeof FilesListVirtual> | undefined
+			fileList?.focusFileList()
 		},
 
 		filterDirContent() {
@@ -759,6 +971,10 @@ export default defineComponent({
 			margin-inline: var(--app-navigation-padding, 4px);
 		}
 
+		&--operations {
+			position: relative;
+		}
+
 		>* {
 			// Do not grow or shrink (horizontally)
 			// Only the breadcrumbs shrinks
@@ -775,6 +991,10 @@ export default defineComponent({
 		position: fixed;
 		inset-block-end: calc(1.5 * var(--default-grid-baseline));
 		inset-inline-end: calc(1.5 * var(--default-grid-baseline));
+	}
+
+	&__header-upload-button--operations :deep(.upload-picker__progress) {
+		display: none;
 	}
 
 	&__before {

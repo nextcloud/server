@@ -83,8 +83,29 @@ export class Directory extends File {
 	}
 }
 
+export interface UnreadableUploadEntry {
+	path: string
+	kind: 'file' | 'directory'
+	error: string
+}
+
 export type RootDirectory = Directory & {
 	name: 'root'
+	unreadableEntries?: UnreadableUploadEntry[]
+}
+
+/**
+ * @param entries Browser read errors relative to the original upload target
+ * @param source Old directory path
+ * @param target New directory path, or null when the directory was skipped
+ */
+export function moveUnreadableEntries(entries: UnreadableUploadEntry[], source: string, target: string | null) {
+	return entries.flatMap((entry) => {
+		if (entry.path !== source && !entry.path.startsWith(source + '/')) {
+			return [entry]
+		}
+		return target === null ? [] : [{ ...entry, path: target + entry.path.slice(source.length) }]
+	})
 }
 
 /**
@@ -93,9 +114,10 @@ export type RootDirectory = Directory & {
  *
  * @param directory Directory to validate
  * @param path Path of the directory relative to the upload destination
+ * @param onRename Receives the previous and new paths of renamed directories
  * @return false if the user aborted the rename
  */
-export async function renameInvalidDroppedEntries(directory: Directory, path = ''): Promise<boolean> {
+export async function renameInvalidDroppedEntries(directory: Directory, path = '', onRename?: (source: string, target: string) => void): Promise<boolean> {
 	for (const [index, entry] of directory.contents.entries()) {
 		const isFolder = entry instanceof Directory
 		let node = entry
@@ -119,10 +141,13 @@ export async function renameInvalidDroppedEntries(directory: Directory, path = '
 			node = isFolder
 				? new Directory(uniqueName, (node as Directory).contents)
 				: new File([node], uniqueName, { type: node.type, lastModified: node.lastModified })
+			if (isFolder) {
+				onRename?.(join(path, entry.name), join(path, uniqueName))
+			}
 			directory.contents.splice(index, 1, node)
 		}
 
-		if (node instanceof Directory && !await renameInvalidDroppedEntries(node, join(path, node.name))) {
+		if (node instanceof Directory && !await renameInvalidDroppedEntries(node, join(path, node.name), onRename)) {
 			return false
 		}
 	}
@@ -134,11 +159,19 @@ export async function renameInvalidDroppedEntries(directory: Directory, path = '
  * Traverse a file tree using the Filesystem API
  *
  * @param entry the entry to traverse
+ * @param onUnreadable receives failures while reading descendants of the entry
+ * @param parent relative path of the parent directory
+ * @param signal Stops reading entries when the upload is cancelled
  */
-export async function traverseTree(entry: FileSystemEntry): Promise<Directory | File> {
+export async function traverseTree(
+	entry: FileSystemEntry,
+	onUnreadable?: (failure: UnreadableUploadEntry) => void,
+	parent = '',
+	signal?: AbortSignal,
+): Promise<Directory | File> {
 	// Handle file
 	if (entry.isFile) {
-		return new Promise<File>((resolve, reject) => {
+		return readBrowserEntry<File>(signal, (resolve, reject) => {
 			(entry as FileSystemFileEntry).file(resolve, reject)
 		})
 	}
@@ -146,36 +179,68 @@ export async function traverseTree(entry: FileSystemEntry): Promise<Directory | 
 	// Handle directory
 	logger.debug('Handling recursive file tree', { entry: entry.name })
 	const directory = entry as FileSystemDirectoryEntry
-	const entries = await readDirectory(directory)
-	const contents = (await Promise.all(entries.map(traverseTree))).flat()
-	return new Directory(directory.name, contents)
+	const path = join(parent, directory.name)
+	const entries = await readDirectory(directory, signal, onUnreadable && ((error) => {
+		onUnreadable({ path, kind: 'directory', error: String(error) })
+	}))
+	const contents = await Promise.all(entries.map((child) => traverseTree(child, onUnreadable, path, signal).catch((error) => {
+		if (signal?.aborted || !onUnreadable) {
+			throw error
+		}
+		onUnreadable({
+			path: join(path, child.name),
+			kind: child.isFile ? 'file' : 'directory',
+			error: String(error),
+		})
+		return null
+	})))
+	return new Directory(directory.name, contents.filter((item) => item !== null))
 }
 
 /**
  * Read a directory using Filesystem API
  *
  * @param directory the directory to read
+ * @param signal Cancels the read
+ * @param onUnreadable receives errors after retaining the entries already read
  */
-function readDirectory(directory: FileSystemDirectoryEntry): Promise<FileSystemEntry[]> {
+async function readDirectory(directory: FileSystemDirectoryEntry, signal?: AbortSignal, onUnreadable?: (error: unknown) => void): Promise<FileSystemEntry[]> {
 	const dirReader = directory.createReader()
-
-	return new Promise<FileSystemEntry[]>((resolve, reject) => {
-		const entries = [] as FileSystemEntry[]
-		const getEntries = () => {
-			dirReader.readEntries((results) => {
-				if (results.length) {
-					entries.push(...results)
-					getEntries()
-				} else {
-					resolve(entries)
-				}
-			}, (error) => {
-				reject(error)
-			})
+	const entries: FileSystemEntry[] = []
+	while (true) {
+		try {
+			const page = await readBrowserEntry<FileSystemEntry[]>(signal, (resolve, reject) => dirReader.readEntries(resolve, reject))
+			if (page.length === 0) {
+				return entries
+			}
+			entries.push(...page)
+		} catch (error) {
+			if (!onUnreadable || signal?.aborted) {
+				throw error
+			}
+			onUnreadable(error)
+			return entries
 		}
+	}
+}
 
-		getEntries()
-	})
+/**
+ * The browser file-system reader uses callbacks and has no native abort option.
+ *
+ * @param signal Cancels waiting for the browser
+ * @param read Starts the browser read
+ */
+async function readBrowserEntry<T>(signal: AbortSignal | undefined, read: (resolve: (value: T) => void, reject: (error: unknown) => void) => void): Promise<T> {
+	signal?.throwIfAborted()
+	const { promise, resolve, reject } = Promise.withResolvers<T>()
+	const cancel = () => reject(signal?.reason)
+	signal?.addEventListener('abort', cancel, { once: true })
+	try {
+		read(resolve, reject)
+		return await promise
+	} finally {
+		signal?.removeEventListener('abort', cancel)
+	}
 }
 
 /**
@@ -183,17 +248,39 @@ function readDirectory(directory: FileSystemDirectoryEntry): Promise<FileSystemE
  * @param destination - The destination folder. When provided, directories are created relative
  *   to its source URL instead of the default user root. This is needed for uploads into
  *   non-default locations like team folders.
+ * @param signal Cancels the directory requests
  */
-export async function createDirectoryIfNotExists(path: string, destination?: IFolder) {
+export async function createDirectoryIfNotExists(path: string, destination?: IFolder, signal?: AbortSignal) {
 	const davUrl = destination?.source ?? join(defaultRemoteURL, defaultRootPath)
 	const davRoot = destination?.root ?? defaultRootPath
 	const davClient = getClient(davUrl)
-	const dirExists = await davClient.exists(path)
-	if (!dirExists) {
-		logger.debug('Directory does not exist, creating it', { path, davUrl })
-		await davClient.createDirectory(path, { recursive: true })
-		const stat = await davClient.stat(path, { details: true, data: getDefaultPropfind() }) as ResponseDataDetailed<FileStat>
+	const statOptions = { signal, details: true, data: getDefaultPropfind() }
+	const requireDirectory = async () => {
+		const stat = await davClient.stat(path, statOptions) as ResponseDataDetailed<FileStat>
+		if (stat.data.type !== 'directory') {
+			throw new Error('The destination is a file')
+		}
+	}
+	if (await davClient.exists(path, { signal })) {
+		await requireDirectory()
+		return
+	}
+
+	logger.debug('Directory does not exist, creating it', { path, davUrl })
+	try {
+		await davClient.createDirectory(path, { signal })
+	} catch (error) {
+		if (!(error && typeof error === 'object' && 'status' in error && error.status === 405)) {
+			throw error
+		}
+		await requireDirectory()
+		return
+	}
+	try {
+		const stat = await davClient.stat(path, statOptions) as ResponseDataDetailed<FileStat>
 		emit('files:node:created', resultToNode(stat.data, davRoot, davUrl))
+	} catch (error) {
+		logger.debug('Could not refresh the newly created directory', { error, path })
 	}
 }
 

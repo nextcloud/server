@@ -1,0 +1,105 @@
+diff --git a/node_modules/@nextcloud/vue/dist/chunks/NcUploadPicker.mjs b/node_modules/@nextcloud/vue/dist/chunks/NcUploadPicker.mjs
+--- a/node_modules/@nextcloud/vue/dist/chunks/NcUploadPicker.mjs
++++ b/node_modules/@nextcloud/vue/dist/chunks/NcUploadPicker.mjs
+@@ -126,41 +126,59 @@
+       emit("upload:started", event.detail);
+     }
+     async function onPick(files) {
++      const { content, directory } = props;
+       try {
+-        await uploadManager.batchUpload("", files, { callback: handleConflicts });
++        await uploadManager.batchUpload("", files, { callback: (nodes, path) => handleConflicts(nodes, path, content, directory) });
+       } catch (error) {
+         logger.debug("Error while uploading", { error });
+       } finally {
+         reset();
+       }
+     }
+-    async function handleConflicts(nodes, currentPath) {
++    async function handleConflicts(nodes, currentPath, getContent, recursive) {
+       try {
+-        const content = await props.content(currentPath);
+-        const conflicts = content.filter((node) => nodes.includes(node.displayname) || nodes.includes(node.basename));
++        const content = await getContent(currentPath);
++        const matches = new Map(nodes.map((name) => [name, []]));
++        const conflicts = content.filter((node) => {
++          matches.get(node.basename)?.push(node);
++          if (node.displayname !== node.basename) {
++            matches.get(node.displayname)?.push(node);
++          }
++          return matches.has(node.basename) || matches.has(node.displayname);
++        });
+         const uploadMapping = Object.fromEntries(nodes.map((name) => [name, name]));
+         if (conflicts.length === 0) {
+           return uploadMapping;
+         }
+-        const existingNodes = content.filter((node) => nodes.includes(node.displayname) || nodes.includes(node.basename));
+-        const result = await openConflictPicker(basename(currentPath), conflicts, existingNodes, { recursive: props.directory });
+-        if (result) {
+-          const usedNames = content.map((node) => node.basename);
+-          for (const node of conflicts) {
+-            if (result.skipped.some((skipped) => skipped.basename === node.basename)) {
+-              delete uploadMapping[node.basename];
+-            } else if (result.renamed.some((renamed) => renamed.basename === node.basename)) {
+-              const newName = getUniqueName(basename(node.basename), usedNames);
+-              uploadMapping[node.basename] = newName;
+-              usedNames.push(newName);
+-            }
+-          }
+-          return uploadMapping;
++        const result = await openConflictPicker(basename(currentPath), conflicts, conflicts, { recursive });
++        if (!result) {
++          return false;
+         }
++        const skipped = new Set(result.skipped.map((node) => node.basename));
++        const selected = new Set(result.selected.map((node) => node.basename));
++        const usedNames = [...nodes, ...content.flatMap((node) => [node.basename, node.displayname])];
++        for (const [incoming, existing] of matches) {
++          if (existing.length === 0) {
++            continue;
++          }
++          if (existing.some((node) => skipped.has(node.basename))) {
++            delete uploadMapping[incoming];
++            continue;
++          }
++          const target = existing.find((node) => node.basename === incoming) ?? (existing.length === 1 ? existing[0] : void 0);
++          if (target && existing.every((node) => selected.has(node.basename)) && (target.basename === incoming || !matches.has(target.basename))) {
++            uploadMapping[incoming] = target.basename;
++          } else {
++            const newName = getUniqueName(incoming, usedNames);
++            uploadMapping[incoming] = newName;
++            usedNames.push(newName);
++          }
++        }
++        return uploadMapping;
+       } catch (error) {
+-        logger.error("Error during conflict resolution - skipping upload", { error });
+-      }
+-      return false;
++        logger.error("Error during conflict resolution", { error });
++        throw error;
++      }
+     }
+     function onCancel() {
+       uploadManager.reset();
+diff --git a/node_modules/@nextcloud/vue/dist/chunks/NcFilePicker.mjs b/node_modules/@nextcloud/vue/dist/chunks/NcFilePicker.mjs
+--- a/node_modules/@nextcloud/vue/dist/chunks/NcFilePicker.mjs
++++ b/node_modules/@nextcloud/vue/dist/chunks/NcFilePicker.mjs
+@@ -222,7 +222,7 @@
+                 createVNode(IconUpload, { size: 20 })
+               ]),
+               default: withCtx(() => [
+-                createTextVNode(" " + toDisplayString(canUploadFolders.value || _ctx.$slots.actions ? __props.multiple ? unref(t)("Upload files") : unref(t)("Upload file") : currentLabel.value), 1)
++                createTextVNode(" " + toDisplayString(canUploadFolders.value || __props.actions.length > 0 ? __props.multiple ? unref(t)("Upload files") : unref(t)("Upload file") : currentLabel.value), 1)
+               ]),
+               _: 1
+             })) : createCommentVNode("", true),
+@@ -238,7 +238,7 @@
+                 })
+               ]),
+               default: withCtx(() => [
+-                createTextVNode(" " + toDisplayString(!__props.directoryOnly || _ctx.$slots.actions ? unref(t)("Upload folder") : currentLabel.value), 1)
++                createTextVNode(" " + toDisplayString(!__props.directoryOnly || __props.actions.length > 0 ? unref(t)("Upload folder") : currentLabel.value), 1)
+               ]),
+               _: 1
+             })) : createCommentVNode("", true),

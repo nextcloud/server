@@ -8,8 +8,10 @@
 		:class="{
 			'files-list__row--dragover': dragover,
 			'files-list__row--loading': isLoading,
-			'files-list__row--active': isActive,
+			'files-list__row--active': isSelected,
+			'files-list__row--single-selection': isOnlySelected,
 		}"
+		:style="isCutSource(source.source) ? { opacity: 0.6 } : undefined"
 		data-cy-files-list-row
 		:data-cy-files-list-row-fileid="fileid"
 		:data-cy-files-list-row-name="source.basename"
@@ -27,14 +29,18 @@
 			:source="source" />
 
 		<!-- Link to file -->
-		<td class="files-list__row-name" data-cy-files-list-row-name>
+		<td
+			class="files-list__row-name"
+			data-cy-files-list-row-name
+			@click.self="onEntrySurfaceClick"
+			@dblclick="onEntryDoubleClick">
 			<!-- Icon or preview -->
 			<FileEntryPreview
 				ref="preview"
 				:source="source"
 				:dragover="dragover"
 				@auxclick="execDefaultAction"
-				@click="execDefaultAction" />
+				@click="onEntryClick" />
 
 			<FileEntryName
 				ref="name"
@@ -42,7 +48,7 @@
 				:extension="extension"
 				:source="source"
 				@auxclick="execDefaultAction"
-				@click="execDefaultAction" />
+				@click="onEntryClick" />
 		</td>
 
 		<!-- Actions -->
@@ -51,6 +57,7 @@
 			ref="actions"
 			v-model:opened="openedMenu"
 			:class="`files-list__row-actions-${uniqueId}`"
+			:is-server-busy="isServerBusy"
 			:source="source" />
 
 		<!-- Mime -->
@@ -59,7 +66,8 @@
 			:title="mime"
 			class="files-list__row-mime"
 			data-cy-files-list-row-mime
-			@click="openDetailsIfAvailable">
+			@click="onEntryMetadataClick"
+			@dblclick="onEntryDoubleClick">
 			<span>{{ mime }}</span>
 		</td>
 
@@ -69,7 +77,8 @@
 			:style="sizeOpacity"
 			class="files-list__row-size"
 			data-cy-files-list-row-size
-			@click="openDetailsIfAvailable">
+			@click="onEntryMetadataClick"
+			@dblclick="onEntryDoubleClick">
 			<span>{{ size }}</span>
 		</td>
 
@@ -79,7 +88,8 @@
 			:style="mtimeOpacity"
 			class="files-list__row-mtime"
 			data-cy-files-list-row-mtime
-			@click="openDetailsIfAvailable">
+			@click="onEntryMetadataClick"
+			@dblclick="onEntryDoubleClick">
 			<NcDateTime
 				v-if="mtime"
 				ignoreSeconds
@@ -107,7 +117,6 @@
 <script lang="ts">
 import { FileType, formatFileSize } from '@nextcloud/files'
 import { t } from '@nextcloud/l10n'
-import { useHotKey } from '@nextcloud/vue/composables/useHotKey'
 import { storeToRefs } from 'pinia'
 import { defineComponent } from 'vue'
 import NcDateTime from '@nextcloud/vue/components/NcDateTime'
@@ -125,7 +134,9 @@ import { useActiveStore } from '../store/active.ts'
 import { useDragAndDropStore } from '../store/dragging.ts'
 import { useFilesStore } from '../store/files.ts'
 import { useRenamingStore } from '../store/renaming.ts'
+import { isCutSource } from '../composables/useFileClipboard.ts'
 import { useSelectionStore } from '../store/selection.ts'
+import { useUserConfigStore } from '../store/userconfig.ts'
 import FileEntryMixin from './FileEntryMixin.ts'
 
 export default defineComponent({
@@ -192,6 +203,8 @@ export default defineComponent({
 			filesStore,
 			renamingStore,
 			selectionStore,
+			isCutSource,
+			userConfigStore: useUserConfigStore(),
 		}
 	},
 
@@ -278,29 +291,8 @@ export default defineComponent({
 		},
 	},
 
-	created() {
-		useHotKey('Enter', this.triggerDefaultAction)
-	},
-
 	methods: {
 		formatFileSize,
-
-		triggerDefaultAction(event?: KeyboardEvent) {
-			// Don't react to the event if the file row is not active
-			if (!this.isActive) {
-				return
-			}
-
-			event?.preventDefault()
-			event?.stopPropagation()
-
-			this.defaultFileAction?.exec({
-				nodes: [this.source],
-				folder: this.activeFolder!,
-				contents: this.nodes,
-				view: this.activeView!,
-			})
-		},
 
 		adaptColumnRenderToCustomElementRender(column) {
 			return ({ nodes, view }) => {

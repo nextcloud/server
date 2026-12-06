@@ -5,12 +5,20 @@
 
 <template>
 	<tr
-		:class="{ 'files-list__row--active': isActive, 'files-list__row--dragover': dragover, 'files-list__row--loading': isLoading }"
+		:class="{
+			'files-list__row--active': isSelected,
+			'files-list__row--single-selection': isOnlySelected,
+			'files-list__row--dragover': dragover,
+			'files-list__row--loading': isLoading,
+		}"
+		:style="isCutSource(source.source) ? { opacity: 0.6 } : undefined"
 		data-cy-files-list-row
 		:data-cy-files-list-row-fileid="fileid"
 		:data-cy-files-list-row-name="source.basename"
 		:draggable="canDrag"
 		class="files-list__row"
+		@click.self="onEntrySurfaceClick"
+		@dblclick.self="onEntryDoubleClick"
 		@contextmenu="onRightClick"
 		@dragover="onDragOver"
 		@dragleave="onDragLeave"
@@ -28,7 +36,11 @@
 			:source="source" />
 
 		<!-- Link to file -->
-		<td class="files-list__row-name" data-cy-files-list-row-name>
+		<td
+			class="files-list__row-name"
+			data-cy-files-list-row-name
+			@click.self="onEntrySurfaceClick"
+			@dblclick="onEntryDoubleClick">
 			<!-- Icon or preview -->
 			<FileEntryPreview
 				ref="preview"
@@ -36,7 +48,7 @@
 				:gridMode="true"
 				:source="source"
 				@auxclick="execDefaultAction"
-				@click="execDefaultAction" />
+				@click="onEntryClick" />
 
 			<FileEntryName
 				ref="name"
@@ -44,7 +56,7 @@
 				:extension="extension"
 				:source="source"
 				@auxclick="execDefaultAction"
-				@click="execDefaultAction" />
+				@click="onEntryClick" />
 		</td>
 
 		<!-- Mtime -->
@@ -53,7 +65,8 @@
 			:style="mtimeOpacity"
 			class="files-list__row-mtime"
 			data-cy-files-list-row-mtime
-			@click="openDetailsIfAvailable">
+			@click="onEntryMetadataClick"
+			@dblclick="onEntryDoubleClick">
 			<NcDateTime
 				v-if="mtime"
 				ignoreSeconds
@@ -65,7 +78,8 @@
 			ref="actions"
 			v-model:opened="openedMenu"
 			:class="`files-list__row-actions-${uniqueId}`"
-			:gridMode="true"
+			:grid-mode="true"
+			:is-server-busy="isServerBusy"
 			:source="source" />
 	</tr>
 </template>
@@ -86,7 +100,9 @@ import { useActiveStore } from '../store/active.ts'
 import { useDragAndDropStore } from '../store/dragging.ts'
 import { useFilesStore } from '../store/files.ts'
 import { useRenamingStore } from '../store/renaming.ts'
+import { isCutSource } from '../composables/useFileClipboard.ts'
 import { useSelectionStore } from '../store/selection.ts'
+import { useUserConfigStore } from '../store/userconfig.ts'
 import FileEntryMixin from './FileEntryMixin.ts'
 
 export default defineComponent({
@@ -132,6 +148,7 @@ export default defineComponent({
 			actionsMenuStore,
 			activeFolder,
 			activeNode,
+			activeStore,
 			activeView,
 			currentRouteFileId,
 			draggingStore,
@@ -139,6 +156,8 @@ export default defineComponent({
 			filesStore,
 			renamingStore,
 			selectionStore,
+			isCutSource,
+			userConfigStore: useUserConfigStore(),
 		}
 	},
 

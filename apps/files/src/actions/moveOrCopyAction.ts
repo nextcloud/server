@@ -5,27 +5,24 @@
 
 import type { IFilePickerButton } from '@nextcloud/dialogs'
 import type { IFileAction, IFolder, INode } from '@nextcloud/files'
-import type { FileStat, ResponseDataDetailed, WebDAVClientError } from 'webdav'
+import type { FileOperationEntry } from '../services/fileOperationBatches.ts'
+import type { TriggeredBatchActionContext } from '../utils/actionUtils.ts'
 import type { MoveCopyResult } from './moveOrCopyActionUtils.ts'
 
 import FolderMoveSvg from '@mdi/svg/svg/folder-move-outline.svg?raw'
 import CopyIconSvg from '@mdi/svg/svg/folder-multiple-outline.svg?raw'
+import axios from '@nextcloud/axios'
 import { FilePickerClosed, getFilePickerBuilder, openConflictPicker, showError, showLoading } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
 import { FileType, getUniqueName, NodeStatus, Permission } from '@nextcloud/files'
-import { defaultRootPath, getClient, getDefaultPropfind, resultToNode } from '@nextcloud/files/dav'
 import { n, t } from '@nextcloud/l10n'
 import { basename, join } from '@nextcloud/paths'
-import { getContents } from '../services/Files.ts'
-import { getConflicts } from '../utils/conflicts.ts'
+import { strongEtag } from '../utils/strongEtag.ts'
+import { runFileOperationBatch } from '../services/fileOperationBatches.ts'
+import { defaultGetContents } from '../services/Files.ts'
+import { fetchNode } from '../services/WebdavClient.ts'
 import { logger } from '../utils/logger.ts'
 import { canCopy, canMove, getQueue, MoveCopyAction } from './moveOrCopyActionUtils.ts'
-
-/**
- * Exception to hint the user about something.
- * The message is intended to be shown to the user.
- */
-export class HintException extends Error {}
 
 export const ACTION_COPY_MOVE = 'move-copy'
 
@@ -56,167 +53,190 @@ export const action: IFileAction = {
 	},
 
 	async exec(context) {
-		return this.execBatch!(context)[0]
+		return (await this.execBatch!(context))[0] ?? null
 	},
 
-	async execBatch({ nodes, folder }) {
-		const action = getActionForNodes(nodes)
-		const target = await openFilePickerForAction(action, folder.path, nodes)
-		// Handle cancellation silently
-		if (target === false) {
-			return nodes.map(() => null)
-		}
-
+	async execBatch({ nodes, folder, onServerAccepted }: TriggeredBatchActionContext) {
 		try {
-			const result = await Array.fromAsync(handleCopyMoveNodesTo(nodes, target.destination, target.action))
-			return result.map(() => true)
-		} catch (error) {
-			logger.error(`Failed to ${target.action} node`, { nodes, error })
-			if (error instanceof HintException && !!error.message) {
-				showError(error.message)
-				// Silent action as we handle the toast
+			const target = await openFilePickerForAction(getActionForNodes(nodes), folder.path, nodes)
+			if (target === false) {
 				return nodes.map(() => null)
 			}
-			// We need to keep the selection on error!
-			// So we do not return null, and for batch action
-			return nodes.map(() => false)
+
+			const result = await handleCopyMoveNodesTo(nodes, target.destination, target.action, undefined, onServerAccepted)
+			return result
+		} catch (error) {
+			logger.error('Failed to prepare file operation', { nodes, error })
+			showError(t('files', 'Move or copy operation failed'))
+			return nodes.map(() => null)
 		}
 	},
 }
 
 /**
- * Handle the copy/move of a node to a destination
- * This can be imported and used by other scripts/components on server
+ * Use the same conflict plan and file operation runner for menu and drop actions.
  *
- * @param nodes The nodes to copy/move
- * @param destination The destination to copy/move the nodes to
- * @param method The method to use for the copy/move
- * @param overwrite Whether to overwrite the destination if it exists
- * @yields {AsyncGenerator<void, void, never>} A promise that resolves when the copy/move is done
+ * @param nodes Nodes selected by the user
+ * @param destination Picked folder
+ * @param method Transfer type
+ * @param contents Contents already obtained by the drop handler
+ * @param onServerAccepted Release the selection lock once the server has accepted the task
  */
-export async function* handleCopyMoveNodesTo(nodes: INode[], destination: IFolder, method: MoveCopyAction.COPY | MoveCopyAction.MOVE, overwrite = false): AsyncGenerator<void, void, never> {
-	if (!destination) {
-		return
-	}
-
+export async function handleCopyMoveNodesTo(
+	nodes: INode[],
+	destination: IFolder,
+	method: MoveCopyAction.COPY | MoveCopyAction.MOVE,
+	contents?: INode[],
+	onServerAccepted?: () => void,
+): Promise<(true | false | null)[]> {
 	if (destination.type !== FileType.Folder) {
 		throw new Error(t('files', 'Destination is not a folder'))
 	}
 
-	// Do not allow to MOVE a node to the same folder it is already located
-	if (method === MoveCopyAction.MOVE && nodes.some((node) => node.dirname === destination.path)) {
-		throw new Error(t('files', 'This file/folder is already in that directory'))
-	}
-
-	/**
-	 * Example:
-	 * - node: /foo/bar/file.txt -> path = /foo/bar/file.txt, destination: /foo
-	 *   Allow move of /foo does not start with /foo/bar/file.txt so allow
-	 * - node: /foo , destination: /foo/bar
-	 *   Do not allow as it would copy foo within itself
-	 * - node: /foo/bar.txt, destination: /foo
-	 *   Allow copy a file to the same directory
-	 * - node: "/foo/bar", destination: "/foo/bar 1"
-	 *   Allow to move or copy but we need to check with trailing / otherwise it would report false positive
-	 */
-	if (nodes.some((node) => `${destination.path}/`.startsWith(`${node.path}/`))) {
-		throw new Error(t('files', 'You cannot move a file/folder onto itself or into a subfolder of itself'))
-	}
-
-	const nameMapping = new Map<string, string>()
-	// Check for conflicts if we do not want to overwrite
-	if (!overwrite) {
-		const otherNodes = (await getContents(destination.path)).contents
-		const conflicts = getConflicts(nodes, otherNodes) as unknown as INode[]
-		const nodesToRename: INode[] = []
-		if (conflicts.length > 0) {
-			if (method === MoveCopyAction.MOVE) {
-				// Let the user choose what to do with the conflicting files
-				const content = otherNodes.filter((n) => conflicts.some((c) => c.basename === n.basename))
-				const result = await openConflictPicker(destination.path, conflicts, content, { overwriting: true })
-				if (!result) {
-					// User cancelled
-					return
-				}
-
-				nodes = nodes.filter((n) => !result.skipped.includes(n as never))
-				nodesToRename.push(...(result.renamed as unknown as INode[]))
-			} else {
-				// for COPY we always rename conflicting files
-				nodesToRename.push(...conflicts)
-			}
-
-			const usedNames = [...otherNodes, ...nodes.filter((n) => !conflicts.includes(n))].map((n) => n.basename)
-			for (const node of nodesToRename) {
-				const newName = getUniqueName(node.basename, usedNames, { ignoreFileExtension: node.type === FileType.Folder })
-				nameMapping.set(node.source, newName)
-				usedNames.push(newName) // add the new name to avoid duplicates for following re-namimgs
-			}
+	const isMove = method === MoveCopyAction.MOVE
+	const availability = nodes.map((node): 'failed' | 'skipped' | undefined => {
+		if (isMove ? !canMove([node]) : !canCopy([node])) {
+			return 'failed'
+		}
+		if (node.source === destination.source || isWithin(destination.source, node.source)) {
+			return 'failed'
+		}
+		if (isMove && node.root === destination.root && node.dirname === destination.path) {
+			return 'skipped'
+		}
+	})
+	const standalone = nodes.filter((node, index) => availability[index] === undefined)
+	const selectedSources = new Set<string>()
+	const eligible = nodes.filter((node, index) => {
+		if (availability[index] !== undefined) {
+			return false
+		}
+		const descendant = standalone.some((parent) => parent.type === FileType.Folder && isWithin(node.source, parent.source))
+		if (descendant || selectedSources.has(node.source)) {
+			availability[index] = 'skipped'
+			return false
+		}
+		selectedSources.add(node.source)
+		return true
+	})
+	const existing = eligible.length ? contents ?? (await defaultGetContents(destination.path)).contents : []
+	const folderTargets = new Set(existing.filter((node) => node.type === FileType.Folder).map((node) => node.basename))
+	const existingEtags = new Map(existing.map((node) => [node.basename, strongEtag(node)]))
+	const occupied = new Set(existing.map((node) => node.basename))
+	const reserved = new Set<string>()
+	const conflicts: INode[] = []
+	for (const node of isMove ? eligible : []) {
+		if (occupied.has(node.basename) && !reserved.has(node.basename)) {
+			reserved.add(node.basename)
+			conflicts.push(node)
 		}
 	}
+	const conflictNames = new Set(conflicts.map((node) => node.basename))
+	const conflictResolution = conflicts.length
+		? await openConflictPicker(destination.path, conflicts, existing.filter((node) => conflictNames.has(node.basename)), { overwriting: true })
+		: undefined
+	const replacements = new Set((conflictResolution?.selected ?? []).map((node) => node instanceof File ? node.name : node.source))
+	const renamed = new Set((conflictResolution?.renamed ?? []).map((node) => node instanceof File ? node.name : node.source))
+	const conflictingSources = new Set(conflicts.map((node) => node.source))
 
-	const actionFinished = createLoadingNotification(
-		method,
-		nodes.map((node) => node.displayname),
-		join(destination.dirname, destination.displayname).replace(/^\//, ''),
-	)
-	const queue = getQueue()
+	const names = nodes.map((node) => node.basename)
+	const usedNames = new Set([...occupied, ...eligible.map((node) => node.basename)])
+	const takenNames = new Set<string>()
+	const plan = nodes.map((node, index): FileOperationEntry => {
+		const status = availability[index]
+		const entry = { source: node.encodedSource, fileId: node.fileid, sourceEtag: strongEtag(node) }
+		if (status) {
+			return { ...entry, status }
+		}
+
+		if (conflictResolution === null) {
+			return { ...entry, status: 'cancelled' }
+		}
+
+		const isConflict = conflictingSources.has(node.source)
+		if (isConflict && !replacements.has(node.source) && !renamed.has(node.source)) {
+			return { ...entry, status: 'skipped' }
+		}
+
+		const overwrite = isConflict && replacements.has(node.source)
+		if (!overwrite && (occupied.has(node.basename) || takenNames.has(node.basename))) {
+			names[index] = getUniqueName(node.basename, [...usedNames], { ignoreFileExtension: node.type === FileType.Folder })
+			usedNames.add(names[index]!)
+		}
+		takenNames.add(names[index]!)
+		const target = destination.encodedSource.replace(/\/$/, '') + '/' + encodeURIComponent(names[index]!)
+		return {
+			...entry,
+			destination: target,
+			overwrite,
+			destinationEtag: overwrite ? existingEtags.get(node.basename) : undefined,
+		}
+	})
+
+	const actionFinished = plan.some((entry) => !entry.status)
+		? createLoadingNotification(method, nodes.map((node) => node.displayname), join(destination.dirname, destination.displayname).replace(/^\//, ''))
+		: () => {}
 	try {
-		for (const node of nodes) {
-			// Set loading state
-			node.status = NodeStatus.LOADING
-			yield queue.add(async () => {
-				try {
-					const client = getClient()
-
-					const currentPath = join(defaultRootPath, node.path)
-					const destinationPath = join(defaultRootPath, destination.path, nameMapping.get(node.source) ?? node.basename)
-
-					if (method === MoveCopyAction.COPY) {
-						await client.copyFile(currentPath, destinationPath)
-						// If the node is copied into current directory the view needs to be updated
-						if (node.dirname === destination.path) {
-							const { data } = await client.stat(
-								destinationPath,
-								{
-									details: true,
-									data: getDefaultPropfind(),
-								},
-							) as ResponseDataDetailed<FileStat>
-							emit('files:node:created', resultToNode(data))
-						}
-					} else {
-						await client.moveFile(currentPath, destinationPath)
-						// Delete the node as it will be fetched again
-						// when navigating to the destination folder
-						emit('files:node:deleted', node)
-					}
-				} catch (error) {
-					logger.debug(`Error while trying to ${method === MoveCopyAction.COPY ? 'copy' : 'move'} node`, { node, error })
-					if (error.response?.status === 412) {
-						throw new HintException(t('files', 'A file or folder with that name already exists in this folder'))
-					} else if (error.response?.status === 423) {
-						throw new HintException(t('files', 'The files are locked'))
-					} else if (error.response?.status === 404) {
-						throw new HintException(t('files', 'The file does not exist anymore'))
-					} else if ('response' in error && error.response) {
-						const parser = new DOMParser()
-						const text = await (error as WebDAVClientError).response!.text()
-						const message = parser.parseFromString(text ?? '', 'text/xml')
-							.querySelector('message')?.textContent
-						if (message) {
-							throw new HintException(message)
-						}
-					}
-					throw error
-				} finally {
-					node.status = undefined
+		const result = await runFileOperationBatch(isMove ? 'move' : 'copy', plan, async (entry, index) => {
+			nodes[index]!.status = NodeStatus.LOADING
+			const targetEtag = entry.destinationEtag
+			const targetIsFolder = folderTargets.has(names[index]!)
+			if (targetEtag && targetIsFolder) {
+				// SabreDAV only checks tagged ETags on files. Verify a folder immediately before the MOVE.
+				const target = await fetchNode(join(destination.path, names[index]!))
+				if (target.type !== FileType.Folder || strongEtag(target) !== targetEtag) {
+					throw Object.assign(new Error('The destination folder changed after confirmation'), { status: 412 })
 				}
+			}
+			await axios.request({
+				method: isMove ? 'MOVE' : 'COPY',
+				url: entry.source,
+				headers: {
+					Destination: entry.destination!,
+					Overwrite: entry.overwrite ? 'T' : 'F',
+					...(targetEtag && !targetIsFolder && { If: `<${entry.destination}> ([${targetEtag}])` }),
+				},
 			})
-		}
+		}, async (_entry, index) => {
+			const node = nodes[index]!
+			try {
+				const target = await fetchNode(join(destination.path, names[index]!))
+				if (isMove) {
+					emit('files:node:moved', { node: target, oldSource: node.source })
+				} else {
+					emit('files:node:created', target)
+				}
+			} catch (error) {
+				if (isMove) {
+					emit('files:node:deleted', node)
+				}
+				throw error
+			}
+		}, { queue: getQueue(), onServerAccepted })
+		return result.map(({ status }) => ({
+			succeeded: true,
+			failed: false,
+			conflict: false,
+			uncertain: false,
+			skipped: null,
+			cancelled: null,
+			queued: false,
+			running: false,
+		})[status])
 	} finally {
+		for (const node of nodes) {
+			node.status = undefined
+		}
 		actionFinished()
 	}
+}
+
+/**
+ * @param location Path or source URL
+ * @param parent Potential ancestor
+ */
+function isWithin(location: string, parent: string) {
+	return location.startsWith(parent.replace(/\/$/, '') + '/')
 }
 
 /**
@@ -311,13 +331,7 @@ async function openFilePickerForAction(
 			}
 
 			// Invalid MOVE targets (but valid copy targets)
-			if (dirnames.includes(path)) {
-				// This file/folder is already in that directory
-				return buttons
-			}
-
-			if (paths.includes(path)) {
-				// You cannot move a file/folder onto itself
+			if (paths.every((source, index) => dirnames[index] === path || source === path || isWithin(path, source))) {
 				return buttons
 			}
 

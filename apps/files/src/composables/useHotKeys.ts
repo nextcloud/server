@@ -9,6 +9,7 @@ import { dirname } from 'path'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserConfigStore } from '../store/userconfig.ts'
 import { executeAction } from '../utils/actionUtils.ts'
+import { filesPreviewStateKey } from '../utils/fileUtils.ts'
 import { logger } from '../utils/logger.ts'
 import { useRouteParameters } from './useRouteParameters.ts'
 
@@ -19,7 +20,7 @@ import { useRouteParameters } from './useRouteParameters.ts'
  */
 export function useHotKeys(): void {
 	const userConfigStore = useUserConfigStore()
-	const { directory } = useRouteParameters()
+	const { directory, openFile } = useRouteParameters()
 	const router = useRouter()
 	const route = useRoute()
 
@@ -33,7 +34,9 @@ export function useHotKeys(): void {
 			: action.hotkey.key
 
 		logger.debug(`Register hotkey for action "${action.id}"`)
-		useHotKey(key, () => executeAction(action, 'hotkey'), {
+		const isDelete = key === 'Delete' && action.destructive
+		useHotKey(isDelete ? (event) => event.key === 'Delete' && isPlainFileKey(event) : key, () => executeAction(action, 'hotkey'), {
+			allowInInput: isDelete,
 			stop: true,
 			prevent: true,
 			alt: action.hotkey.alt,
@@ -47,6 +50,21 @@ export function useHotKeys(): void {
 		stop: true,
 		prevent: true,
 		alt: true,
+	})
+
+	useHotKey((event) => event.key === 'Backspace' && !openFile.value && directory.value !== '/' && isPlainFileKey(event), goToParentDir, {
+		allowInInput: true,
+		stop: true,
+		prevent: true,
+	})
+
+	useHotKey((event) => event.key === 'Backspace' && openFile.value
+		&& window.history.state?.[filesPreviewStateKey] === true
+		&& event.target instanceof HTMLElement && !!event.target.closest('#viewer')
+		&& isPlainFileKey(event), () => router.back(), {
+		allowInModal: true,
+		stop: true,
+		prevent: true,
 	})
 
 	// v toggle grid view
@@ -64,7 +82,12 @@ export function useHotKeys(): void {
 		const dir = dirname(directory.value)
 
 		logger.debug('Navigating to parent directory', { dir })
-		router.push({ params: { ...route.params }, query: { ...route.query, dir } })
+		const params = { ...route.params }
+		const query = { ...route.query }
+		delete params.fileid
+		delete query.openfile
+		delete query.opendetails
+		router.push({ params, query: { ...query, dir } })
 	}
 
 	/**
@@ -75,4 +98,23 @@ export function useHotKeys(): void {
 		logger.debug('Toggling grid view', { old: value, new: !value })
 		userConfigStore.update('grid_view', !value)
 	}
+}
+
+/**
+ * Allow file shortcuts on checkboxes and outside editable fields.
+ *
+ * @param event The keyboard event
+ */
+function isPlainFileKey(event: KeyboardEvent): boolean {
+	if (event.isComposing || event.defaultPrevented
+		|| event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+		return false
+	}
+
+	const target = event.target
+	if (target instanceof HTMLInputElement) {
+		return target.type === 'checkbox'
+	}
+	return target instanceof HTMLElement && !target.isContentEditable
+		&& !(target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement)
 }

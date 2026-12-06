@@ -21,9 +21,16 @@ const store = useUserConfigStore()
 				:label="t('files', 'Warn before changing a file extension')"
 				@update:modelValue="store.update('show_dialog_file_extension', $event)" />
 			<NcFormBoxSwitch
-				v-model="store.userConfig.show_dialog_deletion"
+				:model-value="store.userConfig.show_dialog_deletion"
+				:disabled="!store.userConfig.trash_available"
 				:label="t('files', 'Warn before deleting a file')"
 				@update:modelValue="store.update('show_dialog_deletion', $event)" />
+			<NcFormBoxSwitch
+				:model-value="store.userConfig.operation_auto_open"
+				:label="t('files', 'Open active operations automatically')"
+				@update:modelValue="store.update('operation_auto_open', $event)" />
 		</NcFormBox>
+		<p>{{ t('files', 'Server default') }} · {{ t('files', 'Open active operations automatically') }} · {{ store.userConfig.operation_auto_open_default ? t('files', 'Enabled') : t('files', 'Disabled') }}</p>
+		<p>{{ t('files', 'Server default') }} · {{ t('files', 'Warn before deleting a file') }} · {{ store.userConfig.show_dialog_deletion_default || !store.userConfig.trash_available ? t('files', 'Enabled') : t('files', 'Disabled') }}</p>
 	</NcAppSettingsSection>
 </template>

@@ -7,7 +7,6 @@ import type { INode } from '@nextcloud/files'
 
 import { subscribe } from '@nextcloud/event-bus'
 import { generateUrl } from '@nextcloud/router'
-import { relative } from 'path'
 import { createRouter, createWebHistory, isNavigationFailure, NavigationFailureType, stringifyQuery } from 'vue-router'
 import { useFilesStore } from '../store/files.ts'
 import { pinia } from '../store/index.ts'
@@ -58,62 +57,6 @@ router.onError((error) => {
 	}
 })
 
-// If navigating back from a folder to a parent folder,
-// we need to keep the current dir fileid so it's highlighted
-// and scrolled into view.
-router.beforeResolve((to, from) => {
-	if (to.params.view !== from.params.view) {
-		// skip if different views
-		return
-	}
-
-	const fromDir = (from.query?.dir || '/') as string
-	const toDir = (to.query?.dir || '/') as string
-
-	// We are going back to a parent directory
-	if (relative(fromDir, toDir) === '..') {
-		const { getNode } = useFilesStore()
-		const { getPath } = usePathsStore()
-
-		if (!from.params.view) {
-			logger.error('No current view id found, cannot navigate to parent directory', { fromDir, toDir })
-			return
-		}
-
-		// Get the previous parent's file id
-		const fromSource = getPath(from.params.view as string, fromDir)
-		if (!fromSource) {
-			logger.error('No source found for the parent directory', { fromDir, toDir })
-			return
-		}
-
-		const fileId = getNode(fromSource)?.fileid
-		if (to.params.fileid === String(fileId)) {
-			// prevent infinite loop of navigating to the same parent directory
-			return
-		}
-
-		if (!fileId) {
-			logger.error('No fileid found for the parent directory', { fromDir, toDir, fromSource })
-			return
-		}
-
-		logger.debug('Navigating back to parent directory', { fromDir, toDir, fileId })
-		return {
-			name: 'filelist',
-			query: to.query,
-			params: {
-				...to.params,
-				fileid: String(fileId),
-			},
-			// Replace the current history entry
-			replace: true,
-		}
-	}
-})
-
-// Navigate through the router service, so stores reacting to the same deletion
-// (e.g. the sidebar closing) build on this navigation instead of the outdated route.
 subscribe('files:node:deleted', (node: INode) => {
 	const { Router } = window.OCP.Files
 	if (Router.params.fileid === String(node.fileid)) {

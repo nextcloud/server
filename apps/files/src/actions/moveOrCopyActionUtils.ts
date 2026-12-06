@@ -13,7 +13,6 @@ import PQueue from 'p-queue'
 
 const sharePermissions = loadState<number>('files_sharing', 'sharePermissions', Permission.NONE)
 
-// This is the processing queue. We only want to allow 3 concurrent requests
 let queue: PQueue
 
 // Maximum number of concurrent operations
@@ -46,8 +45,7 @@ export type MoveCopyResult = {
  * @param nodes - The nodes to check
  */
 export function canMove(nodes: INode[]) {
-	const minPermission = nodes.reduce((min, node) => Math.min(min, node.permissions), Permission.ALL)
-	return Boolean(minPermission & Permission.DELETE)
+	return nodes.length > 0 && nodes.every((node) => (node.permissions & Permission.DELETE) !== 0)
 }
 
 /**

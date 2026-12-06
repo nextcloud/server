@@ -73,6 +73,7 @@
 import type { ActionContext, IFileAction, Node, View } from '@nextcloud/files'
 import type { PropType } from 'vue'
 import type { FileSource } from '../types.ts'
+import type { TriggeredBatchActionContext } from '../utils/actionUtils.ts'
 
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { DefaultType, NodeStatus } from '@nextcloud/files'
@@ -255,7 +256,7 @@ export default defineComponent({
 		},
 
 		areSomeNodesLoading() {
-			return this.nodes.some((node) => node.status === NodeStatus.LOADING)
+			return this.nodes.some((node) => !this.selectionStore.isSelectable(node.source))
 		},
 
 		openedMenu: {
@@ -286,59 +287,54 @@ export default defineComponent({
 				return
 			}
 
+			const actionContext = this.actionContext
+			if (this.loading || this.areSomeNodesLoading || actionContext.nodes.length === 0 || !action.execBatch) {
+				return
+			}
+			const sources = actionContext.nodes.map((node) => node.source)
 			let displayName = action.id
 			try {
-				displayName = action.displayName(this.actionContext)
+				displayName = action.displayName(actionContext)
 			} catch (error) {
 				logger.error('Error while getting action display name', { action, error })
 			}
 
-			const selectionSources = this.selectedNodes
+			let detached = false
+			const context: TriggeredBatchActionContext = {
+				...actionContext,
+				onServerAccepted: () => {
+					detached = true
+					this.selectionStore.addLocalOperations(sources)
+					this.selectionStore.remove(new Set(sources))
+					this.loading = null
+				},
+			}
 			try {
-				// Set loading markers
 				this.loading = action.id
-				this.nodes.forEach((node) => {
-					node.status = NodeStatus.LOADING
-				})
+				actionContext.nodes.forEach((node) => node.status = NodeStatus.LOADING)
 
-				// Dispatch action execution
-				const results = await action.execBatch(this.actionContext)
-
-				// Check if all actions returned null
-				if (!results.some((result) => result !== null)) {
-					// If the actions returned null, we stay silent
-					this.selectionStore.reset()
-					return
+				const results = await action.execBatch(context)
+				if (!detached) {
+					this.selectionStore.remove(new Set(sources.filter((_, index) => results[index] !== false)))
 				}
-
-				// Handle potential failures
-				if (results.some((result) => result === false)) {
-					// Remove the failed ids from the selection
-					const failedSources = selectionSources
-						.filter((source, index) => results[index] === false)
-					this.selectionStore.set(failedSources)
-
-					if (results.some((result) => result === null)) {
-						// If some actions returned null, we assume that the dev
-						// is handling the error messages and we stay silent
-						return
-					}
-
+				if (results.includes(false) && !results.includes(null)) {
 					showError(this.t('files', '{displayName}: failed on some elements', { displayName }))
-					return
+				} else if (!results.includes(false) && results.includes(true)) {
+					showSuccess(this.t('files', '{displayName}: done', { displayName }))
 				}
-
-				// Show success message and clear selection
-				showSuccess(this.t('files', '{displayName}: done', { displayName }))
-				this.selectionStore.reset()
 			} catch (e) {
 				logger.error('Error while executing action', { action, e })
 				showError(this.t('files', '{displayName}: failed', { displayName }))
 			} finally {
-				// Remove loading markers
-				this.loading = null
-				this.nodes.forEach((node) => {
-					node.status = undefined
+				if (detached) {
+					this.selectionStore.removeLocalOperations(new Set(sources))
+				} else {
+					this.loading = null
+				}
+				actionContext.nodes.forEach((node) => {
+					if (node.status === NodeStatus.LOADING) {
+						node.status = undefined
+					}
 				})
 			}
 		},

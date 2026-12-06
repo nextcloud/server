@@ -8,9 +8,9 @@ import type { Capabilities } from '../types.ts'
 
 import axios from '@nextcloud/axios'
 import { getCapabilities } from '@nextcloud/capabilities'
-import { emit } from '@nextcloud/event-bus'
 import { FileType } from '@nextcloud/files'
 import { n, t } from '@nextcloud/l10n'
+import { supportsSessionReceipts } from '../services/fileOperationBatches.ts'
 import { pinia } from '../store/index.ts'
 import { useUserConfigStore } from '../store/userconfig.ts'
 
@@ -133,7 +133,10 @@ export function displayName({ nodes, view }: { nodes: INode[], view: IView }) {
 /**
  *
  */
-export function shouldAskForConfirmation() {
+export function shouldAskForConfirmation(nodes: INode[], view: IView) {
+	if (!isTrashbinEnabled() || !supportsSessionReceipts() || view.id === 'trashbin' || nodes.some((node) => node.attributes['is-mount-root'] === true)) {
+		return true
+	}
 	const userConfig = useUserConfigStore(pinia)
 	return userConfig.userConfig.show_dialog_deletion !== false
 }
@@ -172,9 +175,4 @@ export async function askConfirmation(nodes: INode[], view: IView) {
  */
 export async function deleteNode(node: INode) {
 	await axios.delete(node.encodedSource)
-
-	// Let's delete even if it's moved to the trashbin
-	// since it has been removed from the current view
-	// and changing the view will trigger a reload anyway.
-	emit('files:node:deleted', node)
 }

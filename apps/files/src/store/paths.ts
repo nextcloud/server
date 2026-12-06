@@ -3,19 +3,21 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { Folder, Node } from '@nextcloud/files'
-import type { FileSource, PathOptions, PathsStore, Service, ServicesState } from '../types.ts'
+import type { IFolder, INode } from '@nextcloud/files'
+import type { FileSource, PathOptions, PathsStore, ServicesState } from '../types.ts'
 
 import { subscribe } from '@nextcloud/event-bus'
-import { File, FileType, getNavigation } from '@nextcloud/files'
-import { dirname } from '@nextcloud/paths'
+import { FileType } from '@nextcloud/files'
+import { dirname, join } from '@nextcloud/paths'
 import { defineStore } from 'pinia'
 import { logger } from '../utils/logger.ts'
 import { useFilesStore } from './files.ts'
 
+type CachedFolder = IFolder & { _children?: string[] }
+
 /**
  *
- * @param args
+ * @param args Arguments forwarded to Pinia stores
  */
 export function usePathsStore(...args) {
 	const files = useFilesStore(...args)
@@ -47,117 +49,67 @@ export function usePathsStore(...args) {
 				this.paths[payload.service][payload.path] = payload.source
 			},
 
-			deletePath(service: Service, path: string) {
-				// skip if service does not exist
-				if (!this.paths[service]) {
-					return
-				}
-
-				delete this.paths[service][path]
-			},
-
-			onCreatedNode(node: Node) {
-				const service = getNavigation()?.active?.id || 'files'
+			onCreatedNode(node: INode) {
 				if (!node.fileid) {
 					logger.error('Node has no fileid', { node })
 					return
 				}
-
-				// Only add path if it's a folder
-				if (node.type === FileType.Folder) {
-					this.addPath({
-						service,
-						path: node.path,
-						source: node.source,
-					})
-				}
-
-				// Update parent folder children if exists
-				// If the folder is the root, get it and update it
 				this.addNodeToParentChildren(node)
 			},
 
-			onDeletedNode(node: Node) {
-				const service = getNavigation()?.active?.id || 'files'
-
-				if (node.type === FileType.Folder) {
-					// Delete the path
-					this.deletePath(
-						service,
-						node.path,
-					)
-				}
-
-				this.deleteNodeFromParentChildren(node)
+			onDeletedNode(node: INode) {
+				this.removeNodeFromCache(node.source, node.type === FileType.Folder)
 			},
 
-			onMovedNode({ node, oldSource }: { node: Node, oldSource: string }) {
-				const service = getNavigation()?.active?.id || 'files'
+			onMovedNode({ node, oldSource }: { node: INode, oldSource: string }) {
+				this.removeNodeFromCache(oldSource, node.type === FileType.Folder)
+				this.addNodeToParentChildren(node)
+			},
 
-				// Update the path of the node
-				if (node.type === FileType.Folder) {
-					// Delete the old path if it exists
-					const oldPath = Object.entries(this.paths[service]).find(([, source]) => source === oldSource)
-					if (oldPath?.[0]) {
-						this.deletePath(service, oldPath[0])
+			removeNodeFromCache(source: string, isFolder: boolean) {
+				const prefix = source.replace(/\/$/, '') + '/'
+				const matches = (candidate: string) => candidate === source || (isFolder && candidate.startsWith(prefix))
+				for (const paths of Object.values(this.paths)) {
+					for (const [path, knownSource] of Object.entries(paths)) {
+						if (matches(knownSource)) {
+							delete paths[path]
+						}
 					}
-
-					// Add the new path
-					this.addPath({
-						service,
-						path: node.path,
-						source: node.source,
-					})
 				}
-
-				// Dummy simple clone of the renamed node from a previous state
-				const oldNode = new File({
-					source: oldSource,
-					owner: node.owner,
-					mime: node.mime,
-					root: node.root,
-				})
-
-				this.deleteNodeFromParentChildren(oldNode)
-				this.addNodeToParentChildren(node)
+				const folders = [...Object.values(files.roots), files.getNode(dirname(source))] as (CachedFolder | undefined)[]
+				for (const folder of folders) {
+					if (folder?._children?.some(matches)) {
+						folder._children = folder._children.filter((child) => !matches(child))
+					}
+				}
 			},
 
-			deleteNodeFromParentChildren(node: Node) {
-				const service = getNavigation()?.active?.id || 'files'
-
-				// Update children of a root folder
+			addNodeToParentChildren(node: INode) {
 				const parentSource = dirname(node.source)
-				const folder = (node.dirname === '/' ? files.getRoot(service) : files.getNode(parentSource)) as Folder & { _children?: string[] }
-				if (folder) {
-					// ensure sources are unique
-					const children = new Set(folder._children ?? [])
-					children.delete(node.source)
-					folder._children = [...children.values()]
-					logger.debug('Children updated', { parent: folder, node, children: folder._children })
-					return
+				// Search and other virtual roots have no file ID, even when their source matches the DAV root.
+				const roots = Object.entries(files.roots).filter(([, root]) => root.source === parentSource && root.fileid)
+				const parents = roots.map(([, root]) => root as CachedFolder)
+				const existingParent = files.getNode(parentSource) as CachedFolder | undefined
+				if (existingParent?._children) {
+					parents.push(existingParent)
+				}
+				for (const parent of parents) {
+					parent._children = [...new Set(parent._children ?? []).add(node.source)]
 				}
 
-				logger.debug('Parent path does not exists, skipping children update', { node })
-			},
-
-			addNodeToParentChildren(node: Node) {
-				const service = getNavigation()?.active?.id || 'files'
-
-				// Update children of a root folder
-				const parentSource = dirname(node.source)
-				const folder = (node.dirname === '/' ? files.getRoot(service) : files.getNode(parentSource)) as Folder & { _children?: string[] }
-				if (folder) {
-					// ensure sources are unique
-					const children = new Set(folder._children ?? [])
-					children.add(node.source)
-					folder._children = [...children.values()]
-					logger.debug('Children updated', { parent: folder, node, children: folder._children })
-					return
+				if (node.type === FileType.Folder) {
+					for (const [service] of roots) {
+						this.addPath({ service, path: join('/', node.basename), source: node.source })
+					}
+					for (const [service, paths] of Object.entries(this.paths)) {
+						for (const [path, source] of Object.entries(paths)) {
+							if (source === parentSource) {
+								this.addPath({ service, path: join(path, node.basename), source: node.source })
+							}
+						}
+					}
 				}
-
-				logger.debug('Parent path does not exists, skipping children update', { node })
 			},
-
 		},
 	})
 

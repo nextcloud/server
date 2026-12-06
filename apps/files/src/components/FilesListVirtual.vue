@@ -16,8 +16,13 @@
 			isSizeAvailable,
 			nodes,
 		}"
-		:scrollToIndex="scrollToIndex"
-		:caption="caption">
+		:scroll-to-index="scrollToIndex"
+		:caption="caption"
+		@click="onBackgroundClick"
+		@click.capture="onSelectionBoxClick"
+		@contextmenu="onBackgroundContextMenu"
+		@dragstart.capture="onSelectionBoxDragStart"
+		@pointerdown="startSelectionBox">
 		<!-- eslint-disable-next-line vue/singleline-html-element-content-newline -- no space allowed as otherwise `:empty` css selector does not trigger! -->
 		<template #filters><FileListFilterToSearch /><FileListFilterChips /></template>
 
@@ -79,17 +84,26 @@
 				:nodes="nodes"
 				:summary="summary" />
 		</template>
+
+		<template #overlay>
+			<div
+				v-if="selectionBoxStyle"
+				class="files-list__selection-box"
+				:style="selectionBoxStyle"
+				aria-hidden="true" />
+		</template>
 	</VirtualList>
 </template>
 
 <script lang="ts">
 import type { INode } from '@nextcloud/files'
 import type { ComponentPublicInstance, PropType } from 'vue'
-import type { UserConfig } from '../types.ts'
+import type { FileSource, UserConfig } from '../types.ts'
 
 import { showError } from '@nextcloud/dialogs'
-import { FileType, Folder, getSidebar, Permission, View } from '@nextcloud/files'
+import { FileType, Folder, getSidebar, NodeStatus, Permission, View } from '@nextcloud/files'
 import { t } from '@nextcloud/l10n'
+import { isPublicShare } from '@nextcloud/sharing/public'
 import { useHotKey } from '@nextcloud/vue/composables/useHotKey'
 import { computed, defineComponent, provide, watch } from 'vue'
 import FileEntry from './FileEntry.vue'
@@ -105,9 +119,24 @@ import { useFileListHeaders } from '../composables/useFileListHeaders.ts'
 import { FileListLayoutKey, getFileListLayout, resetInlineActionsWidth, useInlineActionsWidth } from '../composables/useFileListLayout.ts'
 import { useFileListWidth } from '../composables/useFileListWidth.ts'
 import { useRouteParameters } from '../composables/useRouteParameters.ts'
+import { useActionsMenuStore } from '../store/actionsmenu.ts'
 import { useActiveStore } from '../store/active.ts'
+import { useSelectionStore } from '../store/selection.ts'
 import { useUserConfigStore } from '../store/userconfig.ts'
+import { hashCode } from '../utils/hashUtils.ts'
 import { logger } from '../utils/logger.ts'
+import { getArrowRange, getArrowSelectionIndex, getBoxSelectionIndexes, horizontalArrows, isFileNavigationTarget, verticalArrows } from '../utils/selectionNavigation.ts'
+
+interface SelectionDrag {
+	pointer: number
+	startX: number
+	startY: number
+	x: number
+	y: number
+	additive: boolean
+	initialSelection: FileSource[]
+	moved: boolean
+}
 
 export default defineComponent({
 	name: 'FilesListVirtual',
@@ -147,6 +176,8 @@ export default defineComponent({
 			default: false,
 		},
 	},
+
+	emits: ['clear-selection', 'background-context-menu'],
 
 	setup(props) {
 		const sidebar = getSidebar()
@@ -199,6 +230,8 @@ export default defineComponent({
 
 			sidebar,
 			activeStore,
+			actionsMenuStore: useActionsMenuStore(),
+			selectionStore: useSelectionStore(),
 			userConfigStore,
 
 			t,
@@ -210,6 +243,11 @@ export default defineComponent({
 			FileEntry,
 			FileEntryGrid,
 			scrollToIndex: 0,
+			selectionDrag: null as SelectionDrag | null,
+			selectionBoxStyle: null as Record<string, string> | null,
+			selectionBoxFrame: 0,
+			suppressSelectionClick: false,
+			arrowRange: null as { end: FileSource, selection: FileSource[] } | null,
 		}
 	},
 
@@ -245,52 +283,252 @@ export default defineComponent({
 		isEmpty() {
 			return this.nodes.length === 0
 		},
+
+		openRequest() {
+			return this.activeStore.isFolderNavigating || this.isEmpty || this.fileId === null
+				? null
+				: `${this.fileId}:${this.openFile}:${this.openDetails}`
+		},
 	},
 
 	watch: {
-		// If nodes gets populated and we have a fileId,
-		// an openFile or openDetails, we fire the appropriate actions.
-		isEmpty() {
-			this.handleOpenQueries()
+		currentFolder() {
+			this.stopSelectionBox()
 		},
 
-		fileId() {
-			this.handleOpenQueries()
+		'userConfig.grid_view': function() {
+			this.stopSelectionBox()
 		},
 
-		openFile() {
-			this.handleOpenQueries()
-		},
-
-		openDetails() {
-			this.handleOpenQueries()
+		openRequest(request) {
+			if (request) {
+				this.handleOpenQueries()
+			}
 		},
 	},
 
 	created() {
-		useHotKey('Escape', this.unselectFile, {
+		useHotKey('Escape', this.clearSelection, {
 			stop: true,
 			prevent: true,
 		})
 
-		useHotKey(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], this.onKeyDown, {
+		useHotKey((event) => event.key === 'Enter' && this.selectionStore.selected.length > 1
+			&& isFileNavigationTarget(event.target) && this.$el.contains(event.target), () => {}, {
 			stop: true,
 			prevent: true,
 		})
+
+		useHotKey('a', this.onActionsKey, { allowInInput: true, shift: false })
 	},
 
 	mounted() {
+		if (!window.OCP?.Accessibility?.disableKeyboardShortcuts?.()) {
+			window.addEventListener('keydown', this.onArrowKey, true)
+		}
 		// Add events on parent to cover both the table and DragAndDrop notice
 		const mainContent = window.document.querySelector('main.app-content') as HTMLElement
 		mainContent.addEventListener('dragover', this.onDragOver)
 	},
 
 	beforeUnmount() {
+		window.removeEventListener('keydown', this.onArrowKey, true)
+		this.stopSelectionBox()
 		const mainContent = window.document.querySelector('main.app-content') as HTMLElement
 		mainContent.removeEventListener('dragover', this.onDragOver)
 	},
 
 	methods: {
+		onBackgroundClick(event: MouseEvent) {
+			if (event.target instanceof HTMLElement && event.target.hasAttribute('data-files-selection-background')) {
+				this.clearSelection()
+				this.focusFileList()
+			}
+		},
+
+		focusFileList() {
+			const list = this.$el as HTMLElement
+			list.focus({ preventScroll: true })
+		},
+
+		onBackgroundContextMenu(event: MouseEvent) {
+			if (!event.defaultPrevented && event.target instanceof HTMLElement
+				&& (event.target.hasAttribute('data-files-selection-background')
+					|| (event.target.closest('.files-list__empty') && !event.target.closest('button, a, input, [role="button"]')))) {
+				this.$emit('background-context-menu', event)
+			}
+		},
+
+		clearSelection() {
+			if (this.activeStore.isFolderNavigating) {
+				return
+			}
+			this.stopSelectionBox()
+			this.$emit('clear-selection')
+			this.activeStore.activeNode = this.currentFolder
+		},
+
+		startSelectionBox(event: PointerEvent) {
+			this.suppressSelectionClick = false
+			const target = event.target
+			const background = target instanceof HTMLElement
+				&& (target.hasAttribute('data-files-selection-background')
+					|| target.matches('td.files-list__row-name, .files-list__row-name-link, .files-list--grid tr[data-cy-files-list-row-fileid]'))
+			if (!background || this.isEmpty || isPublicShare() || event.pointerType !== 'mouse'
+				|| event.button !== 0 || event.altKey || this.selectionDrag) {
+				return
+			}
+
+			const list = this.$el as HTMLElement
+			this.selectionDrag = {
+				pointer: event.pointerId,
+				startX: event.clientX,
+				startY: event.clientY + list.scrollTop,
+				x: event.clientX,
+				y: event.clientY,
+				additive: event.ctrlKey || event.metaKey,
+				initialSelection: [...this.selectionStore.selected],
+				moved: false,
+			}
+			window.addEventListener('pointermove', this.moveSelectionBox)
+			window.addEventListener('pointerup', this.finishSelectionBox)
+			window.addEventListener('pointercancel', this.cancelSelectionBox)
+			window.addEventListener('blur', this.stopSelectionBox)
+		},
+
+		moveSelectionBox(event: PointerEvent) {
+			const drag = this.selectionDrag
+			if (!drag || event.pointerId !== drag.pointer) {
+				return
+			}
+
+			drag.x = event.clientX
+			drag.y = event.clientY
+			const list = this.$el as HTMLElement
+			if (!drag.moved) {
+				if (Math.hypot(drag.x - drag.startX, drag.y + list.scrollTop - drag.startY) < 5) {
+					return
+				}
+				drag.moved = true
+				this.focusFileList()
+				this.updateSelectionBox()
+			}
+		},
+
+		updateSelectionBox() {
+			const drag = this.selectionDrag!
+			const table = this.$refs.table as ComponentPublicInstance<typeof VirtualList>
+			const list = table.$el as HTMLElement
+			const bounds = list.getBoundingClientRect()
+			const header = table.$refs.thead as HTMLElement
+			const body = table.$refs.tbody as HTMLElement
+			const firstRow = body.querySelector<HTMLElement>('[data-cy-files-list-row-fileid]')
+			const top = Math.max(bounds.top, header.getBoundingClientRect().bottom)
+			const y = Math.min(bounds.bottom, Math.max(top, drag.y))
+			const x = Math.min(bounds.right, Math.max(bounds.left, drag.x))
+			const box = {
+				left: Math.min(drag.startX, x),
+				right: Math.max(drag.startX, x),
+				top: Math.min(drag.startY, y + list.scrollTop),
+				bottom: Math.max(drag.startY, y + list.scrollTop),
+			}
+
+			this.selectionBoxStyle = {
+				left: `${box.left - bounds.left}px`,
+				width: `${box.right - box.left}px`,
+				top: `${Math.max(top + list.scrollTop, box.top) - bounds.top}px`,
+				height: `${Math.max(0, box.bottom - Math.max(box.top, top + list.scrollTop))}px`,
+			}
+
+			if (firstRow) {
+				const row = firstRow.getBoundingClientRect()
+				const columnStep = body.clientWidth / table.columnCount
+				const indexes = getBoxSelectionIndexes(box, this.nodes.length, {
+					firstLeft: row.left,
+					firstTop: row.top + list.scrollTop - Math.floor(table.startIndex / table.columnCount) * row.height,
+					width: row.width,
+					height: row.height,
+					columns: table.columnCount,
+					columnStep: getComputedStyle(body).direction === 'rtl' ? -columnStep : columnStep,
+				})
+				const sources = indexes
+					.map((index) => this.nodes[index]!)
+					.filter((node) => this.selectionStore.isSelectable(node.source) && node.status !== NodeStatus.FAILED)
+					.map((node) => node.source)
+				const selected = [...new Set(drag.additive ? [...drag.initialSelection, ...sources] : sources)]
+				if (selected.length !== this.selectionStore.selected.length
+					|| selected.some((source, index) => source !== this.selectionStore.selected[index])) {
+					this.selectionStore.set(selected)
+					this.selectionStore.setAnchor(selected.at(-1))
+				}
+			}
+
+			const scrollEdge = 28
+			if (drag.y < top + scrollEdge) {
+				list.scrollTop -= Math.min(24, top + scrollEdge - drag.y)
+			} else if (drag.y > bounds.bottom - scrollEdge) {
+				list.scrollTop += Math.min(24, drag.y - bounds.bottom + scrollEdge)
+			}
+			this.selectionBoxFrame = requestAnimationFrame(this.updateSelectionBox)
+		},
+
+		finishSelectionBox(event: PointerEvent) {
+			const drag = this.selectionDrag
+			if (!drag || event.pointerId !== drag.pointer) {
+				return
+			}
+
+			if (drag.moved) {
+				this.suppressSelectionClick = true
+				cancelAnimationFrame(this.selectionBoxFrame)
+				drag.x = event.clientX
+				drag.y = event.clientY
+				this.updateSelectionBox()
+				if (this.selectionStore.selected.length === 1) {
+					this.activeStore.activeNode = this.nodes.find((node) => node.source === this.selectionStore.selected[0])
+				} else if (this.selectionStore.selected.length === 0) {
+					this.activeStore.activeNode = this.currentFolder
+				}
+			}
+			this.stopSelectionBox()
+		},
+
+		cancelSelectionBox(event: PointerEvent) {
+			const drag = this.selectionDrag
+			if (drag?.pointer === event.pointerId) {
+				if (drag.moved) {
+					this.selectionStore.set(drag.initialSelection)
+					this.selectionStore.setAnchor(drag.initialSelection.at(-1))
+				}
+				this.stopSelectionBox()
+			}
+		},
+
+		stopSelectionBox() {
+			window.removeEventListener('pointermove', this.moveSelectionBox)
+			window.removeEventListener('pointerup', this.finishSelectionBox)
+			window.removeEventListener('pointercancel', this.cancelSelectionBox)
+			window.removeEventListener('blur', this.stopSelectionBox)
+			cancelAnimationFrame(this.selectionBoxFrame)
+			this.selectionDrag = null
+			this.selectionBoxStyle = null
+		},
+
+		onSelectionBoxDragStart(event: DragEvent) {
+			if (this.selectionDrag) {
+				event.preventDefault()
+				event.stopPropagation()
+			}
+		},
+
+		onSelectionBoxClick(event: MouseEvent) {
+			if (this.suppressSelectionClick && event.detail > 0) {
+				this.suppressSelectionClick = false
+				event.preventDefault()
+				event.stopPropagation()
+			}
+		},
+
 		handleOpenQueries() {
 			// If the list is empty, or we don't have a fileId,
 			// there's nothing to be done.
@@ -346,20 +584,14 @@ export default defineComponent({
 					showError(t('files', 'File not found'))
 				}
 
-				this.scrollToIndex = Math.max(0, index)
+				const targetIndex = Math.max(0, index)
+				if (this.scrollToIndex === targetIndex) {
+					const table = this.$refs.table as ComponentPublicInstance<typeof VirtualList> | undefined
+					table?.scrollTo(targetIndex)
+				}
+				this.scrollToIndex = targetIndex
 				logger.debug('Scrolling to file ' + fileId, { fileId, index })
 			}
-		},
-
-		/**
-		 * Unselect the current file and clear open parameters from the URL
-		 */
-		unselectFile() {
-			const query = { ...this.$route.query }
-			delete query.openfile
-			delete query.opendetails
-
-			this.activeStore.activeNode = this.currentFolder
 		},
 
 		/**
@@ -433,73 +665,87 @@ export default defineComponent({
 			}
 		},
 
-		onKeyDown(event: KeyboardEvent) {
-			if (this.isEmpty) {
+		onArrowKey(event: KeyboardEvent) {
+			if (event.isComposing || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey
+				|| !(verticalArrows.includes(event.key) || (this.userConfig.grid_view && horizontalArrows.includes(event.key)))) {
+				return
+			}
+			const target = event.target
+			const rowButton = target instanceof HTMLButtonElement && target.getAttribute('aria-expanded') !== 'true'
+				&& target.closest('[data-cy-files-list-row-fileid]')
+			if ((!isFileNavigationTarget(target) && !rowButton)
+				|| !(target instanceof HTMLElement)
+				|| (target !== document.body && !this.$el.contains(target))
+				|| Array.from(document.getElementsByClassName('modal-mask')).some((modal) => modal.checkVisibility())) {
+				return
+			}
+			event.preventDefault()
+			event.stopPropagation()
+			if (this.activeStore.isFolderNavigating) {
 				return
 			}
 
-			if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown'
-				&& (!this.userConfig.grid_view || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight'))) {
-				// not an arrow key we handle
+			const nodes = this.nodes.filter((node) => this.selectionStore.isSelectable(node.source) && node.status !== NodeStatus.FAILED)
+			if (nodes.length === 0) {
 				return
 			}
 
-			if (!this.fileId || this.fileId === this.currentFolder.fileid) {
-				// no active node so use either first or last node
-				const index = event.key === 'ArrowUp' || event.key === 'ArrowLeft'
-					? this.nodes.length - 1
-					: 0
-				this.setActiveNode(this.nodes[index] as INode & { fileid: number })
+			const selected = new Set(this.selectionStore.selected)
+			const indexes = nodes.flatMap((node, index) => selected.has(node.source) ? [index] : [])
+			const table = this.$refs.table as ComponentPublicInstance<typeof VirtualList>
+			const root = table.$el as HTMLElement
+			const key = getComputedStyle(root).direction === 'rtl' && horizontalArrows.includes(event.key)
+				? event.key === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft'
+				: event.key
+			let index: number
+			if (event.shiftKey) {
+				const anchor = nodes.findIndex((node) => node.source === this.selectionStore.anchor)
+				const cursor = this.arrowRange?.selection === this.selectionStore.selected
+					? nodes.findIndex((node) => node.source === this.arrowRange?.end)
+					: -1
+				const row = target.closest('[data-cy-files-list-row-fileid]')
+				const focused = row ? nodes.findIndex((node) => String(node.fileid) === row.getAttribute('data-cy-files-list-row-fileid')) : -1
+				const range = getArrowRange(nodes.length, indexes, anchor, cursor, focused, key, table.columnCount)
+				index = range.cursor
+				if (anchor !== range.anchor) {
+					this.selectionStore.setAnchor(nodes[range.anchor]!.source)
+				}
+				const end = nodes[index]!.source
+				this.selectionStore.selectEntry(nodes, end, { range: true })
+				this.arrowRange = { end, selection: this.selectionStore.selected }
+			} else {
+				this.arrowRange = null
+				index = getArrowSelectionIndex(nodes.length, indexes, key, table.columnCount)
+				this.selectionStore.selectEntry(nodes, nodes[index]!.source, {})
 			}
-
-			const index = this.nodes.findIndex((node) => node.fileid === this.fileId) ?? 0
-			// Up and down arrow keys
-			if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-				const columnCount = this.$refs.table?.columnCount ?? 1
-				const nextIndex = event.key === 'ArrowUp' ? index - columnCount : index + columnCount
-				if (nextIndex < 0 || nextIndex >= this.nodes.length) {
-					return
-				}
-
-				const nextNode = this.nodes[nextIndex]
-
-				if (nextNode && nextNode?.fileid) {
-					this.setActiveNode(nextNode)
-					return
-				}
-			}
-
-			// if grid mode, left and right arrow keys
-			if (this.userConfig.grid_view && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
-				const nextIndex = event.key === 'ArrowLeft' ? index - 1 : index + 1
-				if (nextIndex < 0 || nextIndex >= this.nodes.length) {
-					return
-				}
-
-				const nextNode = this.nodes[nextIndex]
-
-				if (nextNode && nextNode?.fileid) {
-					this.setActiveNode(nextNode)
-					return
-				}
-			}
+			const node = nodes[index]!
+			this.activeStore.activeNode = node
+			this.focusFileList()
+			table.scrollTo(this.nodes.indexOf(node))
 		},
 
-		async setActiveNode(node: INode & { fileid: number }) {
-			logger.debug('Navigating to file ' + node.path, { node, fileid: node.fileid })
-			this.scrollToFile(node.fileid)
+		onActionsKey(event: KeyboardEvent) {
+			if (this.activeStore.isFolderNavigating || event.isComposing || event.defaultPrevented || !isFileNavigationTarget(event.target)) {
+				return
+			}
 
-			// Remove openfile and opendetails from the URL
-			const query = { ...this.$route.query }
-			delete query.openfile
-			delete query.opendetails
-			await this.$router.replace({
-				...this.$route,
-				query,
-			})
+			const selected = this.selectionStore.selected
+			if (selected.length > 1) {
+				this.actionsMenuStore.opened = 'global'
+				return
+			}
 
-			// set the new file as active
-			this.activeStore.activeNode = node
+			const focusedRow = event.target.closest('[data-cy-files-list-row-fileid]')
+			const source = selected[0] ?? this.activeStore.activeNode?.source
+			const node = focusedRow && selected.length === 0
+				? this.nodes.find((entry) => String(entry.fileid) === focusedRow.getAttribute('data-cy-files-list-row-fileid'))
+				: this.nodes.find((entry) => entry.source === source)
+			if (!node || !this.selectionStore.isSelectable(node.source) || node.status === NodeStatus.FAILED) {
+				return
+			}
+
+			this.scrollToFile(node.fileid ?? null, false)
+			this.actionsMenuStore.opened = hashCode(node.source).toString()
 		},
 	},
 })
@@ -518,9 +764,23 @@ export default defineComponent({
 	--fixed-block-start-position: calc(var(--clickable-area-small) + var(--default-grid-baseline, 4px));
 	display: flex;
 	flex-direction: column;
+	position: relative;
 	overflow: auto;
 	height: 100%;
 	will-change: scroll-position;
+
+	&:focus {
+		outline: none;
+	}
+
+	&__selection-box {
+		position: absolute;
+		z-index: 9;
+		pointer-events: none;
+		box-sizing: border-box;
+		border: 1px solid var(--color-primary-element);
+		background-color: color-mix(in srgb, var(--color-primary-element) 13%, transparent);
+	}
 
 	&:has(&__filters:empty) {
 		--fixed-block-start-position: 0px;
@@ -540,8 +800,7 @@ export default defineComponent({
 			/* Hover effect on tbody lines only */
 			tr {
 				contain: strict;
-				&:hover,
-				&:focus {
+				&:hover {
 					background-color: var(--color-background-dark);
 				}
 			}
@@ -780,7 +1039,7 @@ export default defineComponent({
 		}
 
 		.files-list__row {
-			&:hover, &:focus, &:active, &--active, &--dragover {
+			&:hover, &--active, &--dragover {
 				// WCAG AA compliant
 				background-color: var(--color-background-hover);
 				// text-maxcontrast have been designed to pass WCAG AA over
@@ -794,6 +1053,19 @@ export default defineComponent({
 				.favorite-marker-icon svg path {
 					stroke: var(--color-background-hover);
 				}
+			}
+
+			&--active {
+				background-color: color-mix(in srgb, var(--color-primary-element) 15%, var(--color-main-background));
+
+				&:hover {
+					background-color: color-mix(in srgb, var(--color-primary-element) 21%, var(--color-main-background));
+				}
+			}
+
+			&--single-selection {
+				outline: 1px solid var(--color-primary-element);
+				outline-offset: -1px;
 			}
 
 			&--dragover * {

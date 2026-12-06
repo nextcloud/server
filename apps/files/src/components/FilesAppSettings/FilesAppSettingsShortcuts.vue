@@ -12,6 +12,10 @@ import NcAppSettingsShortcutsSection from '@nextcloud/vue/components/NcAppSettin
 import NcHotkey from '@nextcloud/vue/components/NcHotkey'
 import NcHotkeyList from '@nextcloud/vue/components/NcHotkeyList'
 import { useFileActions } from '../../composables/useFileActions.ts'
+import { useUserConfigStore } from '../../store/userconfig.ts'
+
+const store = useUserConfigStore()
+const selectOnClick = computed(() => store.userConfig.select_on_click)
 
 const actions = useFileActions()
 const actionHotkeys = computed(() => actions.value
@@ -65,14 +69,37 @@ function hotkeyToString(hotkey: IHotkeyConfig): string {
 			<NcHotkey :label="t('files', 'Deselect all')" hotkey="Escape" />
 			<NcHotkey :label="t('files', 'Select or deselect')" hotkey="Control Space" />
 			<NcHotkey :label="t('files', 'Select a range')" hotkey="Control Shift Space" />
+			<NcHotkey :label="t('files', 'Extend or shrink the selection range up')" hotkey="Shift ArrowUp" />
+			<NcHotkey :label="t('files', 'Extend or shrink the selection range down')" hotkey="Shift ArrowDown" />
+			<NcHotkey v-if="store.userConfig.grid_view" :label="t('files', 'Extend or shrink the selection range to the left')" hotkey="Shift ArrowLeft" />
+			<NcHotkey v-if="store.userConfig.grid_view" :label="t('files', 'Extend or shrink the selection range to the right')" hotkey="Shift ArrowRight" />
+			<NcHotkey :label="t('files', 'Open the selected item')" hotkey="Enter" />
+		</NcHotkeyList>
+
+		<NcHotkeyList :label="t('files', 'Mouse clicks')">
+			<li>{{ t('files', 'Click a checkbox to select or deselect an item.') }}</li>
+			<li>{{ t('files', 'Hold Shift while clicking a checkbox to select a range.') }}</li>
+			<template v-if="selectOnClick">
+				<li>{{ t('files', 'Click an item to select it. Double-click to open it.') }}</li>
+				<li>{{ t('files', 'Hold Shift while clicking an item to select a range.') }}</li>
+				<li>{{ t('files', 'Hold Ctrl or Command while clicking an item to add it to or remove it from the selection.') }}</li>
+			</template>
+			<template v-else>
+				<li>{{ t('files', 'Click an item to open it.') }}</li>
+				<li>{{ t('files', 'Hold Ctrl or Command while clicking a name or icon to open it in a new tab.') }}</li>
+			</template>
+			<li>{{ t('files', 'Click an empty area of the file list to clear selection.') }}</li>
+			<li>{{ t('files', 'Drag from an empty area to select items with a rectangle.') }}</li>
+			<li>{{ t('files', 'Right-click an empty area to open the New menu where you can upload or create files.') }}</li>
 		</NcHotkeyList>
 
 		<NcHotkeyList :label="t('files', 'Navigation')">
+			<NcHotkey :label="t('files', 'Go to parent folder')" hotkey="Backspace" />
 			<NcHotkey :label="t('files', 'Go to parent folder')" hotkey="Alt ArrowUp" />
-			<NcHotkey :label="t('files', 'Go to file above')" hotkey="ArrowUp" />
-			<NcHotkey :label="t('files', 'Go to file below')" hotkey="ArrowDown" />
-			<NcHotkey :label="t('files', 'Go left in grid')" hotkey="ArrowLeft" />
-			<NcHotkey :label="t('files', 'Go right in grid')" hotkey="ArrowRight" />
+			<NcHotkey :label="t('files', 'Select the item above the selection')" hotkey="ArrowUp" />
+			<NcHotkey :label="t('files', 'Select the item below the selection')" hotkey="ArrowDown" />
+			<NcHotkey v-if="store.userConfig.grid_view" :label="t('files', 'Select the item to the left')" hotkey="ArrowLeft" />
+			<NcHotkey v-if="store.userConfig.grid_view" :label="t('files', 'Select the item to the right')" hotkey="ArrowRight" />
 		</NcHotkeyList>
 
 		<NcHotkeyList :label="t('files', 'View')">

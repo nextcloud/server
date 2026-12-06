@@ -12,9 +12,9 @@ import { subscribe } from '@nextcloud/event-bus'
 import { FileType, getNavigation, View } from '@nextcloud/files'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
-import { isSamePath } from '@nextcloud/paths'
 import PQueue from 'p-queue'
 import {
+	encodeSource,
 	folderTreeId,
 	getContents,
 	getFolderTreeNodes,
@@ -185,22 +185,16 @@ async function updateTreeChildren(path: string = '/') {
 }
 
 /**
- * Remove a folder view from the navigation.
- *
- * @param folder - The folder for which to remove the view
- */
-function removeFolderView(folder: IFolder) {
-	const viewId = folder.encodedSource
-	Navigation.remove(viewId)
-}
-
-/**
- * Remove a folder view from the navigation by its source URL.
+ * Remove the folder and any cached child views from the navigation.
  *
  * @param source - The source URL of the folder for which to remove the view
  */
 function removeFolderViewSource(source: string) {
-	Navigation.remove(source)
+	const id = `${folderTreeId}::${encodeSource(source)}`
+	const views = Navigation.views.filter((view) => view.id === id || view.id.startsWith(id + '/'))
+	for (const view of views.reverse()) {
+		Navigation.remove(view.id)
+	}
 }
 
 /**
@@ -224,7 +218,7 @@ function onDeleteNode(node: INode) {
 	if (node.type !== FileType.Folder) {
 		return
 	}
-	removeFolderView(node as IFolder)
+	removeFolderViewSource(node.source)
 }
 
 /**
@@ -239,22 +233,8 @@ function onMoveNode({ node, oldSource }) {
 		return
 	}
 	removeFolderViewSource(oldSource)
-	registerNodeViews([node as IFolder])
-
-	const newPath = node.source.replace(sourceRoot, '')
-	const oldPath = oldSource.replace(sourceRoot, '')
-	const childViews = Navigation.views.filter((view) => {
-		if (!view.params?.dir) {
-			return false
-		}
-		if (isSamePath(view.params.dir, oldPath)) {
-			return false
-		}
-		return view.params.dir.startsWith(oldPath)
-	})
-	for (const view of childViews) {
-		view.parent = getSourceParent(node.source)
-		view.params!.dir = view.params!.dir!.replace(oldPath, newPath)
+	if (node.source.startsWith(sourceRoot + '/')) {
+		registerNodeViews([node as IFolder])
 	}
 }
 
