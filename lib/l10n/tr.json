@@ -372,7 +372,6 @@
     "Context write" : "Bağlam yazma",
     "Writes text in a given style based on the provided source material." : "Sağlanan kaynak materyale göre belirli bir tarzda yazı oluşturur.",
     "Writing style" : "Yazma tarzı",
-    "Demonstrate a writing style that you would like to immitate" : "Taklit etmek isteyeceğiniz bir yazım tarzını gösterin",
     "Source material" : "Kaynak materyal",
     "The content that would like to be rewritten in the new writing style" : "Yeni yazım tarzında yeniden yazılması istenen içerik",
     "Generated text" : "Oluşturulan yazı",
@@ -546,6 +545,7 @@
     "Application is not enabled" : "Uygulama kullanıma alınmamış",
     "Authentication error" : "Kimlik doğrulama sorunu",
     "Token expired. Please reload page." : "Kodun geçerlilik süresi dolmuş. Lütfen sayfayı yenileyin.",
+    "Demonstrate a writing style that you would like to immitate" : "Taklit etmek isteyeceğiniz bir yazım tarzını gösterin",
     "Share recipient is not a valid circle" : "Paylaşım alıcısı geçerli bir çevre değil"
 },"pluralForm" :"nplurals=2; plural=(n > 1);"
 }

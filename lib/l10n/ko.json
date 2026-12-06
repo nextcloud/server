@@ -223,7 +223,6 @@
     "Context write" : "글 쓰기",
     "Writes text in a given style based on the provided source material." : "제공된 소스 자료를 기반으로 특정 스타일로 텍스트를 작성합니다.",
     "Writing style" : "쓰기 스타일",
-    "Demonstrate a writing style that you would like to immitate" : "흉내내고 싶은 쓰기 스타일 보여주기",
     "Source material" : "소스 자료",
     "The content that would like to be rewritten in the new writing style" : "새로운 쓰기 스타일로 다시 쓰고 싶은 내용",
     "Generated text" : "생성된 텍스트",
@@ -281,6 +280,7 @@
     "Sharing is only allowed with group members" : "같은 그룹 사용자에게만 공유할 수 있습니다",
     "Application is not enabled" : "앱이 활성화되지 않았습니다",
     "Authentication error" : "인증 오류",
-    "Token expired. Please reload page." : "토큰이 만료되었습니다. 페이지를 새로 고치십시오."
+    "Token expired. Please reload page." : "토큰이 만료되었습니다. 페이지를 새로 고치십시오.",
+    "Demonstrate a writing style that you would like to immitate" : "흉내내고 싶은 쓰기 스타일 보여주기"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

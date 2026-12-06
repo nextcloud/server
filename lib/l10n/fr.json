@@ -372,7 +372,6 @@
     "Context write" : "Rédiger à partir d’un contexte",
     "Writes text in a given style based on the provided source material." : "Rédige un texte dans un style donné à partir du contenu source fourni.",
     "Writing style" : "Style rédactionnel",
-    "Demonstrate a writing style that you would like to immitate" : "Montrez un style d'écriture que vous aimeriez imiter",
     "Source material" : "Contenu source",
     "The content that would like to be rewritten in the new writing style" : "Contenu qui doit être réécrit dans le nouveau style de rédaction",
     "Generated text" : "Texte généré",
@@ -546,6 +545,7 @@
     "Application is not enabled" : "L'application n'est pas activée",
     "Authentication error" : "Erreur d'authentification",
     "Token expired. Please reload page." : "Le jeton de sécurité a expiré. Veuillez recharger la page.",
+    "Demonstrate a writing style that you would like to immitate" : "Montrez un style d'écriture que vous aimeriez imiter",
     "Share recipient is not a valid circle" : "Le destinataire du partage n’est pas une équipe valide"
 },"pluralForm" :"nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

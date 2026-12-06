@@ -273,7 +273,6 @@
     "Context write" : "Kontekstskriving",
     "Writes text in a given style based on the provided source material." : "Skriver tekst i en gitt stil basert på det angitte kildematerialet.",
     "Writing style" : "Skrivestil",
-    "Demonstrate a writing style that you would like to immitate" : "Demonstrer en skrivestil som du ønsker å etterligne",
     "Source material" : "Kildemateriale",
     "The content that would like to be rewritten in the new writing style" : "Innholdet som ønsker å bli omskrevet i den nye skrivestilen",
     "Generated text" : "Generert tekst",
@@ -372,6 +371,7 @@
     "Application is not enabled" : "Appen er ikke aktivert",
     "Authentication error" : "Autentikasjonsfeil",
     "Token expired. Please reload page." : "Symbol utløpt. Last inn siden på nytt.",
+    "Demonstrate a writing style that you would like to immitate" : "Demonstrer en skrivestil som du ønsker å etterligne",
     "Share recipient is not a valid circle" : "Delingsmottakeren er ikke en gyldig sirkel"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

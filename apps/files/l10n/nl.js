@@ -79,7 +79,7 @@ OC.L10N.register(
     "Size" : "Grootte",
     "Modified" : "Aangepast",
     "Created" : "Gemaakt",
-    "Mount point" : "Aankoppelpunt",
+    "Mount point" : "Koppelpunt",
     "Checksum" : "Controlesom",
     "Share status" : "Deelstatus",
     "Shared with" : "Gedeeld met",

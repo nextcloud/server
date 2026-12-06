@@ -344,7 +344,6 @@
     "Context write" : "Контекстний запис",
     "Writes text in a given style based on the provided source material." : "Пише текст у заданому стилі на основі наданого вихідного матеріалу.",
     "Writing style" : "Стиль письма",
-    "Demonstrate a writing style that you would like to immitate" : "Продемонструйте стиль письма, який ви хотіли б наслідувати",
     "Source material" : "Вихідний матеріал",
     "The content that would like to be rewritten in the new writing style" : "Контент, який хотілося б переписати в новому стилі",
     "Generated text" : "Зґенерований текст",
@@ -486,6 +485,7 @@
     "Application is not enabled" : "Застосунок не увімкнено",
     "Authentication error" : "Помилка автентифікації",
     "Token expired. Please reload page." : "Строк дії токена скінчився. Будь ласка, перезавантажте сторінку.",
+    "Demonstrate a writing style that you would like to immitate" : "Продемонструйте стиль письма, який ви хотіли б наслідувати",
     "Share recipient is not a valid circle" : "Отримувач ресурсу відсутній у застосунку \"Кола\""
 },"pluralForm" :"nplurals=4; plural=(n % 1 == 0 && n % 10 == 1 && n % 100 != 11 ? 0 : n % 1 == 0 && n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : n % 1 == 0 && (n % 10 ==0 || (n % 10 >=5 && n % 10 <=9) || (n % 100 >=11 && n % 100 <=14 )) ? 2: 3);"
 }

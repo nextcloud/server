@@ -340,7 +340,6 @@
     "Context write" : "Írás környezet alapján",
     "Writes text in a given style based on the provided source material." : "Szöveget ír a megadott stílusban, a megadott forrásanyag alapján.",
     "Writing style" : "Írási stílus",
-    "Demonstrate a writing style that you would like to immitate" : "Mutasson be egy írási stílust, amelyet imitálni szeretne",
     "Source material" : "Forrásanyag",
     "The content that would like to be rewritten in the new writing style" : "A tartalom, amelyet újra szeretne írni az új írási stílusban",
     "Generated text" : "Előállított szöveg",
@@ -477,6 +476,7 @@
     "Application is not enabled" : "Az alkalmazás nincs engedélyezve",
     "Authentication error" : "Hitelesítési hiba",
     "Token expired. Please reload page." : "A token lejárt. Frissítse az oldalt.",
+    "Demonstrate a writing style that you would like to immitate" : "Mutasson be egy írási stílust, amelyet imitálni szeretne",
     "Share recipient is not a valid circle" : "A megosztás címzettje nem egy érvényes kör"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

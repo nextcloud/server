@@ -181,6 +181,7 @@ OC.L10N.register(
     "Email test was successfully sent" : "Тестовое письмо успешно отправлено",
     "You have not set or verified your email server configuration, yet. Please head over to the \"Basic settings\" in order to set them. Afterwards, use the \"Send email\" button below the form to verify your settings." : "Параметры сервера электронной почты ещё не заданы или не проверены. Задайте их в разделе основных параметров, затем проверьте кнопкой «Отправить сообщение» под формой.",
     "Transactional File Locking" : "Транзакционная блокировка файлов",
+    "Transactional File Locking is disabled. This is not a supported configuration. It may lead to difficult to isolate problems including file corruption. Please remove the `'filelocking.enabled' => false` configuration entry from your `config.php` to avoid these problems." : "Транзакционная блокировка файлов отключена. Такая конфигурация не поддерживается и может привести к трудноуловимым проблемам, вплоть до повреждения файлов. Чтобы избежать их, удалите из `config.php` параметр `'filelocking.enabled' => false`.",
     "The database is used for transactional file locking. To enhance performance, please configure memcache, if available." : "Транзакционная блокировка файлов работает через базу данных. Чтобы ускорить работу, настройте memcache, если он доступен.",
     "Forwarded for headers" : "Заголовки «forwarded for»",
     "Your \"trusted_proxies\" setting is not correctly set, it should be an array." : "Параметр «trusted_proxies» задан неверно: он должен быть массивом.",
