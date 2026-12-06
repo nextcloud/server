@@ -185,6 +185,8 @@ trait CommonSettingsTrait {
 			$templateParams['activeSectionType'] = $type;
 		}
 
+		// The prepended entry point translates labels during initialization.
+		Util::addTranslations(Application::APP_ID, init: true);
 		Util::addScript(Application::APP_ID, 'main', prepend: true);
 		Util::addStyle(Application::APP_ID, 'main');
 		return new TemplateResponse('settings', 'settings/frame', $templateParams);
