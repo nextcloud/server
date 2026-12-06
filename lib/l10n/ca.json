@@ -313,7 +313,6 @@
     "Context write" : "Escriptura de context",
     "Writes text in a given style based on the provided source material." : "Escriu text en un estil determinat basant-se en el material font proporcionat.",
     "Writing style" : "Estil d'escriptura",
-    "Demonstrate a writing style that you would like to immitate" : "Demostra un estil d'escriptura que t'agradaria imitar",
     "Source material" : "Material d'origen",
     "The content that would like to be rewritten in the new writing style" : "El contingut que voldria ser reescrit amb el nou estil d'escriptura",
     "Generated text" : "Text generat",
@@ -439,6 +438,7 @@
     "Application is not enabled" : "L'aplicació no està habilitada",
     "Authentication error" : "Error d'autenticació",
     "Token expired. Please reload page." : "El testimoni ha caducat. Torneu a carregar la pàgina.",
+    "Demonstrate a writing style that you would like to immitate" : "Demostra un estil d'escriptura que t'agradaria imitar",
     "Share recipient is not a valid circle" : "El destinatari de la compartició no és un cercle vàlid"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

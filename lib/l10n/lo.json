@@ -337,7 +337,6 @@
     "Context write" : "Context write",
     "Writes text in a given style based on the provided source material." : "Writes text in a given style based on the provided source material.",
     "Writing style" : "Writing style",
-    "Demonstrate a writing style that you would like to immitate" : "Demonstrate a writing style that you would like to immitate",
     "Source material" : "Source material",
     "The content that would like to be rewritten in the new writing style" : "The content that would like to be rewritten in the new writing style",
     "Generated text" : "Generated text",
@@ -468,6 +467,7 @@
     "Application is not enabled" : "Application is not enabled",
     "Authentication error" : "Authentication error",
     "Token expired. Please reload page." : "Token expired. Please reload page.",
+    "Demonstrate a writing style that you would like to immitate" : "Demonstrate a writing style that you would like to immitate",
     "Share recipient is not a valid circle" : "Share recipient is not a valid circle"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

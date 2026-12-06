@@ -342,7 +342,6 @@
     "Context write" : "文本撰写",
     "Writes text in a given style based on the provided source material." : "通过给出语料的风格生成文字",
     "Writing style" : "撰写风格",
-    "Demonstrate a writing style that you would like to immitate" : "展示你想模仿的写作风格",
     "Source material" : "来源材料",
     "The content that would like to be rewritten in the new writing style" : "希望以新文风重写的内容",
     "Generated text" : "生成的文本",
@@ -484,6 +483,7 @@
     "Application is not enabled" : "应用程序未启用",
     "Authentication error" : "认证出错",
     "Token expired. Please reload page." : "Token 过期，请刷新页面。",
+    "Demonstrate a writing style that you would like to immitate" : "展示你想模仿的写作风格",
     "Share recipient is not a valid circle" : "分享接收者不是有效的圈子"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

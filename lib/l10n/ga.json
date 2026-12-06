@@ -372,7 +372,6 @@
     "Context write" : "Comhthéacs scríobh",
     "Writes text in a given style based on the provided source material." : "Scríobhann sé téacs i stíl ar leith bunaithe ar an mbunábhar a cuireadh ar fáil.",
     "Writing style" : "Stíl scríbhneoireachta",
-    "Demonstrate a writing style that you would like to immitate" : "Taispeáin stíl scríbhneoireachta ar mhaith leat aithris a dhéanamh uirthi",
     "Source material" : "Bunábhar",
     "The content that would like to be rewritten in the new writing style" : "An t-ábhar ar mhaith leis a bheith athscríofa sa stíl scríbhneoireachta nua",
     "Generated text" : "Téacs ginte",
@@ -546,6 +545,7 @@
     "Application is not enabled" : "Níl feidhmchlár cumasaithe",
     "Authentication error" : "Earráid fhíordheimhnithe",
     "Token expired. Please reload page." : "Token imithe in éag. Athlódáil an leathanach le do thoil.",
+    "Demonstrate a writing style that you would like to immitate" : "Taispeáin stíl scríbhneoireachta ar mhaith leat aithris a dhéanamh uirthi",
     "Share recipient is not a valid circle" : "Ní ciorcal bailí é an faighteoir comhroinnte"
 },"pluralForm" :"nplurals=5; plural=(n==1 ? 0 : n==2 ? 1 : n<7 ? 2 : n<11 ? 3 : 4);"
 }
