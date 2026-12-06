@@ -684,18 +684,24 @@ class ObjectStoreStorage extends Common implements IChunkedFileWrite {
 		}
 
 		$this->copyObjects($sourceStorage, $sourceCache, $sourceCacheEntry);
-		if ($sourceStorage->instanceOfStorage(ObjectStoreStorage::class)) {
+		$preserveSourceCache = $sourceStorage->instanceOfStorage(ObjectStoreStorage::class);
+		if ($preserveSourceCache) {
 			/** @var ObjectStoreStorage $sourceStorage */
 			$sourceStorage->setPreserveCacheOnDelete(true);
 		}
-		if ($sourceCacheEntry->getMimeType() === ICacheEntry::DIRECTORY_MIMETYPE) {
-			$sourceStorage->rmdir($sourceInternalPath);
-		} else {
-			$sourceStorage->unlink($sourceInternalPath);
+		try {
+			$removed = $sourceCacheEntry->getMimeType() === ICacheEntry::DIRECTORY_MIMETYPE
+				? $sourceStorage->rmdir($sourceInternalPath)
+				: $sourceStorage->unlink($sourceInternalPath);
+		} finally {
+			if ($preserveSourceCache) {
+				/** @var ObjectStoreStorage $sourceStorage */
+				$sourceStorage->setPreserveCacheOnDelete(false);
+			}
 		}
-		if ($sourceStorage->instanceOfStorage(ObjectStoreStorage::class)) {
-			/** @var ObjectStoreStorage $sourceStorage */
-			$sourceStorage->setPreserveCacheOnDelete(false);
+		if (!$removed) {
+			// The target objects may contain data already removed during a failed recursive delete.
+			return false;
 		}
 		if ($this->getCache()->get($targetInternalPath)) {
 			$this->unlink($targetInternalPath);

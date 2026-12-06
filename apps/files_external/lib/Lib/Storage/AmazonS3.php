@@ -167,15 +167,13 @@ class AmazonS3 extends Common {
 				'MaxKeys' => 1,
 			]);
 
-			if (isset($result['Contents'])) {
+			if (!empty($result['Contents'])) {
 				$this->directoryCache[$path] = true;
 				return true;
 			}
 
-			// empty directories have their own object
-			$object = $this->headObject($path);
-
-			if ($object) {
+			// Some S3-compatible servers resolve a trailing slash to the file itself.
+			if (!$this->headObject(rtrim($path, '/')) && $this->headObject($path)) {
 				$this->directoryCache[$path] = true;
 				return true;
 			}

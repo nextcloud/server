@@ -41,6 +41,7 @@ class SwiftFactory {
 		private ICache $cache,
 		private array $params,
 		private LoggerInterface $logger,
+		private bool $useFilePaths = false,
 	) {
 	}
 
@@ -225,8 +226,10 @@ class SwiftFactory {
 		$objectStoreService = $client->objectStoreV1();
 
 		$autoCreate = isset($this->params['autocreate']) && $this->params['autocreate'] === true;
+		$container = $this->useFilePaths
+			? $objectStoreService->model(SwiftPathContainer::class, ['name' => $this->params['container']])
+			: $objectStoreService->getContainer($this->params['container']);
 		try {
-			$container = $objectStoreService->getContainer($this->params['container']);
 			if ($autoCreate) {
 				$container->getMetadata();
 			}
@@ -234,9 +237,10 @@ class SwiftFactory {
 		} catch (BadResponseError $ex) {
 			// if the container does not exist and autocreate is true try to create the container on the fly
 			if ($ex->getResponse()->getStatusCode() === 404 && $autoCreate) {
-				return $objectStoreService->createContainer([
+				$container->create([
 					'name' => $this->params['container']
 				]);
+				return $container;
 			} else {
 				throw new StorageNotAvailableException('Invalid response while trying to get container info', StorageNotAvailableException::STATUS_ERROR, $ex);
 			}

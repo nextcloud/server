@@ -71,6 +71,14 @@ use Psr\Log\LoggerInterface;
  * @internal Since 33.0.0. use IRootFolder and the Folder/File/Node API instead in new code.
  */
 class View {
+	/** @var (\Closure(string, array<string, array{?IStorage, string}>): void)|null */
+	private static ?\Closure $mutationGuard = null;
+	/** @var (\Closure(string, mixed): void)|null */
+	private static ?\Closure $deleteResultGuard = null;
+
+	/** @var null|\Closure(string, IStorage, string): void */
+	private static ?\Closure $published = null;
+
 	private string $fakeRoot = '';
 	private ILockingProvider $lockingProvider;
 	private bool $lockingEnabled;
@@ -79,9 +87,36 @@ class View {
 	private LoggerInterface $logger;
 
 	/**
+	 * Scope a mutation precondition to this operation, including the secondary views
+	 * used by the native trash backends. Callers match the absolute paths they own.
+	 *
+	 * @param \Closure(string, array<string, array{?IStorage, string}>): void $guard
+	 * @param (\Closure(string, mixed): void)|null $deleteResultGuard Observes the storage result for unlink and rmdir while locked
+	 * @template T
+	 * @param \Closure(): T $operation
+	 * @return T
+	 */
+	public static function withMutationGuard(\Closure $guard, \Closure $operation, ?\Closure $deleteResultGuard = null, ?\Closure $published = null): mixed {
+		$previousPublished = self::$published;
+		self::$published = $published;
+		$previousGuard = self::$mutationGuard;
+		$previousDeleteResultGuard = self::$deleteResultGuard;
+		self::$mutationGuard = $guard;
+		self::$deleteResultGuard = $deleteResultGuard;
+		try {
+			return $operation();
+		} finally {
+			self::$published = $previousPublished;
+			self::$mutationGuard = $previousGuard;
+			self::$deleteResultGuard = $previousDeleteResultGuard;
+		}
+	}
+
+	/**
+	 * @param list<string> $prelockedPaths Absolute paths locked by the caller for the lifetime of this view
 	 * @throws \Exception If $root contains an invalid path
 	 */
-	public function __construct(string $root = '') {
+	public function __construct(string $root = '', private readonly array $prelockedPaths = []) {
 		if (!Filesystem::isValidPath($root)) {
 			throw new \Exception();
 		}
@@ -250,8 +285,16 @@ class View {
 				[Filesystem::signal_param_path => $relPath]
 			);
 			$this->changeLock($relPath, ILockingProvider::LOCK_EXCLUSIVE, true);
-			$result = $mount->removeMount();
-			$this->changeLock($relPath, ILockingProvider::LOCK_SHARED, true);
+			try {
+				if (self::$mutationGuard !== null) {
+					(self::$mutationGuard)('delete', [$path => [$mount->getStorage(), '']]);
+				}
+				$result = $mount->removeMount();
+				$this->changeLock($relPath, ILockingProvider::LOCK_SHARED, true);
+			} catch (\Exception $e) {
+				$this->unlockFile($relPath, ILockingProvider::LOCK_EXCLUSIVE, true);
+				throw $e;
+			}
 			if ($result) {
 				\OC_Hook::emit(
 					Filesystem::CLASSNAME, 'post_umount',
@@ -787,6 +830,12 @@ class View {
 					$this->changeLock($source, ILockingProvider::LOCK_EXCLUSIVE, true);
 					try {
 						$this->changeLock($target, ILockingProvider::LOCK_EXCLUSIVE, true);
+						if (self::$mutationGuard !== null) {
+							(self::$mutationGuard)('move', [
+								$absolutePath1 => [$storage1, $internalPath1],
+								$absolutePath2 => [$storage2, $internalPath2],
+							]);
+						}
 
 						if ($checkSubMounts) {
 							$movedMounts = $mountManager->findIn($this->getAbsolutePath($source));
@@ -829,6 +878,9 @@ class View {
 						} elseif ($result) {
 							if ($internalPath1 !== '') { // don't do a cache update for moved mounts
 								$this->renameUpdate($storage1, $storage2, $internalPath1, $internalPath2);
+								if (self::$published !== null) {
+									(self::$published)($absolutePath2, $storage2, $internalPath2);
+								}
 							}
 						}
 					} catch (\Exception $e) {
@@ -974,6 +1026,12 @@ class View {
 
 					$this->changeLock($target, ILockingProvider::LOCK_EXCLUSIVE);
 					$lockTypePath2 = ILockingProvider::LOCK_EXCLUSIVE;
+				if (self::$mutationGuard !== null) {
+					(self::$mutationGuard)('copy', [
+						$absolutePath1 => [$storage1, $internalPath1],
+						$absolutePath2 => [$storage2, $internalPath2],
+					]);
+				}
 
 					if ($mount1->getMountPoint() === $mount2->getMountPoint()) {
 						if ($storage1) {
@@ -987,6 +1045,9 @@ class View {
 
 					if ($result) {
 						$this->copyUpdate($storage1, $storage2, $internalPath1, $internalPath2);
+						if (self::$published !== null) {
+							(self::$published)($absolutePath2, $storage2, $internalPath2);
+						}
 					}
 
 					$this->changeLock($target, ILockingProvider::LOCK_SHARED);
@@ -1219,10 +1280,19 @@ class View {
 					}
 				}
 				try {
+					if (self::$mutationGuard !== null && ($operation === 'rmdir' || $operation === 'unlink')) {
+						(self::$mutationGuard)('delete', [$absolutePath => [$storage, $internalPath]]);
+					}
 					if (!is_null($extraParam)) {
 						$result = $storage->$operation($internalPath, $extraParam);
 					} else {
 						$result = $storage->$operation($internalPath);
+					}
+					if ($result !== false && in_array('delete', $hooks, true)) {
+						$this->removeUpdate($storage, $internalPath);
+					}
+					if (self::$deleteResultGuard !== null && ($operation === 'rmdir' || $operation === 'unlink')) {
+						(self::$deleteResultGuard)($absolutePath, $result);
 					}
 				} catch (\Exception $e) {
 					if (in_array('write', $hooks, true) || in_array('delete', $hooks, true)) {
@@ -1233,9 +1303,6 @@ class View {
 					throw $e;
 				}
 
-				if ($result !== false && in_array('delete', $hooks, true)) {
-					$this->removeUpdate($storage, $internalPath);
-				}
 				if ($result !== false && in_array('write', $hooks, true) && $operation !== 'fopen' && $operation !== 'touch') {
 					$isCreateOperation = $operation === 'mkdir' || ($operation === 'file_put_contents' && in_array('create', $hooks, true));
 					$sizeDifference = $operation === 'mkdir' ? 0 : $result;
@@ -2212,18 +2279,21 @@ class View {
 	}
 
 	/**
-	 * Only lock files in data/user/files/
+	 * Lock user files and the legacy trash filesystem.
 	 *
 	 * @param string $path Absolute path to the file/folder we try to (un)lock
 	 * @return bool
 	 */
 	protected function shouldLockFile($path) {
 		$path = Filesystem::normalizePath($path);
+		if (in_array($path, $this->prelockedPaths, true)) {
+			return false;
+		}
 
 		$pathSegments = explode('/', $path);
 		if (isset($pathSegments[2])) {
-			// E.g.: /username/files/path-to-file
-			return ($pathSegments[2] === 'files') && (count($pathSegments) > 3);
+			return $pathSegments[2] === 'files_trashbin'
+				|| ($pathSegments[2] === 'files' && count($pathSegments) > 3);
 		}
 
 		return !str_starts_with($path, '/appdata_');

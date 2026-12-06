@@ -8,6 +8,7 @@
 namespace OC\Files\ObjectStore;
 
 use Aws\Result;
+use Aws\S3\Exception\S3Exception;
 use Exception;
 use OCP\Files\ObjectStore\IObjectStore;
 use OCP\Files\ObjectStore\IObjectStoreMetaData;
@@ -95,11 +96,17 @@ class S3 implements IObjectStore, IObjectStoreMultiPartUpload, IObjectStoreMetaD
 
 	#[\Override]
 	public function abortMultipartUpload($urn, $uploadId): void {
-		$this->getConnection()->abortMultipartUpload([
-			'Bucket' => $this->bucket,
-			'Key' => $urn,
-			'UploadId' => $uploadId,
-		]);
+		try {
+			$this->getConnection()->abortMultipartUpload([
+				'Bucket' => $this->bucket,
+				'Key' => $urn,
+				'UploadId' => $uploadId,
+			]);
+		} catch (S3Exception $e) {
+			if ($e->getAwsErrorCode() !== 'NoSuchUpload') {
+				throw $e;
+			}
+		}
 	}
 
 	private function parseS3Metadata(array $metadata): array {

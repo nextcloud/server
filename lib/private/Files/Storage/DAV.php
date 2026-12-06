@@ -927,12 +927,20 @@ class DAV extends Common {
 			return $this->getMetaFromPropfind($path, $response);
 		}
 	}
+
+	private function cacheEtag(string $remote): string {
+		// Nextcloud adds quotes when publishing a cached tag. A remote weak validator
+		// must keep its own identity without introducing quotes inside that value.
+		if (str_starts_with($remote, 'W/"')) {
+			return md5($remote);
+		}
+		$etag = trim($remote, '"');
+		return strlen($etag) > 40 ? md5($etag) : $etag;
+	}
+
 	private function getMetaFromPropfind(string $path, array $response): array {
 		if (isset($response['{DAV:}getetag'])) {
-			$etag = trim($response['{DAV:}getetag'], '"');
-			if (strlen($etag) > 40) {
-				$etag = md5($etag);
-			}
+			$etag = $this->cacheEtag($response['{DAV:}getetag']);
 		} else {
 			$etag = parent::getETag($path);
 		}
@@ -1109,7 +1117,7 @@ class DAV extends Common {
 			}
 			if (isset($response['{DAV:}getetag'])) {
 				$cachedData = $this->getCache()->get($path);
-				$etag = trim($response['{DAV:}getetag'], '"');
+				$etag = $this->cacheEtag($response['{DAV:}getetag']);
 				if (($cachedData === false) || (!empty($etag) && ($cachedData['etag'] !== $etag))) {
 					return true;
 				} elseif (isset($response['{http://open-collaboration-services.org/ns}share-permissions'])) {

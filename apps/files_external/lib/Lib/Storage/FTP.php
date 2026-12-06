@@ -14,6 +14,7 @@ use OC\Files\Storage\Common;
 use OC\Files\Storage\PolyFill\CopyDirectory;
 use OCP\Constants;
 use OCP\Files\FileInfo;
+use OCP\Files\GenericFileException;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\StorageNotAvailableException;
 use OCP\ITempManager;
@@ -103,11 +104,16 @@ class FTP extends Common {
 
 	#[\Override]
 	public function filemtime(string $path): int|false {
-		$result = $this->getConnection()->mdtm($this->buildPath($path));
+		$remotePath = $this->buildPath($path);
+		$result = $this->getConnection()->mdtm($remotePath);
 
 		if ($result === -1) {
 			if ($this->is_dir($path)) {
-				$list = $this->getConnection()->mlsd($this->buildPath($path));
+				$time = $this->getConnection()->mlstModificationTime($remotePath);
+				if ($time !== null) {
+					return $time;
+				}
+				$list = $this->getConnection()->mlsd($remotePath);
 				if (!$list) {
 					Server::get(LoggerInterface::class)->warning("Unable to get last modified date for ftp folder ($path), failed to list folder contents");
 					return time();
@@ -116,12 +122,7 @@ class FTP extends Common {
 					return $item['type'] === 'cdir';
 				}));
 				if ($currentDir) {
-					[$modify] = explode('.', $currentDir['modify'] ?? '', 2);
-					$time = \DateTime::createFromFormat('YmdHis', $modify);
-					if ($time === false) {
-						throw new \Exception("Invalid date format for directory: $currentDir");
-					}
-					return $time->getTimestamp();
+					return $this->modificationTime($currentDir) ?? time();
 				} else {
 					Server::get(LoggerInterface::class)->warning("Unable to get last modified date for ftp folder ($path), folder contents doesn't include current folder");
 					return time();
@@ -218,8 +219,50 @@ class FTP extends Common {
 
 	#[\Override]
 	public function opendir(string $path) {
-		$files = $this->getConnection()->nlist($this->buildPath($path));
-		return IteratorDirectory::wrap($files);
+		$remotePath = $this->buildPath($path);
+		if (!$this->secure) {
+			$names = $this->getConnection()->nlist($remotePath);
+			if ($names !== false) {
+				return IteratorDirectory::wrap($names);
+			}
+		}
+
+		$entries = $this->readDirectoryMetadata($remotePath);
+		if ($entries === false) {
+			if ($this->secure) {
+				// Older servers may only offer a usable names-only listing.
+				$this->connection = null;
+				$names = $this->getConnection()->nlist($remotePath);
+				if ($names !== false) {
+					return IteratorDirectory::wrap($names);
+				}
+			}
+			throw new StorageNotAvailableException('Could not list FTP directory');
+		}
+		$names = [];
+		foreach ($entries as $entry) {
+			if ($entry['type'] !== 'cdir' && $entry['type'] !== 'pdir') {
+				$names[] = $entry['name'];
+			}
+		}
+		return IteratorDirectory::wrap($names);
+	}
+
+	private function readDirectoryMetadata(string $remotePath): array|false {
+		$entries = $this->getConnection()->mlsd($remotePath);
+		if ($entries === false && $this->secure) {
+			// A failed TLS data transfer can leave unread replies on the control connection.
+			$this->connection = null;
+			$entries = $this->getConnection()->mlsd($remotePath);
+		}
+		return $entries;
+	}
+
+	private function modificationTime(array $entry): ?int {
+		// RFC 3659 makes the Modify fact optional and allows fractional seconds.
+		[$modify] = explode('.', $entry['modify'] ?? '', 2);
+		$time = \DateTime::createFromFormat('YmdHis', $modify);
+		return $time === false ? null : $time->getTimestamp();
 	}
 
 	#[\Override]
@@ -294,8 +337,11 @@ class FTP extends Common {
 				}
 				$source = fopen($tmpFile, $mode);
 				return CallbackWrapper::wrap($source, null, null, function () use ($tmpFile, $path): void {
-					$this->writeStream($path, fopen($tmpFile, 'r'));
-					unlink($tmpFile);
+					try {
+						$this->writeStream($path, fopen($tmpFile, 'r'));
+					} finally {
+						unlink($tmpFile);
+					}
 				});
 		}
 		return false;
@@ -303,16 +349,19 @@ class FTP extends Common {
 
 	#[\Override]
 	public function writeStream(string $path, $stream, ?int $size = null): int {
-		if ($size === null) {
-			$stream = CountWrapper::wrap($stream, function ($writtenSize) use (&$size): void {
-				$size = $writtenSize;
-			});
+		$bytes = 0;
+		$stream = CountWrapper::wrap($stream, static function (int $written) use (&$bytes): void {
+			$bytes = $written;
+		});
+		try {
+			$success = $this->getConnection()->fput($this->buildPath($path), $stream);
+		} finally {
+			fclose($stream);
 		}
-
-		$this->getConnection()->fput($this->buildPath($path), $stream);
-		fclose($stream);
-
-		return $size;
+		if (!$success || ($size !== null && $bytes !== $size)) {
+			throw new GenericFileException('Could not complete the FTP file transfer');
+		}
+		return $bytes;
 	}
 
 	public function readStream(string $path) {
@@ -339,13 +388,15 @@ class FTP extends Common {
 
 	#[\Override]
 	public function rename(string $source, string $target): bool {
-		$this->unlink($target);
 		return $this->getConnection()->rename($this->buildPath($source), $this->buildPath($target));
 	}
 
 	#[\Override]
 	public function getDirectoryContent(string $directory): \Traversable {
-		$files = $this->getConnection()->mlsd($this->buildPath($directory));
+		$files = $this->readDirectoryMetadata($this->buildPath($directory));
+		if ($files === false) {
+			throw new StorageNotAvailableException('Could not list FTP directory');
+		}
 		$mimeTypeDetector = Server::get(IMimeTypeDetector::class);
 
 		foreach ($files as $file) {
@@ -362,10 +413,7 @@ class FTP extends Common {
 			$data = [];
 			$data['mimetype'] = $isDir ? FileInfo::MIMETYPE_FOLDER : $mimeTypeDetector->detectPath($name);
 
-			// strip fractional seconds
-			[$modify] = explode('.', $file['modify'], 2);
-			$mtime = \DateTime::createFromFormat('YmdGis', $modify);
-			$data['mtime'] = $mtime === false ? time() : $mtime->getTimestamp();
+			$data['mtime'] = $this->modificationTime($file) ?? time();
 			if ($isDir) {
 				$data['size'] = -1; //unknown
 			} elseif (isset($file['size'])) {

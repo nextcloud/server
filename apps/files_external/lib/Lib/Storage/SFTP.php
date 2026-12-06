@@ -20,7 +20,9 @@ use OCP\Files\FileInfo;
 use OCP\Files\IMimeTypeDetector;
 use OCP\IUserSession;
 use OCP\Server;
+use phpseclib3\Net\SFTP as SFTPClient;
 use phpseclib3\Net\SFTP\Stream;
+use Psr\Log\LoggerInterface;
 
 /**
  * Uses phpseclib's Net\SFTP class and the Net\SFTP\Stream stream wrapper to
@@ -118,15 +120,15 @@ class SFTP extends Common {
 	 * @throws \Exception when the connection failed
 	 */
 	public function getConnection(): \phpseclib3\Net\SFTP {
-		if (!is_null($this->client)) {
+		if ($this->client !== null && $this->client->isConnected() && $this->client->isAuthenticated()) {
 			return $this->client;
 		}
 
 		$hostKeys = $this->readHostKeys();
-		$this->client = new \phpseclib3\Net\SFTP($this->host, $this->port);
+		$connection = new \phpseclib3\Net\SFTP($this->host, $this->port);
 
 		// The SSH Host Key MUST be verified before login().
-		$currentHostKey = $this->client->getServerPublicHostKey();
+		$currentHostKey = $connection->getServerPublicHostKey();
 		if (array_key_exists($this->host, $hostKeys)) {
 			if ($hostKeys[$this->host] !== $currentHostKey) {
 				throw new \Exception('Host public key does not match known key');
@@ -138,7 +140,7 @@ class SFTP extends Common {
 
 		$login = false;
 		foreach ($this->auth as $auth) {
-			$login = $this->client->login($this->user, $auth);
+			$login = $connection->login($this->user, $auth);
 			if ($login === true) {
 				break;
 			}
@@ -147,7 +149,10 @@ class SFTP extends Common {
 		if ($login === false) {
 			throw new \Exception('Login failed');
 		}
-		return $this->client;
+		if ($connection->pwd() === false) {
+			throw new \Exception('Failed to initialize the SFTP session');
+		}
+		return $this->client = $connection;
 	}
 
 	#[\Override]
@@ -187,7 +192,7 @@ class SFTP extends Common {
 	}
 
 	private function absPath(string $path): string {
-		return $this->root . $this->cleanPath($path);
+		return $this->root . trim($this->cleanPath(preg_replace('#/+#', '/', $path)), '/');
 	}
 
 	private function hostKeysPath(): string|false {
@@ -398,17 +403,107 @@ class SFTP extends Common {
 
 	#[\Override]
 	public function rename(string $source, string $target): bool {
+		$source = $this->absPath($source);
+		$target = $this->absPath($target);
 		try {
-			if ($this->file_exists($target)) {
-				$this->unlink($target);
+			$connection = $this->getConnection();
+			if ($source === $target) {
+				return $connection->lstat($source) !== false;
 			}
-			return $this->getConnection()->rename(
-				$this->absPath($source),
-				$this->absPath($target)
-			);
+			if ($this->overlappingPaths($source, $target)) {
+				return false;
+			}
+			return $this->publish($connection, $source, $target);
 		} catch (\Exception $e) {
 			return false;
 		}
+	}
+
+	private function overlappingPaths(string $source, string $target): bool {
+		return str_starts_with($target, rtrim($source, '/') . '/')
+			|| str_starts_with($source, rtrim($target, '/') . '/');
+	}
+
+	private function makeStagingDirectory(SFTPClient $connection, string $target): string|false {
+		$directory = dirname($target) . '/.nc-fileop-' . bin2hex(random_bytes(16)) . '.part';
+		return $connection->mkdir($directory, 0700) ? $directory : false;
+	}
+
+	/** Publish a complete file or directory without first deleting an existing destination. */
+	private function publish(SFTPClient $connection, string $source, string $target, bool $isCopy = false): bool {
+		$connection->clearStatCache();
+		$targetStat = $connection->lstat($target);
+		if ($targetStat === false) {
+			return $connection->rename($source, $target);
+		}
+		$sourceStat = $connection->lstat($source);
+		if ($sourceStat === false) {
+			return false;
+		}
+
+		if ($isCopy && $sourceStat['type'] === NET_SFTP_TYPE_REGULAR && $targetStat['type'] === NET_SFTP_TYPE_REGULAR) {
+			// A regular overwrite used to retain the destination inode's access settings.
+			// Restore its POSIX ownership and permission bits on the staged replacement.
+			if (isset($targetStat['gid']) && $targetStat['gid'] !== ($sourceStat['gid'] ?? null)
+				&& !$connection->chgrp($source, $targetStat['gid'])) {
+				return false;
+			}
+			if (isset($targetStat['uid']) && $targetStat['uid'] !== ($sourceStat['uid'] ?? null)
+				&& !$connection->chown($source, $targetStat['uid'])) {
+				return false;
+			}
+			if (isset($targetStat['mode']) && ($targetStat['mode'] & 0777) !== (($sourceStat['mode'] ?? 0) & 0777)
+				&& $connection->chmod($targetStat['mode'] & 0777, $source) === false) {
+				return false;
+			}
+		}
+
+		if ($targetStat['type'] !== NET_SFTP_TYPE_DIRECTORY && $sourceStat['type'] !== NET_SFTP_TYPE_DIRECTORY
+			&& ($connection->getNegotiatedVersion() >= 5 || ($connection->getSupportedExtensions()['posix-rename@openssh.com'] ?? null) === '1')) {
+			return $connection->posix_rename($source, $target);
+		}
+
+		$staging = $this->makeStagingDirectory($connection, $target);
+		if ($staging === false) {
+			return false;
+		}
+		$previous = $staging . '/previous';
+		$published = false;
+		try {
+			if (!$connection->rename($target, $previous)) {
+				return false;
+			}
+			$published = $connection->rename($source, $target);
+			return $published;
+		} finally {
+			if ($published) {
+				$this->cleanupStaging($staging);
+			} else {
+				// A lost acknowledgment can leave either rename completed. Never replace
+				// an existing target while reconciling and preserve the previous data.
+				try {
+					$connection = $this->getConnection();
+					$connection->clearStatCache();
+					if ($connection->lstat($previous) !== false && $connection->lstat($target) === false) {
+						$connection->rename($previous, $target);
+					}
+				} finally {
+					$this->cleanupStaging($staging, false);
+				}
+			}
+		}
+	}
+
+	private function cleanupStaging(string $directory, bool $recursive = true): void {
+		try {
+			$connection = $this->getConnection();
+			if ($recursive ? $connection->delete($directory) : $connection->rmdir($directory)) {
+				return;
+			}
+		} catch (\Exception $e) {
+			// A cleanup failure does not invalidate a committed operation.
+		}
+		Server::get(LoggerInterface::class)->warning('SFTP operation left a staging directory at {directory}', ['directory' => $directory]);
 	}
 
 	/**
@@ -420,6 +515,9 @@ class SFTP extends Common {
 			$path = $this->cleanPath($path);
 			$stat = $this->getConnection()->stat($this->absPath($path));
 
+			if ($stat === false) {
+				return false;
+			}
 			$mtime = isset($stat['mtime']) ? (int)$stat['mtime'] : -1;
 			$size = isset($stat['size']) ? (int)$stat['size'] : 0;
 
@@ -488,30 +586,74 @@ class SFTP extends Common {
 
 	#[\Override]
 	public function copy(string $source, string $target): bool {
-		if ($this->is_dir($source) || $this->is_dir($target)) {
-			return parent::copy($source, $target);
-		} else {
-			$absSource = $this->absPath($source);
-			$absTarget = $this->absPath($target);
-
+		$source = $this->absPath($source);
+		$target = $this->absPath($target);
+		try {
 			$connection = $this->getConnection();
-			$size = $connection->filesize($absSource);
-			if ($size === false) {
+			if ($source === $target) {
+				return $connection->lstat($source) !== false;
+			}
+			if ($this->overlappingPaths($source, $target)) {
 				return false;
 			}
-			for ($i = 0; $i < $size; $i += self::COPY_CHUNK_SIZE) {
-				/** @psalm-suppress InvalidArgument */
-				$chunk = $connection->get($absSource, false, $i, self::COPY_CHUNK_SIZE);
-				if ($chunk === false) {
+			$staging = $this->makeStagingDirectory($connection, $target);
+			if ($staging === false) {
+				return false;
+			}
+			try {
+				return $this->copyToNewPath($connection, $source, $staging . '/new', basename($staging))
+					&& $this->publish($connection, $staging . '/new', $target, true);
+			} finally {
+				$this->cleanupStaging($staging);
+			}
+		} catch (\Exception $e) {
+			return false;
+		}
+	}
+
+	private function copyToNewPath(SFTPClient $connection, string $source, string $target, string $stagingName): bool {
+		$stat = $connection->lstat($source);
+		if ($stat === false) {
+			return false;
+		}
+		if ($stat['type'] === NET_SFTP_TYPE_DIRECTORY) {
+			$children = $connection->nlist($source);
+			if ($children === false || !$connection->mkdir($target)) {
+				return false;
+			}
+			foreach ($children as $child) {
+				// Detect a destination inside the source reached through another directory alias.
+				if ($child === $stagingName) {
 					return false;
 				}
-				/** @psalm-suppress InternalMethod */
-				if (!$connection->put($absTarget, $chunk, \phpseclib3\Net\SFTP::SOURCE_STRING, $i)) {
+				if ($child !== '.' && $child !== '..'
+					&& !$this->copyToNewPath($connection, $source . '/' . $child, $target . '/' . $child, $stagingName)) {
 					return false;
 				}
 			}
 			return true;
 		}
+		if ($stat['type'] === NET_SFTP_TYPE_SYMLINK) {
+			// A regular file link has the same readable contents as it did in the legacy copy path.
+			// Following a directory link recursively can revisit an ancestor.
+			$stat = $connection->stat($source);
+		}
+		if ($stat === false || $stat['type'] !== NET_SFTP_TYPE_REGULAR || !isset($stat['size']) || $stat['size'] < 0) {
+			return false;
+		}
+		$size = $stat['size'];
+		if ($size === 0) {
+			return $connection->put($target, '');
+		}
+		for ($offset = 0; $offset < $size; $offset += self::COPY_CHUNK_SIZE) {
+			$length = min(self::COPY_CHUNK_SIZE, $size - $offset);
+			$chunk = $connection->get($source, false, $offset, $length);
+			if ($chunk === false || strlen($chunk) !== $length
+				|| !$connection->put($target, $chunk, SFTPClient::SOURCE_STRING, $offset === 0 ? -1 : $offset)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	#[\Override]

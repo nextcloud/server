@@ -531,22 +531,27 @@ abstract class Common implements Storage, ILockingStorage, IWriteStreamStorage, 
 
 		if ($sourceStorage->is_dir($sourceInternalPath)) {
 			$dh = $sourceStorage->opendir($sourceInternalPath);
-			$result = $this->mkdir($targetInternalPath);
-			if (is_resource($dh)) {
-				$result = true;
+			if (!is_resource($dh)) {
+				return false;
+			}
+			try {
+				$result = $this->mkdir($targetInternalPath) || $this->is_dir($targetInternalPath);
 				while ($result && ($file = readdir($dh)) !== false) {
 					if (!Filesystem::isIgnoredDir($file)) {
-						$result &= $this->copyFromStorage($sourceStorage, $sourceInternalPath . '/' . $file, $targetInternalPath . '/' . $file);
+						$result = $this->copyFromStorage($sourceStorage, $sourceInternalPath . '/' . $file, $targetInternalPath . '/' . $file);
 					}
 				}
+			} finally {
+				closedir($dh);
 			}
 		} else {
+			$expectedSize = $sourceStorage->filesize($sourceInternalPath);
 			$source = $sourceStorage->fopen($sourceInternalPath, 'r');
 			$result = false;
 			if ($source) {
 				try {
-					$this->writeStream($targetInternalPath, $source);
-					$result = true;
+					$written = $this->writeStream($targetInternalPath, $source);
+					$result = $expectedSize === false || $expectedSize < 0 || $written == $expectedSize;
 				} catch (NotPermittedException $e) {
 					Server::get(LoggerInterface::class)->warning('Failed to copy stream to storage', ['exception' => $e]);
 					throw new ForbiddenException($e->getMessage(), false, $e);
