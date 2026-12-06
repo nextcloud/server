@@ -814,6 +814,25 @@ class ManagerTest extends \Test\TestCase {
 		$this->assertEquals($share, $this->manager->getShareById('default:42'));
 	}
 
+	public static function dataGetShareByIdWithoutProviderPrefix(): array {
+		return [
+			[''],
+			['150'],
+			['invalid'],
+		];
+	}
+
+	#[DataProvider('dataGetShareByIdWithoutProviderPrefix')]
+	public function testGetShareByIdWithoutProviderPrefix(string $id): void {
+		$this->expectException(ShareNotFound::class);
+
+		$this->defaultProvider
+			->expects($this->never())
+			->method('getShareById');
+
+		$this->manager->getShareById($id);
+	}
+
 	public function testGetShareByIdOfDisabledInitiatorAsShareOwner(): void {
 		$this->config->method('getAppValue')
 			->willReturnMap([
