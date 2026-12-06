@@ -9,7 +9,8 @@
 			data-cy-files-upload-operations
 			:aria-controls="panelId"
 			:aria-expanded="open"
-			:aria-label="triggerLabel"
+			:aria-label="t('files', 'File operations')"
+			:aria-description="activeCount || issues ? triggerLabel : undefined"
 			:title="triggerLabel"
 			:variant="open || activeCount ? 'secondary' : 'tertiary'"
 			@click="setOpen(!open)">
@@ -153,7 +154,7 @@ const activeCount = computed(() => shownCards.value.filter((c) => c.active).leng
 const issues = computed(() => shownCards.value.filter((c) => c.issues > 0).length)
 const triggerLabel = computed(() => activeCount.value
 	? t('files', 'File operations, {count} active', { count: activeCount.value })
-	: issues.value ? t('files', 'File operations, {count} need attention', { count: issues.value }) : t('files', 'File operations'))
+	: issues.value ? t('files', 'Needs attention ({count})', { count: issues.value }) : t('files', 'File operations'))
 const visible = computed(() => shownCards.value.filter((c) => filter.value === 'all' || (filter.value === 'active' ? c.active : c.issues > 0)))
 const emptyText = computed(() => filter.value === 'active'
 	? t('files', 'No active operations')

@@ -56,7 +56,7 @@ onMounted(() => {
 	<div class="files-new-context-menu"
 		:style="{ left: `${x}px`, top: `${y}px` }">
 		<NcActions
-			:aria-label="t('files', 'New')"
+			:aria-label="t('files', 'Create new')"
 			:open="open"
 			force-menu
 			manual-open

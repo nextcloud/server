@@ -9,6 +9,7 @@ import type { UploadRetrySource } from '../store/uploadOperations.ts'
 import type { FileOperation, FileOperationStatus, SessionCommand } from '../services/fileOperationBatches.ts'
 import type { ServerItem, ServerSummary } from '../store/operationActivity.ts'
 
+import { logger } from '../utils/logger.ts'
 import { mdiContentCopy, mdiDeleteEmptyOutline, mdiDeleteForeverOutline, mdiDeleteOutline, mdiRestore, mdiFileMoveOutline, mdiPencilOutline, mdiUploadOutline } from '@mdi/js'
 import { t } from '@nextcloud/l10n'
 import { computed } from 'vue'
@@ -237,12 +238,20 @@ export const statusLabel: Record<EntryStatus, string> = {
 	uncertain: t('files', 'Result unknown'),
 }
 
+const loggedErrorCodes = new Set<string>()
+
 /**
  *
  * @param error Server error code or browser error message
  */
 export function entryReason(error?: string) {
+	if (!error) {
+		return ''
+	}
+
 	const reasons: Record<string, string> = {
+		invalid_operation_entry: t('files', 'Could not apply this action. Check the original file and its destination.'),
+		upload_source_unavailable: t('files', 'Select the original file again to retry this upload.'),
 		trash_unavailable: t('files', 'This storage cannot move the item to the trash.'),
 		operation_cancelled: t('files', 'Cancelled'),
 		undo_unavailable: t('files', 'The original item can no longer be restored safely.'),
@@ -270,5 +279,21 @@ export function entryReason(error?: string) {
 		operation_failed: t('files', 'File operation failed'),
 		operation_result_uncertain: t('files', 'Could not confirm the operation status'),
 	}
-	return error ? reasons[error] ?? error : ''
+	if (Object.prototype.hasOwnProperty.call(reasons, error)) {
+		return reasons[error]
+	}
+	// Session operations can already carry a translated error from the local executor.
+	if (Object.values(reasons).includes(error)) {
+		return error
+	}
+	// Keep machine codes useful for debugging without displaying them or logging raw paths.
+	const code = /^[a-z][a-z0-9_]{0,80}$/.test(error) ? error : undefined
+	if (code && !loggedErrorCodes.has(code)) {
+		if (loggedErrorCodes.size >= 64) {
+			loggedErrorCodes.clear()
+		}
+		loggedErrorCodes.add(code)
+		logger.debug('Unrecognized file operation error', { code })
+	}
+	return reasons.operation_failed
 }
