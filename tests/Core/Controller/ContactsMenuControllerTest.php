@@ -69,20 +69,14 @@ class ContactsMenuControllerTest extends TestCase {
 			$this->createMock(IEntry::class),
 			$this->createMock(IEntry::class),
 		];
-		$entries[0]->method('getProperty')
-			->with('UID')
-			->willReturn('member1');
-		$entries[1]->method('getProperty')
-			->with('UID')
-			->willReturn('member2');
 
 		$this->userSession->expects($this->atLeastOnce())
 			->method('getUser')
 			->willReturn($user);
 		$this->contactsManager->expects($this->once())
 			->method('getEntries')
-			->with($this->equalTo($user), $this->equalTo(null))
-			->willReturn(['contacts' => $entries]);
+			->with($this->equalTo($user), $this->equalTo(null), $this->equalTo(['member1', 'member3']))
+			->willReturn(['contacts' => [$entries[0]]]);
 
 		$this->teamManager->expects($this->once())
 			->method('getMembersOfTeam')
