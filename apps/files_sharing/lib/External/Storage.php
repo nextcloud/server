@@ -294,7 +294,7 @@ class Storage extends DAV implements ISharedStorage, IDisableEncryptionStorage, 
 		}
 		$this->updateChecked = true;
 		try {
-			return parent::hasUpdated('', $time);
+			return parent::hasUpdated('', $time) || $this->hasUpdatedOcmPermissions();
 		} catch (StorageInvalidException $e) {
 			// check if it needs to be removed
 			$this->checkStorageAvailability();
@@ -304,6 +304,36 @@ class Storage extends DAV implements ISharedStorage, IDisableEncryptionStorage, 
 			$this->checkStorageAvailability();
 			throw $e;
 		}
+	}
+
+	#[\Override]
+	public function getMetaData(string $path): ?array {
+		$data = parent::getMetaData($path);
+		// without the ownCloud property the parent assumes that nearly everything is permitted
+		$response = $data === null ? false : $this->propfind($path);
+		if ($response !== false
+			&& !isset($response['{http://owncloud.org/ns}permissions'])
+			&& (isset($response['{http://open-collaboration-services.org/ns}share-permissions'])
+				|| isset($response['{http://open-cloud-mesh.org/ns}share-permissions']))) {
+			$data['permissions'] = $this->getPermissions($path);
+		}
+		return $data;
+	}
+
+	/**
+	 * A permission change does not change the ETag, and the parent does not
+	 * compare the OCM property
+	 */
+	private function hasUpdatedOcmPermissions(): bool {
+		$response = $this->propfind('');
+		if ($response === false
+			|| !isset($response['{http://open-cloud-mesh.org/ns}share-permissions'])
+			|| isset($response['{http://open-collaboration-services.org/ns}share-permissions'])
+			|| isset($response['{http://owncloud.org/ns}permissions'])) {
+			return false;
+		}
+		$cached = $this->getCache()->get('');
+		return $cached !== false && $cached['permissions'] !== $this->getPermissions('');
 	}
 
 	#[\Override]
@@ -529,6 +559,9 @@ class Storage extends DAV implements ISharedStorage, IDisableEncryptionStorage, 
 				$ncPermissions |= match (strtolower($permission)) {
 					'read' => Constants::PERMISSION_READ,
 					'write' => Constants::PERMISSION_CREATE | Constants::PERMISSION_UPDATE,
+					'create' => Constants::PERMISSION_CREATE,
+					'update' => Constants::PERMISSION_UPDATE,
+					'delete' => Constants::PERMISSION_DELETE,
 					'share' => Constants::PERMISSION_SHARE,
 					default => throw new \Exception(),
 				};

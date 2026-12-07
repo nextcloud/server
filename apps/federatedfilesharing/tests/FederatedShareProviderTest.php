@@ -22,6 +22,7 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Federation\ICloudFederationProviderManager;
 use OCP\Federation\ICloudIdManager;
 use OCP\Files\File;
+use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\Storage\IStorage;
 use OCP\ICacheFactory;
@@ -531,6 +532,43 @@ class FederatedShareProviderTest extends \Test\TestCase {
 
 		$this->assertEquals(1, $share->getPermissions());
 		$this->assertEquals($expirationDate, $share->getExpirationDate());
+	}
+
+	/**
+	 * Node type, permissions before and after, whether the recipient is told
+	 */
+	#[\PHPUnit\Framework\Attributes\TestWith([File::class, 3, 1, true])]
+	#[\PHPUnit\Framework\Attributes\TestWith([File::class, 1, 3, true])]
+	#[\PHPUnit\Framework\Attributes\TestWith([File::class, 3, 3, false])]
+	#[\PHPUnit\Framework\Attributes\TestWith([File::class, 3, 11, false])]
+	#[\PHPUnit\Framework\Attributes\TestWith([Folder::class, 15, 1, false])]
+	public function testUpdateNotifiesTheRecipientOfAFile(string $nodeType, int $before, int $after, bool $notified): void {
+		$node = $this->createMock($nodeType);
+		$node->method('getId')->willReturn(42);
+		$node->method('getName')->willReturn('myFile');
+		$share = $this->shareManager->newShare();
+		$share->setSharedWith('user@server.com')
+			->setSharedBy('owner')
+			->setShareOwner('owner')
+			->setPermissions($before)
+			->setShareType(IShare::TYPE_REMOTE)
+			->setNode($node)
+			->setTarget('');
+		$this->tokenHandler->method('generateToken')->willReturn('token');
+		$this->addressHandler->method('generateRemoteURL')->willReturn('http://localhost/');
+		$this->contactsManager->method('search')->willReturn([]);
+		$this->notifications->method('sendRemoteShare')->willReturn(true);
+		$share = $this->provider->create($share);
+
+		$this->notifications->expects($this->exactly($notified ? 1 : 0))
+			->method('sendRecipientPermissionChange')
+			->with('https://server.com', (string)$share->getId(), 'token', $after)
+			->willThrowException(new \Exception('not delivered'));
+
+		$share->setPermissions($after);
+		$this->provider->update($share);
+
+		$this->assertSame($after, $this->provider->getShareById($share->getId())->getPermissions());
 	}
 
 	public static function dataTestUpdate(): array {

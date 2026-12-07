@@ -300,8 +300,12 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider, IV
 			throw new BadRequestException(['file.providerId']);
 		}
 
-		if ($notificationType !== 'SHARE_UNSHARED' || !$this->isS2SEnabled(true)) {
+		$isPermissionChange = $notificationType === 'SHARE_CHANGE_PERMISSION';
+		if (($notificationType !== 'SHARE_UNSHARED' && !$isPermissionChange) || !$this->isS2SEnabled(true)) {
 			throw new ActionNotSupportedException($notificationType);
+		}
+		if ($isPermissionChange) {
+			$this->validatePermissionChange($notification['file'], $shareType);
 		}
 
 		$candidates = $this->externalShareMapper->getSharesByRemoteId($providerId);
@@ -323,12 +327,47 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider, IV
 			if ($issued !== []) {
 				throw new ShareNotFound();
 			}
-			// already removed, e.g. when the notification is repeated
+			// nothing to do, e.g. when a removal is repeated
+			return;
+		}
+
+		if ($isPermissionChange) {
+			// an empty list is valid in OCM, as is "view" for web apps, but neither is supported for WebDAV
+			$permissions = $notification['file']['permissions'] ?? null;
+			if ($resourceType !== 'file' || $permissions === [] || in_array('view', $permissions ?? [], true)) {
+				throw new ActionNotSupportedException($notificationType);
+			}
+			foreach ($matches as $share) {
+				if ($share->getShareType() !== IShare::TYPE_USER) {
+					throw new ActionNotSupportedException($notificationType);
+				}
+			}
+			// nothing to store, the permissions are read from the WebDAV endpoint of the sender
 			return;
 		}
 
 		foreach ($matches as $share) {
 			$this->removeReceivedShare($share);
+		}
+	}
+
+	/**
+	 * Permissions are optional
+	 *
+	 * @throws BadRequestException
+	 */
+	private function validatePermissionChange(array $file, ?string $shareType): void {
+		if (!in_array($shareType, [null, 'user', 'group'], true)) {
+			throw new BadRequestException(['shareType']);
+		}
+		if (!array_key_exists('permissions', $file)) {
+			return;
+		}
+		$permissions = $file['permissions'];
+		$known = ['read', 'create', 'update', 'delete', 'write', 'share', 'view'];
+		if (!is_array($permissions) || !array_is_list($permissions)
+			|| array_filter($permissions, static fn (mixed $permission): bool => !in_array($permission, $known, true)) !== []) {
+			throw new BadRequestException(['file.permissions']);
 		}
 	}
 

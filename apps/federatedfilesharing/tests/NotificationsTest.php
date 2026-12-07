@@ -44,6 +44,8 @@ use OCP\OCM\IOCMProvider;
 use OCP\OCS\IDiscoveryService;
 use OCP\Security\Signature\ISignatureManager;
 use OCP\Security\Signature\Model\Signatory;
+use OCP\Share\Exceptions\ShareNotFound;
+use OCP\Share\IManager;
 use OCP\Share\IShare;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -404,7 +406,7 @@ class NotificationsTest extends \Test\TestCase {
 		$statuses['standard'] = ['accepted' => 201, 'rejected' => 400, 'not implemented' => 501][$change] ?? 503;
 		foreach ([1, 2] as $execution) {
 			foreach ($jobs as $argument) {
-				$job = new RetryJob($notifications, $time);
+				$job = new RetryJob($notifications, $this->createMock(IManager::class), $time);
 				$job->setArgument($argument);
 				$job->start($this->jobList);
 			}
@@ -424,7 +426,7 @@ class NotificationsTest extends \Test\TestCase {
 		$notifications->expects($this->once())->method('sendUpdateToRemote')->willReturn($result);
 		$time = $this->createMock(ITimeFactory::class);
 		$time->method('getTime')->willReturn(10000);
-		$job = new RetryJob($notifications, $time);
+		$job = new RetryJob($notifications, $this->createMock(IManager::class), $time);
 		$job->setArgument(['remote' => 'https://remote.example', 'remoteId' => '12', 'token' => 'secret', 'action' => 'withdraw', 'data' => '[]', 'try' => 0, 'lastRun' => 0]);
 		$jobList = $this->createMock(IJobList::class);
 		$jobList->expects($this->exactly($jobs))->method('add');
@@ -439,6 +441,14 @@ class NotificationsTest extends \Test\TestCase {
 	 * @return list<array{string, string}> URL and body of each POST
 	 */
 	private function postWithdrawal(array $statuses, ?bool $expected): array {
+		return $this->postUpdate('withdraw', [], $statuses, $expected);
+	}
+
+	/**
+	 * @param list<int|null> $statuses status per POST, null for a lost connection
+	 * @return list<array{string, string}> URL and body of each POST
+	 */
+	private function postUpdate(string $action, array $data, array $statuses, ?bool $expected): array {
 		$this->prepareSignedRemote();
 		$this->cloudFederationFactory->method('getCloudFederationNotification')
 			->willReturnCallback(static fn (): CloudFederationNotification => new CloudFederationNotification());
@@ -505,7 +515,7 @@ class NotificationsTest extends \Test\TestCase {
 			$this->logger,
 		);
 
-		$this->assertSame($expected, $this->getInstance()->sendUpdateToRemote('https://remote.example', '12', 'secret', 'withdraw'));
+		$this->assertSame($expected, $this->getInstance()->sendUpdateToRemote('https://remote.example', '12', 'secret', $action, $data));
 
 		return $posted;
 	}
@@ -596,5 +606,69 @@ class NotificationsTest extends \Test\TestCase {
 			->willReturn(self::legacyResult(true));
 
 		$instance->sendRemoteUnShare('https://remote.example', '12', 'secret');
+	}
+
+	#[TestWith([Constants::PERMISSION_READ, '["read"]'])]
+	#[TestWith([Constants::PERMISSION_READ | Constants::PERMISSION_UPDATE, '["read","update"]'])]
+	#[TestWith([Constants::PERMISSION_ALL, '["read","update","share"]'])]
+	public function testPermissionChangeNamesEachPermission(int $permissions, string $names): void {
+		$this->jobList->expects($this->never())->method('add');
+
+		$this->assertSame([[
+			'https://remote.example/ocm/notifications',
+			'{"notificationType":"SHARE_CHANGE_PERMISSION","resourceType":"file","notification":{"message":"permissions of the share changed","file":{"providerId":"12","permissions":' . $names . '}},"senderDomain":"local.example"}',
+		]], $this->postUpdate('permission_change', ['permissions' => $permissions], [201], true));
+	}
+
+	/**
+	 * Status of the only notification, then the result and the number of added jobs
+	 */
+	#[TestWith([204, true, 0])]
+	#[TestWith([400, null, 0])]
+	#[TestWith([501, null, 0])]
+	#[TestWith([408, false, 1])]
+	#[TestWith([429, false, 1])]
+	#[TestWith([503, false, 1])]
+	#[TestWith([null, false, 1])]
+	public function testPermissionChangeDelivery(?int $status, ?bool $expected, int $jobs): void {
+		$this->jobList->expects($this->exactly($jobs))
+			->method('add')
+			->with(RetryJob::class, $this->callback(static fn (array $argument): bool => $argument['action'] === 'permission_change'));
+
+		$this->assertCount(1, $this->postUpdate('permission_change', ['permissions' => Constants::PERMISSION_READ], [$status], $expected));
+	}
+
+	/**
+	 * The job was added when only reading was granted
+	 */
+	#[TestWith(['token', false, 1])]
+	#[TestWith(['token', true, 0])]
+	#[TestWith(['other token', false, 0])]
+	#[TestWith([null, false, 0])]
+	public function testQueuedPermissionChangeSendsTheCurrentPermissions(?string $currentToken, bool $expired, int $requests): void {
+		$shareManager = $this->createMock(IManager::class);
+		$lookup = $shareManager->expects($this->once())->method('getShareById')->with('ocFederatedSharing:12', null, false);
+		if ($currentToken === null) {
+			$lookup->willThrowException(new ShareNotFound());
+		} else {
+			$share = $this->createMock(IShare::class);
+			$share->method('getToken')->willReturn($currentToken);
+			$share->method('isExpired')->willReturn($expired);
+			$share->method('getPermissions')->willReturn(Constants::PERMISSION_READ | Constants::PERMISSION_UPDATE);
+			$lookup->willReturn($share);
+		}
+		$notifications = $this->createMock(Notifications::class);
+		$notifications->expects($this->exactly($requests))
+			->method('sendUpdateToRemote')
+			->with('https://remote.example', '12', 'token', 'permission_change', ['permissions' => Constants::PERMISSION_READ | Constants::PERMISSION_UPDATE], 1)
+			->willReturn(true);
+		$time = $this->createMock(ITimeFactory::class);
+		$time->method('getTime')->willReturn(10000);
+		$job = new RetryJob($notifications, $shareManager, $time);
+		$job->setArgument(['remote' => 'https://remote.example', 'remoteId' => '12', 'token' => 'token', 'action' => 'permission_change', 'data' => '{"permissions":1}', 'try' => 0, 'lastRun' => 0]);
+		$jobList = $this->createMock(IJobList::class);
+		$jobList->expects($this->never())->method('add');
+
+		$job->start($jobList);
 	}
 }

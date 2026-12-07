@@ -292,7 +292,70 @@ class CloudFederationProviderFilesWithdrawalTest extends TestCase {
 		$this->provider->verifiedResourceNotificationReceived($notificationType, 'file', [], 'a.example', null);
 	}
 
-	public function testPermissionChangeIsNotSupported(): void {
+	/**
+	 * File members sent next to providerId, then the expected status
+	 */
+	#[TestWith([['permissions' => ['read']], Http::STATUS_CREATED])]
+	#[TestWith([['permissions' => ['read', 'update']], Http::STATUS_CREATED])]
+	#[TestWith([['permissions' => ['read', 'write', 'share']], Http::STATUS_CREATED])]
+	#[TestWith([[], Http::STATUS_CREATED])]
+	#[TestWith([['permissions' => []], Http::STATUS_NOT_IMPLEMENTED])]
+	#[TestWith([['permissions' => ['view']], Http::STATUS_NOT_IMPLEMENTED])]
+	#[TestWith([['permissions' => null], Http::STATUS_BAD_REQUEST])]
+	#[TestWith([['permissions' => 'read'], Http::STATUS_BAD_REQUEST])]
+	#[TestWith([['permissions' => ['admin']], Http::STATUS_BAD_REQUEST])]
+	#[TestWith([['permissions' => [1]], Http::STATUS_BAD_REQUEST])]
+	#[TestWith([['permissions' => ['a' => 'read']], Http::STATUS_BAD_REQUEST])]
+	public function testPermissionChange(array $file, int $status): void {
+		$this->receive('a.example', '12', 'target');
+		$this->receive('a.example', '13', 'other-id');
+
+		$response = $this->buildController('a.example')->receiveNotification('SHARE_CHANGE_PERMISSION', 'file', null, ['file' => ['providerId' => '12'] + $file], 'a.example', null);
+
+		$this->assertSame($status, $response->getStatus());
+		$this->assertSame(['other-id', 'target'], $this->storedTokens());
+	}
+
+	/**
+	 * Another issuer or an unknown ID is acknowledged without effect
+	 */
+	#[TestWith(['b.example', '12'])]
+	#[TestWith(['a.example', '14'])]
+	public function testPermissionChangeOfUnknownShare(string $issuer, string $providerId): void {
+		$this->receive('a.example', '12', 'target');
+
+		$response = $this->buildController($issuer)->receiveNotification('SHARE_CHANGE_PERMISSION', 'file', null, ['file' => ['providerId' => $providerId, 'permissions' => ['read']]], $issuer, null);
+
+		$this->assertSame(Http::STATUS_CREATED, $response->getStatus());
+		$this->assertSame(['target'], $this->storedTokens());
+	}
+
+	#[TestWith(['folder', null])]
+	#[TestWith(['file', 'group'])]
+	public function testPermissionChangeRequiresMatchingTypes(string $resourceType, ?string $shareType): void {
+		$this->receive('a.example', '12', 'target');
+
+		$this->expectException(ShareNotFound::class);
+		$this->provider->verifiedResourceNotificationReceived('SHARE_CHANGE_PERMISSION', $resourceType, ['file' => ['providerId' => '12']], 'a.example', $shareType);
+	}
+
+	#[TestWith(['folder', 'user'])]
+	#[TestWith(['file', 'group'])]
+	public function testPermissionChangeIsOnlySupportedForFilesOfUsers(string $resourceType, string $shareType): void {
+		$this->receive('a.example', '12', 'target', $resourceType, $shareType);
+
+		$this->expectException(ActionNotSupportedException::class);
+		$this->provider->verifiedResourceNotificationReceived('SHARE_CHANGE_PERMISSION', $resourceType, ['file' => ['providerId' => '12']], 'a.example', $shareType);
+	}
+
+	public function testPermissionChangeWithUnknownShareType(): void {
+		$this->expectException(BadRequestException::class);
+		$this->provider->verifiedResourceNotificationReceived('SHARE_CHANGE_PERMISSION', 'file', ['file' => ['providerId' => '12']], 'a.example', 'circle');
+	}
+
+	public function testPermissionChangeOfShareWithoutRecordedIssuer(): void {
+		$this->provider->shareReceived($this->buildShare('a.example', '12', 'target'));
+
 		$this->expectException(ActionNotSupportedException::class);
 		$this->provider->verifiedResourceNotificationReceived('SHARE_CHANGE_PERMISSION', 'file', ['file' => ['providerId' => '12']], 'a.example', null);
 	}

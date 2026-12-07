@@ -12,6 +12,8 @@ use OCA\FederatedFileSharing\Notifications;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\BackgroundJob\Job;
+use OCP\Share\Exceptions\ShareNotFound;
+use OCP\Share\IManager;
 
 /**
  * Class RetryJob
@@ -32,6 +34,7 @@ class RetryJob extends Job {
 
 	public function __construct(
 		private Notifications $notifications,
+		private IManager $shareManager,
 		ITimeFactory $time,
 	) {
 		parent::__construct($time);
@@ -59,6 +62,21 @@ class RetryJob extends Job {
 		$action = $argument['action'];
 		$data = json_decode($argument['data'], true);
 		$try = (int)$argument['try'] + 1;
+
+		if ($action === 'permission_change') {
+			// send what is granted now, not what was granted when the job was added
+			try {
+				$share = $this->shareManager->getShareById('ocFederatedSharing:' . $remoteId, null, false);
+			} catch (ShareNotFound) {
+				$this->retainJob = false;
+				return;
+			}
+			if ($share->getToken() !== $token || $share->isExpired()) {
+				$this->retainJob = false;
+				return;
+			}
+			$data = ['permissions' => $share->getPermissions()];
+		}
 
 		$result = $this->notifications->sendUpdateToRemote($remote, $remoteId, $token, $action, $data, $try);
 

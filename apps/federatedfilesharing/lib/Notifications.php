@@ -14,6 +14,7 @@ use OC\ServerNotAvailableException;
 use OCA\FederatedFileSharing\Events\FederatedShareAddedEvent;
 use OCP\AppFramework\Http;
 use OCP\BackgroundJob\IJobList;
+use OCP\Constants;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Federation\ICloudFederationFactory;
 use OCP\Federation\ICloudFederationNotification;
@@ -31,11 +32,11 @@ class Notifications {
 	/** resource type used to offer files and folders, repeated by later notifications */
 	private const RESOURCE_TYPE = 'file';
 
-	private const WITHDRAWAL_RECEIVED = 'received';
-	private const WITHDRAWAL_NOT_SENT = 'not-sent';
-	private const WITHDRAWAL_UNSUPPORTED = 'unsupported';
-	private const WITHDRAWAL_REJECTED = 'rejected';
-	private const WITHDRAWAL_UNKNOWN = 'unknown';
+	private const NOTIFICATION_RECEIVED = 'received';
+	private const NOTIFICATION_NOT_SENT = 'not-sent';
+	private const NOTIFICATION_UNSUPPORTED = 'unsupported';
+	private const NOTIFICATION_REJECTED = 'rejected';
+	private const NOTIFICATION_UNKNOWN = 'unknown';
 
 	public function __construct(
 		private AddressHandler $addressHandler,
@@ -221,6 +222,16 @@ class Notifications {
 	}
 
 	/**
+	 * Tell the server of the recipient that the permissions of a file share changed
+	 *
+	 * @param string $remote server of the recipient
+	 * @param string $shareId local share ID, which the recipient knows as providerId
+	 */
+	public function sendRecipientPermissionChange(string $remote, string $shareId, string $token, int $permissions): void {
+		$this->sendUpdateToRemote($remote, $shareId, $token, 'permission_change', ['permissions' => $permissions]);
+	}
+
+	/**
 	 * forward accept reShare to remote server
 	 *
 	 * @param string $remote
@@ -257,11 +268,14 @@ class Notifications {
 		if ($action === 'withdraw') {
 			return $this->deliverWithdrawal((string)$remote, (string)$remoteId, (string)$token, $data, $try);
 		}
+		if ($action === 'permission_change') {
+			return $this->deliverPermissionChange((string)$remote, (string)$remoteId, (string)$token, $data, (int)$try);
+		}
 		if ($action === 'withdraw_standard') {
 			// the remote may have received the standard notification, so nothing else is sent
 			return match ($this->sendWithdrawal(rtrim((string)$remote, '/'), (string)$remoteId)) {
-				self::WITHDRAWAL_RECEIVED => true,
-				self::WITHDRAWAL_REJECTED, self::WITHDRAWAL_UNSUPPORTED => null,
+				self::NOTIFICATION_RECEIVED => true,
+				self::NOTIFICATION_REJECTED, self::NOTIFICATION_UNSUPPORTED => null,
 				default => false,
 			};
 		}
@@ -320,11 +334,11 @@ class Notifications {
 
 		if ($status === Http::STATUS_BAD_REQUEST || $status === Http::STATUS_NOT_IMPLEMENTED) {
 			switch ($this->sendWithdrawal($remoteDomain, $remoteId)) {
-				case self::WITHDRAWAL_RECEIVED:
+				case self::NOTIFICATION_RECEIVED:
 					return true;
-				case self::WITHDRAWAL_REJECTED:
+				case self::NOTIFICATION_REJECTED:
 					return null;
-				case self::WITHDRAWAL_UNKNOWN:
+				case self::NOTIFICATION_UNKNOWN:
 					// replaces the current job, keeping its number of attempts
 					$this->addRetryJob($remote, $remoteId, $token, 'withdraw_standard', $data, $try);
 					return null;
@@ -396,13 +410,64 @@ class Notifications {
 	}
 
 	/**
+	 * There is only the standard notification for this. A server which refuses
+	 * it keeps reading the permissions from our WebDAV endpoint.
+	 *
+	 * @return bool|null null if there is nothing left to retry
+	 */
+	private function deliverPermissionChange(string $remote, string $shareId, string $token, array $data, int $try): ?bool {
+		// "write" would also grant deleting. A shared file is never creatable or deletable over WebDAV.
+		$permissions = [];
+		$names = [
+			Constants::PERMISSION_READ => 'read',
+			Constants::PERMISSION_UPDATE => 'update',
+			Constants::PERMISSION_SHARE => 'share',
+		];
+		foreach ($names as $bit => $name) {
+			if ((int)$data['permissions'] & $bit) {
+				$permissions[] = $name;
+			}
+		}
+		if ($permissions === []) {
+			return null;
+		}
+
+		$outcome = $this->sendStandardNotification(rtrim($remote, '/'), 'SHARE_CHANGE_PERMISSION', [
+			'message' => 'permissions of the share changed',
+			'file' => ['providerId' => $shareId, 'permissions' => $permissions],
+		]);
+		if ($outcome === self::NOTIFICATION_RECEIVED) {
+			return true;
+		}
+		if ($outcome === self::NOTIFICATION_REJECTED || $outcome === self::NOTIFICATION_UNSUPPORTED) {
+			return null;
+		}
+
+		// only the first attempt adds a job, which then re-adds itself
+		if ($try === 0) {
+			$this->addRetryJob($remote, $shareId, $token, 'permission_change', $data, $try);
+		}
+		return false;
+	}
+
+	/**
 	 * Send SHARE_UNSHARED with senderDomain, without the legacy providerId and sharedSecret
 	 *
-	 * @return self::WITHDRAWAL_*
+	 * @return self::NOTIFICATION_*
 	 */
 	private function sendWithdrawal(string $remote, string $remoteId): string {
+		return $this->sendStandardNotification($remote, 'SHARE_UNSHARED', [
+			'message' => 'file is no longer shared with you',
+			'file' => ['providerId' => $remoteId],
+		]);
+	}
+
+	/**
+	 * @return self::NOTIFICATION_*
+	 */
+	private function sendStandardNotification(string $remote, string $type, array $content): string {
 		if ($this->appConfig->getValueBool('core', OCMSignatoryManager::APPCONFIG_SIGN_DISABLED, lazy: true)) {
-			return self::WITHDRAWAL_NOT_SENT;
+			return self::NOTIFICATION_NOT_SENT;
 		}
 
 		if ($this->addressHandler->urlContainProtocol($remote) === false) {
@@ -411,40 +476,37 @@ class Notifications {
 
 		try {
 			if (!$this->ocmDiscoveryService->discover($remote)->isEnabled()) {
-				return self::WITHDRAWAL_NOT_SENT;
+				return self::NOTIFICATION_NOT_SENT;
 			}
 			$senderDomain = $this->signatureManager->extractIdentityFromUri($this->signatoryManager->getLocalSignatory()->getKeyId());
 		} catch (\Exception $e) {
-			$this->logger->debug('Could not prepare share withdrawal', ['app' => 'federatedfilesharing', 'exception' => $e]);
-			return self::WITHDRAWAL_NOT_SENT;
+			$this->logger->debug('Could not prepare ' . $type . ' notification', ['app' => 'federatedfilesharing', 'exception' => $e]);
+			return self::NOTIFICATION_NOT_SENT;
 		}
 
 		$notification = new SenderDomainAwareCloudFederationNotification($senderDomain);
-		$notification->setMessage('SHARE_UNSHARED', self::RESOURCE_TYPE, '', [
-			'message' => 'file is no longer shared with you',
-			'file' => ['providerId' => $remoteId],
-		]);
+		$notification->setMessage($type, self::RESOURCE_TYPE, '', $content);
 
 		try {
 			$status = $this->federationProviderManager->sendCloudNotification($remote, $notification)->getStatusCode();
 		} catch (\Exception $e) {
-			$this->logger->info('Share withdrawal could not be delivered', ['app' => 'federatedfilesharing', 'exception' => $e]);
-			return self::WITHDRAWAL_UNKNOWN;
+			$this->logger->info($type . ' notification could not be delivered', ['app' => 'federatedfilesharing', 'exception' => $e]);
+			return self::NOTIFICATION_UNKNOWN;
 		}
 
 		if ($status >= 200 && $status < 300) {
-			return self::WITHDRAWAL_RECEIVED;
+			return self::NOTIFICATION_RECEIVED;
 		}
 		if ($status === Http::STATUS_NOT_IMPLEMENTED) {
-			return self::WITHDRAWAL_UNSUPPORTED;
+			return self::NOTIFICATION_UNSUPPORTED;
 		}
 		if ($status >= 400 && $status < 500
 			&& $status !== Http::STATUS_REQUEST_TIMEOUT
 			&& $status !== Http::STATUS_TOO_MANY_REQUESTS) {
-			$this->logger->warning('Share withdrawal was rejected with status ' . $status, ['app' => 'federatedfilesharing']);
-			return self::WITHDRAWAL_REJECTED;
+			$this->logger->warning($type . ' notification was rejected with status ' . $status, ['app' => 'federatedfilesharing']);
+			return self::NOTIFICATION_REJECTED;
 		}
-		return self::WITHDRAWAL_UNKNOWN;
+		return self::NOTIFICATION_UNKNOWN;
 	}
 
 	/**
