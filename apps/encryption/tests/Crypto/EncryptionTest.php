@@ -401,4 +401,78 @@ class EncryptionTest extends TestCase {
 
 		$this->instance->prepareDecryptAll($input, $output, 'user');
 	}
+
+	public function testEncryptUsesConsecutivePositionsForMultipleBlocks(): void {
+		$blockSize = $this->instance->getUnencryptedBlockSize(true);
+		$this->invokePrivate($this->instance, 'fileKey', ['file-key']);
+		$this->invokePrivate($this->instance, 'version', [2]);
+
+		$encryptedBlocks = [];
+		$this->cryptMock->expects($this->exactly(2))
+			->method('symmetricEncryptFileContent')
+			->willReturnCallback(function ($data, $fileKey, $version, $position) use (&$encryptedBlocks): string {
+				$encryptedBlocks[] = [$data, $position];
+				return 'encrypted-' . $position;
+			});
+
+		$result = $this->instance->encrypt(str_repeat('a', $blockSize * 2), '4');
+
+		$this->assertSame([
+			[str_repeat('a', $blockSize), '4'],
+			[str_repeat('a', $blockSize), '5'],
+		], $encryptedBlocks);
+		$this->assertSame('encrypted-4encrypted-5', $result);
+	}
+
+	public static function dataEncryptCompleteBlocksWithEndSuffix(): array {
+		return [
+			'one block' => [1, '9end', ['9']],
+			'two blocks' => [2, '7end', ['7', '8']],
+		];
+	}
+
+	/**
+	 * The stream wrapper only expects the `end` suffix on a final incomplete block
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataEncryptCompleteBlocksWithEndSuffix')]
+	public function testEncryptNeverMarksCompleteBlocksAsEnd(int $blocks, string $position, array $expectedPositions): void {
+		$blockSize = $this->instance->getUnencryptedBlockSize(true);
+		$this->invokePrivate($this->instance, 'fileKey', ['file-key']);
+		$this->invokePrivate($this->instance, 'version', [2]);
+
+		$positions = [];
+		$this->cryptMock->expects($this->exactly($blocks))
+			->method('symmetricEncryptFileContent')
+			->willReturnCallback(function ($data, $fileKey, $version, $position) use (&$positions): string {
+				$positions[] = $position;
+				return 'encrypted-' . $position;
+			});
+
+		$result = $this->instance->encrypt(str_repeat('b', $blockSize * $blocks), $position);
+
+		$this->assertSame($expectedPositions, $positions);
+		$this->assertSame(implode('', array_map(static fn (string $position): string => 'encrypted-' . $position, $expectedPositions)), $result);
+	}
+
+	public function testEncryptLeavesTrailingPartialBlockToEnd(): void {
+		$blockSize = $this->instance->getUnencryptedBlockSize(true);
+		$this->keyManagerMock->method('getFileKey')->willReturn('file-key');
+		$this->keyManagerMock->method('addSystemKeys')->willReturnArgument(1);
+		$this->instance->begin('/foo/bar', 'user1', 'w', [], ['users' => []]);
+
+		$encryptedBlocks = [];
+		$this->cryptMock->expects($this->exactly(2))
+			->method('symmetricEncryptFileContent')
+			->willReturnCallback(function ($data, $fileKey, $version, $position) use (&$encryptedBlocks): string {
+				$encryptedBlocks[] = [$data, $position];
+				return 'encrypted-' . $position;
+			});
+
+		$this->assertSame('encrypted-7', $this->instance->encrypt(str_repeat('c', $blockSize) . 'tail', '7end'));
+		$this->assertSame('encrypted-8end', $this->instance->end('/foo/bar', '8end'));
+		$this->assertSame([
+			[str_repeat('c', $blockSize), '7'],
+			['tail', '8end'],
+		], $encryptedBlocks);
+	}
 }

@@ -2396,9 +2396,6 @@
     <ArgumentTypeCoercion>
       <code><![CDATA['\OCP\Files\IHomeStorage']]></code>
     </ArgumentTypeCoercion>
-    <ImplementedParamTypeMismatch>
-      <code><![CDATA[$position]]></code>
-    </ImplementedParamTypeMismatch>
     <InternalClass>
       <code><![CDATA[new View()]]></code>
       <code><![CDATA[new View()]]></code>
@@ -2411,7 +2408,12 @@
       <code><![CDATA[$pos]]></code>
     </PossiblyFalseArgument>
     <PossiblyFalseOperand>
-      <code><![CDATA[$this->crypt->symmetricEncryptFileContent($chunk, $this->fileKey, $this->version + 1, (string)$position)]]></code>
+      <code><![CDATA[$this->crypt->symmetricEncryptFileContent(
+				$chunk,
+				$this->fileKey,
+				$this->version + 1,
+				(string)$blockPosition,
+			)]]></code>
     </PossiblyFalseOperand>
   </file>
   <file src="apps/encryption/lib/KeyManager.php">
