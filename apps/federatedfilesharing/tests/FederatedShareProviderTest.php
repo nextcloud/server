@@ -14,7 +14,9 @@ use OC\Federation\CloudIdManager;
 use OCA\FederatedFileSharing\AddressHandler;
 use OCA\FederatedFileSharing\FederatedShareProvider;
 use OCA\FederatedFileSharing\Notifications;
+use OCA\FederatedFileSharing\Settings\Admin;
 use OCA\FederatedFileSharing\TokenHandler;
+use OCP\AppFramework\Services\IInitialState;
 use OCP\Constants;
 use OCP\Contacts\IManager as IContactsManager;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -24,6 +26,7 @@ use OCP\Federation\ICloudIdManager;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
 use OCP\Files\Storage\IStorage;
+use OCP\IAppConfig;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IDBConnection;
@@ -51,6 +54,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 	protected LoggerInterface $logger;
 	protected IRootFolder&MockObject $rootFolder;
 	protected IConfig&MockObject $config;
+	protected IAppConfig&MockObject $appConfig;
 	protected IUserManager&MockObject $userManager;
 	protected \OCP\GlobalScale\IConfig&MockObject $gsConfig;
 	protected IManager $shareManager;
@@ -73,6 +77,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->rootFolder = $this->createMock(IRootFolder::class);
 		$this->config = $this->createMock(IConfig::class);
+		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		//$this->addressHandler = new AddressHandler(\OC::$server->getURLGenerator(), $this->l);
 		$this->addressHandler = $this->createMock(AddressHandler::class);
@@ -103,6 +108,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 			$this->gsConfig,
 			$this->cloudFederationProviderManager,
 			$this->logger,
+			$this->appConfig,
 		);
 
 		$this->shareManager = Server::get(IManager::class);
@@ -127,6 +133,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 
 		/** @var File&MockObject $node */
 		$node = $this->createMock(File::class);
+		$node->method('getStorage')->willReturn($this->createMock(IStorage::class));
 		$node->method('getId')->willReturn(42);
 		$node->method('getName')->willReturn('myFile');
 
@@ -229,6 +236,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$share = $this->shareManager->newShare();
 
 		$node = $this->createMock(File::class);
+		$node->method('getStorage')->willReturn($this->createMock(IStorage::class));
 		$node->method('getId')->willReturn(42);
 		$node->method('getName')->willReturn('myFile');
 		$node->method('getInternalPath')->willReturn('myFile');
@@ -267,6 +275,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$share = $this->shareManager->newShare();
 
 		$node = $this->createMock(File::class);
+		$node->method('getStorage')->willReturn($this->createMock(IStorage::class));
 		$node->method('getId')->willReturn(42);
 		$node->method('getName')->willReturn('myFile');
 
@@ -321,6 +330,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$share = $this->shareManager->newShare();
 
 		$node = $this->createMock(File::class);
+		$node->method('getStorage')->willReturn($this->createMock(IStorage::class));
 		$node->method('getId')->willReturn(42);
 		$node->method('getName')->willReturn('myFile');
 
@@ -375,6 +385,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$share = $this->shareManager->newShare();
 
 		$node = $this->createMock(File::class);
+		$node->method('getStorage')->willReturn($this->createMock(IStorage::class));
 		$node->method('getId')->willReturn(42);
 		$node->method('getName')->willReturn('myFile');
 
@@ -409,6 +420,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$share = $this->shareManager->newShare();
 
 		$node = $this->createMock(File::class);
+		$node->method('getStorage')->willReturn($this->createMock(IStorage::class));
 		$node->method('getId')->willReturn(42);
 		$node->method('getName')->willReturn('myFile');
 
@@ -473,6 +485,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 					$this->gsConfig,
 					$this->cloudFederationProviderManager,
 					$this->logger,
+					$this->appConfig,
 				]
 			)
 			->onlyMethods(['sendPermissionUpdate'])
@@ -481,6 +494,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$share = $this->shareManager->newShare();
 
 		$node = $this->createMock(File::class);
+		$node->method('getStorage')->willReturn($this->createMock(IStorage::class));
 		$node->method('getId')->willReturn(42);
 		$node->method('getName')->willReturn('myFile');
 
@@ -542,6 +556,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 
 	public function testGetSharedBy(): void {
 		$node = $this->createMock(File::class);
+		$node->method('getStorage')->willReturn($this->createMock(IStorage::class));
 		$node->method('getId')->willReturn(42);
 		$node->method('getName')->willReturn('myFile');
 
@@ -590,6 +605,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 
 	public function testGetSharedByWithNode(): void {
 		$node = $this->createMock(File::class);
+		$node->method('getStorage')->willReturn($this->createMock(IStorage::class));
 		$node->method('getId')->willReturn(42);
 		$node->method('getName')->willReturn('myFile');
 
@@ -618,6 +634,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$this->provider->create($share);
 
 		$node2 = $this->getMockBuilder(File::class)->getMock();
+		$node2->method('getStorage')->willReturn($this->createMock(IStorage::class));
 		$node2->method('getId')->willReturn(43);
 		$node2->method('getName')->willReturn('myOtherFile');
 
@@ -639,6 +656,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 
 	public function testGetSharedByWithReshares(): void {
 		$node = $this->createMock(File::class);
+		$node->method('getStorage')->willReturn($this->createMock(IStorage::class));
 		$node->method('getId')->willReturn(42);
 		$node->method('getName')->willReturn('myFile');
 
@@ -683,6 +701,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 
 	public function testGetSharedByWithLimit(): void {
 		$node = $this->createMock(File::class);
+		$node->method('getStorage')->willReturn($this->createMock(IStorage::class));
 		$node->method('getId')->willReturn(42);
 		$node->method('getName')->willReturn('myFile');
 
@@ -874,6 +893,79 @@ class FederatedShareProviderTest extends \Test\TestCase {
 			[false, 'yes', false],
 			[false, 'no', false],
 		];
+	}
+
+	public static function dataStoredThirdPartySharingPreference(): array {
+		return [
+			'unset' => [null, null, true],
+			'string yes' => ['setValueString', 'yes', true],
+			'string no' => ['setValueString', 'no', false],
+			'boolean false' => ['setValueBool', false, false],
+			'boolean true' => ['setValueBool', true, false],
+			'integer zero' => ['setValueInt', 0, false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataStoredThirdPartySharingPreference')]
+	public function testStoredThirdPartySharingPreference(?string $setter, string|bool|int|null $value, bool $expected): void {
+		$key = 'federated_third_party_sharing_enabled';
+		$appConfig = Server::get(IAppConfig::class);
+		$this->appConfig->method('getValueString')
+			->willReturnCallback($appConfig->getValueString(...));
+		$appConfig->deleteKey('files_sharing', $key);
+		// the admin form also reads the other federation settings
+		$this->config->method('getAppValue')->willReturnArgument(2);
+		$this->cloudFederationProviderManager->method('isReady')->willReturn(false);
+
+		$state = [];
+		$initialState = $this->createMock(IInitialState::class);
+		$initialState->method('provideInitialState')
+			->willReturnCallback(function (string $name, mixed $data) use (&$state): void {
+				$state[$name] = $data;
+			});
+		$admin = new Admin(
+			$this->provider,
+			$this->gsConfig,
+			$this->l,
+			$this->createMock(IURLGenerator::class),
+			$initialState,
+		);
+
+		try {
+			if ($setter !== null) {
+				$appConfig->$setter('files_sharing', $key, $value);
+			}
+			$this->assertSame($expected, $this->provider->isThirdPartySharingEnabled());
+			$admin->getForm();
+			$this->assertSame($expected, $state['thirdPartySharingEnabled']);
+		} finally {
+			$appConfig->deleteKey('files_sharing', $key);
+		}
+	}
+
+	public function testThirdPartySharingPreferenceRoundTrip(): void {
+		$key = 'federated_third_party_sharing_enabled';
+		$config = Server::get(IConfig::class);
+		$this->appConfig->method('getValueString')
+			->willReturnCallback(Server::get(IAppConfig::class)->getValueString(...));
+		$previous = $config->getAppValue('files_sharing', $key, '');
+
+		try {
+			$config->deleteAppValue('files_sharing', $key);
+			$this->assertTrue($this->provider->isThirdPartySharingEnabled());
+
+			$config->setAppValue('files_sharing', $key, 'no');
+			$this->assertFalse($this->provider->isThirdPartySharingEnabled());
+
+			$config->setAppValue('files_sharing', $key, 'yes');
+			$this->assertTrue($this->provider->isThirdPartySharingEnabled());
+		} finally {
+			if ($previous === '') {
+				$config->deleteAppValue('files_sharing', $key);
+			} else {
+				$config->setAppValue('files_sharing', $key, $previous);
+			}
+		}
 	}
 
 	public function testGetSharesInFolder(): void {
