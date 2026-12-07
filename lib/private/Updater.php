@@ -60,7 +60,7 @@ class Updater extends BasicEmitter {
 		private IConfig $config,
 		private IAppConfig $appConfig,
 		private Checker $checker,
-		private ?LoggerInterface $log,
+		private LoggerInterface $log,
 		private Installer $installer,
 		private IAppManager $appManager,
 	) {

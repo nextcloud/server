@@ -8931,48 +8931,6 @@
       <code><![CDATA[$response->getBody()]]></code>
     </PossiblyInvalidArgument>
   </file>
-  <file src="lib/private/Files/Storage/FailedStorage.php">
-    <PossiblyInvalidArgument>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-      <code><![CDATA[$this->e->getCode()]]></code>
-    </PossiblyInvalidArgument>
-  </file>
   <file src="lib/private/Files/Storage/Local.php">
     <ArgumentTypeCoercion>
       <code><![CDATA['OCA\GroupFolders\ACL\ACLStorageWrapper']]></code>
@@ -10648,48 +10606,6 @@
       <code><![CDATA[getUID]]></code>
       <code><![CDATA[getUID]]></code>
       <code><![CDATA[instanceOfStorage]]></code>
-      <code><![CDATA[n]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
-      <code><![CDATA[t]]></code>
       <code><![CDATA[toArray]]></code>
     </PossiblyNullReference>
     <PossiblyUndefinedVariable>
@@ -10997,39 +10913,6 @@
     <ArgumentTypeCoercion>
       <code><![CDATA[$previousEnableStates[$app]]]></code>
     </ArgumentTypeCoercion>
-    <PossiblyNullReference>
-      <code><![CDATA[debug]]></code>
-      <code><![CDATA[debug]]></code>
-      <code><![CDATA[debug]]></code>
-      <code><![CDATA[error]]></code>
-      <code><![CDATA[error]]></code>
-      <code><![CDATA[error]]></code>
-      <code><![CDATA[error]]></code>
-      <code><![CDATA[error]]></code>
-      <code><![CDATA[error]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[warning]]></code>
-    </PossiblyNullReference>
     <PossiblyUndefinedArrayOffset>
       <code><![CDATA[$stacks[$type]]]></code>
     </PossiblyUndefinedArrayOffset>
