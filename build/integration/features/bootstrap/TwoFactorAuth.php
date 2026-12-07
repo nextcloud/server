@@ -11,7 +11,7 @@ use Behat\Step\When;
 use GuzzleHttp\Client;
 use PHPUnit\Framework\Assert;
 
-require __DIR__ . '/autoload.php';
+require __DIR__ . '/../../vendor/autoload.php';
 
 /**
  * Steps for logins that are waiting for their second factor
