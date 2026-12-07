@@ -19,6 +19,9 @@ trait AppConfiguration {
 	/** @var ResponseInterface */
 	private $response = null;
 
+	/** @var array<string, list<string>> config keys queued by deleteServerConfig(), by app id */
+	private array $configsToDelete = [];
+
 	abstract public function sendingTo($verb, $url);
 	abstract public function sendingToWith($verb, $url, $body);
 	abstract public function theOCSStatusCodeShouldBe($statusCode);
@@ -59,7 +62,21 @@ trait AppConfiguration {
 	 * @param string $value
 	 */
 	protected function deleteServerConfig($app, $parameter) {
-		$this->sendingTo('DELETE', "/apps/testing/api/v1/app/{$app}/{$parameter}");
+		$this->configsToDelete[$app][] = $parameter;
+	}
+
+	/**
+	 * Run resetAppConfigs() and delete the configs it queued in one request
+	 */
+	private function resetServerConfigs(): void {
+		$this->resetAppConfigs();
+		if ($this->configsToDelete === []) {
+			return;
+		}
+
+		$query = http_build_query(['keys' => $this->configsToDelete]);
+		$this->configsToDelete = [];
+		$this->sendingTo('DELETE', '/apps/testing/api/v1/app?' . $query);
 		$this->theHTTPStatusCodeShouldBe('200');
 		if ($this->apiVersion === 1) {
 			$this->theOCSStatusCodeShouldBe('100');
@@ -100,7 +117,7 @@ trait AppConfiguration {
 			$this->setStatusTestingApp(true);
 		}
 
-		$this->resetAppConfigs();
+		$this->resetServerConfigs();
 
 		$this->currentUser = $user;
 	}
@@ -117,7 +134,7 @@ trait AppConfiguration {
 			$user = $this->currentUser;
 			$this->currentUser = 'admin';
 
-			$this->resetAppConfigs();
+			$this->resetServerConfigs();
 
 			$this->setStatusTestingApp(false);
 			$this->currentUser = $user;
