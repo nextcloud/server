@@ -94,11 +94,7 @@ class MetadataRequestService {
 	 * @psalm-return array<int, IFilesMetadata>
 	 */
 	public function getMetadataFromFileIds(array $fileIds): array {
-		$qb = $this->dbConnection->getQueryBuilder();
-		$qb->select('file_id', 'json', 'sync_token')
-			->from(self::TABLE_METADATA)
-			->where($qb->expr()->in('file_id', $qb->createNamedParameter($fileIds, IQueryBuilder::PARAM_INT_ARRAY)))
-			->runAcrossAllShards();
+		$chunks = array_chunk($fileIds, IQueryBuilder::MAX_IN_PARAMETERS);
 
 		$list = [];
 		$result = $qb->executeQuery();
@@ -110,9 +106,8 @@ class MetadataRequestService {
 			} catch (FilesMetadataNotFoundException) {
 				continue;
 			}
-			$list[$fileId] = $metadata;
+			$result->closeCursor();
 		}
-		$result->closeCursor();
 
 		return $list;
 	}
