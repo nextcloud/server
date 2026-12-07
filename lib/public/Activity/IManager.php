@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCP\Activity;
 
+use OCP\Activity\Exceptions\ActivityResourceTypeNotFoundException;
 use OCP\Activity\Exceptions\FilterNotFoundException;
 use OCP\Activity\Exceptions\IncompleteActivityException;
 use OCP\Activity\Exceptions\SettingNotFoundException;
@@ -130,6 +131,20 @@ interface IManager {
 	 * @since 30.0.0 throws {@see SettingNotFoundException} instead of \InvalidArgumentException
 	 */
 	public function getSettingById(string $id): ActivitySettings;
+
+	/**
+	 * Invalid registrations are logged and left out.
+	 *
+	 * @return array<non-empty-string, IActivityResourceType> keyed by {@see IActivityResourceType::getId}
+	 * @since 36.0.0
+	 */
+	public function getActivityResourceTypes(): array;
+
+	/**
+	 * @throws ActivityResourceTypeNotFoundException when the resource type was not found
+	 * @since 36.0.0
+	 */
+	public function getActivityResourceType(string $id): IActivityResourceType;
 
 	/**
 	 * @param string $type
