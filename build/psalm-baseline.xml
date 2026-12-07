@@ -8905,11 +8905,6 @@
     </InvalidOperand>
     <PossiblyFalseArgument>
       <code><![CDATA[$dh]]></code>
-      <code><![CDATA[$dir]]></code>
-      <code><![CDATA[$dir]]></code>
-      <code><![CDATA[$dir]]></code>
-      <code><![CDATA[$sourceStream]]></code>
-      <code><![CDATA[$targetStream]]></code>
     </PossiblyFalseArgument>
     <PossiblyInvalidOperand>
       <code><![CDATA[$result]]></code>
