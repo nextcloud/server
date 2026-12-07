@@ -55,8 +55,6 @@
     "_%n day_::_%n days_" : ["%n den","%n dny","%n dnů","%n dny"],
     "_%n hour_::_%n hours_" : ["%n hodina","%n hodiny","%n hodin","%n hodiny"],
     "_%n minute_::_%n minutes_" : ["%n minuta","%n minuty","%n minut","%n minuty"],
-    "%s (in %s)" : "%s (v %s)",
-    "%s (%s ago)" : "%s (před %s)",
     "Calendar: %s" : "Kalendář: %s",
     "Date: %s" : "Datum: %s",
     "Description: %s" : "Popis: %s",
@@ -252,7 +250,6 @@
     "Events" : "Události",
     "Untitled task" : "Nepojmenovaný úkol",
     "Completed on %s" : "Dokončeno %s",
-    "Due on %s by %s" : "Termín do %s od %s",
     "Due on %s" : "Termín do %s",
     "This is an example contact" : "Toto je kontakt pro ukázku",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Vítejte v Nextcloud Kalendáři!\n\nToto je událost pro ukázku – prozkoumejte flexibilitu plánování pomoc Nextcloud Kalendáře upravením čeho chcete!\n\nS Nextcloud Kalendářem je možné:\n- Jednoduše vytvářet, upravovat a spravovat události.\n- Vytvářet vícero kalendářů a sdílet je s kolegy, přáteli či rodinou.\n- Zjišťovat dostupnost a zobrazovat své doby nedostupnosti ostatním.\n- Hladce napojovat na aplikace a zřízení prostřednictvím CalDAV.\n- Přizpůsobit si svůj dojem z používání: plánovat opakující se události, upravovat notifikace a ostatní nastavení.",
@@ -352,6 +349,8 @@
     "Date:" : "Datum:",
     "Where:" : "Kde:",
     "Description:" : "Popis:",
+    "%s (in %s)" : "%s (v %s)",
+    "%s (%s ago)" : "%s (před %s)",
     "Organizer:" : "Organizátor:",
     "Attendees:" : "Účastníci:",
     "Title:" : "Název:",
@@ -360,6 +359,7 @@
     "Link:" : "Odkaz:",
     "Occurring:" : "Vyskytující se:",
     "More options at %s" : "Další volby viz %s",
+    "Due on %s by %s" : "Termín do %s od %s",
     "Delegate:" : "Delegovat:"
 },"pluralForm" :"nplurals=4; plural=(n == 1 && n % 1 == 0) ? 0 : (n >= 2 && n <= 4 && n % 1 == 0) ? 1: (n % 1 != 0 ) ? 2 : 3;"
 }

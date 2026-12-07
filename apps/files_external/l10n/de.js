@@ -168,7 +168,7 @@ OC.L10N.register(
     "Connected" : "Verbunden",
     "Error" : "Fehler",
     "Indeterminate" : "Unbestimmt",
-    "Incomplete configuration" : "Unvollständige Einrichtung",
+    "Incomplete configuration" : "Unvollständige Konfiguration",
     "Unauthorized" : "Nicht autorisiert",
     "Network error" : "Netzwerkfehler",
     "Access key" : "Zugangsschlüssel",

@@ -35,7 +35,7 @@ OC.L10N.register(
     "Away" : "Afwezig",
     "Busy" : "Bezet",
     "Do not disturb" : "Niet storen",
-    "Invisible" : "Verborgen",
+    "Invisible" : "Onzichtbaar",
     "Offline" : "Offline",
     "Set status" : "Status instellen",
     "There was an error saving the new status" : "Er is een fout opgetreden bij het bewaren van de nieuwe status",
@@ -46,6 +46,6 @@ OC.L10N.register(
     "Today" : "Vandaag",
     "This week" : "Deze week",
     "Mute all notifications" : "Onderdruk alle meldingen",
-    "Appear offline" : "Offline weergeven"
+    "Appear offline" : "Als offline weergeven"
 },
 "nplurals=2; plural=(n != 1);");

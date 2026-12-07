@@ -19,18 +19,11 @@
     "File copied" : "檔案複製",
     "Tag assigned" : "標籤指派",
     "Someone" : "某人",
-    "%s created %s" : "%s 建立了 %s",
-    "%s modified %s" : "%s 修改了 %s",
-    "%s deleted %s" : "%s 刪除了 %s",
-    "%s accessed %s" : "%s 存取了 %s",
-    "%s renamed %s" : "%s 重新命名了 %s",
-    "%s copied %s" : "%s 複製了 %s",
     "%1$s assigned %2$s to %3$s" : "%1$s 指派了 %2$s 給 %3$s",
     "Operation #%s does not exist" : "操作 #%s 不存在",
     "Entity %s is invalid" : "實體 %s 無效",
     "Entity %s does not exist" : "實體 %s 不存在",
     "No events are chosen." : "未選擇事件。",
-    "Entity %s has no event %s" : "實體 %s 沒有事件 %s",
     "The provided operation data is too long" : "提供的操作資料過長",
     "Operation %s is invalid" : "操作 #%s 無效",
     "Operation %s does not exist" : "操作 %s 不存在",
@@ -126,6 +119,13 @@
     "Request user agent" : "請求使用者代理字串",
     "Group membership" : "群組成員資格",
     "is member of" : "是成員的群組",
-    "is not member of" : "不是成員的群組"
+    "is not member of" : "不是成員的群組",
+    "%s created %s" : "%s 建立了 %s",
+    "%s modified %s" : "%s 修改了 %s",
+    "%s deleted %s" : "%s 刪除了 %s",
+    "%s accessed %s" : "%s 存取了 %s",
+    "%s renamed %s" : "%s 重新命名了 %s",
+    "%s copied %s" : "%s 複製了 %s",
+    "Entity %s has no event %s" : "實體 %s 沒有事件 %s"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

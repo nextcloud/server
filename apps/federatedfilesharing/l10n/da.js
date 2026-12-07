@@ -22,7 +22,6 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Fødereret cloud-deling",
     "Sharing" : "Deling",
     "Federated file sharing" : "Fødereret fildeling",
-    "Provide federated file sharing across servers" : "Giver fødereret fildeling på tværs af servere",
     "Confirm data upload to lookup server" : "Bekræft overførsel af data til opslagsserveren",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Når det er slået til, bliver alle kontoegenskaber (fx e-mailadresse), hvis synlighed er sat til \"udgivet\", automatisk synkroniseret og sendt til et eksternt system og gjort tilgængelige i en offentlig, global adressebog.",
     "Enable data upload" : "Aktivér overførsel af data",
@@ -66,6 +65,7 @@ OC.L10N.register(
     "Remote share" : "Ekstern deling",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Vil du tilføje den eksterne deling {name} fra {owner}@{remote}?",
     "Remote share password" : "Adgangskode til ekstern deling",
-    "Incoming share could not be processed" : "Indgående deling kunne ikke behandles"
+    "Incoming share could not be processed" : "Indgående deling kunne ikke behandles",
+    "Provide federated file sharing across servers" : "Giver fødereret fildeling på tværs af servere"
 },
 "nplurals=2; plural=(n != 1);");

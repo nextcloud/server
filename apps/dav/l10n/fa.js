@@ -55,8 +55,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n روز","%n روز"],
     "_%n hour_::_%n hours_" : ["%n ساعت","%n ساعت"],
     "_%n minute_::_%n minutes_" : ["%n دقیقه","%n دقیقه"],
-    "%s (in %s)" : "%s (در %s)",
-    "%s (%s ago)" : "%s (%s پیش)",
     "Calendar: %s" : "تقویم: %s",
     "Date: %s" : "تاریخ: %s",
     "Description: %s" : "توضیحات: %s",
@@ -257,7 +255,6 @@ OC.L10N.register(
     "Events" : "رویدادها",
     "Untitled task" : "وظیفه بدون عنوان",
     "Completed on %s" : "تکمیل شده در %s",
-    "Due on %s by %s" : "موعد تحویل %s تا %s",
     "Due on %s" : "موعد تحویل %s",
     "This is an example contact" : "این یک مخاطب نمونه است",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "به نکست‌کلود تقویم خوش آمدید!",
@@ -357,6 +354,8 @@ OC.L10N.register(
     "Date:" : "تاریخ:",
     "Where:" : "مکان:",
     "Description:" : "توضیحات:",
+    "%s (in %s)" : "%s (در %s)",
+    "%s (%s ago)" : "%s (%s پیش)",
     "Organizer:" : "برگزارکننده:",
     "Attendees:" : "شرکت‌کنندگان:",
     "Title:" : "عنوان:",
@@ -365,6 +364,7 @@ OC.L10N.register(
     "Link:" : "پیوند:",
     "Occurring:" : "زمان وقوع:",
     "More options at %s" : "گزینه‌های بیشتر در %s",
+    "Due on %s by %s" : "موعد تحویل %s تا %s",
     "Delegate:" : "نماینده:"
 },
 "nplurals=2; plural=(n > 1);");

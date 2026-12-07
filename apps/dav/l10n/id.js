@@ -58,8 +58,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n hari"],
     "_%n hour_::_%n hours_" : ["%n jam"],
     "_%n minute_::_%n minutes_" : ["%n menit"],
-    "%s (in %s)" : "%s (dalam %s)",
-    "%s (%s ago)" : "%s (%s yang lalu)",
     "Calendar: %s" : "Kalender: %s",
     "Date: %s" : "Tanggal: %s",
     "Description: %s" : "Deskripsi: %s",
@@ -277,7 +275,6 @@ OC.L10N.register(
     "Events" : "Acara",
     "Untitled task" : "Tugas tanpa judul",
     "Completed on %s" : "Selesai pada %s",
-    "Due on %s by %s" : "Jatuh tempo pada %s oleh %s",
     "Due on %s" : "Jatuh tempo pada %s",
     "This is an example contact" : "Ini adalah contoh kontak",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Selamat datang di Kalender Nextcloud!\n\nIni adalah acara contoh - jelajahi fleksibilitas perencanaan dengan Kalender Nextcloud dengan melakukan perubahan apa pun yang Anda inginkan!\n\nDengan Kalender Nextcloud, Anda dapat:\n- Membuat, mengedit, dan mengelola acara dengan mudah.\n- Membuat beberapa kalender dan membagikannya dengan rekan tim, teman, atau keluarga.\n- Memeriksa ketersediaan dan menampilkan waktu sibuk Anda kepada orang lain.\n- Terintegrasi dengan lancar dengan aplikasi dan perangkat melalui CalDAV.\n- Menyesuaikan pengalaman Anda: jadwalkan acara berulang, sesuaikan notifikasi, dan pengaturan lainnya.",
@@ -379,6 +376,8 @@ OC.L10N.register(
     "Date:" : "Tanggal:",
     "Where:" : "Tempat:",
     "Description:" : "Deskripsi:",
+    "%s (in %s)" : "%s (dalam %s)",
+    "%s (%s ago)" : "%s (%s yang lalu)",
     "Organizer:" : "Penyelenggara:",
     "Attendees:" : "Peserta:",
     "Title:" : "Judul:",
@@ -387,6 +386,7 @@ OC.L10N.register(
     "Link:" : "Tautan:",
     "Occurring:" : "Berlangsung:",
     "More options at %s" : "Opsi lainnya di %s",
+    "Due on %s by %s" : "Jatuh tempo pada %s oleh %s",
     "Delegate:" : "Delegasi:"
 },
 "nplurals=1; plural=0;");

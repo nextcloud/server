@@ -19,7 +19,6 @@
     "Federated Cloud Sharing" : "Федерално споделување",
     "Sharing" : "Споделување",
     "Federated file sharing" : "Федерално споделување на датотеки",
-    "Provide federated file sharing across servers" : "Обезбедете федерално споделување на датотеки помеѓу сервери",
     "Unable to update federated files sharing config" : "Неможе да се ажурираат параметрите за федерално споделување",
     "Adjust how people can share between servers. This includes shares between people on this server as well if they are using federated sharing." : "Прилагодете како луѓето можат да споделуваат помеѓу серверите. Ова ги вклучува споделувањата помеѓу корисниците на овој сервер, како и доколку користат федерално споделување.",
     "Allow people on this server to send shares to other servers (this option also allows WebDAV access to public shares)" : "Дозволи им на корисниците на овој сервер да испраќаат споделувања со други сервери (оваа можност истотака дозволува WebDAV пристап до јавни споделувања)",
@@ -51,6 +50,7 @@
     "Remote share" : "Далечинско споделување",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Дали сакате да додадете далечинско споделување на {name} од {owner}@{remote}?",
     "Remote share password" : "Лозинка за далечинско споделување",
-    "Incoming share could not be processed" : "Долдовен споделен ресурс не може да се обработи"
+    "Incoming share could not be processed" : "Долдовен споделен ресурс не може да се обработи",
+    "Provide federated file sharing across servers" : "Обезбедете федерално споделување на датотеки помеѓу сервери"
 },"pluralForm" :"nplurals=2; plural=(n % 10 == 1 && n % 100 != 11) ? 0 : 1;"
 }

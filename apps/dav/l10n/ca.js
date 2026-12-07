@@ -55,8 +55,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n dia","%n dies"],
     "_%n hour_::_%n hours_" : ["%n hora","%n hores"],
     "_%n minute_::_%n minutes_" : ["%n minut","%n minuts"],
-    "%s (in %s)" : "%s (d'aquí a %s)",
-    "%s (%s ago)" : "%s (fa %s)",
     "Calendar: %s" : "Calendari: %s",
     "Date: %s" : "Data: %s",
     "Description: %s" : "Descripció: %s",
@@ -212,7 +210,6 @@ OC.L10N.register(
     "Events" : "Esdeveniments",
     "Untitled task" : "Tasca sense títol",
     "Completed on %s" : "Completada el %s",
-    "Due on %s by %s" : "Venç el %s a les %s",
     "Due on %s" : "Venç el %s",
     "System Address Book" : "Llibreta d'adreces del sistema",
     "DAV system address book" : "Llibreta d'adreces del sistema DAV",
@@ -288,6 +285,8 @@ OC.L10N.register(
     "Date:" : "Data:",
     "Where:" : "Ubicació:",
     "Description:" : "Descripció:",
+    "%s (in %s)" : "%s (d'aquí a %s)",
+    "%s (%s ago)" : "%s (fa %s)",
     "Organizer:" : "Organització:",
     "Attendees:" : "Assistents:",
     "Title:" : "Títol:",
@@ -295,6 +294,7 @@ OC.L10N.register(
     "Location:" : "Ubicació:",
     "Link:" : "Enllaç:",
     "Occurring:" : "Ocorrent:",
-    "More options at %s" : "Més opcions a %s"
+    "More options at %s" : "Més opcions a %s",
+    "Due on %s by %s" : "Venç el %s a les %s"
 },
 "nplurals=2; plural=(n != 1);");

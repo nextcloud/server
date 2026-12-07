@@ -56,8 +56,6 @@
     "_%n day_::_%n days_" : ["%n日"],
     "_%n hour_::_%n hours_" : ["%n時間"],
     "_%n minute_::_%n minutes_" : ["%n分"],
-    "%s (in %s)" : "%s（%s後）",
-    "%s (%s ago)" : "%s（%s前）",
     "Calendar: %s" : "カレンダー:%s",
     "Date: %s" : "日付:%s",
     "Description: %s" : "説明:%s",
@@ -268,7 +266,6 @@
     "Events" : "イベント",
     "Untitled task" : "タイトルなしタスク",
     "Completed on %s" : "%sに完了",
-    "Due on %s by %s" : "期限日%s が%sにより設定",
     "Due on %s" : "期限日：%s",
     "This is an example contact" : "これは連絡先の例です",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Nextcloudカレンダーへようこそ！\n\nNextcloudカレンダーの柔軟なプランニングをお試しください！\n\nNextcloudカレンダーなら、こんなことができます：\n- イベントを簡単に作成、編集、管理できます。\n- 複数のカレンダーを作成し、チームメイトや友人、家族と共有できます。\n- 空き時間を確認し、忙しい時間を他の人に表示する。\n- CalDAV経由でアプリやデバイスとシームレスに統合。\n- 定期的なイベントのスケジュール、通知やその他の設定など、エクスペリエンスをカスタマイズできます。",
@@ -370,6 +367,8 @@
     "Date:" : "日付:",
     "Where:" : "場所:",
     "Description:" : "説明:",
+    "%s (in %s)" : "%s（%s後）",
+    "%s (%s ago)" : "%s（%s前）",
     "Organizer:" : "主催者:",
     "Attendees:" : "参加者:",
     "Title:" : "タイトル:",
@@ -378,6 +377,7 @@
     "Link:" : "リンク:",
     "Occurring:" : "発生:",
     "More options at %s" : "%s のその他のオプション",
+    "Due on %s by %s" : "期限日%s が%sにより設定",
     "Delegate:" : "委任者："
 },"pluralForm" :"nplurals=1; plural=0;"
 }
