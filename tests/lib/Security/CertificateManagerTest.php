@@ -102,6 +102,16 @@ class CertificateManagerTest extends \Test\TestCase {
 		$this->assertEqualsArrays($certificateStore, $this->certificateManager->listCertificates());
 	}
 
+	public function testHasCertificates(): void {
+		$this->assertFalse($this->invokePrivate($this->certificateManager, 'hasCertificates'));
+
+		$this->certificateManager->addCertificate(file_get_contents(__DIR__ . '/../../data/certificates/goodCertificate.crt'), 'GoodCertificate');
+		$this->assertTrue($this->invokePrivate($this->certificateManager, 'hasCertificates'));
+
+		$this->certificateManager->removeCertificate('GoodCertificate');
+		$this->assertFalse($this->invokePrivate($this->certificateManager, 'hasCertificates'));
+	}
+
 	public function testAddInvalidCertificate(): void {
 		$this->expectException(\Exception::class);
 		$this->expectExceptionMessage('Certificate could not get parsed.');
