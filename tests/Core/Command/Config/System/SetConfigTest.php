@@ -60,7 +60,8 @@ class SetConfigTest extends TestCase {
 	public function testSet($configNames, $newValue, $existingData, $expectedValue): void {
 		$this->systemConfig->expects($this->once())
 			->method('setValue')
-			->with($configNames[0], $expectedValue);
+			->with($configNames[0], $expectedValue)
+			->willReturn(true);
 		$this->systemConfig->method('getValue')
 			->with($configNames[0])
 			->willReturn($existingData);
@@ -74,6 +75,13 @@ class SetConfigTest extends TestCase {
 				['value', $newValue],
 				['type', 'string'],
 			]);
+
+		$this->consoleOutput->expects($this->once())
+			->method('writeln')
+			->with($this->logicalAnd(
+				$this->stringContains(' set to '),
+				$this->logicalNot($this->stringContains('already set to')),
+			));
 
 		$this->invokePrivate($this->command, 'execute', [$this->consoleInput, $this->consoleOutput]);
 	}
@@ -115,36 +123,27 @@ class SetConfigTest extends TestCase {
 
 	public static function dataAlreadySet(): array {
 		return [
-			[['name'], 'same', 'same', null],
-			[['a', 'b', 'c'], 'foobar', 'foobar', ['b' => ['c' => 'foobar']]],
-			[['name'], true, 'true', null, 'boolean'],
-			[['name'], 42, '42', null, 'integer'],
+			[['name'], 'same', 'string', null, 'same'],
+			[['a', 'b', 'c'], 'foobar', 'string', ['b' => ['c' => 'foobar']], ['b' => ['c' => 'foobar']]],
+			[['name'], 'true', 'boolean', null, true],
+			[['name'], '42', 'integer', null, 42],
 		];
 	}
 
 	/**
-	 * @param array $configNames
-	 * @param mixed $storedValue For nested keys, leaf value; for single key, the stored value
-	 * @param string $inputValue
-	 * @param mixed|null $existingNested Root array for nested names; unused for single key
-	 * @param string $type
+	 * @param string[] $configNames
+	 * @param mixed $existingData Existing value of the first config name, only read for nested names
+	 * @param mixed $expectedValue Value passed to the system config
 	 */
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataAlreadySet')]
-	public function testAlreadySet($configNames, $storedValue, $inputValue, $existingNested, $type = 'string'): void {
-		$this->systemConfig->expects($this->never())
-			->method('setValue');
-
-		if (count($configNames) === 1) {
-			$this->systemConfig->method('getKeys')
-				->willReturn([$configNames[0]]);
-			$this->systemConfig->method('getValue')
-				->with($configNames[0])
-				->willReturn($storedValue);
-		} else {
-			$this->systemConfig->method('getValue')
-				->with($configNames[0])
-				->willReturn($existingNested);
-		}
+	public function testAlreadySet(array $configNames, string $inputValue, string $type, mixed $existingData, mixed $expectedValue): void {
+		$this->systemConfig->expects($this->once())
+			->method('setValue')
+			->with($configNames[0], $expectedValue)
+			->willReturn(false);
+		$this->systemConfig->method('getValue')
+			->with($configNames[0])
+			->willReturn($existingData);
 
 		$this->consoleInput->expects($this->once())
 			->method('getArgument')
@@ -163,5 +162,4 @@ class SetConfigTest extends TestCase {
 
 		$this->assertSame(0, $this->invokePrivate($this->command, 'execute', [$this->consoleInput, $this->consoleOutput]));
 	}
-
 }
