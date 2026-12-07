@@ -26,6 +26,7 @@ interface IReferenceManager {
 	 * This method has a fallback to always provide the open graph metadata,
 	 * but may still return null in case this is disabled or the fetching fails
 	 *
+	 * @throws ReferenceLookupFailedException if a security-sensitive lookup fails
 	 * @since 25.0.0
 	 * @since 30.0.0 optional arguments `$public` and `$sharingToken`
 	 */

@@ -12,12 +12,14 @@ use OC\Core\ResponseDefinitions;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\AnonRateLimit;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
+use OCP\AppFramework\Http\Attribute\BruteForceProtection;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\OCSController;
 use OCP\Collaboration\Reference\IDiscoverableReferenceProvider;
 use OCP\Collaboration\Reference\IReferenceManager;
+use OCP\Collaboration\Reference\ReferenceLookupFailedException;
 use OCP\IRequest;
 
 /**
@@ -42,12 +44,14 @@ class ReferenceApiController extends OCSController {
 	 * @param string $text Text to extract from
 	 * @param bool $resolve Resolve the references
 	 * @param int $limit Maximum amount of references to extract
-	 * @return DataResponse<Http::STATUS_OK, array{references: array<string, CoreReference|null>}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{references: array<string, CoreReference|null>}, array{}>|DataResponse<Http::STATUS_NOT_FOUND, list<empty>, array{}>
 	 *
 	 * 200: References returned
+	 * 404: Reference not found
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'POST', url: '/extract', root: '/references')]
+	#[BruteForceProtection(action: 'referenceResolution')]
 	public function extract(string $text, bool $resolve = false, int $limit = 1): DataResponse {
 		$references = $this->referenceManager->extractReferences($text);
 
@@ -58,7 +62,11 @@ class ReferenceApiController extends OCSController {
 				break;
 			}
 
-			$result[$reference] = $resolve ? $this->referenceManager->resolveReference($reference)->jsonSerialize() : null;
+			try {
+				$result[$reference] = $resolve ? $this->referenceManager->resolveReference($reference)->jsonSerialize() : null;
+			} catch (ReferenceLookupFailedException) {
+				return $this->referenceLookupFailed();
+			}
 		}
 
 		return new DataResponse([
@@ -73,13 +81,15 @@ class ReferenceApiController extends OCSController {
 	 * @param string $sharingToken Token of the public share
 	 * @param bool $resolve Resolve the references
 	 * @param int $limit Maximum amount of references to extract, limited to 15
-	 * @return DataResponse<Http::STATUS_OK, array{references: array<string, CoreReference|null>}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{references: array<string, CoreReference|null>}, array{}>|DataResponse<Http::STATUS_NOT_FOUND, list<empty>, array{}>
 	 *
 	 * 200: References returned
+	 * 404: Reference not found
 	 */
 	#[ApiRoute(verb: 'POST', url: '/extractPublic', root: '/references')]
 	#[PublicPage]
 	#[AnonRateLimit(limit: 10, period: 120)]
+	#[BruteForceProtection(action: 'referenceResolution')]
 	public function extractPublic(string $text, string $sharingToken, bool $resolve = false, int $limit = 1): DataResponse {
 		$references = $this->referenceManager->extractReferences($text);
 
@@ -90,7 +100,11 @@ class ReferenceApiController extends OCSController {
 				break;
 			}
 
-			$result[$reference] = $resolve ? $this->referenceManager->resolveReference($reference, true, $sharingToken)?->jsonSerialize() : null;
+			try {
+				$result[$reference] = $resolve ? $this->referenceManager->resolveReference($reference, true, $sharingToken)?->jsonSerialize() : null;
+			} catch (ReferenceLookupFailedException) {
+				return $this->referenceLookupFailed();
+			}
 		}
 
 		return new DataResponse([
@@ -102,15 +116,21 @@ class ReferenceApiController extends OCSController {
 	 * Resolve a reference
 	 *
 	 * @param string $reference Reference to resolve
-	 * @return DataResponse<Http::STATUS_OK, array{references: array<string, ?CoreReference>}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{references: array<string, ?CoreReference>}, array{}>|DataResponse<Http::STATUS_NOT_FOUND, list<empty>, array{}>
 	 *
 	 * 200: Reference returned
+	 * 404: Reference not found
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/resolve', root: '/references')]
+	#[BruteForceProtection(action: 'referenceResolution')]
 	public function resolveOne(string $reference): DataResponse {
 		/** @var ?CoreReference $resolvedReference */
-		$resolvedReference = $this->referenceManager->resolveReference(trim($reference))?->jsonSerialize();
+		try {
+			$resolvedReference = $this->referenceManager->resolveReference(trim($reference))?->jsonSerialize();
+		} catch (ReferenceLookupFailedException) {
+			return $this->referenceLookupFailed();
+		}
 
 		$response = new DataResponse(['references' => [$reference => $resolvedReference]]);
 		$response->cacheFor(3600, false, true);
@@ -122,16 +142,22 @@ class ReferenceApiController extends OCSController {
 	 *
 	 * @param string $reference Reference to resolve
 	 * @param string $sharingToken Token of the public share
-	 * @return DataResponse<Http::STATUS_OK, array{references: array<string, ?CoreReference>}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{references: array<string, ?CoreReference>}, array{}>|DataResponse<Http::STATUS_NOT_FOUND, list<empty>, array{}>
 	 *
 	 * 200: Reference returned
+	 * 404: Reference not found
 	 */
 	#[ApiRoute(verb: 'GET', url: '/resolvePublic', root: '/references')]
 	#[PublicPage]
 	#[AnonRateLimit(limit: 25, period: 120)]
+	#[BruteForceProtection(action: 'referenceResolution')]
 	public function resolveOnePublic(string $reference, string $sharingToken): DataResponse {
 		/** @var ?CoreReference $resolvedReference */
-		$resolvedReference = $this->referenceManager->resolveReference(trim($reference), true, trim($sharingToken))?->jsonSerialize();
+		try {
+			$resolvedReference = $this->referenceManager->resolveReference(trim($reference), true, trim($sharingToken))?->jsonSerialize();
+		} catch (ReferenceLookupFailedException) {
+			return $this->referenceLookupFailed();
+		}
 
 		$response = new DataResponse(['references' => [$reference => $resolvedReference]]);
 		$response->cacheFor(3600, false, true);
@@ -143,12 +169,14 @@ class ReferenceApiController extends OCSController {
 	 *
 	 * @param list<string> $references References to resolve
 	 * @param int $limit Maximum amount of references to resolve
-	 * @return DataResponse<Http::STATUS_OK, array{references: array<string, CoreReference|null>}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{references: array<string, CoreReference|null>}, array{}>|DataResponse<Http::STATUS_NOT_FOUND, list<empty>, array{}>
 	 *
 	 * 200: References returned
+	 * 404: Reference not found
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'POST', url: '/resolve', root: '/references')]
+	#[BruteForceProtection(action: 'referenceResolution')]
 	public function resolve(array $references, int $limit = 1): DataResponse {
 		$result = [];
 		$index = 0;
@@ -157,7 +185,11 @@ class ReferenceApiController extends OCSController {
 				break;
 			}
 
-			$result[$reference] = $this->referenceManager->resolveReference($reference)?->jsonSerialize();
+			try {
+				$result[$reference] = $this->referenceManager->resolveReference($reference)?->jsonSerialize();
+			} catch (ReferenceLookupFailedException) {
+				return $this->referenceLookupFailed();
+			}
 		}
 
 		return new DataResponse([
@@ -171,13 +203,15 @@ class ReferenceApiController extends OCSController {
 	 * @param list<string> $references References to resolve
 	 * @param string $sharingToken Token of the public share
 	 * @param int $limit Maximum amount of references to resolve, limited to 15
-	 * @return DataResponse<Http::STATUS_OK, array{references: array<string, CoreReference|null>}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{references: array<string, CoreReference|null>}, array{}>|DataResponse<Http::STATUS_NOT_FOUND, list<empty>, array{}>
 	 *
 	 * 200: References returned
+	 * 404: Reference not found
 	 */
 	#[ApiRoute(verb: 'POST', url: '/resolvePublic', root: '/references')]
 	#[PublicPage]
 	#[AnonRateLimit(limit: 10, period: 120)]
+	#[BruteForceProtection(action: 'referenceResolution')]
 	public function resolvePublic(array $references, string $sharingToken, int $limit = 1): DataResponse {
 		$result = [];
 		$index = 0;
@@ -186,12 +220,25 @@ class ReferenceApiController extends OCSController {
 				break;
 			}
 
-			$result[$reference] = $this->referenceManager->resolveReference($reference, true, $sharingToken)?->jsonSerialize();
+			try {
+				$result[$reference] = $this->referenceManager->resolveReference($reference, true, $sharingToken)?->jsonSerialize();
+			} catch (ReferenceLookupFailedException) {
+				return $this->referenceLookupFailed();
+			}
 		}
 
 		return new DataResponse([
 			'references' => $result
 		]);
+	}
+
+	/**
+	 * @return DataResponse<Http::STATUS_NOT_FOUND, list<empty>, array{}>
+	 */
+	private function referenceLookupFailed(): DataResponse {
+		$response = new DataResponse([], Http::STATUS_NOT_FOUND);
+		$response->throttle();
+		return $response;
 	}
 
 	/**
