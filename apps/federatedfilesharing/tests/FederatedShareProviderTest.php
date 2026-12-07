@@ -734,6 +734,93 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$this->assertEquals('user2@server.com', $shares[0]->getSharedWith());
 	}
 
+	/**
+	 * @return array<string, string> IDs of two shares, indexed by their token
+	 */
+	private function insertRemoteShares(string $nodeType): array {
+		$ids = [];
+		foreach (['withdrawn' => 42, 'kept' => 43] as $token => $nodeId) {
+			$qb = $this->connection->getQueryBuilder();
+			$qb->insert('share')
+				->setValue('share_type', $qb->createNamedParameter(IShare::TYPE_REMOTE))
+				->setValue('uid_owner', $qb->createNamedParameter('shareOwner'))
+				->setValue('uid_initiator', $qb->createNamedParameter('shareOwner'))
+				->setValue('share_with', $qb->createNamedParameter('user@server.com'))
+				->setValue('item_type', $qb->createNamedParameter($nodeType))
+				->setValue('file_source', $qb->createNamedParameter($nodeId))
+				->setValue('permissions', $qb->createNamedParameter(1))
+				->setValue('token', $qb->createNamedParameter($token))
+				->executeStatement();
+			$ids[$token] = (string)$qb->getLastInsertId();
+		}
+		return $ids;
+	}
+
+	/**
+	 * @return list<string>
+	 */
+	private function storedShareTokens(): array {
+		$qb = $this->connection->getQueryBuilder();
+		$result = $qb->select('token')->from('share')->orderBy('token')->executeQuery();
+		$tokens = $result->fetchFirstColumn();
+		$result->closeCursor();
+		return $tokens;
+	}
+
+	#[\PHPUnit\Framework\Attributes\TestWith(['file'])]
+	#[\PHPUnit\Framework\Attributes\TestWith(['folder'])]
+	public function testDeleteWithdrawsAsIssuerAfterRemoval(string $nodeType): void {
+		$this->addressHandler->method('splitUserRemote')->willReturn(['user', 'server.com']);
+		$ids = $this->insertRemoteShares($nodeType);
+		$share = $this->provider->getShareById($ids['withdrawn']);
+		$storedWhenSent = [];
+		$this->notifications->expects($this->once())
+			->method('sendRemoteUnShare')
+			->with('server.com', $ids['withdrawn'], 'withdrawn', true)
+			->willReturnCallback(function () use (&$storedWhenSent): void {
+				$storedWhenSent = $this->storedShareTokens();
+			});
+
+		$this->provider->delete($share);
+		// deleting it again removes nothing and sends nothing
+		$this->provider->delete($share);
+
+		$this->assertSame(['kept'], $storedWhenSent);
+		$this->assertSame(['kept'], $this->storedShareTokens());
+	}
+
+	public function testDeleteDoesNotWithdrawWhenRemovalFails(): void {
+		$this->addressHandler->method('splitUserRemote')->willReturn(['user', 'server.com']);
+		$ids = $this->insertRemoteShares('file');
+		$provider = $this->getMockBuilder(FederatedShareProvider::class)
+			->setConstructorArgs([
+				$this->connection,
+				$this->addressHandler,
+				$this->notifications,
+				$this->tokenHandler,
+				$this->l,
+				$this->rootFolder,
+				$this->config,
+				$this->userManager,
+				$this->cloudIdManager,
+				$this->gsConfig,
+				$this->cloudFederationProviderManager,
+				$this->logger,
+			])
+			->onlyMethods(['removeShareFromTable'])
+			->getMock();
+		$provider->method('removeShareFromTable')->willThrowException(new \RuntimeException('database unavailable'));
+		$this->notifications->expects($this->never())->method('sendRemoteUnShare');
+
+		try {
+			$provider->delete($this->provider->getShareById($ids['withdrawn']));
+			$this->fail('Expected the failure to be passed on');
+		} catch (\RuntimeException) {
+		}
+
+		$this->assertSame(['kept', 'withdrawn'], $this->storedShareTokens());
+	}
+
 	public static function dataDeleteUser(): array {
 		return [
 			['a', 'b', 'c', 'a', true],
