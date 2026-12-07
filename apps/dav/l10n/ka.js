@@ -55,8 +55,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n day","%n days"],
     "_%n hour_::_%n hours_" : ["%n hour","%n hours"],
     "_%n minute_::_%n minutes_" : ["%n minute","%n minutes"],
-    "%s (in %s)" : "%s (in %s)",
-    "%s (%s ago)" : "%s (%s ago)",
     "Calendar: %s" : "Calendar: %s",
     "Date: %s" : "Date: %s",
     "Description: %s" : "Description: %s",
@@ -151,7 +149,6 @@ OC.L10N.register(
     "Events" : "Events",
     "Untitled task" : "Untitled task",
     "Completed on %s" : "Completed on %s",
-    "Due on %s by %s" : "Due on %s by %s",
     "Due on %s" : "Due on %s",
     "DAV system address book" : "DAV system address book",
     "No outstanding DAV system address book sync." : "No outstanding DAV system address book sync.",
@@ -220,11 +217,14 @@ OC.L10N.register(
     "Date:" : "Date:",
     "Where:" : "Where:",
     "Description:" : "Description:",
+    "%s (in %s)" : "%s (in %s)",
+    "%s (%s ago)" : "%s (%s ago)",
     "Organizer:" : "Organizer:",
     "Attendees:" : "Attendees:",
     "Title:" : "Title:",
     "Location:" : "Location:",
     "Link:" : "Link:",
-    "More options at %s" : "More options at %s"
+    "More options at %s" : "More options at %s",
+    "Due on %s by %s" : "Due on %s by %s"
 },
 "nplurals=2; plural=(n!=1);");

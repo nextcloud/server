@@ -55,8 +55,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n día","%n días","%n días"],
     "_%n hour_::_%n hours_" : ["%n hora","%n horas","%n horas"],
     "_%n minute_::_%n minutes_" : ["%n minuto","%n minutos","%n minutos"],
-    "%s (in %s)" : "%s (en %s)",
-    "%s (%s ago)" : "%s (hace %s)",
     "Calendar: %s" : "Calendario: %s",
     "Date: %s" : "Fecha: %s",
     "Description: %s" : "Descripción: %s",
@@ -173,7 +171,6 @@ OC.L10N.register(
     "Events" : "Eventos",
     "Untitled task" : "Tarea sin título",
     "Completed on %s" : "Completado en %s",
-    "Due on %s by %s" : "Vence el %s por %s",
     "Due on %s" : "Vence el %s",
     "DAV system address book" : "Libreta de direcciones DAV del sistema",
     "No outstanding DAV system address book sync." : "No hay una sincronización pendiente en la libreta de direcciones DAV del sistema.",
@@ -248,6 +245,8 @@ OC.L10N.register(
     "Date:" : "Fecha:",
     "Where:" : "Dónde:",
     "Description:" : "Descripción:",
+    "%s (in %s)" : "%s (en %s)",
+    "%s (%s ago)" : "%s (hace %s)",
     "Organizer:" : "Organizador:",
     "Attendees:" : "Asistentes:",
     "Title:" : "Título:",
@@ -255,6 +254,7 @@ OC.L10N.register(
     "Location:" : "Ubicación:",
     "Link:" : "Enlace:",
     "Occurring:" : "Ocurriendo:",
-    "More options at %s" : "Más opciones en %s"
+    "More options at %s" : "Más opciones en %s",
+    "Due on %s by %s" : "Vence el %s por %s"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

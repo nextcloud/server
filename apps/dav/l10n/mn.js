@@ -58,8 +58,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n өдөр","%n өдөр"],
     "_%n hour_::_%n hours_" : ["%n цаг","%n цаг"],
     "_%n minute_::_%n minutes_" : ["%n минут","%n минут"],
-    "%s (in %s)" : "%s (%s-д)",
-    "%s (%s ago)" : "%s (%s өмнө)",
     "Calendar: %s" : "Календар: %s",
     "Date: %s" : "Огноо: %s",
     "Description: %s" : "Тайлбар: %s",
@@ -270,7 +268,6 @@ OC.L10N.register(
     "Events" : "Үйл явдлууд",
     "Untitled task" : "Гарчиггүй даалгавар",
     "Completed on %s" : "%s-д дууссан",
-    "Due on %s by %s" : "%s-д %s хүртэл хийх",
     "Due on %s" : "%s-д хийх",
     "This is an example contact" : "Энэ бол жишээ харилцагч",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Nextcloud Calendar-т тавтай морил!\n\nЭнэ бол жишээ үйл явдал юм - хүссэн зүйлээ засварлаж Nextcloud Calendar-ийн төлөвлөлтийн уян хатан байдлыг туршаарай!\n\nNextcloud Calendar-аар та дараах боломжтой:\n- Үйл явдал үүсгэх, засварлах, удирдах.\n- Олон календар үүсгэж баг, найз нөхөд болон гэр бүлтэйгээ хуваалцах.\n- Чөлөөт цагийг шалгаж, завгүй байгаа цагаа бусдад харуулах.\n- CalDAV-аар програм болон төхөөрөмжтэй саадгүй нэгтгэх.\n- Туршлагаа тохируулах: давтагдах үйл явдал товлох, мэдэгдэл болон бусад тохиргоог өөрчлөх.",
@@ -372,6 +369,8 @@ OC.L10N.register(
     "Date:" : "Огноо:",
     "Where:" : " Хаана:",
     "Description:" : "Тайлбар:",
+    "%s (in %s)" : "%s (%s-д)",
+    "%s (%s ago)" : "%s (%s өмнө)",
     "Organizer:" : "Зохион байгуулагч:",
     "Attendees:" : "Оролцогчид:",
     "Title:" : "Гарчиг:",
@@ -380,6 +379,7 @@ OC.L10N.register(
     "Link:" : "Холбоос:",
     "Occurring:" : "Тохиолдох:",
     "More options at %s" : "Илүү олон сонголт %s-д",
+    "Due on %s by %s" : "%s-д %s хүртэл хийх",
     "Delegate:" : "Төлөөлөгч:"
 },
 "nplurals=2; plural=(n != 1);");

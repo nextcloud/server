@@ -55,8 +55,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n일"],
     "_%n hour_::_%n hours_" : ["%n시간"],
     "_%n minute_::_%n minutes_" : ["%n분"],
-    "%s (in %s)" : "%s(%s 후)",
-    "%s (%s ago)" : "%s(%s 지남)",
     "Calendar: %s" : "달력: %s",
     "Date: %s" : "날짜: %s",
     "Description: %s" : "설명: %s",
@@ -155,7 +153,6 @@ OC.L10N.register(
     "Events" : "일정",
     "Untitled task" : "제목없는 작업",
     "Completed on %s" : "%s에 완료됨",
-    "Due on %s by %s" : "%s일 %s에 만료됨",
     "Due on %s" : "%s에 만료됨",
     "DAV system address book" : "DAV 시스템 주소록",
     "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "DAV 시스템 주소록 동기화가 아직 작동하지 않았습니다. 이는 인스턴스의 사용자가 1000명을 초과하거나 오류가 발생했기 때문입니다. occ dav:sync-system-addressbook 명령어를 통해 수동으로 이를 수행하십시오.",
@@ -224,12 +221,15 @@ OC.L10N.register(
     "Date:" : "날짜:",
     "Where:" : "장소:",
     "Description:" : "설명:",
+    "%s (in %s)" : "%s(%s 후)",
+    "%s (%s ago)" : "%s(%s 지남)",
     "Organizer:" : "주최자:",
     "Attendees:" : "참석자:",
     "Title:" : "제목:",
     "When:" : "일시:",
     "Location:" : "위치:",
     "Link:" : "링크:",
-    "More options at %s" : "%s에 더 많은 옵션 있음"
+    "More options at %s" : "%s에 더 많은 옵션 있음",
+    "Due on %s by %s" : "%s일 %s에 만료됨"
 },
 "nplurals=1; plural=0;");

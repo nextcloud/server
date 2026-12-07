@@ -57,8 +57,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["Egun %n","%n egun"],
     "_%n hour_::_%n hours_" : ["Ordu %n","%n ordu"],
     "_%n minute_::_%n minutes_" : ["Minutu %n","%n minutu"],
-    "%s (in %s)" : "%s (%s(e)tik)",
-    "%s (%s ago)" : "%s (orain dela %s)",
     "Calendar: %s" : "Egutegia: %s",
     "Date: %s" : "Data: %s",
     "Description: %s" : "Deskripzioa: %s",
@@ -219,7 +217,6 @@ OC.L10N.register(
     "Events" : "Gertaerak",
     "Untitled task" : "Izenik gabeko zeregina",
     "Completed on %s" : "%s-an osatua",
-    "Due on %s by %s" : "%s-(e)an epemuga %s-(e)k",
     "Due on %s" : "%s-(e)an epemuga",
     "This is an example contact" : "Hau kontaktu adibide bat da",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Ongi etorri Nextcloud Egutegira!\n\nHau gertaera erakusgarria da - aztertu plangintzaren malgutasuna Nextcloud Egutegiarekin nahi dituzun edizioak eginez!\n\nNextcloud Egutegia aukerarekin, hau egin dezakezu:\n- Sortu, editatu eta kudeatu gertaerak esfortzurik gabe.\n- Egutegi ugari sortu eta taldekideekin, lagunekin edo familiarekin partekatu.\n- Egiaztatu libre egotea eta bistaratu zure laneko orduak beste batzuei.\n- Aplikazio eta gailuekin arazorik gabe integratzea CalDAV bidez.\n- Zure esperientzia pertsonalizatu: gertaera errepikariak programatu, jakinarazpenak doitu eta bestelako ezarpenak.",
@@ -319,6 +316,8 @@ OC.L10N.register(
     "Date:" : "Data:",
     "Where:" : "Non:",
     "Description:" : "Deskribapena:",
+    "%s (in %s)" : "%s (%s(e)tik)",
+    "%s (%s ago)" : "%s (orain dela %s)",
     "Organizer:" : "Antolatzailea:",
     "Attendees:" : "Parte-hartzaileak:",
     "Title:" : "Izenburua:",
@@ -326,6 +325,7 @@ OC.L10N.register(
     "Location:" : "Kokapena:",
     "Link:" : "Esteka:",
     "Occurring:" : "Gertatzen:",
-    "More options at %s" : "Aukera gehiago hemen %s "
+    "More options at %s" : "Aukera gehiago hemen %s ",
+    "Due on %s by %s" : "%s-(e)an epemuga %s-(e)k"
 },
 "nplurals=2; plural=(n != 1);");

@@ -1,6 +1,6 @@
 { "translations": {
-    "Cannot write into \"config\" directory!" : "Keng Schreiwreschter op d' 'config' Verzeechnis!",
     "See %s" : "%s kucken",
+    "Cannot write into \"config\" directory!" : "Keng Schreiwreschter op d' 'config' Verzeechnis!",
     "Sample configuration detected" : "Beispill-Konfiguratioun erkannt",
     "PHP %s or higher is required." : "PHP %s oder méi nei ass néideg.",
     "PHP with a version lower than %s is required." : "PHP mat enger Versioun %s oder méi kleng ass néideg.",

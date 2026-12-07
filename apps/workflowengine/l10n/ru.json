@@ -19,18 +19,11 @@
     "File copied" : "Файл скопирован",
     "Tag assigned" : "Метка присвоена",
     "Someone" : "Пользователь",
-    "%s created %s" : "%s создал(а) %s",
-    "%s modified %s" : "%s изменил(а) %s",
-    "%s deleted %s" : "%s удалил(а) %s",
-    "%s accessed %s" : "%s получил(а) доступ к %s",
-    "%s renamed %s" : "%s переименовал(а) %s",
-    "%s copied %s" : "%s скопировал(а) %s",
     "%1$s assigned %2$s to %3$s" : "%1$s пометил(а) %3$s: %2$s",
     "Operation #%s does not exist" : "Операция #%s не существует",
     "Entity %s is invalid" : "Сущность %s неверна",
     "Entity %s does not exist" : "Сущность %s не существует",
     "No events are chosen." : "События не выбраны.",
-    "Entity %s has no event %s" : "У сущности %s нет события %s",
     "The provided operation data is too long" : "Данные операции слишком длинные",
     "Operation %s is invalid" : "Операция %s неверна",
     "Operation %s does not exist" : "Операция %s не существует",
@@ -126,6 +119,13 @@
     "Request user agent" : "Используемое приложение (user agent)",
     "Group membership" : "Членство в группе",
     "is member of" : "является участником",
-    "is not member of" : "не является участником"
+    "is not member of" : "не является участником",
+    "%s created %s" : "%s создал(а) %s",
+    "%s modified %s" : "%s изменил(а) %s",
+    "%s deleted %s" : "%s удалил(а) %s",
+    "%s accessed %s" : "%s получил(а) доступ к %s",
+    "%s renamed %s" : "%s переименовал(а) %s",
+    "%s copied %s" : "%s скопировал(а) %s",
+    "Entity %s has no event %s" : "У сущности %s нет события %s"
 },"pluralForm" :"nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || (n%100>=11 && n%100<=14)? 2 : 3);"
 }

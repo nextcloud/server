@@ -55,8 +55,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n ημέρα","%n ημέρες"],
     "_%n hour_::_%n hours_" : ["%nώρα","%nώρες"],
     "_%n minute_::_%n minutes_" : ["%n λεπτό","%n λεπτά"],
-    "%s (in %s)" : "%s (σε %s)",
-    "%s (%s ago)" : "%s (%s πριν)",
     "Calendar: %s" : "Ημερολόγιο:%s",
     "Date: %s" : "Ημερομηνία:%s",
     "Description: %s" : "Περιγραφή:%s",
@@ -247,7 +245,6 @@ OC.L10N.register(
     "Events" : "Συμβάντα",
     "Untitled task" : "Εργασία χωρίς όνομα",
     "Completed on %s" : "Ολοκληρώθηκε %s",
-    "Due on %s by %s" : "Προθεσμία στις %s από %s",
     "Due on %s" : "Προθεσμία στις %s",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Καλώς ήρθατε στο Nextcloud Calendar!\n\nΑυτό είναι ένα δείγμα εκδήλωσης - εξερευνήστε την ευελιξία του προγραμματισμού με το Nextcloud Calendar κάνοντας όποιες αλλαγές θέλετε!\n\nΜε το Nextcloud Calendar, μπορείτε:\n- Να δημιουργείτε, επεξεργάζεστε και διαχειρίζεστε εκδηλώσεις αβίαστα.\n- Να δημιουργείτε πολλαπλά ημερολόγια και να τα μοιράζεστε με συναδέλφους, φίλους ή οικογένεια.\n- Να ελέγχετε τη διαθεσιμότητα και να εμφανίζετε τους απασχολημένους χρόνους σας σε άλλους.\n- Να ενσωματώνεστε απρόσκοπτα με εφαρμογές και συσκευές μέσω CalDAV.\n- Να προσαρμόζετε την εμπειρία σας: να προγραμματίζετε επαναλαμβανόμενες εκδηλώσεις, να ρυθμίζετε ειδοποιήσεις και άλλες ρυθμίσεις.",
     "Example event - open me!" : "Δείγμα εκδήλωσης - ανοίξτε με!",
@@ -346,6 +343,8 @@ OC.L10N.register(
     "Date:" : "Ημερομηνία:",
     "Where:" : "Που:",
     "Description:" : "Περιγραφή:",
+    "%s (in %s)" : "%s (σε %s)",
+    "%s (%s ago)" : "%s (%s πριν)",
     "Organizer:" : "Διοργανωτής:",
     "Attendees:" : "Συμμετέχοντες:",
     "Title:" : "Τίτλος:",
@@ -353,6 +352,7 @@ OC.L10N.register(
     "Location:" : "Τοποθεσία:",
     "Link:" : "Σύνδεσμος:",
     "Occurring:" : "Συμβαίνει:",
-    "More options at %s" : "Περισσότερες επιλογές στο %s"
+    "More options at %s" : "Περισσότερες επιλογές στο %s",
+    "Due on %s by %s" : "Προθεσμία στις %s από %s"
 },
 "nplurals=2; plural=(n != 1);");

@@ -55,8 +55,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n dia","%n dias","%n dias"],
     "_%n hour_::_%n hours_" : ["%n hora","%n horas","%n horas"],
     "_%n minute_::_%n minutes_" : ["%n minuto","%n minutos","%n minutos"],
-    "%s (in %s)" : "%s (em %s)",
-    "%s (%s ago)" : "%s (%s atrás)",
     "Calendar: %s" : "Calendário: %s",
     "Date: %s" : "Data: %s",
     "Description: %s" : "Descrição: %s",
@@ -221,7 +219,6 @@ OC.L10N.register(
     "Events" : "Eventos",
     "Untitled task" : "Tarefa sem título",
     "Completed on %s" : "Concluída em %s",
-    "Due on %s by %s" : "Vence em %s às %s",
     "Due on %s" : "Vence em %s",
     "This is an example contact" : "Este é um exemplo de contato",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Bem-vindo ao Nextcloud Calendário!\n\nEste é um exemplo de evento - explore a flexibilidade do planejamento com o Nextcloud Calendário fazendo as edições que desejar!\n\nCom o Nextcloud Calendário, você pode:\n- Criar, editar e gerenciar eventos sem esforço.\n- Criar vários calendários e compartilhá-los com colegas de equipe, amigos ou familiares.\n- Verificar a disponibilidade e exibir seus horários de trabalho para outras pessoas.\n- Integrá-lo perfeitamente com aplicativos e dispositivos via CalDAV.\n- Personalizar sua experiência: agende eventos recorrentes, ajuste as notificações e outras configurações.",
@@ -320,6 +317,8 @@ OC.L10N.register(
     "Date:" : "Data:",
     "Where:" : "Local:",
     "Description:" : "Descrição:",
+    "%s (in %s)" : "%s (em %s)",
+    "%s (%s ago)" : "%s (%s atrás)",
     "Organizer:" : "Organizador:",
     "Attendees:" : "Participantes:",
     "Title:" : "Titulo: ",
@@ -328,6 +327,7 @@ OC.L10N.register(
     "Link:" : "Ligação:",
     "Occurring:" : "Ocorrências:",
     "More options at %s" : "Mais opções em %s",
+    "Due on %s by %s" : "Vence em %s às %s",
     "Delegate:" : "Delegar:"
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");
