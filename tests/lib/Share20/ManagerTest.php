@@ -6022,6 +6022,50 @@ class ManagerTest extends \Test\TestCase {
 
 		$this->assertNotEquals($share1->getToken(), $share2->getToken());
 	}
+
+	public static function isExpiredData(): array {
+		return [
+			['P2D', false, false],
+			['P2D', true, true],
+			['PT5M', false, false],
+			['PT5M', true, true],
+		];
+	}
+
+	#[DataProvider('isExpiredData')]
+	public function testIsExpired(string $duration, bool $past, bool $expired): void {
+		$date = new \DateTime();
+		$date->setTime(0, 0, 0);
+		if ($past) {
+			$date->sub(new \DateInterval($duration));
+		} else {
+			$date->add(new \DateInterval($duration));
+		}
+		$share = $this->manager->newShare();
+		$share->setExpirationDate($date);
+
+		$manager = $this->createManagerMock()
+			->onlyMethods(['deleteShare'])
+			->getMock();
+
+		$this->defaultProvider->expects($this->once())
+			->method('getShareById')
+			->with('42')
+			->willReturn($share);
+
+		if ($expired) {
+			$manager->expects($this->once())
+				->method('deleteShare')
+				->with($share);
+			$this->expectException(ShareNotFound::class);
+		}
+
+		$res = $manager->getShareById('default:42');
+
+		if (!$expired) {
+			$this->assertSame($share, $res);
+		}
+	}
 }
 
 class DummyFactory implements IProviderFactory {
