@@ -22,6 +22,8 @@ use OCP\IPreview;
 use OCP\IUser;
 use Sabre\DAV\Server;
 use Sabre\DAV\Tree;
+use Sabre\HTTP\Request;
+use Sabre\HTTP\Response;
 use Test\TestCase;
 
 class TrashbinPluginTest extends TestCase {
@@ -87,6 +89,29 @@ class TrashbinPluginTest extends TestCase {
 		$sourcePath = 'trashbin/test/trash/file1';
 		$destinationPath = 'trashbin/test/restore/file1';
 		$this->assertEquals($expectedResult, $plugin->beforeMove($sourcePath, $destinationPath));
+	}
+
+	public function testHttpGetReplacesExistingContentDisposition(): void {
+		$trashNode = $this->createMock(ITrash::class);
+		$trashNode->method('getFilename')
+			->willReturn('file.txt');
+		$this->server->tree->method('getNodeForPath')
+			->willReturn($trashNode);
+
+		$plugin = new TrashbinPlugin(
+			$this->createMock(IPreview::class),
+			$this->createMock(IRootFolder::class),
+			$this->createMock(IMountManager::class),
+		);
+		$plugin->initialize($this->server);
+
+		$request = new Request('GET', 'trashbin/test/trash/file.txt.d1234');
+		$response = new Response();
+		$response->addHeader('Content-Disposition', 'attachment; filename*=UTF-8\'\'file.txt.d1234; filename="file.txt.d1234"');
+
+		$plugin->httpGet($request, $response);
+
+		$this->assertSame(['attachment; filename="file.txt"'], $response->getHeaderAsArray('Content-Disposition'));
 	}
 
 	public static function quotaProvider(): array {
