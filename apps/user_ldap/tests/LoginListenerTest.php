@@ -151,4 +151,62 @@ class LoginListenerTest extends \Test\TestCase {
 
 		self::invokePrivate($this->listener, 'handlePasswordExpiry', [$user]);
 	}
+
+	public function testHandlePasswordExpiryWithUnreadablePolicyEntry(): void {
+		$uid = 'alice';
+		$dn = 'uid=alice,dc=foo,dc=bar';
+		$ppolicyDN = 'cn=default,ou=policies,dc=foo,dc=bar';
+		$connection = $this->getMockBuilder(Connection::class)
+			->setConstructorArgs([$this->createMock(ILDAPWrapper::class)])
+			->getMock();
+		$connection->expects(self::any())
+			->method('__get')
+			->willReturnCallback(function ($name) use ($ppolicyDN) {
+				if ($name === 'ldapDefaultPPolicyDN') {
+					return $ppolicyDN;
+				}
+				if ($name === 'turnOnPasswordChange') {
+					return '1';
+				}
+				return $name;
+			});
+
+		$access = $this->createMock(Access::class);
+		$access->expects(self::atLeastOnce())
+			->method('getConnection')
+			->willReturn($connection);
+		$access->expects(self::any())
+			->method('search')
+			->willReturnCallback(static function (string $filter, string $base) use ($dn) {
+				if ($base === $dn) {
+					return [
+						[
+							'pwdchangedtime' => [(new \DateTime())->format('Ymdhis') . 'Z'],
+							'pwdgraceusetime' => [],
+						],
+					];
+				}
+				return [];
+			});
+		$access->method('username2dn')->with($uid)->willReturn($dn);
+		$this->userBackend->expects(self::once())
+			->method('getLDAPAccess')
+			->willReturn($access);
+
+		$this->logger->expects(self::once())
+			->method('warning')
+			->with(
+				self::stringContains('password policy entry'),
+				self::callback(static fn (array $context): bool => ($context['dn'] ?? null) === $ppolicyDN),
+			);
+		$this->notificationManager->expects(self::never())
+			->method('createNotification');
+		$this->userConfig->expects(self::never())
+			->method('setValueBool');
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn($uid);
+
+		self::invokePrivate($this->listener, 'handlePasswordExpiry', [$user]);
+	}
 }
