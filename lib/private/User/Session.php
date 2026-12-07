@@ -121,7 +121,8 @@ class Session implements IUserSession, Emitter {
 	/** @var IEventDispatcher */
 	private $dispatcher;
 
-	private ?Throttler $throttler = null;
+	/** @var ?Throttler */
+	private $throttler = null;
 
 	/**
 	 * @param Manager $manager
@@ -155,7 +156,7 @@ class Session implements IUserSession, Emitter {
 	}
 
 	private function getThrottler(): Throttler {
-		$this->throttler ??= \OC::$server->get(Throttler::class);
+		$this->throttler = $this->throttler ?? \OC::$server->get(Throttler::class);
 		return $this->throttler;
 	}
 
