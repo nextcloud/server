@@ -63,7 +63,6 @@ use OCP\IUserSession;
 use OCP\Lockdown\ILockdownManager;
 use OC\Security\Bruteforce\Throttler;
 use OCP\Security\ISecureRandom;
-use OCP\Server;
 use OCP\Session\Exceptions\SessionNotAvailableException;
 use OCP\User\Events\PostLoginEvent;
 use OCP\Util;
@@ -146,7 +145,7 @@ class Session implements IUserSession, Emitter {
 	}
 
 	private function getThrottler(): Throttler {
-		$this->throttler ??= Server::get(Throttler::class);
+		$this->throttler ??= \OC::$server->get(Throttler::class);
 		return $this->throttler;
 	}
 
