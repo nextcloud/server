@@ -17,6 +17,7 @@ use OC\Core\Sharing\Property\LabelSharePropertyType;
 use OC\Core\Sharing\Property\NoteSharePropertyType;
 use OC\Core\Sharing\Property\PasswordSharePropertyType;
 use OC\Core\Sharing\Recipient\TokenShareRecipientType;
+use OCA\Files\Activity\StorageResourceType;
 use OCA\Files\AdvancedCapabilities;
 use OCA\Files\Capabilities;
 use OCA\Files\Collaboration\Resources\Listener;
@@ -108,6 +109,7 @@ class Application extends App implements IBootstrap {
 
 		$context->registerNotifierService(Notifier::class);
 		$context->registerDashboardWidget(FavoriteWidget::class);
+		$context->registerActivityResourceType(StorageResourceType::class);
 
 		$context->registerConfigLexicon(ConfigLexicon::class);
 
