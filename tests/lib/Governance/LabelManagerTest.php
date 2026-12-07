@@ -95,6 +95,7 @@ class LabelManagerTest extends TestCase {
 		$this->assertSame(['tables:table/1' => [], 'tables:table/2' => []], $manager->getAssignedLabelsForResources($this->alice, [$this->table, $this->otherTable]));
 		$this->assertSame([], $manager->getAssignedLabels($this->alice, $this->table));
 		$this->assertSame([], $manager->getAssignableLabels($this->alice, $this->table));
+		$this->assertSame([], $manager->getAssignableLabelsForResourceType($this->alice, 'tables:table'));
 	}
 
 	public function testWithoutGovernanceLabelsCannotBeAssigned(): void {
@@ -180,6 +181,27 @@ class LabelManagerTest extends TestCase {
 			->willReturn($labels);
 
 		$this->assertSame($labels, $this->manager->getAssignableLabels($this->alice, $this->table, LabelType::Sensitivity));
+	}
+
+	public function testAssignableLabelsForResourceTypeAreReadFromGovernance(): void {
+		$labels = [$this->createLabel('1'), $this->createLabel('4', LabelType::Retention)];
+		$this->backend->expects($this->once())->method('getAssignableLabelsForResourceType')
+			->with($this->alice, 'tables:table', null)
+			->willReturn($labels);
+
+		$this->assertSame($labels, $this->manager->getAssignableLabelsForResourceType($this->alice, 'tables:table'));
+	}
+
+	public function testAssignableLabelsForUnregisteredResourceType(): void {
+		$this->backend->expects($this->never())->method('getAssignableLabelsForResourceType');
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->manager->getAssignableLabelsForResourceType($this->alice, 'forms:form');
+	}
+
+	public function testAssignableLabelsForUnregisteredResourceTypeWithoutGovernance(): void {
+		$this->expectException(\InvalidArgumentException::class);
+		$this->createManager(false)->getAssignableLabelsForResourceType($this->alice, 'forms:form');
 	}
 
 	public function testAssignLabel(): void {

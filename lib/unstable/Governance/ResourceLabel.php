@@ -12,7 +12,7 @@ namespace NCU\Governance;
 use OCP\AppFramework\Attribute\Consumable;
 
 /**
- * A label as it applies to one resource for one actor.
+ * A label as it applies to one resource, or to a new resource of a type, for one actor.
  *
  * @psalm-immutable
  * @experimental 36.0.0

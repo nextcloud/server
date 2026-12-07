@@ -77,6 +77,21 @@ interface ILabelManager {
 	public function getAssignableLabels(Actor $actor, ResourceReference $resource, ?LabelType $type = null): array;
 
 	/**
+	 * Get the labels the actor may assign to a new resource of the type, e.g. to offer them before creating it.
+	 *
+	 * The labels are those of {@see self::getAssignableLabels} for a resource the actor may read and change,
+	 * none of them is assigned. Whether a label can be assigned to the created resource is decided by
+	 * {@see self::assignLabel}, e.g. a folder does not accept the sensitivity labels offered for `files:node`.
+	 *
+	 * @param non-empty-string $resourceType ID of the resource type, see {@see \NCU\Resource\IResourceType::getId}
+	 * @param ?LabelType $type Only return labels of this type
+	 * @return list<ResourceLabel>
+	 * @throws \InvalidArgumentException if the resource type is not registered
+	 * @experimental 36.0.0
+	 */
+	public function getAssignableLabelsForResourceType(Actor $actor, string $resourceType, ?LabelType $type = null): array;
+
+	/**
 	 * Assign the label to the resource.
 	 *
 	 * A sensitivity label replaces the one currently assigned.

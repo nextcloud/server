@@ -45,7 +45,7 @@ final class LabelManager implements ILabelManager {
 
 	#[\Override]
 	public function getAssignedLabelsForResources(Actor $actor, array $resources): array {
-		$this->assertRegistered($resources);
+		$this->assertRegistered(array_map(static fn (ResourceReference $resource): string => $resource->type, $resources));
 
 		$labels = [];
 		foreach ($resources as $resource) {
@@ -73,31 +73,38 @@ final class LabelManager implements ILabelManager {
 
 	#[\Override]
 	public function getAssignableLabels(Actor $actor, ResourceReference $resource, ?LabelType $type = null): array {
-		$this->assertRegistered([$resource]);
+		$this->assertRegistered([$resource->type]);
 
 		return $this->getBackend()?->getAssignableLabels($actor, $resource, $type) ?? [];
 	}
 
 	#[\Override]
+	public function getAssignableLabelsForResourceType(Actor $actor, string $resourceType, ?LabelType $type = null): array {
+		$this->assertRegistered([$resourceType]);
+
+		return $this->getBackend()?->getAssignableLabelsForResourceType($actor, $resourceType, $type) ?? [];
+	}
+
+	#[\Override]
 	public function assignLabel(Actor $actor, ResourceReference $resource, string $labelId, ?string $reason = null): void {
-		$this->assertRegistered([$resource]);
+		$this->assertRegistered([$resource->type]);
 		$this->getBackendOrThrow()->assignLabel($actor, $resource, $labelId, $reason);
 	}
 
 	#[\Override]
 	public function removeLabel(Actor $actor, ResourceReference $resource, string $labelId, ?string $reason = null): void {
-		$this->assertRegistered([$resource]);
+		$this->assertRegistered([$resource->type]);
 		$this->getBackendOrThrow()->removeLabel($actor, $resource, $labelId, $reason);
 	}
 
 	/**
-	 * @param list<ResourceReference> $resources
+	 * @param list<string> $resourceTypes IDs of the resource types
 	 * @throws InvalidArgumentException if a resource type is not registered
 	 */
-	private function assertRegistered(array $resources): void {
-		foreach ($resources as $resource) {
-			if ($this->permissionManager->getResourceType($resource->type) === null) {
-				throw new InvalidArgumentException('The resource type ' . $resource->type . ' is not registered');
+	private function assertRegistered(array $resourceTypes): void {
+		foreach ($resourceTypes as $resourceType) {
+			if ($this->permissionManager->getResourceType($resourceType) === null) {
+				throw new InvalidArgumentException('The resource type ' . $resourceType . ' is not registered');
 			}
 		}
 	}
