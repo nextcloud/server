@@ -55,8 +55,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n أيام","%n يوم","%nأيام","%nأيام","%n أيام","%n أيام"],
     "_%n hour_::_%n hours_" : ["%nساعات","%n ساعة","%n ساعات","%n ساعات","%n ساعات","%n ساعات"],
     "_%n minute_::_%n minutes_" : ["%n دقيقة","%n دقيقة","%n دقيقتيْن","%n دقائق","%n دقائق","%n دقائق"],
-    "%s (in %s)" : "%s (في %s)",
-    "%s (%s ago)" : "%s (%s مضت)",
     "Calendar: %s" : "التقويم: %s",
     "Date: %s" : "التاريخ: %s",
     "Description: %s" : "الوصف: %s",
@@ -211,7 +209,6 @@ OC.L10N.register(
     "Events" : "أحداث",
     "Untitled task" : "مهمة بدون اسم",
     "Completed on %s" : "تمّ الانتهاء منه في %s",
-    "Due on %s by %s" : "مطلوبٌ في %s من قِبَل%s",
     "Due on %s" : "مطلوبٌ في %s",
     "System Address Book" : "دفتر عناوين النظام",
     "DAV system address book" : "دفتر عناوين نظام DAV",
@@ -294,6 +291,8 @@ OC.L10N.register(
     "Date:" : "التاريخ:",
     "Where:" : "المكان:",
     "Description:" : "الوصف:",
+    "%s (in %s)" : "%s (في %s)",
+    "%s (%s ago)" : "%s (%s مضت)",
     "Organizer:" : "تنظيم:",
     "Attendees:" : "الحُضُور:",
     "Title:" : "العنوان:",
@@ -301,6 +300,7 @@ OC.L10N.register(
     "Location:" : "المكان :",
     "Link:" : "الرابط:",
     "Occurring:" : "التكرار:",
-    "More options at %s" : "خيارات أخرى في %s"
+    "More options at %s" : "خيارات أخرى في %s",
+    "Due on %s by %s" : "مطلوبٌ في %s من قِبَل%s"
 },
 "nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;");

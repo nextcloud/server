@@ -57,8 +57,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n diena","%n dienos","%n dienų","%n diena"],
     "_%n hour_::_%n hours_" : ["%n valanda","%n valandos","%n valandų","%n valanda"],
     "_%n minute_::_%n minutes_" : ["%n minutė","%n minutės","%n minučių","%n minutė"],
-    "%s (in %s)" : "%s (po %s)",
-    "%s (%s ago)" : "%s (prieš %s)",
     "Calendar: %s" : "Kalendorius: %s",
     "Date: %s" : "Data: %s",
     "Description: %s" : "Aprašas: %s",
@@ -259,7 +257,6 @@ OC.L10N.register(
     "Events" : "Įvykiai",
     "Untitled task" : "Užduotis be pavadinimo",
     "Completed on %s" : "Pabaigta %s",
-    "Due on %s by %s" : "Laukiama %s iki %s",
     "Due on %s" : "Laukiama %s",
     "This is an example contact" : "Tai yra kontakto pavyzdys",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Sveiki atvykę į „Nextcloud Kalendorių“!\n\nTai pavyzdinis įrašas – išbandykite planavimo lankstumą su „Nextcloud Kalendoriumi“, atlikdami bet kokius norimus pakeitimus!\n\nSu „Nextcloud Kalendoriumi“ galite:\n- Nesunkiai kurti, redaguoti ir valdyti įvykius.\n- Kurti kelis kalendorius ir bendrinti juos su komandos nariais, draugais ar šeima.\n- Patikrinti prieinamumą ir rodyti savo užimtumo laiką kitiems.\n- Sklandžiai integruotis su programėlėmis ir įrenginiais per „CalDAV“.\n- Tinkinti savo patirtį: planuoti pasikartojančius įvykius, koreguoti pranešimus ir kitus nustatymus.",
@@ -359,6 +356,8 @@ OC.L10N.register(
     "Date:" : "Data:",
     "Where:" : "Kur:",
     "Description:" : "Aprašas:",
+    "%s (in %s)" : "%s (po %s)",
+    "%s (%s ago)" : "%s (prieš %s)",
     "Organizer:" : "Organizatorius:",
     "Attendees:" : "Dalyviai:",
     "Title:" : "Pavadinimas:",
@@ -367,6 +366,7 @@ OC.L10N.register(
     "Link:" : "Nuoroda:",
     "Occurring:" : "Pasitaiko:",
     "More options at %s" : "Daugiau parinkčių %s",
+    "Due on %s by %s" : "Laukiama %s iki %s",
     "Delegate:" : "Deleguoti:"
 },
 "nplurals=4; plural=(n % 10 == 1 && (n % 100 > 19 || n % 100 < 11) ? 0 : (n % 10 >= 2 && n % 10 <=9) && (n % 100 > 19 || n % 100 < 11) ? 1 : n % 1 != 0 ? 2: 3);");

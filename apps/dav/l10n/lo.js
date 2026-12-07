@@ -55,8 +55,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n days"],
     "_%n hour_::_%n hours_" : ["%n hours"],
     "_%n minute_::_%n minutes_" : ["%n minutes"],
-    "%s (in %s)" : "%s (in %s)",
-    "%s (%s ago)" : "%s (%s ago)",
     "Calendar: %s" : "Calendar: %s",
     "Date: %s" : "Date: %s",
     "Description: %s" : "Description: %s",
@@ -210,7 +208,6 @@ OC.L10N.register(
     "Events" : "Events",
     "Untitled task" : "Untitled task",
     "Completed on %s" : "Completed on %s",
-    "Due on %s by %s" : "Due on %s by %s",
     "Due on %s" : "Due on %s",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings.",
     "Example event - open me!" : "Example event - open me!",
@@ -309,6 +306,8 @@ OC.L10N.register(
     "Date:" : "Date:",
     "Where:" : "Where:",
     "Description:" : "Description:",
+    "%s (in %s)" : "%s (in %s)",
+    "%s (%s ago)" : "%s (%s ago)",
     "Organizer:" : "Organizer:",
     "Attendees:" : "Attendees:",
     "Title:" : "Title:",
@@ -316,6 +315,7 @@ OC.L10N.register(
     "Location:" : "ທີ່ຢູ່:",
     "Link:" : "Link:",
     "Occurring:" : "Occurring:",
-    "More options at %s" : "More options at %s"
+    "More options at %s" : "More options at %s",
+    "Due on %s by %s" : "Due on %s by %s"
 },
 "nplurals=1; plural=0;");

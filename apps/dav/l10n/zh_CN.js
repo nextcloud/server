@@ -55,8 +55,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n 天"],
     "_%n hour_::_%n hours_" : ["%n 小时"],
     "_%n minute_::_%n minutes_" : ["%n 分钟"],
-    "%s (in %s)" : "%s（在 %s）",
-    "%s (%s ago)" : "%s（%s 前）",
     "Calendar: %s" : "日历：%s",
     "Date: %s" : "日期：%s",
     "Description: %s" : "描述：%s",
@@ -258,7 +256,6 @@ OC.L10N.register(
     "Events" : "事件",
     "Untitled task" : "无标题任务",
     "Completed on %s" : "已完成 %s",
-    "Due on %s by %s" : "到期于 %s，在 %s 之前",
     "Due on %s" : "到期于 %s",
     "This is an example contact" : "这是一个示例联系人",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "欢迎使用 Nextcloud 日历！\n\n这是一个示例事件——探索使用 Nextcloud 日历进行规划的灵活性，进行任何您想要的编辑！\n\n使用 Nextcloud 日历，您可以：\n- 轻松创建、编辑和管理事件。\n- 创建多个日历并与队友、朋友或家人共享。\n- 查看空闲时间并向他人显示您的忙碌时间。\n- 通过 CalDAV 与应用和设备无缝集成。\n- 自定义您的体验：安排重复事件、调整通知和其他设置。",
@@ -358,6 +355,8 @@ OC.L10N.register(
     "Date:" : "日期：",
     "Where:" : "地点：",
     "Description:" : "描述：",
+    "%s (in %s)" : "%s（在 %s）",
+    "%s (%s ago)" : "%s（%s 前）",
     "Organizer:" : "组织者：",
     "Attendees:" : "参加者：",
     "Title:" : "标题：",
@@ -366,6 +365,7 @@ OC.L10N.register(
     "Link:" : "链接：",
     "Occurring:" : "发生：",
     "More options at %s" : "在%s的更多选项",
+    "Due on %s by %s" : "到期于 %s，在 %s 之前",
     "Delegate:" : "委派："
 },
 "nplurals=1; plural=0;");

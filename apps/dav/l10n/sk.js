@@ -58,8 +58,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n deň","%n dni","%n dňa","%n dní"],
     "_%n hour_::_%n hours_" : ["%n hodina","%n hodiny","%n hodiny","%n hodín"],
     "_%n minute_::_%n minutes_" : ["%n minúta","%n minúty","%n minúty","%n minút"],
-    "%s (in %s)" : "%s (v %s)",
-    "%s (%s ago)" : "%s (pred %s)",
     "Calendar: %s" : "Kalendár: %s",
     "Date: %s" : "Dátum: %s",
     "Description: %s" : "Popis: %s",
@@ -278,7 +276,6 @@ OC.L10N.register(
     "Events" : "Udalosti",
     "Untitled task" : "Úloha bez názvu",
     "Completed on %s" : "Dokončené %s",
-    "Due on %s by %s" : "Termín je %s do %s",
     "Due on %s" : "Termín: %s",
     "This is an example contact" : "Toto je príklad kontaktu",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Vitajte v Nextcloud Calendar!\n\nToto je ukážková udalosť – preskúmajte flexibilitu plánovania s Nextcloud Calendar tým, že vykonáte akékoľvek úpravy, ktoré chcete!\n\nS Nextcloud Calendar môžete:\n- Jednoducho vytvárať, upravovať a spravovať udalosti.\n- Vytvárať viacero kalendárov a zdieľať ich s tímom, priateľmi alebo rodinou.\n- Skontrolovať dostupnosť a zobraziť svoje zaneprázdnené časy pre ostatných.\n- Bezproblémovo integrovať s aplikáciami a zariadeniami cez CalDAV.\n- Prispôsobiť si skúsenosti: naplánovať opakujúce sa udalosti, nastaviť notifikácie a iné nastavenia.",
@@ -380,6 +377,8 @@ OC.L10N.register(
     "Date:" : "Dátum:",
     "Where:" : "Kde:",
     "Description:" : "Popis:",
+    "%s (in %s)" : "%s (v %s)",
+    "%s (%s ago)" : "%s (pred %s)",
     "Organizer:" : "Organizátor:",
     "Attendees:" : "Účastníci:",
     "Title:" : "Názov:",
@@ -388,6 +387,7 @@ OC.L10N.register(
     "Link:" : "Odkaz:",
     "Occurring:" : "Výskyt:",
     "More options at %s" : "Ďalšie možnosti na adrese %s",
+    "Due on %s by %s" : "Termín je %s do %s",
     "Delegate:" : "Delegát:"
 },
 "nplurals=4; plural=(n % 1 == 0 && n == 1 ? 0 : n % 1 == 0 && n >= 2 && n <= 4 ? 1 : n % 1 != 0 ? 2: 3);");

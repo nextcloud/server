@@ -20,7 +20,6 @@
     "Federated Cloud Sharing" : "Federerad molndelning",
     "Sharing" : "Delning",
     "Federated file sharing" : "Federerad fildelning",
-    "Provide federated file sharing across servers" : "Erbjuder federerad fildelning mellan servrar",
     "Confirm data upload to lookup server" : "Bekräfta uppladdning av data till uppslagningstjänsten",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "När detta är aktiverat kommer alla kontouppgifter (t.ex. e-postadress) med synlighetsomfång inställt på “publicerad” automatiskt att synkroniseras och överföras till ett externt system och göras tillgängliga i en offentlig, global adressbok.",
     "Enable data upload" : "Aktivera datauppladdning",
@@ -64,6 +63,7 @@
     "Remote share" : "Fjärrdelning",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Vill du lägga till fjärrdelningen {name} från {owner}@{remote}?",
     "Remote share password" : "Lösenord för fjärrdelning",
-    "Incoming share could not be processed" : "Det gick inte att behandla den inkommande delningen"
+    "Incoming share could not be processed" : "Det gick inte att behandla den inkommande delningen",
+    "Provide federated file sharing across servers" : "Erbjuder federerad fildelning mellan servrar"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

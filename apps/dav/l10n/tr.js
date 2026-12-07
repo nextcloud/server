@@ -58,8 +58,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n gün","%n gün"],
     "_%n hour_::_%n hours_" : ["%n saat","%n saat"],
     "_%n minute_::_%n minutes_" : ["%n dakika","%n dakika"],
-    "%s (in %s)" : "%s (%s içinde)",
-    "%s (%s ago)" : "%s (%s önce)",
     "Calendar: %s" : "Takvim: %s",
     "Date: %s" : "Tarih: %s",
     "Description: %s" : "Açıklama: %s",
@@ -278,7 +276,6 @@ OC.L10N.register(
     "Events" : "Etkinlikler",
     "Untitled task" : "Adlandırılmamış görev",
     "Completed on %s" : "%s tarihinde tamamlandı",
-    "Due on %s by %s" : "%s tarihine kadar %s tarafından",
     "Due on %s" : "%s tarihine kadar",
     "This is an example contact" : "Bu bir kişi örneğidir",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Nextcloud Takvim uygulamasına hoş geldiniz!\n\nBu bir örnek etkinliktir. İstediğiniz düzenlemeleri yaparak Nextcloud Takvim ile planlamanın esnekliğini keşfedin!\n\nNextcloud Takvim ile şunları yapabilirsiniz:\n- Etkinlikleri kolayca oluşturabilir, düzenleyebilir ve yönetebilirsiniz.\n- Birden fazla takvim oluşturabilir ve bunları takım arkadaşlarınız, arkadaşlarınız veya ailenizle paylaşabilirsiniz.\n- Uygunluğunuzu kontrol edebilir ve yoğun zamanlarınızı başkalarına gösterebilirsiniz.\n- CalDAV aracılığıyla uygulamaları ve aygıtları sorunsuz bir şekilde bütünleştirebilirsiniz.\n- Deneyiminizi özelleştirebilirsiniz: Yinelenen etkinlikler planlayabilir, bildirimleri ve diğer ayarları ayarlayabilirsiniz.",
@@ -380,6 +377,8 @@ OC.L10N.register(
     "Date:" : "Tarih:",
     "Where:" : "Yer:",
     "Description:" : "Açıklama:",
+    "%s (in %s)" : "%s (%s içinde)",
+    "%s (%s ago)" : "%s (%s önce)",
     "Organizer:" : "Düzenleyen:",
     "Attendees:" : "Katılımcılar:",
     "Title:" : "Başlık:",
@@ -388,6 +387,7 @@ OC.L10N.register(
     "Link:" : "Bağlantı:",
     "Occurring:" : "Başlangıç:",
     "More options at %s" : "%s üzerindeki diğer seçenekler",
+    "Due on %s by %s" : "%s tarihine kadar %s tarafından",
     "Delegate:" : "Yetki ver:"
 },
 "nplurals=2; plural=(n > 1);");

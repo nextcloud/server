@@ -58,8 +58,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n zi","%n zile","%n de zile"],
     "_%n hour_::_%n hours_" : ["%n oră","%n ore","%n de ore"],
     "_%n minute_::_%n minutes_" : ["%n minut","%n minute","%n de minute"],
-    "%s (in %s)" : "%s (peste %s)",
-    "%s (%s ago)" : "%s (acum %s)",
     "Calendar: %s" : "Calendar: %s",
     "Date: %s" : "Data: %s",
     "Description: %s" : "Descriere: %s",
@@ -278,7 +276,6 @@ OC.L10N.register(
     "Events" : "Evenimente",
     "Untitled task" : "Sarcină fără titlu",
     "Completed on %s" : "Finalizată pe %s",
-    "Due on %s by %s" : "Termen: %s, ora %s",
     "Due on %s" : "Termen: %s",
     "This is an example contact" : "Acesta este un contact exemplu",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Bun venit în Nextcloud Calendar!\n\nAcesta este un eveniment exemplu – descoperă cât de flexibilă este planificarea cu Nextcloud Calendar, modificându-l oricum vrei!\n\nCu Nextcloud Calendar poți:\n- Crea, edita și gestiona evenimente fără efort.\n- Crea mai multe calendare și le poți partaja cu colegii, prietenii sau familia.\n- Verifica disponibilitatea și le poți arăta altora când ești ocupat.\n- Integra calendarul cu aplicații și dispozitive prin CalDAV.\n- Personaliza experiența: programezi evenimente recurente, ajustezi notificările și alte setări.",
@@ -380,6 +377,8 @@ OC.L10N.register(
     "Date:" : "Data:",
     "Where:" : "Unde:",
     "Description:" : "Descriere:",
+    "%s (in %s)" : "%s (peste %s)",
+    "%s (%s ago)" : "%s (acum %s)",
     "Organizer:" : "Organizator:",
     "Attendees:" : "Participanți:",
     "Title:" : "Titlu:",
@@ -388,6 +387,7 @@ OC.L10N.register(
     "Link:" : "Link:",
     "Occurring:" : "Recurență:",
     "More options at %s" : "Mai multe opțiuni la %s",
+    "Due on %s by %s" : "Termen: %s, ora %s",
     "Delegate:" : "Delegat:"
 },
 "nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?2:1));");

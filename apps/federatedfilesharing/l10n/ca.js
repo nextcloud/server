@@ -22,7 +22,6 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Ús compartit en el núvol federat",
     "Sharing" : "Ús compartit",
     "Federated file sharing" : "Ús compartit de fitxers federat",
-    "Provide federated file sharing across servers" : "Proporcioneu l'ús compartit de fitxers federat entre servidors",
     "Unable to update federated files sharing config" : "No s'ha pogut actualitzar la configuració de l'ús compartit de fitxers federat",
     "Adjust how people can share between servers. This includes shares between people on this server as well if they are using federated sharing." : "Ajusteu com les persones poden compartir contingut entre servidors. Això també inclou els recursos compartits entre persones d'aquest servidor si utilitzen l'ús compartit federat.",
     "Allow people on this server to send shares to other servers (this option also allows WebDAV access to public shares)" : "Permet que les persones d'aquest servidor enviïn elements compartits a altres servidors (aquest paràmetre també permet l'accés WebDAV als elements compartits públics)",
@@ -52,6 +51,7 @@ OC.L10N.register(
     "Remote share" : "Element compartit remot",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Voleu afegir l'element compartit remot {name} de {owner}@{remote}?",
     "Remote share password" : "Contrasenya de l'element compartit remot",
-    "Incoming share could not be processed" : "No s'ha pogut processar la compartició entrant"
+    "Incoming share could not be processed" : "No s'ha pogut processar la compartició entrant",
+    "Provide federated file sharing across servers" : "Proporcioneu l'ús compartit de fitxers federat entre servidors"
 },
 "nplurals=2; plural=(n != 1);");

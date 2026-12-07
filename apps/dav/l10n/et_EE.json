@@ -56,8 +56,6 @@
     "_%n day_::_%n days_" : ["%n päev","%n päeva"],
     "_%n hour_::_%n hours_" : ["%n tund","%n tundi"],
     "_%n minute_::_%n minutes_" : ["%n minut","%n minutit"],
-    "%s (in %s)" : "%s (%s pärast)",
-    "%s (%s ago)" : "%s (%s eest)",
     "Calendar: %s" : "Kalender: %s",
     "Date: %s" : "Kuupäev: %s",
     "Description: %s" : "Kirjeldus: %s",
@@ -276,7 +274,6 @@
     "Events" : "Sündmused",
     "Untitled task" : "Ilma nimeta pealkiri",
     "Completed on %s" : "Lõpetatud %s",
-    "Due on %s by %s" : "Tähtaeg: %s, täitjaks %s",
     "Due on %s" : "Tähtaeg: %s",
     "This is an example contact" : "See on näidiskontakt",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Tere tulemast Nextcloudi Kalendrisse!\n\nSee näidissündmus võimaldab sul tutvuda Nextcloudi Kalendri paindlikkusega oma aja plaanimisel - proovi teha igasuguseid muudatusi!\n\nNextcloudi Kalendriga saad sa:\n- vaevata luua, muuta ja hallata sündmusi,\n- koostada mitmeid kalendreid ning neid jagada tiimikaaslaste, sõprade ja perega,\n- kontrollida teiste vabu aega ja enda omi näidata teistele,\n- kasutada sujuvat CalDAV-i põhist lõimingut teiste rakenduste ja seadmetega,\n- kohendada kõike oma vajadustele: ajastades korduvaid sündmusi ning sättida teavitusi ja muid seadistusi.",
@@ -378,6 +375,8 @@
     "Date:" : "Kuupäev:",
     "Where:" : "Kus:",
     "Description:" : "Kirjeldus:",
+    "%s (in %s)" : "%s (%s pärast)",
+    "%s (%s ago)" : "%s (%s eest)",
     "Organizer:" : "Korraldaja:",
     "Attendees:" : "Osalejad:",
     "Title:" : "Pealkiri:",
@@ -386,6 +385,7 @@
     "Link:" : "Link:",
     "Occurring:" : "Toimub:",
     "More options at %s" : "Lisavalikud: %s",
+    "Due on %s by %s" : "Tähtaeg: %s, täitjaks %s",
     "Delegate:" : "Volitatu:"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

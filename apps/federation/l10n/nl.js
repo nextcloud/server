@@ -9,8 +9,6 @@ OC.L10N.register(
     "Could not add server" : "Kon server niet toevoegen",
     "Trusted servers" : "Vertrouwde servers",
     "Federation" : "Federatie",
-    "Federation allows you to connect with other trusted servers to exchange the account directory." : "Met federatie kun je verbinding maken met andere vertrouwde servers om de accountlijst uit te wisselen.",
-    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "Federatie stelt je in staat om verbinding te maken met andere vertrouwde servers om de accountlijst uit te wisselen. Dit zal bijvoorbeeld worden gebruikt om externe accounts automatisch aan te vullen voor gefedereerd delen.",
     "Could not add trusted server. Please try again later." : "Kon de vertrouwde server niet toevoegen. Probeer het later opnieuw.",
     "Add trusted server" : "Vertrouwde server toevoegen",
     "Server url" : "Server-URL",
@@ -25,6 +23,8 @@ OC.L10N.register(
     "Failed to delete trusted server. Please try again later." : "Kon de vertrouwde server niet verwijderen. Probeer het later opnieuw.",
     "Delete" : "Verwijderen",
     "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing. It is not necessary to add a server as trusted server in order to create a federated share." : "Federatie stelt je in staat om verbinding te maken met andere vertrouwde servers om de accountdirectory uit te wisselen. Dit zal bijvoorbeeld worden gebruikt om externe accounts automatisch aan te vullen voor gefedereerd delen. Het is niet nodig om een server als vertrouwde server toe te voegen om een gefedereerde deling te maken.",
-    "Each server must validate the other. This process may require a few cron cycles." : "Elke server moet de andere valideren. Dit proces kan enkele croncycli duren."
+    "Each server must validate the other. This process may require a few cron cycles." : "Elke server moet de andere valideren. Dit proces kan enkele croncycli duren.",
+    "Federation allows you to connect with other trusted servers to exchange the account directory." : "Met federatie kun je verbinding maken met andere vertrouwde servers om de accountlijst uit te wisselen.",
+    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "Federatie stelt je in staat om verbinding te maken met andere vertrouwde servers om de accountlijst uit te wisselen. Dit zal bijvoorbeeld worden gebruikt om externe accounts automatisch aan te vullen voor gefedereerd delen."
 },
 "nplurals=2; plural=(n != 1);");
