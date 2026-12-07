@@ -202,7 +202,7 @@ class PermissionManagerTest extends TestCase {
 	 * @param list<string> $expected
 	 */
 	private function assertAllowed(array $expected, ResourceReference $resource, ?array $entries = null): void {
-		$allowed = $this->manager->check($this->alice, $resource, $entries)->getAllowedPermissionIds();
+		$allowed = $this->manager->check($this->alice, new ResourceAccess($resource, $entries))->getAllowedPermissionIds();
 		sort($allowed);
 		sort($expected);
 		$this->assertSame($expected, $allowed);
@@ -306,7 +306,7 @@ class PermissionManagerTest extends TestCase {
 		$this->registerTables();
 
 		$this->expectException(\InvalidArgumentException::class);
-		$this->manager->check($this->alice, new ResourceReference('forms:form', '1'));
+		$this->manager->check($this->alice, new ResourceAccess(new ResourceReference('forms:form', '1')));
 	}
 
 	public function testCheckSameResourceTwice(): void {
@@ -527,7 +527,7 @@ class PermissionManagerTest extends TestCase {
 		$this->assertTrue($results['tables:row/1']->isAllowed(CorePermission::Delete->value));
 		$this->assertSame([CorePermission::Read->value], $results['tables:row/2']->getAllowedPermissionIds());
 		foreach ($accesses as $access) {
-			$this->assertEquals($results[$access->resource->key()], $this->manager->check($this->alice, $access->resource, $access->entries));
+			$this->assertEquals($results[$access->resource->key()], $this->manager->check($this->alice, $access));
 		}
 	}
 
@@ -538,8 +538,8 @@ class PermissionManagerTest extends TestCase {
 		$row2 = new ResourceReference(self::ROW, '2');
 		$entries = [new AccessEntry(AccessEntry::RECIPIENT_USER, 'alice', [CorePermission::Read->value])];
 
-		$this->manager->check($this->alice, $row1);
-		$this->manager->check($this->alice, $row1);
+		$this->manager->check($this->alice, new ResourceAccess($row1));
+		$this->manager->check($this->alice, new ResourceAccess($row1));
 		$this->assertCount(1, $provider->calls);
 
 		// Only the resource that was not checked yet is passed to the provider
@@ -549,16 +549,16 @@ class PermissionManagerTest extends TestCase {
 			new AccessEntry(AccessEntry::RECIPIENT_USER, 'alice', [CorePermission::Read->value, CorePermission::Update->value, CorePermission::Delete->value]),
 		])], $provider->calls[1]);
 
-		$this->manager->check($this->alice, $row1, $entries);
-		$this->manager->check($this->alice, $row1, $entries);
+		$this->manager->check($this->alice, new ResourceAccess($row1, $entries));
+		$this->manager->check($this->alice, new ResourceAccess($row1, $entries));
 		$this->assertCount(3, $provider->calls);
 
-		$this->manager->check(Actor::of(Principal::user('bob')), $row1);
-		$this->manager->check(Actor::of(Principal::bot('summarizer', 'assistant'))->onBehalfOf(Principal::user('alice')), $row1);
+		$this->manager->check(Actor::of(Principal::user('bob')), new ResourceAccess($row1));
+		$this->manager->check(Actor::of(Principal::bot('summarizer', 'assistant'))->onBehalfOf(Principal::user('alice')), new ResourceAccess($row1));
 		$this->assertCount(5, $provider->calls);
 
 		$this->manager->clearCache();
-		$this->manager->check($this->alice, $row1);
+		$this->manager->check($this->alice, new ResourceAccess($row1));
 		$this->assertCount(6, $provider->calls);
 	}
 
@@ -603,15 +603,15 @@ class PermissionManagerTest extends TestCase {
 		$provider = $this->registerRestrictionProvider(static fn (): array => []);
 		$row = new ResourceReference(self::ROW, '1');
 
-		$this->manager->check($this->alice, $row);
+		$this->manager->check($this->alice, new ResourceAccess($row));
 		// The result is shared with a check that passes the same entries
-		$this->manager->check($this->alice, $row, [new AccessEntry(AccessEntry::RECIPIENT_USER, 'alice', [CorePermission::Read->value])]);
-		$this->manager->check($this->alice, $row);
+		$this->manager->check($this->alice, new ResourceAccess($row, [new AccessEntry(AccessEntry::RECIPIENT_USER, 'alice', [CorePermission::Read->value])]));
+		$this->manager->check($this->alice, new ResourceAccess($row));
 		$this->assertCount(1, $rows->calls);
 		$this->assertCount(1, $provider->calls);
 
 		$this->manager->clearCache();
-		$this->manager->check($this->alice, $row);
+		$this->manager->check($this->alice, new ResourceAccess($row));
 		$this->assertCount(2, $rows->calls);
 	}
 

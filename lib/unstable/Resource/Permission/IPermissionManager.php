@@ -52,15 +52,14 @@ interface IPermissionManager {
 	 * Get the permissions of the actor on the resource that are not restricted.
 	 *
 	 * The result is what is left of the permissions granted by the access entries.
-	 * If no entries are passed, the resource type is asked for the access of the actor.
+	 * If $access gets no entries passed, the resource type is asked for the access of the actor.
 	 * With an empty list of entries the actor has no access and no permission is allowed.
 	 * If a restriction provider or the resource type fails, no permission is allowed.
 	 *
-	 * @param ?list<AccessEntry> $entries
 	 * @throws \InvalidArgumentException if the resource type is not registered
 	 * @experimental 36.0.0
 	 */
-	public function check(Actor $actor, ResourceReference $resource, ?array $entries = null): EffectivePermissions;
+	public function check(Actor $actor, ResourceAccess $access): EffectivePermissions;
 
 	/**
 	 * Same as {@see self::check} for multiple resources at once, the resources can be of different types.
