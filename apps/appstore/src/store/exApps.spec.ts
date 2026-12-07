@@ -131,6 +131,39 @@ describe('installing an ExApp', () => {
 		expect(store.getById('test_app')!.needsDownload).toBe(true)
 	})
 
+	test('shows the app as AppAPI left it when the install failed', async () => {
+		const store = useExAppsStore()
+		await store.initialize()
+		// AppAPI keeps an ExApp whose container healthcheck failed
+		const failedStatus: IExAppStatus = { type: 'install', action: 'healthcheck', deploy: 100, init: 0, error: 'Container healthcheck failed' }
+		apps = [installedExApp({ status: failedStatus })]
+		failures = { '/apps/app_api/apps/enable/': requestError(500, { data: { message: 'Error starting install of ExApp' } }) }
+
+		await expect(store.enableApp('test_app')).rejects.toThrow()
+
+		const app = store.getById('test_app')!
+		expect(app.installed).toBe(true)
+		expect(app.needsDownload).toBe(false)
+		expect(app.status).toEqual(failedStatus)
+	})
+
+	test('follows a deployment that AppAPI continues after the install request timed out', async () => {
+		vi.useFakeTimers()
+		const store = useExAppsStore()
+		await store.initialize()
+		apps = [installedExApp({ status: deployingStatus })]
+		statuses = [deployingStatus, deployedStatus]
+		failures = { '/apps/app_api/apps/enable/': requestError(504, '<html>504 Gateway Time-out</html>') }
+
+		await expect(store.enableApp('test_app')).rejects.toThrow()
+		expect(store.getById('test_app')!.status).toEqual(deployingStatus)
+
+		await vi.advanceTimersByTimeAsync(4000)
+		const app = store.getById('test_app')!
+		expect(app.status).toEqual(deployedStatus)
+		expect(app.active).toBe(true)
+	})
+
 	test('polls the status until the app is deployed', async () => {
 		vi.useFakeTimers()
 		statuses = [deployingStatus, initializingStatus, deployedStatus]

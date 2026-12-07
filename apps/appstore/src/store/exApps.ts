@@ -119,6 +119,9 @@ export const useExAppsStore = defineStore('external-apps', () => {
 			updateAppsStatus()
 		} catch (error) {
 			showRequestError(error)
+			if (isAxiosError(error)) {
+				await refreshApp(app)
+			}
 			throw error
 		} finally {
 			app.loading = false
@@ -379,7 +382,7 @@ export const useExAppsStore = defineStore('external-apps', () => {
 	}
 
 	/**
-	 * Read an app again from AppAPI, as a failed update can leave it disabled with the new version.
+	 * Read an app again from AppAPI, as a failed install or update can leave it installed with an error or still deploying.
 	 *
 	 * @param app - The app to read again
 	 */
