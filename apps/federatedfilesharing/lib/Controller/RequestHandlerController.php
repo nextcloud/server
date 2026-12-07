@@ -177,10 +177,10 @@ class RequestHandlerController extends OCSController {
 
 		try {
 			$provider = $this->cloudFederationProviderManager->getCloudFederationProvider('file');
-			[$newToken, $localId] = $provider->notificationReceived('REQUEST_RESHARE', $id, $notification);
+			$share = $provider->notificationReceived('REQUEST_RESHARE', $id, $notification);
 			return new DataResponse([
-				'token' => $newToken,
-				'remoteId' => $localId
+				'token' => $share['token'],
+				'remoteId' => $share['providerId']
 			]);
 		} catch (ProviderDoesNotExistsException $e) {
 			throw new OCSException('Server does not support federated cloud sharing', 503);
