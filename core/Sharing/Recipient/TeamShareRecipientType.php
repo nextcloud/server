@@ -25,7 +25,6 @@ use OCP\IDBConnection;
 use OCP\Interaction\InteractionReceiver;
 use OCP\Interaction\Receivers\CircleReceiver;
 use OCP\IUser;
-use OCP\IUserManager;
 use OCP\L10N\IFactory;
 use OCP\Server;
 use OCP\Share\IShare;
@@ -42,7 +41,6 @@ final class TeamShareRecipientType extends AShareRecipientTypeSearchCollaborator
 		IEventDispatcher $eventDispatcher,
 		private readonly IDBConnection $dbConnection,
 		private readonly ISharingManager $manager,
-		private readonly IUserManager $userManager,
 	) {
 	}
 
@@ -72,7 +70,7 @@ final class TeamShareRecipientType extends AShareRecipientTypeSearchCollaborator
 
 	#[\Override]
 	public function getUsers(string $recipient): array {
-		return array_map($this->userManager->getExistingUser(...), array_keys($this->getTeamManager()->getMembersOfTeam($recipient, null)));
+		return $this->getTeamManager()->getLocalMembersOfTeam($recipient, null);
 	}
 
 	#[\Override]
