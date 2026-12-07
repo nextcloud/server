@@ -3034,6 +3034,60 @@ class ManagerTest extends \Test\TestCase {
 		$this->assertEquals($expected, $res);
 	}
 
+	public function testGroupDeletedStoresExcludeGroupsListAsList(): void {
+		$this->config->method('getAppValue')
+			->willReturnMap([
+				['core', 'shareapi_exclude_groups_list', '', '["a", "b"]'],
+				['core', 'shareapi_allow_links_exclude_groups', '', '["a", "c"]'],
+				['core', 'shareapi_enforce_links_password_excluded_groups', '', '["b"]'],
+				['core', 'shareapi_only_share_with_group_members_exclude_group_list', '', '["a"]'],
+			]);
+
+		$setValues = [];
+		$this->config->method('setAppValue')
+			->willReturnCallback(function (string $app, string $key, string $value) use (&$setValues): void {
+				$setValues[$key] = $value;
+			});
+
+		$this->manager->groupDeleted('a');
+
+		$this->assertSame([
+			'shareapi_exclude_groups_list' => '["b"]',
+			'shareapi_allow_links_exclude_groups' => '["c"]',
+			'shareapi_only_share_with_group_members_exclude_group_list' => '[]',
+		], $setValues);
+	}
+
+	public function testGroupDeletedSkipsListsWithoutDeletedGroup(): void {
+		$this->config->method('getAppValue')
+			->willReturnMap([
+				['core', 'shareapi_exclude_groups_list', '', '["b"]'],
+				['core', 'shareapi_allow_links_exclude_groups', '', '[]'],
+				['core', 'shareapi_enforce_links_password_excluded_groups', '', ''],
+				['core', 'shareapi_only_share_with_group_members_exclude_group_list', '', '["c"]'],
+			]);
+
+		$this->config->expects($this->never())
+			->method('setAppValue');
+
+		$this->manager->groupDeleted('a');
+	}
+
+	public function testGroupDeletedSkipsInvalidExcludeGroupsList(): void {
+		$this->config->method('getAppValue')
+			->willReturnMap([
+				['core', 'shareapi_exclude_groups_list', '', 'not-json'],
+				['core', 'shareapi_allow_links_exclude_groups', '', ''],
+				['core', 'shareapi_enforce_links_password_excluded_groups', '', ''],
+				['core', 'shareapi_only_share_with_group_members_exclude_group_list', '', ''],
+			]);
+
+		$this->config->expects($this->never())
+			->method('setAppValue');
+
+		$this->manager->groupDeleted('a');
+	}
+
 	public static function dataCanShare() {
 		$data = [];
 
