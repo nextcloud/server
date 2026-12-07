@@ -66,13 +66,14 @@ interface IEncryptionModule {
 	public function end($path, $position);
 
 	/**
-	 * Encrypt plaintext data. Complete blocks are encrypted, and a trailing
-	 * partial block may be buffered for a subsequent call or end().
+	 * Encrypt data
+	 *
+	 * The data may span several blocks, each block is encrypted for its own position.
 	 *
 	 * @param string $data Plaintext to encrypt
-	 * @param string $position Zero-based position of the block to encrypt;
-	 *                         '0' identifies the first block. An `end` suffix
-	 *                         marks the final block, e.g. '3end'.
+	 * @param string $position Zero-based index of the first block in the data, e.g. '3',
+	 *                         following blocks use the next indexes. An `end` suffix,
+	 *                         e.g. '3end', only marks a final incomplete block of the file.
 	 *
 	 * @return mixed Encrypted data
 	 *

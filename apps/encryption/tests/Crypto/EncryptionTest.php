@@ -424,61 +424,55 @@ class EncryptionTest extends TestCase {
 		$this->assertSame('encrypted-4encrypted-5', $result);
 	}
 
-	public function testEncryptAppliesEndSuffixOnlyToFinalCompleteBlock(): void {
+	public static function dataEncryptCompleteBlocksWithEndSuffix(): array {
+		return [
+			'one block' => [1, '9end', ['9']],
+			'two blocks' => [2, '7end', ['7', '8']],
+		];
+	}
+
+	/**
+	 * The stream wrapper only expects the `end` suffix on a final incomplete block
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataEncryptCompleteBlocksWithEndSuffix')]
+	public function testEncryptNeverMarksCompleteBlocksAsEnd(int $blocks, string $position, array $expectedPositions): void {
 		$blockSize = $this->instance->getUnencryptedBlockSize(true);
 		$this->invokePrivate($this->instance, 'fileKey', ['file-key']);
 		$this->invokePrivate($this->instance, 'version', [2]);
 
 		$positions = [];
+		$this->cryptMock->expects($this->exactly($blocks))
+			->method('symmetricEncryptFileContent')
+			->willReturnCallback(function ($data, $fileKey, $version, $position) use (&$positions): string {
+				$positions[] = $position;
+				return 'encrypted-' . $position;
+			});
+
+		$result = $this->instance->encrypt(str_repeat('b', $blockSize * $blocks), $position);
+
+		$this->assertSame($expectedPositions, $positions);
+		$this->assertSame(implode('', array_map(static fn (string $position): string => 'encrypted-' . $position, $expectedPositions)), $result);
+	}
+
+	public function testEncryptLeavesTrailingPartialBlockToEnd(): void {
+		$blockSize = $this->instance->getUnencryptedBlockSize(true);
+		$this->keyManagerMock->method('getFileKey')->willReturn('file-key');
+		$this->keyManagerMock->method('addSystemKeys')->willReturnArgument(1);
+		$this->instance->begin('/foo/bar', 'user1', 'w', [], ['users' => []]);
+
+		$encryptedBlocks = [];
 		$this->cryptMock->expects($this->exactly(2))
 			->method('symmetricEncryptFileContent')
-			->willReturnCallback(function ($data, $fileKey, $version, $position) use (&$positions): string {
-				$positions[] = $position;
+			->willReturnCallback(function ($data, $fileKey, $version, $position) use (&$encryptedBlocks): string {
+				$encryptedBlocks[] = [$data, $position];
 				return 'encrypted-' . $position;
 			});
 
-		$result = $this->instance->encrypt(str_repeat('b', $blockSize * 2), '7end');
-
-		$this->assertSame(['7', '8end'], $positions);
-		$this->assertSame('encrypted-7encrypted-8end', $result);
-	}
-
-	public function testEncryptBuffersTrailingPartialBlockWithoutMarkingPreviousBlockAsEnd(): void {
-		$blockSize = $this->instance->getUnencryptedBlockSize(true);
-		$this->invokePrivate($this->instance, 'fileKey', ['file-key']);
-		$this->invokePrivate($this->instance, 'version', [2]);
-
-		$positions = [];
-		$this->cryptMock->expects($this->once())
-			->method('symmetricEncryptFileContent')
-			->willReturnCallback(function ($data, $fileKey, $version, $position) use (&$positions): string {
-				$positions[] = $position;
-				return 'encrypted-' . $position;
-			});
-
-		$result = $this->instance->encrypt(str_repeat('c', $blockSize) . 'tail', '7end');
-
-		$this->assertSame(['7'], $positions);
-		$this->assertSame('encrypted-7', $result);
-		$this->assertSame('tail', $this->invokePrivate($this->instance, 'writeCache'));
-	}
-
-	public function testEncryptPreservesEndSuffixForSingleCompleteBlock(): void {
-		$blockSize = $this->instance->getUnencryptedBlockSize(true);
-		$this->invokePrivate($this->instance, 'fileKey', ['file-key']);
-		$this->invokePrivate($this->instance, 'version', [2]);
-
-		$positions = [];
-		$this->cryptMock->expects($this->once())
-			->method('symmetricEncryptFileContent')
-			->willReturnCallback(function ($data, $fileKey, $version, $position) use (&$positions): string {
-				$positions[] = $position;
-				return 'encrypted-' . $position;
-			});
-
-		$result = $this->instance->encrypt(str_repeat('d', $blockSize), '9end');
-
-		$this->assertSame(['9end'], $positions);
-		$this->assertSame('encrypted-9end', $result);
+		$this->assertSame('encrypted-7', $this->instance->encrypt(str_repeat('c', $blockSize) . 'tail', '7end'));
+		$this->assertSame('encrypted-8end', $this->instance->end('/foo/bar', '8end'));
+		$this->assertSame([
+			[str_repeat('c', $blockSize), '7'],
+			['tail', '8end'],
+		], $encryptedBlocks);
 	}
 }

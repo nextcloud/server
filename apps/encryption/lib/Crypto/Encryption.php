@@ -255,15 +255,12 @@ class Encryption implements IEncryptionModule {
 	}
 
 	/**
-	 * Encrypt complete blocks from the data and buffer any trailing partial block.
+	 * Encrypt the complete blocks in the data and keep a trailing partial
+	 * block for the next call or for end().
 	 *
 	 * @param string $data Plaintext to encrypt
-	 * @param string $position Zero-based index of the first block, as a string.
-	 *                         Subsequent complete blocks use consecutive indexes.
-	 *                         An `end` suffix is applied to the final complete
-	 *                         block when there is no trailing partial block.
-	 * @return string Encrypted complete blocks; a trailing partial block is buffered
-	 *                for a subsequent call or for `end()`.
+	 * @param string $position Zero-based index of the first block, see IEncryptionModule::encrypt()
+	 * @return string Encrypted complete blocks
 	 */
 	#[\Override]
 	public function encrypt(
@@ -279,9 +276,8 @@ class Encryption implements IEncryptionModule {
 
 		$blockSize = $this->getUnencryptedBlockSize(true);
 		$position = (string)$position;
-		$hasEndSuffix = str_ends_with($position, 'end');
-		if ($hasEndSuffix) {
-			// Keep the terminal marker separate while advancing block indexes.
+		if (str_ends_with($position, 'end')) {
+			// Only the trailing partial block, encrypted by end(), is signed as the end of the file
 			$position = substr($position, 0, -3);
 		}
 		// Precondition: The position is expected to be a base-10 block index string.
@@ -301,17 +297,13 @@ class Encryption implements IEncryptionModule {
 			}
 
 			$chunk = substr($data, 0, $blockSize);
-			$chunkPosition = (string)$blockPosition;
-			if ($hasEndSuffix && $remainingLength === $blockSize) {
-				$chunkPosition .= 'end';
-			}
 
 			// Each complete block must be signed with its own position.
 			$encrypted .= $this->crypt->symmetricEncryptFileContent(
 				$chunk,
 				$this->fileKey,
 				$this->version + 1,
-				$chunkPosition,
+				(string)$blockPosition,
 			);
 
 			$blockPosition++;

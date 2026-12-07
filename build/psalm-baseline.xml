@@ -2412,7 +2412,7 @@
 				$chunk,
 				$this->fileKey,
 				$this->version + 1,
-				$chunkPosition,
+				(string)$blockPosition,
 			)]]></code>
     </PossiblyFalseOperand>
   </file>
