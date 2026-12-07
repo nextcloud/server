@@ -17,6 +17,7 @@ use OCP\AppFramework\Http\Response;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Middleware;
 use OCP\IRequest;
+use Symfony\Component\HttpFoundation\AcceptHeader;
 
 class CompressionMiddleware extends Middleware {
 	private bool $useGZip = false;
@@ -38,7 +39,8 @@ class CompressionMiddleware extends Middleware {
 
 		// Check if we are even asked for gzip
 		$header = $this->request->getHeader('Accept-Encoding');
-		if (!str_contains($header, 'gzip')) {
+		$gzip = AcceptHeader::fromString($header)->get('gzip');
+		if ($gzip === null || $gzip->getQuality() <= 0.0) {
 			return $response;
 		}
 
