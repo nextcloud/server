@@ -84,9 +84,8 @@ export const useUpdatesStore = defineStore('updates', () => {
 	 * @throws {Error} if the app is not found
 	 */
 	async function updateApp(appId: string) {
-		updateApps([appId])
+		return updateApps([appId])
 	}
-
 	return {
 		updateCount,
 		updateApp,
