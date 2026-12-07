@@ -112,7 +112,7 @@ test.describe('Settings: Change personal information', () => {
 
 		// Language change triggers a full page reload; wait for Dutch UI
 		await expect(page.getByRole('combobox', { name: 'Taal' })).toBeVisible({ timeout: 15_000 })
-		await expect(page.getByText('Help met vertalen')).toBeVisible()
+		await expect(page.locator('html')).toHaveAttribute('lang', 'nl')
 	})
 
 	// ── Locale ────────────────────────────────────────────────────────────────
