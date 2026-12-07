@@ -4,7 +4,7 @@
 -->
 
 <script setup lang="ts">
-import { mdiClose, mdiFolderOpenOutline, mdiFolderOutline } from '@mdi/js'
+import { mdiClose, mdiFolderOpenOutline, mdiFolderOutline, mdiFolderPlusOutline } from '@mdi/js'
 import { FilePickerClosed, getFilePickerBuilder, showError } from '@nextcloud/dialogs'
 import { Permission } from '@nextcloud/files'
 import { t } from '@nextcloud/l10n'
@@ -16,7 +16,7 @@ import NcFormBox from '@nextcloud/vue/components/NcFormBox'
 import NcFormBoxButton from '@nextcloud/vue/components/NcFormBoxButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import { loadTemplateDirectory, setTemplateDirectory, templateDirectory } from '../../store/templateDirectory.ts'
+import { createTemplateDirectory, loadTemplateDirectory, setTemplateDirectory, templateDirectory } from '../../store/templateDirectory.ts'
 import { logger } from '../../utils/logger.ts'
 
 const loading = ref(true)
@@ -58,14 +58,27 @@ async function save(path: string) {
 	}
 }
 
-/** Choose an existing readable folder. */
+/** Create a new folder with the default templates. */
+async function createFolder() {
+	saving.value = true
+	try {
+		await createTemplateDirectory('/' + t('files', 'Templates'))
+	} catch (error) {
+		logger.error('Failed to create template directory', { error })
+		showError(t('files', 'Unable to initialize the templates directory'))
+	} finally {
+		saving.value = false
+	}
+}
+
+/** Choose an existing readable folder other than the home folder. */
 async function chooseFolder() {
 	try {
 		const picker = getFilePickerBuilder(t('files', 'Choose a template folder'))
 			.setMultiSelect(false)
 			.setMimeTypeFilter(['httpd/unix-directory'])
 			.allowDirectories(true)
-			.setCanPick((node) => (node.permissions & Permission.READ) !== 0)
+			.setCanPick((node) => node.path !== '/' && (node.permissions & Permission.READ) !== 0)
 			.startAt(templateDirectory.available ? templateDirectory.template_path : '/')
 			.addButton({
 				label: t('files', 'Select folder'),
@@ -128,6 +141,16 @@ async function chooseFolder() {
 						</NcButton>
 					</div>
 					<NcIconSvgWrapper v-else :path="mdiFolderOutline" />
+				</template>
+			</NcFormBoxButton>
+			<NcFormBoxButton
+				v-if="!loading && !loadFailed && !templateDirectory.available"
+				:label="t('files', 'Create templates folder')"
+				:description="t('files', 'Creates a new folder with the default templates')"
+				:disabled="disabled"
+				@click="createFolder">
+				<template #icon>
+					<NcIconSvgWrapper :path="mdiFolderPlusOutline" />
 				</template>
 			</NcFormBoxButton>
 		</NcFormBox>
