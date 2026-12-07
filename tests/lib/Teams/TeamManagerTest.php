@@ -12,6 +12,7 @@ namespace Test\Teams;
 use OC\AppFramework\Bootstrap\Coordinator;
 use OC\Teams\TeamManager;
 use OCP\IURLGenerator;
+use OCP\IUserManager;
 use OCP\Teams\ITeamFolderProvider;
 use OCP\Teams\ITeamResourceProvider;
 use Test\TestCase;
@@ -44,14 +45,15 @@ class TeamManagerTest extends TestCase {
 	}
 
 	private function createTeamManager(bool $hasTeamSupport = false): TeamManager {
-		return new class($this->createMock(Coordinator::class), $this->createMock(IURLGenerator::class), null, $hasTeamSupport, ) extends TeamManager {
+		return new class($this->createMock(Coordinator::class), $this->createMock(IURLGenerator::class), null, $this->createMock(IUserManager::class), $hasTeamSupport) extends TeamManager {
 			public function __construct(
 				Coordinator $bootContext,
 				IURLGenerator $urlGenerator,
 				null $circlesManager,
+				IUserManager $userManager,
 				private bool $hasTeamSupport,
 			) {
-				parent::__construct($bootContext, $urlGenerator, $circlesManager);
+				parent::__construct($bootContext, $urlGenerator, $circlesManager, $userManager);
 			}
 
 			#[\Override]

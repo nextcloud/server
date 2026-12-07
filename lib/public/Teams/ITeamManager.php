@@ -7,6 +7,8 @@
 
 namespace OCP\Teams;
 
+use OCP\IUser;
+
 /**
  * @since 29.0.0
  */
@@ -76,6 +78,17 @@ interface ITeamManager {
 	 * @since 34.0.0
 	 */
 	public function getMembersOfTeam(string $teamId, ?string $userId): array;
+
+	/**
+	 * Returns all local members of a given team.
+	 *
+	 * @param string $teamId ID of the team whose members are being queried
+	 * @param ?string $userId ID of the user from whose point of view the members are being queried
+	 *
+	 * @return list<IUser>
+	 * @since 36.0.0
+	 */
+	public function getLocalMembersOfTeam(string $teamId, ?string $userId): array;
 
 	/**
 	 * Returns whether the Teams backend is available
