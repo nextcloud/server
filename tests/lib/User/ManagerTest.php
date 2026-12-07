@@ -62,7 +62,8 @@ class ManagerTest extends TestCase {
 		$this->assertEquals([$userDummyBackend, $dummyDatabaseBackend], $manager->getBackends());
 	}
 
-	public function testUserExistsSingleBackendExists(): void {
+
+	public function testUserExistsSingleBackendExists() {
 		/**
 		 * @var \Test\Util\User\Dummy | \PHPUnit\Framework\MockObject\MockObject $backend
 		 */
@@ -210,7 +211,7 @@ class ManagerTest extends TestCase {
 				}
 			});
 
-		$manager = new Manager($this->config, $this->cacheFactory, $this->eventDispatcher, $this->logger);
+		$manager = new \OC\User\Manager($this->config, $this->oldDispatcher, $this->cacheFactory, $this->eventDispatcher);
 		$manager->registerBackend($backend);
 
 		$this->assertFalse($manager->checkPassword("foo\0", 'bar'));
@@ -367,7 +368,8 @@ class ManagerTest extends TestCase {
 			->with(\OC\User\Backend::CREATE_USER)
 			->willReturn(true);
 
-		$manager = new Manager($this->config, $this->cacheFactory, $this->eventDispatcher, $this->logger);
+
+		$manager = new \OC\User\Manager($this->config, $this->oldDispatcher, $this->cacheFactory, $this->eventDispatcher);
 		$manager->registerBackend($backend);
 
 		$this->expectException(\InvalidArgumentException::class, $exception);
@@ -401,7 +403,8 @@ class ManagerTest extends TestCase {
 		$this->assertEquals('foo', $user->getUID());
 	}
 
-	public function testCreateUserSingleBackendExists(): void {
+
+	public function testCreateUserSingleBackendExists() {
 		$this->expectException(\Exception::class);
 
 		/**
@@ -453,7 +456,8 @@ class ManagerTest extends TestCase {
 		$this->assertFalse($manager->createUser('foo', 'bar'));
 	}
 
-	public function testCreateUserFromBackendWithBackendError(): void {
+
+	public function testCreateUserFromBackendWithBackendError() {
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage('Could not create user');
 
@@ -471,7 +475,8 @@ class ManagerTest extends TestCase {
 		$manager->createUserFromBackend('MyUid', 'MyPassword', $backend);
 	}
 
-	public function testCreateUserTwoBackendExists(): void {
+
+	public function testCreateUserTwoBackendExists() {
 		$this->expectException(\Exception::class);
 
 		/**
