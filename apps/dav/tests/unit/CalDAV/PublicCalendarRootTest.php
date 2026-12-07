@@ -12,6 +12,7 @@ use OCA\DAV\CalDAV\CalDavBackend;
 use OCA\DAV\CalDAV\Calendar;
 use OCA\DAV\CalDAV\Federation\FederatedCalendarMapper;
 use OCA\DAV\CalDAV\PublicCalendar;
+use OCA\DAV\CalDAV\PublicCalendarAccess;
 use OCA\DAV\CalDAV\PublicCalendarRoot;
 use OCA\DAV\Connector\Sabre\Principal;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -96,7 +97,7 @@ class PublicCalendarRootTest extends TestCase {
 		$this->appConfig = $this->createMock(IAppConfig::class);
 
 		$this->publicCalendarRoot = new PublicCalendarRoot($this->backend,
-			$this->l10n, $this->config, $this->appConfig, $this->logger, $this->userManager);
+			$this->l10n, $this->config, new PublicCalendarAccess($this->appConfig, $this->userManager), $this->logger);
 	}
 
 	protected function tearDown(): void {

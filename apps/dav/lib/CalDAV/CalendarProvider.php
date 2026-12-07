@@ -12,12 +12,15 @@ namespace OCA\DAV\CalDAV;
 use OCA\DAV\CalDAV\Federation\FederatedCalendarImpl;
 use OCA\DAV\Db\Property;
 use OCA\DAV\Db\PropertyMapper;
-use OCP\Calendar\ICalendarProvider;
+use OCP\Calendar\ICalendar;
+use OCP\Calendar\IPublicCalendarProvider;
 use OCP\IConfig;
 use OCP\IL10N;
 use Psr\Log\LoggerInterface;
+use Sabre\DAV\Exception\NotFound;
+use Sabre\Uri;
 
-class CalendarProvider implements ICalendarProvider {
+class CalendarProvider implements IPublicCalendarProvider {
 	/**
 	 * Properties a user may store for their own view of a calendar. Everything
 	 * else, in particular what access decisions are based on (read-only,
@@ -39,6 +42,7 @@ class CalendarProvider implements ICalendarProvider {
 		private IConfig $config,
 		private LoggerInterface $logger,
 		private PropertyMapper $propertyMapper,
+		private PublicCalendarAccess $publicCalendarAccess,
 	) {
 	}
 
@@ -88,6 +92,46 @@ class CalendarProvider implements ICalendarProvider {
 		}
 
 		return $iCalendars;
+	}
+
+	#[\Override]
+	public function getCalendarByPublicToken(string $token): ?ICalendar {
+		if (!$this->publicCalendarAccess->areLinksAllowed()) {
+			return null;
+		}
+
+		try {
+			$calendarInfo = $this->calDavBackend->getPublicCalendar($token);
+		} catch (NotFound) {
+			return null;
+		}
+
+		if (!$this->publicCalendarAccess->isOwnerVisible((string)$calendarInfo['principaluri'])) {
+			return null;
+		}
+
+		$calendarInfo = $this->removeOwnerFromDisplayName($calendarInfo);
+		return new PublicCalendarImpl($calendarInfo, $this->calDavBackend);
+	}
+
+	/**
+	 * @param array<string, mixed> $calendarInfo
+	 * @return array<string, mixed>
+	 */
+	private function removeOwnerFromDisplayName(array $calendarInfo): array {
+		$displayName = $calendarInfo['{DAV:}displayname'] ?? null;
+		if (!is_string($displayName) || $displayName === '') {
+			return $calendarInfo;
+		}
+
+		$ownerPrincipal = $calendarInfo['{http://owncloud.org/ns}owner-principal'] ?? $calendarInfo['principaluri'];
+		[, $ownerId] = Uri\split((string)$ownerPrincipal);
+		$suffix = ' (' . $ownerId . ')';
+		if (str_ends_with($displayName, $suffix)) {
+			$calendarInfo['{DAV:}displayname'] = substr($displayName, 0, -strlen($suffix));
+		}
+
+		return $calendarInfo;
 	}
 
 	/**

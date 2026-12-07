@@ -9,6 +9,8 @@ namespace Test\Calendar;
 
 use DateTimeImmutable;
 use OC\AppFramework\Bootstrap\Coordinator;
+use OC\AppFramework\Bootstrap\RegistrationContext;
+use OC\AppFramework\Bootstrap\ServiceRegistration;
 use OC\Calendar\AvailabilityResult;
 use OC\Calendar\Manager;
 use OCA\DAV\CalDAV\Auth\CustomPrincipalPlugin;
@@ -21,8 +23,10 @@ use OCP\Calendar\ICalendarExport;
 use OCP\Calendar\ICalendarIsEnabled;
 use OCP\Calendar\ICalendarIsShared;
 use OCP\Calendar\ICalendarIsWritable;
+use OCP\Calendar\ICalendarProvider;
 use OCP\Calendar\ICreateFromString;
 use OCP\Calendar\IHandleImipMessage;
+use OCP\Calendar\IPublicCalendarProvider;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Security\ISecureRandom;
@@ -275,6 +279,139 @@ class ManagerTest extends TestCase {
 		$result = $this->manager->getCalendars();
 
 		$this->assertCount(0, $result);
+	}
+
+	/**
+	 * @param ServiceRegistration[] $registrations
+	 */
+	private function withCalendarProviders(array $registrations): void {
+		$context = $this->createMock(RegistrationContext::class);
+		$context->method('getCalendarProviders')->willReturn($registrations);
+
+		$this->getAutoMock(Coordinator::class)->method('getRegistrationContext')
+			->willReturn($context);
+	}
+
+	public function testGetCalendarsForPrincipalAggregatesRegisteredProviders(): void {
+		$calendar1 = $this->createMock(ICalendar::class);
+		$calendar2 = $this->createMock(ICalendar::class);
+		$provider1 = new class implements ICalendarProvider {
+			public array $calls = [];
+			public array $result = [];
+
+			#[\Override]
+			public function getCalendars(string $principalUri, array $calendarUris = []): array {
+				$this->calls[] = [$principalUri, $calendarUris];
+				return $this->result;
+			}
+		};
+		$provider1->result = [$calendar1];
+		$provider2 = new class implements ICalendarProvider {
+			public array $calls = [];
+			public array $result = [];
+
+			#[\Override]
+			public function getCalendars(string $principalUri, array $calendarUris = []): array {
+				$this->calls[] = [$principalUri, $calendarUris];
+				return $this->result;
+			}
+		};
+		$provider2->result = [$calendar2];
+
+		$this->getAutoMock(ContainerInterface::class)->method('get')
+			->willReturnMap([
+				[$provider1::class, $provider1],
+				[$provider2::class, $provider2],
+			]);
+		$this->withCalendarProviders([
+			new ServiceRegistration('testing', $provider1::class),
+			new ServiceRegistration('testing', $provider2::class),
+		]);
+
+		$this->assertSame([$calendar1, $calendar2], $this->manager->getCalendarsForPrincipal('principals/users/alice', ['personal']));
+		$this->assertSame([['principals/users/alice', ['personal']]], $provider1->calls);
+		$this->assertSame([['principals/users/alice', ['personal']]], $provider2->calls);
+	}
+
+	public function testGetCalendarByPublicTokenReturnsNullWithoutPublicProvider(): void {
+		$provider = $this->createMock(ICalendarProvider::class);
+
+		$this->getAutoMock(ContainerInterface::class)->method('get')
+			->with($provider::class)
+			->willReturn($provider);
+		$this->withCalendarProviders([
+			new ServiceRegistration('testing', $provider::class),
+		]);
+
+		$this->assertNull($this->manager->getCalendarByPublicToken('token'));
+	}
+
+	public function testGetCalendarByPublicTokenReturnsFirstMatch(): void {
+		$calendar = $this->createMock(ICalendar::class);
+		$provider1 = new class implements IPublicCalendarProvider {
+			public array $tokenCalls = [];
+
+			#[\Override]
+			public function getCalendars(string $principalUri, array $calendarUris = []): array {
+				return [];
+			}
+
+			#[\Override]
+			public function getCalendarByPublicToken(string $token): ?ICalendar {
+				$this->tokenCalls[] = $token;
+				return null;
+			}
+		};
+		$provider2 = new class($calendar) implements IPublicCalendarProvider {
+			public array $tokenCalls = [];
+
+			public function __construct(
+				private ICalendar $calendar,
+			) {
+			}
+
+			#[\Override]
+			public function getCalendars(string $principalUri, array $calendarUris = []): array {
+				return [];
+			}
+
+			#[\Override]
+			public function getCalendarByPublicToken(string $token): ?ICalendar {
+				$this->tokenCalls[] = $token;
+				return $this->calendar;
+			}
+		};
+		$provider3 = new class implements IPublicCalendarProvider {
+			public array $tokenCalls = [];
+
+			#[\Override]
+			public function getCalendars(string $principalUri, array $calendarUris = []): array {
+				return [];
+			}
+
+			#[\Override]
+			public function getCalendarByPublicToken(string $token): ?ICalendar {
+				$this->tokenCalls[] = $token;
+				return null;
+			}
+		};
+
+		$this->getAutoMock(ContainerInterface::class)->method('get')
+			->willReturnMap([
+				[$provider1::class, $provider1],
+				[$provider2::class, $provider2],
+				[$provider3::class, $provider3],
+			]);
+		$this->withCalendarProviders([
+			new ServiceRegistration('testing', $provider1::class),
+			new ServiceRegistration('testing', $provider2::class),
+			new ServiceRegistration('testing', $provider3::class),
+		]);
+
+		$this->assertSame($calendar, $this->manager->getCalendarByPublicToken('token'));
+		$this->assertSame(['token'], $provider1->tokenCalls);
+		$this->assertSame(['token'], $provider2->tokenCalls);
+		$this->assertSame([], $provider3->tokenCalls);
 	}
 
 	public function testEnabledIfNot(): void {

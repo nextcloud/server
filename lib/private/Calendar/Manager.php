@@ -21,9 +21,9 @@ use OCP\Calendar\ICalendarEventBuilder;
 use OCP\Calendar\ICalendarIsWritable;
 use OCP\Calendar\ICalendarProvider;
 use OCP\Calendar\ICalendarQuery;
-use OCP\Calendar\ICreateFromString;
 use OCP\Calendar\IHandleImipMessage;
 use OCP\Calendar\IManager;
+use OCP\Calendar\IPublicCalendarProvider;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Security\ISecureRandom;
@@ -38,8 +38,6 @@ use Sabre\VObject\ParseException;
 use Sabre\VObject\Reader;
 use Throwable;
 use function array_filter;
-use function array_map;
-use function array_merge;
 use function array_values;
 
 class Manager implements IManager {
@@ -175,30 +173,58 @@ class Manager implements IManager {
 	}
 
 	/**
-	 * @return ICreateFromString[]
+	 * @return list<ICalendarProvider>
 	 */
-	#[\Override]
-	public function getCalendarsForPrincipal(string $principalUri, array $calendarUris = []): array {
+	private function getCalendarProviders(): array {
 		$context = $this->coordinator->getRegistrationContext();
 		if ($context === null) {
 			return [];
 		}
 
-		return array_merge(
-			...array_map(function ($registration) use ($principalUri, $calendarUris) {
-				try {
-					/** @var ICalendarProvider $provider */
-					$provider = $this->container->get($registration->getService());
-				} catch (Throwable $e) {
-					$this->logger->error('Could not load calendar provider ' . $registration->getService() . ': ' . $e->getMessage(), [
-						'exception' => $e,
-					]);
-					return [];
-				}
+		$providers = [];
+		foreach ($context->getCalendarProviders() as $registration) {
+			try {
+				/** @var ICalendarProvider $provider */
+				$provider = $this->container->get($registration->getService());
+			} catch (Throwable $e) {
+				$this->logger->error('Could not load calendar provider ' . $registration->getService() . ': ' . $e->getMessage(), [
+					'exception' => $e,
+				]);
+				continue;
+			}
 
-				return $provider->getCalendars($principalUri, $calendarUris);
-			}, $context->getCalendarProviders())
-		);
+			$providers[] = $provider;
+		}
+		return $providers;
+	}
+
+	/**
+	 * @return ICalendar[]
+	 */
+	#[\Override]
+	public function getCalendarsForPrincipal(string $principalUri, array $calendarUris = []): array {
+		$calendars = [];
+		foreach ($this->getCalendarProviders() as $provider) {
+			foreach ($provider->getCalendars($principalUri, $calendarUris) as $calendar) {
+				$calendars[] = $calendar;
+			}
+		}
+		return $calendars;
+	}
+
+	#[\Override]
+	public function getCalendarByPublicToken(string $token): ?ICalendar {
+		foreach ($this->getCalendarProviders() as $provider) {
+			if (!$provider instanceof IPublicCalendarProvider) {
+				continue;
+			}
+
+			$calendar = $provider->getCalendarByPublicToken($token);
+			if ($calendar !== null) {
+				return $calendar;
+			}
+		}
+		return null;
 	}
 
 	#[\Override]

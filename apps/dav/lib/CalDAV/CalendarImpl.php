@@ -16,6 +16,7 @@ use OCA\DAV\Connector\Sabre\Server;
 use OCP\Calendar\CalendarExportOptions;
 use OCP\Calendar\Exceptions\CalendarException;
 use OCP\Calendar\ICalendarExport;
+use OCP\Calendar\ICalendarHasOwner;
 use OCP\Calendar\ICalendarIsEnabled;
 use OCP\Calendar\ICalendarIsPublic;
 use OCP\Calendar\ICalendarIsShared;
@@ -32,7 +33,7 @@ use Sabre\VObject\ParseException;
 use Sabre\VObject\Reader;
 use function Sabre\Uri\split as uriSplit;
 
-class CalendarImpl implements ICreateFromString, IHandleImipMessage, ICalendarIsWritable, ICalendarIsShared, ICalendarExport, ICalendarIsEnabled, ICalendarIsPublic {
+class CalendarImpl implements ICreateFromString, IHandleImipMessage, ICalendarIsWritable, ICalendarIsShared, ICalendarExport, ICalendarIsEnabled, ICalendarIsPublic, ICalendarHasOwner {
 	public function __construct(
 		private Calendar $calendar,
 		/** @var array<string, mixed> */
@@ -73,6 +74,7 @@ class CalendarImpl implements ICreateFromString, IHandleImipMessage, ICalendarIs
 	 * The principal URI of the calendar owner, which for a calendar shared with a principal is not
 	 * that principal.
 	 */
+	#[\Override]
 	public function getOwnerPrincipalUri(): string {
 		return $this->calendar->getOwner() ?? $this->getPrincipalUri();
 	}

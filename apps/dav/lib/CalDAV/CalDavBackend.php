@@ -2241,8 +2241,9 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			->from('calendarobjects', 'c')
 			->where($outerQuery->expr()->isNull('deleted_at'));
 
-		// only return public items for shared calendars for now
-		if (isset($calendarInfo['{http://owncloud.org/ns}owner-principal']) === false || $calendarInfo['principaluri'] !== $calendarInfo['{http://owncloud.org/ns}owner-principal']) {
+		// only return public items for shared or publicly accessed calendars for now
+		$isPublicAccess = ($calendarInfo['{http://owncloud.org/ns}public'] ?? false) === true;
+		if ($isPublicAccess || isset($calendarInfo['{http://owncloud.org/ns}owner-principal']) === false || $calendarInfo['principaluri'] !== $calendarInfo['{http://owncloud.org/ns}owner-principal']) {
 			$outerQuery->andWhere($outerQuery->expr()->eq('c.classification',
 				$outerQuery->createNamedParameter(self::CLASSIFICATION_PUBLIC)));
 		}

@@ -125,6 +125,17 @@ interface IManager {
 	public function getCalendarsForPrincipal(string $principalUri, array $calendarUris = []): array;
 
 	/**
+	 * Returns the publicly shared calendar for the given share token, or null
+	 * when the token does not belong to an accessible public calendar.
+	 *
+	 * The returned calendar represents unauthenticated public access and does
+	 * not expose information or operations unavailable through the public link.
+	 *
+	 * @since 36.0.0
+	 */
+	public function getCalendarByPublicToken(string $token): ?ICalendar;
+
+	/**
 	 * Query a principals calendar(s)
 	 *
 	 * @param ICalendarQuery $query
