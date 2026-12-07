@@ -29,6 +29,7 @@ use OCP\L10N\IFactory;
 use OCP\Security\ISecureRandom;
 use OCP\Server;
 use PHPUnit\Framework\MockObject\MockObject;
+use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
 class CreateEmpty extends ACreateEmpty {
@@ -132,6 +133,7 @@ class ManagerTest extends TestCase {
 
 	private IUserManager&MockObject $userManager;
 	private ISession&MockObject $session;
+	private LoggerInterface&MockObject $logger;
 
 	#[\Override]
 	protected function setUp(): void {
@@ -148,6 +150,7 @@ class ManagerTest extends TestCase {
 		$this->encryptionManager = $this->createMock(IManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->session = $this->createMock(ISession::class);
+		$this->logger = $this->createMock(LoggerInterface::class);
 
 		$l10nFactory = $this->createMock(IFactory::class);
 		$l10nFactory->expects($this->once())
@@ -175,6 +178,7 @@ class ManagerTest extends TestCase {
 			$this->encryptionManager,
 			$this->userManager,
 			$this->session,
+			$this->logger,
 		);
 
 		$this->manager->registerDirectEditor($this->editor);
@@ -332,5 +336,63 @@ class ManagerTest extends TestCase {
 			->willReturn(true);
 
 		$this->manager->create('/File.txt', 'testeditor', 'createEmpty');
+	}
+
+	public function testEditWithUnknownTokenLogsException(): void {
+		$this->logger->expects($this->once())
+			->method('info')
+			->with(
+				$this->callback(function (string $message) {
+					return $message === 'Could not open direct editing token: Failed to validate the token'
+						&& !str_contains($message, 'unknown-token');
+				}),
+				$this->callback(function (array $context) {
+					return $context === ['editor' => null];
+				}),
+			);
+		$result = $this->manager->edit('unknown-token');
+		$this->assertInstanceOf(NotFoundResponse::class, $result);
+	}
+
+	public function testEditWithAlreadyUsedTokenLogsException(): void {
+		$expectedToken = 'TOKEN' . time();
+		$file = $this->createMock(File::class);
+		$file->expects($this->any())
+			->method('getId')
+			->willReturn(123);
+		$this->random->expects($this->once())
+			->method('generate')
+			->willReturn($expectedToken);
+		$folder = $this->createMock(Folder::class);
+		$this->userFolder
+			->method('nodeExists')
+			->willReturnMap([
+				['/File.txt', false],
+				['/', true],
+			]);
+		$this->userFolder
+			->method('get')
+			->with('/')
+			->willReturn($folder);
+		$folder->expects($this->once())
+			->method('newFile')
+			->willReturn($file);
+		$this->manager->create('/File.txt', 'testeditor', 'createEmpty');
+		$firstResult = $this->manager->edit($expectedToken);
+		$this->assertInstanceOf(DataResponse::class, $firstResult);
+
+		$this->logger->expects($this->once())
+			->method('info')
+			->with(
+				$this->callback(function (string $message) use ($expectedToken) {
+					return $message === 'Could not open direct editing token: Token has already been used and can only be used for followup requests'
+						&& !str_contains($message, $expectedToken);
+				}),
+				$this->callback(function (array $context) {
+					return $context === ['editor' => 'testeditor'];
+				}),
+			);
+		$secondResult = $this->manager->edit($expectedToken);
+		$this->assertInstanceOf(NotFoundResponse::class, $secondResult);
 	}
 }
