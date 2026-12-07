@@ -31,7 +31,6 @@ COPYING-README
 DESIGN.md
 Makefile
 README.md
-REUSE.toml
 SECURITY.md
 codecov.yml
 cs-fixer
