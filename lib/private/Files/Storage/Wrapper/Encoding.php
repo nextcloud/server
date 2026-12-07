@@ -9,6 +9,7 @@
 namespace OC\Files\Storage\Wrapper;
 
 use OC\Files\Filesystem;
+use OC\Files\Storage\Local;
 use OCP\Cache\CappedMemoryCache;
 use OCP\Files\Cache\ICache;
 use OCP\Files\Cache\IScanner;
@@ -41,7 +42,7 @@ class Encoding extends Wrapper {
 	/**
 	 * Checks whether the given path exists in NFC or NFD form after checking
 	 * each form for each path section and returns the correct form.
-	 * If no existing path found, returns the path as it was given.
+	 * Sections that do not exist yet are returned as given, below the existing parent in its correct form.
 	 *
 	 * @return string original or converted path
 	 */
@@ -53,11 +54,11 @@ class Encoding extends Wrapper {
 
 		$sections = explode('/', $fullPath);
 		$path = '';
-		foreach ($sections as $section) {
+		foreach ($sections as $index => $section) {
 			$convertedPath = $this->findPathToUseLastSection($path, $section);
 			if ($convertedPath === null) {
-				// no point in continuing if the section was not found, use original path
-				return $fullPath;
+				// no deeper section can exist, keep the remaining sections as given
+				return $path . implode('/', array_slice($sections, $index));
 			}
 			$path = $convertedPath . '/';
 		}
@@ -99,10 +100,11 @@ class Encoding extends Wrapper {
 
 	#[\Override]
 	public function mkdir(string $path): bool {
-		// note: no conversion here, method should not be called with non-NFC names!
-		$result = $this->getWrapperStorage()->mkdir($path);
+		// only the existing parent is converted, the new folder keeps the given (NFC) name
+		$convertedPath = $this->findPathToUse($path);
+		$result = $this->getWrapperStorage()->mkdir($convertedPath);
 		if ($result) {
-			$this->namesCache[$path] = $path;
+			$this->namesCache[$path] = $convertedPath;
 		}
 		return $result;
 	}
@@ -224,6 +226,23 @@ class Encoding extends Wrapper {
 			unset($this->namesCache[$path]);
 		}
 		return $result;
+	}
+
+	#[\Override]
+	public function writeStream(string $path, $stream, ?int $size = null): int {
+		$result = parent::writeStream($this->findPathToUse($path), $stream, $size);
+		unset($this->namesCache[$path]);
+		return $result;
+	}
+
+	/**
+	 * Get the source path on disk when wrapping a local storage,
+	 * used by local storages to copy or move files directly on disk
+	 */
+	public function getSourcePath(string $path): string {
+		/** @var Local $storage */
+		$storage = $this->getWrapperStorage();
+		return $storage->getSourcePath($this->findPathToUse($path));
 	}
 
 	#[\Override]
