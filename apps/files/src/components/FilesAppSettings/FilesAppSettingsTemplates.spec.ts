@@ -63,6 +63,7 @@ describe('Personal template folder settings', () => {
 		expect(component.container.querySelector('section')).toHaveAttribute('data-description', expect.stringContaining('personal document templates'))
 		expect(component.queryByRole('button', { name: 'Choose folder' })).toBeNull()
 		expect(component.getByRole('link', { name: 'Open folder' })).toHaveAttribute('href', expect.stringContaining('dir=%2FTemplates'))
+		expect(component.queryByRole('button', { name: /Create templates folder/ })).toBeNull()
 	})
 
 	it('selects an existing folder without invoking initialization', async () => {
@@ -76,8 +77,28 @@ describe('Personal template folder settings', () => {
 		expect(builder.startAt).toHaveBeenCalledWith('/Templates')
 		expect(builder.addButton).toHaveBeenCalledWith(expect.objectContaining({ label: 'Select folder' }))
 		const canPick = builder.setCanPick.mock.calls[0][0]
-		expect(canPick({ permissions: 1 })).toBe(true)
-		expect(canPick({ permissions: 0 })).toBe(false)
+		expect(canPick({ path: '/Documents', permissions: 1 })).toBe(true)
+		expect(canPick({ path: '/Documents', permissions: 0 })).toBe(false)
+		expect(canPick({ path: '/', permissions: 1 })).toBe(false)
+	})
+
+	it('creates a folder with the default templates', async () => {
+		vi.mocked(axios.get).mockResolvedValueOnce(response('', false))
+		vi.mocked(axios.post).mockResolvedValue({ data: { ocs: { data: { template_path: '/Templates', templates: [] } } } })
+		const component = await mount()
+		await fireEvent.click(component.getByRole('button', { name: /Create templates folder/ }))
+		await waitFor(() => expect(component.getByText('/Templates')).toBeVisible())
+		expect(axios.post).toHaveBeenCalledWith(expect.stringContaining('/templates/path'), { templatePath: '/Templates', copySystemTemplates: true })
+		expect(component.queryByRole('button', { name: /Create templates folder/ })).toBeNull()
+	})
+
+	it('reports a folder that could not be created', async () => {
+		vi.mocked(axios.get).mockResolvedValue(response('', false))
+		vi.mocked(axios.post).mockResolvedValue({ data: { ocs: { data: { template_path: '', templates: [] } } } })
+		const component = await mount()
+		await fireEvent.click(component.getByRole('button', { name: /Create templates folder/ }))
+		await waitFor(() => expect(showError).toHaveBeenCalledWith('Unable to initialize the templates directory'))
+		expect(component.getByText('No folder selected')).toBeVisible()
 	})
 
 	it('clears the preference without deleting files', async () => {

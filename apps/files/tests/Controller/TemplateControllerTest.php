@@ -57,6 +57,14 @@ class TemplateControllerTest extends TestCase {
 		self::assertSame(['template_path' => '/Templates', 'available' => true], $this->controller->getPath()->getData());
 	}
 
+	public function testGetPathSetUpOnFirstLogin(): void {
+		$this->manager->method('getTemplatePath')->willReturn('Templates/');
+		$folder = $this->createMock(Folder::class);
+		$folder->method('isReadable')->willReturn(true);
+		$this->userFolder->method('get')->with('/Templates')->willReturn($folder);
+		self::assertSame(['template_path' => '/Templates', 'available' => true], $this->controller->getPath()->getData());
+	}
+
 	public static function unavailablePaths(): array {
 		return [
 			'file' => ['file'],
@@ -114,6 +122,17 @@ class TemplateControllerTest extends TestCase {
 		$this->manager->expects(self::never())->method('setTemplatePath');
 		$this->expectException(OCSBadRequestException::class);
 		$this->controller->setPath('../bob/files/Templates');
+	}
+
+	public function testRejectUserRoot(): void {
+		$folder = $this->createMock(Folder::class);
+		$folder->method('isReadable')->willReturn(true);
+		$folder->method('getPath')->willReturn('/alice/files');
+		$this->userFolder->method('get')->with('/')->willReturn($folder);
+		$this->userFolder->method('getRelativePath')->with('/alice/files')->willReturn('/');
+		$this->manager->expects(self::never())->method('setTemplatePath');
+		$this->expectException(OCSBadRequestException::class);
+		$this->controller->setPath('/');
 	}
 
 	public function testClearSelection(): void {

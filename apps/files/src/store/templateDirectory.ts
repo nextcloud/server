@@ -36,3 +36,20 @@ export async function setTemplateDirectory(templatePath: string): Promise<void> 
 	const { data } = await axios.put<OCSResponse<TemplateDirectory>>(generateOcsUrl('apps/files/api/v1/templates/path'), { templatePath })
 	Object.assign(templateDirectory, data.ocs.data)
 }
+
+/**
+ * Create a folder filled with the default templates and select it.
+ * An existing folder at that path is selected and only filled when it is empty.
+ *
+ * @param templatePath User-relative folder path
+ */
+export async function createTemplateDirectory(templatePath: string): Promise<void> {
+	const { data } = await axios.post<OCSResponse<{ template_path: string }>>(generateOcsUrl('apps/files/api/v1/templates/path'), {
+		templatePath,
+		copySystemTemplates: true,
+	})
+	if (!data.ocs.data.template_path) {
+		throw new Error('The template folder could not be created')
+	}
+	await loadTemplateDirectory()
+}
