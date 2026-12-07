@@ -1,0 +1,12 @@
+{
+	"require-dev": {
+		"ext-intl" : "*",
+		"rector/rector": "^2.9.3",
+		"nextcloud/rector": "^0.6.0"
+	},
+	"config": {
+		"platform": {
+			"php": "8.3"
+		}
+	}
+}

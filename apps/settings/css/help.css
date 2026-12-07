@@ -1,0 +1,100 @@
+/**
+ * SPDX-FileCopyrightText: 2016-2024 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+.help-navigation {
+	/* Ensure the maxcontrast color is set for the background */
+	--color-text-maxcontrast: var(--color-text-maxcontrast-background-blur, var(--color-main-text));
+	position: sticky;
+	z-index: 500;
+	display: flex;
+	flex-direction: column;
+	flex: 0 0 auto;
+	width: 300px;
+	height: 100%;
+	overflow-x: hidden;
+	overflow-y: auto;
+	background-color: var(--color-main-background-blur);
+	backdrop-filter: var(--filter-background-blur);
+	-webkit-backdrop-filter: var(--filter-background-blur);
+	user-select: none;
+}
+
+.help-app-content {
+	position: initial;
+	z-index: 1000;
+	flex-basis: 100vw;
+	height: 100%;
+	overflow: auto;
+	background-color: var(--color-main-background);
+}
+
+.help-app-content::-webkit-scrollbar-button {
+	height: var(--body-container-radius);
+}
+
+@media only screen and (width < 1024px) {
+	.help-navigation {
+		position: fixed;
+		height: var(--body-height);
+		transform: translateX(-300px);
+	}
+}
+
+.help-includes {
+	overflow: hidden !important;
+}
+
+.help-list__link {
+	display: flex;
+	align-items: center;
+	height: var(--default-clickable-area);
+	margin: 0 8px;
+}
+
+.help-list__icon {
+	flex: 0 0 20px;
+}
+
+.help-list__text {
+	margin-inline-start: 8px;
+}
+
+.help-iframe {
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	overflow: auto;
+}
+
+.help-wrapper {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	height: 100%;
+	width: 100%;
+}
+
+.help-content__heading {
+	text-align: center;
+	padding: 20px;
+}
+
+.help-content {
+	display: block;
+	padding: 20px;
+}
+
+.help-content__body {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	flex-wrap: wrap;
+}
+
+.help-content__body > .button {
+	margin: 20px;
+}
