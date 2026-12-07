@@ -223,6 +223,9 @@ export const useExAppsStore = defineStore('external-apps', () => {
 		} catch (error) {
 			logger.error('Failed to update ex app', { appId, error })
 			showRequestError(error, t('appstore', 'Could not update the app. Please try again later.'))
+			if (isAxiosError(error)) {
+				await refreshApp(app)
+			}
 			throw error
 		} finally {
 			app.loading = false
@@ -373,6 +376,36 @@ export const useExAppsStore = defineStore('external-apps', () => {
 		app.status = {}
 		delete app.update
 		delete app.error
+	}
+
+	/**
+	 * Read an app again from AppAPI, as a failed update can leave it disabled with the new version.
+	 *
+	 * @param app - The app to read again
+	 */
+	async function refreshApp(app: IAppstoreExApp) {
+		let listed: IAppstoreExApp | undefined
+		try {
+			listed = (await exAppApi.fetchApps()).find(({ id }) => id === app.id)
+		} catch (error) {
+			logger.error('[app-api-store] Failed to fetch the app again', { appId: app.id, error })
+			return
+		}
+		if (!listed) {
+			forgetInstallation(app)
+			return
+		}
+		if (!listed.update) {
+			if (app.update) {
+				updateCount.value--
+			}
+			delete app.update
+		}
+		if (!listed.error) {
+			delete app.error
+		}
+		Object.assign(app, listed)
+		updateAppsStatus()
 	}
 
 	/**

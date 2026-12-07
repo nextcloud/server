@@ -293,6 +293,26 @@ describe('updating an ExApp', () => {
 		expect(store.getById('test_app')!.update).toBe('2.0.0')
 		expect(store.updateCount).toBe(1)
 	})
+
+	test('shows the app as AppAPI left it when the deployment of the update failed', async () => {
+		apps = [installedExApp({ active: true, version: '1.0.0', update: '2.0.0' })]
+		const store = useExAppsStore()
+		store.updateCount = 1
+		await store.initialize()
+		// AppAPI disables the app and saves the new version before it deploys the update
+		const failedStatus: IExAppStatus = { type: 'update', action: 'deploy', deploy: 0, init: 100, error: 'Deployment update failed' }
+		apps = [installedExApp({ version: '2.0.0', status: failedStatus })]
+		failures = { '/apps/app_api/apps/update/': requestError(500, { data: { message: 'Error starting update of ExApp' } }) }
+
+		await expect(store.updateApp('test_app')).rejects.toThrow()
+
+		const app = store.getById('test_app')!
+		expect(app.active).toBe(false)
+		expect(app.version).toBe('2.0.0')
+		expect(app.update).toBeUndefined()
+		expect(app.status).toEqual(failedStatus)
+		expect(store.updateCount).toBe(0)
+	})
 })
 
 describe('managing an installed ExApp', () => {
