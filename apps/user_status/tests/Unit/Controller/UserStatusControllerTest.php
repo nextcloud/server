@@ -140,6 +140,33 @@ class UserStatusControllerTest extends TestCase {
 		}
 	}
 
+	public function testSetStatusUserDefinedByDefault(): void {
+		$this->statusService->expects($this->once())
+			->method('setStatus')
+			->with('john.doe', 'away', null, true)
+			->willReturn($this->getUserStatus());
+		$this->statusService->expects($this->once())
+			->method('removeBackupUserStatus')
+			->with('john.doe');
+
+		$this->controller->setStatus('away');
+	}
+
+	public function testSetStatusNotUserDefinedKeepsBackup(): void {
+		$userStatus = $this->getUserStatus();
+		$userStatus->setIsUserDefined(false);
+		$this->statusService->expects($this->once())
+			->method('setStatus')
+			->with('john.doe', 'away', null, false)
+			->willReturn($userStatus);
+		$this->statusService->expects($this->never())
+			->method('removeBackupUserStatus');
+
+		$response = $this->controller->setStatus('away', false);
+
+		$this->assertFalse($response->getData()['statusIsUserDefined']);
+	}
+
 	public static function setStatusDataProvider(): array {
 		return [
 			['busy', '👨🏽‍💻', 'Busy developing the status feature', 500, true, false, null, false, null],

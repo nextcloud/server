@@ -44905,6 +44905,11 @@
                                     "statusType": {
                                         "type": "string",
                                         "description": "The new status type"
+                                    },
+                                    "isUserDefined": {
+                                        "type": "boolean",
+                                        "default": true,
+                                        "description": "Whether the user set the status. Clients that set it on the user's behalf pass false, so automatic status changes can still replace it"
                                     }
                                 }
                             }
