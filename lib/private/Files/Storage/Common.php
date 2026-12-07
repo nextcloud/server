@@ -221,13 +221,16 @@ abstract class Common implements Storage, ILockingStorage, IWriteStreamStorage, 
 	#[\Override]
 	public function copy(string $source, string $target): bool {
 		// Copying a path onto itself must not truncate a file or remove a directory.
-		// FIXME: This only catches identical path strings; normalized aliases and
-		// overlapping directory paths (ancestor/descendant) are not detected.
 		if ($source === $target) {
 			return $this->file_exists($source);
 		}
 
 		if ($this->is_dir($source)) {
+			// Removing an ancestor target also removes the source, a descendant target never ends
+			if ($this->isSameOrNestedPath($source, $target)) {
+				return false;
+			}
+
 			$dir = false;
 			try {
 				$dir = $this->opendir($source);
@@ -235,8 +238,14 @@ abstract class Common implements Storage, ILockingStorage, IWriteStreamStorage, 
 					return false;
 				}
 
-				if (($this->file_exists($target) && !$this->remove($target))
-					|| !$this->mkdir($target)) {
+				if ($this->file_exists($target)) {
+					// The source is gone when the target was an alias of it or of an ancestor,
+					// e.g. a differently cased name on a case-insensitive storage.
+					if (!$this->remove($target) || !$this->file_exists($source)) {
+						return false;
+					}
+				}
+				if (!$this->mkdir($target)) {
 					return false;
 				}
 
@@ -272,11 +281,14 @@ abstract class Common implements Storage, ILockingStorage, IWriteStreamStorage, 
 					// FIXME: If copying fails, the target may be left partially written.
 					$result = stream_copy_to_stream($sourceStream, $targetStream);
 				} finally {
-					$closeResult = fclose($targetStream);
+					fclose($targetStream);
 					$this->removeCachedFile($target);
 				}
 
-				if ($result === false || $closeResult === false) {
+				// fclose() does not report errors of stream wrappers that only write on close (e.g. SMB),
+				// so the size of the written file is checked instead.
+				$targetSize = $result === false ? false : $this->filesize($target);
+				if ($targetSize === false || (int)$targetSize !== $result) {
 					Server::get(LoggerInterface::class)->warning("Failed to write data while copying $source to $target");
 					return false;
 				}
@@ -285,6 +297,18 @@ abstract class Common implements Storage, ILockingStorage, IWriteStreamStorage, 
 				fclose($sourceStream);
 			}
 		}
+	}
+
+	/**
+	 * Whether both paths are the same or one is inside the other
+	 */
+	private function isSameOrNestedPath(string $path, string $otherPath): bool {
+		$path = trim($path, '/');
+		$otherPath = trim($otherPath, '/');
+		if ($path === '' || $otherPath === '') {
+			return true;
+		}
+		return str_starts_with($path . '/', $otherPath . '/') || str_starts_with($otherPath . '/', $path . '/');
 	}
 
 	#[\Override]
