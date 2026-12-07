@@ -158,6 +158,64 @@ class CommonTest extends Storage {
 		$this->assertFalse($this->instance->copy('missing', 'missing'));
 	}
 
+	public function testCopyDirectoryOntoAncestorFails(): void {
+		$this->instance->mkdir('parent');
+		$this->instance->mkdir('parent/child');
+		$this->instance->file_put_contents('parent/child/file.txt', 'child');
+		$this->instance->file_put_contents('parent/file.txt', 'parent');
+
+		$this->assertFalse($this->instance->copy('parent/child', 'parent'));
+		$this->assertSame('child', $this->instance->file_get_contents('parent/child/file.txt'));
+		$this->assertSame('parent', $this->instance->file_get_contents('parent/file.txt'));
+	}
+
+	public function testCopyDirectoryIntoDescendantFails(): void {
+		$this->instance->mkdir('parent');
+		$this->instance->mkdir('parent/child');
+		$this->instance->file_put_contents('parent/file.txt', 'parent');
+
+		$this->assertFalse($this->instance->copy('parent/', 'parent/child'));
+		$this->assertSame('parent', $this->instance->file_get_contents('parent/file.txt'));
+		$this->assertFalse($this->instance->file_exists('parent/child/child'));
+	}
+
+	public function testCopyDirectoryFailsWhenRemovingTheTargetRemovedTheSource(): void {
+		$instance = $this->getMockBuilder(\OC\Files\Storage\CommonTest::class)
+			->onlyMethods(['remove'])
+			->setConstructorArgs([['datadir' => $this->tmpDir]])
+			->getMock();
+		$instance->mkdir('source');
+		$instance->file_put_contents('source/file.txt', 'contents');
+		$instance->mkdir('alias');
+		// Removing an alias of the source, e.g. a differently cased name, removes the source as well
+		$instance->expects($this->once())
+			->method('remove')
+			->with('alias')
+			->willReturnCallback(function (): bool {
+				Files::rmdirr($this->tmpDir . '/alias');
+				Files::rmdirr($this->tmpDir . '/source');
+				return true;
+			});
+
+		$this->assertFalse($instance->copy('source', 'alias'));
+		$this->assertFalse($instance->file_exists('alias'));
+	}
+
+	public function testCopyFileFailsWhenWrittenSizeDiffers(): void {
+		$instance = $this->getMockBuilder(\OC\Files\Storage\CommonTest::class)
+			->onlyMethods(['filesize'])
+			->setConstructorArgs([['datadir' => $this->tmpDir]])
+			->getMock();
+		$instance->file_put_contents('source.txt', 'contents');
+		// A stream wrapper that fails while writing on close still lets fclose() succeed
+		$instance->expects($this->once())
+			->method('filesize')
+			->with('target.txt')
+			->willReturn(3);
+
+		$this->assertFalse($instance->copy('source.txt', 'target.txt'));
+	}
+
 	public function testCopyReturnsFalseWhenDirectoryCannotBeOpened(): void {
 		$this->instance->mkdir('source');
 
