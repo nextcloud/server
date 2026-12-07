@@ -2025,7 +2025,7 @@
                         }
                     },
                     "400": {
-                        "description": "The path does not refer to an existing folder",
+                        "description": "The path does not refer to an existing folder, or refers to the home folder",
                         "content": {
                             "application/json": {
                                 "schema": {

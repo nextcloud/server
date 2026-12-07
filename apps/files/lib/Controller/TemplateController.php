@@ -59,6 +59,8 @@ class TemplateController extends OCSController {
 		$path = $this->templateManager->getTemplatePath();
 		$available = false;
 		if ($path !== '') {
+			// Folders set up on first login are stored as "Templates/"
+			$path = '/' . trim($path, '/');
 			try {
 				$folder = $this->getUserFolder()->get($path);
 				$available = $folder instanceof Folder && $folder->isReadable();
@@ -73,7 +75,7 @@ class TemplateController extends OCSController {
 	 *
 	 * @param string $templatePath User-relative folder path, or an empty string to clear the selection
 	 * @return DataResponse<Http::STATUS_OK, array{template_path: string, available: bool}, array{}>
-	 * @throws OCSBadRequestException The path does not refer to an existing folder
+	 * @throws OCSBadRequestException The path does not refer to an existing folder, or refers to the home folder
 	 * @throws OCSForbiddenException The folder is not readable
 	 *
 	 * 200: Personal template directory updated
@@ -105,6 +107,9 @@ class TemplateController extends OCSController {
 		}
 
 		$templatePath = '/' . trim($relativePath, '/');
+		if ($templatePath === '/') {
+			throw new OCSBadRequestException('The template folder must not be the home folder');
+		}
 		$this->templateManager->setTemplatePath($templatePath);
 		return new DataResponse(['template_path' => $templatePath, 'available' => true]);
 	}
