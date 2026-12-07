@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Settings\SetupChecks;
 
 use OCP\Http\Client\IClientService;
+use OCP\Http\Client\IResponse;
 use OCP\IConfig;
 use OCP\IL10N;
 use OCP\IURLGenerator;
@@ -60,19 +61,6 @@ class SecurityHeaders implements ISetupCheck {
 			return implode(',', $values);
 		};
 
-		$parseDirectives = static function (string $value): array {
-			$directives = array_map(
-				static fn (string $directive): string => strtolower(trim($directive)),
-				explode(',', $value)
-			);
-
-			if (in_array('', $directives, true)) {
-				return [];
-			}
-
-			return $directives;
-		};
-
 		// These directives can safely co-exist
 		$allowedRobotsDirectives = [
 			'noindex',
@@ -94,19 +82,25 @@ class SecurityHeaders implements ISetupCheck {
 				$msg = '';
 				$msgParameters = [];
 				foreach ($securityHeaders as $header => [$expected, $accepted]) {
-					$headerValue = $response->getHeader($header);
-					$normalizedValue = $normalize($headerValue);
+					$normalizedValue = $normalize($response->getHeader($header));
 					$normalizedExpected = $normalize($expected);
 					$normalizedAccepted = $accepted !== null ? $normalize($accepted) : null;
 
 					if ($header === 'X-Robots-Tag') {
-						$directives = $parseDirectives($headerValue);
-						$uniqueDirectives = array_unique($directives);
-
-						$isValid = $directives !== []
-							&& count($directives) === count($uniqueDirectives)
-							&& !array_diff($directives, $allowedRobotsDirectives)
-							&& !array_diff(['noindex', 'nofollow'], $directives);
+						// The header is commonly sent twice, by the web server and by PHP, so all lines are combined
+						$lines = $this->getHeaderLines($response, $header);
+						$isValid = $lines !== [];
+						$directives = [];
+						foreach ($lines as $line) {
+							$lineDirectives = array_map('trim', explode(',', strtolower($line)));
+							if (in_array('', $lineDirectives, true) || count($lineDirectives) !== count(array_unique($lineDirectives))) {
+								$isValid = false;
+							}
+							$directives = array_merge($directives, $lineDirectives);
+						}
+						$isValid = $isValid
+							&& array_diff($directives, $allowedRobotsDirectives) === []
+							&& array_diff(['noindex', 'nofollow'], $directives) === [];
 					} else {
 						$isValid = $normalizedValue === $normalizedExpected;
 					}
@@ -189,5 +183,22 @@ class SecurityHeaders implements ISetupCheck {
 		return SetupResult::success(
 			$this->l10n->t('Your server is correctly configured to send security headers.')
 		);
+	}
+
+	/**
+	 * Values of all lines of a header, as the response may contain the same header more than once
+	 *
+	 * @return list<string>
+	 */
+	private function getHeaderLines(IResponse $response, string $name): array {
+		$lines = [];
+		foreach ($response->getHeaders() as $headerName => $values) {
+			if (strcasecmp((string)$headerName, $name) === 0) {
+				foreach ((array)$values as $value) {
+					$lines[] = (string)$value;
+				}
+			}
+		}
+		return $lines;
 	}
 }
