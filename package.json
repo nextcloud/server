@@ -72,7 +72,6 @@
     "focus-trap": "^8.2.6",
     "libphonenumber-js": "^1.13.17",
     "marked": "^18.4.0",
-    "moment": "^2.31.0",
     "p-queue": "^10.0.0",
     "pinia": "^4.1.0",
     "qrcode": "^1.5.4",
