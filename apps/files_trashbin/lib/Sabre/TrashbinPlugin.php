@@ -121,6 +121,9 @@ class TrashbinPlugin extends ServerPlugin {
 
 	/**
 	 * Suggest the original filename to the browser for the download.
+	 *
+	 * Replaces any Content-Disposition header set before, e.g. by FilesPlugin, which uses the trash
+	 * item's node name as filename. Browsers reject responses with multiple such headers.
 	 */
 	public function httpGet(RequestInterface $request, ResponseInterface $response): void {
 		$path = $request->getPath();
@@ -130,7 +133,7 @@ class TrashbinPlugin extends ServerPlugin {
 			return;
 		}
 
-		$response->addHeader(
+		$response->setHeader(
 			'Content-Disposition',
 			'attachment; filename="' . $node->getFilename() . '"' // TODO: Confirm `filename` value is ASCII; add `filename*=UTF-8` support w/ encoding
 		);

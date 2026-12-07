@@ -128,6 +128,9 @@ class Plugin extends ServerPlugin {
 	/**
 	 * Add a Content-Disposition header in a way that attempts to be broadly compatible with various user agents.
 	 *
+	 * Replaces any Content-Disposition header set before, e.g. by FilesPlugin, which uses the version's
+	 * node name (its timestamp) as filename. Browsers reject responses with multiple such headers.
+	 *
 	 * Sends both 'filename' (legacy quoted) and 'filename*' (UTF-8 encoded) per RFC 6266,
 	 * except for known quirky agents known to mishandle the `filename*`, which only get `filename`.
 	 *
@@ -148,13 +151,13 @@ class Plugin extends ServerPlugin {
 			// Modern clients will use 'filename*'; older clients will refer to `filename`.
 			// The older fallback must be listed first per RFC.
 			// In theory this is all we actually need to handle both client types.
-			$response->addHeader(
+			$response->setHeader(
 				'Content-Disposition',
 				'attachment; filename="' . rawurlencode($filename) . '"; filename*=UTF-8\'\'' . rawurlencode($filename)
 			);
 		} else {
 			// Quirky clients that choke on `filename*`: only send `filename=`
-			$response->addHeader(
+			$response->setHeader(
 				'Content-Disposition',
 				'attachment; filename="' . rawurlencode($filename) . '"');
 		}
