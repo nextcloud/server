@@ -10849,9 +10849,6 @@
       <code><![CDATA[$userId]]></code>
       <code><![CDATA[$userId]]></code>
     </PossiblyNullArgument>
-    <PossiblyNullReference>
-      <code><![CDATA[getBackend]]></code>
-    </PossiblyNullReference>
     <PossiblyUndefinedArrayOffset>
       <code><![CDATA[$exAppId]]></code>
       <code><![CDATA[$httpMethod]]></code>
