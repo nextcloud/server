@@ -10028,11 +10028,6 @@
       <code><![CDATA[$keepTag['id']]]></code>
     </PossiblyNullArrayAccess>
   </file>
-  <file src="lib/private/Resource/Permission/PermissionManager.php">
-    <PossiblyInvalidArrayOffset>
-      <code><![CDATA[$this->getResourceTypes()[$resourceType]]]></code>
-    </PossiblyInvalidArrayOffset>
-  </file>
   <file src="lib/private/RichObjectStrings/RichTextFormatter.php">
     <PossiblyUndefinedArrayOffset>
       <code><![CDATA[$parameter['name']]]></code>

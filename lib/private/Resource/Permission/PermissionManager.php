@@ -255,7 +255,7 @@ final class PermissionManager implements IPermissionManager {
 	 * the empty recipient is the resource as a whole.
 	 *
 	 * @param list<ResourceAccess> $accesses with the access entries or the aggregated permissions set
-	 * @return ?array<string, array<string, array<string, true>>> null if a provider failed
+	 * @return ?array<string, array<string, array<non-empty-string, true>>> null if a provider failed
 	 */
 	private function collectRestrictions(Actor $actor, array $accesses): ?array {
 		$providers = $this->getRestrictionProviders();
@@ -286,7 +286,8 @@ final class PermissionManager implements IPermissionManager {
 	/**
 	 * Get the registered permissions that apply to the resource type.
 	 *
-	 * @return array<string, true>
+	 * @param non-empty-string $resourceType
+	 * @return array<non-empty-string, true>
 	 */
 	private function getApplicablePermissionIds(string $resourceType): array {
 		return array_fill_keys(
@@ -296,8 +297,8 @@ final class PermissionManager implements IPermissionManager {
 	}
 
 	/**
-	 * @param array<string, true> $applicable permission IDs that apply to the type of the resource
-	 * @param array<string, array<string, true>> $restrictions restricted permission IDs by recipient
+	 * @param array<non-empty-string, true> $applicable permission IDs that apply to the type of the resource
+	 * @param array<string, array<non-empty-string, true>> $restrictions restricted permission IDs by recipient
 	 */
 	private function evaluate(ResourceAccess $access, array $applicable, array $restrictions): EffectivePermissions {
 		$allowed = [];
@@ -316,8 +317,8 @@ final class PermissionManager implements IPermissionManager {
 	 * or to the whole resource if the resource type has no access entries for the actor.
 	 *
 	 * @param ?list<AccessEntry> $entries access entries of the resource type, null if not asked or failed
-	 * @param array<string, true> $applicable permission IDs that apply to the type of the resource
-	 * @param array<string, array<string, true>> $restrictions restricted permission IDs by recipient
+	 * @param array<non-empty-string, true> $applicable permission IDs that apply to the type of the resource
+	 * @param array<string, array<non-empty-string, true>> $restrictions restricted permission IDs by recipient
 	 */
 	private function evaluateAggregated(ResourceAccess $access, ?array $entries, array $applicable, array $restrictions): EffectivePermissions {
 		$granted = array_diff_key(
@@ -341,9 +342,9 @@ final class PermissionManager implements IPermissionManager {
 	}
 
 	/**
-	 * @param list<string> $permissionIds
-	 * @param array<string, true> $applicable permission IDs that apply to the resource type
-	 * @return array<string, true> the permission IDs that apply to the resource type
+	 * @param list<non-empty-string> $permissionIds
+	 * @param array<non-empty-string, true> $applicable permission IDs that apply to the resource type
+	 * @return array<non-empty-string, true> the permission IDs that apply to the resource type
 	 */
 	private function getGrantedPermissionIds(string $resourceType, array $permissionIds, array $applicable): array {
 		$granted = array_fill_keys($permissionIds, true);
@@ -358,9 +359,9 @@ final class PermissionManager implements IPermissionManager {
 	/**
 	 * Get the granted permission IDs that are restricted for at least one recipient.
 	 *
-	 * @param array<string, true> $granted
-	 * @param array<string, array<string, true>> $restrictions restricted permission IDs by recipient
-	 * @return array<string, true>
+	 * @param array<non-empty-string, true> $granted
+	 * @param array<string, array<non-empty-string, true>> $restrictions restricted permission IDs by recipient
+	 * @return array<non-empty-string, true>
 	 */
 	private function getRecipientRestrictedIds(array $granted, array $restrictions): array {
 		$restricted = [];
@@ -376,8 +377,8 @@ final class PermissionManager implements IPermissionManager {
 	/**
 	 * Add the permissions that are a kind of one of the permissions.
 	 *
-	 * @param list<string> $permissionIds
-	 * @return list<string>
+	 * @param list<non-empty-string> $permissionIds
+	 * @return list<non-empty-string>
 	 */
 	private function expand(array $permissionIds): array {
 		$this->getPermissions();
