@@ -173,6 +173,8 @@ class MailSettingsControllerTest extends \Test\TestCase {
 		$user->expects($this->any())
 			->method('getDisplayName')
 			->willReturn('Werner Brösel');
+		$user->method('getEMailAddress')
+			->willReturn(null, 'preferred@example.invalid');
 
 		$this->l->expects($this->any())
 			->method('t')
@@ -190,14 +192,14 @@ class MailSettingsControllerTest extends \Test\TestCase {
 		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
 		$this->assertSame('You need to set your account email before being able to send test emails. Go to  for that.', $response->getData());
 
-		// If no exception is thrown it should work
-		$this->config
-			->expects($this->any())
-			->method('getUserValue')
-			->willReturn('mail@example.invalid');
+		// Use the preferred address returned by the user API.
+		$message = $this->createMock(Message::class);
+		$message->expects($this->once())
+			->method('setTo')
+			->with(['preferred@example.invalid' => 'Werner Brösel']);
 		$this->mailer->expects($this->once())
 			->method('createMessage')
-			->willReturn($this->createMock(Message::class));
+			->willReturn($message);
 		$emailTemplate = $this->createMock(IEMailTemplate::class);
 		$emailTemplate->expects($this->once())
 			->method('setLanguage')
