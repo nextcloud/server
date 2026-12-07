@@ -59,6 +59,7 @@ class LoadFilesAppListener implements IEventListener {
 
 		Util::addInitScript('files', 'init');
 		Util::addScript('files', 'main');
+		Util::addStyle('files', 'main');
 
 		$user = $this->userSession->getUser();
 		$userId = $user->getUID();
