@@ -14,6 +14,7 @@ use OCA\Circles\Model\Circle;
 use OCA\Circles\Model\Member;
 use OCA\Circles\Model\Probes\CircleProbe;
 use OCP\IURLGenerator;
+use OCP\IUserManager;
 use OCP\Server;
 use OCP\Teams\ITeamFolderProvider;
 use OCP\Teams\ITeamManager;
@@ -31,6 +32,7 @@ class TeamManager implements ITeamManager {
 		private Coordinator $bootContext,
 		private IURLGenerator $urlGenerator,
 		private ?CirclesManager $circlesManager,
+		private IUserManager $userManager,
 	) {
 	}
 
@@ -167,6 +169,22 @@ class TeamManager implements ITeamManager {
 		$result = [];
 		foreach ($members as $member) {
 			$result[$member->getUserId()] = $member->getDisplayName();
+		}
+		return $result;
+	}
+
+	#[\Override]
+	public function getLocalMembersOfTeam(string $teamId, ?string $userId): array {
+		$team = $this->getTeamInternal($teamId, $userId);
+		if ($team === null) {
+			return [];
+		}
+		$members = $team->getInheritedMembers();
+		$result = [];
+		foreach ($members as $member) {
+			if ($member->getUserType() === Member::TYPE_USER && $member->isLocal()) {
+				$result[] = $this->userManager->getExistingUser($member->getUserId(), $member->getDisplayName());
+			}
 		}
 		return $result;
 	}
