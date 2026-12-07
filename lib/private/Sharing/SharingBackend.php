@@ -19,6 +19,7 @@ use NCU\Sharing\Permission\ISharePermissionType;
 use NCU\Sharing\Permission\SharePermission;
 use NCU\Sharing\Property\ISharePropertyType;
 use NCU\Sharing\Property\ISharePropertyTypeFilter;
+use NCU\Sharing\Property\ISharePropertyTypeModifyValue;
 use NCU\Sharing\Property\ShareProperty;
 use NCU\Sharing\Recipient\IShareRecipientType;
 use NCU\Sharing\Recipient\ShareRecipient;
@@ -1284,8 +1285,12 @@ final readonly class SharingBackend implements ISharingBackend {
 		if (($propertyType = $this->registry->getPropertyTypes()[$propertyTypeClass] ?? null) === null) {
 			throw new RuntimeException('The property is not registered: ' . $propertyTypeClass);
 		}
+		$default = $propertyType->getDefaultValue($share);
+		if ($propertyType instanceof ISharePropertyTypeModifyValue) {
+			$default = $propertyType->modifyValueOnSave(null, $default);
+		}
 
-		$property = new ShareProperty($propertyTypeClass, $propertyType->getDefaultValue($share));
+		$property = new ShareProperty($propertyTypeClass, $default);
 
 		$this->updateShareProperty($share->id, $property);
 
