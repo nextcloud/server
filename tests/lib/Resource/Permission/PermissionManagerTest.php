@@ -765,6 +765,30 @@ class PermissionManagerTest extends TestCase {
 		$this->assertCount(1, $tables->calls);
 	}
 
+	public function testRecipientRestrictionKeepsAggregatedPermissionsItDoesNotRestrict(): void {
+		$tables = $this->registerSharedTable();
+		$this->registerRestrictionProvider(static fn (Actor $actor, array $accesses): array => [
+			Restriction::forRecipient($accesses[0]->resource, AccessEntry::RECIPIENT_TEAM, 'sales', [self::EXPORT]),
+		]);
+
+		// Export is only granted through the team, share is granted by no access entry but not restricted either
+		$this->assertAggregatedAllowed(
+			[CorePermission::Read->value, CorePermission::DOWNLOAD, CorePermission::Update->value, CorePermission::Share->value],
+			new ResourceReference(self::TABLE, '1'),
+			[CorePermission::Read->value, CorePermission::DOWNLOAD, CorePermission::Update->value, CorePermission::Share->value, self::EXPORT],
+		);
+		$this->assertCount(1, $tables->calls);
+	}
+
+	public function testRecipientRestrictionOfPermissionsThatAreNotGrantedDoesNotSplitAggregatedPermissions(): void {
+		$tables = $this->registerSharedTable();
+		$this->registerVisitorOfSales();
+		$this->logger->expects($this->never())->method('warning');
+
+		$this->assertAggregatedAllowed([CorePermission::Read->value], new ResourceReference(self::TABLE, '1'), [CorePermission::Read->value]);
+		$this->assertSame([], $tables->calls);
+	}
+
 	public function testResultIsLimitedToTheAggregatedPermissions(): void {
 		$this->registerSharedTable();
 		$this->registerVisitorOfSales();
@@ -819,6 +843,10 @@ class PermissionManagerTest extends TestCase {
 		$this->assertCount(1, $provider->calls);
 
 		$this->assertAggregatedAllowed([CorePermission::Read->value, CorePermission::Update->value], $row, [CorePermission::Read->value, CorePermission::Update->value]);
+		$this->assertCount(2, $provider->calls);
+
+		// The order and duplicates of the permissions do not matter
+		$this->assertAggregatedAllowed([CorePermission::Read->value, CorePermission::Update->value], $row, [CorePermission::Update->value, CorePermission::Read->value, CorePermission::Update->value]);
 		$this->assertCount(2, $provider->calls);
 
 		// Entries with the same permissions are a different access

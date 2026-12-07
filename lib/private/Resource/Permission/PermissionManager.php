@@ -41,7 +41,7 @@ final class PermissionManager implements IPermissionManager {
 	/** @var ?list<IRestrictionProvider> */
 	private ?array $restrictionProviders = null;
 
-	/** @var CappedMemoryCache<EffectivePermissions> results by actor key, resource key and hash of the access entries */
+	/** @var CappedMemoryCache<EffectivePermissions> results by actor key, resource key and hash of the access entries or of the aggregated permissions */
 	private CappedMemoryCache $cache;
 
 	public function __construct(
@@ -210,18 +210,21 @@ final class PermissionManager implements IPermissionManager {
 		}
 
 		// Aggregated permissions cannot be restricted for a single recipient, the access entries are needed for that.
-		// Collect resources with aggregate permissions which have per-recipient restrictions and resolve their access entries
+		// Resolve the access entries of the resources whose aggregated permissions are restricted for a recipient.
+		$applicable = [];
 		$toExpand = [];
 		foreach ($misses as $resourceKey => $access) {
-			if ($access->aggregatedPermissionIds !== null && $this->hasRecipientRestrictions($restrictions[$resourceKey] ?? [])) {
-				$toExpand[] = $access->resource;
+			$applicable[$access->resource->type] ??= $this->getApplicablePermissionIds($access->resource->type);
+			if ($access->aggregatedPermissionIds !== null) {
+				$granted = array_intersect_key(array_fill_keys($access->aggregatedPermissionIds, true), $applicable[$access->resource->type]);
+				if ($this->getRecipientRestrictedIds($granted, $restrictions[$resourceKey] ?? []) !== []) {
+					$toExpand[] = $access->resource;
+				}
 			}
 		}
 		$expandedAccessEntries = $toExpand === [] ? [] : $this->accessManager->resolve($actor, $toExpand);
 
-		$applicable = [];
 		foreach ($misses as $resourceKey => $access) {
-			$applicable[$access->resource->type] ??= $this->getApplicablePermissionIds($access->resource->type);
 			if ($access->aggregatedPermissionIds === null) {
 				$result = $this->evaluate($access, $applicable[$access->resource->type], $restrictions[$resourceKey] ?? []);
 			} else {
@@ -251,7 +254,7 @@ final class PermissionManager implements IPermissionManager {
 	 * Get the restricted permission IDs by resource key and recipient,
 	 * the empty recipient is the resource as a whole.
 	 *
-	 * @param list<ResourceAccess> $accesses with the access entries set
+	 * @param list<ResourceAccess> $accesses with the access entries or the aggregated permissions set
 	 * @return ?array<string, array<string, array<string, true>>> null if a provider failed
 	 */
 	private function collectRestrictions(Actor $actor, array $accesses): ?array {
@@ -317,23 +320,24 @@ final class PermissionManager implements IPermissionManager {
 	 * @param array<string, array<string, true>> $restrictions restricted permission IDs by recipient
 	 */
 	private function evaluateAggregated(ResourceAccess $access, ?array $entries, array $applicable, array $restrictions): EffectivePermissions {
-		$granted = $this->getGrantedPermissionIds($access->resource->type, $access->aggregatedPermissionIds ?? [], $applicable);
-		if (!$this->hasRecipientRestrictions($restrictions)) {
-			return new EffectivePermissions(array_keys(array_diff_key($granted, $restrictions[''] ?? [])));
+		$granted = array_diff_key(
+			$this->getGrantedPermissionIds($access->resource->type, $access->aggregatedPermissionIds ?? [], $applicable),
+			$restrictions[''] ?? [],
+		);
+		$restricted = $this->getRecipientRestrictedIds($granted, $restrictions);
+		if ($restricted === []) {
+			return new EffectivePermissions(array_keys($granted));
 		}
 
 		if ($entries === null || $entries === []) {
 			$this->logger->warning('The access to {resource} cannot be split by recipient, the restrictions for recipients apply to the whole resource', ['resource' => $access->resource->key()]);
-			$restricted = [];
-			foreach ($restrictions as $permissionIds) {
-				$restricted += $permissionIds;
-			}
 			return new EffectivePermissions(array_keys(array_diff_key($granted, $restricted)));
 		}
 
-		$allowed = $this->evaluate(ResourceAccess::entries($access->resource, $entries), $applicable, $restrictions);
-		// Never allow more than the aggregated permissions: they can already be lower than the access entries, e.g. on a read-only storage.
-		return new EffectivePermissions(array_keys(array_intersect_key($granted, array_fill_keys($allowed->getAllowedPermissionIds(), true))));
+		// Only the permissions restricted for a recipient are taken from the access entries: the aggregated permissions
+		// can be lower than the access entries, e.g. on a read-only storage, and can contain permissions no entry lists.
+		$allowed = array_fill_keys($this->evaluate(ResourceAccess::entries($access->resource, $entries), $applicable, $restrictions)->getAllowedPermissionIds(), true);
+		return new EffectivePermissions(array_keys(array_diff_key($granted, array_diff_key($restricted, $allowed))));
 	}
 
 	/**
@@ -352,10 +356,21 @@ final class PermissionManager implements IPermissionManager {
 	}
 
 	/**
+	 * Get the granted permission IDs that are restricted for at least one recipient.
+	 *
+	 * @param array<string, true> $granted
 	 * @param array<string, array<string, true>> $restrictions restricted permission IDs by recipient
+	 * @return array<string, true>
 	 */
-	private function hasRecipientRestrictions(array $restrictions): bool {
-		return array_diff_key($restrictions, ['' => true]) !== [];
+	private function getRecipientRestrictedIds(array $granted, array $restrictions): array {
+		$restricted = [];
+		foreach ($restrictions as $recipient => $permissionIds) {
+			if ($recipient !== '') {
+				$restricted += $permissionIds;
+			}
+		}
+
+		return array_intersect_key($restricted, array_diff_key($granted, $restrictions[''] ?? []));
 	}
 
 	/**
@@ -448,6 +463,8 @@ final class PermissionManager implements IPermissionManager {
 	 * @param non-empty-list<string> $permissionIds
 	 */
 	private function hashAggregated(array $permissionIds): string {
+		$permissionIds = array_unique($permissionIds);
+		sort($permissionIds);
 		return hash('xxh128', json_encode(['aggregated', $permissionIds], JSON_THROW_ON_ERROR));
 	}
 }
