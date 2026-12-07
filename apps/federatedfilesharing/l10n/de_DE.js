@@ -5,7 +5,7 @@ OC.L10N.register(
     "Server to server sharing is not enabled on this server" : "Das Server-zu-Server-Teilen ist auf diesem Server nicht aktiviert",
     "Couldn't establish a federated share." : "Federated-Freigabe konnte nicht erstellt werden.",
     "Couldn't establish a federated share, maybe the password was wrong." : "Federated-Freigabe konnte nicht aufgebaut werden, da eventuell das Passwort falsch ist.",
-    "Federated Share request sent, you will receive an invitation. Check your notifications." : "Anfrage für Cloud-übergreifende Freigabe war erfolgreich. Sie erhalten eine Einladung. Bitte prüfen Sie Ihre Benachrichtigungen. ",
+    "Federated Share request sent, you will receive an invitation. Check your notifications." : "Anfrage für Cloud-übergreifende Freigabe gesendet. Sie erhalten eine Einladung. Bitte prüfen Sie Ihre Benachrichtigungen.",
     "Couldn't establish a federated share, it looks like the server to federate with is too old (Nextcloud <= 9)." : "Federierte Freigabe konnte nicht aufgebaut werden, da der Zielserver eine zu alte Version verwendet (Nextcloud <=9).",
     "It is not allowed to send federated group shares from this server." : "Das Versenden einer Cloud-übergreifenden Freigabe ist von diesem Server aus nicht zugelassen.",
     "Sharing %1$s failed, because this item is already shared with the account %2$s" : "Freigeben von %1$s ist fehlgeschlagen, da dieses Element schon mit dem Konto %2$s geteilt wurde",
@@ -22,7 +22,6 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Federated-Cloud-Sharing",
     "Sharing" : "Teilen",
     "Federated file sharing" : "Federated Datei-Freigabe",
-    "Provide federated file sharing across servers" : "Bietet Cloud-übergreifende Datei-Freigaben",
     "Confirm data upload to lookup server" : "Datenupload zum Lookup-Server bestätigen",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Wenn diese Option aktiviert ist, werden alle Kontoeigenschaften (z. B. E-Mail-Adresse) mit der auf \"veröffentlicht\" eingestellten Bereichssichtbarkeit automatisch synchronisiert und an ein externes System übertragen sowie in einem öffentlichen, globalen Adressbuch verfügbar gemacht.",
     "Enable data upload" : "Datenhochladen aktivieren",
@@ -66,6 +65,7 @@ OC.L10N.register(
     "Remote share" : "Externe Freigabe",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Soll die externe Freigabe {name} von {owner}@{remote} hinzufügt werden?",
     "Remote share password" : "Passwort für die externe Freigabe",
-    "Incoming share could not be processed" : "Eingehende Freigabe konnte nicht verarbeitet werden"
+    "Incoming share could not be processed" : "Eingehende Freigabe konnte nicht verarbeitet werden",
+    "Provide federated file sharing across servers" : "Bietet Cloud-übergreifende Datei-Freigaben"
 },
 "nplurals=2; plural=(n != 1);");

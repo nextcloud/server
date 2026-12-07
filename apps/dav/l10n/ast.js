@@ -54,8 +54,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n día","%n díes"],
     "_%n hour_::_%n hours_" : ["%n hora","%n hores"],
     "_%n minute_::_%n minutes_" : ["%n minutu","%n minutos"],
-    "%s (in %s)" : "%s (en %s)",
-    "%s (%s ago)" : "%s (hai %s)",
     "Calendar: %s" : "Calendariu: %s",
     "Date: %s" : "Data: %s",
     "Description: %s" : "Descripción: %s",
@@ -153,7 +151,6 @@ OC.L10N.register(
     "Events" : "Eventos",
     "Untitled task" : "Xera ensin títulu",
     "Completed on %s" : "Completóse'l %s",
-    "Due on %s by %s" : "Vence'l %s a la hora %s",
     "Due on %s" : "Vence'l %s",
     "DAV system address book" : "Llibreta de direiciones del sistema DAV",
     "No outstanding DAV system address book sync." : "Nun hai nenguna sincronización pendiente de la llibreta de direiciones del sistema DAV.",
@@ -226,11 +223,14 @@ OC.L10N.register(
     "Date:" : "Data:",
     "Where:" : "Ónde:",
     "Description:" : "Descripción:",
+    "%s (in %s)" : "%s (en %s)",
+    "%s (%s ago)" : "%s (hai %s)",
     "Organizer:" : "Organizador:",
     "Attendees:" : "Asistentes:",
     "Title:" : "Títulu:",
     "Location:" : "Llugar:",
     "Link:" : "Enllaz:",
-    "More options at %s" : "Más opciones en «%s»"
+    "More options at %s" : "Más opciones en «%s»",
+    "Due on %s by %s" : "Vence'l %s a la hora %s"
 },
 "nplurals=2; plural=(n != 1);");

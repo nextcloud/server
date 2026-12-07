@@ -19,18 +19,11 @@
     "File copied" : "Fil kopierad",
     "Tag assigned" : "Tagg tilldelad",
     "Someone" : "Någon",
-    "%s created %s" : "%s skapade %s",
-    "%s modified %s" : "%s ändrade %s",
-    "%s deleted %s" : "%s tog bort %s",
-    "%s accessed %s" : "%s öppnade %s",
-    "%s renamed %s" : "%s ändrade namn på %s",
-    "%s copied %s" : "%s kopierade %s",
     "%1$s assigned %2$s to %3$s" : "%1$s tilldelade %2$s till %3$s",
     "Operation #%s does not exist" : "Operationen #%s finns inte",
     "Entity %s is invalid" : "Entiteten %s är ogiltig",
     "Entity %s does not exist" : "Entiteten %s finns inte",
     "No events are chosen." : "Inga händelser har valts.",
-    "Entity %s has no event %s" : "Entiteten %s har inte händelsen %s",
     "The provided operation data is too long" : "Angivna data för åtgärden är för långa",
     "Operation %s is invalid" : "Operationen %s är ogiltig",
     "Operation %s does not exist" : "Operationen %s finns inte",
@@ -126,6 +119,13 @@
     "Request user agent" : "Begärans användaragent",
     "Group membership" : "Gruppmedlemskap",
     "is member of" : "är medlem i",
-    "is not member of" : "är inte medlem i"
+    "is not member of" : "är inte medlem i",
+    "%s created %s" : "%s skapade %s",
+    "%s modified %s" : "%s ändrade %s",
+    "%s deleted %s" : "%s tog bort %s",
+    "%s accessed %s" : "%s öppnade %s",
+    "%s renamed %s" : "%s ändrade namn på %s",
+    "%s copied %s" : "%s kopierade %s",
+    "Entity %s has no event %s" : "Entiteten %s har inte händelsen %s"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

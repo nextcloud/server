@@ -56,8 +56,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n dagur","%n dagar"],
     "_%n hour_::_%n hours_" : ["%n klukkustund","%n klukkustundir"],
     "_%n minute_::_%n minutes_" : ["%n mínúta","%n mínútur"],
-    "%s (in %s)" : "%s (í %s)",
-    "%s (%s ago)" : "%s (%s síðan)",
     "Calendar: %s" : "Dagatal: %s",
     "Date: %s" : "Dagsetning: %s",
     "Description: %s" : "Lýsing: %s",
@@ -227,7 +225,6 @@ OC.L10N.register(
     "Events" : "Atburðir",
     "Untitled task" : "Ónefnt verkefni",
     "Completed on %s" : "Lokið þann %s",
-    "Due on %s by %s" : "Á að ljúka %s af %s",
     "Due on %s" : "Á að ljúka þann %s",
     "This is an example contact" : "Þetta er dæmi um tengilið",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Velkomin í Nextcloud-dagatalið!\n\nÞetta er sýnishorn af atburði - skoðaðu sveigjanleika í skipulagningu með Nextcloud-dagatalinu með því að gera þær breytingar sem þig lystir!\n\nMeð Nextcloud-dagatalinu geturðu:\n- Útbúið, breytt og sýslað með atburði á einfaldan máta.\n- Útbúið mörg dagatöl og deilt þeim með vinnufélögum, vinum og fjölskyldu.\n- Skoðað lausa tíma og sýnt öðrum hvenær þú sért upptekin/n.\n- Samþætt upplýsingar hnökralaust við forrit og tæki í gegnum CalDAV.\n- Sérsniðið vinnuferlin þín: áætlað endurtekna atburði, aðlagað tilkynningar og fleiri stillingar.",
@@ -327,6 +324,8 @@ OC.L10N.register(
     "Date:" : "Dagsetning:",
     "Where:" : "Hvar:",
     "Description:" : "Lýsing:",
+    "%s (in %s)" : "%s (í %s)",
+    "%s (%s ago)" : "%s (%s síðan)",
     "Organizer:" : "Skipuleggjandi:",
     "Attendees:" : "Þáttakendur:",
     "Title:" : "Titill:",
@@ -335,6 +334,7 @@ OC.L10N.register(
     "Link:" : "Tengill:",
     "Occurring:" : "Gerist:",
     "More options at %s" : "Fleiri valkostir á %s",
+    "Due on %s by %s" : "Á að ljúka %s af %s",
     "Delegate:" : "Framvísa:"
 },
 "nplurals=2; plural=(n % 10 != 1 || n % 100 == 11);");

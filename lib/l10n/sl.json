@@ -1,8 +1,8 @@
 { "translations": {
-    "Cannot write into \"config\" directory!" : "V mapo »config« ni mogoče zapisovati!",
+    "See %s" : "Oglejte si %s",
     "This can usually be fixed by giving the web server write access to the config directory." : "Napako je mogoče odpraviti z dodelitvijo dovoljenja spletnemu strežniku za pisanje v nastavitveno mapo.",
     "But, if you prefer to keep config.php file read only, set the option \"config_is_read_only\" to true in it." : "Lahko pustite dovoljenje datoteke config.php nastavljeno na le za branje, a je treba v datoteki nastaviti možnost »config_is_read_only« na PRAV.",
-    "See %s" : "Oglejte si %s",
+    "Cannot write into \"config\" directory!" : "V mapo »config« ni mogoče zapisovati!",
     "Application %1$s is not present or has a non-compatible version with this server. Please check the apps directory." : "Program %1$s ni na voljo ali pa je nameščena neskladna različica za ta strežnik. Preverite mapo programov.",
     "Sample configuration detected" : "Zaznana je neustrezna vzorčna nastavitev",
     "It has been detected that the sample configuration has been copied. This can break your installation and is unsupported. Please read the documentation before performing changes on config.php" : "V sistem je bila kopirana datoteka s vzorčnimi nastavitvami. To lahko vpliva na namestitev in zato možnost ni podprta. Pred spremembami datoteke config.php si natančno preberite dokumentacijo.",
@@ -118,6 +118,7 @@
     "Unknown share type" : "Neznana vrsta mesta souporabe",
     "Expiration date is in the past" : "Datum preteka je že mimo!",
     "_Cannot set expiration date more than %n day in the future_::_Cannot set expiration date more than %n days in the future_" : ["Datuma pretaka ni mogoče nastaviti za več kot %n dan v prihodnost.","Datuma pretaka ni mogoče nastaviti za več kot %n dneva v prihodnost.","Datuma pretaka ni mogoče nastaviti za več kot %n dni v prihodnost.","Datuma pretaka ni mogoče nastaviti za več kot %n dni v prihodnost."],
+    "Sharing %1$s failed, because this item is already shared with the account %2$s" : "Nastavljanje souporabe %1$s je spodletelo, ker je predmet že v souporabi z  računom %2$s.",
     "The requested share does not exist anymore" : "Podano mesto souporabe ne obstaja več",
     "Could not find category \"%s\"" : "Kategorije »%s« ni mogoče najti.",
     "Cannot generate more than 12 images" : "Ni mogoče ustvariti več kot 12 slik",
@@ -182,7 +183,6 @@
     "Please install one of these locales on your system and restart your web server." : "Namestiti je treba podporo za vsaj eno od navedenih jezikovnih določil v sistemu in nato ponovno zagnati spletni strežnik.",
     "PHP module %s not installed." : "Modul PHP %s ni nameščen.",
     "Please ask your server administrator to install the module." : "Obvestite skrbnika strežnika, da je treba namestiti manjkajoč modul.",
-    "PHP setting \"%s\" is not set to \"%s\"." : "Nastavitev PHP »%s« ni nastavljena na »%s«.",
     "Adjusting this setting in php.ini will make Nextcloud run again" : "Prilagoditev te nastavitve v php.ini vzpostavi ponovno delovanje okolja NextCloud",
     "PHP is apparently set up to strip inline doc blocks. This will make several core apps inaccessible." : " Kaže, da je PHP nastavljen tako, da odreže vrstične predmete docblock. To povzroči, da nekateri jedrni programi niso dosegljivi.",
     "This is probably caused by a cache/accelerator such as Zend OPcache or eAccelerator." : "Napako je najverjetneje povzročil predpomnilnik ali pospeševalnik, kot sta Zend OPcache ali eAccelerator.",
@@ -234,6 +234,7 @@
     "Sharing is only allowed with group members" : "Souporaba je dovoljena le med člani skupine",
     "Application is not enabled" : "Program ni omogočen",
     "Authentication error" : "Napaka overjanja",
-    "Token expired. Please reload page." : "Žeton je pretekel. Stran je treba ponovno naložiti."
+    "Token expired. Please reload page." : "Žeton je pretekel. Stran je treba ponovno naložiti.",
+    "PHP setting \"%s\" is not set to \"%s\"." : "Nastavitev PHP »%s« ni nastavljena na »%s«."
 },"pluralForm" :"nplurals=4; plural=(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3);"
 }

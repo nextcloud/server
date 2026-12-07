@@ -58,8 +58,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n lá","%n laethanta","%n laethanta","%n laethanta","%n laethanta"],
     "_%n hour_::_%n hours_" : ["%n uair an chloig","%n uair an chloig","%n uair an chloig","%n uair an chloig","%n uair an chloig"],
     "_%n minute_::_%n minutes_" : ["%n nóiméad","%n nóiméad","%n nóiméad","%n nóiméad","%n nóiméad"],
-    "%s (in %s)" : "%s (i %s)",
-    "%s (%s ago)" : "%s (%s ó shin)",
     "Calendar: %s" : "Féilire: %s",
     "Date: %s" : "Dáta: %s",
     "Description: %s" : "Cur síos: %s",
@@ -278,7 +276,6 @@ OC.L10N.register(
     "Events" : "Imeachtaí",
     "Untitled task" : "Tasc gan teideal",
     "Completed on %s" : "Críochnaithe ar %s",
-    "Due on %s by %s" : "Dlite ar %s faoi %s",
     "Due on %s" : "Dlite ar %s",
     "This is an example contact" : "Seo sampla teagmhála",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Fáilte go Féilire Nextcloud!\n\nSeo sampla imeachta - déan iniúchadh ar sholúbthacht na pleanála le Féilire Nextcloud trí aon eagarthóireacht is mian leat a dhéanamh!\n\nLe Féilire Nextcloud, is féidir leat:\n- Imeachtaí a chruthú, a chur in eagar agus a bhainistiú gan stró.\n- Ilfhéilirí a chruthú agus iad a roinnt le comhghleacaithe foirne, cairde nó teaghlach.\n- Infhaighteacht a sheiceáil agus do chuid amanna gnóthacha a thaispeáint do dhaoine eile.\n- Comhtháthú gan uaim le haipeanna agus gléasanna trí CalDAV.\n- Do thaithí a shaincheapadh: imeachtaí athfhillteacha a sceidealú, fógraí agus socruithe eile a choigeartú.",
@@ -380,6 +377,8 @@ OC.L10N.register(
     "Date:" : "Dáta:",
     "Where:" : "Cá háit:",
     "Description:" : "Cur síos:",
+    "%s (in %s)" : "%s (i %s)",
+    "%s (%s ago)" : "%s (%s ó shin)",
     "Organizer:" : "Eagraí:",
     "Attendees:" : "Lucht freastail:",
     "Title:" : "Teideal:",
@@ -388,6 +387,7 @@ OC.L10N.register(
     "Link:" : "Nasc:",
     "Occurring:" : "Ag tarlú:",
     "More options at %s" : "Tuilleadh roghanna ag %s",
+    "Due on %s by %s" : "Dlite ar %s faoi %s",
     "Delegate:" : "Toscaire:"
 },
 "nplurals=5; plural=(n==1 ? 0 : n==2 ? 1 : n<7 ? 2 : n<11 ? 3 : 4);");

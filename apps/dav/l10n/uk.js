@@ -55,8 +55,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n день","%n днів","%n днів","%n дні"],
     "_%n hour_::_%n hours_" : ["%n година","%n години","%n годин","%n години"],
     "_%n minute_::_%n minutes_" : ["%n хвилина","%n хвилин","%n хвилин","%n хвилини"],
-    "%s (in %s)" : "%s (у %s)",
-    "%s (%s ago)" : "%s (%s тому)",
     "Calendar: %s" : "Календар: %s",
     "Date: %s" : "Дата: %s",
     "Description: %s" : "Опис: %s",
@@ -216,7 +214,6 @@ OC.L10N.register(
     "Events" : "Події",
     "Untitled task" : "Завдання без назви",
     "Completed on %s" : "Завершено %s",
-    "Due on %s by %s" : "До %s з боку %s",
     "Due on %s" : "До %s",
     "This is an example contact" : "Це приклад контакту",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Ласкаво просимо до застосунку Календар для Nextcloud!\n\nЦе зразок події — ознайомтеся з гнучкістю планування за допомогою календаря Nextcloud, вносячи будь-які зміни, які вам заманеться!\n\nЗа допомогою застосунку Календар для Nextcloud ви можете:\n- Легко створювати, редагувати та керувати подіями.\n- Створювати кілька календарів і ділитися ними з колегами, друзями або родиною.\n- Перевіряти доступність і показувати іншим, коли ви зайняті.\n- Безперешкодно обмінюватися даними з іншими застосунки та пристроями через CalDAV.\n- Налаштовувати свій досвід: планувати повторювані події, налаштовувати сповіщення та інші параметри.",
@@ -318,6 +315,8 @@ OC.L10N.register(
     "Date:" : "Дата:",
     "Where:" : "Місце:",
     "Description:" : "Опис:",
+    "%s (in %s)" : "%s (у %s)",
+    "%s (%s ago)" : "%s (%s тому)",
     "Organizer:" : "Організатор:",
     "Attendees:" : "Учасники:",
     "Title:" : "Назва:",
@@ -326,6 +325,7 @@ OC.L10N.register(
     "Link:" : "Посилання:",
     "Occurring:" : "Відбувається:",
     "More options at %s" : "Більше варіантів на %s",
+    "Due on %s by %s" : "До %s з боку %s",
     "Delegate:" : "Делегувати:"
 },
 "nplurals=4; plural=(n % 1 == 0 && n % 10 == 1 && n % 100 != 11 ? 0 : n % 1 == 0 && n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : n % 1 == 0 && (n % 10 ==0 || (n % 10 >=5 && n % 10 <=9) || (n % 100 >=11 && n % 100 <=14 )) ? 2: 3);");

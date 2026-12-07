@@ -58,8 +58,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n ден","%n дена"],
     "_%n hour_::_%n hours_" : ["%n час","%n часа"],
     "_%n minute_::_%n minutes_" : ["%n минута","%n минути"],
-    "%s (in %s)" : "%s (во %s)",
-    "%s (%s ago)" : "%s (пред %s)",
     "Calendar: %s" : "Календар: %s",
     "Date: %s" : "Датум: %s",
     "Description: %s" : "Опис: %s",
@@ -258,7 +256,6 @@ OC.L10N.register(
     "Events" : "Настани",
     "Untitled task" : "Неименувана задача",
     "Completed on %s" : "Завршена на %s",
-    "Due on %s by %s" : "Истекува на %s од %s",
     "Due on %s" : "Истекува на %s",
     "This is an example contact" : "Ова е пример контакт",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Добредојде во Nextcloud Календар!\n\nОва е пример на настан — истражете ја флексибилноста на планирањето во Nextcloud Календар преку уредување по ваша желба!\n\nСо Nextcloud Календар можете да:\n- создавате, уредувате и управувате со настани без напор;\n- креирате повеќе календари и да ги споделувате со соработници, пријатели или семејство;\n- проверувате достапност и да им прикажувате на другите кога сте зафатени;\n- беспрекорно се интегрирате со апликации и уреди преку CalDAV;\n- го прилагодите искуството: закажувајте повторувачки настани, прилагодувајте известувања и други поставки.",
@@ -360,6 +357,8 @@ OC.L10N.register(
     "Date:" : "Датум:",
     "Where:" : "Каде: ",
     "Description:" : "Опис:",
+    "%s (in %s)" : "%s (во %s)",
+    "%s (%s ago)" : "%s (пред %s)",
     "Organizer:" : "Организатор:",
     "Attendees:" : "Присутни:",
     "Title:" : "Наслов:",
@@ -367,6 +366,7 @@ OC.L10N.register(
     "Location:" : "Локација:",
     "Link:" : "Линк:",
     "Occurring:" : "Се случува:",
-    "More options at %s" : "Повеќе опции на %s"
+    "More options at %s" : "Повеќе опции на %s",
+    "Due on %s by %s" : "Истекува на %s од %s"
 },
 "nplurals=2; plural=(n % 10 == 1 && n % 100 != 11) ? 0 : 1;");

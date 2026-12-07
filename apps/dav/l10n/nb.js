@@ -55,8 +55,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n dag","%n dager"],
     "_%n hour_::_%n hours_" : ["%n time","%n timer"],
     "_%n minute_::_%n minutes_" : ["%n minutt","%n minutter"],
-    "%s (in %s)" : "%s (i %s)",
-    "%s (%s ago)" : "%s (%s siden)",
     "Calendar: %s" : "Kalender: %s",
     "Date: %s" : "Dato: %s",
     "Description: %s" : "Beskrivelse: %s",
@@ -213,7 +211,6 @@ OC.L10N.register(
     "Events" : "Hendelser",
     "Untitled task" : "Oppgave uten tittel",
     "Completed on %s" : "Ferdig på %s",
-    "Due on %s by %s" : "Forfaller på %s ved %s",
     "Due on %s" : "Forfaller på %s",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Velkommen til Nextcloud-kalenderen!\n\nDette er en eksempelhendelse - utforsk fleksibiliteten i planlegging med Nextcloud-kalenderen ved å gjøre alle endringer du vil!\n\nMed Nextcloud-kalenderen kan du:\n- Opprette, redigere, og administrere hendelser enkelt.\n- Opprette flere kalendere og dele dem med kollegaer, venner, eller familie.\n- Sjekke tilgjengelighet og vise til andre når du er opptatt.\n- Integrere sømløst med apper og enheter via CalDAV.\n- Tilpasse opplevelsen din: arrangere gjentakende hendelser, justere varslinger og andre innstillinger.",
     "Example event - open me!" : "Eksempelhendelse - åpne meg!",
@@ -306,6 +303,8 @@ OC.L10N.register(
     "Date:" : "Dato:",
     "Where:" : "Hvor:",
     "Description:" : "Beskrivelse:",
+    "%s (in %s)" : "%s (i %s)",
+    "%s (%s ago)" : "%s (%s siden)",
     "Organizer:" : "Arrangør:",
     "Attendees:" : "Deltakere:",
     "Title:" : "Tittel:",
@@ -313,6 +312,7 @@ OC.L10N.register(
     "Location:" : "Sted:",
     "Link:" : "Lenke:",
     "Occurring:" : "Forekommer:",
-    "More options at %s" : "Flere alternativer ved %s"
+    "More options at %s" : "Flere alternativer ved %s",
+    "Due on %s by %s" : "Forfaller på %s ved %s"
 },
 "nplurals=2; plural=(n != 1);");
