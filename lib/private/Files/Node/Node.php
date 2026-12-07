@@ -108,7 +108,7 @@ class Node implements INode {
 			}
 
 			/** @psalm-suppress DeprecatedMethod, DeprecatedClass */
-			$dispatcher->dispatch(Files::class . '::' . $hook, $event);
+			$dispatcher->dispatch('\\' . Files::class . '::' . $hook, $event);
 		}
 	}
 

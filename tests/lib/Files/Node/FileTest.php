@@ -108,7 +108,7 @@ class FileTest extends NodeTestCase {
 		$this->view->expects($this->once())
 			->method('file_put_contents')
 			->with('/bar/foo', 'bar')
-			->willReturn(true);
+			->willReturn(3);
 
 		$node = new File($root, $this->view, '/bar/foo');
 		$node->putContent('bar');

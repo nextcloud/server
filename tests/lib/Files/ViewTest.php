@@ -1625,6 +1625,7 @@ class ViewTest extends \Test\TestCase {
 				->onlyMethods([])
 				->getMock();
 			$storage->method('getId')->willReturn('non-null-id');
+			$storage->method('file_exists')->willReturn(false);
 			$storage->method('getStorageCache')->willReturnCallback(function () use ($storage) {
 				return new \OC\Files\Cache\Storage($storage, true, Server::get(IDBConnection::class));
 			});

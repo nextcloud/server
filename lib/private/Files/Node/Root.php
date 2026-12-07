@@ -63,8 +63,9 @@ use Psr\Log\LoggerInterface;
  *
  * @package OC\Files\Node
  * @psalm-suppress DeprecatedInterface, DeprecatedClass
+ * @psalm-suppress ClassMustBeFinal Needed for PHPUnit doubling
  */
-final class Root extends Folder implements IRootFolder, Emitter {
+class Root extends Folder implements IRootFolder, Emitter {
 	private readonly PublicEmitter $emitter;
 
 	private CappedMemoryCache $userFolderCache;

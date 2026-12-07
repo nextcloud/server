@@ -21,8 +21,9 @@ use OCP\IUser;
 
 /**
  * @template-implements \ArrayAccess<string,mixed>
+ * @psalm-suppress ClassMustBeFinal Needed for PHPUnit doubling
  */
-final class FileInfo implements \OCP\Files\FileInfo, \ArrayAccess {
+class FileInfo implements \OCP\Files\FileInfo, \ArrayAccess {
 	/**
 	 * @var list<string>
 	 */

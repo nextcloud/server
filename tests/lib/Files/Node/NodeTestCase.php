@@ -152,6 +152,9 @@ abstract class NodeTestCase extends \Test\TestCase {
 		$mount = $this->createMock(IMountPoint::class);
 		$mount->method('getStorage')
 			->willReturn($storage);
+		$mount
+			->method('getInternalPath')
+			->willReturn('');
 		return new FileInfo('', $this->getMockStorage(), $internalPath, $data, $mount);
 	}
 
@@ -684,6 +687,8 @@ abstract class NodeTestCase extends \Test\TestCase {
 			: $this->createMock(IMountPoint::class);
 		$sourceMount->method('getStorage')
 			->willReturn($this->getMockStorage());
+		$sourceMount->method('getInternalPath')
+			->willReturn('');
 		$sourceInfo = new FileInfo('', $this->getMockStorage(), $sourceIsMovableMount ? '' : 'foo', ['permissions' => $sourcePermissions, 'fileid' => 1], $sourceMount);
 		$parentInfo = $this->getFileInfo(['permissions' => Constants::PERMISSION_ALL, 'fileid' => 2], 'parent');
 

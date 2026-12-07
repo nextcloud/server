@@ -10,6 +10,7 @@ namespace Test\File\SimpleFS;
 use OC\Files\SimpleFS\SimpleFile;
 use OCP\Files\File;
 use OCP\Files\Folder;
+use OCP\Files\GenericFileException;
 use OCP\Files\NotFoundException;
 
 class SimpleFileTest extends \Test\TestCase {
@@ -87,11 +88,11 @@ class SimpleFileTest extends \Test\TestCase {
 
 	public function testGetContentInvalidAppData(): void {
 		$this->getAutoMock(File::class)->method('getContent')
-			->willReturn(false);
-		$this->getAutoMock(File::class)->method('stat')->willReturn(false);
+			->willThrowException(new NotFoundException());
+		$this->getAutoMock(File::class)->method('stat')->willReturn([]);
 
 		$parent = $this->createMock(Folder::class);
-		$parent->method('stat')->willReturn(false);
+		$parent->method('stat')->willReturn([]);
 
 		$root = $this->createMock(Folder::class);
 		$root->method('stat')->willReturn([]);

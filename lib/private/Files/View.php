@@ -604,7 +604,7 @@ class View {
 	 * @param string|resource $data
 	 * @throws LockedException
 	 */
-	public function file_put_contents($path, $data): int|float|false {
+	public function file_put_contents($path, $data): int|float|false|null {
 		if (is_resource($data)) { //not having to deal with streams in file_put_contents makes life easier
 			$absolutePath = Filesystem::normalizePath($this->getAbsolutePath($path));
 			if (Filesystem::isValidPath($path)
