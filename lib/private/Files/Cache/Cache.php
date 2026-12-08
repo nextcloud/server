@@ -323,7 +323,7 @@ class Cache implements ICache {
 			if ($builder->executeStatement()) {
 				$fileId = $builder->getLastInsertId();
 
-				$this->setExtensionValues($fileId, $extensionValues, true);
+				$this->setExtensionValues($fileId, $extensionValues);
 
 				$event = new CacheEntryInsertedEvent($this->storage, $file, $fileId, $storageId);
 				$this->eventDispatcher->dispatch(CacheEntryInsertedEvent::class, $event);
@@ -391,7 +391,7 @@ class Cache implements ICache {
 			$query->executeStatement();
 		}
 
-		$this->setExtensionValues($id, $extensionValues, false);
+		$this->setExtensionValues($id, $extensionValues);
 
 		$path = $this->getPathById($id);
 		// path can still be null if the file doesn't exist
@@ -401,52 +401,19 @@ class Cache implements ICache {
 		}
 	}
 
-	private function hasExtensionValues(int $id) {
-		$query = $this->getQueryBuilder();
-		$query->select('fileid')
-			->from('filecache_extended')
-			->whereFileId($id);
-
-		return $query->executeQuery()->fetchOne() !== false;
-	}
-
-	private function setExtensionValues(int $id, array $extensionValues, bool $newFile) {
+	private function setExtensionValues(int $id, array $extensionValues) {
 		if (!$extensionValues) {
 			return;
 		}
 
-		// a failed insert in a transaction aborts the transactions on some platforms, so we can't rely on
-		// that behavior to to an "upsert"
-		// for new files, we can safely assume that there won't be a conflict, since the fileid is new
-		if (!$newFile && $this->connection->inTransaction()) {
-			if ($this->hasExtensionValues($id)) {
-				$this->updateExtensionValues($id, $extensionValues);
-			} else {
-				$this->insertExtensionValues($id, $extensionValues);
-			}
-		} else {
-			try {
-				$this->insertExtensionValues($id, $extensionValues);
-			} catch (Exception $e) {
-				if ($e->getReason() !== Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
-					throw $e;
-				}
-				$this->updateExtensionValues($id, $extensionValues);
-			}
+		$insertCount = $this->connection->insertIgnoreConflict(
+			'filecache_extended',
+			array_merge(['fileid' => $id], $extensionValues),
+			['storage' => $this->getNumericStorageId()],
+		);
+		if ($insertCount === 0) {
+			$this->updateExtensionValues($id, $extensionValues);
 		}
-	}
-
-	private function insertExtensionValues(int $id, array $extensionValues) {
-		$query = $this->getQueryBuilder();
-		$query->insert('filecache_extended');
-		$query->hintShardKey('storage', $this->getNumericStorageId());
-
-		$query->setValue('fileid', $query->createNamedParameter($id, IQueryBuilder::PARAM_INT));
-		foreach ($extensionValues as $column => $value) {
-			$query->setValue($column, $query->createNamedParameter($value));
-		}
-
-		$query->executeStatement();
 	}
 
 	private function updateExtensionValues(int $id, array $extensionValues) {

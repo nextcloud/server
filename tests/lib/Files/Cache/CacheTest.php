@@ -1083,4 +1083,43 @@ class CacheTest extends \Test\TestCase {
 
 		$this->cache->remove('sub');
 	}
+
+	public function testExtendedUpdateWhenAnotherWriterInsertsFirst(): void {
+		$fileId = $this->cache->put('race', ['size' => 100, 'mtime' => 50, 'mimetype' => 'text/plain']);
+		$storageId = $this->cache->getNumericStorageId();
+		$db = Server::get(IDBConnection::class);
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('getQueryBuilder')->willReturnCallback($db->getQueryBuilder(...));
+		$connection->method('inTransaction')->willReturnCallback($db->inTransaction(...));
+		$connection->method('insertIgnoreConflict')->willReturnCallback(function (string $table, array $values, array $hints) use ($db, $fileId, $storageId): int {
+			$this->assertSame('filecache_extended', $table);
+			$this->assertSame(['storage' => $storageId], $hints);
+
+			// Simulate another writer creating the row immediately before this insert.
+			$this->assertSame(1, $db->insertIgnoreConflict($table, ['fileid' => $fileId, 'creation_time' => 20], $hints));
+			return $db->insertIgnoreConflict($table, $values, $hints);
+		});
+		$dependencies = new CacheDependencies(
+			Server::get(IMimeTypeLoader::class),
+			$connection,
+			Server::get(IEventDispatcher::class),
+			Server::get(QuerySearchHelper::class),
+			Server::get(SystemConfig::class),
+			Server::get(LoggerInterface::class),
+			Server::get(IFilesMetadataManager::class),
+			Server::get(DisplayNameCache::class),
+		);
+		$cache = new Cache($this->storage, $dependencies);
+
+		$db->beginTransaction();
+		try {
+			$cache->update($fileId, ['upload_time' => 30]);
+			$entry = $this->cache->get($fileId);
+			$this->assertEquals(20, $entry->getCreationTime());
+			$this->assertEquals(30, $entry->getUploadTime());
+			$this->assertTrue($db->inTransaction());
+		} finally {
+			$db->rollBack();
+		}
+	}
 }
