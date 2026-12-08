@@ -117,19 +117,39 @@ export function prepareClipboardImages(files: File[]): File[] {
 	})
 }
 
+const TEXT_INPUT_TYPES = new Set([
+	'text',
+	'search',
+	'email',
+	'url',
+	'tel',
+	'password',
+	'number',
+	'date',
+	'datetime-local',
+	'month',
+	'week',
+	'time',
+])
+
 /**
  * Check whether a paste target is editable.
  *
  * @param target - The event target
  */
 function isEditableTarget(target: EventTarget | null): boolean {
-	return target instanceof HTMLElement
-		&& (
-			target instanceof HTMLInputElement
-			|| target instanceof HTMLTextAreaElement
-			|| target instanceof HTMLSelectElement
-			|| target.isContentEditable
-		)
+	if (!(target instanceof HTMLElement)) {
+		return false
+	}
+
+	if (target instanceof HTMLTextAreaElement
+		|| target instanceof HTMLSelectElement
+		|| target.isContentEditable) {
+		return true
+	}
+
+	return target instanceof HTMLInputElement
+		&& TEXT_INPUT_TYPES.has(target.type)
 }
 
 /**

@@ -742,8 +742,6 @@ export default defineComponent({
 		async onClipboardPaste(event: ClipboardEvent) {
 			if (!this.currentFolder
 				|| !this.currentView
-				|| this.loading
-				|| this.navigating
 				|| this.error
 				|| shouldIgnoreClipboardPaste(event)) {
 				return

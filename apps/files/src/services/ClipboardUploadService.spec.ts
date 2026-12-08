@@ -287,6 +287,25 @@ describe('uploadClipboardImages', () => {
 		expect(showError).not.toHaveBeenCalled()
 	})
 
+	it('does not ignore paste when a checkbox has focus', async () => {
+		const context = createContext()
+		batchUpload.mockResolvedValue(undefined)
+
+		const checkbox = document.createElement('input')
+		checkbox.type = 'checkbox'
+		document.body.appendChild(checkbox)
+		checkbox.focus()
+
+		const event = createImageEvent()
+
+		expect(shouldIgnoreClipboardPaste(event)).toBe(false)
+		await uploadClipboardImages(event, context)
+
+		expect(event.defaultPrevented).toBe(true)
+		expect(batchUpload).toHaveBeenCalledTimes(1)
+		expect(showError).not.toHaveBeenCalled()
+	})
+
 	it('uploads images to the correct destination and prevents native paste', async () => {
 		const context = createContext()
 
