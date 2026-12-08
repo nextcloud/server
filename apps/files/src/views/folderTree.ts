@@ -190,6 +190,9 @@ async function updateTreeChildren(path: string = '/') {
  * @param path - The path of the folder
  */
 function removeFolderViews(path: string) {
+	if (path === '') {
+		return
+	}
 	const views = Navigation.views.filter((view) => {
 		const dir = view.params?.dir
 		return view.id.startsWith(`${folderTreeId}::`)
