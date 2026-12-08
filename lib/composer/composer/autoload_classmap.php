@@ -2516,6 +2516,7 @@ return array(
     'OC\\Teams\\TeamManager' => $baseDir . '/lib/private/Teams/TeamManager.php',
     'OC\\TempManager' => $baseDir . '/lib/private/TempManager.php',
     'OC\\TemplateLayout' => $baseDir . '/lib/private/TemplateLayout.php',
+    'OC\\Template\\AssetsManifest' => $baseDir . '/lib/private/Template/AssetsManifest.php',
     'OC\\Template\\Base' => $baseDir . '/lib/private/Template/Base.php',
     'OC\\Template\\CSSResourceLocator' => $baseDir . '/lib/private/Template/CSSResourceLocator.php',
     'OC\\Template\\JSCombiner' => $baseDir . '/lib/private/Template/JSCombiner.php',

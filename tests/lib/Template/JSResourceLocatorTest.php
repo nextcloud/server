@@ -9,11 +9,13 @@ declare(strict_types=1);
 
 namespace Test\Template;
 
+use OC\Template\AssetsManifest;
 use OC\Template\JSCombiner;
 use OC\Template\JSResourceLocator;
 use OCP\App\AppPathNotFoundException;
 use OCP\App\IAppManager;
 use OCP\Files\IAppData;
+use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IURLGenerator;
@@ -48,11 +50,13 @@ class JSResourceLocatorTest extends \Test\TestCase {
 			$this->config,
 			$this->logger
 		);
+		$assetsManifest = new AssetsManifest($this->cacheFactory, $this->config);
 		return new JSResourceLocator(
 			$this->logger,
 			$this->config,
 			$jsCombiner,
 			$this->appManager,
+			$assetsManifest,
 		);
 	}
 
@@ -178,5 +182,85 @@ class JSResourceLocatorTest extends \Test\TestCase {
 		}
 
 		$this->rrmdir($new_apps_path);
+	}
+
+	private function manifestLocator(string $fixture): JSResourceLocator {
+		$this->appManager->method('getAppPath')->willThrowException(new AppPathNotFoundException());
+		$this->appManager->method('getAppWebPath')->willThrowException(new AppPathNotFoundException());
+		$this->cacheFactory->method('createLocal')->willReturn($this->createMock(ICache::class));
+
+		$jsCombiner = $this->createMock(JSCombiner::class);
+		$assetsManifest = new AssetsManifest($this->cacheFactory, $this->config);
+		$fixturePath = \OC::$SERVERROOT . '/tests/lib/Template/data/assets-manifest/' . $fixture;
+
+		return new class($this->logger, $this->config, $jsCombiner, $this->appManager, $assetsManifest, $fixturePath, ) extends JSResourceLocator {
+			public function __construct(
+				$logger,
+				$config,
+				$jsCombiner,
+				$appManager,
+				$assetsManifest,
+				private string $fixturePath,
+			) {
+				parent::__construct($logger, $config, $jsCombiner, $appManager, $assetsManifest);
+			}
+
+			#[\Override]
+			protected function getAssetsManifestPath(): string {
+				return $this->fixturePath;
+			}
+		};
+	}
+
+	public function testFindDistEntryViaManifest(): void {
+		$locator = $this->manifestLocator('manifest.json');
+		$locator->find(['app/js/main']);
+
+		$resources = $locator->getResources();
+		$this->assertCount(1, $resources);
+		$this->assertSame('dist/app-main.mjs', $resources[0][2]);
+
+		// the first-level imports of the entry, not the transitively imported base chunk
+		$this->assertSame(['dist/shared-abc.chunk.mjs', 'dist/lazy-def.chunk.mjs'], $locator->getManifestPreloads());
+	}
+
+	public function testImportedEntryIsPreloadedUnlessItIsAPageScript(): void {
+		$locator = $this->manifestLocator('hoisted.json');
+		$locator->find(['app/js/main']);
+		$this->assertSame(
+			['dist/component-abc.chunk.mjs', 'dist/library-def.chunk.mjs', 'dist/lib-entry.mjs'],
+			$locator->getManifestPreloads(),
+		);
+
+		// as a page script it is loaded by its own script tag
+		$locator = $this->manifestLocator('hoisted.json');
+		$locator->find(['app/js/main', 'lib/js/entry']);
+		$this->assertSame(
+			['dist/component-abc.chunk.mjs', 'dist/library-def.chunk.mjs'],
+			$locator->getManifestPreloads(),
+		);
+	}
+
+	public function testFindDistEntryFallsBackToProbesWithoutManifest(): void {
+		$this->appManager->method('getAppPath')->willThrowException(new AppPathNotFoundException());
+		$this->appManager->method('getAppWebPath')->willThrowException(new AppPathNotFoundException());
+
+		$jsCombiner = $this->createMock(JSCombiner::class);
+		$assetsManifest = new AssetsManifest($this->cacheFactory, $this->config);
+		$this->cacheFactory->method('createLocal')->willReturn($this->createMock(ICache::class));
+
+		$locator = new class($this->logger, $this->config, $jsCombiner, $this->appManager, $assetsManifest, ) extends JSResourceLocator {
+			#[\Override]
+			protected function getAssetsManifestPath(): string {
+				return \OC::$SERVERROOT . '/tests/lib/Template/data/assets-manifest/nope.json';
+			}
+		};
+
+		// no manifest entry: the regular dist file probes still apply as fallback
+		$locator->find(['app/js/main']);
+		$resources = $locator->getResources();
+		$this->assertCount(1, $resources);
+		$this->assertSame('dist/core-main.mjs', $resources[0][2]);
+		$this->assertSame([], $locator->getManifestPreloads());
 	}
 }
