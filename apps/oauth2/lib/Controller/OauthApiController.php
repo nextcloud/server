@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\OAuth2\Controller;
 
+use OC\Authentication\Exceptions\TokenMaxLifetimeExpiredException;
 use OC\Authentication\Token\IProvider as TokenProvider;
 use OCA\OAuth2\Db\AccessTokenMapper;
 use OCA\OAuth2\Db\ClientMapper;
@@ -198,6 +199,12 @@ final class OauthApiController extends Controller {
 		// Obtain the appToken associated
 		try {
 			$appToken = $this->tokenProvider->getTokenById($accessToken->tokenId);
+		} catch (TokenMaxLifetimeExpiredException) {
+			// The client has to authorize again, this is not an attack
+			$this->accessTokenMapper->delete($accessToken);
+			return new JSONResponse([
+				'error' => 'invalid_grant',
+			], Http::STATUS_BAD_REQUEST);
 		} catch (ExpiredTokenException $e) {
 			$appToken = $e->getToken();
 		} catch (InvalidTokenException) {
