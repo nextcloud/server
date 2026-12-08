@@ -17,7 +17,7 @@ import { mkdir, rm, uploadContent } from '../../support/utils/dav.ts'
  */
 async function hasCachedListing(page: Page, uid: string, path: string): Promise<boolean> {
 	return page.evaluate(([uid, key]) => new Promise<boolean>((resolve) => {
-		const open = indexedDB.open(`nextcloud_files_folders_${uid}`)
+		const open = indexedDB.open(`nextcloud_files_folders_${uid}_${(window as unknown as { _oc_webroot: string })._oc_webroot}`)
 		open.onerror = () => resolve(false)
 		open.onsuccess = () => {
 			const db = open.result
@@ -66,6 +66,43 @@ test.describe('Files: cached folder listings', () => {
 
 		release()
 		await expect(filesListPage.getRowForFile('b.txt')).toBeVisible()
+		await page.unroute(/remote\.php\/dav\/files\//)
+	})
+
+	test('keeps uploads disabled while the cached listing is shown', async ({ page, filesListPage }) => {
+		let release!: () => void
+		const held = new Promise<void>((resolve) => {
+			release = resolve
+		})
+		await page.route(/remote\.php\/dav\/files\//, async (route) => {
+			if (route.request().method() === 'PROPFIND') {
+				await held
+			}
+			await route.continue()
+		})
+
+		await page.reload()
+		await expect(filesListPage.getRowForFile('a.txt')).toBeVisible()
+		const newButton = page.locator('[data-cy-upload-picker]').getByRole('button', { name: 'New' }).first()
+		await expect(newButton).toBeDisabled()
+
+		release()
+		await expect(page.getByRole('img', { name: 'File list is reloading' })).toHaveCount(0)
+		await expect(newButton).toBeEnabled()
+		await page.unroute(/remote\.php\/dav\/files\//)
+	})
+
+	test('does not show the cached listing over a server error', async ({ page, filesListPage }) => {
+		await page.route(/remote\.php\/dav\/files\//, async (route) => {
+			if (route.request().method() === 'PROPFIND') {
+				return route.fulfill({ status: 500 })
+			}
+			await route.continue()
+		})
+
+		await page.reload()
+		await expect(page.locator('[data-cy-files-content-error]')).toBeVisible()
+		await expect(filesListPage.getRowForFile('a.txt')).toHaveCount(0)
 		await page.unroute(/remote\.php\/dav\/files\//)
 	})
 

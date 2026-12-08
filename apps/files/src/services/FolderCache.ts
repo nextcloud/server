@@ -6,7 +6,11 @@
 import type { IFolder, INode } from '@nextcloud/files'
 
 import { getCurrentUser } from '@nextcloud/auth'
-import { File, Folder } from '@nextcloud/files'
+import { subscribe } from '@nextcloud/event-bus'
+import { File, FileType, Folder } from '@nextcloud/files'
+import { getRootUrl } from '@nextcloud/router'
+import { pinia } from '../store/index.ts'
+import { useSearchStore } from '../store/search.ts'
 import { logger } from '../utils/logger.ts'
 
 const DB_VERSION = 1
@@ -16,8 +20,8 @@ const INDEX_CACHED_AT = 'cachedAt'
 export const MAX_CACHED_LISTINGS = 200
 export const MAX_CACHED_NODES = 2000
 
-// Views whose contents only depend on the folder path. Search, recent,
-// favorites and the sharing views list nodes another way.
+// Views that list the contents of a folder. Recent, favorites and the
+// sharing views list nodes another way.
 const CACHED_VIEWS = new Set(['files', 'personal'])
 
 interface CachedListing {
@@ -35,8 +39,9 @@ let dbPromise: Promise<IDBDatabase> | undefined
 
 /**
  * Open the cache database of the current user on first use.
- * One database per user, so a session expiring without a logout
- * never exposes a listing to the next user of the browser.
+ * One database per user and instance, so a session expiring without a logout
+ * never exposes a listing to the next user of the browser, and two instances
+ * on the same origin (e.g. `/nc1` and `/nc2`) stay apart.
  */
 function openDb(): Promise<IDBDatabase> {
 	dbPromise ??= new Promise((resolve, reject) => {
@@ -46,7 +51,7 @@ function openDb(): Promise<IDBDatabase> {
 			return
 		}
 
-		const request = indexedDB.open(`nextcloud_files_folders_${uid}`, DB_VERSION)
+		const request = indexedDB.open(`nextcloud_files_folders_${uid}_${getRootUrl()}`, DB_VERSION)
 		request.onupgradeneeded = () => {
 			const store = request.result.createObjectStore(STORE_LISTINGS)
 			store.createIndex(INDEX_CACHED_AT, 'cachedAt')
@@ -76,6 +81,17 @@ function listingKey(service: string, path: string): string {
 }
 
 /**
+ * Whether listings of this view can be read from or written to the cache.
+ * With a search query of 3+ characters, the files views return the search
+ * results of the folder instead of its contents.
+ *
+ * @param service - The files view id
+ */
+function isCacheable(service: string): boolean {
+	return CACHED_VIEWS.has(service) && useSearchStore(pinia).query.length < 3
+}
+
+/**
  * @param json - A node serialized with `toJSON()`
  */
 function deserializeNode(json: string): INode {
@@ -93,7 +109,7 @@ function deserializeNode(json: string): INode {
  * @return The cached listing, or undefined if none or unreadable
  */
 export async function getCachedListing(service: string, path: string): Promise<FolderListing | undefined> {
-	if (!CACHED_VIEWS.has(service)) {
+	if (!isCacheable(service)) {
 		return undefined
 	}
 
@@ -124,7 +140,7 @@ export async function getCachedListing(service: string, path: string): Promise<F
  * @param contents - The folder contents
  */
 export async function setCachedListing(service: string, path: string, folder: IFolder, contents: INode[]): Promise<void> {
-	if (!CACHED_VIEWS.has(service)) {
+	if (!isCacheable(service)) {
 		return
 	}
 	if (contents.length > MAX_CACHED_NODES) {
@@ -169,7 +185,7 @@ export async function setCachedListing(service: string, path: string, folder: IF
 }
 
 /**
- * Forget the listing of a folder.
+ * Forget the listing of a folder and of all the folders below it.
  *
  * @param service - The files view id
  * @param path - The folder path within the view
@@ -178,8 +194,61 @@ export async function deleteCachedListing(service: string, path: string): Promis
 	try {
 		const db = await openDb()
 		const store = db.transaction(STORE_LISTINGS, 'readwrite').objectStore(STORE_LISTINGS)
-		await promisify(store.delete(listingKey(service, path)))
+		const below = listingKey(service, path === '/' ? '/' : `${path}/`)
+		await Promise.all([
+			promisify(store.delete(listingKey(service, path))),
+			promisify(store.delete(IDBKeyRange.bound(below, `${below}\uffff`))),
+		])
 	} catch (error) {
 		logger.debug('Could not delete folder listing from cache', { error, service, path })
 	}
 }
+
+/**
+ * Whether a cached listing can be shown while the server answers.
+ * With a `fileid` in the route (e.g. a link to a new upload with `openfile`),
+ * the open and scroll queries only run once, so they need the file in the listing.
+ *
+ * @param listing - The cached listing
+ * @param fileId - The file id of the route
+ */
+export function canShowCachedListing(listing: FolderListing, fileId: number | null): boolean {
+	return fileId === null
+		|| listing.folder.fileid === fileId
+		|| listing.contents.some((node) => node.fileid === fileId)
+}
+
+/**
+ * The nodes of a cached listing that are not in the fresh one anymore
+ *
+ * @param cachedSources - The sources of the cached listing
+ * @param contents - The fresh contents of the folder
+ */
+export function getCachedOnlySources(cachedSources: string[], contents: INode[]): string[] {
+	const fresh = new Set(contents.map((node) => node.source))
+	return cachedSources.filter((source) => !fresh.has(source))
+}
+
+/**
+ * Forget the cached listings of a folder that was deleted or moved away
+ *
+ * @param path - The path of the folder
+ */
+function forgetFolder(path: string): void {
+	for (const service of CACHED_VIEWS) {
+		deleteCachedListing(service, path)
+	}
+}
+
+subscribe('files:node:deleted', (node) => {
+	if (node.type === FileType.Folder) {
+		forgetFolder(node.path)
+	}
+})
+
+subscribe('files:node:moved', ({ node, oldSource }) => {
+	if (node.type === FileType.Folder) {
+		// Same root as the node, so the path is relative to the same folder
+		forgetFolder(new Folder({ source: oldSource, root: node.root, owner: node.owner }).path)
+	}
+})

@@ -16,6 +16,7 @@
 					:class="{ 'files-list__header-upload-button--narrow': isNarrow }"
 					:content="getContent"
 					:destination="currentFolder"
+					:disabled="showingCachedContents"
 					multiple
 					variant="primary"
 					data-cy-upload-picker
@@ -163,7 +164,7 @@ import type { UserConfig } from '../types.ts'
 
 import { showError, showSuccess, showWarning } from '@nextcloud/dialogs'
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
-import { Permission, sortNodes } from '@nextcloud/files'
+import { FileType, Permission, sortNodes } from '@nextcloud/files'
 import { UploadStatus } from '@nextcloud/files/upload'
 import { loadState } from '@nextcloud/initial-state'
 import { translate as t } from '@nextcloud/l10n'
@@ -194,7 +195,7 @@ import { useFileListWidth } from '../composables/useFileListWidth.ts'
 import { useNewFileMenuActions } from '../composables/useNewFileMenuActions.ts'
 import { useRouteParameters } from '../composables/useRouteParameters.ts'
 import { getClipboardImages, shouldIgnoreClipboardPaste, uploadClipboardImages } from '../services/ClipboardUploadService.ts'
-import { deleteCachedListing, getCachedListing, setCachedListing } from '../services/FolderCache.ts'
+import { canShowCachedListing, deleteCachedListing, getCachedListing, getCachedOnlySources, setCachedListing } from '../services/FolderCache.ts'
 import { fetchNode } from '../services/WebdavClient.ts'
 import { useActiveStore } from '../store/active.ts'
 import { useFilesStore } from '../store/files.ts'
@@ -316,6 +317,9 @@ export default defineComponent({
 			loadingAction: null as string | null,
 			navigating: false,
 			error: null as string | null,
+			// The listing on screen comes from the folder cache, the server did not answer yet.
+			// Uploads and new files check for conflicts against it, so they wait for the fresh one.
+			showingCachedContents: false,
 			controller: new AbortController(),
 			promise: null as Promise<ContentsWithRoot> | null,
 
@@ -559,6 +563,7 @@ export default defineComponent({
 		async fetchContent() {
 			this.loading = true
 			this.error = null
+			this.showingCachedContents = false
 			const dir = this.directory
 			const currentView = this.currentView
 
@@ -589,21 +594,28 @@ export default defineComponent({
 			const promise = currentView.getContents(dir, { signal: this.controller.signal })
 			this.promise = promise
 
-			// Show the last known listing until the server answers
+			// Show the last known listing until the server answers,
+			// only when opening a folder that is not loaded yet
 			let settled = false
-			let cachedFolder: IFolder | undefined
-			getCachedListing(currentView.id, dir).then((listing) => {
-				if (listing && !settled && this.promise === promise) {
-					logger.debug('Showing cached contents', { dir, listing })
-					this.setContents(currentView, dir, listing.folder, listing.contents)
-					cachedFolder = listing.folder
-				}
-			})
+			let cachedSources: string[] = []
+			if (this.filesStore.getDirectoryByPath(currentView.id, dir)?._children === undefined) {
+				getCachedListing(currentView.id, dir).then((listing) => {
+					if (listing && !settled && this.promise === promise && canShowCachedListing(listing, this.fileId)) {
+						logger.debug('Showing cached contents', { dir, listing })
+						this.setContents(currentView, dir, listing.folder, listing.contents)
+						cachedSources = listing.contents.map((node) => node.source)
+						this.showingCachedContents = true
+						// The cached rows replace the loading skeleton
+						this.navigating = false
+					}
+				})
+			}
 
 			try {
 				const { folder, contents } = await promise
 				settled = true
 				logger.debug('Fetched contents', { dir, folder, contents })
+				this.dropCachedOnlyNodes(currentView.id, cachedSources, contents)
 				this.setContents(currentView, dir, folder, contents)
 				setCachedListing(currentView.id, dir, folder, contents)
 			} catch (error) {
@@ -612,15 +624,36 @@ export default defineComponent({
 				this.error = humanizeWebDAVError(error)
 				if ((error as { status?: number }).status === 404) {
 					deleteCachedListing(currentView.id, dir)
-					// The folder is gone, do not keep showing its cached contents over the error
-					if (cachedFolder && this.activeStore.activeFolder?.source === cachedFolder.source) {
-						this.activeStore.activeFolder._children = []
-					}
+				}
+				// Do not keep showing cached contents as if they were current
+				if (this.showingCachedContents && this.activeStore.activeFolder) {
+					this.dropCachedOnlyNodes(currentView.id, cachedSources, [])
+					this.activeStore.activeFolder._children = []
 				}
 			} finally {
+				if (this.promise === promise) {
+					this.showingCachedContents = false
+				}
 				this.loading = false
 				this.navigating = false
 			}
+		},
+
+		/**
+		 * Remove the nodes that were only in the cached listing from the stores
+		 *
+		 * @param service - The files view id
+		 * @param cachedSources - The sources of the cached listing
+		 * @param contents - The fresh contents of the folder
+		 */
+		dropCachedOnlyNodes(service: string, cachedSources: string[], contents: INode[]) {
+			const gone = this.filesStore.getNodes(getCachedOnlySources(cachedSources, contents))
+			for (const node of gone) {
+				if (node.type === FileType.Folder) {
+					this.pathsStore.deletePath(service, node.path)
+				}
+			}
+			this.filesStore.deleteNodes(gone)
 		},
 
 		/**

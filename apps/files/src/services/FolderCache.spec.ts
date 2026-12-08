@@ -3,13 +3,25 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import { emit } from '@nextcloud/event-bus'
 import { File, FileType, Folder } from '@nextcloud/files'
-import { IDBFactory } from 'fake-indexeddb'
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const auth = vi.hoisted(() => ({ uid: 'test' as string | null }))
 vi.mock('@nextcloud/auth', () => ({
 	getCurrentUser: () => (auth.uid ? { uid: auth.uid, displayName: auth.uid, isAdmin: false } : null),
+}))
+
+const router = vi.hoisted(() => ({ root: '' }))
+vi.mock('@nextcloud/router', async (original) => ({
+	...(await original()),
+	getRootUrl: () => router.root,
+}))
+
+const search = vi.hoisted(() => ({ query: '' }))
+vi.mock('../store/search.ts', () => ({
+	useSearchStore: () => search,
 }))
 
 const source = 'http://example.com/remote.php/dav/files/test'
@@ -28,7 +40,10 @@ async function loadCache() {
 describe('Folder cache', () => {
 	beforeEach(() => {
 		auth.uid = 'test'
+		router.root = ''
+		search.query = ''
 		vi.stubGlobal('indexedDB', new IDBFactory())
+		vi.stubGlobal('IDBKeyRange', IDBKeyRange)
 	})
 
 	test('returns nothing for an unknown folder', async () => {
@@ -128,5 +143,79 @@ describe('Folder cache', () => {
 		await cache.setCachedListing('files', '/folder', folder, [file])
 
 		expect(await cache.getCachedListing('files', '/folder')).toBeUndefined()
+	})
+
+	test('does not share listings between instances on the same origin', async () => {
+		router.root = '/nc1'
+		const cacheOfNc1 = await loadCache()
+		await cacheOfNc1.setCachedListing('files', '/folder', folder, [file])
+
+		router.root = '/nc2'
+		const cacheOfNc2 = await loadCache()
+		expect(await cacheOfNc2.getCachedListing('files', '/folder')).toBeUndefined()
+	})
+
+	test('does not read or write listings while a search query is active', async () => {
+		const cache = await loadCache()
+		await cache.setCachedListing('files', '/folder', folder, [file])
+
+		search.query = 'abc'
+		expect(await cache.getCachedListing('files', '/folder')).toBeUndefined()
+		await cache.setCachedListing('files', '/folder', folder, [subfolder])
+
+		search.query = ''
+		const listing = await cache.getCachedListing('files', '/folder')
+		expect(listing!.contents.map((node) => node.source)).toEqual([file.source])
+	})
+
+	test('forgets the listings below a deleted listing, not its siblings', async () => {
+		const cache = await loadCache()
+		await cache.setCachedListing('files', '/folder', folder, [subfolder])
+		await cache.setCachedListing('files', '/folder/sub', subfolder, [])
+		await cache.setCachedListing('files', '/folder-2', folder, [])
+		await cache.deleteCachedListing('files', '/folder')
+
+		expect(await cache.getCachedListing('files', '/folder')).toBeUndefined()
+		expect(await cache.getCachedListing('files', '/folder/sub')).toBeUndefined()
+		expect(await cache.getCachedListing('files', '/folder-2')).toBeDefined()
+	})
+
+	test.each([
+		['deleted', () => emit('files:node:deleted', folder)],
+		['moved', () => emit('files:node:moved', {
+			node: new Folder({ owner: 'test', source: `${source}/renamed`, id: 1, root: '/files/test' }),
+			oldSource: folder.source,
+		})],
+	])('forgets the listings of a %s folder', async (_, event) => {
+		const cache = await loadCache()
+		await cache.setCachedListing('files', '/folder', folder, [subfolder])
+		await cache.setCachedListing('files', '/folder/sub', subfolder, [])
+		await cache.setCachedListing('personal', '/folder', folder, [])
+
+		event()
+
+		await expect.poll(() => cache.getCachedListing('files', '/folder')).toBeUndefined()
+		await expect.poll(() => cache.getCachedListing('files', '/folder/sub')).toBeUndefined()
+		await expect.poll(() => cache.getCachedListing('personal', '/folder')).toBeUndefined()
+	})
+})
+
+describe('Folder cache helpers', () => {
+	test('a cached listing can be shown without a file id, or with one it contains', async () => {
+		const { canShowCachedListing } = await loadCache()
+		const listing = { folder, contents: [subfolder, file] }
+
+		expect(canShowCachedListing(listing, null)).toBe(true)
+		expect(canShowCachedListing(listing, 1)).toBe(true)
+		expect(canShowCachedListing(listing, 3)).toBe(true)
+		expect(canShowCachedListing(listing, 42)).toBe(false)
+	})
+
+	test('finds the nodes that are only in the cached listing', async () => {
+		const { getCachedOnlySources } = await loadCache()
+		const renamed = new File({ owner: 'test', source: `${source}/folder/b.txt`, id: 3, mime: 'text/plain', root: '/files/test' })
+
+		expect(getCachedOnlySources([subfolder.source, file.source], [subfolder, renamed])).toEqual([file.source])
+		expect(getCachedOnlySources([file.source], [])).toEqual([file.source])
 	})
 })
