@@ -10,12 +10,15 @@ namespace Test\Authentication\Token;
 
 use OC\Authentication\Token\PublicKeyToken;
 use OC\Authentication\Token\PublicKeyTokenMapper;
+use OC\DB\QueryBuilder\QueryBuilder;
+use OC\SystemConfig;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Authentication\Token\IToken;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\Server;
+use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
 #[\PHPUnit\Framework\Attributes\Group('DB')]
@@ -341,5 +344,103 @@ class PublicKeyTokenMapperTest extends TestCase {
 	public function testHasExpiredTokens(): void {
 		$this->assertFalse($this->mapper->hasExpiredTokens('user1'));
 		$this->assertTrue($this->mapper->hasExpiredTokens('user3'));
+	}
+
+	public function testGetTokensOfLogin(): void {
+		$first = $this->insertToken('user1', IToken::TEMPORARY_TOKEN, null);
+		$renewed = $this->insertToken('user1', IToken::TEMPORARY_TOKEN, $first);
+		$sibling = $this->insertToken('user1', IToken::TEMPORARY_TOKEN, $first);
+		$this->insertToken('user1', IToken::TEMPORARY_TOKEN, null);
+		$this->insertToken('user1', IToken::PERMANENT_TOKEN, null);
+		// Only the tokens of the user count, whatever they name as their login
+		$this->insertToken('user2', IToken::TEMPORARY_TOKEN, $first);
+		$otherVersion = $this->mapper->getTokenById($this->insertToken('user1', IToken::TEMPORARY_TOKEN, $first));
+		$otherVersion->setVersion(PublicKeyToken::VERSION - 1);
+		$this->mapper->update($otherVersion);
+
+		$this->assertSame([$first, $renewed, $sibling], $this->getIds($this->mapper->getTokensOfLogin('user1', $first)));
+		$this->assertSame([], $this->mapper->getTokensOfLogin('user2', $renewed));
+
+		$this->mapper->deleteSessionToken($first);
+		$this->assertSame([$renewed, $sibling], $this->getIds($this->mapper->getTokensOfLogin('user1', $first)));
+	}
+
+	public function testDeleteSuperseded(): void {
+		$first = $this->insertToken('user1', IToken::TEMPORARY_TOKEN, null, 100);
+		$renewed = $this->insertToken('user1', IToken::TEMPORARY_TOKEN, $first, 200);
+		$current = $this->insertToken('user1', IToken::TEMPORARY_TOKEN, $first);
+		$wiped = $this->insertToken('user1', IToken::WIPE_TOKEN, $first, 100);
+		$otherUser = $this->insertToken('user2', IToken::TEMPORARY_TOKEN, null, 100);
+
+		$this->mapper->deleteSuperseded(200);
+
+		$this->assertSame([$renewed, $current, $wiped], $this->getIds($this->mapper->getTokensOfLogin('user1', $first)));
+		$this->assertSame([], $this->getIds($this->mapper->getTokensOfLogin('user2', $otherUser)));
+	}
+
+	public static function lockData(): array {
+		return [
+			'locked' => ['provider' => IDBConnection::PLATFORM_MYSQL, 'forUpdate' => true, 'locks' => 1],
+			'not locked' => ['provider' => IDBConnection::PLATFORM_MYSQL, 'forUpdate' => false, 'locks' => 0],
+			'no row locks' => ['provider' => IDBConnection::PLATFORM_SQLITE, 'forUpdate' => true, 'locks' => 0],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'lockData')]
+	public function testGetTokenByIdForUpdate(string $provider, bool $forUpdate, int $locks): void {
+		$token = $this->insertToken('user1', IToken::TEMPORARY_TOKEN, null);
+		$qb = $this->getMockBuilder(QueryBuilder::class)
+			->setConstructorArgs([$this->dbConnection, Server::get(SystemConfig::class), Server::get(LoggerInterface::class)])
+			->onlyMethods(['forUpdate'])
+			->getMock();
+		$qb->expects($this->exactly($locks))
+			->method('forUpdate');
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('getQueryBuilder')->willReturn($qb);
+		$connection->method('getDatabaseProvider')->willReturn($provider);
+
+		$this->assertSame($token, (new PublicKeyTokenMapper($connection))->getTokenById($token, $forUpdate)->getId());
+	}
+
+	public function testDeleteSessionToken(): void {
+		$sessionToken = $this->insertToken('user1', IToken::TEMPORARY_TOKEN, null);
+		$appPassword = $this->insertToken('user1', IToken::PERMANENT_TOKEN, null);
+
+		$this->assertTrue($this->mapper->deleteSessionToken($sessionToken));
+		// A concurrent request deleted it first
+		$this->assertFalse($this->mapper->deleteSessionToken($sessionToken));
+		$this->assertFalse($this->mapper->deleteSessionToken($appPassword));
+		$this->assertSame($appPassword, $this->mapper->getTokenById($appPassword)->getId());
+	}
+
+	/**
+	 * Store a token of $uid that belongs to the login $loginId, or starts its own login if null
+	 *
+	 * @return int The id of the token
+	 */
+	private function insertToken(string $uid, int $type, ?int $loginId, ?int $supersededAt = null): int {
+		$token = new PublicKeyToken();
+		$token->setUid($uid);
+		$token->setLoginName($uid);
+		$token->setName('Firefox on Linux');
+		$token->setToken(bin2hex(random_bytes(32)));
+		$token->setType($type);
+		$token->setRemember($type === IToken::TEMPORARY_TOKEN ? IToken::REMEMBER : IToken::DO_NOT_REMEMBER);
+		$token->setLastActivity($this->time);
+		$token->setLastCheck($this->time);
+		$token->setPublicKey('public key');
+		$token->setPrivateKey('private key');
+		$token->setVersion(PublicKeyToken::VERSION);
+		$token->setLoginId($loginId);
+		$token->setSupersededAt($supersededAt);
+		return $this->mapper->insert($token)->getId();
+	}
+
+	/**
+	 * @param list<PublicKeyToken> $tokens
+	 * @return list<int>
+	 */
+	private function getIds(array $tokens): array {
+		return array_map(fn (PublicKeyToken $token): int => $token->getId(), $tokens);
 	}
 }
