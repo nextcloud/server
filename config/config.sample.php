@@ -2661,13 +2661,20 @@ $CONFIG = [
 	 * SQLite3 journal mode can be specified using this configuration parameter -
 	 * can be ``'WAL'`` or ``'DELETE'``. See https://www.sqlite.org/wal.html for more details.
 	 */
-	'sqlite.journal_mode' => 'DELETE',
+	'sqlite.journal_mode' => 'WAL',
 
 	/**
 	 * Number of milliseconds a SQLite3 connection will wait for a lock held by
 	 * another connection to clear before giving up with a "database is locked"
 	 * error. See https://www.sqlite.org/pragma.html#pragma_busy_timeout for
 	 * more details.
+	 *
+	 * With the journal mode ``'WAL'``, starting a transaction also waits for the write
+	 * lock for up to this time and then starts without it.
+	 *
+	 * A transaction without the write lock doesn't wait again if it has read something
+	 * before. Its first write fails right away if another connection is writing, or has
+	 * written since in the journal mode ``'WAL'``.
 	 */
 	'sqlite.busy_timeout' => 30000,
 
@@ -3538,36 +3545,40 @@ $CONFIG = [
 	'background_jobs_expiration_days' => 60,
 
 	/**
-	 * Set server-wide default values for user config keys managed by the Config
-	 * Lexicon. These defaults are used when the user has not explicitly set a value.
-	 * The structure mirrors the app config lexicon: ``appId => [ configKey => value ]``.
+	 * Set default values for user config keys that an app declares in its
+	 * config lexicon. Only keys declared in the app's lexicon are affected.
+	 * The default is used when reading a single key and the user has not
+	 * stored a value for it.
 	 *
-	 * Example::
+	 * Use native PHP types matching the lexicon entry (``true``, ``10``),
+	 * not quoted strings. Values are cast without validation, so ``'false'``
+	 * for a boolean entry is read as ``true``.
 	 *
-	 *   'lexicon.default.userconfig' => [
-	 *       'files' => [
-	 *           'show_hidden' => 'false',
-	 *       ],
-	 *   ],
+	 * Format: ``'<appId>' => ['<configKey>' => <value>]``
 	 *
 	 * Defaults to ``[]``
 	 */
-	'lexicon.default.userconfig' => [],
+	'lexicon.default.userconfig' => [
+		'viewer' => [
+			'slideshow_delay' => 10,
+		],
+	],
 
 	/**
-	 * Enforce server-wide values for user config keys managed by the Config
-	 * Lexicon. Users cannot override enforced values. The structure is the same
-	 * as ``lexicon.default.userconfig``.
+	 * Enforce the defaults of user config keys that an app declares in its
+	 * config lexicon. Only keys declared in the app's lexicon are affected.
+	 * When reading a single key, the value from ``lexicon.default.userconfig``
+	 * (or the lexicon's own default) is returned and any value stored for the
+	 * user is ignored, but not deleted. Attempts to change the value through
+	 * the user config API are ignored.
 	 *
-	 * Example::
-	 *
-	 *   'lexicon.default.userconfig.enforced' => [
-	 *       'files' => [
-	 *           'show_hidden' => 'false',
-	 *       ],
-	 *   ],
+	 * Format: ``'<appId>' => ['<configKey>' => true]``
 	 *
 	 * Defaults to ``[]``
 	 */
-	'lexicon.default.userconfig.enforced' => [],
+	'lexicon.default.userconfig.enforced' => [
+		'viewer' => [
+			'slideshow_delay' => true,
+		],
+	],
 ];

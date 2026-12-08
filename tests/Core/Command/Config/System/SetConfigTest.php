@@ -60,7 +60,8 @@ class SetConfigTest extends TestCase {
 	public function testSet($configNames, $newValue, $existingData, $expectedValue): void {
 		$this->systemConfig->expects($this->once())
 			->method('setValue')
-			->with($configNames[0], $expectedValue);
+			->with($configNames[0], $expectedValue)
+			->willReturn(true);
 		$this->systemConfig->method('getValue')
 			->with($configNames[0])
 			->willReturn($existingData);
@@ -74,6 +75,13 @@ class SetConfigTest extends TestCase {
 				['value', $newValue],
 				['type', 'string'],
 			]);
+
+		$this->consoleOutput->expects($this->once())
+			->method('writeln')
+			->with($this->logicalAnd(
+				$this->stringContains(' set to '),
+				$this->logicalNot($this->stringContains('already set to')),
+			));
 
 		$this->invokePrivate($this->command, 'execute', [$this->consoleInput, $this->consoleOutput]);
 	}
@@ -111,5 +119,47 @@ class SetConfigTest extends TestCase {
 			]);
 
 		$this->invokePrivate($this->command, 'execute', [$this->consoleInput, $this->consoleOutput]);
+	}
+
+	public static function dataAlreadySet(): array {
+		return [
+			[['name'], 'same', 'string', null, 'same'],
+			[['a', 'b', 'c'], 'foobar', 'string', ['b' => ['c' => 'foobar']], ['b' => ['c' => 'foobar']]],
+			[['name'], 'true', 'boolean', null, true],
+			[['name'], '42', 'integer', null, 42],
+		];
+	}
+
+	/**
+	 * @param string[] $configNames
+	 * @param mixed $existingData Existing value of the first config name, only read for nested names
+	 * @param mixed $expectedValue Value passed to the system config
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataAlreadySet')]
+	public function testAlreadySet(array $configNames, string $inputValue, string $type, mixed $existingData, mixed $expectedValue): void {
+		$this->systemConfig->expects($this->once())
+			->method('setValue')
+			->with($configNames[0], $expectedValue)
+			->willReturn(false);
+		$this->systemConfig->method('getValue')
+			->with($configNames[0])
+			->willReturn($existingData);
+
+		$this->consoleInput->expects($this->once())
+			->method('getArgument')
+			->with('name')
+			->willReturn($configNames);
+		$this->consoleInput->method('getOption')
+			->willReturnMap([
+				['value', $inputValue],
+				['type', $type],
+				['update-only', false],
+			]);
+
+		$this->consoleOutput->expects($this->once())
+			->method('writeln')
+			->with($this->stringContains('already set to'));
+
+		$this->assertSame(0, $this->invokePrivate($this->command, 'execute', [$this->consoleInput, $this->consoleOutput]));
 	}
 }
