@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OC\Group;
 
+use Closure;
 use OCP\Cache\CappedMemoryCache;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
@@ -15,7 +16,6 @@ use OCP\Group\Events\GroupChangedEvent;
 use OCP\Group\Events\GroupDeletedEvent;
 use OCP\ICache;
 use OCP\ICacheFactory;
-use OCP\IGroupManager;
 
 /**
  * Class that cache the relation Group ID -> Display name
@@ -27,9 +27,10 @@ class DisplayNameCache implements IEventListener {
 	private CappedMemoryCache $cache;
 	private ICache $memCache;
 
+	/** @param Closure(): Manager $getGroupManager */
 	public function __construct(
 		ICacheFactory $cacheFactory,
-		private IGroupManager $groupManager,
+		private Closure $getGroupManager,
 	) {
 		$this->cache = new CappedMemoryCache();
 		$this->memCache = $cacheFactory->createDistributed('groupDisplayNameMappingCache');
@@ -45,7 +46,7 @@ class DisplayNameCache implements IEventListener {
 			return $displayName;
 		}
 
-		$group = $this->groupManager->get($groupId);
+		$group = ($this->getGroupManager)()->get($groupId);
 		if ($group) {
 			$displayName = $group->getDisplayName();
 		} else {
@@ -78,9 +79,7 @@ class DisplayNameCache implements IEventListener {
 			}
 		}
 
-		/** @var Manager $groupManager */
-		$groupManager = $this->groupManager;
-		$groups = $groupManager->getGroupsObjects($missing);
+		$groups = ($this->getGroupManager)()->getGroupsObjects($missing);
 		$stillMissingGroups = array_diff($missing, array_keys($groups));
 		foreach ($groups as $groupId => $group) {
 			$displayName = $group->getDisplayName();

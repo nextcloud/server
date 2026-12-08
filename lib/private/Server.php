@@ -78,6 +78,7 @@ use OC\Files\Type\Loader;
 use OC\Files\View;
 use OC\FilesMetadata\FilesMetadataManager;
 use OC\FullTextSearch\FullTextSearchManager;
+use OC\Group\DisplayNameCache as GroupDisplayNameCache;
 use OC\Http\Client\ClientService;
 use OC\IntegrityCheck\Checker;
 use OC\IntegrityCheck\Helpers\EnvironmentHelper;
@@ -215,6 +216,7 @@ use OCP\Files\Template\ITemplateManager;
 use OCP\FilesMetadata\IFilesMetadataManager;
 use OCP\FullTextSearch\IFullTextSearchManager;
 use OCP\GlobalScale\IGlobalScaleService;
+use OCP\Group\Events\GroupChangedEvent;
 use OCP\Group\Events\GroupDeletedEvent;
 use OCP\Group\ISubAdmin;
 use OCP\Http\Client\IClientService;
@@ -440,6 +442,13 @@ class Server extends ServerContainer {
 		});
 
 		$this->registerAlias(IGroupManager::class, \OC\Group\Manager::class);
+		$this->registerService(GroupDisplayNameCache::class, static function (ContainerInterface $c): GroupDisplayNameCache {
+			return new GroupDisplayNameCache(
+				$c->get(ICacheFactory::class),
+				// The group manager itself depends on this cache.
+				static fn (): \OC\Group\Manager => $c->get(\OC\Group\Manager::class),
+			);
+		});
 
 		$this->registerService(Store::class, static function (ContainerInterface $c) {
 			$session = $c->get(ISession::class);
@@ -1151,6 +1160,8 @@ class Server extends ServerContainer {
 		$eventDispatcher->addServiceListener(UserLoggedInWithCookieEvent::class, Store::class);
 		$eventDispatcher->addServiceListener(UserChangedEvent::class, UserChangedListener::class);
 		$eventDispatcher->addServiceListener(UserDeletedEvent::class, SubAdmin::class);
+		$eventDispatcher->addServiceListener(GroupChangedEvent::class, GroupDisplayNameCache::class);
+		$eventDispatcher->addServiceListener(GroupDeletedEvent::class, GroupDisplayNameCache::class);
 		$eventDispatcher->addServiceListener(GroupDeletedEvent::class, SubAdmin::class);
 		$eventDispatcher->addServiceListener(BeforeTemplateRenderedEvent::class, LoadViewerListener::class);
 		$eventDispatcher->addServiceListener(UserLoggedInWithCookieEvent::class, UserLoggedInWithCookieListener::class);

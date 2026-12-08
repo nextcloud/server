@@ -9,6 +9,7 @@
 namespace Test\Group;
 
 use OC\Group\Database;
+use OC\Group\DisplayNameCache;
 use OC\User\Manager;
 use OC\User\User;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -873,5 +874,17 @@ class ManagerTest extends TestCase {
 		$this->assertNotNull($group);
 		$this->assertEquals('group2', $group->getGID());
 		$this->assertEquals('group2', $group->getDisplayName());
+	}
+
+	public function testGetDisplayNameUsesInjectedCache(): void {
+		$this->getAutoMock(DisplayNameCache::class)
+			->expects($this->once())
+			->method('getDisplayName')
+			->with('joker')
+			->willReturn('Jokery');
+
+		$manager = $this->createInstanceWithMocks(\OC\Group\Manager::class);
+
+		$this->assertSame('Jokery', $manager->getDisplayName('joker'));
 	}
 }

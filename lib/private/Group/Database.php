@@ -592,6 +592,11 @@ class Database extends ABackend implements
 			->where($query->expr()->eq('gid', $query->createNamedParameter($gid)));
 		$query->executeStatement();
 
+		$this->groupCache[$gid] = [
+			'gid' => $gid,
+			'displayname' => $displayName,
+		];
+
 		return true;
 	}
 
