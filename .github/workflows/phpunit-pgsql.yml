@@ -25,7 +25,8 @@ jobs:
         # today: as on master, ram: the data directory itself on a tmpfs.
         # Up to PostgreSQL 17 the image declares a volume for /var/lib/postgresql/data, which Docker puts on the disk inside the tmpfs.
         # For PostgreSQL 18 and newer both variants are the same, which shows how much two identical jobs differ.
-        variant: ['today', 'ram']
+        # noautovacuum: as today, without autovacuum
+        variant: ['today', 'ram', 'noautovacuum']
         # Each variant runs 3 times, so that the differences between runners even out
         rep: [1, 2, 3]
         include:
@@ -77,6 +78,13 @@ jobs:
       - name: Set up dependencies
         run: composer i
 
+      - name: Remember the database container
+        run: echo "DB_CONTAINER=${{ job.services.postgres.id }}" >> "$GITHUB_ENV"
+
+      - name: Turn off autovacuum
+        if: ${{ matrix.variant == 'noautovacuum' }}
+        run: docker exec "$DB_CONTAINER" psql -U root -d nextcloud -c 'ALTER SYSTEM SET autovacuum = off' -c 'SELECT pg_reload_conf()'
+
       - name: Measure how long a write to the data directory waits for the disk
         run: docker exec ${{ job.services.postgres.id }} sh -c 'dd if=/dev/zero of="$PGDATA/disk-wait-probe" bs=8k count=200 oflag=dsync && rm "$PGDATA/disk-wait-probe"'
 
@@ -91,8 +99,25 @@ jobs:
           NC_debug=true ./occ testing:prepare-ci
           php -f tests/enable_all.php
 
+      - name: CPU and database statistics before the tests
+        run: bash .github/measure-database.sh before pgsql
+
       - name: PHPUnit database tests
         run: composer run test:db -- --log-junit junit.xml
+
+      - name: CPU and database statistics of the tests
+        if: always()
+        run: bash .github/measure-database.sh after pgsql
+
+      - name: Slowest tests
+        if: always()
+        continue-on-error: true
+        run: |
+          {
+            echo '```'
+            php tests/junit-analyzer.php junit.xml 30
+            echo '```'
+          } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 
       - name: Print logs
         if: always()

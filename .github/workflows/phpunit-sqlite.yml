@@ -114,8 +114,15 @@ jobs:
       - name: Nextcloud debug information
         run: ./occ app:list && echo "======= System config =======" && ./occ config:list system
 
+      - name: CPU and database statistics before the tests
+        run: bash .github/measure-database.sh before sqlite
+
       - name: PHPUnit database tests
         run: composer run test:db -- --log-junit junit.xml
+
+      - name: CPU and database statistics of the tests
+        if: always()
+        run: bash .github/measure-database.sh after sqlite
 
       - name: Slowest tests
         if: always()
