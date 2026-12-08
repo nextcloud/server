@@ -1655,17 +1655,8 @@ EOD;
 		$this->assertCount(4, $mySearchResults);
 		$this->assertCount(3, $sharerSearchResults);
 
-		$normalizeCalendarData = static fn (string $data): string
-			=> trim(str_replace(["\r\n", "\r"], "\n", $data));
-
-		$this->assertEqualsCanonicalizing(
-			array_map($normalizeCalendarData, [$myPublic, $myPrivate, $myConfidential, $sharerPublic]),
-			array_map($normalizeCalendarData, array_column($mySearchResults, 'calendardata')),
-		);
-		$this->assertEqualsCanonicalizing(
-			array_map($normalizeCalendarData, [$sharerPublic, $sharerPrivate, $sharerConfidential]),
-			array_map($normalizeCalendarData, array_column($sharerSearchResults, 'calendardata')),
-		);
+		$this->assertEqualsCanonicalizing([$myPublic, $myPrivate, $myConfidential, $sharerPublic], array_column($mySearchResults, 'calendardata'));
+		$this->assertEqualsCanonicalizing([$sharerPublic, $sharerPrivate, $sharerConfidential], array_column($sharerSearchResults, 'calendardata'));
 	}
 
 	/**
@@ -2544,23 +2535,8 @@ EOD;
 		// Results without a time range are likewise not expanded.
 		$this->assertCount(4, $mySearchResults);
 		$this->assertCount(3, $sharerSearchResults);
-		$this->assertStringContainsString('SUMMARY:My Test (public)', $mySearchResults[0]['calendardata']);
-		$this->assertStringContainsString('DTSTART;TZID=Europe/Berlin:20131027T130000', $mySearchResults[0]['calendardata']);
-		$this->assertStringContainsString('RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', $mySearchResults[0]['calendardata']);
-		$this->assertStringContainsString('SUMMARY:My Test (private)', $mySearchResults[1]['calendardata']);
-		$this->assertStringContainsString('DTSTART;TZID=Europe/Berlin:20131027T130000', $mySearchResults[1]['calendardata']);
-		$this->assertStringContainsString('SUMMARY:My Test (confidential)', $mySearchResults[2]['calendardata']);
-		$this->assertStringContainsString('DTSTART;TZID=Europe/Berlin:20131027T130000', $mySearchResults[2]['calendardata']);
-		$this->assertStringContainsString('SUMMARY:Sharer Test (public)', $mySearchResults[3]['calendardata']);
-		$this->assertStringContainsString('DTSTART;TZID=Europe/Berlin:20131027T130000', $mySearchResults[3]['calendardata']);
-		$this->assertStringContainsString('SUMMARY:Sharer Test (public)', $sharerSearchResults[0]['calendardata']);
-		$this->assertStringContainsString('RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', $sharerSearchResults[0]['calendardata']);
-		$this->assertStringContainsString('SUMMARY:Sharer Test (private)', $sharerSearchResults[1]['calendardata']);
-		$this->assertStringContainsString('SUMMARY:Sharer Test (confidential)', $sharerSearchResults[2]['calendardata']);
-	}
-
-	private function assertStringEqualsStringIgnoringLineEndingsWithTrim(string $expected, string $actual, string $message = ''): void {
-		$this->assertStringEqualsStringIgnoringLineEndings(trim($expected), trim($actual), $message);
+		$this->assertEqualsCanonicalizing([$myPublic, $myPrivate, $myConfidential, $sharerPublic], array_column($mySearchResults, 'calendardata'));
+		$this->assertEqualsCanonicalizing([$sharerPublic, $sharerPrivate, $sharerConfidential], array_column($sharerSearchResults, 'calendardata'));
 	}
 
 	private function buildFederatedCalendarEntity(int $state): FederatedCalendarEntity {
