@@ -161,13 +161,13 @@ async function handleCreate(tag: Tag) {
 		sortedTags.value.unshift(createdTag)
 		selectedTags.value.push(createdTag)
 	} catch (error) {
-		const systemTagsCreationRestrictedToAdmin = loadState<true | false>('settings', 'restrictSystemTagsCreationToAdmin', false) === true
+		const systemTagsCreationRestrictedToAdmin = loadState<true | false>('systemtags', 'restrictSystemTagsCreationToAdmin', false) === true
 		logger.error('Failed to create tag', { error })
 		if (systemTagsCreationRestrictedToAdmin) {
 			showError(t('systemtags', 'System admin disabled tag creation. You can only use existing ones.'))
-			return
+		} else {
+			showError(t('systemtags', 'Failed to create tag'))
 		}
-		showError(t('systemtags', 'Failed to create tag'))
 	}
 	loading.value = false
 
