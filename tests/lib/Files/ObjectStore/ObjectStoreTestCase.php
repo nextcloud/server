@@ -198,5 +198,8 @@ abstract class ObjectStoreTestCase extends TestCase {
 		$pos = ftell($fh);
 
 		$this->assertEquals($size, $pos);
+		$this->assertSame('', fread($fh, 1));
+		$this->assertTrue(feof($fh));
+		$this->assertSame($size, fstat($fh)['size']);
 	}
 }

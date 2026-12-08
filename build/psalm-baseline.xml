@@ -9001,14 +9001,6 @@
       <code><![CDATA[stream_close]]></code>
       <code><![CDATA[stream_flush]]></code>
     </InvalidReturnType>
-    <PossiblyFalseArgument>
-      <code><![CDATA[$ret]]></code>
-    </PossiblyFalseArgument>
-    <PossiblyNullArgument>
-      <code><![CDATA[$this->getCurrent()]]></code>
-      <code><![CDATA[$this->getCurrent()]]></code>
-      <code><![CDATA[$this->getCurrent()]]></code>
-    </PossiblyNullArgument>
   </file>
   <file src="lib/private/Files/Template/TemplateManager.php">
     <ArgumentTypeCoercion>
