@@ -39,6 +39,13 @@ abstract class ResourceLocator {
 		}
 	}
 
+	/**
+	 * Absolute path of the server's assets manifest
+	 */
+	protected function getAssetsManifestPath(): string {
+		return $this->serverroot . '/dist/assets-manifest.json';
+	}
+
 	abstract public function doFind(string $resource): void;
 
 	abstract public function doFindTheme(string $resource): void;

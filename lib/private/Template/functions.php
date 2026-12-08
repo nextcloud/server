@@ -82,6 +82,12 @@ function emit_script_tag(string $src, string $script_content = '', string $conte
 function emit_script_loading_tags($obj): void {
 	emit_import_map($obj);
 
+	$nonceManager = Server::get(ContentSecurityPolicyNonceManager::class);
+	foreach ($obj['manifest_preloads'] ?? [] as $preload) {
+		// nonce is required because the CSP uses strict-dynamic
+		print_unescaped('<link rel="modulepreload" nonce="' . $nonceManager->getNonce() . '" href="' . $preload . "\">\n");
+	}
+
 	foreach ($obj['jsfiles'] as $jsfile) {
 		$fileName = explode('?', $jsfile, 2)[0];
 		$type = str_ends_with($fileName, '.mjs') ? 'module' : '';

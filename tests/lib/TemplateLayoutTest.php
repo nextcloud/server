@@ -163,7 +163,9 @@ class TemplateLayoutTest extends \Test\TestCase {
 		$scripts = Util::getScripts();
 		self::assertContains('core/js/unified-search', $scripts);
 		self::assertNotContains('core/js/legacy-unified-search', $scripts);
-		self::assertContains('core/css/unified-search', \OC_Util::$styles);
+		// the entry's stylesheets are emitted at the style slot of its script
+		self::assertContains('core/js/unified-search', \OC_Util::$styles);
+		self::assertNotContains('core/css/unified-search', \OC_Util::$styles);
 		self::assertNotContains('core/css/legacy-unified-search', \OC_Util::$styles);
 	}
 }

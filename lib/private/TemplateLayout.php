@@ -87,10 +87,8 @@ class TemplateLayout {
 
 				$this->initialState->provideInitialState('unified-search', 'min-search-length', $this->appConfig->getValueInt(Application::APP_ID, ConfigLexicon::UNIFIED_SEARCH_MIN_SEARCH_LENGTH));
 				Util::addScript('core', 'unified-search', 'core');
-				Util::addStyle('core', 'unified-search');
 
 				Util::addScript('core', 'appmenu', 'core');
-				Util::addStyle('core', 'appmenu');
 
 				// Set logo link target
 				$logoUrl = $this->config->getSystemValueString('logo_url', '');
@@ -259,6 +257,16 @@ class TemplateLayout {
 			$page->append('jsfiles', $web . '/' . $file . $this->getVersionHashSuffix());
 		}
 
+		// Preloads of entries resolved through the build manifest
+		$jsLocator = $this->jsLocator;
+		\assert($jsLocator !== null);
+		$manifestPreloads = [];
+		foreach ($jsLocator->getManifestPreloads() as $file) {
+			// entries are preloaded with their cache-busted import-mapped URL
+			$manifestPreloads[] = \OC::$WEBROOT . '/' . $file . $this->getVersionHashSuffix();
+		}
+		$page->assign('manifest_preloads', $manifestPreloads);
+
 		try {
 			$pathInfo = $this->request->getPathInfo();
 		} catch (\Exception $e) {
@@ -284,11 +292,15 @@ class TemplateLayout {
 		$page->assign('cssfiles', []);
 		$page->assign('printcssfiles', []);
 		$this->initialState->provideInitialState('core', 'versionHash', $this->versionHash);
+		$cssLocator = $this->cssLocator;
+		\assert($cssLocator !== null);
 		foreach ($cssFiles as $info) {
 			$web = $info[1];
 			$file = $info[2];
 
-			if (str_ends_with($file, 'print.css')) {
+			if ($cssLocator->isManifestCss($file)) {
+				$page->append('cssfiles', $web . '/' . $file);
+			} elseif (str_ends_with($file, 'print.css')) {
 				$page->append('printcssfiles', $web . '/' . $file . $this->getVersionHashSuffix());
 			} else {
 				$suffix = $this->getVersionHashSuffix($web, $file);
