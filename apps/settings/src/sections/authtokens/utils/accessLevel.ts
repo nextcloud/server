@@ -80,6 +80,12 @@ export const GRANT_LABELS: Record<Grant, string> = {
 	search: t('settings', 'Search across all apps'),
 	people: t('settings', 'People lookup across all apps'),
 }
+/** The area's own grant, shown as its first sub-option */
+export const BASE_LABELS: Record<Area, string> = {
+	files: t('settings', 'View and download files'),
+	calendar: t('settings', 'View calendars'),
+	contacts: t('settings', 'View contacts'),
+}
 /** An area is read only without its write grant */
 const READ_ONLY: Record<Area, { write: Grant, label: string }> = {
 	files: { write: 'filesEdit', label: t('settings', 'Files (read only)') },
@@ -149,6 +155,17 @@ export function setGrant(grants: Grant[], grant: Grant, on: boolean): Grant[] {
 		return grants.filter((held) => !changed.includes(held) && !changed.includes(NEEDS[held] ?? held))
 	}
 	return [...new Set([...grants, parentOf(grant), NEEDS[grant] ?? grant, ...changed])]
+}
+
+/**
+ * Tick or untick an area's own grant. Ticking leaves the sub-options as they are, unticking takes them with it.
+ *
+ * @param grants Ticked grants
+ * @param area Area to change
+ * @param on Whether to tick it
+ */
+export function setBase(grants: Grant[], area: Area, on: boolean): Grant[] {
+	return on ? [...new Set([...grants, area])] : setGrant(grants, area, false)
 }
 
 /**
