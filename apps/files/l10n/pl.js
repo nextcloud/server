@@ -74,6 +74,7 @@ OC.L10N.register(
     "Name" : "Nazwa",
     "Owner" : "Właściciel",
     "Path" : "Ścieżka",
+    "Shared externally" : "Udostępniono na zewnątrz",
     "File type" : "Typ pliku",
     "Size" : "Rozmiar",
     "Modified" : "Zmodyfikowany",

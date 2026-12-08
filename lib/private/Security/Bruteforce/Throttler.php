@@ -33,9 +33,6 @@ use Psr\Log\LoggerInterface;
  * @package OC\Security\Bruteforce
  */
 class Throttler implements IThrottler {
-	/** @var bool[] */
-	private array $hasAttemptsDeleted = [];
-
 	public function __construct(
 		private ITimeFactory $timeFactory,
 		private LoggerInterface $logger,
@@ -113,7 +110,7 @@ class Throttler implements IThrottler {
 			$maxAgeHours = 48;
 		}
 
-		if ($ip === '' || isset($this->hasAttemptsDeleted[$action])) {
+		if ($ip === '') {
 			return 0;
 		}
 
@@ -179,8 +176,6 @@ class Throttler implements IThrottler {
 			$action,
 			$metadata,
 		);
-
-		$this->hasAttemptsDeleted[$action] = true;
 	}
 
 	/**

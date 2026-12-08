@@ -185,6 +185,7 @@ OC.L10N.register(
     "Like our Facebook page" : "მოიწონეთ ჩვენი Facebook გვერდი",
     "Check out our blog" : "იხილეთ ჩვენი ბლოგი",
     "Subscribe to our newsletter" : "გამოიწერეთ ჩვენი სიახლეები",
+    "Two-factor authentication" : "ორ-ფაქტრიანი აუტენტიფიკაცია",
     "Open documentation" : "ღია დოკუმენტაცია",
     "The new email address is %s" : "ახალი ელ-ფოსტის მისამართია %s",
     "Apps" : "აპლიკაციები",

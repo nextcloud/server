@@ -133,6 +133,32 @@ class PublicKeyTokenMapper extends QBMapper {
 		return $entities;
 	}
 
+	/**
+	 * Tokens may be deleted or updated while iterating.
+	 *
+	 * @return \Generator<PublicKeyToken>
+	 */
+	public function getAllTokensByUser(string $uid): \Generator {
+		$chunkSize = 1000;
+		$lastId = 0;
+		do {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('*')
+				->from($this->tableName)
+				->where($qb->expr()->eq('uid', $qb->createNamedParameter($uid)))
+				->andWhere($qb->expr()->eq('version', $qb->createNamedParameter(PublicKeyToken::VERSION, IQueryBuilder::PARAM_INT)))
+				->andWhere($qb->expr()->gt('id', $qb->createNamedParameter($lastId, IQueryBuilder::PARAM_INT)))
+				->orderBy('id')
+				->setMaxResults($chunkSize);
+			$tokens = $this->findEntities($qb);
+
+			foreach ($tokens as $token) {
+				$lastId = $token->getId();
+				yield $token;
+			}
+		} while (count($tokens) === $chunkSize);
+	}
+
 	public function getTokenByUserAndId(string $uid, int $id): ?string {
 		/* @var $qb IQueryBuilder */
 		$qb = $this->db->getQueryBuilder();

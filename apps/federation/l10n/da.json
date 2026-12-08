@@ -7,8 +7,8 @@
     "Could not add server" : "Serveren kunne ikke tilføjes",
     "Trusted servers" : "Betroede servere",
     "Federation" : "Føderation",
-    "Federation allows you to connect with other trusted servers to exchange the account directory." : "Føderation giver dig mulighed for at oprette forbindelse til andre betroede servere for at udveksle kontobiblioteket.",
-    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "Føderation giver dig mulighed for at oprette forbindelse til andre betroede servere for at udveksle kontobiblioteket. Det bruges f.eks. til automatisk at udfylde eksterne konti ved fødereret deling.",
+    "Connects trusted servers to support optional account discovery" : "Forbinder betroede servere for at understøtte valgfri søgning efter konti",
+    "Manages trusted server connections, shared-secret exchange, and account discovery for optional federation features such as external account lookup." : "Administrerer forbindelser til betroede servere, udveksling af delte hemmeligheder og søgning efter konti til valgfri føderationsfunktioner som opslag af eksterne konti.",
     "Could not add trusted server. Please try again later." : "Den betroede server kunne ikke tilføjes. Prøv igen senere.",
     "Add trusted server" : "Tilføj betroet server",
     "Server url" : "Serverens URL",
@@ -23,6 +23,8 @@
     "Failed to delete trusted server. Please try again later." : "Den betroede server kunne ikke slettes. Prøv igen senere.",
     "Delete" : "Slet",
     "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing. It is not necessary to add a server as trusted server in order to create a federated share." : "Føderation giver dig mulighed for at oprette forbindelse til andre betroede servere for at udveksle kontobiblioteket. Det bruges f.eks. til automatisk at udfylde eksterne konti ved fødereret deling. Du behøver ikke tilføje en server som betroet server for at oprette en fødereret deling.",
-    "Each server must validate the other. This process may require a few cron cycles." : "Hver server skal validere den anden. Det kan tage et par cron-cyklusser."
+    "Each server must validate the other. This process may require a few cron cycles." : "Hver server skal validere den anden. Det kan tage et par cron-cyklusser.",
+    "Federation allows you to connect with other trusted servers to exchange the account directory." : "Føderation giver dig mulighed for at oprette forbindelse til andre betroede servere for at udveksle kontobiblioteket.",
+    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "Føderation giver dig mulighed for at oprette forbindelse til andre betroede servere for at udveksle kontobiblioteket. Det bruges f.eks. til automatisk at udfylde eksterne konti ved fødereret deling."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

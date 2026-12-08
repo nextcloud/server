@@ -465,4 +465,13 @@ interface IRegistrationContext {
 	 * @since 33.0.9
 	 */
 	public function registerGlobalScaleService(string $globalScaleServiceClass): void;
+
+	/**
+	 * Register an implementation of \OCP\App\IAppAccessFilter that restricts
+	 * which enabled apps a user can access.
+	 *
+	 * @param class-string<\OCP\App\IAppAccessFilter> $appAccessFilterClass
+	 * @since 33.0.10
+	 */
+	public function registerAppAccessFilter(string $appAccessFilterClass): void;
 }
