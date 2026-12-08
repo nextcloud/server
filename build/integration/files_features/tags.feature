@@ -25,7 +25,6 @@ Feature: tags
     And "0" tags should exist for "admin"
 
   Scenario: Creating a not user-assignable tag with groups as admin should work
-    Given user "user0" exists
     When "admin" creates a "not user-assignable" tag with name "TagWithGroups" and groups "group1|group2"
     Then The response should have a status code "201"
     And The "not user-assignable" tag with name "TagWithGroups" has the groups "group1|group2"
@@ -61,7 +60,6 @@ Feature: tags
       |MySuperAwesomeTagName|false|true|
 
   Scenario: Editing tag groups as admin should work
-    Given user "user0" exists
     Given "admin" creates a "not user-assignable" tag with name "TagWithGroups" and groups "group1|group2"
     When "admin" edits the tag with name "TagWithGroups" and sets its groups to "group1|group3"
     Then The response should have a status code "207"
