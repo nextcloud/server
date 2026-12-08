@@ -7,6 +7,7 @@ import hashlib
 import importlib.util
 import io
 import itertools
+import os
 from pathlib import Path
 import shlex
 import subprocess
@@ -113,6 +114,69 @@ class SupportTest(unittest.TestCase):
             checksum.write_text("0" * 64)
             with self.assertRaisesRegex(ValueError, "mismatch"):
                 PACK.repack(source, checksum, output, "skeleton")
+
+    def test_recommendations_repack(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "server.tar"
+            checksum = root / "checksum"
+            output = root / "recommendations.tar.xz"
+            for state in ("missing", "unsafe", "valid"):
+                with self.subTest(state=state):
+                    with tarfile.open(source, "w") as archive:
+                        archive.addfile(tarfile.TarInfo("nextcloud/apps/support/appinfo/info.xml"))
+                        if state != "missing":
+                            archive.addfile(tarfile.TarInfo(
+                                "nextcloud/apps/recommendations/appinfo/info.xml",
+                            ))
+                        if state == "unsafe":
+                            link = tarfile.TarInfo("nextcloud/apps/recommendations/outside")
+                            link.type = tarfile.SYMTYPE
+                            link.linkname = "/etc"
+                            archive.addfile(link)
+                    checksum.write_text(hashlib.sha256(source.read_bytes()).hexdigest())
+                    if state != "valid":
+                        with self.assertRaises((ValueError, tarfile.FilterError)):
+                            PACK.repack(source, checksum, output, "recommendations")
+                        self.assertFalse(output.exists())
+                        continue
+                    PACK.repack(source, checksum, output, "recommendations")
+                    with tarfile.open(output, "r:xz") as archive:
+                        names = archive.getnames()
+                        self.assertIn("nextcloud/apps/recommendations/appinfo/info.xml", names)
+                        self.assertTrue(all(name == "nextcloud/apps/recommendations"
+                                            or name.startswith("nextcloud/apps/recommendations/")
+                                            for name in names))
+                    self.assertEqual(output.with_name(output.name + ".sha256").read_text(),
+                                     f"{hashlib.sha256(output.read_bytes()).hexdigest()}  {output.name}\n")
+
+    def test_recommendations_main_uses_selected_release_and_cache(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "version.php").write_text("<?php $OC_Version = [35, 0, 3, 0];")
+            cache = root / "cache"
+            cache.mkdir()
+            source = cache / "nextcloud-35.0.2.tar.bz2"
+            with tarfile.open(source, "w:bz2") as archive:
+                archive.addfile(tarfile.TarInfo("nextcloud/apps/recommendations/appinfo/info.xml"))
+            urls = []
+
+            def download(url, destination):
+                urls.append(url)
+                if url == PACK.RELEASES_URL:
+                    destination.write_text("nextcloud-35.0.2.tar.bz2")
+                elif url.endswith(".sha256"):
+                    destination.write_text(hashlib.sha256(source.read_bytes()).hexdigest())
+                else:
+                    self.fail("A valid cached archive should not be downloaded")
+
+            argv = ["pack-support-app.py", str(root), str(root / "dist"),
+                    "--component", "recommendations", "--use-cache", str(cache)]
+            with patch.object(PACK, "download", download), patch("sys.argv", argv):
+                PACK.main()
+            self.assertEqual(urls, [PACK.RELEASES_URL,
+                                    PACK.RELEASES_URL + source.name + ".sha256"])
+            self.assertTrue((root / "dist/recommendations-nextcloud-35.0.2.tar.xz").is_file())
 
     def test_skeleton_missing_and_unsafe_members(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -262,7 +326,8 @@ class SupportTest(unittest.TestCase):
 
     def test_make_cache_option(self):
         for target, cache in itertools.product(
-            ("distribution-support", "distribution-skeleton"), (None, "", "cache folder")
+            ("distribution-support", "distribution-recommendations", "distribution-skeleton"),
+            (None, "", "cache folder")
         ):
             with self.subTest(target=target, cache=cache):
                 variables = ["WORKDIR=work folder", "DISTDIR=dist"]
@@ -276,12 +341,71 @@ class SupportTest(unittest.TestCase):
                 args = shlex.split(command)
                 if target == "distribution-skeleton":
                     self.assertIn("--component skeleton", command)
+                elif target == "distribution-recommendations":
+                    self.assertIn("--component recommendations", command)
                 if cache is None:
                     self.assertEqual(args[-2:], ["--use-cache", "work folder"])
                 elif cache:
                     self.assertEqual(args[-2:], ["--use-cache", cache])
                 else:
                     self.assertNotIn("--use-cache", args)
+
+    def test_make_app_targets_exclude_official_apps(self):
+        root = Path(__file__).resolve().parents[2]
+        for target in ("distribution-cafevdb", "distribution-owned", "distribution-git",
+                       "distribution-no-git", "distribution-legacy", "distribution-single"):
+            with self.subTest(target=target):
+                command = subprocess.check_output(
+                    ["make", "--no-print-directory", "-n", target, "ONLY=support,recommendations"],
+                    cwd=root, text=True,
+                )
+                args = shlex.split(command.replace("\\\n", " "))
+                exclusions = " ".join(args[index + 1] for index, value in enumerate(args)
+                                      if value == "--exclude")
+                for app in ("support", "recommendations"):
+                    self.assertIn(app, exclusions.replace(",", " ").split())
+
+    def test_distribution_includes_recommendations(self):
+        command = subprocess.check_output(
+            ["make", "--no-print-directory", "-n", "distribution"],
+            cwd=Path(__file__).resolve().parents[2], text=True,
+        )
+        self.assertIn("--component recommendations", command)
+
+    def test_core_export_excludes_official_apps(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            checkout = root / "checkout"
+            checkout.mkdir()
+            for name in ("apps/support/appinfo/info.xml", "apps/recommendations/appinfo/info.xml",
+                         "apps/files/appinfo/info.xml", "version.php"):
+                path = checkout / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("<?php $OC_Version = [35, 0, 3, 0];" if name == "version.php"
+                                else name)
+            subprocess.run(["git", "init", "-q", str(checkout)], check=True)
+            subprocess.run(["git", "add", "."], cwd=checkout, check=True)
+            subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                            "-c", "commit.gpgsign=false", "commit", "-qm", "fixture"],
+                           cwd=checkout, check=True)
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            for name in ("composer", "npm"):
+                tool = bin_dir / name
+                tool.write_text("#!/bin/sh\nexit 0\n")
+                tool.chmod(0o755)
+            env = dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+            output = root / "dist"
+            subprocess.run([str(Path(__file__).resolve().parents[1] / "make-nextcloud-dist.sh"),
+                            str(checkout), str(output)], env=env, check=True,
+                           capture_output=True, text=True)
+            archive_path, = output.glob("*.tar.xz")
+            with tarfile.open(archive_path, "r:xz") as archive:
+                names = archive.getnames()
+            self.assertIn("nextcloud/apps/files/appinfo/info.xml", names)
+            self.assertFalse(any(name.startswith(("nextcloud/apps/support/",
+                                                  "nextcloud/apps/recommendations/"))
+                                 for name in names))
 
     def test_missing_support_and_unsafe_members(self):
         with tempfile.TemporaryDirectory() as directory:

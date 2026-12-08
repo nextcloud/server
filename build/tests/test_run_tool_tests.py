@@ -23,6 +23,7 @@ class ToolTestsTest(unittest.TestCase):
             "build/pack-apps.sh": "build/tests/test-pack-apps.py",
             "build/has-appstore-target.py": "build/tests/test-pack-apps.py",
             "build/pack-support-app.py": "build/tests/test-pack-support-app.py",
+            "build/make-nextcloud-dist.sh": "build/tests/test-pack-support-app.py",
             "Makefile": "build/tests/test-pack-support-app.py",
             "build/generate-file-commits": "tests/test_generate_file_commits.py",
             "build/update-configured-apps.sh": "tests/test_update_apps.py",

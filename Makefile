@@ -101,6 +101,10 @@ distribution-distdir:
 distribution-support: distribution-distdir
 	python3 "$(TOOLDIR)/pack-support-app.py" "$(SRCDIR)" "$(DISTDIR)" $(if $(SUPPORT_CACHE),--use-cache "$(SUPPORT_CACHE)")
 
+.PHONY: distribution-recommendations
+distribution-recommendations: distribution-distdir
+	python3 "$(TOOLDIR)/pack-support-app.py" "$(SRCDIR)" "$(DISTDIR)" --component recommendations $(if $(SUPPORT_CACHE),--use-cache "$(SUPPORT_CACHE)")
+
 .PHONY: distribution-skeleton
 distribution-skeleton: distribution-distdir
 # Reuse SUPPORT_CACHE for the checksum-verified official server archive.
@@ -116,6 +120,7 @@ distribution-core: distribution-distdir
 distribution-cafevdb: distribution-distdir
 	$(TOOLDIR)/pack-apps.sh -j $(DISTPAR) -c \
 	--only cafevdb,cafevdbmembers \
+	--exclude support,recommendations \
 	-d $(DISTDIR) \
 	-s $(DISTDIR)/apps-cafevdb \
 	$(OVERRIDE_CMDS)
@@ -124,7 +129,7 @@ distribution-cafevdb: distribution-distdir
 distribution-owned: distribution-distdir
 	$(TOOLDIR)/pack-apps.sh -j $(DISTPAR) -c \
 	--only "$$($(TOOLDIR)/update-configured-apps.sh --list --only subrepo)" \
-	--exclude cafevdb,cafevdbmembers \
+	--exclude cafevdb,cafevdbmembers,support,recommendations \
 	-d $(DISTDIR) \
 	-s $(DISTDIR)/apps-owned \
 	$(OVERRIDE_CMDS)
@@ -134,7 +139,7 @@ distribution-git: distribution-distdir
 # git appstore apps
 	$(TOOLDIR)/pack-apps.sh -j $(DISTPAR) -c \
 	--only :enabled \
-	--exclude ":no-git :legacy $$($(TOOLDIR)/update-configured-apps.sh --list --only subrepo)" \
+	--exclude ":no-git :legacy support recommendations $$($(TOOLDIR)/update-configured-apps.sh --list --only subrepo)" \
 	-d $(DISTDIR) \
 	-s $(DISTDIR)/apps-git \
 	$(OVERRIDE_CMDS)
@@ -144,7 +149,7 @@ distribution-no-git: distribution-distdir
 # appstore apps
 	$(TOOLDIR)/pack-apps.sh -j $(DISTPAR) -c \
 	--only :enabled \
-	--exclude :git \
+	--exclude :git,support,recommendations \
 	-d $(DISTDIR) \
 	-s $(DISTDIR)/apps-no-git
 
@@ -153,19 +158,20 @@ distribution-legacy: distribution-distdir
 # git legacy apps (no apparant appstore target)
 	$(TOOLDIR)/pack-apps.sh -j $(DISTPAR) -c \
 	--only :enabled \
-	--exclude :no-git,:no-legacy \
+	--exclude :no-git,:no-legacy,support,recommendations \
 	-d $(DISTDIR) \
 	-s $(DISTDIR)/apps-git-legacy \
 	$(OVERRIDE_CMDS)
 
 .PHONY: distribution
-distribution: distribution-support distribution-skeleton distribution-cafevdb distribution-owned distribution-git distribution-no-git distribution-legacy distribution-core
+distribution: distribution-support distribution-recommendations distribution-skeleton distribution-cafevdb distribution-owned distribution-git distribution-no-git distribution-legacy distribution-core
 
 .PHONY: distribution-single
 distribution-single: distribution-distdir
 # git legacy apps (no apparant appstore target)
 	$(TOOLDIR)/pack-apps.sh -j $(DISTPAR) -c \
 	--only $(ONLY) \
+	--exclude support,recommendations \
 	-d $(DISTDIR) \
 	-s $(DISTDIR)/apps-$(ONLY) \
 	$(OVERRIDE_CMDS)

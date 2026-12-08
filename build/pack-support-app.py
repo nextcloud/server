@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-"""Repack the support app or skeleton from an official Nextcloud server distribution."""
+"""Repack an app or skeleton from an official Nextcloud server distribution."""
 
 import argparse
 import hashlib
@@ -58,6 +58,7 @@ def repack(source, checksum, output, component="support"):
 
     component_path = {
         "support": "nextcloud/apps/support",
+        "recommendations": "nextcloud/apps/recommendations",
         "skeleton": "nextcloud/core/skeleton",
     }[component]
     with tempfile.TemporaryDirectory(prefix=f"nextcloud-{component}-") as directory:
@@ -68,11 +69,11 @@ def repack(source, checksum, output, component="support"):
                 if member.name == component_path
                 or member.name.startswith(component_path + "/")
             ]
-            if component == "support" and not any(
+            if component != "skeleton" and not any(
                 member.name == component_path + "/appinfo/info.xml" and member.isfile()
                 for member in members
             ):
-                raise ValueError("Official distribution contains no support appinfo/info.xml")
+                raise ValueError(f"Official distribution contains no {component} appinfo/info.xml")
             if component == "skeleton" and not any(
                 (member.name == component_path and member.isdir())
                 or (member.name.startswith(component_path + "/") and member.isfile())
@@ -95,14 +96,14 @@ def main():
             __doc__ + " Uses the exact stable version from version.php or the newest "
             "older patch in the same major/minor series; prereleases are not selected. "
             "Writes COMPONENT-nextcloud-VERSION.tar.xz and its SHA256 checksum, "
-            "with paths under nextcloud/apps/support/ or nextcloud/core/skeleton/."
+            "with paths under nextcloud/apps/COMPONENT/ or nextcloud/core/skeleton/."
         ),
         epilog="Requires PHP and Python 3.12+. No app build or Nextcloud installation is needed.",
     )
     parser.add_argument("checkout", nargs="?", type=Path, default=Path("."))
     parser.add_argument("output_dir", nargs="?", type=Path, default=Path("."))
     parser.add_argument(
-        "--component", choices=("support", "skeleton"), default="support",
+        "--component", choices=("support", "recommendations", "skeleton"), default="support",
         help="Component to package (default: support).",
     )
     parser.add_argument(

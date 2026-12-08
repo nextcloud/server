@@ -22,7 +22,7 @@ DEST="$WORK/nextcloud"
 mkdir -p "$DEST" "$OUT"
 
 # 1. Clean export of tracked files, including submodules (working tree state)
-git ls-files -z --recurse-submodules | tar --null -T - -cf - | tar -xf - -C "$DEST"
+git ls-files -z --recurse-submodules | tar --null --exclude='apps/support' --exclude='apps/recommendations' -T - -cf - | tar -xf - -C "$DEST"
 
 cd "$DEST"
 

@@ -17,7 +17,9 @@ TESTS = {
     "build/tests/test-pack-apps.py": {
         "build/pack-apps.sh", "build/has-appstore-target.py",
     },
-    "build/tests/test-pack-support-app.py": {"build/pack-support-app.py", "Makefile"},
+    "build/tests/test-pack-support-app.py": {
+        "build/pack-support-app.py", "build/make-nextcloud-dist.sh", "Makefile",
+    },
     "tests/test_generate_file_commits.py": {"build/generate-file-commits"},
     "tests/test_update_apps.py": {"build/update-configured-apps.sh"},
     "build/integration/tests/test_install_dependencies.py": {
@@ -80,7 +82,7 @@ def main(argv=None):
     for path in uncovered:
         print(f"::notice file={path}::No dedicated test is registered for this tool.", flush=True)
     if "Makefile" in files:
-        print("::notice file=Makefile::Dedicated tests cover distribution-support and distribution-skeleton only.", flush=True)
+        print("::notice file=Makefile::Dedicated tests cover official component targets and app exclusions, not every target in full.", flush=True)
     for test in tests:
         print(f"Running {test}", flush=True)
         if test == POLICY_TEST:

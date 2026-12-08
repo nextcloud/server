@@ -28,7 +28,7 @@ root Python test changes, and `Makefile` changes to dedicated tests:
 | Changed tool | Dedicated tests |
 | --- | --- |
 | `build/pack-apps.sh`, `build/has-appstore-target.py` | `build/tests/test-pack-apps.py` |
-| `build/pack-support-app.py`, `Makefile` | `build/tests/test-pack-support-app.py` |
+| `build/pack-support-app.py`, `build/make-nextcloud-dist.sh`, `Makefile` | `build/tests/test-pack-support-app.py` |
 | `build/generate-file-commits` | `tests/test_generate_file_commits.py` |
 | `build/update-configured-apps.sh` | `tests/test_update_apps.py`, when present |
 | `build/integration/install-dependencies.py` | `build/integration/tests/test_install_dependencies.py` |
@@ -38,15 +38,21 @@ root Python test changes, and `Makefile` changes to dedicated tests:
 Changing a registered test also runs that test. Python and shell changes get
 syntax checks; tools without an available dedicated test produce an explicit
 CI notice rather than starting unrelated application suites. The Makefile
-tests cover `distribution-support` and `distribution-skeleton`, not every
-target. Extend the mapping in `build/run-tool-tests.py` when adding dedicated
-tests.
+tests cover the official component targets and app exclusions, not every
+aspect of every target. Extend the mapping in `build/run-tool-tests.py` when
+adding dedicated tests.
 
 Run `make distribution-skeleton` to create
 `skeleton-nextcloud-VERSION.tar.xz` and its SHA256 checksum in `DISTDIR`. The
 archive contains `nextcloud/core/skeleton/` from the official release selected
 for this checkout. Like `distribution-support`, it uses `SUPPORT_CACHE` for
 the verified server archive; set `SUPPORT_CACHE=` to disable caching.
+
+Run `make distribution-recommendations` to create
+`recommendations-nextcloud-VERSION.tar.xz` and its SHA256 checksum in `DISTDIR`.
+Like `distribution-support`, it extracts the app from the selected official
+release and uses `SUPPORT_CACHE`. Both apps are excluded from the other
+distribution archives.
 
 Direct consumers still run: `build/demi.sh` and `build/npm-post-build.sh`
 select the frontend build, `build/integration/run.sh` selects Behat, and the
