@@ -161,7 +161,7 @@ import type { ComponentPublicInstance } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import type { UserConfig } from '../types.ts'
 
-import { showError, showSuccess } from '@nextcloud/dialogs'
+import { showError, showSuccess, showWarning } from '@nextcloud/dialogs'
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { Permission, sortNodes } from '@nextcloud/files'
 import { UploadStatus } from '@nextcloud/files/upload'
@@ -748,6 +748,7 @@ export default defineComponent({
 			}
 
 			if (getClipboardImages(event).length === 0) {
+				showWarning(t('files', 'We could not find an image in your clipboard'))
 				return
 			}
 
