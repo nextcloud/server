@@ -850,9 +850,8 @@
     "Check out our blog" : "Peržvelkite mūsų tinklaraštį",
     "Subscribe to our newsletter" : "Prenumeruokite mūsų naujienlaiškį",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Ši „Nextcloud“ bendruomenės versija nepalaikoma ir momentiniai pranešimai nepasiekiami.",
+    "Two-factor authentication" : "Dviejų faktorių tapatybės nustatymas",
     "Open documentation" : "Atverti dokumentaciją",
-    "Use a second factor besides your password to increase security for your account." : "Be savo slaptažodžio naudokite ir antrąjį faktorių, kad padidintumėte savo paskyros saugumą.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Jei prisijungimui prie „Nextcloud“ naudojate trečiųjų šalių programėles, prieš įjungdami antrojo faktoriaus autentifikavimą, būtinai sukurkite ir sukonfigūruokite kiekvienos programėlės slaptažodį.",
     "Could not remove app." : "Nepavyko pašalinti programėlės.",
     "Could not update app." : "Nepavyko atnaujinti programėlės.",
     "The new email address is %s" : "Naujasis el. pašto adresas yra %s",
@@ -1046,6 +1045,8 @@
     "Error: This app cannot be enabled because it makes the server unstable" : "Klaida: Ši programėlė negali būti įjungta, nes ji neigiamai veikia serverio stabilumą",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Programėlė įjungta, tačiau turi būti atnaujinta. Po 5 sekundžių būsite peradresuoti į atnaujinimo puslapį.",
     "Account documentation" : "Paskyros dokumentacija",
+    "Use a second factor besides your password to increase security for your account." : "Be savo slaptažodžio naudokite ir antrąjį faktorių, kad padidintumėte savo paskyros saugumą.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Jei prisijungimui prie „Nextcloud“ naudojate trečiųjų šalių programėles, prieš įjungdami antrojo faktoriaus autentifikavimą, būtinai sukurkite ir sukonfigūruokite kiekvienos programėlės slaptažodį.",
     "Time zone" : "Laiko juosta"
 },"pluralForm" :"nplurals=4; plural=(n % 10 == 1 && (n % 100 > 19 || n % 100 < 11) ? 0 : (n % 10 >= 2 && n % 10 <=9) && (n % 100 > 19 || n % 100 < 11) ? 1 : n % 1 != 0 ? 2: 3);"
 }

@@ -784,9 +784,8 @@ OC.L10N.register(
     "Check out our blog" : "بىلوگىمىزنى تەكشۈرۈپ بېقىڭ",
     "Subscribe to our newsletter" : "گېزىتلىرىمىزگە مۇشتەرى بولۇڭ",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Nextcloud نىڭ بۇ مەھەللە تارقىتىلىشى قوللىمايدۇ ، دەرھال ئۇقتۇرۇشنى ئىشلەتكىلى بولمايدۇ.",
+    "Two-factor authentication" : "ئىككى ئامىللىق دەلىللەش",
     "Open documentation" : "ھۆججەتلەرنى ئېچىڭ",
-    "Use a second factor besides your password to increase security for your account." : "ھېساباتىڭىزنىڭ بىخەتەرلىكىنى ئاشۇرۇش ئۈچۈن پارولىڭىزدىن باشقا ئىككىنچى ئامىلنى ئىشلىتىڭ.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Nextcloud غا ئۇلىنىش ئۈچۈن ئۈچىنچى تەرەپ قوللىنىشچان پروگراممىلىرىنى ئىشلەتسىڭىز ، ئىككىنچى ئامىل دەلىللەشنى قوزغىتىشتىن بۇرۇن ھەر بىرسىگە ئەپ پارولى قۇرۇش ۋە تەڭشەشنى جەزملەشتۈرۈڭ.",
     "Could not remove app." : "ئەپنى ئۆچۈرۈگىلى بولمىدى.",
     "Could not update app." : "ئەپنى يېڭىلىيالمىدى.",
     "The new email address is %s" : "يېڭى ئېلېكترونلۇق خەت ئادرىرسىڭىز بولسا %s",
@@ -961,6 +960,8 @@ OC.L10N.register(
     "Error: This app cannot be enabled because it makes the server unstable" : "خاتالىق: بۇ ئەپنى قوزغىتىشقا بولمايدۇ ، چۈنكى ئۇ مۇلازىمېتىرنى تۇراقسىز قىلىدۇ",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "بۇ دېتال قوزغىتىلغان ، ئەمما يېڭىلاشقا توغرا كېلىدۇ. يېڭىلاش بېتىگە 5 سېكۇنتتا قايتا نىشانلىنىسىز.",
     "Account documentation" : "ھېسابات ھۆججىتى",
+    "Use a second factor besides your password to increase security for your account." : "ھېساباتىڭىزنىڭ بىخەتەرلىكىنى ئاشۇرۇش ئۈچۈن پارولىڭىزدىن باشقا ئىككىنچى ئامىلنى ئىشلىتىڭ.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Nextcloud غا ئۇلىنىش ئۈچۈن ئۈچىنچى تەرەپ قوللىنىشچان پروگراممىلىرىنى ئىشلەتسىڭىز ، ئىككىنچى ئامىل دەلىللەشنى قوزغىتىشتىن بۇرۇن ھەر بىرسىگە ئەپ پارولى قۇرۇش ۋە تەڭشەشنى جەزملەشتۈرۈڭ.",
     "Time zone" : "ۋاقىت رايونى"
 },
 "nplurals=2; plural=(n != 1);");

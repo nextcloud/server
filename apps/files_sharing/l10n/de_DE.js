@@ -144,7 +144,7 @@ OC.L10N.register(
     "_{count} email address already added_::_{count} email addresses already added_" : ["{count} E-Mail-Adresse bereits hinzugefügt","{count} E-Mail-Adressen bereits hinzugefügt"],
     "_{count} email address added_::_{count} email addresses added_" : ["{count} E-Mail-Adresse hinzugefügt","{count} E-Mail-Adressen hinzugefügt"],
     "You can now share the link below to allow people to upload files to your directory." : "Sie können jetzt den unten stehenden Link freigeben, damit andere Dateien in Ihr Verzeichnis hochladen können.",
-    "Share link" : "Freigabe Link",
+    "Share link" : "Freigabe-Link",
     "Copy" : "Kopieren",
     "Send link via email" : "Link per E-Mail verschicken",
     "Enter an email address or paste a list" : "E-Mail-Adresse eingeben oder eine Liste einfügen",
@@ -425,6 +425,6 @@ OC.L10N.register(
     "Public upload disabled by the administrator" : "Das öffentliche Hochladen ist durch die Administration deaktiviert",
     "Tokens must contain at least 1 character and may only contain letters, numbers, or a hyphen" : "Token müssen mindestens 1 Zeichen enthalten und dürfen nur aus Buchstaben, Zahlen oder einen Bindestrich bestehen",
     "Remove email" : "E-Mail-Adresse entfernen",
-    "Set the public share link token to something easy to remember or generate a new token. It is not recommended to use a guessable token for shares which contain sensitive information." : "Das öffentliche Freigabelink-Token auf einen Begriff festlegen, der leicht zu merken ist, oder ein neues Token erstellen. Es ist nicht zu empfehlen, für Freigaben , die vertrauliche Informationen enthalten, ein erratbares Token zu verwenden."
+    "Set the public share link token to something easy to remember or generate a new token. It is not recommended to use a guessable token for shares which contain sensitive information." : "Das öffentliche Freigabelink-Token auf einen Begriff festlegen, der leicht zu merken ist, oder ein neues Token erstellen. Es ist nicht zu empfehlen, für Freigaben, die vertrauliche Informationen enthalten, ein erratbares Token zu verwenden."
 },
 "nplurals=2; plural=(n != 1);");

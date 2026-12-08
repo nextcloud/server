@@ -822,9 +822,8 @@ OC.L10N.register(
     "Check out our blog" : "Visite o noso blog ",
     "Subscribe to our newsletter" : "Subscríbase ao noso boletín",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Esta edición comunitaria de Nextcloud non é compatíbel e as notificacións instantáneas non están dispoñíbeis.",
+    "Two-factor authentication" : "Autenticación de dous factores",
     "Open documentation" : "Abrir a documentación",
-    "Use a second factor besides your password to increase security for your account." : "Empregue un segundo factor ademais do seu contrasinal para aumentar a seguranza da súa conta.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "  Se usa aplicacións de terceiros para conectarse a Nextcloud, asegúrese de crear e configurar un contrasinal de aplicación para cada unha antes de activar o segundo factor de autenticación.",
     "Could not remove app." : "Non foi posíbel retirar a aplicación.",
     "Could not update app." : "Non foi posíbel actualizar a aplicación.",
     "The new email address is %s" : "O novo enderezo de correo é %s",
@@ -1018,6 +1017,8 @@ OC.L10N.register(
     "Error: This app cannot be enabled because it makes the server unstable" : "Erro: non é posíbel activar esta aplicación porque fai que o servidor sexa inestábel",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "A aplicación foi activada pero necesita ser actualizada. Vai ser redirixido cara a páxina de actualizarións en 5 segundos.",
     "Account documentation" : "Documentación da conta",
+    "Use a second factor besides your password to increase security for your account." : "Empregue un segundo factor ademais do seu contrasinal para aumentar a seguranza da súa conta.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "  Se usa aplicacións de terceiros para conectarse a Nextcloud, asegúrese de crear e configurar un contrasinal de aplicación para cada unha antes de activar o segundo factor de autenticación.",
     "Time zone" : "Fuso horario"
 },
 "nplurals=2; plural=(n != 1);");

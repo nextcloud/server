@@ -237,6 +237,7 @@ OC.L10N.register(
     "More apps" : "Més aplicacions",
     "App store" : "Botiga d'aplicacions",
     "Settings" : "Paràmetres",
+    "Profile" : "Perfil",
     "Open apps menu, currently in {app}" : "Obre el menú d'aplicacions, actualment a {app}",
     "Open apps menu" : "Obre el menú d'aplicacions",
     "Applications" : "Aplicacions",

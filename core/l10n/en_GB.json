@@ -323,6 +323,7 @@
     "Account name or email" : "Account name or email",
     "Account name" : "Account name",
     "Log in with a device" : "Log in with a device",
+    "Login name or email" : "Login name or email",
     "Your account is not setup for passwordless login." : "Your account is not setup for passwordless login.",
     "Your connection is not secure" : "Your connection is not secure",
     "Passwordless authentication is only available over a secure connection." : "Passwordless authentication is only available over a secure connection.",

@@ -325,6 +325,7 @@ OC.L10N.register(
     "Account name or email" : "帳戶名稱或電郵地址",
     "Account name" : "帳戶名稱",
     "Log in with a device" : "使用免密碼裝置登入",
+    "Login name or email" : "登入名稱或電郵地址",
     "Your account is not setup for passwordless login." : "你的賬號尚未設定免密碼登入。",
     "Your connection is not secure" : "您的連線不安全",
     "Passwordless authentication is only available over a secure connection." : "無密碼身分驗證僅支援經加密的連線。",

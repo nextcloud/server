@@ -910,9 +910,8 @@ OC.L10N.register(
     "Check out our blog" : "Читайте наш блог",
     "Subscribe to our newsletter" : "Подпишитесь на нашу рассылку",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Это неподдерживаемая сборка сообщества Nextcloud, в которой отключены моментальные уведомления.",
+    "Two-factor authentication" : "Двухфакторная аутентификация",
     "Open documentation" : "Открыть документацию",
-    "Use a second factor besides your password to increase security for your account." : "Для большей безопасности учётной записи используйте помимо пароля второй фактор.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Если вы подключаетесь к Nextcloud из сторонних приложений, перед включением двухфакторной аутентификации создайте и настройте пароль приложения для каждого из них.",
     "Could not remove app." : "Не удалось удалить приложение.",
     "Could not update app." : "Не удалось обновить приложение.",
     "The new email address is %s" : "Новый адрес электронной почты: %s.",
@@ -1106,6 +1105,8 @@ OC.L10N.register(
     "Error: This app cannot be enabled because it makes the server unstable" : "Ошибка: это приложение нельзя включить — оно нарушит стабильность сервера",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Приложение включено, но его нужно обновить. Через 5 секунд откроется страница обновления.",
     "Account documentation" : "Документация пользователя",
+    "Use a second factor besides your password to increase security for your account." : "Для большей безопасности учётной записи используйте помимо пароля второй фактор.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Если вы подключаетесь к Nextcloud из сторонних приложений, перед включением двухфакторной аутентификации создайте и настройте пароль приложения для каждого из них.",
     "Time zone" : "Часовой пояс"
 },
 "nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || (n%100>=11 && n%100<=14)? 2 : 3);");

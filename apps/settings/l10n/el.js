@@ -839,9 +839,8 @@ OC.L10N.register(
     "Check out our blog" : "Δείτε το ιστολόγιό μας",
     "Subscribe to our newsletter" : "Εγγραφείτε στο ενημερωτικό δελτίο μας",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Αυτή η έκδοση κοινότητας του Nextcloud δεν υποστηρίζεται και οι άμεσες ειδοποιήσεις δεν είναι διαθέσιμες.",
+    "Two-factor authentication" : "Πιστοποίηση Δύο-Παραγόντων",
     "Open documentation" : "Άνοιγμα τεκμηρίωσης",
-    "Use a second factor besides your password to increase security for your account." : "Χρησιμοποιήστε έναν δεύτερο παράγοντα εκτός από το συνθηματικό σας για να αυξήσετε την ασφάλεια του λογαριασμού σας.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Εάν χρησιμοποιείτε εφαρμογές τρίτων για να συνδεθείτε στο Nextcloud, βεβαιωθείτε ότι έχετε δημιουργήσει και ρυθμίσει ένα συνθηματικό εφαρμογής για κάθε μία ξεχωριστά, πριν ενεργοποιήσετε την ταυτοποίηση δύο παραγόντων.",
     "Could not remove app." : "Αδυναμία αφαίρεσης της εφαρμογής.",
     "Could not update app." : "Αδυναμία ενημέρωσης της εφαρμογής.",
     "The new email address is %s" : "Η νέα διεύθυνση ηλεκτρονικής αλληλογραφίας είναι %s",
@@ -1034,6 +1033,8 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "Η εφαρμογή έχει ενεργοποιηθεί αλλά χρειάζεται ενημέρωση.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Σφάλμα: Αυτή η εφαρμογή δεν μπορεί να ενεργοποιηθεί επειδή καθιστά τον διακομιστή ασταθή",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Η εφαρμογή έχει ενεργοποιηθεί αλλά χρειάζεται ενημέρωση. Θα μεταφερθείτε στη σελίδα ενημέρωσης σε 5 δευτερόλεπτα.",
-    "Account documentation" : "Τεκμηρίωση λογαριασμού"
+    "Account documentation" : "Τεκμηρίωση λογαριασμού",
+    "Use a second factor besides your password to increase security for your account." : "Χρησιμοποιήστε έναν δεύτερο παράγοντα εκτός από το συνθηματικό σας για να αυξήσετε την ασφάλεια του λογαριασμού σας.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Εάν χρησιμοποιείτε εφαρμογές τρίτων για να συνδεθείτε στο Nextcloud, βεβαιωθείτε ότι έχετε δημιουργήσει και ρυθμίσει ένα συνθηματικό εφαρμογής για κάθε μία ξεχωριστά, πριν ενεργοποιήσετε την ταυτοποίηση δύο παραγόντων."
 },
 "nplurals=2; plural=(n != 1);");

@@ -799,9 +799,8 @@ OC.L10N.register(
     "Check out our blog" : "Pogledajte naš blog",
     "Subscribe to our newsletter" : "Pretplatite se na naše obavijesti",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Ovo izdanje Nextclouda nije podržano i nisu dostupne trenutne obavijesti.",
+    "Two-factor authentication" : "Dvofaktorska autentifikacija",
     "Open documentation" : "Otvori dokumentaciju",
-    "Use a second factor besides your password to increase security for your account." : "Koristite se i drugim faktorom pored zaporke kako biste povećali sigurnost svog računa.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Ako se za povezivanje s Nextcloudom koristite aplikacijama treće strane, stvorite i konfigurirajte lozinku za svaku aplikaciju prije omogućavanja drugog faktora za provođenje autentifikacije.",
     "Could not remove app." : "Nije moguće ukloniti aplikaciju.",
     "Could not update app." : "Nije moguće ažurirati aplikaciju.",
     "The new email address is %s" : "Nova adresa e-pošte je %s",
@@ -993,6 +992,8 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "Aplikacija je omogućena, ali ju je potrebno ažurirati.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Pogreška: ova aplikacija ne može biti omogućena jer čini poslužitelj nestabilnim",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Aplikacija je omogućena, ali je treba ažurirati. Za 5 sekundi bit ćete preusmjereni na stranicu za ažuriranje.",
-    "Account documentation" : "Dokumentacija za račune"
+    "Account documentation" : "Dokumentacija za račune",
+    "Use a second factor besides your password to increase security for your account." : "Koristite se i drugim faktorom pored zaporke kako biste povećali sigurnost svog računa.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Ako se za povezivanje s Nextcloudom koristite aplikacijama treće strane, stvorite i konfigurirajte lozinku za svaku aplikaciju prije omogućavanja drugog faktora za provođenje autentifikacije."
 },
 "nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;");
