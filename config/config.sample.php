@@ -3545,36 +3545,40 @@ $CONFIG = [
 	'background_jobs_expiration_days' => 60,
 
 	/**
-	 * Set server-wide default values for user config keys managed by the Config
-	 * Lexicon. These defaults are used when the user has not explicitly set a value.
-	 * The structure mirrors the app config lexicon: ``appId => [ configKey => value ]``.
+	 * Set default values for user config keys that an app declares in its
+	 * config lexicon. Only keys declared in the app's lexicon are affected.
+	 * The default is used when reading a single key and the user has not
+	 * stored a value for it.
 	 *
-	 * Example::
+	 * Use native PHP types matching the lexicon entry (``true``, ``10``),
+	 * not quoted strings. Values are cast without validation, so ``'false'``
+	 * for a boolean entry is read as ``true``.
 	 *
-	 *   'lexicon.default.userconfig' => [
-	 *       'files' => [
-	 *           'show_hidden' => 'false',
-	 *       ],
-	 *   ],
+	 * Format: ``'<appId>' => ['<configKey>' => <value>]``
 	 *
 	 * Defaults to ``[]``
 	 */
-	'lexicon.default.userconfig' => [],
+	'lexicon.default.userconfig' => [
+		'viewer' => [
+			'slideshow_delay' => 10,
+		],
+	],
 
 	/**
-	 * Enforce server-wide values for user config keys managed by the Config
-	 * Lexicon. Users cannot override enforced values. The structure is the same
-	 * as ``lexicon.default.userconfig``.
+	 * Enforce the defaults of user config keys that an app declares in its
+	 * config lexicon. Only keys declared in the app's lexicon are affected.
+	 * When reading a single key, the value from ``lexicon.default.userconfig``
+	 * (or the lexicon's own default) is returned and any value stored for the
+	 * user is ignored, but not deleted. Attempts to change the value through
+	 * the user config API are ignored.
 	 *
-	 * Example::
-	 *
-	 *   'lexicon.default.userconfig.enforced' => [
-	 *       'files' => [
-	 *           'show_hidden' => 'false',
-	 *       ],
-	 *   ],
+	 * Format: ``'<appId>' => ['<configKey>' => true]``
 	 *
 	 * Defaults to ``[]``
 	 */
-	'lexicon.default.userconfig.enforced' => [],
+	'lexicon.default.userconfig.enforced' => [
+		'viewer' => [
+			'slideshow_delay' => true,
+		],
+	],
 ];
