@@ -82,6 +82,12 @@ describe('Folder tree views', () => {
 		expect(treeDirs()).toEqual(['/Archive', '/Projectsbar'])
 	})
 
+	test('keeps all views when the moved folder is the user root', () => {
+		emit('files:node:moved', { node: folder('/Projects/Gamma'), oldSource: sourceRoot })
+
+		expect(treeDirs()).toContain('/Projects/Alpha/Docs')
+	})
+
 	test('does not touch views of other navigation sections', () => {
 		navigation.register(new View({
 			id: 'favorites-docs',
