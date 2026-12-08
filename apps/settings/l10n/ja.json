@@ -871,9 +871,8 @@
     "Check out our blog" : "私たちのブログを見てね！",
     "Subscribe to our newsletter" : "ニュースレターを購読する！",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "このコミュニティリリースのNextcloudは未サポートです。インスタント通知も利用できません。",
+    "Two-factor authentication" : "二要素認証",
     "Open documentation" : "ドキュメントを開く",
-    "Use a second factor besides your password to increase security for your account." : "アカウントのセキュリティを強化するには、パスワード以外に2番目の要素を使用してください。",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "サードパーティのアプリケーションを使用してNextcloudに接続する場合は、二要素認証を有効にする前に必ずそれぞれのアプリパスワードを作成して設定してください。",
     "Could not remove app." : "アプリを削除できませんでした。",
     "Could not update app." : "アプリを更新できませんでした。",
     "The new email address is %s" : "新しいメールアドレスは、%s です",
@@ -1067,6 +1066,8 @@
     "Error: This app cannot be enabled because it makes the server unstable" : "エラー：このアプリは、サーバーを不安定にするため、有効にすることができません。",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "アプリは有効ですが、更新が必要です。5秒後に更新ページにリダイレクトします。",
     "Account documentation" : "アカウント・ドキュメント",
+    "Use a second factor besides your password to increase security for your account." : "アカウントのセキュリティを強化するには、パスワード以外に2番目の要素を使用してください。",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "サードパーティのアプリケーションを使用してNextcloudに接続する場合は、二要素認証を有効にする前に必ずそれぞれのアプリパスワードを作成して設定してください。",
     "Time zone" : "タイムゾーン"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

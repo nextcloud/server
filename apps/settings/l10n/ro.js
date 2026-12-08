@@ -872,9 +872,8 @@ OC.L10N.register(
     "Check out our blog" : "Citește blogul nostru",
     "Subscribe to our newsletter" : "Abonează-te la newsletterul nostru",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Această versiune comunitară a Nextcloud nu beneficiază de suport, iar notificările instantanee nu sunt disponibile.",
+    "Two-factor authentication" : "Autentificare în doi pași",
     "Open documentation" : "Deschide documentația",
-    "Use a second factor besides your password to increase security for your account." : "Folosește un al doilea factor pe lângă parolă pentru a crește securitatea contului.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Dacă folosești aplicații terțe pentru a te conecta la Nextcloud, asigură-te că ai creat și configurat câte o parolă de aplicație pentru fiecare înainte de a activa autentificarea în doi pași.",
     "Could not remove app." : "Aplicația nu a putut fi eliminată.",
     "Could not update app." : "Aplicația nu a putut fi actualizată.",
     "The new email address is %s" : "Adresa de e-mail nouă este %s",
@@ -1068,6 +1067,8 @@ OC.L10N.register(
     "Error: This app cannot be enabled because it makes the server unstable" : "Eroare: această aplicație nu poate fi activată deoarece face serverul instabil",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Aplicația a fost activată, dar trebuie actualizată. Vei fi redirecționat la pagina de actualizare în 5 secunde.",
     "Account documentation" : "Documentația contului",
+    "Use a second factor besides your password to increase security for your account." : "Folosește un al doilea factor pe lângă parolă pentru a crește securitatea contului.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Dacă folosești aplicații terțe pentru a te conecta la Nextcloud, asigură-te că ai creat și configurat câte o parolă de aplicație pentru fiecare înainte de a activa autentificarea în doi pași.",
     "Time zone" : "Fus orar"
 },
 "nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?2:1));");

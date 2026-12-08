@@ -9,6 +9,8 @@ OC.L10N.register(
     "Could not add server" : "Kon server niet toevoegen",
     "Trusted servers" : "Vertrouwde servers",
     "Federation" : "Federatie",
+    "Connects trusted servers to support optional account discovery" : "Verbindt vertrouwde servers voor optioneel zoeken naar accounts",
+    "Manages trusted server connections, shared-secret exchange, and account discovery for optional federation features such as external account lookup." : "Beheert verbindingen met vertrouwde servers, de uitwisseling van gedeelde geheimen en het zoeken naar accounts voor optionele federatiefuncties, zoals het opzoeken van externe accounts.",
     "Could not add trusted server. Please try again later." : "Kon de vertrouwde server niet toevoegen. Probeer het later opnieuw.",
     "Add trusted server" : "Vertrouwde server toevoegen",
     "Server url" : "Server-URL",

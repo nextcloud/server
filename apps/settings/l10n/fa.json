@@ -821,9 +821,8 @@
     "Check out our blog" : "وبلاگ ما را ببینید",
     "Subscribe to our newsletter" : "در خبرنامه ما مشترک شوید",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "این انتشار انجمنی نکست‌کلود پشتیبانی نمی‌شود و اعلان‌های فوری در دسترس نیستند.",
+    "Two-factor authentication" : "احراز هویت دو مرحله‌ای",
     "Open documentation" : "باز کردن مستندات",
-    "Use a second factor besides your password to increase security for your account." : "برای افزایش امنیت حساب خود، علاوه بر رمز عبور از یک عامل دوم استفاده کنید.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "اگر از برنامه‌های شخص ثالث برای اتصال به نکست‌کلود استفاده می‌کنید، لطفاً قبل از فعال‌سازی احراز هویت دو عاملی، برای هرکدام یک رمز عبور مخصوص برنامه ایجاد و پیکربندی کنید.",
     "Could not remove app." : "امکان حذف برنامه وجود نداشت.",
     "Could not update app." : "امکان به‌روزرسانی برنامه وجود نداشت.",
     "The new email address is %s" : "آدرس ایمیل جدید %s است",
@@ -1017,6 +1016,8 @@
     "Error: This app cannot be enabled because it makes the server unstable" : "خطا: این برنامه نمی‌تواند فعال شود زیرا باعث ناپایداری سرور می‌شود.",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "برنامه فعال شده است اما نیاز به به‌روزرسانی دارد. تا ۵ ثانیه دیگر به صفحه به‌روزرسانی هدایت می‌شوید.",
     "Account documentation" : "مستندات حساب",
+    "Use a second factor besides your password to increase security for your account." : "برای افزایش امنیت حساب خود، علاوه بر رمز عبور از یک عامل دوم استفاده کنید.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "اگر از برنامه‌های شخص ثالث برای اتصال به نکست‌کلود استفاده می‌کنید، لطفاً قبل از فعال‌سازی احراز هویت دو عاملی، برای هرکدام یک رمز عبور مخصوص برنامه ایجاد و پیکربندی کنید.",
     "Time zone" : "منطقه زمانی"
 },"pluralForm" :"nplurals=2; plural=(n > 1);"
 }

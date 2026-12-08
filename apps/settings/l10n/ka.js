@@ -474,9 +474,8 @@ OC.L10N.register(
     "Check out our blog" : "Check out our blog",
     "Subscribe to our newsletter" : "Subscribe to our newsletter",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "This community release of Nextcloud is unsupported and instant notifications are unavailable.",
+    "Two-factor authentication" : "2FA",
     "Open documentation" : "Open documentation",
-    "Use a second factor besides your password to increase security for your account." : "Use a second factor besides your password to increase security for your account.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication.",
     "Could not remove app." : "Could not remove app.",
     "Could not update app." : "Could not update app.",
     "The new email address is %s" : "The new email address is %s",
@@ -560,6 +559,8 @@ OC.L10N.register(
     "The app will be downloaded from the App Store" : "The app will be downloaded from the App Store",
     "Error: This app cannot be enabled because it makes the server unstable" : "Error: This app cannot be enabled because it makes the server unstable",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds.",
-    "Account documentation" : "Account documentation"
+    "Account documentation" : "Account documentation",
+    "Use a second factor besides your password to increase security for your account." : "Use a second factor besides your password to increase security for your account.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication."
 },
 "nplurals=2; plural=(n!=1);");

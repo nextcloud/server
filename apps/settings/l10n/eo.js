@@ -243,8 +243,8 @@ OC.L10N.register(
     "Check out our blog" : "Vizitu nian blogon",
     "Subscribe to our newsletter" : "Aboni nian retan bultenon",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Tiu elkomunuma eldono de Nextcloud ne estas subtenata, kaj tuj-sciigoj ne disponeblas.",
+    "Two-factor authentication" : "Dufaza aŭtentigo",
     "Open documentation" : "Malfermi la dokumentaron",
-    "Use a second factor besides your password to increase security for your account." : "Uzu duan fazon krom via pasvorto por plisekurigi vian konton.",
     "The new email address is %s" : "La nova retpoŝtadreso estas %s",
     "Apps" : "Aplikaĵoj",
     "Personal info" : "Persona informo",
@@ -295,6 +295,7 @@ OC.L10N.register(
     "App bundles" : "Aplikaĵaj kuniĝoj",
     "Download and enable" : "Elŝuti kaj ŝalti",
     "Disable" : "Malŝalti",
-    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "La aplikaĵo estis ŝaltita, sed ĝi bezonas ĝisdatiĝi. Vi estos direktita al ĝisdatiga paĝon post 5 sekundoj."
+    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "La aplikaĵo estis ŝaltita, sed ĝi bezonas ĝisdatiĝi. Vi estos direktita al ĝisdatiga paĝon post 5 sekundoj.",
+    "Use a second factor besides your password to increase security for your account." : "Uzu duan fazon krom via pasvorto por plisekurigi vian konton."
 },
 "nplurals=2; plural=(n != 1);");

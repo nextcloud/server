@@ -309,9 +309,8 @@ OC.L10N.register(
     "Follow us on Mastodon" : "Sighi·nos in Mastodon",
     "Check out our blog" : "Leghe·ti su blog nostru",
     "Subscribe to our newsletter" : "Iscrie·ti a sa lista de messàgios nostra",
+    "Two-factor authentication" : "Autenticatzione a duos fatores",
     "Open documentation" : "Aberi documentatzione",
-    "Use a second factor besides your password to increase security for your account." : "Imprea unu segundu fatore a parte sa crae tua pro crèschere sa seguresa de su contu tuo.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Si impreas aplicatziones de sa de tres partes pro ti connètere a Nextcloud, assegura•ti de creare e cunfigurare una crae pro cada aplicatzione antis de ativare su segundu fatore de autenticatzione.",
     "The new email address is %s" : "S'indiritzu nou de posta eletrònica est %s",
     "Apps" : "Aplicatziones",
     "Personal info" : "Informatziones personales",
@@ -373,6 +372,8 @@ OC.L10N.register(
     "Disable" : "Disativa",
     "The app will be downloaded from the App Store" : "S'aplicatzione s'at a iscarrigare dae sa butega de is aplicatziones",
     "Error: This app cannot be enabled because it makes the server unstable" : "Errore: Custa aplicatzione non si podet ativare ca faghet su serbidore no istàbile",
-    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "S'aplicatzione est istada ativada ma tenet bisòngiu de un'agiornamentu. T'amus a deretare a sa pàgina de agiornamentu tra 5 segundos."
+    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "S'aplicatzione est istada ativada ma tenet bisòngiu de un'agiornamentu. T'amus a deretare a sa pàgina de agiornamentu tra 5 segundos.",
+    "Use a second factor besides your password to increase security for your account." : "Imprea unu segundu fatore a parte sa crae tua pro crèschere sa seguresa de su contu tuo.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Si impreas aplicatziones de sa de tres partes pro ti connètere a Nextcloud, assegura•ti de creare e cunfigurare una crae pro cada aplicatzione antis de ativare su segundu fatore de autenticatzione."
 },
 "nplurals=2; plural=(n != 1);");

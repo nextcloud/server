@@ -325,6 +325,7 @@ OC.L10N.register(
     "Account name or email" : "Názov účtu alebo e-mail",
     "Account name" : "Názov účtu",
     "Log in with a device" : "Prihlásiť sa pomocou zariadenia",
+    "Login name or email" : "Prihlasovacie meno alebo e-mail",
     "Your account is not setup for passwordless login." : "Váš účet nie je nastavený pre bezheslové overovanie.",
     "Your connection is not secure" : "Pripojenie nie je bezpečné",
     "Passwordless authentication is only available over a secure connection." : "Bezheslové overovanie je dostupné len cez zabezpečené pripojenie.",

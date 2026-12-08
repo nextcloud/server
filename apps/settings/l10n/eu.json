@@ -740,9 +740,8 @@
     "Check out our blog" : "Gure bloga kontsultatu",
     "Subscribe to our newsletter" : "Izena eman gure buletinean",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Nextcloud komunitate bertsio honek ez du laguntza-zerbitzurik eta berehalako jakinarazpenak ez daude eskuragarri.",
+    "Two-factor authentication" : "Bi faktoreko autentifikazioa",
     "Open documentation" : "Ireki dokumentazioa",
-    "Use a second factor besides your password to increase security for your account." : "Zure pasahitzaz gain bigarren faktore bat erabiltzeak zure kontua seguruago egingo du.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Hirugarrenen aplikazioak erabiltzen badituzu Nextcloud-era konektatzeko, ziurtatu bakoitzarentzako aplikazioaren pasahitza sortu eta konfiguratzen duzula bigarren faktorearen autentifikazioa gaitu aurretik.",
     "Could not remove app." : "Ezin izan da kendu aplikazioa.",
     "Could not update app." : "Ezin izan da aplikazioa eguneratu.",
     "The new email address is %s" : "E-posta helbide berria hau da: %s",
@@ -883,6 +882,8 @@
     "Error: This app cannot be enabled because it makes the server unstable" : "Errorea: aplikazio hau ezin da gaitu zerbitzaria ezegonkorra izatea eragiten duelako",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Aplikazioa gaitu da baina eguneratu behar da. Eguneratze orrira joango zara 5 segundotan.",
     "Account documentation" : "Kontuen dokumentazioa",
+    "Use a second factor besides your password to increase security for your account." : "Zure pasahitzaz gain bigarren faktore bat erabiltzeak zure kontua seguruago egingo du.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Hirugarrenen aplikazioak erabiltzen badituzu Nextcloud-era konektatzeko, ziurtatu bakoitzarentzako aplikazioaren pasahitza sortu eta konfiguratzen duzula bigarren faktorearen autentifikazioa gaitu aurretik.",
     "Time zone" : "Ordu-zona"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

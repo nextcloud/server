@@ -665,6 +665,7 @@
     "Pronouns" : "Pronoms",
     "Role" : "Càrrec",
     "X (formerly Twitter)" : "X (abans Twitter)",
+    "Bluesky" : "Bluesky",
     "Website" : "Lloc web",
     "Profile visibility" : "Visibilitat del perfil",
     "Private" : "Privat",
@@ -710,9 +711,8 @@
     "Check out our blog" : "Consulteu el nostre bloc",
     "Subscribe to our newsletter" : "Subscriviu-vos al nostre butlletí",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Aquest llançament de la comunitat de Nextcloud no és compatible i les notificacions instantànies no estan disponibles.",
+    "Two-factor authentication" : "Autenticació de doble factor",
     "Open documentation" : "Obre la documentació",
-    "Use a second factor besides your password to increase security for your account." : "Feu servir un segon factor a més de la vostra contrasenya per augmentar la seguretat del vostre compte.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Si utilitzeu aplicacions de tercers per a connectar-vos a Nextcloud, assegureu-vos de crear i configurar una contrasenya d'aplicació per a cadascuna abans d'habilitar l'autenticació de segon factor.",
     "Could not remove app." : "No s'ha pogut suprimir l'aplicació.",
     "Could not update app." : "No s'ha pogut actualitzar l'aplicació.",
     "The new email address is %s" : "La nova adreça de correu electrònic és %s",
@@ -872,6 +872,8 @@
     "The app has been enabled but needs to be updated." : "L'aplicació s'ha habilitat, però s'ha d'actualitzar.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Error: aquesta aplicació no es pot habilitar perquè fa que el servidor sigui inestable",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "L'aplicació s'ha habilitat però ha de ser actualitzada. Sereu redirigits a la pàgina d’actualització d'aquí 5 segons.",
-    "Account documentation" : "Documentació del compte"
+    "Account documentation" : "Documentació del compte",
+    "Use a second factor besides your password to increase security for your account." : "Feu servir un segon factor a més de la vostra contrasenya per augmentar la seguretat del vostre compte.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Si utilitzeu aplicacions de tercers per a connectar-vos a Nextcloud, assegureu-vos de crear i configurar una contrasenya d'aplicació per a cadascuna abans d'habilitar l'autenticació de segon factor."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

@@ -9,6 +9,8 @@ OC.L10N.register(
     "Could not add server" : "無法加入伺服器",
     "Trusted servers" : "信任的伺服器",
     "Federation" : "聯邦",
+    "Connects trusted servers to support optional account discovery" : "連接受信任的伺服器，以支援選用的帳戶探索功能。",
+    "Manages trusted server connections, shared-secret exchange, and account discovery for optional federation features such as external account lookup." : "管理受信任伺服器的連線、共享密鑰交換及帳戶探索，以支援外部帳戶查詢等選用的聯合雲端功能。",
     "Could not add trusted server. Please try again later." : "無法新增受信任的伺服器。請稍後再試。",
     "Add trusted server" : "新增受信任的伺服器",
     "Server url" : "伺服器 URL",
