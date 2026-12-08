@@ -906,9 +906,8 @@ OC.L10N.register(
     "Check out our blog" : "Kolla in vår blogg",
     "Subscribe to our newsletter" : "Prenumerera på vårt nyhetsbrev",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Den här communityversionen av Nextcloud saknar support och direktaviseringar är inte tillgängliga.",
+    "Two-factor authentication" : "Tvåfaktorsautentisering",
     "Open documentation" : "Öppna dokumentationen",
-    "Use a second factor besides your password to increase security for your account." : "Använd en andra faktor utöver ditt lösenord för att öka säkerheten för ditt konto.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Om du använder tredjepartsappar för att ansluta till Nextcloud ska du skapa och konfigurera ett applösenord för var och en innan tvåfaktorautentisering aktiveras.",
     "Could not remove app." : "Det gick inte att ta bort appen.",
     "Could not update app." : "Det gick inte att uppdatera appen.",
     "The new email address is %s" : "Den nya e-postadressen är %s",
@@ -1102,6 +1101,8 @@ OC.L10N.register(
     "Error: This app cannot be enabled because it makes the server unstable" : "Fel: Appen kan inte aktiveras eftersom den gör servern instabil",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Appen har aktiverats men måste uppdateras. Du kommer att omdirigeras till uppdateringssidan om 5 sekunder.",
     "Account documentation" : "Kontodokumentation",
+    "Use a second factor besides your password to increase security for your account." : "Använd en andra faktor utöver ditt lösenord för att öka säkerheten för ditt konto.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Om du använder tredjepartsappar för att ansluta till Nextcloud ska du skapa och konfigurera ett applösenord för var och en innan tvåfaktorautentisering aktiveras.",
     "Time zone" : "Tidszon"
 },
 "nplurals=2; plural=(n != 1);");

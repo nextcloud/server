@@ -7,6 +7,8 @@
     "Could not add server" : "Det gick inte att lägga till servern",
     "Trusted servers" : "Betrodda servrar",
     "Federation" : "Federation",
+    "Connects trusted servers to support optional account discovery" : "Ansluter betrodda servrar för att stödja valfri kontoupptäckt.",
+    "Manages trusted server connections, shared-secret exchange, and account discovery for optional federation features such as external account lookup." : "Hanterar anslutningar till betrodda servrar, utbyte av delade hemligheter och kontoupptäckt för valfria federeringsfunktioner, till exempel extern kontosökning.",
     "Could not add trusted server. Please try again later." : "Det gick inte att lägga till den betrodda servern. Försök igen senare.",
     "Add trusted server" : "Lägg till betrodd server",
     "Server url" : "Serverwebbadress",

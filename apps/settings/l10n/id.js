@@ -865,9 +865,8 @@ OC.L10N.register(
     "Check out our blog" : "Cek blog kami",
     "Subscribe to our newsletter" : "Berlangganan surat berita kami",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Rilis komunitas Nextcloud ini tidak didukung dan pemberitahuan instan tidak tersedia.",
+    "Two-factor authentication" : "Otentikasi Two-factor",
     "Open documentation" : "Buka dokumentasi",
-    "Use a second factor besides your password to increase security for your account." : "Gunakan faktor kedua selain kata sandi Anda untuk meningkatkan keamanan akun Anda.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Jika Anda menggunakan aplikasi pihak ketiga untuk terhubung ke Nextcloud, pastikan untuk membuat dan mengonfigurasi kata sandi aplikasi untuk masing-masing sebelum mengaktifkan autentikasi faktor kedua.",
     "Could not remove app." : "Tidak dapat hapus aplikasi.",
     "Could not update app." : "Tidak dapat perbarui aplikasi.",
     "The new email address is %s" : "Alamat email barunya yaitu %s",
@@ -1061,6 +1060,8 @@ OC.L10N.register(
     "Error: This app cannot be enabled because it makes the server unstable" : "Kesalahan: Aplikasi ini tidak dapat diaktifkan karena membuat server tidak stabil",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Aplikasi diaktifkan namun butuh diperbarui. Anda akan dialihkan ke halaman pembaruan dalam 5 detik.",
     "Account documentation" : "Dokumentasi akun",
+    "Use a second factor besides your password to increase security for your account." : "Gunakan faktor kedua selain kata sandi Anda untuk meningkatkan keamanan akun Anda.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Jika Anda menggunakan aplikasi pihak ketiga untuk terhubung ke Nextcloud, pastikan untuk membuat dan mengonfigurasi kata sandi aplikasi untuk masing-masing sebelum mengaktifkan autentikasi faktor kedua.",
     "Time zone" : "Zona waktu"
 },
 "nplurals=1; plural=0;");

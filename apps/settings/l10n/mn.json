@@ -866,9 +866,8 @@
     "Check out our blog" : "Манай блогийг үзэх",
     "Subscribe to our newsletter" : "Мэдээллийн товхимолд бүртгүүлэх",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Nextcloud-ийн энэ хамтын нийгэмлэгийн хувилбар дэмжлэггүй бөгөөд шуурхай мэдэгдлүүд боломжгүй.",
+    "Two-factor authentication" : "Хоёр шатлалт нэвтрэлт",
     "Open documentation" : "бичиг баримт нээх",
-    "Use a second factor besides your password to increase security for your account." : "Бүртгэлийнхээ аюулгүй байдлыг нэмэгдүүлэхийн тулд нууц үгийнхээ зэрэгцээ хоёр дахь хүчин зүйлийг ашиглана уу.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Хэрэв та Nextcloud руу холбогдохдоо гуравдагч аппууд ашигладаг бол хоёр дахь хүчин зүйлийн нэвтрэлтийг идэвхжүүлэхээсээ өмнө тус бүрт апп нууц үг үүсгэж тохируулна уу.",
     "Could not remove app." : "Апп устгах боломжгүй.",
     "Could not update app." : "Апп шинэчлэх боломжгүй.",
     "The new email address is %s" : "Шинэ и-мэйл хаяг %s",
@@ -1062,6 +1061,8 @@
     "Error: This app cannot be enabled because it makes the server unstable" : "Алдаа: Энэ апп серверийг тогтворгүй болгодог тул идэвхжүүлэх боломжгүй",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Апп идэвхжсэн боловч шинэчлэх шаардлагатай. Та 5 секундын дараа шинэчлэлтийн хуудас руу шилжинэ.",
     "Account documentation" : "Бүртгэлийн баримт бичиг",
+    "Use a second factor besides your password to increase security for your account." : "Бүртгэлийнхээ аюулгүй байдлыг нэмэгдүүлэхийн тулд нууц үгийнхээ зэрэгцээ хоёр дахь хүчин зүйлийг ашиглана уу.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Хэрэв та Nextcloud руу холбогдохдоо гуравдагч аппууд ашигладаг бол хоёр дахь хүчин зүйлийн нэвтрэлтийг идэвхжүүлэхээсээ өмнө тус бүрт апп нууц үг үүсгэж тохируулна уу.",
     "Time zone" : "Цагийн бүс"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

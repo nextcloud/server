@@ -252,8 +252,8 @@ OC.L10N.register(
     "Follow us on Mastodon" : "Heuliit arc'hanomp war Mastodon",
     "Check out our blog" : "Sellit ouzh hon vlog",
     "Subscribe to our newsletter" : "Koumannantit d'hon kemenadennoù nevesadur",
+    "Two-factor authentication" : "Eil- elfenn dilesa",
     "Open documentation" : "Digeriñ an dielvadur",
-    "Use a second factor besides your password to increase security for your account." : "Implijour un eil-elfenn d'ho ger-tremen a gwella urentez o c'hont.",
     "The new email address is %s" : "Ar chom-lec'h postel nevez a zo %s",
     "Apps" : "Meziant",
     "Personal info" : "Titouroù personel",
@@ -301,6 +301,7 @@ OC.L10N.register(
     "Featured apps" : "Meziant perzhiet",
     "Download and enable" : "Pellgargañ ha aotreañ",
     "Disable" : "Disaotreañ",
-    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Aotreet eo bet ar meziant mes ezomm e deus bezhan adnevesaet. Kaset a voc'h d'ar bajenn adneveziñ a benn 5 eilenn."
+    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Aotreet eo bet ar meziant mes ezomm e deus bezhan adnevesaet. Kaset a voc'h d'ar bajenn adneveziñ a benn 5 eilenn.",
+    "Use a second factor besides your password to increase security for your account." : "Implijour un eil-elfenn d'ho ger-tremen a gwella urentez o c'hont."
 },
 "nplurals=5; plural=((n%10 == 1) && (n%100 != 11) && (n%100 !=71) && (n%100 !=91) ? 0 :(n%10 == 2) && (n%100 != 12) && (n%100 !=72) && (n%100 !=92) ? 1 :(n%10 ==3 || n%10==4 || n%10==9) && (n%100 < 10 || n% 100 > 19) && (n%100 < 70 || n%100 > 79) && (n%100 < 90 || n%100 > 99) ? 2 :(n != 0 && n % 1000000 == 0) ? 3 : 4);");

@@ -615,8 +615,8 @@ OC.L10N.register(
     "Check out our blog" : "Visita nuestro blog",
     "Subscribe to our newsletter" : "Suscribete a nuestro boletín",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "El lanzamiento de esta versión para la comunidad de Nextcloud no cuenta con soporte y las notificaciones instantáneas no están disponibles.",
+    "Two-factor authentication" : "Autenticación de dos factores",
     "Open documentation" : "Abrir documentación",
-    "Use a second factor besides your password to increase security for your account." : "Use un segundo factor además de su contraseña para incrementar la seguridad de su cuenta. ",
     "Could not remove app." : "No se pudo eliminar la aplicación.",
     "Could not update app." : "No se pudo actualizar la aplicación.",
     "The new email address is %s" : "La nueva dirección de correo electrónico es %s",
@@ -746,6 +746,7 @@ OC.L10N.register(
     "The app has been enabled but needs to be updated." : "Esta app ha sido habilitada pero requiere ser actualizada.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Error: Esta aplicación no se puede habilitar porque genera inestabilidad en el servidor",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "La aplicación ha sido habilitada pero necesita ser actualizada. Serás redireccionado a la página de actualización en 5 segundos. ",
-    "Account documentation" : "Documentación de la cuenta"
+    "Account documentation" : "Documentación de la cuenta",
+    "Use a second factor besides your password to increase security for your account." : "Use un segundo factor además de su contraseña para incrementar la seguridad de su cuenta. "
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");
