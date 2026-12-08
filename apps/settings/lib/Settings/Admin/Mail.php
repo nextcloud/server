@@ -70,14 +70,14 @@ class Mail implements IDelegatedSettings {
 		}
 
 		$smtpOptions = $this->config->getSystemValue('mail_smtpstreamoptions', []);
-+		$allowSelfSigned = (bool)($smtpOptions['ssl']['allow_self_signed'] ?? false);
-+		$verifyPeer = (bool)($smtpOptions['ssl']['verify_peer'] ?? true);
-+		$verifyPeerName = (bool)($smtpOptions['ssl']['verify_peer_name'] ?? true);
-+		$verificationMode = match ([$allowSelfSigned, $verifyPeer, $verifyPeerName]) {
-+			[false, true, true] => 'enabled',
-+			[true, false, false] => 'disabled',
-+			default => 'custom',
-+		};
+		$allowSelfSigned = (bool)($smtpOptions['ssl']['allow_self_signed'] ?? false);
+		$verifyPeer = (bool)($smtpOptions['ssl']['verify_peer'] ?? true);
+		$verifyPeerName = (bool)($smtpOptions['ssl']['verify_peer_name'] ?? true);
+		$verificationMode = match ([$allowSelfSigned, $verifyPeer, $verifyPeerName]) {
+			[false, true, true] => 'enabled',
+			[true, false, false] => 'disabled',
+			default => 'custom',
+		};
 		$this->initialState->provideInitialState('settingsAdminMailConfig', [
 			'mail_domain' => $this->config->getSystemValue('mail_domain', ''),
 			'mail_from_address' => $this->config->getSystemValue('mail_from_address', ''),
