@@ -54,7 +54,7 @@ class PublicKeyTokenMapper extends QBMapper {
 	}
 
 	/**
-	 * Delete tokens whose explicit expiration date lies before the given time.
+	 * Delete tokens whose explicit or hard expiration date lies before the given time.
 	 * Remote wipe tokens are kept, they have their own retention.
 	 *
 	 * @return int number of deleted tokens
@@ -79,12 +79,24 @@ class PublicKeyTokenMapper extends QBMapper {
 			->executeQuery()
 			->fetchFirstColumn();
 
+		// The OAuth refresh is refused past max_expires, so those tokens go as well
+		$qb = $this->db->getQueryBuilder();
+		$pastMaxLifetime = $qb->select('id')
+			->from($this->tableName)
+			->where($qb->expr()->gt('max_expires', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->lt('max_expires', $qb->createNamedParameter($expiredBefore, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->neq('type', $qb->createNamedParameter(IToken::WIPE_TOKEN, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('version', $qb->createNamedParameter(PublicKeyToken::VERSION, IQueryBuilder::PARAM_INT)))
+			->executeQuery()
+			->fetchFirstColumn();
+
 		$qb = $this->db->getQueryBuilder();
 		$qb->delete($this->tableName)
 			->where($qb->expr()->in('id', $qb->createParameter('ids')));
 
 		$deleted = 0;
-		foreach (array_chunk(array_diff($expired, $oauthTokens), IQueryBuilder::MAX_IN_PARAMETERS) as $ids) {
+		$toDelete = array_unique(array_merge(array_diff($expired, $oauthTokens), $pastMaxLifetime));
+		foreach (array_chunk($toDelete, IQueryBuilder::MAX_IN_PARAMETERS) as $ids) {
 			$qb->setParameter('ids', $ids, IQueryBuilder::PARAM_INT_ARRAY);
 			$deleted += $qb->executeStatement();
 		}

@@ -11,6 +11,7 @@ namespace OC\Authentication\Token;
 use OC\Authentication\Exceptions\ExpiredTokenException;
 use OC\Authentication\Exceptions\InvalidTokenException;
 use OC\Authentication\Exceptions\PasswordlessTokenException;
+use OC\Authentication\Exceptions\TokenMaxLifetimeExpiredException;
 use OC\Authentication\Exceptions\TokenPasswordExpiredException;
 use OC\Authentication\Exceptions\WipeTokenException;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -206,6 +207,11 @@ class PublicKeyTokenProvider implements IProvider {
 	private function checkToken($token): void {
 		if ($token->getType() === OCPIToken::WIPE_TOKEN) {
 			throw new WipeTokenException($token);
+		}
+
+		// Checked before expires: OAuth2 refreshes tokens that are only past their expires date
+		if ($token instanceof PublicKeyToken && (int)$token->getMaxExpires() !== 0 && $token->getMaxExpires() < $this->time->getTime()) {
+			throw new TokenMaxLifetimeExpiredException($token);
 		}
 
 		if ((int)$token->getExpires() !== 0 && $token->getExpires() < $this->time->getTime()) {
@@ -559,6 +565,15 @@ class PublicKeyTokenProvider implements IProvider {
 		$dbToken->setLastActivity($this->time->getTime());
 		$dbToken->setLastCheck($this->time->getTime());
 		$dbToken->setVersion(PublicKeyToken::VERSION);
+
+		$maxLifetime = $this->config->getSystemValueInt('token_auth_max_lifetime', 0);
+		if ($type === OCPIToken::PERMANENT_TOKEN && $maxLifetime > 0) {
+			$maxExpires = $this->time->getTime() + $maxLifetime;
+			$dbToken->setMaxExpires($maxExpires);
+			if (!$expires || $expires > $maxExpires) {
+				$expires = $maxExpires;
+			}
+		}
 
 		if ($expires !== null) {
 			$dbToken->setExpires($expires);
