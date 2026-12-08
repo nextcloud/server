@@ -80,11 +80,16 @@ class Imaginary extends ProviderV2 {
 
 		switch ($file->getMimeType()) {
 			case 'image/heic':
-				// Autorotate seems to be broken for Heic so disable for that
+			case 'image/heif':
+				// Autorotate fails on HEIF files, which are decoded upright
 				$autorotate = false;
 				$mimeType = 'jpeg';
 				break;
 			case 'image/gif':
+				// Autorotate fails on GIF files, which hold no orientation
+				$autorotate = false;
+				$mimeType = 'png';
+				break;
 			case 'image/png':
 				$mimeType = 'png';
 				break;
