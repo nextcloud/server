@@ -34,7 +34,7 @@ class UpdateAppsShellTest(unittest.TestCase):
         )
 
     def make_build_apps(self):
-        apps = ["groupfolders", "logreader", "notifications"]
+        apps = ["bav", "logreader", "notifications"]
         self.make_apps([*apps, "activity"])
         for app in [*apps, "activity"]:
             (self.root / "apps" / app / ".git").mkdir()
@@ -152,14 +152,14 @@ class UpdateAppsShellTest(unittest.TestCase):
         self.make_build_apps()
         result = self.run_script(
             "--build", "--dev", "--jobs=999999999999999999999999",
-            "--only", "groupfolders activity logreader notifications",
+            "--only", "bav activity logreader notifications",
             "--exclude", "logreader notifications",
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             self.result_lines(),
-            ["update groupfolders", "update activity",
-             "start groupfolders", "end groupfolders"],
+            ["update bav", "update activity",
+             "start bav", "end bav"],
         )
         self.make_apps(["files_archive"])
         (self.root / "apps" / "files_archive" / ".git").mkdir()

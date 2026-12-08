@@ -83,13 +83,24 @@ def main(argv=None):
         print(f"::notice file={path}::No dedicated test is registered for this tool.", flush=True)
     if "Makefile" in files:
         print("::notice file=Makefile::Dedicated tests cover official component targets and app exclusions, not every target in full.", flush=True)
+    failures = []
     for test in tests:
         print(f"Running {test}", flush=True)
         if test == POLICY_TEST:
             command = ["node", "--test", test]
         else:
             command = [sys.executable, "-m", "unittest", test]
-        subprocess.run(command, cwd=ROOT, check=True)
+        try:
+            subprocess.run(command, cwd=ROOT, check=True)
+        except (subprocess.CalledProcessError, OSError) as error:
+            print(f"::error file={test}::Test suite failed: {error}", file=sys.stderr, flush=True)
+            failures.append(test)
+    if failures:
+        print(
+            f"Failed {len(failures)}/{len(tests)} tooling suites: {', '.join(failures)}",
+            file=sys.stderr,
+        )
+        return 1
     if not tests:
         print("No dedicated tests selected; see notices for tools without coverage.", flush=True)
     return 0

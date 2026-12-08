@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { matchesGlob } from 'node:path'
 import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
 
 const workflows = new URL('../workflows/', import.meta.url)
 const phpChecks = [
@@ -48,6 +49,13 @@ function selects(name, path, group = 'src') {
 	const patterns = filters(name)[group]
 	assert.ok(patterns, `${name}: missing ${group} filter`)
 	return patterns.some((pattern) => matchesGlob(path, pattern))
+}
+
+function job(name, id) {
+	const source = readFileSync(new URL(name, workflows), 'utf8')
+	const block = source.split(new RegExp(`^  ${id}:\\n`, 'm'))[1]?.split(/^  [\w-]+:\n/m)[0]
+	assert.ok(block, `${name}: missing ${id} job`)
+	return block
 }
 
 test('workflow YAML changes select their consumers, not unrelated application suites', () => {
@@ -115,8 +123,8 @@ test('root and build tooling changes do not fan out into application suites', ()
 
 test('script consumers retain directly related checks without unrelated suites', () => {
 	const consumers = {
-		'build/demi.sh': ['npm-build.yml'],
-		'build/npm-post-build.sh': ['npm-build.yml'],
+		'build/demi.sh': ['npm-build.yml', 'playwright.yml'],
+		'build/npm-post-build.sh': ['npm-build.yml', 'playwright.yml'],
 		'build/integration/run.sh': ['integration-mariadb.yml'],
 		'build/openapi-checker.sh': ['openapi.yml'],
 	}
@@ -155,4 +163,73 @@ test('Composer fixture prerequisites are selected only for dependency tests or a
 	for (const file of ['Makefile', 'build/pack-apps.sh', '.github/workflows/phpunit.yml']) {
 		assert.equal(selects('tooling.yml', file, 'composer'), false, file)
 	}
+})
+
+test('browser checks retain runtime, dependency, build, and browser-fixture inputs', () => {
+	for (const file of [
+		'lib/private/Files/Cache/Cache.php', 'remote.php', 'version.php', 'occ',
+		'apps/files/appinfo/info.xml', 'apps/files/src/views/Files.vue',
+		'core/css/server.scss', 'core/img/logo.svg', 'ocs/routes.php',
+		'ocs-provider/index.php', 'resources/config/mimetypemapping.dist.json',
+		'dist/core-main.js', '3rdparty', '3rdparty/autoload.php', '.gitmodules',
+		'composer.json', 'vendor-bin/phpunit/composer.lock',
+		'package.json', 'build/frontend/package-lock.json',
+		'build/frontend/webpack.config.js', 'build/icons.mjs',
+		'build/frontend-legacy/patches/example.patch',
+		'playwright.config.ts', 'tests/playwright/start-nextcloud-server.js',
+		'tests/playwright/support/fixtures/example.json', 'tests/data/images/image.jpg',
+	]) {
+		assert.ok(selects('playwright.yml', file), file)
+	}
+})
+
+test('browser routing runs manually or on detection errors and accepts only legitimate skips', () => {
+	const changes = job('playwright.yml', 'changes')
+	assert.match(changes, /src: \$\{\{ steps\.changes\.outcome == 'failure' && 'true' \|\| steps\.changes\.outputs\.src \}\}/)
+	assert.match(changes, /if: github.event_name != 'workflow_dispatch'/)
+	assert.match(changes, /continue-on-error: true/)
+	assert.match(changes, /fetch-depth: 0/)
+	assert.match(changes, /base: \$\{\{ github.event_name == 'push' && github.event.before \|\| github.ref \}\}/)
+	const setup = job('playwright.yml', 'playwright-setup')
+	assert.match(setup, /^    needs: changes$/m)
+	const condition = setup.match(/^    if: (.+)$/m)?.[1]
+	assert.ok(condition)
+	const summary = job('playwright.yml', 'summary')
+	assert.match(summary, /^    if: always\(\)$/m)
+	const dependencies = summary.match(/^    needs: \[([^\]]+)\]$/m)?.[1].split(',').map((id) => id.trim())
+	assert.deepEqual(dependencies, ['changes', 'playwright-setup', 'playwright-tests'])
+	const failure = summary.match(/run: if \$\{\{ (.+) \}\}; then exit 1; fi/)?.[1]
+	assert.ok(failure)
+
+	const cases = [
+		['unrelated tools', 'false', 'success', 'skipped', 'skipped', false, false],
+		['application change', 'true', 'success', 'success', 'success', true, false],
+		['manual dispatch', undefined, 'success', 'success', 'success', true, false],
+		['filter step error', '', 'success', 'success', 'success', true, false],
+		['detection job failure', '', 'failure', 'skipped', 'skipped', false, true],
+		['cancelled detection', 'false', 'cancelled', 'skipped', 'skipped', false, true],
+		['setup failure', 'true', 'success', 'failure', 'skipped', true, true],
+		['test failure', 'true', 'success', 'success', 'failure', true, true],
+		['test cancellation', 'true', 'success', 'success', 'cancelled', true, true],
+		['unexpected skip', 'true', 'success', 'success', 'skipped', true, true],
+	]
+	for (const [label, src, detected, prepared, tested, shouldRun, shouldFail] of cases) {
+		const context = {
+			needs: {
+				changes: { outputs: { src }, result: detected },
+				'playwright-setup': { result: prepared },
+				'playwright-tests': { result: tested },
+			},
+		}
+		// GitHub allows hyphenated job IDs after a dot; JavaScript needs brackets.
+		const evaluate = (expression) => runInNewContext(expression.replace(/\bneeds\.([\w-]+)/g, "needs['$1']"), context)
+		assert.equal(detected === 'success' && evaluate(condition), shouldRun, label)
+		assert.equal(evaluate(failure), shouldFail, label)
+	}
+})
+
+test('workflow policy runs independently even when no tooling changes are selected', () => {
+	const policy = job('tooling.yml', 'policy')
+	assert.doesNotMatch(policy, /^\s+(?:if|needs):/m)
+	assert.match(policy, /run: node --test \.github\/tests\/workflow-filters\.test\.mjs/)
 })

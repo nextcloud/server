@@ -22,6 +22,11 @@ checks no longer match all of `build/`.
 
 ## Tooling checks
 
+The lightweight workflow-routing policy job runs on every pull request and push
+to `cjh-stable35`, and on manual dispatch, independently of changed-file
+selection. A successful tooling job with no selected suites is not evidence that
+the full tooling suite passed.
+
 The repository tooling workflow routes root/build Python and shell changes,
 root Python test changes, and `Makefile` changes to dedicated tests:
 
@@ -55,11 +60,15 @@ release and uses `SUPPORT_CACHE`. Both apps are excluded from the other
 distribution archives.
 
 Direct consumers still run: `build/demi.sh` and `build/npm-post-build.sh`
-select the frontend build, `build/integration/run.sh` selects Behat, and the
-autoloader, Psalm-checker, and OpenAPI shell scripts select their own checkers.
+select the frontend build and browser checks, `build/integration/run.sh`
+selects Behat, and the autoloader, Psalm-checker, and OpenAPI shell scripts
+select their own checkers.
 License checks and applicable CodeQL scans remain independent of test routing.
 The tooling workflow fails if its change detection fails. Manual dispatch
 runs all available tooling tests, including the real Composer HTTP fixtures.
+Selected suites run independently: a failing suite or missing executable is
+reported without preventing later suites from running. Any suite failure makes
+the runner exit unsuccessfully with a summary of the failed suites.
 
 Run the same selection locally with Node 24+, Python 3, and Composer 2.11.1
 (Composer is needed for the dependency installer's HTTP fixtures):
@@ -94,6 +103,13 @@ does not expose PHP/image or database selection. Its upstream branch is
 `stable35` so external apps are not requested from a fork-only branch.
 The PHP version in the Litmus client image is unrelated to the tested server,
 which runs PHP 8.5 on the runner.
+
+Playwright change detection conservatively selects runtime trees, PHP sources,
+Composer and frontend dependencies, frontend build inputs, browser fixtures,
+and its own workflow. Tooling-only changes skip browser setup and both shards.
+Manual dispatch and path-filter errors run browser checks; the summary accepts
+deliberate skips but rejects setup failures and unsuccessful or unexpectedly
+skipped shards.
 
 The MariaDB Behat job pins Composer 2.11.1 for native `Retry-After` support
 (both seconds and HTTP-date) and limits concurrent HTTP downloads to four.

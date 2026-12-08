@@ -89,10 +89,47 @@ class ToolTestsTest(unittest.TestCase):
         with patch.object(TOOLS, "select_tests", return_value=([test], [])), \
                 patch.object(TOOLS.subprocess, "run") as run, \
                 contextlib.redirect_stdout(io.StringIO()):
-            TOOLS.main([])
+            self.assertEqual(TOOLS.main([]), 0)
         run.assert_called_once_with(
             [TOOLS.sys.executable, "-m", "unittest", test], cwd=TOOLS.ROOT, check=True,
         )
+
+    def test_failed_suites_do_not_prevent_later_suites_and_are_summarized(self):
+        tests = [
+            TOOLS.POLICY_TEST,
+            "build/tests/test-pack-apps.py",
+            "build/tests/test-pack-support-app.py",
+        ]
+        errors = io.StringIO()
+        with patch.object(TOOLS, "select_tests", return_value=(tests, [])), \
+                patch.object(TOOLS.subprocess, "run", side_effect=[
+                    TOOLS.subprocess.CalledProcessError(1, ["node", "--test", tests[0]]),
+                    None,
+                    TOOLS.subprocess.CalledProcessError(2, ["python3", "-m", "unittest", tests[2]]),
+                ]) as run, contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(errors):
+            self.assertEqual(TOOLS.main([]), 1)
+        self.assertEqual(
+            [call.args[0][-1] for call in run.call_args_list], tests,
+        )
+        self.assertIn(f"::error file={tests[0]}::", errors.getvalue())
+        self.assertIn(f"::error file={tests[2]}::", errors.getvalue())
+        self.assertIn(
+            f"Failed 2/3 tooling suites: {tests[0]}, {tests[2]}", errors.getvalue(),
+        )
+
+    def test_missing_suite_executable_is_reported_without_skipping_later_suites(self):
+        tests = [TOOLS.POLICY_TEST, "build/tests/test-pack-apps.py"]
+        errors = io.StringIO()
+        with patch.object(TOOLS, "select_tests", return_value=(tests, [])), \
+                patch.object(TOOLS.subprocess, "run", side_effect=[
+                    FileNotFoundError("node is missing"), None,
+                ]) as run, contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(errors):
+            self.assertEqual(TOOLS.main([]), 1)
+        self.assertEqual(run.call_count, 2)
+        self.assertIn("node is missing", errors.getvalue())
+        self.assertIn(f"Failed 1/2 tooling suites: {tests[0]}", errors.getvalue())
 
     def test_deleted_scripts_are_not_syntax_checked(self):
         with patch.object(TOOLS, "select_tests", return_value=([], ["build/deleted.sh"])), \
