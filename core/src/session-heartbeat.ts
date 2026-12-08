@@ -178,7 +178,8 @@ function registerAutoLogout() {
 			return true
 		}
 		const timeout = Date.now() - (sessionLifetime ?? 86400) * 1000
-		if (Math.max(lastActive, getStoredLastActive()) >= timeout) {
+		// The storage is only read once this tab's own activity is too old
+		if (lastActive >= timeout || getStoredLastActive() >= timeout) {
 			return false
 		}
 		loggingOut = true
@@ -192,14 +193,20 @@ function registerAutoLogout() {
 
 	// The interval does not run while the tab is frozen or the device sleeps:
 	// check as soon as the page is back, before any activity is handled
-	document.addEventListener('visibilitychange', () => {
+	const checkWhenVisible = () => {
 		if (document.visibilityState === 'visible') {
 			logoutCheck()
 		}
-	}, { capture: true })
-	document.addEventListener('resume', logoutCheck, { capture: true })
-	window.addEventListener('pageshow', logoutCheck, { capture: true })
-	window.addEventListener('focus', logoutCheck, { capture: true })
+	}
+	const returnEvents: [EventTarget, string][] = [
+		[document, 'visibilitychange'],
+		[document, 'resume'],
+		[window, 'pageshow'],
+		[window, 'focus'],
+	]
+	for (const [target, event] of returnEvents) {
+		target.addEventListener(event, checkWhenVisible)
+	}
 }
 
 /**
