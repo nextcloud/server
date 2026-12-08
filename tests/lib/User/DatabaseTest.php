@@ -199,7 +199,7 @@ class DatabaseTest extends Backend {
 			// Looking the email up as a user id must not poison the login lookup
 			$this->assertFalse($this->backend->userExists($email));
 			$this->assertSame($user, $this->backend->checkPassword($email, 'pass1'));
-			$this->assertSame($user, $this->backend->getUserNameFromLoginName($email));
+			$this->assertSame($user, $this->backend->loginName2UserName($email));
 		} finally {
 			$config->deleteUserValue($user, 'settings', 'email');
 		}
