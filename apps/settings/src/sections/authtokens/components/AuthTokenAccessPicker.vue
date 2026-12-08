@@ -128,16 +128,26 @@ function toggleApp(app: string, on: boolean) {
 					{{ GRANT_LABELS[service] }}
 				</NcCheckboxRadioSwitch>
 				<hr v-if="GRANTABLE_APPS.length > 0" :class="$style.accessPicker__divider">
-				<NcCheckboxRadioSwitch
-					v-for="app in GRANTABLE_APPS"
-					:key="app.id"
-					:modelValue="selection.apps.includes(app.id)"
-					@update:modelValue="toggleApp(app.id, $event)">
-					<span :class="$style.accessPicker__app">
-						<img :class="$style.accessPicker__appIcon" :src="app.icon" alt="">
-						{{ app.name }}
-					</span>
-				</NcCheckboxRadioSwitch>
+				<template v-for="app in GRANTABLE_APPS" :key="app.id">
+					<!-- Mixed counts as unticked, so a click grants the whole area -->
+					<NcCheckboxRadioSwitch
+						:modelValue="selection.apps.includes(app.id)"
+						@update:modelValue="toggleApp(app.id, $event)">
+						<span :class="$style.accessPicker__app">
+							<img :class="$style.accessPicker__appIcon" :src="app.icon" alt="">
+							{{ app.name }}
+						</span>
+					</NcCheckboxRadioSwitch>
+					<div :class="$style.accessPicker__options">
+						<NcCheckboxRadioSwitch
+							v-for="option in app.scopes"
+							:key="option.id"
+							:modelValue="selection.grants.includes(option.id)"
+							@update:modelValue="toggle(option.id, $event)">
+							{{ option.name }}
+						</NcCheckboxRadioSwitch>
+					</div>
+				</template>
 			</div>
 		</template>
 
