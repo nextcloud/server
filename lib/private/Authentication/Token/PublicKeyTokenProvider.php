@@ -5,6 +5,7 @@ declare(strict_types=1);
  * SPDX-FileCopyrightText: 2018 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 namespace OC\Authentication\Token;
 
 use OC\Authentication\Exceptions\ExpiredTokenException;
@@ -555,7 +556,6 @@ class PublicKeyTokenProvider implements IProvider {
 					// otherwise it would outlive the password change
 					$this->mapper->invalidate($t->getToken());
 					$this->cacheInvalidHash($t->getToken());
-					$this->eventDispatcher->dispatchTyped(new TokenInvalidatedEvent($t));
 					continue;
 				}
 
