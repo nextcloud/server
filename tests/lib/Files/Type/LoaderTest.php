@@ -120,6 +120,22 @@ class LoaderTest extends TestCase {
 		$this->assertSame($id, $loader->getId('testing/added-elsewhere'));
 	}
 
+	public function testMimetypeAddedElsewhereIsFoundByTheSameLoader(): void {
+		$this->loader->getMimetypeById(1);
+		$id = $this->insertMimetype('testing/added-elsewhere');
+
+		$this->assertSame('testing/added-elsewhere', $this->loader->getMimetypeById($id));
+		$this->assertTrue($this->loader->exists('testing/added-elsewhere'));
+		$this->assertSame($id, $this->loader->getId('testing/added-elsewhere'));
+	}
+
+	public function testExistsFindsMimetypeAddedElsewhere(): void {
+		$this->assertFalse($this->loader->exists('testing/added-elsewhere'));
+		$this->insertMimetype('testing/added-elsewhere');
+
+		$this->assertTrue($this->loader->exists('testing/added-elsewhere'));
+	}
+
 	public function testStoreInvalidatesTheCache(): void {
 		$this->loader->getMimetypeById(1);
 		$this->assertTrue($this->cache->hasKey('mimetypes'));
