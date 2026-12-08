@@ -91,10 +91,11 @@ class AccessTokenMapper extends QBMapper {
 	 * @param string $oldCode
 	 * @param string $newCode
 	 * @param string $encryptedToken
-	 * @param bool $expectAuthorizationCodeState Require the token to still be unused
+	 * @param 'authorization_code'|'refresh_token' $grantType Require the row to still be unused for 'authorization_code'
+	 *                                                        or to have already delivered one token for 'refresh_token'
 	 * @return int Number of updated rows
 	 */
-	public function rotateToken(int $id, string $oldCode, string $newCode, string $encryptedToken, bool $expectAuthorizationCodeState): int {
+	public function rotateToken(int $id, string $oldCode, string $newCode, string $encryptedToken, string $grantType): int {
 		$qb = $this->db->getQueryBuilder();
 		$qb
 			->update($this->tableName)
