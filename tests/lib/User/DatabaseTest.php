@@ -181,4 +181,22 @@ class DatabaseTest extends Backend {
 			$config->deleteUserValue($user, 'settings', 'email');
 		}
 	}
+
+	public function testEmailLoginAfterUserIdLookup(): void {
+		$user = $this->getUser();
+		$this->backend->createUser($user, 'pass1');
+		$email = "$user@nextcloud.com";
+
+		$config = Server::get(IConfig::class);
+		$config->setUserValue($user, 'settings', 'email', $email);
+
+		try {
+			// Looking the email up as a user id must not poison the login lookup
+			$this->assertFalse($this->backend->userExists($email));
+			$this->assertSame($user, $this->backend->checkPassword($email, 'pass1'));
+			$this->assertSame($user, $this->backend->getUserNameFromLoginName($email));
+		} finally {
+			$config->deleteUserValue($user, 'settings', 'email');
+		}
+	}
 }
