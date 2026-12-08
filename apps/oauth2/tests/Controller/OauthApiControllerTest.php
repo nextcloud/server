@@ -221,6 +221,7 @@ class OauthApiControllerTest extends TestCase {
 
 		$accessToken = new AccessToken();
 		$accessToken->setClientId(42);
+		$accessToken->setTokenCount(1);
 
 		$this->accessTokenMapper->method('getByCode')
 			->with('validrefresh')
@@ -255,6 +256,7 @@ class OauthApiControllerTest extends TestCase {
 
 		$accessToken = new AccessToken();
 		$accessToken->setClientId(42);
+		$accessToken->setTokenCount(1);
 
 		$this->accessTokenMapper->method('getByCode')
 			->with('validrefresh')
@@ -289,6 +291,7 @@ class OauthApiControllerTest extends TestCase {
 
 		$accessToken = new AccessToken();
 		$accessToken->setClientId(42);
+		$accessToken->setTokenCount(1);
 		$accessToken->setTokenId(1337);
 		$accessToken->setEncryptedToken('encryptedToken');
 
@@ -328,6 +331,7 @@ class OauthApiControllerTest extends TestCase {
 		$accessToken = new AccessToken();
 		$accessToken->setId(21);
 		$accessToken->setClientId(42);
+		$accessToken->setTokenCount(1);
 		$accessToken->setTokenId(1337);
 		$accessToken->setEncryptedToken('encryptedToken');
 
@@ -427,6 +431,7 @@ class OauthApiControllerTest extends TestCase {
 		$accessToken = new AccessToken();
 		$accessToken->setId(21);
 		$accessToken->setClientId(42);
+		$accessToken->setTokenCount(1);
 		$accessToken->setTokenId(1337);
 		$accessToken->setEncryptedToken('encryptedToken');
 
@@ -529,6 +534,7 @@ class OauthApiControllerTest extends TestCase {
 		$accessToken = new AccessToken();
 		$accessToken->setId(21);
 		$accessToken->setClientId(42);
+		$accessToken->setTokenCount(1);
 		$accessToken->setTokenId(1337);
 		$accessToken->setEncryptedToken('encryptedToken');
 
@@ -633,6 +639,7 @@ class OauthApiControllerTest extends TestCase {
 		$accessToken = new AccessToken();
 		$accessToken->setId(21);
 		$accessToken->setClientId(42);
+		$accessToken->setTokenCount(1);
 		$accessToken->setTokenId(1337);
 		$accessToken->setEncryptedToken('encryptedToken');
 
@@ -714,6 +721,7 @@ class OauthApiControllerTest extends TestCase {
 		$accessToken = new AccessToken();
 		$accessToken->setId(21);
 		$accessToken->setClientId(42);
+		$accessToken->setTokenCount(1);
 		$accessToken->setTokenId(1337);
 		$accessToken->setEncryptedToken('encryptedToken');
 
