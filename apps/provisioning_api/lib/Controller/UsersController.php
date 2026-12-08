@@ -36,6 +36,8 @@ use OCP\AppFramework\OCS\OCSException;
 use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\AppFramework\OCS\OCSNotFoundException;
 use OCP\AppFramework\OCSController;
+use OCP\Config\IUserConfig;
+use OCP\Config\ValueType;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\IRootFolder;
 use OCP\Group\ISubAdmin;
@@ -101,6 +103,7 @@ class UsersController extends AUserDataOCSController {
 		private IAppManager $appManager,
 		private IAppConfig $appConfig,
 		GroupDisplayNameCache $groupDisplayNameCache,
+		private IUserConfig $userConfig,
 	) {
 		parent::__construct(
 			$appName,
@@ -117,6 +120,29 @@ class UsersController extends AUserDataOCSController {
 		);
 
 		$this->l10n = $l10nFactory->get($appName);
+	}
+
+	/**
+	 * Get the names of all the teams users work in, to suggest them when editing a user
+	 *
+	 * @return DataResponse<Http::STATUS_OK, array{teams: list<string>}, array{}>
+	 *
+	 * 200: Team names returned
+	 */
+	#[NoAdminRequired]
+	public function getTeams(): DataResponse {
+		// one spelling per name, so suggestions steer towards the existing one
+		$teams = [];
+		foreach ($this->userConfig->getValuesByUsers('settings', 'teams', ValueType::ARRAY) as $userTeams) {
+			foreach (is_array($userTeams) ? $userTeams : [] as $team) {
+				if (is_string($team)) {
+					$teams[mb_strtolower($team)] ??= $team;
+				}
+			}
+		}
+		ksort($teams, SORT_NATURAL);
+
+		return new DataResponse(['teams' => array_values($teams)]);
 	}
 
 	/**
@@ -1000,6 +1026,7 @@ class UsersController extends AUserDataOCSController {
 	 * @param string|null $quota New quota e.g. "5 GB" (null = no change)
 	 * @param string|null $language Language code e.g. "de" (null = no change)
 	 * @param string|null $manager Manager user ID (null = no change, '' = clear)
+	 * @param list<string>|null $teams Names of the teams the user works in (null = no change, [] = remove all)
 	 * @param list<string>|null $groups Group IDs to assign (null = no change, [] = remove all)
 	 * @param list<string>|null $subadminGroups Subadmin group IDs (null = no change, [] = remove all)
 	 * @return DataResponse<Http::STATUS_OK, Provisioning_APIUserDetails, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, array{errors: array<string, string>}, array{}>
@@ -1019,6 +1046,7 @@ class UsersController extends AUserDataOCSController {
 		?string $quota = null,
 		?string $language = null,
 		?string $manager = null,
+		?array $teams = null,
 		?array $groups = null,
 		?array $subadminGroups = null,
 	): DataResponse {
@@ -1152,6 +1180,10 @@ class UsersController extends AUserDataOCSController {
 			$errors['manager'] = $this->l10n->t('Insufficient permissions to change manager');
 		}
 
+		if ($teams !== null && !$canEditOther) {
+			$errors['teams'] = $this->l10n->t('Insufficient permissions to change teams');
+		}
+
 		if (!empty($errors)) {
 			return new DataResponse(['errors' => $errors], Http::STATUS_UNPROCESSABLE_ENTITY);
 		}
@@ -1188,6 +1220,10 @@ class UsersController extends AUserDataOCSController {
 
 		if ($manager !== null) {
 			$targetUser->setManagerUids(array_filter([$manager]));
+		}
+
+		if ($teams !== null) {
+			$targetUser->setTeams(array_values(array_filter($teams, 'is_string')));
 		}
 
 		if ($groups !== null) {

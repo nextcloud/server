@@ -305,4 +305,21 @@ interface IUser {
 	 * @since 27.0.0
 	 */
 	public function setManagerUids(array $uids): void;
+
+	/**
+	 * Get the names of the teams the user works in, as set by an administrator.
+	 * These are organizational teams used in the org chart, not Teams (circles).
+	 *
+	 * @return list<string>
+	 * @since 36.0.0
+	 */
+	public function getTeams(): array;
+
+	/**
+	 * Set the names of the teams the user works in
+	 *
+	 * @param list<string> $teams empty and duplicate names are dropped
+	 * @since 36.0.0
+	 */
+	public function setTeams(array $teams): void;
 }

@@ -105,6 +105,7 @@
                     "quota",
                     "role",
                     "subadmin",
+                    "teams",
                     "timezone",
                     "twitter",
                     "bluesky",
@@ -258,6 +259,12 @@
                         "type": "string"
                     },
                     "subadmin": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "teams": {
                         "type": "array",
                         "items": {
                             "type": "string"

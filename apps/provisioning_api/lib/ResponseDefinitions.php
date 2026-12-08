@@ -70,6 +70,7 @@ namespace OCA\Provisioning_API;
  *     roleScope?: Provisioning_APIUserDetailsScope,
  *     storageLocation?: string,
  *     subadmin: list<string>,
+ *     teams: list<string>,
  *     timezone: string,
  *     twitter: string,
  *     twitterScope?: Provisioning_APIUserDetailsScope,
