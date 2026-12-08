@@ -342,7 +342,7 @@ class Mailer implements IMailer {
 			default => ' -bs',
 		};
 
-		$this->logger->debug('Using sendmail binary: ' . $binaryPath ' with I/O mode parameters: "' . $binaryParam . '"', ['app' => 'core']);
+		$this->logger->debug('Using sendmail binary: ' . $binaryPath . ' with I/O mode parameters: "' . $binaryParam . '"', ['app' => 'core']);
 		return new SendmailTransport($binaryPath . $binaryParam, null, $this->logger);
 	}
 }
