@@ -16,10 +16,16 @@ export type Grant = Area | Service | 'filesEdit' | 'filesShare' | 'filesTrash' |
 export type Preset = 'all' | 'files' | 'readOnly' | 'calendarContacts' | 'custom'
 type AreaState = 'all' | 'partial' | 'none'
 
+interface IGrantableAppScope {
+	id: string
+	name: string
+}
+
 interface IGrantableApp {
 	id: string
 	name: string
 	icon: string
+	scopes: IGrantableAppScope[]
 }
 
 export const GRANTABLE_APPS = loadState<IGrantableApp[]>('settings', 'grantable_apps', [])
