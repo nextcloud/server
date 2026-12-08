@@ -21,13 +21,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        oracle-versions: ['18', '23']
+        # today: as on master, nowait: commits don't wait for the redo log to reach the disk
+        variant: ['today', 'nowait']
+        # Each variant runs 3 times, so that the differences between runners even out
+        rep: [1, 2, 3]
         include:
           - oracle-versions: '18'
             php-versions: '8.3'
           - oracle-versions: '23'
             php-versions: '8.6'
 
-    name: Oracle ${{ matrix.oracle-versions }} (PHP ${{ matrix.php-versions }}) - database tests
+    name: Oracle ${{ matrix.oracle-versions }} (PHP ${{ matrix.php-versions }}) - database tests (${{ matrix.variant }} ${{ matrix.rep }})
 
     services:
       cache:
@@ -77,6 +82,19 @@ jobs:
 
       - name: Set up dependencies
         run: composer i
+
+      - name: Measure how long a write to the data directory waits for the disk
+        run: docker exec ${{ job.services.oracle.id }} sh -c 'dd if=/dev/zero of=/opt/oracle/oradata/disk-wait-probe bs=8k count=200 oflag=dsync && rm /opt/oracle/oradata/disk-wait-probe'
+
+      - name: Commit without waiting for the disk
+        if: ${{ matrix.variant == 'nowait' }}
+        run: |
+          printf '%s\n' \
+            'WHENEVER SQLERROR EXIT FAILURE' \
+            'ALTER SYSTEM SET commit_logging = BATCH SCOPE = BOTH;' \
+            'ALTER SYSTEM SET commit_wait = NOWAIT SCOPE = BOTH;' \
+            'SHOW PARAMETER commit_' \
+            | docker exec -i ${{ job.services.oracle.id }} sqlplus -s / as sysdba
 
       - name: Set up Nextcloud
         run: |

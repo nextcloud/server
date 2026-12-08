@@ -21,6 +21,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        mysql-versions: ['8.4', '9.7']
+        # today: data on the runner's disk, ram: data on a tmpfs
+        variant: ['today', 'ram']
+        # Each variant runs 3 times, so that the differences between runners even out
+        rep: [1, 2, 3]
         include:
           - mysql-versions: '8.4'
             php-versions: '8.3'
@@ -29,7 +34,7 @@ jobs:
             php-versions: '8.6'
             partitioning: true
 
-    name: MySQL ${{ matrix.mysql-versions }} (PHP ${{ matrix.php-versions }})${{ case(matrix.partitioning, ' Partitioning', '') }} - database tests
+    name: MySQL ${{ matrix.mysql-versions }} (PHP ${{ matrix.php-versions }})${{ case(matrix.partitioning, ' Partitioning', '') }} - database tests (${{ matrix.variant }} ${{ matrix.rep }})
 
     services:
       cache:
@@ -47,7 +52,7 @@ jobs:
           MYSQL_USER: oc_autotest
           MYSQL_PASSWORD: nextcloud
           MYSQL_DATABASE: oc_autotest
-        options: --health-cmd="mysqladmin ping" --health-interval 5s --health-timeout 2s --health-retries 10
+        options: ${{ matrix.variant == 'ram' && '--mount type=tmpfs,destination=/var/lib/mysql' || '' }} --health-cmd="mysqladmin ping" --health-interval 5s --health-timeout 2s --health-retries 10
 
     steps:
       - name: Checkout server
@@ -72,6 +77,9 @@ jobs:
 
       - name: Set up dependencies
         run: composer i
+
+      - name: Measure how long a write to the data directory waits for the disk
+        run: docker exec ${{ job.services.mysql.id }} sh -c 'dd if=/dev/zero of=/var/lib/mysql/disk-wait-probe bs=8k count=200 oflag=dsync && rm /var/lib/mysql/disk-wait-probe'
 
       - name: Enable ONLY_FULL_GROUP_BY MySQL option
         run: |

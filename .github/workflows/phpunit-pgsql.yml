@@ -21,13 +21,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        postgres-versions: ['15', '19']
+        # today: as on master, ram: the data directory itself on a tmpfs.
+        # Up to PostgreSQL 17 the image declares a volume for /var/lib/postgresql/data, which Docker puts on the disk inside the tmpfs.
+        # For PostgreSQL 18 and newer both variants are the same, which shows how much two identical jobs differ.
+        variant: ['today', 'ram']
+        # Each variant runs 3 times, so that the differences between runners even out
+        rep: [1, 2, 3]
         include:
           - postgres-versions: '15'
             php-versions: '8.3'
           - postgres-versions: '19'
             php-versions: '8.6'
 
-    name: PostgreSQL ${{ matrix.postgres-versions }} (PHP ${{ matrix.php-versions }}) - database tests
+    name: PostgreSQL ${{ matrix.postgres-versions }} (PHP ${{ matrix.php-versions }}) - database tests (${{ matrix.variant }} ${{ matrix.rep }})
 
     services:
       cache:
@@ -44,7 +51,7 @@ jobs:
           POSTGRES_USER: root
           POSTGRES_PASSWORD: rootpassword
           POSTGRES_DB: nextcloud
-        options: --mount type=tmpfs,destination=/var/lib/postgresql --health-cmd pg_isready --health-interval 5s --health-timeout 2s --health-retries 5
+        options: --mount type=tmpfs,destination=/var/lib/postgresql ${{ matrix.variant == 'ram' && matrix.postgres-versions < 18 && '--mount type=tmpfs,destination=/var/lib/postgresql/data' || '' }} --health-cmd pg_isready --health-interval 5s --health-timeout 2s --health-retries 5
 
     steps:
       - name: Checkout server
@@ -69,6 +76,9 @@ jobs:
 
       - name: Set up dependencies
         run: composer i
+
+      - name: Measure how long a write to the data directory waits for the disk
+        run: docker exec ${{ job.services.postgres.id }} sh -c 'dd if=/dev/zero of="$PGDATA/disk-wait-probe" bs=8k count=200 oflag=dsync && rm "$PGDATA/disk-wait-probe"'
 
       - name: Set up Nextcloud
         env:
