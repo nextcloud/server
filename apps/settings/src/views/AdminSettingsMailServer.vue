@@ -100,6 +100,9 @@ const testEmailError = ref('')
  * Send a test email to verify the email settings
  */
 async function testEmail() {
+	if (isSaving.value || isSendingTestEmail.value) {
+		return
+	}
 	testEmailError.value = ''
 	isSendingTestEmail.value = true
 	try {
@@ -257,7 +260,7 @@ async function onSubmit() {
 
 			<div :class="$style.adminSettingsMailServer__formAction">
 				<NcButton
-					:disabled="isSendingTestEmail"
+					:disabled="isSaving || isSendingTestEmail"
 					variant="success"
 					@click="testEmail">
 					<template v-if="isSendingTestEmail" #icon>
@@ -266,7 +269,7 @@ async function onSubmit() {
 					{{ isSendingTestEmail ? t('settings', 'Sending test email…') : t('settings', 'Send test email') }}
 				</NcButton>
 				<NcButton
-					:disabled="isSaving"
+					:disabled="isSaving || isSendingTestEmail"
 					type="submit"
 					variant="primary">
 					<template v-if="isSaving" #icon>
