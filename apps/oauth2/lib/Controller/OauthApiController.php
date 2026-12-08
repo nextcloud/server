@@ -31,7 +31,6 @@ use OCP\IDBConnection;
 use OCP\IRequest;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
-use OCP\Security\Bruteforce\IThrottler;
 use OCP\Security\ICrypto;
 use OCP\Security\ISecureRandom;
 use Psr\Container\ContainerExceptionInterface;
@@ -53,7 +52,6 @@ class OauthApiController extends Controller {
 		private readonly ISecureRandom $secureRandom,
 		private readonly ITimeFactory $time,
 		private readonly LoggerInterface $logger,
-		private readonly IThrottler $throttler,
 		private readonly ITimeFactory $timeFactory,
 		private readonly IDBConnection $db,
 		private readonly GlobalScaleConfig $globalScaleConfig,
@@ -237,8 +235,6 @@ class OauthApiController extends Controller {
 
 			throw $e;
 		}
-
-		$this->throttler->resetDelay($this->request->getRemoteAddress(), 'login', ['user' => $appToken->getUID()]);
 
 		$data = [
 			'access_token' => $newToken,

@@ -45,7 +45,7 @@ class ListCommand extends Base {
 			return 1;
 		}
 
-		$tokens = $this->tokenProvider->getTokenByUser($user->getUID());
+		$tokens = iterator_to_array($this->tokenProvider->getAllTokensByUser($user->getUID()), false);
 
 		$tokens = array_map(function (IToken $token) use ($input): mixed {
 			$sensitive = [

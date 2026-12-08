@@ -99,6 +99,7 @@ OC.L10N.register(
     "_{count} notification_::_{count} notifications_" : ["{count} известие","{count} известия"],
     "No" : "Не",
     "Yes" : "Да",
+    "Login name" : "Име за влизане",
     "Grant access" : "Разреши достъпa",
     "Invalid remote URL." : "невалиден отдалечен URL(адрес)",
     "Failed to add the public link to your Nextcloud" : "Неуспешно добавяне на публичната връзка към вашия Nextcloud",

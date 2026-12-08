@@ -1,5 +1,5 @@
 { "translations": {
-    "Auditing / Logging" : "Granskning / Loggning",
-    "Provides logging abilities for Nextcloud such as logging file accesses or otherwise sensitive actions." : "Tillhandahåller loggningsmöjligheter för Nextcloud, så som filåtkomster eller andra känsliga händelser"
+    "Auditing / Logging" : "Granskning och loggning",
+    "Provides logging abilities for Nextcloud such as logging file accesses or otherwise sensitive actions." : "Möjliggör loggning i Nextcloud, till exempel av filåtkomst och andra känsliga åtgärder."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }
