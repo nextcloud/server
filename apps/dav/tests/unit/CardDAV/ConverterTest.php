@@ -119,6 +119,16 @@ class ConverterTest extends TestCase {
 		);
 	}
 
+	public function testTeamsProp(): void {
+		$user = $this->getUserMock('user', 'user@domain.tld', 'user@cloud.domain.tld');
+		$user->method('getTeams')->willReturn(['Files team', 'Viewer']);
+		$converter = new Converter($this->getAccountManager($user), $this->userManager, $this->urlGenerator, $this->logger);
+
+		$teams = $converter->createCardFromUser($user)->select('X-NC-TEAM');
+		$this->assertSame(['Files team', 'Viewer'], array_values(array_map(static fn ($team) => $team->getValue(), $teams)));
+		$this->assertSame(IAccountManager::SCOPE_LOCAL, reset($teams)['X-NC-SCOPE']->getValue());
+	}
+
 	protected function compareData(array $expected, array $data): void {
 		foreach ($expected as $key => $value) {
 			$found = false;

@@ -160,6 +160,12 @@ class Converter {
 			}
 		}
 
+		foreach ($user->getTeams() as $team) {
+			$vCard->add(new Text($vCard, 'X-NC-TEAM', $team, [
+				'X-NC-SCOPE' => IAccountManager::SCOPE_LOCAL,
+			]));
+		}
+
 		if ($publish && !empty($cloudId)) {
 			$vCard->add(new Text($vCard, 'CLOUD', $cloudId));
 			$vCard->validate();
