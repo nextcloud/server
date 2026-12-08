@@ -225,7 +225,6 @@ Feature: federated
 	Scenario: Overwrite a federated shared file as recipient
 		Given Using server "REMOTE"
 		And user "user1" exists
-		And user "user2" exists
 		Given Using server "LOCAL"
 		And user "user0" exists
 		And User "user0" from server "LOCAL" shares "/textfile0.txt" with user "user1" from server "REMOTE"
@@ -239,7 +238,6 @@ Feature: federated
 	Scenario: Overwrite a federated shared folder as recipient
 		Given Using server "REMOTE"
 		And user "user1" exists
-		And user "user2" exists
 		Given Using server "LOCAL"
 		And user "user0" exists
 		And User "user0" from server "LOCAL" shares "/PARENT" with user "user1" from server "REMOTE"
