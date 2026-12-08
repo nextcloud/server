@@ -48,6 +48,10 @@ class WebAuthnController extends Controller {
 	public function startRegistration(): JSONResponse {
 		$this->logger->debug('Starting WebAuthn registration');
 
+		if (!$this->manager->isWebAuthnAvailable()) {
+			return new JSONResponse([], Http::STATUS_FORBIDDEN);
+		}
+
 		$credentialOptions = $this->manager->startRegistration($this->userSession->getUser(), $this->request->getServerHost());
 
 		// Set this in the session since we need it on finish
@@ -62,6 +66,10 @@ class WebAuthnController extends Controller {
 	#[UseSession]
 	public function finishRegistration(string $name, string $data): JSONResponse {
 		$this->logger->debug('Finishing WebAuthn registration');
+
+		if (!$this->manager->isWebAuthnAvailable()) {
+			return new JSONResponse([], Http::STATUS_FORBIDDEN);
+		}
 
 		if (!$this->session->exists(self::WEBAUTHN_REGISTRATION)) {
 			$this->logger->debug('Trying to finish WebAuthn registration without session data');

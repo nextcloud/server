@@ -13,15 +13,15 @@ OC.L10N.register(
     "You were mentioned on \"{file}\", in a comment by an account that has since been deleted" : "Je werd genoemd op \"{file}\", in een reactie van een account dat intussen is verwijderd",
     "{user} mentioned you in a comment on \"{file}\"" : "{user} noemde jou in een reactie op \"{file}\"",
     "Go to file" : "Naar bestand gaan",
-    "Files app plugin to add comments to files" : "Bestanden app plugin om reacties aan bestanden toe te voegen",
+    "Files app plugin to add comments to files" : "Plug-in voor de app Bestanden om reacties aan bestanden toe te voegen",
     "Edit comment" : "Reactie bewerken",
     "Delete comment" : "Reactie verwijderen",
     "Cancel edit" : "Bewerking annuleren",
     "New comment" : "Nieuwe reactie",
-    "Write a comment …" : "Schrijf een reactie …",
+    "Write a comment …" : "Een reactie schrijven …",
     "Post comment" : "Reactie plaatsen",
     "@ for mentions, : for emoji, / for smart picker" : "@ voor vermeldingen, : voor emoji, / voor Smart Picker",
-    "Could not reload comments" : "Kon reactie niet opnieuw laden",
+    "Could not reload comments" : "Kon reacties niet opnieuw laden",
     "Failed to mark comments as read" : "Kon reacties niet als gelezen markeren",
     "Unable to load the comments list" : "Kan reactielijst niet laden",
     "No comments yet, start the conversation!" : "Nog geen reacties, start het gesprek!",
@@ -32,6 +32,6 @@ OC.L10N.register(
     "An error occurred while trying to edit the comment" : "Er is een fout opgetreden bij het bewerken van de reactie",
     "Comment deleted" : "Reactie verwijderd",
     "An error occurred while trying to delete the comment" : "Er is een fout opgetreden bij het verwijderen van de reactie",
-    "An error occurred while trying to create the comment" : "Er is een fout opgetreden bij het aanmaken van de reactie"
+    "An error occurred while trying to create the comment" : "Er is een fout opgetreden bij het maken van de reactie"
 },
 "nplurals=2; plural=(n != 1);");

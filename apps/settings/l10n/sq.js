@@ -185,6 +185,7 @@ OC.L10N.register(
     "Like our Facebook page" : "Pëlqeni faqen tonë në Facebook",
     "Check out our blog" : "Shikoni blogun tonë",
     "Subscribe to our newsletter" : "Abonohu në gazeten tonë",
+    "Two-factor authentication" : "Verifikim dy-element",
     "Open documentation" : "Hapni dokumentimin",
     "The new email address is %s" : "Adresa e re e email-it është %s",
     "Apps" : "Aplikacione",

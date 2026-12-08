@@ -91,13 +91,10 @@ class SharesReminderJobTest extends \Test\TestCase {
 
 	public static function dataSharesReminder() {
 		$someMail = 'test@test.com';
+		// Expiration dates as days from today, see testSharesReminder
 		$noExpirationDate = null;
-		$today = new \DateTime();
-		// Expiration dates are set to end of day (23:59:59) by the Share Manager
-		$today->setTime(23, 59, 59);
-		$nearFuture = clone $today;
-		$farFuture = new \DateTime();
-		$farFuture->setTimestamp($today->getTimestamp() + 86400 * 1);
+		$nearFuture = 0;
+		$farFuture = 1;
 		$permissionRead = Constants::PERMISSION_READ;
 		$permissionCreate = $permissionRead | Constants::PERMISSION_CREATE;
 		$permissionUpdate = $permissionRead | Constants::PERMISSION_UPDATE;
@@ -138,7 +135,7 @@ class SharesReminderJobTest extends \Test\TestCase {
 
 	/**
 	 *
-	 * @param \DateTime|null $expirationDate Share expiration date
+	 * @param int|null $expirationDays Share expiration date in days from today
 	 * @param string $email Share with this email. If empty, the share is of type TYPE_USER and the sharee is user2
 	 * @param bool $isEmpty Is share folder empty?
 	 * @param int $permissions
@@ -146,8 +143,17 @@ class SharesReminderJobTest extends \Test\TestCase {
 	 */
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataSharesReminder')]
 	public function testSharesReminder(
-		?\DateTime $expirationDate, string $email, bool $isEmpty, int $permissions, bool $shouldBeReminded,
+		?int $expirationDays, string $email, bool $isEmpty, int $permissions, bool $shouldBeReminded,
 	): void {
+		// Built at test time: the data provider may run before midnight and the test after it
+		$expirationDate = null;
+		if ($expirationDays !== null) {
+			// Expiration dates are set to end of day (23:59:59) by the Share Manager
+			$expirationDate = new \DateTime();
+			$expirationDate->setTime(23, 59, 59);
+			$expirationDate->modify("+$expirationDays days");
+		}
+
 		$this->loginAsUser($this->user1);
 
 		$user1Folder = Server::get(IRootFolder::class)->getUserFolder($this->user1);

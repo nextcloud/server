@@ -214,6 +214,7 @@ OC.L10N.register(
     "Version" : "รุ่น",
     "Reasons to use Nextcloud in your organization" : "เหตุผลที่ควรใช้ Nextcloud ในองค์กรของคุณ",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "รุ่นที่ออกโดยชุมชนของ Nextcloud นี้ไม่ได้รับการสนับสนุน และไม่สามารถใช้งานการแจ้งเตือนทันทีได้",
+    "Two-factor authentication" : "การยืนยันสองปัจจัย",
     "Open documentation" : "เปิดเอกสารประกอบ",
     "Apps" : "แอป",
     "Personal info" : "ข้อมูลส่วนบุคคล",

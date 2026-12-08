@@ -14,6 +14,7 @@ use OC\AppFramework\Bootstrap\Coordinator;
 use OC\AppFramework\Bootstrap\RegistrationContext;
 use OC\AppFramework\Bootstrap\ServiceRegistration;
 use OC\Search\SearchComposer;
+use OCP\App\IAppManager;
 use OCP\IAppConfig;
 use OCP\IURLGenerator;
 use OCP\IUser;
@@ -31,7 +32,12 @@ class SearchComposerTest extends TestCase {
 	private IURLGenerator&MockObject $urlGenerator;
 	private LoggerInterface&MockObject $logger;
 	private IAppConfig&MockObject $appConfig;
+	private IAppManager&MockObject $appManager;
 	private SearchComposer $searchComposer;
+	private IUser $user;
+
+	/** @var list<string> */
+	private array $appsDisabledForUser = [];
 
 	#[\Override]
 	protected function setUp(): void {
@@ -42,16 +48,21 @@ class SearchComposerTest extends TestCase {
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->appConfig = $this->createMock(IAppConfig::class);
+		$this->appManager = $this->createMock(IAppManager::class);
+		$this->user = $this->createMock(IUser::class);
 
 		$this->searchComposer = new SearchComposer(
 			$this->bootstrapCoordinator,
 			$this->container,
 			$this->urlGenerator,
 			$this->logger,
-			$this->appConfig
+			$this->appConfig,
+			$this->appManager,
 		);
 
 		$this->setupUrlGenerator();
+		$this->appManager->method('isEnabledForUser')
+			->willReturnCallback(fn (string $appId, ?IUser $user): bool => $user === $this->user && !in_array($appId, $this->appsDisabledForUser, true));
 	}
 
 	private function setupUrlGenerator(): void {
@@ -119,7 +130,7 @@ class SearchComposerTest extends TestCase {
 	public function testGetProvidersWithNoRegisteredProviders(): void {
 		$this->setupEmptyRegistrationContext();
 
-		$providers = $this->searchComposer->getProviders('/test/route', []);
+		$providers = $this->searchComposer->getProviders($this->user, '/test/route', []);
 
 		$this->assertIsArray($providers);
 		$this->assertEmpty($providers);
@@ -148,7 +159,7 @@ class SearchComposerTest extends TestCase {
 		$this->setupRegistrationContextWithProviders($mockData['registrations']);
 		$this->setupAppConfigForAllowedProviders();
 
-		$providers = $this->searchComposer->getProviders('/test/route', []);
+		$providers = $this->searchComposer->getProviders($this->user, '/test/route', []);
 
 		$this->assertProvidersStructureAndSorting($providers, [
 			['id' => 'provider2', 'name' => 'Provider provider2', 'appId' => 'app2', 'order' => 5, 'inAppSearch' => false],
@@ -167,7 +178,7 @@ class SearchComposerTest extends TestCase {
 		$this->setupRegistrationContextWithProviders($mockData['registrations']);
 		$this->setupAppConfigForAllowedProviders();
 
-		$providers = $this->searchComposer->getProviders('/test/route', []);
+		$providers = $this->searchComposer->getProviders($this->user, '/test/route', []);
 
 		$this->assertCount(2, $providers);
 		$this->assertProvidersAreSortedByOrder($providers);
@@ -187,7 +198,7 @@ class SearchComposerTest extends TestCase {
 		$this->setupRegistrationContextWithProviders($mockData['registrations']);
 		$this->setupAppConfigForAllowedProviders(['provider1', 'provider3']);
 
-		$providers = $this->searchComposer->getProviders('/test/route', []);
+		$providers = $this->searchComposer->getProviders($this->user, '/test/route', []);
 
 		$this->assertProvidersStructureAndSorting($providers, [
 			['id' => 'provider1', 'name' => 'Provider provider1', 'appId' => 'app1', 'order' => 10, 'inAppSearch' => false],
@@ -210,7 +221,7 @@ class SearchComposerTest extends TestCase {
 		$this->setupRegistrationContextWithProviders($mockData['registrations']);
 		$this->setupAppConfigForAllowedProviders(['provider_not_exists']);
 
-		$providers = $this->searchComposer->getProviders('/test/route', []);
+		$providers = $this->searchComposer->getProviders($this->user, '/test/route', []);
 
 		$this->assertIsArray($providers);
 		$this->assertEmpty($providers);
@@ -227,7 +238,7 @@ class SearchComposerTest extends TestCase {
 		$this->setupRegistrationContextWithProviders($mockData['registrations']);
 		$this->setupAppConfigForAllowedProviders();
 
-		$providers = $this->searchComposer->getProviders('/test/route', []);
+		$providers = $this->searchComposer->getProviders($this->user, '/test/route', []);
 
 		$this->assertCount(3, $providers);
 		$this->assertProvidersAreSortedByOrder($providers);
@@ -236,6 +247,42 @@ class SearchComposerTest extends TestCase {
 		$this->assertEquals('provider2', $providers[0]['id']);
 		$this->assertEquals('provider3', $providers[1]['id']);
 		$this->assertEquals('provider1', $providers[2]['id']);
+	}
+
+	public function testGetProvidersHidesProvidersOfAppsNotEnabledForUser(): void {
+		$providerConfigs = [
+			'provider1' => ['service' => 'provider1_service', 'appId' => 'app1', 'order' => 10],
+			'provider2' => ['service' => 'provider2_service', 'appId' => 'app2', 'order' => 5],
+		];
+
+		$mockData = $this->createMockProvidersAndRegistrations($providerConfigs);
+		$this->setupRegistrationContextWithProviders($mockData['registrations']);
+		$this->setupAppConfigForAllowedProviders();
+		$this->appsDisabledForUser = ['app2'];
+
+		$mockData['providers']['provider2']->expects($this->never())->method('getOrder');
+
+		$providers = $this->searchComposer->getProviders($this->user, '/test/route', []);
+
+		$this->assertSame(['provider1'], array_column($providers, 'id'));
+	}
+
+	public function testSearchReturnsNoResultsForAppNotEnabledForUser(): void {
+		$providerConfigs = [
+			'provider1' => ['service' => 'provider1_service', 'appId' => 'app1', 'order' => 10],
+		];
+
+		$mockData = $this->createMockProvidersAndRegistrations($providerConfigs);
+		$this->setupRegistrationContextWithProviders($mockData['registrations']);
+		$this->setupAppConfigForAllowedProviders();
+		$this->appsDisabledForUser = ['app1'];
+
+		$mockData['providers']['provider1']->expects($this->never())->method('search');
+
+		$result = $this->searchComposer->search($this->user, 'provider1', $this->createMock(ISearchQuery::class));
+
+		$this->assertSame([], $result->jsonSerialize()['entries']);
+		$this->assertFalse($result->jsonSerialize()['isPaginated']);
 	}
 
 	public function testProviderIconGeneration(): void {
@@ -247,7 +294,7 @@ class SearchComposerTest extends TestCase {
 		$this->setupRegistrationContextWithProviders($mockData['registrations']);
 		$this->setupAppConfigForAllowedProviders();
 
-		$providers = $this->searchComposer->getProviders('/test/route', []);
+		$providers = $this->searchComposer->getProviders($this->user, '/test/route', []);
 
 		$this->assertCount(1, $providers);
 		$this->assertArrayHasKey('icon', $providers[0]);

@@ -293,4 +293,63 @@ class AppPasswordControllerTest extends TestCase {
 
 		$this->assertEquals(new DataResponse(), $result);
 	}
+
+	public function testRotateAppPasswordNoAppPassword(): void {
+		$this->session->method('exists')
+			->with('app_password')
+			->willReturn(false);
+
+		$this->expectException(OCSForbiddenException::class);
+
+		$this->controller->rotateAppPassword();
+	}
+
+	public function testRotateAppPasswordFails(): void {
+		$this->session->method('exists')
+			->with('app_password')
+			->willReturn(true);
+		$this->session->method('get')
+			->with('app_password')
+			->willReturn('myAppPassword');
+		$this->random->method('generate')
+			->willReturn('myNewAppPassword');
+
+		$token = $this->createMock(IToken::class);
+		$this->tokenProvider->method('getToken')
+			->with('myAppPassword')
+			->willReturn($token);
+		$this->tokenProvider->expects($this->once())
+			->method('rotate')
+			->with($token, 'myAppPassword', 'myNewAppPassword')
+			->willThrowException(new InvalidTokenException());
+
+		$this->expectException(OCSForbiddenException::class);
+
+		$this->controller->rotateAppPassword();
+	}
+
+	public function testRotateAppPasswordSuccess(): void {
+		$this->session->method('exists')
+			->with('app_password')
+			->willReturn(true);
+		$this->session->method('get')
+			->with('app_password')
+			->willReturn('myAppPassword');
+		$this->random->method('generate')
+			->willReturn('myNewAppPassword');
+
+		$token = $this->createMock(IToken::class);
+		$this->tokenProvider->method('getToken')
+			->with('myAppPassword')
+			->willReturn($token);
+		$this->tokenProvider->expects($this->once())
+			->method('rotate')
+			->with($token, 'myAppPassword', 'myNewAppPassword')
+			->willReturn($token);
+
+		$result = $this->controller->rotateAppPassword();
+
+		$this->assertEquals(new DataResponse(['apppassword' => 'myNewAppPassword']), $result);
+	}
+
 }

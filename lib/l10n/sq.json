@@ -1,6 +1,6 @@
 { "translations": {
-    "Cannot write into \"config\" directory!" : "Nuk shkruhet dot te drejtoria \"config\"!",
     "See %s" : "Shihni %s",
+    "Cannot write into \"config\" directory!" : "Nuk shkruhet dot te drejtoria \"config\"!",
     "Sample configuration detected" : "U gjet formësim shembull",
     "It has been detected that the sample configuration has been copied. This can break your installation and is unsupported. Please read the documentation before performing changes on config.php" : "U pa se është kopjuar shembulli për formësime. Kjo mund të prishë instalimin tuaj dhe nuk mbulohet. Ju lutemi, lexoni dokumentimin, përpara se të kryeni ndryshime te config.php",
     "%1$s and %2$s" : "%1$s dhe %2$s",
@@ -114,7 +114,6 @@
     "No database drivers (sqlite, mysql, or postgresql) installed." : "S’ka baza të dhënash (sqlite, mysql, ose postgresql) të instaluara.",
     "PHP module %s not installed." : "Moduli PHP %s s’është i instaluar.",
     "Please ask your server administrator to install the module." : "Ju lutemi, kërkojini përgjegjësit të shërbyesit ta instalojë modulin.",
-    "PHP setting \"%s\" is not set to \"%s\"." : "Rregullimi PHP \"%s\" s’është vënë si \"%s\".",
     "Adjusting this setting in php.ini will make Nextcloud run again" : "Përshtatja e këtij konfigurimi në php.ini do e bëjë Nextcloud të punoj përsëri",
     "PHP is apparently set up to strip inline doc blocks. This will make several core apps inaccessible." : "Me sa duket, PHP-ja është rregulluar që të heqë blloqe të brendshëm dokumentimi. Kjo do t’i nxjerrë nga funksionimi disa aplikacione bazë.",
     "This is probably caused by a cache/accelerator such as Zend OPcache or eAccelerator." : "Kjo ka gjasa të jetë shkaktuar nga një fshehtinë/përshpejtues i tillë si Zend OPcache ose eAccelerator.",
@@ -142,6 +141,7 @@
     "Cannot increase permissions of %s" : "S’mund të shtohen lejet për %s",
     "Application is not enabled" : "Aplikacioni s’është aktivizuar",
     "Authentication error" : "Gabim mirëfilltësimi",
-    "Token expired. Please reload page." : "Token-i ka skaduar. Ju lutem ringarkoni faqen."
+    "Token expired. Please reload page." : "Token-i ka skaduar. Ju lutem ringarkoni faqen.",
+    "PHP setting \"%s\" is not set to \"%s\"." : "Rregullimi PHP \"%s\" s’është vënë si \"%s\"."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

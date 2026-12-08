@@ -19,18 +19,11 @@
     "File copied" : "Cóipeáladh an comhad",
     "Tag assigned" : "Clib sannta",
     "Someone" : "Duine éigin",
-    "%s created %s" : "%s cruthaithe %s",
-    "%s modified %s" : "%s modhnaithe %s",
-    "%s deleted %s" : "%s scriosta %s",
-    "%s accessed %s" : "%s rochtain %s",
-    "%s renamed %s" : "%s athainmnithe %s",
-    "%s copied %s" : "%s chóipeáil %s",
     "%1$s assigned %2$s to %3$s" : "%1$s sannta %2$s do %3$s",
     "Operation #%s does not exist" : "Níl oibríocht # %s ann",
     "Entity %s is invalid" : "Tá aonán %s neamhbhailí",
     "Entity %s does not exist" : "Níl aonán %s ann",
     "No events are chosen." : "Ní roghnaítear aon imeachtaí.",
-    "Entity %s has no event %s" : "Níl imeacht %s ag eintiteas %s",
     "The provided operation data is too long" : "Tá na sonraí oibríochta a chuirtear ar fáil ró-fhada",
     "Operation %s is invalid" : "Tá oibríocht %s neamhbhailí",
     "Operation %s does not exist" : "Níl oibríocht %s ann",
@@ -126,6 +119,13 @@
     "Request user agent" : "Iarr gníomhaire úsáideora",
     "Group membership" : "Ballraíocht ghrúpa",
     "is member of" : "ina bhall de",
-    "is not member of" : "nach ball de"
+    "is not member of" : "nach ball de",
+    "%s created %s" : "%s cruthaithe %s",
+    "%s modified %s" : "%s modhnaithe %s",
+    "%s deleted %s" : "%s scriosta %s",
+    "%s accessed %s" : "%s rochtain %s",
+    "%s renamed %s" : "%s athainmnithe %s",
+    "%s copied %s" : "%s chóipeáil %s",
+    "Entity %s has no event %s" : "Níl imeacht %s ag eintiteas %s"
 },"pluralForm" :"nplurals=5; plural=(n==1 ? 0 : n==2 ? 1 : n<7 ? 2 : n<11 ? 3 : 4);"
 }
