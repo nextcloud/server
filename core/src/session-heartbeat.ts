@@ -124,9 +124,16 @@ function registerAutoLogout() {
 	}
 
 	const logoutCheckInterval = 1000
+	let intervalId = 0
+	let loggingOut = false
 	let lastActive = Date.now()
 	let lastStored = 0
 	const markActive = () => {
+		// A suspended or throttled tab did not check while it was asleep:
+		// the first activity after it must not cancel an overdue logout
+		if (logoutCheck()) {
+			return
+		}
 		lastActive = Date.now()
 		if (lastActive - lastStored < logoutCheckInterval) {
 			return
@@ -161,15 +168,48 @@ function registerAutoLogout() {
 		lastActive = JSON.parse(event.newValue)
 	})
 
-	let intervalId = 0
-	const logoutCheck = () => {
-		const timeout = Date.now() - (sessionLifetime ?? 86400) * 1000
-		if (lastActive < timeout) {
-			clearTimeout(intervalId)
-			logger.info('Inactivity timeout reached, logging out')
-			const logoutUrl = generateUrl('/logout') + '?requesttoken=' + encodeURIComponent(getRequestToken())
-			window.location.href = logoutUrl
+	/**
+	 * Log out if the session lifetime passed since the last activity in any tab
+	 *
+	 * @return Whether the logout started
+	 */
+	function logoutCheck(): boolean {
+		if (loggingOut) {
+			return true
 		}
+		const timeout = Date.now() - (sessionLifetime ?? 86400) * 1000
+		if (Math.max(lastActive, getStoredLastActive()) >= timeout) {
+			return false
+		}
+		loggingOut = true
+		clearInterval(intervalId)
+		logger.info('Inactivity timeout reached, logging out')
+		const logoutUrl = generateUrl('/logout') + '?requesttoken=' + encodeURIComponent(getRequestToken())
+		window.location.href = logoutUrl
+		return true
 	}
 	intervalId = window.setInterval(logoutCheck, logoutCheckInterval)
+
+	// The interval does not run while the tab is frozen or the device sleeps:
+	// check as soon as the page is back, before any activity is handled
+	document.addEventListener('visibilitychange', () => {
+		if (document.visibilityState === 'visible') {
+			logoutCheck()
+		}
+	}, { capture: true })
+	document.addEventListener('resume', logoutCheck, { capture: true })
+	window.addEventListener('pageshow', logoutCheck, { capture: true })
+	window.addEventListener('focus', logoutCheck, { capture: true })
+}
+
+/**
+ * The last activity other tabs stored, as their storage events may not have
+ * reached a tab that was suspended
+ */
+function getStoredLastActive(): number {
+	try {
+		return Number(JSON.parse(localStorage.getItem('lastActive') ?? '0')) || 0
+	} catch {
+		return 0
+	}
 }

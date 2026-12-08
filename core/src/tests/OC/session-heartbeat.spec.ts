@@ -23,6 +23,7 @@ vi.mock('@nextcloud/auth', () => auth)
 
 describe('Session heartbeat', () => {
 	let addEventListener: MockInstance<typeof window.addEventListener>
+	let addDocumentEventListener: MockInstance<typeof document.addEventListener>
 
 	beforeAll(() => {
 		vi.useFakeTimers()
@@ -33,12 +34,16 @@ describe('Session heartbeat', () => {
 		vi.resetModules()
 		vi.resetAllMocks()
 		addEventListener = vi.spyOn(window, 'addEventListener')
+		addDocumentEventListener = vi.spyOn(document, 'addEventListener')
 	})
 
 	afterEach(() => {
 		// Each test imports a new module instance, so its listeners must not outlive the test
 		for (const listener of addEventListener.mock.calls) {
 			window.removeEventListener(...listener)
+		}
+		for (const listener of addDocumentEventListener.mock.calls) {
+			document.removeEventListener(...listener)
 		}
 		vi.restoreAllMocks()
 	})
@@ -288,6 +293,55 @@ describe('Session heartbeat', () => {
 
 			await vi.advanceTimersByTimeAsync(1000)
 			expect(window.location.href).toBe(logoutUrl)
+		})
+
+		describe('after the tab was suspended', () => {
+			/**
+			 * Let time pass without running the timers, as in a frozen tab or a sleeping device
+			 *
+			 * @param seconds - How long the tab was suspended
+			 */
+			function suspend(seconds: number) {
+				vi.setSystemTime(Date.now() + seconds * 1000)
+			}
+
+			it('logs out on the first activity once the session lifetime passed', async () => {
+				const { initSessionHeartBeat } = await import('../../session-heartbeat.ts')
+				initSessionHeartBeat()
+
+				suspend(200)
+				document.body.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
+
+				expect(window.location.href).toBe(logoutUrl)
+			})
+
+			it.each([
+				{ event: 'visibilitychange', dispatch: () => document.dispatchEvent(new Event('visibilitychange')) },
+				{ event: 'resume', dispatch: () => document.dispatchEvent(new Event('resume')) },
+				{ event: 'pageshow', dispatch: () => window.dispatchEvent(new PageTransitionEvent('pageshow')) },
+				{ event: 'focus', dispatch: () => window.dispatchEvent(new FocusEvent('focus')) },
+			])('logs out when the page is back ($event)', async ({ dispatch }) => {
+				const { initSessionHeartBeat } = await import('../../session-heartbeat.ts')
+				initSessionHeartBeat()
+
+				suspend(200)
+				dispatch()
+
+				expect(window.location.href).toBe(logoutUrl)
+			})
+
+			it('does not log out when another tab was active within the session lifetime', async () => {
+				const { initSessionHeartBeat } = await import('../../session-heartbeat.ts')
+				initSessionHeartBeat()
+
+				suspend(200)
+				// Stored by another tab, whose storage event this tab missed while suspended
+				localStorage.setItem('lastActive', JSON.stringify(Date.now() - 10 * 1000))
+				document.body.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
+				await vi.advanceTimersByTimeAsync(1000)
+
+				expect(window.location.href).toBe(pageUrl)
+			})
 		})
 
 		it('counts activity when the browser storage is not available', async () => {
