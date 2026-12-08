@@ -325,6 +325,7 @@ OC.L10N.register(
     "Account name or email" : "Kontonavn eller e-mail",
     "Account name" : "Kontonavn",
     "Log in with a device" : "Log ind med en enhed",
+    "Login name or email" : "Brugernavn eller e-mail",
     "Your account is not setup for passwordless login." : "Din konto er ikke sat op til login uden adgangskode.",
     "Your connection is not secure" : "Din forbindelse er ikke sikker",
     "Passwordless authentication is only available over a secure connection." : "Login uden adgangskode er kun tilgængeligt via en sikker forbindelse.",

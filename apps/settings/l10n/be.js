@@ -349,6 +349,7 @@ OC.L10N.register(
     "Developed by the {communityopen}Nextcloud community{linkclose}, the {githubopen}source code{linkclose} is licensed under the {licenseopen}AGPL{linkclose}." : "Распрацоўваецца {communityopen}супольнасцю Nextcloud{linkclose}, {githubopen}зыходны код{linkclose} распаўсюджваецца па ліцэнзіі {licenseopen}AGPL{linkclose}.",
     "Check out our blog" : "Азнаёмцеся з нашым блогам",
     "Subscribe to our newsletter" : "Падпішыцеся на нашу рассылку",
+    "Two-factor authentication" : "Двухфактарная аўтэнтыфікацыя",
     "Open documentation" : "Адкрыць дакументацыю",
     "Could not remove app." : "Не ўдалося выдаліць праграму.",
     "Could not update app." : "Не ўдалося абнавіць праграму.",

@@ -206,9 +206,8 @@ OC.L10N.register(
     "Privacy policy" : "Privātuma politika",
     "Version" : "Versija",
     "Developed by the {communityopen}Nextcloud community{linkclose}, the {githubopen}source code{linkclose} is licensed under the {licenseopen}AGPL{linkclose}." : "Izstrādātās {communityopen}Nextcloud kopiena {linkclose},  {githubopen} avota kods {linkclose} licencēts saskaņā ar {licenseopen}AGPL{linkclose}.",
+    "Two-factor authentication" : "Divpakāpju pieteikšanās",
     "Open documentation" : "Atvērt dokumentāciju",
-    "Use a second factor besides your password to increase security for your account." : "Vēl viena apliecināšanas līdzekļa izmantošana papildus parolei, lai palielinātu sava konta drošību.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Ja izmanto trešo pušu lietotnes, lai savienotos ar Nextcloud, lūgums ņemt vērā, ka pirms divpakāpju pieteikšanās iespējošanas katrai no tām ir nepieciešams izveidot un izmantot lietotnes paroli.",
     "Could not update app." : "Lietotni nevarēja atjaunināt.",
     "Apps" : "Lietotnes",
     "Personal info" : "Personiskā informācija",
@@ -270,6 +269,8 @@ OC.L10N.register(
     "Download and enable" : "Lejupielādēt un iespējot",
     "Disable" : "Deaktivēt",
     "Allow untested app" : "Atļaut nepārbaudītu lietotni",
+    "Use a second factor besides your password to increase security for your account." : "Vēl viena apliecināšanas līdzekļa izmantošana papildus parolei, lai palielinātu sava konta drošību.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Ja izmanto trešo pušu lietotnes, lai savienotos ar Nextcloud, lūgums ņemt vērā, ka pirms divpakāpju pieteikšanās iespējošanas katrai no tām ir nepieciešams izveidot un izmantot lietotnes paroli.",
     "Time zone" : "Laika josla"
 },
 "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n != 0 ? 1 : 2);");

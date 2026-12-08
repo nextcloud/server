@@ -158,8 +158,8 @@
     "Could not load apps list. Please try again later." : "De lijst met apps kon niet worden geladen. Probeer het later nog eens.",
     "Could not update the app. Please try again later." : "De app kon niet worden bijgewerkt. Probeer het later nog eens.",
     "An error occurred during the request. Unable to proceed." : "Er is een fout opgetreden tijdens het verzoek. Kan niet doorgaan.",
-    "Could not update an exApp. Please try again later." : "Kan een ExApp niet bijwerken. Probeer het later opnieuw.",
     "Could not update {app}. Please try again later." : "Kan {app} niet bijwerken. Probeer het later opnieuw.",
-    "Could not update an app. Please try again later." : "Kan een app niet bijwerken. Probeer het later opnieuw."
+    "Could not update an app. Please try again later." : "Kan een app niet bijwerken. Probeer het later opnieuw.",
+    "Could not update an exApp. Please try again later." : "Kan een ExApp niet bijwerken. Probeer het later opnieuw."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

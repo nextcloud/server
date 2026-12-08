@@ -29,7 +29,7 @@ OC.L10N.register(
     "Tomorrow" : "Morgen",
     "Set reminder for tomorrow" : "Erinnerung für morgen erstellen",
     "This weekend" : "Dieses Wochenende",
-    "Set reminder for this weekend" : "Erinnerung für diese Wochenende erstellen",
+    "Set reminder for this weekend" : "Erinnerung für dieses Wochenende erstellen",
     "Next week" : "Nächste Woche",
     "Set reminder for next week" : "Erinnerung für nächste Woche erstellen"
 },

@@ -832,9 +832,8 @@ OC.L10N.register(
     "Check out our blog" : "浏览我们的博客！",
     "Subscribe to our newsletter" : "订阅我们的最新消息！",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Nextcloud 的此社区版本不受支持，即时通知不可用。",
+    "Two-factor authentication" : "两步验证",
     "Open documentation" : "打开文档",
-    "Use a second factor besides your password to increase security for your account." : "使用除您密码之外的第二种方法来增强您账号的安全性。",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "如果您使用第三方应用程序连接到 Nextcloud，请确保在启用双因素身份验证之前为每个应用程序创建和配置应用程序密码。",
     "Could not remove app." : "无法移除应用。",
     "Could not update app." : "无法更新应用。",
     "The new email address is %s" : "新的电子邮件地址是%s",
@@ -1028,6 +1027,8 @@ OC.L10N.register(
     "Error: This app cannot be enabled because it makes the server unstable" : "错误:这个应用程序不能被启用，因为它使服务器不稳定 ",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "该应用已启用，但是需要更新。将在 5 秒后跳转到更新页面。",
     "Account documentation" : "账号文档",
+    "Use a second factor besides your password to increase security for your account." : "使用除您密码之外的第二种方法来增强您账号的安全性。",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "如果您使用第三方应用程序连接到 Nextcloud，请确保在启用双因素身份验证之前为每个应用程序创建和配置应用程序密码。",
     "Time zone" : "时区"
 },
 "nplurals=1; plural=0;");

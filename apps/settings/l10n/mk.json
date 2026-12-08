@@ -814,9 +814,8 @@
     "Check out our blog" : "Проверете го нашиот блог",
     "Subscribe to our newsletter" : "Претплатете се на нашиот билтен",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Оваа верзија повеќе не е поддржана и Push известувањата се недостапни.",
+    "Two-factor authentication" : "Двофакторна автентикација",
     "Open documentation" : "Отвори ја документацијата",
-    "Use a second factor besides your password to increase security for your account." : "Користете втор фактор и покрај вашата лозинка за да ја зголемите безбедноста на вашата сметка.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Доколку користите друга апликација за поврзување на Nextcloud, осигурајте се дека имате креирано лозинка за секоја апликација пред да овозможите втор фактор.",
     "Could not remove app." : "Не може да ја се избрише апликацијата.",
     "Could not update app." : "Не може да ја се ажурира апликацијата.",
     "The new email address is %s" : "Новата адреса за е-пошта е %s",
@@ -949,6 +948,8 @@
     "Error: This app cannot be enabled because it makes the server unstable" : "Грешка: Оваа апликација неможе да се овозможи бидејќи ќе го направи серверот нестабилен",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Оваа апликација е овозможена но треба да биде надоградена. Ќе бидете пренасочени кон страната за надоградување за 5 секунди.",
     "Account documentation" : "Документација за кориници",
+    "Use a second factor besides your password to increase security for your account." : "Користете втор фактор и покрај вашата лозинка за да ја зголемите безбедноста на вашата сметка.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Доколку користите друга апликација за поврзување на Nextcloud, осигурајте се дека имате креирано лозинка за секоја апликација пред да овозможите втор фактор.",
     "Time zone" : "Временска зона"
 },"pluralForm" :"nplurals=2; plural=(n % 10 == 1 && n % 100 != 11) ? 0 : 1;"
 }
