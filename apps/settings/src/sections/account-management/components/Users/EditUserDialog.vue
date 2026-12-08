@@ -10,7 +10,7 @@ import type { IUser } from '../../../../views/user-types.d.ts'
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import { confirmPassword } from '@nextcloud/password-confirmation'
-import { computed, provide, reactive, ref } from 'vue'
+import { computed, onMounted, provide, reactive, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
@@ -44,6 +44,8 @@ const initialData = structuredClone(formData)
 const editedUser = reactive(formData)
 const saving = ref(false)
 const fieldErrors = ref<Record<string, string>>({})
+const loadingReports = ref(true)
+const reportsFailed = ref(false)
 
 provide(formDataKey, editedUser)
 
@@ -60,7 +62,29 @@ const fieldConfig = computed(() => ({
 		show: settings.value.canChangePassword && props.user.backendCapabilities.setPassword,
 		label: t('settings', 'New password'),
 	},
+
+	reports: {
+		show: true,
+		loading: loadingReports.value,
+		// Saving a list that was never loaded would unassign the existing reports
+		disabled: loadingReports.value || reportsFailed.value,
+	},
 }))
+
+onMounted(async () => {
+	try {
+		const reports = await usersStore.fetchUserReports(props.user.id)
+		// Set both, so loading them does not count as a change
+		initialData.reports = reports
+		editedUser.reports = structuredClone(reports)
+	} catch (error) {
+		reportsFailed.value = true
+		logger.error('Failed to load the accounts reporting to this one', { error })
+		showError(t('settings', 'Failed to load the accounts reporting to this account'))
+	} finally {
+		loadingReports.value = false
+	}
+})
 
 /**
  * Submit the changed fields; map a 422 to per-field errors, else close.

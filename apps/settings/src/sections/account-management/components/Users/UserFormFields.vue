@@ -14,6 +14,8 @@ import UserFormGroups from './UserFormGroups.vue'
 import UserFormLanguage from './UserFormLanguage.vue'
 import UserFormManager from './UserFormManager.vue'
 import UserFormQuota from './UserFormQuota.vue'
+import UserFormReports from './UserFormReports.vue'
+import UserFormTeams from './UserFormTeams.vue'
 import { useUsersStore } from '../../store/users.ts'
 import { formDataKey } from './injectionKeys.ts'
 
@@ -22,6 +24,8 @@ interface FieldConfig {
 	password?: { show?: boolean, label?: string, required?: boolean }
 	email?: { label?: string, required?: boolean }
 	showPasswordEmailHint?: boolean
+	/** Show the teams and the accounts reporting to this one instead of the manager */
+	reports?: { show?: boolean, loading?: boolean, disabled?: boolean }
 }
 
 const props = withDefaults(defineProps<{
@@ -165,7 +169,11 @@ defineExpose({ focusField })
 		<UserFormGroups />
 		<UserFormQuota :quotaOptions="quotaOptions" />
 		<UserFormLanguage />
-		<UserFormManager />
+		<template v-if="fieldConfig.reports?.show">
+			<UserFormTeams />
+			<UserFormReports :loading="fieldConfig.reports.loading" :disabled="fieldConfig.reports.disabled" />
+		</template>
+		<UserFormManager v-else />
 
 		<!-- Catch-all for validation errors on NcSelect-based fields (groups, quota, etc.) -->
 		<div

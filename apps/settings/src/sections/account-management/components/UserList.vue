@@ -43,6 +43,8 @@ const defaultNewUser = Object.freeze({
 	email: '',
 	groups: [],
 	manager: '',
+	teams: [],
+	reports: [],
 	subadminGroups: [],
 	quota: defaultQuota,
 	language: {

@@ -1027,6 +1027,7 @@ class UsersController extends AUserDataOCSController {
 	 * @param string|null $language Language code e.g. "de" (null = no change)
 	 * @param string|null $manager Manager user ID (null = no change, '' = clear)
 	 * @param list<string>|null $teams Names of the teams the user works in (null = no change, [] = remove all)
+	 * @param list<string>|null $reports IDs of the users this user manages (null = no change, [] = remove all)
 	 * @param list<string>|null $groups Group IDs to assign (null = no change, [] = remove all)
 	 * @param list<string>|null $subadminGroups Subadmin group IDs (null = no change, [] = remove all)
 	 * @return DataResponse<Http::STATUS_OK, Provisioning_APIUserDetails, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, array{errors: array<string, string>}, array{}>
@@ -1047,6 +1048,7 @@ class UsersController extends AUserDataOCSController {
 		?string $language = null,
 		?string $manager = null,
 		?array $teams = null,
+		?array $reports = null,
 		?array $groups = null,
 		?array $subadminGroups = null,
 	): DataResponse {
@@ -1184,6 +1186,23 @@ class UsersController extends AUserDataOCSController {
 			$errors['teams'] = $this->l10n->t('Insufficient permissions to change teams');
 		}
 
+		/** @var list<IUser> $newReports */
+		$newReports = [];
+		if ($reports !== null) {
+			if (!$canEditOther) {
+				$errors['reports'] = $this->l10n->t('Insufficient permissions to change who reports to this account');
+			} else {
+				foreach (array_unique($reports) as $reportUid) {
+					$report = is_string($reportUid) ? $this->userManager->get($reportUid) : null;
+					if ($report === null || $report->getUID() === $targetUser->getUID() || !$this->canEditOtherUser($currentLoggedInUser, $report)) {
+						$errors['reports'] = $this->l10n->t('Account %s cannot report to this account', [$reportUid]);
+						break;
+					}
+					$newReports[] = $report;
+				}
+			}
+		}
+
 		if (!empty($errors)) {
 			return new DataResponse(['errors' => $errors], Http::STATUS_UNPROCESSABLE_ENTITY);
 		}
@@ -1224,6 +1243,19 @@ class UsersController extends AUserDataOCSController {
 
 		if ($teams !== null) {
 			$targetUser->setTeams(array_values(array_filter($teams, 'is_string')));
+		}
+
+		if ($reports !== null) {
+			$currentReportUids = $this->getEditableReportUids($currentLoggedInUser, $targetUser->getUID());
+			$newReportUids = array_map(static fn (IUser $report): string => $report->getUID(), $newReports);
+			foreach (array_diff($currentReportUids, $newReportUids) as $uid) {
+				$this->userManager->get($uid)?->setManagerUids([]);
+			}
+			foreach ($newReports as $report) {
+				if (!in_array($report->getUID(), $currentReportUids, true)) {
+					$report->setManagerUids([$targetUser->getUID()]);
+				}
+			}
 		}
 
 		if ($groups !== null) {
@@ -1276,6 +1308,33 @@ class UsersController extends AUserDataOCSController {
 		/** @var Provisioning_APIUserDetails $data */
 		$data = $this->getUserData($userId);
 		return new DataResponse($data);
+	}
+
+	private function canEditOtherUser(IUser $currentUser, IUser $targetUser): bool {
+		return $this->groupManager->isAdmin($currentUser->getUID())
+			|| ($this->groupManager->isDelegatedAdmin($currentUser->getUID()) && !$this->groupManager->isAdmin($targetUser->getUID()))
+			|| $this->groupManager->getSubAdmin()->isUserAccessible($currentUser, $targetUser);
+	}
+
+	/**
+	 * IDs of the users whose manager is $managerUid and that $currentUser can edit
+	 *
+	 * @return list<string>
+	 */
+	private function getEditableReportUids(IUser $currentUser, string $managerUid): array {
+		$reports = [];
+		foreach ($this->userConfig->getValuesByUsers('settings', 'manager', ValueType::ARRAY) as $uid => $managers) {
+			$uid = (string)$uid;
+			if (!is_array($managers) || reset($managers) !== $managerUid) {
+				continue;
+			}
+			$report = $this->userManager->get($uid);
+			if ($report !== null && $this->canEditOtherUser($currentUser, $report)) {
+				$reports[] = $uid;
+			}
+		}
+		sort($reports);
+		return $reports;
 	}
 
 	/**
@@ -1918,6 +1977,30 @@ class UsersController extends AUserDataOCSController {
 				throw new OCSException('', OCSController::RESPOND_NOT_FOUND);
 			}
 		}
+	}
+
+	/**
+	 * Get the users who have this user as their manager
+	 *
+	 * @param string $userId ID of the user
+	 * @return DataResponse<Http::STATUS_OK, array{reports: list<array{id: string, displayname: string}>}, array{}>
+	 * @throws OCSException
+	 *
+	 * 200: Users reporting to this user, limited to the ones the current user can edit
+	 */
+	#[NoAdminRequired]
+	public function getUserReports(string $userId): DataResponse {
+		$currentLoggedInUser = $this->userSession->getUser();
+		$targetUser = $this->userManager->get($userId);
+		if ($currentLoggedInUser === null || $targetUser === null || !$this->canEditOtherUser($currentLoggedInUser, $targetUser)) {
+			throw new OCSException('', OCSController::RESPOND_NOT_FOUND);
+		}
+
+		$reports = array_map(fn (string $uid): array => [
+			'id' => $uid,
+			'displayname' => $this->userManager->getDisplayName($uid) ?? $uid,
+		], $this->getEditableReportUids($currentLoggedInUser, $targetUser->getUID()));
+		return new DataResponse(['reports' => $reports]);
 	}
 
 	/**

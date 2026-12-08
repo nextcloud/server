@@ -3664,6 +3664,64 @@ class UsersControllerTest extends TestCase {
 		$this->assertArrayHasKey('teams', $result->getData()['errors']);
 	}
 
+	/**
+	 * Admin "admin" editing "lead", with "dev1" and "dev2" reporting to "lead" and "other" to someone else
+	 *
+	 * @return array<string, IUser&MockObject>
+	 */
+	private function mockReportsSetup(): array {
+		$users = [];
+		foreach (['admin', 'lead', 'dev1', 'dev2', 'dev3', 'other'] as $uid) {
+			$users[$uid] = $this->createMock(IUser::class);
+			$users[$uid]->method('getUID')->willReturn($uid);
+			$users[$uid]->method('getBackend')->willReturn($this->createMock(UserInterface::class));
+		}
+		$this->userSession->method('getUser')->willReturn($users['admin']);
+		$this->userManager->method('get')->willReturnCallback(static fn (string $uid): ?IUser => $users[$uid] ?? null);
+		$this->groupManager->method('isAdmin')->willReturnCallback(static fn (string $uid): bool => $uid === 'admin');
+		$this->groupManager->method('isDelegatedAdmin')->willReturn(false);
+		$this->groupManager->method('getSubAdmin')->willReturn($this->createMock(ISubAdmin::class));
+		$this->userConfig->method('getValuesByUsers')
+			->with('settings', 'manager')
+			->willReturn([
+				'dev2' => ['lead'],
+				'dev1' => ['lead'],
+				'other' => ['admin'],
+				'broken' => 'lead',
+			]);
+		return $users;
+	}
+
+	public function testGetUserReports(): void {
+		$this->mockReportsSetup();
+		$this->userManager->method('getDisplayName')->willReturnCallback(static fn (string $uid): ?string => $uid === 'dev1' ? 'Developer One' : null);
+
+		$this->assertSame([
+			['id' => 'dev1', 'displayname' => 'Developer One'],
+			['id' => 'dev2', 'displayname' => 'dev2'],
+		], $this->api->getUserReports('lead')->getData()['reports']);
+	}
+
+	public function testEditUserMultiFieldReports(): void {
+		$users = $this->mockReportsSetup();
+		$users['dev1']->expects($this->never())->method('setManagerUids');
+		$users['dev2']->expects($this->once())->method('setManagerUids')->with([]);
+		$users['dev3']->expects($this->once())->method('setManagerUids')->with(['lead']);
+
+		$result = $this->api->editUserMultiField('lead', reports: ['dev1', 'dev3']);
+		$this->assertSame(Http::STATUS_OK, $result->getStatus());
+	}
+
+	public function testEditUserMultiFieldReportsRefusesSelf(): void {
+		$users = $this->mockReportsSetup();
+		$users['lead']->expects($this->never())->method('setManagerUids');
+		$users['dev2']->expects($this->never())->method('setManagerUids');
+
+		$result = $this->api->editUserMultiField('lead', reports: ['lead']);
+		$this->assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $result->getStatus());
+		$this->assertArrayHasKey('reports', $result->getData()['errors']);
+	}
+
 	public function testGetTeams(): void {
 		$this->userConfig->method('getValuesByUsers')
 			->with('settings', 'teams')
