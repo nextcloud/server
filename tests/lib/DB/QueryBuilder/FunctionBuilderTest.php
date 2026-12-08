@@ -495,6 +495,79 @@ class FunctionBuilderTest extends TestCase {
 		$this->assertEquals(1, $row);
 	}
 
+	public function testCaseWhenTrue(): void {
+		$query = $this->connection->getQueryBuilder();
+
+		$query->select($query->func()->caseWhen(
+			$query->expr()->gt(new Literal(5), new Literal(3)),
+			new Literal("'yes'"),
+			new Literal("'no'")
+		));
+		$query->from('appconfig')
+			->setMaxResults(1);
+
+		$result = $query->executeQuery();
+		$row = $result->fetchOne();
+		$result->closeCursor();
+		$this->assertEquals('yes', $row);
+	}
+
+	public function testCaseWhenFalse(): void {
+		$query = $this->connection->getQueryBuilder();
+
+		$query->select($query->func()->caseWhen(
+			$query->expr()->gt(new Literal(1), new Literal(3)),
+			new Literal("'yes'"),
+			new Literal("'no'")
+		));
+		$query->from('appconfig')
+			->setMaxResults(1);
+
+		$result = $query->executeQuery();
+		$row = $result->fetchOne();
+		$result->closeCursor();
+		$this->assertEquals('no', $row);
+	}
+
+	public function testCaseWhenWithCompositeCondition(): void {
+		$query = $this->connection->getQueryBuilder();
+
+		$query->select($query->func()->caseWhen(
+			$query->expr()->andX(
+				$query->expr()->gt(new Literal(5), new Literal(3)),
+				$query->expr()->lt(new Literal(5), new Literal(3))
+			),
+			new Literal("'yes'"),
+			new Literal("'no'")
+		));
+		$query->from('appconfig')
+			->setMaxResults(1);
+
+		$result = $query->executeQuery();
+		$row = $result->fetchOne();
+		$result->closeCursor();
+		$this->assertEquals('no', $row);
+	}
+
+	public function testCaseWhenWithColumnsInAggregate(): void {
+		$this->addIntDummyData();
+		$query = $this->connection->getQueryBuilder();
+
+		// editable is 1, 2 and 3, visibility is 1: 1 + 2 + 3 for the rows above 1, visibility for the row at 1
+		$query->select($query->func()->sum($query->func()->caseWhen(
+			$query->expr()->gt('editable', $query->createNamedParameter(1, IQueryBuilder::PARAM_INT)),
+			'editable',
+			'visibility'
+		)))
+			->from('systemtag')
+			->where($query->expr()->eq('name', $query->createNamedParameter('group_concat')));
+
+		$result = $query->executeQuery();
+		$row = $result->fetchOne();
+		$result->closeCursor();
+		$this->assertEquals(6, $row);
+	}
+
 	public static function regexSubstringData(): array {
 		return [
 			['foobar', 'foo', 'foo'],
