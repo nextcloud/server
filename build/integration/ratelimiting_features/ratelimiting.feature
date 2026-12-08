@@ -9,7 +9,6 @@ Feature: ratelimiting
     Given invoking occ with "app:enable --force testing"
 
   Scenario: Accessing a page with only an AnonRateThrottle as user
-    Given user "user0" exists
     # First request should work
     When requesting "/index.php/apps/testing/anonProtected" with "GET" using basic auth
     Then the HTTP status code should be "200"
