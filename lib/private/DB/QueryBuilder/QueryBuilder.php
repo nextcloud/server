@@ -38,6 +38,7 @@ class QueryBuilder extends TypedQueryBuilder {
 	private QuoteHelper $helper;
 	private bool $automaticTablePrefix = true;
 	private bool $nonEmptyWhere = false;
+	private bool $ignoreInsertConflict = false;
 	protected ?string $lastInsertedTable = null;
 	private array $selectedColumns = [];
 
@@ -298,7 +299,23 @@ class QueryBuilder extends TypedQueryBuilder {
 	 */
 	#[\Override]
 	public function getSQL() {
-		return $this->queryBuilder->getSQL();
+		$sql = $this->queryBuilder->getSQL();
+		if (!$this->ignoreInsertConflict) {
+			return $sql;
+		}
+
+		return match ($this->connection->getDatabaseProvider()) {
+			// INSERT IGNORE can also suppress errors such as truncated data, but
+			// ON DUPLICATE KEY UPDATE cannot distinguish conflicts with CLIENT_FOUND_ROWS.
+			IDBConnection::PLATFORM_MARIADB, IDBConnection::PLATFORM_MYSQL => substr_replace($sql, 'INSERT IGNORE', 0, 6),
+			IDBConnection::PLATFORM_POSTGRES, IDBConnection::PLATFORM_SQLITE => $sql . ' ON CONFLICT DO NOTHING',
+			default => $sql,
+		};
+	}
+
+	/** @internal */
+	public function setInsertIgnoreConflict(): void {
+		$this->ignoreInsertConflict = true;
 	}
 
 	/**

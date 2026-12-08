@@ -7997,9 +7997,6 @@
     <InvalidArrayOffset>
       <code><![CDATA[$params['collation']]]></code>
     </InvalidArrayOffset>
-    <PossiblyNullArgument>
-      <code><![CDATA[preg_replace('/^INSERT/i', 'INSERT IGNORE', $builder->getSQL())]]></code>
-    </PossiblyNullArgument>
   </file>
   <file src="lib/private/DB/AdapterOCI8.php">
     <PossiblyNullArgument>
