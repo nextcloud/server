@@ -7,7 +7,6 @@
  */
 namespace OCA\Files_Sharing\Tests;
 
-use OC\Files\View;
 use OCP\ITempManager;
 use OCP\Server;
 use Test\Traits\EncryptionTrait;
@@ -23,12 +22,9 @@ class EncryptedSizePropagationTest extends SizePropagationTest {
 		$this->config->setAppValue('encryption', 'useMasterKey', '0');
 	}
 
-	protected function setupUser($name, $password = '') {
-		$this->createUser($name, $password);
-		$this->registerMountForUser($name);
-		$this->setupForUser($name, $password);
+	protected function loginUser(string $name): void {
 		$this->loginWithEncryption($name);
-		return new View('/' . $name . '/files');
+		$this->setupForUser($name, '');
 	}
 
 	private function registerMountForUser($user): void {
