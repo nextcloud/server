@@ -201,6 +201,40 @@ class AvailabilityTest extends \Test\TestCase {
 			$this->assertSame($exception, $e);
 		}
 
+		$this->assertUnavailableFor($failedAt, $additionalDelay, $expectedDuration);
+	}
+
+	/**
+	 * A failing change check keeps the storage unavailable for the expected duration without throwing
+	 */
+	#[DataProvider('dataUnavailableDuration')]
+	public function testHasUpdatedUnavailableDuration(StorageNotAvailableException $exception, int $authDelay, int $expectedDuration): void {
+		$config = $this->createMock(IConfig::class);
+		$config->method('getSystemValueInt')
+			->with('external_storage.auth_availability_delay', 1800)
+			->willReturn($authDelay);
+		$wrapper = new Availability(['storage' => $this->storage, 'config' => $config]);
+
+		$this->storage->method('getAvailability')
+			->willReturn(['available' => true, 'last_checked' => 0]);
+		$this->storage->method('hasUpdated')
+			->willThrowException($exception);
+
+		$additionalDelay = null;
+		$this->storageCache->expects($this->once())
+			->method('setAvailability')
+			->willReturnCallback(function (bool $isAvailable, int $passedAdditionalDelay) use (&$additionalDelay): void {
+				$this->assertFalse($isAvailable);
+				$additionalDelay = $passedAdditionalDelay;
+			});
+
+		$failedAt = time();
+		$this->assertFalse($wrapper->hasUpdated('foobar', 0));
+
+		$this->assertUnavailableFor($failedAt, $additionalDelay, $expectedDuration);
+	}
+
+	private function assertUnavailableFor(int $failedAt, int $additionalDelay, int $expectedDuration): void {
 		// Storage\Cache::setAvailability() stores time() + $additionalDelay as last_checked
 		$lastChecked = $failedAt + $additionalDelay;
 		$margin = 5;
