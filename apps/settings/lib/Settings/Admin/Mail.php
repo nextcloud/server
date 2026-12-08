@@ -40,9 +40,6 @@ class Mail implements IDelegatedSettings {
 		if ($finder->findBinaryPath('sendmail') !== false) {
 			$smtpModeOptions[] = ['label' => 'Sendmail', 'id' => 'sendmail'];
 		}
-		if ($finder->findBinaryPath('qmail') !== false) {
-			$smtpModeOptions[] = ['label' => 'qmail', 'id' => 'qmail'];
-		}
 
 		$this->initialState->provideInitialState('settingsAdminMail', [
 			'configIsReadonly' => $this->config->getSystemValueBool('config_is_read_only', false),
@@ -65,7 +62,7 @@ class Mail implements IDelegatedSettings {
 		}
 
 		$smtpMode = $this->config->getSystemValue('mail_smtpmode', '');
-		if ($smtpMode === '' || $smtpMode === 'php') {
+		if ($smtpMode === '' || $smtpMode === 'php' || $smtpMode === 'qmail') {
 			$smtpMode = 'smtp';
 		}
 
