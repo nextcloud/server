@@ -5,8 +5,8 @@
 @import './common-NcContent-CWXT3PKb.chunk.css';
 @import './common-NcPopover-CBXhbIir.chunk.css';
 @import './common-sr-BJCrblXH.chunk.css';
-@import './common-cs-BotKuLqk.chunk.css';
 @import './common-CircleOutline-D0gubb8b.chunk.css';
+@import './common-sl-BotKuLqk.chunk.css';
 @import './common-NcAppNavigationItem-BpnrZ10C.chunk.css';
 @import './common-CogOutline-pc-eDoUb.chunk.css';
 @import './common-ro-D1I9Lx2l.chunk.css';
@@ -18,10 +18,10 @@
 @import './common-NcProgressBar-DiAmXTz0.chunk.css';
 @import './common-NcKbd-C0uyV8Bx.chunk.css';
 @import './common-NcHotkeyList-CRy6XbbD.chunk.css';
-@import './common-account-outline-ybg-dlGk.chunk.css';
-@import './common-account-group-outline-hWdbgJb9.chunk.css';
+@import './common-NcFormBox-ybg-dlGk.chunk.css';
+@import './common-NcFormBoxItem-hWdbgJb9.chunk.css';
 @import './common-Plus-C4Nh99fs.chunk.css';
-@import './common-TrayArrowUp-Cy7ZBNIF.chunk.css';
+@import './common-NcFormBoxSwitch-Cy7ZBNIF.chunk.css';
 @import './common-NcCheckboxRadioSwitch-OgsO4jmK.chunk.css';
 @import './common-DialogConfirmFileHidden-D2N3kGNe.chunk.css';
 @import './common-NcFormGroup-HivHPizg.chunk.css';
@@ -39,7 +39,7 @@
 @import './common-NcPasswordField-BDMBGa9K.chunk.css';
 @import './common-NcStepper-Bf5F3cjZ.chunk.css';
 @import './common-history-f2DD9EAL.chunk.css';
-@import './common-index-DExoDmi9.chunk.css';
+@import './common-NcActionCaption-DExoDmi9.chunk.css';
 @import './common-Delete-BryDas_1.chunk.css';
 @import './common-NcDateTimePickerNative-CQ6sDJEo.chunk.css';
 @import './common-NcActionInput-DR1LCNzD.chunk.css';
@@ -65,5 +65,5 @@
 @import './common-index-B7W2kBcc.chunk.css';
 @import './common-NcSettingsSection-D7mIRwIy.chunk.css';
 @import './common-NcSettingsSelectGroup-Ddw93wsQ.chunk.css';
-@import './common-NcTextArea-D-wIrud2.chunk.css';
+@import './common-TrayArrowUp-D-wIrud2.chunk.css';
 @import './common-setup-zq7vapKg.chunk.css';
