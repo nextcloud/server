@@ -50,6 +50,7 @@ use Psr\Log\LoggerInterface;
 
 class User implements IUser {
 	private const string CONFIG_KEY_MANAGERS = 'manager';
+	private const string CONFIG_KEY_TEAMS = 'teams';
 
 	private IConfig $config;
 	private IUserConfig $userConfig;
@@ -623,6 +624,28 @@ class User implements IUser {
 			$uids,
 		);
 		$this->triggerChange('managers', $uids, $oldUids);
+	}
+
+	#[\Override]
+	public function getTeams(): array {
+		/** @var list<string> */
+		return $this->userConfig->getValueArray($this->uid, 'settings', self::CONFIG_KEY_TEAMS, []);
+	}
+
+	#[\Override]
+	public function setTeams(array $teams): void {
+		$teams = array_values(array_unique(array_filter(array_map('trim', $teams), static fn (string $team): bool => $team !== '')));
+		$oldTeams = $this->getTeams();
+		if ($teams === $oldTeams) {
+			return;
+		}
+
+		if ($teams === []) {
+			$this->userConfig->deleteUserConfig($this->uid, 'settings', self::CONFIG_KEY_TEAMS);
+		} else {
+			$this->userConfig->setValueArray($this->uid, 'settings', self::CONFIG_KEY_TEAMS, $teams);
+		}
+		$this->triggerChange('teams', $teams, $oldTeams);
 	}
 
 	/**

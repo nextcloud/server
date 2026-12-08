@@ -27,6 +27,7 @@ use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\OCS\OCSException;
 use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\AppFramework\OCSController;
+use OCP\Config\IUserConfig;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
@@ -77,6 +78,7 @@ class UsersControllerTest extends TestCase {
 	private IAppManager $appManager;
 	private IAppConfig&MockObject $appConfig;
 	private GroupDisplayNameCache&MockObject $groupDisplayNameCache;
+	private IUserConfig&MockObject $userConfig;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -101,6 +103,7 @@ class UsersControllerTest extends TestCase {
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->rootFolder = $this->createMock(IRootFolder::class);
 		$this->groupDisplayNameCache = $this->createMock(GroupDisplayNameCache::class);
+		$this->userConfig = $this->createMock(IUserConfig::class);
 
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnCallback(fn (string $txt, array $replacement = []) => sprintf($txt, ...$replacement));
@@ -129,6 +132,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				$this->userConfig,
 			])
 			->onlyMethods(['fillStorageInfo'])
 			->getMock();
@@ -283,6 +287,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				$this->userConfig,
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -695,6 +700,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				$this->userConfig,
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -939,6 +945,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				$this->userConfig,
 			])
 			->onlyMethods(['editUser'])
 			->getMock();
@@ -1734,6 +1741,7 @@ class UsersControllerTest extends TestCase {
 			'profile_enabled' => '1',
 			'notify_email' => null,
 			'manager' => '',
+			'teams' => [],
 			'pronouns' => 'they/them',
 		];
 		$this->assertEquals($expected, $this->invokePrivate($this->api, 'getUserData', ['UID']));
@@ -1882,6 +1890,7 @@ class UsersControllerTest extends TestCase {
 			'profile_enabled' => '1',
 			'notify_email' => null,
 			'manager' => '',
+			'teams' => [],
 			'pronouns' => 'they/them',
 		];
 		$this->assertEquals($expected, $this->invokePrivate($this->api, 'getUserData', ['UID']));
@@ -2069,6 +2078,7 @@ class UsersControllerTest extends TestCase {
 			'profile_enabled' => '1',
 			'notify_email' => null,
 			'manager' => '',
+			'teams' => [],
 			'pronouns' => 'they/them',
 		];
 		$this->assertEquals($expected, $this->invokePrivate($this->api, 'getUserData', ['UID']));
@@ -3621,6 +3631,51 @@ class UsersControllerTest extends TestCase {
 		$this->assertArrayHasKey('language', $result->getData()['errors']);
 	}
 
+	private function mockMultiFieldEditor(bool $isAdmin): IUser&MockObject {
+		$currentUser = $this->createMock(IUser::class);
+		$currentUser->method('getUID')->willReturn($isAdmin ? 'admin' : 'targetuser');
+		$this->userSession->method('getUser')->willReturn($currentUser);
+
+		$targetUser = $this->createMock(IUser::class);
+		$targetUser->method('getUID')->willReturn('targetuser');
+		$targetUser->method('getBackend')->willReturn($this->createMock(UserInterface::class));
+		$this->userManager->method('get')->with('targetuser')->willReturn($targetUser);
+
+		$this->groupManager->method('isAdmin')->willReturnCallback(static fn (string $uid): bool => $isAdmin && $uid === 'admin');
+		$this->groupManager->method('isDelegatedAdmin')->willReturn(false);
+		$this->groupManager->method('getSubAdmin')->willReturn($this->createMock(ISubAdmin::class));
+		return $targetUser;
+	}
+
+	public function testEditUserMultiFieldTeams(): void {
+		$targetUser = $this->mockMultiFieldEditor(true);
+		$targetUser->expects($this->once())->method('setTeams')->with(['Files team', 'Viewer']);
+
+		$result = $this->api->editUserMultiField('targetuser', teams: ['Files team', 'Viewer']);
+		$this->assertSame(Http::STATUS_OK, $result->getStatus());
+	}
+
+	public function testEditUserMultiFieldOwnTeamsIsRefused(): void {
+		$targetUser = $this->mockMultiFieldEditor(false);
+		$targetUser->expects($this->never())->method('setTeams');
+
+		$result = $this->api->editUserMultiField('targetuser', teams: ['Files team']);
+		$this->assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $result->getStatus());
+		$this->assertArrayHasKey('teams', $result->getData()['errors']);
+	}
+
+	public function testGetTeams(): void {
+		$this->userConfig->method('getValuesByUsers')
+			->with('settings', 'teams')
+			->willReturn([
+				'alice' => ['Viewer', 'files team'],
+				'bob' => ['Files team', 'Viewer'],
+				'carol' => 'not a list',
+			]);
+
+		$this->assertSame(['files team', 'Viewer'], $this->api->getTeams()->getData()['teams']);
+	}
+
 	public function testEditUserMultiFieldClearDisplayNameResetsToUserId(): void {
 		$currentUser = $this->createMock(IUser::class);
 		$currentUser->method('getUID')->willReturn('admin');
@@ -3813,6 +3868,7 @@ class UsersControllerTest extends TestCase {
 
 		$targetUser = $this->createMock(IUser::class);
 		$targetUser->method('getUID')->willReturn('targetuser');
+		$targetUser->method('getBackend')->willReturn($this->createMock(UserInterface::class));
 		$this->userManager->method('get')->with('targetuser')->willReturn($targetUser);
 
 		$this->groupManager->method('isAdmin')->willReturnCallback(fn (string $uid): bool => $uid === 'admin');
@@ -5155,6 +5211,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				$this->userConfig,
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -5249,6 +5306,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				$this->userConfig,
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
