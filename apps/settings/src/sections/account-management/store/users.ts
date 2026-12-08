@@ -342,6 +342,24 @@ export const useUsersStore = defineStore('settings-users', {
 		},
 
 		/**
+		 * Get the team names already in use, to suggest them
+		 */
+		async fetchTeamNames(): Promise<string[]> {
+			const response = await api.get(generateOcsUrl('cloud/user/teams'))
+			return response.data.ocs.data.teams
+		},
+
+		/**
+		 * Get the accounts that have this account as their manager
+		 *
+		 * @param userid User id
+		 */
+		async fetchUserReports(userid: string): Promise<Array<{ id: string, displayname: string }>> {
+			const response = await api.get(generateOcsUrl('cloud/users/{userid}/reports', { userid }))
+			return response.data.ocs.data.reports
+		},
+
+		/**
 		 * Get all users with full details
 		 *
 		 * @param options destructuring object

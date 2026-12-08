@@ -28,6 +28,9 @@ export interface FormData {
 	quota: QuotaOption
 	language: LanguageOption
 	manager: string | { id: string, displayname?: string }
+	teams: string[]
+	/** Accounts reporting to this one, only loaded when editing */
+	reports: Array<{ id: string, displayname?: string }>
 }
 
 const UNSELECTABLE_GROUP_IDS = [
@@ -107,6 +110,8 @@ export function userToFormData(user, allGroups, quotaOptions, serverLanguages) {
 		quota,
 		language: resolveLanguage(user, serverLanguages),
 		manager: user.manager ?? '',
+		teams: [...(user.teams ?? [])],
+		reports: [],
 	}
 }
 
@@ -140,6 +145,16 @@ export function diffPayload(initial: FormData, current: FormData) {
 	const initialManagerId = typeof initial.manager === 'object' ? (initial.manager.id ?? '') : initial.manager
 	if (currentManagerId !== initialManagerId) {
 		payload.manager = currentManagerId
+	}
+
+	if (JSON.stringify(current.teams) !== JSON.stringify(initial.teams)) {
+		payload.teams = current.teams
+	}
+
+	const currentReportIds = current.reports.map((r) => r.id).sort()
+	const initialReportIds = initial.reports.map((r) => r.id).sort()
+	if (JSON.stringify(currentReportIds) !== JSON.stringify(initialReportIds)) {
+		payload.reports = currentReportIds
 	}
 
 	const currentGroupIds = current.groups.map((g) => g.id).sort()

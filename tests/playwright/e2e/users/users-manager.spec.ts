@@ -4,6 +4,7 @@
  */
 
 import type { User } from '@nextcloud/e2e-test-server'
+import type { Page } from '@playwright/test'
 
 import { runOcc } from '@nextcloud/e2e-test-server/docker'
 import { createRandomUser } from '@nextcloud/e2e-test-server/playwright'
@@ -20,60 +21,70 @@ const test = adminUserTest.extend<{ manager: User }>({
 	},
 })
 
+/**
+ * Read an account through the OCS API (the page shares the admin auth cookies)
+ *
+ * @param page The page
+ * @param userId The account to read
+ */
+async function getAccount(page: Page, userId: string) {
+	const response = await page.request.get(
+		`/ocs/v2.php/cloud/users/${userId}`,
+		{ headers: { 'OCS-APIRequest': 'true', Accept: 'application/json' } },
+	)
+	return (await response.json())?.ocs?.data
+}
+
 test.describe('Settings: User Manager Management', () => {
-	test('can assign a manager through the edit dialog', async ({ page, user, manager }) => {
+	test('can assign a report through the edit dialog of the manager', async ({ page, user, manager }) => {
 		const settingsPage = new SettingsUsersPage(page)
 		await settingsPage.open()
 
-		await settingsPage.openEditDialog(user.userId)
+		await settingsPage.openEditDialog(manager.userId)
 		const dialog = settingsPage.editUserDialog()
 
-		const managerCombobox = dialog.getByRole('combobox', { name: /Manager/i })
-		await managerCombobox.fill(manager.userId)
-		await page.getByRole('option', { name: manager.userId }).click()
+		const reportsCombobox = dialog.getByRole('combobox', { name: 'Manager of' })
+		await reportsCombobox.fill(user.userId)
+		await page.getByRole('option', { name: user.userId }).click()
 
 		await settingsPage.saveEditDialog()
 
 		await expect(getToast(page, /Account updated/i)).toBeVisible()
-
-		// Verify via OCS API (page shares admin auth cookies)
-		const response = await page.request.get(
-			`/ocs/v2.php/cloud/users/${user.userId}`,
-			{ headers: { 'OCS-APIRequest': 'true', Accept: 'application/json' } },
-		)
-		const data = await response.json()
-		expect(data?.ocs?.data?.manager).toBe(manager.userId)
+		expect((await getAccount(page, user.userId))?.manager).toBe(manager.userId)
 	})
 
-	test('can remove a manager through the edit dialog', async ({ page, user, manager }) => {
-		// Set manager via OCC first
-		await runOcc([
-			'user:setting',
-			user.userId,
-			'settings',
-			'manager',
-			`["${manager.userId}"]`,
-		])
+	test('can remove a report through the edit dialog of the manager', async ({ page, user, manager }) => {
+		await runOcc(['user:setting', user.userId, 'settings', 'manager', `["${manager.userId}"]`])
 
+		const settingsPage = new SettingsUsersPage(page)
+		await settingsPage.open()
+
+		await settingsPage.openEditDialog(manager.userId)
+		const dialog = settingsPage.editUserDialog()
+
+		// Shows up once the current reports are loaded
+		await dialog.getByRole('button', { name: new RegExp(`Deselect ${user.userId}`) }).click()
+
+		await settingsPage.saveEditDialog()
+
+		await expect(getToast(page, /Account updated/i)).toBeVisible()
+		expect((await getAccount(page, user.userId))?.manager).toBeFalsy()
+	})
+
+	test('can add a team through the edit dialog', async ({ page, user }) => {
 		const settingsPage = new SettingsUsersPage(page)
 		await settingsPage.open()
 
 		await settingsPage.openEditDialog(user.userId)
 		const dialog = settingsPage.editUserDialog()
 
-		// Clear the currently-set manager using the NcSelect's clear button
-		await dialog.getByRole('button', { name: /Clear Selected/i }).click()
+		const teamsCombobox = dialog.getByRole('combobox', { name: 'Teams' })
+		await teamsCombobox.fill('Files team')
+		await teamsCombobox.press('Enter')
 
 		await settingsPage.saveEditDialog()
 
 		await expect(getToast(page, /Account updated/i)).toBeVisible()
-
-		// Verify backend: manager must be empty
-		const response = await page.request.get(
-			`/ocs/v2.php/cloud/users/${user.userId}`,
-			{ headers: { 'OCS-APIRequest': 'true', Accept: 'application/json' } },
-		)
-		const data = await response.json()
-		expect(data?.ocs?.data?.manager).toBeFalsy()
+		expect((await getAccount(page, user.userId))?.teams).toEqual(['Files team'])
 	})
 })

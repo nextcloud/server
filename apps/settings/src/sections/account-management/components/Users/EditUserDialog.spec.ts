@@ -8,6 +8,7 @@ import type { TestingPinia } from '@pinia/testing'
 import { createTestingPinia } from '@pinia/testing'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 // `<script setup>` children are invisible to VTU stubs, so swap them via
 // `vi.mock` (see dialogTestHelpers).
@@ -34,6 +35,8 @@ vi.mock('../../../../components/Users/userFormUtils.ts', async (importActual) =>
 		quota: { id: 'default' },
 		language: { code: 'en' },
 		manager: { id: '' },
+		teams: [],
+		reports: [],
 	}),
 	diffPayload: () => ({ displayName: 'Bobby' }),
 }))
@@ -136,5 +139,44 @@ describe('EditUserDialog loading feedback', () => {
 		expect(store.editUserMultiField).not.toHaveBeenCalled()
 		expect(showError).not.toHaveBeenCalled()
 		expect(wrapper.findComponent(NcDialogStub).props('noClose')).toBe(false)
+	})
+})
+
+describe('EditUserDialog reports', () => {
+	beforeEach(() => {
+		pinia = createTestingPinia({
+			createSpy: vi.fn,
+			initialState: { 'settings-users': { groups: [], serverData: { languages: [], canChangePassword: true }, minPasswordLength: 8 } },
+		})
+		store = useUsersStore()
+		vi.clearAllMocks()
+	})
+
+	function reportsConfig(wrapper: ReturnType<typeof mountDialog>) {
+		return (wrapper.findComponent({ name: 'UserFormFields' }).vm.$attrs.fieldConfig as { reports: { disabled: boolean } }).reports
+	}
+
+	it('keeps the reports field disabled until the reports are loaded', async () => {
+		let resolve: (reports: Array<{ id: string, displayname: string }>) => void = () => {}
+		vi.mocked(store.fetchUserReports).mockReturnValue(new Promise((r) => {
+			resolve = r
+		}))
+		const wrapper = mountDialog()
+		await nextTick()
+		expect(store.fetchUserReports).toHaveBeenCalledWith('bob')
+		expect(reportsConfig(wrapper).disabled).toBe(true)
+
+		resolve([{ id: 'carol', displayname: 'Carol' }])
+		await flushPromises()
+		expect(reportsConfig(wrapper).disabled).toBe(false)
+	})
+
+	it('keeps the reports field disabled when the reports failed to load', async () => {
+		vi.mocked(store.fetchUserReports).mockRejectedValue(new Error('network'))
+		const wrapper = mountDialog()
+		await flushPromises()
+
+		expect(reportsConfig(wrapper).disabled).toBe(true)
+		expect(showError).toHaveBeenCalledOnce()
 	})
 })
