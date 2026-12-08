@@ -56,6 +56,12 @@ class UpdateAvailableNotifications extends TimedJob {
 			return;
 		}
 
+		$checkCore = $this->isCoreUpdateCheckEnabled();
+		$checkApps = $this->config->getSystemValueBool('appstoreenabled', true);
+		if (!$checkCore && !$checkApps) {
+			return;
+		}
+
 		if (\OC::$CLI && !$this->config->getSystemValueBool('debug', false)) {
 			try {
 				// Jitter the pinging of the updater server and the appstore a bit.
@@ -66,24 +72,27 @@ class UpdateAvailableNotifications extends TimedJob {
 			}
 		}
 
-		$this->checkCoreUpdate();
-		$this->checkAppUpdates();
+		if ($checkCore) {
+			$this->checkCoreUpdate();
+		}
+		if ($checkApps) {
+			$this->checkAppUpdates();
+		}
+	}
+
+	/**
+	 * Whether the update server is asked for a newer Nextcloud version
+	 */
+	private function isCoreUpdateCheckEnabled(): bool {
+		// "These aren't the update channels you're looking for." - Ben Obi-Wan Kenobi
+		return $this->config->getSystemValueBool('updatechecker', true)
+			&& !\in_array($this->serverVersion->getChannel(), ['daily', 'git'], true);
 	}
 
 	/**
 	 * Check for Nextcloud server update
 	 */
 	protected function checkCoreUpdate(): void {
-		if (!$this->config->getSystemValueBool('updatechecker', true)) {
-			// update checker is disabled so no core update check!
-			return;
-		}
-
-		if (\in_array($this->serverVersion->getChannel(), ['daily', 'git'], true)) {
-			// "These aren't the update channels you're looking for." - Ben Obi-Wan Kenobi
-			return;
-		}
-
 		$status = $this->versionCheck->check();
 		if ($status === false) {
 			$errors = 1 + $this->appConfig->getAppValueInt('update_check_errors', 0);
