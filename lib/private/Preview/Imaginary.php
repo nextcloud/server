@@ -20,6 +20,9 @@ class Imaginary extends ProviderV2 {
 	/** Covers the EXIF segment at the start of a JPEG */
 	private const EXIF_HEAD_SIZE = 256 * 1024;
 
+	/** Largest preview size for which shrinking before rotating pays off */
+	private const SHRINK_FIRST_MAX_SIZE = 2048;
+
 	/** @var IConfig */
 	private $config;
 
@@ -121,20 +124,35 @@ class Imaginary extends ProviderV2 {
 				]
 			];
 		} elseif ($autorotate) {
+			$box = max($maxX, $maxY);
+			if (!$crop && $box <= self::SHRINK_FIRST_MAX_SIZE) {
+				// Rotate a small image instead of the original. The box is square as the image is
+				// not rotated yet, and the metadata is kept as it holds the orientation.
+				$operations[] = [
+					'operation' => 'fit',
+					'params' => [
+						'width' => $box,
+						'height' => $box,
+						'stripmeta' => 'false',
+						'type' => $mimeType,
+						'norotation' => 'true',
+						'quality' => '100',
+					]
+				];
+			}
 			$operations[] = [
 				'operation' => 'autorotate',
 			];
 		}
 
 		switch ($mimeType) {
+			default:
 			case 'jpeg':
 				$quality = $this->config->getAppValue('preview', 'jpeg_quality', '80');
 				break;
 			case 'webp':
 				$quality = $this->config->getAppValue('preview', 'webp_quality', '80');
 				break;
-			default:
-				$quality = $this->config->getAppValue('preview', 'jpeg_quality', '80');
 		}
 
 		$operations[] = [

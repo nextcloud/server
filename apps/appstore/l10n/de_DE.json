@@ -104,7 +104,7 @@
     "No matching apps found" : "Keine passenden Apps gefunden",
     "Search everywhere" : "Überall suchen",
     "Download and enable all" : "Alle herunterladen und aktivieren",
-    "Could not load app discover section" : "Der Menüpunkt \"Endecken\" konnte nicht geladen werden.",
+    "Could not load app discover section" : "Der Bereich \"Entdecken\" in der App konnte nicht geladen werden.",
     "Could not render element" : "Element konnte nicht dargestellt werden",
     "Nothing to show" : "Nichts anzuzeigen",
     "Could not load section content from app store." : "Abschnittsinhalt konnte nicht aus dem App Store geladen werden.",
@@ -158,8 +158,8 @@
     "Could not load apps list. Please try again later." : "App-Listen konnten nicht geladen werden. Bitte später erneut versuchen.",
     "Could not update the app. Please try again later." : "App konnte nicht aktualisiert werden. Bitte später erneut versuchen.",
     "An error occurred during the request. Unable to proceed." : "Es ist ein Fehler bei der Anfrage aufgetreten. Es kann nicht fortgefahren werden.",
-    "Could not update an exApp. Please try again later." : "Eine exApp konnte nicht aktualisiert werden. Bitte später erneut versuchen.",
     "Could not update {app}. Please try again later." : "{app} konnte nicht aktualisiert werden. Bitte später erneut versuchen.",
-    "Could not update an app. Please try again later." : "Eine App konnte nicht aktualisiert werden. Bitte später erneut versuchen."
+    "Could not update an app. Please try again later." : "Eine App konnte nicht aktualisiert werden. Bitte später erneut versuchen.",
+    "Could not update an exApp. Please try again later." : "Eine exApp konnte nicht aktualisiert werden. Bitte später erneut versuchen."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

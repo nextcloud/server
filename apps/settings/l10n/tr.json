@@ -904,9 +904,8 @@
     "Check out our blog" : "Bloğumuza bakın",
     "Subscribe to our newsletter" : "Bültenimize abone olun",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Bu Nextcloud topluluk sürümü desteklenmiyor ve anlık bildirimler kullanılamıyor.",
+    "Two-factor authentication" : "İki adımlı doğrulama",
     "Open documentation" : "Belgeleri aç",
-    "Use a second factor besides your password to increase security for your account." : "Parolanızın yanında ikinci bir doğrulama kullanarak hesabınızın güvenliğini arttırabilirsiniz.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Nextcloud bağlantısı kurmak için üçüncü taraf uygulamaları kullanıyorsanız, lütfen iki adımlı doğrulamayı açmadan önce her biri için bir uygulama parolası oluşturduğunuzdan ve yapılandırdığınızdan emin olun.",
     "Could not remove app." : "Uygulama kaldırılamadı.",
     "Could not update app." : "Uygulama güncellenemedi.",
     "The new email address is %s" : "Yeni e-posta adresi: %s",
@@ -1100,6 +1099,8 @@
     "Error: This app cannot be enabled because it makes the server unstable" : "Hata: Bu uygulama sunucuda kararsızlığa yol açtığından kullanıma alınamaz",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Uygulama kullanıma alındı fakat güncellenmesi gerekiyor. 5 saniye içinde güncelleme sayfasına yönlendirileceksiniz.",
     "Account documentation" : "Hesap belgeleri",
+    "Use a second factor besides your password to increase security for your account." : "Parolanızın yanında ikinci bir doğrulama kullanarak hesabınızın güvenliğini arttırabilirsiniz.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Nextcloud bağlantısı kurmak için üçüncü taraf uygulamaları kullanıyorsanız, lütfen iki adımlı doğrulamayı açmadan önce her biri için bir uygulama parolası oluşturduğunuzdan ve yapılandırdığınızdan emin olun.",
     "Time zone" : "Saat dilimi"
 },"pluralForm" :"nplurals=2; plural=(n > 1);"
 }

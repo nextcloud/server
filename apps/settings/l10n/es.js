@@ -901,9 +901,8 @@ OC.L10N.register(
     "Check out our blog" : "Lee nuestro blog",
     "Subscribe to our newsletter" : "Suscríbete a nuestro boletín",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "El lanzamiento de esta versión para la comunidad de Nextcloud no cuenta con soporte y las notificaciones instantáneas no están disponibles.",
+    "Two-factor authentication" : "Autenticación de dos factores",
     "Open documentation" : "Abrir documentación",
-    "Use a second factor besides your password to increase security for your account." : "Use un segundo factor además de su contraseña para incrementar la seguridad de su cuenta. ",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Si utiliza aplicaciones de terceras partes para conectarse a Nextcloud, por favor compruebe que crea y configura una contraseña de app para cada una antes de activar el factor de autentificación de dos pasos.",
     "Could not remove app." : "No se ha podido eliminar la app.",
     "Could not update app." : "No se ha podido actualizar la app.",
     "The new email address is %s" : "La nueva dirección de correo electrónico es %s",
@@ -1097,6 +1096,8 @@ OC.L10N.register(
     "Error: This app cannot be enabled because it makes the server unstable" : "Error: Esta app no se puede activar porque hace inestable al servidor",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "La app ha sido activada pero tiene que actualizarse. Serás redirigido a la página de actualización en 5 segundos.",
     "Account documentation" : "Documentación de la cuenta",
+    "Use a second factor besides your password to increase security for your account." : "Use un segundo factor además de su contraseña para incrementar la seguridad de su cuenta. ",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Si utiliza aplicaciones de terceras partes para conectarse a Nextcloud, por favor compruebe que crea y configura una contraseña de app para cada una antes de activar el factor de autentificación de dos pasos.",
     "Time zone" : "Zona horaria"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

@@ -105,10 +105,8 @@ class Throttler implements IThrottler {
 		$ipAddress = new IpAddress($ip);
 		$maxAgeHours = 48;
 
-		if (is_array($identifier)) {
-			$identifier = \json_encode($identifier);
-		}
-		if ($identifier === '' || $identifier === false) {
+		$uniqueHash = $this->getUniqueHash($identifier);
+		if ($uniqueHash === null) {
 			// Empty identifier or failed json encoding
 			$this->registerAttempt($action, $ip);
 			return;
@@ -116,7 +114,8 @@ class Throttler implements IThrottler {
 
 		$maxAgeTimestamp = (int)($this->timeFactory->getTime() - 3600 * $maxAgeHours);
 
-		$metadata['unique_hash'] = bin2hex($this->crypto->calculateHMAC($identifier));
+		unset($metadata[self::UNIQUE_ATTEMPT_IDENTIFIER]);
+		$metadata['unique_hash'] = $uniqueHash;
 		if ($this->backend->getAttempts($ipAddress->getSubnet(), $maxAgeTimestamp, $action, $metadata) === 0) {
 			$this->registerAttempt($action, $ip, $metadata);
 		}
@@ -213,11 +212,29 @@ class Throttler implements IThrottler {
 			return;
 		}
 
+		if (isset($metadata[self::UNIQUE_ATTEMPT_IDENTIFIER])) {
+			$uniqueHash = $this->getUniqueHash($metadata[self::UNIQUE_ATTEMPT_IDENTIFIER]);
+			unset($metadata[self::UNIQUE_ATTEMPT_IDENTIFIER]);
+			if ($uniqueHash !== null) {
+				$metadata['unique_hash'] = $uniqueHash;
+			}
+		}
+
 		$this->backend->resetAttempts(
 			$ipAddress->getSubnet(),
 			$action,
 			$metadata,
 		);
+	}
+
+	private function getUniqueHash(#[\SensitiveParameter] array|string $identifier): ?string {
+		if (is_array($identifier)) {
+			$identifier = \json_encode($identifier);
+		}
+		if ($identifier === '' || $identifier === false) {
+			return null;
+		}
+		return bin2hex($this->crypto->calculateHMAC($identifier));
 	}
 
 	/**

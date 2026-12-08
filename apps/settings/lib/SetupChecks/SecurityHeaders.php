@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Settings\SetupChecks;
 
 use OCP\Http\Client\IClientService;
+use OCP\Http\Client\IResponse;
 use OCP\IConfig;
 use OCP\IL10N;
 use OCP\IURLGenerator;
@@ -60,6 +61,16 @@ class SecurityHeaders implements ISetupCheck {
 			return implode(',', $values);
 		};
 
+		// These directives can safely co-exist
+		$allowedRobotsDirectives = [
+			'noindex',
+			'nofollow',
+			'noarchive',
+			'nosnippet',
+			'noimageindex',
+			'notranslate',
+		];
+
 		foreach ($urls as [$verb,$url,$validStatuses]) {
 			$works = null;
 			foreach ($this->runRequest($verb, $url, ['httpErrors' => false]) as $response) {
@@ -75,7 +86,26 @@ class SecurityHeaders implements ISetupCheck {
 					$normalizedExpected = $normalize($expected);
 					$normalizedAccepted = $accepted !== null ? $normalize($accepted) : null;
 
-					if ($normalizedValue !== $normalizedExpected) {
+					if ($header === 'X-Robots-Tag') {
+						// The header is commonly sent twice, by the web server and by PHP, so all lines are combined
+						$lines = $this->getHeaderLines($response, $header);
+						$isValid = $lines !== [];
+						$directives = [];
+						foreach ($lines as $line) {
+							$lineDirectives = array_map('trim', explode(',', strtolower($line)));
+							if (in_array('', $lineDirectives, true) || count($lineDirectives) !== count(array_unique($lineDirectives))) {
+								$isValid = false;
+							}
+							$directives = array_merge($directives, $lineDirectives);
+						}
+						$isValid = $isValid
+							&& array_diff($directives, $allowedRobotsDirectives) === []
+							&& array_diff(['noindex', 'nofollow'], $directives) === [];
+					} else {
+						$isValid = $normalizedValue === $normalizedExpected;
+					}
+
+					if (!$isValid) {
 						if ($normalizedAccepted !== null && $normalizedValue === $normalizedAccepted) {
 							$msg .= $this->l10n->t(
 								'- The `%1$s` HTTP header is not set to `%2$s`. Some features might not work correctly, as it is recommended to adjust this setting accordingly.',
@@ -153,5 +183,22 @@ class SecurityHeaders implements ISetupCheck {
 		return SetupResult::success(
 			$this->l10n->t('Your server is correctly configured to send security headers.')
 		);
+	}
+
+	/**
+	 * Values of all lines of a header, as the response may contain the same header more than once
+	 *
+	 * @return list<string>
+	 */
+	private function getHeaderLines(IResponse $response, string $name): array {
+		$lines = [];
+		foreach ($response->getHeaders() as $headerName => $values) {
+			if (strcasecmp((string)$headerName, $name) === 0) {
+				foreach ((array)$values as $value) {
+					$lines[] = (string)$value;
+				}
+			}
+		}
+		return $lines;
 	}
 }

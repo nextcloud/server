@@ -806,9 +806,8 @@
     "Check out our blog" : "Leggi il nostro blog!",
     "Subscribe to our newsletter" : "Iscriviti alla nostra newsletter",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Questa versione di Nextcloud della community non è supportata e le notifiche istantanee non sono disponibili.",
+    "Two-factor authentication" : "Autenticazione a due fattori",
     "Open documentation" : "Apri la documentazione",
-    "Use a second factor besides your password to increase security for your account." : "Utilizza un secondo fattore oltre alla tua password per aumentare la sicurezza per il tuo account.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Se utilizzi applicazioni di terze parti per connetterti a Nextcloud, assicurati di creare e configurare una password per ciascuna applicazione prima di abilitare l'autenticazione a due fattori.",
     "Could not remove app." : "Impossibile rimuovere l'applicazione.",
     "Could not update app." : "Impossibile aggiornare l'applicazione.",
     "The new email address is %s" : "Il nuovo indirizzo email è %s",
@@ -997,6 +996,8 @@
     "The app has been enabled but needs to be updated." : "L'applicazione è stata abilitata ma deve essere aggiornata.",
     "Error: This app cannot be enabled because it makes the server unstable" : "Errore: questa applicazione non può essere abilitata perché rende il server instabile",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "L'applicazione è stata abilitata, ma deve essere aggiornata. Sarai rediretto alla pagina di aggiornamento in 5 secondi.",
-    "Account documentation" : "Documentazione dell'account"
+    "Account documentation" : "Documentazione dell'account",
+    "Use a second factor besides your password to increase security for your account." : "Utilizza un secondo fattore oltre alla tua password per aumentare la sicurezza per il tuo account.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Se utilizzi applicazioni di terze parti per connetterti a Nextcloud, assicurati di creare e configurare una password per ciascuna applicazione prima di abilitare l'autenticazione a due fattori."
 },"pluralForm" :"nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

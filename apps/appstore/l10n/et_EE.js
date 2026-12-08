@@ -160,8 +160,8 @@ OC.L10N.register(
     "Could not load apps list. Please try again later." : "Rakenduste loendi laadimine ei õnnestunud. Palun proovi hiljem uuesti.",
     "Could not update the app. Please try again later." : "Rakenduse uuendamine ei õnnestunud. Palun proovi hiljem uuesti.",
     "An error occurred during the request. Unable to proceed." : "Päringu ajal tekkis viga. Jätkamine pole võimalik.",
-    "Could not update an exApp. Please try again later." : "ExApp süsteemirakenduse uuendamine ei õnnestunud. Palun proovi hiljem uuesti.",
     "Could not update {app}. Please try again later." : "„{app}“ rakenduse uuendamine ei õnnestunud. Palun proovi hiljem uuesti.",
-    "Could not update an app. Please try again later." : "Rakenduse uuendamine ei õnnestunud. Palun proovi hiljem uuesti."
+    "Could not update an app. Please try again later." : "Rakenduse uuendamine ei õnnestunud. Palun proovi hiljem uuesti.",
+    "Could not update an exApp. Please try again later." : "ExApp süsteemirakenduse uuendamine ei õnnestunud. Palun proovi hiljem uuesti."
 },
 "nplurals=2; plural=(n != 1);");

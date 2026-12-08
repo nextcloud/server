@@ -908,9 +908,8 @@
     "Check out our blog" : "逛逛我們的部落格",
     "Subscribe to our newsletter" : "訂閱我們的電子報",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "不支援 Nextcloud 的這個社群版本，且即時通知不可用。",
+    "Two-factor authentication" : "雙因子認證",
     "Open documentation" : "開啟文件",
-    "Use a second factor besides your password to increase security for your account." : "使用密碼以外的第二因素來提升您帳號的安全性。",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "如果您使用第三方應用程式連線到 Nextcloud，請確保在啟用雙因子認證前，已為每個應用程式設定應用程式密碼。",
     "Could not remove app." : "無法移除應用程式。",
     "Could not update app." : "無法更新應用程式。",
     "The new email address is %s" : "新的電子郵件地址為 %s",
@@ -1104,6 +1103,8 @@
     "Error: This app cannot be enabled because it makes the server unstable" : "錯誤：此應用程式無法啟用，可能是它造成伺服器不穩定",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "應用程式已啟用但是需要更新。您將會在 5 秒內被重新導向至更新頁面。",
     "Account documentation" : "帳號文件",
+    "Use a second factor besides your password to increase security for your account." : "使用密碼以外的第二因素來提升您帳號的安全性。",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "如果您使用第三方應用程式連線到 Nextcloud，請確保在啟用雙因子認證前，已為每個應用程式設定應用程式密碼。",
     "Time zone" : "時區"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

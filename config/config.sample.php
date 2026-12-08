@@ -1592,14 +1592,16 @@ $CONFIG = [
 
 	/**
 	 * Low-level PDO driver options for the dedicated Activity database connection,
-	 * e.g. TLS/SSL parameters for MySQL. Defaults to the value of ``dbdriveroptions``.
+	 * e.g. TLS/SSL parameters for MySQL.
+	 *
+	 * Defaults to the value of ``dbdriveroptions``.
 	 *
 	 * Example for MySQL with TLS::
 	 *
-	 *  'activity_dbdriveroptions' => [
-	 *      PDO::MYSQL_ATTR_SSL_CA  => '/etc/ssl/certs/ca-certificates.crt',
-	 *      PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT => true,
-	 *  ],
+	 *     'activity_dbdriveroptions' => [
+	 *         PDO::MYSQL_ATTR_SSL_CA  => '/etc/ssl/certs/ca-certificates.crt',
+	 *         PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT => true,
+	 *     ],
 	 */
 	// 'activity_dbdriveroptions' => [],
 

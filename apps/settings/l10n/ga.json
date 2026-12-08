@@ -908,9 +908,8 @@
     "Check out our blog" : "Amharc ar ár mblag",
     "Subscribe to our newsletter" : "Liostáil lenár nuachtlitir",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Ní thacaítear leis an scaoileadh pobail seo de Nextcloud agus níl fógraí meandracha ar fáil.",
+    "Two-factor authentication" : "Fíordheimhniú dhá-fhachtóir",
     "Open documentation" : "Doiciméadú oscailte",
-    "Use a second factor besides your password to increase security for your account." : "Úsáid fachtóir eile seachas do phasfhocal chun slándáil do chuntais a mhéadú.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Má úsáideann tú feidhmchláir tríú páirtí chun nascadh le Nextcloud, déan cinnte le do thoil pasfhocal aipe a chruthú agus a chumrú le haghaidh gach ceann acu sula gceadaítear fíordheimhniú dara fachtóir.",
     "Could not remove app." : "Níorbh fhéidir an aip a bhaint.",
     "Could not update app." : "Níorbh fhéidir an aip a nuashonrú.",
     "The new email address is %s" : "Is é an seoladh ríomhphoist nua%s",
@@ -1104,6 +1103,8 @@
     "Error: This app cannot be enabled because it makes the server unstable" : "Earráid: Ní féidir an aip seo a chumasú toisc go ndéanann sé an freastalaí éagobhsaí",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Tá an aip cumasaithe ach ní mór é a nuashonrú. Déanfar tú a atreorú chuig an leathanach nuashonraithe i gceann 5 soicind.",
     "Account documentation" : "Doiciméadú cuntais",
+    "Use a second factor besides your password to increase security for your account." : "Úsáid fachtóir eile seachas do phasfhocal chun slándáil do chuntais a mhéadú.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Má úsáideann tú feidhmchláir tríú páirtí chun nascadh le Nextcloud, déan cinnte le do thoil pasfhocal aipe a chruthú agus a chumrú le haghaidh gach ceann acu sula gceadaítear fíordheimhniú dara fachtóir.",
     "Time zone" : "Crios ama"
 },"pluralForm" :"nplurals=5; plural=(n==1 ? 0 : n==2 ? 1 : n<7 ? 2 : n<11 ? 3 : 4);"
 }

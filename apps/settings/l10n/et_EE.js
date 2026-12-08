@@ -910,9 +910,8 @@ OC.L10N.register(
     "Check out our blog" : "Loe meie ajaveebi",
     "Subscribe to our newsletter" : "Telli meie uudiskiri",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "See Nextcloudi kogukonnaversioon pole toetatud ja kiirteavitused pole saadaval.",
+    "Two-factor authentication" : "Kaheastmeline autentimine",
     "Open documentation" : "Ava dokumentatsioon",
-    "Use a second factor besides your password to increase security for your account." : "Sinu kasutajakonto turvalisuse parandamiseks kasuta lisaks oma salasõnale ka teist autentimisvõimalust.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Kui kasutad kolmanda osapoole rakenduses Nextcloudi ühendust, siis palun taga, et sa lood ja seadistad rakenduse salasõna enne kaheastmelise autentimise kasutusele võtmist.",
     "Could not remove app." : "Rakenduse eemaldamine ei õnnestunud.",
     "Could not update app." : "Rakenduse uuendamine ei õnnestunud.",
     "The new email address is %s" : "Uus e-posti aadress on %s",
@@ -1106,6 +1105,8 @@ OC.L10N.register(
     "Error: This app cannot be enabled because it makes the server unstable" : "Viga: Kuna ta muudaks selle serveri mittetöökindlaks, siis seda rakendust ei saa sisse lülitada",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Rakendus on kasutusel, aga vajab uuendamist. Suuname sind 5 sekundi pärast uuendamise lehele.",
     "Account documentation" : "Kasutajakonto juhendid",
+    "Use a second factor besides your password to increase security for your account." : "Sinu kasutajakonto turvalisuse parandamiseks kasuta lisaks oma salasõnale ka teist autentimisvõimalust.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Kui kasutad kolmanda osapoole rakenduses Nextcloudi ühendust, siis palun taga, et sa lood ja seadistad rakenduse salasõna enne kaheastmelise autentimise kasutusele võtmist.",
     "Time zone" : "Ajavöönd"
 },
 "nplurals=2; plural=(n != 1);");

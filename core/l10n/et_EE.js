@@ -321,6 +321,7 @@ OC.L10N.register(
     "Account name or email" : "Konto nimi või e-posti aadress",
     "Account name" : "Kasutajakonto nimi",
     "Log in with a device" : "Logi sisse seadmega",
+    "Login name or email" : "Kasutajanimi või e-posti aadress",
     "Your account is not setup for passwordless login." : "Su konto ei ole seadistatud salasõnata sisenemise jaoks.",
     "Your connection is not secure" : "Ühendus ei ole turvaline",
     "Passwordless authentication is only available over a secure connection." : "Salasõnata autentimine eeldab turvalise võrguühenduse kasutamist.",

@@ -555,9 +555,8 @@
     "Check out our blog" : "Nézze meg a blogunkat",
     "Subscribe to our newsletter" : "Iratkozzon fel a hírlevelünkre",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "A Nextcloud e közösségi kiadása nem támogatott, és az azonnal értesítések nem érhetők el.",
+    "Two-factor authentication" : "Kétfaktoros hitelesítés",
     "Open documentation" : "Dokumentáció megnyitása",
-    "Use a second factor besides your password to increase security for your account." : "Használjon egy második faktort a jelszava mellett, hogy növelje fiókja biztonságát.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Ha harmadik féltől származó alkalmazásokat használ a Nextcloudhoz való csatlakozáshoz, akkor a két faktoros hitelesítés engedélyezése előtt győződjön meg róla, hogy mindegyikhez létrehozott és beállított egy alkalmazásjelszót.",
     "Could not remove app." : "Nem sikerült eltávolítani az alkalmazást.",
     "Could not update app." : "Nem sikerült frissíteni az alkalmazást.",
     "The new email address is %s" : "Az új e-mail-cím: %s",
@@ -664,6 +663,8 @@
     "Error: This app cannot be enabled because it makes the server unstable" : "Hiba: az alkalmazás nem nem engedélyezhető, mert instabillá tenné a kiszolgálót",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Ez az alkalmazás engedélyezett, de frissíteni kell. 5 másodpercen belül a frissítési oldalra lesz irányítva.",
     "Account documentation" : "Fiók dokumentációja",
+    "Use a second factor besides your password to increase security for your account." : "Használjon egy második faktort a jelszava mellett, hogy növelje fiókja biztonságát.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Ha harmadik féltől származó alkalmazásokat használ a Nextcloudhoz való csatlakozáshoz, akkor a két faktoros hitelesítés engedélyezése előtt győződjön meg róla, hogy mindegyikhez létrehozott és beállított egy alkalmazásjelszót.",
     "Time zone" : "Időzóna"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

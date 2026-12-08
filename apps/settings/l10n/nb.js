@@ -766,9 +766,8 @@ OC.L10N.register(
     "Check out our blog" : "Sjekk ut bloggen vår",
     "Subscribe to our newsletter" : "Abonner på vårt nyhetsbrev",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Denne community-utgaven av NextCloud er ikke understøttet og umiddelbare varsler er derfor ikke tilgjengelig. ",
+    "Two-factor authentication" : "Tofaktor-autentisering",
     "Open documentation" : "Åpne dokumentasjonen",
-    "Use a second factor besides your password to increase security for your account." : "Bruk en annen faktor i tillegg til passordet ditt for å øke sikkerheten for kontoen din.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Hvis du bruker tredjepartsapplikasjoner for å koble til Nextcloud, må du sørge for å opprette og konfigurere et app-passord for hver før du aktiverer tofaktorautentisering.",
     "Could not remove app." : "Kunne ikke fjerne appen.",
     "Could not update app." : "Kunne ikke oppdatere appen.",
     "The new email address is %s" : "Den nye e-postadressen er %s",
@@ -903,6 +902,8 @@ OC.L10N.register(
     "Error: This app cannot be enabled because it makes the server unstable" : "Feil: denne appen kan ikke aktiveres fordi det gjør serveren ustabil",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Appen er aktivert men må oppdateres. Du vil bli videresendt til oppdateringssiden om 5 sekunder.",
     "Account documentation" : "Kontodokumentasjon",
+    "Use a second factor besides your password to increase security for your account." : "Bruk en annen faktor i tillegg til passordet ditt for å øke sikkerheten for kontoen din.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "Hvis du bruker tredjepartsapplikasjoner for å koble til Nextcloud, må du sørge for å opprette og konfigurere et app-passord for hver før du aktiverer tofaktorautentisering.",
     "Time zone" : "Tidssone"
 },
 "nplurals=2; plural=(n != 1);");

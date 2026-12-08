@@ -373,8 +373,8 @@ OC.L10N.register(
     "Legal notice" : "Thông cáo pháp lý",
     "Privacy policy" : "Chính sách riêng tư",
     "Version" : "Phiên bản",
+    "Two-factor authentication" : "Xác thực 2 bước",
     "Open documentation" : "Mở tài liệu",
-    "Use a second factor besides your password to increase security for your account." : "Sử dụng yếu tố thứ hai ngoài mật khẩu để tăng tính bảo mật cho tài khoản của bạn.",
     "Could not remove app." : "Không thể xoá ứng dụng.",
     "Could not update app." : "Không thể cập nhật ứng dụng.",
     "The new email address is %s" : "Địa chỉ email mới là %s",
@@ -456,6 +456,7 @@ OC.L10N.register(
     "The app will be downloaded from the App Store" : "Ứng dụng sẽ được tải xuống từ App Store",
     "Error: This app cannot be enabled because it makes the server unstable" : "Lỗi: Không thể kích hoạt ứng dụng này vì nó khiến máy chủ không ổn định",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "Ứng dụng đã được kích hoạt nhưng cần được cập nhật. Bạn sẽ được chuyển hướng đến trang cập nhật sau 5 giây.",
-    "Account documentation" : "Tài liệu tài khoản"
+    "Account documentation" : "Tài liệu tài khoản",
+    "Use a second factor besides your password to increase security for your account." : "Sử dụng yếu tố thứ hai ngoài mật khẩu để tăng tính bảo mật cho tài khoản của bạn."
 },
 "nplurals=1; plural=0;");

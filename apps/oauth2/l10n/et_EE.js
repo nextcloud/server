@@ -1,13 +1,16 @@
 OC.L10N.register(
     "oauth2",
     {
+    "This application is not registered with this server. Contact your administrator." : "See rakendus pole antud serveris registreeritud. Palun võta ühendust oma peakasutajaga.",
     "Client name cannot be empty." : "Kliendi nimi ei saa olla tühi.",
+    "Enter a complete redirect URL, for example: https://example.com/path." : "Sisesta edasisuunamise täismahuline võrguaadress , näiteks: https://toredomeen.com/asukoht",
     "OAuth 2.0" : "OAuth 2.0",
     "Client secret" : "Kliendi saladus",
     "Delete" : "Kustuta",
     "An unknown error occurred." : "Tekkis tundmatu viga.",
     "OAuth 2.0 clients" : "OAuth 2.0 kliendid",
     "Name" : "Nimi",
+    "Redirect URL" : "Edasisuunamise võrguaadress",
     "Client ID" : "Klienditunnus (Client ID)",
     "Delete client" : "Kustuta klient",
     "Add client" : "Lisa klient",
