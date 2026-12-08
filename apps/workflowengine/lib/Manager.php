@@ -119,7 +119,7 @@ class Manager implements IManager {
 	public function getAllConfiguredEvents(): array {
 		$cache = $this->cacheFactory->createDistributed('flow');
 		$cached = $cache->get('events');
-		if ($cached !== null) {
+		if (is_array($cached)) {
 			return $cached;
 		}
 
