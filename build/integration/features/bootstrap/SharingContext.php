@@ -37,7 +37,9 @@ class SharingContext implements Context, SnippetAcceptingContext {
 		$this->deleteServerConfig('core', 'shareapi_exclude_groups_list');
 	}
 
-	#[AfterScenario('@share_folder')]
+	/**
+	 * @AfterScenario @share_folder
+	 */
 	public function resetShareFolder(): void {
 		$this->runOcc(['config:system:delete', 'share_folder']);
 	}
