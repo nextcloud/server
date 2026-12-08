@@ -14,10 +14,12 @@ use OC\Files\Storage\FailedStorage;
 use OC\Files\Storage\Temporary;
 use OC\Files\Storage\Wrapper\Wrapper;
 use OC\Files\View;
+use OCA\Files_Sharing\Cache;
 use OCA\Files_Sharing\SharedStorage;
 use OCA\Files_Trashbin\AppInfo\Application;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\Constants;
+use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\Config\IMountProviderCollection;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
@@ -476,7 +478,7 @@ class SharedStorageTest extends TestCase {
 	/**
 	 * @param list<Node>|null $allNodes nodes returned by getById, or null if getById must not be called
 	 */
-	private function createSharedStorage(?Node $firstNode, ?array $allNodes = null): SharedStorage {
+	private function createSharedStorage(?Node $firstNode, ?array $allNodes = null, ?ICacheEntry $nodeCacheEntry = null): SharedStorage {
 		$ownerFolder = $this->createMock(IUserFolder::class);
 		$ownerFolder->expects($this->once())
 			->method('getFirstNodeById')
@@ -495,6 +497,7 @@ class SharedStorageTest extends TestCase {
 		$share->method('getShareOwner')->willReturn('owner');
 		$share->method('getNodeId')->willReturn(42);
 		$share->method('getPermissions')->willReturn(Constants::PERMISSION_ALL);
+		$share->method('getNodeCacheEntry')->willReturn($nodeCacheEntry);
 
 		$rootFolder = $this->createMock(IRootFolder::class);
 		$rootFolder->method('getUserFolder')->with('owner')->willReturn($ownerFolder);
@@ -552,6 +555,29 @@ class SharedStorageTest extends TestCase {
 
 		$this->assertInstanceOf(FailedStorage::class, $storage->getSourceStorage());
 		$this->assertInstanceOf(FailedCache::class, $storage->getCache());
+	}
+
+	public function testInitKeepsCacheAfterRecursiveSetup(): void {
+		$sourceStorage = $this->createMock(IStorage::class);
+		$storage = null;
+		$storageDuringSetup = null;
+		$sourceNode = $this->createMock(Folder::class);
+		$sourceNode->method('getPath')->willReturn('/owner/files/source');
+		$sourceNode->method('getInternalPath')->willReturn('files/source');
+		$sourceNode->method('getStorage')
+			->willReturnCallback(function () use (&$storage, &$storageDuringSetup, $sourceStorage): IStorage {
+				// resolving the source sets up the share storage again
+				$storageDuringSetup = $storage->getWrapperStorage();
+				return $sourceStorage;
+			});
+		$storage = $this->createSharedStorage($sourceNode, null, $this->createMock(ICacheEntry::class));
+
+		$cache = $storage->getCache();
+
+		$this->assertInstanceOf(Cache::class, $cache);
+		$this->assertSame($sourceStorage, $storage->getSourceStorage());
+		$this->assertInstanceOf(FailedStorage::class, $storageDuringSetup);
+		$this->assertSame($cache, $storage->getCache());
 	}
 
 	public function testCopyPermissions(): void {
