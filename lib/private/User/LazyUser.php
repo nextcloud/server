@@ -214,4 +214,14 @@ class LazyUser implements IUser {
 	public function setManagerUids(array $uids): void {
 		$this->getUser()->setManagerUids($uids);
 	}
+
+	#[\Override]
+	public function getTeams(): array {
+		return $this->getUser()->getTeams();
+	}
+
+	#[\Override]
+	public function setTeams(array $teams): void {
+		$this->getUser()->setTeams($teams);
+	}
 }

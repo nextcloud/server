@@ -3863,6 +3863,7 @@
                     "quota",
                     "role",
                     "subadmin",
+                    "teams",
                     "timezone",
                     "twitter",
                     "bluesky",
@@ -4016,6 +4017,12 @@
                         "type": "string"
                     },
                     "subadmin": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "teams": {
                         "type": "array",
                         "items": {
                             "type": "string"
@@ -35399,6 +35406,106 @@
                 }
             }
         },
+        "/ocs/v2.php/cloud/user/teams": {
+            "get": {
+                "operationId": "provisioning_api-users-get-teams",
+                "summary": "Get the names of all the teams users work in, to suggest them when editing a user",
+                "tags": [
+                    "provisioning_api/users"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Team names returned",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "teams"
+                                                    ],
+                                                    "properties": {
+                                                        "teams": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/ocs/v2.php/cloud/users/{userId}": {
             "get": {
                 "operationId": "provisioning_api-users-get-user",
@@ -35672,6 +35779,15 @@
                                         "nullable": true,
                                         "default": null,
                                         "description": "Manager user ID (null = no change, '' = clear)"
+                                    },
+                                    "teams": {
+                                        "type": "array",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Names of the teams the user works in (null = no change, [] = remove all)",
+                                        "items": {
+                                            "type": "string"
+                                        }
                                     },
                                     "groups": {
                                         "type": "array",
