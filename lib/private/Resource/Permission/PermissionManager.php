@@ -18,7 +18,6 @@ use NCU\Resource\Permission\IPermission;
 use NCU\Resource\Permission\IPermissionManager;
 use NCU\Resource\Permission\IRestrictionProvider;
 use NCU\Resource\Permission\ResourceAccess;
-use NCU\Resource\ResourceReference;
 use OC\AppFramework\Bootstrap\Coordinator;
 use OC\AppFramework\Bootstrap\ServiceRegistration;
 use OCP\Actor\Actor;
@@ -141,8 +140,8 @@ final class PermissionManager implements IPermissionManager {
 	}
 
 	#[\Override]
-	public function check(Actor $actor, ResourceReference $resource, ?array $entries = null): EffectivePermissions {
-		return $this->checkAll($actor, [new ResourceAccess($resource, $entries)])[$resource->key()];
+	public function check(Actor $actor, ResourceAccess $access): EffectivePermissions {
+		return $this->checkAll($actor, [$access])[$access->resource->key()];
 	}
 
 	#[\Override]
