@@ -139,7 +139,6 @@ class ClientFlowLoginV2Controller extends Controller {
 		]);
 
 		Util::addScript('core', 'login_flow');
-		Util::addStyle('core', 'login_flow');
 		return new StandaloneTemplateResponse(
 			$this->appName,
 			'loginflow',
@@ -178,7 +177,6 @@ class ClientFlowLoginV2Controller extends Controller {
 		]);
 
 		Util::addScript('core', 'login_flow');
-		Util::addStyle('core', 'login_flow');
 		return new StandaloneTemplateResponse(
 			$this->appName,
 			'loginflow',
@@ -294,7 +292,6 @@ class ClientFlowLoginV2Controller extends Controller {
 	private function handleFlowDone(bool $result): StandaloneTemplateResponse {
 		if ($result) {
 			Util::addScript('core', 'login_flow');
-			Util::addStyle('core', 'login_flow');
 			$this->initialState->provideInitialState('loginFlowState', 'done');
 			$this->initialState->provideInitialState('loginFlowDone', [
 				'securitySettingsUrl' => $this->urlGenerator->linkToRouteAbsolute('settings.PersonalSettings.index', ['section' => 'security']),

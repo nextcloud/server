@@ -5,7 +5,6 @@
  */
 
 \OCP\Util::addScript('settings', 'admin-ai');
-\OCP\Util::addStyle('settings', 'admin-ai');
 ?>
 
 <div id="ai-settings">
