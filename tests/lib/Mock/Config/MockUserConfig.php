@@ -246,4 +246,11 @@ class MockUserConfig implements IUserConfig {
 	public function clearCacheAll(): void {
 		throw new \Exception('not implemented');
 	}
+
+	#[\Override]
+	public function atomicIncrement(string $userId, string $app, string $key, int $step = 1, int $default = 0, bool $lazy = false, int $flags = 0): int {
+		$value = (int)($this->config[$userId][$app][$key] ?? $default) + $step;
+		$this->config[$userId][$app][$key] = $value;
+		return $value;
+	}
 }
