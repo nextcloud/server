@@ -63,6 +63,7 @@ window.d.ts
 /config/config.php
 /contribute
 /data
+/lib/unstable/.gitkeep
 /openapi.json
 /vendor-bin
 /Caddyfile
