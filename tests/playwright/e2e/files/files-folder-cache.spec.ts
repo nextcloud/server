@@ -107,6 +107,8 @@ test.describe('Files: cached folder listings', () => {
 	})
 
 	test('forgets the listing of a deleted folder', async ({ page, user, filesListPage }) => {
+		// Generating the preview locks the file, the DELETE fails with a 423 until it is done
+		await filesListPage.waitForPreviewLoaded('a.txt')
 		await rm(page.request, user, '/cached')
 
 		await page.reload()
