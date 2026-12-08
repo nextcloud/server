@@ -165,12 +165,18 @@ interface IDBConnection {
 	 *
 	 * Implementation is not fully finished and should not be used!
 	 *
+	 * Shard key hints are used for routing only and are not inserted. They must
+	 * match the shard key of the row and should only be supplied when it is not
+	 * included in $values.
+	 *
 	 * @param string $table The table name (will replace *PREFIX* with the actual prefix)
 	 * @param array $values data that should be inserted into the table  (column name => value)
+	 * @param array<string, mixed> $shardKeyHints shard key hints (column name => value)
 	 * @return int number of inserted rows
 	 * @since 16.0.0
+	 * @since 36.0.0 parameter $shardKeyHints was added
 	 */
-	public function insertIgnoreConflict(string $table, array $values) : int;
+	public function insertIgnoreConflict(string $table, array $values, array $shardKeyHints = []) : int;
 
 	/**
 	 * Insert or update a row value

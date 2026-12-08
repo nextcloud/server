@@ -266,7 +266,12 @@ class Connection extends PrimaryReadReplicaConnection {
 		return $this->getInnerQueryBuilder();
 	}
 
-	private function getInnerQueryBuilder(): IQueryBuilder&ITypedQueryBuilder {
+	/** @internal */
+	public function getInsertIgnoreConflictQueryBuilder(): IQueryBuilder {
+		return $this->getInnerQueryBuilder(true);
+	}
+
+	private function getInnerQueryBuilder(bool $ignoreConflict = false): IQueryBuilder&ITypedQueryBuilder {
 		$this->queriesBuilt++;
 
 		$builder = new QueryBuilder(
@@ -274,6 +279,9 @@ class Connection extends PrimaryReadReplicaConnection {
 			$this->systemConfig,
 			$this->logger
 		);
+		if ($ignoreConflict) {
+			$builder->setInsertIgnoreConflict();
+		}
 		if ($this->isShardingEnabled && count($this->partitions) > 0) {
 			$builder = new PartitionedQueryBuilder(
 				$builder,
@@ -566,9 +574,9 @@ class Connection extends PrimaryReadReplicaConnection {
 		}
 	}
 
-	public function insertIgnoreConflict(string $table, array $values) : int {
+	public function insertIgnoreConflict(string $table, array $values, array $shardKeyHints = []) : int {
 		try {
-			return $this->adapter->insertIgnoreConflict($table, $values);
+			return $this->adapter->insertIgnoreConflict($table, $values, $shardKeyHints);
 		} catch (\Exception $e) {
 			$this->logDatabaseException($e);
 			throw $e;

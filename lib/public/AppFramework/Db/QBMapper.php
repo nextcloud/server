@@ -157,13 +157,16 @@ abstract class QBMapper {
 	 * Creates a new entry in the db from an entity, ignoring conflicts on
 	 * unique constraints
 	 *
+	 * Shard key hints are used for routing only and must match the row's shard key.
+	 *
 	 * @param Entity $entity the entity that should be created
 	 * @psalm-param T $entity the entity that should be created
+	 * @param array<string, mixed> $shardKeyHints shard key hints (column name => value), when not present in the entity
 	 * @return int number of inserted rows (0 if a conflicting row already exists)
 	 * @throws Exception
 	 * @since 36.0.0
 	 */
-	public function insertIgnoreConflict(Entity $entity): int {
+	public function insertIgnoreConflict(Entity $entity, array $shardKeyHints = []): int {
 		if ($entity instanceof SnowflakeAwareEntity) {
 			/** @psalm-suppress DocblockTypeContradiction */
 			$entity->generateId();
@@ -186,7 +189,7 @@ abstract class QBMapper {
 			$values[$column] = $entity->$getter();
 		}
 
-		return $this->db->insertIgnoreConflict($this->tableName, $values);
+		return $this->db->insertIgnoreConflict($this->tableName, $values, $shardKeyHints);
 	}
 
 	/**

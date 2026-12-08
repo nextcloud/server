@@ -249,6 +249,19 @@ class QBMapperTest extends \Test\TestCase {
 		$this->assertSame(0, $this->mapper->insertIgnoreConflict($entity));
 	}
 
+	public function testInsertIgnoreConflictWithShardKeyHint(): void {
+		$entity = new QBTestEntity();
+		$entity->setId(123);
+		$entity->setStringProp('string');
+
+		$this->db->expects($this->once())
+			->method('insertIgnoreConflict')
+			->with('table', ['id' => 123, 'string_prop' => 'string'], ['storage' => 3])
+			->willReturn(1);
+
+		$this->assertSame(1, $this->mapper->insertIgnoreConflict($entity, ['storage' => 3]));
+	}
+
 	public function testInsertIgnoreConflictSkipsNullId(): void {
 		$entity = new QBTestEntity();
 		$entity->setId(123);
