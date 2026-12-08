@@ -15,11 +15,13 @@ require __DIR__ . '/../../vendor/autoload.php';
  */
 class FeatureContext implements Context, SnippetAcceptingContext {
 	use AppConfiguration;
+	use OccRunner;
 	use ContactsMenu;
 	use ExternalStorage;
 	use Search;
 	use WebDav;
 	use Trashbin;
+	use TwoFactorAuth;
 
 	protected function resetAppConfigs(): void {
 		$this->deleteServerConfig('bruteForce', 'whitelist_0');
