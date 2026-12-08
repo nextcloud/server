@@ -9,7 +9,6 @@
 /** @var array $_ */
 
 \OCP\Util::addScript('settings', 'personal-profile-contact');
-\OCP\Util::addStyle('settings', 'personal-profile-contact');
 ?>
 <?php if (!$_['isFairUseOfFreePushService']) : ?>
 	<div class="section">
