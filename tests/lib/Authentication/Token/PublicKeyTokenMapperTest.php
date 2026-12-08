@@ -188,6 +188,22 @@ class PublicKeyTokenMapperTest extends TestCase {
 		$this->assertSame(6, $this->getNumberOfTokens());
 	}
 
+	public function testGetMaxExpiresBefore(): void {
+		$this->insertTokenWithExpiry('expired', IToken::PERMANENT_TOKEN, null, $this->time - 60);
+		$this->insertTokenWithExpiry('in-a-day', IToken::PERMANENT_TOKEN, null, $this->time + 60 * 60 * 24);
+		$this->insertTokenWithExpiry('in-a-month', IToken::PERMANENT_TOKEN, null, $this->time + 60 * 60 * 24 * 30);
+		$this->insertTokenWithExpiry('wiped', IToken::WIPE_TOKEN, null, $this->time + 60 * 60 * 24);
+		$this->insertTokenWithExpiry('no-max', IToken::PERMANENT_TOKEN, $this->time + 60, null);
+
+		$tokens = $this->mapper->getMaxExpiresBefore($this->time + 60 * 60 * 24 * 7);
+
+		$this->assertEqualsCanonicalizing(
+			[$this->time - 60, $this->time + 60 * 60 * 24],
+			array_column($tokens, 'maxExpires'),
+		);
+		$this->assertSame(['user4', 'user4'], array_column($tokens, 'uid'));
+	}
+
 	public function testInvalidateLastUsedBefore(): void {
 		$before = $this->time - 60 * 2; // Two minutes
 

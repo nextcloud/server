@@ -77,6 +77,34 @@ class PublicKeyTokenMapper extends QBMapper {
 			->executeStatement();
 	}
 
+	/**
+	 * Permanent tokens with a hard expiration date before the given time, expired ones included.
+	 * Only the columns needed to notify the owner are loaded.
+	 *
+	 * @return list<array{id: int, uid: string, maxExpires: int}>
+	 */
+	public function getMaxExpiresBefore(int $before): array {
+		$qb = $this->db->getQueryBuilder();
+		$result = $qb->select('id', 'uid', 'max_expires')
+			->from($this->tableName)
+			->where($qb->expr()->gt('max_expires', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->lt('max_expires', $qb->createNamedParameter($before, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('type', $qb->createNamedParameter(IToken::PERMANENT_TOKEN, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('version', $qb->createNamedParameter(PublicKeyToken::VERSION, IQueryBuilder::PARAM_INT)))
+			->executeQuery();
+
+		$tokens = [];
+		while ($row = $result->fetchAssociative()) {
+			$tokens[] = [
+				'id' => (int)$row['id'],
+				'uid' => (string)$row['uid'],
+				'maxExpires' => (int)$row['max_expires'],
+			];
+		}
+		$result->closeCursor();
+		return $tokens;
+	}
+
 	public function invalidateLastUsedBefore(string $uid, int $before): int {
 		$qb = $this->db->getQueryBuilder();
 		$qb->delete($this->tableName)
