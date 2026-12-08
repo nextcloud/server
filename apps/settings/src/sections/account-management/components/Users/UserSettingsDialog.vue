@@ -8,7 +8,7 @@ import type { QuotaOption } from '../../../../components/Users/userFormUtils.ts'
 
 import axios from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
-import { parseFileSize } from '@nextcloud/files'
+import { formatFileSize, parseFileSize } from '@nextcloud/files'
 import { t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
 import { useHotKey } from '@nextcloud/vue/composables/useHotKey'
@@ -90,7 +90,7 @@ function serverDefaultQuota(): QuotaOption {
 	const size = parseFileSize(quota, true)
 	if (quota !== unlimitedQuota.id && size !== null && size >= 0) {
 		// if value is valid, let's map the quotaOptions or return custom quota
-		return { id: quota, label: quota }
+		return { id: quota, label: formatFileSize(size) }
 	}
 	return unlimitedQuota
 }
