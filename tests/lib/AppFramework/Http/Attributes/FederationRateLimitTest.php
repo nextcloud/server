@@ -17,6 +17,7 @@ use OCP\Security\Signature\IIncomingSignedRequest;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
+#[\PHPUnit\Framework\Attributes\Group('DB')]
 class FederationRateLimitTest extends TestCase {
 	private IOCMDiscoveryService&MockObject $discoveryService;
 	private TrustedServers&MockObject $trustedServers;
