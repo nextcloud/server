@@ -84,10 +84,9 @@ class MailerTest extends TestCase {
 	#[\PHPUnit\Framework\Attributes\DataProvider('sendmailModeProvider')]
 	public function testGetSendmailInstanceSendMail($sendmailMode, $binaryParam): void {
 		$this->config
-			->expects($this->exactly(2))
+			->expects($this->once())
 			->method('getSystemValueString')
 			->willReturnMap([
-				['mail_smtpmode', 'smtp', 'sendmail'],
 				['mail_sendmailmode', 'smtp', $sendmailMode],
 			]);
 
@@ -100,22 +99,29 @@ class MailerTest extends TestCase {
 		$this->assertEquals($expected, self::invokePrivate($this->mailer, 'getSendMailInstance'));
 	}
 
-	/**
-	 * @param $sendmailMode
-	 * @param $binaryParam
-	 */
-	#[\PHPUnit\Framework\Attributes\DataProvider('sendmailModeProvider')]
-	public function testGetSendmailInstanceSendMailQmail($sendmailMode, $binaryParam): void {
-		$this->config
-			->expects($this->exactly(2))
-			->method('getSystemValueString')
+	public function testLegacyQmailModeUsesConfiguredSmtpServer(): void {
+		$this->config->method('getSystemValueString')
 			->willReturnMap([
 				['mail_smtpmode', 'smtp', 'qmail'],
-				['mail_sendmailmode', 'smtp', $sendmailMode],
+				['mail_smtphost', '127.0.0.1', 'smtp.example.com'],
+				['overwrite.cli.url', '', ''],
+			]);
+		$this->config->method('getSystemValueInt')
+			->willReturnMap([
+				['mail_smtpport', 25, 2525],
+				['mail_smtptimeout', 10, 10],
+			]);
+		$this->config->method('getSystemValue')
+			->willReturnMap([
+				['mail_smtpsecure', null, null],
+				['mail_smtpstreamoptions', [], []],
 			]);
 
-		$sendmail = new SendmailTransport('/var/qmail/bin/sendmail' . $binaryParam, null, $this->logger);
-		$this->assertEquals($sendmail, self::invokePrivate($this->mailer, 'getSendMailInstance'));
+		$mailer = self::invokePrivate($this->mailer, 'getInstance');
+		$transport = self::invokePrivate($mailer, 'transport');
+		self::assertInstanceOf(EsmtpTransport::class, $transport);
+		self::assertSame('smtp.example.com', $transport->getStream()->getHost());
+		self::assertSame(2525, $transport->getStream()->getPort());
 	}
 
 	public function testEventForNullTransport(): void {
