@@ -158,7 +158,7 @@ class Manager implements IManager {
 	 *
 	 * @suppress PhanUndeclaredClassMethod
 	 */
-	protected function generalChecks(IShare $share): void {
+	protected function generalChecks(IShare $share, ?IShare $originalShare = null): void {
 		$shareWith = $share->getSharedWith();
 		if ($share->getShareType() === IShare::TYPE_USER) {
 			// We expect a valid user as sharedWith for user shares
@@ -227,7 +227,10 @@ class Manager implements IManager {
 			throw new \InvalidArgumentException($this->l->t('Valid permissions are required for sharing'));
 		}
 
-		$action = new ShareAction($share->getPermissions());
+		$newAccess = $originalShare === null
+			|| $share->getSharedWith() !== $originalShare->getSharedWith()
+			|| $share->getNodeId() !== $originalShare->getNodeId();
+		$action = new ShareAction($share->getPermissions(), newlySharedResources: $newAccess ? null : []);
 		$receiver = match ($share->getShareType()) {
 			IShare::TYPE_USER => new UserReceiver($share->getSharedWith()),
 			IShare::TYPE_GROUP => new GroupReceiver($share->getSharedWith()),
@@ -683,7 +686,7 @@ class Manager implements IManager {
 			throw new \InvalidArgumentException($this->l->t('Cannot share with the share owner'));
 		}
 
-		$this->generalChecks($share);
+		$this->generalChecks($share, $originalShare);
 
 		if ($share->getShareType() === IShare::TYPE_USER) {
 			$this->userCreateChecks($share);
@@ -1187,7 +1190,7 @@ class Manager implements IManager {
 		foreach ($reshareRecords as $child) {
 			try {
 				/* Check if the share is still valid (means the resharer still has access to the file through another mean) */
-				$this->generalChecks($child);
+				$this->generalChecks($child, $child);
 			} catch (GenericShareException $e) {
 				/* The check is invalid, promote it to a direct share from the sharer of parent share */
 				$this->logger->debug('Promote reshare because of exception ' . $e->getMessage(), ['exception' => $e, 'fullId' => $child->getFullId()]);

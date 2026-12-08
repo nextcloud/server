@@ -6,13 +6,13 @@
 import type { IFolder, INode, NewMenuEntry } from '@nextcloud/files'
 
 import FolderPlusSvg from '@mdi/svg/svg/folder-plus-outline.svg?raw'
-import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
-import { Folder, Permission } from '@nextcloud/files'
+import { Permission } from '@nextcloud/files'
 import { t } from '@nextcloud/l10n'
-import { basename } from 'path'
+import { join } from 'path'
+import { fetchNode } from '../services/WebdavClient.ts'
 import { logger } from '../utils/logger.ts'
 import { newNodeName } from '../utils/newNodeDialog.ts'
 
@@ -33,68 +33,33 @@ export const entry: NewMenuEntry = {
 		if (name === null) {
 			return
 		}
+		const folderName = name.trim()
 		try {
-			const { fileid, source } = await createNewFolder(context, name.trim())
-
-			// Create the folder in the store
-			const folder = new Folder({
-				source,
-				id: fileid,
-				mtime: new Date(),
-				owner: context.owner,
-				permissions: Permission.ALL,
-				root: context?.root || '/files/' + getCurrentUser()?.uid,
-				// Include mount-type from parent folder as this is inherited
-				attributes: {
-					'mount-type': context.attributes?.['mount-type'],
-					'owner-id': context.attributes?.['owner-id'],
-					'owner-display-name': context.attributes?.['owner-display-name'],
-					'hide-download': context.attributes?.['hide-download'],
-				},
+			await axios({
+				method: 'MKCOL',
+				url: context.encodedSource + '/' + encodeURIComponent(folderName),
+				headers: { Overwrite: 'F' },
 			})
-
-			// Show success
-			emit('files:node:created', folder)
-			showSuccess(t('files', 'Created new folder "{name}"', { name: basename(source) }))
-			logger.debug('Created new folder', { folder, source })
-
-			// Navigate to the new folder
-			window.OCP.Files.Router.goToRoute(
-				null, // use default route
-				{ view: 'files', fileid: String(fileid) },
-				{ dir: context.path },
-			)
 		} catch (error) {
 			logger.error('Creating new folder failed', { error })
-			showError('Creating new folder failed')
+			showError(t('files', 'Creating new folder failed'))
+			return
 		}
+
+		let folder
+		try {
+			folder = await fetchNode(join(context.path, folderName), context.root)
+		} catch (error) {
+			logger.error('Could not load the newly created folder', { error })
+			showError(t('files', 'The folder was created, but its details could not be loaded. Reload the folder list.'))
+			return
+		}
+		emit('files:node:created', folder)
+		showSuccess(t('files', 'Created new folder "{name}"', { name: folderName }))
+		window.OCP.Files.Router.goToRoute(
+			null,
+			{ view: 'files', fileid: folder.id },
+			{ dir: context.path },
+		)
 	},
-}
-
-type createFolderResponse = {
-	fileid: number
-	source: string
-}
-
-/**
- * Create a new folder in the given root with the given name
- *
- * @param root - The folder in which the new folder should be created
- * @param name - The name of the new folder
- */
-async function createNewFolder(root: IFolder, name: string): Promise<createFolderResponse> {
-	const source = root.source + '/' + name
-	const encodedSource = root.encodedSource + '/' + encodeURIComponent(name)
-
-	const response = await axios({
-		method: 'MKCOL',
-		url: encodedSource,
-		headers: {
-			Overwrite: 'F',
-		},
-	})
-	return {
-		fileid: parseInt(response.headers['oc-fileid']),
-		source,
-	}
 }

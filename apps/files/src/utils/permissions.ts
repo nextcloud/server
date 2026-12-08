@@ -9,6 +9,24 @@ import type { ShareAttribute } from '../../../files_sharing/src/sharing.ts'
 import { Permission } from '@nextcloud/files'
 
 /**
+ * An explicit creation restriction takes precedence over inherited share permissions.
+ *
+ * @param node - Node with the DAV properties returned by the storage provider
+ */
+export function isShareCreationDisabled(node: INode): boolean {
+	return Number(node.attributes['share-creation-disabled']) === 1
+}
+
+/**
+ * Whether the node is eligible as the source of a new share.
+ *
+ * @param node - File or folder to share
+ */
+export function canCreateShare(node: INode): boolean {
+	return Boolean(node.permissions & Permission.SHARE) && !isShareCreationDisabled(node)
+}
+
+/**
  * Check permissions on the node if it can be downloaded
  *
  * @param node The node to check

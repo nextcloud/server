@@ -84,7 +84,6 @@ import type { Folder, INode } from '@nextcloud/files'
 import type { PropType } from 'vue'
 
 import { getFilePickerBuilder } from '@nextcloud/dialogs'
-import { Permission } from '@nextcloud/files'
 import { t } from '@nextcloud/l10n'
 import { defineComponent } from 'vue'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
@@ -92,6 +91,7 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 import IconFolder from 'vue-material-design-icons/Folder.vue'
 import IconInfo from 'vue-material-design-icons/InformationOutline.vue'
 import IconLock from 'vue-material-design-icons/Lock.vue'
+import { canCreateShare } from '../../../../files/src/utils/permissions.ts'
 
 export default defineComponent({
 	name: 'NewFileRequestDialogIntro',
@@ -170,7 +170,7 @@ export default defineComponent({
 					callback: this.onPickedDestination,
 				})
 				.setFilter((node) => node.path !== '/')
-				.setCanPick((node) => Boolean(node.permissions & Permission.SHARE))
+				.setCanPick(canCreateShare)
 				.startAt(this.destination)
 				.build()
 			try {

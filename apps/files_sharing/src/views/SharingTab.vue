@@ -31,6 +31,7 @@
 			<NcButton
 				v-if="config.sharingDialogEnabled"
 				class="sharingTab__share-button"
+				:disabled="!canCreateShare"
 				variant="primary"
 				wide
 				@click="openShareDialog">
@@ -74,7 +75,7 @@
 				<!-- add new share input -->
 				<SharingInput
 					v-if="!loading && !config.sharingDialogEnabled"
-					:canReshare="canReshare"
+					:canReshare="canCreateShare"
 					:fileInfo="fileInfo"
 					:linkShares="linkShares"
 					:reshare="reshare"
@@ -118,7 +119,7 @@
 				</div>
 				<SharingInput
 					v-if="!loading && !config.sharingDialogEnabled"
-					:canReshare="canReshare"
+					:canReshare="canCreateShare"
 					:fileInfo="fileInfo"
 					:linkShares="linkShares"
 					:isExternal="true"
@@ -137,6 +138,7 @@
 					v-if="!loading && isLinkSharingAllowed"
 					ref="linkShareList"
 					:canReshare="canReshare"
+					:canCreateShare="canCreateShare"
 					:fileInfo="fileInfo"
 					:shares="linkShares"
 					@open-sharing-details="toggleShareDetailsView" />
@@ -229,6 +231,7 @@ import SharingDetailsTab from './SharingDetailsTab.vue'
 import SharingInherited from './SharingInherited.vue'
 import SharingLinkList from './SharingLinkList.vue'
 import SharingList from './SharingList.vue'
+import { isShareCreationDisabled } from '../../../files/src/utils/permissions.ts'
 import ShareDetails from '../mixins/ShareDetails.js'
 import Share from '../models/Share.ts'
 import Config from '../services/ConfigService.ts'
@@ -346,6 +349,10 @@ export default {
 		canReshare() {
 			return !!(this.fileInfo.permissions & OC.PERMISSION_SHARE)
 				|| !!(this.reshare && this.reshare.hasSharePermission && this.config.isResharingAllowed)
+		},
+
+		canCreateShare() {
+			return this.canReshare && !isShareCreationDisabled(this.fileInfo.node)
 		},
 
 		internalShareInputPlaceholder() {
