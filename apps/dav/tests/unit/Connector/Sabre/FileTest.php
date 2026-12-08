@@ -32,6 +32,7 @@ use OCP\Files\NotPermittedException;
 use OCP\Files\Storage\IStorage;
 use OCP\Files\StorageNotAvailableException;
 use OCP\IConfig;
+use OCP\IL10N;
 use OCP\IRequestId;
 use OCP\ITempManager;
 use OCP\IUserManager;
@@ -1021,25 +1022,64 @@ class FileTest extends TestCase {
 		];
 	}
 
-	public function testGetFopenFails(): void {
-		$this->expectException(\Sabre\DAV\Exception\ServiceUnavailable::class);
+	public static function languageProvider(): array {
+		return [
+			'English' => [null],
+			'French' => ['Impossible d\'ouvrir le fichier'],
+		];
+	}
 
+	/**
+	 * Desktop clients take any other 503 for maintenance mode and abort their sync run
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'languageProvider')]
+	public function testGetFopenFailsOnExistingFile(?string $translation): void {
+		$file = $this->getFileOpeningAs(false, true, $translation);
+
+		$this->expectException(StorageNotAvailable::class);
+		$this->expectExceptionMessageMatches('/^Storage is temporarily not available: /');
+		$file->get();
+	}
+
+	public function testGetFopenFailsOnMissingFile(): void {
+		$file = $this->getFileOpeningAs(false, false);
+
+		$this->expectException(\Sabre\DAV\Exception\NotFound::class);
+		$file->get();
+	}
+
+	public function testGetFilesizeFailsAfterOpening(): void {
+		$file = $this->getFileOpeningAs(fopen('php://memory', 'r'), true);
+
+		$this->expectException(StorageNotAvailable::class);
+		$this->expectExceptionMessageMatches('/^Storage is temporarily not available: /');
+		$file->get();
+	}
+
+	/**
+	 * @param resource|false $stream what fopen() answers, filesize() answers false
+	 * @param ?string $translation what every translated message reads, null for English
+	 */
+	private function getFileOpeningAs($stream, bool $exists, ?string $translation = null): File {
 		/** @var View&MockObject */
 		$view = $this->getMockBuilder(View::class)
-			->onlyMethods(['fopen'])
+			->onlyMethods(['fopen', 'file_exists', 'filesize'])
 			->getMock();
-		$view->expects($this->atLeastOnce())
-			->method('fopen')
-			->willReturn(false);
+		$view->method('fopen')->willReturn($stream);
+		$view->method('file_exists')->willReturn($exists);
+		$view->method('filesize')->willReturn(false);
 
 		$info = new \OC\Files\FileInfo('/test.txt', $this->getMockStorage(), null, [
 			'permissions' => Constants::PERMISSION_ALL,
 			'type' => FileInfo::TYPE_FILE,
 		], null);
 
-		$file = new File($view, $info);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnCallback(
+			fn (string $text, array $parameters = []): string => $translation ?? vsprintf(str_replace(['%1$s', '%2$d'], ['%s', '%d'], $text), $parameters),
+		);
 
-		$file->get();
+		return new File($view, $info, null, null, $l10n);
 	}
 
 	public function testGetFopenThrows(): void {
