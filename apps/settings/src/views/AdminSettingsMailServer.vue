@@ -29,7 +29,7 @@ const settingsAdminMail = loadState<{
 }>('settings', 'settingsAdminMail')
 
 type VerificationMode = 'enabled' | 'disabled' | 'custom'
-const { mail_verification_mode, ...initialConfig } = loadState<{
+const { mail_verification_mode: initialVerificationMode, ...initialConfig } = loadState<{
 	mail_domain: string
 	mail_from_address: string
 	mail_smtpmode: string
@@ -44,7 +44,7 @@ const { mail_verification_mode, ...initialConfig } = loadState<{
 }>('settings', 'settingsAdminMailConfig')
 const mailConfig = ref({ ...initialConfig })
 
-const savedVerification = ref<VerificationMode>(mail_verification_mode)
+const savedVerification = ref<VerificationMode>(initialVerificationMode)
 const verification = ref<VerificationMode>(savedVerification.value)
 const verificationOptions = computed(() => [
 	{ label: t('settings', 'Verify certificate and hostname'), id: 'enabled' as const },
@@ -192,6 +192,7 @@ async function onSubmit() {
 					v-model="selectedVerification"
 					:inputLabel="t('settings', 'Certificate verification')"
 					:options="verificationOptions"
+					:disabled="isSaving"
 					required />
 				<NcNoteCard v-if="smtpMode?.id === 'smtp' && verification === 'disabled'" type="warning">
 					{{ t('settings', 'Certificate and hostname verification are disabled. An attacker could impersonate the mail server.') }}
