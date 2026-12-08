@@ -141,4 +141,33 @@ describe('mail certificate verification', () => {
 		expect(select.find('option[value="custom"]').exists()).toBe(false)
 		wrapper.unmount()
 	})
+
+	it.each(['save', 'test'] as const)('prevents overlapping operations during %s', async (operation) => {
+		let resolveRequest!: () => void
+		mocks.post.mockReturnValueOnce(new Promise<void>((resolve) => {
+			resolveRequest = resolve
+		}))
+		const wrapper = await mountMail('enabled')
+		const buttons = wrapper.findAll('button')
+		const testButton = buttons.find((button) => button.text().includes('Send test email'))!
+		const saveButton = buttons.find((button) => button.text().includes('Save settings'))!
+
+		if (operation === 'save') {
+			await wrapper.find('form').trigger('submit')
+		} else {
+			await testButton.trigger('click')
+		}
+		await flushPromises()
+
+		expect((testButton.element as HTMLButtonElement).disabled).toBe(true)
+		expect((saveButton.element as HTMLButtonElement).disabled).toBe(true)
+		await wrapper.find('form').trigger('submit')
+		expect(mocks.post).toHaveBeenCalledOnce()
+
+		resolveRequest()
+		await flushPromises()
+		expect((testButton.element as HTMLButtonElement).disabled).toBe(false)
+		expect((saveButton.element as HTMLButtonElement).disabled).toBe(false)
+		wrapper.unmount()
+	})
 })
