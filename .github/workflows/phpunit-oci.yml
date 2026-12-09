@@ -25,8 +25,9 @@ jobs:
         # regular: as on master, slim: without Oracle Text, Spatial and the other non-relational parts,
         # slim-faststart: slim with the database already unpacked in the image
         flavor: ['regular', 'slim', 'slim-faststart']
-        # today: as on master, fast: Docker checks every 2 s while Oracle starts
-        health: ['today', 'fast']
+        # today: as on master, fast: Docker checks every 2 s while Oracle starts,
+        # step: no health check on the service, a step waits for Oracle right before it is needed
+        health: ['today', 'fast', 'step']
         # Each variant runs 3 times, so that the differences between runners even out
         rep: [1, 2, 3]
         include:
@@ -57,10 +58,7 @@ jobs:
 
         # Provide healthcheck script options for startup
         options: >-
-          --health-cmd healthcheck.sh
-          --health-interval 20s
-          --health-timeout 10s
-          --health-retries 10
+          ${{ matrix.health != 'step' && '--health-cmd healthcheck.sh --health-interval 20s --health-timeout 10s --health-retries 10' || '' }}
           ${{ matrix.health == 'fast' && '--health-start-period 300s --health-start-interval 2s' || '' }}
 
     steps:
@@ -89,6 +87,19 @@ jobs:
 
       - name: Remember the database container
         run: echo "DB_CONTAINER=${{ job.services.oracle.id }}" >> "$GITHUB_ENV"
+
+      - name: Wait for Oracle
+        if: ${{ matrix.health == 'step' }}
+        run: |
+          for i in $(seq 1 300); do
+            if docker exec ${{ job.services.oracle.id }} healthcheck.sh; then
+              echo "Oracle is ready, container started at $(docker inspect -f '{{.State.StartedAt}}' ${{ job.services.oracle.id }})"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Oracle wasn't ready after 300 checks"
+          exit 1
 
       - name: Measure how long a write to the data directory waits for the disk
         run: docker exec ${{ job.services.oracle.id }} sh -c 'dd if=/dev/zero of=/opt/oracle/oradata/disk-wait-probe bs=8k count=200 oflag=dsync && rm /opt/oracle/oradata/disk-wait-probe'
