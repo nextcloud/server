@@ -9670,9 +9670,6 @@
     </ArgumentTypeCoercion>
   </file>
   <file src="lib/private/OCM/OCMDiscoveryService.php">
-    <PossiblyInvalidArgument>
-      <code><![CDATA[$body]]></code>
-    </PossiblyInvalidArgument>
     <PossiblyUndefinedVariable>
       <code><![CDATA[$exception]]></code>
     </PossiblyUndefinedVariable>
