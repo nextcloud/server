@@ -199,6 +199,60 @@ class UserDirectoryTest extends TestCase {
 		$this->assertSame(['uid=alice' => 'alice', 'uid=bob' => 'bob'], $uids);
 	}
 
+	public function testGetByExternalIds(): void {
+		$alice = $this->directory->assign(self::BACKEND, 'ext-1', 'alice');
+		$bob = $this->directory->assign(self::BACKEND, 'ext-2', 'bob');
+		$this->directory->assign(self::OTHER_BACKEND, 'ext-3', 'carol');
+
+		$directory = $this->newDirectory();
+		$this->assertNull($directory->getByExternalId(self::BACKEND, 'missing'));
+		$found = $directory->getByExternalIds(self::BACKEND, ['ext-1', 'ext-3', 'missing', 'ext-1']);
+		ksort($found);
+		$this->assertSame(['ext-1'], array_keys($found));
+		$this->assertSame($alice->getId(), $found['ext-1']->getId());
+		$this->assertSame($bob->getId(), $this->newDirectory()->getByExternalIds(self::BACKEND, ['ext-2'])['ext-2']->getId());
+		$this->assertSame([], $directory->getByExternalIds(self::BACKEND, []));
+	}
+
+	public function testSetExternalId(): void {
+		$entry = $this->directory->assign(self::BACKEND, 'ext-1', 'alice', 'Alice');
+		$this->directory->assign(self::BACKEND, 'ext-2', 'bob');
+		$this->assertSame($entry->getId(), $this->directory->getByExternalId(self::BACKEND, 'ext-1')?->getId());
+
+		$this->directory->setExternalId($entry, 'ext-new');
+		$this->assertNull($this->directory->getByExternalId(self::BACKEND, 'ext-1'));
+		$moved = $this->newDirectory()->getByExternalId(self::BACKEND, 'ext-new');
+		$this->assertInstanceOf(IDirectoryEntry::class, $moved);
+		$this->assertSame($entry->getId(), $moved->getId());
+		$this->assertSame('alice', $moved->getLegacyUid());
+		$this->assertSame('Alice', $moved->getDisplayName());
+
+		$this->expectException(AlreadyAssignedException::class);
+		$this->directory->setExternalId($entry, 'ext-2');
+	}
+
+	public function testAssignWithHome(): void {
+		$this->directory->assign(self::BACKEND, 'ext-1', 'alice', home: '/srv/homes/alice');
+		$this->directory->assign(self::BACKEND, 'ext-2', 'bob', home: '');
+
+		$directory = $this->newDirectory();
+		$this->assertSame('/srv/homes/alice', $directory->getByLegacyUid('alice')?->getHome());
+		$this->assertNull($directory->getByLegacyUid('bob')?->getHome());
+	}
+
+	public function testSearchWithoutEmail(): void {
+		$this->directory->assign(self::BACKEND, 'ext-1', 'alice');
+		$userConfig = Server::get(IUserConfig::class);
+		$userConfig->setValueString('alice', 'settings', 'email', 'wonderland@example.com');
+		try {
+			$this->assertSame(['alice'], array_map(fn (IDirectoryEntry $entry): string => $entry->getLegacyUid(), $this->directory->search(self::BACKEND, 'wonderland')));
+			$this->assertSame([], $this->directory->search(self::BACKEND, 'wonderland', matchEmail: false));
+			$this->assertCount(1, $this->directory->search(self::BACKEND, 'ali', matchEmail: false));
+		} finally {
+			$userConfig->deleteUserConfig('alice', 'settings', 'email');
+		}
+	}
+
 	public function testSetHome(): void {
 		$entry = $this->directory->assign(self::BACKEND, 'ext-1', 'alice');
 		$this->assertNull($entry->getHome());

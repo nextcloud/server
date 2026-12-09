@@ -66,6 +66,25 @@ class DirectoryEntryRepository extends Repository {
 	}
 
 	/**
+	 * @param list<string> $externalIds
+	 * @return list<DirectoryEntry>
+	 */
+	public function findByExternalIds(string $backendId, array $externalIds): array {
+		$entries = [];
+		foreach (array_chunk($externalIds, IQueryBuilder::MAX_IN_PARAMETERS) as $chunk) {
+			$qb = $this->getSelectQueryBuilder();
+			$query = $qb->where(
+				$qb->expr()->eq('backend', $backendId),
+				$qb->expr()->in('externalId', $chunk),
+			);
+			foreach ($query->toIterable() as $entry) {
+				$entries[] = $entry;
+			}
+		}
+		return $entries;
+	}
+
+	/**
 	 * @param list<string> $hashes
 	 * @return list<DirectoryEntry>
 	 */
@@ -101,15 +120,18 @@ class DirectoryEntryRepository extends Repository {
 	/**
 	 * @return list<DirectoryEntry>
 	 */
-	public function search(string $backendId, string $pattern, ?int $limit, ?int $offset): array {
+	public function search(string $backendId, string $pattern, ?int $limit, ?int $offset, bool $matchEmail): array {
 		[$qb, $relations] = $this->buildSearchQuery($backendId);
-		$like = '%' . $this->connection->escapeLikeParameter($pattern) . '%';
-		$qb->andWhere($qb->expr()->orX(
-			$qb->expr()->iLike('e.uid', $qb->createNamedParameter($like)),
-			$qb->expr()->iLike('e.identifier', $qb->createNamedParameter($like)),
-			$qb->expr()->iLike('e.display_name', $qb->createNamedParameter($like)),
-			$qb->expr()->iLike('e.email', $qb->createNamedParameter($like)),
-		));
+		$like = $qb->createNamedParameter('%' . $this->connection->escapeLikeParameter($pattern) . '%');
+		$conditions = [
+			$qb->expr()->iLike('e.uid', $like),
+			$qb->expr()->iLike('e.identifier', $like),
+			$qb->expr()->iLike('e.display_name', $like),
+		];
+		if ($matchEmail) {
+			$conditions[] = $qb->expr()->iLike('e.email', $like);
+		}
+		$qb->andWhere($qb->expr()->orX(...$conditions));
 
 		return $this->fetchPage($qb, $relations, $limit, $offset);
 	}
