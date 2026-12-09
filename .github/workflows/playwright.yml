@@ -304,6 +304,17 @@ jobs:
         ORACLE_CONTAINER: ${{ job.services.oracle.id }}
       run: timeout 300 sh -c "until docker logs $ORACLE_CONTAINER 2>&1 | grep -q 'DATABASE IS READY TO USE'; do sleep 1; done"
 
+    # The database is thrown away after the job, so a commit doesn't need to wait until the redo log is on disk
+    - name: Commit without waiting for the disk
+      env:
+        ORACLE_CONTAINER: ${{ job.services.oracle.id }}
+      run: |
+        docker exec -i "$ORACLE_CONTAINER" sqlplus -s / as sysdba <<'EOF'
+        WHENEVER SQLERROR EXIT FAILURE
+        ALTER SYSTEM SET commit_logging = BATCH SCOPE = BOTH;
+        ALTER SYSTEM SET commit_wait = NOWAIT SCOPE = BOTH;
+        EOF
+
     - name: Run Playwright setup tests
       run: npm run playwright:setup
       env:
