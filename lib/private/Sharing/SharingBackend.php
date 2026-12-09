@@ -1288,12 +1288,14 @@ final readonly class SharingBackend implements ISharingBackend {
 		}
 		$default = $propertyType->getDefaultValue($share);
 		if ($propertyType instanceof ISharePropertyTypeModifyValue) {
-			$default = $propertyType->modifyValueOnSave(null, $default);
+			$property = new ShareProperty($propertyTypeClass, $default);
+			$saveProperty = new ShareProperty($propertyTypeClass, $propertyType->modifyValueOnSave(null, $default));
+		} else {
+			$property = new ShareProperty($propertyTypeClass, $default);
+			$saveProperty = $property;
 		}
 
-		$property = new ShareProperty($propertyTypeClass, $default);
-
-		$this->updateShareProperty($share->id, $property);
+		$this->updateShareProperty($share->id, $saveProperty);
 
 		$properties = $share->properties;
 		$properties[$propertyTypeClass] = $property;
