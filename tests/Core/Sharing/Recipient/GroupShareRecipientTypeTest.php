@@ -20,6 +20,7 @@ use OCA\DAV\CardDAV\CardDavBackend;
 use OCA\DAV\CardDAV\ContactsManager;
 use OCP\Contacts\IManager;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Federation\ICloudFederationProviderManager;
 use OCP\IDBConnection;
 use OCP\IGroup;
 use OCP\IGroupManager;
@@ -45,6 +46,8 @@ final class GroupShareRecipientTypeTest extends TestCase {
 	private IGroup $group3;
 
 	private GroupShareRecipientType $recipientType;
+
+	private ICloudFederationProviderManager $cloudFederationProviderManager;
 
 	private const array DISPLAY_NAMES = [
 		'group1' => 'Group 1',
@@ -79,6 +82,8 @@ final class GroupShareRecipientTypeTest extends TestCase {
 		$groupManager = Server::get(IGroupManager::class);
 		$groupManager->clearBackends();
 		$groupManager->addBackend(new Database());
+
+		$this->cloudFederationProviderManager = Server::get(ICloudFederationProviderManager::class);
 
 		$this->group1 = $this->createGroup($groupManager, 'group1');
 		$this->group2 = $this->createGroup($groupManager, 'group2');
@@ -154,8 +159,11 @@ final class GroupShareRecipientTypeTest extends TestCase {
 
 		$this->assertEquals(array_map($generateRecipient(...), [$this->group1]), $this->recipientType->searchRecipients($accessContext, 'group1', 1, 0));
 
-		$this->assertEquals([new ShareRecipient(GroupShareRecipientType::class, 'example', 'example.com')], $this->recipientType->searchRecipients($accessContext, 'example@example.com', 1, 0));
-		$this->assertEquals([new ShareRecipient(GroupShareRecipientType::class, 'example', 'https://example.com')], $this->recipientType->searchRecipients($accessContext, 'example@https://example.com', 1, 0));
+		// the remote group collaboration plugin requires the file federation provider
+		if (array_key_exists('file', $this->cloudFederationProviderManager->getAllCloudFederationProviders())) {
+			$this->assertEquals([new ShareRecipient(GroupShareRecipientType::class, 'example', 'example.com')], $this->recipientType->searchRecipients($accessContext, 'example@example.com', 1, 0));
+			$this->assertEquals([new ShareRecipient(GroupShareRecipientType::class, 'example', 'https://example.com')], $this->recipientType->searchRecipients($accessContext, 'example@https://example.com', 1, 0));
+		}
 	}
 
 	public function testDelete(): void {
