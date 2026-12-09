@@ -11,6 +11,7 @@ namespace Test\Settings\Controller;
 use OC\AppFramework\Http;
 use OC\Authentication\Exceptions\ExpiredTokenException;
 use OC\Authentication\Exceptions\InvalidTokenException;
+use OC\Authentication\Exceptions\TokenMaxLifetimeExpiredException;
 use OC\Authentication\Token\GrantableApps;
 use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\IToken;
@@ -813,6 +814,85 @@ class AuthSettingsControllerTest extends TestCase {
 
 		$response = $this->controller->update($tokenId, [TokenScopes::KEY => [FilesTokenScopes::FILES_READ]], 'Renamed');
 		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+	}
+
+	public function testRegenerate(): void {
+		$this->mockSessionForCreate();
+		$scope = [IToken::SCOPE_FILESYSTEM => false, TokenScopes::KEY => ['dav:calendar:read']];
+		$oldToken = $this->mockAuthToken(42);
+		$oldToken->method('getUID')->willReturn($this->uid);
+		$oldToken->method('getName')->willReturn('Thunderbird calendar');
+		$oldToken->method('getScopeAsArray')->willReturn($scope);
+		$this->mockGetTokenById(42, $oldToken);
+
+		$newToken = $this->mockAuthToken(43);
+		$newToken->method('getName')->willReturn('Thunderbird calendar');
+		$newToken->method('jsonSerialize')->willReturn(['id' => 43]);
+		$this->tokenProvider->expects($this->once())
+			->method('generateToken')
+			->with('XXXXX-XXXXX-XXXXX-XXXXX-XXXXX', $this->uid, 'User13', '123456', 'Thunderbird calendar', IToken::PERMANENT_TOKEN, IToken::DO_NOT_REMEMBER, $scope)
+			->willReturn($newToken);
+		$this->tokenProvider->expects($this->once())
+			->method('invalidateTokenById')
+			->with($this->uid, 42);
+
+		$this->mockActivityManager(Provider::APP_TOKEN_REGENERATED);
+		$this->expectAuditEvent('auth.app_password.regenerated', ['tokenId' => 42, 'newTokenId' => 43], 'App password with ID "%s" was regenerated as ID "%s"');
+
+		$response = $this->controller->regenerate(42);
+		$this->assertSame([
+			'token' => 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX',
+			'loginName' => 'User13',
+			'deviceToken' => ['id' => 43, 'canDelete' => true, 'canRename' => true],
+		], $response->getData());
+	}
+
+	public function testRegenerateExpiredToken(): void {
+		$this->mockSessionForCreate();
+		$oldToken = $this->mockAuthToken(42);
+		$oldToken->method('getUID')->willReturn($this->uid);
+		$oldToken->method('getScopeAsArray')->willReturn([]);
+		$this->tokenProvider->method('getTokenById')
+			->willThrowException(new TokenMaxLifetimeExpiredException($oldToken));
+		$newToken = $this->mockAuthToken(43);
+		$newToken->method('jsonSerialize')->willReturn([]);
+		$this->tokenProvider->expects($this->once())
+			->method('generateToken')
+			->willReturn($newToken);
+		$this->tokenProvider->expects($this->once())
+			->method('invalidateTokenById')
+			->with($this->uid, 42);
+
+		$this->assertSame(Http::STATUS_OK, $this->controller->regenerate(42)->getStatus());
+	}
+
+	public static function dataRegenerateRefused(): array {
+		return [
+			'session token' => [IToken::TEMPORARY_TOKEN, 'jane', Http::STATUS_BAD_REQUEST],
+			'token of another user' => [IToken::PERMANENT_TOKEN, 'foobar', Http::STATUS_NOT_FOUND],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataRegenerateRefused')]
+	public function testRegenerateRefused(int $type, string $uid, int $status): void {
+		$this->mockSessionForCreate();
+		$token = $this->mockAuthToken(42, $type);
+		$token->method('getUID')->willReturn($uid);
+		$this->mockGetTokenById(42, $token);
+		$this->tokenProvider->expects($this->never())
+			->method('generateToken');
+		$this->tokenProvider->expects($this->never())
+			->method('invalidateTokenById');
+
+		$this->assertSame($status, $this->controller->regenerate(42)->getStatus());
+	}
+
+	public function testRegenerateRequiresStrictPasswordConfirmation(): void {
+		$attributes = (new \ReflectionMethod(AuthSettingsController::class, 'regenerate'))
+			->getAttributes(PasswordConfirmationRequired::class);
+
+		$this->assertCount(1, $attributes);
+		$this->assertTrue($attributes[0]->newInstance()->getStrict());
 	}
 
 	public function testUpdateRequiresStrictPasswordConfirmation(): void {

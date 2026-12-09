@@ -4,6 +4,9 @@
 -->
 
 <script setup lang="ts">
+import type { IToken, ITokenResponse } from '../store/authtoken.ts'
+
+import { showConfirmation, showError } from '@nextcloud/dialogs'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { computed, ref } from 'vue'
@@ -14,12 +17,15 @@ import SettingsColumn from '../../../components/SettingsColumn.vue'
 import AuthToken from './AuthToken.vue'
 import AuthTokenRevokeAllDialog from './AuthTokenRevokeAllDialog.vue'
 import AuthTokenSetup from './AuthTokenSetup.vue'
+import AuthTokenSetupDialog from './AuthTokenSetupDialog.vue'
+import logger from '../../../logger.ts'
 import { TokenType, useAuthTokenStore } from '../store/authtoken.ts'
 
 const authTokenStore = useAuthTokenStore()
 
 const canCreateToken = loadState<boolean>('settings', 'can_create_app_token')
 const revokeAllDialogOpen = ref(false)
+const regeneratedToken = ref<ITokenResponse | null>(null)
 
 const sortedTokens = computed(() => [...authTokenStore.tokens]
 	.filter((t) => t.type !== TokenType.ONETIME_TOKEN)
@@ -30,6 +36,30 @@ const sortedTokens = computed(() => [...authTokenStore.tokens]
  */
 function revokeAllOthers() {
 	authTokenStore.deleteAllOtherTokens()
+}
+
+/**
+ * Confirm, then replace the token's secret and show the new one
+ *
+ * @param token - Token to regenerate
+ * @param label - Name of the token as shown in its row
+ */
+async function regenerate(token: IToken, label: string) {
+	const confirmed = await showConfirmation({
+		name: t('settings', 'Regenerate app password?'),
+		text: t('settings', '"{name}" gets a new password. The old one stops working right away, so enter the new one in the app that uses it.', { name: label }),
+		labelConfirm: t('settings', 'Regenerate'),
+		labelReject: t('settings', 'Cancel'),
+	})
+	if (!confirmed) {
+		return
+	}
+	try {
+		regeneratedToken.value = await authTokenStore.regenerateToken(token)
+	} catch (error) {
+		logger.error('Could not regenerate app token', { error })
+		showError(t('settings', 'Could not regenerate the app password'))
+	}
 }
 </script>
 
@@ -43,7 +73,8 @@ function revokeAllOthers() {
 				<AuthToken
 					v-for="token in sortedTokens"
 					:key="token.id"
-					:token="token" />
+					:token="token"
+					@regenerate="regenerate(token, $event)" />
 			</NcFormBox>
 			<div v-if="authTokenStore.revocableCount > 0" class="auth-token-section__revoke-all">
 				<NcButton variant="error" @click="revokeAllDialogOpen = true">
@@ -53,6 +84,7 @@ function revokeAllOthers() {
 					{{ t('settings', 'Signs out every device and app except this one.') }}
 				</p>
 			</div>
+			<AuthTokenSetupDialog v-if="regeneratedToken" :token="regeneratedToken" @close="regeneratedToken = null" />
 			<AuthTokenRevokeAllDialog
 				v-if="revokeAllDialogOpen"
 				v-model:open="revokeAllDialogOpen"
