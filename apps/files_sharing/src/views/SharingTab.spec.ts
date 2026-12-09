@@ -172,3 +172,47 @@ describe('updateExpirationSubtitle', () => {
 		expect(clearInterval).toHaveBeenCalledWith(42)
 	})
 })
+
+describe('externalShareInputPlaceholder', () => {
+	const getPlaceholder = (config) => SharingTab.computed.externalShareInputPlaceholder.call({ config })
+
+	beforeEach(() => {
+		vi.stubGlobal('t', (_app, text) => text)
+	})
+
+	afterEach(() => {
+		vi.unstubAllGlobals()
+	})
+
+	it('shows federated cloud ID when mail sharing is disabled', () => {
+		expect(getPlaceholder({
+			isMailShareAllowed: false,
+			isFederationEnabled: true,
+			showFederatedSharesAsInternal: false,
+		})).toBe('Type a federated cloud ID')
+	})
+
+	it('shows no placeholder when mail and federation sharing are disabled', () => {
+		expect(getPlaceholder({
+			isMailShareAllowed: false,
+			isFederationEnabled: false,
+			showFederatedSharesAsInternal: false,
+		})).toBe('')
+	})
+
+	it('shows email when mail sharing is enabled and federation is disabled', () => {
+		expect(getPlaceholder({
+			isMailShareAllowed: true,
+			isFederationEnabled: false,
+			showFederatedSharesAsInternal: false,
+		})).toBe('Type an email')
+	})
+
+	it('shows email or federated cloud ID when both are enabled', () => {
+		expect(getPlaceholder({
+			isMailShareAllowed: true,
+			isFederationEnabled: true,
+			showFederatedSharesAsInternal: false,
+		})).toBe('Type an email or federated cloud ID')
+	})
+})
