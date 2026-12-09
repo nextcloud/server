@@ -260,6 +260,7 @@ class Mailer implements IMailer {
 			case 'sendmail':
 				$transport = $this->getSendMailInstance();
 				break;
+			case 'qmail': // Legacy value; historically used SMTP.
 			case 'smtp':
 			default:
 				$transport = $this->getSmtpInstance();
@@ -329,19 +330,11 @@ class Mailer implements IMailer {
 	 * @return SendmailTransport
 	 */
 	protected function getSendMailInstance(): SendmailTransport {
-		switch ($this->config->getSystemValueString('mail_smtpmode', 'smtp')) {
-			case 'qmail':
-				$binaryPath = '/var/qmail/bin/sendmail';
-				break;
-			default:
-				$sendmail = Server::get(IBinaryFinder::class)->findBinaryPath('sendmail');
-				if ($sendmail === false) {
-					// fallback (though not sure what good it'll do)
-					$sendmail = '/usr/sbin/sendmail';
-					$this->logger->debug('sendmail binary search failed, using fallback ' . $sendmail, ['app' => 'core']);
-				}
-				$binaryPath = $sendmail;
-				break;
+		$binaryPath = Server::get(IBinaryFinder::class)->findBinaryPath('sendmail');
+		if ($binaryPath === false) {
+			// fallback (though not sure what good it'll do)
+			$binaryPath = '/usr/sbin/sendmail';
+			$this->logger->debug('sendmail binary search failed, using fallback ' . $binaryPath, ['app' => 'core']);
 		}
 
 		$binaryParam = match ($this->config->getSystemValueString('mail_sendmailmode', 'smtp')) {
@@ -349,7 +342,7 @@ class Mailer implements IMailer {
 			default => ' -bs',
 		};
 
-		$this->logger->debug('Using sendmail binary: ' . $binaryPath, ['app' => 'core']);
+		$this->logger->debug('Using sendmail binary: ' . $binaryPath . ' with I/O mode parameters: "' . $binaryParam . '"', ['app' => 'core']);
 		return new SendmailTransport($binaryPath . $binaryParam, null, $this->logger);
 	}
 }

@@ -735,15 +735,15 @@ $CONFIG = [
 	'mail_smtpdebug' => false,
 
 	/**
-	 * Which mode to use for sending mail: ``sendmail``, ``smtp``, ``qmail``, or ``null``.
+	 * Which transport mode to use for sending mail: ``sendmail``, ``smtp``, or ``null``.
 	 *
 	 * If you are using local or remote SMTP, set this to ``smtp``.
 	 *
 	 * For the ``sendmail`` option, you need an installed and working email system on
 	 * the server, with ``/usr/sbin/sendmail`` installed on your Unix system.
 	 *
-	 * For ``qmail``, the binary is /var/qmail/bin/sendmail, and it must be installed
-	 * on your Unix system.
+	 * The legacy value ``qmail`` is treated as ``smtp``. For qmail, configure
+	 * its SMTP listener or use a compatible sendmail executable.
 	 *
 	 * Use the string ``null`` to send no mails (disable mail delivery). This can be
 	 * useful if mails should be sent via APIs and rendering messages is not necessary.
@@ -833,12 +833,15 @@ $CONFIG = [
 	'mail_smtpstreamoptions' => [],
 
 	/**
-	 * Which mode is used for sendmail/qmail: ``smtp`` or ``pipe``.
+	 * Which ``sendmail``-compatible I/O mode to use: ``smtp`` or ``pipe``.
 	 *
 	 * For ``smtp``, the sendmail binary is started with the parameter ``-bs``:
 	 *   - Use the SMTP protocol on standard input and output.
+	 *   - Do not confuse with the SMTP server transport mode (``mail_smtpmode``) parameter;
+	 *   - Recommended I/O mode if using a ``sendmail``-compatible binary; typically
+	 *     has the best error handling and envelope control.
 	 *
-	 * For ``pipe``, the binary is started with the parameters ``-t``:
+	 * For ``pipe``, the binary is started with the parameters ``-t -i``:
 	 *   - Read message from STDIN and extract recipients.
 	 *
 	 * Defaults to ``smtp``

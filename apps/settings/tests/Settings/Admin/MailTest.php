@@ -43,20 +43,20 @@ class MailTest extends TestCase {
 
 	public static function dataGetForm(): array {
 		return [
-			[true],
-			[false],
+			[true, 'smtp'],
+			[false, 'smtp'],
+			[true, 'qmail'],
+			[false, 'qmail'],
 		];
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataGetForm')]
-	public function testGetForm(bool $sendmail) {
+	public function testGetForm(bool $sendmail, string $configuredMode) {
 		$finder = $this->createMock(IBinaryFinder::class);
-		$finder->expects(self::atLeastOnce())
+		$finder->expects(self::once())
 			->method('findBinaryPath')
-			->willReturnMap([
-				['qmail', false],
-				['sendmail', $sendmail ? '/usr/bin/sendmail' : false],
-			]);
+			->with('sendmail')
+			->willReturn($sendmail ? '/usr/bin/sendmail' : false);
 		$this->overwriteService(IBinaryFinder::class, $finder);
 
 		$this->config
@@ -65,7 +65,7 @@ class MailTest extends TestCase {
 			->willReturnMap([
 				['mail_domain', '', 'mx.nextcloud.com'],
 				['mail_from_address', '', 'no-reply@nextcloud.com'],
-				['mail_smtpmode', '', 'smtp'],
+				['mail_smtpmode', '', $configuredMode],
 				['mail_smtpsecure', '', true],
 				['mail_smtphost', '', 'smtp.nextcloud.com'],
 				['mail_smtpport', '', 25],
