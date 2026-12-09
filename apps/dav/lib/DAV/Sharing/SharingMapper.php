@@ -204,7 +204,8 @@ class SharingMapper {
 				'ds.token',
 				$qb->createNamedParameter($token, IQueryBuilder::PARAM_STR),
 				IQueryBuilder::PARAM_STR,
-			));
+			))
+			->andWhere($qb->expr()->isNull('c.deleted_at'));
 		$result = $qb->executeQuery();
 		$rows = $result->fetchAll();
 		$result->closeCursor();
