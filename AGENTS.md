@@ -84,7 +84,8 @@ Assisted-by: ClaudeCode:claude-sonnet-5-5
 - Every changed or added code segment must be covered by unit tests. Pull requests without tests for new or modified logic will not be accepted.
 - In areas where unit testing is currently difficult, refactoring to enable testability is encouraged alongside the bug fix.
 - Every change to runtime behavior must be validated on a live Nextcloud instance before submission. An agent may help with that testing, but the human contributor tests the change themselves as well.
-- You can run tests with `NOCOVERAGE=0 ./autotest.sh <db> <path>` with db being either sqlite or pgsql
+- You can run tests with `NOCOVERAGE=0 ./autotest.sh <db> <path>` with db being either sqlite or pgsql. This deletes the data of the instance it runs on.
+- Never run PHPUnit tests, of the server or of apps, on an instance with data to keep. That includes local development instances, which hold the test data a developer relies on. After each test class, the tests delete every folder in the data directory, including the files of all users and the app data, and all shares, storages and file cache entries. Run them on a separate test instance instead, for example with [haze](https://codeberg.org/icewind/haze), which runs the tests in a fresh instance with `haze test sqlite <path>`.
 
 ### Developer Certificate of Origin (DCO)
 
