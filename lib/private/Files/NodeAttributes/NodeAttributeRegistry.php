@@ -9,11 +9,13 @@ declare(strict_types=1);
 
 namespace OC\Files\NodeAttributes;
 
+use NCU\Files\NodeAttributes\IFolderListingPreload;
 use NCU\Files\NodeAttributes\INodeAttributeProvider;
 use NCU\Files\NodeAttributes\INodeAttributeRegistry;
 use NCU\Files\NodeAttributes\NodeAttributeContext;
 use OC\AppFramework\Bootstrap\Coordinator;
 use OC\AppFramework\Bootstrap\NodeAttributeProviderRegistration;
+use OCP\Files\Folder;
 use OCP\Files\Node;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
@@ -75,7 +77,7 @@ class NodeAttributeRegistry implements INodeAttributeRegistry {
 	}
 
 	#[\Override]
-	public function preload(NodeAttributeContext $context, array $nodes, array $attributes): void {
+	public function preload(NodeAttributeContext $context, array $nodes, array $attributes, ?Folder $listing = null): void {
 		$contextKey = $this->getContextKey($context);
 		foreach ($this->getProvidersFor($attributes) as $group) {
 			$missing = array_values(array_filter($nodes, function (Node $node) use ($contextKey, $group): bool {
@@ -91,7 +93,12 @@ class NodeAttributeRegistry implements INodeAttributeRegistry {
 			}
 
 			try {
-				$group['provider']->preload($context, $missing, $group['attributes']);
+				if ($listing !== null && $group['provider'] instanceof IFolderListingPreload) {
+					$children = array_values(array_filter($missing, static fn (Node $node): bool => $node->getId() !== $listing->getId()));
+					$group['provider']->preloadListing($context, $listing, $children, $group['attributes']);
+				} else {
+					$group['provider']->preload($context, $missing, $group['attributes']);
+				}
 			} catch (Throwable $e) {
 				$this->logProviderFailure($group['provider'], $e);
 				continue;

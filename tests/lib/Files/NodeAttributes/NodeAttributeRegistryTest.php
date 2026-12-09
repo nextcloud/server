@@ -9,12 +9,14 @@ declare(strict_types=1);
 
 namespace Test\Files\NodeAttributes;
 
+use NCU\Files\NodeAttributes\IFolderListingPreload;
 use NCU\Files\NodeAttributes\INodeAttributeProvider;
 use NCU\Files\NodeAttributes\NodeAttributeContext;
 use OC\AppFramework\Bootstrap\Coordinator;
 use OC\AppFramework\Bootstrap\NodeAttributeProviderRegistration;
 use OC\AppFramework\Bootstrap\RegistrationContext;
 use OC\Files\NodeAttributes\NodeAttributeRegistry;
+use OCP\Files\Folder;
 use OCP\Files\Node;
 use OCP\IUser;
 use OCP\Share\IShare;
@@ -118,6 +120,25 @@ class NodeAttributeRegistryTest extends TestCase {
 			[[3], [self::FAVORITE]],
 			[[1], [self::FAVORITE, self::TAGS]],
 		], $calls);
+	}
+
+	public function testListingProvidersGetTheListing(): void {
+		$this->register(['SharesProvider' => [self::FAVORITE], 'TagsProvider' => [self::TAGS]]);
+		$listingProvider = $this->createMock(IFolderListingPreload::class);
+		$provider = $this->createMock(INodeAttributeProvider::class);
+		$this->container->method('get')->willReturnMap([['SharesProvider', $listingProvider], ['TagsProvider', $provider]]);
+		$folder = $this->createMock(Folder::class);
+		$folder->method('getId')->willReturn(10);
+		[$child1, $child2] = [$this->node(11), $this->node(12)];
+		$context = $this->userContext('alice');
+
+		$listingProvider->expects(self::once())->method('preloadListing')->with($context, $folder, [$child1, $child2], [self::FAVORITE]);
+		$listingProvider->expects(self::never())->method('preload');
+		$provider->expects(self::once())->method('preload')->with($context, [$folder, $child1, $child2], [self::TAGS]);
+
+		$this->registry->preload($context, [$folder, $child1, $child2], [self::FAVORITE, self::TAGS], $folder);
+		// Already preloaded through the listing
+		$this->registry->preload($context, [$child1], [self::FAVORITE]);
 	}
 
 	public function testPreloadIsTrackedPerContext(): void {

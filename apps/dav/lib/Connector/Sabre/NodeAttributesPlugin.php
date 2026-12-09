@@ -13,6 +13,7 @@ use Closure;
 use NCU\Files\NodeAttributes\INodeAttributeRegistry;
 use NCU\Files\NodeAttributes\NodeAttributeContext;
 use NCU\Files\NodeAttributes\NodeAttributeList;
+use OCP\Files\Folder;
 use Sabre\DAV\ICollection;
 use Sabre\DAV\INode;
 use Sabre\DAV\PropFind;
@@ -49,13 +50,14 @@ class NodeAttributesPlugin extends ServerPlugin {
 			return;
 		}
 
-		$nodes = [$collection->getNode()];
+		$folder = $collection->getNode();
+		$children = [];
 		foreach ($collection->getChildren() as $child) {
 			if ($child instanceof Node) {
-				$nodes[] = $child->getNode();
+				$children[] = $child->getNode();
 			}
 		}
-		$this->preload($nodes, $attributes);
+		$this->preload([$folder, ...$children], $attributes, $folder);
 	}
 
 	/**
@@ -114,14 +116,15 @@ class NodeAttributesPlugin extends ServerPlugin {
 	/**
 	 * @param list<\OCP\Files\Node> $nodes
 	 * @param list<string> $attributes
+	 * @param ?Folder $listing the folder when the nodes are the folder followed by its children
 	 */
-	private function preload(array $nodes, array $attributes): void {
+	private function preload(array $nodes, array $attributes, ?Folder $listing = null): void {
 		$context = ($this->contextResolver)();
 		if ($context === null || $nodes === []) {
 			return;
 		}
 
-		$this->registry->preload($context, $nodes, $attributes);
+		$this->registry->preload($context, $nodes, $attributes, $listing);
 	}
 
 	/**

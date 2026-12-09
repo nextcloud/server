@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace NCU\Files\NodeAttributes;
 
+use OCP\Files\Folder;
 use OCP\Files\Node;
 
 /**
@@ -33,9 +34,11 @@ interface INodeAttributeRegistry {
 	 *
 	 * @param list<Node> $nodes
 	 * @param list<string> $attributes in Clark notation
+	 * @param ?Folder $listing the listed folder when the nodes are this folder followed by its direct children,
+	 *                         given to the providers implementing {@see IFolderListingPreload}
 	 * @experimental 36.0.0
 	 */
-	public function preload(NodeAttributeContext $context, array $nodes, array $attributes): void;
+	public function preload(NodeAttributeContext $context, array $nodes, array $attributes, ?Folder $listing = null): void;
 
 	/**
 	 * Get the requested attributes of a node, attributes that do not apply are left out

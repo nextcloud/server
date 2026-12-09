@@ -9,6 +9,7 @@ return array(
     'Composer\\InstalledVersions' => $vendorDir . '/composer/InstalledVersions.php',
     'NCU\\AppFramework\\Http\\Attribute\\TokenScope' => $baseDir . '/lib/unstable/AppFramework/Http/Attribute/TokenScope.php',
     'NCU\\Federation\\ISignedCloudFederationProvider' => $baseDir . '/lib/unstable/Federation/ISignedCloudFederationProvider.php',
+    'NCU\\Files\\NodeAttributes\\IFolderListingPreload' => $baseDir . '/lib/unstable/Files/NodeAttributes/IFolderListingPreload.php',
     'NCU\\Files\\NodeAttributes\\INodeAttributeProvider' => $baseDir . '/lib/unstable/Files/NodeAttributes/INodeAttributeProvider.php',
     'NCU\\Files\\NodeAttributes\\INodeAttributeRegistry' => $baseDir . '/lib/unstable/Files/NodeAttributes/INodeAttributeRegistry.php',
     'NCU\\Files\\NodeAttributes\\INodeSerializer' => $baseDir . '/lib/unstable/Files/NodeAttributes/INodeSerializer.php',
