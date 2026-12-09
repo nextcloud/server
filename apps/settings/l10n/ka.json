@@ -104,7 +104,6 @@
     "Your remote address \"%s\" is not brute-force throttled." : "Your remote address \"%s\" is not brute-force throttled.",
     "Your data directory and files are probably accessible from the internet. The .htaccess file is not working. It is strongly recommended that you configure your web server so that the data directory is no longer accessible, or move the data directory outside the web server document root." : "Your data directory and files are probably accessible from the internet. The .htaccess file is not working. It is strongly recommended that you configure your web server so that the data directory is no longer accessible, or move the data directory outside the web server document root.",
     "Database missing columns" : "Database missing columns",
-    "Missing optional column \"%s\" in table \"%s\"." : "Missing optional column \"%s\" in table \"%s\".",
     "The database is missing some optional columns. Due to the fact that adding columns on big tables could take some time they were not added automatically when they can be optional. By running \"occ db:add-missing-columns\" those missing columns could be added manually while the instance keeps running. Once the columns are added some features might improve responsiveness or usability." : "The database is missing some optional columns. Due to the fact that adding columns on big tables could take some time they were not added automatically when they can be optional. By running \"occ db:add-missing-columns\" those missing columns could be added manually while the instance keeps running. Once the columns are added some features might improve responsiveness or usability.",
     "Database missing indices" : "Database missing indices",
     "Database missing primary keys" : "Database missing primary keys",
@@ -473,14 +472,14 @@
     "Check out our blog" : "Check out our blog",
     "Subscribe to our newsletter" : "Subscribe to our newsletter",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "This community release of Nextcloud is unsupported and instant notifications are unavailable.",
+    "Two-factor authentication" : "2FA",
     "Open documentation" : "Open documentation",
-    "Use a second factor besides your password to increase security for your account." : "Use a second factor besides your password to increase security for your account.",
-    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication.",
     "Could not remove app." : "Could not remove app.",
     "Could not update app." : "Could not update app.",
     "The new email address is %s" : "The new email address is %s",
     "Apps" : "Apps",
     "Personal info" : "Personal info",
+    "Missing optional column \"%s\" in table \"%s\"." : "Missing optional column \"%s\" in table \"%s\".",
     "It seems like you are running a 32-bit PHP version. Nextcloud needs 64-bit to run well. Please upgrade your OS and PHP to 64-bit!" : "It seems like you are running a 32-bit PHP version. Nextcloud needs 64-bit to run well. Please upgrade your OS and PHP to 64-bit!",
     "Machine translation" : "Machine translation",
     "Image generation" : "Image generation",
@@ -558,6 +557,8 @@
     "The app will be downloaded from the App Store" : "The app will be downloaded from the App Store",
     "Error: This app cannot be enabled because it makes the server unstable" : "Error: This app cannot be enabled because it makes the server unstable",
     "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds.",
-    "Account documentation" : "Account documentation"
+    "Account documentation" : "Account documentation",
+    "Use a second factor besides your password to increase security for your account." : "Use a second factor besides your password to increase security for your account.",
+    "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication." : "If you use third party applications to connect to Nextcloud, please make sure to create and configure an app password for each before enabling second factor authentication."
 },"pluralForm" :"nplurals=2; plural=(n!=1);"
 }

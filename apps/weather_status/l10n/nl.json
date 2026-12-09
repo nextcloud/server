@@ -139,7 +139,7 @@
     "There was an error getting the weather status information." : "Er is een fout opgetreden bij het ophalen van de weerinformatie.",
     "No weather information found" : "Geen weersinformatie gevonden",
     "Location not found" : "Locatie niet gevonden",
-    "There was an error setting the location address." : "Er is een fout opgetreden bij het zetten van het locatie adres.",
+    "There was an error setting the location address." : "Er is een fout opgetreden bij het instellen van het locatieadres.",
     "There was an error setting the location." : "Er is een fout opgetreden bij het vastleggen van de locatie.",
     "There was an error saving the mode." : "Er was een fout in het vastleggen van de modus.",
     "There was an error using personal address." : "Er was een fout bij het gebruiken van je persoonlijke adres.",

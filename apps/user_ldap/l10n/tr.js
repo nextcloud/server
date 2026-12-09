@@ -130,14 +130,12 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "Bilinmeyen bir sorun çıktı. Lütfen günlüğü ve ayarları denetleyin.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "Arama süzgeci, açılmış ve kapatılmış parantez sayılarının eşit olmaması gibi bir söz dizimi sorunu nedeniyle geçersiz. Lütfen gözden geçirin.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "Bir LDAP/AD bağlantı sorunu çıktı. Lütfen istemci, bağlantı noktası ve kimlik doğrulama bilgilerini denetleyin.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "LDAP/AD sorgularında kullanıcı adı ile değiştirilecek \"%uid\" yer belirticisi eksik. ",
     "When logging in, {instanceName} will find the user based on the following attributes:" : "Oturum açılırken, {instanceName}, aşağıdaki özniteliklere bağlı kullanıcıyı bulur:",
     "Allows login against the LDAP/AD username, which is either 'uid' or 'sAMAccountName' and will be detected." : "LDAP/AD kullanıcı adı ile oturum açılmasını sağlar. Kullanıcı adı 'uid' ya da 'sAMAccountName' olabilir ve algılanır.",
     "LDAP/AD Username:" : "LDAP/AD kullanıcı adı:",
     "Allows login against an email attribute. 'mail' and 'mailPrimaryAddress' allowed." : "E-posta adresi ile oturum açılmasını sağlar. 'mail' ve 'mailPrimaryAddress' kullanılabilir.",
     "LDAP/AD Email Address:" : "LDAP/AD e-posta adresi:",
     "Other Attributes:" : "Diğer öznitelikler:",
-    "Defines the filter to apply, when login is attempted. `%uid` replaces the username in the login action. Example: `uid=%uid`" : "Oturum açma girişiminde uygulanacak süzgeci tanımlar. `%uid`, oturum açılırken kullanıcı adı ile değiştirilir. Örnek: `uid=%uid`",
     "Attempts to receive a DN for the given login name and the current login filter" : "Belirtilen kullanıcı adı ve geçerli oturum açma süzgeci için bir etki alanı adı almayı dener",
     "Test Login name" : "Kullanıcı adını sına",
     "Verify settings" : "Ayarları doğrula",
@@ -203,7 +201,9 @@ OC.L10N.register(
     "Mode switch" : "Kip değişimi",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Kipi değiştirmek otomatik LDAP sorgularını açar. LDAP sisteminizin boyutlarına göre bu işlem uzun sürebilir. Kipi yine de değiştirmek istiyor musunuz?",
     "Confirm" : "Onayla",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "LDAP/AD sorgularında kullanıcı adı ile değiştirilecek \"%uid\" yer belirticisi eksik. ",
     "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Oturum açma girişiminde uygulanacak süzgeci tanımlar. Oturum açma işleminde `%%uid` kullanıcı adı ile değiştirilir. Örnek: `uid=%%uid`",
-    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Süzgeç, {instanceName} kopyasına erişmesi gereken LDAP kullanıcılarını belirtir."
+    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Süzgeç, {instanceName} kopyasına erişmesi gereken LDAP kullanıcılarını belirtir.",
+    "Defines the filter to apply, when login is attempted. `%uid` replaces the username in the login action. Example: `uid=%uid`" : "Oturum açma girişiminde uygulanacak süzgeci tanımlar. `%uid`, oturum açılırken kullanıcı adı ile değiştirilir. Örnek: `uid=%uid`"
 },
 "nplurals=2; plural=(n > 1);");

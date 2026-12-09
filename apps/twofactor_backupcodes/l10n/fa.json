@@ -7,17 +7,19 @@
     "Use backup code" : "استفاده از کد پشتیبان  ",
     "Two factor backup codes" : "کدهای پشتیبان احراز هویت دو مرحله‌ای  ",
     "A two-factor auth backup codes provider" : "یک ارائه‌دهنده کدهای پشتیبان احراز هویت دو مرحله‌ای  ",
-    "An error occurred while generating your backup codes" : "هنگام تولید کدهای پشتیبان خطایی رخ داد  ",
-    "Backup codes have been generated. {used} of {total} codes have been used." : "کدهای پشتیبان تولید شدند. {used} از {total} کد استفاده شده است.  ",
-    "These are your backup codes. Please save and/or print them as you will not be able to read the codes again later." : "اینها کدهای پشتیبان شما هستند. لطفاً آن‌ها را ذخیره و/یا چاپ کنید، زیرا بعداً نمی‌توانید دوباره کدها را بخوانید.  ",
     "List of backup codes" : "فهرست کدهای پشتیبان  ",
+    "These are your backup codes. Please save and/or print them as you will not be able to read the codes again later." : "اینها کدهای پشتیبان شما هستند. لطفاً آن‌ها را ذخیره و/یا چاپ کنید، زیرا بعداً نمی‌توانید دوباره کدها را بخوانید.  ",
+    "Print" : "چاپ",
+    "Download" : "دانلود",
+    "An error occurred while generating your backup codes" : "هنگام تولید کدهای پشتیبان خطایی رخ داد  ",
     "Regenerate backup codes" : "بازتولید کدهای پشتیبان  ",
-    "Print backup codes" : "چاپ کدهای پشتیبان  ",
-    "Save backup codes" : "ذخیره کدهای پشتیبان  ",
-    "If you regenerate backup codes, you automatically invalidate old codes." : "اگر کدهای پشتیبان را بازتولید کنید، به‌طور خودکار کدهای قدیمی را باطل می‌کنید.  ",
     "{name} backup codes" : "کدهای پشتیبان {name}  ",
     "Unable to open a new tab for printing" : "امکان باز کردن برگه جدید برای چاپ وجود ندارد  ",
     "Use one of the backup codes you saved when setting up two-factor authentication." : "از یکی از کدهای پشتیبانی که هنگام تنظیم احراز هویت دو مرحله‌ای ذخیره کرده‌اید استفاده کنید.  ",
-    "Submit" : "ارسال"
+    "Submit" : "ارسال",
+    "Backup codes have been generated. {used} of {total} codes have been used." : "کدهای پشتیبان تولید شدند. {used} از {total} کد استفاده شده است.  ",
+    "Print backup codes" : "چاپ کدهای پشتیبان  ",
+    "Save backup codes" : "ذخیره کدهای پشتیبان  ",
+    "If you regenerate backup codes, you automatically invalidate old codes." : "اگر کدهای پشتیبان را بازتولید کنید، به‌طور خودکار کدهای قدیمی را باطل می‌کنید.  "
 },"pluralForm" :"nplurals=2; plural=(n > 1);"
 }

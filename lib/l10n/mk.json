@@ -1,8 +1,8 @@
 { "translations": {
-    "Cannot write into \"config\" directory!" : "Не може да зе запишува во \"config\" директориумот!",
+    "See %s" : "Види %s",
     "This can usually be fixed by giving the web server write access to the config directory." : "Ова најчесто се поправа со давање на дозвола веб серверот за запишување во config папката.",
     "But, if you prefer to keep config.php file read only, set the option \"config_is_read_only\" to true in it." : "Но, доколку претпочитувате config.php да биде само за читање, поставете параметар \"config_is_read_only\" во него.",
-    "See %s" : "Види %s",
+    "Cannot write into \"config\" directory!" : "Не може да зе запишува во \"config\" директориумот!",
     "Sample configuration detected" : "Детектирана е едноставна конфигурација",
     "It has been detected that the sample configuration has been copied. This can break your installation and is unsupported. Please read the documentation before performing changes on config.php" : "Детектирано е дека едноставната конфигурација е копирана. Ова може да и наштети на вашата инсталација и не е поддржано. Прочитајте ја документацијата пред да правите промени во config.php",
     "The page could not be found on the server." : "Страницата не е пронајдена на серверот.",
@@ -93,6 +93,7 @@
     "__language_name__" : "Македонски",
     "This email was sent from %1$s on behalf of %2$s." : "Оваа порака е испратена од %1$s во име на%2$s.",
     "This is an automatically sent email, please do not reply." : "Ова е автоматски испратена порака, не одговарајте на истата.",
+    "Bluesky" : "Bluesky",
     "Email" : "Е-пошта",
     "Mail %s" : "Пошта %s",
     "Fediverse" : "Федиверс",
@@ -138,7 +139,7 @@
     "Expiration date is in the past" : "Рокот на траење е во минато време",
     "Expiration date is enforced" : "Задолжителен рок на траење",
     "_Cannot set expiration date more than %n day in the future_::_Cannot set expiration date more than %n days in the future_" : ["Неможе да се постави рок на траење повеќе од %n ден","Неможе да се постави рок на траење повеќе од %n дена"],
-    "Sharing %s failed, because this item is already shared with the account %s" : "Споделувањето %s е неуспешно, бидејќи ова е веќе споделено со сметката  на %s",
+    "Sharing %1$s failed, because this item is already shared with the account %2$s" : "Споделувањето %1$s е неуспешно, бидејќи ова е веќе споделено со сметката  на %2$s",
     "Path is already shared with this group" : "Патеката веќе е споделена со оваа група",
     "The requested share does not exist anymore" : "Споделувањето не постои повеќе",
     "The user was not created because the user limit has been reached. Check your notifications to learn more." : "Корисникот не е креиран затоа што максималниот број на корисници е достигнат. Проверете ги вашите известувања за да дознаете повеќе.",
@@ -214,7 +215,6 @@
     "Please install one of these locales on your system and restart your web server." : "Инсталирајте една од овие локациски податоци во вашиот систем и рестартирајте го веб серверот.",
     "PHP module %s not installed." : "PHP модулот %s не е инсталиран.",
     "Please ask your server administrator to install the module." : "Замолете го сервер администраторот да го инсталира додатокот.",
-    "PHP setting \"%s\" is not set to \"%s\"." : "PHP поставката \"%s\" не е поставена до \"%s\".",
     "Adjusting this setting in php.ini will make Nextcloud run again" : "Прилагодувањето на оваа поставка во php.ini ќе направи повторно да работи ",
     "PHP is apparently set up to strip inline doc blocks. This will make several core apps inaccessible." : "PHP поставено да ги поставува во линија внатрешните блокови на документите. Ова ќе ги направи неколку основни апликации недостапни.",
     "This is probably caused by a cache/accelerator such as Zend OPcache or eAccelerator." : "Ова е веројатно предизвикано од кеш-меморија/забрзување како што се Zend OPcache или eAccelerator.",
@@ -274,10 +274,12 @@
     "Files cannot be shared with delete permissions" : "Датотеки неможат да бидат споделени со дозвола за бришење",
     "Files cannot be shared with create permissions" : "Датотеки неможат да бидат споделени со дозвола за создавање",
     "Sharing is only allowed with group members" : "Споделувањето е овозможено само со членови на групата",
+    "Sharing %s failed, because this item is already shared with the account %s" : "Споделувањето %s е неуспешно, бидејќи ова е веќе споделено со сметката  на %s",
     "Sharing is disabled" : "Споделувањето не е дозволено",
     "Only the following characters are allowed in an Login: \"a-z\", \"A-Z\", \"0-9\", spaces and \"_.@-'\"" : "Само следниве карактери се дозволени во корисничкото име: \"a-z\", \"A-Z\", \"0-9\", празно место и \"_.@-'\"",
     "Application is not enabled" : "Апликацијата не е овозможена",
     "Authentication error" : "Грешка во автентикација",
-    "Token expired. Please reload page." : "Жетонот е истечен. Ве молам превчитајте ја страницата."
+    "Token expired. Please reload page." : "Жетонот е истечен. Ве молам превчитајте ја страницата.",
+    "PHP setting \"%s\" is not set to \"%s\"." : "PHP поставката \"%s\" не е поставена до \"%s\"."
 },"pluralForm" :"nplurals=2; plural=(n % 10 == 1 && n % 100 != 11) ? 0 : 1;"
 }

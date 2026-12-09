@@ -127,7 +127,6 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "Сталася невизначена помилка. Перевірте журнал і налаштування.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "Фільтр пошуку недійсний, ймовірно, через синтаксичні проблеми, наприклад нерівну кількість відкритих і закритих дужок. Будь ласка, перегляньте.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "Сталася помилка підключення до LDAP/AD. Перевірте хост, порт і облікові дані.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Заповнювач \"%uid\" відсутній. Його буде замінено ім’ям для входу під час запиту LDAP/AD.",
     "When logging in, {instanceName} will find the user based on the following attributes:" : "При вході в систему {instanceName} знайде користувача на основі наступних атрибутів:",
     "LDAP/AD Username:" : "Ім'я користувача LDAP/AD:",
     "LDAP/AD Email Address:" : "Адреса електронної пошти LDAP/AD:",
@@ -189,6 +188,7 @@ OC.L10N.register(
     "Mode switch" : "Перемикач режимів",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Перемикання режиму активує автоматичні запити LDAP. Залежно від розміру LDAP, це може зайняти деякий час. Ви все ще хочете змінити режим?",
     "Confirm" : "Підтвердити",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Заповнювач \"%uid\" відсутній. Його буде замінено ім’ям для входу під час запиту LDAP/AD.",
     "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Визначає фільтр, який буде застосовано при спробі входу в систему. `%%uid` замінює ім'я користувача при спробі входу. Приклад: `uid=%%uid`",
     "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Фільтр визначає, які користувачі LDAP матимуть доступ до екземпляра {instanceName}."
 },
