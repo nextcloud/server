@@ -88,17 +88,11 @@ class AuthSettingsController extends Controller {
 			return $this->getServiceNotAvailableResponse();
 		}
 
-		try {
-			$sessionToken = $this->tokenProvider->getToken($sessionId);
-			$loginName = $sessionToken->getLoginName();
-			try {
-				$password = $this->tokenProvider->getPassword($sessionToken, $sessionId);
-			} catch (PasswordlessTokenException) {
-				$password = null;
-			}
-		} catch (InvalidTokenException) {
+		$credentials = $this->getSessionCredentials($sessionId);
+		if ($credentials === null) {
 			return $this->getServiceNotAvailableResponse();
 		}
+		[$loginName, $password] = $credentials;
 
 		$name = trim($name);
 		if ($qrcodeLogin) {
@@ -155,6 +149,93 @@ class AuthSettingsController extends Controller {
 			'loginName' => $loginName,
 			'deviceToken' => $tokenData,
 		]);
+	}
+
+	/**
+	 * Replace the secret of an app password, keeping its name and access.
+	 * The old secret stops working right away, and the new token gets a new
+	 * hard expiration date when token_auth_max_lifetime is set.
+	 */
+	#[NoSubAdminRequired]
+	#[NoAdminRequired]
+	#[PasswordConfirmationRequired(strict: true)]
+	public function regenerate(int $id): JSONResponse {
+		if ($this->checkAppToken()) {
+			return new JSONResponse([], Http::STATUS_BAD_REQUEST);
+		}
+
+		try {
+			$sessionId = $this->session->getId();
+		} catch (SessionNotAvailableException) {
+			return $this->getServiceNotAvailableResponse();
+		}
+		if ($this->userSession->getImpersonatingUserID() !== null
+			|| !$this->serverConfig->getSystemValueBool('auth_can_create_app_token', true)) {
+			return $this->getServiceNotAvailableResponse();
+		}
+
+		try {
+			$token = $this->findTokenByIdAndUser($id);
+		} catch (InvalidTokenException) {
+			return new JSONResponse([], Http::STATUS_NOT_FOUND);
+		}
+		if ($token->getType() !== IToken::PERMANENT_TOKEN) {
+			return new JSONResponse([], Http::STATUS_BAD_REQUEST);
+		}
+
+		$credentials = $this->getSessionCredentials($sessionId);
+		if ($credentials === null) {
+			return $this->getServiceNotAvailableResponse();
+		}
+		[$loginName, $password] = $credentials;
+
+		$secret = $this->generateRandomDeviceToken();
+		$deviceToken = $this->tokenProvider->generateToken(
+			$secret,
+			$this->userId,
+			$loginName,
+			$password,
+			$token->getName(),
+			IToken::PERMANENT_TOKEN,
+			scope: $token->getScopeAsArray(),
+		);
+		$this->tokenProvider->invalidateTokenById($this->userId, $token->getId());
+
+		$tokenData = $deviceToken->jsonSerialize();
+		$tokenData['canDelete'] = true;
+		$tokenData['canRename'] = true;
+
+		$this->publishActivity(Provider::APP_TOKEN_REGENERATED, $deviceToken->getId(), ['name' => $deviceToken->getName()]);
+		$this->auditLog(
+			'App password with ID "%s" was regenerated as ID "%s"',
+			['tokenId' => $token->getId(), 'newTokenId' => $deviceToken->getId()],
+			'auth.app_password.regenerated',
+		);
+
+		return new JSONResponse([
+			'token' => $secret,
+			'loginName' => $loginName,
+			'deviceToken' => $tokenData,
+		]);
+	}
+
+	/**
+	 * Login name and password of the current session, to store in a new app password
+	 *
+	 * @return array{0: string, 1: ?string}|null null when the session has no valid token
+	 */
+	private function getSessionCredentials(string $sessionId): ?array {
+		try {
+			$sessionToken = $this->tokenProvider->getToken($sessionId);
+		} catch (InvalidTokenException) {
+			return null;
+		}
+		try {
+			$password = $this->tokenProvider->getPassword($sessionToken, $sessionId);
+		} catch (PasswordlessTokenException) {
+			$password = null;
+		}
+		return [$sessionToken->getLoginName(), $password];
 	}
 
 	private function getServiceNotAvailableResponse(): JSONResponse {

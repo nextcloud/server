@@ -6,7 +6,7 @@
 <script setup lang="ts">
 import type { IToken } from '../store/authtoken.ts'
 
-import { mdiAndroid, mdiAppleIos, mdiAppleSafari, mdiCellphone, mdiCheck, mdiFirefox, mdiGoogleChrome, mdiKeyOutline, mdiLogout, mdiMicrosoftEdge, mdiMonitor, mdiPencilOutline, mdiShieldEditOutline, mdiTablet, mdiTrashCanOutline, mdiWeb } from '@mdi/js'
+import { mdiAlertCircleOutline, mdiAndroid, mdiAppleIos, mdiAppleSafari, mdiCellphone, mdiCheck, mdiClockAlertOutline, mdiFirefox, mdiGoogleChrome, mdiKeyOutline, mdiLogout, mdiMicrosoftEdge, mdiMonitor, mdiPencilOutline, mdiRefresh, mdiShieldEditOutline, mdiTablet, mdiTrashCanOutline, mdiWeb } from '@mdi/js'
 import { showConfirmation } from '@nextcloud/dialogs'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
@@ -24,6 +24,7 @@ import AuthTokenAccessDialog from './AuthTokenAccessDialog.vue'
 import AuthTokenDeleteDialog from './AuthTokenDeleteDialog.vue'
 import { TokenType, useAuthTokenStore } from '../store/authtoken.ts'
 import { accessLabel } from '../utils/accessLevel.ts'
+import { getExpiryState } from '../utils/expiry.ts'
 import { detect } from '../utils/userAgentDetect.ts'
 
 const props = defineProps<{
@@ -31,8 +32,14 @@ const props = defineProps<{
 	token: IToken
 }>()
 
+const emit = defineEmits<{
+	/** Regenerating removes this row, so the section asks for confirmation and shows the new password */
+	regenerate: [label: string]
+}>()
+
 const productName = window.OC.theme.productName as string
 const logoutUrl = loadState<Record<string, { href: string }>>('core', 'settingsNavEntries', {}).logout?.href
+const expiredTokenRetention = loadState<number>('settings', 'expired_token_retention', 7 * 24 * 60 * 60)
 
 const nameMap = {
 	edge: 'Microsoft Edge',
@@ -68,6 +75,11 @@ const canChangeScope = computed(() => props.token.type === TokenType.PERMANENT_T
 // The current session can only log out, and only when the backend has a logout URL
 const hasActions = computed(() => !props.token.current || !!logoutUrl)
 const access = computed(() => accessLabel(props.token.scope))
+const canRegenerate = computed(() => canChangeScope.value && !props.token.current && props.token.canDelete)
+
+const expiry = computed(() => getExpiryState(props.token.maxExpires, Date.now() / 1000))
+/** When the server deletes the expired token, as ECMA timestamp (in ms) */
+const removalDate = computed(() => ((props.token.maxExpires ?? 0) + expiredTokenRetention) * 1000)
 
 watch(accessDialogOpen, (open) => {
 	if (!open) {
@@ -274,6 +286,7 @@ async function wipe() {
 	</form>
 	<NcFormBoxButton
 		v-else
+		:class="$style.authToken"
 		:data-id="token.id"
 		:disabled="!hasActions"
 		:aria-haspopup="token.current ? undefined : 'menu'"
@@ -293,6 +306,27 @@ async function wipe() {
 			<template v-if="wiping">
 				· {{ t('settings', 'Marked for remote wipe') }}
 			</template>
+			<span v-if="expiry === 'expired'" :class="$style.authToken__expiry">
+				<span :class="$style.authToken__separator"> · </span>
+				<span :class="$style.authToken__expired">
+					<NcIconSvgWrapper inline :path="mdiAlertCircleOutline" :size="16" />
+					{{ t('settings', 'Expired') }}
+				</span>
+				· {{ t('settings', 'Removed') }}
+				<NcDateTime :class="$style.authToken__date" :ignoreSeconds="true" :timestamp="removalDate" />
+			</span>
+			<span v-else-if="expiry !== 'none'" :class="$style.authToken__expiry">
+				<span :class="$style.authToken__separator"> · </span>
+				<span :class="{ [$style.authToken__expiringSoon]: expiry === 'soon' }">
+					<NcIconSvgWrapper
+						v-if="expiry === 'soon'"
+						inline
+						:path="mdiClockAlertOutline"
+						:size="16" />
+					{{ t('settings', 'Expires') }}
+					<NcDateTime :class="$style.authToken__date" :ignoreSeconds="true" :timestamp="token.maxExpires! * 1000" />
+				</span>
+			</span>
 		</template>
 		<template #icon>
 			<NcActions
@@ -308,6 +342,15 @@ async function wipe() {
 					</template>
 					{{ t('settings', 'Log out') }}
 				</NcActionLink>
+				<NcActionButton
+					v-if="canRegenerate"
+					closeAfterClick
+					@click.stop.prevent="emit('regenerate', tokenLabel)">
+					<template #icon>
+						<NcIconSvgWrapper :path="mdiRefresh" />
+					</template>
+					{{ t('settings', 'Regenerate password') }}
+				</NcActionButton>
 				<NcActionButton
 					v-if="canChangeScope"
 					closeAfterClick
@@ -378,6 +421,11 @@ async function wipe() {
 </template>
 
 <style module>
+/* Sizes the expiry line below against the row, not the window */
+.authToken {
+	container-type: inline-size;
+}
+
 .authToken__label {
 	display: flex;
 	align-items: flex-start;
@@ -398,6 +446,27 @@ async function wipe() {
 .authToken__actions,
 .authToken__date {
 	position: relative;
+}
+
+/* Narrow rows show the expiry on its own line */
+@container (max-width: 400px) {
+	.authToken__expiry {
+		display: block;
+	}
+
+	.authToken__separator {
+		display: none;
+	}
+}
+
+.authToken__expired {
+	color: var(--color-error-text);
+	font-weight: bold;
+}
+
+.authToken__expiringSoon {
+	color: var(--color-warning-text);
+	font-weight: bold;
 }
 
 .authToken__nameForm {
