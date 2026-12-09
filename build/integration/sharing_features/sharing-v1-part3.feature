@@ -516,6 +516,7 @@ Feature: sharing
     Then as "user1" the file "/shared/shared_file.txt" exists
     And as "user0" the file "/shared/shared_file.txt" exists
 
+  @share_folder
   Scenario: receiving shares into a configured share_folder
     Given As an "admin"
     And invoking occ with "config:system:set share_folder --value received_shares"
