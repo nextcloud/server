@@ -913,6 +913,7 @@
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Denne fællesskabsudgivelse af Nextcloud er ikke understøttet, og øjeblikkelige notifikationer er ikke tilgængelige.",
     "Two-factor authentication" : "To-faktor-godkendelse",
     "Open documentation" : "Åbn dokumentation",
+    "Using a second factor besides a password increases security. Make sure that any third-party applications that connect to Nextcloud use app passwords before enabling two-factor authentication." : "En anden faktor ud over adgangskoden øger sikkerheden. Sørg for, at alle apps fra tredjepart, der forbinder til Nextcloud, bruger app-adgangskoder, før du slår to-faktor-godkendelse til.",
     "Could not remove app." : "Kunne ikke fjerne app.",
     "Could not update app." : "Kunne ikke opdatere app.",
     "The new email address is %s" : "Den nye e-mailadresse er %s",

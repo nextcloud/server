@@ -285,7 +285,6 @@ OC.L10N.register(
     "Enable System Address Book in DAV clients" : "DAV istemcilerinde sistem adres defteri kullanılsın",
     "DAV system address book" : "DAV sistem adres defteri",
     "No outstanding DAV system address book sync." : "Bekleyen bir DAV sistemi adres defteri eşitlemesi yok.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Kopyanızda 1000 üzerinde kullanıcı olduğundan ya da bir sorun çıktığından DAV sistemi adres defteri eşitlemesi henüz yapılmamış. Lütfen \"occ dav:sync-system-addressbook\" komutunu yürüterek el ile eşitleyin.",
     "DAV system address book size" : "DAV sistem adres defteri boyutu",
     "The system address book is disabled" : "Sistem adres defteri kapatılmış",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "Sistem adres defteri açık, ancak yapılandırılmış %d kişi sayısı sınırından daha fazla kişi içeriyor",
@@ -388,6 +387,7 @@ OC.L10N.register(
     "Occurring:" : "Başlangıç:",
     "More options at %s" : "%s üzerindeki diğer seçenekler",
     "Due on %s by %s" : "%s tarihine kadar %s tarafından",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Kopyanızda 1000 üzerinde kullanıcı olduğundan ya da bir sorun çıktığından DAV sistemi adres defteri eşitlemesi henüz yapılmamış. Lütfen \"occ dav:sync-system-addressbook\" komutunu yürüterek el ile eşitleyin.",
     "Delegate:" : "Yetki ver:"
 },
 "nplurals=2; plural=(n > 1);");

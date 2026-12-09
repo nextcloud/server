@@ -913,6 +913,7 @@
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "This community release of Nextcloud is unsupported and instant notifications are unavailable.",
     "Two-factor authentication" : "Two-factor authentication",
     "Open documentation" : "Open documentation",
+    "Using a second factor besides a password increases security. Make sure that any third-party applications that connect to Nextcloud use app passwords before enabling two-factor authentication." : "Using a second factor besides a password increases security. Make sure that any third-party applications that connect to Nextcloud use app passwords before enabling two-factor authentication.",
     "Could not remove app." : "Could not remove app.",
     "Could not update app." : "Could not update app.",
     "The new email address is %s" : "The new email address is %s",

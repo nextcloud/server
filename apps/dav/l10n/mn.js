@@ -277,7 +277,6 @@ OC.L10N.register(
     "Enable System Address Book in DAV clients" : "DAV клиентүүдэд системийн хаягийн номыг идэвхжүүлэх",
     "DAV system address book" : "DAV системийн хаягийн дэвтэр",
     "No outstanding DAV system address book sync." : "DAV системийн хаягийн дэвтрийн синк хүлээгдэж буй зүйл байхгүй.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "DAV системийн дэвтрийн синхрончлол ажиллаагүй байна — системд 1000-аас дэлгэрэнгүй хэрэглэгч байгаа эсвэл алдаа гарсан. \"occ dav:sync-system-addressbook\" тушаалаар гараар ажиллуулна уу.",
     "DAV system address book size" : "DAV системийн хаягийн дэвтрийн хэмжээ",
     "The system address book is disabled" : "Системийн хаягийн дэвтэр идэвхгүй",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "Системийн дэвтэр идэвхтэй байгаа боловч тохируулсан %d харилцагчийн хязгаараас илүү мэдээлэл агуулж байна",
@@ -380,6 +379,7 @@ OC.L10N.register(
     "Occurring:" : "Тохиолдох:",
     "More options at %s" : "Илүү олон сонголт %s-д",
     "Due on %s by %s" : "%s-д %s хүртэл хийх",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "DAV системийн дэвтрийн синхрончлол ажиллаагүй байна — системд 1000-аас дэлгэрэнгүй хэрэглэгч байгаа эсвэл алдаа гарсан. \"occ dav:sync-system-addressbook\" тушаалаар гараар ажиллуулна уу.",
     "Delegate:" : "Төлөөлөгч:"
 },
 "nplurals=2; plural=(n != 1);");

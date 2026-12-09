@@ -283,7 +283,6 @@
     "Enable System Address Book in DAV clients" : "Cumasaigh Leabhar Seoltaí an Chórais i gcliaint DAV",
     "DAV system address book" : "Leabhar seoltaí córas DAV",
     "No outstanding DAV system address book sync." : "Níl sioncronú leabhar seoltaí córais DAV gan íoc.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Níor rith sioncronú leabhar seoltaí an chórais DAV fós toisc go bhfuil níos mó ná 1000 úsáideoir ag do chás nó toisc gur tharla earráid. Rith de láimh é le do thoil trí ghlao a chur ar \"occ dav:sync-system-addressbook\".",
     "DAV system address book size" : "Méid leabhar seoltaí córas DAV",
     "The system address book is disabled" : "Tá leabhar seoltaí an chórais díchumasaithe",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "Tá leabhar seoltaí an chórais cumasaithe, ach tá níos mó ná an teorainn chumraithe de %d teagmhálaí ann",
@@ -386,6 +385,7 @@
     "Occurring:" : "Ag tarlú:",
     "More options at %s" : "Tuilleadh roghanna ag %s",
     "Due on %s by %s" : "Dlite ar %s faoi %s",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Níor rith sioncronú leabhar seoltaí an chórais DAV fós toisc go bhfuil níos mó ná 1000 úsáideoir ag do chás nó toisc gur tharla earráid. Rith de láimh é le do thoil trí ghlao a chur ar \"occ dav:sync-system-addressbook\".",
     "Delegate:" : "Toscaire:"
 },"pluralForm" :"nplurals=5; plural=(n==1 ? 0 : n==2 ? 1 : n<7 ? 2 : n<11 ? 3 : 4);"
 }

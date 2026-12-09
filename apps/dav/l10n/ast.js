@@ -154,7 +154,6 @@ OC.L10N.register(
     "Due on %s" : "Vence'l %s",
     "DAV system address book" : "Llibreta de direiciones del sistema DAV",
     "No outstanding DAV system address book sync." : "Nun hai nenguna sincronización pendiente de la llibreta de direiciones del sistema DAV.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Entá nun s'executó la sincronización de les llibretes de direiciones del sistema DAV darréu que la instancia tien más de 1000 usuarios o porque se produxo un error. Execútala manuelamente pente la llamada de «cc dav:sync-system-addressbook».",
     "WebDAV endpoint" : "Estremu de WebDAV",
     "Could not check that your web server is properly set up to allow file synchronization over WebDAV. Please check manually." : "Nun se pudo comprobar que'l sirvidor web se configurare afayadizamente pa permitir la configuración de ficheros per WebDAV. Compruébalo manualmente.",
     "Your web server is not yet properly set up to allow file synchronization, because the WebDAV interface seems to be broken." : "El sirividor web nun ta configuráu afayadizamente pa permitir la sincronización de ficheros porque la interfaz WebDAV paez tar estropiada.",
@@ -231,6 +230,7 @@ OC.L10N.register(
     "Location:" : "Llugar:",
     "Link:" : "Enllaz:",
     "More options at %s" : "Más opciones en «%s»",
-    "Due on %s by %s" : "Vence'l %s a la hora %s"
+    "Due on %s by %s" : "Vence'l %s a la hora %s",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Entá nun s'executó la sincronización de les llibretes de direiciones del sistema DAV darréu que la instancia tien más de 1000 usuarios o porque se produxo un error. Execútala manuelamente pente la llamada de «cc dav:sync-system-addressbook»."
 },
 "nplurals=2; plural=(n != 1);");

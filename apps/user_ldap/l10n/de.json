@@ -50,7 +50,7 @@
     "User Display Name Field" : "Feld für den Anzeigenamen des Benutzers",
     "The LDAP attribute to use to generate the user's display name." : "Das LDAP-Attribut zur Erzeugung des Anzeigenamens des Benutzers.",
     "2nd User Display Name Field" : "2. Benutzeranzeigename Feld",
-    "Optional. An LDAP attribute to be added to the display name in brackets. Results in e.g. »John Doe (john.doe@example.org)«." : "Optional. Ein hinzuzufügendes LDAP-Attribut, um den Namen in Klammern anzuzeigen. Beispiel: »Erika Mustermann (erika.mustermann@beispiel.de)«.",
+    "Optional. An LDAP attribute to be added to the display name in brackets. Results in e.g. »John Doe (john.doe@example.org)«." : "Optional. Ein hinzuzufügendes LDAP-Attribut, um den Namen in Klammern anzuzeigen. Beispiel: »Erika Mustermann (erika.mustermann@example.org)«.",
     "One User Base DN per line" : "Ein Benutzer Basis-DN pro Zeile",
     "Base User Tree" : "Basis-Benutzerbaum",
     "Optional; one attribute per line" : "Optional; ein Attribut pro Zeile",
@@ -128,14 +128,12 @@
     "An unspecified error occurred. Please check log and settings." : "Es ist ein nicht näher spezifizierter Fehler aufgetreten. Bitte die Logdatei und die Einstellungen überprüfen.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "Der Suchfilter ist ungültig, möglicherweise bestehen Eingabefehler wie z. B. eine ungerade Anzahl von geöffneten und geschlossenen Klammern. Bitte überarbeiten.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "Es ist ein Verbindungsfehler zum LDAP/AD aufgetreten. Bitte Host, Port und Anmeldeinformationen überprüfen.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Der Platzhalter \"%uid\" fehlt. Er wird durch den Anmeldenamen ersetzt, wenn LDAP/AD abgefragt wird.",
     "When logging in, {instanceName} will find the user based on the following attributes:" : "Beim Anmelden wird {instanceName} den Benutzer basierend auf folgenden Attributen finden:",
     "Allows login against the LDAP/AD username, which is either 'uid' or 'sAMAccountName' and will be detected." : "Ermöglicht die Anmeldung mit dem LDAP/AD-Benutzernamen, der entweder 'uid' oder 'sAMAccountName' lautet und erkannt wird.",
     "LDAP/AD Username:" : "LDAP-/AD-Benutzername:",
     "Allows login against an email attribute. 'mail' and 'mailPrimaryAddress' allowed." : "Ermöglicht die Anmeldung anhand eines E-Mail-Attributs. 'mail' und 'mailPrimaryAddress' sind zulässig.",
     "LDAP/AD Email Address:" : "LDAP-/AD E-Mail-Adresse:",
     "Other Attributes:" : "Andere Attribute:",
-    "Defines the filter to apply, when login is attempted. `%uid` replaces the username in the login action. Example: `uid=%uid`" : "Bestimmt den Filter, welcher bei einer Anmeldung angewandt wird. `%uid` ersetzt den Benutzernamen bei der Anmeldung. Beispiel: `uid=%uid`",
     "Attempts to receive a DN for the given login name and the current login filter" : "Es wird versucht, einen DN für den angegebenen Anmeldenamen und den aktuellen Anmeldefilter zu erhalten",
     "Test Login name" : "Anmeldenamen testen",
     "Verify settings" : "Einstellungen überprüfen",
@@ -147,7 +145,7 @@
     "Copy current configuration into new directory binding" : "Aktuelle Konfiguration in eine neues Verzeichnis-Bind kopieren",
     "Copy configuration" : "Konfiguration kopieren",
     "Delete configuration" : "Konfiguration löschen",
-    "You can omit the protocol, unless you require SSL. If so, start with ldaps://" : "Du kannst das Protokoll auslassen, es sei denn, du benötigst SSL. In diesem Fall mit ldaps:// beginnen.",
+    "You can omit the protocol, unless you require SSL. If so, start with ldaps://" : "Das Protokoll kann weggelassen werden, es sei denn, SSL wird benötigt. In diesem Fall mit ldaps:// beginnen.",
     "Host" : "Host",
     "Port" : "Port",
     "Detect Port" : "Port ermitteln",
@@ -201,7 +199,9 @@
     "Mode switch" : "Modus wechseln",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Das Umschalten des Modus ermöglicht automatische LDAP-Abfragen. Abhängig von deiner LDAP-Größe können diese einige Zeit in Anspruch nehmen. Soll der Modus gewechselt werden?",
     "Confirm" : "Bestätigen",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Der Platzhalter \"%uid\" fehlt. Er wird durch den Anmeldenamen ersetzt, wenn LDAP/AD abgefragt wird.",
     "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Bestimmt den Filter, welcher bei einer Anmeldung angewandt wird. `%%uid` ersetzt den Benutzernamen bei der Anmeldung. Beispiel: `uid=%%uid`",
-    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Der Filter gibt an, welche LDAP-Benutzer Zugriff auf die {instanceName}-Instanz haben sollen."
+    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Der Filter gibt an, welche LDAP-Benutzer Zugriff auf die {instanceName}-Instanz haben sollen.",
+    "Defines the filter to apply, when login is attempted. `%uid` replaces the username in the login action. Example: `uid=%uid`" : "Bestimmt den Filter, welcher bei einer Anmeldung angewandt wird. `%uid` ersetzt den Benutzernamen bei der Anmeldung. Beispiel: `uid=%uid`"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

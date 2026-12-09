@@ -215,7 +215,7 @@ OC.L10N.register(
     "You deleted contact {card} from address book {addressbook}" : "Ти го избриша контактот {card} од адресарот {addressbook}",
     "{actor} updated contact {card} in address book {addressbook}" : "{actor} го ажурираше контактот {card} во адресарот {addressbook}",
     "You updated contact {card} in address book {addressbook}" : "Ти го ажурираше контактот {card} во адресарот {addressbook}",
-    "A <strong>contact</strong> or <strong>address book</strong> was modified" : "<strong>Контракт</strong> или <strong>адресар</strong> е променет",
+    "A <strong>contact</strong> or <strong>address book</strong> was modified" : "Променет е <strong>Контакт</strong> или <strong>адресар</strong>",
     "System address book disabled" : "Системскиот адресар е оневозможен",
     "The system contacts address book has been automatically disabled during upgrade. This means that the address book will no longer be available to users in the contacts app or other clients. The system contacts address book was disabled because the amount of contacts in the address book exceeded the maximum recommended number of contacts. This limit is set to prevent performance issues. You can re-enable the system address book with the following command {command}" : "Системскиот адресар со контакти беше автоматски оневозможен за време на надградбата. Ова значи дека адресарот повеќе нема да биде достапен за корисниците во апликацијата Контакти или во други клиенти. Системскиот адресар беше оневозможен затоа што бројот на контакти го надмина максимално препорачаниот број. Ова ограничување е поставено за да се спречат проблеми со перформансите. Може повторно да го овозможите системскиот адресар со следната команда: {command}",
     "Name" : "Име",
@@ -265,7 +265,6 @@ OC.L10N.register(
     "Enable System Address Book in DAV clients" : "Овозможи системски адресар за DAV клиенти",
     "DAV system address book" : "DAV системски адресар",
     "No outstanding DAV system address book sync." : "Нема активна синхронизација на DAV системскиот адресар.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Синхронизацијата на DAV системскиот адресар сè уште не е извршена бидејќи вашата инстанца има повеќе од 1000 корисници или поради грешка. Ве молиме извршете ја рачно со командата \"occ dav:sync-system-addressbook\".",
     "DAV system address book size" : "Големина на DAV системскиот адресар",
     "The system address book is disabled" : "Системскиот адресар е оневозможен",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "Системскиот адресар е овозможен, но содржи повеќе контакти од дозволениот лимит од %d",
@@ -285,7 +284,7 @@ OC.L10N.register(
     "First day" : "Прв ден",
     "Last day (inclusive)" : "Последен ден (вклучително)",
     "Out of office replacement (optional)" : "Замена надвор од канцеларија (опционално)",
-    "Name of the replacement" : "Има на замената",
+    "Name of the replacement" : "Име на замената",
     "Short absence status" : "Статус на кратко отсуство",
     "Long absence Message" : "Порака за долго отсуство",
     "Save" : "Зачувај",
@@ -367,6 +366,7 @@ OC.L10N.register(
     "Link:" : "Линк:",
     "Occurring:" : "Се случува:",
     "More options at %s" : "Повеќе опции на %s",
-    "Due on %s by %s" : "Истекува на %s од %s"
+    "Due on %s by %s" : "Истекува на %s од %s",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Синхронизацијата на DAV системскиот адресар сè уште не е извршена бидејќи вашата инстанца има повеќе од 1000 корисници или поради грешка. Ве молиме извршете ја рачно со командата \"occ dav:sync-system-addressbook\"."
 },
 "nplurals=2; plural=(n % 10 == 1 && n % 100 != 11) ? 0 : 1;");

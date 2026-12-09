@@ -282,7 +282,6 @@
     "Enable System Address Book in DAV clients" : "Aktifkan Buku Alamat Sistem di klien DAV",
     "DAV system address book" : "Buku alamat sistem DAV",
     "No outstanding DAV system address book sync." : "Tidak ada sinkronisasi buku alamat sistem DAV yang tertunda.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Sinkronisasi buku alamat sistem DAV belum berjalan karena instance Anda memiliki lebih dari 1000 pengguna atau karena terjadi kesalahan. Silakan jalankan secara manual dengan memanggil \"occ dav:sync-system-addressbook\".",
     "DAV system address book size" : "Ukuran buku alamat sistem DAV",
     "The system address book is disabled" : "Buku alamat sistem dinonaktifkan",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "Buku alamat sistem diaktifkan, tetapi berisi lebih dari batas yang dikonfigurasi yaitu %d kontak",
@@ -385,6 +384,7 @@
     "Occurring:" : "Berlangsung:",
     "More options at %s" : "Opsi lainnya di %s",
     "Due on %s by %s" : "Jatuh tempo pada %s oleh %s",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Sinkronisasi buku alamat sistem DAV belum berjalan karena instance Anda memiliki lebih dari 1000 pengguna atau karena terjadi kesalahan. Silakan jalankan secara manual dengan memanggil \"occ dav:sync-system-addressbook\".",
     "Delegate:" : "Delegasi:"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

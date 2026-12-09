@@ -130,14 +130,12 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "Произошла неизвестная ошибка. Проверьте журнал и параметры.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "Недопустимый фильтр поиска: возможно, нарушен синтаксис, например не совпадает число открывающих и закрывающих скобок. Проверьте фильтр.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "Произошла ошибка подключения к LDAP/AD. Проверьте сервер, порт и учётные данные.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Нет подстановки «%uid». При запросе к LDAP/AD она заменяется именем для входа.",
     "When logging in, {instanceName} will find the user based on the following attributes:" : "При входе {instanceName} ищет пользователя по следующим атрибутам:",
     "Allows login against the LDAP/AD username, which is either 'uid' or 'sAMAccountName' and will be detected." : "Разрешает вход по имени пользователя LDAP/AD: «uid» или «sAMAccountName» (определяется автоматически).",
     "LDAP/AD Username:" : "Имя пользователя LDAP/AD:",
     "Allows login against an email attribute. 'mail' and 'mailPrimaryAddress' allowed." : "Разрешает вход по атрибуту электронной почты. Допустимы «mail» и «mailPrimaryAddress».",
     "LDAP/AD Email Address:" : "Адрес электронной почты LDAP/AD:",
     "Other Attributes:" : "Другие атрибуты:",
-    "Defines the filter to apply, when login is attempted. `%uid` replaces the username in the login action. Example: `uid=%uid`" : "Определяет фильтр, применяемый при попытке входа. `%uid` заменяет имя пользователя при входе. Пример: `uid=%uid`",
     "Attempts to receive a DN for the given login name and the current login filter" : "Пытается получить DN для указанного имени для входа и текущего фильтра входа",
     "Test Login name" : "Проверить имя для входа",
     "Verify settings" : "Проверить настройки",
@@ -203,7 +201,9 @@ OC.L10N.register(
     "Mode switch" : "Переключение режима",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Переключение режима включит автоматические запросы LDAP. В зависимости от размера каталога LDAP они могут занять много времени. Переключить режим?",
     "Confirm" : "Подтвердить",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Нет подстановки «%uid». При запросе к LDAP/AD она заменяется именем для входа.",
     "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Определяет фильтр, применяемый при попытке входа. `%%uid` заменяется именем пользователя в запросе на вход. Пример: `uid=%%uid`",
-    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Этот фильтр указывает, какие пользователи LDAP должны иметь доступ к экземпляру {instanceName}."
+    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Этот фильтр указывает, какие пользователи LDAP должны иметь доступ к экземпляру {instanceName}.",
+    "Defines the filter to apply, when login is attempted. `%uid` replaces the username in the login action. Example: `uid=%uid`" : "Определяет фильтр, применяемый при попытке входа. `%uid` заменяет имя пользователя при входе. Пример: `uid=%uid`"
 },
 "nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || (n%100>=11 && n%100<=14)? 2 : 3);");

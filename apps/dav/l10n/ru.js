@@ -68,6 +68,8 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n день","%n дня","%n дней","%n дня"],
     "_%n hour_::_%n hours_" : ["%n час","%n часа","%n часов","%n часа"],
     "_%n minute_::_%n minutes_" : ["%n минута","%n минуты","%n минут","%n минуты"],
+    "%1$s (in %2$s)" : "%1$s (через %2$s)",
+    "%1$s (%2$s ago)" : "%1$s (%2$s назад)",
     "Calendar: %s" : "Календарь: %s",
     "Date: %s" : "Дата: %s",
     "Description: %s" : "Описание: %s",
@@ -286,6 +288,7 @@ OC.L10N.register(
     "Events" : "События",
     "Untitled task" : "Задача без названия",
     "Completed on %s" : "Завершено %s",
+    "Due on %1$s by %2$s" : "До %1$s %2$s",
     "Due on %s" : "До %s",
     "This is an example contact" : "Это пример контакта",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Добро пожаловать в Календарь Nextcloud!\n\nЭто пример события — меняйте его как угодно и посмотрите, как удобно планировать в Календаре Nextcloud!\n\nС помощью Календаря Nextcloud вы можете:\n- Легко создавать и редактировать события и управлять ими.\n- Создавать несколько календарей и делиться ими с коллегами, друзьями или семьёй.\n- Проверять доступность и показывать другим своё занятое время.\n- Подключать приложения и устройства через CalDAV.\n- Настроить календарь под себя: повторяющиеся события, уведомления и многое другое.",
@@ -295,7 +298,6 @@ OC.L10N.register(
     "Enable System Address Book in DAV clients" : "Включить системную адресную книгу в клиентах DAV",
     "DAV system address book" : "Системная адресная книга DAV",
     "No outstanding DAV system address book sync." : "Синхронизация системной адресной книги DAV выполнена.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Синхронизация системной адресной книги DAV ещё не выполнялась: на сервере больше 1000 пользователей или произошла ошибка. Запустите её вручную командой «occ dav:sync-system-addressbook».",
     "DAV system address book size" : "Размер системной адресной книги DAV",
     "The system address book is disabled" : "Системная адресная книга отключена",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "Системная адресная книга включена, но контактов в ней больше установленного предела (%d)",
@@ -398,6 +400,7 @@ OC.L10N.register(
     "Occurring:" : "Повторение:",
     "More options at %s" : "Дополнительные параметры на %s",
     "Due on %s by %s" : "До %s %s",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Синхронизация системной адресной книги DAV ещё не выполнялась: на сервере больше 1000 пользователей или произошла ошибка. Запустите её вручную командой «occ dav:sync-system-addressbook».",
     "Delegate:" : "Представитель:"
 },
 "nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || (n%100>=11 && n%100<=14)? 2 : 3);");

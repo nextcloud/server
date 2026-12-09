@@ -3,7 +3,7 @@ OC.L10N.register(
     {
     "This application is not registered with this server. Contact your administrator." : "Diese Anwendung ist auf diesem Server nicht registriert. Wenden Sie sich an Ihre Administration.",
     "Client name cannot be empty." : "Der Clientname darf nicht leer sein.",
-    "Enter a complete redirect URL, for example: https://example.com/path." : "Geben Sie eine vollständige Weiterleitungs-URL ein, zum Beispiel: https://beispiel.de/pfad.",
+    "Enter a complete redirect URL, for example: https://example.com/path." : "Geben Sie eine vollständige Weiterleitungs-URL ein, zum Beispiel: https://example.org/pfad.",
     "OAuth 2.0" : "OAuth 2.0",
     "Allows external applications to access Nextcloud using OAuth 2.0." : "Ermöglicht externen Anwendungen den Zugriff auf Nextcloud über OAuth 2.0.",
     "Administrators can register OAuth 2.0 clients, allowing users to authorize external applications to access their Nextcloud accounts." : "Die Administration kann OAuth-2.0-Clients registrieren, mit denen Benutzer externen Anwendungen den Zugriff auf ihre Nextcloud-Konten erlauben können.",

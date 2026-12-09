@@ -250,7 +250,6 @@ OC.L10N.register(
     "System Address Book" : "Adresar sustava",
     "DAV system address book" : "DAV adresar sustava",
     "No outstanding DAV system address book sync." : "Nema neriješene sinkronizacije DAV adresara sustava.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Sinkronizacija DAV adresara sustava još nije pokrenuta jer vaša instanca ima više od 1000 korisnika ili je došlo do pogreške. Pokrenite je ručno pozivanjem naredbe „occ dav:sync-system-addressbook”.",
     "DAV system address book size" : "Veličina DAV adresara sustava",
     "The system address book is disabled" : "Adresar sustava je onemogućen",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "Adresar sustava je omogućen, ali sadrži više od konfiguriranog ograničenja od %d kontakata",
@@ -352,6 +351,7 @@ OC.L10N.register(
     "Link:" : "Poveznica:",
     "Occurring:" : "Događa se:",
     "More options at %s" : "Više mogućnosti na %s",
-    "Due on %s by %s" : "%s treba završiti do %s"
+    "Due on %s by %s" : "%s treba završiti do %s",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Sinkronizacija DAV adresara sustava još nije pokrenuta jer vaša instanca ima više od 1000 korisnika ili je došlo do pogreške. Pokrenite je ručno pozivanjem naredbe „occ dav:sync-system-addressbook”."
 },
 "nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;");

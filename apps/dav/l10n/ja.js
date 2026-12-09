@@ -277,7 +277,6 @@ OC.L10N.register(
     "Enable System Address Book in DAV clients" : "DAVクライアントでシステムアドレス帳を有効にする",
     "DAV system address book" : "DAVシステムアドレス帳",
     "No outstanding DAV system address book sync." : "DAVシステムアドレス帳の同期が完了していません。",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "DAVシステムのアドレス帳同期は、インスタンスに1000人以上のユーザーがいるか、エラーが発生したためまだ実行されていません。手動で実行するには、\"occ dav:sync-system-addressbook\"を呼び出してください。",
     "DAV system address book size" : "DAVシステムアドレス帳のサイズ",
     "The system address book is disabled" : "システムアドレス帳は無効化されています",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "システムアドレス帳は有効ですが、設定された上限の%d件を超える連絡先が含まれています",
@@ -380,6 +379,7 @@ OC.L10N.register(
     "Occurring:" : "発生:",
     "More options at %s" : "%s のその他のオプション",
     "Due on %s by %s" : "期限日%s が%sにより設定",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "DAVシステムのアドレス帳同期は、インスタンスに1000人以上のユーザーがいるか、エラーが発生したためまだ実行されていません。手動で実行するには、\"occ dav:sync-system-addressbook\"を呼び出してください。",
     "Delegate:" : "委任者："
 },
 "nplurals=1; plural=0;");

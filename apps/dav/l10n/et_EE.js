@@ -285,7 +285,6 @@ OC.L10N.register(
     "Enable System Address Book in DAV clients" : "Kasuta DAV-klientide puhul süsteemiülest aadressiraamatut",
     "DAV system address book" : "DAV-i süsteemiülene aadressiraamat",
     "No outstanding DAV system address book sync." : "DAV-i süsteemiülese aadressiraamatu sünkroonimist pole ootel või toimunud.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Kuna selles serveris on üle 1000 kasutaja, siis DAV-i süsteemiülese aadressiraamatu sünkroonimist pole veel toimunud. Aga võis ka juhtuda viga. Palun käivita ta käsurealt ise käsuga „occ dav:sync-system-addressbook“.",
     "DAV system address book size" : "DAV-i süsteemiülese aadressiraamatu suurus",
     "The system address book is disabled" : "Süsteemiülene aadressiraamat pole kasutusel",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "Süsteemiülene aadressiraamat on kasutusel, kuid seal on andmeid rohkem, kui seadistatud %d kontakti ülempiir lubab",
@@ -388,6 +387,7 @@ OC.L10N.register(
     "Occurring:" : "Toimub:",
     "More options at %s" : "Lisavalikud: %s",
     "Due on %s by %s" : "Tähtaeg: %s, täitjaks %s",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Kuna selles serveris on üle 1000 kasutaja, siis DAV-i süsteemiülese aadressiraamatu sünkroonimist pole veel toimunud. Aga võis ka juhtuda viga. Palun käivita ta käsurealt ise käsuga „occ dav:sync-system-addressbook“.",
     "Delegate:" : "Volitatu:"
 },
 "nplurals=2; plural=(n != 1);");

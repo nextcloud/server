@@ -251,7 +251,6 @@ OC.L10N.register(
     "System Address Book" : "Βιβλίο Διευθύνσεων Συστήματος",
     "DAV system address book" : "Βιβλίο διευθύνσεων συστήματος DAV",
     "No outstanding DAV system address book sync." : "Καμία εκκρεμής συγχρονισμός βιβλίου διευθύνσεων συστήματος DAV.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Ο συγχρονισμός του βιβλίου διευθύνσεων συστήματος DAV δεν έχει εκτελεστεί ακόμη επειδή η εγκατάστασή σας έχει περισσότερους από 1000 χρήστες ή επειδή προέκυψε σφάλμα. Παρακαλώ εκτελέστε τον χειροκίνητα καλώντας \"occ dav:sync-system-addressbook\".",
     "DAV system address book size" : "Μέγεθος βιβλίου διευθύνσεων συστήματος DAV",
     "The system address book is disabled" : "Το βιβλίο διευθύνσεων συστήματος είναι απενεργοποιημένο",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "Το βιβλίο διευθύνσεων συστήματος είναι ενεργοποιημένο, αλλά περιέχει περισσότερες από το ρυθμισμένο όριο των %d επαφών",
@@ -353,6 +352,7 @@ OC.L10N.register(
     "Link:" : "Σύνδεσμος:",
     "Occurring:" : "Συμβαίνει:",
     "More options at %s" : "Περισσότερες επιλογές στο %s",
-    "Due on %s by %s" : "Προθεσμία στις %s από %s"
+    "Due on %s by %s" : "Προθεσμία στις %s από %s",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Ο συγχρονισμός του βιβλίου διευθύνσεων συστήματος DAV δεν έχει εκτελεστεί ακόμη επειδή η εγκατάστασή σας έχει περισσότερους από 1000 χρήστες ή επειδή προέκυψε σφάλμα. Παρακαλώ εκτελέστε τον χειροκίνητα καλώντας \"occ dav:sync-system-addressbook\"."
 },
 "nplurals=2; plural=(n != 1);");
