@@ -221,6 +221,7 @@ class OauthApiControllerTest extends TestCase {
 
 		$accessToken = new AccessToken();
 		$accessToken->setClientId(42);
+		$accessToken->setTokenCount(1);
 
 		$this->accessTokenMapper->method('getByCode')
 			->with('validrefresh')
@@ -255,6 +256,7 @@ class OauthApiControllerTest extends TestCase {
 
 		$accessToken = new AccessToken();
 		$accessToken->setClientId(42);
+		$accessToken->setTokenCount(1);
 
 		$this->accessTokenMapper->method('getByCode')
 			->with('validrefresh')
@@ -289,6 +291,7 @@ class OauthApiControllerTest extends TestCase {
 
 		$accessToken = new AccessToken();
 		$accessToken->setClientId(42);
+		$accessToken->setTokenCount(1);
 		$accessToken->setTokenId(1337);
 		$accessToken->setEncryptedToken('encryptedToken');
 
@@ -328,6 +331,7 @@ class OauthApiControllerTest extends TestCase {
 		$accessToken = new AccessToken();
 		$accessToken->setId(21);
 		$accessToken->setClientId(42);
+		$accessToken->setTokenCount(1);
 		$accessToken->setTokenId(1337);
 		$accessToken->setEncryptedToken('encryptedToken');
 
@@ -409,7 +413,7 @@ class OauthApiControllerTest extends TestCase {
 				'validrefresh',
 				'random128',
 				'newEncryptedToken',
-				false,
+				'refresh_token',
 			)->willReturn(1);
 
 		$expected = new JSONResponse([
@@ -427,6 +431,7 @@ class OauthApiControllerTest extends TestCase {
 		$accessToken = new AccessToken();
 		$accessToken->setId(21);
 		$accessToken->setClientId(42);
+		$accessToken->setTokenCount(1);
 		$accessToken->setTokenId(1337);
 		$accessToken->setEncryptedToken('encryptedToken');
 
@@ -508,7 +513,7 @@ class OauthApiControllerTest extends TestCase {
 				'validrefresh',
 				'random128',
 				'newEncryptedToken',
-				false,
+				'refresh_token',
 			)->willReturn(1);
 
 		$expected = new JSONResponse([
@@ -529,6 +534,7 @@ class OauthApiControllerTest extends TestCase {
 		$accessToken = new AccessToken();
 		$accessToken->setId(21);
 		$accessToken->setClientId(42);
+		$accessToken->setTokenCount(1);
 		$accessToken->setTokenId(1337);
 		$accessToken->setEncryptedToken('encryptedToken');
 
@@ -610,7 +616,7 @@ class OauthApiControllerTest extends TestCase {
 				'validrefresh',
 				'random128',
 				'newEncryptedToken',
-				false,
+				'refresh_token',
 			)->willReturn(1);
 
 		$expected = new JSONResponse([
@@ -633,6 +639,7 @@ class OauthApiControllerTest extends TestCase {
 		$accessToken = new AccessToken();
 		$accessToken->setId(21);
 		$accessToken->setClientId(42);
+		$accessToken->setTokenCount(1);
 		$accessToken->setTokenId(1337);
 		$accessToken->setEncryptedToken('encryptedToken');
 
@@ -700,7 +707,7 @@ class OauthApiControllerTest extends TestCase {
 				'validrefresh',
 				'random128',
 				'newEncryptedToken',
-				false,
+				'refresh_token',
 			)->willReturn(0);
 
 		$this->assertEquals($expected, $this->oauthApiController->getToken('refresh_token', null, 'validrefresh', 'clientId', 'clientSecret'));
@@ -714,6 +721,7 @@ class OauthApiControllerTest extends TestCase {
 		$accessToken = new AccessToken();
 		$accessToken->setId(21);
 		$accessToken->setClientId(42);
+		$accessToken->setTokenCount(1);
 		$accessToken->setTokenId(1337);
 		$accessToken->setEncryptedToken('encryptedToken');
 
