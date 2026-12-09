@@ -57,11 +57,11 @@ class AccessTokenMapperTest extends TestCase {
 
 	private function insertToken(int $clientId, int $tokenCount): AccessToken {
 		$token = new AccessToken();
-		$token->clientId = $clientId;
-		$token->tokenId = time();
-		$token->encryptedToken = 'MyEncryptedToken';
-		$token->hashedCode = hash('sha512', 'MyAwesomeToken');
-		$token->tokenCount = $tokenCount;
+		$token->setClientId($clientId);
+		$token->setTokenId(time());
+		$token->setEncryptedToken('MyEncryptedToken');
+		$token->setHashedCode(hash('sha512', 'MyAwesomeToken'));
+		$token->setTokenCount($tokenCount);
 
 		$this->accessTokenMapper->insert($token);
 		return $token;
