@@ -10,16 +10,16 @@ declare(strict_types=1);
 namespace OC\Core\Migrations;
 
 use Closure;
+use NCU\User\Directory\IUserDirectory;
+use NCU\User\Directory\NewDirectoryEntry;
 use OC\Repair\Events\RepairWarningEvent;
 use OCP\DB\ISchemaWrapper;
-use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\DB\Types;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
 use OCP\Migration\Attributes\CreateTable;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
-use OCP\Snowflake\ISnowflakeGenerator;
 use Override;
 
 #[CreateTable(
@@ -34,12 +34,9 @@ use Override;
 class Version36000Date20261208120000 extends SimpleMigrationStep {
 	private const int BATCH_SIZE = 1000;
 
-	/** Rows per insert statement, well below the parameter limits of all databases */
-	private const int INSERT_CHUNK_SIZE = 500;
-
 	public function __construct(
+		private readonly IUserDirectory $directory,
 		private readonly IDBConnection $connection,
-		private readonly ISnowflakeGenerator $snowflakeGenerator,
 		private readonly IEventDispatcher $eventDispatcher,
 	) {
 	}
@@ -123,13 +120,13 @@ class Version36000Date20261208120000 extends SimpleMigrationStep {
 			return;
 		}
 
+		// Users only differing by case from a user copied before are copied last, so the
+		// suffixed identifier they get can't take the user id of a user not copied yet
 		$caseDuplicates = $this->getCaseDuplicateUids();
-		$takenIdentifiers = [];
+		$deferred = [];
 		$lastUid = null;
 		do {
 			$rows = $this->getUsersAfter($lastUid);
-
-			$copied = $this->getCopiedIdentifiers(array_column($rows, 'uid'));
 			$entries = [];
 			foreach ($rows as $row) {
 				$uid = $row['uid'];
@@ -137,160 +134,117 @@ class Version36000Date20261208120000 extends SimpleMigrationStep {
 				if ($uid === '') {
 					continue;
 				}
-				$uidLower = mb_strtolower($uid);
-				if (isset($copied[$uid])) {
-					// Copied by an earlier, interrupted run of this migration
-					if (array_key_exists($uidLower, $caseDuplicates)) {
-						$caseDuplicates[$uidLower] = true;
+				$entry = new NewDirectoryEntry($uid, $uid, $row['displayname'], passwordHash: $row['password']);
+				$key = crc32(mb_strtolower($uid));
+				if ($caseDuplicates[$key] ?? false) {
+					$deferred[] = $entry;
+				} else {
+					if (array_key_exists($key, $caseDuplicates)) {
+						$caseDuplicates[$key] = true;
 					}
-					$takenIdentifiers[$copied[$uid]] = true;
-					continue;
+					$entries[] = $entry;
 				}
-				$identifier = $uid;
-				$identifierLower = $uidLower;
-				if (array_key_exists($uidLower, $caseDuplicates)) {
-					if ($caseDuplicates[$uidLower]) {
-						$identifier = $this->getFreeIdentifier($uid, $takenIdentifiers);
-						$warning = 'User "' . $uid . '" only differs by case from another user and now logs in as "' . $identifier . '"';
-						$output->warning($warning);
-						$this->eventDispatcher->dispatchTyped(new RepairWarningEvent($warning));
-						$identifierLower = mb_strtolower($identifier);
-					} else {
-						$caseDuplicates[$uidLower] = true;
-					}
-				}
-				$entries[] = [$uid, $uidLower, $identifier, $identifierLower, $row];
 			}
-
-			$this->connection->beginTransaction();
-			try {
-				foreach (array_chunk($entries, self::INSERT_CHUNK_SIZE) as $chunk) {
-					$insert = $this->connection->getQueryBuilder();
-					$insert->insert('user_directory');
-					foreach ($chunk as [$uid, $uidLower, $identifier, $identifierLower, $row]) {
-						$insert->addValues([
-							'id' => $insert->createNamedParameter($this->snowflakeGenerator->nextId(), IQueryBuilder::PARAM_INT),
-							'uid' => $insert->createNamedParameter($uid),
-							'uid_lower' => $insert->createNamedParameter($uidLower),
-							'identifier' => $insert->createNamedParameter($identifier),
-							'identifier_lower' => $insert->createNamedParameter($identifierLower),
-							'backend' => $insert->createNamedParameter('database'),
-							'external_id' => $insert->createNamedParameter($uid),
-							'display_name' => $insert->createNamedParameter($row['displayname']),
-							'password' => $insert->createNamedParameter($row['password'] === '' ? null : $row['password']),
-							'email' => $insert->createNamedParameter($this->normalizeEmail($row['email'])),
-						]);
-					}
-					$insert->executeStatement();
-				}
-				$this->connection->commit();
-			} catch (\Throwable $throwable) {
-				$this->connection->rollBack();
-				throw $throwable;
-			}
+			$this->import($entries, $output);
 		} while (count($rows) === self::BATCH_SIZE);
+		$this->import($deferred, $output);
+
+		// oc_users is dropped next, so a user the paging skipped must stop the upgrade
+		$missing = $this->countUsersNotCopied();
+		if ($missing > 0) {
+			throw new \RuntimeException($missing . ' users could not be copied to the user directory');
+		}
 	}
 
 	/**
-	 * @return list<array{uid: string, displayname: ?string, password: string, email: ?string}>
+	 * Users copied by an earlier, interrupted run of this migration are reported as
+	 * conflicts with themselves and skipped
+	 *
+	 * @param list<NewDirectoryEntry> $entries
+	 */
+	private function import(array $entries, IOutput $output): void {
+		if ($entries === []) {
+			return;
+		}
+
+		$result = $this->directory->import('database', $entries);
+		foreach ($result->getConflicts() as $externalId => $holder) {
+			/** @psalm-suppress RedundantCastGivenDocblockType numeric user ids are integer keys */
+			if ($holder === null || $holder->getBackendId() !== 'database' || $holder->getExternalId() !== (string)$externalId) {
+				throw new \RuntimeException('User "' . $externalId . '" could not be copied to the user directory');
+			}
+		}
+		foreach ($result->getRenamed() as $entry) {
+			$warning = 'User "' . $entry->getLegacyUid() . '" only differs by case from another user and now logs in as "' . $entry->getIdentifier() . '"';
+			$output->warning($warning);
+			$this->eventDispatcher->dispatchTyped(new RepairWarningEvent($warning));
+		}
+	}
+
+	/**
+	 * @return list<array{uid: string, displayname: ?string, password: string}>
 	 */
 	private function getUsersAfter(?string $lastUid): array {
 		$select = $this->connection->getQueryBuilder();
-		$select->select('u.uid', 'u.displayname', 'u.password')
-			->selectAlias('pe.configvalue', 'email')
-			->from('users', 'u')
-			->leftJoin('u', 'preferences', 'pe', $select->expr()->andX(
-				$select->expr()->eq('pe.userid', 'u.uid'),
-				$select->expr()->eq('pe.appid', $select->expr()->literal('settings')),
-				$select->expr()->eq('pe.configkey', $select->expr()->literal('email')),
-			))
-			->orderBy('u.uid', 'ASC')
+		$select->select('uid', 'displayname', 'password')
+			->from('users')
+			->orderBy('uid', 'ASC')
 			->setMaxResults(self::BATCH_SIZE);
 		if ($lastUid !== null) {
-			$select->where($select->expr()->gt('u.uid', $select->createNamedParameter($lastUid)));
+			$select->where($select->expr()->gt('uid', $select->createNamedParameter($lastUid)));
 		}
 
 		$result = $select->executeQuery();
-		/** @var list<array{uid: string, displayname: ?string, password: string, email: ?string}> $rows */
+		/** @var list<array{uid: string, displayname: ?string, password: string}> $rows */
 		$rows = $result->fetchAllAssociative();
 		$result->closeCursor();
 		return $rows;
 	}
 
 	/**
-	 * Lowercased identifiers of the users of this batch that are already copied
+	 * Users sharing their lowercased user id with another user, by a hash of it
 	 *
-	 * @param list<string> $uids
-	 * @return array<string, string>
-	 */
-	private function getCopiedIdentifiers(array $uids): array {
-		if ($uids === []) {
-			return [];
-		}
-		$select = $this->connection->getQueryBuilder();
-		$select->select('uid', 'identifier_lower')
-			->from('user_directory')
-			->where($select->expr()->eq('backend', $select->createNamedParameter('database')))
-			->andWhere($select->expr()->in('uid', $select->createNamedParameter($uids, IQueryBuilder::PARAM_STR_ARRAY)));
-
-		$result = $select->executeQuery();
-		$copied = [];
-		while ($row = $result->fetchAssociative()) {
-			$copied[(string)$row['uid']] = (string)$row['identifier_lower'];
-		}
-		$result->closeCursor();
-		return $copied;
-	}
-
-	/**
-	 * Lowercased user ids shared by several users, which only differ by case
+	 * Lowercasing happens in PHP because SQL LOWER() doesn't fold non-ASCII characters on all
+	 * databases. A hash collision only defers a user that didn't need it.
 	 *
-	 * @return array<string, bool> whether the first of these users was copied
+	 * @return array<int, bool> whether the first of these users was seen
 	 */
 	private function getCaseDuplicateUids(): array {
 		$select = $this->connection->getQueryBuilder();
-		$select->select($select->func()->lower('uid'))
-			->from('users')
-			->groupBy($select->func()->lower('uid'))
-			->having($select->expr()->gt($select->func()->count('uid'), $select->createNamedParameter(1, IQueryBuilder::PARAM_INT)));
-
+		$select->select('uid')->from('users');
 		$result = $select->executeQuery();
-		$uidsLower = array_map(static fn (mixed $uidLower): string => mb_strtolower((string)$uidLower), $result->fetchFirstColumn());
-		$result->closeCursor();
-		return array_fill_keys($uidsLower, false);
-	}
-
-	/**
-	 * First identifier of the form "<uid>_<n>" that no user id uses yet, case-insensitively
-	 *
-	 * @param array<string, true> $takenIdentifiers lowercased identifiers already handed out
-	 */
-	private function getFreeIdentifier(string $uid, array &$takenIdentifiers): string {
-		$select = $this->connection->getQueryBuilder();
-		$select->select('uid')
-			->from('users')
-			->where($select->expr()->eq($select->func()->lower('uid'), $select->createParameter('candidate')))
-			->setMaxResults(1);
-
-		for ($n = 1; ; $n++) {
-			$suffix = '_' . $n;
-			$candidate = mb_substr($uid, 0, 64 - strlen($suffix)) . $suffix;
-			$candidateLower = mb_strtolower($candidate);
-			if (isset($takenIdentifiers[$candidateLower])) {
-				continue;
+		$seen = [];
+		$duplicates = [];
+		/** @var list{string|int} $row numeric user ids may come back as integers */
+		foreach ($result->iterateNumeric() as $row) {
+			$key = crc32(mb_strtolower((string)$row[0]));
+			if (isset($seen[$key])) {
+				$duplicates[$key] = false;
 			}
-			$result = $select->setParameter('candidate', $candidateLower)->executeQuery();
-			$exists = $result->fetchOne() !== false;
-			$result->closeCursor();
-			if (!$exists) {
-				$takenIdentifiers[$candidateLower] = true;
-				return $candidate;
-			}
+			$seen[$key] = true;
 		}
+		$result->closeCursor();
+		return $duplicates;
 	}
 
-	private function normalizeEmail(?string $email): ?string {
-		$email = mb_strtolower(trim((string)$email));
-		return $email === '' ? null : $email;
+	private function countUsersNotCopied(): int {
+		$select = $this->connection->getQueryBuilder();
+		$select->select($select->func()->count('u.uid'))
+			->from('users', 'u')
+			->leftJoin('u', 'user_directory', 'd', $select->expr()->eq('d.uid', 'u.uid'))
+			->where($select->expr()->isNull('d.id'));
+		$result = $select->executeQuery();
+		$notCopied = (int)$result->fetchOne();
+		$result->closeCursor();
+
+		// Rows with an empty user id are skipped on purpose; Oracle can't store them
+		$empty = $this->connection->getQueryBuilder();
+		$empty->select($empty->func()->count('uid'))
+			->from('users')
+			->where($empty->expr()->eq('uid', $empty->createNamedParameter('')));
+		$result = $empty->executeQuery();
+		$notCopied -= (int)$result->fetchOne();
+		$result->closeCursor();
+		return $notCopied;
 	}
 }
