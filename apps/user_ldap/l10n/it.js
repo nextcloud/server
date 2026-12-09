@@ -127,7 +127,6 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "Si è verificato un errore non specificato. Controlla le impostazioni e il file di log.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "Il filtro di ricerca non è valido, probabilmente a causa di problemi di sintassi come un numero dispari di parentesi aperte e chiuse. Controlla.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "Si è verificato un errore di connessione a LDAP/AD. Controlla host, porta e credenziali.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Manca il segnaposto \"%uid\". Sarà sostituito con il nome di accesso nelle interrogazioni LDAP/AD.",
     "When logging in, {instanceName} will find the user based on the following attributes:" : "Quando si effettua l'accesso, {instanceName} troverà l'utente in base ai seguenti attributi:",
     "Allows login against the LDAP/AD username, which is either 'uid' or 'sAMAccountName' and will be detected." : "Consente l'accesso con il nome utente LDAP/AD, che può essere 'uid' o 'sAMAccountName' e verrà rilevato.",
     "LDAP/AD Username:" : "Nome utente LDAP/AD:",
@@ -196,6 +195,7 @@ OC.L10N.register(
     "Mode switch" : "Cambio modalità",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Il cambio di modalità abiliterà le query LDAP automatiche. In base alla dimensione di LDAP, potrebbero richiedere del tempo. Vuoi ancora cambiare modalità?",
     "Confirm" : "Conferma",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Manca il segnaposto \"%uid\". Sarà sostituito con il nome di accesso nelle interrogazioni LDAP/AD.",
     "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Definisce il filtro da applicare quando si tenta l'accesso. `%%uid` sostituisce il nome utente nell'azione di accesso. Esempio: `uid=%%uid`",
     "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Il filtro specifica quali utenti LDAP devono avere accesso all'istanza {instanceName}."
 },

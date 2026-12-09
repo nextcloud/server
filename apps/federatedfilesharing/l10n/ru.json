@@ -20,6 +20,8 @@
     "Federated Cloud Sharing" : "Межсерверный общий доступ",
     "Sharing" : "Общий доступ",
     "Federated file sharing" : "Межсерверный общий доступ к файлам",
+    "Enables federated file sharing across compatible servers" : "Общий доступ к файлам между совместимыми серверами",
+    "Provides federated file and folder sharing across compatible servers, including remote share invitations and notifications." : "Межсерверный общий доступ к файлам и папкам: приглашения к общим ресурсам с других совместимых серверов и уведомления о них.",
     "Confirm data upload to lookup server" : "Подтвердите отправку данных на поисковый сервер",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Если включить, все свойства учётной записи с видимостью «опубликовано» (например, адрес эл. почты) будут автоматически передаваться во внешнюю систему и станут доступны в общедоступной глобальной адресной книге.",
     "Enable data upload" : "Включить отправку данных",

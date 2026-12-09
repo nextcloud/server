@@ -285,7 +285,6 @@ OC.L10N.register(
     "Enable System Address Book in DAV clients" : "Włącz systemową książkę adresową w klientach DAV",
     "DAV system address book" : "Książka adresowa systemu DAV",
     "No outstanding DAV system address book sync." : "Brak zaległej synchronizacji książki adresowej systemu DAV.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Synchronizacja książki adresowej systemu DAV nie została jeszcze uruchomiona, ponieważ Twoja instancja ma ponad 1000 użytkowników lub wystąpił błąd. Uruchom go ręcznie, wywołując \"occ dav:sync-system-addressbook\".",
     "DAV system address book size" : "Rozmiar systemowej książki adresowej DAV",
     "The system address book is disabled" : "Systemowa książka adresowa jest wyłączona",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "Systemowa książka adresowa jest włączona, ale zawiera więcej niż skonfigurowany limit %d kontaktów",
@@ -388,6 +387,7 @@ OC.L10N.register(
     "Occurring:" : "Występujący:",
     "More options at %s" : "Więcej opcji na %s",
     "Due on %s by %s" : "Na dzień %s w %s",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Synchronizacja książki adresowej systemu DAV nie została jeszcze uruchomiona, ponieważ Twoja instancja ma ponad 1000 użytkowników lub wystąpił błąd. Uruchom go ręcznie, wywołując \"occ dav:sync-system-addressbook\".",
     "Delegate:" : "Delegat:"
 },
 "nplurals=4; plural=(n==1 ? 0 : (n%10>=2 && n%10<=4) && (n%100<12 || n%100>14) ? 1 : n!=1 && (n%10>=0 && n%10<=1) || (n%10>=5 && n%10<=9) || (n%100>=12 && n%100<=14) ? 2 : 3);");

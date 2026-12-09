@@ -298,7 +298,6 @@ OC.L10N.register(
     "Enable System Address Book in DAV clients" : "Systeemadresboek inschakelen in DAV-clients",
     "DAV system address book" : "DAV-systeemadresboek",
     "No outstanding DAV system address book sync." : "Geen openstaande synchronisatie van het DAV-systeemadresboek.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "De synchronisatie van het DAV-systeemadresboek is niet uitgevoerd omdat jouw instantie meer dan 1000 gebruikers heeft of omdat een fout is opgetreden. Voer het handmatig uit door \"occ dav:sync-system-addressbook\" aan te roepen.",
     "DAV system address book size" : "Grootte van het DAV-systeemadresboek",
     "The system address book is disabled" : "Het systeemadresboek is uitgeschakeld",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "Het systeemadresboek is ingeschakeld, maar bevat meer dan de ingestelde limiet van %d contactpersonen",
@@ -401,6 +400,7 @@ OC.L10N.register(
     "Occurring:" : "Vindt plaats:",
     "More options at %s" : "Meer opties op %s",
     "Due on %s by %s" : "Uiterlijk op %s om %s",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "De synchronisatie van het DAV-systeemadresboek is niet uitgevoerd omdat jouw instantie meer dan 1000 gebruikers heeft of omdat een fout is opgetreden. Voer het handmatig uit door \"occ dav:sync-system-addressbook\" aan te roepen.",
     "Delegate:" : "Gemachtigde:"
 },
 "nplurals=2; plural=(n != 1);");

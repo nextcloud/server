@@ -50,7 +50,7 @@ OC.L10N.register(
     "Region" : "Region",
     "Storage Class" : "Speicherklasse",
     "Use HTTPS" : "HTTPS verwenden",
-    "Use Path Style (https://example.com/bucket)" : "Pfadstil verwenden (https://beispiel.de/bucket)",
+    "Use Path Style (https://example.com/bucket)" : "Pfadstil verwenden (https://example.org/bucket)",
     "Use Legacy S3 signing (v2)" : "Legacy S3-Signierung verwenden (v2)",
     "Enable multipart copy" : "Multipart-Kopieren aktivieren",
     "Enable Direct Downloads (presigned URLs)" : "Direkte Downloads aktivieren (vorab signierte URLs)",

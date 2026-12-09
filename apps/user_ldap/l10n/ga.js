@@ -130,14 +130,12 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "Tharla earráid neamhshonraithe. Seiceáil le do thoil logáil agus socruithe le do thoil.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "Tá an scagaire cuardaigh neamhbhailí, is dócha mar gheall ar cheisteanna comhréire amhail líon míchothrom na lúibíní oscailte agus dúnta. Athbhreithnigh le do thoil.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "Tharla earráid cheangail le LDAP/AD. Seiceáil an t-óstach, an port agus na dintiúir le do thoil.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Tá coinneálaí an ionaid \"%uid\" ar iarraidh. Cuirfear an t-ainm logála isteach ina áit agus LDAP/AD á cheistiú.",
     "When logging in, {instanceName} will find the user based on the following attributes:" : "Agus logáil isteach á dhéanamh, aimseoidh {instanceName} an t-úsáideoir bunaithe ar na tréithe seo a leanas:",
     "Allows login against the LDAP/AD username, which is either 'uid' or 'sAMAccountName' and will be detected." : "Ceadaíonn sé logáil isteach i gcoinne ainm úsáideora LDAP/AD, arb é 'uid' nó 'sAMAccountName' é agus a bhraitear.",
     "LDAP/AD Username:" : "Ainm Úsáideora LDAP/AD:",
     "Allows login against an email attribute. 'mail' and 'mailPrimaryAddress' allowed." : "Ceadaíonn sé logáil isteach i gcoinne tréith ríomhphoist. Ceadaítear 'mail' agus 'mailPrimaryAddress'.",
     "LDAP/AD Email Address:" : "Seoladh Ríomhphoist LDAP/AD:",
     "Other Attributes:" : "Tréithe Eile:",
-    "Defines the filter to apply, when login is attempted. `%uid` replaces the username in the login action. Example: `uid=%uid`" : "Sainmhíníonn sé an scagaire atá le cur i bhfeidhm nuair a dhéantar iarracht logáil isteach. Cuirtear `%uid` in áit an ainm úsáideora sa ghníomh logála isteach. Sampla: `uid=%uid`",
     "Attempts to receive a DN for the given login name and the current login filter" : "Iarrachtaí DN a fháil don ainm logála isteach tugtha agus don scagaire logála isteach reatha",
     "Test Login name" : "Ainm Logála Isteach Tástála",
     "Verify settings" : "Fíoraigh socruithe",
@@ -203,7 +201,9 @@ OC.L10N.register(
     "Mode switch" : "Athrú mód",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Cumasóidh sé fiosruithe uathoibríocha LDAP má aistrítear an modh. Ag brath ar do mhéid LDAP féadfaidh siad tamall a ghlacadh. An bhfuil tú fós ag iarraidh an mód a athrú?",
     "Confirm" : "Deimhnigh",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Tá coinneálaí an ionaid \"%uid\" ar iarraidh. Cuirfear an t-ainm logála isteach ina áit agus LDAP/AD á cheistiú.",
     "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Sainmhíníonn sé seo an scagaire atá le cur i bhfeidhm nuair a dhéantar iarracht logáil isteach. Cuireann `%%uid` ionad an ainm úsáideora sa ghníomh logála isteach. Sampla: `uid=%%uid`",
-    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Sonraíonn an scagaire cé na húsáideoirí LDAP a mbeidh rochtain acu ar an gcás {instanceName}."
+    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Sonraíonn an scagaire cé na húsáideoirí LDAP a mbeidh rochtain acu ar an gcás {instanceName}.",
+    "Defines the filter to apply, when login is attempted. `%uid` replaces the username in the login action. Example: `uid=%uid`" : "Sainmhíníonn sé an scagaire atá le cur i bhfeidhm nuair a dhéantar iarracht logáil isteach. Cuirtear `%uid` in áit an ainm úsáideora sa ghníomh logála isteach. Sampla: `uid=%uid`"
 },
 "nplurals=5; plural=(n==1 ? 0 : n==2 ? 1 : n<7 ? 2 : n<11 ? 3 : 4);");

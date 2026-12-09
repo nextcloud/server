@@ -7,6 +7,8 @@
     "Could not add server" : "Не удалось добавить сервер",
     "Trusted servers" : "Доверенные серверы",
     "Federation" : "Федерация",
+    "Connects trusted servers to support optional account discovery" : "Доверенные серверы и поиск учётных записей на них",
+    "Manages trusted server connections, shared-secret exchange, and account discovery for optional federation features such as external account lookup." : "Подключение к доверенным серверам, обмен с ними общим секретом и поиск учётных записей для дополнительных функций федерации, например поиска внешних учётных записей.",
     "Could not add trusted server. Please try again later." : "Не удалось добавить доверенный сервер. Попробуйте позже.",
     "Add trusted server" : "Добавить доверенный сервер",
     "Server url" : "URL сервера",

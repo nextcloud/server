@@ -104,7 +104,6 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "An unspecified error occurred. Please check log and settings.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "A connection error to LDAP/AD occurred. Please check host, port and credentials.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD.",
     "LDAP/AD Username:" : "LDAP/AD Username:",
     "LDAP/AD Email Address:" : "LDAP/AD Email Address:",
     "Other Attributes:" : "Other Attributes:",
@@ -149,6 +148,7 @@ OC.L10N.register(
     "An error occurred" : "An error occurred",
     "Mode switch" : "Mode switch",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?",
-    "Confirm" : "Confirm"
+    "Confirm" : "Confirm",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD."
 },
 "nplurals=2; plural=(n!=1);");

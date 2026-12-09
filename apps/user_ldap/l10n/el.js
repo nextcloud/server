@@ -126,7 +126,6 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "Παρουσιάστηκε ακαθόριστο λάθος. Παρακαλώ ελέγξτε το αρχείο καταγραφής και τις ρυθμίσεις.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "Το φίλτρο αναζήτησης δεν είναι έγκυρο, πιθανώς λόγω συντακτικών προβλημάτων όπως μη ταίριασμα ανοίγματος και κλεισίματος αγκυλών. Παρακαλούμε διορθώστε.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "Συνέβη σφάλμα σύνδεσης στο LDAP/AD. Παρακαλώ ελέγξτε τον εξυπηρετητή, την θύρα και τα διαπιστευτήρια.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Το σύμβολο υποκατάστασης \"%uid\" λείπει. Θα αντικατασταθεί με το όνομα login κατά την υποβολή ερωτήματος LDAP/AD.",
     "When logging in, {instanceName} will find the user based on the following attributes:" : "Κατά τη σύνδεση, το {instanceName} θα βρει το χρήστη βασιζόμενος στις ακόλουθες ιδιότητες:",
     "LDAP/AD Username:" : "LDAP/AD όνομα χρήστη:",
     "LDAP/AD Email Address:" : "LDAP/AD Διεύθυνση email:",
@@ -178,6 +177,7 @@ OC.L10N.register(
     "Mode switch" : "Αλλαγή κατάστασης",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Η αλλαγή της κατάστασης θα ενεργοποιήσει αυτόματα ερωτήματα LDAP. Ανάλογα με το μέγεθος του LDAP αυτό μπορεί να διαρκέσει αρκετά. Θέλετε ακόμη να αλλάξετε κατάσταση λειτουργίας;",
     "Confirm" : "Επιβεβαίωση",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Το σύμβολο υποκατάστασης \"%uid\" λείπει. Θα αντικατασταθεί με το όνομα login κατά την υποβολή ερωτήματος LDAP/AD.",
     "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Ορίζει το φίλτρο που θα εφαρμοστεί, όταν επιχειρηθεί σύνδεση. Το \"%%uid\" αντικαθιστά το όνομα χρήστη κατά τη σύνδεση. Παράδειγμα: \"uid=%%uid\""
 },
 "nplurals=2; plural=(n != 1);");

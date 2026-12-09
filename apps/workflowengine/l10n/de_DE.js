@@ -93,7 +93,7 @@ OC.L10N.register(
     "Cancel" : "Abbrechen",
     "Delete" : "Löschen",
     "Available flows" : "Verfügbare Abläufe",
-    "For details on how to write your own flow, check out the development documentation." : "Informationen, wie eigene Abläufe erstellt werden, finden Sie in der Entwickler-Dokumentation.",
+    "For details on how to write your own flow, check out the development documentation." : "Informationen zur Erstellung eigener Abläufe finden sich in der Entwickler-Dokumentation.",
     "Ask your administrator to install new flows." : "Bitten Sie Ihre Administration, neue Abläufe zu installieren.",
     "No flows installed" : "Keine Abläufe installiert",
     "More flows" : "Weitere Abläufe",
