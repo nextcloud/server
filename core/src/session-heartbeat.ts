@@ -131,7 +131,7 @@ function registerAutoLogout() {
 	const markActive = () => {
 		// A suspended or throttled tab did not check while it was asleep:
 		// the first activity after it must not cancel an overdue logout
-		if (logoutCheck()) {
+		if (!loggingOut && logoutCheck()) {
 			return
 		}
 		lastActive = Date.now()

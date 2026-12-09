@@ -330,6 +330,46 @@ describe('Session heartbeat', () => {
 				expect(window.location.href).toBe(logoutUrl)
 			})
 
+			it('starts the logout only once', async () => {
+				let assignments = 0
+				Object.defineProperty(window, 'location', {
+					configurable: true,
+					value: {
+						get href() {
+							return pageUrl
+						},
+						set href(_url: string) {
+							assignments++
+						},
+					},
+				})
+				const { initSessionHeartBeat } = await import('../../session-heartbeat.ts')
+				initSessionHeartBeat()
+
+				suspend(200)
+				window.dispatchEvent(new FocusEvent('focus'))
+				window.dispatchEvent(new FocusEvent('focus'))
+				await vi.advanceTimersByTimeAsync(1000)
+
+				expect(assignments).toBe(1)
+			})
+
+			it('keeps sharing the activity once a page prompt cancelled the logout', async () => {
+				const { initSessionHeartBeat } = await import('../../session-heartbeat.ts')
+				initSessionHeartBeat()
+
+				suspend(200)
+				document.body.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
+				expect(window.location.href).toBe(logoutUrl)
+
+				// The user chose to stay on the page, e.g. for unsaved changes
+				window.location.href = pageUrl
+				await vi.advanceTimersByTimeAsync(1000)
+				document.body.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
+
+				expect(localStorage.getItem('lastActive')).toBe(JSON.stringify(Date.now()))
+			})
+
 			it('does not log out when another tab was active within the session lifetime', async () => {
 				const { initSessionHeartBeat } = await import('../../session-heartbeat.ts')
 				initSessionHeartBeat()
