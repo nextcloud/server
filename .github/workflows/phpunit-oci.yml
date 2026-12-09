@@ -25,6 +25,8 @@ jobs:
         # regular: as on master, slim: without Oracle Text, Spatial and the other non-relational parts,
         # slim-faststart: slim with the database already unpacked in the image
         flavor: ['regular', 'slim', 'slim-faststart']
+        # today: as on master, fast: Docker checks every 2 s while Oracle starts
+        health: ['today', 'fast']
         # Each variant runs 3 times, so that the differences between runners even out
         rep: [1, 2, 3]
         include:
@@ -33,7 +35,7 @@ jobs:
           - oracle-versions: '23'
             php-versions: '8.6'
 
-    name: Oracle ${{ matrix.oracle-versions }} (PHP ${{ matrix.php-versions }}) - database tests (${{ matrix.flavor }} ${{ matrix.rep }})
+    name: Oracle ${{ matrix.oracle-versions }} (PHP ${{ matrix.php-versions }}) - database tests (${{ matrix.flavor }} ${{ matrix.health }} ${{ matrix.rep }})
 
     services:
       cache:
@@ -59,6 +61,7 @@ jobs:
           --health-interval 20s
           --health-timeout 10s
           --health-retries 10
+          ${{ matrix.health == 'fast' && '--health-start-period 300s --health-start-interval 2s' || '' }}
 
     steps:
       - name: Checkout server
