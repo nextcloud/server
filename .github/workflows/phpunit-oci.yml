@@ -22,8 +22,9 @@ jobs:
       fail-fast: false
       matrix:
         oracle-versions: ['18', '23']
-        # today: as on master, nowait: commits don't wait for the redo log to reach the disk
-        variant: ['today', 'nowait']
+        # regular: as on master, slim: without Oracle Text, Spatial and the other non-relational parts,
+        # slim-faststart: slim with the database already unpacked in the image
+        flavor: ['regular', 'slim', 'slim-faststart']
         # Each variant runs 3 times, so that the differences between runners even out
         rep: [1, 2, 3]
         include:
@@ -32,7 +33,7 @@ jobs:
           - oracle-versions: '23'
             php-versions: '8.6'
 
-    name: Oracle ${{ matrix.oracle-versions }} (PHP ${{ matrix.php-versions }}) - database tests (${{ matrix.variant }} ${{ matrix.rep }})
+    name: Oracle ${{ matrix.oracle-versions }} (PHP ${{ matrix.php-versions }}) - database tests (${{ matrix.flavor }} ${{ matrix.rep }})
 
     services:
       cache:
@@ -42,7 +43,7 @@ jobs:
         options: --health-cmd="redis-cli ping" --health-interval=10s --health-timeout=5s --health-retries=3
 
       oracle:
-        image: ghcr.io/gvenzl/oracle-${{ matrix.oracle-versions < 23 && 'xe' || 'free'  }}:${{ matrix.oracle-versions }}
+        image: ghcr.io/gvenzl/oracle-${{ matrix.oracle-versions < 23 && 'xe' || 'free'  }}:${{ matrix.oracle-versions }}${{ matrix.flavor != 'regular' && format('-{0}', matrix.flavor) || '' }}
 
         # Provide passwords and other environment variables to container
         env:
@@ -88,16 +89,6 @@ jobs:
 
       - name: Measure how long a write to the data directory waits for the disk
         run: docker exec ${{ job.services.oracle.id }} sh -c 'dd if=/dev/zero of=/opt/oracle/oradata/disk-wait-probe bs=8k count=200 oflag=dsync && rm /opt/oracle/oradata/disk-wait-probe'
-
-      - name: Commit without waiting for the disk
-        if: ${{ matrix.variant == 'nowait' }}
-        run: |
-          printf '%s\n' \
-            'WHENEVER SQLERROR EXIT FAILURE' \
-            'ALTER SYSTEM SET commit_logging = BATCH SCOPE = BOTH;' \
-            'ALTER SYSTEM SET commit_wait = NOWAIT SCOPE = BOTH;' \
-            'SHOW PARAMETER commit_' \
-            | docker exec -i ${{ job.services.oracle.id }} sqlplus -s / as sysdba
 
       - name: Set up Nextcloud
         run: |
