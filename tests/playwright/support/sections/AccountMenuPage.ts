@@ -38,6 +38,10 @@ export class AccountMenuPage {
 			.and(this.page.getByRole('listitem'))
 	}
 
+	qrCodeButton(): Locator {
+		return this.panel().getByRole('button', { name: 'Show QR code for mobile app login' })
+	}
+
 	/**
 	 * A single entry matched by visible text.
 	 */
