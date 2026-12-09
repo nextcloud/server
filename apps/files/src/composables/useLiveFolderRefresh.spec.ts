@@ -14,8 +14,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { getChildrenEtags } from '../services/Files.ts'
+import { getNodesById } from '../services/NodesApi.ts'
 import { fetchNode } from '../services/WebdavClient.ts'
-import { getNodesById } from '../services/WebDavSearch.ts'
 import { useActiveStore } from '../store/active.ts'
 import { useFilesStore } from '../store/files.ts'
 import { usePathsStore } from '../store/paths.ts'
@@ -39,7 +39,7 @@ vi.mock('@nextcloud/event-bus', async (importOriginal) => ({
 	...await importOriginal(),
 	emit: vi.fn(),
 }))
-vi.mock('../services/WebDavSearch.ts', () => ({ getNodesById: vi.fn() }))
+vi.mock('../services/NodesApi.ts', () => ({ getNodesById: vi.fn() }))
 vi.mock('../services/WebdavClient.ts', () => ({ fetchNode: vi.fn() }))
 vi.mock('../services/Files.ts', () => ({ getChildrenEtags: vi.fn() }))
 
@@ -70,20 +70,14 @@ const report = file(11, '/folder/report.md')
 const notes = file(12, '/folder/notes.md')
 
 /**
- * Serve these nodes from SEARCH and PROPFIND, filtered like the server does:
- * a SEARCH only returns the nodes below its scope, never the scope itself,
- * and fails when the scope does not exist
+ * Serve these nodes from the nodes API and PROPFIND, filtered like the server does:
+ * the nodes API returns the folder of the scope with the nodes below it
  *
  * @param nodes - The nodes that exist
  */
 function serve(nodes: INode[]) {
-	vi.mocked(getNodesById).mockImplementation(async (fileIds, options = {}) => {
-		const scope = !options.dir || options.dir === '/' ? '' : options.dir
-		if (scope && !nodes.some((node) => node.path === scope)) {
-			throw Object.assign(new Error('Not found'), { status: 404 })
-		}
-		return nodes.filter((node) => fileIds.includes(node.fileid!) && node.path.startsWith(`${scope}/`) && node.path !== '/')
-	})
+	vi.mocked(getNodesById).mockImplementation(async (fileIds, options = {}) => nodes.filter((node) => fileIds.includes(node.fileid!)
+		&& (!options.dir || node.path === options.dir || node.path.startsWith(`${options.dir}/`))))
 	vi.mocked(fetchNode).mockImplementation(async (path) => {
 		const node = nodes.find((node) => node.path === path)
 		if (!node) {
@@ -176,8 +170,7 @@ describe('composable: useLiveFolderRefresh', () => {
 		await settle()
 
 		expect(getNodesById).toHaveBeenCalledOnce()
-		expect(getNodesById).toHaveBeenCalledWith([11, 20], { dir: '/folder' })
-		expect(fetchNode).toHaveBeenCalledWith('/folder')
+		expect(getNodesById).toHaveBeenCalledWith([10, 11, 20], { dir: '/folder' })
 		expect(emit).toHaveBeenCalledWith('files:node:updated', updated)
 		expect(emit).toHaveBeenCalledWith('files:node:created', created)
 		expect(emit).toHaveBeenCalledTimes(2)
@@ -204,6 +197,19 @@ describe('composable: useLiveFolderRefresh', () => {
 		await settle()
 
 		expect(getNodesById).not.toHaveBeenCalled()
+	})
+
+	it('keeps the attributes the nodes API does not provide yet', async () => {
+		const known = file(11, '/folder/report.md', { 'comments-unread': 2 })
+		mountList(folder, [known])
+		const updated = file(11, '/folder/report.md', { etag: 'new-etag' })
+		serve([root, folder, updated])
+
+		push([11, 10])
+		await settle()
+
+		expect(emit).toHaveBeenCalledWith('files:node:updated', updated)
+		expect(updated.attributes).toMatchObject({ etag: 'new-etag', 'comments-unread': 2 })
 	})
 
 	it('matches a file listed twice by path', async () => {
@@ -264,7 +270,7 @@ describe('composable: useLiveFolderRefresh', () => {
 
 		expect(getChildrenEtags).toHaveBeenCalledWith('/folder')
 		expect(emit).toHaveBeenCalledWith('files:node:deleted', notes)
-		expect(getNodesById).toHaveBeenCalledWith([], { dir: '/folder' })
+		expect(getNodesById).toHaveBeenCalledWith([10], { dir: '/folder' })
 	})
 
 	it('reconciles the folder when too many children changed', async () => {
@@ -276,7 +282,7 @@ describe('composable: useLiveFolderRefresh', () => {
 		await settle()
 
 		expect(getChildrenEtags).toHaveBeenCalledWith('/folder')
-		expect(getNodesById).toHaveBeenCalledWith([], { dir: '/folder' })
+		expect(getNodesById).toHaveBeenCalledWith([10], { dir: '/folder' })
 	})
 
 	it('follows the current folder when it was moved', async () => {
@@ -357,7 +363,7 @@ describe('composable: useLiveFolderRefresh', () => {
 		visibility.mockReturnValue('visible')
 		document.dispatchEvent(new Event('visibilitychange'))
 		await settle()
-		expect(getNodesById).toHaveBeenCalledWith([11], { dir: '/folder' })
+		expect(getNodesById).toHaveBeenCalledWith([10, 11], { dir: '/folder' })
 		visibility.mockRestore()
 	})
 

@@ -14,8 +14,8 @@ import { dirname } from '@nextcloud/paths'
 import { isPublicShare } from '@nextcloud/sharing/public'
 import { onMounted, onUnmounted } from 'vue'
 import { getChildrenEtags } from '../services/Files.ts'
+import { getNodesById } from '../services/NodesApi.ts'
 import { fetchNode } from '../services/WebdavClient.ts'
-import { getNodesById } from '../services/WebDavSearch.ts'
 import { useActiveStore } from '../store/active.ts'
 import { useFilesStore } from '../store/files.ts'
 import { logger } from '../utils/logger.ts'
@@ -155,41 +155,31 @@ async function flush() {
  * @param fileIds - The ids of the changed nodes
  */
 async function refreshNodes(folder: IFolder & { _children?: string[] }, children: INode[], fileIds: number[]) {
-	// SEARCH only returns the nodes below its scope, the folder itself comes from a PROPFIND
-	const [folderNode, nodes] = await Promise.all([
-		fetchNode(folder.path).catch((error) => {
-			// Gone from its path, checked below
-			if (isNotFound(error)) {
-				return undefined
-			}
-			throw error
-		}),
-		getNodesById(fileIds, { dir: folder.path }).catch((error) => {
-			if (isNotFound(error)) {
-				return []
-			}
-			throw error
-		}),
-	])
-	if (!folderNode || folderNode.source !== folder.source) {
+	const nodes = await getNodesById([folder.fileid!, ...fileIds], { dir: folder.path })
+	const folderNode = nodes.find((node) => node.source === folder.source)
+	if (!folderNode) {
 		await checkFolderStillExists(folder)
 		return
 	}
 
 	logger.debug('Refreshing changed nodes in the current folder', { folder, fileIds, nodes })
-	replaceCurrentFolder(folderNode as IFolder, folder._children ?? [])
+	replaceCurrentFolder(withKnownAttributes(folderNode, folder) as IFolder, folder._children ?? [])
 
 	const found = new Set<string>()
 	for (const node of nodes) {
+		if (node === folderNode) {
+			continue
+		}
+
 		found.add(node.source)
 		const known = children.find((child) => child.source === node.source)
 		const moved = children.find((child) => child.fileid === node.fileid && !nodes.some((other) => other.source === child.source))
 		if (known) {
-			emit('files:node:updated', node)
+			emit('files:node:updated', withKnownAttributes(node, known))
 		} else if (moved) {
 			// Renamed, or moved into a subfolder
 			found.add(moved.source)
-			emit('files:node:moved', { node, oldSource: moved.source })
+			emit('files:node:moved', { node: withKnownAttributes(node, moved), oldSource: moved.source })
 		} else if (dirname(node.source) === folder.source) {
 			emit('files:node:created', node)
 		}
@@ -199,6 +189,22 @@ async function refreshNodes(folder: IFolder & { _children?: string[] }, children
 	children
 		.filter((child) => fileIds.includes(child.fileid!) && !found.has(child.source))
 		.forEach((child) => emit('files:node:deleted', child))
+}
+
+/**
+ * The nodes API does not provide every attribute of a listing yet,
+ * keep the ones it does not provide from the node we already have
+ *
+ * @param node - The fetched node
+ * @param known - The node we already have
+ */
+function withKnownAttributes(node: INode, known: INode): INode {
+	for (const [key, value] of Object.entries(known.attributes)) {
+		if (!(key in node.attributes)) {
+			node.attributes[key] = value
+		}
+	}
+	return node
 }
 
 /**
