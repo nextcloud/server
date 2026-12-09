@@ -23,6 +23,7 @@ use NCU\Sharing\ShareUserStatus;
 use NCU\Sharing\Source\ShareSource;
 use OC\Core\Sharing\Permission\ReshareSharePermissionType;
 use OC\Sharing\SharingManager;
+use OCP\Config\IUserConfig;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\HintException;
 use OCP\IDBConnection;
@@ -36,6 +37,7 @@ use OCP\Server;
 use OCP\Snowflake\ISnowflakeGenerator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Test\TestCase;
+use Test\Traits\UserTrait;
 
 /**
  * @psalm-import-type SharingShare from Share
@@ -45,6 +47,8 @@ use Test\TestCase;
  * @psalm-suppress PossiblyUndefinedArrayOffset
  */
 abstract class AbstractSharingManagerTests extends TestCase {
+	use UserTrait;
+
 	/**
 	 * @return SharingRecipient[]
 	 */
@@ -177,22 +181,9 @@ abstract class AbstractSharingManagerTests extends TestCase {
 
 		$this->l10nFactory = Server::get(IFactory::class);
 
-		$userManager = Server::get(IUserManager::class);
-
-		$owner = $userManager->createUser('owner', 'password');
-		$this->assertNotFalse($owner);
-		$this->owner = $owner;
-		$this->owner->setDisplayName('Owner');
-
-		$user1 = $userManager->createUser('user1', 'password');
-		$this->assertNotFalse($user1);
-		$this->user1 = $user1;
-		$this->user1->setDisplayName('User 1');
-
-		$user2 = $userManager->createUser('user2', 'password');
-		$this->assertNotFalse($user2);
-		$this->user2 = $user2;
-		$this->user2->setDisplayName('User 2');
+		$this->owner = $this->createUserWithDisplayName('owner', 'Owner');
+		$this->user1 = $this->createUserWithDisplayName('user1', 'User 1');
+		$this->user2 = $this->createUserWithDisplayName('user2', 'User 2');
 
 		$this->registry = Server::get(ISharingRegistry::class);
 		$this->registry->clear();
@@ -247,48 +238,67 @@ abstract class AbstractSharingManagerTests extends TestCase {
 	#[\Override]
 	protected function tearDown(): void {
 		$openTransaction = false;
-		if ($this->dbConnection->inTransaction()) {
-			$this->dbConnection->rollBack();
-			$openTransaction = true;
+		try {
+			if ($this->dbConnection->inTransaction()) {
+				$this->dbConnection->rollBack();
+				$openTransaction = true;
+			}
+
+			$accessContext = new ShareAccessContext(overrideChecks: true);
+
+			$this->dbConnection->beginTransaction();
+
+			foreach ($this->manager->getShares($accessContext, null, null, null, null, null, null) as $share) {
+				$this->manager->deleteShare($accessContext, $share);
+			}
+
+			$this->dbConnection->commit();
+
+			$this->registry->clear();
+
+			foreach ([
+				'sharing_share',
+				'sharing_share_permissions',
+				'sharing_share_properties',
+				'sharing_share_recipients',
+				'sharing_share_recipient_permissions',
+				'sharing_share_sources',
+				'sharing_share_user_status',
+			] as $table) {
+				$qb = $this->dbConnection->getQueryBuilder();
+				$qb
+					->select($qb->func()->count('*'))
+					->from($table);
+				$this->assertEquals(0, $qb->executeQuery()->fetchOne(), $table);
+			}
+		} finally {
+			if ($this->dbConnection->inTransaction()) {
+				$this->dbConnection->rollBack();
+			}
+
+			// The users go with the backend, only what tests stored for them (e.g. disabled) is left
+			$userConfig = Server::get(IUserConfig::class);
+			foreach ($this->userBackend->getUsers() as $uid) {
+				$userConfig->deleteAllUserConfig($uid);
+			}
+			parent::tearDown();
 		}
-
-		$accessContext = new ShareAccessContext(overrideChecks: true);
-
-		$this->dbConnection->beginTransaction();
-
-		foreach ($this->manager->getShares($accessContext, null, null, null, null, null, null) as $share) {
-			$this->manager->deleteShare($accessContext, $share);
-		}
-
-		$this->dbConnection->commit();
-
-		$this->owner->delete();
-		$this->user1->delete();
-		$this->user2->delete();
-
-		$this->registry->clear();
-
-		foreach ([
-			'sharing_share',
-			'sharing_share_permissions',
-			'sharing_share_properties',
-			'sharing_share_recipients',
-			'sharing_share_recipient_permissions',
-			'sharing_share_sources',
-			'sharing_share_user_status',
-		] as $table) {
-			$qb = $this->dbConnection->getQueryBuilder();
-			$qb
-				->select($qb->func()->count('*'))
-				->from($table);
-			$this->assertEquals(0, $qb->executeQuery()->fetchOne(), $table);
-		}
-
-		parent::tearDown();
 
 		if ($openTransaction) {
 			$this->fail('Open transaction was not committed.');
 		}
+	}
+
+	private function createUserWithDisplayName(string $uid, string $displayName): IUser {
+		$userManager = Server::get(IUserManager::class);
+		// A user of the same name in another backend would be disabled and deleted by the tests
+		$this->assertFalse($userManager->userExists($uid), $uid);
+		$this->createUser($uid, 'password');
+		$this->userBackend->setDisplayName($uid, $displayName);
+		$user = $userManager->get($uid);
+		$this->assertNotNull($user);
+
+		return $user;
 	}
 
 	private function reloadShare(ShareAccessContext $accessContext, Share $share): Share {
