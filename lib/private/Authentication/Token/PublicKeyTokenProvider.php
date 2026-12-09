@@ -204,12 +204,12 @@ class PublicKeyTokenProvider implements IProvider {
 	}
 
 	private function checkToken($token): void {
-		if ((int)$token->getExpires() !== 0 && $token->getExpires() < $this->time->getTime()) {
-			throw new ExpiredTokenException($token);
-		}
-
 		if ($token->getType() === OCPIToken::WIPE_TOKEN) {
 			throw new WipeTokenException($token);
+		}
+
+		if ((int)$token->getExpires() !== 0 && $token->getExpires() < $this->time->getTime()) {
+			throw new ExpiredTokenException($token);
 		}
 
 		if ($token->getPasswordInvalid() === true) {

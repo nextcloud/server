@@ -734,6 +734,7 @@ class PublicKeyTokenProviderTest extends TestCase {
 	public function testGetExpiredTokenById(): void {
 		$token = new PublicKeyToken();
 		$token->setExpires(42);
+		$token->setType(IToken::PERMANENT_TOKEN);
 
 		$this->mapper->expects($this->once())
 			->method('getTokenById')
@@ -744,6 +745,24 @@ class PublicKeyTokenProviderTest extends TestCase {
 			$this->tokenProvider->getTokenById(42);
 			$this->fail();
 		} catch (ExpiredTokenException $e) {
+			$this->assertSame($token, $e->getToken());
+		}
+	}
+
+	public function testGetExpiredWipeTokenById(): void {
+		$token = new PublicKeyToken();
+		$token->setExpires(42);
+		$token->setType(IToken::WIPE_TOKEN);
+
+		$this->mapper->expects($this->once())
+			->method('getTokenById')
+			->with($this->equalTo(42))
+			->willReturn($token);
+
+		try {
+			$this->tokenProvider->getTokenById(42);
+			$this->fail();
+		} catch (WipeTokenException $e) {
 			$this->assertSame($token, $e->getToken());
 		}
 	}
