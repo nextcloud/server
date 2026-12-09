@@ -141,6 +141,18 @@ class CalendarFederationProvider implements ICloudFederationProvider {
 			$calendar->setState(FederatedCalendarEntity::STATE_PENDING);
 			$calendar = $this->federatedCalendarMapper->insert($calendar);
 		} else {
+			if (!$this->isPartyToCalendar($share, $calendar)) {
+				$this->logger->warning('Received a federated calendar share for an existing calendar from an unrelated sender', [
+					'calendar' => $calendar->getRemoteUrl(),
+					'owner' => $share->getOwner(),
+				]);
+				throw new ProviderCouldNotAddShareException(
+					'Calendar is already shared with the sharee',
+					'',
+					Http::STATUS_FORBIDDEN,
+				);
+			}
+
 			$calendar->setToken($share->getShareSecret());
 			$calendar->setPermissions($permissions);
 			$calendar->setComponents($components);
@@ -234,5 +246,13 @@ class CalendarFederationProvider implements ICloudFederationProvider {
 		}
 
 		return [];
+	}
+
+	/**
+	 * Owner and sharer of an incoming share are claims of the sender. Only accept changes to an
+	 * existing calendar if the share carries its current token.
+	 */
+	private function isPartyToCalendar(ICloudFederationShare $share, FederatedCalendarEntity $calendar): bool {
+		return hash_equals($calendar->getToken(), $share->getShareSecret());
 	}
 }
