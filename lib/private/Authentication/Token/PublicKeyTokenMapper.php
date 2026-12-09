@@ -60,20 +60,35 @@ class PublicKeyTokenMapper extends QBMapper {
 	 * @return int number of deleted tokens
 	 */
 	public function invalidateExpired(int $expiredBefore): int {
-		// OAuth tokens stay expired between refreshes, and the refresh still needs them
-		$oauthTokens = $this->db->getQueryBuilder();
-		$oauthTokens->select('token_id')
-			->from('oauth2_access_tokens');
-
 		$qb = $this->db->getQueryBuilder();
-		return $qb->delete($this->tableName)
+		$expired = $qb->select('id')
+			->from($this->tableName)
 			->where($qb->expr()->isNotNull('expires'))
 			->andWhere($qb->expr()->gt('expires', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->lt('expires', $qb->createNamedParameter($expiredBefore, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->neq('type', $qb->createNamedParameter(IToken::WIPE_TOKEN, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->eq('version', $qb->createNamedParameter(PublicKeyToken::VERSION, IQueryBuilder::PARAM_INT)))
-			->andWhere($qb->expr()->notIn('id', $qb->createFunction($oauthTokens->getSQL())))
-			->executeStatement();
+			->executeQuery()
+			->fetchFirstColumn();
+
+		// OAuth tokens stay expired between refreshes, and the refresh still needs them.
+		// Compared here because oauth2_access_tokens.token_id has no index for a subquery.
+		$qb = $this->db->getQueryBuilder();
+		$oauthTokens = $qb->select('token_id')
+			->from('oauth2_access_tokens')
+			->executeQuery()
+			->fetchFirstColumn();
+
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete($this->tableName)
+			->where($qb->expr()->in('id', $qb->createParameter('ids')));
+
+		$deleted = 0;
+		foreach (array_chunk(array_diff($expired, $oauthTokens), IQueryBuilder::MAX_IN_PARAMETERS) as $ids) {
+			$qb->setParameter('ids', $ids, IQueryBuilder::PARAM_INT_ARRAY);
+			$deleted += $qb->executeStatement();
+		}
+		return $deleted;
 	}
 
 	public function invalidateLastUsedBefore(string $uid, int $before): int {
