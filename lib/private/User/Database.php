@@ -13,10 +13,8 @@ use InvalidArgumentException;
 use NCU\User\Directory\AlreadyAssignedException;
 use NCU\User\Directory\IDirectoryEntry;
 use NCU\User\Directory\IUserDirectory;
-use OCP\AppFramework\Db\TTransactional;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IConfig;
-use OCP\IDBConnection;
 use OCP\Security\Events\ValidatePasswordPolicyEvent;
 use OCP\Security\IHasher;
 use OCP\Server;
@@ -57,8 +55,6 @@ class Database extends ABackend implements
 	private IConfig $config;
 	private IEventDispatcher $eventDispatcher;
 
-	use TTransactional;
-
 	public function __construct(
 		?IEventDispatcher $eventDispatcher = null,
 		private ?IUserDirectory $directory = null,
@@ -94,9 +90,7 @@ class Database extends ABackend implements
 		$hash = Server::get(IHasher::class)->hash($password);
 
 		try {
-			$this->atomic(function () use ($uid, $hash): void {
-				$this->getDirectory()->setPasswordHash(self::BACKEND_ID, $this->getDirectory()->assign(self::BACKEND_ID, $uid, $uid), $hash);
-			}, Server::get(IDBConnection::class));
+			$this->getDirectory()->assign(self::BACKEND_ID, $uid, $uid, passwordHash: $hash);
 		} catch (AlreadyAssignedException) {
 			return false;
 		}
