@@ -65,6 +65,12 @@ return (require __DIR__ . '/rector-shared.php')
 		$nextcloudDir . '/apps/dav/lib/Connector/Sabre/QuotaPlugin.php',
 		$nextcloudDir . '/lib/public/Share/Events/ShareUpdatedEvent.php',
 		$nextcloudDir . '/lib/public/Share/Events/ShareRestoredEvent.php',
+		$nextcloudDir . '/lib/unstable/User/Directory',
+		$nextcloudDir . '/lib/private/User/Directory',
+		$nextcloudDir . '/tests/lib/User/Directory',
+		$nextcloudDir . '/core/Migrations/Version36000Date20261208120000.php',
+		$nextcloudDir . '/core/Migrations/Version36000Date20261208120001.php',
+		$nextcloudDir . '/tests/Core/Migrations/Version36000Date20261208120000Test.php',
 	])
 	->withAutoloadPaths([
 		// ensure rector properly autoload the public interfaces

@@ -58,7 +58,7 @@ class ExpressionBuilderDBTest extends TestCase {
 		$query = $this->connection->getQueryBuilder();
 
 		$query->select(new Literal('1'))
-			->from('users')
+			->from('appconfig')
 			->where($query->expr()->like($query->createNamedParameter($param1), $query->createNamedParameter($param2)));
 
 		$result = $query->executeQuery();
@@ -95,7 +95,7 @@ class ExpressionBuilderDBTest extends TestCase {
 		$query = $this->connection->getQueryBuilder();
 
 		$query->select(new Literal('1'))
-			->from('users')
+			->from('appconfig')
 			->where($query->expr()->iLike($query->createNamedParameter($param1), $query->createNamedParameter($param2)));
 
 		$result = $query->executeQuery();
@@ -132,7 +132,7 @@ class ExpressionBuilderDBTest extends TestCase {
 		$query = $this->connection->getQueryBuilder();
 
 		$query->select(new Literal('1'))
-			->from('users')
+			->from('appconfig')
 			->where($query->expr()->notILike($query->createNamedParameter($param1), $query->createNamedParameter($param2)));
 
 		$result = $query->executeQuery();
@@ -277,11 +277,11 @@ class ExpressionBuilderDBTest extends TestCase {
 
 		$query1 = $connection->getQueryBuilder()
 			->select(new Literal('1'))
-			->from('users');
+			->from('appconfig');
 
 		$query2 = $connection->getQueryBuilder();
 		$query2->select(new Literal('1'))
-			->from('users')
+			->from('appconfig')
 			->where($query2->expr()->eq($query2->createNamedParameter('a'), $query2->createNamedParameter('b')));
 		return [
 			[$query1, true],
@@ -298,7 +298,7 @@ class ExpressionBuilderDBTest extends TestCase {
 		}
 
 		$query->select(new Literal('1'))
-			->from('users')
+			->from('appconfig')
 			->where($query->expr()->exists($subquery));
 
 		$result = $query->executeQuery();
@@ -320,7 +320,7 @@ class ExpressionBuilderDBTest extends TestCase {
 		}
 
 		$query->select(new Literal('1'))
-			->from('users')
+			->from('appconfig')
 			->where($query->expr()->notExists($subquery));
 
 		$result = $query->executeQuery();
