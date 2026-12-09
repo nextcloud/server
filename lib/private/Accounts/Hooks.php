@@ -45,7 +45,9 @@ class Hooks implements IEventListener {
 			return;
 		}
 
-		if (isset($property) && $property->getValue() !== (string)$newValue) {
+		// The account may already carry the new display name of the user backend,
+		// updateAccount() compares against the stored data and only writes on changes.
+		if (isset($property)) {
 			$property->setValue($newValue);
 			$this->accountManager->updateAccount($account);
 		}
