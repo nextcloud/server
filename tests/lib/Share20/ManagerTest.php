@@ -876,6 +876,7 @@ class ManagerTest extends \Test\TestCase {
 
 		$date = new \DateTime();
 		$date->setTime(0, 0, 0);
+		$date->sub(new \DateInterval('P1D'));
 
 		$share = $this->manager->newShare();
 		$share->setExpirationDate($date)
@@ -3985,16 +3986,17 @@ class ManagerTest extends \Test\TestCase {
 			$shares[] = $share;
 		}
 
-		$today = new \DateTime();
-		$today->setTime(0, 0, 0);
+		$yesterday = new \DateTime();
+		$yesterday->setTime(0, 0, 0);
+		$yesterday->sub(new \DateInterval('P1D'));
 
 		/*
 		 * Set the expiration date to today for some shares
 		 */
-		$shares[2]->setExpirationDate($today);
-		$shares[3]->setExpirationDate($today);
-		$shares[4]->setExpirationDate($today);
-		$shares[5]->setExpirationDate($today);
+		$shares[2]->setExpirationDate($yesterday);
+		$shares[3]->setExpirationDate($yesterday);
+		$shares[4]->setExpirationDate($yesterday);
+		$shares[5]->setExpirationDate($yesterday);
 
 		/** @var IShare[] $i */
 		$shares2 = [];
@@ -4038,7 +4040,7 @@ class ManagerTest extends \Test\TestCase {
 		$this->assertEquals(1, $shares2[1]->getId());
 		$this->assertEquals(6, $shares2[2]->getId());
 		$this->assertEquals(7, $shares2[3]->getId());
-		$this->assertSame($today, $shares[3]->getExpirationDate());
+		$this->assertSame($yesterday, $shares[3]->getExpirationDate());
 	}
 
 	public function testGetShareByToken(): void {
@@ -4219,6 +4221,7 @@ class ManagerTest extends \Test\TestCase {
 
 		$date = new \DateTime();
 		$date->setTime(0, 0, 0);
+		$date->sub(new \DateInterval('P1D'));
 		$share = $this->manager->newShare();
 		$share->setExpirationDate($date);
 
