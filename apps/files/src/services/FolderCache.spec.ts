@@ -106,6 +106,43 @@ describe('Folder cache', () => {
 		expect(await cache.getCachedListing('files', '/folder')).toBeUndefined()
 	})
 
+	test('keeps the listings of subfolders when a folder grows above the size limit', async () => {
+		const cache = await loadCache()
+		const contents = Array.from({ length: cache.MAX_CACHED_NODES + 1 }, (_, i) => new File({
+			owner: 'test',
+			source: `${source}/folder/${i}.txt`,
+			id: 10 + i,
+			mime: 'text/plain',
+			root: '/files/test',
+		}))
+		await cache.setCachedListing('files', '/folder/sub', subfolder, [])
+		await cache.setCachedListing('files', '/folder', folder, contents)
+
+		expect(await cache.getCachedListing('files', '/folder/sub')).toBeDefined()
+	})
+
+	test('evicts the oldest listings above the total number of nodes', async () => {
+		const cache = await loadCache()
+		let now = 0
+		vi.spyOn(Date, 'now').mockImplementation(() => ++now)
+
+		const contents = Array.from({ length: cache.MAX_CACHED_NODES }, (_, i) => new File({
+			owner: 'test',
+			source: `${source}/folder/${i}.txt`,
+			id: 10 + i,
+			mime: 'text/plain',
+			root: '/files/test',
+		}))
+		const fitting = cache.MAX_TOTAL_CACHED_NODES / cache.MAX_CACHED_NODES
+		for (let i = 0; i <= fitting; i++) {
+			await cache.setCachedListing('files', `/folder-${i}`, folder, contents)
+		}
+
+		expect(await cache.getCachedListing('files', '/folder-0')).toBeUndefined()
+		expect(await cache.getCachedListing('files', '/folder-1')).toBeDefined()
+		expect(await cache.getCachedListing('files', `/folder-${fitting}`)).toBeDefined()
+	})
+
 	test('forgets a deleted listing', async () => {
 		const cache = await loadCache()
 		await cache.setCachedListing('files', '/folder', folder, [file])

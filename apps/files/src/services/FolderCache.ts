@@ -19,6 +19,8 @@ const INDEX_CACHED_AT = 'cachedAt'
 
 export const MAX_CACHED_LISTINGS = 200
 export const MAX_CACHED_NODES = 2000
+// Nodes kept across all listings, the oldest listings go first above it
+export const MAX_TOTAL_CACHED_NODES = 20000
 
 // Views that list the contents of a folder. Recent, favorites and the
 // sharing views list nodes another way.
@@ -144,7 +146,7 @@ export async function setCachedListing(service: string, path: string, folder: IF
 		return
 	}
 	if (contents.length > MAX_CACHED_NODES) {
-		return deleteCachedListing(service, path)
+		return deleteListing(service, path)
 	}
 
 	try {
@@ -158,20 +160,21 @@ export async function setCachedListing(service: string, path: string, folder: IF
 		}
 		store.put(listing, listingKey(service, path))
 
-		const count = store.count()
-		count.onsuccess = () => {
-			let excess = count.result - MAX_CACHED_LISTINGS
-			if (excess <= 0) {
+		// Keep the newest listings within both limits, this one included
+		let listings = 0
+		let nodes = 0
+		const cursors = store.index(INDEX_CACHED_AT).openCursor(null, 'prev')
+		cursors.onsuccess = () => {
+			const cursor = cursors.result
+			if (!cursor) {
 				return
 			}
-			const cursors = store.index(INDEX_CACHED_AT).openCursor()
-			cursors.onsuccess = () => {
-				const cursor = cursors.result
-				if (cursor && excess-- > 0) {
-					cursor.delete()
-					cursor.continue()
-				}
+			listings++
+			nodes += (cursor.value as CachedListing).contents.length
+			if (listings > MAX_CACHED_LISTINGS || nodes > MAX_TOTAL_CACHED_NODES) {
+				cursor.delete()
 			}
+			cursor.continue()
 		}
 
 		await new Promise<void>((resolve, reject) => {
@@ -185,7 +188,23 @@ export async function setCachedListing(service: string, path: string, folder: IF
 }
 
 /**
- * Forget the listing of a folder and of all the folders below it.
+ * Forget the listing of a folder only
+ *
+ * @param service - The files view id
+ * @param path - The folder path within the view
+ */
+async function deleteListing(service: string, path: string): Promise<void> {
+	try {
+		const db = await openDb()
+		const store = db.transaction(STORE_LISTINGS, 'readwrite').objectStore(STORE_LISTINGS)
+		await promisify(store.delete(listingKey(service, path)))
+	} catch (error) {
+		logger.debug('Could not delete folder listing from cache', { error, service, path })
+	}
+}
+
+/**
+ * Forget the listing of a folder that is gone, and of all the folders below it.
  *
  * @param service - The files view id
  * @param path - The folder path within the view

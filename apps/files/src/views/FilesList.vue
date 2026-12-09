@@ -140,6 +140,7 @@
 							class="files-list__header-upload-button"
 							:content="getContent"
 							:destination="currentFolder"
+							:disabled="showingCachedContents"
 							multiple
 							data-cy-upload-picker />
 						<NcButton v-else :to="toPreviousDir" variant="primary">
@@ -602,8 +603,11 @@ export default defineComponent({
 				getCachedListing(currentView.id, dir).then((listing) => {
 					if (listing && !settled && this.promise === promise && canShowCachedListing(listing, this.fileId)) {
 						logger.debug('Showing cached contents', { dir, listing })
+						// Nodes already in the store are listed elsewhere too (e.g. favorites), keep them
+						cachedSources = listing.contents
+							.filter((node) => this.filesStore.getNode(node.source) === undefined)
+							.map((node) => node.source)
 						this.setContents(currentView, dir, listing.folder, listing.contents)
-						cachedSources = listing.contents.map((node) => node.source)
 						this.showingCachedContents = true
 						// The cached rows replace the loading skeleton
 						this.navigating = false
@@ -640,10 +644,10 @@ export default defineComponent({
 		},
 
 		/**
-		 * Remove the nodes that were only in the cached listing from the stores
+		 * Remove the nodes that only the cached listing added to the stores
 		 *
 		 * @param service - The files view id
-		 * @param cachedSources - The sources of the cached listing
+		 * @param cachedSources - The sources the cached listing added
 		 * @param contents - The fresh contents of the folder
 		 */
 		dropCachedOnlyNodes(service: string, cachedSources: string[], contents: INode[]) {
