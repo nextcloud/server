@@ -10,6 +10,7 @@ namespace Test\TaskProcessing;
 use OC\AppFramework\Bootstrap\Coordinator;
 use OC\AppFramework\Bootstrap\RegistrationContext;
 use OC\AppFramework\Bootstrap\ServiceRegistration;
+use OC\Repair\CleanUpTasksOfDeletedUsers;
 use OC\TaskProcessing\Db\Task as DbTask;
 use OC\TaskProcessing\Db\TaskMapper;
 use OC\TaskProcessing\Manager;
@@ -31,10 +32,12 @@ use OCP\IAppConfig;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IDBConnection;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
+use OCP\Migration\IOutput;
 use OCP\Security\IRemoteHostValidator;
 use OCP\Server;
 use OCP\TaskProcessing\EShapeType;
@@ -791,6 +794,7 @@ class TaskProcessingTest extends \Test\TestCase {
 
 	public const TEST_USER = 'testuser';
 	public const TEST_USER2 = 'testuser2';
+	public const TEST_DELETED_USER = 'testdeleteduser';
 
 	#[\Override]
 	protected function setUp(): void {
@@ -2162,6 +2166,148 @@ class TaskProcessingTest extends \Test\TestCase {
 
 		// The legacy text to image rows of the deleted user are gone, the other user's are kept
 		self::assertSame([], $t2iTaskMapper->findUserTasksByApp(self::TEST_USER, 'test'));
+		self::assertCount(1, $t2iTaskMapper->findUserTasksByApp(self::TEST_USER2, 'test'));
+		// The result folder in appdata is gone
+		try {
+			$t2iFolder->getFolder((string)$t2iTask->getId());
+			self::fail('The text to image task folder was not removed');
+		} catch (\OCP\Files\NotFoundException $e) {
+			// expected
+		}
+	}
+
+	public function testRepairStepShouldCleanUpTasksOfDeletedUsers(): void {
+		$userManager = Server::get(IUserManager::class);
+		if (!$userManager->userExists(self::TEST_USER2)) {
+			$userManager->createUser(self::TEST_USER2, 'test');
+		}
+		if ($userManager->userExists(self::TEST_DELETED_USER)) {
+			$userManager->get(self::TEST_DELETED_USER)->delete();
+		}
+		self::assertFalse($userManager->userExists(self::TEST_DELETED_USER));
+
+		// Start from a clean slate for all three task tables
+		$db = Server::get(IDBConnection::class);
+		foreach (['taskprocessing_tasks', 'textprocessing_tasks', 'text2image_tasks'] as $table) {
+			$db->getQueryBuilder()->delete($table)->executeStatement();
+		}
+
+		$this->appConfig->setValueString('core', 'ai.taskprocessing_type_preferences', '', lazy: true);
+		$this->registrationContext->expects($this->any())->method('getTaskProcessingTaskTypes')->willReturn([
+			new ServiceRegistration('test', AudioToImage::class)
+		]);
+		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+			new ServiceRegistration('test', AsyncProvider::class)
+		]);
+
+		$user = $this->createMock(IUser::class);
+		$user->expects($this->any())->method('getUID')->willReturn(self::TEST_USER);
+		$mount = $this->createMock(ICachedMountInfo::class);
+		$mount->expects($this->any())->method('getUser')->willReturn($user);
+		$user2 = $this->createMock(IUser::class);
+		$user2->expects($this->any())->method('getUID')->willReturn(self::TEST_USER2);
+		$mount2 = $this->createMock(ICachedMountInfo::class);
+		$mount2->expects($this->any())->method('getUser')->willReturn($user2);
+		$this->userMountCache->expects($this->any())->method('getMountsForFileId')
+			->willReturn([$mount, $mount2]);
+
+		// A finished task with an output file stored in appdata, scheduled while
+		// its owner still existed
+		$audioId = $this->getFile('audioInputRepair', 'Hello')->getId();
+		$fileTask = new Task(AudioToImage::ID, ['audio' => $audioId], 'test', self::TEST_USER);
+		$this->manager->scheduleTask($fileTask);
+		$this->manager->setTaskResult($fileTask->getId(), null, ['spectrogram' => 'World']);
+		$fileTask = $this->manager->getTask($fileTask->getId());
+		$outputFileId = $fileTask->getOutput()['spectrogram'];
+		$appDataPath = '/' . $this->rootFolder->getAppDataDirectoryName() . '/';
+		self::assertInstanceOf(File::class, $this->rootFolder->getFirstNodeByIdInPath($outputFileId, $appDataPath));
+
+		// Simulate the deletion of the owner: the task row now belongs to a user
+		// that no longer exists and is exempt from the aging cleanup
+		$qb = $db->getQueryBuilder();
+		$qb->update('taskprocessing_tasks')
+			->set('user_id', $qb->createNamedParameter(self::TEST_DELETED_USER))
+			->set('allow_cleanup', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter(self::TEST_USER)))
+			->executeStatement();
+		self::assertCount(1, $this->taskMapper->findByUserAndTaskType(self::TEST_DELETED_USER));
+
+		// A task of an existing user that must survive the cleanup
+		$audioId2 = $this->rootFolder->getUserFolder(self::TEST_USER2)->newFile('audioInputRepairOther', 'Hello')->getId();
+		$otherTask = new Task(AudioToImage::ID, ['audio' => $audioId2], 'test', self::TEST_USER2);
+		$this->manager->scheduleTask($otherTask);
+
+		// Legacy text processing and text to image rows of the deleted user
+		$textProcessingTaskMapper = Server::get(\OC\TextProcessing\Db\TaskMapper::class);
+		$textProcessingTaskMapper->insert(\OC\TextProcessing\Db\Task::fromParams([
+			'type' => 'Test:Type',
+			'input' => 'Hello',
+			'status' => Task::STATUS_SUCCESSFUL,
+			'userId' => self::TEST_DELETED_USER,
+			'appId' => 'test',
+			'lastUpdated' => time(),
+		]));
+		$textProcessingTaskMapper->insert(\OC\TextProcessing\Db\Task::fromParams([
+			'type' => 'Test:Type',
+			'input' => 'Hello',
+			'status' => Task::STATUS_SUCCESSFUL,
+			'userId' => self::TEST_USER2,
+			'appId' => 'test',
+			'lastUpdated' => time(),
+		]));
+		$t2iTaskMapper = Server::get(\OC\TextToImage\Db\TaskMapper::class);
+		$t2iTask = $t2iTaskMapper->insert(\OC\TextToImage\Db\Task::fromParams([
+			'input' => 'A cat',
+			'status' => Task::STATUS_SUCCESSFUL,
+			'userId' => self::TEST_DELETED_USER,
+			'appId' => 'test',
+			'numberOfImages' => 2,
+			'completionExpectedAt' => new \DateTime(),
+			'lastUpdated' => new \DateTime(),
+		]));
+		$t2iTask2 = $t2iTaskMapper->insert(\OC\TextToImage\Db\Task::fromParams([
+			'input' => 'A dog',
+			'status' => Task::STATUS_SUCCESSFUL,
+			'userId' => self::TEST_USER2,
+			'appId' => 'test',
+			'numberOfImages' => 2,
+			'completionExpectedAt' => new \DateTime(),
+			'lastUpdated' => new \DateTime(),
+		]));
+
+		// A text to image result folder in appdata for the legacy task of the deleted user
+		$appData = Server::get(IAppDataFactory::class)->get('core');
+		try {
+			$t2iFolder = $appData->getFolder('text2image');
+		} catch (\OCP\Files\NotFoundException) {
+			$t2iFolder = $appData->newFolder('text2image');
+		}
+		$t2iFolder->newFolder((string)$t2iTask->getId());
+
+		$repairStep = new CleanUpTasksOfDeletedUsers(
+			$db,
+			$userManager,
+			$this->manager,
+			$textProcessingTaskMapper,
+			$this->text2imageManager,
+			Server::get(LoggerInterface::class),
+		);
+		$output = $this->createMock(IOutput::class);
+		$output->expects(self::once())->method('info')->with(self::stringContains('1'));
+		$repairStep->run($output);
+
+		// The task rows of the deleted user are gone, the other user's are kept
+		self::assertSame([], $this->taskMapper->findByUserAndTaskType(self::TEST_DELETED_USER));
+		self::assertCount(1, $this->taskMapper->findByUserAndTaskType(self::TEST_USER2));
+		// The output file in appdata is gone
+		self::assertNull($this->rootFolder->getFirstNodeByIdInPath($outputFileId, $appDataPath));
+
+		// The legacy text processing rows of the deleted user are gone, the other user's are kept
+		self::assertSame([], $textProcessingTaskMapper->findUserTasksByApp(self::TEST_DELETED_USER, 'test'));
+		self::assertCount(1, $textProcessingTaskMapper->findUserTasksByApp(self::TEST_USER2, 'test'));
+
+		// The legacy text to image rows of the deleted user are gone, the other user's are kept
+		self::assertSame([], $t2iTaskMapper->findUserTasksByApp(self::TEST_DELETED_USER, 'test'));
 		self::assertCount(1, $t2iTaskMapper->findUserTasksByApp(self::TEST_USER2, 'test'));
 		// The result folder in appdata is gone
 		try {
