@@ -90,22 +90,16 @@ interface IUserDirectory {
 	public function assign(string $backendId, string $externalId, string $uid, ?string $displayName = null, ?string $loginName = null, ?string $externalRef = null, ?string $home = null): IDirectoryEntry;
 
 	/**
-	 * Change the external id of a user, keeping its user id and login name
+	 * Move a user to another backend, keeping its id, user id and login name
 	 *
-	 * @throws AlreadyAssignedException if another user of the backend has this external id
-	 * @throws \InvalidArgumentException if the user belongs to another backend
+	 * @param string $backendId the backend the user belongs to now
+	 * @param bool $keepPasswordHash whether the target backend takes over the password hash,
+	 *                               which is removed otherwise when the backend changes
+	 * @throws AlreadyAssignedException if the external id or reference is already assigned within the target backend
+	 * @throws \InvalidArgumentException if the user does not belong to $backendId
 	 * @experimental 36.0.0
 	 */
-	public function setExternalId(string $backendId, IDirectoryEntry $entry, string $externalId): IDirectoryEntry;
-
-	/**
-	 * Change the external reference of a user, or remove it with null
-	 *
-	 * @throws AlreadyAssignedException if another user of the backend has this external reference
-	 * @throws \InvalidArgumentException if the user belongs to another backend
-	 * @experimental 36.0.0
-	 */
-	public function setExternalRef(string $backendId, IDirectoryEntry $entry, ?string $externalRef): IDirectoryEntry;
+	public function reassign(string $backendId, IDirectoryEntry $entry, string $targetBackendId, string $externalId, ?string $externalRef = null, bool $keepPasswordHash = false): IDirectoryEntry;
 
 	/**
 	 * Change the login name of a user
@@ -148,6 +142,23 @@ interface IUserDirectory {
 	public function unassign(string $backendId, IDirectoryEntry $entry): void;
 
 	/**
+	 * Remove all users of a backend from the directory
+	 *
+	 * @return int the number of users removed
+	 * @experimental 36.0.0
+	 */
+	public function unassignAll(string $backendId): int;
+
+	/**
+	 * Users of a backend in a stable order, for paging through all of them
+	 *
+	 * @param ?string $externalIdPrefix only the users whose external id starts with this prefix
+	 * @return list<IDirectoryEntry>
+	 * @experimental 36.0.0
+	 */
+	public function getByBackend(string $backendId, ?int $limit = null, ?int $offset = null, ?string $externalIdPrefix = null): array;
+
+	/**
 	 * Search the users of a backend by user id, login name, display name and,
 	 * unless $matchEmail is false, email address, ordered by display name
 	 *
@@ -168,7 +179,8 @@ interface IUserDirectory {
 	/**
 	 * Number of users owned by a backend
 	 *
+	 * @param ?string $externalIdPrefix only count the users whose external id starts with this prefix
 	 * @experimental 36.0.0
 	 */
-	public function count(string $backendId): int;
+	public function count(string $backendId, ?string $externalIdPrefix = null): int;
 }
