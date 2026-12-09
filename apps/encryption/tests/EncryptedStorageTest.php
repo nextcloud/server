@@ -13,7 +13,6 @@ use OC\Files\ObjectStore\StorageObjectStore;
 use OC\Files\Storage\Temporary;
 use OC\Files\Storage\Wrapper\Encryption;
 use OC\Files\View;
-use OCA\Encryption\KeyManager;
 use OCP\Files\Mount\IMountManager;
 use OCP\Files\ObjectStore\IObjectStore;
 use OCP\Files\Storage\IDisableEncryptionStorage;
@@ -38,17 +37,14 @@ class EncryptedStorageTest extends TestCase {
 	use UserTrait;
 
 	public function testMoveFromEncrypted(): void {
-		Server::get(KeyManager::class)->validateMasterKey();
-		Server::get(KeyManager::class)->validateShareKey();
 		$this->createUser('test1', 'test2');
-		$this->setupForUser('test1', 'test2');
 
 		$unwrapped = new Temporary();
 
 		$this->registerMount('test1', new TemporaryNoEncrypted(), '/test1/files/unenc');
 		$this->registerMount('test1', $unwrapped, '/test1/files/enc');
 
-		$this->loginWithEncryption('test1');
+		$this->loginWithEncryption('test1', 'test2');
 
 		$view = new View('/test1/files');
 
@@ -190,10 +186,7 @@ class EncryptedStorageTest extends TestCase {
 	 * @return array{view: View, objectStore: IObjectStore, unencryptedStorage: ObjectStoreStorage, encryptedBackingStorage: ObjectStoreStorage}
 	 */
 	private function setUpSharedObjectStoreMounts(): array {
-		Server::get(KeyManager::class)->validateMasterKey();
-		Server::get(KeyManager::class)->validateShareKey();
 		$this->createUser('test1', 'test2');
-		$this->setupForUser('test1', 'test2');
 
 		// a shared object store instance makes the storage ids match, enabling the shortcuts
 		$objectStore = new StorageObjectStore(new Temporary());
@@ -203,7 +196,7 @@ class EncryptedStorageTest extends TestCase {
 		$this->registerMount('test1', $encrypted, '/test1/files/enc');
 		$this->registerMount('test1', $unencrypted, '/test1/files/unenc');
 
-		$this->loginWithEncryption('test1');
+		$this->loginWithEncryption('test1', 'test2');
 
 		return [
 			'view' => new View('/test1/files'),
