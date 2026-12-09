@@ -11,6 +11,7 @@ namespace OC\User;
 use InvalidArgumentException;
 use OC\Accounts\AccountManager;
 use OC\Avatar\AvatarManager;
+use OC\User\Directory\DirectoryEntryRepository;
 use OCP\Accounts\IAccountManager;
 use OCP\Comments\ICommentsManager;
 use OCP\Config\IUserConfig;
@@ -185,6 +186,9 @@ class User implements IUser {
 			$this->userConfig->deleteUserConfig($this->uid, 'settings', 'email');
 		} else {
 			$this->userConfig->setValueString($this->uid, 'settings', 'email', $mailAddress);
+		}
+		if (($oldMailAddress ?? '') !== $mailAddress) {
+			Server::get(DirectoryEntryRepository::class)->updateEmail($this->uid, $mailAddress);
 		}
 
 		$primaryAddress = $this->getPrimaryEMailAddress();
