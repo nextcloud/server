@@ -195,11 +195,37 @@ class DirectoryEntryRepository extends Repository {
 		return $email === '' ? null : $email;
 	}
 
-	public function countByBackend(string $backendId): int {
+	/**
+	 * @return list<DirectoryEntry>
+	 */
+	public function findByBackend(string $backendId, ?int $limit, ?int $offset, ?string $externalIdPrefix): array {
+		$qb = $this->getSelectQueryBuilder();
+		$qb->where($qb->expr()->eq('backend', $backendId));
+		if ($externalIdPrefix !== null) {
+			$qb->andWhere($qb->expr()->like('externalId', $this->connection->escapeLikeParameter($externalIdPrefix) . '%'));
+		}
+		$qb->orderBy('id');
+		if ($limit !== null) {
+			$qb->setMaxResults($limit);
+		}
+		if ($offset !== null) {
+			$qb->setFirstResult($offset);
+		}
+		return array_values($qb->getArrayResult());
+	}
+
+	public function deleteByBackend(string $backendId): int {
+		return $this->deleteBy(['backend' => $backendId]);
+	}
+
+	public function countByBackend(string $backendId, ?string $externalIdPrefix): int {
 		$qb = $this->connection->getQueryBuilder();
 		$qb->select($qb->func()->count('id'))
 			->from($this->getTableName())
 			->where($qb->expr()->eq('backend', $qb->createNamedParameter($backendId)));
+		if ($externalIdPrefix !== null) {
+			$qb->andWhere($qb->expr()->like('external_id', $qb->createNamedParameter($this->connection->escapeLikeParameter($externalIdPrefix) . '%')));
+		}
 		$result = $qb->executeQuery();
 		$count = (int)$result->fetchOne();
 		$result->closeCursor();

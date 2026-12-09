@@ -98,6 +98,16 @@ interface IUserDirectory {
 	public function setExternalId(IDirectoryEntry $entry, string $externalId): IDirectoryEntry;
 
 	/**
+	 * Move a user to another backend, keeping its id, legacy user id and identifier
+	 *
+	 * @param bool $keepPasswordHash whether the target backend takes over the password hash,
+	 *                               which is removed otherwise when the backend changes
+	 * @throws AlreadyAssignedException if the external id or reference is already assigned within the target backend
+	 * @experimental 36.0.0
+	 */
+	public function reassign(IDirectoryEntry $entry, string $backendId, string $externalId, ?string $externalRef = null, bool $keepPasswordHash = false): IDirectoryEntry;
+
+	/**
 	 * Change the external reference of a user, or remove it with null
 	 *
 	 * @throws AlreadyAssignedException if another user of the backend has this external reference
@@ -150,6 +160,23 @@ interface IUserDirectory {
 	public function unassign(IDirectoryEntry $entry): void;
 
 	/**
+	 * Remove all users of a backend from the directory
+	 *
+	 * @return int the number of users removed
+	 * @experimental 36.0.0
+	 */
+	public function unassignAll(string $backendId): int;
+
+	/**
+	 * Users of a backend in a stable order, for paging through all of them
+	 *
+	 * @param ?string $externalIdPrefix only the users whose external id starts with this prefix
+	 * @return list<IDirectoryEntry>
+	 * @experimental 36.0.0
+	 */
+	public function getByBackend(string $backendId, ?int $limit = null, ?int $offset = null, ?string $externalIdPrefix = null): array;
+
+	/**
 	 * Search the users of a backend by legacy user id, identifier, display name and,
 	 * unless $matchEmail is false, email address, ordered by display name
 	 *
@@ -170,7 +197,8 @@ interface IUserDirectory {
 	/**
 	 * Number of users owned by a backend
 	 *
+	 * @param ?string $externalIdPrefix only count the users whose external id starts with this prefix
 	 * @experimental 36.0.0
 	 */
-	public function count(string $backendId): int;
+	public function count(string $backendId, ?string $externalIdPrefix = null): int;
 }

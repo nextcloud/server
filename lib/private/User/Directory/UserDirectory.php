@@ -181,14 +181,31 @@ class UserDirectory implements IUserDirectory {
 	#[Override]
 	public function setExternalId(IDirectoryEntry $entry, string $externalId): DirectoryEntry {
 		$entry = $this->getOwnEntry($entry);
-		$existing = $this->getByExternalId($entry->backend, $externalId);
-		if ($existing instanceof DirectoryEntry && $existing->getId() !== $entry->getId()) {
-			throw new AlreadyAssignedException('External id ' . $externalId . ' of backend ' . $entry->backend . ' is already assigned');
+		return $this->reassign($entry, $entry->backend, $externalId, $entry->externalRef);
+	}
+
+	#[Override]
+	public function reassign(IDirectoryEntry $entry, string $backendId, string $externalId, ?string $externalRef = null, bool $keepPasswordHash = false): DirectoryEntry {
+		$entry = $this->getOwnEntry($entry);
+		$externalRef = $externalRef === '' ? null : $externalRef;
+		foreach ([$this->getByExternalId($backendId, $externalId), $externalRef === null ? null : $this->getByExternalRef($backendId, $externalRef)] as $holder) {
+			if ($holder instanceof DirectoryEntry && $holder->getId() !== $entry->getId()) {
+				throw new AlreadyAssignedException('External id ' . $externalId . ' or reference of backend ' . $backendId . ' is already assigned');
+			}
 		}
 
+		$previousBackend = $entry->backend;
 		$this->byExternalId->remove($this->externalIdKey($entry->backend, $entry->externalId));
+		$entry->backend = $backendId;
 		$entry->externalId = $externalId;
-		return $this->save($entry, 'External id ' . $externalId . ' of backend ' . $entry->backend);
+		$entry->externalRef = $externalRef;
+		$entry->externalRefHash = $externalRef === null ? null : $this->hashExternalRef($backendId, $externalRef);
+		$this->save($entry, 'External id ' . $externalId . ' or reference of backend ' . $backendId);
+
+		if ($backendId !== $previousBackend && !$keepPasswordHash) {
+			$this->repository->updatePasswordHash($entry->getId(), null);
+		}
+		return $entry;
 	}
 
 	#[Override]
@@ -208,17 +225,7 @@ class UserDirectory implements IUserDirectory {
 	#[Override]
 	public function setExternalRef(IDirectoryEntry $entry, ?string $externalRef): DirectoryEntry {
 		$entry = $this->getOwnEntry($entry);
-		$externalRef = $externalRef === '' ? null : $externalRef;
-		if ($externalRef !== null) {
-			$existing = $this->getByExternalRef($entry->backend, $externalRef);
-			if ($existing instanceof DirectoryEntry && $existing->getId() !== $entry->getId()) {
-				throw new AlreadyAssignedException('External reference ' . $externalRef . ' of backend ' . $entry->backend . ' is already assigned');
-			}
-		}
-
-		$entry->externalRef = $externalRef;
-		$entry->externalRefHash = $externalRef === null ? null : $this->hashExternalRef($entry->backend, $externalRef);
-		return $this->save($entry, 'External reference ' . ($externalRef ?? '') . ' of backend ' . $entry->backend);
+		return $this->reassign($entry, $entry->backend, $entry->externalId, $externalRef);
 	}
 
 	#[Override]
@@ -255,6 +262,20 @@ class UserDirectory implements IUserDirectory {
 	}
 
 	#[Override]
+	public function unassignAll(string $backendId): int {
+		$count = $this->repository->deleteByBackend($backendId);
+		$this->byUid->clear();
+		$this->byIdentifier->clear();
+		$this->byExternalId->clear();
+		return $count;
+	}
+
+	#[Override]
+	public function getByBackend(string $backendId, ?int $limit = null, ?int $offset = null, ?string $externalIdPrefix = null): array {
+		return $this->repository->findByBackend($backendId, $limit, $offset, $externalIdPrefix);
+	}
+
+	#[Override]
 	public function search(string $backendId, string $pattern, ?int $limit = null, ?int $offset = null, bool $matchEmail = true): array {
 		return $this->repository->search($backendId, $pattern, $limit, $offset, $matchEmail);
 	}
@@ -265,8 +286,8 @@ class UserDirectory implements IUserDirectory {
 	}
 
 	#[Override]
-	public function count(string $backendId): int {
-		return $this->repository->countByBackend($backendId);
+	public function count(string $backendId, ?string $externalIdPrefix = null): int {
+		return $this->repository->countByBackend($backendId, $externalIdPrefix);
 	}
 
 	/**
