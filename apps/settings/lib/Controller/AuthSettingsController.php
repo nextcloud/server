@@ -15,6 +15,7 @@ use OC\Authentication\Token\GrantableApps;
 use OC\Authentication\Token\INamedToken;
 use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\RemoteWipe;
+use OC\Authentication\Token\TokenOrigin;
 use OC\Authentication\Token\TokenScopes;
 use OCA\Settings\Activity\Provider;
 use OCA\Settings\ConfigLexicon;
@@ -132,6 +133,7 @@ class AuthSettingsController extends Controller {
 			$name,
 			$type,
 			scope: $scope,
+			origin: TokenOrigin::AppPassword,
 		);
 		$tokenData = $deviceToken->jsonSerialize();
 		$tokenData['canDelete'] = true;
@@ -198,6 +200,7 @@ class AuthSettingsController extends Controller {
 			$token->getName(),
 			IToken::PERMANENT_TOKEN,
 			scope: $token->getScopeAsArray(),
+			origin: TokenOrigin::AppPassword,
 		);
 		$this->tokenProvider->invalidateTokenById($token->getUID(), $token->getId());
 

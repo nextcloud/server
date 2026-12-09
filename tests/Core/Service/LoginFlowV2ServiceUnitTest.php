@@ -11,6 +11,7 @@ use Exception;
 use OC\Authentication\Exceptions\InvalidTokenException;
 use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\IToken;
+use OC\Authentication\Token\TokenOrigin;
 use OC\Core\Data\LoginFlowV2Credentials;
 use OC\Core\Data\LoginFlowV2Tokens;
 use OC\Core\Db\LoginFlowV2;
@@ -399,7 +400,10 @@ class LoginFlowV2ServiceUnitTest extends TestCase {
 				'test_pass',
 				'client_name',
 				IToken::PERMANENT_TOKEN,
-				IToken::DO_NOT_REMEMBER
+				IToken::DO_NOT_REMEMBER,
+				null,
+				null,
+				TokenOrigin::Client,
 			)
 			->willReturn($appToken);
 

@@ -12,6 +12,7 @@ namespace OCA\OAuth2\Controller;
 use OC\Authentication\Exceptions\TokenMaxLifetimeExpiredException;
 use OC\Authentication\Token\IProvider as TokenProvider;
 use OC\Authentication\Token\PublicKeyToken;
+use OC\Authentication\Token\TokenOrigin;
 use OCA\OAuth2\Db\AccessTokenMapper;
 use OCA\OAuth2\Db\ClientMapper;
 use OCA\OAuth2\Exceptions\AccessTokenNotFoundException;
@@ -371,6 +372,7 @@ final class OauthApiController extends Controller {
 				(int)$decoded['remember'],
 				(array)$decoded['scope'],
 				$decoded['expires'] !== null ? (int)$decoded['expires'] : null,
+				TokenOrigin::OAuth2,
 			);
 		} catch (\Exception $exception) {
 			$this->logger->warning('could not create pushed oauth token', ['exception' => $exception]);

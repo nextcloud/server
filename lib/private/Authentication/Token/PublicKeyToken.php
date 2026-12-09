@@ -33,6 +33,8 @@ use OCP\DB\Types;
  * @method setPasswordHash(string $hash)
  * @method int|null getMaxExpires()
  * @method void setMaxExpires(?int $maxExpires)
+ * @method string|null getOrigin()
+ * @method void setOrigin(?string $origin)
  */
 class PublicKeyToken extends Entity implements INamedToken, IWipeableToken {
 	public const VERSION = 2;
@@ -76,6 +78,9 @@ class PublicKeyToken extends Entity implements INamedToken, IWipeableToken {
 	/** @var int|null hard expiration date, which unlike expires is never moved */
 	protected $maxExpires;
 
+	/** @var string|null a TokenOrigin value */
+	protected $origin;
+
 	/** @var string */
 	protected $privateKey;
 
@@ -102,6 +107,7 @@ class PublicKeyToken extends Entity implements INamedToken, IWipeableToken {
 		$this->addType('scope', 'string');
 		$this->addType('expires', Types::INTEGER);
 		$this->addType('maxExpires', Types::INTEGER);
+		$this->addType('origin', Types::STRING);
 		$this->addType('publicKey', 'string');
 		$this->addType('privateKey', 'string');
 		$this->addType('version', Types::INTEGER);

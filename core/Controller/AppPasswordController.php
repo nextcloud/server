@@ -13,6 +13,8 @@ use OC\AppFramework\Http\Attributes\NoTokenScopeRequired;
 use OC\Authentication\Events\AppPasswordCreatedEvent;
 use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\IToken;
+use OC\Authentication\Token\PublicKeyToken;
+use OC\Authentication\Token\TokenOrigin;
 use OC\User\Session;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
@@ -100,7 +102,8 @@ class AppPasswordController extends OCSController {
 			$password,
 			$userAgent,
 			IToken::PERMANENT_TOKEN,
-			IToken::DO_NOT_REMEMBER
+			IToken::DO_NOT_REMEMBER,
+			origin: TokenOrigin::Client,
 		);
 
 		$this->eventDispatcher->dispatchTyped(
@@ -174,9 +177,15 @@ class AppPasswordController extends OCSController {
 
 		try {
 			$token = $this->tokenProvider->getToken($appPassword);
-			$this->tokenProvider->rotate($token, $appPassword, $newToken);
+			$token = $this->tokenProvider->rotate($token, $appPassword, $newToken);
 		} catch (InvalidTokenException $e) {
 			throw new OCSForbiddenException('could not rotate apptoken');
+		}
+
+		// Only clients rotate their own app password
+		if ($token instanceof PublicKeyToken && $token->getOrigin() === null) {
+			$token->setOrigin(TokenOrigin::Client->value);
+			$this->tokenProvider->updateToken($token);
 		}
 
 		return new DataResponse([
@@ -253,6 +262,7 @@ class AppPasswordController extends OCSController {
 			$password,
 			$userAgent,
 			OCPIToken::PERMANENT_TOKEN,
+			origin: TokenOrigin::Client,
 		);
 
 		$this->eventDispatcher->dispatchTyped(

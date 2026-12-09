@@ -12,6 +12,7 @@ namespace OCA\OAuth2\Tests\Controller;
 use OC\Authentication\Exceptions\TokenMaxLifetimeExpiredException;
 use OC\Authentication\Token\IProvider as TokenProvider;
 use OC\Authentication\Token\PublicKeyToken;
+use OC\Authentication\Token\TokenOrigin;
 use OCA\OAuth2\Controller\OauthApiController;
 use OCA\OAuth2\Db\AccessToken;
 use OCA\OAuth2\Db\AccessTokenMapper;
@@ -1165,6 +1166,7 @@ final class OauthApiControllerTest extends TestCase {
 				IToken::DO_NOT_REMEMBER,
 				[IToken::SCOPE_FILESYSTEM => true],
 				4600,
+				TokenOrigin::OAuth2,
 			);
 
 		$this->assertEquals(new JSONResponse([]), $this->oauthApiController->pushToken('some.jwt.token'));

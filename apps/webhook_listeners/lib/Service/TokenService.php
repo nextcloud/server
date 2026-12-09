@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\WebhookListeners\Service;
 
 use OC\Authentication\Token\IProvider;
+use OC\Authentication\Token\TokenOrigin;
 use OCA\WebhookListeners\Db\EphemeralTokenMapper;
 use OCA\WebhookListeners\Db\WebhookListener;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -143,7 +144,9 @@ class TokenService {
 			$userId,
 			$password,
 			$name,
-			IToken::PERMANENT_TOKEN);
+			IToken::PERMANENT_TOKEN,
+			origin: TokenOrigin::App,
+		);
 
 		$this->tokenMapper->addEphemeralToken(
 			$deviceToken->getId(),
