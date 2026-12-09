@@ -84,10 +84,11 @@ interface IUserDirectory {
 	 * @param ?string $identifier Login identifier, the legacy user id when null
 	 * @param ?string $externalRef Locator of the user within the backend, see {@see IDirectoryEntry::getExternalRef()}
 	 * @param ?string $home Home folder, the default location in the data directory when null
+	 * @param ?string $passwordHash Password hash, see {@see self::setPasswordHash()}
 	 * @throws AlreadyAssignedException if the legacy user id or identifier is taken, or the external id or reference is already assigned within the backend
 	 * @experimental 36.0.0
 	 */
-	public function assign(string $backendId, string $externalId, string $legacyUid, ?string $displayName = null, ?string $identifier = null, ?string $externalRef = null, ?string $home = null): IDirectoryEntry;
+	public function assign(string $backendId, string $externalId, string $legacyUid, ?string $displayName = null, ?string $identifier = null, ?string $externalRef = null, ?string $home = null, ?string $passwordHash = null): IDirectoryEntry;
 
 	/**
 	 * Move a user to another backend, keeping its id, legacy user id and identifier
@@ -150,13 +151,30 @@ interface IUserDirectory {
 	public function unassignAll(string $backendId): int;
 
 	/**
-	 * Users of a backend in a stable order, for paging through all of them
+	 * Users of a backend ordered by id, for paging through all of them: pass the id of the
+	 * last user of a page as $afterId to get the next page
 	 *
 	 * @param ?string $externalIdPrefix only the users whose external id starts with this prefix
 	 * @return list<IDirectoryEntry>
 	 * @experimental 36.0.0
 	 */
-	public function getByBackend(string $backendId, ?int $limit = null, ?int $offset = null, ?string $externalIdPrefix = null): array;
+	public function getByBackend(string $backendId, int $limit, ?string $afterId = null, ?string $externalIdPrefix = null): array;
+
+	/**
+	 * Add many users of a backend at once, skipping those whose legacy user id, identifier,
+	 * external id or external reference is taken, see {@see self::assign()}
+	 *
+	 * Unlike assign(), a user whose identifier is its legacy user id, and whose legacy user id only
+	 * differs by case from another user's is still added, with an identifier of the form
+	 * "<uid>_<n>", see {@see ImportResult::getRenamed()}.
+	 *
+	 * Meant for migrating or synchronizing users in batches of up to a few thousand.
+	 *
+	 * @param list<NewDirectoryEntry> $entries
+	 * @throws \InvalidArgumentException if two entries have the same external id
+	 * @experimental 36.0.0
+	 */
+	public function import(string $backendId, array $entries): ImportResult;
 
 	/**
 	 * Search the users of a backend by legacy user id, identifier, display name and,

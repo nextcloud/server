@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Tests\Core\Migrations;
 
+use NCU\User\Directory\ImportResult;
 use NCU\User\Directory\IUserDirectory;
 use OC\Core\Migrations\Version36000Date20261208120000;
 use OC\DB\Connection;
@@ -21,7 +22,6 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
 use OCP\Server;
-use OCP\Snowflake\ISnowflakeGenerator;
 use PHPUnit\Framework\Attributes\Group;
 use Test\TestCase;
 
@@ -152,8 +152,8 @@ final class Version36000Date20261208120000Test extends TestCase {
 
 	private function runMigration(IOutput $output, IEventDispatcher $eventDispatcher): void {
 		$migration = new Version36000Date20261208120000(
+			Server::get(IUserDirectory::class),
 			$this->connection,
-			Server::get(ISnowflakeGenerator::class),
 			$eventDispatcher,
 		);
 		$migration->postSchemaChange($output, fn (): SchemaWrapper => new SchemaWrapper(Server::get(Connection::class)), []);
@@ -237,5 +237,47 @@ final class Version36000Date20261208120000Test extends TestCase {
 		$this->assertSame($second . '_1', $this->getRow($second)['identifier']);
 		$this->assertSame($third . '_2', $this->getRow($third)['identifier']);
 		$this->assertSame('Other', $this->getRow($other)['display_name']);
+	}
+
+	public function testRenamedUserDoesNotTakeUidOfLaterUser(): void {
+		$this->insertUser($this->prefix . '_Dup', null, 'hash');
+		if (!$this->insertUser($this->prefix . '_dup', null, 'hash')) {
+			$this->markTestSkipped('The database does not allow user ids that only differ by case');
+		}
+		[, $second] = $this->inCopyOrder($this->prefix . '_Dup', $this->prefix . '_dup');
+		$later = $second . '_1';
+		$this->insertUser($later, null, 'hash');
+
+		$this->runMigration($this->createMock(IOutput::class), $this->createMock(IEventDispatcher::class));
+
+		$this->assertSame($later, $this->getRow($later)['identifier']);
+		$this->assertSame($second . '_2', $this->getRow($second)['identifier']);
+	}
+
+	public function testDefersUidsOnlyDifferingByNonAsciiCase(): void {
+		$this->insertUser($this->prefix . '_Ä', null, 'hash');
+		if (!$this->insertUser($this->prefix . '_ä', null, 'hash')) {
+			$this->markTestSkipped('The database does not allow user ids that only differ by case');
+		}
+		[, $second] = $this->inCopyOrder($this->prefix . '_Ä', $this->prefix . '_ä');
+		$later = $second . '_1';
+		$this->insertUser($later, null, 'hash');
+
+		$this->runMigration($this->createMock(IOutput::class), $this->createMock(IEventDispatcher::class));
+
+		$this->assertSame($later, $this->getRow($later)['identifier']);
+		$this->assertSame($second . '_2', $this->getRow($second)['identifier']);
+	}
+
+	public function testFailsWhenUsersAreNotCopied(): void {
+		$uid = $this->prefix . '_user';
+		$this->insertUser($uid, null, 'hash');
+		$directory = $this->createMock(IUserDirectory::class);
+		$directory->method('import')->willReturn(new ImportResult([], [], []));
+
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('1 users could not be copied to the user directory');
+		(new Version36000Date20261208120000($directory, $this->connection, $this->createMock(IEventDispatcher::class)))
+			->postSchemaChange($this->createMock(IOutput::class), fn (): SchemaWrapper => new SchemaWrapper(Server::get(Connection::class)), []);
 	}
 }
