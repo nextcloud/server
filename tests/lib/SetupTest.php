@@ -133,6 +133,7 @@ class SetupTest extends \Test\TestCase {
 		$this->setupClass->getSupportedDatabases();
 	}
 
+	#[\PHPUnit\Framework\Attributes\Group('DB')]
 	public function testInstallBackgroundJobsRegistersAiTasksCleanupJobs(): void {
 		Setup::installBackgroundJobs();
 
