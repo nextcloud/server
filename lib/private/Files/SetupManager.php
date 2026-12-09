@@ -822,11 +822,32 @@ class SetupManager implements ISetupManager {
 			}
 		});
 
+		// adding or removing a circle member only changes the mounts of the
+		// member themselves, so only their cache entry is invalidated;
+		// clearing the whole cache would force every user to set up their
+		// mounts again for each member that is added or removed
+		$memberEvents = [
+			'OCA\Circles\Events\AddingCircleMemberEvent',
+			'OCA\Circles\Events\RemovingCircleMemberEvent',
+		];
+
+		foreach ($memberEvents as $memberEvent) {
+			$this->eventDispatcher->addListener($memberEvent, function ($event): void {
+				$member = $event->getMember();
+				// 1 is Member::TYPE_USER in the circles app; for group, circle
+				// and other member types the affected users cannot be
+				// enumerated reliably here, so the whole cache is cleared
+				if ($member->getUserType() === 1) {
+					$this->cache->remove($member->getUserId());
+				} else {
+					$this->cache->clear();
+				}
+			});
+		}
+
 		$genericEvents = [
 			'OCA\Circles\Events\CreatingCircleEvent',
 			'OCA\Circles\Events\DestroyingCircleEvent',
-			'OCA\Circles\Events\AddingCircleMemberEvent',
-			'OCA\Circles\Events\RemovingCircleMemberEvent',
 		];
 
 		foreach ($genericEvents as $genericEvent) {

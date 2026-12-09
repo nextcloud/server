@@ -49,6 +49,8 @@ class SetupManagerTest extends TestCase {
 	private IMountManager&MockObject $mountManager;
 	private SetupManager $setupManager;
 	private IUser&MockObject $user;
+	/** @var array<string, list<callable>> */
+	private array $listeners = [];
 	private string $userId;
 	private string $path;
 	private string $mountPoint;
@@ -80,7 +82,10 @@ class SetupManagerTest extends TestCase {
 		$this->mountProviderCollection = $this->createMock(MountProviderCollection::class);
 		$this->mountManager = $this->createMock(IMountManager::class);
 		$eventDispatcher = $this->createMock(IEventDispatcher::class);
-		$eventDispatcher->method('addListener');
+		$eventDispatcher->method('addListener')
+			->willReturnCallback(function (string $event, callable $listener): void {
+				$this->listeners[$event][] = $listener;
+			});
 		$this->userMountCache = $this->createMock(IUserMountCache::class);
 		$lockdownManager = $this->createMock(ILockdownManager::class);
 		$userSession = $this->createMock(IUserSession::class);
@@ -120,6 +125,76 @@ class SetupManagerTest extends TestCase {
 
 	public function testTearDown(): void {
 		$this->setupManager->tearDown();
+	}
+
+	private function dispatchStringEvent(string $eventClass, object $event): void {
+		foreach ($this->listeners[$eventClass] ?? [] as $listener) {
+			$listener($event);
+		}
+	}
+
+	private static function createCircleMemberEvent(int $userType, string $userId): object {
+		$member = new class($userType, $userId) {
+			public function __construct(
+				private int $userType,
+				private string $userId,
+			) {
+			}
+
+			public function getUserType(): int {
+				return $this->userType;
+			}
+
+			public function getUserId(): string {
+				return $this->userId;
+			}
+		};
+
+		return new class($member) {
+			public function __construct(
+				private object $member,
+			) {
+			}
+
+			public function getMember(): object {
+				return $this->member;
+			}
+		};
+	}
+
+	public function testCircleUserMemberEventsInvalidateOnlyTheMember(): void {
+		$event = self::createCircleMemberEvent(1, 'bob');
+
+		$this->cache->expects($this->exactly(2))
+			->method('remove')
+			->with('bob');
+		$this->cache->expects($this->never())
+			->method('clear');
+
+		$this->dispatchStringEvent('OCA\Circles\Events\AddingCircleMemberEvent', $event);
+		$this->dispatchStringEvent('OCA\Circles\Events\RemovingCircleMemberEvent', $event);
+	}
+
+	public function testCircleNonUserMemberEventsClearTheCache(): void {
+		$event = self::createCircleMemberEvent(2, 'bobs-group');
+
+		$this->cache->expects($this->never())
+			->method('remove');
+		$this->cache->expects($this->exactly(2))
+			->method('clear');
+
+		$this->dispatchStringEvent('OCA\Circles\Events\AddingCircleMemberEvent', $event);
+		$this->dispatchStringEvent('OCA\Circles\Events\RemovingCircleMemberEvent', $event);
+	}
+
+	public function testCircleCreationAndDestructionClearTheCache(): void {
+		$this->cache->expects($this->never())
+			->method('remove');
+		$this->cache->expects($this->exactly(2))
+			->method('clear');
+
+		$this->dispatchStringEvent('OCA\Circles\Events\CreatingCircleEvent', new \stdClass());
+		$this->dispatchStringEvent('OCA\Circles\Events\DestroyingCircleEvent', new \stdClass());
 	}
 
 	/**
