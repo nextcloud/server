@@ -161,11 +161,11 @@ class UserDirectoryTest extends TestCase {
 		$this->assertNull($directory->getByExternalRef(self::OTHER_BACKEND, $dn));
 
 		$moved = 'uid=alice,ou=staff,dc=example,dc=com';
-		$this->directory->setExternalRef(self::BACKEND, $entry, $moved);
+		$this->directory->reassign(self::BACKEND, $entry, self::BACKEND, $entry->getExternalId(), $moved);
 		$this->assertNull($this->newDirectory()->getByExternalRef(self::BACKEND, $dn));
 		$this->assertSame('alice', $this->newDirectory()->getByExternalRef(self::BACKEND, $moved)?->getLegacyUid());
 
-		$this->directory->setExternalRef(self::BACKEND, $entry, null);
+		$this->directory->reassign(self::BACKEND, $entry, self::BACKEND, $entry->getExternalId());
 		$this->assertNull($this->newDirectory()->getByExternalRef(self::BACKEND, $moved));
 		$this->assertNull($this->newDirectory()->getByLegacyUid('alice')?->getExternalRef());
 	}
@@ -178,7 +178,7 @@ class UserDirectoryTest extends TestCase {
 
 		$carol = $this->directory->assign(self::BACKEND, 'ext-3', 'carol');
 		$this->expectException(AlreadyAssignedException::class);
-		$this->directory->setExternalRef(self::BACKEND, $carol, $dn);
+		$this->directory->reassign(self::BACKEND, $carol, self::BACKEND, $carol->getExternalId(), $dn);
 	}
 
 	public function testAssignTakenExternalRef(): void {
@@ -215,12 +215,12 @@ class UserDirectoryTest extends TestCase {
 		$this->assertSame([], $directory->getByExternalIds(self::BACKEND, []));
 	}
 
-	public function testSetExternalId(): void {
+	public function testReassignWithinBackend(): void {
 		$entry = $this->directory->assign(self::BACKEND, 'ext-1', 'alice', 'Alice');
 		$this->directory->assign(self::BACKEND, 'ext-2', 'bob');
 		$this->assertSame($entry->getId(), $this->directory->getByExternalId(self::BACKEND, 'ext-1')?->getId());
 
-		$this->directory->setExternalId(self::BACKEND, $entry, 'ext-new');
+		$this->directory->reassign(self::BACKEND, $entry, self::BACKEND, 'ext-new', $entry->getExternalRef());
 		$this->assertNull($this->directory->getByExternalId(self::BACKEND, 'ext-1'));
 		$moved = $this->newDirectory()->getByExternalId(self::BACKEND, 'ext-new');
 		$this->assertInstanceOf(IDirectoryEntry::class, $moved);
@@ -229,7 +229,7 @@ class UserDirectoryTest extends TestCase {
 		$this->assertSame('Alice', $moved->getDisplayName());
 
 		$this->expectException(AlreadyAssignedException::class);
-		$this->directory->setExternalId(self::BACKEND, $entry, 'ext-2');
+		$this->directory->reassign(self::BACKEND, $entry, self::BACKEND, 'ext-2', $entry->getExternalRef());
 	}
 
 	public function testAssignWithHome(): void {
@@ -252,6 +252,68 @@ class UserDirectoryTest extends TestCase {
 		} finally {
 			$userConfig->deleteUserConfig('alice', 'settings', 'email');
 		}
+	}
+
+	public function testReassign(): void {
+		$entry = $this->directory->assign(self::BACKEND, 'ext-1', 'alice', 'Alice', 'ally', 'ref-1', '/srv/alice');
+		$this->directory->assign(self::OTHER_BACKEND, 'taken-id', 'bob', externalRef: 'taken-ref');
+
+		$moved = $this->directory->reassign(self::BACKEND, $entry, self::OTHER_BACKEND, 'ext-2', 'ref-2');
+		$this->assertSame(self::OTHER_BACKEND, $moved->getBackendId());
+		$this->assertNull($this->directory->getByExternalId(self::BACKEND, 'ext-1'));
+
+		$directory = $this->newDirectory();
+		$found = $directory->getByExternalId(self::OTHER_BACKEND, 'ext-2');
+		$this->assertInstanceOf(IDirectoryEntry::class, $found);
+		$this->assertSame($entry->getId(), $found->getId());
+		$this->assertSame('alice', $found->getLegacyUid());
+		$this->assertSame('ally', $found->getIdentifier());
+		$this->assertSame('ref-2', $found->getExternalRef());
+		$this->assertSame($entry->getId(), $directory->getByExternalRef(self::OTHER_BACKEND, 'ref-2')?->getId());
+		$this->assertNull($directory->getByExternalRef(self::BACKEND, 'ref-1'));
+		$this->assertSame(0, $directory->count(self::BACKEND));
+	}
+
+	public function testReassignToTakenExternalId(): void {
+		$entry = $this->directory->assign(self::BACKEND, 'ext-1', 'alice');
+		$this->directory->assign(self::OTHER_BACKEND, 'ext-1', 'bob');
+		$this->expectException(AlreadyAssignedException::class);
+		$this->directory->reassign(self::BACKEND, $entry, self::OTHER_BACKEND, 'ext-1');
+	}
+
+	public function testReassignToTakenExternalRef(): void {
+		$entry = $this->directory->assign(self::BACKEND, 'ext-1', 'alice');
+		$this->directory->assign(self::OTHER_BACKEND, 'ext-2', 'bob', externalRef: 'ref');
+		$this->expectException(AlreadyAssignedException::class);
+		$this->directory->reassign(self::BACKEND, $entry, self::OTHER_BACKEND, 'ext-3', 'ref');
+	}
+
+	public function testGetByBackendAndCountWithPrefix(): void {
+		$first = $this->directory->assign(self::BACKEND, 'keep-1', 'alice');
+		$second = $this->directory->assign(self::BACKEND, 'gone_1', 'bob');
+		$third = $this->directory->assign(self::BACKEND, 'gone_2', 'carol');
+		$this->directory->assign(self::OTHER_BACKEND, 'gone_3', 'dave');
+
+		$ids = fn (array $entries): array => array_map(fn (IDirectoryEntry $entry): string => $entry->getId(), $entries);
+		$this->assertSame($ids([$first, $second, $third]), $ids($this->directory->getByBackend(self::BACKEND)));
+		$this->assertSame($ids([$second]), $ids($this->directory->getByBackend(self::BACKEND, 1, 1)));
+		$this->assertSame($ids([$second, $third]), $ids($this->directory->getByBackend(self::BACKEND, externalIdPrefix: 'gone_')));
+		$this->assertSame([], $this->directory->getByBackend(self::BACKEND, externalIdPrefix: 'gone%'));
+		$this->assertSame(2, $this->directory->count(self::BACKEND, 'gone_'));
+		$this->assertSame(0, $this->directory->count(self::BACKEND, 'gone%'));
+	}
+
+	public function testUnassignAll(): void {
+		$this->directory->assign(self::BACKEND, 'ext-1', 'alice');
+		$this->directory->assign(self::BACKEND, 'ext-2', 'bob');
+		$this->directory->assign(self::OTHER_BACKEND, 'ext-3', 'carol');
+		$this->assertNotNull($this->directory->getByLegacyUid('alice'));
+
+		$this->assertSame(2, $this->directory->unassignAll(self::BACKEND));
+		$this->assertNull($this->directory->getByLegacyUid('alice'));
+		$this->assertNull($this->directory->getByExternalId(self::BACKEND, 'ext-2'));
+		$this->assertSame(1, $this->directory->count(self::OTHER_BACKEND));
+		$this->directory->assign(self::OTHER_BACKEND, 'ext-4', 'alice');
 	}
 
 	public function testSetHome(): void {
@@ -326,22 +388,26 @@ class UserDirectoryTest extends TestCase {
 		$entry = $this->directory->assign(self::BACKEND, 'ext-1', 'alice', home: '/srv/alice');
 		$stale = $this->newDirectory()->getByLegacyUid('alice') ?? $this->fail();
 
-		$this->directory->setIdentifier(self::BACKEND, $entry, 'ally');
+		$this->directory->reassign(self::BACKEND, $entry, self::OTHER_BACKEND, 'other-1');
+		$this->directory->setIdentifier(self::OTHER_BACKEND, $entry, 'ally');
 		$this->newDirectory()->setDisplayName(self::BACKEND, $stale, 'Alice');
 		$this->newDirectory()->setHome(self::BACKEND, $stale, '/srv/new');
 
 		$stored = $this->newDirectory()->getByLegacyUid('alice') ?? $this->fail();
-		$this->assertSame(['ally', 'Alice', '/srv/new'], [$stored->getIdentifier(), $stored->getDisplayName(), $stored->getHome()]);
+		$this->assertSame([self::OTHER_BACKEND, 'other-1', 'ally', 'Alice', '/srv/new'], [$stored->getBackendId(), $stored->getExternalId(), $stored->getIdentifier(), $stored->getDisplayName(), $stored->getHome()]);
 	}
 
 	public function testChangesThroughAnotherInstanceAreNotHiddenByTheCache(): void {
 		$this->directory->assign(self::BACKEND, 'ext-1', 'carol');
 		$directory = $this->newDirectory();
-		$this->assertSame('carol', $directory->getByLegacyUid('CAROL')?->getIdentifier());
+		$this->assertSame(self::BACKEND, $directory->getByLegacyUid('CAROL')?->getBackendId());
 
-		$directory->setIdentifier(self::BACKEND, $directory->getByIdentifier('carol') ?? $this->fail(), 'caro');
+		$other = $this->newDirectory()->getByExternalId(self::BACKEND, 'ext-1') ?? $this->fail();
+		$this->assertSame(self::BACKEND, $directory->getByIdentifier('carol')?->getBackendId());
+		$directory->reassign(self::BACKEND, $directory->getByExternalId(self::BACKEND, 'ext-1') ?? $this->fail(), self::OTHER_BACKEND, 'other-1');
+		$directory->setIdentifier(self::BACKEND, $other, 'caro');
 
-		$this->assertSame('caro', $directory->getByLegacyUid('CAROL')?->getIdentifier());
+		$this->assertSame(self::OTHER_BACKEND, $directory->getByLegacyUid('CAROL')?->getBackendId());
 		$this->assertNull($directory->getByIdentifier('carol'));
 		$this->assertSame('carol', $directory->getByIdentifier('caro')?->getLegacyUid());
 	}
@@ -349,11 +415,10 @@ class UserDirectoryTest extends TestCase {
 	public function testChangesByAnotherBackendAreRefused(): void {
 		$entry = $this->directory->assign(self::BACKEND, 'ext-1', 'alice', 'Alice');
 		$changes = [
-			'setExternalId' => fn (): DirectoryEntry => $this->directory->setExternalId(self::OTHER_BACKEND, $entry, 'ext-2'),
-			'setExternalRef' => fn (): DirectoryEntry => $this->directory->setExternalRef(self::OTHER_BACKEND, $entry, 'ref'),
 			'setIdentifier' => fn (): DirectoryEntry => $this->directory->setIdentifier(self::OTHER_BACKEND, $entry, 'ally'),
 			'setDisplayName' => fn (): DirectoryEntry => $this->directory->setDisplayName(self::OTHER_BACKEND, $entry, 'Ally'),
 			'setHome' => fn (): DirectoryEntry => $this->directory->setHome(self::OTHER_BACKEND, $entry, '/srv/ally'),
+			'reassign' => fn (): DirectoryEntry => $this->directory->reassign(self::OTHER_BACKEND, $entry, self::OTHER_BACKEND, 'other-1'),
 			'unassign' => function () use ($entry): void {
 				$this->directory->unassign(self::OTHER_BACKEND, $entry);
 			},
@@ -381,5 +446,21 @@ class UserDirectoryTest extends TestCase {
 		}
 		$this->expectException(\InvalidArgumentException::class);
 		$this->directory->setPasswordHash(self::OTHER_BACKEND, $entry, 'hash2');
+	}
+
+	public function testReassignRemovesPasswordHashUnlessKept(): void {
+		$alice = $this->directory->assign(self::BACKEND, 'ext-1', 'alice');
+		$this->directory->setPasswordHash(self::BACKEND, $alice, 'hash-alice');
+		$bob = $this->directory->assign(self::BACKEND, 'ext-2', 'bob');
+		$this->directory->setPasswordHash(self::BACKEND, $bob, 'hash-bob');
+
+		$this->directory->reassign(self::BACKEND, $alice, self::BACKEND, 'ext-renamed', $alice->getExternalRef());
+		$this->assertSame('hash-alice', $this->directory->getPasswordHash(self::BACKEND, $alice));
+
+		$this->directory->reassign(self::BACKEND, $alice, self::OTHER_BACKEND, 'other-1');
+		$this->assertNull($this->directory->getPasswordHash(self::OTHER_BACKEND, $alice));
+
+		$this->directory->reassign(self::BACKEND, $bob, self::OTHER_BACKEND, 'other-2', keepPasswordHash: true);
+		$this->assertSame('hash-bob', $this->directory->getPasswordHash(self::OTHER_BACKEND, $bob));
 	}
 }

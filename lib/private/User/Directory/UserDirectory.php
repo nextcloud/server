@@ -175,15 +175,31 @@ class UserDirectory implements IUserDirectory {
 	}
 
 	#[Override]
-	public function setExternalId(string $backendId, IDirectoryEntry $entry, string $externalId): DirectoryEntry {
+	public function reassign(string $backendId, IDirectoryEntry $entry, string $targetBackendId, string $externalId, ?string $externalRef = null, bool $keepPasswordHash = false): DirectoryEntry {
 		$entry = $this->getBackendEntry($backendId, $entry);
-		$existing = $this->getByExternalId($entry->backend, $externalId);
-		if ($existing instanceof DirectoryEntry && $existing->getId() !== $entry->getId()) {
-			throw new AlreadyAssignedException('External id ' . $externalId . ' of backend ' . $entry->backend . ' is already assigned');
+		$externalRef = $externalRef === '' ? null : $externalRef;
+		foreach ([$this->getByExternalId($targetBackendId, $externalId), $externalRef === null ? null : $this->getByExternalRef($targetBackendId, $externalRef)] as $holder) {
+			if ($holder instanceof DirectoryEntry && $holder->getId() !== $entry->getId()) {
+				throw new AlreadyAssignedException('External id ' . $externalId . ' or reference of backend ' . $targetBackendId . ' is already assigned');
+			}
 		}
 
-		$this->update($entry, ['external_id' => $externalId], 'External id ' . $externalId . ' of backend ' . $entry->backend);
+		$externalRefHash = $externalRef === null ? null : $this->hashExternalRef($targetBackendId, $externalRef);
+		$values = [
+			'backend' => $targetBackendId,
+			'external_id' => $externalId,
+			'external_ref' => $externalRef,
+			'external_ref_hash' => $externalRefHash,
+		];
+		if ($targetBackendId !== $entry->backend && !$keepPasswordHash) {
+			$values['password'] = null;
+		}
+		$this->update($entry, $values, 'External id ' . $externalId . ' or reference of backend ' . $targetBackendId);
+
+		$entry->backend = $targetBackendId;
 		$entry->externalId = $externalId;
+		$entry->externalRef = $externalRef;
+		$entry->externalRefHash = $externalRefHash;
 		$this->cache($entry);
 		return $entry;
 	}
@@ -200,25 +216,6 @@ class UserDirectory implements IUserDirectory {
 		$this->update($entry, ['identifier' => $identifier, 'identifier_lower' => $identifierLower], 'Identifier ' . $identifier);
 		$entry->identifier = $identifier;
 		$entry->identifierLower = $identifierLower;
-		$this->cache($entry);
-		return $entry;
-	}
-
-	#[Override]
-	public function setExternalRef(string $backendId, IDirectoryEntry $entry, ?string $externalRef): DirectoryEntry {
-		$entry = $this->getBackendEntry($backendId, $entry);
-		$externalRef = $externalRef === '' ? null : $externalRef;
-		if ($externalRef !== null) {
-			$existing = $this->getByExternalRef($entry->backend, $externalRef);
-			if ($existing instanceof DirectoryEntry && $existing->getId() !== $entry->getId()) {
-				throw new AlreadyAssignedException('External reference ' . $externalRef . ' of backend ' . $entry->backend . ' is already assigned');
-			}
-		}
-
-		$externalRefHash = $externalRef === null ? null : $this->hashExternalRef($entry->backend, $externalRef);
-		$this->update($entry, ['external_ref' => $externalRef, 'external_ref_hash' => $externalRefHash], 'External reference ' . ($externalRef ?? '') . ' of backend ' . $entry->backend);
-		$entry->externalRef = $externalRef;
-		$entry->externalRefHash = $externalRefHash;
 		$this->cache($entry);
 		return $entry;
 	}
@@ -260,6 +257,18 @@ class UserDirectory implements IUserDirectory {
 	}
 
 	#[Override]
+	public function unassignAll(string $backendId): int {
+		$count = $this->repository->deleteByBackend($backendId);
+		$this->clearCaches();
+		return $count;
+	}
+
+	#[Override]
+	public function getByBackend(string $backendId, ?int $limit = null, ?int $offset = null, ?string $externalIdPrefix = null): array {
+		return $this->repository->findByBackend($backendId, $limit, $offset, $externalIdPrefix);
+	}
+
+	#[Override]
 	public function search(string $backendId, string $pattern, ?int $limit = null, ?int $offset = null, bool $matchEmail = true): array {
 		return $this->repository->search($backendId, $pattern, $limit, $offset, $matchEmail);
 	}
@@ -270,8 +279,8 @@ class UserDirectory implements IUserDirectory {
 	}
 
 	#[Override]
-	public function count(string $backendId): int {
-		return $this->repository->countByBackend($backendId);
+	public function count(string $backendId, ?string $externalIdPrefix = null): int {
+		return $this->repository->countByBackend($backendId, $externalIdPrefix);
 	}
 
 	/**
