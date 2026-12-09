@@ -8,12 +8,14 @@
 
 namespace Test\User;
 
+use NCU\User\Directory\IUserDirectory;
 use OC\User\Database;
 use OC\User\User;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\HintException;
 use OCP\IConfig;
+use OCP\IDBConnection;
 use OCP\Security\Events\ValidatePasswordPolicyEvent;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\Group;
@@ -40,7 +42,9 @@ class DatabaseTest extends Backend {
 	protected function setUp(): void {
 		parent::setUp();
 
-		$this->backend = $this->createInstanceWithMocks(Database::class);
+		$this->backend = $this->createInstanceWithMocks(Database::class, [
+			IUserDirectory::class => Server::get(IUserDirectory::class),
+		]);
 
 		foreach ($this->backend->getUsers() as $user) {
 			$this->backend->deleteUser($user);
@@ -175,8 +179,8 @@ class DatabaseTest extends Backend {
 		$this->backend->createUser($user, 'pass1');
 		$email = "$user@nextcloud.com";
 
-		$config = Server::get(IConfig::class);
-		$config->setUserValue($user, 'settings', 'email', $email);
+		$userObject = new User($user, $this->backend, Server::get(IEventDispatcher::class));
+		$userObject->setSystemEMailAddress($email);
 
 		try {
 			// The email address can be used to log in ...
@@ -190,8 +194,9 @@ class DatabaseTest extends Backend {
 			$this->assertFalse($this->backend->getHome($email));
 			$this->assertTrue($this->backend->userExists($user));
 		} finally {
-			$config->deleteUserValue($user, 'settings', 'email');
+			$userObject->setSystemEMailAddress('');
 		}
+		$this->assertFalse($this->backend->checkPassword($email, 'pass1'));
 	}
 
 	public function testEmailLoginAfterUserIdLookup(): void {
@@ -199,8 +204,8 @@ class DatabaseTest extends Backend {
 		$this->backend->createUser($user, 'pass1');
 		$email = "$user@nextcloud.com";
 
-		$config = Server::get(IConfig::class);
-		$config->setUserValue($user, 'settings', 'email', $email);
+		$userObject = new User($user, $this->backend, Server::get(IEventDispatcher::class));
+		$userObject->setSystemEMailAddress($email);
 
 		try {
 			// Looking the email up as a user id must not poison the login lookup
@@ -208,7 +213,86 @@ class DatabaseTest extends Backend {
 			$this->assertSame($user, $this->backend->checkPassword($email, 'pass1'));
 			$this->assertSame($user, $this->backend->getUserNameFromLoginName($email));
 		} finally {
-			$config->deleteUserValue($user, 'settings', 'email');
+			$userObject->setSystemEMailAddress('');
 		}
+	}
+
+	public function testUserOfAnotherBackendIsIgnored(): void {
+		$user = $this->getUniqueID('test_');
+		$directory = Server::get(IUserDirectory::class);
+		$entry = $directory->assign('other', 'external-' . $user, $user);
+
+		try {
+			$this->assertFalse($this->backend->userExists($user));
+			$this->assertFalse($this->backend->createUser($user, 'pass1'));
+			$this->assertFalse($this->backend->checkPassword($user, 'pass1'));
+			$this->assertFalse($this->backend->deleteUser($user));
+			$this->assertNotContains($user, $this->backend->getUsers($user));
+		} finally {
+			$directory->unassign($entry->getBackendId(), $entry);
+		}
+	}
+
+	public function testUserIdLookupIsCaseInsensitive(): void {
+		$user = $this->getUser();
+		$this->backend->createUser($user, 'pass1');
+
+		$this->assertTrue($this->backend->userExists(strtoupper($user)));
+		$this->assertSame($user, $this->backend->getRealUID(strtoupper($user)));
+		$this->assertSame($user, $this->backend->checkPassword(strtoupper($user), 'pass1'));
+		$this->assertFalse($this->backend->createUser(strtoupper($user), 'pass1'));
+	}
+
+	public function testSearchKnownUsersByDisplayName(): void {
+		$searcher = $this->getUniqueID('searcher_');
+		$known = $this->getUser();
+		$unknown = $this->getUser();
+		$this->backend->createUser($known, 'pass1');
+		$this->backend->createUser($unknown, 'pass1');
+		$this->backend->setDisplayName($known, 'Known Person');
+		$this->backend->setDisplayName($unknown, 'Unknown Person');
+
+		$connection = Server::get(IDBConnection::class);
+		$qb = $connection->getQueryBuilder();
+		$qb->insert('known_users')
+			->values([
+				'known_to' => $qb->createNamedParameter($searcher),
+				'known_user' => $qb->createNamedParameter($known),
+			])
+			->executeStatement();
+
+		try {
+			$this->assertSame([$known => 'Known Person'], $this->backend->searchKnownUsersByDisplayName($searcher, 'person'));
+		} finally {
+			$qb = $connection->getQueryBuilder();
+			$qb->delete('known_users')
+				->where($qb->expr()->eq('known_to', $qb->createNamedParameter($searcher)))
+				->executeStatement();
+		}
+	}
+
+	public function testLoginWithChangedName(): void {
+		$user = $this->getUser();
+		$this->backend->createUser($user, 'pass1');
+		$directory = Server::get(IUserDirectory::class);
+		$directory->setName(Database::BACKEND_ID, $directory->getByLegacyUid($user), 'renamed_' . $user);
+
+		$this->assertSame($user, $this->backend->checkPassword('RENAMED_' . $user, 'pass1'));
+		$this->assertSame($user, $this->backend->getUserNameFromLoginName('renamed_' . $user));
+		$this->assertFalse($this->backend->checkPassword($user, 'pass1'));
+		$this->assertTrue($this->backend->userExists($user));
+		$this->assertFalse($this->backend->userExists('renamed_' . $user));
+		$this->assertFalse($this->backend->createUser('renamed_' . $user, 'pass1'));
+	}
+
+	public function testCustomHome(): void {
+		$user = $this->getUser();
+		$this->backend->createUser($user, 'pass1');
+		$dataDirectory = Server::get(IConfig::class)->getSystemValueString('datadirectory', \OC::$SERVERROOT . '/data');
+		$this->assertSame($dataDirectory . '/' . $user, $this->backend->getHome($user));
+
+		$directory = Server::get(IUserDirectory::class);
+		$directory->setHome(Database::BACKEND_ID, $directory->getByLegacyUid($user), '/srv/homes/' . $user);
+		$this->assertSame('/srv/homes/' . $user, $this->backend->getHome($user));
 	}
 }
