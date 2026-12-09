@@ -40,12 +40,12 @@ class UserConfigTest extends TestCase {
 	private LoggerInterface $logger;
 	private ICrypto $crypto;
 	private IEventDispatcher $dispatcher;
-	private array $originalPreferences;
+	private static array $originalPreferences;
 
 	/**
 	 * @var array<string, array<string, array<array<string, string, int, bool, bool>>> [userId => [appId => prefKey, prefValue, valueType, lazy, sensitive]]]
 	 */
-	private array $basePreferences
+	private static array $basePreferences
 		= [
 			'user1'
 				=> [
@@ -177,6 +177,19 @@ class UserConfigTest extends TestCase {
 		];
 
 	#[\Override]
+	public static function setUpBeforeClass(): void {
+		parent::setUpBeforeClass();
+
+		// storing current preferences, restored after the class
+		$sql = Server::get(IDBConnection::class)->getQueryBuilder();
+		$sql->select('*')
+			->from('preferences');
+		$result = $sql->executeQuery();
+		self::$originalPreferences = $result->fetchAllAssociative();
+		$result->closeCursor();
+	}
+
+	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
 
@@ -188,107 +201,120 @@ class UserConfigTest extends TestCase {
 		$this->crypto = Server::get(ICrypto::class);
 		$this->dispatcher = Server::get(IEventDispatcher::class);
 
-		// storing current preferences and emptying the data table
-		$sql = $this->connection->getQueryBuilder();
-		$sql->select('*')
-			->from('preferences');
-		$result = $sql->executeQuery();
-		$this->originalPreferences = $result->fetchAllAssociative();
-		$result->closeCursor();
+		// One transaction, so the rows aren't committed one by one
+		try {
+			$this->connection->beginTransaction();
+			$sql = $this->connection->getQueryBuilder();
+			$sql->delete('preferences');
+			$sql->executeStatement();
 
-		$sql = $this->connection->getQueryBuilder();
-		$sql->delete('preferences');
-		$sql->executeStatement();
+			$sql = $this->connection->getQueryBuilder();
+			$sql->insert('preferences')
+				->values(
+					[
+						'userid' => $sql->createParameter('userid'),
+						'appid' => $sql->createParameter('appid'),
+						'configkey' => $sql->createParameter('configkey'),
+						'configvalue' => $sql->createParameter('configvalue'),
+						'type' => $sql->createParameter('type'),
+						'lazy' => $sql->createParameter('lazy'),
+						'flags' => $sql->createParameter('flags'),
+						'indexed' => $sql->createParameter('indexed')
+					]
+				);
 
-		$sql = $this->connection->getQueryBuilder();
-		$sql->insert('preferences')
-			->values(
-				[
-					'userid' => $sql->createParameter('userid'),
-					'appid' => $sql->createParameter('appid'),
-					'configkey' => $sql->createParameter('configkey'),
-					'configvalue' => $sql->createParameter('configvalue'),
-					'type' => $sql->createParameter('type'),
-					'lazy' => $sql->createParameter('lazy'),
-					'flags' => $sql->createParameter('flags'),
-					'indexed' => $sql->createParameter('indexed')
-				]
-			);
+			foreach (self::$basePreferences as $userId => $userData) {
+				foreach ($userData as $appId => $appData) {
+					foreach ($appData as $key => $row) {
+						$value = $row[1];
+						$type = ($row[2] ?? ValueType::MIXED)->value;
 
-		foreach ($this->basePreferences as $userId => $userData) {
-			foreach ($userData as $appId => $appData) {
-				foreach ($appData as $key => $row) {
-					$value = $row[1];
-					$type = ($row[2] ?? ValueType::MIXED)->value;
-
-					if ($type === ValueType::ARRAY->value) {
-						$value = json_encode($value);
-					}
-
-					if ($type === ValueType::BOOL->value && $value === false) {
-						$value = '0';
-					}
-
-					$flags = $row[4] ?? 0;
-					if ((UserConfig::FLAG_SENSITIVE & $flags) !== 0) {
-						if (!isset($this->basePreferences[$userId][$appId][$key]['encrypted'])) {
-							$value = self::invokePrivate(UserConfigEntry::class, 'ENCRYPTION_PREFIX')
-								. $this->crypto->encrypt((string)$value);
-							$this->basePreferences[$userId][$appId][$key]['encrypted'] = $value;
-						} else {
-							$value = $this->basePreferences[$userId][$appId][$key]['encrypted'];
+						if ($type === ValueType::ARRAY->value) {
+							$value = json_encode($value);
 						}
-					} else {
-						$indexed = (($row[5] ?? false) === true) ? $value : '';
-					}
 
-					$sql->setParameters(
-						[
-							'userid' => $userId,
-							'appid' => $appId,
-							'configkey' => $row[0],
-							'configvalue' => $value,
-							'type' => $type,
-							'lazy' => (($row[3] ?? false) === true) ? 1 : 0,
-							'flags' => $flags,
-							'indexed' => $indexed ?? ''
-						]
-					)->executeStatement();
+						if ($type === ValueType::BOOL->value && $value === false) {
+							$value = '0';
+						}
+
+						$flags = $row[4] ?? 0;
+						if ((UserConfig::FLAG_SENSITIVE & $flags) !== 0) {
+							if (!isset(self::$basePreferences[$userId][$appId][$key]['encrypted'])) {
+								$value = self::invokePrivate(UserConfigEntry::class, 'ENCRYPTION_PREFIX')
+									. $this->crypto->encrypt((string)$value);
+								self::$basePreferences[$userId][$appId][$key]['encrypted'] = $value;
+							} else {
+								$value = self::$basePreferences[$userId][$appId][$key]['encrypted'];
+							}
+						} else {
+							$indexed = (($row[5] ?? false) === true) ? $value : '';
+						}
+
+						$sql->setParameters(
+							[
+								'userid' => $userId,
+								'appid' => $appId,
+								'configkey' => $row[0],
+								'configvalue' => $value,
+								'type' => $type,
+								'lazy' => (($row[3] ?? false) === true) ? 1 : 0,
+								'flags' => $flags,
+								'indexed' => $indexed ?? ''
+							]
+						)->executeStatement();
+					}
 				}
 			}
+			$this->connection->commit();
+		} catch (\Throwable $e) {
+			if ($this->connection->inTransaction()) {
+				$this->connection->rollBack();
+			}
+			throw $e;
 		}
 	}
 
 	#[\Override]
-	protected function tearDown(): void {
-		$sql = $this->connection->getQueryBuilder();
-		$sql->delete('preferences');
-		$sql->executeStatement();
-
-		$sql = $this->connection->getQueryBuilder();
-		$sql->insert('preferences')
-			->values(
-				[
-					'userid' => $sql->createParameter('userid'),
-					'appid' => $sql->createParameter('appid'),
-					'configkey' => $sql->createParameter('configkey'),
-					'configvalue' => $sql->createParameter('configvalue'),
-					'lazy' => $sql->createParameter('lazy'),
-					'type' => $sql->createParameter('type'),
-				]
-			);
-
-		foreach ($this->originalPreferences as $key => $configs) {
-			$sql->setParameter('userid', $configs['userid'])
-				->setParameter('appid', $configs['appid'])
-				->setParameter('configkey', $configs['configkey'])
-				->setParameter('configvalue', $configs['configvalue'])
-				->setParameter('lazy', ((int)$configs['lazy'] === 1) ? '1' : '0')
-				->setParameter('type', $configs['type']);
+	public static function tearDownAfterClass(): void {
+		$connection = Server::get(IDBConnection::class);
+		try {
+			$connection->beginTransaction();
+			$sql = $connection->getQueryBuilder();
+			$sql->delete('preferences');
 			$sql->executeStatement();
-		}
 
-		parent::tearDown();
+			$sql = $connection->getQueryBuilder();
+			$sql->insert('preferences')
+				->values(
+					[
+						'userid' => $sql->createParameter('userid'),
+						'appid' => $sql->createParameter('appid'),
+						'configkey' => $sql->createParameter('configkey'),
+						'configvalue' => $sql->createParameter('configvalue'),
+						'lazy' => $sql->createParameter('lazy'),
+						'type' => $sql->createParameter('type'),
+					]
+				);
+
+			foreach (self::$originalPreferences as $configs) {
+				$sql->setParameter('userid', $configs['userid'])
+					->setParameter('appid', $configs['appid'])
+					->setParameter('configkey', $configs['configkey'])
+					->setParameter('configvalue', $configs['configvalue'])
+					->setParameter('lazy', ((int)$configs['lazy'] === 1) ? '1' : '0')
+					->setParameter('type', $configs['type']);
+				$sql->executeStatement();
+			}
+			$connection->commit();
+			self::$originalPreferences = [];
+		} catch (\Throwable $e) {
+			if ($connection->inTransaction()) {
+				$connection->rollBack();
+			}
+			throw $e;
+		} finally {
+			parent::tearDownAfterClass();
+		}
 	}
 
 	/**
@@ -321,7 +347,7 @@ class UserConfigTest extends TestCase {
 			$this->assertTrue(isset($status['fastCache'][$preLoadUser]), $msg);
 			$this->assertFalse(isset($status['lazyCache'][$preLoadUser]), $msg);
 
-			$apps = array_values(array_diff(array_keys($this->basePreferences[$preLoadUser]), ['only-lazy']));
+			$apps = array_values(array_diff(array_keys(self::$basePreferences[$preLoadUser]), ['only-lazy']));
 			$this->assertEqualsCanonicalizing($apps, array_keys($status['fastCache'][$preLoadUser]), $msg);
 			$this->assertSame([], $status['lazyCache'][$preLoadUser] ?? [], $msg);
 		}
@@ -331,7 +357,7 @@ class UserConfigTest extends TestCase {
 
 	public function testGetUserIdsEmpty(): void {
 		$userConfig = $this->generateUserConfig();
-		$this->assertEqualsCanonicalizing(array_keys($this->basePreferences), $userConfig->getUserIds());
+		$this->assertEqualsCanonicalizing(array_keys(self::$basePreferences), $userConfig->getUserIds());
 	}
 
 	public function testGetUserIds(): void {
@@ -342,14 +368,14 @@ class UserConfigTest extends TestCase {
 	public function testGetApps(): void {
 		$userConfig = $this->generateUserConfig();
 		$this->assertEqualsCanonicalizing(
-			array_keys($this->basePreferences['user1']), $userConfig->getApps('user1')
+			array_keys(self::$basePreferences['user1']), $userConfig->getApps('user1')
 		);
 	}
 
 	public function testGetKeys(): void {
 		$userConfig = $this->generateUserConfig(['user1']);
 		$this->assertEqualsCanonicalizing(
-			array_keys($this->basePreferences['user1']['app1']), $userConfig->getKeys('user1', 'app1')
+			array_keys(self::$basePreferences['user1']['app1']), $userConfig->getKeys('user1', 'app1')
 		);
 	}
 
