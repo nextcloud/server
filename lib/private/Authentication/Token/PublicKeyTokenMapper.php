@@ -60,6 +60,11 @@ class PublicKeyTokenMapper extends QBMapper {
 	 * @return int number of deleted tokens
 	 */
 	public function invalidateExpired(int $expiredBefore): int {
+		// OAuth tokens stay expired between refreshes, and the refresh still needs them
+		$oauthTokens = $this->db->getQueryBuilder();
+		$oauthTokens->select('token_id')
+			->from('oauth2_access_tokens');
+
 		$qb = $this->db->getQueryBuilder();
 		return $qb->delete($this->tableName)
 			->where($qb->expr()->isNotNull('expires'))
@@ -67,6 +72,7 @@ class PublicKeyTokenMapper extends QBMapper {
 			->andWhere($qb->expr()->lt('expires', $qb->createNamedParameter($expiredBefore, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->neq('type', $qb->createNamedParameter(IToken::WIPE_TOKEN, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->eq('version', $qb->createNamedParameter(PublicKeyToken::VERSION, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->notIn('id', $qb->createFunction($oauthTokens->getSQL())))
 			->executeStatement();
 	}
 
