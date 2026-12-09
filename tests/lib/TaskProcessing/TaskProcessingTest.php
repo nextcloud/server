@@ -10,7 +10,7 @@ namespace Test\TaskProcessing;
 use OC\AppFramework\Bootstrap\Coordinator;
 use OC\AppFramework\Bootstrap\RegistrationContext;
 use OC\AppFramework\Bootstrap\ServiceRegistration;
-use OC\Repair\CleanUpTasksOfDeletedUsers;
+use OC\Core\Migrations\Version36000Date20261209140000;
 use OC\TaskProcessing\Db\Task as DbTask;
 use OC\TaskProcessing\Db\TaskMapper;
 use OC\TaskProcessing\Listeners\UserDeletedTaskCleanupListener;
@@ -2176,7 +2176,7 @@ class TaskProcessingTest extends \Test\TestCase {
 		}
 	}
 
-	public function testRepairStepShouldCleanUpTasksOfDeletedUsers(): void {
+	public function testMigrationShouldCleanUpTasksOfDeletedUsers(): void {
 		$userManager = Server::get(IUserManager::class);
 		if (!$userManager->userExists(self::TEST_USER2)) {
 			$userManager->createUser(self::TEST_USER2, 'test');
@@ -2284,7 +2284,7 @@ class TaskProcessingTest extends \Test\TestCase {
 		}
 		$t2iFolder->newFolder((string)$t2iTask->getId());
 
-		$repairStep = new CleanUpTasksOfDeletedUsers(
+		$migration = new Version36000Date20261209140000(
 			$db,
 			$userManager,
 			$this->manager,
@@ -2294,7 +2294,7 @@ class TaskProcessingTest extends \Test\TestCase {
 		);
 		$output = $this->createMock(IOutput::class);
 		$output->expects(self::once())->method('info')->with(self::stringContains('1'));
-		$repairStep->run($output);
+		$migration->postSchemaChange($output, static fn () => null, []);
 
 		// The task rows of the deleted user are gone, the other user's are kept
 		self::assertSame([], $this->taskMapper->findByUserAndTaskType(self::TEST_DELETED_USER));

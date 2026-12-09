@@ -19,7 +19,6 @@ use OC\Repair\AddMovePreviewJob;
 use OC\Repair\AddRemoveOldTasksBackgroundJob;
 use OC\Repair\CleanTags;
 use OC\Repair\CleanUpAbandonedApps;
-use OC\Repair\CleanUpTasksOfDeletedUsers;
 use OC\Repair\ClearFrontendCaches;
 use OC\Repair\ClearGeneratedAvatarCache;
 use OC\Repair\Collation;
@@ -194,7 +193,6 @@ class Repair implements IOutput {
 			Server::get(CleanUpAbandonedApps::class),
 			Server::get(AddMissingSecretJob::class),
 			Server::get(AddRemoveOldTasksBackgroundJob::class),
-			Server::get(CleanUpTasksOfDeletedUsers::class),
 			Server::get(AddMetadataGenerationJob::class),
 			Server::get(RepairLogoDimension::class),
 			Server::get(RemoveLegacyDatadirFile::class),
