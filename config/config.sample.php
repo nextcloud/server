@@ -591,9 +591,27 @@ $CONFIG = [
 	 * Only tokens created after setting this value are affected, existing tokens
 	 * keep their current expiration date.
 	 *
+	 * Expired tokens stay listed for ``token_auth_expired_token_retention``, so
+	 * users can still regenerate them in their security settings.
+	 *
 	 * Defaults to ``0``
 	 */
 	'token_auth_max_lifetime' => 0,
+
+	/**
+	 * Keep tokens past their expiration date for this many seconds before
+	 * deleting them. This covers tokens capped by ``token_auth_max_lifetime``
+	 * as well as OAuth2 and other tokens with an expiration date.
+	 *
+	 * During that time a client still sending the token is rejected without
+	 * counting as a failed login, users still see the token and can regenerate
+	 * it. Once deleted, the token is treated like a wrong password and counts
+	 * towards brute force protection, so keep this at least as long as devices
+	 * usually stay offline.
+	 *
+	 * Defaults to ``604800`` (7 days)
+	 */
+	'token_auth_expired_token_retention' => 60 * 60 * 24 * 7,
 
 	/**
 	 * Whether the brute force protection shipped with Nextcloud should be enabled or not.
