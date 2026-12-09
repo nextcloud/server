@@ -232,7 +232,6 @@ OC.L10N.register(
     "System Address Book" : "Kerfisnafnaskrá",
     "DAV system address book" : "DAV-kerfisnafnaskrá",
     "No outstanding DAV system address book sync." : "Engar eftirstandandi samstillingar við DAV-kerfisnafnaskrá.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Samstilling við DAV-nafnaskrá kerfisins hefur ekki enn verið keyrð, þar sem tilvikið þitt er með fleiri en 1000 notendur eða að villa hefur komið upp. Keyrðu samstillinguna handvirkt með því að kalla á occ dav:sync-system-addressbook\".",
     "DAV system address book size" : "Stærð DAV-kerfisnafnaskrár",
     "The system address book is disabled" : "Kerfisnafnaskráin er óvirk",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "Kerfisnafnaskráin er virk, en hún inniheldur fleiri en uppsett takmörk við %d tengiliði",
@@ -335,6 +334,7 @@ OC.L10N.register(
     "Occurring:" : "Gerist:",
     "More options at %s" : "Fleiri valkostir á %s",
     "Due on %s by %s" : "Á að ljúka %s af %s",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Samstilling við DAV-nafnaskrá kerfisins hefur ekki enn verið keyrð, þar sem tilvikið þitt er með fleiri en 1000 notendur eða að villa hefur komið upp. Keyrðu samstillinguna handvirkt með því að kalla á occ dav:sync-system-addressbook\".",
     "Delegate:" : "Framvísa:"
 },
 "nplurals=2; plural=(n % 10 != 1 || n % 100 == 11);");

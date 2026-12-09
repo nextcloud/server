@@ -119,7 +119,6 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "S'ha produït un error no especificat. Verifiqueu el registre i els paràmetres.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "El filtre de cerca no és vàlid, probablement a causa de problemes de sintaxi com el nombre impar de parèntesis oberts i tancats. Reviseu.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "S'ha produït un error de connexió a LDAP/AD. Comproveu el servidor, el port i les credencials.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Falta el marcador de posició \"%uid\". Se substituirà pel nom d'inici de sessió en consultar LDAP/AD.",
     "LDAP/AD Username:" : "Nom d'usuari LDAP/AD:",
     "LDAP/AD Email Address:" : "Adreça de correu electrònic LDAP/AD:",
     "Other Attributes:" : "Altres atributs:",
@@ -164,6 +163,7 @@ OC.L10N.register(
     "An error occurred" : "S'ha produït un error",
     "Mode switch" : "Canvia el mode",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Si canvieu el mode, habilitareu les consultes LDAP automàtiques. Depenent de la vostra mida LDAP, poden trigar una estona. Voleu canviar el mode?",
-    "Confirm" : "Confirma"
+    "Confirm" : "Confirma",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Falta el marcador de posició \"%uid\". Se substituirà pel nom d'inici de sessió en consultar LDAP/AD."
 },
 "nplurals=2; plural=(n != 1);");

@@ -913,6 +913,7 @@
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Toto komunitné vydanie Nextcloudu nie je podporované a okamžité upozornenia nie sú dostupné.",
     "Two-factor authentication" : "Dvojfaktorové overovanie",
     "Open documentation" : "Otvoriť dokumentáciu",
+    "Using a second factor besides a password increases security. Make sure that any third-party applications that connect to Nextcloud use app passwords before enabling two-factor authentication." : "Použitie druhého faktora okrem hesla zvyšuje bezpečnosť. Pred zapnutím dvojfaktorového overenia sa uistite, že aplikácie tretích strán pripájajúce sa k Nextcloudu používajú heslá aplikácií.",
     "Could not remove app." : "Aplikáciu sa nepodarilo odstrániť.",
     "Could not update app." : "Nepodarilo sa aktualizovať aplikáciu.",
     "The new email address is %s" : "Nová e-mailová adresa je %s",

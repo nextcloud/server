@@ -285,7 +285,6 @@ OC.L10N.register(
     "Enable System Address Book in DAV clients" : "在 DAV 客戶端啟用系統通訊錄",
     "DAV system address book" : "DAV 系統通訊錄",
     "No outstanding DAV system address book sync." : "沒有未完成的 DAV 系統通訊錄同步。",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "DAV 系統通訊錄同步尚未執行，因為您的站台有超過 1000 位使用者，或是因為遇到錯誤。請透過呼叫「occ dav:sync-system-addressbook」手動執行同步。",
     "DAV system address book size" : "DAV 系統通訊錄大小",
     "The system address book is disabled" : "系統通訊錄已停用",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "系統通訊錄已啟用，但其中聯絡人數量超過設定 %d 個的上限。",
@@ -388,6 +387,7 @@ OC.L10N.register(
     "Occurring:" : "發生：",
     "More options at %s" : "%s 有更多選項",
     "Due on %s by %s" : "到期於 %s 由 %s",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "DAV 系統通訊錄同步尚未執行，因為您的站台有超過 1000 位使用者，或是因為遇到錯誤。請透過呼叫「occ dav:sync-system-addressbook」手動執行同步。",
     "Delegate:" : "委派："
 },
 "nplurals=1; plural=0;");

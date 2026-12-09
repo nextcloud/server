@@ -152,7 +152,6 @@ OC.L10N.register(
     "Due on %s" : "Due on %s",
     "DAV system address book" : "DAV system address book",
     "No outstanding DAV system address book sync." : "No outstanding DAV system address book sync.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\".",
     "WebDAV endpoint" : "WebDAV endpoint",
     "Your web server is not yet properly set up to allow file synchronization, because the WebDAV interface seems to be broken." : "Your web server is not yet properly set up to allow file synchronization, because the WebDAV interface seems to be broken.",
     "Calendars including events, details and attendees" : "Calendars including events, details and attendees",
@@ -225,6 +224,7 @@ OC.L10N.register(
     "Location:" : "Location:",
     "Link:" : "Link:",
     "More options at %s" : "More options at %s",
-    "Due on %s by %s" : "Due on %s by %s"
+    "Due on %s by %s" : "Due on %s by %s",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"."
 },
 "nplurals=2; plural=(n!=1);");

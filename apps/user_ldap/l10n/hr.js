@@ -126,7 +126,6 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "Došlo je do neodređene pogreške. Provjerite zapis i postavke.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "Nevažeći filtar za pretraživanje, vjerojatno zbog problema sa sintaksom kao što je nejednak broj otvorenih i zatvorenih zagrada. Provjerite.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "Došlo je do pogreške s LDAP-om/AD-om, provjerite računalo, port i vjerodajnice.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Nedostaje „%uid”. Zamijenit će se imenom za prijavu kada se šalje upit LDAP-u/AD-u.",
     "When logging in, {instanceName} will find the user based on the following attributes:" : "Prilikom prijave, {instanceName} će pronaći korisnika na temelju sljedećih atributa:",
     "Allows login against the LDAP/AD username, which is either 'uid' or 'sAMAccountName' and will be detected." : "Omogućuje prijavu provjerom LDAP/AD korisničkog imena sukladno postavkama „uid” ili „sAMAccountName”.",
     "LDAP/AD Username:" : "LDAP/AD korisničko ime:",
@@ -197,6 +196,7 @@ OC.L10N.register(
     "Mode switch" : "Prebaci način rada",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Promjena načina rada omogućit će automatske LDAP upite. Ovisno o veličini LDAP-a, upiti mogu potrajati neko duže vrijeme. Želite li još uvijek prebaciti način rada?",
     "Confirm" : "Potvrdi",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Nedostaje „%uid”. Zamijenit će se imenom za prijavu kada se šalje upit LDAP-u/AD-u.",
     "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Definira filtar koji se primjenjuje prilikom prijave. „%%uid” zamjenjuje korisničko tijekom prijave. Primjer: „uid=%%uid”",
     "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Filtar određuje koji će LDAP korisnici imati pristup instanci {instanceName}."
 },

@@ -913,6 +913,7 @@
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "不支援 Nextcloud 的這個社群版本，且即時通知不可用。",
     "Two-factor authentication" : "雙重認證",
     "Open documentation" : "開啟使用手冊",
+    "Using a second factor besides a password increases security. Make sure that any third-party applications that connect to Nextcloud use app passwords before enabling two-factor authentication." : "除了密碼外，使用第二種驗證因素可提高安全性。啟用雙重驗證前，請確保所有連接至 Nextcloud 的第三方應用程式均使用應用程式密碼。",
     "Could not remove app." : "無法移除應用程式。",
     "Could not update app." : "無法更新應用程式。",
     "The new email address is %s" : "新的電郵地址為 %s",
