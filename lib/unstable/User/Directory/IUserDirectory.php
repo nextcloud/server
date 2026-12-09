@@ -1,0 +1,155 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace NCU\User\Directory;
+
+/**
+ * Central directory of the users of all user backends.
+ *
+ * User backends store the identity of their users here instead of in their own
+ * tables. The directory guarantees that a user id, the id returned by
+ * {@see \OCP\IUser::getUID()}, is assigned to a single backend, and that each
+ * backend's external id maps to a single user id.
+ *
+ * Each user also has a login name. It defaults to the
+ * user id and can be changed later, while the user id stays the same.
+ * A user id or a login name is never used by two different users,
+ * neither as user id nor as login name, case-insensitively.
+ *
+ * @experimental 36.0.0
+ */
+interface IUserDirectory {
+	/**
+	 * Look up a user by user id, case-insensitively, regardless of the backend owning it
+	 *
+	 * @experimental 36.0.0
+	 */
+	public function getByUid(string $uid): ?IDirectoryEntry;
+
+	/**
+	 * Look up a user by login name, case-insensitively, regardless of the backend owning it
+	 *
+	 * @experimental 36.0.0
+	 */
+	public function getByLoginName(string $loginName): ?IDirectoryEntry;
+
+	/**
+	 * @experimental 36.0.0
+	 */
+	public function getByExternalId(string $backendId, string $externalId): ?IDirectoryEntry;
+
+	/**
+	 * Look up a user of a backend by its external reference, compared exactly
+	 *
+	 * @experimental 36.0.0
+	 */
+	public function getByExternalRef(string $backendId, string $externalRef): ?IDirectoryEntry;
+
+	/**
+	 * Look up users of a backend by their external references, compared exactly
+	 *
+	 * @param list<string> $externalRefs
+	 * @return array<array-key, IDirectoryEntry> the users found, by external reference; numeric ones are integer keys
+	 * @experimental 36.0.0
+	 */
+	public function getByExternalRefs(string $backendId, array $externalRefs): array;
+
+	/**
+	 * Users of a backend whose email address, as set in their user preferences, is $email,
+	 * compared case-insensitively
+	 *
+	 * @return list<IDirectoryEntry>
+	 * @experimental 36.0.0
+	 */
+	public function getByEmail(string $backendId, string $email): array;
+
+	/**
+	 * Assign a user id to a user of a backend
+	 *
+	 * @param ?string $loginName The user id when null
+	 * @param ?string $externalRef Locator of the user within the backend, see {@see IDirectoryEntry::getExternalRef()}
+	 * @throws AlreadyAssignedException if the user id or login name is taken, or the external id or reference is already assigned within the backend
+	 * @experimental 36.0.0
+	 */
+	public function assign(string $backendId, string $externalId, string $uid, ?string $displayName = null, ?string $loginName = null, ?string $externalRef = null): IDirectoryEntry;
+
+	/**
+	 * Change the external reference of a user, or remove it with null
+	 *
+	 * @throws AlreadyAssignedException if another user of the backend has this external reference
+	 * @throws \InvalidArgumentException if the user belongs to another backend
+	 * @experimental 36.0.0
+	 */
+	public function setExternalRef(string $backendId, IDirectoryEntry $entry, ?string $externalRef): IDirectoryEntry;
+
+	/**
+	 * Change the login name of a user
+	 *
+	 * @throws AlreadyAssignedException if the login name is taken by another user
+	 * @throws \InvalidArgumentException if the user belongs to another backend
+	 * @experimental 36.0.0
+	 */
+	public function setLoginName(string $backendId, IDirectoryEntry $entry, string $loginName): IDirectoryEntry;
+
+	/**
+	 * @throws \InvalidArgumentException if the user belongs to another backend
+	 * @experimental 36.0.0
+	 */
+	public function setDisplayName(string $backendId, IDirectoryEntry $entry, ?string $displayName): IDirectoryEntry;
+
+	/**
+	 * Store the password hash of a user of the backend, created with
+	 * {@see \OCP\Security\IHasher}, or null to remove it
+	 *
+	 * @throws \InvalidArgumentException if the user belongs to another backend
+	 * @experimental 36.0.0
+	 */
+	public function setPasswordHash(string $backendId, IDirectoryEntry $entry, ?string $hash): IDirectoryEntry;
+
+	/**
+	 * Set the absolute path of the user's home directory, or null for the default location
+	 *
+	 * @throws \InvalidArgumentException if the user belongs to another backend
+	 * @experimental 36.0.0
+	 */
+	public function setHome(string $backendId, IDirectoryEntry $entry, ?string $home): IDirectoryEntry;
+
+	/**
+	 * Remove a user from the directory, freeing its user id
+	 *
+	 * @throws \InvalidArgumentException if the user belongs to another backend
+	 * @experimental 36.0.0
+	 */
+	public function unassign(string $backendId, IDirectoryEntry $entry): void;
+
+	/**
+	 * Search the users of a backend by user id, login name, display name or email address,
+	 * ordered by display name
+	 *
+	 * @return list<IDirectoryEntry>
+	 * @experimental 36.0.0
+	 */
+	public function search(string $backendId, string $pattern, ?int $limit = null, ?int $offset = null): array;
+
+	/**
+	 * Search the users of a backend known to $searcher by user id, login name or display name,
+	 * ordered by display name
+	 *
+	 * @return list<IDirectoryEntry>
+	 * @experimental 36.0.0
+	 */
+	public function searchKnownUsers(string $backendId, string $searcher, string $pattern, ?int $limit = null, ?int $offset = null): array;
+
+	/**
+	 * Number of users owned by a backend
+	 *
+	 * @experimental 36.0.0
+	 */
+	public function count(string $backendId): int;
+}
