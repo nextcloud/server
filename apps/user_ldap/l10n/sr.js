@@ -127,7 +127,6 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "Десила се непозната грешка. Погледајте дневник и подешавања.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "Филтер претраге је неисправан, вероватно због синтаксе попут неједнаког броја отворених и затворених заграда. Проверите.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "Дошло је до грешко приликом повезивања на LDAP/AD. Молимо вас да проверите хост, порт и креденцијале.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Недостаје „%uid” чувар места. Замениће се именом за пријаву када се буде вршио упит LDAP/AD.",
     "When logging in, {instanceName} will find the user based on the following attributes:" : "При пријављивању, {instanceName} ће пронаћи корисника на основу следећих атрибута:",
     "LDAP/AD Username:" : "LDAP/AD корисничко име:",
     "LDAP/AD Email Address:" : "LDAP/AD и-мејл адреса:",
@@ -191,6 +190,7 @@ OC.L10N.register(
     "Mode switch" : "Промена режима",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Пребацивање режима укључиће аутоматске LDAP упите. Зависно од LDAP величине то може потрајати. Заиста желите да промените режим?",
     "Confirm" : "Потврди",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Недостаје „%uid” чувар места. Замениће се именом за пријаву када се буде вршио упит LDAP/AD.",
     "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Дефинише филтер који ће се применити, када се покуша пријава. `%%uid` замењује корисничко име у пријави. Пример: `uid=%%uid`",
     "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Филтер одређује LDAP кориснике које ће имати приступ {instanceName} инстанци."
 },

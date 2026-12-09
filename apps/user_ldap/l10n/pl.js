@@ -127,7 +127,6 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "Wystąpił nieoczekiwany błąd. Sprawdź logi i ustawienia.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "Filtr szukania jest nieprawidłowy, prawdopodobnie przez problem składniowy taki jak nierówna liczba otwartych i zamkniętych nawiasów. Zweryfikuj to.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "Wystąpił błąd połączenia z LDAP/AD. Sprawdź hosta, port i poświadczenia.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Brak symbolu zastępczego \"%uid\". Zostanie zastąpiony nazwą logowania podczas odpytywania LDAP/AD.",
     "When logging in, {instanceName} will find the user based on the following attributes:" : "Podczas logowania, {instanceName} znajdzie użytkownika na podstawie następujących atrybutów:",
     "Allows login against the LDAP/AD username, which is either 'uid' or 'sAMAccountName' and will be detected." : "Umożliwia logowanie przy użyciu nazwy użytkownika LDAP/AD, którą jest „uid” lub „sAMAccountName” i zostanie ona wykryta automatycznie.",
     "LDAP/AD Username:" : "Nazwa użytkownika LDAP/AD:",
@@ -198,6 +197,7 @@ OC.L10N.register(
     "Mode switch" : "Przełącznik trybów",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Zmiana trybu włączy automatyczne odpytywanie LDAP-a. W zależności od jego wielkości może to trochę potrwać. Nadal chcesz zmienić tryb?",
     "Confirm" : "Potwierdź",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Brak symbolu zastępczego \"%uid\". Zostanie zastąpiony nazwą logowania podczas odpytywania LDAP/AD.",
     "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Definiuje filter do zastosowania podczas próby logowania. \"%%uid\" zastępuje nazwę użytkownika podczas logowania. Przykład: \"uid=%%uid\"",
     "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Filtr określa, którzy użytkownicy LDAP mają mieć dostęp do instancji {instanceName}"
 },

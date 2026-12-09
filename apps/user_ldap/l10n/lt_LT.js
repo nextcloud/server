@@ -127,7 +127,6 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "Įvyko nenustatyta klaida. Patikrinkite žurnalo įrašus ir nustatymus.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "Paieškos filtras netinkamas, greičiausiai dėl sintaksės problemų, tokių kaip nevienodas atidarytų ir uždarų skliaustų skaičius. Prašome patikrinkite.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "Įvyko LDAP/AD ryšio klaida. Patikrinkite pagrindinį kompiuterį, prievadą ir prisijungimo duomenis.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Trūksta vietos rezervavimo ženklo „%uid“. Jis bus pakeistas prisijungimo vardu, kai bus pateikta užklausa LDAP/AD.",
     "When logging in, {instanceName} will find the user based on the following attributes:" : "Prisijungus, {instanceName} suras vartotoją pagal šiuos atributus:",
     "Allows login against the LDAP/AD username, which is either 'uid' or 'sAMAccountName' and will be detected." : "Leidžia prisijungti naudojant LDAP/AD vartotojo vardą, kuris yra „uid“ arba „sAMAccountName“, ir bus aptiktas.",
     "LDAP/AD Username:" : "LDAP/AD vartotojo vardas:",
@@ -198,6 +197,7 @@ OC.L10N.register(
     "Mode switch" : "Veiksenos pakeitimas",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Režimo pakeitimas įjungs automatines LDAP užklausas. Priklausomai nuo LDAP dydžio tai gali užtrukti. Ar tikrai norite pakeisti režimą?",
     "Confirm" : "Patvirtinti",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Trūksta vietos rezervavimo ženklo „%uid“. Jis bus pakeistas prisijungimo vardu, kai bus pateikta užklausa LDAP/AD.",
     "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Apibrėžia filtrą, kuris bus taikomas bandant prisijungti. `%%uid` prisijungimo veiksme pakeičia vartotojo vardą. Pavyzdys: `uid=%%uid`",
     "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Filtras nurodo, kurie LDAP naudotojai turės prieigą prie {instanceName} elemento."
 },
