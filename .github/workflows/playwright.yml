@@ -243,12 +243,12 @@ jobs:
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 2s --health-retries 5
 
       oracle:
-        image: ghcr.io/gvenzl/oracle-free:23 # zizmor: ignore[unpinned-images]
+        image: ghcr.io/gvenzl/oracle-free:23-slim # zizmor: ignore[unpinned-images]
         ports:
           - '1521'
         env:
           ORACLE_PASSWORD: oracle
-        options: --health-cmd healthcheck.sh --health-interval 20s --health-timeout 10s --health-retries 10
+        # No health check here: the runner checks it with gaps of up to 32 s. The "Wait for Oracle" step waits instead.
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -297,6 +297,12 @@ jobs:
 
     - name: Install Playwright browsers
       run: npm run playwright:install-ci --if-present
+
+    # The image logs this line once the database is open and the passwords are set
+    - name: Wait for Oracle
+      env:
+        ORACLE_CONTAINER: ${{ job.services.oracle.id }}
+      run: timeout 300 sh -c "until docker logs $ORACLE_CONTAINER 2>&1 | grep -q 'DATABASE IS READY TO USE'; do sleep 1; done"
 
     - name: Run Playwright setup tests
       run: npm run playwright:setup
