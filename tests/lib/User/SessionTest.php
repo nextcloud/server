@@ -16,6 +16,7 @@ use OC\Authentication\Token\DefaultTokenMapper;
 use OC\Authentication\Token\DefaultTokenProvider;
 use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\IToken;
+use OC\Authentication\Token\PublicKeyToken;
 use OC\Security\Bruteforce\Throttler;
 use OC\Session\Memory;
 use OC\User\Manager;
@@ -105,6 +106,7 @@ class SessionTest extends \Test\TestCase {
 	public function testGetUser() {
 		$token = new \OC\Authentication\Token\DefaultToken();
 		$token->setLoginName('User123');
+		$token->setUid('user123');
 		$token->setLastCheck(200);
 
 		$expectedUser = $this->createMock(IUser::class);
@@ -895,6 +897,68 @@ class SessionTest extends \Test\TestCase {
 		$this->assertEquals($users['bar'], $userSession->getUser());
 	}
 
+	public static function dataValidateSessionTokenOwner(): array {
+		return [
+			'own token' => ['bob', null, true],
+			'token of another user' => ['alice', null, false],
+			'token of the impersonating user' => ['alice', 'alice', true],
+		];
+	}
+
+	/**
+	 * @dataProvider dataValidateSessionTokenOwner
+	 */
+	public function testValidateSessionTokenOwner(string $tokenUid, ?string $impersonatingUid, bool $expectLoggedIn): void {
+		$session = $this->getMockBuilder(Memory::class)
+			->setConstructorArgs([''])
+			->onlyMethods(['getId'])
+			->getMock();
+		$session->method('getId')
+			->willReturn('sessionid');
+		$session->set('user_id', 'bob');
+		if ($impersonatingUid !== null) {
+			$session->set('oldUserId', $impersonatingUid);
+		}
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')
+			->willReturn('bob');
+		$user->method('isEnabled')
+			->willReturn(true);
+		$this->manager->method('get')
+			->with('bob')
+			->willReturn($user);
+
+		$dbToken = new PublicKeyToken();
+		$dbToken->setId(42);
+		$dbToken->setUid($tokenUid);
+		$dbToken->setLoginName($tokenUid);
+		$dbToken->setLastCheck(10000);
+		$dbToken->setType(IToken::TEMPORARY_TOKEN);
+		$this->tokenProvider->expects($this->once())
+			->method('getToken')
+			->with('sessionid')
+			->willReturn($dbToken);
+		$this->tokenProvider->expects($expectLoggedIn ? $this->never() : $this->once())
+			->method('invalidateToken')
+			->with('sessionid');
+
+		$userSession = $this->getMockBuilder(Session::class)
+			->setConstructorArgs([$this->manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher])
+			->onlyMethods([
+				'unsetMagicInCookie'
+			])
+			->getMock();
+
+		if ($expectLoggedIn) {
+			$this->assertSame($user, $userSession->getUser());
+			$this->assertSame('bob', $session->get('user_id'));
+		} else {
+			$this->assertNull($userSession->getUser());
+			$this->assertNull($session->get('user_id'));
+		}
+	}
+
 	public function testCreateSessionToken() {
 		$manager = $this->createMock(Manager::class);
 		$session = $this->createMock(ISession::class);
@@ -1095,8 +1159,11 @@ class SessionTest extends \Test\TestCase {
 			->getMock();
 
 		$user = $this->createMock(IUser::class);
+		$user->method('getUID')
+			->willReturn('susan');
 		$token = new \OC\Authentication\Token\DefaultToken();
 		$token->setLoginName('susan');
+		$token->setUid('susan');
 		$token->setLastCheck(20);
 
 		$session->expects($this->once())
@@ -1140,7 +1207,12 @@ class SessionTest extends \Test\TestCase {
 			->getMock();
 
 		$user = $this->createMock(IUser::class);
+		$user->method('getUID')
+			->willReturn('susan');
+		$user->method('isEnabled')
+			->willReturn(true);
 		$token = new \OC\Authentication\Token\DefaultToken();
+		$token->setUid('susan');
 		$token->setLastCheck(20);
 
 		$session->expects($this->once())
@@ -1159,6 +1231,7 @@ class SessionTest extends \Test\TestCase {
 			->with($token, 'APP-PASSWORD')
 			->will($this->throwException(new \OC\Authentication\Exceptions\PasswordlessTokenException()));
 
+		$userSession->setUser($user);
 		$this->invokePrivate($userSession, 'validateSession', [$user]);
 
 		$this->assertEquals(1000, $token->getLastCheck());
@@ -1175,8 +1248,11 @@ class SessionTest extends \Test\TestCase {
 			->getMock();
 
 		$user = $this->createMock(IUser::class);
+		$user->method('getUID')
+			->willReturn('susan');
 		$token = new \OC\Authentication\Token\DefaultToken();
 		$token->setLoginName('susan');
+		$token->setUid('susan');
 		$token->setLastCheck(20);
 
 		$session->expects($this->once())
