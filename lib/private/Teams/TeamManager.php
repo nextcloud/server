@@ -36,6 +36,9 @@ class TeamManager implements ITeamManager {
 	) {
 	}
 
+	/**
+	 * @psalm-assert-if-true CirclesManager $this->circlesManager
+	 */
 	#[\Override]
 	public function hasTeamSupport(): bool {
 		return $this->circlesManager !== null;
@@ -52,7 +55,12 @@ class TeamManager implements ITeamManager {
 		}
 
 		$this->providers = [];
-		foreach ($this->bootContext->getRegistrationContext()->getTeamResourceProviders() as $providerRegistration) {
+		$context = $this->bootContext->getRegistrationContext();
+		if ($context === null) {
+			return [];
+		}
+
+		foreach ($context->getTeamResourceProviders() as $providerRegistration) {
 			try {
 				/** @var ITeamResourceProvider $provider */
 				$provider = Server::get($providerRegistration->getService());
@@ -190,6 +198,7 @@ class TeamManager implements ITeamManager {
 	}
 
 	/**
+	 * @psalm-suppress UndefinedDocblockClass
 	 * @return Circle[]
 	 */
 	private function getTeams(array $teams, string $userId): array {
@@ -211,7 +220,7 @@ class TeamManager implements ITeamManager {
 		$federatedUser = $this->circlesManager->getFederatedUser($userId, Member::TYPE_USER);
 		$this->circlesManager->startSession($federatedUser);
 
-		return array_map($this->circleToTeam(...), $this->circlesManager->probeCircles());
+		return array_values(array_map($this->circleToTeam(...), $this->circlesManager->probeCircles()));
 	}
 
 	#[\Override]
