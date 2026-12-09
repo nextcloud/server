@@ -13,6 +13,7 @@ use NCU\User\Directory\AccountStatus;
 use OC\AppFramework\ORM\EntityInfo;
 use OC\AppFramework\ORM\PropertyAttributes;
 use OCP\AppFramework\ORM\Repository;
+use OCP\DB\Exception;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 
 /**
@@ -198,20 +199,109 @@ class DirectoryEntryRepository extends Repository {
 	/**
 	 * @return list<DirectoryEntry>
 	 */
-	public function findByBackend(string $backendId, ?int $limit, ?int $offset, ?string $externalIdPrefix): array {
+	public function findByBackend(string $backendId, int $limit, ?string $afterId, ?string $externalIdPrefix): array {
 		$qb = $this->getSelectQueryBuilder();
 		$qb->where($qb->expr()->eq('backend', $backendId));
+		if ($afterId !== null) {
+			$qb->andWhere($qb->expr()->gt('id', $afterId));
+		}
 		if ($externalIdPrefix !== null) {
 			$qb->andWhere($qb->expr()->like('externalId', $this->connection->escapeLikeParameter($externalIdPrefix) . '%'));
 		}
-		$qb->orderBy('id');
-		if ($limit !== null) {
-			$qb->setMaxResults($limit);
-		}
-		if ($offset !== null) {
-			$qb->setFirstResult($offset);
-		}
+		$qb->orderBy('id')
+			->setMaxResults($limit);
 		return array_values($qb->getArrayResult());
+	}
+
+	/**
+	 * Find the users using any of $valuesLower as lowercased user id or identifier
+	 *
+	 * @param list<string> $valuesLower
+	 * @return list<DirectoryEntry>
+	 */
+	public function findByUidsOrIdentifiers(array $valuesLower): array {
+		$entries = [];
+		foreach (array_chunk($valuesLower, intdiv(IQueryBuilder::MAX_IN_PARAMETERS, 2)) as $chunk) {
+			$qb = $this->getSelectQueryBuilder();
+			$query = $qb->where($qb->expr()->orX(
+				$qb->expr()->in('uidLower', $chunk),
+				$qb->expr()->in('identifierLower', $chunk),
+			));
+			foreach ($query->toIterable() as $entry) {
+				$entries[] = $entry;
+			}
+		}
+		return $entries;
+	}
+
+	/**
+	 * Entries with one of these legacy user ids, compared exactly
+	 *
+	 * @param list<string> $uids
+	 * @return list<DirectoryEntry>
+	 */
+	public function findByUids(array $uids): array {
+		$entries = [];
+		foreach (array_chunk($uids, IQueryBuilder::MAX_IN_PARAMETERS) as $chunk) {
+			$qb = $this->getSelectQueryBuilder();
+			foreach ($qb->where($qb->expr()->in('uid', $chunk))->toIterable() as $entry) {
+				$entries[] = $entry;
+			}
+		}
+		return $entries;
+	}
+
+	/**
+	 * Insert entries with their ids already set, together with the copies of their email
+	 * address and account status, all or none of them
+	 *
+	 * @param list<array{entry: DirectoryEntry, email: ?string, status: AccountStatus, password: ?string}> $rows
+	 * @throws Exception
+	 */
+	public function insertAll(array $rows): void {
+		$qb = $this->connection->getQueryBuilder();
+		$qb->insert($this->getTableName())
+			->values([
+				'id' => $qb->createParameter('id'),
+				'uid' => $qb->createParameter('uid'),
+				'uid_lower' => $qb->createParameter('uid_lower'),
+				'identifier' => $qb->createParameter('identifier'),
+				'identifier_lower' => $qb->createParameter('identifier_lower'),
+				'backend' => $qb->createParameter('backend'),
+				'external_id' => $qb->createParameter('external_id'),
+				'external_ref' => $qb->createParameter('external_ref'),
+				'external_ref_hash' => $qb->createParameter('external_ref_hash'),
+				'display_name' => $qb->createParameter('display_name'),
+				'home' => $qb->createParameter('home'),
+				'password' => $qb->createParameter('password'),
+				'email' => $qb->createParameter('email'),
+				'status' => $qb->createParameter('status'),
+			]);
+
+		$this->connection->beginTransaction();
+		try {
+			foreach ($rows as ['entry' => $entry, 'email' => $email, 'status' => $status, 'password' => $password]) {
+				$qb->setParameter('id', (string)$entry->id, IQueryBuilder::PARAM_INT)
+					->setParameter('uid', $entry->uid)
+					->setParameter('uid_lower', $entry->uidLower)
+					->setParameter('identifier', $entry->identifier)
+					->setParameter('identifier_lower', $entry->identifierLower)
+					->setParameter('backend', $entry->backend)
+					->setParameter('external_id', $entry->externalId)
+					->setParameter('external_ref', $entry->externalRef)
+					->setParameter('external_ref_hash', $entry->externalRefHash)
+					->setParameter('display_name', $entry->displayName)
+					->setParameter('home', $entry->home)
+					->setParameter('password', $password)
+					->setParameter('email', $this->normalizeEmail($email))
+					->setParameter('status', $status->value, IQueryBuilder::PARAM_INT);
+				$qb->executeStatement();
+			}
+			$this->connection->commit();
+		} catch (\Throwable $throwable) {
+			$this->connection->rollBack();
+			throw $throwable;
+		}
 	}
 
 	public function deleteByBackend(string $backendId): int {

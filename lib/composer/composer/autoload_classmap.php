@@ -90,6 +90,8 @@ return array(
     'NCU\\User\\Directory\\AlreadyAssignedException' => $baseDir . '/lib/unstable/User/Directory/AlreadyAssignedException.php',
     'NCU\\User\\Directory\\IDirectoryEntry' => $baseDir . '/lib/unstable/User/Directory/IDirectoryEntry.php',
     'NCU\\User\\Directory\\IUserDirectory' => $baseDir . '/lib/unstable/User/Directory/IUserDirectory.php',
+    'NCU\\User\\Directory\\ImportResult' => $baseDir . '/lib/unstable/User/Directory/ImportResult.php',
+    'NCU\\User\\Directory\\NewDirectoryEntry' => $baseDir . '/lib/unstable/User/Directory/NewDirectoryEntry.php',
     'NCU\\WorkflowEngine\\Events\\RegisterRuntimeOperationsEvent' => $baseDir . '/lib/unstable/WorkflowEngine/Events/RegisterRuntimeOperationsEvent.php',
     'NCU\\WorkflowEngine\\RuntimeOperation' => $baseDir . '/lib/unstable/WorkflowEngine/RuntimeOperation.php',
     'NCU\\WorkflowEngine\\RuntimeScope' => $baseDir . '/lib/unstable/WorkflowEngine/RuntimeScope.php',

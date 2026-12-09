@@ -11,10 +11,15 @@ namespace Test\User\Directory;
 
 use NCU\User\Directory\AlreadyAssignedException;
 use NCU\User\Directory\IDirectoryEntry;
+use NCU\User\Directory\NewDirectoryEntry;
+use OC\User\Directory\DirectoryEntry;
 use OC\User\Directory\DirectoryEntryRepository;
 use OC\User\Directory\UserDirectory;
 use OCP\Config\IUserConfig;
+use OCP\DB\Exception;
+use OCP\IDBConnection;
 use OCP\Server;
+use OCP\Snowflake\ISnowflakeGenerator;
 use PHPUnit\Framework\Attributes\Group;
 use Test\TestCase;
 
@@ -43,15 +48,14 @@ class UserDirectoryTest extends TestCase {
 		return new UserDirectory(
 			Server::get(DirectoryEntryRepository::class),
 			Server::get(IUserConfig::class),
+			Server::get(ISnowflakeGenerator::class),
 		);
 	}
 
 	private function cleanUp(): void {
 		$directory = $this->newDirectory();
 		foreach ([self::BACKEND, self::OTHER_BACKEND] as $backend) {
-			foreach ($directory->search($backend, '') as $entry) {
-				$directory->unassign($entry);
-			}
+			$directory->unassignAll($backend);
 		}
 	}
 
@@ -294,12 +298,191 @@ class UserDirectoryTest extends TestCase {
 		$this->directory->assign(self::OTHER_BACKEND, 'gone_3', 'dave');
 
 		$ids = fn (array $entries): array => array_map(fn (IDirectoryEntry $entry): string => $entry->getId(), $entries);
-		$this->assertSame($ids([$first, $second, $third]), $ids($this->directory->getByBackend(self::BACKEND)));
-		$this->assertSame($ids([$second]), $ids($this->directory->getByBackend(self::BACKEND, 1, 1)));
-		$this->assertSame($ids([$second, $third]), $ids($this->directory->getByBackend(self::BACKEND, externalIdPrefix: 'gone_')));
-		$this->assertSame([], $this->directory->getByBackend(self::BACKEND, externalIdPrefix: 'gone%'));
+		$this->assertSame($ids([$first, $second, $third]), $ids($this->directory->getByBackend(self::BACKEND, 10)));
+		$this->assertSame($ids([$second]), $ids($this->directory->getByBackend(self::BACKEND, 1, $first->getId())));
+		$this->assertSame([], $this->directory->getByBackend(self::BACKEND, 10, $third->getId()));
+		$this->assertSame($ids([$second, $third]), $ids($this->directory->getByBackend(self::BACKEND, 10, externalIdPrefix: 'gone_')));
+		$this->assertSame($ids([$third]), $ids($this->directory->getByBackend(self::BACKEND, 10, $second->getId(), 'gone_')));
+		$this->assertSame([], $this->directory->getByBackend(self::BACKEND, 10, externalIdPrefix: 'gone%'));
 		$this->assertSame(2, $this->directory->count(self::BACKEND, 'gone_'));
 		$this->assertSame(0, $this->directory->count(self::BACKEND, 'gone%'));
+	}
+
+	public function testImport(): void {
+		$userConfig = Server::get(IUserConfig::class);
+		$userConfig->setValueString('alice', 'settings', 'email', 'Alice@Example.com');
+		$userConfig->setValueBool('bob', 'core', 'enabled', false);
+		try {
+			$result = $this->directory->import(self::BACKEND, [
+				new NewDirectoryEntry('ext-1', 'alice', 'Alice', 'ally', 'ref-1', '/srv/alice'),
+				new NewDirectoryEntry('ext-2', 'bob'),
+			]);
+
+			$this->assertSame([], $result->getConflicts());
+			$this->assertSame(['ext-1', 'ext-2'], array_keys($result->getImported()));
+
+			$directory = $this->newDirectory();
+			$alice = $directory->getByExternalId(self::BACKEND, 'ext-1');
+			$this->assertInstanceOf(IDirectoryEntry::class, $alice);
+			$this->assertSame($result->getImported()['ext-1']->getId(), $alice->getId());
+			$this->assertSame(['alice', 'ally', 'Alice', 'ref-1', '/srv/alice'], [$alice->getLegacyUid(), $alice->getIdentifier(), $alice->getDisplayName(), $alice->getExternalRef(), $alice->getHome()]);
+			$this->assertSame($alice->getId(), $directory->getByEmail(self::BACKEND, 'alice@example.com')[0]->getId());
+			$this->assertSame(['enabled' => 1, 'disabled' => 2], ['enabled' => $this->getStatus('alice'), 'disabled' => $this->getStatus('bob')]);
+		} finally {
+			$userConfig->deleteUserConfig('alice', 'settings', 'email');
+			$userConfig->deleteUserConfig('bob', 'core', 'enabled');
+		}
+	}
+
+	public function testImportConflicts(): void {
+		$carol = $this->directory->assign(self::OTHER_BACKEND, 'other-1', 'carol');
+		$dave = $this->directory->assign(self::BACKEND, 'ext-1', 'dave');
+		$referenced = $this->directory->assign(self::BACKEND, 'ext-2', 'erin', externalRef: 'ref-taken');
+		$this->directory->assign(self::BACKEND, 'ext-3', 'frank', identifier: 'frankie');
+
+		$result = $this->directory->import(self::BACKEND, [
+			new NewDirectoryEntry('ext-a', 'carol'),
+			new NewDirectoryEntry('ext-1', 'someone'),
+			new NewDirectoryEntry('ext-b', 'gina', externalRef: 'ref-taken'),
+			new NewDirectoryEntry('ext-c', 'hugo'),
+			new NewDirectoryEntry('ext-d', 'hugo'),
+			new NewDirectoryEntry('ext-e', 'ines', identifier: 'hugo'),
+			new NewDirectoryEntry('ext-f', 'Ines', identifier: 'FRANKIE'),
+			new NewDirectoryEntry('ext-g', 'kim', externalRef: 'ref-new'),
+			new NewDirectoryEntry('ext-h', 'lena', externalRef: 'ref-new'),
+		]);
+
+		$conflicts = array_map(fn (?IDirectoryEntry $entry): ?string => $entry?->getId(), $result->getConflicts());
+		ksort($conflicts);
+		$this->assertSame([
+			'ext-1' => $dave->getId(),
+			'ext-a' => $carol->getId(),
+			'ext-b' => $referenced->getId(),
+			'ext-d' => null,
+			'ext-e' => null,
+			'ext-f' => $this->directory->getByExternalId(self::BACKEND, 'ext-3')?->getId(),
+			'ext-h' => null,
+		], $conflicts);
+		$this->assertSame(['ext-c', 'ext-g'], array_keys($result->getImported()));
+		$this->assertSame([], $result->getRenamed());
+	}
+
+	public function testImportPasswordHashes(): void {
+		$this->directory->import(self::BACKEND, [
+			new NewDirectoryEntry('ext-1', 'alice', passwordHash: 'hash-alice'),
+			new NewDirectoryEntry('ext-2', 'bob'),
+		]);
+
+		$directory = $this->newDirectory();
+		$this->assertSame('hash-alice', $directory->getPasswordHash(self::BACKEND, $directory->getByLegacyUid('alice') ?? $this->fail()));
+		$this->assertNull($directory->getPasswordHash(self::BACKEND, $directory->getByLegacyUid('bob') ?? $this->fail()));
+	}
+
+	public function testImportRenamesCaseOnlyDuplicates(): void {
+		$this->directory->assign(self::OTHER_BACKEND, 'other-1', 'carol');
+		$this->directory->assign(self::OTHER_BACKEND, 'other-2', 'CAROL_1');
+		$this->directory->assign(self::BACKEND, 'ext-1', 'frank', identifier: 'frankie');
+
+		$result = $this->directory->import(self::BACKEND, [
+			new NewDirectoryEntry('ext-a', 'Carol'),
+			new NewDirectoryEntry('ext-b', 'Frankie'),
+			new NewDirectoryEntry('ext-c', 'hugo'),
+			new NewDirectoryEntry('ext-d', 'HUGO'),
+		]);
+
+		$this->assertSame([], $result->getConflicts());
+		$this->assertSame(['ext-a', 'ext-b', 'ext-c', 'ext-d'], array_keys($result->getImported()));
+		$this->assertSame(['ext-a' => 'Carol_2', 'ext-b' => 'Frankie_1', 'ext-d' => 'HUGO_1'], array_map(fn (IDirectoryEntry $entry): string => $entry->getIdentifier(), $result->getRenamed()));
+
+		$directory = $this->newDirectory();
+		$this->assertSame('ext-a', $directory->getByLegacyUid('Carol')?->getExternalId());
+		$this->assertSame('other-1', $directory->getByLegacyUid('carol')?->getExternalId());
+		$this->assertSame('ext-a', $directory->getByIdentifier('carol_2')?->getExternalId());
+		$this->assertSame('ext-d', $directory->getByLegacyUid('HUGO')?->getExternalId());
+		$this->assertSame('ext-c', $directory->getByIdentifier('Hugo')?->getExternalId());
+
+		$rerun = $directory->import(self::BACKEND, [new NewDirectoryEntry('ext-a', 'Carol'), new NewDirectoryEntry('ext-e', 'Carol')]);
+		$this->assertSame([], $rerun->getImported());
+		$stored = $directory->getByExternalId(self::BACKEND, 'ext-a')?->getId();
+		$this->assertSame(['ext-a' => $stored, 'ext-e' => $stored], array_map(fn (?IDirectoryEntry $entry): ?string => $entry?->getId(), $rerun->getConflicts()));
+	}
+
+	public function testImportReportsStoredUserBeforeDuplicateInImport(): void {
+		$first = $this->directory->import(self::BACKEND, [new NewDirectoryEntry('ext-1', 'Alice')]);
+		$this->assertSame(['ext-1'], array_keys($first->getImported()));
+
+		$rerun = $this->directory->import(self::BACKEND, [
+			new NewDirectoryEntry('ext-1', 'Alice'),
+			new NewDirectoryEntry('ext-2', 'Alice'),
+		]);
+
+		$stored = $first->getImported()['ext-1']->getId();
+		$this->assertSame([], $rerun->getImported());
+		$this->assertSame(['ext-1' => $stored, 'ext-2' => $stored], array_map(fn (?IDirectoryEntry $entry): ?string => $entry?->getId(), $rerun->getConflicts()));
+	}
+
+	public function testImportRejectsDuplicateExternalIds(): void {
+		$this->expectException(\InvalidArgumentException::class);
+		$this->directory->import(self::BACKEND, [
+			new NewDirectoryEntry('ext-1', 'alice'),
+			new NewDirectoryEntry('ext-1', 'bob'),
+		]);
+	}
+
+	public function testImportInBatches(): void {
+		$entries = [];
+		for ($i = 0; $i < 1500; $i++) {
+			$entries[] = new NewDirectoryEntry('ext-' . $i, 'batch_user_' . $i);
+		}
+		$result = $this->directory->import(self::BACKEND, $entries);
+		$this->assertCount(1500, $result->getImported());
+		$this->assertSame(1500, $this->directory->count(self::BACKEND));
+	}
+
+	public function testImportFallsBackToOneByOneOnConcurrentInsert(): void {
+		$existing = new DirectoryEntry();
+		$existing->id = '42';
+		$existing->uid = 'bob';
+
+		$repository = $this->createMock(DirectoryEntryRepository::class);
+		$repository->method('findByUidsOrIdentifiers')->willReturn([]);
+		$repository->method('findByExternalIds')->willReturn([]);
+		$repository->method('findByExternalRefHashes')->willReturn([]);
+		$repository->method('findByUids')->willReturnCallback(fn (array $uids): array => $uids === ['bob'] ? [$existing] : []);
+		$uniqueViolation = $this->createMock(Exception::class);
+		$uniqueViolation->method('getReason')->willReturn(Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION);
+		$repository->expects($this->exactly(3))->method('insertAll')->willReturnCallback(
+			/** @param non-empty-list<array{entry: DirectoryEntry}> $rows */
+			function (array $rows) use ($uniqueViolation): void {
+				if (count($rows) > 1 || $rows[0]['entry']->uid === 'bob') {
+					throw $uniqueViolation;
+				}
+			});
+		$userConfig = $this->createMock(IUserConfig::class);
+		$userConfig->method('getValuesByUsers')->willReturn([]);
+		$userConfig->method('getValueString')->willReturn('');
+		$userConfig->method('getValueBool')->willReturn(true);
+		$snowflakeGenerator = $this->createMock(ISnowflakeGenerator::class);
+		$snowflakeGenerator->method('nextId')->willReturn('1');
+
+		$result = (new UserDirectory($repository, $userConfig, $snowflakeGenerator))->import(self::BACKEND, [
+			new NewDirectoryEntry('ext-1', 'alice'),
+			new NewDirectoryEntry('ext-2', 'bob'),
+		]);
+
+		$this->assertSame(['ext-1'], array_keys($result->getImported()));
+		$this->assertSame(['ext-2' => $existing], $result->getConflicts());
+	}
+
+	private function getStatus(string $uid): int {
+		$qb = Server::get(IDBConnection::class)->getQueryBuilder();
+		$qb->select('status')
+			->from('user_directory')
+			->where($qb->expr()->eq('uid', $qb->createNamedParameter($uid)));
+		$result = $qb->executeQuery();
+		$status = (int)$result->fetchOne();
+		$result->closeCursor();
+		return $status;
 	}
 
 	public function testUnassignAll(): void {
@@ -359,6 +542,17 @@ class UserDirectoryTest extends TestCase {
 		$this->assertSame(['user_d'], $uids($this->directory->search(self::OTHER_BACKEND, '')));
 		$this->assertSame(3, $this->directory->count(self::BACKEND));
 		$this->assertSame(1, $this->directory->count(self::OTHER_BACKEND));
+	}
+
+	public function testLegacyUidLookupIgnoresRenamedIdentifier(): void {
+		$this->directory->assign(self::OTHER_BACKEND, 'other-1', 'dup');
+		$this->directory->import(self::BACKEND, [new NewDirectoryEntry('ext-1', 'Dup')]);
+
+		$directory = $this->newDirectory();
+		$this->assertSame('Dup', $directory->getByLegacyUid('Dup')?->getLegacyUid());
+		$this->assertSame('Dup', $directory->getByIdentifier('dup_1')?->getLegacyUid());
+		$this->assertNull($directory->getByLegacyUid('dup_1'));
+		$this->assertNull($directory->getByLegacyUid('DUP_1'));
 	}
 
 	public function testPasswordHash(): void {

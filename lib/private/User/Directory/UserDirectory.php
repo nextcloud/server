@@ -12,10 +12,15 @@ namespace OC\User\Directory;
 use NCU\User\Directory\AccountStatus;
 use NCU\User\Directory\AlreadyAssignedException;
 use NCU\User\Directory\IDirectoryEntry;
+use NCU\User\Directory\ImportResult;
 use NCU\User\Directory\IUserDirectory;
+use NCU\User\Directory\NewDirectoryEntry;
 use OCP\Cache\CappedMemoryCache;
 use OCP\Config\IUserConfig;
+use OCP\Config\ValueType;
 use OCP\DB\Exception;
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\Snowflake\ISnowflakeGenerator;
 use Override;
 
 class UserDirectory implements IUserDirectory {
@@ -31,6 +36,7 @@ class UserDirectory implements IUserDirectory {
 	public function __construct(
 		private readonly DirectoryEntryRepository $repository,
 		private readonly IUserConfig $userConfig,
+		private readonly ISnowflakeGenerator $snowflakeGenerator,
 	) {
 		$this->byUid = new CappedMemoryCache();
 		$this->byIdentifier = new CappedMemoryCache();
@@ -145,17 +151,7 @@ class UserDirectory implements IUserDirectory {
 			throw new AlreadyAssignedException('External reference ' . $externalRef . ' of backend ' . $backendId . ' is already assigned');
 		}
 
-		$entry = new DirectoryEntry();
-		$entry->uid = $legacyUid;
-		$entry->uidLower = mb_strtolower($legacyUid);
-		$entry->identifier = $identifier;
-		$entry->identifierLower = mb_strtolower($identifier);
-		$entry->backend = $backendId;
-		$entry->externalId = $externalId;
-		$entry->externalRef = $externalRef;
-		$entry->externalRefHash = $externalRef === null ? null : $this->hashExternalRef($backendId, $externalRef);
-		$entry->displayName = $displayName;
-		$entry->home = $home === '' ? null : $home;
+		$entry = $this->newEntry($backendId, new NewDirectoryEntry($externalId, $legacyUid, $displayName, $identifier, $externalRef, $home));
 
 		try {
 			$this->repository->insert($entry);
@@ -271,8 +267,191 @@ class UserDirectory implements IUserDirectory {
 	}
 
 	#[Override]
-	public function getByBackend(string $backendId, ?int $limit = null, ?int $offset = null, ?string $externalIdPrefix = null): array {
-		return $this->repository->findByBackend($backendId, $limit, $offset, $externalIdPrefix);
+	public function getByBackend(string $backendId, int $limit, ?string $afterId = null, ?string $externalIdPrefix = null): array {
+		return $this->repository->findByBackend($backendId, $limit, $afterId, $externalIdPrefix);
+	}
+
+	/**
+	 * @param \NCU\User\Directory\NewDirectoryEntry[] $entries
+	 */
+	#[Override]
+	public function import(string $backendId, array $entries): ImportResult {
+		$externalIds = array_map(static fn (NewDirectoryEntry $entry): string => $entry->externalId, $entries);
+		if (count(array_unique($externalIds)) !== count($externalIds)) {
+			throw new \InvalidArgumentException('External ids of imported users must be unique');
+		}
+
+		$imported = [];
+		$renamed = [];
+		$conflicts = [];
+		foreach (array_chunk($entries, IQueryBuilder::MAX_IN_PARAMETERS) as $batch) {
+			$this->importBatch($backendId, $batch, $imported, $renamed, $conflicts);
+		}
+
+		$this->byUid->clear();
+		$this->byIdentifier->clear();
+		$this->byExternalId->clear();
+		return new ImportResult($imported, $conflicts, $renamed);
+	}
+
+	/**
+	 * @param non-empty-list<NewDirectoryEntry> $batch
+	 * @param array<string, DirectoryEntry> $imported
+	 * @param array<string, DirectoryEntry> $renamed
+	 * @param array<string, ?DirectoryEntry> $conflicts
+	 */
+	private function importBatch(string $backendId, array $batch, array &$imported, array &$renamed, array &$conflicts): void {
+		$entries = array_map(fn (NewDirectoryEntry $new): DirectoryEntry => $this->newEntry($backendId, $new), $batch);
+		$passwordHashes = [];
+		foreach ($batch as $new) {
+			$passwordHashes[$new->externalId] = $new->passwordHash === '' ? null : $new->passwordHash;
+		}
+		$uids = [];
+		$names = [];
+		$externalIds = [];
+		$refHashes = [];
+		foreach ($entries as $entry) {
+			$uids[] = $entry->uid;
+			$names[$entry->uidLower] = $names[$entry->identifierLower] = true;
+			$externalIds[] = $entry->externalId;
+			if ($entry->externalRefHash !== null) {
+				$refHashes[$entry->externalRefHash] = true;
+			}
+		}
+
+		// Users of this batch join these maps once accepted, so they block later ones like stored users do
+		$byUid = [];
+		$byName = [];
+		$byExternalId = [];
+		$byRefHash = [];
+		foreach ($this->repository->findByUids($uids) as $existing) {
+			$byUid[$existing->uid] = $existing;
+		}
+		foreach ($this->repository->findByUidsOrIdentifiers(array_keys($names)) as $existing) {
+			$byName[$existing->uidLower] = $byName[$existing->identifierLower] = $existing;
+		}
+		foreach ($this->repository->findByExternalIds($backendId, $externalIds) as $existing) {
+			$byExternalId[$existing->externalId] = $existing;
+		}
+		foreach ($this->repository->findByExternalRefHashes(array_keys($refHashes)) as $existing) {
+			$byRefHash[(string)$existing->externalRefHash] = $existing;
+		}
+
+		$available = [];
+		$inBatch = [];
+		foreach ($entries as $entry) {
+			$renamable = $entry->identifier === $entry->uid;
+			$holder = $byExternalId[$entry->externalId] ?? $byUid[$entry->uid]
+				?? ($entry->externalRefHash === null ? null : $byRefHash[$entry->externalRefHash] ?? null)
+				?? ($renamable ? null : $byName[$entry->uidLower] ?? $byName[$entry->identifierLower] ?? null);
+			if ($holder !== null) {
+				$conflicts[$entry->externalId] = isset($inBatch[spl_object_id($holder)]) ? null : $holder;
+				continue;
+			}
+			if (isset($byName[$entry->uidLower])) {
+				$entry->identifier = $this->getFreeIdentifier($entry->uid, $byName);
+				$entry->identifierLower = mb_strtolower($entry->identifier);
+				$entry->uidLower = $entry->identifierLower;
+				$renamed[$entry->externalId] = $entry;
+			}
+			$byUid[$entry->uid] = $byName[$entry->uidLower] = $byName[$entry->identifierLower] = $entry;
+			if ($entry->externalRefHash !== null) {
+				$byRefHash[$entry->externalRefHash] = $entry;
+			}
+			$inBatch[spl_object_id($entry)] = true;
+			$available[] = $entry;
+		}
+		if ($available === []) {
+			return;
+		}
+
+		$uids = array_map(static fn (DirectoryEntry $entry): string => $entry->uid, $available);
+		$emails = $this->userConfig->getValuesByUsers('settings', 'email', ValueType::STRING, $uids);
+		$enabled = $this->userConfig->getValuesByUsers('core', 'enabled', ValueType::STRING, $uids);
+		$rows = [];
+		foreach ($available as $entry) {
+			$entry->id = $this->snowflakeGenerator->nextId();
+			$rows[] = [
+				'entry' => $entry,
+				'email' => $emails[$entry->uid] ?? null,
+				'status' => DirectoryEntryRepository::statusFromPreference($enabled[$entry->uid] ?? null),
+				'password' => $passwordHashes[$entry->externalId],
+			];
+		}
+
+		try {
+			$this->repository->insertAll($rows);
+		} catch (Exception $exception) {
+			if ($exception->getReason() !== Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
+				throw $exception;
+			}
+			$this->importOneByOne($rows, $imported, $renamed, $conflicts);
+			return;
+		}
+
+		foreach ($available as $entry) {
+			$imported[$entry->externalId] = $entry;
+		}
+	}
+
+	/**
+	 * Insert rows one at a time, when users were added concurrently to a batch
+	 *
+	 * @param list<array{entry: DirectoryEntry, email: ?string, status: AccountStatus, password: ?string}> $rows
+	 * @param array<string, DirectoryEntry> $imported
+	 * @param array<string, DirectoryEntry> $renamed
+	 * @param array<string, ?DirectoryEntry> $conflicts
+	 */
+	private function importOneByOne(array $rows, array &$imported, array &$renamed, array &$conflicts): void {
+		foreach ($rows as $row) {
+			$entry = $row['entry'];
+			try {
+				$this->repository->insertAll([$row]);
+				$imported[$entry->externalId] = $entry;
+			} catch (Exception $exception) {
+				if ($exception->getReason() !== Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
+					throw $exception;
+				}
+				unset($renamed[$entry->externalId]);
+				$conflicts[$entry->externalId] = $this->repository->findByExternalId($entry->backend, $entry->externalId)
+					?? $this->repository->findByUids([$entry->uid])[0]
+					?? $this->repository->findByUidOrIdentifier($entry->identifier)[0]
+					?? ($entry->externalRefHash === null ? null : $this->repository->findByExternalRefHash($entry->externalRefHash));
+			}
+		}
+	}
+
+	/**
+	 * First identifier of the form "<uid>_<n>" no other user holds as user id or identifier, case-insensitively
+	 *
+	 * @param array<string, DirectoryEntry> $taken users by lowercased name, not all stored yet
+	 */
+	private function getFreeIdentifier(string $uid, array $taken): string {
+		for ($n = 1; ; $n++) {
+			$suffix = '_' . $n;
+			$candidate = mb_substr($uid, 0, 64 - strlen($suffix)) . $suffix;
+			if (!isset($taken[mb_strtolower($candidate)]) && $this->repository->findByUidOrIdentifier($candidate) === []) {
+				return $candidate;
+			}
+		}
+	}
+
+	private function newEntry(string $backendId, NewDirectoryEntry $new): DirectoryEntry {
+		$identifier = $new->identifier ?? $new->legacyUid;
+		$externalRef = $new->externalRef === '' ? null : $new->externalRef;
+
+		$entry = new DirectoryEntry();
+		$entry->uid = $new->legacyUid;
+		$entry->uidLower = mb_strtolower($new->legacyUid);
+		$entry->identifier = $identifier;
+		$entry->identifierLower = mb_strtolower($identifier);
+		$entry->backend = $backendId;
+		$entry->externalId = $new->externalId;
+		$entry->externalRef = $externalRef;
+		$entry->externalRefHash = $externalRef === null ? null : $this->hashExternalRef($backendId, $externalRef);
+		$entry->displayName = $new->displayName;
+		$entry->home = $new->home === '' ? null : $new->home;
+		return $entry;
 	}
 
 	#[Override]

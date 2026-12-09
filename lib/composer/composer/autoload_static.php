@@ -131,6 +131,8 @@ class ComposerStaticInit749170dad3f5e7f9ca158f5a9f04f6a2
         'NCU\\User\\Directory\\AlreadyAssignedException' => __DIR__ . '/../../..' . '/lib/unstable/User/Directory/AlreadyAssignedException.php',
         'NCU\\User\\Directory\\IDirectoryEntry' => __DIR__ . '/../../..' . '/lib/unstable/User/Directory/IDirectoryEntry.php',
         'NCU\\User\\Directory\\IUserDirectory' => __DIR__ . '/../../..' . '/lib/unstable/User/Directory/IUserDirectory.php',
+        'NCU\\User\\Directory\\ImportResult' => __DIR__ . '/../../..' . '/lib/unstable/User/Directory/ImportResult.php',
+        'NCU\\User\\Directory\\NewDirectoryEntry' => __DIR__ . '/../../..' . '/lib/unstable/User/Directory/NewDirectoryEntry.php',
         'NCU\\WorkflowEngine\\Events\\RegisterRuntimeOperationsEvent' => __DIR__ . '/../../..' . '/lib/unstable/WorkflowEngine/Events/RegisterRuntimeOperationsEvent.php',
         'NCU\\WorkflowEngine\\RuntimeOperation' => __DIR__ . '/../../..' . '/lib/unstable/WorkflowEngine/RuntimeOperation.php',
         'NCU\\WorkflowEngine\\RuntimeScope' => __DIR__ . '/../../..' . '/lib/unstable/WorkflowEngine/RuntimeScope.php',
