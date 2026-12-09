@@ -221,9 +221,9 @@
 
 			<NcTextField
 				autocomplete="off"
-				:label="t('user_ldap', 'Twitter Field')"
+				:label="t('user_ldap', 'X (formerly Twitter) Field')"
 				:modelValue="ldapConfigProxy.ldapAttributeTwitter"
-				:helperText="t('user_ldap', 'User profile Twitter will be set from the specified attribute')"
+				:helperText="t('user_ldap', 'User profile X (formerly Twitter) will be set from the specified attribute')"
 				@change="(event) => ldapConfigProxy.ldapAttributeTwitter = event.target.value" />
 
 			<NcTextField
