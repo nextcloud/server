@@ -283,7 +283,7 @@ class UserConfigTest extends TestCase {
 				->setParameter('appid', $configs['appid'])
 				->setParameter('configkey', $configs['configkey'])
 				->setParameter('configvalue', $configs['configvalue'])
-				->setParameter('lazy', ($configs['lazy'] === '1') ? '1' : '0')
+				->setParameter('lazy', ((int)$configs['lazy'] === 1) ? '1' : '0')
 				->setParameter('type', $configs['type']);
 			$sql->executeStatement();
 		}
