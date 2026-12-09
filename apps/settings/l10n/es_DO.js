@@ -184,6 +184,7 @@ OC.L10N.register(
     "Like our Facebook page" : "Da un Like a nuestra página de Facebook",
     "Check out our blog" : "Visita nuestro blog",
     "Subscribe to our newsletter" : "Suscribete a nuestro boletín",
+    "Two-factor authentication" : "Autenticación de dos-factores",
     "Open documentation" : "Abrir documentación",
     "The new email address is %s" : "La nueva dirección de correo electrónico es %s",
     "Apps" : "Aplicaciones",

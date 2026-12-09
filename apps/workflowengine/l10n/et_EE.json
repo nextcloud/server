@@ -19,18 +19,11 @@
     "File copied" : "Fail on kopeeritud",
     "Tag assigned" : "Silt on lisatud",
     "Someone" : "Keegi",
-    "%s created %s" : "%s lõi %s",
-    "%s modified %s" : "%s muutis %s",
-    "%s deleted %s" : "%s kustutas %s",
-    "%s accessed %s" : "%s kasutas töövoogu %s",
-    "%s renamed %s" : "%s muutis %s nime",
-    "%s copied %s" : "%s kopeeris %s",
     "%1$s assigned %2$s to %3$s" : "%1$s määras %2$s kasutajale %3$s",
     "Operation #%s does not exist" : "Tegevus # %s ei leitud",
     "Entity %s is invalid" : "%s objekt on vigane",
     "Entity %s does not exist" : "%s objekti pole olemas",
     "No events are chosen." : "Ühtegi sündmust pole valitud.",
-    "Entity %s has no event %s" : "%s objektil pole %s sündmust",
     "The provided operation data is too long" : "Lisatud tegevuse andmed on liiga mahukad",
     "Operation %s is invalid" : " %s tegevus on vigane",
     "Operation %s does not exist" : "%s tegevust pole olemas",
@@ -123,6 +116,13 @@
     "Request user agent" : "Päri rakenduse tunnust",
     "Group membership" : "Grupi liikmelisus",
     "is member of" : "on liige",
-    "is not member of" : "ei ole liige"
+    "is not member of" : "ei ole liige",
+    "%s created %s" : "%s lõi %s",
+    "%s modified %s" : "%s muutis %s",
+    "%s deleted %s" : "%s kustutas %s",
+    "%s accessed %s" : "%s kasutas töövoogu %s",
+    "%s renamed %s" : "%s muutis %s nime",
+    "%s copied %s" : "%s kopeeris %s",
+    "Entity %s has no event %s" : "%s objektil pole %s sündmust"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }
