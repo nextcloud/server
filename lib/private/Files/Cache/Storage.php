@@ -164,9 +164,8 @@ class Storage {
 	public static function cleanByMountId(int $mountId): void {
 		$db = Server::get(IDBConnection::class);
 
+		$db->beginTransaction();
 		try {
-			$db->beginTransaction();
-
 			$query = $db->getQueryBuilder();
 			$query->select('storage_id')
 				->from('mounts')
