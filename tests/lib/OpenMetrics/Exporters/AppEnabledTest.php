@@ -26,6 +26,10 @@ class AppEnabledTest extends ExporterTestCase {
 		'appA', 'appB', 'appD'
 	];
 
+	private array $shippedAppsList = [
+		'appA', 'appC'
+	];
+
 	#[\Override]
 	protected function getExporter():IMetricFamily {
 		$this->appManager = $this->createMock(IAppManager::class);
@@ -34,6 +38,8 @@ class AppEnabledTest extends ExporterTestCase {
 			->willReturn($this->appList);
 		$this->appManager->method('getEnabledApps')
 			->willReturn($this->installedAppsList);
+		$this->appManager->method('isShipped')
+			->willReturnCallback(fn($appId) => in_array($appId, $this->shippedAppsList, true));
 
 		return new AppEnabled($this->appManager);
 	}
@@ -46,8 +52,9 @@ class AppEnabledTest extends ExporterTestCase {
 			});
 
 			$expectedMetricValue = in_array($appId, $this->installedAppsList) ? 1 : 0;
+			$expectedShipped = in_array($appId, $this->shippedAppsList) ? '1' : '0';
 			$this->assertEquals($expectedMetricValue, $metricForApp->value);
-			$this->assertSame(['app_id' => $appId, 'version' => $appVersion], $metricForApp->labels);
+			$this->assertSame(['app_id' => $appId, 'version' => $appVersion, 'shipped' => $expectedShipped], $metricForApp->labels);
 		}
 	}
 }
