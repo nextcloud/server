@@ -11,6 +11,7 @@ namespace Test\Log;
 
 use OC\Log\LogDetails;
 use OC\SystemConfig;
+use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
@@ -110,5 +111,39 @@ class LogDetailsTest extends TestCase {
 		$this->assertSame('Alice Martin', $entry['userDisplayName']);
 		$this->assertIsArray($innerEntry);
 		$this->assertArrayNotHasKey('userDisplayName', $innerEntry);
+	}
+
+	public static function dataUrlRedaction(): array {
+		return [
+			'access token' => [
+				'/index.php/apps/richdocuments/wopi/files/4_oc?access_token=C1OOAl2hdd5y&access_token_ttl=1666141500000',
+				'/index.php/apps/richdocuments/wopi/files/4_oc?access_token=*****&access_token_ttl=1666141500000',
+			],
+			'access header, not first' => [
+				'/wopi/files/1/contents?foo=bar&access_header=X-Token%3A%20secret#frag',
+				'/wopi/files/1/contents?foo=bar&access_header=*****#frag',
+			],
+			'session token' => [
+				'/index.php/apps/text/image?documentId=12&sessionId=3&sessionToken=Zk9fQ2x1&imageFileName=a.png',
+				'/index.php/apps/text/image?documentId=12&sessionId=3&sessionToken=*****&imageFileName=a.png',
+			],
+			'similar name untouched' => [
+				'/apps/x?my_access_token=keep',
+				'/apps/x?my_access_token=keep',
+			],
+			'no query' => ['/apps/files/', '/apps/files/'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataUrlRedaction')]
+	public function testUrlRedaction(string $requestUri, string $expected): void {
+		$this->setSessionUser(null);
+		$request = $this->createMock(IRequest::class);
+		$request->method('getRequestUri')->willReturn($requestUri);
+		$this->overwriteService(IRequest::class, $request);
+
+		$entry = $this->logDetails->logDetails('richdocuments', 'Opened file', 1);
+
+		$this->assertSame($expected, $entry['url']);
 	}
 }

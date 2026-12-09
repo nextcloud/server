@@ -24,6 +24,11 @@ abstract class LogDetails {
 	) {
 	}
 
+	/** Masks credentials that clients put into query strings, like WOPI access tokens or Text session tokens */
+	private function redactUrl(string $url): string {
+		return preg_replace('/([?&](?:access_token|access_header|sessionToken)=)[^&#]*/i', '$1*****', $url) ?? $url;
+	}
+
 	public function logDetails(string $app, string|array $message, int $level): array {
 		// default to ISO8601
 		$format = $this->config->getValue('logdateformat', \DateTimeInterface::ATOM);
@@ -37,9 +42,8 @@ abstract class LogDetails {
 		$request = Server::get(IRequest::class);
 		$reqId = $request->getId();
 		$remoteAddr = $request->getRemoteAddress();
-		// remove username/passwords from URLs before writing the to the log file
 		$time = $time->format($format);
-		$url = ($request->getRequestUri() !== '') ? $request->getRequestUri() : '--';
+		$url = ($request->getRequestUri() !== '') ? $this->redactUrl($request->getRequestUri()) : '--';
 		$method = $request->getMethod();
 		if ($this->config->getValue('installed', false)) {
 			$user = Server::get(IUserSession::class)->getUser()?->getUID() ?? '--';
