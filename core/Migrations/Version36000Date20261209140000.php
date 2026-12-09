@@ -7,15 +7,16 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OC\Repair;
+namespace OC\Core\Migrations;
 
+use Closure;
 use OC\TaskProcessing\Manager as TaskProcessingManager;
 use OC\TextProcessing\Db\TaskMapper as TextProcessingTaskMapper;
 use OC\TextToImage\Manager as TextToImageManager;
 use OCP\IDBConnection;
 use OCP\IUserManager;
 use OCP\Migration\IOutput;
-use OCP\Migration\IRepairStep;
+use OCP\Migration\SimpleMigrationStep;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -23,10 +24,10 @@ use Throwable;
  * Removes the task processing, text processing and text to image tasks of
  * users that no longer exist, together with the files they generated.
  * Rows with allow_cleanup = 0 are never removed by the aging cleanup jobs,
- * so tasks of users deleted before those jobs cleaned up on deletion can
- * otherwise persist indefinitely.
+ * so tasks of users deleted before the UserDeletedEvent listener shipped
+ * can otherwise persist indefinitely.
  */
-class CleanUpTasksOfDeletedUsers implements IRepairStep {
+class Version36000Date20261209140000 extends SimpleMigrationStep {
 	private const BATCH_SIZE = 50;
 
 	private const TASK_TABLES = [
@@ -46,24 +47,24 @@ class CleanUpTasksOfDeletedUsers implements IRepairStep {
 	}
 
 	#[\Override]
-	public function getName(): string {
-		return 'Clean up AI tasks of deleted users';
-	}
-
-	#[\Override]
-	public function run(IOutput $output): void {
+	public function postSchemaChange(IOutput $output, Closure $schemaClosure, array $options): void {
 		$cleanedUsers = 0;
 		$processedUserIds = [];
 		foreach (self::TASK_TABLES as $table) {
-			$offset = 0;
-			while (($orphanUserIds = $this->getOrphanUserIds($table, $offset)) !== []) {
-				$offset += self::BATCH_SIZE;
-				foreach ($orphanUserIds as $userId) {
+			$lastUserId = '';
+			while (($userIds = $this->getUserIdsAfter($table, $lastUserId)) !== []) {
+				$lastUserId = $userIds[count($userIds) - 1];
+				foreach ($userIds as $userId) {
 					if (isset($processedUserIds[$userId])) {
 						continue;
 					}
 					$processedUserIds[$userId] = true;
-					$cleanedUsers += (int)$this->deleteUserTasks($userId);
+					if ($this->userManager->userExists($userId)) {
+						continue;
+					}
+					if ($this->deleteUserTasks($userId)) {
+						$cleanedUsers++;
+					}
 				}
 			}
 		}
@@ -73,27 +74,25 @@ class CleanUpTasksOfDeletedUsers implements IRepairStep {
 	}
 
 	/**
-	 * @return list<string> user ids of the current batch that no longer exist
+	 * @return list<string> user ids greater than $afterUserId, sorted ascending
 	 */
-	private function getOrphanUserIds(string $table, int $offset): array {
+	private function getUserIdsAfter(string $table, string $afterUserId): array {
 		$qb = $this->connection->getQueryBuilder();
 		$qb->select('user_id')
 			->from($table)
 			->where($qb->expr()->nonEmptyString('user_id'))
+			->andWhere($qb->expr()->gt('user_id', $qb->createNamedParameter($afterUserId)))
 			->groupBy('user_id')
 			->orderBy('user_id', 'ASC')
-			->setMaxResults(self::BATCH_SIZE)
-			->setFirstResult($offset);
+			->setMaxResults(self::BATCH_SIZE);
 		$result = $qb->executeQuery();
 
-		$orphanUserIds = [];
+		$userIds = [];
 		while ($row = $result->fetchAssociative()) {
-			if (!$this->userManager->userExists($row['user_id'])) {
-				$orphanUserIds[] = $row['user_id'];
-			}
+			$userIds[] = $row['user_id'];
 		}
 		$result->closeCursor();
-		return $orphanUserIds;
+		return $userIds;
 	}
 
 	/**
