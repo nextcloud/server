@@ -16,10 +16,12 @@ use OC\Notification\Notification;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Config\IUserConfig;
 use OCP\Config\ValueType;
+use OCP\IConfig;
 use OCP\Notification\IManager as INotificationManager;
 use OCP\Notification\INotification;
 use OCP\RichObjectStrings\IRichTextFormatter;
 use OCP\RichObjectStrings\IValidator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Test\TestCase;
 
 class AuthTokenExpiryNotificationJobTest extends TestCase {
@@ -78,7 +80,10 @@ class AuthTokenExpiryNotificationJobTest extends TestCase {
 		$time->method('getTime')->willReturn(self::NOW);
 		$time->method('getDateTime')->willReturnCallback(fn (string $at) => new \DateTime($at));
 
-		$job = new AuthTokenExpiryNotificationJob($time, $mapper, $userConfig, $notificationManager);
+		$config = $this->createMock(IConfig::class);
+		$config->method('getSystemValueInt')->with('token_auth_max_lifetime', 0)->willReturn(90 * self::DAY);
+
+		$job = new AuthTokenExpiryNotificationJob($time, $mapper, $userConfig, $notificationManager, $config);
 		self::invokePrivate($job, 'run', [null]);
 
 		$this->assertSame([
@@ -91,5 +96,49 @@ class AuthTokenExpiryNotificationJobTest extends TestCase {
 			'alice' => [1 => 'week', 2 => 'day', 3 => 'expired'],
 			'dave' => [5 => 'expired'],
 		], $stored);
+	}
+
+	public static function dataShortLifetimes(): array {
+		return [
+			'disabled since, warn as usual' => [0, ['1/auth_token_expiring', '2/auth_token_expiring', '3/auth_token_expired']],
+			'longer than a week' => [30 * self::DAY, ['1/auth_token_expiring', '2/auth_token_expiring', '3/auth_token_expired']],
+			'a week: a new token would be warned about right away' => [7 * self::DAY, ['2/auth_token_expiring', '3/auth_token_expired']],
+			'three days' => [3 * self::DAY, ['2/auth_token_expiring', '3/auth_token_expired']],
+			'a day' => [self::DAY, ['3/auth_token_expired']],
+			'an hour' => [self::HOUR, ['3/auth_token_expired']],
+		];
+	}
+
+	/**
+	 * A warning period that is not shorter than the lifetime would notify about every new token
+	 */
+	#[DataProvider('dataShortLifetimes')]
+	public function testSkipsWarningsLongerThanTheLifetime(int $maxLifetime, array $expected): void {
+		$mapper = $this->createMock(PublicKeyTokenMapper::class);
+		$mapper->method('getMaxExpiresBefore')->willReturn([
+			['id' => 1, 'uid' => 'alice', 'maxExpires' => self::NOW + 2 * self::DAY],
+			['id' => 2, 'uid' => 'alice', 'maxExpires' => self::NOW + 30 * 60],
+			['id' => 3, 'uid' => 'alice', 'maxExpires' => self::NOW - 60],
+		]);
+		$userConfig = $this->createMock(IUserConfig::class);
+		$userConfig->method('getValuesByUsers')->willReturn([]);
+		$notificationManager = $this->createMock(INotificationManager::class);
+		$notificationManager->method('createNotification')
+			->willReturnCallback(fn () => new Notification($this->createMock(IValidator::class), $this->createMock(IRichTextFormatter::class)));
+		$sent = [];
+		$notificationManager->method('notify')
+			->willReturnCallback(function (INotification $notification) use (&$sent): void {
+				$sent[] = $notification->getObjectId() . '/' . $notification->getSubject();
+			});
+		$time = $this->createMock(ITimeFactory::class);
+		$time->method('getTime')->willReturn(self::NOW);
+		$time->method('getDateTime')->willReturnCallback(fn (string $at) => new \DateTime($at));
+		$config = $this->createMock(IConfig::class);
+		$config->method('getSystemValueInt')->with('token_auth_max_lifetime', 0)->willReturn($maxLifetime);
+
+		$job = new AuthTokenExpiryNotificationJob($time, $mapper, $userConfig, $notificationManager, $config);
+		self::invokePrivate($job, 'run', [null]);
+
+		$this->assertSame($expected, $sent);
 	}
 }

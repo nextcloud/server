@@ -585,7 +585,8 @@ $CONFIG = [
 	 *
 	 * Unlike ``token_auth_token_retention``, activity does not extend it, and
 	 * OAuth2 refresh tokens can't renew it either. Users get a notification
-	 * 7 days and 24 hours before the expiration, and once it has expired.
+	 * 7 days and 24 hours before the expiration, and once it has expired. A
+	 * warning is skipped when the lifetime is not longer than its period.
 	 *
 	 * Only tokens created after setting this value are affected, existing tokens
 	 * keep their current expiration date.
