@@ -17,6 +17,7 @@ use OCP\IDBConnection;
 use OCP\IUser;
 use Sabre\DAV\Exception as DavException;
 use Sabre\DAV\Exception\NotFound;
+use Sabre\DAV\INode;
 use Sabre\DAV\PropertyStorage\Backend\BackendInterface;
 use Sabre\DAV\PropFind;
 use Sabre\DAV\PropPatch;
@@ -25,6 +26,7 @@ use Sabre\DAV\Tree;
 use Sabre\DAV\Xml\Property\Complex;
 use Sabre\DAV\Xml\Property\Href;
 use Sabre\DAV\Xml\Property\LocalHref;
+use Sabre\DAVACL\IACL;
 use Sabre\Xml\ParseException;
 use Sabre\Xml\Service as XmlService;
 
@@ -204,7 +206,7 @@ class CustomPropertiesBackend implements BackendInterface {
 
 		// First fetch the published properties (set by another user), then get the ones set by
 		// the current user. If both are set then the latter as priority.
-		foreach ($this->getPublishedProperties($path, $requestedProps) as $propName => $propValue) {
+		foreach ($this->getPublishedProperties($path, $node, $requestedProps) as $propName => $propValue) {
 			try {
 				$this->validateProperty($path, $propName, $propValue);
 			} catch (DavException $e) {
@@ -308,22 +310,34 @@ class CustomPropertiesBackend implements BackendInterface {
 	}
 
 	/**
+	 * Returns the published properties of the given path that were set by the user owning the node
+	 *
 	 * @param string $path
 	 * @param string[] $requestedProperties
 	 *
 	 * @return array
 	 */
-	private function getPublishedProperties(string $path, array $requestedProperties): array {
+	private function getPublishedProperties(string $path, INode $node, array $requestedProperties): array {
 		$allowedProps = array_intersect(self::PUBLISHED_READ_ONLY_PROPERTIES, $requestedProperties);
 
 		if (empty($allowedProps)) {
 			return [];
 		}
 
+		// The legacy webdav endpoint keys properties relative to the home folder, so a path
+		// alone may also match rows of another user's folder with the same name.
+		$owner = $node instanceof IACL ? $node->getOwner() : null;
+		if ($owner === null || !str_starts_with($owner, 'principals/users/')) {
+			return [];
+		}
+		$ownerUid = substr($owner, strlen('principals/users/'));
+
 		$qb = $this->connection->getQueryBuilder();
 		$qb->select('*')
 			->from(self::TABLE_NAME)
-			->where($qb->expr()->eq('propertypath', $qb->createNamedParameter($path)));
+			->where($qb->expr()->eq('userid', $qb->createNamedParameter($ownerUid)))
+			->andWhere($qb->expr()->eq('propertypath', $qb->createNamedParameter($path)))
+			->andWhere($qb->expr()->in('propertyname', $qb->createNamedParameter(self::PUBLISHED_READ_ONLY_PROPERTIES, IQueryBuilder::PARAM_STR_ARRAY)));
 		$result = $qb->executeQuery();
 		$props = [];
 		while ($row = $result->fetch()) {
