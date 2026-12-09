@@ -93,6 +93,7 @@
     "__language_name__" : "Македонски",
     "This email was sent from %1$s on behalf of %2$s." : "Оваа порака е испратена од %1$s во име на%2$s.",
     "This is an automatically sent email, please do not reply." : "Ова е автоматски испратена порака, не одговарајте на истата.",
+    "Bluesky" : "Bluesky",
     "Email" : "Е-пошта",
     "Mail %s" : "Пошта %s",
     "Fediverse" : "Федиверс",

@@ -243,7 +243,6 @@
     "System Address Book" : "سېستىما ئادىرىس دەپتىرى",
     "DAV system address book" : "DAV سىستېما ئادرېس دەپتىرى",
     "No outstanding DAV system address book sync." : "مۇنەۋۋەر DAV سىستېمىسى ئادرېس كىتاب ماسقەدەملەش يوق.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "مىسالىڭىزدا 1000 دىن ئارتۇق ئىشلەتكۈچى بار ياكى خاتالىق يۈز بەرگەنلىكى ئۈچۈن DAV سىستېمىسى ئادرېس دەپتىرىنى ماسقەدەملەش تېخى ئىجرا بولمىدى. ئۇنى «occ dav: sync-system-addressbook» دەپ چاقىرىپ قولدا ئىجرا قىلىڭ.",
     "DAV system address book size" : "DAV سېستىما ئادىرىس دەپتىرى چوڭلۇقى",
     "The system address book is disabled" : "سېستىما ئادىرىس دەپتىرى تاقالدى",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "سىستېما ئادرېس دەپتىرى قوزغىتىلغان، ئەمما ئۇنىڭدا %d ئالاقىلىشىش سانى تەڭشەلگەن چەكتىن ئېشىپ كەتكەن",
@@ -345,6 +344,7 @@
     "Link:" : "ئۇلىنىش:",
     "Occurring:" : "يۈز بەرگەن ئىشلار:",
     "More options at %s" : "%s دىكى تېخىمۇ كۆپ تاللاشلار",
-    "Due on %s by %s" : "%s ئىچىدە %s دا مۇددىتى توشىدۇ "
+    "Due on %s by %s" : "%s ئىچىدە %s دا مۇددىتى توشىدۇ ",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "مىسالىڭىزدا 1000 دىن ئارتۇق ئىشلەتكۈچى بار ياكى خاتالىق يۈز بەرگەنلىكى ئۈچۈن DAV سىستېمىسى ئادرېس دەپتىرىنى ماسقەدەملەش تېخى ئىجرا بولمىدى. ئۇنى «occ dav: sync-system-addressbook» دەپ چاقىرىپ قولدا ئىجرا قىلىڭ."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

@@ -128,14 +128,12 @@
     "An unspecified error occurred. Please check log and settings." : "A apărut o eroare nespecificată. Verifică jurnalul și setările.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "Filtrul de căutare nu este valid, probabil din cauza unor probleme de sintaxă, cum ar fi un număr inegal de paranteze deschise și închise. Revizuiește-l.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "A apărut o eroare de conexiune la LDAP/AD. Verifică gazda, portul și datele de autentificare.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Lipsește substituentul „%uid”. Acesta va fi înlocuit cu numele de autentificare la interogarea LDAP/AD.",
     "When logging in, {instanceName} will find the user based on the following attributes:" : "La autentificare, {instanceName} va găsi utilizatorul pe baza următoarelor atribute:",
     "Allows login against the LDAP/AD username, which is either 'uid' or 'sAMAccountName' and will be detected." : "Permite autentificarea cu numele de utilizator LDAP/AD, care este fie „uid”, fie „sAMAccountName” și va fi detectat.",
     "LDAP/AD Username:" : "Nume de utilizator LDAP/AD:",
     "Allows login against an email attribute. 'mail' and 'mailPrimaryAddress' allowed." : "Permite autentificarea cu un atribut de e-mail. Sunt permise „mail” și „mailPrimaryAddress”.",
     "LDAP/AD Email Address:" : "Adresă de e-mail LDAP/AD:",
     "Other Attributes:" : "Alte atribute:",
-    "Defines the filter to apply, when login is attempted. `%uid` replaces the username in the login action. Example: `uid=%uid`" : "Definește filtrul aplicat la încercarea de autentificare. `%uid` înlocuiește numele de utilizator în acțiunea de autentificare. Exemplu: `uid=%uid`",
     "Attempts to receive a DN for the given login name and the current login filter" : "Încearcă să obțină un DN pentru numele de autentificare dat și filtrul de autentificare curent",
     "Test Login name" : "Testează numele de autentificare",
     "Verify settings" : "Verifică setările",
@@ -200,7 +198,9 @@
     "Mode switch" : "Comutare mod",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Comutarea modului va activa interogările LDAP automate. În funcție de dimensiunea LDAP, acestea pot dura ceva timp. Vrei totuși să comuți modul?",
     "Confirm" : "Confirmă",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Lipsește substituentul „%uid”. Acesta va fi înlocuit cu numele de autentificare la interogarea LDAP/AD.",
     "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Definește filtrul aplicat la încercarea de autentificare. `%%uid` înlocuiește numele de utilizator în acțiunea de autentificare. Exemplu: `uid=%%uid`",
-    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Filtrul specifică ce utilizatori LDAP vor avea acces la instanța {instanceName}."
+    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Filtrul specifică ce utilizatori LDAP vor avea acces la instanța {instanceName}.",
+    "Defines the filter to apply, when login is attempted. `%uid` replaces the username in the login action. Example: `uid=%uid`" : "Definește filtrul aplicat la încercarea de autentificare. `%uid` înlocuiește numele de utilizator în acțiunea de autentificare. Exemplu: `uid=%uid`"
 },"pluralForm" :"nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?2:1));"
 }

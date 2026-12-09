@@ -6,7 +6,7 @@ OC.L10N.register(
     "Malformed JSON data." : "Fehlerhafte JSON-Daten.",
     "Error" : "Fehler",
     "Weather status" : "Wetterstatus",
-    "Weather status in your dashboard" : "Wetterstatus in Ihrem Dashboard",
+    "Weather status in your dashboard" : "Wetterstatus im Dashboard",
     "Weather status integrated in the Dashboard app.\n    The geographic location can be automatically determined or manually defined. A 6 hours forecast is then displayed.\n    This status can also be integrated in other places like the Calendar app." : "In die Dashboard-App integrierter Wetterstatus.\n    Der geografische Standort kann automatisch ermittelt oder manuell angegeben werden. Es wird dann eine 6-Stunden-Vorhersage angezeigt.\n    Dieser Status kann auch an anderen Stellen, z. B. in der Kalender-App, integriert werden.",
     "{temperature} {unit} clear sky later today" : "{temperature} {unit} Später heute klarer Himmel",
     "{temperature} {unit} clear sky" : "{temperature} {unit} Klarer Himmel",

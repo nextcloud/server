@@ -323,6 +323,7 @@
     "Account name or email" : "Учётная запись или адрес эл. почты",
     "Account name" : "Имя учётной записи",
     "Log in with a device" : "Войти с устройства",
+    "Login name or email" : "Имя для входа или адрес эл. почты",
     "Your account is not setup for passwordless login." : "Для вашей учётной записи не настроен вход без пароля.",
     "Your connection is not secure" : "Соединение не защищено",
     "Passwordless authentication is only available over a secure connection." : "Вход без пароля возможен только через защищённое соединение.",

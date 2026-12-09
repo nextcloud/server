@@ -913,6 +913,7 @@
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Deze communityversie van Nextcloud wordt niet ondersteund en directe meldingen zijn niet beschikbaar.",
     "Two-factor authentication" : "Tweestapsverificatie",
     "Open documentation" : "Documentatie openen",
+    "Using a second factor besides a password increases security. Make sure that any third-party applications that connect to Nextcloud use app passwords before enabling two-factor authentication." : "Een tweede factor naast een wachtwoord verhoogt de beveiliging. Zorg ervoor dat alle applicaties van derden die verbinding maken met Nextcloud appwachtwoorden gebruiken voordat je tweestapsverificatie inschakelt.",
     "Could not remove app." : "Kan app niet verwijderen.",
     "Could not update app." : "Kan app niet bijwerken.",
     "The new email address is %s" : "Het nieuwe e-mailadres is %s",

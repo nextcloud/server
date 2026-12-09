@@ -130,14 +130,12 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "Ett ospecificerat fel uppstod. Kontrollera loggen och inställningarna.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "Sökfiltret är ogiltigt, troligen på grund av ett syntaxfel som olika antal inledande och avslutande parenteser. Granska filtret.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "Ett anslutningsfel till LDAP/AD uppstod. Kontrollera värden, porten och inloggningsuppgifterna.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Platshållaren \"%uid\" saknas. Den ersätts med inloggningsnamnet vid LDAP-/AD-frågor.",
     "When logging in, {instanceName} will find the user based on the following attributes:" : "Vid inloggning söker {instanceName} efter användaren utifrån följande attribut:",
     "Allows login against the LDAP/AD username, which is either 'uid' or 'sAMAccountName' and will be detected." : "Tillåter inloggning med LDAP-/AD-användarnamnet, som identifieras automatiskt som antingen \"uid\" eller \"sAMAccountName\".",
     "LDAP/AD Username:" : "LDAP-/AD-användarnamn:",
     "Allows login against an email attribute. 'mail' and 'mailPrimaryAddress' allowed." : "Tillåter inloggning med ett e-postattribut. \"mail\" och \"mailPrimaryAddress\" stöds.",
     "LDAP/AD Email Address:" : "LDAP-/AD-e-postadress:",
     "Other Attributes:" : "Övriga attribut:",
-    "Defines the filter to apply, when login is attempted. `%uid` replaces the username in the login action. Example: `uid=%uid`" : "Definierar filtret som ska tillämpas vid inloggningsförsök. `%uid` ersätter användarnamnet i inloggningen. Exempel: `uid=%uid`",
     "Attempts to receive a DN for the given login name and the current login filter" : "Försöker hämta ett DN för det angivna inloggningsnamnet med det aktuella inloggningsfiltret",
     "Test Login name" : "Testa inloggningsnamn",
     "Verify settings" : "Verifiera inställningar",
@@ -203,7 +201,9 @@ OC.L10N.register(
     "Mode switch" : "Lägesbyte",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Om du byter läge aktiveras automatiska LDAP-frågor. Beroende på LDAP-katalogens storlek kan de ta en stund. Vill du ändå byta läge?",
     "Confirm" : "Bekräfta",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Platshållaren \"%uid\" saknas. Den ersätts med inloggningsnamnet vid LDAP-/AD-frågor.",
     "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Anger filtret som används vid inloggningsförsök. `%%uid` ersätts med användarnamnet vid inloggningen. Exempel: `uid=%%uid`",
-    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Filtret anger vilka LDAP-användare som ska ha åtkomst till {instanceName}-instansen."
+    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Filtret anger vilka LDAP-användare som ska ha åtkomst till {instanceName}-instansen.",
+    "Defines the filter to apply, when login is attempted. `%uid` replaces the username in the login action. Example: `uid=%uid`" : "Definierar filtret som ska tillämpas vid inloggningsförsök. `%uid` ersätter användarnamnet i inloggningen. Exempel: `uid=%uid`"
 },
 "nplurals=2; plural=(n != 1);");
