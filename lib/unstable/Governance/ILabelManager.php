@@ -21,7 +21,7 @@ use OCP\AppFramework\Attribute\ExceptionalImplementable;
 /**
  * Reads and changes the labels assigned to resources.
  *
- * The labels are managed by the governance app. Without it no labels are returned and they cannot be changed.
+ * The labels are managed by the governance app. Without it labels can neither be read nor changed, see {@see self::isAvailable}.
  * This is not an extension point, only the governance app implements it.
  *
  * The governance app decides which labels an actor sees and may change. This usually requires access
@@ -50,6 +50,7 @@ interface ILabelManager {
 	 * @param list<ResourceReference> $resources
 	 * @return array<non-empty-string, list<ResourceLabel>> keyed by {@see ResourceReference::key}, with an entry for every resource
 	 * @throws \InvalidArgumentException if a resource type is not registered
+	 * @throws GovernanceUnavailableException if the governance is not available on this instance
 	 * @experimental 36.0.0
 	 */
 	public function getAssignedLabelsForResources(Actor $actor, array $resources): array;
@@ -59,6 +60,7 @@ interface ILabelManager {
 	 *
 	 * @return list<ResourceLabel>
 	 * @throws \InvalidArgumentException if the resource type is not registered
+	 * @throws GovernanceUnavailableException if the governance is not available on this instance
 	 * @experimental 36.0.0
 	 */
 	public function getAssignedLabels(Actor $actor, ResourceReference $resource): array;
@@ -72,6 +74,7 @@ interface ILabelManager {
 	 * @param ?LabelType $type Only return labels of this type
 	 * @return list<ResourceLabel>
 	 * @throws \InvalidArgumentException if the resource type is not registered
+	 * @throws GovernanceUnavailableException if the governance is not available on this instance
 	 * @experimental 36.0.0
 	 */
 	public function getAssignableLabels(Actor $actor, ResourceReference $resource, ?LabelType $type = null): array;
@@ -84,12 +87,14 @@ interface ILabelManager {
 	 * {@see self::assignLabel}, e.g. a folder does not accept the sensitivity labels offered for `files:node`.
 	 *
 	 * @param non-empty-string $resourceType ID of the resource type, see {@see \NCU\Resource\IResourceType::getId}
+	 * @param ?non-empty-string $resourceKind Only return labels for this sub-kind of the resource type, or null for the resource type itself (see {@see \NCU\Governance\IGovernanceResourceType::getResourceKinds})
 	 * @param ?LabelType $type Only return labels of this type
 	 * @return list<ResourceLabel>
-	 * @throws \InvalidArgumentException if the resource type is not registered
+	 * @throws \InvalidArgumentException if the resource type is not registered or does not have the kind
+	 * @throws GovernanceUnavailableException if the governance is not available on this instance
 	 * @experimental 36.0.0
 	 */
-	public function getAssignableLabelsForResourceType(Actor $actor, string $resourceType, ?LabelType $type = null): array;
+	public function getAssignableLabelsForResourceType(Actor $actor, string $resourceType, ?string $resourceKind = null, ?LabelType $type = null): array;
 
 	/**
 	 * Assign the label to the resource.
@@ -99,7 +104,7 @@ interface ILabelManager {
 	 * @param non-empty-string $labelId
 	 * @param ?string $reason Required if the label can only be assigned with a reason, see {@see ResourceLabel::$canAssign}
 	 * @throws \InvalidArgumentException if the resource type is not registered
-	 * @throws GovernanceUnavailableException
+	 * @throws GovernanceUnavailableException if the governance is not available on this instance
 	 * @throws ResourceNotFoundException
 	 * @throws LabelNotFoundException
 	 * @throws LabelPermissionException
@@ -113,7 +118,7 @@ interface ILabelManager {
 	 * @param non-empty-string $labelId
 	 * @param ?string $reason Required if the label can only be removed with a reason, see {@see ResourceLabel::$canRemove}
 	 * @throws \InvalidArgumentException if the resource type is not registered
-	 * @throws GovernanceUnavailableException
+	 * @throws GovernanceUnavailableException if the governance is not available on this instance
 	 * @throws ResourceNotFoundException
 	 * @throws LabelNotFoundException
 	 * @throws LabelPermissionException

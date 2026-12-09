@@ -18,7 +18,7 @@ use OCP\AppFramework\Attribute\Consumable;
  * - Retention: how long a resource is kept and what happens afterwards.
  * - Hold: a legal freeze, changes are denied while one is assigned.
  *
- * Every resource type supports sensitivity labels, the other kinds only apply to some of them.
+ * By default every resource is assumed to support at least sensitivity labels, but apps can control this by implementing {@see \NCU\Governance\IGovernanceResourceType::getSupportedLabelTypes}.
  *
  * @experimental 36.0.0
  */

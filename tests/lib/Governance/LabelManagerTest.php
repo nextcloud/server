@@ -12,6 +12,7 @@ namespace Test\Governance;
 use NCU\Governance\Exception\GovernanceUnavailableException;
 use NCU\Governance\Exception\LabelPermissionException;
 use NCU\Governance\Exception\ResourceNotFoundException;
+use NCU\Governance\IGovernanceResourceType;
 use NCU\Governance\ILabelManager;
 use NCU\Governance\LabelModification;
 use NCU\Governance\LabelType;
@@ -24,6 +25,7 @@ use OCP\Actor\Actor;
 use OCP\Actor\Principal;
 use OCP\App\IAppManager;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
@@ -41,6 +43,7 @@ class LabelManagerTest extends TestCase {
 
 	/** @var object the service the container returns for the governance app */
 	private object $service;
+	private bool $backendAvailable = true;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -50,6 +53,7 @@ class LabelManagerTest extends TestCase {
 		$this->otherTable = new ResourceReference('tables:table', '2');
 
 		$this->backend = $this->createMock(ILabelManager::class);
+		$this->backend->method('isAvailable')->willReturnCallback(fn (): bool => $this->backendAvailable);
 		$this->service = $this->backend;
 		$this->container = $this->createMock(ContainerInterface::class);
 		$this->container->method('get')->with(LabelManager::BACKEND)->willReturnCallback(fn (): object => $this->service);
@@ -63,8 +67,14 @@ class LabelManagerTest extends TestCase {
 		$this->appManager->method('isEnabledForAnyone')->with('governance')->willReturn($governanceEnabled);
 
 		$permissionManager = $this->createMock(IPermissionManager::class);
+		$node = $this->createMock(IGovernanceResourceType::class);
+		$node->method('getResourceKinds')->willReturn(['file', 'folder']);
 		$permissionManager->method('getResourceType')->willReturnCallback(
-			fn (string $id): ?IResourceType => $id === 'tables:table' ? $this->createMock(IResourceType::class) : null,
+			fn (string $id): ?IResourceType => match ($id) {
+				'tables:table' => $this->createMock(IResourceType::class),
+				'files:node' => $node,
+				default => null,
+			},
 		);
 
 		return new LabelManager($this->appManager, $this->container, $permissionManager, $this->logger);
@@ -78,34 +88,52 @@ class LabelManagerTest extends TestCase {
 		$manager = Server::get(ILabelManager::class);
 
 		$this->assertInstanceOf(LabelManager::class, $manager);
-		$this->assertFalse($manager->isAvailable());
 	}
 
 	public function testIsAvailable(): void {
-		$this->backend->method('isAvailable')->willReturn(true);
-
 		$this->assertTrue($this->manager->isAvailable());
 	}
 
-	public function testWithoutGovernanceNoLabelsAreReturned(): void {
+	public function testIsUnavailableIfGovernanceIsUnavailable(): void {
+		$this->backendAvailable = false;
+
+		$this->assertFalse($this->manager->isAvailable());
+	}
+
+	public function testWithoutGovernanceIsUnavailable(): void {
 		$manager = $this->createManager(false);
 		$this->container->expects($this->never())->method('get');
 
 		$this->assertFalse($manager->isAvailable());
-		$this->assertSame(['tables:table/1' => [], 'tables:table/2' => []], $manager->getAssignedLabelsForResources($this->alice, [$this->table, $this->otherTable]));
-		$this->assertSame([], $manager->getAssignedLabels($this->alice, $this->table));
-		$this->assertSame([], $manager->getAssignableLabels($this->alice, $this->table));
-		$this->assertSame([], $manager->getAssignableLabelsForResourceType($this->alice, 'tables:table'));
 	}
 
-	public function testWithoutGovernanceLabelsCannotBeAssigned(): void {
-		$this->expectException(GovernanceUnavailableException::class);
-		$this->createManager(false)->assignLabel($this->alice, $this->table, '1');
+	public static function dataCalls(): array {
+		$table = new ResourceReference('tables:table', '1');
+		return [
+			'assigned labels of resources' => [static fn (ILabelManager $manager, Actor $actor) => $manager->getAssignedLabelsForResources($actor, [$table])],
+			'assigned labels' => [static fn (ILabelManager $manager, Actor $actor) => $manager->getAssignedLabels($actor, $table)],
+			'assignable labels' => [static fn (ILabelManager $manager, Actor $actor) => $manager->getAssignableLabels($actor, $table)],
+			'assignable labels of a resource type' => [static fn (ILabelManager $manager, Actor $actor) => $manager->getAssignableLabelsForResourceType($actor, 'tables:table', null)],
+			'assign' => [static fn (ILabelManager $manager, Actor $actor) => $manager->assignLabel($actor, $table, '1')],
+			'remove' => [static fn (ILabelManager $manager, Actor $actor) => $manager->removeLabel($actor, $table, '1')],
+		];
 	}
 
-	public function testWithoutGovernanceLabelsCannotBeRemoved(): void {
+	#[DataProvider('dataCalls')]
+	public function testWithoutGovernanceEveryCallThrows(\Closure $call): void {
 		$this->expectException(GovernanceUnavailableException::class);
-		$this->createManager(false)->removeLabel($this->alice, $this->table, '1');
+		$call($this->createManager(false), $this->alice);
+	}
+
+	#[DataProvider('dataCalls')]
+	public function testUnavailableGovernanceIsNotAsked(\Closure $call): void {
+		$this->backendAvailable = false;
+		foreach (['getAssignedLabelsForResources', 'getAssignableLabels', 'getAssignableLabelsForResourceType', 'assignLabel', 'removeLabel'] as $method) {
+			$this->backend->expects($this->never())->method($method);
+		}
+
+		$this->expectException(GovernanceUnavailableException::class);
+		$call($this->manager, $this->alice);
 	}
 
 	public function testServiceThatIsNoLabelManagerIsUnavailable(): void {
@@ -113,7 +141,8 @@ class LabelManagerTest extends TestCase {
 		$this->logger->expects($this->atLeastOnce())->method('error');
 
 		$this->assertFalse($this->manager->isAvailable());
-		$this->assertSame([], $this->manager->getAssignedLabels($this->alice, $this->table));
+		$this->expectException(GovernanceUnavailableException::class);
+		$this->manager->getAssignedLabels($this->alice, $this->table);
 	}
 
 	public function testServiceIsLoadedOnce(): void {
@@ -186,22 +215,46 @@ class LabelManagerTest extends TestCase {
 	public function testAssignableLabelsForResourceTypeAreReadFromGovernance(): void {
 		$labels = [$this->createLabel('1'), $this->createLabel('4', LabelType::Retention)];
 		$this->backend->expects($this->once())->method('getAssignableLabelsForResourceType')
-			->with($this->alice, 'tables:table', null)
+			->with($this->alice, 'tables:table', null, null)
 			->willReturn($labels);
 
-		$this->assertSame($labels, $this->manager->getAssignableLabelsForResourceType($this->alice, 'tables:table'));
+		$this->assertSame($labels, $this->manager->getAssignableLabelsForResourceType($this->alice, 'tables:table', null));
+	}
+
+	public function testAssignableLabelsForResourceKindAreReadFromGovernance(): void {
+		$labels = [$this->createLabel('4', LabelType::Retention)];
+		$this->backend->expects($this->once())->method('getAssignableLabelsForResourceType')
+			->with($this->alice, 'files:node', 'folder', LabelType::Retention)
+			->willReturn($labels);
+
+		$this->assertSame($labels, $this->manager->getAssignableLabelsForResourceType($this->alice, 'files:node', 'folder', LabelType::Retention));
+	}
+
+	public static function dataUnknownResourceKind(): array {
+		return [
+			'kind the resource type does not have' => ['files:node', 'symlink'],
+			'resource type without kinds' => ['tables:table', 'file'],
+		];
+	}
+
+	#[DataProvider('dataUnknownResourceKind')]
+	public function testAssignableLabelsForUnknownResourceKind(string $resourceType, string $resourceKind): void {
+		$this->backend->expects($this->never())->method('getAssignableLabelsForResourceType');
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->manager->getAssignableLabelsForResourceType($this->alice, $resourceType, $resourceKind);
 	}
 
 	public function testAssignableLabelsForUnregisteredResourceType(): void {
 		$this->backend->expects($this->never())->method('getAssignableLabelsForResourceType');
 
 		$this->expectException(\InvalidArgumentException::class);
-		$this->manager->getAssignableLabelsForResourceType($this->alice, 'forms:form');
+		$this->manager->getAssignableLabelsForResourceType($this->alice, 'forms:form', null);
 	}
 
 	public function testAssignableLabelsForUnregisteredResourceTypeWithoutGovernance(): void {
 		$this->expectException(\InvalidArgumentException::class);
-		$this->createManager(false)->getAssignableLabelsForResourceType($this->alice, 'forms:form');
+		$this->createManager(false)->getAssignableLabelsForResourceType($this->alice, 'forms:form', null);
 	}
 
 	public function testAssignLabel(): void {

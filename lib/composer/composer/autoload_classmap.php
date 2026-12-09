@@ -16,6 +16,7 @@ return array(
     'NCU\\Governance\\Exception\\LabelNotFoundException' => $baseDir . '/lib/unstable/Governance/Exception/LabelNotFoundException.php',
     'NCU\\Governance\\Exception\\LabelPermissionException' => $baseDir . '/lib/unstable/Governance/Exception/LabelPermissionException.php',
     'NCU\\Governance\\Exception\\ResourceNotFoundException' => $baseDir . '/lib/unstable/Governance/Exception/ResourceNotFoundException.php',
+    'NCU\\Governance\\IGovernanceResourceType' => $baseDir . '/lib/unstable/Governance/IGovernanceResourceType.php',
     'NCU\\Governance\\ILabelManager' => $baseDir . '/lib/unstable/Governance/ILabelManager.php',
     'NCU\\Governance\\LabelModification' => $baseDir . '/lib/unstable/Governance/LabelModification.php',
     'NCU\\Governance\\LabelType' => $baseDir . '/lib/unstable/Governance/LabelType.php',

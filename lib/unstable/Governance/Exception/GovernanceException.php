@@ -13,7 +13,7 @@ use OCP\AppFramework\Attribute\Catchable;
 use OCP\AppFramework\Attribute\ExceptionalImplementable;
 
 /**
- * Base of the exceptions thrown when changing the labels of a resource.
+ * Base of the exceptions thrown when reading or changing the labels of a resource.
  *
  * @experimental 36.0.0
  */

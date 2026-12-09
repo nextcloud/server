@@ -13,7 +13,7 @@ use OCP\AppFramework\Attribute\Catchable;
 use OCP\AppFramework\Attribute\ExceptionalImplementable;
 
 /**
- * Labels cannot be changed because the governance app is not enabled.
+ * Labels can neither be read nor changed because the governance app is not available.
  *
  * @experimental 36.0.0
  */

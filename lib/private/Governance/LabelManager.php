@@ -11,6 +11,7 @@ namespace OC\Governance;
 
 use InvalidArgumentException;
 use NCU\Governance\Exception\GovernanceUnavailableException;
+use NCU\Governance\IGovernanceResourceType;
 use NCU\Governance\ILabelManager;
 use NCU\Governance\LabelType;
 use NCU\Resource\Permission\IPermissionManager;
@@ -29,6 +30,7 @@ final class LabelManager implements ILabelManager {
 	public const string BACKEND = 'OCA\\Governance\\Service\\LabelManager';
 
 	private ?ILabelManager $backend = null;
+	private bool $backendChecked = false;
 
 	public function __construct(
 		private readonly IAppManager $appManager,
@@ -46,14 +48,14 @@ final class LabelManager implements ILabelManager {
 	#[\Override]
 	public function getAssignedLabelsForResources(Actor $actor, array $resources): array {
 		$this->assertRegistered(array_map(static fn (ResourceReference $resource): string => $resource->type, $resources));
+		$backend = $this->getBackendOrThrow();
 
 		$labels = [];
 		foreach ($resources as $resource) {
 			$labels[$resource->key()] = [];
 		}
 
-		$backend = $this->getBackend();
-		if ($backend === null || $resources === []) {
+		if ($resources === []) {
 			return $labels;
 		}
 
@@ -75,14 +77,17 @@ final class LabelManager implements ILabelManager {
 	public function getAssignableLabels(Actor $actor, ResourceReference $resource, ?LabelType $type = null): array {
 		$this->assertRegistered([$resource->type]);
 
-		return $this->getBackend()?->getAssignableLabels($actor, $resource, $type) ?? [];
+		return $this->getBackendOrThrow()->getAssignableLabels($actor, $resource, $type);
 	}
 
 	#[\Override]
-	public function getAssignableLabelsForResourceType(Actor $actor, string $resourceType, ?LabelType $type = null): array {
+	public function getAssignableLabelsForResourceType(Actor $actor, string $resourceType, ?string $resourceKind = null, ?LabelType $type = null): array {
 		$this->assertRegistered([$resourceType]);
+		if ($resourceKind !== null) {
+			$this->assertResourceKind($resourceType, $resourceKind);
+		}
 
-		return $this->getBackend()?->getAssignableLabelsForResourceType($actor, $resourceType, $type) ?? [];
+		return $this->getBackendOrThrow()->getAssignableLabelsForResourceType($actor, $resourceType, $resourceKind, $type);
 	}
 
 	#[\Override]
@@ -110,16 +115,33 @@ final class LabelManager implements ILabelManager {
 	}
 
 	/**
+	 * @throws InvalidArgumentException if the resource type does not have the kind
+	 */
+	private function assertResourceKind(string $resourceType, string $resourceKind): void {
+		$type = $this->permissionManager->getResourceType($resourceType);
+		if (!$type instanceof IGovernanceResourceType || !in_array($resourceKind, $type->getResourceKinds(), true)) {
+			throw new InvalidArgumentException('The resource type ' . $resourceType . ' does not have the kind ' . $resourceKind);
+		}
+	}
+
+	/**
 	 * @throws GovernanceUnavailableException
 	 */
 	private function getBackendOrThrow(): ILabelManager {
-		return $this->getBackend() ?? throw new GovernanceUnavailableException('The governance app is not enabled');
+		$backend = $this->getBackend();
+		if ($backend === null || !$backend->isAvailable()) {
+			throw new GovernanceUnavailableException('The governance app is not available');
+		}
+
+		return $backend;
 	}
 
 	private function getBackend(): ?ILabelManager {
-		if ($this->backend !== null) {
+		if ($this->backendChecked) {
 			return $this->backend;
 		}
+
+		$this->backendChecked = true; // do not check again to prevent logging the error multiple times if the governance app is not enabled
 		if (!$this->appManager->isEnabledForAnyone(self::APP_ID)) {
 			return null;
 		}
@@ -136,7 +158,6 @@ final class LabelManager implements ILabelManager {
 		}
 
 		$this->backend = $backend;
-
 		return $backend;
 	}
 }
