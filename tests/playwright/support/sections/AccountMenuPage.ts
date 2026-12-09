@@ -33,9 +33,9 @@ export class AccountMenuPage {
 	}
 
 	entries(): Locator {
+		// Apps like user_status mount their entry in a `display: contents` wrapper
 		return this.panel()
-			.locator('ul.account-menu__list > *')
-			.and(this.page.getByRole('listitem'))
+			.locator('ul.account-menu__list > li, ul.account-menu__list > div > li')
 	}
 
 	/**
