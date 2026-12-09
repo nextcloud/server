@@ -1041,6 +1041,11 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 	 * @throws ShareNotFound
 	 */
 	protected function createShareObject(array $data): IShare {
+		$accepted = (int)$data['accepted'];
+		if (!in_array($accepted, [IShare::STATUS_PENDING, IShare::STATUS_ACCEPTED, IShare::STATUS_REJECTED], true)) {
+			throw new \InvalidArgumentException('Invalid share accepted status');
+		}
+
 		$share = new Share($this->rootFolder, $this->userManager);
 		$share->setId($data['id'])
 			->setShareType((int)$data['share_type'])
@@ -1049,7 +1054,7 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 			->setMailSend((bool)$data['mail_send'])
 			->setNote($data['note'])
 			->setToken($data['token'])
-			->setStatus((int)$data['accepted']);
+			->setStatus($accepted);
 
 		$shareTime = new \DateTime();
 		$shareTime->setTimestamp((int)$data['stime']);

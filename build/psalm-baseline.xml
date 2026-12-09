@@ -10694,7 +10694,6 @@
     </PossiblyNullReference>
     <PossiblyUndefinedVariable>
       <code><![CDATA[$plainTextPassword]]></code>
-      <code><![CDATA[$target]]></code>
     </PossiblyUndefinedVariable>
   </file>
   <file src="lib/private/Share20/ProviderFactory.php">
@@ -10862,30 +10861,6 @@
     <RiskyCast>
       <code><![CDATA[$input[$key]]]></code>
     </RiskyCast>
-  </file>
-  <file src="lib/private/Teams/TeamManager.php">
-    <LessSpecificReturnStatement>
-      <code><![CDATA[array_map($this->circleToTeam(...), $this->circlesManager->probeCircles())]]></code>
-    </LessSpecificReturnStatement>
-    <MoreSpecificReturnType>
-      <code><![CDATA[array]]></code>
-    </MoreSpecificReturnType>
-    <PossiblyNullReference>
-      <code><![CDATA[getCircle]]></code>
-      <code><![CDATA[getCircle]]></code>
-      <code><![CDATA[getFederatedUser]]></code>
-      <code><![CDATA[getFederatedUser]]></code>
-      <code><![CDATA[getLocalFederatedUser]]></code>
-      <code><![CDATA[getTeamResourceProviders]]></code>
-      <code><![CDATA[probeCircles]]></code>
-      <code><![CDATA[startSession]]></code>
-      <code><![CDATA[startSession]]></code>
-      <code><![CDATA[startSession]]></code>
-      <code><![CDATA[startSuperSession]]></code>
-    </PossiblyNullReference>
-    <UndefinedDocblockClass>
-      <code><![CDATA[Circle[]]]></code>
-    </UndefinedDocblockClass>
   </file>
   <file src="lib/private/TempManager.php">
     <PossiblyFalseArgument>

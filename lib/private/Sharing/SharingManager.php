@@ -90,6 +90,9 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 
 		if ($filterRecipientTypeClasses !== null) {
 			$filterRecipientTypeClasses = array_values(array_filter(array_unique($filterRecipientTypeClasses), fn (string $filterRecipientTypeClass): bool => isset($recipientTypes[$filterRecipientTypeClass])));
+			if ($filterRecipientTypeClasses === []) {
+				return [];
+			}
 		}
 
 		$user = $accessContext->currentUser;
