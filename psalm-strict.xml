@@ -70,6 +70,13 @@
 		<directory name="lib/private/SystemReport"/>
 		<directory name="tests/lib/SystemReport"/>
 		<file name="apps/dav/lib/Connector/Sabre/QuotaPlugin.php"/>
+		<directory name="lib/unstable/User/Directory"/>
+		<directory name="lib/private/User/Directory"/>
+		<directory name="tests/lib/User/Directory"/>
+		<file name="lib/public/User/Events/UserConfigDeletedEvent.php"/>
+		<file name="core/Migrations/Version36000Date20261208120000.php"/>
+		<file name="core/Migrations/Version36000Date20261208120001.php"/>
+		<file name="tests/Core/Migrations/Version36000Date20261208120000Test.php"/>
 		<ignoreFiles>
 			<!-- Circles internals are used -->
 			<file name="core/Sharing/Recipient/TeamShareRecipientType.php"/>

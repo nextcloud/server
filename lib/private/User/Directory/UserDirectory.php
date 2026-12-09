@@ -1,0 +1,287 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OC\User\Directory;
+
+use NCU\User\Directory\AccountStatus;
+use NCU\User\Directory\AlreadyAssignedException;
+use NCU\User\Directory\IDirectoryEntry;
+use NCU\User\Directory\IUserDirectory;
+use OCP\Cache\CappedMemoryCache;
+use OCP\Config\IUserConfig;
+use OCP\DB\Exception;
+use Override;
+
+class UserDirectory implements IUserDirectory {
+	/** @var CappedMemoryCache<DirectoryEntry|false> entries by lowercased uid */
+	private CappedMemoryCache $byUid;
+
+	/** @var CappedMemoryCache<DirectoryEntry|false> entries by lowercased identifier */
+	private CappedMemoryCache $byIdentifier;
+
+	public function __construct(
+		private readonly DirectoryEntryRepository $repository,
+		private readonly IUserConfig $userConfig,
+	) {
+		$this->byUid = new CappedMemoryCache();
+		$this->byIdentifier = new CappedMemoryCache();
+	}
+
+	#[Override]
+	public function getByLegacyUid(string $legacyUid): ?DirectoryEntry {
+		if ($legacyUid === '') {
+			return null;
+		}
+
+		if (!$this->byUid->hasKey($legacyUid)) {
+			$this->byUid[$legacyUid] = $this->repository->findByUid($legacyUid) ?? false;
+		}
+		return $this->byUid[$legacyUid] ?: null;
+	}
+
+	#[Override]
+	public function getByIdentifier(string $identifier): ?DirectoryEntry {
+		if ($identifier === '') {
+			return null;
+		}
+
+		$key = mb_strtolower($identifier);
+		if (!$this->byIdentifier->hasKey($key)) {
+			$this->byIdentifier[$key] = $this->repository->findByIdentifier($identifier) ?? false;
+		}
+		return $this->byIdentifier[$key] ?: null;
+	}
+
+	#[Override]
+	public function getByExternalId(string $backendId, string $externalId): ?DirectoryEntry {
+		return $this->repository->findByExternalId($backendId, $externalId);
+	}
+
+	#[Override]
+	public function getByExternalRef(string $backendId, string $externalRef): ?DirectoryEntry {
+		if ($externalRef === '') {
+			return null;
+		}
+
+		$entry = $this->repository->findByExternalRefHash($this->hashExternalRef($backendId, $externalRef));
+		if (!$entry instanceof DirectoryEntry || $entry->backend !== $backendId || $entry->externalRef !== $externalRef) {
+			return null;
+		}
+		return $entry;
+	}
+
+	#[Override]
+	public function getByExternalRefs(string $backendId, array $externalRefs): array {
+		$hashes = [];
+		foreach ($externalRefs as $externalRef) {
+			if ($externalRef !== '') {
+				$hashes[] = $this->hashExternalRef($backendId, $externalRef);
+			}
+		}
+
+		$entries = [];
+		foreach ($this->repository->findByExternalRefHashes(array_values(array_unique($hashes))) as $entry) {
+			if ($entry->backend === $backendId && $entry->externalRef !== null) {
+				$entries[$entry->externalRef] = $entry;
+			}
+		}
+		return $entries;
+	}
+
+	#[Override]
+	public function getByEmail(string $backendId, string $email): array {
+		if (trim($email) === '') {
+			return [];
+		}
+		return $this->repository->findByEmail($backendId, $email);
+	}
+
+	#[Override]
+	public function assign(string $backendId, string $externalId, string $legacyUid, ?string $displayName = null, ?string $identifier = null, ?string $externalRef = null): DirectoryEntry {
+		$identifier ??= $legacyUid;
+		$this->assertAvailable($legacyUid, null);
+		if (mb_strtolower($identifier) !== mb_strtolower($legacyUid)) {
+			$this->assertAvailable($identifier, null);
+		}
+		if ($this->getByExternalId($backendId, $externalId) instanceof DirectoryEntry) {
+			throw new AlreadyAssignedException('External id ' . $externalId . ' of backend ' . $backendId . ' is already assigned');
+		}
+		$externalRef = $externalRef === '' ? null : $externalRef;
+		if ($externalRef !== null && $this->getByExternalRef($backendId, $externalRef) instanceof DirectoryEntry) {
+			throw new AlreadyAssignedException('External reference ' . $externalRef . ' of backend ' . $backendId . ' is already assigned');
+		}
+
+		$entry = new DirectoryEntry();
+		$entry->uid = $legacyUid;
+		$entry->uidLower = mb_strtolower($legacyUid);
+		$entry->identifier = $identifier;
+		$entry->identifierLower = mb_strtolower($identifier);
+		$entry->backend = $backendId;
+		$entry->externalId = $externalId;
+		$entry->externalRef = $externalRef;
+		$entry->externalRefHash = $externalRef === null ? null : $this->hashExternalRef($backendId, $externalRef);
+		$entry->displayName = $displayName;
+
+		try {
+			$this->repository->insert($entry);
+		} catch (Exception $exception) {
+			if ($exception->getReason() === Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
+				throw new AlreadyAssignedException('User id ' . $legacyUid . ' or identifier ' . $identifier . ' is already assigned', 0, $exception);
+			}
+			throw $exception;
+		}
+
+		$email = $this->userConfig->getValueString($legacyUid, 'settings', 'email');
+		if ($email !== '') {
+			$this->repository->updateEmail($legacyUid, $email);
+		}
+		if (!$this->userConfig->getValueBool($legacyUid, 'core', 'enabled', true)) {
+			$this->repository->updateStatus($legacyUid, AccountStatus::Disabled);
+		}
+		$this->byUid->clear();
+		$this->cache($entry);
+		return $entry;
+	}
+
+	#[Override]
+	public function setIdentifier(IDirectoryEntry $entry, string $identifier): DirectoryEntry {
+		$entry = $this->getOwnEntry($entry);
+		if ($identifier === '') {
+			throw new \InvalidArgumentException('The identifier must not be empty');
+		}
+		$this->assertAvailable($identifier, $entry);
+
+		$this->byIdentifier->remove($entry->identifierLower);
+		$entry->identifier = $identifier;
+		$entry->identifierLower = mb_strtolower($identifier);
+		return $this->save($entry, 'Identifier ' . $identifier);
+	}
+
+	#[Override]
+	public function setExternalRef(IDirectoryEntry $entry, ?string $externalRef): DirectoryEntry {
+		$entry = $this->getOwnEntry($entry);
+		$externalRef = $externalRef === '' ? null : $externalRef;
+		if ($externalRef !== null) {
+			$existing = $this->getByExternalRef($entry->backend, $externalRef);
+			if ($existing instanceof DirectoryEntry && $existing->getId() !== $entry->getId()) {
+				throw new AlreadyAssignedException('External reference ' . $externalRef . ' of backend ' . $entry->backend . ' is already assigned');
+			}
+		}
+
+		$entry->externalRef = $externalRef;
+		$entry->externalRefHash = $externalRef === null ? null : $this->hashExternalRef($entry->backend, $externalRef);
+		return $this->save($entry, 'External reference ' . ($externalRef ?? '') . ' of backend ' . $entry->backend);
+	}
+
+	#[Override]
+	public function setDisplayName(IDirectoryEntry $entry, ?string $displayName): DirectoryEntry {
+		$entry = $this->getOwnEntry($entry);
+		$entry->displayName = $displayName;
+		return $this->save($entry);
+	}
+
+	#[Override]
+	public function setHome(IDirectoryEntry $entry, ?string $home): DirectoryEntry {
+		$entry = $this->getOwnEntry($entry);
+		$entry->home = $home === '' ? null : $home;
+		return $this->save($entry);
+	}
+
+	#[Override]
+	public function getPasswordHash(string $backendId, IDirectoryEntry $entry): ?string {
+		return $this->repository->findPasswordHash($this->getBackendEntry($backendId, $entry)->getId());
+	}
+
+	#[Override]
+	public function setPasswordHash(string $backendId, IDirectoryEntry $entry, ?string $hash): void {
+		$this->repository->updatePasswordHash($this->getBackendEntry($backendId, $entry)->getId(), $hash === '' ? null : $hash);
+	}
+
+	#[Override]
+	public function unassign(IDirectoryEntry $entry): void {
+		$entry = $this->getOwnEntry($entry);
+		$this->repository->delete($entry);
+		$this->byUid->clear();
+		$this->byIdentifier->remove($entry->identifierLower);
+	}
+
+	#[Override]
+	public function search(string $backendId, string $pattern, ?int $limit = null, ?int $offset = null): array {
+		return $this->repository->search($backendId, $pattern, $limit, $offset);
+	}
+
+	#[Override]
+	public function searchKnownUsers(string $backendId, string $searcher, string $pattern, ?int $limit = null, ?int $offset = null): array {
+		return $this->repository->searchKnownUsers($backendId, $searcher, $pattern, $limit, $offset);
+	}
+
+	#[Override]
+	public function count(string $backendId): int {
+		return $this->repository->countByBackend($backendId);
+	}
+
+	/**
+	 * Uids and identifiers share one namespace, so a user can never log in as,
+	 * or be mistaken for, another user
+	 *
+	 * @throws AlreadyAssignedException
+	 */
+	/**
+	 * @param ?string $unique what the update may conflict on, for the exception message
+	 * @throws AlreadyAssignedException
+	 */
+	private function save(DirectoryEntry $entry, ?string $unique = null): DirectoryEntry {
+		try {
+			$this->repository->update($entry);
+		} catch (Exception $exception) {
+			if ($unique !== null && $exception->getReason() === Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
+				throw new AlreadyAssignedException($unique . ' is already assigned', 0, $exception);
+			}
+			throw $exception;
+		}
+
+		$this->cache($entry);
+		return $entry;
+	}
+
+	private function assertAvailable(string $value, ?DirectoryEntry $owner): void {
+		foreach ($this->repository->findByUidOrIdentifier($value) as $existing) {
+			if (!$owner instanceof DirectoryEntry || $existing->getId() !== $owner->getId()) {
+				throw new AlreadyAssignedException($value . ' is already assigned to another user');
+			}
+		}
+	}
+
+	/**
+	 * External references are unique per backend, so the backend is part of the hash
+	 */
+	private function hashExternalRef(string $backendId, string $externalRef): string {
+		return hash('sha256', $backendId . "\0" . $externalRef);
+	}
+
+	private function cache(DirectoryEntry $entry): void {
+		$this->byUid[$entry->uid] = $entry;
+		$this->byIdentifier[$entry->identifierLower] = $entry;
+	}
+
+	private function getBackendEntry(string $backendId, IDirectoryEntry $entry): DirectoryEntry {
+		$entry = $this->getOwnEntry($entry);
+		if ($entry->backend !== $backendId) {
+			throw new \InvalidArgumentException('User ' . $entry->uid . ' does not belong to backend ' . $backendId);
+		}
+		return $entry;
+	}
+
+	private function getOwnEntry(IDirectoryEntry $entry): DirectoryEntry {
+		if (!$entry instanceof DirectoryEntry) {
+			throw new \InvalidArgumentException('Entry was not provided by the user directory');
+		}
+		return $entry;
+	}
+}

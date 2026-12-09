@@ -11038,11 +11038,6 @@
       <code><![CDATA[$userId]]></code>
     </ArgumentTypeCoercion>
   </file>
-  <file src="lib/private/User/Database.php">
-    <FalsableReturnStatement>
-      <code><![CDATA[false]]></code>
-    </FalsableReturnStatement>
-  </file>
   <file src="lib/private/User/Manager.php">
     <ArgumentTypeCoercion>
       <code><![CDATA[$cloudId->getDisplayId()]]></code>
