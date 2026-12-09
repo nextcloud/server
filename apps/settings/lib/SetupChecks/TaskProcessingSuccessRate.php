@@ -68,8 +68,8 @@ class TaskProcessingSuccessRate implements ISetupCheck {
 		} else {
 			return SetupResult::warning(
 				$this->l10n->n(
-					'A lot of tasks failed in the last day. Consider checking the Nextcloud log for errors and investigating whether the AI provider apps have been set up correctly.',
-					'A lot of tasks failed in the last %n days. Consider checking the Nextcloud log for errors and investigating whether the AI provider apps have been set up correctly.',
+					'A lot of tasks failed in the last day. Consider checking the log for errors and investigating whether the AI provider apps have been set up correctly.',
+					'A lot of tasks failed in the last %n days. Consider checking the log for errors and investigating whether the AI provider apps have been set up correctly.',
 					$lastNDays
 				),
 				'https://docs.nextcloud.com/server/latest/admin_manual/ai/insight_and_debugging.html'
