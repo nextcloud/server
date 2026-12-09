@@ -39,7 +39,7 @@ class AppEnabledTest extends ExporterTestCase {
 		$this->appManager->method('getEnabledApps')
 			->willReturn($this->installedAppsList);
 		$this->appManager->method('isShipped')
-			->willReturnCallback(fn($appId) => in_array($appId, $this->shippedAppsList, true));
+			->willReturnCallback(fn ($appId) => in_array($appId, $this->shippedAppsList, true));
 
 		return new AppEnabled($this->appManager);
 	}
