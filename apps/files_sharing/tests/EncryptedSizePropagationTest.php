@@ -22,8 +22,7 @@ class EncryptedSizePropagationTest extends SizePropagationTest {
 	}
 
 	protected function loginUser(string $name): void {
-		$this->loginWithEncryption($name);
-		$this->setupForUser($name, '');
+		$this->loginWithEncryption($name, '');
 	}
 
 	private function registerMountForUser($user): void {
@@ -31,9 +30,8 @@ class EncryptedSizePropagationTest extends SizePropagationTest {
 		$this->registerMount($user, '\OC\Files\Storage\Local', '/' . $user, ['datadir' => $tmpFolder]);
 	}
 
-	protected function loginHelper($user, $create = false, $password = false) {
-		$this->registerMountForUser($user);
-		$this->setupForUser($user, $password);
-		parent::loginHelper($user, $create, $password);
+	protected function loginHelper(string $uid) {
+		$this->registerMountForUser($uid);
+		parent::loginHelper($uid);
 	}
 }

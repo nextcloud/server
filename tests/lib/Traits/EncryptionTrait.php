@@ -14,15 +14,16 @@ use OC\Memcache\ArrayCache;
 use OCA\Encryption\AppInfo\Application;
 use OCA\Encryption\Crypto\Encryption;
 use OCA\Encryption\KeyManager;
-use OCA\Encryption\Users\Setup;
+use OCA\Encryption\Listeners\UserEventsListener;
+use OCA\Encryption\Session;
 use OCP\App\IAppManager;
-use OCP\Encryption\IManager;
 use OCP\Files\IRootFolder;
 use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Server;
+use OCP\User\Events\UserLoggedInEvent;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -35,6 +36,7 @@ trait EncryptionTrait {
 	// from phpunit
 	abstract protected static function markTestSkipped(string $message = ''): void;
 	abstract protected static function assertTrue($condition, string $message = ''): void;
+	abstract protected static function assertNotNull($actual, string $message = ''): void;
 
 	private $encryptionWasEnabled;
 
@@ -55,7 +57,17 @@ trait EncryptionTrait {
 	 */
 	private $encryptionApp;
 
-	protected function loginWithEncryption($user = '') {
+	/**
+	 * Logs the user in and sets up their encryption keys the way the encryption app does on login
+	 */
+	protected function loginWithEncryption(string $user, string $password): void {
+		$container = $this->encryptionApp->getContainer();
+		// Setup::setupSystem() caches its validation, but the keys are deleted after each test class.
+		// Before the logout, so the login finds the keys and validateMasterKey() skips decrypting while the session still holds a key.
+		$keyManager = $container->get(KeyManager::class);
+		$keyManager->validateShareKey();
+		$keyManager->validateMasterKey();
+
 		\OC_User::setUserId('');
 		// needed for fully logout
 		Server::get(IUserSession::class)->setUser(null);
@@ -65,26 +77,13 @@ trait EncryptionTrait {
 		\OC_User::setUserId($user);
 		$this->postLogin();
 		$userObject = $this->userManagerEncTrait->get($user);
-		if ($userObject !== null) {
-			$this->setupManagerEncTrait->setupForUser($userObject);
-			Server::get(IRootFolder::class)->getUserFolder($user);
-		} else {
-			$this->setupManagerEncTrait->setupRoot();
-		}
-	}
+		self::assertNotNull($userObject);
+		$this->setupManagerEncTrait->setupForUser($userObject);
+		Server::get(IRootFolder::class)->getUserFolder($user);
 
-	protected function setupForUser($name, $password) {
-		$this->setupManagerEncTrait->tearDown();
-		$this->setupManagerEncTrait->setupForUser($this->userManagerEncTrait->get($name));
-
-		$container = $this->encryptionApp->getContainer();
-		$keyManager = $container->get(KeyManager::class);
-		$userSetup = $container->get(Setup::class);
-		$userSetup->setupUser($name, $password);
-		$encryptionManager = $container->get(IManager::class);
-		$this->encryptionApp->setUp($encryptionManager);
-		$keyManager->init($name, $password);
-		$this->invokePrivate($keyManager, 'keyUid', [$name]);
+		$container->get(UserEventsListener::class)
+			->handle(new UserLoggedInEvent($userObject, $user, $password, false));
+		self::assertTrue($container->get(Session::class)->isPrivateKeySet(), 'No private key after the login');
 	}
 
 	protected function postLogin() {
