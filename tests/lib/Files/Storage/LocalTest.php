@@ -147,6 +147,34 @@ class LocalTest extends Storage {
 		);
 	}
 
+	public function testRmdirRemovesDirectoryWithManyEntries(): void {
+		$this->assertTrue($this->instance->mkdir('folder'));
+		$this->assertTrue($this->instance->mkdir('folder/many'));
+		$this->assertTrue($this->instance->mkdir('folder/nested'));
+		$this->assertTrue($this->instance->mkdir('folder/nested/deeper'));
+		for ($i = 0; $i < 600; $i++) {
+			$this->instance->file_put_contents('folder/many/file-' . $i . '.txt', 'x');
+		}
+		$this->instance->file_put_contents('folder/nested/deeper/file.txt', 'x');
+
+		$this->assertTrue($this->instance->rmdir('folder'));
+		$this->assertFalse(file_exists($this->tmpDir . 'folder'));
+	}
+
+	public function testRmdirRemovesNestedSymlinkButPreservesTarget(): void {
+		$this->assertTrue($this->instance->mkdir('target'));
+		$this->instance->file_put_contents('target/file.txt', 'target contents');
+		$this->assertTrue($this->instance->mkdir('folder'));
+
+		if (!@symlink($this->tmpDir . 'target', $this->tmpDir . 'folder/link')) {
+			$this->markTestSkipped('Failed to create directory symlink');
+		}
+
+		$this->assertTrue($this->instance->rmdir('folder'));
+		$this->assertFalse(file_exists($this->tmpDir . 'folder'));
+		$this->assertFileExists($this->tmpDir . 'target/file.txt');
+	}
+
 	public function testWriteUmaskFilePutContents(): void {
 		$oldMask = umask(0333);
 		$this->instance->file_put_contents('test.txt', 'sad');

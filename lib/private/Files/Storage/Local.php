@@ -116,44 +116,46 @@ class Local extends Common {
 		}
 
 		try {
-			$it = new \RecursiveIteratorIterator(
-				new \RecursiveDirectoryIterator($sourcePath),
-				\RecursiveIteratorIterator::CHILD_FIRST
-			);
-
-			/**
-			 * RecursiveDirectoryIterator on an NFS path isn't iterable with foreach.
-			 * This bug is fixed in PHP 5.5.9 or before.
-			 * See #8376.
-			 */
-			$it->rewind();
-			while ($it->valid()) {
-				/** @var \SplFileInfo $file */
-				$file = $it->current();
-				clearstatcache(true, $file->getRealPath());
-
-				if (in_array($file->getBasename(), ['.', '..'], true)) {
-					$it->next();
-					continue;
-				}
-
-				if ($file->isFile() || $file->isLink()) {
-					unlink($file->getPathname());
-				} elseif ($file->isDir()) {
-					rmdir($file->getPathname());
-				}
-
-				$it->next();
-			}
-
-			// Release the iterator and its potential directory lock,
-			// for example on VirtualBox shared folders.
-			unset($it);
+			$this->removeDirectoryContents($sourcePath);
 
 			clearstatcache(true, $sourcePath);
 			return rmdir($sourcePath);
 		} catch (\UnexpectedValueException $e) {
 			return false;
+		}
+	}
+
+	/**
+	 * Delete everything inside a directory.
+	 *
+	 * The complete listing of a directory is read before anything in it is
+	 * deleted. Deleting entries while a directory is being read is not safe on
+	 * every filesystem (e.g. some NFS setups skip entries), which left
+	 * non-empty directories behind. Only one directory level is held in memory
+	 * at a time. Symlinks are removed, never followed.
+	 *
+	 * @throws \UnexpectedValueException if a directory cannot be read
+	 */
+	private function removeDirectoryContents(string $dir): void {
+		$entries = (is_dir($dir) && is_readable($dir)) ? scandir($dir) : false;
+		if ($entries === false) {
+			throw new \UnexpectedValueException('Could not read directory ' . $dir);
+		}
+
+		foreach ($entries as $entry) {
+			if ($entry === '.' || $entry === '..') {
+				continue;
+			}
+
+			$path = $dir . '/' . $entry;
+			clearstatcache(true, $path);
+
+			if (is_link($path) || is_file($path)) {
+				unlink($path);
+			} elseif (is_dir($path)) {
+				$this->removeDirectoryContents($path);
+				rmdir($path);
+			}
 		}
 	}
 
