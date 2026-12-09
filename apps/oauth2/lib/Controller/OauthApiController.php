@@ -11,6 +11,7 @@ namespace OCA\OAuth2\Controller;
 
 use OC\Authentication\Exceptions\TokenMaxLifetimeExpiredException;
 use OC\Authentication\Token\IProvider as TokenProvider;
+use OC\Authentication\Token\PublicKeyToken;
 use OCA\OAuth2\Db\AccessTokenMapper;
 use OCA\OAuth2\Db\ClientMapper;
 use OCA\OAuth2\Exceptions\AccessTokenNotFoundException;
@@ -250,8 +251,12 @@ final class OauthApiController extends Controller {
 				$newToken
 			);
 
-			// Expiration is in 1 hour again
+			// Expiration is in 1 hour again, unless the token reaches its hard expiration date before
 			$expires = $this->time->getTime() + 3600;
+			$maxExpires = $appToken instanceof PublicKeyToken ? (int)$appToken->getMaxExpires() : 0;
+			if ($maxExpires !== 0 && $maxExpires < $expires) {
+				$expires = $maxExpires;
+			}
 			$appToken->setExpires($expires);
 			$this->tokenProvider->updateToken($appToken);
 
@@ -271,7 +276,7 @@ final class OauthApiController extends Controller {
 		$data = [
 			'access_token' => $newToken,
 			'token_type' => 'Bearer',
-			'expires_in' => 3600,
+			'expires_in' => $expires - $this->time->getTime(),
 			'refresh_token' => $newCode,
 			'user_id' => $appToken->getUID(),
 		];
