@@ -25,9 +25,9 @@ class Movie extends ProviderV2 {
 	public const HDR_PROBE_ARGS = ['-select_streams', 'v:0', '-show_entries', 'stream=color_transfer', '-of', 'default=noprint_wrappers=1:nokey=1'];
 
 	/**
-	 * Tonemaps HDR to SDR. Forces color space (min) to '2020_ncl' and color primaries 
-	 * (pin) to '2020' because some videos tag these improperly or are completely missing, 
-	 * resulting in fail if not forced. 
+	 * Tonemaps HDR to SDR. Forces color space (min) to '2020_ncl' and color primaries
+	 * (pin) to '2020' because some videos tag these improperly or are completely missing,
+	 * resulting in fail if not forced.
 	 */
 	public const HDR_FILTER = 'zscale=min=2020_ncl:pin=2020:t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p';
 
