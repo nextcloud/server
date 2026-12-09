@@ -12,7 +12,6 @@ namespace OC\Repair;
 use OC\TaskProcessing\Manager as TaskProcessingManager;
 use OC\TextProcessing\Db\TaskMapper as TextProcessingTaskMapper;
 use OC\TextToImage\Manager as TextToImageManager;
-use OCP\DB\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\IUserManager;
 use OCP\Migration\IOutput;
