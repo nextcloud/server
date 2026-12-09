@@ -52,6 +52,15 @@ interface IUserDirectory {
 	public function getByExternalRef(string $backendId, string $externalRef): ?IDirectoryEntry;
 
 	/**
+	 * Users of a backend by their external ids
+	 *
+	 * @param list<string> $externalIds
+	 * @return array<array-key, IDirectoryEntry> the users found, by external id; numeric ones are integer keys
+	 * @experimental 36.0.0
+	 */
+	public function getByExternalIds(string $backendId, array $externalIds): array;
+
+	/**
 	 * Look up users of a backend by their external references, compared exactly
 	 *
 	 * @param list<string> $externalRefs
@@ -74,10 +83,20 @@ interface IUserDirectory {
 	 *
 	 * @param ?string $loginName The user id when null
 	 * @param ?string $externalRef Locator of the user within the backend, see {@see IDirectoryEntry::getExternalRef()}
+	 * @param ?string $home Home folder, the default location in the data directory when null
 	 * @throws AlreadyAssignedException if the user id or login name is taken, or the external id or reference is already assigned within the backend
 	 * @experimental 36.0.0
 	 */
-	public function assign(string $backendId, string $externalId, string $uid, ?string $displayName = null, ?string $loginName = null, ?string $externalRef = null): IDirectoryEntry;
+	public function assign(string $backendId, string $externalId, string $uid, ?string $displayName = null, ?string $loginName = null, ?string $externalRef = null, ?string $home = null): IDirectoryEntry;
+
+	/**
+	 * Change the external id of a user, keeping its user id and login name
+	 *
+	 * @throws AlreadyAssignedException if another user of the backend has this external id
+	 * @throws \InvalidArgumentException if the user belongs to another backend
+	 * @experimental 36.0.0
+	 */
+	public function setExternalId(string $backendId, IDirectoryEntry $entry, string $externalId): IDirectoryEntry;
 
 	/**
 	 * Change the external reference of a user, or remove it with null
@@ -129,13 +148,13 @@ interface IUserDirectory {
 	public function unassign(string $backendId, IDirectoryEntry $entry): void;
 
 	/**
-	 * Search the users of a backend by user id, login name, display name or email address,
-	 * ordered by display name
+	 * Search the users of a backend by user id, login name, display name and,
+	 * unless $matchEmail is false, email address, ordered by display name
 	 *
 	 * @return list<IDirectoryEntry>
 	 * @experimental 36.0.0
 	 */
-	public function search(string $backendId, string $pattern, ?int $limit = null, ?int $offset = null): array;
+	public function search(string $backendId, string $pattern, ?int $limit = null, ?int $offset = null, bool $matchEmail = true): array;
 
 	/**
 	 * Search the users of a backend known to $searcher by user id, login name or display name,

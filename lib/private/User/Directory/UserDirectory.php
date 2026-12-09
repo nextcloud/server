@@ -18,11 +18,14 @@ use OCP\DB\Exception;
 use Override;
 
 final class UserDirectory implements IUserDirectory {
-	/** @var CappedMemoryCache<DirectoryEntry|false> entries by lowercased uid */
+	/** @var CappedMemoryCache<DirectoryEntry|false> entries by uid */
 	private CappedMemoryCache $byUid;
 
 	/** @var CappedMemoryCache<DirectoryEntry|false> entries by lowercased login name */
 	private CappedMemoryCache $byLoginName;
+
+	/** @var CappedMemoryCache<DirectoryEntry|false> entries by backend and external id */
+	private CappedMemoryCache $byExternalId;
 
 	public function __construct(
 		private readonly DirectoryEntryRepository $repository,
@@ -30,6 +33,7 @@ final class UserDirectory implements IUserDirectory {
 	) {
 		$this->byUid = new CappedMemoryCache();
 		$this->byLoginName = new CappedMemoryCache();
+		$this->byExternalId = new CappedMemoryCache();
 	}
 
 	#[Override]
@@ -59,7 +63,31 @@ final class UserDirectory implements IUserDirectory {
 
 	#[Override]
 	public function getByExternalId(string $backendId, string $externalId): ?DirectoryEntry {
-		return $this->repository->findByExternalId($backendId, $externalId);
+		$key = $this->externalIdKey($backendId, $externalId);
+		if (!$this->byExternalId->hasKey($key)) {
+			$this->byExternalId[$key] = $this->found($this->repository->findByExternalId($backendId, $externalId));
+		}
+		return $this->byExternalId[$key] ?: null;
+	}
+
+	#[Override]
+	public function getByExternalIds(string $backendId, array $externalIds): array {
+		$entries = [];
+		$missing = [];
+		foreach (array_unique($externalIds) as $externalId) {
+			$key = $this->externalIdKey($backendId, $externalId);
+			if (!$this->byExternalId->hasKey($key)) {
+				$missing[] = $externalId;
+			} elseif ($this->byExternalId[$key] instanceof DirectoryEntry) {
+				$entries[$externalId] = $this->byExternalId[$key];
+			}
+		}
+
+		foreach ($this->repository->findByExternalIds($backendId, $missing) as $entry) {
+			$entries[$entry->externalId] = $entry;
+			$this->cache($entry);
+		}
+		return $entries;
 	}
 
 	#[Override]
@@ -102,7 +130,7 @@ final class UserDirectory implements IUserDirectory {
 	}
 
 	#[Override]
-	public function assign(string $backendId, string $externalId, string $uid, ?string $displayName = null, ?string $loginName = null, ?string $externalRef = null): DirectoryEntry {
+	public function assign(string $backendId, string $externalId, string $uid, ?string $displayName = null, ?string $loginName = null, ?string $externalRef = null, ?string $home = null): DirectoryEntry {
 		$loginName ??= $uid;
 		$this->assertAvailable($uid, null);
 		if (mb_strtolower($loginName) !== mb_strtolower($uid)) {
@@ -125,6 +153,7 @@ final class UserDirectory implements IUserDirectory {
 		$entry->externalRefHash = $externalRef === null ? null : $this->hashExternalRef($backendId, $externalRef);
 		$entry->displayName = $displayName;
 		$entry->email = DirectoryEntry::normalizeEmail($this->userConfig->getValueString($uid, 'settings', 'email'));
+		$entry->home = $home === '' ? null : $home;
 
 		try {
 			$this->repository->insertEntry($entry);
@@ -135,6 +164,20 @@ final class UserDirectory implements IUserDirectory {
 			throw $exception;
 		}
 		$this->clearCaches();
+		$this->cache($entry);
+		return $entry;
+	}
+
+	#[Override]
+	public function setExternalId(string $backendId, IDirectoryEntry $entry, string $externalId): DirectoryEntry {
+		$entry = $this->getBackendEntry($backendId, $entry);
+		$existing = $this->getByExternalId($entry->backend, $externalId);
+		if ($existing instanceof DirectoryEntry && $existing->getId() !== $entry->getId()) {
+			throw new AlreadyAssignedException('External id ' . $externalId . ' of backend ' . $entry->backend . ' is already assigned');
+		}
+
+		$this->update($entry, ['external_id' => $externalId], 'External id ' . $externalId . ' of backend ' . $entry->backend);
+		$entry->externalId = $externalId;
 		$this->cache($entry);
 		return $entry;
 	}
@@ -218,8 +261,8 @@ final class UserDirectory implements IUserDirectory {
 	}
 
 	#[Override]
-	public function search(string $backendId, string $pattern, ?int $limit = null, ?int $offset = null): array {
-		return array_values($this->repository->search($backendId, $pattern, $limit, $offset));
+	public function search(string $backendId, string $pattern, ?int $limit = null, ?int $offset = null, bool $matchEmail = true): array {
+		return array_values($this->repository->search($backendId, $pattern, $limit, $offset, $matchEmail));
 	}
 
 	#[Override]
@@ -276,6 +319,7 @@ final class UserDirectory implements IUserDirectory {
 	private function clearCaches(): void {
 		$this->byUid->clear();
 		$this->byLoginName->clear();
+		$this->byExternalId->clear();
 	}
 
 	/**
@@ -294,6 +338,11 @@ final class UserDirectory implements IUserDirectory {
 	private function cache(DirectoryEntry $entry): void {
 		$this->byUid[$entry->uid] = $entry;
 		$this->byLoginName[mb_strtolower($entry->loginName)] = $entry;
+		$this->byExternalId[$this->externalIdKey($entry->backend, $entry->externalId)] = $entry;
+	}
+
+	private function externalIdKey(string $backendId, string $externalId): string {
+		return $backendId . "\0" . $externalId;
 	}
 
 	private function getBackendEntry(string $backendId, IDirectoryEntry $entry): DirectoryEntry {
