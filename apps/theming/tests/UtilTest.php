@@ -68,6 +68,19 @@ class UtilTest extends TestCase {
 		$this->assertEquals($expected, $invert);
 	}
 
+	public static function dataScaleLightness(): array {
+		return [
+			['#808080', 1.5, '#c0c0c0'],
+			['#00679e', 1, '#00679e'],
+			['#f0f0f0', 1.2, '#ffffff'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataScaleLightness')]
+	public function testScaleLightness(string $color, float $factor, string $expected): void {
+		$this->assertEquals($expected, $this->util->scaleLightness($color, $factor));
+	}
+
 	public function testCalculateLuminanceLight(): void {
 		$luminance = $this->util->calculateLuminance('#ffffff');
 		$this->assertEquals(1, $luminance);
