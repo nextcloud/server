@@ -10,15 +10,11 @@ declare(strict_types=1);
 namespace OC\Authentication\Login;
 
 use OC\Authentication\TwoFactorAuth\Manager;
-use OC\Authentication\TwoFactorAuth\MandatoryTwoFactor;
 use OCP\IURLGenerator;
-use function array_pop;
-use function count;
 
 class TwoFactorCommand extends ALoginCommand {
 	public function __construct(
 		private Manager $twoFactorManager,
-		private MandatoryTwoFactor $mandatoryTwoFactor,
 		private IURLGenerator $urlGenerator,
 	) {
 	}
@@ -34,28 +30,7 @@ class TwoFactorCommand extends ALoginCommand {
 
 		$this->twoFactorManager->prepareTwoFactorLogin($loginData->getUser(), $loginData->isRememberLogin());
 
-		$providerSet = $this->twoFactorManager->getProviderSet($loginData->getUser());
-		$loginProviders = $this->twoFactorManager->getLoginSetupProviders($loginData->getUser());
-		$providers = $providerSet->getPrimaryProviders();
-		if (empty($providers)
-			&& !$providerSet->isProviderMissing()
-			&& !empty($loginProviders)
-			&& $this->mandatoryTwoFactor->isEnforcedFor($loginData->getUser())) {
-			// No providers set up, but 2FA is enforced and setup providers are available
-			$url = 'core.TwoFactorChallenge.setupProviders';
-			$urlParams = [];
-		} elseif (!$providerSet->isProviderMissing() && count($providers) === 1) {
-			// Single provider (and no missing ones), hence we can redirect to that provider's challenge page directly
-			/* @var $provider IProvider */
-			$provider = array_pop($providers);
-			$url = 'core.TwoFactorChallenge.showChallenge';
-			$urlParams = [
-				'challengeProviderId' => $provider->getId(),
-			];
-		} else {
-			$url = 'core.TwoFactorChallenge.selectChallenge';
-			$urlParams = [];
-		}
+		[$url, $urlParams] = $this->twoFactorManager->getChallengeRoute($loginData->getUser());
 
 		if ($loginData->getRedirectUrl() !== null) {
 			$urlParams['redirect_url'] = $loginData->getRedirectUrl();

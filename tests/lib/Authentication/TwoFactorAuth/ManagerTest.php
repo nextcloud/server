@@ -14,6 +14,7 @@ use OC\Authentication\Token\IToken;
 use OC\Authentication\TwoFactorAuth\Manager;
 use OC\Authentication\TwoFactorAuth\MandatoryTwoFactor;
 use OC\Authentication\TwoFactorAuth\ProviderLoader;
+use OCA\TwoFactorBackupCodes\Provider\BackupCodesProvider;
 use OCP\Activity\IEvent;
 use OCP\Activity\IManager;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -473,6 +474,57 @@ class ManagerTest extends TestCase {
 			->willReturn(true);
 
 		$this->assertTrue($manager->needsSecondFactor($user));
+	}
+
+	public static function dataGetChallengeRoute(): array {
+		return [
+			'one provider' => [1, false, false, false, 'core.TwoFactorChallenge.showChallenge', ['challengeProviderId' => 'provider0']],
+			'one provider plus backup codes' => [1, false, false, false, 'core.TwoFactorChallenge.showChallenge', ['challengeProviderId' => 'provider0'], true],
+			'one provider, another one missing' => [1, true, false, false, 'core.TwoFactorChallenge.selectChallenge', []],
+			'two providers' => [2, false, false, false, 'core.TwoFactorChallenge.selectChallenge', []],
+			'none, enforced, setup available' => [0, false, true, true, 'core.TwoFactorChallenge.setupProviders', []],
+			'none, enforced, no setup available' => [0, false, false, true, 'core.TwoFactorChallenge.selectChallenge', []],
+			'none, not enforced, setup available' => [0, false, true, false, 'core.TwoFactorChallenge.selectChallenge', []],
+			'none, enforced, setup available, provider missing' => [0, true, true, true, 'core.TwoFactorChallenge.selectChallenge', []],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataGetChallengeRoute')]
+	public function testGetChallengeRoute(int $enabledCount, bool $providerMissing, bool $setupAvailable, bool $enforced, string $expectedRoute, array $expectedParams, bool $backupCodes = false): void {
+		$providers = [];
+		$states = [];
+		for ($i = 0; $i < $enabledCount; $i++) {
+			$provider = $this->createMock(IProvider::class);
+			$provider->method('getId')->willReturn('provider' . $i);
+			$providers[] = $provider;
+			$states['provider' . $i] = true;
+		}
+		if ($setupAvailable) {
+			$setupProvider = $this->createMock(IActivatableAtLogin::class);
+			$setupProvider->method('getId')->willReturn('setup');
+			$providers[] = $setupProvider;
+			$states['setup'] = false;
+		}
+		if ($backupCodes) {
+			$backupCodesProvider = $this->createMock(BackupCodesProvider::class);
+			$backupCodesProvider->method('getId')->willReturn('backup_codes');
+			$providers[] = $backupCodesProvider;
+			$states['backup_codes'] = true;
+		}
+		if ($providerMissing) {
+			$states['missing'] = true;
+		}
+		$this->getAutoMock(IRegistry::class)->method('getProviderStates')
+			->with($this->user)
+			->willReturn($states);
+		$this->getAutoMock(ProviderLoader::class)->method('getProviders')
+			->with($this->user)
+			->willReturn($providers);
+		$this->getAutoMock(MandatoryTwoFactor::class)->method('isEnforcedFor')
+			->with($this->user)
+			->willReturn($enforced);
+
+		$this->assertSame([$expectedRoute, $expectedParams], $this->manager->getChallengeRoute($this->user));
 	}
 
 	public function testNeedsSecondFactorUserIsNull(): void {

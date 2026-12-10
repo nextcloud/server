@@ -82,6 +82,10 @@ class TwoFactorChallengeControllerTest extends TestCase {
 		$backupProvider->method('getId')->willReturn('backup_codes');
 		$providerSet = new ProviderSet([$p1, $backupProvider], true);
 		$this->twoFactorManager->expects($this->once())
+			->method('getChallengeRoute')
+			->with($user)
+			->willReturn(['core.TwoFactorChallenge.selectChallenge', []]);
+		$this->twoFactorManager->expects($this->once())
 			->method('getLoginSetupProviders')
 			->with($user)
 			->willReturn([$p1]);
@@ -106,6 +110,67 @@ class TwoFactorChallengeControllerTest extends TestCase {
 		], 'guest');
 
 		$this->assertEquals($expected, $this->controller->selectChallenge('/some/url'));
+	}
+
+	public static function dataSelectChallengeRedirectsToChallengeRoute(): array {
+		return [
+			'with redirect URL' => ['/some/url', ['challengeProviderId' => 'myprovider', 'redirect_url' => '/some/url']],
+			'without redirect URL' => [null, ['challengeProviderId' => 'myprovider']],
+		];
+	}
+
+	#[DataProvider('dataSelectChallengeRedirectsToChallengeRoute')]
+	public function testSelectChallengeRedirectsToChallengeRoute(?string $redirectUrl, array $expectedParams): void {
+		$user = $this->createMock(IUser::class);
+		$this->userSession->method('getUser')
+			->willReturn($user);
+		$this->request->method('getHeader')
+			->willReturnMap([['Sec-Fetch-Dest', 'document'], ['Sec-Purpose', '']]);
+		$this->twoFactorManager->expects($this->once())
+			->method('getChallengeRoute')
+			->with($user)
+			->willReturn(['core.TwoFactorChallenge.showChallenge', ['challengeProviderId' => 'myprovider']]);
+		$this->twoFactorManager->expects($this->never())
+			->method('getProviderSet');
+		$this->urlGenerator->expects($this->once())
+			->method('linkToRoute')
+			->with('core.TwoFactorChallenge.showChallenge', $expectedParams)
+			->willReturn('challenge/url');
+
+		$this->assertEquals(new RedirectResponse('challenge/url'), $this->controller->selectChallenge($redirectUrl));
+	}
+
+	public static function dataSelectChallengeRendersSelection(): array {
+		return [
+			'background request' => ['core.TwoFactorChallenge.showChallenge', 'empty', ''],
+			'no fetch metadata' => ['core.TwoFactorChallenge.showChallenge', '', ''],
+			'prerender' => ['core.TwoFactorChallenge.showChallenge', 'document', 'prefetch;prerender'],
+			'setup' => ['core.TwoFactorChallenge.setupProviders', 'document', ''],
+		];
+	}
+
+	#[DataProvider('dataSelectChallengeRendersSelection')]
+	public function testSelectChallengeRendersSelection(string $route, string $fetchDest, string $purpose): void {
+		$user = $this->createMock(IUser::class);
+		$this->userSession->method('getUser')
+			->willReturn($user);
+		$this->request->method('getHeader')
+			->willReturnMap([['Sec-Fetch-Dest', $fetchDest], ['Sec-Purpose', $purpose]]);
+		$this->twoFactorManager->method('getChallengeRoute')
+			->with($user)
+			->willReturn([$route, []]);
+		$this->twoFactorManager->method('getProviderSet')
+			->with($user)
+			->willReturn(new ProviderSet([], false));
+		$this->twoFactorManager->method('getLoginSetupProviders')
+			->willReturn([]);
+		$this->urlGenerator->expects($this->never())
+			->method('linkToRoute');
+
+		$response = $this->controller->selectChallenge('/some/url');
+
+		$this->assertInstanceOf(StandaloneTemplateResponse::class, $response);
+		$this->assertSame('twofactorselectchallenge', $response->getTemplateName());
 	}
 
 	public function testShowChallenge(): void {
