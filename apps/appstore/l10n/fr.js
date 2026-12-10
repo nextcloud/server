@@ -160,8 +160,8 @@ OC.L10N.register(
     "Could not load apps list. Please try again later." : "Impossible de charger la liste des applications. Veuillez réessayer plus tard.",
     "Could not update the app. Please try again later." : "Impossible de mettre à jour l'application. Veuillez réessayer plus tard.",
     "An error occurred during the request. Unable to proceed." : "Une erreur est survenue pendant la demande. Impossible de poursuivre.",
-    "Could not update an exApp. Please try again later." : "Impossible de mettre à jour une ExApp. Veuillez réessayer plus tard.",
     "Could not update {app}. Please try again later." : "Impossible de mettre à jour {app}. Veuillez réessayer plus tard.",
-    "Could not update an app. Please try again later." : "Impossible de mettre à jour une application. Veuillez réessayer plus tard."
+    "Could not update an app. Please try again later." : "Impossible de mettre à jour une application. Veuillez réessayer plus tard.",
+    "Could not update an exApp. Please try again later." : "Impossible de mettre à jour une ExApp. Veuillez réessayer plus tard."
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

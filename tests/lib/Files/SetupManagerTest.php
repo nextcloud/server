@@ -31,6 +31,7 @@ use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Lockdown\ILockdownManager;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Rule\InvokedCount;
 use PHPUnit\Framework\TestCase;
@@ -47,6 +48,7 @@ class SetupManagerTest extends TestCase {
 	private FileAccess&MockObject $fileAccess;
 	private MountProviderCollection&MockObject $mountProviderCollection;
 	private IMountManager&MockObject $mountManager;
+	private IUserSession&MockObject $userSession;
 	private SetupManager $setupManager;
 	private IUser&MockObject $user;
 	private string $userId;
@@ -83,7 +85,7 @@ class SetupManagerTest extends TestCase {
 		$eventDispatcher->method('addListener');
 		$this->userMountCache = $this->createMock(IUserMountCache::class);
 		$lockdownManager = $this->createMock(ILockdownManager::class);
-		$userSession = $this->createMock(IUserSession::class);
+		$this->userSession = $this->createMock(IUserSession::class);
 		$cacheFactory = $this->createMock(ICacheFactory::class);
 		$cacheFactory->expects($this->once())
 			->method('createDistributed')
@@ -106,7 +108,7 @@ class SetupManagerTest extends TestCase {
 			$eventDispatcher,
 			$this->userMountCache,
 			$lockdownManager,
-			$userSession,
+			$this->userSession,
 			$cacheFactory,
 			$logger,
 			$config,
@@ -120,6 +122,36 @@ class SetupManagerTest extends TestCase {
 
 	public function testTearDown(): void {
 		$this->setupManager->tearDown();
+	}
+
+	public function testSetupForCurrentUserWithoutUserSetsUpRoot(): void {
+		$this->userSession->method('getUser')->willReturn(null);
+		$rootMount = $this->createMock(IMountPoint::class);
+
+		$this->mountProviderCollection->expects($this->once())
+			->method('getRootMounts')
+			->willReturn([$rootMount]);
+		$this->mountProviderCollection->expects($this->never())
+			->method('getHomeMountForUser');
+		$this->mountManager->expects($this->once())
+			->method('addMount')
+			->with($rootMount);
+
+		$this->setupManager->setupForCurrentUser();
+	}
+
+	public function testSetupForCurrentUserWithUserSetsUpUser(): void {
+		$this->userSession->method('getUser')->willReturn($this->user);
+		$homeMount = $this->createMock(IMountPoint::class);
+
+		$this->mountProviderCollection->expects($this->once())
+			->method('getHomeMountForUser')
+			->with($this->user)
+			->willReturn($homeMount);
+
+		$this->setupManager->setupForCurrentUser();
+
+		$this->assertTrue($this->setupManager->isSetupComplete($this->user));
 	}
 
 	/**
@@ -178,6 +210,25 @@ class SetupManagerTest extends TestCase {
 
 		// setup called twice, provider should only be called once
 		$this->setupManager->setupForPath($this->path, false);
+		$this->setupManager->setupForPath($this->path, false);
+	}
+
+	#[TestWith([10, false])]
+	#[TestWith([11, true])]
+	public function testSetupForPathInHomeMountUsesCachedRootId(int $homeStorageId, bool $expectRootIdQuery): void {
+		$cachedMount = $this->getCachedMountInfo("/{$this->userId}/", 42);
+		$cachedMount->method('getStorageId')->willReturn(10);
+		$this->userMountCache->method('getMountForPath')->willReturn($cachedMount);
+		$this->fileAccess->method('getByFileId')->willReturn($this->createMock(CacheEntry::class));
+		$this->mountProviderCollection->method('getUserMountsFromProviderByPath')->willReturn([]);
+
+		$homeMount = $this->createMock(IMountPoint::class);
+		$homeMount->method('getNumericStorageId')->willReturn($homeStorageId);
+		$homeMount->expects($expectRootIdQuery ? $this->once() : $this->never())
+			->method('getStorageRootId')
+			->willReturn(42);
+		$this->mountProviderCollection->method('getHomeMountForUser')->willReturn($homeMount);
+
 		$this->setupManager->setupForPath($this->path, false);
 	}
 

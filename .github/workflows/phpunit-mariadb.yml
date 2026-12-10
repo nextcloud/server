@@ -24,7 +24,7 @@ jobs:
         include:
           - mariadb-versions: '10.11'
             php-versions: '8.3'
-          - mariadb-versions: '12.3'
+          - mariadb-versions: '13.1'
             php-versions: '8.6'
 
     name: MariaDB ${{ matrix.mariadb-versions }} (PHP ${{ matrix.php-versions }}) - database tests

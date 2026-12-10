@@ -18,8 +18,6 @@ jobs:
   phpunit-oci:
     runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
 
-    if: ${{ github.repository_owner != 'nextcloud-gmbh' }}
-
     strategy:
       fail-fast: false
       matrix:
@@ -91,7 +89,3 @@ jobs:
 
       - name: PHPUnit
         run: composer run test:db -- --log-junit junit.xml
-
-      - name: Run repair steps
-        run: |
-          ./occ maintenance:repair --include-expensive

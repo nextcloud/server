@@ -9,8 +9,6 @@ OC.L10N.register(
     "Could not add server" : "Impossible d’ajouter le serveur",
     "Trusted servers" : "Serveurs de confiance",
     "Federation" : "Fédération",
-    "Federation allows you to connect with other trusted servers to exchange the account directory." : "Une fédération vous permet de vous connecter à d’autres serveurs de confiance pour échanger la liste des comptes.",
-    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "Une fédération vous permet de vous connecter à d’autres serveurs de confiance pour échanger la liste des comptes. Par exemple, cela permet de compléter automatiquement les comptes externes lors du partage fédéré.",
     "Could not add trusted server. Please try again later." : "Impossible d'ajouter un serveur de confiance. Veuillez réessayer plus tard.",
     "Add trusted server" : "Ajouter un serveur de confiance",
     "Server url" : "URL du serveur",
@@ -25,6 +23,8 @@ OC.L10N.register(
     "Failed to delete trusted server. Please try again later." : "Échec de suppression du serveur de confiance. Veuillez réessayer plus tard.",
     "Delete" : "Supprimer",
     "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing. It is not necessary to add a server as trusted server in order to create a federated share." : "Une fédération vous permet de vous connecter à d’autres serveurs de confiance pour échanger la liste des comptes. Par exemple, cela permet de compléter automatiquement les comptes externes lors du partage fédéré. Il n’est pas nécessaire d’ajouter un serveur à la liste des serveurs de confiance pour créer un partage fédéré.",
-    "Each server must validate the other. This process may require a few cron cycles." : "Chaque serveur doit valider l'autre. Ce processus peut prendre plusieurs cycles de tâches planifiées."
+    "Each server must validate the other. This process may require a few cron cycles." : "Chaque serveur doit valider l'autre. Ce processus peut prendre plusieurs cycles de tâches planifiées.",
+    "Federation allows you to connect with other trusted servers to exchange the account directory." : "Une fédération vous permet de vous connecter à d’autres serveurs de confiance pour échanger la liste des comptes.",
+    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "Une fédération vous permet de vous connecter à d’autres serveurs de confiance pour échanger la liste des comptes. Par exemple, cela permet de compléter automatiquement les comptes externes lors du partage fédéré."
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

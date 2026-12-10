@@ -105,6 +105,8 @@ use OC\Preview\MimeIconProvider;
 use OC\Preview\WatcherConnector;
 use OC\Profile\ProfileManager;
 use OC\Profiler\Profiler;
+use OC\Resource\Permission\AccessManager;
+use OC\Resource\Permission\PermissionManager;
 use OC\RichObjectStrings\RichTextFormatter;
 use OC\RichObjectStrings\Validator;
 use OC\Route\CachingRouter;
@@ -1116,6 +1118,9 @@ class Server extends ServerContainer {
 		$this->registerAlias(\NCU\Sharing\ISharingBackend::class, SharingBackend::class);
 
 		$this->registerAlias(\NCU\Search\IAccountScopedSearchProviderRegistry::class, AccountScopedSearchProviderRegistry::class);
+
+		$this->registerAlias(\NCU\Resource\Permission\IPermissionManager::class, PermissionManager::class);
+		$this->registerAlias(\NCU\Resource\Permission\IAccessManager::class, AccessManager::class);
 
 		$this->registerService(IGlobalScaleService::class, static function (ContainerInterface $c): IGlobalScaleService {
 			/** @var Coordinator $coordinator */

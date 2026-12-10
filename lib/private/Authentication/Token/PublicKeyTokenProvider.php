@@ -30,8 +30,15 @@ use Psr\Log\LoggerInterface;
 
 class PublicKeyTokenProvider implements IProvider {
 	public const TOKEN_MIN_LENGTH = 22;
+
 	/** Token cache TTL in seconds */
 	private const int TOKEN_CACHE_TTL = 10;
+
+	/**
+	 * Maximum plaintext size for a 2048-bit RSA key using OAEP with SHA-1:
+	 * 256 - (2 * 20) - 2 = 214 bytes.
+	 */
+	private const int RSA_2048_OAEP_MAX_PLAINTEXT_LENGTH = 214;
 
 	use TTransactional;
 
@@ -106,7 +113,7 @@ class PublicKeyTokenProvider implements IProvider {
 	}
 
 	#[\Override]
-	public function getToken(string $tokenId): OCPIToken {
+	public function getToken(string $tokenId, bool $allowReadFromCache = true): OCPIToken {
 		/**
 		 * Token length: 72
 		 * @see \OC\Core\Controller\ClientFlowLoginController::generateAppPassword
@@ -129,9 +136,11 @@ class PublicKeyTokenProvider implements IProvider {
 		}
 
 		$tokenHash = $this->hashToken($tokenId);
-		if ($token = $this->getTokenFromCache($tokenHash)) {
-			$this->checkToken($token);
-			return $token;
+		if ($allowReadFromCache) {
+			if ($token = $this->getTokenFromCache($tokenHash)) {
+				$this->checkToken($token);
+				return $token;
+			}
 		}
 
 		try {
@@ -140,7 +149,7 @@ class PublicKeyTokenProvider implements IProvider {
 		} catch (DoesNotExistException $ex) {
 			try {
 				$token = $this->mapper->getToken($this->hashTokenWithEmptySecret($tokenId));
-				$this->rotate($token, $tokenId, $tokenId);
+				$token = $this->rotate($token, $tokenId, $tokenId);
 			} catch (DoesNotExistException) {
 				$this->cacheInvalidHash($tokenHash);
 				throw new InvalidTokenException('Token does not exist: ' . $ex->getMessage(), 0, $ex);
@@ -195,12 +204,12 @@ class PublicKeyTokenProvider implements IProvider {
 	}
 
 	private function checkToken($token): void {
-		if ((int)$token->getExpires() !== 0 && $token->getExpires() < $this->time->getTime()) {
-			throw new ExpiredTokenException($token);
-		}
-
 		if ($token->getType() === OCPIToken::WIPE_TOKEN) {
 			throw new WipeTokenException($token);
+		}
+
+		if ((int)$token->getExpires() !== 0 && $token->getExpires() < $this->time->getTime()) {
+			throw new ExpiredTokenException($token);
 		}
 
 		if ($token->getPasswordInvalid() === true) {
@@ -212,7 +221,7 @@ class PublicKeyTokenProvider implements IProvider {
 	#[\Override]
 	public function renewSessionToken(string $oldSessionId, string $sessionId): OCPIToken {
 		return $this->atomic(function () use ($oldSessionId, $sessionId) {
-			$token = $this->getToken($oldSessionId);
+			$token = $this->getToken($oldSessionId, allowReadFromCache:false);
 
 			if (!($token instanceof PublicKeyToken)) {
 				throw new InvalidTokenException('Invalid token type');
@@ -237,6 +246,16 @@ class PublicKeyTokenProvider implements IProvider {
 				$token->getExpires(),
 			);
 			$this->cacheToken($newToken);
+
+			// Pending second factors are tracked by token id
+			// @see \OC\Authentication\TwoFactorAuth\Manager::needsSecondFactor()
+			$uid = $token->getUID();
+			$oldId = (string)$token->getId();
+			if (in_array($oldId, $this->config->getUserKeys($uid, 'login_token_2fa'), true)) {
+				$pendingSince = $this->config->getUserValue($uid, 'login_token_2fa', $oldId);
+				$this->config->setUserValue($uid, 'login_token_2fa', (string)$newToken->getId(), $pendingSince);
+				$this->config->deleteUserValue($uid, 'login_token_2fa', $oldId);
+			}
 
 			$this->cacheInvalidHash($token->getToken());
 			$this->mapper->delete($token);
@@ -335,6 +354,11 @@ class PublicKeyTokenProvider implements IProvider {
 	}
 
 	#[\Override]
+	public function getAllTokensByUser(string $uid): iterable {
+		return $this->mapper->getAllTokensByUser($uid);
+	}
+
+	#[\Override]
 	public function getPassword(OCPIToken $savedToken, string $tokenId): string {
 		if (!($savedToken instanceof PublicKeyToken)) {
 			throw new InvalidTokenException('Invalid token type');
@@ -383,13 +407,32 @@ class PublicKeyTokenProvider implements IProvider {
 			throw new InvalidTokenException('Invalid token type');
 		}
 
+		// The given token might come from the cache, so rotate what is stored:
+		// it might have been invalidated, rotated or changed in the meantime
+		$oldTokenHash = $token->getToken();
+		try {
+			$token = $this->mapper->getToken($oldTokenHash);
+		} catch (DoesNotExistException $ex) {
+			$this->cacheInvalidHash($oldTokenHash);
+			throw new InvalidTokenException('Token does not exist: ' . $ex->getMessage(), 0, $ex);
+		}
+		if ($token->getType() === OCPIToken::WIPE_TOKEN) {
+			$this->cacheToken($token);
+			throw new WipeTokenException($token);
+		}
+
 		// Decrypt private key with oldTokenId
 		$privateKey = $this->decrypt($token->getPrivateKey(), $oldTokenId);
 		// Encrypt with the new token
 		$token->setPrivateKey($this->encrypt($privateKey, $newTokenId));
 
-		$token->setToken($this->hashToken($newTokenId));
+		$newTokenHash = $this->hashToken($newTokenId);
+		$token->setToken($newTokenHash);
 		$this->updateToken($token);
+
+		if ($oldTokenHash !== $newTokenHash) {
+			$this->cacheInvalidHash($oldTokenHash);
+		}
 
 		return $token;
 	}
@@ -419,10 +462,13 @@ class PublicKeyTokenProvider implements IProvider {
 	}
 
 	private function encryptPassword(string $password, string $publicKey): string {
-		openssl_public_encrypt($password, $encryptedPassword, $publicKey, OPENSSL_PKCS1_OAEP_PADDING);
-		$encryptedPassword = base64_encode($encryptedPassword);
+		if (!openssl_public_encrypt($password, $encryptedPassword, $publicKey, OPENSSL_PKCS1_OAEP_PADDING)) {
+			// Never store missing or invalid ciphertext when password encryption fails.
+			$this->logOpensslError();
+			throw new \RuntimeException('OpenSSL reported a problem');
+		}
 
-		return $encryptedPassword;
+		return base64_encode($encryptedPassword);
 	}
 
 	private function decryptPassword(string $encryptedPassword, string $privateKey): string {
@@ -445,12 +491,13 @@ class PublicKeyTokenProvider implements IProvider {
 	}
 
 	/**
-	 * @throws \RuntimeException when OpenSSL reports a problem
+	 * @throws \RuntimeException when the password cannot be stored or OpenSSL reports a problem
 	 */
-	private function newToken(string $token,
+	private function newToken(
+		string $token,
 		string $uid,
 		string $loginName,
-		$password,
+		?string $password,
 		string $name,
 		int $type,
 		int $remember,
@@ -460,9 +507,25 @@ class PublicKeyTokenProvider implements IProvider {
 		$dbToken->setUid($uid);
 		$dbToken->setLoginName($loginName);
 
+		$storeCryptedPassword = $password !== null
+			&& $this->config->getSystemValueBool('auth.storeCryptedPassword', true);
+		$passwordLength = $storeCryptedPassword ? strlen($password) : 0;
+
+		if ($storeCryptedPassword && $passwordLength > IUserManager::MAX_PASSWORD_LENGTH) {
+			throw new \RuntimeException(sprintf(
+				'Storing an encrypted password longer than %d bytes in an authentication token is not supported.',
+				IUserManager::MAX_PASSWORD_LENGTH,
+			));
+		}
+
+		$requiredKeySize = $storeCryptedPassword
+			&& $passwordLength > self::RSA_2048_OAEP_MAX_PLAINTEXT_LENGTH
+			? 4096
+			: 2048;
+
 		$config = array_merge([
 			'digest_alg' => 'sha512',
-			'private_key_bits' => $password !== null && strlen($password) > 250 ? 4096 : 2048,
+			'private_key_bits' => $requiredKeySize,
 		], $this->config->getSystemValue('openssl', []));
 
 		// Generate new key
@@ -484,10 +547,7 @@ class PublicKeyTokenProvider implements IProvider {
 		$dbToken->setPublicKey($publicKey);
 		$dbToken->setPrivateKey($this->encrypt($privateKey, $token));
 
-		if (!is_null($password) && $this->config->getSystemValueBool('auth.storeCryptedPassword', true)) {
-			if (strlen($password) > IUserManager::MAX_PASSWORD_LENGTH) {
-				throw new \RuntimeException('Trying to save a password with more than 469 characters is not supported. If you want to use big passwords, disable the auth.storeCryptedPassword option in config.php');
-			}
+		if ($storeCryptedPassword) {
 			$dbToken->setPassword($this->encryptPassword($password, $publicKey));
 			$dbToken->setPasswordHash($this->hashPassword($password));
 		}
@@ -554,6 +614,18 @@ class PublicKeyTokenProvider implements IProvider {
 						$hashNeedsUpdate[$passwordHash] = false;
 					}
 					$needsUpdating = $hashNeedsUpdate[$passwordHash] ?? true;
+				} else {
+					$needsUpdating = $hashNeedsUpdate[$passwordHash];
+				}
+
+				if ($needsUpdating && $passwordHash !== null && $t->getType() === OCPIToken::TEMPORARY_TOKEN) {
+					// Only app passwords follow a password change. A session that was
+					// opened with another password is deleted (like in setPassword),
+					// otherwise it would outlive the password change
+					$this->mapper->invalidate($t->getToken());
+					$this->cacheInvalidHash($t->getToken());
+					$this->eventDispatcher->dispatchTyped(new TokenInvalidatedEvent($t));
+					continue;
 				}
 
 				if ($needsUpdating) {

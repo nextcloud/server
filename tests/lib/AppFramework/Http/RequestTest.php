@@ -2379,4 +2379,34 @@ class RequestTest extends \Test\TestCase {
 
 		$this->assertTrue($request->passesCSRFCheck());
 	}
+
+	public static function dataGetFormat(): array {
+		return [
+			'parameter' => [['format' => 'json'], '', 'json'],
+			'parameter wins over header' => [['format' => 'xml'], 'application/json', 'xml'],
+			'header' => [[], 'text/html, application/json', 'json'],
+			'nothing' => [[], '', null],
+			'array parameter is ignored' => [['format' => ['']], '', null],
+			'array parameter falls back to header' => [['format' => ['xml']], 'application/json', 'json'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataGetFormat')]
+	public function testGetFormat(array $get, string $accept, ?string $expected): void {
+		$request = new Request(
+			[
+				'get' => $get,
+				'method' => 'GET',
+				'server' => [
+					'HTTP_ACCEPT' => $accept,
+				],
+			],
+			$this->requestId,
+			$this->config,
+			$this->csrfTokenManager,
+			$this->stream
+		);
+
+		$this->assertSame($expected, $request->getFormat());
+	}
 }

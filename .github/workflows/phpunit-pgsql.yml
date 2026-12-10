@@ -22,9 +22,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - postgres-versions: '14'
+          - postgres-versions: '15'
             php-versions: '8.3'
-          - postgres-versions: '18'
+          - postgres-versions: '19'
             php-versions: '8.6'
 
     name: PostgreSQL ${{ matrix.postgres-versions }} (PHP ${{ matrix.php-versions }}) - database tests
@@ -83,10 +83,6 @@ jobs:
 
       - name: PHPUnit database tests
         run: composer run test:db -- --log-junit junit.xml
-
-      - name: Run repair steps
-        run: |
-          ./occ maintenance:repair --include-expensive
 
       - name: Print logs
         if: always()

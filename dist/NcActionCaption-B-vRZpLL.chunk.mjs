@@ -1,0 +1,2 @@
+import{N as t}from"./sr-Df-4a2jV.chunk.mjs";import{_ as e}from"./TrayArrowDown-Djrk8uHH.chunk.mjs";import{o as a,b as r,t as i}from"./te-CBeFNvc2.chunk.mjs";const s={name:"NcActionCaption",inject:{isInSemanticMenu:{from:t,default:!1}},props:{name:{type:String,required:!0}}},c=["role"];function p(m,u,n,d,f,o){return a(),r("li",{class:"app-navigation-caption",role:o.isInSemanticMenu&&"presentation"},i(n.name),9,c)}const I=e(s,[["render",p],["__scopeId","data-v-1009e96c"]]);export{I as N};
+//# sourceMappingURL=NcActionCaption-B-vRZpLL.chunk.mjs.map

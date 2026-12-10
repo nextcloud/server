@@ -111,11 +111,12 @@ abstract class Heif extends ProviderV2 {
 	private function getResizedPreview($tmpPath, $maxX, $maxY) {
 		$bp = new \Imagick();
 
-		// Some files just contain (or at least are identified as) other formats
-		// like JPEG. We just need to check if the image is safe to process.
+		// Force ImageMagick to only accept HEIF images (HEIC or AVIF) instead of
+		// letting it guess the format, so disguised files (e.g. SVG) are rejected
+		// before any delegate is invoked.
 		$bp->pingImage($this->formatHint() . ':' . $tmpPath . '[0]');
 		$mimeType = $bp->getImageMimeType();
-		if (!preg_match('/^image\/(x-)?(png|jpeg|gif|bmp|tiff|webp|hei(f|c)|avif)$/', $mimeType)) {
+		if (!preg_match('/^image\/(x-)?(hei(f|c)|avif)$/', $mimeType)) {
 			throw new \Exception('File mime type does not match the preview provider: ' . $mimeType);
 		}
 

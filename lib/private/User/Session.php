@@ -166,11 +166,16 @@ class Session implements IUserSession, Emitter {
 	 * @param IUser|null $user
 	 */
 	#[\Override]
-	public function setUser($user) {
-		if (is_null($user)) {
+	public function setUser($user): void {
+		$previousUserId = $this->session->get('user_id');
+		$newUserId = $user?->getUID();
+		if ($previousUserId !== null && $previousUserId !== $newUserId) {
+			$this->session->clear();
+		}
+		if (is_null($newUserId)) {
 			$this->session->remove('user_id');
 		} else {
-			$this->session->set('user_id', $user->getUID());
+			$this->session->set('user_id', $newUserId);
 		}
 		$this->activeUser = $user;
 	}
@@ -239,7 +244,7 @@ class Session implements IUserSession, Emitter {
 			$token = $appPassword;
 		}
 
-		if ($this->validateToken($token) === null) {
+		if ($this->validateToken($token, checkOwner: true) === null) {
 			// Session was invalidated
 			$this->logout();
 		}
@@ -822,9 +827,10 @@ class Session implements IUserSession, Emitter {
 	 * Invalidates the token if checks fail
 	 *
 	 * @param ?string $user The login name
+	 * @param bool $checkOwner Whether the token must belong to the session user
 	 * @return ?\OCP\Authentication\Token\IToken the token if it is valid, null otherwise
 	 */
-	private function validateToken(string $token, ?string $user = null): ?\OCP\Authentication\Token\IToken {
+	private function validateToken(string $token, ?string $user = null, bool $checkOwner = false): ?\OCP\Authentication\Token\IToken {
 		try {
 			$dbToken = $this->tokenProvider->getToken($token);
 		} catch (InvalidTokenException $ex) {
@@ -837,6 +843,10 @@ class Session implements IUserSession, Emitter {
 		}
 
 		if (!is_null($user) && !$this->validateTokenLoginName($user, $dbToken)) {
+			return null;
+		}
+
+		if ($checkOwner && !$this->validateTokenOwner($dbToken)) {
 			return null;
 		}
 
@@ -857,6 +867,24 @@ class Session implements IUserSession, Emitter {
 		$this->tokenProvider->updateTokenActivity($dbToken);
 
 		return $dbToken;
+	}
+
+	/**
+	 * Check if the token that keeps the session alive belongs to the user of
+	 * the session, or to the user that impersonates them
+	 */
+	private function validateTokenOwner(IToken $dbToken): bool {
+		$tokenUid = $dbToken->getUID();
+		if ($tokenUid === $this->activeUser?->getUID() || $tokenUid === $this->getImpersonatingUserID()) {
+			return true;
+		}
+
+		$this->logger->warning('Session token belongs to a different user', [
+			'app' => 'core',
+			'user' => $this->activeUser?->getUID(),
+		]);
+
+		return false;
 	}
 
 	/**
@@ -927,15 +955,14 @@ class Session implements IUserSession, Emitter {
 			return false;
 		}
 
-		$remoteAddress = $request->getRemoteAddress();
-		$currentDelay = $throttler->sleepDelayOrThrowOnMax($remoteAddress, 'login');
-
 		try {
 			$dbToken = $this->tokenProvider->getToken($token);
 		} catch (InvalidTokenException $e) {
-			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, '', $token);
 			return false;
 		}
+
+		$remoteAddress = $request->getRemoteAddress();
+		$currentDelay = $throttler->sleepDelayOrThrowOnMax($remoteAddress, 'login');
 
 		if ($dbToken instanceof PublicKeyToken
 			&& $dbToken->getType() === IToken::TEMPORARY_TOKEN
@@ -943,6 +970,13 @@ class Session implements IUserSession, Emitter {
 			&& !($allowOcmAccessToken && $dbToken->getName() === IToken::OCM_ACCESS_TOKEN_NAME)) {
 			// Session token but from Bearer header, not allowed
 			return false;
+		}
+
+		if (!$tokenFromCookie
+			&& $request->getCookie($this->config->getSystemValueString('instanceid')) !== null
+			&& $this->session->get('app_password') !== $token) {
+			// The client chose this session, so a header login starts an empty one instead of writing into it
+			$this->session->clear();
 		}
 
 		$password = $this->getTokenLoginPassword($dbToken, $token);

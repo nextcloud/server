@@ -689,8 +689,13 @@ class ManagerTest extends TestCase {
 		$userConfig = $this->createMock(IUserConfig::class);
 		$userConfig->expects($this->once())
 			->method('searchUsersByValueString')
-			->with('settings', 'email', 'test@example.com')
-			->willReturnCallback(function () {
+			->willReturnCallback(function (string $app, string $key, string $value, bool $caseInsensitive = false) {
+				// The lookup must compare the indexed column to the lowercased address.
+				// caseInsensitive wraps the column in lower() and the index is not used.
+				$this->assertSame('settings', $app);
+				$this->assertSame('email', $key);
+				$this->assertSame('test@example.com', $value);
+				$this->assertFalse($caseInsensitive);
 				yield 'uid1';
 				yield 'uid99';
 				yield 'uid2';
@@ -712,7 +717,7 @@ class ManagerTest extends TestCase {
 				return $user;
 			});
 
-		$users = $this->manager->getByEmail('test@example.com');
+		$users = $this->manager->getByEmail('Test@Example.com');
 		$this->assertCount(2, $users);
 		$this->assertEquals('uid1', $users[0]->getUID());
 		$this->assertEquals('uid2', $users[1]->getUID());

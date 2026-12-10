@@ -9,12 +9,14 @@ namespace OCA\DAV\Connector\Sabre;
 
 use Firebase\JWT\JWK;
 use Firebase\JWT\JWT;
+use OC\Files\SetupManager;
 use OC\OCM\OCMSignatoryManager;
 use OCP\AppFramework\Http;
 use OCP\Defaults;
 use OCP\IConfig;
 use OCP\IRequest;
 use OCP\ISession;
+use OCP\IUser;
 use OCP\IUserSession;
 use OCP\Security\Signature\Model\Signatory;
 use OCP\Server;
@@ -35,16 +37,18 @@ class BearerAuth extends AbstractBearer {
 		private bool $allowOcmAccessToken = false,
 		private ?IManager $shareManager = null,
 		private ?OCMSignatoryManager $ocmSignatoryManager = null,
+		private ?SetupManager $setupManager = null,
 	) {
+		$this->setupManager ??= Server::get(SetupManager::class);
 		// setup realm
 		$defaults = new Defaults();
 		$this->realm = $defaults->getName() ?: 'Nextcloud';
 	}
 
-	private function setupUserFs($userId) {
-		\OC_Util::setupFS($userId);
+	private function setupUserFs(IUser $user): string {
+		$this->setupManager->setupForUser($user);
 		$this->session->close();
-		return $this->principalPrefix . $userId;
+		return $this->principalPrefix . $user->getUID();
 	}
 
 	/**
@@ -52,7 +56,7 @@ class BearerAuth extends AbstractBearer {
 	 */
 	#[\Override]
 	public function validateBearerToken($bearerToken) {
-		\OC_Util::setupFS();
+		$this->setupManager->setupForCurrentUser();
 		$this->token = $bearerToken;
 		if ($this->allowOcmAccessToken) {
 			$sharedSecret = $this->resolveOcmSharedSecret($bearerToken);
@@ -72,7 +76,10 @@ class BearerAuth extends AbstractBearer {
 		$this->userSession->setIncognitoMode(false);
 
 		if ($this->userSession->tryTokenLogin($this->request)) {
-			return $this->setupUserFs($this->userSession->getUser()->getUID());
+			$user = $this->userSession->getUser();
+			if ($user !== null) {
+				return $this->setupUserFs($user);
+			}
 		}
 
 		return false;

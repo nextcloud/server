@@ -163,13 +163,13 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @var array
 	 */
 	public array $subscriptionPropertyMap = [
-		'{DAV:}displayname' => ['displayname', 'string'],
-		'{http://apple.com/ns/ical/}refreshrate' => ['refreshrate', 'string'],
-		'{http://apple.com/ns/ical/}calendar-order' => ['calendarorder', 'int'],
-		'{http://apple.com/ns/ical/}calendar-color' => ['calendarcolor', 'string'],
-		'{http://calendarserver.org/ns/}subscribed-strip-todos' => ['striptodos', 'bool'],
-		'{http://calendarserver.org/ns/}subscribed-strip-alarms' => ['stripalarms', 'string'],
-		'{http://calendarserver.org/ns/}subscribed-strip-attachments' => ['stripattachments', 'string'],
+		'{DAV:}displayname' => ['displayname', 'string', 100],
+		'{http://apple.com/ns/ical/}refreshrate' => ['refreshrate', 'string', 10],
+		'{http://apple.com/ns/ical/}calendar-order' => ['calendarorder', 'int', 0],
+		'{http://apple.com/ns/ical/}calendar-color' => ['calendarcolor', 'string', 255],
+		'{http://calendarserver.org/ns/}subscribed-strip-todos' => ['striptodos', 'bool', 0],
+		'{http://calendarserver.org/ns/}subscribed-strip-alarms' => ['stripalarms', 'bool', 0],
+		'{http://calendarserver.org/ns/}subscribed-strip-attachments' => ['stripattachments', 'bool', 0],
 	];
 
 	/**
@@ -3065,9 +3065,14 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 
 		$propertiesBoolean = ['striptodos', 'stripalarms', 'stripattachments'];
 
-		foreach ($this->subscriptionPropertyMap as $xmlName => [$dbName, $type]) {
+		foreach ($this->subscriptionPropertyMap as $xmlName => [$dbName, $type, $length]) {
 			if (array_key_exists($xmlName, $properties)) {
-				$values[$dbName] = $properties[$xmlName];
+				if ($type === 'string' && is_string($properties[$xmlName])) {
+					$values[$dbName] = mb_substr($properties[$xmlName], 0, $length);
+				} else {
+					$values[$dbName] = $properties[$xmlName];
+				}
+
 				if (in_array($dbName, $propertiesBoolean, true)) {
 					$values[$dbName] = true;
 				}
@@ -3124,7 +3129,14 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 					$newValues['source'] = $propertyValue->getHref();
 				} else {
 					$fieldName = $this->subscriptionPropertyMap[$propertyName][0];
-					$newValues[$fieldName] = $propertyValue;
+					$fieldType = $this->subscriptionPropertyMap[$propertyName][1];
+
+					if ($fieldType === 'string' && is_string($propertyValue)) {
+						$fieldLength = $this->subscriptionPropertyMap[$propertyName][2];
+						$newValues[$fieldName] = mb_substr($propertyValue, 0, $fieldLength);
+					} else {
+						$newValues[$fieldName] = $propertyValue;
+					}
 				}
 			}
 
@@ -4123,7 +4135,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 		$cmd->delete($this->dbObjectInvitationsTable)
 			->where($cmd->expr()->in('uid', $cmd->createParameter('uids'), IQueryBuilder::PARAM_STR_ARRAY))
 			->andWhere($cmd->expr()->eq('organizer', $cmd->createNamedParameter($organizer, IQueryBuilder::PARAM_STR), IQueryBuilder::PARAM_STR));
-		foreach (array_chunk($allIds, 1000) as $chunkIds) {
+		foreach (array_chunk($allIds, IQueryBuilder::MAX_IN_PARAMETERS) as $chunkIds) {
 			$cmd->setParameter('uids', $chunkIds, IQueryBuilder::PARAM_STR_ARRAY);
 			$cmd->executeStatement();
 		}

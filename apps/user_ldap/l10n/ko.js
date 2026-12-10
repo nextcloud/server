@@ -77,8 +77,6 @@ OC.L10N.register(
     "User profile Website will be set from the specified attribute" : "사용자 프로필의 웹사이트가 지정된 속성으로 설정됩니다",
     "Address Field" : "주소 필드",
     "User profile Address will be set from the specified attribute" : "사용자 프로필의 주소가 지정된 속성으로 설정됩니다",
-    "Twitter Field" : "Twitter 필드",
-    "User profile Twitter will be set from the specified attribute" : "사용자 프로필의 Twitter가 지정된 속성으로 설정됩니다",
     "Fediverse Field" : "Fediverse 필드",
     "User profile Fediverse will be set from the specified attribute" : "사용자 프로필의 Fediverse가 지정된 속성으로 설정됩니다",
     "Organisation Field" : "조직 필드",
@@ -104,7 +102,6 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "지정하지 않은 오류가 발생했습니다. 로그와 설정을 확인하십시오.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "검색 필터가 잘못되었습니다. 열고 닫는 괄호 쌍이 맞지 않을 수도 있습니다. 확인 후 수정하십시오.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "LDAP/AD 연결 오류가 발생했습니다. 호스트, 포트, 인증 정보를 확인하십시오.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "%uid 자리 비움자가 존재하지 않습니다. LDAP/AD에 조회할 때 로그인 사용자 이름으로 대체됩니다.",
     "LDAP/AD Username:" : "LDAP/AD 사용자 이름:",
     "LDAP/AD Email Address:" : "LDAP/AD 이메일 주소:",
     "Other Attributes:" : "기타 속성:",
@@ -148,6 +145,9 @@ OC.L10N.register(
     "Renew password" : "암호 갱신",
     "Mode switch" : "모드 전환",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "모드를 전환하면 자동 LDAP 질의를 활성화합니다. LDAP 크기에 따라서 시간이 걸릴 수도 있습니다. 모드를 전환하시겠습니까?",
-    "Confirm" : "확인"
+    "Confirm" : "확인",
+    "Twitter Field" : "Twitter 필드",
+    "User profile Twitter will be set from the specified attribute" : "사용자 프로필의 Twitter가 지정된 속성으로 설정됩니다",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "%uid 자리 비움자가 존재하지 않습니다. LDAP/AD에 조회할 때 로그인 사용자 이름으로 대체됩니다."
 },
 "nplurals=1; plural=0;");

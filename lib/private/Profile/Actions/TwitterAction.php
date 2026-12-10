@@ -44,13 +44,13 @@ class TwitterAction implements ILinkAction {
 
 	#[\Override]
 	public function getDisplayId(): string {
-		return $this->l10nFactory->get('lib')->t('Twitter');
+		return $this->l10nFactory->get('lib')->t('X (formerly Twitter)');
 	}
 
 	#[\Override]
 	public function getTitle(): string {
 		$displayUsername = $this->value[0] === '@' ? $this->value : '@' . $this->value;
-		return $this->l10nFactory->get('lib')->t('View %s on Twitter', [$displayUsername]);
+		return $this->l10nFactory->get('lib')->t('View %s on X (formerly Twitter)', [$displayUsername]);
 	}
 
 	#[\Override]

@@ -27,7 +27,7 @@ $backUrl = $urlGenerator->linkTo('', 'index.php');
 	<?php print_unescaped($_['content']); ?>
 <?php else: ?>
 	<div class="body-login-container update">
-		<div class="icon-big icon-error"></div>
+		<svg class="guest-icon" width="70" height="70" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8.27,3L3,8.27V15.73L8.27,21H15.73C17.5,19.24 21,15.73 21,15.73V8.27L15.73,3M9.1,5H14.9L19,9.1V14.9L14.9,19H9.1L5,14.9V9.1M11,15H13V17H11V15M11,7H13V13H11V7" /></svg>
 		<h2><?php p($l->t('Profile not found')); ?></h2>
 		<p class="infogroup"><?php p($l->t('The profile does not exist or is unavailable.')); ?></p>
 		<p>

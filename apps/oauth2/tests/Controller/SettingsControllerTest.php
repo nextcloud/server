@@ -22,6 +22,6 @@ final class SettingsControllerTest extends TestCase {
 		$result = $settingsController->addClient('test', 'invalidurl');
 
 		$this->assertEquals(Http::STATUS_BAD_REQUEST, $result->getStatus());
-		$this->assertSame(['message' => 'Your redirect URL needs to be a full URL for example: https://yourdomain.com/path'], $result->getData());
+		$this->assertSame(['message' => 'Enter a complete redirect URL, for example: https://example.com/path.'], $result->getData());
 	}
 }

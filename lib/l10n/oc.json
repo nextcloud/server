@@ -29,8 +29,6 @@
     "Mail %s" : "Mail %s",
     "Phone" : "Telefòn",
     "Call %s" : "Sonar %s",
-    "Twitter" : "Twitter",
-    "View %s on Twitter" : "Veire %s sus Twitter",
     "Website" : "Site web",
     "Visit %s" : "Visitar %s",
     "Address" : "Adreça",
@@ -76,6 +74,8 @@
     "Settings" : "Paramètres",
     "Log out" : "Desconnexion",
     "Accounts" : "Accounts",
+    "Twitter" : "Twitter",
+    "View %s on Twitter" : "Veire %s sus Twitter",
     "Authentication error" : "Error d’autentificacion"
 },"pluralForm" :"nplurals=2; plural=(n > 1);"
 }

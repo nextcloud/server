@@ -24,9 +24,11 @@ use OCP\Files\File;
 use OCP\Files\IAppData;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Files\NotPermittedException;
 use OCP\IL10N;
 use OCP\IRequest;
+use OCP\IUserManager;
 use OCP\Lock\LockedException;
 use OCP\TaskProcessing\Exception\Exception;
 use OCP\TaskProcessing\Exception\NotFoundException;
@@ -54,6 +56,8 @@ class TaskProcessingApiController extends OCSController {
 		private IRootFolder $rootFolder,
 		private IAppData $appData,
 		private IMimeTypeDetector $mimeTypeDetector,
+		private ISetupManager $setupManager,
+		private IUserManager $userManager,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -557,8 +561,9 @@ class TaskProcessingApiController extends OCSController {
 		if (!in_array($fileId, $ids, true)) {
 			return new DataResponse(['message' => $this->l->t('Not found')], Http::STATUS_NOT_FOUND);
 		}
-		if ($task->getUserId() !== null) {
-			\OC_Util::setupFS($task->getUserId());
+		$taskUser = $task->getUserId() !== null ? $this->userManager->get($task->getUserId()) : null;
+		if ($taskUser !== null) {
+			$this->setupManager->setupForUser($taskUser);
 		}
 		$node = $this->rootFolder->getFirstNodeById($fileId);
 		if ($node === null) {
