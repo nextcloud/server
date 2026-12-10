@@ -14,6 +14,7 @@ use OC\Authentication\Exceptions\PasswordlessTokenException;
 use OC\Authentication\Token\GrantableApps;
 use OC\Authentication\Token\INamedToken;
 use OC\Authentication\Token\IProvider;
+use OC\Authentication\Token\PublicKeyToken;
 use OC\Authentication\Token\RemoteWipe;
 use OC\Authentication\Token\TokenOrigin;
 use OC\Authentication\Token\TokenScopes;
@@ -181,7 +182,11 @@ class AuthSettingsController extends Controller {
 		} catch (InvalidTokenException) {
 			return new JSONResponse([], Http::STATUS_NOT_FOUND);
 		}
-		if ($token->getType() !== IToken::PERMANENT_TOKEN) {
+		// Clients and apps keep using the old secret, a new one would only log them out.
+		// Tokens from before the origin was recorded have none.
+		$origin = $token instanceof PublicKeyToken ? $token->getOrigin() : null;
+		if ($token->getType() !== IToken::PERMANENT_TOKEN
+			|| ($origin !== null && $origin !== TokenOrigin::AppPassword->value)) {
 			return new JSONResponse([], Http::STATUS_BAD_REQUEST);
 		}
 
