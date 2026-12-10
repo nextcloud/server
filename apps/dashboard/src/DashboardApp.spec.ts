@@ -9,9 +9,10 @@ import type { Ref } from 'vue'
 
 import axios from '@nextcloud/axios'
 import { cleanup, fireEvent, render, screen } from '@testing-library/vue'
-import { flushPromises } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { moveArrayElement } from '@vueuse/integrations/useSortable'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { logger } from './logger.ts'
 
 interface SortableCall {
 	element: Ref<HTMLElement | null>
@@ -139,5 +140,26 @@ describe('DashboardApp.vue', () => {
 		expect(axios.post).toHaveBeenCalledWith(expect.stringContaining('/apps/dashboard/api/v3/layout'), {
 			layout: ['third', 'first', 'second'],
 		})
+	})
+
+	it('mounts the remaining panels when a panel without backend data is registered', async () => {
+		const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {})
+		const wrapper = mount(DashboardApp)
+		await flushPromises()
+
+		const unknownCallback = vi.fn()
+		const firstCallback = vi.fn()
+		wrapper.vm.register('unknown', unknownCallback)
+		wrapper.vm.register('first', firstCallback)
+		wrapper.vm.rerenderPanels()
+		await flushPromises()
+
+		expect(unknownCallback).not.toHaveBeenCalled()
+		expect(firstCallback).toHaveBeenCalledOnce()
+		expect(firstCallback).toHaveBeenCalledWith(expect.any(HTMLElement), { widget: expect.objectContaining({ id: 'first' }) })
+		expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('unknown'))
+
+		wrapper.unmount()
+		errorSpy.mockRestore()
 	})
 })
