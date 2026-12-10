@@ -561,6 +561,8 @@ class ApiController extends OCSController {
 				'screenshot' => $this->createProxyPreviewUrl($app['screenshots'][0]['url'] ?? ''),
 				'ratingOverall' => $app['ratingOverall'],
 				'ratingNumOverall' => $app['ratingNumOverall'],
+				'ratingRecent' => $app['ratingRecent'],
+				'ratingNumRecent' => $app['ratingNumRecent'],
 				'removable' => $existsLocally,
 				'active' => $this->appManager->isEnabledForUser($app['id']),
 				'needsDownload' => !$existsLocally,
