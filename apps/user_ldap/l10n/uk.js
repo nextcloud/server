@@ -93,8 +93,6 @@ OC.L10N.register(
     "User profile Website will be set from the specified attribute" : "Вебсайт в профілі користувача буде встановлено на основі вказаного атрибута",
     "Address Field" : "Поле Адреса",
     "User profile Address will be set from the specified attribute" : "Адреса в профілі користувача буде встановлена на основі вказаного атрибута",
-    "Twitter Field" : "Поле Twitter",
-    "User profile Twitter will be set from the specified attribute" : "Twitter в профілі користувача буде встановлено на основі вказаного атрибута",
     "Fediverse Field" : "Поле Fediverse",
     "User profile Fediverse will be set from the specified attribute" : "Fediverse в профілі користувача буде встановлено на основі вказаного атрибута",
     "Organisation Field" : "Поле Організація",
@@ -188,6 +186,8 @@ OC.L10N.register(
     "Mode switch" : "Перемикач режимів",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Перемикання режиму активує автоматичні запити LDAP. Залежно від розміру LDAP, це може зайняти деякий час. Ви все ще хочете змінити режим?",
     "Confirm" : "Підтвердити",
+    "Twitter Field" : "Поле Twitter",
+    "User profile Twitter will be set from the specified attribute" : "Twitter в профілі користувача буде встановлено на основі вказаного атрибута",
     "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Заповнювач \"%uid\" відсутній. Його буде замінено ім’ям для входу під час запиту LDAP/AD.",
     "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Визначає фільтр, який буде застосовано при спробі входу в систему. `%%uid` замінює ім'я користувача при спробі входу. Приклад: `uid=%%uid`",
     "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Фільтр визначає, які користувачі LDAP матимуть доступ до екземпляра {instanceName}."

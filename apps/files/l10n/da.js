@@ -268,6 +268,7 @@ OC.L10N.register(
     "Switch to grid view" : "Skift til gittervisning",
     "The file could not be found" : "Filen kunne ikke findes",
     "Could not upload \"{name}\"" : "\"{name}\" kunne ikke overføres",
+    "We could not find an image in your clipboard" : "Der blev ikke fundet et billede i udklipsholderen",
     "File list is reloading" : "Fillisten genindlæses",
     "Loading current folder" : "Indlæser den aktuelle mappe",
     "Retry" : "Prøv igen",

@@ -268,6 +268,7 @@ OC.L10N.register(
     "Switch to grid view" : "Prepnúť na zobrazenie v mriežke",
     "The file could not be found" : "Súbor nebol nájdený",
     "Could not upload \"{name}\"" : "Nie je možné nahrať „{name}“",
+    "We could not find an image in your clipboard" : "V schránke sa nenašiel obrázok",
     "File list is reloading" : "Zoznam súborov sa znova načítava",
     "Loading current folder" : "Načítavanie súčasného priečinka",
     "Retry" : "Zopakovať",

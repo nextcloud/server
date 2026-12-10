@@ -93,8 +93,6 @@ OC.L10N.register(
     "User profile Website will be set from the specified attribute" : "用户个人资料中的网站将按照指定属性设置",
     "Address Field" : "地址栏",
     "User profile Address will be set from the specified attribute" : "用户个人资料中的地址将按照指定属性设置",
-    "Twitter Field" : "Twitter 栏",
-    "User profile Twitter will be set from the specified attribute" : "用户个人资料中的Twitter将按照指定属性设置",
     "Fediverse Field" : "联邦宇宙字段",
     "User profile Fediverse will be set from the specified attribute" : "用户个人资料的联邦宇宙将从指定的属性设定",
     "Organisation Field" : "组织栏",
@@ -197,6 +195,8 @@ OC.L10N.register(
     "Mode switch" : "切换模式",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "切换模式将启用自动 LDAP 查询。根据您的 LDAP 规模，可能需要一段时间。是否继续切换模式？",
     "Confirm" : "确认",
+    "Twitter Field" : "Twitter 栏",
+    "User profile Twitter will be set from the specified attribute" : "用户个人资料中的Twitter将按照指定属性设置",
     "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "\"%u id\" 占位符缺失。查询LDAP/AD时，它将被替换为登录名。",
     "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "定义尝试登录时要应用的筛选条件。`%%uid` 替换登录操作中的用户名。示例：`uid=%%uid`",
     "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "筛选条件指定哪些 LDAP 用户应该具有访问 {instanceName} 实例的权限。"

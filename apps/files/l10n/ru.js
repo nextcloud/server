@@ -268,6 +268,7 @@ OC.L10N.register(
     "Switch to grid view" : "Показать в виде сетки",
     "The file could not be found" : "Файл не найден.",
     "Could not upload \"{name}\"" : "Не удалось загрузить «{name}»",
+    "We could not find an image in your clipboard" : "В буфере обмена нет изображения.",
     "File list is reloading" : "Повторная загрузка списка файлов…",
     "Loading current folder" : "Загрузка текущей папки",
     "Retry" : "Попробовать снова",

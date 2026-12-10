@@ -268,6 +268,7 @@ OC.L10N.register(
     "Switch to grid view" : "Zur Kachelansicht wechseln",
     "The file could not be found" : "Die Datei konnte nicht gefunden werden",
     "Could not upload \"{name}\"" : "\"{name}\" konnte nicht hochgeladen werden",
+    "We could not find an image in your clipboard" : "In Ihrer Zwischenablage wurde kein Bild gefunden",
     "File list is reloading" : "Dateiliste wird neu geladen",
     "Loading current folder" : "Lade aktuellen Ordner",
     "Retry" : "Wiederholen",

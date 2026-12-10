@@ -457,6 +457,7 @@ OC.L10N.register(
     "Update needed" : "Opdatering nødvendig",
     "Please use the command line updater because you have a big instance with more than 50 accounts." : "Brug kommandolinjeopdateringen, fordi du har en stor installation med mere end 50 konti.",
     "Documentation" : "Dokumentation",
+    "Run the following command from your installation directory:" : "Kør følgende kommando fra din installationsmappe:",
     "I know that if I continue doing the update via web UI has the risk, that the request runs into a timeout and could cause data loss, but I have a backup and know how to restore my instance in case of a failure." : "Jeg ved, at hvis jeg fortsætter opdateringen via webbrugerfladen, risikerer jeg, at anmodningen når sin tidsgrænse og giver tab af data, men jeg har en sikkerhedskopi og ved, hvordan jeg gendanner min instans, hvis noget går galt.",
     "Upgrade via web on my own risk" : "Opgrader via web på eget ansvar",
     "Password is too weak" : "Adgangskoden er for svag",

@@ -93,8 +93,6 @@ OC.L10N.register(
     "User profile Website will be set from the specified attribute" : "وب‌سایت پروفایل کاربر از ویژگی مشخص‌شده تنظیم می‌شود",
     "Address Field" : "فیلد آدرس",
     "User profile Address will be set from the specified attribute" : "آدرس پروفایل کاربر از ویژگی مشخص‌شده تنظیم می‌شود",
-    "Twitter Field" : "فیلد توییتر",
-    "User profile Twitter will be set from the specified attribute" : "توییتر پروفایل کاربر از ویژگی مشخص‌شده تنظیم می‌شود",
     "Fediverse Field" : "فیلد فدیورس (Fediverse)",
     "User profile Fediverse will be set from the specified attribute" : "فدیورس پروفایل کاربر از ویژگی مشخص‌شده تنظیم می‌شود",
     "Organisation Field" : "فیلد سازمان",
@@ -197,6 +195,8 @@ OC.L10N.register(
     "Mode switch" : "تغییر حالت",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "تغییر حالت باعث فعال شدن پرس‌وجوهای خودکار LDAP می‌شود. بسته به اندازه LDAP شما، ممکن است مدتی طول بکشد. آیا همچنان می‌خواهید حالت را تغییر دهید؟",
     "Confirm" : "تأیید",
+    "Twitter Field" : "فیلد توییتر",
+    "User profile Twitter will be set from the specified attribute" : "توییتر پروفایل کاربر از ویژگی مشخص‌شده تنظیم می‌شود",
     "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "جای‌گیر \"%uid\" وجود ندارد. هنگام جستجوی LDAP/AD با نام ورود جایگزین خواهد شد.",
     "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "فیلتری را که هنگام تلاش برای ورود اعمال می‌شود، تعریف می‌کند. `%%uid` نام کاربری را در عمل ورود جایگزین می‌کند. مثال: `uid=%%uid`",
     "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "فیلتر مشخص می‌کند که کدام کاربران LDAP به نمونه {instanceName} دسترسی داشته باشند."
