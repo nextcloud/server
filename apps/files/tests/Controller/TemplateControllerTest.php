@@ -145,6 +145,7 @@ class TemplateControllerTest extends TestCase {
 		return [
 			'get' => [static fn (TemplateController $controller) => $controller->getPath()],
 			'set' => [static fn (TemplateController $controller) => $controller->setPath('/Templates')],
+			'clear' => [static fn (TemplateController $controller) => $controller->setPath('')],
 		];
 	}
 
