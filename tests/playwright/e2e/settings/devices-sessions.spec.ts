@@ -35,6 +35,17 @@ test.describe('Settings: Devices & sessions', () => {
 		await expect(devicesSessionsPage.tokenRow('This session')).toBeVisible()
 	})
 
+	test('lists app passwords apart from sessions', async ({ devicesSessionsPage, user }) => {
+		await addAppPassword(user.userId, 'Playwright device')
+
+		await devicesSessionsPage.open()
+
+		await expect(devicesSessionsPage.appPasswordList()).toContainText('Playwright device')
+		await expect(devicesSessionsPage.appPasswordList()).not.toContainText('This session')
+		await expect(devicesSessionsPage.sessionList()).toContainText('This session')
+		await expect(devicesSessionsPage.sessionList()).not.toContainText('Playwright device')
+	})
+
 	test('revokes several devices at once', async ({ devicesSessionsPage, user }) => {
 		await addAppPassword(user.userId, 'First device')
 		await addAppPassword(user.userId, 'Second device')
