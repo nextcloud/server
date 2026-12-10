@@ -17,6 +17,7 @@ use OCP\BackgroundJob\IJobList;
 use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
 use OCP\IAppConfig;
+use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Lock\ILockingProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -75,6 +76,72 @@ class ExpireTrashTest extends TestCase {
 			$this->time,
 		);
 		$job->start($this->jobList);
+	}
+
+	public function testRunContinuesPastBatchShortenedByUnknownUsers(): void {
+		$this->appConfig->method('getValueBool')
+			->with(Application::APP_ID, ExpireTrash::TOGGLE_CONFIG_KEY_NAME, true)
+			->willReturn(true);
+		$this->expiration->method('getMaxAgeAsTimestamp')
+			->willReturn(1);
+
+		$storedOffset = 0;
+		$this->appConfig->method('getValueInt')
+			->willReturnCallback(function () use (&$storedOffset): int {
+				return $storedOffset;
+			});
+		$this->appConfig->method('setValueInt')
+			->willReturnCallback(function (string $app, string $key, int $value) use (&$storedOffset): bool {
+				$storedOffset = $value;
+				return true;
+			});
+
+		// 30 seen ids, one of them unknown to all backends in the first batch
+		$batches = [
+			0 => array_map(fn (int $i) => $this->createUser('user' . $i), range(1, 9)),
+			10 => array_map(fn (int $i) => $this->createUser('user' . $i), range(11, 20)),
+			20 => array_map(fn (int $i) => $this->createUser('user' . $i), range(21, 30)),
+			30 => [],
+		];
+		$requestedOffsets = [];
+		$this->userManager->method('getSeenUsers')
+			->willReturnCallback(function (int $offset, ?int $limit) use ($batches, &$requestedOffsets): \Iterator {
+				$requestedOffsets[] = $offset;
+				return new \ArrayIterator($batches[$offset]);
+			});
+		$this->userManager->method('countSeenUsers')
+			->willReturn(30);
+
+		$processed = [];
+		$this->setupManager->method('setupForUser')
+			->willReturnCallback(function (IUser $user) use (&$processed): void {
+				$processed[] = $user->getUID();
+			});
+		$this->rootFolder->method('getUserFolder')
+			->willThrowException(new \RuntimeException('no trash bin in this test'));
+
+		$job = new ExpireTrash(
+			$this->appConfig,
+			$this->userManager,
+			$this->expiration,
+			$this->logger,
+			$this->setupManager,
+			$this->lockingProvider,
+			$this->rootFolder,
+			$this->time,
+		);
+		$job->start($this->jobList);
+
+		$this->assertSame([0, 10, 20, 30], $requestedOffsets);
+		$this->assertCount(29, $processed);
+		$this->assertContains('user30', $processed);
+		$this->assertSame(0, $storedOffset);
+	}
+
+	private function createUser(string $uid): IUser&MockObject {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn($uid);
+		return $user;
 	}
 
 	public function testBackgroundJobDeactivated(): void {

@@ -78,8 +78,9 @@ class ExpireTrash extends TimedJob {
 				}
 			}
 
-			// If the last batch was not full it means that we reached the end of the user list.
-			if ($count < self::USER_BATCH_SIZE) {
+			// getSeenUsers() skips ids unknown to all user backends, so a batch that is not full
+			// only means the end of the list once the offset has gone past all seen ids.
+			if ($count < self::USER_BATCH_SIZE && $offset + self::USER_BATCH_SIZE >= $this->userManager->countSeenUsers()) {
 				$this->resetOffset();
 				break;
 			}
