@@ -11,14 +11,18 @@ namespace OCA\Files\Template;
 
 use OC\User\NoUserException;
 use OCA\Files\ConfigLexicon;
+use OCA\Files_Sharing\ViewOnly;
+use OCP\Encryption\IManager as IEncryptionManager;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\Files\Template\ICustomTemplateProvider;
 use OCP\Files\Template\Template;
 use OCP\IAppConfig;
+use OCP\IGroupManager;
 use OCP\IURLGenerator;
 
 /** An administrator explicitly publishes this folder's contents to all users. */
@@ -29,7 +33,16 @@ class OrganizationTemplateProvider implements ICustomTemplateProvider {
 		private IRootFolder $rootFolder,
 		private IAppConfig $config,
 		private IURLGenerator $urlGenerator,
+		private IGroupManager $groupManager,
+		private IEncryptionManager $encryptionManager,
 	) {
+	}
+
+	/** With per-user encryption keys only the owner can decrypt the templates */
+	public function isSupported(): bool {
+		return !$this->encryptionManager->isEnabled()
+			|| $this->encryptionManager->getDefaultEncryptionModuleId() !== 'OC_DEFAULT_MODULE'
+			|| $this->config->getValueBool('encryption', 'useMasterKey', true);
 	}
 
 	/** @return array{owner: string, folder: int} */
@@ -48,7 +61,7 @@ class OrganizationTemplateProvider implements ICustomTemplateProvider {
 			return $this->folder;
 		}
 		$selection = $this->getSelection();
-		if ($selection['owner'] !== '' && $selection['folder'] > 0) {
+		if ($selection['owner'] !== '' && $selection['folder'] > 0 && $this->isSupported() && $this->groupManager->isInGroup($selection['owner'], 'admin')) {
 			foreach ($this->rootFolder->getUserFolder($selection['owner'])->getById($selection['folder']) as $folder) {
 				if ($folder instanceof Folder && $folder->isReadable()) {
 					return $this->folder = $folder;
@@ -64,7 +77,7 @@ class OrganizationTemplateProvider implements ICustomTemplateProvider {
 			$folder = $this->getFolder();
 			$templates = [];
 			foreach ($folder->searchByMime($mimetype) as $file) {
-				if ($file instanceof File && $file->isReadable()) {
+				if ($this->isTemplate($file)) {
 					$template = new Template(self::class, (string)$file->getId(), $file);
 					$template->setHasPreview(true);
 					$template->setCustomPreviewUrl($this->urlGenerator->linkToOCSRouteAbsolute('files.OrganizationTemplate.preview', ['id' => (string)$file->getId(), 'etag' => $file->getEtag()]));
@@ -84,10 +97,15 @@ class OrganizationTemplateProvider implements ICustomTemplateProvider {
 		}
 		$folder = $this->getFolder();
 		foreach ($folder->getById((int)$template) as $file) {
-			if ($file instanceof File && $file->isReadable() && $folder->getRelativePath($file->getPath()) !== null) {
+			if ($this->isTemplate($file) && $folder->getRelativePath($file->getPath()) !== null) {
 				return $file;
 			}
 		}
 		throw new NotFoundException('Template no longer available');
+	}
+
+	/** @psalm-assert-if-true File $node */
+	private function isTemplate(Node $node): bool {
+		return $node instanceof File && $node->isReadable() && ViewOnly::canDownloadThroughMount($node);
 	}
 }

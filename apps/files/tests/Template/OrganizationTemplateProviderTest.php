@@ -10,13 +10,18 @@ declare(strict_types=1);
 namespace OCA\Files\Tests\Template;
 
 use OCA\Files\Template\OrganizationTemplateProvider;
+use OCA\Files_Sharing\SharedMount;
+use OCP\Encryption\IManager as IEncryptionManager;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\IUserFolder;
 use OCP\Files\NotFoundException;
 use OCP\IAppConfig;
+use OCP\IGroupManager;
 use OCP\IURLGenerator;
+use OCP\Share\IAttributes;
+use OCP\Share\IShare;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
@@ -26,6 +31,8 @@ class OrganizationTemplateProviderTest extends TestCase {
 	private Folder&MockObject $folder;
 	private IUserFolder&MockObject $userFolder;
 	private IURLGenerator&MockObject $urlGenerator;
+	private IEncryptionManager&MockObject $encryption;
+	private bool $ownerIsAdmin = true;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -36,7 +43,10 @@ class OrganizationTemplateProviderTest extends TestCase {
 		$this->folder = $this->createMock(Folder::class);
 		$this->folder->method('isReadable')->willReturn(true);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
-		$this->provider = new OrganizationTemplateProvider($root, $this->config, $this->urlGenerator);
+		$groupManager = $this->createMock(IGroupManager::class);
+		$groupManager->method('isInGroup')->willReturnCallback(fn (string $uid, string $gid): bool => $uid === 'admin' && $gid === 'admin' && $this->ownerIsAdmin);
+		$this->encryption = $this->createMock(IEncryptionManager::class);
+		$this->provider = new OrganizationTemplateProvider($root, $this->config, $this->urlGenerator, $groupManager, $this->encryption);
 	}
 
 	private function configure(): void {
@@ -106,5 +116,58 @@ class OrganizationTemplateProviderTest extends TestCase {
 		$this->provider->getCustomTemplates('text/markdown');
 		$this->provider->setSelection('admin', 42);
 		$this->provider->getCustomTemplates('text/plain');
+	}
+
+	public function testDemotedOwnerPublishesNothing(): void {
+		$this->ownerIsAdmin = false;
+		$this->configure();
+		$this->folder->expects(self::never())->method('searchByMime');
+		self::assertSame([], $this->provider->getCustomTemplates('text/plain'));
+		$this->expectException(NotFoundException::class);
+		$this->provider->getCustomTemplate('12');
+	}
+
+	public function testPerUserEncryptionPublishesNothing(): void {
+		$this->encryption->method('isEnabled')->willReturn(true);
+		$this->encryption->method('getDefaultEncryptionModuleId')->willReturn('OC_DEFAULT_MODULE');
+		$this->config->method('getValueBool')->with('encryption', 'useMasterKey', true)->willReturn(false);
+		$this->configure();
+		$this->userFolder->expects(self::never())->method('getById');
+		self::assertFalse($this->provider->isSupported());
+		self::assertSame([], $this->provider->getCustomTemplates('text/plain'));
+	}
+
+	public function testMasterKeyEncryptionIsSupported(): void {
+		$this->encryption->method('isEnabled')->willReturn(true);
+		$this->encryption->method('getDefaultEncryptionModuleId')->willReturn('OC_DEFAULT_MODULE');
+				$this->config->expects(self::once())->method('getValueBool')->with('encryption', 'useMasterKey', true)->willReturn(true);
+		self::assertTrue($this->provider->isSupported());
+	}
+
+	public function testSkipsFilesWithoutDownloadPermission(): void {
+		$this->configure();
+		$attributes = $this->createMock(IAttributes::class);
+		$attributes->method('getAttribute')->with('permissions', 'download')->willReturn(false);
+		$share = $this->createMock(IShare::class);
+		$share->method('getAttributes')->willReturn($attributes);
+		$mount = $this->createMock(SharedMount::class);
+		$mount->method('getGroupedShares')->willReturn([$share]);
+		$file = $this->createMock(File::class);
+		$file->method('isReadable')->willReturn(true);
+		$file->method('getId')->willReturn(12);
+		$file->method('getMountPoint')->willReturn($mount);
+		$this->folder->method('searchByMime')->willReturn([$file]);
+		$this->folder->method('getById')->with(12)->willReturn([$file]);
+		$this->folder->method('getRelativePath')->willReturn('/View only/Letter.txt');
+		self::assertSame([], $this->provider->getCustomTemplates('text/plain'));
+		$this->expectException(NotFoundException::class);
+		$this->provider->getCustomTemplate('12');
+	}
+
+	public function testOtherEncryptionModulesAreSupported(): void {
+		$this->encryption->method('isEnabled')->willReturn(true);
+		$this->encryption->method('getDefaultEncryptionModuleId')->willReturn('OTHER_MODULE');
+		$this->config->expects(self::never())->method('getValueBool');
+		self::assertTrue($this->provider->isSupported());
 	}
 }
