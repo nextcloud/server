@@ -146,7 +146,7 @@ export default defineComponent({
 		completeAuthentication(challenge) {
 			let redirectUrl = this.redirectUrl
 
-			return finishAuthentication(challenge)
+			return finishAuthentication(challenge, redirectUrl || undefined)
 				.then(({ defaultRedirectUrl }) => {
 					logger.debug('Logged in redirecting')
 					if (redirectUrl) {
