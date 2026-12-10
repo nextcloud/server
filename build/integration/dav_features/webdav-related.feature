@@ -644,7 +644,6 @@ Feature: webdav-related
 	Scenario: Creating a folder with invalid characters
 		Given using new dav path
 		And As an "admin"
-		And user "user0" exists
 		And user "user1" exists
 		And As an "user1"
 		And user "user1" created a folder "/testshare	"

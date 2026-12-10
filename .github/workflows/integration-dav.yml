@@ -40,48 +40,48 @@ jobs:
     runs-on: ubuntu-latest
     needs: changes
 
-    if: needs.changes.outputs.src != 'false' && github.repository_owner != 'nextcloud-gmbh'
+    if: needs.changes.outputs.src != 'false'
 
     strategy:
       fail-fast: false
       matrix:
         php-versions: ['8.2']
-        endpoint: ['old', 'new']
-        service: ['CalDAV', 'CardDAV']
 
-    name: ${{ matrix.service }} (${{ matrix.endpoint }} endpoint) php${{ matrix.php-versions }}
+    name: CalDAV and CardDAV php${{ matrix.php-versions }}
 
     steps:
-        - name: Checkout server
-          uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
-          with:
-            persist-credentials: false
-            submodules: true
+      - name: Checkout server
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+          submodules: true
 
-        - name: Set up php ${{ matrix.php-versions }}
-          uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-          timeout-minutes: 5
-          with:
-            php-version: ${{ matrix.php-versions }}
-            # https://docs.nextcloud.com/server/stable/admin_manual/installation/source_installation.html#prerequisites-for-manual-installation
-            extensions: bz2, ctype, curl, dom, fileinfo, gd, iconv, intl, json, libxml, mbstring, openssl, pcntl, posix, redis, session, simplexml, xmlreader, xmlwriter, zip, zlib, sqlite, pdo_sqlite
-            coverage: 'none'
-            ini-file: development
-          env:
-            GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set up php ${{ matrix.php-versions }}
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        timeout-minutes: 5
+        with:
+          php-version: ${{ matrix.php-versions }}
+          # https://docs.nextcloud.com/server/stable/admin_manual/installation/source_installation.html#prerequisites-for-manual-installation
+          extensions: bz2, ctype, curl, dom, fileinfo, gd, iconv, intl, json, libxml, mbstring, openssl, pcntl, posix, redis, session, simplexml, xmlreader, xmlwriter, zip, zlib, sqlite, pdo_sqlite
+          coverage: 'none'
+          ini-file: development
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-        - name: Set up Python
-          uses: LizardByte/actions/actions/setup_python@70bb8d394d1c92f6113aeec6ae9cc959a5763d15 # v2026.227.200013
-          with:
-            python-version: '2.7'
+      - name: Set up CalDAVTester
+        run: |
+          git clone --depth=1 https://github.com/apple/ccs-caldavtester.git CalDAVTester
+          git clone --depth=1 https://github.com/apple/ccs-pycalendar.git pycalendar
 
-        - name: Set up CalDAVTester
-          run: |
-            git clone --depth=1 https://github.com/apple/ccs-caldavtester.git CalDAVTester
-            git clone --depth=1 https://github.com/apple/ccs-pycalendar.git pycalendar
+      - name: Run Nextcloud
+        run: |
+          php -S localhost:8888 &
 
-        - name: Set up Nextcloud
-          run: |
+      - name: Run CalDAVTester
+        run: |
+          # CalDAVTester cannot run twice against the same instance, so every run gets a fresh one
+          set_up_nextcloud() {
+            rm -rf data config/config.php
             mkdir data
             ./occ maintenance:install --verbose --database=sqlite --database-name=nextcloud --database-host=127.0.0.1 --database-user=root --database-pass=rootpassword --admin-user admin --admin-pass admin
             # disable the trashbin, so recurrent deletion of the same object works
@@ -96,25 +96,47 @@ jobs:
             # Prepare address books
             ./occ dav:create-addressbook user01 addressbook
             ./occ dav:create-addressbook user02 addressbook
+          }
 
-        - name: Run Nextcloud
-          run: |
-            php -S localhost:8888 &
+          status=0
+          for service in CalDAV CardDAV; do
+            for endpoint in old new; do
+              echo "::group::Set up Nextcloud for $service ($endpoint endpoint)"
+              set_up_nextcloud
+              echo '::endgroup::'
 
-        - name: Run CalDAVTester
-          run: |
-            cp "apps/dav/tests/testsuits/caldavtest/serverinfo-${{ matrix.endpoint }}${{ matrix.endpoint == 'old' && (matrix.service == 'CardDAV' && '-carddav' || '-caldav') || '' }}-endpoint.xml" "apps/dav/tests/testsuits/caldavtest/serverinfo.xml"
-            pushd CalDAVTester
-            PYTHONPATH="../pycalendar/src" python testcaldav.py --print-details-onfail --basedir "../apps/dav/tests/testsuits/caldavtest" -o cdt.txt \
-              "${{ matrix.service }}/current-user-principal.xml" \
-              "${{ matrix.service }}/sync-report.xml" \
-              ${{ matrix.endpoint == 'new' && format('{0}/sharing-{1}.xml', matrix.service, matrix.service == 'CalDAV' && 'calendars' || 'addressbooks') || ';' }}
-            popd
+              tests=("$service/current-user-principal.xml" "$service/sync-report.xml")
+              serverinfo="serverinfo-$endpoint-endpoint.xml"
+              if [ "$endpoint" = 'old' ]; then
+                serverinfo="serverinfo-old-${service,,}-endpoint.xml"
+              elif [ "$service" = 'CalDAV' ]; then
+                tests+=('CalDAV/sharing-calendars.xml')
+              else
+                tests+=('CardDAV/sharing-addressbooks.xml')
+              fi
+              cp "apps/dav/tests/testsuits/caldavtest/$serverinfo" apps/dav/tests/testsuits/caldavtest/serverinfo.xml
 
-        - name: Print Nextcloud logs
-          if: always()
-          run: |
-            cat data/nextcloud.log
+              echo "::group::$service ($endpoint endpoint)"
+              # CalDAVTester requires Python 2.7, which is no longer available on the runner
+              if ! docker run --rm --network host \
+                --user "$(id -u):$(id -g)" \
+                --volume "$PWD:/work" --workdir /work/CalDAVTester \
+                --env PYTHONPATH=../pycalendar/src \
+                python:2.7.18-slim-buster@sha256:6c1ffdff499e29ea663e6e67c9b6b9a3b401d554d2c9f061f9a45344e3992363 \
+                python testcaldav.py --print-details-onfail --basedir "../apps/dav/tests/testsuits/caldavtest" -o cdt.txt "${tests[@]}"; then
+                status=1
+                echo "::error::$service tests against the $endpoint endpoint failed"
+                cat data/nextcloud.log
+              fi
+              echo '::endgroup::'
+            done
+          done
+          exit $status
+
+      - name: Print Nextcloud logs
+        if: always()
+        run: |
+          cat data/nextcloud.log
 
   caldav-integration-summary:
     permissions:
