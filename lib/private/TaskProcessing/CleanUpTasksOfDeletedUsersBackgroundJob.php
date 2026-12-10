@@ -69,7 +69,7 @@ class CleanUpTasksOfDeletedUsersBackgroundJob extends QueuedJob {
 	private function cleanUpOrphanUsers(): void {
 		$processedUserIds = [];
 		foreach (self::TASK_TABLES as $table) {
-			$lastUserId = '';
+			$lastUserId = null;
 			while (($userIds = $this->getUserIdsAfter($table, $lastUserId)) !== []) {
 				$lastUserId = $userIds[count($userIds) - 1];
 				foreach ($userIds as $userId) {
@@ -87,15 +87,19 @@ class CleanUpTasksOfDeletedUsersBackgroundJob extends QueuedJob {
 	}
 
 	/**
-	 * @return list<string> user ids greater than $afterUserId, sorted ascending
+	 * @return list<string> user ids greater than $afterUserId, sorted ascending,
+	 *                      or all user ids when $afterUserId is null
 	 */
-	private function getUserIdsAfter(string $table, string $afterUserId): array {
+	private function getUserIdsAfter(string $table, ?string $afterUserId): array {
 		$qb = $this->connection->getQueryBuilder();
 		$qb->select('user_id')
 			->from($table)
-			->where($qb->expr()->nonEmptyString('user_id'))
-			->andWhere($qb->expr()->gt('user_id', $qb->createNamedParameter($afterUserId)))
-			->groupBy('user_id')
+			->where($qb->expr()->nonEmptyString('user_id'));
+		if ($afterUserId !== null) {
+			// No empty string lower bound: an empty string is NULL on Oracle
+			$qb->andWhere($qb->expr()->gt('user_id', $qb->createNamedParameter($afterUserId)));
+		}
+		$qb->groupBy('user_id')
 			->orderBy('user_id', 'ASC')
 			->setMaxResults(self::BATCH_SIZE);
 		$result = $qb->executeQuery();
