@@ -16,6 +16,7 @@ use OCA\DAV\AppInfo\Application;
 use OCA\DAV\Connector\Sabre\Exception\EntityTooLarge;
 use OCA\DAV\Connector\Sabre\Exception\FileLocked;
 use OCA\DAV\Connector\Sabre\Exception\Forbidden as DAVForbiddenException;
+use OCA\DAV\Connector\Sabre\Exception\StorageNotAvailable;
 use OCA\DAV\Connector\Sabre\Exception\UnsupportedMediaType;
 use OCP\Constants;
 use OCP\Encryption\Exceptions\GenericEncryptionException;
@@ -118,7 +119,7 @@ class File extends Node implements IFile {
 				throw new Forbidden();
 			}
 		} catch (StorageNotAvailableException $e) {
-			throw new ServiceUnavailable($this->l10n->t('File is not updatable: %1$s', [$e->getMessage()]));
+			throw new StorageNotAvailable($this->l10n->t('File is not updatable: %1$s', [$e->getMessage()]), $e);
 		}
 
 		// verify path of the target
@@ -350,7 +351,7 @@ class File extends Node implements IFile {
 
 			$this->finalizeUpload($storage, $internalPath, $exists, $view);
 		} catch (StorageNotAvailableException $e) {
-			throw new ServiceUnavailable($this->l10n->t('Failed to check file size: %1$s', [$e->getMessage()]), 0, $e);
+			throw new StorageNotAvailable($this->l10n->t('Failed to check file size: %1$s', [$e->getMessage()]), $e);
 		}
 
 		return '"' . $this->info->getEtag() . '"';
@@ -489,9 +490,9 @@ class File extends Node implements IFile {
 
 			if ($res === false) {
 				if ($this->fileView->file_exists($path)) {
-					throw new ServiceUnavailable($this->l10n->t('Could not open file: %1$s (%2$d), file does seem to exist', [$path, $this->info->getId()]));
+					throw new StorageNotAvailable($this->l10n->t('Could not open file: %1$s (%2$d), file does seem to exist', [$path, $this->info->getId()]));
 				} else {
-					throw new ServiceUnavailable($this->l10n->t('Could not open file: %1$s (%2$d), file doesn\'t seem to exist', [$path, $this->info->getId()]));
+					throw new NotFound($this->l10n->t('Could not open file: %1$s (%2$d), file doesn\'t seem to exist', [$path, $this->info->getId()]));
 				}
 			}
 
@@ -502,7 +503,7 @@ class File extends Node implements IFile {
 			$fsSize = $this->fileView->filesize($this->getPath());
 			if ($fsSize === false) {
 				$logger->warning('file not found on storage after successfully opening it');
-				throw new ServiceUnavailable($this->l10n->t('Failed to get size for : %1$s', [$this->getPath()]));
+				throw new StorageNotAvailable($this->l10n->t('Failed to get size for : %1$s', [$this->getPath()]));
 			} elseif ($this->getSize() !== $fsSize) {
 				$logger->warning('fixing cached size of file id=' . $this->getId() . ', cached size was ' . $this->getSize() . ', but the filesystem reported a size of ' . $fsSize);
 
@@ -515,7 +516,7 @@ class File extends Node implements IFile {
 			// returning 503 will allow retry of the operation at a later point in time
 			throw new ServiceUnavailable($this->l10n->t('Encryption not ready: %1$s', [$e->getMessage()]));
 		} catch (StorageNotAvailableException $e) {
-			throw new ServiceUnavailable($this->l10n->t('Failed to open file: %1$s', [$e->getMessage()]));
+			throw new StorageNotAvailable($this->l10n->t('Failed to open file: %1$s', [$e->getMessage()]), $e);
 		} catch (ForbiddenException $ex) {
 			throw new DAVForbiddenException($ex->getMessage(), $ex->getRetry());
 		} catch (LockedException $e) {
@@ -541,7 +542,7 @@ class File extends Node implements IFile {
 				throw new Forbidden();
 			}
 		} catch (StorageNotAvailableException $e) {
-			throw new ServiceUnavailable($this->l10n->t('Failed to unlink: %1$s', [$e->getMessage()]));
+			throw new StorageNotAvailable($this->l10n->t('Failed to unlink: %1$s', [$e->getMessage()]), $e);
 		} catch (ForbiddenException $ex) {
 			throw new DAVForbiddenException($ex->getMessage(), $ex->getRetry());
 		} catch (LockedException $e) {
@@ -626,7 +627,7 @@ class File extends Node implements IFile {
 			throw new ServiceUnavailable($this->l10n->t('Encryption not ready: %1$s', [$e->getMessage()]), 0, $e);
 		}
 		if ($e instanceof StorageNotAvailableException) {
-			throw new ServiceUnavailable($this->l10n->t('Failed to write file contents: %1$s', [$e->getMessage()]), 0, $e);
+			throw new StorageNotAvailable($this->l10n->t('Failed to write file contents: %1$s', [$e->getMessage()]), $e);
 		}
 		if ($e instanceof NotFoundException) {
 			throw new NotFound($this->l10n->t('File not found: %1$s', [$e->getMessage()]), 0, $e);
