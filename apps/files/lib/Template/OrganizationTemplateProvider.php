@@ -52,6 +52,7 @@ class OrganizationTemplateProvider implements ICustomTemplateProvider {
 		throw new NotFoundException('No organization template folder available');
 	}
 
+	#[\Override]
 	public function getCustomTemplates(string $mimetype): array {
 		try {
 			$folder = $this->getFolder();
@@ -70,6 +71,7 @@ class OrganizationTemplateProvider implements ICustomTemplateProvider {
 		}
 	}
 
+	#[\Override]
 	public function getCustomTemplate(string $template): File {
 		if (!ctype_digit($template)) {
 			throw new NotFoundException('Invalid template identifier');

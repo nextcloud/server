@@ -179,7 +179,7 @@ describe('Organization template folder settings', () => {
 		const component = render(FilesAppSettingsTemplates, { props: { organization: true } })
 		await waitFor(() => expect(component.getByText('/Team templates')).toBeVisible())
 		expect(axios.get).toHaveBeenCalledWith(expect.stringContaining('/templates/organization'))
-		expect(component.getByText(/every user/)).toBeVisible()
+		expect(component.container.querySelector('section')).toHaveAttribute('data-description', expect.stringContaining('every user'))
 		expect(component.getByText('Published by another-admin')).toBeVisible()
 		expect(component.queryByRole('button', { name: 'Open folder' })).toBeNull()
 	})

@@ -28,7 +28,7 @@
 				<TemplatePreview
 					v-for="template in provider.templates"
 					:key="templateKey(template)"
-					:selection-key="templateKey(template)"
+					:selectionKey="templateKey(template)"
 					v-bind="template"
 					:checked="checked === templateKey(template)"
 					:ratio="provider.ratio"
