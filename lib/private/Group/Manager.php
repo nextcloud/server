@@ -18,6 +18,12 @@ use OCP\Group\Backend\ICreateNamedGroupBackend;
 use OCP\Group\Backend\IGroupDetailsBackend;
 use OCP\Group\Events\BeforeGroupCreatedEvent;
 use OCP\Group\Events\GroupCreatedEvent;
+use OCP\Group\Events\GroupDeletedEvent;
+use OCP\Group\Events\SubGroupAddedEvent;
+use OCP\Group\Events\SubGroupRemovedEvent;
+use OCP\Group\Exception\CycleDetectedException;
+use OCP\Group\Exception\NestedGroupsNotSupportedException;
+use OCP\Group\INestedGroupBackend;
 use OCP\GroupInterface;
 use OCP\ICacheFactory;
 use OCP\IDBConnection;
@@ -27,6 +33,7 @@ use OCP\IUser;
 use OCP\IUserSession;
 use OCP\Security\Ip\IRemoteAddress;
 use OCP\Server;
+use Override;
 use Psr\Log\LoggerInterface;
 use function is_string;
 
@@ -47,6 +54,10 @@ class Manager extends PublicEmitter implements IGroupManager {
 	private array $cachedGroups = [];
 	/** @var array<string, list<string>> */
 	private array $cachedUserGroups = [];
+	/** @var array<string, list<string>> cached transitive ancestor gids per gid (self included) */
+	private array $cachedAncestors = [];
+	/** @var array<string, list<string>> cached transitive descendant gids per gid (self included) */
+	private array $cachedDescendants = [];
 	private ?SubAdmin $subAdmin = null;
 	private DisplayNameCache $displayNameCache;
 	private const int MAX_GROUP_LENGTH = 255;
@@ -64,6 +75,12 @@ class Manager extends PublicEmitter implements IGroupManager {
 		$this->listen('\OC\Group', 'preDelete', function (IGroup $group): void {
 			unset($this->cachedGroups[$group->getGID()]);
 			$this->cachedUserGroups = [];
+			$this->cachedAncestors = [];
+			$this->cachedDescendants = [];
+		});
+		$this->dispatcher->addListener(GroupDeletedEvent::class, function (GroupDeletedEvent $event): void {
+			$this->getNestedGroupBackend()?->removeGroupEdges($event->getGroup()->getGID());
+			$this->invalidateNestingCaches();
 		});
 		$this->listen('\OC\Group', 'preAddUser', function (IGroup $group): void {
 			$this->cachedUserGroups = [];
@@ -128,6 +145,8 @@ class Manager extends PublicEmitter implements IGroupManager {
 	protected function clearCaches() {
 		$this->cachedGroups = [];
 		$this->cachedUserGroups = [];
+		$this->cachedAncestors = [];
+		$this->cachedDescendants = [];
 	}
 
 	/**
@@ -360,6 +379,23 @@ class Manager extends PublicEmitter implements IGroupManager {
 	}
 
 	/**
+	 * Return the *effective* group ids a user belongs to, including ancestors
+	 * reached via nested-group edges.
+	 *
+	 * Unlike {@see getUserGroupIds()}, this walks the group_group table and
+	 * includes every group reachable from the user's direct memberships.
+	 * Use this for share expansion, permission checks, and anywhere "the user
+	 * is effectively a member of G" is the intended semantic.
+	 *
+	 * @return list<string>
+	 */
+	#[Override]
+	public function getUserEffectiveGroupIds(IUser $user): array {
+		$direct = $this->getUserIdGroupIds($user->getUID());
+		return $this->expandAncestors($direct);
+	}
+
+	/**
 	 * @param string $uid the user id
 	 * @return list<string>
 	 */
@@ -375,6 +411,240 @@ class Manager extends PublicEmitter implements IGroupManager {
 		}
 
 		return $this->cachedUserGroups[$uid];
+	}
+
+	/**
+	 * Locate the (single) nested-group-aware backend, if any.
+	 */
+	private function getNestedGroupBackend(): ?INestedGroupBackend {
+		foreach ($this->backends as $backend) {
+			if ($backend instanceof INestedGroupBackend) {
+				return $backend;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Direct children (one level) of $gid, without walking the subtree.
+	 *
+	 * Internal helper used by the admin UI's subgroup listing and by the
+	 * sub-admin ancestor lookup.
+	 *
+	 * @return list<string>
+	 */
+	#[Override]
+	public function getDirectChildGroupIds(string $gid): array {
+		$backend = $this->getNestedGroupBackend();
+		if ($backend === null) {
+			return [];
+		}
+		return array_values($backend->getChildGroups($gid));
+	}
+
+	/**
+	 * Direct parents (one level) of $gid.
+	 *
+	 * @return list<string>
+	 */
+	#[Override]
+	public function getDirectParentGroupIds(string $gid): array {
+		$backend = $this->getNestedGroupBackend();
+		if ($backend === null) {
+			return [];
+		}
+		return array_values($backend->getParentGroups($gid));
+	}
+
+	#[Override]
+	public function getGroupEffectiveDescendantIds(IGroup $group): array {
+		return $this->expandDescendants($group->getGID());
+	}
+
+	#[Override]
+	public function getGroupEffectiveAncestorIds(IGroup $group): array {
+		return $this->expandAncestors([$group->getGID()]);
+	}
+
+	/**
+	 * Expand a list of gids to include all transitive ancestors
+	 * (every group reachable by following child -> parent edges).
+	 *
+	 * The result always contains the input gids and is deduplicated.
+	 * Results are memoized per gid for the lifetime of the Manager instance.
+	 *
+	 * @param list<string> $gids
+	 * @return list<string>
+	 */
+	public function expandAncestors(array $gids): array {
+		$backend = $this->getNestedGroupBackend();
+		if ($backend === null || $gids === []) {
+			return array_values(array_unique($gids));
+		}
+		$seen = [];
+		$toWalk = [];
+		foreach ($gids as $gid) {
+			if (isset($seen[$gid])) {
+				continue;
+			}
+			if (isset($this->cachedAncestors[$gid])) {
+				foreach ($this->cachedAncestors[$gid] as $anc) {
+					$seen[$anc] = true;
+				}
+				continue;
+			}
+			$seen[$gid] = true;
+			$toWalk[] = $gid;
+		}
+
+		if ($toWalk !== []) {
+			// Per-input-gid we need to know which ancestors are reachable so
+			// we can memoize correctly; this is a BFS from each starting gid
+			// but we batch the parent lookup per level across all active
+			// frontiers to keep DB round-trips down.
+			$perRoot = [];
+			foreach ($toWalk as $root) {
+				$perRoot[$root] = [$root => true];
+			}
+			$frontier = $toWalk;
+			$frontierOrigin = [];
+			foreach ($toWalk as $root) {
+				$frontierOrigin[$root] = [$root];
+			}
+			while ($frontier !== []) {
+				$parentsMap = $backend->getParentGroupsBatch(array_values(array_unique($frontier)));
+				$nextFrontier = [];
+				$nextOrigin = [];
+				foreach ($frontier as $node) {
+					$parents = $parentsMap[$node] ?? [];
+					$origins = $frontierOrigin[$node] ?? [];
+					foreach ($parents as $parent) {
+						foreach ($origins as $origin) {
+							if (isset($perRoot[$origin][$parent])) {
+								continue;
+							}
+							$perRoot[$origin][$parent] = true;
+							$seen[$parent] = true;
+							if (!isset($nextOrigin[$parent])) {
+								$nextOrigin[$parent] = [];
+								$nextFrontier[] = $parent;
+							}
+							$nextOrigin[$parent][] = $origin;
+						}
+					}
+				}
+				$frontier = $nextFrontier;
+				$frontierOrigin = $nextOrigin;
+			}
+			foreach ($perRoot as $root => $ancestors) {
+				$this->cachedAncestors[$root] = array_keys($ancestors);
+			}
+		}
+
+		return array_keys($seen);
+	}
+
+	/**
+	 * Expand $gid to include itself plus all transitive descendants
+	 * (every group reachable by following parent -> child edges).
+	 *
+	 * Results are memoized per gid for the lifetime of the Manager instance.
+	 *
+	 * @return list<string>
+	 */
+	public function expandDescendants(string $gid): array {
+		if (isset($this->cachedDescendants[$gid])) {
+			return $this->cachedDescendants[$gid];
+		}
+		$backend = $this->getNestedGroupBackend();
+		if ($backend === null) {
+			return $this->cachedDescendants[$gid] = [$gid];
+		}
+		$seen = [$gid => true];
+		$frontier = [$gid];
+		while ($frontier !== []) {
+			$childMap = $backend->getChildGroupsBatch($frontier);
+			$next = [];
+			foreach ($childMap as $children) {
+				foreach ($children as $child) {
+					if (!isset($seen[$child])) {
+						$seen[$child] = true;
+						$next[] = $child;
+					}
+				}
+			}
+			$frontier = $next;
+		}
+		return $this->cachedDescendants[$gid] = array_keys($seen);
+	}
+
+	/**
+	 * Add $child as a direct subgroup of $parent.
+	 *
+	 * Dispatches {@see SubGroupAddedEvent}. No per-user {@see \OCP\Group\Events\UserAddedEvent}
+	 * is dispatched, because the existing membership APIs and access checks
+	 * use direct membership only.
+	 *
+	 * @throws CycleDetectedException if the edge would create a cycle
+	 * @throws NestedGroupsNotSupportedException if no nested-group backend is registered
+	 */
+	#[Override]
+	public function addSubGroup(IGroup $parent, IGroup $child): bool {
+		$backend = $this->getNestedGroupBackend();
+		if ($backend === null) {
+			throw new NestedGroupsNotSupportedException('No nested-group backend registered');
+		}
+		$parentGid = $parent->getGID();
+		$childGid = $child->getGID();
+
+		try {
+			if (!$backend->addGroupToGroup($childGid, $parentGid)) {
+				return false;
+			}
+		} catch (\InvalidArgumentException $e) {
+			// Preserve the typed exception for callers; CycleDetectedException
+			// already extends InvalidArgumentException.
+			if ($e instanceof CycleDetectedException) {
+				throw $e;
+			}
+			throw new CycleDetectedException($e->getMessage(), 0, $e);
+		}
+		$this->invalidateNestingCaches();
+
+		$this->dispatcher->dispatchTyped(new SubGroupAddedEvent($parent, $child));
+		return true;
+	}
+
+	/**
+	 * Remove the direct edge $parent -> $child.
+	 *
+	 * Dispatches {@see SubGroupRemovedEvent}. No per-user
+	 * {@see \OCP\Group\Events\UserRemovedEvent} is dispatched, see {@see addSubGroup()}.
+	 *
+	 * @throws NestedGroupsNotSupportedException if no nested-group backend is registered
+	 */
+	#[Override]
+	public function removeSubGroup(IGroup $parent, IGroup $child): bool {
+		$backend = $this->getNestedGroupBackend();
+		if ($backend === null) {
+			throw new NestedGroupsNotSupportedException('No nested-group backend registered');
+		}
+		$parentGid = $parent->getGID();
+		$childGid = $child->getGID();
+
+		if (!$backend->removeGroupFromGroup($childGid, $parentGid)) {
+			return false;
+		}
+		$this->invalidateNestingCaches();
+
+		$this->dispatcher->dispatchTyped(new SubGroupRemovedEvent($parent, $child));
+		return true;
+	}
+
+	private function invalidateNestingCaches(): void {
+		$this->cachedAncestors = [];
+		$this->cachedDescendants = [];
+		$this->cachedUserGroups = [];
 	}
 
 	/**
