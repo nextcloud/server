@@ -5,6 +5,7 @@ declare(strict_types=1);
  * SPDX-FileCopyrightText: 2018 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 namespace OC\Authentication\Token;
 
 use OC\Authentication\Exceptions\ExpiredTokenException;
@@ -126,7 +127,8 @@ class PublicKeyTokenProvider implements IProvider {
 		return $dbToken;
 	}
 
-	public function getToken(string $tokenId): OCPIToken {
+	#[\Override]
+	public function getToken(string $tokenId, bool $allowReadFromCache = true): OCPIToken {
 		/**
 		 * Token length: 72
 		 * @see \OC\Core\Controller\ClientFlowLoginController::generateAppPassword
@@ -149,9 +151,11 @@ class PublicKeyTokenProvider implements IProvider {
 		}
 
 		$tokenHash = $this->hashToken($tokenId);
-		if ($token = $this->getTokenFromCache($tokenHash)) {
-			$this->checkToken($token);
-			return $token;
+		if ($allowReadFromCache) {
+			if ($token = $this->getTokenFromCache($tokenHash)) {
+				$this->checkToken($token);
+				return $token;
+			}
 		}
 
 		try {
@@ -230,7 +234,7 @@ class PublicKeyTokenProvider implements IProvider {
 
 	public function renewSessionToken(string $oldSessionId, string $sessionId): OCPIToken {
 		return $this->atomic(function () use ($oldSessionId, $sessionId) {
-			$token = $this->getToken($oldSessionId);
+			$token = $this->getToken($oldSessionId, allowReadFromCache:false);
 
 			if (!($token instanceof PublicKeyToken)) {
 				throw new InvalidTokenException('Invalid token type');
@@ -564,16 +568,29 @@ class PublicKeyTokenProvider implements IProvider {
 			$hashNeedsUpdate = [];
 
 			foreach ($tokens as $t) {
-				if (!isset($hashNeedsUpdate[$t->getPasswordHash()])) {
-					if ($t->getPasswordHash() === null) {
-						$hashNeedsUpdate[$t->getPasswordHash() ?: ''] = true;
-					} elseif (!$this->hasher->verify(sha1($password) . $password, $t->getPasswordHash())) {
-						$hashNeedsUpdate[$t->getPasswordHash() ?: ''] = true;
+				$passwordHash = $t->getPasswordHash();
+				if ($passwordHash === null) {
+					$hashNeedsUpdate[''] = true;
+					$needsUpdating = true;
+				} elseif (!isset($hashNeedsUpdate[$passwordHash])) {
+					if (!$this->hasher->verify(sha1($password) . $password, $passwordHash)) {
+						$hashNeedsUpdate[$passwordHash] = true;
 					} else {
-						$hashNeedsUpdate[$t->getPasswordHash() ?: ''] = false;
+						$hashNeedsUpdate[$passwordHash] = false;
 					}
+					$needsUpdating = $hashNeedsUpdate[$passwordHash] ?? true;
+				} else {
+					$needsUpdating = $hashNeedsUpdate[$passwordHash];
 				}
-				$needsUpdating = $hashNeedsUpdate[$t->getPasswordHash() ?: ''] ?? true;
+
+				if ($needsUpdating && $passwordHash !== null && $t->getType() === OCPIToken::TEMPORARY_TOKEN) {
+					// Only app passwords follow a password change. A session that was
+					// opened with another password is deleted (like in setPassword),
+					// otherwise it would outlive the password change
+					$this->mapper->invalidate($t->getToken());
+					$this->cacheInvalidHash($t->getToken());
+					continue;
+				}
 
 				if ($needsUpdating) {
 					if ($newPasswordHash === null) {
