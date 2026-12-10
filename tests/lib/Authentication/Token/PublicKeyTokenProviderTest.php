@@ -17,6 +17,7 @@ use OC\Authentication\Exceptions\WipeTokenException;
 use OC\Authentication\Token\PublicKeyToken;
 use OC\Authentication\Token\PublicKeyTokenMapper;
 use OC\Authentication\Token\PublicKeyTokenProvider;
+use OC\Authentication\Token\TokenOrigin;
 use OC\Memcache\ArrayCache;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -108,6 +109,14 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$this->assertSame($name, $actual->getName());
 		$this->assertSame(IToken::DO_NOT_REMEMBER, $actual->getRemember());
 		$this->assertSame($password, $this->tokenProvider->getPassword($actual, $token));
+	}
+
+	public function testGenerateTokenStoresOrigin(): void {
+		$withOrigin = $this->tokenProvider->generateToken('tokentokentokentokentoken', 'user', 'User', null, 'Test token', IToken::PERMANENT_TOKEN, origin: TokenOrigin::OAuth2);
+		$withoutOrigin = $this->tokenProvider->generateToken('othertokentokentokentoken', 'user', 'User', null, 'Test token', IToken::PERMANENT_TOKEN);
+
+		$this->assertSame('oauth2', $withOrigin->getOrigin());
+		$this->assertNull($withoutOrigin->getOrigin());
 	}
 
 	public static function maxLifetimeData(): array {

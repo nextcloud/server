@@ -14,6 +14,7 @@ use OC\Authentication\Exceptions\InvalidTokenException;
 use OC\Authentication\Exceptions\PasswordlessTokenException;
 use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\IToken;
+use OC\Authentication\Token\TokenOrigin;
 use OC\Core\Controller\ClientFlowLoginController;
 use OCA\OAuth2\Db\AccessTokenMapper;
 use OCA\OAuth2\Db\Client;
@@ -397,7 +398,10 @@ class ClientFlowLoginControllerTest extends TestCase {
 				'MyPassword',
 				'unknown',
 				IToken::PERMANENT_TOKEN,
-				IToken::DO_NOT_REMEMBER
+				IToken::DO_NOT_REMEMBER,
+				null,
+				null,
+				TokenOrigin::Client,
 			);
 		$this->request
 			->expects($this->once())
@@ -490,7 +494,10 @@ class ClientFlowLoginControllerTest extends TestCase {
 				'MyPassword',
 				'My OAuth client',
 				IToken::PERMANENT_TOKEN,
-				IToken::DO_NOT_REMEMBER
+				IToken::DO_NOT_REMEMBER,
+				null,
+				null,
+				TokenOrigin::OAuth2,
 			)
 			->willReturn($token);
 		$client = new Client();
@@ -562,7 +569,10 @@ class ClientFlowLoginControllerTest extends TestCase {
 				null,
 				'unknown',
 				IToken::PERMANENT_TOKEN,
-				IToken::DO_NOT_REMEMBER
+				IToken::DO_NOT_REMEMBER,
+				null,
+				null,
+				TokenOrigin::Client,
 			);
 		$this->request
 			->expects($this->once())
@@ -692,7 +702,10 @@ class ClientFlowLoginControllerTest extends TestCase {
 				'MyPassword',
 				'unknown',
 				IToken::PERMANENT_TOKEN,
-				IToken::DO_NOT_REMEMBER
+				IToken::DO_NOT_REMEMBER,
+				null,
+				null,
+				TokenOrigin::Client,
 			);
 		$this->request
 			->expects($this->once())

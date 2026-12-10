@@ -62,6 +62,7 @@ class ListCommand extends Base {
 			$data = array_diff_key($token->jsonSerialize(), array_flip($sensitive));
 			$data['expires'] = $token instanceof PublicKeyToken ? $token->getExpires() : null;
 			$data['maxExpires'] = $token instanceof PublicKeyToken ? $token->getMaxExpires() : null;
+			$data['origin'] = $token instanceof PublicKeyToken ? $token->getOrigin() : null;
 
 			if ($input->getOption('output') === self::OUTPUT_FORMAT_PLAIN) {
 				$data = $this->formatTokenForPlainOutput($data);

@@ -18,6 +18,7 @@ use OC\Authentication\Token\IToken;
 use OC\Authentication\Token\IWipeableToken;
 use OC\Authentication\Token\PublicKeyToken;
 use OC\Authentication\Token\RemoteWipe;
+use OC\Authentication\Token\TokenOrigin;
 use OC\Authentication\Token\TokenScopes;
 use OCA\Files\TokenScopes as FilesTokenScopes;
 use OCA\Files_Sharing\TokenScopes as SharingTokenScopes;
@@ -136,7 +137,7 @@ class AuthSettingsControllerTest extends TestCase {
 
 		$this->tokenProvider->expects($this->once())
 			->method('generateToken')
-			->with($newToken, $this->uid, 'User13', $password, $expectedName, IToken::PERMANENT_TOKEN)
+			->with($newToken, $this->uid, 'User13', $password, $expectedName, IToken::PERMANENT_TOKEN, IToken::DO_NOT_REMEMBER, null, null, TokenOrigin::AppPassword)
 			->willReturn($deviceToken);
 
 		$deviceToken->expects($this->once())
@@ -177,7 +178,7 @@ class AuthSettingsControllerTest extends TestCase {
 		$deviceToken->method('jsonSerialize')->willReturn([]);
 		$this->tokenProvider->expects($this->once())
 			->method('generateToken')
-			->with($this->anything(), $this->uid, 'User13', '123456', 'Nexus 4', IToken::PERMANENT_TOKEN, IToken::DO_NOT_REMEMBER, $expectedScope)
+			->with($this->anything(), $this->uid, 'User13', '123456', 'Nexus 4', IToken::PERMANENT_TOKEN, IToken::DO_NOT_REMEMBER, $expectedScope, null, TokenOrigin::AppPassword)
 			->willReturn($deviceToken);
 		$this->mockActivityManager();
 
@@ -830,7 +831,7 @@ class AuthSettingsControllerTest extends TestCase {
 		$newToken->method('jsonSerialize')->willReturn(['id' => 43]);
 		$this->tokenProvider->expects($this->once())
 			->method('generateToken')
-			->with('XXXXX-XXXXX-XXXXX-XXXXX-XXXXX', $this->uid, 'User13', '123456', 'Thunderbird calendar', IToken::PERMANENT_TOKEN, IToken::DO_NOT_REMEMBER, $scope)
+			->with('XXXXX-XXXXX-XXXXX-XXXXX-XXXXX', $this->uid, 'User13', '123456', 'Thunderbird calendar', IToken::PERMANENT_TOKEN, IToken::DO_NOT_REMEMBER, $scope, null, TokenOrigin::AppPassword)
 			->willReturn($newToken);
 		$this->tokenProvider->expects($this->once())
 			->method('invalidateTokenById')
@@ -885,6 +886,30 @@ class AuthSettingsControllerTest extends TestCase {
 			->method('invalidateTokenById');
 
 		$this->assertSame($status, $this->controller->regenerate(42)->getStatus());
+	}
+
+	public static function dataRegenerateRefusedOrigin(): array {
+		return [
+			'oauth2' => [TokenOrigin::OAuth2],
+			'client' => [TokenOrigin::Client],
+			'occ' => [TokenOrigin::Occ],
+			'app' => [TokenOrigin::App],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataRegenerateRefusedOrigin')]
+	public function testRegenerateRefusedOrigin(TokenOrigin $origin): void {
+		$this->mockSessionForCreate();
+		$token = $this->mockAuthToken(42);
+		$token->method('getUID')->willReturn($this->uid);
+		$token->method('__call')->willReturnCallback(fn (string $method) => $method === 'getOrigin' ? $origin->value : null);
+		$this->mockGetTokenById(42, $token);
+		$this->tokenProvider->expects($this->never())
+			->method('generateToken');
+		$this->tokenProvider->expects($this->never())
+			->method('invalidateTokenById');
+
+		$this->assertSame(Http::STATUS_BAD_REQUEST, $this->controller->regenerate(42)->getStatus());
 	}
 
 	public function testRegenerateRequiresStrictPasswordConfirmation(): void {

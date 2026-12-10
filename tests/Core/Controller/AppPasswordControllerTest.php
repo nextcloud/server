@@ -12,6 +12,8 @@ use OC\Authentication\Events\AppPasswordCreatedEvent;
 use OC\Authentication\Exceptions\InvalidTokenException;
 use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\IToken;
+use OC\Authentication\Token\PublicKeyToken;
+use OC\Authentication\Token\TokenOrigin;
 use OC\Core\Controller\AppPasswordController;
 use OC\User\Session;
 use OCP\AppFramework\Http\DataResponse;
@@ -170,7 +172,10 @@ class AppPasswordControllerTest extends TestCase {
 				'myPassword',
 				'myUA',
 				IToken::PERMANENT_TOKEN,
-				IToken::DO_NOT_REMEMBER
+				IToken::DO_NOT_REMEMBER,
+				null,
+				null,
+				TokenOrigin::Client,
 			);
 
 		$this->expectAppPasswordCreatedEvents();
@@ -214,7 +219,10 @@ class AppPasswordControllerTest extends TestCase {
 				null,
 				'myUA',
 				IToken::PERMANENT_TOKEN,
-				IToken::DO_NOT_REMEMBER
+				IToken::DO_NOT_REMEMBER,
+				null,
+				null,
+				TokenOrigin::Client,
 			);
 
 		$this->expectAppPasswordCreatedEvents();
@@ -359,6 +367,40 @@ class AppPasswordControllerTest extends TestCase {
 		$this->assertEquals(new DataResponse(['apppassword' => 'myNewAppPassword']), $result);
 	}
 
+	public static function dataRotateAppPasswordOrigin(): array {
+		return [
+			'unknown origin' => [null, TokenOrigin::Client->value],
+			'known origin' => [TokenOrigin::AppPassword->value, TokenOrigin::AppPassword->value],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataRotateAppPasswordOrigin')]
+	public function testRotateAppPasswordSetsMissingOrigin(?string $origin, string $expected): void {
+		$this->session->method('exists')
+			->with('app_password')
+			->willReturn(true);
+		$this->session->method('get')
+			->with('app_password')
+			->willReturn('myAppPassword');
+		$this->random->method('generate')
+			->willReturn('myNewAppPassword');
+
+		$token = new PublicKeyToken();
+		$token->setOrigin($origin);
+		$this->tokenProvider->method('getToken')
+			->with('myAppPassword')
+			->willReturn($token);
+		$this->tokenProvider->method('rotate')
+			->willReturn($token);
+		$this->tokenProvider->expects($origin === null ? $this->once() : $this->never())
+			->method('updateToken')
+			->with($token);
+
+		$this->controller->rotateAppPassword();
+
+		$this->assertSame($expected, $token->getOrigin());
+	}
+
 	public function testGetAppPasswordWithOneTimePassword(): void {
 		$credentials = $this->createMock(ICredentials::class);
 
@@ -381,7 +423,7 @@ class AppPasswordControllerTest extends TestCase {
 
 		$this->tokenProvider->expects($this->once())
 			->method('generateToken')
-			->with('myToken', 'myUID', 'myLoginName', 'myPassword', 'myUA', IToken::PERMANENT_TOKEN);
+			->with('myToken', 'myUID', 'myLoginName', 'myPassword', 'myUA', IToken::PERMANENT_TOKEN, IToken::DO_NOT_REMEMBER, null, null, TokenOrigin::Client);
 
 		$this->expectAppPasswordCreatedEvents();
 

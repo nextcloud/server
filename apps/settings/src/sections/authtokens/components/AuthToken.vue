@@ -75,7 +75,9 @@ const canChangeScope = computed(() => props.token.type === TokenType.PERMANENT_T
 // The current session can only log out, and only when the backend has a logout URL
 const hasActions = computed(() => !props.token.current || !!logoutUrl)
 const access = computed(() => accessLabel(props.token.scope))
-const canRegenerate = computed(() => canChangeScope.value && !props.token.current && props.token.canDelete)
+// Clients and apps keep using the old secret, a new one would only log them out
+const canRegenerate = computed(() => canChangeScope.value && !props.token.current && props.token.canDelete
+	&& (!props.token.origin || props.token.origin === 'app_password'))
 
 const expiry = computed(() => getExpiryState(props.token.maxExpires, Date.now() / 1000))
 /** When the server deletes the expired token, as ECMA timestamp (in ms) */
