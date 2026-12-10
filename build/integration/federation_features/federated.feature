@@ -225,30 +225,26 @@ Feature: federated
 	Scenario: Overwrite a federated shared file as recipient
 		Given Using server "REMOTE"
 		And user "user1" exists
-		And user "user2" exists
 		Given Using server "LOCAL"
 		And user "user0" exists
 		And User "user0" from server "LOCAL" shares "/textfile0.txt" with user "user1" from server "REMOTE"
 		And User "user1" from server "REMOTE" accepts last pending share
 		Given Using server "REMOTE"
 		And As an "user1"
-		And User "user1" modifies text of "/textfile0.txt" with text "BLABLABLA"
-		When User "user1" uploads file "../../data/user1/files/textfile0.txt" to "/textfile0 (2).txt"
+		When User "user1" uploads file with content "BLABLABLA" to "/textfile0 (2).txt"
 		And Downloading file "/textfile0 (2).txt" with range "bytes=0-8"
 		Then Downloaded content should be "BLABLABLA"
 
 	Scenario: Overwrite a federated shared folder as recipient
 		Given Using server "REMOTE"
 		And user "user1" exists
-		And user "user2" exists
 		Given Using server "LOCAL"
 		And user "user0" exists
 		And User "user0" from server "LOCAL" shares "/PARENT" with user "user1" from server "REMOTE"
 		And User "user1" from server "REMOTE" accepts last pending share
 		Given Using server "REMOTE"
 		And As an "user1"
-		And User "user1" modifies text of "/textfile0.txt" with text "BLABLABLA"
-		When User "user1" uploads file "../../data/user1/files/textfile0.txt" to "/PARENT (2)/textfile0.txt"
+		When User "user1" uploads file with content "BLABLABLA" to "/PARENT (2)/textfile0.txt"
 		And Downloading file "/PARENT (2)/textfile0.txt" with range "bytes=0-8"
 		Then Downloaded content should be "BLABLABLA"
 

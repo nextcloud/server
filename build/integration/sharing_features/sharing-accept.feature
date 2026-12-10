@@ -52,7 +52,6 @@ Feature: sharing-accept
 
   Scenario: Accepting a share that is not a user share
     Given user "user0" exists
-    And user "user1" exists
     And user "user2" exists
     And As an "user0"
     And User user0 created a folder drop
