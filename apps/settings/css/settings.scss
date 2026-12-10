@@ -131,20 +131,10 @@ table.nostyle {
 
 /* Two-Factor Authentication (2FA) */
 
-#two-factor-auth {
-	h3 {
-		margin-top: 24px;
-	}
-
-	li > div {
-		margin-inline-start: 20px;
-	}
-
-	.two-factor-provider-settings-icon {
-		width: 16px;
-		height: 16px;
-		filter: var(--background-invert-if-dark);
-	}
+#two-factor-auth > ul {
+	display: flex;
+	flex-direction: column;
+	gap: calc(3 * var(--default-grid-baseline));
 }
 
 /* USERS */
