@@ -11,9 +11,9 @@ namespace OC\TaskProcessing;
 
 use OC\TextProcessing\Db\TaskMapper as TextProcessingTaskMapper;
 use OC\TextToImage\Manager as TextToImageManager;
+use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\BackgroundJob\QueuedJob;
-use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IDBConnection;
 use OCP\IUserManager;
 use Override;
