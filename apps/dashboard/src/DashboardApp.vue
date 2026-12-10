@@ -414,6 +414,11 @@ export default {
 
 		rerenderPanels() {
 			for (const app in this.callbacks) {
+				if (!this.panels[app]) {
+					logger.error('Failed to register panel in the frontend as no backend data was provided for ' + app)
+					continue
+				}
+
 				// TODO: Properly rerender v2 widgets
 				if (this.isApiWidgetV2(this.panels[app].id)) {
 					continue
@@ -423,7 +428,7 @@ export default {
 				if (this.layout.indexOf(app) === -1) {
 					continue
 				}
-				if (this.panels[app] && this.panels[app].mounted) {
+				if (this.panels[app].mounted) {
 					continue
 				}
 				if (element) {
@@ -433,8 +438,6 @@ export default {
 						widget: this.panels[app],
 					})
 					this.panels[app].mounted = true
-				} else {
-					logger.error('Failed to register panel in the frontend as no backend data was provided for ' + app)
 				}
 			}
 		},
