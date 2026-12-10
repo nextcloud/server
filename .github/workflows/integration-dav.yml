@@ -52,7 +52,7 @@ jobs:
         endpoint: ['old', 'new']
         service: ['CalDAV', 'CardDAV']
 
-    name: ${{ matrix.service }} (${{ matrix.endpoint }} endpoint) php${{ matrix.php-versions }}
+    name: CalDAV and CardDAV php${{ matrix.php-versions }}
 
     steps:
       - name: Checkout server
@@ -78,40 +78,65 @@ jobs:
           git clone --depth=1 https://github.com/apple/ccs-caldavtester.git CalDAVTester
           git clone --depth=1 https://github.com/apple/ccs-pycalendar.git pycalendar
 
-      - name: Set up Nextcloud
-        run: |
-          mkdir data
-          ./occ maintenance:install --verbose --database=sqlite --database-name=nextcloud --database-host=127.0.0.1 --database-user=root --database-pass=rootpassword --admin-user admin --admin-pass admin
-          # disable the trashbin, so recurrent deletion of the same object works
-          ./occ config:app:set dav calendarRetentionObligation --value=0
-          # Prepare users
-          OC_PASS=user01 ./occ user:add --password-from-env user01
-          OC_PASS=user02 ./occ user:add --password-from-env user02
-          # Prepare calendars
-          ./occ dav:create-calendar user01 calendar
-          ./occ dav:create-calendar user01 shared
-          ./occ dav:create-calendar user02 calendar
-          # Prepare address books
-          ./occ dav:create-addressbook user01 addressbook
-          ./occ dav:create-addressbook user02 addressbook
-
       - name: Run Nextcloud
         run: |
           php -S localhost:8888 &
 
       - name: Run CalDAVTester
         run: |
-          cp "apps/dav/tests/testsuits/caldavtest/serverinfo-${{ matrix.endpoint }}${{ matrix.endpoint == 'old' && (matrix.service == 'CardDAV' && '-carddav' || '-caldav') || '' }}-endpoint.xml" "apps/dav/tests/testsuits/caldavtest/serverinfo.xml"
-          # CalDAVTester requires Python 2.7, which is no longer available on the runner
-          docker run --rm --network host \
-            --user "$(id -u):$(id -g)" \
-            --volume "$PWD:/work" --workdir /work/CalDAVTester \
-            --env PYTHONPATH=../pycalendar/src \
-            python:2.7.18-slim-buster@sha256:6c1ffdff499e29ea663e6e67c9b6b9a3b401d554d2c9f061f9a45344e3992363 \
-            python testcaldav.py --print-details-onfail --basedir "../apps/dav/tests/testsuits/caldavtest" -o cdt.txt \
-            "${{ matrix.service }}/current-user-principal.xml" \
-            "${{ matrix.service }}/sync-report.xml" \
-            ${{ matrix.endpoint == 'new' && format('{0}/sharing-{1}.xml', matrix.service, matrix.service == 'CalDAV' && 'calendars' || 'addressbooks') || ';' }}
+          # CalDAVTester cannot run twice against the same instance, so every run gets a fresh one
+          set_up_nextcloud() {
+            rm -rf data config/config.php
+            mkdir data
+            ./occ maintenance:install --verbose --database=sqlite --database-name=nextcloud --database-host=127.0.0.1 --database-user=root --database-pass=rootpassword --admin-user admin --admin-pass admin
+            # disable the trashbin, so recurrent deletion of the same object works
+            ./occ config:app:set dav calendarRetentionObligation --value=0
+            # Prepare users
+            OC_PASS=user01 ./occ user:add --password-from-env user01
+            OC_PASS=user02 ./occ user:add --password-from-env user02
+            # Prepare calendars
+            ./occ dav:create-calendar user01 calendar
+            ./occ dav:create-calendar user01 shared
+            ./occ dav:create-calendar user02 calendar
+            # Prepare address books
+            ./occ dav:create-addressbook user01 addressbook
+            ./occ dav:create-addressbook user02 addressbook
+          }
+
+          status=0
+          for service in CalDAV CardDAV; do
+            for endpoint in old new; do
+              echo "::group::Set up Nextcloud for $service ($endpoint endpoint)"
+              set_up_nextcloud
+              echo '::endgroup::'
+
+              tests=("$service/current-user-principal.xml" "$service/sync-report.xml")
+              serverinfo="serverinfo-$endpoint-endpoint.xml"
+              if [ "$endpoint" = 'old' ]; then
+                serverinfo="serverinfo-old-${service,,}-endpoint.xml"
+              elif [ "$service" = 'CalDAV' ]; then
+                tests+=('CalDAV/sharing-calendars.xml')
+              else
+                tests+=('CardDAV/sharing-addressbooks.xml')
+              fi
+              cp "apps/dav/tests/testsuits/caldavtest/$serverinfo" apps/dav/tests/testsuits/caldavtest/serverinfo.xml
+
+              echo "::group::$service ($endpoint endpoint)"
+              # CalDAVTester requires Python 2.7, which is no longer available on the runner
+              if ! docker run --rm --network host \
+                --user "$(id -u):$(id -g)" \
+                --volume "$PWD:/work" --workdir /work/CalDAVTester \
+                --env PYTHONPATH=../pycalendar/src \
+                python:2.7.18-slim-buster@sha256:6c1ffdff499e29ea663e6e67c9b6b9a3b401d554d2c9f061f9a45344e3992363 \
+                python testcaldav.py --print-details-onfail --basedir "../apps/dav/tests/testsuits/caldavtest" -o cdt.txt "${tests[@]}"; then
+                status=1
+                echo "::error::$service tests against the $endpoint endpoint failed"
+                cat data/nextcloud.log
+              fi
+              echo '::endgroup::'
+            done
+          done
+          exit $status
 
       - name: Print Nextcloud logs
         if: always()
