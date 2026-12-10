@@ -82,6 +82,9 @@ class TemplateController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	public function setPath(string $templatePath): DataResponse {
+		if ($this->userId === null) {
+			throw new NotLoggedInException();
+		}
 		if ($templatePath === '') {
 			$this->templateManager->setTemplatePath('');
 			return new DataResponse(['template_path' => '', 'available' => false]);

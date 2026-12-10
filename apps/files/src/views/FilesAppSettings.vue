@@ -55,7 +55,7 @@ async function showKeyboardShortcuts() {
 		@update:open="emit('close')">
 		<FilesAppSettingsGeneral />
 		<FilesAppSettingsAppearance />
-		<FilesAppSettingsTemplates />
+		<FilesAppSettingsTemplates @close="emit('close')" />
 		<FilesAppSettingsLegacyApi />
 		<FilesAppSettingsWarnings />
 		<FilesAppSettingsWebDav />

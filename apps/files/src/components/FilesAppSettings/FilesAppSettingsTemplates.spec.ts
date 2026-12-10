@@ -51,6 +51,7 @@ describe('Personal template folder settings', () => {
 	beforeEach(() => {
 		cleanup()
 		vi.clearAllMocks()
+		window.OCP = { Files: { Router: { goToRoute: vi.fn() } } } as unknown as typeof window.OCP
 		Object.assign(templateDirectory, { template_path: '', available: false })
 		vi.mocked(axios.get).mockResolvedValue(response('/Templates'))
 		vi.mocked(getFilePickerBuilder).mockReturnValue(builder as unknown as ReturnType<typeof getFilePickerBuilder>)
@@ -62,8 +63,15 @@ describe('Personal template folder settings', () => {
 		expect(component.getByText('/Templates')).toBeVisible()
 		expect(component.container.querySelector('section')).toHaveAttribute('data-description', expect.stringContaining('personal document templates'))
 		expect(component.queryByRole('button', { name: 'Choose folder' })).toBeNull()
-		expect(component.getByRole('link', { name: 'Open folder' })).toHaveAttribute('href', expect.stringContaining('dir=%2FTemplates'))
 		expect(component.queryByRole('button', { name: /Create templates folder/ })).toBeNull()
+	})
+
+	it('opens the folder in the Files view and closes the settings', async () => {
+		const component = await mount()
+		await fireEvent.click(component.getByRole('button', { name: 'Open folder' }))
+		expect(window.OCP.Files.Router.goToRoute).toHaveBeenCalledWith(null, { view: 'files' }, { dir: '/Templates' })
+		expect(component.emitted('close')).toHaveLength(1)
+		expect(pickNodes).not.toHaveBeenCalled()
 	})
 
 	it('selects an existing folder without invoking initialization', async () => {
@@ -109,7 +117,7 @@ describe('Personal template folder settings', () => {
 		expect(axios.put).toHaveBeenCalledWith(expect.any(String), { templatePath: '' })
 		expect(axios.delete).not.toHaveBeenCalled()
 		expect(pickNodes).not.toHaveBeenCalled()
-		expect(component.queryByRole('link', { name: 'Open folder' })).toBeNull()
+		expect(component.queryByRole('button', { name: 'Open folder' })).toBeNull()
 	})
 
 	it('keeps the old selection when saving fails', async () => {
@@ -141,7 +149,7 @@ describe('Personal template folder settings', () => {
 		pickNodes.mockResolvedValue([])
 		const component = await mount()
 		expect(component.getByText(/This folder is no longer available/)).toBeVisible()
-		expect(component.queryByRole('link', { name: 'Open folder' })).toBeNull()
+		expect(component.queryByRole('button', { name: 'Open folder' })).toBeNull()
 		await fireEvent.click(component.getByRole('button', { name: 'Personal template folder' }))
 		expect(builder.startAt).toHaveBeenCalledWith('/')
 		expect(axios.put).not.toHaveBeenCalled()

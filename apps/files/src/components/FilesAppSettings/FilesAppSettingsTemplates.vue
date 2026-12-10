@@ -8,7 +8,6 @@ import { mdiClose, mdiFolderOpenOutline, mdiFolderOutline, mdiFolderPlusOutline 
 import { FilePickerClosed, getFilePickerBuilder, showError } from '@nextcloud/dialogs'
 import { Permission } from '@nextcloud/files'
 import { t } from '@nextcloud/l10n'
-import { generateUrl } from '@nextcloud/router'
 import { computed, onMounted, ref } from 'vue'
 import NcAppSettingsSection from '@nextcloud/vue/components/NcAppSettingsSection'
 import NcButton from '@nextcloud/vue/components/NcButton'
@@ -19,13 +18,22 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import { createTemplateDirectory, loadTemplateDirectory, setTemplateDirectory, templateDirectory } from '../../store/templateDirectory.ts'
 import { logger } from '../../utils/logger.ts'
 
+const emit = defineEmits<{
+	(e: 'close'): void
+}>()
+
 const loading = ref(true)
 const loadFailed = ref(false)
 const saving = ref(false)
 const disabled = computed(() => loading.value || loadFailed.value || saving.value)
-const folderUrl = computed(() => generateUrl('/apps/files/') + '?dir=' + encodeURIComponent(templateDirectory.template_path))
 
 onMounted(load)
+
+/** Open the template folder in the Files view and close the settings dialog. */
+function openFolder() {
+	window.OCP.Files.Router.goToRoute(null, { view: 'files' }, { dir: templateDirectory.template_path })
+	emit('close')
+}
 
 /** Refresh the selection when opening Files settings. */
 async function load() {
@@ -120,11 +128,11 @@ async function chooseFolder() {
 					<div v-if="templateDirectory.template_path" class="template-settings__actions">
 						<NcButton
 							v-if="templateDirectory.available"
-							:href="folderUrl"
 							:disabled="disabled"
 							:aria-label="t('files', 'Open folder')"
 							:title="t('files', 'Open folder')"
-							variant="tertiary">
+							variant="tertiary"
+							@click="openFolder">
 							<template #icon>
 								<NcIconSvgWrapper :path="mdiFolderOpenOutline" />
 							</template>
