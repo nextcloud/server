@@ -518,6 +518,14 @@ interface IRegistrationContext {
 	public function registerResourceRestrictionProvider(string $class): void;
 
 	/**
+	 * Register a type of resource activities can be filtered by
+	 *
+	 * @param class-string<\OCP\Activity\IActivityResourceType> $class
+	 * @since 36.0.0
+	 */
+	public function registerActivityResourceType(string $class): void;
+
+	/**
 	 * Register an implementation of \OCP\App\IAppAccessFilter that restricts
 	 * which enabled apps a user can access.
 	 *
