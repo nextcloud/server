@@ -94,6 +94,8 @@ class RootCollection extends SimpleCollection {
 		$userPrincipals->disableListing = $disableListing;
 		$groupPrincipals = new Collection($groupPrincipalBackend, 'principals/groups');
 		$groupPrincipals->disableListing = $disableListing;
+		$circlePrincipals = new Collection($userPrincipalBackend, 'principals/circles');
+		$circlePrincipals->disableListing = $disableListing;
 		$systemPrincipals = new Collection(new SystemPrincipalBackend(), 'principals/system');
 		$systemPrincipals->disableListing = $disableListing;
 		$calendarResourcePrincipals = new Collection($calendarResourcePrincipalBackend, 'principals/calendar-resources');
@@ -194,6 +196,7 @@ class RootCollection extends SimpleCollection {
 			new SimpleCollection('principals', [
 				$userPrincipals,
 				$groupPrincipals,
+				$circlePrincipals,
 				$systemPrincipals,
 				$calendarResourcePrincipals,
 				$calendarRoomPrincipals,

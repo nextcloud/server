@@ -89,4 +89,13 @@ interface ITeamManager {
 	 * @since 35.0.0
 	 */
 	public function getTeam(string $teamId, ?string $userId = null): ?Team;
+
+	/**
+	 * Returns the effective role of a user in a team, including membership
+	 * inherited through groups or other teams.
+	 *
+	 * @return TeamMemberRole|null Null when the user is not a member of the team
+	 * @since 36.0.0
+	 */
+	public function getMemberRole(string $teamId, string $userId): ?TeamMemberRole;
 }

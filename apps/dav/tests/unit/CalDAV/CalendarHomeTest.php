@@ -18,6 +18,7 @@ use OCA\DAV\CalDAV\Federation\FederatedCalendarFactory;
 use OCA\DAV\CalDAV\Integration\ExternalCalendar;
 use OCA\DAV\CalDAV\Integration\ICalendarProvider;
 use OCA\DAV\CalDAV\Outbox;
+use OCA\DAV\CalDAV\Team\TeamCalendar;
 use OCA\DAV\CalDAV\Trashbin\TrashbinHome;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
@@ -95,6 +96,63 @@ class CalendarHomeTest extends TestCase {
 		$mkCol = $this->createMock(MkCol::class);
 
 		$this->calendarHome->createExtendedCollection('app-generated--example--foo-1', $mkCol);
+	}
+
+	public function testCreateCalendarReservedNameTeam(): void {
+		$this->backend->expects(self::never())->method('createCalendar');
+
+		$this->expectException(\Sabre\DAV\Exception\MethodNotAllowed::class);
+		$this->expectExceptionMessage('The resource you tried to create has a reserved name');
+
+		$this->calendarHome->createExtendedCollection('team--5f0c', $this->createMock(MkCol::class));
+	}
+
+	public function testGetChildTeamCalendar(): void {
+		$this->backend->method('getCalendarByUri')->willReturn(null);
+		$this->backend->expects(self::once())
+			->method('getTeamCalendarForMember')
+			->with('user-principal-123', 'team--5f0c')
+			->willReturn([
+				'id' => 7,
+				'uri' => 'team--5f0c',
+				'principaluri' => 'user-principal-123',
+				'{http://owncloud.org/ns}owner-principal' => 'principals/circles/team1',
+				'{DAV:}displayname' => 'Planning',
+			]);
+		$this->backend->expects(self::never())->method('getCalendarsForUser');
+
+		$this->assertInstanceOf(TeamCalendar::class, $this->calendarHome->getChild('team--5f0c'));
+	}
+
+	public function testGetChildTeamCalendarOfOtherTeam(): void {
+		$this->backend->method('getCalendarByUri')->willReturn(null);
+		$this->backend->method('getTeamCalendarForMember')->willReturn(null);
+		$this->backend->expects(self::never())->method('getCalendarsForUser');
+
+		$this->expectException(\Sabre\DAV\Exception\NotFound::class);
+		$this->calendarHome->getChild('team--5f0c');
+	}
+
+	public function testGetChildrenCreatesTeamCalendarNodes(): void {
+		$this->backend->method('getCalendarsForUser')->willReturn([
+			['id' => 1, 'uri' => 'personal', 'principaluri' => 'user-principal-123', '{http://owncloud.org/ns}owner-principal' => 'user-principal-123', '{DAV:}displayname' => 'Personal'],
+		]);
+		$this->backend->expects(self::once())
+			->method('getTeamCalendarsForUser')
+			->with('user-principal-123')
+			->willReturn([
+				['id' => 7, 'uri' => 'team--5f0c', 'principaluri' => 'user-principal-123', '{http://owncloud.org/ns}owner-principal' => 'principals/circles/team1', '{DAV:}displayname' => 'Planning'],
+			]);
+		$this->backend->method('getFederatedCalendarsForUser')->willReturn([]);
+		$this->backend->method('getSubscriptionsForUser')->willReturn([]);
+		$this->pluginManager->method('getCalendarPlugins')->willReturn([]);
+
+		$children = $this->calendarHome->getChildren();
+
+		$this->assertNotInstanceOf(TeamCalendar::class, $children[0]);
+		$teamCalendars = array_values(array_filter($children, static fn ($child): bool => $child instanceof TeamCalendar));
+		$this->assertCount(1, $teamCalendars);
+		$this->assertSame('team--5f0c', $teamCalendars[0]->getName());
 	}
 
 	public function testGetChildren():void {

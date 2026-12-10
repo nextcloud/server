@@ -16,6 +16,7 @@ use OCA\DAV\AppInfo\Application;
 use OCA\DAV\CalDAV\Federation\FederatedCalendarEntity;
 use OCA\DAV\CalDAV\Federation\FederatedCalendarMapper;
 use OCA\DAV\CalDAV\Sharing\Backend;
+use OCA\DAV\CalDAV\Team\TeamCalendarHelper;
 use OCA\DAV\Connector\Sabre\Principal;
 use OCA\DAV\DAV\Sharing\IShareable;
 use OCA\DAV\Events\CachedCalendarObjectCreatedEvent;
@@ -463,6 +464,150 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 
 			return array_values($calendars);
 		}, $this->db);
+	}
+
+	/**
+	 * Returns the calendars owned by the teams the principal is a member of,
+	 * as seen by that member.
+	 *
+	 * @psalm-return list<CalendarInfo>
+	 */
+	public function getTeamCalendarsForUser(string $principalUri): array {
+		return $this->getTeamCalendarsForMember(
+			$this->convertPrincipal($principalUri, true),
+			$this->principalBackend->getCircleMembership($principalUri),
+		);
+	}
+
+	/**
+	 * Returns a team calendar as seen by a member, by its member-facing uri
+	 * (see TeamCalendarHelper::URI_PREFIX), or null if the principal is not a member
+	 * of the owning team.
+	 *
+	 * @psalm-return CalendarInfo|null
+	 */
+	public function getTeamCalendarForMember(string $principalUri, string $calendarUri): ?array {
+		if (!TeamCalendarHelper::isTeamCalendarUri($calendarUri)) {
+			return null;
+		}
+
+		$teamPrincipals = $this->principalBackend->getCircleMembership($principalUri);
+		$calendars = $this->getTeamCalendarsForMember(
+			$this->convertPrincipal($principalUri, true),
+			$teamPrincipals,
+			substr($calendarUri, strlen(TeamCalendarHelper::URI_PREFIX)),
+		);
+
+		return $calendars[0] ?? null;
+	}
+
+	/**
+	 * Returns the calendars owned by a team, as stored (owner view).
+	 *
+	 * @return list<array{id: int, uri: string, displayname: string}>
+	 */
+	public function getCalendarsOwnedByTeam(string $teamId): array {
+		$query = $this->db->getQueryBuilder();
+		$query->select('id', 'uri', 'displayname')
+			->from('calendars')
+			->where($query->expr()->eq('principaluri', $query->createNamedParameter(TeamCalendarHelper::PRINCIPAL_PREFIX . $teamId)))
+			->andWhere($query->expr()->isNull('deleted_at'))
+			->orderBy('calendarorder', 'ASC')
+			->addOrderBy('id', 'ASC');
+
+		$result = $query->executeQuery();
+		$calendars = [];
+		while ($row = $result->fetchAssociative()) {
+			$calendars[] = [
+				'id' => (int)$row['id'],
+				'uri' => (string)$row['uri'],
+				'displayname' => (string)$row['displayname'],
+			];
+		}
+		$result->closeCursor();
+
+		return $calendars;
+	}
+
+	/**
+	 * Returns the id of the team owning the calendar with the given stored uri.
+	 */
+	public function getTeamIdForCalendarUri(string $uri): ?string {
+		$query = $this->db->getQueryBuilder();
+		$query->select('principaluri')
+			->from('calendars')
+			->where($query->expr()->eq('uri', $query->createNamedParameter($uri)))
+			->andWhere($query->expr()->like('principaluri', $query->createNamedParameter($this->db->escapeLikeParameter(TeamCalendarHelper::PRINCIPAL_PREFIX) . '%')))
+			->andWhere($query->expr()->isNull('deleted_at'))
+			->setMaxResults(1);
+		$result = $query->executeQuery();
+		$principalUri = $result->fetchOne();
+		$result->closeCursor();
+
+		if (!is_string($principalUri)) {
+			return null;
+		}
+		return TeamCalendarHelper::teamIdFromPrincipal($principalUri);
+	}
+
+	/**
+	 * Builds the member view of calendars owned by the given team principals.
+	 *
+	 * @param list<string> $teamPrincipals
+	 * @param string|null $storedUri limit to the calendar with this stored uri
+	 * @return list<array>
+	 */
+	private function getTeamCalendarsForMember(string $memberPrincipalUri, array $teamPrincipals, ?string $storedUri = null): array {
+		if ($teamPrincipals === []) {
+			return [];
+		}
+
+		$fields = array_column($this->propertyMap, 0);
+		$fields[] = 'id';
+		$fields[] = 'uri';
+		$fields[] = 'synctoken';
+		$fields[] = 'components';
+		$fields[] = 'principaluri';
+		$fields[] = 'transparent';
+
+		$query = $this->db->getQueryBuilder();
+		$query->select($fields)
+			->from('calendars')
+			->where($query->expr()->in('principaluri', $query->createNamedParameter($teamPrincipals, IQueryBuilder::PARAM_STR_ARRAY)))
+			->andWhere($query->expr()->isNull('deleted_at'))
+			->orderBy('calendarorder', 'ASC');
+		if ($storedUri !== null) {
+			$query->andWhere($query->expr()->eq('uri', $query->createNamedParameter($storedUri)));
+		}
+
+		$result = $query->executeQuery();
+		$calendars = [];
+		while ($row = $result->fetchAssociative()) {
+			$row['principaluri'] = (string)$row['principaluri'];
+			$components = [];
+			if ($row['components']) {
+				$components = explode(',', $row['components']);
+			}
+			$calendar = [
+				'id' => $row['id'],
+				'uri' => TeamCalendarHelper::URI_PREFIX . $row['uri'],
+				'principaluri' => $this->convertPrincipal($memberPrincipalUri, !$this->legacyEndpoint),
+				'{' . Plugin::NS_CALENDARSERVER . '}getctag' => 'http://sabre.io/ns/sync/' . ($row['synctoken'] ?: '0'),
+				'{http://sabredav.org/ns}sync-token' => $row['synctoken'] ?: '0',
+				'{' . Plugin::NS_CALDAV . '}supported-calendar-component-set' => new SupportedCalendarComponentSet($components),
+				'{' . Plugin::NS_CALDAV . '}schedule-calendar-transp' => new ScheduleCalendarTransp('transparent'),
+				'{' . \OCA\DAV\DAV\Sharing\Plugin::NS_OWNCLOUD . '}owner-principal' => $row['principaluri'],
+				'{' . \OCA\DAV\DAV\Sharing\Plugin::NS_OWNCLOUD . '}read-only' => false,
+				TeamCalendarHelper::PROPERTY_TEAM_ID => TeamCalendarHelper::teamIdFromPrincipal($row['principaluri']),
+			];
+
+			$calendar = $this->rowToCalendar($row, $calendar);
+			$calendar = $this->addOwnerPrincipalToCalendar($calendar);
+			$calendars[] = $calendar;
+		}
+		$result->closeCursor();
+
+		return $calendars;
 	}
 
 	/**
@@ -2098,6 +2243,11 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 				}
 				$uriMapper[$calendar['id']] = $calendar['uri'];
 			}
+			// Team members see every event of their team calendars
+			foreach ($this->getTeamCalendarsForUser($principalUri) as $calendar) {
+				$ownCalendars[] = $calendar['id'];
+				$uriMapper[$calendar['id']] = $calendar['uri'];
+			}
 			if (count($ownCalendars) === 0 && count($sharedCalendars) === 0) {
 				return [];
 			}
@@ -2574,6 +2724,13 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 				}
 
 				$calendarOr[] = $calendarAnd;
+			}
+			// Team members see every event of their team calendars
+			foreach ($this->getTeamCalendarsForUser($principalUri) as $calendar) {
+				$calendarOr[] = $calendarObjectIdQuery->expr()->andX(
+					$calendarObjectIdQuery->expr()->eq('cob.calendarid', $calendarObjectIdQuery->createNamedParameter((int)$calendar['id'])),
+					$calendarObjectIdQuery->expr()->eq('cob.calendartype', $calendarObjectIdQuery->createNamedParameter(self::CALENDAR_TYPE_CALENDAR)),
+				);
 			}
 			foreach ($subscriptions as $subscription) {
 				$subscriptionAnd = $calendarObjectIdQuery->expr()->andX(

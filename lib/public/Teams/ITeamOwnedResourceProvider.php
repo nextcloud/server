@@ -50,8 +50,38 @@ interface ITeamOwnedResourceProvider extends ITeamResourceProvider {
 	 * @param string $userId
 	 * @param bool $isAdmin
 	 * @param TeamFolder|null $folder
+	 * @param string $name Label of the new resource, as entered by the user
 	 * @return string The ID of the new navigation entry.
 	 * @since 36.0.0
 	 */
-	public function createResource(string $teamId, string $teamName, string $userId, bool $isAdmin, ?TeamFolder $folder): string;
+	public function createResource(string $teamId, string $teamName, string $userId, bool $isAdmin, ?TeamFolder $folder, string $name): string;
+
+	/**
+	 * Check whether the user can rename the given team-owned resource.
+	 *
+	 * @since 36.0.0
+	 */
+	public function canRenameResource(string $teamId, string $resourceId, string $userId, bool $isAdmin): bool;
+
+	/**
+	 * Rename a team-owned resource.
+	 *
+	 * @param string $name New label of the resource
+	 * @since 36.0.0
+	 */
+	public function renameResource(string $teamId, string $resourceId, string $name, string $userId, bool $isAdmin): void;
+
+	/**
+	 * Check whether the user can delete the given team-owned resource.
+	 *
+	 * @since 36.0.0
+	 */
+	public function canDeleteResource(string $teamId, string $resourceId, string $userId, bool $isAdmin): bool;
+
+	/**
+	 * Delete a team-owned resource.
+	 *
+	 * @since 36.0.0
+	 */
+	public function deleteResource(string $teamId, string $resourceId, string $userId, bool $isAdmin): void;
 }

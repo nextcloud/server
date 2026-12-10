@@ -14,6 +14,7 @@ use OCA\DAV\CalDAV\CalendarHome;
 use OCA\DAV\CalDAV\DefaultCalendarValidator;
 use OCA\DAV\CalDAV\Plugin as CalDAVPlugin;
 use OCA\DAV\CalDAV\Schedule\Plugin;
+use OCA\DAV\CalDAV\Team\TeamCalendar;
 use OCA\DAV\CalDAV\Trashbin\Plugin as TrashbinPlugin;
 use OCP\IConfig;
 use OCP\IL10N;
@@ -735,6 +736,44 @@ class PluginTest extends TestCase {
 	 *
 	 * Should generate 2 messages for attendees User 2 and User External
 	 */
+	public function testCalendarObjectChangeSkipsTeamCalendars(): void {
+		$request = new Request(
+			'PUT',
+			'/remote.php/dav/calendars/user1/team--5f0c/B0DC78AE-6DD7-47E3-80BE-89F23E6D5383.ics'
+		);
+		$request->setBaseUrl('/remote.php/dav/');
+		$tree = $this->createMock(Tree::class);
+		$tree->expects($this->once())
+			->method('getNodeForPath')
+			->with('calendars/user1/team--5f0c')
+			->willReturn(new TeamCalendar($this->createMock(CalDavBackend::class), [
+				'id' => 7,
+				'uri' => 'team--5f0c',
+				'principaluri' => 'principals/users/user1',
+				'{http://owncloud.org/ns}owner-principal' => 'principals/circles/team1',
+			]));
+		$this->server->httpRequest = $request;
+		$this->server->tree = $tree;
+		$this->server->expects($this->never())->method('getProperties');
+		$this->server->expects($this->never())->method('emit');
+
+		$vCalendar = new VCalendar();
+		$vEvent = $vCalendar->add('VEVENT', []);
+		$vEvent->add('ORGANIZER', 'mailto:user1@testing.local');
+		$vEvent->add('ATTENDEE', 'mailto:user2@testing.local');
+		$newFlag = true;
+		$modifiedFlag = false;
+
+		$this->plugin->calendarObjectChange(
+			$request,
+			new Response(),
+			$vCalendar,
+			'calendars/user1/team--5f0c',
+			$modifiedFlag,
+			$newFlag
+		);
+	}
+
 	public function testCalendarObjectChangeWithSchedulingDisabled(): void {
 		// construct server request
 		$request = new Request(

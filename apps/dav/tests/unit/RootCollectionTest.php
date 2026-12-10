@@ -41,6 +41,7 @@ class RootCollectionTest extends TestCase {
 		return [
 			['users'],
 			['groups'],
+			['circles'],
 			['system'],
 			['remote-users'],
 		];

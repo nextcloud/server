@@ -19,6 +19,7 @@ use OCP\Teams\ITeamFolderProvider;
 use OCP\Teams\ITeamManager;
 use OCP\Teams\ITeamResourceProvider;
 use OCP\Teams\Team;
+use OCP\Teams\TeamMemberRole;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
 
@@ -209,6 +210,19 @@ class TeamManager implements ITeamManager {
 		} catch (CircleNotFoundException) {
 			return null;
 		}
+	}
+
+	#[\Override]
+	public function getMemberRole(string $teamId, string $userId): ?TeamMemberRole {
+		$probe = new CircleProbe();
+		$probe->mustBeMember();
+
+		$circle = $this->getTeamInternal($teamId, $userId, $probe);
+		if ($circle === null || !$circle->hasInitiator()) {
+			return null;
+		}
+
+		return TeamMemberRole::tryFrom($circle->getInitiator()->getLevel());
 	}
 
 	private function circleToTeam(Circle $circle): Team {

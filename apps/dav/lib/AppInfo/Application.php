@@ -22,6 +22,8 @@ use OCA\DAV\CalDAV\Reminder\NotificationProvider\PushProvider;
 use OCA\DAV\CalDAV\Reminder\NotificationProviderManager;
 use OCA\DAV\CalDAV\Reminder\Notifier as NotifierCalDAV;
 use OCA\DAV\CalDAV\Search\CalendarAccountScopedSearchProvider;
+use OCA\DAV\CalDAV\Team\TeamCalendarProvider;
+use OCA\DAV\CalDAV\Team\TeamDeletedListener;
 use OCA\DAV\CalDAV\TipBroker;
 use OCA\DAV\Capabilities;
 use OCA\DAV\CardDAV\ContactsManager;
@@ -101,6 +103,7 @@ use OCP\IUserSession;
 use OCP\Server;
 use OCP\Settings\Events\DeclarativeSettingsGetValueEvent;
 use OCP\Settings\Events\DeclarativeSettingsSetValueEvent;
+use OCP\Teams\Events\TeamDeletedEvent;
 use OCP\User\Events\BeforeUserDeletedEvent;
 use OCP\User\Events\BeforeUserIdUnassignedEvent;
 use OCP\User\Events\OutOfOfficeChangedEvent;
@@ -236,6 +239,9 @@ class Application extends App implements IBootstrap {
 
 		$context->registerCalendarProvider(CalendarProvider::class);
 		$context->registerCalendarProvider(CachedSubscriptionProvider::class);
+
+		$context->registerTeamResourceProvider(TeamCalendarProvider::class);
+		$context->registerEventListener(TeamDeletedEvent::class, TeamDeletedListener::class);
 
 		$context->registerUserMigrator(CalendarMigrator::class);
 		$context->registerUserMigrator(ContactsMigrator::class);

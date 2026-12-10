@@ -14,6 +14,7 @@ use OCA\DAV\CalDAV\CalendarHome;
 use OCA\DAV\CalDAV\CalendarObject;
 use OCA\DAV\CalDAV\DefaultCalendarValidator;
 use OCA\DAV\CalDAV\Federation\FederatedCalendar;
+use OCA\DAV\CalDAV\Team\TeamCalendar;
 use OCA\DAV\CalDAV\TipBroker;
 use OCP\IConfig;
 use Psr\Log\LoggerInterface;
@@ -186,6 +187,11 @@ class Plugin extends \Sabre\CalDAV\Schedule\Plugin {
 			// abort if calendar is federated
 			if ($calendarNode instanceof FederatedCalendar) {
 				$this->logger->debug('Not processing scheduling for federated calendar at path: ' . $calendarPath);
+				return;
+			}
+
+			if ($calendarNode instanceof TeamCalendar) {
+				$this->logger->debug('Not processing scheduling for team calendar at path: ' . $calendarPath);
 				return;
 			}
 
