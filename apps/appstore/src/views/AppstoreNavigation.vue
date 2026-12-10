@@ -155,7 +155,7 @@ const isSubscribed = computed(() => store.apps.find(({ level }) => level === 300
 				<NcAppNavigationItem
 					v-if="isSubscribed"
 					id="app-category-supported"
-					:to="{ name: 'apps-category', params: { category: 'supported' }, query: userSettings.getQuery(true) }"
+					:to="{ name: 'apps-category', params: { category: 'supported' }, query: userSettings.getQuery() }"
 					:name="APPSTORE_CATEGORY_NAMES.supported">
 					<template #icon>
 						<NcIconSvgWrapper :path="APPSTORE_CATEGORY_ICONS.supported" />
@@ -163,7 +163,7 @@ const isSubscribed = computed(() => store.apps.find(({ level }) => level === 300
 				</NcAppNavigationItem>
 				<NcAppNavigationItem
 					id="app-category-featured"
-					:to="{ name: 'apps-category', params: { category: 'featured' }, query: userSettings.getQuery(true) }"
+					:to="{ name: 'apps-category', params: { category: 'featured' }, query: userSettings.getQuery() }"
 					:name="APPSTORE_CATEGORY_NAMES.featured">
 					<template #icon>
 						<NcIconSvgWrapper :path="APPSTORE_CATEGORY_ICONS.featured" />
@@ -178,7 +178,7 @@ const isSubscribed = computed(() => store.apps.find(({ level }) => level === 300
 					:to="{
 						name: 'apps-category',
 						params: { category: category.id },
-						query: userSettings.getQuery(true),
+						query: userSettings.getQuery(),
 					}">
 					<template #icon>
 						<NcIconSvgWrapper :path="category.icon" />
