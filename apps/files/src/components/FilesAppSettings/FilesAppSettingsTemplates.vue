@@ -74,6 +74,7 @@ async function createFolder() {
 	} catch (error) {
 		logger.error('Failed to create template directory', { error })
 		showError(t('files', 'Unable to initialize the templates directory'))
+		await load()
 	} finally {
 		saving.value = false
 	}
@@ -154,7 +155,7 @@ async function chooseFolder() {
 			<NcFormBoxButton
 				v-if="!loading && !loadFailed && !templateDirectory.available"
 				:label="t('files', 'Create templates folder')"
-				:description="t('files', 'Creates a new folder with the default templates')"
+				:description="t('files', 'Creates a folder with the default templates, or selects an existing one')"
 				:disabled="disabled"
 				@click="createFolder">
 				<template #icon>

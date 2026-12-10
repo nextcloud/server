@@ -56,6 +56,9 @@ class TemplateController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	public function getPath(): DataResponse {
+		if ($this->userId === null) {
+			throw new NotLoggedInException();
+		}
 		$path = $this->templateManager->getTemplatePath();
 		$available = false;
 		if ($path !== '') {
@@ -202,6 +205,9 @@ class TemplateController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	public function path(string $templatePath = '', bool $copySystemTemplates = false) {
+		if (trim($templatePath, '/') === '') {
+			throw new OCSForbiddenException('The template folder must not be the home folder');
+		}
 		try {
 			/** @var string $templatePath */
 			$templatePath = $this->templateManager->initializeTemplateDirectory($templatePath, null, $copySystemTemplates);
