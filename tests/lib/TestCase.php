@@ -294,6 +294,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 
 	#[Override]
 	public static function setUpBeforeClass(): void {
+		parent::setUpBeforeClass();
 		$mountProviderCollection = Server::get(MountProviderCollection::class);
 		self::$homeMountProviders = $mountProviderCollection->getHomeProviders();
 		self::$mountProviders = $mountProviderCollection->getProviders();
@@ -302,6 +303,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 
 	#[\Override]
 	protected function setUp(): void {
+		parent::setUp();
 		// overwrite the command bus with one we can run ourselves
 		$this->commandBus = new QueueBus();
 		$this->overwriteService('AsyncCommandBus', $this->commandBus);
