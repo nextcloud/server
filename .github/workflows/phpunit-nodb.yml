@@ -6,7 +6,7 @@
 # SPDX-FileCopyrightText: 2023 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: MIT
 #
-# This is the testsuite running all non-database agnostic unit tests
+# This is the testsuite running all non-database agnostic unit tests and the memcached tests
 
 name: PHPUnit nodb
 
@@ -25,7 +25,7 @@ jobs:
       matrix:
         php-versions: ['8.3', '8.5']
 
-    name: No DB unit tests (PHP ${{ matrix.php-versions }})
+    name: No DB and memcached unit tests (PHP ${{ matrix.php-versions }})
 
     services:
       cache:
@@ -33,6 +33,10 @@ jobs:
         ports:
           - 6379:6379/tcp
         options: --health-cmd="redis-cli ping" --health-interval=10s --health-timeout=5s --health-retries=3
+      memcached:
+        image: ghcr.io/nextcloud/continuous-integration-memcached:latest # zizmor: ignore[unpinned-images]
+        ports:
+          - 11211:11211/tcp
 
     steps:
       - name: Checkout server
@@ -47,7 +51,7 @@ jobs:
         with:
           php-version: ${{ matrix.php-versions }}
           # https://docs.nextcloud.com/server/stable/admin_manual/installation/source_installation.html#prerequisites-for-manual-installation
-          extensions: apcu, bz2, ctype, curl, dom, fileinfo, gd, iconv, imagick, intl, json, libxml, mbstring, openssl, pcntl, pdo_sqlite, posix, redis, session, simplexml, sqlite, xmlreader, xmlwriter, zip, zlib
+          extensions: apcu, bz2, ctype, curl, dom, fileinfo, gd, iconv, imagick, intl, json, libxml, mbstring, memcached, openssl, pcntl, pdo_sqlite, posix, redis, session, simplexml, sqlite, xmlreader, xmlwriter, zip, zlib
           coverage: none
           ini-file: development
           # Required for tests that use pcntl
@@ -73,5 +77,25 @@ jobs:
 
       - name: Print logs
         if: always()
+        run: |
+          cat data/nextcloud.log
+
+      - name: Set up Nextcloud with memcached
+        if: ${{ !cancelled() }}
+        run: |
+          rm -rf data config/config.php config/redis.config.php
+          mkdir data
+          cp tests/memcached.config.php config/
+          cp tests/preseed-config.php config/config.php
+          ./occ maintenance:install --verbose --database=sqlite --database-name=nextcloud --database-user=root --database-pass=rootpassword --admin-user admin --admin-pass admin
+          NC_debug=true ./occ testing:prepare-ci
+          php -f tests/enable_all.php
+
+      - name: PHPUnit memcached tests
+        if: ${{ !cancelled() }}
+        run: composer run test -- --group Memcached --log-junit junit-memcached.xml
+
+      - name: Print memcached logs
+        if: ${{ !cancelled() }}
         run: |
           cat data/nextcloud.log
