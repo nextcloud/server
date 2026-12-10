@@ -192,14 +192,14 @@ class AuthSettingsController extends Controller {
 		$secret = $this->generateRandomDeviceToken();
 		$deviceToken = $this->tokenProvider->generateToken(
 			$secret,
-			$this->userId,
+			$token->getUID(),
 			$loginName,
 			$password,
 			$token->getName(),
 			IToken::PERMANENT_TOKEN,
 			scope: $token->getScopeAsArray(),
 		);
-		$this->tokenProvider->invalidateTokenById($this->userId, $token->getId());
+		$this->tokenProvider->invalidateTokenById($token->getUID(), $token->getId());
 
 		$tokenData = $deviceToken->jsonSerialize();
 		$tokenData['canDelete'] = true;
