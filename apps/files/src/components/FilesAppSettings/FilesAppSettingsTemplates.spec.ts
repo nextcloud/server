@@ -175,12 +175,12 @@ describe('Organization template folder settings', () => {
 	})
 
 	it('loads the admin setting and explains publication to all users', async () => {
-		vi.mocked(axios.get).mockResolvedValue({ data: { ocs: { data: { template_path: '/Team templates', available: true, owner: 'another-admin' } } } })
+		vi.mocked(axios.get).mockResolvedValue({ data: { ocs: { data: { template_path: '/Team templates', available: true, owner: 'another-admin', owner_display_name: 'Another Admin' } } } })
 		const component = render(FilesAppSettingsTemplates, { props: { organization: true } })
 		await waitFor(() => expect(component.getByText('/Team templates')).toBeVisible())
 		expect(axios.get).toHaveBeenCalledWith(expect.stringContaining('/templates/organization'))
 		expect(component.container.querySelector('section')).toHaveAttribute('data-description', expect.stringContaining('every user'))
-		expect(component.getByText('Published by another-admin')).toBeVisible()
+		expect(component.getByText('Published by Another Admin')).toBeVisible()
 		expect(component.queryByRole('button', { name: 'Open folder' })).toBeNull()
 	})
 
