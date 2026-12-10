@@ -31,6 +31,7 @@ use OCP\IDBConnection;
 use OCP\Security\ICrypto;
 use OCP\Server;
 use OCP\User\Events\UserConfigChangedEvent;
+use OCP\User\Events\UserConfigDeletedEvent;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -1691,6 +1692,7 @@ class UserConfig implements IUserConfig {
 			->andWhere($qb->expr()->eq('appid', $qb->createNamedParameter($app)))
 			->andWhere($qb->expr()->eq('configkey', $qb->createNamedParameter($key)));
 		$qb->executeStatement();
+		$this->dispatcher->dispatchTyped(new UserConfigDeletedEvent($userId, $app, $key));
 
 		unset($this->lazyCache[$userId][$app][$key]);
 		unset($this->fastCache[$userId][$app][$key]);
@@ -1714,6 +1716,7 @@ class UserConfig implements IUserConfig {
 			->where($qb->expr()->eq('appid', $qb->createNamedParameter($app)))
 			->andWhere($qb->expr()->eq('configkey', $qb->createNamedParameter($key)));
 		$qb->executeStatement();
+		$this->dispatcher->dispatchTyped(new UserConfigDeletedEvent(null, $app, $key));
 
 		$this->clearCacheAll();
 	}
@@ -1733,6 +1736,7 @@ class UserConfig implements IUserConfig {
 		$qb->delete('preferences')
 			->where($qb->expr()->eq('appid', $qb->createNamedParameter($app)));
 		$qb->executeStatement();
+		$this->dispatcher->dispatchTyped(new UserConfigDeletedEvent(null, $app, null));
 
 		$this->clearCacheAll();
 	}
@@ -1744,6 +1748,7 @@ class UserConfig implements IUserConfig {
 		$qb->delete('preferences')
 			->where($qb->expr()->eq('userid', $qb->createNamedParameter($userId)));
 		$qb->executeStatement();
+		$this->dispatcher->dispatchTyped(new UserConfigDeletedEvent($userId, null, null));
 
 		$this->clearCache($userId);
 	}

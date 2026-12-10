@@ -10,8 +10,10 @@ declare(strict_types=1);
 namespace OC\User;
 
 use InvalidArgumentException;
+use NCU\User\Directory\AlreadyAssignedException;
+use NCU\User\Directory\IDirectoryEntry;
+use NCU\User\Directory\IUserDirectory;
 use OCP\AppFramework\Db\TTransactional;
-use OCP\Cache\CappedMemoryCache;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IConfig;
 use OCP\IDBConnection;
@@ -34,6 +36,9 @@ use Override;
 
 /**
  * Class for user management in a SQL Database (e.g. MySQL, SQLite)
+ *
+ * Users are stored in the user directory, with the user id as external id.
+ * They log in with their directory identifier or their email address.
  */
 class Database extends ABackend implements
 	ICreateUserBackend,
@@ -47,33 +52,26 @@ class Database extends ABackend implements
 	IGetRealUIDBackend,
 	IPasswordHashBackend,
 	IGetUserNameFromLoginNameBackend {
-	private CappedMemoryCache $cache;
-	private CappedMemoryCache $cacheByEmail;
+	public const string BACKEND_ID = 'database';
+
 	private IConfig $config;
-	private ?IDBConnection $dbConnection;
 	private IEventDispatcher $eventDispatcher;
 
 	use TTransactional;
 
 	public function __construct(
 		?IEventDispatcher $eventDispatcher = null,
-		private string $table = 'users',
+		private ?IUserDirectory $directory = null,
 	) {
-		$this->cache = new CappedMemoryCache();
-		$this->cacheByEmail = new CappedMemoryCache();
 		$this->eventDispatcher = $eventDispatcher ?? Server::get(IEventDispatcher::class);
 		$this->config = Server::get(IConfig::class);
-		$this->dbConnection = null;
 	}
 
 	/**
-	 * FIXME: This function should not be required!
+	 * Resolved lazily, as the backend is created early during bootstrapping
 	 */
-	private function getDbConnection() {
-		if ($this->dbConnection === null) {
-			$this->dbConnection = Server::get(IDBConnection::class);
-		}
-		return $this->dbConnection;
+	private function getDirectory(): IUserDirectory {
+		return $this->directory ??= Server::get(IUserDirectory::class);
 	}
 
 	/**
@@ -88,31 +86,22 @@ class Database extends ABackend implements
 	 */
 	#[\Override]
 	public function createUser(string $uid, string $password): bool {
-		if ($this->userExists($uid)) {
+		if ($this->getDirectory()->getByLegacyUid($uid) !== null || $this->getDirectory()->getByIdentifier($uid) !== null) {
 			return false;
 		}
 
 		$this->eventDispatcher->dispatchTyped(new ValidatePasswordPolicyEvent($password));
+		$hash = Server::get(IHasher::class)->hash($password);
 
-		$dbConn = $this->getDbConnection();
-		return $this->atomic(function () use ($uid, $password, $dbConn) {
-			$qb = $dbConn->getQueryBuilder();
-			$qb->insert($this->table)
-				->values([
-					'uid' => $qb->createNamedParameter($uid),
-					'password' => $qb->createNamedParameter(Server::get(IHasher::class)->hash($password)),
-					'uid_lower' => $qb->createNamedParameter(mb_strtolower($uid)),
-				]);
+		try {
+			$this->atomic(function () use ($uid, $hash): void {
+				$this->getDirectory()->setPasswordHash(self::BACKEND_ID, $this->getDirectory()->assign(self::BACKEND_ID, $uid, $uid), $hash);
+			}, Server::get(IDBConnection::class));
+		} catch (AlreadyAssignedException) {
+			return false;
+		}
 
-			$result = $qb->executeStatement();
-
-			// Clear cache
-			unset($this->cache[$uid]);
-			// Repopulate the cache
-			$this->getUser($uid, false);
-
-			return (bool)$result;
-		}, $dbConn);
+		return true;
 	}
 
 	/**
@@ -123,35 +112,13 @@ class Database extends ABackend implements
 	 */
 	#[\Override]
 	public function deleteUser($uid) {
-		// Delete user-group-relation
-		$dbConn = $this->getDbConnection();
-		$query = $dbConn->getQueryBuilder();
-		$query->delete($this->table)
-			->where($query->expr()->eq('uid_lower', $query->createNamedParameter(mb_strtolower($uid))));
-		$result = $query->executeStatement();
-
-		if (isset($this->cache[$uid])) {
-			// If the user logged in through email there is a second cache entry, also unset that.
-			$email = $this->cache[$uid]['email'] ?? null;
-			if ($email !== null) {
-				unset($this->cache[$email]);
-			}
-			// Unset the cache entry
-			unset($this->cache[$uid]);
+		$entry = $this->getEntry((string)$uid);
+		if ($entry === null) {
+			return false;
 		}
 
-		return $result ? true : false;
-	}
-
-	private function updatePassword(string $uid, string $passwordHash): bool {
-		$dbConn = $this->getDbConnection();
-		$query = $dbConn->getQueryBuilder();
-		$query->update($this->table)
-			->set('password', $query->createNamedParameter($passwordHash))
-			->where($query->expr()->eq('uid_lower', $query->createNamedParameter(mb_strtolower($uid))));
-		$result = $query->executeStatement();
-
-		return $result ? true : false;
+		$this->getDirectory()->unassign($entry);
+		return true;
 	}
 
 	/**
@@ -165,46 +132,25 @@ class Database extends ABackend implements
 	 */
 	#[\Override]
 	public function setPassword(string $uid, string $password): bool {
-		if (!$this->userExists($uid)) {
+		$entry = $this->getEntry($uid);
+		if ($entry === null) {
 			return false;
 		}
 
 		$this->eventDispatcher->dispatchTyped(new ValidatePasswordPolicyEvent($password));
 
-		$hasher = Server::get(IHasher::class);
-		$hashedPassword = $hasher->hash($password);
-
-		$return = $this->updatePassword($uid, $hashedPassword);
-
-		if ($return) {
-			$this->cache[$uid]['password'] = $hashedPassword;
-		}
-
-		return $return;
+		$this->getDirectory()->setPasswordHash(self::BACKEND_ID, $entry, Server::get(IHasher::class)->hash($password));
+		return true;
 	}
 
 	#[\Override]
 	public function getPasswordHash(string $userId): ?string {
-		if (!$this->userExists($userId)) {
-			return null;
-		}
-		if (!empty($this->cache[$userId]['password'])) {
-			return $this->cache[$userId]['password'];
-		}
-
-		$dbConn = $this->getDbConnection();
-		$qb = $dbConn->getQueryBuilder();
-		$qb->select('password')
-			->from($this->table)
-			->where($qb->expr()->eq('uid_lower', $qb->createNamedParameter(mb_strtolower($userId))));
-		/** @var false|string $hash */
-		$hash = $qb->executeQuery()->fetchOne();
-		if ($hash === false) {
+		$entry = $this->getEntry($userId);
+		if ($entry === null) {
 			return null;
 		}
 
-		$this->cache[$userId]['password'] = $hash;
-		return $hash;
+		return $this->getDirectory()->getPasswordHash(self::BACKEND_ID, $entry);
 	}
 
 	#[\Override]
@@ -213,12 +159,12 @@ class Database extends ABackend implements
 			throw new InvalidArgumentException();
 		}
 
-		$result = $this->updatePassword($userId, $passwordHash);
-		if (!$result) {
+		$entry = $this->getEntry($userId);
+		if ($entry === null) {
 			return false;
 		}
 
-		$this->cache[$userId]['password'] = $passwordHash;
+		$this->getDirectory()->setPasswordHash(self::BACKEND_ID, $entry, $passwordHash);
 		return true;
 	}
 
@@ -239,19 +185,12 @@ class Database extends ABackend implements
 			throw new \InvalidArgumentException('Invalid displayname');
 		}
 
-		if (!$this->userExists($uid)) {
+		$entry = $this->getEntry($uid);
+		if ($entry === null) {
 			return false;
 		}
 
-		$dbConn = $this->getDbConnection();
-		$query = $dbConn->getQueryBuilder();
-		$query->update($this->table)
-			->set('displayname', $query->createNamedParameter($displayName))
-			->where($query->expr()->eq('uid_lower', $query->createNamedParameter(mb_strtolower($uid))));
-		$query->executeStatement();
-
-		$this->cache[$uid]['displayname'] = $displayName;
-
+		$this->getDirectory()->setDisplayName($entry, $displayName);
 		return true;
 	}
 
@@ -264,8 +203,8 @@ class Database extends ABackend implements
 	#[\Override]
 	public function getDisplayName($uid): string {
 		$uid = (string)$uid;
-		$user = $this->getUser($uid);
-		return $user['displayname'] ?? $uid;
+		$entry = $this->getEntry($uid) ?? $this->getEntryByEmail($uid);
+		return $entry === null ? $uid : (string)$entry->getDisplayName();
 	}
 
 	/**
@@ -278,34 +217,12 @@ class Database extends ABackend implements
 	 */
 	#[\Override]
 	public function getDisplayNames($search = '', $limit = null, $offset = null) {
-		$limit = $this->fixLimit($limit);
-
-		$dbConn = $this->getDbConnection();
-		$query = $dbConn->getQueryBuilder();
-
-		$query->select('uid', 'displayname')
-			->from($this->table, 'u')
-			->leftJoin('u', 'preferences', 'p', $query->expr()->andX(
-				$query->expr()->eq('userid', 'uid'),
-				$query->expr()->eq('appid', $query->expr()->literal('settings')),
-				$query->expr()->eq('configkey', $query->expr()->literal('email')))
-			)
-			// sqlite doesn't like re-using a single named parameter here
-			->where($query->expr()->iLike('uid', $query->createPositionalParameter('%' . $dbConn->escapeLikeParameter($search) . '%')))
-			->orWhere($query->expr()->iLike('displayname', $query->createPositionalParameter('%' . $dbConn->escapeLikeParameter($search) . '%')))
-			->orWhere($query->expr()->iLike('configvalue', $query->createPositionalParameter('%' . $dbConn->escapeLikeParameter($search) . '%')))
-			->orderBy($query->func()->lower('displayname'), 'ASC')
-			->addOrderBy('uid_lower', 'ASC')
-			->setMaxResults($limit)
-			->setFirstResult($offset);
-
-		$result = $query->executeQuery();
-		$displayNames = [];
-		while ($row = $result->fetchAssociative()) {
-			$displayNames[(string)$row['uid']] = (string)$row['displayname'];
-		}
-
-		return $displayNames;
+		return $this->toDisplayNames($this->getDirectory()->search(
+			self::BACKEND_ID,
+			(string)$search,
+			$this->fixLimit($limit),
+			$this->fixLimit($offset),
+		));
 	}
 
 	/**
@@ -318,33 +235,24 @@ class Database extends ABackend implements
 	 */
 	#[\Override]
 	public function searchKnownUsersByDisplayName(string $searcher, string $pattern, ?int $limit = null, ?int $offset = null): array {
-		$limit = $this->fixLimit($limit);
+		return $this->toDisplayNames($this->getDirectory()->searchKnownUsers(
+			self::BACKEND_ID,
+			$searcher,
+			$pattern,
+			$this->fixLimit($limit),
+			$this->fixLimit($offset),
+		));
+	}
 
-		$dbConn = $this->getDbConnection();
-		$query = $dbConn->getQueryBuilder();
-
-		$query->select('u.uid', 'u.displayname')
-			->from($this->table, 'u')
-			->leftJoin('u', 'known_users', 'k', $query->expr()->andX(
-				$query->expr()->eq('k.known_user', 'u.uid'),
-				$query->expr()->eq('k.known_to', $query->createNamedParameter($searcher))
-			))
-			->where($query->expr()->eq('k.known_to', $query->createNamedParameter($searcher)))
-			->andWhere($query->expr()->orX(
-				$query->expr()->iLike('u.uid', $query->createNamedParameter('%' . $dbConn->escapeLikeParameter($pattern) . '%')),
-				$query->expr()->iLike('u.displayname', $query->createNamedParameter('%' . $dbConn->escapeLikeParameter($pattern) . '%'))
-			))
-			->orderBy('u.displayname', 'ASC')
-			->addOrderBy('u.uid_lower', 'ASC')
-			->setMaxResults($limit)
-			->setFirstResult($offset);
-
-		$result = $query->executeQuery();
+	/**
+	 * @param list<IDirectoryEntry> $entries
+	 * @return array<string, string>
+	 */
+	private function toDisplayNames(array $entries): array {
 		$displayNames = [];
-		while ($row = $result->fetchAssociative()) {
-			$displayNames[(string)$row['uid']] = (string)$row['displayname'];
+		foreach ($entries as $entry) {
+			$displayNames[$entry->getLegacyUid()] = (string)$entry->getDisplayName();
 		}
-
 		return $displayNames;
 	}
 
@@ -353,93 +261,48 @@ class Database extends ABackend implements
 	 *
 	 * @param string $loginName The login name
 	 * @param string $password The password
-	 * @return string
+	 * @return string|false
 	 *
 	 * Check if the password is correct without logging in the user
 	 * returns the user id or false
 	 */
 	#[\Override]
 	public function checkPassword(string $loginName, string $password) {
-		$user = $this->getUser($loginName);
-
-		if ($user !== false) {
-			$storedHash = $user['password'];
-			$newHash = '';
-			if (Server::get(IHasher::class)->verify($password, $storedHash, $newHash)) {
-				if (!empty($newHash)) {
-					$this->updatePassword($loginName, $newHash);
-				}
-				return (string)$user['uid'];
-			}
+		$entry = $this->getEntryByLoginName($loginName);
+		if ($entry === null) {
+			return false;
 		}
 
-		return false;
+		$storedHash = $this->getDirectory()->getPasswordHash(self::BACKEND_ID, $entry);
+		if ($storedHash === null) {
+			return false;
+		}
+
+		$newHash = '';
+		if (!Server::get(IHasher::class)->verify($password, $storedHash, $newHash)) {
+			return false;
+		}
+		if (!empty($newHash)) {
+			$this->getDirectory()->setPasswordHash(self::BACKEND_ID, $entry, $newHash);
+		}
+		return $entry->getLegacyUid();
 	}
 
-	/**
-	 * Load an user in the cache
-	 *
-	 * @param string $loginName the username or email
-	 * @return array|false User if found, false otherwise
-	 */
-	private function getUser(string $loginName, bool $tryEmail = true): array|false {
-		if (isset($this->cache[$loginName]) && ($this->cache[$loginName] !== false || !$tryEmail)) {
-			return $this->cache[$loginName];
-		}
-		if ($tryEmail && $this->cacheByEmail->hasKey($loginName)) {
-			return $this->cacheByEmail[$loginName];
-		}
-		//guests $uid could be NULL or ''
-		if ($loginName === '') {
-			return $this->cache[$loginName] = false;
-		}
+	private function getEntry(string $uid): ?IDirectoryEntry {
+		return $this->ownEntry($this->getDirectory()->getByLegacyUid($uid));
+	}
 
-		$dbConn = $this->getDbConnection();
-		$qb = $dbConn->getQueryBuilder();
-		$qb->select('uid', 'displayname', 'password')
-			->from($this->table)
-			->where(
-				$qb->expr()->eq(
-					'uid_lower', $qb->createNamedParameter(mb_strtolower($loginName))
-				)
-			);
-		$result = $qb->executeQuery();
-		$row = $result->fetchAssociative();
-		$result->closeCursor();
+	private function getEntryByLoginName(string $loginName): ?IDirectoryEntry {
+		return $this->ownEntry($this->getDirectory()->getByIdentifier($loginName))
+			?? $this->getEntryByEmail($loginName);
+	}
 
-		// "uid" is primary key, so there can only be a single result
-		if ($row !== false) {
-			return $this->cache[$loginName] = [
-				'uid' => (string)$row['uid'],
-				'displayname' => (string)$row['displayname'],
-				'password' => (string)$row['password'],
-			];
-		}
+	private function getEntryByEmail(string $email): ?IDirectoryEntry {
+		return $this->getDirectory()->getByEmail(self::BACKEND_ID, $email)[0] ?? null;
+	}
 
-		// Not found by UID so we try also for email, load uid for email.
-		if ($tryEmail) {
-			/** @var string|null $uid Psalm does not get the type correct here */
-			[$uid] = [...$this->config->getUsersForUserValue('settings', 'email', mb_strtolower($loginName)), null];
-
-			// If found, try loading it
-			if ($uid !== null && $uid !== $loginName) {
-				$user = $this->getUser($uid, false);
-				if ($user !== false) {
-					// Also add cache result for the email
-					$this->cacheByEmail[$loginName] = $user;
-					// Set a reference to the uid cache entry for also delete email entry on user delete
-					$this->cache[$uid]['email'] = $loginName;
-					return $this->cache[$uid];
-				}
-			}
-
-			// Not found by email, so cache as not existing
-			$this->cacheByEmail[$loginName] = false;
-		}
-
-		// Not found by uid nor email, so cache as not existing
-		$this->cache[$loginName] = false;
-		return false;
+	private function ownEntry(?IDirectoryEntry $entry): ?IDirectoryEntry {
+		return $entry?->getBackendId() === self::BACKEND_ID ? $entry : null;
 	}
 
 	/**
@@ -452,8 +315,6 @@ class Database extends ABackend implements
 	 */
 	#[\Override]
 	public function getUsers($search = '', $limit = null, $offset = null) {
-		$limit = $this->fixLimit($limit);
-
 		$users = $this->getDisplayNames($search, $limit, $offset);
 		$userIds = array_map(function ($uid) {
 			return (string)$uid;
@@ -470,7 +331,7 @@ class Database extends ABackend implements
 	 */
 	#[\Override]
 	public function userExists($uid) {
-		return $this->getUser($uid, false) !== false;
+		return $this->getEntry((string)$uid) !== null;
 	}
 
 	/**
@@ -481,11 +342,12 @@ class Database extends ABackend implements
 	 */
 	#[\Override]
 	public function getHome(string $uid) {
-		if ($this->userExists($uid)) {
-			return $this->config->getSystemValueString('datadirectory', \OC::$SERVERROOT . '/data') . '/' . $uid;
+		$entry = $this->getEntry($uid);
+		if ($entry === null) {
+			return false;
 		}
 
-		return false;
+		return $entry->getHome() ?? $this->config->getSystemValueString('datadirectory', \OC::$SERVERROOT . '/data') . '/' . $uid;
 	}
 
 	/**
@@ -501,24 +363,12 @@ class Database extends ABackend implements
 	 */
 	#[\Override]
 	public function countUsers(int $limit = 0): int|false {
-		$dbConn = $this->getDbConnection();
-		$query = $dbConn->getQueryBuilder();
-		$query->select($query->func()->count('uid'))
-			->from($this->table);
-		$result = $query->executeQuery()->fetchOne();
-		if ($result === false) {
-			return false;
-		}
-
-		return (int)$result;
+		return $this->getDirectory()->count(self::BACKEND_ID);
 	}
 
 	#[Override]
 	public function getUserNameFromLoginName(string $loginName): string|false {
-		$user = $this->getUser($loginName);
-		return $user === false
-			? false
-			: $user['uid'];
+		return $this->getEntryByLoginName($loginName)?->getLegacyUid() ?? false;
 	}
 
 	/**
@@ -533,14 +383,15 @@ class Database extends ABackend implements
 
 	#[\Override]
 	public function getRealUID(string $uid): string {
-		if (!$this->userExists($uid)) {
+		$entry = $this->getEntry($uid);
+		if ($entry === null) {
 			throw new \RuntimeException($uid . ' does not exist');
 		}
 
-		return $this->cache[$uid]['uid'];
+		return $entry->getLegacyUid();
 	}
 
-	private function fixLimit($limit) {
+	private function fixLimit($limit): ?int {
 		if (is_int($limit) && $limit >= 0) {
 			return $limit;
 		}
