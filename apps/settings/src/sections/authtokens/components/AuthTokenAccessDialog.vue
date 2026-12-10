@@ -8,10 +8,11 @@ import type { IToken, ITokenResponse } from '../store/authtoken.ts'
 
 import { showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import AuthTokenAccessPicker from './AuthTokenAccessPicker.vue'
+import AuthTokenExpirySelect from './AuthTokenExpirySelect.vue'
 import logger from '../../../logger.ts'
 import { useAuthTokenStore } from '../store/authtoken.ts'
 import { fromScopes, sameItems, toScopes } from '../utils/accessLevel.ts'
@@ -37,8 +38,13 @@ const initial = fromScopes(props.token?.scope.scopes)
 const initialScopes = toScopes(initial.selection, initial.kept)
 
 const name = ref('')
+const expiresInDays = ref<number | null>(null)
 const selection = ref(initial.selection)
 const content = useTemplateRef('content')
+const nameField = useTemplateRef('nameField')
+
+// Checked on submit instead of `required`, which marks the empty field invalid as soon as it loses focus
+watch(name, () => nameField.value?.querySelector('input')?.setCustomValidity(''))
 
 const scopes = computed(() => toScopes(selection.value, initial.kept))
 
@@ -64,6 +70,9 @@ const buttons = computed<INcDialogButtons>(() => [
  * Returns false to keep the dialog open when the form is invalid or saving failed.
  */
 async function save(): Promise<false | undefined> {
+	if (!props.token && !name.value.trim()) {
+		nameField.value?.querySelector('input')?.setCustomValidity(t('settings', 'Enter a name for the app password'))
+	}
 	// NcDialog only checks validity after the callback, so check before saving
 	if (!content.value?.closest('form')?.reportValidity()) {
 		return false
@@ -76,7 +85,7 @@ async function save(): Promise<false | undefined> {
 	}
 
 	try {
-		const response = await authTokenStore.addToken(name.value, scopes.value)
+		const response = await authTokenStore.addToken(name.value, scopes.value, expiresInDays.value)
 		emit('created', response)
 	} catch (error) {
 		logger.error('Could not create the app password', { error })
@@ -95,12 +104,15 @@ async function save(): Promise<false | undefined> {
 		:buttons="buttons">
 		<!-- NcModal ignores Escape pressed in any input, radios and checkboxes included -->
 		<div ref="content" :class="$style.accessDialog" @keydown.esc="open = false">
-			<NcTextField
-				v-if="!token"
-				v-model="name"
-				required
-				:maxlength="120"
-				:label="t('settings', 'App name')" />
+			<div v-if="!token" :class="$style.accessDialog__password">
+				<div ref="nameField" :class="$style.accessDialog__name">
+					<NcTextField
+						v-model="name"
+						:maxlength="120"
+						:label="t('settings', 'App name')" />
+				</div>
+				<AuthTokenExpirySelect v-model="expiresInDays" />
+			</div>
 			<AuthTokenAccessPicker v-model="selection" :kept="initial.kept" />
 		</div>
 	</NcDialog>
@@ -110,6 +122,17 @@ async function save(): Promise<false | undefined> {
 .accessDialog {
 	display: flex;
 	flex-direction: column;
-	gap: calc(4 * var(--default-grid-baseline));
+	gap: calc(6 * var(--default-grid-baseline));
+}
+
+.accessDialog__password {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: calc(2 * var(--default-grid-baseline));
+}
+
+.accessDialog__name {
+	flex: 2 1 calc(60 * var(--default-grid-baseline));
 }
 </style>
