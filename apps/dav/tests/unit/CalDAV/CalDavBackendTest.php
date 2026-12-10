@@ -289,7 +289,7 @@ END:VCALENDAR
 EOD;
 
 		$this->backend->createCalendarObject(
-			[$calendarId, 'federated' => true],
+			['id' => $calendarId, 'federated' => true],
 			$uri,
 			$calData
 		);
