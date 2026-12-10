@@ -9164,14 +9164,10 @@
     </PossiblyNullArgument>
   </file>
   <file src="lib/private/Files/Template/TemplateManager.php">
-    <ArgumentTypeCoercion>
-      <code><![CDATA[$template]]></code>
-    </ArgumentTypeCoercion>
     <PossiblyFalseArgument>
       <code><![CDATA[$template instanceof File ? $template->fopen('rb') : null]]></code>
     </PossiblyFalseArgument>
     <PossiblyNullArgument>
-      <code><![CDATA[$this->rootFolder->getUserFolder($this->userId)->getRelativePath($templateFile->getPath())]]></code>
       <code><![CDATA[$this->userId]]></code>
       <code><![CDATA[$this->userId]]></code>
       <code><![CDATA[$this->userId]]></code>

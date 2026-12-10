@@ -79,7 +79,7 @@ class OrganizationTemplateController extends OCSController {
 			try {
 				$userFolder = $this->rootFolder->getUserFolder($this->userId);
 				$folder = $userFolder->get($templatePath);
-				if (!$folder instanceof Folder || !$folder->isReadable() || $userFolder->getRelativePath($folder->getPath()) === null) {
+				if (!$folder instanceof Folder || !$folder->isReadable()) {
 					throw new OCSBadRequestException('Choose a readable folder');
 				}
 				$this->provider->setSelection($this->userId, $folder->getId());
@@ -105,7 +105,9 @@ class OrganizationTemplateController extends OCSController {
 		try {
 			$file = $this->provider->getCustomTemplate($id);
 			$preview = $this->preview->getPreview($file, 512, 512);
-			return new FileDisplayResponse($preview, Http::STATUS_OK, ['Content-Type' => $preview->getMimeType()]);
+			$response = new FileDisplayResponse($preview, Http::STATUS_OK, ['Content-Type' => $preview->getMimeType()]);
+			$response->cacheFor(86400);
+			return $response;
 		} catch (NotFoundException|NotPermittedException|NoUserException $e) {
 			throw new OCSNotFoundException('Template preview unavailable');
 		}
