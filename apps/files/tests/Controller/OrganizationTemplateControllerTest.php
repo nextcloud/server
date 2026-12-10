@@ -17,6 +17,7 @@ use OCP\AppFramework\OCS\OCSBadRequestException;
 use OCP\AppFramework\OCS\OCSNotFoundException;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\IUserFolder;
 use OCP\Files\NotFoundException;
 use OCP\IPreview;
 use OCP\IRequest;
@@ -26,14 +27,14 @@ use Test\TestCase;
 class OrganizationTemplateControllerTest extends TestCase {
 	private OrganizationTemplateController $controller;
 	private OrganizationTemplateProvider&MockObject $provider;
-	private Folder&MockObject $userFolder;
+	private IUserFolder&MockObject $userFolder;
 
 	protected function setUp(): void {
 		parent::setUp();
 		$this->provider = $this->createMock(OrganizationTemplateProvider::class);
 		$this->provider->method('getSelection')->willReturn(['owner' => 'admin', 'folder' => 42]);
 		$root = $this->createMock(IRootFolder::class);
-		$this->userFolder = $this->createMock(Folder::class);
+		$this->userFolder = $this->createMock(IUserFolder::class);
 		$root->method('getUserFolder')->with('admin')->willReturn($this->userFolder);
 		$this->controller = new OrganizationTemplateController($this->createMock(IRequest::class), $this->provider, $root, $this->createMock(IPreview::class), 'admin');
 	}

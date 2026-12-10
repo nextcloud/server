@@ -14,10 +14,11 @@ use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\Mount\IMountPoint;
 use OCP\Files\NotFoundException;
+use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
 class TemplateDirectoryResolverTest extends TestCase {
-	private function folder(string $path, string $mount = '/alice/files/', bool $readable = true): Folder {
+	private function folder(string $path, string $mount = '/alice/files/', bool $readable = true): Folder&MockObject {
 		$folder = $this->createMock(Folder::class);
 		$folder->method('getPath')->willReturn($path);
 		$folder->method('isReadable')->willReturn($readable);

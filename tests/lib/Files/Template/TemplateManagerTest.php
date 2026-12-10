@@ -115,7 +115,7 @@ class TemplateManagerTest extends TestCase {
 	}
 
 	public function testListsContextualTemplatesWithoutPersonalDirectory(): void {
-		$root = $this->createMock(Folder::class);
+		$root = $this->createMock(IUserFolder::class);
 		$root->method('getPath')->willReturn('/user1/files');
 		$root->method('getRelativePath')->willReturn('/.Templates/Letter.txt');
 		$root->method('isReadable')->willReturn(true);
@@ -141,9 +141,8 @@ class TemplateManagerTest extends TestCase {
 		self::assertSame([], $this->templateManager->listTemplates()[0]['templates']);
 	}
 
-
 	public function testDoesNotCopyUnreadableTemplate(): void {
-		$root = $this->createMock(Folder::class);
+		$root = $this->createMock(IUserFolder::class);
 		$destination = $this->createMock(Folder::class);
 		$template = $this->createMock(\OCP\Files\File::class);
 		$root->method('nodeExists')->with('/')->willReturn(true);
