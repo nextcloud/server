@@ -455,6 +455,7 @@
     "Update needed" : "Aktualizácia je potrebná",
     "Please use the command line updater because you have a big instance with more than 50 accounts." : "Použite aktualizátor z príkazového riadka, pretože máte veľkú inštanciu s viac ako 50 účtami.",
     "Documentation" : "Dokumentácia",
+    "Run the following command from your installation directory:" : "Vykonajte nasledujúci príkaz z inštalačného priečinka:",
     "I know that if I continue doing the update via web UI has the risk, that the request runs into a timeout and could cause data loss, but I have a backup and know how to restore my instance in case of a failure." : "Viem, že ak budem pokračovať v aktualizácii prostredníctvom webového rozhrania, existuje riziko, že žiadosť prekročí časový limit a môže spôsobiť stratu dát, ale mám zálohu a viem, ako obnoviť svoju inštanciu v prípade zlyhania.",
     "Upgrade via web on my own risk" : "Aktualizovať cez web na vlastné riziko",
     "Password is too weak" : "Heslo je príliš jednoduché",

@@ -457,6 +457,7 @@ OC.L10N.register(
     "Update needed" : "Aktualisierung erforderlich",
     "Please use the command line updater because you have a big instance with more than 50 accounts." : "Bitte verwende den Kommandozeilen-Updater, da du eine große Installation mit mehr als 50 Konten betreibst.",
     "Documentation" : "Dokumentation",
+    "Run the following command from your installation directory:" : "Führe den folgenden Befehl in deinem Installationsverzeichnis aus:",
     "I know that if I continue doing the update via web UI has the risk, that the request runs into a timeout and could cause data loss, but I have a backup and know how to restore my instance in case of a failure." : "Mir ist bekannt, dass die Durchführung der Aktualisierung über die Web-Oberfläche das Risiko birgt, dass der Aktualisierungsprozess abgebrochen wird, was zu Datenverlust führen kann. Ich habe eine Sicherung und ich weiß, wie ich im Falle eines Fehlers beim Aktualisieren meine Installation wieder herstellen kann.",
     "Upgrade via web on my own risk" : "Aktualisierung über die Web-Oberfläche auf eigenes Risiko",
     "Password is too weak" : "Passwort ist zu schwach",

@@ -268,6 +268,7 @@ OC.L10N.register(
     "Switch to grid view" : "Overschakelen naar rasterweergave",
     "The file could not be found" : "Het bestand kon niet worden gevonden",
     "Could not upload \"{name}\"" : "Kon \"{name}\" niet uploaden",
+    "We could not find an image in your clipboard" : "Geen afbeelding gevonden op je klembord",
     "File list is reloading" : "Bestandslijst wordt opnieuw geladen",
     "Loading current folder" : "Huidige map laden",
     "Retry" : "Opnieuw proberen",

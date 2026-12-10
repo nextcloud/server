@@ -268,6 +268,7 @@ OC.L10N.register(
     "Switch to grid view" : "Прикажи поглед во мрежа",
     "The file could not be found" : "Датотеката неможе да биде пројандена",
     "Could not upload \"{name}\"" : "Не може да се прикачи \"{name}\"",
+    "We could not find an image in your clipboard" : "Не може да се пронајде слика во вашиот клипборд",
     "File list is reloading" : "Листата на датотеки се вчитува",
     "Loading current folder" : "Вчитување на моменталната папка",
     "Retry" : "Обидете се повторно",

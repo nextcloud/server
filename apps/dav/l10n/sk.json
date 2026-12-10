@@ -296,6 +296,7 @@
     "Enable System Address Book in DAV clients" : "Povoliť systémový adresár v klientoch DAV",
     "DAV system address book" : "Systémový DAV adresár",
     "No outstanding DAV system address book sync." : "Synchronizácia systémového adresára kontaktov DAV nečaká na vykonanie.",
+    "The DAV system address book is not fully up to date yet. Run \"occ dav:sync-system-addressbook\" to update it now." : "Systémový adresár kontaktov DAV ešte nie je úplne aktuálny. Aktualizujte ho teraz príkazom „occ dav:sync-system-addressbook“.",
     "DAV system address book size" : "Veľkosť systémového adresára kontaktov DAV",
     "The system address book is disabled" : "Systémový adresár je zakázaný",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "Systémový adresár kontaktov je povolený, ale obsahuje viac kontaktov, než je nastavený limit %d.",

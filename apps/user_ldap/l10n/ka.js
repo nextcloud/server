@@ -77,8 +77,6 @@ OC.L10N.register(
     "User profile Website will be set from the specified attribute" : "User profile Website will be set from the specified attribute",
     "Address Field" : "Address Field",
     "User profile Address will be set from the specified attribute" : "User profile Address will be set from the specified attribute",
-    "Twitter Field" : "Twitter Field",
-    "User profile Twitter will be set from the specified attribute" : "User profile Twitter will be set from the specified attribute",
     "Fediverse Field" : "Fediverse Field",
     "User profile Fediverse will be set from the specified attribute" : "User profile Fediverse will be set from the specified attribute",
     "Organisation Field" : "Organisation Field",
@@ -149,6 +147,8 @@ OC.L10N.register(
     "Mode switch" : "Mode switch",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?",
     "Confirm" : "Confirm",
+    "Twitter Field" : "Twitter Field",
+    "User profile Twitter will be set from the specified attribute" : "User profile Twitter will be set from the specified attribute",
     "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD."
 },
 "nplurals=2; plural=(n!=1);");

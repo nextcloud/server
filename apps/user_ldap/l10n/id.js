@@ -93,8 +93,6 @@ OC.L10N.register(
     "User profile Website will be set from the specified attribute" : "Situs Web profil pengguna akan diatur dari atribut yang ditentukan",
     "Address Field" : "Kolom Alamat",
     "User profile Address will be set from the specified attribute" : "Alamat profil pengguna akan diatur dari atribut yang ditentukan",
-    "Twitter Field" : "Kolom Twitter",
-    "User profile Twitter will be set from the specified attribute" : "Twitter profil pengguna akan diatur dari atribut yang ditentukan",
     "Fediverse Field" : "Kolom Fediverse",
     "User profile Fediverse will be set from the specified attribute" : "Fediverse profil pengguna akan diatur dari atribut yang ditentukan",
     "Organisation Field" : "Kolom Organisasi",
@@ -197,6 +195,8 @@ OC.L10N.register(
     "Mode switch" : "Beralih modus",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Beralih modus akan mengaktifkan kueri LDAP secara otomatis. Hal ini memerlukan beberapa saat tergantung pada ukuran LDAP Anda. Apakah Anda tetap ingin beralih modus?",
     "Confirm" : "Konfirmasi",
+    "Twitter Field" : "Kolom Twitter",
+    "User profile Twitter will be set from the specified attribute" : "Twitter profil pengguna akan diatur dari atribut yang ditentukan",
     "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Placeholder \"%uid\" hilang. Ini akan diganti dengan nama login saat melakukan kueri LDAP/AD.",
     "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Mendefinisikan filter yang akan diterapkan saat percobaan login. `%%uid` menggantikan nama pengguna dalam tindakan login. Contoh: `uid=%%uid`",
     "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Filter menentukan pengguna LDAP mana yang akan memiliki akses ke instans {instanceName}."

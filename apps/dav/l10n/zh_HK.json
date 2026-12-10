@@ -296,6 +296,7 @@
     "Enable System Address Book in DAV clients" : "在 DAV 客戶端啟用系統通訊錄",
     "DAV system address book" : "DAV 系統通訊錄",
     "No outstanding DAV system address book sync." : "沒有未完成的 DAV 系統通訊錄同步。",
+    "The DAV system address book is not fully up to date yet. Run \"occ dav:sync-system-addressbook\" to update it now." : "DAV 系統通訊錄尚未完全更新。請執行「occ dav:sync-system-addressbook」以立即更新。",
     "DAV system address book size" : "DAV 系統通訊錄大小",
     "The system address book is disabled" : "系統通訊錄已停用",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "系統通訊錄已啟用，但其中聯絡人數量超過設定 %d 個的上限。",

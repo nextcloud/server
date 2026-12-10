@@ -21,7 +21,7 @@ OC.L10N.register(
     "Enter the redirect URL provided by the external application." : "Gib die von der externen Anwendung bereitgestellte Weiterleitungs-URL ein.",
     "Add" : "Hinzufügen",
     "Your client is not authorized to connect. Please inform the administrator of your client." : "Dein Client ist nicht berechtigt, eine Verbindung herzustellen. Bitte informiere die Administration deines Clients.",
-    "Your redirect URL needs to be a full URL for example: https://yourdomain.com/path" : "Die Weiterleitungs-URL muss eine vollständige URL sein. Beispiel: https://deinedomain.com/pfad",
+    "Your redirect URL needs to be a full URL for example: https://yourdomain.com/path" : "Die Weiterleitungs-URL muss eine vollständige URL sein. Beispiel: https://example.org/pfad",
     "Allows OAuth2 compatible authentication from other web applications." : "Ermöglicht OAuth2 kompatible Authentifizierung durch andere Web-Anwendungen.",
     "The OAuth2 app allows administrators to configure the built-in authentication workflow to also allow OAuth2 compatible authentication from other web applications." : "Die OAuth2-App ermöglicht es der Administration, den eingebauten Authentifizierungsablauf so zu konfigurieren, dass auch eine OAuth2-kompatible Authentifizierung durch andere Webanwendungen möglich ist.",
     "Secret key" : "Geheimer Schlüssel",

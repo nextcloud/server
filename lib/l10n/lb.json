@@ -21,7 +21,6 @@
     "__language_name__" : "Lëtzebuergesch",
     "Email" : "Email",
     "Phone" : "Telefon",
-    "Twitter" : "X",
     "Website" : "Websäit",
     "Address" : "Adress",
     "About" : "Iwwer",
@@ -83,6 +82,7 @@
     "Settings" : "Astellungen",
     "Log out" : "Ofmellen",
     "Accounts" : "Accounts",
+    "Twitter" : "X",
     "Authentication error" : "Authentifikatioun's Fehler"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

@@ -296,6 +296,7 @@
     "Enable System Address Book in DAV clients" : "Systeemadresboek inschakelen in DAV-clients",
     "DAV system address book" : "DAV-systeemadresboek",
     "No outstanding DAV system address book sync." : "Geen openstaande synchronisatie van het DAV-systeemadresboek.",
+    "The DAV system address book is not fully up to date yet. Run \"occ dav:sync-system-addressbook\" to update it now." : "Het systeemadresboek van DAV is nog niet helemaal bijgewerkt. Voer \"occ dav:sync-system-addressbook\" uit om het nu bij te werken.",
     "DAV system address book size" : "Grootte van het DAV-systeemadresboek",
     "The system address book is disabled" : "Het systeemadresboek is uitgeschakeld",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "Het systeemadresboek is ingeschakeld, maar bevat meer dan de ingestelde limiet van %d contactpersonen",
