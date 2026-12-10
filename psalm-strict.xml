@@ -69,6 +69,7 @@
 		<directory name="lib/public/SystemReport"/>
 		<directory name="lib/private/SystemReport"/>
 		<directory name="tests/lib/SystemReport"/>
+		<file name="apps/dav/lib/Connector/Sabre/QuotaPlugin.php"/>
 		<ignoreFiles>
 			<!-- Circles internals are used -->
 			<file name="core/Sharing/Recipient/TeamShareRecipientType.php"/>
@@ -102,6 +103,11 @@
 		<file name="3rdparty/sabre/uri/lib/functions.php"/>
 	</stubs>
 	<issueHandlers>
+		<DeprecatedInterface>
+			<errorLevel type="suppress">
+				<referencedClass name="Stecman\Component\Symfony\Console\BashCompletion\Completion\CompletionAwareInterface"/>
+			</errorLevel>
+		</DeprecatedInterface>
 		<InternalMethod>
 			<errorLevel type="suppress">
 				<directory name="apps/dav/lib"/>

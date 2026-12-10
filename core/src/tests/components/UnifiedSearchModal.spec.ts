@@ -435,12 +435,15 @@ describe('UnifiedSearchModal filter row reveal', () => {
 
 describe('UnifiedSearchModal header visibility', () => {
 	const header = (wrapper) => wrapper.find('.unified-search-modal__header')
+	let attached: ReturnType<typeof factory> | undefined
+	afterEach(() => attached?.unmount())
 
 	/**
 	 * Mount and let the provider init settle, so its logging cannot land after teardown.
 	 */
 	async function mounted(open = true) {
-		const wrapper = factory(open)
+		// Visibility is only computed for attached elements
+		const wrapper = attached = factory(open, { attachTo: document.body })
 		await flushPromises()
 		return wrapper
 	}
@@ -788,6 +791,19 @@ describe('UnifiedSearchModal live region', () => {
 
 		expect(wrapper.vm.liveMessage).toContain('result')
 		expect(wrapper.vm.liveMessage).not.toContain('Searching')
+	})
+
+	it('announces the count on mobile, where no rows are navigable', async () => {
+		mobile.value = true
+		const wrapper = factory()
+		wrapper.vm.providers = [{ id: 'files', name: 'Files', order: 0 }]
+		wrapper.vm.initialized = true
+		wrapper.vm.searchQuery = 'query'
+		await wrapper.vm.$nextTick()
+		searchStates.value = { files: loaded([{ resourceUrl: '/a' }, { resourceUrl: '/b' }]) }
+		await wrapper.vm.$nextTick()
+
+		expect(wrapper.vm.liveMessage).toBe('2 results')
 	})
 
 	it('announces no results when a settled search is empty', async () => {
@@ -1430,9 +1446,13 @@ describe('UnifiedSearchModal loading skeleton', () => {
 })
 
 describe('UnifiedSearchModal panel resize', () => {
+	let attached: ReturnType<typeof factory> | undefined
+	afterEach(() => attached?.unmount())
+
 	/** Open modal whose panel reports `height` and records its animations. */
 	function factoryWithPanel(height: number) {
-		const wrapper = factory()
+		// Computed styles, and with them the --animation-slow duration, need an attached panel
+		const wrapper = attached = factory(true, { attachTo: document.body })
 		const panel = wrapper.vm.$refs.panel as HTMLElement
 		const animate = vi.fn(() => ({ cancel: vi.fn(), onfinish: null }) as unknown as Animation)
 		panel.animate = animate

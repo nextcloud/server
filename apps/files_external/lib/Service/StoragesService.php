@@ -25,6 +25,7 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Events\InvalidateMountCacheEvent;
 use OCP\Files\StorageNotAvailableException;
 use OCP\IAppConfig;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Server;
 use Psr\Log\LoggerInterface;
 
@@ -34,6 +35,9 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type ExternalMountInfo from DBConfigService
  */
 abstract class StoragesService {
+	// Default policy: once per request
+	private const DEFAULT_FILESYSTEM_CHECK_POLICY = 1;
+
 	public function __construct(
 		protected BackendService $backendService,
 		protected DBConfigService $dbConfig,
@@ -58,13 +62,18 @@ abstract class StoragesService {
 			=> $applicable['type'] === DBConfigService::APPLICABLE_TYPE_GROUP);
 		$applicableGroups = array_map(static fn (array $applicable) => $applicable['value'], $applicableGroups);
 
+		$options = $mount['options'];
+		if (!array_key_exists('filesystem_check_changes', $options)) {
+			$options['filesystem_check_changes'] = self::DEFAULT_FILESYSTEM_CHECK_POLICY;
+		}
+
 		try {
 			$config = $this->createStorage(
 				$mount['mount_point'],
 				$mount['storage_backend'],
 				$mount['auth_backend'],
 				$mount['config'],
-				$mount['options'],
+				$options,
 				array_values($applicableUsers),
 				array_values($applicableGroups),
 				$mount['priority']
@@ -206,6 +215,11 @@ abstract class StoragesService {
 		foreach ($newStorage->getBackendOptions() as $key => $value) {
 			$this->dbConfig->setConfig($configId, $key, $value);
 		}
+
+		if (!array_key_exists('filesystem_check_changes', $newStorage->getMountOptions())) {
+			$newStorage->setMountOption('filesystem_check_changes', self::DEFAULT_FILESYSTEM_CHECK_POLICY);
+		}
+
 		foreach ($newStorage->getMountOptions() as $key => $value) {
 			$this->dbConfig->setOption($configId, $key, $value);
 		}
@@ -216,6 +230,20 @@ abstract class StoragesService {
 
 		$this->eventDispatcher->dispatchTyped(new StorageCreatedEvent($newStorage));
 		$this->eventDispatcher->dispatchTyped(new InvalidateMountCacheEvent(null));
+		$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			'External storage "%s" was created with mount point "%s", backend "%s", authentication mechanism "%s", applicable users "%s", applicable groups "%s" and scope "%s"',
+			[
+				'storageId' => $configId,
+				'mountPoint' => $newStorage->getMountPoint(),
+				'backend' => $newStorage->getBackend()->getIdentifier(),
+				'authMechanism' => $newStorage->getAuthMechanism()->getIdentifier(),
+				'applicableUsers' => implode(', ', $newStorage->getApplicableUsers()),
+				'applicableGroups' => implode(', ', $newStorage->getApplicableGroups()),
+				'scope' => $this->getScopeName($this->getType()),
+			],
+			false,
+			'files_external.storage.created',
+		));
 
 		$newStorage->setStatus(StorageNotAvailableException::STATUS_SUCCESS);
 
@@ -360,6 +388,17 @@ abstract class StoragesService {
 		}
 
 		$this->dispatchChangeEvents($oldStorage, $updatedStorage);
+		$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			'External storage "%s" was updated with mount point "%s", applicable users "%s" and applicable groups "%s"',
+			[
+				'storageId' => $id,
+				'mountPoint' => $updatedStorage->getMountPoint(),
+				'applicableUsers' => implode(', ', $updatedStorage->getApplicableUsers()),
+				'applicableGroups' => implode(', ', $updatedStorage->getApplicableGroups()),
+			],
+			false,
+			'files_external.storage.updated',
+		));
 
 		$this->updateOverwriteHomeFolders();
 
@@ -383,13 +422,29 @@ abstract class StoragesService {
 		$this->dbConfig->removeMount($id);
 
 		$deletedStorage = $this->getStorageConfigFromDBMount($existingMount);
-		$this->eventDispatcher->dispatchTyped(new StorageDeletedEvent($deletedStorage));
-		$this->eventDispatcher->dispatchTyped(new InvalidateMountCacheEvent(null));
+		$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			'External storage "%s" with mount point "%s" and scope "%s" was deleted',
+			[
+				'storageId' => $id,
+				'mountPoint' => $deletedStorage->getMountPoint(),
+				'scope' => $this->getScopeName((int)$deletedStorage->getType()),
+			],
+			false,
+			'files_external.storage.deleted',
+		));
 
 		// delete oc_storages entries and oc_filecache
 		Storage::cleanByMountId($id);
 
+		// listeners remove the oc_mounts rows that cleanByMountId() uses to find the storages
+		$this->eventDispatcher->dispatchTyped(new StorageDeletedEvent($deletedStorage));
+		$this->eventDispatcher->dispatchTyped(new InvalidateMountCacheEvent(null));
+
 		$this->updateOverwriteHomeFolders();
+	}
+
+	private function getScopeName(int $type): string {
+		return $type === StorageConfig::MOUNT_TYPE_PERSONAL ? 'personal' : 'admin';
 	}
 
 	public function updateOverwriteHomeFolders(): void {

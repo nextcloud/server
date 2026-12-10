@@ -192,6 +192,6 @@ class AccountMigrator implements IMigrator, ISizeEstimationMigrator {
 	 */
 	#[\Override]
 	public function getDescription(): string {
-		return $this->l10n->t('Profile picture, full name, email, phone number, address, website, Twitter, organisation, role, headline, biography, and whether your profile is enabled');
+		return $this->l10n->t('Profile picture, full name, email, phone number, address, website, X (formerly Twitter), organisation, role, headline, biography, and whether your profile is enabled');
 	}
 }

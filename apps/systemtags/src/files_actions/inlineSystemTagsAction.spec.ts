@@ -235,7 +235,7 @@ describe('Inline system tags action render tests', () => {
 
 describe('Inline system tags action colors', () => {
 	const tag = {
-		id: 1,
+		id: '1',
 		displayName: 'Confidential',
 		color: '000000',
 		etag: '123',

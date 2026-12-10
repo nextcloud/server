@@ -37,20 +37,30 @@ describe('systemtags - utils', () => {
 				},
 			])
 		})
+
+		it('returns ids as strings', () => {
+			// The WebDAV client parses small ids as numbers and keeps larger ones as strings
+			const tags = parseTags([
+				{ props: { id: 3 } as unknown as DAVResultResponseProps },
+				{ props: { id: '187654321098765432' } as unknown as DAVResultResponseProps },
+			])
+
+			expect(tags.map((tag) => tag.id)).toEqual(['3', '187654321098765432'])
+		})
 	})
 
 	describe('parseIdFromLocation', () => {
 		it('works with simple url', () => {
 			const url = 'http://some.domain/remote.php/dav/3'
-			expect(parseIdFromLocation(url)).toEqual(3)
+			expect(parseIdFromLocation(url)).toEqual('3')
 		})
 		it('works with trailing slash', () => {
 			const url = 'http://some.domain/remote.php/dav/3/'
-			expect(parseIdFromLocation(url)).toEqual(3)
+			expect(parseIdFromLocation(url)).toEqual('3')
 		})
 		it('works with query', () => {
 			const url = 'http://some.domain/remote.php/dav/3?some-value'
-			expect(parseIdFromLocation(url)).toEqual(3)
+			expect(parseIdFromLocation(url)).toEqual('3')
 		})
 	})
 

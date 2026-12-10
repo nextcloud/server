@@ -31,6 +31,7 @@ use OCP\Files\GenericFileException;
 use OCP\Files\IAppData;
 use OCP\Files\InvalidPathException;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Files\Node;
 use OCP\Files\NotPermittedException;
 use OCP\Files\SimpleFS\ISimpleFile;
@@ -170,6 +171,7 @@ class Manager implements IManager {
 		private IFactory $l10nFactory,
 		private ITimeFactory $timeFactory,
 		private IRemoteHostValidator $remoteHostValidator,
+		private ISetupManager $setupManager,
 	) {
 		$this->appData = $appDataFactory->get('core');
 		$this->distributedCache = $cacheFactory->createDistributed('task_processing::');
@@ -1069,6 +1071,9 @@ class Manager implements IManager {
 		} else {
 			$user = $this->userManager->get($userId);
 		}
+		if ($user === null) {
+			return false;
+		}
 
 		$guestsAllowed = $this->appConfig->getValueString('core', 'ai.taskprocessing_guests', 'false');
 		if ($guestsAllowed === 'true' || !class_exists(UserBackend::class) || !($user->getBackend() instanceof UserBackend)) {
@@ -1493,8 +1498,9 @@ class Manager implements IManager {
 	 * @throws GenericFileException|LockedException|NotPermittedException|ValidationException|UnauthorizedException
 	 */
 	public function fillInputFileData(?string $userId, array $input, ...$specs): array {
-		if ($userId !== null) {
-			\OC_Util::setupFS($userId);
+		$user = $userId !== null ? $this->userManager->get($userId) : null;
+		if ($user !== null) {
+			$this->setupManager->setupForUser($user);
 		}
 		$newInputOutput = [];
 		$spec = array_reduce($specs, fn ($carry, $spec) => $carry + $spec, []);
@@ -1896,9 +1902,16 @@ class Manager implements IManager {
 	 * @throws ValidationException
 	 */
 	private function validateFileId(mixed $id): File {
-		$node = $this->rootFolder->getFirstNodeById($id);
+		if (is_int($id)) {
+			$normalizedFileId = $id;
+		} elseif (is_string($id) && ctype_digit($id)) {
+			$normalizedFileId = (int)$id;
+		} else {
+			throw new ValidationException('File ID must be an integer: ' . $id);
+		}
+		$node = $this->rootFolder->getFirstNodeById($normalizedFileId);
 		if ($node === null) {
-			$node = $this->rootFolder->getFirstNodeByIdInPath($id, '/' . $this->rootFolder->getAppDataDirectoryName() . '/');
+			$node = $this->rootFolder->getFirstNodeByIdInPath($normalizedFileId, '/' . $this->rootFolder->getAppDataDirectoryName() . '/');
 			if ($node === null) {
 				throw new ValidationException('Could not find file ' . $id);
 			} elseif (!$node instanceof File) {

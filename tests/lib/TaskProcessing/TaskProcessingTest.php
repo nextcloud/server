@@ -24,6 +24,7 @@ use OCP\Files\Config\ICachedMountInfo;
 use OCP\Files\Config\IUserMountCache;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Http\Client\IClientService;
 use OCP\IAppConfig;
 use OCP\ICacheFactory;
@@ -871,6 +872,7 @@ class TaskProcessingTest extends \Test\TestCase {
 			Server::get(IFactory::class),
 			Server::get(ITimeFactory::class),
 			$this->remoteHostValidator,
+			Server::get(ISetupManager::class),
 		);
 	}
 
@@ -904,6 +906,27 @@ class TaskProcessingTest extends \Test\TestCase {
 		self::assertTrue($this->manager->hasProviders());
 		self::expectException(PreConditionNotMetException::class);
 		$this->manager->scheduleTask(new Task(TextToText::ID, ['input' => 'Hello'], 'test', null));
+	}
+
+	public function testGetAvailableTaskTypesForDeletedUser(): void {
+		$this->appConfig->setValueString('core', 'ai.taskprocessing_type_preferences', '', lazy: true);
+		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+			new ServiceRegistration('test', SuccessfulSyncProvider::class)
+		]);
+		self::assertCount(1, $this->manager->getAvailableTaskTypes(false, self::TEST_USER));
+		self::assertCount(0, $this->manager->getAvailableTaskTypes(false, 'deleted-user'));
+		self::assertCount(0, $this->manager->getAvailableTaskTypeIds(false, 'deleted-user'));
+	}
+
+	public function testScheduleTaskForDeletedUserThrows(): void {
+		$this->appConfig->setValueString('core', 'ai.taskprocessing_type_preferences', '', lazy: true);
+		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+			new ServiceRegistration('test', SuccessfulSyncProvider::class)
+		]);
+		$task = new Task(TextToText::ID, ['input' => 'Hello'], 'test', 'deleted-user', null);
+		self::expectException(PreConditionNotMetException::class);
+		self::expectExceptionMessage('Access to this resource is forbidden for guests.');
+		$this->manager->scheduleTask($task);
 	}
 
 	public function testProviderShouldBeRegisteredAndTaskFailValidation(): void {
@@ -1817,6 +1840,7 @@ class TaskProcessingTest extends \Test\TestCase {
 			Server::get(IFactory::class),
 			Server::get(ITimeFactory::class),
 			$this->remoteHostValidator,
+			Server::get(ISetupManager::class),
 		);
 	}
 

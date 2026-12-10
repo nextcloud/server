@@ -93,8 +93,6 @@ OC.L10N.register(
     "User profile Website will be set from the specified attribute" : "Вебсайт в профілі користувача буде встановлено на основі вказаного атрибута",
     "Address Field" : "Поле Адреса",
     "User profile Address will be set from the specified attribute" : "Адреса в профілі користувача буде встановлена на основі вказаного атрибута",
-    "Twitter Field" : "Поле Twitter",
-    "User profile Twitter will be set from the specified attribute" : "Twitter в профілі користувача буде встановлено на основі вказаного атрибута",
     "Fediverse Field" : "Поле Fediverse",
     "User profile Fediverse will be set from the specified attribute" : "Fediverse в профілі користувача буде встановлено на основі вказаного атрибута",
     "Organisation Field" : "Поле Організація",
@@ -127,7 +125,6 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "Сталася невизначена помилка. Перевірте журнал і налаштування.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "Фільтр пошуку недійсний, ймовірно, через синтаксичні проблеми, наприклад нерівну кількість відкритих і закритих дужок. Будь ласка, перегляньте.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "Сталася помилка підключення до LDAP/AD. Перевірте хост, порт і облікові дані.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Заповнювач \"%uid\" відсутній. Його буде замінено ім’ям для входу під час запиту LDAP/AD.",
     "When logging in, {instanceName} will find the user based on the following attributes:" : "При вході в систему {instanceName} знайде користувача на основі наступних атрибутів:",
     "LDAP/AD Username:" : "Ім'я користувача LDAP/AD:",
     "LDAP/AD Email Address:" : "Адреса електронної пошти LDAP/AD:",
@@ -155,7 +152,6 @@ OC.L10N.register(
     "Test Base DN" : "Тест основного DN",
     "Listing and searching for users is constrained by these criteria:" : "Перелік і пошук користувачів обмежені такими критеріями:",
     "The most common object classes for users are organizationalPerson, person, user, and inetOrgPerson. If you are not sure which object class to select, please consult your directory admin." : "Найпоширенішими класами об’єктів для користувачів є organizationalPerson, person, user і inetOrgPerson. Якщо ви не впевнені, який клас об’єктів вибрати, зверніться до свого адміністратора каталогу.",
-    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Фільтр визначає, які користувачі LDAP матимуть доступ до екземпляра {instanceName}.",
     "Verify settings and count users" : "Перевірити налаштування та порахувати користувачів",
     "User count: {usersCount}" : "Кількість користувачів: {usersCount}",
     "Test Configuration" : "Тестове налаштування",
@@ -190,6 +186,10 @@ OC.L10N.register(
     "Mode switch" : "Перемикач режимів",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Перемикання режиму активує автоматичні запити LDAP. Залежно від розміру LDAP, це може зайняти деякий час. Ви все ще хочете змінити режим?",
     "Confirm" : "Підтвердити",
-    "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Визначає фільтр, який буде застосовано при спробі входу в систему. `%%uid` замінює ім'я користувача при спробі входу. Приклад: `uid=%%uid`"
+    "Twitter Field" : "Поле Twitter",
+    "User profile Twitter will be set from the specified attribute" : "Twitter в профілі користувача буде встановлено на основі вказаного атрибута",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Заповнювач \"%uid\" відсутній. Його буде замінено ім’ям для входу під час запиту LDAP/AD.",
+    "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Визначає фільтр, який буде застосовано при спробі входу в систему. `%%uid` замінює ім'я користувача при спробі входу. Приклад: `uid=%%uid`",
+    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Фільтр визначає, які користувачі LDAP матимуть доступ до екземпляра {instanceName}."
 },
 "nplurals=4; plural=(n % 1 == 0 && n % 10 == 1 && n % 100 != 11 ? 0 : n % 1 == 0 && n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : n % 1 == 0 && (n % 10 ==0 || (n % 10 >=5 && n % 10 <=9) || (n % 100 >=11 && n % 100 <=14 )) ? 2: 3);");

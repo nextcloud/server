@@ -35,6 +35,17 @@ test.describe('Settings: Devices & sessions', () => {
 		await expect(devicesSessionsPage.tokenRow('This session')).toBeVisible()
 	})
 
+	test('lists app passwords apart from sessions', async ({ devicesSessionsPage, user }) => {
+		await addAppPassword(user.userId, 'Playwright device')
+
+		await devicesSessionsPage.open()
+
+		await expect(devicesSessionsPage.appPasswordList()).toContainText('Playwright device')
+		await expect(devicesSessionsPage.appPasswordList()).not.toContainText('This session')
+		await expect(devicesSessionsPage.sessionList()).toContainText('This session')
+		await expect(devicesSessionsPage.sessionList()).not.toContainText('Playwright device')
+	})
+
 	test('revokes several devices at once', async ({ devicesSessionsPage, user }) => {
 		await addAppPassword(user.userId, 'First device')
 		await addAppPassword(user.userId, 'Second device')
@@ -76,5 +87,27 @@ test.describe('Settings: Devices & sessions', () => {
 
 		await devicesSessionsPage.editAccess('Thunderbird', 'Calendar and contacts')
 		await expect(devicesSessionsPage.tokenRow('Thunderbird')).toContainText('Calendar and Contacts')
+	})
+
+	test('creates a read-only files app password', async ({ devicesSessionsPage }) => {
+		await devicesSessionsPage.open()
+
+		await devicesSessionsPage.createAppPassword('Backup reader', 'Read-only files')
+		await expect(devicesSessionsPage.tokenRow('Backup reader')).toContainText('Files (read only)')
+
+		const dialog = await devicesSessionsPage.openEditAccess('Backup reader')
+		await expect(dialog.getByRole('radio', { name: 'Read-only files' })).toBeChecked()
+	})
+
+	test('limits an app password to picked areas and apps', async ({ devicesSessionsPage }) => {
+		await devicesSessionsPage.open()
+
+		await devicesSessionsPage.createAppPassword('Script', 'Custom', ['Calendar', 'Dashboard'])
+		await expect(devicesSessionsPage.tokenRow('Script')).toContainText('Calendar and Dashboard')
+
+		const dialog = await devicesSessionsPage.openEditAccess('Script')
+		await expect(dialog.getByRole('radio', { name: 'Custom' })).toBeChecked()
+		await expect(dialog.getByRole('checkbox', { name: 'Dashboard', exact: true })).toBeChecked()
+		await expect(dialog.getByRole('checkbox', { name: 'Files', exact: true })).not.toBeChecked()
 	})
 })

@@ -91,6 +91,6 @@ abstract class TestCase extends \Test\TestCase {
 		Server::get(IUserSession::class)->login($user, $password);
 		Server::get(IRootFolder::class)->getUserFolder($user);
 
-		\OC_Util::setupFS($user);
+		Server::get(ISetupManager::class)->setupForUser(Server::get(IUserManager::class)->get($user));
 	}
 }

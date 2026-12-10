@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Files_Sharing\Controller;
 
 use NCU\AppFramework\Http\Attribute\TokenScope;
+use OC\AppFramework\QueryException;
 use OCA\Deck\Sharing\ShareAPIHelper;
 use OCA\Files\TokenScopes;
 use OCA\Files_Sharing\ResponseDefinitions;
@@ -20,13 +21,14 @@ use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\OCS\OCSException;
 use OCP\AppFramework\OCS\OCSNotFoundException;
 use OCP\AppFramework\OCSController;
-use OCP\AppFramework\QueryException;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
 use OCP\IGroupManager;
 use OCP\IRequest;
 use OCP\IUserManager;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Server;
 use OCP\Share\Exceptions\GenericShareException;
 use OCP\Share\Exceptions\ShareNotFound;
@@ -49,6 +51,7 @@ class DeletedShareAPIController extends OCSController {
 		private IGroupManager $groupManager,
 		private IRootFolder $rootFolder,
 		private IAppManager $appManager,
+		private IEventDispatcher $eventDispatcher,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -139,6 +142,7 @@ class DeletedShareAPIController extends OCSController {
 	 * 200: Deleted shares returned
 	 */
 	#[NoAdminRequired]
+	#[TokenScope(scope: TokenScopes::FILES_READ)]
 	public function index(): DataResponse {
 		$groupShares = $this->shareManager->getDeletedSharedWith($this->userId, IShare::TYPE_GROUP, null, -1, 0);
 		$teamShares = $this->shareManager->getDeletedSharedWith($this->userId, IShare::TYPE_CIRCLE, null, -1, 0);
@@ -178,6 +182,19 @@ class DeletedShareAPIController extends OCSController {
 		} catch (GenericShareException $e) {
 			throw new OCSException('Something went wrong');
 		}
+
+		$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			'The share of the %s with ID "%s" for "%s" was restored (Share ID: %s)',
+			[
+				'itemType' => $share->getNodeType(),
+				'itemSource' => $share->getNodeId(),
+				'shareWith' => $share->getSharedWith(),
+				'id' => $share->getId(),
+				'shareType' => $share->getShareType(),
+			],
+			false,
+			'sharing.share.restored',
+		));
 
 		return new DataResponse([]);
 	}

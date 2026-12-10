@@ -175,10 +175,15 @@ export class FilesListPage {
 	/** Click a column header's sort button to toggle sorting by that column. */
 	async sortByColumn(name: string): Promise<void> {
 		const saved = this.page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/index.php/apps/files/api/v1/views'))
+		const header = this.getColumnHeader(name)
+		// Sorting by another column saves the mode and the direction with two requests and
+		// only applies each once saved, so wait for the resulting state, not the first response.
+		const expected = await header.getAttribute('aria-sort') === 'ascending' ? 'descending' : 'ascending'
 
-		await this.getColumnHeader(name).getByRole('button', { name }).click()
+		await header.getByRole('button', { name }).click()
 
 		await saved
+		await expect(header).toHaveAttribute('aria-sort', expected)
 	}
 
 	/**
@@ -253,10 +258,10 @@ export class FilesListPage {
 			return
 		}
 
-		const menu = await this.openActionsMenuForRow(row)
-		const actionEntry = this.getActionButtonInMenu(menu, actionId)
-		await actionEntry.waitFor({ state: 'visible' })
-		await actionEntry.click()
+		await expect(async () => {
+			const menu = await this.openActionsMenuForRow(row)
+			await this.getActionButtonInMenu(menu, actionId).click({ timeout: 2000 })
+		}).toPass({ timeout: 15_000 })
 	}
 
 	/**

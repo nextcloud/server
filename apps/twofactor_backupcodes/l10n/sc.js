@@ -9,14 +9,15 @@ OC.L10N.register(
     "Use backup code" : "Imprea còdighe de còpia de seguresa",
     "Two factor backup codes" : "Còdighes còpia de seguresa a duos fatores",
     "A two-factor auth backup codes provider" : "Unu frunidore de autenticatzione de còdighes de còpia de seguresa a duos fatores",
+    "Download" : "Iscàrriga",
     "An error occurred while generating your backup codes" : "Ddoe at àpidu un'errore in sa creatzione de is còdighes de còpia de seguresa",
-    "Backup codes have been generated. {used} of {total} codes have been used." : "Is còdighes de còpia de seguresa si sunt generados. {used} de {total} còdighes sunt istados impreados.",
     "Regenerate backup codes" : "Torra a generare còdighes de còpia de seguresa",
-    "Print backup codes" : "Imprenta còdighes de còpia de seguresa",
-    "Save backup codes" : "Sarva còdighes de còpia de seguresa",
-    "If you regenerate backup codes, you automatically invalidate old codes." : "Si torras a generare is còdighes de còpia de seguresa, in automàticu is còdighes betzos non sunt prus vàlidos.",
     "{name} backup codes" : "{name} còdighes de còpia de seguresa",
     "Use one of the backup codes you saved when setting up two-factor authentication." : "Imprea unu de is còdighes de còpia de seguresa chi as sarvadu cando cunfiguras s'autenticatzione a duos fatores.",
-    "Submit" : "Imbia"
+    "Submit" : "Imbia",
+    "Backup codes have been generated. {used} of {total} codes have been used." : "Is còdighes de còpia de seguresa si sunt generados. {used} de {total} còdighes sunt istados impreados.",
+    "Print backup codes" : "Imprenta còdighes de còpia de seguresa",
+    "Save backup codes" : "Sarva còdighes de còpia de seguresa",
+    "If you regenerate backup codes, you automatically invalidate old codes." : "Si torras a generare is còdighes de còpia de seguresa, in automàticu is còdighes betzos non sunt prus vàlidos."
 },
 "nplurals=2; plural=(n != 1);");

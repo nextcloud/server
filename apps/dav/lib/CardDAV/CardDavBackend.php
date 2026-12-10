@@ -28,6 +28,7 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IUserManager;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use Sabre\CardDAV\Backend\BackendInterface;
 use Sabre\CardDAV\Backend\SyncSupport;
 use Sabre\CardDAV\Plugin;
@@ -153,6 +154,10 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 			$readOnlyPropertyName = '{' . \OCA\DAV\DAV\Sharing\Plugin::NS_OWNCLOUD . '}read-only';
 			while ($row = $result->fetchAssociative()) {
 				if ($row['principaluri'] === $principalUri) {
+					continue;
+				}
+				// system address books can not be shared, ignore rows stored before that was enforced
+				if ($row['principaluri'] === 'principals/system/system') {
 					continue;
 				}
 
@@ -409,6 +414,11 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 		}, $this->db);
 
 		$this->dispatcher->dispatchTyped(new AddressBookCreatedEvent($addressBookId, $addressBookRow));
+		$this->logAuditEvent('Address book "%s" of "%s" was created with URI "%s"', [
+			'addressBookId' => $addressBookId,
+			'owner' => $addressBookRow['principaluri'] ?? null,
+			'uri' => $addressBookRow['uri'] ?? null,
+		], 'dav.addressbook.created');
 
 		return $addressBookId;
 	}
@@ -453,6 +463,11 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 
 			if ($addressBookData) {
 				$this->dispatcher->dispatchTyped(new AddressBookDeletedEvent($addressBookId, $addressBookData, $shares));
+				$this->logAuditEvent('Address book "%s" of "%s" was deleted, removing the shares with "%s"', [
+					'addressBookId' => $addressBookId,
+					'owner' => $addressBookData['principaluri'] ?? null,
+					'sharees' => $this->implodeShareHrefs($shares),
+				], 'dav.addressbook.deleted');
 			}
 		}, $this->db);
 	}
@@ -687,6 +702,7 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 			$shares = $this->getShares($addressBookId);
 			$objectRow = $this->getCard($addressBookId, $cardUri);
 			$this->dispatcher->dispatchTyped(new CardCreatedEvent($addressBookId, $addressBookData, $shares, $objectRow));
+			$this->logCardAuditEvent('created', $addressBookId, $addressBookData, $objectRow, 'dav.card.created');
 
 			return '"' . $etag . '"';
 		}, $this->db);
@@ -757,6 +773,7 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 			$shares = $this->getShares($addressBookId);
 			$objectRow = $this->getCard($addressBookId, $cardUri);
 			$this->dispatcher->dispatchTyped(new CardUpdatedEvent($addressBookId, $addressBookData, $shares, $objectRow));
+			$this->logCardAuditEvent('updated', $addressBookId, $addressBookData, $objectRow, 'dav.card.updated');
 			return '"' . $etag . '"';
 		}, $this->db);
 	}
@@ -807,6 +824,12 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 			$targetShares = $this->getShares($targetAddressBookId);
 			$sourceAddressBookRow = $this->getAddressBookById($sourceAddressBookId);
 			$this->dispatcher->dispatchTyped(new CardMovedEvent($sourceAddressBookId, $sourceAddressBookRow, $targetAddressBookId, $targetAddressBookRow, $sourceShares, $targetShares, $card));
+			$this->logAuditEvent('Card "%s" was moved from address book "%s" to address book "%s" of "%s"', [
+				'cardUri' => $card['uri'] ?? null,
+				'sourceAddressBookId' => $sourceAddressBookId,
+				'targetAddressBookId' => $targetAddressBookId,
+				'owner' => $targetAddressBookRow['principaluri'] ?? null,
+			], 'dav.card.moved');
 			return true;
 		}, $this->db);
 	}
@@ -841,6 +864,7 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 
 				if ($cardId !== null) {
 					$this->dispatcher->dispatchTyped(new CardDeletedEvent($addressBookId, $addressBookData, $shares, $objectRow));
+					$this->logCardAuditEvent('deleted', $addressBookId, $addressBookData, $objectRow, 'dav.card.deleted');
 					$this->purgeProperties($addressBookId, $cardId);
 				}
 				return true;
@@ -1146,6 +1170,12 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 			$this->sharingBackend->updateShares($shareable, $add, $remove, $oldShares);
 
 			$this->dispatcher->dispatchTyped(new AddressBookShareUpdatedEvent($addressBookId, $addressBookData, $oldShares, $add, $remove));
+			$this->logAuditEvent('Shares of address book "%s" of "%s" were updated, added: "%s", removed: "%s"', [
+				'addressBookId' => $addressBookId,
+				'owner' => $addressBookData['principaluri'] ?? null,
+				'added' => $this->implodeShareHrefs($add),
+				'removed' => implode(', ', $remove),
+			], 'dav.addressbook_share.updated');
 		}, $this->db);
 	}
 
@@ -1216,13 +1246,16 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 	 * } $options
 	 * @return array
 	 */
-	private function searchByAddressBookIds(array $addressBookIds,
+	private function searchByAddressBookIds(
+		array $addressBookIds,
 		string $pattern,
 		array $searchProperties,
-		array $options = []): array {
+		array $options = [],
+	): array {
 		if (empty($addressBookIds)) {
 			return [];
 		}
+
 		$escapePattern = !\array_key_exists('escape_like_param', $options) || $options['escape_like_param'] !== false;
 		$useWildcards = !\array_key_exists('wildcard', $options) || $options['wildcard'] !== false;
 
@@ -1263,6 +1296,9 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 				$query2->andWhere($query2->expr()->ilike('cp.value', $query2->createNamedParameter('%' . $this->db->escapeLikeParameter($pattern) . '%')));
 			}
 		}
+		if (isset($options['limit']) || isset($options['offset'])) {
+			$query2->orderBy('cp.cardid', 'ASC');
+		}
 		if (isset($options['limit'])) {
 			$query2->setMaxResults($options['limit']);
 		}
@@ -1274,7 +1310,7 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 			$query2->andWhere($query2->expr()->ilike('cp.value', $query2->createNamedParameter('%' . $this->db->escapeLikeParameter($options['person']) . '%')));
 		}
 		if (isset($options['since']) || isset($options['until'])) {
-			$query2->join('cp', $this->dbCardsPropertiesTable, 'cp_bday', 'cp.cardid = cp_bday.cardid');
+			$query2->join('cp', $this->dbCardsPropertiesTable, 'cp_bday', $query2->expr()->eq('cp.cardid', 'cp_bday.cardid'));
 			$query2->andWhere($query2->expr()->eq('cp_bday.name', $query2->createNamedParameter('BDAY')));
 			/**
 			 * FIXME Find a way to match only 4 last digits
@@ -1308,6 +1344,10 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 		$query->select('c.addressbookid', 'c.carddata', 'c.uri')
 			->from($this->dbCardsTable, 'c')
 			->where($query->expr()->in('c.id', $query->createParameter('matches')));
+
+		if (isset($options['limit']) || isset($options['offset'])) {
+			$query->orderBy('c.id', 'ASC');
+		}
 
 		foreach (array_chunk($matches, IQueryBuilder::MAX_IN_PARAMETERS) as $matchesChunk) {
 			$query->setParameter('matches', $matchesChunk, IQueryBuilder::PARAM_INT_ARRAY);
@@ -1611,6 +1651,24 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 	}
 
 	/**
+	 * Up to $limit cards of an address book with an id above $afterId, oldest
+	 * first, to go through a large address book in batches.
+	 *
+	 * @return array[]
+	 */
+	public function getCardsAfter(int $addressBookId, int $afterId, int $limit): array {
+		$query = $this->db->getQueryBuilder();
+		$query->select(['id', 'addressbookid', 'uri', 'lastmodified', 'etag', 'size', 'carddata', 'uid'])
+			->from($this->dbCardsTable)
+			->where($query->expr()->eq('addressbookid', $query->createNamedParameter($addressBookId, IQueryBuilder::PARAM_INT)))
+			->andWhere($query->expr()->gt('id', $query->createNamedParameter($afterId, IQueryBuilder::PARAM_INT)))
+			->orderBy('id', 'ASC')
+			->setMaxResults($limit);
+
+		return $this->getCardsFromQuery($query);
+	}
+
+	/**
 	 * Mark all cards in an address book as needing to be validated
 	 *
 	 * This is done by setting the modified date to `null`, once a sync runs
@@ -1636,5 +1694,34 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 			->andWhere($query->expr()->isNull('lastmodified'));
 
 		return $this->getCardsFromQuery($query);
+	}
+
+	/**
+	 * The system address book is synced from the user accounts, so its cards are not logged.
+	 * Only the URI of the card is logged, never its content.
+	 */
+	private function logCardAuditEvent(string $change, int $addressBookId, array $addressBookData, array $cardData, string $operation): void {
+		if (($addressBookData['principaluri'] ?? null) === 'principals/system/system') {
+			return;
+		}
+		$this->logAuditEvent('Card "%s" in address book "%s" of "%s" was ' . $change, [
+			'cardUri' => $cardData['uri'] ?? null,
+			'addressBookId' => $addressBookId,
+			'owner' => $addressBookData['principaluri'] ?? null,
+		], $operation);
+	}
+
+	/**
+	 * @param array<array{href: string, ...}> $shares
+	 */
+	private function implodeShareHrefs(array $shares): string {
+		return implode(', ', array_map(static fn (array $share): string => $share['href'], $shares));
+	}
+
+	/**
+	 * @param array<string, scalar|null> $parameters
+	 */
+	private function logAuditEvent(string $message, array $parameters, string $operation): void {
+		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent($message, $parameters, false, $operation));
 	}
 }

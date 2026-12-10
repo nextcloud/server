@@ -92,8 +92,6 @@ OC.L10N.register(
     "User profile Website will be set from the specified attribute" : "User profile Website will be set from the specified attribute",
     "Address Field" : "Address Field",
     "User profile Address will be set from the specified attribute" : "User profile Address will be set from the specified attribute",
-    "Twitter Field" : "Twitter Field",
-    "User profile Twitter will be set from the specified attribute" : "User profile Twitter will be set from the specified attribute",
     "Fediverse Field" : "Fediverse Field",
     "User profile Fediverse will be set from the specified attribute" : "User profile Fediverse will be set from the specified attribute",
     "Organisation Field" : "Organisation Field",
@@ -126,7 +124,6 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "An unspecified error occurred. Please check log and settings.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "A connection error to LDAP/AD occurred. Please check host, port and credentials.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD.",
     "When logging in, {instanceName} will find the user based on the following attributes:" : "When logging in, {instanceName} will find the user based on the following attributes:",
     "LDAP/AD Username:" : "LDAP/AD Username:",
     "LDAP/AD Email Address:" : "LDAP/AD Email Address:",
@@ -155,7 +152,6 @@ OC.L10N.register(
     "Test Base DN" : "Test Base DN",
     "Listing and searching for users is constrained by these criteria:" : "Listing and searching for users is constrained by these criteria:",
     "The most common object classes for users are organizationalPerson, person, user, and inetOrgPerson. If you are not sure which object class to select, please consult your directory admin." : "The most common object classes for users are organizationalPerson, person, user, and inetOrgPerson. If you are not sure which object class to select, please consult your directory admin.",
-    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "The filter specifies which LDAP users shall have access to the {instanceName} instance.",
     "Verify settings and count users" : "Verify settings and count users",
     "User count: {usersCount}" : "User count: {usersCount}",
     "Test Configuration" : "Test Configuration",
@@ -191,6 +187,10 @@ OC.L10N.register(
     "Mode switch" : "Mode switch",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?",
     "Confirm" : "ຢືນຢັນ",
-    "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`"
+    "Twitter Field" : "Twitter Field",
+    "User profile Twitter will be set from the specified attribute" : "User profile Twitter will be set from the specified attribute",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD.",
+    "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`",
+    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "The filter specifies which LDAP users shall have access to the {instanceName} instance."
 },
 "nplurals=1; plural=0;");

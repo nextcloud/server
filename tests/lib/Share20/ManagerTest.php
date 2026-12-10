@@ -46,6 +46,7 @@ use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Security\Events\ValidatePasswordPolicyEvent;
 use OCP\Security\IHasher;
 use OCP\Security\ISecureRandom;
@@ -1014,7 +1015,7 @@ class ManagerTest extends \Test\TestCase {
 	}
 
 	public function createShare($id, int $type, ?Node $node, $sharedWith, $sharedBy, $shareOwner,
-		$permissions, $expireDate = null, $password = null, $attributes = null): IShare&MockObject {
+		int $permissions, $expireDate = null, $password = null, $attributes = null): IShare&MockObject {
 		$share = $this->createMock(IShare::class);
 
 		$share->method('getShareType')->willReturn($type);
@@ -1124,10 +1125,6 @@ class ManagerTest extends \Test\TestCase {
 			],
 			'default',
 		];
-
-		$data[] = [[null, IShare::TYPE_USER, $limitedPermissions, $user2, $user0, $user0, null, null, null], 'Valid permissions are required for sharing', true];
-		$data[] = [[null, IShare::TYPE_GROUP, $limitedPermissions, $group0, $user0, $user0, null, null, null], 'Valid permissions are required for sharing', true];
-		$data[] = [[null, IShare::TYPE_LINK, $limitedPermissions, null, $user0, $user0, null, null, null], 'Valid permissions are required for sharing', true];
 
 		$limitedPermissions[1]['getMountPoint'] = IMovableMount::class;
 
@@ -1285,8 +1282,8 @@ class ManagerTest extends \Test\TestCase {
 		$this->userManager->method('userExists')->willReturnCallBack(fn (string $userId) => $userId === 'user0' || $userId === 'user1');
 
 		$this->userManager->method('get')->willReturnMap([
-			['user0', $this->createMock(IUser::class)],
-			['user1', $this->createMock(IUser::class)],
+			['user0', $this->createEnabledUser(true)],
+			['user1', $this->createEnabledUser(true)],
 		]);
 
 		$this->groupManager->method('groupExists')->willReturnMap([
@@ -1366,8 +1363,8 @@ class ManagerTest extends \Test\TestCase {
 		]);
 
 		$this->userManager->method('get')->willReturnMap([
-			['user0', $this->createMock(IUser::class)],
-			['user1', $this->createMock(IUser::class)],
+			['user0', $this->createEnabledUser(true)],
+			['user1', $this->createEnabledUser(true)],
 		]);
 
 		$userFolder = $this->createMock(IUserFolder::class);
@@ -2045,8 +2042,8 @@ class ManagerTest extends \Test\TestCase {
 			->setNode($node)
 			->setPermissions(Constants::PERMISSION_ALL);
 
-		$sharedBy = $this->createMock(IUser::class);
-		$sharedWith = $this->createMock(IUser::class);
+		$sharedBy = $this->createEnabledUser(true);
+		$sharedWith = $this->createEnabledUser(true);
 
 		$this->groupManager
 			->method('getUserGroupIds')
@@ -2112,11 +2109,11 @@ class ManagerTest extends \Test\TestCase {
 			->setNode($node)
 			->setPermissions(Constants::PERMISSION_ALL);
 
-		$sharedBy = $this->createMock(IUser::class);
+		$sharedBy = $this->createEnabledUser(true);
 		$sharedBy
 			->method('getUID')
 			->willReturn('sharedBy');
-		$sharedWith = $this->createMock(IUser::class);
+		$sharedWith = $this->createEnabledUser(true);
 
 		$this->groupManager
 			->method('getUserGroupIds')
@@ -2300,8 +2297,8 @@ class ManagerTest extends \Test\TestCase {
 			->setProviderId('foo')
 			->setId('bar');
 
-		$sharedWith = $this->createMock(IUser::class);
-		$sharedBy = $this->createMock(IUser::class);
+		$sharedWith = $this->createEnabledUser(true);
+		$sharedBy = $this->createEnabledUser(true);
 		$sharedBy
 			->method('getUID')
 			->willReturn('sharedBy');
@@ -3102,15 +3099,17 @@ class ManagerTest extends \Test\TestCase {
 			->with('user1')
 			->willReturn($userFolder);
 
-		$user1 = $this->createMock(IUser::class);
+		$user1 = $this->createEnabledUser(true);
 		$user1
 			->method('getUID')
 			->willReturn('user1');
 
 		$this->userManager
 			->method('get')
-			->with('user1')
-			->willReturn($user1);
+			->willReturnMap([
+				['user1', $user1],
+				['user2', $this->createEnabledUser(true)],
+			]);
 
 		$share = $this->manager->newShare()
 			->setShareType(IShare::TYPE_USER)
@@ -4697,6 +4696,121 @@ class ManagerTest extends \Test\TestCase {
 		$manager->updateShare($share);
 	}
 
+	public function testUpdateShareLogsAttributesAndTokenChanges(): void {
+		$manager = $this->createManagerMock()
+			->onlyMethods([
+				'getShareById',
+				'generalChecks',
+				'pathCreateChecks',
+			])
+			->getMock();
+
+		$originalShare = $this->manager->newShare();
+		$originalShare->setShareType(IShare::TYPE_LINK)
+			->setToken('oldtoken')
+			->setPermissions(1);
+
+		$file = $this->createMock(File::class);
+		$file->method('getId')->willReturn(100);
+
+		$attributes = $this->manager->newShare()->newAttributes();
+		$attributes->setAttribute('permissions', 'download', false);
+		$share = $this->manager->newShare();
+		$share->setProviderId('foo')
+			->setId('42')
+			->setShareType(IShare::TYPE_LINK)
+			->setToken('newtoken')
+			->setHideDownload(true)
+			->setAttributes($attributes)
+			->setSharedBy('owner')
+			->setShareOwner('owner')
+			->setNode($file)
+			->setPermissions(1);
+
+		$manager->expects($this->once())->method('getShareById')->with('foo:42')->willReturn($originalShare);
+		$this->defaultProvider->expects($this->once())
+			->method('update')
+			->with($share)
+			->willReturn($share);
+
+		$auditEvents = [];
+		$this->dispatcher->method('dispatchTyped')
+			->willReturnCallback(function (Event $event) use (&$auditEvents): void {
+				if ($event instanceof CriticalActionPerformedEvent) {
+					$auditEvents[$event->getOperation()] = $event;
+				}
+			});
+
+		$manager->updateShare($share);
+
+		$this->assertSame(['sharing.share.attributes_updated', 'sharing.share.token_updated'], array_keys($auditEvents));
+		$this->assertSame(
+			'The attributes of the share of the %s with ID "%s" were updated: hide download "%s", attributes "%s" (Share ID: %s)',
+			$auditEvents['sharing.share.attributes_updated']->getLogMessage(),
+		);
+		$this->assertSame([
+			'itemType' => 'file',
+			'itemSource' => 100,
+			'hideDownload' => 'enabled',
+			'attributes' => 'permissions.download=false',
+			'id' => '42',
+			'shareType' => IShare::TYPE_LINK,
+		], $auditEvents['sharing.share.attributes_updated']->getParameters());
+		$this->assertSame(
+			'The link token of the share of the %s with ID "%s" was changed (Share ID: %s)',
+			$auditEvents['sharing.share.token_updated']->getLogMessage(),
+		);
+		$this->assertSame([
+			'itemType' => 'file',
+			'itemSource' => 100,
+			'id' => '42',
+			'shareType' => IShare::TYPE_LINK,
+		], $auditEvents['sharing.share.token_updated']->getParameters());
+	}
+
+	public function testUpdateShareWithoutAttributesOrTokenChangeDoesNotLog(): void {
+		$manager = $this->createManagerMock()
+			->onlyMethods([
+				'getShareById',
+				'generalChecks',
+				'pathCreateChecks',
+			])
+			->getMock();
+
+		$attributes = $this->manager->newShare()->newAttributes();
+		$attributes->setAttribute('permissions', 'download', false);
+		$originalShare = $this->manager->newShare();
+		$originalShare->setShareType(IShare::TYPE_LINK)
+			->setToken('token')
+			->setHideDownload(true)
+			->setAttributes($attributes)
+			->setPermissions(1);
+
+		$sameAttributes = $this->manager->newShare()->newAttributes();
+		$sameAttributes->setAttribute('permissions', 'download', false);
+		$share = $this->manager->newShare();
+		$share->setProviderId('foo')
+			->setId('42')
+			->setShareType(IShare::TYPE_LINK)
+			->setToken('token')
+			->setHideDownload(true)
+			->setAttributes($sameAttributes)
+			->setSharedBy('owner')
+			->setShareOwner('owner')
+			->setNode($this->createMock(File::class))
+			->setPermissions(1);
+
+		$manager->expects($this->once())->method('getShareById')->with('foo:42')->willReturn($originalShare);
+		$this->defaultProvider->expects($this->once())
+			->method('update')
+			->with($share)
+			->willReturn($share);
+
+		$this->dispatcher->expects($this->never())->method('dispatchTyped');
+
+		$manager->updateShare($share);
+	}
+
 	public function testUpdateShareMail(): void {
 		$manager = $this->createManagerMock()
 			->onlyMethods([
@@ -5828,6 +5942,7 @@ class ManagerTest extends \Test\TestCase {
 				['core', 'shareapi_enabled', 'yes', 'yes'],
 				['core', 'shareapi_allow_links', 'yes', 'yes'],
 				['core', 'shareapi_allow_links_exclude_groups', '[]', '[]'],
+				['core', 'shareapi_enforce_links_password_excluded_groups', '', ''],
 			]);
 
 		$owner1 = $this->createMock(IUser::class);

@@ -16,17 +16,29 @@ use OC\AppFramework\Middleware\Security\TokenScopeMiddleware;
 use OC\AppFramework\Utility\ControllerMethodReflector;
 use OC\Authentication\Token\PublicKeyToken;
 use OC\Authentication\Token\TokenScopes;
+use OC\Core\Controller\AutoCompleteController;
+use OC\Core\Controller\ContactsMenuController;
+use OC\Core\Controller\HoverCardController;
 use OC\Core\Controller\PreviewController;
+use OC\Core\Controller\ProfileApiController;
+use OC\Core\Controller\UnifiedSearchController;
+use OC\Core\TokenScopes as CoreTokenScopes;
 use OC\Lockdown\LockdownManager;
 use OCA\DAV\Controller\DirectController;
 use OCA\DAV\TokenScopes as DavTokenScopes;
+use OCA\Files\Controller\ApiController;
 use OCA\Files\Controller\ConversionApiController;
 use OCA\Files\Controller\DirectEditingController;
 use OCA\Files\Controller\DirectEditingViewController;
 use OCA\Files\Controller\TemplateController;
+use OCA\Files\Controller\TransferOwnershipController;
 use OCA\Files\Controller\ViewController;
 use OCA\Files\TokenScopes as FilesTokenScopes;
+use OCA\Files_External\Controller\UserStoragesController;
 use OCA\Files_Sharing\Controller\AcceptController;
+use OCA\Files_Sharing\Controller\DeletedShareAPIController;
+use OCA\Files_Sharing\Controller\ExternalSharesController;
+use OCA\Files_Sharing\Controller\RemoteController;
 use OCA\Files_Sharing\Controller\ShareAPIController;
 use OCA\Files_Sharing\Controller\ShareController;
 use OCA\Files_Sharing\Controller\ShareesAPIController;
@@ -116,6 +128,10 @@ class TokenScopeMiddlewareTest extends TestCase {
 			'app requires its own scope' => [['deck:boards:read'], TokenScopeTestController::class, 'deck', true, 'deck'],
 			'app requires another app\'s scope' => [[...self::FILES, SharingTokenScopes::SHARES_WRITE], TokenScopeTestController::class, 'share', false, 'deck'],
 			'app opens itself to every token' => [[], TokenScopeTestController::class, 'anyToken', false, 'deck'],
+			'whole app, unannotated' => [['deck'], TokenScopeTestController::class, 'unannotated', true, 'deck'],
+			'whole app, annotated' => [['deck'], TokenScopeTestController::class, 'deck', true, 'deck'],
+			'whole app of another app' => [['notes'], TokenScopeTestController::class, 'unannotated', false, 'deck'],
+			'whole app, admin only' => [['deck'], TokenScopeTestController::class, 'adminOnly', false, 'deck'],
 		];
 	}
 
@@ -166,11 +182,67 @@ class TokenScopeMiddlewareTest extends TestCase {
 		];
 	}
 
+	public static function filesReads(): array {
+		return array_map(static fn (array $method) => [...$method, FilesTokenScopes::FILES_READ], [
+			'thumbnail' => [ApiController::class, 'getThumbnail'],
+			'recent files' => [ApiController::class, 'getRecentFiles'],
+			'folder tree' => [ApiController::class, 'getFolderTree'],
+			'storage stats' => [ApiController::class, 'getStorageStats'],
+			'view configs' => [ApiController::class, 'getViewConfigs'],
+			'configs' => [ApiController::class, 'getConfigs'],
+			'grid view' => [ApiController::class, 'getGridView'],
+			'share' => [ShareAPIController::class, 'getShare'],
+			'shares' => [ShareAPIController::class, 'getShares'],
+			'inherited shares' => [ShareAPIController::class, 'getInheritedShares'],
+			'pending shares' => [ShareAPIController::class, 'pendingShares'],
+			'open federated shares' => [RemoteController::class, 'getOpenShares'],
+			'federated shares' => [RemoteController::class, 'getShares'],
+			'federated share' => [RemoteController::class, 'getShare'],
+			'external shares' => [ExternalSharesController::class, 'index'],
+			'deleted shares' => [DeletedShareAPIController::class, 'index'],
+		]);
+	}
+
+	public static function filesWrites(): array {
+		return array_map(static fn (array $method) => [...$method, FilesTokenScopes::FILES_WRITE], [
+			'transfer ownership' => [TransferOwnershipController::class, 'transfer'],
+			'accept ownership transfer' => [TransferOwnershipController::class, 'accept'],
+			'reject ownership transfer' => [TransferOwnershipController::class, 'reject'],
+			'accept share' => [ShareAPIController::class, 'acceptShare'],
+			'accept share link' => [AcceptController::class, 'accept'],
+			'undelete share' => [DeletedShareAPIController::class, 'undelete'],
+			'accept federated share' => [RemoteController::class, 'acceptShare'],
+			'decline federated share' => [RemoteController::class, 'declineShare'],
+			'leave federated share' => [RemoteController::class, 'unshare'],
+			'create external share' => [ExternalSharesController::class, 'create'],
+			'remove external share' => [ExternalSharesController::class, 'destroy'],
+			'file tags' => [ApiController::class, 'updateFileTags'],
+		]);
+	}
+
+	public static function sharedServices(): array {
+		return [
+			'unified search' => [UnifiedSearchController::class, 'search', CoreTokenScopes::SEARCH_READ],
+			'autocomplete' => [AutoCompleteController::class, 'get', CoreTokenScopes::PEOPLE_READ],
+			'contacts menu' => [ContactsMenuController::class, 'index', CoreTokenScopes::PEOPLE_READ],
+			'hovercard' => [HoverCardController::class, 'getUser', CoreTokenScopes::PEOPLE_READ],
+			'profile fields' => [ProfileApiController::class, 'getProfileFields', CoreTokenScopes::PEOPLE_READ],
+		];
+	}
+
 	#[DataProvider('pinnedScopes')]
+	#[DataProvider('sharedServices')]
+	#[DataProvider('filesReads')]
+	#[DataProvider('filesWrites')]
 	public function testPinnedScopes(string $class, string $method, string $scope): void {
 		$attribute = (new \ReflectionMethod($class, $method))->getAttributes(TokenScope::class)[0]
 			?? (new \ReflectionClass($class))->getAttributes(TokenScope::class)[0];
 		$this->assertSame($scope, $attribute->newInstance()->scope);
+	}
+
+	public function testProfileVisibilityStaysClosed(): void {
+		$this->assertSame([], (new \ReflectionMethod(ProfileApiController::class, 'setVisibility'))->getAttributes(TokenScope::class));
+		$this->assertSame([], (new \ReflectionClass(ProfileApiController::class))->getAttributes(TokenScope::class));
 	}
 
 	/**
@@ -202,6 +274,7 @@ class TokenScopeMiddlewareTest extends TestCase {
 			[DirectEditingController::class],
 			[DirectEditingViewController::class],
 			[ConversionApiController::class],
+			[UserStoragesController::class],
 		];
 	}
 

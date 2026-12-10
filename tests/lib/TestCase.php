@@ -17,10 +17,6 @@ use OC\Files\Cache\Storage;
 use OC\Files\Config\MountProviderCollection;
 use OC\Files\Config\UserMountCache;
 use OC\Files\Filesystem;
-use OC\Files\Mount\CacheMountProvider;
-use OC\Files\Mount\LocalHomeMountProvider;
-use OC\Files\Mount\RootMountProvider;
-use OC\Files\ObjectStore\PrimaryObjectStoreConfig;
 use OC\Files\SetupManager;
 use OC\Files\View;
 use OC\Installer;
@@ -43,6 +39,7 @@ use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
 use OCP\Security\ISecureRandom;
 use OCP\Server;
+use Override;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Container\ContainerExceptionInterface;
@@ -51,7 +48,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 	private QueueBus $commandBus;
 
 	/** @psalm-suppress ImpureStaticProperty For tests it's not an issue */
-	protected static ?IDBConnection $realDatabase = null;
+	private static ?IDBConnection $realDatabase = null;
 	/** @psalm-suppress ImpureStaticProperty */
 	private static bool $wasDatabaseAllowed = false;
 	protected array $services = [];
@@ -62,6 +59,10 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 	protected array $mocks = [];
 	/** @var array<string, MockObject&ICache> */
 	protected array $cacheMocks = [];
+
+	protected static array $homeMountProviders;
+	protected static array $mountProviders;
+	protected static array $rootMountProviders;
 
 	/**
 	 * @template T
@@ -291,6 +292,14 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		});
 	}
 
+	#[Override]
+	public static function setUpBeforeClass(): void {
+		$mountProviderCollection = Server::get(MountProviderCollection::class);
+		self::$homeMountProviders = $mountProviderCollection->getHomeProviders();
+		self::$mountProviders = $mountProviderCollection->getProviders();
+		self::$rootMountProviders = $mountProviderCollection->getRootProviders();
+	}
+
 	#[\Override]
 	protected function setUp(): void {
 		// overwrite the command bus with one we can run ourselves
@@ -388,12 +397,10 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 	/**
 	 * Allows us to test private methods/properties
 	 *
-	 * @param $object
-	 * @param $methodName
-	 * @param array $parameters
+	 * @param object|class-string $object
 	 * @return mixed
 	 */
-	protected static function invokePrivate($object, $methodName, array $parameters = []) {
+	protected static function invokePrivate($object, string $methodName, array $parameters = []) {
 		if (is_string($object)) {
 			$className = $object;
 		} else {
@@ -507,16 +514,17 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		$setupManager = Server::get(SetupManager::class);
 		$setupManager->tearDown();
 
-		/** @var MountProviderCollection $mountProviderCollection */
 		$mountProviderCollection = Server::get(MountProviderCollection::class);
 		$mountProviderCollection->clearProviders();
-
-		/** @var IConfig $config */
-		$config = Server::get(IConfig::class);
-		$mountProviderCollection->registerProvider(new CacheMountProvider($config));
-		$mountProviderCollection->registerHomeProvider(new LocalHomeMountProvider());
-		$objectStoreConfig = Server::get(PrimaryObjectStoreConfig::class);
-		$mountProviderCollection->registerRootProvider(new RootMountProvider($objectStoreConfig, $config));
+		foreach (self::$homeMountProviders as $homeMountProvider) {
+			$mountProviderCollection->registerHomeProvider($homeMountProvider);
+		}
+		foreach (self::$mountProviders as $mountProvider) {
+			$mountProviderCollection->registerProvider($mountProvider);
+		}
+		foreach (self::$rootMountProviders as $rootMountProvider) {
+			$mountProviderCollection->registerRootProvider($rootMountProvider);
+		}
 
 		$setupManager->setupRoot();
 

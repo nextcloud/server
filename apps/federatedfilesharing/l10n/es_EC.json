@@ -18,7 +18,6 @@
     "Federated Cloud Sharing" : "Compartiendo en la Nube Federada",
     "Sharing" : "Compartiendo",
     "Federated file sharing" : "Compartir  elementos",
-    "Provide federated file sharing across servers" : "Proporciona compartición de archivos federada entre servidores",
     "Unable to update federated files sharing config" : "No se pudo actualizar la configuración de compartición federada de archivos",
     "Share with me through my #Nextcloud Federated Cloud ID, see {url}" : "Comparte conmigo a través de mi ID de Nube Federada de #Nextcloud, consulta {url}",
     "Share with me through my #Nextcloud Federated Cloud ID" : "Compartir conmigo a través de mi ID de Nube Federada #Nextcloud",
@@ -35,6 +34,7 @@
     "Add remote share" : "Agregar elemento compartido remoto",
     "Remote share" : "Elemento compartido remoto",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "¿Desea agregar el elemento compartido remoto {name} de {owner}@{remote}?",
-    "Remote share password" : "Contraseña del elemento compartido remoto"
+    "Remote share password" : "Contraseña del elemento compartido remoto",
+    "Provide federated file sharing across servers" : "Proporciona compartición de archivos federada entre servidores"
 },"pluralForm" :"nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

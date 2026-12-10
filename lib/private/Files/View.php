@@ -14,7 +14,6 @@ use OC\Files\Cache\Scanner;
 use OC\Files\Mount\MountPoint;
 use OC\Files\Storage\Storage;
 use OC\Files\Storage\Wrapper\Quota;
-use OC\Files\Utils\PathHelper;
 use OC\Lock\NoopLockingProvider;
 use OC\User\LazyUser;
 use OC\User\Manager as UserManager;
@@ -108,7 +107,7 @@ class View {
 			return null;
 		}
 		$this->assertPathLength($path);
-		return PathHelper::normalizePath($this->fakeRoot . '/' . $path);
+		return Filesystem::normalizePath($this->fakeRoot . '/' . $path);
 	}
 
 	/**
@@ -905,15 +904,15 @@ class View {
 			if ($sourceMount !== $targetMount) {
 				if ($sourceMount instanceof SharedMount) {
 					if ($targetMount instanceof SharedMount) {
-						throw new ForbiddenException($l->t('Moving a share (%s) into another share (%s) is not allowed', [$sourcePath, $targetPath]), false);
+						throw new ForbiddenException($l->t('Moving a share (%1$s) into another share (%2$s) is not allowed', [$sourcePath, $targetPath]), false);
 					} else {
-						throw new ForbiddenException($l->t('Moving a share (%s) into another storage (%s) is not allowed', [$sourcePath, $targetPath]), false);
+						throw new ForbiddenException($l->t('Moving a share (%1$s) into another storage (%2$s) is not allowed', [$sourcePath, $targetPath]), false);
 					}
 				} else {
 					if ($targetMount instanceof SharedMount) {
-						throw new ForbiddenException($l->t('Moving a storage (%s) into a share (%s) is not allowed', [$sourcePath, $targetPath]), false);
+						throw new ForbiddenException($l->t('Moving a storage (%1$s) into a share (%2$s) is not allowed', [$sourcePath, $targetPath]), false);
 					} else {
-						throw new ForbiddenException($l->t('Moving a storage (%s) into another storage (%s) is not allowed', [$sourcePath, $targetPath]), false);
+						throw new ForbiddenException($l->t('Moving a storage (%1$s) into another storage (%2$s) is not allowed', [$sourcePath, $targetPath]), false);
 					}
 				}
 			}
@@ -953,13 +952,16 @@ class View {
 
 			try {
 				$exists = $this->file_exists($target);
-				if ($this->shouldEmitHooks($source) && $this->shouldEmitHooks($target)) {
+				$sourcePath = $this->getHookPath($source);
+				$targetPath = $this->getHookPath($target);
+				$emitHooks = $this->shouldEmitHooks($source) && $this->shouldEmitHooks($target) && $sourcePath !== null && $targetPath !== null;
+				if ($emitHooks) {
 					\OC_Hook::emit(
 						Filesystem::CLASSNAME,
 						Filesystem::signal_copy,
 						[
-							Filesystem::signal_param_oldpath => $this->getHookPath($source),
-							Filesystem::signal_param_newpath => $this->getHookPath($target),
+							Filesystem::signal_param_oldpath => $sourcePath,
+							Filesystem::signal_param_newpath => $targetPath,
 							Filesystem::signal_param_run => &$run
 						]
 					);
@@ -993,13 +995,13 @@ class View {
 					$this->changeLock($target, ILockingProvider::LOCK_SHARED);
 					$lockTypePath2 = ILockingProvider::LOCK_SHARED;
 
-					if ($this->shouldEmitHooks($source) && $this->shouldEmitHooks($target) && $result !== false) {
+					if ($result !== false && $emitHooks) {
 						\OC_Hook::emit(
 							Filesystem::CLASSNAME,
 							Filesystem::signal_post_copy,
 							[
-								Filesystem::signal_param_oldpath => $this->getHookPath($source),
-								Filesystem::signal_param_newpath => $this->getHookPath($target)
+								Filesystem::signal_param_oldpath => $sourcePath,
+								Filesystem::signal_param_newpath => $targetPath,
 							]
 						);
 						$this->emit_file_hooks_post($exists, $target);
@@ -1167,7 +1169,7 @@ class View {
 
 	/**
 	 * @param string $path
-	 * @return mixed
+	 * @return int|float|false
 	 * @throws InvalidPathException
 	 */
 	public function free_space($path = '/') {
@@ -1893,32 +1895,29 @@ class View {
 		$providers = [
 			IShare::TYPE_USER,
 			IShare::TYPE_GROUP,
+			IShare::TYPE_LINK,
 			IShare::TYPE_EMAIL,
 			IShare::TYPE_CIRCLE,
 			IShare::TYPE_ROOM,
 			IShare::TYPE_DECK,
 		];
 		$shareManager = Server::get(IManager::class);
-		/** @var IShare[] $shares */
-		$shares = array_merge(...array_map(function (int $type) use ($shareManager, $user) {
-			return $shareManager->getSharesBy($user, $type);
-		}, $providers));
+		$rootFolder = Server::get(IRootFolder::class);
+		$userFolderPath = '/' . $user . '/files';
 
-		foreach ($shares as $share) {
+		for ($path = $targetPath; str_starts_with($path, $userFolderPath . '/'); $path = dirname($path)) {
 			try {
-				$sharedPath = $share->getNode()->getPath();
-			} catch (NotFoundException $e) {
-				// node is not found, ignoring
-				$this->logger->debug(
-					'Could not find the node linked to a share',
-					['app' => 'files', 'exception' => $e]);
+				$node = $rootFolder->get($path);
+			} catch (NotFoundException) {
 				continue;
 			}
-			if ($targetPath === $sharedPath || str_starts_with($targetPath, $sharedPath . '/')) {
-				$this->logger->debug(
-					'It is not allowed to move one mount point into a shared folder',
-					['app' => 'files']);
-				return false;
+			foreach ($providers as $type) {
+				if ($shareManager->getSharesBy($user, $type, $node, false, 1) !== []) {
+					$this->logger->debug(
+						'It is not allowed to move one mount point into a shared folder',
+						['app' => 'files']);
+					return false;
+				}
 			}
 		}
 
@@ -2162,27 +2161,62 @@ class View {
 	}
 
 	/**
-	 * Lock a path and all its parents up to the root of the view
+	 * Lock a path and its parent directories up to the view root.
 	 *
-	 * @param string $path the path of the file to lock relative to the view
-	 * @param int $type \OCP\Lock\ILockingProvider::LOCK_SHARED or \OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE
-	 * @param bool $lockMountPoint true to lock the mount point, false to lock the attached mount/storage
+	 * The target path is locked using `$lockMountPoint`; parent directories are
+	 * always locked on their attached storage. If acquiring a parent lock fails,
+	 * locks already acquired by this method are released on a best-effort basis
+	 * before the acquisition failure is rethrown.
 	 *
-	 * @return bool False if the path is excluded from locking, true otherwise
-	 * @throws LockedException
+	 * @param string $path Path relative to the view
+	 * @param int $type \OCP\Lock\ILockingProvider::LOCK_SHARED or
+	 *                  \OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE
+	 * @param bool $lockMountPoint Whether to lock the target mount point instead
+	 *                             of its attached mount/storage
+	 *
+	 * @return bool False if the target path is excluded from locking; true otherwise
+	 * @throws LockedException If locking the target path or a parent directory fails
 	 */
-	public function lockFile($path, $type, $lockMountPoint = false) {
+	public function lockFile(
+		string $path,
+		int $type,
+		bool $lockMountPoint = false,
+	): bool {
 		$absolutePath = $this->getAbsolutePath($path);
 		$absolutePath = Filesystem::normalizePath($absolutePath);
 		if (!$this->shouldLockFile($absolutePath)) {
 			return false;
 		}
 
-		$this->lockPath($path, $type, $lockMountPoint);
+		/** @var array<array{string, int, bool}> $acquiredLocks */
+		$acquiredLocks = [];
+		try {
+			$this->lockPath($path, $type, $lockMountPoint);
+			$acquiredLocks[] = [$path, $type, $lockMountPoint];
 
-		$parents = $this->getParents($path);
-		foreach ($parents as $parent) {
-			$this->lockPath($parent, ILockingProvider::LOCK_SHARED);
+			$parents = $this->getParents($path);
+			foreach ($parents as $parent) {
+				$this->lockPath($parent, ILockingProvider::LOCK_SHARED);
+				$acquiredLocks[] = [$parent, ILockingProvider::LOCK_SHARED, false];
+			}
+		} catch (\Throwable $e) {
+			// Undo only locks which were acquired successfully. Reverse order mirrors
+			// stack-style acquisition and avoids retaining parent locks after failure.
+			foreach (array_reverse($acquiredLocks) as [$lockedPath, $lockedType, $lockedMountPoint]) {
+				try {
+					$this->unlockPath($lockedPath, $lockedType, $lockedMountPoint);
+				} catch (\Throwable $unlockException) {
+					// Do not replace the acquisition failure with a cleanup failure.
+					// The provider may still need its normal TTL/request cleanup as a fallback.
+					$this->logger->warning('Failed to release a partially acquired file lock', [
+						'app' => 'core',
+						'path' => $lockedPath,
+						'exception' => $unlockException,
+					]);
+				}
+			}
+
+			throw $e;
 		}
 
 		return true;

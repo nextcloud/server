@@ -92,8 +92,6 @@ OC.L10N.register(
     "User profile Website will be set from the specified attribute" : "ئىشلەتكۈچى ئارخىپى تور بېكىتى بەلگىلەنگەن خاسلىقتىن تەڭشىلىدۇ",
     "Address Field" : "ئادرېس مەيدانى",
     "User profile Address will be set from the specified attribute" : "ئىشلەتكۈچى ئارخىپى ئادرېسى بەلگىلەنگەن خاسلىقتىن تەڭشىلىدۇ",
-    "Twitter Field" : "Twitter ئورنى",
-    "User profile Twitter will be set from the specified attribute" : "ئىشلەتكۈچى ئارخىپى Twitter كۆرسىتىلگەن خاسلىقتىن تەڭشىلىدۇ",
     "Fediverse Field" : "Fediverse ئورنى",
     "User profile Fediverse will be set from the specified attribute" : "ئىشلەتكۈچى ئارخىپى Fediverse كۆرسىتىلگەن خاسلىقتىن تەڭشىلىدۇ",
     "Organisation Field" : "تەشكىلات مەيدانى",
@@ -126,7 +124,6 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "ئېنىقلانمىغان خاتالىق كۆرۈلدى. خاتىرە ۋە تەڭشەكلەرنى تەكشۈرۈپ بېقىڭ.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "ئىزدەش سۈزگۈچ ئىناۋەتسىز ، بەلكىم ئېچىلغان ۋە يېپىق تىرناقنىڭ تەكشى بولماسلىقى قاتارلىق گرامماتىكىلىق مەسىلىلەر سەۋەبىدىن بولۇشى مۇمكىن. قايتا قاراپ بېقىڭ.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "LDAP / AD غا ئۇلىنىش خاتالىقى كۆرۈلدى. ساھىبجامال ، پورت ۋە كىنىشكىنى تەكشۈرۈپ بېقىڭ.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "\"%Uid\" ئورۇن ئىگىسى يوقاپ كەتتى. ئۇ LDAP / AD نى سورىغاندا كىرىش ئىسمى بىلەن ئالماشتۇرۇلىدۇ.",
     "When logging in, {instanceName} will find the user based on the following attributes:" : "تىزىمغا كىرگەندە ، {instanceName} تۆۋەندىكى خاسلىقلارغا ئاساسەن ئىشلەتكۈچىنى تاپىدۇ:",
     "Allows login against the LDAP/AD username, which is either 'uid' or 'sAMAccountName' and will be detected." : "LDAP/AD ئىشلەتكۈچى ئىسمى بىلەن كىرىشكە يول قۇيۇڭ، ياكى 'uid' ياكى 'sAMAccountName' بۇلىدۇ ھەمدە بايقىلىدۇ.",
     "LDAP/AD Username:" : "LDAP / AD ئىشلەتكۈچى ئىسمى:",
@@ -158,7 +155,6 @@ OC.L10N.register(
     "Test Base DN" : "سىناق ئاساسى DN",
     "Listing and searching for users is constrained by these criteria:" : "ئابونتلارنى تىزىش ۋە ئىزدەش بۇ ئۆلچەملەر تەرىپىدىن چەكلەنگەن:",
     "The most common object classes for users are organizationalPerson, person, user, and inetOrgPerson. If you are not sure which object class to select, please consult your directory admin." : "ئىشلەتكۈچىلەر ئۈچۈن ئەڭ كۆپ ئۇچرايدىغان ئوبيېكت سىنىپلىرى تەشكىلىي شەخس ، ئادەم ، ئىشلەتكۈچى ۋە inetOrgPerson. قايسى ئوبيېكت سىنىپىنى تاللاشنى بىلمىسىڭىز مۇندەرىجە باشقۇرغۇچىڭىز بىلەن مەسلىھەتلىشىڭ.",
-    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "بۇ سۈزگۈچ قايسى LDAP ئىشلەتكۈچىلەرنىڭ {instanceName} مىسالىغا كىرەلەيدىغانلىقىنى بەلگىلەيدۇ.",
     "Verify settings and count users" : "تەڭشەكلەرنى تەكشۈرۈپ ، ئىشلەتكۈچىنى ساناپ بېقىڭ",
     "User count: {usersCount}" : "ئىشلەتكۈچى سانى: {usersCount}",
     "Test Configuration" : "سىناق سەپلىمىسى",
@@ -194,6 +190,10 @@ OC.L10N.register(
     "Mode switch" : "ھالەت ئالماشتۇرۇش",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "ھالەتنى ئالماشتۇرغاندا ئاپتوماتىك LDAP سوئاللىرىنى قوزغىتىدۇ. LDAP چوڭلۇقىڭىزغا ئاساسەن ئۇلار بىر ئاز ۋاقىت كېتىشى مۇمكىن. سىز يەنىلا ھالەتنى ئالماشتۇرامسىز؟",
     "Confirm" : "جەزملەشتۈرۈڭ",
-    "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "كىرىشكە ئۇرۇنغاندا قوللىنىلىدىغان سۈزگۈچنى بەلگىلەيدۇ. كىرىش ھەرىكىتىدىكى ئىشلەتكۈچى ئىسمىنىڭ ئورنىنى `%%uid` ئالىدۇ. مىسال: `uid=%%uid`"
+    "Twitter Field" : "Twitter ئورنى",
+    "User profile Twitter will be set from the specified attribute" : "ئىشلەتكۈچى ئارخىپى Twitter كۆرسىتىلگەن خاسلىقتىن تەڭشىلىدۇ",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "\"%Uid\" ئورۇن ئىگىسى يوقاپ كەتتى. ئۇ LDAP / AD نى سورىغاندا كىرىش ئىسمى بىلەن ئالماشتۇرۇلىدۇ.",
+    "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "كىرىشكە ئۇرۇنغاندا قوللىنىلىدىغان سۈزگۈچنى بەلگىلەيدۇ. كىرىش ھەرىكىتىدىكى ئىشلەتكۈچى ئىسمىنىڭ ئورنىنى `%%uid` ئالىدۇ. مىسال: `uid=%%uid`",
+    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "بۇ سۈزگۈچ قايسى LDAP ئىشلەتكۈچىلەرنىڭ {instanceName} مىسالىغا كىرەلەيدىغانلىقىنى بەلگىلەيدۇ."
 },
 "nplurals=2; plural=(n != 1);");

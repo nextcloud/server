@@ -101,7 +101,10 @@ class ChunkingV2Plugin extends ServerPlugin {
 		try {
 			$sourceNode = $this->server->tree->getNodeForPath($request->getPath());
 
-			if ($sourceNode instanceof FutureFile || $sourceNode instanceof UploadFile) {
+			$isIntermediateUpload = $sourceNode instanceof FutureFile
+				|| $sourceNode instanceof UploadFile
+				|| ($sourceNode instanceof UploadFolder && $request->getMethod() === 'COPY');
+			if ($isIntermediateUpload) {
 				if ($request->getMethod() === 'GET') {
 					throw new MethodNotAllowed('Reading intermediate uploads is not allowed');
 				} else {
@@ -215,8 +218,8 @@ class ChunkingV2Plugin extends ServerPlugin {
 		// Refresh the session metadata TTL on every successful chunk
 		$this->storeUploadSession();
 
-		$storage->getCache()->update($uploadFile->getId(), ['size' => $uploadFile->getSize() + $additionalSize]);
 		if ($tempTargetFile) {
+			$storage->getCache()->update($uploadFile->getId(), ['size' => $uploadFile->getSize() + $additionalSize]);
 			$storage->getPropagator()->propagateChange($tempTargetFile->getInternalPath(), time(), $additionalSize);
 		}
 
@@ -272,6 +275,8 @@ class ChunkingV2Plugin extends ServerPlugin {
 
 		$rootView = new View();
 		$rootView->putFileInfo($destinationInView, $updateFileInfo);
+		// drop cached nodes of the destination folder so later lookups read the updated etag and size
+		$this->server->tree->markDirty($destinationDir);
 
 		$sourceNode = $this->server->tree->getNodeForPath($sourcePath);
 		if ($sourceNode instanceof FutureFile) {
@@ -388,7 +393,9 @@ class ChunkingV2Plugin extends ServerPlugin {
 		$this->emitPreHooks($targetAbsolutePath, $exists);
 		try {
 			$uploadFile->changeLock(ILockingProvider::LOCK_EXCLUSIVE);
-			$storage->completeChunkedWrite($storagePath, $this->uploadId);
+			$previousSize = $uploadFile->getSize();
+			$size = $storage->completeChunkedWrite($storagePath, $this->uploadId);
+			$storage->getUpdater()->update($storagePath, null, $size - $previousSize);
 			$uploadFile->changeLock(ILockingProvider::LOCK_SHARED);
 		} catch (Exception $e) {
 			$uploadFile->unlock(ILockingProvider::LOCK_EXCLUSIVE);

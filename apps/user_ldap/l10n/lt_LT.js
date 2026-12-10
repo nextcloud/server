@@ -93,8 +93,6 @@ OC.L10N.register(
     "User profile Website will be set from the specified attribute" : "Vartotojo profilis bus nustatytas pagal nurodytą atributą",
     "Address Field" : "Adreso laukas",
     "User profile Address will be set from the specified attribute" : "Vartotojo profilio adresas bus nustatytas pagal nurodytą atributą",
-    "Twitter Field" : "„Twitter“ laukas",
-    "User profile Twitter will be set from the specified attribute" : "Vartotojo profilis „Twitter“ bus nustatytas pagal nurodytą atributą",
     "Fediverse Field" : "„Fediverse“ laukas",
     "User profile Fediverse will be set from the specified attribute" : "Vartotojo profilis „Fediverse“ bus nustatytas pagal nurodytą atributą",
     "Organisation Field" : "Organizacijos laukas",
@@ -127,7 +125,6 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "Įvyko nenustatyta klaida. Patikrinkite žurnalo įrašus ir nustatymus.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "Paieškos filtras netinkamas, greičiausiai dėl sintaksės problemų, tokių kaip nevienodas atidarytų ir uždarų skliaustų skaičius. Prašome patikrinkite.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "Įvyko LDAP/AD ryšio klaida. Patikrinkite pagrindinį kompiuterį, prievadą ir prisijungimo duomenis.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Trūksta vietos rezervavimo ženklo „%uid“. Jis bus pakeistas prisijungimo vardu, kai bus pateikta užklausa LDAP/AD.",
     "When logging in, {instanceName} will find the user based on the following attributes:" : "Prisijungus, {instanceName} suras vartotoją pagal šiuos atributus:",
     "Allows login against the LDAP/AD username, which is either 'uid' or 'sAMAccountName' and will be detected." : "Leidžia prisijungti naudojant LDAP/AD vartotojo vardą, kuris yra „uid“ arba „sAMAccountName“, ir bus aptiktas.",
     "LDAP/AD Username:" : "LDAP/AD vartotojo vardas:",
@@ -161,7 +158,6 @@ OC.L10N.register(
     "Test Base DN" : "Testuoti DN šaką",
     "Listing and searching for users is constrained by these criteria:" : "Vartotojų paieška ir sąrašo pateikimas yra sukonstruota remiantis šiais kriterijais:",
     "The most common object classes for users are organizationalPerson, person, user, and inetOrgPerson. If you are not sure which object class to select, please consult your directory admin." : "Dažniausios objektų klasės vartotojams yra organizationalPerson, person, user, and inetOrgPerson. Jei nežinote, kurią objektų klasę pasirinkti susisiekite su administratoriumi.",
-    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Filtras nurodo, kurie LDAP naudotojai turės prieigą prie {instanceName} elemento.",
     "Verify settings and count users" : "Patikrinkite nustatymus ir suskaičiuokite vartotojus",
     "User count: {usersCount}" : "Vartotojų skaičius: {usersCount}",
     "Test Configuration" : "Bandyti konfigūraciją",
@@ -199,6 +195,10 @@ OC.L10N.register(
     "Mode switch" : "Veiksenos pakeitimas",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Režimo pakeitimas įjungs automatines LDAP užklausas. Priklausomai nuo LDAP dydžio tai gali užtrukti. Ar tikrai norite pakeisti režimą?",
     "Confirm" : "Patvirtinti",
-    "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Apibrėžia filtrą, kuris bus taikomas bandant prisijungti. `%%uid` prisijungimo veiksme pakeičia vartotojo vardą. Pavyzdys: `uid=%%uid`"
+    "Twitter Field" : "„Twitter“ laukas",
+    "User profile Twitter will be set from the specified attribute" : "Vartotojo profilis „Twitter“ bus nustatytas pagal nurodytą atributą",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Trūksta vietos rezervavimo ženklo „%uid“. Jis bus pakeistas prisijungimo vardu, kai bus pateikta užklausa LDAP/AD.",
+    "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Apibrėžia filtrą, kuris bus taikomas bandant prisijungti. `%%uid` prisijungimo veiksme pakeičia vartotojo vardą. Pavyzdys: `uid=%%uid`",
+    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Filtras nurodo, kurie LDAP naudotojai turės prieigą prie {instanceName} elemento."
 },
 "nplurals=4; plural=(n % 10 == 1 && (n % 100 > 19 || n % 100 < 11) ? 0 : (n % 10 >= 2 && n % 10 <=9) && (n % 100 > 19 || n % 100 < 11) ? 1 : n % 1 != 0 ? 2: 3);");

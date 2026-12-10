@@ -14,6 +14,7 @@ use OC\Files\View;
 use OCA\Federation\TrustedServers;
 use OCA\Files_Sharing\Controller\ShareAPIController;
 use OCA\Files_Sharing\External\Storage;
+use OCA\Files_Sharing\SharedMount;
 use OCA\Files_Sharing\SharedStorage;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Http\DataResponse;
@@ -250,7 +251,8 @@ class ShareAPIControllerTest extends TestCase {
 
 		$share = $this->newShare();
 		$share->setSharedBy($this->currentUser)
-			->setNode($node);
+			->setNode($node)
+			->setPermissions(Constants::PERMISSION_ALL);
 		$this->shareManager
 			->expects($this->once())
 			->method('getShareById')
@@ -322,6 +324,7 @@ class ShareAPIControllerTest extends TestCase {
 		$share = $this->newShare();
 		$share->setSharedWith($this->currentUser)
 			->setShareType(IShare::TYPE_USER)
+			->setPermissions(Constants::PERMISSION_ALL)
 			->setNode($node);
 
 		$this->shareManager
@@ -353,6 +356,7 @@ class ShareAPIControllerTest extends TestCase {
 
 		$share = $this->newShare();
 		$share->setSharedBy($this->currentUser)
+			->setPermissions(Constants::PERMISSION_ALL)
 			->setNode($node);
 
 		$this->shareManager
@@ -386,6 +390,7 @@ class ShareAPIControllerTest extends TestCase {
 
 		$share = $this->newShare();
 		$share->setShareOwner($this->currentUser)
+			->setPermissions(Constants::PERMISSION_ALL)
 			->setNode($node);
 
 		$this->shareManager
@@ -420,6 +425,7 @@ class ShareAPIControllerTest extends TestCase {
 		$share = $this->newShare();
 		$share->setShareType(IShare::TYPE_GROUP)
 			->setSharedWith('group')
+			->setPermissions(Constants::PERMISSION_ALL)
 			->setNode($node);
 
 		$this->shareManager
@@ -483,6 +489,7 @@ class ShareAPIControllerTest extends TestCase {
 		$share = $this->newShare();
 		$share->setShareType(IShare::TYPE_GROUP)
 			->setSharedWith('group')
+			->setPermissions(Constants::PERMISSION_ALL)
 			->setNode($node);
 
 		$this->shareManager
@@ -1682,18 +1689,21 @@ class ShareAPIControllerTest extends TestCase {
 
 	public function testCanAccessShareAsOwner(): void {
 		$share = $this->createMock(IShare::class);
+		$share->method('getPermissions')->willReturn(Constants::PERMISSION_ALL);
 		$share->method('getShareOwner')->willReturn($this->currentUser);
 		$this->assertTrue($this->invokePrivate($this->ocs, 'canAccessShare', [$share]));
 	}
 
 	public function testCanAccessShareAsSharer(): void {
 		$share = $this->createMock(IShare::class);
+		$share->method('getPermissions')->willReturn(Constants::PERMISSION_ALL);
 		$share->method('getSharedBy')->willReturn($this->currentUser);
 		$this->assertTrue($this->invokePrivate($this->ocs, 'canAccessShare', [$share]));
 	}
 
 	public function testCanAccessShareAsSharee(): void {
 		$share = $this->createMock(IShare::class);
+		$share->method('getPermissions')->willReturn(Constants::PERMISSION_ALL);
 		$share->method('getShareType')->willReturn(IShare::TYPE_USER);
 		$share->method('getSharedWith')->willReturn($this->currentUser);
 		$this->assertTrue($this->invokePrivate($this->ocs, 'canAccessShare', [$share]));
@@ -1701,6 +1711,7 @@ class ShareAPIControllerTest extends TestCase {
 
 	public function testCannotAccessLinkShare(): void {
 		$share = $this->createMock(IShare::class);
+		$share->method('getPermissions')->willReturn(Constants::PERMISSION_ALL);
 		$share->method('getShareType')->willReturn(IShare::TYPE_LINK);
 		$share->method('getNodeId')->willReturn(42);
 
@@ -1717,6 +1728,7 @@ class ShareAPIControllerTest extends TestCase {
 		$share = $this->createMock(IShare::class);
 		$share->method('getShareType')->willReturn(IShare::TYPE_USER);
 		$share->method('getSharedWith')->willReturn($this->createMock(IUser::class));
+		$share->method('getPermissions')->willReturn(Constants::PERMISSION_ALL);
 		$share->method('getNodeId')->willReturn(42);
 
 		$file = $this->createMock(File::class);
@@ -1755,6 +1767,7 @@ class ShareAPIControllerTest extends TestCase {
 		$share = $this->createMock(IShare::class);
 		$share->method('getShareType')->willReturn(IShare::TYPE_GROUP);
 		$share->method('getSharedWith')->willReturn($group);
+		$share->method('getPermissions')->willReturn(Constants::PERMISSION_ALL);
 		$share->method('getNodeId')->willReturn(42);
 
 		$file = $this->createMock(File::class);
@@ -1819,6 +1832,7 @@ class ShareAPIControllerTest extends TestCase {
 		$share = $this->createMock(IShare::class);
 		$share->method('getShareType')->willReturn(IShare::TYPE_ROOM);
 		$share->method('getSharedWith')->willReturn('recipientRoom');
+		$share->method('getPermissions')->willReturn(Constants::PERMISSION_ALL);
 
 		$userFolder = $this->createMock(IUserFolder::class);
 		$this->rootFolder->method('getUserFolder')
@@ -4654,6 +4668,12 @@ class ShareAPIControllerTest extends TestCase {
 		$this->invokePrivate($ocs, 'checkInheritedAttributes', [$share]);
 	}
 
+	private function createSharedMount(IShare ...$shares): SharedMount&MockObject {
+		$mount = $this->createMock(SharedMount::class);
+		$mount->method('getGroupedShares')->willReturn($shares);
+		return $mount;
+	}
+
 	public function testParentHideDownloadEnforcedOnChild(): void {
 		$ocs = $this->mockFormatShare();
 
@@ -4673,6 +4693,7 @@ class ShareAPIControllerTest extends TestCase {
 		$storage->method('instanceOfStorage')->with(SharedStorage::class)->willReturn(true);
 		$storage->method('getInstanceOfStorage')->with(SharedStorage::class)->willReturn($storage);
 		$storage->method('getShare')->willReturn($originalShare);
+		$node->method('getMountPoint')->willReturn($this->createSharedMount($originalShare));
 		$originalShare->method('getHideDownload')->willReturn(true); // Parent hides download
 		$originalShare->method('getAttributes')->willReturn(null);
 
@@ -4704,6 +4725,7 @@ class ShareAPIControllerTest extends TestCase {
 		$storage->method('instanceOfStorage')->with(SharedStorage::class)->willReturn(true);
 		$storage->method('getInstanceOfStorage')->with(SharedStorage::class)->willReturn($storage);
 		$storage->method('getShare')->willReturn($originalShare);
+		$node->method('getMountPoint')->willReturn($this->createSharedMount($originalShare));
 		$originalShare->method('getHideDownload')->willReturn(false); // Parent allows download
 		$originalShare->method('getAttributes')->willReturn(null);
 
@@ -4739,6 +4761,7 @@ class ShareAPIControllerTest extends TestCase {
 		$storage->method('instanceOfStorage')->with(SharedStorage::class)->willReturn(true);
 		$storage->method('getInstanceOfStorage')->with(SharedStorage::class)->willReturn($storage);
 		$storage->method('getShare')->willReturn($originalShare);
+		$node->method('getMountPoint')->willReturn($this->createSharedMount($originalShare));
 		$originalShare->method('getHideDownload')->willReturn(false);
 		$originalShare->method('getAttributes')->willReturn($attributes);
 		$attributes->method('getAttribute')->with('permissions', 'download')->willReturn(false); // Parent forbids download
@@ -4802,6 +4825,7 @@ class ShareAPIControllerTest extends TestCase {
 		$storage->method('instanceOfStorage')->with(SharedStorage::class)->willReturn(true);
 		$storage->method('getInstanceOfStorage')->with(SharedStorage::class)->willReturn($storage);
 		$storage->method('getShare')->willReturn($originalShare);
+		$node->method('getMountPoint')->willReturn($this->createSharedMount($originalShare));
 		$originalShare->method('getHideDownload')->willReturn(false); // Parent allows download
 		$originalShare->method('getAttributes')->willReturn(null);
 

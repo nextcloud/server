@@ -92,8 +92,6 @@ OC.L10N.register(
     "User profile Website will be set from the specified attribute" : "Tovuti ya wasifu wa mtumiaji itawekwa kutoka kwa sifa iliyobainishwa",
     "Address Field" : "Sehemu ya Anwani",
     "User profile Address will be set from the specified attribute" : "Anwani ya wasifu wa mtumiaji itawekwa kutoka kwa sifa iliyobainishwa",
-    "Twitter Field" : "Uwanja wa Twitter",
-    "User profile Twitter will be set from the specified attribute" : "Wasifu wa mtumiaji Twitter utawekwa kutoka kwa sifa iliyobainishwa",
     "Fediverse Field" : "Uwanja wa Fediverse",
     "User profile Fediverse will be set from the specified attribute" : "Wasifu wa mtumiaji Fediverse utawekwa kutoka kwa sifa iliyobainishwa",
     "Organisation Field" : "Uwanja wa shirika",
@@ -126,7 +124,6 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "Hitilafu ambayo haijabainishwa imetokea. Tafadhali angalia kumbukumbu na mipangilio.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "Kichujio cha utafutaji si sahihi, pengine kutokana na masuala ya sintaksia kama vile idadi isiyosawazisha ya mabano yaliyofunguliwa na kufungwa. Tafadhali rekebisha.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "Hitilafu ya muunganisho kwa LDAP/AD ilitokea. Tafadhali angalia mwenyeji, bandari na hati za uthibitisho. ",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Kipachiko %uid kinakosekana. Kitabadilishwa na jina la kuingia wakati wa kuuliza LDAP/AD.",
     "When logging in, {instanceName} will find the user based on the following attributes:" : "Unapoingia, {instanceName} itapata mtumiaji kulingana na sifa zifuatazo:",
     "LDAP/AD Username:" : "LDAP/AD Jina la mtumiaji:",
     "LDAP/AD Email Address:" : "Anwani ya Barua Pepe ya LDAP/AD:",
@@ -155,7 +152,6 @@ OC.L10N.register(
     "Test Base DN" : "Jaribio Msingi DN",
     "Listing and searching for users is constrained by these criteria:" : "Kuorodhesha na kutafuta watumiaji kunakabiliwa na vigezo hivi:",
     "The most common object classes for users are organizationalPerson, person, user, and inetOrgPerson. If you are not sure which object class to select, please consult your directory admin." : "Madaraja ya vitu ya kawaida kwa watumiaji ni ya shirika, mtu, mtumiaji, na inetOrgPerson. Ikiwa huna uhakika ni darasa la kitu gani cha kuchagua, tafadhali wasiliana na msimamizi wako wa saraka.",
-    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Kichujio kinabainisha ni watumiaji gani wa LDAP wataweza kufikia mfano wa {instanceName}.",
     "Verify settings and count users" : "Thibitisha mipangilio na uhesabu watumiaji",
     "User count: {usersCount}" : "Idadi ya watumiaji: {usersCount}",
     "Test Configuration" : "Usanidi wa Jaribio",
@@ -190,6 +186,10 @@ OC.L10N.register(
     "Mode switch" : "Kubadili hali",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Kubadilisha modi kutawezesha hoja otomatiki za LDAP. Kulingana na saizi yako ya LDAP inaweza kuchukua muda. Je, bado ungependa kubadilisha hali?",
     "Confirm" : "Thibitisha",
-    "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Inafafanua kichujio cha kutumia, kuingia unapojaribiwa. `%%uid` inachukua nafasi ya jina la mtumiaji katika kitendo cha kuingia. Mfano: `uid=%%uid`"
+    "Twitter Field" : "Uwanja wa Twitter",
+    "User profile Twitter will be set from the specified attribute" : "Wasifu wa mtumiaji Twitter utawekwa kutoka kwa sifa iliyobainishwa",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Kipachiko %uid kinakosekana. Kitabadilishwa na jina la kuingia wakati wa kuuliza LDAP/AD.",
+    "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Inafafanua kichujio cha kutumia, kuingia unapojaribiwa. `%%uid` inachukua nafasi ya jina la mtumiaji katika kitendo cha kuingia. Mfano: `uid=%%uid`",
+    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Kichujio kinabainisha ni watumiaji gani wa LDAP wataweza kufikia mfano wa {instanceName}."
 },
 "nplurals=2; plural=(n != 1);");

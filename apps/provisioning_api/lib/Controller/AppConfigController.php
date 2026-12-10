@@ -30,6 +30,7 @@ use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserSession;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Settings\IDelegatedSettings;
 use OCP\Settings\IManager;
 
@@ -133,7 +134,6 @@ class AppConfigController extends OCSController {
 
 		try {
 			$this->verifyAppId($app);
-			$this->verifyConfigKey($app, $key, $value);
 		} catch (\InvalidArgumentException $e) {
 			return new DataResponse(['data' => ['message' => $e->getMessage()]], Http::STATUS_FORBIDDEN);
 		}
@@ -160,7 +160,7 @@ class AppConfigController extends OCSController {
 		}
 
 		/** @psalm-suppress InternalMethod */
-		match ($type) {
+		$changed = match ($type) {
 			IAppConfig::VALUE_BOOL, ValueType::BOOL => $this->appConfig->setValueBool($app, $key, $this->configManager->convertToBool($value)),
 			IAppConfig::VALUE_FLOAT, ValueType::FLOAT => $this->appConfig->setValueFloat($app, $key, $this->configManager->convertToFloat($value)),
 			IAppConfig::VALUE_INT, ValueType::INT => $this->appConfig->setValueInt($app, $key, $this->configManager->convertToInt($value)),
@@ -168,6 +168,15 @@ class AppConfigController extends OCSController {
 			IAppConfig::VALUE_ARRAY, ValueType::ARRAY => $this->appConfig->setValueArray($app, $key, $this->configManager->convertToArray($value)),
 			default => $this->appConfig->setValueMixed($app, $key, $value),
 		};
+
+		if ($changed) {
+			$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+				'App config key "%s" of app "%s" was changed',
+				['configKey' => $key, 'appId' => $app],
+				false,
+				'config.app_value.updated',
+			));
+		}
 
 		return new DataResponse();
 	}
@@ -187,7 +196,6 @@ class AppConfigController extends OCSController {
 	public function deleteKey(string $app, string $key): DataResponse {
 		try {
 			$this->verifyAppId($app);
-			$this->verifyConfigKey($app, $key, '');
 		} catch (\InvalidArgumentException $e) {
 			return new DataResponse(['data' => ['message' => $e->getMessage()]], Http::STATUS_FORBIDDEN);
 		}
@@ -199,6 +207,12 @@ class AppConfigController extends OCSController {
 		}
 
 		$this->appConfig->deleteKey($app, $key);
+		$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			'App config key "%s" of app "%s" was deleted',
+			['configKey' => $key, 'appId' => $app],
+			false,
+			'config.app_value.deleted',
+		));
 		return new DataResponse();
 	}
 
@@ -208,33 +222,6 @@ class AppConfigController extends OCSController {
 	protected function verifyAppId(string $app): void {
 		if ($this->appManager->cleanAppId($app) !== $app) {
 			throw new \InvalidArgumentException('Invalid app id given');
-		}
-	}
-
-	/**
-	 * @param string $app
-	 * @param string $key
-	 * @param string $value
-	 * @throws \InvalidArgumentException
-	 */
-	protected function verifyConfigKey(string $app, string $key, string $value) {
-		if (in_array($key, ['installed_version', 'enabled', 'types'], true)) {
-			throw new \InvalidArgumentException('The given key can not be set');
-		}
-
-		if ($app === 'core' && $key === 'encryption_enabled' && $value !== 'yes') {
-			throw new \InvalidArgumentException('The given key can not be set');
-		}
-
-		if ($app === 'core' && (strpos($key, 'public_') === 0 || strpos($key, 'remote_') === 0)) {
-			throw new \InvalidArgumentException('The given key can not be set');
-		}
-
-		if ($app === 'files'
-			&& $key === 'default_quota'
-			&& $value === 'none'
-			&& $this->appConfig->getValueInt('files', 'allow_unlimited_quota', 1) === 0) {
-			throw new \InvalidArgumentException('The given key can not be set, unlimited quota is forbidden on this instance');
 		}
 	}
 

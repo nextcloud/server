@@ -160,8 +160,8 @@ OC.L10N.register(
     "Could not load apps list. Please try again later." : "Could not load apps list. Please try again later.",
     "Could not update the app. Please try again later." : "Could not update the app. Please try again later.",
     "An error occurred during the request. Unable to proceed." : "An error occurred during the request. Unable to proceed.",
-    "Could not update an exApp. Please try again later." : "Could not update an exApp. Please try again later.",
     "Could not update {app}. Please try again later." : "Could not update {app}. Please try again later.",
-    "Could not update an app. Please try again later." : "Could not update an app. Please try again later."
+    "Could not update an app. Please try again later." : "Could not update an app. Please try again later.",
+    "Could not update an exApp. Please try again later." : "Could not update an exApp. Please try again later."
 },
 "nplurals=2; plural=(n != 1);");

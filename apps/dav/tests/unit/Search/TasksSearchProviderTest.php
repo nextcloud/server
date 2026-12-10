@@ -397,11 +397,11 @@ class TasksSearchProviderTest extends TestCase {
 			[self::$vTodo1, 'Completed on %s', []],
 			[self::$vTodo2, 'Completed on %s', []],
 			[self::$vTodo3, 'Due on %s', []],
-			[self::$vTodo4, 'Due on %s by %s', []],
+			[self::$vTodo4, 'Due on %1$s by %2$s', []],
 			[self::$vTodo0, '(My Tasks)', ['{DAV:}displayname' => 'My Tasks']],
 			[self::$vTodo1, 'Completed on %s (My Tasks)', ['{DAV:}displayname' => 'My Tasks']],
 			[self::$vTodo3, 'Due on %s (My Tasks)', ['{DAV:}displayname' => 'My Tasks']],
-			[self::$vTodo4, 'Due on %s by %s (My Tasks)', ['{DAV:}displayname' => 'My Tasks']],
+			[self::$vTodo4, 'Due on %1$s by %2$s (My Tasks)', ['{DAV:}displayname' => 'My Tasks']],
 			[self::$vTodo1, 'Completed on %s', ['{DAV:}displayname' => '']],
 		];
 	}

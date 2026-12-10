@@ -19,18 +19,11 @@
     "File copied" : "فایل کپی شد",
     "Tag assigned" : "برچسب اختصاص یافت",
     "Someone" : "شخصی",
-    "%s created %s" : "%s %s را ایجاد کرد",
-    "%s modified %s" : "%s %s را تغییر داد",
-    "%s deleted %s" : "%s %s را حذف کرد",
-    "%s accessed %s" : "%s به %s دسترسی یافت",
-    "%s renamed %s" : "%s %s را تغییر نام داد",
-    "%s copied %s" : "%s %s را کپی کرد",
     "%1$s assigned %2$s to %3$s" : "%1$s %2$s را به %3$s اختصاص داد",
     "Operation #%s does not exist" : "عملیات #%s وجود ندارد",
     "Entity %s is invalid" : "موجودیت %s نامعتبر است",
     "Entity %s does not exist" : "موجودیت %s وجود ندارد",
     "No events are chosen." : "هیچ رویدادی انتخاب نشده است.",
-    "Entity %s has no event %s" : "موجودیت %s رویداد %s را ندارد",
     "The provided operation data is too long" : "داده عملیات ارائه شده بیش از حد طولانی است",
     "Operation %s is invalid" : "عملیات %s نامعتبر است",
     "Operation %s does not exist" : "عملیات %s وجود ندارد",
@@ -123,6 +116,13 @@
     "Request user agent" : "عامل کاربر درخواست",
     "Group membership" : "عضویت در گروه",
     "is member of" : "عضو است",
-    "is not member of" : "عضو نیست"
+    "is not member of" : "عضو نیست",
+    "%s created %s" : "%s %s را ایجاد کرد",
+    "%s modified %s" : "%s %s را تغییر داد",
+    "%s deleted %s" : "%s %s را حذف کرد",
+    "%s accessed %s" : "%s به %s دسترسی یافت",
+    "%s renamed %s" : "%s %s را تغییر نام داد",
+    "%s copied %s" : "%s %s را کپی کرد",
+    "Entity %s has no event %s" : "موجودیت %s رویداد %s را ندارد"
 },"pluralForm" :"nplurals=2; plural=(n > 1);"
 }
