@@ -296,6 +296,7 @@
     "Enable System Address Book in DAV clients" : "Включить системную адресную книгу в клиентах DAV",
     "DAV system address book" : "Системная адресная книга DAV",
     "No outstanding DAV system address book sync." : "Синхронизация системной адресной книги DAV выполнена.",
+    "The DAV system address book is not fully up to date yet. Run \"occ dav:sync-system-addressbook\" to update it now." : "Системная адресная книга DAV ещё не полностью обновлена. Чтобы обновить её сейчас, выполните команду «occ dav:sync-system-addressbook».",
     "DAV system address book size" : "Размер системной адресной книги DAV",
     "The system address book is disabled" : "Системная адресная книга отключена",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "Системная адресная книга включена, но контактов в ней больше установленного предела (%d)",

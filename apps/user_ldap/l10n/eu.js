@@ -93,8 +93,6 @@ OC.L10N.register(
     "User profile Website will be set from the specified attribute" : "Erabiltzailearen profilaren Webgunea zehaztutako ezaugarritik ezarriko da",
     "Address Field" : "Helbide eremua",
     "User profile Address will be set from the specified attribute" : "Erabiltzailearen profilaren Helbidea zehaztutako ezaugarritik ezarriko da",
-    "Twitter Field" : "Twitter eremua",
-    "User profile Twitter will be set from the specified attribute" : "Erabiltzailearen profilaren Twitter-a zehaztutako ezaugarritik ezarriko da",
     "Fediverse Field" : "Fedibertso eremua",
     "User profile Fediverse will be set from the specified attribute" : "Erabiltzailearen profilaren Fedibertsoa zehaztutako ezaugarritik ezarriko da",
     "Organisation Field" : "Erakunde eremua",
@@ -175,6 +173,8 @@ OC.L10N.register(
     "Mode switch" : "Modu aldaketa",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Modua aldatzeak LDAP eskaera automatikoak gaituko ditu. Zure LDAParen tamainaren arabera eskaera hauek denbora luzea eraman dezakete. Modua aldatu nahi duzu?",
     "Confirm" : "Berretsi",
+    "Twitter Field" : "Twitter eremua",
+    "User profile Twitter will be set from the specified attribute" : "Erabiltzailearen profilaren Twitter-a zehaztutako ezaugarritik ezarriko da",
     "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "\"%u id\" leku-marka falta da. LDAP/AD kontsultatzerakoan saioa hasteko izenarekin ordezkatuko da."
 },
 "nplurals=2; plural=(n != 1);");

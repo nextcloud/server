@@ -455,6 +455,7 @@
     "Update needed" : "Требуется обновление",
     "Please use the command line updater because you have a big instance with more than 50 accounts." : "На сервере больше 50 учётных записей — обновляйте его из командной строки.",
     "Documentation" : "Документация",
+    "Run the following command from your installation directory:" : "Выполните в каталоге установки команду:",
     "I know that if I continue doing the update via web UI has the risk, that the request runs into a timeout and could cause data loss, but I have a backup and know how to restore my instance in case of a failure." : "Я понимаю, что при обновлении через веб-интерфейс запрос может прерваться по тайм-ауту и данные могут быть потеряны, но у меня есть резервная копия и я знаю, как восстановить систему при сбое.",
     "Upgrade via web on my own risk" : "Обновить через веб-интерфейс на мой страх и риск",
     "Password is too weak" : "Пароль слишком слабый",

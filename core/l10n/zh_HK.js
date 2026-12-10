@@ -457,6 +457,7 @@ OC.L10N.register(
     "Update needed" : "需要更新",
     "Please use the command line updater because you have a big instance with more than 50 accounts." : "因為您有超過50名帳戶，服務規模較大，請透過命令提示字元界面（command line updater）更新。",
     "Documentation" : "說明書",
+    "Run the following command from your installation directory:" : "請在您的安裝目錄中執行以下命令：",
     "I know that if I continue doing the update via web UI has the risk, that the request runs into a timeout and could cause data loss, but I have a backup and know how to restore my instance in case of a failure." : "若我繼續透過網頁界面更新時我已了解有其風險，若請求逾時可能導致資料遺失，萬一更新失敗，我已準備好備份並知道如何回復運作。",
     "Upgrade via web on my own risk" : "願意承擔風險透過網頁更新",
     "Password is too weak" : "密碼強度非常弱",

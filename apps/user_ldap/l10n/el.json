@@ -90,8 +90,6 @@
     "User profile Website will be set from the specified attribute" : "Ο ιστότοπος του προφίλ χρήστη θα οριστεί από την καθορισμένη ιδιότητα",
     "Address Field" : "Πεδίο Διεύθυνσης",
     "User profile Address will be set from the specified attribute" : "Η διεύθυνση του προφίλ χρήστη θα οριστεί από την καθορισμένη ιδιότητα",
-    "Twitter Field" : "Πεδίο Twitter",
-    "User profile Twitter will be set from the specified attribute" : "Το Twitter του προφίλ χρήστη θα οριστεί από την καθορισμένη ιδιότητα",
     "Fediverse Field" : "Πεδίο Fediverse",
     "User profile Fediverse will be set from the specified attribute" : "Το Fediverse του προφίλ χρήστη θα οριστεί από την καθορισμένη ιδιότητα",
     "Organisation Field" : "Πεδίο Οργανισμού",
@@ -175,6 +173,8 @@
     "Mode switch" : "Αλλαγή κατάστασης",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Η αλλαγή της κατάστασης θα ενεργοποιήσει αυτόματα ερωτήματα LDAP. Ανάλογα με το μέγεθος του LDAP αυτό μπορεί να διαρκέσει αρκετά. Θέλετε ακόμη να αλλάξετε κατάσταση λειτουργίας;",
     "Confirm" : "Επιβεβαίωση",
+    "Twitter Field" : "Πεδίο Twitter",
+    "User profile Twitter will be set from the specified attribute" : "Το Twitter του προφίλ χρήστη θα οριστεί από την καθορισμένη ιδιότητα",
     "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Το σύμβολο υποκατάστασης \"%uid\" λείπει. Θα αντικατασταθεί με το όνομα login κατά την υποβολή ερωτήματος LDAP/AD.",
     "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Ορίζει το φίλτρο που θα εφαρμοστεί, όταν επιχειρηθεί σύνδεση. Το \"%%uid\" αντικαθιστά το όνομα χρήστη κατά τη σύνδεση. Παράδειγμα: \"uid=%%uid\""
 },"pluralForm" :"nplurals=2; plural=(n != 1);"

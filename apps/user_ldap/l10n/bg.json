@@ -72,8 +72,6 @@
     "User profile Website will be set from the specified attribute" : "Уеб сайтът на потребителския профил ще бъде зададен от определения атрибут",
     "Address Field" : "Поле за Адрес",
     "User profile Address will be set from the specified attribute" : "Адресът на потребителския профил ще бъде зададен от определения атрибут",
-    "Twitter Field" : "Twitter Поле",
-    "User profile Twitter will be set from the specified attribute" : "Потребителският профил вTwitter ще бъде зададен от определения атрибут",
     "Fediverse Field" : "Fediverse Поле",
     "User profile Fediverse will be set from the specified attribute" : "Потребителският профил във Fediverse ще бъде зададен от определения атрибут",
     "Organisation Field" : "Поле за име на Организация",
@@ -145,6 +143,8 @@
     "Mode switch" : "Превключване на режим",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Превключването на режима ще активира автоматичните LDAP заявки. В зависимост от размера на вашия LDAP може да отнеме известно време. Все още ли искате да превключите режима?",
     "Confirm" : "Потвърдете",
+    "Twitter Field" : "Twitter Поле",
+    "User profile Twitter will be set from the specified attribute" : "Потребителският профил вTwitter ще бъде зададен от определения атрибут",
     "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Заместителят „ %u“ липсва. Той ще бъде заменен с името за вход при запитване към LDAP/AD."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

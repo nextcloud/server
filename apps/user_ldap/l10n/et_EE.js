@@ -77,8 +77,6 @@ OC.L10N.register(
     "User profile Website will be set from the specified attribute" : "Kasutajaprofiili veebisaidi väli määratletakse antud atribuudi alusel",
     "Address Field" : "Aadressiväli",
     "User profile Address will be set from the specified attribute" : "Kasutajaprofiili aadressiväli määratletakse antud atribuudi alusel",
-    "Twitter Field" : "X-i/Twitteri väli",
-    "User profile Twitter will be set from the specified attribute" : "Kasutajaprofiili X-i/Twitteri väli määratletakse antud atribuudi alusel",
     "Fediverse Field" : "Födiversumi konto väli",
     "User profile Fediverse will be set from the specified attribute" : "Kasutajaprofiili Födiversumi väli määratletakse antud atribuudi alusel",
     "Organisation Field" : "Organisatsiooniväli",
@@ -173,6 +171,8 @@ OC.L10N.register(
     "An error occurred" : "Tekkis viga",
     "Mode switch" : "Režiimi lüliti",
     "Confirm" : "Kinnita",
+    "Twitter Field" : "X-i/Twitteri väli",
+    "User profile Twitter will be set from the specified attribute" : "Kasutajaprofiili X-i/Twitteri väli määratletakse antud atribuudi alusel",
     "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "„%uid“ kohatäitja on puudu. LDAP-i/AD-sse sisselogimiste puhul asendatakse see kasutajanimega.",
     "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Filter määrab millised LDAP-i kasutajad pääsevad ligi {instanceName} serverile."
 },
