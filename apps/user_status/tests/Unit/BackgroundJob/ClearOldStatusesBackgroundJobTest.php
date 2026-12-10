@@ -36,6 +36,8 @@ class ClearOldStatusesBackgroundJobTest extends TestCase {
 		$this->mapper->expects($this->once())
 			->method('clearStatusesOlderThan')
 			->with(437, 1337);
+		$this->mapper->expects($this->once())
+			->method('deleteStrandedBackups');
 
 		$this->time->method('getTime')
 			->willReturn(1337);
