@@ -138,10 +138,14 @@ class ReminderService {
 			$this->setCached($user->getUID(), $fileId, $reminder);
 			return true;
 		}
+
 		$reminder->setDueDate($dueDate);
 		$reminder->setUpdatedAt($now);
-		$this->reminderMapper->update($reminder);
-		$this->setCached($user->getUID(), $fileId, $reminder);
+
+		$reminderEntity = $reminder->getReminder();
+		$this->reminderMapper->update($reminderEntity);
+		$this->setCached($user->getUID(), $fileId, $reminderEntity);
+
 		return false;
 	}
 
