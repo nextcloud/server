@@ -87,7 +87,9 @@ class AddressBookImpl implements ICreateContactFromString, IAddressBookEnabled, 
 	 *                       - 'limit' - Set a numeric limit for the search results
 	 *                       - 'offset' - Set the offset for the limited search results
 	 *                       - 'wildcard' - Whether the search should use wildcards
-	 * @psalm-param array{types?: bool, escape_like_param?: bool, limit?: int, offset?: int, wildcard?: bool} $options
+	 *                       - 'fullmatch' - Whether exact matches in the system address book are returned regardless of
+	 *                       the card restrictions of the session user, defaults to true
+	 * @psalm-param array{types?: bool, escape_like_param?: bool, limit?: int, offset?: int, wildcard?: bool, fullmatch?: bool} $options
 	 * @return array an array of contacts which are arrays of key-value-pairs
 	 *               example result:
 	 *               [
@@ -98,7 +100,11 @@ class AddressBookImpl implements ICreateContactFromString, IAddressBookEnabled, 
 	 */
 	#[\Override]
 	public function search($pattern, $searchProperties, $options) {
-		$results = $this->backend->search($this->getKey(), $pattern, $searchProperties, $options);
+		$fullMatch = ($options['wildcard'] ?? true) === false && ($options['fullmatch'] ?? true) !== false;
+		$filterCardUris = $this->addressBook instanceof SystemAddressbook && !$fullMatch
+			? $this->addressBook->filterCardUrisForSessionUser(...)
+			: null;
+		$results = $this->backend->search($this->getKey(), $pattern, $searchProperties, $options, $filterCardUris);
 
 		$withTypes = \array_key_exists('types', $options) && $options['types'] === true;
 
