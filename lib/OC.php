@@ -312,11 +312,17 @@ class OC {
 		if (!$disableWebUpdater) {
 			$apps = Server::get(\OCP\App\IAppManager::class);
 			if ($apps->isEnabledForAnyone('user_ldap')) {
-				$qb = Server::get(\OCP\IDBConnection::class)->getQueryBuilder();
-
-				$result = $qb->select($qb->func()->count('*', 'user_count'))
-					->from('ldap_user_mapping')
-					->executeQuery();
+				$connection = Server::get(\OCP\IDBConnection::class);
+				$qb = $connection->getQueryBuilder();
+				$qb->select($qb->func()->count('*', 'user_count'));
+				// before the upgrade that moves them, LDAP users are only in the mapping table
+				if ($connection->tableExists('ldap_user_mapping')) {
+					$qb->from('ldap_user_mapping');
+				} else {
+					$qb->from('user_directory')
+						->where($qb->expr()->eq('backend', $qb->createNamedParameter('ldap')));
+				}
+				$result = $qb->executeQuery();
 				$row = $result->fetch();
 				$result->closeCursor();
 
