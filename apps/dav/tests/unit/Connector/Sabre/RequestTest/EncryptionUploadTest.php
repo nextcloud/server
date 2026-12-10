@@ -8,6 +8,11 @@
 namespace OCA\DAV\Tests\unit\Connector\Sabre\RequestTest;
 
 use OC\Files\View;
+use OCA\Encryption\Listeners\UserEventsListener;
+use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IConfig;
+use OCP\Server;
+use OCP\User\Events\UserLoggedInEvent;
 use Test\Traits\EncryptionTrait;
 
 /**
@@ -20,14 +25,29 @@ use Test\Traits\EncryptionTrait;
 class EncryptionUploadTest extends UploadTest {
 	use EncryptionTrait;
 
-	protected function setupUser($name, $password) {
-		$this->createUser($name, $password);
-		$tmpFolder = \OC::$server->getTempManager()->getTemporaryFolder();
-		$this->registerMount($name, '\OC\Files\Storage\Local', '/' . $name, ['datadir' => $tmpFolder]);
-		// we use per-user keys
-		\OC::$server->getConfig()->setAppValue('encryption', 'useMasterKey', '0');
-		$this->setupForUser($name, $password);
+	/** @var callable */
+	private $loginListener;
+
+	protected function setUp(): void {
+		parent::setUp();
+
+		// Restore the user's keys on DAV login, as the encryption app does in production
+		$this->loginListener = [$this->encryptionApp->getContainer()->get(UserEventsListener::class), 'handle'];
+		Server::get(IEventDispatcher::class)->addListener(UserLoggedInEvent::class, $this->loginListener);
+	}
+
+	protected function tearDown(): void {
+		Server::get(IEventDispatcher::class)->removeListener(UserLoggedInEvent::class, $this->loginListener);
+		parent::tearDown();
+	}
+
+	protected function setupUser($name, $password): View {
+		Server::get(IConfig::class)->setAppValue('encryption', 'useMasterKey', '0');
+		return parent::setupUser($name, $password);
+	}
+
+	protected function loginUser(string $name, string $password): void {
 		$this->loginWithEncryption($name);
-		return new View('/' . $name . '/files');
+		$this->setupForUser($name, $password);
 	}
 }

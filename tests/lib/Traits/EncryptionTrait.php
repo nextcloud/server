@@ -14,7 +14,9 @@ use OCA\Encryption\AppInfo\Application;
 use OCA\Encryption\KeyManager;
 use OCA\Encryption\Users\Setup;
 use OCP\Encryption\IManager;
+use OCP\IConfig;
 use OCP\IUserManager;
+use OCP\Server;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -89,7 +91,14 @@ trait EncryptionTrait {
 	}
 
 	protected function setUpEncryptionTrait() {
-		$isReady = \OC::$server->getEncryptionManager()->isReady();
+		$this->config = Server::get(IConfig::class);
+		$this->encryptionWasEnabled = $this->config->getAppValue('core', 'encryption_enabled', 'no');
+		$this->originalEncryptionModule = $this->config->getAppValue('core', 'default_encryption_module');
+
+		$this->config->setAppValue('core', 'encryption_enabled', 'yes');
+		$this->assertTrue(Server::get(\OCP\Encryption\IManager::class)->isEnabled());
+
+		$isReady = Server::get(\OCP\Encryption\IManager::class)->isReady();
 		if (!$isReady) {
 			$this->markTestSkipped('Encryption not ready');
 		}
@@ -98,15 +107,9 @@ trait EncryptionTrait {
 		$this->setupManager = \OC::$server->get(SetupManager::class);
 
 		\OC_App::loadApp('encryption');
+		$this->config->setAppValue('core', 'default_encryption_module', \OCA\Encryption\Crypto\Encryption::ID);
 
 		$this->encryptionApp = new Application([], $isReady);
-
-		$this->config = \OC::$server->getConfig();
-		$this->encryptionWasEnabled = $this->config->getAppValue('core', 'encryption_enabled', 'no');
-		$this->originalEncryptionModule = $this->config->getAppValue('core', 'default_encryption_module');
-		$this->config->setAppValue('core', 'default_encryption_module', \OCA\Encryption\Crypto\Encryption::ID);
-		$this->config->setAppValue('core', 'encryption_enabled', 'yes');
-		$this->assertTrue(\OC::$server->getEncryptionManager()->isEnabled());
 	}
 
 	protected function tearDownEncryptionTrait() {
