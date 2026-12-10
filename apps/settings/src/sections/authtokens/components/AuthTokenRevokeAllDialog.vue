@@ -45,7 +45,7 @@ const buttons = computed<IDialogButton[]>(() => [
 <template>
 	<NcDialog
 		:open="open"
-		:name="t('settings', 'Revoke all other sessions?')"
+		:name="t('settings', 'Revoke all other sessions and app passwords?')"
 		:buttons="buttons"
 		size="normal"
 		@update:open="emit('update:open', $event)">

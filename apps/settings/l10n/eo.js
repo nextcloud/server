@@ -46,7 +46,6 @@ OC.L10N.register(
     "Settings saved" : "Agordoj konservitaj",
     "Unable to change full name" : "Ne eblis ŝanĝi la plenan nomon",
     "Unable to change email address" : "Ne eblis ŝanĝi retpoŝtadreson",
-    "In order to verify your Twitter account, post the following tweet on Twitter (please make sure to post it without any line breaks):" : "Por kontroli vian Twitter-konton, bv. afiŝi la jenan pepaĵon („tweet“) (certigu afiŝi ĝin sen iu linisalto):",
     "In order to verify your Website, store the following content in your web-root at '.well-known/CloudIdVerificationCode.txt' (please make sure that the complete text is in one line):" : "Por kontroli vian retejon, metu la jenan enhavon en la radikon de via retejo en „.well-known/CloudIdVerificationCode.txt“ (certigu, ke la tuta teksto estas unulinia):",
     "%1$s changed your password on %2$s." : "%1$s ŝanĝis vian pasvorton ĉe %2$s.",
     "Your password on %s was changed." : "Via pasvorto ĉe %s estis ŝanĝita.",
@@ -149,6 +148,7 @@ OC.L10N.register(
     "Error while creating device token" : "Eraro dum kreo de aparata ĵetono",
     "Create new app password" : "Krei novan aplikaĵan pasvorton",
     "App name" : "Aplijaĵa nomo",
+    "Choose at least one option" : "Elektu almenaŭ unu opcion",
     "Access" : "Aliro",
     "Custom" : "Propra",
     "Could not copy app password. Please copy it manually." : "Ne eblis kopii la aplikaĵan pasvorton. Bv. kopii ĝin permane.",
@@ -180,6 +180,7 @@ OC.L10N.register(
     "There are some errors regarding your setup." : "Estas kelkaj eraroj pri via instalaĵo.",
     "There are some warnings regarding your setup." : "Estas kelkaj avertoj pri via instalaĵo.",
     "Current password" : "Nuna pasvorto",
+    "Next" : "Posten",
     "Apply" : "Validigi",
     "Contact" : "Kontakto",
     "Picture provided by original account" : "Bildo el la origina konto",
@@ -243,8 +244,9 @@ OC.L10N.register(
     "Check out our blog" : "Vizitu nian blogon",
     "Subscribe to our newsletter" : "Aboni nian retan bultenon",
     "This community release of Nextcloud is unsupported and instant notifications are unavailable." : "Tiu elkomunuma eldono de Nextcloud ne estas subtenata, kaj tuj-sciigoj ne disponeblas.",
+    "Two-factor authentication" : "Dufaza aŭtentigo",
     "Open documentation" : "Malfermi la dokumentaron",
-    "Use a second factor besides your password to increase security for your account." : "Uzu duan fazon krom via pasvorto por plisekurigi vian konton.",
+    "In order to verify your Twitter account, post the following tweet on Twitter (please make sure to post it without any line breaks):" : "Por kontroli vian Twitter-konton, bv. afiŝi la jenan pepaĵon („tweet“) (certigu afiŝi ĝin sen iu linisalto):",
     "The new email address is %s" : "La nova retpoŝtadreso estas %s",
     "Apps" : "Aplikaĵoj",
     "Personal info" : "Persona informo",
@@ -295,6 +297,7 @@ OC.L10N.register(
     "App bundles" : "Aplikaĵaj kuniĝoj",
     "Download and enable" : "Elŝuti kaj ŝalti",
     "Disable" : "Malŝalti",
-    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "La aplikaĵo estis ŝaltita, sed ĝi bezonas ĝisdatiĝi. Vi estos direktita al ĝisdatiga paĝon post 5 sekundoj."
+    "The app has been enabled but needs to be updated. You will be redirected to the update page in 5 seconds." : "La aplikaĵo estis ŝaltita, sed ĝi bezonas ĝisdatiĝi. Vi estos direktita al ĝisdatiga paĝon post 5 sekundoj.",
+    "Use a second factor besides your password to increase security for your account." : "Uzu duan fazon krom via pasvorto por plisekurigi vian konton."
 },
 "nplurals=2; plural=(n != 1);");

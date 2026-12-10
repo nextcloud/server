@@ -22,7 +22,6 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Partajare Federated Cloud",
     "Sharing" : "Partajare",
     "Federated file sharing" : "Partajare federată de fișiere",
-    "Provide federated file sharing across servers" : "Oferă partajare federată de fișiere între servere",
     "Confirm data upload to lookup server" : "Confirmă încărcarea datelor pe serverul de căutare",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Când este activată, toate proprietățile contului (de ex. adresa de e-mail) cu vizibilitatea setată la „publicat” vor fi sincronizate și transmise automat către un sistem extern și puse la dispoziție într-o agendă globală publică.",
     "Enable data upload" : "Activează încărcarea datelor",
@@ -66,6 +65,7 @@ OC.L10N.register(
     "Remote share" : "Partajare la distanță",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Vrei să adaugi partajarea la distanță {name} de la {owner}@{remote}?",
     "Remote share password" : "Parola partajării la distanță",
-    "Incoming share could not be processed" : "Partajarea primită nu a putut fi procesată"
+    "Incoming share could not be processed" : "Partajarea primită nu a putut fi procesată",
+    "Provide federated file sharing across servers" : "Oferă partajare federată de fișiere între servere"
 },
 "nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?2:1));");

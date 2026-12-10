@@ -18,7 +18,6 @@ use NCU\Resource\Permission\IPermission;
 use NCU\Resource\Permission\IPermissionManager;
 use NCU\Resource\Permission\IRestrictionProvider;
 use NCU\Resource\Permission\ResourceAccess;
-use NCU\Resource\ResourceReference;
 use OC\AppFramework\Bootstrap\Coordinator;
 use OC\AppFramework\Bootstrap\ServiceRegistration;
 use OCP\Actor\Actor;
@@ -42,13 +41,14 @@ final class PermissionManager implements IPermissionManager {
 	/** @var ?list<IRestrictionProvider> */
 	private ?array $restrictionProviders = null;
 
-	/** @var CappedMemoryCache<EffectivePermissions> results by actor key, resource key and hash of the access entries */
+	/** @var CappedMemoryCache<EffectivePermissions> results by actor key, resource key and hash of the access entries or of the aggregated permissions */
 	private CappedMemoryCache $cache;
 
 	public function __construct(
 		private readonly Coordinator $coordinator,
 		private readonly ContainerInterface $container,
 		private readonly LoggerInterface $logger,
+		private readonly AccessManager $accessManager,
 	) {
 		$this->cache = new CappedMemoryCache(2048);
 	}
@@ -140,27 +140,57 @@ final class PermissionManager implements IPermissionManager {
 	}
 
 	#[\Override]
-	public function check(Actor $actor, ResourceReference $resource, array $entries = []): EffectivePermissions {
-		return $this->checkAll($actor, [new ResourceAccess($resource, $entries)])[$resource->key()];
+	public function check(Actor $actor, ResourceAccess $access): EffectivePermissions {
+		return $this->checkAll($actor, [$access])[$access->resource->key()];
 	}
 
 	#[\Override]
 	public function checkAll(Actor $actor, array $accesses): array {
 		$actorKey = $actor->key();
+		$nothing = new EffectivePermissions([]);
+
+		// Collect resources with no detailed or aggregated access information
+		/** @var array<non-empty-string, EffectivePermissions> $results in the order of the accesses */
 		$results = [];
-		/** @var array<non-empty-string, ResourceAccess> $misses */
-		$misses = [];
-		$cacheKeys = [];
+		$unresolved = [];
 		foreach ($accesses as $access) {
 			$resourceKey = $access->resource->key();
 			if ($this->getResourceType($access->resource->type) === null) {
 				throw new InvalidArgumentException('The resource type ' . $access->resource->type . ' is not registered');
 			}
-			if (isset($results[$resourceKey]) || isset($misses[$resourceKey])) {
+			if (isset($results[$resourceKey])) {
 				throw new InvalidArgumentException('The resource ' . $resourceKey . ' is passed more than once');
 			}
 
-			$cacheKeys[$resourceKey] = $actorKey . "\0" . $resourceKey . "\0" . $this->hashEntries($access->entries);
+			$results[$resourceKey] = $nothing;
+			if ($access->entries === null && $access->aggregatedPermissionIds === null) {
+				$unresolved[] = $access->resource;
+			}
+		}
+		$resolved = $unresolved === [] ? [] : $this->accessManager->resolve($actor, $unresolved);
+
+		// Collect computed permissions that have been cached and the misses to compute
+		/** @var array<non-empty-string, ResourceAccess> $misses */
+		$misses = [];
+		$cacheKeys = [];
+		foreach ($accesses as $access) {
+			$resourceKey = $access->resource->key();
+			if ($access->aggregatedPermissionIds !== null) {
+				if ($access->aggregatedPermissionIds === []) {
+					continue;
+				}
+				$cacheKeys[$resourceKey] = $actorKey . "\0" . $resourceKey . "\0" . $this->hashAggregated($access->aggregatedPermissionIds);
+			} else {
+				// No entries are left if the resource type failed, this is not cached as it may succeed on the next check.
+				$entries = $access->entries ?? $resolved[$resourceKey] ?? [];
+				if ($entries === []) {
+					continue;
+				}
+
+				$access = ResourceAccess::entries($access->resource, $entries);
+				$cacheKeys[$resourceKey] = $actorKey . "\0" . $resourceKey . "\0" . $this->hashEntries($entries);
+			}
+
 			$cached = $this->cache->get($cacheKeys[$resourceKey]);
 			if ($cached !== null) {
 				$results[$resourceKey] = $cached;
@@ -174,16 +204,39 @@ final class PermissionManager implements IPermissionManager {
 		}
 
 		$restrictions = $this->collectRestrictions($actor, array_values($misses));
+		if ($restrictions === null) {
+			// Not cached: the provider that failed may succeed on the next check.
+			return $results;
+		}
+
+		// Aggregated permissions cannot be restricted for a single recipient, the access entries are needed for that.
+		// Resolve the access entries of the resources whose aggregated permissions are restricted for a recipient.
 		$applicable = [];
+		$toExpand = [];
 		foreach ($misses as $resourceKey => $access) {
-			if ($restrictions === null) {
-				// Not cached: the provider that failed may succeed on the next check.
-				$results[$resourceKey] = new EffectivePermissions([]);
-				continue;
+			$applicable[$access->resource->type] ??= $this->getApplicablePermissionIds($access->resource->type);
+			if ($access->aggregatedPermissionIds !== null) {
+				$granted = array_intersect_key(array_fill_keys($access->aggregatedPermissionIds, true), $applicable[$access->resource->type]);
+				if ($this->getRecipientRestrictedIds($granted, $restrictions[$resourceKey] ?? []) !== []) {
+					$toExpand[] = $access->resource;
+				}
+			}
+		}
+		$expandedAccessEntries = $toExpand === [] ? [] : $this->accessManager->resolve($actor, $toExpand);
+
+		foreach ($misses as $resourceKey => $access) {
+			if ($access->aggregatedPermissionIds === null) {
+				$result = $this->evaluate($access, $applicable[$access->resource->type], $restrictions[$resourceKey] ?? []);
+			} else {
+				$entries = $expandedAccessEntries[$resourceKey] ?? null;
+				$result = $this->evaluateAggregated($access, $entries, $applicable[$access->resource->type], $restrictions[$resourceKey] ?? []);
+				if ($entries === null && array_key_exists($resourceKey, $expandedAccessEntries)) {
+					// Not cached: the resource type that failed may succeed on the next check.
+					$results[$resourceKey] = $result;
+					continue;
+				}
 			}
 
-			$applicable[$access->resource->type] ??= $this->getApplicablePermissionIds($access->resource->type);
-			$result = $this->evaluate($access, $applicable[$access->resource->type], $restrictions[$resourceKey] ?? []);
 			$this->cache->set($cacheKeys[$resourceKey], $result);
 			$results[$resourceKey] = $result;
 		}
@@ -194,14 +247,15 @@ final class PermissionManager implements IPermissionManager {
 	#[\Override]
 	public function clearCache(): void {
 		$this->cache->clear();
+		$this->accessManager->clearCache();
 	}
 
 	/**
 	 * Get the restricted permission IDs by resource key and recipient,
 	 * the empty recipient is the resource as a whole.
 	 *
-	 * @param list<ResourceAccess> $accesses
-	 * @return ?array<string, array<string, array<string, true>>> null if a provider failed
+	 * @param list<ResourceAccess> $accesses with the access entries or the aggregated permissions set
+	 * @return ?array<string, array<string, array<non-empty-string, true>>> null if a provider failed
 	 */
 	private function collectRestrictions(Actor $actor, array $accesses): ?array {
 		$providers = $this->getRestrictionProviders();
@@ -232,7 +286,8 @@ final class PermissionManager implements IPermissionManager {
 	/**
 	 * Get the registered permissions that apply to the resource type.
 	 *
-	 * @return array<string, true>
+	 * @param non-empty-string $resourceType
+	 * @return array<non-empty-string, true>
 	 */
 	private function getApplicablePermissionIds(string $resourceType): array {
 		return array_fill_keys(
@@ -242,36 +297,88 @@ final class PermissionManager implements IPermissionManager {
 	}
 
 	/**
-	 * @param array<string, true> $applicable permission IDs that apply to the type of the resource
-	 * @param array<string, array<string, true>> $restrictions restricted permission IDs by recipient
+	 * @param array<non-empty-string, true> $applicable permission IDs that apply to the type of the resource
+	 * @param array<string, array<non-empty-string, true>> $restrictions restricted permission IDs by recipient
 	 */
 	private function evaluate(ResourceAccess $access, array $applicable, array $restrictions): EffectivePermissions {
-		if ($access->entries === []) {
-			$allowed = $applicable;
-		} else {
-			$allowed = [];
-			foreach ($access->entries as $entry) {
-				$granted = array_fill_keys($entry->permissionIds, true);
-				$notApplicable = array_diff_key($granted, $applicable);
-				if ($notApplicable !== []) {
-					$this->logger->warning('Ignoring permissions that do not apply to the resource type {type}: {permissions}', ['type' => $access->resource->type, 'permissions' => implode(', ', array_keys($notApplicable))]);
-				}
-
-				$allowed += array_diff_key(
-					array_intersect_key($granted, $applicable),
-					$restrictions[$this->recipientKey($entry->recipientKind, $entry->recipientId)] ?? [],
-				);
-			}
+		$allowed = [];
+		foreach ($access->entries ?? [] as $entry) {
+			$allowed += array_diff_key(
+				$this->getGrantedPermissionIds($access->resource->type, $entry->permissionIds, $applicable),
+				$restrictions[$this->recipientKey($entry->recipientKind, $entry->recipientId)] ?? [],
+			);
 		}
 
 		return new EffectivePermissions(array_keys(array_diff_key($allowed, $restrictions[''] ?? [])));
 	}
 
 	/**
+	 * Restrictions for a recipient are applied to the access entries of the resource type,
+	 * or to the whole resource if the resource type has no access entries for the actor.
+	 *
+	 * @param ?list<AccessEntry> $entries access entries of the resource type, null if not asked or failed
+	 * @param array<non-empty-string, true> $applicable permission IDs that apply to the type of the resource
+	 * @param array<string, array<non-empty-string, true>> $restrictions restricted permission IDs by recipient
+	 */
+	private function evaluateAggregated(ResourceAccess $access, ?array $entries, array $applicable, array $restrictions): EffectivePermissions {
+		$granted = array_diff_key(
+			$this->getGrantedPermissionIds($access->resource->type, $access->aggregatedPermissionIds ?? [], $applicable),
+			$restrictions[''] ?? [],
+		);
+		$restricted = $this->getRecipientRestrictedIds($granted, $restrictions);
+		if ($restricted === []) {
+			return new EffectivePermissions(array_keys($granted));
+		}
+
+		if ($entries === null || $entries === []) {
+			$this->logger->warning('The access to {resource} cannot be split by recipient, the restrictions for recipients apply to the whole resource', ['resource' => $access->resource->key()]);
+			return new EffectivePermissions(array_keys(array_diff_key($granted, $restricted)));
+		}
+
+		// Only the permissions restricted for a recipient are taken from the access entries: the aggregated permissions
+		// can be lower than the access entries, e.g. on a read-only storage, and can contain permissions no entry lists.
+		$allowed = array_fill_keys($this->evaluate(ResourceAccess::entries($access->resource, $entries), $applicable, $restrictions)->getAllowedPermissionIds(), true);
+		return new EffectivePermissions(array_keys(array_diff_key($granted, array_diff_key($restricted, $allowed))));
+	}
+
+	/**
+	 * @param list<non-empty-string> $permissionIds
+	 * @param array<non-empty-string, true> $applicable permission IDs that apply to the resource type
+	 * @return array<non-empty-string, true> the permission IDs that apply to the resource type
+	 */
+	private function getGrantedPermissionIds(string $resourceType, array $permissionIds, array $applicable): array {
+		$granted = array_fill_keys($permissionIds, true);
+		$notApplicable = array_diff_key($granted, $applicable);
+		if ($notApplicable !== []) {
+			$this->logger->warning('Ignoring permissions that do not apply to the resource type {type}: {permissions}', ['type' => $resourceType, 'permissions' => implode(', ', array_keys($notApplicable))]);
+		}
+
+		return array_intersect_key($granted, $applicable);
+	}
+
+	/**
+	 * Get the granted permission IDs that are restricted for at least one recipient.
+	 *
+	 * @param array<non-empty-string, true> $granted
+	 * @param array<string, array<non-empty-string, true>> $restrictions restricted permission IDs by recipient
+	 * @return array<non-empty-string, true>
+	 */
+	private function getRecipientRestrictedIds(array $granted, array $restrictions): array {
+		$restricted = [];
+		foreach ($restrictions as $recipient => $permissionIds) {
+			if ($recipient !== '') {
+				$restricted += $permissionIds;
+			}
+		}
+
+		return array_intersect_key($restricted, array_diff_key($granted, $restrictions[''] ?? []));
+	}
+
+	/**
 	 * Add the permissions that are a kind of one of the permissions.
 	 *
-	 * @param list<string> $permissionIds
-	 * @return list<string>
+	 * @param list<non-empty-string> $permissionIds
+	 * @return list<non-empty-string>
 	 */
 	private function expand(array $permissionIds): array {
 		$this->getPermissions();
@@ -344,16 +451,21 @@ final class PermissionManager implements IPermissionManager {
 	}
 
 	/**
-	 * @param list<AccessEntry> $entries
+	 * @param non-empty-list<AccessEntry> $entries
 	 */
 	private function hashEntries(array $entries): string {
-		if ($entries === []) {
-			return '';
-		}
-
 		return hash('xxh128', json_encode(
 			array_map(static fn (AccessEntry $entry): array => [$entry->recipientKind, $entry->recipientId, $entry->permissionIds], $entries),
 			JSON_THROW_ON_ERROR,
 		));
+	}
+
+	/**
+	 * @param non-empty-list<string> $permissionIds
+	 */
+	private function hashAggregated(array $permissionIds): string {
+		$permissionIds = array_unique($permissionIds);
+		sort($permissionIds);
+		return hash('xxh128', json_encode(['aggregated', $permissionIds], JSON_THROW_ON_ERROR));
 	}
 }

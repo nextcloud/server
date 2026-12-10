@@ -13,10 +13,13 @@ namespace OCA\DAV\Connector\Sabre;
 use OC\Files\Node\File;
 use OC\Files\Node\Folder;
 use OC\Files\View;
+use OCA\DAV\Connector\Sabre\Exception\FileLocked;
+use OCA\DAV\Connector\Sabre\Exception\Forbidden as DAVForbiddenException;
 use OCA\DAV\Connector\Sabre\Exception\InvalidPath;
 use OCP\Constants;
 use OCP\Files\DavUtil;
 use OCP\Files\FileInfo;
+use OCP\Files\ForbiddenException;
 use OCP\Files\InvalidPathException;
 use OCP\Files\IRootFolder;
 use OCP\Files\Mount\IMovableMount;
@@ -34,6 +37,7 @@ use OCP\Share\IManager;
 use RuntimeException;
 use Sabre\DAV\Exception;
 use Sabre\DAV\Exception\Forbidden;
+use Sabre\DAV\Exception\ServiceUnavailable;
 use Sabre\DAV\INode;
 
 abstract class Node implements INode {
@@ -126,7 +130,8 @@ abstract class Node implements INode {
 	 * @throws Forbidden
 	 * @throws InvalidPath
 	 * @throws PreConditionNotMetException
-	 * @throws LockedException
+	 * @throws FileLocked
+	 * @throws ServiceUnavailable
 	 */
 	#[\Override]
 	public function setName($name): void {
@@ -143,8 +148,16 @@ abstract class Node implements INode {
 		// verify path of the target
 		$this->verifyPath($newPath);
 
-		if ($this->fileView->rename($this->path, $newPath) === false) {
-			throw new Exception('Failed to rename ' . $this->path . ' to ' . $newPath);
+		try {
+			if ($this->fileView->rename($this->path, $newPath) === false) {
+				throw new Exception('Failed to rename ' . $this->path . ' to ' . $newPath);
+			}
+		} catch (StorageNotAvailableException $e) {
+			throw new ServiceUnavailable($e->getMessage(), $e->getCode(), $e);
+		} catch (ForbiddenException $e) {
+			throw new DAVForbiddenException($e->getMessage(), $e->getRetry(), $e);
+		} catch (LockedException $e) {
+			throw new FileLocked($e->getMessage(), $e->getCode(), $e);
 		}
 
 		$this->path = $newPath;
@@ -234,6 +247,9 @@ abstract class Node implements INode {
 		return $this->info->getInternalPath();
 	}
 
+	/**
+	 * @return int-mask-of<Constants::PERMISSION_*>
+	 */
 	public function getSharePermissions(?string $user): int {
 		// check of we access a federated share
 		if ($user !== null) {
@@ -257,21 +273,21 @@ abstract class Node implements INode {
 		}
 
 		/*
-		 * We can always share non moveable mount points with DELETE and UPDATE
+		 * We can always share non-moveable mount points with DELETE and UPDATE
 		 * Eventually we need to do this properly
 		 */
 		$mountpoint = $this->info->getMountPoint();
 		if (!($mountpoint instanceof IMovableMount)) {
 			/**
 			 * @psalm-suppress UnnecessaryVarAnnotation Rector doesn't trust the return type annotation
-			 * @var string $mountpointpath
+			 * @var string $mountpointPath
 			 */
-			$mountpointpath = $mountpoint->getMountPoint();
-			if (str_ends_with($mountpointpath, '/')) {
-				$mountpointpath = substr($mountpointpath, 0, -1);
+			$mountpointPath = $mountpoint->getMountPoint();
+			if (str_ends_with($mountpointPath, '/')) {
+				$mountpointPath = substr($mountpointPath, 0, -1);
 			}
 
-			if (!$mountpoint->getOption('readonly', false) && $mountpointpath === $this->info->getPath()) {
+			if (!$mountpoint->getOption('readonly', false) && $mountpointPath === $this->info->getPath()) {
 				$permissions |= Constants::PERMISSION_DELETE | Constants::PERMISSION_UPDATE;
 			}
 		}
@@ -283,6 +299,7 @@ abstract class Node implements INode {
 			$permissions &= ~(Constants::PERMISSION_CREATE | Constants::PERMISSION_DELETE);
 		}
 
+		/** @var int-mask-of<Constants::PERMISSION_*> $permissions */
 		return $permissions;
 	}
 

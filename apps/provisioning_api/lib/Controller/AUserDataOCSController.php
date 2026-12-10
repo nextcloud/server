@@ -21,6 +21,7 @@ use OCP\AppFramework\OCS\OCSNotFoundException;
 use OCP\AppFramework\OCSController;
 use OCP\Files\FileInfo;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Files\NotFoundException;
 use OCP\Group\ISubAdmin;
 use OCP\IConfig;
@@ -338,8 +339,9 @@ abstract class AUserDataOCSController extends OCSController {
 
 		try {
 			if ($includeExternal) {
-				\OC_Util::tearDownFS();
-				\OC_Util::setupFS($user->getUID());
+				$setupManager = Server::get(ISetupManager::class);
+				$setupManager->tearDown();
+				$setupManager->setupForUser($user);
 				$storage = \OC_Helper::getStorageInfo('/', null, true, false);
 				$data = [
 					'free' => $storage['free'],

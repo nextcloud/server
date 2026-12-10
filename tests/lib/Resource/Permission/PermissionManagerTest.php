@@ -13,6 +13,7 @@ use NCU\Resource\IResourceType;
 use NCU\Resource\Permission\AccessEntry;
 use NCU\Resource\Permission\APermission;
 use NCU\Resource\Permission\CorePermission;
+use NCU\Resource\Permission\IAccessManager;
 use NCU\Resource\Permission\IPermission;
 use NCU\Resource\Permission\IPermissionManager;
 use NCU\Resource\Permission\IRestrictionProvider;
@@ -21,6 +22,7 @@ use NCU\Resource\Permission\Restriction;
 use NCU\Resource\ResourceReference;
 use OC\AppFramework\Bootstrap\Coordinator;
 use OC\AppFramework\Bootstrap\RegistrationContext;
+use OC\Resource\Permission\AccessManager;
 use OC\Resource\Permission\PermissionManager;
 use OCP\Actor\Actor;
 use OCP\Actor\Principal;
@@ -40,6 +42,7 @@ class PermissionManagerTest extends TestCase {
 	private RegistrationContext $context;
 	private LoggerInterface&MockObject $logger;
 	private PermissionManager $manager;
+	private AccessManager $accessManager;
 	private Actor $alice;
 
 	/** @var array<string, object> */
@@ -60,7 +63,9 @@ class PermissionManagerTest extends TestCase {
 			};
 		});
 
-		$this->manager = new PermissionManager($coordinator, $container, $this->logger);
+		$this->accessManager = new AccessManager($container, $this->logger);
+		$this->manager = new PermissionManager($coordinator, $container, $this->logger, $this->accessManager);
+		$this->instances[IPermissionManager::class] = $this->manager;
 		$this->alice = Actor::of(Principal::user('alice'));
 	}
 
@@ -100,13 +105,31 @@ class PermissionManagerTest extends TestCase {
 
 	/**
 	 * @param list<string> $permissionIds
+	 * @param ?\Closure(Actor, list<ResourceReference>): array<string, list<AccessEntry>> $access defaults to all permissions for every user
+	 * @return object{calls: list<list<ResourceReference>>}&IResourceType
 	 */
-	private function registerResourceType(string $appId, string $id, array $permissionIds): void {
-		$this->instances[$id] = new class($id, $permissionIds) implements IResourceType {
+	private function registerResourceType(string $appId, string $id, array $permissionIds, ?\Closure $access = null): IResourceType {
+		$access ??= static function (Actor $actor, array $resources) use ($permissionIds): array {
+			$entries = [];
+			foreach ($resources as $resource) {
+				$entries[$resource->key()] = [new AccessEntry(AccessEntry::RECIPIENT_USER, $actor->principal->id, $permissionIds)];
+			}
+			return $entries;
+		};
+		$resourceType = new class($id, $permissionIds, $access) implements IResourceType {
+			/** @var list<list<ResourceReference>> */
+			public array $calls = [];
+
 			public function __construct(
 				private readonly string $id,
 				private readonly array $permissionIds,
+				private readonly \Closure $access,
 			) {
+			}
+
+			public function getAccess(Actor $actor, array $resources): array {
+				$this->calls[] = $resources;
+				return ($this->access)($actor, $resources);
 			}
 
 			public function getId(): string {
@@ -121,12 +144,16 @@ class PermissionManagerTest extends TestCase {
 				return $this->permissionIds;
 			}
 		};
+		$this->instances[$id] = $resourceType;
 		$this->context->registerResourceType($appId, $id);
+
+		return $resourceType;
 	}
 
 	/**
 	 * Core permissions, the permission tables:export as a kind of share, and the resource types
 	 * tables:table (read, download, update, share, export) and tables:row (read, update, delete).
+	 * Every user has access to all tables and rows with all permissions.
 	 */
 	private function registerTables(): void {
 		$this->registerCorePermissions();
@@ -174,8 +201,8 @@ class PermissionManagerTest extends TestCase {
 	/**
 	 * @param list<string> $expected
 	 */
-	private function assertAllowed(array $expected, ResourceReference $resource, array $entries = []): void {
-		$allowed = $this->manager->check($this->alice, $resource, $entries)->getAllowedPermissionIds();
+	private function assertAllowed(array $expected, ResourceReference $resource, ?array $entries = null): void {
+		$allowed = $this->manager->check($this->alice, ResourceAccess::entries($resource, $entries))->getAllowedPermissionIds();
 		sort($allowed);
 		sort($expected);
 		$this->assertSame($expected, $allowed);
@@ -279,7 +306,7 @@ class PermissionManagerTest extends TestCase {
 		$this->registerTables();
 
 		$this->expectException(\InvalidArgumentException::class);
-		$this->manager->check($this->alice, new ResourceReference('forms:form', '1'));
+		$this->manager->check($this->alice, ResourceAccess::entries(new ResourceReference('forms:form', '1')));
 	}
 
 	public function testCheckSameResourceTwice(): void {
@@ -287,8 +314,8 @@ class PermissionManagerTest extends TestCase {
 
 		$this->expectException(\InvalidArgumentException::class);
 		$this->manager->checkAll($this->alice, [
-			new ResourceAccess(new ResourceReference(self::TABLE, '1')),
-			new ResourceAccess(new ResourceReference(self::TABLE, '1', Principal::user('bob'))),
+			ResourceAccess::entries(new ResourceReference(self::TABLE, '1')),
+			ResourceAccess::entries(new ResourceReference(self::TABLE, '1', Principal::user('bob'))),
 		]);
 	}
 
@@ -376,7 +403,7 @@ class PermissionManagerTest extends TestCase {
 
 		$this->assertAllowed([CorePermission::Read->value], $resource, [$team]);
 		$this->assertAllowed([CorePermission::Read->value, CorePermission::Update->value], $resource, [$team, $direct]);
-		// Without entries only restrictions of the resource as a whole apply
+		// The access returned by the resource type is a direct one
 		$this->assertAllowed([CorePermission::Read->value, CorePermission::Update->value, CorePermission::Share->value, self::EXPORT], $resource);
 	}
 
@@ -405,7 +432,7 @@ class PermissionManagerTest extends TestCase {
 
 		$table = new ResourceReference(self::TABLE, '1');
 		$row = new ResourceReference(self::ROW, '1');
-		$results = $this->manager->checkAll($this->alice, [new ResourceAccess($table), new ResourceAccess($row)]);
+		$results = $this->manager->checkAll($this->alice, [ResourceAccess::entries($table), ResourceAccess::entries($row)]);
 		$this->assertSame([], $results[$table->key()]->getAllowedPermissionIds());
 		$this->assertSame([], $results[$row->key()]->getAllowedPermissionIds());
 		$this->assertFalse($results[$row->key()]->isAllowed(CorePermission::Read->value));
@@ -443,6 +470,10 @@ class PermissionManagerTest extends TestCase {
 
 			public function getPermissionIds(): array {
 				return [CorePermission::Read->value, 'forms:results'];
+			}
+
+			public function getAccess(Actor $actor, array $resources): array {
+				return [$resources[0]->key() => [new AccessEntry(AccessEntry::RECIPIENT_USER, 'alice', $this->getPermissionIds())]];
 			}
 		};
 		$this->instances['forms-permission'] = new class extends APermission {
@@ -483,9 +514,9 @@ class PermissionManagerTest extends TestCase {
 		});
 
 		$accesses = [
-			new ResourceAccess(new ResourceReference(self::TABLE, '1')),
-			new ResourceAccess(new ResourceReference(self::ROW, '1')),
-			new ResourceAccess(new ResourceReference(self::ROW, '2'), [
+			ResourceAccess::entries(new ResourceReference(self::TABLE, '1')),
+			ResourceAccess::entries(new ResourceReference(self::ROW, '1')),
+			ResourceAccess::entries(new ResourceReference(self::ROW, '2'), [
 				new AccessEntry(AccessEntry::RECIPIENT_USER, 'alice', [CorePermission::Read->value, CorePermission::Delete->value]),
 			]),
 		];
@@ -496,7 +527,7 @@ class PermissionManagerTest extends TestCase {
 		$this->assertTrue($results['tables:row/1']->isAllowed(CorePermission::Delete->value));
 		$this->assertSame([CorePermission::Read->value], $results['tables:row/2']->getAllowedPermissionIds());
 		foreach ($accesses as $access) {
-			$this->assertEquals($results[$access->resource->key()], $this->manager->check($this->alice, $access->resource, $access->entries));
+			$this->assertEquals($results[$access->resource->key()], $this->manager->check($this->alice, $access));
 		}
 	}
 
@@ -507,26 +538,135 @@ class PermissionManagerTest extends TestCase {
 		$row2 = new ResourceReference(self::ROW, '2');
 		$entries = [new AccessEntry(AccessEntry::RECIPIENT_USER, 'alice', [CorePermission::Read->value])];
 
-		$this->manager->check($this->alice, $row1);
-		$this->manager->check($this->alice, $row1);
+		$this->manager->check($this->alice, ResourceAccess::entries($row1));
+		$this->manager->check($this->alice, ResourceAccess::entries($row1));
 		$this->assertCount(1, $provider->calls);
 
 		// Only the resource that was not checked yet is passed to the provider
-		$this->manager->checkAll($this->alice, [new ResourceAccess($row1), new ResourceAccess($row2)]);
+		$this->manager->checkAll($this->alice, [ResourceAccess::entries($row1), ResourceAccess::entries($row2)]);
 		$this->assertCount(2, $provider->calls);
-		$this->assertEquals([new ResourceAccess($row2)], $provider->calls[1]);
+		$this->assertEquals([ResourceAccess::entries($row2, [
+			new AccessEntry(AccessEntry::RECIPIENT_USER, 'alice', [CorePermission::Read->value, CorePermission::Update->value, CorePermission::Delete->value]),
+		])], $provider->calls[1]);
 
-		$this->manager->check($this->alice, $row1, $entries);
-		$this->manager->check($this->alice, $row1, $entries);
+		$this->manager->check($this->alice, ResourceAccess::entries($row1, $entries));
+		$this->manager->check($this->alice, ResourceAccess::entries($row1, $entries));
 		$this->assertCount(3, $provider->calls);
 
-		$this->manager->check(Actor::of(Principal::user('bob')), $row1);
-		$this->manager->check(Actor::of(Principal::bot('summarizer', 'assistant'))->onBehalfOf(Principal::user('alice')), $row1);
+		$this->manager->check(Actor::of(Principal::user('bob')), ResourceAccess::entries($row1));
+		$this->manager->check(Actor::of(Principal::bot('summarizer', 'assistant'))->onBehalfOf(Principal::user('alice')), ResourceAccess::entries($row1));
 		$this->assertCount(5, $provider->calls);
 
 		$this->manager->clearCache();
-		$this->manager->check($this->alice, $row1);
+		$this->manager->check($this->alice, ResourceAccess::entries($row1));
 		$this->assertCount(6, $provider->calls);
+	}
+
+	public function testResourceTypeIsAskedOncePerTypeForAccessesWithoutEntries(): void {
+		$this->registerCorePermissions();
+		$share = static fn (string $key): array => [$key => [new AccessEntry(AccessEntry::RECIPIENT_GROUP, 'staff', [CorePermission::Read->value])]];
+		$tables = $this->registerResourceType('tables', self::TABLE, [CorePermission::Read->value, CorePermission::Update->value], static fn (): array => $share('tables:table/1'));
+		$rows = $this->registerResourceType('tables', self::ROW, [CorePermission::Read->value], static fn (): array => $share('tables:row/1'));
+
+		$table1 = new ResourceReference(self::TABLE, '1');
+		$table2 = new ResourceReference(self::TABLE, '2');
+		$table3 = new ResourceReference(self::TABLE, '3');
+		$row1 = new ResourceReference(self::ROW, '1');
+		$results = $this->manager->checkAll($this->alice, [
+			ResourceAccess::entries($table1),
+			ResourceAccess::entries($row1),
+			ResourceAccess::entries($table2),
+			ResourceAccess::entries($table3, [new AccessEntry(AccessEntry::RECIPIENT_USER, 'alice', [CorePermission::Update->value])]),
+		]);
+
+		$this->assertSame(['tables:table/1', 'tables:row/1', 'tables:table/2', 'tables:table/3'], array_keys($results));
+		$this->assertSame([CorePermission::Read->value], $results['tables:table/1']->getAllowedPermissionIds());
+		$this->assertSame([CorePermission::Read->value], $results['tables:row/1']->getAllowedPermissionIds());
+		// Left out by the resource type
+		$this->assertSame([], $results['tables:table/2']->getAllowedPermissionIds());
+		$this->assertSame([CorePermission::Update->value], $results['tables:table/3']->getAllowedPermissionIds());
+		$this->assertEquals([[$table1, $table2]], $tables->calls);
+		$this->assertEquals([[$row1]], $rows->calls);
+	}
+
+	public function testWithoutAccessNothingIsAllowedAndProvidersAreNotAsked(): void {
+		$this->registerTables();
+		$provider = $this->registerRestrictionProvider(static fn (): array => []);
+
+		$this->assertAllowed([], new ResourceReference(self::TABLE, '1'), []);
+		$this->assertSame([], $provider->calls);
+	}
+
+	public function testAccessOfTheResourceTypeIsCached(): void {
+		$this->registerCorePermissions();
+		$rows = $this->registerResourceType('tables', self::ROW, [CorePermission::Read->value]);
+		$provider = $this->registerRestrictionProvider(static fn (): array => []);
+		$row = new ResourceReference(self::ROW, '1');
+
+		$this->manager->check($this->alice, ResourceAccess::entries($row));
+		// The result is shared with a check that passes the same entries
+		$this->manager->check($this->alice, ResourceAccess::entries($row, [new AccessEntry(AccessEntry::RECIPIENT_USER, 'alice', [CorePermission::Read->value])]));
+		$this->manager->check($this->alice, ResourceAccess::entries($row));
+		$this->assertCount(1, $rows->calls);
+		$this->assertCount(1, $provider->calls);
+
+		$this->manager->clearCache();
+		$this->manager->check($this->alice, ResourceAccess::entries($row));
+		$this->assertCount(2, $rows->calls);
+	}
+
+	public function testFailingResourceTypeAllowsNothingAndIsNotCached(): void {
+		$this->registerCorePermissions();
+		$fail = true;
+		$this->registerResourceType('tables', self::ROW, [CorePermission::Read->value], static function (Actor $actor, array $resources) use (&$fail): array {
+			if ($fail) {
+				throw new \RuntimeException('Share storage not available');
+			}
+			return ['tables:row/1' => [new AccessEntry(AccessEntry::RECIPIENT_USER, 'alice', [CorePermission::Read->value])]];
+		});
+		$this->registerResourceType('tables', self::TABLE, [CorePermission::Read->value]);
+		$this->logger->expects($this->once())->method('error');
+
+		$row = new ResourceReference(self::ROW, '1');
+		$table = new ResourceReference(self::TABLE, '1');
+		$results = $this->manager->checkAll($this->alice, [ResourceAccess::entries($row), ResourceAccess::entries(new ResourceReference(self::ROW, '2')), ResourceAccess::entries($table)]);
+		$this->assertSame([], $results[$row->key()]->getAllowedPermissionIds());
+		$this->assertSame([CorePermission::Read->value], $results[$table->key()]->getAllowedPermissionIds());
+
+		$fail = false;
+		$this->assertAllowed([CorePermission::Read->value], $row);
+	}
+
+	public function testGetAccess(): void {
+		$this->registerCorePermissions();
+		$entry = new AccessEntry(AccessEntry::RECIPIENT_TEAM, 'sales', [CorePermission::Read->value]);
+		$fail = true;
+		$this->registerResourceType('tables', self::TABLE, [CorePermission::Read->value], static fn (): array => ['tables:table/1' => [$entry], 'tables:table/3' => []]);
+		$this->registerResourceType('tables', self::ROW, [CorePermission::Read->value], static function () use (&$fail, $entry): array {
+			if ($fail) {
+				throw new \RuntimeException('Share storage not available');
+			}
+			return ['tables:row/1' => [$entry]];
+		});
+		$this->logger->expects($this->once())->method('error');
+
+		$resources = [
+			new ResourceReference(self::TABLE, '1'),
+			new ResourceReference(self::TABLE, '2'),
+			new ResourceReference(self::TABLE, '3'),
+			new ResourceReference(self::ROW, '1'),
+		];
+		$this->assertSame(['tables:table/1' => [$entry]], $this->accessManager->getAccess($this->alice, $resources));
+
+		$fail = false;
+		$this->assertSame(['tables:table/1' => [$entry], 'tables:row/1' => [$entry]], $this->accessManager->getAccess($this->alice, $resources));
+	}
+
+	public function testGetAccessForUnregisteredResourceType(): void {
+		$this->assertInstanceOf(AccessManager::class, Server::get(IAccessManager::class));
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->accessManager->getAccess($this->alice, [new ResourceReference('forms:form', '1')]);
 	}
 
 	public function testApplicablePermissionsAreReadOncePerResourceType(): void {
@@ -534,14 +674,183 @@ class PermissionManagerTest extends TestCase {
 		$resourceType = $this->createMock(IResourceType::class);
 		$resourceType->method('getId')->willReturn(self::ROW);
 		$resourceType->expects($this->once())->method('getPermissionIds')->willReturn([CorePermission::Read->value]);
+		$resourceType->method('getAccess')->willReturn([
+			'tables:row/1' => [new AccessEntry(AccessEntry::RECIPIENT_USER, 'alice', [CorePermission::Read->value])],
+			'tables:row/2' => [new AccessEntry(AccessEntry::RECIPIENT_USER, 'alice', [CorePermission::Read->value])],
+		]);
 		$this->instances[self::ROW] = $resourceType;
 		$this->context->registerResourceType('tables', self::ROW);
 
 		$results = $this->manager->checkAll($this->alice, [
-			new ResourceAccess(new ResourceReference(self::ROW, '1')),
-			new ResourceAccess(new ResourceReference(self::ROW, '2')),
+			ResourceAccess::entries(new ResourceReference(self::ROW, '1')),
+			ResourceAccess::entries(new ResourceReference(self::ROW, '2')),
 		]);
 
 		$this->assertSame([CorePermission::Read->value], $results['tables:row/2']->getAllowedPermissionIds());
+	}
+
+	/**
+	 * @param list<string> $expected
+	 * @param list<string> $aggregated
+	 */
+	private function assertAggregatedAllowed(array $expected, ResourceReference $resource, array $aggregated): void {
+		$allowed = $this->manager->checkAll($this->alice, [ResourceAccess::aggregated($resource, $aggregated)])[$resource->key()]->getAllowedPermissionIds();
+		sort($allowed);
+		sort($expected);
+		$this->assertSame($expected, $allowed);
+	}
+
+	/**
+	 * Alice is a visitor of the team sales, which only allows to read.
+	 */
+	private function registerVisitorOfSales(): IRestrictionProvider {
+		$onlyRead = array_values(array_filter(
+			array_column(CorePermission::cases(), 'value'),
+			static fn (string $id): bool => $id !== CorePermission::Read->value,
+		));
+		return $this->registerRestrictionProvider(static function (Actor $actor, array $accesses) use ($onlyRead): \Generator {
+			foreach ($accesses as $access) {
+				yield Restriction::forRecipient($access->resource, AccessEntry::RECIPIENT_TEAM, 'sales', $onlyRead);
+			}
+		});
+	}
+
+	/**
+	 * The table is shared with the team sales and with alice directly.
+	 *
+	 * @return object{calls: list<list<ResourceReference>>}&IResourceType
+	 */
+	private function registerSharedTable(bool &$fail = false): IResourceType {
+		$this->registerCorePermissions();
+		$this->registerPermission('tables', self::EXPORT, CorePermission::Share);
+		return $this->registerResourceType('tables', self::TABLE, [
+			CorePermission::Read->value,
+			CorePermission::DOWNLOAD,
+			CorePermission::Update->value,
+			CorePermission::Share->value,
+			self::EXPORT,
+		], static function (Actor $actor, array $resources) use (&$fail): array {
+			if ($fail) {
+				throw new \RuntimeException('Share storage not available');
+			}
+			return [$resources[0]->key() => [
+				new AccessEntry(AccessEntry::RECIPIENT_TEAM, 'sales', [CorePermission::Read->value, CorePermission::DOWNLOAD, CorePermission::Update->value, self::EXPORT]),
+				new AccessEntry(AccessEntry::RECIPIENT_USER, 'alice', [CorePermission::Read->value, CorePermission::Update->value]),
+			]];
+		});
+	}
+
+	public function testAggregatedPermissionsWithoutRecipientRestrictionsAreNotSplit(): void {
+		$this->registerTables();
+		$provider = $this->registerRestrictionProvider(static fn (Actor $actor, array $accesses): array => [
+			Restriction::forResource($accesses[0]->resource, [CorePermission::Update->value]),
+		]);
+
+		$table = new ResourceReference(self::TABLE, '1');
+		$this->assertAggregatedAllowed([CorePermission::Read->value, CorePermission::Share->value], $table, [CorePermission::Read->value, CorePermission::Update->value, CorePermission::Share->value]);
+		$this->assertEquals([[ResourceAccess::aggregated($table, [CorePermission::Read->value, CorePermission::Update->value, CorePermission::Share->value])]], $provider->calls);
+		$this->assertSame([], $this->instances[self::TABLE]->calls);
+	}
+
+	public function testRecipientRestrictionSplitsAggregatedPermissionsByTheAccessEntries(): void {
+		$tables = $this->registerSharedTable();
+		$this->registerVisitorOfSales();
+
+		// Through the team only read and download as a kind of read are left, the direct share still allows to update
+		$this->assertAggregatedAllowed(
+			[CorePermission::Read->value, CorePermission::DOWNLOAD, CorePermission::Update->value],
+			new ResourceReference(self::TABLE, '1'),
+			[CorePermission::Read->value, CorePermission::DOWNLOAD, CorePermission::Update->value, CorePermission::Share->value, self::EXPORT],
+		);
+		$this->assertCount(1, $tables->calls);
+	}
+
+	public function testRecipientRestrictionKeepsAggregatedPermissionsItDoesNotRestrict(): void {
+		$tables = $this->registerSharedTable();
+		$this->registerRestrictionProvider(static fn (Actor $actor, array $accesses): array => [
+			Restriction::forRecipient($accesses[0]->resource, AccessEntry::RECIPIENT_TEAM, 'sales', [self::EXPORT]),
+		]);
+
+		// Export is only granted through the team, share is granted by no access entry but not restricted either
+		$this->assertAggregatedAllowed(
+			[CorePermission::Read->value, CorePermission::DOWNLOAD, CorePermission::Update->value, CorePermission::Share->value],
+			new ResourceReference(self::TABLE, '1'),
+			[CorePermission::Read->value, CorePermission::DOWNLOAD, CorePermission::Update->value, CorePermission::Share->value, self::EXPORT],
+		);
+		$this->assertCount(1, $tables->calls);
+	}
+
+	public function testRecipientRestrictionOfPermissionsThatAreNotGrantedDoesNotSplitAggregatedPermissions(): void {
+		$tables = $this->registerSharedTable();
+		$this->registerVisitorOfSales();
+		$this->logger->expects($this->never())->method('warning');
+
+		$this->assertAggregatedAllowed([CorePermission::Read->value], new ResourceReference(self::TABLE, '1'), [CorePermission::Read->value]);
+		$this->assertSame([], $tables->calls);
+	}
+
+	public function testResultIsLimitedToTheAggregatedPermissions(): void {
+		$this->registerSharedTable();
+		$this->registerVisitorOfSales();
+
+		$this->assertAggregatedAllowed([CorePermission::Read->value], new ResourceReference(self::TABLE, '1'), [CorePermission::Read->value]);
+	}
+
+	public function testRecipientRestrictionAppliesToTheWholeResourceWithoutAccessEntries(): void {
+		$this->registerTables();
+		$tables = $this->registerResourceType('tables', 'tables:view', [CorePermission::Read->value, CorePermission::Update->value], static fn (): array => []);
+		$this->registerVisitorOfSales();
+		$this->logger->expects($this->once())->method('warning');
+
+		$view = new ResourceReference('tables:view', '1');
+		$this->assertAggregatedAllowed([CorePermission::Read->value], $view, [CorePermission::Read->value, CorePermission::Update->value]);
+		$this->assertAggregatedAllowed([CorePermission::Read->value], $view, [CorePermission::Read->value, CorePermission::Update->value]);
+		$this->assertCount(1, $tables->calls);
+	}
+
+	public function testFailingResourceTypeAppliesRecipientRestrictionToTheWholeResourceAndIsNotCached(): void {
+		$fail = true;
+		$tables = $this->registerSharedTable($fail);
+		$this->registerVisitorOfSales();
+		$this->logger->expects($this->once())->method('error');
+		$this->logger->expects($this->once())->method('warning');
+
+		$table = new ResourceReference(self::TABLE, '1');
+		$aggregated = [CorePermission::Read->value, CorePermission::Update->value];
+		$this->assertAggregatedAllowed([CorePermission::Read->value], $table, $aggregated);
+
+		$fail = false;
+		$this->assertAggregatedAllowed([CorePermission::Read->value, CorePermission::Update->value], $table, $aggregated);
+		$this->assertCount(2, $tables->calls);
+	}
+
+	public function testEmptyAggregatedPermissionsAllowNothing(): void {
+		$this->registerTables();
+		$provider = $this->registerRestrictionProvider(static fn (): array => []);
+
+		$this->assertAggregatedAllowed([], new ResourceReference(self::TABLE, '1'), []);
+		$this->assertSame([], $provider->calls);
+		$this->assertSame([], $this->instances[self::TABLE]->calls);
+	}
+
+	public function testAggregatedResultsAreCachedPerPermissions(): void {
+		$this->registerTables();
+		$provider = $this->registerRestrictionProvider(static fn (): array => []);
+		$row = new ResourceReference(self::ROW, '1');
+
+		$this->assertAggregatedAllowed([CorePermission::Read->value], $row, [CorePermission::Read->value]);
+		$this->assertAggregatedAllowed([CorePermission::Read->value], $row, [CorePermission::Read->value]);
+		$this->assertCount(1, $provider->calls);
+
+		$this->assertAggregatedAllowed([CorePermission::Read->value, CorePermission::Update->value], $row, [CorePermission::Read->value, CorePermission::Update->value]);
+		$this->assertCount(2, $provider->calls);
+
+		// The order and duplicates of the permissions do not matter
+		$this->assertAggregatedAllowed([CorePermission::Read->value, CorePermission::Update->value], $row, [CorePermission::Update->value, CorePermission::Read->value, CorePermission::Update->value]);
+		$this->assertCount(2, $provider->calls);
+
+		// Entries with the same permissions are a different access
+		$this->assertAllowed([CorePermission::Read->value], $row, [new AccessEntry(AccessEntry::RECIPIENT_USER, 'alice', [CorePermission::Read->value])]);
+		$this->assertCount(3, $provider->calls);
 	}
 }

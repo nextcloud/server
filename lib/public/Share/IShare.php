@@ -280,7 +280,7 @@ interface IShare {
 	 * @return IShare The modified object
 	 * @since 9.0.0
 	 */
-	public function setPermissions($permissions);
+	public function setPermissions(int $permissions): self;
 
 	/**
 	 * Get the share permissions
@@ -288,7 +288,7 @@ interface IShare {
 	 * @return int-mask-of<Constants::PERMISSION_*>
 	 * @since 9.0.0
 	 */
-	public function getPermissions();
+	public function getPermissions(): int;
 
 	/**
 	 * Create share attributes object

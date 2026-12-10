@@ -149,9 +149,9 @@ class Notifier implements INotifier {
 			$diffLabel = implode(', ', $firstThreeComponents);
 
 			if ($diff->invert) {
-				$title = $this->l10n->t('%s (in %s)', [$title, $diffLabel]);
+				$title = $this->l10n->t('%1$s (in %2$s)', [$title, $diffLabel]);
 			} else {
-				$title = $this->l10n->t('%s (%s ago)', [$title, $diffLabel]);
+				$title = $this->l10n->t('%1$s (%2$s ago)', [$title, $diffLabel]);
 			}
 		}
 

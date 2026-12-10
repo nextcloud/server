@@ -383,7 +383,7 @@ class Database extends ABackend implements
 	 * @return array|false User if found, false otherwise
 	 */
 	private function getUser(string $loginName, bool $tryEmail = true): array|false {
-		if (isset($this->cache[$loginName])) {
+		if (isset($this->cache[$loginName]) && ($this->cache[$loginName] !== false || !$tryEmail)) {
 			return $this->cache[$loginName];
 		}
 		if ($tryEmail && $this->cacheByEmail->hasKey($loginName)) {
@@ -432,11 +432,13 @@ class Database extends ABackend implements
 					return $this->cache[$uid];
 				}
 			}
+
+			// Not found by email, so cache as not existing
+			$this->cacheByEmail[$loginName] = false;
 		}
 
 		// Not found by uid nor email, so cache as not existing
 		$this->cache[$loginName] = false;
-		$this->cacheByEmail[$loginName] = false;
 		return false;
 	}
 

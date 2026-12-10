@@ -164,7 +164,7 @@ class TasksSearchProvider extends ACalendarSearchProvider {
 
 			if ($taskComponent->DUE->hasTime()) {
 				$formattedTime = $this->l10n->l('time', $dueDateTime, ['width' => 'short']);
-				$formattedSubline = $this->l10n->t('Due on %s by %s', [$formattedDate, $formattedTime]);
+				$formattedSubline = $this->l10n->t('Due on %1$s by %2$s', [$formattedDate, $formattedTime]);
 			} else {
 				$formattedSubline = $this->l10n->t('Due on %s', [$formattedDate]);
 			}

@@ -89,8 +89,6 @@ OC.L10N.register(
     "User profile Website will be set from the specified attribute" : "خانة موقع الويب في الملف الشخصي للمستخدم سيتم تعيينها من الخاصّية المحددة",
     "Address Field" : "خانة العنوان",
     "User profile Address will be set from the specified attribute" : "خانة العنوان في الملف الشخصي للمستخدم سيتم تعيينها من الخاصّية المُحدّدة",
-    "Twitter Field" : "خانة حساب تويتر",
-    "User profile Twitter will be set from the specified attribute" : "خانة حساب تويتر في الملف الشخصي للمستخدم سوف يتم تعيينها من الخاصّية المُحدّدة",
     "Fediverse Field" : "خانة حساب Fediverse",
     "User profile Fediverse will be set from the specified attribute" : "خانة حساب Fediverse في الملف الشخصي للمستخدم سوف يتم تعيينها من الخاصّية المُحدّدة",
     "Organisation Field" : "خانة المؤسسة organization",
@@ -118,7 +116,6 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "حدث خطأ غير محدد. يرجى التحقق من السجل والإعدادات.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "عامل تصفية البحث غير صالح؛ ربما بسبب مشكلات في بناء الجملة مثل عدم تساوي عدد الأقواس المفتوحة والمغلقة. يرجي المراجعة.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "حدث خطأ في الاتصال بـ LDAP/AD. يرجى التحقق من المضيف host، والمنفذ port، وبيانات تسجيل الدخول.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "العنصر النائب placeholder ـ \"%u مُعرّف\". سيتم استبداله باسم دخول عند الاستعلام من LDAP/AD.",
     "LDAP/AD Username:" : "اسم مستخدم LDAP/AD ـ : ",
     "LDAP/AD Email Address:" : "عنوان البريد الالكتروني LDAP/AD ـ :",
     "Other Attributes:" : "خصائص أخري:",
@@ -163,6 +160,9 @@ OC.L10N.register(
     "An error occurred" : "حدث خطأ",
     "Mode switch" : "تبديل النمط",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "تفعيل الوضع سوف ينتج عنه تمكين استعلامات بروتوكولLDAP التلقائية. وقد يستغرق الأمر بعض الوقت بناء على حجم LDAP خاصتك. هل ما زلت تريد تفعيل الوضع؟",
-    "Confirm" : "تأكيد"
+    "Confirm" : "تأكيد",
+    "Twitter Field" : "خانة حساب تويتر",
+    "User profile Twitter will be set from the specified attribute" : "خانة حساب تويتر في الملف الشخصي للمستخدم سوف يتم تعيينها من الخاصّية المُحدّدة",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "العنصر النائب placeholder ـ \"%u مُعرّف\". سيتم استبداله باسم دخول عند الاستعلام من LDAP/AD."
 },
 "nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;");

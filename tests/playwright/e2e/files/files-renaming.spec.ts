@@ -140,6 +140,8 @@ test.describe('Files: Rename nodes', () => {
 		// Start with a small viewport so only a few rows fit
 		await page.setViewportSize({ width: 768, height: 500 })
 		await filesListPage.open()
+		// the rows are needed to measure their height
+		await expect(filesListPage.getRowForFile('file.txt')).toBeVisible()
 
 		// Measure the DOM to calculate the exact height that shows only 4 rows
 		const viewportHeight = await page.evaluate(() => {

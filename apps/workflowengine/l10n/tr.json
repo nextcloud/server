@@ -19,18 +19,11 @@
     "File copied" : "Dosya kopyalandı",
     "Tag assigned" : "Etiket atandı",
     "Someone" : "Biri",
-    "%s created %s" : "%s oluşturuldu%s",
-    "%s modified %s" : "%s değiştirildi%s",
-    "%s deleted %s" : "%s silindi%s",
-    "%s accessed %s" : "%s erişildi %s",
-    "%s renamed %s" : "%s yeniden adlandırıldı%s",
-    "%s copied %s" : "%s kopyalandı%s",
     "%1$s assigned %2$s to %3$s" : "%1$s atandı %2$s => %3$s",
     "Operation #%s does not exist" : "#%s işlemi bulunamadı",
     "Entity %s is invalid" : "%s varlığı geçersiz",
     "Entity %s does not exist" : "%s varlığı bulunamadı",
     "No events are chosen." : "Herhangi bir etkinlik seçilmemiş.",
-    "Entity %s has no event %s" : "%s varlığının herhangi bir etkinliği yok %s",
     "The provided operation data is too long" : "Belirtilen işlem verileri çok uzun",
     "Operation %s is invalid" : "%s işlemi geçersiz",
     "Operation %s does not exist" : "%s işlemi bulunamadı",
@@ -126,6 +119,13 @@
     "Request user agent" : "Kullanıcı uygulaması istensin",
     "Group membership" : "Grup üyeliği",
     "is member of" : "şunun üyesi olan",
-    "is not member of" : "şunun üyesi olmayan"
+    "is not member of" : "şunun üyesi olmayan",
+    "%s created %s" : "%s oluşturuldu%s",
+    "%s modified %s" : "%s değiştirildi%s",
+    "%s deleted %s" : "%s silindi%s",
+    "%s accessed %s" : "%s erişildi %s",
+    "%s renamed %s" : "%s yeniden adlandırıldı%s",
+    "%s copied %s" : "%s kopyalandı%s",
+    "Entity %s has no event %s" : "%s varlığının herhangi bir etkinliği yok %s"
 },"pluralForm" :"nplurals=2; plural=(n > 1);"
 }

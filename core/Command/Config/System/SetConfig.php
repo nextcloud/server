@@ -72,18 +72,18 @@ class SetConfig extends Base {
 				array_slice($configNames, 1), $existingValue, $configValue['value'], $updateOnly
 			);
 
-			$this->systemConfig->setValue($configName, $newValue);
+			$changed = $this->systemConfig->setValue($configName, $newValue);
 		} else {
 			if ($updateOnly && !in_array($configName, $this->systemConfig->getKeys(), true)) {
 				throw new \UnexpectedValueException('Config parameter does not exist');
 			}
 
-			$this->systemConfig->setValue($configName, $configValue['value']);
+			$changed = $this->systemConfig->setValue($configName, $configValue['value']);
 		}
 
 		$readableValue = $this->getReadableValue($configNames, $configValue);
 
-		$output->writeln('<info>System config value ' . implode(' => ', $configNames) . ' set to ' . $readableValue . '</info>');
+		$output->writeln('<info>System config value ' . implode(' => ', $configNames) . ($changed ? ' set to ' : ' already set to ') . $readableValue . '</info>');
 		return 0;
 	}
 

@@ -94,8 +94,6 @@
     "User profile Website will be set from the specified attribute" : "O Website no perfil do usuário será definido a partir do atributo especificado",
     "Address Field" : "Campo de Endereço",
     "User profile Address will be set from the specified attribute" : "O Endereço no perfil do usuário será definido a partir do atributo especificado",
-    "Twitter Field" : "Campo de Twitter",
-    "User profile Twitter will be set from the specified attribute" : "O Twitter no perfil do usuário será definido a partir do atributo especificado",
     "Fediverse Field" : "Campo de Fediverso",
     "User profile Fediverse will be set from the specified attribute" : "O Fediverso no perfil do usuário será definido a partir do atributo especificado",
     "Organisation Field" : "Campo de Organização",
@@ -128,14 +126,12 @@
     "An unspecified error occurred. Please check log and settings." : "Ocorreu um erro não especificado. Verifique o log e as configurações.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "O filtro de pesquisa é inválido, provavelmente devido a questões de sintaxe, como número ímpar de colchetes abertos e fechados. Por favor, revise.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "Ocorreu um erro de conexão com o LDAP/AD. Verifique o hospedeiro, a porta e as credenciais.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "O espaço reservado \"%uid\" está faltando. Ele será substituído pelo nome de login ao consultar o LDAP/AD.",
     "When logging in, {instanceName} will find the user based on the following attributes:" : "Ao fazer login, {instanceName} encontrará o usuário com base nos seguintes atributos:",
     "Allows login against the LDAP/AD username, which is either 'uid' or 'sAMAccountName' and will be detected." : "Permite o login com o nome de usuário LDAP/AD, que pode ser 'uid' ou 'sAMAccountName' e será detectado.",
     "LDAP/AD Username:" : "Nome de usuário LDAP/AD:",
     "Allows login against an email attribute. 'mail' and 'mailPrimaryAddress' allowed." : "Permite o login com base em um atributo de e-mail. Os atributos 'mail' e 'mailPrimaryAddress' são permitidos.",
     "LDAP/AD Email Address:" : "Endereço de E-mail LDAP/AD:",
     "Other Attributes:" : "Outros Atributos:",
-    "Defines the filter to apply, when login is attempted. `%uid` replaces the username in the login action. Example: `uid=%uid`" : "Define o filtro a ser aplicado quando for feita uma tentativa de login. `%uid` substitui o nome de usuário na ação de login. Exemplo: `uid=%uid`",
     "Attempts to receive a DN for the given login name and the current login filter" : "Tenta receber um DN para o nome de login fornecido e o filtro de login atual",
     "Test Login name" : "Testar o nome de login",
     "Verify settings" : "Verificar configurações",
@@ -201,7 +197,11 @@
     "Mode switch" : "Trocar de modo",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Mudar o modo irá permitir consultas LDAP automáticas. Dependendo do tamanho do LDAP isso pode demorar um pouco. Você ainda quer mudar o modo?",
     "Confirm" : "Confirmar",
+    "Twitter Field" : "Campo de Twitter",
+    "User profile Twitter will be set from the specified attribute" : "O Twitter no perfil do usuário será definido a partir do atributo especificado",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "O espaço reservado \"%uid\" está faltando. Ele será substituído pelo nome de login ao consultar o LDAP/AD.",
     "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Define o filtro a ser aplicado quando for tentado o login. `%%uid` substitui o nome de usuário na ação de login. Exemplo: `uid=%%uid`",
-    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "O filtro especifica quais usuários LDAP terão acesso à instância {instanceName}."
+    "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "O filtro especifica quais usuários LDAP terão acesso à instância {instanceName}.",
+    "Defines the filter to apply, when login is attempted. `%uid` replaces the username in the login action. Example: `uid=%uid`" : "Define o filtro a ser aplicado quando for feita uma tentativa de login. `%uid` substitui o nome de usuário na ação de login. Exemplo: `uid=%uid`"
 },"pluralForm" :"nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }
