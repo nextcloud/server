@@ -184,6 +184,14 @@ describe('Organization template folder settings', () => {
 		expect(component.queryByRole('button', { name: 'Open folder' })).toBeNull()
 	})
 
+	it('explains why organization templates are unavailable with per-user encryption', async () => {
+		vi.mocked(axios.get).mockResolvedValue({ data: { ocs: { data: { template_path: '', available: false, owner: '', owner_display_name: '', supported: false } } } })
+		const component = render(FilesAppSettingsTemplates, { props: { organization: true } })
+		await waitFor(() => expect(component.getByText(/server-side encryption uses per-user keys/)).toBeVisible())
+		expect(component.getByRole('button', { name: 'Organization template folder' })).toBeDisabled()
+		expect(component.queryByText(/no longer available/)).toBeNull()
+	})
+
 	it('allows clearing a deleted organization folder', async () => {
 		vi.mocked(axios.get).mockResolvedValue({ data: { ocs: { data: { template_path: '', available: false, owner: 'admin' } } } })
 		vi.mocked(axios.put).mockResolvedValue({ data: { ocs: { data: { template_path: '', available: false, owner: '' } } } })

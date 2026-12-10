@@ -27,9 +27,10 @@ const emit = defineEmits<{
 }>()
 
 const templateDirectory = props.organization
-	? reactive({ template_path: '', available: false, owner: '', owner_display_name: '' })
+	? reactive({ template_path: '', available: false, owner: '', owner_display_name: '', supported: true })
 	: personalTemplateDirectory
 const ownFolder = computed(() => !props.organization || ('owner' in templateDirectory && templateDirectory.owner === getCurrentUser()?.uid))
+const unsupported = computed(() => 'supported' in templateDirectory && !templateDirectory.supported)
 const organizationUrl = generateOcsUrl('apps/files/api/v1/templates/organization')
 const loading = ref(true)
 const loadFailed = ref(false)
@@ -143,11 +144,14 @@ async function chooseFolder() {
 				{{ t('files', 'Retry') }}
 			</NcButton>
 		</NcNoteCard>
+		<NcNoteCard v-if="unsupported" type="warning">
+			{{ t('files', 'Organization templates are not available because server-side encryption uses per-user keys. Only the person who chose the folder could use its templates.') }}
+		</NcNoteCard>
 		<NcFormBox>
 			<NcFormBoxButton
 				:label="organization ? t('files', 'Organization template folder') : t('files', 'Personal template folder')"
 				:description="loading ? t('files', 'Loading …') : templateDirectory.template_path || t('files', 'No folder selected')"
-				:disabled="disabled"
+				:disabled="disabled || unsupported"
 				@click="chooseFolder">
 				<template #icon>
 					<div v-if="templateDirectory.template_path || (organization && 'owner' in templateDirectory && templateDirectory.owner)" class="template-settings__actions">
@@ -187,7 +191,7 @@ async function chooseFolder() {
 				</template>
 			</NcFormBoxButton>
 		</NcFormBox>
-		<NcNoteCard v-if="!loading && !loadFailed && (templateDirectory.template_path || (organization && 'owner' in templateDirectory && templateDirectory.owner)) && !templateDirectory.available" type="warning">
+		<NcNoteCard v-if="!loading && !loadFailed && !unsupported && (templateDirectory.template_path || (organization && 'owner' in templateDirectory && templateDirectory.owner)) && !templateDirectory.available" type="warning">
 			{{ t('files', 'This folder is no longer available. Choose another folder or clear the selection.') }}
 		</NcNoteCard>
 	</NcAppSettingsSection>
