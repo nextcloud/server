@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\DAV\Tests\unit\Connector\Sabre;
 
+use Icewind\Streams\CallbackWrapper;
 use OC\AppFramework\Http\Request;
 use OC\Files\Filesystem;
 use OC\Files\Storage\Local;
@@ -19,16 +20,20 @@ use OCA\DAV\Connector\Sabre\Exception\FileLocked;
 use OCA\DAV\Connector\Sabre\Exception\Forbidden;
 use OCA\DAV\Connector\Sabre\Exception\InvalidPath;
 use OCA\DAV\Connector\Sabre\File;
+use OCA\DAV\Upload\AssemblyStream;
 use OCP\Constants;
 use OCP\Encryption\Exceptions\GenericEncryptionException;
+use OCP\Files\Cache\IUpdater;
 use OCP\Files\EntityTooLargeException;
 use OCP\Files\FileInfo;
 use OCP\Files\ForbiddenException;
+use OCP\Files\GenericFileException;
 use OCP\Files\InvalidContentException;
 use OCP\Files\InvalidPathException;
 use OCP\Files\LockNotAcquiredException;
 use OCP\Files\NotPermittedException;
 use OCP\Files\Storage\IStorage;
+use OCP\Files\Storage\IWriteStreamStorage;
 use OCP\Files\StorageNotAvailableException;
 use OCP\IConfig;
 use OCP\IRequestId;
@@ -590,6 +595,109 @@ class FileTest extends TestCase {
 	}
 
 	/**
+	 * A storage write that fails must not be reported as success just because the
+	 * request carried no content-length to check against - the MOVE that assembles
+	 * a chunked upload never does, so this used to answer 204 while the storage
+	 * still held the previous content.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'storageWritesProvider')]
+	public function testPutChecksStorageWriteWithoutContentLength(string $content, \Closure $writeStream, bool $fails, bool $assembly = true): void {
+		$storage = $this->createMock(IWriteStreamStorage::class);
+		$storage->method('getId')->willReturn('object::user:' . $this->user);
+		// object stores write straight to the final path
+		$storage->method('needsPartFile')->willReturn(false);
+		$storage->method('instanceOfStorage')
+			->willReturnCallback(fn (string $class): bool => $class === IWriteStreamStorage::class);
+		$storage->method('writeStream')->willReturnCallback($writeStream);
+		// let the bookkeeping that follows a successful write run, so that a
+		// swallowed failure shows up as "no exception" rather than as a side effect
+		$storage->method('getUpdater')->willReturn($this->createMock(IUpdater::class));
+
+		$info = new \OC\Files\FileInfo('/test.txt', $this->getMockStorage(), null, [
+			'permissions' => Constants::PERMISSION_ALL,
+			'type' => FileInfo::TYPE_FILE,
+			'etag' => 'etag',
+		], null);
+
+		/** @var View&MockObject */
+		$view = $this->getMockBuilder(View::class)
+			->onlyMethods(['resolvePath', 'getRelativePath', 'file_exists', 'putFileInfo', 'getFileInfo'])
+			->getMock();
+		$view->expects($this->any())
+			->method('resolvePath')
+			->willReturn([$storage, 'files/test.txt']);
+		$view->expects($this->any())
+			->method('getRelativePath')
+			->willReturnArgument(0);
+		$view->expects($this->any())
+			->method('file_exists')
+			->willReturn(true);
+		$view->expects($this->any())
+			->method('putFileInfo')
+			->willReturn(true);
+		$view->expects($this->any())
+			->method('getFileInfo')
+			->willReturn($info);
+
+		// the assembly MOVE of a chunked upload sends no content-length
+		$request = new Request([
+			'method' => 'MOVE',
+		], $this->requestId, $this->config, null);
+
+		$file = new File($view, $info, null, $request);
+
+		if ($assembly) {
+			$chunk = $this->createMock(\Sabre\DAV\IFile::class);
+			$chunk->method('getName')->willReturn('00001');
+			$chunk->method('get')->willReturn($content);
+			$chunk->method('getSize')->willReturn(strlen($content));
+			$source = AssemblyStream::wrap([$chunk]);
+		} else {
+			$source = $this->getStream($content);
+		}
+
+		if ($fails) {
+			$this->expectException(\Sabre\DAV\Exception::class);
+		}
+		$file->put($source);
+		$this->addToAssertionCount(1);
+	}
+
+	public static function storageWritesProvider(): array {
+		return [
+			'throws before reading' => ['irrelevant', static function (): int {
+				throw new GenericFileException('Error while writing stream to object store');
+			}, true],
+			'throws after reading everything' => ['irrelevant', static function (string $path, $stream): int {
+				stream_get_contents($stream);
+				throw new GenericFileException('Error while writing stream to object store');
+			}, true],
+			'returns a short count' => ['irrelevant', static function (string $path, $stream): int {
+				return strlen(stream_get_contents($stream)) - 1;
+			}, true],
+			// what the encryption wrapper does when copying into its target fails
+			'returns zero' => ['irrelevant', static function (string $path, $stream): int {
+				stream_get_contents($stream);
+				return 0;
+			}, true],
+			// object stores hash the body before sending it, then rewind and send it
+			'reads twice and returns the size' => ['irrelevant', static function (string $path, $stream): int {
+				stream_get_contents($stream);
+				rewind($stream);
+				return strlen(stream_get_contents($stream));
+			}, false],
+			'writes an empty file' => ['', static function (string $path, $stream): int {
+				return strlen(stream_get_contents($stream));
+			}, false],
+			// a MOVE of a file that is not a chunk assembly: an encrypted source
+			// reports its encrypted size, so its size says nothing about the write
+			'not an assembly' => ['irrelevant', static function (string $path, $stream): int {
+				return strlen(stream_get_contents($stream)) - 1;
+			}, false, false],
+		];
+	}
+
+	/**
 	 * Test exception during final rename in simple upload mode
 	 */
 	public function testSimplePutFailsMoveFromStorage(): void {
@@ -1126,6 +1234,60 @@ class FileTest extends TestCase {
 		$view->unlockFile('root/file.txt', ILockingProvider::LOCK_SHARED);
 
 		$this->assertEquals('new content', $view->file_get_contents('root/file.txt'));
+	}
+
+	/**
+	 * An upload that is interrupted while overwriting an existing file must not
+	 * destroy what is already there: the data goes into a part file first and is
+	 * only renamed over the target once it is complete.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'overwriteNameProvider')]
+	public function testPutOverwriteInterruptedKeepsOriginal(string $name): void {
+		$view = new View('/' . $this->user . '/files');
+		$view->file_put_contents($name, 'original content');
+
+		[$targetStorage] = $view->resolvePath($name);
+		if (!$targetStorage->needsPartFile()) {
+			// object stores write straight to the final path, so there is no part
+			// file to protect the previous content - nothing to assert here
+			$this->markTestSkipped('Storage does not use part files');
+		}
+
+		$file = new File($view, $view->getFileInfo($name));
+
+		$read = 0;
+		$data = CallbackWrapper::wrap($this->getStream('new content'), function ($count) use (&$read): void {
+			$read += $count;
+			if ($read > 3) {
+				throw new \RuntimeException('connection lost mid upload');
+			}
+		});
+
+		// beforeMethod locks
+		$view->lockFile($name, ILockingProvider::LOCK_SHARED);
+		try {
+			$file->put($data);
+			$this->fail('Expected the interrupted upload to fail');
+		} catch (\Sabre\DAV\Exception $e) {
+			// expected
+		} finally {
+			// afterMethod unlocks
+			$view->unlockFile($name, ILockingProvider::LOCK_SHARED);
+		}
+
+		// read straight from the storage: a failed write must not have touched it,
+		// whatever the view still holds a lock on
+		[$storage, $internalPath] = $view->resolvePath($name);
+		$this->assertEquals('original content', $storage->file_get_contents($internalPath));
+		$this->assertEmpty($this->listPartFiles($view, ''), 'No stray part files');
+	}
+
+	public static function overwriteNameProvider(): array {
+		return [
+			'short name' => ['interrupted.txt'],
+			// too long to keep in the part file name, so the part file is hashed
+			'long name' => [str_repeat('a', 240) . '.txt'],
+		];
 	}
 
 	public function testPutLockExpired(): void {
