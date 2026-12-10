@@ -43,9 +43,14 @@ class Client implements IClient {
 
 	private function buildRequestOptions(array $options): array {
 		$defaults = [
-			RequestOptions::VERIFY => $this->getCertBundle(),
 			RequestOptions::TIMEOUT => IClient::DEFAULT_REQUEST_TIMEOUT,
 		];
+		// Only look up the certificate bundle if the caller does not provide its
+		// own 'verify' option: the bundle may be stored on the primary storage,
+		// so looking it up for a primary storage request would recurse
+		if (!\array_key_exists(RequestOptions::VERIFY, $options)) {
+			$defaults[RequestOptions::VERIFY] = $this->getCertBundle();
+		}
 
 		$this->applyHttp2Defaults($defaults);
 		$options['nextcloud']['allow_local_address'] = $this->isLocalAddressAllowed($options);
