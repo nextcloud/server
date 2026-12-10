@@ -38,6 +38,10 @@ export interface IToken {
 	 * Last activity as UNIX timestamp (in seconds)
 	 */
 	lastActivity: number
+	/**
+	 * Hard expiration date set by the server's maximum lifetime, as UNIX timestamp (in seconds)
+	 */
+	maxExpires?: number | null
 	name: string
 	type: TokenType
 	scope: ITokenScope
@@ -114,6 +118,22 @@ export const useAuthTokenStore = defineStore('auth-token', {
 
 			this.tokens.push(data.deviceToken)
 			logger.debug('App token created')
+			return data
+		},
+
+		/**
+		 * Replace the secret of an app password, keeping its name and access
+		 *
+		 * @param token Token to regenerate
+		 */
+		async regenerateToken(token: IToken) {
+			logger.debug('Regenerating app token', { token })
+
+			// Let the failure reach the caller, like addToken
+			const { data } = await axios.post<ITokenResponse>(`${BASE_URL}/${token.id}/regenerate`, {}, { confirmPassword: PwdConfirmationMode.Strict })
+
+			this.tokens = [...this.tokens.filter(({ id }) => id !== token.id), data.deviceToken]
+			logger.debug('App token regenerated')
 			return data
 		},
 

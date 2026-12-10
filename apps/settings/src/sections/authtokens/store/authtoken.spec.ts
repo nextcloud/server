@@ -86,3 +86,35 @@ describe('store:authtoken scopes', () => {
 		expect(token.scope).toBe(scope)
 	})
 })
+
+describe('store:authtoken regenerateToken', () => {
+	beforeEach(() => {
+		setActivePinia(createPinia())
+		vi.restoreAllMocks()
+	})
+
+	it('replaces the old token with the regenerated one', async () => {
+		const regenerated = { ...deviceToken, id: 8 }
+		const post = vi.spyOn(axios, 'post').mockResolvedValue({
+			data: { deviceToken: regenerated, loginName: 'alice', token: 'new-secret' },
+		})
+		const other = { ...deviceToken, id: 3, name: 'Phone' }
+		const store = useAuthTokenStore()
+		store.tokens = [other, deviceToken]
+
+		const response = await store.regenerateToken(deviceToken)
+
+		expect(post.mock.calls[0][0]).toMatch(/\/settings\/personal\/authtokens\/7\/regenerate$/)
+		expect(response.token).toBe('new-secret')
+		expect(store.tokens).toEqual([other, regenerated])
+	})
+
+	it('keeps the old token when regenerating fails', async () => {
+		vi.spyOn(axios, 'post').mockRejectedValue(new Error('Request failed'))
+		const store = useAuthTokenStore()
+		store.tokens = [deviceToken]
+
+		await expect(store.regenerateToken(deviceToken)).rejects.toThrow('Request failed')
+		expect(store.tokens).toEqual([deviceToken])
+	})
+})
