@@ -11,6 +11,7 @@ namespace OCA\Files\Controller;
 
 use OC\User\NoUserException;
 use OCA\Files\Template\OrganizationTemplateProvider;
+use OCA\Files_Sharing\ViewOnly;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
@@ -46,7 +47,7 @@ class OrganizationTemplateController extends OCSController {
 	 *
 	 * Only administrators may access this setting.
 	 *
-	 * @return DataResponse<Http::STATUS_OK, array{template_path: string, available: bool, owner: string, owner_display_name: string}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{template_path: string, available: bool, owner: string, owner_display_name: string, supported: bool}, array{}>
 	 *
 	 * 200: Organization template folder returned
 	 */
@@ -63,14 +64,14 @@ class OrganizationTemplateController extends OCSController {
 		}
 		$owner = $selection['owner'];
 		$displayName = $owner === '' ? '' : ($this->userManager->getDisplayName($owner) ?? $owner);
-		return new DataResponse(['template_path' => $path, 'available' => $available, 'owner' => $owner, 'owner_display_name' => $displayName]);
+		return new DataResponse(['template_path' => $path, 'available' => $available, 'owner' => $owner, 'owner_display_name' => $displayName, 'supported' => $this->provider->isSupported()]);
 	}
 
 	/**
 	 * Publish a folder's contents as templates for every authenticated user
 	 *
 	 * @param string $templatePath Folder in the administrator's Files, or empty to disable
-	 * @return DataResponse<Http::STATUS_OK, array{template_path: string, available: bool, owner: string, owner_display_name: string}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{template_path: string, available: bool, owner: string, owner_display_name: string, supported: bool}, array{}>
 	 * @throws OCSBadRequestException The folder is unavailable
 	 *
 	 * 200: Organization template folder updated
@@ -79,12 +80,17 @@ class OrganizationTemplateController extends OCSController {
 	public function setPath(string $templatePath): DataResponse {
 		if ($templatePath === '') {
 			$this->provider->setSelection('', 0);
+		} elseif (!$this->provider->isSupported()) {
+			throw new OCSBadRequestException('Organization templates are not available with per-user encryption keys');
 		} else {
 			try {
 				$userFolder = $this->rootFolder->getUserFolder($this->userId);
 				$folder = $userFolder->get($templatePath);
 				if (!$folder instanceof Folder || !$folder->isReadable()) {
 					throw new OCSBadRequestException('Choose a readable folder');
+				}
+				if (!ViewOnly::canDownloadThroughMount($folder)) {
+					throw new OCSBadRequestException('Choose a folder that allows downloads');
 				}
 				$this->provider->setSelection($this->userId, $folder->getId());
 			} catch (NotFoundException|NotPermittedException|InvalidPathException $e) {
