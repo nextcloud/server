@@ -11,10 +11,11 @@ namespace OC\AppFramework\Http\Attributes;
 
 use Attribute;
 use OC\AppFramework\Utility\QueryNotFoundException;
-use OC\OCM\OCMDiscoveryService;
 use OCA\Federation\TrustedServers;
 use OCP\AppFramework\Http\Attribute\AnonRateLimit;
+use OCP\Federation\ICloudIdManager;
 use OCP\IRequest;
+use OCP\OCM\IOCMDiscoveryService;
 use OCP\Server;
 
 /**
@@ -25,13 +26,15 @@ use OCP\Server;
  */
 #[Attribute(Attribute::TARGET_METHOD)]
 class FederationRateLimit extends AnonRateLimit {
-	private readonly OCMDiscoveryService $discoveryService;
+	private readonly IOCMDiscoveryService $discoveryService;
+	private readonly ICloudIdManager $cloudIdManager;
 	private readonly ?TrustedServers $trustedServers;
 
 	public function __construct(int $limit, int $period) {
 		parent::__construct($limit, $period);
 
-		$this->discoveryService = Server::get(OCMDiscoveryService::class);
+		$this->discoveryService = Server::get(IOCMDiscoveryService::class);
+		$this->cloudIdManager = Server::get(ICloudIdManager::class);
 		try {
 			$this->trustedServers = Server::get(TrustedServers::class);
 		} catch (QueryNotFoundException) {
@@ -42,6 +45,21 @@ class FederationRateLimit extends AnonRateLimit {
 	#[\Override]
 	public function shouldApply(IRequest $request): bool {
 		if ($this->trustedServers === null) {
+			return true;
+		}
+
+		$owner = $request->getParam('owner');
+		if (!is_string($owner)) {
+			return true;
+		}
+
+		// Checked before the signature, so requests from other servers count without any remote lookup
+		try {
+			$remote = $this->cloudIdManager->resolveCloudId(trim($owner, '@'))->getRemote();
+		} catch (\InvalidArgumentException) {
+			return true;
+		}
+		if (!$this->trustedServers->isTrustedServer($remote)) {
 			return true;
 		}
 
