@@ -31,63 +31,76 @@ const routeToDetails = computed(() => ({
 </script>
 
 <template>
-	<li :class="$style.appGridItem">
-		<RouterLink :to="routeToDetails">
-			<AppImage :app :class="$style.appGridItem__image" />
-			<div :class="$style.appGridItem__content">
+	<li>
+		<RouterLink :class="$style.appGridItem" :to="routeToDetails">
+			<div>
+				<AppImage :app :class="$style.appGridItem__image" />
 				<h3 :class="$style.appGridItem__name">
 					{{ app.name }}
 				</h3>
-				<p>{{ app.summary }}</p>
+				<p :class="$style.appGridItem__summary">
+					{{ app.summary }}
+				</p>
+			</div>
+			<div :class="$style.appGridItem__badges">
+				<BadgeAppScore :app />
+				<BadgeAppLevel :class="$style.appGridItem__level" :level="app.level" />
+				<BadgeAppDaemon v-if="app.app_api && app.daemon" :daemon="app.daemon" />
 			</div>
 		</RouterLink>
-		<div :class="$style.appGridItem__badges">
-			<BadgeAppScore :app />
-			<BadgeAppLevel :level="app.level" />
-			<BadgeAppDaemon v-if="app.app_api && app.daemon" :daemon="app.daemon" />
-		</div>
 	</li>
 </template>
 
 <style module>
 .appGridItem {
-	background-color: var(--color-primary-element-light);
-	color: var(--color-primary-element-light-text);
-	border-radius: var(--border-radius-element);
-	padding-block-end: var(--border-radius-element);;
 	display: flex;
 	flex-direction: column;
 	justify-content: space-between;
-	gap: var(--default-grid-baseline);
+	gap: calc(2 * var(--default-grid-baseline));
+	height: 100%;
+	padding: calc(2 * var(--default-grid-baseline));
+	/* Image radius plus padding, so the corners stay concentric */
+	border-radius: calc(var(--border-radius-large) + 2 * var(--default-grid-baseline));
 
-	&:hover {
-		background-color: var(--color-primary-element-light-hover);
+	&:hover,
+	&:focus-visible {
+		background-color: var(--color-background-hover);
 	}
-}
-
-.appGridItem__content {
-	padding-inline: var(--border-radius-element);
 }
 
 .appGridItem__image {
 	aspect-ratio: 16 / 9;
 	height: min-content;
-	border-start-start-radius: var(--border-radius-element);
-	border-start-end-radius: var(--border-radius-element);
+	margin-block-end: calc(2 * var(--default-grid-baseline));
+	border-radius: var(--border-radius-large);
 	overflow: hidden;
+	background-color: var(--color-primary-element-light);
+	color: var(--color-primary-element);
 }
 
 .appGridItem__name {
-	font-size: 1.2em;
-	font-weight: var(--font-weight-heading, bold);
-	margin-block: var(--default-grid-baseline) calc(2 * var(--default-grid-baseline));
+	overflow: hidden;
+	margin: 0;
+	font-size: inherit;
+	font-weight: bold;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--color-main-text);
+}
+
+.appGridItem__summary {
+	color: var(--color-text-maxcontrast);
 }
 
 .appGridItem__badges {
 	display: flex;
 	flex-direction: row;
 	gap: var(--default-grid-baseline);
-	padding-inline: var(--border-radius-element);
-	width: 100%;
+}
+
+.appGridItem .appGridItem__level {
+	margin-inline-start: auto;
+	/* Same radius as the image, so the corners stay concentric */
+	border-radius: var(--border-radius-large);
 }
 </style>

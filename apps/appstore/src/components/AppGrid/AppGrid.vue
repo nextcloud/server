@@ -31,7 +31,7 @@ const gridSize = computed(() => userSettings.gridSizePx)
 .appGrid {
 	width: 100%;
 	display: grid;
-	gap: calc(4 * var(--default-grid-baseline));
+	gap: calc(2 * var(--default-grid-baseline));
 	grid-template-columns: repeat(auto-fit, minmax(v-bind(gridSize), 1fr));
 	padding-inline-start: var(--app-navigation-padding);
 }

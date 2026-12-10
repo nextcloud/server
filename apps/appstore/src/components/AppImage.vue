@@ -6,11 +6,10 @@
 <script setup lang="ts">
 import type { IAppstoreApp, IAppstoreExApp } from '../apps.d.ts'
 
-import { mdiCogOutline } from '@mdi/js'
 import { NcLoadingIcon } from '@nextcloud/vue'
 import PQueue from 'p-queue'
 import { ref, watchEffect } from 'vue'
-import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import AppIcon from './AppIcon.vue'
 
 const props = defineProps<{
 	app: IAppstoreApp | IAppstoreExApp
@@ -50,10 +49,10 @@ const queue = new PQueue({ concurrency: 4 })
 
 <template>
 	<div :class="$style.appImage">
-		<NcIconSvgWrapper
+		<AppIcon
 			v-if="isError || !props.app.screenshot"
-			:size="80"
-			:path="mdiCogOutline" />
+			:app="props.app"
+			:size="80" />
 
 		<NcLoadingIcon v-else-if="isLoading" :size="80" />
 

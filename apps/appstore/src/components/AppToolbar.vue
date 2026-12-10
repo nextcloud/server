@@ -4,9 +4,9 @@
 -->
 
 <script setup lang="ts">
-import { mdiFilterVariant, mdiSizeL, mdiSizeM, mdiSizeS, mdiViewGrid } from '@mdi/js'
+import { mdiFilterVariant, mdiFormatListBulletedSquare, mdiSizeL, mdiSizeM, mdiSizeS, mdiViewGridOutline } from '@mdi/js'
 import { t } from '@nextcloud/l10n'
-import { watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionButtonGroup from '@nextcloud/vue/components/NcActionButtonGroup'
@@ -19,6 +19,10 @@ import { useUserSettingsStore } from '../store/userSettings.ts'
 const route = useRoute()
 const router = useRouter()
 const userSettingsStore = useUserSettingsStore()
+
+const gridViewButtonLabel = computed(() => userSettingsStore.isGridView
+	? t('appstore', 'Switch to list view')
+	: t('appstore', 'Switch to grid view'))
 
 watch(() => userSettingsStore.isGridView, (enabled: boolean) => {
 	router.replace({
@@ -108,11 +112,12 @@ watch(() => userSettingsStore.showIncompatible, (showIncompatible) => {
 		</NcActions>
 
 		<NcButton
-			v-model:pressed="userSettingsStore.isGridView"
-			:aria-label="t('appstore', 'Grid view')"
-			variant="tertiary">
+			:aria-label="gridViewButtonLabel"
+			:title="gridViewButtonLabel"
+			variant="tertiary"
+			@click="userSettingsStore.isGridView = !userSettingsStore.isGridView">
 			<template #icon>
-				<NcIconSvgWrapper :path="mdiViewGrid" />
+				<NcIconSvgWrapper :path="userSettingsStore.isGridView ? mdiFormatListBulletedSquare : mdiViewGridOutline" />
 			</template>
 		</NcButton>
 	</div>
@@ -129,7 +134,7 @@ watch(() => userSettingsStore.showIncompatible, (showIncompatible) => {
 
 	z-index: 999;
 
-	button:not([aria-pressed="true"]):not(:hover) {
+	button:not(:hover) {
 		background-color: var(--color-main-background) !important;
 	}
 }
