@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Files\Tests\Resource;
 
+use NCU\Governance\LabelType;
 use NCU\Resource\Permission\AccessEntry;
 use NCU\Resource\Permission\IPermissionManager;
 use NCU\Resource\ResourceReference;
@@ -131,5 +132,22 @@ class NodeResourceTypeTest extends TestCase {
 		$this->rootFolder->expects($this->never())->method('getUserFolder');
 
 		$this->assertSame([], $this->resourceType->getAccess($actor, [new ResourceReference(NodeResourceType::ID, '1')]));
+	}
+
+	public static function dataSupportedLabelTypes(): array {
+		return [
+			'resource type' => [null, [LabelType::Sensitivity, LabelType::Retention, LabelType::Hold]],
+			'file' => [NodeResourceType::KIND_FILE, [LabelType::Sensitivity, LabelType::Retention, LabelType::Hold]],
+			'folder' => [NodeResourceType::KIND_FOLDER, [LabelType::Retention, LabelType::Hold]],
+			'unknown kind' => ['calendar', []],
+		];
+	}
+
+	/**
+	 * @param list<LabelType> $expected
+	 */
+	#[DataProvider('dataSupportedLabelTypes')]
+	public function testSupportedLabelTypes(?string $kind, array $expected): void {
+		$this->assertSame($expected, $this->resourceType->getSupportedLabelTypes($kind));
 	}
 }

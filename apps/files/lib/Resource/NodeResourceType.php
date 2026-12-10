@@ -9,7 +9,8 @@ declare(strict_types=1);
 
 namespace OCA\Files\Resource;
 
-use NCU\Resource\IResourceType;
+use NCU\Governance\IGovernanceResourceType;
+use NCU\Governance\LabelType;
 use NCU\Resource\Permission\AccessEntry;
 use NCU\Resource\Permission\CorePermission;
 use OCA\Files\AppInfo\Application;
@@ -24,8 +25,10 @@ use OCP\L10N\IFactory;
 /**
  * Files and folders, the ID of the resource is the file ID.
  */
-final readonly class NodeResourceType implements IResourceType {
+final readonly class NodeResourceType implements IGovernanceResourceType {
 	public const string ID = 'files:node';
+	public const string KIND_FILE = 'file';
+	public const string KIND_FOLDER = 'folder';
 
 	private const array PERMISSIONS = [
 		Constants::PERMISSION_READ => CorePermission::Read,
@@ -54,6 +57,23 @@ final readonly class NodeResourceType implements IResourceType {
 	#[\Override]
 	public function getPermissionIds(): array {
 		return [...array_column(self::PERMISSIONS, 'value'), CorePermission::DOWNLOAD];
+	}
+
+	#[\Override]
+	public function getResourceKinds(): array {
+		return [self::KIND_FILE, self::KIND_FOLDER];
+	}
+
+	/**
+	 * Folders cannot carry a sensitivity label.
+	 */
+	#[\Override]
+	public function getSupportedLabelTypes(?string $kind): array {
+		return match ($kind) {
+			null, self::KIND_FILE => LabelType::cases(),
+			self::KIND_FOLDER => [LabelType::Retention, LabelType::Hold],
+			default => [],
+		};
 	}
 
 	/**
