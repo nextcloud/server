@@ -30,7 +30,7 @@ describe('Template destination context', () => {
 	})
 
 	it('refreshes the destination each time the singleton opens', async () => {
-		const wrapper = shallowMount(TemplatePicker, { stubs: { TemplatePreview: { render: () => h('div'), methods: { focus: vi.fn() } } } })
+		const wrapper = shallowMount(TemplatePicker, { global: { stubs: { TemplatePreview: { render: () => h('div'), methods: { focus: vi.fn() } } } } })
 		await wrapper.vm.open('First.md', provider, { path: '/Team' })
 		wrapper.vm.close()
 		await wrapper.vm.open('Second.md', provider, { path: '/Elsewhere' })
@@ -40,7 +40,7 @@ describe('Template destination context', () => {
 	})
 
 	it('distinguishes the same file offered by different providers', async () => {
-		const wrapper = shallowMount(TemplatePicker, { stubs: { TemplatePreview: { render: () => h('div'), methods: { focus: vi.fn() } } } })
+		const wrapper = shallowMount(TemplatePicker, { global: { stubs: { TemplatePreview: { render: () => h('div'), methods: { focus: vi.fn() } } } } })
 		await wrapper.vm.open('Letter.md', provider, { path: '/Team' })
 		wrapper.vm.onCheck(wrapper.vm.templateKey(templates[1]))
 		expect(wrapper.vm.selectedTemplate.templateType).toBe('organization')
@@ -49,7 +49,7 @@ describe('Template destination context', () => {
 	})
 
 	it('uses the destination for fields and creation even if the URL differs', async () => {
-		const wrapper = shallowMount(TemplatePicker, { stubs: { TemplatePreview: { render: () => h('div'), methods: { focus: vi.fn() } } } })
+		const wrapper = shallowMount(TemplatePicker, { global: { stubs: { TemplatePreview: { render: () => h('div'), methods: { focus: vi.fn() } } } } })
 		await wrapper.vm.open('Letter.md', provider, { path: '/Team' })
 		wrapper.vm.onCheck(wrapper.vm.templateKey(templates[0]))
 		vi.mocked(createFromTemplate).mockResolvedValue({ fileid: 99, filename: '/Team/Letter.md', mime: 'text/markdown', lastmod: 1, size: 1, permissions: 31 })

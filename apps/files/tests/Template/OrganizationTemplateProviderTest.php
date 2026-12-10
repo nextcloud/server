@@ -97,4 +97,14 @@ class OrganizationTemplateProviderTest extends TestCase {
 		$this->expectException(NotFoundException::class);
 		$this->provider->getCustomTemplate('../private.txt');
 	}
+
+	public function testLooksUpFolderOncePerSelection(): void {
+		$this->config->method('getValueArray')->willReturn(['owner' => 'admin', 'folder' => 42]);
+		$this->userFolder->expects(self::exactly(2))->method('getById')->with(42)->willReturn([$this->folder]);
+		$this->folder->method('searchByMime')->willReturn([]);
+		$this->provider->getCustomTemplates('text/plain');
+		$this->provider->getCustomTemplates('text/markdown');
+		$this->provider->setSelection('admin', 42);
+		$this->provider->getCustomTemplates('text/plain');
+	}
 }

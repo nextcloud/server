@@ -42,7 +42,7 @@ class ConfigLexicon implements ILexicon {
 				ValueType::ARRAY,
 				defaultRaw: [],
 				definition: 'Owner and folder ID of the template directory published to all users',
-				lazy: false,
+				lazy: true,
 			),
 			new Entry(
 				self::OVERWRITES_HOME_FOLDERS,

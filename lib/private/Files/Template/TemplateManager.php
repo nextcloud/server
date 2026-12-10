@@ -50,6 +50,8 @@ class TemplateManager implements ITemplateManager {
 	private array $types = [];
 	/** @var array<class-string<ICustomTemplateProvider>, ICustomTemplateProvider>|null */
 	private ?array $providers = null;
+	/** @var array<string, array<string, list<Folder>>> */
+	private array $contextTemplateFolders = [];
 	private IL10n $l10n;
 	private ?string $userId;
 
@@ -243,8 +245,9 @@ class TemplateManager implements ITemplateManager {
 		} catch (\Exception $e) {
 		}
 		if ($targetPath !== null && $this->userId !== null) {
-			$resolver = new TemplateDirectoryResolver();
-			$folders = array_merge($folders, $resolver->resolve($this->rootFolder->getUserFolder($this->userId), $targetPath));
+			// ponytail: cached for the lifetime of the service, fine per request, stale in long-running processes
+			$this->contextTemplateFolders[$this->userId][$targetPath] ??= (new TemplateDirectoryResolver())->resolve($this->rootFolder->getUserFolder($this->userId), $targetPath);
+			$folders = array_merge($folders, $this->contextTemplateFolders[$this->userId][$targetPath]);
 		}
 		foreach ($folders as $folder) {
 			if (!$folder->isReadable()) {
