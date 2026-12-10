@@ -75,6 +75,10 @@ interface IAppstoreMetadata {
 	ratingOverall: number
 	/** The number of ratings for the app */
 	ratingNumOverall: number
+	/** The rating of the app in recent time */
+	ratingRecent: number
+	/** The number of recent ratings for the app */
+	ratingNumRecent: number
 }
 
 export interface IAppstoreAppResponse extends IAppInfoData, Partial<IAppstoreMetadata> {

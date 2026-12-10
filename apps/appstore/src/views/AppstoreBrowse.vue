@@ -17,6 +17,7 @@ import AppToolbar from '../components/AppToolbar.vue'
 import { useFilteredApps } from '../composables/useFilteredApps.ts'
 import { useAppsStore } from '../store/apps.ts'
 import { useUserSettingsStore } from '../store/userSettings.ts'
+import { sortApps } from '../utils/sortApps.ts'
 
 const route = useRoute()
 const store = useAppsStore()
@@ -32,11 +33,12 @@ const apps = computed(() => {
 	return store.getAppsByCategory(currentCategory.value)
 })
 
-const visibleApps = useFilteredApps(apps)
+const filteredApps = useFilteredApps(apps)
+const visibleApps = computed(() => sortApps(filteredApps.value, userSettings.sortOrder))
 </script>
 
 <template>
-	<AppToolbar />
+	<AppToolbar sortable />
 
 	<!-- Apps list -->
 	<NcEmptyContent
