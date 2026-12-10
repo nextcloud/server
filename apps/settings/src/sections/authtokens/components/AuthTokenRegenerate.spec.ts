@@ -77,6 +77,16 @@ describe('AuthTokenSection regenerate flow', () => {
 		expect(wrapper.findComponent(AuthTokenSetupDialog).props('token')).toEqual(response)
 	})
 
+	it('shows the app password name unescaped in the confirmation', async () => {
+		dialogs.showConfirmation.mockResolvedValueOnce(false)
+		const wrapper = mountSection()
+
+		wrapper.findComponent(AuthToken).vm.$emit('regenerate', 'Mail & Calendar')
+		await flushPromises()
+
+		expect(dialogs.showConfirmation.mock.calls[0][0].text).toContain('"Mail & Calendar"')
+	})
+
 	it('reports a failed regeneration', async () => {
 		dialogs.showConfirmation.mockResolvedValueOnce(true)
 		const wrapper = mountSection()

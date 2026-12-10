@@ -47,7 +47,7 @@ function revokeAllOthers() {
 async function regenerate(token: IToken, label: string) {
 	const confirmed = await showConfirmation({
 		name: t('settings', 'Regenerate app password?'),
-		text: t('settings', '"{name}" gets a new password. The old one stops working right away, so enter the new one in the app that uses it.', { name: label }),
+		text: t('settings', '"{name}" gets a new password. The old one stops working right away, so enter the new one in the app that uses it.', { name: label }, undefined, { escape: false }),
 		labelConfirm: t('settings', 'Regenerate'),
 		labelReject: t('settings', 'Cancel'),
 	})
