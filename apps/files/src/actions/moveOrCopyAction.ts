@@ -290,7 +290,9 @@ async function openFilePickerForAction(
 		.startAt(dir)
 		.setButtonFactory((selection, path) => {
 			const buttons: IFilePickerButton[] = []
-			const target = basename(path)
+			// The action is executed on the selected folder, so validate and label that one
+			const targetPath = selection[0]?.path ?? path
+			const target = basename(targetPath)
 
 			const dirnames = nodes.map((node) => node.dirname)
 			const paths = nodes.map((node) => node.path)
@@ -311,12 +313,12 @@ async function openFilePickerForAction(
 			}
 
 			// Invalid MOVE targets (but valid copy targets)
-			if (dirnames.includes(path)) {
+			if (dirnames.includes(targetPath)) {
 				// This file/folder is already in that directory
 				return buttons
 			}
 
-			if (paths.includes(path)) {
+			if (paths.includes(targetPath)) {
 				// You cannot move a file/folder onto itself
 				return buttons
 			}
