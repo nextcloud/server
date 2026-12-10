@@ -15,7 +15,7 @@ use OCA\User_LDAP\User\DeletedUsersIndex;
 use OCA\User_LDAP\User\OfflineUser;
 use OCA\User_LDAP\User_Proxy;
 use OCA\User_LDAP\UserPluginManager;
-use OCP\IAppConfig;
+use OCP\AppFramework\Services\IAppConfig;
 use OCP\Notification\IManager as INotificationManager;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
@@ -100,8 +100,8 @@ class User_ProxyTest extends TestCase {
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataIsUserEnabled')]
 	public function testIsUserEnabled(bool $markRemnantsAsDisabled, bool $isMarked, bool $databaseValue, bool $expected): void {
-		$this->appConfig->method('getValueBool')
-			->with('user_ldap', 'backend_mark_remnants_as_disabled')
+		$this->appConfig->method('getAppValueBool')
+			->with('backend_mark_remnants_as_disabled')
 			->willReturn($markRemnantsAsDisabled);
 		$this->deletedUsersIndex->method('isUserMarked')
 			->with('MyUid')
@@ -113,8 +113,8 @@ class User_ProxyTest extends TestCase {
 	}
 
 	public function testGetDisabledUserListWithSettingOff(): void {
-		$this->appConfig->method('getValueBool')
-			->with('user_ldap', 'backend_mark_remnants_as_disabled')
+		$this->appConfig->method('getAppValueBool')
+			->with('backend_mark_remnants_as_disabled')
 			->willReturn(false);
 		$this->deletedUsersIndex->expects($this->never())
 			->method('getUsers');
@@ -123,8 +123,8 @@ class User_ProxyTest extends TestCase {
 	}
 
 	public function testGetDisabledUserListWithSettingOn(): void {
-		$this->appConfig->method('getValueBool')
-			->with('user_ldap', 'backend_mark_remnants_as_disabled')
+		$this->appConfig->method('getAppValueBool')
+			->with('backend_mark_remnants_as_disabled')
 			->willReturn(true);
 		$users = array_map(function (string $name): OfflineUser {
 			$user = $this->createMock(OfflineUser::class);

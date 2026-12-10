@@ -11,7 +11,7 @@ namespace OCA\User_LDAP;
 use OCA\User_LDAP\User\DeletedUsersIndex;
 use OCA\User_LDAP\User\OfflineUser;
 use OCA\User_LDAP\User\User;
-use OCP\IAppConfig;
+use OCP\AppFramework\Services\IAppConfig;
 use OCP\IUserBackend;
 use OCP\LDAP\Exceptions\MultipleUsersReturnedException;
 use OCP\Notification\IManager as INotificationManager;
@@ -488,6 +488,6 @@ class User_Proxy extends Proxy implements
 	}
 
 	protected function treatRemnantsAsDisabled(): bool {
-		return $this->appConfig->getValueBool('user_ldap', 'backend_mark_remnants_as_disabled');
+		return $this->appConfig->getAppValueBool('backend_mark_remnants_as_disabled');
 	}
 }

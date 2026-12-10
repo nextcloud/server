@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\User_LDAP\Tests\Migration;
 
+use OC\AppFramework\Services\AppConfig;
 use OCA\User_LDAP\Migration\RearrangeMarkRemnantsAsDisabled;
 use OCP\IAppConfig;
 use OCP\IConfig;
@@ -32,7 +33,9 @@ class RearrangeMarkRemnantsAsDisabledTest extends TestCase {
 	protected function setUp(): void {
 		parent::setUp();
 		$this->appConfig = Server::get(IAppConfig::class);
-		$this->repairStep = new RearrangeMarkRemnantsAsDisabled($this->appConfig);
+		$this->repairStep = new RearrangeMarkRemnantsAsDisabled(
+			new AppConfig(Server::get(IConfig::class), $this->appConfig, 'user_ldap'),
+		);
 		$this->deleteKeys();
 	}
 

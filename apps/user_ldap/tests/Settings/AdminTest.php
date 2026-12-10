@@ -11,8 +11,8 @@ namespace OCA\User_LDAP\Tests\Settings;
 use OCA\User_LDAP\Configuration;
 use OCA\User_LDAP\Settings\Admin;
 use OCP\AppFramework\Http\TemplateResponse;
+use OCP\AppFramework\Services\IAppConfig;
 use OCP\AppFramework\Services\IInitialState;
-use OCP\IAppConfig;
 use OCP\IL10N;
 use OCP\Server;
 use OCP\Template\ITemplateManager;
@@ -60,8 +60,8 @@ class AdminTest extends TestCase {
 	}
 
 	public function testGetFormProvidesMarkRemnantsAsDisabled(): void {
-		$this->appConfig->method('getValueBool')
-			->with('user_ldap', 'backend_mark_remnants_as_disabled')
+		$this->appConfig->method('getAppValueBool')
+			->with('backend_mark_remnants_as_disabled')
 			->willReturn(true);
 		$initialState = [];
 		$this->initialState->method('provideInitialState')
