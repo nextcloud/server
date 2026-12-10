@@ -2534,6 +2534,7 @@ class ComposerStaticInit749170dad3f5e7f9ca158f5a9f04f6a2
         'OC\\Tags' => __DIR__ . '/../../..' . '/lib/private/Tags.php',
         'OC\\Talk\\Broker' => __DIR__ . '/../../..' . '/lib/private/Talk/Broker.php',
         'OC\\Talk\\ConversationOptions' => __DIR__ . '/../../..' . '/lib/private/Talk/ConversationOptions.php',
+        'OC\\TaskProcessing\\CleanUpTasksOfDeletedUsersBackgroundJob' => __DIR__ . '/../../..' . '/lib/private/TaskProcessing/CleanUpTasksOfDeletedUsersBackgroundJob.php',
         'OC\\TaskProcessing\\Db\\Task' => __DIR__ . '/../../..' . '/lib/private/TaskProcessing/Db/Task.php',
         'OC\\TaskProcessing\\Db\\TaskMapper' => __DIR__ . '/../../..' . '/lib/private/TaskProcessing/Db/TaskMapper.php',
         'OC\\TaskProcessing\\Listeners\\UserDeletedTaskCleanupListener' => __DIR__ . '/../../..' . '/lib/private/TaskProcessing/Listeners/UserDeletedTaskCleanupListener.php',

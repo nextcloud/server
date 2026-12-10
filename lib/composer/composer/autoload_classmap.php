@@ -2493,6 +2493,7 @@ return array(
     'OC\\Tags' => $baseDir . '/lib/private/Tags.php',
     'OC\\Talk\\Broker' => $baseDir . '/lib/private/Talk/Broker.php',
     'OC\\Talk\\ConversationOptions' => $baseDir . '/lib/private/Talk/ConversationOptions.php',
+    'OC\\TaskProcessing\\CleanUpTasksOfDeletedUsersBackgroundJob' => $baseDir . '/lib/private/TaskProcessing/CleanUpTasksOfDeletedUsersBackgroundJob.php',
     'OC\\TaskProcessing\\Db\\Task' => $baseDir . '/lib/private/TaskProcessing/Db/Task.php',
     'OC\\TaskProcessing\\Db\\TaskMapper' => $baseDir . '/lib/private/TaskProcessing/Db/TaskMapper.php',
     'OC\\TaskProcessing\\Listeners\\UserDeletedTaskCleanupListener' => $baseDir . '/lib/private/TaskProcessing/Listeners/UserDeletedTaskCleanupListener.php',
