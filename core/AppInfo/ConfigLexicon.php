@@ -47,6 +47,8 @@ class ConfigLexicon implements ILexicon {
 
 	public const INTEGRITY_CHECK_NOTIFIED_RESULT = 'integrity_check_notified_result';
 
+	public const AUTH_TOKEN_EXPIRY_NOTIFIED = 'auth_token_expiry_notified';
+
 	#[\Override]
 	public function getStrictness(): Strictness {
 		return Strictness::IGNORE;
@@ -161,6 +163,7 @@ class ConfigLexicon implements ILexicon {
 			new Entry(self::USER_LANGUAGE, ValueType::STRING, definition: 'language'),
 			new Entry(self::USER_LOCALE, ValueType::STRING, definition: 'locale'),
 			new Entry(self::USER_TIMEZONE, ValueType::STRING, definition: 'timezone'),
+			new Entry(self::AUTH_TOKEN_EXPIRY_NOTIFIED, ValueType::ARRAY, [], 'last expiry notification sent per auth token id', lazy: true),
 		];
 	}
 }

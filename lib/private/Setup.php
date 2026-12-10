@@ -16,6 +16,7 @@ use InvalidArgumentException;
 use OC\AppFramework\Bootstrap\Coordinator;
 use OC\Authentication\Token\PublicKeyTokenProvider;
 use OC\Authentication\Token\TokenCleanupJob;
+use OC\Core\BackgroundJobs\AuthTokenExpiryNotificationJob;
 use OC\Core\BackgroundJobs\CheckCodeIntegrityJob;
 use OC\Core\BackgroundJobs\CleanupBackgroundJobsJob;
 use OC\Core\BackgroundJobs\ExpirePreviewsJob;
@@ -540,6 +541,7 @@ class Setup {
 		$jobList->add(ExpirePreviewsJob::class);
 		$jobList->add(CleanupBackgroundJobsJob::class);
 		$jobList->add(CheckCodeIntegrityJob::class);
+		$jobList->add(AuthTokenExpiryNotificationJob::class);
 	}
 
 	/**

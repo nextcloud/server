@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\OAuth2\Tests\Controller;
 
+use OC\Authentication\Exceptions\TokenMaxLifetimeExpiredException;
 use OC\Authentication\Token\IProvider as TokenProvider;
 use OC\Authentication\Token\PublicKeyToken;
 use OCA\OAuth2\Controller\OauthApiController;
@@ -342,6 +343,51 @@ final class OauthApiControllerTest extends TestCase {
 		$this->assertEquals($expected, $this->oauthApiController->getToken('refresh_token', null, 'validrefresh', 'clientId', 'clientSecret'));
 	}
 
+	public function testRefreshTokenPastMaxLifetime(): void {
+		$expected = new JSONResponse([
+			'error' => 'invalid_grant',
+		], Http::STATUS_BAD_REQUEST);
+
+		$accessToken = new AccessToken();
+		$accessToken->clientId = 42;
+		$accessToken->tokenCount = 1;
+		$accessToken->tokenId = 1337;
+		$accessToken->encryptedToken = 'encryptedToken';
+
+		$this->accessTokenMapper->method('getByCode')
+			->with('validrefresh')
+			->willReturn($accessToken);
+
+		$client = new Client();
+		$client->clientIdentifier = 'clientId';
+		$client->secret = bin2hex('hashedClientSecret');
+		$this->clientMapper->method('getByUid')
+			->with(42)
+			->willReturn($client);
+
+		$this->crypto
+			->method('decrypt')
+			->with('encryptedToken')
+			->willReturn('decryptedToken');
+
+		$this->crypto
+			->method('calculateHMAC')
+			->with('clientSecret')
+			->willReturn('hashedClientSecret');
+
+		$this->tokenProvider->method('getTokenById')
+			->with(1337)
+			->willThrowException(new TokenMaxLifetimeExpiredException(new PublicKeyToken()));
+
+		$this->accessTokenMapper->expects($this->once())
+			->method('delete')
+			->with($accessToken);
+		$this->tokenProvider->expects($this->never())
+			->method('rotate');
+
+		$this->assertEquals($expected, $this->oauthApiController->getToken('refresh_token', null, 'validrefresh', 'clientId', 'clientSecret'));
+	}
+
 	public function testRefreshTokenValidAppToken(): void {
 		$accessToken = new AccessToken();
 		$accessToken->id = 21;
@@ -431,6 +477,104 @@ final class OauthApiControllerTest extends TestCase {
 			'access_token' => 'random72',
 			'token_type' => 'Bearer',
 			'expires_in' => 3600,
+			'refresh_token' => 'random128',
+			'user_id' => 'userId',
+		]);
+
+		$this->assertEquals($expected, $this->oauthApiController->getToken('refresh_token', null, 'validrefresh', 'clientId', 'clientSecret'));
+	}
+
+	public function testRefreshTokenCloseToMaxLifetime(): void {
+		$accessToken = new AccessToken();
+		$accessToken->id = 21;
+		$accessToken->clientId = 42;
+		$accessToken->tokenCount = 1;
+		$accessToken->tokenId = 1337;
+		$accessToken->encryptedToken = 'encryptedToken';
+
+		$this->accessTokenMapper->method('getByCode')
+			->with('validrefresh')
+			->willReturn($accessToken);
+
+		$client = new Client();
+		$client->clientIdentifier = 'clientId';
+		$client->secret = bin2hex('hashedClientSecret');
+		$this->clientMapper->method('getByUid')
+			->with(42)
+			->willReturn($client);
+
+		$this->crypto
+			->method('decrypt')
+			->with('encryptedToken')
+			->willReturn('decryptedToken');
+
+		$this->crypto
+			->method('calculateHMAC')
+			->with('clientSecret')
+			->willReturn('hashedClientSecret');
+
+		$appToken = new PublicKeyToken();
+		$appToken->setUid('userId');
+		// The hard expiration date is 10 minutes away, less than the usual hour
+		$appToken->setMaxExpires(1600);
+		$this->tokenProvider->method('getTokenById')
+			->with(1337)
+			->willThrowException(new ExpiredTokenException($appToken));
+
+		$this->accessTokenMapper->expects($this->never())
+			->method('delete')
+			->with($accessToken);
+
+		$this->secureRandom->method('generate')
+			->willReturnCallback(fn (int $len): string => 'random' . $len);
+
+		$this->tokenProvider->expects($this->once())
+			->method('rotate')
+			->with(
+				$appToken,
+				'decryptedToken',
+				'random72'
+			)->willReturn($appToken);
+
+		$this->time->method('getTime')
+			->willReturn(1000);
+
+		$this->db->expects($this->once())
+			->method('beginTransaction');
+
+		$this->db->expects($this->once())
+			->method('commit');
+
+		$this->db->expects($this->never())
+			->method('rollBack');
+
+		$this->tokenProvider->expects($this->never())
+			->method('invalidateToken');
+
+		$this->tokenProvider->expects($this->once())
+			->method('updateToken')
+			->with(
+				$this->callback(fn (PublicKeyToken $token): bool => $token->getExpires() === 1600)
+			);
+
+		$this->crypto->method('encrypt')
+			->with('random72', 'random128')
+			->willReturn('newEncryptedToken');
+
+		$this->accessTokenMapper->expects($this->once())
+			->method('rotateToken')
+			->with(
+				21,
+				'validrefresh',
+				'random128',
+				'newEncryptedToken',
+				'refresh_token',
+			)->willReturn(1);
+
+		$expected = new JSONResponse([
+			'access_token' => 'random72',
+			'token_type' => 'Bearer',
+			'expires_in' => 600,
 			'refresh_token' => 'random128',
 			'user_id' => 'userId',
 		]);

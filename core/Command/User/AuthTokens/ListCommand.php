@@ -9,6 +9,7 @@ namespace OC\Core\Command\User\AuthTokens;
 
 use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\IToken;
+use OC\Authentication\Token\PublicKeyToken;
 use OC\Authentication\Token\TokenScopes;
 use OC\Core\Command\Base;
 use OCP\IUserManager;
@@ -59,6 +60,8 @@ class ListCommand extends Base {
 				'private_key',
 			];
 			$data = array_diff_key($token->jsonSerialize(), array_flip($sensitive));
+			$data['expires'] = $token instanceof PublicKeyToken ? $token->getExpires() : null;
+			$data['maxExpires'] = $token instanceof PublicKeyToken ? $token->getMaxExpires() : null;
 
 			if ($input->getOption('output') === self::OUTPUT_FORMAT_PLAIN) {
 				$data = $this->formatTokenForPlainOutput($data);
@@ -83,6 +86,9 @@ class ListCommand extends Base {
 		$token['scope'] = implode(', ', $parts);
 
 		$token['lastActivity'] = date(DATE_ATOM, $token['lastActivity']);
+		foreach (['expires', 'maxExpires'] as $key) {
+			$token[$key] = empty($token[$key]) ? '' : date(DATE_ATOM, $token[$key]);
+		}
 
 		$token['type'] = match ($token['type']) {
 			IToken::TEMPORARY_TOKEN => 'temporary',
