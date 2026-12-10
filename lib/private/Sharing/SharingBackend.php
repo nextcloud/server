@@ -574,6 +574,29 @@ final readonly class SharingBackend implements ISharingBackend {
 	}
 
 	#[\Override]
+	public function getShareIdByRecipientSecret(string $secret): string {
+		$this->assertInTransaction();
+
+		$qb = $this->connection->getQueryBuilder();
+
+		/** @var int|string|false $shareId */
+		$shareId = $qb
+			->select('share_id')
+			->from('sharing_share_recipients')
+			->where($qb->expr()->eq('recipient_secret', $qb->createNamedParameter($secret)))
+			->executeQuery()
+			->fetchOne();
+
+		if ($shareId === false) {
+			throw new ShareNotFoundException();
+		}
+
+		/** @var non-empty-string $shareId */
+		$shareId = (string)$shareId;
+		return $shareId;
+	}
+
+	#[\Override]
 	public function getShareOwner(string $id): ShareUser {
 		$this->assertInTransaction();
 
