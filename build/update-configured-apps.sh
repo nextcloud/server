@@ -63,6 +63,7 @@ RESET=false
 REBASE=false
 STATUS=false
 LIST=false
+FORKS=false
 SHELL_MODE=false
 SHELL_COMMAND=
 APPS="${ALL_APPS}"
@@ -179,7 +180,7 @@ SUBREPO_APPS=(
 NCDIR=$(realpath .)
 CMD=$(basename "$0")
 
-VALID_ARGS=$(getopt -o bldhrj:e:o:s --long help,build,jobs:,list,dev,only:,exclude:,rebase,status,push,reset,checkout,shell: -- "$@")
+VALID_ARGS=$(getopt -o bldhrj:e:o:s --long help,build,jobs:,list,forks,dev,only:,exclude:,rebase,status,push,reset,checkout,shell: -- "$@")
 # shellcheck disable=SC2181
 if [[ $? -ne 0 ]]; then
     exit 1;
@@ -197,6 +198,7 @@ Options:
   -b, --build             Build apps with their configured build command
   -j, --jobs N            Run up to N app builds concurrently (default: 1; only with --build)
   -l, --list              List selected apps and exit
+      --forks             Select apps with a non-origin reset branch
   -d, --dev               Use development build mode
   -o, --only APPS         Select space-separated app names (or "subrepo")
   -e, --exclude APPS      Exclude space-separated app names (or "subrepo")
@@ -215,6 +217,10 @@ EOF
       ;;
     -l|--list)
       LIST=true
+      shift
+      ;;
+    --forks)
+      FORKS=true
       shift
       ;;
     -b|--build)
@@ -281,6 +287,17 @@ EOF
       ;;
   esac
 done
+
+if $FORKS; then
+    SELECTED_APPS=()
+    for APP in $APPS; do
+        BRANCH=${RESET_BRANCHES[$APP]:-}
+        if [[ -n $BRANCH && $BRANCH != origin/* ]]; then
+            SELECTED_APPS+=("$APP")
+        fi
+    done
+    APPS="${SELECTED_APPS[*]}"
+fi
 
 if [ "${#EXCLUDED_APPS[@]}" -gt 0 ]; then
     SELECTED_APPS=()

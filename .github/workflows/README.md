@@ -56,8 +56,17 @@ the verified server archive; set `SUPPORT_CACHE=` to disable caching.
 Run `make distribution-recommendations` to create
 `recommendations-nextcloud-VERSION.tar.xz` and its SHA256 checksum in `DISTDIR`.
 Like `distribution-support`, it extracts the app from the selected official
-release and uses `SUPPORT_CACHE`. Both apps are excluded from the other
-distribution archives.
+release and uses `SUPPORT_CACHE`.
+
+`make distribution` packages apps found in the selected official release as
+`apps-nextcloud-VERSION.tar.xz`, except apps tracked by this repository and apps
+configured with a non-`origin` reset branch in `build/update-configured-apps.sh`.
+Tracked apps remain in the server archive. Forked apps come from the local
+checkout, including when disabled, and must be present there. Check their
+branches and build assets before packaging. Official apps are excluded from
+the other distribution archives. The archive and skeleton use `SUPPORT_CACHE`
+and its checksum checks. Use a fresh `DISTDIR` to avoid stale archives from
+earlier distribution runs.
 
 Direct consumers still run: `build/demi.sh` and `build/npm-post-build.sh`
 select the frontend build and browser checks, `build/integration/run.sh`

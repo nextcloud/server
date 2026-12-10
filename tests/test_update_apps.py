@@ -33,6 +33,16 @@ class UpdateAppsShellTest(unittest.TestCase):
             timeout=20,
         )
 
+    def test_list_forks_respects_selection_and_exclusion(self):
+        for args in (
+            ("--list", "--forks", "--only", "logreader text activity"),
+            ("--only", "logreader text activity", "--forks", "--exclude", "text", "--list"),
+        ):
+            result = self.run_script(*args)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.split(),
+                             ["logreader", "text"] if "--exclude" not in args else ["logreader"])
+
     def make_build_apps(self):
         apps = ["bav", "logreader", "notifications"]
         self.make_apps([*apps, "activity"])

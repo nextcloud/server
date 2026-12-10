@@ -80,6 +80,85 @@ class SupportTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Invalid"):
                 PACK.repack(source, checksum, output)
 
+    def test_official_apps_exclude_forks_and_validate_checkout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            checkout = root / "checkout"
+            (checkout / "build").mkdir(parents=True)
+            (checkout / "build/update-configured-apps.sh").symlink_to(
+                Path(__file__).resolve().parents[1] / "update-configured-apps.sh"
+            )
+            subprocess.run(["git", "init", "-q", str(checkout)], check=True)
+            tracked_info = checkout / "apps/files/appinfo/info.xml"
+            tracked_info.parent.mkdir(parents=True)
+            tracked_info.write_text("tracked")
+            subprocess.run(["git", "add", "apps/files"], cwd=checkout, check=True)
+            subprocess.run(
+                ["git", "update-index", "--add", "--cacheinfo",
+                 f"160000,{'1' * 40},apps/notifications"],
+                cwd=checkout, check=True,
+            )
+            source = root / "server.tar"
+            with tarfile.open(source, "w") as archive:
+                for app in ("files", "activity", "logreader", "text", "support",
+                            "notifications"):
+                    for name in ("appinfo/info.xml", "content"):
+                        data = f"official {app} {name}".encode()
+                        member = tarfile.TarInfo(f"nextcloud/apps/{app}/{name}")
+                        member.size = len(data)
+                        archive.addfile(member, io.BytesIO(data))
+            checksum = root / "checksum"
+            checksum.write_text(hashlib.sha256(source.read_bytes()).hexdigest())
+            output = root / "dist/apps.tar.xz"
+            with self.assertRaisesRegex(ValueError, "Configured fork logreader is missing"):
+                PACK.repack(source, checksum, output, "apps", checkout)
+            self.assertFalse(output.exists())
+            for app in ("logreader", "text"):
+                info = checkout / "apps" / app / "appinfo/info.xml"
+                info.parent.mkdir(parents=True)
+                info.write_text("fork")
+            PACK.repack(source, checksum, output, "apps", checkout)
+            self.assertEqual((output.parent / ".official-apps").read_text().split(),
+                             ["activity", "support"])
+            self.assertEqual((output.parent / ".official-forks").read_text().split(),
+                             ["logreader", "text"])
+            with tarfile.open(output, "r:xz") as archive:
+                names = archive.getnames()
+                self.assertEqual(archive.extractfile("nextcloud/apps/activity/content").read(),
+                                 b"official activity content")
+                self.assertFalse(any(name.startswith(("nextcloud/apps/logreader/",
+                                                      "nextcloud/apps/text/",
+                                                      "nextcloud/apps/files/",
+                                                      "nextcloud/apps/notifications/"))
+                                     for name in names))
+            self.assertEqual(output.with_name(output.name + ".sha256").read_text(),
+                             f"{hashlib.sha256(output.read_bytes()).hexdigest()}  {output.name}\n")
+
+    def test_official_apps_reject_missing_and_unsafe_members(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            checkout = root / "checkout"
+            (checkout / "build").mkdir(parents=True)
+            (checkout / "build/update-configured-apps.sh").symlink_to(
+                Path(__file__).resolve().parents[1] / "update-configured-apps.sh"
+            )
+            subprocess.run(["git", "init", "-q", str(checkout)], check=True)
+            source = root / "server.tar"
+            checksum = root / "checksum"
+            output = root / "apps.tar.xz"
+            for unsafe in (False, True):
+                with tarfile.open(source, "w") as archive:
+                    if unsafe:
+                        archive.addfile(tarfile.TarInfo("nextcloud/apps/files/appinfo/info.xml"))
+                        link = tarfile.TarInfo("nextcloud/apps/files/outside")
+                        link.type = tarfile.SYMTYPE
+                        link.linkname = "/etc"
+                        archive.addfile(link)
+                checksum.write_text(hashlib.sha256(source.read_bytes()).hexdigest())
+                with self.assertRaises((ValueError, tarfile.FilterError)):
+                    PACK.repack(source, checksum, output, "apps", checkout)
+                self.assertFalse(output.exists())
+
     def test_skeleton_repack(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -326,7 +405,8 @@ class SupportTest(unittest.TestCase):
 
     def test_make_cache_option(self):
         for target, cache in itertools.product(
-            ("distribution-support", "distribution-recommendations", "distribution-skeleton"),
+            ("distribution-support", "distribution-recommendations", "distribution-skeleton",
+             "distribution-official-apps"),
             (None, "", "cache folder")
         ):
             with self.subTest(target=target, cache=cache):
@@ -343,6 +423,8 @@ class SupportTest(unittest.TestCase):
                     self.assertIn("--component skeleton", command)
                 elif target == "distribution-recommendations":
                     self.assertIn("--component recommendations", command)
+                elif target == "distribution-official-apps":
+                    self.assertIn("--component apps", command)
                 if cache is None:
                     self.assertEqual(args[-2:], ["--use-cache", "work folder"])
                 elif cache:
@@ -362,23 +444,84 @@ class SupportTest(unittest.TestCase):
                 args = shlex.split(command.replace("\\\n", " "))
                 exclusions = " ".join(args[index + 1] for index, value in enumerate(args)
                                       if value == "--exclude")
-                for app in ("support", "recommendations"):
-                    self.assertIn(app, exclusions.replace(",", " ").split())
+                if target == "distribution-single":
+                    for app in ("support", "recommendations"):
+                        self.assertIn(app, exclusions.replace(",", " ").split())
+                else:
+                    self.assertIn(".official-apps", exclusions)
 
-    def test_distribution_includes_recommendations(self):
+    def test_distribution_includes_official_apps(self):
         command = subprocess.check_output(
             ["make", "--no-print-directory", "-n", "distribution"],
             cwd=Path(__file__).resolve().parents[2], text=True,
         )
-        self.assertIn("--component recommendations", command)
+        self.assertIn("--component apps", command)
+        self.assertNotIn("--component recommendations", command)
 
-    def test_core_export_excludes_official_apps(self):
+    def test_make_packages_disabled_forks_without_official_duplicates(self):
+        project = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "build").mkdir()
+            (root / "build/update-configured-apps.sh").symlink_to(
+                project / "build/update-configured-apps.sh"
+            )
+            for app in ("files", "activity", "logreader", "text", "custom", "disabled", "bav"):
+                info = root / "apps" / app / "appinfo/info.xml"
+                info.parent.mkdir(parents=True)
+                info.write_text(f"local {app}")
+            for app in ("logreader", "text"):
+                (root / "apps" / app / ".git").mkdir()
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            subprocess.run(["git", "add", "apps/files"], cwd=root, check=True)
+            source = root / "server.tar"
+            with tarfile.open(source, "w") as archive:
+                for app in ("files", "activity", "logreader", "text"):
+                    data = f"official {app}".encode()
+                    member = tarfile.TarInfo(f"nextcloud/apps/{app}/appinfo/info.xml")
+                    member.size = len(data)
+                    archive.addfile(member, io.BytesIO(data))
+            checksum = root / "checksum"
+            checksum.write_text(hashlib.sha256(source.read_bytes()).hexdigest())
+            output = root / "dist"
+            PACK.repack(source, checksum, output / "apps-official.tar.xz", "apps", root)
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            php = bin_dir / "php"
+            php.write_text('#!/bin/sh\nprintf \'{"disabled":{"logreader":"1",'
+                           '"text":"1","disabled":"1"}}\'\n')
+            php.chmod(0o755)
+            env = dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+            subprocess.run(
+                ["make", "--no-print-directory", "-f", str(project / "Makefile"),
+                 "-o", "distribution-official-apps", "distribution-no-git",
+                 "distribution-legacy", "distribution-owned", f"TOOLDIR={project / 'build'}",
+                 f"DISTDIR={output}",
+                 "DISTPAR=1", "OVERRIDE_CMDS="],
+                cwd=root, env=env, check=True, capture_output=True, text=True,
+            )
+            contents = {}
+            for path in output.glob("*.tar.xz"):
+                with tarfile.open(path, "r:xz") as archive:
+                    for member in archive.getmembers():
+                        if member.isfile() and member.name.endswith("/appinfo/info.xml"):
+                            self.assertNotIn(member.name, contents)
+                            contents[member.name] = archive.extractfile(member).read()
+            self.assertEqual(contents, {
+                "nextcloud/apps/activity/appinfo/info.xml": b"official activity",
+                "nextcloud/apps/logreader/appinfo/info.xml": b"local logreader",
+                "nextcloud/apps/text/appinfo/info.xml": b"local text",
+                "nextcloud/apps/custom/appinfo/info.xml": b"local custom",
+                "nextcloud/apps/bav/appinfo/info.xml": b"local bav",
+            })
+
+    def test_core_export_preserves_tracked_apps(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             checkout = root / "checkout"
             checkout.mkdir()
             for name in ("apps/support/appinfo/info.xml", "apps/recommendations/appinfo/info.xml",
-                         "apps/files/appinfo/info.xml", "version.php"):
+                         "apps/files/appinfo/info.xml", "apps/text/appinfo/info.xml", "version.php"):
                 path = checkout / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("<?php $OC_Version = [35, 0, 3, 0];" if name == "version.php"
@@ -402,10 +545,9 @@ class SupportTest(unittest.TestCase):
             archive_path, = output.glob("*.tar.xz")
             with tarfile.open(archive_path, "r:xz") as archive:
                 names = archive.getnames()
-            self.assertIn("nextcloud/apps/files/appinfo/info.xml", names)
-            self.assertFalse(any(name.startswith(("nextcloud/apps/support/",
-                                                  "nextcloud/apps/recommendations/"))
-                                 for name in names))
+            self.assertIn("nextcloud/apps/text/appinfo/info.xml", names)
+            for app in ("support", "recommendations", "files"):
+                self.assertIn(f"nextcloud/apps/{app}/appinfo/info.xml", names)
 
     def test_missing_support_and_unsafe_members(self):
         with tempfile.TemporaryDirectory() as directory:

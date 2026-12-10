@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-"""Repack an app or skeleton from an official Nextcloud server distribution."""
+"""Repack apps or the skeleton from an official Nextcloud server distribution."""
 
 import argparse
 import hashlib
@@ -51,7 +51,7 @@ def checksum_matches(source, checksum):
     return actual == expected.lower()
 
 
-def repack(source, checksum, output, component="support"):
+def repack(source, checksum, output, component="support", checkout=None):
     """Verify the download and extract the selected component using safe tar filters."""
     if not checksum_matches(source, checksum):
         raise ValueError("Upstream distribution SHA256 checksum mismatch")
@@ -60,16 +60,60 @@ def repack(source, checksum, output, component="support"):
         "support": "nextcloud/apps/support",
         "recommendations": "nextcloud/apps/recommendations",
         "skeleton": "nextcloud/core/skeleton",
+        "apps": "nextcloud/apps",
     }[component]
     with tempfile.TemporaryDirectory(prefix=f"nextcloud-{component}-") as directory:
         root = Path(directory)
         with tarfile.open(source, "r:*") as archive:
-            members = [
-                member for member in archive.getmembers()
-                if member.name == component_path
-                or member.name.startswith(component_path + "/")
-            ]
-            if component != "skeleton" and not any(
+            official_apps = []
+            forked_apps = []
+            if component == "apps":
+                configured = subprocess.run(
+                    [str(checkout / "build/update-configured-apps.sh"), "--list", "--forks"],
+                    cwd=checkout, check=True, text=True, capture_output=True,
+                ).stdout.split()
+                tracked = subprocess.run(
+                    ["git", "ls-files", "--stage", "-z", "--", "apps/"],
+                    cwd=checkout, check=True, capture_output=True,
+                ).stdout
+                tracked_apps = set()
+                for entry in tracked.split(b"\0"):
+                    if not entry:
+                        continue
+                    metadata, path = entry.split(b"\t", 1)
+                    parts = path.split(b"/", 2)
+                    if len(parts) == 3 or (len(parts) == 2 and metadata.startswith(b"160000 ")):
+                        tracked_apps.add(parts[1].decode("utf-8"))
+                official_apps = sorted({
+                    match.group(1)
+                    for member in archive.getmembers()
+                    if member.isfile()
+                    for match in [re.fullmatch(
+                        r"nextcloud/apps/([a-zA-Z0-9_][a-zA-Z0-9_.-]*)/appinfo/info\.xml",
+                        member.name,
+                    )]
+                    if match
+                })
+                if not official_apps:
+                    raise ValueError("Official distribution contains no apps")
+                forked_apps = sorted(set(official_apps) & set(configured) - tracked_apps)
+                for app in forked_apps:
+                    if not (checkout / "apps" / app / "appinfo/info.xml").is_file():
+                        raise ValueError(f"Configured fork {app} is missing from the checkout")
+                official_apps = sorted(set(official_apps) - set(forked_apps) - tracked_apps)
+            if component == "apps":
+                selected = set(official_apps)
+                members = [
+                    member for member in archive.getmembers()
+                    if len(parts := member.name.split("/", 3)) >= 3
+                    and parts[:2] == ["nextcloud", "apps"] and parts[2] in selected
+                ]
+            else:
+                members = [
+                    member for member in archive.getmembers()
+                    if member.name == component_path or member.name.startswith(component_path + "/")
+                ]
+            if component not in ("skeleton", "apps") and not any(
                 member.name == component_path + "/appinfo/info.xml" and member.isfile()
                 for member in members
             ):
@@ -82,12 +126,19 @@ def repack(source, checksum, output, component="support"):
                 raise ValueError("Official distribution contains no skeleton directory")
             archive.extractall(root, members=members, filter="data")
         with tarfile.open(root / f"{component}.tar.xz", "w:xz") as archive:
-            archive.add(root / component_path, arcname=component_path)
+            if component == "apps":
+                for app in official_apps:
+                    archive.add(root / component_path / app, arcname=f"{component_path}/{app}")
+            else:
+                archive.add(root / component_path, arcname=component_path)
         output.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(root / f"{component}.tar.xz"), output)
     with output.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     output.with_name(output.name + ".sha256").write_text(f"{digest}  {output.name}\n")
+    if component == "apps":
+        (output.parent / ".official-apps").write_text("\n".join(official_apps) + "\n")
+        (output.parent / ".official-forks").write_text("\n".join(forked_apps) + "\n")
 
 
 def main():
@@ -95,15 +146,16 @@ def main():
         description=(
             __doc__ + " Uses the exact stable version from version.php or the newest "
             "older patch in the same major/minor series; prereleases are not selected. "
-            "Writes COMPONENT-nextcloud-VERSION.tar.xz and its SHA256 checksum, "
-            "with paths under nextcloud/apps/COMPONENT/ or nextcloud/core/skeleton/."
+            "Writes COMPONENT-nextcloud-VERSION.tar.xz and its SHA256 checksum. "
+            "The apps component excludes tracked apps and configured forks and records selections "
+            "in .official-apps and .official-forks in the output directory."
         ),
         epilog="Requires PHP and Python 3.12+. No app build or Nextcloud installation is needed.",
     )
     parser.add_argument("checkout", nargs="?", type=Path, default=Path("."))
     parser.add_argument("output_dir", nargs="?", type=Path, default=Path("."))
     parser.add_argument(
-        "--component", choices=("support", "recommendations", "skeleton"), default="support",
+        "--component", choices=("support", "recommendations", "skeleton", "apps"), default="support",
         help="Component to package (default: support).",
     )
     parser.add_argument(
@@ -152,7 +204,7 @@ def main():
             else:
                 download(RELEASES_URL + name, source)
             output = args.output_dir.resolve() / f"{args.component}-nextcloud-{release}.tar.xz"
-            repack(source, work / "checksum", output, args.component)
+            repack(source, work / "checksum", output, args.component, args.checkout.resolve())
             print(f"Created {output}")
     except (OSError, ValueError, tarfile.TarError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"ERROR: {error}\n")

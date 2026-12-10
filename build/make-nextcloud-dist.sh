@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Build a Nextcloud distribution tarball from a checkout (no signing).
-# Usage: make-dist.sh [path-to-checkout] [output-dir]
+# Usage: make-nextcloud-dist.sh [path-to-checkout] [output-dir]
 set -euo pipefail
 
 SRC="$(realpath "${1:-.}")"
@@ -22,7 +22,7 @@ DEST="$WORK/nextcloud"
 mkdir -p "$DEST" "$OUT"
 
 # 1. Clean export of tracked files, including submodules (working tree state)
-git ls-files -z --recurse-submodules | tar --null --exclude='apps/support' --exclude='apps/recommendations' -T - -cf - | tar -xf - -C "$DEST"
+git ls-files -z --recurse-submodules | tar --null -T - -cf - | tar -xf - -C "$DEST"
 
 cd "$DEST"
 

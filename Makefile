@@ -110,61 +110,65 @@ distribution-skeleton: distribution-distdir
 # Reuse SUPPORT_CACHE for the checksum-verified official server archive.
 	python3 "$(TOOLDIR)/pack-support-app.py" "$(SRCDIR)" "$(DISTDIR)" --component skeleton $(if $(SUPPORT_CACHE),--use-cache "$(SUPPORT_CACHE)")
 
+.PHONY: distribution-official-apps
+distribution-official-apps: distribution-distdir
+	python3 "$(TOOLDIR)/pack-support-app.py" "$(SRCDIR)" "$(DISTDIR)" --component apps $(if $(SUPPORT_CACHE),--use-cache "$(SUPPORT_CACHE)")
+
 .PHONY: distribution-core
 distribution-core: distribution-distdir
 # server package
 	git checkout $(SRCDIR)/config/CAN_INSTALL || true
-	$(TOOLDIR)/make-nextcloud-dist.sh $(SRCDIR) $(DISTDIR)
+	$(TOOLDIR)/make-nextcloud-dist.sh "$(SRCDIR)" "$(DISTDIR)"
 
 .PHONY: distribution-cafevdb
-distribution-cafevdb: distribution-distdir
+distribution-cafevdb: distribution-official-apps
 	$(TOOLDIR)/pack-apps.sh -j $(DISTPAR) -c \
 	--only cafevdb,cafevdbmembers \
-	--exclude support,recommendations \
-	-d $(DISTDIR) \
-	-s $(DISTDIR)/apps-cafevdb \
+	--exclude "$$(cat "$(DISTDIR)/.official-apps")" \
+	-d "$(DISTDIR)" \
+	-s "$(DISTDIR)/apps-cafevdb" \
 	$(OVERRIDE_CMDS)
 
 .PHONY: distribution-owned
-distribution-owned: distribution-distdir
+distribution-owned: distribution-official-apps
 	$(TOOLDIR)/pack-apps.sh -j $(DISTPAR) -c \
 	--only "$$($(TOOLDIR)/update-configured-apps.sh --list --only subrepo)" \
-	--exclude cafevdb,cafevdbmembers,support,recommendations \
-	-d $(DISTDIR) \
-	-s $(DISTDIR)/apps-owned \
+	--exclude "cafevdb cafevdbmembers $$(cat "$(DISTDIR)/.official-apps")" \
+	-d "$(DISTDIR)" \
+	-s "$(DISTDIR)/apps-owned" \
 	$(OVERRIDE_CMDS)
 
 .PHONY: distribution-git
-distribution-git: distribution-distdir
+distribution-git: distribution-official-apps
 # git appstore apps
 	$(TOOLDIR)/pack-apps.sh -j $(DISTPAR) -c \
-	--only :enabled \
-	--exclude ":no-git :legacy support recommendations $$($(TOOLDIR)/update-configured-apps.sh --list --only subrepo)" \
-	-d $(DISTDIR) \
-	-s $(DISTDIR)/apps-git \
+	--only ":enabled $$(cat "$(DISTDIR)/.official-forks")" \
+	--exclude ":no-git :legacy $$(cat "$(DISTDIR)/.official-apps") $$($(TOOLDIR)/update-configured-apps.sh --list --only subrepo)" \
+	-d "$(DISTDIR)" \
+	-s "$(DISTDIR)/apps-git" \
 	$(OVERRIDE_CMDS)
 
 .PHONY: distribution-no-git
-distribution-no-git: distribution-distdir
+distribution-no-git: distribution-official-apps
 # appstore apps
 	$(TOOLDIR)/pack-apps.sh -j $(DISTPAR) -c \
-	--only :enabled \
-	--exclude :git,support,recommendations \
-	-d $(DISTDIR) \
-	-s $(DISTDIR)/apps-no-git
+	--only ":enabled $$(cat "$(DISTDIR)/.official-forks")" \
+	--exclude ":git $$(cat "$(DISTDIR)/.official-apps") $$($(TOOLDIR)/update-configured-apps.sh --list --only subrepo)" \
+	-d "$(DISTDIR)" \
+	-s "$(DISTDIR)/apps-no-git"
 
 .PHONY: distribution-legacy
-distribution-legacy: distribution-distdir
+distribution-legacy: distribution-official-apps
 # git legacy apps (no apparant appstore target)
 	$(TOOLDIR)/pack-apps.sh -j $(DISTPAR) -c \
-	--only :enabled \
-	--exclude :no-git,:no-legacy,support,recommendations \
-	-d $(DISTDIR) \
-	-s $(DISTDIR)/apps-git-legacy \
+	--only ":enabled $$(cat "$(DISTDIR)/.official-forks")" \
+	--exclude ":no-git :no-legacy $$(cat "$(DISTDIR)/.official-apps") $$($(TOOLDIR)/update-configured-apps.sh --list --only subrepo)" \
+	-d "$(DISTDIR)" \
+	-s "$(DISTDIR)/apps-git-legacy" \
 	$(OVERRIDE_CMDS)
 
 .PHONY: distribution
-distribution: distribution-support distribution-recommendations distribution-skeleton distribution-cafevdb distribution-owned distribution-git distribution-no-git distribution-legacy distribution-core
+distribution: distribution-official-apps distribution-skeleton distribution-cafevdb distribution-owned distribution-git distribution-no-git distribution-legacy distribution-core
 
 .PHONY: distribution-single
 distribution-single: distribution-distdir
