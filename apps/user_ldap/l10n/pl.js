@@ -93,8 +93,6 @@ OC.L10N.register(
     "User profile Website will be set from the specified attribute" : "Witryna internetowa profilu użytkownika zostanie ustawiona na podstawie określonego atrybutu",
     "Address Field" : "Pole adresu",
     "User profile Address will be set from the specified attribute" : "Adres profilu użytkownika zostanie ustawiony na podstawie określonego atrybutu",
-    "Twitter Field" : "Pole Twittera/X",
-    "User profile Twitter will be set from the specified attribute" : "Twitter profilu użytkownika zostanie ustawiony na podstawie określonego atrybutu",
     "Fediverse Field" : "Pole Fediversum",
     "User profile Fediverse will be set from the specified attribute" : "Fediverse profilu użytkownika zostanie ustawione na podstawie określonego atrybutu",
     "Organisation Field" : "Pole organizacji",
@@ -197,6 +195,8 @@ OC.L10N.register(
     "Mode switch" : "Przełącznik trybów",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Zmiana trybu włączy automatyczne odpytywanie LDAP-a. W zależności od jego wielkości może to trochę potrwać. Nadal chcesz zmienić tryb?",
     "Confirm" : "Potwierdź",
+    "Twitter Field" : "Pole Twittera/X",
+    "User profile Twitter will be set from the specified attribute" : "Twitter profilu użytkownika zostanie ustawiony na podstawie określonego atrybutu",
     "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Brak symbolu zastępczego \"%uid\". Zostanie zastąpiony nazwą logowania podczas odpytywania LDAP/AD.",
     "Defines the filter to apply, when login is attempted. `%%uid` replaces the username in the login action. Example: `uid=%%uid`" : "Definiuje filter do zastosowania podczas próby logowania. \"%%uid\" zastępuje nazwę użytkownika podczas logowania. Przykład: \"uid=%%uid\"",
     "The filter specifies which LDAP users shall have access to the {instanceName} instance." : "Filtr określa, którzy użytkownicy LDAP mają mieć dostęp do instancji {instanceName}"

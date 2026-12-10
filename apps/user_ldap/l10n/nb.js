@@ -80,8 +80,6 @@ OC.L10N.register(
     "User profile Website will be set from the specified attribute" : "Brukerprofil Nettsted vil bli satt fra det angitte attributtet",
     "Address Field" : "Adressefelt",
     "User profile Address will be set from the specified attribute" : "Brukerprofil Adresse vil bli satt fra det angitte attributtet",
-    "Twitter Field" : "Twitterfelt",
-    "User profile Twitter will be set from the specified attribute" : "Brukerprofil Twitter vil bli satt fra det angitte attributtet",
     "Fediverse Field" : "Fediverse felt",
     "User profile Fediverse will be set from the specified attribute" : "Brukerprofil Fediverse vil bli satt fra det angitte attributtet",
     "Organisation Field" : "Organisasjonsfelt",
@@ -154,6 +152,8 @@ OC.L10N.register(
     "Mode switch" : "Endring av modus",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Endring av modus vil aktivere automatiske LDAP-spørringer. Avhengig av din LDAP størrelse kan de ta litt tid. Vil du likevel endre modus?",
     "Confirm" : "Bekreft",
+    "Twitter Field" : "Twitterfelt",
+    "User profile Twitter will be set from the specified attribute" : "Brukerprofil Twitter vil bli satt fra det angitte attributtet",
     "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Plassholderen \"%uid\" mangler. Det vil bli erstattet med påloggingsnavnet når det spørres etter LDAP/AD."
 },
 "nplurals=2; plural=(n != 1);");

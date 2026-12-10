@@ -455,6 +455,7 @@
     "Update needed" : "Update vereist",
     "Please use the command line updater because you have a big instance with more than 50 accounts." : "Gebruik de updater op de opdrachtregel, omdat je installatie meer dan 50 accounts heeft.",
     "Documentation" : "Documentatie",
+    "Run the following command from your installation directory:" : "Voer de volgende opdracht uit in je installatiemap:",
     "I know that if I continue doing the update via web UI has the risk, that the request runs into a timeout and could cause data loss, but I have a backup and know how to restore my instance in case of a failure." : "De update via de web UI heeft risico's. Het verzoek leidt mogelijk tot een time-out en kan tot verlies van gegevens leiden. Ik heb een back-up gemaakt en weet hoe deze te herstellen in het geval van een update mislukking.",
     "Upgrade via web on my own risk" : "Upgraden via het web op eigen risico",
     "Password is too weak" : "Wachtwoord is te zwak",

@@ -76,8 +76,6 @@ OC.L10N.register(
     "User profile Website will be set from the specified attribute" : "El sitio web del perfil de usuario se establecerá desde el atributo especificado",
     "Address Field" : "Campo de dirección",
     "User profile Address will be set from the specified attribute" : "La dirección del perfil de usuario se establecerá desde el atributo especificado",
-    "Twitter Field" : "Campo de Twitter",
-    "User profile Twitter will be set from the specified attribute" : "El Twitter del perfil de usuario se establecerá desde el atributo especificado",
     "Fediverse Field" : "Campo de fediverso",
     "User profile Fediverse will be set from the specified attribute" : "El fediverso del perfil de usuario se establecerá desde el atributo especificado",
     "Organisation Field" : "Campo de organización",
@@ -147,6 +145,8 @@ OC.L10N.register(
     "Mode switch" : "Cambio de modo",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Cambiar la modalidad habilitará las consultas automaticas de LDAP. Dependiendo del tamaño de su LDAP esto puede tomar algun tiempo. ¿Aún desea cambiar la modalidad?",
     "Confirm" : "Confirmar",
+    "Twitter Field" : "Campo de Twitter",
+    "User profile Twitter will be set from the specified attribute" : "El Twitter del perfil de usuario se establecerá desde el atributo especificado",
     "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Falta el marcador de posición \"%uid\". Se reemplazará con el nombre de inicio de sesión al consultar LDAP/AD."
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

@@ -266,6 +266,7 @@
     "Switch to grid view" : "切換到網格檢視",
     "The file could not be found" : "找不到檔案",
     "Could not upload \"{name}\"" : "無法上傳「{name}」",
+    "We could not find an image in your clipboard" : "在您的剪貼板中找不到圖像。",
     "File list is reloading" : "正在重新載入檔案清單",
     "Loading current folder" : "目前資料夾加載中",
     "Retry" : "重試",
