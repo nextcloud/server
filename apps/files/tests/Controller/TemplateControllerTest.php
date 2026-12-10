@@ -141,6 +141,16 @@ class TemplateControllerTest extends TestCase {
 		self::assertSame(['template_path' => '', 'available' => false], $this->controller->setPath('')->getData());
 	}
 
+	public static function homeFolderPaths(): array {
+		return [[''], ['/'], ['//']];
+	}
+
+	#[DataProvider('homeFolderPaths')]
+	public function testInitializeRefusesHomeFolder(string $path): void {
+		$this->expectException(OCSForbiddenException::class);
+		$this->controller->path($path, true);
+	}
+
 	public static function guestCalls(): array {
 		return [
 			'get' => [static fn (TemplateController $controller) => $controller->getPath()],
