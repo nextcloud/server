@@ -11,6 +11,7 @@ use OC\AppFramework\Bootstrap\Coordinator;
 use OC\AppFramework\Bootstrap\RegistrationContext;
 use OC\AppFramework\Bootstrap\ServiceRegistration;
 use OC\Core\Migrations\Version36000Date20261209140000;
+use OC\TaskProcessing\CleanUpTasksOfDeletedUsersBackgroundJob;
 use OC\TaskProcessing\Db\Task as DbTask;
 use OC\TaskProcessing\Db\TaskMapper;
 use OC\TaskProcessing\FailStuckTasksBackgroundJob;
@@ -2299,6 +2300,7 @@ class TaskProcessingTest extends \Test\TestCase {
 			'status' => Task::STATUS_SUCCESSFUL,
 			'userId' => self::TEST_USER,
 			'appId' => 'test',
+			'identifier' => 'test',
 			'lastUpdated' => time(),
 		]));
 		$textProcessingTaskMapper->insert(\OC\TextProcessing\Db\Task::fromParams([
@@ -2307,6 +2309,7 @@ class TaskProcessingTest extends \Test\TestCase {
 			'status' => Task::STATUS_SUCCESSFUL,
 			'userId' => self::TEST_USER2,
 			'appId' => 'test',
+			'identifier' => 'test',
 			'lastUpdated' => time(),
 		]));
 		$t2iTaskMapper = Server::get(\OC\TextToImage\Db\TaskMapper::class);
@@ -2317,6 +2320,7 @@ class TaskProcessingTest extends \Test\TestCase {
 			'appId' => 'test',
 			'numberOfImages' => 2,
 			'completionExpectedAt' => new \DateTime(),
+			'identifier' => 'test',
 			'lastUpdated' => new \DateTime(),
 		]));
 		$t2iTask2 = $t2iTaskMapper->insert(\OC\TextToImage\Db\Task::fromParams([
@@ -2326,6 +2330,7 @@ class TaskProcessingTest extends \Test\TestCase {
 			'appId' => 'test',
 			'numberOfImages' => 2,
 			'completionExpectedAt' => new \DateTime(),
+			'identifier' => 'test',
 			'lastUpdated' => new \DateTime(),
 		]));
 
@@ -2376,7 +2381,20 @@ class TaskProcessingTest extends \Test\TestCase {
 		}
 	}
 
-	public function testMigrationShouldCleanUpTasksOfDeletedUsers(): void {
+	public function testMigrationShouldQueueCleanUpTasksOfDeletedUsersJob(): void {
+		$jobList = Server::get(IJobList::class);
+		$jobList->remove(CleanUpTasksOfDeletedUsersBackgroundJob::class);
+
+		$migration = new Version36000Date20261209140000($jobList);
+		$migration->postSchemaChange($this->createMock(IOutput::class), static fn () => null, []);
+
+		self::assertTrue($jobList->has(CleanUpTasksOfDeletedUsersBackgroundJob::class, null));
+
+		$jobList->remove(CleanUpTasksOfDeletedUsersBackgroundJob::class);
+		self::assertFalse($jobList->has(CleanUpTasksOfDeletedUsersBackgroundJob::class, null));
+	}
+
+	public function testBackgroundJobShouldCleanUpTasksOfDeletedUsers(): void {
 		$userManager = Server::get(IUserManager::class);
 		if (!$userManager->userExists(self::TEST_USER2)) {
 			$userManager->createUser(self::TEST_USER2, 'test');
@@ -2445,6 +2463,7 @@ class TaskProcessingTest extends \Test\TestCase {
 			'status' => Task::STATUS_SUCCESSFUL,
 			'userId' => self::TEST_DELETED_USER,
 			'appId' => 'test',
+			'identifier' => 'test',
 			'lastUpdated' => time(),
 		]));
 		$textProcessingTaskMapper->insert(\OC\TextProcessing\Db\Task::fromParams([
@@ -2453,6 +2472,7 @@ class TaskProcessingTest extends \Test\TestCase {
 			'status' => Task::STATUS_SUCCESSFUL,
 			'userId' => self::TEST_USER2,
 			'appId' => 'test',
+			'identifier' => 'test',
 			'lastUpdated' => time(),
 		]));
 		$t2iTaskMapper = Server::get(\OC\TextToImage\Db\TaskMapper::class);
@@ -2463,6 +2483,7 @@ class TaskProcessingTest extends \Test\TestCase {
 			'appId' => 'test',
 			'numberOfImages' => 2,
 			'completionExpectedAt' => new \DateTime(),
+			'identifier' => 'test',
 			'lastUpdated' => new \DateTime(),
 		]));
 		$t2iTask2 = $t2iTaskMapper->insert(\OC\TextToImage\Db\Task::fromParams([
@@ -2472,6 +2493,7 @@ class TaskProcessingTest extends \Test\TestCase {
 			'appId' => 'test',
 			'numberOfImages' => 2,
 			'completionExpectedAt' => new \DateTime(),
+			'identifier' => 'test',
 			'lastUpdated' => new \DateTime(),
 		]));
 
@@ -2484,17 +2506,24 @@ class TaskProcessingTest extends \Test\TestCase {
 		}
 		$t2iFolder->newFolder((string)$t2iTask->getId());
 
-		$migration = new Version36000Date20261209140000(
+		// The migration queues the cleanup job and the job does the cleanup
+		$jobList = Server::get(IJobList::class);
+		$jobList->remove(CleanUpTasksOfDeletedUsersBackgroundJob::class);
+		$migration = new Version36000Date20261209140000($jobList);
+		$migration->postSchemaChange($this->createMock(IOutput::class), static fn () => null, []);
+		self::assertTrue($jobList->has(CleanUpTasksOfDeletedUsersBackgroundJob::class, null));
+
+		$job = new CleanUpTasksOfDeletedUsersBackgroundJob(
+			Server::get(ITimeFactory::class),
 			$db,
 			$userManager,
 			$this->manager,
 			$textProcessingTaskMapper,
 			$this->text2imageManager,
+			$jobList,
 			Server::get(LoggerInterface::class),
 		);
-		$output = $this->createMock(IOutput::class);
-		$output->expects(self::once())->method('info')->with(self::stringContains('1'));
-		$migration->postSchemaChange($output, static fn () => null, []);
+		$job->start($jobList);
 
 		// The task rows of the deleted user are gone, the other user's are kept
 		self::assertSame([], $this->taskMapper->findByUserAndTaskType(self::TEST_DELETED_USER));
