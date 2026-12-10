@@ -130,7 +130,7 @@ class TemplateManagerTest extends TestCase {
 		$file->method('getPath')->willReturn('/user1/files/.Templates/Letter.txt');
 		$unreadable = $this->createMock(\OCP\Files\File::class);
 		$templates->method('searchByMime')->willReturn([$file, $unreadable]);
-		$root->method('get')->willReturnMap([['/', $root], ['.Templates', $templates]]);
+		$root->expects(self::exactly(2))->method('get')->willReturnMap([['/', $root], ['.Templates', $templates]]);
 		$this->rootFolder->method('getUserFolder')->willReturn($root);
 		$type = new \OCP\Files\Template\TemplateFileCreator('files', 'Text', '.txt');
 		$type->addMimetype('text/plain')->addMimetype('text');
@@ -139,6 +139,7 @@ class TemplateManagerTest extends TestCase {
 		self::assertCount(1, $list[0]['templates']);
 		self::assertSame('/.Templates/Letter.txt', $list[0]['templates'][0]->jsonSerialize()['templateId']);
 		self::assertSame([], $this->templateManager->listTemplates()[0]['templates']);
+		$this->templateManager->listTemplates('/');
 	}
 
 	public function testDoesNotCopyUnreadableTemplate(): void {

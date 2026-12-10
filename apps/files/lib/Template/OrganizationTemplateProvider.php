@@ -23,6 +23,8 @@ use OCP\IURLGenerator;
 
 /** An administrator explicitly publishes this folder's contents to all users. */
 class OrganizationTemplateProvider implements ICustomTemplateProvider {
+	private ?Folder $folder = null;
+
 	public function __construct(
 		private IRootFolder $rootFolder,
 		private IAppConfig $config,
@@ -38,14 +40,18 @@ class OrganizationTemplateProvider implements ICustomTemplateProvider {
 
 	public function setSelection(string $owner, int $folder): void {
 		$this->config->setValueArray('files', ConfigLexicon::ORGANIZATION_TEMPLATE_FOLDER, ['owner' => $owner, 'folder' => $folder]);
+		$this->folder = null;
 	}
 
 	public function getFolder(): Folder {
+		if ($this->folder !== null) {
+			return $this->folder;
+		}
 		$selection = $this->getSelection();
 		if ($selection['owner'] !== '' && $selection['folder'] > 0) {
 			foreach ($this->rootFolder->getUserFolder($selection['owner'])->getById($selection['folder']) as $folder) {
 				if ($folder instanceof Folder && $folder->isReadable()) {
-					return $folder;
+					return $this->folder = $folder;
 				}
 			}
 		}

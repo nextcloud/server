@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OC\Files\Template;
 
+use OCA\Files_Sharing\ViewOnly;
 use OCP\Files\Folder;
 use OCP\Files\InvalidPathException;
 use OCP\Files\NotFoundException;
@@ -30,7 +31,7 @@ class TemplateDirectoryResolver {
 				&& $folder->getMountPoint()->getMountPoint() === $mount) {
 				try {
 					$templates = $folder->get('.Templates');
-					if ($templates instanceof Folder && $templates->isReadable()) {
+					if ($templates instanceof Folder && $templates->isReadable() && ViewOnly::canDownloadThroughMount($templates)) {
 						$folders[] = $templates;
 					}
 				} catch (NotFoundException|NotPermittedException $e) {

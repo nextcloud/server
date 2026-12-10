@@ -10,10 +10,13 @@ declare(strict_types=1);
 namespace Test\Files\Template;
 
 use OC\Files\Template\TemplateDirectoryResolver;
+use OCA\Files_Sharing\SharedMount;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\Mount\IMountPoint;
 use OCP\Files\NotFoundException;
+use OCP\Share\IAttributes;
+use OCP\Share\IShare;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
@@ -78,5 +81,24 @@ class TemplateDirectoryResolverTest extends TestCase {
 		$root = $this->folder('/alice/files');
 		$root->method('get')->willThrowException(new NotFoundException());
 		self::assertSame([], (new TemplateDirectoryResolver())->resolve($root, 'missing'));
+	}
+
+	public function testSkipsTemplatesInSharesWithoutDownload(): void {
+		$root = $this->folder('/alice/files');
+		$shared = $this->folder('/alice/files/Shared', '/alice/files/Shared/');
+		$attributes = $this->createMock(IAttributes::class);
+		$attributes->method('getAttribute')->with('permissions', 'download')->willReturn(false);
+		$share = $this->createMock(IShare::class);
+		$share->method('getAttributes')->willReturn($attributes);
+		$mount = $this->createMock(SharedMount::class);
+		$mount->method('getGroupedShares')->willReturn([$share]);
+		$templates = $this->createMock(Folder::class);
+		$templates->method('isReadable')->willReturn(true);
+		$templates->method('getMountPoint')->willReturn($mount);
+		$root->method('get')->with('Shared')->willReturn($shared);
+		$root->method('getRelativePath')->willReturnCallback(fn ($path) => substr($path, strlen('/alice/files')));
+		$shared->method('get')->with('.Templates')->willReturn($templates);
+		$shared->method('getParent')->willReturn($root);
+		self::assertSame([], (new TemplateDirectoryResolver())->resolve($root, 'Shared'));
 	}
 }
