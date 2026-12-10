@@ -30,16 +30,24 @@ final class Version030000Date20261209000000 extends SimpleMigrationStep {
 
 	#[Override]
 	public function postSchemaChange(IOutput $output, Closure $schemaClosure, array $options): void {
-		$tokenIds = $this->connection->getQueryBuilder();
-		$tokenIds->select('token_id')
-			->from('oauth2_access_tokens');
+		// Loaded first: oauth2_access_tokens.token_id has no index, so a subquery would scan it once per token
+		$qb = $this->connection->getQueryBuilder();
+		$tokenIds = $qb->select('token_id')
+			->from('oauth2_access_tokens')
+			->executeQuery()
+			->fetchFirstColumn();
 
 		$qb = $this->connection->getQueryBuilder();
 		$qb->update('authtoken')
 			->set('origin', $qb->createNamedParameter(TokenOrigin::OAuth2->value, IQueryBuilder::PARAM_STR))
 			->where($qb->expr()->isNull('origin'))
-			->andWhere($qb->expr()->in('id', $qb->createFunction($tokenIds->getSQL())));
-		$updated = $qb->executeStatement();
+			->andWhere($qb->expr()->in('id', $qb->createParameter('ids')));
+
+		$updated = 0;
+		foreach (array_chunk($tokenIds, IQueryBuilder::MAX_IN_PARAMETERS) as $ids) {
+			$qb->setParameter('ids', $ids, IQueryBuilder::PARAM_INT_ARRAY);
+			$updated += $qb->executeStatement();
+		}
 
 		$output->info("Set the origin of $updated OAuth2 app passwords");
 	}
