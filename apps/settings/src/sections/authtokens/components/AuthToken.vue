@@ -9,7 +9,7 @@ import type { IToken } from '../store/authtoken.ts'
 import { mdiAlertCircleOutline, mdiAndroid, mdiAppleIos, mdiAppleSafari, mdiCellphone, mdiCheck, mdiClockAlertOutline, mdiFirefox, mdiGoogleChrome, mdiKeyOutline, mdiLogout, mdiMicrosoftEdge, mdiMonitor, mdiPencilOutline, mdiRefresh, mdiShieldEditOutline, mdiTablet, mdiTrashCanOutline, mdiWeb } from '@mdi/js'
 import { showConfirmation } from '@nextcloud/dialogs'
 import { loadState } from '@nextcloud/initial-state'
-import { t } from '@nextcloud/l10n'
+import { formatRelativeTime, t } from '@nextcloud/l10n'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
@@ -80,6 +80,12 @@ const canRegenerate = computed(() => canChangeScope.value && !props.token.curren
 const expiry = computed(() => getExpiryState(props.token.maxExpires, Date.now() / 1000))
 /** When the server deletes the expired token, as ECMA timestamp (in ms) */
 const removalDate = computed(() => ((props.token.maxExpires ?? 0) + expiredTokenRetention) * 1000)
+// TRANSLATORS State of an app password that passed its expiration date, not a verb
+const expiredLabel = t('settings', 'Expired')
+// TRANSLATORS {date} is a relative time such as "in 3 days", or a date such as "February 14" when further away
+const expiresText = computed(() => t('settings', 'Expires {date}', { date: formatRelativeTime((props.token.maxExpires ?? 0) * 1000) }, undefined, { escape: false }))
+// TRANSLATORS {date} is a relative time such as "in 3 days", or a date such as "February 14"; the expired app password is deleted then
+const removedText = computed(() => t('settings', 'Removed {date}', { date: formatRelativeTime(removalDate.value) }, undefined, { escape: false }))
 
 watch(accessDialogOpen, (open) => {
 	if (!open) {
@@ -310,10 +316,8 @@ async function wipe() {
 				<span :class="$style.authToken__separator"> · </span>
 				<span :class="$style.authToken__expired">
 					<NcIconSvgWrapper inline :path="mdiAlertCircleOutline" :size="16" />
-					{{ t('settings', 'Expired') }}
+					{{ expiredLabel }} · {{ removedText }}
 				</span>
-				· {{ t('settings', 'Removed') }}
-				<NcDateTime :class="$style.authToken__date" :ignoreSeconds="true" :timestamp="removalDate" />
 			</span>
 			<span v-else-if="expiry !== 'none'" :class="$style.authToken__expiry">
 				<span :class="$style.authToken__separator"> · </span>
@@ -323,8 +327,7 @@ async function wipe() {
 						inline
 						:path="mdiClockAlertOutline"
 						:size="16" />
-					{{ t('settings', 'Expires') }}
-					<NcDateTime :class="$style.authToken__date" :ignoreSeconds="true" :timestamp="token.maxExpires! * 1000" />
+					{{ expiresText }}
 				</span>
 			</span>
 		</template>
@@ -459,14 +462,18 @@ async function wipe() {
 	}
 }
 
+/* Keeps the icon on the same line as its text */
+.authToken__expired,
+.authToken__expiringSoon {
+	display: inline-block;
+}
+
 .authToken__expired {
 	color: var(--color-error-text);
-	font-weight: bold;
 }
 
 .authToken__expiringSoon {
 	color: var(--color-warning-text);
-	font-weight: bold;
 }
 
 .authToken__nameForm {
