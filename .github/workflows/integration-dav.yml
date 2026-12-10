@@ -49,7 +49,7 @@ jobs:
         endpoint: ['old', 'new']
         service: ['CalDAV', 'CardDAV']
 
-    name: ${{ matrix.service }} (${{ matrix.endpoint }} endpoint) php${{ matrix.php-versions }}
+    name: CalDAV and CardDAV php${{ matrix.php-versions }}
 
     steps:
         - name: Checkout server
