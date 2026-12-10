@@ -3511,7 +3511,7 @@ $CONFIG = [
 	 */
 	'openmetrics_skipped_classes' => [
 		'OC\OpenMetrics\Exporters\FilesByType',
-		'OCA\Files_Sharing\OpenMetrics\SharesCount',
+		'OCA\Files_Sharing\OpenMetrics\SharesCountMetric',
 	],
 
 	/**
@@ -3520,7 +3520,7 @@ $CONFIG = [
 	 *
 	 * Keep this list as restrictive as possible as metrics can consume a lot of resources.
 	 *
-	 * Default to ``[127.0.0.0/16', '::1/128]`` (allow loopback interface only)
+	 * Default to ``['127.0.0.0/16', '::1/128']`` (allow loopback interface only)
 	 */
 	'openmetrics_allowed_clients' => [
 		'192.168.0.0/16',
