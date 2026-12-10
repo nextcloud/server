@@ -73,7 +73,7 @@ class WebAuthnController extends Controller {
 	#[PublicPage]
 	#[UseSession]
 	#[FrontpageRoute(verb: 'POST', url: 'login/webauthn/finish')]
-	public function finishAuthentication(string $data): JSONResponse {
+	public function finishAuthentication(string $data, ?string $redirect_url = null): JSONResponse {
 		$this->logger->debug('Validating WebAuthn login');
 
 		if (!$this->webAuthnManger->isWebAuthnAvailable()) {
@@ -98,7 +98,9 @@ class WebAuthnController extends Controller {
 		$loginData = new LoginData(
 			$this->request,
 			$loginName,
-			''
+			'',
+			// Needed by the login chain to limit the lifetime of sessions created for the login flow
+			redirectUrl: $redirect_url,
 		);
 		$loginData->setUser($this->userManager->get($uid));
 		$this->webAuthnChain->process($loginData);

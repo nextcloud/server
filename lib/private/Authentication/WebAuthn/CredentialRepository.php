@@ -73,9 +73,18 @@ class CredentialRepository implements PublicKeyCredentialSourceRepository {
 			if ($oldEntity->getUserVerification()) {
 				$entity->setUserVerification(true);
 			}
+
+			// Only update the existing row: an insert would store the credential again if it was deleted in the meantime
+			return $this->credentialMapper->update($entity);
 		}
 
-		return $this->credentialMapper->insertOrUpdate($entity);
+		if ($defaultName) {
+			// Only a registration creates a credential, and it always passes a name.
+			// Without one this is the update after a login, so the credential was deleted while it was in use
+			throw new \InvalidArgumentException('Credential does not exist');
+		}
+
+		return $this->credentialMapper->insert($entity);
 	}
 
 	#[\Override]
