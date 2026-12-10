@@ -154,6 +154,7 @@ class PublicKeyToken extends Entity implements INamedToken, IWipeableToken {
 			'name' => $this->getName(),
 			'lastActivity' => $this->lastActivity,
 			'maxExpires' => $this->maxExpires,
+			'origin' => $this->origin,
 			'type' => $this->type,
 			'scope' => $this->getScopeAsArray()
 		];

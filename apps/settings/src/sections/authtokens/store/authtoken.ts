@@ -42,6 +42,10 @@ export interface IToken {
 	 * Hard expiration date set by the server's maximum lifetime, as UNIX timestamp (in seconds)
 	 */
 	maxExpires?: number | null
+	/**
+	 * What created the token, such as "app_password" or "oauth2". Null for tokens from before it was recorded
+	 */
+	origin?: string | null
 	name: string
 	type: TokenType
 	scope: ITokenScope
