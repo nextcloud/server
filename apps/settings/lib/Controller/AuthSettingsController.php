@@ -28,6 +28,7 @@ use OCP\AppFramework\Http\Attribute\NoSubAdminRequired;
 use OCP\AppFramework\Http\Attribute\PasswordConfirmationRequired;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Services\IAppConfig;
+use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Authentication\Exceptions\ExpiredTokenException;
 use OCP\Authentication\Exceptions\InvalidTokenException;
 use OCP\Authentication\Exceptions\WipeTokenException;
@@ -44,6 +45,9 @@ use OCP\Session\Exceptions\SessionNotAvailableException;
 use Psr\Log\LoggerInterface;
 
 class AuthSettingsController extends Controller {
+	/** Lifetimes a user can pick for an app password, in days */
+	private const EXPIRES_IN_DAYS = [30, 90, 365];
+
 	public function __construct(
 		string $appName,
 		IRequest $request,
@@ -61,6 +65,7 @@ class AuthSettingsController extends Controller {
 		private TokenScopes $tokenScopes,
 		private IEventDispatcher $eventDispatcher,
 		private GrantableApps $grantableApps,
+		private ITimeFactory $timeFactory,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -68,11 +73,12 @@ class AuthSettingsController extends Controller {
 	/**
 	 * @param bool $qrcodeLogin If set to true, the returned token could be (depending on server settings) a onetime password, that can only be used to get the actual app password a single time
 	 * @param list<string>|null $scopes Scopes the app password is limited to, null for all access. Ignored for QR code logins
+	 * @param int|null $expiresInDays Days until the app password stops working (30, 90 or 365), null for no own limit. Ignored for QR code logins
 	 */
 	#[NoSubAdminRequired]
 	#[NoAdminRequired]
 	#[PasswordConfirmationRequired(strict: true)]
-	public function create(string $name = '', bool $qrcodeLogin = false, ?array $scopes = null): JSONResponse {
+	public function create(string $name = '', bool $qrcodeLogin = false, ?array $scopes = null, ?int $expiresInDays = null): JSONResponse {
 		if ($this->checkAppToken()) {
 			return $this->getServiceNotAvailableResponse();
 		}
@@ -109,9 +115,12 @@ class AuthSettingsController extends Controller {
 				$type = IToken::PERMANENT_TOKEN;
 				$scope = null;
 			}
+			$expiresInDays = null;
 		} elseif ($name === '') {
 			// No name is only allowed for one time logins
 			return $this->getServiceNotAvailableResponse();
+		} elseif (!$this->isAllowedExpiry($expiresInDays)) {
+			return $this->getInvalidExpiryResponse();
 		} else {
 			$type = IToken::PERMANENT_TOKEN;
 			try {
@@ -136,14 +145,15 @@ class AuthSettingsController extends Controller {
 			scope: $scope,
 			origin: TokenOrigin::AppPassword,
 		);
+		$this->applyExpiry($deviceToken, $expiresInDays);
 		$tokenData = $deviceToken->jsonSerialize();
 		$tokenData['canDelete'] = true;
 		$tokenData['canRename'] = true;
 
 		$this->publishActivity(Provider::APP_TOKEN_CREATED, $deviceToken->getId(), ['name' => $deviceToken->getName()]);
 		$this->auditLog(
-			'App password with ID "%s" and name "%s" was created',
-			['tokenId' => $deviceToken->getId(), 'tokenName' => $deviceToken->getName()],
+			'App password with ID "%s" and name "%s" was created, expires: %s',
+			['tokenId' => $deviceToken->getId(), 'tokenName' => $deviceToken->getName(), 'expires' => $this->describeExpiry($deviceToken)],
 			'auth.app_password.created',
 		);
 
@@ -158,11 +168,13 @@ class AuthSettingsController extends Controller {
 	 * Replace the secret of an app password, keeping its name and access.
 	 * The old secret stops working right away, and the new token gets a new
 	 * hard expiration date when token_auth_max_lifetime is set.
+	 *
+	 * @param int|null $expiresInDays Days until the new password stops working (30, 90 or 365), null for no own limit
 	 */
 	#[NoSubAdminRequired]
 	#[NoAdminRequired]
 	#[PasswordConfirmationRequired(strict: true)]
-	public function regenerate(int $id): JSONResponse {
+	public function regenerate(int $id, ?int $expiresInDays = null): JSONResponse {
 		if ($this->checkAppToken()) {
 			return new JSONResponse([], Http::STATUS_BAD_REQUEST);
 		}
@@ -175,6 +187,9 @@ class AuthSettingsController extends Controller {
 		if ($this->userSession->getImpersonatingUserID() !== null
 			|| !$this->serverConfig->getSystemValueBool('auth_can_create_app_token', true)) {
 			return $this->getServiceNotAvailableResponse();
+		}
+		if (!$this->isAllowedExpiry($expiresInDays)) {
+			return $this->getInvalidExpiryResponse();
 		}
 
 		try {
@@ -208,6 +223,7 @@ class AuthSettingsController extends Controller {
 			origin: TokenOrigin::AppPassword,
 		);
 		$this->tokenProvider->invalidateTokenById($token->getUID(), $token->getId());
+		$this->applyExpiry($deviceToken, $expiresInDays);
 
 		$tokenData = $deviceToken->jsonSerialize();
 		$tokenData['canDelete'] = true;
@@ -215,8 +231,8 @@ class AuthSettingsController extends Controller {
 
 		$this->publishActivity(Provider::APP_TOKEN_REGENERATED, $deviceToken->getId(), ['name' => $deviceToken->getName()]);
 		$this->auditLog(
-			'App password with ID "%s" was regenerated as ID "%s"',
-			['tokenId' => $token->getId(), 'newTokenId' => $deviceToken->getId()],
+			'App password with ID "%s" was regenerated as ID "%s", expires: %s',
+			['tokenId' => $token->getId(), 'newTokenId' => $deviceToken->getId(), 'expires' => $this->describeExpiry($deviceToken)],
 			'auth.app_password.regenerated',
 		);
 
@@ -425,6 +441,37 @@ class AuthSettingsController extends Controller {
 		} catch (BadMethodCallException $e) {
 			$this->logger->warning('could not publish activity', ['exception' => $e]);
 		}
+	}
+
+	private function isAllowedExpiry(?int $expiresInDays): bool {
+		return $expiresInDays === null || in_array($expiresInDays, self::EXPIRES_IN_DAYS, true);
+	}
+
+	private function getInvalidExpiryResponse(): JSONResponse {
+		return new JSONResponse(['message' => 'expiresInDays must be one of ' . implode(', ', self::EXPIRES_IN_DAYS)], Http::STATUS_BAD_REQUEST);
+	}
+
+	/**
+	 * Sets the hard expiration date the user picked, unless the admin's maximum lifetime ends earlier
+	 */
+	private function applyExpiry(IToken $token, ?int $expiresInDays): void {
+		if ($expiresInDays === null || !$token instanceof PublicKeyToken) {
+			return;
+		}
+		$deadline = $this->timeFactory->getTime() + $expiresInDays * 24 * 60 * 60;
+		$maxExpires = $token->getMaxExpires();
+		if ($maxExpires !== null && $maxExpires <= $deadline) {
+			return;
+		}
+		$token->setMaxExpires($deadline);
+		// The cleanup deletes app passwords by this date
+		$token->setExpires($deadline);
+		$this->tokenProvider->updateToken($token);
+	}
+
+	private function describeExpiry(IToken $token): string {
+		$maxExpires = $token instanceof PublicKeyToken ? $token->getMaxExpires() : null;
+		return $maxExpires === null ? 'never' : date('c', $maxExpires);
 	}
 
 	private function auditLog(string $message, array $parameters, string $operation): void {

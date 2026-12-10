@@ -59,6 +59,12 @@ class Authtokens implements ISettings {
 			$this->serverConfig->getSystemValueInt('token_auth_expired_token_retention', 60 * 60 * 24 * 7),
 		);
 
+		// New app passwords can't live longer than this many seconds, 0 for no limit
+		$this->initialState->provideInitialState(
+			'max_token_lifetime',
+			$this->serverConfig->getSystemValueInt('token_auth_max_lifetime', 0),
+		);
+
 		Util::addStyle(Application::APP_ID, 'personal-security-authtokens');
 		Util::addScript(Application::APP_ID, 'personal-security-authtokens');
 

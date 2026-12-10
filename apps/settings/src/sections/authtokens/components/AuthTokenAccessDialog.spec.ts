@@ -10,6 +10,7 @@ import { fireEvent, getByRole } from '@testing-library/vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AuthTokenAccessDialog from './AuthTokenAccessDialog.vue'
+import AuthTokenExpirySelect from './AuthTokenExpirySelect.vue'
 import { TokenType, useAuthTokenStore } from '../store/authtoken.ts'
 
 enableAutoUnmount(afterEach)
@@ -112,6 +113,26 @@ describe('AuthTokenAccessDialog', () => {
 		await flushPromises()
 
 		expect(store.addToken).not.toHaveBeenCalled()
+		expect((dialog.find('input[type="text"]').element as HTMLInputElement).validationMessage).toBe('Enter a name for the app password')
+	})
+
+	it('does not mark the empty name invalid before creating', () => {
+		const dialog = mountDialog()
+
+		expect((dialog.find('input[type="text"]').element as HTMLInputElement).validity.valid).toBe(true)
+	})
+
+	it('accepts the name again once it is typed', async () => {
+		const dialog = mountDialog()
+		const store = useAuthTokenStore()
+		vi.mocked(store.addToken).mockResolvedValue({ token: 'secret', loginName: 'alice', deviceToken: makeToken({ filesystem: true }) })
+
+		await fireEvent.click(button(dialog, 'Create'))
+		await dialog.find('input[type="text"]').setValue('Thunderbird')
+		await fireEvent.click(button(dialog, 'Create'))
+		await flushPromises()
+
+		expect(store.addToken).toHaveBeenCalledWith('Thunderbird', null, null)
 	})
 
 	it('creates a token with the chosen preset', async () => {
@@ -125,7 +146,26 @@ describe('AuthTokenAccessDialog', () => {
 		await fireEvent.click(button(dialog, 'Create'))
 		await flushPromises()
 
-		expect(store.addToken).toHaveBeenCalledWith('Thunderbird', ['dav:calendar:read', 'dav:calendar:write', 'dav:contacts:read', 'dav:contacts:write'])
+		expect(store.addToken).toHaveBeenCalledWith('Thunderbird', ['dav:calendar:read', 'dav:calendar:write', 'dav:contacts:read', 'dav:contacts:write'], null)
 		expect(dialog.emitted('created')).toEqual([[response]])
+	})
+
+	it('creates a token with the chosen lifetime', async () => {
+		const dialog = mountDialog()
+		const store = useAuthTokenStore()
+		vi.mocked(store.addToken).mockResolvedValue({ token: 'secret', loginName: 'alice', deviceToken: makeToken({ filesystem: true }) })
+
+		await dialog.find('input[type="text"]').setValue('CI')
+		await dialog.findComponent(AuthTokenExpirySelect).vm.$emit('update:modelValue', 90)
+		await fireEvent.click(button(dialog, 'Create'))
+		await flushPromises()
+
+		expect(store.addToken).toHaveBeenCalledWith('CI', null, 90)
+	})
+
+	it('does not offer a lifetime when editing', () => {
+		const dialog = mountDialog(makeToken({ filesystem: true }))
+
+		expect(dialog.findComponent(AuthTokenExpirySelect).exists()).toBe(false)
 	})
 })
