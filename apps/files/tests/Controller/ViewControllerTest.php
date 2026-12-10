@@ -344,7 +344,7 @@ class ViewControllerTest extends TestCase {
 			]);
 
 		$initialStates = [];
-		$this->initialState->expects(self::atLeast(13))
+		$this->initialState->expects(self::atLeast(12))
 			->method('provideInitialState')
 			->willReturnCallback(function ($key, $data) use (&$initialStates): void {
 				$initialStates[$key] = $data;
@@ -358,5 +358,21 @@ class ViewControllerTest extends TestCase {
 
 		$this->viewController->index('', '', null);
 		$this->assertTrue($initialStates['isTwoFactorEnabled'] ?? false);
+	}
+
+	public function testIndexDoesNotLookUpTemplateFolder(): void {
+		$initialStates = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(function ($key, $data) use (&$initialStates): void {
+				$initialStates[$key] = $data;
+			});
+		$this->config->method('getUserValue')->willReturnMap([
+			[$this->user->getUID(), 'files', 'files_sorting_configs', '{}', '{}'],
+		]);
+		$this->templateManager->expects(self::never())->method('hasTemplateDirectory');
+		$this->templateManager->expects(self::never())->method('getTemplatePath');
+
+		$this->viewController->index('', '', null);
+		$this->assertArrayNotHasKey('templates_path', $initialStates);
 	}
 }

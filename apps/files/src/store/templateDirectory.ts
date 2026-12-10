@@ -6,7 +6,6 @@
 import type { OCSResponse } from '@nextcloud/typings/ocs'
 
 import axios from '@nextcloud/axios'
-import { loadState } from '@nextcloud/initial-state'
 import { generateOcsUrl } from '@nextcloud/router'
 import { reactive } from 'vue'
 
@@ -15,10 +14,9 @@ interface TemplateDirectory {
 	available: boolean
 }
 
-const initialPath = loadState<string | false>('files', 'templates_path', false)
 export const templateDirectory = reactive<TemplateDirectory>({
-	template_path: initialPath || '',
-	available: !!initialPath,
+	template_path: '',
+	available: false,
 })
 
 /** Load the configured folder, including folders that are no longer available. */
