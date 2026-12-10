@@ -4,15 +4,16 @@
  */
 
 import { getCurrentUser } from '@nextcloud/auth'
-import { enableAutoDestroy, shallowMount } from '@vue/test-utils'
+import { enableAutoUnmount, shallowMount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { h } from 'vue'
 import TemplatePreview from '../components/TemplatePreview.vue'
 import TemplatePicker from './TemplatePicker.vue'
 import { createFromTemplate, getTemplateFields, getTemplates } from '../services/Templates.js'
 
 vi.mock('@nextcloud/auth', () => ({ getCurrentUser: vi.fn(() => null) }))
 vi.mock('../services/Templates.js', () => ({ getTemplates: vi.fn(), getTemplateFields: vi.fn(), createFromTemplate: vi.fn() }))
-enableAutoDestroy(afterEach)
+enableAutoUnmount(afterEach)
 
 const templates = [
 	{ fileid: 12, templateType: 'user', templateId: '/.Templates/Letter.md', filename: '/.Templates/Letter.md', basename: 'Letter.md', mime: 'text/markdown' },
@@ -29,7 +30,7 @@ describe('Template destination context', () => {
 	})
 
 	it('refreshes the destination each time the singleton opens', async () => {
-		const wrapper = shallowMount(TemplatePicker, { stubs: { TemplatePreview: { render: (h) => h('div'), methods: { focus: vi.fn() } } } })
+		const wrapper = shallowMount(TemplatePicker, { stubs: { TemplatePreview: { render: () => h('div'), methods: { focus: vi.fn() } } } })
 		await wrapper.vm.open('First.md', provider, { path: '/Team' })
 		wrapper.vm.close()
 		await wrapper.vm.open('Second.md', provider, { path: '/Elsewhere' })
@@ -39,7 +40,7 @@ describe('Template destination context', () => {
 	})
 
 	it('distinguishes the same file offered by different providers', async () => {
-		const wrapper = shallowMount(TemplatePicker, { stubs: { TemplatePreview: { render: (h) => h('div'), methods: { focus: vi.fn() } } } })
+		const wrapper = shallowMount(TemplatePicker, { stubs: { TemplatePreview: { render: () => h('div'), methods: { focus: vi.fn() } } } })
 		await wrapper.vm.open('Letter.md', provider, { path: '/Team' })
 		wrapper.vm.onCheck(wrapper.vm.templateKey(templates[1]))
 		expect(wrapper.vm.selectedTemplate.templateType).toBe('organization')
@@ -48,7 +49,7 @@ describe('Template destination context', () => {
 	})
 
 	it('uses the destination for fields and creation even if the URL differs', async () => {
-		const wrapper = shallowMount(TemplatePicker, { stubs: { TemplatePreview: { render: (h) => h('div'), methods: { focus: vi.fn() } } } })
+		const wrapper = shallowMount(TemplatePicker, { stubs: { TemplatePreview: { render: () => h('div'), methods: { focus: vi.fn() } } } })
 		await wrapper.vm.open('Letter.md', provider, { path: '/Team' })
 		wrapper.vm.onCheck(wrapper.vm.templateKey(templates[0]))
 		vi.mocked(createFromTemplate).mockResolvedValue({ fileid: 99, filename: '/Team/Letter.md', mime: 'text/markdown', lastmod: 1, size: 1, permissions: 31 })
@@ -65,5 +66,5 @@ it('emits the provider-specific selection key from preview cards', async () => {
 	await wrapper.find('label').trigger('click')
 	expect(wrapper.find('input').attributes('id')).toBe('template-picker-organization%3A12')
 	expect(wrapper.emitted('check')).toEqual([['organization:12']])
-	expect(wrapper.emitted('confirm-click')).toEqual([['organization:12']])
+	expect(wrapper.emitted('confirmClick')).toEqual([['organization:12']])
 })

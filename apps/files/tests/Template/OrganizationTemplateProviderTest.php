@@ -13,6 +13,7 @@ use OCA\Files\Template\OrganizationTemplateProvider;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\IUserFolder;
 use OCP\Files\NotFoundException;
 use OCP\IAppConfig;
 use OCP\IURLGenerator;
@@ -23,14 +24,14 @@ class OrganizationTemplateProviderTest extends TestCase {
 	private OrganizationTemplateProvider $provider;
 	private IAppConfig&MockObject $config;
 	private Folder&MockObject $folder;
-	private Folder&MockObject $userFolder;
+	private IUserFolder&MockObject $userFolder;
 	private IURLGenerator&MockObject $urlGenerator;
 
 	protected function setUp(): void {
 		parent::setUp();
 		$root = $this->createMock(IRootFolder::class);
 		$this->config = $this->createMock(IAppConfig::class);
-		$this->userFolder = $this->createMock(Folder::class);
+		$this->userFolder = $this->createMock(IUserFolder::class);
 		$root->method('getUserFolder')->with('admin')->willReturn($this->userFolder);
 		$this->folder = $this->createMock(Folder::class);
 		$this->folder->method('isReadable')->willReturn(true);
