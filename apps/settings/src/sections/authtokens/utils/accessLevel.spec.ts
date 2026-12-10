@@ -13,7 +13,7 @@ vi.mock('@nextcloud/initial-state', () => ({
 	],
 }))
 
-import { accessLabel, areaState, fromScopes, setGrant, toScopes } from './accessLevel.ts'
+import { accessLabel, areaState, fromScopes, setBase, setGrant, toScopes } from './accessLevel.ts'
 
 const files = ['files:files:read', 'files:files:write', 'files:dav:read', 'files:dav:write', 'files_sharing:shares:write']
 const calendarContacts = ['dav:calendar:read', 'dav:calendar:write', 'dav:contacts:read', 'dav:contacts:write']
@@ -80,6 +80,11 @@ describe('accessLevel', () => {
 	it('ticks editing with the restore options, and unticks them with it', () => {
 		expect(setGrant(['files'], 'filesTrash', true)).toEqual(['files', 'filesEdit', 'filesTrash'])
 		expect(setGrant(['files', 'filesEdit', 'filesShare', 'filesTrash', 'filesVersions'], 'filesEdit', false)).toEqual(['files', 'filesShare'])
+	})
+
+	it('ticks an area\'s own grant alone, and unticks its sub-options with it', () => {
+		expect(setBase([], 'files', true)).toEqual(['files'])
+		expect(setBase(['files', 'filesEdit', 'filesShare', 'search'], 'files', false)).toEqual(['search'])
 	})
 
 	it('ticks a service on its own', () => {

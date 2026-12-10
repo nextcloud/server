@@ -11,7 +11,7 @@ import { computed, useTemplateRef, watch } from 'vue'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
-import { AREA_OPTIONS, AREAS, areaState, GRANT_LABELS, GRANTABLE_APPS, PRESET_GRANTS, SERVICES, setGrant, toScopes } from '../utils/accessLevel.ts'
+import { AREA_OPTIONS, AREAS, areaState, BASE_LABELS, GRANT_LABELS, GRANTABLE_APPS, PRESET_GRANTS, SERVICES, setBase, setGrant, toScopes } from '../utils/accessLevel.ts'
 
 /** What the app password can reach */
 const selection = defineModel<Selection>({ required: true })
@@ -47,7 +47,14 @@ watch([() => selection.value, areas], () => {
  * @param on Whether to tick it
  */
 function toggle(grant: Grant, on: boolean) {
-	selection.value = { ...selection.value, preset: 'custom', grants: setGrant(selection.value.grants, grant, on) }
+	setGrants(setGrant(selection.value.grants, grant, on))
+}
+
+/**
+ * @param grants Grants to tick, switching to Custom
+ */
+function setGrants(grants: Grant[]) {
+	selection.value = { ...selection.value, preset: 'custom', grants }
 }
 
 /**
@@ -96,6 +103,11 @@ function toggleApp(app: string, on: boolean) {
 						{{ GRANT_LABELS[area] }}
 					</NcCheckboxRadioSwitch>
 					<div :class="$style.accessPicker__options">
+						<NcCheckboxRadioSwitch
+							:modelValue="selection.grants.includes(area)"
+							@update:modelValue="setGrants(setBase(selection.grants, area, $event))">
+							{{ BASE_LABELS[area] }}
+						</NcCheckboxRadioSwitch>
 						<NcCheckboxRadioSwitch
 							v-for="option in AREA_OPTIONS[area]"
 							:key="option"
