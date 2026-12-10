@@ -27,6 +27,7 @@ use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\IPreview;
 use OCP\IRequest;
+use OCP\IUserManager;
 
 class OrganizationTemplateController extends OCSController {
 	public function __construct(
@@ -34,6 +35,7 @@ class OrganizationTemplateController extends OCSController {
 		private OrganizationTemplateProvider $provider,
 		private IRootFolder $rootFolder,
 		private IPreview $preview,
+		private IUserManager $userManager,
 		private string $userId,
 	) {
 		parent::__construct('files', $request);
@@ -44,7 +46,7 @@ class OrganizationTemplateController extends OCSController {
 	 *
 	 * Only administrators may access this setting.
 	 *
-	 * @return DataResponse<Http::STATUS_OK, array{template_path: string, available: bool, owner: string}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{template_path: string, available: bool, owner: string, owner_display_name: string}, array{}>
 	 *
 	 * 200: Organization template folder returned
 	 */
@@ -59,14 +61,16 @@ class OrganizationTemplateController extends OCSController {
 			$available = true;
 		} catch (NotFoundException|NotPermittedException|NoUserException $e) {
 		}
-		return new DataResponse(['template_path' => $path, 'available' => $available, 'owner' => $selection['owner']]);
+		$owner = $selection['owner'];
+		$displayName = $owner === '' ? '' : ($this->userManager->getDisplayName($owner) ?? $owner);
+		return new DataResponse(['template_path' => $path, 'available' => $available, 'owner' => $owner, 'owner_display_name' => $displayName]);
 	}
 
 	/**
 	 * Publish a folder's contents as templates for every authenticated user
 	 *
 	 * @param string $templatePath Folder in the administrator's Files, or empty to disable
-	 * @return DataResponse<Http::STATUS_OK, array{template_path: string, available: bool, owner: string}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{template_path: string, available: bool, owner: string, owner_display_name: string}, array{}>
 	 * @throws OCSBadRequestException The folder is unavailable
 	 *
 	 * 200: Organization template folder updated

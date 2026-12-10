@@ -21,6 +21,7 @@ use OCP\Files\IUserFolder;
 use OCP\Files\NotFoundException;
 use OCP\IPreview;
 use OCP\IRequest;
+use OCP\IUserManager;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
@@ -28,6 +29,7 @@ class OrganizationTemplateControllerTest extends TestCase {
 	private OrganizationTemplateController $controller;
 	private OrganizationTemplateProvider&MockObject $provider;
 	private IUserFolder&MockObject $userFolder;
+	private IUserManager&MockObject $userManager;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -36,7 +38,8 @@ class OrganizationTemplateControllerTest extends TestCase {
 		$root = $this->createMock(IRootFolder::class);
 		$this->userFolder = $this->createMock(IUserFolder::class);
 		$root->method('getUserFolder')->with('admin')->willReturn($this->userFolder);
-		$this->controller = new OrganizationTemplateController($this->createMock(IRequest::class), $this->provider, $root, $this->createMock(IPreview::class), 'admin');
+		$this->userManager = $this->createMock(IUserManager::class);
+		$this->controller = new OrganizationTemplateController($this->createMock(IRequest::class), $this->provider, $root, $this->createMock(IPreview::class), $this->userManager, 'admin');
 	}
 
 	public function testOnlyAdminsMayReadOrChangeSelection(): void {
@@ -52,7 +55,17 @@ class OrganizationTemplateControllerTest extends TestCase {
 
 	public function testReturnsUnavailableSelection(): void {
 		$this->provider->method('getFolder')->willThrowException(new NotFoundException());
-		self::assertSame(['template_path' => '', 'available' => false, 'owner' => 'admin'], $this->controller->getPath()->getData());
+		$this->userManager->method('getDisplayName')->with('admin')->willReturn(null);
+		self::assertSame(['template_path' => '', 'available' => false, 'owner' => 'admin', 'owner_display_name' => 'admin'], $this->controller->getPath()->getData());
+	}
+
+	public function testReturnsNoOwnerWhenNothingIsPublished(): void {
+		$provider = $this->createMock(OrganizationTemplateProvider::class);
+		$provider->method('getSelection')->willReturn(['owner' => '', 'folder' => 0]);
+		$provider->method('getFolder')->willThrowException(new NotFoundException());
+		$this->userManager->expects(self::never())->method('getDisplayName');
+		$controller = new OrganizationTemplateController($this->createMock(IRequest::class), $provider, $this->createMock(IRootFolder::class), $this->createMock(IPreview::class), $this->userManager, 'admin');
+		self::assertSame(['template_path' => '', 'available' => false, 'owner' => '', 'owner_display_name' => ''], $controller->getPath()->getData());
 	}
 
 	public function testPublishesReadableFolder(): void {
@@ -63,7 +76,8 @@ class OrganizationTemplateControllerTest extends TestCase {
 		$this->userFolder->method('getRelativePath')->willReturn('/Templates');
 		$this->provider->method('getFolder')->willReturn($folder);
 		$this->provider->expects(self::once())->method('setSelection')->with('admin', 42);
-		self::assertSame(['template_path' => '/Templates', 'available' => true, 'owner' => 'admin'], $this->controller->setPath('/Templates')->getData());
+		$this->userManager->method('getDisplayName')->with('admin')->willReturn('Ada Admin');
+		self::assertSame(['template_path' => '/Templates', 'available' => true, 'owner' => 'admin', 'owner_display_name' => 'Ada Admin'], $this->controller->setPath('/Templates')->getData());
 	}
 
 	public function testRejectsUnreadableFolder(): void {

@@ -27,7 +27,7 @@ const emit = defineEmits<{
 }>()
 
 const templateDirectory = props.organization
-	? reactive({ template_path: '', available: false, owner: '' })
+	? reactive({ template_path: '', available: false, owner: '', owner_display_name: '' })
 	: personalTemplateDirectory
 const ownFolder = computed(() => !props.organization || ('owner' in templateDirectory && templateDirectory.owner === getCurrentUser()?.uid))
 const organizationUrl = generateOcsUrl('apps/files/api/v1/templates/organization')
@@ -135,7 +135,7 @@ async function chooseFolder() {
 			? t('files', 'All files in this folder and its subfolders become available as templates to every user. Manage the templates by adding, replacing, or removing files in this folder.')
 			: t('files', 'Choose a folder containing your personal document templates. Changing the folder does not move or copy any files.')">
 		<p v-if="organization && 'owner' in templateDirectory && templateDirectory.owner">
-			{{ t('files', 'Published by {user}', { user: templateDirectory.owner }) }}
+			{{ t('files', 'Published by {user}', { user: templateDirectory.owner_display_name }) }}
 		</p>
 		<NcNoteCard v-if="loadFailed" type="error">
 			{{ t('files', 'Unable to load the template folder') }}
