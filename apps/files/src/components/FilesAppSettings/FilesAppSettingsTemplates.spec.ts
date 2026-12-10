@@ -106,7 +106,8 @@ describe('Personal template folder settings', () => {
 		const component = await mount()
 		await fireEvent.click(component.getByRole('button', { name: /Create templates folder/ }))
 		await waitFor(() => expect(showError).toHaveBeenCalledWith('Unable to initialize the templates directory'))
-		expect(component.getByText('No folder selected')).toBeVisible()
+		await waitFor(() => expect(component.getByText('No folder selected')).toBeVisible())
+		expect(axios.get).toHaveBeenCalledTimes(2)
 	})
 
 	it('clears the preference without deleting files', async () => {
