@@ -141,6 +141,17 @@ class OCMSignatoryManagerJwksTest extends TestCase {
 		$this->assertNull($this->signatoryManager->getRemoteKey('sender.example.org', 'kid'));
 	}
 
+	public function testGetRemoteKeyRejectsOversizedJwks(): void {
+		$this->primeDiscovery();
+		$kid = 'sender.example.org#key1';
+		$this->respondWith([
+			'keys' => [$this->ecJwk($kid)],
+			'padding' => str_repeat('a', 64 * 1024),
+		]);
+		$this->logger->expects($this->once())->method('warning');
+		$this->assertNull($this->signatoryManager->getRemoteKey('sender.example.org', $kid));
+	}
+
 	public function testGetRemoteKeyReturnsNullWhenKeysMissing(): void {
 		$this->primeDiscovery();
 		$this->respondWith(['no-keys-here' => []]);
