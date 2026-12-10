@@ -42,7 +42,6 @@ ALL_APPS="
  related_resources
  serverinfo
  suspicious_login
- terms_of_service
  text
  twofactor_gateway
  twofactor_nextcloud_notification
@@ -93,7 +92,6 @@ BUILD_COMMANDS=(
     # [photos]="make dev-setup build-js-production && rm -rf vendor/* && composer install --no-dev"
     [photos]="rm -rf vendor/* && composer install --no-dev"
     [redaxo]="make \$BUILD_MODE"
-    [terms_of_service]=make
     [text]=make
     [twofactor_gateway]="run-krankerl.sh"
     [workflow_pdf_converter]="run-krankerl.sh"
@@ -117,7 +115,6 @@ REBASE_BRANCHES=(
     [mail]=origin/stable5.13
     [maps]=origin/master
     [related_resources]=origin/$CORE_BRANCH
-    [terms_of_service]=origin/stable4.8
     [text]=origin/$CORE_BRANCH
     [twofactor_gateway]=origin/$CORE_BRANCH
     [workflow_pdf_converter]=origin/$CORE_BRANCH
@@ -157,7 +154,6 @@ RESET_BRANCHES=(
     [related_resources]=origin/$CORE_BRANCH
     [serverinfo]=origin/$CORE_BRANCH
     [suspicious_login]=origin/$CORE_BRANCH
-    [terms_of_service]=origin/stable4.8
 #    [text]=origin/$CORE_BRANCH
     [text]=cjh/production/stable35/cafevdb
     [twofactor_gateway]=origin/$CORE_BRANCH
