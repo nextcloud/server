@@ -10,8 +10,11 @@ namespace OCA\DAV\CardDAV;
 
 use OCA\DAV\Db\PropertyMapper;
 use OCP\Contacts\IManager;
+use OCP\IGroupManager;
 use OCP\IL10N;
 use OCP\IURLGenerator;
+use OCP\IUserSession;
+use OCP\Share\IManager as IShareManager;
 
 class ContactsManager {
 	/**
@@ -24,6 +27,9 @@ class ContactsManager {
 		private CardDavBackend $backend,
 		private IL10N $l10n,
 		private PropertyMapper $propertyMapper,
+		private IShareManager $shareManager,
+		private IUserSession $userSession,
+		private IGroupManager $groupManager,
 	) {
 	}
 
@@ -56,7 +62,7 @@ class ContactsManager {
 	 */
 	private function register(IManager $cm, $addressBooks, $urlGenerator, ?string $userId) {
 		foreach ($addressBooks as $addressBookInfo) {
-			$addressBook = new AddressBook($this->backend, $addressBookInfo, $this->l10n);
+			$addressBook = $this->createAddressBook($addressBookInfo);
 			$cm->registerAddressBook(
 				new AddressBookImpl(
 					$addressBook,
@@ -68,5 +74,24 @@ class ContactsManager {
 				)
 			);
 		}
+	}
+
+	/**
+	 * The local system address book applies the same card restrictions as over CardDAV
+	 */
+	private function createAddressBook(array $addressBookInfo): AddressBook {
+		if ($addressBookInfo['principaluri'] === 'principals/system/system' && $addressBookInfo['uri'] === 'system') {
+			return new SystemAddressbook(
+				$this->backend,
+				$addressBookInfo,
+				$this->l10n,
+				$this->shareManager,
+				$this->userSession,
+				null,
+				null,
+				$this->groupManager,
+			);
+		}
+		return new AddressBook($this->backend, $addressBookInfo, $this->l10n);
 	}
 }

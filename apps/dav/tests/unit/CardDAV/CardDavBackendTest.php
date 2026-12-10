@@ -13,12 +13,15 @@ use OC\Search\Filter\DateTimeFilter;
 use OCA\DAV\CalDAV\Federation\FederationSharingService;
 use OCA\DAV\CalDAV\Proxy\ProxyMapper;
 use OCA\DAV\CardDAV\AddressBook;
+use OCA\DAV\CardDAV\AddressBookImpl;
 use OCA\DAV\CardDAV\CardDavBackend;
 use OCA\DAV\CardDAV\Sharing\Backend;
 use OCA\DAV\CardDAV\Sharing\Service;
+use OCA\DAV\CardDAV\SystemAddressbook;
 use OCA\DAV\Connector\Sabre\Principal;
 use OCA\DAV\DAV\RemoteUserPrincipalBackend;
 use OCA\DAV\DAV\Sharing\SharingMapper;
+use OCA\DAV\Db\PropertyMapper;
 use OCA\DAV\Exception\UidConflict;
 use OCP\Accounts\IAccountManager;
 use OCP\App\IAppManager;
@@ -29,6 +32,7 @@ use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
 use OCP\IL10N;
+use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
@@ -971,6 +975,25 @@ class CardDavBackendTest extends TestCase {
 		self::assertSame(['uri0'], array_column($firstPage, 'uri'));
 		self::assertSame(['uri1'], array_column($secondPage, 'uri'));
 		self::assertSame(['uri0', 'uri1'], array_column($twoResults, 'uri'));
+	}
+
+	public function testSystemAddressBookSearchPaginatesVisibleCards(): void {
+		$this->seedSearchCards();
+		$systemAddressBook = $this->createMock(SystemAddressbook::class);
+		$systemAddressBook->method('filterCardUrisForSessionUser')
+			->willReturnCallback(static fn (array $uris): array => array_diff($uris, ['uri0']));
+		$addressBook = new AddressBookImpl(
+			$systemAddressBook,
+			['id' => 0, 'uri' => 'system', 'principaluri' => 'principals/system/system'],
+			$this->backend,
+			$this->createMock(IURLGenerator::class),
+			$this->createMock(PropertyMapper::class),
+			null,
+		);
+
+		self::assertSame(['uri1'], array_column($addressBook->search('', ['FN'], ['limit' => 1]), 'URI'));
+		self::assertSame(['uri2'], array_column($addressBook->search('', ['FN'], ['limit' => 1, 'offset' => 1]), 'URI'));
+		self::assertSame([], $addressBook->search('', ['FN'], ['limit' => 1, 'offset' => 2]));
 	}
 
 	private function seedSearchCards(): void {
