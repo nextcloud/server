@@ -6,14 +6,21 @@
 import type { IFolder } from '@nextcloud/files'
 import type { RootDirectory } from './DropServiceUtils.ts'
 
-import { showError, showInfo, showSuccess } from '@nextcloud/dialogs'
-import { Folder, Permission } from '@nextcloud/files'
+import { openConflictPicker, showError, showInfo, showSuccess } from '@nextcloud/dialogs'
+import { Folder, File as NcFile, Permission } from '@nextcloud/files'
 import { getUploader } from '@nextcloud/files/upload'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getConflicts } from '../utils/conflicts.ts'
 import { newNodeName } from '../utils/newNodeDialog.ts'
-import { onDropExternalFiles } from './DropService.ts'
+import { onDropExternalFiles, onDropInternalFiles } from './DropService.ts'
 import { createDirectoryIfNotExists, Directory } from './DropServiceUtils.ts'
+import { getContents } from './Files.ts'
+
+const davClient = vi.hoisted(() => ({
+	copyFile: vi.fn(),
+	moveFile: vi.fn(),
+	stat: vi.fn(),
+}))
 
 const uploader = vi.hoisted(() => ({
 	destination: null as Folder | null,
@@ -22,7 +29,14 @@ const uploader = vi.hoisted(() => ({
 	upload: vi.fn(),
 }))
 
-vi.mock('@nextcloud/dialogs')
+vi.mock('@nextcloud/dialogs', () => ({
+	openConflictPicker: vi.fn(),
+	showError: vi.fn(),
+	showInfo: vi.fn(),
+	showLoading: vi.fn(() => ({ hideToast: vi.fn() })),
+	showSuccess: vi.fn(),
+	showWarning: vi.fn(),
+}))
 vi.mock('@nextcloud/files/upload', () => ({
 	getUploader: vi.fn(() => uploader),
 }))
@@ -30,6 +44,13 @@ vi.mock('../utils/conflicts.ts', () => ({
 	getConflicts: vi.fn(),
 }))
 vi.mock('../utils/newNodeDialog.ts')
+vi.mock('./Files.ts', () => ({
+	getContents: vi.fn(),
+}))
+vi.mock('@nextcloud/files/dav', async (importOriginal) => ({
+	...await importOriginal(),
+	getClient: () => davClient,
+}))
 vi.mock('./DropServiceUtils.ts', async (importOriginal) => ({
 	...await importOriginal(),
 	createDirectoryIfNotExists: vi.fn(),
@@ -129,5 +150,67 @@ describe('onDropExternalFiles', () => {
 		await expect(onDropExternalFiles(root, target, [])).rejects.toThrow('nope')
 
 		expect(uploader.destination?.source).toBe(folder('current').source)
+	})
+})
+
+describe('onDropInternalFiles', () => {
+	const destination = folder('target')
+	const existing = new NcFile({
+		id: 2,
+		owner: 'test',
+		mime: 'text/plain',
+		permissions: Permission.ALL,
+		root: '/files/test',
+		source: 'https://cloud.example.com/remote.php/dav/files/test/target/a.txt',
+	})
+	const dropped = new NcFile({
+		id: 3,
+		owner: 'test',
+		mime: 'text/plain',
+		permissions: Permission.ALL,
+		root: '/files/test',
+		source: 'https://cloud.example.com/remote.php/dav/files/test/source/a.txt',
+	})
+
+	beforeEach(() => {
+		vi.clearAllMocks()
+		vi.mocked(getConflicts).mockImplementation((sources, targets) => sources.filter((node) => targets.some((target) => target.basename === (node as typeof dropped).basename)))
+		vi.mocked(getContents).mockResolvedValue({ folder: destination, contents: [existing] } as never)
+		davClient.copyFile.mockResolvedValue(undefined)
+		davClient.moveFile.mockResolvedValue(undefined)
+	})
+
+	it.each([
+		['copy', true, davClient.copyFile],
+		['move', false, davClient.moveFile],
+	])('replaces the existing file on %s if the user chose to replace it', async (_, isCopy, method) => {
+		vi.mocked(openConflictPicker).mockResolvedValue({ selected: [dropped], renamed: [], skipped: [] })
+
+		await onDropInternalFiles([dropped], destination as IFolder, [existing], isCopy)
+
+		expect(openConflictPicker).toHaveBeenCalledOnce()
+		expect(method).toHaveBeenCalledOnce()
+		expect(method).toHaveBeenCalledWith(expect.stringMatching(/\/source\/a\.txt$/), expect.stringMatching(/\/target\/a\.txt$/))
+	})
+
+	it.each([
+		['copy', true, davClient.copyFile],
+		['move', false, davClient.moveFile],
+	])('renames the dropped file on %s if the user chose to keep both', async (_, isCopy, method) => {
+		vi.mocked(openConflictPicker).mockResolvedValue({ selected: [], renamed: [dropped], skipped: [] })
+
+		await onDropInternalFiles([dropped], destination as IFolder, [existing], isCopy)
+
+		expect(openConflictPicker).toHaveBeenCalledOnce()
+		expect(method).toHaveBeenCalledWith(expect.stringMatching(/\/source\/a\.txt$/), expect.stringMatching(/\/target\/a \(1\)\.txt$/))
+	})
+
+	it('does nothing if the user skipped the conflicting file', async () => {
+		vi.mocked(openConflictPicker).mockResolvedValue({ selected: [], renamed: [], skipped: [dropped] })
+
+		await onDropInternalFiles([dropped], destination as IFolder, [existing], true)
+
+		expect(davClient.copyFile).not.toHaveBeenCalled()
+		expect(showInfo).toHaveBeenCalledWith('No files to process')
 	})
 })

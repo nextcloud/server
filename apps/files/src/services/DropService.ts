@@ -3,11 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { ConflictResolutionResult } from '@nextcloud/dialogs'
 import type { Folder, IFolder, INode } from '@nextcloud/files'
 import type { IUpload } from '@nextcloud/files/upload'
 import type { RootDirectory } from './DropServiceUtils.ts'
 
-import { showError, showInfo, showSuccess, showWarning } from '@nextcloud/dialogs'
+import { openConflictPicker, showError, showInfo, showSuccess, showWarning } from '@nextcloud/dialogs'
 import { getUploader } from '@nextcloud/files/upload'
 import { t } from '@nextcloud/l10n'
 import { join } from '@nextcloud/paths'
@@ -198,8 +199,17 @@ export async function onDropExternalFiles(root: RootDirectory, destination: IFol
  */
 export async function onDropInternalFiles(nodes: INode[], destination: IFolder, contents: INode[], isCopy = false) {
 	// Check for conflicts on root elements
-	if (getConflicts(nodes, contents).length !== 0) {
-		nodes = await resolveConflict(nodes, destination, contents)
+	let resolution: ConflictResolutionResult<INode> | undefined
+	const conflicts = getConflicts(nodes, contents)
+	if (conflicts.length !== 0) {
+		const result = await openConflictPicker(destination.path, conflicts, contents, { overwriting: true })
+		if (!result) {
+			logger.info('User cancelled the conflict resolution')
+			showInfo(t('files', 'Conflicts resolution skipped'))
+			return
+		}
+		resolution = result
+		nodes = nodes.filter((node) => !result.skipped.includes(node))
 	}
 
 	if (nodes.length === 0) {
@@ -209,7 +219,7 @@ export async function onDropInternalFiles(nodes: INode[], destination: IFolder, 
 	}
 
 	try {
-		const promises = Array.fromAsync(handleCopyMoveNodesTo(nodes, destination, isCopy ? MoveCopyAction.COPY : MoveCopyAction.MOVE))
+		const promises = Array.fromAsync(handleCopyMoveNodesTo(nodes, destination, isCopy ? MoveCopyAction.COPY : MoveCopyAction.MOVE, false, resolution))
 		await promises
 		logger.debug('Files copy/move successful')
 		showSuccess(isCopy ? t('files', 'Files copied successfully') : t('files', 'Files moved successfully'))
