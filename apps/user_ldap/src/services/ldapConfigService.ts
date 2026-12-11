@@ -11,8 +11,11 @@ import type { LDAPConfig } from '../models/index.ts'
 import axios, { isAxiosError } from '@nextcloud/axios'
 import { getDialogBuilder, showError, showSuccess } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
+import { addPasswordConfirmationInterceptors, PwdConfirmationMode } from '@nextcloud/password-confirmation'
 import { generateOcsUrl } from '@nextcloud/router'
 import logger from './logger.ts'
+
+addPasswordConfirmationInterceptors(axios)
 
 export type WizardAction
 	= 'guessPortAndTLS'
@@ -86,6 +89,20 @@ export async function updateConfig(configId: string, config: Partial<LDAPConfig>
 	logger.debug('Updated configuration', { configId, config })
 
 	return response.data.ocs.data
+}
+
+/**
+ * Set whether users missing from LDAP are disabled, for all LDAP configurations
+ *
+ * @param enabled - Whether to disable users missing from LDAP
+ */
+export async function setMarkRemnantsAsDisabled(enabled: boolean): Promise<void> {
+	await axios.post(
+		generateOcsUrl('apps/provisioning_api/api/v1/config/apps/{appId}/{key}', { appId: 'user_ldap', key: 'backend_mark_remnants_as_disabled' }),
+		{ value: enabled ? '1' : '0' },
+		{ confirmPassword: PwdConfirmationMode.Lax },
+	)
+	logger.debug('Updated disabling of users missing from LDAP', { enabled })
 }
 
 /**
