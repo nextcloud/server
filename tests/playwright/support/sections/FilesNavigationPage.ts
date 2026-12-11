@@ -110,7 +110,9 @@ export class FilesNavigationPage {
 	async closeSettings(): Promise<void> {
 		const dialog = this.settingsDialog()
 		await dialog.getByRole('button', { name: 'Close' }).click()
-		await dialog.waitFor({ state: 'hidden' })
+		// The dialog is hidden at once but only reports being closed 300ms later, so wait
+		// until it is removed. Opening it again before that would be ignored.
+		await dialog.waitFor({ state: 'detached' })
 	}
 
 	/**
