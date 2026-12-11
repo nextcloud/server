@@ -14,6 +14,7 @@ use OCA\UpdateNotification\BackgroundJob\UpdateAvailableNotifications;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\BackgroundJob\IJobList;
 use OCP\IConfig;
 use OCP\IGroup;
 use OCP\IGroupManager;
@@ -81,24 +82,57 @@ class UpdateAvailableNotificationsTest extends TestCase {
 		}
 	}
 
-	public function testRun(): void {
+	/**
+	 * Runs the job the way the job list does, failing the test if run() throws
+	 */
+	private function startJob(UpdateAvailableNotifications $job): void {
+		$this->timeFactory->method('getTime')
+			->willReturn(24 * 60 * 60);
+		$jobList = $this->createMock(IJobList::class);
+		// Only called when run() returned without an exception
+		$jobList->expects($this->once())
+			->method('setExecutionTime');
+
+		$job->start($jobList);
+	}
+
+	public static function dataRun(): array {
+		return [
+			'all checks' => ['updateChecker' => true, 'channel' => 'stable', 'appStore' => true, 'checkCore' => true],
+			'update checker disabled' => ['updateChecker' => false, 'channel' => 'stable', 'appStore' => true, 'checkCore' => false],
+			'git channel' => ['updateChecker' => true, 'channel' => 'git', 'appStore' => true, 'checkCore' => false],
+			'daily channel' => ['updateChecker' => true, 'channel' => 'daily', 'appStore' => true, 'checkCore' => false],
+			'app store disabled' => ['updateChecker' => true, 'channel' => 'stable', 'appStore' => false, 'checkCore' => true],
+			'both checks disabled' => ['updateChecker' => false, 'channel' => 'stable', 'appStore' => false, 'checkCore' => false],
+			'git channel, app store disabled' => ['updateChecker' => true, 'channel' => 'git', 'appStore' => false, 'checkCore' => false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataRun')]
+	public function testRun(bool $updateChecker, string $channel, bool $appStore, bool $checkCore): void {
 		$job = $this->getJob([
 			'checkCoreUpdate',
 			'checkAppUpdates',
 		]);
 
-		$job->expects($this->once())
+		$job->expects($checkCore ? $this->once() : $this->never())
 			->method('checkCoreUpdate');
-		$job->expects($this->once())
+		$job->expects($appStore ? $this->once() : $this->never())
 			->method('checkAppUpdates');
 
-		$this->config->expects(self::exactly(2))
-			->method('getSystemValueBool')
-			->willReturnMap([
-				['debug', false, true],
-				['has_internet_connection', true, true],
-			]);
-		self::invokePrivate($job, 'run', [null]);
+		$this->serverVersion->method('getChannel')
+			->willReturn($channel);
+		$this->config->method('getSystemValueBool')
+			->willReturnCallback(fn (string $key, bool $default): bool => match ($key) {
+				'updatechecker' => $updateChecker,
+				'appstoreenabled' => $appStore,
+				// Debug mode skips the wait before the servers are contacted. Without anything to
+				// check, the job must return before it reads the setting to decide on the wait.
+				'debug' => ($checkCore || $appStore) ?: $this->fail('The job waits although it has nothing to check'),
+				default => $default,
+			});
+
+		$this->startJob($job);
 	}
 
 	public function testRunNoInternet(): void {
@@ -118,31 +152,17 @@ class UpdateAvailableNotificationsTest extends TestCase {
 			->with('has_internet_connection', true)
 			->willReturn(false);
 
-		self::invokePrivate($job, 'run', [null]);
+		$this->startJob($job);
 	}
 
 	public static function dataCheckCoreUpdate(): array {
 		return [
-			['daily', null, null, null, null],
-			['git', null, null, null, null],
-			['beta', [], null, null, null],
-			['beta', false, false, null, null],
-			['beta', false, false, null, 13],
-			['beta', [
-				'version' => '9.2.0',
-				'versionstring' => 'Nextcloud 11.0.0',
-			], '9.2.0', 'Nextcloud 11.0.0', null],
-			['stable', [], null, null, null],
-			['stable', false, false, null, null],
-			['stable', false, false, null, 6],
-			['stable', [
-				'version' => '9.2.0',
-				'versionstring' => 'Nextcloud 11.0.0',
-			], '9.2.0', 'Nextcloud 11.0.0', null],
-			['production', [], null, null, null],
-			['production', false, false, null, null],
-			['production', false, false, null, 2],
-			['production', [
+			[[], null, null, null],
+			[false, false, null, null],
+			[false, false, null, 2],
+			[false, false, null, 6],
+			[false, false, null, 13],
+			[[
 				'version' => '9.2.0',
 				'versionstring' => 'Nextcloud 11.0.0',
 			], '9.2.0', 'Nextcloud 11.0.0', null],
@@ -150,7 +170,7 @@ class UpdateAvailableNotificationsTest extends TestCase {
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataCheckCoreUpdate')]
-	public function testCheckCoreUpdate(string $channel, mixed $versionCheck, mixed $version, ?string $readableVersion, ?int $errorDays): void {
+	public function testCheckCoreUpdate(array|false $versionCheck, mixed $version, ?string $readableVersion, ?int $errorDays): void {
 		$job = $this->getJob([
 			'createNotifications',
 			'clearErrorNotifications',
@@ -159,21 +179,16 @@ class UpdateAvailableNotificationsTest extends TestCase {
 
 		$this->serverVersion->expects($this->once())
 			->method('getChannel')
-			->willReturn($channel);
+			->willReturn('stable');
 
-		if ($versionCheck === null) {
-			$this->versionCheck->expects($this->never())
-				->method('check');
-		} else {
-			$this->versionCheck->expects($this->once())
-				->method('check')
-				->willReturn($versionCheck);
-		}
+		$this->versionCheck->expects($this->once())
+			->method('check')
+			->willReturn($versionCheck);
 
 		if ($version === null) {
 			$job->expects($this->never())
 				->method('createNotifications');
-			$job->expects($versionCheck === null ? $this->never() : $this->once())
+			$job->expects($this->once())
 				->method('clearErrorNotifications');
 		} elseif ($version === false) {
 			$job->expects($this->never())
@@ -206,9 +221,11 @@ class UpdateAvailableNotificationsTest extends TestCase {
 			->willReturnMap([
 				['updatechecker', true, true],
 				['has_internet_connection', true, true],
+				['appstoreenabled', true, false],
+				['debug', false, true],
 			]);
 
-		self::invokePrivate($job, 'checkCoreUpdate');
+		$this->startJob($job);
 	}
 
 	public static function dataCheckAppUpdates(): array {
