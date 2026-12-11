@@ -35,6 +35,7 @@ use OCP\FilesMetadata\IMetadataQuery;
 use OCP\FilesMetadata\Model\IFilesMetadata;
 use OCP\FilesMetadata\Model\IMetadataValueWrapper;
 use OCP\IAppConfig;
+use OCP\IUserManager;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -55,6 +56,7 @@ class FilesMetadataManager implements IFilesMetadataManager {
 		private LoggerInterface $logger,
 		private MetadataRequestService $metadataRequestService,
 		private IndexRequestService $indexRequestService,
+		private IUserManager $userManager,
 	) {
 	}
 
@@ -107,7 +109,11 @@ class FilesMetadataManager implements IFilesMetadataManager {
 				return $this->refreshMetadata($node, self::PROCESS_BACKGROUND);
 			}
 
-			$this->jobList->add(UpdateSingleMetadata::class, [$node->getOwner()?->getUID(), $node->getId()]);
+			// owners of files in federated shares are remote and have no user folder here
+			$ownerId = $node->getOwner()?->getUID();
+			if ($ownerId !== null && $this->userManager->userExists($ownerId)) {
+				$this->jobList->add(UpdateSingleMetadata::class, [$ownerId, $node->getId()]);
+			}
 		}
 
 		return $metadata;
