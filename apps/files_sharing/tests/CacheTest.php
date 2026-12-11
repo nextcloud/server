@@ -65,9 +65,9 @@ class CacheTest extends TestCase {
 		$this->view->file_put_contents('container/shareddir/subdir/not a text file.xml', '<xml></xml>');
 		$this->view->file_put_contents('simplefile.txt', $textData);
 
-		[$this->ownerStorage,] = $this->view->resolvePath('');
+		[$this->ownerStorage, $internalPath] = $this->view->resolvePath('');
 		$this->ownerCache = $this->ownerStorage->getCache();
-		$this->ownerStorage->getScanner()->scan('');
+		$this->ownerStorage->getScanner()->scan($internalPath);
 
 		// share "shareddir" with user2
 		$rootFolder = \OC::$server->getUserFolder(self::TEST_FILES_SHARING_API_USER1);
