@@ -9,7 +9,7 @@ import type { FileStat, ResponseDataDetailed } from 'webdav'
 import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
 import { File, Permission } from '@nextcloud/files'
-import { getClient } from '@nextcloud/files/dav'
+import { getClient, getDefaultPropfind, resultToNode } from '@nextcloud/files/dav'
 import { getCanonicalLocale } from '@nextcloud/l10n'
 import { encodePath, join } from '@nextcloud/paths'
 import { generateRemoteUrl, generateUrl } from '@nextcloud/router'
@@ -68,6 +68,19 @@ export function versionToNode(version: Version, node: INode): File {
 			hasPreview: false,
 		},
 	})
+}
+
+/**
+ * Fetch the node as it currently is on the server.
+ *
+ * @param node - The node to fetch again
+ */
+export async function fetchNode(node: INode): Promise<INode> {
+	const { data } = await client.stat(`${node.root}${node.path}`, {
+		details: true,
+		data: getDefaultPropfind(),
+	}) as ResponseDataDetailed<FileStat>
+	return resultToNode(data, node.root)
 }
 
 /**

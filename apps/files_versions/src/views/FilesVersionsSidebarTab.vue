@@ -56,7 +56,7 @@ import VersionEntry from '../components/VersionEntry.vue'
 import VersionLabelDialog from '../components/VersionLabelDialog.vue'
 import VirtualScrolling from '../components/VirtualScrolling.vue'
 import logger from '../utils/logger.ts'
-import { deleteVersion, fetchVersions, restoreVersion, setVersionLabel, versionToNode } from '../utils/versions.ts'
+import { deleteVersion, fetchNode, fetchVersions, restoreVersion, setVersionLabel, versionToNode } from '../utils/versions.ts'
 
 const props = defineProps<{
 	active: boolean
@@ -136,10 +136,39 @@ watchDebounced(currentVersionMtime, loadVersions, { debounce: 600 })
 async function loadVersions() {
 	try {
 		loading.value = true
-		versions.value = await fetchVersions(props.node)
+		const [fetchedVersions, changedNode] = await Promise.all([fetchVersions(props.node), fetchChangedNode(props.node)])
+		if (changedNode) {
+			emit('files:node:updated', changedNode)
+			versions.value = await fetchVersions(changedNode)
+		} else {
+			versions.value = fetchedVersions
+		}
 	} finally {
 		loading.value = false
 	}
+}
+
+/**
+ * Fetch the node again if the file changed on the server since it was loaded,
+ * e.g. by a background job while the file list was open. The current version
+ * is told apart by the mtime of the node, so an outdated node would show an
+ * older version as the current one.
+ *
+ * @param node - The node to check
+ * @return The node as it is now, or null if the given one is up to date
+ */
+async function fetchChangedNode(node: INode): Promise<INode | null> {
+	try {
+		const currentNode = await fetchNode(node)
+		if (currentNode.attributes.etag !== node.attributes.etag
+			|| currentNode.mtime?.getTime() !== node.mtime?.getTime()) {
+			logger.debug('The file changed on the server, updating its node', { node: currentNode })
+			return currentNode
+		}
+	} catch (exception) {
+		logger.warn('Could not check whether the file changed on the server', { exception })
+	}
+	return null
 }
 
 /**
