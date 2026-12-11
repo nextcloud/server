@@ -107,6 +107,8 @@ OC.L10N.register(
     "Create new app password" : "Krijoni fjalëkalim aplikacioni të ri",
     "App name" : "Emri i aplikacionit",
     "Custom" : "E përshtatur",
+    "App passwords" : "Fjalëkalim aplikacioni",
+    "Sessions" : "Sesione",
     "Login" : "Hyrje",
     "Password confirmation is required" : "Kërkohet konfirmimi i fjalëkalimit",
     "None" : "Asnjë",

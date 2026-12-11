@@ -10,6 +10,7 @@ OC.L10N.register(
     "Out of office" : "خارج المكتب",
     "Working remotely" : "عمل عن بعد",
     "In a call" : "على الهاتف",
+    "Be right back" : "سأعود قريبًا",
     "User status" : "حالة العضو",
     "Clear status after" : "مسح رسالة الحالة بعد",
     "Emoji for your status message" : "رسم تعبيري \"إيموجي\" لرسالة الحالة الخاصة بك",
