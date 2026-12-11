@@ -104,6 +104,8 @@ OC.L10N.register(
     "App name" : "Nombre de la aplicación",
     "Access" : "Acceso",
     "Custom" : "Personalizado",
+    "App passwords" : "Contraseñas de aplicación",
+    "Sessions" : "Sesiones",
     "Login" : "Iniciar sesión",
     "Password confirmation is required" : "Se requiere la confirmación de la contraseña",
     "None" : "Ninguno",
