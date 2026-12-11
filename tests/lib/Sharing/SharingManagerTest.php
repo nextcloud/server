@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Test\Sharing;
 
 use Exception;
+use NCU\Sharing\Exception\ShareInvalidException;
 use NCU\Sharing\Permission\SharePermission;
 use NCU\Sharing\Property\ShareProperty;
 use NCU\Sharing\Recipient\ShareRecipient;
@@ -22,6 +23,9 @@ use OC\Sharing\SharingManager;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
+use OCP\Interaction\Actions\ShareAction;
+use OCP\Interaction\InteractionRestrictedException;
+use OCP\Interaction\RestrictInteractionEvent;
 use OCP\L10N\IFactory;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Server;
@@ -303,6 +307,33 @@ final class SharingManagerTest extends AbstractSharingManagerTests {
 		} catch (Exception $exception) {
 			$this->dbConnection->rollBack();
 			throw  $exception;
+		}
+	}
+
+	public function testExistingSourceRestrictionOnlyAppliesToNewAccess(): void {
+		$context = new ShareAccessContext($this->owner);
+		$this->dbConnection->beginTransaction();
+		$share = $this->manager->createShare($context);
+		$share = $this->manager->addShareSource($context, $share, new ShareSource(TestShareSourceType1::class, 'source1'));
+		$listener = static function (RestrictInteractionEvent $event): void {
+			if ($event->action instanceof ShareAction) {
+				foreach ($event->action->newlySharedResources ?? $event->resources as $resource) {
+					if ($resource->getID() === 'source1') {
+						throw new InteractionRestrictedException('Source restricted.', 'No new shares.');
+					}
+				}
+			}
+		};
+		$dispatcher = Server::get(IEventDispatcher::class);
+		$dispatcher->addListener(RestrictInteractionEvent::class, $listener);
+		try {
+			$share = $this->manager->addShareSource($context, $share, new ShareSource(TestShareSourceType2::class, 'source2'));
+			$share = $this->manager->updateSharePermission($context, $share, new SharePermission(TestSharePermissionType1::class, true));
+			$this->dbConnection->commit();
+			$this->expectException(ShareInvalidException::class);
+			$this->addShareRecipient($context, $share, new ShareRecipient(TestShareRecipientType1::class, 'recipient1', null));
+		} finally {
+			$dispatcher->removeListener(RestrictInteractionEvent::class, $listener);
 		}
 	}
 

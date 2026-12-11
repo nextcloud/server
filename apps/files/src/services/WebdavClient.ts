@@ -14,12 +14,13 @@ export const client = getClient()
  * Fetches a node from the given path
  *
  * @param path - The path to fetch the node from
+ * @param root - DAV root containing the node
  */
-export async function fetchNode(path: string): Promise<Node> {
+export async function fetchNode(path: string, root = getRootPath()): Promise<Node> {
 	const propfindPayload = getDefaultPropfind()
-	const result = await client.stat(`${getRootPath()}${path}`, {
+	const result = await client.stat(`${root}${path}`, {
 		details: true,
 		data: propfindPayload,
 	}) as ResponseDataDetailed<FileStat>
-	return resultToNode(result.data)
+	return resultToNode(result.data, root)
 }

@@ -13,6 +13,7 @@ use NCU\Sharing\Permission\ISharePermissionType;
 use OCP\AppFramework\Attribute\Consumable;
 use OCP\Constants;
 use OCP\Interaction\InteractionAction;
+use OCP\Interaction\InteractionResource;
 
 /**
  * Used when a user wants to share a resource to a receiver.
@@ -29,6 +30,14 @@ final readonly class ShareAction implements InteractionAction {
 		public ?int $filesSharingPermissions = null,
 		/** @var ?list<class-string<ISharePermissionType>> */
 		public ?array $unifiedSharingPermissions = null,
+		/**
+		 * Resources newly exposed by this operation. Null means all event resources;
+		 * an empty list means maintenance of an existing share.
+		 *
+		 * @var ?list<InteractionResource>
+		 * @since 36.0.0
+		 */
+		public ?array $newlySharedResources = null,
 	) {
 	}
 }

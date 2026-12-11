@@ -15,6 +15,7 @@ import { translate as t } from '@nextcloud/l10n'
 import { ShareType } from '@nextcloud/sharing'
 import { isPublicShare } from '@nextcloud/sharing/public'
 import CircleSvg from '../../../../core/img/apps/circles.svg?raw'
+import { isShareCreationDisabled } from '../../../files/src/utils/permissions.ts'
 import { generateAvatarSvg } from '../utils/AccountIcon.ts'
 
 import './sharingStatusAction.scss'
@@ -117,6 +118,9 @@ export const action: IFileAction = {
 		}
 
 		const node = nodes[0]!
+		if (isShareCreationDisabled(node)) {
+			return false
+		}
 		const shareTypes = node.attributes?.['share-types']
 		const isMixed = Array.isArray(shareTypes) && shareTypes.length > 0
 

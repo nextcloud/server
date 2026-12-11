@@ -279,6 +279,7 @@ export default defineComponent({
 							'mount-type': this.parent?.attributes?.['mount-type'],
 							'owner-id': this.parent?.attributes?.['owner-id'],
 							'owner-display-name': this.parent?.attributes?.['owner-display-name'],
+							'share-creation-disabled': this.parent?.attributes?.['share-creation-disabled'],
 							...fileInfo,
 							'has-preview': fileInfo.hasPreview,
 						},
