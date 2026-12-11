@@ -153,6 +153,10 @@ class ImaginaryTest extends TestCase {
 	#[TestWith(['image/jpeg', 1, 256, false, ['fit']])]
 	#[TestWith(['image/heic', 6, 256, false, ['fit']])]
 	#[TestWith(['image/heic', 6, 256, true, ['smartcrop']])]
+	#[TestWith(['image/heif', 6, 4096, false, ['fit']])]
+	#[TestWith(['image/heif', 6, 256, false, ['fit']])]
+	#[TestWith(['image/gif', 1, 4096, false, ['fit']])]
+	#[TestWith(['image/gif', 1, 256, true, ['smartcrop']])]
 	public function testNoShrinkBeforeRotating(string $mimeType, int $orientation, int $size, bool $crop, array $expected): void {
 		$operations = $this->getOperations($this->getJpeg($orientation), $mimeType, $size, $size, $crop);
 
