@@ -24,6 +24,7 @@ use OC\Updater;
 use OC\User\Session;
 use OCP\Command\IBus;
 use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\Files\IFilenameValidator;
 use OCP\Files\IRootFolder;
 use OCP\IAppConfig;
 use OCP\ICache;
@@ -301,7 +302,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		self::$rootMountProviders = $mountProviderCollection->getRootProviders();
 
 		// Cached statically on first use, resolve it before setUp() blocks database access
-		Filesystem::isFileBlacklisted('');
+		Server::get(IFilenameValidator::class)->isFilenameValid('warmup.txt');
 	}
 
 	#[\Override]
