@@ -192,7 +192,12 @@ export const getContainerIP = async function(
 			if (err) {
 				throw err
 			}
-			ip = data?.NetworkSettings?.IPAddress || ''
+			// Docker 29 removed the deprecated top-level NetworkSettings.IPAddress,
+			// so read it from the attached networks instead.
+			const networks = Object.values(data?.NetworkSettings?.Networks || {})
+			ip = networks.map((network) => network?.IPAddress).find((address) => !!address)
+				|| data?.NetworkSettings?.IPAddress
+				|| ''
 		})
 
 		if (ip !== '') {
