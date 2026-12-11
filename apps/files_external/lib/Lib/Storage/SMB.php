@@ -15,6 +15,7 @@ use Icewind\SMB\Exception\ConnectException;
 use Icewind\SMB\Exception\Exception;
 use Icewind\SMB\Exception\ForbiddenException;
 use Icewind\SMB\Exception\InvalidArgumentException;
+use Icewind\SMB\Exception\InvalidPathException;
 use Icewind\SMB\Exception\InvalidTypeException;
 use Icewind\SMB\Exception\NotFoundException;
 use Icewind\SMB\Exception\OutOfSpaceException;
@@ -32,17 +33,26 @@ use OCA\Files_External\Lib\Notify\SMBNotifyHandler;
 use OCP\Cache\CappedMemoryCache;
 use OCP\Constants;
 use OCP\Files\EntityTooLargeException;
+use OCP\Files\FileInfo;
 use OCP\Files\IMimeTypeDetector;
+use OCP\Files\InvalidCharacterInPathException;
 use OCP\Files\Notify\IChange;
 use OCP\Files\Notify\IRenameChange;
 use OCP\Files\NotPermittedException;
 use OCP\Files\Storage\INotifyStorage;
+use OCP\Files\Storage\IStorage;
 use OCP\Files\StorageAuthException;
 use OCP\Files\StorageNotAvailableException;
 use OCP\ITempManager;
+use OCP\Util;
 use Psr\Log\LoggerInterface;
 
 class SMB extends Common implements INotifyStorage {
+	/**
+	 * Characters icewind/smb rejects in paths, see \Icewind\SMB\AbstractShare
+	 */
+	private const FORBIDDEN_CHARACTERS = ['?', '<', '>', ':', '*', '|', '"', "\0", "\n", "\r"];
+
 	/**
 	 * @var \Icewind\SMB\IServer
 	 */
@@ -71,6 +81,8 @@ class SMB extends Common implements INotifyStorage {
 
 	/** @var bool */
 	protected $checkAcl;
+
+	private bool $copyingFromStorage = false;
 
 	public function __construct(array $parameters) {
 		if (!isset($parameters['host'])) {
@@ -175,7 +187,7 @@ class SMB extends Common implements INotifyStorage {
 			$this->throwUnavailable($e);
 		} catch (InvalidArgumentException $e) {
 			$this->throwUnavailable($e);
-		} catch (NotFoundException $e) {
+		} catch (NotFoundException|InvalidPathException $e) {
 			throw new \OCP\Files\NotFoundException($e->getMessage(), 0, $e);
 		} catch (ForbiddenException $e) {
 			// with php-smbclient, this exception is thrown when the provided password is invalid.
@@ -287,6 +299,61 @@ class SMB extends Common implements INotifyStorage {
 			$result['type'] = 'file';
 		}
 		return $result;
+	}
+
+	#[\Override]
+	public function verifyPath(string $path, string $fileName): void {
+		parent::verifyPath($path, $fileName);
+		$this->verifyStorableName($fileName);
+	}
+
+	#[\Override]
+	public function copyFromStorage(IStorage $sourceStorage, string $sourceInternalPath, string $targetInternalPath, bool $preserveMtime = false): bool {
+		// Common::copyFromStorage() calls this method again for every entry, the tree only needs to be checked once
+		if ($this->copyingFromStorage || $sourceStorage->instanceOfStorage(self::class)) {
+			return parent::copyFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath, $preserveMtime);
+		}
+
+		$this->verifyStorableTree($sourceStorage, $sourceInternalPath, basename($targetInternalPath));
+		$this->copyingFromStorage = true;
+		try {
+			return parent::copyFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath, $preserveMtime);
+		} finally {
+			$this->copyingFromStorage = false;
+		}
+	}
+
+	/**
+	 * @throws InvalidCharacterInPathException if SMB can't store the name
+	 */
+	private function verifyStorableName(string $name, ?string $displayPath = null): void {
+		foreach (self::FORBIDDEN_CHARACTERS as $char) {
+			if (str_contains($name, $char)) {
+				$message = Util::getL10N('lib')->t('"%1$s" is not allowed inside a file or folder name.', [$char]);
+				throw new InvalidCharacterInPathException($displayPath === null ? $message : $displayPath . ': ' . $message);
+			}
+		}
+	}
+
+	/**
+	 * Check all names of a tree before it is copied, so that a name SMB can't store doesn't fail the copy half-way
+	 *
+	 * @throws InvalidCharacterInPathException
+	 */
+	private function verifyStorableTree(IStorage $sourceStorage, string $sourcePath, string $displayPath): void {
+		$this->verifyStorableName(basename($displayPath), $displayPath);
+		if (!$sourceStorage->is_dir($sourcePath)) {
+			return;
+		}
+		foreach ($sourceStorage->getDirectoryContent($sourcePath) as $entry) {
+			$childPath = $sourcePath . '/' . $entry['name'];
+			$childDisplayPath = $displayPath . '/' . $entry['name'];
+			if ($entry['mimetype'] === FileInfo::MIMETYPE_FOLDER) {
+				$this->verifyStorableTree($sourceStorage, $childPath, $childDisplayPath);
+			} else {
+				$this->verifyStorableName($entry['name'], $childDisplayPath);
+			}
+		}
 	}
 
 	/**
@@ -405,7 +472,7 @@ class SMB extends Common implements INotifyStorage {
 				$this->share->del($path);
 				return true;
 			}
-		} catch (NotFoundException $e) {
+		} catch (NotFoundException|InvalidPathException $e) {
 			return false;
 		} catch (ForbiddenException $e) {
 			return false;
@@ -498,6 +565,8 @@ class SMB extends Common implements INotifyStorage {
 		} catch (OutOfSpaceException $e) {
 			$this->logger->warning('Failed to open ' . $path . ' on ' . $this->getId() . ', out of space.', ['exception' => $e]);
 			throw new EntityTooLargeException('not enough available space to create file', 0, $e);
+		} catch (InvalidPathException $e) {
+			throw new \OCP\Files\InvalidPathException($e->getMessage(), 0, $e);
 		} catch (ConnectException $e) {
 			$this->logger->error('Error while opening file ' . $path . ' on ' . $this->getId(), ['exception' => $e]);
 			throw new StorageNotAvailableException($e->getMessage(), (int)$e->getCode(), $e);
