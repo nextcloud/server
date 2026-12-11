@@ -8,7 +8,7 @@ on:
 
 jobs:
   s3-primary-tests-minio:
-    runs-on: ubuntu-20.04
+    runs-on: ubuntu-22.04
 
     if: ${{ github.repository_owner != 'nextcloud-gmbh' }}
 
@@ -26,7 +26,7 @@ jobs:
         env:
           MINIO_ACCESS_KEY: minio
           MINIO_SECRET_KEY: minio123
-        image: bitnami/minio:2021.12.29
+        image: bitnamilegacy/minio:2021.12.29
         ports:
           - "9000:9000"
 
@@ -45,6 +45,12 @@ jobs:
           extensions: mbstring, fileinfo, intl, sqlite, pdo_sqlite, zip, gd
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Enable OpenSSL legacy provider
+        # The encryption app of this branch uses RC4 through OpenSSL, which OpenSSL 3 only provides in its legacy provider
+        run: |
+          printf 'openssl_conf = openssl_init\n[openssl_init]\nproviders = provider_sect\n[provider_sect]\ndefault = default_sect\nlegacy = legacy_sect\n[default_sect]\nactivate = 1\n[legacy_sect]\nactivate = 1\n' > "$RUNNER_TEMP/openssl-legacy.cnf"
+          echo "OPENSSL_CONF=$RUNNER_TEMP/openssl-legacy.cnf" >> "$GITHUB_ENV"
 
       - name: Set up Nextcloud
         run: |
