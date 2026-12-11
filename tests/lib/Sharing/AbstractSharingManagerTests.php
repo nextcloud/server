@@ -244,6 +244,13 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		$this->registry->registerPermissionType(TestShareSourceType2::class, new TestSharePermissionType2());
 		$this->registry->markPermissionTypeCompatibleWithPermissionPreset(TestSharePermissionType2::class, TestSharePermissionPreset2::class);
 		$this->registry->registerPermissionType(null, Server::get(ReshareSharePermissionType::class));
+
+		$this->dbConnection->beginTransaction();
+		$accessContext = new ShareAccessContext(overrideChecks: true);
+		foreach ($this->manager->getShares($accessContext, null, null, null, null, null, null) as $share) {
+			$this->manager->deleteShare($accessContext, $share->id);
+		}
+		$this->dbConnection->commit();
 	}
 
 	#[\Override]
