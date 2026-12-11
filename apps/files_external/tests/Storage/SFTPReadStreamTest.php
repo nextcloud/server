@@ -37,7 +37,11 @@ class SFTPReadStreamTest extends \Test\TestCase {
 		$state->requests = [];
 
 		$sftp = $this->createMock(SFTP::class);
-		$sftp->method('realpath')->willReturnCallback(fn ($p) => $p);
+		// like phpseclib >= 3.0.59, every public call (precheck()) discards replies that are still outstanding
+		$sftp->method('realpath')->willReturnCallback(function ($p) use ($state) {
+			$state->requests = [];
+			return $p;
+		});
 
 		$stream = $this->getMockBuilder(SFTPReadStream::class)
 			->onlyMethods(['invokeSftp', 'getSftpProperty'])
@@ -68,6 +72,11 @@ class SFTPReadStreamTest extends \Test\TestCase {
 					return null;
 				case 'get_sftp_packet':
 					$response = array_shift($state->requests);
+					if ($response === null) {
+						// nothing outstanding: phpseclib times out and returns false
+						$state->packetType = null;
+						return false;
+					}
 					$state->packetType = $response['type'];
 					return $response['data'];
 				case 'close_handle':
@@ -114,5 +123,34 @@ class SFTPReadStreamTest extends \Test\TestCase {
 		$this->assertTrue($stream->stream_seek(0));
 		$this->assertFalse($stream->stream_eof());
 		$this->assertSame('0123456789', $this->readAll($stream));
+	}
+
+	public function testSeekWhileReadAheadIsOutstanding(): void {
+		$stream = $this->openStream('0123456789');
+		$this->assertSame('0123', $stream->stream_read(4));
+
+		// the reply to the read-ahead for the old position must not be taken as data for the new one
+		$this->assertTrue($stream->stream_seek(2));
+		$this->assertSame('23456789', $stream->stream_read(8192));
+	}
+
+	private function publicSftpCall(SFTPReadStream $stream): void {
+		// e.g. the filesize() Sabre's File::get() runs between fopen() and the first fread()
+		stream_context_get_options($stream->context)['sftp']['session']->realpath('/file.mp4');
+	}
+
+	public function testPublicCallBetweenOpenAndRead(): void {
+		$stream = $this->openStream('0123456789');
+		$this->publicSftpCall($stream);
+
+		$this->assertSame('0123456789', $stream->stream_read(8192));
+	}
+
+	public function testPublicCallBetweenSeekAndRead(): void {
+		$stream = $this->openStream('0123456789');
+		$this->assertTrue($stream->stream_seek(4));
+		$this->publicSftpCall($stream);
+
+		$this->assertSame('456789', $stream->stream_read(8192));
 	}
 }
