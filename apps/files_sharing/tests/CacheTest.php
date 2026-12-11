@@ -633,10 +633,12 @@ class CacheTest extends TestCase {
 
 		self::loginHelper(self::TEST_FILES_SHARING_API_USER2);
 
+		$userFolder = Server::get(IRootFolder::class)
+			->getUserFolder(self::TEST_FILES_SHARING_API_USER2);
+		$this->assertTrue($userFolder->nodeExists('shared'));
+
 		$this->assertTrue($sourceStorage->rmdir('shared'));
 
-		$this->assertFalse(Server::get(IRootFolder::class)
-			->getUserFolder(self::TEST_FILES_SHARING_API_USER2)
-			->nodeExists('shared'));
+		$this->assertFalse($userFolder->nodeExists('shared'));
 	}
 }
