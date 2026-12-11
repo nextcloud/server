@@ -271,6 +271,44 @@ EOD;
 		$this->assertCount(0, $calendarObjects);
 	}
 
+	public function testDeleteFederatedCalendarObjectPermanently(): void {
+		$calendarId = 999999;
+		$uri = static::getUniqueID('fedobj') . '.ics';
+		$calData = <<<'EOD'
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:Nextcloud Calendar
+BEGIN:VEVENT
+UID:federated-delete-test-uid
+DTSTAMP:20240101T000000Z
+SUMMARY:Federated Event
+DTSTART:20240101T100000Z
+DTEND:20240101T110000Z
+END:VEVENT
+END:VCALENDAR
+EOD;
+
+		$this->backend->createCalendarObject(
+			['id' => $calendarId, 'federated' => true],
+			$uri,
+			$calData
+		);
+
+		$this->dispatcher->expects(self::never())
+			->method('dispatchTyped');
+
+		$this->backend->deleteCalendarObject(
+			$calendarId,
+			$uri,
+			CalDavBackend::CALENDAR_TYPE_FEDERATED,
+			true
+		);
+
+		$this->assertNull(
+			$this->backend->getCalendarObject($calendarId, $uri, CalDavBackend::CALENDAR_TYPE_FEDERATED)
+		);
+	}
+
 	public function testUpdatePropertiesHandlesFourByteIndexedParameters(): void {
 		$this->dispatcher->expects(self::any())->method('dispatchTyped');
 		$calendarId = $this->createTestCalendar();
