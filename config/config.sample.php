@@ -2325,7 +2325,7 @@ $CONFIG = [
 	 * SQLite3 journal mode can be specified using this configuration parameter -
 	 * can be ``'WAL'`` or ``'DELETE'``. See https://www.sqlite.org/wal.html for more details.
 	 */
-	'sqlite.journal_mode' => 'DELETE',
+	'sqlite.journal_mode' => 'WAL',
 
 	/**
 	 * During setup, if requirements are met (see below), this setting is set to true
