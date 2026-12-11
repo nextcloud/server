@@ -295,14 +295,19 @@ class TaskMapper extends QBMapper {
 	 * @param int|null $scheduleAfter
 	 * @param int|null $endedBefore
 	 * @param int|null $limit
+	 * @param bool $includeIO
 	 * @return list<Task>
 	 * @throws Exception
 	 */
 	public function findTasks(
 		?string $userId, ?string $taskType = null, ?string $appId = null, ?string $customId = null,
-		?int $status = null, ?int $scheduleAfter = null, ?int $endedBefore = null, ?int $limit = null): array {
+		?int $status = null, ?int $scheduleAfter = null, ?int $endedBefore = null, ?int $limit = null,
+		bool $includeIO = true): array {
 		$qb = $this->db->getQueryBuilder();
-		$qb->select(Task::COLUMNS)
+		$columns = $includeIO
+			? Task::COLUMNS
+			: array_values(array_diff(Task::COLUMNS, ['input', 'output']));
+		$qb->select($columns)
 			->from($this->tableName);
 
 		// empty string: no userId filter
@@ -333,7 +338,15 @@ class TaskMapper extends QBMapper {
 			$qb->orderBy('id', 'DESC')
 				->setMaxResults($limit);
 		}
-		return $this->findEntities($qb);
+		$tasks = $this->findEntities($qb);
+		// required for OCPTask conversion
+		if (!$includeIO) {
+			foreach ($tasks as $task) {
+				$task->setInput('[]');
+				$task->setOutput('null');
+			}
+		}
+		return $tasks;
 	}
 
 	/**

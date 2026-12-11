@@ -243,15 +243,17 @@ interface IManager {
 	 * @param int|null $scheduleAfter Minimum schedule time filter
 	 * @param int|null $endedBefore Maximum ending time filter
 	 * @param int|null $limit Maximum number of tasks to return (the most recent ones first)
+	 * @param bool $includeIO Whether to load the input and output of the tasks. If false, the values are neutralized (input is [], output is null). The occ command additionally drops the keys from its display.
 	 * @return list<Task>
 	 * @throws Exception If the query failed
 	 * @throws NotFoundException If the task could not be found
 	 * @since 30.0.0
-	 * @since 36.0.0 - parameter $limit was added
+	 * @since 36.0.0 - parameters $limit and $includeIO were added
 	 */
 	public function getTasks(
 		?string $userId, ?string $taskTypeId = null, ?string $appId = null, ?string $customId = null,
 		?int $status = null, ?int $scheduleAfter = null, ?int $endedBefore = null, ?int $limit = null,
+		bool $includeIO = true,
 	): array;
 
 	/**

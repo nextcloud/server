@@ -76,6 +76,12 @@ class ListCommand extends Base {
 				InputOption::VALUE_REQUIRED,
 				'maximum number of (most recent) tasks to list, 0 for no limit',
 				'10'
+			)
+			->addOption(
+				'includeIO',
+				null,
+				InputOption::VALUE_NONE,
+				'include the input and output values of each task',
 			);
 		parent::configure();
 	}
@@ -102,10 +108,24 @@ class ListCommand extends Base {
 		}
 		$limit = (int)$limitOption;
 
-		$tasks = $this->taskProcessingManager->getTasks($userIdFilter, $type, $appId, $customId, $status, $scheduledAfter, $endedBefore, $limit ?: null);
-		$arrayTasks = array_map(static function (Task $task) {
+		$includeIO = (bool)$input->getOption('includeIO');
+		$jsonOutput = in_array($input->getOption('output'), [Base::OUTPUT_FORMAT_JSON, Base::OUTPUT_FORMAT_JSON_PRETTY], true);
+
+		if (!$includeIO && !$jsonOutput) {
+			$output->writeln('<info>Not displaying input and output values, use --includeIO to include them in the response.</info>');
+		}
+
+		$tasks = $this->taskProcessingManager->getTasks(
+			$userIdFilter, $type, $appId, $customId, $status, $scheduledAfter, $endedBefore, $limit ?: null, $includeIO
+		);
+		$arrayTasks = array_map(static function (Task $task) use ($includeIO, $jsonOutput) {
 			$jsonTask = $task->jsonSerialize();
 			$jsonTask['error_message'] = $task->getErrorMessage();
+			// leaving the keys might send an impression that input and output values were empty
+			// for json outputs, we leave the keys in so scripts don't break
+			if (!$includeIO && !$jsonOutput) {
+				unset($jsonTask['input'], $jsonTask['output']);
+			}
 			return $jsonTask;
 		}, $tasks);
 
