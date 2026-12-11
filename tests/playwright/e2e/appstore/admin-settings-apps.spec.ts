@@ -178,11 +178,13 @@ test.describe('Settings: App management', () => {
 		// Select the admin option from the dropdown
 		await appstorePage.groupOption('admin').click()
 
-		// Click the Save button
+		// Click the Save button and wait for the request, it can be slow on CI
+		const limitRequest = page.waitForResponse((response) => response.url().includes('/ocs/v2.php/apps/appstore/api/v1/apps/enable'))
 		await appstorePage.dialogSaveButton().click()
 
 		// Handle password confirmation
 		await handlePasswordConfirmation(page, 'admin')
+		await limitRequest
 
 		// Verify the group is now in the "Limited to groups" list
 		const limitedList = appstorePage.limitedToGroupsList()
@@ -199,10 +201,12 @@ test.describe('Settings: App management', () => {
 		await appstorePage.deselectGroupButton('admin').click()
 
 		// Click Save
+		const unlimitRequest = page.waitForResponse((response) => response.url().includes('/ocs/v2.php/apps/appstore/api/v1/apps/enable'))
 		await appstorePage.dialogSaveButton().click()
 
 		// Handle password confirmation
 		await handlePasswordConfirmation(page, 'admin')
+		await unlimitRequest
 
 		// Verify the "Limited to groups" list is no longer visible
 		await expect(appstorePage.limitedToGroupsList()).toHaveCount(0)
