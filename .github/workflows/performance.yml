@@ -70,11 +70,14 @@ jobs:
           output: before.json
           profiler-branch: master
 
-      - name: Apply PR # zizmor: ignore[template-injection]
+      - name: Apply PR
+        env:
+          PR_CLONE_URL: ${{ github.event.pull_request.head.repo.clone_url }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
-          git remote add pr '${{ github.event.pull_request.head.repo.clone_url }}'
-          git fetch pr '${{ github.event.pull_request.head.ref }}'
-          git checkout -b 'pr/${{ github.event.pull_request.head.ref }}'
+          git remote add pr "$PR_CLONE_URL"
+          git fetch pr "$PR_HEAD_REF"
+          git checkout -b "pr/$PR_HEAD_REF"
           git submodule update
 
           ./occ upgrade
