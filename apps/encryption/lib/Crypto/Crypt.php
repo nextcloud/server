@@ -70,15 +70,6 @@ class Crypt {
 	 */
 	private bool $useLegacyBase64Encoding;
 
-	/**
-	 * Derived password hashes, keyed by a hash of the derivation inputs.
-	 * PBKDF2 is deliberately slow and the same key is derived on every
-	 * encrypt/decrypt of a private key, so remember it for the process.
-	 *
-	 * @var array<string, string>
-	 */
-	private static array $passwordHashes = [];
-
 	public function __construct(
 		private LoggerInterface $logger,
 		IUserSession $userSession,
@@ -339,9 +330,7 @@ class Crypt {
 		$salt = hash('sha256', $uid . $instanceId . $instanceSecret, true);
 		$keySize = $this->getKeySize($cipher);
 
-		// The salt has a fixed length and the integers cannot contain ':', so the key is unambiguous
-		$cacheKey = hash('sha256', $salt . $iterations . ':' . $keySize . ':' . $password);
-		return self::$passwordHashes[$cacheKey] ??= hash_pbkdf2(
+		return hash_pbkdf2(
 			'sha256',
 			$password,
 			$salt,

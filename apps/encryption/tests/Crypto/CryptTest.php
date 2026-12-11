@@ -326,20 +326,6 @@ class CryptTest extends TestCase {
 		$this->assertSame($expected, $result);
 	}
 
-	public function testGeneratePasswordHashIsCachedPerInput(): void {
-		$this->config->method('getSystemValue')->willReturnMap([
-			['instanceid', '', 'instance'],
-			['secret', '', 'secret'],
-		]);
-
-		foreach ([['password', 'alice', 10], ['password', 'alice', 10], ['other', 'alice', 10], ['password', 'bob', 10], ['password', 'alice', 11]] as [$password, $uid, $iterations]) {
-			$this->assertSame(
-				hash_pbkdf2('sha256', $password, hash('sha256', $uid . 'instance' . 'secret', true), $iterations, 32, true),
-				$this->invokePrivate($this->crypt, 'generatePasswordHash', [$password, 'AES-256-CTR', $uid, $iterations]),
-			);
-		}
-	}
-
 	/**
 	 * test exception if cipher is unknown
 	 *
