@@ -22,8 +22,12 @@ jobs:
       fail-fast: false
       matrix:
         php-versions: ['8.3', '8.6']
+        # today: data directory on the runner's disk, ram: data directory on a tmpfs
+        variant: ['today', 'ram']
+        # Each variant runs 3 times, so that the differences between runners even out
+        rep: [1, 2, 3]
 
-    name: SQLite (PHP ${{ matrix.php-versions }})
+    name: SQLite (PHP ${{ matrix.php-versions }}) (${{ matrix.variant }} ${{ matrix.rep }})
 
     services:
       cache:
@@ -86,9 +90,21 @@ jobs:
             sudo apparmor_parser -r /etc/apparmor.d/gs
           fi
 
-      - name: Set up Nextcloud
+      - name: Put the data directory on a tmpfs
+        if: ${{ matrix.variant == 'ram' }}
         run: |
           mkdir data
+          sudo mount -t tmpfs -o "uid=$(id -u),gid=$(id -g),mode=0755" tmpfs data
+
+      - name: Measure how long a write to the data directory waits for the disk
+        run: |
+          mkdir -p data
+          dd if=/dev/zero of=data/disk-wait-probe bs=8k count=200 oflag=dsync
+          rm data/disk-wait-probe
+
+      - name: Set up Nextcloud
+        run: |
+          mkdir -p data
           cp tests/redis.config.php config/
           cp tests/preseed-config.php config/config.php
           ./occ maintenance:install --verbose --database=sqlite --database-name=nextcloud --database-user=root --database-pass=rootpassword --admin-user admin --admin-pass admin
@@ -98,8 +114,15 @@ jobs:
       - name: Nextcloud debug information
         run: ./occ app:list && echo "======= System config =======" && ./occ config:list system
 
+      - name: CPU and database statistics before the tests
+        run: bash .github/measure-database.sh before sqlite
+
       - name: PHPUnit database tests
         run: composer run test:db -- --log-junit junit.xml
+
+      - name: CPU and database statistics of the tests
+        if: always()
+        run: bash .github/measure-database.sh after sqlite
 
       - name: Slowest tests
         if: always()
