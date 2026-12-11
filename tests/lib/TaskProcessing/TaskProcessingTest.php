@@ -1210,15 +1210,19 @@ class TaskProcessingTest extends \Test\TestCase {
 		$task = new Task(TextToText::ID, ['input' => 'Hello'], 'test', null, 'include-io-test');
 		$this->manager->scheduleTask($task);
 
-		$tasks = $this->manager->getTasks('', customId: 'include-io-test');
-		self::assertCount(1, $tasks);
-		self::assertEquals(['input' => 'Hello'], $tasks[0]->getInput());
+		try {
+			$tasks = $this->manager->getTasks('', customId: 'include-io-test');
+			self::assertCount(1, $tasks);
+			self::assertEquals(['input' => 'Hello'], $tasks[0]->getInput());
 
-		$tasks = $this->manager->getTasks('', customId: 'include-io-test', includeIO: false);
-		self::assertCount(1, $tasks);
-		self::assertEquals($task->getId(), $tasks[0]->getId());
-		self::assertEquals([], $tasks[0]->getInput());
-		self::assertNull($tasks[0]->getOutput());
+			$tasks = $this->manager->getTasks('', customId: 'include-io-test', includeIO: false);
+			self::assertCount(1, $tasks);
+			self::assertEquals($task->getId(), $tasks[0]->getId());
+			self::assertEquals([], $tasks[0]->getInput());
+			self::assertNull($tasks[0]->getOutput());
+		} finally {
+			$this->manager->deleteTask($task);
+		}
 	}
 
 	public function testTaskTypeExplicitlyEnabled(): void {
