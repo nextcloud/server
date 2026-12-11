@@ -9,7 +9,6 @@
 namespace OC\Files\Node;
 
 use OC\Files\Filesystem;
-use OC\Files\Utils\PathHelper;
 use OC\Files\View;
 use OCP\Constants;
 use OCP\EventDispatcher\GenericEvent;
@@ -219,12 +218,11 @@ class Node implements INode {
 	}
 
 	/**
-	 * @return int
 	 * @throws InvalidPathException
 	 * @throws NotFoundException
 	 */
 	#[\Override]
-	public function getPermissions() {
+	public function getPermissions(): int {
 		return $this->getFileInfo(false)->getPermissions();
 	}
 
@@ -323,7 +321,7 @@ class Node implements INode {
 	 * @return string
 	 */
 	protected function normalizePath($path) {
-		return PathHelper::normalizePath($path);
+		return Filesystem::normalizePath($path);
 	}
 
 	/**

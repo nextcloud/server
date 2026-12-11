@@ -66,6 +66,8 @@ class IMipPluginCharsetTest extends TestCase {
 	private Message $itipMessage;
 
 	protected function setUp(): void {
+		parent::setUp();
+
 		// Used by IMipService and IMipPlugin
 		$today = new \DateTime('2025-06-15 14:30');
 		$this->timeFactory = $this->createMock(ITimeFactory::class);
@@ -90,6 +92,10 @@ class IMipPluginCharsetTest extends TestCase {
 			->willReturn($l10n);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->userManager->method('getByEmail')->willReturn([]);
+		$message = new \OC\Mail\Message(new Email(), false);
+		$this->mailer = $this->createMock(IMailer::class);
+		$this->mailer->method('createMessage')
+			->willReturn($message);
 		$this->imipService = new IMipService(
 			$this->urlGenerator,
 			$this->db,
@@ -99,13 +105,10 @@ class IMipPluginCharsetTest extends TestCase {
 			$this->userManager,
 			$this->userConfig,
 			$this->appConfig,
+			$this->mailer,
 		);
 
 		// IMipPlugin
-		$message = new \OC\Mail\Message(new Email(), false);
-		$this->mailer = $this->createMock(IMailer::class);
-		$this->mailer->method('createMessage')
-			->willReturn($message);
 		$this->logger = new NullLogger();
 		$this->defaults = $this->createMock(Defaults::class);
 		$this->defaults->method('getName')

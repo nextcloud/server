@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Files_Sharing\Controller;
 
 use NCU\AppFramework\Http\Attribute\TokenScope;
+use OC\AppFramework\QueryException;
 use OCA\Deck\Sharing\ShareAPIHelper;
 use OCA\Files\TokenScopes;
 use OCA\Files_Sharing\ResponseDefinitions;
@@ -20,7 +21,6 @@ use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\OCS\OCSException;
 use OCP\AppFramework\OCS\OCSNotFoundException;
 use OCP\AppFramework\OCSController;
-use OCP\AppFramework\QueryException;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
@@ -142,6 +142,7 @@ class DeletedShareAPIController extends OCSController {
 	 * 200: Deleted shares returned
 	 */
 	#[NoAdminRequired]
+	#[TokenScope(scope: TokenScopes::FILES_READ)]
 	public function index(): DataResponse {
 		$groupShares = $this->shareManager->getDeletedSharedWith($this->userId, IShare::TYPE_GROUP, null, -1, 0);
 		$teamShares = $this->shareManager->getDeletedSharedWith($this->userId, IShare::TYPE_CIRCLE, null, -1, 0);

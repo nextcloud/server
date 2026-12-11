@@ -69,6 +69,19 @@ class ListCommand extends Base {
 				null,
 				InputOption::VALUE_OPTIONAL,
 				'only get the tasks that ended before a specific date (Unix timestamp)'
+			)
+			->addOption(
+				'limit',
+				'l',
+				InputOption::VALUE_REQUIRED,
+				'maximum number of (most recent) tasks to list, 0 for no limit',
+				'10'
+			)
+			->addOption(
+				'includeIO',
+				null,
+				InputOption::VALUE_NONE,
+				'include the input and output values of each task',
 			);
 		parent::configure();
 	}
@@ -88,10 +101,31 @@ class ListCommand extends Base {
 		$scheduledAfter = $input->getOption('scheduledAfter') !== null ? (int)$input->getOption('scheduledAfter') : null;
 		$endedBefore = $input->getOption('endedBefore') !== null ? (int)$input->getOption('endedBefore') : null;
 
-		$tasks = $this->taskProcessingManager->getTasks($userIdFilter, $type, $appId, $customId, $status, $scheduledAfter, $endedBefore);
-		$arrayTasks = array_map(static function (Task $task) {
+		$limitOption = (string)$input->getOption('limit');
+		if (!ctype_digit($limitOption)) {
+			$output->writeln('<error>The limit must be a non-negative integer (0 for no limit).</error>');
+			return 1;
+		}
+		$limit = (int)$limitOption;
+
+		$includeIO = (bool)$input->getOption('includeIO');
+		$jsonOutput = in_array($input->getOption('output'), [Base::OUTPUT_FORMAT_JSON, Base::OUTPUT_FORMAT_JSON_PRETTY], true);
+
+		if (!$includeIO && !$jsonOutput) {
+			$output->writeln('<info>Not displaying input and output values, use --includeIO to include them in the response.</info>');
+		}
+
+		$tasks = $this->taskProcessingManager->getTasks(
+			$userIdFilter, $type, $appId, $customId, $status, $scheduledAfter, $endedBefore, $limit ?: null, $includeIO
+		);
+		$arrayTasks = array_map(static function (Task $task) use ($includeIO, $jsonOutput) {
 			$jsonTask = $task->jsonSerialize();
 			$jsonTask['error_message'] = $task->getErrorMessage();
+			// leaving the keys might send an impression that input and output values were empty
+			// for json outputs, we leave the keys in so scripts don't break
+			if (!$includeIO && !$jsonOutput) {
+				unset($jsonTask['input'], $jsonTask['output']);
+			}
 			return $jsonTask;
 		}, $tasks);
 

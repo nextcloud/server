@@ -11,6 +11,7 @@ namespace OCA\Files_Sharing\Controller;
 
 use Exception;
 use NCU\AppFramework\Http\Attribute\TokenScope;
+use OC\AppFramework\QueryException;
 use OC\Core\AppInfo\ConfigLexicon;
 use OC\Files\FileInfo;
 use OC\Files\Storage\Wrapper\Wrapper;
@@ -36,7 +37,6 @@ use OCP\AppFramework\OCS\OCSException;
 use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\AppFramework\OCS\OCSNotFoundException;
 use OCP\AppFramework\OCSController;
-use OCP\AppFramework\QueryException;
 use OCP\Constants;
 use OCP\Files\File;
 use OCP\Files\Folder;
@@ -515,6 +515,7 @@ class ShareAPIController extends OCSController {
 	 * 200: Share returned
 	 */
 	#[NoAdminRequired]
+	#[TokenScope(scope: FilesTokenScopes::FILES_READ)]
 	public function getShare(string $id, bool $include_tags = false): DataResponse {
 		try {
 			$share = $this->getShareById($id);
@@ -957,6 +958,7 @@ class ShareAPIController extends OCSController {
 	 * 200: Shares returned
 	 */
 	#[NoAdminRequired]
+	#[TokenScope(scope: FilesTokenScopes::FILES_READ)]
 	public function getShares(
 		string $shared_with_me = 'false',
 		string $reshares = 'false',
@@ -1149,6 +1151,7 @@ class ShareAPIController extends OCSController {
 	 * 200: Shares returned
 	 */
 	#[NoAdminRequired]
+	#[TokenScope(scope: FilesTokenScopes::FILES_READ)]
 	public function getInheritedShares(string $path): DataResponse {
 		// get Node from (string) path.
 		$userFolder = $this->rootFolder->getUserFolder($this->userId);
@@ -1190,7 +1193,7 @@ class ShareAPIController extends OCSController {
 		$nodes = [];
 		while (true) {
 			$node = $node->getParent();
-			if ($node->getPath() === $basePath) {
+			if ($node->getId() < 0 || $node->getPath() === $basePath) {
 				break;
 			}
 			$nodes[] = $node;
@@ -1426,6 +1429,7 @@ class ShareAPIController extends OCSController {
 	 * 200: Pending shares returned
 	 */
 	#[NoAdminRequired]
+	#[TokenScope(scope: FilesTokenScopes::FILES_READ)]
 	public function pendingShares(): DataResponse {
 		$pendingShares = [];
 
@@ -1836,23 +1840,6 @@ class ShareAPIController extends OCSController {
 		}
 
 		return $this->serverContainer->get('\OCA\Deck\Sharing\ShareAPIHelper');
-	}
-
-	/**
-	 * Returns the helper of ShareAPIHelper for sciencemesh shares.
-	 *
-	 * If the sciencemesh application is not enabled or the helper is not available
-	 * a ContainerExceptionInterface is thrown instead.
-	 *
-	 * @return ShareAPIHelper
-	 * @throws ContainerExceptionInterface
-	 */
-	private function getSciencemeshShareHelper() {
-		if (!$this->appManager->isEnabledForUser('sciencemesh')) {
-			throw new QueryException();
-		}
-
-		return $this->serverContainer->get('\OCA\ScienceMesh\Sharing\ShareAPIHelper');
 	}
 
 	/**

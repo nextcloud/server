@@ -26,6 +26,7 @@ class ConfigLexicon implements ILexicon {
 	public const SHARE_LINK_PASSWORD_ENFORCED = 'shareapi_enforce_links_password';
 	public const SHARE_LINK_EXPIRE_DATE_DEFAULT = 'shareapi_default_expire_date';
 	public const SHARE_LINK_EXPIRE_DATE_ENFORCED = 'shareapi_enforce_expire_date';
+	public const SHARE_LOOKUP_LABEL_SHOW_EMAIL = 'shareapi_lookup_label_show_email';
 	public const USER_LANGUAGE = 'lang';
 	public const OCM_DISCOVERY_ENABLED = 'ocm_discovery_enabled';
 	public const DAV_REPAIR_REMOVED_BROKEN_PROPERTIES = 'dav_repair_removed_broken_properties';
@@ -40,6 +41,7 @@ class ConfigLexicon implements ILexicon {
 	public const LASTCRON_TIMESTAMP = 'lastcron';
 
 	public const ON_DEMAND_PREVIEW_MIGRATION = 'on_demand_preview_migration';
+	public const PREVIEW_MIGRATION_MAX_PARALLEL_JOBS = 'preview_migration_max_parallel_jobs';
 
 	public const APPSTORE_LINK_SHOWN = 'appstore_link_shown';
 
@@ -97,6 +99,12 @@ class ConfigLexicon implements ILexicon {
 				},
 				definition: 'Enforce expiration date for shares via link or mail'
 			),
+			new Entry(
+				key: self::SHARE_LOOKUP_LABEL_SHOW_EMAIL,
+				type: ValueType::BOOL,
+				defaultRaw: false,
+				definition: 'Show the email address instead of the federated cloud ID in the label of lookup server results (Global Scale)',
+			),
 			new Entry(self::LASTCRON_TIMESTAMP, ValueType::INT, 0, 'timestamp of last cron execution'),
 			new Entry(self::OCM_DISCOVERY_ENABLED, ValueType::BOOL, true, 'enable/disable OCM'),
 			new Entry(self::UNIFIED_SEARCH_MIN_SEARCH_LENGTH, ValueType::INT, 1, 'Minimum search length to trigger the request', rename: 'unified-search.min-search-length'),
@@ -106,6 +114,12 @@ class ConfigLexicon implements ILexicon {
 				type: ValueType::BOOL,
 				defaultRaw: true,
 				definition: 'Whether on demand preview migration is enabled.'
+			),
+			new Entry(
+				key: self::PREVIEW_MIGRATION_MAX_PARALLEL_JOBS,
+				type: ValueType::INT,
+				defaultRaw: 2,
+				definition: 'Maximum number of preview migration background jobs running in parallel, -1 for no limit and 0 to disable the migration.',
 			),
 			new Entry(
 				key: self::APPSTORE_LINK_SHOWN,

@@ -145,6 +145,37 @@ class PublicKeyTokenMapperTest extends TestCase {
 		$this->assertSame(4, $this->getNumberOfTokens());
 	}
 
+	private function insertTokenWithExpiry(string $token, int $type, int $expires): void {
+		$qb = $this->dbConnection->getQueryBuilder();
+		$qb->insert('authtoken')->values([
+			'uid' => $qb->createNamedParameter('user4'),
+			'login_name' => $qb->createNamedParameter('User4'),
+			'password' => $qb->createNamedParameter(''),
+			'name' => $qb->createNamedParameter('App session'),
+			'token' => $qb->createNamedParameter($token),
+			'type' => $qb->createNamedParameter($type, IQueryBuilder::PARAM_INT),
+			'last_activity' => $qb->createNamedParameter($this->time - 60 * 60 * 24 * 30, IQueryBuilder::PARAM_INT),
+			'last_check' => $this->time - 60 * 60 * 24 * 30,
+			'public_key' => $qb->createNamedParameter('public key'),
+			'private_key' => $qb->createNamedParameter('private key'),
+			'version' => $qb->createNamedParameter(2),
+			'expires' => $qb->createNamedParameter($expires, IQueryBuilder::PARAM_INT),
+		])->executeStatement();
+	}
+
+	public function testInvalidateExpired(): void {
+		$this->insertTokenWithExpiry('expired-long-ago', IToken::PERMANENT_TOKEN, $this->time - 60 * 60 * 24 * 10);
+		$this->insertTokenWithExpiry('expired-recently', IToken::PERMANENT_TOKEN, $this->time - 60 * 60);
+		$this->insertTokenWithExpiry('still-valid', IToken::PERMANENT_TOKEN, $this->time + 60 * 60);
+		$this->insertTokenWithExpiry('wiped', IToken::WIPE_TOKEN, $this->time - 60 * 60 * 24 * 10);
+
+		$deleted = $this->mapper->invalidateExpired($this->time - 60 * 60 * 24 * 7);
+
+		// only the token that expired before the threshold goes; tokens without an expiry are untouched
+		$this->assertSame(1, $deleted);
+		$this->assertSame(8, $this->getNumberOfTokens());
+	}
+
 	public function testInvalidateLastUsedBefore(): void {
 		$before = $this->time - 60 * 2; // Two minutes
 
@@ -227,6 +258,59 @@ class PublicKeyTokenMapperTest extends TestCase {
 
 	public function testGetTokenByUserNotFound(): void {
 		$this->assertCount(0, $this->mapper->getTokenByUser('user1000'));
+	}
+
+	private function insertTokens(string $uid, int $count, int $version = 2): void {
+		$this->dbConnection->beginTransaction();
+		for ($i = 0; $i < $count; $i++) {
+			$qb = $this->dbConnection->getQueryBuilder();
+			$qb->insert('authtoken')->values([
+				'uid' => $qb->createNamedParameter($uid),
+				'login_name' => $qb->createNamedParameter($uid),
+				'name' => $qb->createNamedParameter('Token ' . $i),
+				'token' => $qb->createNamedParameter($uid . '-v' . $version . '-token-' . $i),
+				'type' => $qb->createNamedParameter(IToken::PERMANENT_TOKEN),
+				'last_activity' => $qb->createNamedParameter($this->time, IQueryBuilder::PARAM_INT),
+				'last_check' => $qb->createNamedParameter($this->time, IQueryBuilder::PARAM_INT),
+				'public_key' => $qb->createNamedParameter('public key'),
+				'private_key' => $qb->createNamedParameter('private key'),
+				'version' => $qb->createNamedParameter($version),
+			])->executeStatement();
+		}
+		$this->dbConnection->commit();
+	}
+
+	public function testGetAllTokensByUser(): void {
+		$this->insertTokens('user4', 1000);
+
+		$this->assertCount(1000, iterator_to_array($this->mapper->getAllTokensByUser('user4'), false));
+		$this->assertCount(2, iterator_to_array($this->mapper->getAllTokensByUser('user1'), false));
+		$this->assertCount(0, iterator_to_array($this->mapper->getAllTokensByUser('user1000'), false));
+	}
+
+	public function testGetAllTokensByUserSkipsOtherVersions(): void {
+		$this->insertTokens('user4', 1, 1);
+		$this->insertTokens('user4', 2);
+
+		$tokens = iterator_to_array($this->mapper->getAllTokensByUser('user4'), false);
+
+		$this->assertCount(2, $tokens);
+		foreach ($tokens as $token) {
+			$this->assertSame(PublicKeyToken::VERSION, $token->getVersion());
+		}
+	}
+
+	public function testGetAllTokensByUserWhileDeleting(): void {
+		$this->insertTokens('user4', 1001);
+
+		$seen = 0;
+		foreach ($this->mapper->getAllTokensByUser('user4') as $token) {
+			$this->mapper->delete($token);
+			$seen++;
+		}
+
+		$this->assertSame(1001, $seen);
+		$this->assertCount(0, $this->mapper->getTokenByUser('user4'));
 	}
 
 	public function testGetById(): void {

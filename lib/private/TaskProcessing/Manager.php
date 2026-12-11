@@ -31,6 +31,7 @@ use OCP\Files\GenericFileException;
 use OCP\Files\IAppData;
 use OCP\Files\InvalidPathException;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Files\Node;
 use OCP\Files\NotPermittedException;
 use OCP\Files\SimpleFS\ISimpleFile;
@@ -170,6 +171,7 @@ class Manager implements IManager {
 		private IFactory $l10nFactory,
 		private ITimeFactory $timeFactory,
 		private IRemoteHostValidator $remoteHostValidator,
+		private ISetupManager $setupManager,
 	) {
 		$this->appData = $appDataFactory->get('core');
 		$this->distributedCache = $cacheFactory->createDistributed('task_processing::');
@@ -1069,6 +1071,9 @@ class Manager implements IManager {
 		} else {
 			$user = $this->userManager->get($userId);
 		}
+		if ($user === null) {
+			return false;
+		}
 
 		$guestsAllowed = $this->appConfig->getValueString('core', 'ai.taskprocessing_guests', 'false');
 		if ($guestsAllowed === 'true' || !class_exists(UserBackend::class) || !($user->getBackend() instanceof UserBackend)) {
@@ -1493,8 +1498,9 @@ class Manager implements IManager {
 	 * @throws GenericFileException|LockedException|NotPermittedException|ValidationException|UnauthorizedException
 	 */
 	public function fillInputFileData(?string $userId, array $input, ...$specs): array {
-		if ($userId !== null) {
-			\OC_Util::setupFS($userId);
+		$user = $userId !== null ? $this->userManager->get($userId) : null;
+		if ($user !== null) {
+			$this->setupManager->setupForUser($user);
 		}
 		$newInputOutput = [];
 		$spec = array_reduce($specs, fn ($carry, $spec) => $carry + $spec, []);
@@ -1577,10 +1583,11 @@ class Manager implements IManager {
 	#[\Override]
 	public function getTasks(
 		?string $userId, ?string $taskTypeId = null, ?string $appId = null, ?string $customId = null,
-		?int $status = null, ?int $scheduleAfter = null, ?int $endedBefore = null,
+		?int $status = null, ?int $scheduleAfter = null, ?int $endedBefore = null, ?int $limit = null,
+		bool $includeIO = true,
 	): array {
 		try {
-			$taskEntities = $this->taskMapper->findTasks($userId, $taskTypeId, $appId, $customId, $status, $scheduleAfter, $endedBefore);
+			$taskEntities = $this->taskMapper->findTasks($userId, $taskTypeId, $appId, $customId, $status, $scheduleAfter, $endedBefore, $limit, $includeIO);
 			return array_map(fn ($taskEntity): Task => $taskEntity->toPublicTask(), $taskEntities);
 		} catch (\OCP\DB\Exception $e) {
 			throw new \OCP\TaskProcessing\Exception\Exception('There was a problem finding the tasks', 0, $e);

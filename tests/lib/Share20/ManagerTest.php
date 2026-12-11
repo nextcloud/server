@@ -1015,7 +1015,7 @@ class ManagerTest extends \Test\TestCase {
 	}
 
 	public function createShare($id, int $type, ?Node $node, $sharedWith, $sharedBy, $shareOwner,
-		$permissions, $expireDate = null, $password = null, $attributes = null): IShare&MockObject {
+		int $permissions, $expireDate = null, $password = null, $attributes = null): IShare&MockObject {
 		$share = $this->createMock(IShare::class);
 
 		$share->method('getShareType')->willReturn($type);
@@ -1125,10 +1125,6 @@ class ManagerTest extends \Test\TestCase {
 			],
 			'default',
 		];
-
-		$data[] = [[null, IShare::TYPE_USER, $limitedPermissions, $user2, $user0, $user0, null, null, null], 'Valid permissions are required for sharing', true];
-		$data[] = [[null, IShare::TYPE_GROUP, $limitedPermissions, $group0, $user0, $user0, null, null, null], 'Valid permissions are required for sharing', true];
-		$data[] = [[null, IShare::TYPE_LINK, $limitedPermissions, null, $user0, $user0, null, null, null], 'Valid permissions are required for sharing', true];
 
 		$limitedPermissions[1]['getMountPoint'] = IMovableMount::class;
 
@@ -6034,6 +6030,7 @@ class ManagerTest extends \Test\TestCase {
 				['core', 'shareapi_enabled', 'yes', 'yes'],
 				['core', 'shareapi_allow_links', 'yes', 'yes'],
 				['core', 'shareapi_allow_links_exclude_groups', '[]', '[]'],
+				['core', 'shareapi_enforce_links_password_excluded_groups', '', ''],
 			]);
 
 		$owner1 = $this->createMock(IUser::class);

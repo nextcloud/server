@@ -19,6 +19,7 @@ use OC\Sharing\SharingManager;
 use OC\User\Database;
 use OCA\DAV\CardDAV\CardDavBackend;
 use OCA\DAV\CardDAV\ContactsManager;
+use OCA\DAV\CardDAV\SyncService;
 use OCP\Contacts\IManager;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
@@ -76,6 +77,9 @@ final class UserShareRecipientTypeTest extends TestCase {
 		$this->user2 = $this->createUser($userManager, 'user2', 'password');
 		$this->user3 = $this->createUser($userManager, 'user3', 'password');
 		$this->user4 = $this->createUser($userManager, 'user4', 'password');
+
+		// Remove system address book cards of users from other tests, they would fill up the paginated contact searches
+		Server::get(SyncService::class)->syncInstance();
 
 		$this->recipientType = new UserShareRecipientType(Server::get(IEventDispatcher::class), $this->dbConnection, $userManager, $this->manager);
 	}

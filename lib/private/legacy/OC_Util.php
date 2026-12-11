@@ -43,18 +43,16 @@ class OC_Util {
 	 * @description configure the initial filesystem based on the configuration
 	 * @suppress PhanDeprecatedFunction
 	 * @suppress PhanAccessMethodInternal
+	 * @deprecated 36.0.0 Use {@see \OCP\Files\ISetupManager::setupForUser()} instead.
 	 */
 	public static function setupFS(?string $user = '') {
-		// If we are not forced to load a specific user we load the one that is logged in
+		$setupManager = Server::get(SetupManager::class);
 		if ($user === '') {
-			$userObject = Server::get(IUserSession::class)->getUser();
-		} else {
-			$userObject = Server::get(IUserManager::class)->get($user);
+			$setupManager->setupForCurrentUser();
+			return true;
 		}
 
-		/** @var SetupManager $setupManager */
-		$setupManager = Server::get(SetupManager::class);
-
+		$userObject = Server::get(IUserManager::class)->get($user);
 		if ($userObject) {
 			$setupManager->setupForUser($userObject);
 		} else {
@@ -335,7 +333,7 @@ class OC_Util {
 		}
 		foreach ($invalidIniSettings as $setting) {
 			$errors[] = [
-				'error' => $l->t('PHP setting "%s" is not set to "%s".', [$setting[0], var_export($setting[1], true)]),
+				'error' => $l->t('PHP setting "%1$s" is not set to "%2$s".', [$setting[0], var_export($setting[1], true)]),
 				'hint' => $l->t('Adjusting this setting in php.ini will make Nextcloud run again')
 			];
 			$webServerRestart = true;
@@ -507,12 +505,7 @@ class OC_Util {
 	 * @internal
 	 */
 	private static function isAnnotationsWorking(): bool {
-		if (PHP_VERSION_ID >= 80300) {
-			/** @psalm-suppress UndefinedMethod */
-			$reflection = \ReflectionMethod::createFromMethodName(__METHOD__);
-		} else {
-			$reflection = new \ReflectionMethod(__METHOD__);
-		}
+		$reflection = \ReflectionMethod::createFromMethodName(__METHOD__);
 		$docs = $reflection->getDocComment();
 
 		return (is_string($docs) && strlen($docs) > 50);

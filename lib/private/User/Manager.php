@@ -725,8 +725,9 @@ class Manager extends PublicEmitter implements IUserManager {
 	public function getByEmail($email): array {
 		$users = [];
 		$userConfig = $this->getUserConfig();
-		// looking for 'email' only (and not primary_mail) is intentional
-		$userIds = $userConfig->searchUsersByValueString('settings', 'email', $email, caseInsensitive: true);
+		// looking for 'email' only (and not primary_mail) is intentional.
+		// Stored lowercase in the indexed column, so compare that column directly.
+		$userIds = $userConfig->searchUsersByValueString('settings', 'email', strtolower($email));
 		foreach ($userIds as $userId) {
 			$user = $this->get($userId);
 			if ($user !== null) {
@@ -749,7 +750,7 @@ class Manager extends PublicEmitter implements IUserManager {
 		// Check the ID for bad characters
 		// Allowed are: "a-z", "A-Z", "0-9", spaces and "_.@-'"
 		if (preg_match('/[^a-zA-Z0-9 _.@\-\']/', $uid)) {
-			throw new \InvalidArgumentException($l->t('Only the following characters are allowed in an Login:'
+			throw new \InvalidArgumentException($l->t('Only the following characters are allowed in a Login:'
 				. ' "a-z", "A-Z", "0-9", spaces and "_.@-\'"'));
 		}
 

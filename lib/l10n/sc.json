@@ -1,7 +1,7 @@
 { "translations": {
-    "Cannot write into \"config\" directory!" : "No faghet a iscriere in sa cartella \"config\"!",
-    "But, if you prefer to keep config.php file read only, set the option \"config_is_read_only\" to true in it." : "Ma si preferis mantènnere s'archìviu config.php comente de letura isceti, cunfigura s'optzione \"config_is_read_only\" comente \"true\".",
     "See %s" : "Càstia %s",
+    "But, if you prefer to keep config.php file read only, set the option \"config_is_read_only\" to true in it." : "Ma si preferis mantènnere s'archìviu config.php comente de letura isceti, cunfigura s'optzione \"config_is_read_only\" comente \"true\".",
+    "Cannot write into \"config\" directory!" : "No faghet a iscriere in sa cartella \"config\"!",
     "Sample configuration detected" : "S'at agatadu una cunfiguratzione de esèmpiu",
     "It has been detected that the sample configuration has been copied. This can break your installation and is unsupported. Please read the documentation before performing changes on config.php" : "Est istadu iscobertu ca sa cunfiguratzione de esèmpiu est istada copiada. Custu podet blocare s'installatzione e no est suportadu. Leghe sa documentatzione in config.php antis de fàghere càmbios.",
     "The page could not be found on the server." : "Impossìbile agatare custa pàgina in su serbidore.",
@@ -79,7 +79,7 @@
     "This is an automatically sent email, please do not reply." : "Custu est unu messàgiu de posta imbiadu in automàticu, non rispondas.",
     "Email" : "Posta eletrònica",
     "Phone" : "Telèfonu",
-    "Twitter" : "Twitter",
+    "X (formerly Twitter)" : "X (in antis, Twitter)",
     "Website" : "Situ ìnternet",
     "Address" : "Indiritzu",
     "Profile picture" : "Immàgine de profilu",
@@ -156,7 +156,6 @@
     "Or, if you prefer to keep config.php file read only, set the option \"config_is_read_only\" to true in it. See %s" : "Ma si preferis mantènnere s'archìviu config.php comente de letura isceti, cunfigura s'optzione \"config_is_read_only\" comente \"true\". Càstia %s",
     "PHP module %s not installed." : "Su mòdulu PHP %s no est installadu.",
     "Please ask your server administrator to install the module." : "Pedi a s'amministratzione de serbidore de installare su mòdulu.",
-    "PHP setting \"%s\" is not set to \"%s\"." : "Sa cunfiguratzione PHP %s no est a \"%s\".",
     "Adjusting this setting in php.ini will make Nextcloud run again" : "Assentende custa cunfiguratzione in php.ini at a torrare a fàghere traballare Nextcloud",
     "PHP is apparently set up to strip inline doc blocks. This will make several core apps inaccessible." : "Paret che PHP siat cunfigurare pro nde bogare is blocos de documentatzione in lìnia. Custu at a impedire s'atzessu a medas aplicatziones printzipales.",
     "This is probably caused by a cache/accelerator such as Zend OPcache or eAccelerator." : "Podet èssere causadu dae una memòria temporànea/atzeleradore cales Zend Opcache o eAccelerator.",
@@ -187,13 +186,13 @@
     "Translate" : "Borta",
     "Result" : "Resurtadu",
     "Generate headline" : "Gènera unu tìtulu",
-    "Dot files are not allowed" : "Is archìvios cun unu puntu a su cumintzu no sunt permìtidos",
     "Help & privacy" : "Agiudu e riservadesa",
     "Appearance and accessibility" : "Aspetu e atzessibilidade",
     "Apps" : "Aplicatziones",
     "Settings" : "Cunfiguratzione",
     "Log out" : "Essi·nche",
     "Accounts" : "Accounts",
+    "Twitter" : "Twitter",
     "Sharing backend %s must implement the interface OCP\\Share_Backend" : "Su motore de cumpartzidura %s depet cumpletare s'interfache OCP\\Share_Backend",
     "Sharing backend %s not found" : "Motore de cumpartzidura%s no agatadu",
     "Sharing backend for %s not found" : "Motore de cumpartzidura pro %s no agatadu",
@@ -204,6 +203,7 @@
     "Sharing is only allowed with group members" : "Sa cumpartzidura est permìtida isceti cun is partetzipantes de su grupu",
     "Application is not enabled" : "S'aplicatzione no est ativada",
     "Authentication error" : "Errore de autenticatzione",
-    "Token expired. Please reload page." : "Token iscadidu. Torra a carrigare sa pàgina."
+    "Token expired. Please reload page." : "Token iscadidu. Torra a carrigare sa pàgina.",
+    "PHP setting \"%s\" is not set to \"%s\"." : "Sa cunfiguratzione PHP %s no est a \"%s\"."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

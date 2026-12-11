@@ -23,7 +23,7 @@ const requestToken = getRequestToken()
 <template>
 	<form :action="appTokenUrl" :class="$style.loginFlowAuthAppToken" method="post">
 		<NcFormBox>
-			<NcTextField name="user" :label="t('core', 'Login')" />
+			<NcTextField name="user" :label="t('core', 'Login name')" />
 			<NcPasswordField name="password" :label="t('core', 'App password')" />
 		</NcFormBox>
 		<input type="hidden" name="stateToken" :value="stateToken">

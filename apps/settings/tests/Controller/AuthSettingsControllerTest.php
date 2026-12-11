@@ -11,6 +11,7 @@ namespace Test\Settings\Controller;
 use OC\AppFramework\Http;
 use OC\Authentication\Exceptions\ExpiredTokenException;
 use OC\Authentication\Exceptions\InvalidTokenException;
+use OC\Authentication\Token\GrantableApps;
 use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\IToken;
 use OC\Authentication\Token\IWipeableToken;
@@ -52,6 +53,7 @@ class AuthSettingsControllerTest extends TestCase {
 	private IConfig&MockObject $serverConfig;
 	private IL10N&MockObject $l;
 	private IEventDispatcher&MockObject $eventDispatcher;
+	private GrantableApps&MockObject $grantableApps;
 	private string $uid = 'jane';
 	private AuthSettingsController $controller;
 
@@ -72,6 +74,8 @@ class AuthSettingsControllerTest extends TestCase {
 		$this->l = $this->createMock(IL10N::class);
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
 
+		$this->grantableApps = $this->createMock(GrantableApps::class);
+		$this->grantableApps->method('getAppIds')->willReturn(['deck']);
 		$this->controller = new AuthSettingsController(
 			'core',
 			$this->request,
@@ -88,6 +92,7 @@ class AuthSettingsControllerTest extends TestCase {
 			$this->l,
 			new TokenScopes(),
 			$this->eventDispatcher,
+			$this->grantableApps,
 		);
 	}
 
@@ -160,6 +165,7 @@ class AuthSettingsControllerTest extends TestCase {
 		return [
 			'files' => [$files, [TokenScopes::KEY => $sorted, IToken::SCOPE_FILESYSTEM => true]],
 			'calendar' => [['dav:calendar:read'], [TokenScopes::KEY => ['dav:calendar:read'], IToken::SCOPE_FILESYSTEM => false]],
+			'whole app' => [['deck'], [TokenScopes::KEY => ['deck'], IToken::SCOPE_FILESYSTEM => false]],
 		];
 	}
 
@@ -184,6 +190,7 @@ class AuthSettingsControllerTest extends TestCase {
 
 		$response = $this->controller->create('Nexus 4', false, [FilesTokenScopes::FILES_WRITE]);
 		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		$this->assertSame(['message' => 'Files scopes require ' . FilesTokenScopes::FILES_READ], $response->getData());
 	}
 
 	public function testCreateDisabledBySystemConfig(): void {
@@ -368,7 +375,7 @@ class AuthSettingsControllerTest extends TestCase {
 			->with('sessionid')
 			->willReturn($currentToken);
 		$this->tokenProvider->expects($this->once())
-			->method('getTokenByUser')
+			->method('getAllTokensByUser')
 			->with($this->uid)
 			->willReturn([$currentToken, $otherToken, $appPassword]);
 
@@ -405,7 +412,7 @@ class AuthSettingsControllerTest extends TestCase {
 
 		$this->session->method('getId')->willReturn('sessionid');
 		$this->tokenProvider->method('getToken')->willReturn($currentToken);
-		$this->tokenProvider->method('getTokenByUser')->willReturn([$currentToken, $otherToken, $wipingToken]);
+		$this->tokenProvider->method('getAllTokensByUser')->willReturn([$currentToken, $otherToken, $wipingToken]);
 
 		$this->tokenProvider->expects($this->once())
 			->method('invalidateTokenById')
@@ -421,7 +428,7 @@ class AuthSettingsControllerTest extends TestCase {
 
 		$this->session->method('getId')->willReturn('sessionid');
 		$this->tokenProvider->method('getToken')->willReturn($currentToken);
-		$this->tokenProvider->method('getTokenByUser')
+		$this->tokenProvider->method('getAllTokensByUser')
 			->willReturn([$currentToken, $this->mockAuthToken(11), $this->mockAuthToken(12)]);
 
 		$event = $this->createMock(IEvent::class);
@@ -451,7 +458,7 @@ class AuthSettingsControllerTest extends TestCase {
 
 		$this->session->method('getId')->willReturn('sessionid');
 		$this->tokenProvider->method('getToken')->willReturn($currentToken);
-		$this->tokenProvider->method('getTokenByUser')->willReturn([$currentToken]);
+		$this->tokenProvider->method('getAllTokensByUser')->willReturn([$currentToken]);
 
 		$this->tokenProvider->expects($this->never())->method('invalidateTokenById');
 		$this->activityManager->expects($this->never())->method('publish');
@@ -804,7 +811,7 @@ class AuthSettingsControllerTest extends TestCase {
 		$this->tokenProvider->expects($this->never())
 			->method('updateToken');
 
-		$response = $this->controller->update($tokenId, [TokenScopes::KEY => [FilesTokenScopes::FILES_READ]], 'Renamed');
+		$response = $this->controller->update($tokenId, [TokenScopes::KEY => [FilesTokenScopes::FILES_WRITE]], 'Renamed');
 		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
 	}
 

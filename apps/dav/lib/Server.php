@@ -21,6 +21,7 @@ use OCA\DAV\CalDAV\Publishing\PublishPlugin;
 use OCA\DAV\CalDAV\Schedule\IMipPlugin;
 use OCA\DAV\CalDAV\Schedule\IMipService;
 use OCA\DAV\CalDAV\Security\RateLimitingPlugin;
+use OCA\DAV\CalDAV\SharingPlugin;
 use OCA\DAV\CalDAV\Validation\CalDavValidatePlugin;
 use OCA\DAV\CardDAV\HasPhotoPlugin;
 use OCA\DAV\CardDAV\ImageExportPlugin;
@@ -162,7 +163,7 @@ class Server {
 		));
 		$this->server->addPlugin(new AnonymousOptionsPlugin());
 		$authPlugin = new Plugin();
-		$authPlugin->addBackend(new PublicAuth());
+		$authPlugin->addBackend(new PublicAuth(\OCP\Server::get(IUserSession::class)));
 		$this->server->addPlugin($authPlugin);
 
 		// allow setup of additional auth backends
@@ -198,7 +199,7 @@ class Server {
 		$this->server->addPlugin(new \Sabre\DAV\Sync\Plugin());
 
 		// acl
-		$acl = new DavAclPlugin();
+		$acl = new DavAclPlugin(restrictPublicPrincipal: true);
 		$acl->principalCollectionSet = [
 			'principals/users',
 			'principals/groups',
@@ -221,7 +222,7 @@ class Server {
 			}
 
 			$this->server->addPlugin(new \Sabre\CalDAV\Notifications\Plugin());
-			$this->server->addPlugin(new \OCA\DAV\CalDAV\SharingPlugin(\OCP\Server::get(\OCP\Share\IManager::class)));
+			$this->server->addPlugin(new SharingPlugin(\OCP\Server::get(\OCP\Share\IManager::class)));
 			$this->server->addPlugin(new PublishPlugin(
 				\OCP\Server::get(IURLGenerator::class),
 				\OCP\Server::get(\OCP\Share\IManager::class),

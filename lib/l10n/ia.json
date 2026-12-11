@@ -7,7 +7,6 @@
     "__language_name__" : "Interlingua de IALA",
     "Email" : "E-posta",
     "Phone" : "Phono",
-    "Twitter" : "Twitter",
     "Website" : "Sito web",
     "Address" : "Adresse",
     "Profile picture" : "Pictura de profilo",
@@ -64,6 +63,7 @@
     "Settings" : "Configurationes",
     "Log out" : "Clauder session",
     "Accounts" : "Accounts",
+    "Twitter" : "Twitter",
     "Authentication error" : "Error in authentication"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

@@ -82,13 +82,16 @@ abstract class Common implements Storage, ILockingStorage, IWriteStreamStorage, 
 	}
 
 	protected function remove(string $path): bool {
-		if ($this->file_exists($path)) {
-			if ($this->is_dir($path)) {
-				return $this->rmdir($path);
-			} elseif ($this->is_file($path)) {
-				return $this->unlink($path);
-			}
+		if (!$this->file_exists($path)) {
+			return false;
 		}
+
+		if ($this->is_dir($path)) {
+			return $this->rmdir($path);
+		} elseif ($this->is_file($path)) {
+			return $this->unlink($path);
+		}
+
 		return false;
 	}
 
@@ -217,33 +220,95 @@ abstract class Common implements Storage, ILockingStorage, IWriteStreamStorage, 
 
 	#[\Override]
 	public function copy(string $source, string $target): bool {
+		// Copying a path onto itself must not truncate a file or remove a directory.
+		if ($source === $target) {
+			return $this->file_exists($source);
+		}
+
 		if ($this->is_dir($source)) {
-			$this->remove($target);
-			$dir = $this->opendir($source);
-			$this->mkdir($target);
-			while (($file = readdir($dir)) !== false) {
-				if (!Filesystem::isIgnoredDir($file)) {
-					if (!$this->copy($source . '/' . $file, $target . '/' . $file)) {
-						closedir($dir);
+			// Removing an ancestor target also removes the source, a descendant target never ends
+			if ($this->isSameOrNestedPath($source, $target)) {
+				return false;
+			}
+
+			$dir = false;
+			try {
+				$dir = $this->opendir($source);
+				if (!is_resource($dir)) {
+					return false;
+				}
+
+				if ($this->file_exists($target)) {
+					// The source is gone when the target was an alias of it or of an ancestor,
+					// e.g. a differently cased name on a case-insensitive storage.
+					if (!$this->remove($target) || !$this->file_exists($source)) {
 						return false;
 					}
 				}
+				if (!$this->mkdir($target)) {
+					return false;
+				}
+
+				while (($file = readdir($dir)) !== false) {
+					if (Filesystem::isIgnoredDir($file)) {
+						continue;
+					}
+					// FIXME: A failed copy can leave a partially written target file or directory tree.
+					// Overwriting an existing target removes it before the copy completes.
+					if (!$this->copy($source . '/' . $file, $target . '/' . $file)) {
+						return false;
+					}
+				}
+				return true;
+			} finally {
+				if (is_resource($dir)) {
+					closedir($dir);
+				}
 			}
-			closedir($dir);
-			return true;
 		} else {
 			$sourceStream = $this->fopen($source, 'r');
-			$targetStream = $this->fopen($target, 'w');
-			$result = stream_copy_to_stream($sourceStream, $targetStream);
-			if ($result !== false) {
-				$result = true;
+			if (!is_resource($sourceStream)) {
+				return false;
 			}
-			if (!$result) {
-				Server::get(LoggerInterface::class)->warning("Failed to write data while copying $source to $target");
+
+			try {
+				$targetStream = $this->fopen($target, 'w');
+				if (!is_resource($targetStream)) {
+					return false;
+				}
+
+				try {
+					// FIXME: If copying fails, the target may be left partially written.
+					$result = stream_copy_to_stream($sourceStream, $targetStream);
+				} finally {
+					fclose($targetStream);
+					$this->removeCachedFile($target);
+				}
+
+				// fclose() does not report errors of stream wrappers that only write on close (e.g. SMB),
+				// so the size of the written file is checked instead.
+				$targetSize = $result === false ? false : $this->filesize($target);
+				if ($targetSize === false || (int)$targetSize !== $result) {
+					Server::get(LoggerInterface::class)->warning("Failed to write data while copying $source to $target");
+					return false;
+				}
+				return true;
+			} finally {
+				fclose($sourceStream);
 			}
-			$this->removeCachedFile($target);
-			return $result;
 		}
+	}
+
+	/**
+	 * Whether both paths are the same or one is inside the other
+	 */
+	private function isSameOrNestedPath(string $path, string $otherPath): bool {
+		$path = trim($path, '/');
+		$otherPath = trim($otherPath, '/');
+		if ($path === '' || $otherPath === '') {
+			return true;
+		}
+		return str_starts_with($path . '/', $otherPath . '/') || str_starts_with($otherPath . '/', $path . '/');
 	}
 
 	#[\Override]
@@ -272,23 +337,6 @@ abstract class Common implements Storage, ILockingStorage, IWriteStreamStorage, 
 	#[\Override]
 	public function getLocalFile(string $path): string|false {
 		return $this->getCachedFile($path);
-	}
-
-	private function addLocalFolder(string $path, string $target): void {
-		$dh = $this->opendir($path);
-		if (is_resource($dh)) {
-			while (($file = readdir($dh)) !== false) {
-				if (!Filesystem::isIgnoredDir($file)) {
-					if ($this->is_dir($path . '/' . $file)) {
-						mkdir($target . '/' . $file);
-						$this->addLocalFolder($path . '/' . $file, $target . '/' . $file);
-					} else {
-						$tmp = $this->toTmpFile($path . '/' . $file);
-						rename($tmp, $target . '/' . $file);
-					}
-				}
-			}
-		}
 	}
 
 	protected function searchInDir(string $query, string $dir = ''): array {

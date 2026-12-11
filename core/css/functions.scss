@@ -48,3 +48,17 @@
 	$varName: "--icon-#{$icon}-#{$color}";
 	background-image: var(#{$varName});
 }
+
+/**
+ * Paint a core icon in the current text color
+ *
+ * The icon is used as a mask, so only use this on an empty element or a
+ * pseudo element: everything else in the element is clipped too.
+ *
+ * @param string $icon the icon path, relative to the compiled css file
+ * @param string $size the icon size
+ */
+@mixin icon-mask($icon, $size: 16px) {
+	background-color: currentColor;
+	mask: url($icon) no-repeat center / $size;
+}

@@ -1,6 +1,6 @@
 { "translations": {
-    "Cannot write into \"config\" directory!" : "¡No se puede escribir en el directorio \"config\"!",
     "See %s" : "Ver %s",
+    "Cannot write into \"config\" directory!" : "¡No se puede escribir en el directorio \"config\"!",
     "Sample configuration detected" : "Se ha detectado la configuración de muestra",
     "It has been detected that the sample configuration has been copied. This can break your installation and is unsupported. Please read the documentation before performing changes on config.php" : "Se ha detectado que la configuración de muestra ha sido copiada. Esto puede arruiniar tu instalacón y no está soportado. Por favor lee la documentación antes de hacer cambios en el archivo config.php",
     "%1$s and %2$s" : "%1$s y %2$s",
@@ -50,7 +50,6 @@
     "This is an automatically sent email, please do not reply." : "Este es un correo enviado automáticamente, por favor no lo contestes. ",
     "Email" : "Correo electrónico",
     "Phone" : "Teléfono fijo",
-    "Twitter" : "Twitter",
     "Website" : "Sitio web",
     "Address" : "Dirección",
     "Profile picture" : "Foto de perfil",
@@ -118,7 +117,6 @@
     "No database drivers (sqlite, mysql, or postgresql) installed." : "No cuentas con controladores de base de datos (sqlite, mysql o postgresql) instalados. ",
     "PHP module %s not installed." : "El módulo de PHP %s no está instalado. ",
     "Please ask your server administrator to install the module." : "Por favor solicita a tu adminsitrador la instalación del módulo. ",
-    "PHP setting \"%s\" is not set to \"%s\"." : "El ajuste PHP \"%s\" no esta establecido a \"%s\".",
     "Adjusting this setting in php.ini will make Nextcloud run again" : "El cambiar este ajuste del archivo php.ini hará que Nextcloud corra de nuevo.",
     "PHP is apparently set up to strip inline doc blocks. This will make several core apps inaccessible." : "Al parecer PHP está configurado para quitar los bloques de comentarios internos. Esto hará que varias aplicaciones principales sean inaccesibles. ",
     "This is probably caused by a cache/accelerator such as Zend OPcache or eAccelerator." : "Esto ha sido causado probablemente por un acelerador de caché como Zend OPcache o eAccelerator.",
@@ -135,11 +133,11 @@
     "Summary" : "Resumen",
     "Translate" : "Traducir",
     "Result" : "Resultado",
-    "Dot files are not allowed" : "Los archivos Dot no están permitidos",
     "Apps" : "Aplicaciones",
     "Settings" : "Configuraciones",
     "Log out" : "Salir",
     "Accounts" : "Accounts",
+    "Twitter" : "Twitter",
     "Sharing backend %s must implement the interface OCP\\Share_Backend" : "El backend %s que comparte debe implementar la interface OCP\\Share_Backend",
     "Sharing backend %s not found" : "No fue encontrado el Backend que comparte %s ",
     "Sharing backend for %s not found" : "No fue encontrado el Backend que comparte para %s",
@@ -147,6 +145,7 @@
     "Cannot increase permissions of %s" : "No se pueden incrementar los permisos de %s",
     "Application is not enabled" : "La aplicación está deshabilitada",
     "Authentication error" : "Error de autenticación",
-    "Token expired. Please reload page." : "La ficha ha expirado. Por favor recarga la página."
+    "Token expired. Please reload page." : "La ficha ha expirado. Por favor recarga la página.",
+    "PHP setting \"%s\" is not set to \"%s\"." : "El ajuste PHP \"%s\" no esta establecido a \"%s\"."
 },"pluralForm" :"nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

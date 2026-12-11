@@ -38,9 +38,10 @@ class TokenScopes {
 	 * Only `filesystem` and `scopes` are taken from `$requested`. Omitted `scopes` stay as stored,
 	 * `null` means full access, and scoped tokens get `filesystem` derived from their scopes.
 	 *
+	 * @param list<string> $grantableApps
 	 * @throws \InvalidArgumentException
 	 */
-	public function updateScope(array $stored, array $requested): array {
+	public function updateScope(array $stored, array $requested, array $grantableApps): array {
 		$blob = $stored;
 
 		if (array_key_exists(self::KEY, $requested)) {
@@ -54,7 +55,10 @@ class TokenScopes {
 				if (!is_array($requestedScopes)) {
 					throw new \InvalidArgumentException('scopes must be an array');
 				}
-				$blob[self::KEY] = $this->validate($requestedScopes);
+				// The picker sends back the grants it can't show. Keep the ones already stored valid, so an
+				// app the user can no longer grant (disabled, group restriction) doesn't make every save fail.
+				$appGrants = [...$grantableApps, ...($this->fromBlob($stored) ?? [])];
+				$blob[self::KEY] = $this->validate($requestedScopes, $appGrants);
 			}
 		}
 
@@ -74,16 +78,21 @@ class TokenScopes {
 	}
 
 	/**
+	 * @param list<string> $appGrants app ids allowed as whole-app grants
 	 * @return list<string>
 	 * @throws \InvalidArgumentException
 	 */
-	private function validate(array $scopes): array {
+	private function validate(array $scopes, array $appGrants): array {
 		if (count($scopes) > self::MAX_SCOPES) {
 			throw new \InvalidArgumentException('Too many scopes');
 		}
 		foreach ($scopes as $scope) {
 			if (!is_string($scope) || $scope === '' || strlen($scope) > self::MAX_SCOPE_LENGTH) {
 				throw new \InvalidArgumentException('Invalid scope');
+			}
+			// A scope without a colon grants a whole app
+			if (!str_contains($scope, ':') && !in_array($scope, $appGrants, true)) {
+				throw new \InvalidArgumentException('Only apps enabled for you can be granted as a whole, except apps with scopes of their own like Files, Calendar and Contacts');
 			}
 		}
 		// Matched by app id: files_sharing can be disabled, and its classes don't load then
@@ -92,9 +101,11 @@ class TokenScopes {
 		if ($files !== [] && !in_array(FilesTokenScopes::FILES_READ, $files, true)) {
 			throw new \InvalidArgumentException('Files scopes require ' . FilesTokenScopes::FILES_READ);
 		}
-		// Read-only files need a permissions mask on the mounts, which does not exist yet
-		if ($files !== [] && !in_array(FilesTokenScopes::FILES_WRITE, $files, true)) {
-			throw new \InvalidArgumentException(FilesTokenScopes::FILES_READ . ' requires ' . FilesTokenScopes::FILES_WRITE);
+		// The read-only mask only covers storage writes. Mount roots, favorites, properties and
+		// trash restores in group folders bypass it, so DAV writes need the files write scope too.
+		$davWrites = array_filter($files, static fn (string $scope) => str_ends_with($scope, ':dav:write'));
+		if ($davWrites !== [] && !in_array(FilesTokenScopes::FILES_WRITE, $files, true)) {
+			throw new \InvalidArgumentException('Files DAV write scopes require ' . FilesTokenScopes::FILES_WRITE);
 		}
 
 		$scopes = array_unique($scopes);

@@ -35,6 +35,9 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type ExternalMountInfo from DBConfigService
  */
 abstract class StoragesService {
+	// Default policy: once per request
+	private const DEFAULT_FILESYSTEM_CHECK_POLICY = 1;
+
 	public function __construct(
 		protected BackendService $backendService,
 		protected DBConfigService $dbConfig,
@@ -59,13 +62,18 @@ abstract class StoragesService {
 			=> $applicable['type'] === DBConfigService::APPLICABLE_TYPE_GROUP);
 		$applicableGroups = array_map(static fn (array $applicable) => $applicable['value'], $applicableGroups);
 
+		$options = $mount['options'];
+		if (!array_key_exists('filesystem_check_changes', $options)) {
+			$options['filesystem_check_changes'] = self::DEFAULT_FILESYSTEM_CHECK_POLICY;
+		}
+
 		try {
 			$config = $this->createStorage(
 				$mount['mount_point'],
 				$mount['storage_backend'],
 				$mount['auth_backend'],
 				$mount['config'],
-				$mount['options'],
+				$options,
 				array_values($applicableUsers),
 				array_values($applicableGroups),
 				$mount['priority']
@@ -207,6 +215,11 @@ abstract class StoragesService {
 		foreach ($newStorage->getBackendOptions() as $key => $value) {
 			$this->dbConfig->setConfig($configId, $key, $value);
 		}
+
+		if (!array_key_exists('filesystem_check_changes', $newStorage->getMountOptions())) {
+			$newStorage->setMountOption('filesystem_check_changes', self::DEFAULT_FILESYSTEM_CHECK_POLICY);
+		}
+
 		foreach ($newStorage->getMountOptions() as $key => $value) {
 			$this->dbConfig->setOption($configId, $key, $value);
 		}
@@ -409,8 +422,6 @@ abstract class StoragesService {
 		$this->dbConfig->removeMount($id);
 
 		$deletedStorage = $this->getStorageConfigFromDBMount($existingMount);
-		$this->eventDispatcher->dispatchTyped(new StorageDeletedEvent($deletedStorage));
-		$this->eventDispatcher->dispatchTyped(new InvalidateMountCacheEvent(null));
 		$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
 			'External storage "%s" with mount point "%s" and scope "%s" was deleted',
 			[
@@ -424,6 +435,10 @@ abstract class StoragesService {
 
 		// delete oc_storages entries and oc_filecache
 		Storage::cleanByMountId($id);
+
+		// listeners remove the oc_mounts rows that cleanByMountId() uses to find the storages
+		$this->eventDispatcher->dispatchTyped(new StorageDeletedEvent($deletedStorage));
+		$this->eventDispatcher->dispatchTyped(new InvalidateMountCacheEvent(null));
 
 		$this->updateOverwriteHomeFolders();
 	}

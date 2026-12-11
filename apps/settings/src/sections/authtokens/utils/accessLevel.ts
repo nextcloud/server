@@ -5,25 +5,37 @@
 
 import type { ITokenScope } from '../store/authtoken.ts'
 
+import { loadState } from '@nextcloud/initial-state'
 import { getLanguage, t } from '@nextcloud/l10n'
 
 export type Area = 'files' | 'calendar' | 'contacts'
 /** Services that mix every app's data */
 export const SERVICES = ['search', 'people'] as const
 export type Service = typeof SERVICES[number]
-export type Grant = Area | Service | 'filesShare' | 'filesTrash' | 'filesVersions' | 'calendarWrite' | 'contactsWrite'
-export type Preset = 'all' | 'files' | 'calendarContacts' | 'custom'
+export type Grant = Area | Service | 'filesEdit' | 'filesShare' | 'filesTrash' | 'filesVersions' | 'calendarWrite' | 'contactsWrite'
+export type Preset = 'all' | 'files' | 'readOnly' | 'calendarContacts' | 'custom'
 type AreaState = 'all' | 'partial' | 'none'
+
+interface IGrantableApp {
+	id: string
+	name: string
+	icon: string
+}
+
+export const GRANTABLE_APPS = loadState<IGrantableApp[]>('settings', 'grantable_apps', [])
 
 export interface Selection {
 	preset: Preset
+	/** Ticked apps, stored as their app id */
+	apps: string[]
 	/** Ticked grants, only used when the preset is not `all` */
 	grants: Grant[]
 }
 
 /** Must match the scope names the server checks */
 const GRANT_SCOPES: Record<Grant, string[]> = {
-	files: ['files:files:read', 'files:files:write', 'files:dav:read', 'files:dav:write'],
+	files: ['files:files:read', 'files:dav:read'],
+	filesEdit: ['files:files:write', 'files:dav:write'],
 	filesShare: ['files_sharing:shares:write'],
 	filesTrash: ['files_trashbin:dav:read', 'files_trashbin:dav:write'],
 	filesVersions: ['files_versions:dav:read', 'files_versions:dav:write'],
@@ -36,20 +48,28 @@ const GRANT_SCOPES: Record<Grant, string[]> = {
 }
 
 export const AREA_OPTIONS: Record<Area, Grant[]> = {
-	files: ['filesShare', 'filesTrash', 'filesVersions'],
+	files: ['filesEdit', 'filesShare', 'filesTrash', 'filesVersions'],
 	calendar: ['calendarWrite'],
 	contacts: ['contactsWrite'],
 }
 
-export const PRESET_GRANTS: Record<'files' | 'calendarContacts', Grant[]> = {
-	files: ['files', 'filesShare'],
+export const PRESET_GRANTS: Record<'files' | 'readOnly' | 'calendarContacts', Grant[]> = {
+	files: ['files', 'filesEdit', 'filesShare'],
+	readOnly: ['files'],
 	calendarContacts: ['calendar', 'calendarWrite', 'contacts', 'contactsWrite'],
 }
 
 export const AREAS = Object.keys(AREA_OPTIONS) as Area[]
 
+/** Restoring writes into the files, so it only works with editing */
+const NEEDS: Partial<Record<Grant, Grant>> = {
+	filesTrash: 'filesEdit',
+	filesVersions: 'filesEdit',
+}
+
 export const GRANT_LABELS: Record<Grant, string> = {
 	files: t('settings', 'Files'),
+	filesEdit: t('settings', 'Can edit files'),
 	filesShare: t('settings', 'Can create shares and public links'),
 	filesTrash: t('settings', 'Can restore deleted files'),
 	filesVersions: t('settings', 'Can restore older versions'),
@@ -59,6 +79,18 @@ export const GRANT_LABELS: Record<Grant, string> = {
 	contactsWrite: t('settings', 'Can edit contacts'),
 	search: t('settings', 'Search across all apps'),
 	people: t('settings', 'People lookup across all apps'),
+}
+/** The area's own grant, shown as its first sub-option */
+export const BASE_LABELS: Record<Area, string> = {
+	files: t('settings', 'View and download files'),
+	calendar: t('settings', 'View calendars'),
+	contacts: t('settings', 'View contacts'),
+}
+/** An area is read only without its write grant */
+const READ_ONLY: Record<Area, { write: Grant, label: string }> = {
+	files: { write: 'filesEdit', label: t('settings', 'Files (read only)') },
+	calendar: { write: 'calendarWrite', label: t('settings', 'Calendar (read only)') },
+	contacts: { write: 'contactsWrite', label: t('settings', 'Contacts (read only)') },
 }
 const GRANTS = Object.keys(GRANT_SCOPES) as Grant[]
 
@@ -71,17 +103,18 @@ const GRANTS = Object.keys(GRANT_SCOPES) as Grant[]
  */
 export function fromScopes(scopes?: string[]): { selection: Selection, kept: string[] } {
 	if (scopes === undefined) {
-		return { selection: { preset: 'all', grants: [] }, kept: [] }
+		return { selection: { preset: 'all', grants: [], apps: [] }, kept: [] }
 	}
 
 	const held = GRANTS.filter((grant) => GRANT_SCOPES[grant].every((scope) => scopes.includes(scope)))
 	const grants = held.filter((grant) => held.includes(parentOf(grant)))
-	const shown = grants.flatMap((grant) => GRANT_SCOPES[grant])
+	const apps = GRANTABLE_APPS.map((app) => app.id).filter((id) => scopes.includes(id))
+	const shown = [...grants.flatMap((grant) => GRANT_SCOPES[grant]), ...apps]
 	const kept = scopes.filter((scope) => !shown.includes(scope))
 
 	const presets = Object.keys(PRESET_GRANTS) as (keyof typeof PRESET_GRANTS)[]
-	const preset = kept.length === 0 ? presets.find((name) => sameItems(PRESET_GRANTS[name], grants)) : undefined
-	return { selection: { preset: preset ?? 'custom', grants }, kept }
+	const preset = kept.length === 0 && apps.length === 0 ? presets.find((name) => sameItems(PRESET_GRANTS[name], grants)) : undefined
+	return { selection: { preset: preset ?? 'custom', grants, apps }, kept }
 }
 
 /**
@@ -94,7 +127,7 @@ export function toScopes(selection: Selection, kept: string[]): string[] | null 
 	if (selection.preset === 'all') {
 		return null
 	}
-	return [...new Set([...selection.grants.flatMap((grant) => GRANT_SCOPES[grant]), ...kept])]
+	return [...new Set([...selection.grants.flatMap((grant) => GRANT_SCOPES[grant]), ...selection.apps, ...kept])]
 }
 
 /**
@@ -109,7 +142,8 @@ export function areaState(grants: Grant[], area: Area): AreaState {
 }
 
 /**
- * Tick or untick a grant. An area takes its sub-options with it, a sub-option brings its area.
+ * Tick or untick a grant. An area takes its sub-options with it, a sub-option brings its area
+ * and what it needs, and unticking a sub-option also unticks what needs it.
  *
  * @param grants Ticked grants
  * @param grant Grant to change
@@ -118,9 +152,20 @@ export function areaState(grants: Grant[], area: Area): AreaState {
 export function setGrant(grants: Grant[], grant: Grant, on: boolean): Grant[] {
 	const changed = grant in AREA_OPTIONS ? [grant, ...AREA_OPTIONS[grant as Area]] : [grant]
 	if (!on) {
-		return grants.filter((held) => !changed.includes(held))
+		return grants.filter((held) => !changed.includes(held) && !changed.includes(NEEDS[held] ?? held))
 	}
-	return [...new Set([...grants, parentOf(grant), ...changed])]
+	return [...new Set([...grants, parentOf(grant), NEEDS[grant] ?? grant, ...changed])]
+}
+
+/**
+ * Tick or untick an area's own grant. Ticking leaves the sub-options as they are, unticking takes them with it.
+ *
+ * @param grants Ticked grants
+ * @param area Area to change
+ * @param on Whether to tick it
+ */
+export function setBase(grants: Grant[], area: Area, on: boolean): Grant[] {
+	return on ? [...new Set([...grants, area])] : setGrant(grants, area, false)
 }
 
 /**
@@ -136,19 +181,14 @@ export function accessLabel(scope: ITokenScope): string {
 	}
 
 	const { selection, kept } = fromScopes(scope.scopes)
-	// Files without sharing keeps its plain name
-	const readOnly: Partial<Record<Area, string>> = {
-		calendar: t('settings', 'Calendar (read only)'),
-		contacts: t('settings', 'Contacts (read only)'),
-	}
 	const parts = AREAS.flatMap((area) => {
-		const state = areaState(selection.grants, area)
-		if (state === 'none') {
+		if (!selection.grants.includes(area)) {
 			return []
 		}
-		return [(state === 'partial' && readOnly[area]) || GRANT_LABELS[area]]
+		return [selection.grants.includes(READ_ONLY[area].write) ? GRANT_LABELS[area] : READ_ONLY[area].label]
 	})
 	parts.push(...SERVICES.filter((service) => selection.grants.includes(service)).map((service) => GRANT_LABELS[service]))
+	parts.push(...GRANTABLE_APPS.filter((app) => selection.apps.includes(app.id)).map((app) => app.name))
 	if (kept.length > 0) {
 		// TRANSLATORS Last item of a list such as "Files and other access"
 		parts.push(parts.length === 0 ? t('settings', 'Other access') : t('settings', 'other access'))
