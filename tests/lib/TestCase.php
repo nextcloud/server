@@ -299,6 +299,9 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		self::$homeMountProviders = $mountProviderCollection->getHomeProviders();
 		self::$mountProviders = $mountProviderCollection->getProviders();
 		self::$rootMountProviders = $mountProviderCollection->getRootProviders();
+
+		// Cached statically on first use, resolve it before setUp() blocks database access
+		Filesystem::isFileBlacklisted('');
 	}
 
 	#[\Override]
@@ -394,6 +397,8 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		} catch (\Throwable $e) {
 			// Ignore - may be called before bootstrap completes
 		}
+
+		parent::tearDown();
 	}
 
 	/**
