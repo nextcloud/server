@@ -60,6 +60,12 @@ jobs:
           tools: phpunit:9
           coverage: none
 
+      - name: Enable OpenSSL legacy provider
+        # The encryption app of this branch uses RC4 through OpenSSL, which OpenSSL 3 only provides in its legacy provider
+        run: |
+          printf 'openssl_conf = openssl_init\n[openssl_init]\nproviders = provider_sect\n[provider_sect]\ndefault = default_sect\nlegacy = legacy_sect\n[default_sect]\nactivate = 1\n[legacy_sect]\nactivate = 1\n' > "$RUNNER_TEMP/openssl-legacy.cnf"
+          echo "OPENSSL_CONF=$RUNNER_TEMP/openssl-legacy.cnf" >> "$GITHUB_ENV"
+
       - name: Set up Nextcloud
         run: |
           mkdir data
