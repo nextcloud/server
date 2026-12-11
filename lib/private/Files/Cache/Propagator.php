@@ -15,7 +15,6 @@ use OC\Files\Storage\Wrapper\Encryption;
 use OCP\DB\QueryBuilder\ILiteral;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\Cache\IPropagator;
-use OCP\Files\Storage\IReliableEtagStorage;
 use OCP\Files\Storage\IStorage;
 use OCP\IDBConnection;
 use OCP\Server;
@@ -80,13 +79,13 @@ class Propagator implements IPropagator {
 		$builder = $this->connection->getQueryBuilder();
 		$hashParams = array_map(static fn (string $hash): ILiteral => $builder->expr()->literal($hash), $parentHashes);
 
+		// Also for IReliableEtagStorage: clients only see a change below a folder through a new
+		// folder etag, and the next scan replaces it with the etag from the storage.
 		$builder->update('filecache')
 			->set('mtime', $builder->func()->greatest('mtime', $builder->createNamedParameter($time, IQueryBuilder::PARAM_INT)))
+			->set('etag', $builder->createNamedParameter($etag, IQueryBuilder::PARAM_STR))
 			->where($builder->expr()->eq('storage', $builder->createNamedParameter($storageId, IQueryBuilder::PARAM_INT)))
 			->andWhere($builder->expr()->in('path_hash', $hashParams));
-		if (!$this->storage->instanceOfStorage(IReliableEtagStorage::class)) {
-			$builder->set('etag', $builder->createNamedParameter($etag, IQueryBuilder::PARAM_STR));
-		}
 
 		if ($sizeDifference !== 0) {
 			$hasCalculatedSize = $builder->expr()->gt('size', $builder->expr()->literal(-1, IQUeryBuilder::PARAM_INT));
@@ -191,6 +190,8 @@ class Propagator implements IPropagator {
 			throw new \BadMethodCallException('Not in batch');
 		}
 		$this->inBatch = false;
+
+		// Etags are set for every storage, see propagateChange()
 
 		// Ensure rows are always locked in the same order
 		uasort($this->batch, static fn (array $a, array $b) => $a['hash'] <=> $b['hash']);
