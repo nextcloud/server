@@ -126,6 +126,12 @@ jobs:
         shardTotal: [8]
 
     steps:
+    # The tests pull this image before they start Nextcloud from it
+    - name: Download the Nextcloud image in the background
+      id: server-image
+      background: true
+      run: docker pull ghcr.io/nextcloud/continuous-integration-shallow-server:latest
+
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
@@ -172,6 +178,9 @@ jobs:
 
     - name: Install Playwright browsers
       run: npm run playwright:install-ci --if-present
+
+    - name: Wait for the Nextcloud image
+      wait: server-image
 
     - name: Run Playwright tests
       run: npm run playwright -- --shard='${{ matrix.shardIndex }}/${{ matrix.shardTotal }}'
@@ -251,6 +260,12 @@ jobs:
         options: --health-cmd healthcheck.sh --health-interval 20s --health-timeout 10s --health-retries 10
 
     steps:
+    # The tests pull this image before they start Nextcloud from it
+    - name: Download the Nextcloud image in the background
+      id: server-image
+      background: true
+      run: docker pull ghcr.io/nextcloud/continuous-integration-shallow-server:latest
+
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
@@ -297,6 +312,9 @@ jobs:
 
     - name: Install Playwright browsers
       run: npm run playwright:install-ci --if-present
+
+    - name: Wait for the Nextcloud image
+      wait: server-image
 
     - name: Run Playwright setup tests
       run: npm run playwright:setup
