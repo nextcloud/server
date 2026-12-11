@@ -357,15 +357,16 @@ export default {
 		},
 
 		externalShareInputPlaceholder() {
-			if (!this.isLinkSharingAllowed) {
+			const showFederated = this.config.isFederationEnabled && !this.config.showFederatedSharesAsInternal
+			if (!this.isLinkSharingAllowed || this.config.isMailSharingEnabled === false) {
 				// TRANSLATORS: Type as in with a keyboard
-				return this.config.isFederationEnabled ? t('files_sharing', 'Type a federated cloud ID') : ''
+				return showFederated ? t('files_sharing', 'Type a federated cloud ID') : ''
 			}
-			return !this.config.showFederatedSharesAsInternal && !this.config.isFederationEnabled
+			return showFederated
 				// TRANSLATORS: Type as in with a keyboard
-				? t('files_sharing', 'Type an email')
+				? t('files_sharing', 'Type an email or federated cloud ID')
 				// TRANSLATORS: Type as in with a keyboard
-				: t('files_sharing', 'Type an email or federated cloud ID')
+				: t('files_sharing', 'Type an email')
 		},
 
 		/**
