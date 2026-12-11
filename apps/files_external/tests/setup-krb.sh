@@ -21,13 +21,13 @@ mkdir /tmp/shared
 
 # start the dc
 docker run -dit --name dc -v /tmp/shared:/shared --hostname krb.domain.test --cap-add SYS_ADMIN icewind1991/samba-krb-test-dc
-DC_IP=$(docker inspect dc --format '{{.NetworkSettings.IPAddress}}')
+DC_IP=$(docker inspect dc --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')
 
 waitContainer dc
 
 # start apache
 docker run -d --name apache -v $PWD:/var/www/html -v /tmp/shared:/shared --dns $DC_IP --hostname httpd.domain.test icewind1991/samba-krb-test-apache
-APACHE_IP=$(docker inspect apache --format '{{.NetworkSettings.IPAddress}}')
+APACHE_IP=$(docker inspect apache --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')
 
 # add the dns record for apache
 docker exec dc samba-tool dns add krb.domain.test domain.test httpd A $APACHE_IP -U administrator --password=passwOrd1
