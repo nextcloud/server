@@ -52,6 +52,10 @@ class DatabaseTest extends Backend {
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
 
 		$this->backend = new \OC\User\Database($this->eventDispatcher);
+
+		foreach ($this->backend->getUsers() as $user) {
+			$this->backend->deleteUser($user);
+		}
 	}
 
 	protected function tearDown(): void {
