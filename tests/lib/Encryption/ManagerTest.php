@@ -14,7 +14,7 @@ use OC\Encryption\Manager;
 use OCP\Encryption\IEncryptionModule;
 use OCP\IAppConfig;
 use OCP\IConfig;
-use OCP\Server;
+use Test\FakeAppConfig;
 use Test\TestCase;
 
 class ManagerTest extends TestCase {
@@ -47,16 +47,11 @@ class ManagerTest extends TestCase {
 		$this->assertFalse($this->manager->isEnabled());
 	}
 
-	#[Group(name: 'DB')]
 	public function testManagerIsEnabled(): void {
-		$appConfig = Server::get(IAppConfig::class);
-		$appConfig->setValueBool('core', 'encryption_enabled', true);
+		$this->overwriteService(IAppConfig::class, new FakeAppConfig(['core' => ['encryption_enabled' => true]]));
 
 		$this->getAutoMock(IConfig::class)->expects($this->any())->method('getSystemValueBool')->willReturn(true);
-		$result = $this->manager->isEnabled();
-
-		$appConfig->deleteKey('core', 'encryption_enabled');
-		$this->assertTrue($result);
+		$this->assertTrue($this->manager->isEnabled());
 	}
 
 	public function testModuleRegistration() {

@@ -12,27 +12,27 @@ namespace OCA\DAV\Tests\SetupChecks;
 use OCA\DAV\AppInfo\Application;
 use OCA\DAV\ConfigLexicon;
 use OCA\DAV\SetupChecks\SystemAddressBookSize;
-use OCP\IAppConfig;
 use OCP\IL10N;
 use OCP\IUserManager;
-use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\MockObject\MockObject;
+use Test\FakeAppConfig;
+use Test\TestCase;
 
 class SystemAddressBookSizeTest extends TestCase {
-	private $appConfig;
-	private $userManager;
-	private $l10n;
+	private FakeAppConfig $appConfig;
+	private IUserManager&MockObject $userManager;
+	private IL10N&MockObject $l10n;
 
 	protected function setUp(): void {
-		$this->appConfig = $this->createMock(IAppConfig::class);
+		parent::setUp();
+		$this->appConfig = new FakeAppConfig(lexicons: [Application::APP_ID => new ConfigLexicon()]);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n->method('t')->willReturnCallback(fn ($text, $parameters = []) => vsprintf($text, $parameters));
 	}
 
 	public function testSystemAddressBookDisabled() {
-		$this->appConfig->method('getValueBool')
-			->with(Application::APP_ID, ConfigLexicon::SYSTEM_ADDRESSBOOK_EXPOSED)
-			->willReturn(false);
+		$this->appConfig->setValueBool(Application::APP_ID, ConfigLexicon::SYSTEM_ADDRESSBOOK_EXPOSED, false);
 
 		$check = new SystemAddressBookSize($this->appConfig, $this->userManager, $this->l10n);
 		$result = $check->run();
@@ -41,12 +41,8 @@ class SystemAddressBookSizeTest extends TestCase {
 	}
 
 	public function testSystemAddressBookOverLimit() {
-		$this->appConfig->method('getValueBool')
-			->willReturn(true);
 		$this->userManager->method('countSeenUsers')
 			->willReturn(6000);
-		$this->appConfig->method('getValueInt')
-			->willReturn(5000);
 
 		$check = new SystemAddressBookSize($this->appConfig, $this->userManager, $this->l10n);
 		$result = $check->run();
@@ -54,13 +50,10 @@ class SystemAddressBookSizeTest extends TestCase {
 		$this->assertStringContainsString('more than the configured limit', $result->getDescription());
 	}
 
-	public function testSystemAddressBookUnderLimit() {
-		$this->appConfig->method('getValueBool')
-			->willReturn(true);
+	public function testSystemAddressBookUnderConfiguredLimit() {
+		$this->appConfig->setValueInt(Application::APP_ID, 'system_addressbook_limit', 7000);
 		$this->userManager->method('countSeenUsers')
-			->willReturn(1000);
-		$this->appConfig->method('getValueInt')
-			->willReturn(5000);
+			->willReturn(6000);
 
 		$check = new SystemAddressBookSize($this->appConfig, $this->userManager, $this->l10n);
 		$result = $check->run();

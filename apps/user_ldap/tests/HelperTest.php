@@ -9,39 +9,30 @@ declare(strict_types=1);
 namespace OCA\User_LDAP\Tests;
 
 use OCA\User_LDAP\Helper;
-use OCP\IAppConfig;
 use OCP\IDBConnection;
-use OCP\Server;
-use PHPUnit\Framework\MockObject\MockObject;
+use Test\FakeAppConfig;
 
-#[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class HelperTest extends \Test\TestCase {
-	private IAppConfig&MockObject $appConfig;
+	private FakeAppConfig $appConfig;
 
 	private Helper $helper;
 
 	protected function setUp(): void {
 		parent::setUp();
 
-		$this->appConfig = $this->createMock(IAppConfig::class);
+		$this->appConfig = new FakeAppConfig();
 		$this->helper = new Helper(
 			$this->appConfig,
-			Server::get(IDBConnection::class)
+			$this->createMock(IDBConnection::class),
 		);
 	}
 
 	public function testGetServerConfigurationPrefixes(): void {
-		$this->appConfig->method('getKeys')
-			->with('user_ldap')
-			->willReturn([
-				'foo',
-				'ldap_configuration_active',
-				's1ldap_configuration_active',
-			]);
-
-		$this->appConfig->method('getValueArray')
-			->with('user_ldap', 'configuration_prefixes')
-			-> willReturnArgument(2);
+		$this->appConfig->setValues(['user_ldap' => [
+			'foo' => '',
+			'ldap_configuration_active' => '',
+			's1ldap_configuration_active' => '',
+		]]);
 
 		$result = $this->helper->getServerConfigurationPrefixes(false);
 
@@ -49,25 +40,11 @@ class HelperTest extends \Test\TestCase {
 	}
 
 	public function testGetServerConfigurationPrefixesActive(): void {
-		$this->appConfig->method('getKeys')
-			->with('user_ldap')
-			->willReturn([
-				'foo',
-				'ldap_configuration_active',
-				's1ldap_configuration_active',
-			]);
-
-		$this->appConfig->method('getValueArray')
-			->with('user_ldap', 'configuration_prefixes')
-			-> willReturnArgument(2);
-
-		$this->appConfig->method('getValueString')
-			->willReturnCallback(function ($app, $key, $default) {
-				if ($key === 's1ldap_configuration_active') {
-					return '1';
-				}
-				return $default;
-			});
+		$this->appConfig->setValues(['user_ldap' => [
+			'foo' => '',
+			'ldap_configuration_active' => '',
+			's1ldap_configuration_active' => '1',
+		]]);
 
 		$result = $this->helper->getServerConfigurationPrefixes(true);
 
@@ -75,32 +52,15 @@ class HelperTest extends \Test\TestCase {
 	}
 
 	public function testGetServerConfigurationHostFromAppKeys(): void {
-		$this->appConfig->method('getKeys')
-			->with('user_ldap')
-			->willReturn([
-				'foo',
-				'ldap_host',
-				's1ldap_host',
-				's02ldap_host',
-				'ldap_configuration_active',
-				's1ldap_configuration_active',
-				's02ldap_configuration_active',
-			]);
-
-		$this->appConfig->method('getValueArray')
-			->with('user_ldap', 'configuration_prefixes')
-			-> willReturnArgument(2);
-
-		$this->appConfig->method('getValueString')
-			->willReturnCallback(function ($app, $key, $default) {
-				if ($key === 'ldap_host') {
-					return 'example.com';
-				}
-				if ($key === 's1ldap_host') {
-					return 'foo.bar.com';
-				}
-				return $default;
-			});
+		$this->appConfig->setValues(['user_ldap' => [
+			'foo' => '',
+			'ldap_host' => 'example.com',
+			's1ldap_host' => 'foo.bar.com',
+			's02ldap_host' => '',
+			'ldap_configuration_active' => '',
+			's1ldap_configuration_active' => '',
+			's02ldap_configuration_active' => '',
+		]]);
 
 		$result = $this->helper->getServerConfigurationHosts();
 
@@ -112,28 +72,11 @@ class HelperTest extends \Test\TestCase {
 	}
 
 	public function testGetServerConfigurationHost(): void {
-		$this->appConfig
-			->expects(self::never())
-			->method('getKeys');
-
-		$this->appConfig->method('getValueArray')
-			->with('user_ldap', 'configuration_prefixes')
-			-> willReturn([
-				'',
-				's1',
-				's02',
-			]);
-
-		$this->appConfig->method('getValueString')
-			->willReturnCallback(function ($app, $key, $default) {
-				if ($key === 'ldap_host') {
-					return 'example.com';
-				}
-				if ($key === 's1ldap_host') {
-					return 'foo.bar.com';
-				}
-				return $default;
-			});
+		$this->appConfig->setValues(['user_ldap' => [
+			'configuration_prefixes' => ['', 's1', 's02'],
+			'ldap_host' => 'example.com',
+			's1ldap_host' => 'foo.bar.com',
+		]]);
 
 		$result = $this->helper->getServerConfigurationHosts();
 

@@ -11,7 +11,6 @@ namespace Test\Updater;
 use OC\Updater\VersionCheck;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Http\Client\IClientService;
-use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IUserManager;
 use OCP\Server;
@@ -19,11 +18,12 @@ use OCP\ServerVersion;
 use OCP\Support\Subscription\IRegistry;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
+use Test\FakeAppConfig;
 
 class VersionCheckTest extends \Test\TestCase {
 	private ServerVersion&MockObject $serverVersion;
 	private IConfig&MockObject $config;
-	private IAppConfig&MockObject $appConfig;
+	private FakeAppConfig $appConfig;
 	private VersionCheck&MockObject $updater;
 	private IRegistry&MockObject $registry;
 	private LoggerInterface&MockObject $logger;
@@ -34,7 +34,7 @@ class VersionCheckTest extends \Test\TestCase {
 		parent::setUp();
 		$this->serverVersion = $this->createMock(ServerVersion::class);
 		$this->config = $this->createMock(IConfig::class);
-		$this->appConfig = $this->createMock(IAppConfig::class);
+		$this->appConfig = new FakeAppConfig();
 		$clientService = $this->createMock(IClientService::class);
 
 		$this->serverVersion->method('getChannel')->willReturn('git');
@@ -80,11 +80,7 @@ class VersionCheckTest extends \Test\TestCase {
 			->method('getSystemValueBool')
 			->with('has_internet_connection', true)
 			->willReturn(true);
-		$this->appConfig
-			->expects($this->once())
-			->method('getValueInt')
-			->with('core', 'lastupdatedat')
-			->willReturn($time);
+		$this->appConfig->setValueInt('core', 'lastupdatedat', $time);
 		$this->config
 			->expects($this->once())
 			->method('getAppValue')
@@ -111,14 +107,6 @@ class VersionCheckTest extends \Test\TestCase {
 			->method('getSystemValueBool')
 			->with('has_internet_connection', true)
 			->willReturn(true);
-		$this->appConfig
-			->expects($this->exactly(2))
-			->method('getValueInt')
-			->with('core', 'lastupdatedat')
-			->willReturnOnConsecutiveCalls(
-				0,
-				$lastUpdateDate,
-			);
 		$this->config
 			->expects($this->exactly(2))
 			->method('getAppValue')
@@ -129,10 +117,6 @@ class VersionCheckTest extends \Test\TestCase {
 			->method('getSystemValueString')
 			->with('updater.server.url', 'https://updates.nextcloud.com/updater_server/')
 			->willReturnArgument(1);
-		$this->appConfig
-			->expects($this->once())
-			->method('setValueInt')
-			->with('core', 'lastupdatedat', $lastUpdateDate);
 		$this->config
 			->expects($this->once())
 			->method('setAppValue')
@@ -157,6 +141,7 @@ class VersionCheckTest extends \Test\TestCase {
 			->willReturn($updateXml);
 
 		$this->assertSame($expectedResult, $this->updater->check());
+		$this->assertSame($lastUpdateDate, $this->appConfig->getValueInt('core', 'lastupdatedat'));
 	}
 
 	public function testCheckWithInvalidXml(): void {
@@ -166,14 +151,6 @@ class VersionCheckTest extends \Test\TestCase {
 			->method('getSystemValueBool')
 			->with('has_internet_connection', true)
 			->willReturn(true);
-		$this->appConfig
-			->expects($this->exactly(2))
-			->method('getValueInt')
-			->with('core', 'lastupdatedat')
-			->willReturnOnConsecutiveCalls(
-				0,
-				$lastUpdateDate,
-			);
 		$this->config
 			->expects($this->exactly(2))
 			->method('getAppValue')
@@ -184,10 +161,6 @@ class VersionCheckTest extends \Test\TestCase {
 			->method('getSystemValueString')
 			->with('updater.server.url', 'https://updates.nextcloud.com/updater_server/')
 			->willReturnArgument(1);
-		$this->appConfig
-			->expects($this->once())
-			->method('setValueInt')
-			->with('core', 'lastupdatedat', $lastUpdateDate);
 		$this->config
 			->expects($this->once())
 			->method('setAppValue')
@@ -204,6 +177,7 @@ class VersionCheckTest extends \Test\TestCase {
 			->willReturn($updateXml);
 
 		$this->assertSame([], $this->updater->check());
+		$this->assertSame($lastUpdateDate, $this->appConfig->getValueInt('core', 'lastupdatedat'));
 	}
 
 	public function testCheckWithEmptyValidXmlResponse(): void {
@@ -223,14 +197,6 @@ class VersionCheckTest extends \Test\TestCase {
 			->method('getSystemValueBool')
 			->with('has_internet_connection', true)
 			->willReturn(true);
-		$this->appConfig
-			->expects($this->exactly(2))
-			->method('getValueInt')
-			->with('core', 'lastupdatedat')
-			->willReturnOnConsecutiveCalls(
-				0,
-				$lastUpdateDate,
-			);
 		$this->config
 			->expects($this->exactly(2))
 			->method('getAppValue')
@@ -241,10 +207,6 @@ class VersionCheckTest extends \Test\TestCase {
 			->method('getSystemValueString')
 			->with('updater.server.url', 'https://updates.nextcloud.com/updater_server/')
 			->willReturnArgument(1);
-		$this->appConfig
-			->expects($this->once())
-			->method('setValueInt')
-			->with('core', 'lastupdatedat', $lastUpdateDate);
 		$this->config
 			->expects($this->once())
 			->method('setAppValue')
@@ -268,6 +230,7 @@ class VersionCheckTest extends \Test\TestCase {
 			->willReturn($updateXml);
 
 		$this->assertSame($expectedResult, $this->updater->check());
+		$this->assertSame($lastUpdateDate, $this->appConfig->getValueInt('core', 'lastupdatedat'));
 	}
 
 	public function testCheckWithEmptyInvalidXmlResponse(): void {
@@ -279,14 +242,6 @@ class VersionCheckTest extends \Test\TestCase {
 			->method('getSystemValueBool')
 			->with('has_internet_connection', true)
 			->willReturn(true);
-		$this->appConfig
-			->expects($this->exactly(2))
-			->method('getValueInt')
-			->with('core', 'lastupdatedat')
-			->willReturnOnConsecutiveCalls(
-				0,
-				$lastUpdateDate,
-			);
 		$this->config
 			->expects($this->exactly(2))
 			->method('getAppValue')
@@ -297,10 +252,6 @@ class VersionCheckTest extends \Test\TestCase {
 			->method('getSystemValueString')
 			->with('updater.server.url', 'https://updates.nextcloud.com/updater_server/')
 			->willReturnArgument(1);
-		$this->appConfig
-			->expects($this->once())
-			->method('setValueInt')
-			->with('core', 'lastupdatedat', $lastUpdateDate);
 		$this->config
 			->expects($this->once())
 			->method('setAppValue')
@@ -317,6 +268,7 @@ class VersionCheckTest extends \Test\TestCase {
 			->willReturn($updateXml);
 
 		$this->assertSame($expectedResult, $this->updater->check());
+		$this->assertSame($lastUpdateDate, $this->appConfig->getValueInt('core', 'lastupdatedat'));
 	}
 
 	public function testCheckWithMissingAttributeXmlResponse(): void {
@@ -336,15 +288,6 @@ class VersionCheckTest extends \Test\TestCase {
 			->method('getSystemValueBool')
 			->with('has_internet_connection', true)
 			->willReturn(true);
-		$this->appConfig
-			->expects($this->exactly(2))
-			->method('getValueInt')
-			->with('core', 'lastupdatedat')
-			->willReturnOnConsecutiveCalls(
-				0,
-				$lastUpdateDate,
-				$lastUpdateDate,
-			);
 		$this->config
 			->expects($this->exactly(2))
 			->method('getAppValue')
@@ -355,10 +298,6 @@ class VersionCheckTest extends \Test\TestCase {
 			->method('getSystemValueString')
 			->with('updater.server.url', 'https://updates.nextcloud.com/updater_server/')
 			->willReturnArgument(1);
-		$this->appConfig
-			->expects($this->once())
-			->method('setValueInt')
-			->with('core', 'lastupdatedat', $lastUpdateDate);
 		$this->timeFactory
 			->method('getTime')
 			->willReturn($lastUpdateDate);
@@ -382,6 +321,7 @@ class VersionCheckTest extends \Test\TestCase {
 			->willReturn($updateXml);
 
 		$this->assertSame($expectedResult, $this->updater->check());
+		$this->assertSame($lastUpdateDate, $this->appConfig->getValueInt('core', 'lastupdatedat'));
 	}
 
 	public function testNoInternet(): void {

@@ -13,27 +13,34 @@ use OCA\DAV\AppInfo\Application;
 use OCA\DAV\CalDAV\Federation\CalendarFederationConfig;
 use OCA\DAV\ConfigLexicon;
 use OCP\GlobalScale\IConfig;
-use OCP\IAppConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use Test\FakeAppConfig;
 use Test\TestCase;
 
 class CalendarFederationConfigTest extends TestCase {
 	private CalendarFederationConfig $config;
 
-	private IAppConfig&MockObject $appConfig;
+	private FakeAppConfig $appConfig;
 	private IConfig&MockObject $gsConfig;
 
 	protected function setUp(): void {
 		parent::setUp();
 
-		$this->appConfig = $this->createMock(IAppConfig::class);
+		$this->appConfig = new FakeAppConfig();
 		$this->gsConfig = $this->createMock(IConfig::class);
 
 		$this->config = new CalendarFederationConfig(
 			$this->appConfig,
 			$this->gsConfig,
 		);
+	}
+
+	public function testEnabledByDefault(): void {
+		$this->assertTrue($this->config->isFederationEnabled());
+		$this->assertTrue($this->config->isOutgoingServer2serverShareEnabled());
+		$this->assertTrue($this->config->isIncomingServer2serverShareEnabled());
+		$this->assertTrue($this->config->isTrustedShareAutoAcceptEnabled());
 	}
 
 	public static function provideIsFederationEnabledData(): array {
@@ -45,10 +52,7 @@ class CalendarFederationConfigTest extends TestCase {
 
 	#[DataProvider(methodName: 'provideIsFederationEnabledData')]
 	public function testIsFederationEnabled(bool $configValue): void {
-		$this->appConfig->expects(self::once())
-			->method('getValueBool')
-			->with(Application::APP_ID, ConfigLexicon::ENABLE_CALENDAR_FEDERATION, true)
-			->willReturn($configValue);
+		$this->appConfig->setValueBool(Application::APP_ID, ConfigLexicon::ENABLE_CALENDAR_FEDERATION, $configValue);
 
 		$this->assertEquals($configValue, $this->config->isFederationEnabled());
 	}
@@ -72,15 +76,7 @@ class CalendarFederationConfigTest extends TestCase {
 			->method('onlyInternalFederation')
 			->willReturn($globalScaleEnabled);
 
-		if (!$globalScaleEnabled) {
-			$this->appConfig->expects(self::once())
-				->method('getValueBool')
-				->with('files_sharing', 'outgoing_server2server_share_enabled', true)
-				->willReturn($configValue);
-		} else {
-			$this->appConfig->expects(self::never())
-				->method('getValueBool');
-		}
+		$this->appConfig->setValueMixed('files_sharing', 'outgoing_server2server_share_enabled', $configValue ? 'yes' : 'no');
 
 		$this->assertEquals($expected, $this->config->isOutgoingServer2serverShareEnabled());
 	}
@@ -104,15 +100,7 @@ class CalendarFederationConfigTest extends TestCase {
 			->method('onlyInternalFederation')
 			->willReturn($globalScaleEnabled);
 
-		if (!$globalScaleEnabled) {
-			$this->appConfig->expects(self::once())
-				->method('getValueBool')
-				->with('files_sharing', 'incoming_server2server_share_enabled', true)
-				->willReturn($configValue);
-		} else {
-			$this->appConfig->expects(self::never())
-				->method('getValueBool');
-		}
+		$this->appConfig->setValueMixed('files_sharing', 'incoming_server2server_share_enabled', $configValue ? 'yes' : 'no');
 
 		$this->assertEquals($expected, $this->config->isIncomingServer2serverShareEnabled());
 	}
@@ -126,10 +114,7 @@ class CalendarFederationConfigTest extends TestCase {
 
 	#[DataProvider(methodName: 'provideIsTrustedShareAutoAcceptEnabledData')]
 	public function testIsTrustedShareAutoAcceptEnabled(bool $configValue): void {
-		$this->appConfig->expects(self::once())
-			->method('getValueBool')
-			->with('files_sharing', 'federatedTrustedShareAutoAccept', true)
-			->willReturn($configValue);
+		$this->appConfig->setValueMixed('files_sharing', 'federatedTrustedShareAutoAccept', $configValue ? 'yes' : 'no');
 
 		$this->assertEquals($configValue, $this->config->isTrustedShareAutoAcceptEnabled());
 	}
