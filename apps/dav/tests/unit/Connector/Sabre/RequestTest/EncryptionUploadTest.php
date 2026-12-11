@@ -49,7 +49,6 @@ class EncryptionUploadTest extends UploadTest {
 	}
 
 	protected function loginUser(string $name, string $password): void {
-		$this->loginWithEncryption($name);
-		$this->setupForUser($name, $password);
+		$this->loginWithEncryption($name, $password);
 	}
 }
