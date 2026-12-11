@@ -279,6 +279,7 @@ OC.L10N.register(
     "Access" : "Accesu",
     "Calendar and contacts" : "Calendariu y contautos",
     "Custom" : "Personalizar",
+    "Sessions" : "Sesiones",
     "New app password" : "Contraseña d'aplicación nueva",
     "App password copied!" : "¡Copióse la contraseña d'aplicación!",
     "Copy app password" : "Copiar la contraseña d'aplicación",

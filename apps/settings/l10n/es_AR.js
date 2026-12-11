@@ -308,6 +308,8 @@ OC.L10N.register(
     "App name" : "Nombre de la aplicación",
     "Calendar and contacts" : "Calendario y contactos",
     "Custom" : "Personalizado",
+    "App passwords" : "Contraseñas de aplicación",
+    "Sessions" : "Sesiones",
     "Login" : "Inicio de sesión",
     "Profile" : "Perfil",
     "Enable or disable profile by default for new accounts." : "Habilitar o deshabilitar el perfil por defecto para cuentas nuevas.",

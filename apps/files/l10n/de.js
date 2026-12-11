@@ -173,7 +173,7 @@ OC.L10N.register(
     "Go to file below" : "Zur Datei darunter wechseln",
     "Go left in grid" : "Im Raster nach links gehen",
     "Go right in grid" : "Im Raster nach rechts gehen",
-    "View" : "Ansehen",
+    "View" : "Ansicht",
     "Toggle grid view" : "Rasteransicht umschalten",
     "Show those shortcuts" : "Diese Tastaturkürzel anzeigen",
     "Warnings" : "Warnungen",
