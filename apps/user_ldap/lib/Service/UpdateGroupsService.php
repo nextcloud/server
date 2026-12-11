@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace OCA\User_LDAP\Service;
 
+use OC\Group\Group;
 use OCA\User_LDAP\Db\GroupMembership;
 use OCA\User_LDAP\Db\GroupMembershipMapper;
 use OCA\User_LDAP\Group_Proxy;
@@ -104,7 +105,7 @@ class UpdateGroupsService {
 				}
 				$userObject = $this->userManager->get($removedUser);
 				if ($userObject instanceof IUser) {
-					$this->dispatcher->dispatchTyped(new UserRemovedEvent($groupObject, $userObject));
+					$this->dispatchUserRemovedEvent($group, $userObject);
 				}
 				$this->logger->info(
 					'service "updateGroups" - {user} removed from {group}',
@@ -197,25 +198,49 @@ class UpdateGroupsService {
 	public function handleRemovedGroups(array $removedGroups): void {
 		$this->logger->debug('service "updateGroups" - dealing with removed groups.');
 
-		$this->groupMembershipMapper->deleteGroups($removedGroups);
+		$deletedGroups = [];
 		foreach ($removedGroups as $group) {
-			$groupObject = $this->groupManager->get($group);
-			if ($groupObject instanceof IGroup) {
-				$groupMemberships = $this->groupMembershipMapper->findGroupMemberships($group);
-				foreach ($groupMemberships as $groupMembership) {
-					$userObject = $this->userManager->get($groupMembership->getUserid());
-					if ($userObject instanceof IUser) {
-						$this->dispatcher->dispatchTyped(new UserRemovedEvent($groupObject, $userObject));
-					}
+			// Missing from the group list does not prove the group is gone, e.g. on incomplete search results
+			if ($this->groupBackend->groupExistsOnLDAP($group, true)) {
+				$this->logger->info(
+					'service "updateGroups" - group {group} is still on LDAP, keeping its memberships.',
+					['group' => $group]
+				);
+				continue;
+			}
+
+			foreach ($this->groupMembershipMapper->findGroupMemberships($group) as $groupMembership) {
+				$userObject = $this->userManager->get($groupMembership->getUserid());
+				if ($userObject instanceof IUser) {
+					$this->dispatchUserRemovedEvent($group, $userObject);
 				}
 			}
+			$this->groupMembershipMapper->deleteGroups([$group]);
+			$deletedGroups[] = $group;
 		}
 
 		$this->logger->info(
 			'service "updateGroups" - groups {removedGroups} were removed.',
 			[
-				'removedGroups' => $removedGroups
+				'removedGroups' => $deletedGroups
 			]
 		);
+	}
+
+	/**
+	 * Dispatch a UserRemovedEvent for a user that lost the LDAP membership of a group,
+	 * unless another group backend still provides a group with that id containing the user.
+	 */
+	public function dispatchUserRemovedEvent(string $gid, IUser $user): void {
+		foreach ($this->groupManager->getBackends() as $backend) {
+			if (!($backend instanceof Group_Proxy) && $backend->inGroup($user->getUID(), $gid)) {
+				return;
+			}
+		}
+
+		// A group removed from LDAP can usually not be resolved by the group manager anymore
+		$group = $this->groupManager->get($gid)
+			?? new Group($gid, [], $this->dispatcher, $this->userManager);
+		$this->dispatcher->dispatchTyped(new UserRemovedEvent($group, $user));
 	}
 }
