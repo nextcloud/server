@@ -65,7 +65,7 @@ jobs:
           - 'files_reminders'
           - 'openldap_features'
           - 'openldap_numerical_features'
-          - 'ldap_features'
+          - '--tags ~@requires-php-8.3 ldap_features'
           - 'remoteapi_features'
           - 'routing_features'
           - 'setup_features'
