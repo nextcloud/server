@@ -1217,7 +1217,8 @@ class Manager implements IManager {
 			} catch (\Throwable $e) {
 				// The task type is unknown, e.g. because its provider app was disabled,
 				// so the file ids cannot be extracted. The row is still deleted and the
-				// files are picked up by the aging cleanup later.
+				// files are picked up by the age-based sweep of the appdata folder in
+				// RemoveOldTasksBackgroundJob later.
 				$this->logger->warning('Failed to extract file ids of a task of deleted user ' . $userId, ['exception' => $e]);
 			}
 		}

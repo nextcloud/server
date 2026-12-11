@@ -57,5 +57,13 @@ class RemoveOldTasksBackgroundJob extends TimedJob {
 		} catch (NotFoundException) {
 			// noop
 		}
+		try {
+			// Sweep the output files as well: their task rows may be gone, e.g.
+			// deleted with the tasks of a removed user, in which case nothing
+			// references them anymore and the file ids cannot be extracted
+			iterator_to_array($this->taskProcessingManager->clearFilesOlderThan($this->appData->getFolder('TaskProcessing')));
+		} catch (NotFoundException) {
+			// noop
+		}
 	}
 }
