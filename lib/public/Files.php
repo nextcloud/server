@@ -29,19 +29,24 @@ class Files {
 	 */
 	public static function rmdirr($dir, bool $deleteSelf = true) {
 		if (is_dir($dir)) {
-			$files = new \RecursiveIteratorIterator(
-				new \RecursiveDirectoryIterator($dir, \RecursiveDirectoryIterator::SKIP_DOTS),
-				\RecursiveIteratorIterator::CHILD_FIRST
-			);
-
-			foreach ($files as $fileInfo) {
-				/** @var \SplFileInfo $fileInfo */
-				if ($fileInfo->isLink()) {
-					unlink($fileInfo->getPathname());
-				} elseif ($fileInfo->isDir()) {
-					rmdir($fileInfo->getRealPath());
-				} else {
-					unlink($fileInfo->getRealPath());
+			// Read the complete listing of a folder before deleting anything in it.
+			// Deleting entries while a folder is being read is not safe on every
+			// filesystem (e.g. some NFS setups skip entries), which left non-empty
+			// folders behind. Only one folder level is held in memory at a time.
+			$entries = scandir($dir);
+			if ($entries !== false) {
+				foreach ($entries as $entry) {
+					if ($entry === '.' || $entry === '..') {
+						continue;
+					}
+					$path = $dir . '/' . $entry;
+					if (is_link($path)) {
+						unlink($path);
+					} elseif (is_dir($path)) {
+						self::rmdirr($path);
+					} else {
+						unlink($path);
+					}
 				}
 			}
 			if ($deleteSelf) {
