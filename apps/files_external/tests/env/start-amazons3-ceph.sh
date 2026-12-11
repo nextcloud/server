@@ -47,7 +47,7 @@ container=`docker run -d \
     -v "$notify_sock":/run/notifyme.sock \
     ${docker_image}`
 
-host=`docker inspect --format="{{.NetworkSettings.IPAddress}}" $container`
+host=`docker inspect --format="{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}" $container`
 
 
 echo "${docker_image} container: $container"
