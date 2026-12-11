@@ -154,14 +154,14 @@ class Profile extends Base {
 				return self::FAILURE;
 			}
 
-			return $this->editProfileProperty($output, $userAccount, $key, $inputValue);
+			return $this->editProfileProperty($output, $user, $userAccount, $key, $inputValue);
 		} elseif ($input->hasParameterOption('--delete')) {
 			if ($input->hasParameterOption('--error-if-not-exists') && $value === null) {
 				$output->writeln('<error>The property does not exist for user "' . $uid . '".</error>');
 				return self::FAILURE;
 			}
 
-			return $this->deleteProfileProperty($output, $userAccount, $key);
+			return $this->deleteProfileProperty($output, $user, $userAccount, $key);
 		} elseif ($value !== null) {
 			$output->writeln($value);
 		} elseif ($input->hasParameterOption('--default-value')) {
@@ -174,11 +174,16 @@ class Profile extends Base {
 		return self::SUCCESS;
 	}
 
-	private function deleteProfileProperty(OutputInterface $output, IAccount $userAccount, string $key): int {
-		return $this->editProfileProperty($output, $userAccount, $key, '');
+	private function deleteProfileProperty(OutputInterface $output, IUser $user, IAccount $userAccount, string $key): int {
+		return $this->editProfileProperty($output, $user, $userAccount, $key, '');
 	}
 
-	private function editProfileProperty(OutputInterface $output, IAccount $userAccount, string $key, string $value): int {
+	private function editProfileProperty(OutputInterface $output, IUser $user, IAccount $userAccount, string $key, string $value): int {
+		if ($key === IAccountManager::PROPERTY_EMAIL) {
+			$user->setEMailAddress($value);
+			return self::SUCCESS;
+		}
+
 		try {
 			$userAccount->getProperty($key)->setValue($value);
 		} catch (PropertyDoesNotExistException $exception) {
