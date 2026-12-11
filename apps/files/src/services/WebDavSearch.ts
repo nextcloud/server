@@ -87,9 +87,14 @@ export async function searchNodes(query: string, { dir, signal }: SearchNodesOpt
 }
 
 /**
- * Maximum number of file ids per SEARCH request
+ * Maximum number of file ids per SEARCH request, the server allows 100 comparisons
  */
 export const MAX_SEARCH_IDS = 100
+
+/**
+ * Results per SEARCH page: a file reachable through several shares is returned once per path
+ */
+export const SEARCH_PAGE_SIZE = 500
 
 /**
  * Get the nodes with these file ids, with the same properties as a listing.
@@ -120,11 +125,12 @@ export async function getNodesById(fileIds: number[], { dir, signal }: SearchNod
 		const where = conditions.length === 1 ? conditions[0] : `<d:or>${conditions.join('')}</d:or>`
 
 		logger.debug('Searching for nodes by id', { fileIds: batch, dir })
-		const { data } = await client.search('/', {
-			details: true,
-			signal,
-			data: `
-<d:searchrequest ${getDavNameSpaces()}>
+		for (let offset = 0; ; offset += SEARCH_PAGE_SIZE) {
+			const { data } = await client.search('/', {
+				details: true,
+				signal,
+				data: `
+<d:searchrequest ${getDavNameSpaces()} xmlns:ns="https://github.com/icewind1991/SearchDAV/ns">
 	<d:basicsearch>
 		<d:select>
 			<d:prop>
@@ -139,11 +145,19 @@ export async function getNodesById(fileIds: number[], { dir, signal }: SearchNod
 		</d:from>
 		<d:where>${where}</d:where>
 		<d:orderby/>
+		<d:limit>
+			<d:nresults>${SEARCH_PAGE_SIZE}</d:nresults>
+			<ns:firstresult>${offset}</ns:firstresult>
+		</d:limit>
 	</d:basicsearch>
 </d:searchrequest>`,
-		}) as ResponseDataDetailed<SearchResult>
+			}) as ResponseDataDetailed<SearchResult>
 
-		nodes.push(...data.results.map((result) => resultToNode(result)))
+			nodes.push(...data.results.map((result) => resultToNode(result)))
+			if (data.results.length < SEARCH_PAGE_SIZE) {
+				break
+			}
+		}
 	}
 	return nodes
 }
