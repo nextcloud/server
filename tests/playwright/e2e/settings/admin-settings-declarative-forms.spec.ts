@@ -8,6 +8,7 @@ import type { Page } from '@playwright/test'
 import { runOcc } from '@nextcloud/e2e-test-server/docker'
 import { expect } from '@playwright/test'
 import { test } from '../../support/fixtures/admin-session.ts'
+import { setAppConfig } from '../../support/utils/app-config.ts'
 import { pickSelectOption } from '../../support/utils/select.ts'
 
 const CONFIG_KEYS = [
@@ -32,9 +33,7 @@ async function savedValue(key: string): Promise<string> {
  * Go back to the defaults of the testing app's form
  */
 async function resetValues(): Promise<void> {
-	for (const key of CONFIG_KEYS) {
-		await runOcc(['config:app:delete', 'testing', key])
-	}
+	await setAppConfig('testing', Object.fromEntries(CONFIG_KEYS.map((key) => [key, null])))
 }
 
 /**

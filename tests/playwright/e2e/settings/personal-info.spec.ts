@@ -378,6 +378,12 @@ test.describe('Settings: Change personal information', () => {
 			await runOcc(['config:system:delete', 'force_locale'])
 		})
 
+		test.beforeEach(async ({ user }) => {
+			// Without the enforcement, pin the user to English so that assertions on rendered strings are stable
+			await runOcc(['user:setting', user.userId, 'core', 'lang', 'en'])
+			await runOcc(['user:setting', user.userId, 'core', 'locale', 'en_US'])
+		})
+
 		test.afterAll(async () => {
 			// Restore the test server's English defaults for the other suites
 			await runOcc(['config:system:set', 'force_language', '--value', 'en'])

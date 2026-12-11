@@ -7,6 +7,7 @@ import type { ToggleRole } from '../../support/sections/AdminSharingSettingsPage
 
 import { runOcc } from '@nextcloud/e2e-test-server'
 import { expect, test } from '../../support/fixtures/admin-sharing-settings-page.ts'
+import { setAppConfig } from '../../support/utils/app-config.ts'
 import { getToast } from '../../support/utils/toast.ts'
 
 interface ToggleSetting {
@@ -84,15 +85,10 @@ const CONFIG_KEYS = [
 ]
 
 /**
- * Reset the sharing settings to their defaults, only touching the keys that
- * are set as every occ call is costly.
+ * Reset the sharing settings to their defaults
  */
 async function resetSharingSettings(): Promise<void> {
-	const { stdout } = await runOcc(['config:list', '--output=json', 'core'])
-	const config: Record<string, unknown> = JSON.parse(stdout).apps?.core ?? {}
-	for (const key of CONFIG_KEYS.filter((key) => key in config)) {
-		await runOcc(['config:app:delete', 'core', key])
-	}
+	await setAppConfig('core', Object.fromEntries(CONFIG_KEYS.map((key) => [key, null])))
 }
 
 test.describe('Settings: Admin sharing settings', () => {
@@ -116,15 +112,13 @@ test.describe('Settings: Admin sharing settings', () => {
 			'shareapi_restrict_user_enumeration_full_match',
 		]
 
-		for (const { key, enabled } of TOGGLES) {
-			await runOcc(['config:app:set', '--value', enabled ? 'no' : 'yes', 'core', key])
-		}
-		// Keep the parents of every nested setting visible
-		for (const key of VISIBILITY_PARENTS) {
-			await runOcc(['config:app:set', '--value', 'yes', 'core', key])
-		}
-		await runOcc(['config:app:set', '--value', '11', 'core', 'shareapi_internal_expire_after_n_days'])
-		await runOcc(['config:app:set', '--value', String(1 | 4 | 16), 'core', 'shareapi_default_permissions'])
+		await setAppConfig('core', {
+			...Object.fromEntries(TOGGLES.map(({ key, enabled }) => [key, enabled ? 'no' : 'yes'])),
+			// Keep the parents of every nested setting visible
+			...Object.fromEntries(VISIBILITY_PARENTS.map((key) => [key, 'yes'])),
+			shareapi_internal_expire_after_n_days: '11',
+			shareapi_default_permissions: String(1 | 4 | 16),
+		})
 
 		await sharingSettings.open()
 
@@ -140,8 +134,8 @@ test.describe('Settings: Admin sharing settings', () => {
 
 	for (const { role, name, key, enabled, requires } of TOGGLES) {
 		test(`stores "${name}"`, async ({ page, sharingSettings }) => {
-			for (const parent of requires ?? []) {
-				await runOcc(['config:app:set', '--value', 'yes', 'core', parent])
+			if (requires) {
+				await setAppConfig('core', Object.fromEntries(requires.map((parent) => [parent, 'yes'])))
 			}
 			await sharingSettings.open()
 
