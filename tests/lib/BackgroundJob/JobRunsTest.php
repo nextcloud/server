@@ -65,6 +65,17 @@ class JobRunsTest extends TestCase {
 		$this->assertTrue($result);
 	}
 
+	public function testJobLargeDuration(): void {
+		$myPid = 1337;
+
+		$runId = $this->runs->started($this->registry->getId(DummyJob::class), $myPid);
+
+		// Exceeds 32-bit signed integer max (2,147,483,647 ms ≈ 24.8 days)
+		$result = $this->runs->finished($runId, 3_000_000_000, 0, JobStatus::CRASHED);
+
+		$this->assertTrue($result);
+	}
+
 	public function testJobFailed(): void {
 		$myPid = 1337;
 		$myClass = DummyJob::class;
