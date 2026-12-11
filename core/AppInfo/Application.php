@@ -50,6 +50,7 @@ use OC\DirectEditing\Listeners\UserDeletedTokenCleanupListener as UserDeletedDir
 use OC\DirectEditing\Listeners\UserDisabledTokenCleanupListener as UserDisabledDirectEditingTokenCleanupListener;
 use OC\OCM\OCMDiscoveryHandler;
 use OC\TagManager;
+use OC\TaskProcessing\Listeners\UserDeletedTaskCleanupListener;
 use OCA\Circles\Events\DestroyingCircleEvent;
 use OCP\Accounts\UserUpdatedEvent;
 use OCP\AppFramework\App;
@@ -143,6 +144,7 @@ class Application extends App implements IBootstrap {
 		// Direct Editing
 		$context->registerEventListener(UserDeletedEvent::class, UserDeletedDirectEditingTokenCleanupListener::class);
 		$context->registerEventListener(UserChangedEvent::class, UserDisabledDirectEditingTokenCleanupListener::class);
+		$context->registerEventListener(UserDeletedEvent::class, UserDeletedTaskCleanupListener::class);
 
 		$registry = Server::get(ISharingRegistry::class);
 

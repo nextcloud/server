@@ -22,6 +22,8 @@ use OCP\IDBConnection;
  * @extends QBMapper<Task>
  */
 class TaskMapper extends QBMapper {
+	private const DELETE_CHUNK_SIZE = 500;
+
 	public function __construct(
 		IDBConnection $db,
 		private ITimeFactory $timeFactory,
@@ -101,6 +103,33 @@ class TaskMapper extends QBMapper {
 		$qb->delete($this->tableName)
 			->where($qb->expr()->lt('last_updated', $qb->createPositionalParameter($datetime, IQueryBuilder::PARAM_DATETIME_MUTABLE)));
 		$qb->executeStatement();
+		return $deletedTasks;
+	}
+
+	/**
+	 * @param string $userId
+	 * @return Task[] the deleted tasks
+	 * @throws Exception
+	 */
+	public function deleteByUser(string $userId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id')
+			->from($this->tableName)
+			->where($qb->expr()->eq('user_id', $qb->createPositionalParameter($userId)));
+		$deletedTasks = $this->findEntities($qb);
+		if ($deletedTasks === []) {
+			return [];
+		}
+		// Delete exactly the selected rows so no task can be removed without
+		// the caller having processed its output files, in chunks because of
+		// the per-statement bound parameter limit (SQLite: 999)
+		$ids = array_map(static fn (Task $task) => $task->getId(), $deletedTasks);
+		foreach (array_chunk($ids, self::DELETE_CHUNK_SIZE) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->delete($this->tableName)
+				->where($qb->expr()->in('id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			$qb->executeStatement();
+		}
 		return $deletedTasks;
 	}
 
