@@ -50,6 +50,18 @@ interface ITeamManager {
 	public function getTeamsForResource(string $providerId, string $resourceId, string $userId): array;
 
 	/**
+	 * Return IDs of all teams with this resource pinned to their navigation.
+	 *
+	 * The result is not filtered by membership. Callers must check access before
+	 * exposing it to a user. Pins are returned even if the provider is unavailable.
+	 *
+	 * @throws \InvalidArgumentException If a resource identifier cannot be pinned
+	 * @return list<string>
+	 * @since 36.0.0
+	 */
+	public function getTeamIdsWithResourceInNavigation(string $providerId, string $resourceId): array;
+
+	/**
 	 * Returns all team resources for the given teams, user and resource
 	 *
 	 * @return array<string, list<TeamResource>>

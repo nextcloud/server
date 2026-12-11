@@ -22,36 +22,52 @@ use OCP\AppFramework\Attribute\Implementable;
 #[Implementable(since: '36.0.0')]
 interface ITeamOwnedResourceProvider extends ITeamResourceProvider {
 	/**
-	 * Return the app's team-owned navigation resources for this team. A resource's URL
-	 * opens the app; its optional reference URL is used for embedded previews.
+	 * Resolve the requested team-owned resources included in this team's navigation.
+	 * Only the requested resources should be resolved, and resources that no
+	 * longer exist should be omitted. A resource's URL opens the app; its
+	 * optional reference URL is used for embedded previews.
 	 * When no reference URL is provided, the navigation URL is resolved instead.
 	 *
-	 * @param string $teamId
-	 * @param string $userId
-	 * @param bool $isAdmin
-	 * @param TeamFolder|null $folder
+	 * @param string $teamId ID of the team
+	 * @param string $userId ID of the user requesting the resources
+	 * @param bool $isAdmin Whether the user is a team administrator
+	 * @param TeamFolder|null $folder The team's folder, if available
+	 * @param list<string> $resourceIds Resource IDs belonging to this provider and included in the team navigation
 	 * @return list<TeamResource>
 	 * @since 36.0.0
 	 */
-	public function getOwnedByTeam(string $teamId, string $userId, bool $isAdmin, ?TeamFolder $folder): array;
+	public function getOwnedByTeam(string $teamId, string $userId, bool $isAdmin, ?TeamFolder $folder, array $resourceIds): array;
 
 	/**
-	 * Check whether this provider can create a resource for the current team and user.
+	 * Return the actions currently available to this user for this team.
 	 *
+	 * IDs must be non-empty, stable, unique within this provider and contain
+	 * no ASCII control characters. Labels must be non-empty, translated,
+	 * complete menu labels.
+	 *
+	 * @param string $teamId ID of the team
+	 * @param string $userId ID of the user requesting the actions
+	 * @param bool $isAdmin Whether the user is a team administrator
+	 * @param TeamFolder|null $folder The team's folder, if available
+	 * @return list<array{id: string, label: string}>
 	 * @since 36.0.0
 	 */
-	public function canCreateResource(string $teamId, string $userId, bool $isAdmin, ?TeamFolder $folder): bool;
+	public function getCreateActions(string $teamId, string $userId, bool $isAdmin, ?TeamFolder $folder): array;
 
 	/**
-	 * Create a team-owned resource and return its navigation entry ID.
+	 * Create a team-owned resource for the selected action.
 	 *
-	 * @param string $teamId
-	 * @param string $teamName
-	 * @param string $userId
-	 * @param bool $isAdmin
-	 * @param TeamFolder|null $folder
-	 * @return string The ID of the new navigation entry.
+	 * The implementation must recheck the user's permission to perform the
+	 * selected action before creating the resource.
+	 *
+	 * @param string $actionId Provider-local ID of the selected action
+	 * @param string $teamId ID of the team
+	 * @param string $teamName Display name of the team
+	 * @param string $userId ID of the user creating the resource
+	 * @param bool $isAdmin Whether the user is a team administrator
+	 * @param TeamFolder|null $folder The team's folder, if available
+	 * @return TeamResource The newly created resource
 	 * @since 36.0.0
 	 */
-	public function createResource(string $teamId, string $teamName, string $userId, bool $isAdmin, ?TeamFolder $folder): string;
+	public function createResourceForAction(string $actionId, string $teamId, string $teamName, string $userId, bool $isAdmin, ?TeamFolder $folder): TeamResource;
 }
