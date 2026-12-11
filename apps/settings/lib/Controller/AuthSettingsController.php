@@ -92,6 +92,7 @@ class AuthSettingsController extends Controller {
 			return $this->getServiceNotAvailableResponse();
 		}
 
+		$name = trim($name);
 		if ($qrcodeLogin) {
 			if ($this->appConfig->getAppValueBool(ConfigLexicon::LOGIN_QRCODE_ONETIME)) {
 				// TRANSLATORS Fallback name for the temporary app password when using the QR code login
@@ -203,6 +204,13 @@ class AuthSettingsController extends Controller {
 		}
 
 		$currentName = $token->getName();
+
+		if ($name !== $currentName) {
+			$name = trim($name);
+			if ($name === '') {
+				return new JSONResponse([], Http::STATUS_BAD_REQUEST);
+			}
+		}
 
 		if ($scope !== $token->getScopeAsArray()) {
 			$token->setScope([IToken::SCOPE_FILESYSTEM => $scope[IToken::SCOPE_FILESYSTEM]]);
