@@ -26,4 +26,4 @@ docker run -dit --name dc -v /tmp/shared:/shared --hostname krb.domain.test --ca
 
 waitContainer dc
 
-docker inspect dc --format '{{.NetworkSettings.IPAddress}}'
+docker inspect dc --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}'
