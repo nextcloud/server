@@ -360,6 +360,19 @@ class TaskMapper extends QBMapper {
 	}
 
 	/**
+	 * @param string $userId
+	 * @return \Generator<Task>
+	 * @throws Exception
+	 */
+	public function yieldTasksByUser(string $userId): \Generator {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select(Task::COLUMNS)
+			->from($this->tableName)
+			->where($qb->expr()->eq('user_id', $qb->createPositionalParameter($userId)));
+		yield from $this->yieldEntities($qb);
+	}
+
+	/**
 	 * @param int $timeout
 	 * @param bool $force If true, ignore the allow_cleanup flag
 	 * @return \Generator<Task>

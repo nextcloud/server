@@ -1211,7 +1211,7 @@ class Manager implements IManager {
 	 */
 	public function deleteUserTasks(string $userId): void {
 		$fileIds = [];
-		foreach ($this->taskMapper->findByUserAndTaskType($userId) as $task) {
+		foreach ($this->taskMapper->yieldTasksByUser($userId) as $task) {
 			try {
 				$fileIds = array_merge($fileIds, $this->extractFileIdsFromTask($task->toPublicTask()));
 			} catch (\Throwable $e) {
