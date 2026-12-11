@@ -56,7 +56,8 @@ import VersionEntry from '../components/VersionEntry.vue'
 import VersionLabelDialog from '../components/VersionLabelDialog.vue'
 import VirtualScrolling from '../components/VirtualScrolling.vue'
 import logger from '../utils/logger.ts'
-import { deleteVersion, fetchNode, fetchVersions, restoreVersion, setVersionLabel, versionToNode } from '../utils/versions.ts'
+import { deleteVersion, fetchVersions, restoreVersion, setVersionLabel, versionToNode } from '../utils/versions.ts'
+import { fetchNode } from '~/apps/files/src/services/WebdavClient.ts'
 
 const props = defineProps<{
 	active: boolean
@@ -74,7 +75,11 @@ const loading = ref(false)
 const showVersionLabelForm = ref(false)
 const editedVersion = ref<Version | null>(null)
 
-const currentVersionMtime = computed(() => Math.floor(new Date(props.node?.mtime?.getTime() ?? 0).getTime() / 1000) * 1000)
+// The mtime of the file on the server when the versions were loaded,
+// which tells the current version apart from the others
+const currentVersionMtime = ref(toVersionMtime(props.node))
+// Only the latest request may update the list when the node changes quickly
+let lastLoadId = 0
 
 /**
  * Order versions by mtime.
@@ -86,9 +91,9 @@ const orderedVersions = computed(() => {
 			return 0
 		}
 
-		if (a.mtime === props.node.mtime?.getTime()) {
+		if (a.mtime === currentVersionMtime.value) {
 			return -1
-		} else if (b.mtime === props.node.mtime?.getTime()) {
+		} else if (b.mtime === currentVersionMtime.value) {
 			return 1
 		} else {
 			return b.mtime - a.mtime
@@ -124,51 +129,74 @@ const canCompare = computed(() => !isMobile.value
 	&& props.node !== null
 	&& viewerCanCompare(props.node))
 
-// When either the current node to show or its mtime changes we need to refetch the versions
 // When the id changed we immediately show changes
 watch(() => props.node.id, loadVersions, { immediate: true })
-// On mtime changes we debounce to prevent too many requests.
-watchDebounced(currentVersionMtime, loadVersions, { debounce: 600 })
+// On mtime changes we debounce to prevent too many requests,
+// and skip those the versions were already loaded for
+watchDebounced(() => props.node.mtime?.getTime(), () => {
+	if (toVersionMtime(props.node) !== currentVersionMtime.value) {
+		loadVersions()
+	}
+}, { debounce: 600 })
 
 /**
  * Load versions for the current node
  */
 async function loadVersions() {
+	const loadId = ++lastLoadId
+	const node = props.node
 	try {
 		loading.value = true
-		const [fetchedVersions, changedNode] = await Promise.all([fetchVersions(props.node), fetchChangedNode(props.node)])
-		if (changedNode) {
-			emit('files:node:updated', changedNode)
-			versions.value = await fetchVersions(changedNode)
-		} else {
-			versions.value = fetchedVersions
+		const currentNode = await fetchCurrentNode(node)
+		const fetchedVersions = await fetchVersions(currentNode)
+		if (loadId !== lastLoadId) {
+			return
+		}
+
+		currentVersionMtime.value = toVersionMtime(currentNode)
+		versions.value = fetchedVersions
+
+		// Nodes from the sharing views are built from share data and have no etag:
+		// a node fetched over WebDAV would drop their share attributes
+		if (currentNode !== node && node.attributes.etag) {
+			emit('files:node:updated', currentNode)
 		}
 	} finally {
-		loading.value = false
+		if (loadId === lastLoadId) {
+			loading.value = false
+		}
 	}
 }
 
 /**
- * Fetch the node again if the file changed on the server since it was loaded,
- * e.g. by a background job while the file list was open. The current version
- * is told apart by the mtime of the node, so an outdated node would show an
- * older version as the current one.
+ * Get the node as it is on the server, as the file can have changed since
+ * the given node was loaded, e.g. by a background job while the file list
+ * was open.
  *
  * @param node - The node to check
- * @return The node as it is now, or null if the given one is up to date
+ * @return The node fetched from the server, or the given one if it is up to date or cannot be fetched
  */
-async function fetchChangedNode(node: INode): Promise<INode | null> {
+async function fetchCurrentNode(node: INode): Promise<INode> {
 	try {
-		const currentNode = await fetchNode(node)
-		if (currentNode.attributes.etag !== node.attributes.etag
-			|| currentNode.mtime?.getTime() !== node.mtime?.getTime()) {
-			logger.debug('The file changed on the server, updating its node', { node: currentNode })
+		const currentNode = await fetchNode(node.path)
+		if (toVersionMtime(currentNode) !== toVersionMtime(node)
+			|| (node.attributes.etag && currentNode.attributes.etag !== node.attributes.etag)) {
+			logger.debug('The file changed on the server', { node: currentNode })
 			return currentNode
 		}
 	} catch (exception) {
 		logger.warn('Could not check whether the file changed on the server', { exception })
 	}
-	return null
+	return node
+}
+
+/**
+ * Get the mtime of a node as versions report it, in whole seconds.
+ *
+ * @param node - The node
+ */
+function toVersionMtime(node: INode): number {
+	return Math.floor((node.mtime?.getTime() ?? 0) / 1000) * 1000
 }
 
 /**
@@ -206,8 +234,10 @@ async function handleRestore(version: Version) {
 		} else {
 			showSuccess(t('files_versions', 'Version restored'))
 		}
+		currentVersionMtime.value = version.mtime
 		emit('files:node:updated', restoredNode)
 		emit('files_versions:restore:restored', { node: restoredNode, version })
+		loadVersions()
 	} catch {
 		showError(t('files_versions', 'Could not restore version'))
 		emit('files_versions:restore:failed', version)
@@ -274,7 +304,7 @@ function openVersion(version: Version) {
 	}
 
 	// The newest version is the file itself, which opens as it normally would
-	if (version.mtime === props.node.mtime?.getTime()) {
+	if (version.mtime === currentVersionMtime.value) {
 		getViewer().open([props.node as IFile], props.node as IFile)
 		return
 	}
