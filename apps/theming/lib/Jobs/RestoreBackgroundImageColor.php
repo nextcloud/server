@@ -14,6 +14,7 @@ use OCA\Theming\Service\BackgroundService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\BackgroundJob\QueuedJob;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\IAppData;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
@@ -61,19 +62,19 @@ class RestoreBackgroundImageColor extends QueuedJob {
 	protected function runPreparation(): void {
 		try {
 			$qb = $this->dbc->getQueryBuilder();
-			$qb2 = $this->dbc->getQueryBuilder();
-
-			$innerSQL = $qb2->select('userid')
-				->from('preferences')
-				->where($qb2->expr()->eq('configkey', $qb->createNamedParameter('background_color')));
 
 			// Get those users, that have a background_image set - not the default, but no background_color.
-			$result = $qb->selectDistinct('a.userid')
+			$result = $qb->select('a.userid')
 				->from('preferences', 'a')
-				->leftJoin('a', $qb->createFunction('(' . $innerSQL->getSQL() . ')'), 'b', 'a.userid = b.userid')
-				->where($qb2->expr()->eq('a.configkey', $qb->createNamedParameter('background_image')))
-				->andWhere($qb2->expr()->neq('a.configvalue', $qb->createNamedParameter(BackgroundService::BACKGROUND_DEFAULT)))
-				->andWhere($qb2->expr()->isNull('b.userid'))
+				->leftJoin('a', 'preferences', 'b', $qb->expr()->andX(
+					$qb->expr()->eq('a.userid', 'b.userid'),
+					$qb->expr()->eq('b.appid', $qb->createNamedParameter(Application::APP_ID)),
+					$qb->expr()->eq('b.configkey', $qb->createNamedParameter('background_color')),
+				))
+				->where($qb->expr()->eq('a.appid', $qb->createNamedParameter(Application::APP_ID)))
+				->andWhere($qb->expr()->eq('a.configkey', $qb->createNamedParameter('background_image')))
+				->andWhere($qb->expr()->neq('a.configvalue', $qb->createNamedParameter(BackgroundService::BACKGROUND_DEFAULT), IQueryBuilder::PARAM_STR))
+				->andWhere($qb->expr()->isNull('b.userid'))
 				->executeQuery();
 
 			$userIds = $result->fetchFirstColumn();
@@ -96,34 +97,14 @@ class RestoreBackgroundImageColor extends QueuedJob {
 
 		$userIds = array_slice($allUserIds, 0, 1000);
 		foreach ($userIds as $userId) {
-			$backgroundColor = $this->config->getUserValue($userId, Application::APP_ID, 'background_color');
-			if ($backgroundColor !== '') {
-				continue;
-			}
-
-			$background = $this->config->getUserValue($userId, Application::APP_ID, 'background_image');
-			switch ($background) {
-				case BackgroundService::BACKGROUND_DEFAULT:
-					$this->service->setDefaultBackground($userId);
-					break;
-				case BackgroundService::BACKGROUND_COLOR:
-					break;
-				case BackgroundService::BACKGROUND_CUSTOM:
-					$this->service->recalculateMeanColor($userId);
-					break;
-				default:
-					// shipped backgrounds
-					// do not alter primary color
-					$primary = $this->config->getUserValue($userId, Application::APP_ID, 'primary_color');
-					if (isset(BackgroundService::SHIPPED_BACKGROUNDS[$background])) {
-						$this->service->setShippedBackground($background, $userId);
-					} else {
-						$this->service->setDefaultBackground($userId);
-					}
-					// Restore primary
-					if ($primary !== '') {
-						$this->config->setUserValue($userId, Application::APP_ID, 'primary_color', $primary);
-					}
+			try {
+				$this->restoreBackgroundColor($userId);
+			} catch (\Throwable $e) {
+				$this->logger->warning('Could not restore the background color of {user}', [
+					'app' => Application::APP_ID,
+					'user' => $userId,
+					'exception' => $e,
+				]);
 			}
 		}
 
@@ -133,6 +114,38 @@ class RestoreBackgroundImageColor extends QueuedJob {
 			$this->jobList->add(self::class, ['stage' => self::STAGE_EXECUTE]);
 		} else {
 			$this->deleteStateFile();
+		}
+	}
+
+	private function restoreBackgroundColor(string $userId): void {
+		$backgroundColor = $this->config->getUserValue($userId, Application::APP_ID, 'background_color');
+		if ($backgroundColor !== '') {
+			return;
+		}
+
+		$background = $this->config->getUserValue($userId, Application::APP_ID, 'background_image');
+		switch ($background) {
+			case BackgroundService::BACKGROUND_DEFAULT:
+				$this->service->setDefaultBackground($userId);
+				break;
+			case BackgroundService::BACKGROUND_COLOR:
+				break;
+			case BackgroundService::BACKGROUND_CUSTOM:
+				$this->service->recalculateMeanColor($userId);
+				break;
+			default:
+				// shipped backgrounds
+				// do not alter primary color
+				if (isset(BackgroundService::SHIPPED_BACKGROUNDS[$background])) {
+					$this->config->setUserValue($userId, Application::APP_ID, 'background_color', BackgroundService::SHIPPED_BACKGROUNDS[$background]['background_color']);
+				} else {
+					$primary = $this->config->getUserValue($userId, Application::APP_ID, 'primary_color');
+					$this->service->setDefaultBackground($userId);
+					// Restore primary
+					if ($primary !== '') {
+						$this->config->setUserValue($userId, Application::APP_ID, 'primary_color', $primary);
+					}
+				}
 		}
 	}
 
