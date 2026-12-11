@@ -92,11 +92,12 @@ class ListCommand extends Base {
 		$scheduledAfter = $input->getOption('scheduledAfter') != null ? (int)$input->getOption('scheduledAfter') : null;
 		$endedBefore = $input->getOption('endedBefore') !== null ? (int)$input->getOption('endedBefore') : null;
 
-		$limit = (int)$input->getOption('limit');
-		if ($limit < 0) {
-			$output->writeln('<error>The limit must not be negative.</error>');
+		$limitOption = (string)$input->getOption('limit');
+		if (!ctype_digit($limitOption)) {
+			$output->writeln('<error>The limit must be a non-negative integer (0 for no limit).</error>');
 			return 1;
 		}
+		$limit = (int)$limitOption;
 
 		$tasks = $this->taskProcessingManager->getTasks($userIdFilter, $type, $appId, $customId, $status, $scheduledAfter, $endedBefore, $limit ?: null);
 		$arrayTasks = array_map(static function (Task $task) {
