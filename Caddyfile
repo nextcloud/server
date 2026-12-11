@@ -74,47 +74,44 @@
 		redir /.well-known/carddav /remote.php/dav 301
 		redir /.well-known/caldav /remote.php/dav 301
 
-		# Rule: Maps most RFC 8615 compliant well-known URIs to our main frontend controller (/index.php) by default
-		@wellKnown {
-			path "/.well-known/"
-			not {
-				path /.well-known/acme-challenge
-				path /.well-known/pki-validation
-			}
-		}
-		rewrite @wellKnown /index.php
-
-		rewrite /ocm-provider/ /index.php
-
+		# Rule: Prevent access to non-public files and directories
 		@forbidden {
-			path /.htaccess
-			path /data/*
-			path /config/*
-			path /db_structure
-			path /.xml
-			path /README
-			path /3rdparty/*
-			path /lib/*
-			path /templates/*
-			path /occ
-			path /build
-			path /tests
-			path /console.php
-			path /autotest
-			path /issue
-			path /indi
-			path /db_
-			path /console
+			path_regexp ^/(?:build|tests|config|lib|3rdparty|templates|data)(?:$|/)
 		}
 		respond @forbidden 404
 
-		# Pretty URLs: rewrite anything that isn't already destined for a worker's own
-		# prefix and doesn't correspond to an existing static file (assets, etc.) to the
+		# Rule: Prevent access to dotfiles and other non-public files (RE2 has no lookahead, so .well-known is excluded separately)
+		@forbiddenPrefix {
+			path_regexp ^/(?:\.|autotest|occ|issue|indie|db_|console|README)
+			not path /.well-known/*
+		}
+		respond @forbiddenPrefix 404
+
+		# Rule: Maps most RFC 8615 compliant well-known URIs to our main frontend controller (/index.php) by default
+		@wellKnown {
+			path /.well-known/*
+			not path /.well-known/acme-challenge/* /.well-known/pki-validation/*
+		}
+		rewrite @wellKnown /index.php{path}
+
+		rewrite /ocm-provider /index.php{path}
+		rewrite /ocm-provider/ /index.php{path}
+
+		# Rule: Only the entry points may be executed directly, any other PHP script is handled by the front controller
+		@phpNotEntryPoint {
+			path_regexp \.php(?:$|/)
+			not path_regexp ^/(?:index|remote|public|cron|core/ajax/update|status|ocs/v[12]|updater/.+|ocs-provider/.+|.+/richdocumentscode(?:_arm64)?/proxy)\.php(?:$|/)
+		}
+		rewrite @phpNotEntryPoint /index.php{path}
+
+		# Pretty URLs: rewrite anything that isn't already destined for a PHP entry point
+		# and doesn't correspond to an existing static file (assets, etc.) to the
 		# front controller, so /login works instead of only /index.php/login.
 		# "/" is left to php_server's index fallback: rewritten to /index.php/, the file
 		# server would return index.php's source instead of executing it.
 		@prettyUrl {
-			not path / /index.php/* /remote.php/* /ocs/v1.php/* /ocs/v2.php/*
+			not path /
+			not path_regexp \.php(?:$|/)
 			not file
 		}
 		rewrite @prettyUrl /index.php{path}
