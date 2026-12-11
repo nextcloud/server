@@ -235,8 +235,7 @@ class Availability extends Wrapper {
 		try {
 			return parent::hasUpdated($path, $time);
 		} catch (StorageNotAvailableException $e) {
-			// set unavailable but don't rethrow
-			$this->setUnavailable(null);
+			$this->setUnavailable($e, rethrow: false);
 			return false;
 		}
 	}
@@ -288,23 +287,19 @@ class Availability extends Wrapper {
 	}
 
 	/**
-	 * @template T of StorageNotAvailableException|null
-	 * @param T $e
-	 * @psalm-return (T is null ? void : never)
+	 * @template T of bool
+	 * @param T $rethrow
+	 * @psalm-return (T is true ? never : void)
 	 * @throws StorageNotAvailableException
 	 */
-	protected function setUnavailable(?StorageNotAvailableException $e): void {
-		$delay = self::RECHECK_TTL_SEC;
+	protected function setUnavailable(StorageNotAvailableException $e, bool $rethrow = true): void {
+		$additionalDelay = 0;
 		if ($e instanceof StorageAuthException) {
-			$delay = max(
-				// 30min
-				$this->config->getSystemValueInt('external_storage.auth_availability_delay', 1800),
-				self::RECHECK_TTL_SEC
-			);
+			$additionalDelay = max($this->config->getSystemValueInt('external_storage.auth_availability_delay', 1800) - self::RECHECK_TTL_SEC, 0);
 		}
 		$this->available = false;
-		$this->getStorageCache()->setAvailability(false, $delay);
-		if ($e !== null) {
+		$this->getStorageCache()->setAvailability(false, $additionalDelay);
+		if ($rethrow) {
 			throw $e;
 		}
 	}
