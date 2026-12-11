@@ -247,7 +247,7 @@ interface IManager {
 	 * @throws Exception If the query failed
 	 * @throws NotFoundException If the task could not be found
 	 * @since 30.0.0
-	 * @since 36.0.0 - parameter $limit was added
+	 * @since 35.0.5 - parameter $limit was added
 	 */
 	public function getTasks(
 		?string $userId, ?string $taskTypeId = null, ?string $appId = null, ?string $customId = null,
