@@ -16,7 +16,6 @@ use OC\Files\Storage\Wrapper\Encryption;
 use OCP\DB\QueryBuilder\ILiteral;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\Cache\IPropagator;
-use OCP\Files\Storage\IReliableEtagStorage;
 use OCP\Files\Storage\IStorage;
 use OCP\IDBConnection;
 use OCP\Server;
@@ -81,13 +80,13 @@ class Propagator implements IPropagator {
 		$builder = $this->connection->getQueryBuilder();
 		$hashParams = array_map(static fn (string $hash): ILiteral => $builder->expr()->literal($hash), $parentHashes);
 
+		// Also for IReliableEtagStorage: clients only see a change below a folder through a new
+		// folder etag, and the next scan replaces it with the etag from the storage.
 		$builder->update('filecache')
 			->set('mtime', $builder->func()->greatest('mtime', $builder->createNamedParameter($time, IQueryBuilder::PARAM_INT)))
+			->set('etag', $builder->createNamedParameter($etag, IQueryBuilder::PARAM_STR))
 			->where($builder->expr()->eq('storage', $builder->createNamedParameter($storageId, IQueryBuilder::PARAM_INT)))
 			->andWhere($builder->expr()->in('path_hash', $hashParams));
-		if (!$this->storage->instanceOfStorage(IReliableEtagStorage::class)) {
-			$builder->set('etag', $builder->createNamedParameter($etag, IQueryBuilder::PARAM_STR));
-		}
 
 		if ($sizeDifference !== 0) {
 			$hasCalculatedSize = $builder->expr()->gt('size', $builder->expr()->literal(-1, IQUeryBuilder::PARAM_INT));
@@ -192,12 +191,10 @@ class Propagator implements IPropagator {
 		}
 		$this->inBatch = false;
 
+		// Etags are set for every storage, see propagateChange()
+
 		// Ensure rows are always locked in the same order
 		uasort($this->batch, static fn (array $a, array $b) => $a['hash'] <=> $b['hash']);
-
-		// storages with reliable etags maintain their own etag, so don't churn one
-		// here on every batched row (matches the check in propagateChange())
-		$reliableEtag = $this->storage->instanceOfStorage(IReliableEtagStorage::class);
 
 		try {
 			$this->connection->beginTransaction();
@@ -223,21 +220,17 @@ class Propagator implements IPropagator {
 					$query = $this->connection->getQueryBuilder();
 					$query->update('filecache')
 						->set('mtime', $query->func()->greatest('mtime', $query->createParameter('time')))
+						->set('etag', $query->expr()->literal(uniqid()))
 						->where($query->expr()->eq('storage', $query->createNamedParameter($storageId, IQueryBuilder::PARAM_INT)))
 						->andWhere($query->expr()->eq('fileid', $query->createParameter('fileid')));
-					if (!$reliableEtag) {
-						$query->set('etag', $query->expr()->literal(uniqid()));
-					}
 
 					$queryWithSize = $this->connection->getQueryBuilder();
 					$queryWithSize->update('filecache')
 						->set('mtime', $queryWithSize->func()->greatest('mtime', $queryWithSize->createParameter('time')))
+						->set('etag', $queryWithSize->expr()->literal(uniqid()))
 						->set('size', $queryWithSize->func()->add('size', $queryWithSize->createParameter('size')))
 						->where($queryWithSize->expr()->eq('storage', $queryWithSize->createNamedParameter($storageId, IQueryBuilder::PARAM_INT)))
 						->andWhere($queryWithSize->expr()->eq('fileid', $queryWithSize->createParameter('fileid')));
-					if (!$reliableEtag) {
-						$queryWithSize->set('etag', $queryWithSize->expr()->literal(uniqid()));
-					}
 
 					while ($row = $result->fetchAssociative()) {
 						$item = $this->batch[$row['path'] ?? ''];
@@ -258,21 +251,17 @@ class Propagator implements IPropagator {
 				$query = $this->connection->getQueryBuilder();
 				$query->update('filecache')
 					->set('mtime', $query->func()->greatest('mtime', $query->createParameter('time')))
+					->set('etag', $query->expr()->literal(uniqid()))
 					->where($query->expr()->eq('storage', $query->createNamedParameter($storageId, IQueryBuilder::PARAM_INT)))
 					->andWhere($query->expr()->eq('path_hash', $query->createParameter('hash')));
-				if (!$reliableEtag) {
-					$query->set('etag', $query->expr()->literal(uniqid()));
-				}
 
 				$queryWithSize = $this->connection->getQueryBuilder();
 				$queryWithSize->update('filecache')
 					->set('mtime', $queryWithSize->func()->greatest('mtime', $queryWithSize->createParameter('time')))
+					->set('etag', $queryWithSize->expr()->literal(uniqid()))
 					->set('size', $queryWithSize->func()->add('size', $queryWithSize->createParameter('size')))
 					->where($queryWithSize->expr()->eq('storage', $queryWithSize->createNamedParameter($storageId, IQueryBuilder::PARAM_INT)))
 					->andWhere($queryWithSize->expr()->eq('path_hash', $queryWithSize->createParameter('hash')));
-				if (!$reliableEtag) {
-					$queryWithSize->set('etag', $queryWithSize->expr()->literal(uniqid()));
-				}
 
 				foreach ($this->batch as $item) {
 					if ($item['size']) {
