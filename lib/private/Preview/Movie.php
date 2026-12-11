@@ -186,6 +186,9 @@ class Movie extends ProviderV2 {
 			return false;
 		}
 		$content = $file->fopen('r');
+		if ($content === false) {
+			return false;
+		}
 
 		// Stream does not support seeking so generating a sparse file is not possible.
 		if (stream_get_meta_data($content)['seekable'] !== true) {
