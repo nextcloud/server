@@ -7,6 +7,8 @@
     "Could not add server" : "Impossible d’ajouter le serveur",
     "Trusted servers" : "Serveurs de confiance",
     "Federation" : "Fédération",
+    "Connects trusted servers to support optional account discovery" : "Connecte les serveurs de confiance pour permettre la recherche facultative de comptes",
+    "Manages trusted server connections, shared-secret exchange, and account discovery for optional federation features such as external account lookup." : "Gère les connexions aux serveurs de confiance, l’échange de secrets partagés et la recherche de comptes pour les fonctionnalités facultatives de fédération, comme la recherche de comptes externes.",
     "Could not add trusted server. Please try again later." : "Impossible d'ajouter un serveur de confiance. Veuillez réessayer plus tard.",
     "Add trusted server" : "Ajouter un serveur de confiance",
     "Server url" : "URL du serveur",

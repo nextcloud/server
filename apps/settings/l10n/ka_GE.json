@@ -109,6 +109,8 @@
     "App name" : "აპლიკაციის სახელი",
     "Access" : "წვდომა",
     "Custom" : "ინდივიდუალური",
+    "App passwords" : "აპლიკაციის პაროლები",
+    "Sessions" : "სესიები",
     "Login" : "ლოგინი",
     "Password confirmation is required" : "საჭიროა პაროლის დამოწმება",
     "None" : "არც ერთი",

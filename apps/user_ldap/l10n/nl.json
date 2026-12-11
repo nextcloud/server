@@ -94,6 +94,8 @@
     "User profile Website will be set from the specified attribute" : "Het profielveld Website wordt ingevuld met het opgegeven attribuut",
     "Address Field" : "Veld voor adres",
     "User profile Address will be set from the specified attribute" : "Het profielveld Adres wordt ingevuld met het opgegeven attribuut",
+    "X (formerly Twitter) Field" : "Veld voor X (voorheen Twitter)",
+    "User profile X (formerly Twitter) will be set from the specified attribute" : "Het profielveld X (voorheen Twitter) wordt ingevuld met het opgegeven attribuut",
     "Fediverse Field" : "Veld voor fediverse",
     "User profile Fediverse will be set from the specified attribute" : "Het profielveld Fediverse wordt ingevuld met het opgegeven attribuut",
     "Organisation Field" : "Veld voor organisatie",
