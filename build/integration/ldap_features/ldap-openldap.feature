@@ -43,6 +43,9 @@ Feature: LDAP
     And Sending a "GET" to "/remote.php/webdav/welcome.txt" with requesttoken
     Then the HTTP status code should be "200"
 
+  # PHP < 8.3 keeps the TLS settings of the first LDAPS connection of a process, so this
+  # only fails as expected when the PHP server worker did not run the previous scenario.
+  @requires-php-8.3
   Scenario: Test failing LDAPS connection through TLS verification
     Given modify LDAP configuration
       | ldapHost         | ldaps://openldap:636 |
