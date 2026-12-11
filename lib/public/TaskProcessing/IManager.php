@@ -243,7 +243,7 @@ interface IManager {
 	 * @param int|null $scheduleAfter Minimum schedule time filter
 	 * @param int|null $endedBefore Maximum ending time filter
 	 * @param int|null $limit Maximum number of tasks to return (the most recent ones first)
-	 * @param bool $includeIO Whether to load the input and output of the tasks. If false, "input" and "output" keys are skipped
+	 * @param bool $includeIO Whether to load the input and output of the tasks. If false, the values are neutralized (input is [], output is null). The occ command additionally drops the keys from its display.
 	 * @return list<Task>
 	 * @throws Exception If the query failed
 	 * @throws NotFoundException If the task could not be found

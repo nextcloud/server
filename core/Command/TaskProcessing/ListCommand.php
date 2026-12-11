@@ -118,11 +118,12 @@ class ListCommand extends Base {
 		$tasks = $this->taskProcessingManager->getTasks(
 			$userIdFilter, $type, $appId, $customId, $status, $scheduledAfter, $endedBefore, $limit ?: null, $includeIO
 		);
-		$arrayTasks = array_map(static function (Task $task) use ($includeIO) {
+		$arrayTasks = array_map(static function (Task $task) use ($includeIO, $jsonOutput) {
 			$jsonTask = $task->jsonSerialize();
 			$jsonTask['error_message'] = $task->getErrorMessage();
 			// leaving the keys might send an impression that input and output values were empty
-			if (!$includeIO) {
+			// for json outputs, we leave the keys in so scripts don't break
+			if (!$includeIO && !$jsonOutput) {
 				unset($jsonTask['input'], $jsonTask['output']);
 			}
 			return $jsonTask;
