@@ -1203,6 +1203,24 @@ class TaskProcessingTest extends \Test\TestCase {
 		self::assertEquals(1, $task->getProgress());
 	}
 
+	public function testGetTasksIncludeIO(): void {
+		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+			new ServiceRegistration('test', SuccessfulSyncProvider::class)
+		]);
+		$task = new Task(TextToText::ID, ['input' => 'Hello'], 'test', null, 'include-io-test');
+		$this->manager->scheduleTask($task);
+
+		$tasks = $this->manager->getTasks('', customId: 'include-io-test');
+		self::assertCount(1, $tasks);
+		self::assertEquals(['input' => 'Hello'], $tasks[0]->getInput());
+
+		$tasks = $this->manager->getTasks('', customId: 'include-io-test', includeIO: false);
+		self::assertCount(1, $tasks);
+		self::assertEquals($task->getId(), $tasks[0]->getId());
+		self::assertEquals([], $tasks[0]->getInput());
+		self::assertNull($tasks[0]->getOutput());
+	}
+
 	public function testTaskTypeExplicitlyEnabled(): void {
 		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', SuccessfulSyncProvider::class)
