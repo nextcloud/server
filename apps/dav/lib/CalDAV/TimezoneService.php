@@ -14,8 +14,8 @@ use OCP\Calendar\ICalendar;
 use OCP\Calendar\IManager;
 use OCP\Config\IUserConfig;
 use OCP\IConfig;
-use Sabre\VObject\Component\VCalendar;
 use Sabre\VObject\Component\VTimeZone;
+use Sabre\VObject\ParseException;
 use Sabre\VObject\Reader;
 use function array_reduce;
 
@@ -44,12 +44,15 @@ class TimezoneService {
 		$availabilities = $this->propertyMapper->findPropertyByPathAndName($userId, $availabilityPropPath, $availabilityProp);
 		if (!empty($availabilities)) {
 			$availability = $availabilities[0]->getPropertyvalue();
-			/** @var VCalendar $vCalendar */
-			$vCalendar = Reader::read($availability);
-			/** @var VTimeZone $vTimezone */
-			$vTimezone = $vCalendar->VTIMEZONE;
-			// Sabre has a fallback to date_default_timezone_get
-			return $vTimezone->getTimeZone()->getName();
+			try {
+				$vTimezone = Reader::read($availability)->VTIMEZONE;
+			} catch (ParseException) {
+				$vTimezone = null;
+			}
+			if ($vTimezone instanceof VTimeZone) {
+				// Sabre has a fallback to date_default_timezone_get
+				return $vTimezone->getTimeZone()->getName();
+			}
 		}
 
 		$principal = 'principals/users/' . $userId;
@@ -61,7 +64,7 @@ class TimezoneService {
 			if ($acc !== null) {
 				return $acc;
 			}
-			if ($calendar->getUri() === $uri && !$calendar->isDeleted() && $calendar instanceof CalendarImpl) {
+			if ($calendar->getUri() === $uri && $this->isOwnCalendar($calendar)) {
 				return $calendar->getSchedulingTimezone();
 			}
 			return null;
@@ -77,7 +80,7 @@ class TimezoneService {
 			if ($acc !== null) {
 				return $acc;
 			}
-			if (!$calendar->isDeleted() && $calendar instanceof CalendarImpl) {
+			if ($this->isOwnCalendar($calendar)) {
 				return $calendar->getSchedulingTimezone();
 			}
 			return null;
@@ -86,6 +89,16 @@ class TimezoneService {
 			return $firstTimezone->getTimeZone()->getName();
 		}
 		return null;
+	}
+
+	/**
+	 * @psalm-assert-if-true CalendarImpl $calendar
+	 */
+	private function isOwnCalendar(ICalendar $calendar): bool {
+		// A calendar shared with the user carries the time zone of its owner
+		return $calendar instanceof CalendarImpl
+			&& !$calendar->isDeleted()
+			&& !$calendar->isShared();
 	}
 
 	public function getDefaultTimezone(): string {

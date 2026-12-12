@@ -107,15 +107,13 @@ class CalendarImpl implements ICreateFromString, IHandleImipMessage, ICalendarIs
 		// This property contains a VCALENDAR with a single VTIMEZONE
 		/** @var string $timezoneProp */
 		$timezoneProp = $this->calendarInfo[$tzProp];
-		/** @var VCalendar $vobj */
-		$vobj = Reader::read($timezoneProp);
-		$components = $vobj->getComponents();
-		if (empty($components)) {
+		try {
+			$vobj = Reader::read($timezoneProp);
+		} catch (ParseException) {
 			return null;
 		}
-		/** @var VTimeZone $vtimezone */
-		$vtimezone = $components[0];
-		return $vtimezone;
+		$vtimezone = $vobj->VTIMEZONE;
+		return $vtimezone instanceof VTimeZone ? $vtimezone : null;
 	}
 
 	#[\Override]
