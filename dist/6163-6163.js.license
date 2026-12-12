@@ -94,7 +94,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 3.3.3
 	- license: GPL-3.0-or-later
 - @nextcloud/files
-	- version: 4.1.1
+	- version: 4.2.0
 	- license: AGPL-3.0-or-later
 - @nextcloud/initial-state
 	- version: 3.0.0
@@ -118,7 +118,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 7.8.0
 	- license: MIT
 - @nextcloud/vue
-	- version: 8.42.0
+	- version: 8.42.1
 	- license: AGPL-3.0-or-later
 - @vueuse/core
 	- version: 11.3.0
@@ -136,7 +136,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 7.1.5
 	- license: MIT
 - dompurify
-	- version: 3.4.18
+	- version: 3.5.1
 	- license: (MPL-2.0 OR Apache-2.0)
 - escape-html
 	- version: 1.0.3
@@ -220,7 +220,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 2.7.16
 	- license: MIT
 - webdav
-	- version: 5.11.0
+	- version: 5.12.0
 	- license: MIT
 - base64-js
 	- version: 1.5.1
