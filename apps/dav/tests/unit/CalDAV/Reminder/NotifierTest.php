@@ -259,4 +259,45 @@ class NotifierTest extends TestCase {
 
 		$this->assertEquals($notification, $return);
 	}
+
+	public static function dataOutOfRangeDates(): array {
+		return [
+			'start after year 9999' => ['10000-08-15T08:00:00+02:00', '2005-08-15T13:00:00+02:00'],
+			'start before year 0' => ['-0005-08-15T08:00:00+02:00', '2005-08-15T13:00:00+02:00'],
+			'end after year 9999' => ['2005-08-15T08:00:00+02:00', '10000-08-15T13:00:00+02:00'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataOutOfRangeDates')]
+	public function testOutOfRangeDatesAreDismissed(string $start, string $end): void {
+		/** @var INotification&MockObject $notification */
+		$notification = $this->createMock(INotification::class);
+		$notification->method('getApp')
+			->willReturn(Application::APP_ID);
+		$notification->method('getSubject')
+			->willReturn('calendar_reminder');
+		$notification->method('getSubjectParameters')
+			->willReturn([
+				'title' => 'Title of this event',
+				'start_atom' => $start,
+			]);
+		$notification->method('getMessageParameters')
+			->willReturn([
+				'title' => 'Title of this event',
+				'description' => null,
+				'location' => null,
+				'all_day' => false,
+				'start_atom' => $start,
+				'start_is_floating' => false,
+				'start_timezone' => 'Europe/Berlin',
+				'end_atom' => $end,
+				'end_is_floating' => false,
+				'end_timezone' => 'Europe/Berlin',
+				'calendar_displayname' => 'Personal',
+			]);
+
+		$this->expectException(AlreadyProcessedException::class);
+
+		$this->notifier->prepare($notification, 'en');
+	}
 }
