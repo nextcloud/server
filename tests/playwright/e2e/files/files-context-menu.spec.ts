@@ -6,7 +6,7 @@
 import type { Locator, Page } from '@playwright/test'
 
 import { expect, test } from '../../support/fixtures/files-page.ts'
-import { uploadContent } from '../../support/utils/dav.ts'
+import { mkdir, uploadContent } from '../../support/utils/dav.ts'
 
 type Sample = { t: number, poppers: { id: string, placement: string | null, cls: string, opacity: string, x: number, y: number, h: number }[] }
 
@@ -158,4 +158,41 @@ test.describe('Files: right click actions menu', () => {
 		// the menu either starts at the cursor or ends at the cursor
 		expect(Math.min(Math.abs(final.y - cursorY), Math.abs(final.y + final.h - cursorY)), log).toBeLessThan(50)
 	})
+})
+
+test('breadcrumb overflow stays at its trigger after opening a selection context menu', async ({ user, page, filesListPage }) => {
+	await page.setViewportSize({ width: 1024, height: 768 })
+	const folders = Array.from({ length: 6 }, (_, index) => `Long breadcrumb folder ${index + 1}`)
+	let path = ''
+	for (const folder of folders) {
+		path += `/${folder}`
+		await mkdir(page.request, user, path)
+	}
+	for (const file of ['first.txt', 'second.txt']) {
+		await uploadContent(page.request, user, 'hello', 'text/plain', `${path}/${file}`)
+	}
+	await filesListPage.open()
+	for (const folder of folders) {
+		await filesListPage.navigateToFolder(folder)
+	}
+	await filesListPage.selectAll()
+	await expect(filesListPage.getSelectedRowCheckboxes()).toHaveCount(2)
+
+	const breadcrumb = filesListPage.getBreadcrumbs().locator('.vue-crumb.dropdown')
+	const trigger = breadcrumb.locator('button[aria-haspopup="menu"]')
+	const popup = breadcrumb.locator('.v-popper__popper--shown')
+	await trigger.click()
+	await expect(popup).toBeVisible()
+	const initial = (await popup.boundingBox())!
+	await page.keyboard.press('Escape')
+	await expect(popup).toHaveCount(0)
+
+	await rightClick(filesListPage.getRowForFile('first.txt'))
+	await expect(page.locator('.v-popper__popper--shown [data-cy-files-list-selection-action]').first()).toBeVisible()
+	await trigger.click()
+	await expect(popup).toBeVisible()
+	const after = (await popup.boundingBox())!
+
+	expect(Math.abs(after.x - initial.x)).toBeLessThan(3)
+	expect(Math.abs(after.y - initial.y)).toBeLessThan(3)
 })
