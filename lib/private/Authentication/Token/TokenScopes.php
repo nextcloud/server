@@ -101,9 +101,11 @@ class TokenScopes {
 		if ($files !== [] && !in_array(FilesTokenScopes::FILES_READ, $files, true)) {
 			throw new \InvalidArgumentException('Files scopes require ' . FilesTokenScopes::FILES_READ);
 		}
-		// Read-only files need a permissions mask on the mounts, which does not exist yet
-		if ($files !== [] && !in_array(FilesTokenScopes::FILES_WRITE, $files, true)) {
-			throw new \InvalidArgumentException(FilesTokenScopes::FILES_READ . ' requires ' . FilesTokenScopes::FILES_WRITE);
+		// The read-only mask only covers storage writes. Mount roots, favorites, properties and
+		// trash restores in group folders bypass it, so DAV writes need the files write scope too.
+		$davWrites = array_filter($files, static fn (string $scope) => str_ends_with($scope, ':dav:write'));
+		if ($davWrites !== [] && !in_array(FilesTokenScopes::FILES_WRITE, $files, true)) {
+			throw new \InvalidArgumentException('Files DAV write scopes require ' . FilesTokenScopes::FILES_WRITE);
 		}
 
 		$scopes = array_unique($scopes);

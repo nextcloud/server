@@ -9,6 +9,7 @@
 namespace OCA\DAV\CardDAV;
 
 use OCA\DAV\CardDAV\Xml\Groups;
+use Sabre\CardDAV\ICard;
 use Sabre\DAV\Exception\ReportNotSupported;
 use Sabre\DAV\INode;
 use Sabre\DAV\PropFind;
@@ -76,7 +77,7 @@ class Plugin extends \Sabre\CardDAV\Plugin {
 			$candidateNodes = [
 				$this->server->tree->getNodeForPath($this->server->getRequestUri()),
 			];
-			if (!$candidateNodes[0] instanceof Card) {
+			if (!$candidateNodes[0] instanceof ICard) {
 				throw new ReportNotSupported('The addressbook-query report is not supported on this url with Depth: 0');
 			}
 		} else {
@@ -85,7 +86,7 @@ class Plugin extends \Sabre\CardDAV\Plugin {
 
 		$validNodes = [];
 		foreach ($candidateNodes as $node) {
-			if (!$node instanceof Card) {
+			if (!$node instanceof ICard) {
 				continue;
 			}
 
@@ -105,7 +106,7 @@ class Plugin extends \Sabre\CardDAV\Plugin {
 		foreach ($validNodes as $validNode) {
 			$contentType = $report->contentType;
 			// we theoretically support versions  3.0 and 4.0 so $vcardType should be dyncamic depending on the node
-			if ($validNode->getVersion()) {
+			if (method_exists($validNode, 'getVersion') && $validNode->getVersion()) {
 				$contentType .= '; version=' . $validNode->getVersion();
 			} elseif ($report->version) {
 				$contentType .= '; version=' . $report->version;

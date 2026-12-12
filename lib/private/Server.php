@@ -78,6 +78,7 @@ use OC\Files\Type\Loader;
 use OC\Files\View;
 use OC\FilesMetadata\FilesMetadataManager;
 use OC\FullTextSearch\FullTextSearchManager;
+use OC\Governance\LabelManager;
 use OC\Http\Client\ClientService;
 use OC\IntegrityCheck\Checker;
 use OC\IntegrityCheck\Helpers\EnvironmentHelper;
@@ -1121,6 +1122,7 @@ class Server extends ServerContainer {
 
 		$this->registerAlias(\NCU\Resource\Permission\IPermissionManager::class, PermissionManager::class);
 		$this->registerAlias(\NCU\Resource\Permission\IAccessManager::class, AccessManager::class);
+		$this->registerAlias(\NCU\Governance\ILabelManager::class, LabelManager::class);
 
 		$this->registerService(IGlobalScaleService::class, static function (ContainerInterface $c): IGlobalScaleService {
 			/** @var Coordinator $coordinator */

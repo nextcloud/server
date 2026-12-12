@@ -20,13 +20,17 @@ export class DevicesSessionsSettingsPage {
 		await expect(this.heading()).toBeVisible()
 	}
 
-	/** Product-owned id: token rows have no list or table role to scope by. */
-	tokenList(): Locator {
-		return this.page.locator('#app-tokens-table')
+	appPasswordList(): Locator {
+		return this.page.getByRole('group', { name: 'App passwords', exact: true })
 	}
 
+	sessionList(): Locator {
+		return this.page.getByRole('group', { name: 'Sessions', exact: true })
+	}
+
+	/** Rows of both lists. Product-owned ids: token rows have no list or table role to scope by. */
 	tokenRows(): Locator {
-		return this.tokenList().locator(':scope > :is([data-id], :has([data-id]))')
+		return this.page.locator(':is(#app-passwords-list, #sessions-list) > :is([data-id], :has([data-id]))')
 	}
 
 	/**
@@ -37,11 +41,11 @@ export class DevicesSessionsSettingsPage {
 	}
 
 	revokeAllButton(): Locator {
-		return this.page.getByRole('button', { name: 'Revoke all other sessions' })
+		return this.page.getByRole('button', { name: 'Revoke all other sessions and app passwords', exact: true })
 	}
 
 	revokeAllDialog(): Locator {
-		return this.page.getByRole('dialog', { name: 'Revoke all other sessions?' })
+		return this.page.getByRole('dialog', { name: 'Revoke all other sessions and app passwords?' })
 	}
 
 	async openRevokeAllDialog(): Promise<Locator> {

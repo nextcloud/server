@@ -86,3 +86,70 @@ describe('store:authtoken scopes', () => {
 		expect(token.scope).toBe(scope)
 	})
 })
+
+describe('store:authtoken lists', () => {
+	beforeEach(() => {
+		setActivePinia(createPinia())
+	})
+
+	/**
+	 * @param tokens Tokens to put into a fresh store
+	 */
+	function storeWith(tokens: Partial<IToken>[]) {
+		const store = useAuthTokenStore()
+		store.tokens = tokens.map((token) => ({ ...deviceToken, ...token }))
+		return store
+	}
+
+	it('puts session tokens only into the sessions', () => {
+		const store = storeWith([{ id: 1, type: TokenType.TEMPORARY_TOKEN }])
+
+		expect(store.sessions.map(({ id }) => id)).toEqual([1])
+		expect(store.appPasswords).toEqual([])
+	})
+
+	it('puts permanent and wipe-pending tokens only into the app passwords', () => {
+		const store = storeWith([
+			{ id: 1, type: TokenType.PERMANENT_TOKEN },
+			{ id: 2, type: TokenType.WIPING_TOKEN },
+		])
+
+		expect(store.appPasswords.map(({ id }) => id).sort()).toEqual([1, 2])
+		expect(store.sessions).toEqual([])
+	})
+
+	it('hides one-time tokens from both lists', () => {
+		const store = storeWith([{ id: 1, type: TokenType.ONETIME_TOKEN }])
+
+		expect(store.appPasswords).toEqual([])
+		expect(store.sessions).toEqual([])
+	})
+
+	it('keeps a token of an unknown type visible as an app password', () => {
+		const store = storeWith([{ id: 1, type: 99 as TokenType }])
+
+		expect(store.appPasswords.map(({ id }) => id)).toEqual([1])
+	})
+
+	it('sorts both lists by last activity, newest first', () => {
+		const store = storeWith([
+			{ id: 1, type: TokenType.PERMANENT_TOKEN, lastActivity: 100 },
+			{ id: 2, type: TokenType.PERMANENT_TOKEN, lastActivity: 300 },
+			{ id: 3, type: TokenType.TEMPORARY_TOKEN, lastActivity: 100 },
+			{ id: 4, type: TokenType.TEMPORARY_TOKEN, lastActivity: 300 },
+		])
+
+		expect(store.appPasswords.map(({ id }) => id)).toEqual([2, 1])
+		expect(store.sessions.map(({ id }) => id)).toEqual([4, 3])
+	})
+
+	it('leaves the stored order untouched', () => {
+		const store = storeWith([
+			{ id: 1, lastActivity: 100 },
+			{ id: 2, lastActivity: 300 },
+		])
+
+		expect(store.appPasswords.map(({ id }) => id)).toEqual([2, 1])
+		expect(store.tokens.map(({ id }) => id)).toEqual([1, 2])
+	})
+})
