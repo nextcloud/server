@@ -65,7 +65,7 @@
     "pinia": "^4.1.0",
     "sortablejs": "^1.15.7",
     "vue": "^3.5.47",
-    "vue-router": "^5.5.1",
+    "vue-router": "^5.6.1",
     "vuedraggable": "4.1.0",
     "vuex": "^4.1.0",
     "webdav": "^5.12.0"
