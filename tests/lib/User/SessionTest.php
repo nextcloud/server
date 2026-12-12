@@ -71,8 +71,7 @@ class SessionTest extends TestCase {
 		parent::setUp();
 
 		$this->timeFactory = $this->createMock(ITimeFactory::class);
-		$this->timeFactory->expects($this->any())
-			->method('getTime')
+		$this->timeFactory->method('getTime')
 			->willReturn(10000);
 		$this->tokenProvider = $this->createMock(IProvider::class);
 		$this->config = $this->createMock(IConfig::class);
@@ -178,11 +177,9 @@ class SessionTest extends TestCase {
 			->getMock();
 
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())
-			->method('isEnabled')
+		$user->method('isEnabled')
 			->willReturn(true);
-		$user->expects($this->any())
-			->method('getUID')
+		$user->method('getUID')
 			->willReturn('foo');
 		$user->expects($this->once())
 			->method('updateLastLoginTimestamp');
@@ -245,8 +242,7 @@ class SessionTest extends TestCase {
 			->getMock();
 
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->any())
-			->method('isEnabled')
+		$user->method('isEnabled')
 			->willReturn(false);
 		$user->expects($this->never())
 			->method('updateLastLoginTimestamp');
@@ -549,7 +545,6 @@ class SessionTest extends TestCase {
 			->with('token_auth_enforced', false)
 			->willReturn(true);
 		$request
-			->expects($this->any())
 			->method('getRemoteAddress')
 			->willReturn('192.168.0.1');
 		$this->throttler
@@ -557,7 +552,6 @@ class SessionTest extends TestCase {
 			->method('sleepDelayOrThrowOnMax')
 			->with('192.168.0.1');
 		$this->throttler
-			->expects($this->any())
 			->method('getDelay')
 			->with('192.168.0.1')
 			->willReturn(0);
@@ -636,7 +630,6 @@ class SessionTest extends TestCase {
 			->method('set')
 			->with('app_password', 'I-AM-AN-APP-PASSWORD');
 		$request
-			->expects($this->any())
 			->method('getRemoteAddress')
 			->willReturn('192.168.0.1');
 		$this->throttler
@@ -644,7 +637,6 @@ class SessionTest extends TestCase {
 			->method('sleepDelayOrThrowOnMax')
 			->with('192.168.0.1');
 		$this->throttler
-			->expects($this->any())
 			->method('getDelay')
 			->with('192.168.0.1')
 			->willReturn(0);
@@ -721,7 +713,6 @@ class SessionTest extends TestCase {
 			->willReturn(true);
 
 		$request
-			->expects($this->any())
 			->method('getRemoteAddress')
 			->willReturn('192.168.0.1');
 		$this->throttler
@@ -729,7 +720,6 @@ class SessionTest extends TestCase {
 			->method('sleepDelayOrThrowOnMax')
 			->with('192.168.0.1');
 		$this->throttler
-			->expects($this->any())
 			->method('getDelay')
 			->with('192.168.0.1')
 			->willReturn(0);
@@ -1068,8 +1058,7 @@ class SessionTest extends TestCase {
 			->method('getToken')
 			->willReturn($oldTokenObject);
 
-		$user->expects($this->any())
-			->method('getUID')
+		$user->method('getUID')
 			->willReturn('foo');
 		$userSession->expects($this->once())
 			->method('setMagicInCookie');
@@ -1458,8 +1447,7 @@ class SessionTest extends TestCase {
 			->disableOriginalConstructor()
 			->getMock();
 
-		$manager->expects($this->any())
-			->method('get')
+		$manager->method('get')
 			->willReturnCallback(function ($uid) use ($users) {
 				return $users[$uid];
 			});
@@ -1472,8 +1460,7 @@ class SessionTest extends TestCase {
 				'validateSession'
 			])
 			->getMock();
-		$userSession->expects($this->any())
-			->method('validateSession');
+		$userSession->method('validateSession');
 
 		$this->assertEquals($users['foo'], $userSession->getUser());
 
@@ -1993,7 +1980,6 @@ class SessionTest extends TestCase {
 			->method('sleepDelayOrThrowOnMax')
 			->with('192.168.0.1');
 		$this->throttler
-			->expects($this->any())
 			->method('getDelay')
 			->with('192.168.0.1')
 			->willReturn(0);
@@ -2056,7 +2042,6 @@ class SessionTest extends TestCase {
 			->method('sleepDelayOrThrowOnMax')
 			->with('192.168.0.1');
 		$this->throttler
-			->expects($this->any())
 			->method('getDelay')
 			->with('192.168.0.1')
 			->willReturn(0);

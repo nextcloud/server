@@ -69,7 +69,6 @@ class ClientFlowLoginControllerTest extends TestCase {
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->l10n
-			->expects($this->any())
 			->method('t')
 			->willReturnCallback(function ($text, $parameters = []) {
 				return vsprintf($text, $parameters);
@@ -408,7 +407,6 @@ class ClientFlowLoginControllerTest extends TestCase {
 			->method('getServerHost')
 			->willReturn('example.com');
 		$this->request
-			->expects($this->any())
 			->method('getHeader')
 			->willReturn('');
 
@@ -573,7 +571,6 @@ class ClientFlowLoginControllerTest extends TestCase {
 			->method('getServerHost')
 			->willReturn('example.com');
 		$this->request
-			->expects($this->any())
 			->method('getHeader')
 			->willReturn('');
 

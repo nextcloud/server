@@ -40,11 +40,9 @@ trait ClientServiceTrait {
 	protected function setUpClientServiceTrait() {
 		$this->clientService = $this->createMock(IClientService::class);
 		$this->client = $this->createMock(IClient::class);
-		$this->clientService->expects($this->any())
-			->method('newClient')
+		$this->clientService->method('newClient')
 			->willReturn($this->client);
-		$this->client->expects($this->any())
-			->method('get')
+		$this->client->method('get')
 			->willReturnCallback(function ($url) {
 				if (!isset($this->expectedGetRequests[$url])) {
 					throw new \Exception('unexpected request: ' . $url);
@@ -55,14 +53,12 @@ trait ClientServiceTrait {
 					throw $result;
 				} else {
 					$response = $this->createMock(IResponse::class);
-					$response->expects($this->any())
-						->method('getBody')
+					$response->method('getBody')
 						->willReturn($result);
 					return $response;
 				}
 			});
-		$this->client->expects($this->any())
-			->method('post')
+		$this->client->method('post')
 			->willReturnCallback(function ($url) {
 				if (!isset($this->expectedPostRequests[$url])) {
 					throw new \Exception('unexpected request: ' . $url);
@@ -73,8 +69,7 @@ trait ClientServiceTrait {
 					throw $result;
 				} else {
 					$response = $this->createMock(IResponse::class);
-					$response->expects($this->any())
-						->method('getBody')
+					$response->method('getBody')
 						->willReturn($result);
 					return $response;
 				}

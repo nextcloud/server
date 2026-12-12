@@ -55,14 +55,11 @@ class PreviewMigrationJobTest extends TestCase {
 		$this->previewMapper = Server::get(PreviewMapper::class);
 		$this->config = Server::get(IConfig::class);
 		$this->appConfig = $this->createMock(IAppConfig::class);
-		$this->appConfig->expects($this->any())
-			->method('getValueBool')
+		$this->appConfig->method('getValueBool')
 			->willReturn(false);
-		$this->appConfig->expects($this->any())
-			->method('setValueBool')
+		$this->appConfig->method('setValueBool')
 			->willReturn(true);
-		$this->appConfig->expects($this->any())
-			->method('getValueInt')
+		$this->appConfig->method('getValueInt')
 			->willReturnCallback(fn (string $app, string $key): int => match ([$app, $key]) {
 				['core', ConfigLexicon::PREVIEW_MIGRATION_MAX_PARALLEL_JOBS] => $this->maxParallelJobs,
 			});

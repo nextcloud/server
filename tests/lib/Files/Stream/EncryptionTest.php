@@ -60,7 +60,7 @@ class EncryptionTest extends \Test\TestCase {
 			->disableOriginalConstructor()
 			->onlyMethods(['getAccessList'])
 			->getMock();
-		$file->expects($this->any())->method('getAccessList')->willReturn([]);
+		$file->method('getAccessList')->willReturn([]);
 		$util = $this->getMockBuilder('\OC\Encryption\Util')
 			->onlyMethods(['getUidAndFilename'])
 			->setConstructorArgs([new View(), new \OC\User\Manager(
@@ -70,17 +70,16 @@ class EncryptionTest extends \Test\TestCase {
 				$this->createMock(LoggerInterface::class),
 			), $groupManager, $config, $arrayCache])
 			->getMock();
-		$util->expects($this->any())
-			->method('getUidAndFilename')
+		$util->method('getUidAndFilename')
 			->willReturn(['user1', $internalPath]);
-		$storage->expects($this->any())->method('getCache')->willReturn($cache);
+		$storage->method('getCache')->willReturn($cache);
 		$entry = new CacheEntry([
 			'fileid' => 5,
 			'encryptedVersion' => 2,
 			'unencrypted_size' => $unencryptedSizeOnClose,
 		]);
-		$cache->expects($this->any())->method('get')->willReturn($entry);
-		$cache->expects($this->any())->method('update')->with(5, ['encrypted' => 3, 'encryptedVersion' => 3, 'unencrypted_size' => $unencryptedSizeOnClose]);
+		$cache->method('get')->willReturn($entry);
+		$cache->method('update')->with(5, ['encrypted' => 3, 'encryptedVersion' => 3, 'unencrypted_size' => $unencryptedSizeOnClose]);
 
 		return $wrapper::wrap(
 			$source,
@@ -115,7 +114,7 @@ class EncryptionTest extends \Test\TestCase {
 	): void {
 		// build mocks
 		$encryptionModuleMock = $this->createMock(IEncryptionModule::class);
-		$encryptionModuleMock->expects($this->any())->method('needDetailedAccessList')->willReturn(!$isMasterKeyUsed);
+		$encryptionModuleMock->method('needDetailedAccessList')->willReturn(!$isMasterKeyUsed);
 		$encryptionModuleMock->expects($this->once())
 			->method('getUnencryptedBlockSize')->willReturn(99);
 		$encryptionModuleMock->expects($this->once())
@@ -136,8 +135,7 @@ class EncryptionTest extends \Test\TestCase {
 		}
 		$utilMock = $this->getMockBuilder(Util::class)
 			->disableOriginalConstructor()->getMock();
-		$utilMock->expects($this->any())
-			->method('getHeaderSize')
+		$utilMock->method('getHeaderSize')
 			->willReturn(8192);
 
 		// get a instance of the stream wrapper
@@ -299,8 +297,7 @@ class EncryptionTest extends \Test\TestCase {
 		$wrapper = $this->getMockBuilder(Encryption::class)
 			->onlyMethods(['parentStreamSeek'])
 			->getMock();
-		$wrapper->expects($this->any())
-			->method('parentStreamSeek')
+		$wrapper->method('parentStreamSeek')
 			->willReturn(false);
 
 		$expectedData = file_get_contents(\OC::$SERVERROOT . '/tests/data/' . $testFile);
@@ -340,13 +337,13 @@ class EncryptionTest extends \Test\TestCase {
 			->onlyMethods(['getId', 'getDisplayName', 'begin', 'end', 'encrypt', 'decrypt', 'update', 'shouldEncrypt', 'getUnencryptedBlockSize', 'isReadable', 'encryptAll', 'prepareDecryptAll', 'isReadyForUser', 'needDetailedAccessList'])
 			->getMock();
 
-		$encryptionModule->expects($this->any())->method('getId')->willReturn('UNIT_TEST_MODULE');
-		$encryptionModule->expects($this->any())->method('getDisplayName')->willReturn('Unit test module');
-		$encryptionModule->expects($this->any())->method('begin')->willReturn([]);
-		$encryptionModule->expects($this->any())->method('end')->willReturn('');
-		$encryptionModule->expects($this->any())->method('isReadable')->willReturn(true);
-		$encryptionModule->expects($this->any())->method('needDetailedAccessList')->willReturn(false);
-		$encryptionModule->expects($this->any())->method('encrypt')->willReturnCallback(function ($data) {
+		$encryptionModule->method('getId')->willReturn('UNIT_TEST_MODULE');
+		$encryptionModule->method('getDisplayName')->willReturn('Unit test module');
+		$encryptionModule->method('begin')->willReturn([]);
+		$encryptionModule->method('end')->willReturn('');
+		$encryptionModule->method('isReadable')->willReturn(true);
+		$encryptionModule->method('needDetailedAccessList')->willReturn(false);
+		$encryptionModule->method('encrypt')->willReturnCallback(function ($data) {
 			// simulate different block size by adding some padding to the data
 			if (isset($data[6125])) {
 				return str_pad($data, 8192, 'X');
@@ -354,16 +351,16 @@ class EncryptionTest extends \Test\TestCase {
 			// last block
 			return $data;
 		});
-		$encryptionModule->expects($this->any())->method('decrypt')->willReturnCallback(function ($data) {
+		$encryptionModule->method('decrypt')->willReturnCallback(function ($data) {
 			if (isset($data[8191])) {
 				return substr($data, 0, 6126);
 			}
 			// last block
 			return $data;
 		});
-		$encryptionModule->expects($this->any())->method('update')->willReturn(true);
-		$encryptionModule->expects($this->any())->method('shouldEncrypt')->willReturn(true);
-		$encryptionModule->expects($this->any())->method('getUnencryptedBlockSize')->willReturn(6126);
+		$encryptionModule->method('update')->willReturn(true);
+		$encryptionModule->method('shouldEncrypt')->willReturn(true);
+		$encryptionModule->method('getUnencryptedBlockSize')->willReturn(6126);
 		return $encryptionModule;
 	}
 }

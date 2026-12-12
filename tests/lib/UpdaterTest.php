@@ -65,11 +65,11 @@ class UpdaterTest extends TestCase {
 	 */
 	#[\PHPUnit\Framework\Attributes\DataProvider('versionCompatibilityTestData')]
 	public function testIsUpgradePossible($oldVersion, $newVersion, $allowedVersions, $result, $debug = false, $vendor = 'nextcloud'): void {
-		$this->getAutoMock(IConfig::class)->expects($this->any())
+		$this->getAutoMock(IConfig::class)
 			->method('getSystemValueBool')
 			->with('debug', false)
 			->willReturn($debug);
-		$this->getAutoMock(IConfig::class)->expects($this->any())
+		$this->getAutoMock(IConfig::class)
 			->method('getAppValue')
 			->with('core', 'vendor', '')
 			->willReturn($vendor);

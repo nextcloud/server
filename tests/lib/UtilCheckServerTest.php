@@ -32,8 +32,7 @@ class UtilCheckServerTest extends \Test\TestCase {
 			->disableOriginalConstructor()
 			->getMock();
 
-		$config->expects($this->any())
-			->method('getValue')
+		$config->method('getValue')
 			->willReturnCallback(function ($key, $default) use ($systemOptions) {
 				return $systemOptions[$key] ?? $default;
 			});

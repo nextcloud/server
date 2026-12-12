@@ -39,8 +39,7 @@ class RepairInvalidSharesTest extends TestCase {
 		$config = $this->getMockBuilder(IConfig::class)
 			->disableOriginalConstructor()
 			->getMock();
-		$config->expects($this->any())
-			->method('getSystemValueString')
+		$config->method('getSystemValueString')
 			->with('version')
 			->willReturn('12.0.0.0');
 

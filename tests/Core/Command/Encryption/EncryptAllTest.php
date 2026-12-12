@@ -40,8 +40,7 @@ class EncryptAllTest extends TestCase {
 		$this->encryptionModule = $this->createMock(IEncryptionModule::class);
 		$this->questionHelper = $this->createMock(QuestionHelper::class);
 		$this->consoleInput = $this->createMock(InputInterface::class);
-		$this->consoleInput->expects($this->any())
-			->method('isInteractive')
+		$this->consoleInput->method('isInteractive')
 			->willReturn(true);
 		$this->consoleOutput = $this->createMock(OutputInterface::class);
 	}

@@ -3962,8 +3962,7 @@ class ManagerTest extends \Test\TestCase {
 
 		$roomShareProvider = $this->createMock(IShareProvider::class);
 
-		$factory->expects($this->any())
-			->method('getProviderForType')
+		$factory->method('getProviderForType')
 			->willReturnCallback(function ($shareType) use ($roomShareProvider) {
 				if ($shareType !== IShare::TYPE_ROOM) {
 					throw new ProviderException();
@@ -4457,7 +4456,7 @@ class ManagerTest extends \Test\TestCase {
 	}
 
 	public function testUpdateShareUser(): void {
-		$this->userManager->expects($this->any())->method('userExists')->willReturn(true);
+		$this->userManager->method('userExists')->willReturn(true);
 
 		$manager = $this->createManagerMock()
 			->onlyMethods([
@@ -5510,7 +5509,7 @@ class ManagerTest extends \Test\TestCase {
 	#[DataProvider('dataTestShareProviderExists')]
 	public function testShareProviderExists($shareType, $expected): void {
 		$factory = $this->getMockBuilder('OCP\Share\IProviderFactory')->getMock();
-		$factory->expects($this->any())->method('getProviderForType')
+		$factory->method('getProviderForType')
 			->willReturnCallback(function ($id) {
 				if ($id === IShare::TYPE_USER) {
 					return true;

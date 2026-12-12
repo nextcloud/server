@@ -132,8 +132,7 @@ class ContactsStoreTest extends TestCase {
 	public function testGetContactsWithoutBinaryImage(): void {
 		/** @var IUser|MockObject $user */
 		$user = $this->createMock(IUser::class);
-		$this->urlGenerator->expects($this->any())
-			->method('linkToRouteAbsolute')
+		$this->urlGenerator->method('linkToRouteAbsolute')
 			->with('core.GuestAvatar.getAvatar', $this->anything())
 			->willReturn('https://urlToNcAvatar.test');
 		$this->contactsManager->expects($this->once())
@@ -775,8 +774,7 @@ class ContactsStoreTest extends TestCase {
 
 		/** @var IUser|MockObject $user */
 		$user = $this->createMock(IUser::class);
-		$this->contactsManager->expects($this->any())
-			->method('search')
+		$this->contactsManager->method('search')
 			->willReturn([
 				[
 					'UID' => 'a567',
@@ -802,8 +800,7 @@ class ContactsStoreTest extends TestCase {
 					'isLocalSystemBook' => false,
 				],
 			]);
-		$user->expects($this->any())
-			->method('getUID')
+		$user->method('getUID')
 			->willReturn('user123');
 
 		// Complete match on UID should match
@@ -862,8 +859,7 @@ class ContactsStoreTest extends TestCase {
 
 		/** @var IUser|MockObject $user */
 		$user = $this->createMock(IUser::class);
-		$this->contactsManager->expects($this->any())
-			->method('search')
+		$this->contactsManager->method('search')
 			->willReturn([
 				[
 					'UID' => 'a567',
@@ -889,8 +885,7 @@ class ContactsStoreTest extends TestCase {
 					'isLocalSystemBook' => false,
 				],
 			]);
-		$user->expects($this->any())
-			->method('getUID')
+		$user->method('getUID')
 			->willReturn('user123');
 
 		// Complete match on UID should not match
@@ -968,8 +963,7 @@ class ContactsStoreTest extends TestCase {
 					'isLocalSystemBook' => true
 				],
 			]);
-		$user->expects($this->any())
-			->method('getUID')
+		$user->method('getUID')
 			->willReturn('user123');
 
 		$entry = $this->contactsStore->findOne($user, 0, 'a567');
@@ -999,8 +993,7 @@ class ContactsStoreTest extends TestCase {
 					'isLocalSystemBook' => false
 				],
 			]);
-		$user->expects($this->any())
-			->method('getUID')
+		$user->method('getUID')
 			->willReturn('user123');
 
 		$entry = $this->contactsStore->findOne($user, 4, 'darren@roner.au');

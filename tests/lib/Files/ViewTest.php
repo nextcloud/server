@@ -1642,8 +1642,7 @@ class ViewTest extends \Test\TestCase {
 
 		/** @var IMountProvider|\PHPUnit\Framework\MockObject\MockObject $mountProvider */
 		$mountProvider = $this->createMock(IMountProvider::class);
-		$mountProvider->expects($this->any())
-			->method('getMountsForUser')
+		$mountProvider->method('getMountsForUser')
 			->willReturn($mounts);
 
 		$mountProviderCollection = Server::get(IMountProviderCollection::class);
@@ -2291,8 +2290,7 @@ class ViewTest extends \Test\TestCase {
 			->onlyMethods([$operation, 'getMetaData', 'filemtime'])
 			->getMock();
 
-		$storage->expects($this->any())
-			->method('getMetaData')
+		$storage->method('getMetaData')
 			->willReturn([
 				'mtime' => 1885434487,
 				'etag' => '',
@@ -2300,8 +2298,7 @@ class ViewTest extends \Test\TestCase {
 				'permissions' => Constants::PERMISSION_ALL,
 				'size' => 3
 			]);
-		$storage->expects($this->any())
-			->method('filemtime')
+		$storage->method('filemtime')
 			->willReturn(123456789);
 
 		$sourcePath = 'original.txt';
@@ -2486,8 +2483,7 @@ class ViewTest extends \Test\TestCase {
 			->onlyMethods([$storageOperation, 'getMetaData', 'filemtime'])
 			->getMock();
 
-		$storage2->expects($this->any())
-			->method('getMetaData')
+		$storage2->method('getMetaData')
 			->willReturn([
 				'mtime' => 1885434487,
 				'etag' => '',
@@ -2495,8 +2491,7 @@ class ViewTest extends \Test\TestCase {
 				'permissions' => Constants::PERMISSION_ALL,
 				'size' => 3
 			]);
-		$storage2->expects($this->any())
-			->method('filemtime')
+		$storage2->method('filemtime')
 			->willReturn(123456789);
 
 		$sourcePath = 'original.txt';
@@ -2625,15 +2620,13 @@ class ViewTest extends \Test\TestCase {
 			->onlyMethods(['preCallback', 'postCallback'])
 			->getMock();
 
-		$eventHandler->expects($this->any())
-			->method('preCallback')
+		$eventHandler->method('preCallback')
 			->willReturnCallback(
 				function () use ($view, $path, $onMountPoint, &$lockTypePre): void {
 					$lockTypePre = $this->getFileLockType($view, $path, $onMountPoint);
 				}
 			);
-		$eventHandler->expects($this->any())
-			->method('postCallback')
+		$eventHandler->method('postCallback')
 			->willReturnCallback(
 				function () use ($view, $path, $onMountPoint, &$lockTypePost): void {
 					$lockTypePost = $this->getFileLockType($view, $path, $onMountPoint);
@@ -2690,8 +2683,7 @@ class ViewTest extends \Test\TestCase {
 		$mount->expects($this->once())
 			->method('removeMount')
 			->willReturn(true);
-		$mount->expects($this->any())
-			->method('getInternalPath')
+		$mount->method('getInternalPath')
 			->willReturn('');
 
 		// Register mount

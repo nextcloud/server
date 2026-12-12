@@ -69,7 +69,6 @@ class ManagerTest extends TestCase {
 			->with('lib')
 			->willReturn($this->l10n);
 		$this->l10n
-			->expects($this->any())
 			->method('t')
 			->willReturnArgument(0);
 
@@ -230,7 +229,6 @@ class ManagerTest extends TestCase {
 			->with('lib')
 			->willReturn($this->l10n);
 		$this->l10n
-			->expects($this->any())
 			->method('t')
 			->willReturnArgument(0);
 

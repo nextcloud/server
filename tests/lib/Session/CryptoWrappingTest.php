@@ -33,13 +33,11 @@ class CryptoWrappingTest extends TestCase {
 		$this->crypto = $this->getMockBuilder('OCP\Security\ICrypto')
 			->disableOriginalConstructor()
 			->getMock();
-		$this->crypto->expects($this->any())
-			->method('encrypt')
+		$this->crypto->method('encrypt')
 			->willReturnCallback(function ($input) {
 				return $input;
 			});
-		$this->crypto->expects($this->any())
-			->method('decrypt')
+		$this->crypto->method('decrypt')
 			->willReturnCallback(function ($input) {
 				if ($input === '') {
 					return '';

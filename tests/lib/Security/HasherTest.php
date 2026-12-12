@@ -126,7 +126,6 @@ class HasherTest extends \Test\TestCase {
 	#[\PHPUnit\Framework\Attributes\DataProvider('hashProviders70_71')]
 	public function testVerify($password, $hash, $expected): void {
 		$this->getAutoMock(IConfig::class)
-			->expects($this->any())
 			->method('getSystemValue')
 			->willReturnCallback(function ($key, $default) {
 				if ($key === 'passwordsalt') {
