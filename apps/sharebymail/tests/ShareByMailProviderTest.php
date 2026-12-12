@@ -20,6 +20,7 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
+use OCP\HintException;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IL10N;
@@ -1663,6 +1664,31 @@ class ShareByMailProviderTest extends TestCase {
 		$instance->expects($this->never())->method('sendPasswordToOwner');
 
 		$this->assertTrue($instance->sendMailNotification($share));
+	}
+
+	public function testSendMailNotificationThrowsWhenNoEmailIsValid(): void {
+		$instance = $this->getInstance(['sendEmail', 'sendPassword', 'removeShareFromTable']);
+		$share = $this->createMock(IShare::class);
+		$share->method('getId')->willReturn('42');
+		$share->method('getSharedWith')->willReturn('not-an-email');
+
+		$instance->expects($this->once())->method('removeShareFromTable')->with(42);
+		$instance->expects($this->never())->method('sendEmail');
+		$instance->expects($this->never())->method('sendPassword');
+
+		try {
+			$instance->sendMailNotification($share);
+			$this->fail('Expected HintException to be thrown');
+		} catch (HintException $e) {
+			$this->assertSame(
+				'Failed to send share by mail. Could not find a valid email address: not-an-email',
+				$e->getMessage(),
+			);
+			$this->assertSame(
+				'Failed to send share by email. Got an invalid email address',
+				$e->getHint(),
+			);
+		}
 	}
 
 	public function testSendMailNotificationWithSameUserAndUserEmailAndNote(): void {
