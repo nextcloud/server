@@ -14,6 +14,7 @@ use OCP\IAddressBookWritable;
 use OCP\ICreateContactFromString;
 use OCP\IURLGenerator;
 use Sabre\VObject\Component\VCard;
+use Sabre\VObject\ParseException;
 use Sabre\VObject\Property;
 use Sabre\VObject\Reader;
 use Sabre\VObject\UUIDUtil;
@@ -102,7 +103,13 @@ class AddressBookImpl implements ICreateContactFromString, IAddressBookEnabled, 
 
 		$vCards = [];
 		foreach ($results as $result) {
-			$vCards[] = $this->vCard2Array($result['uri'], $this->readCard($result['carddata']), $withTypes);
+			try {
+				$vCard = $this->readCard($result['carddata']);
+			} catch (ParseException) {
+				// A card that can not be parsed can not be returned, the others still can
+				continue;
+			}
+			$vCards[] = $this->vCard2Array($result['uri'], $vCard, $withTypes);
 		}
 
 		return $vCards;
@@ -257,6 +264,10 @@ class AddressBookImpl implements ICreateContactFromString, IAddressBookEnabled, 
 		];
 
 		foreach ($vCard->children() as $property) {
+			if (!$property instanceof Property) {
+				// Components are not valid in a vCard and have no value
+				continue;
+			}
 			if ($property->name === 'PHOTO' && in_array($property->getValueType(), ['BINARY', 'URI'], true)) {
 				$url = $this->urlGenerator->getAbsoluteURL(
 					$this->urlGenerator->linkTo('', 'remote.php') . '/dav/');
