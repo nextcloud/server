@@ -1145,10 +1145,10 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 			}
 
 			if ($removingPhoto) {
-				if (str_starts_with($line, ' ')) {
+				if (str_starts_with($line, ' ') || str_starts_with($line, "\t")) {
 					continue;
 				}
-				// No leading space means this is a new property
+				// No leading whitespace means this is a new property
 				$removingPhoto = false;
 			}
 
