@@ -21,6 +21,10 @@ class SenderDomainAwareCloudFederationNotification extends CloudFederationNotifi
 	#[\Override]
 	public function getMessage(): array {
 		$message = parent::getMessage();
+		// the top-level providerId is deprecated and optional
+		if (($message['providerId'] ?? '') === '') {
+			unset($message['providerId']);
+		}
 		$message['senderDomain'] = $this->senderDomain;
 		if ($this->shareType !== null) {
 			$message['shareType'] = $this->shareType;

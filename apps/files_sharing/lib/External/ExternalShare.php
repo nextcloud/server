@@ -44,6 +44,10 @@ use OCP\Share\IShare;
  * @method void setMountpointHash(string $mountPointHash)
  * @method int getAccepted()
  * @method void setAccepted(int $accepted)
+ * @method string|null getOcmIssuer()
+ * @method void setOcmIssuer(?string $ocmIssuer)
+ * @method string|null getOcmResourceType()
+ * @method void setOcmResourceType(?string $ocmResourceType)
  *
  * @psalm-import-type Files_SharingRemoteShare from ResponseDefinitions
  */
@@ -62,6 +66,8 @@ class ExternalShare extends SnowflakeAwareEntity implements \JsonSerializable {
 	protected ?string $mountpoint = null;
 	protected ?string $mountpointHash = null;
 	protected ?int $accepted = null;
+	protected ?string $ocmIssuer = null;
+	protected ?string $ocmResourceType = null;
 
 	public function __construct() {
 		$this->addType('id', Types::STRING); // Stored as a bigint
@@ -79,6 +85,8 @@ class ExternalShare extends SnowflakeAwareEntity implements \JsonSerializable {
 		$this->addType('mountpoint', Types::STRING);
 		$this->addType('mountpointHash', Types::STRING);
 		$this->addType('accepted', Types::INTEGER);
+		$this->addType('ocmIssuer', Types::STRING);
+		$this->addType('ocmResourceType', Types::STRING);
 	}
 
 	public function setMountpoint(string $mountPoint): void {

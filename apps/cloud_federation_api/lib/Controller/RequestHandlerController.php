@@ -19,6 +19,7 @@ use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\Attribute\OpenAPI;
 use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\JSONResponse;
+use OCP\AppFramework\Http\Response;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Federation\Exceptions\ActionNotSupportedException;
 use OCP\Federation\Exceptions\AuthenticationFailedException;
@@ -32,6 +33,7 @@ use OCP\Federation\ICloudIdManager;
 use OCP\Federation\ISenderDomainAwareCloudFederationProvider;
 use OCP\Federation\ISignedCloudFederationProvider;
 use OCP\Federation\IValidationAwareCloudFederationProvider;
+use OCP\Federation\IVerifiedResourceCloudFederationProvider;
 use OCP\IAppConfig;
 use OCP\IGroupManager;
 use OCP\IRequest;
@@ -104,6 +106,7 @@ class RequestHandlerController extends Controller {
 	#[BruteForceProtection(action: 'receiveFederatedShare')]
 	#[FederationRateLimit(limit: 5, period: 1200)]
 	public function addShare($shareWith, $name, $description, $providerId, $owner, $ownerDisplayName, $sharedBy, $sharedByDisplayName, $protocol, $shareType, $resourceType) {
+		$signedRequest = null;
 		if (!$this->appConfig->getValueBool('core', OCMSignatoryManager::APPCONFIG_SIGN_DISABLED, lazy: true)) {
 			try {
 				// if request is signed and well signed, no exceptions are thrown
@@ -231,7 +234,11 @@ class RequestHandlerController extends Controller {
 			if ($provider instanceof IValidationAwareCloudFederationProvider) {
 				$provider->validateShare($share);
 			}
-			$provider->shareReceived($share);
+			if ($provider instanceof IVerifiedResourceCloudFederationProvider && $signedRequest !== null) {
+				$provider->verifiedShareReceived($share, $signedRequest->getOrigin());
+			} else {
+				$provider->shareReceived($share);
+			}
 		} catch (BadRequestException $e) {
 			return new JSONResponse($e->getReturnMessage(), Http::STATUS_BAD_REQUEST);
 		} catch (ProviderDoesNotExistsException $e) {
@@ -295,9 +302,9 @@ class RequestHandlerController extends Controller {
 	 * @param string|null $senderDomain Domain of the sending server
 	 * @param string|null $shareType Type of the recipient the notification is about, e.g. user
 	 *
-	 * @return JSONResponse<Http::STATUS_CREATED, array<string, mixed>, array{}>|JSONResponse<Http::STATUS_BAD_REQUEST, CloudFederationAPIValidationError, array{}>|JSONResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_IMPLEMENTED, CloudFederationAPIError, array{}>
+	 * @return Response<Http::STATUS_CREATED, array{}>|JSONResponse<Http::STATUS_CREATED, array<string, mixed>, array{}>|JSONResponse<Http::STATUS_BAD_REQUEST, CloudFederationAPIValidationError, array{}>|JSONResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_IMPLEMENTED, CloudFederationAPIError, array{}>
 	 *
-	 * 201: The notification was successfully received
+	 * 201: The notification was successfully received. The body is empty for share removals and permission changes handled as verified resource notifications
 	 * 400: Bad request due to invalid parameters, e.g. when `type` is invalid or missing
 	 * 403: Getting resource is not allowed
 	 * 501: The resource type or the notification type is not supported
@@ -314,6 +321,7 @@ class RequestHandlerController extends Controller {
 				$notificationType === null
 				|| $senderDomain === ''
 				|| ($resourceType === null && $shareType === null)
+				|| ($resourceType === null && in_array($notificationType, ['SHARE_UNSHARED', 'SHARE_CHANGE_PERMISSION'], true))
 			) {
 				$missingArguments = true;
 			}
@@ -338,6 +346,7 @@ class RequestHandlerController extends Controller {
 			);
 		}
 		$notification ??= [];
+		$verifiedResourceNotification = false;
 
 		$signedRequest = null;
 		if (!$this->appConfig->getValueBool('core', OCMSignatoryManager::APPCONFIG_SIGN_DISABLED, lazy: true)) {
@@ -369,10 +378,20 @@ class RequestHandlerController extends Controller {
 		try {
 			$provider = $this->cloudFederationProviderManager->getCloudFederationProvider($resourceType);
 			if ($senderDomain !== null) {
-				if (!$provider instanceof ISenderDomainAwareCloudFederationProvider || $signedRequest === null) {
+				if ($signedRequest === null) {
 					throw new ActionNotSupportedException($notificationType);
 				}
-				$result = $provider->senderDomainAwareNotificationReceived($notificationType, $providerId, $notification, $signedRequest->getOrigin(), $shareType);
+				if ($provider instanceof IVerifiedResourceCloudFederationProvider
+					&& is_string($resourceType)
+					&& in_array($notificationType, ['SHARE_UNSHARED', 'SHARE_CHANGE_PERMISSION'], true)) {
+					$provider->verifiedResourceNotificationReceived($notificationType, $resourceType, $notification, $signedRequest->getOrigin(), $shareType);
+					$verifiedResourceNotification = true;
+					$result = [];
+				} elseif ($provider instanceof ISenderDomainAwareCloudFederationProvider) {
+					$result = $provider->senderDomainAwareNotificationReceived($notificationType, $providerId, $notification, $signedRequest->getOrigin(), $shareType);
+				} else {
+					throw new ActionNotSupportedException($notificationType);
+				}
 			} else {
 				$result = $provider->notificationReceived($notificationType, $providerId, $notification);
 			}
@@ -433,7 +452,9 @@ class RequestHandlerController extends Controller {
 
 		$this->dispatchNotificationReceived($notificationObject);
 
-		return new JSONResponse($result, Http::STATUS_CREATED);
+		return $verifiedResourceNotification
+			? new Response(Http::STATUS_CREATED)
+			: new JSONResponse($result, Http::STATUS_CREATED);
 	}
 
 	private function dispatchNotificationReceived(ICloudFederationNotification $notification): void {

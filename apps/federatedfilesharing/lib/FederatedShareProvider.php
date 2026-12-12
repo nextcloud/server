@@ -312,11 +312,14 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 	 */
 	#[\Override]
 	public function update(IShare $share): IShare {
+		// the recipient of a file shared by its local owner is told about new permissions
+		$previousPermissions = $this->isOwnFileShare($share) ? $this->getShareById($share->getId())->getPermissions() : null;
+
 		/*
 		 * We allow updating the permissions of federated shares
 		 */
 		$qb = $this->dbConnection->getQueryBuilder();
-		$qb->update('share')
+		$updatedRows = $qb->update('share')
 			->where($qb->expr()->eq('id', $qb->createNamedParameter($share->getId())))
 			->set('permissions', $qb->createNamedParameter($share->getPermissions()))
 			->set('uid_owner', $qb->createNamedParameter($share->getShareOwner()))
@@ -333,9 +336,29 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 		 */
 		if ($this->shouldNotifyRemote($share)) {
 			$this->sendPermissionUpdate($share);
+		} elseif ($updatedRows > 0 && $previousPermissions !== null
+			&& (($previousPermissions ^ $share->getPermissions()) & (Constants::PERMISSION_READ | Constants::PERMISSION_UPDATE | Constants::PERMISSION_SHARE)) !== 0) {
+			$this->sendPermissionUpdateToRecipient($share);
 		}
 
 		return $share;
+	}
+
+	private function isOwnFileShare(IShare $share): bool {
+		return $share->getShareType() === IShare::TYPE_REMOTE
+			&& $share->getNodeType() === 'file'
+			&& $share->getShareOwner() === $share->getSharedBy()
+			&& $this->userManager->userExists($share->getShareOwner());
+	}
+
+	private function sendPermissionUpdateToRecipient(IShare $share): void {
+		try {
+			$remote = $this->cloudIdManager->resolveCloudId($share->getSharedWith())->getRemote();
+			$this->notifications->sendRecipientPermissionChange($remote, $share->getId(), $share->getToken(), $share->getPermissions());
+		} catch (\Exception $e) {
+			// the new permissions are already in place
+			$this->logger->warning('Could not notify the recipient about changed permissions', ['exception' => $e]);
+		}
 	}
 
 	/**
@@ -454,17 +477,19 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 
 		// if the local user is the owner we can send the unShare request directly...
 		if ($this->userManager->userExists($share->getShareOwner())) {
-			$this->notifications->sendRemoteUnShare($remote, $share->getId(), $share->getToken());
 			$this->revokeShare($share, true);
+			// the recipient is told that the share is removed, so only after it is
+			if ($this->removeShareFromTable($share->getId()) > 0) {
+				$this->notifications->sendRemoteUnShare($remote, $share->getId(), $share->getToken(), true);
+			}
 		} else { // ... if not we need to correct ID for the unShare request
 			$remoteId = $this->getRemoteId($share);
 			$this->notifications->sendRemoteUnShare($remote, $remoteId, $share->getToken());
 			$this->revokeShare($share, false);
+			// only remove the share when all messages are send to not lose information
+			// about the share to early
+			$this->removeShareFromTable($share->getId());
 		}
-
-		// only remove the share when all messages are send to not lose information
-		// about the share to early
-		$this->removeShareFromTable($share->getId());
 	}
 
 	/**
@@ -491,18 +516,22 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 
 	/**
 	 * Remove share from table.
+	 *
+	 * @return int number of removed shares
 	 */
-	public function removeShareFromTable(string $shareId): void {
+	public function removeShareFromTable(string $shareId): int {
 		$qb = $this->dbConnection->getQueryBuilder();
 		$qb->delete('share')
 			->where($qb->expr()->eq('id', $qb->createNamedParameter($shareId)))
 			->andWhere($qb->expr()->neq('share_type', $qb->createNamedParameter(IShare::TYPE_CIRCLE)));
-		$qb->executeStatement();
+		$removed = $qb->executeStatement();
 
 		$qb = $this->dbConnection->getQueryBuilder();
 		$qb->delete('federated_reshares')
 			->where($qb->expr()->eq('share_id', $qb->createNamedParameter($shareId)));
 		$qb->executeStatement();
+
+		return $removed;
 	}
 
 	/**

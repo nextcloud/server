@@ -31,6 +31,7 @@ use OCP\Federation\ICloudFederationProviderManager;
 use OCP\Federation\ICloudFederationShare;
 use OCP\Federation\ICloudIdManager;
 use OCP\Federation\ISignedCloudFederationProvider;
+use OCP\Federation\IVerifiedResourceCloudFederationProvider;
 use OCP\Files\IFilenameValidator;
 use OCP\Files\ISetupManager;
 use OCP\Files\NotFoundException;
@@ -54,7 +55,7 @@ use Override;
 use Psr\Log\LoggerInterface;
 use SensitiveParameter;
 
-class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
+class CloudFederationProviderFiles implements ISignedCloudFederationProvider, IVerifiedResourceCloudFederationProvider {
 	public function __construct(
 		private readonly IAppManager $appManager,
 		private readonly FederatedShareProvider $federatedShareProvider,
@@ -90,6 +91,18 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 
 	#[Override]
 	public function shareReceived(ICloudFederationShare $share): string {
+		return $this->addReceivedShare($share, null);
+	}
+
+	#[Override]
+	public function verifiedShareReceived(ICloudFederationShare $share, string $issuer): string {
+		return $this->addReceivedShare($share, $issuer);
+	}
+
+	/**
+	 * @throws ProviderCouldNotAddShareException
+	 */
+	private function addReceivedShare(ICloudFederationShare $share, ?string $issuer): string {
 		if (!$this->isS2SEnabled(true)) {
 			throw new ProviderCouldNotAddShareException('Server does not support federated cloud sharing', '', Http::STATUS_SERVICE_UNAVAILABLE);
 		}
@@ -156,7 +169,7 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 			$sharedByFederatedId = $ownerFederatedId;
 		}
 
-		if ($remote && $token && $name && $owner && $remoteId && $shareWith) {
+		if ($remote && $token && $name && $owner && is_string($remoteId) && $remoteId !== '' && $shareWith) {
 			if (!$this->filenameValidator->isFilenameValid($name)) {
 				throw new ProviderCouldNotAddShareException('The mountpoint name contains invalid characters.', '', Http::STATUS_BAD_REQUEST);
 			}
@@ -192,6 +205,10 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 			$externalShare->setOwner($owner);
 			$externalShare->setShareType($shareType);
 			$externalShare->setAccepted(IShare::STATUS_PENDING);
+			if ($issuer !== null) {
+				$externalShare->setOcmIssuer($issuer);
+				$externalShare->setOcmResourceType($share->getResourceType());
+			}
 
 			try {
 				$this->externalShareManager->addShare($externalShare, $user ?: $group);
@@ -274,6 +291,91 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 			'RESHARE_CHANGE_PERMISSION' => $this->updateResharePermissions($providerId, $notification),
 			default => throw new BadRequestException([$notificationType]),
 		};
+	}
+
+	#[Override]
+	public function verifiedResourceNotificationReceived(string $notificationType, string $resourceType, array $notification, string $issuer, ?string $shareType): void {
+		$providerId = is_array($notification['file'] ?? null) ? ($notification['file']['providerId'] ?? null) : null;
+		if (!is_string($providerId) || $providerId === '') {
+			throw new BadRequestException(['file.providerId']);
+		}
+
+		$isPermissionChange = $notificationType === 'SHARE_CHANGE_PERMISSION';
+		if (($notificationType !== 'SHARE_UNSHARED' && !$isPermissionChange) || !$this->isS2SEnabled(true)) {
+			throw new ActionNotSupportedException($notificationType);
+		}
+		if ($isPermissionChange) {
+			$this->validatePermissionChange($notification['file'], $shareType);
+		}
+
+		$candidates = $this->externalShareMapper->getSharesByRemoteId($providerId);
+		$issued = array_filter($candidates, fn (ExternalShare $share): bool => $this->isSameServer($share->getOcmIssuer(), $issuer));
+		$matches = array_filter($issued, static fn (ExternalShare $share): bool => $share->getOcmResourceType() === $resourceType
+			&& ($shareType === null || $share->getShareType() === match ($shareType) {
+				'user' => IShare::TYPE_USER,
+				'group' => IShare::TYPE_GROUP,
+				default => null,
+			}));
+
+		if ($matches === []) {
+			foreach ($candidates as $share) {
+				// shares without a recorded issuer can only be removed by a legacy notification
+				if ($share->getOcmIssuer() === null && $this->isSameServer($this->signatureManager->extractIdentityFromUri($share->getRemote()), $issuer)) {
+					throw new ActionNotSupportedException($notificationType);
+				}
+			}
+			if ($issued !== []) {
+				throw new ShareNotFound();
+			}
+			// nothing to do, e.g. when a removal is repeated
+			return;
+		}
+
+		if ($isPermissionChange) {
+			// an empty list is valid in OCM, as is "view" for web apps, but neither is supported for WebDAV
+			$permissions = $notification['file']['permissions'] ?? null;
+			if ($resourceType !== 'file' || $permissions === [] || in_array('view', $permissions ?? [], true)) {
+				throw new ActionNotSupportedException($notificationType);
+			}
+			foreach ($matches as $share) {
+				if ($share->getShareType() !== IShare::TYPE_USER) {
+					throw new ActionNotSupportedException($notificationType);
+				}
+			}
+			// nothing to store, the permissions are read from the WebDAV endpoint of the sender
+			return;
+		}
+
+		foreach ($matches as $share) {
+			$this->removeReceivedShare($share);
+		}
+	}
+
+	/**
+	 * Permissions are optional
+	 *
+	 * @throws BadRequestException
+	 */
+	private function validatePermissionChange(array $file, ?string $shareType): void {
+		if (!in_array($shareType, [null, 'user', 'group'], true)) {
+			throw new BadRequestException(['shareType']);
+		}
+		if (!array_key_exists('permissions', $file)) {
+			return;
+		}
+		$permissions = $file['permissions'];
+		$known = ['read', 'create', 'update', 'delete', 'write', 'share', 'view'];
+		if (!is_array($permissions) || !array_is_list($permissions)
+			|| array_filter($permissions, static fn (mixed $permission): bool => !in_array($permission, $known, true)) !== []) {
+			throw new BadRequestException(['file.permissions']);
+		}
+	}
+
+	/**
+	 * OCM server addresses (host and optional port) are compared after lowercasing
+	 */
+	private function isSameServer(?string $recorded, string $address): bool {
+		return $recorded !== null && strtolower($recorded) === strtolower($address);
 	}
 
 	/**
@@ -491,40 +593,44 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 
 		$share = $this->externalShareMapper->getShareByRemoteIdAndToken($id, $token);
 
-		if ($token && $id && $share !== null) {
-			$remote = $this->cleanupRemote($share->getRemote());
-
-			$owner = $this->cloudIdManager->getCloudId($share->getOwner(), $remote);
-			$mountpoint = $share->getMountpoint();
-			$user = $share->getUser();
-
-			$this->externalShareMapper->delete($share);
-
-			$ownerDisplayName = $this->getUserDisplayName($owner->getId());
-
-			if ($share->getShareType() === IShare::TYPE_USER) {
-				if ($share->getAccepted()) {
-					$path = trim($mountpoint, '/');
-				} else {
-					$path = trim($share->getName(), '/');
-				}
-				$notification = $this->notificationManager->createNotification();
-				$notification->setApp('files_sharing')
-					->setUser($share->getUser())
-					->setObject('remote_share', (string)$share->getId());
-				$this->notificationManager->markProcessed($notification);
-
-				$event = $this->activityManager->generateEvent();
-				$event->setApp('files_sharing')
-					->setType('remote_share')
-					->setSubject(RemoteShares::SUBJECT_REMOTE_SHARE_UNSHARED, [$owner->getId(), $path, $ownerDisplayName])
-					->setAffectedUser($user)
-					->setObject('remote_share', $share->getId(), $path);
-				Server::get(IActivityManager::class)->publish($event);
-			}
+		if ($token && $id !== '' && $share !== null) {
+			$this->removeReceivedShare($share);
 		}
 
 		return [];
+	}
+
+	private function removeReceivedShare(ExternalShare $share): void {
+		$remote = $this->cleanupRemote($share->getRemote());
+
+		$owner = $this->cloudIdManager->getCloudId($share->getOwner(), $remote);
+		$mountpoint = $share->getMountpoint();
+		$user = $share->getUser();
+
+		$this->externalShareMapper->delete($share);
+
+		$ownerDisplayName = $this->getUserDisplayName($owner->getId());
+
+		if ($share->getShareType() === IShare::TYPE_USER) {
+			if ($share->getAccepted()) {
+				$path = trim($mountpoint, '/');
+			} else {
+				$path = trim($share->getName(), '/');
+			}
+			$notification = $this->notificationManager->createNotification();
+			$notification->setApp('files_sharing')
+				->setUser($share->getUser())
+				->setObject('remote_share', (string)$share->getId());
+			$this->notificationManager->markProcessed($notification);
+
+			$event = $this->activityManager->generateEvent();
+			$event->setApp('files_sharing')
+				->setType('remote_share')
+				->setSubject(RemoteShares::SUBJECT_REMOTE_SHARE_UNSHARED, [$owner->getId(), $path, $ownerDisplayName])
+				->setAffectedUser($user)
+				->setObject('remote_share', $share->getId(), $path);
+			Server::get(IActivityManager::class)->publish($event);
+		}
 	}
 
 	private function cleanupRemote(string $remote): string {

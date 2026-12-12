@@ -286,7 +286,7 @@
                 },
                 "responses": {
                     "201": {
-                        "description": "The notification was successfully received",
+                        "description": "The notification was successfully received. The body is empty for share removals and permission changes handled as verified resource notifications",
                         "content": {
                             "application/json": {
                                 "schema": {

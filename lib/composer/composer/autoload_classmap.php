@@ -500,6 +500,7 @@ return array(
     'OCP\\Federation\\ISenderDomainAwareCloudFederationProvider' => $baseDir . '/lib/public/Federation/ISenderDomainAwareCloudFederationProvider.php',
     'OCP\\Federation\\ISignedCloudFederationProvider' => $baseDir . '/lib/public/Federation/ISignedCloudFederationProvider.php',
     'OCP\\Federation\\IValidationAwareCloudFederationProvider' => $baseDir . '/lib/public/Federation/IValidationAwareCloudFederationProvider.php',
+    'OCP\\Federation\\IVerifiedResourceCloudFederationProvider' => $baseDir . '/lib/public/Federation/IVerifiedResourceCloudFederationProvider.php',
     'OCP\\Files' => $baseDir . '/lib/public/Files.php',
     'OCP\\FilesMetadata\\AMetadataEvent' => $baseDir . '/lib/public/FilesMetadata/AMetadataEvent.php',
     'OCP\\FilesMetadata\\Event\\MetadataBackgroundEvent' => $baseDir . '/lib/public/FilesMetadata/Event/MetadataBackgroundEvent.php',
