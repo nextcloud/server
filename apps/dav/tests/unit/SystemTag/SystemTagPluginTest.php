@@ -10,6 +10,9 @@ declare(strict_types=1);
 namespace OCA\DAV\Tests\unit\SystemTag;
 
 use OC\SystemTag\SystemTag;
+use OCA\DAV\Connector\Sabre\Directory;
+use OCA\DAV\Connector\Sabre\File;
+use OCA\DAV\SystemTag\SystemTagList;
 use OCA\DAV\SystemTag\SystemTagNode;
 use OCA\DAV\SystemTag\SystemTagObjectType;
 use OCA\DAV\SystemTag\SystemTagPlugin;
@@ -30,6 +33,7 @@ use OCP\SystemTag\TagAlreadyExistsException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Sabre\DAV\Exception\Forbidden;
+use Sabre\DAV\PropFind;
 use Sabre\DAV\PropPatch;
 use Sabre\DAV\Tree;
 use Sabre\HTTP\RequestInterface;
@@ -732,5 +736,90 @@ class SystemTagPluginTest extends \Test\TestCase {
 			->willReturn('application/json');
 
 		$this->plugin->httpPost($request, $response);
+	}
+
+	public function testPreloadPropertiesBatchesAndPreservesVisibility(): void {
+		$tagged = $this->createMock(File::class);
+		$tagged->method('getId')->willReturn(111);
+		$untagged = $this->createMock(File::class);
+		$untagged->method('getId')->willReturn(222);
+
+		$visible = new SystemTag('5', 'Visible', true, true);
+		$hidden = new SystemTag('7', 'Hidden', false, false);
+
+		$this->tagMapper->expects($this->once())
+			->method('getTagIdsForObjects')
+			->with(['111', '222'], 'files')
+			->willReturn([
+				111 => ['5', '7'],
+				222 => [],
+			]);
+
+		$this->tagManager->expects($this->once())
+			->method('getTagsByIds')
+			->with(['5', '7'])
+			->willReturn([5 => $visible, 7 => $hidden]);
+		$this->tagManager->method('canUserSeeTag')
+			->willReturnCallback(fn (ISystemTag $tag) => $tag === $visible);
+
+		$properties = [SystemTagPlugin::SYSTEM_TAGS_PROPERTYNAME];
+		$this->server->emit('preloadProperties', [[$tagged, $untagged, $tagged], $properties]);
+
+		foreach ([
+			[$tagged, [$visible]],
+			[$untagged, []],
+		] as [$node, $expectedTags]) {
+			$propFind = new PropFind('/file', $properties, 0);
+			$this->plugin->handleGetProperties($propFind, $node);
+
+			$list = $propFind->get(SystemTagPlugin::SYSTEM_TAGS_PROPERTYNAME);
+			$this->assertInstanceOf(SystemTagList::class, $list);
+			$this->assertSame($expectedTags, array_values($list->getTags()));
+		}
+	}
+
+	public function testPreloadPropertiesSkipsUnrequestedProperty(): void {
+		$node = $this->createMock(File::class);
+
+		$this->tagMapper->expects($this->never())
+			->method('getTagIdsForObjects');
+
+		$this->server->emit('preloadProperties', [[$node], ['{DAV:}getetag']]);
+	}
+
+	public function testCollectionPreloadDoesNotTreatCachedDirectoryAsCachedChildren(): void {
+		$directory = $this->createMock(Directory::class);
+		$directory->method('getId')->willReturn(123);
+		$directory->method('getPath')->willReturn('/folder');
+
+		$child = $this->createMock(File::class);
+		$child->method('getId')->willReturn(456);
+
+		$directory->expects($this->once())
+			->method('getChildren')
+			->willReturn([$child]);
+
+		$calls = 0;
+		$this->tagMapper->expects($this->exactly(2))
+			->method('getTagIdsForObjects')
+			->willReturnCallback(function (array $ids, string $type) use (&$calls): array {
+				$this->assertSame('files', $type);
+				$this->assertSame($calls++ === 0 ? ['123'] : ['456'], $ids);
+				return array_fill_keys($ids, []);
+			});
+
+		$properties = [SystemTagPlugin::SYSTEM_TAGS_PROPERTYNAME];
+		$this->server->emit('preloadProperties', [[$directory], $properties]);
+
+		$propFind = new PropFind('/folder', $properties, 1);
+		$this->server->emit('preloadCollection', [$propFind, $directory]);
+		$this->server->emit('preloadCollection', [$propFind, $directory]);
+
+		$childPropFind = new PropFind('/folder/file', $properties, 0);
+		$this->plugin->handleGetProperties($childPropFind, $child);
+
+		$list = $childPropFind->get(SystemTagPlugin::SYSTEM_TAGS_PROPERTYNAME);
+		$this->assertInstanceOf(SystemTagList::class, $list);
+		$this->assertSame([], $list->getTags());
 	}
 }
