@@ -624,7 +624,7 @@ export default {
 			if ((this.isGroupShare || this.isUserShare) && this.config.isDefaultInternalExpireDateEnabled) {
 				return new Date(this.config.defaultInternalExpirationDate)
 			} else if (this.isRemoteShare && this.config.isDefaultRemoteExpireDateEnabled) {
-				return new Date(this.config.defaultRemoteExpireDateEnabled)
+				return new Date(this.config.defaultRemoteExpirationDateString)
 			} else if (this.isPublicShare && this.config.isDefaultExpireDateEnabled) {
 				return new Date(this.config.defaultExpirationDate)
 			}
