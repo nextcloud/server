@@ -11,7 +11,9 @@ namespace OCA\Files_External\Tests\Storage;
 
 use OC\Files\Notify\Change;
 use OC\Files\Notify\RenameChange;
+use OC\Files\Storage\Temporary;
 use OCA\Files_External\Lib\Storage\SMB;
+use OCP\Files\InvalidPathException;
 use OCP\Files\Notify\IChange;
 use PHPUnit\Framework\ExpectationFailedException;
 
@@ -171,5 +173,27 @@ class SmbTest extends \Test\Files\Storage\Storage {
 	public function testRmdirRoot(): void {
 		// root can't be deleted
 		$this->assertFalse($this->instance->rmdir(''));
+	}
+
+	public function testUnlinkInvalidPath(): void {
+		$this->assertFalse($this->instance->unlink('foo:bar.txt'));
+	}
+
+	public function testFopenInvalidPath(): void {
+		$this->expectException(InvalidPathException::class);
+		$this->expectExceptionMessage('foo:bar.txt');
+
+		$this->instance->fopen('foo:bar.txt', 'w');
+	}
+
+	public function testCopyFromStorageInvalidName(): void {
+		$source = new Temporary([]);
+		$source->mkdir('folder');
+		$source->file_put_contents('folder/foo:bar.txt', 'foo');
+
+		$this->expectException(InvalidPathException::class);
+		$this->expectExceptionMessage('foo:bar.txt');
+
+		$this->instance->copyFromStorage($source, 'folder', 'folder');
 	}
 }
