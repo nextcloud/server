@@ -35,6 +35,7 @@ use OCP\Server;
  * - retries: number of retries for failed requests
  * - use_nextcloud_bundle: use the CA bundle managed by Nextcloud
  * - proxy: proxy for the storage endpoint, defaults to no proxy (the system proxy is not used)
+ * - use_presigned_url: allow direct downloads from Azure with shared access signatures
  */
 class Azure implements IObjectStore, IObjectStoreMetaData {
 	public const DEFAULT_BLOCK_SIZE = 32 * 1024 * 1024;
@@ -48,6 +49,7 @@ class Azure implements IObjectStore, IObjectStoreMetaData {
 	private string $apiVersion;
 	private array $requestOptions;
 	private int $retries;
+	private bool $usePresignedUrl;
 
 	public function __construct(
 		array $parameters,
@@ -72,6 +74,7 @@ class Azure implements IObjectStore, IObjectStoreMetaData {
 			'proxy' => $parameters['proxy'] ?? '',
 		];
 		$this->retries = (int)($parameters['retries'] ?? 3);
+		$this->usePresignedUrl = (bool)($parameters['use_presigned_url'] ?? false);
 	}
 
 	private function getBlobClient(): AzureBlobClient {
@@ -270,7 +273,15 @@ class Azure implements IObjectStore, IObjectStoreMetaData {
 
 	#[\Override]
 	public function preSignedUrl(string $urn, \DateTimeInterface $expiration, ?string $filename = null): ?string {
-		return null;
+		if (!$this->usePresignedUrl) {
+			return null;
+		}
+
+		$client = $this->getBlobClient();
+		if (!$client->supportsSas()) {
+			return null;
+		}
+		return $client->getReadSasUrl($this->containerName, $urn, $expiration, ContentDisposition::attachment($filename));
 	}
 
 	#[\Override]
