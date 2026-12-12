@@ -73,7 +73,7 @@ class SecurityHeaders implements ISetupCheck {
 
 		foreach ($urls as [$verb,$url,$validStatuses]) {
 			$works = null;
-			foreach ($this->runRequest($verb, $url, ['httpErrors' => false]) as $response) {
+			foreach ($this->runRequest($verb, $url, ['httpErrors' => false, 'httpsOnly' => true]) as $response) {
 				// Check that the response status matches
 				if (!in_array($response->getStatusCode(), $validStatuses, true)) {
 					$works = false;
@@ -168,14 +168,14 @@ class SecurityHeaders implements ISetupCheck {
 			// If 'works' is null then we could not connect to the server
 			if ($works === null) {
 				return SetupResult::info(
-					$this->l10n->t('Could not check that your web server serves security headers correctly. Please check manually.'),
+					$this->l10n->t('Could not check that your web server serves security headers correctly over HTTPS. Please check manually.'),
 					$this->urlGenerator->linkToDocs('admin-security'),
 				);
 			}
 			// Otherwise if we fail we can abort here
 			if ($works === false) {
 				return SetupResult::warning(
-					$this->l10n->t('Could not check that your web server serves security headers correctly, unable to query `%s`', [$url]),
+					$this->l10n->t('Could not check that your web server serves security headers correctly, unable to query `%s` over HTTPS.', [$url]),
 					$this->urlGenerator->linkToDocs('admin-security'),
 				);
 			}
