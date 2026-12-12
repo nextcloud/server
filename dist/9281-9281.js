@@ -1,2 +1,0 @@
-"use strict";(Array.isArray(globalThis.webpackChunknextcloud_ui_legacy)?globalThis.webpackChunknextcloud_ui_legacy:globalThis.webpackChunknextcloud_ui_legacy=[]).push([[9281],{9281(e,l,a){const c=(0,a(85471).$V)(()=>Promise.all([a.e(4208),a.e(9906)]).then(()=>a(49906)));a.d(l,["FilePickerVue",0,c])}}]);
-//# sourceMappingURL=9281-9281.js.map?v=3321d213a9ae7711517e

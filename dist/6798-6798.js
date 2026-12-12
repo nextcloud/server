@@ -1,1 +1,1 @@
-"use strict";(Array.isArray(globalThis.webpackChunknextcloud_ui_legacy)?globalThis.webpackChunknextcloud_ui_legacy:globalThis.webpackChunknextcloud_ui_legacy=[]).push([[6798],{56798(a,l,u){u.r(l),u.d(l,{default:()=>e.N});var e=u(40390)}}]);
+"use strict";(Array.isArray(globalThis.webpackChunknextcloud_ui_legacy)?globalThis.webpackChunknextcloud_ui_legacy:globalThis.webpackChunknextcloud_ui_legacy=[]).push([[6798],{56798(a,l,u){u.r(l),u.d(l,{default:()=>e.N});var e=u(14057)}}]);
