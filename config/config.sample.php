@@ -2690,6 +2690,12 @@ $CONFIG = [
 	/**
 	 * SQLite3 journal mode can be specified using this configuration parameter -
 	 * can be ``'WAL'`` or ``'DELETE'``. See https://www.sqlite.org/wal.html for more details.
+	 *
+	 * ``'WAL'`` mode uses a memory-mapped ``-shm`` file. Not all filesystems
+	 * support this, for example FUSE-based filesystems or network filesystems
+	 * such as NFS or SMB. On such filesystems, use ``'DELETE'`` instead.
+	 *
+	 * Defaults to ``'WAL'``
 	 */
 	'sqlite.journal_mode' => 'WAL',
 
