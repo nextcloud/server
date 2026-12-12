@@ -116,14 +116,11 @@ class Notifier implements INotifier {
 	private function prepareNotificationSubject(INotification $notification): void {
 		$parameters = $notification->getSubjectParameters();
 
-		$startTime = \DateTime::createFromFormat(\DateTimeInterface::ATOM, $parameters['start_atom']);
+		$startTime = $this->parseDateTime($parameters['start_atom'] ?? null);
 		$now = $this->timeFactory->getDateTime();
 		$title = $this->getTitleFromParameters($parameters);
 
 		$diff = $startTime->diff($now);
-		if ($diff === false) {
-			return;
-		}
 
 		$components = [];
 		if ($diff->y) {
@@ -156,6 +153,22 @@ class Notifier implements INotifier {
 		}
 
 		$notification->setParsedSubject($title);
+	}
+
+	/**
+	 * Dates outside the years 0 to 9999 can not be parsed back,
+	 * such a notification can not be shown and is dismissed.
+	 *
+	 * @throws AlreadyProcessedException
+	 */
+	private function parseDateTime(mixed $atom): DateTime {
+		$dateTime = is_string($atom)
+			? DateTime::createFromFormat(\DateTimeInterface::ATOM, $atom)
+			: false;
+		if ($dateTime === false) {
+			throw new AlreadyProcessedException();
+		}
+		return $dateTime;
 	}
 
 	/**
@@ -207,8 +220,8 @@ class Notifier implements INotifier {
 	 * @throws \Exception
 	 */
 	private function generateDateString(array $parameters):string {
-		$startDateTime = DateTime::createFromFormat(\DateTimeInterface::ATOM, $parameters['start_atom']);
-		$endDateTime = DateTime::createFromFormat(\DateTimeInterface::ATOM, $parameters['end_atom']);
+		$startDateTime = $this->parseDateTime($parameters['start_atom'] ?? null);
+		$endDateTime = $this->parseDateTime($parameters['end_atom'] ?? null);
 
 		// If the event has already ended, dismiss the notification
 		if ($endDateTime < $this->timeFactory->getDateTime()) {
