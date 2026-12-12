@@ -88,6 +88,7 @@ class ImaginaryTest extends TestCase {
 			->method('post')
 			->willReturnCallback(function (string $url, array $options) use ($content, $response, &$operations): IResponse {
 				$operations = json_decode($options['query']['operations'], true);
+				$this->assertIsResource($options['sink']);
 
 				// Read from the start, like the HTTP client does
 				$body = $options['body'];
