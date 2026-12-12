@@ -266,6 +266,9 @@ class ChunkingV2PluginTest extends TestCase {
 		$uploadStorage = $this->createChunkedWriteStorage();
 		$uploadStorage->expects($this->never())->method('startChunkedWrite');
 		$uploadFolder = $this->createUploadFolder($uploadStorage);
+		$uploadFolder->expects($this->once())
+			->method('addDirectUploadJob')
+			->with('/owner/files/dir/f.bin.ocTransferIdupload-id.part', 99, 'upload-token');
 		$this->mockTree($uploadFolder, null, $this->createSharedParent($inner, 7));
 		$this->mockRequest('uploads/admin/upload-id', []);
 
@@ -328,7 +331,9 @@ class ChunkingV2PluginTest extends TestCase {
 			->with($partPath, 'upload-token', '2', $this->anything(), 5);
 		$this->mockRootFolder('/owner/files/dir/' . basename($partPath), 99, $inner);
 
-		$this->mockTree($this->createUploadFolder($this->createChunkedWriteStorage()), null, $this->createDestinationParent(11));
+		$uploadFolder = $this->createUploadFolder($this->createChunkedWriteStorage());
+		$uploadFolder->expects($this->once())->method('markActive');
+		$this->mockTree($uploadFolder, null, $this->createDestinationParent(11));
 		$this->mockRequest('uploads/admin/upload-id/2', ['Content-Length' => '5']);
 		$this->response->expects($this->once())->method('setStatus')->with(201);
 

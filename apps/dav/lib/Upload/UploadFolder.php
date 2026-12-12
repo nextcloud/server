@@ -126,4 +126,16 @@ class UploadFolder implements ICollection {
 	public function getStorage() {
 		return $this->storage;
 	}
+
+	public function addDirectUploadJob(string $path, int $fileId, string $uploadId): void {
+		$this->cleanupService->addDirectUploadJob($this->uid, $this->getName(), $path, $fileId, $uploadId);
+	}
+
+	/**
+	 * Parts uploaded to another storage do not change this folder,
+	 * so keep its mtime current for the cleanup job
+	 */
+	public function markActive(): void {
+		$this->node->touch((string)time());
+	}
 }

@@ -189,6 +189,9 @@ class ChunkingV2Plugin extends ServerPlugin {
 		[$storage, $storagePath] = $this->getUploadStorage($this->uploadPath);
 
 		$this->uploadId = $storage->startChunkedWrite($storagePath);
+		if ($this->uploadDirectPath !== null) {
+			$this->uploadFolder->addDirectUploadJob($this->uploadDirectPath, $this->uploadTargetId, $this->uploadId);
+		}
 
 		$this->storeUploadSession();
 
@@ -576,6 +579,7 @@ class ChunkingV2Plugin extends ServerPlugin {
 		}
 
 		$storage->putChunkedWritePart($storagePath, $this->uploadId, $partId, $request->getBodyAsStream(), $additionalSize);
+		$this->uploadFolder->markActive();
 		$this->storeUploadSession();
 	}
 
