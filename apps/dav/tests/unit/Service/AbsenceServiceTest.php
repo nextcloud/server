@@ -23,6 +23,7 @@ use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IUser;
 use OCP\User\Events\OutOfOfficeChangedEvent;
+use OCP\User\Events\OutOfOfficeClearedEvent;
 use OCP\User\Events\OutOfOfficeScheduledEvent;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -441,5 +442,64 @@ class AbsenceServiceTest extends TestCase {
 			'',
 			'',
 		);
+	}
+
+	public function testClearAbsenceRemovesOnlyOwnJobs(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')
+			->willReturn('user');
+
+		$absence = new Absence();
+		$absence->setId(42);
+		$absence->setUserId('user');
+		$absence->setFirstDay('2023-01-05');
+		$absence->setLastDay('2023-01-10');
+		$absence->setStatus('status');
+		$absence->setMessage('message');
+
+		$this->absenceMapper->expects(self::once())
+			->method('findByUserId')
+			->with('user')
+			->willReturn($absence);
+		$this->absenceMapper->expects(self::once())
+			->method('delete')
+			->with($absence);
+		$this->timezoneService->method('getUserTimezone')
+			->willReturn('Europe/Berlin');
+
+		$removed = [];
+		$this->jobList->expects(self::exactly(2))
+			->method('remove')
+			->willReturnCallback(function (string $job, mixed $argument) use (&$removed): void {
+				self::assertSame(OutOfOfficeEventDispatcherJob::class, $job);
+				$removed[] = $argument;
+			});
+		$this->eventDispatcher->expects(self::once())
+			->method('dispatchTyped')
+			->with(self::isInstanceOf(OutOfOfficeClearedEvent::class));
+
+		$this->absenceService->clearAbsence($user);
+
+		self::assertSame([
+			['id' => 42, 'event' => OutOfOfficeEventDispatcherJob::EVENT_START],
+			['id' => 42, 'event' => OutOfOfficeEventDispatcherJob::EVENT_END],
+		], $removed);
+	}
+
+	public function testClearAbsenceWithoutAbsenceRemovesNoJobs(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')
+			->willReturn('user');
+
+		$this->absenceMapper->expects(self::once())
+			->method('findByUserId')
+			->with('user')
+			->willThrowException(new DoesNotExistException('not found'));
+		$this->jobList->expects(self::never())
+			->method('remove');
+		$this->eventDispatcher->expects(self::never())
+			->method('dispatchTyped');
+
+		$this->absenceService->clearAbsence($user);
 	}
 }
