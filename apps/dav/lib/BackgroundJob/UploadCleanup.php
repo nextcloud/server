@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace OCA\DAV\BackgroundJob;
 
+use Exception;
+use OC\Files\ObjectStore\ObjectStoreStorage;
+use OCA\DAV\Upload\ChunkingV2Plugin;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\BackgroundJob\TimedJob;
@@ -73,8 +76,43 @@ class UploadCleanup extends TimedJob {
 		}, $initial);
 
 		if ($expire) {
+			$this->cancelDirectUpload($argument);
 			$uploadFolder->delete();
 			$this->jobList->remove(self::class, $argument);
+		}
+	}
+
+	/**
+	 * Abort the multipart upload of parts sent straight to another object store,
+	 * and remove the part file that was created for them.
+	 */
+	private function cancelDirectUpload(array $argument): void {
+		if (!isset($argument['directPath'], $argument['fileId'], $argument['uploadId'])) {
+			return;
+		}
+		try {
+			$node = $this->rootFolder->get($argument['directPath']);
+		} catch (NotFoundException) {
+			return;
+		}
+		$storage = $node->getStorage();
+		// A different file at that path means the upload completed and the name was reused
+		if ($node->getId() !== $argument['fileId'] || !$storage->instanceOfStorage(ObjectStoreStorage::class)) {
+			return;
+		}
+		$objectStoreStorage = ChunkingV2Plugin::unwrapObjectStore($storage);
+		$path = $objectStoreStorage->getCache()->getPathById($argument['fileId']);
+		if ($path === null) {
+			return;
+		}
+		try {
+			$objectStoreStorage->cancelChunkedWrite($path, $argument['uploadId']);
+		} catch (Exception $e) {
+			$this->logger->warning('Could not abort the multipart upload of an abandoned chunked upload', ['exception' => $e]);
+		}
+		// Only a part file created for this upload; an existing file that received the parts stays
+		if (($argument['createdPartFile'] ?? false) === true) {
+			$objectStoreStorage->unlink($path);
 		}
 	}
 }
