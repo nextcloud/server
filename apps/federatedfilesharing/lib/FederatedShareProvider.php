@@ -454,17 +454,19 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 
 		// if the local user is the owner we can send the unShare request directly...
 		if ($this->userManager->userExists($share->getShareOwner())) {
-			$this->notifications->sendRemoteUnShare($remote, $share->getId(), $share->getToken());
 			$this->revokeShare($share, true);
+			// the recipient is told that the share is removed, so only after it is
+			if ($this->removeShareFromTable($share->getId()) > 0) {
+				$this->notifications->sendRemoteUnShare($remote, $share->getId(), $share->getToken(), true);
+			}
 		} else { // ... if not we need to correct ID for the unShare request
 			$remoteId = $this->getRemoteId($share);
 			$this->notifications->sendRemoteUnShare($remote, $remoteId, $share->getToken());
 			$this->revokeShare($share, false);
+			// only remove the share when all messages are send to not lose information
+			// about the share to early
+			$this->removeShareFromTable($share->getId());
 		}
-
-		// only remove the share when all messages are send to not lose information
-		// about the share to early
-		$this->removeShareFromTable($share->getId());
 	}
 
 	/**
@@ -491,18 +493,22 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 
 	/**
 	 * Remove share from table.
+	 *
+	 * @return int number of removed shares
 	 */
-	public function removeShareFromTable(string $shareId): void {
+	public function removeShareFromTable(string $shareId): int {
 		$qb = $this->dbConnection->getQueryBuilder();
 		$qb->delete('share')
 			->where($qb->expr()->eq('id', $qb->createNamedParameter($shareId)))
 			->andWhere($qb->expr()->neq('share_type', $qb->createNamedParameter(IShare::TYPE_CIRCLE)));
-		$qb->executeStatement();
+		$removed = $qb->executeStatement();
 
 		$qb = $this->dbConnection->getQueryBuilder();
 		$qb->delete('federated_reshares')
 			->where($qb->expr()->eq('share_id', $qb->createNamedParameter($shareId)));
 		$qb->executeStatement();
+
+		return $removed;
 	}
 
 	/**

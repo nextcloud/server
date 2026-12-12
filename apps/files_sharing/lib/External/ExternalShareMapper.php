@@ -236,6 +236,26 @@ class ExternalShareMapper extends QBMapper {
 		return $share;
 	}
 
+	/**
+	 * Received shares with this remote ID, without the per-member entries of group shares.
+	 *
+	 * @return list<ExternalShare>
+	 * @throws Exception
+	 */
+	public function getSharesByRemoteId(string $remoteId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from(self::TABLE_NAME)
+			->where($qb->expr()->eq('remote_id', $qb->createNamedParameter($remoteId)))
+			->andWhere($qb->expr()->eq('parent', $qb->createNamedParameter('-1')));
+
+		// the database collation may compare case-insensitively or ignore trailing spaces
+		return array_values(array_filter(
+			$this->findEntities($qb),
+			static fn (ExternalShare $share): bool => $share->getRemoteId() === $remoteId,
+		));
+	}
+
 	public function getShareByRemoteIdAndToken(string $id, mixed $token): ?ExternalShare {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')

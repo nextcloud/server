@@ -44,6 +44,7 @@ use OCP\Security\Signature\ISignatureManager;
 use OCP\Share\IManager;
 use OCP\Share\IProviderFactory;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -144,7 +145,7 @@ class CloudFederationProviderFilesTest extends TestCase {
 			->willReturn(true);
 	}
 
-	private function buildShare(array $requirements = []): ICloudFederationShare&MockObject {
+	private function buildShare(array $requirements = [], ?string $providerId = '42'): ICloudFederationShare&MockObject {
 		$share = $this->createMock(ICloudFederationShare::class);
 		$share->method('getProtocol')->willReturn([
 			'name' => 'webdav',
@@ -155,10 +156,41 @@ class CloudFederationProviderFilesTest extends TestCase {
 		$share->method('getShareSecret')->willReturn('refresh-token-abc');
 		$share->method('getResourceName')->willReturn('/SharedFolder');
 		$share->method('getShareWith')->willReturn('localuser');
-		$share->method('getProviderId')->willReturn('42');
+		$share->method('getProviderId')->willReturn($providerId);
 		$share->method('getSharedBy')->willReturn('owner@example.com');
 		$share->method('getShareType')->willReturn('user');
 		return $share;
+	}
+
+	#[TestWith(['0'])]
+	#[TestWith(['00'])]
+	public function testShareReceivedAcceptsZeroProviderId(string $providerId): void {
+		$this->enableS2S();
+		$this->addressHandler->method('splitUserRemote')
+			->with('owner@example.com')
+			->willReturn(['owner', 'https://example.com/']);
+		$this->discoveryService->method('discover')->willThrowException(new \Exception('network error'));
+		$this->filenameValidator->method('isFilenameValid')->willReturn(true);
+		$this->userManager->method('getUserNameFromLoginName')->with('localuser')->willReturn('localuser');
+		$this->userManager->method('get')->with('localuser')->willReturn(null);
+
+		$this->expectException(ProviderCouldNotAddShareException::class);
+		$this->expectExceptionMessage('User does not exists');
+		$this->provider->shareReceived($this->buildShare(providerId: $providerId));
+	}
+
+	#[TestWith([null])]
+	#[TestWith([''])]
+	public function testShareReceivedRequiresProviderId(?string $providerId): void {
+		$this->enableS2S();
+		$this->addressHandler->method('splitUserRemote')
+			->willReturn(['owner', 'https://example.com/']);
+		$this->discoveryService->method('discover')->willThrowException(new \Exception('network error'));
+		$this->userManager->expects($this->never())->method('get');
+
+		$this->expectException(ProviderCouldNotAddShareException::class);
+		$this->expectExceptionMessage('server can not add remote share, missing parameter');
+		$this->provider->shareReceived($this->buildShare(providerId: $providerId));
 	}
 
 	private function buildMultiShare(array $requirements = []): ICloudFederationShare&MockObject {
