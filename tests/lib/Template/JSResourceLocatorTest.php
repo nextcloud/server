@@ -9,11 +9,13 @@ declare(strict_types=1);
 
 namespace Test\Template;
 
+use OC\Template\AssetsManifest;
 use OC\Template\JSCombiner;
 use OC\Template\JSResourceLocator;
 use OCP\App\AppPathNotFoundException;
 use OCP\App\IAppManager;
 use OCP\Files\IAppData;
+use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IURLGenerator;
@@ -48,11 +50,13 @@ class JSResourceLocatorTest extends \Test\TestCase {
 			$this->config,
 			$this->logger
 		);
+		$assetsManifest = new AssetsManifest($this->cacheFactory, $this->config);
 		return new JSResourceLocator(
 			$this->logger,
 			$this->config,
 			$jsCombiner,
 			$this->appManager,
+			$assetsManifest,
 		);
 	}
 
@@ -178,5 +182,65 @@ class JSResourceLocatorTest extends \Test\TestCase {
 		}
 
 		$this->rrmdir($new_apps_path);
+	}
+
+	public function testFindDistEntryViaManifest(): void {
+		$fixture = \OC::$SERVERROOT . '/tests/lib/Template/data/assets-manifest/manifest.json';
+
+		$this->appManager->method('getAppPath')->willThrowException(new AppPathNotFoundException());
+		$this->appManager->method('getAppWebPath')->willThrowException(new AppPathNotFoundException());
+
+		$jsCombiner = $this->createMock(JSCombiner::class);
+		$assetsManifest = new AssetsManifest($this->cacheFactory, $this->config);
+		$this->cacheFactory->method('createLocal')->willReturn($this->createMock(ICache::class));
+
+		$locator = new class($this->logger, $this->config, $jsCombiner, $this->appManager, $assetsManifest, $fixture, ) extends JSResourceLocator {
+			public function __construct(
+				$logger,
+				$config,
+				$jsCombiner,
+				$appManager,
+				$assetsManifest,
+				private string $fixturePath,
+			) {
+				parent::__construct($logger, $config, $jsCombiner, $appManager, $assetsManifest);
+			}
+
+			#[\Override]
+			protected function getAssetsManifestPath(): string {
+				return $this->fixturePath;
+			}
+		};
+
+		$locator->find(['app/js/main']);
+
+		$resources = $locator->getResources();
+		$this->assertCount(1, $resources);
+		$this->assertSame('dist/app-main.mjs', $resources[0][2]);
+
+		$this->assertSame(['dist/app-main.mjs'], $locator->getManifestPreloads());
+	}
+
+	public function testFindDistEntryFallsBackToProbesWithoutManifest(): void {
+		$this->appManager->method('getAppPath')->willThrowException(new AppPathNotFoundException());
+		$this->appManager->method('getAppWebPath')->willThrowException(new AppPathNotFoundException());
+
+		$jsCombiner = $this->createMock(JSCombiner::class);
+		$assetsManifest = new AssetsManifest($this->cacheFactory, $this->config);
+		$this->cacheFactory->method('createLocal')->willReturn($this->createMock(ICache::class));
+
+		$locator = new class($this->logger, $this->config, $jsCombiner, $this->appManager, $assetsManifest, ) extends JSResourceLocator {
+			#[\Override]
+			protected function getAssetsManifestPath(): string {
+				return \OC::$SERVERROOT . '/tests/lib/Template/data/assets-manifest/nope.json';
+			}
+		};
+
+		// no manifest entry: the regular dist file probes still apply as fallback
+		$locator->find(['app/js/main']);
+		$resources = $locator->getResources();
+		$this->assertCount(1, $resources);
+		$this->assertSame('dist/core-main.mjs', $resources[0][2]);
+		$this->assertSame([], $locator->getManifestPreloads());
 	}
 }

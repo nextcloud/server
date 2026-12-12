@@ -7,6 +7,7 @@ import { createAppConfig } from '@nextcloud/vite-config'
 import { resolve } from 'node:path'
 import { VitePWA } from 'vite-plugin-pwa'
 import { supportedBrowsersDefine } from './build/supported-browsers.ts'
+import { AssetsManifestPlugin } from './build/vite-plugin-assets-manifest.mjs'
 
 const modules = {
 	appstore: {
@@ -219,6 +220,7 @@ export default createAppConfig(Object.fromEntries(viteModuleEntries), {
 					}],
 				},
 			}),
+			AssetsManifestPlugin(),
 		],
 
 		build: {

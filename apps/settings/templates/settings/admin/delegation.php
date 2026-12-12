@@ -6,7 +6,6 @@
  */
 
 \OCP\Util::addScript('settings', 'admin-delegation', 'core');
-\OCP\Util::addStyle('settings', 'admin-delegation');
 ?>
 
 <div id="admin-right-sub-granting">

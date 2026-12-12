@@ -256,7 +256,6 @@ class UsersController extends Controller {
 
 		Util::addStyle('settings', 'settings');
 		Util::addScript('settings', 'account-management');
-		Util::addStyle('settings', 'account-management');
 
 		return new TemplateResponse('settings', 'settings/empty', ['pageTitle' => $this->l10n->t('Settings')]);
 	}

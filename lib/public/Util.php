@@ -131,6 +131,9 @@ class Util {
 		}
 
 		self::$scriptsInit[] = $path;
+		if (!empty($application)) {
+			self::addScriptStyleSlot($path);
+		}
 	}
 
 	/**
@@ -169,6 +172,20 @@ class Util {
 			array_unshift(self::$scripts[$application], $path);
 		} else {
 			self::$scripts[$application][] = $path;
+		}
+
+		if (!empty($application) && $file !== null) {
+			self::addScriptStyleSlot($path);
+		}
+	}
+
+	/**
+	 * Reserve the position of a script's stylesheets in the style list: the
+	 * stylesheets of its build manifest entry are emitted there.
+	 */
+	private static function addScriptStyleSlot(string $path): void {
+		if (!in_array($path, \OC_Util::$styles, true)) {
+			\OC_Util::$styles[] = $path;
 		}
 	}
 

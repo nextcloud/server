@@ -5,7 +5,6 @@
  */
 
 \OCP\Util::addScript('settings', 'admin-presets');
-\OCP\Util::addStyle('settings', 'admin-presets');
 
 ?>
 
