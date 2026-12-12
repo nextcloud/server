@@ -95,7 +95,7 @@
     "webdav": "^5.12.0"
   },
   "devDependencies": {
-    "@babel/node": "^7.29.7",
+    "@babel/node": "^7.29.17",
     "@babel/plugin-transform-private-methods": "^7.29.7",
     "@babel/preset-typescript": "^7.29.17",
     "@nextcloud/babel-config": "^1.3.0",
