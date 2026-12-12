@@ -69,6 +69,7 @@ class ChunkingV2Plugin extends ServerPlugin {
 	public const UPLOAD_TARGET_PATH = 'upload-target-path';
 	public const UPLOAD_TARGET_ID = 'upload-target-id';
 	public const UPLOAD_DIRECT_PATH = 'upload-direct-path';
+	public const UPLOAD_STORAGE_ID = 'upload-storage-id';
 	public const UPLOAD_ID = 'upload-id';
 
 	private const string DESTINATION_HEADER = 'Destination';
@@ -265,6 +266,22 @@ class ChunkingV2Plugin extends ServerPlugin {
 		$destinationParent = $this->server->tree->getNodeForPath($destinationDir);
 		$destinationExists = $destinationParent->childExists($destinationName);
 
+		if ($this->uploadDirectPath !== null) {
+			// The parts already went to the file picked for this destination at MKCOL
+			if ($destination !== $this->uploadPath) {
+				throw new BadRequest('The destination must be the one given when the upload was created');
+			}
+			if (!Scanner::isPartialFile($this->uploadDirectPath)) {
+				$existing = $destinationExists ? $destinationParent->getChild($destinationName) : null;
+				if (!$existing instanceof File || $existing->getId() !== $this->uploadTargetId) {
+					throw new PreconditionFailed('The destination changed during the upload');
+				}
+				if (!$existing->getNode()->isUpdateable()) {
+					throw new Forbidden();
+				}
+			}
+		}
+
 		// allow sync clients to send the modification and creation time along in a header
 		$updateFileInfo = [];
 		if ($this->server->httpRequest->getHeader('X-OC-MTime') !== null) {
@@ -390,6 +407,10 @@ class ChunkingV2Plugin extends ServerPlugin {
 	public function prepareUpload($path): void {
 		$this->uploadFolder = $this->server->tree->getNodeForPath($path);
 		$uploadMetadata = $this->cache->get($this->uploadFolder->getName());
+		// The key is only the folder name, so ignore a session another user stored under the same name
+		if (isset($uploadMetadata[self::UPLOAD_STORAGE_ID]) && $uploadMetadata[self::UPLOAD_STORAGE_ID] !== $this->uploadFolder->getStorage()->getId()) {
+			$uploadMetadata = null;
+		}
 		$this->uploadId = $uploadMetadata[self::UPLOAD_ID] ?? null;
 		$this->uploadPath = $uploadMetadata[self::UPLOAD_TARGET_PATH] ?? null;
 		$this->uploadTargetId = $uploadMetadata[self::UPLOAD_TARGET_ID] ?? null;
@@ -410,6 +431,7 @@ class ChunkingV2Plugin extends ServerPlugin {
 			self::UPLOAD_TARGET_PATH => $this->uploadPath,
 			self::UPLOAD_TARGET_ID => $this->uploadTargetId,
 			self::UPLOAD_DIRECT_PATH => $this->uploadDirectPath,
+			self::UPLOAD_STORAGE_ID => $this->uploadFolder->getStorage()->getId(),
 		], self::UPLOAD_SESSION_TTL);
 	}
 
@@ -526,7 +548,9 @@ class ChunkingV2Plugin extends ServerPlugin {
 	 */
 	private function putDirectChunk(ObjectStoreStorage $storage, string $storagePath, string $partId, RequestInterface $request): void {
 		$additionalSize = (int)$request->getHeader('Content-Length');
-		$currentSize = (int)($storage->getCache()->get($storagePath)['size'] ?? 0);
+		/** @var IObjectStoreMultiPartUpload $objectStore */
+		$objectStore = $storage->getObjectStore();
+		$currentSize = array_sum(array_column($objectStore->getMultipartUploads($storage->getURN($this->uploadTargetId), $this->uploadId), 'Size'));
 
 		[$destinationDir] = Uri\split($this->uploadPath);
 		/** @var Directory $destinationParent */
@@ -538,7 +562,6 @@ class ChunkingV2Plugin extends ServerPlugin {
 
 		$storage->putChunkedWritePart($storagePath, $this->uploadId, $partId, $request->getBodyAsStream(), $additionalSize);
 		$this->storeUploadSession();
-		$storage->getCache()->update($this->uploadTargetId, ['size' => $currentSize + $additionalSize]);
 	}
 
 	private function completeDirectChunkedWrite(string $targetAbsolutePath): void {
@@ -553,7 +576,10 @@ class ChunkingV2Plugin extends ServerPlugin {
 		}
 		try {
 			$view->changeLock($this->uploadDirectPath, ILockingProvider::LOCK_EXCLUSIVE);
-			$storage->completeChunkedWrite($storagePath, $this->uploadId);
+			$oldSize = (int)($storage->getCache()->get($storagePath)['size'] ?? 0);
+			$newSize = $storage->completeChunkedWrite($storagePath, $this->uploadId);
+			// completeChunkedWrite() only updates the file's own cache entry
+			$storage->getPropagator()->propagateChange($storagePath, time(), $newSize - $oldSize);
 			$view->changeLock($this->uploadDirectPath, ILockingProvider::LOCK_SHARED);
 		} catch (Exception $e) {
 			$view->unlockFile($this->uploadDirectPath, ILockingProvider::LOCK_EXCLUSIVE);
