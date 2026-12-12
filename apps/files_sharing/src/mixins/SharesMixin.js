@@ -324,6 +324,11 @@ export default {
 							this.share.expireDate = updatedShare.expiration
 						}
 
+						if (propertyNames.includes('token')) {
+							this.share.state.url = updatedShare.url
+							this.initialToken = updatedShare.token
+						}
+
 						if (propertyNames.includes('password')) {
 							// reset password state after sync
 							this.share.password = this.share.newPassword || undefined

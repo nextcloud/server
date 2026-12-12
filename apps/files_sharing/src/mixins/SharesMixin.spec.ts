@@ -5,6 +5,7 @@
 
 import { describe, expect, it, vi } from 'vitest'
 import { isReactive, reactive } from 'vue'
+import Share from '../models/Share.ts'
 import SharesMixin from './SharesMixin.js'
 
 vi.mock('@nextcloud/dialogs')
@@ -42,6 +43,21 @@ describe('SharesMixin.queueUpdate', () => {
 		await SharesMixin.methods.queueUpdate.call(ctx, 'expireDate')
 
 		expect(ctx.share.expireDate).toBe('2026-10-20')
+	})
+
+	it('uses the new public URL after saving a custom token', async () => {
+		const url = 'https://public.example/s/new'
+		const ctx = {
+			...buildContext(async () => ({ token: 'new', url })),
+			share: new Share({ id: 42, token: 'old', url: 'https://public.example/s/old' }),
+			initialToken: 'old',
+		}
+		ctx.share.token = 'new'
+
+		await SharesMixin.methods.queueUpdate.call(ctx, 'token')
+
+		expect(ctx.share.publicUrl).toBe(url)
+		expect(ctx.initialToken).toBe('new')
 	})
 
 	it('stores the new password once it is saved', async () => {
