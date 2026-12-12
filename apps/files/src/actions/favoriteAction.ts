@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { IFileAction, IFolder, INode, IView } from '@nextcloud/files'
+import type { IFileAction, INode } from '@nextcloud/files'
 
 import StarOutlineSvg from '@mdi/svg/svg/star-outline.svg?raw'
 import StarSvg from '@mdi/svg/svg/star.svg?raw'
@@ -46,11 +46,11 @@ export const action: IFileAction = {
 			&& nodes.every((node) => node.permissions !== Permission.NONE)
 	},
 
-	async exec({ nodes, view, folder }): Promise<boolean> {
+	async exec({ nodes }): Promise<boolean> {
 		const willFavorite = shouldFavorite([nodes[0]])
-		return await favoriteNode(nodes[0], view, willFavorite, folder)
+		return await favoriteNode(nodes[0], willFavorite)
 	},
-	async execBatch({ nodes, view, folder }): Promise<boolean[]> {
+	async execBatch({ nodes }): Promise<boolean[]> {
 		const willFavorite = shouldFavorite(nodes)
 
 		// Map each node to a promise that resolves with the result of exec(node)
@@ -59,7 +59,7 @@ export const action: IFileAction = {
 			const promise = new Promise<boolean>((resolve) => {
 				queue.add(async () => {
 					try {
-						await favoriteNode(node, view, willFavorite, folder)
+						await favoriteNode(node, willFavorite)
 						resolve(true)
 					} catch (error) {
 						logger.error('Error while adding file to favorite', { error, source: node.source, node })
@@ -85,11 +85,9 @@ export const action: IFileAction = {
  * Favorite or unfavorite a node
  *
  * @param node - The node to favorite/unfavorite
- * @param view - The current view
  * @param willFavorite - Whether to favorite or unfavorite the node
- * @param folder - The currently open folder
  */
-export async function favoriteNode(node: INode, view: IView, willFavorite: boolean, folder?: IFolder): Promise<boolean> {
+export async function favoriteNode(node: INode, willFavorite: boolean): Promise<boolean> {
 	try {
 		// TODO: migrate to webdav tags plugin
 		const url = generateUrl('/apps/files/api/v1/files') + encodePath(node.path)
@@ -98,11 +96,6 @@ export async function favoriteNode(node: INode, view: IView, willFavorite: boole
 				? [window.OC.TAG_FAVORITE]
 				: [],
 		})
-
-		// Remove from the virtual favorites listing, not when browsing a real folder
-		if (view.id === 'favorites' && !willFavorite && isFavoritesRoot(folder)) {
-			emit('files:node:deleted', node)
-		}
 
 		// Update the node webdav attribute
 		node.attributes.favorite = willFavorite ? 1 : 0
@@ -130,13 +123,4 @@ export async function favoriteNode(node: INode, view: IView, willFavorite: boole
  */
 function shouldFavorite(nodes: INode[]): boolean {
 	return nodes.some((node) => node.attributes.favorite !== 1)
-}
-
-/**
- * Whether the current folder is the virtual root of the favorites view.
- *
- * @param folder - The currently open folder
- */
-function isFavoritesRoot(folder?: IFolder): boolean {
-	return !folder?.path || folder.path === '/'
 }

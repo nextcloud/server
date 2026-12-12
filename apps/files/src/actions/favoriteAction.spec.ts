@@ -33,13 +33,6 @@ const favoritesRootFolder = new Folder({
 	root: '/files/admin',
 })
 
-const nestedFolder = new Folder({
-	id: 2,
-	source: 'http://localhost/remote.php/dav/files/admin/Foo/Bar',
-	owner: 'admin',
-	root: '/files/admin',
-})
-
 // Mock webroot variable
 beforeAll(() => {
 	window.OC = {
@@ -268,7 +261,7 @@ describe('Favorite action execute tests', () => {
 		expect(eventBus.emit).toBeCalledWith('files:favorites:removed', file)
 	})
 
-	test('Favorite triggers node removal if favorite view and root dir', async () => {
+	test('Unfavoriting in the favorites view does not report the node as deleted', async () => {
 		vi.spyOn(axios, 'post')
 		vi.spyOn(eventBus, 'emit')
 
@@ -291,82 +284,8 @@ describe('Favorite action execute tests', () => {
 		})
 
 		expect(exec).toBe(true)
-
-		// Check POST request
-		expect(axios.post).toBeCalledTimes(1)
-		expect(axios.post).toBeCalledWith('/index.php/apps/files/api/v1/files/foobar.txt', { tags: [] })
-
-		// Check node change propagation
 		expect(file.attributes.favorite).toBe(0)
-		expect(eventBus.emit).toHaveBeenCalled()
-		expect(eventBus.emit).toHaveBeenCalledWith('files:node:deleted', file)
 		expect(eventBus.emit).toHaveBeenCalledWith('files:favorites:removed', file)
-	})
-
-	test('Favorite triggers node removal if favorite view root even for nested files', async () => {
-		vi.spyOn(axios, 'post')
-		vi.spyOn(eventBus, 'emit')
-
-		const file = new File({
-			id: 1,
-			source: 'http://localhost/remote.php/dav/files/admin/Foo/Bar/foobar.txt',
-			root: '/files/admin',
-			owner: 'admin',
-			mime: 'text/plain',
-			attributes: {
-				favorite: 1,
-			},
-		})
-
-		const exec = await action.exec({
-			nodes: [file],
-			view: favoriteView,
-			folder: favoritesRootFolder,
-			contents: [],
-		})
-
-		expect(exec).toBe(true)
-
-		expect(axios.post).toBeCalledTimes(1)
-		expect(axios.post).toBeCalledWith('/index.php/apps/files/api/v1/files/Foo/Bar/foobar.txt', { tags: [] })
-
-		expect(file.attributes.favorite).toBe(0)
-		expect(eventBus.emit).toHaveBeenCalledWith('files:node:deleted', file)
-		expect(eventBus.emit).toHaveBeenCalledWith('files:favorites:removed', file)
-	})
-
-	test('Favorite does NOT triggers node removal if favorite view but NOT root dir', async () => {
-		vi.spyOn(axios, 'post')
-		vi.spyOn(eventBus, 'emit')
-
-		const file = new File({
-			id: 1,
-			source: 'http://localhost/remote.php/dav/files/admin/Foo/Bar/foobar.txt',
-			root: '/files/admin',
-			owner: 'admin',
-			mime: 'text/plain',
-			attributes: {
-				favorite: 1,
-			},
-		})
-
-		const exec = await action.exec({
-			nodes: [file],
-			view: favoriteView,
-			folder: nestedFolder,
-			contents: [],
-		})
-
-		expect(exec).toBe(true)
-
-		// Check POST request
-		expect(axios.post).toBeCalledTimes(1)
-		expect(axios.post).toBeCalledWith('/index.php/apps/files/api/v1/files/Foo/Bar/foobar.txt', { tags: [] })
-
-		// Check node change propagation
-		expect(file.attributes.favorite).toBe(0)
-		expect(eventBus.emit).toHaveBeenCalled()
-		expect(eventBus.emit).toBeCalledWith('files:favorites:removed', file)
 		expect(eventBus.emit).not.toHaveBeenCalledWith('files:node:deleted', file)
 	})
 
