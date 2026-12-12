@@ -45,6 +45,7 @@ class AppTest extends \Test\TestCase {
 	private static IGroup $group2;
 
 	public static function setUpBeforeClass(): void {
+		parent::setUpBeforeClass();
 		$userManager = Server::get(IUserManager::class);
 		$groupManager = Server::get(IGroupManager::class);
 
@@ -67,6 +68,7 @@ class AppTest extends \Test\TestCase {
 
 		self::$group1->delete();
 		self::$group2->delete();
+		parent::tearDownAfterClass();
 	}
 
 	/**

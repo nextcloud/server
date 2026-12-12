@@ -310,6 +310,7 @@ class RepositoryTest extends TestCase {
 	];
 
 	public static function setUpBeforeClass(): void {
+		parent::setUpBeforeClass();
 		$schema = new SchemaWrapper(Server::get(Connection::class));
 		$entityManager = Server::get(EntityManager::class);
 		foreach (static::$entitiesClasses as $entityClass) {
@@ -331,6 +332,7 @@ class RepositoryTest extends TestCase {
 				self::assertEquals(NoPrimaryKey::class, $entityClass);
 			}
 		}
+		parent::tearDownAfterClass();
 	}
 
 	/**
