@@ -67,7 +67,7 @@
     "core-js": "^3.51.0",
     "cropperjs": "^2.3.1",
     "debounce": "^4.0.0",
-    "dompurify": "^3.5.0",
+    "dompurify": "^3.5.1",
     "escape-html": "^1.0.3",
     "focus-trap": "^8.2.6",
     "libphonenumber-js": "^1.13.17",
