@@ -9,7 +9,7 @@ OC.L10N.register(
     "Vacationing" : "Op vakantie",
     "Out of office" : "Niet op kantoor",
     "Working remotely" : "Thuiswerken",
-    "In a call" : "In gesprek",
+    "In a call" : "In een oproep",
     "Be right back" : "Zo weer terug",
     "User status" : "Gebruikersstatus",
     "Clear status after" : "Status wissen na",
@@ -45,7 +45,7 @@ OC.L10N.register(
     "4 hours" : "4 uur",
     "Today" : "Vandaag",
     "This week" : "Deze week",
-    "Mute all notifications" : "Onderdruk alle meldingen",
+    "Mute all notifications" : "Alle meldingen dempen",
     "Appear offline" : "Als offline weergeven"
 },
 "nplurals=2; plural=(n != 1);");

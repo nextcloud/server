@@ -296,6 +296,7 @@
     "Enable System Address Book in DAV clients" : "Enable System Address Book in DAV clients",
     "DAV system address book" : "DAV system address book",
     "No outstanding DAV system address book sync." : "No outstanding DAV system address book sync.",
+    "The DAV system address book is not fully up to date yet. Run \"occ dav:sync-system-addressbook\" to update it now." : "The DAV system address book is not fully up to date yet. Run \"occ dav:sync-system-addressbook\" to update it now.",
     "DAV system address book size" : "DAV system address book size",
     "The system address book is disabled" : "The system address book is disabled",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "The system address book is enabled, but contains more than the configured limit of %d contacts",
