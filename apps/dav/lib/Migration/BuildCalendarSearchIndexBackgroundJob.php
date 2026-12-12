@@ -76,7 +76,11 @@ class BuildCalendarSearchIndexBackgroundJob extends QueuedJob {
 				$calendarData = stream_get_contents($calendarData);
 			}
 
-			$this->calDavBackend->updateProperties($row['calendarid'], $row['uri'], $calendarData);
+			try {
+				$this->calDavBackend->updateProperties($row['calendarid'], $row['uri'], $calendarData);
+			} catch (\Exception $ex) {
+				$this->logger->error('Could not index calendar object ' . $row['id'] . ' for search: ' . $ex->getMessage(), ['exception' => $ex]);
+			}
 		}
 
 		return $offset;
