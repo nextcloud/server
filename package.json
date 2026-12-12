@@ -70,7 +70,7 @@
     "dompurify": "^3.5.0",
     "escape-html": "^1.0.3",
     "focus-trap": "^8.2.6",
-    "libphonenumber-js": "^1.13.17",
+    "libphonenumber-js": "^1.13.18",
     "marked": "^18.4.0",
     "p-queue": "^10.0.0",
     "pinia": "^4.1.0",
