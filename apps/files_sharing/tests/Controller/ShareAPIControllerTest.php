@@ -3758,6 +3758,7 @@ class ShareAPIControllerTest extends TestCase {
 			'send_password_by_talk' => false,
 		] : [];
 		$mailExpectations = $shareType === IShare::TYPE_EMAIL ? [
+			'url' => null,
 			'send_password_by_talk' => false,
 		] : [];
 
@@ -4099,6 +4100,7 @@ class ShareAPIControllerTest extends TestCase {
 			'uid_owner' => 'currentUser',
 			'displayname_owner' => 'currentUser',
 			'token' => 'myToken',
+			'url' => 'myLink',
 			'can_edit' => true,
 			'can_delete' => true,
 			'item_permissions' => 11,
@@ -4120,6 +4122,7 @@ class ShareAPIControllerTest extends TestCase {
 			'uid_file_owner' => 'currentUser',
 			'displayname_file_owner' => 'currentUser',
 			'token' => 'myToken',
+			'url' => 'myLink',
 			'can_edit' => true,
 			'can_delete' => true,
 			'item_permissions' => 7,

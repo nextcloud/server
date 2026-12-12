@@ -66,7 +66,32 @@ class URLGenerator implements IURLGenerator {
 
 	#[\Override]
 	public function linkToRouteAbsolute(string $routeName, array $arguments = []): string {
-		return $this->getAbsoluteURL($this->linkToRoute($routeName, $arguments));
+		$path = $this->linkToRoute($routeName, $arguments);
+		if (in_array(strtolower($routeName), ['files_sharing.share.showshare', 'files_sharing.sharecontroller.showshare'], true)) {
+			$baseUrl = $this->getPublicShareBaseUrl();
+			if ($baseUrl !== null && str_starts_with($path, '/')) {
+				if (\OC::$WEBROOT !== '' && str_starts_with($path, \OC::$WEBROOT . '/')) {
+					$path = substr($path, strlen(\OC::$WEBROOT));
+				}
+				return $baseUrl . $path;
+			}
+		}
+		return $this->getAbsoluteURL($path);
+	}
+
+	private function getPublicShareBaseUrl(): ?string {
+		$url = trim($this->config->getSystemValueString('overwrite.share.url'));
+		if ($url === '' || !filter_var($url, FILTER_VALIDATE_URL)) {
+			return null;
+		}
+
+		$parts = parse_url($url);
+		if (!isset($parts['host']) || !in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)
+			|| isset($parts['user']) || isset($parts['query']) || isset($parts['fragment'])) {
+			return null;
+		}
+
+		return rtrim($url, '/');
 	}
 
 	#[\Override]

@@ -905,6 +905,21 @@ $CONFIG = [
 	'overwrite.cli.url' => '',
 
 	/**
+	 * Base URL for public file share links, including links sent by email.
+	 * For example, use ``https://share.example.com/cloud`` for an instance
+	 * served under ``/cloud``. Add the public host to ``trusted_domains``
+	 * if your reverse proxy forwards that host to Nextcloud.
+	 *
+	 * The path replaces the webroot only in generated share links. If the
+	 * paths differ, the proxy must also handle requests for assets, previews
+	 * and downloads at the paths Nextcloud generates for the share page.
+	 *
+	 * Use an absolute HTTP or HTTPS URL without credentials, query or fragment.
+	 * Empty or invalid values keep the normal URL generation.
+	 */
+	'overwrite.share.url' => '',
+
+	/**
 	 * To have clean URLs without ``/index.php``, this parameter needs to be configured.
 	 *
 	 * This parameter will be written as "RewriteBase" on update and installation of

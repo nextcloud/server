@@ -293,8 +293,6 @@ class ShareAPIController extends OCSController {
 			$result['share_with'] = $share->getSharedWith();
 			$result['share_with_displayname'] = $group !== null ? $group->getDisplayName() : $share->getSharedWith();
 		} elseif ($share->getShareType() === IShare::TYPE_LINK) {
-			$url = $token ? $this->urlGenerator->linkToRouteAbsolute('files_sharing.sharecontroller.showShare', ['token' => $token]) : null;
-
 			// "share_with" and "share_with_displayname" for passwords of link
 			// shares was deprecated in Nextcloud 15, use "password" instead.
 			$result['share_with'] = $this->formatPasswordField($share->getPassword());
@@ -305,7 +303,6 @@ class ShareAPIController extends OCSController {
 			$result['send_password_by_talk'] = $share->getSendPasswordByTalk();
 
 			$result['token'] = $token;
-			$result['url'] = $url;
 		} elseif ($share->getShareType() === IShare::TYPE_REMOTE) {
 			$result['share_with'] = $share->getSharedWith();
 			$result['share_with_displayname'] = $this->getCachedFederatedDisplayName($share->getSharedWith());
@@ -361,6 +358,10 @@ class ShareAPIController extends OCSController {
 				$result = array_merge($result, $deckShare);
 			} catch (ContainerExceptionInterface $e) {
 			}
+		}
+
+		if (in_array($share->getShareType(), [IShare::TYPE_LINK, IShare::TYPE_EMAIL], true)) {
+			$result['url'] = $token ? $this->urlGenerator->linkToRouteAbsolute('files_sharing.sharecontroller.showShare', ['token' => $token]) : null;
 		}
 
 		$result['mail_send'] = $share->getMailSend() ? 1 : 0;
