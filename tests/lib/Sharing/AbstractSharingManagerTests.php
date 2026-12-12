@@ -92,6 +92,7 @@ abstract class AbstractSharingManagerTests extends TestCase {
 	abstract protected function removeShareRecipient(ShareAccessContext $accessContext, Share $share, ShareRecipient $recipient): array;
 
 	/**
+	 * @param non-empty-string $secret
 	 * @return SharingShare
 	 */
 	abstract protected function updateShareRecipientSecret(ShareAccessContext $accessContext, Share $share, ShareRecipient $recipient, string $secret): array;
@@ -121,6 +122,7 @@ abstract class AbstractSharingManagerTests extends TestCase {
 	abstract protected function deleteShare(ShareAccessContext $accessContext, Share $share): void;
 
 	/**
+	 * @param non-empty-string $id
 	 * @return SharingShare
 	 */
 	abstract protected function getShare(ShareAccessContext $accessContext, string $id): array;
@@ -233,6 +235,13 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		$this->registry->registerPermissionType(TestShareSourceType2::class, new TestSharePermissionType2());
 		$this->registry->markPermissionTypeCompatibleWithPermissionPreset(TestSharePermissionType2::class, TestSharePermissionPreset2::class);
 		$this->registry->registerPermissionType(null, Server::get(ReshareSharePermissionType::class));
+
+		$this->dbConnection->beginTransaction();
+		$accessContext = new ShareAccessContext(overrideChecks: true);
+		foreach ($this->manager->getShares($accessContext, null, null, null, null, null, null) as $share) {
+			$this->manager->deleteShare($accessContext, $share->id);
+		}
+		$this->dbConnection->commit();
 	}
 
 	#[\Override]
@@ -1746,9 +1755,26 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		], $formatted['properties']);
 	}
 
-	public function testUpdateSharePropertyModifyProperties(): void {
+	/**
+	 * @return list<array{list<string>, ?string}>
+	 */
+	public static function dataUpdateSharePropertyModifyProperties(): array {
+		return [
+			[[], null],
+			[['modify-on-save'], 'modified-on-save'],
+			[['old-value'], 'old-value'],
+			[['old-value', 'modify-on-save-old-value'], 'old-value'],
+			[['modify-on-format'], 'modified-on-format'],
+		];
+	}
+
+	/**
+	 * @param list<string> $values
+	 */
+	#[DataProvider('dataUpdateSharePropertyModifyProperties')]
+	public function testUpdateSharePropertyModifyProperties(array $values, ?string $expectedValue): void {
 		$this->registry->registerPropertyType(
-			new TestSharePropertyTypeModifyValue(['old-value', 'modify-on-save-old-value', 'modify-on-save', 'modify-on-load'])
+			new TestSharePropertyTypeModifyValue(['old-value', 'modify-on-save-old-value', 'modify-on-save', 'modify-on-format'])
 		);
 		$this->registry->markPropertyTypeCompatibleWithSourceType(TestSharePropertyTypeModifyValue::class, TestShareSourceType1::class);
 		$this->registry->markPropertyTypeCompatibleWithRecipientType(TestSharePropertyTypeModifyValue::class, TestShareRecipientType1::class);
@@ -1762,9 +1788,14 @@ abstract class AbstractSharingManagerTests extends TestCase {
 
 		$this->dbConnection->commit();
 
-		// We cannot test for modify-on-save, because we will always see modified-on-save as the returned value.
+		if ($values === []) {
+			$formatted = $this->getShare($accessContext, $share->id);
+		} else {
+			foreach ($values as $value) {
+				$formatted = $this->updateShareProperty($accessContext, $share, new ShareProperty(TestSharePropertyTypeModifyValue::class, $value));
+			}
+		}
 
-		$formatted = $this->getShare($accessContext, $share->id);
 		$this->assertEquals([
 			[
 				'class' => TestSharePropertyType1::class,
@@ -1784,102 +1815,9 @@ abstract class AbstractSharingManagerTests extends TestCase {
 				'priority' => 1,
 				'advanced' => false,
 				'required' => false,
-				'value' => 'modified-on-save',
+				'value' => $expectedValue,
 				'type' => 'enum',
-				'valid_values' => ['old-value', 'modify-on-save-old-value', 'modify-on-save', 'modify-on-load'],
-			],
-		], $formatted['properties']);
-
-		$this->dbConnection->beginTransaction();
-		$share = $this->manager->updateShareProperty($accessContext, $share, new ShareProperty(TestSharePropertyTypeModifyValue::class, 'old-value'));
-		$this->dbConnection->commit();
-
-		$before = $this->manager->getTime();
-		$formatted = $this->updateShareProperty($accessContext, $share, new ShareProperty(TestSharePropertyTypeModifyValue::class, 'modify-on-save-old-value'));
-		$share = $this->reloadShare($accessContext, $share);
-		$after = $this->manager->getTime();
-		$this->assertDateBetween($before, $after, $this->parseTime($formatted['last_updated']));
-		$this->assertEquals([
-			[
-				'class' => TestSharePropertyType1::class,
-				'display_name' => 'TestSharePropertyType1',
-				'hint' => 'hint TestSharePropertyType1',
-				'priority' => 1,
-				'advanced' => false,
-				'required' => false,
-				'value' => null,
-				'type' => 'enum',
-				'valid_values' => ['valid1'],
-			],
-			[
-				'class' => TestSharePropertyTypeModifyValue::class,
-				'display_name' => 'TestSharePropertyTypeModifyValue',
-				'hint' => 'hint TestSharePropertyTypeModifyValue',
-				'priority' => 1,
-				'advanced' => false,
-				'required' => false,
-				'value' => 'old-value',
-				'type' => 'enum',
-				'valid_values' => ['old-value', 'modify-on-save-old-value', 'modify-on-save', 'modify-on-load'],
-			],
-		], $formatted['properties']);
-
-		$before = $this->manager->getTime();
-		$formatted = $this->updateShareProperty($accessContext, $share, new ShareProperty(TestSharePropertyTypeModifyValue::class, 'modify-on-save'));
-		$share = $this->reloadShare($accessContext, $share);
-		$after = $this->manager->getTime();
-		$this->assertDateBetween($before, $after, $this->parseTime($formatted['last_updated']));
-		$this->assertEquals([
-			[
-				'class' => TestSharePropertyType1::class,
-				'display_name' => 'TestSharePropertyType1',
-				'hint' => 'hint TestSharePropertyType1',
-				'priority' => 1,
-				'advanced' => false,
-				'required' => false,
-				'value' => null,
-				'type' => 'enum',
-				'valid_values' => ['valid1'],
-			],
-			[
-				'class' => TestSharePropertyTypeModifyValue::class,
-				'display_name' => 'TestSharePropertyTypeModifyValue',
-				'hint' => 'hint TestSharePropertyTypeModifyValue',
-				'priority' => 1,
-				'advanced' => false,
-				'required' => false,
-				'value' => 'modified-on-save',
-				'type' => 'enum',
-				'valid_values' => ['old-value', 'modify-on-save-old-value', 'modify-on-save', 'modify-on-load'],
-			],
-		], $formatted['properties']);
-
-		$before = $this->manager->getTime();
-		$formatted = $this->updateShareProperty($accessContext, $share, new ShareProperty(TestSharePropertyTypeModifyValue::class, 'modify-on-load'));
-		$after = $this->manager->getTime();
-		$this->assertDateBetween($before, $after, $this->parseTime($formatted['last_updated']));
-		$this->assertEquals([
-			[
-				'class' => TestSharePropertyType1::class,
-				'display_name' => 'TestSharePropertyType1',
-				'hint' => 'hint TestSharePropertyType1',
-				'priority' => 1,
-				'advanced' => false,
-				'required' => false,
-				'value' => null,
-				'type' => 'enum',
-				'valid_values' => ['valid1'],
-			],
-			[
-				'class' => TestSharePropertyTypeModifyValue::class,
-				'display_name' => 'TestSharePropertyTypeModifyValue',
-				'hint' => 'hint TestSharePropertyTypeModifyValue',
-				'priority' => 1,
-				'advanced' => false,
-				'required' => false,
-				'value' => 'modified-on-load',
-				'type' => 'enum',
-				'valid_values' => ['old-value', 'modify-on-save-old-value', 'modify-on-save', 'modify-on-load'],
+				'valid_values' => ['old-value', 'modify-on-save-old-value', 'modify-on-save', 'modify-on-format'],
 			],
 		], $formatted['properties']);
 	}
