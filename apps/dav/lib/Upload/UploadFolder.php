@@ -74,7 +74,7 @@ class UploadFolder implements ICollection {
 			if ($directPath !== null) {
 				// The parts were uploaded straight to the destination's object store
 				[$directStorage] = (new View())->resolvePath($directPath);
-				$partStorage = $directStorage?->getInstanceOfStorage(ObjectStoreStorage::class);
+				$partStorage = $directStorage?->instanceOfStorage(ObjectStoreStorage::class) ? ChunkingV2Plugin::unwrapObjectStore($directStorage) : null;
 			}
 			$objectStore = $partStorage?->getObjectStore();
 			if ($objectStore instanceof IObjectStoreMultiPartUpload) {

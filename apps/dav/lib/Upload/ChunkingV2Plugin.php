@@ -14,6 +14,7 @@ use OC\Files\Cache\Scanner;
 use OC\Files\Filesystem;
 use OC\Files\ObjectStore\ObjectStoreStorage;
 use OC\Files\Storage\Wrapper\Encryption;
+use OC\Files\Storage\Wrapper\Wrapper;
 use OC\Files\View;
 use OC\Memcache\Memcached;
 use OC\Memcache\Redis;
@@ -23,6 +24,7 @@ use OCA\DAV\Connector\Sabre\File;
 use OCP\AppFramework\Http;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
+use OCP\Files\NotFoundException;
 use OCP\Files\ObjectStore\IObjectStoreMultiPartUpload;
 use OCP\Files\Storage\IChunkedFileWrite;
 use OCP\Files\Storage\IStorage;
@@ -255,12 +257,6 @@ class ChunkingV2Plugin extends ServerPlugin {
 		} catch (StorageInvalidException|BadRequest|NotFound|PreconditionFailed $e) {
 			return true;
 		}
-		[$storage, $storagePath] = $this->getUploadStorage($this->uploadPath);
-
-		$targetFileId = $this->uploadDirectPath !== null
-			? $this->uploadTargetId
-			: $this->getUploadFile($this->uploadPath)->getId();
-
 		[$destinationDir, $destinationName] = Uri\split($destination);
 		/** @var Directory $destinationParent */
 		$destinationParent = $this->server->tree->getNodeForPath($destinationDir);
@@ -281,6 +277,12 @@ class ChunkingV2Plugin extends ServerPlugin {
 				}
 			}
 		}
+
+		[$storage, $storagePath] = $this->getUploadStorage($this->uploadPath);
+
+		$targetFileId = $this->uploadDirectPath !== null
+			? $this->uploadTargetId
+			: $this->getUploadFile($this->uploadPath)->getId();
 
 		// allow sync clients to send the modification and creation time along in a header
 		$updateFileInfo = [];
@@ -505,9 +507,16 @@ class ChunkingV2Plugin extends ServerPlugin {
 	 * Within one bucket a move only changes metadata, so the upload folder is still the better place.
 	 */
 	private function isUploadBucket(ObjectStoreStorage $storage): bool {
-		/** @var ObjectStoreStorage $uploadStorage */
-		$uploadStorage = $this->uploadFolder->getStorage()->getInstanceOfStorage(ObjectStoreStorage::class);
+		$uploadStorage = self::unwrapObjectStore($this->uploadFolder->getStorage());
 		return $storage->getObjectStore()->getStorageId() === $uploadStorage->getObjectStore()->getStorageId();
+	}
+
+	/**
+	 * @internal for UploadFolder; the caller checks instanceOfStorage(ObjectStoreStorage::class) first
+	 */
+	public static function unwrapObjectStore(IStorage $storage): ObjectStoreStorage {
+		/** @var ObjectStoreStorage */
+		return $storage instanceof Wrapper ? $storage->getInstanceOfStorage(ObjectStoreStorage::class) : $storage;
 	}
 
 	/**
@@ -519,8 +528,7 @@ class ChunkingV2Plugin extends ServerPlugin {
 		if (!$storage->instanceOfStorage(ObjectStoreStorage::class) || $storage->instanceOfStorage(Encryption::class)) {
 			return null;
 		}
-		/** @var ObjectStoreStorage $objectStoreStorage */
-		$objectStoreStorage = $storage->getInstanceOfStorage(ObjectStoreStorage::class);
+		$objectStoreStorage = self::unwrapObjectStore($storage);
 		if (!$objectStoreStorage->getObjectStore() instanceof IObjectStoreMultiPartUpload) {
 			return null;
 		}
@@ -533,9 +541,13 @@ class ChunkingV2Plugin extends ServerPlugin {
 	 * @throws NotFound if the receiving file is gone
 	 */
 	private function getDirectLocation(): array {
-		[$storage] = (new View())->resolvePath($this->uploadDirectPath);
-		$location = ($storage !== null && $this->uploadTargetId !== null)
-			? $this->getObjectStoreLocation($storage, $this->uploadTargetId)
+		try {
+			$node = \OCP\Server::get(IRootFolder::class)->get($this->uploadDirectPath);
+		} catch (NotFoundException) {
+			$node = null;
+		}
+		$location = ($node !== null && $node->getId() === $this->uploadTargetId)
+			? $this->getObjectStoreLocation($node->getStorage(), $this->uploadTargetId)
 			: null;
 		if ($location === null) {
 			throw new NotFound('The file receiving this upload does not exist anymore');
