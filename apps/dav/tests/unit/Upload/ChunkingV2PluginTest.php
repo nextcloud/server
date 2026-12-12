@@ -268,7 +268,7 @@ class ChunkingV2PluginTest extends TestCase {
 		$uploadFolder = $this->createUploadFolder($uploadStorage);
 		$uploadFolder->expects($this->once())
 			->method('addDirectUploadJob')
-			->with('/owner/files/dir/f.bin.ocTransferIdupload-id.part', 99, 'upload-token');
+			->with('/owner/files/dir/f.bin.ocTransferIdupload-id.part', 99, 'upload-token', true);
 		$this->mockTree($uploadFolder, null, $this->createSharedParent($inner, 7));
 		$this->mockRequest('uploads/admin/upload-id', []);
 
@@ -279,6 +279,7 @@ class ChunkingV2PluginTest extends TestCase {
 			ChunkingV2Plugin::UPLOAD_TARGET_ID => 99,
 			ChunkingV2Plugin::UPLOAD_DIRECT_PATH => '/owner/files/dir/f.bin.ocTransferIdupload-id.part',
 			ChunkingV2Plugin::UPLOAD_STORAGE_ID => 'object::user:admin',
+			ChunkingV2Plugin::UPLOAD_CREATED_PART_FILE => true,
 		], $this->anything());
 
 		$this->response->expects($this->once())->method('setStatus')->with(201);
@@ -372,6 +373,19 @@ class ChunkingV2PluginTest extends TestCase {
 		$this->mockRequest('uploads/admin/upload-id/.file', []);
 
 		$this->createDirectPlugin('/owner/files/dir/f.bin', 42)->beforeMove('uploads/admin/upload-id/.file', 'files/admin/dir/f.bin');
+	}
+
+	public function testBeforeDeleteKeepsAnExistingFileNamedPart(): void {
+		$inner = $this->createDestinationStorage('bucket-b', ['files/dir/f.part' => 42]);
+		$inner->expects($this->once())->method('cancelChunkedWrite')->with('files/dir/f.part', 'upload-token');
+		$inner->expects($this->never())->method('unlink');
+		$this->mockRootFolder('/owner/files/dir/f.part', 42, $inner);
+
+		$uploadFolder = $this->createUploadFolder($this->createChunkedWriteStorage());
+		$this->tree->method('getNodeForPath')->with('uploads/admin/upload-id')->willReturn($uploadFolder);
+		$this->request->method('getPath')->willReturn('uploads/admin/upload-id');
+
+		$this->assertTrue($this->createDirectPlugin('/owner/files/dir/f.part', 42)->beforeDelete($this->request, $this->response));
 	}
 
 	private function createDirectPlugin(string $directPath, int $targetId, string $storageId = 'object::user:admin'): ChunkingV2Plugin {

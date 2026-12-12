@@ -73,6 +73,16 @@ class UploadCleanupTest extends TestCase {
 		self::invokePrivate($this->job, 'run', [$this->argument()]);
 	}
 
+	public function testExpiredDirectUploadIntoAnExistingFileNamedPartKeepsTheFile(): void {
+		$this->mockUploadFolder(1_000_000 - 2 * 86400)->expects($this->once())->method('delete');
+		$this->mockDirectTarget(99);
+
+		$this->objectStore->expects($this->once())->method('cancelChunkedWrite');
+		$this->objectStore->expects($this->never())->method('unlink');
+
+		self::invokePrivate($this->job, 'run', [$this->argument(false)]);
+	}
+
 	public function testActiveDirectUploadIsKept(): void {
 		$this->mockUploadFolder(1_000_000 - 60)->expects($this->never())->method('delete');
 
@@ -95,13 +105,14 @@ class UploadCleanupTest extends TestCase {
 		self::invokePrivate($this->job, 'run', [$this->argument()]);
 	}
 
-	private function argument(): array {
+	private function argument(bool $createdPartFile = true): array {
 		return [
 			'uid' => 'user0',
 			'folder' => 'upload-id',
 			'directPath' => self::DIRECT_PATH,
 			'fileId' => 99,
 			'uploadId' => 'upload-token',
+			'createdPartFile' => $createdPartFile,
 		];
 	}
 

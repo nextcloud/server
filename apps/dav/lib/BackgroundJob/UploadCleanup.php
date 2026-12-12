@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace OCA\DAV\BackgroundJob;
 
 use Exception;
-use OC\Files\Cache\Scanner;
 use OC\Files\ObjectStore\ObjectStoreStorage;
 use OCA\DAV\Upload\ChunkingV2Plugin;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -111,7 +110,8 @@ class UploadCleanup extends TimedJob {
 		} catch (Exception $e) {
 			$this->logger->warning('Could not abort the multipart upload of an abandoned chunked upload', ['exception' => $e]);
 		}
-		if (Scanner::isPartialFile($argument['directPath'])) {
+		// Only a part file created for this upload; an existing file that received the parts stays
+		if (($argument['createdPartFile'] ?? false) === true) {
 			$objectStoreStorage->unlink($path);
 		}
 	}

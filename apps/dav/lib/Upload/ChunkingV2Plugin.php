@@ -10,7 +10,6 @@ namespace OCA\DAV\Upload;
 
 use Exception;
 use InvalidArgumentException;
-use OC\Files\Cache\Scanner;
 use OC\Files\Filesystem;
 use OC\Files\ObjectStore\ObjectStoreStorage;
 use OC\Files\Storage\Wrapper\Encryption;
@@ -64,6 +63,8 @@ class ChunkingV2Plugin extends ServerPlugin {
 	 * file or a part file next to it. Null when the upload goes through the upload folder.
 	 */
 	private ?string $uploadDirectPath = null;
+	/** Whether uploadDirectPath is a part file created for this upload, rather than an existing file */
+	private bool $uploadCreatedPartFile = false;
 
 	private const string TEMP_TARGET = '.target';
 
@@ -72,6 +73,7 @@ class ChunkingV2Plugin extends ServerPlugin {
 	public const UPLOAD_TARGET_ID = 'upload-target-id';
 	public const UPLOAD_DIRECT_PATH = 'upload-direct-path';
 	public const UPLOAD_STORAGE_ID = 'upload-storage-id';
+	public const UPLOAD_CREATED_PART_FILE = 'upload-created-part-file';
 	public const UPLOAD_ID = 'upload-id';
 
 	private const string DESTINATION_HEADER = 'Destination';
@@ -181,7 +183,7 @@ class ChunkingV2Plugin extends ServerPlugin {
 		$this->uploadPath = $this->server->calculateUri($this->server->httpRequest->getHeader(self::DESTINATION_HEADER));
 		$directTarget = $this->prepareDirectTarget($this->uploadPath);
 		if ($directTarget !== null) {
-			[$this->uploadDirectPath, $this->uploadTargetId] = $directTarget;
+			[$this->uploadDirectPath, $this->uploadTargetId, $this->uploadCreatedPartFile] = $directTarget;
 		} else {
 			$targetFile = $this->getUploadFile($this->uploadPath, true);
 			$this->uploadTargetId = $targetFile->getId();
@@ -190,7 +192,7 @@ class ChunkingV2Plugin extends ServerPlugin {
 
 		$this->uploadId = $storage->startChunkedWrite($storagePath);
 		if ($this->uploadDirectPath !== null) {
-			$this->uploadFolder->addDirectUploadJob($this->uploadDirectPath, $this->uploadTargetId, $this->uploadId);
+			$this->uploadFolder->addDirectUploadJob($this->uploadDirectPath, $this->uploadTargetId, $this->uploadId, $this->uploadCreatedPartFile);
 		}
 
 		$this->storeUploadSession();
@@ -270,7 +272,7 @@ class ChunkingV2Plugin extends ServerPlugin {
 			if ($destination !== $this->uploadPath) {
 				throw new BadRequest('The destination must be the one given when the upload was created');
 			}
-			if (!Scanner::isPartialFile($this->uploadDirectPath)) {
+			if (!$this->uploadCreatedPartFile) {
 				$existing = $destinationExists ? $destinationParent->getChild($destinationName) : null;
 				if (!$existing instanceof File || $existing->getId() !== $this->uploadTargetId) {
 					throw new PreconditionFailed('The destination changed during the upload');
@@ -351,7 +353,7 @@ class ChunkingV2Plugin extends ServerPlugin {
 
 		[$storage, $storagePath] = $this->getUploadStorage($this->uploadPath);
 		$storage->cancelChunkedWrite($storagePath, $this->uploadId);
-		if ($this->uploadDirectPath !== null && Scanner::isPartialFile($this->uploadDirectPath)) {
+		if ($this->uploadDirectPath !== null && $this->uploadCreatedPartFile) {
 			// The placeholder next to the destination only existed for this upload
 			$storage->unlink($storagePath);
 		}
@@ -423,6 +425,7 @@ class ChunkingV2Plugin extends ServerPlugin {
 		$this->uploadPath = $uploadMetadata[self::UPLOAD_TARGET_PATH] ?? null;
 		$this->uploadTargetId = $uploadMetadata[self::UPLOAD_TARGET_ID] ?? null;
 		$this->uploadDirectPath = $uploadMetadata[self::UPLOAD_DIRECT_PATH] ?? null;
+		$this->uploadCreatedPartFile = $uploadMetadata[self::UPLOAD_CREATED_PART_FILE] ?? false;
 	}
 
 	/**
@@ -440,6 +443,7 @@ class ChunkingV2Plugin extends ServerPlugin {
 			self::UPLOAD_TARGET_ID => $this->uploadTargetId,
 			self::UPLOAD_DIRECT_PATH => $this->uploadDirectPath,
 			self::UPLOAD_STORAGE_ID => $this->uploadFolder->getStorage()->getId(),
+			self::UPLOAD_CREATED_PART_FILE => $this->uploadCreatedPartFile,
 		], self::UPLOAD_SESSION_TTL);
 	}
 
@@ -450,8 +454,9 @@ class ChunkingV2Plugin extends ServerPlugin {
 	 * Assembling in the upload folder and moving afterwards would make the move copy the
 	 * whole file through PHP, as object stores can only move metadata within one bucket.
 	 *
-	 * @return array{string, int}|null absolute view path and file id of the receiving file,
-	 *                                 or null to keep using the upload folder
+	 * @return array{string, int, bool}|null absolute view path and file id of the receiving file,
+	 *                                       and whether it is a part file created for this upload,
+	 *                                       or null to keep using the upload folder
 	 * @throws Forbidden if the destination exists but is not updateable
 	 */
 	private function prepareDirectTarget(string $destinationPath): ?array {
@@ -483,7 +488,7 @@ class ChunkingV2Plugin extends ServerPlugin {
 			if ($location === null || $this->isUploadBucket($location[0])) {
 				return null;
 			}
-			return [$node->getPath(), $node->getId()];
+			return [$node->getPath(), $node->getId(), false];
 		}
 
 		if (!$parentNode->isCreatable()) {
@@ -506,7 +511,7 @@ class ChunkingV2Plugin extends ServerPlugin {
 		if ($partId < 0) {
 			return null;
 		}
-		return [$parentNode->getPath() . '/' . $partName, $partId];
+		return [$parentNode->getPath() . '/' . $partName, $partId, true];
 	}
 
 	/**
@@ -586,7 +591,7 @@ class ChunkingV2Plugin extends ServerPlugin {
 	private function completeDirectChunkedWrite(string $targetAbsolutePath): void {
 		[$storage, $storagePath] = $this->getDirectLocation();
 		$view = new View();
-		$isPartFile = Scanner::isPartialFile($this->uploadDirectPath);
+		$isPartFile = $this->uploadCreatedPartFile;
 		$exists = \OCP\Server::get(IRootFolder::class)->nodeExists($targetAbsolutePath);
 
 		$view->lockFile($this->uploadDirectPath, ILockingProvider::LOCK_SHARED);

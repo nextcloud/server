@@ -27,7 +27,7 @@ class CleanupService {
 	 * so an abandoned upload does not leave its multipart upload and part file behind.
 	 * Once the folder is gone, the job removes itself.
 	 */
-	public function addDirectUploadJob(string $uid, string $folder, string $path, int $fileId, string $uploadId): void {
+	public function addDirectUploadJob(string $uid, string $folder, string $path, int $fileId, string $uploadId, bool $createdPartFile): void {
 		$this->removeJob($uid, $folder);
 		$this->jobList->add(UploadCleanup::class, [
 			'uid' => $uid,
@@ -35,6 +35,7 @@ class CleanupService {
 			'directPath' => $path,
 			'fileId' => $fileId,
 			'uploadId' => $uploadId,
+			'createdPartFile' => $createdPartFile,
 		]);
 	}
 

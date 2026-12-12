@@ -127,8 +127,8 @@ class UploadFolder implements ICollection {
 		return $this->storage;
 	}
 
-	public function addDirectUploadJob(string $path, int $fileId, string $uploadId): void {
-		$this->cleanupService->addDirectUploadJob($this->uid, $this->getName(), $path, $fileId, $uploadId);
+	public function addDirectUploadJob(string $path, int $fileId, string $uploadId, bool $createdPartFile): void {
+		$this->cleanupService->addDirectUploadJob($this->uid, $this->getName(), $path, $fileId, $uploadId, $createdPartFile);
 	}
 
 	/**
