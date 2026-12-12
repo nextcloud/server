@@ -59,6 +59,7 @@ use OCA\DAV\Connector\Sabre\TokenScopePlugin;
 use OCA\DAV\Connector\Sabre\UserIdHeaderPlugin;
 use OCA\DAV\Connector\Sabre\ZipFolderPlugin;
 use OCA\DAV\DAV\CustomPropertiesBackend;
+use OCA\DAV\DAV\GroupwareCopyPlugin;
 use OCA\DAV\DAV\PublicAuth;
 use OCA\DAV\DAV\Security\RateLimiting;
 use OCA\DAV\DAV\ViewOnlyPlugin;
@@ -207,6 +208,8 @@ class Server {
 			'principals/calendar-rooms',
 		];
 		$this->server->addPlugin($acl);
+		// The source of a COPY can be in any subtree, so this is not limited to the groupware ones below
+		$this->server->addPlugin(new GroupwareCopyPlugin());
 
 		// calendar plugins
 		if ($this->requestIsForSubtree(['calendars', 'public-calendars', 'system-calendars', 'principals'])) {
