@@ -1322,7 +1322,7 @@ class Manager implements IManager {
 			return [];
 		}
 
-		if ($onlyValid && $this->config->getAppValue('files_sharing', 'hide_disabled_user_shares', 'no') === 'yes') {
+		if ($onlyValid && $this->appConfig->getValueString('files_sharing', 'hide_disabled_user_shares', 'yes') === 'yes') {
 			/*
 			 * If shares from disabled users are hidden, check user status first to avoid useless work.
 			 * Otherwise all shares would’ve been filtered out by checkShare anyway.
@@ -1584,7 +1584,7 @@ class Manager implements IManager {
 	 * @param ?string $viewer Account the share is checked for, if known
 	 */
 	private function isHiddenDisabledUserShare(IShare $share, ?string $viewer = null): bool {
-		if ($this->config->getAppValue('files_sharing', 'hide_disabled_user_shares', 'yes') !== 'yes') {
+		if ($this->appConfig->getValueString('files_sharing', 'hide_disabled_user_shares', 'yes') !== 'yes') {
 			return false;
 		}
 

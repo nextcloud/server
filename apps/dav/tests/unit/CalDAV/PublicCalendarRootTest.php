@@ -213,7 +213,10 @@ class PublicCalendarRootTest extends TestCase {
 		$this->appConfig->method('getValueBool')
 			->willReturnMap([
 				['core', 'shareapi_allow_links', true, false, $allowLinks],
-				['files_sharing', 'hide_disabled_user_shares', true, false, $hideDisabledUserShares],
+			]);
+		$this->appConfig->method('getValueString')
+			->willReturnMap([
+				['files_sharing', 'hide_disabled_user_shares', 'yes', false, $hideDisabledUserShares ? 'yes' : 'no'],
 			]);
 	}
 }
