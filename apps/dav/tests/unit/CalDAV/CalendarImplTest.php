@@ -288,4 +288,122 @@ class CalendarImplTest extends \Test\TestCase {
 
 		$calendarImpl->handleIMipMessage('fakeUser', $vObject->serialize());
 	}
+
+	public function testHandleImipCounter(): void {
+		$userAddressSet = new class([ 'mailto:organizer@testing.com', '/remote.php/dav/principals/users/organizer/', ]) {
+			public function __construct(
+				private array $hrefs,
+			) {
+			}
+			public function getHrefs(): array {
+				return $this->hrefs;
+			}
+		};
+
+		$vObject = $this->vCalendar1a;
+		$vObject->add('METHOD', 'COUNTER');
+		$vObject->VEVENT->DTSTART->setValue('20240701T100000');
+		$vObject->VEVENT->DTEND->setValue('20240701T110000');
+		$vObject->VEVENT->add('COMMENT', 'Could we meet two hours later?');
+
+		/** @var CustomPrincipalPlugin|MockObject $authPlugin */
+		$authPlugin = $this->createMock(CustomPrincipalPlugin::class);
+		$authPlugin->expects(self::once())
+			->method('setCurrentPrincipal')
+			->with($this->calendar->getPrincipalURI());
+		/** @var \Sabre\DAVACL\Plugin|MockObject $aclPlugin */
+		$aclPlugin = $this->createMock(\Sabre\DAVACL\Plugin::class);
+
+		$server = $this->createMock(Server::class);
+		$server->expects($this->any())
+			->method('getPlugin')
+			->willReturnMap([
+				['auth', $authPlugin],
+				['acl', $aclPlugin],
+			]);
+
+		$server->expects(self::once())
+			->method('getProperties')
+			->with(
+				$this->calendar->getPrincipalURI(),
+				[
+					'{http://sabredav.org/ns}email-address',
+					'{urn:ietf:params:xml:ns:caldav}calendar-user-address-set'
+				]
+			)
+			->willReturn([
+				'{http://sabredav.org/ns}email-address' => 'organizer@testing.com',
+				'{urn:ietf:params:xml:ns:caldav}calendar-user-address-set' => $userAddressSet,
+			]);
+		$server->expects(self::once())
+			->method('emit')
+			->with('schedule', self::callback(function (array $arguments): bool {
+				/** @var Message $iTip */
+				$iTip = $arguments[0];
+				$this->assertEquals('COUNTER', $iTip->method);
+				$this->assertEquals('mailto:attendee1@testing.com', $iTip->sender);
+				$this->assertEquals('mailto:organizer@testing.com', $iTip->recipient);
+				$this->assertEquals('96a0e6b1-d886-4a55-a60d-152b31401dcc', $iTip->uid);
+				$this->assertEquals('Could we meet two hours later?', $iTip->message->VEVENT->COMMENT->getValue());
+				return true;
+			}));
+		$invitationResponseServer = $this->createMock(InvitationResponseServer::class, ['getServer']);
+		$invitationResponseServer->server = $server;
+		$invitationResponseServer->expects($this->any())
+			->method('getServer')
+			->willReturn($server);
+		$calendarImpl = $this->getMockBuilder(CalendarImpl::class)
+			->setConstructorArgs([$this->calendar, $this->calendarInfo, $this->backend])
+			->onlyMethods(['getInvitationResponseServer'])
+			->getMock();
+		$calendarImpl->expects($this->once())
+			->method('getInvitationResponseServer')
+			->willReturn($invitationResponseServer);
+
+		$calendarImpl->handleIMipMessage('fakeUser', $vObject->serialize());
+	}
+
+	public function testHandleImipCounterOrganizerNotUser(): void {
+		$userAddressSet = new class([ 'mailto:someone-else@testing.com', ]) {
+			public function __construct(
+				private array $hrefs,
+			) {
+			}
+			public function getHrefs(): array {
+				return $this->hrefs;
+			}
+		};
+
+		$vObject = $this->vCalendar1a;
+		$vObject->add('METHOD', 'COUNTER');
+
+		$authPlugin = $this->createMock(CustomPrincipalPlugin::class);
+		$server = $this->createMock(Server::class);
+		$server->method('getPlugin')
+			->willReturnMap([
+				['auth', $authPlugin],
+			]);
+		$server->method('getProperties')
+			->willReturn([
+				'{http://sabredav.org/ns}email-address' => 'someone-else@testing.com',
+				'{urn:ietf:params:xml:ns:caldav}calendar-user-address-set' => $userAddressSet,
+			]);
+		$server->expects(self::never())
+			->method('emit');
+		$invitationResponseServer = $this->createMock(InvitationResponseServer::class, ['getServer']);
+		$invitationResponseServer->server = $server;
+		$invitationResponseServer->method('getServer')
+			->willReturn($server);
+		$calendarImpl = $this->getMockBuilder(CalendarImpl::class)
+			->setConstructorArgs([$this->calendar, $this->calendarInfo, $this->backend])
+			->onlyMethods(['getInvitationResponseServer'])
+			->getMock();
+		$calendarImpl->method('getInvitationResponseServer')
+			->willReturn($invitationResponseServer);
+
+		$this->expectException(CalendarException::class);
+		$this->expectExceptionMessage('iMip message dose not contain an organizer that matches the user');
+
+		$calendarImpl->handleIMipMessage('fakeUser', $vObject->serialize());
+	}
 }

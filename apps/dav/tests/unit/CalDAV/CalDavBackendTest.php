@@ -1090,6 +1090,48 @@ EOS;
 		$this->assertCount(0, $sos);
 	}
 
+	public function testDeleteOutdatedSchedulingObjectsKeepsCounterProposals(): void {
+		$message = <<<EOS
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Test//Test//EN
+METHOD:%s
+BEGIN:VEVENT
+UID:counter-proposal-test
+DTSTAMP:20261206T120000Z
+DTSTART:20261210T100000Z
+DTEND:20261210T110000Z
+ORGANIZER:mailto:organizer@example.com
+ATTENDEE;PARTSTAT=ACCEPTED:mailto:attendee@example.com
+END:VEVENT
+END:VCALENDAR
+EOS;
+		$this->backend->createSchedulingObject(self::UNIT_TEST_USER, 'reply-1.ics', sprintf($message, 'REPLY'));
+		$this->backend->createSchedulingObject(self::UNIT_TEST_USER, 'counter.ics', sprintf($message, 'COUNTER'));
+		$this->backend->createSchedulingObject(self::UNIT_TEST_USER, 'reply-2.ics', sprintf($message, 'REPLY'));
+		$this->backend->createSchedulingObject(self::UNIT_TEST_USER, 'empty.ics', '');
+
+		// all objects are outdated, but counter proposals are still within their retention
+		$this->backend->deleteOutdatedSchedulingObjects(time() + 10, 1, time() - 10);
+		$uris = array_column($this->backend->getSchedulingObjects(self::UNIT_TEST_USER), 'uri');
+		$this->assertEquals(['counter.ics'], $uris);
+
+		// counter proposals past their retention are deleted as well
+		$this->backend->deleteOutdatedSchedulingObjects(time() + 10, 1, time() + 10);
+		$this->assertCount(0, $this->backend->getSchedulingObjects(self::UNIT_TEST_USER));
+	}
+
+	public function testDeleteOutdatedSchedulingObjectsWithoutCounterRetention(): void {
+		$message = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:COUNTER\r\nBEGIN:VEVENT\r\nUID:counter\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+		$this->backend->createSchedulingObject(self::UNIT_TEST_USER, 'counter.ics', $message);
+
+		$this->backend->deleteOutdatedSchedulingObjects(time() - 10, 50000);
+		$this->assertCount(1, $this->backend->getSchedulingObjects(self::UNIT_TEST_USER));
+
+		$this->backend->deleteOutdatedSchedulingObjects(time() + 10, 50000);
+		$this->assertCount(0, $this->backend->getSchedulingObjects(self::UNIT_TEST_USER));
+	}
+
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'providesCalDataForGetDenormalizedData')]
 	public function testGetDenormalizedData($expected, $key, $calData): void {
 		try {
