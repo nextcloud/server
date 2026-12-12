@@ -102,6 +102,35 @@ class StoreTest extends TestCase {
 		$this->store->getLoginCredentials();
 	}
 
+	public function testGetLoginCredentialsFromSessionWithoutId(): void {
+		$uid = 'id987';
+		$user = 'user987';
+		$password = '7389374';
+
+		$this->getAutoMock(ISession::class)->expects($this->once())
+			->method('getId')
+			->willThrowException(new SessionNotAvailableException());
+		$this->getAutoMock(IProvider::class)->expects($this->never())
+			->method('getToken');
+		$this->getAutoMock(ISession::class)->expects($this->once())
+			->method('exists')
+			->with($this->equalTo('login_credentials'))
+			->willReturn(true);
+		$this->getAutoMock(ICrypto::class)->expects($this->once())
+			->method('decrypt')
+			->willReturn($password);
+		$this->getAutoMock(ISession::class)->expects($this->once())
+			->method('get')
+			->with($this->equalTo('login_credentials'))
+			->willReturn(json_encode([
+				'uid' => $uid,
+				'loginName' => $user,
+				'password' => $password,
+			]));
+
+		$this->assertEquals(new Credentials($uid, $user, $password), $this->store->getLoginCredentials());
+	}
+
 	public function testGetLoginCredentialsInvalidToken(): void {
 		$this->getAutoMock(ISession::class)->expects($this->once())
 			->method('getId')

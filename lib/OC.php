@@ -490,6 +490,11 @@ class OC {
 		// Let the session name be changed in the initSession Hook
 		$sessionName = OC_Util::getInstanceId();
 
+		// Keep the in-memory session for API clients that never send a session cookie back
+		if (Server::get(\OC\Session\SessionlessApiRequest::class)->matches($request, $sessionName)) {
+			return;
+		}
+
 		try {
 			// set the session name to the instance id - which is unique
 			$session = new \OC\Session\Internal(
