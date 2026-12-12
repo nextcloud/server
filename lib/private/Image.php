@@ -323,6 +323,7 @@ class Image implements IImage {
 			case 'image/jpeg':
 			case 'image/gif':
 			case 'image/webp':
+			case 'image/avif':
 				return $this->mimeType;
 			default:
 				return 'image/png';
@@ -352,6 +353,9 @@ class Image implements IImage {
 				break;
 			case 'image/webp':
 				$res = imagewebp($this->resource, null, $this->getWebpQuality());
+				break;
+			case 'image/avif':
+				$res = imageavif($this->resource);
 				break;
 			default:
 				$res = imagepng($this->resource);
