@@ -1,2 +1,2 @@
-import{l as o}from"./public-B0m0aQ3p.chunk.mjs";window.OCA.Theming=o("theming","data");
+import{l as o}from"./fileType-B_z75ZxU.chunk.mjs";window.OCA.Theming=o("theming","data");
 //# sourceMappingURL=theming-theming.mjs.map

@@ -73,7 +73,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 3.2.0
 	- license: GPL-3.0-or-later
 - @nextcloud/vue
-	- version: 8.42.0
+	- version: 8.42.1
 	- license: AGPL-3.0-or-later
 - @vue/devtools-api
 	- version: 6.6.4
@@ -157,7 +157,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 2.7.16
 	- license: MIT
 - webdav
-	- version: 5.11.0
+	- version: 5.12.0
 	- license: MIT
 - base64-js
 	- version: 1.5.1
