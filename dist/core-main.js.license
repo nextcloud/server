@@ -62,7 +62,6 @@ SPDX-FileCopyrightText: Dominic Tarr <dominic.tarr@gmail.com> (dominictarr.com)
 SPDX-FileCopyrightText: Denis Pushkarev
 SPDX-FileCopyrightText: David Clark
 SPDX-FileCopyrightText: Daniel Cousens
-SPDX-FileCopyrightText: Christoph Wurst
 SPDX-FileCopyrightText: Chen Fengyuan
 SPDX-FileCopyrightText: Calvin Metcalf <calvin.metcalf@gmail.com>
 SPDX-FileCopyrightText: Calvin Metcalf
@@ -133,7 +132,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 3.3.3
 	- license: GPL-3.0-or-later
 - @nextcloud/files
-	- version: 4.1.1
+	- version: 4.2.0
 	- license: AGPL-3.0-or-later
 - @nextcloud/initial-state
 	- version: 3.0.0
@@ -171,14 +170,11 @@ This file is generated from multiple sources. Included packages:
 - @nextcloud/router
 	- version: 3.2.0
 	- license: GPL-3.0-or-later
-- @nextcloud/initial-state
-	- version: 2.2.0
-	- license: GPL-3.0-or-later
 - debounce
 	- version: 2.2.0
 	- license: MIT
 - @nextcloud/vue
-	- version: 8.42.0
+	- version: 8.42.1
 	- license: AGPL-3.0-or-later
 - @vue/reactivity
 	- version: 3.5.44
@@ -211,7 +207,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 1.0.7
 	- license: MIT
 - axios
-	- version: 1.20.0
+	- version: 1.22.0
 	- license: MIT
 - backbone
 	- version: 1.6.1
@@ -304,7 +300,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 5.0.3
 	- license: MIT
 - dompurify
-	- version: 3.4.18
+	- version: 3.5.1
 	- license: (MPL-2.0 OR Apache-2.0)
 - dunder-proto
 	- version: 1.0.1
@@ -523,7 +519,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 4.0.0
 	- license: MIT
 - tabbable
-	- version: 6.5.0
+	- version: 6.5.3
 	- license: MIT
 - isarray
 	- version: 2.0.5
@@ -550,7 +546,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 6.0.0
 	- license: MIT
 - unist-util-visit-parents
-	- version: 6.0.2
+	- version: 6.1.0
 	- license: MIT
 - util-deprecate
 	- version: 1.0.2
