@@ -19,6 +19,7 @@ use OCP\GlobalScale\IConfig;
 use OCP\IAppConfig;
 use OCP\Server;
 use OCP\Share\IManager;
+use OCP\Teams\ITeamManager;
 use OCP\Util;
 
 /**
@@ -29,6 +30,7 @@ class LoadSidebarListener implements IEventListener {
 	public function __construct(
 		private IInitialState $initialState,
 		private IManager $shareManager,
+		private ITeamManager $teamManager,
 	) {
 	}
 
@@ -52,5 +54,6 @@ class LoadSidebarListener implements IEventListener {
 		$this->initialState->provideInitialState('showFederatedSharesAsInternal', $showFederatedAsInternal);
 		$this->initialState->provideInitialState('showFederatedSharesToTrustedServersAsInternal', $showFederatedToTrustedAsInternal);
 		$this->initialState->provideInitialState('showExternalSharing', $showExternalSharing);
+		$this->initialState->provideInitialState('teamsEnabled', $this->teamManager->hasTeamSupport());
 	}
 }
