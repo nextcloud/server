@@ -264,6 +264,7 @@ class ChunkingV2Plugin extends ServerPlugin {
 			foreach ($parts as $part) {
 				$size += $part['Size'];
 			}
+			$this->verifySize($size);
 			$free = $destinationParent->getNode()->getFreeSpace();
 			if ($free >= 0 && ($size > $free)) {
 				throw new InsufficientStorage("Insufficient space in $this->uploadPath");
@@ -345,6 +346,25 @@ class ChunkingV2Plugin extends ServerPlugin {
 		$storage = $this->uploadFolder->getStorage();
 		$targetFile = $this->getUploadFile($targetPath);
 		return [$storage, $targetFile->getInternalPath()];
+	}
+
+	/**
+	 * Reject the upload if its parts do not add up to the size announced by the
+	 * client, so a missing chunk does not create an incomplete file.
+	 *
+	 * @throws BadRequest
+	 */
+	private function verifySize(int|float $actualSize): void {
+		$expectedSize = $this->server->httpRequest->getHeader('OC-Total-Length');
+		if ($expectedSize === null) {
+			return;
+		}
+
+		// compared as strings like in ChunkingPlugin::verifySize(), as floats
+		// lose precision and integers are limited on 32-bit systems
+		if ((string)$expectedSize !== (string)$actualSize) {
+			throw new BadRequest("Chunks on server do not sum up to $expectedSize but to $actualSize bytes");
+		}
 	}
 
 	protected function sanitizeMtime(string $mtimeFromRequest): int {
