@@ -8774,12 +8774,6 @@
       <code><![CDATA[getId]]></code>
       <code><![CDATA[getMimeType]]></code>
     </PossiblyFalseReference>
-    <PossiblyNullArgument>
-      <code><![CDATA[$result->get('ETag')]]></code>
-    </PossiblyNullArgument>
-    <PossiblyUndefinedVariable>
-      <code><![CDATA[$parts]]></code>
-    </PossiblyUndefinedVariable>
   </file>
   <file src="lib/private/Files/ObjectStore/S3ConnectionTrait.php">
     <InternalClass>
