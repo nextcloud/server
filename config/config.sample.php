@@ -568,6 +568,34 @@ $CONFIG = [
 	'token_auth_activity_update' => 60,
 
 	/**
+	 * Delete app passwords and other permanent tokens that have not been used for
+	 * this many seconds. Each use moves the date forward, so a client that keeps
+	 * syncing keeps its token. To cap the lifetime from the creation date
+	 * instead, use ``token_auth_max_lifetime``.
+	 *
+	 * Defaults to ``31536000`` (365 days)
+	 */
+	'token_auth_token_retention' => 60 * 60 * 24 * 365,
+
+	/**
+	 * Maximum lifetime in seconds of app passwords and other permanent tokens,
+	 * like the ones clients get through Login Flow v2 or OAuth2, counted from
+	 * their creation. Once expired, the token is rejected and the client has to
+	 * log in again, however often it is used. ``0`` means no limit.
+	 *
+	 * Unlike ``token_auth_token_retention``, activity does not extend it, and
+	 * OAuth2 refresh tokens can't renew it either. Users get a notification
+	 * 7 days and 24 hours before the expiration, and once it has expired. A
+	 * warning is skipped when the lifetime is not longer than its period.
+	 *
+	 * Only tokens created after setting this value are affected, existing tokens
+	 * keep their current expiration date.
+	 *
+	 * Defaults to ``0``
+	 */
+	'token_auth_max_lifetime' => 0,
+
+	/**
 	 * Whether the brute force protection shipped with Nextcloud should be enabled or not.
 	 *
 	 * WARNING: Disabling this is discouraged for security reasons.

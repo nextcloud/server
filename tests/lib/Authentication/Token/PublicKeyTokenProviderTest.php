@@ -12,6 +12,7 @@ namespace Test\Authentication\Token;
 use OC\Authentication\Exceptions\ExpiredTokenException;
 use OC\Authentication\Exceptions\InvalidTokenException;
 use OC\Authentication\Exceptions\PasswordlessTokenException;
+use OC\Authentication\Exceptions\TokenMaxLifetimeExpiredException;
 use OC\Authentication\Exceptions\WipeTokenException;
 use OC\Authentication\Token\PublicKeyToken;
 use OC\Authentication\Token\PublicKeyTokenMapper;
@@ -28,6 +29,7 @@ use OCP\IUserManager;
 use OCP\Security\ICrypto;
 use OCP\Security\IHasher;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -66,7 +68,7 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$this->timeFactory = $this->createMock(ITimeFactory::class);
 		$this->time = 1313131;
 		$this->timeFactory->method('getTime')
-			->willReturn($this->time);
+			->willReturnCallback(fn () => $this->time);
 		$this->cacheFactory = $this->createMock(ICacheFactory::class);
 
 		$this->hasher = Server::get(IHasher::class);
@@ -106,6 +108,65 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$this->assertSame($name, $actual->getName());
 		$this->assertSame(IToken::DO_NOT_REMEMBER, $actual->getRemember());
 		$this->assertSame($password, $this->tokenProvider->getPassword($actual, $token));
+	}
+
+	public static function maxLifetimeData(): array {
+		return [
+			'permanent, no limit' => [IToken::PERMANENT_TOKEN, 0, null, null],
+			'permanent, no limit, explicit' => [IToken::PERMANENT_TOKEN, 0, 7200, 7200],
+			'permanent, limited' => [IToken::PERMANENT_TOKEN, 3600, null, 3600],
+			'permanent, limited, explicit no expiry' => [IToken::PERMANENT_TOKEN, 3600, 0, 3600],
+			'permanent, limited, explicit shorter' => [IToken::PERMANENT_TOKEN, 3600, 60, 60],
+			'permanent, limited, explicit longer' => [IToken::PERMANENT_TOKEN, 3600, 7200, 3600],
+			'temporary, limited' => [IToken::TEMPORARY_TOKEN, 3600, null, null],
+			'one-time, limited' => [IToken::ONETIME_TOKEN, 3600, null, 120],
+		];
+	}
+
+	/**
+	 * @param ?int $expiresIn explicit expiration passed to generateToken(), relative to now (0 stays 0)
+	 * @param ?int $expectedExpiresIn expected expiration, relative to now
+	 */
+	#[DataProvider('maxLifetimeData')]
+	public function testGenerateTokenMaxLifetime(int $type, int $maxLifetime, ?int $expiresIn, ?int $expectedExpiresIn): void {
+		$this->config->method('getSystemValueInt')
+			->willReturnCallback(fn (string $key, int $default) => $key === 'token_auth_max_lifetime' ? $maxLifetime : $default);
+
+		$expires = $expiresIn ? $this->time + $expiresIn : $expiresIn;
+		$actual = $this->tokenProvider->generateToken('tokentokentokentokentoken', 'user', 'User', 'passme', 'Test token', $type, IToken::DO_NOT_REMEMBER, null, $expires);
+
+		$this->assertSame($expectedExpiresIn === null ? null : $this->time + $expectedExpiresIn, $actual->getExpires());
+		$this->assertSame($type === IToken::PERMANENT_TOKEN && $maxLifetime > 0 ? $this->time + $maxLifetime : null, $actual->getMaxExpires());
+	}
+
+	public function testGetTokenAfterMaxLifetime(): void {
+		$this->config->method('getSystemValueInt')
+			->willReturnCallback(fn (string $key, int $default) => $key === 'token_auth_max_lifetime' ? 3600 : $default);
+		$actual = $this->tokenProvider->generateToken('tokentokentokentokentoken', 'user', 'User', 'passme', 'Test token', IToken::PERMANENT_TOKEN);
+		$this->mapper->method('getToken')
+			->willReturn($actual);
+
+		$this->time += 3600;
+		$this->assertSame($actual, $this->tokenProvider->getToken('tokentokentokentokentoken'));
+
+		$this->time += 1;
+		$this->expectException(TokenMaxLifetimeExpiredException::class);
+		$this->tokenProvider->getToken('tokentokentokentokentoken');
+	}
+
+	public function testGetTokenAfterMaxLifetimeWithRenewedExpires(): void {
+		$this->config->method('getSystemValueInt')
+			->willReturnCallback(fn (string $key, int $default) => $key === 'token_auth_max_lifetime' ? 3600 : $default);
+		$actual = $this->tokenProvider->generateToken('tokentokentokentokentoken', 'user', 'User', 'passme', 'Test token', IToken::PERMANENT_TOKEN);
+		$this->mapper->method('getToken')
+			->willReturn($actual);
+
+		// As an OAuth2 refresh does
+		$this->time += 3601;
+		$actual->setExpires($this->time + 3600);
+
+		$this->expectException(TokenMaxLifetimeExpiredException::class);
+		$this->tokenProvider->getToken('tokentokentokentokentoken');
 	}
 
 	public function testGenerateTokenNoPassword(): void {

@@ -43,8 +43,34 @@ class ListCommandTest extends TestCase {
 			'scope' => $scope,
 			'lastActivity' => 0,
 			'type' => IToken::PERMANENT_TOKEN,
+			'expires' => null,
+			'maxExpires' => null,
 		]);
 
 		$this->assertSame($expected, $token['scope']);
+	}
+
+	public static function plainExpires(): array {
+		return [
+			'never' => [null, ''],
+			'zero' => [0, ''],
+			'set' => [1767225600, '2026-01-01T00:00:00+00:00'],
+		];
+	}
+
+	#[DataProvider('plainExpires')]
+	public function testPlainOutputShowsExpires(?int $expires, string $expected): void {
+		$command = new ListCommand($this->createMock(IUserManager::class), $this->createMock(IProvider::class), new TokenScopes());
+
+		$token = $command->formatTokenForPlainOutput([
+			'scope' => [],
+			'lastActivity' => 0,
+			'type' => IToken::PERMANENT_TOKEN,
+			'expires' => $expires,
+			'maxExpires' => $expires,
+		]);
+
+		$this->assertSame($expected, $token['expires']);
+		$this->assertSame($expected, $token['maxExpires']);
 	}
 }
