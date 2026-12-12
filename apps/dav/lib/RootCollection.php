@@ -112,6 +112,7 @@ class RootCollection extends SimpleCollection {
 			$logger,
 			$dispatcher,
 			$config,
+			$appConfig,
 			$calendarSharingBackend,
 			Server::get(FederatedCalendarMapper::class),
 			Server::get(ICacheFactory::class),

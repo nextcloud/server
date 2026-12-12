@@ -16,13 +16,16 @@ use DateTimeZone;
 use OCA\DAV\CalDAV\BirthdayService;
 use OCA\DAV\CalDAV\CalDavBackend;
 use OCA\DAV\CalDAV\Calendar;
+use OCA\DAV\CalDAV\CalendarHome;
 use OCA\DAV\CalDAV\Federation\FederatedCalendarEntity;
+use OCA\DAV\CalDAV\Federation\FederatedCalendarFactory;
 use OCA\DAV\Connector\Sabre\Principal;
 use OCA\DAV\DAV\Sharing\Backend as DavSharingBackend;
 use OCA\DAV\DAV\Sharing\Plugin as SharingPlugin;
 use OCA\DAV\DAV\Sharing\SharingMapper;
 use OCA\DAV\Events\CalendarDeletedEvent;
 use OCA\DAV\Exception\UidConflict;
+use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IL10N;
 use OCP\IUser;
@@ -42,6 +45,120 @@ use function time;
  */
 #[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class CalDavBackendTest extends AbstractCalDavBackend {
+	public static function provideCalendarShareRecipients(): array {
+		return [
+			'direct' => [[self::UNIT_TEST_USER1]],
+			'group' => [[self::UNIT_TEST_GROUP]],
+			'circle' => [['principals/circles/caldav-unit-test-circle']],
+			'overlapping' => [[self::UNIT_TEST_GROUP, self::UNIT_TEST_USER1]],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'provideCalendarShareRecipients')]
+	public function testCalendarSharesReturnWhenOwnerIsReenabled(array $recipients): void {
+		$enabled = true;
+		$owner = $this->createMock(IUser::class);
+		$owner->method('isEnabled')->willReturnCallback(static function () use (&$enabled): bool {
+			return $enabled;
+		});
+		$this->userManager->method('get')->willReturnMap([['caldav-unit-test', $owner]]);
+		$this->principal->method('getCircleMembership')->withAnyParameters()
+			->willReturn(['principals/circles/caldav-unit-test-circle']);
+
+		$calendarId = $this->createTestCalendar();
+		$secondCalendarId = (int)$this->backend->createCalendar(self::UNIT_TEST_USER, 'Second', []);
+		$ownCalendarId = (int)$this->backend->createCalendar(self::UNIT_TEST_USER1, 'Own', []);
+		$mapper = new SharingMapper($this->db);
+		foreach ($recipients as $index => $recipient) {
+			$access = $index === 0 ? DavSharingBackend::ACCESS_READ_WRITE : DavSharingBackend::ACCESS_READ;
+			$mapper->share($calendarId, 'calendar', $access, $recipient);
+			$mapper->share($secondCalendarId, 'calendar', $access, $recipient);
+		}
+
+		$shares = $this->backend->getShares($calendarId);
+		$visible = $this->backend->getCalendarsForUser(self::UNIT_TEST_USER1);
+		self::assertCount(3, $visible);
+		foreach ($visible as $calendar) {
+			if ((int)$calendar['id'] !== $ownCalendarId) {
+				self::assertFalse($calendar['{' . SharingPlugin::NS_OWNCLOUD . '}read-only']);
+			}
+		}
+
+		$enabled = false;
+		self::assertSame([$ownCalendarId], array_map(
+			static fn (array $calendar): int => (int)$calendar['id'],
+			$this->backend->getCalendarsForUser(self::UNIT_TEST_USER1),
+		));
+		self::assertCount(2, $this->backend->getCalendarsForUser(self::UNIT_TEST_USER));
+		self::assertSame($shares, $this->backend->getShares($calendarId));
+
+		$enabled = true;
+		$restored = $this->backend->getCalendarsForUser(self::UNIT_TEST_USER1);
+		self::assertCount(3, $restored);
+		$readOnlyProperty = '{' . SharingPlugin::NS_OWNCLOUD . '}read-only';
+		self::assertEquals(array_column($visible, 'uri', 'id'), array_column($restored, 'uri', 'id'));
+		self::assertEquals(array_column($visible, $readOnlyProperty, 'id'), array_column($restored, $readOnlyProperty, 'id'));
+	}
+
+	public function testKnownCalendarShareUrlIsUnavailableWhenOwnerIsDisabled(): void {
+		$enabled = true;
+		$owner = $this->createMock(IUser::class);
+		$owner->method('isEnabled')->willReturnCallback(static function () use (&$enabled): bool {
+			return $enabled;
+		});
+		$this->userManager->method('get')->willReturnMap([['caldav-unit-test', $owner]]);
+		$calendarId = $this->createTestCalendar();
+		(new SharingMapper($this->db))->share($calendarId, 'calendar', DavSharingBackend::ACCESS_READ, self::UNIT_TEST_USER1);
+		$home = new CalendarHome(
+			$this->backend,
+			['uri' => self::UNIT_TEST_USER1],
+			new NullLogger(),
+			$this->createMock(FederatedCalendarFactory::class),
+			false,
+		);
+
+		self::assertInstanceOf(Calendar::class, $home->getChild('Example_shared_by_caldav-unit-test'));
+		$enabled = false;
+		$this->expectException(NotFound::class);
+		$home->getChild('Example_shared_by_caldav-unit-test');
+	}
+
+	public function testCalendarShareRemainsAvailableWhenHidingIsDisabled(): void {
+		$owner = $this->createMock(IUser::class);
+		$owner->expects(self::never())->method('isEnabled');
+		$this->userManager->method('get')->willReturnMap([['caldav-unit-test', $owner]]);
+		$this->hideDisabledUserShares = false;
+		$calendarId = $this->createTestCalendar();
+		(new SharingMapper($this->db))->share($calendarId, 'calendar', DavSharingBackend::ACCESS_READ, self::UNIT_TEST_USER1);
+
+		$calendars = $this->backend->getCalendarsForUser(self::UNIT_TEST_USER1);
+		self::assertCount(1, $calendars);
+		self::assertSame($calendarId, (int)$calendars[0]['id']);
+		self::assertTrue($calendars[0]['{' . SharingPlugin::NS_OWNCLOUD . '}read-only']);
+	}
+
+	public static function provideCalendarShareOwnersWithoutUserStatus(): array {
+		return [
+			'unresolved user' => [self::UNIT_TEST_USER],
+			'resource' => ['principals/calendar-resources/caldav-unit-test'],
+			'room' => ['principals/calendar-rooms/caldav-unit-test'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'provideCalendarShareOwnersWithoutUserStatus')]
+	public function testCalendarSharesRemainAvailableWithoutAnOwnerStatus(string $ownerPrincipal): void {
+		$calendarId = (int)$this->backend->createCalendar($ownerPrincipal, 'Example', []);
+		try {
+			(new SharingMapper($this->db))->share($calendarId, 'calendar', DavSharingBackend::ACCESS_READ, self::UNIT_TEST_USER1);
+
+			$calendars = $this->backend->getCalendarsForUser(self::UNIT_TEST_USER1);
+			self::assertCount(1, $calendars);
+			self::assertSame($calendarId, (int)$calendars[0]['id']);
+		} finally {
+			$this->backend->deleteCalendar($calendarId, true);
+		}
+	}
+
 	public function testCalendarOperations(): void {
 		$calendarId = $this->createTestCalendar();
 
@@ -1520,6 +1637,7 @@ EOD;
 			new NullLogger(),
 			$this->dispatcher,
 			$this->createMock(IConfig::class),
+			$this->createMock(IAppConfig::class),
 			$this->sharingBackend,
 			$this->federatedCalendarMapper,
 			$this->cacheFactory,

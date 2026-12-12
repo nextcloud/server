@@ -45,6 +45,7 @@ use OCP\Calendar\Exceptions\CalendarException;
 use OCP\DB\Exception;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IAppConfig;
 use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IConfig;
@@ -223,6 +224,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 		private LoggerInterface $logger,
 		private IEventDispatcher $dispatcher,
 		private IConfig $config,
+		private IAppConfig $appConfig,
 		private Sharing\Backend $calendarSharingBackend,
 		private FederatedCalendarMapper $federatedCalendarMapper,
 		ICacheFactory $cacheFactory,
@@ -384,6 +386,9 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			$result->closeCursor();
 
 			// query for shared calendars
+			$hideDisabledUserShares = $this->appConfig->getValueBool('files_sharing', 'hide_disabled_user_shares', true);
+			$ownerEnabled = [];
+
 			$principals = $this->principalBackend->getGroupMembership($principalUriOriginal, true);
 			$principals = array_merge($principals, $this->principalBackend->getCircleMembership($principalUriOriginal));
 			$principals[] = $principalUri;
@@ -439,7 +444,14 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 					}
 				}
 
-				[, $name] = Uri\split($row['principaluri']);
+				[$prefix, $name] = Uri\split($row['principaluri']);
+				if ($hideDisabledUserShares && $prefix === 'principals/users') {
+					$ownerEnabled[$name] ??= $this->userManager->get((string)$name)?->isEnabled() !== false;
+					if (!$ownerEnabled[$name]) {
+						continue;
+					}
+				}
+
 				$uri = $row['uri'] . '_shared_by_' . $name;
 				$row['displayname'] = $row['displayname'] . ' (' . ($this->userManager->getDisplayName($name) ?? ($name ?? '')) . ')';
 				$components = [];
