@@ -579,6 +579,10 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 
 		$this->verifyShare($share, $token);
 
+		if (!$this->federatedShareProvider->isThirdPartySharingEnabled()) {
+			throw new ProviderCouldNotAddShareException('resharing with a third server is disabled on this server');
+		}
+
 		// check if re-sharing is allowed
 		if ($share->getPermissions() & Constants::PERMISSION_SHARE) {
 			// the recipient of the initial share is now the initiator for the re-share
