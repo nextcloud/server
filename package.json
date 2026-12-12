@@ -77,7 +77,7 @@
     "qrcode": "^1.5.4",
     "sortablejs": "^1.15.7",
     "vue": "^3.5.47",
-    "vue-router": "^5.5.1",
+    "vue-router": "^5.6.1",
     "webdav": "^5.11.0"
   },
   "devDependencies": {
