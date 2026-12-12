@@ -44,6 +44,7 @@ SPDX-FileCopyrightText: David Clark
 SPDX-FileCopyrightText: Christoph Wurst
 SPDX-FileCopyrightText: Chen Fengyuan
 SPDX-FileCopyrightText: Austin Andrews
+SPDX-FileCopyrightText: Arnout Kazemier
 SPDX-FileCopyrightText: Anthony Fu <https://github.com/antfu>
 SPDX-FileCopyrightText: Anthony Fu <anthonyfu117@hotmail.com>
 SPDX-FileCopyrightText: @nextcloud/dialogs developers
@@ -105,7 +106,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 3.3.3
 	- license: GPL-3.0-or-later
 - @nextcloud/files
-	- version: 4.1.1
+	- version: 4.2.0
 	- license: AGPL-3.0-or-later
 - @nextcloud/initial-state
 	- version: 3.0.0
@@ -131,14 +132,11 @@ This file is generated from multiple sources. Included packages:
 - @nextcloud/vue-select
 	- version: 3.26.0
 	- license: MIT
-- @nextcloud/initial-state
-	- version: 2.2.0
-	- license: GPL-3.0-or-later
 - debounce
 	- version: 2.2.0
 	- license: MIT
 - @nextcloud/vue
-	- version: 8.42.0
+	- version: 8.42.1
 	- license: AGPL-3.0-or-later
 - @vue/reactivity
 	- version: 3.5.44
@@ -162,7 +160,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 11.3.0
 	- license: MIT
 - axios
-	- version: 1.20.0
+	- version: 1.22.0
 	- license: MIT
 - base64-js
 	- version: 1.5.1
@@ -180,10 +178,13 @@ This file is generated from multiple sources. Included packages:
 	- version: 3.0.0
 	- license: MIT
 - dompurify
-	- version: 3.4.18
+	- version: 3.5.1
 	- license: (MPL-2.0 OR Apache-2.0)
 - escape-html
 	- version: 1.0.3
+	- license: MIT
+- eventemitter3
+	- version: 5.0.4
 	- license: MIT
 - events
 	- version: 3.3.0
@@ -224,6 +225,9 @@ This file is generated from multiple sources. Included packages:
 - p-queue
 	- version: 9.3.5
 	- license: MIT
+- p-timeout
+	- version: 7.0.1
+	- license: MIT
 - process
 	- version: 0.11.10
 	- license: MIT
@@ -249,7 +253,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 4.0.0
 	- license: MIT
 - tabbable
-	- version: 6.5.0
+	- version: 6.5.3
 	- license: MIT
 - toastify-js
 	- version: 1.12.0
@@ -264,7 +268,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 6.0.0
 	- license: MIT
 - unist-util-visit-parents
-	- version: 6.0.2
+	- version: 6.1.0
 	- license: MIT
 - util-deprecate
 	- version: 1.0.2
@@ -282,7 +286,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 2.7.16
 	- license: MIT
 - webdav
-	- version: 5.11.0
+	- version: 5.12.0
 	- license: MIT
 - base64-js
 	- version: 1.5.1
