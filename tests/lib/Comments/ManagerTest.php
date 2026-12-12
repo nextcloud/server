@@ -119,27 +119,7 @@ class ManagerTest extends TestCase {
 		$creationDT = new \DateTime('yesterday');
 		$latestChildDT = new \DateTime();
 
-		$qb = $this->connection->getQueryBuilder();
-		$qb
-			->insert('comments')
-			->values([
-				'parent_id' => $qb->createNamedParameter('2'),
-				'topmost_parent_id' => $qb->createNamedParameter('1'),
-				'children_count' => $qb->createNamedParameter(2),
-				'actor_type' => $qb->createNamedParameter('users'),
-				'actor_id' => $qb->createNamedParameter('alice'),
-				'message' => $qb->createNamedParameter('nice one'),
-				'verb' => $qb->createNamedParameter('comment'),
-				'creation_timestamp' => $qb->createNamedParameter($creationDT, 'datetime'),
-				'latest_child_timestamp' => $qb->createNamedParameter($latestChildDT, 'datetime'),
-				'object_type' => $qb->createNamedParameter('files'),
-				'object_id' => $qb->createNamedParameter('file64'),
-				'reference_id' => $qb->createNamedParameter('referenceId'),
-				'meta_data' => $qb->createNamedParameter(json_encode(['last_edit_actor_id' => 'admin'])),
-			])
-			->executeStatement();
-
-		$id = (string)$qb->getLastInsertId();
+		$id = $this->addDatabaseEntry('2', '1', $creationDT, $latestChildDT);
 
 		$comment = $manager->get($id);
 		$this->assertInstanceOf(IComment::class, $comment);
@@ -157,6 +137,26 @@ class ManagerTest extends TestCase {
 		$this->assertEquals($latestChildDT->getTimestamp(), $comment->getLatestChildDateTime()->getTimestamp());
 		$this->assertEquals('referenceId', $comment->getReferenceId());
 		$this->assertEquals(['last_edit_actor_id' => 'admin'], $comment->getMetaData());
+	}
+
+	public function testGetCommentCountsAcrossChunkBoundary(): void {
+		$ids = array_map(
+			static fn (int $id): string => 'file' . $id,
+			range(0, IQueryBuilder::MAX_IN_PARAMETERS),
+		);
+
+		$this->addDatabaseEntry('0', '0', null, null, $ids[0]);
+		$this->addDatabaseEntry('0', '0', null, null, $ids[0]);
+		$this->addDatabaseEntry('0', '0', null, null, $ids[count($ids) - 1]);
+
+		$expected = array_fill_keys($ids, 0);
+		$expected[$ids[0]] = 2;
+		$expected[$ids[count($ids) - 1]] = 1;
+
+		$this->assertSame(
+			$expected,
+			$this->getManager()->getNumberOfCommentsForObjects('files', $ids),
+		);
 	}
 
 	public function testGetTreeNotFound(): void {

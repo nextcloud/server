@@ -650,7 +650,7 @@ class Manager implements ICommentsManager {
 		$query = $qb->select($qb->func()->count('id', 'num_comments'), 'object_id')
 			->from('comments')
 			->where($qb->expr()->eq('object_type', $qb->createNamedParameter($objectType, IQueryBuilder::PARAM_STR)))
-			->andWhere($qb->expr()->in('object_id', $qb->createNamedParameter($objectIds, IQueryBuilder::PARAM_STR_ARRAY)));
+			->andWhere($qb->expr()->in('object_id', $qb->createParameter('objectIds')));
 
 		if (!is_null($notOlderThan)) {
 			$query
@@ -664,11 +664,14 @@ class Manager implements ICommentsManager {
 
 		$query->groupBy('object_id');
 		$comments = array_fill_keys($objectIds, 0);
-		$resultStatement = $query->executeQuery();
-		while ($data = $resultStatement->fetchAssociative()) {
-			$comments[$data['object_id']] = (int)$data['num_comments'];
+		foreach (array_chunk($objectIds, IQueryBuilder::MAX_IN_PARAMETERS) as $chunk) {
+			$query->setParameter('objectIds', $chunk, IQueryBuilder::PARAM_STR_ARRAY);
+			$resultStatement = $query->executeQuery();
+			while ($data = $resultStatement->fetchAssociative()) {
+				$comments[$data['object_id']] = (int)$data['num_comments'];
+			}
+			$resultStatement->closeCursor();
 		}
-		$resultStatement->closeCursor();
 
 		return $comments;
 	}

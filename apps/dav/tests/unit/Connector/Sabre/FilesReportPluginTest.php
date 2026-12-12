@@ -10,11 +10,14 @@ declare(strict_types=1);
 namespace OCA\DAV\Tests\unit\Connector\Sabre;
 
 use OC\Files\View;
+use OCA\DAV\Connector\Sabre\CommentPropertiesPlugin;
 use OCA\DAV\Connector\Sabre\Directory;
+use OCA\DAV\Connector\Sabre\File as DavFile;
 use OCA\DAV\Connector\Sabre\FilesPlugin;
 use OCA\DAV\Connector\Sabre\FilesReportPlugin as FilesReportPluginImplementation;
 use OCP\Accounts\IAccountManager;
 use OCP\App\IAppManager;
+use OCP\Comments\ICommentsManager;
 use OCP\Files\File;
 use OCP\Files\FileInfo;
 use OCP\Files\Folder;
@@ -371,6 +374,41 @@ class FilesReportPluginTest extends \Test\TestCase {
 		$this->assertEquals('222', $props2[200]['{http://owncloud.org/ns}fileid']);
 		$this->assertInstanceOf('\Sabre\DAV\Xml\Property\ResourceType', $props2[200]['{DAV:}resourcetype']);
 		$this->assertCount(0, $props2[200]['{DAV:}resourcetype']->getValue());
+	}
+
+	public function testPrepareResponsesPreloadsUnreadComments(): void {
+		$fileInfo = $this->createMock(FileInfo::class);
+		$fileInfo->method('isReadable')->willReturn(true);
+
+		$first = $this->createMock(DavFile::class);
+		$first->method('getId')->willReturn(111);
+		$first->method('getPath')->willReturn('/first');
+		$first->method('getFileInfo')->willReturn($fileInfo);
+
+		$second = $this->createMock(DavFile::class);
+		$second->method('getId')->willReturn(222);
+		$second->method('getPath')->willReturn('/second');
+		$second->method('getFileInfo')->willReturn($fileInfo);
+
+		$comments = $this->createMock(ICommentsManager::class);
+		$comments->expects($this->once())
+			->method('getNumberOfUnreadCommentsForObjects')
+			->with('files', ['111', '222'], $this->userSession->getUser())
+			->willReturn([111 => 2, 222 => 0]);
+
+		$this->server->addPlugin(new CommentPropertiesPlugin($comments, $this->userSession));
+		$this->plugin->initialize($this->server);
+
+		$property = CommentPropertiesPlugin::PROPERTY_NAME_UNREAD;
+		$responses = $this->plugin->prepareResponses(
+			'/files/testuser',
+			[$property],
+			[$first, $second],
+		);
+
+		$this->assertCount(2, $responses);
+		$this->assertSame(2, $responses[0]->getResponseProperties()[200][$property]);
+		$this->assertSame(0, $responses[1]->getResponseProperties()[200][$property]);
 	}
 
 	public function testProcessFilterRulesSingle(): void {
