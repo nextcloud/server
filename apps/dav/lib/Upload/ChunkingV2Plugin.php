@@ -337,8 +337,11 @@ class ChunkingV2Plugin extends ServerPlugin {
 
 	public function beforeDelete(RequestInterface $request, ResponseInterface $response) {
 		try {
-			$this->prepareUpload(dirname($request->getPath()));
-			$this->checkPrerequisites();
+			// Clients cancel by deleting the upload folder itself, without a Destination header
+			$path = $request->getPath();
+			$isUploadFolder = $this->server->tree->getNodeForPath($path) instanceof UploadFolder;
+			$this->prepareUpload($isUploadFolder ? $path : dirname($path));
+			$this->checkPrerequisites(true, false);
 		} catch (StorageInvalidException|BadRequest|NotFound $e) {
 			return true;
 		}
@@ -357,13 +360,13 @@ class ChunkingV2Plugin extends ServerPlugin {
 	 * @throws PreconditionFailed
 	 * @throws StorageInvalidException
 	 */
-	private function checkPrerequisites(bool $checkUploadMetadata = true): void {
+	private function checkPrerequisites(bool $checkUploadMetadata = true, bool $requireDestination = true): void {
 		$distributedCacheConfig = \OCP\Server::get(IConfig::class)->getSystemValue('memcache.distributed', null);
 
 		if ($distributedCacheConfig === null || (!$this->cache instanceof Redis && !$this->cache instanceof Memcached)) {
 			throw new BadRequest('Skipping chunking v2 since no proper distributed cache is available');
 		}
-		if (!$this->uploadFolder instanceof UploadFolder || empty($this->server->httpRequest->getHeader(self::DESTINATION_HEADER))) {
+		if (!$this->uploadFolder instanceof UploadFolder || ($requireDestination && empty($this->server->httpRequest->getHeader(self::DESTINATION_HEADER)))) {
 			throw new BadRequest('Skipping chunked file writing as the destination header was not passed');
 		}
 		if (!$this->uploadFolder->getStorage()->instanceOfStorage(IChunkedFileWrite::class)) {

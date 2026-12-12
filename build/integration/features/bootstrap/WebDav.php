@@ -1060,6 +1060,31 @@ trait WebDav {
 		}
 	}
 
+	#[When('user :user cancels the chunking v2 upload with id :id')]
+	public function userCancelsTheChunkingV2Upload(string $user, string $id): void {
+		$this->response = $this->makeDavRequest($user, 'DELETE', '/uploads/' . $user . '/' . $this->getUploadId($id), [], null, 'uploads');
+	}
+
+	/**
+	 * With several buckets the parts go straight to the owner's bucket, into a part file next to
+	 * the destination, instead of the uploader's upload folder. Other setups never create it.
+	 */
+	#[Then('the chunking v2 upload :id should be stored in folder :folder of user :owner when that is in another bucket')]
+	public function theChunkingV2UploadShouldBeStoredInFolder(string $id, string $folder, string $owner): void {
+		$process = proc_open('php occ config:system:get objectstore_multibucket --no-ansi', [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, '../../');
+		$multibucket = proc_close($process) === 0;
+		$partName = basename($this->s3MultipartDestination) . '.ocTransferId' . $this->getUploadId($id) . '.part';
+		$partPath = '/' . $this->getDavFilesPath($owner) . rtrim($folder, '/') . '/' . $partName;
+		Assert::assertSame($multibucket, array_key_exists($partPath, $this->listFolder($owner, $folder, 1)));
+	}
+
+	#[Then('user :user should not see any part file in folder :folder')]
+	public function userShouldNotSeeAnyPartFileInFolder(string $user, string $folder): void {
+		foreach (array_keys($this->listFolder($user, $folder, 1)) as $path) {
+			Assert::assertStringEndsNotWith('.part', $path);
+		}
+	}
+
 	private function getTargetDestination(string $user, string $destination): string {
 		return substr($this->baseUrl, 0, -4) . $this->getDavFilesPath($user) . $destination;
 	}
