@@ -10,15 +10,23 @@ declare(strict_types=1);
 namespace OCA\DAV\Tests\unit\Connector\Sabre;
 
 use OC\Files\View;
+use OC\SystemTag\SystemTag;
 use OCA\DAV\Connector\Sabre\Directory;
+use OCA\DAV\Connector\Sabre\File as DavFile;
 use OCA\DAV\Connector\Sabre\FilesPlugin;
 use OCA\DAV\Connector\Sabre\FilesReportPlugin as FilesReportPluginImplementation;
+use OCA\DAV\Connector\Sabre\TagList;
+use OCA\DAV\Connector\Sabre\TagsPlugin;
+use OCA\DAV\SystemTag\SystemTagList;
+use OCA\DAV\SystemTag\SystemTagPlugin;
 use OCP\Accounts\IAccountManager;
 use OCP\App\IAppManager;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\File;
 use OCP\Files\FileInfo;
 use OCP\Files\Folder;
 use OCP\Files\IFilenameValidator;
+use OCP\Files\IRootFolder;
 use OCP\Files\IUserFolder;
 use OCP\IConfig;
 use OCP\IGroupManager;
@@ -371,6 +379,124 @@ class FilesReportPluginTest extends \Test\TestCase {
 		$this->assertEquals('222', $props2[200]['{http://owncloud.org/ns}fileid']);
 		$this->assertInstanceOf('\Sabre\DAV\Xml\Property\ResourceType', $props2[200]['{DAV:}resourcetype']);
 		$this->assertCount(0, $props2[200]['{DAV:}resourcetype']->getValue());
+	}
+
+	public function testPrepareResponsesPreloadsTagProperties(): void {
+		$fileInfo = $this->createMock(FileInfo::class);
+		$fileInfo->method('isReadable')->willReturn(true);
+
+		$node1 = $this->createMock(DavFile::class);
+		$node1->method('getId')->willReturn(111);
+		$node1->method('getPath')->willReturn('/first');
+		$node1->method('getFileInfo')->willReturn($fileInfo);
+
+		$node2 = $this->createMock(DavFile::class);
+		$node2->method('getId')->willReturn(222);
+		$node2->method('getPath')->willReturn('/second');
+		$node2->method('getFileInfo')->willReturn($fileInfo);
+
+		$visible = new SystemTag('5', 'Visible', true, true);
+		$hidden = new SystemTag('7', 'Hidden', false, false);
+
+		$this->tagMapper->expects($this->once())
+			->method('getTagIdsForObjects')
+			->with(['111', '222'], 'files')
+			->willReturn([
+				111 => ['5', '7'],
+				222 => [],
+			]);
+
+		$this->tagManager->expects($this->once())
+			->method('getTagsByIds')
+			->with(['5', '7'])
+			->willReturn([5 => $visible, 7 => $hidden]);
+		$this->tagManager->method('canUserSeeTag')
+			->willReturnCallback(fn (ISystemTag $tag) => $tag === $visible);
+
+		$this->privateTags->expects($this->once())
+			->method('getTagsForObjects')
+			->with([111, 222])
+			->willReturn([
+				111 => ['private-tag', ITags::TAG_FAVORITE],
+				222 => [],
+			]);
+
+		$this->server->addPlugin(new SystemTagPlugin(
+			$this->tagManager,
+			$this->groupManager,
+			$this->userSession,
+			$this->createMock(IRootFolder::class),
+			$this->tagMapper,
+		));
+		$this->server->addPlugin(new TagsPlugin(
+			$this->tree,
+			$this->privateTagManager,
+			$this->createMock(IEventDispatcher::class),
+			$this->userSession,
+		));
+		$this->plugin->initialize($this->server);
+
+		$systemTags = SystemTagPlugin::SYSTEM_TAGS_PROPERTYNAME;
+		$privateTags = TagsPlugin::TAGS_PROPERTYNAME;
+		$favorite = TagsPlugin::FAVORITE_PROPERTYNAME;
+		$responses = $this->plugin->prepareResponses(
+			'/files/testuser',
+			[$systemTags, $privateTags, $favorite],
+			[$node1, $node2],
+		);
+
+		$this->assertCount(2, $responses);
+		$first = $responses[0]->getResponseProperties()[200];
+		$second = $responses[1]->getResponseProperties()[200];
+
+		$this->assertInstanceOf(SystemTagList::class, $first[$systemTags]);
+		$this->assertInstanceOf(SystemTagList::class, $second[$systemTags]);
+		$this->assertSame([$visible], array_values($first[$systemTags]->getTags()));
+		$this->assertSame([], $second[$systemTags]->getTags());
+
+		$this->assertInstanceOf(TagList::class, $first[$privateTags]);
+		$this->assertInstanceOf(TagList::class, $second[$privateTags]);
+		$this->assertSame(['private-tag'], array_values($first[$privateTags]->getTags()));
+		$this->assertSame([], $second[$privateTags]->getTags());
+		$this->assertSame(1, $first[$favorite]);
+		$this->assertSame(0, $second[$favorite]);
+	}
+
+	public function testPrepareResponsesSkipsUnrequestedTagProperties(): void {
+		$fileInfo = $this->createMock(FileInfo::class);
+		$fileInfo->method('isReadable')->willReturn(true);
+
+		$node = $this->createMock(DavFile::class);
+		$node->method('getPath')->willReturn('/first');
+		$node->method('getFileInfo')->willReturn($fileInfo);
+
+		$this->tagMapper->expects($this->never())
+			->method('getTagIdsForObjects');
+		$this->privateTags->expects($this->never())
+			->method('getTagsForObjects');
+
+		$this->server->addPlugin(new SystemTagPlugin(
+			$this->tagManager,
+			$this->groupManager,
+			$this->userSession,
+			$this->createMock(IRootFolder::class),
+			$this->tagMapper,
+		));
+		$this->server->addPlugin(new TagsPlugin(
+			$this->tree,
+			$this->privateTagManager,
+			$this->createMock(IEventDispatcher::class),
+			$this->userSession,
+		));
+		$this->plugin->initialize($this->server);
+
+		$responses = $this->plugin->prepareResponses(
+			'/files/testuser',
+			['{DAV:}resourcetype'],
+			[$node],
+		);
+
+		$this->assertCount(1, $responses);
 	}
 
 	public function testProcessFilterRulesSingle(): void {
