@@ -9,7 +9,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 9.15.0
 	- license: AGPL-3.0-or-later
 - marked
-	- version: 18.2.1
+	- version: 18.4.1
 	- license: MIT
 - nextcloud-ui
 	- version: 1.0.0
