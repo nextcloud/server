@@ -270,3 +270,28 @@ describe('SharingDetailsTab.passwordExpirationTime', () => {
 		expect(expirationFor(null)).toBe(null)
 	})
 })
+
+describe('SharingDetailsTab.defaultExpiryDate', () => {
+	/**
+	 * @param ctx The component state to evaluate the computed property with
+	 */
+	function expiryFor(ctx: object) {
+		return SharingDetailsTab.computed.defaultExpiryDate.call(ctx as never)
+	}
+
+	it('uses the default remote expiration date for federated shares', () => {
+		const remoteDate = new Date('2026-01-31T00:00:00Z')
+		const date = expiryFor({
+			isGroupShare: false,
+			isUserShare: false,
+			isRemoteShare: true,
+			isPublicShare: false,
+			config: {
+				isDefaultRemoteExpireDateEnabled: true,
+				defaultRemoteExpirationDateString: remoteDate,
+			},
+		})
+
+		expect(date.getTime()).toBe(remoteDate.getTime())
+	})
+})
