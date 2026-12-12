@@ -96,7 +96,7 @@
     "@vue/tsconfig": "^0.9.1",
     "@zip.js/zip.js": "^2.25.1",
     "axe-core": "^4.14.1",
-    "concurrently": "^10.0.7",
+    "concurrently": "^10.1.0",
     "eslint": "^10.16.0",
     "eslint-plugin-no-only-tests": "^3.4.0",
     "is-svg": "^6.1.0",
