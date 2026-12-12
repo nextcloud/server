@@ -1041,6 +1041,11 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 	 * @throws ShareNotFound
 	 */
 	protected function createShareObject(array $data): IShare {
+		$accepted = (int)$data['accepted'];
+		if (!in_array($accepted, [IShare::STATUS_PENDING, IShare::STATUS_ACCEPTED, IShare::STATUS_REJECTED], true)) {
+			throw new \InvalidArgumentException('Invalid share accepted status');
+		}
+
 		$share = new Share($this->rootFolder, $this->userManager);
 		$share->setId($data['id'])
 			->setShareType((int)$data['share_type'])
@@ -1048,7 +1053,8 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 			->setTarget($data['file_target'])
 			->setMailSend((bool)$data['mail_send'])
 			->setNote($data['note'])
-			->setToken($data['token']);
+			->setToken($data['token'])
+			->setStatus($accepted);
 
 		$shareTime = new \DateTime();
 		$shareTime->setTimestamp((int)$data['stime']);
@@ -1254,7 +1260,11 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 	}
 
 	#[\Override]
-	public function getAllShares(): iterable {
+	public function getAllShares(bool $withUserGroup = false): iterable {
+		if ($withUserGroup) {
+			throw new RuntimeException('Unintended usage.');
+		}
+
 		$qb = $this->dbConnection->getQueryBuilder();
 
 		$qb->select('*')
