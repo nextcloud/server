@@ -177,11 +177,6 @@
       <code><![CDATA[expects]]></code>
     </PossiblyUndefinedMethod>
   </file>
-  <file src="apps/contactsinteraction/lib/Db/CardSearchDao.php">
-    <FalsableReturnStatement>
-      <code><![CDATA[stream_get_contents($card)]]></code>
-    </FalsableReturnStatement>
-  </file>
   <file src="apps/dashboard/lib/Controller/DashboardApiController.php">
     <PossiblyNullArgument>
       <code><![CDATA[$this->userId]]></code>

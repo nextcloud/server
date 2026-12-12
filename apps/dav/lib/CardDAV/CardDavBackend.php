@@ -1199,11 +1199,12 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 	 *                       - 'offset' - Set the offset for the limited search results
 	 *                       - 'wildcard' - Whether the search should use wildcards
 	 * @psalm-param array{types?: bool, escape_like_param?: bool, limit?: int, offset?: int, wildcard?: bool} $options
+	 * @param (\Closure(string[]): string[])|null $filterCardUris Filters matching cards before pagination
 	 * @return array an array of contacts which are arrays of key-value-pairs
 	 */
-	public function search($addressBookId, $pattern, $searchProperties, $options = []): array {
-		return $this->atomic(function () use ($addressBookId, $pattern, $searchProperties, $options) {
-			return $this->searchByAddressBookIds([$addressBookId], $pattern, $searchProperties, $options);
+	public function search($addressBookId, $pattern, $searchProperties, $options = [], ?\Closure $filterCardUris = null): array {
+		return $this->atomic(function () use ($addressBookId, $pattern, $searchProperties, $options, $filterCardUris) {
+			return $this->searchByAddressBookIds([$addressBookId], $pattern, $searchProperties, $options, $filterCardUris);
 		}, $this->db);
 	}
 
@@ -1244,6 +1245,7 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 	 *   until?: DateTimeFilter|null,
 	 *   person?: string
 	 * } $options
+	 * @param (\Closure(string[]): string[])|null $filterCardUris
 	 * @return array
 	 */
 	private function searchByAddressBookIds(
@@ -1251,6 +1253,7 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 		string $pattern,
 		array $searchProperties,
 		array $options = [],
+		?\Closure $filterCardUris = null,
 	): array {
 		if (empty($addressBookIds)) {
 			return [];
@@ -1296,14 +1299,16 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 				$query2->andWhere($query2->expr()->ilike('cp.value', $query2->createNamedParameter('%' . $this->db->escapeLikeParameter($pattern) . '%')));
 			}
 		}
-		if (isset($options['limit']) || isset($options['offset'])) {
+		$paginate = isset($options['limit']) || isset($options['offset']);
+		if ($paginate) {
 			$query2->orderBy('cp.cardid', 'ASC');
 		}
-		if (isset($options['limit'])) {
-			$query2->setMaxResults($options['limit']);
-		}
-		if (isset($options['offset'])) {
-			$query2->setFirstResult($options['offset']);
+		if ($filterCardUris !== null) {
+			$query2->addSelect('c.uri')
+				->innerJoin('cp', $this->dbCardsTable, 'c', $query2->expr()->eq('cp.cardid', 'c.id'));
+		} else {
+			$query2->setFirstResult($options['offset'] ?? 0);
+			$query2->setMaxResults($options['limit'] ?? null);
 		}
 
 		if (isset($options['person'])) {
@@ -1335,6 +1340,13 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 		$result = $query2->executeQuery();
 		$matches = $result->fetchAllAssociative();
 		$result->closeCursor();
+		if ($filterCardUris !== null && $matches !== []) {
+			$visibleUris = array_flip($filterCardUris(array_column($matches, 'uri')));
+			$matches = array_filter($matches, static fn (array $match): bool => isset($visibleUris[$match['uri']]));
+			if ($paginate) {
+				$matches = array_slice($matches, $options['offset'] ?? 0, $options['limit'] ?? null);
+			}
+		}
 		$matches = array_map(function ($match) {
 			return (int)$match['cardid'];
 		}, $matches);
@@ -1345,7 +1357,7 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 			->from($this->dbCardsTable, 'c')
 			->where($query->expr()->in('c.id', $query->createParameter('matches')));
 
-		if (isset($options['limit']) || isset($options['offset'])) {
+		if ($paginate) {
 			$query->orderBy('c.id', 'ASC');
 		}
 

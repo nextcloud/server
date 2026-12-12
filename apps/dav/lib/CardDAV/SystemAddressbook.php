@@ -272,7 +272,7 @@ class SystemAddressbook extends AddressBook {
 	 * @param string[] $cardUris
 	 * @return string[] the card URIs the session user can access
 	 */
-	private function filterCardUrisForSessionUser(array $cardUris): array {
+	public function filterCardUrisForSessionUser(array $cardUris): array {
 		$shareEnumeration = $this->shareManager->allowEnumeration();
 		$shareEnumerationGroup = $this->shareManager->limitEnumerationToGroups();
 		$shareEnumerationPhone = $this->shareManager->limitEnumerationToPhone();
