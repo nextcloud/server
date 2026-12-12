@@ -268,6 +268,7 @@ OC.L10N.register(
     "Switch to grid view" : "Switch to grid view",
     "The file could not be found" : "The file could not be found",
     "Could not upload \"{name}\"" : "Could not upload \"{name}\"",
+    "We could not find an image in your clipboard" : "We could not find an image in your clipboard",
     "File list is reloading" : "File list is reloading",
     "Loading current folder" : "Loading current folder",
     "Retry" : "Retry",

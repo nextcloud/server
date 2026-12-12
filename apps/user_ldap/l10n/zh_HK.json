@@ -94,6 +94,8 @@
     "User profile Website will be set from the specified attribute" : "用戶個人資料網址將從指定的屬性設置",
     "Address Field" : "地址欄位",
     "User profile Address will be set from the specified attribute" : "用戶個人資料地址將從指定的屬性設置",
+    "X (formerly Twitter) Field" : "X（前身為 Twitter）欄位",
+    "User profile X (formerly Twitter) will be set from the specified attribute" : "用戶個人資料 X（前身為 Twitter）將從指定的屬性設置",
     "Fediverse Field" : "Fediverse 欄位",
     "User profile Fediverse will be set from the specified attribute" : "用戶個人資料 Fediverse 將從指定的屬性設置",
     "Organisation Field" : "工作機構欄位",
