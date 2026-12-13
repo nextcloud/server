@@ -7,6 +7,8 @@
     "Could not add server" : "Níorbh fhéidir an freastalaí a chur leis",
     "Trusted servers" : "Freastalaithe iontaofa",
     "Federation" : "Cónaidhm",
+    "Connects trusted servers to support optional account discovery" : "Ceanglaíonn sé freastalaithe iontaofa chun tacú le fionnachtain chuntas roghnach",
+    "Manages trusted server connections, shared-secret exchange, and account discovery for optional federation features such as external account lookup." : "Bainistíonn sé naisc fhreastalaí iontaofa, malartú rúin chomhroinnte, agus aimsiú cuntas le haghaidh gnéithe cónaidhme roghnacha, ar nós cuardach cuntas seachtrach.",
     "Could not add trusted server. Please try again later." : "Níorbh fhéidir freastalaí iontaofa a chur leis. Déan iarracht arís ar ball.",
     "Add trusted server" : "Cuir freastalaí iontaofa leis",
     "Server url" : "URL an fhreastalaí",
