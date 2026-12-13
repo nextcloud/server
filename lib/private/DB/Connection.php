@@ -125,9 +125,12 @@ class Connection extends PrimaryReadReplicaConnection {
 		parent::__construct($params, $driver, $config, $eventManager);
 		$this->adapter = new $params['adapter']($this);
 		$this->tablePrefix = $params['tablePrefix'];
+		/** @psalm-suppress InvalidArrayOffset */
 		$activityNotifier = $params['activity_notifier'] ?? null;
 		if ($activityNotifier instanceof ConnectionActivityNotifier) {
-			$activityNotifier->setListener(\Closure::fromCallable([$this, 'refreshLastConnectionCheck']));
+			$activityNotifier->setListener(function (): void {
+				$this->refreshLastConnectionCheck();
+			});
 		}
 
 		$this->systemConfig = \OC::$server->getSystemConfig();
