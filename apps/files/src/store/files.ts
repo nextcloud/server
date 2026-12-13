@@ -227,8 +227,18 @@ export const useFilesStore = defineStore('files', () => {
 			? getNodesById(node.id)
 			: getNodes([node.source])
 		if (nodes.length > 1) {
-			await Promise.all(nodes.map((node) => fetchNode(node.path))).then(updateNodes)
-			logger.debug(nodes.length + ' nodes updated in store', { fileid: node.id, source: node.source })
+			const results = await Promise.allSettled(nodes.map((node) => fetchNode(node.path)))
+			const fetched = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : [])
+			// Left in the store at a path the node is not at anymore, e.g. moved out of a folder that is not shown
+			const gone = nodes.filter((_, index) => results[index]!.status === 'rejected' && (results[index] as PromiseRejectedResult).reason?.status === 404)
+			results.forEach((result, index) => {
+				if (result.status === 'rejected' && result.reason?.status !== 404) {
+					logger.error('Could not fetch the updated node', { error: result.reason, source: nodes[index]!.source })
+				}
+			})
+			deleteNodes(gone)
+			updateNodes(fetched)
+			logger.debug(fetched.length + ' nodes updated in store', { fileid: node.id, source: node.source })
 			return
 		}
 
