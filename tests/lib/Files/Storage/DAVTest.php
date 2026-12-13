@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace Test\Files\Storage;
 
 use OC\Files\Storage\DAV;
+use OCP\Files\Cache\ICache;
+use OCP\Files\Storage\IStorage;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
@@ -93,11 +95,67 @@ class DAVTest extends TestCase {
 		$source = Server::get(ITempManager::class)->getTemporaryFile();
 		$this->createStorage()->callUploadFile($source, 'file.txt');
 	}
+
+	public static function etagProvider(): array {
+		return [
+			'strong' => ['"abc123"', 'abc123'],
+			'weak' => ['W/"abc123"', 'abc123'],
+			'unquoted' => ['abc123', 'abc123'],
+		];
+	}
+
+	#[DataProvider(methodName: 'etagProvider')]
+	public function testStatNormalizesEtag(string $remoteEtag, string $expected): void {
+		$storage = $this->createStorage();
+		$storage->propfindResponse = ['{DAV:}getetag' => $remoteEtag];
+
+		$this->assertSame($expected, $storage->stat('file.txt')['etag']);
+	}
+
+	#[DataProvider(methodName: 'etagProvider')]
+	public function testHasUpdatedComparesNormalizedEtag(string $remoteEtag, string $expected): void {
+		$cache = $this->createMock(ICache::class);
+		$cache->method('get')
+			->with('file.txt')
+			->willReturn(['etag' => $expected, 'permissions' => 1]);
+
+		$storage = $this->createStorage();
+		$storage->propfindResponse = ['{DAV:}getetag' => $remoteEtag];
+		$storage->mockCache = $cache;
+
+		$this->assertFalse($storage->hasUpdated('file.txt', 0));
+	}
+
+	public function testHasUpdatedDetectsChangedWeakEtag(): void {
+		$cache = $this->createMock(ICache::class);
+		$cache->method('get')
+			->with('file.txt')
+			->willReturn(['etag' => 'abc123', 'permissions' => 1]);
+
+		$storage = $this->createStorage();
+		$storage->propfindResponse = ['{DAV:}getetag' => 'W/"def456"'];
+		$storage->mockCache = $cache;
+
+		$this->assertTrue($storage->hasUpdated('file.txt', 0));
+	}
 }
 
 class TestDAVStorage extends DAV {
+	public array|false|null $propfindResponse = null;
+	public ?ICache $mockCache = null;
+
 	public function callUploadFile(string $path, string $target): void {
 		$this->uploadFile($path, $target);
+	}
+
+	#[\Override]
+	protected function propfind(string $path): array|false {
+		return $this->propfindResponse ?? parent::propfind($path);
+	}
+
+	#[\Override]
+	public function getCache(string $path = '', ?IStorage $storage = null): ICache {
+		return $this->mockCache ?? parent::getCache($path, $storage);
 	}
 
 	#[\Override]

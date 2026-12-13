@@ -927,9 +927,21 @@ class DAV extends Common {
 			return $this->getMetaFromPropfind($path, $response);
 		}
 	}
+
+	/**
+	 * Strip the quotes and the weak validator prefix (`W/`, RFC 9110 section 8.8.3)
+	 * from an ETag, so that a weak and a strong ETag with the same value compare equal
+	 */
+	private function normalizeEtag(string $etag): string {
+		if (str_starts_with($etag, 'W/')) {
+			$etag = substr($etag, 2);
+		}
+		return trim($etag, '"');
+	}
+
 	private function getMetaFromPropfind(string $path, array $response): array {
 		if (isset($response['{DAV:}getetag'])) {
-			$etag = trim($response['{DAV:}getetag'], '"');
+			$etag = $this->normalizeEtag($response['{DAV:}getetag']);
 			if (strlen($etag) > 40) {
 				$etag = md5($etag);
 			}
@@ -1112,7 +1124,7 @@ class DAV extends Common {
 			}
 			if (isset($response['{DAV:}getetag'])) {
 				$cachedData = $this->getCache()->get($path);
-				$etag = trim($response['{DAV:}getetag'], '"');
+				$etag = $this->normalizeEtag($response['{DAV:}getetag']);
 				if (($cachedData === false) || (!empty($etag) && ($cachedData['etag'] !== $etag))) {
 					return true;
 				} elseif (isset($response['{http://open-collaboration-services.org/ns}share-permissions'])) {
