@@ -26,7 +26,7 @@ DC_IP=$(docker inspect dc --format '{{range .NetworkSettings.Networks}}{{.IPAddr
 waitContainer dc
 
 # start apache
-docker run -d --name apache -v $PWD:/var/www/html -v /tmp/shared:/shared --dns $DC_IP --hostname httpd.domain.test icewind1991/samba-krb-test-apache
+docker run -d --name apache -v $PWD:/var/www/html -v /tmp/shared:/shared --dns $DC_IP --hostname httpd.domain.test icewind1991/samba-krb-test-apache:8.0
 APACHE_IP=$(docker inspect apache --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')
 
 # add the dns record for apache
