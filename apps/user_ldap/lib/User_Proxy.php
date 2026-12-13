@@ -368,10 +368,10 @@ class User_Proxy extends Proxy implements
 			if ($backendUsers !== false) {
 				$users = (int)$users + $backendUsers;
 				if ($limit > 0) {
-					if ($users >= $limit) {
+					if ($backendUsers >= $limit) {
 						break;
 					}
-					$limit -= $users;
+					$limit -= $backendUsers;
 				}
 			}
 		}

@@ -536,10 +536,10 @@ class Manager extends PublicEmitter implements IUserManager {
 			if ($backendUsers !== false) {
 				$userCount = (int)$userCount + $backendUsers;
 				if ($limit > 0) {
-					if ($userCount >= $limit) {
+					if ($backendUsers >= $limit) {
 						break;
 					}
-					$limit -= $userCount;
+					$limit -= $backendUsers;
 				}
 			} else {
 				$this->logger->warning('Can not determine user count for ' . get_class($backend));

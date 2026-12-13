@@ -12,9 +12,11 @@ use OCA\User_LDAP\AccessFactory;
 use OCA\User_LDAP\Helper;
 use OCA\User_LDAP\ILDAPWrapper;
 use OCA\User_LDAP\User\DeletedUsersIndex;
+use OCA\User_LDAP\User_LDAP;
 use OCA\User_LDAP\User_Proxy;
 use OCA\User_LDAP\UserPluginManager;
 use OCP\Notification\IManager as INotificationManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -81,5 +83,52 @@ class User_ProxyTest extends TestCase {
 			->willReturn(true);
 
 		$this->assertTrue($this->proxy->createUser('MyUid', 'MyPassword'));
+	}
+
+	/**
+	 * @param int[] $userCounts
+	 * @param int[] $expectedLimits
+	 */
+	#[DataProvider('dataCountUsersWithLimit')]
+	public function testCountUsersWithLimit(array $userCounts, int $limit, int $expected, array $expectedLimits): void {
+		$askedLimits = [];
+		$backends = [];
+		foreach ($userCounts as $i => $userCount) {
+			$backend = $this->createMock(User_LDAP::class);
+			$backend->method('countUsers')
+				->willReturnCallback(function (int $limit) use ($userCount, &$askedLimits): int {
+					$askedLimits[] = $limit;
+					return $limit > 0 ? min($userCount, $limit) : $userCount;
+				});
+			$backends['s0' . $i] = $backend;
+		}
+		$this->helper->method('getServerConfigurationPrefixes')
+			->willReturn(array_keys($backends));
+
+		$proxy = $this->getMockBuilder(User_Proxy::class)
+			->setConstructorArgs([
+				$this->helper,
+				$this->ldapWrapper,
+				$this->accessFactory,
+				$this->notificationManager,
+				$this->userPluginManager,
+				$this->logger,
+				$this->deletedUsersIndex,
+			])
+			->onlyMethods(['newInstance'])
+			->getMock();
+		$proxy->method('newInstance')
+			->willReturnCallback(fn (string $prefix) => $backends[$prefix]);
+
+		$this->assertSame($expected, $proxy->countUsers($limit));
+		$this->assertSame($expectedLimits, $askedLimits);
+	}
+
+	public static function dataCountUsersWithLimit(): array {
+		return [
+			'limit spread over all configurations' => [[30, 30, 50], 100, 100, [100, 70, 40]],
+			'stops once the limit is reached' => [[60, 50, 10], 100, 100, [100, 40]],
+			'no limit' => [[30, 30, 50], 0, 110, [0, 0, 0]],
+		];
 	}
 }
