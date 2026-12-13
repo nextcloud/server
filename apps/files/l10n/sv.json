@@ -266,6 +266,7 @@
     "Switch to grid view" : "Växla till rutnätsvy",
     "The file could not be found" : "Filen kunde inte hittas",
     "Could not upload \"{name}\"" : "Kunde inte ladda upp \"{name}\"",
+    "We could not find an image in your clipboard" : "Det gick inte att hitta någon bild i urklippet.",
     "File list is reloading" : "Fillistan läses in på nytt",
     "Loading current folder" : "Läser in den aktuella mappen",
     "Retry" : "Försök igen",
