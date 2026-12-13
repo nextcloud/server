@@ -3080,6 +3080,15 @@ $CONFIG = [
 	'filesystem_cache_readonly' => false,
 
 	/**
+	 * Enable Nextcloud's built-in gzip compression for HTTP responses, including
+	 * cached CSS and JavaScript files and WebDAV ``PROPFIND`` responses.
+	 * Set this to ``false`` if your web server or reverse proxy handles compression.
+	 *
+	 * Defaults to ``true``.
+	 */
+	'compression.enabled' => true,
+
+	/**
 	 * List of trusted proxy servers. Supported formats:
 	 *
 	 * - IPv4 addresses, e.g., ``192.168.2.123``

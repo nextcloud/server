@@ -16,6 +16,7 @@ use OC\AppFramework\Bootstrap\RegistrationContext;
 use OC\AppFramework\DependencyInjection\DIContainer;
 use OC\AppFramework\Http\Request;
 use OC\AppFramework\Middleware\AdditionalScriptsMiddleware;
+use OC\AppFramework\Middleware\CompressionMiddleware;
 use OC\AppFramework\Middleware\Security\PasswordConfirmationMiddleware;
 use OC\AppFramework\Middleware\Security\RateLimitingMiddleware;
 use OC\AppFramework\Middleware\Security\SecurityMiddleware;
@@ -55,6 +56,18 @@ class DIContainerTest extends \Test\TestCase {
 	public function testAppNameIsSetCorrectly(): void {
 		$this->assertEquals('name', $this->container->get('AppName'));
 		$this->assertEquals('name', $this->container->get('appName'));
+	}
+
+	#[\PHPUnit\Framework\Attributes\TestWith([null, true], 'enabled by default')]
+	#[\PHPUnit\Framework\Attributes\TestWith([true, true], 'explicitly enabled')]
+	#[\PHPUnit\Framework\Attributes\TestWith([false, false], 'explicitly disabled')]
+	public function testCompressionMiddlewareRegistration(?bool $configured, bool $expected): void {
+		$this->overwriteSystemConfig('compression.enabled', $configured);
+
+		$middlewares = $this->container->get('MiddlewareDispatcher')->getMiddlewares();
+
+		$classes = array_map(get_class(...), $middlewares);
+		$this->assertSame($expected, in_array(CompressionMiddleware::class, $classes, true));
 	}
 
 	public function testMiddlewareDispatcherIncludesSecurityMiddleware(): void {
