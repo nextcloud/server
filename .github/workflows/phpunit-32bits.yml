@@ -24,7 +24,12 @@ jobs:
 
     if: ${{ github.repository_owner != 'nextcloud-gmbh' }}
 
-    container: shivammathur/node:latest-i386
+    container:
+      image: shivammathur/node:latest-i386
+      # On the Ubuntu 26.04 runners the 32-bit glibc cannot start threads
+      # ("getaddrinfo() thread failed to start"), presumably because clone3 is refused by seccomp
+      # instead of being reported as unsupported, so glibc does not fall back to clone
+      options: --security-opt seccomp=unconfined
 
     strategy:
       matrix:
