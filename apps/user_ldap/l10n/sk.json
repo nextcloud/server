@@ -94,6 +94,8 @@
     "User profile Website will be set from the specified attribute" : "Webová stránka používateľského profilu bude nastavená zo špecifikovaného atribútu.",
     "Address Field" : "Pole adresy",
     "User profile Address will be set from the specified attribute" : "Adresa používateľského profilu bude nastavená zo špecifikovaného atribútu.",
+    "X (formerly Twitter) Field" : "Pole X (predtým Twitter)",
+    "User profile X (formerly Twitter) will be set from the specified attribute" : "Údaj X (predtým Twitter) v profile používateľa sa nastaví podľa určeného atribútu.",
     "Fediverse Field" : "Pole Fediverse",
     "User profile Fediverse will be set from the specified attribute" : "Fediverse používateľského profilu bude nastavený zo špecifikovaného atribútu.",
     "Organisation Field" : "Pole Organizácia",

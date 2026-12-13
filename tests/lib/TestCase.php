@@ -24,6 +24,7 @@ use OC\Updater;
 use OC\User\Session;
 use OCP\Command\IBus;
 use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\Files\IFilenameValidator;
 use OCP\Files\IRootFolder;
 use OCP\IAppConfig;
 use OCP\ICache;
@@ -294,14 +295,19 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 
 	#[Override]
 	public static function setUpBeforeClass(): void {
+		parent::setUpBeforeClass();
 		$mountProviderCollection = Server::get(MountProviderCollection::class);
 		self::$homeMountProviders = $mountProviderCollection->getHomeProviders();
 		self::$mountProviders = $mountProviderCollection->getProviders();
 		self::$rootMountProviders = $mountProviderCollection->getRootProviders();
+
+		// Cached statically on first use, resolve it before setUp() blocks database access
+		Server::get(IFilenameValidator::class)->isFilenameValid('warmup.txt');
 	}
 
 	#[\Override]
 	protected function setUp(): void {
+		parent::setUp();
 		// overwrite the command bus with one we can run ourselves
 		$this->commandBus = new QueueBus();
 		$this->overwriteService('AsyncCommandBus', $this->commandBus);
@@ -392,6 +398,8 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		} catch (\Throwable $e) {
 			// Ignore - may be called before bootstrap completes
 		}
+
+		parent::tearDown();
 	}
 
 	/**

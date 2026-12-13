@@ -94,6 +94,8 @@
     "User profile Website will be set from the specified attribute" : "Benutzerprofil Webseite wird aus dem angegebenen Attribut festgelegt",
     "Address Field" : "Adressfeld",
     "User profile Address will be set from the specified attribute" : "Benutzerprofil Adresse wird aus dem angegebenen Attribut festgelegt",
+    "X (formerly Twitter) Field" : "X (früher Twitter)-Feld",
+    "User profile X (formerly Twitter) will be set from the specified attribute" : "Benutzerprofil X (früher Twitter) wird aus dem angegebenen Attribut festgelegt",
     "Fediverse Field" : "Fediverse-Feld",
     "User profile Fediverse will be set from the specified attribute" : "Benutzerprofil Fediverse wird aus dem angegebenen Attribut festgelegt",
     "Organisation Field" : "Organisationsfeld",

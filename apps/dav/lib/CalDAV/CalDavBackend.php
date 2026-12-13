@@ -133,6 +133,11 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 */
 	public const MAX_DATE = '2038-01-01';
 
+	/** Seconds the earliest time zone (UTC+14) is ahead of UTC */
+	private const int FLOATING_TIME_MAX_OFFSET_AHEAD = 14 * 3600;
+	/** Seconds the latest time zone (UTC-12) is behind UTC */
+	private const int FLOATING_TIME_MAX_OFFSET_BEHIND = 12 * 3600;
+
 	public const ACCESS_PUBLIC = 4;
 	public const CLASSIFICATION_PUBLIC = 0;
 	public const CLASSIFICATION_PRIVATE = 1;
@@ -3477,6 +3482,15 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			// VTODO components can have no start date
 			$startDate = $component->DTSTART instanceof \Sabre\VObject\Property\ICalendar\DateTime ? $component->DTSTART->getDateTime() : null;
 			$endDate = $startDate ? clone $startDate : null;
+			// Dates and times without a time zone are read as UTC here, but take place
+			// at a different UTC time in every time zone
+			$isFloating = false;
+			foreach (['DTSTART', 'DTEND', 'DUE'] as $name) {
+				if ($component->$name instanceof \Sabre\VObject\Property\ICalendar\DateTime && $component->$name->isFloating()) {
+					$isFloating = true;
+				}
+			}
+			$isInfinite = false;
 			if ($startDate) {
 				// Recurring
 				if ($component->RRULE || $component->RDATE) {
@@ -3493,7 +3507,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 						}
 					}
 					// RRULE can be infinate or limited by a UNTIL or COUNT
-					$isInfinite = false;
 					if ($component->RRULE) {
 						try {
 							$rule = new EventReaderRRule($component->RRULE->getValue(), $startDate);
@@ -3540,8 +3553,17 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 				}
 			}
 			// convert dates to timestamp and prevent negative values
-			$data['firstOccurence'] = $startDate ? max(0, $startDate->getTimestamp()) : 0;
-			$data['lastOccurence'] = $endDate ? max(0, $endDate->getTimestamp()) : 0;
+			$firstOccurence = $startDate ? $startDate->getTimestamp() : 0;
+			$lastOccurence = $endDate ? $endDate->getTimestamp() : 0;
+			// Cover the floating range in every time zone, from UTC+14 to UTC-12
+			if ($isFloating) {
+				$firstOccurence -= self::FLOATING_TIME_MAX_OFFSET_AHEAD;
+				if ($endDate && !$isInfinite) {
+					$lastOccurence += self::FLOATING_TIME_MAX_OFFSET_BEHIND;
+				}
+			}
+			$data['firstOccurence'] = $startDate ? max(0, $firstOccurence) : 0;
+			$data['lastOccurence'] = $endDate ? max(0, $lastOccurence) : 0;
 
 			return $data;
 		};

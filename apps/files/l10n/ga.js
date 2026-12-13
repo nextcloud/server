@@ -268,6 +268,7 @@ OC.L10N.register(
     "Switch to grid view" : "Téigh go dtí an radharc greille",
     "The file could not be found" : "Níorbh fhéidir an comhad a aimsiú",
     "Could not upload \"{name}\"" : "Níorbh fhéidir \"{name}\" a uaslódáil",
+    "We could not find an image in your clipboard" : "Níorbh fhéidir linn íomhá a aimsiú i do ghearrthaisce",
     "File list is reloading" : "Tá an liosta comhad á athlódáil",
     "Loading current folder" : "An fillteán reatha á lódáil",
     "Retry" : "Bain triail eile as",

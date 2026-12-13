@@ -96,6 +96,8 @@ OC.L10N.register(
     "User profile Website will be set from the specified attribute" : "Веб-сайт в профиле пользователя будет установлен из указанного атрибута",
     "Address Field" : "Поле адреса",
     "User profile Address will be set from the specified attribute" : "Адрес в профиле пользователя будет установлен из указанного атрибута",
+    "X (formerly Twitter) Field" : "Поле X (ранее — Твиттер)",
+    "User profile X (formerly Twitter) will be set from the specified attribute" : "X (ранее — Твиттер) в профиле пользователя будет установлен из указанного атрибута",
     "Fediverse Field" : "Поле федиверса",
     "User profile Fediverse will be set from the specified attribute" : "Федиверс в профиле пользователя будет установлен из указанного атрибута",
     "Organisation Field" : "Поле организации",

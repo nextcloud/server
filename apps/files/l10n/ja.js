@@ -268,6 +268,7 @@ OC.L10N.register(
     "Switch to grid view" : "グリッド表示へ切り替え",
     "The file could not be found" : "ファイルが見つかりませんでした",
     "Could not upload \"{name}\"" : "「{name}」をアップロードできませんでした",
+    "We could not find an image in your clipboard" : "クリップボードに画像が見つかりませんでした",
     "File list is reloading" : "ファイルリストを再読み込み中",
     "Loading current folder" : "現在のフォルダの読み込み中",
     "Retry" : "リトライ",

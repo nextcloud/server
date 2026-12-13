@@ -94,6 +94,8 @@
     "User profile Website will be set from the specified attribute" : "Websted i brugerprofilen angives ud fra den angivne attribut",
     "Address Field" : "Adressefelt",
     "User profile Address will be set from the specified attribute" : "Adresse i brugerprofilen angives ud fra den angivne attribut",
+    "X (formerly Twitter) Field" : "Felt til X (tidligere Twitter)",
+    "User profile X (formerly Twitter) will be set from the specified attribute" : "X (tidligere Twitter) i brugerprofilen angives ud fra den angivne attribut",
     "Fediverse Field" : "Fediverse-felt",
     "User profile Fediverse will be set from the specified attribute" : "Fediverse i brugerprofilen angives ud fra den angivne attribut",
     "Organisation Field" : "Organisationsfelt",
