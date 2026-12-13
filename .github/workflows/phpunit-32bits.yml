@@ -60,6 +60,8 @@ jobs:
           sudo update-alternatives --set php /usr/bin/php${{ matrix.php-versions }}
           sudo cp /usr/lib/php/${{ matrix.php-versions }}/php.ini-development /etc/php/${{ matrix.php-versions }}/cli/php.ini
           printf 'apc.enabled=on\napc.enable_cli=on\nmemory_limit=-1\n' | sudo tee /etc/php/${{ matrix.php-versions }}/cli/conf.d/99-ci.ini
+          # as setup-php did: composer run must not time out the long PHPUnit run
+          echo "COMPOSER_PROCESS_TIMEOUT=0" >> "$GITHUB_ENV"
 
       - name: Set up dependencies
         run: composer i
