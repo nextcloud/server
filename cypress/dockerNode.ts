@@ -31,7 +31,8 @@ import { execSync } from 'child_process'
 export const docker = new Docker()
 
 const CONTAINER_NAME = 'nextcloud-cypress-tests-server'
-const SERVER_IMAGE = 'ghcr.io/nextcloud/continuous-integration-shallow-server'
+// The latest image runs PHP 8.3, which this branch does not support (index.php answers 500)
+const SERVER_IMAGE = 'ghcr.io/nextcloud/continuous-integration-shallow-server:stable29'
 
 /**
  * Start the testing container
@@ -217,7 +218,15 @@ export const getContainerIP = async function(
 // https://github.com/cypress-io/cypress/issues/22676
 export const waitOnNextcloud = async function(ip: string) {
 	console.log('├─ Waiting for Nextcloud to be ready... ⏳')
-	await waitOn({ resources: [`http://${ip}/index.php`] })
+	await waitOn({
+		resources: [`http://${ip}/index.php`],
+		// wait for nextcloud to  be up and return any non error status
+		validateStatus: (status) => status >= 200 && status < 400,
+		// timout in ms
+		timeout: 5 * 60 * 1000,
+		// timeout for a single HTTP request
+		httpTimeout: 60 * 1000,
+	})
 	console.log('└─ Done')
 }
 
