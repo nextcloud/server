@@ -128,7 +128,17 @@ class SmbTest extends \Test\Files\Storage\Storage {
 		}
 
 		foreach ($expected as $expectedChange) {
-			$this->assertTrue(in_array($expectedChange, $changes), "Expected changes are:\n" . print_r($expected, true) . PHP_EOL . 'Expected to find: ' . PHP_EOL . print_r($expectedChange, true) . "\nGot:\n" . print_r($changes, true));
+			// depending on the server environment, the rename might be reported as a removal and an addition instead
+			if ($expectedChange instanceof RenameChange && !in_array($expectedChange, $changes)) {
+				$expectedChange = [
+					new Change(IChange::REMOVED, $expectedChange->getPath()),
+					new Change(IChange::ADDED, $expectedChange->getTargetPath()),
+				];
+				$found = !array_diff(array_map('serialize', $expectedChange), array_map('serialize', $changes));
+			} else {
+				$found = in_array($expectedChange, $changes);
+			}
+			$this->assertTrue($found, "Expected changes are:\n" . print_r($expected, true) . PHP_EOL . 'Expected to find: ' . PHP_EOL . print_r($expectedChange, true) . "\nGot:\n" . print_r($changes, true));
 		}
 	}
 
