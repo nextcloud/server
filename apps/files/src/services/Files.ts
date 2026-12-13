@@ -92,22 +92,28 @@ async function getLocalSearch(path: string, query: string, signal?: AbortSignal)
 	}
 }
 
+export interface ChildSummary {
+	fileid: number
+	etag: string
+	basename: string
+}
+
 /**
- * List the file ids and etags of the direct children of a folder,
+ * List the file ids, etags and names of the direct children of a folder,
  * a much lighter request than a full listing for large folders.
  *
  * @param path - The folder path
  * @param options - Options
  * @param options.signal - Abort signal to cancel the request
  */
-export async function getChildrenEtags(path: string, options?: { signal: AbortSignal }): Promise<Map<number, string>> {
+export async function getChildrenSummary(path: string, options?: { signal: AbortSignal }): Promise<ChildSummary[]> {
 	const contentsResponse = await client.getDirectoryContents(join(getRootPath(), path), {
 		details: true,
 		data: `<?xml version="1.0"?><d:propfind ${getDavNameSpaces()}><d:prop><oc:fileid /><d:getetag /></d:prop></d:propfind>`,
 		signal: options?.signal,
 	}) as ResponseDataDetailed<FileStat[]>
 
-	return new Map(contentsResponse.data
+	return contentsResponse.data
 		.filter((result) => result.props?.fileid !== undefined)
-		.map((result) => [Number(result.props!.fileid), String(result.etag ?? '')]))
+		.map((result) => ({ fileid: Number(result.props!.fileid), etag: String(result.etag ?? ''), basename: result.basename }))
 }

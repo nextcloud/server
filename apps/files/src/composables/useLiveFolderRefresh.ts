@@ -4,6 +4,7 @@
  */
 
 import type { IFolder, INode } from '@nextcloud/files'
+import type { ChildSummary } from '../services/Files.ts'
 
 import { getCurrentUser } from '@nextcloud/auth'
 import { showInfo } from '@nextcloud/dialogs'
@@ -13,7 +14,7 @@ import { listen } from '@nextcloud/notify_push'
 import { dirname } from '@nextcloud/paths'
 import { isPublicShare } from '@nextcloud/sharing/public'
 import { onMounted, onUnmounted, watch } from 'vue'
-import { getChildrenEtags } from '../services/Files.ts'
+import { getChildrenSummary } from '../services/Files.ts'
 import { fetchNode } from '../services/WebdavClient.ts'
 import { getNodesById } from '../services/WebDavSearch.ts'
 import { useActiveStore } from '../store/active.ts'
@@ -32,20 +33,36 @@ const LIVE_VIEWS = ['files']
 export const MAX_CHANGED_NODES = 200
 
 /**
- * Shortest delay between two reconciles of the same folder, doubled each time one finds nothing,
- * so a folder whose etag changes on every listing (e.g. FTP storages) does not refresh in a loop
+ * Above this many pending ids, while the page is hidden, compare a light listing of the folder instead
+ */
+export const MAX_PENDING_IDS = 1000
+
+/**
+ * Shortest delay between two reconciles of the same folder. It doubles while reconciles that
+ * follow each other closely find nothing, so a folder whose etag changes on every listing
+ * (e.g. FTP storages) does not refresh in a loop
  */
 export const RECONCILE_INTERVAL = 2_000
-export const MAX_RECONCILE_INTERVAL = 5 * 60_000
+export const MAX_RECONCILE_INTERVAL = 30_000
+
+/**
+ * Wait before retrying after a failed refresh
+ */
+export const RETRY_DELAY = 10_000
+
+type ListedFolder = IFolder & { _children?: string[] }
 
 const pendingFileIds = new Set<number>()
 let pendingReconcile = false
 let flushing: Promise<void> | null = null
 let retryTimeout: ReturnType<typeof setTimeout> | undefined
+let blockedUntil = 0
 let mountedLists = 0
 let registered = false
-/** Last reconcile per folder source, and how many in a row found nothing */
+/** Last reconcile per folder source: when it ended and how many in a row found nothing */
 const reconciles = new Map<string, { at: number, idle: number }>()
+/** File id of the parent of folders whose parent was never listed, by folder source */
+const parentIds = new Map<string, number>()
 
 /**
  * Keep the current folder of the files list up to date with changes
@@ -85,6 +102,10 @@ function register() {
 
 	const available = listen('notify_file_id', (_, fileIds: number[]) => {
 		fileIds.forEach((fileId) => pendingFileIds.add(fileId))
+		if (pendingFileIds.size > MAX_PENDING_IDS) {
+			pendingFileIds.clear()
+			pendingReconcile = true
+		}
 		schedule()
 	})
 	if (!available) {
@@ -105,9 +126,9 @@ function register() {
 /**
  * The folder shown by the files list, once its listing for the current route is loaded
  */
-function getListedFolder(): (IFolder & { _children?: string[] }) | undefined {
+function getListedFolder(): ListedFolder | undefined {
 	const activeStore = useActiveStore()
-	const folder = activeStore.activeFolder as (IFolder & { _children?: string[] }) | undefined
+	const folder = activeStore.activeFolder as ListedFolder | undefined
 	const dir = String(window.OCP.Files.Router.query?.dir ?? '/').replace(/(.)\/+$/, '$1')
 	if (!folder?.fileid || folder.path !== dir || !LIVE_VIEWS.includes(activeStore.activeView?.id ?? '')) {
 		return undefined
@@ -116,12 +137,23 @@ function getListedFolder(): (IFolder & { _children?: string[] }) | undefined {
 }
 
 /**
- * Whether this folder is still the one shown, the user may have navigated while a request was running
+ * Whether this folder is still the one shown: the user may have navigated, or the
+ * files list fetched the folder again, while a request was running
  *
  * @param folder - The folder the refresh started with
  */
-function isStillListed(folder: IFolder): boolean {
-	return getListedFolder()?.fileid === folder.fileid
+function isStillListed(folder: ListedFolder): boolean {
+	return getListedFolder() === folder
+}
+
+/**
+ * Wait before calling `schedule()` again
+ *
+ * @param wait - The delay in milliseconds
+ */
+function scheduleIn(wait: number) {
+	clearTimeout(retryTimeout)
+	retryTimeout = setTimeout(() => schedule(), wait)
 }
 
 /**
@@ -142,17 +174,25 @@ function schedule() {
 		return
 	}
 
-	if (pendingReconcile || pendingFileIds.has(folder.fileid!)) {
-		const wait = getReconcileDelay(folder)
-		if (wait > 0) {
-			clearTimeout(retryTimeout)
-			retryTimeout = setTimeout(() => schedule(), wait)
-			return
-		}
+	const wait = Math.max(blockedUntil - Date.now(), pendingReconcile || pendingFileIds.has(folder.fileid!) ? getReconcileDelay(folder) : 0)
+	if (wait > 0) {
+		scheduleIn(wait)
+		return
 	}
 
-	flushing = flush()
-		.catch((error) => logger.error('Could not refresh the files list', { error }))
+	const fileIds = new Set(pendingFileIds)
+	const reconcile = pendingReconcile
+	pendingFileIds.clear()
+	pendingReconcile = false
+
+	flushing = flush(folder, fileIds, reconcile)
+		.catch((error) => {
+			logger.error('Could not refresh the files list', { error })
+			// Keep the changes for the next try
+			fileIds.forEach((fileId) => pendingFileIds.add(fileId))
+			pendingReconcile ||= reconcile
+			blockedUntil = Date.now() + RETRY_DELAY
+		})
 		.finally(() => {
 			flushing = null
 			schedule()
@@ -161,36 +201,39 @@ function schedule() {
 
 /**
  * Apply the pending changes to the current folder
+ *
+ * @param folder - The current folder
+ * @param fileIds - The pushed file ids
+ * @param pushedWithoutIds - Whether a change was pushed without file ids
  */
-async function flush() {
-	const folder = getListedFolder()!
-	const filesStore = useFilesStore()
-	const children = filesStore.getNodes(folder._children ?? [])
-	const folderChanged = pendingFileIds.has(folder.fileid!)
-
+async function flush(folder: ListedFolder, fileIds: Set<number>, pushedWithoutIds: boolean) {
 	// Encrypted folders are decrypted by the end-to-end encryption app on PROPFIND only
 	if (folder.attributes['is-encrypted']) {
-		pendingFileIds.clear()
-		pendingReconcile = false
 		return
 	}
 
-	const fileIds = new Set(pendingFileIds)
-	const reconcile = folderChanged || pendingReconcile
-	pendingFileIds.clear()
-	pendingReconcile = false
+	const children = useFilesStore().getNodes(folder._children ?? [])
+	// A change of the folder itself can be a new, moved or trashed child, notify_push does not
+	// say which (no id for trashed files before nextcloud/notify_push#776), and pushes get merged
+	const reconcile = pushedWithoutIds || fileIds.has(folder.fileid!)
 
 	// The parent of a changed node is always pushed along with it: when the parent
 	// of the current folder changed, the current folder itself may be gone
-	const parentId = folder.path === '/' ? undefined : filesStore.getDirectoryByPath('files', dirname(folder.path))?.fileid
-	if (parentId !== undefined && fileIds.has(parentId) && !await checkFolderStillExists(folder)) {
+	let folderNode: INode | undefined
+	const parentId = await getParentId(folder)
+	if (!isStillListed(folder)) {
 		return
 	}
+	if (parentId === null || (parentId !== undefined && fileIds.has(parentId))) {
+		const atPath = await checkFolderStillExists(folder)
+		if (!atPath) {
+			return
+		}
+		folderNode = atPath
+	}
 
-	// A change of the folder itself can be a new, moved or trashed child, notify_push does not
-	// say which (no id for trashed files before nextcloud/notify_push#776), and pushes get merged
 	if (reconcile) {
-		await reconcileFolder(folder, children, fileIds)
+		await reconcileFolder(folder, children, fileIds, folderNode)
 		return
 	}
 
@@ -198,10 +241,40 @@ async function flush() {
 	const childIds = new Set(children.map((child) => child.fileid))
 	const changedIds = [...fileIds].filter((fileId) => childIds.has(fileId))
 	if (changedIds.length > MAX_CHANGED_NODES) {
-		await reconcileFolder(folder, children, new Set())
+		await reconcileFolder(folder, children, new Set(), folderNode)
 	} else if (changedIds.length > 0) {
-		await refreshNodes(folder, children, changedIds)
+		await refreshNodes(folder, children, changedIds, folderNode)
 	}
+}
+
+/**
+ * The file id of the parent of a folder, fetched once when the parent was never listed
+ *
+ * @param folder - The current folder
+ * @return The id, undefined for the root folder, null when the parent is gone
+ */
+async function getParentId(folder: ListedFolder): Promise<number | undefined | null> {
+	if (folder.path === '/') {
+		return undefined
+	}
+	const parentPath = dirname(folder.path)
+	const listed = useFilesStore().getDirectoryByPath('files', parentPath)?.fileid
+	if (listed !== undefined) {
+		return listed
+	}
+	if (!parentIds.has(folder.source)) {
+		const parent = await fetchNode(parentPath).catch((error) => {
+			if (isNotFound(error)) {
+				return undefined
+			}
+			throw error
+		})
+		if (parent?.fileid === undefined) {
+			return null
+		}
+		parentIds.set(folder.source, parent.fileid)
+	}
+	return parentIds.get(folder.source)
 }
 
 /**
@@ -224,12 +297,13 @@ function getReconcileDelay(folder: IFolder): number {
  * @param folder - The current folder
  * @param children - The current children
  * @param fileIds - The ids of the changed nodes
+ * @param fetchedFolder - The current folder when it was just fetched
  * @return Whether anything changed
  */
-async function refreshNodes(folder: IFolder & { _children?: string[] }, children: INode[], fileIds: number[]): Promise<boolean> {
+async function refreshNodes(folder: ListedFolder, children: INode[], fileIds: number[], fetchedFolder?: INode): Promise<boolean> {
 	// SEARCH only returns the nodes below its scope, the folder itself comes from a PROPFIND
 	const [folderNode, nodes] = await Promise.all([
-		fetchNode(folder.path).catch((error) => {
+		fetchedFolder ?? fetchNode(folder.path).catch((error) => {
 			// Gone from its path, checked below
 			if (isNotFound(error)) {
 				return undefined
@@ -264,16 +338,21 @@ async function refreshNodes(folder: IFolder & { _children?: string[] }, children
 	const found = new Set<string>()
 	const deleted: INode[] = []
 	const events: (() => void)[] = []
+	let changed = false
 	for (const node of nodes) {
 		found.add(node.source)
+		const known = childrenBySource.get(node.source)
 		const moved = childrenById.get(node.fileid)?.find((child) => !sources.has(child.source))
-		if (childrenBySource.has(node.source)) {
+		if (known) {
+			changed ||= known.attributes.etag !== node.attributes.etag
 			events.push(() => emit('files:node:updated', node))
 		} else if (moved) {
 			// Renamed, or moved into a subfolder
+			changed = true
 			found.add(moved.source)
 			events.push(() => emit('files:node:moved', { node, oldSource: moved.source }))
 		} else if (dirname(node.source) === folder.source) {
+			changed = true
 			events.push(() => emit('files:node:created', node))
 		}
 	}
@@ -283,7 +362,7 @@ async function refreshNodes(folder: IFolder & { _children?: string[] }, children
 	// Deletions first: an update refetches every stored node with the same file id, including the deleted ones
 	deleted.forEach((node) => emit('files:node:deleted', node))
 	events.forEach((send) => send())
-	return deleted.length > 0 || events.length > 0
+	return changed || deleted.length > 0
 }
 
 /**
@@ -293,7 +372,7 @@ async function refreshNodes(folder: IFolder & { _children?: string[] }, children
  * @param folder - The fresh node of the current folder
  * @param children - The sources of its children
  */
-function replaceCurrentFolder(folder: IFolder & { _children?: string[] }, children: string[]) {
+function replaceCurrentFolder(folder: ListedFolder, children: string[]) {
 	const filesStore = useFilesStore()
 	folder._children = children
 	if (folder.path === '/') {
@@ -309,9 +388,9 @@ function replaceCurrentFolder(folder: IFolder & { _children?: string[] }, childr
  * If it moved, follow it. If it was deleted, go to its closest remaining ancestor.
  *
  * @param folder - The current folder
- * @return Whether the folder is still at its path
+ * @return The current folder when it is still at its path
  */
-async function checkFolderStillExists(folder: IFolder): Promise<boolean> {
+async function checkFolderStillExists(folder: ListedFolder): Promise<INode | undefined> {
 	const atPath = await fetchNode(folder.path).catch((error) => {
 		if (isNotFound(error)) {
 			return undefined
@@ -319,20 +398,20 @@ async function checkFolderStillExists(folder: IFolder): Promise<boolean> {
 		throw error
 	})
 	if (atPath?.fileid === folder.fileid) {
-		return true
+		return atPath
 	}
 
 	// Only searched when the folder left its path: the search covers the whole home folder
 	const nodes = await getNodesById([folder.fileid!])
 	if (!isStillListed(folder)) {
-		return false
+		return undefined
 	}
 
 	if (nodes[0]) {
 		logger.debug('The current folder was moved', { folder, movedTo: nodes[0] })
 		emit('files:node:moved', { node: nodes[0], oldSource: folder.source })
 		goToFolder(nodes[0])
-		return false
+		return undefined
 	}
 
 	logger.debug('The current folder was deleted', { folder })
@@ -343,7 +422,7 @@ async function checkFolderStillExists(folder: IFolder): Promise<boolean> {
 	if (isStillListed(folder)) {
 		goToFolder(remaining)
 	}
-	return false
+	return undefined
 }
 
 /**
@@ -388,19 +467,21 @@ function goToFolder(folder?: INode) {
 
 /**
  * Compare the current children with a light listing of the folder,
- * then fetch the new and changed nodes only
+ * then fetch the new, changed and renamed nodes only
  *
  * @param folder - The current folder
  * @param children - The current children
- * @param pushedIds - The pushed ids, a renamed child keeps its etag
+ * @param pushedIds - The pushed ids
+ * @param fetchedFolder - The current folder when it was just fetched
  */
-async function reconcileFolder(folder: IFolder, children: INode[], pushedIds: Set<number>) {
+async function reconcileFolder(folder: ListedFolder, children: INode[], pushedIds: Set<number>, fetchedFolder?: INode) {
+	const startedAt = Date.now()
 	const last = reconciles.get(folder.source)
-	reconciles.set(folder.source, { at: Date.now(), idle: last?.idle ?? 0 })
+	reconciles.set(folder.source, { at: startedAt, idle: last?.idle ?? 0 })
 
-	let etags: Map<number, string>
+	let listing: ChildSummary[]
 	try {
-		etags = await getChildrenEtags(folder.path)
+		listing = await getChildrenSummary(folder.path)
 	} catch (error) {
 		if (isNotFound(error)) {
 			await checkFolderStillExists(folder)
@@ -413,13 +494,20 @@ async function reconcileFolder(folder: IFolder, children: INode[], pushedIds: Se
 	}
 
 	const knownEtags = new Map(children.map((child) => [child.fileid, child.attributes.etag]))
-	const changedIds = [...etags]
-		.filter(([fileId, etag]) => knownEtags.get(fileId) !== etag || pushedIds.has(fileId))
-		.map(([fileId]) => fileId)
-	const deleted = children.filter((node) => !etags.has(node.fileid!))
+	const knownNames = new Set(children.map((child) => `${child.fileid}/${child.basename}`))
+	const listedIds = new Set(listing.map(({ fileid }) => fileid))
+	// A renamed child keeps its etag, it is found by its name
+	const changedIds = [...new Set(listing
+		.filter(({ fileid, etag, basename }) => knownEtags.get(fileid) !== etag || !knownNames.has(`${fileid}/${basename}`) || pushedIds.has(fileid))
+		.map(({ fileid }) => fileid))]
+	const deleted = children.filter((node) => !listedIds.has(node.fileid!))
 
 	logger.debug('Reconciled the current folder', { folder, changedIds, deleted })
 	deleted.forEach((node) => emit('files:node:deleted', node))
-	const changed = await refreshNodes(folder, children.filter((node) => etags.has(node.fileid!)), changedIds)
-	reconciles.set(folder.source, { at: Date.now(), idle: changed || deleted.length > 0 ? 0 : (last?.idle ?? 0) + 1 })
+	const changed = await refreshNodes(folder, children.filter((node) => listedIds.has(node.fileid!)), changedIds, fetchedFolder)
+
+	// Only reconciles following the previous one closely count as a loop
+	const closeToLast = last !== undefined && startedAt - last.at < MAX_RECONCILE_INTERVAL + RECONCILE_INTERVAL
+	const idle = changed || deleted.length > 0 || !closeToLast ? 0 : (last?.idle ?? 0) + 1
+	reconciles.set(folder.source, { at: Date.now(), idle })
 }
