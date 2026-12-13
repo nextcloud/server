@@ -27,6 +27,7 @@ use OCP\Files\NotPermittedException;
 use OCP\Files\SimpleFS\ISimpleFile;
 use OCP\Files\SimpleFS\ISimpleFolder;
 use OCP\IRequest;
+use Symfony\Component\HttpFoundation\AcceptHeader;
 
 #[OpenAPI(scope: OpenAPI::SCOPE_IGNORE)]
 class JsController extends Controller {
@@ -84,8 +85,9 @@ class JsController extends Controller {
 	#[NoTwoFactorRequired]
 	private function getFile(ISimpleFolder $folder, string $fileName, bool &$gzip): ISimpleFile {
 		$encoding = $this->request->getHeader('Accept-Encoding');
+		$gzipEncoding = AcceptHeader::fromString($encoding)->get('gzip');
 
-		if (str_contains($encoding, 'gzip')) {
+		if ($gzipEncoding !== null && $gzipEncoding->getQuality() > 0.0) {
 			try {
 				$gzip = true;
 				return $folder->getFile($fileName . '.gzip'); # Safari doesn't like .gz
