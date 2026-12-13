@@ -28,6 +28,11 @@ jobs:
           repository: nextcloud/user_saml
           path: apps/user_saml
           ref: stable-6
+      - name: Install user_saml
+        run: |
+          cd apps/user_saml
+          composer i
+          cd ../..
       - name: Pull images
         run: |
           docker pull ghcr.io/icewind1991/samba-krb-test-dc
