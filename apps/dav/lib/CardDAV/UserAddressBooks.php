@@ -60,6 +60,12 @@ class UserAddressBooks extends \Sabre\CardDAV\AddressBookHome {
 		/** @var string|array $principal */
 		$principal = $this->principalUri;
 		$addressBooks = $this->carddavBackend->getAddressBooksForUser($this->principalUri);
+		if ($principal === 'principals/system/system' && !$this->isSystemAddressBookExposedToCaller()) {
+			$addressBooks = array_values(array_filter(
+				$addressBooks,
+				static fn (array $addressBook): bool => $addressBook['uri'] !== 'system',
+			));
+		}
 		// add the system address book
 		$systemAddressBook = null;
 		$systemAddressBookExposed = $this->appConfig->getValueBool(Application::APP_ID, ConfigLexicon::SYSTEM_ADDRESSBOOK_EXPOSED);
@@ -107,6 +113,18 @@ class UserAddressBooks extends \Sabre\CardDAV\AddressBookHome {
 		}, $this->pluginManager->getAddressBookPlugins());
 
 		return array_merge($objects, ...$objectsFromPlugins);
+	}
+
+	/**
+	 * The system address book in the home of principals/system/system is read
+	 * by trusted servers to sync it. Users only get it if it is exposed to
+	 * them, like in their own address book home.
+	 */
+	private function isSystemAddressBookExposedToCaller(): bool {
+		if ($this->appConfig->getValueBool(Application::APP_ID, ConfigLexicon::SYSTEM_ADDRESSBOOK_EXPOSED)) {
+			return true;
+		}
+		return Server::get(IUserSession::class)->getUser() === null;
 	}
 
 	#[\Override]
