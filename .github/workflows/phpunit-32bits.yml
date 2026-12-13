@@ -33,7 +33,8 @@ jobs:
 
     strategy:
       matrix:
-        php-versions: ['8.1','8.3']
+        # Debian bookworm only provides PHP 8.2 for i386 since packages.sury.org dropped i386
+        php-versions: ['8.2']
 
     steps:
       - name: Checkout server
@@ -48,16 +49,15 @@ jobs:
           sudo apt-get install -y ffmpeg imagemagick libmagickcore-6.q16-3-extra
 
       - name: Set up php ${{ matrix.php-versions }}
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
-        with:
-          php-version: ${{ matrix.php-versions }}
-          extensions: ctype, curl, dom, fileinfo, gd, imagick, intl, json, mbstring, openssl, pdo_sqlite, posix, sqlite, xml, zip, apcu
-          coverage: none
-          ini-file: development
-          ini-values:
-            apc.enabled=on, apc.enable_cli=on, disable_functions= # https://github.com/shivammathur/setup-php/discussions/573
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # setup-php relies on packages.sury.org, which no longer provides i386 packages,
+        # so install Debian's own PHP packages instead
+        run: |
+          sudo rm /etc/apt/sources.list.d/ondrej-debian-php-bookworm.sources
+          sudo apt-get update
+          sudo apt-get install -y --allow-downgrades composer $(for p in cli common opcache readline bz2 curl gd intl mbstring xml zip sqlite3 ldap apcu imagick redis igbinary; do echo php${{ matrix.php-versions }}-$p/bookworm; done)
+          sudo update-alternatives --set php /usr/bin/php${{ matrix.php-versions }}
+          sudo cp /usr/lib/php/${{ matrix.php-versions }}/php.ini-development /etc/php/${{ matrix.php-versions }}/cli/php.ini
+          printf 'apc.enabled=on\napc.enable_cli=on\nmemory_limit=-1\n' | sudo tee /etc/php/${{ matrix.php-versions }}/cli/conf.d/99-ci.ini
 
       - name: Set up Nextcloud
         env:
