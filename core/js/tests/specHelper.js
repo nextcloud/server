@@ -88,6 +88,11 @@ window._oc_appswebroots = {
 
 window.OC ??= {};
 
+// Do not let the legacy files app query the "What's new" endpoint when it is loaded:
+// the request fails asynchronously and the resulting "Connection to server lost"
+// notification shows up in whatever test is running at that time.
+window.sessionStorage.setItem('WhatsNewServerCheck', Date.now())
+
 OC.config = {
 	session_lifetime: 600 * 1000,
 	session_keepalive: false,
