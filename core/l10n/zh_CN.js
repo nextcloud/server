@@ -236,6 +236,7 @@ OC.L10N.register(
     "Login name" : "登录名 ",
     "App password" : "应用密码",
     "Grant access" : "授权访问",
+    "Unavailable" : "不可用",
     "The remote URL must include the user." : "远程 URL 必须包含用户。",
     "Invalid remote URL." : "无效远程 URL。",
     "Failed to add the public link to your Nextcloud" : "无法将公开链接添加到您的 Nextcloud",
