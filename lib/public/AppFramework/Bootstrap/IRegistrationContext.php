@@ -151,6 +151,22 @@ interface IRegistrationContext {
 	public function registerSearchProvider(string $class): void;
 
 	/**
+	 * Register an account-scoped search provider
+	 *
+	 * Unlike a unified search provider, this searches on behalf of an account passed explicitly
+	 * rather than the calling session, and returns structured metadata rather than display strings.
+	 * `\NCU\Search\IAccountScopedSearchProvider` is currently experimental and may still change.
+	 *
+	 * @param string $class
+	 * @psalm-param class-string<\NCU\Search\IAccountScopedSearchProvider> $class
+	 *
+	 * @return void
+	 *
+	 * @since 36.0.0
+	 */
+	public function registerAccountScopedSearchProvider(string $class): void;
+
+	/**
 	 * Register an alternative login option
 	 *
 	 * It is allowed to register more than one option per app.
@@ -365,6 +381,7 @@ interface IRegistrationContext {
 	 * @param string[] $methods
 	 * @return void
 	 * @since 25.0.0
+	 * @deprecated 36.0.0 use \SensitiveParameter attribute instead
 	 */
 	public function registerSensitiveMethods(string $class, array $methods): void;
 
@@ -386,6 +403,15 @@ interface IRegistrationContext {
 	 * @since 28.0.0
 	 */
 	public function registerSetupCheck(string $setupCheckClass): void;
+
+	/**
+	 * Register an implementation of \OCP\SystemReport\ISystemReportSection that
+	 * will contribute a section to the system report
+	 *
+	 * @param class-string<\OCP\SystemReport\ISystemReportSection> $sectionClass
+	 * @since 36.0.0
+	 */
+	public function registerSystemReportSection(string $sectionClass): void;
 
 	/**
 	 * Register an implementation of \OCP\Settings\IDeclarativeSettings that
@@ -460,4 +486,43 @@ interface IRegistrationContext {
 	 * @since 34.0.3
 	 */
 	public function registerGlobalScaleService(string $globalScaleServiceClass): void;
+
+	/**
+	 * Register a type of resource the app owns
+	 *
+	 * `\NCU\Resource\IResourceType` is currently experimental and may still change.
+	 *
+	 * @psalm-param class-string<\NCU\Resource\IResourceType> $class
+	 * @since 36.0.0
+	 */
+	public function registerResourceType(string $class): void;
+
+	/**
+	 * Register a permission that can be allowed or restricted on resources
+	 *
+	 * `\NCU\Resource\Permission\IPermission` is currently experimental and may still change.
+	 *
+	 * @psalm-param class-string<\NCU\Resource\Permission\IPermission> $class
+	 * @since 36.0.0
+	 */
+	public function registerResourcePermission(string $class): void;
+
+	/**
+	 * Register a provider that restricts permissions on resources of other apps
+	 *
+	 * `\NCU\Resource\Permission\IRestrictionProvider` is currently experimental and may still change.
+	 *
+	 * @psalm-param class-string<\NCU\Resource\Permission\IRestrictionProvider> $class
+	 * @since 36.0.0
+	 */
+	public function registerResourceRestrictionProvider(string $class): void;
+
+	/**
+	 * Register an implementation of \OCP\App\IAppAccessFilter that restricts
+	 * which enabled apps a user can access.
+	 *
+	 * @param class-string<\OCP\App\IAppAccessFilter> $appAccessFilterClass
+	 * @since 33.0.10
+	 */
+	public function registerAppAccessFilter(string $appAccessFilterClass): void;
 }

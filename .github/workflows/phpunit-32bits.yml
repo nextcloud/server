@@ -10,6 +10,8 @@ on:
       - "tests/phpunit-autotest.xml"
       - "lib/private/Snowflake/*"
       - "tests/lib/Preview/PreviewMapperTest.php"
+      - "lib/private/Sharing"
+      - "tests/lib/Sharing"
   workflow_dispatch:
   schedule:
     - cron: "15 1 * * 1-6"
@@ -23,7 +25,7 @@ concurrency:
 
 jobs:
   phpunit-32bits:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
 
     if: ${{ github.repository_owner != 'nextcloud-gmbh' }}
 

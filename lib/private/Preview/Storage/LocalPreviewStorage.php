@@ -76,6 +76,11 @@ class LocalPreviewStorage implements IPreviewStorage {
 		// race. Deleting it would leave that one with a row but no file.
 	}
 
+	#[Override]
+	public function previewExists(Preview $preview): bool {
+		return is_file($this->constructPath($preview));
+	}
+
 	public function getRootFolder(): string {
 		return $this->config->getSystemValueString('datadirectory', OC::$SERVERROOT . '/data');
 	}
@@ -99,7 +104,13 @@ class LocalPreviewStorage implements IPreviewStorage {
 	}
 
 	#[Override]
-	public function migratePreview(Preview $preview): void {
+	public function migratePreviews(array $previews): void {
+		foreach ($previews as $preview) {
+			$this->migratePreview($preview);
+		}
+	}
+
+	private function migratePreview(Preview $preview): void {
 		// legacy flat directory
 		$sourcePath = $this->getPreviewRootFolder() . $preview->getFileId() . '/' . $preview->getName();
 		if (!file_exists($sourcePath)) {

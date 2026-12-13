@@ -16,12 +16,12 @@ use OC\User\User;
 use OCP\Config\IUserConfig;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Federation\ICloudId;
-use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Server;
+use OCP\User\Events\UserDeletedEvent;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
@@ -29,27 +29,13 @@ use Test\TestCase;
 
 #[Group('DB')]
 class ManagerTest extends TestCase {
-	private IConfig&MockObject $config;
-	private IEventDispatcher&MockObject $eventDispatcher;
-	private ICacheFactory&MockObject $cacheFactory;
-	private ICache&MockObject $cache;
-	private LoggerInterface&MockObject $logger;
 	private IUserManager $manager;
 
 	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
 
-		$this->config = $this->createMock(IConfig::class);
-		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
-		$this->cacheFactory = $this->createMock(ICacheFactory::class);
-		$this->cache = $this->createMock(ICache::class);
-		$this->logger = $this->createMock(LoggerInterface::class);
-
-		$this->cacheFactory->method('createDistributed')
-			->willReturn($this->cache);
-
-		$this->manager = new Manager($this->config, $this->cacheFactory, $this->eventDispatcher, $this->logger);
+		$this->manager = $this->createInstanceWithMocks(Manager::class);
 	}
 
 	public function testGetBackends(): void {
@@ -174,6 +160,26 @@ class ManagerTest extends TestCase {
 		$this->assertFalse($this->manager->checkPassword('foo', 'bar'));
 	}
 
+	public function testCheckPasswordNullByteInLoginName(): void {
+		$backend = $this->createMock(\Test\Util\User\Dummy::class);
+		$backend->expects($this->never())
+			->method('checkPassword');
+
+		$backend->expects($this->any())
+			->method('implementsActions')
+			->willReturnCallback(function ($actions) {
+				if ($actions === BACKEND::CHECK_PASSWORD) {
+					return true;
+				} else {
+					return false;
+				}
+			});
+
+		$this->manager->registerBackend($backend);
+
+		$this->assertFalse($this->manager->checkPassword("foo\0", 'bar'));
+	}
+
 	public function testGetOneBackendExists(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->expects($this->once())
@@ -181,7 +187,7 @@ class ManagerTest extends TestCase {
 			->with($this->equalTo('foo'))
 			->willReturn(true);
 		$backend->expects($this->never())
-			->method('loginName2UserName');
+			->method('getUserNameFromLoginName');
 
 		$this->manager->registerBackend($backend);
 
@@ -219,7 +225,7 @@ class ManagerTest extends TestCase {
 			->with($this->equalTo('bLeNdEr'))
 			->willReturn(true);
 		$backend->expects($this->never())
-			->method('loginName2UserName');
+			->method('getUserNameFromLoginName');
 
 		$this->manager->registerBackend($backend);
 
@@ -233,7 +239,7 @@ class ManagerTest extends TestCase {
 			->with($this->equalTo('fo'))
 			->willReturn(['foo', 'afoo', 'Afoo1', 'Bfoo']);
 		$backend->expects($this->never())
-			->method('loginName2UserName');
+			->method('getUserNameFromLoginName');
 
 		$this->manager->registerBackend($backend);
 
@@ -252,7 +258,7 @@ class ManagerTest extends TestCase {
 			->with($this->equalTo('fo'), $this->equalTo(3), $this->equalTo(1))
 			->willReturn(['foo1', 'foo2']);
 		$backend1->expects($this->never())
-			->method('loginName2UserName');
+			->method('getUserNameFromLoginName');
 
 		$backend2 = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend2->expects($this->once())
@@ -260,7 +266,7 @@ class ManagerTest extends TestCase {
 			->with($this->equalTo('fo'), $this->equalTo(3), $this->equalTo(1))
 			->willReturn(['foo3']);
 		$backend2->expects($this->never())
-			->method('loginName2UserName');
+			->method('getUserNameFromLoginName');
 
 		$this->manager->registerBackend($backend1);
 		$this->manager->registerBackend($backend2);
@@ -334,7 +340,7 @@ class ManagerTest extends TestCase {
 			->with($this->equalTo('foo'))
 			->willReturn(false);
 		$backend->expects($this->never())
-			->method('loginName2UserName');
+			->method('getUserNameFromLoginName');
 
 		$this->manager->registerBackend($backend);
 
@@ -666,13 +672,16 @@ class ManagerTest extends TestCase {
 			->method('getAppValue')
 			->willReturnArgument(2);
 
-		$this->manager = new Manager($config, $this->cacheFactory, $this->eventDispatcher, $this->logger);
+		$this->manager = new Manager($config, $this->getAutoMock(ICacheFactory::class), $this->getAutoMock(IEventDispatcher::class), $this->getAutoMock(LoggerInterface::class));
 		$backend = new \Test\Util\User\Dummy();
 
 		$this->manager->registerBackend($backend);
 		$backend->createUser('foo', 'bar');
 		$this->assertTrue($this->manager->userExists('foo'));
-		$this->manager->get('foo')->delete();
+		$fooUser = $this->manager->get('foo');
+		$fooUser->delete();
+		// Call manually as event dispatcher is a mock
+		self::invokePrivate($this->manager, 'handleUserDeletedEvent', [new UserDeletedEvent($fooUser)]);
 		$this->assertFalse($this->manager->userExists('foo'));
 	}
 
@@ -680,15 +689,20 @@ class ManagerTest extends TestCase {
 		$userConfig = $this->createMock(IUserConfig::class);
 		$userConfig->expects($this->once())
 			->method('searchUsersByValueString')
-			->with('settings', 'email', 'test@example.com')
-			->willReturnCallback(function () {
+			->willReturnCallback(function (string $app, string $key, string $value, bool $caseInsensitive = false) {
+				// The lookup must compare the indexed column to the lowercased address.
+				// caseInsensitive wraps the column in lower() and the index is not used.
+				$this->assertSame('settings', $app);
+				$this->assertSame('email', $key);
+				$this->assertSame('test@example.com', $value);
+				$this->assertFalse($caseInsensitive);
 				yield 'uid1';
 				yield 'uid99';
 				yield 'uid2';
 			});
 
 		$this->manager = $this->getMockBuilder(Manager::class)
-			->setConstructorArgs([$this->config, $this->cacheFactory, $this->eventDispatcher, $this->logger])
+			->setConstructorArgs([$this->getAutoMock(IConfig::class), $this->getAutoMock(ICacheFactory::class), $this->getAutoMock(IEventDispatcher::class), $this->getAutoMock(LoggerInterface::class)])
 			->onlyMethods(['getUserConfig', 'get'])
 			->getMock();
 		$this->manager->method('getUserConfig')->willReturn($userConfig);
@@ -703,7 +717,7 @@ class ManagerTest extends TestCase {
 				return $user;
 			});
 
-		$users = $this->manager->getByEmail('test@example.com');
+		$users = $this->manager->getByEmail('Test@Example.com');
 		$this->assertCount(2, $users);
 		$this->assertEquals('uid1', $users[0]->getUID());
 		$this->assertEquals('uid2', $users[1]->getUID());

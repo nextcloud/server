@@ -98,6 +98,51 @@ Feature: auth
 		And requesting "/index.php/apps/files" with "GET" using browser session
 		Then the HTTP status code should be "200"
 
+	Scenario: a remembered login ends when the password is changed on another device
+		Given a local memory cache is configured
+		And a new remembered browser session is started
+		And requesting "/ocs/v2.php/cloud/user" with "GET" using browser session
+		And the HTTP status code should be "200"
+		And the browser session is stored as "phone"
+		And a new browser session is started
+		When the password is changed from "123456" to "654321-new" using browser session
+		And the browser session "phone" is restored
+		And the session cookie expires
+		And requesting "/ocs/v2.php/cloud/user" with "GET" using browser session
+		Then the HTTP status code should be "401"
+
+	# PASSWORD CHANGE BY AN ADMIN
+	Scenario: a browser session ends at its credential check after the admin changed the password
+		Given a new browser session is started
+		And the browser session is stored as "old"
+		And As an "admin"
+		And sending "PUT" to "/cloud/users/user0" with
+			| key | password |
+			| value | 654321-new |
+		And the HTTP status code should be "200"
+		And the credential check of the tokens of "user0" is due
+		When the browser session "old" is restored
+		And requesting "/ocs/v2.php/cloud/user" with "GET" using browser session
+		Then the HTTP status code should be "401"
+
+	Scenario: a browser session opened with the previous password ends although the owner logged in with the new one
+		Given a new browser session is started
+		And requesting "/ocs/v2.php/cloud/user" with "GET" using browser session
+		And the HTTP status code should be "200"
+		And the browser session is stored as "old"
+		And As an "admin"
+		And sending "PUT" to "/cloud/users/user0" with
+			| key | password |
+			| value | 654321-new |
+		And the HTTP status code should be "200"
+		And a new browser session is started with password "654321-new"
+		And requesting "/ocs/v2.php/cloud/user" with "GET" using browser session
+		And the HTTP status code should be "200"
+		And the credential check of the tokens of "user0" is due
+		When the browser session "old" is restored
+		And requesting "/ocs/v2.php/cloud/user" with "GET" using browser session
+		Then the HTTP status code should be "401"
+
 	# AUTH TOKENS
 	Scenario: Creating an auth token with regular auth token should not work
 		When requesting "/index.php/apps/files" with "GET" using restricted basic token auth
@@ -112,4 +157,126 @@ Feature: auth
 
 	Scenario: Creating an unrestricted auth token with regular login should work
 		When a new unrestricted client token is added
+		Then the HTTP status code should be "200"
+
+	# SCOPED TOKENS
+	Scenario: a files token reaches the files OCS API
+		Given a new client token limited to "files:files:read files:files:write" is added
+		When requesting "/ocs/v2.php/apps/files_sharing/api/v1/shares" with "GET" using scoped basic token auth
+		Then the HTTP status code should be "200"
+
+	Scenario: a files token is refused on capabilities
+		Given a new client token limited to "files:files:read files:files:write" is added
+		When requesting "/ocs/v2.php/cloud/capabilities" with "GET" using scoped basic token auth
+		Then the HTTP status code should be "403"
+
+	Scenario: a files token without files_sharing:shares:write cannot create shares
+		Given a new client token limited to "files:files:read files:files:write" is added
+		When requesting "/ocs/v2.php/apps/files_sharing/api/v1/shares" with "POST" using scoped basic token auth
+		Then the HTTP status code should be "403"
+
+	Scenario: a files token is refused on unified search
+		Given a new client token limited to "files:files:read files:files:write" is added
+		When requesting "/ocs/v2.php/search/providers" with "GET" using scoped basic token auth
+		Then the HTTP status code should be "403"
+
+	Scenario: a files token with search reaches unified search
+		Given a new client token limited to "files:files:read files:files:write core:search:read" is added
+		When requesting "/ocs/v2.php/search/providers" with "GET" using scoped basic token auth
+		Then the HTTP status code should be "200"
+
+	Scenario: a files token with people lookup reaches the hovercard
+		Given a new client token limited to "files:files:read files:files:write core:people:read" is added
+		When requesting "/ocs/v2.php/hovercard/v1/user0" with "GET" using scoped basic token auth
+		Then the HTTP status code should be "200"
+
+	Scenario: a dashboard token reaches the dashboard API
+		Given a new client token limited to "dashboard" is added
+		When requesting "/ocs/v2.php/apps/dashboard/api/v1/widgets" with "GET" using scoped basic token auth
+		Then the HTTP status code should be "200"
+
+	Scenario: a dashboard token reads no files
+		Given a new client token limited to "dashboard" is added
+		When requesting "/ocs/v2.php/apps/files_sharing/api/v1/shares" with "GET" using scoped basic token auth
+		Then the HTTP status code should be "403"
+
+	Scenario: a files token gets no page render
+		Given a new client token limited to "files:files:read files:files:write" is added
+		When requesting "/index.php/apps/files" with "GET" using scoped basic token auth
+		Then the HTTP status code should be "403"
+
+	Scenario: a files token reaches files over DAV
+		Given a new client token limited to "files:files:read files:files:write files:dav:read files:dav:write" is added
+		When requesting "/remote.php/dav/files/user0/" with "PROPFIND" using scoped basic token auth
+		Then the HTTP status code should be "207"
+
+	Scenario: a files token reads no calendars over DAV
+		Given a new client token limited to "files:files:read files:files:write" is added
+		When requesting "/remote.php/dav/calendars/user0/" with "PROPFIND" using scoped basic token auth
+		Then the HTTP status code should be "403"
+
+	Scenario: a files token reaches files over legacy WebDAV
+		Given a new client token limited to "files:files:read files:files:write files:dav:read files:dav:write" is added
+		When requesting "/remote.php/webdav/" with "PROPFIND" using scoped basic token auth
+		Then the HTTP status code should be "207"
+
+	Scenario: a files token reads no calendars over legacy CalDAV
+		Given a new client token limited to "files:files:read files:files:write" is added
+		When requesting "/remote.php/caldav/calendars/user0/" with "PROPFIND" using scoped basic token auth
+		Then the HTTP status code should be "403"
+
+	Scenario: a calendar token reaches calendars over legacy CalDAV
+		Given a new client token limited to "dav:calendar:read dav:calendar:write" is added
+		When requesting "/remote.php/caldav/calendars/user0/" with "PROPFIND" using scoped basic token auth
+		Then the HTTP status code should be "207"
+
+	Scenario: a calendar token reaches calendars over DAV
+		Given a new client token limited to "dav:calendar:read dav:calendar:write" is added
+		When requesting "/remote.php/dav/calendars/user0/" with "PROPFIND" using scoped basic token auth
+		Then the HTTP status code should be "207"
+
+	Scenario: a calendar token reads no files over DAV
+		Given a new client token limited to "dav:calendar:read dav:calendar:write" is added
+		When requesting "/remote.php/dav/files/user0/" with "PROPFIND" using scoped basic token auth
+		Then the HTTP status code should be "403"
+
+	Scenario: a calendar token reads no files over legacy WebDAV
+		Given a new client token limited to "dav:calendar:read dav:calendar:write" is added
+		When requesting "/remote.php/webdav/" with "PROPFIND" using scoped basic token auth
+		Then the HTTP status code should be "403"
+
+	Scenario: a calendar token cannot list the trash
+		Given a new client token limited to "dav:calendar:read dav:calendar:write" is added
+		When requesting "/remote.php/dav/trashbin/user0/trash/" with "PROPFIND" using scoped basic token auth
+		Then the HTTP status code should be "403"
+
+	Scenario: a files token without DAV reads no files over DAV
+		Given a new client token limited to "files:files:read files:files:write" is added
+		When requesting "/remote.php/dav/files/user0/" with "PROPFIND" using scoped basic token auth
+		Then the HTTP status code should be "403"
+
+	Scenario: a files token reads no trash without the trash scope
+		Given a new client token limited to "files:files:read files:files:write files:dav:read files:dav:write" is added
+		When requesting "/remote.php/dav/trashbin/user0/trash/" with "PROPFIND" using scoped basic token auth
+		Then the HTTP status code should be "403"
+
+	Scenario: a files token with the trash scope reads the trash
+		Given a new client token limited to "files:files:read files:files:write files:dav:read files:dav:write files_trashbin:dav:read" is added
+		When requesting "/remote.php/dav/trashbin/user0/trash/" with "PROPFIND" using scoped basic token auth
+		Then the HTTP status code should be "207"
+
+	Scenario: a read-only files token lists shares
+		Given a new client token limited to "files:files:read files:dav:read" is added
+		When requesting "/ocs/v2.php/apps/files_sharing/api/v1/shares" with "GET" using scoped basic token auth
+		Then the HTTP status code should be "200"
+
+	Scenario: a read-only files token creates no folder over DAV
+		Given a new client token limited to "files:files:read files:dav:read" is added
+		When requesting "/remote.php/dav/files/user0/read-only" with "MKCOL" using scoped basic token auth
+		Then the HTTP status code should be "403"
+
+	Scenario: a read-only files token gets previews
+		Given user "user0" uploads file "data/green-square-256.png" to "/read-only-preview.png"
+		And a new client token limited to "files:files:read files:dav:read" is added
+		When requesting "/index.php/core/preview.png?file=/read-only-preview.png&x=32&y=32" with "GET" using scoped basic token auth
 		Then the HTTP status code should be "200"

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SharingDetailsTab from './SharingDetailsTab.vue'
 
 type Ctx = ReturnType<typeof buildContext>
@@ -163,5 +163,110 @@ describe('SharingDetailsTab.saveShare — password guard', () => {
 			const payload = ctx.addShare.mock.calls[0][0] as Record<string, unknown>
 			expect(payload).not.toHaveProperty('password')
 		})
+	})
+})
+
+describe('SharingDetailsTab.allPermissions — capped by what the resharer holds', () => {
+	/**
+	 * @param sharePermissions what the current user received on the node
+	 * @param isFolder whether the shared node is a folder
+	 */
+	function permissionsFor(sharePermissions: string | undefined, isFolder = true) {
+		const ctx = {
+			isFolder,
+			fileInfo: { sharePermissions },
+			bundledPermissions: { ALL: 31, ALL_FILE: 15 },
+		} as never
+		const grantable = SharingDetailsTab.computed.grantablePermissions.call(ctx)
+		return SharingDetailsTab.computed.allPermissions.call({ ...(ctx as object), grantablePermissions: grantable })
+	}
+
+	it('keeps every bit when the user owns the node', () => {
+		expect(permissionsFor('31')).toBe('31')
+	})
+
+	it('drops delete when the incoming share has no delete permission', () => {
+		expect(permissionsFor('23')).toBe('23')
+	})
+
+	it('drops create and delete on a read-only reshare', () => {
+		expect(permissionsFor('17')).toBe('17')
+	})
+
+	it('caps file shares against ALL_FILE', () => {
+		expect(permissionsFor('31', false)).toBe('15')
+	})
+
+	it('falls back to full permissions when the DAV property is missing', () => {
+		expect(permissionsFor(undefined)).toBe('31')
+	})
+})
+
+describe('SharingDetailsTab.saveShare — notifying the share list', () => {
+	beforeEach(() => {
+		vi.clearAllMocks()
+	})
+
+	it('emits the share created on the server', async () => {
+		const created = { id: 42, _share: { id: 42 } }
+		const ctx = buildContext({
+			isPublicShare: false,
+			addShare: vi.fn().mockResolvedValue(created),
+		})
+
+		await callSaveShare(ctx)
+
+		expect(ctx.$emit).toHaveBeenCalledWith('add:share', created)
+		expect(ctx.share._share.id).toBe(42)
+	})
+
+	it('saves the legacy external actions through their rendered component', async () => {
+		const onSave = vi.fn().mockResolvedValue(undefined)
+		const ctx = buildContext({
+			isNewShare: false,
+			share: { ...buildContext().share, id: 42, _share: { id: 42 } },
+			$refs: {
+				externalShareActions: [],
+				externalLinkActions: [{ $refs: { component: { onSave } } }, { $refs: {} }],
+			},
+		})
+
+		await callSaveShare(ctx)
+
+		expect(onSave).toHaveBeenCalledOnce()
+		expect(ctx.$emit).toHaveBeenCalledWith('close-sharing-details')
+	})
+})
+
+describe('SharingDetailsTab.passwordExpirationTime', () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ now: new Date('2026-01-01T00:00:00Z') })
+	})
+
+	afterEach(() => {
+		vi.useRealTimers()
+	})
+
+	/**
+	 * @param passwordExpirationTime The password expiration time of the share
+	 */
+	function expirationFor(passwordExpirationTime: string | null) {
+		const ctx = {
+			share: { passwordExpirationTime },
+			isValidShareAttribute: (v: unknown) => typeof v === 'string' && v.length > 0,
+		}
+		return SharingDetailsTab.computed.passwordExpirationTime.call(ctx as never)
+	}
+
+	it('shows the time left until the password expires', () => {
+		expect(expirationFor('2026-01-03T00:00:00Z')).toBe('in 2 days')
+	})
+
+	it('reports an expired password', () => {
+		expect(expirationFor('2025-12-31T00:00:00Z')).toBe(false)
+	})
+
+	it('reports no expiration when the password does not expire', () => {
+		expect(expirationFor(null)).toBe(null)
 	})
 })

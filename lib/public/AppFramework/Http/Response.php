@@ -371,7 +371,7 @@ class Response {
 	 * Marks the response as to throttle. Will be throttled when the
 	 * @BruteForceProtection annotation is added.
 	 *
-	 * @param array $metadata
+	 * @param array{unique_attempt_identifier?: string|array, ...} $metadata
 	 * @since 12.0.0
 	 */
 	public function throttle(array $metadata = []) {

@@ -73,7 +73,7 @@ class ContextWrite implements ITaskType {
 		return [
 			'style_input' => new ShapeDescriptor(
 				$this->l->t('Writing style'),
-				$this->l->t('Demonstrate a writing style that you would like to immitate'),
+				$this->l->t('Demonstrate a writing style that you would like to imitate'),
 				EShapeType::Text
 			),
 			'source_input' => new ShapeDescriptor(

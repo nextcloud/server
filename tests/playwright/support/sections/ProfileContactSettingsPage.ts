@@ -73,7 +73,7 @@ export class ProfileContactSettingsPage {
 	 * @param value - Value to save, an empty value resets the property
 	 */
 	async setProperty(label: string, value: string): Promise<void> {
-		await saveAccountProperty(this.page, this.user.password, () => this.property(label).fill(value))
+		await saveAccountProperty(this.page, () => this.property(label).fill(value))
 	}
 
 	// ── Visibility and scope ────────────────────────────────────────────────────
@@ -143,8 +143,7 @@ export class ProfileContactSettingsPage {
 	}
 
 	/**
-	 * Open the combined control. The popover focuses the visibility select, so
-	 * its options are shown right away.
+	 * Open the combined control. The popover focuses the visibility select.
 	 *
 	 * @param readable - Readable name of the property, e.g. "Full name"
 	 */
@@ -153,11 +152,21 @@ export class ProfileContactSettingsPage {
 		await this.visibilityAndScopeButton(readable).click()
 		await expect(this.popoverHeading()).toBeVisible()
 		await expect(this.visibilitySelect()).toBeFocused()
-		await expect(this.visibilityListbox()).toBeVisible()
+		await this.showOptions(this.visibilityListbox())
 	}
 
 	/**
-	 * Move on to the scope select, which shows its options once focused.
+	 * Show the options of the focused select, focusing it does not open them.
+	 *
+	 * @param listbox - Options of the focused select
+	 */
+	private async showOptions(listbox: Locator): Promise<void> {
+		await this.page.keyboard.press('ArrowDown')
+		await expect(listbox).toBeVisible()
+	}
+
+	/**
+	 * Move on to the scope select and show its options.
 	 *
 	 * The options of the visibility select cover it as long as they are shown, so
 	 * the focus is moved by keyboard instead of clicking the select.
@@ -165,7 +174,7 @@ export class ProfileContactSettingsPage {
 	private async focusScopeSelect(): Promise<void> {
 		await this.page.keyboard.press('Tab')
 		await expect(this.scopeSelect()).toBeFocused()
-		await expect(this.scopeListbox()).toBeVisible()
+		await this.showOptions(this.scopeListbox())
 	}
 
 	/** Close the popover, and the options of the focused select if still shown */
@@ -191,7 +200,7 @@ export class ProfileContactSettingsPage {
 			await this.closeVisibilityAndScope()
 			return
 		}
-		await saveAccountProperty(this.page, this.user.password, () => this.scopeOption(scope).click())
+		await saveAccountProperty(this.page, () => this.scopeOption(scope).click())
 		await this.closeVisibilityAndScope()
 	}
 
@@ -208,7 +217,7 @@ export class ProfileContactSettingsPage {
 			await this.closeVisibilityAndScope()
 			return
 		}
-		await saveAccountProperty(this.page, this.user.password, () => this.visibilityOption(visibility).click(), waitForVisibilitySave)
+		await saveAccountProperty(this.page, () => this.visibilityOption(visibility).click(), waitForVisibilitySave)
 		await this.closeVisibilityAndScope()
 	}
 
@@ -246,7 +255,7 @@ export class ProfileContactSettingsPage {
 	 * @param scope - Scope to set
 	 */
 	async setScopeLevel(readable: string, scope: Scope): Promise<void> {
-		await saveAccountProperty(this.page, this.user.password, async () => {
+		await saveAccountProperty(this.page, async () => {
 			await this.scopeButton(readable).click()
 			await this.page.getByRole('menuitemradio', { name: scope }).click()
 		})
@@ -264,7 +273,7 @@ export class ProfileContactSettingsPage {
 	 * @param enabled - Whether the profile should be enabled
 	 */
 	async setProfileEnabled(enabled: boolean): Promise<void> {
-		await saveAccountProperty(this.page, this.user.password, async () => {
+		await saveAccountProperty(this.page, async () => {
 			await this.profileSwitch().setChecked(enabled, { force: true })
 		})
 	}
@@ -312,7 +321,7 @@ export class ProfileContactSettingsPage {
 	 * @param email - Address to save
 	 */
 	async setEmail(input: Locator, email: string): Promise<void> {
-		await saveAccountProperty(this.page, this.user.password, () => input.fill(email))
+		await saveAccountProperty(this.page, () => input.fill(email))
 	}
 
 	/**
@@ -335,7 +344,7 @@ export class ProfileContactSettingsPage {
 	async deleteEmail(position = 0): Promise<void> {
 		await this.emailOptions(position).click()
 		const action = position === 0 ? 'Remove primary email' : 'Delete email'
-		await saveAccountProperty(this.page, this.user.password, async () => {
+		await saveAccountProperty(this.page, async () => {
 			await this.page.getByRole('menuitem', { name: action }).click()
 		})
 	}

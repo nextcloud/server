@@ -22,7 +22,8 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Partage Cloud Fédéré",
     "Sharing" : "Partage",
     "Federated file sharing" : "Partage fédéré de fichiers",
-    "Provide federated file sharing across servers" : "Fournit le partage fédéré de fichiers entre plusieurs serveurs",
+    "Enables federated file sharing across compatible servers" : "Active le partage fédéré de fichiers entre des serveurs compatibles",
+    "Provides federated file and folder sharing across compatible servers, including remote share invitations and notifications." : "Fournit le partage fédéré de dossiers et de fichiers entre des serveurs compatibles, incluant les notifications et les invitations de partage distant.",
     "Confirm data upload to lookup server" : "Confirmer le téléversement des données vers le serveur de recherche",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Lorsque cette option est activée, toutes les propriétés du compte (par exemple l’adresse e-mail) dont la visibilité est définie sur « published » sont automatiquement synchronisées, transmises à un système externe et rendues disponibles dans un carnet d’adresses global et public.",
     "Enable data upload" : "Activer le téléversement des données",
@@ -67,7 +68,6 @@ OC.L10N.register(
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Voulez-vous ajouter le partage distant {name} provenant de {owner}@{remote} ?",
     "Remote share password" : "Mot de passe du partage distant",
     "Incoming share could not be processed" : "Le partage entrant n'a pas pu être traité",
-    "X (formerly Twitter)" : "X (anciennement Twitter)",
-    "formerly Twitter" : "anciennement Twitter"
+    "Provide federated file sharing across servers" : "Fournit le partage fédéré de fichiers entre plusieurs serveurs"
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

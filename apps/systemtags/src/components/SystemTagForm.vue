@@ -115,7 +115,7 @@ const tagProperties = computed((): Omit<Tag, 'id' | 'canAssign'> => {
  *
  * @param tagId - The selected tag ID
  */
-function onSelectTag(tagId: number | null) {
+function onSelectTag(tagId: string | null) {
 	const tag = props.tags.find((search) => search.id === tagId) || null
 	selectedTag.value = tag
 }
@@ -230,11 +230,12 @@ function getTagLevel(userVisible: boolean, userAssignable: boolean): TagLevel {
 		<div class="system-tag-form__group">
 			<label for="system-tags-input">{{ t('systemtags', 'Search for a tag to edit') }}</label>
 			<NcSelectTags
-				:modelValue="selectedTag"
+				:modelValue="selectedTag?.id ?? null"
 				inputId="system-tags-input"
 				:placeholder="t('systemtags', 'Collaborative tags …')"
 				:fetchTags="false"
 				:options="tags"
+				:limit="null"
 				:multiple="false"
 				labelOutside
 				@update:modelValue="onSelectTag">

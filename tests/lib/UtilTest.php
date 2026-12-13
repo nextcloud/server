@@ -76,11 +76,6 @@ class UtilTest extends \Test\TestCase {
 		setlocale(LC_CTYPE, $locale);
 	}
 
-	public function testFileInfoLoaded(): void {
-		$expected = function_exists('finfo_open');
-		$this->assertEquals($expected, \OC_Util::fileInfoLoaded());
-	}
-
 	/**
 	 * Host is "localhost" this is a valid for emails,
 	 * but not for default strict email verification that requires a top level domain.
@@ -154,17 +149,17 @@ class UtilTest extends \Test\TestCase {
 	public function testCheckDataDirectoryValidity(): void {
 		$dataDir = Server::get(ITempManager::class)->getTemporaryFolder();
 		touch($dataDir . '/.ncdata');
-		$errors = \OC_Util::checkDataDirectoryValidity($dataDir);
+		$errors = $this->invokePrivate('OC_Util', 'checkDataDirectoryValidity', [$dataDir]);
 		$this->assertEmpty($errors);
 		Files::rmdirr($dataDir);
 
 		$dataDir = Server::get(ITempManager::class)->getTemporaryFolder();
 		// no touch
-		$errors = \OC_Util::checkDataDirectoryValidity($dataDir);
+		$errors = $this->invokePrivate('OC_Util', 'checkDataDirectoryValidity', [$dataDir]);
 		$this->assertNotEmpty($errors);
 		Files::rmdirr($dataDir);
 
-		$errors = \OC_Util::checkDataDirectoryValidity('relative/path');
+		$errors = $this->invokePrivate('OC_Util', 'checkDataDirectoryValidity', ['relative/path']);
 		$this->assertNotEmpty($errors);
 	}
 
@@ -200,7 +195,6 @@ class UtilTest extends \Test\TestCase {
 		Util::addScript('myApp4', 'myApp4JSFile', 'myApp3');
 		Util::addScript('myApp3', 'myApp3JSFile', 'myApp2');
 		Util::addScript('myApp2', 'myApp2JSFile', 'myApp');
-		Util::addScript('core', 'common');
 		Util::addScript('core', 'main');
 
 		$scripts = Util::getScripts();
@@ -208,18 +202,14 @@ class UtilTest extends \Test\TestCase {
 		// Core should appear first
 		$this->assertEquals(
 			0,
-			array_search('core/js/common', $scripts, true)
-		);
-		$this->assertEquals(
-			1,
 			array_search('core/js/main', $scripts, true)
 		);
 		$this->assertEquals(
-			2,
+			1,
 			array_search('core/js/myFancyJSFile1', $scripts, true)
 		);
 		$this->assertEquals(
-			3,
+			2,
 			array_search('core/js/myFancyJSFile4', $scripts, true)
 		);
 
@@ -253,7 +243,6 @@ class UtilTest extends \Test\TestCase {
 
 		// All scripts still there
 		$scripts = [
-			'core/js/common',
 			'core/js/main',
 			'core/js/myFancyJSFile1',
 			'core/js/myFancyJSFile4',

@@ -10,7 +10,7 @@ import { createRandomUser } from '@nextcloud/e2e-test-server/playwright'
 import { expect } from '@playwright/test'
 import { test } from '../../support/fixtures/admin-with-user.ts'
 import { SettingsUsersPage } from '../../support/sections/SettingsUsersPage.ts'
-import { handlePasswordConfirmation } from '../../support/utils/password-confirmation.ts'
+import { awaitPasswordGuardedRequest } from '../../support/utils/password-confirmation.ts'
 import { getToast } from '../../support/utils/toast.ts'
 
 // ── Create group ──────────────────────────────────────────────────────────────
@@ -27,10 +27,10 @@ test('Account Management: Can create a group', async ({ page }) => {
 		await page.getByLabel('Group name').fill(groupName)
 		await page.getByLabel('Group name').press('Enter')
 
-		await handlePasswordConfirmation(page)
-		await createGroupsResponsePromise
+		await awaitPasswordGuardedRequest(page, createGroupsResponsePromise)
 
 		await expect(settingsPage.customGroupsList()).toContainText(groupName)
+		await expect(page.getByLabel('Group name')).toBeHidden()
 	} finally {
 		await runOcc(['group:delete', groupName]).catch(() => {})
 	}
@@ -68,7 +68,6 @@ userGroupTest('Account Management: Assign user to a group', async ({ page, testG
 
 	await page.getByRole('option', { name: new RegExp(testGroup.slice(0, 8)) }).click()
 
-	await handlePasswordConfirmation(page)
 	await settingsPage.saveEditDialog()
 	await expect(getToast(page, /Account updated/i)).toBeVisible()
 
@@ -78,6 +77,25 @@ userGroupTest('Account Management: Assign user to a group', async ({ page, testG
 	const { stdout: jsonList } = await runOcc(['user:info', '--output=json', user.userId])
 	const { groups } = JSON.parse(jsonList)
 	expect(groups).toContain(testGroup)
+})
+
+// ── Rename group ──────────────────────────────────────────────────────────────
+
+userGroupTest('Settings: Rename a group', async ({ page, testGroup }) => {
+	const newName = `Renamed ${testGroup.slice(0, 8)}`
+	const settingsPage = new SettingsUsersPage(page)
+	await settingsPage.open()
+
+	await settingsPage.openGroupActionsMenu(testGroup)
+	const renameRequest = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes(`/ocs/v2.php/cloud/groups/${testGroup}`))
+	const nameInput = page.getByRole('textbox', { name: 'Rename group' })
+	await nameInput.fill(newName)
+	await nameInput.press('Enter')
+	await awaitPasswordGuardedRequest(page, renameRequest)
+
+	await expect(settingsPage.groupListItem(newName)).toBeVisible()
+	await page.reload()
+	await expect(settingsPage.groupListItem(newName)).toBeVisible()
 })
 
 // ── Delete an empty group ─────────────────────────────────────────────────────
@@ -104,7 +122,6 @@ test.describe('Settings: Delete an empty group', () => {
 		// and delete the group
 		await page.getByRole('button', { name: 'Delete group' }).click()
 		await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
-		await handlePasswordConfirmation(page)
 
 		// Group must be gone from the UI
 		await expect(settingsPage.groupListItem(groupName)).toHaveCount(0)
@@ -146,7 +163,6 @@ test.describe('Settings: Delete a non-empty group', () => {
 		// and delete the group
 		await page.getByRole('button', { name: 'Delete group' }).click()
 		await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
-		await handlePasswordConfirmation(page)
 
 		await expect(settingsPage.groupListItem(groupName)).toHaveCount(0)
 
@@ -219,7 +235,8 @@ async function checkGroupOrder(order: string[], settingsPage: SettingsUsersPage)
 	}
 
 	const contents = (await listItems.allTextContents())
-		.map((text) => text.trim().replaceAll(/\s+.*/g, '')) // trim and remove member count
-		.filter((text) => order.includes(text)) // filter out other groups that might be in the list
+		// the member count follows the name directly, so match the name at the start
+		.map((text) => order.find((group) => text.trim().startsWith(group)))
+		.filter((group) => group !== undefined) // filter out other groups that might be in the list
 	expect(contents).toEqual(order)
 }

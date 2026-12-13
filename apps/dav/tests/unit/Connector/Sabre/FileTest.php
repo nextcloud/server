@@ -39,6 +39,7 @@ use OCP\Lock\LockedException;
 use OCP\Server;
 use OCP\Util;
 use PHPUnit\Framework\MockObject\MockObject;
+use Sabre\DAV\Exception\ServiceUnavailable;
 use Test\HookHelper;
 use Test\TestCase;
 use Test\Traits\MountProviderTrait;
@@ -445,7 +446,7 @@ class FileTest extends TestCase {
 	}
 
 	/**
-	 * Test that putting a file triggers update hooks
+	 * Test that overwriting a file triggers write hooks only
 	 */
 	public function testPutOverwriteFileTriggersHooks(): void {
 		$view = Filesystem::getView();
@@ -455,24 +456,14 @@ class FileTest extends TestCase {
 
 		$this->assertNotEmpty($this->doPut('/foo.txt'));
 
-		$this->assertCount(4, HookHelper::$hookCalls);
+		$this->assertCount(2, HookHelper::$hookCalls);
 		$this->assertHookCall(
 			HookHelper::$hookCalls[0],
-			Filesystem::signal_update,
-			'/foo.txt'
-		);
-		$this->assertHookCall(
-			HookHelper::$hookCalls[1],
 			Filesystem::signal_write,
 			'/foo.txt'
 		);
 		$this->assertHookCall(
-			HookHelper::$hookCalls[2],
-			Filesystem::signal_post_update,
-			'/foo.txt'
-		);
-		$this->assertHookCall(
-			HookHelper::$hookCalls[3],
+			HookHelper::$hookCalls[1],
 			Filesystem::signal_post_write,
 			'/foo.txt'
 		);
@@ -693,6 +684,43 @@ class FileTest extends TestCase {
 		$file = new File($view, $info);
 
 		$file->setName("/i\nvalid");
+	}
+
+	public static function setNameExceptionProvider(): array {
+		return [
+			[new LockedException('/valid'), FileLocked::class, 423],
+			[new ForbiddenException('', false), Forbidden::class, 403],
+			[new StorageNotAvailableException(), ServiceUnavailable::class, 503],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'setNameExceptionProvider')]
+	public function testSetNameConvertsException(\Exception $thrown, string $expectedClass, int $expectedStatus): void {
+		/** @var View&MockObject */
+		$view = $this->getMockBuilder(View::class)
+			->onlyMethods(['rename', 'getRelativePath', 'verifyPath'])
+			->getMock();
+		$view->method('getRelativePath')
+			->willReturnArgument(0);
+		$view->expects($this->once())
+			->method('rename')
+			->with('/valid', '/renamed')
+			->willThrowException($thrown);
+
+		$info = new \OC\Files\FileInfo('/valid', $this->getMockStorage(), null, [
+			'permissions' => Constants::PERMISSION_ALL,
+			'type' => FileInfo::TYPE_FILE,
+		], null);
+		$file = new File($view, $info);
+
+		try {
+			$file->setName('renamed');
+			$this->fail('Expected ' . $expectedClass);
+		} catch (\Sabre\DAV\Exception $e) {
+			$this->assertInstanceOf($expectedClass, $e);
+			$this->assertSame($expectedStatus, $e->getHTTPCode());
+			$this->assertSame($thrown, $e->getPrevious());
+		}
 	}
 
 	public function testUploadAbort(): void {

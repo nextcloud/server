@@ -33,6 +33,7 @@ use OCP\ICacheFactory;
 use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IUserSession;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\WorkflowEngine\Events\RegisterChecksEvent;
 use OCP\WorkflowEngine\Events\RegisterEntitiesEvent;
 use OCP\WorkflowEngine\Events\RegisterOperationsEvent;
@@ -487,6 +488,8 @@ class Manager implements IManager {
 			throw $e;
 		}
 
+		$this->dispatchRuleAuditEvent('created', $id, $class, $entity, $scope);
+
 		return $this->getOperation($id);
 	}
 
@@ -567,6 +570,8 @@ class Manager implements IManager {
 		unset($this->operations[$scopeContext->getHash()]);
 		$this->cacheFactory->createDistributed('flow')->remove('events');
 
+		$this->dispatchRuleAuditEvent('updated', $id, (string)$row['class'], $entity, $scopeContext);
+
 		return $this->getOperation($id);
 	}
 
@@ -579,6 +584,7 @@ class Manager implements IManager {
 		if (!$this->canModify($id, $scopeContext)) {
 			throw new \DomainException('Target operation not within scope');
 		};
+		$row = $this->getOperation($id);
 		$query = $this->connection->getQueryBuilder();
 		try {
 			$this->connection->beginTransaction();
@@ -603,7 +609,35 @@ class Manager implements IManager {
 
 		$this->cacheFactory->createDistributed('flow')->remove('events');
 
+		if ($result) {
+			$this->dispatchRuleAuditEvent('deleted', $id, (string)$row['class'], (string)$row['entity'], $scopeContext);
+		}
+
 		return $result;
+	}
+
+	/**
+	 * @param 'created'|'updated'|'deleted' $action
+	 */
+	private function dispatchRuleAuditEvent(string $action, int $id, string $class, string $entity, ScopeContext $scope): void {
+		$message = 'Flow rule "%s" with operation "%s" on entity "%s" was ' . $action . ' in the %s scope';
+		$params = [
+			'ruleId' => $id,
+			'operationClass' => $class,
+			'entity' => $entity,
+			'scopeType' => $scope->getScope() === IManager::SCOPE_USER ? 'user' : 'admin',
+		];
+		if ($scope->getScope() === IManager::SCOPE_USER) {
+			$message .= ' of user "%s"';
+			$params['scopeId'] = $scope->getScopeId();
+		}
+
+		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			$message,
+			$params,
+			false,
+			'workflowengine.rule.' . $action,
+		));
 	}
 
 	/**
@@ -611,7 +645,8 @@ class Manager implements IManager {
 	 * @param array $events
 	 */
 	protected function validateEvents(string $entity, array $events, IOperation $operation): void {
-		/** @psalm-suppress TaintedCallable newInstance is not called */
+		/** @psalm-taint-escape callable */
+		$entity = $entity;
 		$reflection = new \ReflectionClass($entity);
 		if ($entity !== IEntity::class && !in_array(IEntity::class, $reflection->getInterfaceNames(), true)) {
 			throw new \UnexpectedValueException($this->l->t('Entity %s is invalid', [$entity]));
@@ -638,7 +673,7 @@ class Manager implements IManager {
 
 		$diff = array_diff($events, $availableEvents);
 		if (!empty($diff)) {
-			throw new \UnexpectedValueException($this->l->t('Entity %s has no event %s', [$entity, array_shift($diff)]));
+			throw new \UnexpectedValueException($this->l->t('Entity %1$s has no event %2$s', [$entity, array_shift($diff)]));
 		}
 	}
 
@@ -653,7 +688,8 @@ class Manager implements IManager {
 			throw new \UnexpectedValueException($this->l->t('The provided operation data is too long'));
 		}
 
-		/** @psalm-suppress TaintedCallable newInstance is not called */
+		/** @psalm-taint-escape callable */
+		$class = $class;
 		$reflection = new \ReflectionClass($class);
 		if ($class !== IOperation::class && !in_array(IOperation::class, $reflection->getInterfaceNames(), true)) {
 			throw new \UnexpectedValueException($this->l->t('Operation %s is invalid', [$class]) . join(', ', $reflection->getInterfaceNames()));
@@ -687,14 +723,16 @@ class Manager implements IManager {
 				throw new \UnexpectedValueException($this->l->t('The provided check value is too long'));
 			}
 
-			$reflection = new \ReflectionClass($check['class']);
-			if ($check['class'] !== ICheck::class && !in_array(ICheck::class, $reflection->getInterfaceNames(), true)) {
+			/** @psalm-taint-escape callable */
+			$checkClass = $check['class'];
+			$reflection = new \ReflectionClass($checkClass);
+			if ($checkClass !== ICheck::class && !in_array(ICheck::class, $reflection->getInterfaceNames(), true)) {
 				throw new \UnexpectedValueException($this->l->t('Check %s is invalid', [$class]));
 			}
 
 			try {
 				/** @var ICheck $instance */
-				$instance = $this->container->get($check['class']);
+				$instance = $this->container->get($checkClass);
 			} catch (ContainerExceptionInterface) {
 				throw new \UnexpectedValueException($this->l->t('Check %s does not exist', [$class]));
 			}

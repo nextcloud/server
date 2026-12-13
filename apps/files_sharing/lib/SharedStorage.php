@@ -30,6 +30,7 @@ use OCP\Files\Cache\IWatcher;
 use OCP\Files\Folder;
 use OCP\Files\IHomeStorage;
 use OCP\Files\IRootFolder;
+use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\Files\Storage\IDisableEncryptionStorage;
 use OCP\Files\Storage\ILockingStorage;
@@ -163,30 +164,30 @@ class SharedStorage extends Jail implements LegacyISharedStorage, ISharedStorage
 
 			$this->ownerUserFolder = $this->rootFolder->getUserFolder($this->superShare->getShareOwner());
 			$sourceId = $this->superShare->getNodeId();
-			$ownerNodes = $this->ownerUserFolder->getById($sourceId);
 
-			if (count($ownerNodes) === 0) {
+			$ownerNode = $this->ownerUserFolder->getFirstNodeById($sourceId);
+			if ($ownerNode === null) {
 				$this->storage = new FailedStorage(['exception' => new NotFoundException("File by id $sourceId not found")]);
 				$this->cache = new FailedCache();
 				$this->rootPath = '';
 			} else {
-				foreach ($ownerNodes as $ownerNode) {
-					$nonMaskedStorage = $ownerNode->getStorage();
-
-					// check if potential source node would lead to a recursive share setup
-					if ($nonMaskedStorage instanceof Wrapper && $nonMaskedStorage->isWrapperOf($this)) {
-						continue;
+				if ($this->isRecursiveSource($ownerNode)) {
+					$ownerNode = null;
+					foreach ($this->ownerUserFolder->getById($sourceId) as $node) {
+						if (!$this->isRecursiveSource($node)) {
+							$ownerNode = $node;
+							break;
+						}
 					}
-					$this->nonMaskedStorage = $nonMaskedStorage;
-					$this->sourcePath = $ownerNode->getPath();
-					$this->rootPath = $ownerNode->getInternalPath();
-					$this->cache = null;
-					break;
 				}
-				if (!$this->nonMaskedStorage) {
+				if ($ownerNode === null) {
 					// all potential source nodes would have been recursive
 					throw new \Exception('recursive share detected');
 				}
+				$this->nonMaskedStorage = $ownerNode->getStorage();
+				$this->sourcePath = $ownerNode->getPath();
+				$this->rootPath = $ownerNode->getInternalPath();
+				$this->cache = null;
 				$this->storage = new PermissionsMask([
 					'storage' => $this->nonMaskedStorage,
 					'mask' => $this->superShare->getPermissions(),
@@ -208,6 +209,11 @@ class SharedStorage extends Jail implements LegacyISharedStorage, ISharedStorage
 			$this->nonMaskedStorage = $this->storage;
 		}
 		self::$initDepth--;
+	}
+
+	private function isRecursiveSource(Node $node): bool {
+		$storage = $node->getStorage();
+		return $storage instanceof Wrapper && $storage->isWrapperOf($this);
 	}
 
 	#[\Override]
@@ -250,6 +256,7 @@ class SharedStorage extends Jail implements LegacyISharedStorage, ISharedStorage
 		if (!$this->isValid()) {
 			return 0;
 		}
+		/** @var int-mask-of<Constants::PERMISSION_*> $permissions */
 		$permissions = parent::getPermissions($path) & $this->superShare->getPermissions();
 
 		// part files and the mount point always have delete permissions
@@ -404,6 +411,45 @@ class SharedStorage extends Jail implements LegacyISharedStorage, ISharedStorage
 	#[\Override]
 	public function getShare(): IShare {
 		return $this->superShare;
+	}
+
+	/**
+	 * Source name when the mount name differs from the shared node.
+	 *
+	 * The mount name changes when this recipient or a sharer further up the
+	 * chain renames the node, and when a conflict suffix is added.
+	 * Only the share root has a distinct name.
+	 */
+	public function getOriginalDisplayName(): ?string {
+		$sourceName = $this->getSharedNodeName();
+		if ($sourceName === null) {
+			return null;
+		}
+
+		$mountName = basename($this->getMountPoint());
+		if ($mountName === '' || $mountName === '/' || $mountName === $sourceName) {
+			return null;
+		}
+
+		return $sourceName;
+	}
+
+	private function getSharedNodeName(): ?string {
+		$cacheEntry = $this->superShare->getNodeCacheEntry();
+		if ($cacheEntry instanceof ICacheEntry) {
+			$name = $cacheEntry->getName();
+			if (is_string($name) && $name !== '') {
+				return $name;
+			}
+		}
+
+		try {
+			$name = $this->superShare->getNode()->getName();
+		} catch (NotFoundException) {
+			return null;
+		}
+
+		return $name === '' ? null : $name;
 	}
 
 	/**

@@ -302,14 +302,16 @@ trait S3ObjectTrait {
 		}
 	}
 
-	public function preSignedUrl(string $urn, \DateTimeInterface $expiration): ?string {
+	public function preSignedUrl(string $urn, \DateTimeInterface $expiration, ?string $filename = null): ?string {
 		if (!$this->isUsePresignedUrl()) {
 			return null;
 		}
 
+		// A cross-origin anchor click saves the file only when this header is part of the signed response.
 		$command = $this->getConnection()->getCommand('GetObject', [
 			'Bucket' => $this->getBucket(),
 			'Key' => $urn,
+			'ResponseContentDisposition' => ContentDisposition::attachment($filename),
 		]);
 
 		try {

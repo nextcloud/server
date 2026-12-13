@@ -9,8 +9,6 @@ OC.L10N.register(
     "Could not add server" : "امکان افزودن سرور وجود نداشت",
     "Trusted servers" : "سرورهای مورد اعتماد",
     "Federation" : "اتحاد",
-    "Federation allows you to connect with other trusted servers to exchange the account directory." : "اتحاد به شما امکان می‌دهد با سایر سرورهای مورد اعتماد برای تبادل دایرکتوری حساب‌ها ارتباط برقرار کنید",
-    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "اتحاد به شما امکان می‌دهد با سایر سرورهای مورد اعتماد برای تبادل دایرکتوری حساب‌ها ارتباط برقرار کنید. برای مثال از این ویژگی برای تکمیل خودکار حساب‌های خارجی برای اشتراک‌گذاری اتحادی استفاده خواهد شد",
     "Could not add trusted server. Please try again later." : "امکان افزودن سرور مورد اعتماد وجود نداشت. لطفاً بعداً دوباره تلاش کنید",
     "Add trusted server" : "افزودن سرور مورد اعتماد",
     "Server url" : "آدرس سرور",
@@ -26,8 +24,7 @@ OC.L10N.register(
     "Delete" : "حذف",
     "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing. It is not necessary to add a server as trusted server in order to create a federated share." : "اتحاد به شما امکان می‌دهد با سایر سرورهای مورد اعتماد برای تبادل دایرکتوری حساب‌ها ارتباط برقرار کنید. برای مثال از این ویژگی برای تکمیل خودکار حساب‌های خارجی برای اشتراک‌گذاری اتحادی استفاده خواهد شد. برای ایجاد یک اشتراک‌گذاری اتحادی نیازی به افزودن سرور به عنوان سرور مورد اعتماد نیست",
     "Each server must validate the other. This process may require a few cron cycles." : "هر سرور باید دیگری را تأیید کند. این فرآیند ممکن است به چند چرخه cron نیاز داشته باشد",
-    "External documentation for Federated Cloud Sharing" : "مستندات خارجی برای اشتراک‌گذاری ابری اتحادی",
-    "+ Add trusted server" : "+ افزودن سرور مورد اعتماد",
-    "Trusted server" : "سرور مورد اعتماد"
+    "Federation allows you to connect with other trusted servers to exchange the account directory." : "اتحاد به شما امکان می‌دهد با سایر سرورهای مورد اعتماد برای تبادل دایرکتوری حساب‌ها ارتباط برقرار کنید",
+    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "اتحاد به شما امکان می‌دهد با سایر سرورهای مورد اعتماد برای تبادل دایرکتوری حساب‌ها ارتباط برقرار کنید. برای مثال از این ویژگی برای تکمیل خودکار حساب‌های خارجی برای اشتراک‌گذاری اتحادی استفاده خواهد شد"
 },
 "nplurals=2; plural=(n > 1);");

@@ -15,7 +15,6 @@ use OCP\Cache\CappedMemoryCache;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IConfig;
 use OCP\IDBConnection;
-use OCP\IUserManager;
 use OCP\Security\Events\ValidatePasswordPolicyEvent;
 use OCP\Security\IHasher;
 use OCP\Server;
@@ -25,11 +24,13 @@ use OCP\User\Backend\ICreateUserBackend;
 use OCP\User\Backend\IGetDisplayNameBackend;
 use OCP\User\Backend\IGetHomeBackend;
 use OCP\User\Backend\IGetRealUIDBackend;
+use OCP\User\Backend\IGetUserNameFromLoginNameBackend;
 use OCP\User\Backend\ILimitAwareCountUsersBackend;
 use OCP\User\Backend\IPasswordHashBackend;
 use OCP\User\Backend\ISearchKnownUsersBackend;
 use OCP\User\Backend\ISetDisplayNameBackend;
 use OCP\User\Backend\ISetPasswordBackend;
+use Override;
 
 /**
  * Class for user management in a SQL Database (e.g. MySQL, SQLite)
@@ -44,9 +45,10 @@ class Database extends ABackend implements
 	ILimitAwareCountUsersBackend,
 	ISearchKnownUsersBackend,
 	IGetRealUIDBackend,
-	IPasswordHashBackend {
-
+	IPasswordHashBackend,
+	IGetUserNameFromLoginNameBackend {
 	private CappedMemoryCache $cache;
+	private CappedMemoryCache $cacheByEmail;
 	private IConfig $config;
 	private ?IDBConnection $dbConnection;
 	private IEventDispatcher $eventDispatcher;
@@ -58,6 +60,7 @@ class Database extends ABackend implements
 		private string $table = 'users',
 	) {
 		$this->cache = new CappedMemoryCache();
+		$this->cacheByEmail = new CappedMemoryCache();
 		$this->eventDispatcher = $eventDispatcher ?? Server::get(IEventDispatcher::class);
 		$this->config = Server::get(IConfig::class);
 		$this->dbConnection = null;
@@ -106,7 +109,7 @@ class Database extends ABackend implements
 			// Clear cache
 			unset($this->cache[$uid]);
 			// Repopulate the cache
-			$this->loadUser($uid);
+			$this->getUser($uid, false);
 
 			return (bool)$result;
 		}, $dbConn);
@@ -261,8 +264,8 @@ class Database extends ABackend implements
 	#[\Override]
 	public function getDisplayName($uid): string {
 		$uid = (string)$uid;
-		$this->loadUser($uid);
-		return empty($this->cache[$uid]['displayname']) ? $uid : $this->cache[$uid]['displayname'];
+		$user = $this->getUser($uid);
+		return $user['displayname'] ?? $uid;
 	}
 
 	/**
@@ -357,16 +360,16 @@ class Database extends ABackend implements
 	 */
 	#[\Override]
 	public function checkPassword(string $loginName, string $password) {
-		$found = $this->loadUser($loginName);
+		$user = $this->getUser($loginName);
 
-		if ($found && is_array($this->cache[$loginName])) {
-			$storedHash = $this->cache[$loginName]['password'];
+		if ($user !== false) {
+			$storedHash = $user['password'];
 			$newHash = '';
 			if (Server::get(IHasher::class)->verify($password, $storedHash, $newHash)) {
 				if (!empty($newHash)) {
 					$this->updatePassword($loginName, $newHash);
 				}
-				return (string)$this->cache[$loginName]['uid'];
+				return (string)$user['uid'];
 			}
 		}
 
@@ -377,17 +380,18 @@ class Database extends ABackend implements
 	 * Load an user in the cache
 	 *
 	 * @param string $loginName the username or email
-	 * @return boolean true if user was found, false otherwise
+	 * @return array|false User if found, false otherwise
 	 */
-	private function loadUser(string $loginName, bool $tryEmail = true): bool {
-		if (isset($this->cache[$loginName])) {
-			return $this->cache[$loginName] !== false;
+	private function getUser(string $loginName, bool $tryEmail = true): array|false {
+		if (isset($this->cache[$loginName]) && ($this->cache[$loginName] !== false || !$tryEmail)) {
+			return $this->cache[$loginName];
 		}
-
+		if ($tryEmail && $this->cacheByEmail->hasKey($loginName)) {
+			return $this->cacheByEmail[$loginName];
+		}
 		//guests $uid could be NULL or ''
 		if ($loginName === '') {
-			$this->cache[$loginName] = false;
-			return false;
+			return $this->cache[$loginName] = false;
 		}
 
 		$dbConn = $this->getDbConnection();
@@ -405,12 +409,11 @@ class Database extends ABackend implements
 
 		// "uid" is primary key, so there can only be a single result
 		if ($row !== false) {
-			$this->cache[$loginName] = [
+			return $this->cache[$loginName] = [
 				'uid' => (string)$row['uid'],
 				'displayname' => (string)$row['displayname'],
 				'password' => (string)$row['password'],
 			];
-			return true;
 		}
 
 		// Not found by UID so we try also for email, load uid for email.
@@ -420,15 +423,18 @@ class Database extends ABackend implements
 
 			// If found, try loading it
 			if ($uid !== null && $uid !== $loginName) {
-				$result = $this->loadUser($uid, false);
-				if ($result) {
+				$user = $this->getUser($uid, false);
+				if ($user !== false) {
 					// Also add cache result for the email
-					$this->cache[$loginName] = $this->cache[$uid];
+					$this->cacheByEmail[$loginName] = $user;
 					// Set a reference to the uid cache entry for also delete email entry on user delete
 					$this->cache[$uid]['email'] = $loginName;
-					return true;
+					return $this->cache[$uid];
 				}
 			}
+
+			// Not found by email, so cache as not existing
+			$this->cacheByEmail[$loginName] = false;
 		}
 
 		// Not found by uid nor email, so cache as not existing
@@ -464,7 +470,7 @@ class Database extends ABackend implements
 	 */
 	#[\Override]
 	public function userExists($uid) {
-		return $this->loadUser($uid);
+		return $this->getUser($uid, false) !== false;
 	}
 
 	/**
@@ -507,18 +513,12 @@ class Database extends ABackend implements
 		return (int)$result;
 	}
 
-	/**
-	 * returns the username for the given login name in the correct casing
-	 *
-	 * @param string $loginName
-	 * @return string|false
-	 */
-	public function loginName2UserName($loginName) {
-		if ($this->userExists($loginName)) {
-			return $this->cache[$loginName]['uid'];
-		}
-
-		return false;
+	#[Override]
+	public function getUserNameFromLoginName(string $loginName): string|false {
+		$user = $this->getUser($loginName);
+		return $user === false
+			? false
+			: $user['uid'];
 	}
 
 	/**
@@ -527,26 +527,8 @@ class Database extends ABackend implements
 	 * @return string the name of the backend to be shown
 	 */
 	#[\Override]
-	public function getBackendName() {
+	public function getBackendName(): string {
 		return 'Database';
-	}
-
-	public static function preLoginNameUsedAsUserName($param) {
-		if (!isset($param['uid'])) {
-			throw new \Exception('key uid is expected to be set in $param');
-		}
-
-		$backends = Server::get(IUserManager::class)->getBackends();
-		foreach ($backends as $backend) {
-			if ($backend instanceof Database) {
-				/** @var Database $backend */
-				$uid = $backend->loginName2UserName($param['uid']);
-				if ($uid !== false) {
-					$param['uid'] = $uid;
-					return;
-				}
-			}
-		}
 	}
 
 	#[\Override]

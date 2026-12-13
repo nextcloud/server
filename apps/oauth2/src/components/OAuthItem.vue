@@ -36,7 +36,7 @@ defineEmits<{
 			<NcPasswordField
 				v-if="client.clientSecret"
 				:class="$style.oAuthItem__clientSecret"
-				:aria-label="t('oauth2', 'Secret key')"
+				:aria-label="t('oauth2', 'Client secret')"
 				asText
 				:modelValue="client.clientSecret"
 				showTrailingButton />

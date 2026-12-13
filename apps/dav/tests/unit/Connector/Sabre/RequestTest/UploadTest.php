@@ -11,7 +11,9 @@ declare(strict_types=1);
 namespace OCA\DAV\Tests\unit\Connector\Sabre\RequestTest;
 
 use OCP\AppFramework\Http;
+use OCP\IUserManager;
 use OCP\Lock\ILockingProvider;
+use OCP\Server;
 
 /**
  * Class UploadTest
@@ -68,7 +70,9 @@ class UploadTest extends RequestTestCase {
 	public function testUploadOverWriteWriteLocked(): void {
 		$user = self::getUniqueID();
 		$view = $this->setupUser($user, 'pass');
-		$this->loginAsUser($user);
+		// Avoid first login event later
+		$userObject = Server::get(IUserManager::class)->get($user);
+		$userObject->updateLastLoginTimestamp();
 
 		$view->file_put_contents('foo.txt', 'bar');
 

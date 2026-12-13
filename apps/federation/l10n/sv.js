@@ -9,8 +9,8 @@ OC.L10N.register(
     "Could not add server" : "Det gick inte att lägga till servern",
     "Trusted servers" : "Betrodda servrar",
     "Federation" : "Federation",
-    "Federation allows you to connect with other trusted servers to exchange the account directory." : "Federation gör det möjligt att ansluta till andra betrodda servrar och utbyta kontokatalogen.",
-    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "Federation gör det möjligt att ansluta till andra betrodda servrar och utbyta kontokatalogen. Informationen används exempelvis för att automatiskt komplettera externa konton vid federerad delning.",
+    "Connects trusted servers to support optional account discovery" : "Ansluter betrodda servrar för att stödja valfri kontoupptäckt.",
+    "Manages trusted server connections, shared-secret exchange, and account discovery for optional federation features such as external account lookup." : "Hanterar anslutningar till betrodda servrar, utbyte av delade hemligheter och kontoupptäckt för valfria federeringsfunktioner, till exempel extern kontosökning.",
     "Could not add trusted server. Please try again later." : "Det gick inte att lägga till den betrodda servern. Försök igen senare.",
     "Add trusted server" : "Lägg till betrodd server",
     "Server url" : "Serverwebbadress",
@@ -26,8 +26,7 @@ OC.L10N.register(
     "Delete" : "Ta bort",
     "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing. It is not necessary to add a server as trusted server in order to create a federated share." : "Federation gör det möjligt att ansluta till andra betrodda servrar och utbyta kontokatalogen. Informationen används exempelvis för att automatiskt komplettera externa konton vid federerad delning. En server behöver inte läggas till som betrodd server för att en federerad delning ska kunna skapas.",
     "Each server must validate the other. This process may require a few cron cycles." : "Varje server måste validera den andra. Denna process kan kräva några cron-cykler.",
-    "External documentation for Federated Cloud Sharing" : "Extern dokumentation om federerad molndelning",
-    "+ Add trusted server" : "+ Lägg till betrodd server",
-    "Trusted server" : "Betrodd server"
+    "Federation allows you to connect with other trusted servers to exchange the account directory." : "Federation gör det möjligt att ansluta till andra betrodda servrar och utbyta kontokatalogen.",
+    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "Federation gör det möjligt att ansluta till andra betrodda servrar och utbyta kontokatalogen. Informationen används exempelvis för att automatiskt komplettera externa konton vid federerad delning."
 },
 "nplurals=2; plural=(n != 1);");

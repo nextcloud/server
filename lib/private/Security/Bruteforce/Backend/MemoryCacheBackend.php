@@ -12,6 +12,7 @@ namespace OC\Security\Bruteforce\Backend;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\ICache;
 use OCP\ICacheFactory;
+use Psr\Log\LoggerInterface;
 
 class MemoryCacheBackend implements IBackend {
 	private ICache $cache;
@@ -19,6 +20,7 @@ class MemoryCacheBackend implements IBackend {
 	public function __construct(
 		ICacheFactory $cacheFactory,
 		private ITimeFactory $timeFactory,
+		private readonly LoggerInterface $logger,
 	) {
 		$this->cache = $cacheFactory->createDistributed(self::class);
 	}
@@ -30,7 +32,12 @@ class MemoryCacheBackend implements IBackend {
 			return null;
 		}
 		if (!is_string($data)) {
-			$data = json_encode($data);
+			try {
+				$data = json_encode($data, JSON_THROW_ON_ERROR);
+			} catch (\JsonException $e) {
+				$this->logger->info('Invalid metadata passed to bruteforce backend', ['exception' => $e]);
+				$data = 'INVALID';
+			}
 		}
 		return hash('sha1', $data);
 	}

@@ -20,7 +20,6 @@
     "Federated Cloud Sharing" : "Холбогдсон үүлэн хуваалцалт",
     "Sharing" : "Түгээх",
     "Federated file sharing" : "Холбогдсон файл хуваалцалт",
-    "Provide federated file sharing across servers" : "Серверүүд хооронд холбогдсон файл хуваалцалтыг олгох",
     "Confirm data upload to lookup server" : "Хайлтын сервер рүү өгөгдөл байршуулахыг баталгаажуулах",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Идэвхжүүлсэн үед, хамрах хүрээний харагдац нь \"нийтэлсэн\" гэж тохируулагдсан бүх бүртгэлийн мэдээлэл (жишээ нь имэйл хаяг) автоматаар синхрончлогдож, гадаад системд дамжуулагдан, нийтийн дэлхийн хаягийн лавлахад ашиглах боломжтой болно.",
     "Enable data upload" : "Өгөгдөл байршуулахыг идэвхжүүлэх",
@@ -65,7 +64,6 @@
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Та {owner}@{remote}-с {name} алсын хуваалцалт нэмэхийг хүсэж байна уу?",
     "Remote share password" : "Алсын хуваалцалтын нууц үг",
     "Incoming share could not be processed" : "Ирж буй хуваалцалтыг боловсруулж чадсангүй",
-    "X (formerly Twitter)" : "X (өмнө нь Twitter)",
-    "formerly Twitter" : "өмнө нь Twitter"
+    "Provide federated file sharing across servers" : "Серверүүд хооронд холбогдсон файл хуваалцалтыг олгох"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

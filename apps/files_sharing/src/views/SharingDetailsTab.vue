@@ -122,7 +122,8 @@
 						v-model="share.token"
 						autocomplete="off"
 						:label="t('files_sharing', 'Share link token')"
-						:helper-text="t('files_sharing', 'Set the public share link token to something easy to remember or generate a new token. It is not recommended to use a guessable token for shares which contain sensitive information.')"
+						:helper-text="t('files_sharing', 'Set the public share link token to something easy to remember or generate a new token. Tokens can be up to {maxLength} characters long and may only contain letters, numbers, and hyphens. It is not recommended to use a guessable token for shares which contain sensitive information.', { maxLength: TOKEN_MAX_LENGTH })"
+						:maxlength="TOKEN_MAX_LENGTH"
 						show-trailing-button
 						:trailing-button-label="loadingToken ? t('files_sharing', 'Generating…') : t('files_sharing', 'Generate new token')"
 						@trailing-button-click="generateNewToken">
@@ -143,7 +144,7 @@
 							:helper-text="errorPasswordLabel || passwordHint"
 							:required="isPasswordEnforced && isNewShare"
 							:label="t('files_sharing', 'Password')"
-							@update:value="onPasswordChange" />
+							@update:model-value="onPasswordChange" />
 
 						<!-- Migrate icons and remote -> icon="icon-info"-->
 						<span v-if="isEmailShareType && passwordExpirationTime" icon="icon-info">
@@ -183,7 +184,7 @@
 						{{ t('files_sharing', 'Hide download') }}
 					</NcCheckboxRadioSwitch>
 					<NcCheckboxRadioSwitch
-						v-else
+						v-else-if="canShowDownloadPermission"
 						v-model="canDownload"
 						:disabled="!canSetDownload"
 						data-cy-files-sharing-share-permissions-checkbox="download">
@@ -300,8 +301,7 @@
 <script>
 import { showError } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
-import { getLanguage } from '@nextcloud/l10n'
-import moment from '@nextcloud/moment'
+import { formatRelativeTime, getLanguage } from '@nextcloud/l10n'
 import { ShareType } from '@nextcloud/sharing'
 import { getSidebarActions } from '@nextcloud/sharing/ui'
 import { toRaw } from 'vue'
@@ -339,6 +339,12 @@ import SharesMixin from '../mixins/SharesMixin.js'
 import logger from '../services/logger.ts'
 import { generateToken } from '../services/TokenService.ts'
 import GeneratePassword from '../utils/GeneratePassword.ts'
+
+/**
+ * Maximum length of a custom share token, matching the oc_share.token
+ * database column (see ShareAPIController::TOKEN_MAX_LENGTH).
+ */
+const TOKEN_MAX_LENGTH = 32
 
 /** @typedef {import('../models/Share.js').default} Share */
 export default {
@@ -389,6 +395,7 @@ export default {
 
 	data() {
 		return {
+			TOKEN_MAX_LENGTH,
 			writeNoteToRecipientIsChecked: false,
 			sharingPermission: getBundledPermissions().ALL.toString(),
 			revertSharingPermission: getBundledPermissions().ALL.toString(),
@@ -453,8 +460,21 @@ export default {
 			return getBundledPermissions(this.config.excludeReshareFromEdit)
 		},
 
+		/**
+		 * Permissions the current user is allowed to hand out.
+		 * On a reshare this is capped by what they received themselves.
+		 *
+		 * @return {number}
+		 */
+		grantablePermissions() {
+			const received = Number(this.fileInfo.sharePermissions)
+			// A missing prop means we don't know, not that they hold nothing
+			return Number.isNaN(received) ? getBundledPermissions().ALL : received
+		},
+
 		allPermissions() {
-			return this.isFolder ? this.bundledPermissions.ALL.toString() : this.bundledPermissions.ALL_FILE.toString()
+			const bundle = this.isFolder ? this.bundledPermissions.ALL : this.bundledPermissions.ALL_FILE
+			return (bundle & this.grantablePermissions).toString()
 		},
 
 		/**
@@ -703,6 +723,10 @@ export default {
 			return (this.fileInfo.canDownload() || this.canDownload)
 		},
 
+		canShowDownloadPermission() {
+			return !this.isPublicShare && !this.isRemoteShare
+		},
+
 		canRemoveReadPermission() {
 			return this.allowsFileDrop && (
 				this.share.type === ShareType.Link
@@ -721,13 +745,13 @@ export default {
 				return null
 			}
 
-			const expirationTime = moment(this.share.passwordExpirationTime)
+			const expirationTime = new Date(this.share.passwordExpirationTime)
 
-			if (expirationTime.diff(moment()) < 0) {
+			if (expirationTime.getTime() < Date.now()) {
 				return false
 			}
 
-			return expirationTime.fromNow()
+			return formatRelativeTime(expirationTime)
 		},
 
 		/**
@@ -928,7 +952,7 @@ export default {
 		 */
 		setShareAttribute(scope, key, value) {
 			if (!this.share.attributes) {
-				this.$set(this.share, 'attributes', [])
+				this.share.attributes = []
 			}
 
 			const attribute = this.share.attributes
@@ -980,7 +1004,7 @@ export default {
 			this.share.sendPasswordByTalk = this.initialSendPasswordByTalk
 			this.share.hasDownloadPermission = this.initialHasDownloadPermission
 
-			this.$set(this.share, 'newPassword', undefined)
+			this.share.newPassword = undefined
 
 			this.$emit('close-sharing-details')
 		},
@@ -1028,7 +1052,7 @@ export default {
 					this.passwordProtectedState = true
 					const generatedPassword = await GeneratePassword(true)
 					if (!this.share.newPassword) {
-						this.$set(this.share, 'newPassword', generatedPassword)
+						this.share.newPassword = generatedPassword
 					}
 					this.advancedSectionAccordionExpanded = true
 				}
@@ -1089,7 +1113,10 @@ export default {
 					this.sharingPermission = basePermissions.FILE_DROP.toString()
 				} else {
 					this.sharingPermission = 'custom'
-					this.share.permissions = defaultPermissions
+					// The admin default can ask for more than a resharer may pass on.
+					// Only the value is capped: deciding the branch on the capped value
+					// would push every reshare into this one and expand the accordion.
+					this.share.permissions = defaultPermissions & this.grantablePermissions
 					this.advancedSectionAccordionExpanded = true
 					this.setCustomPermissions = true
 				}
@@ -1113,6 +1140,15 @@ export default {
 		initializePermissions() {
 			this.handleShareType()
 			this.handleDefaultPermissions()
+			// A new share starts from the full permission set, so the atomic
+			// checkboxes would pre-check rights a resharer cannot pass on and the
+			// share would be rejected on save. An existing share keeps what is
+			// stored, so a permission the owner revoked afterwards stays revocable.
+			if (this.isNewShare) {
+				// The editor owns the share it is building, like the rest of this file.
+				// eslint-disable-next-line vue/no-mutating-props
+				this.share.permissions &= this.grantablePermissions
+			}
 			this.handleCustomPermissions()
 		},
 
@@ -1208,9 +1244,8 @@ export default {
 					}
 				}
 
-				this.share = share
 				this.creating = false
-				this.$emit('add:share', this.share)
+				this.$emit('add:share', share)
 			} else {
 				// Let's update after creation as some attrs are only available after creation
 				await this.queueUpdate(...permissionsAndAttributes)
@@ -1228,16 +1263,16 @@ export default {
 
 			if (this.$refs.externalLinkActions?.length > 0) {
 				await Promise.allSettled(this.$refs.externalLinkActions.map((action) => {
-					if (typeof action.$children.at(0)?.onSave !== 'function') {
+					if (typeof action.$refs.component?.onSave !== 'function') {
 						return Promise.resolve()
 					}
-					return action.$children.at(0)?.onSave?.()
+					return action.$refs.component.onSave()
 				}))
 			}
 
 			// clear the password after saving
 			if (this.share.newPassword) {
-				this.$set(this.share, 'newPassword', undefined)
+				this.share.newPassword = undefined
 			}
 
 			this.$emit('close-sharing-details')
@@ -1290,12 +1325,12 @@ export default {
 		 */
 		onPasswordChange(password) {
 			if (password === '') {
-				this.$set(this.share, 'newPassword', undefined)
+				this.share.newPassword = undefined
 				this.passwordError = this.isNewShare && this.isPasswordEnforced
 				return
 			}
 			this.passwordError = !this.isValidShareAttribute(password)
-			this.$set(this.share, 'newPassword', password)
+			this.share.newPassword = password
 		},
 
 		isValidShareAttribute(value) {

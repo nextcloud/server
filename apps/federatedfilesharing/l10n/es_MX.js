@@ -22,7 +22,6 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Compartiendo en la Nube Federada",
     "Sharing" : "Compartiendo",
     "Federated file sharing" : "Compartir  elementos",
-    "Provide federated file sharing across servers" : "Provee el compartir archivos federados entre servidores",
     "Unable to update federated files sharing config" : "No se pudo actualizar la configuración de intercambio federado de archivos",
     "Adjust how people can share between servers. This includes shares between people on this server as well if they are using federated sharing." : "Ajustar la forma en que los usuarios comparten entre servidores. Esto incluye los recursos compartidos entre usuarios en este servidor, así como si hacen uso de intercambios federados.",
     "Allow people on this server to send shares to other servers (this option also allows WebDAV access to public shares)" : "Permitir a los usuarios de este servidor de enviar recursos compartidos a otros servidores (esta opción también permite el acceso WebDAV a los recursos compartidos públicos)",
@@ -46,6 +45,6 @@ OC.L10N.register(
     "Remote share" : "Elemento compartido remoto",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "¿Desea agregar el elemento compartido remoto {name} de {owner}@{remote}?",
     "Remote share password" : "Contraseña del elemento compartido remoto",
-    "X (formerly Twitter)" : "X (anteriormente Twitter)"
+    "Provide federated file sharing across servers" : "Provee el compartir archivos federados entre servidores"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

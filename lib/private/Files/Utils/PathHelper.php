@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace OC\Files\Utils;
 
+use OC\Files\Filesystem;
+
 class PathHelper {
 	/**
 	 * Make a path relative to a root path, or return null if the path is outside the root
@@ -18,7 +20,7 @@ class PathHelper {
 	 */
 	public static function getRelativePath(string $root, string $path) {
 		if ($root === '' || $root === '/') {
-			return self::normalizePath($path);
+			return Filesystem::normalizePath($path);
 		}
 		if ($path === $root) {
 			return '/';
@@ -26,33 +28,7 @@ class PathHelper {
 			return null;
 		} else {
 			$path = substr($path, strlen($root));
-			return self::normalizePath($path);
+			return Filesystem::normalizePath($path);
 		}
-	}
-
-	/**
-	 * @param string $path
-	 * @return string
-	 */
-	public static function normalizePath(string $path): string {
-		if ($path === '' || $path === '/') {
-			return '/';
-		}
-		// No null bytes
-		$path = str_replace(chr(0), '', $path);
-		//no windows style slashes
-		$path = str_replace('\\', '/', $path);
-		//add leading slash
-		if ($path[0] !== '/') {
-			$path = '/' . $path;
-		}
-		//remove duplicate slashes
-		while (str_contains($path, '//')) {
-			$path = str_replace('//', '/', $path);
-		}
-		//remove trailing slash
-		$path = rtrim($path, '/');
-
-		return $path;
 	}
 }

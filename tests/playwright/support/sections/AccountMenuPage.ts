@@ -33,13 +33,19 @@ export class AccountMenuPage {
 	}
 
 	entries(): Locator {
-		return this.panel().getByRole('listitem')
+		// Apps like user_status mount their entry in a `display: contents` wrapper
+		return this.panel()
+			.locator('ul.account-menu__list > li, ul.account-menu__list > div > li')
+	}
+
+	qrCodeButton(): Locator {
+		return this.panel().getByRole('button', { name: 'Show QR code for mobile app login' })
 	}
 
 	/**
 	 * A single entry matched by visible text.
 	 */
 	entry(name: string): Locator {
-		return this.panel().getByRole('listitem').filter({ hasText: name })
+		return this.entries().filter({ hasText: name })
 	}
 }

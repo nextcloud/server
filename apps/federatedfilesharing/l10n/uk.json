@@ -20,7 +20,6 @@
     "Federated Cloud Sharing" : "Спільні хмарні ресурси",
     "Sharing" : "Спільний доступ",
     "Federated file sharing" : "Інтегрований обмін файлами",
-    "Provide federated file sharing across servers" : "Забезпечте об’єднаний обмін файлами між серверами",
     "Confirm data upload to lookup server" : "Підтвердіть завантаження даних на сервер пошуку",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Якщо ця опція увімкнена, всі властивості облікового запису (наприклад, адреса електронної пошти) з видимістю, встановленою на «опубліковано», будуть автоматично синхронізовані та передані до зовнішньої системи і стануть доступними в публічній глобальній адресній книзі.",
     "Enable data upload" : "Увімкнути завантаження даних",
@@ -65,7 +64,6 @@
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Додати віддалений каталог {name} з {owner}@{remote}?",
     "Remote share password" : "Пароль для віддаленого каталогу",
     "Incoming share could not be processed" : "Неможливо обробити вхідну частку",
-    "X (formerly Twitter)" : "X (раніше відома як Twitter)",
-    "formerly Twitter" : "раніше відома як Twitter"
+    "Provide federated file sharing across servers" : "Забезпечте об’єднаний обмін файлами між серверами"
 },"pluralForm" :"nplurals=4; plural=(n % 1 == 0 && n % 10 == 1 && n % 100 != 11 ? 0 : n % 1 == 0 && n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : n % 1 == 0 && (n % 10 ==0 || (n % 10 >=5 && n % 10 <=9) || (n % 100 >=11 && n % 100 <=14 )) ? 2: 3);"
 }

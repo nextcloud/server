@@ -214,7 +214,25 @@ class Folder extends Node implements IFolder {
 	#[\Override]
 	public function search($query) {
 		if (is_string($query)) {
-			$query = $this->queryFromOperator(new SearchComparison(ISearchComparison::COMPARE_LIKE, 'name', '%' . $query . '%'));
+			$operator = new SearchComparison(
+				ISearchComparison::COMPARE_LIKE,
+				'name',
+				'%' . $query . '%',
+			);
+			$parts = explode('/', $this->path);
+			$uid = null;
+			if (count($parts) > 2) {
+				[, $uid] = $parts;
+				$operator = new SearchBinaryOperator(ISearchBinaryOperator::OPERATOR_OR, [
+					$operator,
+					new SearchComparison(
+						ISearchComparison::COMPARE_LIKE,
+						'mount_point_name',
+						'%' . $query . '%',
+					)
+				]);
+			}
+			$query = $this->queryFromOperator($operator, $uid);
 		}
 
 		// search is handled by a single query covering all caches that this folder contains
@@ -483,10 +501,15 @@ class Folder extends Node implements IFolder {
 			]
 		);
 
-		$filterNonRecentFiles = new SearchComparison(
-			ISearchComparison::COMPARE_GREATER_THAN,
-			'mtime',
-			strtotime('-2 week')
+		// Uploads keep the mtime of the file they come from, so look at when
+		// they were uploaded too, like the Files app's recent view does
+		$since = strtotime('-2 week');
+		$filterNonRecentFiles = new SearchBinaryOperator(
+			ISearchBinaryOperator::OPERATOR_OR,
+			[
+				new SearchComparison(ISearchComparison::COMPARE_GREATER_THAN, 'mtime', $since),
+				new SearchComparison(ISearchComparison::COMPARE_GREATER_THAN, 'upload_time', $since),
+			]
 		);
 		if ($offset === 0 && $limit <= 100) {
 			$query = new SearchQuery(
@@ -502,7 +525,7 @@ class Folder extends Node implements IFolder {
 				[
 					new SearchOrder(
 						ISearchOrder::DIRECTION_DESCENDING,
-						'mtime'
+						'last_activity'
 					),
 				]
 			);
@@ -514,7 +537,7 @@ class Folder extends Node implements IFolder {
 				[
 					new SearchOrder(
 						ISearchOrder::DIRECTION_DESCENDING,
-						'mtime'
+						'last_activity'
 					),
 				]
 			);

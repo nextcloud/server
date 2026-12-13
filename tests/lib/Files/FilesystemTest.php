@@ -202,6 +202,22 @@ class FilesystemTest extends \Test\TestCase {
 			['/foo/../bar', '/foo/../bar/.'],
 			['/foo/..', '\\foo\\..\\'],
 			['/foo/../bar', '\\foo\\..\\bar'],
+
+			['/', ''],
+			['/', '/'],
+			['/foo/bar', 'foo//bar/'],
+			['/foo/bar', '\\foo\\bar'],
+			['/foobar', "/foo\0bar"],
+			['/foo', 'foo/.'],
+			['/foo', '/foo\\.'],
+			['/foo', "/foo/.\0"],
+			['/foo/bar', '/./foo/././bar/./'],
+			['/foo/bar', '/.////././//./foo/.///././//./bar/././/./.'],
+			['/.foo/.../bar.', '.foo/.../bar.'],
+			['/foo/..', '/foo/./..'],
+			["/B\u{00FC}cher", "/Bu\u{0308}cher"],
+			["/B\u{00FC}cher", "/B\u{00FC}cher"],
+			["/a\xFFb", "/a\xFFb"],
 		];
 	}
 

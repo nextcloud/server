@@ -22,7 +22,6 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Udostępnianie Chmury Federacyjnej",
     "Sharing" : "Udostępnianie",
     "Federated file sharing" : "Udostępnianie federacyjne plików",
-    "Provide federated file sharing across servers" : "Zezwalaj na udostępnianie federacyjne plików na serwerach",
     "Confirm data upload to lookup server" : "Potwierdź przesyłanie danych do serwera wyszukiwania",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Po włączeniu wszystkie właściwości konta (np. adres e-mail) z ustawioną widocznością na \"opublikowana” będą automatycznie synchronizowane i przesyłane do zewnętrznego systemu oraz udostępniane w publicznej, globalnej książce adresowej.",
     "Enable data upload" : "Włącz przesyłanie danych",
@@ -67,7 +66,6 @@ OC.L10N.register(
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Czy chcesz dodać zdalne udostępnienie {name} od {owner}@{remote}?",
     "Remote share password" : "Hasło zdalnego udostępnienia",
     "Incoming share could not be processed" : "Nie można przetworzyć przychodzącego udostępnienia",
-    "X (formerly Twitter)" : "X (dawniej Twitter)",
-    "formerly Twitter" : "dawny Twitter"
+    "Provide federated file sharing across servers" : "Zezwalaj na udostępnianie federacyjne plików na serwerach"
 },
 "nplurals=4; plural=(n==1 ? 0 : (n%10>=2 && n%10<=4) && (n%100<12 || n%100>14) ? 1 : n!=1 && (n%10>=0 && n%10<=1) || (n%10>=5 && n%10<=9) || (n%100>=12 && n%100<=14) ? 2 : 3);");

@@ -8,6 +8,9 @@
 use Behat\Behat\Hook\Scope\AfterScenarioScope;
 use Behat\Behat\Hook\Scope\BeforeScenarioScope;
 use Behat\Gherkin\Node\TableNode;
+use Behat\Hook\AfterScenario;
+use Behat\Hook\BeforeScenario;
+use Behat\Step\Given;
 use PHPUnit\Framework\Assert;
 use Psr\Http\Message\ResponseInterface;
 
@@ -20,17 +23,20 @@ trait AppConfiguration {
 	/** @var ResponseInterface */
 	private $response = null;
 
+	/** @var array<string, list<string>> config keys queued by deleteServerConfig(), by app id */
+	private array $configsToDelete = [];
+
 	abstract public function sendingTo(string $verb, string $url);
 	abstract public function sendingToWith(string $verb, string $url, ?TableNode $body);
 	abstract public function theOCSStatusCodeShouldBe($statusCode);
 	abstract public function theHTTPStatusCodeShouldBe($statusCode);
 
 	/**
-	 * @Given /^parameter "([^"]*)" of app "([^"]*)" is set to "([^"]*)"$/
 	 * @param string $parameter
 	 * @param string $app
 	 * @param string $value
 	 */
+	#[Given('/^parameter "([^"]*)" of app "([^"]*)" is set to "([^"]*)"$/')]
 	public function serverParameterIsSetTo($parameter, $app, $value) {
 		$user = $this->currentUser;
 		$this->currentUser = 'admin';
@@ -60,7 +66,21 @@ trait AppConfiguration {
 	 * @param string $value
 	 */
 	protected function deleteServerConfig($app, $parameter) {
-		$this->sendingTo('DELETE', "/apps/testing/api/v1/app/{$app}/{$parameter}");
+		$this->configsToDelete[$app][] = $parameter;
+	}
+
+	/**
+	 * Run resetAppConfigs() and delete the configs it queued in one request
+	 */
+	private function resetServerConfigs(): void {
+		$this->resetAppConfigs();
+		if ($this->configsToDelete === []) {
+			return;
+		}
+
+		$query = http_build_query(['keys' => $this->configsToDelete]);
+		$this->configsToDelete = [];
+		$this->sendingTo('DELETE', '/apps/testing/api/v1/app?' . $query);
 		$this->theHTTPStatusCodeShouldBe('200');
 		if ($this->apiVersion === 1) {
 			$this->theOCSStatusCodeShouldBe('100');
@@ -86,12 +106,11 @@ trait AppConfiguration {
 	abstract protected function resetAppConfigs();
 
 	/**
-	 * @BeforeScenario
-	 *
 	 * Enable the testing app before the first scenario of the feature and
 	 * reset the configs before each scenario
 	 * @param BeforeScenarioScope $event
 	 */
+	#[BeforeScenario]
 	public function prepareParameters(BeforeScenarioScope $event) {
 		$user = $this->currentUser;
 		$this->currentUser = 'admin';
@@ -101,24 +120,23 @@ trait AppConfiguration {
 			$this->setStatusTestingApp(true);
 		}
 
-		$this->resetAppConfigs();
+		$this->resetServerConfigs();
 
 		$this->currentUser = $user;
 	}
 
 	/**
-	 * @AfterScenario
-	 *
 	 * Reset the values after the last scenario of the feature and disable the testing app
 	 * @param AfterScenarioScope $event
 	 */
+	#[AfterScenario]
 	public function undoChangingParameters(AfterScenarioScope $event) {
 		$scenarios = $event->getFeature()->getScenarios();
 		if ($event->getScenario() === end($scenarios)) {
 			$user = $this->currentUser;
 			$this->currentUser = 'admin';
 
-			$this->resetAppConfigs();
+			$this->resetServerConfigs();
 
 			$this->setStatusTestingApp(false);
 			$this->currentUser = $user;

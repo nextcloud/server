@@ -22,7 +22,6 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "联合云共享",
     "Sharing" : "共享",
     "Federated file sharing" : "联合云文件共享",
-    "Provide federated file sharing across servers" : "在服务器间提供联合云文件共享",
     "Confirm data upload to lookup server" : "确认数据上传到查找服务器",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "启用后，所有范围可见性设置为“已发布”的账号属性（如电子邮件地址）将自动同步并传输到外部系统，并在公开全局通讯录中可用。",
     "Enable data upload" : "启用数据上传",
@@ -67,7 +66,6 @@ OC.L10N.register(
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "您想要添加来自 {owner}@{remote}的远程共享 {name} 吗？",
     "Remote share password" : "远程共享密码",
     "Incoming share could not be processed" : "无法处理传入共享",
-    "X (formerly Twitter)" : "X（原 Twitter）",
-    "formerly Twitter" : "原 Twitter"
+    "Provide federated file sharing across servers" : "在服务器间提供联合云文件共享"
 },
 "nplurals=1; plural=0;");

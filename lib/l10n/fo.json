@@ -1,11 +1,11 @@
 { "translations": {
     "Files" : "fílur",
     "Email" : "T-post",
-    "Twitter" : "Twitter",
     "Website" : "Heimasíða",
     "Address" : "Adressa",
     "Profile picture" : "Profil mynd",
     "Accounts" : "Accounts",
+    "Twitter" : "Twitter",
     "Authentication error" : "Samgildis feilur"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

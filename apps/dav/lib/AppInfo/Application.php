@@ -21,10 +21,12 @@ use OCA\DAV\CalDAV\Reminder\NotificationProvider\EmailProvider;
 use OCA\DAV\CalDAV\Reminder\NotificationProvider\PushProvider;
 use OCA\DAV\CalDAV\Reminder\NotificationProviderManager;
 use OCA\DAV\CalDAV\Reminder\Notifier as NotifierCalDAV;
+use OCA\DAV\CalDAV\Search\CalendarAccountScopedSearchProvider;
 use OCA\DAV\CalDAV\TipBroker;
 use OCA\DAV\Capabilities;
 use OCA\DAV\CardDAV\ContactsManager;
 use OCA\DAV\CardDAV\Notification\Notifier as NotifierCardDAV;
+use OCA\DAV\CardDAV\Search\ContactAccountScopedSearchProvider;
 use OCA\DAV\CardDAV\SyncService;
 use OCA\DAV\ConfigLexicon;
 use OCA\DAV\Events\AddressBookCreatedEvent;
@@ -105,6 +107,7 @@ use OCP\User\Events\OutOfOfficeChangedEvent;
 use OCP\User\Events\OutOfOfficeClearedEvent;
 use OCP\User\Events\OutOfOfficeScheduledEvent;
 use OCP\User\Events\UserChangedEvent;
+use OCP\User\Events\UserConfigChangedEvent;
 use OCP\User\Events\UserCreatedEvent;
 use OCP\User\Events\UserDeletedEvent;
 use OCP\User\Events\UserFirstTimeLoggedInEvent;
@@ -144,6 +147,9 @@ class Application extends App implements IBootstrap {
 		$context->registerSearchProvider(ContactsSearchProvider::class);
 		$context->registerSearchProvider(EventsSearchProvider::class);
 		$context->registerSearchProvider(TasksSearchProvider::class);
+
+		$context->registerAccountScopedSearchProvider(ContactAccountScopedSearchProvider::class);
+		$context->registerAccountScopedSearchProvider(CalendarAccountScopedSearchProvider::class);
 
 		/**
 		 * Register event listeners
@@ -211,6 +217,7 @@ class Application extends App implements IBootstrap {
 		$context->registerEventListener(UserCreatedEvent::class, UserEventsListener::class);
 		$context->registerEventListener(UserChangedEvent::class, UserEventsListener::class);
 		$context->registerEventListener(UserUpdatedEvent::class, UserEventsListener::class);
+		$context->registerEventListener(UserConfigChangedEvent::class, UserEventsListener::class);
 		$context->registerEventListener(GroupDeletedEvent::class, UserEventsListener::class);
 
 		$context->registerEventListener(SabrePluginAuthInitEvent::class, SabrePluginAuthInitListener::class);

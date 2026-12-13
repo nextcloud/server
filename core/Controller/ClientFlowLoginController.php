@@ -39,6 +39,7 @@ use OCP\IRequest;
 use OCP\ISession;
 use OCP\IURLGenerator;
 use OCP\IUserSession;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Security\ICrypto;
 use OCP\Security\ISecureRandom;
 use OCP\Session\Exceptions\SessionNotAvailableException;
@@ -67,6 +68,17 @@ class ClientFlowLoginController extends Controller {
 		private IInitialState $initialState,
 	) {
 		parent::__construct($appName, $request);
+	}
+
+	/**
+	 * The state the OAuth client passed to the authorize endpoint, if that client is the one being granted
+	 */
+	private function getOAuthState(string $clientIdentifier): ?string {
+		$stored = $this->session->get('oauth.state');
+		if (!is_array($stored) || ($stored['clientIdentifier'] ?? null) !== $clientIdentifier) {
+			return null;
+		}
+		return $stored['state'];
 	}
 
 	private function getClientName(): string {
@@ -131,6 +143,7 @@ class ClientFlowLoginController extends Controller {
 			ISecureRandom::CHAR_LOWER . ISecureRandom::CHAR_UPPER . ISecureRandom::CHAR_DIGITS
 		);
 		$this->session->set(self::STATE_NAME, $stateToken);
+		$oauthState = $this->getOAuthState($clientIdentifier);
 
 		$csp = new ContentSecurityPolicy();
 		if ($client) {
@@ -146,7 +159,7 @@ class ClientFlowLoginController extends Controller {
 			'instanceName' => $this->defaults->getName(),
 			'stateToken' => $stateToken,
 			'serverHost' => $this->getServerPath(),
-			'oauthState' => $this->session->get('oauth.state'),
+			'oauthState' => $oauthState,
 			'direct' => (bool)$direct,
 			'providedRedirectUri' => $providedRedirectUri,
 			'loginRedirectUrl' => $this->urlGenerator->linkToRoute(
@@ -154,7 +167,7 @@ class ClientFlowLoginController extends Controller {
 				[
 					'stateToken' => $stateToken,
 					'clientIdentifier' => $clientIdentifier,
-					'oauthState' => $this->session->get('oauth.state'),
+					'oauthState' => $oauthState,
 					'user' => $user,
 					'direct' => $direct,
 					'providedRedirectUri' => $providedRedirectUri,
@@ -163,6 +176,7 @@ class ClientFlowLoginController extends Controller {
 		]);
 
 		Util::addScript('core', 'login_flow');
+		Util::addStyle('core', 'login_flow');
 		$response = new StandaloneTemplateResponse(
 			$this->appName,
 			'loginflow',
@@ -214,7 +228,7 @@ class ClientFlowLoginController extends Controller {
 			'instanceName' => $this->defaults->getName(),
 			'stateToken' => $stateToken,
 			'serverHost' => $this->getServerPath(),
-			'oauthState' => $this->session->get('oauth.state'),
+			'oauthState' => $this->getOAuthState($clientIdentifier),
 			'direct' => $direct,
 			'providedRedirectUri' => $providedRedirectUri,
 			'userDisplayName' => $user->getDisplayName(),
@@ -222,6 +236,7 @@ class ClientFlowLoginController extends Controller {
 		]);
 
 		Util::addScript('core', 'login_flow');
+		Util::addStyle('core', 'login_flow');
 		$response = new StandaloneTemplateResponse(
 			$this->appName,
 			'loginflow',
@@ -321,7 +336,7 @@ class ClientFlowLoginController extends Controller {
 
 			$redirectUri .= sprintf(
 				'state=%s&code=%s',
-				urlencode($this->session->get('oauth.state')),
+				urlencode($this->getOAuthState($clientIdentifier) ?? ''),
 				urlencode($code)
 			);
 			$this->session->remove('oauth.state');
@@ -335,6 +350,12 @@ class ClientFlowLoginController extends Controller {
 		$this->eventDispatcher->dispatchTyped(
 			new AppPasswordCreatedEvent($generatedToken)
 		);
+		$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			'App password with ID "%s" and name "%s" was created',
+			['tokenId' => $generatedToken->getId(), 'tokenName' => $generatedToken->getName()],
+			false,
+			'auth.app_password.created',
+		));
 
 		return new RedirectResponse($redirectUri);
 	}

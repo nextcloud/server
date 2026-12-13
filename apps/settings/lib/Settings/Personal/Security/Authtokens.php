@@ -9,9 +9,11 @@ declare(strict_types=1);
 
 namespace OCA\Settings\Settings\Personal\Security;
 
+use OC\Authentication\Token\GrantableApps;
 use OC\Authentication\Token\INamedToken;
 use OC\Authentication\Token\IProvider as IAuthTokenProvider;
 use OC\Authentication\Token\IToken;
+use OCA\Settings\AppInfo\Application;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\Authentication\Exceptions\InvalidTokenException;
@@ -20,6 +22,7 @@ use OCP\ISession;
 use OCP\IUserSession;
 use OCP\Session\Exceptions\SessionNotAvailableException;
 use OCP\Settings\ISettings;
+use OCP\Util;
 use function array_map;
 
 class Authtokens implements ISettings {
@@ -31,6 +34,7 @@ class Authtokens implements ISettings {
 		private IInitialState $initialState,
 		private IConfig $serverConfig,
 		private ?string $userId,
+		private GrantableApps $grantableApps,
 	) {
 	}
 
@@ -46,6 +50,11 @@ class Authtokens implements ISettings {
 			$this->userSession->getImpersonatingUserID() === null
 			&& $this->serverConfig->getSystemValueBool('auth_can_create_app_token', true)
 		);
+
+		$this->initialState->provideInitialState('grantable_apps', $this->grantableApps->entries());
+
+		Util::addStyle(Application::APP_ID, 'personal-security-authtokens');
+		Util::addScript(Application::APP_ID, 'personal-security-authtokens');
 
 		return new TemplateResponse('settings', 'settings/personal/security/authtokens');
 	}

@@ -22,7 +22,6 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Deiling með skýjasambandi",
     "Sharing" : "Deiling",
     "Federated file sharing" : "Deiling skráa milli þjóna (skýjasambandssameign)",
-    "Provide federated file sharing across servers" : "Sér um deilingu skráa milli skýjaþjóna (skýjasambandssameign)",
     "Confirm data upload to lookup server" : "Staðfesta innsendingu gagna á uppflettiþjón",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Þegar þetta er virkt, verða allir eiginleikar notandaaðgangs (t.d. tölvupóstfang) sem hafa merktan sýnileika stilltann á \"útgefið\" sjálfkrafa samstilltir og sendir á utanaðkomandi kerfi og gerðir tiltækir í opinberri, víðværri nafnaskrá.",
     "Enable data upload" : "Virkja innsendingu gagna",
@@ -67,7 +66,6 @@ OC.L10N.register(
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Viltu bæta við fjartengdri sameign {name} frá {owner}@{remote}?",
     "Remote share password" : "Lykilorð fjartengdrar sameignar",
     "Incoming share could not be processed" : "Ekki var hægt að vinna með innkomandi sameign",
-    "X (formerly Twitter)" : "X (fyrrum Twitter)",
-    "formerly Twitter" : "fyrrum Twitter"
+    "Provide federated file sharing across servers" : "Sér um deilingu skráa milli skýjaþjóna (skýjasambandssameign)"
 },
 "nplurals=2; plural=(n % 10 != 1 || n % 100 == 11);");

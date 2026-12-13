@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OC\Security\VerificationToken;
 
+use OC\User\LastInteractiveLogin;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\IConfig;
@@ -27,6 +28,7 @@ class VerificationToken implements IVerificationToken {
 		private ITimeFactory $timeFactory,
 		private ISecureRandom $secureRandom,
 		private IJobList $jobList,
+		private LastInteractiveLogin $lastInteractiveLogin,
 	) {
 	}
 
@@ -70,13 +72,13 @@ class VerificationToken implements IVerificationToken {
 			$this->throwInvalidTokenException(InvalidTokenException::TOKEN_INVALID_FORMAT);
 		}
 
-		if ($splitToken[0] < ($this->timeFactory->getTime() - self::TOKEN_LIFETIME)
-			|| ($expiresWithLogin && $user->getLastLogin() > $splitToken[0])) {
-			$this->throwInvalidTokenException(InvalidTokenException::TOKEN_EXPIRED);
-		}
-
 		if (!hash_equals($splitToken[1], $token)) {
 			$this->throwInvalidTokenException(InvalidTokenException::TOKEN_MISMATCH);
+		}
+
+		if ($splitToken[0] < ($this->timeFactory->getTime() - self::TOKEN_LIFETIME)
+			|| ($expiresWithLogin && $this->lastInteractiveLogin->get($user) > $splitToken[0])) {
+			$this->throwInvalidTokenException(InvalidTokenException::TOKEN_EXPIRED);
 		}
 	}
 

@@ -22,7 +22,6 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Souporaba zveznega oblaka",
     "Sharing" : "Souporaba",
     "Federated file sharing" : "Souporaba v zveznem oblaku",
-    "Provide federated file sharing across servers" : "Omogoči zvezno souporabo prek različnih strežnikov",
     "Unable to update federated files sharing config" : "Ni mogoče posodobiti nastavitev zvezne souporabe datotek",
     "Adjust how people can share between servers. This includes shares between people on this server as well if they are using federated sharing." : "Prilagodite možnosti, kako je mogoče izmenjevati vsebino med strežniki. Nastavitev vključuje dejavnosti me uporabniki na tem strežniku in med zveznimi povezavami z zunanjimi strežniki.",
     "Allow people on this server to send shares to other servers (this option also allows WebDAV access to public shares)" : "Dovoli uporabnikom tega strežnika pošiljanje povezav za souporabo na druge strežnike (možnost omogoči tudi dostop prek WebDAV do javnih povezav)",
@@ -37,6 +36,7 @@ OC.L10N.register(
     "Copy" : "Kopiraj",
     "Copied!" : "Kopirano!",
     "Federated Cloud" : "Zvezni oblak",
+    "You can share with anyone who uses a {productName} server or other Open Cloud Mesh (OCM) compatible servers and services! Just put their Federated Cloud ID in the share dialog. It looks like person@cloud.example.com" : "Delite lahko s komerkoli, ki uporablja strežnik {productName} ali drug strežnik oziroma storitev združljivo s standardom Open Cloud Mesh (OCM)! V pogovorno okno za deljenje preprosto vnesite njegov zvezni ID v oblaku (Federated Cloud ID) v formatu: uporabnik@domena.com",
     "Share it so your friends can share files with you:" : "Objavite naslov in omogočite souporabo s prijatelji:",
     "Facebook" : "Facebook",
     "Mastodon" : "Mastodon",
@@ -47,6 +47,6 @@ OC.L10N.register(
     "Remote share" : "Oddaljeno mesto za souporabo",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Ali želite dodati oddaljeno mesto uporabe {name} uporabnika {owner}@{remote}?",
     "Remote share password" : "Geslo za oddaljeno souporabo",
-    "X (formerly Twitter)" : "X (prej Twitter)"
+    "Provide federated file sharing across servers" : "Omogoči zvezno souporabo prek različnih strežnikov"
 },
 "nplurals=4; plural=(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3);");

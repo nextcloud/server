@@ -198,7 +198,6 @@ Feature: transfer-ownership
 	Scenario: transferring ownership of folder reshared with group to a user in the group
 		Given user "user0" exists
 		And user "user1" exists
-		And user "user2" exists
 		And user "user3" exists
 		And group "group1" exists
 		And user "user1" belongs to group "group1"

@@ -280,7 +280,7 @@ interface IShare {
 	 * @return IShare The modified object
 	 * @since 9.0.0
 	 */
-	public function setPermissions($permissions);
+	public function setPermissions(int $permissions): self;
 
 	/**
 	 * Get the share permissions
@@ -288,7 +288,7 @@ interface IShare {
 	 * @return int-mask-of<Constants::PERMISSION_*>
 	 * @since 9.0.0
 	 */
-	public function getPermissions();
+	public function getPermissions(): int;
 
 	/**
 	 * Create share attributes object
@@ -454,6 +454,14 @@ interface IShare {
 	public function setPassword($password);
 
 	/**
+	 * Sets the password for the shared, but in it's already hashed form.
+	 * Use {@see isPasswordHashed} to check if the return value of {@see getPassword} is already hashed.
+	 *
+	 * @since 35.0.2
+	 */
+	public function setPasswordHash(string $passwordHash): IShare;
+
+	/**
 	 * Get the password of this share.
 	 * If this share is obtained via a shareprovider the password is
 	 * hashed.
@@ -462,6 +470,13 @@ interface IShare {
 	 * @since 9.0.0
 	 */
 	public function getPassword();
+
+	/**
+	 * Returns whether the return value of {@see getPassword} is already hashed.
+	 *
+	 * @since 35.0.2
+	 */
+	public function isPasswordHashed(): bool;
 
 	/**
 	 * Returns whether the share is password protected by any means (e.g. password or OTP)

@@ -20,7 +20,8 @@
     "Federated Cloud Sharing" : "聯邦式雲端分享",
     "Sharing" : "分享 ",
     "Federated file sharing" : "聯邦式檔案分享",
-    "Provide federated file sharing across servers" : "在伺服器間提供聯邦式檔案分享 ",
+    "Enables federated file sharing across compatible servers" : "啟用相容伺服器之間的聯合雲端檔案分享功能。",
+    "Provides federated file and folder sharing across compatible servers, including remote share invitations and notifications." : "提供相容伺服器之間的聯合雲端檔案及資料夾分享功能，包括遠端分享邀請及通知。",
     "Confirm data upload to lookup server" : "確認數據上傳至搜索伺服器",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "當啟用時，所有帳戶屬性（例如電郵地址）若範圍可見性設置為「公開」，將會自動同步並傳輸至外部系統，並在公共全面通訊錄中提供。",
     "Enable data upload" : "啟用數據上傳",
@@ -65,7 +66,6 @@
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "是否要加入來自 {owner}@{remote} 的遠端分享 {name} ？",
     "Remote share password" : "遠端分享密碼",
     "Incoming share could not be processed" : "無法處理傳入的分享",
-    "X (formerly Twitter)" : "X（前身為 Twitter）",
-    "formerly Twitter" : "前身為 Twitter"
+    "Provide federated file sharing across servers" : "在伺服器間提供聯邦式檔案分享 "
 },"pluralForm" :"nplurals=1; plural=0;"
 }

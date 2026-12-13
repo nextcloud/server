@@ -9,7 +9,7 @@ import type { BrowserContext } from '@playwright/test'
 import { runOcc } from '@nextcloud/e2e-test-server/docker'
 import { createRandomUser, login } from '@nextcloud/e2e-test-server/playwright'
 import { expect, test } from '@playwright/test'
-import { handlePasswordConfirmation } from '../../support/utils/password-confirmation.ts'
+import { awaitPasswordGuardedRequest, installPasswordConfirmationHandler } from '../../support/utils/password-confirmation.ts'
 
 test.describe('Login: WebAuthn', () => {
 	test.skip(({ browserName }) => browserName !== 'chromium', 'WebAuthn emulator only is supported in Chromium-based browsers')
@@ -21,6 +21,7 @@ test.describe('Login: WebAuthn', () => {
 	test.beforeEach(async ({ page, context }) => {
 		user = await createRandomUser()
 		await login(context.request, user)
+		await installPasswordConfirmationHandler(page, user.password)
 
 		cdpSession = await page.context().newCDPSession(page)
 		await cdpSession.send('WebAuthn.enable', { enableUI: false })
@@ -47,11 +48,10 @@ test.describe('Login: WebAuthn', () => {
 		await page.goto('/settings/user/security')
 
 		const securitySection = page.locator('#security-webauthn')
-		await expect(securitySection.getByRole('note').filter({ hasText: /No devices configured/i })).toBeVisible()
+		const deviceRow = securitySection.getByRole('button', { name: 'test device', exact: true })
 
-		await page.getByRole('button', { name: /Add WebAuthn device/i }).click()
-		await handlePasswordConfirmation(page, user.password)
-		await registrationChallenge
+		await page.getByRole('button', { name: 'Add passkey or security key' }).click()
+		await awaitPasswordGuardedRequest(page, registrationChallenge)
 
 		const deviceNameInput = page.getByLabel('Device name')
 		await expect(deviceNameInput).toBeVisible()
@@ -61,30 +61,27 @@ test.describe('Login: WebAuthn', () => {
 		await deviceNameInput.press('Enter')
 		await registrationComplete
 
-		const deviceList = page.getByRole('list', { name: /following devices/i })
-		await expect(deviceList).toBeVisible()
-		const deviceItem = deviceList.getByRole('listitem').filter({ hasText: 'test device' })
-		await expect(deviceItem).toBeVisible()
+		await expect(deviceRow).toBeVisible()
 
-		await deviceItem.getByRole('button', { name: 'Actions' }).click()
-		await handlePasswordConfirmation(page, user.password)
+		await deviceRow.click()
 		await page.getByRole('menuitem', { name: 'Delete' }).click()
-		await handlePasswordConfirmation(page, user.password)
+		await page.getByRole('dialog', { name: 'Delete test device?' })
+			.getByRole('button', { name: 'Delete' })
+			.click()
 
-		await expect(securitySection.getByRole('note').filter({ hasText: /No devices configured/i })).toBeVisible()
-		await expect(deviceList).toHaveCount(0)
+		await expect(deviceRow).toHaveCount(0)
 
 		await page.reload()
-		await expect(securitySection.getByRole('note').filter({ hasText: /No devices configured/i })).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Add passkey or security key' })).toBeVisible()
+		await expect(deviceRow).toHaveCount(0)
 	})
 
 	test('add a WebAuthn device and use it to log in', async ({ page, context }) => {
 		const registrationChallenge = page.waitForResponse((r) => r.url().includes('/settings/api/personal/webauthn/registration') && r.request().method() === 'GET')
 		await page.goto('/settings/user/security')
 
-		await page.getByRole('button', { name: /Add WebAuthn device/i }).click()
-		await handlePasswordConfirmation(page, user.password)
-		await registrationChallenge
+		await page.getByRole('button', { name: 'Add passkey or security key' }).click()
+		await awaitPasswordGuardedRequest(page, registrationChallenge)
 
 		const registrationComplete = page.waitForResponse((r) => r.url().includes('/settings/api/personal/webauthn/registration') && r.request().method() === 'POST')
 		const deviceNameInput = page.getByLabel('Device name')
@@ -92,8 +89,7 @@ test.describe('Login: WebAuthn', () => {
 		await deviceNameInput.press('Enter')
 		await registrationComplete
 
-		const deviceList = page.getByRole('list', { name: /following devices/i })
-		await expect(deviceList.getByRole('listitem').filter({ hasText: 'test device' })).toBeVisible()
+		await expect(page.locator('#security-webauthn').getByRole('button', { name: 'test device', exact: true })).toBeVisible()
 
 		// Log out and return to the login page
 		await context.clearCookies()
@@ -105,7 +101,7 @@ test.describe('Login: WebAuthn', () => {
 		const passwordlessForm = page.getByRole('form', { name: /Log in with a device/i })
 		await expect(passwordlessForm).toBeVisible()
 
-		await passwordlessForm.getByLabel('Login or email').fill(user.userId)
+		await passwordlessForm.getByLabel('Login name or email').fill(user.userId)
 
 		const webauthnLogin = page.waitForResponse((r) => r.url().includes('/login/webauthn/start') && r.request().method() === 'POST')
 		await page.getByRole('button', { name: 'Log in' }).click()

@@ -10,7 +10,10 @@ namespace OC;
 
 use Closure;
 use OC\AppFramework\Bootstrap\Coordinator;
+use OC\Preview\AVIF;
+use OC\Preview\AVIFImagick;
 use OC\Preview\BMP;
+use OC\Preview\CDR;
 use OC\Preview\Db\PreviewMapper;
 use OC\Preview\EMF;
 use OC\Preview\Font;
@@ -23,10 +26,12 @@ use OC\Preview\Image;
 use OC\Preview\IMagickSupport;
 use OC\Preview\Imaginary;
 use OC\Preview\ImaginaryPDF;
+use OC\Preview\JP2;
 use OC\Preview\JPEG;
 use OC\Preview\Krita;
 use OC\Preview\MarkDown;
 use OC\Preview\Movie;
+use OC\Preview\MovieRemote;
 use OC\Preview\MP3;
 use OC\Preview\MSOffice2003;
 use OC\Preview\MSOffice2007;
@@ -54,6 +59,7 @@ use OCP\Files\NotFoundException;
 use OCP\Files\SimpleFS\ISimpleFile;
 use OCP\IAppConfig;
 use OCP\IBinaryFinder;
+use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IPreview;
 use OCP\Preview\IProviderV2;
@@ -151,12 +157,13 @@ class PreviewManager implements IPreview {
 				$this->config,
 				$this->container->get(IAppConfig::class),
 				$this,
-				new GeneratorHelper(),
+				$this->helper,
 				$this->eventDispatcher,
 				$this->container->get(LoggerInterface::class),
 				$this->container->get(PreviewMapper::class),
 				$this->container->get(StorageFactory::class),
 				$this->container->get(PreviewMigrationService::class),
+				$this->container->get(ICacheFactory::class),
 			);
 		}
 		return $this->generator;
@@ -271,6 +278,8 @@ class PreviewManager implements IPreview {
 			XBitmap::class,
 			Krita::class,
 			WebP::class,
+			CDR::class,
+			AVIF::class,
 		];
 
 		$this->defaultProviders = $this->config->getSystemValue('enabledPreviewProviders', array_merge([
@@ -317,6 +326,8 @@ class PreviewManager implements IPreview {
 		$this->registerCoreProvider(BMP::class, '/image\/bmp/');
 		$this->registerCoreProvider(XBitmap::class, '/image\/x-xbitmap/');
 		$this->registerCoreProvider(WebP::class, '/image\/webp/');
+		$this->registerCoreProvider(CDR::class, '/application\/coreldraw/');
+		$this->registerCoreProvider(AVIF::class, '/image\/avif/');
 		$this->registerCoreProvider(Krita::class, '/application\/x-krita/');
 		$this->registerCoreProvider(MP3::class, '/audio\/mpeg$/');
 		$this->registerCoreProvider(OpenDocument::class, '/application\/vnd.oasis.opendocument.*/');
@@ -328,12 +339,14 @@ class PreviewManager implements IPreview {
 			$imagickProviders = [
 				'SVG' => ['mimetype' => '/image\/svg\+xml/', 'class' => SVG::class],
 				'TIFF' => ['mimetype' => '/image\/tiff/', 'class' => TIFF::class],
+				'JP2' => ['mimetype' => '/image\/jp2/', 'class' => JP2::class],
 				'PDF' => ['mimetype' => '/application\/pdf/', 'class' => PDF::class],
 				'AI' => ['mimetype' => '/application\/illustrator/', 'class' => Illustrator::class],
 				'PSD' => ['mimetype' => '/application\/x-photoshop/', 'class' => Photoshop::class],
 				'EPS' => ['mimetype' => '/application\/postscript/', 'class' => Postscript::class],
 				'TTF' => ['mimetype' => '/application\/(?:font-sfnt|x-font$)/', 'class' => Font::class],
 				'HEIC' => ['mimetype' => '/image\/(x-)?hei(f|c)/', 'class' => HEIC::class],
+				'AVIF' => ['mimetype' => '/image\/avif/', 'class' => AVIFImagick::class],
 				'TGA' => ['mimetype' => '/image\/(x-)?t(ar)?ga/', 'class' => TGA::class],
 				'SGI' => ['mimetype' => '/image\/(x-)?sgi/', 'class' => SGI::class],
 			];
@@ -352,7 +365,14 @@ class PreviewManager implements IPreview {
 
 		$this->registerCoreProvidersOffice();
 
-		// Video requires ffmpeg
+		// Video requires an ffmpeg-over-ip server or ffmpeg, the server is tried first
+		if (in_array(MovieRemote::class, $this->getEnabledDefaultProvider(), true)) {
+			if ($this->config->getSystemValueString('preview_ffmpeg_address', '') === '') {
+				$this->container->get(LoggerInterface::class)->error('MovieRemote preview provider is enabled, but no address is configured. Please provide the address of your ffmpeg-over-ip server to the \'preview_ffmpeg_address\' config variable.');
+			} else {
+				$this->registerCoreProvider(MovieRemote::class, '/video\/.*/');
+			}
+		}
 		if (in_array(Movie::class, $this->getEnabledDefaultProvider(), true)) {
 			$movieBinary = $this->config->getSystemValue('preview_ffmpeg_path', null);
 			if (!is_string($movieBinary)) {

@@ -10,10 +10,10 @@ namespace OCA\DAV\Tests\unit\CalDAV\Publishing;
 
 use OCA\DAV\CalDAV\Calendar;
 use OCA\DAV\CalDAV\Publishing\PublishPlugin;
-use OCP\IConfig;
-use OCP\IRequest;
 use OCP\IURLGenerator;
+use OCP\Share\IManager as IShareManager;
 use PHPUnit\Framework\MockObject\MockObject;
+use Sabre\DAV\Exception\Forbidden;
 use Sabre\DAV\Server;
 use Sabre\DAV\SimpleCollection;
 use Sabre\HTTP\Request;
@@ -24,21 +24,16 @@ class PublishingTest extends TestCase {
 	private PublishPlugin $plugin;
 	private Server $server;
 	private Calendar&MockObject $book;
-	private IConfig&MockObject $config;
 	private IURLGenerator&MockObject $urlGenerator;
+	private IShareManager&MockObject $shareManager;
 
 	protected function setUp(): void {
 		parent::setUp();
 
-		$this->config = $this->createMock(IConfig::class);
-		$this->config->expects($this->any())->method('getSystemValue')
-			->with($this->equalTo('secret'))
-			->willReturn('mysecret');
-
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
+		$this->shareManager = $this->createMock(IShareManager::class);
 
-		/** @var IRequest $request */
-		$this->plugin = new PublishPlugin($this->config, $this->urlGenerator);
+		$this->plugin = new PublishPlugin($this->urlGenerator, $this->shareManager);
 
 		$root = new SimpleCollection('calendars');
 		$this->server = new Server($root);
@@ -52,6 +47,7 @@ class PublishingTest extends TestCase {
 	}
 
 	public function testPublishing(): void {
+		$this->shareManager->method('shareApiAllowLinks')->willReturn(true);
 		$this->book->expects($this->once())->method('setPublishStatus')->with(true);
 
 		// setup request
@@ -60,6 +56,18 @@ class PublishingTest extends TestCase {
 		$request->setBody('<o:publish-calendar xmlns:o="http://calendarserver.org/ns/"/>');
 		$response = new Response();
 		$this->plugin->httpPost($request, $response);
+	}
+
+	public function testPublishingIsForbiddenWithoutLinkSharing(): void {
+		$this->shareManager->method('shareApiAllowLinks')->willReturn(false);
+		$this->book->expects($this->never())->method('setPublishStatus');
+
+		$request = new Request('POST', 'cal1');
+		$request->addHeader('Content-Type', 'application/xml');
+		$request->setBody('<o:publish-calendar xmlns:o="http://calendarserver.org/ns/"/>');
+
+		$this->expectException(Forbidden::class);
+		$this->plugin->httpPost($request, new Response());
 	}
 
 	public function testUnPublishing(): void {
@@ -71,5 +79,15 @@ class PublishingTest extends TestCase {
 		$request->setBody('<o:unpublish-calendar xmlns:o="http://calendarserver.org/ns/"/>');
 		$response = new Response();
 		$this->plugin->httpPost($request, $response);
+	}
+
+	public function testUnPublishingWithoutLinkSharing(): void {
+		$this->shareManager->expects($this->never())->method('shareApiAllowLinks');
+		$this->book->expects($this->once())->method('setPublishStatus')->with(false);
+
+		$request = new Request('POST', 'cal1');
+		$request->addHeader('Content-Type', 'application/xml');
+		$request->setBody('<o:unpublish-calendar xmlns:o="http://calendarserver.org/ns/"/>');
+		$this->plugin->httpPost($request, new Response());
 	}
 }

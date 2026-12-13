@@ -10,18 +10,16 @@ declare(strict_types=1);
 namespace OC\Authentication\Login;
 
 use OC\User\Session;
-use OCP\IConfig;
 
 class FinishRememberedLoginCommand extends ALoginCommand {
 	public function __construct(
 		private Session $userSession,
-		private IConfig $config,
 	) {
 	}
 
 	#[\Override]
 	public function process(LoginData $loginData): LoginResult {
-		if ($loginData->isRememberLogin() && !$this->config->getSystemValueBool('auto_logout', false)) {
+		if ($loginData->isRememberLogin()) {
 			$this->userSession->createRememberMeToken($loginData->getUser());
 		}
 

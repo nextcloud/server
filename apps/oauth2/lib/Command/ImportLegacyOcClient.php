@@ -34,16 +34,17 @@ final class ImportLegacyOcClient extends Command {
 	#[\Override]
 	protected function configure(): void {
 		$this->setName('oauth2:import-legacy-oc-client');
-		$this->setDescription('This command is only required to be run on instances which were migrated from ownCloud without the oauth2.enable_oc_clients system config! Import a legacy Oauth2 client from an ownCloud instance and migrate it. The data is expected to be straight out of the database table oc_oauth2_clients.');
+		$this->setDescription('Import a legacy ownCloud desktop OAuth 2.0 client.');
+		$this->setHelp('Only use this if oauth2.enable_oc_clients was not enabled when instance was originally migrated from ownCloud.');
 		$this->addArgument(
 			self::ARGUMENT_CLIENT_ID,
 			InputArgument::REQUIRED,
-			'Value of the "identifier" column',
+			'Value of the "identifier" column from ownCloud oc_oauth2_clients database table',
 		);
 		$this->addArgument(
 			self::ARGUMENT_CLIENT_SECRET,
 			InputArgument::REQUIRED,
-			'Value of the "secret" column',
+			'Value of the "secret" column from ownCloud oc_oauth2_clients database table',
 		);
 	}
 
@@ -62,7 +63,8 @@ final class ImportLegacyOcClient extends Command {
 
 		// Should not happen but just to be sure
 		if (empty($clientId) || empty($clientSecret)) {
-			return 1;
+			$output->writeln('<error>Client identifier and secret must not be empty.</error>');
+			return Command::FAILURE;
 		}
 
 		$hashedClientSecret = bin2hex($this->crypto->calculateHMAC($clientSecret));

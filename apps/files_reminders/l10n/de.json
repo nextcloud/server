@@ -5,7 +5,7 @@
     "View folder" : "Ordner anzeigen",
     "Files reminder" : "Dateierinnerung",
     "The \"files_reminders\" app can work properly." : "Die App \"files_reminders\" kann ordnungsgemäß funktionieren.",
-    "The \"files_reminders\" app needs the notification app to work properly. You should either enable notifications or disable files_reminder." : "Die App \"files_reminders\" benötigt die Benachrichtigungs-App, um ordnungsgemäß zu funktionieren. Sie sollten entweder Benachrichtigungen aktivieren oder \"files_reminders\" deaktivieren.",
+    "The \"files_reminders\" app needs the notification app to work properly. You should either enable notifications or disable files_reminder." : "Die App \"files_reminders\" benötigt die Benachrichtigungs-App, um ordnungsgemäß zu funktionieren. Du solltest entweder Benachrichtigungen aktivieren oder \"files_reminders\" deaktivieren.",
     "Set file reminders" : "Dateierinnerungen setzen",
     "**📣 File reminders**\n\nSet file reminders.\n\nNote: to use the `File reminders` app, ensure that the `Notifications` app is installed and enabled. The `Notifications` app provides the necessary APIs for the `File reminders` app to work correctly." : "**📣 Dateierinnerungen**\n\nDateierinnerungen festlegen.\n\nHinweis: Um die App ``Dateierinnerungen` zu verwenden, stelle sicher, dass die App `Benachrichtigungen` installiert und aktiviert ist. Die App `Benachrichtigungen` bietet die erforderlichen APIs, damit die App `Dateierinnerungen`ordnungsgemäß funktioniert.",
     "We reminded you of this file {relativeDueDate}" : "Du wurdest am {relativeDueDate} an diese Datei erinnert",
@@ -29,8 +29,6 @@
     "This weekend" : "Dieses Wochenende",
     "Set reminder for this weekend" : "Erinnerung für dieses Wochenende erstellen",
     "Next week" : "Nächste Woche",
-    "Set reminder for next week" : "Erinnerung für nächste Woche erstellen",
-    "Set reminder for \"{fileName}\"" : "Erinnerung für \"{fileName}\" setzen",
-    "We will remind you of this file" : "Du wirst an diese Datei erinnert"
+    "Set reminder for next week" : "Erinnerung für nächste Woche erstellen"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

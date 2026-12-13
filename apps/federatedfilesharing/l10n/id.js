@@ -22,7 +22,6 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Federated Cloud Sharing",
     "Sharing" : "Berbagi",
     "Federated file sharing" : "Berbagi file terfederasi",
-    "Provide federated file sharing across servers" : "Sediakan berbagi file terfederasi antarserver",
     "Confirm data upload to lookup server" : "Konfirmasi pengunggahan data ke server pencarian",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Jika diaktifkan, semua properti akun (mis. alamat email) dengan cakupan visibilitas yang disetel ke \"dipublikasikan\", akan otomatis disinkronkan dan dikirimkan ke sistem eksternal serta disediakan dalam buku alamat publik global.",
     "Enable data upload" : "Aktifkan pengunggahan data",
@@ -67,7 +66,6 @@ OC.L10N.register(
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Apakah Anda ingin menambahkan pembagian remote {name} dari {owner}@{remote}?",
     "Remote share password" : "Kata sandi berbagi jarak jauh",
     "Incoming share could not be processed" : "Berbagi masuk tidak dapat diproses",
-    "X (formerly Twitter)" : "X (sebelumnya Twitter)",
-    "formerly Twitter" : "sebelumnya Twitter"
+    "Provide federated file sharing across servers" : "Sediakan berbagi file terfederasi antarserver"
 },
 "nplurals=1; plural=0;");

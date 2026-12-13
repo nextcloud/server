@@ -30,7 +30,7 @@
 
 			<NcCheckboxRadioSwitch
 				:modelValue="ldapConfigProxy.turnOffCertCheck === '1'"
-				:aria-label="t('user_ldap', 'Not recommended, use it for testing only! If connection only works with this option, import the LDAP server\'s SSL certificate in your {instanceName} server.', { instanceName })"
+				:aria-label="t('user_ldap', 'Not recommended, use it for testing only! If connection only works with this option, import the LDAP server\'s SSL certificate in your {instanceName} server.', { instanceName }, { escape: false })"
 				@update:modelValue="ldapConfigProxy.turnOffCertCheck = $event ? '1' : '0'">
 				{{ t('user_ldap', 'Turn off SSL certificate validation.') }}
 			</NcCheckboxRadioSwitch>
@@ -71,6 +71,13 @@
 				:placeholder="t('user_ldap', 'Optional; one attribute per line')"
 				:label="t('user_ldap', 'User Search Attributes')"
 				@change="(event) => ldapConfigProxy.ldapAttributesForUserSearch = event.target.value" />
+
+			<NcTextField
+				autocomplete="off"
+				:modelValue="ldapConfigProxy.ldapUserActiveState"
+				:label="t('user_ldap', 'User Active/Inactive Attribute')"
+				:title="t('user_ldap', 'User attribute whether user is active or inactive, should be `TRUE` if active, `FALSE` if not.')"
+				@change="(event) => ldapConfigProxy.ldapUserActiveState = event.target.value" />
 
 			<NcCheckboxRadioSwitch
 				:modelValue="ldapConfigProxy.markRemnantsAsDisabled === '1'"
@@ -214,9 +221,9 @@
 
 			<NcTextField
 				autocomplete="off"
-				:label="t('user_ldap', 'Twitter Field')"
+				:label="t('user_ldap', 'X (formerly Twitter) Field')"
 				:modelValue="ldapConfigProxy.ldapAttributeTwitter"
-				:helperText="t('user_ldap', 'User profile Twitter will be set from the specified attribute')"
+				:helperText="t('user_ldap', 'User profile X (formerly Twitter) will be set from the specified attribute')"
 				@change="(event) => ldapConfigProxy.ldapAttributeTwitter = event.target.value" />
 
 			<NcTextField
@@ -279,11 +286,11 @@ const ldapConfigProxy = computed(() => ldapConfigsStore.getConfigProxy(props.con
 const instanceName = (getCapabilities() as { theming: { name: string } }).theming.name
 
 const groupMemberAssociation = {
-	uniqueMember: 'uniqueMember',
-	memberUid: 'memberUid',
+	uniquemember: 'uniqueMember',
+	memberuid: 'memberUid',
 	member: 'member (AD)',
-	gidNumber: 'gidNumber',
-	zimbraMailForwardingAddress: 'zimbraMailForwardingAddress',
+	gidnumber: 'gidNumber',
+	zimbramailforwardingaddress: 'zimbraMailForwardingAddress',
 }
 </script>
 

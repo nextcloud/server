@@ -242,14 +242,18 @@ interface IManager {
 	 * @param int|null $status The task status
 	 * @param int|null $scheduleAfter Minimum schedule time filter
 	 * @param int|null $endedBefore Maximum ending time filter
+	 * @param int|null $limit Maximum number of tasks to return (the most recent ones first)
+	 * @param bool $includeIO Whether to load the input and output of the tasks. If false, the values are neutralized (input is [], output is null). The occ command additionally drops the keys from its display.
 	 * @return list<Task>
 	 * @throws Exception If the query failed
 	 * @throws NotFoundException If the task could not be found
 	 * @since 30.0.0
+	 * @since 36.0.0 - parameters $limit and $includeIO were added
 	 */
 	public function getTasks(
 		?string $userId, ?string $taskTypeId = null, ?string $appId = null, ?string $customId = null,
-		?int $status = null, ?int $scheduleAfter = null, ?int $endedBefore = null,
+		?int $status = null, ?int $scheduleAfter = null, ?int $endedBefore = null, ?int $limit = null,
+		bool $includeIO = true,
 	): array;
 
 	/**
@@ -298,15 +302,20 @@ interface IManager {
 	public function setTaskStatus(Task $task, int $status): void;
 
 	/**
-	 * Get the count of tasks filtered by status and optionally by task type(s)
+	 * Get the count of tasks matching the given filters, without loading them
 	 *
-	 * @param int $status The task status to filter by
+	 * @param ?int $status The task status to filter by, or null to count tasks in any status
 	 * @param list<string> $taskTypeIds Optional list of task type IDs to filter by
+	 * @param ?int $scheduleAfter Only count tasks that were scheduled after this timestamp
+	 * @param ?int $minPickupDelay Only count tasks that took more than this many seconds to be picked up by a worker
 	 * @return int The count of matching tasks
 	 * @throws Exception If the query failed
 	 * @since 34.0.0
+	 * @since 36.0.0 - parameter $status became optional, parameters $scheduleAfter and $minPickupDelay were added
 	 */
-	public function countTasks(int $status, array $taskTypeIds = []): int;
+	public function countTasks(
+		?int $status = null, array $taskTypeIds = [], ?int $scheduleAfter = null, ?int $minPickupDelay = null,
+	): int;
 
 	/**
 	 * Extract all input and output file IDs from a task

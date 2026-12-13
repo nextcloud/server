@@ -22,7 +22,6 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Dijeljenje putem udruženog oblaka",
     "Sharing" : "Dijeljenje",
     "Federated file sharing" : "Udruženo dijeljenje datoteka",
-    "Provide federated file sharing across servers" : "Omogućite udruženo dijeljenje datoteka između poslužitelja",
     "Confirm data upload to lookup server" : "Potvrdi učitavanje podataka na poslužitelj za pretraživanje",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Kada je omogućeno, sva svojstva računa (npr. adresa e-pošte) čija je vidljivost postavljena na „objavljeno” automatski će se sinkronizirati i prenijeti u vanjski sustav te će biti dostupna u javnom, globalnom imeniku.",
     "Enable data upload" : "Omogući učitavanje podataka",
@@ -67,7 +66,6 @@ OC.L10N.register(
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Želite li dodati udaljeni udjel {name} od {owner} u {remote}?",
     "Remote share password" : "Zaporka za udaljeno dijeljenje",
     "Incoming share could not be processed" : "Dolazno dijeljenje nije moguće obraditi",
-    "X (formerly Twitter)" : "X (bivši Twitter)",
-    "formerly Twitter" : "bivši Twitter"
+    "Provide federated file sharing across servers" : "Omogućite udruženo dijeljenje datoteka između poslužitelja"
 },
 "nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;");

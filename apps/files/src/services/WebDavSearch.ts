@@ -7,8 +7,7 @@ import type { INode } from '@nextcloud/files'
 import type { ResponseDataDetailed, SearchResult } from 'webdav'
 
 import { getCurrentUser } from '@nextcloud/auth'
-import { defaultRootPath, getDavNameSpaces, getDavProperties, resultToNode } from '@nextcloud/files/dav'
-import { getBaseUrl } from '@nextcloud/router'
+import { getDavNameSpaces, getDavProperties, resultToNode } from '@nextcloud/files/dav'
 import escapeHTML from 'escape-html'
 import { logger } from '../utils/logger.ts'
 import { client } from './WebdavClient.ts'
@@ -16,6 +15,10 @@ import { client } from './WebdavClient.ts'
 export interface SearchNodesOptions {
 	dir?: string
 	signal?: AbortSignal
+}
+
+function escapeLike(value: string): string {
+	return value.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')
 }
 
 /**
@@ -66,7 +69,7 @@ export async function searchNodes(query: string, { dir, signal }: SearchNodesOpt
 				 <d:prop>
 					 <d:displayname/>
 				 </d:prop>
-				 <d:literal>%${query.replace('%', '')}%</d:literal>
+				 <d:literal>%${escapeHTML(escapeLike(query))}%</d:literal>
 			 </d:like>
 		 </d:where>
 		 <d:orderby/>
@@ -80,5 +83,5 @@ export async function searchNodes(query: string, { dir, signal }: SearchNodesOpt
 	}
 
 	// otherwise return the result mapped to Nextcloud nodes
-	return data.results.map((result) => resultToNode(result, defaultRootPath, getBaseUrl()))
+	return data.results.map((result) => resultToNode(result))
 }

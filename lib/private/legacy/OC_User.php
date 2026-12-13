@@ -17,7 +17,6 @@ use OCP\Authentication\IApacheBackend;
 use OCP\Authentication\IProvideUserSecretBackend;
 use OCP\Authentication\Token\IToken;
 use OCP\EventDispatcher\IEventDispatcher;
-use OCP\Files\IRootFolder;
 use OCP\IGroupManager;
 use OCP\IRequest;
 use OCP\ISession;
@@ -28,7 +27,7 @@ use OCP\L10N\IFactory;
 use OCP\Server;
 use OCP\Session\Exceptions\SessionNotAvailableException;
 use OCP\User\Events\BeforeUserLoggedInEvent;
-use OCP\User\Events\UserLoggedInEvent;
+use OCP\User\Exceptions\UserNotFoundException;
 use OCP\UserInterface;
 use Psr\Log\LoggerInterface;
 
@@ -40,21 +39,11 @@ use Psr\Log\LoggerInterface;
  * Note that &run is deprecated and won't work anymore.
  *
  * Hooks provided:
- *   pre_createUser(&run, uid, password)
- *   post_createUser(uid, password)
- *   pre_deleteUser(&run, uid)
- *   post_deleteUser(uid)
- *   pre_setPassword(&run, uid, password, recoveryPassword)
- *   post_setPassword(uid, password, recoveryPassword)
- *   pre_login(&run, uid, password)
- *   post_login(uid)
  *   logout()
+ * @deprecated 36.0.0 No more non-deprecated methods in there
  */
 class OC_User {
 	public static $_setupedBackends = [];
-
-	// bool, stores if a user want to access a resource anonymously, e.g if they open a public link
-	private static $incognitoMode = false;
 
 	/**
 	 * Adds the backend to the list of used backends
@@ -96,16 +85,9 @@ class OC_User {
 	}
 
 	/**
-	 * remove all used backends
-	 * @deprecated 32.0.0 Use IUserManager::clearBackends instead
-	 */
-	public static function clearBackends() {
-		Server::get(IUserManager::class)->clearBackends();
-	}
-
-	/**
 	 * setup the configured backends in config.php
 	 * @suppress PhanDeprecatedFunction
+	 * @internal Should not be used by applications
 	 */
 	public static function setupBackends() {
 		Server::get(IAppManager::class)->loadApps(['prelogin']);
@@ -113,7 +95,7 @@ class OC_User {
 		$backends = Server::get(SystemConfig::class)->getValue('user_backends', []);
 		if (isset($backends['default']) && !$backends['default']) {
 			// clear default backends
-			self::clearBackends();
+			Server::get(IUserManager::class)->clearBackends();
 		}
 		foreach ($backends as $i => $config) {
 			if (!is_array($config)) {
@@ -144,37 +126,44 @@ class OC_User {
 	 * has already happened (e.g. via Single Sign On).
 	 *
 	 * Log in a user and regenerate a new session.
+	 * @internal Should not be called by applications
 	 */
 	public static function loginWithApache(IApacheBackend $backend): bool {
 		$uid = $backend->getCurrentUserId();
 		$run = true;
-		OC_Hook::emit('OC_User', 'pre_login', ['run' => &$run, 'uid' => $uid, 'backend' => $backend]);
 
 		if ($uid) {
 			if (self::getUser() !== $uid) {
 				self::setUserId($uid);
 				/** @var Session $userSession */
 				$userSession = Server::get(IUserSession::class);
-
-				/** @var IEventDispatcher $dispatcher */
 				$dispatcher = Server::get(IEventDispatcher::class);
+				$request = Server::get(IRequest::class);
+				$user = $userSession->getUser();
 
-				if ($userSession->getUser() && !$userSession->getUser()->isEnabled()) {
+				if (!$user) {
+					// Should not happen except from bad code or configuration
+					throw new UserNotFoundException('User ' . $uid . ' not found');
+				}
+				if (!$user->isEnabled()) {
 					$message = Server::get(IFactory::class)->get('lib')->t('Account disabled');
 					throw new DisabledUserException($message);
 				}
-				$userSession->setLoginName($uid);
-				$request = Server::get(IRequest::class);
+
 				$password = null;
 				if ($backend instanceof IProvideUserSecretBackend) {
 					$password = $backend->getCurrentUserSecret();
 				}
 
-				/** @var IEventDispatcher $dispatcher */
 				$dispatcher->dispatchTyped(new BeforeUserLoggedInEvent($uid, $password, $backend));
 
-				$userSession->createSessionToken($request, $uid, $uid, $password);
-				$userSession->createRememberMeToken($userSession->getUser());
+				$userSession->createSessionToken($request, $uid, $uid, $password, IToken::REMEMBER);
+				$userSession->completeLogin(
+					$user,
+					['loginName' => $uid, 'password' => $password ?? ''],
+					regenerateSessionId:false,
+				);
+				$userSession->createRememberMeToken($user);
 
 				if (empty($password)) {
 					$tokenProvider = Server::get(IProvider::class);
@@ -190,31 +179,6 @@ class OC_User {
 						// simply skip updating the token when is it missing
 					}
 				}
-
-				// setup the filesystem
-				OC_Util::setupFS($uid);
-				// first call the post_login hooks, the login-process needs to be
-				// completed before we can safely create the users folder.
-				// For example encryption needs to initialize the users keys first
-				// before we can create the user folder with the skeleton files
-				OC_Hook::emit(
-					'OC_User',
-					'post_login',
-					[
-						'uid' => $uid,
-						'password' => $password,
-						'isTokenLogin' => false,
-					]
-				);
-				$dispatcher->dispatchTyped(new UserLoggedInEvent(
-					Server::get(IUserManager::class)->get($uid),
-					$uid,
-					null,
-					false)
-				);
-
-				//trigger creation of user home and /files folder
-				Server::get(IRootFolder::class)->getUserFolder($uid);
 			}
 			return true;
 		}
@@ -228,6 +192,7 @@ class OC_User {
 	 *                   true: authenticated
 	 *                   false: not authenticated
 	 *                   null: not handled / no backend available
+	 * @deprecated 36.0.0 Should not be used by new apps, for user_saml we need to refactor to drop it
 	 */
 	public static function handleApacheAuth(): ?bool {
 		$backend = self::findFirstActiveUsedBackend();
@@ -248,6 +213,7 @@ class OC_User {
 
 	/**
 	 * Sets user id for session and triggers emit
+	 * @deprecated 36.0.0 Use IUserSession
 	 */
 	public static function setUserId(?string $uid): void {
 		$userSession = Server::get(IUserSession::class);
@@ -261,21 +227,24 @@ class OC_User {
 
 	/**
 	 * Set incognito mode, e.g. if a user wants to open a public link
+	 * @deprecated 36.0.0 Use IUserSession::setIncognitoMode instead
 	 */
 	public static function setIncognitoMode(bool $status): void {
-		self::$incognitoMode = $status;
+		Server::get(IUserSession::class)->setIncognitoMode($status);
 	}
 
 	/**
 	 * Get incognito mode status
+	 * @deprecated 36.0.0 Use IUserSession::isIncognitoMode instead
 	 */
 	public static function isIncognitoMode(): bool {
-		return self::$incognitoMode;
+		return Server::get(IUserSession::class)->isIncognitoMode();
 	}
 
 	/**
 	 * Returns the current logout URL valid for the currently logged-in user
-	 * @return non-empty-string
+	 * @return string
+	 * @deprecated 36.0.0 Use IURLGenerator
 	 */
 	public static function getLogoutUrl(IURLGenerator $urlGenerator): string {
 		return $urlGenerator->getLogoutUrl();
@@ -285,21 +254,23 @@ class OC_User {
 	 * Check if the user is an admin user
 	 *
 	 * @param string $uid uid of the admin
+	 * @deprecated 36.0.0 Use IUserManager and IGroupManager
 	 */
 	public static function isAdminUser(string $uid): bool {
 		$user = Server::get(IUserManager::class)->get($uid);
 		$isAdmin = $user && Server::get(IGroupManager::class)->isAdmin($user->getUID());
-		return $isAdmin && self::$incognitoMode === false;
+		return $isAdmin && !self::isIncognitoMode();
 	}
 
 	/**
 	 * get the user id of the user currently logged in.
 	 *
 	 * @return string|false uid or false
+	 * @deprecated 36.0.0 Use IUserSession or DI
 	 */
 	public static function getUser(): string|false {
 		$uid = Server::get(ISession::class)?->get('user_id');
-		if (!is_null($uid) && self::$incognitoMode === false) {
+		if (!is_null($uid) && !self::isIncognitoMode()) {
 			return $uid;
 		} else {
 			return false;
@@ -314,6 +285,7 @@ class OC_User {
 	 * @param string $recoveryPassword for the encryption app to reset encryption keys
 	 *
 	 * Change the password of a user
+	 * @deprecated 36.0.0 Use OCP APIs
 	 */
 	public static function setPassword(string $uid, string $password, ?string $recoveryPassword = null): bool {
 		$user = Server::get(IUserManager::class)->get($uid);

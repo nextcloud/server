@@ -13,8 +13,9 @@ use OC\User\User;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\HintException;
+use OCP\IConfig;
 use OCP\Security\Events\ValidatePasswordPolicyEvent;
-use PHPUnit\Framework\MockObject\MockObject;
+use OCP\Server;
 
 /**
  * Class DatabaseTest
@@ -23,8 +24,6 @@ use PHPUnit\Framework\MockObject\MockObject;
 class DatabaseTest extends Backend {
 	/** @var array */
 	private $users;
-	/** @var IEventDispatcher|MockObject */
-	private $eventDispatcher;
 
 	/** @var Database */
 	protected $backend;
@@ -40,9 +39,7 @@ class DatabaseTest extends Backend {
 	protected function setUp(): void {
 		parent::setUp();
 
-		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
-
-		$this->backend = new Database($this->eventDispatcher);
+		$this->backend = $this->createInstanceWithMocks(Database::class);
 
 		foreach ($this->backend->getUsers() as $user) {
 			$this->backend->deleteUser($user);
@@ -64,7 +61,7 @@ class DatabaseTest extends Backend {
 		$user = $this->getUser();
 		$this->backend->createUser($user, 'pass1');
 
-		$this->eventDispatcher->expects($this->once())->method('dispatchTyped')
+		$this->getAutoMock(IEventDispatcher::class)->expects($this->once())->method('dispatchTyped')
 			->willReturnCallback(
 				function (Event $event): void {
 					$this->assertInstanceOf(ValidatePasswordPolicyEvent::class, $event);
@@ -84,7 +81,7 @@ class DatabaseTest extends Backend {
 		$user = $this->getUser();
 		$this->backend->createUser($user, 'pass1');
 
-		$this->eventDispatcher->expects($this->once())->method('dispatchTyped')
+		$this->getAutoMock(IEventDispatcher::class)->expects($this->once())->method('dispatchTyped')
 			->willReturnCallback(
 				function (Event $event): void {
 					$this->assertInstanceOf(ValidatePasswordPolicyEvent::class, $event);
@@ -159,5 +156,47 @@ class DatabaseTest extends Backend {
 		$user = $this->getUser();
 		$this->backend->createUser($user, $user);
 		self::assertEquals($base + 1, $this->backend->countUsers());
+	}
+
+	public function testEmailIsOnlyALoginName(): void {
+		$user = $this->getUser();
+		$this->backend->createUser($user, 'pass1');
+		$email = "$user@nextcloud.com";
+
+		$config = Server::get(IConfig::class);
+		$config->setUserValue($user, 'settings', 'email', $email);
+
+		try {
+			// The email address can be used to log in ...
+			$this->assertSame($user, $this->backend->checkPassword($email, 'pass1'));
+			$this->assertFalse($this->backend->checkPassword($email, 'pass2'));
+			$this->assertSame($user, $this->backend->getUserNameFromLoginName($email));
+			$this->assertSame($user, $this->backend->getUserNameFromLoginName(strtoupper($user)));
+
+			// ... but it is not a user id
+			$this->assertFalse($this->backend->userExists($email));
+			$this->assertFalse($this->backend->getHome($email));
+			$this->assertTrue($this->backend->userExists($user));
+		} finally {
+			$config->deleteUserValue($user, 'settings', 'email');
+		}
+	}
+
+	public function testEmailLoginAfterUserIdLookup(): void {
+		$user = $this->getUser();
+		$this->backend->createUser($user, 'pass1');
+		$email = "$user@nextcloud.com";
+
+		$config = Server::get(IConfig::class);
+		$config->setUserValue($user, 'settings', 'email', $email);
+
+		try {
+			// Looking the email up as a user id must not poison the login lookup
+			$this->assertFalse($this->backend->userExists($email));
+			$this->assertSame($user, $this->backend->checkPassword($email, 'pass1'));
+			$this->assertSame($user, $this->backend->getUserNameFromLoginName($email));
+		} finally {
+			$config->deleteUserValue($user, 'settings', 'email');
+		}
 	}
 }

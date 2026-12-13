@@ -21,12 +21,14 @@ use OCP\Files\NotPermittedException;
 use OCP\Files\SimpleFS\InMemoryFile;
 use OCP\Files\SimpleFS\ISimpleFile;
 use OCP\IAppConfig;
+use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IImage;
 use OCP\Image;
 use OCP\IPreview;
 use OCP\IStreamImage;
 use OCP\Preview\BeforePreviewFetchedEvent;
+use OCP\Preview\IProviderV2;
 use OCP\Preview\IVersionedPreviewFile;
 use Psr\Log\LoggerInterface;
 
@@ -46,6 +48,7 @@ class Generator {
 		private readonly PreviewMapper $previewMapper,
 		private readonly StorageFactory $storageFactory,
 		private readonly PreviewMigrationService $migrationService,
+		private readonly ICacheFactory $cacheFactory,
 	) {
 	}
 
@@ -126,8 +129,11 @@ class Generator {
 		}
 
 		// Get the max preview and infer the max preview sizes from that
-		$maxPreview = $this->getMaxPreview($previews, $file, $mimeType, $previewVersion);
-		$maxPreviewImage = null; // only load the image when we need it
+		// The image is only set if the max preview was just generated
+		[$maxPreview, $maxPreviewImage] = $this->getMaxPreview($previews, $file, $mimeType, $previewVersion);
+		if ($maxPreviewImage instanceof IStreamImage) {
+			$maxPreviewImage = null;
+		}
 		if ($maxPreview->getSize() === 0) {
 			$this->storageFactory->deletePreview($maxPreview);
 			$this->previewMapper->delete($maxPreview);
@@ -171,6 +177,11 @@ class Generator {
 					&& $preview->getHeight() === $height && $preview->getMimetype() === $maxPreview->getMimetype()
 					&& $preview->getVersion() === $previewVersion && $preview->isCropped() === $crop);
 
+				if ($preview !== null && !$this->storageFactory->previewExists($preview)) {
+					$this->dropStalePreview($previews, $preview, $file);
+					$preview = null;
+				}
+
 				if ($preview) {
 					$previewFile = new PreviewFile($preview, $this->storageFactory, $this->previewMapper);
 				} else {
@@ -178,12 +189,16 @@ class Generator {
 						throw new NotFoundException();
 					}
 
-					if ($maxPreviewImage === null) {
-						$maxPreviewImage = $this->helper->getImage(new PreviewFile($maxPreview, $this->storageFactory, $this->previewMapper));
-					}
-
 					$this->logger->debug('Cached preview not found for file {path}, generating a new preview.', ['path' => $file->getPath()]);
-					$previewFile = $this->generatePreview($file, $maxPreviewImage, $width, $height, $crop, $maxWidth, $maxHeight, $previewVersion, $cacheResult);
+					$previewFile = $maxPreviewImage === null
+						? $this->generateFromCheaperSource($file, $previews, $maxPreview, $mimeType, $width, $height, $crop, $previewVersion, $cacheResult)
+						: null;
+					if ($previewFile === null) {
+						if ($maxPreviewImage === null) {
+							$maxPreviewImage = $this->helper->getImage(new PreviewFile($maxPreview, $this->storageFactory, $this->previewMapper));
+						}
+						$previewFile = $this->generatePreview($file, $maxPreviewImage, $width, $height, $crop, $maxWidth, $maxHeight, $previewVersion, $cacheResult);
+					}
 				}
 			} catch (\InvalidArgumentException $e) {
 				throw new NotFoundException('', 0, $e);
@@ -203,6 +218,127 @@ class Generator {
 		}
 
 		return $previewFile;
+	}
+
+	/**
+	 * Generate the preview from a cheaper source than the full max preview
+	 *
+	 * @param Preview[] $previews
+	 */
+	private function generateFromCheaperSource(File $file, array $previews, Preview $maxPreview, string $mimeType, int $width, int $height, bool $crop, ?string $version, bool $cacheResult): ?ISimpleFile {
+		$sourceImage = null;
+		$source = $this->findResizeSource($previews, $maxPreview, $width, $height, $version);
+		if ($source !== null) {
+			$sourceImage = $this->helper->getImage(new PreviewFile($source, $this->storageFactory, $this->previewMapper));
+		} else {
+			if ($cacheResult) {
+				$previewFile = $this->generateWithResizingProvider($file, $maxPreview, $mimeType, $width, $height, $crop, $version);
+				if ($previewFile !== null) {
+					return $previewFile;
+				}
+			}
+
+			// Only pays off for previews much smaller than the max preview
+			if (8 * $width <= $maxPreview->getWidth() && 8 * $height <= $maxPreview->getHeight()) {
+				$sourceImage = $this->helper->getScaledImage(new PreviewFile($maxPreview, $this->storageFactory, $this->previewMapper), $width, $height);
+			}
+		}
+
+		if ($sourceImage === null) {
+			return null;
+		}
+		try {
+			return $this->generatePreview($file, $sourceImage, $width, $height, $crop, $sourceImage->width(), $sourceImage->height(), $version, $cacheResult);
+		} finally {
+			if ($sourceImage instanceof Image) {
+				$sourceImage->destroy();
+			}
+		}
+	}
+
+	/**
+	 * Generate the preview from the original with a provider that resizes
+	 * efficiently, like Imaginary. Only the provider of the max preview is used.
+	 */
+	private function generateWithResizingProvider(File $file, Preview $maxPreview, string $mimeType, int $width, int $height, bool $crop, ?string $version): ?ISimpleFile {
+		$provider = $this->getAvailableProviders($file, $mimeType)->current();
+		if ($provider === null || !$this->helper->resizesEfficiently($provider)) {
+			return null;
+		}
+
+		$previewConcurrency = $this->getNumConcurrentPreviews('preview_concurrency_new');
+		$sem = self::guardWithSemaphore(self::SEMAPHORE_ID_NEW, $previewConcurrency);
+		try {
+			$preview = $this->helper->getThumbnail($provider, $file, $width, $height, $crop);
+		} finally {
+			self::unguardWithSemaphore($sem);
+		}
+
+		// Another format would not match the cache lookup
+		if (!($preview instanceof IImage) || $preview->dataMimeType() !== $maxPreview->getMimetype()) {
+			return null;
+		}
+
+		$previewEntry = $this->createPreviewEntry($file, $width, $height, false, $crop, $maxPreview->getMimetype(), $version);
+		return new PreviewFile($this->savePreview($previewEntry, $preview), $this->storageFactory, $this->previewMapper);
+	}
+
+	/**
+	 * @return \Generator<IProviderV2> by priority
+	 */
+	private function getAvailableProviders(File $file, string $mimeType): \Generator {
+		foreach ($this->previewManager->getProviders() as $supportedMimeType => $providers) {
+			if (!preg_match($supportedMimeType, $mimeType)) {
+				continue;
+			}
+
+			foreach ($providers as $providerClosure) {
+				$provider = $this->helper->getProvider($providerClosure);
+				if ($provider && $provider->isAvailable($file)) {
+					yield $provider;
+				}
+			}
+		}
+	}
+
+	private function createPreviewEntry(File $file, int $width, int $height, bool $max, bool $crop, string $mimeType, ?string $version): Preview {
+		$previewEntry = new Preview();
+		$previewEntry->generateId();
+		$previewEntry->setFileId($file->getId());
+		$previewEntry->setStorageId($file->getMountPoint()->getNumericStorageId());
+		$previewEntry->setSourceMimeType($file->getMimeType());
+		$previewEntry->setWidth($width);
+		$previewEntry->setHeight($height);
+		$previewEntry->setVersion($version);
+		$previewEntry->setMax($max);
+		$previewEntry->setCropped($crop);
+		$previewEntry->setEncrypted(false);
+		$previewEntry->setMimetype($mimeType);
+		$previewEntry->setEtag($file->getEtag());
+		$previewEntry->setMtime((new \DateTime())->getTimestamp());
+		return $previewEntry;
+	}
+
+	/**
+	 * Smallest cached, uncropped preview larger than the requested size
+	 *
+	 * @param Preview[] $previews
+	 */
+	private function findResizeSource(array $previews, Preview $maxPreview, int $width, int $height, ?string $version): ?Preview {
+		$source = null;
+		foreach ($previews as $preview) {
+			if ($preview->isMax() || $preview->isCropped()
+				|| $preview->getVersion() !== $version
+				|| $preview->getMimetype() !== $maxPreview->getMimetype()
+				|| $preview->getWidth() < $width || $preview->getHeight() < $height
+				|| ($preview->getWidth() === $width && $preview->getHeight() === $height)) {
+				continue;
+			}
+			if ($source === null || $preview->getWidth() * $preview->getHeight() < $source->getWidth() * $source->getHeight()) {
+				$source = $preview;
+			}
+		}
+		return $source;
 	}
 
 	/**
@@ -261,7 +397,19 @@ class Generator {
 	 *
 	 * @return int number of concurrent threads, or 0 if it cannot be determined
 	 */
-	private static function getHardwareConcurrency(): int {
+	private function getHardwareConcurrency(): int {
+		// /proc/cpuinfo is slow to read
+		$cache = $this->cacheFactory->createLocal('preview');
+		$cached = $cache->get('hardware_concurrency');
+		if (is_int($cached)) {
+			return $cached;
+		}
+		$concurrency = self::readHardwareConcurrency();
+		$cache->set('hardware_concurrency', $concurrency, 3600);
+		return $concurrency;
+	}
+
+	private static function readHardwareConcurrency(): int {
 		if (function_exists('ini_get')) {
 			$openBasedir = ini_get('open_basedir');
 			if (empty($openBasedir) || strpos($openBasedir, '/proc/cpuinfo') !== false) {
@@ -291,7 +439,7 @@ class Generator {
 			return $this->cachedNumConcurrentPreviews[$type];
 		}
 
-		$hardwareConcurrency = self::getHardwareConcurrency();
+		$hardwareConcurrency = $this->getHardwareConcurrency();
 		switch ($type) {
 			case 'preview_concurrency_all':
 				$fallback = $hardwareConcurrency > 0 ? $hardwareConcurrency * 2 : 8;
@@ -314,15 +462,26 @@ class Generator {
 
 	/**
 	 * @param Preview[] $previews
+	 * @return array{Preview, ?IImage} the max preview and its image, if it was generated
 	 * @throws NotFoundException
 	 */
-	private function getMaxPreview(array $previews, File $file, string $mimeType, ?string $version): Preview {
+	private function getMaxPreview(array &$previews, File $file, string $mimeType, ?string $version): array {
 		// We don't know the max preview size, so we can't use getCachedPreview.
 		// It might have been generated with a higher resolution than the current value.
 		foreach ($previews as $preview) {
-			if ($preview->isMax() && ($version === $preview->getVersion())) {
-				return $preview;
+			if (!$preview->isMax() || $version !== $preview->getVersion()) {
+				continue;
 			}
+
+			if ($this->storageFactory->previewExists($preview)) {
+				return [$preview, null];
+			}
+
+			// The row outlived its file. Everything below assumes the max preview
+			// can be read, so drop the row and generate a new one instead of
+			// failing on this and every later request. It has to go from the
+			// caller's list too, which is still searched for cached previews.
+			$this->dropStalePreview($previews, $preview, $file);
 		}
 
 		$maxWidth = $this->config->getSystemValueInt('preview_max_x', 4096);
@@ -335,8 +494,8 @@ class Generator {
 				// Fetch again, likely two HTTP requests for the same file were done around the same time
 				[$file->getId() => $previews] = $this->previewMapper->getAvailablePreviews([$file->getId()]);
 				foreach ($previews as $preview) {
-					if ($preview->isMax() && ($version === $preview->getVersion())) {
-						return $preview;
+					if ($preview->isMax() && ($version === $preview->getVersion()) && $this->storageFactory->previewExists($preview)) {
+						return [$preview, null];
 					}
 				}
 			}
@@ -345,64 +504,46 @@ class Generator {
 	}
 
 	/**
+	 * @param Preview[] $previews
+	 */
+	private function dropStalePreview(array &$previews, Preview $preview, File $file): void {
+		$this->logger->warning('Preview of file {path} named {name} is missing from storage, regenerating it.', [
+			'path' => $file->getPath(),
+			'name' => $preview->getName(),
+		]);
+		$this->previewMapper->delete($preview);
+		$previews = array_filter($previews, fn (Preview $candidate): bool => $candidate !== $preview);
+	}
+
+	/**
+	 * @return array{Preview, IImage}
 	 * @throws DBException
 	 * @throws NotFoundException
 	 */
-	private function generateProviderPreview(File $file, int $width, int $height, bool $crop, bool $max, string $mimeType, ?string $version): Preview {
-		$previewProviders = $this->previewManager->getProviders();
-		foreach ($previewProviders as $supportedMimeType => $providers) {
-			// Filter out providers that does not support this mime
-			if (!preg_match($supportedMimeType, $mimeType)) {
+	private function generateProviderPreview(File $file, int $width, int $height, bool $crop, bool $max, string $mimeType, ?string $version): array {
+		foreach ($this->getAvailableProviders($file, $mimeType) as $provider) {
+			$previewConcurrency = $this->getNumConcurrentPreviews('preview_concurrency_new');
+			$sem = self::guardWithSemaphore(self::SEMAPHORE_ID_NEW, $previewConcurrency);
+			try {
+				$this->logger->debug('Calling preview provider for {mimeType} with width={width}, height={height}', [
+					'mimeType' => $mimeType,
+					'width' => $width,
+					'height' => $height,
+				]);
+				$preview = $this->helper->getThumbnail($provider, $file, $width, $height);
+			} finally {
+				self::unguardWithSemaphore($sem);
+			}
+
+			if (!($preview instanceof IImage)) {
 				continue;
 			}
 
-			foreach ($providers as $providerClosure) {
-
-				$provider = $this->helper->getProvider($providerClosure);
-				if (!$provider) {
-					continue;
-				}
-
-				if (!$provider->isAvailable($file)) {
-					continue;
-				}
-
-				$previewConcurrency = $this->getNumConcurrentPreviews('preview_concurrency_new');
-				$sem = self::guardWithSemaphore(self::SEMAPHORE_ID_NEW, $previewConcurrency);
-				try {
-					$this->logger->debug('Calling preview provider for {mimeType} with width={width}, height={height}', [
-						'mimeType' => $mimeType,
-						'width' => $width,
-						'height' => $height,
-					]);
-					$preview = $this->helper->getThumbnail($provider, $file, $width, $height);
-				} finally {
-					self::unguardWithSemaphore($sem);
-				}
-
-				if (!($preview instanceof IImage)) {
-					continue;
-				}
-
-				try {
-					$previewEntry = new Preview();
-					$previewEntry->generateId();
-					$previewEntry->setFileId($file->getId());
-					$previewEntry->setStorageId($file->getMountPoint()->getNumericStorageId());
-					$previewEntry->setSourceMimeType($file->getMimeType());
-					$previewEntry->setWidth($preview->width());
-					$previewEntry->setHeight($preview->height());
-					$previewEntry->setVersion($version);
-					$previewEntry->setMax($max);
-					$previewEntry->setCropped($crop);
-					$previewEntry->setEncrypted(false);
-					$previewEntry->setMimetype($preview->dataMimeType());
-					$previewEntry->setEtag($file->getEtag());
-					$previewEntry->setMtime((new \DateTime())->getTimestamp());
-					return $this->savePreview($previewEntry, $preview);
-				} catch (NotPermittedException) {
-					throw new NotFoundException();
-				}
+			try {
+				$previewEntry = $this->createPreviewEntry($file, $preview->width(), $preview->height(), $max, $crop, $preview->dataMimeType(), $version);
+				return [$this->savePreview($previewEntry, $preview), $preview];
+			} catch (NotPermittedException) {
+				throw new NotFoundException();
 			}
 		}
 
@@ -539,24 +680,12 @@ class Generator {
 			self::unguardWithSemaphore($sem);
 		}
 
-		if (!$preview->valid() || $preview->dataMimeType() === null) {
+		$previewMimeType = $preview->dataMimeType();
+		if (!$preview->valid() || $previewMimeType === null) {
 			throw new \InvalidArgumentException('Preview generation failed: invalid or null MIME type');
 		}
 
-		$previewEntry = new Preview();
-		$previewEntry->generateId();
-		$previewEntry->setFileId($file->getId());
-		$previewEntry->setStorageId($file->getMountPoint()->getNumericStorageId());
-		$previewEntry->setWidth($width);
-		$previewEntry->setSourceMimeType($file->getMimeType());
-		$previewEntry->setHeight($height);
-		$previewEntry->setVersion($version);
-		$previewEntry->setMax(false);
-		$previewEntry->setCropped($crop);
-		$previewEntry->setEncrypted(false);
-		$previewEntry->setMimeType($preview->dataMimeType());
-		$previewEntry->setEtag($file->getEtag());
-		$previewEntry->setMtime((new \DateTime())->getTimestamp());
+		$previewEntry = $this->createPreviewEntry($file, $width, $height, false, $crop, $previewMimeType, $version);
 
 		if ($cacheResult) {
 			$previewEntry = $this->savePreview($previewEntry, $preview);

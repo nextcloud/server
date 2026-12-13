@@ -1,6 +1,6 @@
 { "translations": {
-    "Cannot write into \"config\" directory!" : "\"configurasiya\" direktoriyasının daxilində yazmaq mümkün deyil",
     "See %s" : "Bax %s",
+    "Cannot write into \"config\" directory!" : "\"configurasiya\" direktoriyasının daxilində yazmaq mümkün deyil",
     "Sample configuration detected" : "Konfiqurasiya nüsxəsi təyin edildi",
     "Authentication" : "Autentifikasiya",
     "Unknown filetype" : "Fayl tipi bəlli deyil.",
@@ -17,6 +17,7 @@
     "Additional settings" : "Əlavə parametrlər",
     "Oracle connection could not be established" : "Oracle qoşulması alınmır",
     "Set an admin password." : "İnzibatçı şifrəsini təyin et.",
+    "Valid until" : "Vaxtadək keçərlidir",
     "Sunday" : "Bazar",
     "Monday" : "Bazar ertəsi",
     "Tuesday" : "Çərşənbə axşamı",

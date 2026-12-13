@@ -22,7 +22,8 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Federated Cloud Sharing",
     "Sharing" : "Sharing",
     "Federated file sharing" : "Federated file sharing",
-    "Provide federated file sharing across servers" : "Provide federated file sharing across servers",
+    "Enables federated file sharing across compatible servers" : "Enables federated file sharing across compatible servers",
+    "Provides federated file and folder sharing across compatible servers, including remote share invitations and notifications." : "Provides federated file and folder sharing across compatible servers, including remote share invitations and notifications.",
     "Confirm data upload to lookup server" : "Confirm data upload to lookup server",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book.",
     "Enable data upload" : "Enable data upload",
@@ -67,7 +68,6 @@ OC.L10N.register(
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Do you want to add the remote share {name} from {owner}@{remote}?",
     "Remote share password" : "Remote share password",
     "Incoming share could not be processed" : "Incoming share could not be processed",
-    "X (formerly Twitter)" : "X (formerly Twitter)",
-    "formerly Twitter" : "formerly Twitter"
+    "Provide federated file sharing across servers" : "Provide federated file sharing across servers"
 },
 "nplurals=2; plural=(n != 1);");

@@ -20,7 +20,6 @@
     "Federated Cloud Sharing" : "Federatutako Hodei Partekatzea",
     "Sharing" : "Partekatzea",
     "Federated file sharing" : "Fitxategien partekatze federatua",
-    "Provide federated file sharing across servers" : "Eskaini zerbitzarien arteko federatutako partekatzea",
     "Confirm data upload to lookup server" : "Berretsi datuak bilaketa-zerbitzarira kargatzea",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Gaituta dagoenean, kontuaren propietate guztiak (adib. helbide elektronikoa) ikusgarritasun eremua \"argitaratuta\" ezarrita dutenak, automatikoki sinkronizatuko dira eta kanpoko sistema batera igorriko da, eta helbide-liburu publiko eta global batean eskuragarri jarriko da.",
     "Enable data upload" : "Aktibatu datuen kargatzea",
@@ -65,7 +64,6 @@
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "{owner}@{remote}(r)en {name} urruneko partekatzea gehitu nahi duzu?",
     "Remote share password" : "Urruneko partekatzearen pasahitza",
     "Incoming share could not be processed" : "Sarrerako partekatzea ezin izan da prozesatu",
-    "X (formerly Twitter)" : "X (lehen Twitter)",
-    "formerly Twitter" : "lehen Twitter"
+    "Provide federated file sharing across servers" : "Eskaini zerbitzarien arteko federatutako partekatzea"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

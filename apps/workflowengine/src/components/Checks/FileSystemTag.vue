@@ -4,57 +4,51 @@
 -->
 <template>
 	<NcSelectTags
-		v-model="newValue"
+		:modelValue="currentTag"
+		:aria-label-combobox="t('workflowengine', 'Tag')"
+		:fetchTags="false"
+		:options="tags"
+		:limit="null"
 		:multiple="false"
-		@input="update" />
+		passthru
+		@update:modelValue="update" />
 </template>
 
-<script>
+<script setup lang="ts">
+import type { SystemTag } from '../../helpers/systemTags.ts'
+
+import { t } from '@nextcloud/l10n'
+import { computed, onMounted, ref } from 'vue'
 import NcSelectTags from '@nextcloud/vue/components/NcSelectTags'
+import { useCheckValue } from '../../composables/useCheckValue.ts'
+import { fetchSystemTags } from '../../helpers/systemTags.ts'
+import { logger } from '../../logger.ts'
 
-export default {
-	name: 'FileSystemTag',
-	components: {
-		NcSelectTags,
-	},
+const props = withDefaults(defineProps<{ modelValue?: string }>(), { modelValue: '' })
 
-	props: {
-		modelValue: {
-			type: String,
-			default: '',
-		},
-	},
+const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
-	emits: ['update:model-value'],
+const tags = ref<SystemTag[]>([])
 
-	data() {
-		return {
-			newValue: [],
-		}
-	},
+const { newValue, emitValue } = useCheckValue(
+	() => props.modelValue,
+	(value) => emit('update:modelValue', value),
+)
 
-	watch: {
-		modelValue() {
-			this.updateValue()
-		},
-	},
+const currentTag = computed(() => tags.value.find((tag) => tag.id === newValue.value) ?? null)
 
-	beforeMount() {
-		this.updateValue()
-	},
-
-	methods: {
-		updateValue() {
-			if (this.modelValue !== '') {
-				this.newValue = parseInt(this.modelValue)
-			} else {
-				this.newValue = null
-			}
-		},
-
-		update() {
-			this.$emit('update:model-value', this.newValue || '')
-		},
-	},
+/**
+ * @param tag - The selected tag, `null` when the selection was cleared
+ */
+function update(tag: SystemTag | null): void {
+	emitValue(tag?.id ?? '')
 }
+
+onMounted(async () => {
+	try {
+		tags.value = await fetchSystemTags()
+	} catch (error) {
+		logger.error('Failed to load system tags', { error })
+	}
+})
 </script>

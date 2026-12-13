@@ -9,8 +9,8 @@ OC.L10N.register(
     "Could not add server" : "Não foi possível adicionar servidor",
     "Trusted servers" : "Servidores confiáveis",
     "Federation" : "Federação",
-    "Federation allows you to connect with other trusted servers to exchange the account directory." : "A federação permite que você se conecte a outros servidores confiáveis ​​para trocar o diretório de contas.",
-    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "A federação permite que você se conecte a outros servidores confiáveis ​​para trocar o diretório de contas. Por exemplo, isso será usado para preencher automaticamente contas externas para compartilhamento federado.",
+    "Connects trusted servers to support optional account discovery" : "Conecta servidores confiáveis para oferecer suporte à descoberta opcional de contas",
+    "Manages trusted server connections, shared-secret exchange, and account discovery for optional federation features such as external account lookup." : "Gerencia conexões com servidores confiáveis, a troca de segredos compartilhados e a descoberta de contas para recursos opcionais de federação, como a pesquisa de contas externas.",
     "Could not add trusted server. Please try again later." : "Não foi possível adicionar o servidor confiável. Tente novamente mais tarde.",
     "Add trusted server" : "Adicionar servidor confiável",
     "Server url" : "URL do servidor",
@@ -26,8 +26,7 @@ OC.L10N.register(
     "Delete" : "Excluir",
     "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing. It is not necessary to add a server as trusted server in order to create a federated share." : "A federação permite que você se conecte a outros servidores confiáveis ​​para trocar o diretório de contas. Por exemplo, isso será usado para preencher automaticamente contas externas para compartilhamento federado. Não é necessário adicionar um servidor como servidor confiável para criar um compartilhamento federado.",
     "Each server must validate the other. This process may require a few cron cycles." : "Cada servidor deve validar o outro. Esse processo pode exigir alguns ciclos de cron.",
-    "External documentation for Federated Cloud Sharing" : "Documentação externa para Compartilhamento de Nuvem Federada",
-    "+ Add trusted server" : "+Adicionar servidores confiáveis",
-    "Trusted server" : "Servidores confiáveis"
+    "Federation allows you to connect with other trusted servers to exchange the account directory." : "A federação permite que você se conecte a outros servidores confiáveis ​​para trocar o diretório de contas.",
+    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "A federação permite que você se conecte a outros servidores confiáveis ​​para trocar o diretório de contas. Por exemplo, isso será usado para preencher automaticamente contas externas para compartilhamento federado."
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

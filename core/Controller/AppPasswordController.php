@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OC\Core\Controller;
 
+use OC\AppFramework\Http\Attributes\NoTokenScopeRequired;
 use OC\Authentication\Events\AppPasswordCreatedEvent;
 use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\IToken;
@@ -33,6 +34,7 @@ use OCP\IConfig;
 use OCP\IRequest;
 use OCP\ISession;
 use OCP\IUserManager;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Security\Bruteforce\IThrottler;
 use OCP\Security\ISecureRandom;
 
@@ -67,7 +69,7 @@ class AppPasswordController extends OCSController {
 	public function getAppPassword(): DataResponse {
 		// We do not allow the creation of new tokens if this is an app password
 		if ($this->session->exists('app_password')) {
-			throw new OCSForbiddenException('You cannot request an new apppassword with an apppassword');
+			throw new OCSForbiddenException('You cannot request a new apppassword with an apppassword');
 		}
 
 		if ($this->userSession->getImpersonatingUserID() !== null
@@ -104,6 +106,12 @@ class AppPasswordController extends OCSController {
 		$this->eventDispatcher->dispatchTyped(
 			new AppPasswordCreatedEvent($generatedToken)
 		);
+		$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			'App password with ID "%s" and name "%s" was created',
+			['tokenId' => $generatedToken->getId(), 'tokenName' => $generatedToken->getName()],
+			false,
+			'auth.app_password.created',
+		));
 
 		return new DataResponse([
 			'apppassword' => $token
@@ -120,6 +128,7 @@ class AppPasswordController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'DELETE', url: '/apppassword', root: '/core')]
+	#[NoTokenScopeRequired]
 	public function deleteAppPassword(): DataResponse {
 		if (!$this->session->exists('app_password')) {
 			throw new OCSForbiddenException('no app password in use');
@@ -134,6 +143,12 @@ class AppPasswordController extends OCSController {
 		}
 
 		$this->tokenProvider->invalidateTokenById($token->getUID(), $token->getId());
+		$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			'App password with ID "%s" was deleted',
+			['tokenId' => $token->getId()],
+			false,
+			'auth.app_password.deleted',
+		));
 		return new DataResponse();
 	}
 
@@ -147,6 +162,7 @@ class AppPasswordController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'POST', url: '/apppassword/rotate', root: '/core')]
+	#[NoTokenScopeRequired]
 	public function rotateAppPassword(): DataResponse {
 		if (!$this->session->exists('app_password')) {
 			throw new OCSForbiddenException('no app password in use');
@@ -154,14 +170,14 @@ class AppPasswordController extends OCSController {
 
 		$appPassword = $this->session->get('app_password');
 
+		$newToken = $this->random->generate(72, ISecureRandom::CHAR_UPPER . ISecureRandom::CHAR_LOWER . ISecureRandom::CHAR_DIGITS);
+
 		try {
 			$token = $this->tokenProvider->getToken($appPassword);
+			$this->tokenProvider->rotate($token, $appPassword, $newToken);
 		} catch (InvalidTokenException $e) {
 			throw new OCSForbiddenException('could not rotate apptoken');
 		}
-
-		$newToken = $this->random->generate(72, ISecureRandom::CHAR_UPPER . ISecureRandom::CHAR_LOWER . ISecureRandom::CHAR_DIGITS);
-		$this->tokenProvider->rotate($token, $appPassword, $newToken);
 
 		return new DataResponse([
 			'apppassword' => $newToken,
@@ -171,9 +187,9 @@ class AppPasswordController extends OCSController {
 	/**
 	 * Confirm the user password
 	 *
-	 * @param string $password The password of the user
+	 * @param non-empty-string $password The password of the user
 	 *
-	 * @return DataResponse<Http::STATUS_OK, array{lastLogin: int}, array{}>|DataResponse<Http::STATUS_FORBIDDEN, list<empty>, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{lastLogin: positive-int}, array{}>|DataResponse<Http::STATUS_FORBIDDEN, list<empty>, array{}>
 	 *
 	 * 200: Password confirmation succeeded
 	 * 403: Password confirmation failed
@@ -200,7 +216,7 @@ class AppPasswordController extends OCSController {
 	/**
 	 * Get app password with one-time password
 	 *
-	 * @return DataResponse<Http::STATUS_OK, array{apppassword: string}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{apppassword: non-empty-string}, array{}>
 	 * @throws OCSForbiddenException Creating app password is not allowed
 	 *
 	 * 200: App password returned
@@ -242,6 +258,12 @@ class AppPasswordController extends OCSController {
 		$this->eventDispatcher->dispatchTyped(
 			new AppPasswordCreatedEvent($generatedToken)
 		);
+		$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			'App password with ID "%s" and name "%s" was created',
+			['tokenId' => $generatedToken->getId(), 'tokenName' => $generatedToken->getName()],
+			false,
+			'auth.app_password.created',
+		));
 
 		return new DataResponse([
 			'apppassword' => $token

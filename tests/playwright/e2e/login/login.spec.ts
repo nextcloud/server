@@ -29,14 +29,6 @@ const test = baseTest.extend<{
 })
 
 test.describe('Login', () => {
-	test.beforeAll(async () => {
-		await runOcc(['config:system:set', 'auth.bruteforce.protection.enabled', '--value', 'false', '--type', 'bool'])
-	})
-
-	test.afterAll(async () => {
-		await runOcc(['config:system:delete', 'auth.bruteforce.protection.enabled'])
-	})
-
 	test('successful login lands on the dashboard', async ({ page, user }) => {
 		const loginPage = new LoginPage(page)
 		await loginPage.goto()

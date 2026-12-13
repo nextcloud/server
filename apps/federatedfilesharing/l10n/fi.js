@@ -19,7 +19,6 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Federoitu pilvijakaminen",
     "Sharing" : "Jakaminen",
     "Federated file sharing" : "Federoitu tiedostojako",
-    "Provide federated file sharing across servers" : "Mahdollistaa federoidun tiedostojaon palvelinten välillä",
     "Share with me through my #Nextcloud Federated Cloud ID" : "Jaa kanssani käyttäen #Nextcloud ja federoitua pilvitunnistetta",
     "Share with me via Nextcloud" : "Jaa kanssani Nextcloudin kautta",
     "Copy" : "Kopioi",
@@ -36,6 +35,6 @@ OC.L10N.register(
     "Remote share" : "Etäjako",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Haluatko lisätä etäjaon {name} kohteesta {owner}@{remote}?",
     "Remote share password" : "Etäjaon salasana",
-    "X (formerly Twitter)" : "X (aiemmin Twitter)"
+    "Provide federated file sharing across servers" : "Mahdollistaa federoidun tiedostojaon palvelinten välillä"
 },
 "nplurals=2; plural=(n != 1);");

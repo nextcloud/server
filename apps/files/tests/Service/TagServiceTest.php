@@ -13,6 +13,7 @@ use OCA\Files\Service\TagService;
 use OCP\Activity\IManager;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Files\NotFoundException;
 use OCP\ITagManager;
 use OCP\ITags;
@@ -41,9 +42,9 @@ class TagServiceTest extends \Test\TestCase {
 		parent::setUp();
 		$this->user = static::getUniqueID('user');
 		$this->activityManager = $this->createMock(IManager::class);
-		Server::get(IUserManager::class)->createUser($this->user, 'test');
+		$userObject = Server::get(IUserManager::class)->createUser($this->user, 'test');
 		\OC_User::setUserId($this->user);
-		\OC_Util::setupFS($this->user);
+		Server::get(ISetupManager::class)->setupForUser($userObject);
 		$user = $this->createMock(IUser::class);
 		$user->expects($this->any())
 			->method('getUID')
@@ -83,8 +84,7 @@ class TagServiceTest extends \Test\TestCase {
 	}
 
 	public function testUpdateFileTags(): void {
-		$tag1 = 'tag1';
-		$tag2 = 'tag2';
+		$tag1 = ITags::TAG_FAVORITE;
 
 		$subdir = $this->root->newFolder('subdir');
 		$testFile = $subdir->newFile('test.txt');
@@ -93,26 +93,17 @@ class TagServiceTest extends \Test\TestCase {
 		$fileId = $testFile->getId();
 
 		// set tags
-		$this->tagService->updateFileTags('subdir/test.txt', [$tag1, $tag2]);
+		$this->tagService->updateFileTags('subdir/test.txt', [$tag1]);
 
 		// Sync to reload tags
-		$this->tagger->addMultiple([], sync:true);
+		$this->tagger->addMultiple([], sync: true);
 		$this->assertEquals([$fileId], $this->tagger->getIdsForTag($tag1));
-		$this->assertEquals([$fileId], $this->tagger->getIdsForTag($tag2));
-
-		// remove tag
-		$this->tagService->updateFileTags('subdir/test.txt', [$tag2]);
-		// Sync to reload tags
-		$this->tagger->addMultiple([], sync:true);
-		$this->assertEquals([], $this->tagger->getIdsForTag($tag1));
-		$this->assertEquals([$fileId], $this->tagger->getIdsForTag($tag2));
 
 		// clear tags
 		$this->tagService->updateFileTags('subdir/test.txt', []);
 		// Sync to reload tags
-		$this->tagger->addMultiple([], sync:true);
+		$this->tagger->addMultiple([], sync: true);
 		$this->assertEquals([], $this->tagger->getIdsForTag($tag1));
-		$this->assertEquals([], $this->tagger->getIdsForTag($tag2));
 
 		// non-existing file
 		$caught = false;

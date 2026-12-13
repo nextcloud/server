@@ -157,6 +157,14 @@ class Encryption implements IEncryptionModule {
 			if (Scanner::isPartialFile($path)) {
 				$this->version = $this->version + 1;
 			}
+
+			// A file that is not in the file cache has no stored version, but its
+			// blocks were signed with version 1 - the version the first write of a
+			// file uses. This happens while a file written in this request has not
+			// been scanned yet.
+			if ($this->version === 0) {
+				$this->version = 1;
+			}
 		}
 
 		if ($this->isWriteOperation) {
@@ -247,58 +255,59 @@ class Encryption implements IEncryptionModule {
 	}
 
 	/**
-	 * encrypt data
+	 * Encrypt the complete blocks in the data and keep a trailing partial
+	 * block for the next call or for end().
 	 *
-	 * @param string $data you want to encrypt
-	 * @param int $position
-	 * @return string encrypted data
+	 * @param string $data Plaintext to encrypt
+	 * @param string $position Zero-based index of the first block, see IEncryptionModule::encrypt()
+	 * @return string Encrypted complete blocks
 	 */
 	#[\Override]
-	public function encrypt($data, $position = 0) {
-		// If extra data is left over from the last round, make sure it
-		// is integrated into the next block
+	public function encrypt(
+		#[\SensitiveParameter]
+		$data,
+		$position = '0',
+	): string {
+		// Prepend any partial plaintext block buffered by the previous call.
 		if ($this->writeCache) {
-			// Concat writeCache to start of $data
 			$data = $this->writeCache . $data;
-
-			// Clear the write cache, ready for reuse - it has been
-			// flushed and its old contents processed
 			$this->writeCache = '';
 		}
 
+		$blockSize = $this->getUnencryptedBlockSize(true);
+		$position = (string)$position;
+		if (str_ends_with($position, 'end')) {
+			// Only the trailing partial block, encrypted by end(), is signed as the end of the file
+			$position = substr($position, 0, -3);
+		}
+		// Precondition: The position is expected to be a base-10 block index string.
+		$blockPosition = (int)$position;
+
+		// A call may contain multiple complete plaintext blocks.
 		$encrypted = '';
-		// While there still remains some data to be processed & written
 		while (strlen($data) > 0) {
-			// Remaining length for this iteration, not of the
-			// entire file (may be greater than 8192 bytes)
+			// Remaining bytes may span multiple blocks.
 			$remainingLength = strlen($data);
 
-			// If data remaining to be written is less than the
-			// size of 1 unencrypted block
-			if ($remainingLength < $this->getUnencryptedBlockSize(true)) {
-				// Set writeCache to contents of $data
-				// The writeCache will be carried over to the
-				// next write round, and added to the start of
-				// $data to ensure that written blocks are
-				// always the correct length. If there is still
-				// data in writeCache after the writing round
-				// has finished, then the data will be written
-				// to disk by $this->flush().
+			if ($remainingLength < $blockSize) {
+				// Buffer the incomplete block to combine with the next call,
+				// or to encrypt as the final block in end().
 				$this->writeCache = $data;
-
-				// Clear $data ready for next round
-				$data = '';
-			} else {
-				// Read the chunk from the start of $data
-				$chunk = substr($data, 0, $this->getUnencryptedBlockSize(true));
-
-				$encrypted .= $this->crypt->symmetricEncryptFileContent($chunk, $this->fileKey, $this->version + 1, (string)$position);
-
-				// Remove the chunk we just processed from
-				// $data, leaving only unprocessed data in $data
-				// var, for handling on the next round
-				$data = substr($data, $this->getUnencryptedBlockSize(true));
+				break;
 			}
+
+			$chunk = substr($data, 0, $blockSize);
+
+			// Each complete block must be signed with its own position.
+			$encrypted .= $this->crypt->symmetricEncryptFileContent(
+				$chunk,
+				$this->fileKey,
+				$this->version + 1,
+				(string)$blockPosition,
+			);
+
+			$blockPosition++;
+			$data = substr($data, $blockSize);
 		}
 
 		return $encrypted;
@@ -313,7 +322,11 @@ class Encryption implements IEncryptionModule {
 	 * @throws DecryptionFailedException
 	 */
 	#[\Override]
-	public function decrypt($data, $position = 0) {
+	public function decrypt(
+		#[\SensitiveParameter]
+		$data,
+		$position = 0,
+	): string {
 		if (empty($this->fileKey)) {
 			$msg = 'Cannot decrypt this file, probably this is a shared file. Please ask the file owner to reshare the file with you.';
 			$hint = $this->l->t('Cannot decrypt this file, probably this is a shared file. Please ask the file owner to reshare the file with you.');
@@ -503,7 +516,9 @@ class Encryption implements IEncryptionModule {
 		if ($parts[2] === 'files_versions') {
 			$realPath = '/' . $parts[1] . '/files/' . implode('/', array_slice($parts, 3));
 			$length = strrpos($realPath, '.');
-			$realPath = substr($realPath, 0, $length);
+			if ($length !== false) {
+				$realPath = substr($realPath, 0, $length);
+			}
 		}
 
 		return $realPath;

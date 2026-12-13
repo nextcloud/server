@@ -104,7 +104,7 @@ OC.L10N.register(
     "Open in Files" : "In App \"Dateien\" öffnen",
     "List of tags and their associated files and folders." : "Liste der Schlagworte und der zugehörigen Dateien und Ordner.",
     "No tags found" : "Keine Tags gefunden",
-    "Tags you have created will show up here." : "Die von Ihnen erstellten Schlagworte werden hier angezeigt.",
+    "Tags you have created will show up here." : "Die von dir erstellten Schlagworte werden hier angezeigt.",
     "Failed to load tag" : "Schlagwort konnte nicht geladen werden",
     "Failed to load last used tags" : "Zuletzt verwendete Schlagworte konnten nicht geladen werden",
     "Missing \"Content-Location\" header" : "Fehlender \"Content-Location\"-Header",
@@ -112,10 +112,7 @@ OC.L10N.register(
     "Failed to load tags for file" : "Schlagworte für Datei konnten nicht geladen werden",
     "Failed to set tag for file" : "Schlagwort für Datei konnte nicht gesetzt werden",
     "Failed to delete tag for file" : "Schlagwort für Datei konnte nicht gelöscht werden",
-    "Collaborative tags …" : "Kollaborative Schlagworte …",
-    "Loading …" : "Lade …",
     "_{tag1} will be set and {tag2} will be removed from 1 file._::_{tag1} will be set and {tag2} will be removed from {count} files._" : ["{tag1} wird gesetzt und {tag2} von einer Datei entfernt.","{tag1} wird gesetzt und {tag2} von {count} Dateien entfernt."],
-    "_{tag} will be removed from 1 file._::_{tag} will be removed from {count} files._" : ["{tag} wird von einer Datei entfernt.","{tag} wird von {count} Dateien entfernt."],
-    "Loading collaborative tags …" : "Kollaborative Schlagworte laden …"
+    "_{tag} will be removed from 1 file._::_{tag} will be removed from {count} files._" : ["{tag} wird von einer Datei entfernt.","{tag} wird von {count} Dateien entfernt."]
 },
 "nplurals=2; plural=(n != 1);");

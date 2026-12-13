@@ -50,7 +50,9 @@ async function start() {
 	}
 
 	await waitOnNextcloud(ip)
-	await configureNextcloud(process.env.PLAYWRIGHT_SETUP ? [] : ['viewer'])
+	// The viewer used to be fetched from its own repository; it now ships with
+	// the server and is enabled on install, so no app has to be provisioned.
+	await configureNextcloud([])
 
 	if (process.env.PLAYWRIGHT_SETUP) {
 		// When the apps folder is mounted, configureNextcloud writes an
@@ -75,6 +77,12 @@ async function start() {
 
 	await runOcc(['config:system:set', 'appstoreenabled', '--value', 'false', '--type', 'boolean'])
 	process.stdout.write('├─ Disabled app store\n')
+
+	await runOcc(['config:system:set', 'auth.bruteforce.protection.enabled', '--value', 'false', '--type', 'boolean'])
+	process.stdout.write('├─ Disabled bruteforce protection\n')
+
+	await runOcc(['config:system:set', 'ratelimit.protection.enabled', '--value', 'false', '--type', 'boolean'])
+	process.stdout.write('├─ Disabled ratelimit protection\n')
 
 	// createRandomUser() generates short passwords that the policy would reject
 	await runOcc(['app:disable', 'password_policy'])

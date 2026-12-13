@@ -9,12 +9,13 @@
 namespace Test\User;
 
 use OC\AllConfig;
+use OC\Avatar\AvatarManager;
 use OC\Files\Mount\ObjectHomeMountProvider;
-use OC\Hooks\PublicEmitter;
 use OC\User\Database;
 use OC\User\User;
 use OCP\Comments\ICommentsManager;
 use OCP\Config\IUserConfig;
+use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\FileInfo;
 use OCP\Files\IRootFolder;
@@ -22,22 +23,30 @@ use OCP\Files\Storage\IStorageFactory;
 use OCP\IConfig;
 use OCP\IURLGenerator;
 use OCP\IUser;
+use OCP\IUserManager;
 use OCP\Notification\IManager as INotificationManager;
 use OCP\Notification\INotification;
+use OCP\Security\ICredentialsManager;
 use OCP\Server;
+use OCP\User\Events\BeforePasswordUpdatedEvent;
+use OCP\User\Events\BeforeUserDeletedEvent;
+use OCP\User\Events\PasswordUpdatedEvent;
+use OCP\User\Events\UserChangedEvent;
+use OCP\User\Events\UserDeletedEvent;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
+use Test\Util\User\Dummy;
 
-#[Group('DB')]
+#[Group(name: 'DB')]
 class UserTest extends TestCase {
-	protected IEventDispatcher $dispatcher;
+	protected IEventDispatcher&MockObject $dispatcher;
 
 	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
-		$this->dispatcher = Server::get(IEventDispatcher::class);
+		$this->dispatcher = $this->createMock(IEventDispatcher::class);
 	}
 
 	public function testDisplayName(): void {
@@ -262,7 +271,7 @@ class UserTest extends TestCase {
 			->method('getValueBool')
 			->willReturn(true);
 
-		$user = new User('foo', $backend, $this->dispatcher, null, $allConfig, $userConfig);
+		$user = new User('foo', $backend, $this->dispatcher, $allConfig, $userConfig);
 		$this->assertEquals('arbitrary/path/foo', $user->getHome());
 	}
 
@@ -300,7 +309,7 @@ class UserTest extends TestCase {
 			->with('allow_user_to_change_display_name')
 			->willReturn(true);
 
-		$user = new User('foo', $backend, $this->dispatcher, null, $config);
+		$user = new User('foo', $backend, $this->dispatcher, $config);
 		$this->assertTrue($user->canChangeDisplayName());
 	}
 
@@ -364,7 +373,6 @@ class UserTest extends TestCase {
 
 	public function testSetPasswordHooks(): void {
 		$hooksCalled = 0;
-		$test = $this;
 
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');
@@ -372,37 +380,44 @@ class UserTest extends TestCase {
 			->method('setPassword')
 			->willReturn(true);
 
-		$hook = function (IUser $user, string $password) use ($test, &$hooksCalled): void {
-			$hooksCalled++;
-			$test->assertEquals('foo', $user->getUID());
-			$test->assertEquals('bar', $password);
-		};
-
-		$emitter = new PublicEmitter();
-		$emitter->listen('\OC\User', 'preSetPassword', $hook);
-		$emitter->listen('\OC\User', 'postSetPassword', $hook);
+		$this->dispatcher->expects(self::atLeastOnce())
+			->method('dispatchTyped')
+			->willReturnCallback(
+				function (Event $event) use (&$hooksCalled): void {
+					if ($event instanceof BeforePasswordUpdatedEvent) {
+						$hooksCalled++;
+						$this->assertEquals('foo', $event->getUser()->getUID());
+						$this->assertEquals('bar', $event->getPassword());
+					} elseif ($event instanceof PasswordUpdatedEvent) {
+						$hooksCalled++;
+						$this->assertEquals('foo', $event->getUser()->getUID());
+						$this->assertEquals('bar', $event->getPassword());
+					} else {
+						$this->fail('was not expecting any more events');
+					}
+				}
+			);
 
 		$backend->expects($this->any())
 			->method('implementsActions')
 			->willReturnCallback(static fn (int $actions): bool => $actions === \OC\User\Backend::SET_PASSWORD);
 
-		$user = new User('foo', $backend, $this->dispatcher, $emitter);
+		$user = new User('foo', $backend, $this->dispatcher);
 
 		$user->setPassword('bar', '');
 		$this->assertEquals(2, $hooksCalled);
 	}
 
-	public static function dataDeleteHooks(): array {
+	public static function dataDeleteEvent(): array {
 		return [
 			[true, 2],
 			[false, 1],
 		];
 	}
 
-	#[DataProvider('dataDeleteHooks')]
-	public function testDeleteHooks(bool $result, int $expectedHooks): void {
+	#[DataProvider(methodName: 'dataDeleteEvent')]
+	public function testDeleteEvent(bool $result, int $expectedHooks): void {
 		$hooksCalled = 0;
-		$test = $this;
 
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');
@@ -422,19 +437,29 @@ class UserTest extends TestCase {
 
 		$userConfig = $this->createMock(IUserConfig::class);
 
-		$emitter = new PublicEmitter();
-		$user = new User('foo', $backend, $this->dispatcher, $emitter, $config, $userConfig);
+		$user = new User('foo', $backend, $this->dispatcher, $config, $userConfig);
 
-		$hook = function (IUser $user) use ($test, &$hooksCalled): void {
-			$hooksCalled++;
-			$test->assertEquals('foo', $user->getUID());
-		};
-
-		$emitter->listen('\OC\User', 'preDelete', $hook);
-		$emitter->listen('\OC\User', 'postDelete', $hook);
+		$this->dispatcher->expects(self::atLeastOnce())
+			->method('dispatchTyped')
+			->willReturnCallback(
+				function (Event $event) use (&$hooksCalled): void {
+					if ($event instanceof BeforeUserDeletedEvent) {
+						$hooksCalled++;
+						$this->assertEquals('foo', $event->getUser()->getUID());
+					} elseif ($event instanceof UserDeletedEvent) {
+						$hooksCalled++;
+						$this->assertEquals('foo', $event->getUser()->getUID());
+					} else {
+						var_dump(get_class($event));
+						$this->fail('was not expecting any more events');
+					}
+				}
+			);
 
 		$commentsManager = $this->createMock(ICommentsManager::class);
 		$notificationManager = $this->createMock(INotificationManager::class);
+		$avatarManager = $this->createMock(AvatarManager::class);
+		$credentialsManager = $this->createMock(ICredentialsManager::class);
 
 		if ($result) {
 			$userConfig->expects($this->atLeastOnce())
@@ -459,6 +484,13 @@ class UserTest extends TestCase {
 			$notificationManager->expects($this->once())
 				->method('markProcessed')
 				->with($notification);
+
+			$avatarManager->expects($this->once())
+				->method('deleteUserAvatar')
+				->with('foo');
+			$credentialsManager->expects($this->once())
+				->method('erase')
+				->with('foo');
 		} else {
 			$userConfig->expects($this->never())
 				->method('deleteAllUserConfig');
@@ -472,9 +504,16 @@ class UserTest extends TestCase {
 				->method('createNotification');
 			$notificationManager->expects($this->never())
 				->method('markProcessed');
+
+			$avatarManager->expects($this->never())
+				->method('deleteUserAvatar');
+			$credentialsManager->expects($this->never())
+				->method('erase');
 		}
 
 		$this->overwriteService(INotificationManager::class, $notificationManager);
+		$this->overwriteService(AvatarManager::class, $avatarManager);
+		$this->overwriteService(ICredentialsManager::class, $credentialsManager);
 		$this->overwriteService(ICommentsManager::class, $commentsManager);
 
 		$this->assertSame($result, $user->delete());
@@ -482,8 +521,42 @@ class UserTest extends TestCase {
 		$this->restoreService(AllConfig::class);
 		$this->restoreService(ICommentsManager::class);
 		$this->restoreService(INotificationManager::class);
+		$this->restoreService(AvatarManager::class);
+		$this->restoreService(ICredentialsManager::class);
 
 		$this->assertEquals($expectedHooks, $hooksCalled);
+	}
+
+	public function testDeleteRefusedByBackendKeepsAvatarAndCredentials(): void {
+		$backend = new class extends Dummy {
+			#[\Override]
+			public function deleteUser($uid): bool {
+				return false;
+			}
+		};
+		$uid = $this->getUniqueID('user');
+		$backend->createUser($uid, 'password');
+
+		$userManager = Server::get(IUserManager::class);
+		$userManager->registerBackend($backend);
+		$avatarManager = Server::get(AvatarManager::class);
+		$credentialsManager = Server::get(ICredentialsManager::class);
+
+		try {
+			$user = $userManager->get($uid);
+			$avatarManager->getAvatar($uid)->set(file_get_contents(\OC::$SERVERROOT . '/tests/data/testavatar.png'));
+			$credentialsManager->store($uid, 'test', ['password' => 'secret']);
+
+			$this->assertFalse($user->delete());
+
+			$this->assertTrue($avatarManager->getAvatar($uid)->exists());
+			$this->assertSame(['password' => 'secret'], $credentialsManager->retrieve($uid, 'test'));
+		} finally {
+			$avatarManager->deleteUserAvatar($uid);
+			$credentialsManager->erase($uid);
+			Server::get(IUserConfig::class)->deleteAllUserConfig($uid);
+			$userManager->removeBackend($backend);
+		}
 	}
 
 	public function testDeleteRecoverState() {
@@ -523,7 +596,7 @@ class UserTest extends TestCase {
 
 		$user = $this->getMockBuilder(User::class)
 			->onlyMethods(['getHome'])
-			->setConstructorArgs(['foo', $backend, $this->dispatcher, null, $config, $userConfig])
+			->setConstructorArgs(['foo', $backend, $this->dispatcher, $config, $userConfig])
 			->getMock();
 
 		$user->expects(self::atLeastOnce())
@@ -542,14 +615,14 @@ class UserTest extends TestCase {
 		];
 	}
 
-	#[DataProvider('dataGetCloudId')]
+	#[DataProvider(methodName: 'dataGetCloudId')]
 	public function testGetCloudId(string $absoluteUrl, string $cloudId): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$urlGenerator = $this->createMock(IURLGenerator::class);
 		$urlGenerator->method('getAbsoluteURL')
 			->withAnyParameters()
 			->willReturn($absoluteUrl);
-		$user = new User('foo', $backend, $this->dispatcher, null, null, null, $urlGenerator);
+		$user = new User('foo', $backend, $this->dispatcher, null, null, $urlGenerator);
 		$this->assertEquals($cloudId, $user->getCloudId());
 	}
 
@@ -557,17 +630,13 @@ class UserTest extends TestCase {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');
 
-		$test = $this;
 		$hooksCalled = 0;
 
-		$hook = function (IUser $user, string $feature, string $value) use ($test, &$hooksCalled): void {
+		$this->dispatcher->addListener(UserChangedEvent::class, function (UserChangedEvent $event) use (&$hooksCalled): void {
 			$hooksCalled++;
-			$test->assertEquals('eMailAddress', $feature);
-			$test->assertEquals('', $value);
-		};
-
-		$emitter = new PublicEmitter();
-		$emitter->listen('\OC\User', 'changeUser', $hook);
+			$this->assertEquals('eMailAddress', $event->getFeature());
+			$this->assertEquals('', $event->getValue());
+		});
 
 		$userConfig = $this->createMock(IUserConfig::class);
 		$userConfig->expects($this->once())
@@ -578,7 +647,7 @@ class UserTest extends TestCase {
 				'email'
 			);
 
-		$user = new User('foo', $backend, $this->dispatcher, $emitter, null, $userConfig);
+		$user = new User('foo', $backend, $this->dispatcher, null, $userConfig);
 		$user->setSystemEMailAddress('');
 	}
 
@@ -586,17 +655,13 @@ class UserTest extends TestCase {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');
 
-		$test = $this;
 		$hooksCalled = 0;
 
-		$hook = function (IUser $user, string $feature, string $value) use ($test, &$hooksCalled): void {
+		$this->dispatcher->addListener(UserChangedEvent::class, function (UserChangedEvent $event) use (&$hooksCalled): void {
 			$hooksCalled++;
-			$test->assertEquals('eMailAddress', $feature);
-			$test->assertEquals('foo@bar.com', $value);
-		};
-
-		$emitter = new PublicEmitter();
-		$emitter->listen('\OC\User', 'changeUser', $hook);
+			$this->assertEquals('eMailAddress', $event->getFeature());
+			$this->assertEquals('foo@bar.com', $event->getValue());
+		});
 
 		$userConfig = $this->createMock(IUserConfig::class);
 		$userConfig->expects($this->once())
@@ -608,7 +673,7 @@ class UserTest extends TestCase {
 				'foo@bar.com'
 			);
 
-		$user = new User('foo', $backend, $this->dispatcher, $emitter, null, $userConfig);
+		$user = new User('foo', $backend, $this->dispatcher, null, $userConfig);
 		$user->setSystemEMailAddress('foo@bar.com');
 	}
 
@@ -616,13 +681,11 @@ class UserTest extends TestCase {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');
 
-		$emitter = $this->createMock(PublicEmitter::class);
-		$emitter->expects($this->never())
-			->method('emit');
-
 		$dispatcher = $this->createMock(IEventDispatcher::class);
 		$dispatcher->expects($this->never())
 			->method('dispatch');
+		$dispatcher->expects($this->never())
+			->method('dispatchTyped');
 
 		$userConfig = $this->createMock(IUserConfig::class);
 		$userConfig->expects($this->any())
@@ -631,7 +694,7 @@ class UserTest extends TestCase {
 		$userConfig->expects($this->any())
 			->method('setValueString');
 
-		$user = new User('foo', $backend, $dispatcher, $emitter, null, $userConfig);
+		$user = new User('foo', $backend, $dispatcher, null, $userConfig);
 		$user->setSystemEMailAddress('foo@bar.com');
 	}
 
@@ -639,17 +702,13 @@ class UserTest extends TestCase {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');
 
-		$test = $this;
 		$hooksCalled = 0;
 
-		$hook = function (IUser $user, string $feature, string $value) use ($test, &$hooksCalled): void {
+		$this->dispatcher->addListener(UserChangedEvent::class, function (UserChangedEvent $event) use (&$hooksCalled): void {
 			$hooksCalled++;
-			$test->assertEquals('quota', $feature);
-			$test->assertEquals('23 TB', $value);
-		};
-
-		$emitter = new PublicEmitter();
-		$emitter->listen('\OC\User', 'changeUser', $hook);
+			$this->assertEquals('quota', $event->getFeature());
+			$this->assertEquals('23 TB', $event->getValue());
+		});
 
 		$userConfig = $this->createMock(IUserConfig::class);
 		$userConfig->expects($this->once())
@@ -664,7 +723,7 @@ class UserTest extends TestCase {
 		/* Overwrite IRootFolder to avoid crash about unknown user */
 		$this->overwriteService(IRootFolder::class, $this->createMock(IRootFolder::class));
 
-		$user = new User('foo', $backend, $this->dispatcher, $emitter, null, $userConfig);
+		$user = new User('foo', $backend, $this->dispatcher, null, $userConfig);
 		$user->setQuota('23 TB');
 
 		$this->restoreService(IRootFolder::class);
@@ -674,14 +733,9 @@ class UserTest extends TestCase {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');
 
-		/** @var PublicEmitter|MockObject $emitter */
-		$emitter = $this->createMock(PublicEmitter::class);
-		$emitter->expects($this->never())
-			->method('emit');
-
 		$config = $this->createMock(IConfig::class);
 		$userConfig = $this->createMock(IUserConfig::class);
-		$user = new User('foo', $backend, $this->dispatcher, $emitter, $config, $userConfig);
+		$user = new User('foo', $backend, $this->dispatcher, $config, $userConfig);
 
 		$userValueMap = [
 			['foo', 'files', 'quota', 'default', 'default'],
@@ -703,14 +757,9 @@ class UserTest extends TestCase {
 	public function testGetDefaultUnlimitedQuotaForbidden(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 
-		/** @var PublicEmitter|MockObject $emitter */
-		$emitter = $this->createMock(PublicEmitter::class);
-		$emitter->expects($this->never())
-			->method('emit');
-
 		$config = $this->createMock(IConfig::class);
 		$userConfig = $this->createMock(IUserConfig::class);
-		$user = new User('foo', $backend, $this->dispatcher, $emitter, $config, $userConfig);
+		$user = new User('foo', $backend, $this->dispatcher, $config, $userConfig);
 
 		$userValueMap = [
 			['foo', 'files', 'quota', 'default', 'default'],
@@ -735,11 +784,6 @@ class UserTest extends TestCase {
 	public function testSetQuotaAddressNoChange(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 
-		/** @var PublicEmitter|MockObject $emitter */
-		$emitter = $this->createMock(PublicEmitter::class);
-		$emitter->expects($this->never())
-			->method('emit');
-
 		$userConfig = $this->createMock(IUserConfig::class);
 		$userConfig->expects($this->any())
 			->method('getValueString')
@@ -750,7 +794,7 @@ class UserTest extends TestCase {
 		/* Overwrite IRootFolder to avoid crash about unknown user */
 		$this->overwriteService(IRootFolder::class, $this->createMock(IRootFolder::class));
 
-		$user = new User('foo', $backend, $this->dispatcher, $emitter, null, $userConfig);
+		$user = new User('foo', $backend, $this->dispatcher, null, $userConfig);
 		$user->setQuota('23 TB');
 
 		$this->restoreService(IRootFolder::class);
@@ -769,7 +813,7 @@ class UserTest extends TestCase {
 				}
 			});
 
-		$user = new User('foo', $backend, $this->dispatcher, null, null, $userConfig);
+		$user = new User('foo', $backend, $this->dispatcher, null, $userConfig);
 		$this->assertSame(42, $user->getLastLogin());
 	}
 
@@ -794,7 +838,7 @@ class UserTest extends TestCase {
 				fn ($user, $app, $key, $default) => ($key === 'enabled' ? false : $default)
 			);
 
-		$user = new User('foo', $backend, $this->dispatcher, null, $config, $userConfig);
+		$user = new User('foo', $backend, $this->dispatcher, $config, $userConfig);
 		$user->setEnabled(true);
 	}
 
@@ -816,7 +860,6 @@ class UserTest extends TestCase {
 				'foo',
 				$backend,
 				$this->dispatcher,
-				null,
 				$config,
 			])
 			->onlyMethods(['isEnabled', 'triggerChange'])
@@ -850,7 +893,6 @@ class UserTest extends TestCase {
 				'foo',
 				$backend,
 				$this->dispatcher,
-				null,
 				$config,
 				$userConfig,
 			])
@@ -879,7 +921,7 @@ class UserTest extends TestCase {
 				}
 			});
 
-		$user = new User('foo', $backend, $this->dispatcher, null, null, $userConfig);
+		$user = new User('foo', $backend, $this->dispatcher, null, $userConfig);
 		$this->assertSame('foo@bar.com', $user->getEMailAddress());
 	}
 }

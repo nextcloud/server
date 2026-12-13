@@ -20,7 +20,6 @@
     "Federated Cloud Sharing" : "Bendrinimas federacinėje debesijoje",
     "Sharing" : "Duomenų bendrinimas",
     "Federated file sharing" : "Federacinis failų bendrinimas",
-    "Provide federated file sharing across servers" : "Užtikrinti federacinį failų bendrinimą tarp serverių",
     "Confirm data upload to lookup server" : "Patvirtinkite duomenų įkėlimą į paieškos serverį",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Kai įjungta, visos paskyros ypatybės (pvz., el. pašto adresas), kurių matomumo apimtis nustatyta kaip „publikuota“, bus automatiškai sinchronizuojamos ir perduotos išorinei sistemai bei padaromos prieinamos viešojoje, globalioje adresų knygoje.",
     "Enable data upload" : "Įgalinti duomenų įkėlimą",
@@ -65,7 +64,6 @@
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Ar norite pridėti nuotolinį bendrinimą {name} iš {owner}@{remote}?",
     "Remote share password" : "Nuotolinio bendrinimo slaptažodis",
     "Incoming share could not be processed" : "Gaunamo bendrinimo apdoroti nepavyko",
-    "X (formerly Twitter)" : "X (anksčiau „Twitter“)",
-    "formerly Twitter" : "anksčiau „Twitter“"
+    "Provide federated file sharing across servers" : "Užtikrinti federacinį failų bendrinimą tarp serverių"
 },"pluralForm" :"nplurals=4; plural=(n % 10 == 1 && (n % 100 > 19 || n % 100 < 11) ? 0 : (n % 10 >= 2 && n % 10 <=9) && (n % 100 > 19 || n % 100 < 11) ? 1 : n % 1 != 0 ? 2: 3);"
 }

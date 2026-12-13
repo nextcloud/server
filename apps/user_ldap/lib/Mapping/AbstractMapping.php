@@ -94,7 +94,7 @@ abstract class AbstractMapping {
 		}
 
 		$qb = $this->dbc->getQueryBuilder();
-		$q = $qb->selectAlias($qb->createFunction('COUNT(owncloud_name)'), 'count')
+		$q = $qb->select($qb->func()->count('owncloud_name', 'count'))
 			->from($this->getTableName());
 		$q->setMaxResults(self::LOCAL_CACHE_OBJECT_THRESHOLD + 1);
 		$result = $q->executeQuery();
@@ -161,12 +161,13 @@ abstract class AbstractMapping {
 		$dn = array_search($name, $this->cache, true);
 		if ($dn === false) {
 			$dn = $this->localNameToDnCache?->get($name);
-			if ($dn === null) {
+			// a miss is not cached, the CLI may map the name without updating the local cache
+			if (!is_string($dn)) {
 				$dn = $this->getXbyY('ldap_dn', 'owncloud_name', $name);
 				if ($dn !== false) {
 					$this->cache[$dn] = $name;
+					$this->localNameToDnCache?->set($name, $dn, self::LOCAL_CACHE_TTL);
 				}
-				$this->localNameToDnCache?->set($name, $dn, self::LOCAL_CACHE_TTL);
 			}
 		}
 		return $dn ?? false;
@@ -275,13 +276,13 @@ abstract class AbstractMapping {
 	 */
 	public function getListOfIdsByDn(array $fdns): array {
 		$totalDBParamLimit = 65000;
-		$sliceSize = 1000;
+		$sliceSize = IQueryBuilder::MAX_IN_PARAMETERS;
 		// SQLite's variable limit is very low; Oracle's OCI8 driver has high per-bind overhead,
 		// making large parameter lists (65k) extremely slow — use smaller batches for both.
 		$maxSlices = match ($this->dbc->getDatabaseProvider()) {
 			IDBConnection::PLATFORM_SQLITE => 9,
 			IDBConnection::PLATFORM_ORACLE => 5,
-			default => $totalDBParamLimit / $sliceSize,
+			default => intdiv($totalDBParamLimit, $sliceSize),
 		};
 		$results = [];
 
@@ -290,7 +291,7 @@ abstract class AbstractMapping {
 		$fdnsSlice = count($fdns) > $sliceSize ? array_slice($fdns, 0, $sliceSize) : $fdns;
 		$qb = $this->prepareListOfIdsQuery($fdnsSlice);
 
-		while (isset($fdnsSlice[999])) {
+		while (isset($fdnsSlice[$sliceSize - 1])) {
 			// Oracle does not allow more than 1000 values in the IN list,
 			// but allows slicing
 			$slice++;

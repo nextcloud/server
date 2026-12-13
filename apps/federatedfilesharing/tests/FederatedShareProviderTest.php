@@ -10,27 +10,26 @@ declare(strict_types=1);
 namespace OCA\FederatedFileSharing\Tests;
 
 use LogicException;
-use OC\Authentication\Token\PublicKeyTokenProvider;
 use OC\Federation\CloudIdManager;
 use OCA\FederatedFileSharing\AddressHandler;
 use OCA\FederatedFileSharing\FederatedShareProvider;
 use OCA\FederatedFileSharing\Notifications;
 use OCA\FederatedFileSharing\TokenHandler;
-use OCP\Authentication\Token\IToken;
 use OCP\Constants;
 use OCP\Contacts\IManager as IContactsManager;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Federation\ICloudFederationProviderManager;
 use OCP\Federation\ICloudIdManager;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
+use OCP\Files\Storage\IStorage;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
-use OCP\Security\ISecureRandom;
 use OCP\Server;
 use OCP\Share\IManager;
 use OCP\Share\IShare;
@@ -91,23 +90,6 @@ class FederatedShareProviderTest extends \Test\TestCase {
 
 		$this->cloudFederationProviderManager = $this->createMock(ICloudFederationProviderManager::class);
 
-		// Mock ISecureRandom to return predictable tokens (must be 32+ chars)
-		$secureRandom = $this->createMock(ISecureRandom::class);
-		$tokenCounter = 0;
-		$secureRandom->method('generate')
-			->willReturnCallback(function () use (&$tokenCounter) {
-				$tokenCounter++;
-				return 'token' . $tokenCounter . 'token' . $tokenCounter . 'token' . $tokenCounter . 'token' . $tokenCounter . 'token' . $tokenCounter . 'ab';
-			});
-		$this->overwriteService(ISecureRandom::class, $secureRandom);
-
-		// Mock PublicKeyTokenProvider to avoid database token creation
-		$tokenProvider = $this->createMock(PublicKeyTokenProvider::class);
-		$mockToken = $this->createMock(IToken::class);
-		$tokenProvider->method('generateToken')
-			->willReturn($mockToken);
-		$this->overwriteService(PublicKeyTokenProvider::class, $tokenProvider);
-
 		$this->provider = new FederatedShareProvider(
 			$this->connection,
 			$this->addressHandler,
@@ -167,14 +149,16 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$this->notifications->expects($this->once())
 			->method('sendRemoteShare')
 			->with(
-				$this->equalTo('token1token1token1token1token1ab'),
+				$this->equalTo('token'),
 				$this->equalTo('user@server.com'),
 				$this->equalTo('myFile'),
 				$this->anything(),
 				'shareOwner',
 				'shareOwner@http://localhost',
 				'sharedBy',
-				'sharedBy@http://localhost'
+				'sharedBy@http://localhost',
+				IShare::TYPE_REMOTE,
+				19
 			)
 			->willReturn(true);
 
@@ -205,7 +189,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 			'file_source' => 42,
 			'permissions' => 19,
 			'accepted' => 0,
-			'token' => 'token1token1token1token1token1ab',
+			'token' => 'token',
 			'expiration' => $expectedDataDate,
 		];
 		foreach (array_keys($expected) as $key) {
@@ -220,8 +204,62 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$this->assertEquals('file', $share->getNodeType());
 		$this->assertEquals(42, $share->getNodeId());
 		$this->assertEquals(19, $share->getPermissions());
-		$this->assertEquals('token1token1token1token1token1ab', $share->getToken());
+		$this->assertEquals('token', $share->getToken());
 		$this->assertEquals($expirationDate, $share->getExpirationDate());
+	}
+
+	public function testCreateSameNameAsMountedFederatedShare(): void {
+		// shareOwner has a federated share mounted at /myFile, but the shared node is another one with the same name
+		$qb = $this->connection->getQueryBuilder();
+		$qb->insert('share_external')
+			->values([
+				'id' => $qb->createNamedParameter(1000, IQueryBuilder::PARAM_INT),
+				'remote' => $qb->createNamedParameter('https://remote.test'),
+				'remote_id' => $qb->createNamedParameter('10'),
+				'refresh_token' => $qb->createNamedParameter('remoteToken'),
+				'name' => $qb->createNamedParameter('/myFile'),
+				'owner' => $qb->createNamedParameter('remoteOwner'),
+				'user' => $qb->createNamedParameter('shareOwner'),
+				'mountpoint' => $qb->createNamedParameter('/myFile'),
+				'mountpoint_hash' => $qb->createNamedParameter(md5('/myFile')),
+				'accepted' => $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT),
+			])
+			->executeStatement();
+
+		$share = $this->shareManager->newShare();
+
+		$node = $this->createMock(File::class);
+		$node->method('getId')->willReturn(42);
+		$node->method('getName')->willReturn('myFile');
+		$node->method('getInternalPath')->willReturn('myFile');
+		$node->method('getStorage')->willReturn($this->createMock(IStorage::class));
+
+		$share->setSharedWith('user@server.com')
+			->setSharedBy('sharedBy')
+			->setShareOwner('shareOwner')
+			->setPermissions(19)
+			->setShareType(IShare::TYPE_REMOTE)
+			->setNode($node)
+			->setTarget('/myFile');
+
+		$this->tokenHandler->method('generateToken')->willReturn('token');
+		$this->addressHandler->method('generateRemoteURL')
+			->willReturn('http://localhost/');
+
+		$this->notifications->expects($this->never())
+			->method('requestReShare');
+		$this->notifications->expects($this->once())
+			->method('sendRemoteShare')
+			->willReturn(true);
+
+		try {
+			$share = $this->provider->create($share);
+		} finally {
+			$this->connection->getQueryBuilder()->delete('share_external')->executeStatement();
+		}
+
+		$this->assertEquals('shareOwner', $share->getShareOwner());
+		$this->assertEquals('token', $share->getToken());
 	}
 
 	public function testCreateCouldNotFindServer(): void {
@@ -250,7 +288,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$this->notifications->expects($this->once())
 			->method('sendRemoteShare')
 			->with(
-				$this->matchesRegularExpression('/^[A-Za-z0-9]{32}$/'),
+				$this->equalTo('token'),
 				$this->equalTo('user@server.com'),
 				$this->equalTo('myFile'),
 				$this->anything(),
@@ -304,7 +342,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$this->notifications->expects($this->once())
 			->method('sendRemoteShare')
 			->with(
-				$this->matchesRegularExpression('/^[A-Za-z0-9]{32}$/'),
+				$this->equalTo('token'),
 				$this->equalTo('user@server.com'),
 				$this->equalTo('myFile'),
 				$this->anything(),
@@ -393,7 +431,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$this->notifications->expects($this->once())
 			->method('sendRemoteShare')
 			->with(
-				$this->equalTo('token1token1token1token1token1ab'),
+				$this->equalTo('token'),
 				$this->equalTo('user@server.com'),
 				$this->equalTo('myFile'),
 				$this->anything(),
@@ -465,7 +503,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$this->notifications->expects($this->once())
 			->method('sendRemoteShare')
 			->with(
-				$this->equalTo('token1token1token1token1token1ab'),
+				$this->equalTo('token'),
 				$this->equalTo('user@server.com'),
 				$this->equalTo('myFile'),
 				$this->anything(),
@@ -903,9 +941,9 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$folder1 = $rootFolder->getUserFolder($u1->getUID())->newFolder('foo');
 		$file1 = $folder1->newFile('bar1');
 
-		// Token generation now uses ISecureRandom instead of tokenHandler
-		$this->tokenHandler->expects($this->never())
-			->method('generateToken');
+		$this->tokenHandler->expects($this->exactly(2))
+			->method('generateToken')
+			->willReturnOnConsecutiveCalls('token1', 'token2');
 		$this->notifications->expects($this->atLeastOnce())
 			->method('sendRemoteShare')
 			->willReturn(true);
@@ -946,11 +984,11 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$result = $this->provider->getAccessList([$file1], true);
 		$this->assertEquals(['remote' => [
 			'user@server.com' => [
-				'token' => 'token1token1token1token1token1ab',
+				'token' => 'token1',
 				'node_id' => $file1->getId(),
 			],
 			'foobar@localhost' => [
-				'token' => 'token2token2token2token2token2ab',
+				'token' => 'token2',
 				'node_id' => $file1->getId(),
 			],
 		]], $result);

@@ -36,6 +36,8 @@ class Hasher implements IHasher {
 	private array $options = [];
 	/** Salt used for legacy passwords */
 	private ?string $legacySalt = null;
+	/** Only used for testing */
+	private ?string $forcedAlgorithm = null;
 
 	public function __construct(
 		private IConfig $config,
@@ -182,6 +184,10 @@ class Hasher implements IHasher {
 	}
 
 	private function getPrefferedAlgorithm(): string {
+		if ($this->forcedAlgorithm !== null) {
+			return $this->forcedAlgorithm;
+		}
+
 		$default = PASSWORD_BCRYPT;
 		if (\defined('PASSWORD_ARGON2I')) {
 			$default = PASSWORD_ARGON2I;
@@ -202,8 +208,8 @@ class Hasher implements IHasher {
 	#[\Override]
 	public function validate(string $prefixedHash): bool {
 		$splitHash = $this->splitHash($prefixedHash);
-		if (empty($splitHash)) {
-			return false;
+		if ($splitHash === null) {
+			return strlen($prefixedHash) === 60 || strlen($prefixedHash) === 40;
 		}
 		$validVersions = [3, 2, 1];
 		$version = $splitHash['version'];

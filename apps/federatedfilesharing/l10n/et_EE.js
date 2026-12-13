@@ -22,7 +22,6 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Jagamine liitpilves",
     "Sharing" : "Jagamine",
     "Federated file sharing" : "Failide jagamine liitpilves",
-    "Provide federated file sharing across servers" : "Toeta failide jagamist liitpilves üle serverite",
     "Confirm data upload to lookup server" : "Kinnita andmete üleslaadimine tuvastusserverisse",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Kui see eelistus on kasutusel, siis kõik kasutajakonto andmed, mille nähtavuseks on märgitud „avaldatud“, sünkroniseeritakse automaatselt välistesse serveritesse ning avaldatakse liitpilve üldises aadressiraamatus.",
     "Enable data upload" : "Luba andmete üleslaadimine",
@@ -67,7 +66,6 @@ OC.L10N.register(
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Soovid lisada kaugjagamise {name} asukohast {owner}@{remote}?",
     "Remote share password" : "Kaugjagamise salasõna",
     "Incoming share could not be processed" : "Sissetulevat kausta ei saanud töödelda",
-    "X (formerly Twitter)" : "X (varasemalt Twitter)",
-    "formerly Twitter" : "varasemalt Twitter"
+    "Provide federated file sharing across servers" : "Toeta failide jagamist liitpilves üle serverite"
 },
 "nplurals=2; plural=(n != 1);");

@@ -7,11 +7,11 @@ import { getCurrentUser } from '@nextcloud/auth'
 import { emit } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { generateUrl } from '@nextcloud/router'
-import logger from './logger.js'
 import {
 	fetchRequestToken,
 	getRequestToken,
 } from './OC/requesttoken.ts'
+import { logger } from './utils/logger.ts'
 
 interface OcJsConfig {
 	auto_logout: boolean
@@ -123,17 +123,41 @@ function registerAutoLogout() {
 		return
 	}
 
+	const logoutCheckInterval = 1000
+	let intervalId = 0
+	let loggingOut = false
 	let lastActive = Date.now()
-	window.addEventListener('mousemove', () => {
+	let lastStored = 0
+	const markActive = () => {
+		// A suspended or throttled tab did not check while it was asleep:
+		// the first activity after it must not cancel an overdue logout
+		if (!loggingOut && logoutCheck()) {
+			return
+		}
 		lastActive = Date.now()
-		localStorage.setItem('lastActive', JSON.stringify(lastActive))
-	})
+		if (lastActive - lastStored < logoutCheckInterval) {
+			return
+		}
+		lastStored = lastActive
+		try {
+			localStorage.setItem('lastActive', JSON.stringify(lastActive))
+		} catch (error) {
+			logger.debug('Could not share the last activity with other tabs', { error })
+		}
+	}
 
-	window.addEventListener('touchstart', () => {
-		lastActive = Date.now()
-		localStorage.setItem('lastActive', JSON.stringify(lastActive))
-	})
+	// Capture phase, as editors may stop the propagation of input events
+	window.addEventListener('mousemove', markActive, { capture: true })
+	// Touch, pen and clicks, including clicks by assistive technology that do not move the mouse
+	window.addEventListener('pointerdown', markActive, { capture: true })
+	window.addEventListener('keydown', markActive, { capture: true })
+	// Text insertion without key events, e.g. dictation
+	window.addEventListener('beforeinput', markActive, { capture: true })
+	// Wheel instead of scroll events, as scripts fire scroll events too
+	window.addEventListener('wheel', markActive, { capture: true, passive: true })
 
+	// Besides other tabs, apps with cross-origin editors (e.g. richdocuments) dispatch
+	// this event in the same window to report activity inside their iframes
 	window.addEventListener('storage', (event) => {
 		if (event.key !== 'lastActive') {
 			return
@@ -144,15 +168,55 @@ function registerAutoLogout() {
 		lastActive = JSON.parse(event.newValue)
 	})
 
-	let intervalId = 0
-	const logoutCheck = () => {
+	/**
+	 * Log out if the session lifetime passed since the last activity in any tab
+	 *
+	 * @return Whether the logout started
+	 */
+	function logoutCheck(): boolean {
+		if (loggingOut) {
+			return true
+		}
 		const timeout = Date.now() - (sessionLifetime ?? 86400) * 1000
-		if (lastActive < timeout) {
-			clearTimeout(intervalId)
-			logger.info('Inactivity timout reached, logging out')
-			const logoutUrl = generateUrl('/logout') + '?requesttoken=' + encodeURIComponent(getRequestToken())
-			window.location.href = logoutUrl
+		// The storage is only read once this tab's own activity is too old
+		if (lastActive >= timeout || getStoredLastActive() >= timeout) {
+			return false
+		}
+		loggingOut = true
+		clearInterval(intervalId)
+		logger.info('Inactivity timeout reached, logging out')
+		const logoutUrl = generateUrl('/logout') + '?requesttoken=' + encodeURIComponent(getRequestToken())
+		window.location.href = logoutUrl
+		return true
+	}
+	intervalId = window.setInterval(logoutCheck, logoutCheckInterval)
+
+	// The interval does not run while the tab is frozen or the device sleeps:
+	// check as soon as the page is back, before any activity is handled
+	const checkWhenVisible = () => {
+		if (document.visibilityState === 'visible') {
+			logoutCheck()
 		}
 	}
-	intervalId = window.setInterval(logoutCheck, 1000)
+	const returnEvents: [EventTarget, string][] = [
+		[document, 'visibilitychange'],
+		[document, 'resume'],
+		[window, 'pageshow'],
+		[window, 'focus'],
+	]
+	for (const [target, event] of returnEvents) {
+		target.addEventListener(event, checkWhenVisible)
+	}
+}
+
+/**
+ * The last activity other tabs stored, as their storage events may not have
+ * reached a tab that was suspended
+ */
+function getStoredLastActive(): number {
+	try {
+		return Number(JSON.parse(localStorage.getItem('lastActive') ?? '0')) || 0
+	} catch {
+		return 0
+	}
 }

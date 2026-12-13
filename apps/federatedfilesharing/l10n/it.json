@@ -20,7 +20,6 @@
     "Federated Cloud Sharing" : "Condivisione cloud federata",
     "Sharing" : "Condivisione",
     "Federated file sharing" : "Condivisione file federata",
-    "Provide federated file sharing across servers" : "Fornisce una condivisione di file federata tra server",
     "Confirm data upload to lookup server" : "Conferma il caricamento dei dati sul server di ricerca",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Se abilitata, tutte le proprietà dell'account (ad esempio l'indirizzo e-mail) con visibilità dell'ambito impostata su \"pubblicato\" verranno automaticamente sincronizzate e trasmesse a un sistema esterno e rese disponibili in una rubrica pubblica globale.",
     "Enable data upload" : "Abilita il caricamento dei dati",
@@ -65,7 +64,6 @@
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Vuoi aggiungere la condivisione remota {name} da {owner}@{remote}?",
     "Remote share password" : "Password della condivisione remota",
     "Incoming share could not be processed" : "Non è stato possibile elaborare la condivisione in entrata",
-    "X (formerly Twitter)" : "X (ex Twitter)",
-    "formerly Twitter" : "precedentemente Twitter"
+    "Provide federated file sharing across servers" : "Fornisce una condivisione di file federata tra server"
 },"pluralForm" :"nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

@@ -6,7 +6,7 @@
 import { runOcc } from '@nextcloud/e2e-test-server'
 import { expect } from '@playwright/test'
 import { test } from '../../support/fixtures/admin-appstore-page.ts'
-import { handlePasswordConfirmation } from '../../support/utils/password-confirmation.ts'
+import { awaitPasswordGuardedRequest } from '../../support/utils/password-confirmation.ts'
 
 test.describe('Settings: App management', () => {
 	test.beforeEach(async ({ appstorePage }) => {
@@ -22,6 +22,12 @@ test.describe('Settings: App management', () => {
 		await appstorePage.appsTable().waitFor({ state: 'visible', timeout: 10000 })
 	})
 
+	test.afterAll(async () => {
+		// Leave the apps the tests toggle in the state the other suites expect
+		await runOcc(['app:disable', 'testing'], { failOnError: false })
+		await runOcc(['app:enable', 'updatenotification'], { failOnError: false })
+	})
+
 	test('Can enable an installed app', async ({ page, appstorePage }) => {
 		// Intercept the enable app request
 		const enableRequest = page.waitForResponse((response) => response.url().includes('/ocs/v2.php/apps/appstore/api/v1/apps/enable'))
@@ -33,11 +39,8 @@ test.describe('Settings: App management', () => {
 
 		await appstorePage.enableButton('QA testing').click({ force: true })
 
-		// Handle password confirmation if needed
-		await handlePasswordConfirmation(page, 'admin')
-
 		// Wait for the API request
-		await enableRequest
+		await awaitPasswordGuardedRequest(page, enableRequest)
 
 		// Wait until we see the disable button for the app
 		await expect(appstorePage.appsTable()).toBeVisible()
@@ -62,11 +65,8 @@ test.describe('Settings: App management', () => {
 
 		await appstorePage.disableButton('Update notification').click({ force: true })
 
-		// Handle password confirmation if needed
-		await handlePasswordConfirmation(page, 'admin')
-
 		// Wait for the API request
-		await disableRequest
+		await awaitPasswordGuardedRequest(page, disableRequest)
 
 		// Wait until we see the enable button for the app
 		await expect(appstorePage.appsTable()).toBeVisible()
@@ -156,7 +156,7 @@ test.describe('Settings: App management', () => {
 		await expect(appstorePage.versionText()).toBeVisible()
 	})
 
-	test('Limit app usage to group', async ({ appstorePage, page }) => {
+	test('Limit app usage to group', async ({ page, appstorePage }) => {
 		// Open the "Active apps" section
 		await appstorePage.openEnabledApps()
 
@@ -178,11 +178,10 @@ test.describe('Settings: App management', () => {
 		// Select the admin option from the dropdown
 		await appstorePage.groupOption('admin').click()
 
-		// Click the Save button
+		// Click the Save button, saving needs a strict password confirmation
+		const limitRequest = page.waitForResponse((response) => response.url().includes('/ocs/v2.php/apps/appstore/api/v1/apps/enable'))
 		await appstorePage.dialogSaveButton().click()
-
-		// Handle password confirmation
-		await handlePasswordConfirmation(page, 'admin')
+		await awaitPasswordGuardedRequest(page, limitRequest)
 
 		// Verify the group is now in the "Limited to groups" list
 		const limitedList = appstorePage.limitedToGroupsList()
@@ -199,10 +198,9 @@ test.describe('Settings: App management', () => {
 		await appstorePage.deselectGroupButton('admin').click()
 
 		// Click Save
+		const unlimitRequest = page.waitForResponse((response) => response.url().includes('/ocs/v2.php/apps/appstore/api/v1/apps/enable'))
 		await appstorePage.dialogSaveButton().click()
-
-		// Handle password confirmation
-		await handlePasswordConfirmation(page, 'admin')
+		await awaitPasswordGuardedRequest(page, unlimitRequest)
 
 		// Verify the "Limited to groups" list is no longer visible
 		await expect(appstorePage.limitedToGroupsList()).toHaveCount(0)

@@ -10,8 +10,13 @@ declare(strict_types=1);
 namespace OC\AppFramework\Bootstrap;
 
 use Closure;
+use NCU\Resource\IResourceType;
+use NCU\Resource\Permission\IPermission;
+use NCU\Resource\Permission\IRestrictionProvider;
+use NCU\Search\IAccountScopedSearchProvider;
 use OC\AppFramework\DependencyInjection\DIContainer;
 use OC\Support\CrashReport\Registry;
+use OCP\App\IAppAccessFilter;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
 use OCP\AppFramework\Middleware;
@@ -41,6 +46,7 @@ use OCP\SetupCheck\ISetupCheck;
 use OCP\Share\IPublicShareTemplateProvider;
 use OCP\SpeechToText\ISpeechToTextProvider;
 use OCP\Support\CrashReport\IReporter;
+use OCP\SystemReport\ISystemReportSection;
 use OCP\Talk\ITalkBackend;
 use OCP\TaskProcessing\ITaskType;
 use OCP\Teams\ITeamResourceProvider;
@@ -51,7 +57,6 @@ use Override;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Throwable;
-use function array_shift;
 
 class RegistrationContext {
 	/** @var ServiceRegistration<ICapability>[] */
@@ -95,6 +100,9 @@ class RegistrationContext {
 
 	/** @var ServiceRegistration<IProvider>[] */
 	private $searchProviders = [];
+
+	/** @var ServiceRegistration<IAccountScopedSearchProvider>[] */
+	private array $accountScopedSearchProviders = [];
 
 	/** @var ServiceRegistration<IAlternativeLogin>[] */
 	private $alternativeLogins = [];
@@ -144,6 +152,9 @@ class RegistrationContext {
 	/** @var ServiceRegistration<ISetupCheck>[] */
 	private array $setupChecks = [];
 
+	/** @var ServiceRegistration<ISystemReportSection>[] */
+	private array $systemReportSections = [];
+
 	/** @var PreviewProviderRegistration[] */
 	private array $previewProviders = [];
 
@@ -170,6 +181,18 @@ class RegistrationContext {
 
 	/** @var class-string<IGlobalScaleService>|null */
 	private ?string $globalScaleService = null;
+
+	/** @var list<ServiceRegistration<IResourceType>> */
+	private array $resourceTypes = [];
+
+	/** @var list<ServiceRegistration<IPermission>> */
+	private array $resourcePermissions = [];
+
+	/** @var list<ServiceRegistration<IRestrictionProvider>> */
+	private array $resourceRestrictionProviders = [];
+
+	/** @var ServiceRegistration<IAppAccessFilter>[] */
+	private array $appAccessFilters = [];
 
 	public function __construct(
 		private LoggerInterface $logger,
@@ -258,6 +281,14 @@ class RegistrationContext {
 			#[\Override]
 			public function registerSearchProvider(string $class): void {
 				$this->context->registerSearchProvider(
+					$this->appId,
+					$class
+				);
+			}
+
+			#[\Override]
+			public function registerAccountScopedSearchProvider(string $class): void {
+				$this->context->registerAccountScopedSearchProvider(
 					$this->appId,
 					$class
 				);
@@ -449,6 +480,14 @@ class RegistrationContext {
 			}
 
 			#[\Override]
+			public function registerSystemReportSection(string $sectionClass): void {
+				$this->context->registerSystemReportSection(
+					$this->appId,
+					$sectionClass
+				);
+			}
+
+			#[\Override]
 			public function registerDeclarativeSettings(string $declarativeSettingsClass): void {
 				$this->context->registerDeclarativeSettings(
 					$this->appId,
@@ -502,6 +541,29 @@ class RegistrationContext {
 					$globalScaleServiceClass
 				);
 			}
+
+			#[\Override]
+			public function registerResourceType(string $class): void {
+				$this->context->registerResourceType($this->appId, $class);
+			}
+
+			#[\Override]
+			public function registerResourcePermission(string $class): void {
+				$this->context->registerResourcePermission($this->appId, $class);
+			}
+
+			#[\Override]
+			public function registerResourceRestrictionProvider(string $class): void {
+				$this->context->registerResourceRestrictionProvider($this->appId, $class);
+			}
+
+			#[\Override]
+			public function registerAppAccessFilter(string $appAccessFilterClass): void {
+				$this->context->registerAppAccessFilter(
+					$this->appId,
+					$appAccessFilterClass
+				);
+			}
 		};
 	}
 
@@ -551,6 +613,10 @@ class RegistrationContext {
 
 	public function registerSearchProvider(string $appId, string $class) {
 		$this->searchProviders[] = new ServiceRegistration($appId, $class);
+	}
+
+	public function registerAccountScopedSearchProvider(string $appId, string $class): void {
+		$this->accountScopedSearchProviders[] = new ServiceRegistration($appId, $class);
 	}
 
 	public function registerAlternativeLogin(string $appId, string $class): void {
@@ -679,6 +745,13 @@ class RegistrationContext {
 	}
 
 	/**
+	 * @psalm-param class-string<ISystemReportSection> $sectionClass
+	 */
+	public function registerSystemReportSection(string $appId, string $sectionClass): void {
+		$this->systemReportSections[] = new ServiceRegistration($appId, $sectionClass);
+	}
+
+	/**
 	 * @psalm-param class-string<IDeclarativeSettingsForm> $declarativeSettingsClass
 	 */
 	public function registerDeclarativeSettings(string $appId, string $declarativeSettingsClass): void {
@@ -728,10 +801,38 @@ class RegistrationContext {
 	}
 
 	/**
+	 * @param class-string<IResourceType> $class
+	 */
+	public function registerResourceType(string $appId, string $class): void {
+		$this->resourceTypes[] = new ServiceRegistration($appId, $class);
+	}
+
+	/**
+	 * @param class-string<IPermission> $class
+	 */
+	public function registerResourcePermission(string $appId, string $class): void {
+		$this->resourcePermissions[] = new ServiceRegistration($appId, $class);
+	}
+
+	/**
+	 * @param class-string<IRestrictionProvider> $class
+	 */
+	public function registerResourceRestrictionProvider(string $appId, string $class): void {
+		$this->resourceRestrictionProviders[] = new ServiceRegistration($appId, $class);
+	}
+
+	/**
+	 * @psalm-param class-string<IAppAccessFilter> $class
+	 */
+	public function registerAppAccessFilter(string $appId, string $class): void {
+		$this->appAccessFilters[] = new ServiceRegistration($appId, $class);
+	}
+
+	/**
 	 * @param App[] $apps
 	 */
 	public function delegateCapabilityRegistrations(array $apps): void {
-		while (($registration = array_shift($this->capabilities)) !== null) {
+		foreach ($this->capabilities as $registration) {
 			$appId = $registration->getAppId();
 			if (!isset($apps[$appId])) {
 				// If we land here something really isn't right. But at least we caught the
@@ -752,13 +853,14 @@ class RegistrationContext {
 				]);
 			}
 		}
+		$this->capabilities = [];
 	}
 
 	/**
 	 * @param App[] $apps
 	 */
 	public function delegateCrashReporterRegistrations(array $apps, Registry $registry): void {
-		while (($registration = array_shift($this->crashReporters)) !== null) {
+		foreach ($this->crashReporters as $registration) {
 			try {
 				$registry->registerLazy($registration->getService());
 			} catch (Throwable $e) {
@@ -768,10 +870,11 @@ class RegistrationContext {
 				]);
 			}
 		}
+		$this->crashReporters = [];
 	}
 
 	public function delegateDashboardPanelRegistrations(IManager $dashboardManager): void {
-		while (($panel = array_shift($this->dashboardPanels)) !== null) {
+		foreach ($this->dashboardPanels as $panel) {
 			try {
 				$dashboardManager->lazyRegisterWidget($panel->getService(), $panel->getAppId());
 			} catch (Throwable $e) {
@@ -781,10 +884,11 @@ class RegistrationContext {
 				]);
 			}
 		}
+		$this->dashboardPanels = [];
 	}
 
 	public function delegateEventListenerRegistrations(IEventDispatcher $eventDispatcher): void {
-		while (($registration = array_shift($this->eventListeners)) !== null) {
+		foreach ($this->eventListeners as $registration) {
 			try {
 				$eventDispatcher->addServiceListener(
 					$registration->getEvent(),
@@ -798,13 +902,14 @@ class RegistrationContext {
 				]);
 			}
 		}
+		$this->eventListeners = [];
 	}
 
 	/**
 	 * @param App[] $apps
 	 */
 	public function delegateContainerRegistrations(array $apps): void {
-		while (($registration = array_shift($this->services)) !== null) {
+		foreach ($this->services as $registration) {
 			$appId = $registration->getAppId();
 			if (!isset($apps[$appId])) {
 				// If we land here something really isn't right. But at least we caught the
@@ -832,8 +937,9 @@ class RegistrationContext {
 				]);
 			}
 		}
+		$this->services = [];
 
-		while (($registration = array_shift($this->aliases)) !== null) {
+		foreach ($this->aliases as $registration) {
 			$appId = $registration->getAppId();
 			if (!isset($apps[$appId])) {
 				// If we land here something really isn't right. But at least we caught the
@@ -857,8 +963,9 @@ class RegistrationContext {
 				]);
 			}
 		}
+		$this->aliases = [];
 
-		while (($registration = array_shift($this->parameters)) !== null) {
+		foreach ($this->parameters as $registration) {
 			$appId = $registration->getAppId();
 			if (!isset($apps[$appId])) {
 				// If we land here something really isn't right. But at least we caught the
@@ -882,6 +989,7 @@ class RegistrationContext {
 				]);
 			}
 		}
+		$this->parameters = [];
 	}
 
 	/**
@@ -896,6 +1004,13 @@ class RegistrationContext {
 	 */
 	public function getSearchProviders(): array {
 		return $this->searchProviders;
+	}
+
+	/**
+	 * @return ServiceRegistration<IAccountScopedSearchProvider>[]
+	 */
+	public function getAccountScopedSearchProviders(): array {
+		return $this->accountScopedSearchProviders;
 	}
 
 	/**
@@ -1056,6 +1171,13 @@ class RegistrationContext {
 	}
 
 	/**
+	 * @return ServiceRegistration<ISystemReportSection>[]
+	 */
+	public function getSystemReportSections(): array {
+		return $this->systemReportSections;
+	}
+
+	/**
 	 * @return ServiceRegistration<ITeamResourceProvider>[]
 	 */
 	public function getTeamResourceProviders(): array {
@@ -1118,5 +1240,33 @@ class RegistrationContext {
 	 */
 	public function getGlobalScaleService(): ?string {
 		return $this->globalScaleService;
+	}
+
+	/**
+	 * @return list<ServiceRegistration<IResourceType>>
+	 */
+	public function getResourceTypes(): array {
+		return $this->resourceTypes;
+	}
+
+	/**
+	 * @return list<ServiceRegistration<IPermission>>
+	 */
+	public function getResourcePermissions(): array {
+		return $this->resourcePermissions;
+	}
+
+	/**
+	 * @return list<ServiceRegistration<IRestrictionProvider>>
+	 */
+	public function getResourceRestrictionProviders(): array {
+		return $this->resourceRestrictionProviders;
+	}
+
+	/**
+	 * @return ServiceRegistration<IAppAccessFilter>[]
+	 */
+	public function getAppAccessFilters(): array {
+		return $this->appAccessFilters;
 	}
 }

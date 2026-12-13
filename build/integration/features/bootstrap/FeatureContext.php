@@ -8,14 +8,13 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 use Behat\Behat\Context\Context;
-use Behat\Behat\Context\SnippetAcceptingContext;
 
 require __DIR__ . '/autoload.php';
 
 /**
  * Features context.
  */
-class FeatureContext implements Context, SnippetAcceptingContext {
+class FeatureContext implements Context {
 	use AppConfiguration;
 	use OccRunner;
 	use ContactsMenu;
@@ -23,6 +22,7 @@ class FeatureContext implements Context, SnippetAcceptingContext {
 	use Search;
 	use WebDav;
 	use Trashbin;
+	use TwoFactorAuth;
 
 	protected function resetAppConfigs(): void {
 		$this->deleteServerConfig('bruteForce', 'whitelist_0');

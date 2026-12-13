@@ -20,28 +20,6 @@ const route = useRoute()
 const router = useRouter()
 const userSettingsStore = useUserSettingsStore()
 
-watch(() => userSettingsStore.isGridView, (enabled: boolean) => {
-	router.replace({
-		...route,
-		query: {
-			...route.query,
-			grid: enabled ? null : undefined,
-		},
-	})
-})
-
-watch(() => userSettingsStore.defaultGridSize, (newSize) => {
-	if (userSettingsStore.isGridView) {
-		router.replace({
-			...route,
-			query: {
-				...route.query,
-				grid: newSize || null,
-			},
-		})
-	}
-})
-
 watch(() => userSettingsStore.showIncompatible, (showIncompatible) => {
 	if (showIncompatible) {
 		router.replace({

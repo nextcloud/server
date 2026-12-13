@@ -46,6 +46,7 @@ use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Security\Events\ValidatePasswordPolicyEvent;
 use OCP\Security\IHasher;
 use OCP\Security\ISecureRandom;
@@ -58,6 +59,7 @@ use OCP\Share\Events\ShareDeletedFromSelfEvent;
 use OCP\Share\Exceptions\AlreadySharedException;
 use OCP\Share\Exceptions\GenericShareException;
 use OCP\Share\Exceptions\ShareNotFound;
+use OCP\Share\Exceptions\ShareTokenException;
 use OCP\Share\IManager;
 use OCP\Share\IProviderFactory;
 use OCP\Share\IShare;
@@ -90,7 +92,6 @@ class ManagerTest extends \Test\TestCase {
 	protected LoggerInterface&MockObject $logger;
 	protected IConfig&MockObject $config;
 	protected ISecureRandom&MockObject $secureRandom;
-	protected IHasher&MockObject $hasher;
 	protected IShareProvider&MockObject $defaultProvider;
 	protected IMountManager&MockObject $mountManager;
 	protected IGroupManager&MockObject $groupManager;
@@ -115,7 +116,6 @@ class ManagerTest extends \Test\TestCase {
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->config = $this->createMock(IConfig::class);
 		$this->secureRandom = $this->createMock(ISecureRandom::class);
-		$this->hasher = $this->createMock(IHasher::class);
 		$this->mountManager = $this->createMock(IMountManager::class);
 		$this->groupManager = $this->createMock(IGroupManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
@@ -179,7 +179,7 @@ class ManagerTest extends \Test\TestCase {
 			$this->logger,
 			$this->config,
 			$this->secureRandom,
-			$this->hasher,
+			Server::get(IHasher::class),
 			$this->mountManager,
 			$this->groupManager,
 			$this->l10nFactory,
@@ -205,7 +205,7 @@ class ManagerTest extends \Test\TestCase {
 				$this->logger,
 				$this->config,
 				$this->secureRandom,
-				$this->hasher,
+				Server::get(IHasher::class),
 				$this->mountManager,
 				$this->groupManager,
 				$this->l10nFactory,
@@ -814,6 +814,61 @@ class ManagerTest extends \Test\TestCase {
 		$this->assertEquals($share, $this->manager->getShareById('default:42'));
 	}
 
+	public function testGetShareByIdOfDisabledInitiatorAsShareOwner(): void {
+		$this->config->method('getAppValue')
+			->willReturnMap([
+				['files_sharing', 'hide_disabled_user_shares', 'yes', 'yes'],
+			]);
+
+		$share = $this->manager->newShare();
+		$share->setShareType(IShare::TYPE_USER)
+			->setShareOwner('owner')
+			->setSharedBy('initiator')
+			->setSharedWith('recipient');
+
+		$this->userManager->method('get')->willReturnMap([
+			['owner', $this->createEnabledUser(true)],
+			['initiator', $this->createEnabledUser(false)],
+		]);
+
+		$this->defaultProvider
+			->expects($this->once())
+			->method('getShareById')
+			->with('42', 'owner')
+			->willReturn($share);
+
+		$this->assertSame($share, $this->manager->getShareById('default:42', 'owner'));
+	}
+
+	public function testGetShareByIdOfDisabledInitiatorAsOtherUser(): void {
+		$this->expectException(ShareNotFound::class);
+		$this->expectExceptionMessage('The requested share does not exist anymore');
+
+		$this->config->method('getAppValue')
+			->willReturnMap([
+				['files_sharing', 'hide_disabled_user_shares', 'yes', 'yes'],
+			]);
+
+		$share = $this->manager->newShare();
+		$share->setShareType(IShare::TYPE_USER)
+			->setShareOwner('owner')
+			->setSharedBy('initiator')
+			->setSharedWith('recipient');
+
+		$this->userManager->method('get')->willReturnMap([
+			['owner', $this->createEnabledUser(true)],
+			['initiator', $this->createEnabledUser(false)],
+		]);
+
+		$this->defaultProvider
+			->expects($this->once())
+			->method('getShareById')
+			->with('42', 'recipient')
+			->willReturn($share);
+
+		$this->manager->getShareById('default:42', 'recipient');
+	}
+
 	public function testGetExpiredShareById(): void {
 		$this->expectException(ShareNotFound::class);
 
@@ -849,16 +904,36 @@ class ManagerTest extends \Test\TestCase {
 		]);
 
 		$this->appConfig->method('getValueBool')->willReturnMap([
+			['core', 'shareapi_enable_link_password_by_default', true],
 			['core', 'shareapi_enforce_links_password', true],
 		]);
 
 		self::invokePrivate($this->manager, 'verifyPassword', [null]);
 	}
 
+	public function testVerifyPasswordEnforcedWithoutDefaultPrompt(): void {
+		$this->config->method('getAppValue')->willReturnMap([
+			['core', 'shareapi_enforce_links_password_excluded_groups', '', ''],
+		]);
+
+		$this->appConfig->method('getValueBool')->willReturnMap([
+			['core', 'shareapi_enable_link_password_by_default', false],
+			['core', 'shareapi_enforce_links_password', true],
+		]);
+
+		$result = self::invokePrivate($this->manager, 'verifyPassword', [null]);
+		$this->assertNull($result);
+	}
+
 	public function testVerifyPasswordNotEnforcedGroup(): void {
 		$this->config->method('getAppValue')->willReturnMap([
 			['core', 'shareapi_enforce_links_password_excluded_groups', '', '["admin"]'],
 			['core', 'shareapi_enforce_links_password', 'no', 'yes'],
+		]);
+
+		$this->appConfig->method('getValueBool')->willReturnMap([
+			['core', 'shareapi_enable_link_password_by_default', true],
+			['core', 'shareapi_enforce_links_password', true],
 		]);
 
 		// Create admin user
@@ -874,6 +949,11 @@ class ManagerTest extends \Test\TestCase {
 		$this->config->method('getAppValue')->willReturnMap([
 			['core', 'shareapi_enforce_links_password_excluded_groups', '', '["admin", "special"]'],
 			['core', 'shareapi_enforce_links_password', 'no', 'yes'],
+		]);
+
+		$this->appConfig->method('getValueBool')->willReturnMap([
+			['core', 'shareapi_enable_link_password_by_default', true],
+			['core', 'shareapi_enforce_links_password', true],
 		]);
 
 		// Create admin user
@@ -935,7 +1015,7 @@ class ManagerTest extends \Test\TestCase {
 	}
 
 	public function createShare($id, int $type, ?Node $node, $sharedWith, $sharedBy, $shareOwner,
-		$permissions, $expireDate = null, $password = null, $attributes = null): IShare&MockObject {
+		int $permissions, $expireDate = null, $password = null, $attributes = null): IShare&MockObject {
 		$share = $this->createMock(IShare::class);
 
 		$share->method('getShareType')->willReturn($type);
@@ -959,6 +1039,13 @@ class ManagerTest extends \Test\TestCase {
 		$share->method('isPasswordProtected')->willReturn(!empty($password));
 
 		return $share;
+	}
+
+	private function createEnabledUser(bool $enabled): IUser&MockObject {
+		$user = $this->createMock(IUser::class);
+		$user->method('isEnabled')->willReturn($enabled);
+
+		return $user;
 	}
 
 	public static function dataGeneralChecks(): array {
@@ -1038,10 +1125,6 @@ class ManagerTest extends \Test\TestCase {
 			],
 			'default',
 		];
-
-		$data[] = [[null, IShare::TYPE_USER, $limitedPermissions, $user2, $user0, $user0, null, null, null], 'Valid permissions are required for sharing', true];
-		$data[] = [[null, IShare::TYPE_GROUP, $limitedPermissions, $group0, $user0, $user0, null, null, null], 'Valid permissions are required for sharing', true];
-		$data[] = [[null, IShare::TYPE_LINK, $limitedPermissions, null, $user0, $user0, null, null, null], 'Valid permissions are required for sharing', true];
 
 		$limitedPermissions[1]['getMountPoint'] = IMovableMount::class;
 
@@ -1199,8 +1282,8 @@ class ManagerTest extends \Test\TestCase {
 		$this->userManager->method('userExists')->willReturnCallBack(fn (string $userId) => $userId === 'user0' || $userId === 'user1');
 
 		$this->userManager->method('get')->willReturnMap([
-			['user0', $this->createMock(IUser::class)],
-			['user1', $this->createMock(IUser::class)],
+			['user0', $this->createEnabledUser(true)],
+			['user1', $this->createEnabledUser(true)],
 		]);
 
 		$this->groupManager->method('groupExists')->willReturnMap([
@@ -1280,8 +1363,8 @@ class ManagerTest extends \Test\TestCase {
 		]);
 
 		$this->userManager->method('get')->willReturnMap([
-			['user0', $this->createMock(IUser::class)],
-			['user1', $this->createMock(IUser::class)],
+			['user0', $this->createEnabledUser(true)],
+			['user1', $this->createEnabledUser(true)],
 		]);
 
 		$userFolder = $this->createMock(IUserFolder::class);
@@ -1521,12 +1604,6 @@ class ManagerTest extends \Test\TestCase {
 				]);
 		}
 
-		$hookListener = $this->createMock(DummyShareManagerListener::class);
-		Util::connectHook('\OC\Share', 'verifyExpirationDate', $hookListener, 'listener');
-		$hookListener->expects($this->once())->method('listener')->with($this->callback(function ($data) use ($future) {
-			return $data['expirationDate'] == $future;
-		}));
-
 		self::invokePrivate($this->manager, 'validateExpirationDateInternal', [$share]);
 
 		$this->assertEquals($expected, $share->getExpirationDate());
@@ -1545,12 +1622,6 @@ class ManagerTest extends \Test\TestCase {
 		$share->setShareType($shareType);
 		$share->setExpirationDate($date);
 
-		$hookListener = $this->createMock(DummyShareManagerListener::class);
-		Util::connectHook('\OC\Share', 'verifyExpirationDate', $hookListener, 'listener');
-		$hookListener->expects($this->once())->method('listener')->with($this->callback(function ($data) use ($expected) {
-			return $data['expirationDate'] == $expected && $data['passwordSet'] === false;
-		}));
-
 		self::invokePrivate($this->manager, 'validateExpirationDateInternal', [$share]);
 
 		$this->assertEquals($expected, $share->getExpirationDate());
@@ -1558,11 +1629,6 @@ class ManagerTest extends \Test\TestCase {
 
 	#[DataProvider('validateExpirationDateInternalProvider')]
 	public function testValidateExpirationDateInternalNoDateNoDefault($shareType): void {
-		$hookListener = $this->createMock(DummyShareManagerListener::class);
-		Util::connectHook('\OC\Share', 'verifyExpirationDate', $hookListener, 'listener');
-		$hookListener->expects($this->once())->method('listener')->with($this->callback(function ($data) {
-			return $data['expirationDate'] === null && $data['passwordSet'] === true;
-		}));
 
 		$share = $this->manager->newShare();
 		$share->setShareType($shareType);
@@ -1599,12 +1665,6 @@ class ManagerTest extends \Test\TestCase {
 				]);
 		}
 
-		$hookListener = $this->createMock(DummyShareManagerListener::class);
-		Util::connectHook('\OC\Share', 'verifyExpirationDate', $hookListener, 'listener');
-		$hookListener->expects($this->once())->method('listener')->with($this->callback(function ($data) use ($expected) {
-			return $data['expirationDate'] == $expected;
-		}));
-
 		self::invokePrivate($this->manager, 'validateExpirationDateInternal', [$share]);
 
 		$this->assertEquals($expected, $share->getExpirationDate());
@@ -1639,62 +1699,9 @@ class ManagerTest extends \Test\TestCase {
 				]);
 		}
 
-		$hookListener = $this->createMock(DummyShareManagerListener::class);
-		Util::connectHook('\OC\Share', 'verifyExpirationDate', $hookListener, 'listener');
-		$hookListener->expects($this->once())->method('listener')->with($this->callback(function ($data) use ($expected) {
-			return $data['expirationDate'] == $expected;
-		}));
-
 		self::invokePrivate($this->manager, 'validateExpirationDateInternal', [$share]);
 
 		$this->assertEquals($expected, $share->getExpirationDate());
-	}
-
-	#[DataProvider('validateExpirationDateInternalProvider')]
-	public function testValidateExpirationDateInternalHookModification($shareType): void {
-		$nextWeek = new \DateTime('now', $this->timezone);
-		$nextWeek->add(new \DateInterval('P7D'));
-		$nextWeek->setTime(23, 59, 59);
-
-		$save = clone $nextWeek;
-
-		$hookListener = $this->createMock(DummyShareManagerListener::class);
-		Util::connectHook('\OC\Share', 'verifyExpirationDate', $hookListener, 'listener');
-		$hookListener->expects($this->once())->method('listener')->willReturnCallback(function ($data): void {
-			$data['expirationDate']->sub(new \DateInterval('P2D'));
-		});
-
-		$share = $this->manager->newShare();
-		$share->setShareType($shareType);
-		$share->setExpirationDate($nextWeek);
-
-		self::invokePrivate($this->manager, 'validateExpirationDateInternal', [$share]);
-
-		$save->sub(new \DateInterval('P2D'));
-		$this->assertEquals($save, $share->getExpirationDate());
-	}
-
-	#[DataProvider('validateExpirationDateInternalProvider')]
-	public function testValidateExpirationDateInternalHookException($shareType): void {
-		$this->expectException(\Exception::class);
-		$this->expectExceptionMessage('Invalid date!');
-
-		$nextWeek = new \DateTime();
-		$nextWeek->add(new \DateInterval('P7D'));
-		$nextWeek->setTime(23, 59, 59);
-
-		$share = $this->manager->newShare();
-		$share->setShareType($shareType);
-		$share->setExpirationDate($nextWeek);
-
-		$hookListener = $this->createMock(DummyShareManagerListener::class);
-		Util::connectHook('\OC\Share', 'verifyExpirationDate', $hookListener, 'listener');
-		$hookListener->expects($this->once())->method('listener')->willReturnCallback(function ($data): void {
-			$data['accepted'] = false;
-			$data['message'] = 'Invalid date!';
-		});
-
-		self::invokePrivate($this->manager, 'validateExpirationDateInternal', [$share]);
 	}
 
 	#[DataProvider('validateExpirationDateInternalProvider')]
@@ -1862,12 +1869,6 @@ class ManagerTest extends \Test\TestCase {
 				['core', 'shareapi_enforce_expire_date', true],
 			]);
 
-		$hookListener = $this->createMock(DummyShareManagerListener::class);
-		Util::connectHook('\OC\Share', 'verifyExpirationDate', $hookListener, 'listener');
-		$hookListener->expects($this->once())->method('listener')->with($this->callback(function ($data) use ($future) {
-			return $data['expirationDate'] == $future;
-		}));
-
 		self::invokePrivate($this->manager, 'validateExpirationDateLink', [$share]);
 
 		$this->assertEquals($expected, $share->getExpirationDate());
@@ -1885,23 +1886,12 @@ class ManagerTest extends \Test\TestCase {
 		$share = $this->manager->newShare();
 		$share->setExpirationDate($date);
 
-		$hookListener = $this->createMock(DummyShareManagerListener::class);
-		Util::connectHook('\OC\Share', 'verifyExpirationDate', $hookListener, 'listener');
-		$hookListener->expects($this->once())->method('listener')->with($this->callback(function ($data) use ($expected) {
-			return $data['expirationDate'] == $expected && $data['passwordSet'] === false;
-		}));
-
 		self::invokePrivate($this->manager, 'validateExpirationDateLink', [$share]);
 
 		$this->assertEquals($expected, $share->getExpirationDate());
 	}
 
 	public function testValidateExpirationDateNoDateNoDefault(): void {
-		$hookListener = $this->createMock(DummyShareManagerListener::class);
-		Util::connectHook('\OC\Share', 'verifyExpirationDate', $hookListener, 'listener');
-		$hookListener->expects($this->once())->method('listener')->with($this->callback(function ($data) {
-			return $data['expirationDate'] === null && $data['passwordSet'] === true;
-		}));
 
 		$share = $this->manager->newShare();
 		$share->setPassword('password');
@@ -1931,12 +1921,6 @@ class ManagerTest extends \Test\TestCase {
 				['core', 'shareapi_enforce_expire_date', false],
 			]);
 
-		$hookListener = $this->createMock(DummyShareManagerListener::class);
-		Util::connectHook('\OC\Share', 'verifyExpirationDate', $hookListener, 'listener');
-		$hookListener->expects($this->once())->method('listener')->with($this->callback(function ($data) use ($expected) {
-			return $data['expirationDate'] == $expected;
-		}));
-
 		self::invokePrivate($this->manager, 'validateExpirationDateLink', [$share]);
 
 		$this->assertEquals($expected, $share->getExpirationDate());
@@ -1965,12 +1949,6 @@ class ManagerTest extends \Test\TestCase {
 				['core', 'shareapi_default_expire_date', true],
 				['core', 'shareapi_enforce_expire_date', false],
 			]);
-
-		$hookListener = $this->createMock(DummyShareManagerListener::class);
-		Util::connectHook('\OC\Share', 'verifyExpirationDate', $hookListener, 'listener');
-		$hookListener->expects($this->once())->method('listener')->with($this->callback(function ($data) use ($expected) {
-			return $data['expirationDate'] == $expected;
-		}));
 
 		self::invokePrivate($this->manager, 'validateExpirationDateLink', [$share]);
 
@@ -2002,59 +1980,9 @@ class ManagerTest extends \Test\TestCase {
 				['core', 'shareapi_enforce_expire_date', false],
 			]);
 
-		$hookListener = $this->createMock(DummyShareManagerListener::class);
-		Util::connectHook('\OC\Share', 'verifyExpirationDate', $hookListener, 'listener');
-		$hookListener->expects($this->once())->method('listener')->with($this->callback(function ($data) use ($expected) {
-			return $data['expirationDate'] == $expected;
-		}));
-
 		self::invokePrivate($this->manager, 'validateExpirationDateLink', [$share]);
 
 		$this->assertEquals($expected, $share->getExpirationDate());
-	}
-
-	public function testValidateExpirationDateHookModification(): void {
-		$nextWeek = new \DateTime('now', $this->timezone);
-		$nextWeek->add(new \DateInterval('P7D'));
-
-		$save = clone $nextWeek;
-		$save->setTime(23, 59, 59);
-		$save->sub(new \DateInterval('P2D'));
-		$save->setTimezone(new \DateTimeZone(date_default_timezone_get()));
-
-		$hookListener = $this->createMock(DummyShareManagerListener::class);
-		Util::connectHook('\OC\Share', 'verifyExpirationDate', $hookListener, 'listener');
-		$hookListener->expects($this->once())->method('listener')->willReturnCallback(function ($data): void {
-			$data['expirationDate']->sub(new \DateInterval('P2D'));
-		});
-
-		$share = $this->manager->newShare();
-		$share->setExpirationDate($nextWeek);
-
-		self::invokePrivate($this->manager, 'validateExpirationDateLink', [$share]);
-
-		$this->assertEquals($save, $share->getExpirationDate());
-	}
-
-	public function testValidateExpirationDateHookException(): void {
-		$this->expectException(\Exception::class);
-		$this->expectExceptionMessage('Invalid date!');
-
-		$nextWeek = new \DateTime();
-		$nextWeek->add(new \DateInterval('P7D'));
-		$nextWeek->setTime(23, 59, 59);
-
-		$share = $this->manager->newShare();
-		$share->setExpirationDate($nextWeek);
-
-		$hookListener = $this->createMock(DummyShareManagerListener::class);
-		Util::connectHook('\OC\Share', 'verifyExpirationDate', $hookListener, 'listener');
-		$hookListener->expects($this->once())->method('listener')->willReturnCallback(function ($data): void {
-			$data['accepted'] = false;
-			$data['message'] = 'Invalid date!';
-		});
-
-		self::invokePrivate($this->manager, 'validateExpirationDateLink', [$share]);
 	}
 
 	public function testValidateExpirationDateExistingShareNoDefault(): void {
@@ -2114,8 +2042,8 @@ class ManagerTest extends \Test\TestCase {
 			->setNode($node)
 			->setPermissions(Constants::PERMISSION_ALL);
 
-		$sharedBy = $this->createMock(IUser::class);
-		$sharedWith = $this->createMock(IUser::class);
+		$sharedBy = $this->createEnabledUser(true);
+		$sharedWith = $this->createEnabledUser(true);
 
 		$this->groupManager
 			->method('getUserGroupIds')
@@ -2181,11 +2109,11 @@ class ManagerTest extends \Test\TestCase {
 			->setNode($node)
 			->setPermissions(Constants::PERMISSION_ALL);
 
-		$sharedBy = $this->createMock(IUser::class);
+		$sharedBy = $this->createEnabledUser(true);
 		$sharedBy
 			->method('getUID')
 			->willReturn('sharedBy');
-		$sharedWith = $this->createMock(IUser::class);
+		$sharedWith = $this->createEnabledUser(true);
 
 		$this->groupManager
 			->method('getUserGroupIds')
@@ -2369,8 +2297,8 @@ class ManagerTest extends \Test\TestCase {
 			->setProviderId('foo')
 			->setId('bar');
 
-		$sharedWith = $this->createMock(IUser::class);
-		$sharedBy = $this->createMock(IUser::class);
+		$sharedWith = $this->createEnabledUser(true);
+		$sharedBy = $this->createEnabledUser(true);
 		$sharedBy
 			->method('getUID')
 			->willReturn('sharedBy');
@@ -3171,15 +3099,17 @@ class ManagerTest extends \Test\TestCase {
 			->with('user1')
 			->willReturn($userFolder);
 
-		$user1 = $this->createMock(IUser::class);
+		$user1 = $this->createEnabledUser(true);
 		$user1
 			->method('getUID')
 			->willReturn('user1');
 
 		$this->userManager
 			->method('get')
-			->with('user1')
-			->willReturn($user1);
+			->willReturnMap([
+				['user1', $user1],
+				['user2', $this->createEnabledUser(true)],
+			]);
 
 		$share = $this->manager->newShare()
 			->setShareType(IShare::TYPE_USER)
@@ -3258,6 +3188,83 @@ class ManagerTest extends \Test\TestCase {
 		$share->expects($this->once())
 			->method('setTarget')
 			->with('/target');
+
+		$manager->createShare($share);
+	}
+
+	public function testCreateShareUserAlreadySharedReusesExistingShare(): void {
+		/** @var Manager&MockObject $manager */
+		$manager = $this->createManagerMock()
+			->onlyMethods(['generalChecks', 'userCreateChecks', 'pathCreateChecks'])
+			->getMock();
+
+		$shareOwner = $this->createMock(IUser::class);
+		$shareOwner->method('getUID')->willReturn('shareOwner');
+
+		$path = $this->createMock(File::class);
+		$path->method('getOwner')->willReturn($shareOwner);
+		$path->method('getName')->willReturn('target');
+		$path->method('getStorage')->willReturn($this->createMock(IStorage::class));
+
+		$share = $this->createShare(null, IShare::TYPE_USER, $path, 'sharedWith', 'sharedBy', null, Constants::PERMISSION_ALL);
+		$existingShare = $this->createShare('42', IShare::TYPE_USER, $path, 'sharedWith', 'shareOwner', 'shareOwner', Constants::PERMISSION_READ);
+
+		$this->config->method('getAppValue')
+			->willReturnMap([
+				['files_sharing', 'hide_disabled_user_shares', 'yes', 'yes'],
+			]);
+		$this->userManager->method('get')->willReturnMap([
+			['shareOwner', $this->createEnabledUser(true)],
+		]);
+
+		$manager->method('userCreateChecks')
+			->willThrowException(new AlreadySharedException('Already shared', $existingShare));
+
+		$this->defaultProvider->expects($this->never())
+			->method('create');
+
+		$existingShare->expects($this->once())
+			->method('setNode')
+			->with($path);
+
+		$this->assertSame($existingShare, $manager->createShare($share));
+	}
+
+	public function testCreateShareUserAlreadySharedByDisabledInitiator(): void {
+		$this->expectException(AlreadySharedException::class);
+
+		/** @var Manager&MockObject $manager */
+		$manager = $this->createManagerMock()
+			->onlyMethods(['generalChecks', 'userCreateChecks', 'pathCreateChecks'])
+			->getMock();
+
+		$shareOwner = $this->createMock(IUser::class);
+		$shareOwner->method('getUID')->willReturn('shareOwner');
+
+		$path = $this->createMock(File::class);
+		$path->method('getOwner')->willReturn($shareOwner);
+		$path->method('getName')->willReturn('target');
+		$path->method('getStorage')->willReturn($this->createMock(IStorage::class));
+
+		$share = $this->createShare(null, IShare::TYPE_USER, $path, 'sharedWith', 'shareOwner', null, Constants::PERMISSION_ALL);
+		$existingShare = $this->createShare('42', IShare::TYPE_USER, $path, 'sharedWith', 'initiator', 'shareOwner', Constants::PERMISSION_READ);
+
+		$this->config->method('getAppValue')
+			->willReturnMap([
+				['files_sharing', 'hide_disabled_user_shares', 'yes', 'yes'],
+			]);
+		$this->userManager->method('get')->willReturnMap([
+			['shareOwner', $this->createEnabledUser(true)],
+			['initiator', $this->createEnabledUser(false)],
+		]);
+
+		$manager->method('userCreateChecks')
+			->willThrowException(new AlreadySharedException('Already shared', $existingShare));
+
+		$this->defaultProvider->expects($this->never())
+			->method('create');
+		$this->dispatcher->expects($this->never())
+			->method('dispatchTyped');
 
 		$manager->createShare($share);
 	}
@@ -3363,11 +3370,6 @@ class ManagerTest extends \Test\TestCase {
 			->method('setLinkParent')
 			->with($share);
 
-		$this->hasher->expects($this->once())
-			->method('hash')
-			->with('password')
-			->willReturn('hashed');
-
 		$this->secureRandom->method('generate')
 			->willReturn('token');
 
@@ -3411,7 +3413,8 @@ class ManagerTest extends \Test\TestCase {
 		$this->assertEquals('/target', $share->getTarget());
 		$this->assertSame($date, $share->getExpirationDate());
 		$this->assertEquals('token', $share->getToken());
-		$this->assertEquals('hashed', $share->getPassword());
+		$this->assertTrue($share->isPasswordHashed());
+		$this->assertNotEmpty($share->getPassword());
 	}
 
 	public function testCreateShareMail(): void {
@@ -3499,6 +3502,72 @@ class ManagerTest extends \Test\TestCase {
 		$this->assertSame('shareOwner', $share->getShareOwner());
 		$this->assertEquals('/target', $share->getTarget());
 		$this->assertEquals('token', $share->getToken());
+	}
+
+	public function testCreateShareMailSendsClearPassword(): void {
+		$manager = $this->createManagerMock()
+			->onlyMethods([
+				'generalChecks',
+				'pathCreateChecks',
+				'validateExpirationDateLink',
+				'verifyPassword',
+				'setLinkParent',
+			])
+			->getMock();
+
+		$shareOwner = $this->createMock(IUser::class);
+		$shareOwner->method('getUID')->willReturn('shareOwner');
+
+		$path = $this->createMock(File::class);
+		$path->method('getOwner')->willReturn($shareOwner);
+		$path->method('getName')->willReturn('target');
+		$path->method('getId')->willReturn(1);
+		$path->method('getStorage')->willReturn($this->createMock(IStorage::class));
+
+		$share = $this->manager->newShare();
+		$share->setShareType(IShare::TYPE_EMAIL)
+			->setNode($path)
+			->setSharedBy('sharedBy')
+			->setPermissions(Constants::PERMISSION_ALL)
+			->setMailSend(true)
+			->setPassword('password');
+
+		$manager->method('validateExpirationDateLink')->willReturnArgument(0);
+		$manager->expects($this->once())
+			->method('verifyPassword')
+			->with('password');
+
+		$this->secureRandom->method('generate')
+			->willReturn('token');
+		$this->config->method('getSystemValueBool')
+			->with('sharing.enable_share_mail', true)
+			->willReturn(true);
+
+		$storedPassword = null;
+		$this->defaultProvider
+			->expects($this->once())
+			->method('create')
+			->willReturnCallback(function (Share $share) use (&$storedPassword): Share {
+				$storedPassword = $share->getPassword();
+				$storedShare = clone $share;
+				return $storedShare->setId('42');
+			});
+
+		$mailedPassword = null;
+		$this->defaultProvider
+			->expects($this->once())
+			->method('sendMailNotification')
+			->willReturnCallback(function (IShare $share) use (&$mailedPassword): bool {
+				$mailedPassword = $share->getPassword();
+				return true;
+			});
+
+		$createdShare = $manager->createShare($share);
+
+		$this->assertTrue(Server::get(IHasher::class)->verify('password', $storedPassword));
+		$this->assertSame('password', $mailedPassword);
+		$this->assertSame($storedPassword, $createdShare->getPassword());
+		$this->assertTrue($createdShare->isPasswordHashed());
 	}
 
 	public function testCreateShareHookError(): void {
@@ -3684,6 +3753,86 @@ class ManagerTest extends \Test\TestCase {
 
 		$this->assertCount(1, $shares);
 		$this->assertSame($share, $shares[0]);
+	}
+
+	public function testGetSharesByOfDisabledInitiatorAsShareOwner(): void {
+		$this->config->method('getAppValue')
+			->willReturnMap([
+				['files_sharing', 'hide_disabled_user_shares', 'yes', 'yes'],
+			]);
+
+		$share = $this->manager->newShare();
+		$share->setShareType(IShare::TYPE_USER)
+			->setShareOwner('owner')
+			->setSharedBy('initiator')
+			->setSharedWith('recipient');
+
+		$this->userManager->method('get')->willReturnMap([
+			['owner', $this->createEnabledUser(true)],
+			['initiator', $this->createEnabledUser(false)],
+		]);
+
+		$this->defaultProvider->expects($this->once())
+			->method('getSharesBy')
+			->willReturn([$share]);
+
+		$shares = $this->manager->getSharesBy('owner', IShare::TYPE_USER, $this->createMock(Folder::class), true, -1, 0);
+
+		$this->assertCount(1, $shares);
+		$this->assertSame($share, $shares[0]);
+	}
+
+	public function testGetSharesByOfDisabledInitiatorAsOtherUser(): void {
+		$this->config->method('getAppValue')
+			->willReturnMap([
+				['files_sharing', 'hide_disabled_user_shares', 'yes', 'yes'],
+			]);
+
+		$share = $this->manager->newShare();
+		$share->setShareType(IShare::TYPE_USER)
+			->setShareOwner('owner')
+			->setSharedBy('initiator')
+			->setSharedWith('recipient');
+
+		$this->userManager->method('get')->willReturnMap([
+			['owner', $this->createEnabledUser(true)],
+			['initiator', $this->createEnabledUser(false)],
+			['resharer', $this->createEnabledUser(true)],
+		]);
+
+		$this->defaultProvider->expects($this->once())
+			->method('getSharesBy')
+			->willReturn([$share]);
+
+		$shares = $this->manager->getSharesBy('resharer', IShare::TYPE_USER, $this->createMock(Folder::class), true, -1, 0);
+
+		$this->assertCount(0, $shares);
+	}
+
+	public function testGetSharedWithOfDisabledInitiator(): void {
+		$this->config->method('getAppValue')
+			->willReturnMap([
+				['files_sharing', 'hide_disabled_user_shares', 'yes', 'yes'],
+			]);
+
+		$share = $this->manager->newShare();
+		$share->setShareType(IShare::TYPE_USER)
+			->setShareOwner('owner')
+			->setSharedBy('initiator')
+			->setSharedWith('recipient');
+
+		$this->userManager->method('get')->willReturnMap([
+			['owner', $this->createEnabledUser(true)],
+			['initiator', $this->createEnabledUser(false)],
+		]);
+
+		$this->defaultProvider->expects($this->once())
+			->method('getSharedWith')
+			->willReturn([$share]);
+
+		$shares = $this->manager->getSharedWith('recipient', IShare::TYPE_USER);
+
+		$this->assertCount(0, $shares);
 	}
 
 	/**
@@ -4129,46 +4278,106 @@ class ManagerTest extends \Test\TestCase {
 	}
 
 	public function testCheckPasswordInvalidPassword(): void {
-		$share = $this->createMock(IShare::class);
-		$share->method('getShareType')->willReturn(IShare::TYPE_LINK);
-		$share->method('getPassword')->willReturn('password');
-		$share->method('isPasswordProtected')->willReturn(true);
+		$passwordHash = Server::get(IHasher::class)->hash('password');
 
-		$this->hasher->method('verify')->with('invalidpassword', 'password', '')->willReturn(false);
+		$share = $this->manager->newShare()
+			->setShareType(IShare::TYPE_LINK)
+			->setPasswordHash($passwordHash);
 
 		$this->assertFalse($this->manager->checkPassword($share, 'invalidpassword'));
 	}
 
 	public function testCheckPasswordValidPassword(): void {
-		$share = $this->createMock(IShare::class);
-		$share->method('getShareType')->willReturn(IShare::TYPE_LINK);
-		$share->method('getPassword')->willReturn('passwordHash');
-		$share->method('isPasswordProtected')->willReturn(true);
+		$passwordHash = Server::get(IHasher::class)->hash('password');
 
-		$this->hasher->method('verify')->with('password', 'passwordHash', '')->willReturn(true);
+		$share = $this->manager->newShare()
+			->setShareType(IShare::TYPE_LINK)
+			->setPasswordHash($passwordHash);
 
 		$this->assertTrue($this->manager->checkPassword($share, 'password'));
 	}
 
-	public function testCheckPasswordUpdateShare(): void {
-		$share = $this->manager->newShare();
-		$share->setShareType(IShare::TYPE_LINK)
-			->setPassword('passwordHash');
+	public static function dataHasherAlgorithm(): array {
+		$algorithms = [
+			PASSWORD_BCRYPT,
+		];
 
-		$this->hasher->method('verify')->with('password', 'passwordHash', '')
-			->willReturnCallback(function ($pass, $hash, &$newHash) {
-				$newHash = 'newHash';
+		if (\defined('PASSWORD_ARGON2I')) {
+			$algorithms[] = PASSWORD_ARGON2I;
+		}
 
-				return true;
-			});
+		if (\defined('PASSWORD_ARGON2ID')) {
+			$algorithms[] = PASSWORD_ARGON2ID;
+		}
+
+		return array_map(static fn (string $algorithm): array => [$algorithm], $algorithms);
+	}
+
+	#[DataProvider('dataHasherAlgorithm')]
+	public function testCheckPasswordUpdateShareNoRehash(string $algorithm): void {
+		$hasher = Server::get(IHasher::class);
+		$this->invokePrivate($hasher, 'forcedAlgorithm', [$algorithm]);
+
+		$passwordHash = $hasher->hash('password');
+		$this->assertEquals((match ($algorithm) {
+			PASSWORD_ARGON2ID => 3,
+			PASSWORD_ARGON2I => 2,
+			PASSWORD_BCRYPT => 1,
+		}), (int)(explode('|', $passwordHash)[0]));
+
+		$share = $this->manager->newShare()
+			->setShareType(IShare::TYPE_LINK)
+			->setPasswordHash($passwordHash);
+
+		$this->defaultProvider->expects($this->never())->method('update');
+
+		$this->assertTrue($this->manager->checkPassword($share, 'password'));
+
+		$this->invokePrivate($hasher, 'forcedAlgorithm', [null]);
+	}
+
+	#[DataProvider('dataHasherAlgorithm')]
+	public function testCheckPasswordUpdateShare(string $algorithm): void {
+		$hasher = Server::get(IHasher::class);
+		$this->invokePrivate($hasher, 'forcedAlgorithm', [$algorithm]);
+
+		$passwordHash = $hasher->hash('password');
+		$this->assertEquals((match ($algorithm) {
+			PASSWORD_ARGON2ID => 3,
+			PASSWORD_ARGON2I => 2,
+			PASSWORD_BCRYPT => 1,
+		}), (int)(explode('|', $passwordHash)[0]));
+
+		$previousHasherOptions = $this->invokePrivate($hasher, 'options');
+
+		// Make sure the hasher wants to rehash the password
+		$this->invokePrivate(
+			$hasher,
+			'options',
+			[
+				[
+					'threads' => $previousHasherOptions['threads'] ?? 1,
+					'memory_cost' => ($previousHasherOptions['memory_cost'] ?? PASSWORD_ARGON2_DEFAULT_MEMORY_COST) + 1,
+					'time_cost' => ($previousHasherOptions['time_cost'] ?? PASSWORD_ARGON2_DEFAULT_TIME_COST) + 1,
+					'cost' => ($previousHasherOptions['cost'] ?? PASSWORD_BCRYPT_DEFAULT_COST) + 1,
+				],
+			],
+		);
+
+		$share = $this->manager->newShare()
+			->setShareType(IShare::TYPE_LINK)
+			->setPasswordHash($passwordHash);
 
 		$this->defaultProvider->expects($this->once())
 			->method('update')
-			->with($this->callback(function (IShare $share) {
-				return $share->getPassword() === 'newHash';
+			->with($this->callback(function (IShare $share) use ($passwordHash) {
+				return $share->getPassword() !== null && $share->isPasswordHashed() && $share->getPassword() !== $passwordHash;
 			}));
 
 		$this->assertTrue($this->manager->checkPassword($share, 'password'));
+
+		$this->invokePrivate($hasher, 'options', [$previousHasherOptions]);
+		$this->invokePrivate($hasher, 'forcedAlgorithm', [null]);
 	}
 
 	public function testUpdateShareCantChangeShareType(): void {
@@ -4394,11 +4603,6 @@ class ManagerTest extends \Test\TestCase {
 		$manager->expects($this->once())->method('validateExpirationDateLink')->with($share);
 		$manager->expects($this->once())->method('verifyPassword')->with('password');
 
-		$this->hasher->expects($this->once())
-			->method('hash')
-			->with('password')
-			->willReturn('hashed');
-
 		$this->defaultProvider->expects($this->once())
 			->method('update')
 			->with($share)
@@ -4474,9 +4678,6 @@ class ManagerTest extends \Test\TestCase {
 		$manager->expects($this->never())->method('pathCreateChecks');
 		$manager->expects($this->never())->method('validateExpirationDateLink');
 
-		$this->hasher->expects($this->never())
-			->method('hash');
-
 		$this->defaultProvider->expects($this->never())
 			->method('update');
 
@@ -4491,6 +4692,121 @@ class ManagerTest extends \Test\TestCase {
 		$hookListener3 = $this->createMock(DummyShareManagerListener::class);
 		Util::connectHook('OCP\Share', 'post_update_permissions', $hookListener3, 'post');
 		$hookListener3->expects($this->never())->method('post');
+
+		$manager->updateShare($share);
+	}
+
+	public function testUpdateShareLogsAttributesAndTokenChanges(): void {
+		$manager = $this->createManagerMock()
+			->onlyMethods([
+				'getShareById',
+				'generalChecks',
+				'pathCreateChecks',
+			])
+			->getMock();
+
+		$originalShare = $this->manager->newShare();
+		$originalShare->setShareType(IShare::TYPE_LINK)
+			->setToken('oldtoken')
+			->setPermissions(1);
+
+		$file = $this->createMock(File::class);
+		$file->method('getId')->willReturn(100);
+
+		$attributes = $this->manager->newShare()->newAttributes();
+		$attributes->setAttribute('permissions', 'download', false);
+		$share = $this->manager->newShare();
+		$share->setProviderId('foo')
+			->setId('42')
+			->setShareType(IShare::TYPE_LINK)
+			->setToken('newtoken')
+			->setHideDownload(true)
+			->setAttributes($attributes)
+			->setSharedBy('owner')
+			->setShareOwner('owner')
+			->setNode($file)
+			->setPermissions(1);
+
+		$manager->expects($this->once())->method('getShareById')->with('foo:42')->willReturn($originalShare);
+		$this->defaultProvider->expects($this->once())
+			->method('update')
+			->with($share)
+			->willReturn($share);
+
+		$auditEvents = [];
+		$this->dispatcher->method('dispatchTyped')
+			->willReturnCallback(function (Event $event) use (&$auditEvents): void {
+				if ($event instanceof CriticalActionPerformedEvent) {
+					$auditEvents[$event->getOperation()] = $event;
+				}
+			});
+
+		$manager->updateShare($share);
+
+		$this->assertSame(['sharing.share.attributes_updated', 'sharing.share.token_updated'], array_keys($auditEvents));
+		$this->assertSame(
+			'The attributes of the share of the %s with ID "%s" were updated: hide download "%s", attributes "%s" (Share ID: %s)',
+			$auditEvents['sharing.share.attributes_updated']->getLogMessage(),
+		);
+		$this->assertSame([
+			'itemType' => 'file',
+			'itemSource' => 100,
+			'hideDownload' => 'enabled',
+			'attributes' => 'permissions.download=false',
+			'id' => '42',
+			'shareType' => IShare::TYPE_LINK,
+		], $auditEvents['sharing.share.attributes_updated']->getParameters());
+		$this->assertSame(
+			'The link token of the share of the %s with ID "%s" was changed (Share ID: %s)',
+			$auditEvents['sharing.share.token_updated']->getLogMessage(),
+		);
+		$this->assertSame([
+			'itemType' => 'file',
+			'itemSource' => 100,
+			'id' => '42',
+			'shareType' => IShare::TYPE_LINK,
+		], $auditEvents['sharing.share.token_updated']->getParameters());
+	}
+
+	public function testUpdateShareWithoutAttributesOrTokenChangeDoesNotLog(): void {
+		$manager = $this->createManagerMock()
+			->onlyMethods([
+				'getShareById',
+				'generalChecks',
+				'pathCreateChecks',
+			])
+			->getMock();
+
+		$attributes = $this->manager->newShare()->newAttributes();
+		$attributes->setAttribute('permissions', 'download', false);
+		$originalShare = $this->manager->newShare();
+		$originalShare->setShareType(IShare::TYPE_LINK)
+			->setToken('token')
+			->setHideDownload(true)
+			->setAttributes($attributes)
+			->setPermissions(1);
+
+		$sameAttributes = $this->manager->newShare()->newAttributes();
+		$sameAttributes->setAttribute('permissions', 'download', false);
+		$share = $this->manager->newShare();
+		$share->setProviderId('foo')
+			->setId('42')
+			->setShareType(IShare::TYPE_LINK)
+			->setToken('token')
+			->setHideDownload(true)
+			->setAttributes($sameAttributes)
+			->setSharedBy('owner')
+			->setShareOwner('owner')
+			->setNode($this->createMock(File::class))
+			->setPermissions(1);
+
+		$manager->expects($this->once())->method('getShareById')->with('foo:42')->willReturn($originalShare);
+		$this->defaultProvider->expects($this->once())
+			->method('update')
+			->with($share)
+			->willReturn($share);
+
+		$this->dispatcher->expects($this->never())->method('dispatchTyped');
 
 		$manager->updateShare($share);
 	}
@@ -4534,11 +4850,6 @@ class ManagerTest extends \Test\TestCase {
 		$manager->expects($this->once())->method('verifyPassword')->with('password');
 		$manager->expects($this->once())->method('pathCreateChecks')->with($file);
 		$manager->expects($this->once())->method('validateExpirationDateLink');
-
-		$this->hasher->expects($this->once())
-			->method('hash')
-			->with('password')
-			->willReturn('hashed');
 
 		$this->defaultProvider->expects($this->once())
 			->method('update')
@@ -4614,11 +4925,6 @@ class ManagerTest extends \Test\TestCase {
 		$manager->expects($this->once())->method('pathCreateChecks')->with($file);
 		$manager->expects($this->once())->method('validateExpirationDateLink');
 
-		$this->hasher->expects($this->once())
-			->method('hash')
-			->with('password')
-			->willReturn('hashed');
-
 		$this->defaultProvider->expects($this->once())
 			->method('update')
 			->with($share, 'password')
@@ -4692,16 +4998,6 @@ class ManagerTest extends \Test\TestCase {
 		$manager->expects($this->once())->method('verifyPassword')->with('password');
 		$manager->expects($this->once())->method('pathCreateChecks')->with($file);
 		$manager->expects($this->once())->method('validateExpirationDateLink');
-
-		$this->hasher->expects($this->once())
-			->method('verify')
-			->with('password', 'anotherPasswordHash')
-			->willReturn(false);
-
-		$this->hasher->expects($this->once())
-			->method('hash')
-			->with('password')
-			->willReturn('hashed');
 
 		$this->defaultProvider->expects($this->once())
 			->method('update')
@@ -4780,10 +5076,6 @@ class ManagerTest extends \Test\TestCase {
 		$manager->expects($this->never())->method('pathCreateChecks');
 		$manager->expects($this->never())->method('validateExpirationDateLink');
 
-		// If the password is empty, we have nothing to hash
-		$this->hasher->expects($this->never())
-			->method('hash');
-
 		$this->defaultProvider->expects($this->never())
 			->method('update');
 
@@ -4847,10 +5139,6 @@ class ManagerTest extends \Test\TestCase {
 		$manager->expects($this->once())->method('verifyPassword');
 		$manager->expects($this->never())->method('pathCreateChecks');
 		$manager->expects($this->never())->method('validateExpirationDateLink');
-
-		// If the password is empty, we have nothing to hash
-		$this->hasher->expects($this->never())
-			->method('hash');
 
 		$this->defaultProvider->expects($this->never())
 			->method('update');
@@ -4916,10 +5204,6 @@ class ManagerTest extends \Test\TestCase {
 		$manager->expects($this->never())->method('pathCreateChecks');
 		$manager->expects($this->never())->method('validateExpirationDateLink');
 
-		// If the password is empty, we have nothing to hash
-		$this->hasher->expects($this->never())
-			->method('hash');
-
 		$this->defaultProvider->expects($this->never())
 			->method('update');
 
@@ -4983,12 +5267,6 @@ class ManagerTest extends \Test\TestCase {
 		$manager->expects($this->never())->method('verifyPassword');
 		$manager->expects($this->never())->method('pathCreateChecks');
 		$manager->expects($this->never())->method('validateExpirationDateLink');
-
-		// If the old & new passwords are the same, we don't do anything
-		$this->hasher->expects($this->never())
-			->method('verify');
-		$this->hasher->expects($this->never())
-			->method('hash');
 
 		$this->defaultProvider->expects($this->never())
 			->method('update');
@@ -5054,12 +5332,6 @@ class ManagerTest extends \Test\TestCase {
 		$manager->expects($this->never())->method('pathCreateChecks');
 		$manager->expects($this->never())->method('validateExpirationDateLink');
 
-		// If the old & new passwords are the same, we don't do anything
-		$this->hasher->expects($this->never())
-			->method('verify');
-		$this->hasher->expects($this->never())
-			->method('hash');
-
 		$this->defaultProvider->expects($this->never())
 			->method('update');
 
@@ -5123,12 +5395,6 @@ class ManagerTest extends \Test\TestCase {
 		$manager->expects($this->never())->method('verifyPassword');
 		$manager->expects($this->never())->method('pathCreateChecks');
 		$manager->expects($this->never())->method('validateExpirationDateLink');
-
-		// If the old & new passwords are the same, we don't do anything
-		$this->hasher->expects($this->never())
-			->method('verify');
-		$this->hasher->expects($this->never())
-			->method('hash');
 
 		$this->defaultProvider->expects($this->never())
 			->method('update');
@@ -5663,6 +5929,103 @@ class ManagerTest extends \Test\TestCase {
 		}
 
 		$this->assertSame($expected, $manager->currentUserCanEnumerateTargetUser($currentUser, $targetUser));
+	}
+
+	public function testDuplicateCustomTokens(): void {
+		$factory = new DummyFactory2($this->createMock(ContainerInterface::class));
+		$manager = $this->createManager($factory);
+		$factory->setProvider($this->defaultProvider);
+
+		$this->config
+			->method('getAppValue')
+			->willReturnMap([
+				['core', 'shareapi_enabled', 'yes', 'yes'],
+				['core', 'shareapi_allow_links', 'yes', 'yes'],
+				['core', 'shareapi_allow_links_exclude_groups', '[]', '[]'],
+				['core', 'shareapi_enforce_links_password_excluded_groups', '', ''],
+			]);
+
+		$owner1 = $this->createMock(IUser::class);
+		$owner1->method('getUID')->willReturn('alice');
+		$owner1->method('isEnabled')->willReturn(true);
+
+		$this->userManager->method('get')->willReturn($owner1);
+
+		$storage1 = $this->createMock(IStorage::class);
+		$storage1->method('instanceOfStorage')->willReturn(false);
+
+		$node1 = $this->createMock(File::class);
+		$node1->method('getId')->willReturn(1);
+		$node1->method('getPermissions')->willReturn(Constants::PERMISSION_ALL);
+		$node1->method('getStorage')->willReturn($storage1);
+
+		$userFolder1 = $this->createMock(IUserFolder::class);
+		$userFolder1->method('getById')->willReturn([$node1]);
+		$userFolder1->method('getFirstNodeById')->willReturn($node1);
+		$this->rootFolder->method('getUserFolder')->willReturn($userFolder1);
+
+		$share1 = $manager->newShare();
+		$share1->setId(1)
+			->setProviderId('prov')
+			->setShareType(IShare::TYPE_LINK)
+			->setSharedBy('alice')
+			->setShareOwner('alice')
+			->setNode($node1)
+			->setPermissions(Constants::PERMISSION_READ)
+			->setToken('abc123');
+
+		$owner2 = $this->createMock(IUser::class);
+		$owner2->method('getUID')->willReturn('bob');
+		$owner2->method('isEnabled')->willReturn(true);
+
+		$this->userManager->method('get')->willReturn($owner2);
+
+		$storage2 = $this->createMock(IStorage::class);
+		$storage2->method('instanceOfStorage')->willReturn(false);
+
+		$node2 = $this->createMock(File::class);
+		$node2->method('getId')->willReturn(2);
+		$node2->method('getPermissions')->willReturn(Constants::PERMISSION_ALL);
+		$node2->method('getStorage')->willReturn($storage2);
+
+		$userFolder2 = $this->createMock(IUserFolder::class);
+		$userFolder2->method('getById')->willReturn([$node2]);
+		$userFolder2->method('getFirstNodeById')->willReturn($node2);
+		$this->rootFolder->method('getUserFolder')->willReturn($userFolder2);
+
+		$share2 = $manager->newShare();
+		$share2->setId(2)
+			->setProviderId('prov')
+			->setShareType(IShare::TYPE_LINK)
+			->setSharedBy('bob')
+			->setShareOwner('bob')
+			->setNode($node2)
+			->setPermissions(Constants::PERMISSION_READ)
+			->setToken('def456');
+
+		$this->defaultProvider
+			->method('create')
+			->willReturnCallback(fn (IShare $share) => $share->getId() === $share2->getId() ? $share2 : $share1);
+		$this->defaultProvider
+			->method('getShareById')
+			->willReturnCallback(fn ($id) => $id === '2' ? $share2 : $share1);
+		$this->defaultProvider->method('update')
+			->willReturnCallback(fn (IShare $share) => $share->getId() === $share2->getId() ? $share2 : $share1);
+		$this->defaultProvider->method('getShareByToken')->with('abc123')->willReturn($share1);
+
+		$this->manager->createShare($share1);
+
+		// It is currently not possible to set a custome token on share creation
+		// so emulate the behavior by creating the share first with a randomly
+		// generated unique share token and then update the share with the
+		// duplicate token
+		$share2 = $manager->createShare($share2);
+		$share2->setToken('abc123');
+
+		$this->expectException(ShareTokenException::class);
+		$share2 = $manager->updateShare($share2);
+
+		$this->assertNotEquals($share1->getToken(), $share2->getToken());
 	}
 }
 

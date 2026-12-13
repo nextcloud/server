@@ -37,7 +37,7 @@ test.describe('Files: Favorites', () => {
 		const favoriteAction = filesListPage.getActionButtonInMenu(menu, 'favorite')
 		await expect(favoriteAction).toContainText('Add to favorites')
 
-		await toggleFavorite(page, 'file.txt', () => favoriteAction.click())
+		await toggleFavorite(page, 'file.txt', () => filesListPage.triggerActionForFile('file.txt', 'favorite'))
 
 		await expect(filesListPage.getFavoriteIconForFile('file.txt')).toBeVisible()
 	})
@@ -54,7 +54,7 @@ test.describe('Files: Favorites', () => {
 		const favoriteAction = filesListPage.getActionButtonInMenu(menu, 'favorite')
 		await expect(favoriteAction).toContainText('Remove from favorites')
 
-		await toggleFavorite(page, 'file.txt', () => favoriteAction.click())
+		await toggleFavorite(page, 'file.txt', () => filesListPage.triggerActionForFile('file.txt', 'favorite'))
 
 		await expect(filesListPage.getFavoriteIconForFile('file.txt')).toHaveCount(0)
 	})

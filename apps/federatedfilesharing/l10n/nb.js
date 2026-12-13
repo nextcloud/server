@@ -22,7 +22,6 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Sammenknyttet skydeling",
     "Sharing" : "Deling",
     "Federated file sharing" : "Sammenknyttet fildeling",
-    "Provide federated file sharing across servers" : "Gi sammenknyttet fildeling på tvers av servere",
     "Confirm data upload to lookup server" : "Bekreft dataopplasting til oppslagsserver",
     "Enable data upload" : "Aktiver dataopplasting",
     "Disable upload" : "Deaktiver opplasting",
@@ -53,7 +52,6 @@ OC.L10N.register(
     "Remote share" : "Ekstern ressurs",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Ønsker du å legge til ekstern ressurs {name} fra {owner}@{remote}?",
     "Remote share password" : "Passord for ekstern ressurs",
-    "X (formerly Twitter)" : "X (tidligere Twitter)",
-    "formerly Twitter" : "tidligere Twitter"
+    "Provide federated file sharing across servers" : "Gi sammenknyttet fildeling på tvers av servere"
 },
 "nplurals=2; plural=(n != 1);");

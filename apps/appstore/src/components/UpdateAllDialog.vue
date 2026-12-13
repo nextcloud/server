@@ -7,11 +7,11 @@
 import type { IAppstoreApp, IAppstoreExApp } from '../apps.d.ts'
 
 import { mdiCheck, mdiInformationOutline, mdiUpdate, mdiWeb } from '@mdi/js'
-import { showError } from '@nextcloud/dialogs'
 import { getLanguage, t } from '@nextcloud/l10n'
 import { NcButton, NcDialog, NcIconSvgWrapper, NcLoadingIcon, NcNoteCard } from '@nextcloud/vue'
 import { computed, ref } from 'vue'
 import MarkdownPreview from './MarkdownPreview.vue'
+import { pinia } from '../store/pinia.ts'
 import { useUpdatesStore } from '../store/updates.ts'
 import logger from '../utils/logger.ts'
 
@@ -23,7 +23,7 @@ const emit = defineEmits<{
 	close: []
 }>()
 
-const store = useUpdatesStore()
+const store = useUpdatesStore(pinia)
 const showDetails = ref('')
 const isUpdating = ref(false)
 
@@ -47,13 +47,11 @@ const changelogText = computed(() => {
  */
 async function onUpdate() {
 	isUpdating.value = true
-	for (const app of props.apps) {
-		try {
-			await store.updateApp(app.id)
-		} catch (error) {
-			logger.error(`Failed to update app ${app.id}`, { error })
-			showError(t('appstore', 'Failed to update app {appName}', { appName: app.name }))
-		}
+	const appIds = props.apps.map((app) => app.id)
+	try {
+		await store.updateApps(appIds)
+	} catch (error) {
+		logger.error('Failed to update all apps', { error, appIds })
 	}
 	isUpdating.value = false
 	emit('close')

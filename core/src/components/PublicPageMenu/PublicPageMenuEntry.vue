@@ -4,7 +4,7 @@
  -->
 <template>
 	<NcListItem
-		:anchor-id="`${id}--link`"
+		:anchorId="`${id}--link`"
 		compact
 		:details="details"
 		:href="href"
@@ -12,7 +12,7 @@
 		role="presentation"
 		@click="$emit('click')">
 		<template #icon>
-			<slot v-if="$scopedSlots.icon" name="icon" />
+			<slot v-if="$slots.icon" name="icon" />
 			<div
 				v-else
 				role="presentation"
@@ -37,14 +37,29 @@ const props = defineProps<{
 	details?: string
 }>()
 
+defineEmits<{
+	click: []
+}>()
+
 onMounted(() => {
-	const anchor = document.getElementById(`${props.id}--link`) as HTMLAnchorElement
-	// Make the `<a>` a menuitem
-	anchor.role = 'menuitem'
-	// Prevent native click handling if required
-	if (props.clickOnly) {
-		anchor.onclick = (event) => event.preventDefault()
+	let attempts = 0
+	const trySetRole = () => {
+		const anchor = document.getElementById(`${props.id}--link`) as HTMLAnchorElement | null
+		if (anchor) {
+			// Make the `<a>` a menuitem
+			anchor.role = 'menuitem'
+			// Prevent native click handling if required
+			if (props.clickOnly) {
+				anchor.onclick = (event) => event.preventDefault()
+			}
+			return
+		}
+		if (attempts < 10) {
+			attempts++
+			requestAnimationFrame(trySetRole)
+		}
 	}
+	requestAnimationFrame(trySetRole)
 })
 </script>
 

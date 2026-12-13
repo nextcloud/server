@@ -20,7 +20,6 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Cumpartzidura Nue virtuale federada",
     "Sharing" : "Cumpartzidura",
     "Federated file sharing" : "Cumpartzidura archìviu federadu",
-    "Provide federated file sharing across servers" : "Frunit una cumpartzidura de archìvios federados intre serbidores",
     "Share with me through my #Nextcloud Federated Cloud ID" : "Cumpartzi cun megus tràmite s'ID meu de nue virtuale federada #Nextcloud Federated Cloud ID",
     "Share with me via Nextcloud" : "Cumpartzi cun megus tràmite Nextcloud",
     "Copy" : "Còpia",
@@ -35,7 +34,6 @@ OC.L10N.register(
     "Remote share" : "Cumpartzidura remota",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Nche cheres agiùnghere sa cumpartzidura remota {name} dae {owner}@{remote}?",
     "Remote share password" : "Cumpartzidura remota crae",
-    "X (formerly Twitter)" : "X (in antis, Twitter)",
-    "formerly Twitter" : "in antis, Twitter"
+    "Provide federated file sharing across servers" : "Frunit una cumpartzidura de archìvios federados intre serbidores"
 },
 "nplurals=2; plural=(n != 1);");

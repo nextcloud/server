@@ -122,6 +122,15 @@ class Util {
 	}
 
 	/**
+	 * Multiply the HSL lightness, like CSS `hsl(from <color> h s calc(l * <factor>))`
+	 */
+	public function scaleLightness(string $color, float $factor): string {
+		$hsl = Color::hexToHsl($color);
+		$hsl['L'] = min(1, $hsl['L'] * $factor);
+		return '#' . Color::hslToHex($hsl);
+	}
+
+	/**
 	 * Convert RGB to HSL
 	 *
 	 * Copied from cssphp, copyright Leaf Corcoran, licensed under MIT
@@ -171,7 +180,7 @@ class Util {
 	}
 
 	/**
-	 * Calculat the color contrast according to WCAG 2
+	 * Calculate the color contrast according to WCAG 2
 	 * http://www.w3.org/TR/WCAG20/#contrast-ratiodef
 	 * @param string $color1 The first color
 	 * @param string $color2 The second color
@@ -247,12 +256,16 @@ class Util {
 	 */
 	public function getAppImage($app, $image) {
 		$app = $this->appManager->cleanAppId($app);
+		if (str_contains($image, '..') || str_contains($image, '\\') || str_contains($image, "\0")) {
+			return false;
+		}
+
 		/**
 		 * @psalm-taint-escape file
 		 */
-		$image = str_replace(['\0', '\\', '..'], '', $image);
+		$imagePath = '/img/' . $image;
 		if ($app === 'core') {
-			$icon = \OC::$SERVERROOT . '/core/img/' . $image;
+			$icon = \OC::$SERVERROOT . '/core' . $imagePath;
 			if (file_exists($icon)) {
 				return $icon;
 			}
@@ -264,23 +277,7 @@ class Util {
 			return false;
 		}
 
-		$icon = $appPath . '/img/' . $image;
-		if (file_exists($icon)) {
-			return $icon;
-		}
-		$icon = $appPath . '/img/' . $image . '.svg';
-		if (file_exists($icon)) {
-			return $icon;
-		}
-		$icon = $appPath . '/img/' . $image . '.png';
-		if (file_exists($icon)) {
-			return $icon;
-		}
-		$icon = $appPath . '/img/' . $image . '.gif';
-		if (file_exists($icon)) {
-			return $icon;
-		}
-		$icon = $appPath . '/img/' . $image . '.jpg';
+		$icon = $appPath . $imagePath;
 		if (file_exists($icon)) {
 			return $icon;
 		}

@@ -9,10 +9,10 @@
 namespace OC\Files\Storage\Wrapper;
 
 use OC\Files\Cache\Wrapper\CachePermissionsMask;
-use OC\Files\Storage\Storage;
 use OCP\Constants;
 use OCP\Files\Cache\ICache;
 use OCP\Files\Cache\IScanner;
+use OCP\Files\GenericFileException;
 use OCP\Files\Storage\IStorage;
 
 /**
@@ -24,12 +24,12 @@ use OCP\Files\Storage\IStorage;
  */
 class PermissionsMask extends Wrapper {
 	/**
-	 * @var int the permissions bits we want to keep
+	 * @var int-mask-of<Constants::PERMISSION_*> the permissions bits we want to keep
 	 */
 	protected readonly int $mask;
 
 	/**
-	 * @param array{storage: IStorage, mask: int, ...} $parameters
+	 * @param array{storage: IStorage, mask: int-mask-of<Constants::PERMISSION_*>, ...} $parameters
 	 *
 	 * $storage: The storage the permissions mask should be applied on
 	 * $mask: The permission bits that should be kept, a combination of the \OCP\Constant::PERMISSION_ constants
@@ -41,6 +41,10 @@ class PermissionsMask extends Wrapper {
 
 	private function checkMask(int $permissions): bool {
 		return ($this->mask & $permissions) === $permissions;
+	}
+
+	protected function canWrite(string $path): bool {
+		return $this->checkMask($this->file_exists($path) ? Constants::PERMISSION_UPDATE : Constants::PERMISSION_CREATE);
 	}
 
 	#[\Override]
@@ -70,13 +74,13 @@ class PermissionsMask extends Wrapper {
 
 	#[\Override]
 	public function rename(string $source, string $target): bool {
-		//This is a rename of the transfer file to the original file
-		$sourceDir = dirname($source);
-		$targetDir = dirname($target);
-		if (($sourceDir === $targetDir || $sourceDir === dirname($targetDir)) && strpos($source, '.ocTransferId') > 0) {
-			return $this->checkMask(Constants::PERMISSION_CREATE) && parent::rename($source, $target);
+		$required = Constants::PERMISSION_UPDATE;
+		if ($this->isPartialFileMove($source, $target) && !$this->file_exists($target)) {
+			// This is a move/rename of a partial file to the final file
+			$required = Constants::PERMISSION_CREATE;
 		}
-		return $this->checkMask(Constants::PERMISSION_UPDATE) && parent::rename($source, $target);
+
+		return $this->checkMask($required) && parent::rename($source, $target);
 	}
 
 	#[\Override]
@@ -122,6 +126,31 @@ class PermissionsMask extends Wrapper {
 	}
 
 	#[\Override]
+	public function copyFromStorage(IStorage $sourceStorage, string $sourceInternalPath, string $targetInternalPath): bool {
+		if ($sourceStorage !== $this && !$this->canWrite($targetInternalPath)) {
+			return false;
+		}
+		return parent::copyFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
+	}
+
+	#[\Override]
+	public function moveFromStorage(IStorage $sourceStorage, string $sourceInternalPath, string $targetInternalPath): bool {
+		if ($sourceStorage !== $this && !$this->canWrite($targetInternalPath)) {
+			return false;
+		}
+		return parent::moveFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
+	}
+
+	#[\Override]
+	public function writeStream(string $path, $stream, ?int $size = null): int {
+		if (!$this->canWrite($path)) {
+			fclose($stream);
+			throw new GenericFileException('Failed to open ' . $path);
+		}
+		return parent::writeStream($path, $stream, $size);
+	}
+
+	#[\Override]
 	public function getCache(string $path = '', ?IStorage $storage = null): ICache {
 		if (!$storage) {
 			$storage = $this;
@@ -157,5 +186,12 @@ class PermissionsMask extends Wrapper {
 
 			yield $data;
 		}
+	}
+
+	/**
+	 * If source and target are compatible with a rename/move operation of a partial file into its final location
+	 */
+	protected function isPartialFileMove(string $source, string $target): bool {
+		return str_starts_with(dirname($target), dirname($source)) && preg_match('/\.ocTransferId\d+\.part$/i', $source) === 1;
 	}
 }

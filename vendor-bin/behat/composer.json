@@ -6,7 +6,8 @@
 		"sort-packages": true
 	},
 	"require-dev": {
-		"behat/behat": "^3.27",
+		"behat/behat": "^4.1",
+		"behat/phpunit-assertions-extension": "^1.2",
 		"phpunit/phpunit": "^11.5"
 	}
 }

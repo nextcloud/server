@@ -10,9 +10,9 @@ namespace Tests\Core\Controller;
 use OC\Core\Controller\PreviewController;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\DataResponse;
+use OCP\AppFramework\Http\RedirectResponse;
 use OCP\Files\File;
 use OCP\Files\Folder;
-use OCP\Files\IRootFolder;
 use OCP\Files\IUserFolder;
 use OCP\Files\NotFoundException;
 use OCP\Files\SimpleFS\ISimpleFile;
@@ -29,26 +29,26 @@ class PreviewControllerTest extends \Test\TestCase {
 	private string $userId;
 	private PreviewController $controller;
 
-	private IRootFolder&MockObject $rootFolder;
+	private IUserFolder&MockObject $userFolder;
 	private IPreview&MockObject $previewManager;
 	private IRequest&MockObject $request;
+	private IMimeIconProvider&MockObject $mimeIconProvider;
 
 	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
 
-		$this->userId = 'user';
-		$this->rootFolder = $this->createMock(IRootFolder::class);
+		$this->userFolder = $this->createMock(IUserFolder::class);
 		$this->previewManager = $this->createMock(IPreview::class);
 		$this->request = $this->createMock(IRequest::class);
+		$this->mimeIconProvider = $this->createMock(IMimeIconProvider::class);
 
 		$this->controller = new PreviewController(
 			'core',
 			$this->request,
 			$this->previewManager,
-			$this->rootFolder,
-			$this->userId,
-			$this->createMock(IMimeIconProvider::class)
+			$this->userFolder,
+			$this->mimeIconProvider,
 		);
 	}
 
@@ -74,12 +74,7 @@ class PreviewControllerTest extends \Test\TestCase {
 	}
 
 	public function testFileNotFound(): void {
-		$userFolder = $this->createMock(IUserFolder::class);
-		$this->rootFolder->method('getUserFolder')
-			->with($this->equalTo($this->userId))
-			->willReturn($userFolder);
-
-		$userFolder->method('get')
+		$this->userFolder->method('get')
 			->with($this->equalTo('file'))
 			->willThrowException(new NotFoundException());
 
@@ -90,13 +85,8 @@ class PreviewControllerTest extends \Test\TestCase {
 	}
 
 	public function testNotAFile(): void {
-		$userFolder = $this->createMock(IUserFolder::class);
-		$this->rootFolder->method('getUserFolder')
-			->with($this->equalTo($this->userId))
-			->willReturn($userFolder);
-
 		$folder = $this->createMock(Folder::class);
-		$userFolder->method('get')
+		$this->userFolder->method('get')
 			->with($this->equalTo('file'))
 			->willReturn($folder);
 
@@ -106,20 +96,31 @@ class PreviewControllerTest extends \Test\TestCase {
 		$this->assertEquals($expected, $res);
 	}
 
-	public function testNoPreviewAndNoIcon(): void {
-		$userFolder = $this->createMock(IUserFolder::class);
-		$this->rootFolder->method('getUserFolder')
-			->with($this->equalTo($this->userId))
-			->willReturn($userFolder);
-
+	private function mockUnavailablePreviewFile(): File&MockObject {
 		$file = $this->createMock(File::class);
-		$userFolder->method('get')
+		$file->method('isReadable')
+			->willReturn(true);
+		$file->method('getId')
+			->willReturn(42);
+		$file->method('getStorage')
+			->willReturn($this->createMock(IStorage::class));
+		$file->method('getMimeType')
+			->willReturn('text/plain');
+		$this->userFolder->method('get')
 			->with($this->equalTo('file'))
 			->willReturn($file);
 
 		$this->previewManager->method('isAvailable')
 			->with($this->equalTo($file))
 			->willReturn(false);
+		$this->previewManager->expects($this->never())
+			->method('getPreview');
+
+		return $file;
+	}
+
+	public function testNoPreviewAndNoIcon(): void {
+		$this->mockUnavailablePreviewFile();
 
 		$res = $this->controller->getPreview('file', 10, 10, true, false);
 		$expected = new DataResponse([], Http::STATUS_NOT_FOUND);
@@ -127,14 +128,33 @@ class PreviewControllerTest extends \Test\TestCase {
 		$this->assertEquals($expected, $res);
 	}
 
-	public function testNoPreview() {
-		$userFolder = $this->createMock(IUserFolder::class);
-		$this->rootFolder->method('getUserFolder')
-			->with($this->equalTo($this->userId))
-			->willReturn($userFolder);
+	public function testNoPreviewAndNoIconWithMimeFallback(): void {
+		$this->mockUnavailablePreviewFile();
+		$this->mimeIconProvider->method('getMimeIconUrl')
+			->with('text/plain')
+			->willReturn('/core/img/filetypes/text.svg');
 
+		$res = $this->controller->getPreview('file', 10, 10, true, false, 'fill', true);
+		$expected = new RedirectResponse('/core/img/filetypes/text.svg');
+
+		$this->assertEquals($expected, $res);
+	}
+
+	public function testNoPreviewAndNoMimeIconWithMimeFallback(): void {
+		$this->mockUnavailablePreviewFile();
+		$this->mimeIconProvider->method('getMimeIconUrl')
+			->with('text/plain')
+			->willReturn(null);
+
+		$res = $this->controller->getPreview('file', 10, 10, true, false, 'fill', true);
+		$expected = new DataResponse([], Http::STATUS_NOT_FOUND);
+
+		$this->assertEquals($expected, $res);
+	}
+
+	public function testNoPreview() {
 		$file = $this->createMock(File::class);
-		$userFolder->method('get')
+		$this->userFolder->method('get')
 			->with($this->equalTo('file'))
 			->willReturn($file);
 
@@ -159,13 +179,8 @@ class PreviewControllerTest extends \Test\TestCase {
 		$this->assertEquals($expected, $res);
 	}
 	public function testFileWithoutReadPermission() {
-		$userFolder = $this->createMock(IUserFolder::class);
-		$this->rootFolder->method('getUserFolder')
-			->with($this->equalTo($this->userId))
-			->willReturn($userFolder);
-
 		$file = $this->createMock(File::class);
-		$userFolder->method('get')
+		$this->userFolder->method('get')
 			->with($this->equalTo('file'))
 			->willReturn($file);
 
@@ -183,14 +198,9 @@ class PreviewControllerTest extends \Test\TestCase {
 	}
 
 	public function testFileWithoutDownloadPermission() {
-		$userFolder = $this->createMock(IUserFolder::class);
-		$this->rootFolder->method('getUserFolder')
-			->with($this->equalTo($this->userId))
-			->willReturn($userFolder);
-
 		$file = $this->createMock(File::class);
 		$file->method('getId')->willReturn(123);
-		$userFolder->method('get')
+		$this->userFolder->method('get')
 			->with($this->equalTo('file'))
 			->willReturn($file);
 
@@ -223,14 +233,9 @@ class PreviewControllerTest extends \Test\TestCase {
 	}
 
 	public function testFileWithoutDownloadPermissionButHeader() {
-		$userFolder = $this->createMock(IUserFolder::class);
-		$this->rootFolder->method('getUserFolder')
-			->with($this->equalTo($this->userId))
-			->willReturn($userFolder);
-
 		$file = $this->createMock(File::class);
 		$file->method('getId')->willReturn(123);
-		$userFolder->method('get')
+		$this->userFolder->method('get')
 			->with($this->equalTo('file'))
 			->willReturn($file);
 
@@ -276,14 +281,9 @@ class PreviewControllerTest extends \Test\TestCase {
 	}
 
 	public function testValidPreview(): void {
-		$userFolder = $this->createMock(IUserFolder::class);
-		$this->rootFolder->method('getUserFolder')
-			->with($this->equalTo($this->userId))
-			->willReturn($userFolder);
-
 		$file = $this->createMock(File::class);
 		$file->method('getId')->willReturn(123);
-		$userFolder->method('get')
+		$this->userFolder->method('get')
 			->with($this->equalTo('file'))
 			->willReturn($file);
 
@@ -315,14 +315,9 @@ class PreviewControllerTest extends \Test\TestCase {
 	}
 
 	public function testValidPreviewOfShare() {
-		$userFolder = $this->createMock(IUserFolder::class);
-		$this->rootFolder->method('getUserFolder')
-			->with($this->equalTo($this->userId))
-			->willReturn($userFolder);
-
 		$file = $this->createMock(File::class);
 		$file->method('getId')->willReturn(123);
-		$userFolder->method('get')
+		$this->userFolder->method('get')
 			->with($this->equalTo('file'))
 			->willReturn($file);
 

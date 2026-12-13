@@ -10,6 +10,7 @@ namespace Test\TaskProcessing;
 use OC\AppFramework\Bootstrap\Coordinator;
 use OC\AppFramework\Bootstrap\RegistrationContext;
 use OC\AppFramework\Bootstrap\ServiceRegistration;
+use OC\TaskProcessing\Db\Task as DbTask;
 use OC\TaskProcessing\Db\TaskMapper;
 use OC\TaskProcessing\Manager;
 use OC\TaskProcessing\RemoveOldTasksBackgroundJob;
@@ -23,6 +24,7 @@ use OCP\Files\Config\ICachedMountInfo;
 use OCP\Files\Config\IUserMountCache;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Http\Client\IClientService;
 use OCP\IAppConfig;
 use OCP\ICacheFactory;
@@ -870,6 +872,7 @@ class TaskProcessingTest extends \Test\TestCase {
 			Server::get(IFactory::class),
 			Server::get(ITimeFactory::class),
 			$this->remoteHostValidator,
+			Server::get(ISetupManager::class),
 		);
 	}
 
@@ -903,6 +906,27 @@ class TaskProcessingTest extends \Test\TestCase {
 		self::assertTrue($this->manager->hasProviders());
 		self::expectException(PreConditionNotMetException::class);
 		$this->manager->scheduleTask(new Task(TextToText::ID, ['input' => 'Hello'], 'test', null));
+	}
+
+	public function testGetAvailableTaskTypesForDeletedUser(): void {
+		$this->appConfig->setValueString('core', 'ai.taskprocessing_type_preferences', '', lazy: true);
+		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+			new ServiceRegistration('test', SuccessfulSyncProvider::class)
+		]);
+		self::assertCount(1, $this->manager->getAvailableTaskTypes(false, self::TEST_USER));
+		self::assertCount(0, $this->manager->getAvailableTaskTypes(false, 'deleted-user'));
+		self::assertCount(0, $this->manager->getAvailableTaskTypeIds(false, 'deleted-user'));
+	}
+
+	public function testScheduleTaskForDeletedUserThrows(): void {
+		$this->appConfig->setValueString('core', 'ai.taskprocessing_type_preferences', '', lazy: true);
+		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+			new ServiceRegistration('test', SuccessfulSyncProvider::class)
+		]);
+		$task = new Task(TextToText::ID, ['input' => 'Hello'], 'test', 'deleted-user', null);
+		self::expectException(PreConditionNotMetException::class);
+		self::expectExceptionMessage('Access to this resource is forbidden for guests.');
+		$this->manager->scheduleTask($task);
 	}
 
 	public function testProviderShouldBeRegisteredAndTaskFailValidation(): void {
@@ -1179,6 +1203,28 @@ class TaskProcessingTest extends \Test\TestCase {
 		self::assertEquals(1, $task->getProgress());
 	}
 
+	public function testGetTasksIncludeIO(): void {
+		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+			new ServiceRegistration('test', SuccessfulSyncProvider::class)
+		]);
+		$task = new Task(TextToText::ID, ['input' => 'Hello'], 'test', null, 'include-io-test');
+		$this->manager->scheduleTask($task);
+
+		try {
+			$tasks = $this->manager->getTasks('', customId: 'include-io-test');
+			self::assertCount(1, $tasks);
+			self::assertEquals(['input' => 'Hello'], $tasks[0]->getInput());
+
+			$tasks = $this->manager->getTasks('', customId: 'include-io-test', includeIO: false);
+			self::assertCount(1, $tasks);
+			self::assertEquals($task->getId(), $tasks[0]->getId());
+			self::assertEquals([], $tasks[0]->getInput());
+			self::assertNull($tasks[0]->getOutput());
+		} finally {
+			$this->manager->deleteTask($task);
+		}
+	}
+
 	public function testTaskTypeExplicitlyEnabled(): void {
 		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
 			new ServiceRegistration('test', SuccessfulSyncProvider::class)
@@ -1381,6 +1427,54 @@ class TaskProcessingTest extends \Test\TestCase {
 	public function testNonexistentTask(): void {
 		$this->expectException(NotFoundException::class);
 		$this->manager->getTask(2147483646);
+	}
+
+	/**
+	 * Insert a task without going through a provider, to control its timestamps and status.
+	 */
+	private function insertTask(int $status, ?int $scheduledAt, ?int $startedAt): DbTask {
+		$task = new Task(TextToText::ID, ['input' => 'Hello'], 'test', null);
+		$task->setStatus($status);
+		$task->setScheduledAt($scheduledAt);
+		$task->setStartedAt($startedAt);
+		/** @var DbTask $entity */
+		$entity = $this->taskMapper->insert(DbTask::fromPublicTask($task));
+		return $entity;
+	}
+
+	public function testCountTasks(): void {
+		// Far in the future, so that tasks of other tests are outside of the window
+		$now = time() + 365 * 24 * 3600;
+		$window = $now - 7200;
+		$totalBefore = $this->manager->countTasks();
+		$entities = [];
+
+		try {
+			// Scheduled within the window, picked up after 1 minute
+			$entities[] = $this->insertTask(Task::STATUS_SUCCESSFUL, $now - 3600, $now - 3540);
+			// Scheduled within the window, picked up after 10 minutes
+			$entities[] = $this->insertTask(Task::STATUS_SUCCESSFUL, $now - 3600, $now - 3000);
+			// Scheduled within the window, picked up after 10 minutes, but failed
+			$entities[] = $this->insertTask(Task::STATUS_FAILED, $now - 3600, $now - 3000);
+			// Scheduled within the window, never picked up
+			$entities[] = $this->insertTask(Task::STATUS_CANCELLED, $now - 3600, null);
+			// Scheduled before the window, picked up after 10 minutes
+			$entities[] = $this->insertTask(Task::STATUS_SUCCESSFUL, $now - 90000, $now - 89400);
+
+			self::assertEquals($totalBefore + 5, $this->manager->countTasks());
+			self::assertEquals(4, $this->manager->countTasks(scheduleAfter: $window));
+			self::assertEquals(1, $this->manager->countTasks(status: Task::STATUS_FAILED, scheduleAfter: $window));
+			// Tasks that were never picked up are not counted as slow
+			self::assertEquals(2, $this->manager->countTasks(scheduleAfter: $window, minPickupDelay: 60 * 4));
+			self::assertEquals(1, $this->manager->countTasks(status: Task::STATUS_SUCCESSFUL, scheduleAfter: $window, minPickupDelay: 60 * 4));
+			self::assertEquals(0, $this->manager->countTasks(scheduleAfter: $window, minPickupDelay: 60 * 20));
+			self::assertEquals(4, $this->manager->countTasks(taskTypeIds: [TextToText::ID], scheduleAfter: $window));
+			self::assertEquals(0, $this->manager->countTasks(taskTypeIds: [TextToImage::ID], scheduleAfter: $window));
+		} finally {
+			foreach ($entities as $entity) {
+				$this->taskMapper->delete($entity);
+			}
+		}
 	}
 
 	public function testOldTasksShouldBeCleanedUp(): void {
@@ -1768,6 +1862,7 @@ class TaskProcessingTest extends \Test\TestCase {
 			Server::get(IFactory::class),
 			Server::get(ITimeFactory::class),
 			$this->remoteHostValidator,
+			Server::get(ISetupManager::class),
 		);
 	}
 

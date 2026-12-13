@@ -16,6 +16,7 @@ use OCP\Files\IRootFolder;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\IUserManager;
+use OCP\Security\IHasher;
 use OCP\Server;
 use OCP\Share\Exceptions\IllegalIDChangeException;
 use OCP\Share\IAttributes;
@@ -46,7 +47,7 @@ class Share implements IShare {
 	/** @var string */
 	private $shareOwner;
 	/** @var int-mask-of<Constants::PERMISSION_*> */
-	private $permissions;
+	private int $permissions = 0;
 	/** @var IAttributes */
 	private $attributes;
 	/** @var self::STATUS_* */
@@ -57,6 +58,7 @@ class Share implements IShare {
 	private $expireDate;
 	/** @var string */
 	private $password;
+	private bool $isPasswordHashed = false;
 	private ?\DateTimeInterface $passwordExpirationTime = null;
 	/** @var bool */
 	private $sendPasswordByTalk = false;
@@ -306,22 +308,16 @@ class Share implements IShare {
 		return $this->sharedWithAvatar;
 	}
 
-	/**
-	 * @inheritdoc
-	 */
 	#[\Override]
-	public function setPermissions($permissions) {
+	public function setPermissions(int $permissions): self {
 		//TODO checks
 
 		$this->permissions = $permissions;
 		return $this;
 	}
 
-	/**
-	 * @inheritdoc
-	 */
 	#[\Override]
-	public function getPermissions() {
+	public function getPermissions(): int {
 		return $this->permissions;
 	}
 
@@ -501,6 +497,18 @@ class Share implements IShare {
 	#[\Override]
 	public function setPassword($password) {
 		$this->password = $password;
+		$this->isPasswordHashed = false;
+		return $this;
+	}
+
+	#[\Override]
+	public function setPasswordHash(string $passwordHash): IShare {
+		if (!Server::get(IHasher::class)->validate($passwordHash)) {
+			throw new \InvalidArgumentException();
+		}
+
+		$this->password = $passwordHash;
+		$this->isPasswordHashed = true;
 		return $this;
 	}
 
@@ -510,6 +518,11 @@ class Share implements IShare {
 	#[\Override]
 	public function getPassword() {
 		return $this->password;
+	}
+
+	#[\Override]
+	public function isPasswordHashed(): bool {
+		return $this->isPasswordHashed;
 	}
 
 	/**

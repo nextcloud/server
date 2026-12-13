@@ -19,6 +19,7 @@ use OCP\GlobalScale\IConfig as GlobalScaleConfig;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
+use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IUser;
 use OCP\IUserSession;
@@ -29,6 +30,7 @@ use Test\TestCase;
 
 class LookupPluginTest extends TestCase {
 	protected IConfig&MockObject $config;
+	protected IAppConfig&MockObject $appConfig;
 	protected GlobalScaleConfig&MockObject $globalScaleConfig;
 	protected IClientService&MockObject $clientService;
 	protected IUserSession&MockObject $userSession;
@@ -43,6 +45,7 @@ class LookupPluginTest extends TestCase {
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->cloudIdManager = $this->createMock(ICloudIdManager::class);
 		$this->config = $this->createMock(IConfig::class);
+		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->globalScaleConfig = $this->createMock(GlobalScaleConfig::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->clientService = $this->createMock(IClientService::class);
@@ -72,6 +75,7 @@ class LookupPluginTest extends TestCase {
 			$this->logger,
 			null,
 			$this->globalScaleConfig,
+			$this->appConfig,
 		);
 	}
 
@@ -187,6 +191,100 @@ class LookupPluginTest extends TestCase {
 		);
 
 		$this->assertFalse($moreResults);
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataSearchEmailLabel')]
+	public function testSearchEmailLabel(bool $showEmailInLabel, array $lookupEntry, string $expectedLabel): void {
+		$type = new SearchResultType('lookup');
+		$expectedResult = [
+			[
+				'label' => $expectedLabel,
+				'value' => [
+					'shareType' => IShare::TYPE_REMOTE,
+					'globalScale' => true,
+					'shareWith' => $lookupEntry['federationId'],
+					'server' => 'enceladus.moon',
+					'isTrustedServer' => false,
+				],
+				'extra' => $lookupEntry,
+			],
+		];
+
+		/** @var ISearchResult|MockObject $searchResult */
+		$searchResult = $this->createMock(ISearchResult::class);
+		$searchResult->expects($this->once())
+			->method('addResultSet')
+			->with($type, $expectedResult, []);
+
+		$this->config->expects($this->once())
+			->method('getAppValue')
+			->with('files_sharing', 'lookupServerEnabled', 'no')
+			->willReturn('yes');
+		$this->appConfig->expects($this->once())
+			->method('getValueBool')
+			->with('core', 'shareapi_lookup_label_show_email')
+			->willReturn($showEmailInLabel);
+		$this->config->expects($this->exactly(2))
+			->method('getSystemValueBool')
+			->willReturnMap([
+				['has_internet_connection', true, true],
+				['gss.selfsigned.allow', false, false],
+			]);
+
+		$this->globalScaleConfig->expects($this->once())
+			->method('isGlobalScaleEnabled')
+			->willReturn(true);
+
+		$this->config->expects($this->once())
+			->method('getSystemValueString')
+			->with('lookup_server', 'https://lookup.nextcloud.com')
+			->willReturn('https://lookup.example.io');
+
+		$response = $this->createMock(IResponse::class);
+		$response->expects($this->once())
+			->method('getBody')
+			->willReturn(json_encode([$lookupEntry]));
+
+		$client = $this->createMock(IClient::class);
+		$client->expects($this->once())
+			->method('get')
+			->willReturnCallback(function ($url) use ($response) {
+				$this->assertSame(0, strpos($url, 'https://lookup.example.io/users?search='));
+				$this->assertNotFalse(strpos($url, urlencode('foo')));
+				return $response;
+			});
+		$this->clientService->expects($this->once())
+			->method('newClient')
+			->willReturn($client);
+
+		$this->assertFalse($this->plugin->search('foo', 10, 0, $searchResult));
+	}
+
+	public static function dataSearchEmailLabel(): array {
+		$fedId = 'foo@enceladus.moon';
+		$email = 'foo.bar@example.org';
+		return [
+			'flag disabled, email present: federation id label' => [
+				false,
+				['federationId' => $fedId, 'name' => ['value' => 'Foo Bar'], 'email' => ['value' => $email]],
+				'Foo Bar (foo@enceladus.moon)',
+			],
+			'flag enabled, email present: email label' => [
+				true,
+				['federationId' => $fedId, 'name' => ['value' => 'Foo Bar'], 'email' => ['value' => $email]],
+				'Foo Bar (foo.bar@example.org)',
+			],
+			'flag enabled, email missing: fallback to federation id' => [
+				true,
+				['federationId' => $fedId, 'name' => ['value' => 'Foo Bar']],
+				'Foo Bar (foo@enceladus.moon)',
+			],
+			'flag enabled, no name: bare email' => [
+				true,
+				['federationId' => $fedId, 'email' => ['value' => $email]],
+				'foo.bar@example.org',
+			],
+		];
 	}
 
 	/**

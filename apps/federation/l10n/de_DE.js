@@ -9,8 +9,8 @@ OC.L10N.register(
     "Could not add server" : "Server konnte nicht hinzugefügt werden",
     "Trusted servers" : "Vertrauenswürdige Server",
     "Federation" : "Federation",
-    "Federation allows you to connect with other trusted servers to exchange the account directory." : "Federation ermöglicht die Verbindung mit anderen vertrauenswürdigen Servern, um das Kontenverzeichnis auszutauschen.",
-    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "Federation ermöglicht es Ihnen, sich mit anderen vertrauenswürdigen Servern zu verbinden, um das Kontoverzeichnis auszutauschen. Dies wird zum Beispiel für die automatische Vervollständigung externer Konten beim Federated-Sharing verwendet.",
+    "Connects trusted servers to support optional account discovery" : "Verbindet vertrauenswürdige Server, um die optionale Kontenermittlung zu unterstützen.",
+    "Manages trusted server connections, shared-secret exchange, and account discovery for optional federation features such as external account lookup." : "Verwaltet vertrauenswürdige Serververbindungen, den Austausch gemeinsamer Geheimnisse (Shared Secrets) sowie die Kontenermittlung für optionale Federation-Funktionen, wie etwa die Suche nach externen Konten.",
     "Could not add trusted server. Please try again later." : "Vertrauenswürdiger Server konnte nicht hinzugefügt werden. Bitte später erneut versuchen.",
     "Add trusted server" : "Vertrauenswürdigen Server hinzufügen",
     "Server url" : "Server-URL",
@@ -26,8 +26,7 @@ OC.L10N.register(
     "Delete" : "Löschen",
     "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing. It is not necessary to add a server as trusted server in order to create a federated share." : "Federation ermöglicht es Ihnen, sich mit anderen vertrauenswürdigen Servern zu verbinden, um das Kontoverzeichnis auszutauschen. Dies wird zum Beispiel für die automatische Vervollständigung externer Konten beim Federated-Sharing verwendet. Es ist nicht erforderlich einen Server als vertrauenswürdig hinzuzufügen, um eine \"federated\" Freigabe zu erstellen.",
     "Each server must validate the other. This process may require a few cron cycles." : "Jeder Server muss den anderen validieren. Dieser Vorgang kann einige Cron-Zyklen erfordern.",
-    "External documentation for Federated Cloud Sharing" : "Externe Dokumentation für Teilen über Federated Cloud",
-    "+ Add trusted server" : "+ Vertrauenswürdigen Server hinzufügen",
-    "Trusted server" : "Vertrauenswürdiger Server"
+    "Federation allows you to connect with other trusted servers to exchange the account directory." : "Federation ermöglicht die Verbindung mit anderen vertrauenswürdigen Servern, um das Kontenverzeichnis auszutauschen.",
+    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "Federation ermöglicht es Ihnen, sich mit anderen vertrauenswürdigen Servern zu verbinden, um das Kontoverzeichnis auszutauschen. Dies wird zum Beispiel für die automatische Vervollständigung externer Konten beim Federated-Sharing verwendet."
 },
 "nplurals=2; plural=(n != 1);");

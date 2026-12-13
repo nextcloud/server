@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Test\Sharing;
 
+use NCU\Sharing\ISharingBackend;
 use NCU\Sharing\ISharingManager;
 use NCU\Sharing\ISharingRegistry;
 use NCU\Sharing\Permission\SharePermission;
@@ -17,10 +18,12 @@ use NCU\Sharing\Recipient\ShareRecipient;
 use NCU\Sharing\Share;
 use NCU\Sharing\ShareAccessContext;
 use NCU\Sharing\ShareState;
+use NCU\Sharing\ShareUser;
 use NCU\Sharing\ShareUserStatus;
 use NCU\Sharing\Source\ShareSource;
 use OC\Core\Sharing\Permission\ReshareSharePermissionType;
 use OC\Sharing\SharingManager;
+use OCP\Config\IUserConfig;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\HintException;
 use OCP\IDBConnection;
@@ -31,8 +34,10 @@ use OCP\IUser;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
 use OCP\Server;
+use OCP\Snowflake\ISnowflakeGenerator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Test\TestCase;
+use Test\Traits\UserTrait;
 
 /**
  * @psalm-import-type SharingShare from Share
@@ -42,6 +47,11 @@ use Test\TestCase;
  * @psalm-suppress PossiblyUndefinedArrayOffset
  */
 abstract class AbstractSharingManagerTests extends TestCase {
+	use UserTrait;
+
+	/**
+	 * @return SharingRecipient[]
+	 */
 	abstract protected function searchRecipients(
 		ShareAccessContext $accessContext, ?array $filterRecipientTypeClasses, string $query, int $limit, int $offset, ?Share $forShare = null,
 	): array;
@@ -99,7 +109,9 @@ abstract class AbstractSharingManagerTests extends TestCase {
 	/**
 	 * @return SharingShare
 	 */
-	abstract protected function updateShareRecipientPermission(ShareAccessContext $accessContext, Share $share, ShareRecipient $recipient, SharePermission $permission): array;
+	abstract protected function updateShareRecipientPermission(
+		ShareAccessContext $accessContext, Share $share, ShareRecipient $recipient, SharePermission $permission,
+	): array;
 
 	/**
 	 * @return SharingShare
@@ -169,22 +181,9 @@ abstract class AbstractSharingManagerTests extends TestCase {
 
 		$this->l10nFactory = Server::get(IFactory::class);
 
-		$userManager = Server::get(IUserManager::class);
-
-		$owner = $userManager->createUser('owner', 'password');
-		$this->assertNotFalse($owner);
-		$this->owner = $owner;
-		$this->owner->setDisplayName('Owner');
-
-		$user1 = $userManager->createUser('user1', 'password');
-		$this->assertNotFalse($user1);
-		$this->user1 = $user1;
-		$this->user1->setDisplayName('User 1');
-
-		$user2 = $userManager->createUser('user2', 'password');
-		$this->assertNotFalse($user2);
-		$this->user2 = $user2;
-		$this->user2->setDisplayName('User 2');
+		$this->owner = $this->createUserWithDisplayName('owner', 'Owner');
+		$this->user1 = $this->createUserWithDisplayName('user1', 'User 1');
+		$this->user2 = $this->createUserWithDisplayName('user2', 'User 2');
 
 		$this->registry = Server::get(ISharingRegistry::class);
 		$this->registry->clear();
@@ -238,44 +237,68 @@ abstract class AbstractSharingManagerTests extends TestCase {
 
 	#[\Override]
 	protected function tearDown(): void {
-		if ($this->dbConnection->inTransaction()) {
-			$this->dbConnection->rollBack();
+		$openTransaction = false;
+		try {
+			if ($this->dbConnection->inTransaction()) {
+				$this->dbConnection->rollBack();
+				$openTransaction = true;
+			}
+
+			$accessContext = new ShareAccessContext(overrideChecks: true);
+
+			$this->dbConnection->beginTransaction();
+
+			foreach ($this->manager->getShares($accessContext, null, null, null, null, null, null) as $share) {
+				$this->manager->deleteShare($accessContext, $share);
+			}
+
+			$this->dbConnection->commit();
+
+			$this->registry->clear();
+
+			foreach ([
+				'sharing_share',
+				'sharing_share_permissions',
+				'sharing_share_properties',
+				'sharing_share_recipients',
+				'sharing_share_recipient_permissions',
+				'sharing_share_sources',
+				'sharing_share_user_status',
+			] as $table) {
+				$qb = $this->dbConnection->getQueryBuilder();
+				$qb
+					->select($qb->func()->count('*'))
+					->from($table);
+				$this->assertEquals(0, $qb->executeQuery()->fetchOne(), $table);
+			}
+		} finally {
+			if ($this->dbConnection->inTransaction()) {
+				$this->dbConnection->rollBack();
+			}
+
+			// The users go with the backend, only what tests stored for them (e.g. disabled) is left
+			$userConfig = Server::get(IUserConfig::class);
+			foreach ($this->userBackend->getUsers() as $uid) {
+				$userConfig->deleteAllUserConfig($uid);
+			}
+			parent::tearDown();
+		}
+
+		if ($openTransaction) {
 			$this->fail('Open transaction was not committed.');
 		}
+	}
 
-		$accessContext = new ShareAccessContext(overrideChecks: true);
+	private function createUserWithDisplayName(string $uid, string $displayName): IUser {
+		$userManager = Server::get(IUserManager::class);
+		// A user of the same name in another backend would be disabled and deleted by the tests
+		$this->assertFalse($userManager->userExists($uid), $uid);
+		$this->createUser($uid, 'password');
+		$this->userBackend->setDisplayName($uid, $displayName);
+		$user = $userManager->get($uid);
+		$this->assertNotNull($user);
 
-		$this->dbConnection->beginTransaction();
-
-		foreach ($this->manager->getShares($accessContext, null, null, null, null, null, null) as $share) {
-			$this->manager->deleteShare($accessContext, $share);
-		}
-
-		$this->owner->delete();
-		$this->user1->delete();
-		$this->user2->delete();
-
-		$this->dbConnection->commit();
-
-		foreach ([
-			'sharing_share',
-			'sharing_share_permissions',
-			'sharing_share_properties',
-			'sharing_share_recipients',
-			'sharing_share_recipient_permissions',
-			'sharing_share_sources',
-			'sharing_share_user_status',
-		] as $table) {
-			$qb = $this->dbConnection->getQueryBuilder();
-			$qb
-				->select($qb->func()->count('*'))
-				->from($table);
-			$this->assertEquals(0, $qb->executeQuery()->fetchOne(), $table);
-		}
-
-		$this->registry->clear();
-
-		parent::tearDown();
+		return $user;
 	}
 
 	private function reloadShare(ShareAccessContext $accessContext, Share $share): Share {
@@ -726,6 +749,39 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		], $share);
 	}
 
+	public function testCreateShareRemoteOwner(): void {
+		$accessContext = new ShareAccessContext(overrideChecks: true);
+
+		$before = $this->manager->getTime();
+		$id = Server::get(ISnowflakeGenerator::class)->nextId();
+		$this->dbConnection->beginTransaction();
+		Server::get(ISharingBackend::class)->createShare($id, new ShareUser('owner', 'https://example.com'), $this->manager->getTime());
+		$this->dbConnection->commit();
+		$share = $this->getShare($accessContext, $id);
+		$after = $this->manager->getTime();
+		$this->assertDateBetween($before, $after, $this->parseTime($share['last_updated']));
+		unset($share['last_updated']);
+		$this->assertEquals([
+			'id' => $id,
+			'owner' => [
+				'user_id' => 'owner',
+				'instance' => 'https://example.com',
+				'display_name' => 'owner',
+				'icon' => [
+					'light' => 'http://localhost/index.php/avatar/owner@https%253A%2F%2Fexample.com/64',
+					'dark' => 'http://localhost/index.php/avatar/owner@https%253A%2F%2Fexample.com/64/dark',
+				],
+			],
+			'state' => ShareState::Draft->value,
+			'user_status' => null,
+			'sources' => [],
+			'recipients' => [],
+			'properties' => [],
+			'permissions' => [],
+			'permission_preset' => null,
+		], $share);
+	}
+
 	/**
 	 * @return list<array{list<ShareSource>, list<ShareRecipient>, list<ShareProperty>, list<SharePermission>, ?string}>
 	 */
@@ -950,7 +1006,40 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		$this->assertEquals([], $formatted['sources']);
 	}
 
-	public function testAddShareRecipient(): void {
+	/**
+	 * @return list<array{ShareRecipient, non-empty-string}>
+	 */
+	public static function dataRecipient1(): array {
+		return [
+			[new ShareRecipient(TestShareRecipientType1::class, 'recipient1', null), 'Recipient 1'],
+			[new ShareRecipient(TestShareRecipientType1::class, 'recipient1', 'https://example.com'), 'recipient1'],
+		];
+	}
+
+	/**
+	 * @return list<array{ShareRecipient, non-empty-string}>
+	 */
+	public static function dataRecipient2(): array {
+		return [
+			[new ShareRecipient(TestShareRecipientType2::class, 'recipient2', null), 'Recipient 2'],
+			[new ShareRecipient(TestShareRecipientType2::class, 'recipient2', 'https://example.org'), 'recipient2'],
+		];
+	}
+
+	/**
+	 * @return list<array{ShareRecipient, non-empty-string, ShareRecipient, non-empty-string}>
+	 */
+	public static function dataRecipient12(): array {
+		return [
+			[new ShareRecipient(TestShareRecipientType1::class, 'recipient1', null), 'Recipient 1', new ShareRecipient(TestShareRecipientType2::class, 'recipient2', null), 'Recipient 2'],
+			[new ShareRecipient(TestShareRecipientType1::class, 'recipient1', 'https://example.com'), 'recipient1', new ShareRecipient(TestShareRecipientType2::class, 'recipient2', null), 'Recipient 2'],
+			[new ShareRecipient(TestShareRecipientType1::class, 'recipient1', null), 'Recipient 1', new ShareRecipient(TestShareRecipientType2::class, 'recipient2', 'https://example.org'), 'recipient2'],
+			[new ShareRecipient(TestShareRecipientType1::class, 'recipient1', 'https://example.com'), 'recipient1', new ShareRecipient(TestShareRecipientType2::class, 'recipient2', 'https://example.org'), 'recipient2'],
+		];
+	}
+
+	#[DataProvider(methodName: 'dataRecipient1')]
+	public function testAddShareRecipient(ShareRecipient $recipient1, string $recipient1DisplayName): void {
 		$accessContext = new ShareAccessContext($this->owner);
 
 		$this->dbConnection->beginTransaction();
@@ -958,15 +1047,15 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		$this->dbConnection->commit();
 
 		$before = $this->manager->getTime();
-		$formatted = $this->addShareRecipient($accessContext, $share, new ShareRecipient(TestShareRecipientType1::class, 'recipient1', null));
+		$formatted = $this->addShareRecipient($accessContext, $share, $recipient1);
 		$after = $this->manager->getTime();
 		$this->assertDateBetween($before, $after, $this->parseTime($formatted['last_updated']));
 		$this->assertEquals([
 			[
 				'class' => TestShareRecipientType1::class,
-				'value' => 'recipient1',
-				'instance' => null,
-				'display_name' => 'Recipient 1',
+				'value' => $recipient1->value,
+				'instance' => $recipient1->instance,
+				'display_name' => $recipient1DisplayName,
 				'icon' => [
 					'svg' => '<svg/>',
 				],
@@ -987,7 +1076,8 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		], $formatted['recipients']);
 	}
 
-	public function testAddShareRecipientInteractionRestricted(): void {
+	#[DataProvider(methodName: 'dataRecipient1')]
+	public function testAddShareRecipientInteractionRestricted(ShareRecipient $recipient1, string $recipient1DisplayName): void {
 		$listener = function (RestrictInteractionEvent $event): void {
 			foreach ($event->receivers as $receiver) {
 				if ($receiver instanceof TestInteractionReceiver && $receiver->getID() === 'recipient1') {
@@ -1007,7 +1097,7 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		$this->dbConnection->commit();
 
 		try {
-			$this->addShareRecipient($accessContext, $share, new ShareRecipient(TestShareRecipientType1::class, 'recipient1', null));
+			$this->addShareRecipient($accessContext, $share, $recipient1);
 			$this->fail('Interaction not restricted.');
 		} catch (HintException $hintException) {
 			$this->assertEquals('You are not allowed to add this recipient.', $hintException->getHint());
@@ -1016,7 +1106,45 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		$eventDispatcher->removeListener(RestrictInteractionEvent::class, $listener);
 	}
 
-	public function testAddChildShareRecipientWithoutResharePermission(): void {
+	public function testAddShareRecipientByRemoteInitiator(): void {
+		$accessContext = new ShareAccessContext($this->owner);
+
+		$before = $this->manager->getTime();
+		$this->dbConnection->beginTransaction();
+		$share = $this->manager->createShare($accessContext);
+		Server::get(ISharingBackend::class)->addShareRecipient($share->id, new ShareRecipient(TestShareRecipientType1::class, 'recipient1', null, $this->manager->generateSecret(), new ShareUser('initiator', 'https://example.com')));
+		$this->dbConnection->commit();
+		$after = $this->manager->getTime();
+		$formatted = $this->getShare($accessContext, $share->id);
+		$this->assertDateBetween($before, $after, $this->parseTime($formatted['last_updated']));
+		$this->assertEquals([
+			[
+				'class' => TestShareRecipientType1::class,
+				'value' => 'recipient1',
+				'instance' => null,
+				'display_name' => 'Recipient 1',
+				'icon' => [
+					'svg' => '<svg/>',
+				],
+				'secret' => [
+					'updatable' => false,
+				],
+				'initiator' => [
+					'user_id' => 'initiator',
+					'instance' => 'https://example.com',
+					'display_name' => 'initiator',
+					'icon' => [
+						'light' => 'http://localhost/index.php/avatar/initiator@https%253A%2F%2Fexample.com/64',
+						'dark' => 'http://localhost/index.php/avatar/initiator@https%253A%2F%2Fexample.com/64/dark',
+					],
+				],
+				'permissions' => [],
+			],
+		], $formatted['recipients']);
+	}
+
+	#[DataProvider(methodName: 'dataRecipient2')]
+	public function testAddChildShareRecipientWithoutResharePermission(ShareRecipient $recipient2, string $recipient2DisplayName): void {
 		$accessContext = new ShareAccessContext($this->owner);
 
 		$this->dbConnection->beginTransaction();
@@ -1031,14 +1159,15 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		$this->dbConnection->commit();
 
 		try {
-			$this->addShareRecipient(new ShareAccessContext($this->user1), $share, new ShareRecipient(TestShareRecipientType2::class, 'recipient2', null));
+			$this->addShareRecipient(new ShareAccessContext($this->user1), $share, $recipient2);
 			$this->fail('Able to add child recipient without reshare permission.');
 		} catch (HintException $hintException) {
 			$this->assertEquals('You are not allowed to edit this share.', $hintException->getHint());
 		}
 	}
 
-	public function testAddChildShareRecipientWithResharePermission(): void {
+	#[DataProvider(methodName: 'dataRecipient2')]
+	public function testAddChildShareRecipientWithResharePermission(ShareRecipient $recipient2, string $recipient2DisplayName): void {
 		$accessContext = new ShareAccessContext($this->owner);
 
 		$this->dbConnection->beginTransaction();
@@ -1059,9 +1188,7 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		$this->dbConnection->commit();
 
 		$before = $this->manager->getTime();
-		$formatted = $this->addShareRecipient(
-			$accessContext2, $share2, new ShareRecipient(TestShareRecipientType2::class, 'recipient2', null)
-		);
+		$formatted = $this->addShareRecipient($accessContext2, $share2, $recipient2);
 		$after = $this->manager->getTime();
 		$this->assertDateBetween($before, $after, $this->parseTime($formatted['last_updated']));
 		$this->assertEquals([
@@ -1089,9 +1216,9 @@ abstract class AbstractSharingManagerTests extends TestCase {
 			],
 			[
 				'class' => TestShareRecipientType2::class,
-				'value' => 'recipient2',
-				'instance' => null,
-				'display_name' => 'Recipient 2',
+				'value' => $recipient2->value,
+				'instance' => $recipient2->instance,
+				'display_name' => $recipient2DisplayName,
 				'icon' => [
 					'svg' => '<svg/>',
 				],
@@ -1112,14 +1239,15 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		], $formatted['recipients']);
 	}
 
-	public function testRemoveShareRecipient(): void {
+	#[DataProvider(methodName: 'dataRecipient12')]
+	public function testRemoveShareRecipient(ShareRecipient $recipient1, string $recipient1DisplayName, ShareRecipient $recipient2, string $recipient2DisplayName): void {
 		$accessContext = new ShareAccessContext($this->owner);
 
 		$this->dbConnection->beginTransaction();
 		$share = $this->manager->createShare($accessContext);
 		$share = $this->manager->addShareSource($accessContext, $share, new ShareSource(TestShareSourceType1::class, 'source1'));
-		$share = $this->manager->addShareRecipient($accessContext, $share, new ShareRecipient(TestShareRecipientType1::class, 'recipient1', null));
-		$share = $this->manager->addShareRecipient($accessContext, $share, new ShareRecipient(TestShareRecipientType2::class, 'recipient2', null));
+		$share = $this->manager->addShareRecipient($accessContext, $share, $recipient1);
+		$share = $this->manager->addShareRecipient($accessContext, $share, $recipient2);
 
 		$share = $this->manager->getShare($accessContext, $share->id);
 		$share = $this->manager->updateSharePermission($accessContext, $share, new SharePermission(TestSharePermissionType1::class, true));
@@ -1128,7 +1256,7 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		$this->dbConnection->commit();
 
 		$before = $this->manager->getTime();
-		$formatted = $this->removeShareRecipient($accessContext, $share, new ShareRecipient(TestShareRecipientType1::class, 'recipient1', null));
+		$formatted = $this->removeShareRecipient($accessContext, $share, $recipient1);
 		$share = $this->reloadShare($accessContext, $share);
 		$after = $this->manager->getTime();
 		$this->assertDateBetween($before, $after, $this->parseTime($formatted['last_updated']));
@@ -1136,9 +1264,9 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		$this->assertEquals([
 			[
 				'class' => TestShareRecipientType2::class,
-				'value' => 'recipient2',
-				'instance' => null,
-				'display_name' => 'Recipient 2',
+				'value' => $recipient2->value,
+				'instance' => $recipient2->instance,
+				'display_name' => $recipient2DisplayName,
 				'icon' => [
 					'svg' => '<svg/>',
 				],
@@ -1159,7 +1287,7 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		], $formatted['recipients']);
 
 		$before = $this->manager->getTime();
-		$formatted = $this->removeShareRecipient($accessContext, $share, new ShareRecipient(TestShareRecipientType2::class, 'recipient2', null));
+		$formatted = $this->removeShareRecipient($accessContext, $share, $recipient2);
 		$after = $this->manager->getTime();
 		$this->assertDateBetween($before, $after, $this->parseTime($formatted['last_updated']));
 		$this->assertEquals(ShareState::Draft->value, $formatted['state']);
@@ -1210,7 +1338,8 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		}
 	}
 
-	public function testRemoveChildShareRecipientWithoutResharePermission(): void {
+	#[DataProvider(methodName: 'dataRecipient2')]
+	public function testRemoveChildShareRecipientWithoutResharePermission(ShareRecipient $recipient2, string $recipient2DisplayName): void {
 		$accessContext = new ShareAccessContext($this->owner);
 
 		$this->dbConnection->beginTransaction();
@@ -1222,22 +1351,21 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		$share = $this->manager->updateSharePermission($accessContext, $share, new SharePermission(TestSharePermissionType1::class, true));
 		$share = $this->manager->updateSharePermission($accessContext, $share, new SharePermission(ReshareSharePermissionType::class, true));
 		$share = $this->manager->updateShareState($accessContext, $share, ShareState::Active);
-		$share = $this->manager->addShareRecipient(
-			new ShareAccessContext($this->user1), $share, new ShareRecipient(TestShareRecipientType2::class, 'recipient2', null)
-		);
+		$share = $this->manager->addShareRecipient(new ShareAccessContext($this->user1), $share, $recipient2);
 		$share = $this->manager->updateSharePermission($accessContext, $share, new SharePermission(ReshareSharePermissionType::class, false));
 
 		$this->dbConnection->commit();
 
 		try {
-			$this->removeShareRecipient(new ShareAccessContext($this->user1), $share, new ShareRecipient(TestShareRecipientType2::class, 'recipient2', null));
+			$this->removeShareRecipient(new ShareAccessContext($this->user1), $share, $recipient2);
 			$this->fail('Able to remove child recipient without reshare permission.');
 		} catch (HintException $hintException) {
 			$this->assertEquals('You are not allowed to edit this share.', $hintException->getHint());
 		}
 	}
 
-	public function testRemoveChildShareRecipientWithResharePermission(): void {
+	#[DataProvider(methodName: 'dataRecipient2')]
+	public function testRemoveChildShareRecipientWithResharePermission(ShareRecipient $recipient2, string $recipient2DisplayName): void {
 		$accessContext = new ShareAccessContext($this->owner);
 
 		$this->dbConnection->beginTransaction();
@@ -1248,9 +1376,7 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		$share = $this->manager->getShare($accessContext, $share->id);
 		$share = $this->manager->updateSharePermission($accessContext, $share, new SharePermission(ReshareSharePermissionType::class, true));
 		$share = $this->manager->updateShareState($accessContext, $share, ShareState::Active);
-		$share = $this->manager->addShareRecipient(
-			new ShareAccessContext($this->user1), $share, new ShareRecipient(TestShareRecipientType2::class, 'recipient2', null)
-		);
+		$share = $this->manager->addShareRecipient(new ShareAccessContext($this->user1), $share, $recipient2);
 
 		$this->dbConnection->commit();
 
@@ -1261,9 +1387,7 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		$this->dbConnection->commit();
 
 		$before = $this->manager->getTime();
-		$formatted = $this->removeShareRecipient(
-			$accessContext2, $share2, new ShareRecipient(TestShareRecipientType2::class, 'recipient2', null)
-		);
+		$formatted = $this->removeShareRecipient($accessContext2, $share2, $recipient2);
 		$after = $this->manager->getTime();
 		$this->assertDateBetween($before, $after, $this->parseTime($formatted['last_updated']));
 		$this->assertEquals([
@@ -1292,14 +1416,15 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		], $formatted['recipients']);
 	}
 
-	public function testRemoveSiblingShareRecipientWithoutResharePermission(): void {
+	#[DataProvider(methodName: 'dataRecipient2')]
+	public function testRemoveSiblingShareRecipientWithoutResharePermission(ShareRecipient $recipient2, string $recipient2DisplayName): void {
 		$accessContext = new ShareAccessContext($this->owner);
 
 		$this->dbConnection->beginTransaction();
 		$share = $this->manager->createShare($accessContext);
 		$share = $this->manager->addShareSource($accessContext, $share, new ShareSource(TestShareSourceType1::class, 'source1'));
 		$share = $this->manager->addShareRecipient($accessContext, $share, new ShareRecipient(TestShareRecipientType1::class, 'recipient1', null));
-		$share = $this->manager->addShareRecipient($accessContext, $share, new ShareRecipient(TestShareRecipientType2::class, 'recipient2', null));
+		$share = $this->manager->addShareRecipient($accessContext, $share, $recipient2);
 
 		$share = $this->manager->getShare($accessContext, $share->id);
 		$share = $this->manager->updateSharePermission($accessContext, $share, new SharePermission(TestSharePermissionType1::class, true));
@@ -1308,21 +1433,22 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		$this->dbConnection->commit();
 
 		try {
-			$this->removeShareRecipient(new ShareAccessContext($this->user1), $share, new ShareRecipient(TestShareRecipientType2::class, 'recipient2', null));
+			$this->removeShareRecipient(new ShareAccessContext($this->user1), $share, $recipient2);
 			$this->fail('Able to remove sibling recipient.');
 		} catch (HintException $hintException) {
 			$this->assertEquals('You are not allowed to edit this share.', $hintException->getHint());
 		}
 	}
 
-	public function testRemoveSiblingShareRecipientWithResharePermission(): void {
+	#[DataProvider(methodName: 'dataRecipient2')]
+	public function testRemoveSiblingShareRecipientWithResharePermission(ShareRecipient $recipient2, string $recipient2DisplayName): void {
 		$accessContext = new ShareAccessContext($this->owner);
 
 		$this->dbConnection->beginTransaction();
 		$share = $this->manager->createShare($accessContext);
 		$share = $this->manager->addShareSource($accessContext, $share, new ShareSource(TestShareSourceType1::class, 'source1'));
 		$share = $this->manager->addShareRecipient($accessContext, $share, new ShareRecipient(TestShareRecipientType1::class, 'recipient1', null));
-		$share = $this->manager->addShareRecipient($accessContext, $share, new ShareRecipient(TestShareRecipientType2::class, 'recipient2', null));
+		$share = $this->manager->addShareRecipient($accessContext, $share, $recipient2);
 		$share = $this->manager->getShare($accessContext, $share->id);
 		$share = $this->manager->updateSharePermission($accessContext, $share, new SharePermission(ReshareSharePermissionType::class, true));
 		$share = $this->manager->updateShareState($accessContext, $share, ShareState::Active);
@@ -1330,7 +1456,7 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		$this->dbConnection->commit();
 
 		try {
-			$this->removeShareRecipient(new ShareAccessContext($this->user1), $share, new ShareRecipient(TestShareRecipientType2::class, 'recipient2', null));
+			$this->removeShareRecipient(new ShareAccessContext($this->user1), $share, $recipient2);
 			$this->fail('Able to remove sibling recipient.');
 		} catch (HintException $hintException) {
 			$this->assertEquals('You are not allowed to edit this share.', $hintException->getHint());
@@ -1905,7 +2031,9 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		$share1 = $this->manager->addShareRecipient($accessContext1, $share1, $recipient2);
 
 		$this->dbConnection->commit();
-		$formatted = $this->updateShareRecipientPermission($accessContext1, $share1, $recipient2, new SharePermission(ReshareSharePermissionType::class, false));
+		$formatted = $this->updateShareRecipientPermission(
+			$accessContext1, $share1, $recipient2, new SharePermission(ReshareSharePermissionType::class, false)
+		);
 		$this->assertEquals([
 			[
 				'class' => TestShareRecipientType1::class,
@@ -4733,5 +4861,119 @@ abstract class AbstractSharingManagerTests extends TestCase {
 				'valid_values' => ['valid1'],
 			]
 		], $formatted['properties']);
+	}
+
+	/**
+	 * @return array{
+	 *     shares: array{recipients: ShareRecipient[], owner: string}[],
+	 *     user: ShareUser,
+	 *     filterRecipientTypeClasses?: ?array,
+	 *     notInShare?: ?string,
+	 *     count?: int,
+	 *     offset?: int,
+	 *     expected?: string[]
+	 * }[]
+	 */
+	public static function getRecipientsForUsersData(): array {
+		$initiator = new ShareUser('user1', null);
+		$initiator2 = new ShareUser('user2', null);
+		$recipient1 = new ShareRecipient(TestShareRecipientType1::class, 'recipient1', null, null, $initiator);
+		$recipient2 = new ShareRecipient(TestShareRecipientType2::class, 'recipient2', null, null, $initiator);
+		$recipient1By2 = new ShareRecipient(TestShareRecipientType1::class, 'recipient1', null, null, $initiator2);
+		$owner = new ShareUser('owner', null);
+
+		return [
+			// querying for the owner, with no further filters
+			['shares' => [
+				['recipients' => [$recipient1, $recipient2], 'owner' => 'owner']
+			], 'user' => $owner, 'expected' => ['recipient1', 'recipient2']],
+			// querying for the owner, limit
+			['shares' => [
+				['recipients' => [$recipient1, $recipient2], 'owner' => 'owner']
+			], 'user' => $owner, 'count' => 1, 'expected' => ['recipient1']],
+			// querying for the owner, offset
+			['shares' => [
+				['recipients' => [$recipient1, $recipient2], 'owner' => 'owner']
+			], 'user' => $owner, 'offset' => 1, 'expected' => ['recipient2']],
+			// querying for the owner, offset past end
+			['shares' => [
+				['recipients' => [$recipient1, $recipient2], 'owner' => 'owner']
+			], 'user' => $owner, 'offset' => 2, 'expected' => []],
+			// querying for the initiator, with no further filters
+			['shares' => [
+				['recipients' => [$recipient1], 'owner' => 'owner']
+			], 'user' => $initiator, 'expected' => ['recipient1']],
+			// querying for the wrong initiator
+			['shares' => [
+				['recipients' => [$recipient1], 'owner' => 'owner']
+			], 'user' => $initiator2, 'expected' => []],
+			// querying for the owner, filter type
+			['shares' => [
+				['recipients' => [$recipient1, $recipient2], 'owner' => 'owner']
+			], 'user' => $owner, 'filterRecipientTypeClasses' => [TestShareRecipientType2::class], 'expected' => ['recipient2']],
+			// querying for the owner, multiple shares
+			['shares' => [
+				['recipients' => [$recipient1, $recipient2], 'owner' => 'owner'],
+				['recipients' => [$recipient2], 'owner' => 'owner']
+			], 'user' => $owner, 'expected' => ['recipient2', 'recipient1']],
+			// querying for the owner, multiple shares, not in share
+			['shares' => [
+				['recipients' => [$recipient1, $recipient2], 'owner' => 'owner'],
+				'excluded' => ['recipients' => [$recipient2], 'owner' => 'owner']
+			], 'user' => $owner, 'notInShare' => 'excluded', 'expected' => ['recipient1']],
+			// querying for the owner, multiple shares, offset
+			['shares' => [
+				['recipients' => [$recipient1, $recipient2], 'owner' => 'owner'],
+				['recipients' => [$recipient2], 'owner' => 'owner']
+			], 'user' => $owner, 'offset' => 1, 'expected' => ['recipient1']],
+			// user has both owned share and initiated recipients
+			['shares' => [
+				['recipients' => [$recipient1], 'owner' => 'user2'],
+				['recipients' => [$recipient1By2], 'owner' => 'owner']
+			], 'user' => $initiator2, 'offset' => 0, 'expected' => ['recipient1']],
+		];
+	}
+
+	/**
+	 * @param array{recipients: ShareRecipient[], owner: string}[] $shares
+	 * @param string[] $expected ,
+	 */
+	#[DataProvider('getRecipientsForUsersData')]
+	public function testGetRecipientsForUsers(
+		array $shares,
+		ShareUser $user,
+		?array $filterRecipientTypeClasses = null,
+		?string $notInShare = null,
+		int $count = 5,
+		int $offset = 0,
+		array $expected = [],
+	): void {
+		/** @var Share[] $share */
+		$createdShares = [];
+		$this->dbConnection->beginTransaction();
+		foreach ($shares as $key => $shareData) {
+			$owner = $this->createMock(IUser::class);
+			$owner->method('getUID')->willReturn($shareData['owner']);
+			$ownerAccessContext = new ShareAccessContext($owner);
+
+			$share = $this->manager->createShare($ownerAccessContext);
+			foreach ($shareData['recipients'] as $recipient) {
+				$share = $this->manager->addShareRecipient($ownerAccessContext, $share, $recipient);
+			}
+
+			$createdShares[$key] = $share;
+		}
+
+		$this->dbConnection->commit();
+
+		$accessUser = $this->createMock(IUser::class);
+		$accessUser->method('getUID')->willReturn($user->userId);
+
+		$accessContext = new ShareAccessContext($accessUser);
+
+		$notInShareId = ($notInShare !== null) ? $createdShares[$notInShare] : null;
+		$recipients = $this->searchRecipients($accessContext, $filterRecipientTypeClasses, '', $count, $offset, $notInShareId);
+		$recipientValues = array_map(fn (array $recipient): string => $recipient['value'], $recipients);
+		$this->assertEquals($expected, $recipientValues);
 	}
 }

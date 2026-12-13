@@ -22,7 +22,6 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Compartición na nube federada",
     "Sharing" : "Compartición",
     "Federated file sharing" : "Compartición de ficheros federada",
-    "Provide federated file sharing across servers" : "Forne compartición de ficheros federada ente sirvidores",
     "Unable to update federated files sharing config" : "Nun ye posible anovar la configuración de la compartición de ficheros federaos",
     "Adjust how people can share between servers. This includes shares between people on this server as well if they are using federated sharing." : "Axusta cómo les persones pue compartir ente sirvidores. Esto tamién inclúi les comparticiones ente les persiones d'esti sirvidor si usen la compartición federada.",
     "Allow people on this server to send shares to other servers (this option also allows WebDAV access to public shares)" : "Permitir que les persones d'esti sirvidor unvien comparticiones a otros sirvidores (esta opción tamién permite l'accesu WebDAV a les comparticiones públiques)",
@@ -47,6 +46,6 @@ OC.L10N.register(
     "Remote share" : "Compartición remota",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "¿Quies amestar la compartición remota «{name}» de {owner}@{remote}?",
     "Remote share password" : "Contraseña de la compartición remota",
-    "X (formerly Twitter)" : "X (anteriormente Twitter)"
+    "Provide federated file sharing across servers" : "Forne compartición de ficheros federada ente sirvidores"
 },
 "nplurals=2; plural=(n != 1);");

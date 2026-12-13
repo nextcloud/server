@@ -19,13 +19,10 @@ use OC\Files\Storage\Wrapper\Encoding;
 use OC\Files\Storage\Wrapper\PermissionsMask;
 use OC\Files\Storage\Wrapper\Quota;
 use OC\Lockdown\Filesystem\NullStorage;
+use OC\Lockdown\LockdownManager;
 use OC\ServerNotAvailableException;
 use OC\Share20\ShareDisableChecker;
 use OC_Hook;
-use OCA\Files_External\Config\ExternalMountPoint;
-use OCA\Files_Sharing\External\Mount;
-use OCA\Files_Sharing\ISharedMountPoint;
-use OCA\Files_Sharing\SharedMount;
 use OCP\App\IAppManager;
 use OCP\Constants;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -45,8 +42,10 @@ use OCP\Files\Events\Node\BeforeNodeRenamedEvent;
 use OCP\Files\Events\Node\FilesystemTornDownEvent;
 use OCP\Files\Events\UserHomeSetupEvent;
 use OCP\Files\ISetupManager;
+use OCP\Files\Mount\IExternalMountPoint;
 use OCP\Files\Mount\IMountManager;
 use OCP\Files\Mount\IMountPoint;
+use OCP\Files\Mount\ISharedMountPoint;
 use OCP\Files\NotFoundException;
 use OCP\Files\Storage\IStorage;
 use OCP\Files\Storage\IStorageFactory;
@@ -60,7 +59,6 @@ use OCP\IConfig;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
-use OCP\Lockdown\ILockdownManager;
 use OCP\Share\Events\ShareCreatedEvent;
 use Override;
 use Psr\Log\LoggerInterface;
@@ -107,7 +105,7 @@ class SetupManager implements ISetupManager {
 		private IUserManager $userManager,
 		private IEventDispatcher $eventDispatcher,
 		private IUserMountCache $userMountCache,
-		private ILockdownManager $lockdownManager,
+		private LockdownManager $lockdownManager,
 		private IUserSession $userSession,
 		ICacheFactory $cacheFactory,
 		private LoggerInterface $logger,
@@ -195,7 +193,7 @@ class SetupManager implements ISetupManager {
 
 		// install storage availability wrapper, before most other wrappers
 		$this->storageFactory->addStorageWrapper(Availability::class, function (string $mountPoint, IStorage $storage, IMountPoint $mount) {
-			$externalMount = $mount instanceof ExternalMountPoint || $mount instanceof Mount;
+			$externalMount = $mount instanceof IExternalMountPoint;
 			if ($externalMount && !$storage->isLocal()) {
 				return new Availability(['storage' => $storage]);
 			}
@@ -203,23 +201,9 @@ class SetupManager implements ISetupManager {
 		}, 50, $existingMounts);
 
 		$this->storageFactory->addStorageWrapper(Encoding::class, function (string $mountPoint, IStorage $storage, IMountPoint $mount) {
-			if ($mount->getOption('encoding_compatibility', false) && !$mount instanceof SharedMount) {
+			if ($mount->getOption('encoding_compatibility', false) && !$mount instanceof ISharedMountPoint) {
 				return new Encoding(['storage' => $storage]);
 			}
-			return $storage;
-		}, 50, $existingMounts);
-
-		$quotaIncludeExternal = $this->config->getSystemValue('quota_include_external_storage', false);
-		$this->storageFactory->addStorageWrapper(Quota::class, function ($mountPoint, $storage, IMountPoint $mount) use ($quotaIncludeExternal) {
-			// set up quota for home storages, even for other users
-			// which can happen when using sharing
-			if ($mount instanceof HomeMountPoint) {
-				$user = $mount->getUser();
-				return new Quota(['storage' => $storage, 'quotaCallback' => function () use ($user) {
-					return $user->getQuotaBytes();
-				}, 'root' => 'files', 'include_external_storage' => $quotaIncludeExternal]);
-			}
-
 			return $storage;
 		}, 50, $existingMounts);
 
@@ -237,6 +221,43 @@ class SetupManager implements ISetupManager {
 					),
 				]);
 			}
+			return $storage;
+		}, 50, $existingMounts);
+
+		$this->storageFactory->addStorageWrapper('token_scope', function (string $mountPoint, IStorage $storage, IMountPoint $mount) {
+			// The root mount holds appdata, which reading also writes to (previews)
+			if ($mountPoint === '/') {
+				return $storage;
+			}
+			$permissions = $this->lockdownManager->filePermissions();
+			if ($permissions === Constants::PERMISSION_ALL) {
+				return $storage;
+			}
+			return new PermissionsMask([
+				'storage' => $storage,
+				'mask' => $permissions,
+			]);
+		}, 50, $existingMounts);
+	}
+
+	/**
+	 * Some wrapper are inited after BeforeFileSystemSetupEvent, to permit
+	 * custom apps to preventively register their own handler
+	 *
+	 * @param IMountPoint[] $existingMounts
+	 */
+	private function setupCustomizableWrappers(array $existingMounts): void {
+		$quotaIncludeExternal = $this->config->getSystemValue('quota_include_external_storage', false);
+		$this->storageFactory->addStorageWrapper(Quota::class, function ($mountPoint, $storage, IMountPoint $mount) use ($quotaIncludeExternal) {
+			// set up quota for home storages, even for other users
+			// which can happen when using sharing
+			if ($mount instanceof HomeMountPoint) {
+				$user = $mount->getUser();
+				return new Quota(['storage' => $storage, 'quotaCallback' => function () use ($user) {
+					return $user->getQuotaBytes();
+				}, 'root' => 'files', 'include_external_storage' => $quotaIncludeExternal, 'user' => $user]);
+			}
+
 			return $storage;
 		}, 50, $existingMounts);
 	}
@@ -299,8 +320,10 @@ class SetupManager implements ISetupManager {
 
 	/**
 	 * Part of the user setup that is run only once per user.
+	 *
+	 * @param ICachedMountInfo|null $cachedHomeMount the home mount from the mount cache, if already loaded
 	 */
-	private function oneTimeUserSetup(IUser $user): void {
+	private function oneTimeUserSetup(IUser $user, ?ICachedMountInfo $cachedHomeMount = null): void {
 		if ($this->isSetupStarted($user)) {
 			return;
 		}
@@ -328,6 +351,8 @@ class SetupManager implements ISetupManager {
 			}
 		}
 
+		$this->setupCustomizableWrappers($mounts);
+
 		$userDir = '/' . $user->getUID() . '/files';
 
 		Filesystem::initInternal($userDir);
@@ -338,7 +363,11 @@ class SetupManager implements ISetupManager {
 			$homeMount = $this->mountProviderCollection->getHomeMountForUser($user);
 			$this->mountManager->addMount($homeMount);
 
-			if ($homeMount->getStorageRootId() === -1) {
+			// A cached home mount of the same storage has a root, which spares the query for it
+			$isHomeScanned = $cachedHomeMount !== null
+				&& $cachedHomeMount->getStorageId() === $homeMount->getNumericStorageId()
+				&& $cachedHomeMount->getRootId() > 0;
+			if (!$isHomeScanned && $homeMount->getStorageRootId() === -1) {
 				$this->eventLogger->start('fs:setup:user:home:scan', 'Scan home filesystem for user');
 				$homeMount->getStorage()->mkdir('');
 				$homeMount->getStorage()->getScanner()->scan('');
@@ -449,6 +478,19 @@ class SetupManager implements ISetupManager {
 	}
 
 	/**
+	 * Set up the filesystem for the logged-in user, or only the root
+	 * filesystem if no user is logged in.
+	 */
+	public function setupForCurrentUser(): void {
+		$user = $this->userSession->getUser();
+		if ($user !== null) {
+			$this->setupForUser($user);
+		} else {
+			$this->setupRoot();
+		}
+	}
+
+	/**
 	 * Get the user to setup for a path or `null` if the root needs to be setup
 	 *
 	 * @param string $path
@@ -515,7 +557,7 @@ class SetupManager implements ISetupManager {
 			return;
 		}
 
-		$this->oneTimeUserSetup($user);
+		$this->oneTimeUserSetup($user, $cachedMount->getMountPoint() === '/' . $user->getUID() . '/' ? $cachedMount : null);
 
 		$this->eventLogger->start('fs:setup:user:path', "Setup $path filesystem for user");
 		$this->eventLogger->start('fs:setup:user:path:find', "Find mountpoint for $path");

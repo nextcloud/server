@@ -9,8 +9,6 @@ OC.L10N.register(
     "Could not add server" : "Nepavyko pridėti serverio",
     "Trusted servers" : "Patikimi serveriai",
     "Federation" : "Federacija",
-    "Federation allows you to connect with other trusted servers to exchange the account directory." : "Federacija leidžia prisijungti prie kitų patikimų serverių, kad būtų galima keistis paskyros katalogu.",
-    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "Federacija leidžia prisijungti prie kitų patikimų serverių, kad būtų galima keistis paskyros katalogu.",
     "Could not add trusted server. Please try again later." : "Nepavyko pridėti patikimo serverio. Bandykite dar kartą vėliau.",
     "Add trusted server" : "Pridėti patikimą serverį",
     "Server url" : "Serverio url",
@@ -26,8 +24,7 @@ OC.L10N.register(
     "Delete" : "Ištrinti",
     "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing. It is not necessary to add a server as trusted server in order to create a federated share." : "Federacija leidžia prisijungti prie kitų patikimų serverių, kad būtų galima keistis paskyrų katalogu. Pavyzdžiui, tai bus naudojama automatiškai užpildyti išorines paskyras, skirtas federaciniam bendrinimui. Norint sukurti federuotą bendrinimą, nebūtina pridėti serverio kaip patikimo serverio.",
     "Each server must validate the other. This process may require a few cron cycles." : "Kiekvienas serveris turi patvirtinti kitą. Šiam procesui gali prireikti kelių „cron“ ciklų.",
-    "External documentation for Federated Cloud Sharing" : "Išorinė dokumentacija apie federacinį debesies bendrinimą",
-    "+ Add trusted server" : "+ Pridėti patikimą serverį",
-    "Trusted server" : "Patikimas serveris"
+    "Federation allows you to connect with other trusted servers to exchange the account directory." : "Federacija leidžia prisijungti prie kitų patikimų serverių, kad būtų galima keistis paskyros katalogu.",
+    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "Federacija leidžia prisijungti prie kitų patikimų serverių, kad būtų galima keistis paskyros katalogu."
 },
 "nplurals=4; plural=(n % 10 == 1 && (n % 100 > 19 || n % 100 < 11) ? 0 : (n % 10 >= 2 && n % 10 <=9) && (n % 100 > 19 || n % 100 < 11) ? 1 : n % 1 != 0 ? 2: 3);");

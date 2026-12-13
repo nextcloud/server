@@ -11,7 +11,9 @@ declare(strict_types=1);
 namespace OCA\Provisioning_API\Controller;
 
 use InvalidArgumentException;
+use OC\AppFramework\Http\PaginationTrait;
 use OC\Authentication\Token\RemoteWipe;
+use OC\Files\Filesystem;
 use OC\Group\DisplayNameCache as GroupDisplayNameCache;
 use OC\Group\Group;
 use OC\KnownUser\KnownUserService;
@@ -50,6 +52,7 @@ use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Security\Events\GenerateSecurePasswordEvent;
 use OCP\Security\ISecureRandom;
 use OCP\User\Backend\ISetDisplayNameBackend;
@@ -62,6 +65,17 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type Provisioning_APIUserDetailsGroupDisplayname from ResponseDefinitions
  */
 class UsersController extends AUserDataOCSController {
+	use PaginationTrait;
+
+	/** Account fields whose changes are already audited through UserChangedEvent or PasswordUpdatedEvent */
+	private const FIELDS_AUDITED_BY_CORE = [
+		self::USER_FIELD_PASSWORD,
+		self::USER_FIELD_DISPLAYNAME,
+		self::USER_FIELD_QUOTA,
+		self::USER_FIELD_MANAGER,
+		IAccountManager::PROPERTY_DISPLAYNAME,
+		IAccountManager::PROPERTY_EMAIL,
+	];
 
 	private IL10N $l10n;
 
@@ -111,7 +125,7 @@ class UsersController extends AUserDataOCSController {
 	 * @param string $search Text to search for
 	 * @param int|null $limit Limit the amount of groups returned
 	 * @param int $offset Offset for searching for groups
-	 * @return DataResponse<Http::STATUS_OK, array{users: list<string>}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{users: list<string>}, array{Link?: string}>
 	 *
 	 * 200: Users returned
 	 */
@@ -142,9 +156,12 @@ class UsersController extends AUserDataOCSController {
 		/** @var list<string> $users */
 		$users = array_keys($users);
 
+		$headers = $this->buildOffsetNextPageLinkHeader($users, [
+			'search' => $search,
+		], $limit, $offset);
 		return new DataResponse([
 			'users' => $users
-		]);
+		], headers: $headers);
 	}
 
 	/**
@@ -153,14 +170,17 @@ class UsersController extends AUserDataOCSController {
 	 * @param string $search Text to search for
 	 * @param int|null $limit Limit the amount of groups returned
 	 * @param int $offset Offset for searching for groups
-	 * @return DataResponse<Http::STATUS_OK, array{users: array<string, Provisioning_APIUserDetails|array{id: string}>, groups: list<Provisioning_APIUserDetailsGroupDisplayname>}, array{}>
+	 * @param bool|null $enabled Only return users with this enabled state, or all users if null. Use the `Link` header for the next page offset
+	 * @return DataResponse<Http::STATUS_OK, array{users: array<string, Provisioning_APIUserDetails|array{id: string}>, groups: list<Provisioning_APIUserDetailsGroupDisplayname>}, array{Link?: string}>
 	 *
 	 * 200: Users details returned
 	 */
 	#[NoAdminRequired]
-	public function getUsersDetails(string $search = '', ?int $limit = null, int $offset = 0): DataResponse {
+	public function getUsersDetails(string $search = '', ?int $limit = null, int $offset = 0, ?bool $enabled = null): DataResponse {
 		$currentUser = $this->userSession->getUser();
 		$users = [];
+		$hasMore = null;
+		$nextOffset = null;
 
 		// Admin? Or SubAdmin?
 		$uid = $currentUser->getUID();
@@ -168,19 +188,47 @@ class UsersController extends AUserDataOCSController {
 		$isAdmin = $this->groupManager->isAdmin($uid);
 		$isDelegatedAdmin = $this->groupManager->isDelegatedAdmin($uid);
 		if ($isAdmin || $isDelegatedAdmin) {
-			$users = $this->userManager->search($search, $limit, $offset);
-			$users = array_keys($users);
+			$searchUsers = fn (?int $limit, int $offset): array => $this->userManager->search($search, $limit, $offset);
+			if ($enabled !== null) {
+				[$users, $nextOffset, $hasMore] = $this->searchFilteredUsers(
+					$searchUsers,
+					$limit,
+					$offset,
+					enabled: $enabled,
+				);
+				$users = array_map(fn (IUser $user): string => $user->getUID(), $users);
+			} else {
+				$users = $searchUsers($limit, $offset);
+				$users = array_keys($users);
+			}
 		} elseif ($subAdminManager->isSubAdmin($currentUser)) {
-			$subAdminOfGroups = $subAdminManager->getSubAdminsGroups($currentUser);
-			foreach ($subAdminOfGroups as $key => $group) {
-				$subAdminOfGroups[$key] = $group->getGID();
-			}
+			if ($enabled !== null) {
+				$users = [];
+				/* The groups are searched together, so offset and limit are applied to the combined list */
+				$tempLimit = ($limit === null ? null : $limit + $offset);
+				foreach ($subAdminManager->getSubAdminsGroups($currentUser) as $group) {
+					foreach ($group->searchUsers($search) as $user) {
+						if ($user->isEnabled() === $enabled) {
+							$users[$user->getUID()] = $user->getUID();
+						}
+					}
+					if (($tempLimit !== null) && (count($users) >= $tempLimit)) {
+						break;
+					}
+				}
+				$users = array_slice(array_values($users), $offset, $limit);
+			} else {
+				$subAdminOfGroups = $subAdminManager->getSubAdminsGroups($currentUser);
+				foreach ($subAdminOfGroups as $key => $group) {
+					$subAdminOfGroups[$key] = $group->getGID();
+				}
 
-			$users = [];
-			foreach ($subAdminOfGroups as $group) {
-				$users[] = array_keys($this->groupManager->displayNamesInGroup($group, $search, $limit, $offset));
+				$users = [];
+				foreach ($subAdminOfGroups as $group) {
+					$users[] = array_keys($this->groupManager->displayNamesInGroup($group, $search, $limit, $offset));
+				}
+				$users = array_merge(...$users);
 			}
-			$users = array_merge(...$users);
 		}
 
 		$usersDetails = [];
@@ -204,10 +252,15 @@ class UsersController extends AUserDataOCSController {
 			}
 		}
 
+		$params = [
+			'search' => $search,
+			'enabled' => $enabled
+		];
+		$headers = $this->buildOffsetNextPageLinkHeader($hasMore ?? $users, $params, $limit, $offset, $nextOffset);
 		return new DataResponse([
 			'users' => $usersDetails,
 			'groups' => $this->findGroupsWithDisplayname($usersDetails),
-		]);
+		], headers: $headers);
 	}
 
 	/**
@@ -216,7 +269,7 @@ class UsersController extends AUserDataOCSController {
 	 * @param string $search Text to search for
 	 * @param ?int $limit Limit the amount of users returned
 	 * @param int $offset Offset
-	 * @return DataResponse<Http::STATUS_OK, array{users: array<string, Provisioning_APIUserDetails|array{id: string}>}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{users: array<string, Provisioning_APIUserDetails|array{id: string}>}, array{Link?: string}>
 	 *
 	 * 200: Disabled users details returned
 	 */
@@ -287,9 +340,12 @@ class UsersController extends AUserDataOCSController {
 			}
 		}
 
+		$headers = $this->buildOffsetNextPageLinkHeader($users, [
+			'search' => $search,
+		], $limit, $offset);
 		return new DataResponse([
 			'users' => $usersDetails
-		]);
+		], headers: $headers);
 	}
 
 	/**
@@ -298,7 +354,8 @@ class UsersController extends AUserDataOCSController {
 	 * @param string $search Text to search for
 	 * @param ?int $limit Limit the amount of users returned
 	 * @param int $offset Offset
-	 * @return DataResponse<Http::STATUS_OK, array{users: array<string, Provisioning_APIUserDetails|array{id: string}>}, array{}>
+	 * @param bool|null $enabled Only return users with this enabled state, or all users if null. Use the `Link` header for the next page offset
+	 * @return DataResponse<Http::STATUS_OK, array{users: array<string, Provisioning_APIUserDetails|array{id: string}>}, array{Link?: string}>
 	 *
 	 * 200: Users details returned based on last logged in information
 	 */
@@ -307,6 +364,7 @@ class UsersController extends AUserDataOCSController {
 		string $search = '',
 		?int $limit = null,
 		int $offset = 0,
+		?bool $enabled = null,
 	): DataResponse {
 		$currentUser = $this->userSession->getUser();
 		if ($currentUser === null) {
@@ -320,9 +378,24 @@ class UsersController extends AUserDataOCSController {
 		}
 
 		$users = [];
+		$hasMore = null;
+		$nextOffset = null;
 
 		// For Admin alone user sorting based on lastLogin. For sub admin and groups this is not supported
-		$users = $this->userManager->getLastLoggedInUsers($limit, $offset, $search);
+		if ($enabled !== null) {
+			[$users, $nextOffset, $hasMore] = $this->searchFilteredUsers(
+				fn (?int $limit, int $offset): array => array_map(
+					fn (string $userId): ?IUser => $this->userManager->get($userId),
+					$this->userManager->getLastLoggedInUsers($limit, $offset, $search),
+				),
+				$limit,
+				$offset,
+				enabled: $enabled,
+			);
+			$users = array_map(fn (IUser $user): string => $user->getUID(), $users);
+		} else {
+			$users = $this->userManager->getLastLoggedInUsers($limit, $offset, $search);
+		}
 
 		$usersDetails = [];
 		foreach ($users as $userId) {
@@ -344,9 +417,14 @@ class UsersController extends AUserDataOCSController {
 			}
 		}
 
+		$params = [
+			'search' => $search,
+			'enabled' => $enabled
+		];
+		$headers = $this->buildOffsetNextPageLinkHeader($hasMore ?? $users, $params, $limit, $offset, $nextOffset);
 		return new DataResponse([
 			'users' => $usersDetails
-		]);
+		], headers: $headers);
 	}
 
 	/**
@@ -555,6 +633,11 @@ class UsersController extends AUserDataOCSController {
 				// If the user is not an instance of IUser, it means the user creation failed
 				$this->logger->error('Failed addUser attempt: User creation failed.', ['app' => 'ocs_api']);
 				throw new OCSException($this->l10n->t('User creation failed'), 111);
+			}
+
+			if ($groups !== []) {
+				// Make sure we init the Filesystem for the user, in case we need to init some group shares.
+				Filesystem::init($newUser, '');
 			}
 
 			$this->logger->info('Successful addUser call with userid: ' . $userid, ['app' => 'ocs_api']);
@@ -835,7 +918,7 @@ class UsersController extends AUserDataOCSController {
 			$permittedFields[] = IAccountManager::COLLECTION_EMAIL . self::SCOPE_SUFFIX;
 		} else {
 			// Check if admin / subadmin
-			if ($isAdminOrSubadmin || $isDelegatedAdmin && !$this->groupManager->isInGroup($targetUser->getUID(), 'admin')) {
+			if ($isAdminOrSubadmin || $isDelegatedAdmin && !$this->groupManager->isAdmin($targetUser->getUID())) {
 				// They have permissions over the user
 				$permittedFields[] = IAccountManager::COLLECTION_EMAIL;
 			} else {
@@ -853,13 +936,18 @@ class UsersController extends AUserDataOCSController {
 			case IAccountManager::COLLECTION_EMAIL:
 				$userAccount = $this->accountManager->getAccount($targetUser);
 				$mailCollection = $userAccount->getPropertyCollection(IAccountManager::COLLECTION_EMAIL);
-				$mailCollection->removePropertyByValue($key);
 				if ($value !== '') {
 					$value = mb_strtolower(trim($value));
+					if ($value !== $key && $mailCollection->getPropertyByValue($value)) {
+						throw new OCSException('', 101);
+					}
+				}
+				$mailCollection->removePropertyByValue($key);
+				if ($value !== '') {
 					$mailCollection->addPropertyWithDefaults($value);
-					$property = $mailCollection->getPropertyByValue($key);
-					if ($isAdminOrSubadmin && $property) {
-						// admin set mails are auto-verified
+					$property = $mailCollection->getPropertyByValue($value);
+					if ($isAdminOrSubadmin && $property && $targetUser->getUID() !== $currentLoggedInUser->getUID()) {
+						// mails set by an admin for another user are auto-verified
 						$property->setLocallyVerified(IAccountManager::VERIFIED);
 					}
 				}
@@ -894,6 +982,7 @@ class UsersController extends AUserDataOCSController {
 			default:
 				throw new OCSException('', 103);
 		}
+		$this->auditAccountUpdate($currentLoggedInUser, $targetUser, $collectionName);
 		return new DataResponse();
 	}
 
@@ -1140,6 +1229,14 @@ class UsersController extends AUserDataOCSController {
 			}
 		}
 
+		$auditedFields = array_keys(array_filter([
+			'language' => $language,
+			'subadminGroups' => $subadminGroups,
+		], fn ($value): bool => $value !== null));
+		if ($auditedFields !== []) {
+			$this->auditAccountUpdate($currentLoggedInUser, $targetUser, implode(', ', $auditedFields));
+		}
+
 		/** @var Provisioning_APIUserDetails $data */
 		$data = $this->getUserData($userId);
 		return new DataResponse($data);
@@ -1272,7 +1369,7 @@ class UsersController extends AUserDataOCSController {
 			$subAdminManager = $this->groupManager->getSubAdmin();
 			if (
 				$this->groupManager->isAdmin($currentLoggedInUser->getUID())
-				|| $this->groupManager->isDelegatedAdmin($currentLoggedInUser->getUID()) && !$this->groupManager->isInGroup($targetUser->getUID(), 'admin')
+				|| $this->groupManager->isDelegatedAdmin($currentLoggedInUser->getUID()) && !$this->groupManager->isAdmin($targetUser->getUID())
 				|| $subAdminManager->isUserAccessible($currentLoggedInUser, $targetUser)
 			) {
 				// They have permissions over the user
@@ -1414,6 +1511,11 @@ class UsersController extends AUserDataOCSController {
 					}
 
 					$mailCollection->addPropertyWithDefaults($value);
+					$property = $mailCollection->getPropertyByValue($value);
+					if ($property && $targetUser->getUID() !== $currentLoggedInUser->getUID()) {
+						// mails set by an admin for another user are auto-verified
+						$property->setLocallyVerified(IAccountManager::VERIFIED);
+					}
 					$this->accountManager->updateAccount($userAccount);
 				} else {
 					throw new OCSException('', 101);
@@ -1496,7 +1598,26 @@ class UsersController extends AUserDataOCSController {
 			default:
 				throw new OCSException('', 113);
 		}
+		if (!in_array($key, self::FIELDS_AUDITED_BY_CORE, true)) {
+			$this->auditAccountUpdate($currentLoggedInUser, $targetUser, $key);
+		}
 		return new DataResponse();
+	}
+
+	/**
+	 * Audit a change of another user's account. Changes to the own account
+	 * are not audited, and the new value is never logged.
+	 */
+	private function auditAccountUpdate(IUser $currentUser, IUser $targetUser, string $field): void {
+		if ($currentUser->getUID() === $targetUser->getUID()) {
+			return;
+		}
+		$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			'Account of user "%s" was changed: %s',
+			['userId' => $targetUser->getUID(), 'field' => $field],
+			false,
+			'users.user.account_updated',
+		));
 	}
 
 	/**
@@ -1530,11 +1651,18 @@ class UsersController extends AUserDataOCSController {
 		$subAdminManager = $this->groupManager->getSubAdmin();
 		$isAdmin = $this->groupManager->isAdmin($currentLoggedInUser->getUID());
 		$isDelegatedAdmin = $this->groupManager->isDelegatedAdmin($currentLoggedInUser->getUID());
-		if (!$isAdmin && !($isDelegatedAdmin && !$this->groupManager->isInGroup($targetUser->getUID(), 'admin')) && !$subAdminManager->isUserAccessible($currentLoggedInUser, $targetUser)) {
+		if (!$isAdmin && !($isDelegatedAdmin && !$this->groupManager->isAdmin($targetUser->getUID())) && !$subAdminManager->isUserAccessible($currentLoggedInUser, $targetUser)) {
 			throw new OCSException('', OCSController::RESPOND_NOT_FOUND);
 		}
 
-		$this->remoteWipe->markAllTokensForWipe($targetUser);
+		if ($this->remoteWipe->markAllTokensForWipe($targetUser)) {
+			$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+				'Remote wipe was requested for all devices of user "%s"',
+				['userId' => $targetUser->getUID()],
+				false,
+				'auth.remote_wipe.requested',
+			));
+		}
 
 		return new DataResponse();
 	}
@@ -1567,7 +1695,7 @@ class UsersController extends AUserDataOCSController {
 		$subAdminManager = $this->groupManager->getSubAdmin();
 		$isAdmin = $this->groupManager->isAdmin($currentLoggedInUser->getUID());
 		$isDelegatedAdmin = $this->groupManager->isDelegatedAdmin($currentLoggedInUser->getUID());
-		if (!$isAdmin && !($isDelegatedAdmin && !$this->groupManager->isInGroup($targetUser->getUID(), 'admin')) && !$subAdminManager->isUserAccessible($currentLoggedInUser, $targetUser)) {
+		if (!$isAdmin && !($isDelegatedAdmin && !$this->groupManager->isAdmin($targetUser->getUID())) && !$subAdminManager->isUserAccessible($currentLoggedInUser, $targetUser)) {
 			throw new OCSException('', OCSController::RESPOND_NOT_FOUND);
 		}
 
@@ -1627,7 +1755,7 @@ class UsersController extends AUserDataOCSController {
 		$subAdminManager = $this->groupManager->getSubAdmin();
 		$isAdmin = $this->groupManager->isAdmin($currentLoggedInUser->getUID());
 		$isDelegatedAdmin = $this->groupManager->isDelegatedAdmin($currentLoggedInUser->getUID());
-		if (!$isAdmin && !($isDelegatedAdmin && !$this->groupManager->isInGroup($targetUser->getUID(), 'admin')) && !$subAdminManager->isUserAccessible($currentLoggedInUser, $targetUser)) {
+		if (!$isAdmin && !($isDelegatedAdmin && !$this->groupManager->isAdmin($targetUser->getUID())) && !$subAdminManager->isUserAccessible($currentLoggedInUser, $targetUser)) {
 			throw new OCSException('', OCSController::RESPOND_NOT_FOUND);
 		}
 
@@ -1830,7 +1958,12 @@ class UsersController extends AUserDataOCSController {
 		$subAdminManager = $this->groupManager->getSubAdmin();
 		$isAdmin = $this->groupManager->isAdmin($loggedInUser->getUID());
 		$isDelegatedAdmin = $this->groupManager->isDelegatedAdmin($loggedInUser->getUID());
-		if (!$isAdmin && !($isDelegatedAdmin && $groupid !== 'admin') && !$subAdminManager->isSubAdminOfGroup($loggedInUser, $group)) {
+		if (
+			!$isAdmin
+			&& !($isDelegatedAdmin && $groupid !== 'admin')
+			// Group admin can add users to its groups only if it can see them
+			&& !($subAdminManager->isSubAdminOfGroup($loggedInUser, $group) && $subAdminManager->isUserAccessible($loggedInUser, $targetUser))
+		) {
 			throw new OCSException('', 104);
 		}
 
@@ -2050,6 +2183,13 @@ class UsersController extends AUserDataOCSController {
 			);
 			throw new OCSException($this->l10n->t('Sending email failed'), 102);
 		}
+
+		$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			'Welcome email was sent to user "%s"',
+			['userId' => $targetUser->getUID()],
+			false,
+			'users.user.welcome_email_sent',
+		));
 
 		return new DataResponse();
 	}

@@ -20,7 +20,6 @@
     "Federated Cloud Sharing" : "Ushirikiano wa Cloud ulioshirikishwa",
     "Sharing" : "inashirikisha",
     "Federated file sharing" : " Kushiriki faili zilizoshirikiwa",
-    "Provide federated file sharing across servers" : "Toa ugavi wa faili ulioshirikishwa kwenye seva",
     "Confirm data upload to lookup server" : "Thibitisha upakiaji wa data kwenye seva ya kuangalia",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Ikiwezeshwa, sifa zote za akaunti (k.m. anwani ya barua pepe) zenye mwonekano wa upeo uliowekwa kuwa \"zilizochapishwa\", zitasawazishwa kiotomatiki na kutumwa kwa mfumo wa nje na kupatikana katika kitabu cha anwani cha umma, cha kimataifa.",
     "Enable data upload" : "Washa upakiaji wa data",
@@ -65,7 +64,6 @@
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Je, ungependa kuongeza ushiriki wa mbali {name} tangu {owner}@{remote}?",
     "Remote share password" : "Nenosiri la kushiriki kwa mbali",
     "Incoming share could not be processed" : "Ushiriki unaoingia haukuweza kuchakatwa",
-    "X (formerly Twitter)" : "X (zamani Twitter)",
-    "formerly Twitter" : "zamani Twitter"
+    "Provide federated file sharing across servers" : "Toa ugavi wa faili ulioshirikishwa kwenye seva"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

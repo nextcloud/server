@@ -79,7 +79,12 @@ class BruteForceMiddleware extends Middleware {
 				if ($this->reflector->hasAnnotation('BruteForceProtection')) {
 					$action = $this->reflector->getAnnotationParameter('BruteForceProtection', 'action');
 					$ip = $this->request->getRemoteAddress();
-					$this->throttler->registerAttempt($action, $ip, $response->getThrottleMetadata());
+					$metaData = $response->getThrottleMetadata();
+					if (isset($metaData[IThrottler::UNIQUE_ATTEMPT_IDENTIFIER])) {
+						$this->throttler->registerUniqueAttempt($action, $ip, $metaData[IThrottler::UNIQUE_ATTEMPT_IDENTIFIER], $metaData);
+					} else {
+						$this->throttler->registerAttempt($action, $ip, $metaData);
+					}
 					$this->delaySlept += $this->throttler->sleepDelayOrThrowOnMax($ip, $action);
 				} else {
 					$reflectionMethod = new ReflectionMethod($controller, $methodName);
@@ -95,7 +100,11 @@ class BruteForceMiddleware extends Middleware {
 							$action = $protection->getAction();
 
 							if (!isset($metaData['action']) || $metaData['action'] === $action) {
-								$this->throttler->registerAttempt($action, $ip, $metaData);
+								if (isset($metaData[IThrottler::UNIQUE_ATTEMPT_IDENTIFIER])) {
+									$this->throttler->registerUniqueAttempt($action, $ip, $metaData[IThrottler::UNIQUE_ATTEMPT_IDENTIFIER], $metaData);
+								} else {
+									$this->throttler->registerAttempt($action, $ip, $metaData);
+								}
 								$this->delaySlept += $this->throttler->sleepDelayOrThrowOnMax($ip, $action);
 							}
 						}

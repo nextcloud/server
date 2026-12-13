@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Files\Controller;
 
-use OC\Files\Utils\PathHelper;
+use OC\Files\Filesystem;
 use OC\ForbiddenException;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
@@ -68,7 +68,7 @@ class ConversionApiController extends OCSController {
 		}
 
 		if ($destination !== null) {
-			$destination = PathHelper::normalizePath($destination);
+			$destination = Filesystem::normalizePath($destination);
 			$parentDir = dirname($destination);
 
 			if (!$userFolder->nodeExists($parentDir)) {

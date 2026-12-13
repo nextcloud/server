@@ -20,7 +20,6 @@
     "Federated Cloud Sharing" : "اشتراک‌گذاری ابر فدرال  ",
     "Sharing" : "اشتراک‌گذاری  ",
     "Federated file sharing" : "اشتراک‌گذاری فایل فدرال  ",
-    "Provide federated file sharing across servers" : "ارائه اشتراک‌گذاری فایل فدرال بین سرورها  ",
     "Confirm data upload to lookup server" : "تأیید آپلود داده به سرور جستجو  ",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "هنگامی که فعال باشد، تمام ویژگی‌های حساب (مانند آدرس ایمیل) با دامنه دید تنظیم شده روی \"منتشر شده\"، به طور خودکار همگام‌سازی و به یک سیستم خارجی ارسال شده و در یک دفترچه آدرس عمومی جهانی در دسترس قرار می‌گیرد  ",
     "Enable data upload" : "فعال‌سازی آپلود داده  ",
@@ -65,7 +64,6 @@
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "آیا می‌خواهید اشتراک‌گذاری راه دور {name} از {owner}@{remote} را اضافه کنید؟",
     "Remote share password" : "رمز عبور اشتراک‌گذاری راه دور",
     "Incoming share could not be processed" : "اشتراک‌گذاری دریافتی قابل پردازش نیست",
-    "X (formerly Twitter)" : "ایکس (توییتر سابق)",
-    "formerly Twitter" : "توییتر سابق"
+    "Provide federated file sharing across servers" : "ارائه اشتراک‌گذاری فایل فدرال بین سرورها  "
 },"pluralForm" :"nplurals=2; plural=(n > 1);"
 }

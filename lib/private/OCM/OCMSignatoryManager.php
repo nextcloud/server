@@ -66,6 +66,8 @@ class OCMSignatoryManager implements IJwkResolvingSignatoryManager {
 	public const JWKS_SLOTS = [self::SLOT_ACTIVE, self::SLOT_PENDING, self::SLOT_RETIRING];
 	/** Remote JWKS cache TTL (seconds). */
 	private const int JWKS_CACHE_TTL = 3600;
+	/** Largest remote JWKS accepted (bytes), as it is cached. */
+	private const int MAX_JWKS_SIZE = 64 * 1024;
 
 	private readonly ICache $jwksCache;
 
@@ -513,8 +515,14 @@ class OCMSignatoryManager implements IJwkResolvingSignatoryManager {
 			return null;
 		}
 
+		$body = (string)$response->getBody();
+		if (strlen($body) > self::MAX_JWKS_SIZE) {
+			$this->logger->warning('remote JWKS is too large', ['url' => $url, 'size' => strlen($body)]);
+			return null;
+		}
+
 		try {
-			$decoded = json_decode((string)$response->getBody(), true, 8, JSON_THROW_ON_ERROR);
+			$decoded = json_decode($body, true, 8, JSON_THROW_ON_ERROR);
 		} catch (JsonException $e) {
 			$this->logger->warning('remote JWKS is not valid JSON', ['exception' => $e, 'url' => $url]);
 			return null;

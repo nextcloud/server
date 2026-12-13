@@ -11,6 +11,8 @@ use OC\DB\QueryBuilder\Literal;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\Server;
+use OCP\Snowflake\ISnowflakeGenerator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Test\TestCase;
 
 /**
@@ -21,14 +23,15 @@ use Test\TestCase;
  */
 #[\PHPUnit\Framework\Attributes\Group('DB')]
 class FunctionBuilderTest extends TestCase {
-	/** @var \Doctrine\DBAL\Connection|IDBConnection */
-	protected $connection;
+	protected IDBConnection $connection;
+	protected ISnowflakeGenerator $generator;
 
 	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
 
 		$this->connection = Server::get(IDBConnection::class);
+		$this->generator = Server::get(ISnowflakeGenerator::class);
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('providerTestConcatString')]
@@ -190,15 +193,19 @@ class FunctionBuilderTest extends TestCase {
 		$insert = $this->connection->getQueryBuilder();
 
 		$insert->insert('systemtag')
+			->setValue('id', $insert->createParameter('id'))
 			->setValue('name', $insert->createNamedParameter('group_concat'))
 			->setValue('visibility', $insert->createNamedParameter(1))
 			->setValue('editable', $insert->createParameter('value'));
 
 		$insert->setParameter('value', 1);
+		$insert->setParameter('id', $this->generator->nextId());
 		$insert->executeStatement();
 		$insert->setParameter('value', 2);
+		$insert->setParameter('id', $this->generator->nextId());
 		$insert->executeStatement();
 		$insert->setParameter('value', 3);
+		$insert->setParameter('id', $this->generator->nextId());
 		$insert->executeStatement();
 	}
 
@@ -486,5 +493,32 @@ class FunctionBuilderTest extends TestCase {
 		$row = $result->fetchOne();
 		$result->closeCursor();
 		$this->assertEquals(1, $row);
+	}
+
+	public static function regexSubstringData(): array {
+		return [
+			['foobar', 'foo', 'foo'],
+			['foobar', 'b.+$', 'bar'],
+			['foo#bar', 'ba.+r$', null],
+			['foo#bar', 'o#.', 'o#b'],
+			['a/file/path', '[^/]+$', 'path'],
+		];
+	}
+
+	#[DataProvider('regexSubstringData')]
+	public function testRegexSubstring(string $input, string $pattern, ?string $expected): void {
+		$query = $this->connection->getQueryBuilder();
+
+		$query->select($query->func()->regexSubstring(
+			$query->createNamedParameter($input),
+			$query->createNamedParameter($pattern),
+		));
+		$query->from('appconfig')
+			->setMaxResults(1);
+
+		$result = $query->executeQuery();
+		$row = $result->fetchOne();
+		$result->closeCursor();
+		$this->assertEquals($expected, $row);
 	}
 }

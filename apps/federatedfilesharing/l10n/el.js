@@ -22,7 +22,6 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Διαμοιρασμός ομοσπονδοποιημένου υπολογιστικού νέφους",
     "Sharing" : "Διαμοιρασμός",
     "Federated file sharing" : "Διαμοιρασμός αρχείων μεταξύ ομοσπονδιών",
-    "Provide federated file sharing across servers" : "Παρέχει κοινής χρήσης αρχεία μεταξύ διακομιστών",
     "Confirm data upload to lookup server" : "Επιβεβαίωση μεταφόρτωσης δεδομένων στον διακομιστή αναζήτησης",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Όταν είναι ενεργοποιημένο, όλες οι ιδιότητες λογαριασμού (π.χ. διεύθυνση ηλεκτρονικού ταχυδρομείου) με ορατότητα ορισμένη ως «δημοσιευμένη», θα συγχρονίζονται και μεταφέρονται αυτόματα σε ένα εξωτερικό σύστημα, όπου θα είναι διαθέσιμες σε έναν δημόσιο, παγκόσμιο κατάλογο διευθύνσεων.",
     "Enable data upload" : "Ενεργοποίηση μεταφόρτωσης δεδομένων",
@@ -67,7 +66,6 @@ OC.L10N.register(
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Θέλετε να προσθέσουμε τον απομακρυσμένο κοινόχρηστο φάκελο {name} από {owner}@{remote}?",
     "Remote share password" : "Συνθηματικό απομακρυσμένου κοινόχρηστου φακέλου",
     "Incoming share could not be processed" : "Η εισερχόμενη κοινή χρήση δεν μπορούσε να επεξεργαστεί",
-    "X (formerly Twitter)" : "X (πρώην Twitter)",
-    "formerly Twitter" : "πρώην Twitter"
+    "Provide federated file sharing across servers" : "Παρέχει κοινής χρήσης αρχεία μεταξύ διακομιστών"
 },
 "nplurals=2; plural=(n != 1);");

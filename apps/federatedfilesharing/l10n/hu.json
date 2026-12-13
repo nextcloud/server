@@ -20,7 +20,6 @@
     "Federated Cloud Sharing" : "Föderált felhőmegosztás",
     "Sharing" : "Megosztás",
     "Federated file sharing" : "Föderált fájlmegosztás",
-    "Provide federated file sharing across servers" : "Föderált fájlmegosztás biztosítása a kiszolgálók között",
     "Confirm data upload to lookup server" : "Keresési kiszolgálóra történő adatfeltöltés megerősítése",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Ha engedélyezve van, az összes „közzétett” láthatóságú fióktulajdonság (például e-mail-cím) automatikusan szinkronizálva lesz és átküldésre kerül egy nyilvános, globális címjegyzékbe.",
     "Enable data upload" : "Adatfeltöltés engedélyezése",
@@ -65,7 +64,6 @@
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Hozzáadja a(z) {name} távoli megosztást innen: {owner}@{remote}?",
     "Remote share password" : "Jelszó a távoli megosztáshoz",
     "Incoming share could not be processed" : "A bejövő megosztás nem dolgozható fel",
-    "X (formerly Twitter)" : "X (korábban Twitter)",
-    "formerly Twitter" : "korábban Twitter"
+    "Provide federated file sharing across servers" : "Föderált fájlmegosztás biztosítása a kiszolgálók között"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

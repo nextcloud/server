@@ -66,7 +66,7 @@ final class LoginRedirectorController extends Controller {
 			$client = $this->clientMapper->getByIdentifier($client_id);
 		} catch (ClientNotFoundException) {
 			$params = [
-				'content' => $this->l->t('Your client is not authorized to connect. Please inform the administrator of your client.'),
+				'content' => $this->l->t('This application is not registered with this server. Contact your administrator.'),
 			];
 			return new TemplateResponse('core', '404', $params, 'guest');
 		}
@@ -84,7 +84,10 @@ final class LoginRedirectorController extends Controller {
 			$providedRedirectUri = $redirect_uri;
 		}
 
-		$this->session->set('oauth.state', $state);
+		$this->session->set('oauth.state', [
+			'clientIdentifier' => $client->clientIdentifier,
+			'state' => $state,
+		]);
 
 		if (in_array($client->name, $this->appConfig->getValueArray('oauth2', 'skipAuthPickerApplications', []), true)) {
 			/** @see ClientFlowLoginController::showAuthPickerPage **/

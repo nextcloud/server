@@ -40,9 +40,11 @@ test.describe('Files: Rename nodes', () => {
 		const input = filesListPage.getRenameInputForFile('file.txt')
 		await expect(input).toBeVisible()
 
-		const { selectionStart, selectionEnd } = await input.evaluate((el) => ({ selectionStart: (el as HTMLInputElement).selectionStart, selectionEnd: (el as HTMLInputElement).selectionEnd }))
-		expect(selectionStart).toBe(0)
-		expect(selectionEnd).toBe('file'.length)
+		// The selection is applied after the input is shown
+		await expect.poll(() => input.evaluate((el) => {
+			const { selectionStart, selectionEnd } = el as HTMLInputElement
+			return { selectionStart, selectionEnd }
+		})).toEqual({ selectionStart: 0, selectionEnd: 'file'.length })
 	})
 
 	test('shows validation error on invalid filename', async ({ filesListPage }) => {
@@ -138,6 +140,8 @@ test.describe('Files: Rename nodes', () => {
 		// Start with a small viewport so only a few rows fit
 		await page.setViewportSize({ width: 768, height: 500 })
 		await filesListPage.open()
+		// the rows are needed to measure their height
+		await expect(filesListPage.getRowForFile('file.txt')).toBeVisible()
 
 		// Measure the DOM to calculate the exact height that shows only 4 rows
 		const viewportHeight = await page.evaluate(() => {

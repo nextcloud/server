@@ -20,7 +20,6 @@
     "Federated Cloud Sharing" : "Sdílení v rámci federovaného cloudu",
     "Sharing" : "Sdílení",
     "Federated file sharing" : "Federované sdílení souborů",
-    "Provide federated file sharing across servers" : "Poskytnout federované sdílení souborů napříč servery",
     "Confirm data upload to lookup server" : "Potvrdit nahrávání dat na vyhledávací server",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Pokud zapnuto, veškeré vlastnosti účtu (např. e-mailová adresa) s rozsahem viditelnosti nastavené na „zveřejněné“ budou automaticky synchronizovány a přenášeny do externího systému a veřejně k dispozici v globální adresáři kontaktů.",
     "Enable data upload" : "Zapnout nahrávání dat",
@@ -65,7 +64,6 @@
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Chcete přidat vzdálené sdílení {name} od {owner}@{remote}?",
     "Remote share password" : "Heslo ke vzdálenému sdílení",
     "Incoming share could not be processed" : "Příchozí sdílení se nepodařilo zpracovat",
-    "X (formerly Twitter)" : "X (dříve Twitter)",
-    "formerly Twitter" : "dříve Twitter"
+    "Provide federated file sharing across servers" : "Poskytnout federované sdílení souborů napříč servery"
 },"pluralForm" :"nplurals=4; plural=(n == 1 && n % 1 == 0) ? 0 : (n >= 2 && n <= 4 && n % 1 == 0) ? 1: (n % 1 != 0 ) ? 2 : 3;"
 }

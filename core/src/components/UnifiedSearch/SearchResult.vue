@@ -2,15 +2,125 @@
  - SPDX-FileCopyrightText: 2020 Nextcloud GmbH and Nextcloud contributors
  - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import NcListItem from '@nextcloud/vue/components/NcListItem'
+import AppIcon from '../AppIcon.vue'
+
+const props = withDefaults(defineProps<{
+	title: string
+	thumbnailUrl?: string | null
+	subline?: string | null
+	resourceUrl?: string | null
+	icon?: string
+	rounded?: boolean
+	query?: string
+	/**
+	 * DOM id set on the option element (the <li>). The combobox input points
+	 * aria-activedescendant at this id to name the active row while focus stays
+	 * in the input.
+	 */
+	elementId?: string
+	/**
+	 * Whether this row is the selected result. Highlights it (via NcListItem's
+	 * active state) so the auto-selected first result and arrow navigation are
+	 * visible while the search input keeps focus.
+	 */
+	active?: boolean
+	/**
+	 * Render the row as a listbox option. The option itself opens the result,
+	 * because a focusable link inside an option is hidden from assistive technology.
+	 */
+	option?: boolean
+}>(), {
+	thumbnailUrl: null,
+	subline: null,
+	resourceUrl: null,
+	icon: '',
+	rounded: false,
+	query: '',
+	elementId: undefined,
+	active: false,
+	option: false,
+})
+
+const thumbnailHasError = ref(false)
+
+/** A usable thumbnail image (a preview/avatar), not errored. */
+const hasThumbnail = computed(() => isValidIconOrPreviewUrl(props.thumbnailUrl) && !thumbnailHasError.value)
+
+/** The icon is a real URL we can put in an <img>, not a legacy CSS class string. */
+const iconIsUrl = computed(() => isValidIconOrPreviewUrl(props.icon))
+
+/**
+ * App-style icon (bright glyph on a primary circle, like the app menu). Providers
+ * flag it by marking the entry rounded with an icon URL and no thumbnail.
+ */
+const isAppIcon = computed(() => props.rounded && iconIsUrl.value && !hasThumbnail.value)
+
+// null, not undefined: NcListItem defaults href to "#", which keeps the anchor focusable.
+const href = computed(() => (props.option ? null : props.resourceUrl ?? undefined) as string | undefined)
+
+watch(() => props.thumbnailUrl, () => {
+	thumbnailHasError.value = false
+})
+
+/**
+ * @param url - The url to check
+ */
+function isValidIconOrPreviewUrl(url: string | null): boolean {
+	return !!url && (/^https?:\/\//.test(url) || url.startsWith('/'))
+}
+
+/**
+ * Fall back to the icon if the thumbnail cannot be loaded.
+ */
+function thumbnailErrorHandler() {
+	thumbnailHasError.value = true
+}
+
+/**
+ * Mimic a link: new tab on middle or modifier click, same tab otherwise.
+ *
+ * @param event - The click or auxclick event
+ */
+function openOption(event: MouseEvent) {
+	// auxclick also fires for the right, back and forward buttons
+	if (!props.option || !props.resourceUrl || event.button > 1) {
+		return
+	}
+	if (event.button === 1 || event.ctrlKey || event.metaKey || event.shiftKey) {
+		window.open(props.resourceUrl, '_blank', 'noopener')
+	} else {
+		window.location.assign(props.resourceUrl)
+	}
+}
+
+/**
+ * Middle-click on a non-link starts autoscroll on Windows, which swallows the auxclick.
+ *
+ * @param event - The mousedown event
+ */
+function preventAutoscroll(event: MouseEvent) {
+	if (props.option && event.button === 1) {
+		event.preventDefault()
+	}
+}
+</script>
+
 <template>
 	<NcListItem
 		:id="elementId"
 		class="result-item"
 		:name="title"
 		:bold="false"
+		:role="option ? 'option' : undefined"
 		:active="active"
-		:href="resourceUrl"
-		target="_self">
+		:href="href"
+		target="_self"
+		@click="openOption"
+		@auxclick="openOption"
+		@mousedown="preventAutoscroll">
 		<template #icon>
 			<AppIcon
 				v-if="isAppIcon"
@@ -27,7 +137,7 @@
 				}">
 				<img
 					v-if="hasThumbnail"
-					:src="thumbnailUrl"
+					:src="thumbnailUrl ?? undefined"
 					@error="thumbnailErrorHandler">
 				<img
 					v-else-if="iconIsUrl"
@@ -43,123 +153,12 @@
 	</NcListItem>
 </template>
 
-<script>
-import NcListItem from '@nextcloud/vue/components/NcListItem'
-import AppIcon from '../AppIcon.vue'
-
-export default {
-	name: 'SearchResult',
-	components: {
-		AppIcon,
-		NcListItem,
-	},
-
-	props: {
-		thumbnailUrl: {
-			type: String,
-			default: null,
-		},
-
-		title: {
-			type: String,
-			required: true,
-		},
-
-		subline: {
-			type: String,
-			default: null,
-		},
-
-		resourceUrl: {
-			type: String,
-			default: null,
-		},
-
-		icon: {
-			type: String,
-			default: '',
-		},
-
-		rounded: {
-			type: Boolean,
-			default: false,
-		},
-
-		query: {
-			type: String,
-			default: '',
-		},
-
-		/**
-		 * DOM id set on the option element (the <li>). The combobox input points
-		 * aria-activedescendant at this id to name the active row while focus stays
-		 * in the input.
-		 */
-		elementId: {
-			type: String,
-			default: undefined,
-		},
-
-		/**
-		 * Whether this row is the selected result. Highlights it (via NcListItem's
-		 * active state) so the auto-selected first result and arrow navigation are
-		 * visible while the search input keeps focus.
-		 */
-		active: {
-			type: Boolean,
-			default: false,
-		},
-	},
-
-	data() {
-		return {
-			thumbnailHasError: false,
-		}
-	},
-
-	computed: {
-		/** A usable thumbnail image (a preview/avatar), not errored. */
-		hasThumbnail() {
-			return this.isValidIconOrPreviewUrl(this.thumbnailUrl) && !this.thumbnailHasError
-		},
-
-		/** The icon is a real URL we can put in an <img>, not a legacy CSS class string. */
-		iconIsUrl() {
-			return this.isValidIconOrPreviewUrl(this.icon)
-		},
-
-		/**
-		 * App-style icon (bright glyph on a primary circle, like the app menu). Providers
-		 * flag it by marking the entry rounded with an icon URL and no thumbnail.
-		 */
-		isAppIcon() {
-			return this.rounded && this.iconIsUrl && !this.hasThumbnail
-		},
-	},
-
-	watch: {
-		thumbnailUrl() {
-			this.thumbnailHasError = false
-		},
-	},
-
-	methods: {
-		isValidIconOrPreviewUrl(url) {
-			return /^https?:\/\//.test(url) || url.startsWith('/')
-		},
-
-		thumbnailErrorHandler() {
-			this.thumbnailHasError = true
-		},
-	},
-}
-</script>
-
 <style lang="scss" scoped>
 .result-item {
 	padding-inline: 0;
 
 	:deep(a) {
+		cursor: pointer;
 		border: 2px solid transparent;
 		border-radius: var(--border-radius-large) !important;
 

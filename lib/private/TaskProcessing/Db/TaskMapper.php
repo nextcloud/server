@@ -294,14 +294,20 @@ class TaskMapper extends QBMapper {
 	 * @param int|null $status
 	 * @param int|null $scheduleAfter
 	 * @param int|null $endedBefore
+	 * @param int|null $limit
+	 * @param bool $includeIO
 	 * @return list<Task>
 	 * @throws Exception
 	 */
 	public function findTasks(
 		?string $userId, ?string $taskType = null, ?string $appId = null, ?string $customId = null,
-		?int $status = null, ?int $scheduleAfter = null, ?int $endedBefore = null): array {
+		?int $status = null, ?int $scheduleAfter = null, ?int $endedBefore = null, ?int $limit = null,
+		bool $includeIO = true): array {
 		$qb = $this->db->getQueryBuilder();
-		$qb->select(Task::COLUMNS)
+		$columns = $includeIO
+			? Task::COLUMNS
+			: array_values(array_diff(Task::COLUMNS, ['input', 'output']));
+		$qb->select($columns)
 			->from($this->tableName);
 
 		// empty string: no userId filter
@@ -328,7 +334,19 @@ class TaskMapper extends QBMapper {
 			$qb->andWhere($qb->expr()->isNotNull('ended_at'));
 			$qb->andWhere($qb->expr()->lt('ended_at', $qb->createPositionalParameter($endedBefore, IQueryBuilder::PARAM_INT)));
 		}
-		return $this->findEntities($qb);
+		if ($limit !== null) {
+			$qb->orderBy('id', 'DESC')
+				->setMaxResults($limit);
+		}
+		$tasks = $this->findEntities($qb);
+		// required for OCPTask conversion
+		if (!$includeIO) {
+			foreach ($tasks as $task) {
+				$task->setInput('[]');
+				$task->setOutput('null');
+			}
+		}
+		return $tasks;
 	}
 
 	/**
@@ -435,31 +453,52 @@ class TaskMapper extends QBMapper {
 	}
 
 	/**
-	 * @param list<string> $taskTypeIds
-	 * @param int $status
-	 * @return int
+	 * Count the tasks matching the given filters, without loading them.
+	 *
+	 * @param ?int $status Only count tasks in this status
+	 * @param list<string> $taskTypeIds Only count tasks of these types
+	 * @param ?int $scheduleAfter Only count tasks scheduled after this timestamp
+	 * @param ?int $minPickupDelay Only count tasks that took more than this many seconds to be picked up
 	 * @throws Exception
 	 */
-	public function countByStatus(array $taskTypeIds, int $status): int {
+	public function countTasks(
+		?int $status = null, array $taskTypeIds = [], ?int $scheduleAfter = null, ?int $minPickupDelay = null,
+	): int {
 		if ($taskTypeIds === []) {
-			return $this->countByStatusQuery($status);
+			return $this->countTasksQuery($status, null, $scheduleAfter, $minPickupDelay);
 		}
 
 		$count = 0;
 		foreach (array_chunk($taskTypeIds, 900) as $chunk) {
-			$count += $this->countByStatusQuery($status, $chunk);
+			$count += $this->countTasksQuery($status, $chunk, $scheduleAfter, $minPickupDelay);
 		}
 		return $count;
 	}
 
-	private function countByStatusQuery(int $status, ?array $taskTypeIds = null): int {
+	private function countTasksQuery(
+		?int $status, ?array $taskTypeIds, ?int $scheduleAfter, ?int $minPickupDelay,
+	): int {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select($qb->func()->count('id'))
-			->from($this->tableName)
-			->where($qb->expr()->eq('status', $qb->createNamedParameter($status, IQueryBuilder::PARAM_INT)));
+			->from($this->tableName);
 
+		if ($status !== null) {
+			$qb->andWhere($qb->expr()->eq('status', $qb->createNamedParameter($status, IQueryBuilder::PARAM_INT)));
+		}
 		if ($taskTypeIds !== null) {
 			$qb->andWhere($qb->expr()->in('type', $qb->createNamedParameter($taskTypeIds, IQueryBuilder::PARAM_STR_ARRAY)));
+		}
+		if ($scheduleAfter !== null) {
+			$qb->andWhere($qb->expr()->isNotNull('scheduled_at'));
+			$qb->andWhere($qb->expr()->gt('scheduled_at', $qb->createNamedParameter($scheduleAfter, IQueryBuilder::PARAM_INT)));
+		}
+		if ($minPickupDelay !== null) {
+			$qb->andWhere($qb->expr()->isNotNull('scheduled_at'));
+			$qb->andWhere($qb->expr()->isNotNull('started_at'));
+			$qb->andWhere($qb->expr()->gt(
+				$qb->createFunction($qb->getColumnName('started_at') . ' - ' . $qb->getColumnName('scheduled_at')),
+				$qb->createNamedParameter($minPickupDelay, IQueryBuilder::PARAM_INT)
+			));
 		}
 
 		$result = $qb->executeQuery();

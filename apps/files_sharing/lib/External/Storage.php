@@ -34,6 +34,7 @@ use OCP\Http\Client\LocalServerException;
 use OCP\IAppConfig;
 use OCP\ICacheFactory;
 use OCP\IConfig;
+use OCP\IUser;
 use OCP\IUserSession;
 use OCP\OCM\Exceptions\OCMArgumentException;
 use OCP\OCM\Exceptions\OCMProviderException;
@@ -53,6 +54,7 @@ class Storage extends DAV implements ISharedStorage, IDisableEncryptionStorage, 
 	private IConfig $config;
 	protected IAppConfig $appConfig;
 	private IShareManager $shareManager;
+	private IUser $recipientUser;
 	private bool $tokenRefreshed = false;
 	/** Unix timestamp until which the current access token is considered valid (0 = unknown/expired) */
 	private int $tokenExpiresAt = 0;
@@ -65,7 +67,16 @@ class Storage extends DAV implements ISharedStorage, IDisableEncryptionStorage, 
 	private const int REFRESH_BACKOFF_SECONDS = 5;
 
 	/**
-	 * @param array{HttpClientService: IClientService, manager: ExternalShareManager, cloudId: ICloudId, mountpoint: string, token: string, access_token: ?string, access_token_expires: ?int}|array $options
+	 * @param array{
+	 *     HttpClientService: IClientService,
+	 *     manager: ExternalShareManager,
+	 *     cloudId: ICloudId,
+	 *     mountpoint: string,
+	 *     token: string,
+	 *     recipient: IUser,
+	 *     access_token: ?string,
+	 *     access_token_expires: ?int
+	 * }|array $options
 	 */
 	public function __construct($options) {
 		$this->memcacheFactory = Server::get(ICacheFactory::class);
@@ -77,6 +88,7 @@ class Storage extends DAV implements ISharedStorage, IDisableEncryptionStorage, 
 		$this->config = Server::get(IConfig::class);
 		$this->appConfig = Server::get(IAppConfig::class);
 		$this->shareManager = Server::get(IShareManager::class);
+		$this->recipientUser = $options['recipient'];
 
 		// use default path to webdav if not found on discovery
 		try {
@@ -326,7 +338,7 @@ class Storage extends DAV implements ISharedStorage, IDisableEncryptionStorage, 
 				// valid Nextcloud instance means that the public share no longer exists
 				// since this is permanent (re-sharing the file will create a new token)
 				// we remove the invalid storage
-				$this->manager->removeShare($this->mountPoint);
+				$this->manager->removeShare($this->recipientUser, $this->mountPoint);
 				$this->manager->getMountManager()->removeMount($this->mountPoint);
 				throw new StorageInvalidException('Remote share not found', 0, $e);
 			} else {
@@ -335,7 +347,7 @@ class Storage extends DAV implements ISharedStorage, IDisableEncryptionStorage, 
 			}
 		} catch (ForbiddenException $e) {
 			// auth error, remove share for now (provide a dialog in the future)
-			$this->manager->removeShare($this->mountPoint);
+			$this->manager->removeShare($this->recipientUser, $this->mountPoint);
 			$this->manager->getMountManager()->removeMount($this->mountPoint);
 			throw new StorageInvalidException('Auth error when getting remote share');
 		} catch (\GuzzleHttp\Exception\ConnectException $e) {
@@ -359,10 +371,10 @@ class Storage extends DAV implements ISharedStorage, IDisableEncryptionStorage, 
 	 */
 	protected function testRemote(): bool {
 		try {
-			return $this->testRemoteUrl($this->getRemote() . '/ocm-provider/index.php')
-				   || $this->testRemoteUrl($this->getRemote() . '/ocm-provider/')
-				   || $this->testRemoteUrl($this->getRemote() . '/.well-known/ocm')
-				   || $this->testRemoteUrl($this->getRemote() . '/status.php');
+			return $this->testRemoteUrl($this->getRemote() . '/.well-known/ocm')
+				|| $this->testRemoteUrl($this->getRemote() . '/ocm-provider/')
+				|| $this->testRemoteUrl($this->getRemote() . '/ocm-provider/index.php')
+				|| $this->testRemoteUrl($this->getRemote() . '/status.php');
 		} catch (\Exception $e) {
 			return false;
 		}
@@ -422,7 +434,7 @@ class Storage extends DAV implements ISharedStorage, IDisableEncryptionStorage, 
 			// throw this to be on the safe side: the share will still be visible
 			// in the UI in case the failure is intermittent, and the user will
 			// be able to decide whether to remove it if it's really gone
-			throw new StorageNotAvailableException();
+			throw new StorageNotAvailableException('Could not check whether the remote server is a Nextcloud server', StorageNotAvailableException::STATUS_ERROR, $e);
 		}
 
 		$url = rtrim($remote, '/') . '/index.php/apps/files_sharing/shareinfo?t=' . $token;
@@ -436,15 +448,15 @@ class Storage extends DAV implements ISharedStorage, IDisableEncryptionStorage, 
 		} catch (\GuzzleHttp\Exception\RequestException $e) {
 			$this->logger->warning('Failed to fetch share info', ['exception' => $e]);
 			if ($e->getCode() === Http::STATUS_UNAUTHORIZED || $e->getCode() === Http::STATUS_FORBIDDEN) {
-				throw new ForbiddenException();
+				throw new ForbiddenException('The remote server denied access to the share', 0, $e);
 			}
 			if ($e->getCode() === Http::STATUS_NOT_FOUND) {
-				throw new NotFoundException();
+				throw new NotFoundException('The share was not found on the remote server', 0, $e);
 			}
 			// throw this to be on the safe side: the share will still be visible
 			// in the UI in case the failure is intermittent, and the user will
 			// be able to decide whether to remove it if it's really gone
-			throw new StorageNotAvailableException();
+			throw new StorageNotAvailableException('Could not fetch the share info from the remote server', StorageNotAvailableException::STATUS_ERROR, $e);
 		}
 
 		return json_decode($response->getBody(), true);
@@ -474,20 +486,27 @@ class Storage extends DAV implements ISharedStorage, IDisableEncryptionStorage, 
 		$ocsPermissions = $response['{http://open-collaboration-services.org/ns}share-permissions'] ?? null;
 		$ocmPermissions = $response['{http://open-cloud-mesh.org/ns}share-permissions'] ?? null;
 		$ocPermissions = $response['{http://owncloud.org/ns}permissions'] ?? null;
+
 		// old federated sharing permissions
 		if ($ocsPermissions !== null) {
-			$permissions = (int)$ocsPermissions;
-		} elseif ($ocmPermissions !== null) {
-			// permissions provided by the OCM API
-			$permissions = $this->ocmPermissions2ncPermissions($ocmPermissions, $path);
-		} elseif ($ocPermissions !== null) {
-			return $this->parsePermissions($ocPermissions);
-		} else {
-			// use default permission if remote server doesn't provide the share permissions
-			$permissions = $this->getDefaultPermissions($path);
+			$permission = (int)$ocsPermissions;
+			if ($permission < 0 || $permission > Constants::PERMISSION_ALL) {
+				throw new \RuntimeException('Got invalid permissions: ' . $ocsPermissions);
+			}
+			return $permission;
 		}
 
-		return $permissions;
+		if ($ocmPermissions !== null) {
+			// permissions provided by the OCM API
+			return $this->ocmPermissions2ncPermissions($ocmPermissions, $path);
+		}
+
+		if ($ocPermissions !== null) {
+			return $this->parsePermissions($ocPermissions);
+		}
+
+		// use default permission if remote server doesn't provide the share permissions
+		return $this->getDefaultPermissions($path);
 	}
 
 	#[\Override]
@@ -500,36 +519,30 @@ class Storage extends DAV implements ISharedStorage, IDisableEncryptionStorage, 
 	 *
 	 * @param string $ocmPermissions json encoded OCM permissions
 	 * @param string $path path to file
-	 * @return int
+	 * @return int-mask-of<Constants::PERMISSION_*>
 	 */
 	protected function ocmPermissions2ncPermissions(string $ocmPermissions, string $path): int {
 		try {
-			$ocmPermissions = json_decode($ocmPermissions);
+			$ocmPermissions = json_decode($ocmPermissions, flags: JSON_THROW_ON_ERROR);
 			$ncPermissions = 0;
 			foreach ($ocmPermissions as $permission) {
-				switch (strtolower($permission)) {
-					case 'read':
-						$ncPermissions += Constants::PERMISSION_READ;
-						break;
-					case 'write':
-						$ncPermissions += Constants::PERMISSION_CREATE + Constants::PERMISSION_UPDATE;
-						break;
-					case 'share':
-						$ncPermissions += Constants::PERMISSION_SHARE;
-						break;
-					default:
-						throw new \Exception();
-				}
+				$ncPermissions |= match (strtolower($permission)) {
+					'read' => Constants::PERMISSION_READ,
+					'write' => Constants::PERMISSION_CREATE | Constants::PERMISSION_UPDATE,
+					'share' => Constants::PERMISSION_SHARE,
+					default => throw new \Exception(),
+				};
 			}
-		} catch (\Exception $e) {
-			$ncPermissions = $this->getDefaultPermissions($path);
+			/** @var int-mask-of<Constants::PERMISSION_*> $ncPermissions */
+			return $ncPermissions;
+		} catch (\Exception) {
+			return $this->getDefaultPermissions($path);
 		}
-
-		return $ncPermissions;
 	}
 
 	/**
 	 * Calculate the default permissions in case no permissions are provided
+	 * @return int-mask-of<Constants::PERMISSION_*>
 	 */
 	protected function getDefaultPermissions(string $path): int {
 		if ($this->is_dir($path)) {
@@ -547,9 +560,13 @@ class Storage extends DAV implements ISharedStorage, IDisableEncryptionStorage, 
 	}
 
 	private function getDefaultRequestOptions(): array {
+		$timeout = $this->config->getSystemValueInt('sharing.federation.request_timeout', 10);
 		$options = [
-			'timeout' => 10,
-			'connect_timeout' => 10,
+			'timeout' => $timeout,
+			'connect_timeout' => $timeout,
+			'nextcloud' => [
+				'allow_local_address' => $this->config->getSystemValueBool('davstorage_allow_local_address', false),
+			],
 		];
 		if ($this->config->getSystemValueBool('sharing.federation.allowSelfSignedCertificates')) {
 			$options['verify'] = false;
