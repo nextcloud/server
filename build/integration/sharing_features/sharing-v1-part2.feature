@@ -238,6 +238,26 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | share_with | user1 |
       | mail_send | 0 |
 
+  @enable_share_mail
+  Scenario: mail_send is 0 when share mails are disabled and sendMail is not given
+    Given As an "admin"
+    And invoking occ with "config:system:set sharing.enable_share_mail --value false --type boolean"
+    And user "user0" exists
+    And user "user1" exists
+    And As an "user0"
+    When creating a share with
+      | path | /textfile0.txt |
+      | shareType | 0 |
+      | shareWith | user1 |
+    Then the OCS status code should be "100"
+    And Share fields of last share match with
+      | share_with | user1 |
+      | mail_send | 0 |
+    When Getting info of last share
+    Then Share fields of last share match with
+      | share_with | user1 |
+      | mail_send | 0 |
+
   Scenario: getting share info of a group share
     Given user "user0" exists
     And user "user1" exists
