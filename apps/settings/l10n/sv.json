@@ -875,7 +875,7 @@
     "An error occurred during the request. Unable to proceed." : "Ett fel uppstod under begäran. Det gick inte att fortsätta.",
     "Could not set group sorting" : "Det gick inte att ange gruppsortering",
     "Could not delete the app token" : "Det gick inte att ta bort apptoken",
-    "_Revoked %n other session or app password_::_Revoked %n other sessions and app passwords_" : ["Återkallade %n annan session eller applösenord","Återkallade %n andra sessioner och applösenord"],
+    "_Revoked %n other session or app password_::_Revoked %n other sessions and app passwords_" : ["Återkallade %n annan session eller ett applösenord","Återkallade %n andra sessioner och applösenord"],
     "Could not revoke the other sessions and app passwords" : "Det gick inte att återkalla övriga sessioner och applösenord.",
     "Error while wiping the device with the token" : "Fel uppstod vid rensning av enheten",
     "Error while updating device token name" : "Fel vid uppdatering av enhetstokens namn",
