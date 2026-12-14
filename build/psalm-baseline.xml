@@ -6408,24 +6408,7 @@
     </DeprecatedInterface>
   </file>
   <file src="core/Command/User/AuthTokens/ListCommand.php">
-    <ArgumentTypeCoercion>
-      <code><![CDATA[function (IToken $token) use ($input): mixed {
-			$sensitive = [
-				'password',
-				'password_hash',
-				'token',
-				'public_key',
-				'private_key',
-			];
-			$data = array_diff_key($token->jsonSerialize(), array_flip($sensitive));
-
-			if ($input->getOption('output') === self::OUTPUT_FORMAT_PLAIN) {
-				$data = $this->formatTokenForPlainOutput($data);
-			}
-
-			return $data;
-		}]]></code>
-    </ArgumentTypeCoercion>
+    <ArgumentTypeCoercion/>
     <DeprecatedClass>
       <code><![CDATA[IToken::PERMANENT_TOKEN]]></code>
       <code><![CDATA[IToken::TEMPORARY_TOKEN]]></code>
