@@ -10,11 +10,13 @@ declare(strict_types=1);
 namespace OCA\OAuth2\Tests\Migration;
 
 use OC\Authentication\Token\IProvider;
+use OC\Authentication\Token\PublicKeyTokenMapper;
 use OC\Authentication\Token\TokenOrigin;
 use OCA\OAuth2\Db\AccessToken;
 use OCA\OAuth2\Db\AccessTokenMapper;
 use OCA\OAuth2\Migration\Version030000Date20261209000000;
 use OCP\Authentication\Token\IToken;
+use OCP\DB\ISchemaWrapper;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
 use OCP\Server;
@@ -22,10 +24,14 @@ use Test\TestCase;
 
 #[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 final class Version030000Date20261209000000Test extends TestCase {
-	private const CLIENT_ID = 4242;
+	private const int CLIENT_ID = 4242;
 
 	private IProvider $tokenProvider;
+
+	private PublicKeyTokenMapper $tokenMapper;
+
 	private AccessTokenMapper $accessTokenMapper;
+
 	/** @var list<int> */
 	private array $tokenIds = [];
 
@@ -33,6 +39,7 @@ final class Version030000Date20261209000000Test extends TestCase {
 	protected function setUp(): void {
 		parent::setUp();
 		$this->tokenProvider = Server::get(IProvider::class);
+		$this->tokenMapper = Server::get(PublicKeyTokenMapper::class);
 		$this->accessTokenMapper = Server::get(AccessTokenMapper::class);
 	}
 
@@ -53,11 +60,11 @@ final class Version030000Date20261209000000Test extends TestCase {
 		$this->linkToClient($known->getId(), 'knowncode');
 
 		$migration = new Version030000Date20261209000000(Server::get(IDBConnection::class));
-		$migration->postSchemaChange($this->createMock(IOutput::class), fn () => null, []);
+		$migration->postSchemaChange($this->createMock(IOutput::class), fn (): ISchemaWrapper => $this->createMock(ISchemaWrapper::class), []);
 
-		$this->assertSame(TokenOrigin::OAuth2->value, $this->tokenProvider->getTokenById($oauth->getId())->getOrigin());
-		$this->assertSame(TokenOrigin::Client->value, $this->tokenProvider->getTokenById($known->getId())->getOrigin());
-		$this->assertNull($this->tokenProvider->getTokenById($other->getId())->getOrigin());
+		$this->assertSame(TokenOrigin::OAuth2->value, $this->tokenMapper->getTokenById($oauth->getId())->getOrigin());
+		$this->assertSame(TokenOrigin::Client->value, $this->tokenMapper->getTokenById($known->getId())->getOrigin());
+		$this->assertNull($this->tokenMapper->getTokenById($other->getId())->getOrigin());
 	}
 
 	private function createToken(string $token, ?TokenOrigin $origin): IToken {
@@ -72,6 +79,7 @@ final class Version030000Date20261209000000Test extends TestCase {
 		$accessToken->tokenId = $tokenId;
 		$accessToken->encryptedToken = 'encrypted';
 		$accessToken->hashedCode = hash('sha512', $code);
+
 		$this->accessTokenMapper->insert($accessToken);
 	}
 }
