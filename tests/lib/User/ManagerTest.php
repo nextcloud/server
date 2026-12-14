@@ -39,6 +39,7 @@ class ManagerTest extends TestCase {
 	private ICacheFactory&MockObject $cacheFactory;
 	private ICache&MockObject $cache;
 	private LoggerInterface&MockObject $logger;
+	private Manager $manager;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -51,6 +52,8 @@ class ManagerTest extends TestCase {
 
 		$this->cacheFactory->method('createDistributed')
 			->willReturn($this->cache);
+
+		$this->manager = new Manager($this->config, $this->cacheFactory, $this->eventDispatcher, $this->logger);
 	}
 
 	public function testGetBackends(): void {
@@ -204,6 +207,33 @@ class ManagerTest extends TestCase {
 		$manager->registerBackend($backend);
 
 		$this->assertFalse($manager->checkPassword("foo\0", 'bar'));
+	}
+
+	public static function dataCheckPasswordUrlDecode(): array {
+		return [
+			'plain' => ['bar', ['bar']],
+			'invalid escape' => ['100%', ['100%']],
+			'plus' => ['a+b', ['a+b', 'a b']],
+			'encoded' => ['p%C3%A4ss', ['p%C3%A4ss', 'päss']],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataCheckPasswordUrlDecode')]
+	public function testCheckPasswordRetriesOnlyWhenDecodingChangesPassword(string $password, array $expectedPasswords): void {
+		$checkedPasswords = [];
+		$backend = $this->createMock(\Test\Util\User\Dummy::class);
+		$backend->method('checkPassword')
+			->willReturnCallback(function (string $loginName, string $password) use (&$checkedPasswords) {
+				$checkedPasswords[] = $password;
+				return false;
+			});
+		$backend->method('implementsActions')
+			->willReturnCallback(fn ($actions) => $actions === BACKEND::CHECK_PASSWORD);
+
+		$this->manager->registerBackend($backend);
+
+		$this->assertFalse($this->manager->checkPassword('foo', $password));
+		$this->assertSame($expectedPasswords, $checkedPasswords);
 	}
 
 	public function testGetOneBackendExists(): void {
