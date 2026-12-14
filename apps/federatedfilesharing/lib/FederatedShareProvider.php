@@ -13,6 +13,7 @@ use OC\Share20\Share;
 use OCA\Files_Sharing\External\Storage as ExternalStorage;
 use OCP\Constants;
 use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\Exceptions\AppConfigTypeConflictException;
 use OCP\Federation\ICloudFederationProviderManager;
 use OCP\Federation\ICloudIdManager;
 use OCP\Files\Folder;
@@ -20,6 +21,7 @@ use OCP\Files\IRootFolder;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\HintException;
+use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IL10N;
@@ -62,6 +64,7 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 		private \OCP\GlobalScale\IConfig $gsConfig,
 		private ICloudFederationProviderManager $cloudFederationProviderManager,
 		private LoggerInterface $logger,
+		private IAppConfig $appConfig,
 	) {
 	}
 
@@ -93,6 +96,13 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 			$message_t = $this->l->t('It is not allowed to send federated group shares from this server.');
 			$this->logger->debug($message, ['app' => 'Federated File Sharing']);
 			throw new \Exception($message_t);
+		}
+
+		if (!$this->isThirdPartySharingEnabled()
+			&& $share->getNode()->getStorage()->instanceOfStorage(ExternalStorage::class)
+		) {
+			$this->logger->debug('Resharing files received from another server is disabled.', ['app' => 'Federated File Sharing']);
+			throw new \Exception($this->l->t('Resharing files received from another server is not allowed on this server'));
 		}
 
 		/*
@@ -262,7 +272,7 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 		$result = $qResult->fetchAllAssociative();
 		$qResult->closeCursor();
 
-		if (isset($result[0]) && (int)$result[0]['remote_id'] > 0) {
+		if (isset($result[0]) && (string)$result[0]['remote_id'] !== '') {
 			return $result[0];
 		}
 
@@ -999,6 +1009,18 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 		// TODO: Reenable if lookup server is used again
 		// return $result;
 		return false;
+	}
+
+	/**
+	 * Check if the admin allows federated shares to be shared on with a third server
+	 */
+	public function isThirdPartySharingEnabled(): bool {
+		try {
+			return $this->appConfig->getValueString('files_sharing', 'federated_third_party_sharing_enabled', 'yes') === 'yes';
+		} catch (AppConfigTypeConflictException) {
+			// only 'yes' allows resharing, so a value stored with another type does not
+			return false;
+		}
 	}
 
 	/**

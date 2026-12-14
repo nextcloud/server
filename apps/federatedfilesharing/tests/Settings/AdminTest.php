@@ -90,6 +90,10 @@ class AdminTest extends TestCase {
 			->willReturn($state);
 		$this->federatedShareProvider
 			->expects($this->once())
+			->method('isThirdPartySharingEnabled')
+			->willReturn($state);
+		$this->federatedShareProvider
+			->expects($this->once())
 			->method('isFederatedTrustedShareAutoAccept')
 			->willReturn($state);
 		$this->gsConfig->expects($this->once())->method('onlyInternalFederation')
@@ -100,6 +104,7 @@ class AdminTest extends TestCase {
 			['sharingFederatedDocUrl', 'doc-link'],
 			['outgoingServer2serverShareEnabled', $state],
 			['incomingServer2serverShareEnabled', $state],
+			['thirdPartySharingEnabled', $state],
 			['federatedGroupSharingSupported', $state],
 			['outgoingServer2serverGroupShareEnabled', $state],
 			['incomingServer2serverGroupShareEnabled', $state],
@@ -107,7 +112,7 @@ class AdminTest extends TestCase {
 			['lookupServerUploadEnabled', $state],
 			['federatedTrustedShareAutoAccept', $state],
 		];
-		$this->initialState->expects($this->exactly(10))
+		$this->initialState->expects($this->exactly(11))
 			->method('provideInitialState')
 			->willReturnCallback(function () use (&$calls): void {
 				$expected = array_shift($calls);
@@ -116,6 +121,13 @@ class AdminTest extends TestCase {
 
 		$expected = new TemplateResponse('federatedfilesharing', 'settings-admin', [], '');
 		$this->assertEquals($expected, $this->admin->getForm());
+	}
+
+	public function testThirdPartySharingCanBeSetByDelegatedAdmins(): void {
+		$this->assertContains(
+			'federated_third_party_sharing_enabled',
+			$this->admin->getAuthorizedAppConfig()['files_sharing'],
+		);
 	}
 
 	public function testGetSection(): void {
