@@ -118,17 +118,14 @@ class PublicKeyTokenMapper extends QBMapper {
 			->andWhere($qb->expr()->eq('type', $qb->createNamedParameter(IToken::PERMANENT_TOKEN, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->eq('version', $qb->createNamedParameter(PublicKeyToken::VERSION, IQueryBuilder::PARAM_INT)))
 			->executeQuery();
-
-		$tokens = [];
-		while ($row = $result->fetchAssociative()) {
-			$tokens[] = [
-				'id' => (int)$row['id'],
-				'uid' => (string)$row['uid'],
-				'maxExpires' => (int)$row['max_expires'],
-			];
-		}
+		$rows = $result->fetchAllAssociative();
 		$result->closeCursor();
-		return $tokens;
+
+		return array_map(static fn (array $row): array => [
+			'id' => (int)$row['id'],
+			'uid' => (string)$row['uid'],
+			'maxExpires' => (int)$row['max_expires'],
+		], $rows);
 	}
 
 	public function invalidateLastUsedBefore(string $uid, int $before): int {

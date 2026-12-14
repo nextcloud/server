@@ -27,10 +27,10 @@ use OCP\Notification\IManager as INotificationManager;
  * it would notify about every token right after its creation.
  */
 class AuthTokenExpiryNotificationJob extends TimedJob {
-	public const NOTIFICATION_OBJECT_TYPE = 'auth_token';
-	public const STAGE_WEEK = 'week';
-	public const STAGE_DAY = 'day';
-	public const STAGE_EXPIRED = 'expired';
+	private const NOTIFICATION_OBJECT_TYPE = 'auth_token';
+	private const STAGE_WEEK = 'week';
+	private const STAGE_DAY = 'day';
+	private const STAGE_EXPIRED = 'expired';
 
 	private const WEEK = 7 * 24 * 60 * 60;
 	private const DAY = 24 * 60 * 60;
@@ -62,6 +62,7 @@ class AuthTokenExpiryNotificationJob extends TimedJob {
 		/** @var array<string, array<int|string, string>> $notifiedByUser */
 		$notifiedByUser = $this->userConfig->getValuesByUsers('core', ConfigLexicon::AUTH_TOKEN_EXPIRY_NOTIFIED, ValueType::ARRAY);
 
+		$shouldFlush = $this->notificationManager->defer();
 		foreach (array_keys($tokensByUser + $notifiedByUser) as $uid) {
 			$uid = (string)$uid;
 			$notified = $notifiedByUser[$uid] ?? [];
@@ -73,7 +74,7 @@ class AuthTokenExpiryNotificationJob extends TimedJob {
 				}
 				$stages[$tokenId] = $stage;
 				if (($notified[$tokenId] ?? null) !== $stage) {
-					$this->notify($uid, $tokenId, $stages[$tokenId], $maxExpires, $now);
+					$this->notify($uid, $tokenId, $stage, $maxExpires, $now);
 				}
 			}
 
@@ -83,6 +84,9 @@ class AuthTokenExpiryNotificationJob extends TimedJob {
 			} elseif (!$this->sameStages($stages, $notified)) {
 				$this->userConfig->setValueArray($uid, 'core', ConfigLexicon::AUTH_TOKEN_EXPIRY_NOTIFIED, $stages, lazy: true);
 			}
+		}
+		if ($shouldFlush) {
+			$this->notificationManager->flush();
 		}
 	}
 
