@@ -17,7 +17,7 @@ use OCP\Migration\IOutput;
 use Test\TestCase;
 
 class Version36000Date20261208000000Test extends TestCase {
-	public function testAddsNullableMaxExpiresAndSkipsExistingColumn(): void {
+	public function testAddsIndexedNullableMaxExpiresAndSkipsExistingColumn(): void {
 		$table = new Table(new DBALTable('authtoken'));
 		$schema = $this->createMock(ISchemaWrapper::class);
 		$schema->method('getTable')->with('authtoken')->willReturn($table);
@@ -29,6 +29,7 @@ class Version36000Date20261208000000Test extends TestCase {
 		$this->assertFalse($column->getNotnull());
 		$this->assertNull($column->getDefault());
 		$this->assertTrue($column->getUnsigned());
+		$this->assertTrue($table->hasIndex('authtoken_max_expires_idx'));
 		$this->assertNull($migration->changeSchema($output, fn () => $schema, []));
 	}
 }
