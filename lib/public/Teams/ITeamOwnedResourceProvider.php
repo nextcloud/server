@@ -50,8 +50,8 @@ interface ITeamOwnedResourceProvider extends ITeamResourceProvider {
 	 * @param string $userId
 	 * @param bool $isAdmin
 	 * @param TeamFolder|null $folder
-	 * @return string The ID of the new navigation entry.
+	 * @return TeamResource
 	 * @since 36.0.0
 	 */
-	public function createResource(string $teamId, string $teamName, string $userId, bool $isAdmin, ?TeamFolder $folder): string;
+	public function createResource(string $teamId, string $teamName, string $userId, bool $isAdmin, ?TeamFolder $folder): TeamResource;
 }
