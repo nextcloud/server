@@ -69,7 +69,7 @@ class WebAuthnController extends Controller {
 	#[PublicPage]
 	#[UseSession]
 	#[FrontpageRoute(verb: 'POST', url: 'login/webauthn/finish')]
-	public function finishAuthentication(string $data): JSONResponse {
+	public function finishAuthentication(string $data, ?string $redirect_url = null): JSONResponse {
 		$this->logger->debug('Validating WebAuthn login');
 
 		if (!$this->webAuthnManger->isWebAuthnAvailable()) {
