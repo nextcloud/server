@@ -32,6 +32,7 @@ use OCP\Files\Events\Node\NodeRenamedEvent;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\NotFoundException;
 use OCP\Files\Storage\IStorage;
 use OCP\FilesMetadata\IFilesMetadataManager;
 use OCP\IConfig;
@@ -547,6 +548,27 @@ class TrashBackendTest extends \Test\TestCase {
 
 		$this->assertSame([], $this->metadataMapper->findAllForUser($this->user->getUID()));
 		$this->assertCount(0, $trashRoot->get('versions')->getDirectoryListing());
+	}
+
+	public function testRestoreItemWithMissingFileRemovesMetadataAndVersions(): void {
+		$this->userFolder()->newFile('test.txt', 'v1')->putContent('v2');
+		[$item] = $this->deleteAndGetRootItem('test.txt');
+		$trashRoot = $this->userFolder()->getParent()->get('files_trashbin');
+		$this->assertCount(1, $trashRoot->get('versions')->getDirectoryListing());
+
+		$trashed = $trashRoot->get('files' . $item->getTrashPath());
+		$trashed->getStorage()->unlink($trashed->getInternalPath());
+		$trashed->getStorage()->getCache()->remove($trashed->getInternalPath());
+
+		try {
+			$this->backend->restoreItem($item);
+			$this->fail('Restoring a missing item must fail');
+		} catch (NotFoundException) {
+		}
+
+		$this->assertSame([], $this->metadataMapper->findAllForUser($this->user->getUID()));
+		$this->assertCount(0, $trashRoot->get('versions')->getDirectoryListing());
+		$this->assertFalse($this->userFolder()->nodeExists('test.txt'));
 	}
 
 	public function testRestoreLivePhotoRestoresBothFiles(): void {

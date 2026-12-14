@@ -81,9 +81,12 @@ class TrashBackend implements ITrashBackend {
 	#[\Override]
 	public function restoreItem(ITrashItem $item) {
 		$node = $this->getItemNode($item);
-		if ($node !== null) {
-			$this->trashbin->restore($node, $item->isRootItem() ? $item->getDeletedTime() : null);
+		$timestamp = $item->isRootItem() ? $item->getDeletedTime() : null;
+		if ($node === null) {
+			$this->trashbin->deleteVersionsAndMetadata($item->getUser()->getUID(), $item->getTrashPath(), $timestamp, $item->getId());
+			throw new NotFoundException('Trash bin item ' . $item->getTrashPath() . ' no longer exists');
 		}
+		$this->trashbin->restore($node, $timestamp);
 	}
 
 	#[\Override]
