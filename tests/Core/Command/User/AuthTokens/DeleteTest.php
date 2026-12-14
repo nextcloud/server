@@ -9,12 +9,12 @@ namespace Tests\Core\Command\User\AuthTokens;
 
 use OC\Authentication\Token\IProvider;
 use OC\Core\Command\User\AuthTokens\Delete;
-use OCP\Authentication\Exceptions\WipeTokenException;
 use OCP\Authentication\Token\IToken;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Tester\CommandTester;
 use Test\TestCase;
 
 class DeleteTest extends TestCase {
@@ -68,10 +68,23 @@ class DeleteTest extends TestCase {
 
 		$this->tokenProvider->expects($this->once())
 			->method('invalidateTokenById')
-			->with('user', 42);
+			->with('user', 42)
+			->willReturn(true);
 
 		$result = self::invokePrivate($this->command, 'execute', [$this->consoleInput, $this->consoleOutput]);
 		$this->assertSame(Command::SUCCESS, $result);
+	}
+
+	public function testDeleteTokenByIdWithoutSuchToken(): void {
+		$this->tokenProvider->expects($this->once())
+			->method('invalidateTokenById')
+			->with('user', 42)
+			->willReturn(false);
+
+		$tester = new CommandTester($this->command);
+
+		$this->assertSame(Command::FAILURE, $tester->execute(['uid' => 'user', 'id' => '42']));
+		$this->assertSame("The user has no token 42.\n", $tester->getDisplay(true));
 	}
 
 	public function testDeleteTokenByIdRequiresTokenId(): void {
@@ -175,10 +188,11 @@ class DeleteTest extends TestCase {
 		$this->mockOptions();
 
 		$wipeToken = $this->createMock(IToken::class);
+		$wipeToken->method('getType')->willReturn(IToken::WIPE_TOKEN);
 		$this->tokenProvider->expects($this->once())
-			->method('getTokenById')
-			->with(42)
-			->willThrowException(new WipeTokenException($wipeToken));
+			->method('getLoginOfUser')
+			->with('user', 42)
+			->willReturn($wipeToken);
 
 		$this->tokenProvider->expects($this->never())->method('invalidateTokenById');
 
@@ -201,12 +215,13 @@ class DeleteTest extends TestCase {
 		$this->mockOptions(null, true);
 
 		// With --cancel-wipe, the wipe-state pre-check is skipped entirely
-		// (the operator has already opted in), so getTokenById should not run.
-		$this->tokenProvider->expects($this->never())->method('getTokenById');
+		// (the operator has already opted in), so getLoginOfUser should not run.
+		$this->tokenProvider->expects($this->never())->method('getLoginOfUser');
 
 		$this->tokenProvider->expects($this->once())
 			->method('invalidateTokenById')
-			->with('user', 42);
+			->with('user', 42)
+			->willReturn(true);
 
 		$result = self::invokePrivate($this->command, 'execute', [$this->consoleInput, $this->consoleOutput]);
 		$this->assertSame(Command::SUCCESS, $result);

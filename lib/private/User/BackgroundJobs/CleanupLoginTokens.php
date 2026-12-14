@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OC\User\BackgroundJobs;
 
 use OC\Authentication\RememberLogin\RememberLoginTokenMapper;
+use OC\Authentication\Token\IProvider;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\TimedJob;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -34,6 +35,7 @@ class CleanupLoginTokens extends TimedJob {
 		$rememberMeMaxAge = $this->config->getSystemValueInt('remember_login_cookie_lifetime', 60 * 60 * 24 * 15);
 
 		$this->rememberLoginTokenMapper->deleteOlderThan($currentTime - $rememberMeMaxAge);
+		$this->rememberLoginTokenMapper->deleteSupersededBefore($currentTime - IProvider::SUPERSEDED_GRACE_PERIOD);
 
 		// TODO: remove in Nextcloud 37, after adding a repair step to delete legacy 'login_token' entries from the 'preferences' table
 		// The timestamps are compared as text, which needs the same number of digits
