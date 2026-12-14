@@ -49,6 +49,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg imagemagick libmagickcore-6.q16-3-extra
+          sudo sed -i '/pattern="\(PS\|PS2\|PS3\|EPS\|PDF\|XPS\)"/d' /etc/ImageMagick-6/policy.xml
 
       - name: Set up php ${{ matrix.php-versions }}
         # setup-php relies on packages.sury.org, which no longer provides i386 packages,
