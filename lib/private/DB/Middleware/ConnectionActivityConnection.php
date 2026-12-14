@@ -11,13 +11,12 @@ namespace OC\DB\Middleware;
 
 use Doctrine\DBAL\Driver\Connection;
 use Doctrine\DBAL\Driver\Middleware\AbstractConnectionMiddleware;
-use Doctrine\DBAL\Driver\PDO\Connection as PDOConnection;
 use Doctrine\DBAL\Driver\Result;
 use Doctrine\DBAL\Driver\Statement;
 
 final class ConnectionActivityConnection extends AbstractConnectionMiddleware {
 	public function __construct(
-		private Connection $inner,
+		Connection $inner,
 		private ConnectionActivityNotifier $notifier,
 	) {
 		parent::__construct($inner);
@@ -30,10 +29,11 @@ final class ConnectionActivityConnection extends AbstractConnectionMiddleware {
 	 * with the DBAL 4 upgrade anyway.
 	 */
 	public function getWrappedConnection(): \PDO {
-		if (!$this->inner instanceof PDOConnection) {
+		$connection = $this->getNativeConnection();
+		if (!$connection instanceof \PDO) {
 			throw new \LogicException('The wrapped connection is not a PDO based connection');
 		}
-		return $this->inner->getWrappedConnection();
+		return $connection;
 	}
 
 	#[\Override]
