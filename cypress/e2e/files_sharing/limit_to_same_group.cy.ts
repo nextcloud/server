@@ -64,7 +64,7 @@ describe('Limit to sharing to people in the same group', () => {
 	})
 
 	it('Bob can see the shared file', () => {
-		cy.login(alice)
+		cy.login(bob)
 		cy.visit('/apps/files')
 		cy.get(`[data-cy-files-list] [data-cy-files-list-row-name="${randomFileName1}"]`).should('exist')
 	})
@@ -81,7 +81,7 @@ describe('Limit to sharing to people in the same group', () => {
 		})
 
 		it('Bob can see the shared file', () => {
-			cy.login(alice)
+			cy.login(bob)
 			cy.visit('/apps/files')
 			cy.get(`[data-cy-files-list] [data-cy-files-list-row-name="${randomFileName1}"]`).should('exist')
 		})
@@ -95,13 +95,17 @@ describe('Limit to sharing to people in the same group', () => {
 		it('Alice cannot see the shared file', () => {
 			cy.login(alice)
 			cy.visit('/apps/files')
-		cy.get(`[data-cy-files-list] [data-cy-files-list-row-name="${randomFileName2}"]`).should('not.exist')
+			// wait for the file list to be loaded, else `not.exist` passes before it is rendered
+			cy.get(`[data-cy-files-list] [data-cy-files-list-row-name="${randomFileName1}"]`).should('exist')
+			cy.get(`[data-cy-files-list] [data-cy-files-list-row-name="${randomFileName2}"]`).should('not.exist')
 		})
 
 		it('Bob cannot see the shared file', () => {
-			cy.login(alice)
+			cy.login(bob)
 			cy.visit('/apps/files')
-		cy.get(`[data-cy-files-list] [data-cy-files-list-row-name="${randomFileName1}"]`).should('not.exist')
+			// wait for the file list to be loaded, else `not.exist` passes before it is rendered
+			cy.get(`[data-cy-files-list] [data-cy-files-list-row-name="${randomFileName2}"]`).should('exist')
+			cy.get(`[data-cy-files-list] [data-cy-files-list-row-name="${randomFileName1}"]`).should('not.exist')
 		})
 	})
 })
