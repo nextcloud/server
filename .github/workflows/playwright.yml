@@ -84,8 +84,11 @@ jobs:
       id: cache
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        key: playwright-node-modules-${{ runner.os }}-node${{ steps.versions.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
-        path: node_modules
+        key: playwright-node-modules-${{ runner.os }}-node${{ steps.versions.outputs.node-version }}-${{ hashFiles('package-lock.json', 'build/frontend*/package-lock.json') }}
+        path: |
+          node_modules
+          build/frontend/node_modules
+          build/frontend-legacy/node_modules
 
     - name: Install dependencies
       if: steps.cache.outputs.cache-hit != 'true'
@@ -96,7 +99,10 @@ jobs:
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         key: ${{ steps.cache.outputs.cache-primary-key }}
-        path: node_modules
+        path: |
+          node_modules
+          build/frontend/node_modules
+          build/frontend-legacy/node_modules
 
     - name: Build assets
       if: github.event_name == 'pull_request'
@@ -151,8 +157,11 @@ jobs:
       id: cache
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        key: playwright-node-modules-${{ runner.os }}-node${{ steps.versions.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
-        path: node_modules
+        key: playwright-node-modules-${{ runner.os }}-node${{ steps.versions.outputs.node-version }}-${{ hashFiles('package-lock.json', 'build/frontend*/package-lock.json') }}
+        path: |
+          node_modules
+          build/frontend/node_modules
+          build/frontend-legacy/node_modules
 
     - name: Install dependencies
       if: steps.cache.outputs.cache-hit != 'true'
@@ -276,8 +285,11 @@ jobs:
       id: cache
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        key: playwright-node-modules-${{ runner.os }}-node${{ steps.versions.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
-        path: node_modules
+        key: playwright-node-modules-${{ runner.os }}-node${{ steps.versions.outputs.node-version }}-${{ hashFiles('package-lock.json', 'build/frontend*/package-lock.json') }}
+        path: |
+          node_modules
+          build/frontend/node_modules
+          build/frontend-legacy/node_modules
 
     - name: Install dependencies
       if: steps.cache.outputs.cache-hit != 'true'
@@ -352,8 +364,11 @@ jobs:
       id: cache
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        key: playwright-node-modules-${{ runner.os }}-node${{ steps.versions.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
-        path: node_modules
+        key: playwright-node-modules-${{ runner.os }}-node${{ steps.versions.outputs.node-version }}-${{ hashFiles('package-lock.json', 'build/frontend*/package-lock.json') }}
+        path: |
+          node_modules
+          build/frontend/node_modules
+          build/frontend-legacy/node_modules
 
     - name: Install dependencies
       if: steps.cache.outputs.cache-hit != 'true'
