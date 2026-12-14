@@ -284,10 +284,12 @@ describe('User changes settings and reload the page', function() {
 
 		cy.get('[data-user-theming-primary-color-trigger]').scrollIntoView()
 		cy.get('[data-user-theming-primary-color-trigger]').click()
-		// eslint-disable-next-line cypress/no-unnecessary-waiting
-		cy.wait(500)
-		cy.get('.color-picker__simple-color-circle').should('be.visible')
-		cy.get('.color-picker__simple-color-circle:eq(2)').click()
+		// Only pick from the opened popover: the closed background color picker of the
+		// previous test stays in the DOM for a while and its colors come first.
+		cy.get('.v-popper__popper--shown .color-picker__simple-color-circle')
+			.should('be.visible')
+			.eq(2)
+			.click()
 		cy.get('[data-user-theming-primary-color-trigger]').click()
 
 		// Validate clear background
