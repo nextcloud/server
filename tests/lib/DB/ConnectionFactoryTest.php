@@ -8,6 +8,9 @@
 namespace Test\DB;
 
 use OC\DB\ConnectionFactory;
+use OC\DB\Middleware\ConnectionActivityMiddleware;
+use OC\DB\Middleware\SqliteImmediateTransactionMiddleware;
+use OC\DB\Middleware\UtcTimezoneMiddleware;
 use OC\SystemConfig;
 use OCP\ICacheFactory;
 use Test\TestCase;
@@ -68,5 +71,30 @@ class ConnectionFactoryTest extends TestCase {
 		$this->assertEquals('client.crt', $params['sslcert']);
 		$this->assertEquals('client.key', $params['sslkey']);
 		$this->assertEquals('client.crl', $params['sslcrl']);
+	}
+
+	public static function dataMiddlewares(): array {
+		$default = [UtcTimezoneMiddleware::class, ConnectionActivityMiddleware::class];
+		$sqlite = [UtcTimezoneMiddleware::class, SqliteImmediateTransactionMiddleware::class, ConnectionActivityMiddleware::class];
+
+		return [
+			'mysql' => ['type' => 'mysql', 'expected' => $default],
+			'oci' => ['type' => 'oci', 'expected' => $default],
+			'pgsql' => ['type' => 'pgsql', 'expected' => $default],
+			'sqlite' => ['type' => 'sqlite', 'expected' => $sqlite],
+			'sqlite3' => ['type' => 'sqlite3', 'expected' => $sqlite],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataMiddlewares')]
+	public function testMiddlewares(string $type, array $expected): void {
+		$config = $this->createMock(SystemConfig::class);
+		$config->method('getValue')
+			->willReturnArgument(1);
+		$factory = new ConnectionFactory($config, $this->createMock(ICacheFactory::class));
+
+		$connection = $factory->getConnection($type, ['host' => 'localhost']);
+
+		$this->assertSame($expected, array_map(get_class(...), $connection->getConfiguration()->getMiddlewares()));
 	}
 }
