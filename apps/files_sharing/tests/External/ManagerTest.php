@@ -614,7 +614,10 @@ class ManagerTest extends TestCase {
 		$this->assertFalse($this->manager->removeShare($this->user, $this->user->getUID() . '/files/' . $shareData->getName()));
 	}
 
-	public function testAcceptAndDeclineGroupShareInvalidateMountCache(): void {
+	/**
+	 * @return \ArrayObject<int, ?string> UIDs of the users whose mount cache got invalidated
+	 */
+	private function collectInvalidatedMountCacheUsers(): \ArrayObject {
 		$invalidatedUsers = new \ArrayObject();
 		$this->eventDispatcher->method('dispatchTyped')
 			->willReturnCallback(function (Event $event) use ($invalidatedUsers): void {
@@ -622,12 +625,30 @@ class ManagerTest extends TestCase {
 					$invalidatedUsers->append($event->getUser()?->getUID());
 				}
 			});
+		return $invalidatedUsers;
+	}
+
+	public function testAcceptAndDeclineGroupShareInvalidateMountCache(): void {
+		$invalidatedUsers = $this->collectInvalidatedMountCacheUsers();
 		[, $groupShare] = $this->createTestGroupShare();
 
 		$this->assertTrue($this->manager->acceptShare($groupShare, $this->user));
 		$this->assertSame([$this->user->getUID()], $invalidatedUsers->getArrayCopy());
 
 		$this->assertTrue($this->manager->declineShare($groupShare, $this->user));
+		$this->assertSame([$this->user->getUID(), $this->user->getUID()], $invalidatedUsers->getArrayCopy());
+	}
+
+	public function testAcceptAndDeclineUserShareInvalidateMountCache(): void {
+		$this->manager->method('tryOCMEndPoint')->willReturn([]);
+		$invalidatedUsers = $this->collectInvalidatedMountCacheUsers();
+		$acceptedShare = $this->createTestUserShare($this->user->getUID());
+		$declinedShare = $this->createTestUserShare($this->user->getUID());
+
+		$this->assertTrue($this->manager->acceptShare($acceptedShare, $this->user));
+		$this->assertSame([$this->user->getUID()], $invalidatedUsers->getArrayCopy());
+
+		$this->assertTrue($this->manager->declineShare($declinedShare, $this->user));
 		$this->assertSame([$this->user->getUID(), $this->user->getUID()], $invalidatedUsers->getArrayCopy());
 	}
 
