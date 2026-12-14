@@ -78,7 +78,6 @@ class AuthTokenExpiryNotificationJob extends TimedJob {
 				}
 			}
 
-			// Tokens that are gone are dropped from the list
 			if ($stages === []) {
 				$this->userConfig->deleteUserConfig($uid, 'core', ConfigLexicon::AUTH_TOKEN_EXPIRY_NOTIFIED);
 			} elseif (!$this->sameStages($stages, $notified)) {

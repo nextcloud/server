@@ -515,7 +515,6 @@ final class OauthApiControllerTest extends TestCase {
 
 		$appToken = new PublicKeyToken();
 		$appToken->setUid('userId');
-		// The hard expiration date is 10 minutes away, less than the usual hour
 		$appToken->setMaxExpires(1600);
 		$this->tokenProvider->method('getTokenById')
 			->with(1337)

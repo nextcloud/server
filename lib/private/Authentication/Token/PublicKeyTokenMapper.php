@@ -105,7 +105,6 @@ class PublicKeyTokenMapper extends QBMapper {
 
 	/**
 	 * Permanent tokens with a hard expiration date before the given time, expired ones included.
-	 * Only the columns needed to notify the owner are loaded.
 	 *
 	 * @return list<array{id: int, uid: string, maxExpires: int}>
 	 */

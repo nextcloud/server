@@ -109,9 +109,6 @@ class AuthTokenExpiryNotificationJobTest extends TestCase {
 		];
 	}
 
-	/**
-	 * A warning period that is not shorter than the lifetime would notify about every new token
-	 */
 	#[DataProvider('dataShortLifetimes')]
 	public function testSkipsWarningsLongerThanTheLifetime(int $maxLifetime, array $expected): void {
 		$mapper = $this->createMock(PublicKeyTokenMapper::class);

@@ -161,7 +161,6 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$this->mapper->method('getToken')
 			->willReturn($actual);
 
-		// As an OAuth2 refresh does
 		$this->time += 3601;
 		$actual->setExpires($this->time + 3600);
 
