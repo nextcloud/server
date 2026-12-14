@@ -824,6 +824,7 @@ class AuthSettingsControllerTest extends TestCase {
 		$oldToken->method('getUID')->willReturn($this->uid);
 		$oldToken->method('getName')->willReturn('Thunderbird calendar');
 		$oldToken->method('getScopeAsArray')->willReturn($scope);
+		$oldToken->method('__call')->willReturnCallback(fn (string $method) => $method === 'getOrigin' ? TokenOrigin::AppPassword->value : null);
 		$this->mockGetTokenById(42, $oldToken);
 
 		$newToken = $this->mockAuthToken(43);
