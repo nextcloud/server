@@ -143,6 +143,7 @@ class SharedStorage extends \OC\Files\Storage\Wrapper\Jail implements ISharedSto
 				$ex = new \Exception('Possible share setup recursion detected for share ' . $this->superShare->getId());
 				$this->logger->warning($ex->getMessage(), ['exception' => $ex, 'app' => 'files_sharing']);
 				$this->storage = new FailedStorage(['exception' => $ex]);
+				$this->nonMaskedStorage = new FailedStorage(['exception' => $ex]);
 				$this->cache = new FailedCache();
 				$this->rootPath = '';
 			}
