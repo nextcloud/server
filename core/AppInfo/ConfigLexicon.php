@@ -47,6 +47,8 @@ class ConfigLexicon implements ILexicon {
 
 	public const INTEGRITY_CHECK_NOTIFIED_RESULT = 'integrity_check_notified_result';
 
+	public const OBJECTSTORE_HASHED_STORAGES = 'objectstore_hashed_storages';
+
 	#[\Override]
 	public function getStrictness(): Strictness {
 		return Strictness::IGNORE;
@@ -150,6 +152,13 @@ class ConfigLexicon implements ILexicon {
 				type: ValueType::STRING,
 				defaultRaw: '',
 				definition: 'Fingerprint of the code integrity check result admins were last notified about, empty when the check passed.',
+				lazy: true,
+			),
+			new Entry(
+				key: self::OBJECTSTORE_HASHED_STORAGES,
+				type: ValueType::ARRAY,
+				defaultRaw: [],
+				definition: 'Hashed ids of primary object store storages, counted against the objectstore totalSizeLimit.',
 				lazy: true,
 			),
 		];
