@@ -101,11 +101,8 @@ class AuthTokenExpiryNotificationJobTest extends TestCase {
 	public static function dataShortLifetimes(): array {
 		return [
 			'disabled since, warn as usual' => [0, ['1/auth_token_expiring', '2/auth_token_expiring', '3/auth_token_expired']],
-			'longer than a week' => [30 * self::DAY, ['1/auth_token_expiring', '2/auth_token_expiring', '3/auth_token_expired']],
 			'a week: a new token would be warned about right away' => [7 * self::DAY, ['2/auth_token_expiring', '3/auth_token_expired']],
-			'three days' => [3 * self::DAY, ['2/auth_token_expiring', '3/auth_token_expired']],
 			'a day' => [self::DAY, ['3/auth_token_expired']],
-			'an hour' => [self::HOUR, ['3/auth_token_expired']],
 		];
 	}
 

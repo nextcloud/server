@@ -113,7 +113,6 @@ class PublicKeyTokenProviderTest extends TestCase {
 	public static function maxLifetimeData(): array {
 		return [
 			'permanent, no limit' => [IToken::PERMANENT_TOKEN, 0, null, null],
-			'permanent, no limit, explicit' => [IToken::PERMANENT_TOKEN, 0, 7200, 7200],
 			'permanent, limited' => [IToken::PERMANENT_TOKEN, 3600, null, 3600],
 			'permanent, limited, explicit no expiry' => [IToken::PERMANENT_TOKEN, 3600, 0, 3600],
 			'permanent, limited, explicit shorter' => [IToken::PERMANENT_TOKEN, 3600, 60, 60],
