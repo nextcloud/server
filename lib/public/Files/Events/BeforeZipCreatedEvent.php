@@ -40,7 +40,7 @@ class BeforeZipCreatedEvent extends Event {
 	 * @param bool $allowPartialArchive True if excluded or missing files should not block the creation of the archive
 	 * @since 25.0.0
 	 * @since 31.0.0 support `OCP\Files\Folder` as `$directory` parameter - passing a string is deprecated now
-	 * @since 36.0.0 `$allowPartialArchive` parameter
+	 * @since 35.0.5 `$allowPartialArchive` parameter
 	 */
 	public function __construct(
 		string|Folder $directory,
@@ -113,7 +113,7 @@ class BeforeZipCreatedEvent extends Event {
 	/**
 	 * Whether the archive may be created without the nodes excluded by node filters.
 	 *
-	 * @since 36.0.0
+	 * @since 35.0.5
 	 */
 	public function allowsPartialArchive(): bool {
 		return $this->allowPartialArchive;
@@ -125,7 +125,7 @@ class BeforeZipCreatedEvent extends Event {
 	 *
 	 * @param callable(Node): ?string $filter returns null to include the node,
 	 *                                        or the reason for excluding it
-	 * @since 36.0.0
+	 * @since 35.0.5
 	 */
 	public function addNodeFilter(callable $filter): void {
 		$this->nodeFilters[] = $filter;
@@ -135,7 +135,7 @@ class BeforeZipCreatedEvent extends Event {
 	 * Returns the reason given by the first filter excluding the node, or null
 	 * if the node is to be included in the archive.
 	 *
-	 * @since 36.0.0
+	 * @since 35.0.5
 	 */
 	public function getExclusionReason(Node $node): ?string {
 		foreach ($this->nodeFilters as $filter) {
