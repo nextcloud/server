@@ -24,6 +24,7 @@ use OCA\DAV\Connector\Sabre\Principal;
 use OCP\Accounts\IAccountManager;
 use OCP\App\IAppManager;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
@@ -65,6 +66,7 @@ $cardDavBackend = new CardDavBackend(
 	Server::get(IEventDispatcher::class),
 	Server::get(\OCA\DAV\CardDAV\Sharing\Backend::class),
 	Server::get(IConfig::class),
+	Server::get(IAppConfig::class),
 );
 
 $debugging = Server::get(IConfig::class)->getSystemValue('debug', false);
