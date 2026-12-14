@@ -30,8 +30,14 @@ use OCP\IUserSession;
 use OCP\L10N\IFactory;
 use OCP\Server;
 use Override;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Test\Sharing\AbstractSharingManagerTests;
+use Test\Sharing\TestSharePermissionPreset1;
+use Test\Sharing\TestSharePermissionType1;
+use Test\Sharing\TestSharePropertyType1;
+use Test\Sharing\TestShareRecipientType1;
+use Test\Sharing\TestShareSourceType1;
 
 // TODO: Use Dispatcher
 
@@ -204,5 +210,58 @@ final class ApiV1ControllerTest extends AbstractSharingManagerTests {
 			/** @psalm-suppress ArgumentTypeCoercion */
 			return $controller->getShares($filterSourceTypeClass, $filterSourceTypeValue, $filterState?->value, $filterUserStatus?->value, $lastShareID);
 		});
+	}
+
+	/**
+	 * @return array<string, array{closure: Closure(ApiV1Controller): DataResponse}>
+	 */
+	public static function dataBeginTransactionFails(): array {
+		return [
+			'searchRecipients' => ['closure' => static fn (ApiV1Controller $controller): DataResponse => $controller->searchRecipients(null, 'query', 10, 0)],
+			'createShare' => ['closure' => static fn (ApiV1Controller $controller): DataResponse => $controller->createShare()],
+			'updateShareState' => ['closure' => static fn (ApiV1Controller $controller): DataResponse => $controller->updateShareState('1', ShareState::Active->value)],
+			'updateShareUserStatus' => ['closure' => static fn (ApiV1Controller $controller): DataResponse => $controller->updateShareUserStatus('1', ShareUserStatus::Accepted->value)],
+			'addShareSource' => ['closure' => static fn (ApiV1Controller $controller): DataResponse => $controller->addShareSource('1', TestShareSourceType1::class, 'source1')],
+			'removeShareSource' => ['closure' => static fn (ApiV1Controller $controller): DataResponse => $controller->removeShareSource('1', TestShareSourceType1::class, 'source1')],
+			'addShareRecipient' => ['closure' => static fn (ApiV1Controller $controller): DataResponse => $controller->addShareRecipient('1', TestShareRecipientType1::class, 'recipient1', null)],
+			'removeShareRecipient' => ['closure' => static fn (ApiV1Controller $controller): DataResponse => $controller->removeShareRecipient('1', TestShareRecipientType1::class, 'recipient1', null)],
+			'updateShareRecipientSecret' => ['closure' => static fn (ApiV1Controller $controller): DataResponse => $controller->updateShareRecipientSecret('1', TestShareRecipientType1::class, 'recipient1', null, 'secret')],
+			'updateShareProperty' => ['closure' => static fn (ApiV1Controller $controller): DataResponse => $controller->updateShareProperty('1', TestSharePropertyType1::class, 'value')],
+			'updateSharePermission' => ['closure' => static fn (ApiV1Controller $controller): DataResponse => $controller->updateSharePermission('1', TestSharePermissionType1::class, true)],
+			'updateShareRecipientPermission' => ['closure' => static fn (ApiV1Controller $controller): DataResponse => $controller->updateShareRecipientPermission('1', TestShareRecipientType1::class, 'recipient1', null, TestSharePermissionType1::class, true)],
+			'selectSharePermissionPreset' => ['closure' => static fn (ApiV1Controller $controller): DataResponse => $controller->selectSharePermissionPreset('1', TestSharePermissionPreset1::class)],
+			'deleteShare' => ['closure' => static fn (ApiV1Controller $controller): DataResponse => $controller->deleteShare('1')],
+			'getShare' => ['closure' => static fn (ApiV1Controller $controller): DataResponse => $controller->getShare('1')],
+			'getShares' => ['closure' => static fn (ApiV1Controller $controller): DataResponse => $controller->getShares(null, null, null, null, null)],
+		];
+	}
+
+	/**
+	 * @param Closure(ApiV1Controller): DataResponse $closure
+	 */
+	#[DataProvider(methodName: 'dataBeginTransactionFails')]
+	public function testBeginTransactionFails(Closure $closure): void {
+		$exception = new \RuntimeException('The transaction could not be started');
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('beginTransaction')
+			->willThrowException($exception);
+		$connection->expects($this->never())
+			->method('rollBack');
+
+		$controller = new ApiV1Controller(
+			'',
+			Server::get(IRequest::class),
+			Server::get(IUserSession::class),
+			Server::get(ISharingManager::class),
+			$this->registry,
+			Server::get(IFactory::class),
+			Server::get(IURLGenerator::class),
+			Server::get(IUserManager::class),
+			$connection,
+		);
+		$controller->accessContext = new ShareAccessContext($this->user1);
+
+		$this->expectExceptionObject($exception);
+		$closure($controller);
 	}
 }

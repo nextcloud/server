@@ -78,9 +78,8 @@ final class GetShares extends SharingBase {
 			}
 		}
 
+		$this->dbConnection->beginTransaction();
 		try {
-			$this->dbConnection->beginTransaction();
-
 			$shares = $this->manager->getShares($this->accessContext, $filterSourceTypeClass, $filterSourceTypeValue, $filterState, $filterUserStatus, $lastShareID, $limit);
 			$this->dbConnection->commit();
 

@@ -819,8 +819,8 @@ class Cache implements ICache {
 				// Retry up to 4 times because we should receive up to 4 concurrent requests from the frontend
 				$retryLimit = 4;
 				for ($i = 1; $i <= $retryLimit; $i++) {
+					$this->connection->beginTransaction();
 					try {
-						$this->connection->beginTransaction();
 						foreach ($childChunks as $chunk) {
 							$query->setParameter('files', $chunk, IQueryBuilder::PARAM_INT_ARRAY);
 							$query->executeStatement();

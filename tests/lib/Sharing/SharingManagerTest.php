@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Test\Sharing;
 
 use Exception;
+use NCU\Sharing\ISharingBackend;
 use NCU\Sharing\Permission\SharePermission;
 use NCU\Sharing\Property\ShareProperty;
 use NCU\Sharing\Recipient\ShareRecipient;
@@ -20,12 +21,18 @@ use NCU\Sharing\ShareUserStatus;
 use NCU\Sharing\Source\ShareSource;
 use OC\Sharing\SharingManager;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IConfig;
+use OCP\IDBConnection;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Server;
+use OCP\Share\IManager;
+use OCP\Snowflake\ISnowflakeGenerator;
+use OCP\User\Events\BeforeUserDeletedEvent;
 use PHPUnit\Framework\Attributes\Group;
+use Psr\Clock\ClockInterface;
 
 #[Group(name: 'DB')]
 final class SharingManagerTest extends AbstractSharingManagerTests {
@@ -373,5 +380,30 @@ final class SharingManagerTest extends AbstractSharingManagerTests {
 		foreach ($auditEvents as $event) {
 			$this->assertNotContains('mysecret', $event->getParameters(), 'The recipient secret must not be logged');
 		}
+	}
+
+	public function testHandleBeginTransactionFails(): void {
+		$exception = new \RuntimeException('The transaction could not be started');
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('beginTransaction')
+			->willThrowException($exception);
+		$connection->expects($this->never())
+			->method('rollBack');
+
+		$manager = new SharingManager(
+			Server::get(IEventDispatcher::class),
+			Server::get(IUserManager::class),
+			Server::get(IFactory::class),
+			Server::get(ISnowflakeGenerator::class),
+			$connection,
+			$this->registry,
+			Server::get(ISharingBackend::class),
+			Server::get(ClockInterface::class),
+			Server::get(IManager::class),
+			Server::get(IConfig::class),
+		);
+
+		$this->expectExceptionObject($exception);
+		$manager->handle(new BeforeUserDeletedEvent($this->user1));
 	}
 }

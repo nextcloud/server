@@ -898,8 +898,8 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 		if ($event instanceof BeforeUserDeletedEvent) {
 			$shareUser = new ShareUser($event->getUser()->getUID(), null);
 
+			$this->dbConnection->beginTransaction();
 			try {
-				$this->dbConnection->beginTransaction();
 				$this->onOwnerDeleted(new ShareAccessContext(overrideChecks: true), $shareUser);
 				$this->onInitiatorDeleted(new ShareAccessContext(overrideChecks: true), $shareUser);
 				$this->dbConnection->commit();

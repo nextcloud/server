@@ -21,6 +21,7 @@ use OCA\DAV\CardDAV\CardDavBackend;
 use OCA\DAV\CardDAV\ContactsManager;
 use OCP\Contacts\IManager;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Group\Events\BeforeGroupDeletedEvent;
 use OCP\IDBConnection;
 use OCP\IGroup;
 use OCP\IGroupManager;
@@ -180,5 +181,19 @@ final class GroupShareRecipientTypeTest extends TestCase {
 		$this->manager->deleteShare($accessContext, $share);
 		$this->dbConnection->commit();
 		$registry->clear();
+	}
+
+	public function testHandleBeginTransactionFails(): void {
+		$exception = new \RuntimeException('The transaction could not be started');
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('beginTransaction')
+			->willThrowException($exception);
+		$connection->expects($this->never())
+			->method('rollBack');
+
+		$recipientType = new GroupShareRecipientType(Server::get(IEventDispatcher::class), $connection, Server::get(IGroupManager::class), $this->manager);
+
+		$this->expectExceptionObject($exception);
+		$recipientType->handle(new BeforeGroupDeletedEvent($this->group1));
 	}
 }
