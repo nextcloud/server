@@ -397,7 +397,7 @@ $CONFIG = [
 	 * while the archive is being streamed are left out or incomplete, and only
 	 * logged in the server log.
 	 */
-	'archive_report_missing_files' => true,
+	'archive_report_missing_files' => false,
 
 	/**
 	 * Enable or disable the automatic logout after session_lifetime, even if session
