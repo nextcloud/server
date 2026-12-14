@@ -83,7 +83,7 @@ class PublicKeyTokenMapper extends QBMapper {
 			->where($qb->expr()->in('id', $qb->createParameter('ids')));
 
 		$deleted = 0;
-		foreach (array_chunk(array_diff($expired, $oauthTokens), IQueryBuilder::MAX_IN_PARAMETERS) as $ids) {
+		foreach (array_chunk(array_diff($expired, $oauthTokens), 1000) as $ids) {
 			$qb->setParameter('ids', $ids, IQueryBuilder::PARAM_INT_ARRAY);
 			$deleted += $qb->executeStatement();
 		}
