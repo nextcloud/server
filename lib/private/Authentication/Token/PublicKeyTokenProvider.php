@@ -613,6 +613,10 @@ class PublicKeyTokenProvider implements IProvider {
 					$t->setPasswordHash($newPasswordHash);
 					$t->setPasswordInvalid(false);
 					$this->updateToken($t);
+				} elseif ($t->getPasswordInvalid()) {
+					// Unchanged password, so the rejection was temporary (e.g. a locked account)
+					$t->setPasswordInvalid(false);
+					$this->updateToken($t);
 				}
 			}
 
