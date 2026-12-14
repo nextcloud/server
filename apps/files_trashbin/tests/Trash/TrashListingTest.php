@@ -7,12 +7,12 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-namespace OCA\Files_Trashbin\Tests;
+namespace OCA\Files_Trashbin\Tests\Trash;
 
 use OC\Files\FileInfo;
-use OCA\Files_Trashbin\Helper;
+use OCA\Files_Trashbin\Trash\TrashListing;
 
-class HelperTest extends \Test\TestCase {
+class TrashListingTest extends \Test\TestCase {
 	private static function makeFileInfo($name, $size, $mtime, $isDir = false): FileInfo {
 		return new FileInfo(
 			'/' . $name,
@@ -84,7 +84,7 @@ class HelperTest extends \Test\TestCase {
 			$this->markTestSkipped('Skip mtime sorting on 32bit');
 		}
 		$files = self::getTestFileList();
-		$files = Helper::sortFiles($files, $sort, $sortDescending);
+		$files = TrashListing::sortFiles($files, $sort, $sortDescending);
 		$fileNames = [];
 		foreach ($files as $fileInfo) {
 			$fileNames[] = $fileInfo->getName();

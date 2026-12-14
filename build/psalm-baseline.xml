@@ -2814,9 +2814,6 @@
     <ArgumentTypeCoercion>
       <code><![CDATA[$peerFile]]></code>
     </ArgumentTypeCoercion>
-    <PossiblyNullArgument>
-      <code><![CDATA[$node]]></code>
-    </PossiblyNullArgument>
     <PossiblyNullReference>
       <code><![CDATA[getFirstNodeById]]></code>
     </PossiblyNullReference>
@@ -3566,7 +3563,6 @@
   <file src="apps/files_sharing/lib/Helper.php">
     <DeprecatedMethod>
       <code><![CDATA[Util::connectHook('OC_Filesystem', 'post_delete', '\OCA\Files_Sharing\Hooks', 'unshareChildren')]]></code>
-      <code><![CDATA[Util::connectHook('OC_Filesystem', 'post_rename', '\OCA\Files_Sharing\Updater', 'renameHook')]]></code>
       <code><![CDATA[getUserValue]]></code>
     </DeprecatedMethod>
     <InternalMethod>
@@ -3812,34 +3808,6 @@
       <code><![CDATA[$this->userSession->getUser()]]></code>
     </PossiblyNullArgument>
   </file>
-  <file src="apps/files_trashbin/lib/Helper.php">
-    <InternalClass>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/files')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/files')]]></code>
-    </InternalClass>
-    <InternalMethod>
-      <code><![CDATA[getAbsolutePath]]></code>
-      <code><![CDATA[getAbsolutePath]]></code>
-      <code><![CDATA[getAbsolutePath]]></code>
-      <code><![CDATA[getAbsolutePath]]></code>
-      <code><![CDATA[getMount]]></code>
-      <code><![CDATA[getMount]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/files')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/files')]]></code>
-    </InternalMethod>
-    <PossiblyNullArgument>
-      <code><![CDATA[$pathparts['extension']]]></code>
-    </PossiblyNullArgument>
-    <PossiblyNullReference>
-      <code><![CDATA[getCache]]></code>
-      <code><![CDATA[getCache]]></code>
-    </PossiblyNullReference>
-    <PossiblyUndefinedArrayOffset>
-      <code><![CDATA[$pathparts['extension']]]></code>
-    </PossiblyUndefinedArrayOffset>
-  </file>
   <file src="apps/files_trashbin/lib/Sabre/AbstractTrash.php">
     <InvalidNullableReturnType>
       <code><![CDATA[int]]></code>
@@ -3878,28 +3846,14 @@
     </PossiblyNullReference>
   </file>
   <file src="apps/files_trashbin/lib/Storage.php">
-    <ArgumentTypeCoercion>
-      <code><![CDATA[$parameters]]></code>
-    </ArgumentTypeCoercion>
     <DeprecatedMethod>
       <code><![CDATA[dispatch]]></code>
     </DeprecatedMethod>
-    <PossiblyNullReference>
-      <code><![CDATA[dispatchTyped]]></code>
-      <code><![CDATA[getById]]></code>
-      <code><![CDATA[getUserFolder]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[moveToTrash]]></code>
-      <code><![CDATA[userExists]]></code>
-    </PossiblyNullReference>
   </file>
-  <file src="apps/files_trashbin/lib/Trash/LegacyTrashBackend.php">
+  <file src="apps/files_trashbin/lib/Trash/TrashBackend.php">
     <InternalMethod>
       <code><![CDATA[getRelativePath]]></code>
     </InternalMethod>
-    <PossiblyNullArgument>
-      <code><![CDATA[$item->isRootItem() ? $item->getDeletedTime() : null]]></code>
-    </PossiblyNullArgument>
     <PossiblyNullReference>
       <code><![CDATA[getOriginalLocation]]></code>
     </PossiblyNullReference>
@@ -3907,125 +3861,21 @@
       <code><![CDATA[$file]]></code>
     </UndefinedInterfaceMethod>
   </file>
+  <file src="apps/files_trashbin/lib/Trash/TrashListing.php">
+    <ArgumentTypeCoercion>
+      <code><![CDATA[$storage]]></code>
+    </ArgumentTypeCoercion>
+  </file>
   <file src="apps/files_trashbin/lib/Trashbin.php">
-    <DeprecatedMethod>
-      <code><![CDATA[Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_moveToTrash', ['filePath' => Filesystem::normalizePath($file_path),
-				'trashPath' => Filesystem::normalizePath(static::getTrashFilename($filename, $timestamp))])]]></code>
-      <code><![CDATA[Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_restore', ['filePath' => $targetPath, 'trashPath' => $sourcePath])]]></code>
-    </DeprecatedMethod>
-    <InternalClass>
-      <code><![CDATA[new View('/' . $owner)]]></code>
-      <code><![CDATA[new View('/' . $uid . '/files')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/versions')]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/')]]></code>
-      <code><![CDATA[new View('/')]]></code>
-      <code><![CDATA[new View('/')]]></code>
-    </InternalClass>
-    <InternalMethod>
-      <code><![CDATA[chroot]]></code>
-      <code><![CDATA[chroot]]></code>
-      <code><![CDATA[copy]]></code>
-      <code><![CDATA[copy]]></code>
-      <code><![CDATA[file_exists]]></code>
-      <code><![CDATA[file_exists]]></code>
-      <code><![CDATA[file_exists]]></code>
-      <code><![CDATA[file_exists]]></code>
-      <code><![CDATA[file_exists]]></code>
-      <code><![CDATA[filemtime]]></code>
-      <code><![CDATA[filemtime]]></code>
-      <code><![CDATA[filemtime]]></code>
-      <code><![CDATA[filemtime]]></code>
-      <code><![CDATA[filesize]]></code>
-      <code><![CDATA[filesize]]></code>
-      <code><![CDATA[filesize]]></code>
-      <code><![CDATA[free_space]]></code>
-      <code><![CDATA[getDirectoryContent]]></code>
-      <code><![CDATA[getFileInfo]]></code>
-      <code><![CDATA[getFileInfo]]></code>
-      <code><![CDATA[getPath]]></code>
-      <code><![CDATA[getRoot]]></code>
-      <code><![CDATA[isCreatable]]></code>
-      <code><![CDATA[isCreatable]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[mkdir]]></code>
-      <code><![CDATA[mkdir]]></code>
-      <code><![CDATA[mkdir]]></code>
-      <code><![CDATA[mkdir]]></code>
-      <code><![CDATA[mkdir]]></code>
-      <code><![CDATA[new View('/' . $owner)]]></code>
-      <code><![CDATA[new View('/' . $uid . '/files')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/versions')]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/')]]></code>
-      <code><![CDATA[new View('/')]]></code>
-      <code><![CDATA[new View('/')]]></code>
-      <code><![CDATA[opendir]]></code>
-      <code><![CDATA[rename]]></code>
-      <code><![CDATA[rename]]></code>
-      <code><![CDATA[rename]]></code>
-      <code><![CDATA[rename]]></code>
-      <code><![CDATA[resolvePath]]></code>
-      <code><![CDATA[resolvePath]]></code>
-      <code><![CDATA[resolvePath]]></code>
-      <code><![CDATA[resolvePath]]></code>
-      <code><![CDATA[resolvePath]]></code>
-      <code><![CDATA[resolvePath]]></code>
-      <code><![CDATA[touch]]></code>
-      <code><![CDATA[touch]]></code>
-      <code><![CDATA[touch]]></code>
-      <code><![CDATA[touch]]></code>
-    </InternalMethod>
-    <InvalidArgument>
-      <code><![CDATA[$timestamp]]></code>
-    </InvalidArgument>
+    <DeprecatedInterface>
+      <code><![CDATA[private]]></code>
+    </DeprecatedInterface>
     <PossiblyFalseArgument>
-      <code><![CDATA[$location]]></code>
-      <code><![CDATA[$location]]></code>
-      <code><![CDATA[$user]]></code>
+      <code><![CDATA[$availableSpace]]></code>
     </PossiblyFalseArgument>
     <PossiblyFalseOperand>
-      <code><![CDATA[$location]]></code>
-      <code><![CDATA[$location]]></code>
-      <code><![CDATA[$location]]></code>
-      <code><![CDATA[$user]]></code>
-      <code><![CDATA[$user]]></code>
-      <code><![CDATA[$user]]></code>
-      <code><![CDATA[$user]]></code>
-      <code><![CDATA[$user]]></code>
-      <code><![CDATA[$user]]></code>
+      <code><![CDATA[$quota]]></code>
     </PossiblyFalseOperand>
-    <PossiblyFalseReference>
-      <code><![CDATA[$fileInfo]]></code>
-      <code><![CDATA[$info]]></code>
-    </PossiblyFalseReference>
-    <PossiblyInvalidArrayAccess>
-      <code><![CDATA[$info['fileid']]]></code>
-    </PossiblyInvalidArrayAccess>
-    <PossiblyNullArgument>
-      <code><![CDATA[$root]]></code>
-      <code><![CDATA[$timestamp]]></code>
-    </PossiblyNullArgument>
-    <PossiblyUndefinedVariable>
-      <code><![CDATA[$offset]]></code>
-    </PossiblyUndefinedVariable>
   </file>
   <file src="apps/files_trashbin/lib/UserMigration/TrashbinMigrator.php">
     <PossiblyFalseArgument>

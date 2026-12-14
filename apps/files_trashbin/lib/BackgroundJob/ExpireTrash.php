@@ -38,6 +38,7 @@ class ExpireTrash extends TimedJob {
 		private readonly ISetupManager $setupManager,
 		private readonly ILockingProvider $lockingProvider,
 		private readonly IRootFolder $rootFolder,
+		private readonly Trashbin $trashbin,
 		ITimeFactory $time,
 	) {
 		parent::__construct($time);
@@ -70,7 +71,7 @@ class ExpireTrash extends TimedJob {
 
 				try {
 					$folder = $this->getTrashRoot($user);
-					Trashbin::expire($folder, $user);
+					$this->trashbin->expire($folder, $user);
 				} catch (\Throwable $e) {
 					$this->logger->error('Error while expiring trashbin for user ' . $uid, ['exception' => $e]);
 				} finally {

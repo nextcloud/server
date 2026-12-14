@@ -11,12 +11,12 @@ namespace OCA\Files_Trashbin\Tests\Command;
 
 use OC\Files\SetupManager;
 use OCA\Files_Trashbin\Command\CleanUp;
+use OCA\Files_Trashbin\Db\TrashMetadataMapper;
+use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
-use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\IUserManager;
-use OCP\Server;
 use OCP\UserInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\Console\Exception\InvalidOptionException;
@@ -25,19 +25,11 @@ use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Test\TestCase;
 
-/**
- * Class CleanUpTest
- *
- *
- * @package OCA\Files_Trashbin\Tests\Command
- */
-#[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class CleanUpTest extends TestCase {
 	protected IUserManager&MockObject $userManager;
 	protected IRootFolder&MockObject $rootFolder;
-	protected IDBConnection $dbConnection;
+	protected TrashMetadataMapper&MockObject $metadataMapper;
 	protected CleanUp $cleanup;
-	protected string $trashTable = 'files_trash';
 	protected IUser&MockObject $user0;
 	protected SetupManager&MockObject $setupManager;
 
@@ -49,85 +41,38 @@ class CleanUpTest extends TestCase {
 
 		$this->rootFolder = $this->createMock(IRootFolder::class);
 		$this->userManager = $this->createMock(IUserManager::class);
-
-		$this->dbConnection = Server::get(IDBConnection::class);
+		$this->metadataMapper = $this->createMock(TrashMetadataMapper::class);
 		$this->setupManager = $this->createMock(SetupManager::class);
 
-		$this->cleanup = new CleanUp($this->rootFolder, $this->userManager, $this->dbConnection, $this->setupManager);
-	}
-
-	/**
-	 * populate files_trash table with 10 dummy values
-	 */
-	public function initTable(): void {
-		$query = $this->dbConnection->getQueryBuilder();
-		$query->delete($this->trashTable)->executeStatement();
-		for ($i = 0; $i < 10; $i++) {
-			$query->insert($this->trashTable)
-				->values([
-					'id' => $query->expr()->literal('file' . $i),
-					'timestamp' => $query->expr()->literal($i),
-					'location' => $query->expr()->literal('.'),
-					'user' => $query->expr()->literal('user' . $i % 2)
-				])->executeStatement();
-		}
-		$getAllQuery = $this->dbConnection->getQueryBuilder();
-		$result = $getAllQuery->select('id')
-			->from($this->trashTable)
-			->executeQuery()
-			->fetchAllAssociative();
-		$this->assertCount(10, $result);
+		$this->cleanup = new CleanUp($this->rootFolder, $this->userManager, $this->metadataMapper, $this->setupManager);
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataTestRemoveDeletedFiles')]
 	public function testRemoveDeletedFiles(bool $nodeExists): void {
-		$this->initTable();
 		$this->rootFolder
 			->method('nodeExists')
 			->with('/' . $this->user0->getUID() . '/files_trashbin')
 			->willReturn(false);
 		if ($nodeExists) {
+			$trash = $this->createMock(Folder::class);
+			$trash->expects($this->once())->method('delete');
 			$this->rootFolder
 				->method('get')
 				->with('/' . $this->user0->getUID() . '/files_trashbin')
-				->willReturn($this->rootFolder);
-			$this->rootFolder
-				->method('delete');
+				->willReturn($trash);
+			$this->metadataMapper->expects($this->once())
+				->method('deleteForUser')
+				->with('user0');
 		} else {
 			$this->rootFolder
 				->method('get')
 				->with('/' . $this->user0->getUID() . '/files_trashbin')
 				->willThrowException(new NotFoundException());
-			$this->rootFolder->expects($this->never())->method('delete');
+			$this->metadataMapper->expects($this->never())->method('deleteForUser');
 		}
 		self::invokePrivate($this->cleanup, 'removeDeletedFiles', [$this->user0, new NullOutput(), false]);
-
-		if ($nodeExists) {
-			// if the delete operation was executed only files from user1
-			// should be left.
-			$query = $this->dbConnection->getQueryBuilder();
-			$query->select('user')
-				->from($this->trashTable);
-
-			$qResult = $query->executeQuery();
-			$result = $qResult->fetchAllAssociative();
-			$qResult->closeCursor();
-
-			$this->assertCount(5, $result);
-			foreach ($result as $r) {
-				$this->assertSame('user1', $r['user']);
-			}
-		} else {
-			// if no delete operation was executed we should still have all 10
-			// database entries
-			$getAllQuery = $this->dbConnection->getQueryBuilder();
-			$result = $getAllQuery->select('id')
-				->from($this->trashTable)
-				->executeQuery()
-				->fetchAllAssociative();
-			$this->assertCount(10, $result);
-		}
 	}
+
 	public static function dataTestRemoveDeletedFiles(): array {
 		return [
 			[true],
@@ -142,7 +87,7 @@ class CleanUpTest extends TestCase {
 		$userIds = ['user1', 'user2', 'user3'];
 		$instance = $this->getMockBuilder(CleanUp::class)
 			->onlyMethods(['removeDeletedFiles'])
-			->setConstructorArgs([$this->rootFolder, $this->userManager, $this->dbConnection, $this->setupManager])
+			->setConstructorArgs([$this->rootFolder, $this->userManager, $this->metadataMapper, $this->setupManager])
 			->getMock();
 		$instance->expects($this->exactly(count($userIds)))
 			->method('removeDeletedFiles')
@@ -176,7 +121,7 @@ class CleanUpTest extends TestCase {
 		$backendUsers = ['user1', 'user2'];
 		$instance = $this->getMockBuilder(CleanUp::class)
 			->onlyMethods(['removeDeletedFiles'])
-			->setConstructorArgs([$this->rootFolder, $this->userManager, $this->dbConnection, $this->setupManager])
+			->setConstructorArgs([$this->rootFolder, $this->userManager, $this->metadataMapper, $this->setupManager])
 			->getMock();
 		$backend = $this->createMock(UserInterface::class);
 		$backend->method('getUsers')

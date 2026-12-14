@@ -13,6 +13,9 @@ use OC\Files\Filesystem;
 use OC\Files\Mount\MountPoint;
 use OC\Share20\Manager;
 use OCP\Constants;
+use OCP\EventDispatcher\Event;
+use OCP\EventDispatcher\IEventListener;
+use OCP\Files\Events\Node\NodeRenamedEvent;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\Mount\IMountManager;
@@ -21,14 +24,31 @@ use OCP\IUserSession;
 use OCP\Server;
 use OCP\Share\IShare;
 
-class Updater {
+/** @template-implements IEventListener<NodeRenamedEvent> */
+class Updater implements IEventListener {
 
-	/**
-	 * @param array $params
-	 */
-	public static function renameHook($params) {
-		self::renameChildren($params['oldpath'], $params['newpath']);
-		self::moveShareInOrOutOfShare($params['newpath']);
+	#[\Override]
+	public function handle(Event $event): void {
+		if (!$event instanceof NodeRenamedEvent) {
+			return;
+		}
+
+		$userInSession = Server::get(IUserSession::class)->getUser();
+		if (!$userInSession) {
+			return;
+		}
+		$userFolder = Server::get(IRootFolder::class)->getUserFolder($userInSession->getUID());
+		$newPath = $userFolder->getRelativePath($event->getTarget()->getPath());
+		if ($newPath === null) {
+			return;
+		}
+
+		// the source is outside the user's files when restoring from the trash bin
+		$oldPath = $userFolder->getRelativePath($event->getSource()->getPath());
+		if ($oldPath !== null) {
+			self::renameChildren($oldPath, $newPath);
+		}
+		self::moveShareInOrOutOfShare($newPath);
 	}
 
 	/**
