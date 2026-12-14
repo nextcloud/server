@@ -26,11 +26,13 @@ use OCP\Accounts\IAccountManager;
 use OCP\App\IAppManager;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IAppConfig;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
 use OCP\IL10N;
+use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
@@ -59,6 +61,7 @@ class CardDavBackendTest extends TestCase {
 	private IGroupManager&MockObject $groupManager;
 	private IEventDispatcher&MockObject $dispatcher;
 	private IConfig&MockObject $config;
+	private IAppConfig&MockObject $appConfig;
 	private RemoteUserPrincipalBackend&MockObject $remoteUserPrincipalBackend;
 	private FederationSharingService&MockObject $federationSharingService;
 	private Backend $sharingBackend;
@@ -108,6 +111,7 @@ class CardDavBackendTest extends TestCase {
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->groupManager = $this->createMock(IGroupManager::class);
 		$this->config = $this->createMock(IConfig::class);
+		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->principal = $this->getMockBuilder(Principal::class)
 			->setConstructorArgs([
 				$this->userManager,
@@ -181,6 +185,7 @@ class CardDavBackendTest extends TestCase {
 			$this->sharingBackend,
 			$this->config,
 			Server::get(CustomPropertiesService::class),
+			$this->appConfig,
 		);
 	}
 
@@ -455,7 +460,7 @@ class CardDavBackendTest extends TestCase {
 	public function testCardOperations(): void {
 		/** @var CardDavBackend&MockObject $backend */
 		$backend = $this->getMockBuilder(CardDavBackend::class)
-			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class)])
+			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class), $this->appConfig])
 			->onlyMethods(['updateProperties', 'purgeProperties'])
 			->getMock();
 
@@ -515,7 +520,7 @@ class CardDavBackendTest extends TestCase {
 
 	public function testMultiCard(): void {
 		$this->backend = $this->getMockBuilder(CardDavBackend::class)
-			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class)])
+			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class), $this->appConfig])
 			->onlyMethods(['updateProperties'])
 			->getMock();
 
@@ -569,7 +574,7 @@ class CardDavBackendTest extends TestCase {
 
 	public function testMultipleUIDOnDifferentAddressbooks(): void {
 		$this->backend = $this->getMockBuilder(CardDavBackend::class)
-			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class)])
+			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class), $this->appConfig])
 			->onlyMethods(['updateProperties'])
 			->getMock();
 
@@ -592,7 +597,7 @@ class CardDavBackendTest extends TestCase {
 
 	public function testMoveCardToCollectionWithSameUID(): void {
 		$this->backend = $this->getMockBuilder(CardDavBackend::class)
-			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class)])
+			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class), $this->appConfig])
 			->onlyMethods(['updateProperties'])
 			->getMock();
 
@@ -614,7 +619,7 @@ class CardDavBackendTest extends TestCase {
 
 	public function testMultipleUIDDenied(): void {
 		$this->backend = $this->getMockBuilder(CardDavBackend::class)
-			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class)])
+			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class), $this->appConfig])
 			->onlyMethods(['updateProperties'])
 			->getMock();
 
@@ -637,7 +642,7 @@ class CardDavBackendTest extends TestCase {
 
 	public function testNoValidUID(): void {
 		$this->backend = $this->getMockBuilder(CardDavBackend::class)
-			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class)])
+			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class), $this->appConfig])
 			->onlyMethods(['updateProperties'])
 			->getMock();
 
@@ -655,7 +660,7 @@ class CardDavBackendTest extends TestCase {
 
 	public function testDeleteWithoutCard(): void {
 		$this->backend = $this->getMockBuilder(CardDavBackend::class)
-			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class)])
+			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class), $this->appConfig])
 			->onlyMethods([
 				'getCardId',
 				'addChange',
@@ -763,7 +768,7 @@ class CardDavBackendTest extends TestCase {
 
 	public function testSyncSupport(): void {
 		$this->backend = $this->getMockBuilder(CardDavBackend::class)
-			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class)])
+			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class), $this->appConfig])
 			->onlyMethods(['updateProperties'])
 			->getMock();
 
@@ -849,13 +854,45 @@ class CardDavBackendTest extends TestCase {
 		$this->assertEquals(0, count($books));
 	}
 
+	public static function dataSharingWithDisabledOwner(): array {
+		return [
+			'owner enabled' => [true, true, 1],
+			'owner disabled' => [false, true, 0],
+			'owner disabled, hiding turned off' => [false, false, 1],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataSharingWithDisabledOwner')]
+	public function testSharingWithDisabledOwner(bool $ownerEnabled, bool $hideDisabledUserShares, int $expectedSharedBooks): void {
+		$this->userManager->method('userExists')
+			->willReturn(true);
+		$this->principal->method('findByUri')
+			->willReturn(self::UNIT_TEST_USER1);
+		$owner = $this->createMock(IUser::class);
+		$owner->method('isEnabled')
+			->willReturn($ownerEnabled);
+		$this->userManager->method('get')
+			->willReturnMap([['carddav-unit-test', $owner]]);
+		$this->appConfig->method('getValueBool')
+			->willReturnMap([['files_sharing', 'hide_disabled_user_shares', true, false, $hideDisabledUserShares]]);
+
+		$this->backend->createAddressBook(self::UNIT_TEST_USER, 'Example', []);
+		$books = $this->backend->getAddressBooksForUser(self::UNIT_TEST_USER);
+		$exampleBook = new AddressBook($this->backend, $books[0], $this->createMock(IL10N::class));
+		$this->backend->updateShares($exampleBook, [['href' => 'principal:' . self::UNIT_TEST_USER1]], []);
+
+		$this->assertCount($expectedSharedBooks, $this->backend->getAddressBooksForUser(self::UNIT_TEST_USER1));
+		// the owner keeps their own address book
+		$this->assertCount(1, $this->backend->getAddressBooksForUser(self::UNIT_TEST_USER));
+	}
+
 	public function testUpdateProperties(): void {
 		$bookId = 42;
 		$cardUri = 'card-uri';
 		$cardId = 2;
 
 		$backend = $this->getMockBuilder(CardDavBackend::class)
-			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class)])
+			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class), $this->appConfig])
 			->onlyMethods(['getCardId'])->getMock();
 
 		$backend->expects($this->any())->method('getCardId')->willReturn($cardId);
