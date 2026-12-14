@@ -5,18 +5,16 @@
 /// <reference types="cypress-if" />
 import { User } from '@nextcloud/cypress'
 import { getUserListRow, handlePasswordConfirmation } from './usersUtils'
+import { clearState } from '../../support/commonUtils'
 
 const admin = new User('admin', 'admin')
 const john = new User('john', '123456')
 
 describe('Settings: Create and delete accounts', function() {
 	beforeEach(function() {
-		cy.listUsers().then((users) => {
-			if ((users as string[]).includes(john.userId)) {
-				// ensure created user is deleted
-				cy.deleteUser(john)
-			}
-		})
+		// Delete the accounts left by previous specs: the account list is
+		// virtualised, so rows far down the list are not rendered.
+		clearState()
 		cy.login(admin)
 		// open the User settings
 		cy.visit('/settings/users')
