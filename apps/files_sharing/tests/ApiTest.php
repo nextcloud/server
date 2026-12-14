@@ -8,7 +8,6 @@
 namespace OCA\Files_Sharing\Tests;
 
 use OC\Core\AppInfo\ConfigLexicon;
-use OC\Files\Cache\Scanner;
 use OC\Files\FileInfo;
 use OC\Files\Filesystem;
 use OC\Files\Storage\Temporary;
@@ -82,10 +81,8 @@ class ApiTest extends TestCase {
 		$this->view->mkdir($this->folder . $this->subfolder . $this->subsubfolder);
 		$this->view->file_put_contents($this->folder . $this->filename, $this->data);
 		$this->view->file_put_contents($this->folder . $this->subfolder . $this->filename, $this->data);
-		$mount = $this->view->getMount($this->filename);
-		$mount->getStorage()->getScanner()->scan('', Scanner::SCAN_RECURSIVE);
-
 		$this->userFolder = \OC::$server->getUserFolder(self::TEST_FILES_SHARING_API_USER1);
+		$this->userFolder->getStorage()->getScanner()->scan($this->userFolder->getInternalPath());
 
 		$this->appConfig = $this->createMock(IAppConfig::class);
 	}
