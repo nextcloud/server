@@ -1130,7 +1130,7 @@ class Manager implements IManager {
 	public function setTaskProgress(int $id, float $progress): bool {
 		// TODO: Not sure if we should rather catch the exceptions of getTask here and fail silently
 		$task = $this->getTask($id);
-		if ($task->getStatus() === Task::STATUS_CANCELLED) {
+		if ($task->getStatus() !== Task::STATUS_SCHEDULED && $task->getStatus() !== Task::STATUS_RUNNING) {
 			return false;
 		}
 		// only set the start time if the task is going from scheduled to running
@@ -1153,6 +1153,10 @@ class Manager implements IManager {
 		$task = $this->getTask($id);
 		if ($task->getStatus() === Task::STATUS_CANCELLED) {
 			$this->logger->info('A TaskProcessing ' . $task->getTaskTypeId() . ' task with id ' . $id . ' finished but was cancelled in the mean time. Moving on without storing result.');
+			return;
+		}
+		if ($task->getStatus() !== Task::STATUS_SCHEDULED && $task->getStatus() !== Task::STATUS_RUNNING) {
+			$this->logger->info('A TaskProcessing ' . $task->getTaskTypeId() . ' task with id ' . $id . ' finished but had already ended in the mean time. Moving on without storing result.');
 			return;
 		}
 		if ($error !== null) {
