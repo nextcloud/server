@@ -50,7 +50,7 @@ interface ISearch {
 	 * @param ?string $itemType main identifier of the search to add some additional context (e.g. 'call', 'calendar')
 	 * @param ?string $itemId sub-identifier of the search
 	 * @return array{array, bool} with two elements, 1st ISearchResult as array, 2nd a bool indicating whether more result are available
-	 * @since 35.0.0
+	 * @since 34.0.8
 	 * @throws ContainerExceptionInterface
 	 */
 	public function filteredSearch(string $search, array $shareTypes, bool $lookup, ?string $itemType, ?string $itemId, int $limit, int $offset): array;
