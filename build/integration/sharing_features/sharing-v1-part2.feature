@@ -198,7 +198,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | permissions | 19 |
       | stime | A_NUMBER |
       | storage | A_NUMBER |
-      | mail_send | 0 |
+      | mail_send | 1 |
       | uid_owner | user0 |
       | storage_id | home::user0 |
       | file_parent | A_NUMBER |
@@ -260,7 +260,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | permissions | 19 |
       | stime | A_NUMBER |
       | storage | A_NUMBER |
-      | mail_send | 0 |
+      | mail_send | 1 |
       | uid_owner | user0 |
       | storage_id | home::user0 |
       | file_parent | A_NUMBER |
@@ -284,7 +284,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | permissions | 19 |
       | stime | A_NUMBER |
       | storage | A_NUMBER |
-      | mail_send | 0 |
+      | mail_send | 1 |
       | uid_owner | user0 |
       | storage_id | shared::/textfile0 (2).txt |
       | file_parent | A_NUMBER |
@@ -574,7 +574,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | permissions | 1 |
       | stime | A_NUMBER |
       | storage | A_NUMBER |
-      | mail_send | 0 |
+      | mail_send | 1 |
       | uid_owner | user0 |
       | storage_id | home::user0 |
       | file_parent | A_NUMBER |
@@ -594,7 +594,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | permissions | 1 |
       | stime | A_NUMBER |
       | storage | A_NUMBER |
-      | mail_send | 0 |
+      | mail_send | 1 |
       | uid_owner | user0 |
       | storage_id | shared::/FOLDER/textfile0.txt |
       | file_parent | A_NUMBER |
@@ -956,7 +956,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | permissions | 17 |
       | stime | A_NUMBER |
       | storage | A_NUMBER |
-      | mail_send | 0 |
+      | mail_send | 1 |
       | uid_owner | user1 |
       | storage_id | shared::/textfile0 (2).txt |
       | file_parent | A_NUMBER |
@@ -997,7 +997,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | permissions | 19 |
       | stime | A_NUMBER |
       | storage | A_NUMBER |
-      | mail_send | 0 |
+      | mail_send | 1 |
       | uid_owner | user0 |
       | storage_id | shared::/textfile0 (2).txt |
       | file_parent | A_NUMBER |
