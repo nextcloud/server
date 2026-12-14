@@ -11,6 +11,7 @@ use OCA\DAV\CalDAV\PublicCalendar;
 use OCA\DAV\CalDAV\PublicCalendarRoot;
 use OCA\DAV\Connector\Sabre\Principal;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IGroupManager;
 use OCP\IL10N;
@@ -77,6 +78,7 @@ class PublicCalendarRootTest extends TestCase {
 			$this->logger,
 			$dispatcher,
 			$config,
+			$this->createMock(IAppConfig::class),
 			$sharingBackend,
 			false,
 		);

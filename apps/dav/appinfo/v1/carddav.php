@@ -24,6 +24,7 @@ use OCA\DAV\Connector\Sabre\Principal;
 use OCP\Accounts\IAccountManager;
 use OCP\App\IAppManager;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IAppConfig;
 use OCP\IGroupManager;
 use OCP\Server;
 use Psr\Log\LoggerInterface;
@@ -58,7 +59,7 @@ $cardDavBackend = new CardDavBackend(
 	\OC::$server->get(IEventDispatcher::class),
 	\OC::$server->get(\OCA\DAV\CardDAV\Sharing\Backend::class),
 	\OC::$server->get(OCP\IConfig::class),
-
+	Server::get(IAppConfig::class),
 );
 
 $debugging = \OC::$server->getConfig()->getSystemValue('debug', false);

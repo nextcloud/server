@@ -17,6 +17,7 @@ use OCA\DAV\DAV\Sharing\SharingMapper;
 use OCP\Accounts\IAccountManager;
 use OCP\App\IAppManager;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IAppConfig;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IDBConnection;
@@ -49,6 +50,7 @@ abstract class AbstractCalDavBackend extends TestCase {
 	protected IEventDispatcher|MockObject $dispatcher;
 	private LoggerInterface|MockObject $logger;
 	private IConfig|MockObject $config;
+	protected IAppConfig&MockObject $appConfig;
 	private ISecureRandom $random;
 	protected SharingBackend $sharingBackend;
 	protected IDBConnection $db;
@@ -91,6 +93,7 @@ abstract class AbstractCalDavBackend extends TestCase {
 		$this->random = \OC::$server->getSecureRandom();
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->config = $this->createMock(IConfig::class);
+		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->sharingBackend = new SharingBackend(
 			$this->userManager,
 			$this->groupManager,
@@ -111,6 +114,7 @@ abstract class AbstractCalDavBackend extends TestCase {
 			$this->logger,
 			$this->dispatcher,
 			$this->config,
+			$this->appConfig,
 			$this->sharingBackend,
 			false,
 		);

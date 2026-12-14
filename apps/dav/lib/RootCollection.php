@@ -32,6 +32,7 @@ use OCP\App\IAppManager;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\IRootFolder;
+use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\Server;
 use Psr\Log\LoggerInterface;
@@ -49,6 +50,7 @@ class RootCollection extends SimpleCollection {
 		$db = \OC::$server->getDatabaseConnection();
 		$dispatcher = \OC::$server->get(IEventDispatcher::class);
 		$config = \OC::$server->get(IConfig::class);
+		$appConfig = Server::get(IAppConfig::class);
 		$proxyMapper = \OC::$server->query(ProxyMapper::class);
 		$rootFolder = Server::get(IRootFolder::class);
 
@@ -92,6 +94,7 @@ class RootCollection extends SimpleCollection {
 			$logger,
 			$dispatcher,
 			$config,
+			$appConfig,
 			$calendarSharingBackend,
 			false,
 		);
@@ -132,7 +135,8 @@ class RootCollection extends SimpleCollection {
 			$userManager,
 			$dispatcher,
 			$contactsSharingBackend,
-			$config
+			$config,
+			$appConfig,
 		);
 		$usersAddressBookRoot = new AddressBookRoot($userPrincipalBackend, $usersCardDavBackend, $pluginManager, $userSession->getUser(), $groupManager, 'principals/users');
 		$usersAddressBookRoot->disableListing = $disableListing;
@@ -143,7 +147,8 @@ class RootCollection extends SimpleCollection {
 			$userManager,
 			$dispatcher,
 			$contactsSharingBackend,
-			$config
+			$config,
+			$appConfig,
 		);
 		$systemAddressBookRoot = new AddressBookRoot(new SystemPrincipalBackend(), $systemCardDavBackend, $pluginManager, $userSession->getUser(), $groupManager, 'principals/system');
 		$systemAddressBookRoot->disableListing = $disableListing;
