@@ -61,9 +61,11 @@ class SeekableHttpStream implements File {
 	/** @var int $offset offset of the current chunk */
 	private int $offset = 0;
 	/** @var ?int $length size of the full stream as the current response reports it, null if unknown */
-	private ?int $length = 0;
+	private ?int $length = null;
 	/** @var ?int $totalSize size of the full stream, null if unknown */
 	private ?int $totalSize = 0;
+	/** @var ?string $etag strong ETag of the first response that had one, which every later response must have too */
+	private ?string $etag = null;
 
 	/**
 	 * @psalm-assert-if-true resource $this->current
@@ -79,9 +81,12 @@ class SeekableHttpStream implements File {
 		if ($result instanceof IResponse) {
 			$stream = $result->getBody();
 			$content = $result->getHeader('Content-Range');
+			$etag = $result->getHeader('ETag');
 		} else {
 			$stream = $result;
-			$content = is_resource($stream) ? $this->getContentRangeFromWrapperData($stream) : '';
+			$headers = is_resource($stream) ? $this->getHeadersFromWrapperData($stream) : [];
+			$content = $headers['content-range'] ?? '';
+			$etag = $headers['etag'] ?? '';
 		}
 
 		if (!is_resource($stream) || $content === '') {
@@ -100,6 +105,18 @@ class SeekableHttpStream implements File {
 			return false;
 		}
 
+		// A weak ETag, which starts with W/, doesn't tell whether the bytes are the same
+		$etag = str_starts_with($etag, '"') ? $etag : null;
+		// A response without the strong ETag of an earlier one or with another size is of a changed file, whose bytes
+		// can't be combined with what was read before
+		if (($this->etag !== null && $etag !== $this->etag)
+			|| ($this->length !== null && $length !== null && $length !== $this->length)) {
+			fclose($this->current);
+			$this->current = null;
+			return false;
+		}
+		$this->etag ??= $etag;
+
 		$this->offset = $begin;
 		$this->length = $length;
 		if ($start === 0) {
@@ -110,11 +127,12 @@ class SeekableHttpStream implements File {
 	}
 
 	/**
-	 * Get the Content-Range header from the response head of a stream opened by the http:// wrapper.
+	 * Get the headers from the response head of a stream opened by the http:// wrapper.
 	 *
 	 * @param resource $stream
+	 * @return array<string, string> the headers by lower case name
 	 */
-	private function getContentRangeFromWrapperData($stream): string {
+	private function getHeadersFromWrapperData($stream): array {
 		$responseHead = stream_get_meta_data($stream)['wrapper_data'];
 
 		while ($responseHead instanceof Wrapper) {
@@ -128,12 +146,14 @@ class SeekableHttpStream implements File {
 			throw new \Exception('Failed to get source stream from stream wrapper of ' . get_class($responseHead));
 		}
 
-		foreach ($responseHead ?? [] as $header) {
-			if (preg_match('#^content-range:#i', $header) === 1) {
-				return trim(substr($header, strlen('content-range:')));
+		$headers = [];
+		foreach ($responseHead ?? [] as $line) {
+			$parts = explode(':', $line, 2);
+			if (count($parts) === 2) {
+				$headers[strtolower(trim($parts[0]))] = trim($parts[1]);
 			}
 		}
-		return '';
+		return $headers;
 	}
 
 	/**
