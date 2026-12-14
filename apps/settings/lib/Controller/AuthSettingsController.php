@@ -45,7 +45,6 @@ use OCP\Session\Exceptions\SessionNotAvailableException;
 use Psr\Log\LoggerInterface;
 
 class AuthSettingsController extends Controller {
-	/** Lifetimes a user can pick for an app password, in days */
 	private const EXPIRES_IN_DAYS = [30, 90, 365];
 
 	public function __construct(
@@ -462,7 +461,7 @@ class AuthSettingsController extends Controller {
 			return;
 		}
 		$token->setMaxExpires($deadline);
-		// The cleanup deletes app passwords by this date
+		// generateToken also caps expires at max_expires
 		$token->setExpires($deadline);
 		$this->tokenProvider->updateToken($token);
 	}

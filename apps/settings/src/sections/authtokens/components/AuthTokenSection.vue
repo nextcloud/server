@@ -30,7 +30,6 @@ const authTokenStore = useAuthTokenStore()
 const canCreateToken = loadState<boolean>('settings', 'can_create_app_token')
 const revokeAllDialogOpen = ref(false)
 const regeneratedToken = ref<ITokenResponse | null>(null)
-/** Token waiting for the user to confirm regenerating it, with its row label */
 const regenerating = ref<{ token: IToken, label: string } | null>(null)
 
 const showAppPasswords = computed(() => canCreateToken || authTokenStore.appPasswords.length > 0)
