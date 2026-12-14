@@ -220,8 +220,6 @@ class AuthSettingsController extends Controller {
 	}
 
 	/**
-	 * Login name and password of the current session, to store in a new app password
-	 *
 	 * @return array{0: string, 1: ?string}|null null when the session has no valid token
 	 */
 	private function getSessionCredentials(string $sessionId): ?array {

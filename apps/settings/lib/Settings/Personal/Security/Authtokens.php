@@ -53,7 +53,6 @@ class Authtokens implements ISettings {
 
 		$this->initialState->provideInitialState('grantable_apps', $this->grantableApps->entries());
 
-		// Expired tokens are deleted after this many seconds, the list shows when
 		$this->initialState->provideInitialState(
 			'expired_token_retention',
 			$this->serverConfig->getSystemValueInt('token_auth_expired_token_retention', 60 * 60 * 24 * 7),

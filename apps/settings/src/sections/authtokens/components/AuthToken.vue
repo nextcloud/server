@@ -78,7 +78,6 @@ const access = computed(() => accessLabel(props.token.scope))
 const canRegenerate = computed(() => canChangeScope.value && !props.token.current && props.token.canDelete)
 
 const expiry = computed(() => getExpiryState(props.token.maxExpires, Date.now() / 1000))
-/** When the server deletes the expired token, as ECMA timestamp (in ms) */
 const removalDate = computed(() => ((props.token.maxExpires ?? 0) + expiredTokenRetention) * 1000)
 // TRANSLATORS State of an app password that passed its expiration date, not a verb
 const expiredLabel = t('settings', 'Expired')
@@ -451,7 +450,6 @@ async function wipe() {
 	position: relative;
 }
 
-/* Narrow rows show the expiry on its own line */
 @container (max-width: 400px) {
 	.authToken__expiry {
 		display: block;
