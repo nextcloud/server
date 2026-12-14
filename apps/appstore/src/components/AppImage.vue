@@ -6,9 +6,9 @@
 <script setup lang="ts">
 import type { IAppstoreApp, IAppstoreExApp } from '../apps.d.ts'
 
-import { NcLoadingIcon } from '@nextcloud/vue'
 import PQueue from 'p-queue'
 import { ref, watchEffect } from 'vue'
+import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import AppIcon from './AppIcon.vue'
 
 const props = defineProps<{
