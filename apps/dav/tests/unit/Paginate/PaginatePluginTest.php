@@ -11,6 +11,7 @@ namespace OCA\DAV\Tests\unit\Paginate;
 
 use OCA\DAV\Paginate\PaginateCache;
 use OCA\DAV\Paginate\PaginatePlugin;
+use OCP\IAppConfig;
 use PHPUnit\Framework\MockObject\MockObject;
 use Sabre\DAV\Auth\Plugin as AuthPlugin;
 use Sabre\DAV\Server;
@@ -363,6 +364,10 @@ class PaginatePluginTest extends TestCase {
 		$this->server->method('getBaseUri')
 			->willReturn('/dav/');
 
-		$this->plugin = new PaginatePlugin($this->cache, 2);
+		$appConfig = $this->createMock(IAppConfig::class);
+		$appConfig->method('getValueBool')
+			->willReturn(true);
+
+		$this->plugin = new PaginatePlugin($appConfig, $this->cache, 2);
 	}
 }
