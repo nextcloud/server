@@ -6,13 +6,16 @@
 import type { IToken } from '../store/authtoken.ts'
 
 import { createTestingPinia } from '@pinia/testing'
-import { fireEvent, getByRole } from '@testing-library/vue'
+import { fireEvent, getByRole, queryByRole } from '@testing-library/vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AuthTokenAccessDialog from './AuthTokenAccessDialog.vue'
 import { TokenType, useAuthTokenStore } from '../store/authtoken.ts'
 
 enableAutoUnmount(afterEach)
+
+const getCapabilities = vi.hoisted(() => vi.fn(() => ({})))
+vi.mock('@nextcloud/capabilities', () => ({ getCapabilities }))
 
 const NcDialog = {
 	props: ['buttons'],
@@ -64,6 +67,16 @@ describe('AuthTokenAccessDialog', () => {
 		expect(checkbox(dialog, 'Can edit calendars').checked).toBe(false)
 		expect(checkbox(dialog, 'Contacts').checked).toBe(true)
 		expect(checkbox(dialog, 'Contacts').indeterminate).toBe(false)
+	})
+
+	it.each([
+		[{ notifications: {} }, true],
+		[{}, false],
+	])('offers notifications with capabilities %o: %s', (capabilities, shown) => {
+		getCapabilities.mockReturnValue(capabilities)
+		const dialog = mountDialog(makeToken({ filesystem: true, scopes: ['dav:calendar:read'] }))
+
+		expect(queryByRole(dialog.element as HTMLElement, 'checkbox', { name: 'Notifications across all apps' }) !== null).toBe(shown)
 	})
 
 	it('unticks the whole area with its own grant', async () => {
