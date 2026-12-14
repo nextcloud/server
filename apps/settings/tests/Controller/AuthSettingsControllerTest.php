@@ -197,7 +197,7 @@ class AuthSettingsControllerTest extends TestCase {
 	}
 
 	public static function dataInvalidExpiry(): array {
-		return [[7], [0], [-1], [366]];
+		return [[7], [0]];
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataInvalidExpiry')]

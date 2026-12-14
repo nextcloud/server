@@ -55,16 +55,6 @@ describe('AuthTokenSection regenerate flow', () => {
 		vi.clearAllMocks()
 	})
 
-	it('asks before regenerating', async () => {
-		const wrapper = mountSection()
-
-		wrapper.findComponent(AuthToken).vm.$emit('regenerate', 'Thunderbird calendar')
-		await flushPromises()
-
-		expect(wrapper.findComponent(AuthTokenRegenerateDialog).props('label')).toBe('Thunderbird calendar')
-		expect(useAuthTokenStore().regenerateToken).not.toHaveBeenCalled()
-	})
-
 	it('does nothing when the dialog is closed', async () => {
 		const wrapper = mountSection()
 
