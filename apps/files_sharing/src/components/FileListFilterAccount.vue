@@ -147,7 +147,7 @@ function resetFilter() {
  */
 function setAvailableAccounts(accounts: IAccountData[] | CustomEvent): void {
 	if (accounts instanceof CustomEvent) {
-		accounts = accounts.detail as IAccountData[]
+		accounts = (accounts.detail as IAccountData[] | null) ?? props.filter.availableAccounts
 	}
 	availableAccounts.value = accounts.map(({ uid, displayName }) => ({ displayName, id: uid, user: uid }))
 }
