@@ -1862,6 +1862,7 @@ class ComposerStaticInit749170dad3f5e7f9ca158f5a9f04f6a2
         'OC\\Core\\Migrations\\Version36000Date20261103000000' => __DIR__ . '/../../..' . '/core/Migrations/Version36000Date20261103000000.php',
         'OC\\Core\\Migrations\\Version36000Date20261208000000' => __DIR__ . '/../../..' . '/core/Migrations/Version36000Date20261208000000.php',
         'OC\\Core\\Migrations\\Version36000Date20261209000000' => __DIR__ . '/../../..' . '/core/Migrations/Version36000Date20261209000000.php',
+        'OC\\Core\\Migrations\\Version36000Date20261213000000' => __DIR__ . '/../../..' . '/core/Migrations/Version36000Date20261213000000.php',
         'OC\\Core\\Notification\\CoreNotifier' => __DIR__ . '/../../..' . '/core/Notification/CoreNotifier.php',
         'OC\\Core\\Resource\\Permission\\ACorePermission' => __DIR__ . '/../../..' . '/core/Resource/Permission/ACorePermission.php',
         'OC\\Core\\Resource\\Permission\\CreatePermission' => __DIR__ . '/../../..' . '/core/Resource/Permission/CreatePermission.php',
