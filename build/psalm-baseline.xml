@@ -1624,11 +1624,7 @@
   <file src="apps/files_sharing/lib/AppInfo/Application.php">
     <DeprecatedMethod>
       <code><![CDATA[query]]></code>
-      <code><![CDATA[query]]></code>
     </DeprecatedMethod>
-    <RedundantCondition>
-      <code><![CDATA[$event instanceof OldGenericEvent]]></code>
-    </RedundantCondition>
   </file>
   <file src="apps/files_sharing/lib/Capabilities.php">
     <DeprecatedMethod>
@@ -1727,11 +1723,6 @@
       <code><![CDATA[new View('/')]]></code>
       <code><![CDATA[unlink]]></code>
     </InternalMethod>
-  </file>
-  <file src="apps/files_sharing/lib/Listener/UserAddedToGroupListener.php">
-    <DeprecatedMethod>
-      <code><![CDATA[getUserValue]]></code>
-    </DeprecatedMethod>
   </file>
   <file src="apps/files_sharing/lib/Listener/UserShareAcceptanceListener.php">
     <DeprecatedMethod>
