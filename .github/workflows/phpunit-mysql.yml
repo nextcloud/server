@@ -21,6 +21,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        mysql-versions: ['8.4', '9.7']
+        # today: data on the runner's disk, ram: data on a tmpfs,
+        # nobinlog: without binary log, noperfschema: without Performance Schema
+        variant: ['today', 'ram', 'nobinlog', 'noperfschema']
+        # Each variant runs 3 times, so that the differences between runners even out
+        rep: [1, 2, 3]
         include:
           - mysql-versions: '8.4'
             php-versions: '8.3'
@@ -29,7 +35,7 @@ jobs:
             php-versions: '8.6'
             partitioning: true
 
-    name: MySQL ${{ matrix.mysql-versions }} (PHP ${{ matrix.php-versions }})${{ case(matrix.partitioning, ' Partitioning', '') }} - database tests
+    name: MySQL ${{ matrix.mysql-versions }} (PHP ${{ matrix.php-versions }})${{ case(matrix.partitioning, ' Partitioning', '') }} - database tests (${{ matrix.variant }} ${{ matrix.rep }})
 
     services:
       cache:
@@ -47,7 +53,7 @@ jobs:
           MYSQL_USER: oc_autotest
           MYSQL_PASSWORD: nextcloud
           MYSQL_DATABASE: oc_autotest
-        options: --health-cmd="mysqladmin ping" --health-interval 5s --health-timeout 2s --health-retries 10
+        options: ${{ matrix.variant == 'ram' && '--mount type=tmpfs,destination=/var/lib/mysql' || '' }} --health-cmd="mysqladmin ping" --health-interval 5s --health-timeout 2s --health-retries 10
 
     steps:
       - name: Checkout server
@@ -73,6 +79,27 @@ jobs:
       - name: Set up dependencies
         run: composer i
 
+      - name: Remember the database container
+        run: echo "DB_CONTAINER=${{ job.services.mysql.id }}" >> "$GITHUB_ENV"
+
+      - name: Restart MySQL with other options
+        if: ${{ matrix.variant == 'nobinlog' || matrix.variant == 'noperfschema' }}
+        run: |
+          docker stop ${{ job.services.mysql.id }}
+          docker run --detach --name mysql-variant --publish 4444:3306 \
+            --env MYSQL_ROOT_PASSWORD=rootpassword --env MYSQL_USER=oc_autotest --env MYSQL_PASSWORD=nextcloud --env MYSQL_DATABASE=oc_autotest \
+            mysql:${{ matrix.mysql-versions }} ${{ matrix.variant == 'nobinlog' && '--skip-log-bin' || '--performance-schema=OFF' }}
+          echo "DB_CONTAINER=mysql-variant" >> "$GITHUB_ENV"
+          # The image first runs a temporary server without networking, so only TCP shows the real one
+          for _ in $(seq 90); do
+            docker exec mysql-variant mysqladmin ping -h 127.0.0.1 -uroot -prootpassword --silent 2>/dev/null && break
+            sleep 2
+          done
+          docker exec mysql-variant mysql -h 127.0.0.1 -uroot -prootpassword -e 'SELECT @@log_bin, @@performance_schema' 2>/dev/null
+
+      - name: Measure how long a write to the data directory waits for the disk
+        run: docker exec "$DB_CONTAINER" sh -c 'dd if=/dev/zero of=/var/lib/mysql/disk-wait-probe bs=8k count=200 oflag=dsync && rm /var/lib/mysql/disk-wait-probe'
+
       - name: Enable ONLY_FULL_GROUP_BY MySQL option
         run: |
           echo "SET GLOBAL sql_mode=(SELECT CONCAT(@@sql_mode,',ONLY_FULL_GROUP_BY'));" | mysql -h 127.0.0.1 -P 4444 -u root -prootpassword
@@ -95,11 +122,28 @@ jobs:
           echo "alter table oc_filecache drop primary key, add primary key (fileid, storage);" | mysql -h 127.0.0.1 -P 4444 -u root -prootpassword nextcloud
           echo "alter table oc_filecache partition by hash(storage) partitions 5;" | mysql -h 127.0.0.1 -P 4444 -u root -prootpassword nextcloud
 
+      - name: CPU and database statistics before the tests
+        run: bash .github/measure-database.sh before mysql
+
       - name: PHPUnit
         run: composer run test:db -- --log-junit junit.xml
         env:
           DB_ROOT_USER: root
           DB_ROOT_PASS: rootpassword
+
+      - name: CPU and database statistics of the tests
+        if: always()
+        run: bash .github/measure-database.sh after mysql
+
+      - name: Slowest tests
+        if: always()
+        continue-on-error: true
+        run: |
+          {
+            echo '```'
+            php tests/junit-analyzer.php junit.xml 30
+            echo '```'
+          } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 
       - name: Show partition info
         if: ${{ matrix.partitioning }}

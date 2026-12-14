@@ -126,6 +126,22 @@ jobs:
         shardTotal: [8]
 
     steps:
+    # Half of the shards download the Nextcloud image in the background, the others in the test step as before.
+    # A rerun swaps the halves, so every shard runs both ways.
+    - name: Download the Nextcloud image in the background
+      id: server-image
+      background: true
+      env:
+        SHARD: ${{ matrix.shardIndex }}
+        ATTEMPT: ${{ github.run_attempt }}
+      run: |
+        if [ $(( (SHARD + ATTEMPT) % 2 )) -eq 0 ]; then
+          echo 'Variant: background'
+          docker pull ghcr.io/nextcloud/continuous-integration-shallow-server:latest
+        else
+          echo 'Variant: test step'
+        fi
+
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
@@ -172,6 +188,9 @@ jobs:
 
     - name: Install Playwright browsers
       run: npm run playwright:install-ci --if-present
+
+    - name: Wait for the Nextcloud image
+      wait: server-image
 
     - name: Run Playwright tests
       run: npm run playwright -- --shard='${{ matrix.shardIndex }}/${{ matrix.shardTotal }}'
