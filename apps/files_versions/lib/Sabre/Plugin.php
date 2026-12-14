@@ -129,6 +129,8 @@ class Plugin extends ServerPlugin {
 	 * Sends both 'filename' (legacy quoted) and 'filename*' (UTF-8 encoded) per RFC 6266,
 	 * except for known quirky agents known to mishandle the `filename*`, which only get `filename`.
 	 *
+	 * Replaces any disposition FilesPlugin may have added for the version's internal name.
+	 *
 	 * Note: The quoting/escaping should strictly follow RFC 6266 and RFC 5987.
 	 *
 	 * TODO: Currently uses rawurlencode($filename) for both parameters, which is wrong: filename= should be plain
@@ -138,7 +140,7 @@ class Plugin extends ServerPlugin {
 	 * - https://github.com/symfony/symfony/blob/175775eb21508becf7e7a16d65959488e522c39a/src/Symfony/Component/HttpFoundation/BinaryFileResponse.php#L146-L155
 	 * - https://github.com/symfony/symfony/blob/175775eb21508becf7e7a16d65959488e522c39a/src/Symfony/Component/HttpFoundation/HeaderUtils.php#L152-L165
 	 *
-	 * @param ResponseInterface $response HTTP response object to add the header to
+	 * @param ResponseInterface $response HTTP response object to set the header on
 	 * @param string $filename Download filename
 	 */
 	private function addContentDispositionHeader(ResponseInterface $response, string $filename): void {
@@ -146,13 +148,13 @@ class Plugin extends ServerPlugin {
 			// Modern clients will use 'filename*'; older clients will refer to `filename`.
 			// The older fallback must be listed first per RFC.
 			// In theory this is all we actually need to handle both client types.
-			$response->addHeader(
+			$response->setHeader(
 				'Content-Disposition',
 				'attachment; filename="' . rawurlencode($filename) . '"; filename*=UTF-8\'\'' . rawurlencode($filename)
 			);
 		} else {
 			// Quirky clients that choke on `filename*`: only send `filename=`
-			$response->addHeader(
+			$response->setHeader(
 				'Content-Disposition',
 				'attachment; filename="' . rawurlencode($filename) . '"');
 		}
