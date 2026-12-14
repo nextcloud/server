@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\DAV\Controller;
 
 use NCU\AppFramework\Http\Attribute\TokenScope;
+use OC\Lockdown\LockdownManager;
 use OCA\DAV\AppInfo\Application;
 use OCA\DAV\CalDAV\Export\ExportService;
 use OCA\DAV\TokenScopes;
@@ -39,6 +40,7 @@ class CalendarExportController extends OCSController {
 		private IManager $calendarManager,
 		private ExportService $exportService,
 		private IEventDispatcher $eventDispatcher,
+		private LockdownManager $lockdownManager,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -71,8 +73,10 @@ class CalendarExportController extends OCSController {
 			return new DataResponse([], Http::STATUS_UNAUTHORIZED);
 		}
 		if ($user !== null) {
+			// acting for another user is an admin function, app passwords with scopes don't carry admin rights
 			if ($this->userSession->getUser()->getUID() !== $user
-				&& $this->groupManager->isAdmin($this->userSession->getUser()->getUID()) === false) {
+				&& ($this->lockdownManager->isScoped()
+					|| $this->groupManager->isAdmin($this->userSession->getUser()->getUID()) === false)) {
 				return new DataResponse([], Http::STATUS_UNAUTHORIZED);
 			}
 			if (!$this->userManager->userExists($user)) {
