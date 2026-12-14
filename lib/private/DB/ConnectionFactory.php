@@ -13,6 +13,7 @@ use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Event\Listeners\OracleSessionInit;
 use OC\DB\Middleware\ConnectionActivityMiddleware;
+use OC\DB\Middleware\SqliteImmediateTransactionMiddleware;
 use OC\DB\Middleware\UtcTimezoneMiddleware;
 use OC\DB\QueryBuilder\Sharded\AutoIncrementHandler;
 use OC\DB\QueryBuilder\Sharded\ShardConnectionManager;
@@ -123,6 +124,7 @@ class ConnectionFactory {
 		$eventManager = new EventManager();
 		$eventManager->addEventSubscriber(new SetTransactionIsolationLevel());
 		$connectionParams = $this->createConnectionParams('', $additionalConnectionParams, $type);
+		$middlewares = [new UtcTimezoneMiddleware()];
 		switch ($normalizedType) {
 			case 'pgsql':
 				// pg_connect used by Doctrine DBAL does not support URI notation (enclosed in brackets)
@@ -144,14 +146,13 @@ class ConnectionFactory {
 				$journalMode = $connectionParams['sqlite.journal_mode'];
 				$connectionParams['platform'] = new OCSqlitePlatform();
 				$eventManager->addEventSubscriber(new SQLiteSessionInit(true, $journalMode));
+				$middlewares[] = new SqliteImmediateTransactionMiddleware();
 				break;
 		}
 		$configuration = new Configuration();
 		$activityMiddleware = new ConnectionActivityMiddleware();
-		$configuration->setMiddlewares([
-			new UtcTimezoneMiddleware(),
-			$activityMiddleware,
-		]);
+		$middlewares[] = $activityMiddleware;
+		$configuration->setMiddlewares($middlewares);
 		$connectionParams['activity_notifier'] = $activityMiddleware->getNotifier();
 		/** @var Connection $connection */
 		$connection = DriverManager::getConnection(
