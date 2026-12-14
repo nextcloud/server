@@ -63,6 +63,18 @@
 				<WizardControls class="ldap-wizard__controls" :configId="selectedConfigId" />
 			</div>
 
+			<div class="ldap-wizard__global-settings">
+				<strong>{{ t('user_ldap', 'Configuration-independent settings') }}</strong>
+				<NcCheckboxRadioSwitch
+					:modelValue="markRemnantsAsDisabled"
+					:loading="markRemnantsAsDisabledLoading"
+					:description="t('user_ldap', 'When switched on, users imported from LDAP which are then missing will be disabled')"
+					type="switch"
+					@update:modelValue="updateMarkRemnantsAsDisabled">
+					{{ t('user_ldap', 'Disable users missing from LDAP') }}
+				</NcCheckboxRadioSwitch>
+			</div>
+
 			<div class="ldap-wizard__clear-mapping">
 				<strong>{{ t('user_ldap', 'Username-LDAP User Mapping') }}</strong>
 				{{ t('user_ldap', 'Usernames are used to store and assign metadata. In order to precisely identify and recognize users, each LDAP user will have an internal username. This requires a mapping from username to LDAP user. The created username is mapped to the UUID of the LDAP user. Additionally the DN is cached as well to reduce LDAP interaction, but it is not used for identification. If the DN changes, the changes will be found. The internal username is used all over. Clearing the mappings will have leftovers everywhere. Clearing the mappings is not configuration sensitive, it affects all LDAP configurations! Never clear the mappings in a production environment, only in a testing or experimental stage.') }}
@@ -87,6 +99,7 @@
 </template>
 
 <script lang="ts" setup>
+import { showError } from '@nextcloud/dialogs'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { NcButton, NcCheckboxRadioSwitch, NcNoteCard, NcSelect } from '@nextcloud/vue'
@@ -100,7 +113,8 @@ import LoginTab from '../components/SettingsTabs/LoginTab.vue'
 import ServerTab from '../components/SettingsTabs/ServerTab.vue'
 import UsersTab from '../components/SettingsTabs/UsersTab.vue'
 import WizardControls from '../components/WizardControls.vue'
-import { clearMapping } from '../services/ldapConfigService.ts'
+import { clearMapping, setMarkRemnantsAsDisabled } from '../services/ldapConfigService.ts'
+import logger from '../services/logger.ts'
 import { useLDAPConfigsStore } from '../store/configs.ts'
 
 const ldapModuleInstalled = loadState('user_ldap', 'ldapModuleInstalled')
@@ -119,6 +133,8 @@ const { ldapConfigs, selectedConfigId, selectedConfig } = storeToRefs(ldapConfig
 
 const selectedTab = ref('server')
 const clearMappingLoading = ref(false)
+const markRemnantsAsDisabled = ref(loadState<boolean>('user_ldap', 'markRemnantsAsDisabled'))
+const markRemnantsAsDisabledLoading = ref(false)
 
 const selectedConfigHasServerInfo = computed(() => {
 	return selectedConfig.value !== undefined
@@ -126,6 +142,24 @@ const selectedConfigHasServerInfo = computed(() => {
 		&& selectedConfig.value.ldapPort !== ''
 		&& selectedConfig.value.ldapBase !== ''
 })
+
+/**
+ * Store whether users missing from LDAP are disabled.
+ *
+ * @param enabled - The new value
+ */
+async function updateMarkRemnantsAsDisabled(enabled: boolean) {
+	try {
+		markRemnantsAsDisabledLoading.value = true
+		await setMarkRemnantsAsDisabled(enabled)
+		markRemnantsAsDisabled.value = enabled
+	} catch (error) {
+		logger.error('Failed to update disabling of users missing from LDAP', { error })
+		showError(t('user_ldap', 'Failed to save settings'))
+	} finally {
+		markRemnantsAsDisabledLoading.value = false
+	}
+}
 
 /**
  * Request to clear the mapping.
@@ -179,6 +213,10 @@ async function requestClearMapping(subject: 'user' | 'group') {
 
 	&__controls {
 		margin-top: 16px;
+	}
+
+	&__global-settings {
+		padding: 16px 16px 0 16px;
 	}
 
 	&__clear-mapping {

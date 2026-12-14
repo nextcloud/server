@@ -22,12 +22,11 @@ use OCP\Notification\IManager as INotificationManager;
 use OCP\User\Backend\ICountMappedUsersBackend;
 use OCP\User\Backend\ILimitAwareCountUsersBackend;
 use OCP\User\Backend\IPropertyPermissionBackend;
-use OCP\User\Backend\IProvideEnabledStateBackend;
 use OCP\UserInterface;
 use Override;
 use Psr\Log\LoggerInterface;
 
-class User_LDAP extends BackendUtility implements IUserBackend, UserInterface, IUserLDAP, ILimitAwareCountUsersBackend, ICountMappedUsersBackend, IProvideEnabledStateBackend, IPropertyPermissionBackend {
+class User_LDAP extends BackendUtility implements IUserBackend, UserInterface, IUserLDAP, ILimitAwareCountUsersBackend, ICountMappedUsersBackend, IPropertyPermissionBackend {
 	public function __construct(
 		Access $access,
 		protected readonly INotificationManager $notificationManager,
@@ -665,24 +664,9 @@ class User_LDAP extends BackendUtility implements IUserBackend, UserInterface, I
 		return false;
 	}
 
-	#[\Override]
-	public function isUserEnabled(string $uid, callable $queryDatabaseValue): bool {
-		if ($this->deletedUsersIndex->isUserMarked($uid) && ((int)$this->access->connection->markRemnantsAsDisabled === 1)) {
-			return false;
-		} else {
-			return $queryDatabaseValue();
-		}
-	}
-
-	#[\Override]
 	public function setUserEnabled(string $uid, bool $enabled, callable $queryDatabaseValue, callable $setDatabaseValue): bool {
 		$setDatabaseValue($enabled);
 		return $enabled;
-	}
-
-	#[\Override]
-	public function getDisabledUserList(?int $limit = null, int $offset = 0, string $search = ''): array {
-		throw new \Exception('This is implemented directly in User_Proxy');
 	}
 
 	#[\Override]
