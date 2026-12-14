@@ -146,6 +146,12 @@ describe('AuthTokenAccessDialog', () => {
 		expect((dialog.find('input[type="text"]').element as HTMLInputElement).validity.valid).toBe(true)
 	})
 
+	it('tells screen readers that the name is required', () => {
+		const dialog = mountDialog()
+
+		expect(dialog.find('input[type="text"]').attributes('aria-required')).toBe('true')
+	})
+
 	it('accepts the name again once it is typed', async () => {
 		const dialog = mountDialog()
 		const store = useAuthTokenStore()

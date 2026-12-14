@@ -108,6 +108,7 @@ async function save(): Promise<false | undefined> {
 				<div ref="nameField" :class="$style.accessDialog__name">
 					<NcTextField
 						v-model="name"
+						aria-required="true"
 						:maxlength="120"
 						:label="t('settings', 'App name')" />
 				</div>
