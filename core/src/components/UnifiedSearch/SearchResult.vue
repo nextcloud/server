@@ -8,9 +8,13 @@
 		class="result-item"
 		:name="title"
 		:bold="false"
+		:role="option ? 'option' : undefined"
 		:active="active"
-		:href="resourceUrl"
-		target="_self">
+		:href="href"
+		target="_self"
+		@click="openOption"
+		@auxclick.native="openOption"
+		@mousedown.native="preventAutoscroll">
 		<template #icon>
 			<AppIcon
 				v-if="isAppIcon"
@@ -109,6 +113,15 @@ export default {
 			type: Boolean,
 			default: false,
 		},
+
+		/**
+		 * Render the row as a listbox option. The option itself opens the result,
+		 * because a focusable link inside an option is hidden from assistive technology.
+		 */
+		option: {
+			type: Boolean,
+			default: false,
+		},
 	},
 
 	data() {
@@ -135,6 +148,11 @@ export default {
 		isAppIcon() {
 			return this.rounded && this.iconIsUrl && !this.hasThumbnail
 		},
+
+		// null, not undefined: NcListItem defaults href to "#", which keeps the anchor focusable.
+		href() {
+			return this.option ? null : this.resourceUrl
+		},
 	},
 
 	watch: {
@@ -151,6 +169,34 @@ export default {
 		thumbnailErrorHandler() {
 			this.thumbnailHasError = true
 		},
+
+		/**
+		 * Mimic a link: new tab on middle or modifier click, same tab otherwise.
+		 *
+		 * @param {MouseEvent} event - The click or auxclick event
+		 */
+		openOption(event) {
+			// auxclick also fires for the right, back and forward buttons
+			if (!this.option || !this.resourceUrl || event.button > 1) {
+				return
+			}
+			if (event.button === 1 || event.ctrlKey || event.metaKey || event.shiftKey) {
+				window.open(this.resourceUrl, '_blank', 'noopener')
+			} else {
+				window.location.assign(this.resourceUrl)
+			}
+		},
+
+		/**
+		 * Middle-click on a non-link starts autoscroll on Windows, which swallows the auxclick.
+		 *
+		 * @param {MouseEvent} event - The mousedown event
+		 */
+		preventAutoscroll(event) {
+			if (this.option && event.button === 1) {
+				event.preventDefault()
+			}
+		},
 	},
 }
 </script>
@@ -160,6 +206,7 @@ export default {
 	padding-inline: 0;
 
 	:deep(a) {
+		cursor: pointer;
 		border: 2px solid transparent;
 		border-radius: var(--border-radius-large) !important;
 
