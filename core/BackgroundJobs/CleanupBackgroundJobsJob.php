@@ -20,6 +20,7 @@ use OCP\IServerInfo;
 use Override;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
+use Throwable;
 
 class CleanupBackgroundJobsJob extends TimedJob {
 	public function __construct(
@@ -57,12 +58,19 @@ class CleanupBackgroundJobsJob extends TimedJob {
 					+ ($maxDuration->i * 60 * 1000)
 					+ ($maxDuration->s * 1000)
 					+ (int)($maxDuration->f * 1000);
-				$this->jobRuns->finished($job->runId, $maxDuration, 0, JobStatus::CRASHED);
-				$this->logger->warning('No process matching PID {pid} found on server {serverId}. Job {runId} was marked as crashed', [
-					'pid' => $job->pid,
-					'serverId' => $job->serverId,
-					'runId' => $job->runId,
-				]);
+				try {
+					$this->jobRuns->finished($job->runId, $maxDuration, 0, JobStatus::CRASHED);
+					$this->logger->warning('No process matching PID {pid} found on server {serverId}. Job {runId} was marked as crashed', [
+						'pid' => $job->pid,
+						'serverId' => $job->serverId,
+						'runId' => $job->runId,
+					]);
+				} catch (Throwable $e) {
+					$this->logger->error('Failed to mark crashed job {runId} as crashed', [
+						'runId' => $job->runId,
+						'exception' => $e,
+					]);
+				}
 			}
 		}
 	}
