@@ -4,6 +4,7 @@
  * SPDX-FileCopyrightText: 2017 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+/** @var array{scripts?: array<string, mixed>}|false $status */
 $status = opcache_get_status(true);
 if ($status === false) {
 	return;
