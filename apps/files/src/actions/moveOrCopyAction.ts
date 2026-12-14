@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { IFilePickerButton } from '@nextcloud/dialogs'
+import type { ConflictResolutionResult, IFilePickerButton } from '@nextcloud/dialogs'
 import type { IFileAction, IFolder, INode } from '@nextcloud/files'
 import type { FileStat, ResponseDataDetailed, WebDAVClientError } from 'webdav'
 import type { MoveCopyResult } from './moveOrCopyActionUtils.ts'
@@ -92,9 +92,16 @@ export const action: IFileAction = {
  * @param destination The destination to copy/move the nodes to
  * @param method The method to use for the copy/move
  * @param overwrite Whether to overwrite the destination if it exists
+ * @param resolution Conflict resolution the user already chose, so they are not asked again
  * @yields {AsyncGenerator<void, void, never>} A promise that resolves when the copy/move is done
  */
-export async function* handleCopyMoveNodesTo(nodes: INode[], destination: IFolder, method: MoveCopyAction.COPY | MoveCopyAction.MOVE, overwrite = false): AsyncGenerator<void, void, never> {
+export async function* handleCopyMoveNodesTo(
+	nodes: INode[],
+	destination: IFolder,
+	method: MoveCopyAction.COPY | MoveCopyAction.MOVE,
+	overwrite = false,
+	resolution?: ConflictResolutionResult<INode>,
+): AsyncGenerator<void, void, never> {
 	if (!destination) {
 		return
 	}
@@ -130,7 +137,10 @@ export async function* handleCopyMoveNodesTo(nodes: INode[], destination: IFolde
 		const conflicts = getConflicts(nodes, otherNodes) as unknown as INode[]
 		const nodesToRename: INode[] = []
 		if (conflicts.length > 0) {
-			if (method === MoveCopyAction.MOVE) {
+			if (resolution) {
+				nodes = nodes.filter((n) => !resolution.skipped.includes(n))
+				nodesToRename.push(...resolution.renamed)
+			} else if (method === MoveCopyAction.MOVE) {
 				// Let the user choose what to do with the conflicting files
 				const content = otherNodes.filter((n) => conflicts.some((c) => c.basename === n.basename))
 				const result = await openConflictPicker(destination.path, conflicts, content, { overwriting: true })
