@@ -8,10 +8,10 @@
 namespace OC\Core\Command\User\AuthTokens;
 
 use OC\Authentication\Token\IProvider;
-use OC\Authentication\Token\IToken;
 use OC\Authentication\Token\PublicKeyToken;
 use OC\Authentication\Token\TokenScopes;
 use OC\Core\Command\Base;
+use OCP\Authentication\Token\IToken;
 use OCP\IUserManager;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;

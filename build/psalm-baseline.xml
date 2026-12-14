@@ -6408,14 +6408,7 @@
     </DeprecatedInterface>
   </file>
   <file src="core/Command/User/AuthTokens/ListCommand.php">
-    <ArgumentTypeCoercion/>
-    <DeprecatedClass>
-      <code><![CDATA[IToken::PERMANENT_TOKEN]]></code>
-      <code><![CDATA[IToken::TEMPORARY_TOKEN]]></code>
-      <code><![CDATA[IToken::WIPE_TOKEN]]></code>
-    </DeprecatedClass>
     <DeprecatedInterface>
-      <code><![CDATA[IToken]]></code>
       <code><![CDATA[ListCommand]]></code>
     </DeprecatedInterface>
   </file>
