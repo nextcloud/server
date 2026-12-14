@@ -472,6 +472,7 @@ OC.L10N.register(
     "Error while creating device token" : "ئۈسكۈنە بەلگىسىنى قۇرغاندا خاتالىق",
     "Create new app password" : "يېڭى ئەپ پارولى قۇر",
     "App name" : "ئەپ ئىسمى",
+    "Choose at least one option" : "كەم دېگەندە بىر تاللانما تاللاڭ",
     "Access" : "زىيارەت",
     "Calendar and contacts" : "كالېندار ۋە ئالاقىداشلار",
     "Custom" : "خاس",
