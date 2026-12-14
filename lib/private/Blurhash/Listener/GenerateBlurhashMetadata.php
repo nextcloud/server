@@ -69,6 +69,13 @@ class GenerateBlurhashMetadata implements IEventListener {
 			return;
 		}
 
+		// An empty file has no image data to preview; asking the preview
+		// generator for one only raises NotFoundException and aborts the
+		// rest of the metadata refresh for this file.
+		if ($file->getSize() === 0) {
+			return;
+		}
+
 		// Preview are disabled, so we skip generating the blurhash.
 		if (!$this->preview->isAvailable($file)) {
 			return;
