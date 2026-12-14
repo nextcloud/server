@@ -94,6 +94,45 @@ class ContactsMenuControllerTest extends TestCase {
 		$this->assertEquals([$entries[0]], $response['contacts']);
 	}
 
+	public function testIndex_withTeam_reindexesFilteredContacts(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')
+			->willReturn('current-user');
+
+		$entries = [
+			$this->createMock(IEntry::class),
+			$this->createMock(IEntry::class),
+			$this->createMock(IEntry::class),
+		];
+		$entries[0]->method('getProperty')
+			->with('UID')
+			->willReturn('outsider');
+		$entries[1]->method('getProperty')
+			->with('UID')
+			->willReturn('member1');
+		$entries[2]->method('getProperty')
+			->with('UID')
+			->willReturn('member2');
+
+		$this->userSession->expects($this->atLeastOnce())
+			->method('getUser')
+			->willReturn($user);
+		$this->contactsManager->expects($this->once())
+			->method('getEntries')
+			->with($this->equalTo($user), $this->equalTo(null))
+			->willReturn(['contacts' => $entries]);
+
+		$this->teamManager->expects($this->once())
+			->method('getMembersOfTeam')
+			->with('team-id', 'current-user')
+			->willReturn(['member1' => 'Member 1', 'member2' => 'Member 2']);
+
+		$response = $this->controller->index(teamId: 'team-id');
+
+		$this->assertEquals([$entries[1], $entries[2]], $response['contacts']);
+		$this->assertSame([0, 1], array_keys($response['contacts']));
+	}
+
 	public function testFindOne(): void {
 		$user = $this->createMock(IUser::class);
 		$entry = $this->createMock(IEntry::class);
