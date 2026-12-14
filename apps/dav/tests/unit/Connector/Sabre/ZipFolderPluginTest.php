@@ -390,7 +390,7 @@ class ZipFolderPluginTest extends TestCase {
 
 	private function createPlugin(bool $reportMissingFiles): ZipFolderPlugin {
 		$this->config->method('getSystemValueBool')
-			->with('archive_report_missing_files', true)
+			->with('archive_report_missing_files', false)
 			->willReturn($reportMissingFiles);
 
 		return new ZipFolderPlugin(
