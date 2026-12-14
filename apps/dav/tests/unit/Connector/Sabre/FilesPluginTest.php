@@ -32,6 +32,7 @@ use Sabre\DAV\PropFind;
 use Sabre\DAV\PropPatch;
 use Sabre\DAV\Server;
 use Sabre\DAV\Tree;
+use Sabre\HTTP\Request;
 use Sabre\HTTP\RequestInterface;
 use Sabre\HTTP\Response;
 use Sabre\HTTP\ResponseInterface;
@@ -690,6 +691,28 @@ class FilesPluginTest extends TestCase {
 			});
 
 		$this->plugin->httpGet($request, $response);
+	}
+
+	public function testDownloadHeadersKeepContentDispositionOfOtherPlugins(): void {
+		$node = $this->createMock(File::class);
+		$node->method('getName')
+			->willReturn('file.txt.d1796644689');
+		$this->tree->method('getNodeForPath')
+			->with('trashbin/alice/trash/file.txt.d1796644689')
+			->willReturn($node);
+
+		// FilesPlugin is registered before the plugins of other apps
+		$server = new Server($this->tree);
+		$this->plugin->initialize($server);
+		$server->on('afterMethod:GET', function (RequestInterface $request, ResponseInterface $response): void {
+			$response->addHeader('Content-Disposition', 'attachment; filename="file.txt"');
+		});
+
+		$response = new Response();
+		$server->emit('afterMethod:GET', [new Request('GET', '/trashbin/alice/trash/file.txt.d1796644689'), $response]);
+
+		$this->assertSame(['attachment; filename="file.txt"'], $response->getHeaderAsArray('Content-Disposition'));
+		$this->assertSame(['no'], $response->getHeaderAsArray('X-Accel-Buffering'));
 	}
 
 	public function testHasPreview(): void {
