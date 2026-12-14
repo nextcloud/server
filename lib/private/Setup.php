@@ -27,6 +27,7 @@ use OC\Setup\MySQL;
 use OC\Setup\OCI;
 use OC\Setup\PostgreSQL;
 use OC\Setup\Sqlite;
+use OC\TaskProcessing\FailStuckTasksBackgroundJob;
 use OC\TextProcessing\RemoveOldTasksBackgroundJob;
 use OC\User\BackgroundJobs\CleanupDeletedUsers;
 use OC\User\BackgroundJobs\CleanupLoginTokens;
@@ -534,6 +535,7 @@ class Setup {
 		$jobList->add(Rotate::class);
 		$jobList->add(BackgroundCleanupJob::class);
 		$jobList->add(RemoveOldTasksBackgroundJob::class);
+		$jobList->add(FailStuckTasksBackgroundJob::class);
 		$jobList->add(CleanupDeletedUsers::class);
 		$jobList->add(CleanupLoginTokens::class);
 		$jobList->add(GenerateMetadataJob::class);
