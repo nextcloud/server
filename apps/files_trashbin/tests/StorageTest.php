@@ -37,6 +37,7 @@ use OCP\Share\IShare;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\Traits\MountProviderTrait;
+use Test\Traits\UserTrait;
 
 class TemporaryNoCross extends Temporary {
 	public function copyFromStorage(IStorage $sourceStorage, string $sourceInternalPath, string $targetInternalPath, ?bool $preserveMtime = null): bool {
@@ -57,6 +58,7 @@ class TemporaryNoCross extends Temporary {
 #[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class StorageTest extends \Test\TestCase {
 	use MountProviderTrait;
+	use UserTrait;
 
 	private string $user;
 	private View $rootView;
@@ -78,7 +80,7 @@ class StorageTest extends \Test\TestCase {
 		$trashbinApp->boot($this->createMock(IBootContext::class));
 
 		$this->user = $this->getUniqueId('user');
-		Server::get(IUserManager::class)->createUser($this->user, $this->user);
+		$this->createUser($this->user, $this->user);
 
 		// this will setup the FS
 		$this->loginAsUser($this->user);
@@ -392,7 +394,7 @@ class StorageTest extends \Test\TestCase {
 		$this->assertCount(1, $results);
 
 		$recipientUser = $this->getUniqueId('recipient_');
-		Server::get(IUserManager::class)->createUser($recipientUser, $recipientUser);
+		$this->createUser($recipientUser, $recipientUser);
 
 		$node = Server::get(IRootFolder::class)->getUserFolder($this->user)->get('share');
 		$share = Server::get(\OCP\Share\IManager::class)->newShare();
@@ -444,7 +446,7 @@ class StorageTest extends \Test\TestCase {
 		$this->assertCount(1, $results);
 
 		$recipientUser = $this->getUniqueId('recipient_');
-		Server::get(IUserManager::class)->createUser($recipientUser, $recipientUser);
+		$this->createUser($recipientUser, $recipientUser);
 		$node = Server::get(IRootFolder::class)->getUserFolder($this->user)->get('share');
 		$share = Server::get(\OCP\Share\IManager::class)->newShare();
 		$share->setNode($node)

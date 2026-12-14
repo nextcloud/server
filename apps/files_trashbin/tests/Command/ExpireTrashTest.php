@@ -24,6 +24,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Test\TestCase;
+use Test\Traits\UserTrait;
 
 /**
  * Class ExpireTrashTest
@@ -33,6 +34,8 @@ use Test\TestCase;
  */
 #[Group(name: 'DB')]
 class ExpireTrashTest extends TestCase {
+	use UserTrait;
+
 	private Expiration $expiration;
 	private Folder $userFolder;
 	private IConfig $config;
@@ -52,7 +55,8 @@ class ExpireTrashTest extends TestCase {
 
 		$userId = self::getUniqueID('user');
 		$this->userManager = Server::get(IUserManager::class);
-		$this->user = $this->userManager->createUser($userId, $userId);
+		$this->createUser($userId, $userId);
+		$this->user = $this->userManager->get($userId);
 
 		$this->loginAsUser($userId);
 		$this->userFolder = Server::get(IRootFolder::class)->getUserFolder($userId);
