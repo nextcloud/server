@@ -206,6 +206,38 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | displayname_owner | user0 |
       | mimetype          | text/plain |
 
+  Scenario: mail_send of a share is the same when created, read and updated
+    Given user "user0" exists
+    And user "user1" exists
+    And As an "user0"
+    When creating a share with
+      | path | /textfile0.txt |
+      | shareType | 0 |
+      | shareWith | user1 |
+      | sendMail | true |
+    Then the OCS status code should be "100"
+    And Share fields of last share match with
+      | share_with | user1 |
+      | mail_send | 1 |
+    When Getting info of last share
+    Then Share fields of last share match with
+      | share_with | user1 |
+      | mail_send | 1 |
+    And As an "user1"
+    And accepting last share
+    When Getting info of last share
+    Then Share fields of last share match with
+      | share_with | user1 |
+      | mail_send | 1 |
+    And As an "user0"
+    When Updating last share with
+      | sendMail | false |
+    Then the OCS status code should be "100"
+    When Getting info of last share
+    Then Share fields of last share match with
+      | share_with | user1 |
+      | mail_send | 0 |
+
   Scenario: getting share info of a group share
     Given user "user0" exists
     And user "user1" exists
