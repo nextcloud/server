@@ -11,12 +11,14 @@ use OC\AppFramework\Bootstrap\RegistrationContext;
 use OC\AppFramework\Bootstrap\ServiceRegistration;
 use OC\TaskProcessing\Db\Task as DbTask;
 use OC\TaskProcessing\Db\TaskMapper;
+use OC\TaskProcessing\FailStuckTasksBackgroundJob;
 use OC\TaskProcessing\Manager;
 use OC\TaskProcessing\RemoveOldTasksBackgroundJob;
 use OC\TaskProcessing\SynchronousBackgroundJob;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\AppData\IAppDataFactory;
 use OCP\Files\Config\ICachedMountInfo;
@@ -1947,5 +1949,182 @@ class TaskProcessingTest extends \Test\TestCase {
 
 		self::assertSame(0, $affected, 'lockTask must not claim a task that is no longer SCHEDULED');
 		self::assertEquals(Task::STATUS_SUCCESSFUL, $this->manager->getTask($id)->getStatus());
+	}
+
+	/**
+	 * Schedule and claim a TextToText task, then pretend its last update happened the given number of seconds ago.
+	 */
+	private function createRunningTaskLastUpdated(int $secondsAgo): Task {
+		$task = new Task(TextToText::ID, ['input' => 'Hello'], 'test', null);
+		$this->manager->scheduleTask($task);
+		self::assertNotNull($this->manager->claimNextScheduledTask([TextToText::ID]));
+		$this->setLastUpdated($task, $secondsAgo);
+		return $task;
+	}
+
+	private function setLastUpdated(Task $task, int $secondsAgo): void {
+		$qb = Server::get(IDBConnection::class)->getQueryBuilder();
+		$qb->update('taskprocessing_tasks')
+			->set('last_updated', $qb->createNamedParameter(time() - $secondsAgo, IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($task->getId(), IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+	}
+
+	private function runFailStuckTasksBackgroundJob(): void {
+		$bgJob = new FailStuckTasksBackgroundJob(
+			Server::get(ITimeFactory::class),
+			$this->manager,
+			Server::get(LoggerInterface::class),
+		);
+		$bgJob->setArgument([]);
+		$bgJob->start($this->jobList);
+	}
+
+	public function testStuckRunningTaskShouldBeFailed(): void {
+		$this->registerTextToTextProvider();
+		$task = $this->createRunningTaskLastUpdated(Manager::STUCK_TASK_MIN_TIMEOUT_SECONDS + 60);
+
+		$this->eventDispatcher->expects($this->once())->method('dispatchTyped')->with(new IsInstanceOf(TaskFailedEvent::class));
+
+		$before = time();
+		$this->runFailStuckTasksBackgroundJob();
+
+		$task = $this->manager->getTask($task->getId());
+		self::assertEquals(Task::STATUS_FAILED, $task->getStatus());
+		self::assertNotNull($task->getErrorMessage());
+		self::assertEquals('The task took too long and was aborted.', $task->getUserFacingErrorMessage());
+		self::assertGreaterThanOrEqual($before, $task->getEndedAt());
+	}
+
+	public function testRecentlyUpdatedRunningTaskShouldNotBeFailed(): void {
+		$this->registerTextToTextProvider();
+		$task = $this->createRunningTaskLastUpdated(Manager::STUCK_TASK_MIN_TIMEOUT_SECONDS - 60);
+
+		$this->runFailStuckTasksBackgroundJob();
+
+		self::assertEquals(Task::STATUS_RUNNING, $this->manager->getTask($task->getId())->getStatus());
+	}
+
+	public function testRunningTaskOfSlowProviderShouldNotBeFailedBeforeMultipleOfExpectedRuntime(): void {
+		$this->providers[SuccessfulSyncProvider::class] = new class extends SuccessfulSyncProvider {
+			#[\Override]
+			public function getExpectedRuntime(): int {
+				return Manager::STUCK_TASK_MIN_TIMEOUT_SECONDS;
+			}
+		};
+		$this->registerTextToTextProvider();
+		$timeout = Manager::STUCK_TASK_EXPECTED_RUNTIME_FACTOR * Manager::STUCK_TASK_MIN_TIMEOUT_SECONDS;
+		$task = $this->createRunningTaskLastUpdated($timeout - 60);
+
+		$this->runFailStuckTasksBackgroundJob();
+		self::assertEquals(Task::STATUS_RUNNING, $this->manager->getTask($task->getId())->getStatus());
+
+		$this->setLastUpdated($task, $timeout + 60);
+		$this->runFailStuckTasksBackgroundJob();
+		self::assertEquals(Task::STATUS_FAILED, $this->manager->getTask($task->getId())->getStatus());
+	}
+
+	public function testOldScheduledTaskShouldNotBeFailed(): void {
+		$this->registerTextToTextProvider();
+		$task = new Task(TextToText::ID, ['input' => 'Hello'], 'test', null);
+		$this->manager->scheduleTask($task);
+		$this->setLastUpdated($task, Manager::STUCK_TASK_MIN_TIMEOUT_SECONDS + 60);
+
+		$this->runFailStuckTasksBackgroundJob();
+
+		self::assertEquals(Task::STATUS_SCHEDULED, $this->manager->getTask($task->getId())->getStatus());
+	}
+
+	public function testFailRunningTaskShouldNotOverwriteTaskUpdatedInTheMeantime(): void {
+		$this->registerTextToTextProvider();
+		$task = $this->createRunningTaskLastUpdated(Manager::STUCK_TASK_MIN_TIMEOUT_SECONDS + 60);
+		$staleEntity = $this->taskMapper->find($task->getId());
+
+		$this->manager->setTaskProgress($task->getId(), 0.5);
+
+		self::assertFalse($this->taskMapper->failRunningTask($staleEntity, 'error', 'user facing error'));
+		self::assertEquals(Task::STATUS_RUNNING, $this->manager->getTask($task->getId())->getStatus());
+	}
+
+	public function testTaskClaimedAfterLongQueueTimeShouldNotBeFailed(): void {
+		$this->registerTextToTextProvider();
+		$task = new Task(TextToText::ID, ['input' => 'Hello'], 'test', null);
+		$this->manager->scheduleTask($task);
+		$this->setLastUpdated($task, Manager::STUCK_TASK_MIN_TIMEOUT_SECONDS + 60);
+		self::assertNotNull($this->manager->claimNextScheduledTask([TextToText::ID]));
+
+		$this->runFailStuckTasksBackgroundJob();
+
+		self::assertEquals(Task::STATUS_RUNNING, $this->manager->getTask($task->getId())->getStatus());
+	}
+
+	public function testLateWorkerShouldNotReviveFailedStuckTask(): void {
+		$this->registerTextToTextProvider();
+		$task = $this->createRunningTaskLastUpdated(Manager::STUCK_TASK_MIN_TIMEOUT_SECONDS + 60);
+		$this->runFailStuckTasksBackgroundJob();
+
+		self::assertFalse($this->manager->setTaskProgress($task->getId(), 0.5));
+		self::assertEquals(Task::STATUS_FAILED, $this->manager->getTask($task->getId())->getStatus());
+
+		$this->eventDispatcher->expects($this->never())->method('dispatchTyped');
+		$this->manager->setTaskResult($task->getId(), null, ['output' => 'Hello']);
+		self::assertEquals(Task::STATUS_FAILED, $this->manager->getTask($task->getId())->getStatus());
+	}
+
+	public function testUnparseableStuckTaskShouldNotStopOtherStuckTasksFromBeingFailed(): void {
+		$this->registerTextToTextProvider();
+		$brokenTask = $this->createRunningTaskLastUpdated(Manager::STUCK_TASK_MIN_TIMEOUT_SECONDS + 60);
+		$qb = Server::get(IDBConnection::class)->getQueryBuilder();
+		$qb->update('taskprocessing_tasks')
+			->set('input', $qb->createNamedParameter('{'))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($brokenTask->getId(), IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+		$task = $this->createRunningTaskLastUpdated(Manager::STUCK_TASK_MIN_TIMEOUT_SECONDS + 60);
+
+		$this->eventDispatcher->expects($this->once())->method('dispatchTyped')->with(new IsInstanceOf(TaskFailedEvent::class));
+
+		$this->runFailStuckTasksBackgroundJob();
+
+		self::assertEquals(Task::STATUS_FAILED, $this->taskMapper->find($brokenTask->getId())->getStatus());
+		self::assertEquals(Task::STATUS_FAILED, $this->manager->getTask($task->getId())->getStatus());
+	}
+
+	public function testFailStuckTasksShouldStopAtLimitAndLeaveTheRestForTheNextCall(): void {
+		$this->registerTextToTextProvider();
+		$tasks = [];
+		for ($i = 0; $i < 3; $i++) {
+			$tasks[] = $this->createRunningTaskLastUpdated(Manager::STUCK_TASK_MIN_TIMEOUT_SECONDS + 60);
+		}
+
+		self::assertSame(2, $this->manager->failStuckTasks(2));
+		self::assertEquals(Task::STATUS_FAILED, $this->manager->getTask($tasks[0]->getId())->getStatus());
+		self::assertEquals(Task::STATUS_FAILED, $this->manager->getTask($tasks[1]->getId())->getStatus());
+		self::assertEquals(Task::STATUS_RUNNING, $this->manager->getTask($tasks[2]->getId())->getStatus());
+
+		self::assertSame(1, $this->manager->failStuckTasks(2));
+		self::assertEquals(Task::STATUS_FAILED, $this->manager->getTask($tasks[2]->getId())->getStatus());
+	}
+
+	public function testFailStuckTasksShouldPagePastTasksThatAreNotStuckYet(): void {
+		$this->providers[SuccessfulSyncProvider::class] = new class extends SuccessfulSyncProvider {
+			#[\Override]
+			public function getExpectedRuntime(): int {
+				return Manager::STUCK_TASK_MIN_TIMEOUT_SECONDS;
+			}
+		};
+		$this->registerTextToTextProvider();
+		$timeout = Manager::STUCK_TASK_EXPECTED_RUNTIME_FACTOR * Manager::STUCK_TASK_MIN_TIMEOUT_SECONDS;
+		$notStuckTasks = [
+			$this->createRunningTaskLastUpdated($timeout - 60),
+			$this->createRunningTaskLastUpdated($timeout - 60),
+		];
+		$stuckTask = $this->createRunningTaskLastUpdated($timeout + 60);
+
+		self::assertSame(1, $this->manager->failStuckTasks(2));
+
+		self::assertEquals(Task::STATUS_FAILED, $this->manager->getTask($stuckTask->getId())->getStatus());
+		foreach ($notStuckTasks as $task) {
+			self::assertEquals(Task::STATUS_RUNNING, $this->manager->getTask($task->getId())->getStatus());
+		}
 	}
 }
