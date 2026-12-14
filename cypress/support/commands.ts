@@ -13,6 +13,21 @@ import 'cypress-if'
 import 'cypress-wait-until'
 addCommands()
 
+/**
+ * Same as the `saveState` of @nextcloud/cypress, but the server keeps writing into ./data
+ * while it is archived (log, caches, sessions): GNU tar then exits 1 with "file changed as
+ * we read it". Treat that warning as success, only fail on real errors (exit 2).
+ * Backport of nextcloud-libraries/nextcloud-e2e-test-server#1047.
+ */
+Cypress.Commands.overwrite('saveState', () => {
+	const snapshot = Math.random().toString(36).substring(7)
+	cy.runCommand(`rm /var/www/html/data-${snapshot}.tar`, { failOnNonZeroExit: false })
+	// `\\$?` reaches the container's bash as `$?`, unexpanded by the host shell of cy.exec
+	cy.runCommand(`tar --warning=no-file-changed -cf /var/www/html/data-${snapshot}.tar ./data || [ \\$? -eq 1 ]`)
+	cy.log(`Created snapshot ${snapshot}`)
+	return cy.wrap(snapshot)
+})
+
 const url = (Cypress.config('baseUrl') || '').replace(/\/index.php\/?$/g, '')
 Cypress.env('baseUrl', url)
 
