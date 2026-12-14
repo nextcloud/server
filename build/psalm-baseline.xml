@@ -4134,6 +4134,11 @@
       <code><![CDATA[DeleteClient]]></code>
     </DeprecatedInterface>
   </file>
+  <file src="apps/oauth2/lib/Command/ListClients.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ListClients]]></code>
+    </DeprecatedInterface>
+  </file>
   <file src="apps/profile/lib/Controller/ProfileApiController.php">
     <PossiblyNullArgument>
       <code><![CDATA[$this->appManager->getAppIcon('calendar', true)]]></code>
