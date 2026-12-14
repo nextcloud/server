@@ -11,12 +11,16 @@ use OC\Encryption\EncryptionWrapper;
 use OC\Files\SetupManager;
 use OC\Memcache\ArrayCache;
 use OCA\Encryption\AppInfo\Application;
+use OCA\Encryption\Crypto\Crypt;
 use OCA\Encryption\KeyManager;
 use OCA\Encryption\Users\Setup;
 use OCP\Encryption\IManager;
 use OCP\IConfig;
+use OCP\IL10N;
 use OCP\IUserManager;
+use OCP\IUserSession;
 use OCP\Server;
+use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -110,6 +114,17 @@ trait EncryptionTrait {
 		$this->config->setAppValue('core', 'default_encryption_module', \OCA\Encryption\Crypto\Encryption::ID);
 
 		$this->encryptionApp = new Application([], $isReady);
+
+		// Deriving the passwords of the private keys is deliberately slow and the
+		// tests derive the same ones over and over, so remember them
+		$this->encryptionApp->getContainer()->registerService(Crypt::class, fn (ContainerInterface $c) => new class($c->get(LoggerInterface::class), $c->get(IUserSession::class), $c->get(IConfig::class), $c->get(IL10N::class)) extends Crypt {
+			private static array $passwordHashes = [];
+
+			#[\Override]
+			protected function generatePasswordHash(string $password, string $cipher, string $uid = '', int $iterations = 600000): string {
+				return self::$passwordHashes[serialize([$cipher, $uid, $iterations, $password])] ??= parent::generatePasswordHash($password, $cipher, $uid, $iterations);
+			}
+		});
 	}
 
 	protected function tearDownEncryptionTrait() {
