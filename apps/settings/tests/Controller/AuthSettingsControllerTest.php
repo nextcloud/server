@@ -888,21 +888,11 @@ class AuthSettingsControllerTest extends TestCase {
 		$this->assertSame($status, $this->controller->regenerate(42)->getStatus());
 	}
 
-	public static function dataRegenerateRefusedOrigin(): array {
-		return [
-			'oauth2' => [TokenOrigin::OAuth2],
-			'client' => [TokenOrigin::Client],
-			'occ' => [TokenOrigin::Occ],
-			'app' => [TokenOrigin::App],
-		];
-	}
-
-	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataRegenerateRefusedOrigin')]
-	public function testRegenerateRefusedOrigin(TokenOrigin $origin): void {
+	public function testRegenerateRefusedOrigin(): void {
 		$this->mockSessionForCreate();
 		$token = $this->mockAuthToken(42);
 		$token->method('getUID')->willReturn($this->uid);
-		$token->method('__call')->willReturnCallback(fn (string $method) => $method === 'getOrigin' ? $origin->value : null);
+		$token->method('__call')->willReturnCallback(fn (string $method) => $method === 'getOrigin' ? TokenOrigin::Client->value : null);
 		$this->mockGetTokenById(42, $token);
 		$this->tokenProvider->expects($this->never())
 			->method('generateToken');

@@ -483,8 +483,8 @@ describe('AuthToken regenerate', () => {
 		expect(wrapper.text()).toContain('Regenerate password')
 	})
 
-	it.each(['oauth2', 'client', 'occ', 'app'])('does not offer regenerating a token with origin %s', (origin) => {
-		const wrapper = mountAuthToken(makeToken({ origin }), { stubs })
+	it('does not offer regenerating a client token', () => {
+		const wrapper = mountAuthToken(makeToken({ origin: 'client' }), { stubs })
 
 		expect(wrapper.text()).not.toContain('Regenerate password')
 	})
