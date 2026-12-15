@@ -11,3 +11,5 @@
 <div id="two-factor-auth-settings"></div>
 
 <div id="vue-admin-encryption"></div>
+
+<div id="vue-admin-cors"></div>

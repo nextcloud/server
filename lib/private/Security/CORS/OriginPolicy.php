@@ -18,6 +18,7 @@ use OCP\IRequest;
 class OriginPolicy {
 	public const CONFIG_ALLOWED_ORIGINS = 'cors_allowed_origins';
 	public const CONFIG_PUBLIC_SHARES = 'cors_public_shares';
+	public const MAX_ORIGINS = 100;
 
 	private const ORIGIN_PATTERN = '#^https?://([a-z0-9.-]+|\[[0-9a-f:.]+\])(:\d{1,5})?$#';
 	private const SUBDOMAIN_PATTERN = '#^[a-z0-9-]+(\.[a-z0-9-]+)*$#';
@@ -72,6 +73,53 @@ class OriginPolicy {
 			return false;
 		}
 		return $this->isConfigured() ? $this->isAllowed($origin) : $this->isValidOrigin($origin);
+	}
+
+	/**
+	 * Validates admin input for the allowed origins: `*`, `http(s)://host[:port]` and `http(s)://*.host[:port]`
+	 *
+	 * @param array $origins
+	 * @return list<string> lowercased, without path and default port, deduplicated and sorted
+	 * @throws \InvalidArgumentException for an invalid entry or too many entries
+	 */
+	public function normalize(array $origins): array {
+		$normalized = [];
+		foreach ($origins as $entry) {
+			$normalized[] = $this->normalizeOrigin($entry);
+		}
+		$normalized = array_values(array_unique($normalized));
+		sort($normalized);
+		if (count($normalized) > self::MAX_ORIGINS) {
+			throw new \InvalidArgumentException('At most ' . self::MAX_ORIGINS . ' origins can be allowed');
+		}
+		return $normalized;
+	}
+
+	private function normalizeOrigin(mixed $entry): string {
+		$entry = is_string($entry) ? strtolower(trim($entry)) : '';
+		if ($entry === '*') {
+			return $entry;
+		}
+
+		$url = parse_url($entry);
+		if ($url === false || !isset($url['scheme'], $url['host']) || isset($url['user']) || isset($url['pass'])) {
+			throw new \InvalidArgumentException('Invalid origin: ' . $entry);
+		}
+		$port = $url['port'] ?? null;
+		if ($port === ($url['scheme'] === 'https' ? 443 : 80)) {
+			$port = null;
+		}
+		$origin = $url['scheme'] . '://' . $url['host'] . ($port === null ? '' : ':' . $port);
+
+		// The wildcard is only allowed as the first label, and not directly on a top-level domain
+		// shortcut: multi-label public suffixes like co.uk still pass, check a public suffix list if that matters
+		$wildcard = str_starts_with($url['host'], '*.');
+		$host = $wildcard ? substr($url['host'], 2) : $url['host'];
+		if (str_contains($host, '*') || ($wildcard && !str_contains($host, '.'))
+			|| !$this->isValidOrigin($url['scheme'] . '://' . $host)) {
+			throw new \InvalidArgumentException('Invalid origin: ' . $entry);
+		}
+		return $origin;
 	}
 
 	/**

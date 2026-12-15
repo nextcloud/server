@@ -12,6 +12,7 @@ use OC\Encryption\Manager;
 use OCA\Settings\Settings\Admin\Security;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
+use OCP\IAppConfig;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -36,7 +37,8 @@ class SecurityTest extends TestCase {
 			$this->userManager,
 			$this->mandatoryTwoFactor,
 			$this->initialState,
-			$this->createMock(IURLGenerator::class)
+			$this->createMock(IURLGenerator::class),
+			$this->createMock(IAppConfig::class),
 		);
 	}
 

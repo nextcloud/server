@@ -8,9 +8,11 @@
 namespace OCA\Settings\Settings\Admin;
 
 use OC\Authentication\TwoFactorAuth\MandatoryTwoFactor;
+use OC\Security\CORS\OriginPolicy;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\Encryption\IManager;
+use OCP\IAppConfig;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\Settings\ISettings;
@@ -22,6 +24,7 @@ class Security implements ISettings {
 		private MandatoryTwoFactor $mandatoryTwoFactor,
 		private IInitialState $initialState,
 		private IURLGenerator $urlGenerator,
+		private IAppConfig $appConfig,
 	) {
 	}
 
@@ -48,6 +51,8 @@ class Security implements ISettings {
 		$this->initialState->provideInitialState('external-backends-enabled', count($this->userManager->getBackends()) > 1);
 		$this->initialState->provideInitialState('encryption-modules', $encryptionModuleList);
 		$this->initialState->provideInitialState('encryption-admin-doc', $this->urlGenerator->linkToDocs('admin-encryption'));
+		$this->initialState->provideInitialState('cors-allowed-origins', $this->appConfig->getValueArray('core', OriginPolicy::CONFIG_ALLOWED_ORIGINS));
+		$this->initialState->provideInitialState('cors-public-shares', $this->appConfig->getValueBool('core', OriginPolicy::CONFIG_PUBLIC_SHARES));
 
 		return new TemplateResponse('settings', 'settings/admin/security', [], '');
 	}
