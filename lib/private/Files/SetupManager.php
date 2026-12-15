@@ -579,7 +579,12 @@ class SetupManager implements ISetupManager {
 			return;
 		}
 
-		$this->oneTimeUserSetup($user, $cachedMount->getMountPoint() === '/' . $user->getUID() . '/' ? $cachedMount : null);
+		if ($cachedMount->getMountPoint() === '/' . $user->getUID() . '/' && !$this->isSetupStarted($user)) {
+			$this->oneTimeUserSetup($user, $cachedMount);
+			// listeners of the home setup event can add mounts inside the home folder, e.g. postponed share updates
+			$cachedMount = $this->userMountCache->getMountForPath($user, $path);
+		}
+		$this->oneTimeUserSetup($user);
 
 		$this->eventLogger->start('fs:setup:user:path', "Setup $path filesystem for user");
 		$this->eventLogger->start('fs:setup:user:path:find', "Find mountpoint for $path");
