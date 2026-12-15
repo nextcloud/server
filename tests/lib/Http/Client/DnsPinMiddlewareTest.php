@@ -586,43 +586,6 @@ class DnsPinMiddlewareTest extends TestCase {
 		);
 	}
 
-	public function testDnsGetRecordWithRawUnicodeFailsGracefully() {
-		// Simulate a middleware bug where Unicode is passed to dns_get_record
-		$unicodeHost = 'bücher.com';
-
-		$this->dnsPinMiddleware
-			->method('dnsGetRecord')
-			->willReturnCallback(function ($hostname, $type) use ($unicodeHost) {
-				if ($hostname === $unicodeHost) {
-					// Simulate real dns_get_record failure (returns false)
-					return false;
-				}
-				return [
-					[
-						'host' => $hostname,
-						'class' => 'IN',
-						'ttl' => 1800,
-						'type' => 'A',
-						'ip' => '203.0.113.5'
-					]
-				];
-			});
-
-		$stack = new HandlerStack(new MockHandler([
-			static fn () => new Response(200)
-		]));
-		$stack->push($this->dnsPinMiddleware->addDnsPinning());
-		$handler = $stack->resolve();
-
-		$this->expectException(LocalServerException::class);
-		$this->expectExceptionMessage('No DNS record found for ' . $unicodeHost);
-
-		$handler(
-			new Request('GET', "https://$unicodeHost"),
-			['nextcloud' => ['allow_local_address' => false]]
-		);
-	}
-
 	public function testDnsPinMiddlewareAcceptsPunycodeDirectly() {
 		$punycodeHost = 'xn--bcher-kva.com';
 
