@@ -10,6 +10,7 @@ namespace OCA\Files_Versions\Tests\Service;
 
 use OC\Files\Node\NonExistingFile;
 use OC\Files\View;
+use OCA\Files_Versions\Db\VersionEntity;
 use OCA\Files_Versions\Db\VersionsMapper;
 use OCA\Files_Versions\Events\AbstractVersionDeletionEvent;
 use OCA\Files_Versions\Events\BeforeVersionDeletedEvent;
@@ -42,6 +43,8 @@ class VersionsServiceTest extends TestCase {
 	private $userFolder;
 	private int $expireTimestamp = 10;
 	private bool $expirationEnabled = false;
+	/** Versions older than this are expired */
+	private int $expiredBefore = 0;
 	private VersionsService $versionsService;
 	/** @var list<string> */
 	private static array $deletedVersionPaths = [];
@@ -58,6 +61,8 @@ class VersionsServiceTest extends TestCase {
 			});
 		$expiration->method('isEnabled')
 			->willReturnCallback(fn () => $this->expirationEnabled);
+		$expiration->method('isExpired')
+			->willReturnCallback(fn (int $timestamp) => $timestamp < $this->expiredBefore);
 		// Not registered as a service: the shared services keep the dependencies they were created with
 		$this->versionsService = new VersionsService(
 			Server::get(IRootFolder::class),
@@ -167,6 +172,45 @@ class VersionsServiceTest extends TestCase {
 		], $events);
 		$this->assertEqualsCanonicalizing(['/folder/file.txt.v1000', '/folder/file.txt.v2000'], self::$deletedVersionPaths);
 		$this->assertSame(['4000', '3000'], array_column($this->versionsService->getVersions('version_quota_test', '/folder/file.txt'), 'version'));
+	}
+
+	public function testExpireOverQuotaKeepsNamedVersionsOfOtherFiles(): void {
+		$this->expirationEnabled = true;
+		$this->expiredBefore = 1600;
+		$this->createUser('version_named_quota_test', '');
+		$this->loginAsUser('version_named_quota_test');
+		Server::get(IUserManager::class)->get('version_named_quota_test')->setQuota('1 KB');
+
+		$userFolder = Server::get(IRootFolder::class)->getUserFolder('version_named_quota_test');
+		$userFolder->newFolder('folder')->newFile('file.txt', 'content');
+		$other = $userFolder->newFile('other.txt', 'other');
+		$versionsFolder = $userFolder->getParent()->newFolder('files_versions');
+		$fileVersionsFolder = $versionsFolder->newFolder('folder');
+		foreach ([1000, 2000, 3000, 4000] as $timestamp) {
+			$fileVersionsFolder->newFile('file.txt.v' . $timestamp, str_repeat('a', 300));
+		}
+		$versionsFolder->newFile('other.txt.v1500', str_repeat('a', 300));
+		$versionsFolder->newFile('other.txt.v2500', str_repeat('a', 300));
+		$mapper = Server::get(VersionsMapper::class);
+		foreach ([1500 => 'named', 2500 => ''] as $timestamp => $label) {
+			$entity = new VersionEntity();
+			$entity->setFileId($other->getId());
+			$entity->setTimestamp($timestamp);
+			$entity->setSize(300);
+			$entity->setMimetype(0);
+			$entity->setMetadata(['label' => $label]);
+			$mapper->insert($entity);
+		}
+
+		// 1000 is expired; then the oldest versions are deleted until the two
+		// newest remain, skipping the named version 1500 of the other file.
+		$this->assertSame(900, $this->versionsService->expire('/folder/file.txt', 'version_named_quota_test'));
+		$this->assertSame(['4000', '3000'], array_column($this->versionsService->getVersions('version_named_quota_test', '/folder/file.txt'), 'version'));
+		$this->assertSame(['1500'], array_column($this->versionsService->getVersions('version_named_quota_test', '/other.txt'), 'version'));
+		$this->assertEqualsCanonicalizing(
+			[1500, $other->getMTime()],
+			array_map(fn (VersionEntity $entity) => $entity->getTimestamp(), $mapper->findAllVersionsForFileId($other->getId())),
+		);
 	}
 
 	public function testDeleteRemovesVersionsOfDeletedFile(): void {

@@ -16,6 +16,7 @@ use OC\Files\Search\SearchQuery;
 use OC\User\NoUserException;
 use OCA\Files_Sharing\SharedMount;
 use OCA\Files_Versions\Command\Expire;
+use OCA\Files_Versions\Db\VersionEntity;
 use OCA\Files_Versions\Db\VersionsMapper;
 use OCA\Files_Versions\Events\BeforeVersionDeletedEvent;
 use OCA\Files_Versions\Events\CreateVersionEvent;
@@ -299,6 +300,54 @@ class VersionsService {
 	private function splitVersionPath(string $versionPath): array {
 		$versionsBegin = (int)strrpos($versionPath, '.v');
 		return ['/' . ltrim(substr($versionPath, 0, $versionsBegin), '/'), (int)substr($versionPath, $versionsBegin + 2)];
+	}
+
+	/**
+	 * Remove the named versions from a list of versions of files of a user
+	 *
+	 * @param array<string, array{path: string, version: int|string, ...}> $versions
+	 * @return array{0: array<string, array{path: string, version: int|string, ...}>, 1: array<string, VersionEntity>} the remaining versions, and their database entries by version path
+	 */
+	private function withoutNamedVersions(string $uid, array $versions): array {
+		$userFolder = $this->rootFolder->getUserFolder($uid);
+		$entitiesByFile = [];
+		$entities = [];
+		foreach ($versions as $key => $version) {
+			$path = $version['path'];
+			if (!isset($entitiesByFile[$path])) {
+				$entitiesByFile[$path] = [];
+				try {
+					foreach ($this->versionsMapper->findAllVersionsForFileId($userFolder->get($path)->getId()) as $entity) {
+						$entitiesByFile[$path][$entity->getTimestamp()] = $entity;
+					}
+				} catch (NotFoundException) {
+				}
+			}
+
+			$entity = $entitiesByFile[$path][(int)$version['version']] ?? null;
+			if ($entity === null) {
+				continue;
+			}
+			$label = $entity->getMetadataValue('label');
+			if ($label !== null && $label !== '') {
+				unset($versions[$key]);
+				continue;
+			}
+			$entities[$path . '.v' . $version['version']] = $entity;
+		}
+		return [$versions, $entities];
+	}
+
+	/**
+	 * Delete a version to free space for newer versions, with its database entry
+	 */
+	private function deleteExpiredVersion(string $uid, string $versionPath, ?VersionEntity $versionEntity): void {
+		if ($versionEntity !== null) {
+			$this->versionsMapper->delete($versionEntity);
+		}
+		$this->emitBeforeVersionDeleted($uid, $versionPath, VersionDeletionTrigger::Quota);
+		$this->deleteVersion($uid, $versionPath);
+		$this->emitVersionDeleted($uid, $versionPath, VersionDeletionTrigger::Quota);
 	}
 
 	/**
@@ -745,11 +794,11 @@ class VersionsService {
 	}
 
 	/**
-	 * returns all stored file versions from a given user
-	 * @param string $uid id of the user
-	 * @return array with contains two arrays 'all' which contains all versions sorted by age and 'by_file' which contains all versions sorted by filename
+	 * Get all versions of the files of a user, newest first
+	 *
+	 * @return array<string, array{path: string, version: string, size: int|float}>
 	 */
-	private function getAllVersions($uid) {
+	private function getAllVersions(string $uid): array {
 		$versions = [];
 		try {
 			$versionsRoot = $this->rootFolder->get('/' . $uid . '/files_versions');
@@ -773,32 +822,12 @@ class VersionsService {
 				$version = substr($filePath, $versionsBegin + 2);
 				$relpath = substr($filePath, 0, $versionsBegin);
 				$key = $version . '#' . $relpath;
-				$versions[$key] = ['path' => $relpath, 'timestamp' => $version, 'size' => $node->getSize()];
+				$versions[$key] = ['version' => $version, 'path' => $relpath, 'size' => $node->getSize()];
 			}
 		}
 
-		// newest version first
 		krsort($versions);
-
-		$result = [
-			'all' => [],
-			'by_file' => [],
-		];
-
-		foreach ($versions as $key => $value) {
-			$size = $value['size'];
-			$filename = $value['path'];
-
-			$result['all'][$key]['version'] = $value['timestamp'];
-			$result['all'][$key]['path'] = $filename;
-			$result['all'][$key]['size'] = $size;
-
-			$result['by_file'][$filename][$key]['version'] = $value['timestamp'];
-			$result['by_file'][$filename][$key]['path'] = $filename;
-			$result['by_file'][$filename][$key]['size'] = $size;
-		}
-
-		return $result;
+		return $versions;
 	}
 
 	/**
@@ -982,48 +1011,36 @@ class VersionsService {
 				$availableSpace = PHP_INT_MAX;
 			}
 
-			$allVersions = $this->getVersions($uid, $filename);
+			// named versions are never expired
+			[$allVersions, $versionEntities] = $this->withoutNamedVersions($uid, $this->getVersions($uid, $filename));
 
 			$time = time();
 			[$toDelete, $sizeOfDeletedVersions] = $this->getExpireList($time, $allVersions, $availableSpace <= 0);
 
-			$availableSpace = $availableSpace + $sizeOfDeletedVersions;
-			$versionsSize = $versionsSize - $sizeOfDeletedVersions;
-
 			// if still not enough free space we rearrange the versions from all files
-			if ($availableSpace <= 0) {
-				$result = $this->getAllVersions($uid);
-				$allVersions = $result['all'];
+			if ($availableSpace + $sizeOfDeletedVersions <= 0) {
+				[$allVersions, $versionEntities] = $this->withoutNamedVersions($uid, $this->getAllVersions($uid));
+				$versionsByFile = [];
+				foreach ($allVersions as $key => $version) {
+					$versionsByFile[$version['path']][$key] = $version;
+				}
 
-				foreach ($result['by_file'] as $versions) {
-					[$toDeleteNew, $size] = $this->getExpireList($time, $versions, $availableSpace <= 0);
+				$toDelete = [];
+				$sizeOfDeletedVersions = 0;
+				foreach ($versionsByFile as $versions) {
+					[$toDeleteNew, $size] = $this->getExpireList($time, $versions, true);
 					$toDelete = array_merge($toDelete, $toDeleteNew);
 					$sizeOfDeletedVersions += $size;
 				}
-				$availableSpace = $availableSpace + $sizeOfDeletedVersions;
-				$versionsSize = $versionsSize - $sizeOfDeletedVersions;
 			}
+			$availableSpace = $availableSpace + $sizeOfDeletedVersions;
+			$versionsSize = $versionsSize - $sizeOfDeletedVersions;
 
 			$propagator = $this->getUserStoragePropagator($uid);
 			$propagator?->beginBatch();
 			try {
 				foreach ($toDelete as $key => $path) {
-					// Make sure to cleanup version table relations as expire does not pass deleteVersion
-					try {
-						$file = $this->rootFolder->getUserFolder($uid)->get($filename);
-						$pathparts = pathinfo($path);
-						$timestamp = (int)substr($pathparts['extension'] ?? '', 1);
-						$versionEntity = $this->versionsMapper->findVersionForFileId($file->getId(), $timestamp);
-						if ($versionEntity->getMetadataValue('label') !== null && $versionEntity->getMetadataValue('label') !== '') {
-							continue;
-						}
-						$this->versionsMapper->delete($versionEntity);
-					} catch (DoesNotExistException $e) {
-					}
-
-					$this->emitBeforeVersionDeleted($uid, $path, VersionDeletionTrigger::Quota);
-					$this->deleteVersion($uid, $path);
-					$this->emitVersionDeleted($uid, $path, VersionDeletionTrigger::Quota);
+					$this->deleteExpiredVersion($uid, $path, $versionEntities[$path] ?? null);
 					unset($allVersions[$key]); // update array with the versions we keep
 					$this->logger->info('Expire: ' . $path, ['app' => 'files_versions']);
 				}
@@ -1031,22 +1048,16 @@ class VersionsService {
 				// Check if enough space is available after versions are rearranged.
 				// If not we delete the oldest versions until we meet the size limit for versions,
 				// but always keep the two latest versions
-				$numOfVersions = count($allVersions) - 2 ;
-				$i = 0;
-				// sort oldest first and make sure that we start at the first element
 				ksort($allVersions);
-				reset($allVersions);
-				while ($availableSpace < 0 && $i < $numOfVersions) {
-					$version = current($allVersions);
+				foreach (array_slice($allVersions, 0, max(0, count($allVersions) - 2)) as $version) {
+					if ($availableSpace >= 0) {
+						break;
+					}
 					$versionPath = $version['path'] . '.v' . $version['version'];
-					$this->emitBeforeVersionDeleted($uid, $versionPath, VersionDeletionTrigger::Quota);
-					$this->deleteVersion($uid, $versionPath);
-					$this->emitVersionDeleted($uid, $versionPath, VersionDeletionTrigger::Quota);
+					$this->deleteExpiredVersion($uid, $versionPath, $versionEntities[$versionPath] ?? null);
 					$this->logger->info('running out of space! Delete oldest version: ' . $versionPath, ['app' => 'files_versions']);
 					$versionsSize -= $version['size'];
 					$availableSpace += $version['size'];
-					next($allVersions);
-					$i++;
 				}
 			} finally {
 				$propagator?->commitBatch();
