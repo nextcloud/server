@@ -124,6 +124,9 @@ async function testEmail() {
  * Submit the mail settings form
  */
 async function onSubmit() {
+	if (isSaving.value || isSendingTestEmail.value) {
+		return
+	}
 	await confirmPassword()
 
 	isSaving.value = true
