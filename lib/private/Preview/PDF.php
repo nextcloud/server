@@ -31,4 +31,10 @@ class PDF extends Bitmap {
 	protected function getImagickFormatHint(): string {
 		return 'pdf';
 	}
+
+	#[\Override]
+	protected function postProcessPreview(\Imagick $image): void {
+		$image->setImageBackgroundColor('white');
+		$image->setImageAlphaChannel(\Imagick::ALPHACHANNEL_REMOVE);
+	}
 }
