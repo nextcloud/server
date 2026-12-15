@@ -135,7 +135,11 @@ describe('renameInvalidDroppedEntries', () => {
 		const file = (tree.contents[0] as Directory).contents[0]
 		expect(file.name).toBe('file.txt')
 		expect(file.type).toBe('text/plain')
-		expect(await file.text()).toBe('content')
+		// jsdom does not implement Blob.text()
+		const reader = new FileReader()
+		const content = new Promise((resolve) => reader.addEventListener('load', () => resolve(reader.result)))
+		reader.readAsText(file as File)
+		expect(await content).toBe('content')
 	})
 
 	it('keeps the new name unique within the dropped folder', async () => {
