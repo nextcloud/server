@@ -10,8 +10,11 @@ namespace OCA\Files_Versions\Tests\Versions;
 
 use OCA\Files_Sharing\External\Storage as ExternalShareStorage;
 use OCA\Files_Versions\Db\VersionsMapper;
+use OCA\Files_Versions\Events\VersionCreatedEvent;
+use OCA\Files_Versions\Versions\IVersionManager;
 use OCA\Files_Versions\Versions\VersionsBackend;
 use OCP\Constants;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\File;
 use OCP\Files\FileInfo;
 use OCP\Files\Folder;
@@ -183,5 +186,84 @@ class VersionsBackendTest extends TestCase {
 		$this->assertFalse($this->isVersionFileInCache('folder/file.txt.v200'));
 		$this->assertTrue($this->isVersionFileInCache('folder/other.txt.v100'));
 		$this->assertSame([], $this->versionsMapper->findAllVersionsForFileId($file->getId()));
+	}
+
+	private function getVersionEntityTimestamps(File $file): array {
+		return array_map(fn ($entity) => $entity->getTimestamp(), $this->versionsMapper->findAllVersionsForFileId($file->getId()));
+	}
+
+	public function testGetVersionsForFileDoesNotWriteMetadata(): void {
+		$file = $this->userFolder->newFile('listed.txt', 'current');
+		$this->rootFolder->getUserFolder(self::USER)->getParent()->newFolder('files_versions')->newFile('listed.txt.v100', 'old version');
+		$timestamps = $this->getVersionEntityTimestamps($file);
+
+		$versions = $this->backend->getVersionsForFile($this->user, $file);
+
+		$this->assertEqualsCanonicalizing([100, $file->getMTime()], array_map(fn ($version) => $version->getRevisionId(), $versions));
+		$oldVersion = current(array_filter($versions, fn ($version) => $version->getRevisionId() === 100));
+		$this->assertSame(11, $oldVersion->getSize());
+		$this->assertSame('text/plain', $oldVersion->getMimetype());
+		$this->assertSame($timestamps, $this->getVersionEntityTimestamps($file));
+	}
+
+	public function testSetMetadataValueOfVersionWithoutMetadata(): void {
+		$file = $this->userFolder->newFile('named.txt', 'current');
+		$this->rootFolder->getUserFolder(self::USER)->getParent()->newFolder('files_versions')->newFile('named.txt.v100', 'old version');
+
+		$this->backend->setMetadataValue($file, 100, 'label', 'named');
+
+		$versionEntity = $this->versionsMapper->findVersionForFileId($file->getId(), 100);
+		$this->assertSame('named', $versionEntity->getMetadataValue('label'));
+		$this->assertSame(11, $versionEntity->getSize());
+		$oldVersion = current(array_filter(
+			$this->backend->getVersionsForFile($this->user, $file),
+			fn ($version) => $version->getRevisionId() === 100,
+		));
+		$this->assertSame(['label' => 'named'], $oldVersion->getMetadata());
+	}
+
+	public function testGetCurrentVersion(): void {
+		$file = $this->userFolder->newFolder('folder')->newFile('current.txt', 'current');
+		$versionEntity = $this->versionsMapper->findVersionForFileId($file->getId(), $file->getMTime());
+		$versionEntity->setMetadataValue('label', 'named');
+
+		$version = $this->backend->getCurrentVersion($file, $versionEntity);
+
+		$this->assertNotNull($version);
+		$this->assertSame($file->getMTime(), $version->getRevisionId());
+		$this->assertSame(7, $version->getSize());
+		$this->assertSame('text/plain', $version->getMimeType());
+		$this->assertSame('/folder/current.txt', $version->getVersionPath());
+		$this->assertSame($file->getId(), $version->getSourceFile()->getId());
+		$this->assertSame('named', $version->getMetadataValue('label'));
+	}
+
+	public function testGetCurrentVersionOfOlderVersionEntity(): void {
+		$file = $this->userFolder->newFile('older.txt', 'current');
+		$versionEntity = $this->versionsMapper->findVersionForFileId($file->getId(), $file->getMTime());
+		$versionEntity->setTimestamp($file->getMTime() - 10);
+
+		$this->assertNull($this->backend->getCurrentVersion($file, $versionEntity));
+	}
+
+	public function testCreateVersionEntityDispatchesTheCurrentVersion(): void {
+		$file = $this->userFolder->newFile('created.txt', 'current');
+		$this->rootFolder->getUserFolder(self::USER)->getParent()->newFolder('files_versions')->newFile('created.txt.v100', 'old version');
+		$this->backend->deleteVersionsEntity($file);
+		$events = [];
+		$listener = function (VersionCreatedEvent $event) use (&$events): void {
+			$events[] = $event;
+		};
+		$eventDispatcher = Server::get(IEventDispatcher::class);
+		$eventDispatcher->addListener(VersionCreatedEvent::class, $listener);
+		try {
+			Server::get(IVersionManager::class)->createVersionEntity($file);
+		} finally {
+			$eventDispatcher->removeListener(VersionCreatedEvent::class, $listener);
+		}
+
+		$this->assertCount(1, $events);
+		$this->assertSame($file->getId(), $events[0]->getNode()->getId());
+		$this->assertSame($file->getMTime(), $events[0]->getVersion()->getRevisionId());
 	}
 }

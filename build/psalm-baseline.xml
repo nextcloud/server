@@ -3975,12 +3975,8 @@
     </PossiblyInvalidArgument>
     <PossiblyNullArgument>
       <code><![CDATA[$sourceFile->getId()]]></code>
-      <code><![CDATA[$this->mimeTypeLoader->getMimetypeById($versions['db']->getMimetype())]]></code>
       <code><![CDATA[$version->getSourceFile()->getId()]]></code>
     </PossiblyNullArgument>
-    <PossiblyNullReference>
-      <code><![CDATA[getTimestamp]]></code>
-    </PossiblyNullReference>
   </file>
   <file src="apps/lookup_server_connector/lib/BackgroundJobs/RetryJob.php">
     <DeprecatedConstant>

@@ -350,15 +350,10 @@ class FileEventsListener implements IEventListener {
 						],
 					);
 				}
-			} catch (DoesNotExistException $e) {
-				// This happens if the versions app was not enabled while the file was created or updated the last time.
-				// meaning there is no such revision and we need to create this file.
-				if ($writeHookInfo['versionCreated']) {
-					$this->created($node);
-				} else {
-					// Normally this should not happen so we re-throw the exception to not hide any potential issues.
-					throw $e;
-				}
+			} catch (DoesNotExistException) {
+				// This happens if the versions app was not enabled while the file was created or updated the last time,
+				// so the current content has no version entry yet.
+				$this->created($node);
 			} catch (Exception $e) {
 				$this->logger->error('Failed to update existing version for ' . $node->getPath(), [
 					'exception' => $e,
