@@ -10,8 +10,10 @@ namespace OCA\files_versions\tests;
 
 use OCA\Files_Versions\Expiration;
 use OCA\Files_Versions\Storage;
+use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
+use OCP\IUserManager;
 use OCP\Server;
 use Test\TestCase;
 use Test\Traits\UserTrait;
@@ -23,6 +25,7 @@ class StorageTest extends TestCase {
 	private $versionsRoot;
 	private $userFolder;
 	private int $expireTimestamp = 10;
+	private bool $expirationEnabled = false;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -32,6 +35,8 @@ class StorageTest extends TestCase {
 			->willReturnCallback(function () {
 				return $this->expireTimestamp;
 			});
+		$expiration->method('isEnabled')
+			->willReturnCallback(fn () => $this->expirationEnabled);
 		$this->overwriteService(Expiration::class, $expiration);
 
 		\OC::$server->boot();
@@ -94,5 +99,26 @@ class StorageTest extends TestCase {
 		$this->assertCount(0, Storage::getVersions('version_test', 'folder1/file2'));
 		$this->assertCount(0, Storage::getVersions('version_test', 'folder1/sub1/file3'));
 		$this->assertCount(1, Storage::getVersions('version_test', 'folder2/file4'));
+	}
+
+	public function testExpireDeletesOldestVersionsWhenOverQuota(): void {
+		$this->expirationEnabled = true;
+		$this->createUser('version_quota_test', '');
+		$this->loginAsUser('version_quota_test');
+		Server::get(IUserManager::class)->get('version_quota_test')->setQuota('1 KB');
+
+		$userFolder = Server::get(IRootFolder::class)->getUserFolder('version_quota_test');
+		$userFolder->newFile('file.txt', 'content');
+		/** @var Folder $versionsFolder */
+		$versionsFolder = $userFolder->getParent()->newFolder('files_versions');
+		foreach ([1000, 2000, 3000, 4000] as $timestamp) {
+			$versionsFolder->newFile('file.txt.v' . $timestamp, str_repeat('a', 300));
+		}
+
+		// Half of the free quota is available for versions, so the 1200 bytes
+		// of versions exceed it. The oldest versions are deleted, but the two
+		// newest are kept even though the versions are still over quota.
+		$this->assertSame(600, Storage::expire('/file.txt', 'version_quota_test'));
+		$this->assertSame(['4000', '3000'], array_column(Storage::getVersions('version_quota_test', '/file.txt'), 'version'));
 	}
 }

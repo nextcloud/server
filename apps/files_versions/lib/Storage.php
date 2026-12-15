@@ -151,12 +151,13 @@ class Storage {
 	 * get current size of all versions from a given user
 	 *
 	 * @param string $user user who owns the versions
-	 * @return int versions size
 	 */
-	private static function getVersionsSize($user) {
-		$view = new View('/' . $user);
-		$fileInfo = $view->getFileInfo('/files_versions');
-		return isset($fileInfo['size']) ? $fileInfo['size'] : 0;
+	private static function getVersionsSize(string $user): int|float {
+		try {
+			return Server::get(IRootFolder::class)->get('/' . $user . '/files_versions')->getSize();
+		} catch (NotFoundException) {
+			return 0;
+		}
 	}
 
 	/**
