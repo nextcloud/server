@@ -247,20 +247,16 @@ class Storage {
 	}
 
 	/**
-	 * delete the version from the storage and cache
+	 * Delete a version from the storage and cache
 	 *
-	 * @param View $view
-	 * @param string $path
+	 * @param string $uid owner of the version
+	 * @param string $path path of the version, relative to the owner's files_versions folder
 	 */
-	protected static function deleteVersion($view, $path) {
-		$view->unlink($path);
-		/**
-		 * @var \OC\Files\Storage\Storage $storage
-		 * @var string $internalPath
-		 */
-		[$storage, $internalPath] = $view->resolvePath($path);
-		$cache = $storage->getCache($internalPath);
-		$cache->remove($internalPath);
+	protected static function deleteVersion(string $uid, string $path): void {
+		try {
+			Server::get(IRootFolder::class)->get('/' . $uid . '/files_versions/' . ltrim($path, '/'))->delete();
+		} catch (NotFoundException) {
+		}
 	}
 
 	/**
@@ -272,8 +268,6 @@ class Storage {
 		$filename = $deletedFile['filename'];
 
 		if (!Filesystem::file_exists($path)) {
-			$view = new View('/' . $uid . '/files_versions');
-
 			$versions = self::getVersions($uid, $filename);
 			if (!empty($versions)) {
 				$propagator = self::getUserStoragePropagator($uid);
@@ -281,7 +275,7 @@ class Storage {
 				try {
 					foreach ($versions as $v) {
 						\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $path . $v['version'], 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
-						self::deleteVersion($view, $filename . '.v' . $v['version']);
+						self::deleteVersion($uid, $filename . '.v' . $v['version']);
 						\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $path . $v['version'], 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
 					}
 				} finally {
@@ -297,9 +291,8 @@ class Storage {
 	 */
 	public static function deleteRevision(string $path, int $revision): void {
 		[$uid, $filename] = self::getUidAndFilename($path);
-		$view = new View('/' . $uid . '/files_versions');
 		\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $path . $revision, 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
-		self::deleteVersion($view, $filename . '.v' . $revision);
+		self::deleteVersion($uid, $filename . '.v' . $revision);
 		\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $path . $revision, 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
 	}
 
@@ -389,7 +382,8 @@ class Storage {
 		}
 
 		//first create a new version
-		$version = 'files_versions' . $filename . '.v' . $users_view->filemtime('files' . $filename);
+		$currentVersion = $filename . '.v' . $users_view->filemtime('files' . $filename);
+		$version = 'files_versions' . $currentVersion;
 		if (!$users_view->file_exists($version)) {
 			$users_view->copy('files' . $filename, 'files_versions' . $filename . '.v' . $users_view->filemtime('files' . $filename));
 			$versionCreated = true;
@@ -418,7 +412,7 @@ class Storage {
 
 			return true;
 		} elseif ($versionCreated) {
-			self::deleteVersion($users_view, $version);
+			self::deleteVersion($user->getUID(), $currentVersion);
 		}
 
 		return false;
@@ -881,7 +875,7 @@ class Storage {
 			Server::get(ISetupManager::class)->setupForUser($user);
 
 			try {
-				if (!Filesystem::file_exists($filename)) {
+				if (!Server::get(IRootFolder::class)->getUserFolder($uid)->nodeExists($filename)) {
 					return false;
 				}
 			} catch (StorageNotAvailableException $e) {
@@ -894,12 +888,10 @@ class Storage {
 				// file maybe renamed or deleted
 				return false;
 			}
-			$versionsFileview = new View('/' . $uid . '/files_versions');
-
 			$softQuota = true;
 			$quota = $user->getQuota();
 			if ($quota === 'none') {
-				$quota = Filesystem::free_space('/');
+				$quota = Server::get(IRootFolder::class)->getUserFolder($uid)->getFreeSpace();
 				$softQuota = false;
 			} else {
 				$quota = Util::computerFileSize($quota);
@@ -969,7 +961,7 @@ class Storage {
 					}
 
 					\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $path, 'trigger' => self::DELETE_TRIGGER_QUOTA_EXCEEDED]);
-					self::deleteVersion($versionsFileview, $path);
+					self::deleteVersion($uid, $path);
 					\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $path, 'trigger' => self::DELETE_TRIGGER_QUOTA_EXCEEDED]);
 					unset($allVersions[$key]); // update array with the versions we keep
 					$logger->info('Expire: ' . $path, ['app' => 'files_versions']);
@@ -986,7 +978,7 @@ class Storage {
 				while ($availableSpace < 0 && $i < $numOfVersions) {
 					$version = current($allVersions);
 					\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $version['path'] . '.v' . $version['version'], 'trigger' => self::DELETE_TRIGGER_QUOTA_EXCEEDED]);
-					self::deleteVersion($versionsFileview, $version['path'] . '.v' . $version['version']);
+					self::deleteVersion($uid, $version['path'] . '.v' . $version['version']);
 					\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $version['path'] . '.v' . $version['version'], 'trigger' => self::DELETE_TRIGGER_QUOTA_EXCEEDED]);
 					$logger->info('running out of space! Delete oldest version: ' . $version['path'] . '.v' . $version['version'], ['app' => 'files_versions']);
 					$versionsSize -= $version['size'];

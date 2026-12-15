@@ -44,13 +44,14 @@ class LegacyVersionsBackendTest extends TestCase {
 		$this->backend = Server::get(LegacyVersionsBackend::class);
 	}
 
-	private function getVersionFile(string $path): File {
+	private function isVersionFileInCache(string $path): bool {
 		$versionsRoot = $this->rootFolder->get('/' . self::USER . '/files_versions');
-		$this->assertTrue(
-			$versionsRoot->getStorage()->getCache()->inCache($versionsRoot->getInternalPath() . '/' . $path),
-			'Version file is in the file cache',
-		);
-		$file = $versionsRoot->get($path);
+		return $versionsRoot->getStorage()->getCache()->inCache($versionsRoot->getInternalPath() . '/' . $path);
+	}
+
+	private function getVersionFile(string $path): File {
+		$this->assertTrue($this->isVersionFileInCache($path), 'Version file is in the file cache');
+		$file = $this->rootFolder->get('/' . self::USER . '/files_versions/' . $path);
 		$this->assertInstanceOf(File::class, $file);
 		return $file;
 	}
@@ -70,7 +71,7 @@ class LegacyVersionsBackendTest extends TestCase {
 
 		$this->backend->createVersion($this->user, $file);
 
-		$this->assertFalse($this->rootFolder->nodeExists('/' . self::USER . '/files_versions/blocked/file.txt.v' . $file->getMTime()));
+		$this->assertFalse($this->isVersionFileInCache('blocked/file.txt.v' . $file->getMTime()));
 	}
 
 	public function testImportVersionsForFile(): void {
@@ -93,5 +94,28 @@ class LegacyVersionsBackendTest extends TestCase {
 		);
 		$this->assertContains(100, $timestamps);
 		$this->assertContains($source->getMTime(), $timestamps);
+	}
+
+	public function testDeleteVersion(): void {
+		$file = $this->userFolder->newFile('file.txt', 'version 1');
+		$file->touch(100);
+		$this->backend->createVersion($this->user, $file);
+		$file->putContent('current');
+		$this->getVersionFile('file.txt.v100');
+
+		$versions = array_filter(
+			$this->backend->getVersionsForFile($this->user, $file),
+			fn ($version) => $version->getRevisionId() === 100,
+		);
+		$this->backend->deleteVersion(current($versions));
+
+		$this->assertFalse($this->isVersionFileInCache('file.txt.v100'), 'Version file is gone from the file cache');
+		$versionsRoot = $this->rootFolder->get('/' . self::USER . '/files_versions');
+		$this->assertFalse($versionsRoot->getStorage()->file_exists($versionsRoot->getInternalPath() . '/file.txt.v100'), 'Version file is gone from the storage');
+		$timestamps = array_map(
+			fn ($entity) => $entity->getTimestamp(),
+			$this->versionsMapper->findAllVersionsForFileId($file->getId()),
+		);
+		$this->assertNotContains(100, $timestamps);
 	}
 }
