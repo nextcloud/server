@@ -9,7 +9,7 @@
 namespace OCA\Files_Versions\Command;
 
 use OCA\Files_Versions\Expiration;
-use OCA\Files_Versions\Storage;
+use OCA\Files_Versions\Service\VersionsService;
 use OCP\Files\ISetupManager;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -24,7 +24,7 @@ class ExpireVersions extends Command {
 		private IUserManager $userManager,
 		private Expiration $expiration,
 		private ISetupManager $setupManager,
-		private Storage $storage,
+		private VersionsService $versionsService,
 	) {
 		parent::__construct();
 	}
@@ -77,7 +77,7 @@ class ExpireVersions extends Command {
 
 	public function expireVersionsForUser(IUser $user): void {
 		$this->setupFS($user);
-		$this->storage->expireOlderThanMaxForUser($user->getUID());
+		$this->versionsService->expireOlderThanMaxForUser($user->getUID());
 	}
 
 	/**

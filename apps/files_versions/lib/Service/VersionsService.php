@@ -6,7 +6,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-namespace OCA\Files_Versions;
+namespace OCA\Files_Versions\Service;
 
 use OC\Files\Filesystem;
 use OC\Files\ObjectStore\ObjectStoreStorage;
@@ -18,6 +18,7 @@ use OCA\Files_Sharing\SharedMount;
 use OCA\Files_Versions\Command\Expire;
 use OCA\Files_Versions\Db\VersionsMapper;
 use OCA\Files_Versions\Events\CreateVersionEvent;
+use OCA\Files_Versions\Expiration;
 use OCA\Files_Versions\Versions\IVersionManager;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Command\IBus;
@@ -46,7 +47,7 @@ use OCP\User\Exceptions\UserNotFoundException;
 use OCP\Util;
 use Psr\Log\LoggerInterface;
 
-class Storage {
+class VersionsService {
 	public const DEFAULTENABLED = true;
 	public const DEFAULTMAXSIZE = 50; // unit: percentage; 50% of available disk space/quota
 	public const VERSIONS_ROOT = 'files_versions/';
@@ -771,8 +772,8 @@ class Storage {
 		$toDelete = [];  // versions we want to delete
 
 		$interval = 1;
-		$step = Storage::MAX_VERSIONS_PER_INTERVAL[$interval]['step'];
-		$nextInterval = $time - Storage::MAX_VERSIONS_PER_INTERVAL[$interval]['intervalEndsAfter'];
+		$step = self::MAX_VERSIONS_PER_INTERVAL[$interval]['step'];
+		$nextInterval = $time - self::MAX_VERSIONS_PER_INTERVAL[$interval]['intervalEndsAfter'];
 
 		$firstVersion = reset($versions);
 
@@ -801,16 +802,16 @@ class Storage {
 					$newInterval = false; // version checked so we can move to the next one
 				} else { // time to move on to the next interval
 					$interval++;
-					if ($interval > count(Storage::MAX_VERSIONS_PER_INTERVAL)) {
+					if ($interval > count(self::MAX_VERSIONS_PER_INTERVAL)) {
 						/* Should never happen, as last interval has -1 as nextInterval */
 						throw new \Exception('MAX_VERSIONS_PER_INTERVAL is malformed or there is a logic issue');
 					}
-					$step = Storage::MAX_VERSIONS_PER_INTERVAL[$interval]['step'];
+					$step = self::MAX_VERSIONS_PER_INTERVAL[$interval]['step'];
 					$nextVersion = $prevTimestamp - $step;
-					if (Storage::MAX_VERSIONS_PER_INTERVAL[$interval]['intervalEndsAfter'] === -1) {
+					if (self::MAX_VERSIONS_PER_INTERVAL[$interval]['intervalEndsAfter'] === -1) {
 						$nextInterval = -1;
 					} else {
-						$nextInterval = $time - Storage::MAX_VERSIONS_PER_INTERVAL[$interval]['intervalEndsAfter'];
+						$nextInterval = $time - self::MAX_VERSIONS_PER_INTERVAL[$interval]['intervalEndsAfter'];
 					}
 					$newInterval = true; // we changed the interval -> check same version with new interval
 				}

@@ -20,7 +20,7 @@ use OCA\Files_Trashbin\Events\NodeDeletedEvent;
 use OCA\Files_Trashbin\Events\NodeMovedToTrashEvent;
 use OCA\Files_Trashbin\Events\NodeRestoredEvent;
 use OCA\Files_Trashbin\Trash\TrashListing;
-use OCA\Files_Versions\Storage;
+use OCA\Files_Versions\Service\VersionsService;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Command\IBus;
@@ -346,7 +346,7 @@ class Trashbin implements IEventListener {
 				$this->copyNode($versionsNode, $ownerTrashVersions, self::getTrashFilename(basename($ownerPath), $timestamp));
 			}
 			$this->moveVersion($versionsNode, $userTrashVersions, self::getTrashFilename($filename, $timestamp));
-		} elseif ($versions = Server::get(Storage::class)->getVersions($owner, $ownerPath)) {
+		} elseif ($versions = Server::get(VersionsService::class)->getVersions($owner, $ownerPath)) {
 			foreach ($versions as $v) {
 				try {
 					$versionNode = $ownerRoot->get('files_versions' . $v['path'] . '.v' . $v['version']);
