@@ -307,9 +307,10 @@ class VersionsService {
 		$propagator?->beginBatch();
 		try {
 			foreach ($versions as $v) {
-				\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $filename . $v['version'], 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
-				$this->deleteVersion($uid, $filename . '.v' . $v['version']);
-				\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $filename . $v['version'], 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
+				$versionPath = $filename . '.v' . $v['version'];
+				\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $versionPath, 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
+				$this->deleteVersion($uid, $versionPath);
+				\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $versionPath, 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
 			}
 		} finally {
 			$propagator?->commitBatch();
@@ -325,9 +326,10 @@ class VersionsService {
 			return;
 		}
 		[$uid, $filename] = $ownerAndPath;
-		\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $filename . $revision, 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
-		$this->deleteVersion($uid, $filename . '.v' . $revision);
-		\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $filename . $revision, 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
+		$versionPath = $filename . '.v' . $revision;
+		\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $versionPath, 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
+		$this->deleteVersion($uid, $versionPath);
+		\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $versionPath, 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
 	}
 
 	/**
