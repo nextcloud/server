@@ -9,6 +9,8 @@ declare(strict_types=1);
 namespace OC\FilesMetadata\Schema;
 
 use OC\AppFramework\Bootstrap\Coordinator;
+use OC\FilesMetadata\Model\FilesMetadata;
+use OCP\FilesMetadata\Exceptions\FilesMetadataKeyFormatException;
 use OCP\FilesMetadata\Schema\IMetadataSchemaProvider;
 use OCP\FilesMetadata\Schema\MetadataField;
 use OCP\FilesMetadata\Schema\MetadataFieldOption;
@@ -18,7 +20,7 @@ use Psr\Log\LoggerInterface;
 use Throwable;
 
 /**
- * Loads the metadata fields registered by apps, shared by all schema managers
+ * Loads the metadata fields registered by apps
  */
 class MetadataSchemaRegistry {
 	/** @var array<string, MetadataField>|null */
@@ -42,9 +44,14 @@ class MetadataSchemaRegistry {
 			return $this->fields;
 		}
 
-		$this->fields = [];
 		$context = $this->coordinator->getRegistrationContext();
-		foreach ($context?->getMetadataSchemaProviders() ?? [] as $registration) {
+		if ($context === null) {
+			// apps are not registered yet
+			return [];
+		}
+
+		$this->fields = [];
+		foreach ($context->getMetadataSchemaProviders() as $registration) {
 			$appId = $registration->getAppId();
 			try {
 				/** @var IMetadataSchemaProvider $provider */
@@ -59,26 +66,14 @@ class MetadataSchemaRegistry {
 			}
 
 			foreach ($fields as $field) {
-				$key = $field->getKey();
-				if ($field->getApp() !== $appId) {
-					$this->logger->error('Metadata field "' . $key . '" must be registered by app "' . $field->getApp() . '"', ['app' => $appId]);
-					continue;
-				}
-				if (!$this->isValidKey($key)) {
-					$this->logger->error('Metadata field "' . $key . '" must only contain alphanumerical characters, dashes and underscores', ['app' => $appId]);
-					continue;
-				}
-				if (isset($this->fields[$key])) {
-					$this->logger->error('Metadata field "' . $key . '" is already registered', ['app' => $appId]);
-					continue;
-				}
-				if (!$this->hasValidOptions($field)) {
-					$this->logger->error('Metadata field "' . $key . '" must define unique options if and only if it is of type ' . MetadataFieldType::ENUM->value, ['app' => $appId]);
+				$error = $this->validateField($field, $appId);
+				if ($error !== null) {
+					$this->logger->error('Ignoring metadata field "' . $field->getKey() . '": ' . $error, ['app' => $appId]);
 					continue;
 				}
 
-				$this->fields[$key] = $field;
-				$this->providers[$key] = $provider;
+				$this->fields[$field->getKey()] = $field;
+				$this->providers[$field->getKey()] = $provider;
 			}
 		}
 
@@ -90,16 +85,30 @@ class MetadataSchemaRegistry {
 		return $this->providers[$key] ?? null;
 	}
 
-	private function isValidKey(string $key): bool {
-		return ctype_alnum(str_replace(['-', '_'], '', $key));
-	}
-
-	private function hasValidOptions(MetadataField $field): bool {
+	/**
+	 * @return string|null the reason the field is invalid, null if it is valid
+	 */
+	private function validateField(MetadataField $field, string $appId): ?string {
+		$key = $field->getKey();
+		if ($field->getApp() !== $appId) {
+			return 'it must be registered by app "' . $field->getApp() . '"';
+		}
+		try {
+			FilesMetadata::confirmKeyFormat($key);
+		} catch (FilesMetadataKeyFormatException $e) {
+			return $e->getMessage();
+		}
+		if (isset($this->fields[$key])) {
+			return 'it is already registered';
+		}
 		$values = array_map(static fn (MetadataFieldOption $option): string => $option->getValue(), $field->getOptions() ?? []);
 		if ($field->getType() !== MetadataFieldType::ENUM) {
-			return $values === [];
+			return $values === [] ? null : 'options are only supported for type ' . MetadataFieldType::ENUM->value;
+		}
+		if ($values === [] || count(array_unique($values)) !== count($values)) {
+			return 'options are required for type ' . MetadataFieldType::ENUM->value . ' and their values must be unique';
 		}
 
-		return $values !== [] && count(array_unique($values)) === count($values);
+		return null;
 	}
 }

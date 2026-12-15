@@ -569,8 +569,8 @@ class RegistrationContext {
 				);
 			}
 
-	#[\Override]
-	public function registerMetadataSchemaProvider(string $class): void {
+			#[\Override]
+			public function registerMetadataSchemaProvider(string $class): void {
 				$this->context->registerMetadataSchemaProvider(
 					$this->appId,
 					$class
@@ -578,8 +578,6 @@ class RegistrationContext {
 			}
 		};
 	}
-
-
 
 	/**
 	 * @psalm-param class-string<ICapability> $capability
