@@ -17,7 +17,10 @@ use OC\User\NoUserException;
 use OCA\Files_Sharing\SharedMount;
 use OCA\Files_Versions\Command\Expire;
 use OCA\Files_Versions\Db\VersionsMapper;
+use OCA\Files_Versions\Events\BeforeVersionDeletedEvent;
 use OCA\Files_Versions\Events\CreateVersionEvent;
+use OCA\Files_Versions\Events\VersionDeletedEvent;
+use OCA\Files_Versions\Events\VersionDeletionTrigger;
 use OCA\Files_Versions\Expiration;
 use OCA\Files_Versions\Versions\IVersionManager;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -54,10 +57,6 @@ class VersionsService {
 	public const DEFAULTENABLED = true;
 	public const DEFAULTMAXSIZE = 50; // unit: percentage; 50% of available disk space/quota
 	public const VERSIONS_ROOT = 'files_versions/';
-
-	public const DELETE_TRIGGER_MASTER_REMOVED = 0;
-	public const DELETE_TRIGGER_RETENTION_CONSTRAINT = 1;
-	public const DELETE_TRIGGER_QUOTA_EXCEEDED = 2;
 
 	/**
 	 * Owner and owner path of files for which we can remove the versions after the delete operation was successful
@@ -275,6 +274,34 @@ class VersionsService {
 	}
 
 	/**
+	 * @param string $versionPath path of the version file relative to the versions folder of $uid
+	 */
+	private function emitBeforeVersionDeleted(string $uid, string $versionPath, VersionDeletionTrigger $trigger): void {
+		\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $versionPath, 'trigger' => $trigger->value]);
+		[$path, $revision] = $this->splitVersionPath($versionPath);
+		$this->eventDispatcher->dispatchTyped(new BeforeVersionDeletedEvent($uid, $path, $revision, $trigger));
+	}
+
+	/**
+	 * @param string $versionPath path of the version file relative to the versions folder of $uid
+	 */
+	private function emitVersionDeleted(string $uid, string $versionPath, VersionDeletionTrigger $trigger): void {
+		\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $versionPath, 'trigger' => $trigger->value]);
+		[$path, $revision] = $this->splitVersionPath($versionPath);
+		$this->eventDispatcher->dispatchTyped(new VersionDeletedEvent($uid, $path, $revision, $trigger));
+	}
+
+	/**
+	 * Split the path of a version file into the path of the versioned file and the revision
+	 *
+	 * @return array{0: string, 1: int}
+	 */
+	private function splitVersionPath(string $versionPath): array {
+		$versionsBegin = (int)strrpos($versionPath, '.v');
+		return ['/' . ltrim(substr($versionPath, 0, $versionsBegin), '/'), (int)substr($versionPath, $versionsBegin + 2)];
+	}
+
+	/**
 	 * Get the file holding a version of a file
 	 *
 	 * @param string $path path of the versioned file relative to the files folder of $uid
@@ -308,9 +335,9 @@ class VersionsService {
 		try {
 			foreach ($versions as $v) {
 				$versionPath = $filename . '.v' . $v['version'];
-				\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $versionPath, 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
+				$this->emitBeforeVersionDeleted($uid, $versionPath, VersionDeletionTrigger::Deleted);
 				$this->deleteVersion($uid, $versionPath);
-				\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $versionPath, 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
+				$this->emitVersionDeleted($uid, $versionPath, VersionDeletionTrigger::Deleted);
 			}
 		} finally {
 			$propagator?->commitBatch();
@@ -327,9 +354,9 @@ class VersionsService {
 		}
 		[$uid, $filename] = $ownerAndPath;
 		$versionPath = $filename . '.v' . $revision;
-		\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $versionPath, 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
+		$this->emitBeforeVersionDeleted($uid, $versionPath, VersionDeletionTrigger::Deleted);
 		$this->deleteVersion($uid, $versionPath);
-		\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $versionPath, 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
+		$this->emitVersionDeleted($uid, $versionPath, VersionDeletionTrigger::Deleted);
 	}
 
 	/**
@@ -465,9 +492,9 @@ class VersionsService {
 	 */
 	private function copyFileContents(File $sourceNode, File $targetNode): bool {
 		$storage1 = $sourceNode->getStorage();
-		$internalPath1 = $sourceNode->getInternalPath();
+		$versionPath1 = $sourceNode->getInternalPath();
 		$storage2 = $targetNode->getStorage();
-		$internalPath2 = $targetNode->getInternalPath();
+		$versionPath2 = $targetNode->getInternalPath();
 
 		$sourceNode->lock(ILockingProvider::LOCK_EXCLUSIVE);
 		$targetNode->lock(ILockingProvider::LOCK_EXCLUSIVE);
@@ -477,14 +504,14 @@ class VersionsService {
 			if ($storage1->instanceOfStorage(ObjectStoreStorage::class)
 				|| $storage2->instanceOfStorage(ObjectStoreStorage::class)
 			) {
-				$source = $storage1->fopen($internalPath1, 'r');
+				$source = $storage1->fopen($versionPath1, 'r');
 				$result = $source !== false;
 				if ($result) {
 					if ($storage2->instanceOfStorage(IWriteStreamStorage::class)) {
 						/** @var IWriteStreamStorage $storage2 */
-						$storage2->writeStream($internalPath2, $source);
+						$storage2->writeStream($versionPath2, $source);
 					} else {
-						$target = $storage2->fopen($internalPath2, 'w');
+						$target = $storage2->fopen($versionPath2, 'w');
 						$result = $target !== false;
 						if ($result) {
 							$result = stream_copy_to_stream($source, $target);
@@ -504,13 +531,13 @@ class VersionsService {
 				}
 
 				if ($result !== false) {
-					$storage1->unlink($internalPath1);
+					$storage1->unlink($versionPath1);
 				}
 			} else {
-				$result = $storage2->moveFromStorage($storage1, $internalPath1, $internalPath2);
+				$result = $storage2->moveFromStorage($storage1, $versionPath1, $versionPath2);
 			}
 			if ($result !== false) {
-				$storage1->getUpdater()->remove($internalPath1);
+				$storage1->getUpdater()->remove($versionPath1);
 			}
 		} finally {
 			$sourceNode->unlock(ILockingProvider::LOCK_EXCLUSIVE);
@@ -671,8 +698,8 @@ class VersionsService {
 		$propagator?->beginBatch();
 		try {
 			foreach ($versions as $version) {
-				$internalPath = $version->getInternalPath();
-				\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $internalPath, 'trigger' => self::DELETE_TRIGGER_RETENTION_CONSTRAINT]);
+				$versionPath = substr($version->getPath(), strlen('/' . $uid . '/' . rtrim(self::VERSIONS_ROOT, '/')));
+				$this->emitBeforeVersionDeleted($uid, $versionPath, VersionDeletionTrigger::Retention);
 
 				$versionEntity = isset($versionEntities[$version->getId()]) ? $versionEntities[$version->getId()] : null;
 				if (!is_null($versionEntity)) {
@@ -681,9 +708,9 @@ class VersionsService {
 
 				try {
 					$version->delete();
-					\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $internalPath, 'trigger' => self::DELETE_TRIGGER_RETENTION_CONSTRAINT]);
+					$this->emitVersionDeleted($uid, $versionPath, VersionDeletionTrigger::Retention);
 				} catch (NotPermittedException $e) {
-					$this->logger->error("Missing permissions to delete version for user {$uid}: {$internalPath}", ['app' => 'files_versions', 'exception' => $e]);
+					$this->logger->error("Missing permissions to delete version for user {$uid}: {$versionPath}", ['app' => 'files_versions', 'exception' => $e]);
 				}
 			}
 		} finally {
@@ -994,9 +1021,9 @@ class VersionsService {
 					} catch (DoesNotExistException $e) {
 					}
 
-					\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $path, 'trigger' => self::DELETE_TRIGGER_QUOTA_EXCEEDED]);
+					$this->emitBeforeVersionDeleted($uid, $path, VersionDeletionTrigger::Quota);
 					$this->deleteVersion($uid, $path);
-					\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $path, 'trigger' => self::DELETE_TRIGGER_QUOTA_EXCEEDED]);
+					$this->emitVersionDeleted($uid, $path, VersionDeletionTrigger::Quota);
 					unset($allVersions[$key]); // update array with the versions we keep
 					$this->logger->info('Expire: ' . $path, ['app' => 'files_versions']);
 				}
@@ -1011,10 +1038,11 @@ class VersionsService {
 				reset($allVersions);
 				while ($availableSpace < 0 && $i < $numOfVersions) {
 					$version = current($allVersions);
-					\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $version['path'] . '.v' . $version['version'], 'trigger' => self::DELETE_TRIGGER_QUOTA_EXCEEDED]);
-					$this->deleteVersion($uid, $version['path'] . '.v' . $version['version']);
-					\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $version['path'] . '.v' . $version['version'], 'trigger' => self::DELETE_TRIGGER_QUOTA_EXCEEDED]);
-					$this->logger->info('running out of space! Delete oldest version: ' . $version['path'] . '.v' . $version['version'], ['app' => 'files_versions']);
+					$versionPath = $version['path'] . '.v' . $version['version'];
+					$this->emitBeforeVersionDeleted($uid, $versionPath, VersionDeletionTrigger::Quota);
+					$this->deleteVersion($uid, $versionPath);
+					$this->emitVersionDeleted($uid, $versionPath, VersionDeletionTrigger::Quota);
+					$this->logger->info('running out of space! Delete oldest version: ' . $versionPath, ['app' => 'files_versions']);
 					$versionsSize -= $version['size'];
 					$availableSpace += $version['size'];
 					next($allVersions);
