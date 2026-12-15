@@ -8,20 +8,21 @@ import type { NcSelectUsersModel } from '@nextcloud/vue/components/NcSelectUsers
 import type { IAppstoreApp, IAppstoreExApp } from '../apps.d.ts'
 
 import { t } from '@nextcloud/l10n'
-import { NcLoadingIcon } from '@nextcloud/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
+import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcSelectUsers from '@nextcloud/vue/components/NcSelectUsers'
 import { useAppsStore } from '../store/apps.ts'
 import { useGroupsStore } from '../store/groups.ts'
+import { pinia } from '../store/pinia.ts'
 
 const { app } = defineProps<{ app: IAppstoreApp | IAppstoreExApp }>()
 const emit = defineEmits<{ close: [] }>()
 
-const store = useAppsStore()
-const groupsStore = useGroupsStore()
+const store = useAppsStore(pinia)
+const groupsStore = useGroupsStore(pinia)
 
 const loading = ref(false)
 const groups = ref<NcSelectUsersModel[]>([])

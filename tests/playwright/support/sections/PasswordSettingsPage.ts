@@ -20,17 +20,27 @@ export class PasswordSettingsPage {
 		await expect(this.heading()).toBeVisible()
 	}
 
+	editButton(): Locator {
+		return this.page.getByRole('button', { name: 'Edit Change password' })
+	}
+
 	currentPasswordInput(): Locator {
-		return this.page.getByLabel('Current password')
+		return this.page.getByLabel('Current password', { exact: true })
 	}
 
 	newPasswordInput(): Locator {
-		return this.page.getByLabel('New password')
+		return this.page.getByLabel('New password', { exact: true })
+	}
+
+	async enterCurrentPassword(currentPassword: string): Promise<void> {
+		await this.editButton().click()
+		await this.currentPasswordInput().fill(currentPassword)
+		await this.currentPasswordInput().press('Enter')
 	}
 
 	async changePassword(currentPassword: string, newPassword: string): Promise<void> {
-		await this.currentPasswordInput().fill(currentPassword)
+		await this.enterCurrentPassword(currentPassword)
 		await this.newPasswordInput().fill(newPassword)
-		await this.page.getByRole('button', { name: 'Change password' }).click()
+		await this.newPasswordInput().press('Enter')
 	}
 }

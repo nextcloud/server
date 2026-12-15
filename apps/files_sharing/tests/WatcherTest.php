@@ -47,7 +47,7 @@ class WatcherTest extends TestCase {
 
 		[$this->ownerStorage, $internalPath] = $this->view->resolvePath('');
 		$this->ownerCache = $this->ownerStorage->getCache();
-		$this->ownerStorage->getScanner()->scan('');
+		$this->ownerStorage->getScanner()->scan($internalPath);
 
 		// share "shareddir" with user2
 		$this->_share = $this->share(

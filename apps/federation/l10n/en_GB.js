@@ -9,6 +9,8 @@ OC.L10N.register(
     "Could not add server" : "Could not add server",
     "Trusted servers" : "Trusted servers",
     "Federation" : "Federation",
+    "Connects trusted servers to support optional account discovery" : "Connects trusted servers to support optional account discovery",
+    "Manages trusted server connections, shared-secret exchange, and account discovery for optional federation features such as external account lookup." : "Manages trusted server connections, shared-secret exchange, and account discovery for optional federation features such as external account lookup.",
     "Could not add trusted server. Please try again later." : "Could not add trusted server. Please try again later.",
     "Add trusted server" : "Add trusted server",
     "Server url" : "Server url",

@@ -11,13 +11,14 @@ OC.L10N.register(
     "Actions" : "Handlinger",
     "Show details" : "Vis detaljer",
     "is loading…" : "indlæses …",
+    "Switch to list view" : "Skift til listevisning",
+    "Switch to grid view" : "Skift til gittervisning",
     "Filter view" : "Filtrer visning",
     "Grid size" : "Gitterstørrelse",
     "Small grid size" : "Lille gitterstørrelse",
     "Medium grid size" : "Mellem gitterstørrelse",
     "Large grid size" : "Stor gitterstørrelse",
     "Show incompatible" : "Vis inkompatible",
-    "Grid view" : "Gittervisning",
     "Force enable {suite}?" : "Tvangsaktivér {suite}?",
     "Enabling {suite} requires force enabling the app. This may cause issues with your Nextcloud instance. Are you sure you want to proceed?" : "Aktivering af {suite} kræver, at appen tvangsaktiveres. Det kan give problemer med din Nextcloud-instans. Er du sikker på, at du vil fortsætte?",
     "Force enable" : "Tvangsaktivér",
@@ -160,8 +161,9 @@ OC.L10N.register(
     "Could not load apps list. Please try again later." : "Listen over apps kunne ikke indlæses. Prøv igen senere.",
     "Could not update the app. Please try again later." : "Appen kunne ikke opdateres. Prøv igen senere.",
     "An error occurred during the request. Unable to proceed." : "Der opstod en fejl under anmodningen. Kan ikke fortsætte.",
-    "Could not update an exApp. Please try again later." : "En ExApp kunne ikke opdateres. Prøv igen senere.",
     "Could not update {app}. Please try again later." : "{app} kunne ikke opdateres. Prøv igen senere.",
-    "Could not update an app. Please try again later." : "En app kunne ikke opdateres. Prøv igen senere."
+    "Could not update an app. Please try again later." : "En app kunne ikke opdateres. Prøv igen senere.",
+    "Grid view" : "Gittervisning",
+    "Could not update an exApp. Please try again later." : "En ExApp kunne ikke opdateres. Prøv igen senere."
 },
 "nplurals=2; plural=(n != 1);");

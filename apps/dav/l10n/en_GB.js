@@ -68,6 +68,8 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n day","%n days"],
     "_%n hour_::_%n hours_" : ["%n hour","%n hours"],
     "_%n minute_::_%n minutes_" : ["%n minute","%n minutes"],
+    "%1$s (in %2$s)" : "%1$s (in %2$s)",
+    "%1$s (%2$s ago)" : "%1$s (%2$s ago)",
     "Calendar: %s" : "Calendar: %s",
     "Date: %s" : "Date: %s",
     "Description: %s" : "Description: %s",
@@ -286,6 +288,7 @@ OC.L10N.register(
     "Events" : "Events",
     "Untitled task" : "Untitled task",
     "Completed on %s" : "Completed on %s",
+    "Due on %1$s by %2$s" : "Due on %1$s by %2$s",
     "Due on %s" : "Due on %s",
     "This is an example contact" : "This is an example contact",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customise your experience: schedule recurring events, adjust notifications and other settings.",
@@ -295,7 +298,7 @@ OC.L10N.register(
     "Enable System Address Book in DAV clients" : "Enable System Address Book in DAV clients",
     "DAV system address book" : "DAV system address book",
     "No outstanding DAV system address book sync." : "No outstanding DAV system address book sync.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\".",
+    "The DAV system address book is not fully up to date yet. Run \"occ dav:sync-system-addressbook\" to update it now." : "The DAV system address book is not fully up to date yet. Run \"occ dav:sync-system-addressbook\" to update it now.",
     "DAV system address book size" : "DAV system address book size",
     "The system address book is disabled" : "The system address book is disabled",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "The system address book is enabled, but contains more than the configured limit of %d contacts",
@@ -398,6 +401,7 @@ OC.L10N.register(
     "Occurring:" : "Occurring:",
     "More options at %s" : "More options at %s",
     "Due on %s by %s" : "Due on %s by %s",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\".",
     "Delegate:" : "Delegate:"
 },
 "nplurals=2; plural=(n != 1);");

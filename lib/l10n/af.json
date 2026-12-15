@@ -7,7 +7,6 @@
     "__language_name__" : "Afrikaans",
     "Email" : "E-pos",
     "Phone" : "Foon",
-    "Twitter" : "Twitter",
     "Website" : "Webwerf",
     "Address" : "Adres",
     "Profile picture" : "Profielprent",
@@ -29,6 +28,7 @@
     "Apps" : "Toeps",
     "Settings" : "Instellings",
     "Log out" : "Meld af",
-    "Accounts" : "Accounts"
+    "Accounts" : "Accounts",
+    "Twitter" : "Twitter"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

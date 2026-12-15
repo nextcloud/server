@@ -8,7 +8,8 @@ OC.L10N.register(
     "Groups" : "–±“Ø–ª—ç–≥“Ø“Ø–¥",
     "Actions" : "“Æ–π–ª –∞–∂–∏–ª–ª–∞–≥–∞–∞",
     "Show details" : "Дэлгэрэнгүйг харуулах",
-    "Grid view" : "Торон харагдац",
+    "Switch to list view" : "Жагсаалт харагдацад шилжих",
+    "Switch to grid view" : "Торны харагдац руу шилжих",
     "Cancel" : "‚Äì¬±‚Äì√¶‚Äì¬™‚Äì‚àè‚Äî√â‚Äì¬™‚Äì‚àû‚Äî√ñ",
     "Office suite switching is managed through the Nextcloud All-in-One interface." : "Оффисын багцын сэлгэлт Nextcloud All-in-One интерфэйсээр удирддаг.",
     "Please use the AIO interface to switch between office suites." : "Оффисын багцуудыг сэлгэхийн тулд AIO интерфэйсийг ашиглана уу.",
@@ -115,6 +116,7 @@ OC.L10N.register(
     "Best security: documents never leave your server" : "Хамгийн сайн аюулгүй байдал: баримт бичгүүд серверээс гарахгүй",
     "Best ODF compatibility" : "ODF-тэй хамгийн сайн нийцтэй",
     "Best support for legacy files" : "Хуучин файлуудын хамгийн сайн дэмжлэг",
-    "An error occurred during the request. Unable to proceed." : "Хүсэлтийн үед алдаа гарлаа. Үргэлжлүүлэх боломжгүй."
+    "An error occurred during the request. Unable to proceed." : "Хүсэлтийн үед алдаа гарлаа. Үргэлжлүүлэх боломжгүй.",
+    "Grid view" : "Торон харагдац"
 },
 "nplurals=2; plural=(n != 1);");

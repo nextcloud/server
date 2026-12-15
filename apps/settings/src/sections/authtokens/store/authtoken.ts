@@ -62,6 +62,15 @@ export interface ITokenResponse {
 	token: string
 }
 
+/**
+ * Most recently active first
+ *
+ * @param tokens Tokens to sort in place
+ */
+function sortByActivity(tokens: IToken[]): IToken[] {
+	return tokens.sort((t1, t2) => t2.lastActivity - t1.lastActivity)
+}
+
 export const useAuthTokenStore = defineStore('auth-token', {
 	state() {
 		return {
@@ -69,6 +78,25 @@ export const useAuthTokenStore = defineStore('auth-token', {
 		}
 	},
 	getters: {
+		/**
+		 * Long-lived tokens: anything that is neither a session nor a one-time login,
+		 * so an unknown type stays visible and revocable
+		 *
+		 * @param state Current store state
+		 */
+		appPasswords(state): IToken[] {
+			return sortByActivity(state.tokens.filter((token) => token.type !== TokenType.TEMPORARY_TOKEN && token.type !== TokenType.ONETIME_TOKEN))
+		},
+
+		/**
+		 * Logins with the account password, which expire on their own when idle
+		 *
+		 * @param state Current store state
+		 */
+		sessions(state): IToken[] {
+			return sortByActivity(state.tokens.filter((token) => token.type === TokenType.TEMPORARY_TOKEN))
+		},
+
 		/**
 		 * Must stay in step with `destroyOthers()` server side, or the confirmation
 		 * count disagrees with what actually gets revoked.
@@ -152,11 +180,11 @@ export const useAuthTokenStore = defineStore('auth-token', {
 				const revoked = new Set(data.revoked)
 				this.tokens = this.tokens.filter(({ id }) => !revoked.has(id))
 				logger.debug('Other app tokens revoked', { count: data.revoked.length })
-				showSuccess(n('settings', 'Revoked %n other session', 'Revoked %n other sessions', data.revoked.length))
+				showSuccess(n('settings', 'Revoked %n other session or app password', 'Revoked %n other sessions and app passwords', data.revoked.length))
 				return data
 			} catch (error) {
 				logger.error('Could not revoke the other app tokens', { error })
-				showError(t('settings', 'Could not revoke the other sessions'))
+				showError(t('settings', 'Could not revoke the other sessions and app passwords'))
 			}
 			return null
 		},

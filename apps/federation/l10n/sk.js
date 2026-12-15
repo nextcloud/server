@@ -9,6 +9,8 @@ OC.L10N.register(
     "Could not add server" : "Nebolo možné pridať server",
     "Trusted servers" : "Dôveryhodné servery",
     "Federation" : "Federácia",
+    "Connects trusted servers to support optional account discovery" : "Prepája dôveryhodné servery a umožňuje voliteľné vyhľadávanie účtov",
+    "Manages trusted server connections, shared-secret exchange, and account discovery for optional federation features such as external account lookup." : "Spravuje pripojenia dôveryhodných serverov, výmenu zdieľaných tajomstiev a vyhľadávanie účtov pre voliteľné federačné funkcie, napríklad vyhľadávanie externých účtov.",
     "Could not add trusted server. Please try again later." : "Nedalo sa pridať dôveryhodný server. Skúste to prosím neskôr.",
     "Add trusted server" : "Pridať dôveryhodný server",
     "Server url" : "URL servera",

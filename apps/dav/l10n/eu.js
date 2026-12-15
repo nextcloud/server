@@ -224,7 +224,6 @@ OC.L10N.register(
     "System Address Book" : "Sistemaren helbide-liburua",
     "DAV system address book" : "DAV sistemaren helbide-liburua",
     "No outstanding DAV system address book sync." : "Ez dago DAV sistema helbide-liburuaren sinkronizazio arrarorik.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "DAV sistemaren helbide-liburuaren sinkronizazioa oraindik ez da martxan jarri zure instantziak 1000 erabiltzaile baino gehiago dituelako edo akats bat gertatu delako. Mesedez, exekutatu eskuz \"occ dav:sync-system-addressbook\" deituz.",
     "DAV system address book size" : "DAV sistemaren helbide-liburuaren tamaina",
     "The system address book is disabled" : "Sistemaren helbide-liburua desgaituta dago",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "Sistemaren helbide-liburua gaituta dago, eta ezarritako %d kontaktu-kopuruaren muga gainditzen du",
@@ -326,6 +325,7 @@ OC.L10N.register(
     "Link:" : "Esteka:",
     "Occurring:" : "Gertatzen:",
     "More options at %s" : "Aukera gehiago hemen %s ",
-    "Due on %s by %s" : "%s-(e)an epemuga %s-(e)k"
+    "Due on %s by %s" : "%s-(e)an epemuga %s-(e)k",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "DAV sistemaren helbide-liburuaren sinkronizazioa oraindik ez da martxan jarri zure instantziak 1000 erabiltzaile baino gehiago dituelako edo akats bat gertatu delako. Mesedez, exekutatu eskuz \"occ dav:sync-system-addressbook\" deituz."
 },
 "nplurals=2; plural=(n != 1);");

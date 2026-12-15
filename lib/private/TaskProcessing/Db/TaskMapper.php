@@ -169,6 +169,7 @@ class TaskMapper extends QBMapper {
 			$update->update($this->tableName)
 				->set('status', $update->createPositionalParameter(\OCP\TaskProcessing\Task::STATUS_RUNNING, IQueryBuilder::PARAM_INT))
 				->set('started_at', $update->createPositionalParameter($startedAt, IQueryBuilder::PARAM_INT))
+				->set('last_updated', $update->createPositionalParameter($startedAt, IQueryBuilder::PARAM_INT))
 				->where($update->expr()->eq('id', $update->createPositionalParameter($task->getId(), IQueryBuilder::PARAM_INT)))
 				->andWhere($update->expr()->eq('status', $update->createPositionalParameter(\OCP\TaskProcessing\Task::STATUS_SCHEDULED, IQueryBuilder::PARAM_INT)));
 			$affected = $update->executeStatement();
@@ -182,6 +183,7 @@ class TaskMapper extends QBMapper {
 
 			$task->setStatus(\OCP\TaskProcessing\Task::STATUS_RUNNING);
 			$task->setStartedAt($startedAt);
+			$task->setLastUpdated($startedAt);
 			return $task;
 		} catch (\Throwable $e) {
 			$this->db->rollBack();
@@ -294,14 +296,20 @@ class TaskMapper extends QBMapper {
 	 * @param int|null $status
 	 * @param int|null $scheduleAfter
 	 * @param int|null $endedBefore
+	 * @param int|null $limit
+	 * @param bool $includeIO
 	 * @return list<Task>
 	 * @throws Exception
 	 */
 	public function findTasks(
 		?string $userId, ?string $taskType = null, ?string $appId = null, ?string $customId = null,
-		?int $status = null, ?int $scheduleAfter = null, ?int $endedBefore = null): array {
+		?int $status = null, ?int $scheduleAfter = null, ?int $endedBefore = null, ?int $limit = null,
+		bool $includeIO = true): array {
 		$qb = $this->db->getQueryBuilder();
-		$qb->select(Task::COLUMNS)
+		$columns = $includeIO
+			? Task::COLUMNS
+			: array_values(array_diff(Task::COLUMNS, ['input', 'output']));
+		$qb->select($columns)
 			->from($this->tableName);
 
 		// empty string: no userId filter
@@ -328,7 +336,19 @@ class TaskMapper extends QBMapper {
 			$qb->andWhere($qb->expr()->isNotNull('ended_at'));
 			$qb->andWhere($qb->expr()->lt('ended_at', $qb->createPositionalParameter($endedBefore, IQueryBuilder::PARAM_INT)));
 		}
-		return $this->findEntities($qb);
+		if ($limit !== null) {
+			$qb->orderBy('id', 'DESC')
+				->setMaxResults($limit);
+		}
+		$tasks = $this->findEntities($qb);
+		// required for OCPTask conversion
+		if (!$includeIO) {
+			foreach ($tasks as $task) {
+				$task->setInput('[]');
+				$task->setOutput('null');
+			}
+		}
+		return $tasks;
 	}
 
 	/**
@@ -394,6 +414,7 @@ class TaskMapper extends QBMapper {
 		$qb->update($this->tableName)
 			->set('status', $qb->createPositionalParameter(\OCP\TaskProcessing\Task::STATUS_RUNNING, IQueryBuilder::PARAM_INT))
 			->set('started_at', $qb->createPositionalParameter($startedAt, IQueryBuilder::PARAM_INT))
+			->set('last_updated', $qb->createPositionalParameter($startedAt, IQueryBuilder::PARAM_INT))
 			->where($qb->expr()->eq('id', $qb->createPositionalParameter($entity->getId(), IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->eq('status', $qb->createPositionalParameter(\OCP\TaskProcessing\Task::STATUS_SCHEDULED, IQueryBuilder::PARAM_INT)));
 		try {
@@ -401,6 +422,57 @@ class TaskMapper extends QBMapper {
 		} catch (Exception) {
 			return 0;
 		}
+	}
+
+	/**
+	 * @param int $timestamp Only return running tasks that were last updated before this timestamp
+	 * @param int $afterId Only return tasks with an id greater than this
+	 * @param int $limit Maximum number of tasks to return
+	 * @return list<Task> Ordered by id
+	 * @throws Exception
+	 */
+	public function findRunningNotUpdatedSince(int $timestamp, int $afterId, int $limit): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select(Task::COLUMNS)
+			->from($this->tableName)
+			->where($qb->expr()->eq('status', $qb->createNamedParameter(\OCP\TaskProcessing\Task::STATUS_RUNNING, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->lt('last_updated', $qb->createNamedParameter($timestamp, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->gt('id', $qb->createNamedParameter($afterId, IQueryBuilder::PARAM_INT)))
+			->orderBy('id', 'ASC')
+			->setMaxResults($limit);
+		return $this->findEntities($qb);
+	}
+
+	/**
+	 * Atomically transition a task RUNNING -> FAILED.
+	 *
+	 * The UPDATE is guarded on the status and last_updated values of the passed entity,
+	 * so a task whose worker reported progress or a result in the meantime is left alone.
+	 *
+	 * @return bool Whether the task was marked as failed. The passed entity is only updated if true.
+	 * @throws Exception
+	 */
+	public function failRunningTask(Task $entity, string $errorMessage, string $userFacingErrorMessage): bool {
+		$now = $this->timeFactory->now()->getTimestamp();
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($this->tableName)
+			->set('status', $qb->createNamedParameter(\OCP\TaskProcessing\Task::STATUS_FAILED, IQueryBuilder::PARAM_INT))
+			->set('error_message', $qb->createNamedParameter($errorMessage))
+			->set('user_facing_error_message', $qb->createNamedParameter($userFacingErrorMessage))
+			->set('ended_at', $qb->createNamedParameter($now, IQueryBuilder::PARAM_INT))
+			->set('last_updated', $qb->createNamedParameter($now, IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($entity->getId(), IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('status', $qb->createNamedParameter(\OCP\TaskProcessing\Task::STATUS_RUNNING, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('last_updated', $qb->createNamedParameter($entity->getLastUpdated(), IQueryBuilder::PARAM_INT)));
+		if ($qb->executeStatement() === 0) {
+			return false;
+		}
+		$entity->setStatus(\OCP\TaskProcessing\Task::STATUS_FAILED);
+		$entity->setErrorMessage($errorMessage);
+		$entity->setUserFacingErrorMessage($userFacingErrorMessage);
+		$entity->setEndedAt($now);
+		$entity->setLastUpdated($now);
+		return true;
 	}
 
 	/**

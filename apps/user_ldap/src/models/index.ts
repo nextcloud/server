@@ -56,7 +56,6 @@ export type LDAPConfig = {
 	ldapPagingSize: string // Example: 500
 	turnOnPasswordChange: '0' | '1' // Example: 1
 	ldapDynamicGroupMemberURL: string
-	markRemnantsAsDisabled: '0' | '1' // Example: 1
 	ldapDefaultPPolicyDN: string
 	ldapExtStorageHomeAttribute: string
 	ldapAttributePhone: string

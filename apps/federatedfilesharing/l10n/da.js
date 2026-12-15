@@ -22,6 +22,8 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Fødereret cloud-deling",
     "Sharing" : "Deling",
     "Federated file sharing" : "Fødereret fildeling",
+    "Enables federated file sharing across compatible servers" : "Giver fødereret fildeling på tværs af kompatible servere",
+    "Provides federated file and folder sharing across compatible servers, including remote share invitations and notifications." : "Giver fødereret deling af filer og mapper på tværs af kompatible servere, herunder invitationer til eksterne delinger og notifikationer.",
     "Confirm data upload to lookup server" : "Bekræft overførsel af data til opslagsserveren",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Når det er slået til, bliver alle kontoegenskaber (fx e-mailadresse), hvis synlighed er sat til \"udgivet\", automatisk synkroniseret og sendt til et eksternt system og gjort tilgængelige i en offentlig, global adressebog.",
     "Enable data upload" : "Aktivér overførsel af data",

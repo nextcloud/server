@@ -60,9 +60,20 @@ describe('AuthTokenAccessDialog', () => {
 		const dialog = mountDialog(makeToken({ filesystem: true, scopes: ['dav:calendar:read', 'dav:contacts:read', 'dav:contacts:write'] }))
 
 		expect(checkbox(dialog, 'Calendar').indeterminate).toBe(true)
+		expect(checkbox(dialog, 'View calendars').checked).toBe(true)
 		expect(checkbox(dialog, 'Can edit calendars').checked).toBe(false)
 		expect(checkbox(dialog, 'Contacts').checked).toBe(true)
 		expect(checkbox(dialog, 'Contacts').indeterminate).toBe(false)
+	})
+
+	it('unticks the whole area with its own grant', async () => {
+		const dialog = mountDialog(makeToken({ filesystem: true, scopes: ['dav:calendar:read', 'dav:calendar:write'] }))
+
+		await fireEvent.click(checkbox(dialog, 'View calendars'))
+
+		expect(checkbox(dialog, 'Calendar').checked).toBe(false)
+		expect(checkbox(dialog, 'Calendar').indeterminate).toBe(false)
+		expect(checkbox(dialog, 'Can edit calendars').checked).toBe(false)
 	})
 
 	it('needs at least one area in Custom', async () => {

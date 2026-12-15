@@ -43,6 +43,7 @@ OC.L10N.register(
     "You can share with anyone who uses a {productName} server or other Open Cloud Mesh (OCM) compatible servers and services! Just put their Federated Cloud ID in the share dialog. It looks like person@cloud.example.com" : "Можете да споделувате со секој што користи {productName} сервер или друг вид на Open Cloud Mesh (OCM) компатибилен сервер или сервис! Само внесете го федералниот ID во полето за споделување. Треба да изгледа person@cloud.example.com",
     "Your Federated Cloud ID" : "Вашиот федерален ID",
     "Share it so your friends can share files with you:" : "Споделете и вашите пријатели ќе можат да споделуваат со вас:",
+    "Bluesky" : "Bluesky",
     "Facebook" : "Facebook",
     "Add to your website" : "Додади на твојот веб сајт",
     "Share with me via {productName}" : "Сподели со мене преку {productName}",

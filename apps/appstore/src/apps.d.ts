@@ -75,6 +75,10 @@ interface IAppstoreMetadata {
 	ratingOverall: number
 	/** The number of ratings for the app */
 	ratingNumOverall: number
+	/** The rating of the app in recent time */
+	ratingRecent: number
+	/** The number of recent ratings for the app */
+	ratingNumRecent: number
 }
 
 export interface IAppstoreAppResponse extends IAppInfoData, Partial<IAppstoreMetadata> {
@@ -123,6 +127,8 @@ export interface IDeployConfig {
 	computeDevice: IComputeDevice
 	net: string
 	nextcloud_url: string
+	/** HaRP settings, empty or unset for daemons without HaRP (manual install, Docker Socket Proxy) */
+	harp?: Record<string, unknown> | unknown[] | null
 }
 
 export interface IDeployDaemon {
@@ -170,6 +176,10 @@ export interface IAppstoreExAppRelease extends IAppstoreAppRelease {
 
 export interface IAppstoreExApp extends IAppstoreApp {
 	app_api: true
+	/** Whether the ExApp is listed in the app store (false for ExApps registered by other means) */
+	appstore: boolean
+	/** Available update version, `null` for ExApps that are not listed in the app store */
+	update?: string | null
 	daemon: IDeployDaemon | null | undefined
 	status: IExAppStatus | Record<string, never>
 	error?: string

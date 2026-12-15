@@ -9,7 +9,6 @@
     "Filename contains at least one invalid character" : "Naziv fajla sadrži bar jedan nedozvoljen znak",
     "__language_name__" : "Srpski",
     "Email" : "email",
-    "Twitter" : "Tviter",
     "Website" : "Sajt",
     "Address" : "Adresa",
     "About" : "O programu",
@@ -22,10 +21,13 @@
     "Thursday" : "Četvrtak",
     "Friday" : "Petak",
     "Saturday" : "Subota",
+    "Question" : "Pitanje",
     "Text" : "Tekst",
+    "Summary" : "Sumarno",
     "Translate" : "Prevedi",
     "Apps" : "Aplikacije",
     "Settings" : "Postavke",
-    "Log out" : "Odjava"
+    "Log out" : "Odjava",
+    "Twitter" : "Tviter"
 },"pluralForm" :"nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);"
 }

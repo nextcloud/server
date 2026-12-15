@@ -252,7 +252,6 @@ OC.L10N.register(
     "System Address Book" : "Rubrica di sistema",
     "DAV system address book" : "Rubrica di sistema DAV",
     "No outstanding DAV system address book sync." : "Nessuna sincronizzazione della rubrica del sistema DAV in sospeso.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "La sincronizzazione della rubrica del sistema DAV non è ancora stata eseguita poiché la tua istanza ha più di 1000 utenti o perché si è verificato un errore. Eseguila a mano chiamando \"occ dav:sync-system-addressbook\".",
     "DAV system address book size" : "Dimensione della rubrica del sistema DAV",
     "The system address book is disabled" : "La rubrica di sistema è disabilitata",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "La rubrica di sistema è abilitata, ma contiene più del limite configurato di %d contatti",
@@ -354,6 +353,7 @@ OC.L10N.register(
     "Link:" : "Collegamento:",
     "Occurring:" : "Ricorrenza:",
     "More options at %s" : "Altre opzioni alle %s",
-    "Due on %s by %s" : "Scade il %s per %s"
+    "Due on %s by %s" : "Scade il %s per %s",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "La sincronizzazione della rubrica del sistema DAV non è ancora stata eseguita poiché la tua istanza ha più di 1000 utenti o perché si è verificato un errore. Eseguila a mano chiamando \"occ dav:sync-system-addressbook\"."
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

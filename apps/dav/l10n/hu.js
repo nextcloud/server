@@ -267,7 +267,6 @@ OC.L10N.register(
     "Enable System Address Book in DAV clients" : "Rendszercímjegyzék engedélyezése a DAV-kliensekben",
     "DAV system address book" : "DAV rendszercímjegyzék",
     "No outstanding DAV system address book sync." : "Nincs függőben lévő DAV rendszercímjegyzék-szinkronizálás.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "A DAV rendszercímjegyzék-szinkronizációja még nem futott le, mert több, mint 1000 felhasználó található, vagy mert hiba történt. Futtassa kézileg a következő paranccsal: „occ dav:sync-system-addressbook”.",
     "DAV system address book size" : "DAV rendszercímjegyzék mérete",
     "The system address book is disabled" : "A rendszercímjegyzék le van tiltva",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "A rendszercímjegyzék engedélyezve van, de a beállított %d névjegyes korlátnál többet tartalmaz",
@@ -370,6 +369,7 @@ OC.L10N.register(
     "Occurring:" : "Előfordulás:",
     "More options at %s" : "További lehetőségek itt: %s",
     "Due on %s by %s" : "Esedékesség: %s, %s által",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "A DAV rendszercímjegyzék-szinkronizációja még nem futott le, mert több, mint 1000 felhasználó található, vagy mert hiba történt. Futtassa kézileg a következő paranccsal: „occ dav:sync-system-addressbook”.",
     "Delegate:" : "Delegált:"
 },
 "nplurals=2; plural=(n != 1);");

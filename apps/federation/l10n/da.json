@@ -7,6 +7,8 @@
     "Could not add server" : "Serveren kunne ikke tilføjes",
     "Trusted servers" : "Betroede servere",
     "Federation" : "Føderation",
+    "Connects trusted servers to support optional account discovery" : "Forbinder betroede servere for at understøtte valgfri søgning efter konti",
+    "Manages trusted server connections, shared-secret exchange, and account discovery for optional federation features such as external account lookup." : "Administrerer forbindelser til betroede servere, udveksling af delte hemmeligheder og søgning efter konti til valgfri føderationsfunktioner som opslag af eksterne konti.",
     "Could not add trusted server. Please try again later." : "Den betroede server kunne ikke tilføjes. Prøv igen senere.",
     "Add trusted server" : "Tilføj betroet server",
     "Server url" : "Serverens URL",

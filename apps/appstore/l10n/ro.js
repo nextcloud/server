@@ -11,13 +11,14 @@ OC.L10N.register(
     "Actions" : "Acțiuni",
     "Show details" : "Arată detaliile",
     "is loading…" : "se încarcă…",
+    "Switch to list view" : "Comută la vizualizarea listă",
+    "Switch to grid view" : "Comută la vizualizarea grilă",
     "Filter view" : "Filtrează vizualizarea",
     "Grid size" : "Dimensiunea grilei",
     "Small grid size" : "Grilă mică",
     "Medium grid size" : "Grilă medie",
     "Large grid size" : "Grilă mare",
     "Show incompatible" : "Afișează aplicațiile incompatibile",
-    "Grid view" : "Vizualizare tip grilă",
     "Force enable {suite}?" : "Forțezi activarea {suite}?",
     "Enabling {suite} requires force enabling the app. This may cause issues with your Nextcloud instance. Are you sure you want to proceed?" : "Activarea {suite} necesită forțarea activării aplicației. Acest lucru poate cauza probleme instanței tale Nextcloud. Sigur vrei să continui?",
     "Force enable" : "Forțează activarea",
@@ -160,8 +161,9 @@ OC.L10N.register(
     "Could not load apps list. Please try again later." : "Lista de aplicații nu a putut fi încărcată. Încearcă din nou mai târziu.",
     "Could not update the app. Please try again later." : "Aplicația nu a putut fi actualizată. Încearcă din nou mai târziu.",
     "An error occurred during the request. Unable to proceed." : "A apărut o eroare la procesarea cererii. Nu se poate continua.",
-    "Could not update an exApp. Please try again later." : "O aplicație ExApp nu a putut fi actualizată. Încearcă din nou mai târziu.",
     "Could not update {app}. Please try again later." : "{app} nu a putut fi actualizată. Încearcă din nou mai târziu.",
-    "Could not update an app. Please try again later." : "O aplicație nu a putut fi actualizată. Încearcă din nou mai târziu."
+    "Could not update an app. Please try again later." : "O aplicație nu a putut fi actualizată. Încearcă din nou mai târziu.",
+    "Grid view" : "Vizualizare tip grilă",
+    "Could not update an exApp. Please try again later." : "O aplicație ExApp nu a putut fi actualizată. Încearcă din nou mai târziu."
 },
 "nplurals=3; plural=(n==1?0:(((n%100>19)||((n%100==0)&&(n!=0)))?2:1));");

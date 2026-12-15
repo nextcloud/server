@@ -217,7 +217,6 @@ OC.L10N.register(
     "System Address Book" : "Systemadressebok",
     "DAV system address book" : "DAV-systemadressebok",
     "No outstanding DAV system address book sync." : "Ingen utestående DAV-systemadressebok synkronisering.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "DAV-systemadresseboksynkroniseringen har ikke kjørt enda fordi forekomsten har mer enn 1000 brukere, eller fordi det oppstod en feil. Kjør den manuelt ved å kalle \"occ dav: sync-system-addressbook\".",
     "The system address book is disabled" : "Systemadresseboken er deaktivert",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "Systemadresseboken er aktivert, men inneholder mer enn den konfigurerte grensen på %d kontakter",
     "The system address book is enabled and contains less than the configured limit of %d contacts" : "Systemadresseboken er aktivert og inneholder mindre enn den konfigurerte grensen på %d kontakter",
@@ -313,6 +312,7 @@ OC.L10N.register(
     "Link:" : "Lenke:",
     "Occurring:" : "Forekommer:",
     "More options at %s" : "Flere alternativer ved %s",
-    "Due on %s by %s" : "Forfaller på %s ved %s"
+    "Due on %s by %s" : "Forfaller på %s ved %s",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "DAV-systemadresseboksynkroniseringen har ikke kjørt enda fordi forekomsten har mer enn 1000 brukere, eller fordi det oppstod en feil. Kjør den manuelt ved å kalle \"occ dav: sync-system-addressbook\"."
 },
 "nplurals=2; plural=(n != 1);");

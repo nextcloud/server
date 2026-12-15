@@ -29,6 +29,7 @@ class ConfigLexicon implements ILexicon {
 	public const ALLOW_CALENDAR_LINK_SUBSCRIPTIONS = 'allow_calendar_link_subscriptions';
 	public const DISABLE_FREE_BUSY = 'disableFreeBusy';
 	public const SYSTEM_ADDRESSBOOK_EXPOSED = 'system_addressbook_exposed';
+	public const ENABLE_PAGINATION = 'enable_pagination';
 
 	#[\Override]
 	public function getStrictness(): Strictness {
@@ -88,6 +89,13 @@ class ConfigLexicon implements ILexicon {
 				defaultRaw: true,
 				definition: 'Whether to not expose the system address book to users',
 				lazy: true,
+			),
+			new Entry(
+				self::ENABLE_PAGINATION,
+				ValueType::BOOL,
+				defaultRaw: true,
+				definition: 'Whether to enable pagination support for PROPFIND, REPORT and SEARCH requests',
+				lazy: false,
 			),
 		];
 	}

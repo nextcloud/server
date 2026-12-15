@@ -6,6 +6,7 @@
 import { runOcc } from '@nextcloud/e2e-test-server/docker'
 import { expect } from '@playwright/test'
 import { test as adminTest } from '../../support/fixtures/admin-session.ts'
+import { getToast } from '../../support/utils/toast.ts'
 
 // Auto fixture: an uncaught page error fails the test
 const test = adminTest.extend<{ pageErrors: void }>({
@@ -62,7 +63,7 @@ test.describe('Settings: admin sections', () => {
 		const other = page.getByRole('radio', { name: initial === 'webcron' ? 'AJAX' : 'Webcron' })
 		await other.check({ force: true })
 
-		await expect(page.getByText('Unable to update background job mode')).toBeVisible()
+		await expect(getToast(page, 'Unable to update background job mode')).toBeVisible()
 		await expect(other).not.toBeChecked()
 		await expect(checked).toHaveAttribute('value', initial!)
 	})
@@ -76,7 +77,7 @@ test.describe('Settings: admin sections', () => {
 		try {
 			await picker.uncheck({ force: true })
 
-			await expect(page.getByText('Unable to update profile picker setting')).toBeVisible()
+			await expect(getToast(page, 'Unable to update profile picker setting')).toBeVisible()
 			await expect(picker).toBeChecked()
 		} finally {
 			await runOcc(['config:app:delete', 'settings', 'profile_picker_enabled'])

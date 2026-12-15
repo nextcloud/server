@@ -7,7 +7,8 @@ OC.L10N.register(
     "Groups" : "Skupine",
     "Actions" : "Dejanja",
     "Show details" : "Pokaži podrobnosti",
-    "Grid view" : "Mrežni pogled",
+    "Switch to list view" : "Preklopi na seznamski pogled",
+    "Switch to grid view" : "Preklopi na mrežni pogled",
     "Cancel" : "Prekliči",
     "Disable office suites" : "Onemogoči pisarniške pakete",
     "installed" : "nameščeno",
@@ -87,6 +88,7 @@ OC.L10N.register(
     "Featured apps" : "Predlagani programi",
     "Supported apps" : "Podprti programi",
     "Open source" : "Odprta koda",
-    "An error occurred during the request. Unable to proceed." : "Med izvajanjem zahteve je prišlo do napake, zato ni mogoče nadaljevati."
+    "An error occurred during the request. Unable to proceed." : "Med izvajanjem zahteve je prišlo do napake, zato ni mogoče nadaljevati.",
+    "Grid view" : "Mrežni pogled"
 },
 "nplurals=4; plural=(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3);");

@@ -36,7 +36,6 @@
     "__language_name__" : "Tiếng Việt",
     "Email" : "Thư điện tử",
     "Phone" : "Điện thoại",
-    "Twitter" : "Twitter",
     "Website" : "Website",
     "Address" : "Địa chỉ",
     "Profile picture" : "Ảnh đại diện",
@@ -102,6 +101,7 @@
     "Settings" : "Thiết lập",
     "Log out" : "Đăng xuất",
     "Accounts" : "Tài khoản",
+    "Twitter" : "Twitter",
     "Application is not enabled" : "Ứng dụng không được BẬT",
     "Authentication error" : "Lỗi xác thực",
     "Token expired. Please reload page." : "Mã Token đã hết hạn. Hãy tải lại trang."

@@ -374,4 +374,25 @@ final class SharingManagerTest extends AbstractSharingManagerTests {
 			$this->assertNotContains('mysecret', $event->getParameters(), 'The recipient secret must not be logged');
 		}
 	}
+
+	public function testDefaultPropertyValueModify(): void {
+		$accessContext = new ShareAccessContext(currentUser: $this->owner);
+
+		$this->registry->registerPropertyType(new TestSharePropertyTypeModifyValueDefault(['foo', 'modify-on-save']));
+		$this->registry->markPropertyTypeCompatibleWithSourceType(TestSharePropertyTypeModifyValueDefault::class, TestShareSourceType1::class);
+		$this->registry->markPropertyTypeCompatibleWithRecipientType(TestSharePropertyTypeModifyValueDefault::class, TestShareRecipientType1::class);
+
+		$this->dbConnection->beginTransaction();
+		$share = $this->manager->createShare($accessContext);
+		$this->assertFalse(array_key_exists(TestSharePropertyTypeModifyValueDefault::class, $share->properties));
+
+		$share = $this->manager->addShareSource($accessContext, $share, new ShareSource(TestShareSourceType1::class, 'source1'));
+		$share = $this->manager->addShareRecipient($accessContext, $share, new ShareRecipient(TestShareRecipientType1::class, 'recipient1', null));
+
+		$retrieved = $this->manager->getShare($accessContext, $share->id);
+		$this->dbConnection->commit();
+
+		$this->assertEquals('modify-on-save', $share->properties[TestSharePropertyTypeModifyValueDefault::class]->value);
+		$this->assertEquals('modified-on-save', $retrieved->properties[TestSharePropertyTypeModifyValueDefault::class]->value);
+	}
 }

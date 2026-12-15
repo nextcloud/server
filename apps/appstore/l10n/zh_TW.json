@@ -9,13 +9,14 @@
     "Actions" : "動作",
     "Show details" : "顯示詳細資訊",
     "is loading…" : "正在載入……",
+    "Switch to list view" : "切換至列表檢視",
+    "Switch to grid view" : "切換到格狀檢視",
     "Filter view" : "過濾檢視",
     "Grid size" : "網格大小",
     "Small grid size" : "小網格大小",
     "Medium grid size" : "中網格大小",
     "Large grid size" : "大網格大小",
     "Show incompatible" : "顯示不相容",
-    "Grid view" : "格狀檢視",
     "Force enable {suite}?" : "強制啟用 {suite}？",
     "Enabling {suite} requires force enabling the app. This may cause issues with your Nextcloud instance. Are you sure you want to proceed?" : "啟用 {suite} 需要強制啟用應用程式。這可能會導致您的 Nextcloud 站台出現問題。您確定要繼續嗎？",
     "Force enable" : "強制啟用",
@@ -158,8 +159,9 @@
     "Could not load apps list. Please try again later." : "無法載入應用程式清單。請稍後再試。",
     "Could not update the app. Please try again later." : "無法更新應用程式。請稍後再試。",
     "An error occurred during the request. Unable to proceed." : "請求時發生錯誤。無法繼續。",
-    "Could not update an exApp. Please try again later." : "無法更新 exApp。請稍後再試。",
     "Could not update {app}. Please try again later." : "無法更新 {app}。請稍後再試。",
-    "Could not update an app. Please try again later." : "無法更新應用程式。請稍後再試。"
+    "Could not update an app. Please try again later." : "無法更新應用程式。請稍後再試。",
+    "Grid view" : "格狀檢視",
+    "Could not update an exApp. Please try again later." : "無法更新 exApp。請稍後再試。"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

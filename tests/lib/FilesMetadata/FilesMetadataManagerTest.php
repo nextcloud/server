@@ -11,6 +11,7 @@ namespace Test\FilesMetadata;
 use OC\BackgroundJob\JobList;
 use OC\Files\Storage\Temporary;
 use OC\FilesMetadata\FilesMetadataManager;
+use OC\FilesMetadata\Job\UpdateSingleMetadata;
 use OC\FilesMetadata\Service\IndexRequestService;
 use OC\FilesMetadata\Service\MetadataRequestService;
 use OCP\DB\IResult;
@@ -18,11 +19,14 @@ use OCP\DB\QueryBuilder\IExpressionBuilder;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\FilesMetadata\AMetadataEvent;
+use OCP\FilesMetadata\Event\MetadataLiveEvent;
 use OCP\IAppConfig;
 use OCP\IDBConnection;
+use OCP\IUserManager;
 use OCP\Server;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -44,6 +48,7 @@ class FilesMetadataManagerTest extends TestCase {
 	private IDBConnection $connection;
 	private Folder $userFolder;
 	private array $metadata = [];
+	private bool $requestBackgroundJob = false;
 
 	#[\Override]
 	protected function setUp(): void {
@@ -61,6 +66,9 @@ class FilesMetadataManagerTest extends TestCase {
 					}
 				}
 			}
+			if ($this->requestBackgroundJob && $event instanceof MetadataLiveEvent) {
+				$event->requestBackgroundJob();
+			}
 		});
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
@@ -75,6 +83,7 @@ class FilesMetadataManagerTest extends TestCase {
 			$this->logger,
 			$this->metadataRequestService,
 			$this->indexRequestService,
+			Server::get(IUserManager::class),
 		);
 
 		$this->createUser('metatest', '');
@@ -96,6 +105,45 @@ class FilesMetadataManagerTest extends TestCase {
 		$retrieved = $this->manager->getMetadata($file->getId());
 		$this->assertEquals($file->getId(), $retrieved->getFileId());
 		$this->assertEquals('yes', $retrieved->getString('istest'));
+	}
+
+	public function testRefreshMetadataQueuesJobForLocalOwner(): void {
+		$userId = self::getUniqueID('metaowner');
+		$file = $this->createFileWithOwner($userId, $userId);
+
+		$this->jobList->expects($this->once())
+			->method('add')
+			->with(UpdateSingleMetadata::class, [$userId, $file->getId()]);
+
+		$this->manager->refreshMetadata($file);
+	}
+
+	public function testRefreshMetadataSkipsJobForRemoteOwner(): void {
+		$file = $this->createFileWithOwner(self::getUniqueID('metaowner'), 'alice@remote.example.com');
+
+		$this->jobList->expects($this->never())->method('add');
+
+		$this->manager->refreshMetadata($file);
+	}
+
+	/**
+	 * Creates a file for a new user on a storage that reports $ownerId as its owner
+	 */
+	private function createFileWithOwner(string $userId, string $ownerId): File {
+		$storage = new class([]) extends Temporary {
+			public string $ownerId;
+
+			#[\Override]
+			public function getOwner(string $path): string|false {
+				return $this->ownerId;
+			}
+		};
+		$storage->ownerId = $ownerId;
+		$this->createUser($userId, '');
+		$this->registerMount($userId, $storage, '/' . $userId);
+
+		$this->requestBackgroundJob = true;
+		return Server::get(IRootFolder::class)->getUserFolder($userId)->newFile('test.txt', 'test');
 	}
 
 	public function testDropMetadataForFilesChunking(): void {

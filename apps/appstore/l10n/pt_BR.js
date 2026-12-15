@@ -11,13 +11,14 @@ OC.L10N.register(
     "Actions" : "Ações",
     "Show details" : "Exibir detalhes",
     "is loading…" : "está carregando…",
+    "Switch to list view" : "Mudar para a visualização em lista",
+    "Switch to grid view" : "Mudar para a visualização em grade",
     "Filter view" : "Filtrar visualização",
     "Grid size" : "Tamanho da grade",
     "Small grid size" : "Tamanho pequeno da grade",
     "Medium grid size" : "Tamanho médio da grade",
     "Large grid size" : "Tamanho grande da grade",
     "Show incompatible" : "Mostrar incompatível",
-    "Grid view" : "Visualização em grade",
     "Force enable {suite}?" : "Forçar a ativação de {suite}?",
     "Enabling {suite} requires force enabling the app. This may cause issues with your Nextcloud instance. Are you sure you want to proceed?" : "Para ativar {suite}, é necessário forçar a ativação do aplicativo. Isso pode causar problemas na sua instância do Nextcloud. Tem certeza de que deseja continuar?",
     "Force enable" : "Forçar ativação",
@@ -160,8 +161,9 @@ OC.L10N.register(
     "Could not load apps list. Please try again later." : "Não foi possível carregar a lista de aplicativos. Tente novamente mais tarde.",
     "Could not update the app. Please try again later." : "Não foi possível atualizar o aplicativo. Tente novamente mais tarde.",
     "An error occurred during the request. Unable to proceed." : "Ocorreu um erro durante a solicitação. Não é possível prosseguir.",
-    "Could not update an exApp. Please try again later." : "Não foi possível atualizar o exApp. Por favor, tente novamente mais tarde.",
     "Could not update {app}. Please try again later." : "Não foi possível atualizar {app}. Por favor, tente novamente mais tarde.",
-    "Could not update an app. Please try again later." : "Não foi possível atualizar um aplicativo. Por favor, tente novamente mais tarde."
+    "Could not update an app. Please try again later." : "Não foi possível atualizar um aplicativo. Por favor, tente novamente mais tarde.",
+    "Grid view" : "Visualização em grade",
+    "Could not update an exApp. Please try again later." : "Não foi possível atualizar o exApp. Por favor, tente novamente mais tarde."
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

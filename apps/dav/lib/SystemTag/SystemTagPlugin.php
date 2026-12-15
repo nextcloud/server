@@ -58,13 +58,19 @@ class SystemTagPlugin extends \Sabre\DAV\ServerPlugin {
 	public const OBJECTIDS_PROPERTYNAME = '{http://nextcloud.org/ns}object-ids';
 	public const COLOR_PROPERTYNAME = '{http://nextcloud.org/ns}color';
 
-	/**
-	 * @var \Sabre\DAV\Server $server
-	 */
+	/** @var \Sabre\DAV\Server $server */
 	private $server;
 
 	/** @var array<string, list<string>> */
 	private array $cachedTagMappings = [];
+
+	/**
+	 * Tracks directories whose children have been preloaded, independently of cached mappings.
+	 *
+	 * @var array<string, bool>
+	 */
+	private array $preloadedCollections = [];
+
 	/** @var array<string, ISystemTag> */
 	private array $cachedTags = [];
 
@@ -98,6 +104,8 @@ class SystemTagPlugin extends \Sabre\DAV\ServerPlugin {
 		$server->protectedProperties[] = self::ID_PROPERTYNAME;
 
 		$server->on('preloadCollection', $this->preloadCollection(...));
+		$server->on('preloadProperties', $this->preloadProperties(...));
+
 		$server->on('propFind', [$this, 'handleGetProperties']);
 		$server->on('propPatch', [$this, 'handleUpdateProperties']);
 		$server->on('method:POST', [$this, 'httpPost']);
@@ -203,38 +211,57 @@ class SystemTagPlugin extends \Sabre\DAV\ServerPlugin {
 		}
 	}
 
-	private function preloadCollection(
-		PropFind $propFind,
-		ICollection $collection,
-	): void {
-		if (!$collection instanceof Node) {
+	private function preloadCollection(PropFind $propFind, ICollection $collection): void {
+		// A cached directory mapping does not mean its children were preloaded.
+		if (
+			!$collection instanceof Directory
+			|| isset($this->preloadedCollections[$collection->getPath()])
+			|| $propFind->getStatus(self::SYSTEM_TAGS_PROPERTYNAME) === null
+		) {
 			return;
 		}
 
-		if ($collection instanceof Directory
-			&& !isset($this->cachedTagMappings[(string)$collection->getId()])
-			&& $propFind->getStatus(
-				self::SYSTEM_TAGS_PROPERTYNAME
-			) !== null) {
-			$fileIds = [(string)$collection->getId()];
+		$nodes = [$collection];
+		foreach ($collection->getChildren() as $child) {
+			if ($child instanceof Node) {
+				$nodes[] = $child;
+			}
+		}
 
-			// note: pre-fetching only supported for depth <= 1
-			$folderContent = $collection->getChildren();
-			foreach ($folderContent as $info) {
-				if ($info instanceof Node) {
-					$fileIds[] = (string)$info->getId();
-				}
+		$this->preloadMappings($nodes);
+		$this->preloadedCollections[$collection->getPath()] = true;
+	}
+
+	private function preloadProperties(array $nodes, array $requestedProperties): void {
+		if (!in_array(self::SYSTEM_TAGS_PROPERTYNAME, $requestedProperties, true)) {
+			return;
+		}
+
+		$this->preloadMappings($nodes);
+	}
+
+	/** @param array<Node> $nodes */
+	private function preloadMappings(array $nodes): void {
+		$fileIds = [];
+		foreach ($nodes as $node) {
+			if (!$node instanceof Node) {
+				continue;
 			}
 
-			$tags = $this->tagMapper->getTagIdsForObjects($fileIds, 'files');
-
-			$this->cachedTagMappings += $tags;
-			$emptyFileIds = array_diff($fileIds, array_keys($tags));
-
-			// also cache the ones that were not found
-			foreach ($emptyFileIds as $fileId) {
-				$this->cachedTagMappings[(string)$fileId] = [];
+			$id = $node->getId();
+			if ($id !== null && !isset($this->cachedTagMappings[(string)$id])) {
+				$fileIds[(string)$id] = (string)$id;
 			}
+		}
+
+		if ($fileIds === []) {
+			return;
+		}
+
+		$mappings = $this->tagMapper->getTagIdsForObjects(array_values($fileIds), 'files');
+		foreach ($fileIds as $fileId) {
+			// Cache untagged files too, to avoid per-file lookups.
+			$this->cachedTagMappings[$fileId] = $mappings[$fileId] ?? [];
 		}
 	}
 

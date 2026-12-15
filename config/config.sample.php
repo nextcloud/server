@@ -1592,14 +1592,16 @@ $CONFIG = [
 
 	/**
 	 * Low-level PDO driver options for the dedicated Activity database connection,
-	 * e.g. TLS/SSL parameters for MySQL. Defaults to the value of ``dbdriveroptions``.
+	 * e.g. TLS/SSL parameters for MySQL.
+	 *
+	 * Defaults to the value of ``dbdriveroptions``.
 	 *
 	 * Example for MySQL with TLS::
 	 *
-	 *  'activity_dbdriveroptions' => [
-	 *      PDO::MYSQL_ATTR_SSL_CA  => '/etc/ssl/certs/ca-certificates.crt',
-	 *      PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT => true,
-	 *  ],
+	 *     'activity_dbdriveroptions' => [
+	 *         PDO::MYSQL_ATTR_SSL_CA  => '/etc/ssl/certs/ca-certificates.crt',
+	 *         PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT => true,
+	 *     ],
 	 */
 	// 'activity_dbdriveroptions' => [],
 
@@ -2448,6 +2450,39 @@ $CONFIG = [
 	],
 
 	/**
+	 * To use Azure Blob Storage
+	 */
+	'objectstore' => [
+		'class' => 'OC\\Files\\ObjectStore\\Azure',
+		'arguments' => [
+			'container' => 'nextcloud',
+			'account_name' => 'your-storage-account',
+			'account_key' => 'your-base64-account-key',
+			// optional: blob service endpoint, e.g. for sovereign clouds, Azure Stack or Azurite.
+			// Default: https://<account_name>.blob.core.windows.net
+			'endpoint' => 'https://your-storage-account.blob.core.windows.net',
+			// optional: create the container if it does not exist. Default: false
+			'autocreate' => false,
+			// optional: objects larger than this are uploaded in blocks of this size, in bytes.
+			// Every block is buffered in a temporary file during the upload. Default: 33554432 (32 MiB)
+			'upload_block_size' => 33554432,
+			// optional: Azure Storage service version, for environments that do not support the default yet
+			'api_version' => '2025-01-05',
+			// optional: maximum number of retries for failed requests. Default: 3
+			'retries' => 3,
+			// optional: connect timeout and total request timeout in seconds, 0 means no limit.
+			// Default: 5 and 0
+			'connect_timeout' => 5,
+			'timeout' => 0,
+			// optional: use the CA bundle managed by Nextcloud instead of the system bundle. Default: false
+			'use_nextcloud_bundle' => false,
+			// optional: let clients download files directly from Azure with short-lived read-only
+			// shared access signatures instead of through Nextcloud. Default: false
+			'use_presigned_url' => false,
+		],
+	],
+
+	/**
 	 * If this is set to true and a multibucket object store is configured, then
 	 * newly created previews are put into 256 dedicated buckets.
 	 *
@@ -2659,13 +2694,20 @@ $CONFIG = [
 	 * SQLite3 journal mode can be specified using this configuration parameter -
 	 * can be ``'WAL'`` or ``'DELETE'``. See https://www.sqlite.org/wal.html for more details.
 	 */
-	'sqlite.journal_mode' => 'DELETE',
+	'sqlite.journal_mode' => 'WAL',
 
 	/**
 	 * Number of milliseconds a SQLite3 connection will wait for a lock held by
 	 * another connection to clear before giving up with a "database is locked"
 	 * error. See https://www.sqlite.org/pragma.html#pragma_busy_timeout for
 	 * more details.
+	 *
+	 * With the journal mode ``'WAL'``, starting a transaction also waits for the write
+	 * lock for up to this time and then starts without it.
+	 *
+	 * A transaction without the write lock doesn't wait again if it has read something
+	 * before. Its first write fails right away if another connection is writing, or has
+	 * written since in the journal mode ``'WAL'``.
 	 */
 	'sqlite.busy_timeout' => 30000,
 
@@ -2973,9 +3015,9 @@ $CONFIG = [
 	 *
 	 *      occ files_external:create /mountpoint local null::null -c datadir=/path/to/data
 	 *
-	 * Defaults to ``true``
+	 * Defaults to ``false``
 	 */
-	'files_external_allow_create_new_local' => true,
+	'files_external_allow_create_new_local' => false,
 
 	/**
 	 * Specify how often the local filesystem (Nextcloud data/ directory and NFS
@@ -3536,36 +3578,40 @@ $CONFIG = [
 	'background_jobs_expiration_days' => 60,
 
 	/**
-	 * Set server-wide default values for user config keys managed by the Config
-	 * Lexicon. These defaults are used when the user has not explicitly set a value.
-	 * The structure mirrors the app config lexicon: ``appId => [ configKey => value ]``.
+	 * Set default values for user config keys that an app declares in its
+	 * config lexicon. Only keys declared in the app's lexicon are affected.
+	 * The default is used when reading a single key and the user has not
+	 * stored a value for it.
 	 *
-	 * Example::
+	 * Use native PHP types matching the lexicon entry (``true``, ``10``),
+	 * not quoted strings. Values are cast without validation, so ``'false'``
+	 * for a boolean entry is read as ``true``.
 	 *
-	 *   'lexicon.default.userconfig' => [
-	 *       'files' => [
-	 *           'show_hidden' => 'false',
-	 *       ],
-	 *   ],
+	 * Format: ``'<appId>' => ['<configKey>' => <value>]``
 	 *
 	 * Defaults to ``[]``
 	 */
-	'lexicon.default.userconfig' => [],
+	'lexicon.default.userconfig' => [
+		'viewer' => [
+			'slideshow_delay' => 10,
+		],
+	],
 
 	/**
-	 * Enforce server-wide values for user config keys managed by the Config
-	 * Lexicon. Users cannot override enforced values. The structure is the same
-	 * as ``lexicon.default.userconfig``.
+	 * Enforce the defaults of user config keys that an app declares in its
+	 * config lexicon. Only keys declared in the app's lexicon are affected.
+	 * When reading a single key, the value from ``lexicon.default.userconfig``
+	 * (or the lexicon's own default) is returned and any value stored for the
+	 * user is ignored, but not deleted. Attempts to change the value through
+	 * the user config API are ignored.
 	 *
-	 * Example::
-	 *
-	 *   'lexicon.default.userconfig.enforced' => [
-	 *       'files' => [
-	 *           'show_hidden' => 'false',
-	 *       ],
-	 *   ],
+	 * Format: ``'<appId>' => ['<configKey>' => true]``
 	 *
 	 * Defaults to ``[]``
 	 */
-	'lexicon.default.userconfig.enforced' => [],
+	'lexicon.default.userconfig.enforced' => [
+		'viewer' => [
+			'slideshow_delay' => true,
+		],
+	],
 ];

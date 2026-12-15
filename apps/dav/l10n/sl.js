@@ -159,7 +159,6 @@ OC.L10N.register(
     "Due on %s" : "Poteče %s",
     "DAV system address book" : "Imenik sistema DAV",
     "No outstanding DAV system address book sync." : "Usklajevanje DAV ni omogočeno.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Usklajevanje imenika DAV še ni bilo izvedeno, ker je na strežniku več kot 1000 uporabnikov, ali pa je morda prišlo do napake. Možnost je treba zagnati ročnoz ukazom »occ dav:sync-system-addressbook«.",
     "WebDAV endpoint" : "Končna točka WebDAV",
     "Your web server is not yet properly set up to allow file synchronization, because the WebDAV interface seems to be broken." : "Spletni stražnik še ni ustrezno nastavljen in ne omogoča usklajevanja, kaže, da je vmesnik WebDAV okvarjen.",
     "Calendars including events, details and attendees" : "Koledarji z dogodki, podrobnostmi in udeleženci",
@@ -237,6 +236,7 @@ OC.L10N.register(
     "Location:" : "Mesto:",
     "Link:" : "Povezava:",
     "More options at %s" : "Več možnosti je na %s",
-    "Due on %s by %s" : "Poteče %s ob %s"
+    "Due on %s by %s" : "Poteče %s ob %s",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Usklajevanje imenika DAV še ni bilo izvedeno, ker je na strežniku več kot 1000 uporabnikov, ali pa je morda prišlo do napake. Možnost je treba zagnati ročnoz ukazom »occ dav:sync-system-addressbook«."
 },
 "nplurals=4; plural=(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3);");

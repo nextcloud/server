@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Files_Trashbin\Sabre;
 
 use OCA\Files_Trashbin\Trash\ITrashManager;
+use OCA\Files_Trashbin\Trashbin;
 use OCP\IUser;
 use Sabre\DAV\Exception\Forbidden;
 use Sabre\DAV\Exception\NotFound;
@@ -20,6 +21,7 @@ class TrashHome implements ICollection {
 		private array $principalInfo,
 		private ITrashManager $trashManager,
 		private IUser $user,
+		private Trashbin $trashbin,
 	) {
 	}
 
@@ -55,7 +57,7 @@ class TrashHome implements ICollection {
 			return new RestoreFolder();
 		}
 		if ($name === 'trash') {
-			return new TrashRoot($this->user, $this->trashManager);
+			return new TrashRoot($this->user, $this->trashManager, $this->trashbin);
 		}
 
 		throw new NotFound();
@@ -65,7 +67,7 @@ class TrashHome implements ICollection {
 	public function getChildren(): array {
 		return [
 			new RestoreFolder(),
-			new TrashRoot($this->user, $this->trashManager)
+			new TrashRoot($this->user, $this->trashManager, $this->trashbin)
 		];
 	}
 

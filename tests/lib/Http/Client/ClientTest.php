@@ -264,7 +264,7 @@ class ClientTest extends \Test\TestCase {
 		$this->client->delete($uri);
 	}
 
-	private function setUpDefaultRequestOptions(bool $supportsHttp2 = true): void {
+	private function setUpDefaultRequestOptions(bool $lookupCertBundle = true, bool $supportsHttp2 = true): void {
 		$this->client = $this->newClientWithHttp2Support($supportsHttp2);
 
 		$this->getAutoMock(IConfig::class)
@@ -287,8 +287,8 @@ class ClientTest extends \Test\TestCase {
 				['http_client_add_user_agent_url', false, false]
 			]);
 
-		$this->getAutoMock(ICertificateManager::class)
-			->expects($this->once())
+		$certBundleLookup = $this->getAutoMock(ICertificateManager::class)
+			->expects($lookupCertBundle ? $this->once() : $this->never())
 			->method('getAbsoluteBundlePath')
 			->with()
 			->willReturn('/my/path.crt');
@@ -328,7 +328,7 @@ class ClientTest extends \Test\TestCase {
 	}
 
 	public function testGetWithOptions(): void {
-		$this->setUpDefaultRequestOptions();
+		$this->setUpDefaultRequestOptions(false);
 
 		$options = array_merge($this->defaultRequestOptions, [
 			'verify' => false,
@@ -354,7 +354,7 @@ class ClientTest extends \Test\TestCase {
 	}
 
 	public function testPostWithOptions(): void {
-		$this->setUpDefaultRequestOptions();
+		$this->setUpDefaultRequestOptions(false);
 
 		$options = array_merge($this->defaultRequestOptions, [
 			'verify' => false,
@@ -380,7 +380,7 @@ class ClientTest extends \Test\TestCase {
 	}
 
 	public function testPutWithOptions(): void {
-		$this->setUpDefaultRequestOptions();
+		$this->setUpDefaultRequestOptions(false);
 
 		$options = array_merge($this->defaultRequestOptions, [
 			'verify' => false,
@@ -406,7 +406,7 @@ class ClientTest extends \Test\TestCase {
 	}
 
 	public function testDeleteWithOptions(): void {
-		$this->setUpDefaultRequestOptions();
+		$this->setUpDefaultRequestOptions(false);
 
 		$options = array_merge($this->defaultRequestOptions, [
 			'verify' => false,
@@ -432,7 +432,7 @@ class ClientTest extends \Test\TestCase {
 	}
 
 	public function testOptionsWithOptions(): void {
-		$this->setUpDefaultRequestOptions();
+		$this->setUpDefaultRequestOptions(false);
 
 		$options = array_merge($this->defaultRequestOptions, [
 			'verify' => false,
@@ -458,7 +458,7 @@ class ClientTest extends \Test\TestCase {
 	}
 
 	public function testHeadWithOptions(): void {
-		$this->setUpDefaultRequestOptions();
+		$this->setUpDefaultRequestOptions(false);
 
 		$options = array_merge($this->defaultRequestOptions, [
 			'verify' => false,
@@ -472,6 +472,19 @@ class ClientTest extends \Test\TestCase {
 			->with('head', 'http://localhost/', $options)
 			->willReturn(new Response(418));
 		$this->assertEquals(418, $this->client->head('http://localhost/', $options)->getStatusCode());
+	}
+
+	public function testVerifyOptionSkipsCertBundleLookup(): void {
+		$this->setUpDefaultRequestOptions(false);
+
+		$options = array_merge($this->defaultRequestOptions, [
+			'verify' => '/custom/bundle.crt',
+		]);
+
+		$this->getAutoMock(\GuzzleHttp\Client::class)->method('request')
+			->with('get', 'http://localhost/', $options)
+			->willReturn(new Response(418));
+		$this->assertEquals(418, $this->client->get('http://localhost/', ['verify' => '/custom/bundle.crt'])->getStatusCode());
 	}
 
 	public function testSetDefaultOptionsWithNotInstalled(): void {

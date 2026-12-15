@@ -10,6 +10,7 @@ namespace OCA\Testing\Controller;
 
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\OCSController;
+use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IRequest;
 
@@ -24,6 +25,7 @@ class ConfigController extends OCSController {
 		$appName,
 		IRequest $request,
 		private IConfig $config,
+		private IAppConfig $appConfig,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -46,6 +48,18 @@ class ConfigController extends OCSController {
 	 */
 	public function deleteAppValue($appid, $configkey) {
 		$this->config->deleteAppValue($appid, $configkey);
+		return new DataResponse();
+	}
+
+	/**
+	 * @param array<string, list<string>> $keys config keys by app id
+	 */
+	public function deleteAppValues(array $keys = []): DataResponse {
+		foreach ($keys as $appId => $configKeys) {
+			foreach ($configKeys as $configKey) {
+				$this->appConfig->deleteKey($appId, $configKey);
+			}
+		}
 		return new DataResponse();
 	}
 }

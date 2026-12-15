@@ -8,7 +8,8 @@ OC.L10N.register(
     "Groups" : "Hópar",
     "Actions" : "Aðgerðir",
     "Show details" : "Birta nánari upplýsingar",
-    "Grid view" : "Reitasýn",
+    "Switch to list view" : "Skipta yfir í listasýn",
+    "Switch to grid view" : "Skipta yfir í reitasýn",
     "Cancel" : "Cancel",
     "Features" : "Eiginleikar",
     "Learn more" : "Læra meira",
@@ -84,6 +85,7 @@ OC.L10N.register(
     "App bundles" : "Forritavöndlar",
     "Featured apps" : "Forrit efst á baugi",
     "Supported apps" : "Studd forrit",
-    "An error occurred during the request. Unable to proceed." : "Villa kom upp við beiðnina. Get ekki haldið áfram."
+    "An error occurred during the request. Unable to proceed." : "Villa kom upp við beiðnina. Get ekki haldið áfram.",
+    "Grid view" : "Reitasýn"
 },
 "nplurals=2; plural=(n % 10 != 1 || n % 100 == 11);");
