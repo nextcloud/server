@@ -56,7 +56,6 @@ jobs:
         with:
           persist-credentials: false
           repository: nextcloud/user_saml
-          ref: stable-6
           path: apps/user_saml
           ref: 'stable-7'
 
