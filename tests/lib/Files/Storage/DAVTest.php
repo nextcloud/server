@@ -9,7 +9,9 @@ declare(strict_types=1);
 
 namespace Test\Files\Storage;
 
+use OC\Files\Cache\CacheEntry;
 use OC\Files\Storage\DAV;
+use OCP\Files\Cache\ICache;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
@@ -46,6 +48,21 @@ class DAVTest extends TestCase {
 			'root' => '/',
 			'secure' => false,
 		]);
+	}
+
+	public function testHasUpdatedWithLongETag(): void {
+		$storage = $this->getMockBuilder(DAV::class)
+			->setConstructorArgs([['host' => 'nas.local', 'user' => 'user', 'password' => 'password']])
+			->onlyMethods(['init', 'propfind', 'getCache'])
+			->getMock();
+		$response = ['{DAV:}getetag' => '"' . str_repeat('a', 64) . '"'];
+		$storage->method('propfind')->willReturn($response, $response, ['{DAV:}getetag' => '"' . str_repeat('b', 64) . '"']);
+		$cache = $this->createStub(ICache::class);
+		$cache->method('get')->willReturn(new CacheEntry($storage->getMetaData('file.txt')));
+		$storage->method('getCache')->willReturn($cache);
+
+		$this->assertFalse($storage->hasUpdated('file.txt', 0));
+		$this->assertTrue($storage->hasUpdated('file.txt', 0));
 	}
 
 	public static function allowLocalAddressProvider(): array {

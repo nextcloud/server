@@ -927,12 +927,15 @@ class DAV extends Common {
 			return $this->getMetaFromPropfind($path, $response);
 		}
 	}
+
+	private function normalizeETag(string $etag): string {
+		$etag = trim($etag, '"');
+		return strlen($etag) > 40 ? md5($etag) : $etag;
+	}
+
 	private function getMetaFromPropfind(string $path, array $response): array {
 		if (isset($response['{DAV:}getetag'])) {
-			$etag = trim($response['{DAV:}getetag'], '"');
-			if (strlen($etag) > 40) {
-				$etag = md5($etag);
-			}
+			$etag = $this->normalizeETag($response['{DAV:}getetag']);
 		} else {
 			$etag = parent::getETag($path);
 		}
@@ -1112,7 +1115,7 @@ class DAV extends Common {
 			}
 			if (isset($response['{DAV:}getetag'])) {
 				$cachedData = $this->getCache()->get($path);
-				$etag = trim($response['{DAV:}getetag'], '"');
+				$etag = $this->normalizeETag($response['{DAV:}getetag']);
 				if (($cachedData === false) || (!empty($etag) && ($cachedData['etag'] !== $etag))) {
 					return true;
 				} elseif (isset($response['{http://open-collaboration-services.org/ns}share-permissions'])) {
