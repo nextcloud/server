@@ -19,6 +19,7 @@ use OC\Memcache\Redis;
 use OC_Hook;
 use OCA\DAV\Connector\Sabre\Directory;
 use OCA\DAV\Connector\Sabre\File;
+use OCA\DAV\Connector\Sabre\MtimeSanitizer;
 use OCP\AppFramework\Http;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
@@ -348,11 +349,11 @@ class ChunkingV2Plugin extends ServerPlugin {
 	}
 
 	protected function sanitizeMtime(string $mtimeFromRequest): int {
-		if (!is_numeric($mtimeFromRequest)) {
-			throw new InvalidArgumentException('X-OC-MTime header must be an integer (unix timestamp).');
+		try {
+			return MtimeSanitizer::sanitizeMtime($mtimeFromRequest);
+		} catch (InvalidArgumentException $e) {
+			throw new BadRequest($e->getMessage(), 0, $e);
 		}
-
-		return (int)$mtimeFromRequest;
 	}
 
 	/**
