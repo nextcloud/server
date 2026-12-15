@@ -3953,6 +3953,7 @@
     </DeprecatedMethod>
     <PossiblyFalseOperand>
       <code><![CDATA[$availableSpace]]></code>
+      <code><![CDATA[$availableSpace]]></code>
       <code><![CDATA[$quota]]></code>
       <code><![CDATA[json_encode($version)]]></code>
     </PossiblyFalseOperand>
