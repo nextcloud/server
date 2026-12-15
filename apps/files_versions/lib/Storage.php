@@ -25,6 +25,7 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Command\IBus;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Cache\IPropagator;
+use OCP\Files\File;
 use OCP\Files\FileInfo;
 use OCP\Files\Folder;
 use OCP\Files\IMimeTypeDetector;
@@ -365,79 +366,78 @@ class Storage {
 	 * @return bool
 	 */
 	public static function rollback(string $file, int $revision, IUser $user) {
-		// add expected leading slash
-		$filename = '/' . ltrim($file, '/');
-
-		// Fetch the userfolder to trigger view hooks
-		$root = Server::get(IRootFolder::class);
-		$userFolder = $root->getUserFolder($user->getUID());
-
-		$users_view = new View('/' . $user->getUID());
-		$files_view = new View('/' . $user->getUID() . '/files');
-
-		$versionCreated = false;
-
-		$fileInfo = $files_view->getFileInfo($file);
+		$userFolder = Server::get(IRootFolder::class)->getUserFolder($user->getUID());
+		try {
+			$node = $userFolder->get($file);
+		} catch (NotFoundException) {
+			return false;
+		}
 
 		// check if user has the permissions to revert a version
-		if (!$fileInfo->isUpdateable()) {
+		if (!$node instanceof File || !$node->isUpdateable()) {
+			return false;
+		}
+
+		$versionsFolder = self::getVersionsFolderForFile($user->getUID(), $file);
+		try {
+			$versionToRestore = $versionsFolder->get($node->getName() . '.v' . $revision);
+		} catch (NotFoundException) {
+			return false;
+		}
+		if (!$versionToRestore instanceof File) {
 			return false;
 		}
 
 		//first create a new version
-		$currentVersion = $filename . '.v' . $users_view->filemtime('files' . $filename);
-		$version = 'files_versions' . $currentVersion;
-		if (!$users_view->file_exists($version)) {
-			$users_view->copy('files' . $filename, 'files_versions' . $filename . '.v' . $users_view->filemtime('files' . $filename));
+		$versionCreated = false;
+		$currentVersionName = $node->getName() . '.v' . $node->getMTime();
+		if (!$versionsFolder->nodeExists($currentVersionName)) {
+			self::copyOrMoveNode($node, $versionsFolder, $currentVersionName, false);
 			$versionCreated = true;
 		}
 
-		$fileToRestore = 'files_versions' . $filename . '.v' . $revision;
-
 		// Restore encrypted version of the old file for the newly restored file
 		// This has to happen manually here since the file is manually copied below
-		$oldVersion = $users_view->getFileInfo($fileToRestore)->getEncryptedVersion();
-		$oldFileInfo = $users_view->getFileInfo($fileToRestore);
-		$cache = $fileInfo->getStorage()->getCache();
-		$cache->update(
-			$fileInfo->getId(), [
+		$versionCacheEntry = $versionToRestore->getStorage()->getCache()->get($versionToRestore->getInternalPath());
+		if ($versionCacheEntry === false) {
+			return false;
+		}
+		$oldVersion = isset($versionCacheEntry['encryptedVersion']) ? (int)$versionCacheEntry['encryptedVersion'] : 1;
+		$node->getStorage()->getCache()->update(
+			$node->getId(), [
 				'encrypted' => $oldVersion,
 				'encryptedVersion' => $oldVersion,
-				'size' => $oldFileInfo->getData()['size'],
-				'unencrypted_size' => $oldFileInfo->getData()['unencrypted_size'],
+				'size' => $versionCacheEntry['size'],
+				'unencrypted_size' => $versionCacheEntry['unencrypted_size'],
 			]
 		);
 
 		// rollback
-		if (self::copyFileContents($users_view, $fileToRestore, 'files' . $filename)) {
-			$files_view->touch($file, $revision);
+		if (self::copyFileContents($versionToRestore, $node)) {
+			$node->touch($revision);
 			Storage::scheduleExpire($user->getUID(), $file);
 
 			return true;
 		} elseif ($versionCreated) {
-			self::deleteVersion($user->getUID(), $currentVersion);
+			self::deleteVersion($user->getUID(), dirname('/' . ltrim($file, '/')) . '/' . $currentVersionName);
 		}
 
 		return false;
 	}
 
 	/**
-	 * Stream copy file contents from $path1 to $path2
-	 *
-	 * @param View $view view to use for copying
-	 * @param string $path1 source file to copy
-	 * @param string $path2 target file
+	 * Stream copy file contents from $sourceNode to $targetNode
 	 *
 	 * @return bool true for success, false otherwise
 	 */
-	private static function copyFileContents($view, $path1, $path2) {
-		/** @var \OC\Files\Storage\Storage $storage1 */
-		[$storage1, $internalPath1] = $view->resolvePath($path1);
-		/** @var \OC\Files\Storage\Storage $storage2 */
-		[$storage2, $internalPath2] = $view->resolvePath($path2);
+	private static function copyFileContents(File $sourceNode, File $targetNode): bool {
+		$storage1 = $sourceNode->getStorage();
+		$internalPath1 = $sourceNode->getInternalPath();
+		$storage2 = $targetNode->getStorage();
+		$internalPath2 = $targetNode->getInternalPath();
 
-		$view->lockFile($path1, ILockingProvider::LOCK_EXCLUSIVE);
-		$view->lockFile($path2, ILockingProvider::LOCK_EXCLUSIVE);
+		$sourceNode->lock(ILockingProvider::LOCK_EXCLUSIVE);
+		$targetNode->lock(ILockingProvider::LOCK_EXCLUSIVE);
 
 		try {
 			// TODO add a proper way of overwriting a file while maintaining file ids
@@ -480,8 +480,8 @@ class Storage {
 				$storage1->getUpdater()->remove($internalPath1);
 			}
 		} finally {
-			$view->unlockFile($path1, ILockingProvider::LOCK_EXCLUSIVE);
-			$view->unlockFile($path2, ILockingProvider::LOCK_EXCLUSIVE);
+			$sourceNode->unlock(ILockingProvider::LOCK_EXCLUSIVE);
+			$targetNode->unlock(ILockingProvider::LOCK_EXCLUSIVE);
 		}
 
 		return ($result !== false);

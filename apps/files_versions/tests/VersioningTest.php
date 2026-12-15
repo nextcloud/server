@@ -736,6 +736,15 @@ class VersioningTest extends \Test\TestCase {
 		$this->assertEquals('test file', $file->getContent(), 'File content has not changed');
 	}
 
+	public function testRestoreMissingVersion(): void {
+		Filesystem::file_put_contents('test.txt', 'test file');
+
+		$this->assertFalse(Storage::rollback('test.txt', 12345, $this->user1));
+
+		$this->assertSame('test file', Filesystem::file_get_contents('test.txt'));
+		$this->assertCount(0, Storage::getVersions(self::TEST_VERSIONS_USER, '/test.txt'));
+	}
+
 	public function testRestoreMovedShare(): void {
 		$this->markTestSkipped('Unreliable test');
 		$this->loginAsUser(self::TEST_VERSIONS_USER);
