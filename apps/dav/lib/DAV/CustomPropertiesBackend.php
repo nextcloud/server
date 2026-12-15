@@ -127,6 +127,15 @@ class CustomPropertiesBackend implements BackendInterface {
 	];
 
 	/**
+	 * Address book properties a sharee can set on an address book shared with them, overriding the owner's values
+	 *
+	 * @var string[]
+	 */
+	public const SHARED_ADDRESSBOOK_PROPERTIES = [
+		'{DAV:}displayname',
+	];
+
+	/**
 	 * Map of well-known property names to default values
 	 * @var array<string, string>
 	 */
@@ -217,11 +226,7 @@ class CustomPropertiesBackend implements BackendInterface {
 		// three '/' => this a addressbook (no addressbook-home nor contact object)
 		if (str_starts_with($path, 'addressbooks/') && substr_count($path, '/') === 3) {
 			$allRequestedProps = $propFind->getRequestedProperties();
-			$customPropertiesForShares = [
-				'{DAV:}displayname',
-			];
-
-			foreach ($customPropertiesForShares as $customPropertyForShares) {
+			foreach (self::SHARED_ADDRESSBOOK_PROPERTIES as $customPropertyForShares) {
 				if (in_array($customPropertyForShares, $allRequestedProps, true)) {
 					$requestedProps[] = $customPropertyForShares;
 				}
