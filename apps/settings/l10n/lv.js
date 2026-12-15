@@ -149,6 +149,8 @@ OC.L10N.register(
     "Security & setup warnings" : "Drošības un iestatījumu brīdinājumi",
     "All checks passed." : "Visas pārbaudes sekmīgas.",
     "There are some warnings regarding your setup." : "Ir daži brīdinājumi saistībā ar šo serveri.",
+    "Hide details" : "Paslēpt informāciju",
+    "Show details" : "Rādīt informāciju",
     "Current password" : "Pašreizējā parole",
     "Next" : "Nākamā",
     "Apply" : "Apstiprināt",

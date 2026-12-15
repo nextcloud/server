@@ -11,13 +11,14 @@ OC.L10N.register(
     "Actions" : "Gníomhartha",
     "Show details" : "Sonraí a thaispeáint",
     "is loading…" : "ag lódáil…",
+    "Switch to list view" : "Athraigh go dtí an amharc liosta",
+    "Switch to grid view" : "Téigh go dtí an radharc greille",
     "Filter view" : "Radharc scagaire",
     "Grid size" : "Méid an ghreille",
     "Small grid size" : "Méid beag eangaí",
     "Medium grid size" : "Méid greille meánach",
     "Large grid size" : "Méid eangach mór",
     "Show incompatible" : "Taispeáin neamh-chomhoiriúnach",
-    "Grid view" : "Radharc greille",
     "Force enable {suite}?" : "Cumasaigh {suite} iallach?",
     "Enabling {suite} requires force enabling the app. This may cause issues with your Nextcloud instance. Are you sure you want to proceed?" : "Éilíonn cumasú {suite} go gcuirfí an aip i ngníomh go foréigneach. D’fhéadfadh fadhbanna a bheith mar thoradh air seo le d’eispéireas Nextcloud. An bhfuil tú cinnte gur mian leat dul ar aghaidh?",
     "Force enable" : "Cumasaigh le fórsa",
@@ -162,6 +163,7 @@ OC.L10N.register(
     "An error occurred during the request. Unable to proceed." : "Tharla earráid le linn an iarratais. Ní féidir dul ar aghaidh.",
     "Could not update {app}. Please try again later." : "Níorbh fhéidir {app} a nuashonrú. Bain triail as arís níos déanaí, le do thoil.",
     "Could not update an app. Please try again later." : "Níorbh fhéidir aip a nuashonrú. Bain triail as arís níos déanaí, le do thoil.",
+    "Grid view" : "Radharc greille",
     "Could not update an exApp. Please try again later." : "Níorbh fhéidir exApp a nuashonrú. Bain triail as arís níos déanaí, le do thoil."
 },
 "nplurals=5; plural=(n==1 ? 0 : n==2 ? 1 : n<7 ? 2 : n<11 ? 3 : 4);");

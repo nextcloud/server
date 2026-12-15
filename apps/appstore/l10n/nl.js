@@ -11,13 +11,14 @@ OC.L10N.register(
     "Actions" : "Acties",
     "Show details" : "Details tonen",
     "is loading…" : "wordt geladen…",
+    "Switch to list view" : "Overschakelen naar lijstweergave",
+    "Switch to grid view" : "Overschakelen naar rasterweergave",
     "Filter view" : "Weergave filteren",
     "Grid size" : "Rastergrootte",
     "Small grid size" : "Kleine rastergrootte",
     "Medium grid size" : "Gemiddelde rastergrootte",
     "Large grid size" : "Grote rastergrootte",
     "Show incompatible" : "Incompatibele weergeven",
-    "Grid view" : "Rasterweergave",
     "Force enable {suite}?" : "{suite} geforceerd inschakelen?",
     "Enabling {suite} requires force enabling the app. This may cause issues with your Nextcloud instance. Are you sure you want to proceed?" : "Om {suite} in te schakelen, moet de app geforceerd worden ingeschakeld. Dit kan problemen veroorzaken met je Nextcloud-instantie. Weet je zeker dat je door wilt gaan?",
     "Force enable" : "Geforceerd inschakelen",
@@ -162,6 +163,7 @@ OC.L10N.register(
     "An error occurred during the request. Unable to proceed." : "Er is een fout opgetreden tijdens het verzoek. Kan niet doorgaan.",
     "Could not update {app}. Please try again later." : "Kan {app} niet bijwerken. Probeer het later opnieuw.",
     "Could not update an app. Please try again later." : "Kan een app niet bijwerken. Probeer het later opnieuw.",
+    "Grid view" : "Rasterweergave",
     "Could not update an exApp. Please try again later." : "Kan een ExApp niet bijwerken. Probeer het later opnieuw."
 },
 "nplurals=2; plural=(n != 1);");

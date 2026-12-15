@@ -9,13 +9,14 @@
     "Actions" : "اقدامات",
     "Show details" : "نمایش جزئیات",
     "is loading…" : "در حال بارگذاری…",
+    "Switch to list view" : "تغییر به نمای لیستی",
+    "Switch to grid view" : "تغییر به نمای شبکه",
     "Filter view" : "نمای فیلتر",
     "Grid size" : "اندازه شبکه",
     "Small grid size" : "اندازه شبکه کوچک",
     "Medium grid size" : "اندازه شبکه متوسط",
     "Large grid size" : "اندازه شبکه بزرگ",
     "Show incompatible" : "نمایش ناسازگارها",
-    "Grid view" : "نمای شبکه",
     "Force enable {suite}?" : "فعال‌سازی اجباری {suite}؟",
     "Enabling {suite} requires force enabling the app. This may cause issues with your Nextcloud instance. Are you sure you want to proceed?" : "فعال‌سازی {suite} نیاز به فعال‌سازی اجباری اپلیکیشن دارد. این ممکن است باعث ایجاد مشکل در نمونه نکست‌کلود شما شود. آیا مطمئن هستید که می‌خواهید ادامه دهید؟",
     "Force enable" : "فعال‌سازی اجباری",
@@ -155,6 +156,7 @@
     "Could not load app categories. Please try again later." : "بارگذاری دسته‌بندی‌های برنامه ممکن نیست. لطفاً بعداً دوباره تلاش کنید.",
     "Could not load apps list. Please try again later." : "بارگذاری لیست برنامه‌ها ممکن نیست. لطفاً بعداً دوباره تلاش کنید.",
     "Could not update the app. Please try again later." : "امکان به‌روزرسانی برنامه وجود نداشت. لطفاً بعداً دوباره تلاش کنید.",
-    "An error occurred during the request. Unable to proceed." : "در طول درخواست خطایی رخ داد. امکان ادامه وجود ندارد."
+    "An error occurred during the request. Unable to proceed." : "در طول درخواست خطایی رخ داد. امکان ادامه وجود ندارد.",
+    "Grid view" : "نمای شبکه"
 },"pluralForm" :"nplurals=2; plural=(n > 1);"
 }

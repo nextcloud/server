@@ -11,13 +11,14 @@ OC.L10N.register(
     "Actions" : "Actions",
     "Show details" : "Show details",
     "is loading…" : "is loading…",
+    "Switch to list view" : "Switch to list view",
+    "Switch to grid view" : "Switch to grid view",
     "Filter view" : "Filter view",
     "Grid size" : "Grid size",
     "Small grid size" : "Small grid size",
     "Medium grid size" : "Medium grid size",
     "Large grid size" : "Large grid size",
     "Show incompatible" : "Show incompatible",
-    "Grid view" : "Grid view",
     "Force enable {suite}?" : "Force enable {suite}?",
     "Enabling {suite} requires force enabling the app. This may cause issues with your Nextcloud instance. Are you sure you want to proceed?" : "Enabling {suite} requires force enabling the app. This may cause issues with your Nextcloud instance. Are you sure you want to proceed?",
     "Force enable" : "Force enable",
@@ -162,6 +163,7 @@ OC.L10N.register(
     "An error occurred during the request. Unable to proceed." : "An error occurred during the request. Unable to proceed.",
     "Could not update {app}. Please try again later." : "Could not update {app}. Please try again later.",
     "Could not update an app. Please try again later." : "Could not update an app. Please try again later.",
+    "Grid view" : "Grid view",
     "Could not update an exApp. Please try again later." : "Could not update an exApp. Please try again later."
 },
 "nplurals=2; plural=(n != 1);");
