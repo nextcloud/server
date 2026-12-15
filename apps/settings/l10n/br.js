@@ -171,6 +171,8 @@ OC.L10N.register(
     "All checks passed." : "Pep gwiriekadenn tremenat.",
     "There are some errors regarding your setup." : "Fazioù 'zo liammet do staliadur.",
     "There are some warnings regarding your setup." : "Diwal a zo liammet d'o staliadur.",
+    "Hide details" : "Skoachañ ar munudoù",
+    "Show details" : "Diskouel ar munudoù",
     "Current password" : "Ger-tremen hiziv",
     "Next" : "War-lerc'h",
     "Apply" : "Lakaat",

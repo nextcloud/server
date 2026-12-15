@@ -180,6 +180,8 @@ OC.L10N.register(
     "All checks passed." : "Ĉiuj testoj sukcese trapasitaj.",
     "There are some errors regarding your setup." : "Estas kelkaj eraroj pri via instalaĵo.",
     "There are some warnings regarding your setup." : "Estas kelkaj avertoj pri via instalaĵo.",
+    "Hide details" : "Kaŝi la detalojn",
+    "Show details" : "Montri la detalojn",
     "Current password" : "Nuna pasvorto",
     "Next" : "Posten",
     "Apply" : "Validigi",

@@ -144,6 +144,7 @@
     "Groups" : "Grupid",
     "Advanced" : "Seadistused oskuskasutajatele",
     "Expert" : "Ekspert",
+    "Failed to save settings" : "Seadistuste salvestamine ei õnnestunud",
     "The PHP LDAP module is not installed, the backend will not work. Please ask your system administrator to install it." : "PHP LDAP-i moodul pole paigaldatud ning seetõttu ühendamine taustateenusega ei ole võimalik. Palu oma halduril või peakasutajal see paigaldada.",
     "Select LDAP Config" : "Vali LDAP-i seadistus",
     "Create New Config" : "Loo uus seadistus",

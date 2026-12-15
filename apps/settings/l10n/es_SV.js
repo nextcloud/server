@@ -129,6 +129,7 @@ OC.L10N.register(
     "Security & setup warnings" : "Advertencias de seguridad y configuración",
     "Try again" : "Reintentar",
     "All checks passed." : "Pasaron todas las verificaciones. ",
+    "Hide details" : "Ocultar detalles",
     "Current password" : "Contraseña actual",
     "Apply" : "Aplicar",
     "Organization" : "Organización",
