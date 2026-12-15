@@ -1,11 +1,12 @@
 /* extracted by css-entry-points-plugin */
 @import './settings-settings-main-Ba7ALsXK.chunk.css';
-@import './common-el-C_oBIsvc.chunk.css';
-@import './common-et-ChMZ0yGO.chunk.css';
+@import './common-useViewerProps-C_oBIsvc.chunk.css';
+@import './common-id-ChMZ0yGO.chunk.css';
 @import './common-NcAppContent-Cl3uhtpo.chunk.css';
 @import './common-NcContent-CWXT3PKb.chunk.css';
 @import './common-NcPopover-CBXhbIir.chunk.css';
 @import './common-te-BJCrblXH.chunk.css';
-@import './common-CircleOutline-D0gubb8b.chunk.css';
-@import './common-sl-BotKuLqk.chunk.css';
-@import './common-NcAppNavigationItem-BpnrZ10C.chunk.css';
+@import './common-NcActionButton-D0gubb8b.chunk.css';
+@import './common-ArrowRight-BotKuLqk.chunk.css';
+@import './common-NcAppNavigationItem-CMv-8yr_.chunk.css';
+@import './common-NcAppNavigationCaption-DJsOIURe.chunk.css';
