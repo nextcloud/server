@@ -11,6 +11,10 @@ namespace OCA\Files_Versions\Tests\Service;
 use OC\Files\Node\NonExistingFile;
 use OC\Files\View;
 use OCA\Files_Versions\Db\VersionsMapper;
+use OCA\Files_Versions\Events\AbstractVersionDeletionEvent;
+use OCA\Files_Versions\Events\BeforeVersionDeletedEvent;
+use OCA\Files_Versions\Events\VersionDeletedEvent;
+use OCA\Files_Versions\Events\VersionDeletionTrigger;
 use OCA\Files_Versions\Expiration;
 use OCA\Files_Versions\Service\VersionsService;
 use OCA\Files_Versions\Versions\IVersionManager;
@@ -41,6 +45,8 @@ class VersionsServiceTest extends TestCase {
 	private VersionsService $versionsService;
 	/** @var list<string> */
 	private static array $deletedVersionPaths = [];
+	/** @var list<string> */
+	private static array $beforeDeletedVersionPaths = [];
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -115,7 +121,13 @@ class VersionsServiceTest extends TestCase {
 		$this->assertCount(2, $this->versionsService->getVersions('version_test', 'folder2/file4'));
 
 		$this->expireTimestamp = 150;
-		$this->versionsService->expireOlderThanMaxForUser('version_test');
+		$events = $this->captureVersionDeletedEvents(fn () => $this->versionsService->expireOlderThanMaxForUser('version_test'));
+		$this->assertEqualsCanonicalizing([
+			['version_test', '/file1', 100, VersionDeletionTrigger::Retention],
+			['version_test', '/folder1/file2', 100, VersionDeletionTrigger::Retention],
+			['version_test', '/folder2/file4', 100, VersionDeletionTrigger::Retention],
+		], $events);
+		$this->assertEqualsCanonicalizing(['/file1.v100', '/folder1/file2.v100', '/folder2/file4.v100'], self::$deletedVersionPaths);
 
 		$this->assertCount(1, $this->versionsService->getVersions('version_test', 'file1'));
 		$this->assertCount(1, $this->versionsService->getVersions('version_test', 'folder1/file2'));
@@ -148,7 +160,12 @@ class VersionsServiceTest extends TestCase {
 		// Half of the free quota is available for versions, so the 1200 bytes
 		// of versions exceed it. The oldest versions are deleted, but the two
 		// newest are kept even though the versions are still over quota.
-		$this->assertSame(600, $this->versionsService->expire('/folder/file.txt', 'version_quota_test'));
+		$events = $this->captureVersionDeletedEvents(fn () => $this->assertSame(600, $this->versionsService->expire('/folder/file.txt', 'version_quota_test')));
+		$this->assertEqualsCanonicalizing([
+			['version_quota_test', '/folder/file.txt', 1000, VersionDeletionTrigger::Quota],
+			['version_quota_test', '/folder/file.txt', 2000, VersionDeletionTrigger::Quota],
+		], $events);
+		$this->assertEqualsCanonicalizing(['/folder/file.txt.v1000', '/folder/file.txt.v2000'], self::$deletedVersionPaths);
 		$this->assertSame(['4000', '3000'], array_column($this->versionsService->getVersions('version_quota_test', '/folder/file.txt'), 'version'));
 	}
 
@@ -190,24 +207,67 @@ class VersionsServiceTest extends TestCase {
 		self::$deletedVersionPaths[] = $params['path'];
 	}
 
-	public function testDeleteHooksReportVersionPaths(): void {
+	public static function recordBeforeDeletedVersion(array $params): void {
+		self::$beforeDeletedVersionPaths[] = $params['path'];
+	}
+
+	public function testDeletionsReportVersionPaths(): void {
 		/** @var Folder $versionsFolder */
 		$versionsFolder = $this->userFolder->getParent()->newFolder('files_versions');
 		$versionsFolder->newFile('file.txt.v100', 'version');
 		$versionsFolder->newFile('deleted.txt.v200', 'version');
 		$file = $this->userFolder->newFile('file.txt', 'content');
 		$deleted = new NonExistingFile(Server::get(IRootFolder::class), new View(), '/version_test/files/deleted.txt');
-		self::$deletedVersionPaths = [];
-		\OC_Hook::connect('\OCP\Versions', 'delete', self::class, 'recordDeletedVersion');
 
-		try {
+		$events = $this->captureVersionDeletedEvents(function () use ($file, $deleted): void {
 			$this->versionsService->deleteRevision($file, 100);
 			$this->versionsService->markDeletedFile($deleted);
 			$this->versionsService->delete($deleted);
+		});
+
+		$this->assertSame(['/file.txt.v100', '/deleted.txt.v200'], self::$deletedVersionPaths);
+		$this->assertSame([
+			['version_test', '/file.txt', 100, VersionDeletionTrigger::Deleted],
+			['version_test', '/deleted.txt', 200, VersionDeletionTrigger::Deleted],
+		], $events);
+	}
+
+	/**
+	 * Record the deleted versions, the paths of the legacy delete hooks are recorded in self::$deletedVersionPaths
+	 *
+	 * Every deletion must be announced before it happens, with the same values.
+	 *
+	 * @return list<array{string, string, int, VersionDeletionTrigger}>
+	 */
+	private function captureVersionDeletedEvents(callable $action): array {
+		self::$deletedVersionPaths = [];
+		self::$beforeDeletedVersionPaths = [];
+		\OC_Hook::connect('\OCP\Versions', 'preDelete', self::class, 'recordBeforeDeletedVersion');
+		\OC_Hook::connect('\OCP\Versions', 'delete', self::class, 'recordDeletedVersion');
+		$events = [];
+		$beforeEvents = [];
+		$listener = function (AbstractVersionDeletionEvent $event) use (&$events, &$beforeEvents): void {
+			$values = [$event->getUserId(), $event->getPath(), $event->getRevision(), $event->getTrigger()];
+			if ($event instanceof BeforeVersionDeletedEvent) {
+				$beforeEvents[] = $values;
+			} else {
+				$events[] = $values;
+			}
+		};
+		$eventDispatcher = Server::get(IEventDispatcher::class);
+		$eventDispatcher->addListener(BeforeVersionDeletedEvent::class, $listener);
+		$eventDispatcher->addListener(VersionDeletedEvent::class, $listener);
+		try {
+			$action();
 		} finally {
+			$eventDispatcher->removeListener(BeforeVersionDeletedEvent::class, $listener);
+			$eventDispatcher->removeListener(VersionDeletedEvent::class, $listener);
+			\OC_Hook::clear('\OCP\Versions', 'preDelete');
 			\OC_Hook::clear('\OCP\Versions', 'delete');
 		}
 
-		$this->assertSame(['/file.txt.v100', '/deleted.txt.v200'], self::$deletedVersionPaths);
+		$this->assertSame($events, $beforeEvents);
+		$this->assertSame(self::$deletedVersionPaths, self::$beforeDeletedVersionPaths);
+		return $events;
 	}
 }
