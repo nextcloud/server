@@ -320,36 +320,39 @@ class Storage {
 		$sourcePath = ltrim($sourcePath, '/');
 		$targetPath = ltrim($targetPath, '/');
 
-		$rootView = new View('');
+		$rootFolder = Server::get(IRootFolder::class);
+		$move = $operation === 'rename';
+		try {
+			$targetIsFolder = $rootFolder->getUserFolder($targetOwner)->get($targetPath) instanceof Folder;
+		} catch (NotFoundException) {
+			$targetIsFolder = false;
+		}
+		$sourceVersionsPath = '/' . $sourceOwner . '/files_versions/' . $sourcePath;
 
-		// did we move a directory ?
-		if ($rootView->is_dir('/' . $targetOwner . '/files/' . $targetPath)) {
-			// does the directory exists for versions too ?
-			if ($rootView->is_dir('/' . $sourceOwner . '/files_versions/' . $sourcePath)) {
-				// create missing dirs if necessary
-				self::getVersionsFolderForFile($targetOwner, $targetPath);
-
-				// move the directory containing the versions
-				$rootView->$operation(
-					'/' . $sourceOwner . '/files_versions/' . $sourcePath,
-					'/' . $targetOwner . '/files_versions/' . $targetPath
-				);
+		if ($targetIsFolder) {
+			try {
+				$sourceVersions = $rootFolder->get($sourceVersionsPath);
+			} catch (NotFoundException) {
+				$sourceVersions = null;
+			}
+			if ($sourceVersions instanceof Folder) {
+				$targetParent = self::getVersionsFolderForFile($targetOwner, $targetPath);
+				self::copyOrMoveNode($sourceVersions, $targetParent, basename($targetPath), $move);
 			}
 		} elseif ($versions = Storage::getVersions($sourceOwner, '/' . $sourcePath)) {
-			// create missing dirs if necessary
-			self::getVersionsFolderForFile($targetOwner, $targetPath);
-
+			$targetParent = self::getVersionsFolderForFile($targetOwner, $targetPath);
 			foreach ($versions as $v) {
-				// move each version one by one to the target directory
-				$rootView->$operation(
-					'/' . $sourceOwner . '/files_versions/' . $sourcePath . '.v' . $v['version'],
-					'/' . $targetOwner . '/files_versions/' . $targetPath . '.v' . $v['version']
-				);
+				try {
+					$version = $rootFolder->get($sourceVersionsPath . '.v' . $v['version']);
+				} catch (NotFoundException) {
+					continue;
+				}
+				self::copyOrMoveNode($version, $targetParent, basename($targetPath) . '.v' . $v['version'], $move);
 			}
 		}
 
 		// if we moved versions directly for a file, schedule expiration check for that file
-		if (!$rootView->is_dir('/' . $targetOwner . '/files/' . $targetPath)) {
+		if (!$targetIsFolder) {
 			self::scheduleExpire($targetOwner, $targetPath);
 		}
 	}
