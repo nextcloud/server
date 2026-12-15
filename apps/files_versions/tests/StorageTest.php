@@ -108,9 +108,9 @@ class StorageTest extends TestCase {
 		Server::get(IUserManager::class)->get('version_quota_test')->setQuota('1 KB');
 
 		$userFolder = Server::get(IRootFolder::class)->getUserFolder('version_quota_test');
-		$userFolder->newFile('file.txt', 'content');
+		$userFolder->newFolder('folder')->newFile('file.txt', 'content');
 		/** @var Folder $versionsFolder */
-		$versionsFolder = $userFolder->getParent()->newFolder('files_versions');
+		$versionsFolder = $userFolder->getParent()->newFolder('files_versions/folder');
 		foreach ([1000, 2000, 3000, 4000] as $timestamp) {
 			$versionsFolder->newFile('file.txt.v' . $timestamp, str_repeat('a', 300));
 		}
@@ -118,7 +118,7 @@ class StorageTest extends TestCase {
 		// Half of the free quota is available for versions, so the 1200 bytes
 		// of versions exceed it. The oldest versions are deleted, but the two
 		// newest are kept even though the versions are still over quota.
-		$this->assertSame(600, Storage::expire('/file.txt', 'version_quota_test'));
-		$this->assertSame(['4000', '3000'], array_column(Storage::getVersions('version_quota_test', '/file.txt'), 'version'));
+		$this->assertSame(600, Storage::expire('/folder/file.txt', 'version_quota_test'));
+		$this->assertSame(['4000', '3000'], array_column(Storage::getVersions('version_quota_test', '/folder/file.txt'), 'version'));
 	}
 }

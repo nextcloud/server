@@ -502,61 +502,50 @@ class Storage {
 		if (empty($filename)) {
 			return $versions;
 		}
-		// fetch for old versions
-		$view = new View('/' . $uid . '/');
-
 		$pathinfo = pathinfo($filename);
 		$versionedFile = $pathinfo['basename'];
 
-		$dir = Filesystem::normalizePath(self::VERSIONS_ROOT . '/' . $pathinfo['dirname']);
-
-		$dirContent = false;
-		if ($view->is_dir($dir)) {
-			$dirContent = $view->opendir($dir);
+		try {
+			$dir = Server::get(IRootFolder::class)->get(Filesystem::normalizePath('/' . $uid . '/' . self::VERSIONS_ROOT . '/' . $pathinfo['dirname']));
+		} catch (NotFoundException) {
+			return $versions;
 		}
-
-		if ($dirContent === false) {
+		if (!$dir instanceof Folder) {
 			return $versions;
 		}
 
-		if (is_resource($dirContent)) {
-			while (($entryName = readdir($dirContent)) !== false) {
-				if (!Filesystem::isIgnoredDir($entryName)) {
-					$pathparts = pathinfo($entryName);
-					$filename = $pathparts['filename'];
-					if ($filename === $versionedFile) {
-						$pathparts = pathinfo($entryName);
-						$timestamp = substr($pathparts['extension'] ?? '', 1);
-						if (!is_numeric($timestamp)) {
-							Server::get(LoggerInterface::class)->error(
-								'Version file {path} has incorrect name format',
-								[
-									'path' => $entryName,
-									'app' => 'files_versions',
-								]
-							);
-							continue;
-						}
-						$filename = $pathparts['filename'];
-						$key = $timestamp . '#' . $filename;
-						$versions[$key]['version'] = $timestamp;
-						$versions[$key]['humanReadableTimestamp'] = self::getHumanReadableTimestamp((int)$timestamp);
-						if (empty($userFullPath)) {
-							$versions[$key]['preview'] = '';
-						} else {
-							/** @var IURLGenerator $urlGenerator */
-							$urlGenerator = Server::get(IURLGenerator::class);
-							$versions[$key]['preview'] = $urlGenerator->linkToRoute('files_version.Preview.getPreview',
-								['file' => $userFullPath, 'version' => $timestamp]);
-						}
-						$versions[$key]['path'] = Filesystem::normalizePath($pathinfo['dirname'] . '/' . $filename);
-						$versions[$key]['name'] = $versionedFile;
-						$versions[$key]['size'] = $view->filesize($dir . '/' . $entryName);
-						$versions[$key]['mimetype'] = Server::get(IMimeTypeDetector::class)->detectPath($versionedFile);
-					}
-				}
+		foreach ($dir->getDirectoryListing() as $entry) {
+			$entryName = $entry->getName();
+			$pathparts = pathinfo($entryName);
+			if ($pathparts['filename'] !== $versionedFile) {
+				continue;
 			}
-			closedir($dirContent);
+			$timestamp = substr($pathparts['extension'] ?? '', 1);
+			if (!is_numeric($timestamp)) {
+				Server::get(LoggerInterface::class)->error(
+					'Version file {path} has incorrect name format',
+					[
+						'path' => $entryName,
+						'app' => 'files_versions',
+					]
+				);
+				continue;
+			}
+			$key = $timestamp . '#' . $versionedFile;
+			$versions[$key]['version'] = $timestamp;
+			$versions[$key]['humanReadableTimestamp'] = self::getHumanReadableTimestamp((int)$timestamp);
+			if (empty($userFullPath)) {
+				$versions[$key]['preview'] = '';
+			} else {
+				/** @var IURLGenerator $urlGenerator */
+				$urlGenerator = Server::get(IURLGenerator::class);
+				$versions[$key]['preview'] = $urlGenerator->linkToRoute('files_version.Preview.getPreview',
+					['file' => $userFullPath, 'version' => $timestamp]);
+			}
+			$versions[$key]['path'] = Filesystem::normalizePath($pathinfo['dirname'] . '/' . $versionedFile);
+			$versions[$key]['name'] = $versionedFile;
+			$versions[$key]['size'] = $entry->getSize();
+			$versions[$key]['mimetype'] = Server::get(IMimeTypeDetector::class)->detectPath($versionedFile);
 		}
 
 		// sort with newest version first
@@ -696,27 +685,29 @@ class Storage {
 	 * @return array with contains two arrays 'all' which contains all versions sorted by age and 'by_file' which contains all versions sorted by filename
 	 */
 	private static function getAllVersions($uid) {
-		$view = new View('/' . $uid . '/');
-		$dirs = [self::VERSIONS_ROOT];
 		$versions = [];
+		try {
+			$versionsRoot = Server::get(IRootFolder::class)->get('/' . $uid . '/files_versions');
+		} catch (NotFoundException) {
+			$versionsRoot = null;
+		}
 
-		while (!empty($dirs)) {
-			$dir = array_pop($dirs);
-			$files = $view->getDirectoryContent($dir);
-
-			foreach ($files as $file) {
-				$fileData = $file->getData();
-				$filePath = $dir . '/' . $fileData['name'];
-				if ($file['type'] === 'dir') {
-					$dirs[] = $filePath;
-				} else {
-					$versionsBegin = strrpos($filePath, '.v');
-					$relPathStart = strlen(self::VERSIONS_ROOT);
-					$version = substr($filePath, $versionsBegin + 2);
-					$relpath = substr($filePath, $relPathStart, $versionsBegin - $relPathStart);
-					$key = $version . '#' . $relpath;
-					$versions[$key] = ['path' => $relpath, 'timestamp' => $version];
+		$folders = $versionsRoot instanceof Folder ? [$versionsRoot] : [];
+		while ($folder = array_pop($folders)) {
+			foreach ($folder->getDirectoryListing() as $node) {
+				if ($node instanceof Folder) {
+					$folders[] = $node;
+					continue;
 				}
+				$filePath = (string)$versionsRoot->getRelativePath($node->getPath());
+				$versionsBegin = strrpos($filePath, '.v');
+				if ($versionsBegin === false) {
+					continue;
+				}
+				$version = substr($filePath, $versionsBegin + 2);
+				$relpath = substr($filePath, 0, $versionsBegin);
+				$key = $version . '#' . $relpath;
+				$versions[$key] = ['path' => $relpath, 'timestamp' => $version, 'size' => $node->getSize()];
 			}
 		}
 
@@ -729,7 +720,7 @@ class Storage {
 		];
 
 		foreach ($versions as $key => $value) {
-			$size = $view->filesize(self::VERSIONS_ROOT . '/' . $value['path'] . '.v' . $value['timestamp']);
+			$size = $value['size'];
 			$filename = $value['path'];
 
 			$result['all'][$key]['version'] = $value['timestamp'];
