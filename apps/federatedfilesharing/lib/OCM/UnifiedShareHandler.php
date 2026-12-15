@@ -117,8 +117,11 @@ class UnifiedShareHandler {
 			$this->connection->commit();
 		} catch (Exception $exception) {
 			$this->connection->rollBack();
+			$this->sharingManager->discardPendingEvents();
 			throw $exception;
 		}
+
+		$this->sharingManager->dispatchPendingEvents();
 
 		$this->logger->info('Remote recipient {recipientId} declined share {shareId}', ['shareId' => $share->id, 'recipientId' => $recipient->id]);
 

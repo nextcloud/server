@@ -10,7 +10,10 @@ declare(strict_types=1);
 namespace OC\Sharing;
 
 use Exception;
+use NCU\Sharing\Event\PostShareDeletedEvent;
 use NCU\Sharing\Event\PostShareRecipientAddedEvent;
+use NCU\Sharing\Event\PostShareRecipientRemovedEvent;
+use NCU\Sharing\Event\PostShareSourceRemovedEvent;
 use NCU\Sharing\Event\PostShareStateUpdatedEvent;
 use NCU\Sharing\Event\SharesDefaultSetEvent;
 use NCU\Sharing\Event\SharesDeletedEvent;
@@ -370,6 +373,7 @@ final class SharingManager implements ISharingManager, IEventListener {
 		$properties = array_intersect_key($share->properties, array_flip($compatiblePropertyClasses));
 		$permissions = array_intersect_key($share->permissions, array_flip($compatiblePermissionsClasses));
 
+		$previousState = $share->state;
 		$share = new Share(
 			$share->id,
 			$share->owner,
@@ -389,6 +393,8 @@ final class SharingManager implements ISharingManager, IEventListener {
 			'sourceClass' => $source->class,
 			'sourceValue' => $source->value,
 		], 'unified_sharing.source.removed');
+
+		$this->pendingEvents[] = new PostShareSourceRemovedEvent($share, $source, $previousState);
 
 		return $share;
 	}
@@ -528,6 +534,14 @@ final class SharingManager implements ISharingManager, IEventListener {
 
 		$this->backend->removeShareRecipient($share->id, $recipient);
 
+		// $recipient can lack stored ID and secret, so we get it from the share
+		$removedRecipient = $recipient;
+		foreach ($share->recipients as $shareRecipient) {
+			if ($shareRecipient->equals($recipient)) {
+				$removedRecipient = $shareRecipient;
+				break;
+			}
+		}
 		$recipients = array_values(array_filter($share->recipients, static fn (ShareRecipient $shareRecipient): bool => !$shareRecipient->equals($recipient)));
 
 		$sourceClasses = array_map(static fn (ShareSource $source): string => $source->class, $share->sources);
@@ -536,6 +550,7 @@ final class SharingManager implements ISharingManager, IEventListener {
 
 		$properties = array_intersect_key($share->properties, array_flip($compatiblePropertyClasses));
 
+		$previousState = $share->state;
 		$share = new Share(
 			$share->id,
 			$share->owner,
@@ -556,6 +571,8 @@ final class SharingManager implements ISharingManager, IEventListener {
 			'recipientValue' => $recipient->value,
 			'instance' => $recipient->instance ?? 'local',
 		], 'unified_sharing.recipient.removed');
+
+		$this->pendingEvents[] = new PostShareRecipientRemovedEvent($share, $removedRecipient, $previousState);
 
 		return $share;
 	}
@@ -897,6 +914,7 @@ final class SharingManager implements ISharingManager, IEventListener {
 		], 'unified_sharing.share.deleted');
 
 		$this->eventDispatcher->dispatchTyped(new SharesDeletedEvent([$share->id]));
+		$this->pendingEvents[] = new PostShareDeletedEvent($share);
 	}
 
 	/**
