@@ -27,9 +27,12 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Deletes the versions that are past the retention period, or that use too much of the quota of a user
+ *
+ * @psalm-import-type VersionInfo from VersionsService
+ * @psalm-suppress ClassMustBeFinal For unit tests
  */
 class ExpireVersionsService {
-	public const DEFAULTMAXSIZE = 50; // unit: percentage; 50% of available disk space/quota
+	public const int DEFAULTMAXSIZE = 50; // unit: percentage; 50% of available disk space/quota
 
 	private const array MAX_VERSIONS_PER_INTERVAL = [
 		//first 10sec, one version every 2sec
@@ -58,6 +61,13 @@ class ExpireVersionsService {
 	}
 
 	/**
+	 * Add two file sizes, which are floats when they don't fit in an int
+	 */
+	private function addSize(int|float $size, int|float $add): int|float {
+		return Util::numericToNumber((float)$size + (float)$add);
+	}
+
+	/**
 	 * get current size of all versions from a given user
 	 *
 	 * @param string $user user who owns the versions
@@ -73,8 +83,8 @@ class ExpireVersionsService {
 	/**
 	 * Remove the named versions, and the versions that might be named, from a list of versions of files of a user
 	 *
-	 * @param array<string, array{path: string, version: int|string, ...}> $versions
-	 * @return array{0: array<string, array{path: string, version: int|string, ...}>, 1: array<string, VersionEntity>, 2: array<string, true>} the remaining versions, their database entries by version path, and the paths of the deleted files among them
+	 * @param array<string, VersionInfo> $versions
+	 * @return array{0: array<string, VersionInfo>, 1: array<string, VersionEntity>, 2: array<string, true>} the remaining versions, their database entries by version path, and the paths of the deleted files among them
 	 */
 	private function withoutNamedVersions(string $uid, array $versions): array {
 		$userFolder = $this->rootFolder->getUserFolder($uid);
@@ -118,28 +128,25 @@ class ExpireVersionsService {
 
 	/**
 	 * Delete an expired version with its database entry
-	 *
 	 */
 	private function deleteExpiredVersion(string $uid, string $versionPath, ?VersionEntity $versionEntity, VersionDeletionTrigger $trigger): void {
 		try {
 			$this->versionsService->deleteVersion($uid, $versionPath, $trigger);
-		} catch (NotPermittedException $e) {
-			$this->logger->error('Missing permissions to delete version for user {uid}: {path}', ['uid' => $uid, 'path' => $versionPath, 'app' => 'files_versions', 'exception' => $e]);
+		} catch (NotPermittedException $notPermittedException) {
+			$this->logger->error('Missing permissions to delete version for user {uid}: {path}', ['uid' => $uid, 'path' => $versionPath, 'app' => 'files_versions', 'exception' => $notPermittedException]);
 			return;
 		}
-		if ($versionEntity !== null) {
+		if ($versionEntity instanceof VersionEntity) {
 			$this->versionsMapper->delete($versionEntity);
 		}
 	}
 
 	/**
 	 * Expire the versions older than the maximum retention time, and the versions of deleted files
-	 *
-	 * @param string $uid
 	 */
-	public function expireOlderThanMaxForUser($uid) {
+	public function expireOlderThanMaxForUser(string $uid): void {
 		$threshold = $this->expiration->getMaxAgeAsTimestamp();
-		if (!$threshold) {
+		if ($threshold === false || $threshold === 0) {
 			return;
 		}
 
@@ -159,18 +166,18 @@ class ExpireVersionsService {
 
 	/**
 	 * get list of files we want to expire
-	 * @param array $versions list of versions
-	 * @param integer $time
+	 *
+	 * @param array<string, VersionInfo> $versions list of versions
 	 * @param bool $quotaExceeded is versions storage limit reached
-	 * @return array containing the list of to deleted versions and the size of them
+	 * @return array{0: array<string, string>, 1: int|float} the paths of the versions to delete by key, and their size
 	 */
-	protected function getExpireList($time, $versions, $quotaExceeded = false) {
+	protected function getExpireList(int $time, array $versions, bool $quotaExceeded = false): array {
 
 		if ($this->expiration->shouldAutoExpire()) {
 			// Exclude versions that are newer than the minimum age from the auto expiration logic.
 			$minAge = $this->expiration->getMinAgeAsTimestamp();
 			if ($minAge !== false) {
-				$versionsToAutoExpire = array_filter($versions, fn ($version) => $version['version'] < $minAge);
+				$versionsToAutoExpire = array_filter($versions, fn (array $version): bool => (int)$version['version'] < $minAge);
 			} else {
 				$versionsToAutoExpire = $versions;
 			}
@@ -183,13 +190,11 @@ class ExpireVersionsService {
 
 		foreach ($versions as $key => $version) {
 			if (!is_numeric($version['version'])) {
-				$this->logger->error(
-					'Found a non-numeric timestamp version: ' . json_encode($version),
-					['app' => 'files_versions']);
+				$this->logger->error('Found a non-numeric timestamp version', ['app' => 'files_versions', 'version' => $version]);
 				continue;
 			}
 			if ($this->expiration->isExpired((int)($version['version']), $quotaExceeded) && !isset($toDelete[$key])) {
-				$size += $version['size'];
+				$size = $this->addSize($size, $version['size']);
 				$toDelete[$key] = $version['path'] . '.v' . $version['version'];
 			}
 		}
@@ -199,11 +204,11 @@ class ExpireVersionsService {
 
 	/**
 	 * get list of files we want to expire
-	 * @param array $versions list of versions
-	 * @param integer $time
-	 * @return array containing the list of to deleted versions and the size of them
+	 *
+	 * @param array<string, VersionInfo> $versions list of versions, newest first
+	 * @return array{0: array<string, string>, 1: int|float} the paths of the versions to delete by key, and their size
 	 */
-	protected function getAutoExpireList($time, $versions) {
+	protected function getAutoExpireList(int $time, array $versions): array {
 		$size = 0;
 		$toDelete = [];  // versions we want to delete
 
@@ -211,29 +216,27 @@ class ExpireVersionsService {
 		$step = self::MAX_VERSIONS_PER_INTERVAL[$interval]['step'];
 		$nextInterval = $time - self::MAX_VERSIONS_PER_INTERVAL[$interval]['intervalEndsAfter'];
 
-		$firstVersion = reset($versions);
-
-		if ($firstVersion === false) {
+		$firstKey = array_key_first($versions);
+		if ($firstKey === null) {
 			return [$toDelete, $size];
 		}
 
-		$firstKey = key($versions);
-		$prevTimestamp = $firstVersion['version'];
-		$nextVersion = $firstVersion['version'] - $step;
+		$prevTimestamp = (int)$versions[$firstKey]['version'];
+		$nextVersion = $prevTimestamp - $step;
 		unset($versions[$firstKey]);
 
 		foreach ($versions as $key => $version) {
 			$newInterval = true;
 			while ($newInterval) {
 				if ($nextInterval === -1 || $prevTimestamp > $nextInterval) {
-					if ($version['version'] > $nextVersion) {
+					if ((int)$version['version'] > $nextVersion) {
 						//distance between two version too small, mark to delete
 						$toDelete[$key] = $version['path'] . '.v' . $version['version'];
-						$size += $version['size'];
+						$size = $this->addSize($size, $version['size']);
 						$this->logger->info('Mark to expire ' . $version['path'] . ' next version should be ' . $nextVersion . ' or smaller. (prevTimestamp: ' . $prevTimestamp . '; step: ' . $step, ['app' => 'files_versions']);
 					} else {
-						$nextVersion = $version['version'] - $step;
-						$prevTimestamp = $version['version'];
+						$prevTimestamp = (int)$version['version'];
+						$nextVersion = $prevTimestamp - $step;
 					}
 					$newInterval = false; // version checked so we can move to the next one
 				} else { // time to move on to the next interval
@@ -265,10 +268,10 @@ class ExpireVersionsService {
 	 *
 	 * @param string $filename path to file to expire
 	 * @param string $uid user for which to expire the version
-	 * @return bool|int|null
+	 * @return false|int|float the new size of the version history, false if the versions were not expired
 	 * @throws UserNotFoundException
 	 */
-	public function expire($filename, $uid) {
+	public function expire(string $filename, string $uid): false|int|float {
 
 		if ($this->expiration->isEnabled()) {
 			// get available disk space for user
@@ -284,7 +287,7 @@ class ExpireVersionsService {
 				if (!$this->rootFolder->getUserFolder($uid)->nodeExists($filename)) {
 					return false;
 				}
-			} catch (StorageNotAvailableException $e) {
+			} catch (StorageNotAvailableException) {
 				// if we can't check that the file hasn't been deleted we can only assume that it hasn't
 				// note that this `StorageNotAvailableException` is about the file the versions originate from,
 				// not the storage that the versions are stored on
@@ -297,23 +300,23 @@ class ExpireVersionsService {
 			$softQuota = true;
 			$quota = $user->getQuota();
 			if ($quota === 'none') {
-				$quota = $this->rootFolder->getUserFolder($uid)->getFreeSpace();
+				$quota = (float)$this->rootFolder->getUserFolder($uid)->getFreeSpace();
 				$softQuota = false;
 			} else {
-				$quota = Util::computerFileSize($quota);
+				$quota = (float)Util::computerFileSize($quota);
 			}
 
 			// make sure that we have the current size of the version history
-			$versionsSize = $this->getVersionsSize($uid);
+			$versionsSize = (float)$this->getVersionsSize($uid);
 
 			// calculate available space for version history
 			// subtract size of files and current versions size from quota
 			if ($quota >= 0) {
 				if ($softQuota) {
 					$userFolder = $this->rootFolder->getUserFolder($uid);
-					$free = $quota - $userFolder->getSize(false); // remaining free space for user
+					$free = $quota - (float)$userFolder->getSize(false); // remaining free space for user
 					if ($free > 0) {
-						$availableSpace = ($free * self::DEFAULTMAXSIZE / 100) - $versionsSize; // how much space can be used for versions
+						$availableSpace = ($free * (float)self::DEFAULTMAXSIZE / 100.0) - $versionsSize; // how much space can be used for versions
 					} else {
 						$availableSpace = $free - $versionsSize;
 					}
@@ -321,7 +324,7 @@ class ExpireVersionsService {
 					$availableSpace = $quota;
 				}
 			} else {
-				$availableSpace = PHP_INT_MAX;
+				$availableSpace = (float)PHP_INT_MAX;
 			}
 
 			// named versions are never expired
@@ -331,7 +334,7 @@ class ExpireVersionsService {
 			[$toDelete, $sizeOfDeletedVersions] = $this->getExpireList($time, $allVersions, $availableSpace <= 0);
 
 			// if still not enough free space we rearrange the versions from all files
-			if ($availableSpace + $sizeOfDeletedVersions <= 0) {
+			if ($availableSpace + (float)$sizeOfDeletedVersions <= 0) {
 				[$allVersions, $versionEntities] = $this->withoutNamedVersions($uid, $this->versionsService->getAllVersions($uid));
 				$versionsByFile = [];
 				foreach ($allVersions as $key => $version) {
@@ -343,11 +346,11 @@ class ExpireVersionsService {
 				foreach ($versionsByFile as $versions) {
 					[$toDeleteNew, $size] = $this->getExpireList($time, $versions, true);
 					$toDelete = array_merge($toDelete, $toDeleteNew);
-					$sizeOfDeletedVersions += $size;
+					$sizeOfDeletedVersions = $this->addSize($sizeOfDeletedVersions, $size);
 				}
 			}
-			$availableSpace = $availableSpace + $sizeOfDeletedVersions;
-			$versionsSize = $versionsSize - $sizeOfDeletedVersions;
+			$availableSpace += (float)$sizeOfDeletedVersions;
+			$versionsSize -= (float)$sizeOfDeletedVersions;
 
 			$propagator = $this->versionsService->getUserStoragePropagator($uid);
 			$propagator?->beginBatch();
@@ -369,14 +372,14 @@ class ExpireVersionsService {
 					$versionPath = $version['path'] . '.v' . $version['version'];
 					$this->deleteExpiredVersion($uid, $versionPath, $versionEntities[$versionPath] ?? null, VersionDeletionTrigger::Quota);
 					$this->logger->info('running out of space! Delete oldest version: ' . $versionPath, ['app' => 'files_versions']);
-					$versionsSize -= $version['size'];
-					$availableSpace += $version['size'];
+					$versionsSize -= (float)$version['size'];
+					$availableSpace += (float)$version['size'];
 				}
 			} finally {
 				$propagator?->commitBatch();
 			}
 
-			return $versionsSize; // finally return the new size of the version history
+			return Util::numericToNumber($versionsSize); // finally return the new size of the version history
 		}
 
 		return false;
