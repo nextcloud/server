@@ -2156,4 +2156,114 @@ class UserConfig implements IUserConfig {
 	public function ignoreLexiconAliases(bool $ignore): void {
 		$this->ignoreLexiconAliases = $ignore;
 	}
+
+	/**
+	 * Atomically add $step to an int config value and return the new value.
+	 * Creates the key with $default + $step if it does not exist yet.
+	 *
+	 * @param string $userId
+	 * @param string $app
+	 * @param string $key
+	 * @param int $step amount to add to the current value (may be negative to decrement)
+	 * @param int $default value used to initialise the key if it does not exist yet,
+	 *                     before $step is applied
+	 * @param int $flags bitmask of FLAG_* constants applied when the key is first
+	 *                   created (e.g. lexicon-driven storage options). Only plain
+	 *                   integer values can be incremented: FLAG_SENSITIVE is rejected
+	 *                   because the stored value would be encrypted, and indexed
+	 *                   values are unsupported because the indexed column is not
+	 *                   recomputed on increment.
+	 * @return int the value after incrementing
+	 * @since 33.0.8
+	 */
+	#[\Override]
+	public function atomicIncrement(
+		string $userId,
+		string $app,
+		string $key,
+		int $step = 1,
+		int $default = 0,
+		bool $lazy = false,
+		int $flags = 0,
+	): int {
+		$this->assertParams($userId, $app, $key);
+		$type = ValueType::INT;
+		if (!$this->matchAndApplyLexiconDefinition($userId, $app, $key, $lazy, $type, $flags)) {
+			return $default;
+		}
+
+		// Sensitive/indexed values are stored encrypted/derived and cannot be
+		// incremented in SQL. Guard against it rather than silently corrupting.
+		if (($flags & self::FLAG_SENSITIVE) === self::FLAG_SENSITIVE) {
+			throw new \InvalidArgumentException('sensitive values cannot be atomically incremented');
+		}
+		if (($flags & self::FLAG_INDEXED) === self::FLAG_INDEXED) {
+			throw new \InvalidArgumentException('indexed values cannot be atomically incremented');
+		}
+
+		// Ensure the row exists so the UPDATE below has something to hit.
+		// Insert the base value; if another request wins the race, ignore it.
+		try {
+			$insert = $this->connection->getQueryBuilder();
+			$insert->insert('preferences')
+				->setValue('userid', $insert->createNamedParameter($userId))
+				->setValue('appid', $insert->createNamedParameter($app))
+				->setValue('configkey', $insert->createNamedParameter($key))
+				->setValue('configvalue', $insert->createNamedParameter((string)$default));
+			if ($this->migrationCompleted) {
+				$insert->setValue('lazy', $insert->createNamedParameter($lazy ? 1 : 0, IQueryBuilder::PARAM_INT))
+					->setValue('type', $insert->createNamedParameter($type->value, IQueryBuilder::PARAM_INT))
+					->setValue('flags', $insert->createNamedParameter($flags, IQueryBuilder::PARAM_INT))
+					->setValue('indexed', $insert->createNamedParameter(''));
+			}
+			$insert->executeStatement();
+		} catch (DBException $e) {
+			if ($e->getReason() !== DBException::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
+				throw $e;
+			}
+			// row already exists — fall through to the atomic UPDATE
+		}
+
+		// Atomic increment in a single statement.
+		$update = $this->connection->getQueryBuilder();
+		$update->update('preferences')
+			->set('configvalue', $update->createFunction(
+				// configvalue is a text column: cast it, as PostgreSQL has no text + int
+				$update->expr()->castColumn('configvalue', IQueryBuilder::PARAM_INT) . ' + ' . $update->createNamedParameter($step, IQueryBuilder::PARAM_INT)
+			))
+			->where($update->expr()->eq('userid', $update->createNamedParameter($userId)))
+			->andWhere($update->expr()->eq('appid', $update->createNamedParameter($app)))
+			->andWhere($update->expr()->eq('configkey', $update->createNamedParameter($key)));
+		$update->executeStatement();
+
+		// Read back just this key's authoritative value from the DB.
+		$select = $this->connection->getQueryBuilder();
+		$select->select('configvalue')
+			->from('preferences')
+			->where($select->expr()->eq('userid', $select->createNamedParameter($userId)))
+			->andWhere($select->expr()->eq('appid', $select->createNamedParameter($app)))
+			->andWhere($select->expr()->eq('configkey', $select->createNamedParameter($key)));
+		$result = $select->executeQuery();
+		$newValue = (int)$result->fetchOne();
+		$result->closeCursor();
+
+		$entry = new UserConfigEntry(
+			value: (string)$newValue,
+			type: $type,
+			flags: $flags,
+			crypto: $this->crypto,
+		);
+
+		// Update only the matching key in the local cache, leaving the rest of
+		// the user's loaded config untouched
+		if ($lazy && isset($this->lazyCache[$userId])) {
+			/** @psalm-suppress InvalidArgument https://github.com/vimeo/psalm/issues/6350 */
+			$this->lazyCache[$userId][$app][$key] = $entry;
+		} elseif (!$lazy && isset($this->fastCache[$userId])) {
+			/** @psalm-suppress InvalidArgument https://github.com/vimeo/psalm/issues/6350 */
+			$this->fastCache[$userId][$app][$key] = $entry;
+		}
+
+		return $newValue;
+	}
 }
