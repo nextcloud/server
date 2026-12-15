@@ -39,6 +39,7 @@ use OCP\Files\IRootFolder;
 use OCP\Files\Mount\IMovableMount;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
+use OCP\Files\NotPermittedException;
 use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
@@ -437,7 +438,11 @@ class FileEventsListener implements IEventListener {
 		if ($oldPath === null || $newPath === null) {
 			return;
 		}
-		Storage::renameOrCopy($oldPath, $newPath, 'rename');
+		try {
+			Storage::renameOrCopy($oldPath, $newPath, 'rename');
+		} catch (NotPermittedException $e) {
+			$this->logger->warning('Could not move the versions of {path}', ['path' => $newPath, 'exception' => $e]);
+		}
 	}
 
 	/**
@@ -459,7 +464,11 @@ class FileEventsListener implements IEventListener {
 		if ($oldPath === null || $newPath === null) {
 			return;
 		}
-		Storage::renameOrCopy($oldPath, $newPath, 'copy');
+		try {
+			Storage::renameOrCopy($oldPath, $newPath, 'copy');
+		} catch (NotPermittedException $e) {
+			$this->logger->warning('Could not copy the versions of {path}', ['path' => $newPath, 'exception' => $e]);
+		}
 	}
 
 	/**

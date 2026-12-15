@@ -319,6 +319,20 @@ class VersioningTest extends \Test\TestCase {
 		$this->assertTrue($this->rootView->file_exists($v2Renamed), 'version 2 of renamed file exists');
 	}
 
+	public function testRenameSkipsVersionsWhenAFileBlocksTheTargetVersionsFolder(): void {
+		Filesystem::file_put_contents('test.txt', 'test file');
+		Filesystem::mkdir('folder');
+		$version = self::USERS_VERSIONS_ROOT . '/test.txt.v' . (time() - 60);
+		$this->rootView->file_put_contents($version, 'version');
+		$this->rootView->file_put_contents(self::USERS_VERSIONS_ROOT . '/folder', 'not a folder');
+
+		$this->assertTrue(Filesystem::rename('test.txt', 'folder/test.txt'));
+
+		$this->assertSame([], \OC_Hook::$thrownExceptions, 'no hook failed');
+		$this->assertTrue(Filesystem::file_exists('folder/test.txt'));
+		$this->assertTrue($this->rootView->file_exists($version), 'the version stays with the old path');
+	}
+
 	public function testRenameInSharedFolder(): void {
 		Filesystem::mkdir('folder1');
 		Filesystem::mkdir('folder1/folder2');

@@ -334,7 +334,7 @@ class Storage {
 			// does the directory exists for versions too ?
 			if ($rootView->is_dir('/' . $sourceOwner . '/files_versions/' . $sourcePath)) {
 				// create missing dirs if necessary
-				self::createMissingDirectories($targetPath, new View('/' . $targetOwner));
+				self::getVersionsFolderForFile($targetOwner, $targetPath);
 
 				// move the directory containing the versions
 				$rootView->$operation(
@@ -344,7 +344,7 @@ class Storage {
 			}
 		} elseif ($versions = Storage::getVersions($sourceOwner, '/' . $sourcePath)) {
 			// create missing dirs if necessary
-			self::createMissingDirectories($targetPath, new View('/' . $targetOwner));
+			self::getVersionsFolderForFile($targetOwner, $targetPath);
 
 			foreach ($versions as $v) {
 				// move each version one by one to the target directory
@@ -1005,22 +1005,46 @@ class Storage {
 	}
 
 	/**
-	 * Create recursively missing directories inside of files_versions
-	 * that match the given path to a file.
+	 * Get the folder inside files_versions that holds the versions of a file,
+	 * creating it if it is missing.
 	 *
-	 * @param string $filename $path to a file, relative to the user's
-	 *                         "files" folder
-	 * @param View $view view on data/user/
+	 * @param string $filename path to a file, relative to the user's "files" folder
+	 * @throws NotPermittedException if a file is in the way of the folder
 	 */
-	public static function createMissingDirectories($filename, $view) {
-		$dirname = Filesystem::normalizePath(dirname($filename));
-		$dirParts = explode('/', $dirname);
-		$dir = '/files_versions';
-		foreach ($dirParts as $part) {
-			$dir = $dir . '/' . $part;
-			if (!$view->file_exists($dir)) {
-				$view->mkdir($dir);
+	public static function getVersionsFolderForFile(string $uid, string $filename): Folder {
+		$folder = Server::get(IRootFolder::class)->getUserFolder($uid)->getParent();
+		foreach (explode('/', 'files_versions/' . trim(dirname($filename), '/')) as $part) {
+			if ($part === '' || $part === '.') {
+				continue;
 			}
+			try {
+				$child = $folder->get($part);
+			} catch (NotFoundException) {
+				$child = $folder->newFolder($part);
+			}
+			if (!$child instanceof Folder) {
+				throw new NotPermittedException('Can not create versions folder for ' . $filename . ', a file with the same name exists');
+			}
+			$folder = $child;
+		}
+		return $folder;
+	}
+
+	/**
+	 * Copy or move a file or folder of versions
+	 */
+	public static function copyOrMoveNode(FileInfo $source, Folder $targetParent, string $targetName, bool $move): bool {
+		$targetPath = $targetParent->getPath() . '/' . $targetName;
+		try {
+			$node = $source instanceof Node ? $source : Server::get(IRootFolder::class)->get($source->getPath());
+			if ($move) {
+				$node->move($targetPath);
+			} else {
+				$node->copy($targetPath);
+			}
+			return true;
+		} catch (NotFoundException|NotPermittedException) {
+			return false;
 		}
 	}
 
