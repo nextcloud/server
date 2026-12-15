@@ -9,7 +9,8 @@ import { clearState } from '../../support/commonUtils'
 
 const admin = new User('admin', 'admin')
 
-describe('Settings: Change user properties', function() {
+// Skipped as this crashes the Electron renderer in the CI, at a different test each time
+describe.skip('Settings: Change user properties', function() {
 	let user: User
 
 	beforeEach(function() {
