@@ -31,6 +31,7 @@ export default defineConfig([
 				PRODUCTION: 'readonly',
 				// build/supported-browsers.ts
 				__SUPPORTED_BROWSERS_REGEXP__: 'readonly',
+				__MINIMUM_CHROMIUM_VERSION__: 'readonly',
 			},
 		},
 	},
