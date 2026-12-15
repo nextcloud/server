@@ -19,7 +19,6 @@ use OCP\AppFramework\OCSController;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IConfig;
 use OCP\IRequest;
-use OCP\IUserSession;
 use OCP\Security\Bruteforce\MaxDelayReached;
 use OCP\Server;
 use OCP\Util;
@@ -74,8 +73,9 @@ require_once __DIR__ . '/../lib/OC.php';
 			// FIXME: this should ideally appear after handleLogin but will cause
 			// side effects in existing apps
 			$appManager->loadApps();
-			if (!Server::get(IUserSession::class)->isLoggedIn()) {
-				OC::handleLogin($request);
+			$userSession = Server::get(\OC\User\Session::class);
+			if (!$userSession->isLoggedIn()) {
+				$userSession->handleLogin($request);
 			}
 		} else {
 			$appManager->loadApps(['core']);
