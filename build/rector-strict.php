@@ -20,6 +20,7 @@ return (require __DIR__ . '/rector-shared.php')
 		$nextcloudDir . '/apps/appstore',
 		$nextcloudDir . '/apps/dav/lib/Connector/Sabre/Node.php',
 		$nextcloudDir . '/apps/files_versions/lib/Versions/IMetadataVersion.php',
+		$nextcloudDir . '/apps/files_versions/lib/BackgroundJob/ExpireFileVersions.php',
 		$nextcloudDir . '/apps/files_versions/lib/Events/AbstractVersionDeletionEvent.php',
 		$nextcloudDir . '/apps/files_versions/lib/Events/BeforeVersionDeletedEvent.php',
 		$nextcloudDir . '/apps/files_versions/lib/Events/VersionDeletedEvent.php',

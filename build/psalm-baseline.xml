@@ -3944,11 +3944,6 @@
       <code><![CDATA[getChild]]></code>
     </InvalidNullableReturnType>
   </file>
-  <file src="apps/files_versions/lib/Service/VersionsService.php">
-    <DeprecatedInterface>
-      <code><![CDATA[private]]></code>
-    </DeprecatedInterface>
-  </file>
   <file src="apps/files_versions/lib/Versions/VersionManager.php">
     <ArgumentTypeCoercion>
       <code><![CDATA[$node]]></code>

@@ -11,14 +11,14 @@ namespace OCA\Files_Versions\Service;
 use OC\Files\Filesystem;
 use OC\Files\ObjectStore\ObjectStoreStorage;
 use OCA\Files_Sharing\SharedMount;
-use OCA\Files_Versions\Command\Expire;
+use OCA\Files_Versions\BackgroundJob\ExpireFileVersions;
 use OCA\Files_Versions\Events\BeforeVersionDeletedEvent;
 use OCA\Files_Versions\Events\CreateVersionEvent;
 use OCA\Files_Versions\Events\VersionDeletedEvent;
 use OCA\Files_Versions\Events\VersionDeletionTrigger;
 use OCA\Files_Versions\Expiration;
 use OCA\Files_Versions\Versions\IVersionManager;
-use OCP\Command\IBus;
+use OCP\BackgroundJob\IJobList;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Cache\IPropagator;
@@ -72,7 +72,7 @@ class VersionsService {
 		private readonly IEventDispatcher $eventDispatcher,
 		private readonly IVersionManager $versionManager,
 		private readonly Expiration $expiration,
-		private readonly IBus $bus,
+		private readonly IJobList $jobList,
 		private readonly IMimeTypeDetector $mimeTypeDetector,
 		private readonly IDBConnection $connection,
 		private readonly LoggerInterface $logger,
@@ -626,8 +626,7 @@ class VersionsService {
 	public function scheduleExpire(string $uid, string $fileName): void {
 		// let the admin disable auto expire
 		if ($this->expiration->isEnabled()) {
-			$command = new Expire($uid, $fileName);
-			$this->bus->push($command);
+			$this->jobList->add(ExpireFileVersions::class, ['uid' => $uid, 'path' => $fileName]);
 		}
 	}
 
