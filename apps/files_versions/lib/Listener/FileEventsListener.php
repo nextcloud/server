@@ -72,6 +72,7 @@ class FileEventsListener implements IEventListener {
 		private IVersionManager $versionManager,
 		private IMimeTypeLoader $mimeTypeLoader,
 		private IUserSession $userSession,
+		private Storage $storage,
 		private LoggerInterface $logger,
 	) {
 	}
@@ -289,7 +290,7 @@ class FileEventsListener implements IEventListener {
 			return;
 		}
 
-		$result = Storage::store($node);
+		$result = $this->storage->store($node);
 
 		// Store the result of the version creation so it can be used in post_write_hook.
 		$this->writeHookInfo[$node->getId()] = [
@@ -392,7 +393,7 @@ class FileEventsListener implements IEventListener {
 		}
 		$node = $this->versionsDeleted[$path];
 		unset($this->versionsDeleted[$path]);
-		Storage::delete($node);
+		$this->storage->delete($node);
 		// If no new version was stored in the FS, no new version should be added in the DB.
 		// So we simply update the associated version.
 		if ($node instanceof File && $this->versionManager instanceof INeedSyncVersionBackend) {
@@ -408,7 +409,7 @@ class FileEventsListener implements IEventListener {
 		if ($path === null) {
 			return;
 		}
-		Storage::markDeletedFile($node);
+		$this->storage->markDeletedFile($node);
 		$this->versionsDeleted[$node->getPath()] = $node;
 	}
 
@@ -434,7 +435,7 @@ class FileEventsListener implements IEventListener {
 			return;
 		}
 		try {
-			Storage::renameOrCopy($source, $target, 'rename');
+			$this->storage->renameOrCopy($source, $target, 'rename');
 		} catch (NotPermittedException $e) {
 			$this->logger->warning('Could not move the versions of {path}', ['path' => $newPath, 'exception' => $e]);
 		}
@@ -460,7 +461,7 @@ class FileEventsListener implements IEventListener {
 			return;
 		}
 		try {
-			Storage::renameOrCopy($source, $target, 'copy');
+			$this->storage->renameOrCopy($source, $target, 'copy');
 		} catch (NotPermittedException $e) {
 			$this->logger->warning('Could not copy the versions of {path}', ['path' => $newPath, 'exception' => $e]);
 		}
@@ -469,7 +470,7 @@ class FileEventsListener implements IEventListener {
 	/**
 	 * Remember owner and the owner path of the source file.
 	 * If the file already exists, then it was a upload of a existing file
-	 * over the web interface and we call Storage::store() directly
+	 * over the web interface and we call $this->storage->store() directly
 	 *
 	 *
 	 */
@@ -496,9 +497,9 @@ class FileEventsListener implements IEventListener {
 		}
 
 		if ($this->rootFolder->nodeExists($target->getPath())) {
-			Storage::store($target);
+			$this->storage->store($target);
 		} else {
-			Storage::setSourcePathAndUser($source);
+			$this->storage->setSourcePathAndUser($source);
 		}
 	}
 

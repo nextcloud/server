@@ -15,7 +15,6 @@ use OC\Files\Search\SearchComparison;
 use OC\Files\Search\SearchQuery;
 use OC\User\NoUserException;
 use OCA\Files_Sharing\SharedMount;
-use OCA\Files_Versions\AppInfo\Application;
 use OCA\Files_Versions\Command\Expire;
 use OCA\Files_Versions\Db\VersionsMapper;
 use OCA\Files_Versions\Events\CreateVersionEvent;
@@ -43,7 +42,6 @@ use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Lock\ILockingProvider;
-use OCP\Server;
 use OCP\User\Exceptions\UserNotFoundException;
 use OCP\Util;
 use Psr\Log\LoggerInterface;
@@ -57,16 +55,19 @@ class Storage {
 	public const DELETE_TRIGGER_RETENTION_CONSTRAINT = 1;
 	public const DELETE_TRIGGER_QUOTA_EXCEEDED = 2;
 
-	// files for which we can remove the versions after the delete operation was successful
 	/**
-	 * @psalm-suppress ImpureStaticProperty
+	 * Owner and owner path of files for which we can remove the versions after the delete operation was successful
+	 *
+	 * @var array<string, array{0: string, 1: string}|null>
 	 */
-	private static array $deletedFiles = [];
+	private array $deletedFiles = [];
 
 	/**
-	 * @psalm-suppress ImpureStaticProperty
+	 * Owner and owner path of the sources of running renames and copies
+	 *
+	 * @var array<string, array{0: string, 1: string}|null>
 	 */
-	private static array $sourcePathAndUser = [];
+	private array $sourcePathAndUser = [];
 
 	private const array MAX_VERSIONS_PER_INTERVAL = [
 		//first 10sec, one version every 2sec
@@ -83,8 +84,21 @@ class Storage {
 		6 => ['intervalEndsAfter' => -1,      'step' => 604800],
 	];
 
-	/** @var Application */
-	private static $application;
+	public function __construct(
+		private readonly IRootFolder $rootFolder,
+		private readonly IUserManager $userManager,
+		private readonly IUserSession $userSession,
+		private readonly IEventDispatcher $eventDispatcher,
+		private readonly IVersionManager $versionManager,
+		private readonly VersionsMapper $versionsMapper,
+		private readonly Expiration $expiration,
+		private readonly IBus $bus,
+		private readonly ISetupManager $setupManager,
+		private readonly IMimeTypeDetector $mimeTypeDetector,
+		private readonly IURLGenerator $urlGenerator,
+		private readonly LoggerInterface $logger,
+	) {
+	}
 
 	/**
 	 * Get the owner of a file and the path of the file relative to the owner's files folder
@@ -94,20 +108,20 @@ class Storage {
 	 *
 	 * @return array{0: string, 1: string}|null
 	 */
-	public static function getOwnerAndPath(FileInfo $file): ?array {
+	public function getOwnerAndPath(FileInfo $file): ?array {
 		try {
 			$owner = $file->getOwner()?->getUID();
 		} catch (NotFoundException) {
 			$owner = null;
 		}
-		if ($owner === null || !Server::get(IUserManager::class)->userExists($owner)) {
-			$owner = Server::get(IUserSession::class)->getUser()?->getUID();
+		if ($owner === null || !$this->userManager->userExists($owner)) {
+			$owner = $this->userSession->getUser()?->getUID();
 		}
 		if ($owner === null) {
 			return null;
 		}
 
-		$ownerFolder = Server::get(IRootFolder::class)->getUserFolder($owner);
+		$ownerFolder = $this->rootFolder->getUserFolder($owner);
 		$path = $ownerFolder->getRelativePath($file->getPath());
 		if ($path === null) {
 			$fileId = $file->getId();
@@ -127,8 +141,8 @@ class Storage {
 	/**
 	 * Remember the owner and the owner path of the source of a rename or copy
 	 */
-	public static function setSourcePathAndUser(Node $source): void {
-		self::$sourcePathAndUser[$source->getPath()] = self::getOwnerAndPath($source);
+	public function setSourcePathAndUser(Node $source): void {
+		$this->sourcePathAndUser[$source->getPath()] = $this->getOwnerAndPath($source);
 	}
 
 	/**
@@ -136,9 +150,9 @@ class Storage {
 	 *
 	 * @return array{0: string, 1: string}|null
 	 */
-	public static function getSourcePathAndUser(Node $source): ?array {
-		$ownerAndPath = self::$sourcePathAndUser[$source->getPath()] ?? null;
-		unset(self::$sourcePathAndUser[$source->getPath()]);
+	public function getSourcePathAndUser(Node $source): ?array {
+		$ownerAndPath = $this->sourcePathAndUser[$source->getPath()] ?? null;
+		unset($this->sourcePathAndUser[$source->getPath()]);
 		return $ownerAndPath;
 	}
 
@@ -147,9 +161,9 @@ class Storage {
 	 *
 	 * @param string $user user who owns the versions
 	 */
-	private static function getVersionsSize(string $user): int|float {
+	private function getVersionsSize(string $user): int|float {
 		try {
-			return Server::get(IRootFolder::class)->get('/' . $user . '/files_versions')->getSize();
+			return $this->rootFolder->get('/' . $user . '/files_versions')->getSize();
 		} catch (NotFoundException) {
 			return 0;
 		}
@@ -158,7 +172,7 @@ class Storage {
 	/**
 	 * store a new version of a file.
 	 */
-	public static function store(Node $node) {
+	public function store(Node $node) {
 		// if the file gets streamed we need to remove the .part extension
 		// to get the right target
 		$path = $node->getPath();
@@ -166,12 +180,9 @@ class Storage {
 			$path = substr($path, 0, -5);
 		}
 
-		/** @var IRootFolder $rootFolder */
-		$rootFolder = Server::get(IRootFolder::class);
-
 		// we only handle existing files
 		try {
-			$file = $rootFolder->get($path);
+			$file = $this->rootFolder->get($path);
 		} catch (NotFoundException) {
 			return false;
 		}
@@ -182,11 +193,9 @@ class Storage {
 		// the node path starts with the user whose files it was accessed through
 		$uid = explode('/', $path, 3)[1] ?? '';
 
-		$eventDispatcher = Server::get(IEventDispatcher::class);
-
 		$mount = $file->getMountPoint();
 		if ($mount instanceof SharedMount) {
-			$ownerFolder = $rootFolder->getUserFolder($mount->getShare()->getShareOwner());
+			$ownerFolder = $this->rootFolder->getUserFolder($mount->getShare()->getShareOwner());
 			$ownerNode = $ownerFolder->getFirstNodeById($file->getId());
 			if ($ownerNode) {
 				$file = $ownerNode;
@@ -194,9 +203,7 @@ class Storage {
 			}
 		}
 
-		/** @var IUserManager $userManager */
-		$userManager = Server::get(IUserManager::class);
-		$user = $userManager->get($uid);
+		$user = $this->userManager->get($uid);
 
 		if (!$user) {
 			return false;
@@ -208,28 +215,25 @@ class Storage {
 		}
 
 		$event = new CreateVersionEvent($file);
-		$eventDispatcher->dispatchTyped($event);
-		$eventDispatcher->dispatch('OCA\Files_Versions::createVersion', $event);
+		$this->eventDispatcher->dispatchTyped($event);
+		$this->eventDispatcher->dispatch('OCA\Files_Versions::createVersion', $event);
 		if ($event->shouldCreateVersion() === false) {
 			return false;
 		}
 
-		/** @var IVersionManager $versionManager */
-		$versionManager = Server::get(IVersionManager::class);
-
-		$versionManager->createVersion($user, $file);
+		$this->versionManager->createVersion($user, $file);
 	}
 
 	/**
 	 * mark file as deleted so that we can remove the versions if the file is gone
 	 */
-	public static function markDeletedFile(Node $node): void {
-		self::$deletedFiles[$node->getPath()] = self::getOwnerAndPath($node);
+	public function markDeletedFile(Node $node): void {
+		$this->deletedFiles[$node->getPath()] = $this->getOwnerAndPath($node);
 	}
 
-	private static function getUserStoragePropagator(string $uid): ?IPropagator {
+	private function getUserStoragePropagator(string $uid): ?IPropagator {
 		try {
-			return Server::get(IRootFolder::class)->getUserFolder($uid)->getStorage()->getPropagator();
+			return $this->rootFolder->getUserFolder($uid)->getStorage()->getPropagator();
 		} catch (\Exception) {
 			return null;
 		}
@@ -241,9 +245,9 @@ class Storage {
 	 * @param string $uid owner of the version
 	 * @param string $path path of the version, relative to the owner's files_versions folder
 	 */
-	protected static function deleteVersion(string $uid, string $path): void {
+	protected function deleteVersion(string $uid, string $path): void {
 		try {
-			Server::get(IRootFolder::class)->get('/' . $uid . '/files_versions/' . ltrim($path, '/'))->delete();
+			$this->rootFolder->get('/' . $uid . '/files_versions/' . ltrim($path, '/'))->delete();
 		} catch (NotFoundException) {
 		}
 	}
@@ -251,24 +255,24 @@ class Storage {
 	/**
 	 * Delete versions of a file once the file itself is gone
 	 */
-	public static function delete(Node $node): void {
-		$ownerAndPath = self::$deletedFiles[$node->getPath()] ?? null;
-		unset(self::$deletedFiles[$node->getPath()]);
-		if ($ownerAndPath === null || Server::get(IRootFolder::class)->nodeExists($node->getPath())) {
+	public function delete(Node $node): void {
+		$ownerAndPath = $this->deletedFiles[$node->getPath()] ?? null;
+		unset($this->deletedFiles[$node->getPath()]);
+		if ($ownerAndPath === null || $this->rootFolder->nodeExists($node->getPath())) {
 			return;
 		}
 		[$uid, $filename] = $ownerAndPath;
 
-		$versions = self::getVersions($uid, $filename);
+		$versions = $this->getVersions($uid, $filename);
 		if (empty($versions)) {
 			return;
 		}
-		$propagator = self::getUserStoragePropagator($uid);
+		$propagator = $this->getUserStoragePropagator($uid);
 		$propagator?->beginBatch();
 		try {
 			foreach ($versions as $v) {
 				\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $filename . $v['version'], 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
-				self::deleteVersion($uid, $filename . '.v' . $v['version']);
+				$this->deleteVersion($uid, $filename . '.v' . $v['version']);
 				\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $filename . $v['version'], 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
 			}
 		} finally {
@@ -279,14 +283,14 @@ class Storage {
 	/**
 	 * Delete a version of a file
 	 */
-	public static function deleteRevision(FileInfo $sourceFile, int $revision): void {
-		$ownerAndPath = self::getOwnerAndPath($sourceFile);
+	public function deleteRevision(FileInfo $sourceFile, int $revision): void {
+		$ownerAndPath = $this->getOwnerAndPath($sourceFile);
 		if ($ownerAndPath === null) {
 			return;
 		}
 		[$uid, $filename] = $ownerAndPath;
 		\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $filename . $revision, 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
-		self::deleteVersion($uid, $filename . '.v' . $revision);
+		$this->deleteVersion($uid, $filename . '.v' . $revision);
 		\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $filename . $revision, 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
 	}
 
@@ -295,15 +299,15 @@ class Storage {
 	 *
 	 * @param string $operation can be 'copy' or 'rename'
 	 */
-	public static function renameOrCopy(Node $source, Node $target, string $operation) {
+	public function renameOrCopy(Node $source, Node $target, string $operation) {
 		// it was a upload of a existing file if no old path exists
 		// in this case the pre-hook already called the store method and we can
 		// stop here
-		$sourceOwnerAndPath = self::getSourcePathAndUser($source);
+		$sourceOwnerAndPath = $this->getSourcePathAndUser($source);
 		if ($sourceOwnerAndPath === null) {
 			return true;
 		}
-		$targetOwnerAndPath = self::getOwnerAndPath($target);
+		$targetOwnerAndPath = $this->getOwnerAndPath($target);
 		if ($targetOwnerAndPath === null) {
 			return true;
 		}
@@ -313,10 +317,9 @@ class Storage {
 		$sourcePath = ltrim($sourcePath, '/');
 		$targetPath = ltrim($targetPath, '/');
 
-		$rootFolder = Server::get(IRootFolder::class);
 		$move = $operation === 'rename';
 		try {
-			$targetIsFolder = $rootFolder->getUserFolder($targetOwner)->get($targetPath) instanceof Folder;
+			$targetIsFolder = $this->rootFolder->getUserFolder($targetOwner)->get($targetPath) instanceof Folder;
 		} catch (NotFoundException) {
 			$targetIsFolder = false;
 		}
@@ -324,29 +327,29 @@ class Storage {
 
 		if ($targetIsFolder) {
 			try {
-				$sourceVersions = $rootFolder->get($sourceVersionsPath);
+				$sourceVersions = $this->rootFolder->get($sourceVersionsPath);
 			} catch (NotFoundException) {
 				$sourceVersions = null;
 			}
 			if ($sourceVersions instanceof Folder) {
-				$targetParent = self::getVersionsFolderForFile($targetOwner, $targetPath);
-				self::copyOrMoveNode($sourceVersions, $targetParent, basename($targetPath), $move);
+				$targetParent = $this->getVersionsFolderForFile($targetOwner, $targetPath);
+				$this->copyOrMoveNode($sourceVersions, $targetParent, basename($targetPath), $move);
 			}
-		} elseif ($versions = Storage::getVersions($sourceOwner, '/' . $sourcePath)) {
-			$targetParent = self::getVersionsFolderForFile($targetOwner, $targetPath);
+		} elseif ($versions = $this->getVersions($sourceOwner, '/' . $sourcePath)) {
+			$targetParent = $this->getVersionsFolderForFile($targetOwner, $targetPath);
 			foreach ($versions as $v) {
 				try {
-					$version = $rootFolder->get($sourceVersionsPath . '.v' . $v['version']);
+					$version = $this->rootFolder->get($sourceVersionsPath . '.v' . $v['version']);
 				} catch (NotFoundException) {
 					continue;
 				}
-				self::copyOrMoveNode($version, $targetParent, basename($targetPath) . '.v' . $v['version'], $move);
+				$this->copyOrMoveNode($version, $targetParent, basename($targetPath) . '.v' . $v['version'], $move);
 			}
 		}
 
 		// if we moved versions directly for a file, schedule expiration check for that file
 		if (!$targetIsFolder) {
-			self::scheduleExpire($targetOwner, $targetPath);
+			$this->scheduleExpire($targetOwner, $targetPath);
 		}
 	}
 
@@ -357,8 +360,8 @@ class Storage {
 	 * @param int $revision revision timestamp
 	 * @return bool
 	 */
-	public static function rollback(string $file, int $revision, IUser $user) {
-		$userFolder = Server::get(IRootFolder::class)->getUserFolder($user->getUID());
+	public function rollback(string $file, int $revision, IUser $user) {
+		$userFolder = $this->rootFolder->getUserFolder($user->getUID());
 		try {
 			$node = $userFolder->get($file);
 		} catch (NotFoundException) {
@@ -370,7 +373,7 @@ class Storage {
 			return false;
 		}
 
-		$versionsFolder = self::getVersionsFolderForFile($user->getUID(), $file);
+		$versionsFolder = $this->getVersionsFolderForFile($user->getUID(), $file);
 		try {
 			$versionToRestore = $versionsFolder->get($node->getName() . '.v' . $revision);
 		} catch (NotFoundException) {
@@ -384,7 +387,7 @@ class Storage {
 		$versionCreated = false;
 		$currentVersionName = $node->getName() . '.v' . $node->getMTime();
 		if (!$versionsFolder->nodeExists($currentVersionName)) {
-			self::copyOrMoveNode($node, $versionsFolder, $currentVersionName, false);
+			$this->copyOrMoveNode($node, $versionsFolder, $currentVersionName, false);
 			$versionCreated = true;
 		}
 
@@ -405,13 +408,13 @@ class Storage {
 		);
 
 		// rollback
-		if (self::copyFileContents($versionToRestore, $node)) {
+		if ($this->copyFileContents($versionToRestore, $node)) {
 			$node->touch($revision);
-			Storage::scheduleExpire($user->getUID(), $file);
+			$this->scheduleExpire($user->getUID(), $file);
 
 			return true;
 		} elseif ($versionCreated) {
-			self::deleteVersion($user->getUID(), dirname('/' . ltrim($file, '/')) . '/' . $currentVersionName);
+			$this->deleteVersion($user->getUID(), dirname('/' . ltrim($file, '/')) . '/' . $currentVersionName);
 		}
 
 		return false;
@@ -422,7 +425,7 @@ class Storage {
 	 *
 	 * @return bool true for success, false otherwise
 	 */
-	private static function copyFileContents(File $sourceNode, File $targetNode): bool {
+	private function copyFileContents(File $sourceNode, File $targetNode): bool {
 		$storage1 = $sourceNode->getStorage();
 		$internalPath1 = $sourceNode->getInternalPath();
 		$storage2 = $targetNode->getStorage();
@@ -486,7 +489,7 @@ class Storage {
 	 * @param string $userFullPath
 	 * @return array versions newest version first
 	 */
-	public static function getVersions($uid, $filename, $userFullPath = '') {
+	public function getVersions($uid, $filename, $userFullPath = '') {
 		$versions = [];
 		if (empty($filename)) {
 			return $versions;
@@ -495,7 +498,7 @@ class Storage {
 		$versionedFile = $pathinfo['basename'];
 
 		try {
-			$dir = Server::get(IRootFolder::class)->get(Filesystem::normalizePath('/' . $uid . '/' . self::VERSIONS_ROOT . '/' . $pathinfo['dirname']));
+			$dir = $this->rootFolder->get(Filesystem::normalizePath('/' . $uid . '/' . self::VERSIONS_ROOT . '/' . $pathinfo['dirname']));
 		} catch (NotFoundException) {
 			return $versions;
 		}
@@ -511,7 +514,7 @@ class Storage {
 			}
 			$timestamp = substr($pathparts['extension'] ?? '', 1);
 			if (!is_numeric($timestamp)) {
-				Server::get(LoggerInterface::class)->error(
+				$this->logger->error(
 					'Version file {path} has incorrect name format',
 					[
 						'path' => $entryName,
@@ -522,19 +525,17 @@ class Storage {
 			}
 			$key = $timestamp . '#' . $versionedFile;
 			$versions[$key]['version'] = $timestamp;
-			$versions[$key]['humanReadableTimestamp'] = self::getHumanReadableTimestamp((int)$timestamp);
+			$versions[$key]['humanReadableTimestamp'] = $this->getHumanReadableTimestamp((int)$timestamp);
 			if (empty($userFullPath)) {
 				$versions[$key]['preview'] = '';
 			} else {
-				/** @var IURLGenerator $urlGenerator */
-				$urlGenerator = Server::get(IURLGenerator::class);
-				$versions[$key]['preview'] = $urlGenerator->linkToRoute('files_version.Preview.getPreview',
+				$versions[$key]['preview'] = $this->urlGenerator->linkToRoute('files_version.Preview.getPreview',
 					['file' => $userFullPath, 'version' => $timestamp]);
 			}
 			$versions[$key]['path'] = Filesystem::normalizePath($pathinfo['dirname'] . '/' . $versionedFile);
 			$versions[$key]['name'] = $versionedFile;
 			$versions[$key]['size'] = $entry->getSize();
-			$versions[$key]['mimetype'] = Server::get(IMimeTypeDetector::class)->detectPath($versionedFile);
+			$versions[$key]['mimetype'] = $this->mimeTypeDetector->detectPath($versionedFile);
 		}
 
 		// sort with newest version first
@@ -548,18 +549,15 @@ class Storage {
 	 *
 	 * @param string $uid
 	 */
-	public static function expireOlderThanMaxForUser($uid) {
-		/** @var IRootFolder $root */
-		$root = Server::get(IRootFolder::class);
+	public function expireOlderThanMaxForUser($uid) {
 		try {
 			/** @var Folder $versionsRoot */
-			$versionsRoot = $root->get('/' . $uid . '/files_versions');
+			$versionsRoot = $this->rootFolder->get('/' . $uid . '/files_versions');
 		} catch (NotFoundException $e) {
 			return;
 		}
 
-		$expiration = self::getExpiration();
-		$threshold = $expiration->getMaxAgeAsTimestamp();
+		$threshold = $this->expiration->getMaxAgeAsTimestamp();
 		if (!$threshold) {
 			return;
 		}
@@ -573,13 +571,11 @@ class Storage {
 			[]
 		));
 
-		/** @var VersionsMapper $versionsMapper */
-		$versionsMapper = Server::get(VersionsMapper::class);
-		$userFolder = $root->getUserFolder($uid);
+		$userFolder = $this->rootFolder->getUserFolder($uid);
 		$versionEntities = [];
 
 		/** @var Node[] $versions */
-		$versions = array_filter($allVersions, function (Node $info) use ($threshold, $userFolder, $versionsMapper, $versionsRoot, &$versionEntities) {
+		$versions = array_filter($allVersions, function (Node $info) use ($threshold, $userFolder, $versionsRoot, &$versionEntities) {
 			// Check that the file match '*.v*'
 			$versionsBegin = strrpos($info->getName(), '.v');
 			if ($versionsBegin === false) {
@@ -596,7 +592,7 @@ class Storage {
 
 			try {
 				$node = $userFolder->get(substr($path, 0, -strlen('.v' . $version)));
-				$versionEntity = $versionsMapper->findVersionForFileId($node->getId(), $version);
+				$versionEntity = $this->versionsMapper->findVersionForFileId($node->getId(), $version);
 				$versionEntities[$info->getId()] = $versionEntity;
 
 				if ($versionEntity->getMetadataValue('label') !== null && $versionEntity->getMetadataValue('label') !== '') {
@@ -618,7 +614,7 @@ class Storage {
 			return $version < $threshold;
 		});
 
-		$propagator = self::getUserStoragePropagator($uid);
+		$propagator = $this->getUserStoragePropagator($uid);
 		$propagator?->beginBatch();
 		try {
 			foreach ($versions as $version) {
@@ -627,14 +623,14 @@ class Storage {
 
 				$versionEntity = isset($versionEntities[$version->getId()]) ? $versionEntities[$version->getId()] : null;
 				if (!is_null($versionEntity)) {
-					$versionsMapper->delete($versionEntity);
+					$this->versionsMapper->delete($versionEntity);
 				}
 
 				try {
 					$version->delete();
 					\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $internalPath, 'trigger' => self::DELETE_TRIGGER_RETENTION_CONSTRAINT]);
 				} catch (NotPermittedException $e) {
-					Server::get(LoggerInterface::class)->error("Missing permissions to delete version for user {$uid}: {$internalPath}", ['app' => 'files_versions', 'exception' => $e]);
+					$this->logger->error("Missing permissions to delete version for user {$uid}: {$internalPath}", ['app' => 'files_versions', 'exception' => $e]);
 				}
 			}
 		} finally {
@@ -648,7 +644,7 @@ class Storage {
 	 * @param int $timestamp
 	 * @return string for example "5 days ago"
 	 */
-	private static function getHumanReadableTimestamp(int $timestamp): string {
+	private function getHumanReadableTimestamp(int $timestamp): string {
 		$diff = time() - $timestamp;
 
 		if ($diff < 60) { // first minute
@@ -673,10 +669,10 @@ class Storage {
 	 * @param string $uid id of the user
 	 * @return array with contains two arrays 'all' which contains all versions sorted by age and 'by_file' which contains all versions sorted by filename
 	 */
-	private static function getAllVersions($uid) {
+	private function getAllVersions($uid) {
 		$versions = [];
 		try {
-			$versionsRoot = Server::get(IRootFolder::class)->get('/' . $uid . '/files_versions');
+			$versionsRoot = $this->rootFolder->get('/' . $uid . '/files_versions');
 		} catch (NotFoundException) {
 			$versionsRoot = null;
 		}
@@ -731,19 +727,18 @@ class Storage {
 	 * @param bool $quotaExceeded is versions storage limit reached
 	 * @return array containing the list of to deleted versions and the size of them
 	 */
-	protected static function getExpireList($time, $versions, $quotaExceeded = false) {
-		$expiration = self::getExpiration();
+	protected function getExpireList($time, $versions, $quotaExceeded = false) {
 
-		if ($expiration->shouldAutoExpire()) {
+		if ($this->expiration->shouldAutoExpire()) {
 			// Exclude versions that are newer than the minimum age from the auto expiration logic.
-			$minAge = $expiration->getMinAgeAsTimestamp();
+			$minAge = $this->expiration->getMinAgeAsTimestamp();
 			if ($minAge !== false) {
 				$versionsToAutoExpire = array_filter($versions, fn ($version) => $version['version'] < $minAge);
 			} else {
 				$versionsToAutoExpire = $versions;
 			}
 
-			[$toDelete, $size] = self::getAutoExpireList($time, $versionsToAutoExpire);
+			[$toDelete, $size] = $this->getAutoExpireList($time, $versionsToAutoExpire);
 		} else {
 			$size = 0;
 			$toDelete = [];  // versions we want to delete
@@ -751,12 +746,12 @@ class Storage {
 
 		foreach ($versions as $key => $version) {
 			if (!is_numeric($version['version'])) {
-				Server::get(LoggerInterface::class)->error(
+				$this->logger->error(
 					'Found a non-numeric timestamp version: ' . json_encode($version),
 					['app' => 'files_versions']);
 				continue;
 			}
-			if ($expiration->isExpired((int)($version['version']), $quotaExceeded) && !isset($toDelete[$key])) {
+			if ($this->expiration->isExpired((int)($version['version']), $quotaExceeded) && !isset($toDelete[$key])) {
 				$size += $version['size'];
 				$toDelete[$key] = $version['path'] . '.v' . $version['version'];
 			}
@@ -771,7 +766,7 @@ class Storage {
 	 * @param integer $time
 	 * @return array containing the list of to deleted versions and the size of them
 	 */
-	protected static function getAutoExpireList($time, $versions) {
+	protected function getAutoExpireList($time, $versions) {
 		$size = 0;
 		$toDelete = [];  // versions we want to delete
 
@@ -798,7 +793,7 @@ class Storage {
 						//distance between two version too small, mark to delete
 						$toDelete[$key] = $version['path'] . '.v' . $version['version'];
 						$size += $version['size'];
-						Server::get(LoggerInterface::class)->info('Mark to expire ' . $version['path'] . ' next version should be ' . $nextVersion . ' or smaller. (prevTimestamp: ' . $prevTimestamp . '; step: ' . $step, ['app' => 'files_versions']);
+						$this->logger->info('Mark to expire ' . $version['path'] . ' next version should be ' . $nextVersion . ' or smaller. (prevTimestamp: ' . $prevTimestamp . '; step: ' . $step, ['app' => 'files_versions']);
 					} else {
 						$nextVersion = $version['version'] - $step;
 						$prevTimestamp = $version['version'];
@@ -831,14 +826,11 @@ class Storage {
 	 * @param string $uid owner of the file
 	 * @param string $fileName file/folder for which to schedule expiration
 	 */
-	public static function scheduleExpire($uid, $fileName) {
+	public function scheduleExpire($uid, $fileName) {
 		// let the admin disable auto expire
-		$expiration = self::getExpiration();
-		if ($expiration->isEnabled()) {
+		if ($this->expiration->isEnabled()) {
 			$command = new Expire($uid, $fileName);
-			/** @var IBus $bus */
-			$bus = Server::get(IBus::class);
-			$bus->push($command);
+			$this->bus->push($command);
 		}
 	}
 
@@ -853,24 +845,20 @@ class Storage {
 	 * @return bool|int|null
 	 * @throws UserNotFoundException
 	 */
-	public static function expire($filename, $uid) {
-		$expiration = self::getExpiration();
+	public function expire($filename, $uid) {
 
-		/** @var LoggerInterface $logger */
-		$logger = Server::get(LoggerInterface::class);
-
-		if ($expiration->isEnabled()) {
+		if ($this->expiration->isEnabled()) {
 			// get available disk space for user
-			$user = Server::get(IUserManager::class)->get($uid);
+			$user = $this->userManager->get($uid);
 			if (is_null($user)) {
-				$logger->error('Backends provided no user object for ' . $uid, ['app' => 'files_versions']);
+				$this->logger->error('Backends provided no user object for ' . $uid, ['app' => 'files_versions']);
 				throw new NoUserException('Backends provided no user object for ' . $uid);
 			}
 
-			Server::get(ISetupManager::class)->setupForUser($user);
+			$this->setupManager->setupForUser($user);
 
 			try {
-				if (!Server::get(IRootFolder::class)->getUserFolder($uid)->nodeExists($filename)) {
+				if (!$this->rootFolder->getUserFolder($uid)->nodeExists($filename)) {
 					return false;
 				}
 			} catch (StorageNotAvailableException $e) {
@@ -886,21 +874,20 @@ class Storage {
 			$softQuota = true;
 			$quota = $user->getQuota();
 			if ($quota === 'none') {
-				$quota = Server::get(IRootFolder::class)->getUserFolder($uid)->getFreeSpace();
+				$quota = $this->rootFolder->getUserFolder($uid)->getFreeSpace();
 				$softQuota = false;
 			} else {
 				$quota = Util::computerFileSize($quota);
 			}
 
 			// make sure that we have the current size of the version history
-			$versionsSize = self::getVersionsSize($uid);
+			$versionsSize = $this->getVersionsSize($uid);
 
 			// calculate available space for version history
 			// subtract size of files and current versions size from quota
 			if ($quota >= 0) {
 				if ($softQuota) {
-					$root = Server::get(IRootFolder::class);
-					$userFolder = $root->getUserFolder($uid);
+					$userFolder = $this->rootFolder->getUserFolder($uid);
 					$free = $quota - $userFolder->getSize(false); // remaining free space for user
 					if ($free > 0) {
 						$availableSpace = ($free * self::DEFAULTMAXSIZE / 100) - $versionsSize; // how much space can be used for versions
@@ -914,21 +901,21 @@ class Storage {
 				$availableSpace = PHP_INT_MAX;
 			}
 
-			$allVersions = Storage::getVersions($uid, $filename);
+			$allVersions = $this->getVersions($uid, $filename);
 
 			$time = time();
-			[$toDelete, $sizeOfDeletedVersions] = self::getExpireList($time, $allVersions, $availableSpace <= 0);
+			[$toDelete, $sizeOfDeletedVersions] = $this->getExpireList($time, $allVersions, $availableSpace <= 0);
 
 			$availableSpace = $availableSpace + $sizeOfDeletedVersions;
 			$versionsSize = $versionsSize - $sizeOfDeletedVersions;
 
 			// if still not enough free space we rearrange the versions from all files
 			if ($availableSpace <= 0) {
-				$result = self::getAllVersions($uid);
+				$result = $this->getAllVersions($uid);
 				$allVersions = $result['all'];
 
 				foreach ($result['by_file'] as $versions) {
-					[$toDeleteNew, $size] = self::getExpireList($time, $versions, $availableSpace <= 0);
+					[$toDeleteNew, $size] = $this->getExpireList($time, $versions, $availableSpace <= 0);
 					$toDelete = array_merge($toDelete, $toDeleteNew);
 					$sizeOfDeletedVersions += $size;
 				}
@@ -936,30 +923,28 @@ class Storage {
 				$versionsSize = $versionsSize - $sizeOfDeletedVersions;
 			}
 
-			$propagator = self::getUserStoragePropagator($uid);
+			$propagator = $this->getUserStoragePropagator($uid);
 			$propagator?->beginBatch();
 			try {
 				foreach ($toDelete as $key => $path) {
 					// Make sure to cleanup version table relations as expire does not pass deleteVersion
 					try {
-						/** @var VersionsMapper $versionsMapper */
-						$versionsMapper = Server::get(VersionsMapper::class);
-						$file = Server::get(IRootFolder::class)->getUserFolder($uid)->get($filename);
+						$file = $this->rootFolder->getUserFolder($uid)->get($filename);
 						$pathparts = pathinfo($path);
 						$timestamp = (int)substr($pathparts['extension'] ?? '', 1);
-						$versionEntity = $versionsMapper->findVersionForFileId($file->getId(), $timestamp);
+						$versionEntity = $this->versionsMapper->findVersionForFileId($file->getId(), $timestamp);
 						if ($versionEntity->getMetadataValue('label') !== null && $versionEntity->getMetadataValue('label') !== '') {
 							continue;
 						}
-						$versionsMapper->delete($versionEntity);
+						$this->versionsMapper->delete($versionEntity);
 					} catch (DoesNotExistException $e) {
 					}
 
 					\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $path, 'trigger' => self::DELETE_TRIGGER_QUOTA_EXCEEDED]);
-					self::deleteVersion($uid, $path);
+					$this->deleteVersion($uid, $path);
 					\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $path, 'trigger' => self::DELETE_TRIGGER_QUOTA_EXCEEDED]);
 					unset($allVersions[$key]); // update array with the versions we keep
-					$logger->info('Expire: ' . $path, ['app' => 'files_versions']);
+					$this->logger->info('Expire: ' . $path, ['app' => 'files_versions']);
 				}
 
 				// Check if enough space is available after versions are rearranged.
@@ -973,9 +958,9 @@ class Storage {
 				while ($availableSpace < 0 && $i < $numOfVersions) {
 					$version = current($allVersions);
 					\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $version['path'] . '.v' . $version['version'], 'trigger' => self::DELETE_TRIGGER_QUOTA_EXCEEDED]);
-					self::deleteVersion($uid, $version['path'] . '.v' . $version['version']);
+					$this->deleteVersion($uid, $version['path'] . '.v' . $version['version']);
 					\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $version['path'] . '.v' . $version['version'], 'trigger' => self::DELETE_TRIGGER_QUOTA_EXCEEDED]);
-					$logger->info('running out of space! Delete oldest version: ' . $version['path'] . '.v' . $version['version'], ['app' => 'files_versions']);
+					$this->logger->info('running out of space! Delete oldest version: ' . $version['path'] . '.v' . $version['version'], ['app' => 'files_versions']);
 					$versionsSize -= $version['size'];
 					$availableSpace += $version['size'];
 					next($allVersions);
@@ -998,8 +983,8 @@ class Storage {
 	 * @param string $filename path to a file, relative to the user's "files" folder
 	 * @throws NotPermittedException if a file is in the way of the folder
 	 */
-	public static function getVersionsFolderForFile(string $uid, string $filename): Folder {
-		$folder = Server::get(IRootFolder::class)->getUserFolder($uid)->getParent();
+	public function getVersionsFolderForFile(string $uid, string $filename): Folder {
+		$folder = $this->rootFolder->getUserFolder($uid)->getParent();
 		foreach (explode('/', 'files_versions/' . trim(dirname($filename), '/')) as $part) {
 			if ($part === '' || $part === '.') {
 				continue;
@@ -1020,10 +1005,10 @@ class Storage {
 	/**
 	 * Copy or move a file or folder of versions
 	 */
-	public static function copyOrMoveNode(FileInfo $source, Folder $targetParent, string $targetName, bool $move): bool {
+	public function copyOrMoveNode(FileInfo $source, Folder $targetParent, string $targetName, bool $move): bool {
 		$targetPath = $targetParent->getPath() . '/' . $targetName;
 		try {
-			$node = $source instanceof Node ? $source : Server::get(IRootFolder::class)->get($source->getPath());
+			$node = $source instanceof Node ? $source : $this->rootFolder->get($source->getPath());
 			if ($move) {
 				$node->move($targetPath);
 			} else {
@@ -1033,16 +1018,5 @@ class Storage {
 		} catch (NotFoundException|NotPermittedException) {
 			return false;
 		}
-	}
-
-	/**
-	 * Static workaround
-	 * @return Expiration
-	 */
-	protected static function getExpiration() {
-		if (self::$application === null) {
-			self::$application = Server::get(Application::class);
-		}
-		return self::$application->getContainer()->get(Expiration::class);
 	}
 }

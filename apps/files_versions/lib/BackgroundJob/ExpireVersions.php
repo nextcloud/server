@@ -25,6 +25,7 @@ class ExpireVersions extends TimedJob {
 		private IUserManager $userManager,
 		private Expiration $expiration,
 		private ISetupManager $setupManager,
+		private Storage $storage,
 		ITimeFactory $time,
 	) {
 		parent::__construct($time);
@@ -46,7 +47,7 @@ class ExpireVersions extends TimedJob {
 
 		$this->userManager->callForSeenUsers(function (IUser $user): void {
 			$this->setupFS($user);
-			Storage::expireOlderThanMaxForUser($user->getUID());
+			$this->storage->expireOlderThanMaxForUser($user->getUID());
 		});
 	}
 

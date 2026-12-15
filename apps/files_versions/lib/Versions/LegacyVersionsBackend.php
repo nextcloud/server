@@ -38,6 +38,7 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 		private VersionsMapper $versionsMapper,
 		private IMimeTypeLoader $mimeTypeLoader,
 		private IUserSession $userSession,
+		private Storage $storage,
 		private LoggerInterface $logger,
 	) {
 	}
@@ -102,7 +103,7 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 
 		$versionsInDB = $this->versionsMapper->findAllVersionsForFileId($file->getId());
 		/** @var array<int, array> */
-		$versionsInFS = array_values(Storage::getVersions($user->getUID(), $relativePath));
+		$versionsInFS = array_values($this->storage->getVersions($user->getUID(), $relativePath));
 
 		/** @var array<int, array{db: ?VersionEntity, fs: ?mixed}> */
 		$groupedVersions = [];
@@ -162,15 +163,15 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 			return;
 		}
 		try {
-			$versionsFolder = Storage::getVersionsFolderForFile($user->getUID(), $relativePath);
+			$versionsFolder = $this->storage->getVersionsFolderForFile($user->getUID(), $relativePath);
 		} catch (NotPermittedException $e) {
 			$this->logger->warning('Could not create a version of {path}', ['path' => $file->getPath(), 'exception' => $e]);
 			return;
 		}
 
-		Storage::scheduleExpire($user->getUID(), $relativePath);
+		$this->storage->scheduleExpire($user->getUID(), $relativePath);
 
-		Storage::copyOrMoveNode($file, $versionsFolder, $file->getName() . '.v' . $file->getMtime(), false);
+		$this->storage->copyOrMoveNode($file, $versionsFolder, $file->getName() . '.v' . $file->getMtime(), false);
 	}
 
 	#[\Override]
@@ -179,7 +180,7 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 			throw new Forbidden('You cannot restore this version because you do not have update permissions on the source file.');
 		}
 
-		return Storage::rollback($version->getVersionPath(), $version->getRevisionId(), $version->getUser());
+		return $this->storage->rollback($version->getVersionPath(), $version->getRevisionId(), $version->getUser());
 	}
 
 	private function getVersionFolder(IUser $user): Folder {
@@ -237,7 +238,7 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 			throw new Forbidden('You cannot delete this version because you do not have delete permissions on the source file.');
 		}
 
-		Storage::deleteRevision($version->getSourceFile(), (int)$version->getRevisionId());
+		$this->storage->deleteRevision($version->getSourceFile(), (int)$version->getRevisionId());
 		$versionEntity = $this->versionsMapper->findVersionForFileId(
 			$version->getSourceFile()->getId(),
 			$version->getTimestamp(),
@@ -351,8 +352,8 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 			throw new \Exception('Target does not have a relative path' . $target->getPath());
 		}
 
-		$versionsFolder = Storage::getVersionsFolderForFile($user->getUID(), $relativePath);
-		Storage::scheduleExpire($user->getUID(), $relativePath);
+		$versionsFolder = $this->storage->getVersionsFolderForFile($user->getUID(), $relativePath);
+		$this->storage->scheduleExpire($user->getUID(), $relativePath);
 
 		foreach ($versions as $version) {
 			// 1. Import the file in its new location.
@@ -403,7 +404,7 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 
 		$versionFolder = $this->getVersionFolder($user);
 
-		$versions = Storage::getVersions($userId, $relativePath);
+		$versions = $this->storage->getVersions($userId, $relativePath);
 		foreach ($versions as $version) {
 			$versionFolder->get($version['path'] . '.v' . (int)$version['version'])->delete();
 		}

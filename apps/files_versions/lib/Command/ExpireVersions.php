@@ -24,6 +24,7 @@ class ExpireVersions extends Command {
 		private IUserManager $userManager,
 		private Expiration $expiration,
 		private ISetupManager $setupManager,
+		private Storage $storage,
 	) {
 		parent::__construct();
 	}
@@ -76,7 +77,7 @@ class ExpireVersions extends Command {
 
 	public function expireVersionsForUser(IUser $user): void {
 		$this->setupFS($user);
-		Storage::expireOlderThanMaxForUser($user->getUID());
+		$this->storage->expireOlderThanMaxForUser($user->getUID());
 	}
 
 	/**

@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Files_Versions\Tests;
 
 use OCA\Files_Versions\Storage;
+use OCP\Server;
 use Test\TestCase;
 
 class GetAutoExpireListTest extends TestCase {
@@ -30,7 +31,7 @@ class GetAutoExpireListTest extends TestCase {
 		$method = $ref->getMethod('getAutoExpireList');
 
 		/** @var array{array<int,array>, int} */
-		return $method->invoke(null, $now, $versions);
+		return $method->invoke(Server::get(Storage::class), $now, $versions);
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('provideBucketKeepsLatest')]

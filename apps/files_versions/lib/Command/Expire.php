@@ -32,7 +32,7 @@ class Expire implements ICommand {
 		}
 
 		try {
-			Storage::expire($this->fileName, $this->user);
+			Server::get(Storage::class)->expire($this->fileName, $this->user);
 		} catch (StorageNotAvailableException $e) {
 			// In case of external storage and session credentials, the expiration
 			// fails because the command does not have those credentials

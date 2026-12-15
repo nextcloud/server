@@ -52,6 +52,7 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
+use OCP\Server;
 use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IProviderFactory;
 use OCP\Share\IShare;
@@ -345,7 +346,7 @@ class Trashbin implements IEventListener {
 				$this->copyNode($versionsNode, $ownerTrashVersions, self::getTrashFilename(basename($ownerPath), $timestamp));
 			}
 			$this->moveVersion($versionsNode, $userTrashVersions, self::getTrashFilename($filename, $timestamp));
-		} elseif ($versions = Storage::getVersions($owner, $ownerPath)) {
+		} elseif ($versions = Server::get(Storage::class)->getVersions($owner, $ownerPath)) {
 			foreach ($versions as $v) {
 				try {
 					$versionNode = $ownerRoot->get('files_versions' . $v['path'] . '.v' . $v['version']);
