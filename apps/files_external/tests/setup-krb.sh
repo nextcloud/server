@@ -20,7 +20,8 @@ function waitContainer {
 mkdir /tmp/shared
 
 # start the dc
-docker run -dit --name dc -v /tmp/shared:/shared --hostname krb.domain.test --cap-add SYS_ADMIN icewind1991/samba-krb-test-dc
+# the DC is the DNS server of its domain: use it, the runner's resolver can time out on its names
+docker run -dit --name dc -v /tmp/shared:/shared --hostname krb.domain.test --cap-add SYS_ADMIN --dns 127.0.0.1 icewind1991/samba-krb-test-dc
 DC_IP=$(docker inspect dc --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')
 
 waitContainer dc
