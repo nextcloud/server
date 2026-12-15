@@ -39,6 +39,8 @@ class VersionsServiceTest extends TestCase {
 	private int $expireTimestamp = 10;
 	private bool $expirationEnabled = false;
 	private VersionsService $versionsService;
+	/** @var list<string> */
+	private static array $deletedVersionPaths = [];
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -182,5 +184,30 @@ class VersionsServiceTest extends TestCase {
 		$this->assertSame(3, $versions['100#file.txt']['size']);
 		$this->assertSame('/file.txt', $versions['100#file.txt']['path']);
 		$this->assertSame(['200'], array_column($this->versionsService->getVersions('version_names_test', '/file.txt.v1'), 'version'));
+	}
+
+	public static function recordDeletedVersion(array $params): void {
+		self::$deletedVersionPaths[] = $params['path'];
+	}
+
+	public function testDeleteHooksReportVersionPaths(): void {
+		/** @var Folder $versionsFolder */
+		$versionsFolder = $this->userFolder->getParent()->newFolder('files_versions');
+		$versionsFolder->newFile('file.txt.v100', 'version');
+		$versionsFolder->newFile('deleted.txt.v200', 'version');
+		$file = $this->userFolder->newFile('file.txt', 'content');
+		$deleted = new NonExistingFile(Server::get(IRootFolder::class), new View(), '/version_test/files/deleted.txt');
+		self::$deletedVersionPaths = [];
+		\OC_Hook::connect('\OCP\Versions', 'delete', self::class, 'recordDeletedVersion');
+
+		try {
+			$this->versionsService->deleteRevision($file, 100);
+			$this->versionsService->markDeletedFile($deleted);
+			$this->versionsService->delete($deleted);
+		} finally {
+			\OC_Hook::clear('\OCP\Versions', 'delete');
+		}
+
+		$this->assertSame(['/file.txt.v100', '/deleted.txt.v200'], self::$deletedVersionPaths);
 	}
 }
