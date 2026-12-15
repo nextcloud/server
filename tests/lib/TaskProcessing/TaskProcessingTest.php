@@ -1535,6 +1535,99 @@ class TaskProcessingTest extends \Test\TestCase {
 		$this->manager->getTask($task->getId());
 	}
 
+	public function testStaleTaskFilesSweepShouldKeepTheFilesOfProtectedTasks(): void {
+		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+			new ServiceRegistration('test', AsyncProvider::class)
+		]);
+		$this->registrationContext->expects($this->any())->method('getTaskProcessingTaskTypes')->willReturn([
+			new ServiceRegistration('test', AudioToImage::class)
+		]);
+
+		$user = $this->createMock(IUser::class);
+		$user->expects($this->any())->method('getUID')->willReturn(self::TEST_USER);
+		$mount = $this->createMock(ICachedMountInfo::class);
+		$mount->expects($this->any())->method('getUser')->willReturn($user);
+		$this->userMountCache->expects($this->any())->method('getMountsForFileId')
+			->willReturn([$mount]);
+
+		$appData = Server::get(IAppDataFactory::class)->get('core');
+		try {
+			$taskFilesFolder = $appData->getFolder('TaskProcessing');
+		} catch (\OCP\Files\NotFoundException) {
+			$taskFilesFolder = $appData->newFolder('TaskProcessing');
+		}
+
+		$tasks = [];
+		try {
+			// A finished task whose files must be kept
+			$protectedTask = new Task(AudioToImage::ID, ['audio' => $this->getFile('audioInputSweepProtected', 'Hello')->getId()], 'test', self::TEST_USER);
+			$protectedTask->setAllowCleanup(false);
+			$this->manager->scheduleTask($protectedTask);
+			$this->manager->setTaskResult($protectedTask->getId(), null, ['spectrogram' => 'World']);
+			$tasks[] = $this->manager->getTask($protectedTask->getId());
+
+			// A finished task which the aging cleanup may remove with its files
+			$task = new Task(AudioToImage::ID, ['audio' => $this->getFile('audioInputSweepCleanable', 'Hello')->getId()], 'test', self::TEST_USER);
+			$this->manager->scheduleTask($task);
+			$this->manager->setTaskResult($task->getId(), null, ['spectrogram' => 'World']);
+			$tasks[] = $this->manager->getTask($task->getId());
+
+			$protectedFileId = $tasks[0]->getOutput()['spectrogram'];
+			$cleanableFileId = $tasks[1]->getOutput()['spectrogram'];
+			$appDataPath = '/' . $this->rootFolder->getAppDataDirectoryName() . '/core/TaskProcessing/';
+			self::assertNotNull($this->rootFolder->getFirstNodeByIdInPath($protectedFileId, $appDataPath));
+			self::assertNotNull($this->rootFolder->getFirstNodeByIdInPath($cleanableFileId, $appDataPath));
+
+			// A file which no task row references anymore
+			$orphanFile = $taskFilesFolder->newFile('stale-orphan-file-check', 'Hello');
+
+			// The negative age makes every file count as stale
+			$this->manager->clearStaleTaskProcessingFiles($taskFilesFolder, -1);
+
+			self::assertNotNull($this->rootFolder->getFirstNodeByIdInPath($protectedFileId, $appDataPath), 'The file of the protected task should be kept');
+			self::assertNull($this->rootFolder->getFirstNodeByIdInPath($cleanableFileId, $appDataPath), 'The file of the unprotected task should be deleted');
+			self::assertNull($this->rootFolder->getFirstNodeByIdInPath($orphanFile->getId(), $appDataPath), 'The orphan file should be deleted');
+			self::assertNotNull($this->taskMapper->find($tasks[0]->getId()));
+		} finally {
+			foreach ($tasks as $task) {
+				$this->taskMapper->delete(DbTask::fromPublicTask($task));
+			}
+			if (isset($protectedFileId)) {
+				$this->rootFolder->getFirstNodeByIdInPath($protectedFileId, $appDataPath)?->delete();
+			}
+		}
+	}
+
+	public function testStaleTaskFilesSweepShouldKeepTheFilesOfProtectedTasksWithUnavailableType(): void {
+		$appData = Server::get(IAppDataFactory::class)->get('core');
+		try {
+			$taskFilesFolder = $appData->getFolder('TaskProcessing');
+		} catch (\OCP\Files\NotFoundException) {
+			$taskFilesFolder = $appData->newFolder('TaskProcessing');
+		}
+		$storedFile = $taskFilesFolder->newFile('unavailable-type-file-check', 'Hello');
+
+		// A task of a type which is not available anymore, e.g. because its provider app was removed
+		$task = new Task('gone:unavailabletype', ['audio' => $storedFile->getId()], 'test', self::TEST_USER);
+		$task->setStatus(Task::STATUS_SUCCESSFUL);
+		$task->setOutput(['spectrogram' => $storedFile->getId()]);
+		$task->setAllowCleanup(false);
+		/** @var DbTask $entity */
+		$entity = $this->taskMapper->insert(DbTask::fromPublicTask($task));
+		try {
+			// The negative age makes every file count as stale
+			$this->manager->clearStaleTaskProcessingFiles($taskFilesFolder, -1);
+
+			self::assertNotNull(
+				$this->rootFolder->getFirstNodeByIdInPath($storedFile->getId(), '/' . $this->rootFolder->getAppDataDirectoryName() . '/core/TaskProcessing/'),
+				'The file of the protected task with unavailable type should be kept'
+			);
+		} finally {
+			$this->taskMapper->delete($entity);
+			$storedFile->delete();
+		}
+	}
+
 	public function testShouldTransparentlyHandleTextProcessingProviders(): void {
 		$this->registrationContext->expects($this->any())->method('getTextProcessingProviders')->willReturn([
 			new ServiceRegistration('test', SuccessfulTextProcessingSummaryProvider::class)

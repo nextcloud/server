@@ -411,6 +411,18 @@ class TaskMapper extends QBMapper {
 		};
 	}
 
+	/**
+	 * @return \Generator<Task> The tasks which must not be cleaned up automatically
+	 * @throws Exception
+	 */
+	public function yieldProtectedTasks(): \Generator {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select(Task::COLUMNS)
+			->from($this->tableName)
+			->where($qb->expr()->eq('allow_cleanup', $qb->createPositionalParameter(0, IQueryBuilder::PARAM_INT)));
+		yield from $this->yieldEntities($qb);
+	}
+
 	#[\Override]
 	public function update(Entity $entity): Entity {
 		$entity->setLastUpdated($this->timeFactory->now()->getTimestamp());
