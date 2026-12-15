@@ -7,7 +7,6 @@
  */
 namespace OCA\DAV\CardDAV;
 
-use OCA\DAV\Db\PropertyMapper;
 use OCP\Contacts\IManager;
 use OCP\IL10N;
 use OCP\IURLGenerator;
@@ -22,7 +21,6 @@ class ContactsManager {
 	public function __construct(
 		private CardDavBackend $backend,
 		private IL10N $l10n,
-		private PropertyMapper $propertyMapper,
 	) {
 	}
 
@@ -44,6 +42,14 @@ class ContactsManager {
 	 */
 	public function setupSystemContactsProvider(IManager $cm, ?string $userId, IURLGenerator $urlGenerator) {
 		$addressBooks = $this->backend->getAddressBooksForUser('principals/system/system');
+		if ($userId !== null) {
+			$systemAddressBook = $this->backend->getSystemAddressBookForUser("principals/users/$userId");
+			foreach ($addressBooks as $key => $addressBookInfo) {
+				if ($systemAddressBook !== null && (int)$addressBookInfo['id'] === (int)$systemAddressBook['id']) {
+					$addressBooks[$key] = $systemAddressBook;
+				}
+			}
+		}
 		$this->register($cm, $addressBooks, $urlGenerator, $userId);
 	}
 
@@ -62,7 +68,6 @@ class ContactsManager {
 					$addressBookInfo,
 					$this->backend,
 					$urlGenerator,
-					$this->propertyMapper,
 					$userId,
 				)
 			);
