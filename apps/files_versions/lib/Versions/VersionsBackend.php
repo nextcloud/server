@@ -18,23 +18,19 @@ use OCA\Files_Versions\Service\VersionsService;
 use OCP\Constants;
 use OCP\Files\File;
 use OCP\Files\FileInfo;
-use OCP\Files\Folder;
 use OCP\Files\IMimeTypeLoader;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
-use OCP\Files\Storage\ISharedStorage;
 use OCP\Files\Storage\IStorage;
 use OCP\IUser;
-use OCP\IUserManager;
 use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
 class VersionsBackend implements IVersionBackend, IDeletableVersionBackend, INeedSyncVersionBackend, IMetadataVersionBackend, IVersionsImporterBackend {
 	public function __construct(
 		private IRootFolder $rootFolder,
-		private IUserManager $userManager,
 		private VersionsMapper $versionsMapper,
 		private IMimeTypeLoader $mimeTypeLoader,
 		private IUserSession $userSession,
@@ -50,51 +46,21 @@ class VersionsBackend implements IVersionBackend, IDeletableVersionBackend, INee
 
 	#[\Override]
 	public function getVersionsForFile(IUser $user, FileInfo $file): array {
-		$storage = $file->getStorage();
-
-		if ($storage->instanceOfStorage(ExternalShareStorage::class)) {
+		if ($file->getStorage()->instanceOfStorage(ExternalShareStorage::class)) {
 			$this->logger->info('Version files not available for external shares');
 
 			return [];
 		}
 
-		if ($storage->instanceOfStorage(ISharedStorage::class)) {
-			$owner = $storage->getOwner('');
-			if ($owner === false) {
-				throw new NotFoundException('No owner for ' . $file->getPath());
-			}
-
-			$user = $this->userManager->get($owner);
-
-			$fileId = $file->getId();
-			if ($fileId === null) {
-				throw new NotFoundException("File not found ($fileId)");
-			}
-
-			if ($user === null) {
-				throw new NotFoundException("User $owner not found for $fileId");
-			}
-
-			$userFolder = $this->rootFolder->getUserFolder($user->getUID());
-
-			$file = $userFolder->getFirstNodeById($fileId);
-
-			if (!$file) {
-				throw new NotFoundException('version file not found for share owner');
-			}
-		} else {
-			$userFolder = $this->rootFolder->getUserFolder($user->getUID());
+		$versionOwner = $this->versionsService->getVersionOwner($file, $user);
+		if ($versionOwner === null) {
+			throw new NotFoundException('No owner found for ' . $file->getPath());
 		}
+		[$user, $file, $relativePath] = $versionOwner;
 
 		$fileId = $file->getId();
 		if ($fileId === null) {
-			throw new NotFoundException("File not found ($fileId)");
-		}
-
-		// Insert entries in the DB for existing versions.
-		$relativePath = $userFolder->getRelativePath($file->getPath());
-		if ($relativePath === null) {
-			throw new NotFoundException("Relative path not found for file $fileId (" . $file->getPath() . ')');
+			throw new NotFoundException('File not found (' . $file->getPath() . ')');
 		}
 
 		$currentVersion = [
@@ -103,7 +69,7 @@ class VersionsBackend implements IVersionBackend, IDeletableVersionBackend, INee
 			'mimetype' => $file->getMimetype(),
 		];
 
-		$versionsInDB = $this->versionsMapper->findAllVersionsForFileId($file->getId());
+		$versionsInDB = $this->versionsMapper->findAllVersionsForFileId($fileId);
 		/** @var array<int, array> */
 		$versionsInFS = array_values($this->versionsService->getVersions($user->getUID(), $relativePath));
 
@@ -144,7 +110,7 @@ class VersionsBackend implements IVersionBackend, IDeletableVersionBackend, INee
 				$file->getName(),
 				$versions['db']->getSize(),
 				$this->mimeTypeLoader->getMimetypeById($versions['db']->getMimetype()),
-				$userFolder->getRelativePath($file->getPath()),
+				$relativePath,
 				$file,
 				$this,
 				$user,
@@ -185,48 +151,20 @@ class VersionsBackend implements IVersionBackend, IDeletableVersionBackend, INee
 		return $this->versionsService->rollback($version->getVersionPath(), $version->getRevisionId(), $version->getUser());
 	}
 
-	private function getVersionFolder(IUser $user): Folder {
-		$userRoot = $this->rootFolder->getUserFolder($user->getUID())
-			->getParent();
-		try {
-			/** @var Folder $folder */
-			$folder = $userRoot->get('files_versions');
-			return $folder;
-		} catch (NotFoundException $e) {
-			return $userRoot->newFolder('files_versions');
-		}
-	}
-
 	#[\Override]
 	public function read(IVersion $version) {
-		$versions = $this->getVersionFolder($version->getUser());
-		/** @var File $file */
-		$file = $versions->get($version->getVersionPath() . '.v' . $version->getRevisionId());
-		return $file->fopen('r');
+		return $this->versionsService->getVersionFile($version->getUser()->getUID(), $version->getVersionPath(), $version->getRevisionId())->fopen('r');
 	}
 
 	#[\Override]
 	public function getVersionFile(IUser $user, FileInfo $sourceFile, $revision): File {
-		$userFolder = $this->rootFolder->getUserFolder($user->getUID());
-		$owner = $sourceFile->getOwner();
-		$storage = $sourceFile->getStorage();
-
-		// Shared files have their versions in the owners root folder so we need to obtain them from there
-		if ($storage->instanceOfStorage(ISharedStorage::class) && $owner) {
-			/** @var ISharedStorage $storage */
-			$userFolder = $this->rootFolder->getUserFolder($owner->getUID());
-			$user = $owner;
-			$ownerPathInStorage = $sourceFile->getInternalPath();
-			$sourceFile = $storage->getShare()->getNode();
-			if ($sourceFile instanceof Folder) {
-				$sourceFile = $sourceFile->get($ownerPathInStorage);
-			}
+		$versionOwner = $this->versionsService->getVersionOwner($sourceFile, $user);
+		if ($versionOwner === null) {
+			throw new NotFoundException('No owner found for ' . $sourceFile->getPath());
 		}
+		[$owner, , $path] = $versionOwner;
 
-		$versionFolder = $this->getVersionFolder($user);
-		/** @var File $file */
-		$file = $versionFolder->get($userFolder->getRelativePath($sourceFile->getPath()) . '.v' . $revision);
-		return $file;
+		return $this->versionsService->getVersionFile($owner->getUID(), $path, $revision);
 	}
 
 	#[\Override]
@@ -404,11 +342,9 @@ class VersionsBackend implements IVersionBackend, IDeletableVersionBackend, INee
 			throw new Exception('Relative path not found for node with path: ' . $source->getPath());
 		}
 
-		$versionFolder = $this->getVersionFolder($user);
-
 		$versions = $this->versionsService->getVersions($userId, $relativePath);
 		foreach ($versions as $version) {
-			$versionFolder->get($version['path'] . '.v' . (int)$version['version'])->delete();
+			$this->versionsService->getVersionFile($userId, $version['path'], $version['version'])->delete();
 		}
 
 		$this->versionsMapper->deleteAllVersionsForFileId($target->getId());

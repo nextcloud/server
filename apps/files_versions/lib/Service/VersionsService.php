@@ -36,6 +36,7 @@ use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\Files\Search\ISearchBinaryOperator;
 use OCP\Files\Search\ISearchComparison;
+use OCP\Files\Storage\ISharedStorage;
 use OCP\Files\Storage\IWriteStreamStorage;
 use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
@@ -105,27 +106,29 @@ class VersionsService {
 	}
 
 	/**
-	 * Get the owner of a file and the path of the file relative to the owner's files folder
+	 * Get the user storing the versions of a file, the file as that user sees it and its path in their files folder
 	 *
-	 * If the owner is not a local user, e.g. for federated shares, the logged in
-	 * user is used instead, as versions need a local user to be stored.
+	 * Versions of shared files are stored by the share owner. Versions of other files are stored
+	 * by the given user, or else by the file owner. When the owner is not a local user, e.g. for
+	 * federated shares, the logged in user is used instead, as versions need a local user.
 	 *
-	 * @return array{0: string, 1: string}|null
+	 * @return array{0: IUser, 1: FileInfo, 2: string}|null
 	 */
-	public function getOwnerAndPath(FileInfo $file): ?array {
-		try {
-			$owner = $file->getOwner()?->getUID();
-		} catch (NotFoundException) {
-			$owner = null;
+	public function getVersionOwner(FileInfo $file, ?IUser $user = null): ?array {
+		if ($user === null || $file->getStorage()->instanceOfStorage(ISharedStorage::class)) {
+			try {
+				$ownerId = $file->getOwner()?->getUID();
+			} catch (NotFoundException) {
+				$ownerId = null;
+			}
+			$owner = $ownerId === null ? null : $this->userManager->get($ownerId);
+			$user = $owner ?? $user ?? $this->userSession->getUser();
 		}
-		if ($owner === null || !$this->userManager->userExists($owner)) {
-			$owner = $this->userSession->getUser()?->getUID();
-		}
-		if ($owner === null) {
+		if ($user === null) {
 			return null;
 		}
 
-		$ownerFolder = $this->rootFolder->getUserFolder($owner);
+		$ownerFolder = $this->rootFolder->getUserFolder($user->getUID());
 		$path = $ownerFolder->getRelativePath($file->getPath());
 		if ($path === null) {
 			$fileId = $file->getId();
@@ -133,13 +136,28 @@ class VersionsService {
 			if ($ownerNode === null) {
 				return null;
 			}
+			$file = $ownerNode;
 			$path = $ownerFolder->getRelativePath($ownerNode->getPath());
 		}
 		if ($path === null) {
 			return null;
 		}
 		// single files shared across servers can end with a trailing slash
-		return [$owner, rtrim($path, '/')];
+		return [$user, $file, rtrim($path, '/')];
+	}
+
+	/**
+	 * Get the owner of a file and the path of the file relative to the owner's files folder
+	 *
+	 * @return array{0: string, 1: string}|null
+	 * @see self::getVersionOwner()
+	 */
+	public function getOwnerAndPath(FileInfo $file): ?array {
+		$versionOwner = $this->getVersionOwner($file);
+		if ($versionOwner === null) {
+			return null;
+		}
+		return [$versionOwner[0]->getUID(), $versionOwner[2]];
 	}
 
 	/**
@@ -257,6 +275,20 @@ class VersionsService {
 	}
 
 	/**
+	 * Get the file holding a version of a file
+	 *
+	 * @param string $path path of the versioned file relative to the files folder of $uid
+	 * @throws NotFoundException
+	 */
+	public function getVersionFile(string $uid, string $path, int|string $revision): File {
+		$file = $this->rootFolder->get('/' . $uid . '/' . self::VERSIONS_ROOT . ltrim($path, '/') . '.v' . $revision);
+		if (!$file instanceof File) {
+			throw new NotFoundException('Version ' . $revision . ' of ' . $path . ' not found');
+		}
+		return $file;
+	}
+
+	/**
 	 * Delete versions of a file once the file itself is gone
 	 */
 	public function delete(Node $node): void {
@@ -343,7 +375,7 @@ class VersionsService {
 			$targetParent = $this->getVersionsFolderForFile($targetOwner, $targetPath);
 			foreach ($versions as $v) {
 				try {
-					$version = $this->rootFolder->get($sourceVersionsPath . '.v' . $v['version']);
+					$version = $this->getVersionFile($sourceOwner, $sourcePath, $v['version']);
 				} catch (NotFoundException) {
 					continue;
 				}
