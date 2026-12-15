@@ -39,7 +39,25 @@ jobs:
         with:
           persist-credentials: false
           submodules: true
-          ref: ${{ github.event.pull_request.base.ref }}
+          ref: ${{ github.event.pull_request.base.sha }}
+
+      - name: Fetch and verify PR merge commit
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          if ! git fetch --depth=2 origin "refs/pull/$PR_NUMBER/merge"; then
+            echo "::error::PR merge ref unavailable; the PR may have conflicts"
+            exit 1
+          fi
+          if [ "$(git rev-parse FETCH_HEAD)" != "$MERGE_SHA" ] ||
+             [ "$(git rev-parse "$MERGE_SHA^1")" != "$BASE_SHA" ] ||
+             [ "$(git rev-parse "$MERGE_SHA^2")" != "$HEAD_SHA" ]; then
+            echo "::error::PR merge commit no longer matches this event; push a new commit to trigger a fresh run"
+            exit 1
+          fi
 
       - name: Set up php ${{ matrix.php-versions }}
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
@@ -56,11 +74,12 @@ jobs:
           ./occ maintenance:install --verbose --database=sqlite --database-name=nextcloud --database-host=127.0.0.1 --database-user=root --database-pass=rootpassword --admin-user admin --admin-pass password
 
           php -S localhost:8080 &
+
       - name: Apply blueprint
         uses: icewind1991/blueprint@00504403f76cb2a09efd0d16793575055e6f63cb # v0.1.2
         with:
           blueprint: tests/blueprints/basic.toml
-          ref: ${{ github.event.pull_request.head.ref }}
+          # Use the base blueprint for both measurements.
 
       - name: Run before measurements
         uses: nextcloud/profiler@6a74c915048285b35b8e1cd96c0835a635945044
@@ -74,11 +93,11 @@ jobs:
           output: before.json
           profiler-branch: stable33
 
-      - name: Apply PR # zizmor: ignore[template-injection]
+      - name: Apply PR
+        env:
+          MERGE_SHA: ${{ github.sha }}
         run: |
-          git remote add pr '${{ github.event.pull_request.head.repo.clone_url }}'
-          git fetch pr '${{ github.event.pull_request.head.ref }}'
-          git checkout -b 'pr/${{ github.event.pull_request.head.ref }}'
+          git checkout --detach "$MERGE_SHA"
           git submodule update
 
           ./occ upgrade
