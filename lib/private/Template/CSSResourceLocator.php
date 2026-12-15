@@ -18,6 +18,8 @@ use Psr\Log\LoggerInterface;
 class CSSResourceLocator extends ResourceLocator {
 	/** @var array<string, true> absolute paths of the stylesheets appended from assets manifests */
 	protected array $manifestCss = [];
+	/** @var array<string, true> generated entry-point stylesheets appended without a manifest */
+	protected array $entryCss = [];
 	/** @var array<string, true> script slots that resolved to a build entry */
 	protected array $resolvedScriptSlots = [];
 	/** @var array<string, true> style resources already looked up in the theme */
@@ -81,14 +83,26 @@ class CSSResourceLocator extends ResourceLocator {
 	/**
 	 * Append the stylesheets of a server dist entry: those of its import
 	 * closure from the assets manifest, or the generated entry-point css when
-	 * the manifest does not cover the entry.
+	 * the manifest does not cover the entry. Each only once per page.
 	 *
 	 * @param string $entry entry name without extension, e.g. 'files-main'
 	 * @return bool whether the entry exists
 	 */
 	protected function appendEntryCss(string $entry): bool {
-		return $this->appendManifestCss($this->getAssetsManifestPath(), $this->serverroot, 'dist/', $entry . '.mjs')
-			|| $this->appendIfExist($this->serverroot, 'dist/' . $entry . '.css');
+		if ($this->appendManifestCss($this->getAssetsManifestPath(), $this->serverroot, 'dist/', $entry . '.mjs')) {
+			return true;
+		}
+
+		// the script slot and Util::addStyle() of the same entry resolve to the same file
+		$file = 'dist/' . $entry . '.css';
+		if (isset($this->entryCss[$file])) {
+			return true;
+		}
+		if ($this->appendIfExist($this->serverroot, $file)) {
+			$this->entryCss[$file] = true;
+			return true;
+		}
+		return false;
 	}
 
 	/**

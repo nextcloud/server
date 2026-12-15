@@ -200,7 +200,8 @@ class CSSResourceLocatorTest extends \Test\TestCase {
 		touch($distFile);
 		try {
 			$locator = $this->manifestLocator('nope.json');
-			$locator->find(['testcssapp/js/test']);
+			// the style of the same entry resolves to the same file
+			$locator->find(['testcssapp/js/test', 'testcssapp/css/test']);
 
 			$this->assertSame(['dist/testcssapp-test.css'], $this->resourceFiles($locator));
 			$this->assertFalse($locator->isManifestCss(\OC::$SERVERROOT, 'dist/testcssapp-test.css'));
