@@ -19,6 +19,13 @@ docker cp "$SCRIPT_DIR/apps.config.php" apache:/var/www/html/config/apps.config.
 docker exec dc service samba-ad-dc status || docker exec dc service samba-ad-dc start
 
 # add the dns record for apache
-docker exec dc samba-tool dns add krb.domain.test domain.test httpd A $APACHE_IP -U administrator --password=passwOrd1 1>&2
+# the DC can report itself healthy before its DNS server answers, so retry
+for attempt in 1 2 3 4 5 6; do
+  docker exec dc samba-tool dns add krb.domain.test domain.test httpd A $APACHE_IP -U administrator --password=passwOrd1 1>&2 && break
+  if [ $attempt -eq 6 ]; then
+    exit 1
+  fi
+  sleep 10
+done
 
 echo $APACHE_IP
