@@ -10,6 +10,7 @@ namespace OCA\Files_Versions\Tests\Service;
 
 use OC\Files\Node\NonExistingFile;
 use OC\Files\View;
+use OCA\Files_Versions\BackgroundJob\ExpireFileVersions;
 use OCA\Files_Versions\Db\VersionEntity;
 use OCA\Files_Versions\Db\VersionsMapper;
 use OCA\Files_Versions\Events\AbstractVersionDeletionEvent;
@@ -20,7 +21,7 @@ use OCA\Files_Versions\Expiration;
 use OCA\Files_Versions\Service\ExpireVersionsService;
 use OCA\Files_Versions\Service\VersionsService;
 use OCA\Files_Versions\Versions\IVersionManager;
-use OCP\Command\IBus;
+use OCP\BackgroundJob\IJobList;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\FileInfo;
 use OCP\Files\Folder;
@@ -74,7 +75,7 @@ class VersionsServiceTest extends TestCase {
 			Server::get(IEventDispatcher::class),
 			Server::get(IVersionManager::class),
 			$expiration,
-			Server::get(IBus::class),
+			Server::get(IJobList::class),
 			Server::get(IMimeTypeDetector::class),
 			Server::get(IDBConnection::class),
 			Server::get(LoggerInterface::class),
@@ -302,6 +303,21 @@ class VersionsServiceTest extends TestCase {
 		$this->assertSame(3, $versions['/file.txt.v100']['size']);
 		$this->assertSame('/file.txt', $versions['/file.txt.v100']['path']);
 		$this->assertSame(['200'], array_column($this->versionsService->getVersions('version_names_test', '/file.txt.v1'), 'version'));
+	}
+
+	public function testScheduleExpireQueuesAJobWhenExpirationIsEnabled(): void {
+		$jobList = Server::get(IJobList::class);
+		$argument = ['uid' => 'version_test', 'path' => '/file.txt'];
+		try {
+			$this->versionsService->scheduleExpire('version_test', '/file.txt');
+			$this->assertFalse($jobList->has(ExpireFileVersions::class, $argument));
+
+			$this->expirationEnabled = true;
+			$this->versionsService->scheduleExpire('version_test', '/file.txt');
+			$this->assertTrue($jobList->has(ExpireFileVersions::class, $argument));
+		} finally {
+			$jobList->remove(ExpireFileVersions::class, $argument);
+		}
 	}
 
 	public function testDeleteRevisionWithoutVersionOwnerFails(): void {
