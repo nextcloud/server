@@ -17,15 +17,18 @@ use OCA\Files_Versions\Events\BeforeVersionDeletedEvent;
 use OCA\Files_Versions\Events\VersionDeletedEvent;
 use OCA\Files_Versions\Events\VersionDeletionTrigger;
 use OCA\Files_Versions\Expiration;
+use OCA\Files_Versions\Service\ExpireVersionsService;
 use OCA\Files_Versions\Service\VersionsService;
 use OCA\Files_Versions\Versions\IVersionManager;
 use OCP\Command\IBus;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\FileInfo;
 use OCP\Files\Folder;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
 use OCP\Files\NotFoundException;
+use OCP\Files\Storage\IStorage;
 use OCP\IDBConnection;
 use OCP\IUserManager;
 use OCP\IUserSession;
@@ -45,6 +48,7 @@ class VersionsServiceTest extends TestCase {
 	/** Versions older than this are expired */
 	private int $expiredBefore = 0;
 	private VersionsService $versionsService;
+	private ExpireVersionsService $expireVersionsService;
 	/** @var list<string> */
 	private static array $deletedVersionPaths = [];
 	/** @var list<string> */
@@ -69,12 +73,19 @@ class VersionsServiceTest extends TestCase {
 			Server::get(IUserSession::class),
 			Server::get(IEventDispatcher::class),
 			Server::get(IVersionManager::class),
-			Server::get(VersionsMapper::class),
 			$expiration,
 			Server::get(IBus::class),
-			Server::get(ISetupManager::class),
 			Server::get(IMimeTypeDetector::class),
 			Server::get(IDBConnection::class),
+			Server::get(LoggerInterface::class),
+		);
+		$this->expireVersionsService = new ExpireVersionsService(
+			Server::get(IRootFolder::class),
+			Server::get(IUserManager::class),
+			Server::get(ISetupManager::class),
+			$this->versionsService,
+			Server::get(VersionsMapper::class),
+			$expiration,
 			Server::get(LoggerInterface::class),
 		);
 
@@ -124,7 +135,7 @@ class VersionsServiceTest extends TestCase {
 		$this->assertCount(2, $this->versionsService->getVersions('version_test', 'folder2/file4'));
 
 		$this->expireTimestamp = 150;
-		$events = $this->captureVersionDeletedEvents(fn () => $this->versionsService->expireOlderThanMaxForUser('version_test'));
+		$events = $this->captureVersionDeletedEvents(fn () => $this->expireVersionsService->expireOlderThanMaxForUser('version_test'));
 		$this->assertEqualsCanonicalizing([
 			['version_test', '/file1', 100, VersionDeletionTrigger::Retention],
 			['version_test', '/folder1/file2', 100, VersionDeletionTrigger::Retention],
@@ -138,7 +149,7 @@ class VersionsServiceTest extends TestCase {
 		$this->assertCount(1, $this->versionsService->getVersions('version_test', 'folder2/file4'));
 
 		$this->expireTimestamp = 550;
-		$this->versionsService->expireOlderThanMaxForUser('version_test');
+		$this->expireVersionsService->expireOlderThanMaxForUser('version_test');
 
 		$this->assertCount(0, $this->versionsService->getVersions('version_test', 'file1'));
 		$this->assertCount(0, $this->versionsService->getVersions('version_test', 'folder1/file2'));
@@ -167,7 +178,7 @@ class VersionsServiceTest extends TestCase {
 		}
 
 		$this->expireTimestamp = 300;
-		$this->versionsService->expireOlderThanMaxForUser('version_test');
+		$this->expireVersionsService->expireOlderThanMaxForUser('version_test');
 
 		$this->assertSame(['100'], array_column($this->versionsService->getVersions('version_test', '/named.txt'), 'version'));
 		$this->assertEqualsCanonicalizing(
@@ -185,7 +196,7 @@ class VersionsServiceTest extends TestCase {
 		$versionsFolder->newFile('gone.txt.v5000', 'recent');
 
 		$this->expireTimestamp = 300;
-		$events = $this->captureVersionDeletedEvents(fn () => $this->versionsService->expireOlderThanMaxForUser('version_test'));
+		$events = $this->captureVersionDeletedEvents(fn () => $this->expireVersionsService->expireOlderThanMaxForUser('version_test'));
 
 		$this->assertSame([['version_test', '/gone.txt', 5000, VersionDeletionTrigger::Retention]], $events);
 		$this->assertCount(1, $this->versionsService->getVersions('version_test', '/existing.txt'));
@@ -208,7 +219,7 @@ class VersionsServiceTest extends TestCase {
 		// Half of the free quota is available for versions, so the 1200 bytes
 		// of versions exceed it. The oldest versions are deleted, but the two
 		// newest are kept even though the versions are still over quota.
-		$events = $this->captureVersionDeletedEvents(fn () => $this->assertSame(600, $this->versionsService->expire('/folder/file.txt', 'version_quota_test')));
+		$events = $this->captureVersionDeletedEvents(fn () => $this->assertSame(600, $this->expireVersionsService->expire('/folder/file.txt', 'version_quota_test')));
 		$this->assertEqualsCanonicalizing([
 			['version_quota_test', '/folder/file.txt', 1000, VersionDeletionTrigger::Quota],
 			['version_quota_test', '/folder/file.txt', 2000, VersionDeletionTrigger::Quota],
@@ -249,7 +260,7 @@ class VersionsServiceTest extends TestCase {
 
 		// 1000 is expired; then the oldest versions are deleted until the two
 		// newest remain, skipping the named version 1500 of the other file.
-		$this->assertSame(605, $this->versionsService->expire('/folder/file.txt', 'version_named_quota_test'));
+		$this->assertSame(605, $this->expireVersionsService->expire('/folder/file.txt', 'version_named_quota_test'));
 		$this->assertTrue($versionsFolder->nodeExists('backup.v100/notes.txt.v5000'));
 		$this->assertSame(['4000'], array_column($this->versionsService->getVersions('version_named_quota_test', '/folder/file.txt'), 'version'));
 		$this->assertSame(['1500'], array_column($this->versionsService->getVersions('version_named_quota_test', '/other.txt'), 'version'));
@@ -291,6 +302,42 @@ class VersionsServiceTest extends TestCase {
 		$this->assertSame(3, $versions['/file.txt.v100']['size']);
 		$this->assertSame('/file.txt', $versions['/file.txt.v100']['path']);
 		$this->assertSame(['200'], array_column($this->versionsService->getVersions('version_names_test', '/file.txt.v1'), 'version'));
+	}
+
+	public function testDeleteRevisionWithoutVersionOwnerFails(): void {
+		$file = $this->createMock(FileInfo::class);
+		$file->method('getStorage')->willReturn($this->createMock(IStorage::class));
+		$file->method('getPath')->willReturn('/unknown/files/file.txt');
+		self::logout();
+
+		$this->expectException(NotFoundException::class);
+		$this->versionsService->deleteRevision($file, 100);
+	}
+
+	public function testDeletingAMissingVersionIsNotReportedAsDone(): void {
+		$file = $this->userFolder->newFile('missing.txt', 'content');
+		self::$deletedVersionPaths = [];
+		\OC_Hook::connect('\OCP\Versions', 'delete', self::class, 'recordDeletedVersion');
+		$events = [];
+		$listener = function (VersionDeletedEvent $event) use (&$events): void {
+			$events[] = $event;
+		};
+		$eventDispatcher = Server::get(IEventDispatcher::class);
+		$eventDispatcher->addListener(VersionDeletedEvent::class, $listener);
+		try {
+			$this->versionsService->deleteRevision($file, 100);
+		} finally {
+			$eventDispatcher->removeListener(VersionDeletedEvent::class, $listener);
+			\OC_Hook::clear('\OCP\Versions', 'delete');
+		}
+
+		$this->assertSame([], $events);
+		$this->assertSame([], self::$deletedVersionPaths);
+	}
+
+	public function testDeleteVersionRejectsPathsOfNoVersion(): void {
+		$this->expectException(\InvalidArgumentException::class);
+		$this->versionsService->deleteVersion('version_test', '/file.txt', VersionDeletionTrigger::Deleted);
 	}
 
 	public static function recordDeletedVersion(array $params): void {

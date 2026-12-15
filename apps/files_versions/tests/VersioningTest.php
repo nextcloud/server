@@ -19,6 +19,7 @@ use OCA\Files_Sharing\AppInfo\Application;
 use OCA\Files_Versions\Db\VersionEntity;
 use OCA\Files_Versions\Db\VersionsMapper;
 use OCA\Files_Versions\Events\VersionRestoredEvent;
+use OCA\Files_Versions\Service\ExpireVersionsService;
 use OCA\Files_Versions\Service\VersionsService;
 use OCA\Files_Versions\Versions\IVersionManager;
 use OCP\Constants;
@@ -59,6 +60,7 @@ class VersioningTest extends \Test\TestCase {
 	private $user1;
 	private $user2;
 	private VersionsService $versionsService;
+	private ExpireVersionsService $expireVersionsService;
 
 	public static function setUpBeforeClass(): void {
 		parent::setUpBeforeClass();
@@ -118,6 +120,7 @@ class VersioningTest extends \Test\TestCase {
 
 		$this->versionsMapper = Server::get(VersionsMapper::class);
 		$this->versionsService = Server::get(VersionsService::class);
+		$this->expireVersionsService = Server::get(ExpireVersionsService::class);
 		$this->mimeTypeLoader = Server::get(IMimeTypeLoader::class);
 
 		$this->user1 = $this->createMock(IUser::class);
@@ -152,8 +155,8 @@ class VersioningTest extends \Test\TestCase {
 		// last interval end at 2592000
 		$startTime = 5000000;
 
-		$method = new \ReflectionMethod(VersionsService::class, 'getExpireList');
-		[$deleted, $size] = $method->invoke($this->versionsService, $startTime, $versions);
+		$method = new \ReflectionMethod(ExpireVersionsService::class, 'getExpireList');
+		[$deleted, $size] = $method->invoke($this->expireVersionsService, $startTime, $versions);
 
 		// we should have deleted 16 files each of the size 1
 		$this->assertEquals($sizeOfAllDeletedFiles, $size);
@@ -673,7 +676,7 @@ class VersioningTest extends \Test\TestCase {
 		// needed to have a FS setup (the background job does this)
 		Server::get(ISetupManager::class)->setupForUser(Server::get(IUserManager::class)->get(self::TEST_VERSIONS_USER));
 
-		$this->assertFalse($this->versionsService->expire('/void/unexist.txt', self::TEST_VERSIONS_USER));
+		$this->assertFalse($this->expireVersionsService->expire('/void/unexist.txt', self::TEST_VERSIONS_USER));
 	}
 
 	public function testExpireNonexistingUser(): void {
@@ -684,7 +687,7 @@ class VersioningTest extends \Test\TestCase {
 		Server::get(ISetupManager::class)->setupForUser(Server::get(IUserManager::class)->get(self::TEST_VERSIONS_USER));
 		Filesystem::file_put_contents('test.txt', 'test file');
 
-		$this->assertFalse($this->versionsService->expire('test.txt', 'unexist'));
+		$this->assertFalse($this->expireVersionsService->expire('test.txt', 'unexist'));
 	}
 
 	public function testRestoreSameStorage(): void {

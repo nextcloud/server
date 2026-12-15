@@ -3938,13 +3938,7 @@
       <code><![CDATA[getChild]]></code>
     </InvalidNullableReturnType>
   </file>
-  <file src="apps/files_versions/lib/Service/VersionsService.php">
-    <DeprecatedInterface>
-      <code><![CDATA[private]]></code>
-    </DeprecatedInterface>
-    <DeprecatedMethod>
-      <code><![CDATA[dispatch]]></code>
-    </DeprecatedMethod>
+  <file src="apps/files_versions/lib/Service/ExpireVersionsService.php">
     <PossiblyFalseOperand>
       <code><![CDATA[$availableSpace]]></code>
       <code><![CDATA[$availableSpace]]></code>
@@ -3954,6 +3948,14 @@
     <PossiblyNullArrayOffset>
       <code><![CDATA[$versions]]></code>
     </PossiblyNullArrayOffset>
+  </file>
+  <file src="apps/files_versions/lib/Service/VersionsService.php">
+    <DeprecatedInterface>
+      <code><![CDATA[private]]></code>
+    </DeprecatedInterface>
+    <DeprecatedMethod>
+      <code><![CDATA[dispatch]]></code>
+    </DeprecatedMethod>
   </file>
   <file src="apps/files_versions/lib/Versions/VersionManager.php">
     <ArgumentTypeCoercion>

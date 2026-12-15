@@ -10,16 +10,11 @@ namespace OCA\Files_Versions\Tests;
 
 use OCA\Files_Versions\Db\VersionsMapper;
 use OCA\Files_Versions\Expiration;
+use OCA\Files_Versions\Service\ExpireVersionsService;
 use OCA\Files_Versions\Service\VersionsService;
-use OCA\Files_Versions\Versions\IVersionManager;
-use OCP\Command\IBus;
-use OCP\EventDispatcher\IEventDispatcher;
-use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
-use OCP\IDBConnection;
 use OCP\IUserManager;
-use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
@@ -38,21 +33,16 @@ class GetAutoExpireListTest extends TestCase {
 	 * @return array{array<int,array>, int}
 	 */
 	private function callGetAutoExpireList(int $now, array $versions): array {
-		$service = new VersionsService(
+		$service = new ExpireVersionsService(
 			$this->createMock(IRootFolder::class),
 			$this->createMock(IUserManager::class),
-			$this->createMock(IUserSession::class),
-			$this->createMock(IEventDispatcher::class),
-			$this->createMock(IVersionManager::class),
+			$this->createMock(ISetupManager::class),
+			$this->createMock(VersionsService::class),
 			$this->createMock(VersionsMapper::class),
 			$this->createMock(Expiration::class),
-			$this->createMock(IBus::class),
-			$this->createMock(ISetupManager::class),
-			$this->createMock(IMimeTypeDetector::class),
-			$this->createMock(IDBConnection::class),
 			$this->createMock(LoggerInterface::class),
 		);
-		$method = new \ReflectionMethod(VersionsService::class, 'getAutoExpireList');
+		$method = new \ReflectionMethod(ExpireVersionsService::class, 'getAutoExpireList');
 
 		/** @var array{array<int,array>, int} */
 		return $method->invoke($service, $now, $versions);
