@@ -127,10 +127,10 @@ async function onSubmit() {
 	if (isSaving.value || isSendingTestEmail.value) {
 		return
 	}
-	await confirmPassword()
 
 	isSaving.value = true
 	try {
+		await confirmPassword()
 		if (mailConfig.value.mail_smtpauth && hasCredentialChanges.value) {
 			await axios.post(generateUrl('/settings/admin/mailsettings/credentials'), {
 				mail_smtppassword: hasPasswordChanges.value ? mailConfig.value.mail_smtppassword : undefined,
@@ -196,7 +196,7 @@ async function onSubmit() {
 				<NcSelect
 					v-if="smtpMode?.id === 'smtp'"
 					v-model="selectedVerification"
-					:inputLabel="t('settings', 'Certificate verification')"
+					:input-label="t('settings', 'Certificate verification')"
 					:options="verificationOptions"
 					:disabled="isSaving"
 					required />
