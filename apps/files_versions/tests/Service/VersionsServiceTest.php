@@ -6,12 +6,12 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\files_versions\tests;
+namespace OCA\Files_Versions\Tests\Service;
 
 use OC\Files\Node\NonExistingFile;
 use OC\Files\View;
 use OCA\Files_Versions\Expiration;
-use OCA\Files_Versions\Storage;
+use OCA\Files_Versions\Service\VersionsService;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
@@ -21,14 +21,14 @@ use Test\TestCase;
 use Test\Traits\UserTrait;
 
 #[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
-class StorageTest extends TestCase {
+class VersionsServiceTest extends TestCase {
 	use UserTrait;
 
 	private $versionsRoot;
 	private $userFolder;
 	private int $expireTimestamp = 10;
 	private bool $expirationEnabled = false;
-	private Storage $storage;
+	private VersionsService $versionsService;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -42,7 +42,7 @@ class StorageTest extends TestCase {
 			->willReturnCallback(fn () => $this->expirationEnabled);
 		$this->overwriteService(Expiration::class, $expiration);
 		/** @psalm-suppress InternalMethod */
-		$this->storage = \OC::$server->getAppContainerForService(Storage::class)->resolve(Storage::class);
+		$this->versionsService = \OC::$server->getAppContainerForService(VersionsService::class)->resolve(VersionsService::class);
 
 		\OC::$server->boot();
 
@@ -84,26 +84,26 @@ class StorageTest extends TestCase {
 		$this->createPastFile('folder2/file4', 600);
 		$this->createPastFile('folder2/file4', 800);
 
-		$this->assertCount(2, $this->storage->getVersions('version_test', 'file1'));
-		$this->assertCount(2, $this->storage->getVersions('version_test', 'folder1/file2'));
-		$this->assertCount(2, $this->storage->getVersions('version_test', 'folder1/sub1/file3'));
-		$this->assertCount(2, $this->storage->getVersions('version_test', 'folder2/file4'));
+		$this->assertCount(2, $this->versionsService->getVersions('version_test', 'file1'));
+		$this->assertCount(2, $this->versionsService->getVersions('version_test', 'folder1/file2'));
+		$this->assertCount(2, $this->versionsService->getVersions('version_test', 'folder1/sub1/file3'));
+		$this->assertCount(2, $this->versionsService->getVersions('version_test', 'folder2/file4'));
 
 		$this->expireTimestamp = 150;
-		$this->storage->expireOlderThanMaxForUser('version_test');
+		$this->versionsService->expireOlderThanMaxForUser('version_test');
 
-		$this->assertCount(1, $this->storage->getVersions('version_test', 'file1'));
-		$this->assertCount(1, $this->storage->getVersions('version_test', 'folder1/file2'));
-		$this->assertCount(2, $this->storage->getVersions('version_test', 'folder1/sub1/file3'));
-		$this->assertCount(1, $this->storage->getVersions('version_test', 'folder2/file4'));
+		$this->assertCount(1, $this->versionsService->getVersions('version_test', 'file1'));
+		$this->assertCount(1, $this->versionsService->getVersions('version_test', 'folder1/file2'));
+		$this->assertCount(2, $this->versionsService->getVersions('version_test', 'folder1/sub1/file3'));
+		$this->assertCount(1, $this->versionsService->getVersions('version_test', 'folder2/file4'));
 
 		$this->expireTimestamp = 550;
-		$this->storage->expireOlderThanMaxForUser('version_test');
+		$this->versionsService->expireOlderThanMaxForUser('version_test');
 
-		$this->assertCount(0, $this->storage->getVersions('version_test', 'file1'));
-		$this->assertCount(0, $this->storage->getVersions('version_test', 'folder1/file2'));
-		$this->assertCount(0, $this->storage->getVersions('version_test', 'folder1/sub1/file3'));
-		$this->assertCount(1, $this->storage->getVersions('version_test', 'folder2/file4'));
+		$this->assertCount(0, $this->versionsService->getVersions('version_test', 'file1'));
+		$this->assertCount(0, $this->versionsService->getVersions('version_test', 'folder1/file2'));
+		$this->assertCount(0, $this->versionsService->getVersions('version_test', 'folder1/sub1/file3'));
+		$this->assertCount(1, $this->versionsService->getVersions('version_test', 'folder2/file4'));
 	}
 
 	public function testExpireDeletesOldestVersionsWhenOverQuota(): void {
@@ -123,8 +123,8 @@ class StorageTest extends TestCase {
 		// Half of the free quota is available for versions, so the 1200 bytes
 		// of versions exceed it. The oldest versions are deleted, but the two
 		// newest are kept even though the versions are still over quota.
-		$this->assertSame(600, $this->storage->expire('/folder/file.txt', 'version_quota_test'));
-		$this->assertSame(['4000', '3000'], array_column($this->storage->getVersions('version_quota_test', '/folder/file.txt'), 'version'));
+		$this->assertSame(600, $this->versionsService->expire('/folder/file.txt', 'version_quota_test'));
+		$this->assertSame(['4000', '3000'], array_column($this->versionsService->getVersions('version_quota_test', '/folder/file.txt'), 'version'));
 	}
 
 	public function testDeleteRemovesVersionsOfDeletedFile(): void {
@@ -135,12 +135,12 @@ class StorageTest extends TestCase {
 		$kept = $this->userFolder->newFile('kept.txt', 'content');
 		$deleted = new NonExistingFile(Server::get(IRootFolder::class), new View(), '/version_test/files/deleted.txt');
 
-		$this->storage->markDeletedFile($deleted);
-		$this->storage->delete($deleted);
-		$this->storage->markDeletedFile($kept);
-		$this->storage->delete($kept);
+		$this->versionsService->markDeletedFile($deleted);
+		$this->versionsService->delete($deleted);
+		$this->versionsService->markDeletedFile($kept);
+		$this->versionsService->delete($kept);
 
-		$this->assertCount(0, $this->storage->getVersions('version_test', '/deleted.txt'));
-		$this->assertCount(1, $this->storage->getVersions('version_test', '/kept.txt'));
+		$this->assertCount(0, $this->versionsService->getVersions('version_test', '/deleted.txt'));
+		$this->assertCount(1, $this->versionsService->getVersions('version_test', '/kept.txt'));
 	}
 }

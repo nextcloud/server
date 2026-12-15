@@ -9,7 +9,7 @@ declare(strict_types=1);
 namespace OCA\Files_Versions\Tests\Listener;
 
 use OCA\Files_Versions\Listener\FileEventsListener;
-use OCA\Files_Versions\Storage;
+use OCA\Files_Versions\Service\VersionsService;
 use OCA\Files_Versions\Versions\IVersionManager;
 use OCP\Files\File;
 use OCP\Files\IMimeTypeLoader;
@@ -41,7 +41,7 @@ class FileEventsListenerTest extends TestCase {
 			$this->versionManager,
 			$this->mimeTypeLoader,
 			$this->userSession,
-			$this->createMock(Storage::class),
+			$this->createMock(VersionsService::class),
 			$this->logger,
 		);
 	}

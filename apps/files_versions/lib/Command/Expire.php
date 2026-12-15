@@ -8,7 +8,7 @@
 
 namespace OCA\Files_Versions\Command;
 
-use OCA\Files_Versions\Storage;
+use OCA\Files_Versions\Service\VersionsService;
 use OCP\Command\ICommand;
 use OCP\Files\StorageNotAvailableException;
 use OCP\IUserManager;
@@ -32,7 +32,7 @@ class Expire implements ICommand {
 		}
 
 		try {
-			Server::get(Storage::class)->expire($this->fileName, $this->user);
+			Server::get(VersionsService::class)->expire($this->fileName, $this->user);
 		} catch (StorageNotAvailableException $e) {
 			// In case of external storage and session credentials, the expiration
 			// fails because the command does not have those credentials

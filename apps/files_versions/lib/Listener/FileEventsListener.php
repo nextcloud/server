@@ -13,7 +13,7 @@ use OC\DB\Exceptions\DbalException;
 use OC\Files\Filesystem;
 use OC\Files\Node\NonExistingFile;
 use OC\Files\Node\NonExistingFolder;
-use OCA\Files_Versions\Storage;
+use OCA\Files_Versions\Service\VersionsService;
 use OCA\Files_Versions\Versions\INeedSyncVersionBackend;
 use OCA\Files_Versions\Versions\IVersionManager;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -72,7 +72,7 @@ class FileEventsListener implements IEventListener {
 		private IVersionManager $versionManager,
 		private IMimeTypeLoader $mimeTypeLoader,
 		private IUserSession $userSession,
-		private Storage $storage,
+		private VersionsService $versionsService,
 		private LoggerInterface $logger,
 	) {
 	}
@@ -290,7 +290,7 @@ class FileEventsListener implements IEventListener {
 			return;
 		}
 
-		$result = $this->storage->store($node);
+		$result = $this->versionsService->store($node);
 
 		// Store the result of the version creation so it can be used in post_write_hook.
 		$this->writeHookInfo[$node->getId()] = [
@@ -393,7 +393,7 @@ class FileEventsListener implements IEventListener {
 		}
 		$node = $this->versionsDeleted[$path];
 		unset($this->versionsDeleted[$path]);
-		$this->storage->delete($node);
+		$this->versionsService->delete($node);
 		// If no new version was stored in the FS, no new version should be added in the DB.
 		// So we simply update the associated version.
 		if ($node instanceof File && $this->versionManager instanceof INeedSyncVersionBackend) {
@@ -409,7 +409,7 @@ class FileEventsListener implements IEventListener {
 		if ($path === null) {
 			return;
 		}
-		$this->storage->markDeletedFile($node);
+		$this->versionsService->markDeletedFile($node);
 		$this->versionsDeleted[$node->getPath()] = $node;
 	}
 
@@ -435,7 +435,7 @@ class FileEventsListener implements IEventListener {
 			return;
 		}
 		try {
-			$this->storage->renameOrCopy($source, $target, 'rename');
+			$this->versionsService->renameOrCopy($source, $target, 'rename');
 		} catch (NotPermittedException $e) {
 			$this->logger->warning('Could not move the versions of {path}', ['path' => $newPath, 'exception' => $e]);
 		}
@@ -461,7 +461,7 @@ class FileEventsListener implements IEventListener {
 			return;
 		}
 		try {
-			$this->storage->renameOrCopy($source, $target, 'copy');
+			$this->versionsService->renameOrCopy($source, $target, 'copy');
 		} catch (NotPermittedException $e) {
 			$this->logger->warning('Could not copy the versions of {path}', ['path' => $newPath, 'exception' => $e]);
 		}
@@ -470,7 +470,7 @@ class FileEventsListener implements IEventListener {
 	/**
 	 * Remember owner and the owner path of the source file.
 	 * If the file already exists, then it was a upload of a existing file
-	 * over the web interface and we call $this->storage->store() directly
+	 * over the web interface and we store a new version of it directly
 	 *
 	 *
 	 */
@@ -497,9 +497,9 @@ class FileEventsListener implements IEventListener {
 		}
 
 		if ($this->rootFolder->nodeExists($target->getPath())) {
-			$this->storage->store($target);
+			$this->versionsService->store($target);
 		} else {
-			$this->storage->setSourcePathAndUser($source);
+			$this->versionsService->setSourcePathAndUser($source);
 		}
 	}
 
