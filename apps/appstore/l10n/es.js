@@ -8,7 +8,8 @@ OC.L10N.register(
     "Groups" : "Grupos",
     "Actions" : "Acciones",
     "Show details" : "Mostrar detalles",
-    "Grid view" : "Vista en cuadrícula",
+    "Switch to list view" : "Cambiar a vista de lista",
+    "Switch to grid view" : "Cambiar a vista de cuadrícula",
     "Cancel" : "Cancelar",
     "Office suite switching is managed through the Nextcloud All-in-One interface." : "El cambio de suite ofimática se gestiona a través de la interfaz «Nextcloud All-in-One».",
     "Please use the AIO interface to switch between office suites." : "Utilice la interfaz AIO para cambiar de suite ofimática.",
@@ -116,6 +117,7 @@ OC.L10N.register(
     "Best security: documents never leave your server" : "Mejor seguridad: los documentos nunca salen de tu servidor",
     "Best ODF compatibility" : "Mejor compatibilidad con ODF",
     "Best support for legacy files" : "Mejor soporte con archivos antiguos",
-    "An error occurred during the request. Unable to proceed." : "Ha ocurrido un error durante la solicitud. No se puede continuar."
+    "An error occurred during the request. Unable to proceed." : "Ha ocurrido un error durante la solicitud. No se puede continuar.",
+    "Grid view" : "Vista en cuadrícula"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

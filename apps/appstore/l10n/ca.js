@@ -11,13 +11,14 @@ OC.L10N.register(
     "Actions" : "Accions",
     "Show details" : "Mostra els detalls",
     "is loading…" : "s'està carregant…",
+    "Switch to list view" : "Canvia a la visualització de llista",
+    "Switch to grid view" : "Canvia a la visualització de quadrícula",
     "Filter view" : "Filtra la vista",
     "Grid size" : "Mida de la quadrícula",
     "Small grid size" : "Quadrícula petita",
     "Medium grid size" : "Quadrícula mitjana",
     "Large grid size" : "Quadrícula gran",
     "Show incompatible" : "Mostra les incompatibles",
-    "Grid view" : "Visualització de quadrícula",
     "Force enable {suite}?" : "Voleu forçar l'habilitació de {suite}?",
     "Enabling {suite} requires force enabling the app. This may cause issues with your Nextcloud instance. Are you sure you want to proceed?" : "Per habilitar {suite} cal forçar l'habilitació de l'aplicació. Això pot causar problemes a la vostra instància de Nextcloud. Segur que voleu continuar?",
     "Force enable" : "Força l'habilitació",
@@ -162,6 +163,7 @@ OC.L10N.register(
     "An error occurred during the request. Unable to proceed." : "S'ha produït un error durant la sol·licitud. No es pot continuar.",
     "Could not update {app}. Please try again later." : "No s'ha pogut actualitzar {app}. Torneu-ho a provar més tard.",
     "Could not update an app. Please try again later." : "No s'ha pogut actualitzar una aplicació. Torneu-ho a provar més tard.",
+    "Grid view" : "Visualització de quadrícula",
     "Could not update an exApp. Please try again later." : "No s'ha pogut actualitzar una ExApp. Torneu-ho a provar més tard."
 },
 "nplurals=2; plural=(n != 1);");

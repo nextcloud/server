@@ -11,13 +11,14 @@ OC.L10N.register(
     "Actions" : "操作",
     "Show details" : "顯示細節",
     "is loading…" : "正在載入…",
+    "Switch to list view" : "切換到列表檢視",
+    "Switch to grid view" : "切換到網格檢視",
     "Filter view" : "篩選檢視",
     "Grid size" : "網格大小",
     "Small grid size" : "小型網格",
     "Medium grid size" : "中型網格",
     "Large grid size" : "大型網格",
     "Show incompatible" : "顯示不相容項目",
-    "Grid view" : "網格檢視",
     "Force enable {suite}?" : "強制啟用 {suite}？",
     "Enabling {suite} requires force enabling the app. This may cause issues with your Nextcloud instance. Are you sure you want to proceed?" : "啟用 {suite} 需要強制啟用此應用程式，這可能導致你的 Nextcloud 實例出現問題。你確定要繼續嗎？",
     "Force enable" : "強制啟用",
@@ -162,6 +163,7 @@ OC.L10N.register(
     "An error occurred during the request. Unable to proceed." : "請求時發生錯誤。無法繼續。",
     "Could not update {app}. Please try again later." : "無法更新 {app}。請稍後再試。",
     "Could not update an app. Please try again later." : "無法更新應用程式。請稍後再試。",
+    "Grid view" : "網格檢視",
     "Could not update an exApp. Please try again later." : "無法更新 exApp。請稍後再試。"
 },
 "nplurals=1; plural=0;");

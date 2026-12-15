@@ -8,7 +8,8 @@ OC.L10N.register(
     "Groups" : "グループ",
     "Actions" : "アクション",
     "Show details" : "詳細を見る",
-    "Grid view" : "グリッド表示",
+    "Switch to list view" : "リスト表示へ切り替え",
+    "Switch to grid view" : "グリッド表示へ切り替え",
     "Cancel" : "キャンセル",
     "Office suite switching is managed through the Nextcloud All-in-One interface." : "オフィススイートの切り替えは、Nextcloudオールインワンインターフェースを通じて管理されます。",
     "Please use the AIO interface to switch between office suites." : "オフィススイートの切り替えにはAIOインターフェースをご利用ください。",
@@ -114,6 +115,7 @@ OC.L10N.register(
     "Best security: documents never leave your server" : "最高のセキュリティ：ドキュメントはサーバーから決して外に出ません",
     "Best ODF compatibility" : "最高のODF互換性",
     "Best support for legacy files" : "旧形式のファイルに対する最適なサポート",
-    "An error occurred during the request. Unable to proceed." : "要求中にエラーが発生しました。 続行できません。"
+    "An error occurred during the request. Unable to proceed." : "要求中にエラーが発生しました。 続行できません。",
+    "Grid view" : "グリッド表示"
 },
 "nplurals=1; plural=0;");

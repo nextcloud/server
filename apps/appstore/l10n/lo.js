@@ -7,7 +7,8 @@ OC.L10N.register(
     "Groups" : "ກຸ່ມ",
     "Actions" : "ການດຳເນີນການ",
     "Show details" : "ສະແດງລາຍລະອຽດ",
-    "Grid view" : "ເບິ່ງຕາຕະລາງ",
+    "Switch to list view" : "ປ່ຽນເປັນມຸມມອງລາຍການ",
+    "Switch to grid view" : "ປ່ຽນເປັນມຸມມອງແບບຕາຂ່າຍ",
     "Cancel" : "ຍົກເລີກ",
     "Learn more" : "ຮຽນຮູ້ເພີ່ມເຕີມ",
     "Daemon" : "Daemon",
@@ -99,6 +100,7 @@ OC.L10N.register(
     "App bundles" : "App bundles",
     "Featured apps" : "ແອັບທີ່ແນະນຳ",
     "Supported apps" : "ແອັບທີ່ຮອງຮັບ",
-    "An error occurred during the request. Unable to proceed." : "ເກີດຂໍ້ຜິດພາດໃນລະຫວ່າງການຮ້ອງຂໍ. ບໍ່ສາມາດດຳເນີນການຕໍ່ໄດ້."
+    "An error occurred during the request. Unable to proceed." : "ເກີດຂໍ້ຜິດພາດໃນລະຫວ່າງການຮ້ອງຂໍ. ບໍ່ສາມາດດຳເນີນການຕໍ່ໄດ້.",
+    "Grid view" : "ເບິ່ງຕາຕະລາງ"
 },
 "nplurals=1; plural=0;");

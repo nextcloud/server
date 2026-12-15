@@ -11,10 +11,11 @@ OC.L10N.register(
     "Actions" : "Akce",
     "Show details" : "Zobrazit podrobnosti",
     "is loading…" : "je načítáno…",
+    "Switch to list view" : "Přepnout do zobrazení v seznamu",
+    "Switch to grid view" : "Přepnout do zobrazení v mřížce",
     "Filter view" : "Filtrovat zobrazení",
     "Grid size" : "Velikost mřížky",
     "Show incompatible" : "Zobrazit nekompatibilní",
-    "Grid view" : "Zobrazení v mřížce",
     "Force enable" : "Vynutit povolení",
     "Cancel" : "Zrušit",
     "Office suite switching is managed through the Nextcloud All-in-One interface." : "Přepínání mezi sadami kancelářských aplikací je zpravováno prostřednictvím rozhraní pro správu Nextcloud All-in-One",
@@ -131,6 +132,7 @@ OC.L10N.register(
     "Best security: documents never leave your server" : "Nejlepší zabezpečení: dokumenty nikdy neopouštějí váš server",
     "Best ODF compatibility" : "Nejlepší kompatibilita s formátem ODF",
     "Best support for legacy files" : "Nejlepší podpora pro soubory ze starých aplikací",
-    "An error occurred during the request. Unable to proceed." : "Během požadavku došlo k chybě. Nelze pokračovat."
+    "An error occurred during the request. Unable to proceed." : "Během požadavku došlo k chybě. Nelze pokračovat.",
+    "Grid view" : "Zobrazení v mřížce"
 },
 "nplurals=4; plural=(n == 1 && n % 1 == 0) ? 0 : (n >= 2 && n <= 4 && n % 1 == 0) ? 1: (n % 1 != 0 ) ? 2 : 3;");
