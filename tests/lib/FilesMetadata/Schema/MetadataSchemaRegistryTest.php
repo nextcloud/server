@@ -148,6 +148,19 @@ class MetadataSchemaRegistryTest extends TestCase {
 		$this->assertSame(['field' => $field], $this->registry->getFields());
 	}
 
+	public function testGetFieldsIsRetriedUntilAppsAreRegistered(): void {
+		$field = new MetadataField('app', 'field', MetadataFieldType::STRING, 'Field');
+		$coordinator = $this->createMock(Coordinator::class);
+		$coordinator->method('getRegistrationContext')->willReturnOnConsecutiveCalls(null, $this->context);
+		$container = $this->createMock(ContainerInterface::class);
+		$container->method('get')->willReturn($this->createProvider($field));
+		$this->context->method('getMetadataSchemaProviders')->willReturn([new ServiceRegistration('app', 'Provider')]);
+		$registry = new MetadataSchemaRegistry($coordinator, $container, $this->logger);
+
+		$this->assertSame([], $registry->getFields());
+		$this->assertSame(['field' => $field], $registry->getFields());
+	}
+
 	public static function dataInvalidOptions(): array {
 		return [
 			'enum without options' => [MetadataFieldType::ENUM, null],
