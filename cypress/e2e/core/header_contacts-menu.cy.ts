@@ -15,7 +15,8 @@ const getContactsMenu = () => getNextcloudHeader().find('#header-menu-contactsme
 const getContactsMenuToggle = () => getNextcloudHeader().find('#contactsmenu .header-menu__trigger')
 const getContactsSearch = () => getContactsMenu().find('#contactsmenu__menu__search')
 
-describe('Header: Contacts menu', { testIsolation: true }, () => {
+// Skipped as this crashes the Electron renderer in the CI, at a different test each time
+describe.skip('Header: Contacts menu', { testIsolation: true }, () => {
 	let user: User
 
 	beforeEach(() => {
