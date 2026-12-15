@@ -71,7 +71,7 @@ class Session implements IUserSession, Emitter {
 
 	protected ?IUser $activeUser = null;
 
-	// bool, stores if a user want to access a resource anonymously, e.g if they open a public link
+	// bool, stores if user want to access a resource anonymously, e.g if they open a public link
 	private bool $incognitoMode = false;
 
 	private ?RememberLoginTokenMapper $rememberLoginTokenMapper = null;
