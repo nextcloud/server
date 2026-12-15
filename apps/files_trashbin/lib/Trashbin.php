@@ -179,25 +179,33 @@ class Trashbin implements IEventListener {
 		$trashStorage = $ownerTrash->getStorage();
 		$gotLock = false;
 
-		do {
+		// Reserve an unused path in the owner's trash.
+		// Concurrent safety requires an active locking provider.
+		for ($attempt = 0; $attempt < 10; $attempt++, $timestamp++) {
 			$trashInternalPath = ltrim($ownerTrash->getInternalPath() . '/' . self::getTrashFilename($filename, $timestamp), '/');
 			try {
 				$trashStorage->acquireLock($trashInternalPath, ILockingProvider::LOCK_EXCLUSIVE, $this->lockingProvider);
-				$gotLock = true;
 			} catch (LockedException $e) {
-				// a file with the same name is being deleted concurrently
-				// nudge the timestamp a bit to resolve the conflict
-				$timestamp = $timestamp + 1;
+				continue;
 			}
-		} while (!$gotLock);
-
-		$sourceStorage = $sourceNode->getStorage();
-		$sourceInternalPath = $sourceNode->getInternalPath();
+			try {
+				$gotLock = !$trashStorage->file_exists($trashInternalPath);
+			} finally {
+				if (!$gotLock) {
+					$trashStorage->releaseLock($trashInternalPath, ILockingProvider::LOCK_EXCLUSIVE, $this->lockingProvider);
+				}
+			}
+			if ($gotLock) {
+				break;
+			}
+		}
+		if (!$gotLock) {
+			throw new \RuntimeException('Unable to reserve a unique trash path for ' . $ownerPath);
+		}
 
 		try {
-			if ($trashStorage->file_exists($trashInternalPath)) {
-				$trashStorage->unlink($trashInternalPath);
-			}
+			$sourceStorage = $sourceNode->getStorage();
+			$sourceInternalPath = $sourceNode->getInternalPath();
 
 			$configuredTrashbinSize = $this->getConfiguredTrashbinSize($owner);
 			if ($configuredTrashbinSize >= 0 && $sourceNode->getSize() >= $configuredTrashbinSize) {
