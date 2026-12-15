@@ -28,6 +28,7 @@ use OCP\ICacheFactory;
 use OCP\IConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use Sabre\DAV\Exception\BadRequest;
 use Sabre\DAV\Exception\MethodNotAllowed;
 use Sabre\DAV\Exception\NotFound;
 use Sabre\DAV\Server;
@@ -249,6 +250,27 @@ class ChunkingV2PluginTest extends TestCase {
 		$this->response->expects($this->once())->method('setStatus')->with(201);
 
 		$this->assertFalse($this->createPlugin()->beforePut($this->request, $this->response));
+	}
+
+	public static function invalidUploadTimes(): array {
+		return [
+			['X-OC-MTime', '0'],
+			['X-OC-MTime', '86400'],
+			['X-OC-CTime', '-1'],
+		];
+	}
+
+	#[DataProvider(methodName: 'invalidUploadTimes')]
+	public function testBeforeMoveRejectsInvalidUploadTime(string $header, string $value): void {
+		$storage = $this->createChunkedWriteStorage();
+		$uploadFolder = $this->createUploadFolder($storage);
+		$uploadFolder->method('childExists')->with('.target')->willReturn(false);
+		$this->mockTree($uploadFolder, $this->createExistingTarget($storage), $this->createDestinationParent());
+		$this->mockRequest('uploads/admin/upload-id/.file', [$header => $value]);
+
+		$this->response->expects($this->never())->method('setHeader');
+		$this->expectException(BadRequest::class);
+		$this->createPlugin()->beforeMove('uploads/admin/upload-id/.file', 'files/admin/dir/f.bin');
 	}
 
 	private function createPlugin(): ChunkingV2Plugin {
