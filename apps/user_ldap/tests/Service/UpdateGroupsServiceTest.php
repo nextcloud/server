@@ -152,7 +152,7 @@ class UpdateGroupsServiceTest extends TestCase {
 		$removedGroups = array_map('strval', array_keys($knownGroups));
 
 		$this->groupBackend->method('groupExistsOnLDAP')
-			->willReturnCallback(fn (string $gid, bool $ignoreCache): bool => $ignoreCache && $gid === 'stillOnLdapGroup');
+			->willReturnCallback(fn (string $gid): bool => $gid === 'stillOnLdapGroup');
 		// Membership answers of the LDAP backend may be stale for a removed group
 		$this->groupBackend->expects($this->never())
 			->method('inGroup');

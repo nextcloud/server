@@ -200,8 +200,9 @@ class UpdateGroupsService {
 
 		$deletedGroups = [];
 		foreach ($removedGroups as $group) {
-			// Missing from the group list does not prove the group is gone, e.g. on incomplete search results
-			if ($this->groupBackend->groupExistsOnLDAP($group, true)) {
+			// Missing from the group list does not prove the group is gone: the list may be served
+			// from a stale cache, and a failed search drops all groups of that LDAP configuration
+			if ($this->groupBackend->groupExistsOnLDAP($group)) {
 				$this->logger->info(
 					'service "updateGroups" - group {group} is still on LDAP, keeping its memberships.',
 					['group' => $group]
