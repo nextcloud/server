@@ -479,6 +479,9 @@ class Storage {
 			} else {
 				$result = $storage2->moveFromStorage($storage1, $internalPath1, $internalPath2);
 			}
+			if ($result !== false) {
+				$storage1->getUpdater()->remove($internalPath1);
+			}
 		} finally {
 			$view->unlockFile($path1, ILockingProvider::LOCK_EXCLUSIVE);
 			$view->unlockFile($path2, ILockingProvider::LOCK_EXCLUSIVE);

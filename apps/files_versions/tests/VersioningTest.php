@@ -864,6 +864,11 @@ class VersioningTest extends \Test\TestCase {
 			$this->rootView->file_exists($v2),
 			'Restored version file gone from files_version folder'
 		);
+		[$versionStorage, $versionInternalPath] = $this->rootView->resolvePath($v2);
+		$this->assertFalse(
+			$versionStorage->getCache()->inCache($versionInternalPath),
+			'Restored version file gone from the file cache'
+		);
 
 		$this->assertCount(2, $newVersions, 'Additional version created');
 
