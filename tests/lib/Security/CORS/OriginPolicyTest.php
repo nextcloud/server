@@ -16,11 +16,14 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Test\TestCase;
 
 class OriginPolicyTest extends TestCase {
-	private function policy(array $origins): OriginPolicy {
+	private function policy(array $origins, bool $publicShares = false): OriginPolicy {
 		$appConfig = $this->createMock(IAppConfig::class);
 		$appConfig->method('getValueArray')
 			->with('core', OriginPolicy::CONFIG_ALLOWED_ORIGINS)
 			->willReturn($origins);
+		$appConfig->method('getValueBool')
+			->with('core', OriginPolicy::CONFIG_PUBLIC_SHARES)
+			->willReturn($publicShares);
 		return new OriginPolicy($appConfig);
 	}
 
@@ -61,6 +64,23 @@ class OriginPolicyTest extends TestCase {
 	#[DataProvider('dataIsAllowed')]
 	public function testIsAllowed(array $origins, string $origin, bool $expected): void {
 		$this->assertSame($expected, $this->policy($origins)->isAllowed($origin));
+	}
+
+	public static function dataIsAllowedForPublicShares(): array {
+		return [
+			'off, listed' => [false, ['https://app.example.com'], 'https://app.example.com', false],
+			'on, nothing listed' => [true, [], 'https://app.example.com', true],
+			'on, nothing listed, http with port' => [true, [], 'http://localhost:8090', true],
+			'on, nothing listed, null' => [true, [], 'null', false],
+			'on, nothing listed, extension' => [true, [], 'moz-extension://abc', false],
+			'on, listed' => [true, ['https://app.example.com'], 'https://app.example.com', true],
+			'on, unlisted' => [true, ['https://app.example.com'], 'https://evil.test', false],
+		];
+	}
+
+	#[DataProvider('dataIsAllowedForPublicShares')]
+	public function testIsAllowedForPublicShares(bool $publicShares, array $origins, string $origin, bool $expected): void {
+		$this->assertSame($expected, $this->policy($origins, $publicShares)->isAllowedForPublicShares($origin));
 	}
 
 	public static function dataCrossOrigin(): array {
