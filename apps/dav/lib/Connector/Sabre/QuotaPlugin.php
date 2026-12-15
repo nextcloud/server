@@ -283,8 +283,8 @@ final class QuotaPlugin extends ServerPlugin {
 
 		if ($addedSize > $freeSpace) {
 			$msg = $isDir
-				? "Insufficient space in $normalizedPath. Cannot create directory"
-				: "Insufficient space in $normalizedPath";
+				? sprintf('Insufficient space in %s. Cannot create directory', $normalizedPath)
+				: 'Insufficient space in ' . $normalizedPath;
 			throw new InsufficientStorage($msg);
 		}
 
