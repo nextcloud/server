@@ -810,8 +810,28 @@ class StorageTest extends \Test\TestCase {
 		$this->assertSame('bar', $this->userView->file_get_contents('folder/test.txt'));
 	}
 
-	public function testTrashbinCollisionLimitPreservesSource(): void {
-		$this->userView->file_put_contents('test.txt', 'foo');
+	public function testManySequentialTrashbinCollisions(): void {
+		$timeFactory = $this->createMock(ITimeFactory::class);
+		$timeFactory->method('getTime')->willReturn(1000);
+		$this->overwriteService(ITimeFactory::class, $timeFactory);
+		$this->refreshTrashbin();
+
+		for ($i = 0; $i < 12; $i++) {
+			$this->userView->mkdir('collision-' . $i);
+			$this->userView->file_put_contents('collision-' . $i . '/test.txt', 'content ' . $i);
+			$this->assertTrue($this->userView->unlink('collision-' . $i . '/test.txt'));
+		}
+
+		$trash = '/' . $this->user . '/files_trashbin/files/';
+		$this->assertCount(12, $this->metadataMapper->findAllForUser($this->user));
+		for ($i = 0; $i < 12; $i++) {
+			$this->assertSame('content ' . $i, $this->rootView->file_get_contents($trash . 'test.txt.d' . (1000 + $i)));
+			$this->assertTrue($this->trashbin->restore($this->rootFolder->get($trash . 'test.txt.d' . (1000 + $i)), 1000 + $i));
+			$this->assertSame('content ' . $i, $this->userView->file_get_contents('collision-' . $i . '/test.txt'));
+		}
+	}
+
+	public function testTrashbinLockLimitPreservesSource(): void {
 		$timeFactory = $this->createMock(ITimeFactory::class);
 		$timeFactory->method('getTime')->willReturn(1000);
 		$this->overwriteService(ITimeFactory::class, $timeFactory);
@@ -819,16 +839,27 @@ class StorageTest extends \Test\TestCase {
 
 		$this->assertTrue($this->userView->unlink('test.txt'));
 		$trash = '/' . $this->user . '/files_trashbin/files/';
-		for ($timestamp = 1001; $timestamp < 1010; $timestamp++) {
-			$this->rootView->file_put_contents($trash . 'test.txt.d' . $timestamp, 'occupied');
-		}
 		$this->userView->file_put_contents('test.txt', 'bar');
 
+		[$trashStorage] = $this->rootView->resolvePath($trash . 'test.txt.d1001');
+		$lockingProvider = Server::get(ILockingProvider::class);
+		$lockedPaths = [];
 		try {
-			$this->userView->unlink('test.txt');
-			$this->fail('Expected trash path reservation to fail');
-		} catch (\RuntimeException $e) {
-			$this->assertStringContainsString('Unable to reserve a unique trash path', $e->getMessage());
+			for ($timestamp = 1001; $timestamp <= 1010; $timestamp++) {
+				[, $path] = $this->rootView->resolvePath($trash . 'test.txt.d' . $timestamp);
+				$trashStorage->acquireLock($path, ILockingProvider::LOCK_EXCLUSIVE, $lockingProvider);
+				$lockedPaths[] = $path;
+			}
+			try {
+				$this->userView->unlink('test.txt');
+				$this->fail('Expected trash path reservation to fail');
+			} catch (\RuntimeException $e) {
+				$this->assertStringContainsString('Unable to reserve a unique trash path', $e->getMessage());
+			}
+		} finally {
+			foreach ($lockedPaths as $path) {
+				$trashStorage->releaseLock($path, ILockingProvider::LOCK_EXCLUSIVE, $lockingProvider);
+			}
 		}
 		$this->assertSame('bar', $this->userView->file_get_contents('test.txt'));
 		$this->assertSame('foo', $this->rootView->file_get_contents($trash . 'test.txt.d1000'));
