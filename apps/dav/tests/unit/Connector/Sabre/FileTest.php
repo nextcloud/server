@@ -461,7 +461,12 @@ class FileTest extends TestCase {
 
 		[$storage, $internalPath] = $view->resolvePath('/foo.txt');
 		$this->assertNotEquals($before->getEtag(), $after->getEtag());
-		$this->assertEquals($storage->getETag($internalPath), $after->getEtag());
+
+		$storageEtag = $storage->getETag($internalPath);
+		if ($storageEtag !== $storage->getETag($internalPath)) {
+			$this->markTestSkipped('The storage returns a new etag on every call, so there is no storage etag to compare with');
+		}
+		$this->assertEquals($storageEtag, $after->getEtag());
 	}
 
 	/**
