@@ -27,7 +27,6 @@ use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
 use OCP\Files\NotFoundException;
 use OCP\IDBConnection;
-use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Server;
@@ -75,7 +74,6 @@ class VersionsServiceTest extends TestCase {
 			Server::get(IBus::class),
 			Server::get(ISetupManager::class),
 			Server::get(IMimeTypeDetector::class),
-			Server::get(IURLGenerator::class),
 			Server::get(IDBConnection::class),
 			Server::get(LoggerInterface::class),
 		);
@@ -148,6 +146,51 @@ class VersionsServiceTest extends TestCase {
 		$this->assertCount(1, $this->versionsService->getVersions('version_test', 'folder2/file4'));
 	}
 
+	public function testExpireMaxAgeKeepsNamedVersions(): void {
+		$file = $this->userFolder->newFile('named.txt', 'content');
+		/** @var Folder $versionsFolder */
+		$versionsFolder = $this->userFolder->getParent()->newFolder('files_versions');
+		$versionsFolder->newFile('named.txt.v100', 'named');
+		$versionsFolder->newFile('named.txt.v200', 'unnamed');
+		// versions of the files of a folder named like a version
+		$this->userFolder->newFolder('backup.v100')->newFile('notes.txt', 'notes');
+		$versionsFolder->newFolder('backup.v100')->newFile('notes.txt.v5000', 'notes');
+		$mapper = Server::get(VersionsMapper::class);
+		foreach ([100 => 'named', 200 => ''] as $timestamp => $label) {
+			$entity = new VersionEntity();
+			$entity->setFileId($file->getId());
+			$entity->setTimestamp($timestamp);
+			$entity->setSize(5);
+			$entity->setMimetype(0);
+			$entity->setMetadata(['label' => $label]);
+			$mapper->insert($entity);
+		}
+
+		$this->expireTimestamp = 300;
+		$this->versionsService->expireOlderThanMaxForUser('version_test');
+
+		$this->assertSame(['100'], array_column($this->versionsService->getVersions('version_test', '/named.txt'), 'version'));
+		$this->assertEqualsCanonicalizing(
+			[100, $file->getMTime()],
+			array_map(fn (VersionEntity $entity) => $entity->getTimestamp(), $mapper->findAllVersionsForFileId($file->getId())),
+		);
+		$this->assertTrue($versionsFolder->nodeExists('backup.v100/notes.txt.v5000'));
+	}
+
+	public function testExpireMaxAgeDeletesVersionsOfDeletedFiles(): void {
+		$this->userFolder->newFile('existing.txt', 'content');
+		/** @var Folder $versionsFolder */
+		$versionsFolder = $this->userFolder->getParent()->newFolder('files_versions');
+		$versionsFolder->newFile('existing.txt.v5000', 'recent');
+		$versionsFolder->newFile('gone.txt.v5000', 'recent');
+
+		$this->expireTimestamp = 300;
+		$events = $this->captureVersionDeletedEvents(fn () => $this->versionsService->expireOlderThanMaxForUser('version_test'));
+
+		$this->assertSame([['version_test', '/gone.txt', 5000, VersionDeletionTrigger::Retention]], $events);
+		$this->assertCount(1, $this->versionsService->getVersions('version_test', '/existing.txt'));
+	}
+
 	public function testExpireDeletesOldestVersionsWhenOverQuota(): void {
 		$this->expirationEnabled = true;
 		$this->createUser('version_quota_test', '');
@@ -189,6 +232,8 @@ class VersionsServiceTest extends TestCase {
 		foreach ([1000, 2000, 3000, 4000] as $timestamp) {
 			$fileVersionsFolder->newFile('file.txt.v' . $timestamp, str_repeat('a', 300));
 		}
+		// versions of the files of a folder named like a version
+		$versionsFolder->newFolder('backup.v100')->newFile('notes.txt.v5000', 'notes');
 		$versionsFolder->newFile('other.txt.v1500', str_repeat('a', 300));
 		$versionsFolder->newFile('other.txt.v2500', str_repeat('a', 300));
 		$mapper = Server::get(VersionsMapper::class);
@@ -204,8 +249,9 @@ class VersionsServiceTest extends TestCase {
 
 		// 1000 is expired; then the oldest versions are deleted until the two
 		// newest remain, skipping the named version 1500 of the other file.
-		$this->assertSame(900, $this->versionsService->expire('/folder/file.txt', 'version_named_quota_test'));
-		$this->assertSame(['4000', '3000'], array_column($this->versionsService->getVersions('version_named_quota_test', '/folder/file.txt'), 'version'));
+		$this->assertSame(605, $this->versionsService->expire('/folder/file.txt', 'version_named_quota_test'));
+		$this->assertTrue($versionsFolder->nodeExists('backup.v100/notes.txt.v5000'));
+		$this->assertSame(['4000'], array_column($this->versionsService->getVersions('version_named_quota_test', '/folder/file.txt'), 'version'));
 		$this->assertSame(['1500'], array_column($this->versionsService->getVersions('version_named_quota_test', '/other.txt'), 'version'));
 		$this->assertEqualsCanonicalizing(
 			[1500, $other->getMTime()],
@@ -242,8 +288,8 @@ class VersionsServiceTest extends TestCase {
 		$versions = $this->versionsService->getVersions('version_names_test', '/file.txt');
 
 		$this->assertSame(['100'], array_column($versions, 'version'));
-		$this->assertSame(3, $versions['100#file.txt']['size']);
-		$this->assertSame('/file.txt', $versions['100#file.txt']['path']);
+		$this->assertSame(3, $versions['/file.txt.v100']['size']);
+		$this->assertSame('/file.txt', $versions['/file.txt.v100']['path']);
 		$this->assertSame(['200'], array_column($this->versionsService->getVersions('version_names_test', '/file.txt.v1'), 'version'));
 	}
 
@@ -253,6 +299,22 @@ class VersionsServiceTest extends TestCase {
 
 	public static function recordBeforeDeletedVersion(array $params): void {
 		self::$beforeDeletedVersionPaths[] = $params['path'];
+	}
+
+	public function testDeleteKeepsVersionsOfUnmarkedFile(): void {
+		/** @var Folder $versionsFolder */
+		$versionsFolder = $this->userFolder->getParent()->newFolder('files_versions');
+		$versionsFolder->newFile('unmarked.txt.v200', 'version');
+		$deleted = new NonExistingFile(Server::get(IRootFolder::class), new View(), '/version_test/files/unmarked.txt');
+
+		$events = $this->captureVersionDeletedEvents(function () use ($deleted): void {
+			$this->versionsService->markDeletedFile($deleted);
+			$this->versionsService->unmarkDeletedFile($deleted);
+			$this->versionsService->delete($deleted);
+		});
+
+		$this->assertSame([], $events);
+		$this->assertTrue($versionsFolder->nodeExists('unmarked.txt.v200'));
 	}
 
 	public function testDeletionsReportVersionPaths(): void {

@@ -10,9 +10,6 @@ namespace OCA\Files_Versions\Service;
 
 use OC\Files\Filesystem;
 use OC\Files\ObjectStore\ObjectStoreStorage;
-use OC\Files\Search\SearchBinaryOperator;
-use OC\Files\Search\SearchComparison;
-use OC\Files\Search\SearchQuery;
 use OC\User\NoUserException;
 use OCA\Files_Sharing\SharedMount;
 use OCA\Files_Versions\Command\Expire;
@@ -24,7 +21,6 @@ use OCA\Files_Versions\Events\VersionDeletedEvent;
 use OCA\Files_Versions\Events\VersionDeletionTrigger;
 use OCA\Files_Versions\Expiration;
 use OCA\Files_Versions\Versions\IVersionManager;
-use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Command\IBus;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -38,14 +34,11 @@ use OCP\Files\ISetupManager;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
-use OCP\Files\Search\ISearchBinaryOperator;
-use OCP\Files\Search\ISearchComparison;
 use OCP\Files\Storage\ISharedStorage;
 use OCP\Files\Storage\IWriteStreamStorage;
 use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
 use OCP\IDBConnection;
-use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
@@ -99,7 +92,6 @@ class VersionsService {
 		private readonly IBus $bus,
 		private readonly ISetupManager $setupManager,
 		private readonly IMimeTypeDetector $mimeTypeDetector,
-		private readonly IURLGenerator $urlGenerator,
 		private readonly IDBConnection $connection,
 		private readonly LoggerInterface $logger,
 	) {
@@ -253,6 +245,13 @@ class VersionsService {
 		$this->deletedFiles[$node->getPath()] = $this->getOwnerAndPath($node);
 	}
 
+	/**
+	 * Keep the versions of a file marked as deleted, as they were already moved away, e.g. to the trash bin
+	 */
+	public function unmarkDeletedFile(Node $node): void {
+		unset($this->deletedFiles[$node->getPath()]);
+	}
+
 	private function getUserStoragePropagator(string $uid): ?IPropagator {
 		try {
 			return $this->rootFolder->getUserFolder($uid)->getStorage()->getPropagator();
@@ -303,25 +302,35 @@ class VersionsService {
 	}
 
 	/**
-	 * Remove the named versions from a list of versions of files of a user
+	 * Remove the named versions, and the versions that might be named, from a list of versions of files of a user
 	 *
 	 * @param array<string, array{path: string, version: int|string, ...}> $versions
-	 * @return array{0: array<string, array{path: string, version: int|string, ...}>, 1: array<string, VersionEntity>} the remaining versions, and their database entries by version path
+	 * @return array{0: array<string, array{path: string, version: int|string, ...}>, 1: array<string, VersionEntity>, 2: array<string, true>} the remaining versions, their database entries by version path, and the paths of the deleted files among them
 	 */
 	private function withoutNamedVersions(string $uid, array $versions): array {
 		$userFolder = $this->rootFolder->getUserFolder($uid);
 		$entitiesByFile = [];
 		$entities = [];
+		$deletedFiles = [];
 		foreach ($versions as $key => $version) {
 			$path = $version['path'];
-			if (!isset($entitiesByFile[$path])) {
+			if (!array_key_exists($path, $entitiesByFile)) {
 				$entitiesByFile[$path] = [];
 				try {
 					foreach ($this->versionsMapper->findAllVersionsForFileId($userFolder->get($path)->getId()) as $entity) {
 						$entitiesByFile[$path][$entity->getTimestamp()] = $entity;
 					}
 				} catch (NotFoundException) {
+					// the versions of a deleted file can't be named
+					$deletedFiles[$path] = true;
+				} catch (StorageNotAvailableException|StorageInvalidException) {
+					// the versions might be named, keep them until the storage is back
+					$entitiesByFile[$path] = null;
 				}
+			}
+			if ($entitiesByFile[$path] === null) {
+				unset($versions[$key]);
+				continue;
 			}
 
 			$entity = $entitiesByFile[$path][(int)$version['version']] ?? null;
@@ -335,19 +344,25 @@ class VersionsService {
 			}
 			$entities[$path . '.v' . $version['version']] = $entity;
 		}
-		return [$versions, $entities];
+		return [$versions, $entities, $deletedFiles];
 	}
 
 	/**
-	 * Delete a version to free space for newer versions, with its database entry
+	 * Delete an expired version with its database entry
+	 *
 	 */
-	private function deleteExpiredVersion(string $uid, string $versionPath, ?VersionEntity $versionEntity): void {
+	private function deleteExpiredVersion(string $uid, string $versionPath, ?VersionEntity $versionEntity, VersionDeletionTrigger $trigger): void {
+		$this->emitBeforeVersionDeleted($uid, $versionPath, $trigger);
+		try {
+			$this->deleteVersion($uid, $versionPath);
+		} catch (NotPermittedException $e) {
+			$this->logger->error('Missing permissions to delete version for user {uid}: {path}', ['uid' => $uid, 'path' => $versionPath, 'app' => 'files_versions', 'exception' => $e]);
+			return;
+		}
 		if ($versionEntity !== null) {
 			$this->versionsMapper->delete($versionEntity);
 		}
-		$this->emitBeforeVersionDeleted($uid, $versionPath, VersionDeletionTrigger::Quota);
-		$this->deleteVersion($uid, $versionPath);
-		$this->emitVersionDeleted($uid, $versionPath, VersionDeletionTrigger::Quota);
+		$this->emitVersionDeleted($uid, $versionPath, $trigger);
 	}
 
 	/**
@@ -597,170 +612,40 @@ class VersionsService {
 	}
 
 	/**
-	 * get a list of all available versions of a file in descending chronological order
-	 * @param string $uid user id from the owner of the file
-	 * @param string $filename file to find versions of, relative to the user files dir
-	 * @param string $userFullPath
-	 * @return array versions newest version first
+	 * Get the versions of a file, newest first
+	 *
+	 * @param string $uid owner of the file
+	 * @param string $filename path of the file relative to the files folder of $uid
+	 * @return array<string, array{version: string, path: string, size: int|float, mimetype: string}> versions by version path
 	 */
-	public function getVersions($uid, $filename, $userFullPath = '') {
-		$versions = [];
-		if (empty($filename)) {
-			return $versions;
+	public function getVersions(string $uid, string $filename): array {
+		$filename = Filesystem::normalizePath('/' . $filename);
+		if ($filename === '/') {
+			return [];
 		}
-		$pathinfo = pathinfo($filename);
-		$versionedFile = $pathinfo['basename'];
-
-		try {
-			$dir = $this->rootFolder->get(Filesystem::normalizePath('/' . $uid . '/' . self::VERSIONS_ROOT . '/' . $pathinfo['dirname']));
-		} catch (NotFoundException) {
-			return $versions;
-		}
-		if (!$dir instanceof Folder) {
-			return $versions;
-		}
-
-		// Query the direct children by name, listing the folder would load every version in it
-		$prefix = $versionedFile . '.v';
-		$query = $this->connection->getQueryBuilder();
-		$query->select('name', 'size', 'unencrypted_size', 'encrypted')
-			->from('filecache')
-			->where($query->expr()->eq('storage', $query->createNamedParameter($dir->getStorage()->getCache()->getNumericStorageId(), IQueryBuilder::PARAM_INT)))
-			->andWhere($query->expr()->eq('parent', $query->createNamedParameter($dir->getId(), IQueryBuilder::PARAM_INT)))
-			->andWhere($query->expr()->like('name', $query->createNamedParameter($this->connection->escapeLikeParameter($prefix) . '%')));
-		$result = $query->executeQuery();
-
-		while ($row = $result->fetch()) {
-			$entryName = (string)$row['name'];
-			// the database can compare names case-insensitively
-			if (!str_starts_with($entryName, $prefix)) {
-				continue;
-			}
-			$timestamp = substr($entryName, strlen($prefix));
-			// the version of another file whose name starts with the same prefix
-			if (str_contains($timestamp, '.')) {
-				continue;
-			}
-			if (!is_numeric($timestamp)) {
-				$this->logger->error(
-					'Version file {path} has incorrect name format',
-					[
-						'path' => $entryName,
-						'app' => 'files_versions',
-					]
-				);
-				continue;
-			}
-			$key = $timestamp . '#' . $versionedFile;
-			$versions[$key]['version'] = $timestamp;
-			$versions[$key]['humanReadableTimestamp'] = $this->getHumanReadableTimestamp((int)$timestamp);
-			if (empty($userFullPath)) {
-				$versions[$key]['preview'] = '';
-			} else {
-				$versions[$key]['preview'] = $this->urlGenerator->linkToRoute('files_version.Preview.getPreview',
-					['file' => $userFullPath, 'version' => $timestamp]);
-			}
-			$versions[$key]['path'] = Filesystem::normalizePath($pathinfo['dirname'] . '/' . $versionedFile);
-			$versions[$key]['name'] = $versionedFile;
-			$versions[$key]['size'] = Util::numericToNumber($row['encrypted'] ? $row['unencrypted_size'] : $row['size']);
-			$versions[$key]['mimetype'] = $this->mimeTypeDetector->detectPath($versionedFile);
-		}
-		$result->closeCursor();
-
-		// sort with newest version first
-		krsort($versions);
-
-		return $versions;
+		$mimetype = $this->mimeTypeDetector->detectPath($filename);
+		return array_map(fn (array $version): array => $version + ['mimetype' => $mimetype], $this->findVersions($uid, $filename));
 	}
 
 	/**
-	 * Expire versions that older than max version retention time
+	 * Expire the versions older than the maximum retention time, and the versions of deleted files
 	 *
 	 * @param string $uid
 	 */
 	public function expireOlderThanMaxForUser($uid) {
-		try {
-			/** @var Folder $versionsRoot */
-			$versionsRoot = $this->rootFolder->get('/' . $uid . '/files_versions');
-		} catch (NotFoundException $e) {
-			return;
-		}
-
 		$threshold = $this->expiration->getMaxAgeAsTimestamp();
 		if (!$threshold) {
 			return;
 		}
 
-		$allVersions = $versionsRoot->search(new SearchQuery(
-			new SearchBinaryOperator(ISearchBinaryOperator::OPERATOR_NOT, [
-				new SearchComparison(ISearchComparison::COMPARE_EQUAL, 'mimetype', FileInfo::MIMETYPE_FOLDER),
-			]),
-			0,
-			0,
-			[]
-		));
-
-		$userFolder = $this->rootFolder->getUserFolder($uid);
-		$versionEntities = [];
-
-		/** @var Node[] $versions */
-		$versions = array_filter($allVersions, function (Node $info) use ($threshold, $userFolder, $versionsRoot, &$versionEntities) {
-			// Check that the file match '*.v*'
-			$versionsBegin = strrpos($info->getName(), '.v');
-			if ($versionsBegin === false) {
-				return false;
-			}
-
-			$version = (int)substr($info->getName(), $versionsBegin + 2);
-
-			// Check that the version does not have a label.
-			$path = $versionsRoot->getRelativePath($info->getPath());
-			if ($path === null) {
-				throw new DoesNotExistException('Could not find relative path of (' . $info->getPath() . ')');
-			}
-
-			try {
-				$node = $userFolder->get(substr($path, 0, -strlen('.v' . $version)));
-				$versionEntity = $this->versionsMapper->findVersionForFileId($node->getId(), $version);
-				$versionEntities[$info->getId()] = $versionEntity;
-
-				if ($versionEntity->getMetadataValue('label') !== null && $versionEntity->getMetadataValue('label') !== '') {
-					return false;
-				}
-			} catch (NotFoundException $e) {
-				// Original node not found, delete the version
-				return true;
-			} catch (StorageNotAvailableException|StorageInvalidException $e) {
-				// Storage can't be used, but it might only be temporary so we can't always delete the version
-				// since we can't determine if the version is named we take the safe route and don't expire
-				return false;
-			} catch (DoesNotExistException $ex) {
-				// Version on FS can have no equivalent in the DB if they were created before the version naming feature.
-				// So we ignore DoesNotExistException.
-			}
-
-			// Check that the version's timestamp is lower than $threshold
-			return $version < $threshold;
-		});
+		[$versions, $versionEntities, $deletedFiles] = $this->withoutNamedVersions($uid, $this->getAllVersions($uid));
+		$versions = array_filter($versions, fn (array $version): bool => (int)$version['version'] < $threshold || isset($deletedFiles[$version['path']]));
 
 		$propagator = $this->getUserStoragePropagator($uid);
 		$propagator?->beginBatch();
 		try {
-			foreach ($versions as $version) {
-				$versionPath = substr($version->getPath(), strlen('/' . $uid . '/' . rtrim(self::VERSIONS_ROOT, '/')));
-				$this->emitBeforeVersionDeleted($uid, $versionPath, VersionDeletionTrigger::Retention);
-
-				$versionEntity = isset($versionEntities[$version->getId()]) ? $versionEntities[$version->getId()] : null;
-				if (!is_null($versionEntity)) {
-					$this->versionsMapper->delete($versionEntity);
-				}
-
-				try {
-					$version->delete();
-					$this->emitVersionDeleted($uid, $versionPath, VersionDeletionTrigger::Retention);
-				} catch (NotPermittedException $e) {
-					$this->logger->error("Missing permissions to delete version for user {$uid}: {$versionPath}", ['app' => 'files_versions', 'exception' => $e]);
-				}
+			foreach (array_keys($versions) as $versionPath) {
+				$this->deleteExpiredVersion($uid, $versionPath, $versionEntities[$versionPath] ?? null, VersionDeletionTrigger::Retention);
 			}
 		} finally {
 			$propagator?->commitBatch();
@@ -768,65 +653,77 @@ class VersionsService {
 	}
 
 	/**
-	 * translate a timestamp into a string like "5 days ago"
+	 * Get the versions of all files of a user, newest first
 	 *
-	 * @param int $timestamp
-	 * @return string for example "5 days ago"
+	 * @return array<string, array{version: string, path: string, size: int|float}> versions by version path
 	 */
-	private function getHumanReadableTimestamp(int $timestamp): string {
-		$diff = time() - $timestamp;
-
-		if ($diff < 60) { // first minute
-			return  $diff . ' seconds ago';
-		} elseif ($diff < 3600) { //first hour
-			return round($diff / 60) . ' minutes ago';
-		} elseif ($diff < 86400) { // first day
-			return round($diff / 3600) . ' hours ago';
-		} elseif ($diff < 604800) { //first week
-			return round($diff / 86400) . ' days ago';
-		} elseif ($diff < 2419200) { //first month
-			return round($diff / 604800) . ' weeks ago';
-		} elseif ($diff < 29030400) { // first year
-			return round($diff / 2419200) . ' months ago';
-		} else {
-			return round($diff / 29030400) . ' years ago';
-		}
+	private function getAllVersions(string $uid): array {
+		return $this->findVersions($uid);
 	}
 
 	/**
-	 * Get all versions of the files of a user, newest first
+	 * Find the versions of one file, or of all files of a user, newest first
 	 *
-	 * @return array<string, array{path: string, version: string, size: int|float}>
+	 * The file cache is queried directly, as loading a node for each version is several times slower.
+	 *
+	 * @param ?string $filename normalized path of the file relative to the files folder of $uid, null for all files
+	 * @return array<string, array{version: string, path: string, size: int|float}> versions by version path
 	 */
-	private function getAllVersions(string $uid): array {
-		$versions = [];
+	private function findVersions(string $uid, ?string $filename = null): array {
 		try {
-			$versionsRoot = $this->rootFolder->get('/' . $uid . '/files_versions');
+			$folder = $this->rootFolder->get(Filesystem::normalizePath('/' . $uid . '/' . self::VERSIONS_ROOT . ($filename === null ? '' : dirname($filename))));
 		} catch (NotFoundException) {
-			$versionsRoot = null;
+			return [];
+		}
+		if (!$folder instanceof Folder) {
+			return [];
 		}
 
-		$folders = $versionsRoot instanceof Folder ? [$versionsRoot] : [];
-		while ($folder = array_pop($folders)) {
-			foreach ($folder->getDirectoryListing() as $node) {
-				if ($node instanceof Folder) {
-					$folders[] = $node;
-					continue;
-				}
-				/** @var Folder $versionsRoot */
-				$filePath = (string)$versionsRoot->getRelativePath($node->getPath());
-				$versionsBegin = strrpos($filePath, '.v');
-				if ($versionsBegin === false) {
-					continue;
-				}
-				$version = substr($filePath, $versionsBegin + 2);
-				$relpath = substr($filePath, 0, $versionsBegin);
-				$key = $version . '#' . $relpath;
-				$versions[$key] = ['version' => $version, 'path' => $relpath, 'size' => $node->getSize()];
+		$storagePath = $folder->getInternalPath();
+		$storagePrefix = $storagePath === '' ? '' : $storagePath . '/';
+		// path of the folder relative to the versions folder
+		$folderPath = $filename === null ? '' : rtrim(dirname($filename), '/');
+
+		$query = $this->connection->getQueryBuilder();
+		$query->select('f.name', 'f.path', 'f.size', 'f.unencrypted_size', 'f.encrypted')
+			->from('filecache', 'f')
+			->where($query->expr()->eq('f.storage', $query->createNamedParameter($folder->getStorage()->getCache()->getNumericStorageId(), IQueryBuilder::PARAM_INT)));
+		if ($filename === null) {
+			$query->innerJoin('f', 'mimetypes', 'm', $query->expr()->eq('f.mimetype', 'm.id'))
+				->andWhere($query->expr()->like('f.path', $query->createNamedParameter($this->connection->escapeLikeParameter($storagePrefix) . '%')))
+				->andWhere($query->expr()->neq('m.mimetype', $query->createNamedParameter(FileInfo::MIMETYPE_FOLDER)));
+		} else {
+			$query->andWhere($query->expr()->eq('f.parent', $query->createNamedParameter($folder->getId(), IQueryBuilder::PARAM_INT)))
+				->andWhere($query->expr()->like('f.name', $query->createNamedParameter($this->connection->escapeLikeParameter(basename($filename) . '.v') . '%')));
+		}
+		$result = $query->executeQuery();
+
+		$versions = [];
+		while ($row = $result->fetch()) {
+			$versionPath = $folderPath . '/' . substr((string)$row['path'], strlen($storagePrefix));
+			$versionsBegin = strrpos($versionPath, '.v');
+			if ($versionsBegin === false) {
+				continue;
 			}
+			$path = substr($versionPath, 0, $versionsBegin);
+			// the database can compare names case-insensitively, and the name of another file can start with the same name
+			if ($filename !== null && $path !== $filename) {
+				continue;
+			}
+			$revision = substr($versionPath, $versionsBegin + 2);
+			if (!ctype_digit($revision)) {
+				$this->logger->error('Version file {path} has incorrect name format', ['path' => $versionPath, 'app' => 'files_versions']);
+				continue;
+			}
+			$versions[$versionPath] = [
+				'version' => $revision,
+				'path' => $path,
+				'size' => Util::numericToNumber($row['encrypted'] ? $row['unencrypted_size'] : $row['size']),
+			];
 		}
+		$result->closeCursor();
 
-		krsort($versions);
+		uasort($versions, fn (array $a, array $b): int => (int)$b['version'] <=> (int)$a['version']);
 		return $versions;
 	}
 
@@ -1040,7 +937,7 @@ class VersionsService {
 			$propagator?->beginBatch();
 			try {
 				foreach ($toDelete as $key => $path) {
-					$this->deleteExpiredVersion($uid, $path, $versionEntities[$path] ?? null);
+					$this->deleteExpiredVersion($uid, $path, $versionEntities[$path] ?? null, VersionDeletionTrigger::Quota);
 					unset($allVersions[$key]); // update array with the versions we keep
 					$this->logger->info('Expire: ' . $path, ['app' => 'files_versions']);
 				}
@@ -1048,13 +945,13 @@ class VersionsService {
 				// Check if enough space is available after versions are rearranged.
 				// If not we delete the oldest versions until we meet the size limit for versions,
 				// but always keep the two latest versions
-				ksort($allVersions);
-				foreach (array_slice($allVersions, 0, max(0, count($allVersions) - 2)) as $version) {
+				$oldestVersions = array_reverse(array_slice($allVersions, 2, null, true), true);
+				foreach ($oldestVersions as $version) {
 					if ($availableSpace >= 0) {
 						break;
 					}
 					$versionPath = $version['path'] . '.v' . $version['version'];
-					$this->deleteExpiredVersion($uid, $versionPath, $versionEntities[$versionPath] ?? null);
+					$this->deleteExpiredVersion($uid, $versionPath, $versionEntities[$versionPath] ?? null, VersionDeletionTrigger::Quota);
 					$this->logger->info('running out of space! Delete oldest version: ' . $versionPath, ['app' => 'files_versions']);
 					$versionsSize -= $version['size'];
 					$availableSpace += $version['size'];
