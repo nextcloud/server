@@ -85,7 +85,7 @@ function emit_script_loading_tags($obj): void {
 	$nonceManager = Server::get(ContentSecurityPolicyNonceManager::class);
 	foreach ($obj['manifest_preloads'] ?? [] as $preload) {
 		// nonce is required because the CSP uses strict-dynamic
-		print_unescaped('<link rel="modulepreload" nonce="' . $nonceManager->getNonce() . '" href="' . $preload . "\">\n");
+		print_unescaped('<link rel="modulepreload" nonce="' . $nonceManager->getNonce() . '" href="' . Util::sanitizeHTML((string)$preload) . "\">\n");
 	}
 
 	foreach ($obj['jsfiles'] as $jsfile) {

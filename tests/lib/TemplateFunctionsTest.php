@@ -119,6 +119,14 @@ class TemplateFunctionsTest extends \Test\TestCase {
 		]);
 	}
 
+	public function testEmitScriptLoadingTagsEscapesManifestPreloads(): void {
+		$this->expectOutputRegex('/<link rel="modulepreload" nonce="[^"]+" href="\\/apps\\/x\\.mjs&quot; onload=&quot;alert\\(1\\)">\n/');
+		emit_script_loading_tags([
+			'jsfiles' => [],
+			'manifest_preloads' => ['/apps/x.mjs" onload="alert(1)'],
+		]);
+	}
+
 	// ---------------------------------------------------------------------------
 	// Test relative_modified_date with dates only
 	// ---------------------------------------------------------------------------
