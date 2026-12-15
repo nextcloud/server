@@ -75,8 +75,8 @@ class AccessTokenMapperTest extends TestCase {
 		$this->assertEquals(1, $rotated);
 
 		$row = $this->accessTokenMapper->getByCode('rotatedcode');
-		$this->assertEquals('OtherEncryptedToken', $row->encryptedToken);
-		$this->assertEquals(1, $row->tokenCount);
+		$this->assertEquals('OtherEncryptedToken', $row->getEncryptedToken());
+		$this->assertEquals(1, $row->getTokenCount());
 
 		$this->accessTokenMapper->deleteByClientId(1235);
 	}
@@ -90,8 +90,8 @@ class AccessTokenMapperTest extends TestCase {
 		$this->assertEquals(0, $rotated);
 
 		$row = $this->accessTokenMapper->getByCode('MyAwesomeToken');
-		$this->assertEquals('MyEncryptedToken', $row->encryptedToken);
-		$this->assertEquals(0, $row->tokenCount);
+		$this->assertEquals('MyEncryptedToken', $row->getEncryptedToken());
+		$this->assertEquals(0, $row->getTokenCount());
 
 		$this->accessTokenMapper->deleteByClientId(1235);
 	}
@@ -104,8 +104,8 @@ class AccessTokenMapperTest extends TestCase {
 		$this->assertEquals(1, $rotated);
 
 		$row = $this->accessTokenMapper->getByCode('rotatedcode');
-		$this->assertEquals('OtherEncryptedToken', $row->encryptedToken);
-		$this->assertEquals(2, $row->tokenCount);
+		$this->assertEquals('OtherEncryptedToken', $row->getEncryptedToken());
+		$this->assertEquals(2, $row->getTokenCount());
 
 		$this->accessTokenMapper->deleteByClientId(1235);
 	}
