@@ -21,6 +21,9 @@ interface INeedSyncVersionBackend {
 	 * @return null|VersionEntity
 	 */
 	public function createVersionEntity(File $file);
+	/**
+	 * @param array<string, mixed> $properties
+	 */
 	public function updateVersionEntity(File $sourceFile, int $revision, array $properties): void;
 	public function deleteVersionsEntity(File $file): void;
 }

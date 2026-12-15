@@ -23,6 +23,12 @@
 		<file name="lib/public/IContainer.php"/>
 		<file name="apps/dav/lib/Connector/Sabre/Node.php"/>
 		<file name="apps/files_versions/lib/Versions/IMetadataVersion.php"/>
+		<file name="apps/files_versions/lib/Events/AbstractVersionDeletionEvent.php"/>
+		<file name="apps/files_versions/lib/Events/BeforeVersionDeletedEvent.php"/>
+		<file name="apps/files_versions/lib/Events/VersionDeletedEvent.php"/>
+		<file name="apps/files_versions/lib/Events/VersionDeletionTrigger.php"/>
+		<directory name="apps/files_versions/lib/Service"/>
+		<file name="apps/files_versions/lib/Versions/VersionsBackend.php"/>
 		<file name="lib/private/Settings/AuthorizedGroup.php"/>
 		<file name="lib/private/Settings/AuthorizedGroupMapper.php"/>
 		<file name="apps/settings/lib/Service/AuthorizedGroupService.php"/>
@@ -92,6 +98,7 @@
 		<directory name="apps/files/lib"/>
 		<directory name="apps/files_sharing/lib"/>
 		<directory name="apps/files_trashbin/lib"/>
+		<directory name="apps/files_versions/lib"/>
 		<directory name="apps/settings/lib"/>
 		<!-- As long as the files are not in the projectFiles list, we need to include them here to make psalm aware of our interfaces -->
 		<directory name="lib/private"/>
@@ -108,6 +115,8 @@
 		<DeprecatedInterface>
 			<errorLevel type="suppress">
 				<referencedClass name="Stecman\Component\Symfony\Console\BashCompletion\Completion\CompletionAwareInterface"/>
+				<!-- files_versions runs the expiry commands queued before an upgrade -->
+				<referencedClass name="OCP\Command\IBus"/>
 			</errorLevel>
 		</DeprecatedInterface>
 		<InternalMethod>

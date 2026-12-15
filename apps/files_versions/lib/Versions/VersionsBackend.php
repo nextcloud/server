@@ -29,7 +29,7 @@ use OCP\IUser;
 use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
-class VersionsBackend implements IVersionBackend, IDeletableVersionBackend, INeedSyncVersionBackend, IMetadataVersionBackend, IVersionsImporterBackend {
+final readonly class VersionsBackend implements IVersionBackend, IDeletableVersionBackend, INeedSyncVersionBackend, IMetadataVersionBackend, IVersionsImporterBackend {
 	public function __construct(
 		private IRootFolder $rootFolder,
 		private VersionsMapper $versionsMapper,
@@ -126,7 +126,7 @@ class VersionsBackend implements IVersionBackend, IDeletableVersionBackend, INee
 	}
 
 	#[\Override]
-	public function createVersion(IUser $user, FileInfo $file) {
+	public function createVersion(IUser $user, FileInfo $file): void {
 		$userFolder = $this->rootFolder->getUserFolder($user->getUID());
 		$relativePath = $userFolder->getRelativePath($file->getPath());
 		if ($relativePath === null) {
@@ -134,8 +134,8 @@ class VersionsBackend implements IVersionBackend, IDeletableVersionBackend, INee
 		}
 		try {
 			$versionsFolder = $this->versionsService->getVersionsFolderForFile($user->getUID(), $relativePath);
-		} catch (NotPermittedException $e) {
-			$this->logger->warning('Could not create a version of {path}', ['path' => $file->getPath(), 'exception' => $e]);
+		} catch (NotPermittedException $notPermittedException) {
+			$this->logger->warning('Could not create a version of {path}', ['path' => $file->getPath(), 'exception' => $notPermittedException]);
 			return;
 		}
 
@@ -145,12 +145,12 @@ class VersionsBackend implements IVersionBackend, IDeletableVersionBackend, INee
 	}
 
 	#[\Override]
-	public function rollback(IVersion $version) {
+	public function rollback(IVersion $version): bool {
 		if (!$this->currentUserHasPermissions($version->getSourceFile(), Constants::PERMISSION_UPDATE)) {
 			throw new Forbidden('You cannot restore this version because you do not have update permissions on the source file.');
 		}
 
-		return $this->versionsService->rollback($version->getVersionPath(), $version->getRevisionId(), $version->getUser());
+		return $this->versionsService->rollback($version->getVersionPath(), (int)$version->getRevisionId(), $version->getUser());
 	}
 
 	#[\Override]
@@ -181,11 +181,12 @@ class VersionsBackend implements IVersionBackend, IDeletableVersionBackend, INee
 		}
 
 		$this->versionsService->deleteRevision($version->getSourceFile(), (int)$version->getRevisionId());
+		$fileId = $version->getSourceFile()->getId();
+		if ($fileId === null) {
+			return;
+		}
 		try {
-			$versionEntity = $this->versionsMapper->findVersionForFileId(
-				$version->getSourceFile()->getId(),
-				$version->getTimestamp(),
-			);
+			$versionEntity = $this->versionsMapper->findVersionForFileId($fileId, $version->getTimestamp());
 			$this->versionsMapper->delete($versionEntity);
 		} catch (DoesNotExistException) {
 		}
@@ -223,8 +224,12 @@ class VersionsBackend implements IVersionBackend, IDeletableVersionBackend, INee
 		return null;
 	}
 
+	/**
+	 * @param array<string, mixed> $properties
+	 */
 	#[\Override]
 	public function updateVersionEntity(File $sourceFile, int $revision, array $properties): void {
+		/** @var array{timestamp?: int, size?: int|float, mimetype?: int} $properties */
 		$versionEntity = $this->versionsMapper->findVersionForFileId($sourceFile->getId(), $revision);
 
 		if (isset($properties['timestamp'])) {
@@ -258,7 +263,8 @@ class VersionsBackend implements IVersionBackend, IDeletableVersionBackend, INee
 			return ($sourceFile->getPermissions() & $permissions) === $permissions;
 		}
 
-		$nodes = $this->rootFolder->getUserFolder($currentUserId)->getById($sourceFile->getId());
+		$fileId = $sourceFile->getId();
+		$nodes = $fileId === null ? [] : $this->rootFolder->getUserFolder($currentUserId)->getById($fileId);
 
 		if (count($nodes) === 0) {
 			throw new NotFoundException('Version file not accessible by current user');
@@ -276,7 +282,7 @@ class VersionsBackend implements IVersionBackend, IDeletableVersionBackend, INee
 	#[\Override]
 	public function setMetadataValue(Node $node, int $revision, string $key, string $value): void {
 		if (!$this->currentUserHasPermissions($node, Constants::PERMISSION_UPDATE)) {
-			throw new Forbidden('You cannot update the version\'s metadata because you do not have update permissions on the source file.');
+			throw new Forbidden("You cannot update the version's metadata because you do not have update permissions on the source file.");
 		}
 
 		try {
@@ -344,6 +350,7 @@ class VersionsBackend implements IVersionBackend, IDeletableVersionBackend, INee
 				try {
 					$versionsFolder->newFile($target->getName() . '.v' . $version->getTimestamp(), $versionContent);
 				} finally {
+					/** @psalm-suppress RedundantConditionGivenDocblockType Some storages close the stream themselves */
 					if (is_resource($versionContent)) {
 						fclose($versionContent);
 					}

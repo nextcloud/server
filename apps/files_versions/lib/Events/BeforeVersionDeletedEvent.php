@@ -19,5 +19,5 @@ use OCP\AppFramework\Attribute\Listenable;
  */
 #[Dispatchable(since: '36.0.0')]
 #[Listenable(since: '36.0.0')]
-class BeforeVersionDeletedEvent extends AbstractVersionDeletionEvent {
+final class BeforeVersionDeletedEvent extends AbstractVersionDeletionEvent {
 }

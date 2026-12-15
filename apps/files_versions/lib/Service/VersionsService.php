@@ -40,9 +40,16 @@ use OCP\Lock\ILockingProvider;
 use OCP\Util;
 use Psr\Log\LoggerInterface;
 
+/**
+ * Stores, moves, lists and deletes the versions of the files of the users
+ *
+ * @psalm-type VersionInfo = array{version: string, path: string, size: int|float, ...}
+ * @psalm-suppress ClassMustBeFinal For unit tests
+ */
 class VersionsService {
-	public const DEFAULTENABLED = true;
-	public const VERSIONS_ROOT = 'files_versions/';
+	public const bool DEFAULTENABLED = true;
+
+	public const string VERSIONS_ROOT = 'files_versions/';
 
 	/**
 	 * Owner and owner path of files for which we can remove the versions after the delete operation was successful
@@ -82,7 +89,7 @@ class VersionsService {
 	 * @return array{0: IUser, 1: FileInfo, 2: string}|null
 	 */
 	public function getVersionOwner(FileInfo $file, ?IUser $user = null): ?array {
-		if ($user === null || $file->getStorage()->instanceOfStorage(ISharedStorage::class)) {
+		if (!$user instanceof IUser || $file->getStorage()->instanceOfStorage(ISharedStorage::class)) {
 			try {
 				$ownerId = $file->getOwner()?->getUID();
 			} catch (NotFoundException) {
@@ -100,7 +107,7 @@ class VersionsService {
 		if ($path === null) {
 			$fileId = $file->getId();
 			$ownerNode = $fileId === null ? null : $ownerFolder->getFirstNodeById($fileId);
-			if ($ownerNode === null) {
+			if (!$ownerNode instanceof Node) {
 				return null;
 			}
 			$file = $ownerNode;
@@ -147,8 +154,10 @@ class VersionsService {
 
 	/**
 	 * store a new version of a file.
+	 *
+	 * @return bool whether a version was stored
 	 */
-	public function store(Node $node) {
+	public function store(Node $node): bool {
 		// if the file gets streamed we need to remove the .part extension
 		// to get the right target
 		$path = $node->getPath();
@@ -173,7 +182,7 @@ class VersionsService {
 		if ($mount instanceof SharedMount) {
 			$ownerFolder = $this->rootFolder->getUserFolder($mount->getShare()->getShareOwner());
 			$ownerNode = $ownerFolder->getFirstNodeById($file->getId());
-			if ($ownerNode) {
+			if ($ownerNode instanceof Node) {
 				$file = $ownerNode;
 				$uid = $mount->getShare()->getShareOwner();
 			}
@@ -181,7 +190,7 @@ class VersionsService {
 
 		$user = $this->userManager->get($uid);
 
-		if (!$user) {
+		if (!$user instanceof IUser) {
 			return false;
 		}
 
@@ -192,12 +201,14 @@ class VersionsService {
 
 		$event = new CreateVersionEvent($file);
 		$this->eventDispatcher->dispatchTyped($event);
+		/** @psalm-suppress DeprecatedMethod Apps listening to the event by name */
 		$this->eventDispatcher->dispatch('OCA\Files_Versions::createVersion', $event);
 		if ($event->shouldCreateVersion() === false) {
 			return false;
 		}
 
 		$this->versionManager->createVersion($user, $file);
+		return true;
 	}
 
 	/**
@@ -298,7 +309,7 @@ class VersionsService {
 		[$uid, $filename] = $ownerAndPath;
 
 		$versions = $this->getVersions($uid, $filename);
-		if (empty($versions)) {
+		if ($versions === []) {
 			return;
 		}
 		$propagator = $this->getUserStoragePropagator($uid);
@@ -333,17 +344,17 @@ class VersionsService {
 	 *
 	 * @param string $operation can be 'copy' or 'rename'
 	 */
-	public function renameOrCopy(Node $source, Node $target, string $operation) {
+	public function renameOrCopy(Node $source, Node $target, string $operation): void {
 		// it was a upload of a existing file if no old path exists
 		// in this case the pre-hook already called the store method and we can
 		// stop here
 		$sourceOwnerAndPath = $this->getSourcePathAndUser($source);
 		if ($sourceOwnerAndPath === null) {
-			return true;
+			return;
 		}
 		$targetOwnerAndPath = $this->getOwnerAndPath($target);
 		if ($targetOwnerAndPath === null) {
-			return true;
+			return;
 		}
 		[$sourceOwner, $sourcePath] = $sourceOwnerAndPath;
 		[$targetOwner, $targetPath] = $targetOwnerAndPath;
@@ -392,9 +403,8 @@ class VersionsService {
 	 *
 	 * @param string $file file name
 	 * @param int $revision revision timestamp
-	 * @return bool
 	 */
-	public function rollback(string $file, int $revision, IUser $user) {
+	public function rollback(string $file, int $revision, IUser $user): bool {
 		$userFolder = $this->rootFolder->getUserFolder($user->getUID());
 		try {
 			$node = $userFolder->get($file);
@@ -440,14 +450,14 @@ class VersionsService {
 				'unencrypted_size' => $versionCacheEntry['unencrypted_size'],
 			]
 		);
-
 		// rollback
 		if ($this->copyFileContents($versionToRestore, $node)) {
 			$node->touch($revision);
 			$this->scheduleExpire($user->getUID(), $file);
-
 			return true;
-		} elseif ($versionCreated) {
+		}
+
+		if ($versionCreated) {
 			$this->deleteVersionFile($user->getUID(), dirname('/' . ltrim($file, '/')) . '/' . $currentVersionName);
 		}
 
@@ -477,7 +487,6 @@ class VersionsService {
 				$result = $source !== false;
 				if ($result) {
 					if ($storage2->instanceOfStorage(IWriteStreamStorage::class)) {
-						/** @var IWriteStreamStorage $storage2 */
 						$storage2->writeStream($versionPath2, $source);
 					} else {
 						$target = $storage2->fopen($versionPath2, 'w');
@@ -499,7 +508,7 @@ class VersionsService {
 					fclose($source);
 				}
 
-				if ($result !== false) {
+				if ($result) {
 					$storage1->unlink($versionPath1);
 				}
 			} else {
@@ -580,7 +589,8 @@ class VersionsService {
 
 		$versions = [];
 		while ($row = $result->fetch()) {
-			$versionPath = $folderPath . '/' . substr((string)$row['path'], strlen($storagePrefix));
+			/** @var array{name: string, path: string, size: int|numeric-string, unencrypted_size: int|numeric-string, encrypted: int|numeric-string|bool} $row */
+			$versionPath = $folderPath . '/' . substr($row['path'], strlen($storagePrefix));
 			$versionsBegin = strrpos($versionPath, '.v');
 			if ($versionsBegin === false) {
 				continue;
@@ -598,7 +608,7 @@ class VersionsService {
 			$versions[$versionPath] = [
 				'version' => $revision,
 				'path' => $path,
-				'size' => Util::numericToNumber($row['encrypted'] ? $row['unencrypted_size'] : $row['size']),
+				'size' => Util::numericToNumber((int)$row['encrypted'] !== 0 ? $row['unencrypted_size'] : $row['size']),
 			];
 		}
 		$result->closeCursor();
@@ -613,7 +623,7 @@ class VersionsService {
 	 * @param string $uid owner of the file
 	 * @param string $fileName file/folder for which to schedule expiration
 	 */
-	public function scheduleExpire($uid, $fileName) {
+	public function scheduleExpire(string $uid, string $fileName): void {
 		// let the admin disable auto expire
 		if ($this->expiration->isEnabled()) {
 			$command = new Expire($uid, $fileName);
@@ -657,9 +667,9 @@ class VersionsService {
 	}
 
 	/**
-	 * Copy or move a file or folder of versions
+	 * Copy or move a file or folder of versions, skipping sources that are gone and targets that can't be written
 	 */
-	public function copyOrMoveNode(FileInfo $source, Folder $targetParent, string $targetName, bool $move): bool {
+	public function copyOrMoveNode(FileInfo $source, Folder $targetParent, string $targetName, bool $move): void {
 		$targetPath = $targetParent->getPath() . '/' . $targetName;
 		try {
 			$node = $source instanceof Node ? $source : $this->rootFolder->get($source->getPath());
@@ -668,9 +678,7 @@ class VersionsService {
 			} else {
 				$node->copy($targetPath);
 			}
-			return true;
 		} catch (NotFoundException|NotPermittedException) {
-			return false;
 		}
 	}
 }
