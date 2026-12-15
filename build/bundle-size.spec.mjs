@@ -162,11 +162,11 @@ describe('compare', () => {
 	it('marks added and removed entry points', () => {
 		const report = compare(
 			stats({ 'core-main': entry(300000), 'files-old': entry(100) }),
-			stats({ 'core-main': entry(300000), 'files-new': entry(100) }),
+			stats({ 'core-main': entry(300000), 'files-new': entry(30000) }),
 		)
 
 		expect(report).toContain('**2 of 3 entry points changed significantly**')
-		expect(report).toContain('| `files-new` 🆕 | 100 B | +100 B |')
+		expect(report).toContain('| `files-new` 🆕 | 30.0 kB | +30.0 kB (+100.0 %) | 1 (+1) | 1.0 kB | +1.0 kB (+100.0 %) | 0 B | ±0 |')
 		expect(report).toContain('| `files-old` 🗑️ | 0 B | −100 B (−100.0 %) |')
 	})
 })

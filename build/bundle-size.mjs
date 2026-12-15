@@ -187,13 +187,19 @@ function formatSize(bytes, signed = false) {
  *
  * @param {number} base the base size
  * @param {number} head the new size
+ * @param {boolean} added the size belongs to a new entry point
  */
-function formatDelta(base, head) {
+function formatDelta(base, head, added = false) {
 	const delta = head - base
 	if (delta === 0) {
 		return '±0'
 	}
-	const percent = base === 0 ? '' : ` (${delta > 0 ? '+' : '−'}${(Math.abs(delta) / base * 100).toFixed(1)} %)`
+	let percent = ''
+	if (base !== 0) {
+		percent = ` (${delta > 0 ? '+' : '−'}${(Math.abs(delta) / base * 100).toFixed(1)} %)`
+	} else if (added) {
+		percent = ' (+100.0 %)'
+	}
 	return `${formatSize(delta, true)}${percent}`
 }
 
@@ -253,12 +259,13 @@ export function compare(base, head) {
 		|| a.name.localeCompare(b.name))
 
 	const renderRow = ({ name, before, after }) => {
-		const status = !(name in base.entries) ? ' 🆕' : (!(name in head.entries) ? ' 🗑️' : '')
+		const added = !(name in base.entries)
+		const status = added ? ' 🆕' : (!(name in head.entries) ? ' 🗑️' : '')
 		return `| \`${name}\`${status}`
-			+ ` | ${formatSize(after.initialJs.gzip)} | ${formatDelta(before.initialJs.gzip, after.initialJs.gzip)}`
+			+ ` | ${formatSize(after.initialJs.gzip)} | ${formatDelta(before.initialJs.gzip, after.initialJs.gzip, added)}`
 			+ ` | ${after.initialJs.files} (${formatCountDelta(before.initialJs.files, after.initialJs.files)})`
-			+ ` | ${formatSize(after.initialCss.gzip)} | ${formatDelta(before.initialCss.gzip, after.initialCss.gzip)}`
-			+ ` | ${formatSize(after.lazy.gzip)} | ${formatDelta(before.lazy.gzip, after.lazy.gzip)} |`
+			+ ` | ${formatSize(after.initialCss.gzip)} | ${formatDelta(before.initialCss.gzip, after.initialCss.gzip, added)}`
+			+ ` | ${formatSize(after.lazy.gzip)} | ${formatDelta(before.lazy.gzip, after.lazy.gzip, added)} |`
 	}
 	const tableHeader = [
 		'| Entry point | Initial JS | Δ | Chunks | Initial CSS | Δ | Lazy | Δ |',
