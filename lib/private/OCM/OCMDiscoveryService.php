@@ -50,6 +50,8 @@ use Psr\Log\LoggerInterface;
 final class OCMDiscoveryService implements IOCMDiscoveryService {
 	private ICache $cache;
 	public const API_VERSION = '1.1.0';
+	/** Largest remote discovery document accepted (bytes), as it is cached. */
+	private const MAX_DISCOVERY_SIZE = 64 * 1024;
 	private ?IOCMProvider $localProvider = null;
 	/** @var array<string, IOCMProvider> */
 	private array $remoteProviders = [];
@@ -135,7 +137,11 @@ final class OCMDiscoveryService implements IOCMDiscoveryService {
 				try {
 					$response = $client->get($url, $options);
 					if ($response->getStatusCode() === Http::STATUS_OK) {
-						$body = $response->getBody();
+						$responseBody = (string)$response->getBody();
+						if (strlen($responseBody) > self::MAX_DISCOVERY_SIZE) {
+							throw new OCMProviderException('discovery document too large');
+						}
+						$body = $responseBody;
 						$status = $response->getStatusCode();
 						// update provider with data returned by the request
 						$provider->import(json_decode($body, true, 8, JSON_THROW_ON_ERROR) ?? []);
