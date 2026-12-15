@@ -7,6 +7,9 @@ import type { User } from '@nextcloud/cypress'
 import { getRowForFile } from './FilesUtils'
 
 const showHiddenFiles = () => {
+	// The setting is saved in the background, wait for it so the request does not outlive
+	// the test: its late response would set the session cookie of the next login.
+	cy.intercept('PUT', '**/apps/files/api/v1/config/show_hidden').as('saveShowHidden')
 	// Open the files settings
 	cy.get('[data-cy-files-navigation-settings-button] a').click({ force: true })
 	// Toggle the hidden files setting
@@ -14,6 +17,8 @@ const showHiddenFiles = () => {
 		cy.get('input').should('not.be.checked')
 		cy.get('input').check({ force: true })
 	})
+	cy.wait('@saveShowHidden')
+
 	// Close the dialog
 	cy.get('[data-cy-files-navigation-settings] button[aria-label="Close"]').click()
 }
