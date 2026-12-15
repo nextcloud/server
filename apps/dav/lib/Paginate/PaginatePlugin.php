@@ -20,11 +20,11 @@ use Sabre\HTTP\RequestInterface;
 use Sabre\HTTP\ResponseInterface;
 
 class PaginatePlugin extends ServerPlugin {
-	public const string PAGINATE_HEADER = 'X-NC-Paginate';
-	public const string PAGINATE_TOTAL_HEADER = 'X-NC-Paginate-Total';
-	public const string PAGINATE_TOKEN_HEADER = 'X-NC-Paginate-Token';
-	public const string PAGINATE_OFFSET_HEADER = 'X-NC-Paginate-Offset';
-	public const string PAGINATE_COUNT_HEADER = 'X-NC-Paginate-Count';
+	public const PAGINATE_HEADER = 'X-NC-Paginate';
+	public const PAGINATE_TOTAL_HEADER = 'X-NC-Paginate-Total';
+	public const PAGINATE_TOKEN_HEADER = 'X-NC-Paginate-Token';
+	public const PAGINATE_OFFSET_HEADER = 'X-NC-Paginate-Offset';
+	public const PAGINATE_COUNT_HEADER = 'X-NC-Paginate-Count';
 
 	/** @var Server */
 	private $server;
