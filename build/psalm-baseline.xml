@@ -3882,13 +3882,6 @@
     <DeprecatedMethod>
       <code><![CDATA[getAppValue]]></code>
     </DeprecatedMethod>
-    <InternalClass>
-      <code><![CDATA[new View('/' . $user->getUID())]]></code>
-    </InternalClass>
-    <InternalMethod>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[new View('/' . $user->getUID())]]></code>
-    </InternalMethod>
   </file>
   <file src="apps/files_versions/lib/Command/Expire.php">
     <DeprecatedInterface>
@@ -3896,13 +3889,6 @@
     </DeprecatedInterface>
   </file>
   <file src="apps/files_versions/lib/Command/ExpireVersions.php">
-    <InternalClass>
-      <code><![CDATA[new View('/' . $user->getUID())]]></code>
-    </InternalClass>
-    <InternalMethod>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[new View('/' . $user->getUID())]]></code>
-    </InternalMethod>
     <PossiblyNullArgument>
       <code><![CDATA[$userObject]]></code>
     </PossiblyNullArgument>
@@ -3921,13 +3907,6 @@
     <ArgumentTypeCoercion>
       <code><![CDATA[$previousNode]]></code>
     </ArgumentTypeCoercion>
-    <InternalClass>
-      <code><![CDATA[new View($user . '/files')]]></code>
-    </InternalClass>
-    <InternalMethod>
-      <code><![CDATA[file_exists]]></code>
-      <code><![CDATA[new View($user . '/files')]]></code>
-    </InternalMethod>
   </file>
   <file src="apps/files_versions/lib/Listener/VersionAuthorListener.php">
     <ArgumentTypeCoercion>
@@ -3966,130 +3945,21 @@
       <code><![CDATA[getChild]]></code>
     </InvalidNullableReturnType>
   </file>
-  <file src="apps/files_versions/lib/Storage.php">
+  <file src="apps/files_versions/lib/Service/VersionsService.php">
     <DeprecatedInterface>
-      <code><![CDATA[$bus]]></code>
+      <code><![CDATA[private]]></code>
     </DeprecatedInterface>
     <DeprecatedMethod>
       <code><![CDATA[dispatch]]></code>
     </DeprecatedMethod>
-    <InternalClass>
-      <code><![CDATA[new View('')]]></code>
-      <code><![CDATA[new View('/' . $targetOwner)]]></code>
-      <code><![CDATA[new View('/' . $targetOwner)]]></code>
-      <code><![CDATA[new View('/' . $uid . '/')]]></code>
-      <code><![CDATA[new View('/' . $uid . '/')]]></code>
-      <code><![CDATA[new View('/' . $uid . '/files')]]></code>
-      <code><![CDATA[new View('/' . $uid . '/files_versions')]]></code>
-      <code><![CDATA[new View('/' . $uid . '/files_versions')]]></code>
-      <code><![CDATA[new View('/' . $uid . '/files_versions')]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user->getUID() . '/files')]]></code>
-      <code><![CDATA[new View('/' . $user->getUID())]]></code>
-    </InternalClass>
-    <InternalMethod>
-      <code><![CDATA[copy]]></code>
-      <code><![CDATA[file_exists]]></code>
-      <code><![CDATA[file_exists]]></code>
-      <code><![CDATA[filemtime]]></code>
-      <code><![CDATA[filemtime]]></code>
-      <code><![CDATA[filesize]]></code>
-      <code><![CDATA[filesize]]></code>
-      <code><![CDATA[getDirectoryContent]]></code>
-      <code><![CDATA[getFileInfo]]></code>
-      <code><![CDATA[getFileInfo]]></code>
-      <code><![CDATA[getFileInfo]]></code>
-      <code><![CDATA[getFileInfo]]></code>
-      <code><![CDATA[getOwner]]></code>
-      <code><![CDATA[getPath]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[lockFile]]></code>
-      <code><![CDATA[lockFile]]></code>
-      <code><![CDATA[mkdir]]></code>
-      <code><![CDATA[new View('')]]></code>
-      <code><![CDATA[new View('/' . $targetOwner)]]></code>
-      <code><![CDATA[new View('/' . $targetOwner)]]></code>
-      <code><![CDATA[new View('/' . $uid . '/')]]></code>
-      <code><![CDATA[new View('/' . $uid . '/')]]></code>
-      <code><![CDATA[new View('/' . $uid . '/files')]]></code>
-      <code><![CDATA[new View('/' . $uid . '/files_versions')]]></code>
-      <code><![CDATA[new View('/' . $uid . '/files_versions')]]></code>
-      <code><![CDATA[new View('/' . $uid . '/files_versions')]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user->getUID() . '/files')]]></code>
-      <code><![CDATA[new View('/' . $user->getUID())]]></code>
-      <code><![CDATA[opendir]]></code>
-      <code><![CDATA[resolvePath]]></code>
-      <code><![CDATA[resolvePath]]></code>
-      <code><![CDATA[resolvePath]]></code>
-      <code><![CDATA[touch]]></code>
-      <code><![CDATA[unlink]]></code>
-      <code><![CDATA[unlockFile]]></code>
-      <code><![CDATA[unlockFile]]></code>
-    </InternalMethod>
-    <PossiblyFalseArgument>
-      <code><![CDATA[$uid]]></code>
-    </PossiblyFalseArgument>
     <PossiblyFalseOperand>
       <code><![CDATA[$availableSpace]]></code>
       <code><![CDATA[$quota]]></code>
-      <code><![CDATA[$uid]]></code>
-      <code><![CDATA[$versionsBegin]]></code>
-      <code><![CDATA[$versionsBegin]]></code>
       <code><![CDATA[json_encode($version)]]></code>
     </PossiblyFalseOperand>
-    <PossiblyFalseReference>
-      <code><![CDATA[$fileInfo]]></code>
-      <code><![CDATA[$info]]></code>
-      <code><![CDATA[getData]]></code>
-      <code><![CDATA[getEncryptedVersion]]></code>
-      <code><![CDATA[isUpdateable]]></code>
-    </PossiblyFalseReference>
-    <PossiblyInvalidArrayAccess>
-      <code><![CDATA[$info['fileid']]]></code>
-    </PossiblyInvalidArrayAccess>
-    <PossiblyNullArgument>
-      <code><![CDATA[$fileInfo->getId()]]></code>
-    </PossiblyNullArgument>
     <PossiblyNullArrayOffset>
       <code><![CDATA[$versions]]></code>
     </PossiblyNullArrayOffset>
-    <PossiblyNullReference>
-      <code><![CDATA[getOwner]]></code>
-    </PossiblyNullReference>
-  </file>
-  <file src="apps/files_versions/lib/Versions/LegacyVersionsBackend.php">
-    <InternalClass>
-      <code><![CDATA[new View('/' . $user->getUID())]]></code>
-      <code><![CDATA[new View('/' . $user->getUID())]]></code>
-    </InternalClass>
-    <InternalMethod>
-      <code><![CDATA[copy]]></code>
-      <code><![CDATA[file_put_contents]]></code>
-      <code><![CDATA[getFileInfo]]></code>
-      <code><![CDATA[getFileInfo]]></code>
-      <code><![CDATA[new View('/' . $user->getUID())]]></code>
-      <code><![CDATA[new View('/' . $user->getUID())]]></code>
-    </InternalMethod>
-    <PossiblyInvalidArgument>
-      <code><![CDATA[$version->getRevisionId()]]></code>
-      <code><![CDATA[$version->getRevisionId()]]></code>
-    </PossiblyInvalidArgument>
-    <PossiblyNullArgument>
-      <code><![CDATA[$file->getId()]]></code>
-      <code><![CDATA[$relativePath]]></code>
-      <code><![CDATA[$relativePath]]></code>
-      <code><![CDATA[$sourceFile->getId()]]></code>
-      <code><![CDATA[$this->mimeTypeLoader->getMimetypeById($versions['db']->getMimetype())]]></code>
-      <code><![CDATA[$userFolder->getRelativePath($file->getPath())]]></code>
-      <code><![CDATA[$version->getSourceFile()->getId()]]></code>
-    </PossiblyNullArgument>
-    <PossiblyNullReference>
-      <code><![CDATA[getTimestamp]]></code>
-    </PossiblyNullReference>
   </file>
   <file src="apps/files_versions/lib/Versions/VersionManager.php">
     <ArgumentTypeCoercion>
@@ -4098,6 +3968,21 @@
     <PossiblyNullArgument>
       <code><![CDATA[$file->getOwner()]]></code>
     </PossiblyNullArgument>
+  </file>
+  <file src="apps/files_versions/lib/Versions/VersionsBackend.php">
+    <PossiblyInvalidArgument>
+      <code><![CDATA[$version->getRevisionId()]]></code>
+    </PossiblyInvalidArgument>
+    <PossiblyNullArgument>
+      <code><![CDATA[$file->getId()]]></code>
+      <code><![CDATA[$sourceFile->getId()]]></code>
+      <code><![CDATA[$this->mimeTypeLoader->getMimetypeById($versions['db']->getMimetype())]]></code>
+      <code><![CDATA[$userFolder->getRelativePath($file->getPath())]]></code>
+      <code><![CDATA[$version->getSourceFile()->getId()]]></code>
+    </PossiblyNullArgument>
+    <PossiblyNullReference>
+      <code><![CDATA[getTimestamp]]></code>
+    </PossiblyNullReference>
   </file>
   <file src="apps/lookup_server_connector/lib/BackgroundJobs/RetryJob.php">
     <DeprecatedConstant>

@@ -9,7 +9,7 @@ declare(strict_types=1);
 namespace OCA\Files_Versions\Tests\Versions;
 
 use OCA\Files_Versions\Db\VersionsMapper;
-use OCA\Files_Versions\Versions\LegacyVersionsBackend;
+use OCA\Files_Versions\Versions\VersionsBackend;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
@@ -20,14 +20,14 @@ use Test\TestCase;
 use Test\Traits\UserTrait;
 
 #[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
-class LegacyVersionsBackendTest extends TestCase {
+class VersionsBackendTest extends TestCase {
 	use UserTrait;
 
 	private const USER = 'versions_backend_test';
 
 	private IRootFolder $rootFolder;
 	private VersionsMapper $versionsMapper;
-	private LegacyVersionsBackend $backend;
+	private VersionsBackend $backend;
 	private IUser $user;
 	private Folder $userFolder;
 
@@ -41,7 +41,7 @@ class LegacyVersionsBackendTest extends TestCase {
 		$this->rootFolder = Server::get(IRootFolder::class);
 		$this->userFolder = $this->rootFolder->getUserFolder(self::USER);
 		$this->versionsMapper = Server::get(VersionsMapper::class);
-		$this->backend = Server::get(LegacyVersionsBackend::class);
+		$this->backend = Server::get(VersionsBackend::class);
 	}
 
 	private function isVersionFileInCache(string $path): bool {

@@ -685,6 +685,7 @@ class VersionsService {
 					$folders[] = $node;
 					continue;
 				}
+				/** @var Folder $versionsRoot */
 				$filePath = (string)$versionsRoot->getRelativePath($node->getPath());
 				$versionsBegin = strrpos($filePath, '.v');
 				if ($versionsBegin === false) {
