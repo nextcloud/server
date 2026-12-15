@@ -9890,9 +9890,6 @@
     </PossiblyFalseOperand>
   </file>
   <file src="lib/private/Route/CachingRouter.php">
-    <PossiblyFalseArgument>
-      <code><![CDATA[json_encode($parameters)]]></code>
-    </PossiblyFalseArgument>
     <PossiblyNullArgument>
       <code><![CDATA[$this->root]]></code>
     </PossiblyNullArgument>
