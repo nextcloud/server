@@ -47,7 +47,7 @@
 		<span class="widget-file__details">
 			<p class="widget-file__title">{{ richObject.name }}</p>
 			<p class="widget-file__description">{{ fileSize }}<br>{{ fileMtime }}</p>
-			<p class="widget-file__link">{{ filePath }}</p>
+			<p v-if="filePath" class="widget-file__link">{{ filePath }}</p>
 		</span>
 	</a>
 </template>
@@ -60,7 +60,7 @@ import { getCurrentUser } from '@nextcloud/auth'
 import { getFilePickerBuilder } from '@nextcloud/dialogs'
 import { File, Permission } from '@nextcloud/files'
 import { t } from '@nextcloud/l10n'
-import { generateRemoteUrl, generateUrl } from '@nextcloud/router'
+import { generateRemoteUrl, generateUrl, getBaseUrl } from '@nextcloud/router'
 import { canView, getViewer } from '@nextcloud/viewer'
 import path from 'path'
 import { defineComponent } from 'vue'
@@ -70,7 +70,7 @@ import { generateFileUrl } from '../utils/generateUrl.ts'
 import { logger } from '../utils/logger.ts'
 
 // see lib/private/Collaboration/Reference/File/FileReferenceProvider.php
-type Ressource = {
+type FileResource = {
 	id: number
 	name: string
 	size: number
@@ -83,6 +83,21 @@ type Ressource = {
 	'hide-download'?: 'yes' | 'no'
 	'can-download'?: 'yes' | 'no'
 }
+
+// see apps/files_sharing/lib/Reference/PublicShareReferenceProvider.php
+type PublicFileResource = {
+	id: string // share token, the file id is not exposed publicly
+	name: string
+	size: string
+	path: string // share token
+	link: string
+	mimetype: string
+	mtime: string // as unix timestamp
+	'preview-available': 'yes' | 'no'
+	'is-public-link': 'yes'
+}
+
+type Ressource = FileResource | PublicFileResource
 
 export default defineComponent({
 	name: 'ReferenceFileWidget',
@@ -121,31 +136,55 @@ export default defineComponent({
 		/**
 		 * The file, as the viewer takes it. The server resolved the reference
 		 * for this user: the path is in their folder, a file shared with them
-		 * included. None for a guest, who has no folder
+		 * included. Public share links are read through their public WebDAV
+		 * endpoint instead, which also works without a user. None for a guest
+		 * or folder.
 		 */
 		node(): File | null {
+			if (this.isFolder) {
+				return null
+			}
+
+			const resource = this.richObject
+			if ('is-public-link' in resource) {
+				return new File({
+					id: resource.id,
+					source: `${getBaseUrl()}/public.php/dav/files/${resource.path}`,
+					root: `/files/${resource.path}`,
+					displayname: resource.name,
+					mime: resource.mimetype,
+					size: Number(resource.size),
+					mtime: new Date(Number(resource.mtime) * 1000),
+					owner: null,
+					permissions: Permission.READ,
+					attributes: {
+						hasPreview: this.hasPreview,
+					},
+				})
+			}
+
 			const uid = getCurrentUser()?.uid
-			if (!uid || this.isFolder) {
+			if (!uid) {
 				return null
 			}
 			return new File({
-				id: this.richObject.id,
-				source: generateRemoteUrl(`dav/files/${uid}/${this.richObject.path}`).replace(/\/\/$/, '/'),
+				id: resource.id,
+				source: generateRemoteUrl(`dav/files/${uid}/${resource.path}`).replace(/\/\/$/, '/'),
 				root: `/files/${uid}`,
-				displayname: this.richObject.name,
-				mime: this.richObject.mimetype,
-				size: this.richObject.size,
-				mtime: new Date(this.richObject.mtime * 1000),
+				displayname: resource.name,
+				mime: resource.mimetype,
+				size: resource.size,
+				mtime: new Date(resource.mtime * 1000),
 				// Not known here, and not needed to show it
 				owner: null,
 				// Readable at least, or this widget would say it is not accessible
-				permissions: this.richObject.permissions ?? Permission.READ,
+				permissions: resource.permissions ?? Permission.READ,
 				attributes: {
-					hasPreview: this.richObject['preview-available'],
+					hasPreview: resource['preview-available'],
 					// What a share allows, which the viewer reads as DAV gives it:
 					// no download offered, and the preview asked for by hand
-					'hide-download': this.richObject['hide-download'] === 'yes',
-					...(this.richObject['can-download'] === 'no'
+					'hide-download': resource['hide-download'] === 'yes',
+					...(resource['can-download'] === 'no'
 						? { 'share-attributes': JSON.stringify([{ scope: 'permissions', key: 'download', value: false }]) }
 						: {}),
 				},
@@ -162,11 +201,12 @@ export default defineComponent({
 		},
 
 		fileMtime() {
-			return window.OC.Util.relativeModifiedDate(this.richObject.mtime * 1000)
+			return window.OC.Util.relativeModifiedDate(Number(this.richObject.mtime) * 1000)
 		},
 
 		filePath() {
-			return path.dirname(this.richObject.path)
+			// Public links use the share token as path, there is no meaningful directory
+			return this.isPublicLink ? '' : path.dirname(this.richObject.path)
 		},
 
 		filePreviewStyle() {
@@ -188,13 +228,26 @@ export default defineComponent({
 		isFolder() {
 			return this.richObject.mimetype === 'httpd/unix-directory'
 		},
+
+		isPublicLink() {
+			return 'is-public-link' in this.richObject
+		},
+
+		hasPreview() {
+			const previewAvailable = this.richObject['preview-available']
+			return previewAvailable === true || previewAvailable === 'yes'
+		},
 	},
 
 	mounted() {
-		if (this.richObject['preview-available']) {
-			const previewUrl = generateUrl('/core/preview?fileId={fileId}&x=250&y=250', {
-				fileId: this.richObject.id,
-			})
+		if (this.hasPreview) {
+			const previewUrl = this.isPublicLink
+				? generateUrl('/apps/files_sharing/publicpreview/{token}?x=250&y=250&a=1&mimeFallback=true', {
+						token: this.richObject.path,
+					})
+				: generateUrl('/core/preview?fileId={fileId}&x=250&y=250', {
+						fileId: this.richObject.id,
+					})
 			const img = new Image()
 			img.onload = () => {
 				this.previewUrl = previewUrl
@@ -208,6 +261,10 @@ export default defineComponent({
 
 	methods: {
 		navigate(event) {
+			if (this.isPublicLink) {
+				return
+			}
+
 			if (this.isFolder) {
 				event.stopPropagation()
 				event.preventDefault()
