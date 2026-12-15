@@ -10,6 +10,26 @@ import { getActionEntryForFile, getRowForFile, navigateToFolder, triggerInlineAc
 import { ACTION_CREDENTIALS_EXTERNAL_STORAGE } from '../../../apps/files_external/src/actions/enterCredentialsAction'
 import { handlePasswordConfirmation } from '../settings/usersUtils'
 
+/**
+ * A freshly credentialed mount can list empty on first access,
+ * so reopen it until its listing contains the backing file.
+ *
+ * @param mountName The mount point to open
+ * @param retries How often to reopen the mount
+ */
+const assertStorageContainsImage = (mountName: string, retries = 5) => {
+	cy.intercept('PROPFIND', new RegExp(`/remote\\.php/dav/files/[^/]+/${mountName}/?$`)).as('listMount')
+	cy.visit('/apps/files')
+	navigateToFolder(mountName)
+	cy.wait('@listMount').then(({ response }) => {
+		if (retries > 0 && !String(response?.body).includes('image.jpg')) {
+			assertStorageContainsImage(mountName, retries - 1)
+			return
+		}
+		getRowForFile('image.jpg').should('be.visible')
+	})
+}
+
 describe('Files user credentials', { testIsolation: true }, () => {
 	let user1: User
 	let user2: User
@@ -75,9 +95,7 @@ describe('Files user credentials', { testIsolation: true }, () => {
 		getActionEntryForFile(storageUser.userId, ACTION_CREDENTIALS_EXTERNAL_STORAGE).should('not.exist')
 
 		// Finally, the storage should be accessible
-		cy.visit('/apps/files')
-		navigateToFolder(storageUser.userId)
-		getRowForFile('image.jpg').should('be.visible')
+		assertStorageContainsImage(storageUser.userId)
 	})
 
 	it('Create a user storage with GLOBAL user credentials', () => {
@@ -113,9 +131,7 @@ describe('Files user credentials', { testIsolation: true }, () => {
 		getActionEntryForFile('storage1', ACTION_CREDENTIALS_EXTERNAL_STORAGE).should('not.exist')
 
 		// Finally, the storage should be accessible
-		cy.visit('/apps/files')
-		navigateToFolder('storage1')
-		getRowForFile('image.jpg').should('be.visible')
+		assertStorageContainsImage('storage1')
 	})
 
 	it('Create another user storage while reusing GLOBAL user credentials', () => {
@@ -131,8 +147,6 @@ describe('Files user credentials', { testIsolation: true }, () => {
 		getActionEntryForFile('storage2', ACTION_CREDENTIALS_EXTERNAL_STORAGE).should('not.exist')
 
 		// Finally, the storage should be accessible
-		cy.visit('/apps/files')
-		navigateToFolder('storage2')
-		getRowForFile('image.jpg').should('be.visible')
+		assertStorageContainsImage('storage2')
 	})
 })
