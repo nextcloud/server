@@ -13,7 +13,6 @@ use OC\Files\ObjectStore\ObjectStoreStorage;
 use OC\Files\Search\SearchBinaryOperator;
 use OC\Files\Search\SearchComparison;
 use OC\Files\Search\SearchQuery;
-use OC\Files\View;
 use OC\User\NoUserException;
 use OCA\Files_Sharing\SharedMount;
 use OCA\Files_Versions\AppInfo\Application;
@@ -88,64 +87,59 @@ class Storage {
 	private static $application;
 
 	/**
-	 * get the UID of the owner of the file and the path to the file relative to
-	 * owners files folder
+	 * Get the owner of a file and the path of the file relative to the owner's files folder
 	 *
-	 * @param string $filename
-	 * @return array
-	 * @throws UserNotFoundException
+	 * If the owner is not a local user, e.g. for federated shares, the logged in
+	 * user is used instead, as versions need a local user to be stored.
+	 *
+	 * @return array{0: string, 1: string}|null
 	 */
-	public static function getUidAndFilename($filename) {
-		$uid = Filesystem::getOwner($filename);
-		$userManager = Server::get(IUserManager::class);
-		$userInSession = Server::get(IUserSession::class)->getUser()?->getUID() ?? false;
-		// if the user with the UID doesn't exists, e.g. because the UID points
-		// to a remote user with a federated cloud ID we use the current logged-in
-		// user. We need a valid local user to create the versions
-		if (!$userManager->userExists($uid)) {
-			$uid = $userInSession;
+	public static function getOwnerAndPath(FileInfo $file): ?array {
+		try {
+			$owner = $file->getOwner()?->getUID();
+		} catch (NotFoundException) {
+			$owner = null;
 		}
-		Filesystem::initMountPoints($uid);
-		if ($uid !== $userInSession) {
-			$info = Filesystem::getFileInfo($filename);
-			$ownerView = new View('/' . $uid . '/files');
-			try {
-				$filename = $ownerView->getPath($info['fileid']);
-				// make sure that the file name doesn't end with a trailing slash
-				// can for example happen single files shared across servers
-				$filename = rtrim($filename, '/');
-			} catch (NotFoundException $e) {
-				$filename = null;
+		if ($owner === null || !Server::get(IUserManager::class)->userExists($owner)) {
+			$owner = Server::get(IUserSession::class)->getUser()?->getUID();
+		}
+		if ($owner === null) {
+			return null;
+		}
+
+		$ownerFolder = Server::get(IRootFolder::class)->getUserFolder($owner);
+		$path = $ownerFolder->getRelativePath($file->getPath());
+		if ($path === null) {
+			$fileId = $file->getId();
+			$ownerNode = $fileId === null ? null : $ownerFolder->getFirstNodeById($fileId);
+			if ($ownerNode === null) {
+				return null;
 			}
+			$path = $ownerFolder->getRelativePath($ownerNode->getPath());
 		}
-		return [$uid, $filename];
+		if ($path === null) {
+			return null;
+		}
+		// single files shared across servers can end with a trailing slash
+		return [$owner, rtrim($path, '/')];
 	}
 
 	/**
-	 * Remember the owner and the owner path of the source file
-	 *
-	 * @param string $source source path
+	 * Remember the owner and the owner path of the source of a rename or copy
 	 */
-	public static function setSourcePathAndUser($source) {
-		[$uid, $path] = self::getUidAndFilename($source);
-		self::$sourcePathAndUser[$source] = ['uid' => $uid, 'path' => $path];
+	public static function setSourcePathAndUser(Node $source): void {
+		self::$sourcePathAndUser[$source->getPath()] = self::getOwnerAndPath($source);
 	}
 
 	/**
-	 * Gets the owner and the owner path from the source path
+	 * Get the owner and the owner path remembered for the source of a rename or copy
 	 *
-	 * @param string $source source path
-	 * @return array with user id and path
+	 * @return array{0: string, 1: string}|null
 	 */
-	public static function getSourcePathAndUser($source) {
-		if (isset(self::$sourcePathAndUser[$source])) {
-			$uid = self::$sourcePathAndUser[$source]['uid'];
-			$path = self::$sourcePathAndUser[$source]['path'];
-			unset(self::$sourcePathAndUser[$source]);
-		} else {
-			$uid = $path = false;
-		}
-		return [$uid, $path];
+	public static function getSourcePathAndUser(Node $source): ?array {
+		$ownerAndPath = self::$sourcePathAndUser[$source->getPath()] ?? null;
+		unset(self::$sourcePathAndUser[$source->getPath()]);
+		return $ownerAndPath;
 	}
 
 	/**
@@ -164,33 +158,31 @@ class Storage {
 	/**
 	 * store a new version of a file.
 	 */
-	public static function store($filename) {
+	public static function store(Node $node) {
 		// if the file gets streamed we need to remove the .part extension
 		// to get the right target
-		$ext = pathinfo($filename, PATHINFO_EXTENSION);
-		if ($ext === 'part') {
-			$filename = substr($filename, 0, -5);
+		$path = $node->getPath();
+		if (pathinfo($path, PATHINFO_EXTENSION) === 'part') {
+			$path = substr($path, 0, -5);
 		}
-
-		// we only handle existing files
-		if (! Filesystem::file_exists($filename) || Filesystem::is_dir($filename)) {
-			return false;
-		}
-
-		// since hook paths are always relative to the "default filesystem view"
-		// we always use the owner from there to get the full node
-		$uid = Filesystem::getView()->getOwner('');
 
 		/** @var IRootFolder $rootFolder */
 		$rootFolder = Server::get(IRootFolder::class);
-		$userFolder = $rootFolder->getUserFolder($uid);
 
-		$eventDispatcher = Server::get(IEventDispatcher::class);
+		// we only handle existing files
 		try {
-			$file = $userFolder->get($filename);
-		} catch (NotFoundException $e) {
+			$file = $rootFolder->get($path);
+		} catch (NotFoundException) {
 			return false;
 		}
+		if (!$file instanceof File) {
+			return false;
+		}
+
+		// the node path starts with the user whose files it was accessed through
+		$uid = explode('/', $path, 3)[1] ?? '';
+
+		$eventDispatcher = Server::get(IEventDispatcher::class);
 
 		$mount = $file->getMountPoint();
 		if ($mount instanceof SharedMount) {
@@ -230,13 +222,9 @@ class Storage {
 
 	/**
 	 * mark file as deleted so that we can remove the versions if the file is gone
-	 * @param string $path
 	 */
-	public static function markDeletedFile($path) {
-		[$uid, $filename] = self::getUidAndFilename($path);
-		self::$deletedFiles[$path] = [
-			'uid' => $uid,
-			'filename' => $filename];
+	public static function markDeletedFile(Node $node): void {
+		self::$deletedFiles[$node->getPath()] = self::getOwnerAndPath($node);
 	}
 
 	private static function getUserStoragePropagator(string $uid): ?IPropagator {
@@ -261,62 +249,66 @@ class Storage {
 	}
 
 	/**
-	 * Delete versions of a file
+	 * Delete versions of a file once the file itself is gone
 	 */
-	public static function delete($path) {
-		$deletedFile = self::$deletedFiles[$path];
-		$uid = $deletedFile['uid'];
-		$filename = $deletedFile['filename'];
-
-		if (!Filesystem::file_exists($path)) {
-			$versions = self::getVersions($uid, $filename);
-			if (!empty($versions)) {
-				$propagator = self::getUserStoragePropagator($uid);
-				$propagator?->beginBatch();
-				try {
-					foreach ($versions as $v) {
-						\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $path . $v['version'], 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
-						self::deleteVersion($uid, $filename . '.v' . $v['version']);
-						\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $path . $v['version'], 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
-					}
-				} finally {
-					$propagator?->commitBatch();
-				}
-			}
+	public static function delete(Node $node): void {
+		$ownerAndPath = self::$deletedFiles[$node->getPath()] ?? null;
+		unset(self::$deletedFiles[$node->getPath()]);
+		if ($ownerAndPath === null || Server::get(IRootFolder::class)->nodeExists($node->getPath())) {
+			return;
 		}
-		unset(self::$deletedFiles[$path]);
+		[$uid, $filename] = $ownerAndPath;
+
+		$versions = self::getVersions($uid, $filename);
+		if (empty($versions)) {
+			return;
+		}
+		$propagator = self::getUserStoragePropagator($uid);
+		$propagator?->beginBatch();
+		try {
+			foreach ($versions as $v) {
+				\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $filename . $v['version'], 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
+				self::deleteVersion($uid, $filename . '.v' . $v['version']);
+				\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $filename . $v['version'], 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
+			}
+		} finally {
+			$propagator?->commitBatch();
+		}
 	}
 
 	/**
 	 * Delete a version of a file
 	 */
-	public static function deleteRevision(string $path, int $revision): void {
-		[$uid, $filename] = self::getUidAndFilename($path);
-		\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $path . $revision, 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
+	public static function deleteRevision(FileInfo $sourceFile, int $revision): void {
+		$ownerAndPath = self::getOwnerAndPath($sourceFile);
+		if ($ownerAndPath === null) {
+			return;
+		}
+		[$uid, $filename] = $ownerAndPath;
+		\OC_Hook::emit('\OCP\Versions', 'preDelete', ['path' => $filename . $revision, 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
 		self::deleteVersion($uid, $filename . '.v' . $revision);
-		\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $path . $revision, 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
+		\OC_Hook::emit('\OCP\Versions', 'delete', ['path' => $filename . $revision, 'trigger' => self::DELETE_TRIGGER_MASTER_REMOVED]);
 	}
 
 	/**
-	 * Rename or copy versions of a file of the given paths
+	 * Rename or copy the versions of a renamed or copied file or folder
 	 *
-	 * @param string $sourcePath source path of the file to move, relative to
-	 *                           the currently logged in user's "files" folder
-	 * @param string $targetPath target path of the file to move, relative to
-	 *                           the currently logged in user's "files" folder
 	 * @param string $operation can be 'copy' or 'rename'
 	 */
-	public static function renameOrCopy($sourcePath, $targetPath, $operation) {
-		[$sourceOwner, $sourcePath] = self::getSourcePathAndUser($sourcePath);
-
+	public static function renameOrCopy(Node $source, Node $target, string $operation) {
 		// it was a upload of a existing file if no old path exists
 		// in this case the pre-hook already called the store method and we can
 		// stop here
-		if ($sourcePath === false) {
+		$sourceOwnerAndPath = self::getSourcePathAndUser($source);
+		if ($sourceOwnerAndPath === null) {
 			return true;
 		}
-
-		[$targetOwner, $targetPath] = self::getUidAndFilename($targetPath);
+		$targetOwnerAndPath = self::getOwnerAndPath($target);
+		if ($targetOwnerAndPath === null) {
+			return true;
+		}
+		[$sourceOwner, $sourcePath] = $sourceOwnerAndPath;
+		[$targetOwner, $targetPath] = $targetOwnerAndPath;
 
 		$sourcePath = ltrim($sourcePath, '/');
 		$targetPath = ltrim($targetPath, '/');

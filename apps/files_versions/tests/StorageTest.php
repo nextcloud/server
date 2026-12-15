@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace OCA\files_versions\tests;
 
+use OC\Files\Node\NonExistingFile;
+use OC\Files\View;
 use OCA\Files_Versions\Expiration;
 use OCA\Files_Versions\Storage;
 use OCP\Files\Folder;
@@ -120,5 +122,22 @@ class StorageTest extends TestCase {
 		// newest are kept even though the versions are still over quota.
 		$this->assertSame(600, Storage::expire('/folder/file.txt', 'version_quota_test'));
 		$this->assertSame(['4000', '3000'], array_column(Storage::getVersions('version_quota_test', '/folder/file.txt'), 'version'));
+	}
+
+	public function testDeleteRemovesVersionsOfDeletedFile(): void {
+		/** @var Folder $versionsFolder */
+		$versionsFolder = $this->userFolder->getParent()->newFolder('files_versions');
+		$versionsFolder->newFile('deleted.txt.v100', 'version');
+		$versionsFolder->newFile('kept.txt.v100', 'version');
+		$kept = $this->userFolder->newFile('kept.txt', 'content');
+		$deleted = new NonExistingFile(Server::get(IRootFolder::class), new View(), '/version_test/files/deleted.txt');
+
+		Storage::markDeletedFile($deleted);
+		Storage::delete($deleted);
+		Storage::markDeletedFile($kept);
+		Storage::delete($kept);
+
+		$this->assertCount(0, Storage::getVersions('version_test', '/deleted.txt'));
+		$this->assertCount(1, Storage::getVersions('version_test', '/kept.txt'));
 	}
 }

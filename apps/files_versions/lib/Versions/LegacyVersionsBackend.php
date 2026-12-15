@@ -237,7 +237,7 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 			throw new Forbidden('You cannot delete this version because you do not have delete permissions on the source file.');
 		}
 
-		Storage::deleteRevision($version->getVersionPath(), $version->getRevisionId());
+		Storage::deleteRevision($version->getSourceFile(), (int)$version->getRevisionId());
 		$versionEntity = $this->versionsMapper->findVersionForFileId(
 			$version->getSourceFile()->getId(),
 			$version->getTimestamp(),
