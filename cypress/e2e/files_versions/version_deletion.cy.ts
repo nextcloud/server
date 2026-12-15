@@ -12,7 +12,6 @@ describe('Versions restoration', () => {
 	const randomFileName = Math.random().toString(36).replace(/[^a-z]+/g, '').substring(0, 10) + '.txt'
 	const randomFilePath = `/${folderName}/${randomFileName}`
 	let user: User
-	let versionCount = 0
 
 	before(() => {
 		cy.createRandomUser()
@@ -21,7 +20,6 @@ describe('Versions restoration', () => {
 				cy.mkdir(user, `/${folderName}`)
 				uploadThreeVersions(user, randomFilePath)
 				uploadThreeVersions(user, randomFilePath)
-				versionCount = 6
 				cy.login(user)
 				cy.visit('/apps/files')
 				navigateToFolder(folderName)
@@ -29,11 +27,24 @@ describe('Versions restoration', () => {
 			})
 	})
 
+	/**
+	 * Delete the version at the index and check it is gone. The number of versions is read
+	 * from the page, as a retried test must not expect versions deleted by a failed attempt.
+	 *
+	 * @param index the index of the version to delete
+	 */
+	const deleteVersionAndCheck = (index: number) => {
+		cy.get('[data-files-versions-version]')
+			.should('have.length.greaterThan', index)
+			.its('length')
+			.then((count) => {
+				deleteVersion(index)
+				cy.get('[data-files-versions-version]').should('have.length', count - 1)
+			})
+	}
+
 	it('Delete initial version', () => {
-		cy.get('[data-files-versions-version]').should('have.length', versionCount)
-		deleteVersion(2)
-		versionCount--
-		cy.get('[data-files-versions-version]').should('have.length', versionCount)
+		deleteVersionAndCheck(2)
 	})
 
 	context('Delete versions of shared file', () => {
@@ -42,10 +53,7 @@ describe('Versions restoration', () => {
 			navigateToFolder(folderName)
 			openVersionsPanel(randomFilePath)
 
-			cy.get('[data-files-versions-version]').should('have.length', versionCount)
-			deleteVersion(2)
-			versionCount--
-			cy.get('[data-files-versions-version]').should('have.length', versionCount)
+			deleteVersionAndCheck(2)
 		})
 
 		it('Does not work without delete permission', () => {
