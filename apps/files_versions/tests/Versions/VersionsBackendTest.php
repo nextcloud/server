@@ -8,11 +8,15 @@ declare(strict_types=1);
 
 namespace OCA\Files_Versions\Tests\Versions;
 
+use OCA\Files_Sharing\External\Storage as ExternalShareStorage;
 use OCA\Files_Versions\Db\VersionsMapper;
 use OCA\Files_Versions\Versions\VersionsBackend;
 use OCP\Files\File;
+use OCP\Files\FileInfo;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\Storage\ISharedStorage;
+use OCP\Files\Storage\IStorage;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Server;
@@ -117,5 +121,19 @@ class VersionsBackendTest extends TestCase {
 			$this->versionsMapper->findAllVersionsForFileId($file->getId()),
 		);
 		$this->assertNotContains(100, $timestamps);
+	}
+
+	public function testGetVersionsForFileOnFederatedShare(): void {
+		// Federated shares are shared storages too, owned by a remote user
+		$storage = $this->createMock(IStorage::class);
+		$storage->method('instanceOfStorage')
+			->willReturnCallback(fn (string $class): bool => in_array($class, [ISharedStorage::class, ExternalShareStorage::class], true));
+		$storage->method('getOwner')->willReturn('remote_user@remote.example');
+		$file = $this->createMock(FileInfo::class);
+		$file->method('getStorage')->willReturn($storage);
+		$file->method('getId')->willReturn(42);
+		$file->method('getPath')->willReturn('/' . self::USER . '/files/federated/file.txt');
+
+		$this->assertSame([], $this->backend->getVersionsForFile($this->user, $file));
 	}
 }

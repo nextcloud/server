@@ -52,6 +52,12 @@ class VersionsBackend implements IVersionBackend, IDeletableVersionBackend, INee
 	public function getVersionsForFile(IUser $user, FileInfo $file): array {
 		$storage = $file->getStorage();
 
+		if ($storage->instanceOfStorage(ExternalShareStorage::class)) {
+			$this->logger->info('Version files not available for external shares');
+
+			return [];
+		}
+
 		if ($storage->instanceOfStorage(ISharedStorage::class)) {
 			$owner = $storage->getOwner('');
 			if ($owner === false) {
@@ -76,10 +82,6 @@ class VersionsBackend implements IVersionBackend, IDeletableVersionBackend, INee
 			if (!$file) {
 				throw new NotFoundException('version file not found for share owner');
 			}
-		} elseif ($storage->instanceOfStorage(ExternalShareStorage::class)) {
-			$this->logger->info('Version files not available for external shares');
-
-			return [];
 		} else {
 			$userFolder = $this->rootFolder->getUserFolder($user->getUID());
 		}
