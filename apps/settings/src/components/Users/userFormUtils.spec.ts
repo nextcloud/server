@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it } from 'vitest'
+import { getLocale, setLocale } from '@nextcloud/l10n'
+import { afterEach, describe, expect, it } from 'vitest'
 import { diffPayload, isSelectableGroup, languageFilterBy, resolveLanguage, userToFormData, validateQuota } from './userFormUtils.ts'
 
 describe('resolveLanguage', () => {
@@ -105,6 +106,17 @@ describe('userToFormData', () => {
 		expect(result.manager).toBe('')
 		expect(result.groups).toEqual([])
 		expect(result.subadminGroups).toEqual([])
+	})
+
+	it('matches a quota preset in a locale that has its own digits', () => {
+		const locale = getLocale()
+		setLocale('fa')
+		try {
+			const user = { id: 'u1', groups: [], quota: { quota: 1073741824 } }
+			expect(userToFormData(user, allGroups, quotaOptions, serverLanguages).quota).toEqual({ id: '1 GB', label: '1 GB' })
+		} finally {
+			setLocale(locale)
+		}
 	})
 
 	it('uses default quota when quota is "default"', () => {
@@ -282,17 +294,17 @@ describe('validateQuota', () => {
 	const fallback = { id: 'default', label: 'Default quota' }
 
 	it('parses a valid quota string', () => {
-		expect(validateQuota('1 GB', fallback)).toEqual({ id: '1 GB', label: '1 GB' })
+		expect(validateQuota('1 GB', fallback)).toEqual({ id: '1073741824', label: '1 GB' })
 	})
 
 	it('normalizes quota formatting', () => {
 		const result = validateQuota('1073741824', fallback)
-		expect(result).toEqual({ id: '1 GB', label: '1 GB' })
+		expect(result).toEqual({ id: '1073741824', label: '1 GB' })
 	})
 
 	it('parses small quota values', () => {
 		const result = validateQuota('4 MB', fallback)
-		expect(result.id).toBe('4 MB')
+		expect(result).toEqual({ id: '4194304', label: '4 MB' })
 	})
 
 	it('returns fallback for invalid input', () => {
@@ -309,7 +321,19 @@ describe('validateQuota', () => {
 
 	it('accepts zero as a valid quota', () => {
 		const result = validateQuota('0', fallback)
-		expect(result).toEqual({ id: '0 B', label: '0 B' })
+		expect(result).toEqual({ id: '0', label: '0 B' })
+	})
+
+	describe('with a locale that has its own digits', () => {
+		const locale = getLocale()
+		afterEach(() => setLocale(locale))
+
+		it('keeps the id parseable by the server', () => {
+			setLocale('fa')
+			const result = validateQuota('5 GB', fallback)
+			expect(result.id).toBe('5368709120')
+			expect(result.label).toBe(`${(5).toLocaleString('fa')} GB`)
+		})
 	})
 })
 
