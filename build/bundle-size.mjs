@@ -15,9 +15,10 @@
  * - initial CSS: the entry CSS file and everything it `@import`s
  * - lazy: JS and CSS additionally reachable through dynamic `import()`
  * Gzip sizes are summed per file, as every file is transferred separately.
+ *
+ * `compare` only needs Node.js, so it can render untrusted statistics without installed dependencies.
  */
 
-import { init, parse } from 'es-module-lexer'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -39,6 +40,7 @@ const THRESHOLDS = {
  * @param {string} dist the build output directory
  */
 export async function collect(dist) {
+	const { init, parse } = await import('es-module-lexer')
 	await init
 
 	const fileNames = new Set(readdirSync(dist))
@@ -207,12 +209,32 @@ function formatCountDelta(base, head) {
 }
 
 /**
+ * Assert that statistics only contain entry point names and sizes.
+ *
+ * @param {unknown} stats the statistics to validate
+ */
+export function validateStats(stats) {
+	const isSize = (size) => ['files', 'raw', 'gzip']
+		.every((key) => Number.isSafeInteger(size?.[key]) && size[key] >= 0)
+	const valid = typeof stats?.entries === 'object' && stats.entries !== null
+		&& isSize(stats.total?.js) && isSize(stats.total?.css)
+		&& Object.entries(stats.entries).every(([name, entry]) => /^[\w.-]{1,100}$/.test(name)
+			&& ['entry', 'initialJs', 'initialCss', 'lazy'].every((metric) => isSize(entry?.[metric])))
+	if (!valid) {
+		throw new Error('Invalid bundle size statistics')
+	}
+}
+
+/**
  * Compare two collected statistics and render a markdown report.
  *
  * @param {ReturnType<typeof collect>} base statistics of the base build
  * @param {ReturnType<typeof collect>} head statistics of the head build
  */
 export function compare(base, head) {
+	validateStats(base)
+	validateStats(head)
+
 	const empty = { files: 0, raw: 0, gzip: 0 }
 	const emptyEntry = { entry: empty, initialJs: empty, initialCss: empty, lazy: empty }
 	const names = [...new Set([...Object.keys(base.entries), ...Object.keys(head.entries)])]

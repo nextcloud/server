@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# Compares the entry point sizes of the frontend build with the base branch.
-# The report is posted to the pull request by node-bundle-size-comment.yml,
+# Collects the entry point sizes of the frontend build and of the base commit.
+# node-bundle-size-comment.yml renders and posts the report to the pull request,
 # as pull requests from forks have no write access here.
 
 name: Node bundle size
@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: node-bundle-size-${{ github.head_ref || github.run_id }}
+  group: node-bundle-size-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -72,6 +72,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Test bundle size script
+        run: npx vitest run build/
+
       - name: Build pull request
         run: |
           npm run build --ignore-scripts
@@ -118,14 +121,13 @@ jobs:
 
       - name: Compare
         run: |
+          node build/bundle-size.mjs compare "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" >> "$GITHUB_STEP_SUMMARY"
           mkdir "$RUNNER_TEMP/bundle-size"
-          node build/bundle-size.mjs compare "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" > "$RUNNER_TEMP/bundle-size/report.md"
           mv "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" "$RUNNER_TEMP/bundle-size/"
-          cat "$RUNNER_TEMP/bundle-size/report.md" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload report
+      - name: Upload statistics
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: bundle-size-report
+          name: bundle-size-stats
           path: ${{ runner.temp }}/bundle-size/
           retention-days: 7

@@ -150,6 +150,15 @@ describe('compare', () => {
 		expect(report.split('<details>')[0]).toContain('| `b` |')
 	})
 
+	it('rejects statistics that are not entry point names and sizes', () => {
+		const valid = stats({ 'core-main': entry(300000) })
+
+		expect(() => compare(valid, stats({ '@nextcloud/server-team': entry(1) }))).toThrow('Invalid bundle size statistics')
+		expect(() => compare(valid, stats({ 'core-main': entry('[click](https://example.com)') }))).toThrow('Invalid bundle size statistics')
+		expect(() => compare(valid, stats({ 'core-main': entry(-1) }))).toThrow('Invalid bundle size statistics')
+		expect(() => compare({ entries: {} }, valid)).toThrow('Invalid bundle size statistics')
+	})
+
 	it('marks added and removed entry points', () => {
 		const report = compare(
 			stats({ 'core-main': entry(300000), 'files-old': entry(100) }),
