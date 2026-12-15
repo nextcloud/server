@@ -977,12 +977,6 @@
     <MoreSpecificReturnType>
       <code><![CDATA[VCard]]></code>
     </MoreSpecificReturnType>
-    <PossiblyInvalidArgument>
-      <code><![CDATA[$user]]></code>
-    </PossiblyInvalidArgument>
-    <PossiblyInvalidOperand>
-      <code><![CDATA[$user]]></code>
-    </PossiblyInvalidOperand>
     <UndefinedMagicPropertyAssignment>
       <code><![CDATA[$vCard->UID]]></code>
     </UndefinedMagicPropertyAssignment>
