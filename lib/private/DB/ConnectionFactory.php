@@ -12,6 +12,7 @@ use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Event\Listeners\OracleSessionInit;
 use OC\DB\Middleware\ConnectionActivityMiddleware;
+use OC\DB\Middleware\SqliteImmediateTransactionMiddleware;
 use OC\DB\QueryBuilder\Sharded\AutoIncrementHandler;
 use OC\DB\QueryBuilder\Sharded\ShardConnectionManager;
 use OC\SystemConfig;
@@ -110,6 +111,7 @@ class ConnectionFactory {
 		$eventManager = new EventManager();
 		$eventManager->addEventSubscriber(new SetTransactionIsolationLevel());
 		$connectionParams = $this->createConnectionParams('', $additionalConnectionParams, $type);
+		$middlewares = [];
 		switch ($normalizedType) {
 			case 'pgsql':
 				// pg_connect used by Doctrine DBAL does not support URI notation (enclosed in brackets)
@@ -129,15 +131,16 @@ class ConnectionFactory {
 
 			case 'sqlite3':
 				$journalMode = $connectionParams['sqlite.journal_mode'];
+				$busyTimeout = $connectionParams['sqlite.busy_timeout'];
 				$connectionParams['platform'] = new OCSqlitePlatform();
-				$eventManager->addEventSubscriber(new SQLiteSessionInit(true, $journalMode));
+				$eventManager->addEventSubscriber(new SQLiteSessionInit(true, $journalMode, $busyTimeout));
+				$middlewares[] = new SqliteImmediateTransactionMiddleware();
 				break;
 		}
 		$configuration = new Configuration();
 		$activityMiddleware = new ConnectionActivityMiddleware();
-		$configuration->setMiddlewares([
-			$activityMiddleware,
-		]);
+		$middlewares[] = $activityMiddleware;
+		$configuration->setMiddlewares($middlewares);
 		$connectionParams['activity_notifier'] = $activityMiddleware->getNotifier();
 		/** @var Connection $connection */
 		$connection = DriverManager::getConnection(
@@ -192,6 +195,7 @@ class ConnectionFactory {
 
 		$connectionParams['tablePrefix'] = $this->config->getValue('dbtableprefix', self::DEFAULT_DBTABLEPREFIX);
 		$connectionParams['sqlite.journal_mode'] = $this->config->getValue('sqlite.journal_mode', 'WAL');
+		$connectionParams['sqlite.busy_timeout'] = $this->config->getValue('sqlite.busy_timeout', 30000);
 
 		//additional driver options, eg. for mysql ssl
 		$driverOptions = $this->config->getValue($configPrefix . 'dbdriveroptions', $this->config->getValue('dbdriveroptions', null));
