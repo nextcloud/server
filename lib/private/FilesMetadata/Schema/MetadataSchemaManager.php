@@ -10,24 +10,28 @@ namespace OC\FilesMetadata\Schema;
 
 use DateTimeImmutable;
 use DateTimeInterface;
+use OCP\Actor\Actor;
 use OCP\Files\Node;
 use OCP\FilesMetadata\Exceptions\FilesMetadataNotFoundException;
 use OCP\FilesMetadata\Exceptions\FilesMetadataValidationException;
+use OCP\FilesMetadata\Model\IFilesMetadata;
+use OCP\FilesMetadata\Model\IMetadataValueWrapper;
 use OCP\FilesMetadata\Schema\IMetadataSchemaManager;
 use OCP\FilesMetadata\Schema\MetadataField;
 use OCP\FilesMetadata\Schema\MetadataFieldType;
-use OCP\IUser;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
 class MetadataSchemaManager implements IMetadataSchemaManager {
-	/**
-	 * @param string|null $appId app the manager is injected into, passed on to access checks
-	 */
+	/** ISO 8601 formats of an instant, the time zone offset is required */
+	private const DATE_FORMATS = [
+		'!Y-m-d\TH:i:sP',
+		'!Y-m-d\TH:i:s.uP',
+	];
+
 	public function __construct(
 		private MetadataSchemaRegistry $registry,
 		private LoggerInterface $logger,
-		private ?string $appId = null,
 	) {
 	}
 
@@ -37,7 +41,7 @@ class MetadataSchemaManager implements IMetadataSchemaManager {
 	}
 
 	#[\Override]
-	public function validateValue(string $key, mixed $value): string|int|float|bool {
+	public function setValue(IFilesMetadata $metadata, string $key, mixed $value): void {
 		$field = $this->registry->getFields()[$key] ?? null;
 		if ($field === null) {
 			throw new FilesMetadataNotFoundException('No metadata field registered for "' . $key . '"');
@@ -67,20 +71,25 @@ class MetadataSchemaManager implements IMetadataSchemaManager {
 			throw new FilesMetadataValidationException('Could not validate value for metadata field "' . $key . '"', previous: $e);
 		}
 
-		return $normalized;
+		match ($field->getType()->getStorageType()) {
+			IMetadataValueWrapper::TYPE_STRING => $metadata->setString($key, (string)$normalized),
+			IMetadataValueWrapper::TYPE_INT => $metadata->setInt($key, (int)$normalized),
+			IMetadataValueWrapper::TYPE_FLOAT => $metadata->setFloat($key, (float)$normalized),
+			IMetadataValueWrapper::TYPE_BOOL => $metadata->setBool($key, (bool)$normalized),
+		};
 	}
 
 	#[\Override]
-	public function canRead(string $key, Node $node, ?IUser $user): bool {
-		return $this->checkAccess($key, $node, $user, false);
+	public function canRead(string $key, Node $node, ?Actor $actor): bool {
+		return $this->checkAccess($key, $node, $actor, false);
 	}
 
 	#[\Override]
-	public function canEdit(string $key, Node $node, ?IUser $user): bool {
-		return $this->checkAccess($key, $node, $user, true);
+	public function canEdit(string $key, Node $node, ?Actor $actor): bool {
+		return $this->checkAccess($key, $node, $actor, true);
 	}
 
-	private function checkAccess(string $key, Node $node, ?IUser $user, bool $edit): bool {
+	private function checkAccess(string $key, Node $node, ?Actor $actor, bool $edit): bool {
 		$field = $this->registry->getFields()[$key] ?? null;
 		$provider = $this->registry->getProvider($key);
 		if ($field === null || $provider === null) {
@@ -89,8 +98,8 @@ class MetadataSchemaManager implements IMetadataSchemaManager {
 
 		try {
 			return $edit
-				? $provider->canEdit($field, $node, $user, $this->appId)
-				: $provider->canRead($field, $node, $user, $this->appId);
+				? $provider->canEdit($field, $node, $actor)
+				: $provider->canRead($field, $node, $actor);
 		} catch (Throwable $e) {
 			$this->logger->error('Failed to check access to metadata field "' . $key . '"', [
 				'app' => $field->getApp(),
@@ -139,7 +148,7 @@ class MetadataSchemaManager implements IMetadataSchemaManager {
 			return null;
 		}
 
-		foreach ([DateTimeInterface::ATOM, '!Y-m-d'] as $format) {
+		foreach (self::DATE_FORMATS as $format) {
 			$date = DateTimeImmutable::createFromFormat($format, $value);
 			// out of range parts such as a 13th month are rolled over and only reported as warnings
 			$errors = DateTimeImmutable::getLastErrors();
