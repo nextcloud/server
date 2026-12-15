@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace OCA\Files_Versions\Versions;
 
 use Exception;
-use OC\Files\View;
 use OCA\DAV\Connector\Sabre\Exception\Forbidden;
 use OCA\Files_Sharing\External\Storage as ExternalShareStorage;
 use OCA\Files_Versions\Db\VersionEntity;
@@ -24,6 +23,7 @@ use OCP\Files\IMimeTypeLoader;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
+use OCP\Files\NotPermittedException;
 use OCP\Files\Storage\ISharedStorage;
 use OCP\Files\Storage\IStorage;
 use OCP\IUser;
@@ -158,16 +158,19 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 	public function createVersion(IUser $user, FileInfo $file) {
 		$userFolder = $this->rootFolder->getUserFolder($user->getUID());
 		$relativePath = $userFolder->getRelativePath($file->getPath());
-		$userView = new View('/' . $user->getUID());
-		// create all parent folders
-		Storage::createMissingDirectories($relativePath, $userView);
+		if ($relativePath === null) {
+			return;
+		}
+		try {
+			$versionsFolder = Storage::getVersionsFolderForFile($user->getUID(), $relativePath);
+		} catch (NotPermittedException $e) {
+			$this->logger->warning('Could not create a version of {path}', ['path' => $file->getPath(), 'exception' => $e]);
+			return;
+		}
 
 		Storage::scheduleExpire($user->getUID(), $relativePath);
 
-		// store a new version of a file
-		$userView->copy('files/' . $relativePath, 'files_versions/' . $relativePath . '.v' . $file->getMtime());
-		// ensure the file is scanned
-		$userView->getFileInfo('files_versions/' . $relativePath . '.v' . $file->getMtime());
+		Storage::copyOrMoveNode($file, $versionsFolder, $file->getName() . '.v' . $file->getMtime(), false);
 	}
 
 	#[\Override]
@@ -348,9 +351,7 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 			throw new \Exception('Target does not have a relative path' . $target->getPath());
 		}
 
-		$userView = new View('/' . $user->getUID());
-		// create all parent folders
-		Storage::createMissingDirectories($relativePath, $userView);
+		$versionsFolder = Storage::getVersionsFolderForFile($user->getUID(), $relativePath);
 		Storage::scheduleExpire($user->getUID(), $relativePath);
 
 		foreach ($versions as $version) {
@@ -359,17 +360,19 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 			if ($version->getTimestamp() !== $source->getMTime()) {
 				$backend = $version->getBackend();
 				$versionFile = $backend->getVersionFile($user, $source, $version->getRevisionId());
-				$newVersionPath = 'files_versions/' . $relativePath . '.v' . $version->getTimestamp();
-
 				$versionContent = $versionFile->fopen('r');
 				if ($versionContent === false) {
 					$this->logger->warning('Fail to open version file.', ['source' => $source, 'version' => $version, 'versionFile' => $versionFile]);
 					continue;
 				}
 
-				$userView->file_put_contents($newVersionPath, $versionContent);
-				// ensure the file is scanned
-				$userView->getFileInfo($newVersionPath);
+				try {
+					$versionsFolder->newFile($target->getName() . '.v' . $version->getTimestamp(), $versionContent);
+				} finally {
+					if (is_resource($versionContent)) {
+						fclose($versionContent);
+					}
+				}
 			}
 
 			// 2. Create the entity in the database
