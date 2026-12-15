@@ -28,13 +28,19 @@ export function createShare(fileName: string, username: string, shareSettings: P
 	cy.get(`[user="${username}"]`).click()
 
 	// HACK: Save the share and then update it, as permissions changes are currently not saved for new share.
+	cy.intercept('POST', '**/ocs/v2.php/apps/files_sharing/api/v1/shares').as('createShare')
 	cy.get('[data-cy-files-sharing-share-editor-action="save"]').click({ scrollBehavior: 'nearest' })
+	// wait for the share to be created before editing it
+	cy.wait('@createShare')
 	updateShare(fileName, 0, shareSettings)
 }
 
 export function openSharingDetails(index: number) {
 	cy.get('#app-sidebar-vue').within(() => {
-		cy.get('[data-cy-files-sharing-share-actions]').eq(index).click({ force: true })
+		cy.get('[data-cy-files-sharing-share-actions]')
+			// the share list might still be loading
+			.should('have.length.at.least', index + 1)
+			.eq(index).click({ force: true })
 		cy.get('[data-cy-files-sharing-share-permissions-bundle="custom"]').click()
 	})
 }
@@ -124,8 +130,8 @@ export function updateShare(fileName: string, index: number, shareSettings: Part
 export function openSharingPanel(fileName: string) {
 	triggerActionForFile(fileName, 'details')
 
-	cy.get('#app-sidebar-vue')
-		.get('[aria-controls="tab-sharing"]')
+	cy.get('[data-cy-sidebar]')
+		.find('[aria-controls="tab-sharing"]')
 		.click()
 }
 

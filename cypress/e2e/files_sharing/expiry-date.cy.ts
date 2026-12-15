@@ -22,10 +22,6 @@ describe('files_sharing: Expiry date', () => {
 		cy.runOccCommand('config:app:set --value 2 core shareapi_internal_expire_after_n_days')
 
 		cy.createRandomUser().then((user) => {
-			alice = user
-			cy.login(alice)
-		})
-		cy.createRandomUser().then((user) => {
 			bob = user
 		})
 	})
@@ -38,6 +34,11 @@ describe('files_sharing: Expiry date', () => {
 
 	beforeEach(() => {
 		cy.runOccCommand('config:app:delete core shareapi_enforce_internal_expire_date')
+		// Use a fresh owner for every test (and retry) so a retried test does
+		// not fail because its directory and share were already created.
+		cy.createRandomUser().then((user) => {
+			alice = user
+		})
 	})
 
 	it('See default expiry date is set and enforced', () => {
