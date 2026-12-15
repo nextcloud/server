@@ -7,7 +7,8 @@ OC.L10N.register(
     "Groups" : "Групи",
     "Actions" : "Действия",
     "Show details" : "Показване на подробности",
-    "Grid view" : "Решетъчен изглед",
+    "Switch to list view" : "Превключване към изглед на списък",
+    "Switch to grid view" : "Превключване към мрежов изглед",
     "Cancel" : "Cancel",
     "Learn more" : "Научете повече",
     "Daemon" : "Системен процес",
@@ -99,6 +100,7 @@ OC.L10N.register(
     "App bundles" : "Пакети с приложения",
     "Featured apps" : "Представени приложения",
     "Supported apps" : "Поддържани приложения",
-    "An error occurred during the request. Unable to proceed." : "Възникна грешка по време на заявката. Не може да се продължи."
+    "An error occurred during the request. Unable to proceed." : "Възникна грешка по време на заявката. Не може да се продължи.",
+    "Grid view" : "Решетъчен изглед"
 },
 "nplurals=2; plural=(n != 1);");

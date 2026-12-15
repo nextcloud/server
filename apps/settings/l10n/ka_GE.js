@@ -132,6 +132,7 @@ OC.L10N.register(
     "Security & setup warnings" : "უსაფრთხოების და მოწყობის გაფრთხილებები",
     "Try again" : "სცადეთ ახლიდან",
     "All checks passed." : "ყველა შემოწმებამ ჩაიარა დადებითად.",
+    "Hide details" : "დეტალების დამალვა",
     "Current password" : "ამჟამინდელი პაროლი",
     "Apply" : "გამოყენება",
     "Default" : "საწყისი პარამეტრები",

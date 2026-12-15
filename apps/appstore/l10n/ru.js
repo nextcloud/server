@@ -11,13 +11,14 @@ OC.L10N.register(
     "Actions" : "Действия",
     "Show details" : "Показать подробности",
     "is loading…" : "загружается…",
+    "Switch to list view" : "Показать списком",
+    "Switch to grid view" : "Переключиться на просмотр сеткой",
     "Filter view" : "Фильтр вида",
     "Grid size" : "Размер сетки",
     "Small grid size" : "Мелкая сетка",
     "Medium grid size" : "Средняя сетка",
     "Large grid size" : "Крупная сетка",
     "Show incompatible" : "Показывать несовместимые",
-    "Grid view" : "Вид сеткой",
     "Force enable {suite}?" : "Принудительно включить {suite}?",
     "Enabling {suite} requires force enabling the app. This may cause issues with your Nextcloud instance. Are you sure you want to proceed?" : "Для включения {suite} требуется принудительно включить приложение. Это может вызвать проблемы с вашим экземпляром Nextcloud. Продолжить?",
     "Force enable" : "Принудительно включить",
@@ -162,6 +163,7 @@ OC.L10N.register(
     "An error occurred during the request. Unable to proceed." : "Во время запроса произошла ошибка. Продолжение невозможно.",
     "Could not update {app}. Please try again later." : "Не удалось обновить {app}. Повторите попытку позже.",
     "Could not update an app. Please try again later." : "Не удалось обновить приложение. Повторите попытку позже.",
+    "Grid view" : "Вид сеткой",
     "Could not update an exApp. Please try again later." : "Не удалось обновить ExApp. Повторите попытку позже."
 },
 "nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || (n%100>=11 && n%100<=14)? 2 : 3);");

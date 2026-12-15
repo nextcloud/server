@@ -127,6 +127,7 @@ OC.L10N.register(
     "Try again" : "Reintentar",
     "All checks passed." : "Pasaron todas las verificaciones. ",
     "There are some warnings regarding your setup." : "Hay advertencias respecto de la configuración.",
+    "Hide details" : "Ocultar detalles",
     "Change password" : "Cambiar password",
     "Current password" : "Contraseña actual",
     "Apply" : "Aplicar",

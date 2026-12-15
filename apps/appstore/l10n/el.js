@@ -11,13 +11,14 @@ OC.L10N.register(
     "Actions" : "Ενέργειες",
     "Show details" : "Εμφάνιση λεπτομερειών",
     "is loading…" : "φορτώνει…",
+    "Switch to list view" : "Εναλλαγή σε προβολή λίστας",
+    "Switch to grid view" : "Εναλλαγή σε προβολή πλέγματος",
     "Filter view" : "Προβολή φίλτρων",
     "Grid size" : "Μέγεθος πλέγματος",
     "Small grid size" : "Μικρό μέγεθος πλέγματος",
     "Medium grid size" : "Μεσαίο μέγεθος πλέγματος",
     "Large grid size" : "Μεγάλο μέγεθος πλέγματος",
     "Show incompatible" : "Εμφάνιση μη συμβατών",
-    "Grid view" : "Προβολή πλέγματος",
     "Force enable {suite}?" : "Εξαναγκασμένη ενεργοποίηση του {suite};",
     "Enabling {suite} requires force enabling the app. This may cause issues with your Nextcloud instance. Are you sure you want to proceed?" : "Η ενεργοποίηση του {suite} απαιτεί την εξαναγκασμένη ενεργοποίηση της εφαρμογής. Αυτό ενδέχεται να προκαλέσει προβλήματα στην εγκατάσταση του Nextcloud σας. Είστε βέβαιοι ότι θέλετε να συνεχίσετε;",
     "Force enable" : "Εξαναγκασμένη ενεργοποίηση",
@@ -157,6 +158,7 @@ OC.L10N.register(
     "Could not load app categories. Please try again later." : "Δεν ήταν δυνατή η φόρτωση των κατηγοριών εφαρμογών. Παρακαλούμε δοκιμάστε ξανά αργότερα.",
     "Could not load apps list. Please try again later." : "Δεν ήταν δυνατή η φόρτωση της λίστας εφαρμογών. Παρακαλούμε δοκιμάστε ξανά αργότερα.",
     "Could not update the app. Please try again later." : "Δεν ήταν δυνατή η ενημέρωση της εφαρμογής. Παρακαλούμε δοκιμάστε ξανά αργότερα.",
-    "An error occurred during the request. Unable to proceed." : "Προέκυψε σφάλμα κατά την αίτηση. Δεν είναι δυνατή η συνέχεια."
+    "An error occurred during the request. Unable to proceed." : "Προέκυψε σφάλμα κατά την αίτηση. Δεν είναι δυνατή η συνέχεια.",
+    "Grid view" : "Προβολή πλέγματος"
 },
 "nplurals=2; plural=(n != 1);");

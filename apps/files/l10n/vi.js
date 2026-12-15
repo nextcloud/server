@@ -114,6 +114,7 @@ OC.L10N.register(
     "Sort favorites first" : "Sắp xếp mục yêu thích trước",
     "Sort folders before files" : "Sắp xếp thư mục trước tập tin",
     "All files" : "Tất cả tệp tin",
+    "Personal files" : "Tệp tin cá nhân",
     "Additional settings" : "Cài đặt bổ sung",
     "Actions" : "Hành động",
     "File actions" : "File actions",

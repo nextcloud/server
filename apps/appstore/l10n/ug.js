@@ -7,7 +7,8 @@ OC.L10N.register(
     "Groups" : "گۇرۇپپىلار",
     "Actions" : "ھەرىكەتلەر",
     "Show details" : "تەپسىلاتلارنى كۆرسەت",
-    "Grid view" : "كاتەكچە كۆرۈنۈش",
+    "Switch to list view" : "تىزىملىك كۆرۈنۈشىگە ئالماشتۇرۇڭ",
+    "Switch to grid view" : "كاتەكچە كۆرۈنۈشكە ئالماشتۇرۇڭ",
     "Cancel" : "ۋاز كەچ",
     "Learn more" : "تېخىمۇ كۆپ بىلىڭ",
     "Daemon" : "Daemon",
@@ -99,6 +100,7 @@ OC.L10N.register(
     "App bundles" : "ئەپ بوغچىسى",
     "Featured apps" : "ئالاھىدە ئەپلەر",
     "Supported apps" : "قوللايدىغان ئەپلەر",
-    "An error occurred during the request. Unable to proceed." : "تەلەپ جەريانىدا خاتالىق كۆرۈلدى. داۋاملاشتۇرالمىدى."
+    "An error occurred during the request. Unable to proceed." : "تەلەپ جەريانىدا خاتالىق كۆرۈلدى. داۋاملاشتۇرالمىدى.",
+    "Grid view" : "كاتەكچە كۆرۈنۈش"
 },
 "nplurals=2; plural=(n != 1);");

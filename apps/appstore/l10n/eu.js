@@ -11,13 +11,14 @@ OC.L10N.register(
     "Actions" : "Ekintzak",
     "Show details" : "Erakutsi xehetasunak",
     "is loading…" : "kargatzen ari da…",
+    "Switch to list view" : "Aldatu zerrenda ikuspegira",
+    "Switch to grid view" : "Aldatu sareta ikuspegira",
     "Filter view" : "Iragazi ikuspegia",
     "Grid size" : "Saretaren tamaina",
     "Small grid size" : "Sareta-tamaina txikia",
     "Medium grid size" : "Sareta-tamaina ertaina",
     "Large grid size" : "Sareta-tamaina handia",
     "Show incompatible" : "Erakutsi bateraezinak",
-    "Grid view" : "Sareta ikuspegia",
     "Force enable {suite}?" : "Behartu {suite} gaitzea?",
     "Enabling {suite} requires force enabling the app. This may cause issues with your Nextcloud instance. Are you sure you want to proceed?" : "{suite} gaitzeko, aplikazioa gaitzea behartu behar da. Honek arazoak sor ditzake zure Nextcloud instantzian. Ziur zaude jarraitu nahi duzula?",
     "Force enable" : "Behartu gaitzea",
@@ -162,6 +163,7 @@ OC.L10N.register(
     "An error occurred during the request. Unable to proceed." : "Errorea gertatu da eskaeran. Ezin da jarraitu.",
     "Could not update {app}. Please try again later." : "Ezin izan da {app} eguneratu. Saiatu berriro geroago.",
     "Could not update an app. Please try again later." : "Ezin izan da aplikazio bat eguneratu. Saiatu berriro geroago.",
+    "Grid view" : "Sareta ikuspegia",
     "Could not update an exApp. Please try again later." : "Ezin izan da ExApp bat eguneratu. Saiatu berriro geroago."
 },
 "nplurals=2; plural=(n != 1);");

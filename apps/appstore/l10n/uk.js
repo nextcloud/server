@@ -8,12 +8,13 @@ OC.L10N.register(
     "Groups" : "Групи",
     "Actions" : "Дії",
     "Show details" : "Показати деталі",
+    "Switch to list view" : "У вигляді списку",
+    "Switch to grid view" : "У вигляді сітки",
     "Grid size" : "Розмір сітки",
     "Small grid size" : "Маленька сітка",
     "Medium grid size" : "Середня сітка",
     "Large grid size" : "Велика сітка",
     "Show incompatible" : "Показувати несумісні",
-    "Grid view" : "Показувати сіткою",
     "Cancel" : "Скасувати",
     "Office suite switching is managed through the Nextcloud All-in-One interface." : "Керування офісним пакетом здійснюється через інтерфейс Nextcloud All-in-One.",
     "Please use the AIO interface to switch between office suites." : "Використовуйте інтерфейс AIO для перемикання між офісними пакетами.",
@@ -126,6 +127,7 @@ OC.L10N.register(
     "Best ODF compatibility" : "Найкраща підтримка ODF",
     "Best support for legacy files" : "Найкраща підтримка файлів старих форматів",
     "Could not update the app. Please try again later." : "Не вдалося оновити застосунок. Спробуйте пізніше.",
-    "An error occurred during the request. Unable to proceed." : "Під час запиту сталася помилка. Неможливо продовжити."
+    "An error occurred during the request. Unable to proceed." : "Під час запиту сталася помилка. Неможливо продовжити.",
+    "Grid view" : "Показувати сіткою"
 },
 "nplurals=4; plural=(n % 1 == 0 && n % 10 == 1 && n % 100 != 11 ? 0 : n % 1 == 0 && n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : n % 1 == 0 && (n % 10 ==0 || (n % 10 >=5 && n % 10 <=9) || (n % 100 >=11 && n % 100 <=14 )) ? 2: 3);");
