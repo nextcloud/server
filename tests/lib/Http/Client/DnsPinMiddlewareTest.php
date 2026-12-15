@@ -560,7 +560,7 @@ class DnsPinMiddlewareTest extends TestCase {
 			->with(
 				$this->callback(function ($hostname) use ($punycodeHost) {
 					// Should never be raw Unicode here!
-					$this->assertEquals($punycodeHost, $hostname, "dnsGetRecord should be called with Punycode ASCII host");
+					$this->assertEquals($punycodeHost, $hostname, 'dnsGetRecord should be called with Punycode ASCII host');
 					return true;
 				}),
 				$this->anything()
