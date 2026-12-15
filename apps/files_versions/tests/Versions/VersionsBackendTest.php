@@ -11,6 +11,7 @@ namespace OCA\Files_Versions\Tests\Versions;
 use OCA\Files_Sharing\External\Storage as ExternalShareStorage;
 use OCA\Files_Versions\Db\VersionsMapper;
 use OCA\Files_Versions\Versions\VersionsBackend;
+use OCP\Constants;
 use OCP\Files\File;
 use OCP\Files\FileInfo;
 use OCP\Files\Folder;
@@ -20,6 +21,8 @@ use OCP\Files\Storage\IStorage;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Server;
+use OCP\Share\IManager as IShareManager;
+use OCP\Share\IShare;
 use Test\TestCase;
 use Test\Traits\UserTrait;
 
@@ -135,5 +138,50 @@ class VersionsBackendTest extends TestCase {
 		$file->method('getPath')->willReturn('/' . self::USER . '/files/federated/file.txt');
 
 		$this->assertSame([], $this->backend->getVersionsForFile($this->user, $file));
+	}
+
+	public function testVersionsOfSharedFileAsRecipient(): void {
+		$recipient = 'versions_backend_test_recipient';
+		$this->createUser($recipient, '');
+		$folder = $this->userFolder->newFolder('shared');
+		$folder->newFile('file.txt', 'current');
+		$this->rootFolder->getUserFolder(self::USER)->getParent()->newFolder('files_versions/shared')->newFile('file.txt.v100', 'old');
+
+		$shareManager = Server::get(IShareManager::class);
+		$share = $shareManager->newShare();
+		$share->setNode($folder)
+			->setShareType(IShare::TYPE_USER)
+			->setSharedBy(self::USER)
+			->setSharedWith($recipient)
+			->setPermissions(Constants::PERMISSION_ALL);
+		$shareManager->acceptShare($shareManager->createShare($share), $recipient);
+
+		$this->loginAsUser($recipient);
+		$recipientUser = Server::get(IUserManager::class)->get($recipient);
+		$file = $this->rootFolder->getUserFolder($recipient)->get('shared/file.txt');
+
+		$versions = $this->backend->getVersionsForFile($recipientUser, $file);
+		$oldVersions = array_values(array_filter($versions, fn ($version) => $version->getRevisionId() === 100));
+		$this->assertCount(1, $oldVersions);
+		$this->assertSame(self::USER, $oldVersions[0]->getUser()->getUID());
+		$this->assertSame('/shared/file.txt', $oldVersions[0]->getVersionPath());
+		$this->assertSame('old', stream_get_contents($this->backend->read($oldVersions[0])));
+		$this->assertSame('old', $this->backend->getVersionFile($recipientUser, $file, 100)->getContent());
+	}
+
+	public function testClearVersionsForFile(): void {
+		$file = $this->userFolder->newFolder('folder')->newFile('file.txt', 'content');
+		$versionsFolder = $this->rootFolder->getUserFolder(self::USER)->getParent()->newFolder('files_versions/folder');
+		$versionsFolder->newFile('file.txt.v100', 'v100');
+		$versionsFolder->newFile('file.txt.v200', 'v200');
+		$versionsFolder->newFile('other.txt.v100', 'other');
+		$this->backend->getVersionsForFile($this->user, $file);
+
+		$this->backend->clearVersionsForFile($this->user, $file, $file);
+
+		$this->assertFalse($this->isVersionFileInCache('folder/file.txt.v100'));
+		$this->assertFalse($this->isVersionFileInCache('folder/file.txt.v200'));
+		$this->assertTrue($this->isVersionFileInCache('folder/other.txt.v100'));
+		$this->assertSame([], $this->versionsMapper->findAllVersionsForFileId($file->getId()));
 	}
 }

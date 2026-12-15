@@ -3974,10 +3974,8 @@
       <code><![CDATA[$version->getRevisionId()]]></code>
     </PossiblyInvalidArgument>
     <PossiblyNullArgument>
-      <code><![CDATA[$file->getId()]]></code>
       <code><![CDATA[$sourceFile->getId()]]></code>
       <code><![CDATA[$this->mimeTypeLoader->getMimetypeById($versions['db']->getMimetype())]]></code>
-      <code><![CDATA[$userFolder->getRelativePath($file->getPath())]]></code>
       <code><![CDATA[$version->getSourceFile()->getId()]]></code>
     </PossiblyNullArgument>
     <PossiblyNullReference>
