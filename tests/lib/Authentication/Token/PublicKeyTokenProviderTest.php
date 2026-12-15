@@ -873,4 +873,52 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$this->assertSame('bar2', $this->tokenProvider->getPassword($outdatedAppPassword, 'apptokentokentokentoken'));
 		$this->assertSame('bar', $this->tokenProvider->getPassword($outdatedSession1, 'outdated1tokentokentokentoken'));
 	}
+
+	public function testUpdatePasswordsRevalidatesTokensWithUnchangedPassword(): void {
+		$uid = 'myUID';
+		$this->config->method('getSystemValueBool')
+			->willReturnMap([
+				['auth.storeCryptedPassword', true, true],
+			]);
+
+		$generateToken = fn (string $token, int $type): PublicKeyToken => $this->tokenProvider->generateToken(
+			$token . 'tokentokentokentoken',
+			$uid,
+			$uid,
+			'bar',
+			$token,
+			$type,
+		);
+		$validAppPassword = $generateToken('valid', IToken::PERMANENT_TOKEN);
+		$invalidAppPassword = $generateToken('app', IToken::PERMANENT_TOKEN);
+		$invalidAppPassword->setPasswordHash($validAppPassword->getPasswordHash());
+		$invalidAppPassword->setPasswordInvalid(true);
+		$invalidSession = $generateToken('session', IToken::TEMPORARY_TOKEN);
+		$invalidSession->setPasswordHash($validAppPassword->getPasswordHash());
+		$invalidSession->setPasswordInvalid(true);
+
+		$this->mapper->expects($this->once())
+			->method('getTokenByUser')
+			->with($uid)
+			->willReturn([$validAppPassword, $invalidAppPassword, $invalidSession]);
+
+		$updated = [];
+		$this->mapper->method('update')
+			->willReturnCallback(function (PublicKeyToken $t) use (&$updated) {
+				$updated[] = $t;
+				return $t;
+			});
+		$this->mapper->expects($this->never())
+			->method('invalidate');
+
+		$this->tokenProvider->updatePasswords($uid, 'bar');
+
+		$this->assertSame([$invalidAppPassword, $invalidSession], $updated);
+		$this->assertFalse($invalidAppPassword->getPasswordInvalid());
+		$this->assertFalse($invalidSession->getPasswordInvalid());
+
+		$this->mapper->method('getToken')
+			->willReturn($invalidAppPassword);
+		$this->assertSame($invalidAppPassword, $this->tokenProvider->getToken('apptokentokentokentoken', false));
+	}
 }
