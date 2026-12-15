@@ -18,7 +18,6 @@ use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
 use OCP\IDBConnection;
-use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
@@ -50,7 +49,6 @@ class GetAutoExpireListTest extends TestCase {
 			$this->createMock(IBus::class),
 			$this->createMock(ISetupManager::class),
 			$this->createMock(IMimeTypeDetector::class),
-			$this->createMock(IURLGenerator::class),
 			$this->createMock(IDBConnection::class),
 			$this->createMock(LoggerInterface::class),
 		);

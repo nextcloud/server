@@ -628,7 +628,7 @@ class VersioningTest extends \Test\TestCase {
 
 	/**
 	 * test if we find all versions and if the versions array contain
-	 * the correct 'path' and 'name'
+	 * the correct 'path'
 	 */
 	public function testGetVersions(): void {
 		$t1 = time();
@@ -652,7 +652,6 @@ class VersioningTest extends \Test\TestCase {
 
 		foreach ($versions as $version) {
 			$this->assertSame('/subfolder/test.txt', $version['path']);
-			$this->assertSame('test.txt', $version['name']);
 		}
 
 		//cleanup
@@ -666,9 +665,6 @@ class VersioningTest extends \Test\TestCase {
 	public function testGetVersionsEmptyFile(): void {
 		// execute copy hook of versions app
 		$versions = $this->versionsService->getVersions(self::TEST_VERSIONS_USER, '');
-		$this->assertCount(0, $versions);
-
-		$versions = $this->versionsService->getVersions(self::TEST_VERSIONS_USER, null);
 		$this->assertCount(0, $versions);
 	}
 
@@ -927,15 +923,15 @@ class VersioningTest extends \Test\TestCase {
 		$this->assertCount(2, $newVersions, 'Additional version created');
 
 		$this->assertTrue(
-			isset($newVersions[$t0 . '#' . 'test.txt']),
+			isset($newVersions['/sub/test.txt.v' . $t0]),
 			'A version was created for the file before restoration'
 		);
 		$this->assertTrue(
-			isset($newVersions[$t1 . '#' . 'test.txt']),
+			isset($newVersions['/sub/test.txt.v' . $t1]),
 			'Untouched version is still there'
 		);
 		$this->assertFalse(
-			isset($newVersions[$t2 . '#' . 'test.txt']),
+			isset($newVersions['/sub/test.txt.v' . $t2]),
 			'Restored version is not in the list any more'
 		);
 	}

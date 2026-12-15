@@ -22,6 +22,7 @@ use OCA\Files_Trashbin\Storage;
 use OCA\Files_Trashbin\Trash\ITrashManager;
 use OCA\Files_Trashbin\Trash\TrashBackend;
 use OCA\Files_Trashbin\Trashbin;
+use OCA\Files_Versions\Service\VersionsService;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -350,6 +351,27 @@ class StorageTest extends \Test\TestCase {
 		// versions deleted
 		$results = $this->rootView->getDirectoryContent($this->user . '/files_versions/');
 		$this->assertCount(0, $results);
+	}
+
+	public function testDeleteLeavesTheVersionsToTheTrashbin(): void {
+		$this->userView->file_put_contents('test.txt', 'v1');
+		$realVersionsService = Server::get(VersionsService::class);
+		$versionsService = $this->getMockBuilder(VersionsService::class)
+			->disableOriginalConstructor()
+			->onlyMethods(['getVersions', 'unmarkDeletedFile'])
+			->getMock();
+		$versionsService->method('getVersions')->willReturnCallback($realVersionsService->getVersions(...));
+		$versionsService->expects($this->once())
+			->method('unmarkDeletedFile')
+			->with($this->callback(fn (Node $node): bool => $node->getPath() === '/' . $this->user . '/files/test.txt'));
+		$this->overwriteService(VersionsService::class, $versionsService);
+		try {
+			$this->userView->unlink('test.txt');
+		} finally {
+			$this->restoreService(VersionsService::class);
+		}
+
+		$this->assertCount(1, $this->rootView->getDirectoryContent($this->user . '/files_trashbin/versions'));
 	}
 
 	public function testRemoveRootItemRemovesItsTrashRow(): void {
