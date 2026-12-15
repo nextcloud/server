@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { configureNextcloud, docker, getContainer, runExec, runOcc, startNextcloud, stopNextcloud, waitOnNextcloud } from '@nextcloud/e2e-test-server/docker'
+import { configureNextcloud, docker, getContainer, runExec, runOcc, saveNextcloudLog, startNextcloud, stopNextcloud, waitOnNextcloud } from '@nextcloud/e2e-test-server/docker'
 import { existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -119,7 +119,15 @@ async function stop() {
 process.on('SIGTERM', stop)
 process.on('SIGINT', stop)
 
-await start()
+try {
+	await start()
+} catch (error) {
+	// The container stays for inspection, CI reads the log from the file
+	if (process.env.NEXTCLOUD_E2E_LOG_FILE) {
+		await saveNextcloudLog(process.env.NEXTCLOUD_E2E_LOG_FILE)
+	}
+	throw error
+}
 
 while (true) {
 	await new Promise((resolvePromise) => setTimeout(resolvePromise, 5000))
