@@ -413,6 +413,8 @@ class VersioningTest extends \Test\TestCase {
 
 		$this->assertTrue($this->rootView->file_exists($v1Renamed));
 		$this->assertTrue($this->rootView->file_exists($v2Renamed));
+		$this->assertCount(0, Storage::getVersions(self::TEST_VERSIONS_USER, '/folder1/test.txt'));
+		$this->assertCount(2, Storage::getVersions(self::TEST_VERSIONS_USER, '/folder2/folder1/test.txt'));
 	}
 
 	public function testMoveFileIntoSharedFolderAsRecipient(): void {
@@ -593,6 +595,33 @@ class VersioningTest extends \Test\TestCase {
 
 		$this->assertTrue($this->rootView->file_exists($v1Copied), 'version 1 of copied file exists');
 		$this->assertTrue($this->rootView->file_exists($v2Copied), 'version 2 of copied file exists');
+		$this->assertCount(2, Storage::getVersions(self::TEST_VERSIONS_USER, '/test2.txt'));
+	}
+
+	public function testCopyFolder(): void {
+		Filesystem::mkdir('folder1');
+		Filesystem::file_put_contents('folder1/test.txt', 'test file');
+
+		$t1 = time();
+		// second version is two weeks older, this way we make sure that no
+		// version will be expired
+		$t2 = $t1 - 60 * 60 * 24 * 14;
+
+		$this->rootView->mkdir(self::USERS_VERSIONS_ROOT . '/folder1');
+		$v1 = self::USERS_VERSIONS_ROOT . '/folder1/test.txt.v' . $t1;
+		$v2 = self::USERS_VERSIONS_ROOT . '/folder1/test.txt.v' . $t2;
+		$this->rootView->file_put_contents($v1, 'version1');
+		$this->rootView->file_put_contents($v2, 'version2');
+
+		Filesystem::copy('folder1', 'folder2');
+
+		$this->runCommands();
+
+		$this->assertTrue($this->rootView->file_exists($v1), 'version 1 of original file exists');
+		$this->assertTrue($this->rootView->file_exists($v2), 'version 2 of original file exists');
+		$this->assertSame('version1', $this->rootView->file_get_contents(self::USERS_VERSIONS_ROOT . '/folder2/test.txt.v' . $t1));
+		$this->assertSame('version2', $this->rootView->file_get_contents(self::USERS_VERSIONS_ROOT . '/folder2/test.txt.v' . $t2));
+		$this->assertCount(2, Storage::getVersions(self::TEST_VERSIONS_USER, '/folder2/test.txt'));
 	}
 
 	/**
