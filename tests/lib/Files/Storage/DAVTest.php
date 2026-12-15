@@ -201,6 +201,17 @@ class DAVTest extends TestCase {
 		$this->assertTrue($this->hasUpdatedAfter($response, $response));
 	}
 
+	#[DataProvider(methodName: 'unusableWeakEtagProvider')]
+	public function testStatStoresLocalEtagForWeakEtagWithoutValidMetadata(array $response): void {
+		$storage = $this->createStorage();
+		$storage->propfindResponse = $response;
+		$etag = $storage->stat('file.txt')['etag'];
+
+		$this->assertIsString($etag);
+		$this->assertNotSame('', $etag);
+		$this->assertStringNotContainsString('abc123', $etag, 'the weak remote validator must not be stored');
+	}
+
 	/**
 	 * Cache the entry as stat() returns it for $cachedResponse, then check for updates with $newResponse
 	 */
