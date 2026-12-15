@@ -45,6 +45,7 @@ export default defineConfig({
 	test: {
 		include: [
 			'{apps,core}/**/*.{test,spec}.?(c|m)[jt]s?(x)',
+			'build/*.{test,spec}.?(c|m)[jt]s?(x)',
 		],
 		env: {
 			LANG: 'en_US',
