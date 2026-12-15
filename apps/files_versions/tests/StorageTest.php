@@ -28,6 +28,7 @@ class StorageTest extends TestCase {
 	private $userFolder;
 	private int $expireTimestamp = 10;
 	private bool $expirationEnabled = false;
+	private Storage $storage;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -40,6 +41,8 @@ class StorageTest extends TestCase {
 		$expiration->method('isEnabled')
 			->willReturnCallback(fn () => $this->expirationEnabled);
 		$this->overwriteService(Expiration::class, $expiration);
+		/** @psalm-suppress InternalMethod */
+		$this->storage = \OC::$server->getAppContainerForService(Storage::class)->resolve(Storage::class);
 
 		\OC::$server->boot();
 
@@ -81,26 +84,26 @@ class StorageTest extends TestCase {
 		$this->createPastFile('folder2/file4', 600);
 		$this->createPastFile('folder2/file4', 800);
 
-		$this->assertCount(2, Storage::getVersions('version_test', 'file1'));
-		$this->assertCount(2, Storage::getVersions('version_test', 'folder1/file2'));
-		$this->assertCount(2, Storage::getVersions('version_test', 'folder1/sub1/file3'));
-		$this->assertCount(2, Storage::getVersions('version_test', 'folder2/file4'));
+		$this->assertCount(2, $this->storage->getVersions('version_test', 'file1'));
+		$this->assertCount(2, $this->storage->getVersions('version_test', 'folder1/file2'));
+		$this->assertCount(2, $this->storage->getVersions('version_test', 'folder1/sub1/file3'));
+		$this->assertCount(2, $this->storage->getVersions('version_test', 'folder2/file4'));
 
 		$this->expireTimestamp = 150;
-		Storage::expireOlderThanMaxForUser('version_test');
+		$this->storage->expireOlderThanMaxForUser('version_test');
 
-		$this->assertCount(1, Storage::getVersions('version_test', 'file1'));
-		$this->assertCount(1, Storage::getVersions('version_test', 'folder1/file2'));
-		$this->assertCount(2, Storage::getVersions('version_test', 'folder1/sub1/file3'));
-		$this->assertCount(1, Storage::getVersions('version_test', 'folder2/file4'));
+		$this->assertCount(1, $this->storage->getVersions('version_test', 'file1'));
+		$this->assertCount(1, $this->storage->getVersions('version_test', 'folder1/file2'));
+		$this->assertCount(2, $this->storage->getVersions('version_test', 'folder1/sub1/file3'));
+		$this->assertCount(1, $this->storage->getVersions('version_test', 'folder2/file4'));
 
 		$this->expireTimestamp = 550;
-		Storage::expireOlderThanMaxForUser('version_test');
+		$this->storage->expireOlderThanMaxForUser('version_test');
 
-		$this->assertCount(0, Storage::getVersions('version_test', 'file1'));
-		$this->assertCount(0, Storage::getVersions('version_test', 'folder1/file2'));
-		$this->assertCount(0, Storage::getVersions('version_test', 'folder1/sub1/file3'));
-		$this->assertCount(1, Storage::getVersions('version_test', 'folder2/file4'));
+		$this->assertCount(0, $this->storage->getVersions('version_test', 'file1'));
+		$this->assertCount(0, $this->storage->getVersions('version_test', 'folder1/file2'));
+		$this->assertCount(0, $this->storage->getVersions('version_test', 'folder1/sub1/file3'));
+		$this->assertCount(1, $this->storage->getVersions('version_test', 'folder2/file4'));
 	}
 
 	public function testExpireDeletesOldestVersionsWhenOverQuota(): void {
@@ -120,8 +123,8 @@ class StorageTest extends TestCase {
 		// Half of the free quota is available for versions, so the 1200 bytes
 		// of versions exceed it. The oldest versions are deleted, but the two
 		// newest are kept even though the versions are still over quota.
-		$this->assertSame(600, Storage::expire('/folder/file.txt', 'version_quota_test'));
-		$this->assertSame(['4000', '3000'], array_column(Storage::getVersions('version_quota_test', '/folder/file.txt'), 'version'));
+		$this->assertSame(600, $this->storage->expire('/folder/file.txt', 'version_quota_test'));
+		$this->assertSame(['4000', '3000'], array_column($this->storage->getVersions('version_quota_test', '/folder/file.txt'), 'version'));
 	}
 
 	public function testDeleteRemovesVersionsOfDeletedFile(): void {
@@ -132,12 +135,12 @@ class StorageTest extends TestCase {
 		$kept = $this->userFolder->newFile('kept.txt', 'content');
 		$deleted = new NonExistingFile(Server::get(IRootFolder::class), new View(), '/version_test/files/deleted.txt');
 
-		Storage::markDeletedFile($deleted);
-		Storage::delete($deleted);
-		Storage::markDeletedFile($kept);
-		Storage::delete($kept);
+		$this->storage->markDeletedFile($deleted);
+		$this->storage->delete($deleted);
+		$this->storage->markDeletedFile($kept);
+		$this->storage->delete($kept);
 
-		$this->assertCount(0, Storage::getVersions('version_test', '/deleted.txt'));
-		$this->assertCount(1, Storage::getVersions('version_test', '/kept.txt'));
+		$this->assertCount(0, $this->storage->getVersions('version_test', '/deleted.txt'));
+		$this->assertCount(1, $this->storage->getVersions('version_test', '/kept.txt'));
 	}
 }
