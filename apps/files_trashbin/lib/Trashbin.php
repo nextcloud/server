@@ -181,11 +181,15 @@ class Trashbin implements IEventListener {
 
 		// Reserve an unused path in the owner's trash.
 		// Concurrent safety requires an active locking provider.
-		for ($attempt = 0; $attempt < 10; $attempt++, $timestamp++) {
+		$lockConflicts = 0;
+		for (;; $timestamp++) {
 			$trashInternalPath = ltrim($ownerTrash->getInternalPath() . '/' . self::getTrashFilename($filename, $timestamp), '/');
 			try {
 				$trashStorage->acquireLock($trashInternalPath, ILockingProvider::LOCK_EXCLUSIVE, $this->lockingProvider);
 			} catch (LockedException $e) {
+				if (++$lockConflicts >= 10) {
+					throw new \RuntimeException('Unable to reserve a unique trash path for ' . $ownerPath, 0, $e);
+				}
 				continue;
 			}
 			try {
@@ -198,9 +202,6 @@ class Trashbin implements IEventListener {
 			if ($gotLock) {
 				break;
 			}
-		}
-		if (!$gotLock) {
-			throw new \RuntimeException('Unable to reserve a unique trash path for ' . $ownerPath);
 		}
 
 		try {
