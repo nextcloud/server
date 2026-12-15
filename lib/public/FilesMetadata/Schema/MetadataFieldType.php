@@ -66,7 +66,7 @@ enum MetadataFieldType: string {
 	/**
 	 * Type the value is stored as
 	 *
-	 * @psalm-return IMetadataValueWrapper::TYPE_*
+	 * @psalm-return IMetadataValueWrapper::TYPE_STRING|IMetadataValueWrapper::TYPE_INT|IMetadataValueWrapper::TYPE_FLOAT|IMetadataValueWrapper::TYPE_BOOL
 	 * @since 36.0.0
 	 */
 	public function getStorageType(): string {
