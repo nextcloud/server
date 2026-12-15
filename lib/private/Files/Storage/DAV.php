@@ -929,22 +929,23 @@ class DAV extends Common {
 	}
 
 	/**
-	 * Strip the quotes and the weak validator prefix (`W/`, RFC 9110 section 8.8.3)
-	 * from an ETag, so that a weak and a strong ETag with the same value compare equal
+	 * Normalize a remote ETag to the value stored in the file cache
+	 *
+	 * Strips the weak validator prefix (`W/`, RFC 9110 section 8.8.3) and the quotes,
+	 * so that a weak and a strong ETag with the same value compare equal.
+	 * ETags longer than 40 characters are mapped to their MD5 to fit the cache column.
 	 */
 	private function normalizeEtag(string $etag): string {
 		if (str_starts_with($etag, 'W/')) {
 			$etag = substr($etag, 2);
 		}
-		return trim($etag, '"');
+		$etag = trim($etag, '"');
+		return strlen($etag) > 40 ? md5($etag) : $etag;
 	}
 
 	private function getMetaFromPropfind(string $path, array $response): array {
 		if (isset($response['{DAV:}getetag'])) {
 			$etag = $this->normalizeEtag($response['{DAV:}getetag']);
-			if (strlen($etag) > 40) {
-				$etag = md5($etag);
-			}
 		} else {
 			$etag = parent::getETag($path);
 		}

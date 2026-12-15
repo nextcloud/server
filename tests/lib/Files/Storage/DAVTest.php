@@ -97,10 +97,19 @@ class DAVTest extends TestCase {
 	}
 
 	public static function etagProvider(): array {
+		$max = str_repeat('a', 40);
+		$tooLong = str_repeat('a', 41);
+		$sha256 = str_repeat('a', 64);
 		return [
 			'strong' => ['"abc123"', 'abc123'],
 			'weak' => ['W/"abc123"', 'abc123'],
 			'unquoted' => ['abc123', 'abc123'],
+			'40 characters' => ['"' . $max . '"', $max],
+			'weak 40 characters' => ['W/"' . $max . '"', $max],
+			'41 characters' => ['"' . $tooLong . '"', md5($tooLong)],
+			'weak 41 characters' => ['W/"' . $tooLong . '"', md5($tooLong)],
+			'64 characters' => ['"' . $sha256 . '"', md5($sha256)],
+			'weak 64 characters' => ['W/"' . $sha256 . '"', md5($sha256)],
 		];
 	}
 
@@ -113,30 +122,43 @@ class DAVTest extends TestCase {
 	}
 
 	#[DataProvider(methodName: 'etagProvider')]
-	public function testHasUpdatedComparesNormalizedEtag(string $remoteEtag, string $expected): void {
-		$cache = $this->createMock(ICache::class);
-		$cache->method('get')
-			->with('file.txt')
-			->willReturn(['etag' => $expected, 'permissions' => 1]);
-
+	public function testHasUpdatedIgnoresUnchangedEtag(string $remoteEtag, string $expected): void {
 		$storage = $this->createStorage();
 		$storage->propfindResponse = ['{DAV:}getetag' => $remoteEtag];
-		$storage->mockCache = $cache;
+		$storage->mockCache = $this->createCacheWithEtag($expected);
 
 		$this->assertFalse($storage->hasUpdated('file.txt', 0));
 	}
 
-	public function testHasUpdatedDetectsChangedWeakEtag(): void {
+	public static function changedEtagProvider(): array {
+		return [
+			'strong' => ['"abc123"', '"def456"'],
+			'weak' => ['W/"abc123"', 'W/"def456"'],
+			'weak to strong' => ['W/"abc123"', '"def456"'],
+			'40 characters' => ['"' . str_repeat('a', 40) . '"', '"' . str_repeat('a', 39) . 'b"'],
+			'41 characters' => ['"' . str_repeat('a', 41) . '"', '"' . str_repeat('a', 40) . 'b"'],
+			'64 characters' => ['"' . str_repeat('a', 64) . '"', '"' . str_repeat('a', 63) . 'b"'],
+			'weak 64 characters' => ['W/"' . str_repeat('a', 64) . '"', 'W/"' . str_repeat('a', 63) . 'b"'],
+		];
+	}
+
+	#[DataProvider(methodName: 'changedEtagProvider')]
+	public function testHasUpdatedDetectsChangedEtag(string $cachedRemoteEtag, string $newRemoteEtag): void {
+		$storage = $this->createStorage();
+		$storage->propfindResponse = ['{DAV:}getetag' => $cachedRemoteEtag];
+		$storage->mockCache = $this->createCacheWithEtag($storage->stat('file.txt')['etag']);
+
+		$storage->propfindResponse = ['{DAV:}getetag' => $newRemoteEtag];
+
+		$this->assertTrue($storage->hasUpdated('file.txt', 0));
+	}
+
+	private function createCacheWithEtag(string $etag): ICache&MockObject {
 		$cache = $this->createMock(ICache::class);
 		$cache->method('get')
 			->with('file.txt')
-			->willReturn(['etag' => 'abc123', 'permissions' => 1]);
-
-		$storage = $this->createStorage();
-		$storage->propfindResponse = ['{DAV:}getetag' => 'W/"def456"'];
-		$storage->mockCache = $cache;
-
-		$this->assertTrue($storage->hasUpdated('file.txt', 0));
+			->willReturn(['etag' => $etag, 'permissions' => 1]);
+		return $cache;
 	}
 }
 
