@@ -10,13 +10,23 @@ namespace OCA\Files_Versions\Tests\Service;
 
 use OC\Files\Node\NonExistingFile;
 use OC\Files\View;
+use OCA\Files_Versions\Db\VersionsMapper;
 use OCA\Files_Versions\Expiration;
 use OCA\Files_Versions\Service\VersionsService;
+use OCA\Files_Versions\Versions\IVersionManager;
+use OCP\Command\IBus;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Folder;
+use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Files\NotFoundException;
+use OCP\IDBConnection;
+use OCP\IURLGenerator;
 use OCP\IUserManager;
+use OCP\IUserSession;
 use OCP\Server;
+use Psr\Log\LoggerInterface;
 use Test\TestCase;
 use Test\Traits\UserTrait;
 
@@ -40,9 +50,22 @@ class VersionsServiceTest extends TestCase {
 			});
 		$expiration->method('isEnabled')
 			->willReturnCallback(fn () => $this->expirationEnabled);
-		$this->overwriteService(Expiration::class, $expiration);
-		/** @psalm-suppress InternalMethod */
-		$this->versionsService = \OC::$server->getAppContainerForService(VersionsService::class)->resolve(VersionsService::class);
+		// Not registered as a service: the shared services keep the dependencies they were created with
+		$this->versionsService = new VersionsService(
+			Server::get(IRootFolder::class),
+			Server::get(IUserManager::class),
+			Server::get(IUserSession::class),
+			Server::get(IEventDispatcher::class),
+			Server::get(IVersionManager::class),
+			Server::get(VersionsMapper::class),
+			$expiration,
+			Server::get(IBus::class),
+			Server::get(ISetupManager::class),
+			Server::get(IMimeTypeDetector::class),
+			Server::get(IURLGenerator::class),
+			Server::get(IDBConnection::class),
+			Server::get(LoggerInterface::class),
+		);
 
 		\OC::$server->boot();
 
@@ -142,5 +165,22 @@ class VersionsServiceTest extends TestCase {
 
 		$this->assertCount(0, $this->versionsService->getVersions('version_test', '/deleted.txt'));
 		$this->assertCount(1, $this->versionsService->getVersions('version_test', '/kept.txt'));
+	}
+
+	public function testGetVersionsOnlyListsVersionsOfTheFile(): void {
+		$this->createUser('version_names_test', '');
+		/** @var Folder $versionsFolder */
+		$versionsFolder = Server::get(IRootFolder::class)->getUserFolder('version_names_test')->getParent()->newFolder('files_versions');
+		$versionsFolder->newFile('file.txt.v100', 'abc');
+		$versionsFolder->newFile('file.txt.v1.v200', 'version of file.txt.v1');
+		$versionsFolder->newFile('File.txt.v300', 'version of File.txt');
+		$versionsFolder->newFile('file.txt.vinvalid', 'not a version');
+
+		$versions = $this->versionsService->getVersions('version_names_test', '/file.txt');
+
+		$this->assertSame(['100'], array_column($versions, 'version'));
+		$this->assertSame(3, $versions['100#file.txt']['size']);
+		$this->assertSame('/file.txt', $versions['100#file.txt']['path']);
+		$this->assertSame(['200'], array_column($this->versionsService->getVersions('version_names_test', '/file.txt.v1'), 'version'));
 	}
 }

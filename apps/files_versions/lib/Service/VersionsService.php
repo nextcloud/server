@@ -22,6 +22,7 @@ use OCA\Files_Versions\Expiration;
 use OCA\Files_Versions\Versions\IVersionManager;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Command\IBus;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Cache\IPropagator;
 use OCP\Files\File;
@@ -38,6 +39,7 @@ use OCP\Files\Search\ISearchComparison;
 use OCP\Files\Storage\IWriteStreamStorage;
 use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
+use OCP\IDBConnection;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -97,6 +99,7 @@ class VersionsService {
 		private readonly ISetupManager $setupManager,
 		private readonly IMimeTypeDetector $mimeTypeDetector,
 		private readonly IURLGenerator $urlGenerator,
+		private readonly IDBConnection $connection,
 		private readonly LoggerInterface $logger,
 	) {
 	}
@@ -507,13 +510,27 @@ class VersionsService {
 			return $versions;
 		}
 
-		foreach ($dir->getDirectoryListing() as $entry) {
-			$entryName = $entry->getName();
-			$pathparts = pathinfo($entryName);
-			if ($pathparts['filename'] !== $versionedFile) {
+		// Query the direct children by name, listing the folder would load every version in it
+		$prefix = $versionedFile . '.v';
+		$query = $this->connection->getQueryBuilder();
+		$query->select('name', 'size', 'unencrypted_size', 'encrypted')
+			->from('filecache')
+			->where($query->expr()->eq('storage', $query->createNamedParameter($dir->getStorage()->getCache()->getNumericStorageId(), IQueryBuilder::PARAM_INT)))
+			->andWhere($query->expr()->eq('parent', $query->createNamedParameter($dir->getId(), IQueryBuilder::PARAM_INT)))
+			->andWhere($query->expr()->like('name', $query->createNamedParameter($this->connection->escapeLikeParameter($prefix) . '%')));
+		$result = $query->executeQuery();
+
+		while ($row = $result->fetch()) {
+			$entryName = (string)$row['name'];
+			// the database can compare names case-insensitively
+			if (!str_starts_with($entryName, $prefix)) {
 				continue;
 			}
-			$timestamp = substr($pathparts['extension'] ?? '', 1);
+			$timestamp = substr($entryName, strlen($prefix));
+			// the version of another file whose name starts with the same prefix
+			if (str_contains($timestamp, '.')) {
+				continue;
+			}
 			if (!is_numeric($timestamp)) {
 				$this->logger->error(
 					'Version file {path} has incorrect name format',
@@ -535,9 +552,10 @@ class VersionsService {
 			}
 			$versions[$key]['path'] = Filesystem::normalizePath($pathinfo['dirname'] . '/' . $versionedFile);
 			$versions[$key]['name'] = $versionedFile;
-			$versions[$key]['size'] = $entry->getSize();
+			$versions[$key]['size'] = Util::numericToNumber($row['encrypted'] ? $row['unencrypted_size'] : $row['size']);
 			$versions[$key]['mimetype'] = $this->mimeTypeDetector->detectPath($versionedFile);
 		}
+		$result->closeCursor();
 
 		// sort with newest version first
 		krsort($versions);
@@ -987,6 +1005,15 @@ class VersionsService {
 	 */
 	public function getVersionsFolderForFile(string $uid, string $filename): Folder {
 		$folder = $this->rootFolder->getUserFolder($uid)->getParent();
+		$dirname = trim(dirname($filename), '/');
+		try {
+			$versionsFolder = $folder->get('files_versions' . ($dirname === '' || $dirname === '.' ? '' : '/' . $dirname));
+			if ($versionsFolder instanceof Folder) {
+				return $versionsFolder;
+			}
+		} catch (NotFoundException) {
+		}
+
 		foreach (explode('/', 'files_versions/' . trim(dirname($filename), '/')) as $part) {
 			if ($part === '' || $part === '.') {
 				continue;
