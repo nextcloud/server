@@ -9,7 +9,7 @@
 namespace OCA\Files_Versions\BackgroundJob;
 
 use OCA\Files_Versions\Expiration;
-use OCA\Files_Versions\Service\VersionsService;
+use OCA\Files_Versions\Service\ExpireVersionsService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\TimedJob;
 use OCP\Files\ISetupManager;
@@ -25,7 +25,7 @@ class ExpireVersions extends TimedJob {
 		private IUserManager $userManager,
 		private Expiration $expiration,
 		private ISetupManager $setupManager,
-		private VersionsService $versionsService,
+		private ExpireVersionsService $expireVersionsService,
 		ITimeFactory $time,
 	) {
 		parent::__construct($time);
@@ -47,7 +47,7 @@ class ExpireVersions extends TimedJob {
 
 		$this->userManager->callForSeenUsers(function (IUser $user): void {
 			$this->setupFS($user);
-			$this->versionsService->expireOlderThanMaxForUser($user->getUID());
+			$this->expireVersionsService->expireOlderThanMaxForUser($user->getUID());
 		});
 	}
 
