@@ -139,6 +139,7 @@ describe('Settings: Delete an empty group', { testIsolation: false }, () => {
 	})
 
 	it('can delete the group', () => {
+		cy.intercept('DELETE', '**/ocs/v2.php/cloud/groups/*').as('deleteGroup')
 		// The "Delete group" action in the actions menu is shown and clicked
 		cy.get('.action-item__popper button').contains('Delete group').should('exist').click({ force: true })
 		// And confirmation dialog accepted
@@ -146,6 +147,8 @@ describe('Settings: Delete an empty group', { testIsolation: false }, () => {
 
 		// Make sure no confirmation modal is shown
 		handlePasswordConfirmation(admin.password)
+		// Wait for the group to be deleted before the next test checks that it is gone
+		cy.wait('@deleteGroup')
 	})
 
 	it('deleted group is not shown anymore', () => {
@@ -190,6 +193,7 @@ describe('Settings: Delete a non empty group', () => {
 			.find('button.action-item__menutoggle')
 			.click({ force: true })
 
+		cy.intercept('DELETE', '**/ocs/v2.php/cloud/groups/*').as('deleteGroup')
 		// The "Delete group" action in the actions menu is shown and clicked
 		cy.get('.action-item__popper button').contains('Delete group').should('exist').click({ force: true })
 		// And confirmation dialog accepted
@@ -197,6 +201,8 @@ describe('Settings: Delete a non empty group', () => {
 
 		// Make sure no confirmation modal is shown
 		handlePasswordConfirmation(admin.password)
+		// Wait for the group to be deleted before the next test checks that it is gone
+		cy.wait('@deleteGroup')
 	})
 
 	it('deleted group is not shown anymore', () => {
