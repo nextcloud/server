@@ -2037,6 +2037,18 @@ class IMipServiceTest extends TestCase {
 		);
 	}
 
+	public function testGenerateOccurringStringDuringLastOccurrence(): void {
+		$this->timeFactory->method('getDateTime')->willReturn(
+			new \DateTime('20240702T083000', new \DateTimeZone('America/Toronto'))
+		);
+
+		$vCalendar = clone $this->vCalendar1a;
+		$vCalendar->VEVENT[0]->add('RRULE', 'FREQ=DAILY;COUNT=2');
+		$eventReader = new EventReader($vCalendar, $vCalendar->VEVENT[0]->UID->getValue());
+
+		$this->assertNull($this->service->generateOccurringString($eventReader));
+	}
+
 	public function testGenerateOccurringStringWithRdate(): void {
 
 		// construct l10n return(s)
