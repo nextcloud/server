@@ -32,13 +32,12 @@ class JSResourceLocator extends ResourceLocator {
 	/**
 	 * Modulepreload targets collected from the assets manifest while resolving
 	 * scripts: the first-level imports of the resolved entries, except the
-	 * page's own scripts, which their script tags load. Paths are web root
-	 * relative (e.g. dist/...).
+	 * page's own scripts, which their script tags load.
 	 *
-	 * @return list<string>
+	 * @return list<string> web paths
 	 */
 	public function getManifestPreloads(): array {
-		$scripts = array_column($this->resources, 2);
+		$scripts = array_map(static fn (array $resource): string => $resource[1] . '/' . $resource[2], $this->resources);
 		return array_values(array_diff(array_keys($this->manifestPreloads), $scripts));
 	}
 
@@ -83,15 +82,16 @@ class JSResourceLocator extends ResourceLocator {
 			|| $this->appendScriptIfExist($this->serverroot, $theme_dir . $resource)
 			|| $this->appendScriptIfExist($this->serverroot, $resource)
 			|| $this->appendScriptIfExist($this->serverroot, $theme_dir . "dist/$app-$scriptName")
-			|| $this->appendFromManifest($app . '-' . $scriptName . '.mjs')
+			|| $this->appendFromManifest($this->getAssetsManifestPath(), $this->serverroot, 'dist/', $app . '-' . $scriptName . '.mjs')
 			|| $this->appendScriptIfExist($this->serverroot, "dist/$app-$scriptName")
+			|| $this->appendFromAppManifest($appRoot, $app, $resource, $appWebRoot)
 			|| $this->appendScriptIfExist($appRoot, $resource, $appWebRoot)
 			|| $this->cacheAndAppendCombineJsonIfExist($this->serverroot, $resource . '.json')
 			|| $this->cacheAndAppendCombineJsonIfExist($appRoot, $resource . '.json', $app)
 			|| $this->appendScriptIfExist($this->serverroot, $theme_dir . 'core/' . $resource)
 			|| $this->appendScriptIfExist($this->serverroot, 'core/' . $resource)
 			|| $this->appendScriptIfExist($this->serverroot, $theme_dir . "dist/core-$scriptName")
-			|| $this->appendFromManifest('core-' . $scriptName . '.mjs')
+			|| $this->appendFromManifest($this->getAssetsManifestPath(), $this->serverroot, 'dist/', 'core-' . $scriptName . '.mjs')
 			|| $this->appendScriptIfExist($this->serverroot, "dist/core-$scriptName")
 			|| $this->cacheAndAppendCombineJsonIfExist($this->serverroot, 'core/' . $resource . '.json')
 		) {
@@ -125,23 +125,43 @@ class JSResourceLocator extends ResourceLocator {
 	}
 
 	/**
-	 * Resolve a dist entry through the server assets manifest and append it,
-	 * collecting its preloads. Its stylesheets are emitted by the
-	 * CSSResourceLocator at the style slot Util::addScript() reserved.
-	 * Returns false when no manifest covers the entry, so the caller falls
-	 * back to the regular file probes.
+	 * Resolve an entry through an assets manifest and append it, collecting
+	 * its preloads. Its stylesheets are emitted by the CSSResourceLocator at
+	 * the style slot Util::addScript() reserved.
+	 * Returns false when the manifest does not cover the entry, so the caller
+	 * falls back to the regular file probes.
+	 *
+	 * @param string $manifestPath absolute path of the assets manifest
+	 * @param string $root root the manifest paths are appended to
+	 * @param string $prefix path of the manifest's base directory within $root, e.g. 'dist/'
+	 * @param string $entryFile entry output file as listed in the manifest
 	 */
-	protected function appendFromManifest(string $entryFile): bool {
-		$closure = $this->assetsManifest->resolveEntry($this->getAssetsManifestPath(), $entryFile);
+	protected function appendFromManifest(string $manifestPath, string $root, string $prefix, string $entryFile, ?string $webRoot = null): bool {
+		$closure = $this->assetsManifest->resolveEntry($manifestPath, $entryFile);
 		if ($closure === null) {
 			return false;
 		}
 
-		$this->append($this->serverroot, 'dist/' . $entryFile, null, false);
+		$webRoot = $webRoot ?: $this->findWebRoot($root);
+		$this->append($root, $prefix . $entryFile, $webRoot, false);
 		foreach ($closure['preloads'] as $preload) {
-			$this->manifestPreloads['dist/' . $preload] = true;
+			$this->manifestPreloads[$webRoot . '/' . $prefix . $preload] = true;
 		}
 		return true;
+	}
+
+	/**
+	 * Resolve an app script through the app's assets manifest
+	 *
+	 * @param string|false $appRoot absolute path of the apps directory containing the app
+	 * @param string $resource script resource, e.g. 'myapp/js/myapp-main'
+	 */
+	protected function appendFromAppManifest(string|false $appRoot, string $app, string $resource, ?string $appWebRoot): bool {
+		if ($appRoot === false || $appWebRoot === null) {
+			return false;
+		}
+		$entryFile = substr($resource, strlen($app) + 1) . '.mjs';
+		return $this->appendFromManifest($this->getAppAssetsManifestPath($appRoot . '/' . $app), $appRoot, $app . '/', $entryFile, $appWebRoot);
 	}
 
 	protected function cacheAndAppendCombineJsonIfExist(string $root, string $file, string $app = 'core'): bool {

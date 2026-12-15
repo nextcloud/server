@@ -46,6 +46,15 @@ abstract class ResourceLocator {
 		return $this->serverroot . '/dist/assets-manifest.json';
 	}
 
+	/**
+	 * Absolute path of an app's assets manifest. Its paths are relative to the app directory.
+	 *
+	 * @param string $appPath absolute path of the app directory
+	 */
+	protected function getAppAssetsManifestPath(string $appPath): string {
+		return $appPath . '/js/assets-manifest.json';
+	}
+
 	abstract public function doFind(string $resource): void;
 
 	abstract public function doFindTheme(string $resource): void;

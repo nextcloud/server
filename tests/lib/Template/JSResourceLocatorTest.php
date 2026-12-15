@@ -221,14 +221,14 @@ class JSResourceLocatorTest extends \Test\TestCase {
 		$this->assertSame('dist/app-main.mjs', $resources[0][2]);
 
 		// the first-level imports of the entry, not the transitively imported base chunk
-		$this->assertSame(['dist/shared-abc.chunk.mjs', 'dist/lazy-def.chunk.mjs'], $locator->getManifestPreloads());
+		$this->assertSame([\OC::$WEBROOT . '/dist/shared-abc.chunk.mjs', \OC::$WEBROOT . '/dist/lazy-def.chunk.mjs'], $locator->getManifestPreloads());
 	}
 
 	public function testImportedEntryIsPreloadedUnlessItIsAPageScript(): void {
 		$locator = $this->manifestLocator('hoisted.json');
 		$locator->find(['app/js/main']);
 		$this->assertSame(
-			['dist/component-abc.chunk.mjs', 'dist/library-def.chunk.mjs', 'dist/lib-entry.mjs'],
+			[\OC::$WEBROOT . '/dist/component-abc.chunk.mjs', \OC::$WEBROOT . '/dist/library-def.chunk.mjs', \OC::$WEBROOT . '/dist/lib-entry.mjs'],
 			$locator->getManifestPreloads(),
 		);
 
@@ -236,7 +236,7 @@ class JSResourceLocatorTest extends \Test\TestCase {
 		$locator = $this->manifestLocator('hoisted.json');
 		$locator->find(['app/js/main', 'lib/js/entry']);
 		$this->assertSame(
-			['dist/component-abc.chunk.mjs', 'dist/library-def.chunk.mjs'],
+			[\OC::$WEBROOT . '/dist/component-abc.chunk.mjs', \OC::$WEBROOT . '/dist/library-def.chunk.mjs'],
 			$locator->getManifestPreloads(),
 		);
 	}
@@ -262,5 +262,24 @@ class JSResourceLocatorTest extends \Test\TestCase {
 		$this->assertCount(1, $resources);
 		$this->assertSame('dist/core-main.mjs', $resources[0][2]);
 		$this->assertSame([], $locator->getManifestPreloads());
+	}
+
+	public function testFindAppEntryViaAppManifest(): void {
+		$appsPath = realpath(\OC::$SERVERROOT . '/tests/lib/Template/data/assets-manifest/apps');
+		$this->appManager->method('getAppPath')->with('myapp')->willReturn($appsPath . '/myapp');
+		$this->appManager->method('getAppWebPath')->with('myapp')->willReturn('/custom_apps/myapp');
+		$this->cacheFactory->method('createLocal')->willReturn($this->createMock(ICache::class));
+
+		$locator = new JSResourceLocator(
+			$this->logger,
+			$this->config,
+			$this->createMock(JSCombiner::class),
+			$this->appManager,
+			new AssetsManifest($this->cacheFactory, $this->config),
+		);
+		$locator->find(['myapp/js/myapp-main']);
+
+		$this->assertSame([[$appsPath, '/custom_apps', 'myapp/js/myapp-main.mjs']], $locator->getResources());
+		$this->assertSame(['/custom_apps/myapp/js/shared-abc.chunk.mjs'], $locator->getManifestPreloads());
 	}
 }

@@ -265,11 +265,7 @@ class TemplateLayout {
 		// scripts are cache-busted through the import map, and those are not preloaded.
 		$jsLocator = $this->jsLocator;
 		\assert($jsLocator !== null);
-		$manifestPreloads = [];
-		foreach ($jsLocator->getManifestPreloads() as $file) {
-			$manifestPreloads[] = \OC::$WEBROOT . '/' . $file;
-		}
-		$page->assign('manifest_preloads', $manifestPreloads);
+		$page->assign('manifest_preloads', $jsLocator->getManifestPreloads());
 
 		try {
 			$pathInfo = $this->request->getPathInfo();
@@ -306,7 +302,7 @@ class TemplateLayout {
 			$web = $info[1];
 			$file = $info[2];
 
-			if ($cssLocator->isManifestCss($file)) {
+			if ($cssLocator->isManifestCss($info[0], $file)) {
 				$page->append('cssfiles', $web . '/' . $file);
 			} elseif (str_ends_with($file, 'print.css')) {
 				$page->append('printcssfiles', $web . '/' . $file . $this->getVersionHashSuffix());
