@@ -112,12 +112,15 @@ class Adapter {
 	/**
 	 * @throws \OCP\DB\Exception
 	 */
-	public function insertIgnoreConflict(string $table, array $values) : int {
+	public function insertIgnoreConflict(string $table, array $values, array $shardKeyHints = []) : int {
 		try {
-			$builder = $this->conn->getQueryBuilder();
+			$builder = $this->conn->getInsertIgnoreConflictQueryBuilder();
 			$builder->insert($table);
 			foreach ($values as $key => $value) {
 				$builder->setValue($key, $builder->createNamedParameter($value));
+			}
+			foreach ($shardKeyHints as $column => $value) {
+				$builder->hintShardKey($column, $value);
 			}
 			return $builder->executeStatement();
 		} catch (DbalException $e) {
