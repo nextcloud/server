@@ -158,7 +158,7 @@ class Session implements IUserSession, Emitter {
 	public function setUser($user): void {
 		$previousUserId = $this->session->get('user_id');
 		$newUserId = $user?->getUID();
-		if ($previousUserId !== null && $previousUserId !== $newUserId) {
+		if ($previousUserId !== null && $previousUserId !== $newUserId && $this->getImpersonatingUserID() === null) {
 			$this->session->clear();
 		}
 		if (is_null($newUserId)) {
