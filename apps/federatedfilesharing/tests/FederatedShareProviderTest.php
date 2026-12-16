@@ -59,6 +59,8 @@ class FederatedShareProviderTest extends \Test\TestCase {
 	protected IContactsManager&MockObject $contactsManager;
 	private ICloudIdManager $cloudIdManager;
 	private ICloudFederationProviderManager&MockObject $cloudFederationProviderManager;
+	/** @var list<string> */
+	private array $nonExistingUsers = [];
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -87,7 +89,8 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		);
 		$this->gsConfig = $this->createMock(\OCP\GlobalScale\IConfig::class);
 
-		$this->userManager->expects($this->any())->method('userExists')->willReturn(true);
+		$this->userManager->expects($this->any())->method('userExists')
+			->willReturnCallback(fn (string $uid): bool => !in_array($uid, $this->nonExistingUsers, true));
 
 		$this->cloudFederationProviderManager = $this->createMock(ICloudFederationProviderManager::class);
 
@@ -783,6 +786,45 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$cursor->closeCursor();
 
 		$this->assertCount($rowDeleted ? 0 : 1, $data);
+	}
+
+	public static function dataGetShareByTokenWithSeveralShares(): array {
+		return [
+			'local owner inserted last' => [['alice@nextcloud.example.com', 'alice'], 1],
+			'local owner inserted first' => [['alice', 'alice@nextcloud.example.com'], 0],
+			'only remote owner' => [['alice@nextcloud.example.com'], 0],
+		];
+	}
+
+	/**
+	 * @param list<string> $owners owners of the shares with the same token, in insertion order
+	 * @param int $expected index in $owners of the share that is expected to be returned
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataGetShareByTokenWithSeveralShares')]
+	public function testGetShareByTokenWithSeveralShares(array $owners, int $expected): void {
+		$this->nonExistingUsers = ['alice@nextcloud.example.com'];
+
+		$ids = [];
+		foreach ($owners as $owner) {
+			$qb = $this->connection->getQueryBuilder();
+			$qb->insert('share')
+				->setValue('share_type', $qb->createNamedParameter(IShare::TYPE_REMOTE))
+				->setValue('uid_owner', $qb->createNamedParameter($owner))
+				->setValue('uid_initiator', $qb->createNamedParameter('bob'))
+				->setValue('share_with', $qb->createNamedParameter('user1@remote.example.com'))
+				->setValue('item_type', $qb->createNamedParameter('folder'))
+				->setValue('item_source', $qb->createNamedParameter(42))
+				->setValue('file_source', $qb->createNamedParameter(42))
+				->setValue('file_target', $qb->createNamedParameter(''))
+				->setValue('token', $qb->createNamedParameter('sharedtoken'))
+				->executeStatement();
+			$ids[] = (string)$qb->getLastInsertId();
+		}
+
+		$share = $this->provider->getShareByToken('sharedtoken');
+
+		$this->assertSame($ids[$expected], $share->getId());
+		$this->assertSame($owners[$expected], $share->getShareOwner());
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataTestIsOutgoingServer2serverShareEnabled')]
