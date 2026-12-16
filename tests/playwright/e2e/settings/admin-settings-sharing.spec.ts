@@ -24,7 +24,7 @@ const TOGGLES: ToggleSetting[] = [
 	{ role: 'switch', name: 'Allow apps to use the Share API', key: 'shareapi_enabled', enabled: true },
 	{ role: 'checkbox', name: 'Allow resharing', key: 'shareapi_allow_resharing', enabled: true },
 	{ role: 'checkbox', name: 'Allow sharing with groups', key: 'shareapi_allow_group_sharing', enabled: true },
-	{ role: 'checkbox', name: 'Restrict users to only share with users in their groups', key: 'shareapi_only_share_with_group_members', enabled: false },
+	{ role: 'checkbox', name: 'Restrict accounts to only share with accounts in their groups', key: 'shareapi_only_share_with_group_members', enabled: false },
 	{ role: 'checkbox', name: 'Allow users to preview files even if download is disabled', key: 'shareapi_allow_view_without_download', enabled: true },
 	{ role: 'switch', name: 'Allow users to share via link and emails', key: 'shareapi_allow_links', enabled: true },
 	{ role: 'checkbox', name: 'Allow public uploads', key: 'shareapi_allow_public_upload', enabled: true },
@@ -264,7 +264,7 @@ test.describe('Settings: Admin sharing settings', () => {
 			await sharingSettings.open()
 			await expect(sharingSettings.groupSelect(label)).toBeHidden()
 
-			await sharingSettings.setChecked(sharingSettings.toggle('checkbox', 'Restrict users to only share with users in their groups'), true)
+			await sharingSettings.setChecked(sharingSettings.toggle('checkbox', 'Restrict accounts to only share with accounts in their groups'), true)
 			const saved = sharingSettings.waitForConfigUpdate('shareapi_only_share_with_group_members_exclude_group_list', JSON.stringify([group]))
 			await sharingSettings.addGroup(label, group)
 			expect((await saved).ok()).toBe(true)
