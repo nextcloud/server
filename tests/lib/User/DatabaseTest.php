@@ -96,6 +96,17 @@ class DatabaseTest extends Backend {
 		$this->assertSame($user, $this->backend->checkPassword($user, 'newpass'));
 	}
 
+	public function testGetDisplayLabel(): void {
+		$user = $this->getUser();
+		$this->backend->createUser($user, 'pass1');
+		$this->assertSame('', $this->backend->getDisplayLabel($user));
+
+		$this->backend->setDisplayName($user, 'Display Label');
+		$this->assertSame('Display Label', $this->backend->getDisplayLabel($user));
+
+		$this->assertSame('', $this->backend->getDisplayLabel($this->getUniqueID('missing_')));
+	}
+
 	public function testCreateUserInvalidatesCache(): void {
 		$user1 = $this->getUniqueID('test_');
 		$this->assertFalse($this->backend->userExists($user1));
