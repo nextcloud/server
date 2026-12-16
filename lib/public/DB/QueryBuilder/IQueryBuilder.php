@@ -822,6 +822,8 @@ interface IQueryBuilder {
 	 * allowing multiple rows to be inserted with a single statement.
 	 *
 	 * Every row must set the same columns. Use named parameters for bindings.
+	 * Where the database limits the size of one statement, like Oracle, the rows
+	 * are inserted with several statements: use a transaction to insert all or none.
 	 * Use addValues() for every row of a bulk insert. Mixing it with
 	 * values() or setValue() on the same query
 	 * builder throws a query exception. Executing the query clears the rows
