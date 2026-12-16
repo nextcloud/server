@@ -585,6 +585,8 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 			// the recipient of the initial share is now the initiator for the re-share
 			$share->setSharedBy($share->getSharedWith());
 			$share->setSharedWith($shareWith);
+			// the re-share needs its own token instead of the one of the share it is based on
+			$share->setToken('');
 			$result = $this->federatedShareProvider->create($share);
 			$this->federatedShareProvider->storeRemoteId($result->getId(), $senderId);
 			return ['token' => $result->getToken(), 'providerId' => $result->getId()];
