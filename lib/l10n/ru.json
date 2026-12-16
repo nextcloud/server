@@ -218,6 +218,7 @@
     "The input text" : "Вводимый текст",
     "Cannot generate more than 12 images" : "Невозможно создать более 12 изображений.",
     "Cannot generate less than 1 image" : "Невозможно создать менее 1 изображения",
+    "The task took too long and was aborted." : "Задача выполнялась слишком долго и была прервана.",
     "Sunday" : "Воскресенье",
     "Monday" : "Понедельник",
     "Tuesday" : "Вторник",

@@ -177,6 +177,7 @@
     "Select LDAP Config" : "Välj LDAP-konfiguration",
     "Create New Config" : "Skapa ny konfiguration",
     "Create configuration" : "Skapa konfiguration",
+    "Configuration-independent settings" : "Konfigurationsoberoende inställningar",
     "When switched on, users imported from LDAP which are then missing will be disabled" : "När alternativet är aktiverat inaktiveras importerade LDAP-användare som inte längre finns i LDAP",
     "Disable users missing from LDAP" : "Inaktivera användare som saknas i LDAP",
     "Username-LDAP User Mapping" : "Mappning mellan användarnamn och LDAP-användare",

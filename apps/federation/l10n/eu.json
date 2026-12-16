@@ -7,6 +7,8 @@
     "Could not add server" : "Ezin izan da zerbitzaria gehitu",
     "Trusted servers" : "Zerbitzari fidagarriak",
     "Federation" : "Federazioa",
+    "Connects trusted servers to support optional account discovery" : "Zerbitzari fidagarriak konektatzen ditu aukerako kontuen aurkikuntza ahalbidetzeko",
+    "Manages trusted server connections, shared-secret exchange, and account discovery for optional federation features such as external account lookup." : "Zerbitzari fidagarrien konexioak, sekretu partekatuen trukea eta kontuen aurkikuntza kudeatzen ditu, kanpoko kontuen bilaketa bezalako aukerako federazio-eginbideetarako.",
     "Could not add trusted server. Please try again later." : "Ezin izan da gehitu zerbitzari fidagarria. Saiatu beranduago.",
     "Add trusted server" : "Gehitu zerbitzari fidagarria",
     "Server url" : "Zerbitzariaren URLa",
