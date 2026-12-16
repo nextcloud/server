@@ -144,9 +144,9 @@ class Storage {
 
 	/**
 	 * @param bool $isAvailable
-	 * @param int $delay amount of seconds to delay reconsidering that storage further
+	 * @param int $additionalDelay extra seconds to wait before checking this storage again
 	 */
-	public function setAvailability($isAvailable, int $delay = 0) {
+	public function setAvailability($isAvailable, int $additionalDelay = 0) {
 		$available = $isAvailable ? 1 : 0;
 		if (!$isAvailable) {
 			\OCP\Server::get(LoggerInterface::class)->info('Storage with ' . $this->storageId . ' marked as unavailable', ['app' => 'lib']);
