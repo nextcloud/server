@@ -29,7 +29,8 @@ trait CommonThemeTrait {
 		$isBrightColor = $this->util->isBrightColor($colorMainBackground);
 		$colorPrimaryElement = $this->util->elementColor($this->primaryColor, $isBrightColor, $colorMainBackground, $highContrast);
 		$colorPrimaryElementText = $this->util->getTextColor($colorPrimaryElement);
-		$colorPrimaryLight = $this->util->mix($colorPrimaryElement, $colorMainBackground, -80);
+		$colorPrimaryLightBase = $this->util->mix($colorPrimaryElement, $colorMainBackground, -80);
+		$colorPrimaryLight = $this->util->scaleLightness($colorPrimaryLightBase, 1.045);
 		$colorPrimaryLightText = $this->util->getTextColor($colorPrimaryLight);
 		$invertPrimaryTextColor = $this->util->invertTextColor($colorPrimaryElement);
 
@@ -57,7 +58,7 @@ trait CommonThemeTrait {
 
 			// used for hover/focus states
 			'--color-primary-light' => $colorPrimaryLight,
-			'--color-primary-light-hover' => $this->util->mix($colorPrimaryLight, $colorPrimaryLightText, 90),
+			'--color-primary-light-hover' => $this->util->scaleLightness($this->util->mix($colorPrimaryLightBase, $colorPrimaryLightText, 90), 1.045),
 			'--color-primary-light-text' => $this->util->mix($this->primaryColor, $colorPrimaryLightText, -20),
 			// deprecated aliases
 			'--color-primary-element-light' => 'var(--color-primary-light)',

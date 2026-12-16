@@ -156,6 +156,13 @@ interface IShare {
 	public function setProviderId(string $id): self;
 
 	/**
+	 * Get the provider id.
+	 *
+	 * @since 36.0.0
+	 */
+	public function getProviderId(): string;
+
+	/**
 	 * Set the node of the file/folder that is shared
 	 *
 	 * @param Node $node
@@ -280,7 +287,7 @@ interface IShare {
 	 * @return IShare The modified object
 	 * @since 9.0.0
 	 */
-	public function setPermissions($permissions);
+	public function setPermissions(int $permissions): self;
 
 	/**
 	 * Get the share permissions
@@ -288,7 +295,7 @@ interface IShare {
 	 * @return int-mask-of<Constants::PERMISSION_*>
 	 * @since 9.0.0
 	 */
-	public function getPermissions();
+	public function getPermissions(): int;
 
 	/**
 	 * Create share attributes object

@@ -10,6 +10,7 @@ namespace OC\Core\Controller;
 use OC\Authentication\Events\AppPasswordCreatedEvent;
 use OC\Authentication\Exceptions\PasswordlessTokenException;
 use OC\Authentication\Token\IProvider;
+use OC\Authentication\Token\TokenOrigin;
 use OCA\OAuth2\Db\AccessToken;
 use OCA\OAuth2\Db\AccessTokenMapper;
 use OCA\OAuth2\Db\ClientMapper;
@@ -176,7 +177,6 @@ class ClientFlowLoginController extends Controller {
 		]);
 
 		Util::addScript('core', 'login_flow');
-		Util::addStyle('core', 'login_flow');
 		$response = new StandaloneTemplateResponse(
 			$this->appName,
 			'loginflow',
@@ -236,7 +236,6 @@ class ClientFlowLoginController extends Controller {
 		]);
 
 		Util::addScript('core', 'login_flow');
-		Util::addStyle('core', 'login_flow');
 		$response = new StandaloneTemplateResponse(
 			$this->appName,
 			'loginflow',
@@ -301,7 +300,8 @@ class ClientFlowLoginController extends Controller {
 			$password,
 			$clientName,
 			IToken::PERMANENT_TOKEN,
-			IToken::DO_NOT_REMEMBER
+			IToken::DO_NOT_REMEMBER,
+			origin: $client ? TokenOrigin::OAuth2 : TokenOrigin::Client,
 		);
 
 		if ($client) {

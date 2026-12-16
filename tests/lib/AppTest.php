@@ -45,6 +45,7 @@ class AppTest extends \Test\TestCase {
 	private static IGroup $group2;
 
 	public static function setUpBeforeClass(): void {
+		parent::setUpBeforeClass();
 		$userManager = Server::get(IUserManager::class);
 		$groupManager = Server::get(IGroupManager::class);
 
@@ -67,6 +68,7 @@ class AppTest extends \Test\TestCase {
 
 		self::$group1->delete();
 		self::$group2->delete();
+		parent::tearDownAfterClass();
 	}
 
 	/**
@@ -108,7 +110,6 @@ class AppTest extends \Test\TestCase {
 					'settings',
 					'sharing',
 					'theming',
-					'twofactor_backupcodes',
 					'viewer',
 					'workflowengine',
 				],
@@ -134,7 +135,6 @@ class AppTest extends \Test\TestCase {
 					'settings',
 					'sharing',
 					'theming',
-					'twofactor_backupcodes',
 					'viewer',
 					'workflowengine',
 				],
@@ -161,7 +161,6 @@ class AppTest extends \Test\TestCase {
 					'settings',
 					'sharing',
 					'theming',
-					'twofactor_backupcodes',
 					'viewer',
 					'workflowengine',
 				],
@@ -188,7 +187,6 @@ class AppTest extends \Test\TestCase {
 					'settings',
 					'sharing',
 					'theming',
-					'twofactor_backupcodes',
 					'viewer',
 					'workflowengine',
 				],
@@ -215,7 +213,6 @@ class AppTest extends \Test\TestCase {
 					'settings',
 					'sharing',
 					'theming',
-					'twofactor_backupcodes',
 					'viewer',
 					'workflowengine',
 				],
@@ -279,11 +276,11 @@ class AppTest extends \Test\TestCase {
 			);
 
 		$apps = \OC_App::getEnabledApps();
-		$this->assertEquals(['files', 'app3', 'appstore', 'cloud_federation_api', 'dav', 'federatedfilesharing', 'lookup_server_connector', 'oauth2', 'profile', 'provisioning_api', 'settings', 'sharing', 'theming', 'twofactor_backupcodes', 'viewer', 'workflowengine'], $apps);
+		$this->assertEquals(['files', 'app3', 'appstore', 'cloud_federation_api', 'dav', 'federatedfilesharing', 'lookup_server_connector', 'oauth2', 'profile', 'provisioning_api', 'settings', 'sharing', 'theming', 'viewer', 'workflowengine'], $apps);
 
 		// mock should not be called again here
 		$apps = \OC_App::getEnabledApps();
-		$this->assertEquals(['files', 'app3', 'appstore', 'cloud_federation_api', 'dav', 'federatedfilesharing', 'lookup_server_connector', 'oauth2', 'profile', 'provisioning_api', 'settings', 'sharing', 'theming', 'twofactor_backupcodes', 'viewer', 'workflowengine'], $apps);
+		$this->assertEquals(['files', 'app3', 'appstore', 'cloud_federation_api', 'dav', 'federatedfilesharing', 'lookup_server_connector', 'oauth2', 'profile', 'provisioning_api', 'settings', 'sharing', 'theming', 'viewer', 'workflowengine'], $apps);
 
 		$this->restoreAppConfig();
 		$userSession->setUser(null);

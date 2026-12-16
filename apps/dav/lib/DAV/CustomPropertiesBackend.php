@@ -93,6 +93,15 @@ class CustomPropertiesBackend implements BackendInterface {
 	];
 
 	/**
+	 * Allowed properties for the dav namespace, all other properties in the namespace are ignored
+	 *
+	 * @var string[]
+	 */
+	private const ALLOWED_DAV_PROPERTIES = [
+		'{DAV:}displayname',
+	];
+
+	/**
 	 * Properties set by one user, readable by all others
 	 *
 	 * @var string[]
@@ -109,6 +118,21 @@ class CustomPropertiesBackend implements BackendInterface {
 	 */
 	private const array COMPLEX_XML_ELEMENT_MAP = [
 		'{urn:ietf:params:xml:ns:caldav}schedule-default-calendar-URL' => Href::class,
+	];
+
+	/**
+	 * Calendar properties a sharee can set on a calendar shared with them, overriding the owner's values
+	 *
+	 * @var string[]
+	 */
+	public const array SHARED_CALENDAR_PROPERTIES = [
+		'{DAV:}displayname',
+		'{urn:ietf:params:xml:ns:caldav}calendar-description',
+		'{urn:ietf:params:xml:ns:caldav}calendar-timezone',
+		'{http://apple.com/ns/ical/}calendar-order',
+		'{http://apple.com/ns/ical/}calendar-color',
+		'{urn:ietf:params:xml:ns:caldav}schedule-calendar-transp',
+		'{http://nextcloud.com/ns}disable-alarm-notifications',
 	];
 
 	/**
@@ -191,17 +215,7 @@ class CustomPropertiesBackend implements BackendInterface {
 		// two '/' => this a calendar (no calendar-home nor calendar object)
 		if (str_starts_with($path, 'calendars/') && substr_count($path, '/') === 2) {
 			$allRequestedProps = $propFind->getRequestedProperties();
-			$customPropertiesForShares = [
-				'{DAV:}displayname',
-				'{urn:ietf:params:xml:ns:caldav}calendar-description',
-				'{urn:ietf:params:xml:ns:caldav}calendar-timezone',
-				'{http://apple.com/ns/ical/}calendar-order',
-				'{http://apple.com/ns/ical/}calendar-color',
-				'{urn:ietf:params:xml:ns:caldav}schedule-calendar-transp',
-				'{http://nextcloud.com/ns}disable-alarm-notifications',
-			];
-
-			foreach ($customPropertiesForShares as $customPropertyForShares) {
+			foreach (self::SHARED_CALENDAR_PROPERTIES as $customPropertyForShares) {
 				if (in_array($customPropertyForShares, $allRequestedProps, true)) {
 					$requestedProps[] = $customPropertyForShares;
 				}
@@ -282,6 +296,12 @@ class CustomPropertiesBackend implements BackendInterface {
 	private function isPropertyAllowed(string $property): bool {
 		if (in_array($property, self::IGNORED_PROPERTIES, true)) {
 			return false;
+		}
+		if (str_starts_with($property, '{http://open-collaboration-services.org/ns}')) {
+			return false;
+		}
+		if (str_starts_with($property, '{DAV:}')) {
+			return in_array($property, self::ALLOWED_DAV_PROPERTIES, true);
 		}
 		if (str_starts_with($property, '{http://owncloud.org/ns}') || str_starts_with($property, '{http://nextcloud.org/ns}')) {
 			return in_array($property, self::ALLOWED_NC_PROPERTIES, true);
@@ -612,7 +632,7 @@ class CustomPropertiesBackend implements BackendInterface {
 	/**
 	 * Long paths are hashed to ensure they fit in the database
 	 */
-	private function formatPath(string $path): string {
+	public static function formatPath(string $path): string {
 		if (strlen($path) > 250) {
 			return sha1($path);
 		}
@@ -691,7 +711,7 @@ class CustomPropertiesBackend implements BackendInterface {
 	/**
 	 * @return mixed|Complex|string
 	 */
-	private function decodeValueFromDatabase(string $value, int $valueType): mixed {
+	public static function decodeValueFromDatabase(string $value, int $valueType): mixed {
 		switch ($valueType) {
 			case self::PROPERTY_TYPE_XML:
 				return new Complex($value);

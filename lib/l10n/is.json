@@ -1,8 +1,8 @@
 { "translations": {
-    "Cannot write into \"config\" directory!" : "Get ekki skrifað í \"config\" möppuna!",
+    "See %s" : "Skoðaðu %s",
     "This can usually be fixed by giving the web server write access to the config directory." : "Þetta er venjulega hægt að laga með því að gefa vefþjóninum skrifréttindi í stillingamöppuna.",
     "But, if you prefer to keep config.php file read only, set the option \"config_is_read_only\" to true in it." : "En ef þú vilt halda config.php skránni einungis til lesanlegri, skaltu setja valkostinn \"config_is_read_only\" á 'true' í henni.",
-    "See %s" : "Skoðaðu %s",
+    "Cannot write into \"config\" directory!" : "Get ekki skrifað í \"config\" möppuna!",
     "Application %1$s is not present or has a non-compatible version with this server. Please check the apps directory." : "Forritið %1$s er ekki til staðar eða er af útgáfu sem ekki er samhæfð þessum netþjóni. Endilega skoðaðu í forritamöppuna.",
     "Sample configuration detected" : "Fann sýnisuppsetningu",
     "It has been detected that the sample configuration has been copied. This can break your installation and is unsupported. Please read the documentation before performing changes on config.php" : "Komið hefur í ljós að sýniuppsetningin var afrituð. Þetta getur skemmt uppsetninguna og er ekki stutt. Endilega lestu hjálparskjölin áður en þú gerir breytingar á config.php",
@@ -116,8 +116,7 @@
     "View %s on the fediverse" : "Skoða %s á skýjasambandi (fediverse)",
     "Phone" : "Sími",
     "Call %s" : "Hringja í %s",
-    "Twitter" : "Twitter",
-    "View %s on Twitter" : "Skoða %s á Twitter",
+    "X (formerly Twitter)" : "X (fyrrum Twitter)",
     "Website" : "Vefsvæði",
     "Visit %s" : "Heimsækja %s",
     "Address" : "Vistfang",
@@ -148,6 +147,7 @@
     "Unknown share type" : "Óþekkt tegund sameignar",
     "Expiration date is in the past" : "Gildistíminn er þegar runninn út",
     "_Cannot set expiration date more than %n day in the future_::_Cannot set expiration date more than %n days in the future_" : ["Ekki er hægt að setja lokadagsetningu meira en %n dag fram í tímann","Ekki er hægt að setja lokadagsetningu meira en %n daga fram í tímann"],
+    "Sharing %1$s failed, because this item is already shared with the account %2$s" : "Deiling %1$s mistókst, því þessu atriði er þegar deilt með aðgangnum %2$s",
     "Invalid share recipient" : "Ógildur viðtakandi sameignar",
     "Group \"%s\" does not exist" : "Hópurinn \"%s\" er ekki til",
     "The requested share does not exist anymore" : "Umbeðin sameign er ekki lengur til",
@@ -226,7 +226,6 @@
     "Please install one of these locales on your system and restart your web server." : "Settu upp eina af þessum staðfærslum og endurræstu vefþjóninn.",
     "PHP module %s not installed." : "PHP-einingin %s er ekki uppsett.",
     "Please ask your server administrator to install the module." : "Biddu kerfisstjórann þinn um að setja eininguna upp.",
-    "PHP setting \"%s\" is not set to \"%s\"." : "PHP-stillingin \"%s\" er ekki sett á \"%s\".",
     "Adjusting this setting in php.ini will make Nextcloud run again" : "Ef þessi stilling er löguð í php.ini mun Nextcloud keyra aftur",
     "PHP is apparently set up to strip inline doc blocks. This will make several core apps inaccessible." : "PHP virðist vera sett upp to fjarlægja innantextablokkir (inline doc blocks). Þetta mun gera ýmis kjarnaforrit óaðgengileg.",
     "This is probably caused by a cache/accelerator such as Zend OPcache or eAccelerator." : "Þessu veldur væntanlega biðminni/hraðall á borð við Zend OPcache eða eAccelerator.",
@@ -322,6 +321,8 @@
     "Settings" : "Stillingar",
     "Log out" : "Skrá út",
     "Accounts" : "Notandaaðgangar",
+    "Twitter" : "Twitter",
+    "View %s on Twitter" : "Skoða %s á Twitter",
     "Sharing backend %s must implement the interface OCP\\Share_Backend" : "Deilingarbakendinn %s verður að vera settur upp fyrir viðmótið OCP\\Share_Backend",
     "Sharing backend %s not found" : "Deilingarbakendinn %s fannst ekki",
     "Sharing backend for %s not found" : "Deilingarbakendi fyrir %s fannst ekki",
@@ -344,6 +345,7 @@
     "Only the following characters are allowed in an Login: \"a-z\", \"A-Z\", \"0-9\", spaces and \"_.@-'\"" : "Einungis eru leyfilegir eftirfarandi stafir í innskráningarnafni: \"a-z\", \"A-Z\", \"0-9\", bil og \"_.@-'\"",
     "Application is not enabled" : "Forrit ekki virkt",
     "Authentication error" : "Villa við auðkenningu",
-    "Token expired. Please reload page." : "Kenniteikn er útrunnið. Þú ættir að hlaða síðunni aftur inn."
+    "Token expired. Please reload page." : "Kenniteikn er útrunnið. Þú ættir að hlaða síðunni aftur inn.",
+    "PHP setting \"%s\" is not set to \"%s\"." : "PHP-stillingin \"%s\" er ekki sett á \"%s\"."
 },"pluralForm" :"nplurals=2; plural=(n % 10 != 1 || n % 100 == 11);"
 }

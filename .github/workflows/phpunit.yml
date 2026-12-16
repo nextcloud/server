@@ -60,11 +60,6 @@ jobs:
     if: needs.changes.outputs.src != 'false'
     uses: ./.github/workflows/phpunit-mariadb.yml
 
-  memcached:
-    needs: changes
-    if: needs.changes.outputs.src != 'false'
-    uses: ./.github/workflows/phpunit-memcached.yml
-
   mysql:
     needs: changes
     if: needs.changes.outputs.src != 'false'
@@ -109,7 +104,7 @@ jobs:
     permissions:
       contents: none
     runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
-    needs: [changes, mariadb, memcached, mysql, mysql-sharding, object-store-primary, oci, pgsql, sqlite, nodb, kvstore]
+    needs: [changes, mariadb, mysql, mysql-sharding, object-store-primary, oci, pgsql, sqlite, nodb, kvstore]
 
     if: always()
 

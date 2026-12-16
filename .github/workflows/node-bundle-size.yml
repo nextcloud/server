@@ -1,0 +1,132 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Collects the entry point sizes of the frontend build and of the base commit.
+# node-bundle-size-comment.yml renders and posts the report to the pull request,
+# as pull requests from forks have no write access here.
+
+name: Node bundle size
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: node-bundle-size-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
+    permissions:
+      contents: read
+      pull-requests: read
+
+    outputs:
+      src: ${{ steps.changes.outputs.src }}
+
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: changes
+        continue-on-error: true
+        with:
+          filters: |
+            src:
+              - '.github/workflows/node-bundle-size.yml'
+              - 'apps/*/src/**'
+              - 'build/**'
+              - 'core/src/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'tsconfig.json'
+              - 'vite.config.ts'
+
+  bundle-size:
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
+
+    needs: changes
+    if: needs.changes.outputs.src != 'false'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # the base commit is the first parent of the merge commit
+          fetch-depth: 2
+
+      - name: Read package.json node and npm engines version
+        uses: nextcloud-libraries/parse-package-engines-action@39fcc545a815c353dd0a3fd8fd2ef6e59fd02b92 # v0.2.0
+        id: versions
+
+      - name: Set up node ${{ steps.versions.outputs.node-version }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ steps.versions.outputs.node-version }}
+
+      - name: Set up npm ${{ steps.versions.outputs.package-manager-version }}
+        run: npm i -g 'npm@${{ steps.versions.outputs.package-manager-version }}'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test bundle size script
+        run: npx vitest run build/
+
+      - name: Build pull request
+        run: |
+          npm run build --ignore-scripts
+          node build/bundle-size.mjs collect dist > "$RUNNER_TEMP/head.json"
+
+      - name: Get base commit
+        id: base
+        run: |
+          sha=$(git rev-parse HEAD^1)
+          # cache key over all inputs of the frontend build
+          inputs=$(git ls-tree -r "$sha" | grep -E $'\t(apps/[^/]+/src/|core/src/|build/|package(-lock)?\\.json$|tsconfig\\.json$|vite\\.config\\.ts$)' | sha256sum | cut -d ' ' -f 1)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "inputs=$inputs" >> "$GITHUB_OUTPUT"
+
+      - name: Restore base statistics
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/base.json
+          key: node-bundle-size-v2-${{ hashFiles('build/bundle-size.mjs') }}-${{ steps.base.outputs.inputs }}
+
+      - name: Build base
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+        # Built in place like the pull request: a symlinked node_modules changes the chunking
+        run: |
+          git checkout --force --detach "$BASE_SHA"
+          if ! git diff --quiet "$BASE_SHA" "$GITHUB_SHA" -- package-lock.json; then
+            npm ci
+          fi
+          npm run build --ignore-scripts
+          mv dist "$RUNNER_TEMP/base-dist"
+          git checkout --force --detach "$GITHUB_SHA"
+          node build/bundle-size.mjs collect "$RUNNER_TEMP/base-dist" > "$RUNNER_TEMP/base.json"
+
+      - name: Save base statistics
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/base.json
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - name: Compare
+        run: |
+          node build/bundle-size.mjs compare "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" >> "$GITHUB_STEP_SUMMARY"
+          mkdir "$RUNNER_TEMP/bundle-size"
+          mv "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json" "$RUNNER_TEMP/bundle-size/"
+
+      - name: Upload statistics
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle-size-stats
+          path: ${{ runner.temp }}/bundle-size/
+          retention-days: 7

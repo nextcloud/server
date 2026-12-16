@@ -443,3 +443,49 @@ describe('AuthToken row menu', () => {
 		expect(wrapper.find('a').exists()).toBe(false)
 	})
 })
+
+describe('AuthToken expiry', () => {
+	const now = 1800000000
+	const day = 24 * 60 * 60
+
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ['Date'] })
+		vi.setSystemTime(now * 1000)
+	})
+
+	afterEach(() => {
+		vi.useRealTimers()
+	})
+
+	it('shows when the app password expires as one sentence', () => {
+		const wrapper = mountAuthToken(makeToken({ maxExpires: now + 3 * day }))
+
+		expect(wrapper.text()).toContain('Expires in 3 days')
+	})
+
+	it('shows when an expired app password gets removed', () => {
+		const wrapper = mountAuthToken(makeToken({ maxExpires: now - day }))
+
+		expect(wrapper.text()).toContain('Expired')
+		expect(wrapper.text()).toContain('Removed in 6 days')
+	})
+})
+
+describe('AuthToken regenerate', () => {
+	const stubs = {
+		NcActions: { template: '<div><slot /></div>' },
+		NcActionButton: { template: '<button><slot /></button>' },
+	}
+
+	it.each([null, 'app_password'])('offers regenerating an app password with origin %s', (origin) => {
+		const wrapper = mountAuthToken(makeToken({ origin }), { stubs })
+
+		expect(wrapper.text()).toContain('Regenerate password')
+	})
+
+	it('does not offer regenerating a client token', () => {
+		const wrapper = mountAuthToken(makeToken({ origin: 'client' }), { stubs })
+
+		expect(wrapper.text()).not.toContain('Regenerate password')
+	})
+})

@@ -19,17 +19,10 @@
     "File copied" : "Fil kopiert",
     "Tag assigned" : "Tildelt etikett",
     "Someone" : "Noen",
-    "%s created %s" : "%s laget %s",
-    "%s modified %s" : "%s endret %s",
-    "%s deleted %s" : "%s slettet %s",
-    "%s accessed %s" : "%s åpnet %s",
-    "%s renamed %s" : "%s gitt nytt navn %s",
-    "%s copied %s" : "%s kopiert %s",
     "Operation #%s does not exist" : "Handlingen #%s finnes ikke",
     "Entity %s is invalid" : "Enheten %s er ugyldig",
     "Entity %s does not exist" : "Enheten %s eksisterer ikke",
     "No events are chosen." : "Ingen hendelser er valgt.",
-    "Entity %s has no event %s" : "Enheten %s har ingen hendelser %s",
     "The provided operation data is too long" : "De oppgitte operasjonsdataene er for lange",
     "Operation %s is invalid" : "Handlingen %s er ugyldig",
     "Operation %s does not exist" : "Handlingen %s finnes ikke",
@@ -119,6 +112,13 @@
     "Request user agent" : "Ønsket brukeragent",
     "Group membership" : "Gruppemedlemskap",
     "is member of" : "er medlem av",
-    "is not member of" : "er ikke medlem av"
+    "is not member of" : "er ikke medlem av",
+    "%s created %s" : "%s laget %s",
+    "%s modified %s" : "%s endret %s",
+    "%s deleted %s" : "%s slettet %s",
+    "%s accessed %s" : "%s åpnet %s",
+    "%s renamed %s" : "%s gitt nytt navn %s",
+    "%s copied %s" : "%s kopiert %s",
+    "Entity %s has no event %s" : "Enheten %s har ingen hendelser %s"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

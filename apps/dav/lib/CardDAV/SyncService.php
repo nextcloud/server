@@ -80,20 +80,33 @@ class SyncService extends ASyncService {
 		}
 
 		// 3. apply changes
-		// TODO: use multi-get for download
+		$changedResources = [];
 		foreach ($response['response'] as $resource => $status) {
-			$cardUri = basename($resource);
 			if (isset($status[200])) {
-				$absoluteUrl = $this->prepareUri($url, $resource);
-				$vCard = $this->download($absoluteUrl, $userName, $sharedSecret);
+				$changedResources[] = $resource;
+			} else {
+				$this->backend->deleteCard($addressBookId, basename($resource));
+			}
+		}
+
+		if ($changedResources !== []) {
+			$missingResources = array_flip($changedResources);
+			foreach ($this->fetchCards($url, $absoluteUri, $userName, $sharedSecret, $changedResources) as $resource => $vCard) {
+				unset($missingResources[$resource]);
+				$cardUri = basename($resource);
 				$existingCard = $this->backend->getCard($addressBookId, $cardUri);
 				if ($existingCard === false) {
 					$this->backend->createCard($addressBookId, $cardUri, $vCard);
 				} else {
 					$this->backend->updateCard($addressBookId, $cardUri, $vCard);
 				}
-			} else {
-				$this->backend->deleteCard($addressBookId, $cardUri);
+			}
+			if ($missingResources !== []) {
+				$this->logger->warning('Remote address book did not return some changed cards, they are skipped until they change again', [
+					'app' => 'dav',
+					'url' => $url,
+					'cards' => array_keys($missingResources),
+				]);
 			}
 		}
 
@@ -101,6 +114,33 @@ class SyncService extends ASyncService {
 			$response['token'],
 			$response['truncated'],
 		];
+	}
+
+	/**
+	 * Download the vCards of the given resources, using addressbook-multiget when the remote supports it.
+	 *
+	 * @param list<string> $hrefs
+	 * @return \Generator<string, string> vCard data keyed by href
+	 */
+	private function fetchCards(string $url, string $addressBookUrl, string $userName, string $sharedSecret, array $hrefs): \Generator {
+		$reportName = '{' . Plugin::NS_CARDDAV . '}addressbook-multiget';
+		if (!$this->requestReportSupport($addressBookUrl, $userName, $sharedSecret, $reportName)) {
+			foreach ($hrefs as $href) {
+				yield $href => $this->requestGet($this->prepareUri($url, $href), $userName, $sharedSecret);
+			}
+			return;
+		}
+
+		foreach (array_chunk($hrefs, self::MULTIGET_BATCH_SIZE) as $batch) {
+			yield from $this->requestMultiGet(
+				$addressBookUrl,
+				$userName,
+				$sharedSecret,
+				$batch,
+				$reportName,
+				'{' . Plugin::NS_CARDDAV . '}address-data',
+			);
+		}
 	}
 
 	/**
@@ -227,6 +267,28 @@ class SyncService extends ASyncService {
 	 */
 	public static function getCardUri(IUser $user): string {
 		return $user->getBackendClassName() . ':' . $user->getUID() . '.vcf';
+	}
+
+	/**
+	 * Rewrites up to $limit system address book cards with an id above $afterId,
+	 * so a large instance can be done in batches.
+	 *
+	 * @return int|null the id to go on after, null once the last card is done
+	 */
+	public function updateSystemAddressBookBatch(int $afterId, int $limit): ?int {
+		$addressBook = $this->getLocalSystemAddressBook();
+		if ($addressBook === null) {
+			return null;
+		}
+		$cards = $this->backend->getCardsAfter((int)$addressBook['id'], $afterId, $limit);
+		foreach ($cards as $card) {
+			$user = $this->userManager->get($card['uid']);
+			if ($user !== null) {
+				$this->updateUser($user);
+			}
+			$afterId = (int)$card['id'];
+		}
+		return count($cards) < $limit ? null : $afterId;
 	}
 
 	public function markCardsAsPending(int $addressBookId): void {

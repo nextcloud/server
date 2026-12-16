@@ -6,6 +6,8 @@
 import { createAppConfig } from '@nextcloud/vite-config'
 import { resolve } from 'node:path'
 import { VitePWA } from 'vite-plugin-pwa'
+import { supportedBrowsersDefine } from './build/supported-browsers.ts'
+import { AssetsManifestPlugin } from './build/vite-plugin-assets-manifest.mjs'
 
 const modules = {
 	appstore: {
@@ -19,6 +21,7 @@ const modules = {
 	core: {
 		'ajax-cron': resolve(import.meta.dirname, 'core/src', 'ajax-cron.ts'),
 		appmenu: resolve(import.meta.dirname, 'core/src', 'appmenu.ts'),
+		'initial-state': resolve(import.meta.dirname, 'core/src', 'initial-state.ts'),
 		install: resolve(import.meta.dirname, 'core/src', 'install.ts'),
 		login: resolve(import.meta.dirname, 'core/src', 'login.ts'),
 		login_flow: resolve(import.meta.dirname, 'core/src', 'login-flow.ts'),
@@ -172,6 +175,7 @@ export default createAppConfig(Object.fromEntries(viteModuleEntries), {
 		includeSourceMaps: true,
 	},
 	config: {
+		define: supportedBrowsersDefine,
 		resolve: {
 			preserveSymlinks: true,
 			alias: [
@@ -217,6 +221,7 @@ export default createAppConfig(Object.fromEntries(viteModuleEntries), {
 					}],
 				},
 			}),
+			AssetsManifestPlugin(),
 		],
 
 		build: {

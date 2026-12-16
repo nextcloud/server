@@ -28,6 +28,7 @@ use OCP\Files\Config\IUserMountCache;
 use OCP\Files\FileInfo;
 use OCP\Files\InvalidPathException;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Files\Mount\IMountManager;
 use OCP\Files\NotFoundException;
 use OCP\IDBConnection;
@@ -59,6 +60,7 @@ class OwnershipTransferService {
 		private IRootFolder $rootFolder,
 		private IEventDispatcher $eventDispatcher,
 		private IDBConnection $connection,
+		private ISetupManager $setupManager,
 	) {
 	}
 
@@ -95,10 +97,10 @@ class OwnershipTransferService {
 
 		// setup filesystem
 		// Requesting the user folder will set it up if the user hasn't logged in before
-		// We need a setupFS for the full filesystem setup before as otherwise we will just return
+		// We need a full filesystem setup before as otherwise we will just return
 		// a lazy root folder which does not create the destination users folder
-		\OC_Util::setupFS($sourceUser->getUID());
-		\OC_Util::setupFS($destinationUser->getUID());
+		$this->setupManager->setupForUser($sourceUser);
+		$this->setupManager->setupForUser($destinationUser);
 		$this->rootFolder->getUserFolder($sourceUser->getUID());
 		$this->rootFolder->getUserFolder($destinationUser->getUID());
 		Filesystem::initMountPoints($sourceUid);
@@ -135,7 +137,7 @@ class OwnershipTransferService {
 
 		if ($move && !$view->is_dir($finalTarget)) {
 			// Initialize storage
-			\OC_Util::setupFS($destinationUser->getUID());
+			$this->setupManager->setupForUser($destinationUser);
 		}
 
 		if ($move && !$firstLogin && count($view->getDirectoryContent($finalTarget)) > 0) {

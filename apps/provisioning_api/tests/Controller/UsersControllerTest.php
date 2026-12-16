@@ -28,7 +28,12 @@ use OCP\AppFramework\OCS\OCSException;
 use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\AppFramework\OCSController;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\Cache\ICache;
+use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
+use OCP\Files\IUserFolder;
+use OCP\Files\Storage\IStorage;
 use OCP\Group\ISubAdmin;
 use OCP\IAppConfig;
 use OCP\IConfig;
@@ -45,6 +50,7 @@ use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Mail\IEMailTemplate;
 use OCP\Security\Events\GenerateSecurePasswordEvent;
 use OCP\Security\ISecureRandom;
+use OCP\Server;
 use OCP\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -1307,7 +1313,6 @@ class UsersControllerTest extends TestCase {
 			->method('getUID')
 			->willReturn($uid);
 		$user
-			->expects($this->once())
 			->method('getHome')
 			->willReturn($this->config->getSystemValueString('datadirectory', \OC::$SERVERROOT . '/data') . '/' . $uid);
 		$this->userManager
@@ -1341,6 +1346,7 @@ class UsersControllerTest extends TestCase {
 			});
 
 		$this->assertArrayHasKey('id', $this->api->addUser($uid, 'PasswordOfTheNewUser', '', '', ['ExistingGroup'])->getData());
+		$this->assertTrue(Server::get(ISetupManager::class)->isSetupComplete($user));
 	}
 
 	public function testAddUserUnsuccessful(): void {
@@ -5723,5 +5729,60 @@ class UsersControllerTest extends TestCase {
 		$this->accountManager->expects($this->any())->method('getAccount')
 			->with($targetUser)
 			->willReturn($account);
+	}
+
+	public function testFillStorageInfoCountsOnlyUserFiles(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('alice');
+		$user->method('getQuota')->willReturn('10 MB');
+
+		$rootEntry = $this->createMock(ICacheEntry::class);
+		$rootEntry->method('getSize')->willReturn(10485760);
+		$filesEntry = $this->createMock(ICacheEntry::class);
+		$filesEntry->method('getSize')->willReturn(3145728);
+		// On object store the home root also includes trashbin, versions and uploads
+		$cache = $this->createMock(ICache::class);
+		$cache->method('get')->willReturnMap([
+			['', $rootEntry],
+			['files', $filesEntry],
+		]);
+		$storage = $this->createMock(IStorage::class);
+		$storage->method('getCache')->willReturn($cache);
+		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->method('getStorage')->willReturn($storage);
+		$userFolder->method('getInternalPath')->willReturn('files');
+		$this->rootFolder->method('getUserFolder')->with('alice')->willReturn($userFolder);
+
+		$api = new UsersController(
+			'provisioning_api',
+			$this->request,
+			$this->userManager,
+			$this->config,
+			$this->groupManager,
+			$this->userSession,
+			$this->accountManager,
+			$this->subAdminManager,
+			$this->l10nFactory,
+			$this->rootFolder,
+			$this->urlGenerator,
+			$this->logger,
+			$this->newUserMailHelper,
+			$this->secureRandom,
+			$this->remoteWipe,
+			$this->knownUserService,
+			$this->eventDispatcher,
+			$this->phoneNumberUtil,
+			$this->appManager,
+			$this->appConfig,
+			$this->groupDisplayNameCache,
+		);
+
+		$this->assertSame([
+			'free' => 7340032,
+			'used' => 3145728,
+			'total' => 10485760,
+			'relative' => 30.0,
+			'quota' => 10485760,
+		], self::invokePrivate($api, 'fillStorageInfo', [$user]));
 	}
 }

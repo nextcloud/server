@@ -12,6 +12,7 @@ namespace OC\Core\Command\User\AuthTokens;
 use OC\Authentication\Events\AppPasswordCreatedEvent;
 use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\IToken;
+use OC\Authentication\Token\TokenOrigin;
 use OC\User\Manager as UserManager;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Security\ISecureRandom;
@@ -117,7 +118,8 @@ class Add extends Command {
 			$password,
 			$tokenName,
 			IToken::PERMANENT_TOKEN,
-			IToken::DO_NOT_REMEMBER
+			IToken::DO_NOT_REMEMBER,
+			origin: TokenOrigin::Occ,
 		);
 
 		$this->eventDispatcher->dispatchTyped(

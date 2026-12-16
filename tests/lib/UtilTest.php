@@ -169,6 +169,7 @@ class UtilTest extends \Test\TestCase {
 
 		\OC_Util::$styles = [];
 		self::invokePrivate(Util::class, 'scripts', [[]]);
+		self::invokePrivate(Util::class, 'scriptsInit', [[]]);
 		self::invokePrivate(Util::class, 'scriptDeps', [[]]);
 	}
 	#[\Override]
@@ -177,6 +178,7 @@ class UtilTest extends \Test\TestCase {
 
 		\OC_Util::$styles = [];
 		self::invokePrivate(Util::class, 'scripts', [[]]);
+		self::invokePrivate(Util::class, 'scriptsInit', [[]]);
 		self::invokePrivate(Util::class, 'scriptDeps', [[]]);
 	}
 
@@ -265,6 +267,32 @@ class UtilTest extends \Test\TestCase {
 		foreach ($scripts as $script) {
 			$this->assertContains($script, $scripts);
 		}
+	}
+
+	public function testAddScriptInitialStateFirst(): void {
+		Util::addScript('myApp', 'main');
+		Util::addScript('core', 'main');
+		Util::addScript('core', 'initial-state');
+
+		$scripts = Util::getScripts();
+		$this->assertSame('core/js/initial-state', $scripts[0]);
+		$this->assertSame('core/js/main', $scripts[1]);
+	}
+
+	public function testAddScriptReservesStyleSlot(): void {
+		Util::addStyle('core', 'before');
+		Util::addScript('files', 'main');
+		Util::addInitScript('files_sharing', 'init');
+		Util::addStyle('core', 'after');
+		// add duplicate
+		Util::addScript('files', 'main');
+
+		$this->assertEquals([
+			'core/css/before',
+			'files/js/main',
+			'files_sharing/js/init',
+			'core/css/after',
+		], \OC_Util::$styles);
 	}
 
 	public function testAddScriptCircularDependency(): void {

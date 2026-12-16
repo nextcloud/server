@@ -50,7 +50,7 @@ class OverwriteCliUrl implements ISetupCheck {
 			} else {
 				return SetupResult::success(
 					$this->l10n->t(
-						'The "overwrite.cli.url" option in your config.php is set to "%s" which is a correct URL. Suggested URL is "%s".',
+						'The "overwrite.cli.url" option in your config.php is set to "%1$s" which is a correct URL. Suggested URL is "%2$s".',
 						[$currentOverwriteCliUrl, $suggestedOverwriteCliUrl]
 					)
 				);

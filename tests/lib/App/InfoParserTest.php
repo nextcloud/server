@@ -20,6 +20,7 @@ class InfoParserTest extends TestCase {
 
 	#[\Override]
 	public static function setUpBeforeClass(): void {
+		parent::setUpBeforeClass();
 		self::$cache = new CappedMemoryCache();
 	}
 

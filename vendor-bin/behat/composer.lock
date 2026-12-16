@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "938e4de1f84d937da884b40e6d6d10bf",
+    "content-hash": "818e28bf3a4ba3049e6aec8926fc4e8a",
     "packages": [],
     "packages-dev": [
         {
@@ -198,21 +198,21 @@
         },
         {
             "name": "behat/phpunit-assertions-extension",
-            "version": "v1.1.0",
+            "version": "v1.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Behat/PHPUnitAssertionsExtension.git",
-                "reference": "8774866c2aedc88d12828aa5cdf4bcd4ae30079c"
+                "reference": "0b204d8e7227db9637ac870a1cc55e6e51b8e79a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Behat/PHPUnitAssertionsExtension/zipball/8774866c2aedc88d12828aa5cdf4bcd4ae30079c",
-                "reference": "8774866c2aedc88d12828aa5cdf4bcd4ae30079c",
+                "url": "https://api.github.com/repos/Behat/PHPUnitAssertionsExtension/zipball/0b204d8e7227db9637ac870a1cc55e6e51b8e79a",
+                "reference": "0b204d8e7227db9637ac870a1cc55e6e51b8e79a",
                 "shasum": ""
             },
             "require": {
                 "behat/behat": "^3.34 || ^4.0",
-                "php": ">=8.2 <8.6",
+                "php": ">=8.2 <8.7",
                 "phpunit/phpunit": "^8.5 || ^9.6 || ^10.5 || ^11.5 || ^12.5 || ^13.3",
                 "symfony/dependency-injection": "^5.4 || ^6.4 || ^7.0 || ^8.0"
             },
@@ -251,7 +251,7 @@
             ],
             "support": {
                 "issues": "https://github.com/Behat/PHPUnitAssertionsExtension/issues",
-                "source": "https://github.com/Behat/PHPUnitAssertionsExtension/tree/v1.1.0"
+                "source": "https://github.com/Behat/PHPUnitAssertionsExtension/tree/v1.2.0"
             },
             "funding": [
                 {
@@ -267,7 +267,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-10T17:51:08+00:00"
+            "time": "2026-11-23T09:00:51+00:00"
         },
         {
             "name": "composer/pcre",
@@ -512,16 +512,16 @@
         },
         {
             "name": "nikic/php-parser",
-            "version": "v5.9.0",
+            "version": "v5.10.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nikic/PHP-Parser.git",
-                "reference": "9e33da9553fe7786f0962b35f4e4ecf01be89def"
+                "reference": "95d3450d7b8421795182fb4e310aa3c949423fa7"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nikic/PHP-Parser/zipball/9e33da9553fe7786f0962b35f4e4ecf01be89def",
-                "reference": "9e33da9553fe7786f0962b35f4e4ecf01be89def",
+                "url": "https://api.github.com/repos/nikic/PHP-Parser/zipball/95d3450d7b8421795182fb4e310aa3c949423fa7",
+                "reference": "95d3450d7b8421795182fb4e310aa3c949423fa7",
                 "shasum": ""
             },
             "require": {
@@ -563,9 +563,9 @@
             ],
             "support": {
                 "issues": "https://github.com/nikic/PHP-Parser/issues",
-                "source": "https://github.com/nikic/PHP-Parser/tree/v5.9.0"
+                "source": "https://github.com/nikic/PHP-Parser/tree/v5.10.0"
             },
-            "time": "2026-09-13T18:51:52+00:00"
+            "time": "2026-11-28T17:47:43+00:00"
         },
         {
             "name": "phar-io/manifest",

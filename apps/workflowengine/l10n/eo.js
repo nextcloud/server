@@ -24,7 +24,6 @@ OC.L10N.register(
     "Entity %s is invalid" : "Ento %s ne validas",
     "Entity %s does not exist" : "Ento %s ne ekzistas",
     "No events are chosen." : "Neniu okazaĵo elektita.",
-    "Entity %s has no event %s" : "Ento %s ne havas okazaĵon %s",
     "Operation %s is invalid" : "Operacio %s ne validas",
     "Operation %s does not exist" : "Operacio %s ne ekzistas",
     "Check %s is invalid" : "Kontrolo %s ne validas",
@@ -88,6 +87,7 @@ OC.L10N.register(
     "not between" : "ne inter",
     "Request user agent" : "Retumil-identigilo („user-agent“)",
     "is member of" : "estas membro de",
-    "is not member of" : "ne estas membro de"
+    "is not member of" : "ne estas membro de",
+    "Entity %s has no event %s" : "Ento %s ne havas okazaĵon %s"
 },
 "nplurals=2; plural=(n != 1);");

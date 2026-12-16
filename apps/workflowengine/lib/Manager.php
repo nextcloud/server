@@ -673,7 +673,7 @@ class Manager implements IManager {
 
 		$diff = array_diff($events, $availableEvents);
 		if (!empty($diff)) {
-			throw new \UnexpectedValueException($this->l->t('Entity %s has no event %s', [$entity, array_shift($diff)]));
+			throw new \UnexpectedValueException($this->l->t('Entity %1$s has no event %2$s', [$entity, array_shift($diff)]));
 		}
 	}
 

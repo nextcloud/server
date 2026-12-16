@@ -12,6 +12,7 @@ use OC\Encryption\Keys\Storage;
 use OC\Encryption\Util;
 use OC\Files\Filesystem;
 use OC\Files\View;
+use OCP\Files\ISetupManager;
 use OCP\IConfig;
 use OCP\IUserManager;
 use Symfony\Component\Console\Command\Command;
@@ -29,6 +30,7 @@ class ChangeKeyStorageRoot extends Command {
 		protected IConfig $config,
 		protected Util $util,
 		protected QuestionHelper $questionHelper,
+		protected ISetupManager $setupManager,
 	) {
 		parent::__construct();
 	}
@@ -138,8 +140,11 @@ class ChangeKeyStorageRoot extends Command {
 	 * @param string $uid
 	 */
 	protected function setupUserFS($uid) {
-		\OC_Util::tearDownFS();
-		\OC_Util::setupFS($uid);
+		$this->setupManager->tearDown();
+		$user = $this->userManager->get($uid);
+		if ($user !== null) {
+			$this->setupManager->setupForUser($user);
+		}
 	}
 
 	/**

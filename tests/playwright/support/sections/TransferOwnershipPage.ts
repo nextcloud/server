@@ -73,7 +73,7 @@ export class TransferOwnershipPage {
 	async selectFile(name: string): Promise<void> {
 		await this.openFilePicker()
 		await this.filePicker.selectFile(name)
-		await this.filePicker.confirm(`Transfer "${name}"`)
+		await this.confirmFilePicker(`Transfer "${name}"`)
 	}
 
 	/**
@@ -90,7 +90,7 @@ export class TransferOwnershipPage {
 		for (const segment of segments) {
 			await this.filePicker.openFolder(segment)
 		}
-		await this.filePicker.confirm(`Transfer "${segments.at(-1)}"`)
+		await this.confirmFilePicker(`Transfer "${segments.at(-1)}"`)
 	}
 
 	/**
@@ -101,7 +101,7 @@ export class TransferOwnershipPage {
 	 */
 	async selectAllFiles(user: User): Promise<void> {
 		await this.openFilePicker()
-		await this.filePicker.confirm(`Transfer "${user.userId}"`)
+		await this.confirmFilePicker(`Transfer "${user.userId}"`)
 	}
 
 	/**
@@ -134,5 +134,20 @@ export class TransferOwnershipPage {
 	private async openFilePicker(): Promise<void> {
 		await this.getNodeButton().click()
 		await expect(this.filePicker.dialog()).toBeVisible()
+		// the picker traps the focus once it is shown
+		await expect(this.getNodeButton()).not.toBeFocused()
+	}
+
+	/**
+	 * Confirm the picker and wait for the focus to return to the node button.
+	 * The focus trap returns it asynchronously after the picker is gone. If that
+	 * happens while typing the new owner, the blur clears the search before its
+	 * debounced request is sent.
+	 *
+	 * @param label - The label of the confirm button
+	 */
+	private async confirmFilePicker(label: string): Promise<void> {
+		await this.filePicker.confirm(label)
+		await expect(this.getNodeButton()).toBeFocused()
 	}
 }

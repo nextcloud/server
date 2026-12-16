@@ -78,7 +78,7 @@ class ObjectTreeTest extends \Test\TestCase {
 		$objectTree->expects($this->once())
 			->method('getNodeForPath')
 			->with($this->identicalTo($sourcePath))
-			->willReturn(false);
+			->willReturn($this->createMock(File::class));
 
 		/** @var ObjectTree $objectTree */
 		$mountManager = Filesystem::getMountManager();

@@ -9,8 +9,6 @@ OC.L10N.register(
     "Could not add server" : " сервер нэмж чадаагүй ",
     "Trusted servers" : "найдвартай сервер",
     "Federation" : "холбоо",
-    "Federation allows you to connect with other trusted servers to exchange the account directory." : "Federation нь бүртгэлийн лавлагааг солилцохын тулд бусад итгэмжлэгдсэн серверүүдтэй холбогдох боломж олгодог.",
-    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "Federation нь бүртгэлийн лавлагааг солилцохын тулд бусад итгэмжлэгдсэн серверүүдтэй холбогдох боломж олгодог. Жишээлбэл, federated хуваалцалтад зориулж гадаад бүртгэлүүдийг автоматаар дуусгахад ашиглагдана.",
     "Could not add trusted server. Please try again later." : "Найдвартай сервер нэмэх боломжгүй байна. Дараа дахин оролдоно уу.",
     "Add trusted server" : "Найдвартай сервер нэмэх",
     "Server url" : "Серверийн URL",
@@ -25,6 +23,8 @@ OC.L10N.register(
     "Failed to delete trusted server. Please try again later." : "Найдвартай сервер устгах боломжгүй байна. Дараа дахин оролдоно уу.",
     "Delete" : "Устгах",
     "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing. It is not necessary to add a server as trusted server in order to create a federated share." : "Federation нь бүртгэлийн лавлагааг солилцохын тулд бусад итгэмжлэгдсэн серверүүдтэй холбогдох боломж олгодог. Жишээлбэл, federated хуваалцалтад зориулж гадаад бүртгэлүүдийг автоматаар дуусгахад ашиглагдана. Federated хуваалцалт үүсгэхийн тулд серверийг итгэмжлэгдсэн сервер болгон нэмэх шаардлагагүй.",
-    "Each server must validate the other. This process may require a few cron cycles." : "Сервер бүр нөгөөгийнхөө хүчинтэй байдлыг баталгаажуулах ёстой. Энэ процесс хэдэн cron мөчлөг шаардаж болно."
+    "Each server must validate the other. This process may require a few cron cycles." : "Сервер бүр нөгөөгийнхөө хүчинтэй байдлыг баталгаажуулах ёстой. Энэ процесс хэдэн cron мөчлөг шаардаж болно.",
+    "Federation allows you to connect with other trusted servers to exchange the account directory." : "Federation нь бүртгэлийн лавлагааг солилцохын тулд бусад итгэмжлэгдсэн серверүүдтэй холбогдох боломж олгодог.",
+    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "Federation нь бүртгэлийн лавлагааг солилцохын тулд бусад итгэмжлэгдсэн серверүүдтэй холбогдох боломж олгодог. Жишээлбэл, federated хуваалцалтад зориулж гадаад бүртгэлүүдийг автоматаар дуусгахад ашиглагдана."
 },
 "nplurals=2; plural=(n != 1);");

@@ -12,10 +12,12 @@ namespace Test\Authentication\Token;
 use OC\Authentication\Exceptions\ExpiredTokenException;
 use OC\Authentication\Exceptions\InvalidTokenException;
 use OC\Authentication\Exceptions\PasswordlessTokenException;
+use OC\Authentication\Exceptions\TokenMaxLifetimeExpiredException;
 use OC\Authentication\Exceptions\WipeTokenException;
 use OC\Authentication\Token\PublicKeyToken;
 use OC\Authentication\Token\PublicKeyTokenMapper;
 use OC\Authentication\Token\PublicKeyTokenProvider;
+use OC\Authentication\Token\TokenOrigin;
 use OC\Memcache\ArrayCache;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -24,9 +26,11 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IDBConnection;
+use OCP\IUserManager;
 use OCP\Security\ICrypto;
 use OCP\Security\IHasher;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -65,7 +69,7 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$this->timeFactory = $this->createMock(ITimeFactory::class);
 		$this->time = 1313131;
 		$this->timeFactory->method('getTime')
-			->willReturn($this->time);
+			->willReturnCallback(fn () => $this->time);
 		$this->cacheFactory = $this->createMock(ICacheFactory::class);
 
 		$this->hasher = Server::get(IHasher::class);
@@ -107,6 +111,71 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$this->assertSame($password, $this->tokenProvider->getPassword($actual, $token));
 	}
 
+	public function testGenerateTokenStoresOrigin(): void {
+		$withOrigin = $this->tokenProvider->generateToken('tokentokentokentokentoken', 'user', 'User', null, 'Test token', IToken::PERMANENT_TOKEN, origin: TokenOrigin::OAuth2);
+		$withoutOrigin = $this->tokenProvider->generateToken('othertokentokentokentoken', 'user', 'User', null, 'Test token', IToken::PERMANENT_TOKEN);
+
+		$this->assertSame('oauth2', $withOrigin->getOrigin());
+		$this->assertNull($withoutOrigin->getOrigin());
+	}
+
+	public static function maxLifetimeData(): array {
+		return [
+			'permanent, no limit' => [IToken::PERMANENT_TOKEN, 0, null, null],
+			'permanent, limited' => [IToken::PERMANENT_TOKEN, 3600, null, 3600],
+			'permanent, limited, explicit no expiry' => [IToken::PERMANENT_TOKEN, 3600, 0, 3600],
+			'permanent, limited, explicit shorter' => [IToken::PERMANENT_TOKEN, 3600, 60, 60],
+			'permanent, limited, explicit longer' => [IToken::PERMANENT_TOKEN, 3600, 7200, 3600],
+			'temporary, limited' => [IToken::TEMPORARY_TOKEN, 3600, null, null],
+			'one-time, limited' => [IToken::ONETIME_TOKEN, 3600, null, 120],
+		];
+	}
+
+	/**
+	 * @param ?int $expiresIn explicit expiration passed to generateToken(), relative to now (0 stays 0)
+	 * @param ?int $expectedExpiresIn expected expiration, relative to now
+	 */
+	#[DataProvider('maxLifetimeData')]
+	public function testGenerateTokenMaxLifetime(int $type, int $maxLifetime, ?int $expiresIn, ?int $expectedExpiresIn): void {
+		$this->config->method('getSystemValueInt')
+			->willReturnCallback(fn (string $key, int $default) => $key === 'token_auth_max_lifetime' ? $maxLifetime : $default);
+
+		$expires = $expiresIn ? $this->time + $expiresIn : $expiresIn;
+		$actual = $this->tokenProvider->generateToken('tokentokentokentokentoken', 'user', 'User', 'passme', 'Test token', $type, IToken::DO_NOT_REMEMBER, null, $expires);
+
+		$this->assertSame($expectedExpiresIn === null ? null : $this->time + $expectedExpiresIn, $actual->getExpires());
+		$this->assertSame($type === IToken::PERMANENT_TOKEN && $maxLifetime > 0 ? $this->time + $maxLifetime : null, $actual->getMaxExpires());
+	}
+
+	public function testGetTokenAfterMaxLifetime(): void {
+		$this->config->method('getSystemValueInt')
+			->willReturnCallback(fn (string $key, int $default) => $key === 'token_auth_max_lifetime' ? 3600 : $default);
+		$actual = $this->tokenProvider->generateToken('tokentokentokentokentoken', 'user', 'User', 'passme', 'Test token', IToken::PERMANENT_TOKEN);
+		$this->mapper->method('getToken')
+			->willReturn($actual);
+
+		$this->time += 3600;
+		$this->assertSame($actual, $this->tokenProvider->getToken('tokentokentokentokentoken'));
+
+		$this->time += 1;
+		$this->expectException(TokenMaxLifetimeExpiredException::class);
+		$this->tokenProvider->getToken('tokentokentokentokentoken');
+	}
+
+	public function testGetTokenAfterMaxLifetimeWithRenewedExpires(): void {
+		$this->config->method('getSystemValueInt')
+			->willReturnCallback(fn (string $key, int $default) => $key === 'token_auth_max_lifetime' ? 3600 : $default);
+		$actual = $this->tokenProvider->generateToken('tokentokentokentokentoken', 'user', 'User', 'passme', 'Test token', IToken::PERMANENT_TOKEN);
+		$this->mapper->method('getToken')
+			->willReturn($actual);
+
+		$this->time += 3601;
+		$actual->setExpires($this->time + 3600);
+
+		$this->expectException(TokenMaxLifetimeExpiredException::class);
+		$this->tokenProvider->getToken('tokentokentokentokentoken');
+	}
+
 	public function testGenerateTokenNoPassword(): void {
 		$token = 'tokentokentokentokentoken';
 		$uid = 'user';
@@ -130,23 +199,118 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$this->tokenProvider->getPassword($actual, $token);
 	}
 
-	public function testGenerateTokenLongPassword(): void {
-		$token = 'tokentokentokentokentoken';
-		$uid = 'user';
-		$user = 'User';
-		$password = '';
-		for ($i = 0; $i < 500; $i++) {
-			$password .= 'e';
-		}
+	public function testGenerateTokenRejectsPasswordAboveStorageLimit(): void {
+		$password = str_repeat('e', IUserManager::MAX_PASSWORD_LENGTH + 1);
 		$name = 'User-Agent: Mozilla/5.0 (Windows; U; Windows NT 5.1; en-US; rv:1.9.2.12) Gecko/20101026 Firefox/3.6.12';
-		$type = IToken::PERMANENT_TOKEN;
+
 		$this->config->method('getSystemValueBool')
 			->willReturnMap([
 				['auth.storeCryptedPassword', true, true],
 			]);
-		$this->expectException(\RuntimeException::class);
 
-		$actual = $this->tokenProvider->generateToken($token, $uid, $user, $password, $name, $type, IToken::DO_NOT_REMEMBER);
+		$this->mapper->expects($this->never())
+			->method('insert');
+
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage(sprintf(
+			'Storing an encrypted password longer than %d bytes in an authentication token is not supported.',
+			IUserManager::MAX_PASSWORD_LENGTH,
+		));
+
+		$this->tokenProvider->generateToken(
+			'tokentokentokentokentoken',
+			'user',
+			'User',
+			$password,
+			$name,
+			IToken::PERMANENT_TOKEN,
+			IToken::DO_NOT_REMEMBER,
+		);
+	}
+
+	public function testGenerateTokenDoesNotStoreLongPasswordWhenStorageIsDisabled(): void {
+		$password = str_repeat('a', IUserManager::MAX_PASSWORD_LENGTH + 1);
+
+		$this->config->method('getSystemValueBool')
+			->willReturnMap([
+				['auth.storeCryptedPassword', true, false],
+			]);
+
+		$actual = $this->tokenProvider->generateToken(
+			'tokentokentokentokentoken',
+			'user',
+			'User',
+			$password,
+			'Test token',
+			IToken::PERMANENT_TOKEN,
+			IToken::DO_NOT_REMEMBER,
+		);
+
+		$this->assertSame(2048, $this->getPublicKeyBits($actual));
+		$this->assertNull($actual->getPassword());
+		$this->assertNull($actual->getPasswordHash());
+	}
+
+	private function getPublicKeyBits(PublicKeyToken $token): int {
+		$publicKey = openssl_pkey_get_public($token->getPublicKey());
+		$this->assertNotFalse($publicKey);
+
+		$details = openssl_pkey_get_details($publicKey);
+		$this->assertIsArray($details);
+
+		return $details['bits'];
+	}
+
+	public function testGenerateTokenUses2048BitKeyAtOaepLimit(): void {
+		// 214 = PublicKeyTokenProvider::RSA_2048_OAEP_MAX_PLAINTEXT_LENGTH
+		$password = str_repeat('a', 214);
+
+		$this->config->method('getSystemValueBool')
+			->willReturnMap([
+				['auth.storeCryptedPassword', true, true],
+			]);
+
+		$actual = $this->tokenProvider->generateToken(
+			'tokentokentokentokentoken',
+			'user',
+			'User',
+			$password,
+			'Test token',
+			IToken::PERMANENT_TOKEN,
+			IToken::DO_NOT_REMEMBER,
+		);
+
+		$this->assertSame(2048, $this->getPublicKeyBits($actual));
+		$this->assertSame(
+			$password,
+			$this->tokenProvider->getPassword($actual, 'tokentokentokentokentoken'),
+		);
+	}
+
+	public function testGenerateTokenUses4096BitKeyAboveOaepLimit(): void {
+		// 215 = PublicKeyTokenProvider::RSA_2048_OAEP_MAX_PLAINTEXT_LENGTH + 1
+		$password = str_repeat('a', 215);
+
+		$this->config->method('getSystemValueBool')
+			->willReturnMap([
+				['auth.storeCryptedPassword', true, true],
+			]);
+
+		$actual = $this->tokenProvider->generateToken(
+			'tokentokentokentokentoken',
+			'user',
+			'User',
+			$password,
+			'Test token',
+			IToken::PERMANENT_TOKEN,
+			IToken::DO_NOT_REMEMBER,
+		);
+
+		$this->assertSame(4096, $this->getPublicKeyBits($actual));
+		$this->assertSame(
+			$password,
+			$this->tokenProvider->getPassword($actual, 'tokentokentokentokentoken'),
+		);
 	}
 
 	public function testGenerateTokenInvalidName(): void {
@@ -299,6 +463,48 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$this->tokenProvider->setPassword($actual, $token, $newpass);
 
 		$this->assertSame($newpass, $this->tokenProvider->getPassword($actual, 'tokentokentokentokentoken'));
+	}
+
+	public function testSetPasswordFailsWhenExistingKeyIsTooSmall(): void {
+		$tokenId = 'tokentokentokentokentoken';
+
+		$this->config->method('getSystemValueBool')
+			->willReturnMap([
+				['auth.storeCryptedPassword', true, true],
+			]);
+
+		$token = $this->tokenProvider->generateToken(
+			$tokenId,
+			'user',
+			'User',
+			'short-password',
+			'Test token',
+			IToken::PERMANENT_TOKEN,
+			IToken::DO_NOT_REMEMBER,
+		);
+
+		$this->assertSame(2048, $this->getPublicKeyBits($token));
+
+		$this->mapper->method('getTokenByUser')
+			->with('user')
+			->willReturn([$token]);
+
+		$this->logger->expects($this->once())
+			->method('critical')
+			->with($this->stringStartsWith('Something is wrong with your openssl setup:'));
+
+		$this->mapper->expects($this->never())
+			->method('update');
+
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('OpenSSL reported a problem');
+
+		$this->tokenProvider->setPassword(
+			$token,
+			$tokenId,
+			// 215 = PublicKeyTokenProvider::RSA_2048_OAEP_MAX_PLAINTEXT_LENGTH + 1
+			str_repeat('a', 215),
+		);
 	}
 
 	public function testSetPasswordInvalidToken(): void {
@@ -596,6 +802,7 @@ class PublicKeyTokenProviderTest extends TestCase {
 	public function testGetExpiredTokenById(): void {
 		$token = new PublicKeyToken();
 		$token->setExpires(42);
+		$token->setType(IToken::PERMANENT_TOKEN);
 
 		$this->mapper->expects($this->once())
 			->method('getTokenById')
@@ -606,6 +813,24 @@ class PublicKeyTokenProviderTest extends TestCase {
 			$this->tokenProvider->getTokenById(42);
 			$this->fail();
 		} catch (ExpiredTokenException $e) {
+			$this->assertSame($token, $e->getToken());
+		}
+	}
+
+	public function testGetExpiredWipeTokenById(): void {
+		$token = new PublicKeyToken();
+		$token->setExpires(42);
+		$token->setType(IToken::WIPE_TOKEN);
+
+		$this->mapper->expects($this->once())
+			->method('getTokenById')
+			->with($this->equalTo(42))
+			->willReturn($token);
+
+		try {
+			$this->tokenProvider->getTokenById(42);
+			$this->fail();
+		} catch (WipeTokenException $e) {
 			$this->assertSame($token, $e->getToken());
 		}
 	}
@@ -872,5 +1097,53 @@ class PublicKeyTokenProviderTest extends TestCase {
 		$this->assertSame([$outdatedSession1->getToken(), $outdatedSession2->getToken()], $invalidated);
 		$this->assertSame('bar2', $this->tokenProvider->getPassword($outdatedAppPassword, 'apptokentokentokentoken'));
 		$this->assertSame('bar', $this->tokenProvider->getPassword($outdatedSession1, 'outdated1tokentokentokentoken'));
+	}
+
+	public function testUpdatePasswordsRevalidatesTokensWithUnchangedPassword(): void {
+		$uid = 'myUID';
+		$this->config->method('getSystemValueBool')
+			->willReturnMap([
+				['auth.storeCryptedPassword', true, true],
+			]);
+
+		$generateToken = fn (string $token, int $type): PublicKeyToken => $this->tokenProvider->generateToken(
+			$token . 'tokentokentokentoken',
+			$uid,
+			$uid,
+			'bar',
+			$token,
+			$type,
+		);
+		$validAppPassword = $generateToken('valid', IToken::PERMANENT_TOKEN);
+		$invalidAppPassword = $generateToken('app', IToken::PERMANENT_TOKEN);
+		$invalidAppPassword->setPasswordHash($validAppPassword->getPasswordHash());
+		$invalidAppPassword->setPasswordInvalid(true);
+		$invalidSession = $generateToken('session', IToken::TEMPORARY_TOKEN);
+		$invalidSession->setPasswordHash($validAppPassword->getPasswordHash());
+		$invalidSession->setPasswordInvalid(true);
+
+		$this->mapper->expects($this->once())
+			->method('getTokenByUser')
+			->with($uid)
+			->willReturn([$validAppPassword, $invalidAppPassword, $invalidSession]);
+
+		$updated = [];
+		$this->mapper->method('update')
+			->willReturnCallback(function (PublicKeyToken $t) use (&$updated) {
+				$updated[] = $t;
+				return $t;
+			});
+		$this->mapper->expects($this->never())
+			->method('invalidate');
+
+		$this->tokenProvider->updatePasswords($uid, 'bar');
+
+		$this->assertSame([$invalidAppPassword, $invalidSession], $updated);
+		$this->assertFalse($invalidAppPassword->getPasswordInvalid());
+		$this->assertFalse($invalidSession->getPasswordInvalid());
+
+		$this->mapper->method('getToken')
+			->willReturn($invalidAppPassword);
+		$this->assertSame($invalidAppPassword, $this->tokenProvider->getToken('apptokentokentokentoken', false));
 	}
 }

@@ -17,18 +17,14 @@ use OC\Files\Cache\Storage;
 use OC\Files\Config\MountProviderCollection;
 use OC\Files\Config\UserMountCache;
 use OC\Files\Filesystem;
-use OC\Files\Mount\CacheMountProvider;
-use OC\Files\Mount\LocalHomeMountProvider;
-use OC\Files\Mount\RootMountProvider;
-use OC\Files\ObjectStore\PrimaryObjectStoreConfig;
 use OC\Files\SetupManager;
 use OC\Files\View;
 use OC\Installer;
 use OC\Updater;
 use OC\User\Session;
-use OCA\Files_Sharing\MountProvider;
 use OCP\Command\IBus;
 use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\Files\IFilenameValidator;
 use OCP\Files\IRootFolder;
 use OCP\IAppConfig;
 use OCP\ICache;
@@ -44,6 +40,7 @@ use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
 use OCP\Security\ISecureRandom;
 use OCP\Server;
+use Override;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Container\ContainerExceptionInterface;
@@ -52,7 +49,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 	private QueueBus $commandBus;
 
 	/** @psalm-suppress ImpureStaticProperty For tests it's not an issue */
-	protected static ?IDBConnection $realDatabase = null;
+	private static ?IDBConnection $realDatabase = null;
 	/** @psalm-suppress ImpureStaticProperty */
 	private static bool $wasDatabaseAllowed = false;
 	protected array $services = [];
@@ -63,6 +60,10 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 	protected array $mocks = [];
 	/** @var array<string, MockObject&ICache> */
 	protected array $cacheMocks = [];
+
+	protected static array $homeMountProviders;
+	protected static array $mountProviders;
+	protected static array $rootMountProviders;
 
 	/**
 	 * @template T
@@ -292,8 +293,21 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		});
 	}
 
+	#[Override]
+	public static function setUpBeforeClass(): void {
+		parent::setUpBeforeClass();
+		$mountProviderCollection = Server::get(MountProviderCollection::class);
+		self::$homeMountProviders = $mountProviderCollection->getHomeProviders();
+		self::$mountProviders = $mountProviderCollection->getProviders();
+		self::$rootMountProviders = $mountProviderCollection->getRootProviders();
+
+		// Cached statically on first use, resolve it before setUp() blocks database access
+		Server::get(IFilenameValidator::class)->isFilenameValid('warmup.txt');
+	}
+
 	#[\Override]
 	protected function setUp(): void {
+		parent::setUp();
 		// overwrite the command bus with one we can run ourselves
 		$this->commandBus = new QueueBus();
 		$this->overwriteService('AsyncCommandBus', $this->commandBus);
@@ -384,6 +398,8 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		} catch (\Throwable $e) {
 			// Ignore - may be called before bootstrap completes
 		}
+
+		parent::tearDown();
 	}
 
 	/**
@@ -508,14 +524,15 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 
 		$mountProviderCollection = Server::get(MountProviderCollection::class);
 		$mountProviderCollection->clearProviders();
-
-		/** @var IConfig $config */
-		$config = Server::get(IConfig::class);
-		$mountProviderCollection->registerProvider(new CacheMountProvider($config));
-		$mountProviderCollection->registerProvider(Server::get(MountProvider::class));
-		$mountProviderCollection->registerHomeProvider(new LocalHomeMountProvider());
-		$objectStoreConfig = Server::get(PrimaryObjectStoreConfig::class);
-		$mountProviderCollection->registerRootProvider(new RootMountProvider($objectStoreConfig, $config));
+		foreach (self::$homeMountProviders as $homeMountProvider) {
+			$mountProviderCollection->registerHomeProvider($homeMountProvider);
+		}
+		foreach (self::$mountProviders as $mountProvider) {
+			$mountProviderCollection->registerProvider($mountProvider);
+		}
+		foreach (self::$rootMountProviders as $rootMountProvider) {
+			$mountProviderCollection->registerRootProvider($rootMountProvider);
+		}
 
 		$setupManager->setupRoot();
 

@@ -256,7 +256,6 @@ class UsersController extends Controller {
 
 		Util::addStyle('settings', 'settings');
 		Util::addScript('settings', 'account-management');
-		Util::addStyle('settings', 'account-management');
 
 		return new TemplateResponse('settings', 'settings/empty', ['pageTitle' => $this->l10n->t('Settings')]);
 	}
@@ -523,7 +522,7 @@ class UsersController extends Controller {
 
 		switch ($account) {
 			case 'verify-twitter':
-				$msg = $this->l10n->t('In order to verify your Twitter account, post the following tweet on Twitter (please make sure to post it without any line breaks):');
+				$msg = $this->l10n->t('In order to verify your X (formerly Twitter) account, post the following text on X (please make sure to post it without any line breaks):');
 				$code = $codeMd5;
 				$type = IAccountManager::PROPERTY_TWITTER;
 				break;

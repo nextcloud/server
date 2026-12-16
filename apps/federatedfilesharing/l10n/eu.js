@@ -22,7 +22,8 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Federatutako Hodei Partekatzea",
     "Sharing" : "Partekatzea",
     "Federated file sharing" : "Fitxategien partekatze federatua",
-    "Provide federated file sharing across servers" : "Eskaini zerbitzarien arteko federatutako partekatzea",
+    "Enables federated file sharing across compatible servers" : "Fitxategien partekatze federatua gaitzen du zerbitzari bateragarrien artean",
+    "Provides federated file and folder sharing across compatible servers, including remote share invitations and notifications." : "Fitxategien eta karpeten partekatze federatua eskaintzen du zerbitzari bateragarrien artean, urruneko partekatzeen gonbidapenak eta jakinarazpenak barne.",
     "Confirm data upload to lookup server" : "Berretsi datuak bilaketa-zerbitzarira kargatzea",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Gaituta dagoenean, kontuaren propietate guztiak (adib. helbide elektronikoa) ikusgarritasun eremua \"argitaratuta\" ezarrita dutenak, automatikoki sinkronizatuko dira eta kanpoko sistema batera igorriko da, eta helbide-liburu publiko eta global batean eskuragarri jarriko da.",
     "Enable data upload" : "Aktibatu datuen kargatzea",
@@ -34,7 +35,7 @@ OC.L10N.register(
     "Enable querying" : "Aktibatu kontsultatzea",
     "Disable querying" : "Desaktibatu kontsultatzea",
     "Unable to update federated files sharing config" : "Ezin da eguneratu fitxategi partekatze federatuaren konfigurazioa",
-    "Adjust how people can share between servers. This includes shares between people on this server as well if they are using federated sharing." : "Doitu nola parteka dezakeen jendeak zerbitzarien artean. Horrek zerbitzari honetako pertsonen arteko partekatzeak barne hartzen ditu,  partekatze federatua erabiltzen ari badira.",
+    "Adjust how people can share between servers. This includes shares between people on this server as well if they are using federated sharing." : "Doitu nola parteka dezakeen jendeak zerbitzarien artean. Horrek zerbitzari honetako pertsonen arteko partekatzeak barne hartzen ditu, partekatze federatua erabiltzen ari badira.",
     "Allow people on this server to send shares to other servers (this option also allows WebDAV access to public shares)" : "Baimendu zerbitzari honetako pertsonei beste zerbitzari batzuetarako partekatzeak bidaltzea (aukera honek partekatze publikoetara WebDAV sarbidea ere baimentzen du)",
     "Allow people on this server to receive shares from other servers" : "Baimendu zerbitzari honetako pertsonei beste zerbitzarietatik partekatutakoak jasotzeko",
     "Allow people on this server to send shares to groups on other servers" : "Baimendu zerbitzari honetako pertsonei beste zerbitzari batzuetako taldeei elementuak partekatzea.",
@@ -66,6 +67,7 @@ OC.L10N.register(
     "Remote share" : "Urruneko partekatzea",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "{owner}@{remote}(r)en {name} urruneko partekatzea gehitu nahi duzu?",
     "Remote share password" : "Urruneko partekatzearen pasahitza",
-    "Incoming share could not be processed" : "Sarrerako partekatzea ezin izan da prozesatu"
+    "Incoming share could not be processed" : "Sarrerako partekatzea ezin izan da prozesatu",
+    "Provide federated file sharing across servers" : "Eskaini zerbitzarien arteko federatutako partekatzea"
 },
 "nplurals=2; plural=(n != 1);");

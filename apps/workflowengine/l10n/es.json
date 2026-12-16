@@ -19,18 +19,11 @@
     "File copied" : "Archivo copiado",
     "Tag assigned" : "Etiqueta asignada",
     "Someone" : "Alguien",
-    "%s created %s" : "%s ha creado %s",
-    "%s modified %s" : "%s ha modificado %s",
-    "%s deleted %s" : "%s ha eliminado %s",
-    "%s accessed %s" : "%s ha accedido a %s",
-    "%s renamed %s" : "%s ha renombrado %s",
-    "%s copied %s" : "%s ha copiado %s",
     "%1$s assigned %2$s to %3$s" : "%1$s asignado %2$s hasta %3$s",
     "Operation #%s does not exist" : "Operación #%s no existe",
     "Entity %s is invalid" : "La entidad %s no es valida",
     "Entity %s does not exist" : "Entidad %s no existe",
     "No events are chosen." : "No se ha elegido ningún evento.",
-    "Entity %s has no event %s" : "La entidad %s no tiene eventos %s",
     "The provided operation data is too long" : "Los datos de la operación son demasiado largos",
     "Operation %s is invalid" : "Operación %s no es valida",
     "Operation %s does not exist" : "Operación %s no existe",
@@ -121,6 +114,13 @@
     "Request user agent" : "Solicitud del agente usuario ",
     "Group membership" : "Membresía a grupos",
     "is member of" : "es miembro de",
-    "is not member of" : "no es miembro de"
+    "is not member of" : "no es miembro de",
+    "%s created %s" : "%s ha creado %s",
+    "%s modified %s" : "%s ha modificado %s",
+    "%s deleted %s" : "%s ha eliminado %s",
+    "%s accessed %s" : "%s ha accedido a %s",
+    "%s renamed %s" : "%s ha renombrado %s",
+    "%s copied %s" : "%s ha copiado %s",
+    "Entity %s has no event %s" : "La entidad %s no tiene eventos %s"
 },"pluralForm" :"nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

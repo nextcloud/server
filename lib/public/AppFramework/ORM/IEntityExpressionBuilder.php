@@ -18,6 +18,10 @@ use OCP\DB\QueryBuilder\ICompositeExpression;
  * `\BackedEnum` case is unwrapped to its scalar value, and the bound parameter's type is
  * derived from the property's mapped column.
  *
+ * The owning side of a relation (ManyToOne, or OneToOne with a JoinColumn) can be used as
+ * property as well. It matches on the join column and accepts the related entity or its
+ * primary key.
+ *
  * @since 36.0.0
  */
 #[Consumable(since: '36.0.0')]
@@ -28,11 +32,15 @@ interface IEntityExpressionBuilder {
 	/** @since 36.0.0 */
 	public function orX(string|ICompositeExpression ...$x): ICompositeExpression;
 
-	/** @since 36.0.0 */
-	public function eq(string $property, int|float|string|null|\DateTime|\BackedEnum $value): string;
+	/**
+	 * @since 36.0.0
+	 */
+	public function eq(string $property, int|float|string|null|object $value): string;
 
-	/** @since 36.0.0 */
-	public function neq(string $property, int|float|string|null|\DateTime|\BackedEnum $value): string;
+	/**
+	 * @since 36.0.0
+	 */
+	public function neq(string $property, int|float|string|null|object $value): string;
 
 	/** @since 36.0.0 */
 	public function lt(string $property, int|float|string|\DateTime|\BackedEnum $value): string;
@@ -53,13 +61,13 @@ interface IEntityExpressionBuilder {
 	public function notLike(string $property, string $pattern): string;
 
 	/**
-	 * @param list<int|float|string|\BackedEnum> $values
+	 * @param list<int|float|string|\BackedEnum|object> $values
 	 * @since 36.0.0
 	 */
 	public function in(string $property, array $values): string;
 
 	/**
-	 * @param list<int|float|string|\BackedEnum> $values
+	 * @param list<int|float|string|\BackedEnum|object> $values
 	 * @since 36.0.0
 	 */
 	public function notIn(string $property, array $values): string;

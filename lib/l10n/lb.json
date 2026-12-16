@@ -1,6 +1,6 @@
 { "translations": {
-    "Cannot write into \"config\" directory!" : "Keng Schreiwreschter op d' 'config' Verzeechnis!",
     "See %s" : "%s kucken",
+    "Cannot write into \"config\" directory!" : "Keng Schreiwreschter op d' 'config' Verzeechnis!",
     "Sample configuration detected" : "Beispill-Konfiguratioun erkannt",
     "PHP %s or higher is required." : "PHP %s oder méi nei ass néideg.",
     "PHP with a version lower than %s is required." : "PHP mat enger Versioun %s oder méi kleng ass néideg.",
@@ -21,7 +21,6 @@
     "__language_name__" : "Lëtzebuergesch",
     "Email" : "Email",
     "Phone" : "Telefon",
-    "Twitter" : "X",
     "Website" : "Websäit",
     "Address" : "Adress",
     "About" : "Iwwer",
@@ -83,6 +82,7 @@
     "Settings" : "Astellungen",
     "Log out" : "Ofmellen",
     "Accounts" : "Accounts",
+    "Twitter" : "X",
     "Authentication error" : "Authentifikatioun's Fehler"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

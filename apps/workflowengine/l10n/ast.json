@@ -19,17 +19,10 @@
     "File copied" : "Copióse'l ficheru",
     "Tag assigned" : "Asignóse la etiqueta",
     "Someone" : "Daquień",
-    "%s created %s" : "%s creó «%s»",
-    "%s modified %s" : "%s modificó «%s»",
-    "%s deleted %s" : "%s desanició «%s»",
-    "%s accessed %s" : "%s accedió a «%s»",
-    "%s renamed %s" : "%s renomó «%s»",
-    "%s copied %s" : "%s copió «%s»",
     "Operation #%s does not exist" : "La operación #%s nun esiste",
     "Entity %s is invalid" : "La entidá «%s» ye inválida",
     "Entity %s does not exist" : "La entidá «%s» nun esiste",
     "No events are chosen." : "Nun s'escoyó nengún eventu.",
-    "Entity %s has no event %s" : "La entidá «%s» nun tien nengún eventu «%s»",
     "Operation %s is invalid" : "La operación «%s» ye inválida",
     "Operation %s does not exist" : "La operación «%s» nun esiste",
     "Invalid check provided" : "Fornióse una comprobación inválida",
@@ -71,6 +64,13 @@
     "is" : "ye",
     "is not" : "nun ye",
     "File name" : "Nome del ficheru",
-    "between" : "ente"
+    "between" : "ente",
+    "%s created %s" : "%s creó «%s»",
+    "%s modified %s" : "%s modificó «%s»",
+    "%s deleted %s" : "%s desanició «%s»",
+    "%s accessed %s" : "%s accedió a «%s»",
+    "%s renamed %s" : "%s renomó «%s»",
+    "%s copied %s" : "%s copió «%s»",
+    "Entity %s has no event %s" : "La entidá «%s» nun tien nengún eventu «%s»"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

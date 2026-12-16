@@ -11,10 +11,10 @@ namespace OCA\Files_Trashbin\Command;
 use OC\Core\Command\Base;
 use OC\Files\SetupManager;
 use OC\User\LazyUser;
+use OCA\Files_Trashbin\Db\TrashMetadataMapper;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
-use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\IUserBackend;
 use OCP\IUserManager;
@@ -30,7 +30,7 @@ class CleanUp extends Base {
 	public function __construct(
 		protected IRootFolder $rootFolder,
 		protected IUserManager $userManager,
-		protected IDBConnection $dbConnection,
+		protected TrashMetadataMapper $metadataMapper,
 		protected SetupManager $setupManager,
 	) {
 		parent::__construct();
@@ -122,10 +122,6 @@ class CleanUp extends Base {
 			$output->writeln('<error>Trash folder sill exists after attempting to delete it</error>');
 			return;
 		}
-		$query = $this->dbConnection->getQueryBuilder();
-		$query->delete('files_trash')
-			->where($query->expr()->eq('user', $query->createParameter('uid')))
-			->setParameter('uid', $user->getUID());
-		$query->executeStatement();
+		$this->metadataMapper->deleteForUser($user->getUID());
 	}
 }

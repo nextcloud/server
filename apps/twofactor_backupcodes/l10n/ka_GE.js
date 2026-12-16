@@ -7,11 +7,12 @@ OC.L10N.register(
     "Backup code" : "ბექაფის კოდები",
     "Use backup code" : "ბექაფის კოდების გამოყენება",
     "Two factor backup codes" : "მეორე-ფაქტორის ბექაფის კოდები",
+    "Download" : "ჩამოტვირთვა",
     "An error occurred while generating your backup codes" : "ბექაფის კოდების გენერაციისას წარმოიშვა შეცდომა",
     "Regenerate backup codes" : "ბექაფის კოდების გენერაცია",
+    "Submit" : "გაგზავნა",
     "Print backup codes" : "ბექაფის კოდების ამობეჭდვა",
     "Save backup codes" : "ბექაფის კოდების შენახვა",
-    "If you regenerate backup codes, you automatically invalidate old codes." : "ძველი კოდები, ახალი ბექაფის კოდების რეგენერაციისას დაკარგავენ მოქმდების ძალას.",
-    "Submit" : "გაგზავნა"
+    "If you regenerate backup codes, you automatically invalidate old codes." : "ძველი კოდები, ახალი ბექაფის კოდების რეგენერაციისას დაკარგავენ მოქმდების ძალას."
 },
 "nplurals=2; plural=(n!=1);");

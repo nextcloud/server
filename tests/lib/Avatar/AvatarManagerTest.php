@@ -9,6 +9,7 @@
 namespace Test\Avatar;
 
 use OC\Avatar\AvatarManager;
+use OC\Avatar\GuestAvatar;
 use OC\Avatar\PlaceholderAvatar;
 use OC\Avatar\RemoteAvatar;
 use OC\Avatar\UserAvatar;
@@ -273,7 +274,7 @@ class AvatarManagerTest extends \Test\TestCase {
 			->willReturn(null);
 
 		$avatar = $this->avatarManager->getAvatar('invalidUser');
-		$this->assertInstanceOf(\OC\Avatar\GuestAvatar::class, $avatar);
+		$this->assertInstanceOf(GuestAvatar::class, $avatar);
 	}
 
 	public function testGetAvatarForRemoteUser(): void {

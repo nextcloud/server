@@ -47,7 +47,7 @@ class CertificateManagerTest extends \Test\TestCase {
 
 		Server::get(ISetupManager::class)->tearDown();
 		\OC_User::setUserId($this->username);
-		\OC_Util::setupFS($this->username);
+		Server::get(ISetupManager::class)->setupForUser(Server::get(IUserManager::class)->get($this->username));
 
 		$config = $this->createMock(IConfig::class);
 		$config->expects($this->any())->method('getSystemValueBool')

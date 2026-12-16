@@ -1246,13 +1246,16 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 	 * } $options
 	 * @return array
 	 */
-	private function searchByAddressBookIds(array $addressBookIds,
+	private function searchByAddressBookIds(
+		array $addressBookIds,
 		string $pattern,
 		array $searchProperties,
-		array $options = []): array {
+		array $options = [],
+	): array {
 		if (empty($addressBookIds)) {
 			return [];
 		}
+
 		$escapePattern = !\array_key_exists('escape_like_param', $options) || $options['escape_like_param'] !== false;
 		$useWildcards = !\array_key_exists('wildcard', $options) || $options['wildcard'] !== false;
 
@@ -1292,6 +1295,9 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 			} else {
 				$query2->andWhere($query2->expr()->ilike('cp.value', $query2->createNamedParameter('%' . $this->db->escapeLikeParameter($pattern) . '%')));
 			}
+		}
+		if (isset($options['limit']) || isset($options['offset'])) {
+			$query2->orderBy('cp.cardid', 'ASC');
 		}
 		if (isset($options['limit'])) {
 			$query2->setMaxResults($options['limit']);
@@ -1338,6 +1344,10 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 		$query->select('c.addressbookid', 'c.carddata', 'c.uri')
 			->from($this->dbCardsTable, 'c')
 			->where($query->expr()->in('c.id', $query->createParameter('matches')));
+
+		if (isset($options['limit']) || isset($options['offset'])) {
+			$query->orderBy('c.id', 'ASC');
+		}
 
 		foreach (array_chunk($matches, IQueryBuilder::MAX_IN_PARAMETERS) as $matchesChunk) {
 			$query->setParameter('matches', $matchesChunk, IQueryBuilder::PARAM_INT_ARRAY);
@@ -1638,6 +1648,24 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 		}
 		// should already be handled, but just in case
 		throw new BadRequest('vCard can not be empty');
+	}
+
+	/**
+	 * Up to $limit cards of an address book with an id above $afterId, oldest
+	 * first, to go through a large address book in batches.
+	 *
+	 * @return array[]
+	 */
+	public function getCardsAfter(int $addressBookId, int $afterId, int $limit): array {
+		$query = $this->db->getQueryBuilder();
+		$query->select(['id', 'addressbookid', 'uri', 'lastmodified', 'etag', 'size', 'carddata', 'uid'])
+			->from($this->dbCardsTable)
+			->where($query->expr()->eq('addressbookid', $query->createNamedParameter($addressBookId, IQueryBuilder::PARAM_INT)))
+			->andWhere($query->expr()->gt('id', $query->createNamedParameter($afterId, IQueryBuilder::PARAM_INT)))
+			->orderBy('id', 'ASC')
+			->setMaxResults($limit);
+
+		return $this->getCardsFromQuery($query);
 	}
 
 	/**

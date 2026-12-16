@@ -20,6 +20,7 @@ use OC\Preview\MovieRemote;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
 use OCP\Files\Storage\IStorage;
+use OCP\IImage;
 use OCP\Lock\ILockingProvider;
 use OCP\Server;
 
@@ -78,7 +79,7 @@ class MovieRemoteTest extends Provider {
 		return file_get_contents(\OC::$SERVERROOT . '/tests/data/testimage.jpg');
 	}
 
-	private function getThumbnail(?File $file = null): ?\OCP\IImage {
+	private function getThumbnail(?File $file = null): ?IImage {
 		$file ??= new FileNode(Server::get(IRootFolder::class), $this->rootView, $this->imgPath);
 		return $this->provider->getThumbnail($file, 256, 256);
 	}
@@ -95,7 +96,7 @@ class MovieRemoteTest extends Provider {
 		$this->assertSame(FFmpegOverIpClient::PROGRAM_FFPROBE, $this->calls[0][0]);
 		$this->assertSame([...Movie::HDR_PROBE_ARGS, '/input.mp4'], $this->calls[0][1]);
 		$this->assertSame(FFmpegOverIpClient::PROGRAM_FFMPEG, $this->calls[1][0]);
-		$this->assertSame(['-y', '-ss', '5', '-i', '/input.mp4', '-f', 'mjpeg', '-vframes', '1', 'pipe:1'], $this->calls[1][1]);
+		$this->assertSame(['-abort_on', 'empty_output', '-y', '-ss', '5', '-i', '/input.mp4', '-f', 'mjpeg', '-vframes', '1', 'pipe:1'], $this->calls[1][1]);
 		$this->assertSame(['/input.mp4'], array_keys($this->calls[1][2]));
 		$this->assertSame(filesize(\OC::$SERVERROOT . '/tests/data/' . $this->fileName), $this->calls[1][2]['/input.mp4']['size']);
 	}
@@ -104,7 +105,7 @@ class MovieRemoteTest extends Provider {
 		$this->results[] = $this->getResult("smpte2084\n", 0, 'configuration: --enable-libzimg');
 
 		$this->assertNotNull($this->getThumbnail());
-		$this->assertSame(['-y', '-ss', '5', '-i', '/input.mp4', '-f', 'mjpeg', '-vframes', '1', '-vf', Movie::HDR_FILTER, 'pipe:1'], $this->calls[1][1]);
+		$this->assertSame(['-abort_on', 'empty_output', '-y', '-ss', '5', '-i', '/input.mp4', '-f', 'mjpeg', '-vframes', '1', '-vf', Movie::HDR_FILTER, 'pipe:1'], $this->calls[1][1]);
 	}
 
 	public function testHdrWithoutZscale(): void {
@@ -130,7 +131,7 @@ class MovieRemoteTest extends Provider {
 		$this->results = [$this->getResult(''), $this->getResult('', 1), $this->getResult('not an image')];
 
 		$this->assertNotNull($this->getThumbnail());
-		$this->assertSame(['5', '1', '0'], array_map(fn (array $call): string => $call[1][2], array_slice($this->calls, 1)));
+		$this->assertSame(['5', '1', '0'], array_map(fn (array $call): string => $call[1][array_search('-ss', $call[1], true) + 1], array_slice($this->calls, 1)));
 	}
 
 	public function testAllAttemptsFail(): void {

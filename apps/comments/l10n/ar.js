@@ -18,6 +18,7 @@ OC.L10N.register(
     "Delete comment" : "حذف التعليق",
     "Cancel edit" : "إلغاء التعديل",
     "New comment" : "تعليق جديد",
+    "Write a comment …" : "اكتب تعليقًا …",
     "Post comment" : "أضف تعليق",
     "@ for mentions, : for emoji, / for smart picker" : "@ للإشارات : للإيموجي  / للاقط الذكي",
     "Could not reload comments" : "تعذّرت إعادة تحميل التعليقات",

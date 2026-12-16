@@ -175,7 +175,10 @@ class ShareControllerTest extends \Test\TestCase {
 
 		// Set old user
 		\OC_User::setUserId($this->oldUser);
-		\OC_Util::setupFS($this->oldUser);
+		$oldUser = Server::get(IUserManager::class)->get($this->oldUser);
+		if ($oldUser !== null) {
+			Server::get(ISetupManager::class)->setupForUser($oldUser);
+		}
 		parent::tearDown();
 	}
 

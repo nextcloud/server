@@ -40,6 +40,16 @@ class PublicKeyTokenMapperTest extends TestCase {
 		$this->mapper = new PublicKeyTokenMapper($this->dbConnection);
 	}
 
+	#[\Override]
+	protected function tearDown(): void {
+		$qb = $this->dbConnection->getQueryBuilder();
+		$qb->delete('oauth2_access_tokens')
+			->where($qb->expr()->like('hashed_code', $qb->createNamedParameter('test-invalidate-expired-%')))
+			->executeStatement();
+
+		parent::tearDown();
+	}
+
 	private function resetDatabase() {
 		$qb = $this->dbConnection->getQueryBuilder();
 		$qb->delete('authtoken')->executeStatement();
@@ -145,7 +155,7 @@ class PublicKeyTokenMapperTest extends TestCase {
 		$this->assertSame(4, $this->getNumberOfTokens());
 	}
 
-	private function insertTokenWithExpiry(string $token, int $type, int $expires): void {
+	private function insertTokenWithExpiry(string $token, int $type, ?int $expires, ?int $maxExpires = null): int {
 		$qb = $this->dbConnection->getQueryBuilder();
 		$qb->insert('authtoken')->values([
 			'uid' => $qb->createNamedParameter('user4'),
@@ -160,7 +170,9 @@ class PublicKeyTokenMapperTest extends TestCase {
 			'private_key' => $qb->createNamedParameter('private key'),
 			'version' => $qb->createNamedParameter(2),
 			'expires' => $qb->createNamedParameter($expires, IQueryBuilder::PARAM_INT),
+			'max_expires' => $qb->createNamedParameter($maxExpires, IQueryBuilder::PARAM_INT),
 		])->executeStatement();
+		return $qb->getLastInsertId();
 	}
 
 	public function testInvalidateExpired(): void {
@@ -174,6 +186,49 @@ class PublicKeyTokenMapperTest extends TestCase {
 		// only the token that expired before the threshold goes; tokens without an expiry are untouched
 		$this->assertSame(1, $deleted);
 		$this->assertSame(8, $this->getNumberOfTokens());
+	}
+
+	private function insertOAuthAccessToken(int $tokenId): void {
+		$qb = $this->dbConnection->getQueryBuilder();
+		$qb->insert('oauth2_access_tokens')->values([
+			'token_id' => $qb->createNamedParameter($tokenId, IQueryBuilder::PARAM_INT),
+			'client_id' => $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT),
+			'hashed_code' => $qb->createNamedParameter('test-invalidate-expired-' . $tokenId),
+			'encrypted_token' => $qb->createNamedParameter('encrypted'),
+		])->executeStatement();
+	}
+
+	public function testInvalidateExpiredKeepsOAuthTokens(): void {
+		$this->insertOAuthAccessToken($this->insertTokenWithExpiry('oauth', IToken::PERMANENT_TOKEN, $this->time - 60 * 60 * 24 * 10));
+
+		$this->assertSame(0, $this->mapper->invalidateExpired($this->time - 60 * 60 * 24 * 7));
+	}
+
+	public function testInvalidateExpiredMaxExpires(): void {
+		// expires was moved forward by an OAuth2 refresh, max_expires was not
+		$this->insertOAuthAccessToken($this->insertTokenWithExpiry('past-max-long-ago', IToken::PERMANENT_TOKEN, $this->time + 60 * 60, $this->time - 60 * 60 * 24 * 10));
+		$this->insertTokenWithExpiry('past-max-recently', IToken::PERMANENT_TOKEN, $this->time + 60 * 60, $this->time - 60 * 60);
+
+		$deleted = $this->mapper->invalidateExpired($this->time - 60 * 60 * 24 * 7);
+
+		$this->assertSame(1, $deleted);
+		$this->assertSame(6, $this->getNumberOfTokens());
+	}
+
+	public function testGetMaxExpiresBefore(): void {
+		$this->insertTokenWithExpiry('expired', IToken::PERMANENT_TOKEN, null, $this->time - 60);
+		$this->insertTokenWithExpiry('in-a-day', IToken::PERMANENT_TOKEN, null, $this->time + 60 * 60 * 24);
+		$this->insertTokenWithExpiry('in-a-month', IToken::PERMANENT_TOKEN, null, $this->time + 60 * 60 * 24 * 30);
+		$this->insertTokenWithExpiry('wiped', IToken::WIPE_TOKEN, null, $this->time + 60 * 60 * 24);
+		$this->insertTokenWithExpiry('no-max', IToken::PERMANENT_TOKEN, $this->time + 60, null);
+
+		$tokens = $this->mapper->getMaxExpiresBefore($this->time + 60 * 60 * 24 * 7);
+
+		$this->assertEqualsCanonicalizing(
+			[$this->time - 60, $this->time + 60 * 60 * 24],
+			array_column($tokens, 'maxExpires'),
+		);
+		$this->assertSame(['user4', 'user4'], array_column($tokens, 'uid'));
 	}
 
 	public function testInvalidateLastUsedBefore(): void {

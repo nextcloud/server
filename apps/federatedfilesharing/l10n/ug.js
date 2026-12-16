@@ -22,7 +22,6 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "فېدېراتسىيە بۇلۇتتىن ئورتاقلىشىش",
     "Sharing" : "ھەمبەھىر",
     "Federated file sharing" : "فېدېراتسىيە ھۆججەت ئورتاقلىشىش",
-    "Provide federated file sharing across servers" : "مۇلازىمېتىرلاردا فېدېراتسىيە ھۆججەت ئورتاقلىشىشنى تەمىنلەڭ",
     "Confirm data upload to lookup server" : "ئىزدەش سېرۋېرىغا سانلىق مەلۇمات يوللاشنى جەزملەشتۈرۈڭ",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "قوزغىتىلغاندا، دائىرە كۆرۈنۈشچانلىقى «ئېلان قىلىنغان» غا تەڭشەلگەن بارلىق ھېسابات خاسلىقلىرى (مەسىلەن، ئېلخەت ئادرېسى) ئاپتوماتىك ھالدا ماسلاشتۇرۇلۇپ، تاشقى سىستېمىغا يەتكۈزۈلىدۇ ھەمدە ئاممىۋى، دۇنياۋى ئادرېس دەپتىرىدە كۆرسىتىلىدۇ.",
     "Enable data upload" : "چىقىرىشنى قوزغات",
@@ -66,6 +65,7 @@ OC.L10N.register(
     "Remote share" : "يىراقتىن ئورتاقلىشىش",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "{remote} @ {owner} دىن يىراقتىن ئورتاقلىشىش {name} add نى قوشماقچىمۇ؟",
     "Remote share password" : "يىراقتىن ئورتاقلىشىش پارولى",
-    "Incoming share could not be processed" : "كەلگەن ئۈلۈشنى بىر تەرەپ قىلغىلى بولمايدۇ"
+    "Incoming share could not be processed" : "كەلگەن ئۈلۈشنى بىر تەرەپ قىلغىلى بولمايدۇ",
+    "Provide federated file sharing across servers" : "مۇلازىمېتىرلاردا فېدېراتسىيە ھۆججەت ئورتاقلىشىشنى تەمىنلەڭ"
 },
 "nplurals=2; plural=(n != 1);");

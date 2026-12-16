@@ -604,7 +604,6 @@ Feature: provisioning
 
   Scenario: Getting subadmin users of a group which doesn't exist
     Given As an "admin"
-    And user "brand-new-user" exists
     And group "not-group" does not exist
     When sending "GET" to "/cloud/groups/not-group/subadmins"
     Then the OCS status code should be "101"

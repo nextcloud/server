@@ -130,7 +130,8 @@ class TrashbinPlugin extends ServerPlugin {
 			return;
 		}
 
-		$response->addHeader(
+		// Replaces the disposition FilesPlugin may have added for the internal trash item name
+		$response->setHeader(
 			'Content-Disposition',
 			'attachment; filename="' . $node->getFilename() . '"' // TODO: Confirm `filename` value is ASCII; add `filename*=UTF-8` support w/ encoding
 		);

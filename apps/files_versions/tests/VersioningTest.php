@@ -630,7 +630,7 @@ class VersioningTest extends \Test\TestCase {
 	public function testExpireNonexistingFile(): void {
 		$this->logout();
 		// needed to have a FS setup (the background job does this)
-		\OC_Util::setupFS(self::TEST_VERSIONS_USER);
+		Server::get(ISetupManager::class)->setupForUser(Server::get(IUserManager::class)->get(self::TEST_VERSIONS_USER));
 
 		$this->assertFalse(Storage::expire('/void/unexist.txt', self::TEST_VERSIONS_USER));
 	}
@@ -640,7 +640,7 @@ class VersioningTest extends \Test\TestCase {
 
 		$this->logout();
 		// needed to have a FS setup (the background job does this)
-		\OC_Util::setupFS(self::TEST_VERSIONS_USER);
+		Server::get(ISetupManager::class)->setupForUser(Server::get(IUserManager::class)->get(self::TEST_VERSIONS_USER));
 		Filesystem::file_put_contents('test.txt', 'test file');
 
 		$this->assertFalse(Storage::expire('test.txt', 'unexist'));
@@ -934,7 +934,7 @@ class VersioningTest extends \Test\TestCase {
 
 		// note: public link upload does this,
 		// needed to make the hooks fire
-		\OC_Util::setupFS(self::TEST_VERSIONS_USER);
+		Server::get(ISetupManager::class)->setupForUser(Server::get(IUserManager::class)->get(self::TEST_VERSIONS_USER));
 
 		$userView = new View('/' . self::TEST_VERSIONS_USER . '/files');
 		$this->createAndCheckVersions(
@@ -974,7 +974,7 @@ class VersioningTest extends \Test\TestCase {
 
 		Server::get(ISetupManager::class)->tearDown();
 		\OC_User::setUserId($user);
-		\OC_Util::setupFS($user);
+		Server::get(ISetupManager::class)->setupForUser(Server::get(IUserManager::class)->get($user));
 		Server::get(IRootFolder::class)->getUserFolder($user);
 	}
 }
