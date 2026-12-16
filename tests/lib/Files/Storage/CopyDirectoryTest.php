@@ -12,7 +12,6 @@ namespace Test\Files\Storage;
 
 use OC\Files\Storage\PolyFill\CopyDirectory;
 use OC\Files\Storage\Temporary;
-use PHPUnit\Framework\Attributes\Group;
 
 class StorageNoRecursiveCopy extends Temporary {
 	#[\Override]
@@ -39,10 +38,5 @@ class CopyDirectoryTest extends Storage {
 	protected function setUp(): void {
 		parent::setUp();
 		$this->instance = new CopyDirectoryStorage([]);
-	}
-
-	#[Group('DB')]
-	public function testCheckUpdate(): void {
-		parent::testCheckUpdate();
 	}
 }

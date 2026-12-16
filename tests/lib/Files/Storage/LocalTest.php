@@ -16,7 +16,6 @@ use OCP\Files\StorageNotAvailableException;
 use OCP\IConfig;
 use OCP\ITempManager;
 use OCP\Server;
-use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Class LocalTest
@@ -379,10 +378,5 @@ class LocalTest extends Storage {
 		$this->assertIsResource($handle, 'fopen() has to recover from the stale realpath cache entry');
 		$this->assertSame('abc', stream_get_contents($handle));
 		fclose($handle);
-	}
-
-	#[Group('DB')]
-	public function testCheckUpdate(): void {
-		parent::testCheckUpdate();
 	}
 }

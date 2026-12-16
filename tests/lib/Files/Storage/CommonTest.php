@@ -16,7 +16,6 @@ use OCP\Files\InvalidCharacterInPathException;
 use OCP\Files\InvalidPathException;
 use OCP\ITempManager;
 use OCP\Server;
-use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 
 /**
@@ -246,10 +245,5 @@ class CommonTest extends Storage {
 
 		$this->assertFalse($instance->copy('source.txt', 'target.txt'));
 		$this->assertFalse(is_resource($sourceStream));
-	}
-
-	#[Group('DB')]
-	public function testCheckUpdate(): void {
-		parent::testCheckUpdate();
 	}
 }
