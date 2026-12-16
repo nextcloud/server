@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\FederatedFileSharing\Tests\OCM;
 
 use OC\OCM\OCMSignatoryManager;
+use OC\Share20\Share;
 use OCA\FederatedFileSharing\AddressHandler;
 use OCA\FederatedFileSharing\FederatedShareProvider;
 use OCA\FederatedFileSharing\OCM\CloudFederationProviderFiles;
@@ -626,5 +627,39 @@ class CloudFederationProviderFilesTest extends TestCase {
 			'notificationType' => 'RESHARE_UNDO',
 			'providerId' => $providerId,
 		]));
+	}
+
+	public function testReshareRequestedCreatesReshareWithNewToken(): void {
+		$share = new Share($this->createMock(IRootFolder::class), $this->userManager);
+		$share->setId('4')
+			->setShareType(IShare::TYPE_REMOTE)
+			->setShareOwner('alice')
+			->setSharedBy('alice')
+			->setSharedWith('bob@nextcloud.example.com')
+			->setPermissions(31)
+			->setToken('originaltoken');
+		$this->federatedShareProvider->method('getShareById')->with('4')->willReturn($share);
+		$this->config->method('getAppValue')->with('core', 'shareapi_default_permissions', '31')->willReturn('31');
+		$this->addressHandler->method('splitUserRemote')->willReturn(['user1', 'remote.example.com']);
+		$this->addressHandler->method('compareAddresses')->willReturn(false);
+
+		$reshare = $this->createMock(IShare::class);
+		$reshare->method('getId')->willReturn('7');
+		$reshare->method('getToken')->willReturn('newtoken');
+		$this->federatedShareProvider->expects($this->once())
+			->method('create')
+			->with($this->callback(fn (IShare $share): bool => $share->getToken() === ''
+				&& $share->getSharedBy() === 'bob@nextcloud.example.com'
+				&& $share->getSharedWith() === 'user1@remote.example.com'))
+			->willReturn($reshare);
+		$this->federatedShareProvider->expects($this->once())->method('storeRemoteId')->with('7', '9');
+
+		$result = $this->provider->notificationReceived('REQUEST_RESHARE', '4', [
+			'sharedSecret' => 'originaltoken',
+			'shareWith' => 'user1@remote.example.com',
+			'senderId' => '9',
+		]);
+
+		$this->assertSame(['token' => 'newtoken', 'providerId' => '7'], $result);
 	}
 }
