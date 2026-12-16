@@ -148,6 +148,56 @@ class DateTimeFormatterTest extends TestCase {
 		$this->assertEquals((string)$expected, (string)$this->formatter->formatDateSpan($timestamp, $compare, $locale));
 	}
 
+	public static function formatSpanInUserTimeZoneData(): array {
+		// Base is Thursday 2026-12-03 14:00 in Los Angeles (UTC-8)
+		$base = new \DateTime('Thu, 03 Dec 2026 22:00:00 +0000');
+		return [
+			// Friday 18:00 in Los Angeles is already Saturday in UTC
+			['tomorrow', new \DateTime('Sat, 05 Dec 2026 02:00:00 +0000'), $base],
+			['tomorrow', (new \DateTime('Sat, 05 Dec 2026 02:00:00 +0000'))->getTimestamp(), $base->getTimestamp()],
+			// Friday 18:00 in Los Angeles, given in the user's own time zone
+			['tomorrow', new \DateTime('Fri, 04 Dec 2026 18:00:00 -0800'), $base],
+			['in 2 days', new \DateTime('Sat, 05 Dec 2026 10:00:00 +0000'), $base],
+			// Tuesday 23:30 in Los Angeles is still Wednesday in UTC
+			['2 days ago', new \DateTime('Wed, 02 Dec 2026 07:30:00 +0000'), $base],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('formatSpanInUserTimeZoneData')]
+	public function testFormatDateSpanUsesDefaultTimeZone($expected, $timestamp, $compare): void {
+		$formatter = new DateTimeFormatter(new \DateTimeZone('America/Los_Angeles'), Util::getL10N('lib', 'en'));
+		$this->assertEquals($expected, (string)$formatter->formatDateSpan($timestamp, $compare));
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('formatSpanInUserTimeZoneData')]
+	public function testFormatTimeSpanUsesDefaultTimeZone($expected, $timestamp, $compare): void {
+		$formatter = new DateTimeFormatter(new \DateTimeZone('America/Los_Angeles'), Util::getL10N('lib', 'en'));
+		$this->assertEquals($expected, (string)$formatter->formatTimeSpan($timestamp, $compare));
+	}
+
+	public function testFormatDateSpanWhenMidnightDoesNotExist(): void {
+		// Clocks in Santiago skip from 23:59 on 2026-09-05 to 01:00 on 2026-09-06
+		$timeZone = new \DateTimeZone('America/Santiago');
+		$formatter = new DateTimeFormatter($timeZone, Util::getL10N('lib', 'en'));
+
+		$this->assertEquals('tomorrow', (string)$formatter->formatDateSpan(
+			new \DateTime('2026-09-07 00:30:00', $timeZone),
+			new \DateTime('2026-09-06 12:00:00', $timeZone),
+		));
+	}
+
+	public function testFormatSpanDoesNotModifyGivenDates(): void {
+		$formatter = new DateTimeFormatter(new \DateTimeZone('America/Los_Angeles'), Util::getL10N('lib', 'en'));
+		$timestamp = new \DateTime('Sat, 05 Dec 2026 02:30:00 +0000');
+		$compare = new \DateTime('Thu, 03 Dec 2026 22:00:00 +0000');
+
+		$formatter->formatDateSpan($timestamp, $compare);
+		$formatter->formatTimeSpan($timestamp, $compare);
+
+		$this->assertSame('2026-12-05T02:30:00+00:00', $timestamp->format('c'));
+		$this->assertSame('2026-12-03T22:00:00+00:00', $compare->format('c'));
+	}
+
 	public static function formatDateData(): array {
 		return [
 			[1102831200, 'December 12, 2004'],
