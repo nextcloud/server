@@ -441,7 +441,9 @@ class ManagerTest extends TestCase {
 						->onlyMethods($this->filterClassMethods(File::class, ['getEvents']))
 						->getMock();
 				}
-				return $this->createMock(ICheck::class);
+				$checkMock = $this->createMock(ICheck::class);
+				$checkMock->method('isAvailableForScope')->willReturn(true);
+				return $checkMock;
 			});
 
 		$opId1 = $this->invokePrivate(
@@ -587,11 +589,13 @@ class ManagerTest extends TestCase {
 		$eventMock->method('getEventName')->willReturn('MyEvent');
 		$entityMock = $this->createMock(IEntity::class);
 		$entityMock->method('getEvents')->willReturn([$eventMock]);
+		$checkMock = $this->createMock(ICheck::class);
+		$checkMock->method('isAvailableForScope')->willReturn(true);
 		$this->container->method('get')
 			->willReturnCallback(fn (string $class) => match ($class) {
 				TestUserOp::class => $operationMock,
 				$entity => $entityMock,
-				default => $this->createMock(ICheck::class),
+				default => $checkMock,
 			});
 
 		$auditEvents = $this->collectAuditEvents();
@@ -695,6 +699,10 @@ class ManagerTest extends TestCase {
 			->method('getEventName')
 			->willReturn('MyEvent');
 
+		$checkMock->expects($this->once())
+			->method('isAvailableForScope')
+			->with(IManager::SCOPE_ADMIN)
+			->willReturn(true);
 		$checkMock->expects($this->any())
 			->method('supportedEntities')
 			->willReturn([IEntity::class]);
@@ -851,6 +859,7 @@ class ManagerTest extends TestCase {
 		$entityMock->method('getEvents')->willReturn([$myEventMock, $otherEventMock]);
 
 		$checkMock = $this->createMock(ICheck::class);
+		$checkMock->method('isAvailableForScope')->willReturn(true);
 		$checkMock->method('supportedEntities')->willReturn([]);
 
 		$this->container->expects($this->any())
@@ -1015,5 +1024,29 @@ class ManagerTest extends TestCase {
 		} catch (\UnexpectedValueException $e) {
 			$this->assertSame('Operation OCP\WorkflowEngine\IOperation is invalid', $e->getMessage());
 		}
+	}
+
+	public function testValidateOperationCheckNotAvailableForScope(): void {
+		$check = ['class' => ICheck::class, 'operator' => 'is', 'value' => 'admin'];
+
+		$operationMock = $this->createMock(IOperation::class);
+		$operationMock->method('isAvailableForScope')->willReturn(true);
+		$eventMock = $this->createMock(IEntityEvent::class);
+		$eventMock->method('getEventName')->willReturn('MyEvent');
+		$entityMock = $this->createMock(IEntity::class);
+		$entityMock->method('getEvents')->willReturn([$eventMock]);
+		$checkMock = $this->createMock(ICheck::class);
+		$checkMock->method('isAvailableForScope')->willReturnCallback(fn (int $scope): bool => $scope === IManager::SCOPE_ADMIN);
+		$checkMock->expects($this->never())->method('validateCheck');
+		$this->container->method('get')
+			->willReturnCallback(fn (string $class) => match ($class) {
+				IOperation::class => $operationMock,
+				IEntity::class => $entityMock,
+				ICheck::class => $checkMock,
+			});
+
+		$this->expectException(\UnexpectedValueException::class);
+		$this->expectExceptionMessage('Check OCP\WorkflowEngine\ICheck is invalid');
+		$this->manager->validateOperation(IOperation::class, 'test', [$check], 'operationData', $this->buildScope('jackie'), IEntity::class, ['MyEvent']);
 	}
 }

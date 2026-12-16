@@ -737,6 +737,10 @@ class Manager implements IManager {
 				throw new \UnexpectedValueException($this->l->t('Check %s does not exist', [$class]));
 			}
 
+			if (!$instance->isAvailableForScope($scope->getScope())) {
+				throw new \UnexpectedValueException($this->l->t('Check %s is invalid', [$checkClass]));
+			}
+
 			if (!empty($instance->supportedEntities())
 				&& !in_array($entity, $instance->supportedEntities(), true)
 			) {
