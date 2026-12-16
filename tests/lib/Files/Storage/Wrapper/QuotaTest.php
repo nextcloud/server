@@ -179,6 +179,7 @@ class QuotaTest extends \Test\Files\Storage\Storage {
 		fclose($stream);
 	}
 
+	#[Group('DB')]
 	public function testFopenReadWhenQuotaExceeded(): void {
 		$instance = $this->getLimitedStorage(3);
 

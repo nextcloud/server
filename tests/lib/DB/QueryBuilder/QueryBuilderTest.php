@@ -1025,6 +1025,7 @@ class QueryBuilderTest extends \Test\TestCase {
 		$this->queryBuilder->getSQL();
 	}
 
+	#[Group('DB')]
 	public function testAddValuesExecute(): void {
 		$qb = $this->connection->getQueryBuilder();
 		$qb->insert('appconfig');
@@ -1056,6 +1057,7 @@ class QueryBuilderTest extends \Test\TestCase {
 		}
 	}
 
+	#[Group('DB')]
 	public function testAddValuesExecuteWithNull(): void {
 		$qb = $this->connection->getQueryBuilder();
 		$qb->insert('appconfig')
@@ -1089,6 +1091,7 @@ class QueryBuilderTest extends \Test\TestCase {
 		}
 	}
 
+	#[Group('DB')]
 	public function testAddValuesExecuteColumnOrderMayDiffer(): void {
 		$qb = $this->connection->getQueryBuilder();
 		$qb->insert('appconfig')
@@ -1122,6 +1125,7 @@ class QueryBuilderTest extends \Test\TestCase {
 		}
 	}
 
+	#[Group('DB')]
 	public function testAddValuesExecuteMixedValueKinds(): void {
 		$qb = $this->connection->getQueryBuilder();
 		$qb->insert('appconfig')
@@ -1155,6 +1159,7 @@ class QueryBuilderTest extends \Test\TestCase {
 		}
 	}
 
+	#[Group('DB')]
 	public function testAddValuesExecuteLargeBatch(): void {
 		$qb = $this->connection->getQueryBuilder();
 		$qb->insert('appconfig');
@@ -1195,6 +1200,7 @@ class QueryBuilderTest extends \Test\TestCase {
 		$this->assertSame('INSERT INTO `*PREFIX*data` (`foo`) VALUES(3)', $this->queryBuilder->getSQL());
 	}
 
+	#[Group('DB')]
 	public function testAddValuesExecuteTwoBatchesOnSameBuilder(): void {
 		$qb = $this->connection->getQueryBuilder();
 		$qb->insert('appconfig');
@@ -1234,6 +1240,7 @@ class QueryBuilderTest extends \Test\TestCase {
 		$this->queryBuilder->addValues(['foo' => '2']);
 	}
 
+	#[Group('DB')]
 	public function testAddValuesExecuteConstraintViolationInsertsNothing(): void {
 		$qb = $this->connection->getQueryBuilder();
 		$qb->insert('appconfig');

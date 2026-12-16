@@ -140,6 +140,7 @@ class ManagerTest extends TestCase {
 		$this->assertEquals(['last_edit_actor_id' => 'admin'], $comment->getMetaData());
 	}
 
+	#[Group(name: 'DB')]
 	public function testGetCommentCountsAcrossChunkBoundary(): void {
 		$ids = array_map(
 			static fn (int $id): string => 'file' . $id,

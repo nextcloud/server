@@ -154,6 +154,7 @@ class PublicCalendarRootTest extends TestCase {
 		$this->assertEquals($calendar, $calendarResult);
 	}
 
+	#[Group('DB')]
 	public function testGetChildIsForbiddenWhenLinkSharingIsDisabled(): void {
 		$calendar = $this->createPublicCalendar();
 
@@ -170,6 +171,7 @@ class PublicCalendarRootTest extends TestCase {
 		$this->assertSame([], $calendarResults);
 	}
 
+	#[Group('DB')]
 	public function testGetChildHidesCalendarOfDisabledUser(): void {
 		$calendar = $this->createPublicCalendar(self::DISABLED_USER_PRINCIPAL);
 		$publicUri = $calendar->getPublishStatus();
@@ -181,6 +183,7 @@ class PublicCalendarRootTest extends TestCase {
 		$this->publicCalendarRoot->getChild($publicUri);
 	}
 
+	#[Group('DB')]
 	public function testGetChildServesCalendarOfDisabledUserWhenHidingIsDisabled(): void {
 		$calendar = $this->createPublicCalendar(self::DISABLED_USER_PRINCIPAL);
 		$publicUri = $calendar->getPublishStatus();

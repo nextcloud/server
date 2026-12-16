@@ -251,6 +251,7 @@ class ScannerTest extends TestCase {
 		$this->assertFalse($cache->inCache('folder/subfolder/foobar.txt'));
 	}
 
+	#[Group('DB')]
 	public function testScanContinuesAfterInvalidStorage(): void {
 		$invalidStorage = new class([]) extends Temporary {
 			#[\Override]

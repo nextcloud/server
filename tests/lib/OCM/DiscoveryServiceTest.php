@@ -142,6 +142,7 @@ class DiscoveryServiceTest extends TestCase {
 		$this->assertTrue($local->hasCapability('http-sig'));
 	}
 
+	#[Group('DB')]
 	public function testLocalDiscoveryAdvertisesJwksUri(): void {
 		// scheme follows the instance base URL
 		$local = $this->discoveryService->getLocalOCMProvider();

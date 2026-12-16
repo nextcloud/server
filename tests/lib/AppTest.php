@@ -24,11 +24,13 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Server;
 use OCP\ServerVersion;
+use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\LoggerInterface;
 
 /**
  * Class AppTest
  */
+#[Group('DB')]
 class AppTest extends \Test\TestCase {
 	public const TEST_USER1 = 'user1';
 	public const TEST_USER2 = 'user2';

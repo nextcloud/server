@@ -531,6 +531,7 @@ class UserTest extends TestCase {
 		$this->assertEquals($expectedHooks, $hooksCalled);
 	}
 
+	#[Group('DB')]
 	public function testDeleteRefusedByBackendKeepsAvatarAndCredentials(): void {
 		$backend = new class extends Dummy {
 			#[\Override]

@@ -104,6 +104,7 @@ class LexiconTest extends TestCase {
 		];
 	}
 
+	#[Group('DB')]
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataAppLexiconSetMixedValue')]
 	public function testAppLexiconSetMixedValue(string $key, string $value, bool $valid): void {
 		if (!$valid) {
@@ -121,6 +122,7 @@ class LexiconTest extends TestCase {
 		];
 	}
 
+	#[Group('DB')]
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataUserLexiconSetMixedValue')]
 	public function testUserLexiconSetMixedValue(string $value, bool $valid): void {
 		if (!$valid) {

@@ -563,6 +563,7 @@ class FolderTest extends NodeTestCase {
 		$this->assertEquals('/bar/foo/qwerty', $result[0]->getPath());
 	}
 
+	#[Group('DB')]
 	public function testGetByIdMountRoot(): void {
 		$manager = $this->createMock(Manager::class);
 		$view = $this->getRootViewMock();
@@ -610,6 +611,7 @@ class FolderTest extends NodeTestCase {
 		$this->assertEquals('/bar', $result[0]->getPath());
 	}
 
+	#[Group('DB')]
 	public function testGetByIdOutsideFolder(): void {
 		$manager = $this->createMock(Manager::class);
 		$view = $this->getRootViewMock();
@@ -656,6 +658,7 @@ class FolderTest extends NodeTestCase {
 		$this->assertEquals(0, count($result));
 	}
 
+	#[Group('DB')]
 	public function testGetByIdMultipleStorages(): void {
 		$manager = $this->createMock(Manager::class);
 		$view = $this->getRootViewMock();
@@ -826,6 +829,7 @@ class FolderTest extends NodeTestCase {
 		$this->assertEquals([$id1, $id2, $id3], $ids);
 	}
 
+	#[Group('DB')]
 	public function testRecentIncludesUploads(): void {
 		$manager = $this->createMock(Manager::class);
 		$view = $this->getRootViewMock();

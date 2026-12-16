@@ -60,6 +60,7 @@ class AdminTest extends TestCase {
 		$this->assertEquals($expected, $this->admin->getForm());
 	}
 
+	#[Group('DB')]
 	public function testGetFormProvidesMarkRemnantsAsDisabled(): void {
 		$this->appConfig->method('getAppValueBool')
 			->with('backend_mark_remnants_as_disabled')

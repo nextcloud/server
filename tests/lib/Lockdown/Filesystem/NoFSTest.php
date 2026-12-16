@@ -15,8 +15,10 @@ use OCP\Files\ISetupManager;
 use OCP\IUserManager;
 use OCP\Lockdown\ILockdownManager;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use Test\Traits\UserTrait;
 
+#[Group('DB')]
 class NoFSTest extends \Test\TestCase {
 	use UserTrait;
 

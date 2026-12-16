@@ -101,6 +101,7 @@ abstract class AbstractMappingTestCase extends \Test\TestCase {
 	 * A name looked up before it is mapped must be found once the CLI maps it,
 	 * because the CLI does not write to the local cache of web requests.
 	 */
+	#[Group('DB')]
 	public function testGetDNByNameFindsNameMappedAfterLookup(): void {
 		$localCache = new ArrayCache();
 		$cacheFactory = $this->createMock(ICacheFactory::class);

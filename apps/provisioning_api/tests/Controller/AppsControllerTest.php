@@ -27,6 +27,7 @@ use PHPUnit\Framework\MockObject\MockObject;
  *
  * @package OCA\Provisioning_API\Tests
  */
+#[Group('DB')]
 class AppsControllerTest extends TestCase {
 	private IAppManager $appManager;
 	private IAppConfig&MockObject $appConfig;
@@ -59,7 +60,6 @@ class AppsControllerTest extends TestCase {
 		parent::tearDown();
 	}
 
-	#[Group('DB')]
 	public function testGetAppInfo(): void {
 		$result = $this->api->getAppInfo('provisioning_api');
 		$expected = $this->appManager->getAppInfo('provisioning_api');
@@ -73,7 +73,6 @@ class AppsControllerTest extends TestCase {
 		$this->api->getAppInfo('not_provisioning_api');
 	}
 
-	#[Group('DB')]
 	public function testGetApps(): void {
 		$user = $this->generateUsers();
 		$this->groupManager->get('admin')->addUser($user);
