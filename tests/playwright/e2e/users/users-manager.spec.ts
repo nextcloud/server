@@ -76,4 +76,39 @@ test.describe('Settings: User Manager Management', () => {
 		const data = await response.json()
 		expect(data?.ocs?.data?.manager).toBeFalsy()
 	})
+
+	test('the lead of a department becomes the manager of its members', async ({ page, playwright, baseURL, user, manager }) => {
+		// send: 'always', the OCS API does not issue a Basic auth challenge
+		const adminRequest = await playwright.request.newContext({
+			baseURL,
+			httpCredentials: { username: 'admin', password: 'admin', send: 'always' },
+		})
+		await adminRequest.patch(`/ocs/v2.php/cloud/users/${manager.userId}`, {
+			headers: { 'OCS-APIRequest': 'true' },
+			data: { managedDepartments: [['QA department', 'Release team']] },
+		})
+		await adminRequest.dispose()
+
+		const settingsPage = new SettingsUsersPage(page)
+		await settingsPage.open()
+
+		await settingsPage.openEditDialog(user.userId)
+		const dialog = settingsPage.editUserDialog()
+
+		const departments = dialog.getByRole('combobox', { name: 'Departments' })
+		await departments.fill('Release')
+		// The option has no accessible name of its own, NcSelect puts it on an inner element
+		await page.getByRole('option').filter({ hasText: 'Release team' }).click()
+
+		await settingsPage.saveEditDialog()
+
+		await expect(getToast(page, /Account updated/i)).toBeVisible()
+		const response = await page.request.get(
+			`/ocs/v2.php/cloud/users/${user.userId}`,
+			{ headers: { 'OCS-APIRequest': 'true', Accept: 'application/json' } },
+		)
+		const data = (await response.json())?.ocs?.data
+		expect(data?.departments).toEqual([['QA department', 'Release team']])
+		expect(data?.manager).toBe(manager.userId)
+	})
 })

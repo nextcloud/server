@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { diffPayload, isSelectableGroup, languageFilterBy, resolveLanguage, userToFormData, validateQuota } from './userFormUtils.ts'
+import { diffPayload, formatDepartment, isSelectableGroup, languageFilterBy, parseDepartment, resolveLanguage, userToFormData, validateQuota } from './userFormUtils.ts'
 
 describe('resolveLanguage', () => {
 	const serverLanguages = {
@@ -138,9 +138,19 @@ describe('diffPayload', () => {
 			quota: { id: '1 GB', label: '1 GB' },
 			language: { code: 'en', name: 'English' },
 			manager: 'alice',
+			departments: [['Files department', 'Files team']],
+			managedDepartments: [],
 			...overrides,
 		}
 	}
+
+	it('sends the department paths that changed', () => {
+		const data = makeFormData()
+		expect(diffPayload(data, makeFormData({ departments: [['Files department', 'Files team'], ['Viewer']] })))
+			.toEqual({ departments: [['Files department', 'Files team'], ['Viewer']] })
+		expect(diffPayload(data, makeFormData({ managedDepartments: [['Files department']] })))
+			.toEqual({ managedDepartments: [['Files department']] })
+	})
 
 	it('returns empty object when nothing changed', () => {
 		const data = makeFormData()
@@ -351,5 +361,19 @@ describe('languageFilterBy', () => {
 
 	it('handles null label gracefully', () => {
 		expect(languageFilterBy({}, null as unknown as string, 'test')).toBe(false)
+	})
+})
+
+describe('department paths', () => {
+	it('reads the levels typed with > or ›', () => {
+		expect(parseDepartment(' Files department > Files team ')).toEqual(['Files department', 'Files team'])
+		expect(parseDepartment('Files department › Files team')).toEqual(['Files department', 'Files team'])
+		expect(parseDepartment('R/D > QA')).toEqual(['R/D', 'QA'])
+		expect(parseDepartment(' > ')).toEqual([])
+	})
+
+	it('reads back what it shows', () => {
+		const path = ['Files department', 'Files team']
+		expect(parseDepartment(formatDepartment(path))).toEqual(path)
 	})
 })

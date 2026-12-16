@@ -60,6 +60,10 @@ const fieldConfig = computed(() => ({
 		show: settings.value.canChangePassword && props.user.backendCapabilities.setPassword,
 		label: t('settings', 'New password'),
 	},
+
+	departments: {
+		show: true,
+	},
 }))
 
 /**

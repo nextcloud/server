@@ -342,6 +342,14 @@ export const useUsersStore = defineStore('settings-users', {
 		},
 
 		/**
+		 * Get the department paths already in use, to suggest them
+		 */
+		async fetchDepartmentPaths(): Promise<string[][]> {
+			const response = await api.get(generateOcsUrl('cloud/user/departments'))
+			return response.data.ocs.data.departments
+		},
+
+		/**
 		 * Get all users with full details
 		 *
 		 * @param options destructuring object

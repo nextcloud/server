@@ -28,6 +28,10 @@ export interface FormData {
 	quota: QuotaOption
 	language: LanguageOption
 	manager: string | { id: string, displayname?: string }
+	/** Departments the account works in, each a path from the top level down */
+	departments: string[][]
+	/** Departments the account manages, as paths */
+	managedDepartments: string[][]
 }
 
 const UNSELECTABLE_GROUP_IDS = [
@@ -107,6 +111,8 @@ export function userToFormData(user, allGroups, quotaOptions, serverLanguages) {
 		quota,
 		language: resolveLanguage(user, serverLanguages),
 		manager: user.manager ?? '',
+		departments: structuredClone(user.departments ?? []),
+		managedDepartments: structuredClone(user.managedDepartments ?? []),
 	}
 }
 
@@ -119,7 +125,7 @@ export function userToFormData(user, allGroups, quotaOptions, serverLanguages) {
  * @return Changed fields with API-ready values
  */
 export function diffPayload(initial: FormData, current: FormData) {
-	const payload: Record<string, string | string[]> = {}
+	const payload: Record<string, string | string[] | string[][]> = {}
 
 	if (current.displayName !== initial.displayName) {
 		payload.displayName = current.displayName
@@ -140,6 +146,13 @@ export function diffPayload(initial: FormData, current: FormData) {
 	const initialManagerId = typeof initial.manager === 'object' ? (initial.manager.id ?? '') : initial.manager
 	if (currentManagerId !== initialManagerId) {
 		payload.manager = currentManagerId
+	}
+
+	if (JSON.stringify(current.departments) !== JSON.stringify(initial.departments)) {
+		payload.departments = current.departments
+	}
+	if (JSON.stringify(current.managedDepartments) !== JSON.stringify(initial.managedDepartments)) {
+		payload.managedDepartments = current.managedDepartments
 	}
 
 	const currentGroupIds = current.groups.map((g) => g.id).sort()
@@ -191,4 +204,23 @@ export function languageFilterBy(option: { languages?: Array<{ name: string }> }
 		return option.languages.some(({ name }) => name.toLocaleLowerCase().includes(search.toLocaleLowerCase()))
 	}
 	return (label || '').toLocaleLowerCase().includes(search.toLocaleLowerCase())
+}
+
+/**
+ * Show a department path, like "Files department › Files team".
+ *
+ * @param path The department path, top level first
+ */
+export function formatDepartment(path: string[]): string {
+	return path.join(' › ')
+}
+
+/**
+ * Read a department path typed by the user, levels split by › or >.
+ *
+ * @param text The typed path, like "Files department > Files team"
+ * @return The path, empty when nothing but separators was typed
+ */
+export function parseDepartment(text: string): string[] {
+	return text.split(/[›>]/).map((name) => name.trim()).filter((name) => name !== '')
 }
