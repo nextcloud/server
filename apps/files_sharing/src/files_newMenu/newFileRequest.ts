@@ -10,6 +10,7 @@ import { t } from '@nextcloud/l10n'
 import { isPublicShare } from '@nextcloud/sharing/public'
 import { spawnDialog } from '@nextcloud/vue/functions/dialog'
 import { defineAsyncComponent } from 'vue'
+import { isShareCreationDisabled } from '../../../files/src/utils/permissions.ts'
 import Config from '../services/ConfigService.ts'
 
 const sharingConfig = new Config()
@@ -23,9 +24,9 @@ export const entry: NewMenuEntry = {
 	displayName: t('files_sharing', 'Create file request'),
 	iconSvgInline: FileUploadSvg,
 	order: 10,
-	enabled(): boolean {
+	enabled(context): boolean {
 		// not on public shares
-		if (isPublicShare()) {
+		if (isPublicShare() || isShareCreationDisabled(context)) {
 			return false
 		}
 		if (!sharingConfig.isPublicUploadEnabled) {

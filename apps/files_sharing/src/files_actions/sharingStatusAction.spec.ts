@@ -31,6 +31,17 @@ function getIcon(owner: string, shareTypes: ShareType[]): string {
 }
 
 describe('Sharing status action icon', () => {
+	test.each([['1', false], ['0', true]] as const)('creation restriction %s takes precedence over an existing share', (disabled, expected) => {
+		const node = new Folder({
+			source: 'https://cloud.example.com/remote.php/dav/files/alice/Team',
+			root: '/files/alice',
+			owner: 'bob',
+			permissions: Permission.ALL,
+			attributes: { 'share-creation-disabled': disabled, 'share-types': [ShareType.Link] },
+		})
+		expect(action.enabled!({ nodes: [node], view, folder: node, contents: [] })).toBe(expected)
+	})
+
 	test('a folder shared with the user shows the owner avatar', () => {
 		expect(getIcon('bob', [])).toContain('/avatar/bob/32')
 	})

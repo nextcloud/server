@@ -205,7 +205,7 @@
 					:share="share" />
 
 				<NcActionButton
-					v-if="!isEmailShareType && canReshare"
+					v-if="!isEmailShareType && canCreateShare"
 					class="new-share-link"
 					@click.prevent.stop="onNewLinkShare">
 					<template #icon>
@@ -227,7 +227,7 @@
 
 			<!-- Create new share -->
 			<NcActionButton
-				v-else-if="canReshare"
+				v-else-if="canCreateShare"
 				class="new-share-link"
 				:title="t('files_sharing', 'Create a new share link')"
 				:aria-label="t('files_sharing', 'Create a new share link')"
@@ -324,6 +324,10 @@ export default {
 		canReshare: {
 			type: Boolean,
 			default: true,
+		},
+		canCreateShare: {
+			type: Boolean,
+			required: true,
 		},
 
 		index: {

@@ -134,7 +134,6 @@ import type { PropType } from 'vue'
 import axios from '@nextcloud/axios'
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
-import { Permission } from '@nextcloud/files'
 import { n, t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
 import { ShareType } from '@nextcloud/sharing'
@@ -148,6 +147,7 @@ import IconCheck from 'vue-material-design-icons/Check.vue'
 import FileRequestDatePassword from './NewFileRequestDialog/NewFileRequestDialogDatePassword.vue'
 import FileRequestFinish from './NewFileRequestDialog/NewFileRequestDialogFinish.vue'
 import FileRequestIntro from './NewFileRequestDialog/NewFileRequestDialogIntro.vue'
+import { canCreateShare } from '../../../files/src/utils/permissions.ts'
 import Share from '../models/Share.ts'
 import Config from '../services/ConfigService.ts'
 import logger from '../services/logger.ts'
@@ -200,7 +200,7 @@ export default defineComponent({
 	},
 
 	data() {
-		const destination = (this.context.permissions & Permission.SHARE)
+		const destination = canCreateShare(this.context)
 			? this.context.path
 			: '/'
 		return {

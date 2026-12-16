@@ -55,6 +55,19 @@ function call(method: string, ctx: Ctx, ...args: unknown[]) {
 
 beforeEach(() => vi.clearAllMocks())
 
+describe('canCreateShare', () => {
+	it.each([[1, false], [0, true]])('honours the creation restriction %s even with permission to reshare', (disabled, expected) => {
+		const ctx = {
+			fileInfo: { node: { attributes: { 'share-creation-disabled': disabled } }, permissions: 0 },
+			reshare: { hasSharePermission: true },
+			config: { isResharingAllowed: true },
+		}
+		const canReshare = SharingTab.computed.canReshare.call(ctx)
+		expect(canReshare).toBe(true)
+		expect(SharingTab.computed.canCreateShare.call({ ...ctx, canReshare })).toBe(expected)
+	})
+})
+
 describe('openShareDialog', () => {
 	it('refreshes the list once the dialog closes', async () => {
 		const ctx = buildContext()

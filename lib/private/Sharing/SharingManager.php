@@ -206,16 +206,17 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 	#[\Override]
 	public function updateShareState(ShareAccessContext $accessContext, Share $share, ShareState $state): Share {
 		$this->assertLocalShare($share);
-
-		$time = $this->getTime();
-		$this->backend->setLastUpdated([$share->id], $time);
-
 		$this->validateShareEditPermissions($accessContext, $share);
 
 		if ($state === ShareState::Active) {
 			$this->assertShareCanBeActive($share);
+			if ($share->state !== ShareState::Active && !$accessContext->overrideChecks) {
+				$this->validateInteraction($accessContext, $share);
+			}
 		}
 
+		$time = $this->getTime();
+		$this->backend->setLastUpdated([$share->id], $time);
 		$this->backend->updateShareState($share->id, $state);
 
 		$share = new Share(
@@ -316,7 +317,7 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 		);
 
 		if (!$accessContext->overrideChecks) {
-			$this->validateInteraction($accessContext, $share);
+			$this->validateInteraction($accessContext, $share, newSource: $source);
 		}
 
 		$this->backend->setLastUpdated([$share->id], $time);
@@ -726,7 +727,7 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 		);
 
 		if (!$accessContext->overrideChecks) {
-			$this->validateInteraction($accessContext, $share);
+			$this->validateInteraction($accessContext, $share, newAccess: false);
 		}
 
 		$this->backend->setLastUpdated([$share->id], $time);
@@ -988,10 +989,8 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 	/**
 	 * @throws ShareInvalidException
 	 */
-	private function validateInteraction(ShareAccessContext $accessContext, Share $share): void {
-		$action = new ShareAction(
-			null, array_values(array_map(static fn (SharePermission $permission): string => $permission->class, $share->getEffectiveEnabledPermissions($accessContext)))
-		);
+	private function validateInteraction(ShareAccessContext $accessContext, Share $share, bool $newAccess = true, ?ShareSource $newSource = null): void {
+		$permissions = array_values(array_map(static fn (SharePermission $permission): string => $permission->class, $share->getEffectiveEnabledPermissions($accessContext)));
 
 		if ($share->owner->instance !== null) {
 			throw new ShareOperationForbiddenException();
@@ -1026,6 +1025,7 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 
 		foreach ($usersToCheck as $userToCheck) {
 			$resources = [];
+			$newResources = $newSource === null && $newAccess ? null : [];
 			foreach ($share->sources as $source) {
 				if (($sourceType = $sourceTypes[$source->class] ?? null) === null) {
 					throw new RuntimeException('The source type is not registered: ' . $source->class);
@@ -1035,9 +1035,14 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 					continue;
 				}
 
-				$resources[] = $sourceType->getSourceInteractionResource($userToCheck, $source->value);
+				$resource = $sourceType->getSourceInteractionResource($userToCheck, $source->value);
+				$resources[] = $resource;
+				if ($source === $newSource) {
+					$newResources[] = $resource;
+				}
 			}
 
+			$action = new ShareAction(null, $permissions, $newResources);
 			$event = new RestrictInteractionEvent($userToCheck->getUID(), $userToCheck, $resources, $action, $receivers);
 			$isRestricted = $event->isInteractionRestricted();
 			if ($isRestricted !== false) {

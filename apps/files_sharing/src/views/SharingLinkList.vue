@@ -18,6 +18,7 @@
 				v-model:share="shares[index]"
 				:index="shares.length > 1 ? index + 1 : null"
 				:can-reshare="canReshare"
+				:canCreateShare="canCreateShare"
 				:file-info="fileInfo"
 				@add:share="addShare"
 				@update:share="awaitForShare"
@@ -27,7 +28,8 @@
 
 		<!-- If no link shares, show the add link default entry -->
 		<SharingEntryLink
-			v-if="!hasLinkShares && canReshare"
+			v-if="!hasLinkShares && canCreateShare"
+			:canCreateShare="canCreateShare"
 			:can-reshare="canReshare"
 			:file-info="fileInfo"
 			@add:share="addShare" />
@@ -64,6 +66,10 @@ export default {
 		},
 
 		canReshare: {
+			type: Boolean,
+			required: true,
+		},
+		canCreateShare: {
 			type: Boolean,
 			required: true,
 		},

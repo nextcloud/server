@@ -65,7 +65,7 @@ import { mdiAccountPlus, mdiChevronDown, mdiChevronUp, mdiReload } from '@mdi/js
 import HomeSvg from '@mdi/svg/svg/home.svg?raw'
 import { getCapabilities } from '@nextcloud/capabilities'
 import { showError } from '@nextcloud/dialogs'
-import { getSidebar, Permission } from '@nextcloud/files'
+import { getSidebar } from '@nextcloud/files'
 import { t } from '@nextcloud/l10n'
 import { isPublicShare } from '@nextcloud/sharing/public'
 import { basename } from 'path'
@@ -84,6 +84,7 @@ import { usePathsStore } from '../store/paths.ts'
 import { useSelectionStore } from '../store/selection.ts'
 import { useUploaderStore } from '../store/uploader.ts'
 import { logger } from '../utils/logger.ts'
+import { canCreateShare } from '../utils/permissions.ts'
 
 export default defineComponent({
 	name: 'BreadCrumbs',
@@ -126,7 +127,7 @@ export default defineComponent({
 			return isSharingEnabled
 				&& !isPublic
 				&& activeStore.activeFolder
-				&& (activeStore.activeFolder.permissions & Permission.SHARE) !== 0
+				&& canCreateShare(activeStore.activeFolder)
 		})
 
 		return {
