@@ -335,7 +335,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		// It's useful for manually checking if all tests are using the correct group though.
 		// 1. DB_UNUSED=1 ./autotest.sh sqlite | grep -B 1 "The database was not used, but it was allowed" | grep "::" | cut -d ":" -f 1 | cut -d " " -f 2 | sort -u
 		// 2. Remove the Group attribute from all classes from the output
-		// 3. ./autotest.sh sqlite | grep -B 1 "The database was used, but it was not allowed" | grep "::" | cut -d " " -f 2 | sort -u
+		// 3. TEST_SELECTION=NODB ./autotest.sh sqlite | grep -B 1 "The database was used, but it was not allowed" | grep "::" | cut -d " " -f 2 | sort -u
 		// 4. Add the Group attribute to all methods from the output
 		if (!$databaseUsed && $databaseAllowed && getenv('DB_UNUSED') !== false) {
 			$this->fail('The database was not used, but it was allowed');
