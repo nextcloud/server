@@ -9585,13 +9585,6 @@
       <code><![CDATA[$previewWidth]]></code>
     </PossiblyUndefinedArrayOffset>
   </file>
-  <file src="lib/private/Preview/Imaginary.php">
-    <PossiblyInvalidArgument>
-      <code><![CDATA[$response->getBody()]]></code>
-      <code><![CDATA[$response->getBody()]]></code>
-      <code><![CDATA[$response->getBody()]]></code>
-    </PossiblyInvalidArgument>
-  </file>
   <file src="lib/private/Preview/MarkDown.php">
     <PossiblyFalseArgument>
       <code><![CDATA[$content]]></code>
