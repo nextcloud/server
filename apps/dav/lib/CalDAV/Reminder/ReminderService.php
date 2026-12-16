@@ -11,6 +11,7 @@ namespace OCA\DAV\CalDAV\Reminder;
 use DateTimeImmutable;
 use DateTimeZone;
 use OCA\DAV\CalDAV\CalDavBackend;
+use OCA\DAV\CalDAV\EventReader;
 use OCA\DAV\Connector\Sabre\Principal;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IConfig;
@@ -52,6 +53,12 @@ class ReminderService {
 	 * Maximum number of additional reminders a single VALARM can request via REPEAT
 	 */
 	private const MAX_ALARM_REPEATS = 100;
+
+	/**
+	 * Seconds after which a reminder is no longer sent, counted from its due time or the end of its event, whichever is later.
+	 * More than any timezone offset, so that floating and all-day events have ended in every timezone.
+	 */
+	private const OUTDATED_AFTER = 24 * 60 * 60;
 
 	public function __construct(
 		private Backend $backend,
@@ -128,6 +135,14 @@ class ReminderService {
 
 		if ($this->wasEventCancelled($vevent)) {
 			$this->logger->debug('Reminder {id} belongs to a cancelled event', [
+				'id' => $reminder['id'],
+			]);
+			$this->deleteOrProcessNext($reminder, $vevent);
+			return;
+		}
+
+		if ($this->isOutdated($reminder, $vevent)) {
+			$this->logger->debug('Reminder {id} is outdated', [
 				'id' => $reminder['id'],
 			]);
 			$this->deleteOrProcessNext($reminder, $vevent);
@@ -717,6 +732,15 @@ class ReminderService {
 	 */
 	private function wasEventCancelled(VObject\Component\VEvent $vevent):bool {
 		return $this->getStatusOfEvent($vevent) === 'CANCELLED';
+	}
+
+	private function isOutdated(array $reminder, VEvent $vevent): bool {
+		$limit = $this->timeFactory->getTime() - self::OUTDATED_AFTER;
+		if ($reminder['notification_date'] >= $limit) {
+			return false;
+		}
+
+		return (new EventReader($vevent))->endDateTime()->getTimestamp() < $limit;
 	}
 
 	/**
