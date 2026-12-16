@@ -8219,11 +8219,6 @@
     </PropertyTypeCoercion>
   </file>
   <file src="lib/private/Files/Cache/Cache.php">
-    <ArgumentTypeCoercion>
-      <code><![CDATA[$sizes]]></code>
-      <code><![CDATA[$unencryptedOnlySizes]]></code>
-      <code><![CDATA[$unencryptedSizes]]></code>
-    </ArgumentTypeCoercion>
     <FalsableReturnStatement>
       <code><![CDATA[current($this->querySearchHelper->searchInCaches($query, [$this]))]]></code>
     </FalsableReturnStatement>
