@@ -89,10 +89,8 @@ class TemplateLayout {
 
 				$this->initialState->provideInitialState('unified-search', 'min-search-length', $this->appConfig->getValueInt(Application::APP_ID, ConfigLexicon::UNIFIED_SEARCH_MIN_SEARCH_LENGTH));
 				Util::addScript('core', 'unified-search', 'core');
-				Util::addStyle('core', 'unified-search');
 
 				Util::addScript('core', 'appmenu', 'core');
-				Util::addStyle('core', 'appmenu');
 
 				// Set logo link target
 				$logoUrl = $this->config->getSystemValueString('logo_url', '');
@@ -262,6 +260,13 @@ class TemplateLayout {
 			$page->append('jsfiles', $web . '/' . $file . $this->getVersionHashSuffix());
 		}
 
+		// Preloads of the imports of entries resolved through the build manifest.
+		// They are preloaded by the URL the entries import them with: only page
+		// scripts are cache-busted through the import map, and those are not preloaded.
+		$jsLocator = $this->jsLocator;
+		\assert($jsLocator !== null);
+		$page->assign('manifest_preloads', $jsLocator->getManifestPreloads());
+
 		try {
 			$pathInfo = $this->request->getPathInfo();
 		} catch (\Exception $e) {
@@ -291,11 +296,15 @@ class TemplateLayout {
 		$this->initialState->provideInitialState('core', 'icons', $icons);
 		// rendered as hidden <use> so the sprite loads while the HTML is parsed
 		$page->assign('iconSpriteHref', isset($icons['spriteIcons'][0]) ? $icons['spriteUrl'] . '#i-' . $icons['spriteIcons'][0] : null);
+		$cssLocator = $this->cssLocator;
+		\assert($cssLocator !== null);
 		foreach ($cssFiles as $info) {
 			$web = $info[1];
 			$file = $info[2];
 
-			if (str_ends_with($file, 'print.css')) {
+			if ($cssLocator->isManifestCss($info[0], $file)) {
+				$page->append('cssfiles', $web . '/' . $file);
+			} elseif (str_ends_with($file, 'print.css')) {
 				$page->append('printcssfiles', $web . '/' . $file . $this->getVersionHashSuffix());
 			} else {
 				$suffix = $this->getVersionHashSuffix($web, $file);
