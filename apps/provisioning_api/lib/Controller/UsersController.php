@@ -18,6 +18,7 @@ use OC\Group\DisplayNameCache as GroupDisplayNameCache;
 use OC\Group\Group;
 use OC\KnownUser\KnownUserService;
 use OC\User\Backend;
+use OC\User\DepartmentLeads;
 use OCA\Provisioning_API\ResponseDefinitions;
 use OCA\Settings\Mailer\NewUserMailHelper;
 use OCA\Settings\Settings\Admin\Users;
@@ -101,6 +102,7 @@ class UsersController extends AUserDataOCSController {
 		private IAppManager $appManager,
 		private IAppConfig $appConfig,
 		GroupDisplayNameCache $groupDisplayNameCache,
+		private DepartmentLeads $departmentLeads,
 	) {
 		parent::__construct(
 			$appName,
@@ -117,6 +119,18 @@ class UsersController extends AUserDataOCSController {
 		);
 
 		$this->l10n = $l10nFactory->get($appName);
+	}
+
+	/**
+	 * Get every department in use, as paths from the top level down, to suggest them when editing a user
+	 *
+	 * @return DataResponse<Http::STATUS_OK, array{departments: list<list<string>>}, array{}>
+	 *
+	 * 200: Department paths returned
+	 */
+	#[NoAdminRequired]
+	public function getDepartments(): DataResponse {
+		return new DataResponse(['departments' => $this->departmentLeads->getAllPaths()]);
 	}
 
 	/**
@@ -1000,6 +1014,8 @@ class UsersController extends AUserDataOCSController {
 	 * @param string|null $quota New quota e.g. "5 GB" (null = no change)
 	 * @param string|null $language Language code e.g. "de" (null = no change)
 	 * @param string|null $manager Manager user ID (null = no change, '' = clear)
+	 * @param list<list<string>>|null $departments Departments the user works in, each a path of names from the top level down (null = no change, [] = remove all)
+	 * @param list<list<string>>|null $managedDepartments Departments the user manages, as paths (null = no change, [] = remove all)
 	 * @param list<string>|null $groups Group IDs to assign (null = no change, [] = remove all)
 	 * @param list<string>|null $subadminGroups Subadmin group IDs (null = no change, [] = remove all)
 	 * @return DataResponse<Http::STATUS_OK, Provisioning_APIUserDetails, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, array{errors: array<string, string>}, array{}>
@@ -1019,6 +1035,8 @@ class UsersController extends AUserDataOCSController {
 		?string $quota = null,
 		?string $language = null,
 		?string $manager = null,
+		?array $departments = null,
+		?array $managedDepartments = null,
 		?array $groups = null,
 		?array $subadminGroups = null,
 	): DataResponse {
@@ -1152,6 +1170,14 @@ class UsersController extends AUserDataOCSController {
 			$errors['manager'] = $this->l10n->t('Insufficient permissions to change manager');
 		}
 
+		if ($departments !== null && !$canEditOther) {
+			$errors['departments'] = $this->l10n->t('Insufficient permissions to change departments');
+		}
+
+		if ($managedDepartments !== null && !$canEditOther) {
+			$errors['managedDepartments'] = $this->l10n->t('Insufficient permissions to change the managed departments');
+		}
+
 		if (!empty($errors)) {
 			return new DataResponse(['errors' => $errors], Http::STATUS_UNPROCESSABLE_ENTITY);
 		}
@@ -1188,6 +1214,14 @@ class UsersController extends AUserDataOCSController {
 
 		if ($manager !== null) {
 			$targetUser->setManagerUids(array_filter([$manager]));
+		}
+
+		if ($departments !== null) {
+			$targetUser->setDepartments(DepartmentLeads::normalize($departments));
+		}
+
+		if ($managedDepartments !== null) {
+			$targetUser->setManagedDepartments(DepartmentLeads::normalize($managedDepartments));
 		}
 
 		if ($groups !== null) {

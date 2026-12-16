@@ -96,6 +96,7 @@
                     "lastLoginTimestamp",
                     "lastLogin",
                     "locale",
+                    "managedDepartments",
                     "manager",
                     "notify_email",
                     "organisation",
@@ -105,6 +106,7 @@
                     "quota",
                     "role",
                     "subadmin",
+                    "departments",
                     "timezone",
                     "twitter",
                     "bluesky",
@@ -214,6 +216,15 @@
                     "locale": {
                         "type": "string"
                     },
+                    "managedDepartments": {
+                        "type": "array",
+                        "items": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    },
                     "manager": {
                         "type": "string"
                     },
@@ -261,6 +272,15 @@
                         "type": "array",
                         "items": {
                             "type": "string"
+                        }
+                    },
+                    "departments": {
+                        "type": "array",
+                        "items": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
                         }
                     },
                     "timezone": {

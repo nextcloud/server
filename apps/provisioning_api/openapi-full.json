@@ -143,6 +143,7 @@
                     "lastLoginTimestamp",
                     "lastLogin",
                     "locale",
+                    "managedDepartments",
                     "manager",
                     "notify_email",
                     "organisation",
@@ -152,6 +153,7 @@
                     "quota",
                     "role",
                     "subadmin",
+                    "departments",
                     "timezone",
                     "twitter",
                     "bluesky",
@@ -261,6 +263,15 @@
                     "locale": {
                         "type": "string"
                     },
+                    "managedDepartments": {
+                        "type": "array",
+                        "items": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    },
                     "manager": {
                         "type": "string"
                     },
@@ -308,6 +319,15 @@
                         "type": "array",
                         "items": {
                             "type": "string"
+                        }
+                    },
+                    "departments": {
+                        "type": "array",
+                        "items": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
                         }
                     },
                     "timezone": {
@@ -4554,6 +4574,109 @@
                 }
             }
         },
+        "/ocs/v2.php/cloud/user/departments": {
+            "get": {
+                "operationId": "users-get-departments",
+                "summary": "Get every department in use, as paths from the top level down, to suggest them when editing a user",
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Department paths returned",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "departments"
+                                                    ],
+                                                    "properties": {
+                                                        "departments": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "string"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/ocs/v2.php/cloud/users/{userId}": {
             "get": {
                 "operationId": "users-get-user",
@@ -4827,6 +4950,30 @@
                                         "nullable": true,
                                         "default": null,
                                         "description": "Manager user ID (null = no change, '' = clear)"
+                                    },
+                                    "departments": {
+                                        "type": "array",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Departments the user works in, each a path of names from the top level down (null = no change, [] = remove all)",
+                                        "items": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
+                                        }
+                                    },
+                                    "managedDepartments": {
+                                        "type": "array",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Departments the user manages, as paths (null = no change, [] = remove all)",
+                                        "items": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
+                                        }
                                     },
                                     "groups": {
                                         "type": "array",

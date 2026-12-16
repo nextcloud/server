@@ -292,17 +292,55 @@ interface IUser {
 	/**
 	 * Get the user's manager UIDs
 	 *
+	 * The lead of the user's first department, or of the department above when
+	 * the user leads it, takes precedence over the managers set with setManagerUids().
+	 *
 	 * @since 27.0.0
 	 * @return string[]
 	 */
 	public function getManagerUids(): array;
 
 	/**
-	 * Set the user's manager UIDs
+	 * Set the user's manager UIDs, used when no department lead applies
 	 *
 	 * @param string[] $uids UIDs of all managers
 	 * @return void
 	 * @since 27.0.0
 	 */
 	public function setManagerUids(array $uids): void;
+
+	/**
+	 * Get the departments the user works in, as set by an administrator.
+	 * Each department is a path of names from the top level down,
+	 * for example `['Files department', 'Files team']`.
+	 *
+	 * @return list<list<string>>
+	 * @since 36.0.0
+	 */
+	public function getDepartments(): array;
+
+	/**
+	 * Set the departments the user works in
+	 *
+	 * @param list<list<string>> $departments department paths, empty names and duplicate paths are dropped
+	 * @since 36.0.0
+	 */
+	public function setDepartments(array $departments): void;
+
+	/**
+	 * Get the departments the user manages, as paths like getDepartments()
+	 *
+	 * @return list<list<string>>
+	 * @since 36.0.0
+	 */
+	public function getManagedDepartments(): array;
+
+	/**
+	 * Set the departments the user manages. Their lead becomes the manager of
+	 * the people working in them.
+	 *
+	 * @param list<list<string>> $departments department paths, empty names and duplicate paths are dropped
+	 * @since 36.0.0
+	 */
+	public function setManagedDepartments(array $departments): void;
 }

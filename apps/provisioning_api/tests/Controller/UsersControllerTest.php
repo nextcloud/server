@@ -15,6 +15,7 @@ use OC\Group\Manager;
 use OC\KnownUser\KnownUserService;
 use OC\PhoneNumberUtil;
 use OC\SubAdmin;
+use OC\User\DepartmentLeads;
 use OCA\Provisioning_API\Controller\UsersController;
 use OCA\Settings\Mailer\NewUserMailHelper;
 use OCP\Accounts\IAccount;
@@ -81,6 +82,7 @@ class UsersControllerTest extends TestCase {
 	private IAppManager $appManager;
 	private IAppConfig&MockObject $appConfig;
 	private GroupDisplayNameCache&MockObject $groupDisplayNameCache;
+	private DepartmentLeads&MockObject $departmentLeads;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -105,6 +107,7 @@ class UsersControllerTest extends TestCase {
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->rootFolder = $this->createMock(IRootFolder::class);
 		$this->groupDisplayNameCache = $this->createMock(GroupDisplayNameCache::class);
+		$this->departmentLeads = $this->createMock(DepartmentLeads::class);
 
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnCallback(fn (string $txt, array $replacement = []) => sprintf($txt, ...$replacement));
@@ -133,6 +136,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				$this->departmentLeads,
 			])
 			->onlyMethods(['fillStorageInfo'])
 			->getMock();
@@ -287,6 +291,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				$this->departmentLeads,
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -699,6 +704,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				$this->departmentLeads,
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -943,6 +949,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				$this->departmentLeads,
 			])
 			->onlyMethods(['editUser'])
 			->getMock();
@@ -1738,6 +1745,8 @@ class UsersControllerTest extends TestCase {
 			'profile_enabled' => '1',
 			'notify_email' => null,
 			'manager' => '',
+			'departments' => [],
+			'managedDepartments' => [],
 			'pronouns' => 'they/them',
 		];
 		$this->assertEquals($expected, $this->invokePrivate($this->api, 'getUserData', ['UID']));
@@ -1886,6 +1895,8 @@ class UsersControllerTest extends TestCase {
 			'profile_enabled' => '1',
 			'notify_email' => null,
 			'manager' => '',
+			'departments' => [],
+			'managedDepartments' => [],
 			'pronouns' => 'they/them',
 		];
 		$this->assertEquals($expected, $this->invokePrivate($this->api, 'getUserData', ['UID']));
@@ -2073,6 +2084,8 @@ class UsersControllerTest extends TestCase {
 			'profile_enabled' => '1',
 			'notify_email' => null,
 			'manager' => '',
+			'departments' => [],
+			'managedDepartments' => [],
 			'pronouns' => 'they/them',
 		];
 		$this->assertEquals($expected, $this->invokePrivate($this->api, 'getUserData', ['UID']));
@@ -3625,6 +3638,46 @@ class UsersControllerTest extends TestCase {
 		$this->assertArrayHasKey('language', $result->getData()['errors']);
 	}
 
+	private function mockMultiFieldEditor(bool $isAdmin): IUser&MockObject {
+		$currentUser = $this->createMock(IUser::class);
+		$currentUser->method('getUID')->willReturn($isAdmin ? 'admin' : 'targetuser');
+		$this->userSession->method('getUser')->willReturn($currentUser);
+
+		$targetUser = $this->createMock(IUser::class);
+		$targetUser->method('getUID')->willReturn('targetuser');
+		$targetUser->method('getBackend')->willReturn($this->createMock(UserInterface::class));
+		$this->userManager->method('get')->with('targetuser')->willReturn($targetUser);
+
+		$this->groupManager->method('isAdmin')->willReturnCallback(static fn (string $uid): bool => $isAdmin && $uid === 'admin');
+		$this->groupManager->method('isDelegatedAdmin')->willReturn(false);
+		$this->groupManager->method('getSubAdmin')->willReturn($this->createMock(ISubAdmin::class));
+		return $targetUser;
+	}
+
+	public function testEditUserMultiFieldDepartments(): void {
+		$targetUser = $this->mockMultiFieldEditor(true);
+		$targetUser->expects($this->once())->method('setDepartments')->with([['Files department', 'Files team']]);
+		$targetUser->expects($this->once())->method('setManagedDepartments')->with([['Files department'], ['Files department', 'Files team']]);
+
+		$result = $this->api->editUserMultiField(
+			'targetuser',
+			departments: [[' Files department ', 'Files team', '']],
+			managedDepartments: [['Files department'], ['Files department', 'Files team'], ['Files department']],
+		);
+		$this->assertSame(Http::STATUS_OK, $result->getStatus());
+	}
+
+	public function testEditUserMultiFieldOwnDepartmentsIsRefused(): void {
+		$targetUser = $this->mockMultiFieldEditor(false);
+		$targetUser->expects($this->never())->method('setDepartments');
+		$targetUser->expects($this->never())->method('setManagedDepartments');
+
+		$result = $this->api->editUserMultiField('targetuser', departments: [['Files department']], managedDepartments: [['Files department']]);
+		$this->assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $result->getStatus());
+		$this->assertArrayHasKey('departments', $result->getData()['errors']);
+		$this->assertArrayHasKey('managedDepartments', $result->getData()['errors']);
+	}
+
 	public function testEditUserMultiFieldClearDisplayNameResetsToUserId(): void {
 		$currentUser = $this->createMock(IUser::class);
 		$currentUser->method('getUID')->willReturn('admin');
@@ -3817,6 +3870,7 @@ class UsersControllerTest extends TestCase {
 
 		$targetUser = $this->createMock(IUser::class);
 		$targetUser->method('getUID')->willReturn('targetuser');
+		$targetUser->method('getBackend')->willReturn($this->createMock(UserInterface::class));
 		$this->userManager->method('get')->with('targetuser')->willReturn($targetUser);
 
 		$this->groupManager->method('isAdmin')->willReturnCallback(fn (string $uid): bool => $uid === 'admin');
@@ -5159,6 +5213,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				$this->departmentLeads,
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -5253,6 +5308,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				$this->departmentLeads,
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -5775,6 +5831,7 @@ class UsersControllerTest extends TestCase {
 			$this->appManager,
 			$this->appConfig,
 			$this->groupDisplayNameCache,
+			$this->departmentLeads,
 		);
 
 		$this->assertSame([

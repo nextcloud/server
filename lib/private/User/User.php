@@ -27,6 +27,7 @@ use OCP\IImage;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserBackend;
+use OCP\IUserManager;
 use OCP\Notification\IManager as INotificationManager;
 use OCP\Security\ICredentialsManager;
 use OCP\Server;
@@ -605,6 +606,11 @@ class User implements IUser {
 
 	#[\Override]
 	public function getManagerUids(): array {
+		// The lead of the user's department wins over a manager set by hand
+		$departmentManager = Server::get(DepartmentLeads::class)->getManagerUid($this->uid, $this->getDepartments());
+		if ($departmentManager !== null) {
+			return [$departmentManager];
+		}
 		return $this->userConfig->getValueArray(
 			$this->uid,
 			'settings',
@@ -622,7 +628,81 @@ class User implements IUser {
 			self::CONFIG_KEY_MANAGERS,
 			$uids,
 		);
-		$this->triggerChange('managers', $uids, $oldUids);
+		$this->triggerManagersChange($oldUids);
+	}
+
+	#[\Override]
+	public function getDepartments(): array {
+		return DepartmentLeads::normalize($this->userConfig->getValueArray($this->uid, 'settings', DepartmentLeads::CONFIG_KEY_DEPARTMENTS, []));
+	}
+
+	#[\Override]
+	public function setDepartments(array $departments): void {
+		$departments = DepartmentLeads::normalize($departments);
+		$oldDepartments = $this->getDepartments();
+		if ($departments === $oldDepartments) {
+			return;
+		}
+
+		$oldManagers = $this->getManagerUids();
+		$this->storePaths(DepartmentLeads::CONFIG_KEY_DEPARTMENTS, $departments);
+		$this->triggerChange('departments', $departments, $oldDepartments);
+		$this->triggerManagersChange($oldManagers);
+	}
+
+	#[\Override]
+	public function getManagedDepartments(): array {
+		return DepartmentLeads::normalize($this->userConfig->getValueArray($this->uid, 'settings', DepartmentLeads::CONFIG_KEY_MANAGED, []));
+	}
+
+	#[\Override]
+	public function setManagedDepartments(array $departments): void {
+		$departments = DepartmentLeads::normalize($departments);
+		$oldDepartments = $this->getManagedDepartments();
+		if ($departments === $oldDepartments) {
+			return;
+		}
+
+		// The manager of everyone working below these departments may change
+		$leads = Server::get(DepartmentLeads::class);
+		$userManager = Server::get(IUserManager::class);
+		$members = $leads->getMembersBelow([...$departments, ...$oldDepartments]);
+		$oldManagers = [];
+		foreach ($members as $uid) {
+			$oldManagers[$uid] = $userManager->get($uid)?->getManagerUids() ?? [];
+		}
+
+		$this->storePaths(DepartmentLeads::CONFIG_KEY_MANAGED, $departments);
+		$leads->reset();
+		$this->triggerChange('managedDepartments', $departments, $oldDepartments);
+
+		foreach ($oldManagers as $uid => $managers) {
+			$member = $userManager->get((string)$uid);
+			if ($member !== null && $member->getManagerUids() !== $managers) {
+				$this->dispatcher->dispatchTyped(new UserChangedEvent($member, 'managers', $member->getManagerUids(), $managers));
+			}
+		}
+	}
+
+	/**
+	 * @param list<list<string>> $paths
+	 */
+	private function storePaths(string $key, array $paths): void {
+		if ($paths === []) {
+			$this->userConfig->deleteUserConfig($this->uid, 'settings', $key);
+		} else {
+			$this->userConfig->setValueArray($this->uid, 'settings', $key, $paths);
+		}
+	}
+
+	/**
+	 * @param string[] $oldManagers
+	 */
+	private function triggerManagersChange(array $oldManagers): void {
+		$managers = $this->getManagerUids();
+		if ($managers !== $oldManagers) {
+			$this->triggerChange('managers', $managers, $oldManagers);
+		}
 	}
 
 	/**

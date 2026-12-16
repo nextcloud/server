@@ -124,6 +124,17 @@ class ConverterTest extends TestCase {
 		);
 	}
 
+	public function testDepartmentsAsOrgUnits(): void {
+		$user = $this->getUserMock('user', 'user@domain.tld', 'user@cloud.domain.tld');
+		$user->method('getDepartments')->willReturn([['Files department', 'Files team'], ['Viewer']]);
+		$converter = new Converter($this->getAccountManager($user), $this->userManager, $this->urlGenerator, $this->logger, $this->config);
+
+		$orgs = array_values($converter->createCardFromUser($user)->select('ORG'));
+		$this->assertSame([['', 'Files department', 'Files team'], ['', 'Viewer']], array_map(static fn ($org) => $org->getParts(), $orgs));
+		$this->assertSame(IAccountManager::SCOPE_LOCAL, $orgs[0]['X-NC-SCOPE']->getValue());
+		$this->assertStringContainsString('ORG;X-NC-SCOPE=v2-local:;Files department;Files team', $orgs[0]->serialize());
+	}
+
 	protected function compareData(array $expected, array $data): void {
 		foreach ($expected as $key => $value) {
 			$found = false;
