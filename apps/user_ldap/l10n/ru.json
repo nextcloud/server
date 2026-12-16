@@ -177,6 +177,7 @@
     "Select LDAP Config" : "Выбрать конфигурацию LDAP",
     "Create New Config" : "Создать новую конфигурацию",
     "Create configuration" : "Создать конфигурацию",
+    "Configuration-independent settings" : "Общие параметры для всех конфигураций",
     "When switched on, users imported from LDAP which are then missing will be disabled" : "Если включено, импортированные из LDAP пользователи, которых затем не окажется в каталоге, будут отключены",
     "Disable users missing from LDAP" : "Отключить пользователей, отсутствующих в LDAP",
     "Username-LDAP User Mapping" : "Соответствия Имя-Пользователь LDAP",
