@@ -7,6 +7,7 @@
 
 use Rector\Php81\Rector\Property\ReadOnlyPropertyRector;
 use Rector\Php82\Rector\Class_\ReadOnlyClassRector;
+use Rector\PHPUnit\CodeQuality\Rector\Class_\AddSeeTestAnnotationRector;
 
 $nextcloudDir = dirname(__DIR__);
 
@@ -62,6 +63,7 @@ return (require __DIR__ . '/rector-shared.php')
 	)->withPhpSets(
 		php82: true,
 	)->withSkip([
+		AddSeeTestAnnotationRector::class,
 		ReadOnlyPropertyRector::class => [
 			$nextcloudDir . '/core/Listener/RestrictInteractionListener.php',
 			$nextcloudDir . '/apps/files_sharing/lib/Listener/RestrictInteractionListener.php',

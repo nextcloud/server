@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f42f2d61d51321d84b93efab25ff2e3a",
+    "content-hash": "56c589082f110c4ff8813a8f1c2de0e1",
     "packages": [],
     "packages-dev": [
         {
@@ -58,27 +58,27 @@
         },
         {
             "name": "nextcloud/rector",
-            "version": "v0.5.2",
+            "version": "v0.6.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nextcloud-libraries/rector.git",
-                "reference": "9967d62256cd7507f1104491fb2c427456481b56"
+                "reference": "4a8165c10db30c0ca63711a44a4635f577cdcbe4"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nextcloud-libraries/rector/zipball/9967d62256cd7507f1104491fb2c427456481b56",
-                "reference": "9967d62256cd7507f1104491fb2c427456481b56",
+                "url": "https://api.github.com/repos/nextcloud-libraries/rector/zipball/4a8165c10db30c0ca63711a44a4635f577cdcbe4",
+                "reference": "4a8165c10db30c0ca63711a44a4635f577cdcbe4",
                 "shasum": ""
             },
             "require": {
                 "nextcloud/ocp": ">=27",
-                "php": "^8.1",
-                "rector/rector": "^2.0.4",
+                "php": "^8.2",
+                "rector/rector": "^2.8.4",
                 "webmozart/assert": "^1.11"
             },
             "require-dev": {
                 "phpunit/phpunit": "^10.5",
-                "ramsey/devtools": "^2.0"
+                "ramsey/devtools": "^2.1"
             },
             "type": "library",
             "extra": {
@@ -117,17 +117,18 @@
             ],
             "support": {
                 "issues": "https://github.com/nextcloud-libraries/rector/issues",
-                "source": "https://github.com/nextcloud-libraries/rector/tree/v0.5.2"
+                "source": "https://github.com/nextcloud-libraries/rector/tree/v0.6.0"
             },
-            "time": "2026-06-15T06:39:12+00:00"
+            "time": "2026-11-29T18:43:44+00:00",
+            "published-time": "2026-11-29T18:44:29+00:00"
         },
         {
             "name": "phpstan/phpstan",
-            "version": "2.2.2",
+            "version": "2.4.0",
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/phpstan/phpstan/zipball/e5cc34d491a90e79c216d824f60fe21fd4d93bd6",
-                "reference": "e5cc34d491a90e79c216d824f60fe21fd4d93bd6",
+                "url": "https://api.github.com/repos/phpstan/phpstan/zipball/ea68c21b4f16a6969196a8c663dcf58e7bae5504",
+                "reference": "ea68c21b4f16a6969196a8c663dcf58e7bae5504",
                 "shasum": ""
             },
             "require": {
@@ -183,7 +184,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-06-05T09:00:01+00:00"
+            "time": "2026-12-04T09:27:29+00:00",
+            "published-time": "2026-12-04T09:28:08+00:00"
         },
         {
             "name": "psr/clock",
@@ -493,30 +495,28 @@
         },
         {
             "name": "rector/rector",
-            "version": "2.4.6",
+            "version": "2.9.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/rectorphp/rector.git",
-                "reference": "9b9e5c76618e4d359f65b54ca2eabcad3d1761ee"
+                "reference": "46b7a6fc58f6ee2a297fd30ef539f8c0c45aaa22"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/rectorphp/rector/zipball/9b9e5c76618e4d359f65b54ca2eabcad3d1761ee",
-                "reference": "9b9e5c76618e4d359f65b54ca2eabcad3d1761ee",
+                "url": "https://api.github.com/repos/rectorphp/rector/zipball/46b7a6fc58f6ee2a297fd30ef539f8c0c45aaa22",
+                "reference": "46b7a6fc58f6ee2a297fd30ef539f8c0c45aaa22",
                 "shasum": ""
             },
             "require": {
                 "php": "^7.4|^8.0",
-                "phpstan/phpstan": "^2.2.2"
+                "phpstan/phpstan": "^2.4"
             },
             "conflict": {
                 "rector/rector-doctrine": "*",
                 "rector/rector-downgrade-php": "*",
+                "rector/rector-pest": "*",
                 "rector/rector-phpunit": "*",
                 "rector/rector-symfony": "*"
-            },
-            "suggest": {
-                "ext-dom": "To manipulate phpunit.xml via the custom-rule command"
             },
             "bin": [
                 "bin/rector"
@@ -541,7 +541,7 @@
             ],
             "support": {
                 "issues": "https://github.com/rectorphp/rector/issues",
-                "source": "https://github.com/rectorphp/rector/tree/2.4.6"
+                "source": "https://github.com/rectorphp/rector/tree/2.9.3"
             },
             "funding": [
                 {
@@ -549,7 +549,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-06-17T11:56:28+00:00"
+            "time": "2026-12-04T16:49:31+00:00",
+            "published-time": "2026-12-04T16:49:39+00:00"
         },
         {
             "name": "webmozart/assert",
@@ -620,5 +621,5 @@
     "platform-overrides": {
         "php": "8.2"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
