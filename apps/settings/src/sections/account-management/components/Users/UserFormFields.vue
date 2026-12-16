@@ -10,6 +10,7 @@ import { t } from '@nextcloud/l10n'
 import { computed, inject, ref } from 'vue'
 import NcPasswordField from '@nextcloud/vue/components/NcPasswordField'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import UserFormDepartments from './UserFormDepartments.vue'
 import UserFormGroups from './UserFormGroups.vue'
 import UserFormLanguage from './UserFormLanguage.vue'
 import UserFormManager from './UserFormManager.vue'
@@ -22,6 +23,8 @@ interface FieldConfig {
 	password?: { show?: boolean, label?: string, required?: boolean }
 	email?: { label?: string, required?: boolean }
 	showPasswordEmailHint?: boolean
+	/** Show the departments the account works in and manages */
+	departments?: { show?: boolean }
 }
 
 const props = withDefaults(defineProps<{
@@ -165,7 +168,12 @@ defineExpose({ focusField })
 		<UserFormGroups />
 		<UserFormQuota :quotaOptions="quotaOptions" />
 		<UserFormLanguage />
-		<UserFormManager />
+		<template v-if="fieldConfig.departments?.show">
+			<UserFormDepartments field="departments" :label="t('settings', 'Departments')" />
+			<UserFormDepartments field="managedDepartments" :label="t('settings', 'Manages')" />
+		</template>
+		<!-- The lead of the account's department is its manager, set by hand only without a department -->
+		<UserFormManager v-if="!fieldConfig.departments?.show || formData.departments.length === 0" />
 
 		<!-- Catch-all for validation errors on NcSelect-based fields (groups, quota, etc.) -->
 		<div

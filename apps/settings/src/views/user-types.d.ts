@@ -25,6 +25,9 @@ export interface IUser {
 	firstLoginTimestamp: number
 	lastLoginTimestamp: number
 	manager: string
+	/** Department paths, top level first */
+	departments?: string[][]
+	managedDepartments?: string[][]
 	enabled: boolean
 	backendCapabilities: {
 		setPassword: boolean
