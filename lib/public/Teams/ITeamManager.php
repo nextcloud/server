@@ -52,6 +52,21 @@ interface ITeamManager {
 	public function getTeamsForResource(string $providerId, string $resourceId, string $userId): array;
 
 	/**
+	 * Returns whether the resource is pinned to the given team's navigation.
+	 *
+	 * This does not check membership. Callers must check access before exposing
+	 * the result to a user. Pins are checked even if the provider is unavailable.
+	 *
+	 * @param string $teamId ID of the team whose navigation is being checked
+	 * @param string $providerId ID of the resource provider
+	 * @param string $resourceId Provider-local resource ID
+	 * @throws \InvalidArgumentException If a resource identifier cannot be pinned
+	 * @return bool False if the resource is not pinned or the Teams backend is unavailable
+	 * @since 36.0.0
+	 */
+	public function isResourceInTeamNavigation(string $teamId, string $providerId, string $resourceId): bool;
+
+	/**
 	 * Returns all team resources for the given teams, user and resource
 	 *
 	 * @return array<string, list<TeamResource>>
