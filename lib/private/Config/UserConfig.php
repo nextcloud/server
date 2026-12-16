@@ -1804,7 +1804,6 @@ class UserConfig implements IUserConfig {
 	 * @param string $prefKey assert config key fit in database
 	 * @param bool $allowEmptyUser
 	 * @param bool $allowEmptyApp $app can be empty string
-	 * @param ValueType|null $valueType assert value type is only one type
 	 * @throws InvalidArgumentException if userId, app, or prefKey is invalid (too long, or empty string)
 	 */
 	private function assertParams(
@@ -2074,7 +2073,7 @@ class UserConfig implements IUserConfig {
 	 * manage ConfigLexicon behavior based on strictness set in IConfigLexicon
 	 *
 	 * @param Strictness|null $strictness
-	 * @param string $line
+	 * @param string $configAppKey
 	 *
 	 * @return bool TRUE if conflict can be fully ignored
 	 * @throws UnknownKeyException
