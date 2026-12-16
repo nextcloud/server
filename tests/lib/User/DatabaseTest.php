@@ -16,11 +16,12 @@ use OCP\HintException;
 use OCP\IConfig;
 use OCP\Security\Events\ValidatePasswordPolicyEvent;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Class DatabaseTest
  */
-#[\PHPUnit\Framework\Attributes\Group('DB')]
+#[Group('DB')]
 class DatabaseTest extends Backend {
 	/** @var array */
 	private $users;
