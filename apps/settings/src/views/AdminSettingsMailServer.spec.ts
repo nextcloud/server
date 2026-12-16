@@ -8,6 +8,7 @@ import type { PropType } from 'vue'
 
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import AdminSettingsMailServer from './AdminSettingsMailServer.vue'
 
 type Mode = 'enabled' | 'disabled' | 'custom'
 
@@ -20,7 +21,10 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@nextcloud/initial-state', () => ({
-	loadState: (_app: string, key: string) => {
+	loadState: (app: string, key: string) => {
+		if (app === 'core' && key === 'capabilities') {
+			return {}
+		}
 		if (key === 'settingsAdminMail') {
 			return {
 				configIsReadonly: false,
@@ -75,21 +79,19 @@ vi.mock('@nextcloud/vue/components/NcSelect', async () => {
 					on: {
 						change: (event: Event) => this.$emit('input', this.options.find((option) => option.id === (event.target as HTMLSelectElement).value)),
 					},
-  			}, this.options.map((option) => h('option', { key: option.id, domProps: { value: option.id } }, option.label)))
+				}, this.options.map((option) => h('option', { key: option.id, domProps: { value: option.id } }, option.label)))
 			},
 		}),
 	}
 })
 
-async function mountMail(mode: Mode) {
+function mountMail(mode: Mode) {
 	mocks.mode = mode
-	const component = await import('./AdminSettingsMailServer.vue')
-	return mount(component.default)
+	return mount(AdminSettingsMailServer)
 }
 
 describe('mail certificate verification', () => {
 	beforeEach(() => {
-		vi.resetModules()
 		mocks.post.mockReset().mockResolvedValue({})
 		mocks.confirmPassword.mockReset().mockResolvedValue(undefined)
 	})
