@@ -315,10 +315,6 @@ export default {
 	},
 
 	watch: {
-		callbacks() {
-			this.$nextTick(() => this.rerenderPanels())
-		},
-
 		layout() {
 			if (this.modal && !this.isModalDragging) {
 				this.modalPanelList = this.getSortedPanelObjects()
@@ -376,6 +372,7 @@ export default {
 		 */
 		register(app, callback) {
 			this.callbacks[app] = callback
+			this.$nextTick(() => this.rerenderPanels())
 		},
 
 		registerStatus(app, callback) {
