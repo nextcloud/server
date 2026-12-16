@@ -179,6 +179,7 @@ OC.L10N.register(
     "Select LDAP Config" : "Vybrať LDAP konfiguráciu",
     "Create New Config" : "Vytvoriť novú konfiguráciu",
     "Create configuration" : "Vytvoriť konfiguráciu",
+    "Configuration-independent settings" : "Nastavenia nezávislé od konfigurácie",
     "When switched on, users imported from LDAP which are then missing will be disabled" : "Po zapnutí budú používatelia importovaní z LDAP, ktorí tam neskôr chýbajú, zakázaní",
     "Disable users missing from LDAP" : "Zakázať používateľov chýbajúcich v LDAP",
     "Username-LDAP User Mapping" : "Mapovanie používateľských mien na používateľov LDAP",

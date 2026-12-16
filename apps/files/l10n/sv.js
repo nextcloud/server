@@ -71,6 +71,7 @@ OC.L10N.register(
     "Ownership transfer done" : "Överföring av ägarskap slutförd",
     "Your ownership transfer of {path} to {user} has completed." : "Överföringen av ägarskapet för {path} till {user} är slutförd.",
     "The ownership transfer of {path} from {user} has completed." : "Överföringen av ägarskapet för {path} från {user} är slutförd.",
+    "File or folder" : "Fil eller mapp",
     "Name" : "Namn",
     "Owner" : "Ägare",
     "Path" : "Sökväg",
