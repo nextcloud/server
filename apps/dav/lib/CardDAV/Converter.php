@@ -182,8 +182,8 @@ class Converter {
 			]));
 		}
 
-		foreach ($user->getTeams() as $team) {
-			$vCard->add(new Text($vCard, 'X-NC-TEAM', $team, [
+		foreach ($user->getDepartments() as $department) {
+			$vCard->add(new Text($vCard, 'X-NC-DEPARTMENT', $department, [
 				'X-NC-SCOPE' => IAccountManager::SCOPE_LOCAL,
 			]));
 		}

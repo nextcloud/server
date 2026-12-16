@@ -124,14 +124,14 @@ class ConverterTest extends TestCase {
 		);
 	}
 
-	public function testTeamsProp(): void {
+	public function testDepartmentsProp(): void {
 		$user = $this->getUserMock('user', 'user@domain.tld', 'user@cloud.domain.tld');
-		$user->method('getTeams')->willReturn(['Files team', 'Viewer']);
-		$converter = new Converter($this->getAccountManager($user), $this->userManager, $this->urlGenerator, $this->logger);
+		$user->method('getDepartments')->willReturn(['Engineering', 'Viewer']);
+		$converter = new Converter($this->getAccountManager($user), $this->userManager, $this->urlGenerator, $this->logger, $this->config);
 
-		$teams = $converter->createCardFromUser($user)->select('X-NC-TEAM');
-		$this->assertSame(['Files team', 'Viewer'], array_values(array_map(static fn ($team) => $team->getValue(), $teams)));
-		$this->assertSame(IAccountManager::SCOPE_LOCAL, reset($teams)['X-NC-SCOPE']->getValue());
+		$departments = $converter->createCardFromUser($user)->select('X-NC-DEPARTMENT');
+		$this->assertSame(['Engineering', 'Viewer'], array_values(array_map(static fn ($department) => $department->getValue(), $departments)));
+		$this->assertSame(IAccountManager::SCOPE_LOCAL, reset($departments)['X-NC-SCOPE']->getValue());
 	}
 
 	protected function compareData(array $expected, array $data): void {

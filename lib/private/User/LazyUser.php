@@ -216,12 +216,12 @@ class LazyUser implements IUser {
 	}
 
 	#[\Override]
-	public function getTeams(): array {
-		return $this->getUser()->getTeams();
+	public function getDepartments(): array {
+		return $this->getUser()->getDepartments();
 	}
 
 	#[\Override]
-	public function setTeams(array $teams): void {
-		$this->getUser()->setTeams($teams);
+	public function setDepartments(array $departments): void {
+		$this->getUser()->setDepartments($departments);
 	}
 }

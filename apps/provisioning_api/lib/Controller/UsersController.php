@@ -123,26 +123,26 @@ class UsersController extends AUserDataOCSController {
 	}
 
 	/**
-	 * Get the names of all the teams users work in, to suggest them when editing a user
+	 * Get the names of all the departments users work in, to suggest them when editing a user
 	 *
-	 * @return DataResponse<Http::STATUS_OK, array{teams: list<string>}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{departments: list<string>}, array{}>
 	 *
-	 * 200: Team names returned
+	 * 200: Department names returned
 	 */
 	#[NoAdminRequired]
-	public function getTeams(): DataResponse {
+	public function getDepartments(): DataResponse {
 		// one spelling per name, so suggestions steer towards the existing one
-		$teams = [];
-		foreach ($this->userConfig->getValuesByUsers('settings', 'teams', ValueType::ARRAY) as $userTeams) {
-			foreach (is_array($userTeams) ? $userTeams : [] as $team) {
-				if (is_string($team)) {
-					$teams[mb_strtolower($team)] ??= $team;
+		$departments = [];
+		foreach ($this->userConfig->getValuesByUsers('settings', 'departments', ValueType::ARRAY) as $userDepartments) {
+			foreach (is_array($userDepartments) ? $userDepartments : [] as $department) {
+				if (is_string($department)) {
+					$departments[mb_strtolower($department)] ??= $department;
 				}
 			}
 		}
-		ksort($teams, SORT_NATURAL);
+		ksort($departments, SORT_NATURAL);
 
-		return new DataResponse(['teams' => array_values($teams)]);
+		return new DataResponse(['departments' => array_values($departments)]);
 	}
 
 	/**
@@ -1026,7 +1026,7 @@ class UsersController extends AUserDataOCSController {
 	 * @param string|null $quota New quota e.g. "5 GB" (null = no change)
 	 * @param string|null $language Language code e.g. "de" (null = no change)
 	 * @param string|null $manager Manager user ID (null = no change, '' = clear)
-	 * @param list<string>|null $teams Names of the teams the user works in (null = no change, [] = remove all)
+	 * @param list<string>|null $departments Names of the departments the user works in (null = no change, [] = remove all)
 	 * @param list<string>|null $groups Group IDs to assign (null = no change, [] = remove all)
 	 * @param list<string>|null $subadminGroups Subadmin group IDs (null = no change, [] = remove all)
 	 * @return DataResponse<Http::STATUS_OK, Provisioning_APIUserDetails, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, array{errors: array<string, string>}, array{}>
@@ -1046,7 +1046,7 @@ class UsersController extends AUserDataOCSController {
 		?string $quota = null,
 		?string $language = null,
 		?string $manager = null,
-		?array $teams = null,
+		?array $departments = null,
 		?array $groups = null,
 		?array $subadminGroups = null,
 	): DataResponse {
@@ -1180,8 +1180,8 @@ class UsersController extends AUserDataOCSController {
 			$errors['manager'] = $this->l10n->t('Insufficient permissions to change manager');
 		}
 
-		if ($teams !== null && !$canEditOther) {
-			$errors['teams'] = $this->l10n->t('Insufficient permissions to change teams');
+		if ($departments !== null && !$canEditOther) {
+			$errors['departments'] = $this->l10n->t('Insufficient permissions to change departments');
 		}
 
 		if (!empty($errors)) {
@@ -1222,8 +1222,8 @@ class UsersController extends AUserDataOCSController {
 			$targetUser->setManagerUids(array_filter([$manager]));
 		}
 
-		if ($teams !== null) {
-			$targetUser->setTeams(array_values(array_filter($teams, 'is_string')));
+		if ($departments !== null) {
+			$targetUser->setDepartments(array_values(array_filter($departments, 'is_string')));
 		}
 
 		if ($groups !== null) {

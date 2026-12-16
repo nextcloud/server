@@ -307,19 +307,19 @@ interface IUser {
 	public function setManagerUids(array $uids): void;
 
 	/**
-	 * Get the names of the teams the user works in, as set by an administrator.
-	 * These are organizational teams used in the org chart, not Teams (circles).
+	 * Get the names of the departments the user works in, as set by an administrator.
+	 * They group people in the org chart, next to their manager.
 	 *
 	 * @return list<string>
 	 * @since 36.0.0
 	 */
-	public function getTeams(): array;
+	public function getDepartments(): array;
 
 	/**
-	 * Set the names of the teams the user works in
+	 * Set the names of the departments the user works in
 	 *
-	 * @param list<string> $teams empty and duplicate names are dropped
+	 * @param list<string> $departments empty and duplicate names are dropped
 	 * @since 36.0.0
 	 */
-	public function setTeams(array $teams): void;
+	public function setDepartments(array $departments): void;
 }

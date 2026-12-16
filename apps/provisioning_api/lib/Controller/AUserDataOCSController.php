@@ -52,7 +52,7 @@ abstract class AUserDataOCSController extends OCSController {
 	public const USER_FIELD_PASSWORD = 'password';
 	public const USER_FIELD_QUOTA = 'quota';
 	public const USER_FIELD_MANAGER = 'manager';
-	public const USER_FIELD_TEAMS = 'teams';
+	public const USER_FIELD_DEPARTMENTS = 'departments';
 	public const USER_FIELD_NOTIFICATION_EMAIL = 'notify_email';
 
 	public function __construct(
@@ -131,7 +131,7 @@ abstract class AUserDataOCSController extends OCSController {
 		$data[self::USER_FIELD_QUOTA] = $this->fillStorageInfo($targetUserObject);
 		$managers = $this->getManagers($targetUserObject);
 		$data[self::USER_FIELD_MANAGER] = empty($managers) ? '' : $managers[0];
-		$data[self::USER_FIELD_TEAMS] = $targetUserObject->getTeams();
+		$data[self::USER_FIELD_DEPARTMENTS] = $targetUserObject->getDepartments();
 
 		try {
 			if ($includeScopes) {

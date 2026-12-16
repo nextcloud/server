@@ -152,7 +152,7 @@
                     "quota",
                     "role",
                     "subadmin",
-                    "teams",
+                    "departments",
                     "timezone",
                     "twitter",
                     "bluesky",
@@ -311,7 +311,7 @@
                             "type": "string"
                         }
                     },
-                    "teams": {
+                    "departments": {
                         "type": "array",
                         "items": {
                             "type": "string"
@@ -4561,10 +4561,10 @@
                 }
             }
         },
-        "/ocs/v2.php/cloud/user/teams": {
+        "/ocs/v2.php/cloud/user/departments": {
             "get": {
-                "operationId": "users-get-teams",
-                "summary": "Get the names of all the teams users work in, to suggest them when editing a user",
+                "operationId": "users-get-departments",
+                "summary": "Get the names of all the departments users work in, to suggest them when editing a user",
                 "tags": [
                     "users"
                 ],
@@ -4590,7 +4590,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Team names returned",
+                        "description": "Department names returned",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4612,10 +4612,10 @@
                                                 "data": {
                                                     "type": "object",
                                                     "required": [
-                                                        "teams"
+                                                        "departments"
                                                     ],
                                                     "properties": {
-                                                        "teams": {
+                                                        "departments": {
                                                             "type": "array",
                                                             "items": {
                                                                 "type": "string"
@@ -4935,11 +4935,11 @@
                                         "default": null,
                                         "description": "Manager user ID (null = no change, '' = clear)"
                                     },
-                                    "teams": {
+                                    "departments": {
                                         "type": "array",
                                         "nullable": true,
                                         "default": null,
-                                        "description": "Names of the teams the user works in (null = no change, [] = remove all)",
+                                        "description": "Names of the departments the user works in (null = no change, [] = remove all)",
                                         "items": {
                                             "type": "string"
                                         }

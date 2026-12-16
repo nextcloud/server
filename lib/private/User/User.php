@@ -50,7 +50,7 @@ use Psr\Log\LoggerInterface;
 
 class User implements IUser {
 	private const string CONFIG_KEY_MANAGERS = 'manager';
-	private const string CONFIG_KEY_TEAMS = 'teams';
+	private const string CONFIG_KEY_DEPARTMENTS = 'departments';
 
 	private IConfig $config;
 	private IUserConfig $userConfig;
@@ -627,25 +627,25 @@ class User implements IUser {
 	}
 
 	#[\Override]
-	public function getTeams(): array {
+	public function getDepartments(): array {
 		/** @var list<string> */
-		return $this->userConfig->getValueArray($this->uid, 'settings', self::CONFIG_KEY_TEAMS, []);
+		return $this->userConfig->getValueArray($this->uid, 'settings', self::CONFIG_KEY_DEPARTMENTS, []);
 	}
 
 	#[\Override]
-	public function setTeams(array $teams): void {
-		$teams = array_values(array_unique(array_filter(array_map('trim', $teams), static fn (string $team): bool => $team !== '')));
-		$oldTeams = $this->getTeams();
-		if ($teams === $oldTeams) {
+	public function setDepartments(array $departments): void {
+		$departments = array_values(array_unique(array_filter(array_map('trim', $departments), static fn (string $department): bool => $department !== '')));
+		$oldDepartments = $this->getDepartments();
+		if ($departments === $oldDepartments) {
 			return;
 		}
 
-		if ($teams === []) {
-			$this->userConfig->deleteUserConfig($this->uid, 'settings', self::CONFIG_KEY_TEAMS);
+		if ($departments === []) {
+			$this->userConfig->deleteUserConfig($this->uid, 'settings', self::CONFIG_KEY_DEPARTMENTS);
 		} else {
-			$this->userConfig->setValueArray($this->uid, 'settings', self::CONFIG_KEY_TEAMS, $teams);
+			$this->userConfig->setValueArray($this->uid, 'settings', self::CONFIG_KEY_DEPARTMENTS, $departments);
 		}
-		$this->triggerChange('teams', $teams, $oldTeams);
+		$this->triggerChange('departments', $departments, $oldDepartments);
 	}
 
 	/**

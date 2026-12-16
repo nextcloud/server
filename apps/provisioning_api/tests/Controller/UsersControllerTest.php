@@ -1745,7 +1745,7 @@ class UsersControllerTest extends TestCase {
 			'profile_enabled' => '1',
 			'notify_email' => null,
 			'manager' => '',
-			'teams' => [],
+			'departments' => [],
 			'pronouns' => 'they/them',
 		];
 		$this->assertEquals($expected, $this->invokePrivate($this->api, 'getUserData', ['UID']));
@@ -1894,7 +1894,7 @@ class UsersControllerTest extends TestCase {
 			'profile_enabled' => '1',
 			'notify_email' => null,
 			'manager' => '',
-			'teams' => [],
+			'departments' => [],
 			'pronouns' => 'they/them',
 		];
 		$this->assertEquals($expected, $this->invokePrivate($this->api, 'getUserData', ['UID']));
@@ -2082,7 +2082,7 @@ class UsersControllerTest extends TestCase {
 			'profile_enabled' => '1',
 			'notify_email' => null,
 			'manager' => '',
-			'teams' => [],
+			'departments' => [],
 			'pronouns' => 'they/them',
 		];
 		$this->assertEquals($expected, $this->invokePrivate($this->api, 'getUserData', ['UID']));
@@ -3651,33 +3651,33 @@ class UsersControllerTest extends TestCase {
 		return $targetUser;
 	}
 
-	public function testEditUserMultiFieldTeams(): void {
+	public function testEditUserMultiFieldDepartments(): void {
 		$targetUser = $this->mockMultiFieldEditor(true);
-		$targetUser->expects($this->once())->method('setTeams')->with(['Files team', 'Viewer']);
+		$targetUser->expects($this->once())->method('setDepartments')->with(['Engineering', 'Viewer']);
 
-		$result = $this->api->editUserMultiField('targetuser', teams: ['Files team', 'Viewer']);
+		$result = $this->api->editUserMultiField('targetuser', departments: ['Engineering', 'Viewer']);
 		$this->assertSame(Http::STATUS_OK, $result->getStatus());
 	}
 
-	public function testEditUserMultiFieldOwnTeamsIsRefused(): void {
+	public function testEditUserMultiFieldOwnDepartmentsIsRefused(): void {
 		$targetUser = $this->mockMultiFieldEditor(false);
-		$targetUser->expects($this->never())->method('setTeams');
+		$targetUser->expects($this->never())->method('setDepartments');
 
-		$result = $this->api->editUserMultiField('targetuser', teams: ['Files team']);
+		$result = $this->api->editUserMultiField('targetuser', departments: ['Engineering']);
 		$this->assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $result->getStatus());
-		$this->assertArrayHasKey('teams', $result->getData()['errors']);
+		$this->assertArrayHasKey('departments', $result->getData()['errors']);
 	}
 
-	public function testGetTeams(): void {
+	public function testGetDepartments(): void {
 		$this->userConfig->method('getValuesByUsers')
-			->with('settings', 'teams')
+			->with('settings', 'departments')
 			->willReturn([
-				'alice' => ['Viewer', 'files team'],
-				'bob' => ['Files team', 'Viewer'],
+				'alice' => ['Viewer', 'engineering'],
+				'bob' => ['Engineering', 'Viewer'],
 				'carol' => 'not a list',
 			]);
 
-		$this->assertSame(['files team', 'Viewer'], $this->api->getTeams()->getData()['teams']);
+		$this->assertSame(['engineering', 'Viewer'], $this->api->getDepartments()->getData()['departments']);
 	}
 
 	public function testEditUserMultiFieldClearDisplayNameResetsToUserId(): void {
@@ -5833,6 +5833,7 @@ class UsersControllerTest extends TestCase {
 			$this->appManager,
 			$this->appConfig,
 			$this->groupDisplayNameCache,
+			$this->userConfig,
 		);
 
 		$this->assertSame([
