@@ -18,6 +18,7 @@ use OC\Group\DisplayNameCache as GroupDisplayNameCache;
 use OC\Group\Group;
 use OC\KnownUser\KnownUserService;
 use OC\User\Backend;
+use OC\User\DepartmentLeads;
 use OCA\Provisioning_API\ResponseDefinitions;
 use OCA\Settings\Mailer\NewUserMailHelper;
 use OCA\Settings\Settings\Admin\Users;
@@ -36,8 +37,6 @@ use OCP\AppFramework\OCS\OCSException;
 use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\AppFramework\OCS\OCSNotFoundException;
 use OCP\AppFramework\OCSController;
-use OCP\Config\IUserConfig;
-use OCP\Config\ValueType;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\IRootFolder;
 use OCP\Group\ISubAdmin;
@@ -103,7 +102,7 @@ class UsersController extends AUserDataOCSController {
 		private IAppManager $appManager,
 		private IAppConfig $appConfig,
 		GroupDisplayNameCache $groupDisplayNameCache,
-		private IUserConfig $userConfig,
+		private DepartmentLeads $departmentLeads,
 	) {
 		parent::__construct(
 			$appName,
@@ -123,26 +122,15 @@ class UsersController extends AUserDataOCSController {
 	}
 
 	/**
-	 * Get the names of all the departments users work in, to suggest them when editing a user
+	 * Get every department in use, as paths from the top level down, to suggest them when editing a user
 	 *
-	 * @return DataResponse<Http::STATUS_OK, array{departments: list<string>}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{departments: list<list<string>>}, array{}>
 	 *
-	 * 200: Department names returned
+	 * 200: Department paths returned
 	 */
 	#[NoAdminRequired]
 	public function getDepartments(): DataResponse {
-		// one spelling per name, so suggestions steer towards the existing one
-		$departments = [];
-		foreach ($this->userConfig->getValuesByUsers('settings', 'departments', ValueType::ARRAY) as $userDepartments) {
-			foreach (is_array($userDepartments) ? $userDepartments : [] as $department) {
-				if (is_string($department)) {
-					$departments[mb_strtolower($department)] ??= $department;
-				}
-			}
-		}
-		ksort($departments, SORT_NATURAL);
-
-		return new DataResponse(['departments' => array_values($departments)]);
+		return new DataResponse(['departments' => $this->departmentLeads->getAllPaths()]);
 	}
 
 	/**
@@ -1026,7 +1014,8 @@ class UsersController extends AUserDataOCSController {
 	 * @param string|null $quota New quota e.g. "5 GB" (null = no change)
 	 * @param string|null $language Language code e.g. "de" (null = no change)
 	 * @param string|null $manager Manager user ID (null = no change, '' = clear)
-	 * @param list<string>|null $departments Names of the departments the user works in (null = no change, [] = remove all)
+	 * @param list<list<string>>|null $departments Departments the user works in, each a path of names from the top level down (null = no change, [] = remove all)
+	 * @param list<list<string>>|null $managedDepartments Departments the user manages, as paths (null = no change, [] = remove all)
 	 * @param list<string>|null $groups Group IDs to assign (null = no change, [] = remove all)
 	 * @param list<string>|null $subadminGroups Subadmin group IDs (null = no change, [] = remove all)
 	 * @return DataResponse<Http::STATUS_OK, Provisioning_APIUserDetails, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, array{errors: array<string, string>}, array{}>
@@ -1047,6 +1036,7 @@ class UsersController extends AUserDataOCSController {
 		?string $language = null,
 		?string $manager = null,
 		?array $departments = null,
+		?array $managedDepartments = null,
 		?array $groups = null,
 		?array $subadminGroups = null,
 	): DataResponse {
@@ -1184,6 +1174,10 @@ class UsersController extends AUserDataOCSController {
 			$errors['departments'] = $this->l10n->t('Insufficient permissions to change departments');
 		}
 
+		if ($managedDepartments !== null && !$canEditOther) {
+			$errors['managedDepartments'] = $this->l10n->t('Insufficient permissions to change the managed departments');
+		}
+
 		if (!empty($errors)) {
 			return new DataResponse(['errors' => $errors], Http::STATUS_UNPROCESSABLE_ENTITY);
 		}
@@ -1223,7 +1217,11 @@ class UsersController extends AUserDataOCSController {
 		}
 
 		if ($departments !== null) {
-			$targetUser->setDepartments(array_values(array_filter($departments, 'is_string')));
+			$targetUser->setDepartments(DepartmentLeads::normalize($departments));
+		}
+
+		if ($managedDepartments !== null) {
+			$targetUser->setManagedDepartments(DepartmentLeads::normalize($managedDepartments));
 		}
 
 		if ($groups !== null) {

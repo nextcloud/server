@@ -56,6 +56,7 @@ class Converter {
 		$vCard->UID = $uid;
 
 		$publish = false;
+		$organisation = '';
 
 		foreach ($userProperties as $property) {
 			if ($property->getName() !== IAccountManager::PROPERTY_AVATAR && empty($property->getValue())) {
@@ -128,6 +129,7 @@ class Converter {
 					break;
 				case IAccountManager::PROPERTY_ORGANISATION:
 					$vCard->add(new Text($vCard, 'ORG', $property->getValue(), ['X-NC-SCOPE' => $scope]));
+					$organisation = $property->getValue();
 					break;
 				case IAccountManager::PROPERTY_ROLE:
 					$vCard->add(new Text($vCard, 'TITLE', $property->getValue(), ['X-NC-SCOPE' => $scope]));
@@ -182,8 +184,9 @@ class Converter {
 			]));
 		}
 
+		// One ORG per department, its path as the organizational units (RFC 6350 6.6.4)
 		foreach ($user->getDepartments() as $department) {
-			$vCard->add(new Text($vCard, 'X-NC-DEPARTMENT', $department, [
+			$vCard->add(new Text($vCard, 'ORG', [$organisation, ...$department], [
 				'X-NC-SCOPE' => IAccountManager::SCOPE_LOCAL,
 			]));
 		}

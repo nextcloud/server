@@ -96,6 +96,7 @@
                     "lastLoginTimestamp",
                     "lastLogin",
                     "locale",
+                    "managedDepartments",
                     "manager",
                     "notify_email",
                     "organisation",
@@ -215,6 +216,15 @@
                     "locale": {
                         "type": "string"
                     },
+                    "managedDepartments": {
+                        "type": "array",
+                        "items": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    },
                     "manager": {
                         "type": "string"
                     },
@@ -267,7 +277,10 @@
                     "departments": {
                         "type": "array",
                         "items": {
-                            "type": "string"
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
                         }
                     },
                     "timezone": {

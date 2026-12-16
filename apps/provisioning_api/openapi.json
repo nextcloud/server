@@ -143,6 +143,7 @@
                     "lastLoginTimestamp",
                     "lastLogin",
                     "locale",
+                    "managedDepartments",
                     "manager",
                     "notify_email",
                     "organisation",
@@ -262,6 +263,15 @@
                     "locale": {
                         "type": "string"
                     },
+                    "managedDepartments": {
+                        "type": "array",
+                        "items": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    },
                     "manager": {
                         "type": "string"
                     },
@@ -314,7 +324,10 @@
                     "departments": {
                         "type": "array",
                         "items": {
-                            "type": "string"
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
                         }
                     },
                     "timezone": {
@@ -1966,7 +1979,7 @@
         "/ocs/v2.php/cloud/user/departments": {
             "get": {
                 "operationId": "users-get-departments",
-                "summary": "Get the names of all the departments users work in, to suggest them when editing a user",
+                "summary": "Get every department in use, as paths from the top level down, to suggest them when editing a user",
                 "tags": [
                     "users"
                 ],
@@ -1992,7 +2005,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Department names returned",
+                        "description": "Department paths returned",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2020,7 +2033,10 @@
                                                         "departments": {
                                                             "type": "array",
                                                             "items": {
-                                                                "type": "string"
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "string"
+                                                                }
                                                             }
                                                         }
                                                     }
@@ -2341,9 +2357,24 @@
                                         "type": "array",
                                         "nullable": true,
                                         "default": null,
-                                        "description": "Names of the departments the user works in (null = no change, [] = remove all)",
+                                        "description": "Departments the user works in, each a path of names from the top level down (null = no change, [] = remove all)",
                                         "items": {
-                                            "type": "string"
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
+                                        }
+                                    },
+                                    "managedDepartments": {
+                                        "type": "array",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Departments the user manages, as paths (null = no change, [] = remove all)",
+                                        "items": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
                                         }
                                     },
                                     "groups": {

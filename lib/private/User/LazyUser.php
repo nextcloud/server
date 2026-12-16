@@ -224,4 +224,14 @@ class LazyUser implements IUser {
 	public function setDepartments(array $departments): void {
 		$this->getUser()->setDepartments($departments);
 	}
+
+	#[\Override]
+	public function getManagedDepartments(): array {
+		return $this->getUser()->getManagedDepartments();
+	}
+
+	#[\Override]
+	public function setManagedDepartments(array $departments): void {
+		$this->getUser()->setManagedDepartments($departments);
+	}
 }
