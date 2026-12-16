@@ -218,15 +218,15 @@ class FileTest extends NodeTestCase {
 
 		$this->view->expects($this->once())
 			->method('fopen')
-			->with('/bar/foo', 'w')
+			->with('/bar/files/foo', 'w')
 			->willReturn($stream);
 
 		$this->view->expects($this->once())
 			->method('getFileInfo')
-			->with('/bar/foo')
+			->with('/bar/files/foo')
 			->willReturn($this->getFileInfo(['permissions' => Constants::PERMISSION_ALL]));
 
-		$node = new File($root, $this->view, '/bar/foo');
+		$node = new File($root, $this->view, '/bar/files/foo');
 		$fh = $node->fopen('w');
 		$this->assertEquals($stream, $fh);
 		fwrite($fh, 'bar');

@@ -71,6 +71,7 @@ OC.L10N.register(
     "Ownership transfer done" : "Prevod vlastníctva dokončený",
     "Your ownership transfer of {path} to {user} has completed." : "Prevod vami vlastnenej položky {path} na {user} bol dokončený.",
     "The ownership transfer of {path} from {user} has completed." : "Prevod vlastníctva položky {path} od {user} bol dokončený.",
+    "File or folder" : "Súbor alebo priečinok",
     "Name" : "Názov",
     "Owner" : "Vlastník",
     "Path" : "Cesta",

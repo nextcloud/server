@@ -9226,11 +9226,6 @@
       <code><![CDATA[$parts[1]]]></code>
     </PossiblyUndefinedArrayOffset>
   </file>
-  <file src="lib/private/Http/Client/DnsPinMiddleware.php">
-    <PossiblyFalseArgument>
-      <code><![CDATA[idn_to_utf8($hostName)]]></code>
-    </PossiblyFalseArgument>
-  </file>
   <file src="lib/private/Image.php">
     <FalsableReturnStatement>
       <code><![CDATA[ob_get_clean()]]></code>
@@ -9890,9 +9885,6 @@
     </PossiblyFalseOperand>
   </file>
   <file src="lib/private/Route/CachingRouter.php">
-    <PossiblyFalseArgument>
-      <code><![CDATA[json_encode($parameters)]]></code>
-    </PossiblyFalseArgument>
     <PossiblyNullArgument>
       <code><![CDATA[$this->root]]></code>
     </PossiblyNullArgument>
