@@ -220,8 +220,11 @@ class Manager {
 			$this->sendFeedbackToRemote($externalShare, 'accept');
 			$event = new FederatedShareAddedEvent($externalShare->getRemote());
 			$this->eventDispatcher->dispatchTyped($event);
-			$this->eventDispatcher->dispatchTyped(new InvalidateMountCacheEvent($user));
 			$result = true;
+		}
+
+		if ($result) {
+			$this->eventDispatcher->dispatchTyped(new InvalidateMountCacheEvent($user));
 		}
 
 		// Make sure the user has no notification for something that does not exist anymore.
@@ -253,6 +256,10 @@ class Manager {
 				$this->processNotification($externalShare, $user);
 				return false;
 			}
+		}
+
+		if ($result) {
+			$this->eventDispatcher->dispatchTyped(new InvalidateMountCacheEvent($user));
 		}
 
 		// Make sure the user has no notification for something that does not exist anymore.
