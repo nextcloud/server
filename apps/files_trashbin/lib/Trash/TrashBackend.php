@@ -19,9 +19,6 @@ use OCP\Files\Storage\IStorage;
 use OCP\IUser;
 
 class TrashBackend implements ITrashBackend {
-	/** @var array<string, string> */
-	private array $deletedFiles = [];
-
 	public function __construct(
 		private readonly IRootFolder $rootFolder,
 		private readonly Trashbin $trashbin,
@@ -80,9 +77,6 @@ class TrashBackend implements ITrashBackend {
 			return false;
 		}
 		$normalized = Filesystem::normalizePath($storage->getMountPoint() . '/' . $internalPath, true, false, true);
-		if (isset($this->deletedFiles[$normalized])) {
-			return false;
-		}
 
 		// only files deleted from the filesystem of the user that is set up go to the trash bin
 		$view = Filesystem::getView();
@@ -94,18 +88,12 @@ class TrashBackend implements ITrashBackend {
 			return false;
 		}
 
-		$this->deletedFiles[$normalized] = $normalized;
 		try {
-			$node = $this->rootFolder->get($normalized);
-			$result = $this->trashbin->moveToTrash($node, $user);
+			return $this->trashbin->moveToTrash($this->rootFolder->get($normalized), $user);
 		} catch (NotFoundException) {
 			// file has been deleted in between
-			$result = true;
-		} finally {
-			unset($this->deletedFiles[$normalized]);
+			return true;
 		}
-
-		return $result;
 	}
 
 	#[\Override]
