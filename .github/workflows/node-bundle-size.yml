@@ -94,23 +94,22 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/base.json
-          key: node-bundle-size-${{ hashFiles('build/bundle-size.mjs') }}-${{ steps.base.outputs.inputs }}
+          key: node-bundle-size-v2-${{ hashFiles('build/bundle-size.mjs') }}-${{ steps.base.outputs.inputs }}
 
       - name: Build base
         if: steps.cache.outputs.cache-hit != 'true'
         env:
           BASE_SHA: ${{ steps.base.outputs.sha }}
+        # Built in place like the pull request: a symlinked node_modules changes the chunking
         run: |
-          git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
-          cd "$RUNNER_TEMP/base"
-          if git diff --quiet "$BASE_SHA" "$GITHUB_SHA" -- package-lock.json; then
-            ln -s "$GITHUB_WORKSPACE/node_modules" node_modules
-          else
+          git checkout --force --detach "$BASE_SHA"
+          if ! git diff --quiet "$BASE_SHA" "$GITHUB_SHA" -- package-lock.json; then
             npm ci
           fi
           npm run build --ignore-scripts
-          cd "$GITHUB_WORKSPACE"
-          node build/bundle-size.mjs collect "$RUNNER_TEMP/base/dist" > "$RUNNER_TEMP/base.json"
+          mv dist "$RUNNER_TEMP/base-dist"
+          git checkout --force --detach "$GITHUB_SHA"
+          node build/bundle-size.mjs collect "$RUNNER_TEMP/base-dist" > "$RUNNER_TEMP/base.json"
 
       - name: Save base statistics
         if: steps.cache.outputs.cache-hit != 'true'
