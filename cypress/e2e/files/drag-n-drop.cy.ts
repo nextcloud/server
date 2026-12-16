@@ -6,6 +6,9 @@ describe('files: Drag and Drop', { testIsolation: true }, () => {
 			cy.login(user)
 		})
 		cy.visit('/apps/files')
+		// The drop notice is only mounted once the files list is loaded, and remounted
+		// (with its drag state reset) by every reload, so wait for the list to be ready.
+		getRowForFile('welcome.txt').should('be.visible')
 	})
 
 	it('can drop a file', () => {
