@@ -62,7 +62,11 @@ class SecurityHeaders implements ISetupCheck {
 
 		foreach ($urls as [$verb,$url,$validStatuses]) {
 			$works = null;
-			foreach ($this->runRequest($verb, $url, ['httpErrors' => false, 'httpsOnly' => true]) as $response) {
+			foreach ($this->runRequest($verb, $url, [
+				'httpErrors' => false,
+				'httpsOnly' => true,
+				'options' => ['allow_redirects' => ['protocols' => ['https']]],
+			]) as $response) {
 				// Check that the response status matches
 				if (!in_array($response->getStatusCode(), $validStatuses, true)) {
 					$works = false;

@@ -64,20 +64,15 @@ class SecurityHeadersTest extends TestCase {
 		$this->assertEquals(SetupResult::WARNING, $result->getSeverity());
 	}
 
-	public function testCannotCheckHeadersWhenOnlyHttpResponds(): void {
+	public function testNoHttpFallbackWhenHttpsFails(): void {
 		$this->config->method('getSystemValue')->with('trusted_domains', [])->willReturn(['nextcloud.local']);
 		$this->urlGenerator->method('getBaseUrl')->willReturn('http://nextcloud.local');
 		$this->urlGenerator->method('linkToRoute')->with('heartbeat')->willReturn('/heartbeat');
 		$client = $this->createMock(IClient::class);
 		$this->clientService->method('newClient')->willReturn($client);
-		$httpResponse = $this->createStub(IResponse::class);
-		$httpResponse->method('getStatusCode')->willReturn(200);
 		$requests = [];
-		$client->method('request')->willReturnCallback(static function (string $method, string $url, array $options) use (&$requests, $httpResponse): IResponse {
+		$client->method('request')->willReturnCallback(static function (string $method, string $url, array $options) use (&$requests): never {
 			$requests[] = [$url, $options['allow_redirects']['protocols'] ?? []];
-			if ($url === 'http://nextcloud.local/heartbeat') {
-				return $httpResponse;
-			}
 			throw new \RuntimeException('Connection timed out');
 		});
 

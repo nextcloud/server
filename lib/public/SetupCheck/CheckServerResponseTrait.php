@@ -100,8 +100,6 @@ trait CheckServerResponseTrait {
 	 *                                                                             'ignoreSSL' => true,
 	 *                                                                             // Ignore requests with HTTP errors (will not yield if request has a 4xx or 5xx response)
 	 *                                                                             'httpErrors' => true,
-	 *                                                                             // Only try HTTPS URLs and follow HTTPS redirects
-	 *                                                                             'httpsOnly' => false,
 	 *                                                                             // Additional options for the HTTP client (see `IClient`)
 	 *                                                                             'options' => [],
 	 *                                                                             ]
@@ -115,14 +113,9 @@ trait CheckServerResponseTrait {
 		$client = $this->clientService->newClient();
 		$requestOptions = $this->getRequestOptions($options['ignoreSSL'], $options['httpErrors']);
 		$requestOptions = array_merge($requestOptions, $options['options'] ?? []);
-		$httpsOnly = $options['httpsOnly'] ?? false;
-		$redirects = $requestOptions['allow_redirects'] ?? true;
-		if ($httpsOnly && $redirects) {
-			$requestOptions['allow_redirects'] = ['protocols' => ['https']] + (is_array($redirects) ? $redirects : []);
-		}
 
 		foreach ($this->getTestUrls($url, $isRootRequest) as $testURL) {
-			if ($httpsOnly && !str_starts_with(strtolower($testURL), 'https://')) {
+			if (($options['httpsOnly'] ?? false) && !str_starts_with(strtolower($testURL), 'https://')) {
 				continue;
 			}
 			try {
