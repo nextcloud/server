@@ -26,6 +26,14 @@ jobs:
         uses: actions/checkout@ee0669bd1cc54295c223e0bb666b733df41de1c5 # v2.7.0
         with:
           submodules: true
+      # Check out user_saml instead of downloading it from the app store at "occ app:enable",
+      # which fails at times ("Could not download app user_saml")
+      - name: Checkout user_saml
+        uses: actions/checkout@ee0669bd1cc54295c223e0bb666b733df41de1c5 # v2.7.0
+        with:
+          repository: nextcloud/user_saml
+          path: apps/user_saml
+          ref: stable-5.1
       - name: Pull images
         run: |
           docker pull icewind1991/samba-krb-test-dc
