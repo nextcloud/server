@@ -169,19 +169,15 @@ class UserConfig implements IUserConfig {
 	#[\Override]
 	public function hasKey(string $userId, string $app, string $key, ?bool $lazy = false): bool {
 		$this->assertParams($userId, $app, $key);
+		$this->matchAndApplyLexiconDefinition($userId, $app, $key, $lazy);
 		$this->loadConfig($userId, $lazy);
-		$this->matchAndApplyLexiconDefinition($userId, $app, $key);
 
 		if ($lazy === null) {
 			$appCache = $this->getValues($userId, $app);
 			return isset($appCache[$key]);
 		}
 
-		if ($lazy) {
-			return isset($this->lazyCache[$userId][$app][$key]);
-		}
-
-		return isset($this->fastCache[$userId][$app][$key]);
+		return $this->keyExistsInCache($userId, $app, $key, $lazy);
 	}
 
 	/**
@@ -253,16 +249,17 @@ class UserConfig implements IUserConfig {
 	#[\Override]
 	public function isLazy(string $userId, string $app, string $key): bool {
 		$this->matchAndApplyLexiconDefinition($userId, $app, $key);
+		$this->assertParams($userId, $app, $key);
 
 		// there is a huge probability the non-lazy config are already loaded
 		// meaning that we can start by only checking if a current non-lazy key exists
-		if ($this->hasKey($userId, $app, $key, false)) {
+		if ($this->keyExistsInCache($userId, $app, $key, false)) {
 			// meaning key is not lazy.
 			return false;
 		}
 
 		// as key is not found as non-lazy, we load and search in the lazy config
-		if ($this->hasKey($userId, $app, $key, true)) {
+		if ($this->keyExistsInCache($userId, $app, $key, true)) {
 			return true;
 		}
 
@@ -604,7 +601,7 @@ class UserConfig implements IUserConfig {
 		string $default = '',
 		?bool $lazy = false,
 	): string {
-		$this->matchAndApplyLexiconDefinition($userId, $app, $key);
+		$this->matchAndApplyLexiconDefinition($userId, $app, $key, $lazy);
 		try {
 			$lazy ??= $this->isLazy($userId, $app, $key);
 		} catch (UnknownKeyException) {
@@ -1972,6 +1969,18 @@ class UserConfig implements IUserConfig {
 		return $value;
 	}
 
+	/**
+	 * Probe the loaded caches for a config key, without applying the lexicon.
+	 * Used internally where re-entering hasKey() would recurse through the lexicon lookup.
+	 */
+	private function keyExistsInCache(string $userId, string $app, string $key, bool $lazy): bool {
+		$this->loadConfig($userId, $lazy);
+		if ($lazy) {
+			return isset($this->lazyCache[$userId][$app][$key]);
+		}
+		return isset($this->fastCache[$userId][$app][$key]);
+	}
+
 	private function getDecryptedSensitiveValue(string $userId, string $app, string $key, UserConfigEntry $entry): string {
 		try {
 			return $entry->getDecryptedSensitiveValue();
@@ -2035,7 +2044,7 @@ class UserConfig implements IUserConfig {
 		}
 
 		$enforcedValue = $this->config->getSystemValue('lexicon.default.userconfig.enforced', [])[$app][$key] ?? false;
-		if (!$enforcedValue && $this->hasKey($userId, $app, $key, $lazy)) {
+		if (!$enforcedValue && $this->keyExistsInCache($userId, $app, $key, $lazy)) {
 			// if key exists there should be no need to extract default
 			return true;
 		}
