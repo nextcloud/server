@@ -703,7 +703,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		$reflectionClass = new \ReflectionClass($this);
 		/** @psalm-suppress InternalMethod */
 		$reflectionMethod = $reflectionClass->getMethod($this->name());
-		$doc = $reflectionClass->getDocComment() . '\n' . $reflectionMethod->getDocComment();
+		$doc = ($reflectionClass->getDocComment() ?: '') . "\n" . ($reflectionMethod->getDocComment() ?: '');
 
 		if (class_exists(Group::class)) {
 			$attributes = array_map(function (\ReflectionAttribute $attribute): string {
