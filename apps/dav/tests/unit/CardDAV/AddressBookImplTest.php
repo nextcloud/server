@@ -108,16 +108,19 @@ class AddressBookImplTest extends TestCase {
 
 	public static function dataSystemAddressBookSearch(): array {
 		return [
-			'wildcard search' => [[], ['foo.vcf']],
-			'exact search' => [['wildcard' => false], ['foo.vcf', 'bar.vcf']],
-			'exact search with full match' => [['wildcard' => false, 'fullmatch' => true], ['foo.vcf', 'bar.vcf']],
-			'exact search without full match' => [['wildcard' => false, 'fullmatch' => false], ['foo.vcf']],
+			'wildcard search' => [[], true, ['foo.vcf']],
+			'wildcard search without restrictions' => [[], false, ['foo.vcf', 'bar.vcf']],
+			'exact search' => [['wildcard' => false], true, ['foo.vcf', 'bar.vcf']],
+			'exact search with full match' => [['wildcard' => false, 'fullmatch' => true], true, ['foo.vcf', 'bar.vcf']],
+			'exact search without full match' => [['wildcard' => false, 'fullmatch' => false], true, ['foo.vcf']],
+			'exact search without full match and restrictions' => [['wildcard' => false, 'fullmatch' => false], false, ['foo.vcf', 'bar.vcf']],
 		];
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataSystemAddressBookSearch')]
-	public function testSystemAddressBookSearch(array $options, array $expectedUris): void {
+	public function testSystemAddressBookSearch(array $options, bool $restricted, array $expectedUris): void {
 		$systemAddressBook = $this->createMock(SystemAddressbook::class);
+		$systemAddressBook->method('hasCardRestrictionsForSessionUser')->willReturn($restricted);
 		$systemAddressBook->method('filterCardUrisForSessionUser')
 			->with(['foo.vcf', 'bar.vcf'])
 			->willReturn(['foo.vcf']);

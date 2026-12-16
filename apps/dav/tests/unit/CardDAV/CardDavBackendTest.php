@@ -980,6 +980,7 @@ class CardDavBackendTest extends TestCase {
 	public function testSystemAddressBookSearchPaginatesVisibleCards(): void {
 		$this->seedSearchCards();
 		$systemAddressBook = $this->createMock(SystemAddressbook::class);
+		$systemAddressBook->method('hasCardRestrictionsForSessionUser')->willReturn(true);
 		$systemAddressBook->method('filterCardUrisForSessionUser')
 			->willReturnCallback(static fn (array $uris): array => array_diff($uris, ['uri0']));
 		$addressBook = new AddressBookImpl(

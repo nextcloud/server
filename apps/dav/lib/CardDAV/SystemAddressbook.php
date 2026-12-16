@@ -267,6 +267,17 @@ class SystemAddressbook extends AddressBook {
 	}
 
 	/**
+	 * Whether the enumeration settings of the share dialog hide any card from the session user.
+	 */
+	public function hasCardRestrictionsForSessionUser(): bool {
+		return $this->userSession->getUser()?->getBackendClassName() === 'Guests'
+			|| !$this->shareManager->allowEnumeration()
+			|| $this->shareManager->limitEnumerationToGroups()
+			|| $this->shareManager->limitEnumerationToPhone()
+			|| $this->shareManager->shareWithGroupMembersOnly();
+	}
+
+	/**
 	 * Applies the enumeration settings of the share dialog for the session user.
 	 *
 	 * @param string[] $cardUris

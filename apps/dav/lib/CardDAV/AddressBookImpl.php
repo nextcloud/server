@@ -101,7 +101,7 @@ class AddressBookImpl implements ICreateContactFromString, IAddressBookEnabled, 
 	#[\Override]
 	public function search($pattern, $searchProperties, $options) {
 		$fullMatch = ($options['wildcard'] ?? true) === false && ($options['fullmatch'] ?? true) !== false;
-		$filterCardUris = $this->addressBook instanceof SystemAddressbook && !$fullMatch
+		$filterCardUris = $this->addressBook instanceof SystemAddressbook && !$fullMatch && $this->addressBook->hasCardRestrictionsForSessionUser()
 			? $this->addressBook->filterCardUrisForSessionUser(...)
 			: null;
 		$results = $this->backend->search($this->getKey(), $pattern, $searchProperties, $options, $filterCardUris);
