@@ -210,7 +210,7 @@ class ManagerTest extends TestCase {
 				}
 			});
 
-		$manager = new Manager($this->config, $this->cacheFactory, $this->eventDispatcher, $this->logger);
+		$manager = new Manager($this->config, $this->oldDispatcher, $this->cacheFactory, $this->eventDispatcher);
 		$manager->registerBackend($backend);
 
 		$this->assertFalse($manager->checkPassword("foo\0", 'bar'));
@@ -367,7 +367,7 @@ class ManagerTest extends TestCase {
 			->with(\OC\User\Backend::CREATE_USER)
 			->willReturn(true);
 
-		$manager = new Manager($this->config, $this->cacheFactory, $this->eventDispatcher, $this->logger);
+		$manager = new Manager($this->config, $this->oldDispatcher, $this->cacheFactory, $this->eventDispatcher);
 		$manager->registerBackend($backend);
 
 		$this->expectException(\InvalidArgumentException::class, $exception);

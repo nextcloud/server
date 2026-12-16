@@ -200,11 +200,14 @@ describe('OC.Upload tests', function() {
 		});
 		it('shows conflict dialog when no client side conflict', function(done) {
 			var counter = 0;
-			conflictDialogStub.callsFake(function(){
-				counter++;
-				if(counter != 3) {
-					return $.Deferred().resolve().promise();
+			var submitted = false;
+			var checked = false;
+			// the upload without conflict is submitted asynchronously, wait for it and for the third dialog
+			var check = function() {
+				if (checked || counter < 3 || !submitted) {
+					return;
 				}
+				checked = true;
 				setTimeout(function() {
 					expect(conflictDialogStub.callCount).toEqual(3);
 					expect(conflictDialogStub.getCall(1).args[0].getFileName())
@@ -224,12 +227,27 @@ describe('OC.Upload tests', function() {
 					expect(result[2].submit.calledOnce).toEqual(true);
 					done();
 				}, 10);
+			};
+			conflictDialogStub.callsFake(function(){
+				counter++;
+				if(counter != 3) {
+					return $.Deferred().resolve().promise();
+				}
+				check();
 			});
 			var result = addFiles(uploader, [
 				{name: 'conflict.txt'},
 				{name: 'conflict2.txt'},
 				{name: 'noconflict.txt'}
 			]);
+			result[2].submit.callsFake(function() {
+				submitted = true;
+				check();
+			});
+			if (result[2].submit.called) {
+				submitted = true;
+				check();
+			}
 
 		});
 		it('cancels upload when skipping file in conflict mode', function(done) {
