@@ -271,6 +271,7 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 				'app' => 'sharebymail',
 				'exception' => $e,
 			]);
+			throw $e;
 		}
 
 		try {
