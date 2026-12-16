@@ -14,6 +14,7 @@ use OC\Files\Cache\CacheEntry;
 use OC\Files\Cache\Scanner;
 use OC\Files\Storage\Storage;
 use OC\Files\Storage\Temporary;
+use OCP\Console\Exception\InterruptedException;
 use OCP\Files\Cache\IScanner;
 use OCP\IDBConnection;
 use OCP\Server;
@@ -45,6 +46,22 @@ class ScannerTest extends TestCase {
 		$this->cache->clear();
 
 		parent::tearDown();
+	}
+
+	public function testInterruptedChildScanRollsBackTransaction(): void {
+		$this->storage->file_put_contents('child.txt', 'test');
+		$this->scanner->listen('\OC\Files\Cache\Scanner', 'scanFile', static function (string $path): void {
+			if ($path === 'child.txt') {
+				throw new InterruptedException();
+			}
+		});
+
+		try {
+			$this->scanner->scan('');
+			self::fail('Expected scan to be interrupted');
+		} catch (InterruptedException) {
+			self::assertFalse(Server::get(IDBConnection::class)->inTransaction());
+		}
 	}
 
 	public function testFile(): void {

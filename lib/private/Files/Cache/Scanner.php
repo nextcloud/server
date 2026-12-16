@@ -14,6 +14,7 @@ use OC\Files\Storage\Storage;
 use OC\Files\Storage\Wrapper\Encryption;
 use OC\Files\Storage\Wrapper\Jail;
 use OC\Hooks\BasicEmitter;
+use OCP\Console\Exception\InterruptedException;
 use OCP\Files\Cache\ICache;
 use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\Cache\IScanner;
@@ -508,7 +509,7 @@ class Scanner extends BasicEmitter implements IScanner {
 					'exception' => $ex,
 				]);
 				$exceptionOccurred = true;
-			} catch (LockedException $e) {
+			} catch (InterruptedException|LockedException $e) {
 				if ($this->useTransactions) {
 					$this->connection->rollback();
 				}
