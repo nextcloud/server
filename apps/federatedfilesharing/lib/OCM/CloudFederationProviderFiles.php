@@ -271,6 +271,9 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 			return match ($notificationType) {
 				'SHARE_ACCEPTED' => $this->unifiedShareHandler->shareAccepted($providerId, $notification),
 				'SHARE_DECLINED' => $this->unifiedShareHandler->shareDeclined($providerId, $notification),
+				// receiving instance still stores unified shares as legacy external shares ('oc_share_external'), so we use the legacy method
+				// TODO: create and use UnifiedShareHandler::shareUnshared() once the receiving instance stores unified shares
+				'SHARE_UNSHARED' => $this->unshare($providerId, $notification),
 				default => throw new BadRequestException([$notificationType]),
 			};
 		}

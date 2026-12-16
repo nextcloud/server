@@ -117,11 +117,12 @@ class UnifiedShareHandler {
 			$this->connection->commit();
 		} catch (Exception $exception) {
 			$this->connection->rollBack();
-			$this->sharingManager->discardPendingEvents();
 			throw $exception;
+		} finally {
+			// discard the queued PostShareRecipientRemovedEvent, otherwise SendFederatedUnshareListener
+			// would send SHARE_UNSHARED to the remote recipient, which already removed the share
+			$this->sharingManager->discardPendingEvents();
 		}
-
-		$this->sharingManager->dispatchPendingEvents();
 
 		$this->logger->info('Remote recipient {recipientId} declined share {shareId}', ['shareId' => $share->id, 'recipientId' => $recipient->id]);
 
