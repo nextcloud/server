@@ -225,7 +225,7 @@ class RequestHandlerControllerTest extends TestCase {
 
 	public function testReceiveNotificationWithSenderDomainConfirmsSharedSecretOrigin(): void {
 		$this->senderDomainAwareProvider->method('getFederationIdFromSharedSecret')
-			->with('secret', ['sharedSecret' => 'secret'])
+			->with('secret', ['sharedSecret' => 'secret', 'notificationType' => 'CIRCLES_EVENT', 'providerId' => null])
 			->willReturn('bob@remote.example');
 		$this->ocmDiscoveryService->expects($this->once())
 			->method('confirmRequestOrigin')
@@ -233,6 +233,24 @@ class RequestHandlerControllerTest extends TestCase {
 		$this->senderDomainAwareProvider->expects($this->once())->method('senderDomainAwareNotificationReceived')->willReturn([]);
 
 		$response = $this->controller->receiveNotification('CIRCLES_EVENT', 'circle', null, ['sharedSecret' => 'secret'], 'remote.example', null);
+
+		$this->assertSame(Http::STATUS_CREATED, $response->getStatus());
+	}
+
+	public function testReceiveNotificationPassesNotificationTypeAndProviderIdToIdentityCheck(): void {
+		$this->senderDomainAwareProvider->expects($this->once())
+			->method('getFederationIdFromSharedSecret')
+			->with('secret', ['sharedSecret' => 'secret', 'notificationType' => 'RESHARE_UNDO', 'providerId' => '6'])
+			->willReturn('bob@remote.example');
+		$this->ocmDiscoveryService->expects($this->once())
+			->method('confirmRequestOrigin')
+			->with($this->anything(), 'bob@remote.example');
+		$this->senderDomainAwareProvider->expects($this->once())
+			->method('notificationReceived')
+			->with('RESHARE_UNDO', '6', ['sharedSecret' => 'secret'])
+			->willReturn([]);
+
+		$response = $this->controller->receiveNotification('RESHARE_UNDO', 'circle', '6', ['sharedSecret' => 'secret'], null, null);
 
 		$this->assertSame(Http::STATUS_CREATED, $response->getStatus());
 	}
