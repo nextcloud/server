@@ -464,6 +464,8 @@ class Directory extends Node implements
 			throw new ServiceUnavailable($e->getMessage(), $e->getCode(), $e);
 		} catch (ForbiddenException $ex) {
 			throw new Forbidden($ex->getMessage(), $ex->getRetry(), $ex);
+		} catch (InvalidPathException $ex) {
+			throw new InvalidPath($ex->getMessage(), false, $ex);
 		} catch (LockedException $e) {
 			throw new FileLocked($e->getMessage(), $e->getCode(), $e);
 		}
@@ -504,6 +506,8 @@ class Directory extends Node implements
 				throw new ServiceUnavailable($e->getMessage(), $e->getCode(), $e);
 			} catch (ForbiddenException $ex) {
 				throw new Forbidden($ex->getMessage(), $ex->getRetry(), $ex);
+			} catch (InvalidPathException $ex) {
+				throw new InvalidPath($ex->getMessage(), false, $ex);
 			} catch (LockedException $e) {
 				throw new FileLocked($e->getMessage(), $e->getCode(), $e);
 			}

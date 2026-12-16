@@ -19,6 +19,7 @@ use OCA\DAV\Connector\Sabre\Directory;
 use OCA\DAV\Connector\Sabre\Exception\InvalidPath;
 use OCA\DAV\Connector\Sabre\File;
 use OCA\DAV\Connector\Sabre\ObjectTree;
+use OCP\Files\InvalidPathException;
 use OCP\Files\Mount\IMountManager;
 
 /**
@@ -84,6 +85,34 @@ class ObjectTreeTest extends \Test\TestCase {
 		$mountManager = Filesystem::getMountManager();
 		$objectTree->init($rootDir, $view, $mountManager);
 		$objectTree->copy($sourcePath, $targetPath);
+	}
+
+	public function testCopyInvalidPathFromStorage(): void {
+		$this->expectException(InvalidPath::class);
+		$this->expectExceptionMessage('Invalid path "b/foo:bar"');
+
+		$view = $this->createMock(View::class);
+		$view->method('file_exists')
+			->willReturn(false);
+		$view->method('copy')
+			->willThrowException(new InvalidPathException('Invalid path "b/foo:bar"'));
+
+		$info = $this->createMock(FileInfo::class);
+		$info->method('isCreatable')
+			->willReturn(true);
+		$view->method('getFileInfo')
+			->willReturn($info);
+		$view->method('getRelativePath')
+			->willReturn('');
+
+		$rootDir = new Directory($view, $info);
+		$objectTree = $this->getMockBuilder(ObjectTree::class)
+			->onlyMethods(['nodeExists', 'getNodeForPath'])
+			->setConstructorArgs([$rootDir, $view])
+			->getMock();
+
+		$objectTree->init($rootDir, $view, Filesystem::getMountManager());
+		$objectTree->copy('a', 'b');
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'copyDataProvider')]
