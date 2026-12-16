@@ -62,8 +62,8 @@ class Version36000Date20261117120000 extends SimpleMigrationStep {
 
 		if ($schema->hasTable('share')) {
 			$table = $schema->getTable('share');
-			if (!$table->hasColumn('one_time_password_ip')) {
-				$table->addColumn('one_time_password_ip', Types::BIGINT, [
+			if (!$table->hasColumn('one_time_password_id')) {
+				$table->addColumn('one_time_password_id', Types::BIGINT, [
 					'notnull' => false,
 					'default' => null,
 					'unsigned' => true,

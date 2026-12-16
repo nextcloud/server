@@ -55,20 +55,10 @@ class Manager implements IManager {
 	 */
 	#[\Override]
 	public function updateOTP(IOneTimePassword $otp): void {
-		$qb = $this->connection->getQueryBuilder();
-		$expirationDate = $otp->getExpirationTime();
-		if ($expirationDate !== null) {
-			$expirationDate = clone $expirationDate;
-			$expirationDate->setTimezone(new \DateTimeZone(date_default_timezone_get()));
+		$numAffected = $this->updateOTPWithConstraints($otp, false, null);
+		if ($numAffected != 1) {
+			throw new \OCP\DB\Exception("Expected 1 row to be affect, but was $numAffected");
 		}
-
-		$qb->update('one_time_password')
-			->where($qb->expr()->eq('id', $qb->createNamedParameter($otp->getId())))
-			->set('password', $qb->createNamedParameter($otp->getPassword()))
-			->set('recipient', $qb->createNamedParameter($otp->getRecipient()))
-			->set('provider', $qb->createNamedParameter($otp->getProviderId()))
-			->set('expiration', $qb->createNamedParameter($expirationDate, IQueryBuilder::PARAM_DATETIME_MUTABLE))
-			->executeStatement();
 	}
 
 	/**
@@ -137,7 +127,9 @@ class Manager implements IManager {
 		$provider = $this->getOTPProviderById($otp->getProviderId());
 
 		$expiration = $otp->getExpirationTime();
-		$resendAllowedFrom = (new \DateTime())->add(new \DateInterval(self::VALIDITY))->sub(new \DateInterval(self::RESEND_DELAY));
+		$resendAllowedFrom = (new \DateTime())
+			->add(new \DateInterval(self::VALIDITY))
+			->sub(new \DateInterval(self::RESEND_DELAY));
 		if ($otp->getPassword() !== null && $expiration !== null && $expiration > $resendAllowedFrom) {
 			throw new OTPThrottledException('A one-time password was sent less than a minute ago');
 		}
@@ -149,7 +141,11 @@ class Manager implements IManager {
 		$otp->setPassword($pwHash);
 		$otp->setExpirationTime((new \DateTime())->add(new \DateInterval(self::VALIDITY)));
 
-		$this->updateOTP($otp);
+		$numAffected = $this->updateOTPWithConstraints($otp, true, $resendAllowedFrom);
+		if ($numAffected != 1) {
+			throw new \OCP\DB\Exception("Expected 1 row to be affect, but was $numAffected.
+			This can be caused when the OTP is attempted to be changed concurrently during multiple requests");
+		}
 
 		try {
 			$provider->sendOTP(
@@ -228,6 +224,39 @@ class Manager implements IManager {
 		$qb = $this->connection->getQueryBuilder();
 		$qb->delete('one_time_password')
 			->where($qb->expr()->eq('id', $qb->createNamedParameter($otpId)))
+			->executeStatement();
+	}
+
+	/**
+	 * @throws \DateInvalidTimeZoneException
+	 * @throws Exception
+	 */
+	private function updateOTPWithConstraints(IOneTimePassword $otp, bool $requireNoPassword, ?\DateTime $minExpiryIfSet): int {
+		$qb = $this->connection->getQueryBuilder();
+
+		$qb = $qb->update('one_time_password')
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($otp->getId())));
+		if ($requireNoPassword) {
+			$qb = $qb->andWhere($qb->expr()->isNull('password'));
+		}
+		if ($minExpiryIfSet !== null) {
+			$minExpiryIfSet->setTimezone(new \DateTimeZone(date_default_timezone_get()));
+			$qb = $qb->andWhere($qb->expr()->orX(
+				$qb->expr()->isNull('expiration'),
+				$qb->expr()->lt('expiration', $qb->createNamedParameter($minExpiryIfSet, IQueryBuilder::PARAM_DATETIME_MUTABLE))
+			));
+		}
+
+		$expirationDate = $otp->getExpirationTime();
+		if ($expirationDate !== null) {
+			$expirationDate = clone $expirationDate;
+			$expirationDate->setTimezone(new \DateTimeZone(date_default_timezone_get()));
+		}
+
+		return $qb->set('password', $qb->createNamedParameter($otp->getPassword()))
+			->set('recipient', $qb->createNamedParameter($otp->getRecipient()))
+			->set('provider', $qb->createNamedParameter($otp->getProviderId()))
+			->set('expiration', $qb->createNamedParameter($expirationDate, IQueryBuilder::PARAM_DATETIME_MUTABLE))
 			->executeStatement();
 	}
 }
