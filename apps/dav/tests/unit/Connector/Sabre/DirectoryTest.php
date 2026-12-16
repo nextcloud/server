@@ -659,4 +659,43 @@ class DirectoryTest extends \Test\TestCase {
 
 		$targetNode->moveInto(basename($destination), $source, $sourceNode);
 	}
+
+	public function testMoveIntoInvalidPathFromStorage(): void {
+		$this->expectException(InvalidPath::class);
+		$this->expectExceptionMessage('Invalid path "b/foo:bar"');
+
+		$view = $this->getMockBuilder(TestViewDirectory::class)
+			->onlyMethods(['rename'])
+			->setConstructorArgs([['a' => true, 'a/b' => true, 'c' => true], ['a/b' => true]])
+			->getMock();
+		$view->method('rename')
+			->willThrowException(new InvalidPathException('Invalid path "b/foo:bar"'));
+
+		$sourceNode = new Directory($view, new FileInfo('a/b', null, null, ['type' => FileInfo::TYPE_FOLDER], null));
+		$targetNode = $this->getMockBuilder(Directory::class)
+			->onlyMethods(['childExists'])
+			->setConstructorArgs([$view, new FileInfo('c', null, null, ['type' => FileInfo::TYPE_FOLDER], null)])
+			->getMock();
+		$targetNode->method('childExists')
+			->willReturn(false);
+
+		$targetNode->moveInto('b', 'a/b', $sourceNode);
+	}
+
+	public function testCopyIntoInvalidPathFromStorage(): void {
+		$this->expectException(InvalidPath::class);
+		$this->expectExceptionMessage('Invalid path "b/foo:bar"');
+
+		$view = $this->getMockBuilder(TestViewDirectory::class)
+			->onlyMethods(['copy'])
+			->setConstructorArgs([['c' => true], []])
+			->getMock();
+		$view->method('copy')
+			->willThrowException(new InvalidPathException('Invalid path "b/foo:bar"'));
+
+		$sourceNode = new Directory($view, new FileInfo('a/b', null, null, ['type' => FileInfo::TYPE_FOLDER], null));
+		$targetNode = new Directory($view, new FileInfo('c', null, null, ['type' => FileInfo::TYPE_FOLDER], null));
+
+		$targetNode->copyInto('b', 'a/b', $sourceNode, \Sabre\DAV\Server::DEPTH_INFINITY);
+	}
 }
