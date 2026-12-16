@@ -12,8 +12,10 @@ use NCU\Sharing\ISharingManager;
 use NCU\Sharing\ISharingRegistry;
 use NCU\Sharing\ShareAccessContext;
 use NCU\Sharing\Source\ShareSource;
+use OC\Files\Node\HookConnector;
 use OC\Sharing\SharingManager;
 use OCA\Files\Sharing\Source\NodeShareSourceType;
+use OCA\Files_Trashbin\Storage as TrashbinWrapper;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Cache\IFileAccess;
 use OCP\Files\IRootFolder;
@@ -107,6 +109,9 @@ final class NodeShareSourceTypeTest extends TestCase {
 	}
 
 	public function testDelete(): void {
+		// emits the node events that Updater listens to, cleared by other test classes
+		Server::get(HookConnector::class)->viewToNode();
+
 		$registry = Server::get(ISharingRegistry::class);
 		$registry->clear();
 		$registry->registerSourceType($this->sourceType);
@@ -119,7 +124,14 @@ final class NodeShareSourceTypeTest extends TestCase {
 		$this->dbConnection->commit();
 
 		$before = $this->manager->getTime();
+		$storage = $this->node->getStorage();
+		if ($storage->instanceOfStorage(TrashbinWrapper::class)) {
+			$storage->disableTrash();
+		}
 		$this->node->delete();
+		if ($storage->instanceOfStorage(TrashbinWrapper::class)) {
+			$storage->enableTrash();
+		}
 		$after = $this->manager->getTime();
 
 		$this->dbConnection->beginTransaction();

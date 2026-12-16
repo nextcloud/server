@@ -37,14 +37,16 @@ use OCP\L10N\IFactory;
 /**
  * @template-implements IEventListener<NodeDeletedEvent|MoveToTrashEvent>
  */
-final readonly class NodeShareSourceType implements IShareSourceType, IEventListener {
+final class NodeShareSourceType implements IShareSourceType, IEventListener {
+	private ?string $lastMoveToTrashPath = null;
+
 	public function __construct(
 		IEventDispatcher $eventDispatcher,
-		private IDBConnection $dbConnection,
-		private IRootFolder $rootFolder,
-		private IURLGenerator $urlGenerator,
-		private ISharingManager $manager,
-		private IFileAccess $fileAccess,
+		private readonly IDBConnection $dbConnection,
+		private readonly IRootFolder $rootFolder,
+		private readonly IURLGenerator $urlGenerator,
+		private readonly ISharingManager $manager,
+		private readonly IFileAccess $fileAccess,
 	) {
 	}
 
@@ -95,6 +97,14 @@ final readonly class NodeShareSourceType implements IShareSourceType, IEventList
 
 	#[\Override]
 	public function handle(Event $event): void {
+		if ($event instanceof MoveToTrashEvent) {
+			$this->lastMoveToTrashPath = $event->getNode()->getPath();
+			return;
+		}
+		if ($event->getNode()->getPath() === $this->lastMoveToTrashPath) {
+			// the delete got turned into a trash, don't delete the shares yet
+			return;
+		}
 		try {
 			$this->dbConnection->beginTransaction();
 			$this->manager->onSourceDeleted(new ShareAccessContext(overrideChecks: true), new ShareSource(self::class, (string)$event->getNode()->getId()));
