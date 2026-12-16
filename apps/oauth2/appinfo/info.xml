@@ -9,7 +9,7 @@
 	<name>OAuth 2.0</name>
 	<summary>Allows external applications to access Nextcloud using OAuth 2.0.</summary>
 	<description>Administrators can register OAuth 2.0 clients, allowing users to authorize external applications to access their Nextcloud accounts.</description>
-	<version>3.0.0-dev.0</version>
+	<version>3.0.0-dev.1</version>
 	<licence>agpl</licence>
 	<author>Lukas Reschke</author>
 	<namespace>OAuth2</namespace>

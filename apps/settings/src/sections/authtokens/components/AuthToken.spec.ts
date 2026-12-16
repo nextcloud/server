@@ -470,3 +470,22 @@ describe('AuthToken expiry', () => {
 		expect(wrapper.text()).toContain('Removed in 6 days')
 	})
 })
+
+describe('AuthToken regenerate', () => {
+	const stubs = {
+		NcActions: { template: '<div><slot /></div>' },
+		NcActionButton: { template: '<button><slot /></button>' },
+	}
+
+	it.each([null, 'app_password'])('offers regenerating an app password with origin %s', (origin) => {
+		const wrapper = mountAuthToken(makeToken({ origin }), { stubs })
+
+		expect(wrapper.text()).toContain('Regenerate password')
+	})
+
+	it('does not offer regenerating a client token', () => {
+		const wrapper = mountAuthToken(makeToken({ origin: 'client' }), { stubs })
+
+		expect(wrapper.text()).not.toContain('Regenerate password')
+	})
+})

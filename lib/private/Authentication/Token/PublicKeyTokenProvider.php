@@ -75,6 +75,7 @@ class PublicKeyTokenProvider implements IProvider {
 		int $remember = OCPIToken::DO_NOT_REMEMBER,
 		?array $scope = null,
 		?int $expires = null,
+		?TokenOrigin $origin = null,
 	): OCPIToken {
 		if (strlen($token) < self::TOKEN_MIN_LENGTH) {
 			$exception = new InvalidTokenException('Token is too short, minimum of ' . self::TOKEN_MIN_LENGTH . ' characters is required, ' . strlen($token) . ' characters given');
@@ -92,6 +93,7 @@ class PublicKeyTokenProvider implements IProvider {
 		$oldTokenMatches = $randomOldToken && $randomOldToken->getPasswordHash() && $password !== null && $this->hasher->verify(sha1($password) . $password, $randomOldToken->getPasswordHash());
 
 		$dbToken = $this->newToken($token, $uid, $loginName, $password, $name, $type, $remember, $expires);
+		$dbToken->setOrigin($origin?->value);
 
 		if ($oldTokenMatches) {
 			$dbToken->setPasswordHash($randomOldToken->getPasswordHash());
