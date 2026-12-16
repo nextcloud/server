@@ -17,6 +17,7 @@ use OC\Authentication\Token\IProvider;
 use OC\Core\AppInfo\Application;
 use OC\Core\AppInfo\ConfigLexicon;
 use OC\Files\FilenameValidator;
+use OC\Icons\IconManager;
 use OC\Security\CSP\ContentSecurityPolicyNonceManager;
 use OC\Template\CSSResourceLocator;
 use OC\Template\JSConfigHelper;
@@ -59,6 +60,7 @@ class TemplateLayout {
 		private ITemplateManager $templateManager,
 		private ServerVersion $serverVersion,
 		private IRequest $request,
+		private IconManager $iconManager,
 	) {
 	}
 
@@ -285,6 +287,10 @@ class TemplateLayout {
 		$page->assign('cssfiles', []);
 		$page->assign('printcssfiles', []);
 		$this->initialState->provideInitialState('core', 'versionHash', $this->versionHash);
+		$icons = $this->iconManager->getInitialState();
+		$this->initialState->provideInitialState('core', 'icons', $icons);
+		// rendered as hidden <use> so the sprite loads while the HTML is parsed
+		$page->assign('iconSpriteHref', isset($icons['spriteIcons'][0]) ? $icons['spriteUrl'] . '#i-' . $icons['spriteIcons'][0] : null);
 		foreach ($cssFiles as $info) {
 			$web = $info[1];
 			$file = $info[2];
