@@ -72,6 +72,9 @@ class IconManager implements IIconManager {
 		if ($this->manifest === null) {
 			$file = $this->imagePath . '/icons.json';
 			$manifest = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
+			if (!is_array($manifest)) {
+				$manifest = [];
+			}
 			$this->manifest = [
 				'hash' => (string)($manifest['hash'] ?? ''),
 				'sprite' => array_values(array_filter(
