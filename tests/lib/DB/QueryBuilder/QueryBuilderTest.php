@@ -12,6 +12,7 @@ namespace Test\DB\QueryBuilder;
 
 use Doctrine\DBAL\Query\Expression\CompositeExpression;
 use Doctrine\DBAL\Query\QueryException;
+use OC\DB\Connection;
 use OC\DB\ConnectionAdapter;
 use OC\DB\QueryBuilder\Literal;
 use OC\DB\QueryBuilder\Parameter;
@@ -1164,7 +1165,8 @@ class QueryBuilderTest extends \Test\TestCase {
 		$qb = $this->connection->getQueryBuilder();
 		$qb->insert('appconfig');
 		$expected = [];
-		for ($i = 0; $i < 300; $i++) {
+		// More target columns than Oracle allows in one INSERT ALL
+		for ($i = 0; $i < 400; $i++) {
 			$key = sprintf('key%03d', $i);
 			$qb->addValues([
 				'appid' => $qb->createNamedParameter('testAddValues'),
@@ -1175,7 +1177,7 @@ class QueryBuilderTest extends \Test\TestCase {
 		}
 
 		try {
-			$this->assertSame(300, $qb->executeStatement());
+			$this->assertSame(400, $qb->executeStatement());
 
 			$select = $this->connection->getQueryBuilder();
 			$result = $select->select('configkey', 'configvalue')
@@ -1188,6 +1190,32 @@ class QueryBuilderTest extends \Test\TestCase {
 		} finally {
 			$this->deleteTestingRows('testAddValues');
 		}
+	}
+
+	public function testAddValuesSplitsStatementsOnOracle(): void {
+		$connection = $this->createMock(ConnectionAdapter::class);
+		$connection->method('getInner')->willReturn(Server::get(Connection::class));
+		$connection->method('getDatabaseProvider')->willReturn(IDBConnection::PLATFORM_ORACLE);
+		$statements = [];
+		$connection->method('executeStatement')->willReturnCallback(
+			function (string $sql, array $params) use (&$statements): int {
+				$statements[] = [substr_count($sql, ' INTO '), array_values($params)];
+				return substr_count($sql, ' INTO ');
+			});
+		$qb = new QueryBuilder($connection, $this->config, $this->logger);
+		$qb->insert('data');
+		for ($i = 0; $i < 700; $i++) {
+			$qb->addValues(['foo' => $qb->createNamedParameter($i), 'bar' => $qb->createNamedParameter(-$i)]);
+		}
+
+		$this->assertSame(700, $qb->executeStatement());
+
+		// 999 columns allow 499 rows of 2 columns per statement, each binding only its own values
+		$this->assertSame([499, 201], array_column($statements, 0));
+		$this->assertSame([0, 0, 1, -1], array_slice($statements[0][1], 0, 4));
+		$this->assertCount(998, $statements[0][1]);
+		$this->assertSame([499, -499], array_slice($statements[1][1], 0, 2));
+		$this->assertCount(402, $statements[1][1]);
 	}
 
 	public function testValuesAfterBulkInsertOnSameBuilder(): void {
