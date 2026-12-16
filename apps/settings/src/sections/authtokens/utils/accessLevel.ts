@@ -10,7 +10,7 @@ import { getLanguage, t } from '@nextcloud/l10n'
 
 export type Area = 'files' | 'calendar' | 'contacts'
 /** Services that mix every app's data */
-export const SERVICES = ['search', 'people'] as const
+export const SERVICES = ['search', 'notifications', 'people'] as const
 export type Service = typeof SERVICES[number]
 export type Grant = Area | Service | 'filesEdit' | 'filesShare' | 'filesTrash' | 'filesVersions' | 'calendarWrite' | 'contactsWrite'
 export type Preset = 'all' | 'files' | 'readOnly' | 'calendarContacts' | 'custom'
@@ -44,6 +44,7 @@ const GRANT_SCOPES: Record<Grant, string[]> = {
 	contacts: ['dav:contacts:read'],
 	contactsWrite: ['dav:contacts:write'],
 	search: ['core:search:read'],
+	notifications: ['notifications:notifications:read'],
 	people: ['core:people:read'],
 }
 
@@ -78,6 +79,7 @@ export const GRANT_LABELS: Record<Grant, string> = {
 	contacts: t('settings', 'Contacts'),
 	contactsWrite: t('settings', 'Can edit contacts'),
 	search: t('settings', 'Search across all apps'),
+	notifications: t('settings', 'Notifications across all apps'),
 	people: t('settings', 'People lookup across all apps'),
 }
 /** The area's own grant, shown as its first sub-option */
