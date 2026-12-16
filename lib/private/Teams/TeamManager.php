@@ -10,6 +10,7 @@ namespace OC\Teams;
 use OC\AppFramework\Bootstrap\Coordinator;
 use OCA\Circles\CirclesManager;
 use OCA\Circles\Exceptions\CircleNotFoundException;
+use OCA\Circles\Exceptions\MembershipNotFoundException;
 use OCA\Circles\Model\Circle;
 use OCA\Circles\Model\Member;
 use OCA\Circles\Model\Probes\CircleProbe;
@@ -20,6 +21,7 @@ use OCP\Teams\ITeamFolderProvider;
 use OCP\Teams\ITeamManager;
 use OCP\Teams\ITeamResourceProvider;
 use OCP\Teams\Team;
+use OCP\Teams\TeamMemberRole;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
 
@@ -195,6 +197,21 @@ class TeamManager implements ITeamManager {
 			}
 		}
 		return $result;
+	}
+
+	#[\Override]
+	public function getMembershipLevel(string $userId, string $teamId): ?TeamMemberRole {
+		if (!$this->hasTeamSupport()) {
+			return null;
+		}
+
+		$user = $this->circlesManager->getLocalFederatedUser($userId);
+		try {
+			return TeamMemberRole::from($this->circlesManager->getLink($teamId, $user->getSingleId())->getLevel());
+		} catch (MembershipNotFoundException) {
+			return null;
+		}
+
 	}
 
 	/**

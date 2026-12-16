@@ -154,6 +154,7 @@
 			<errorLevel type="suppress">
 				<referencedClass name="OCA\Circles\CirclesManager"/>
 				<referencedClass name="OCA\Circles\Exceptions\CircleNotFoundException"/>
+				<referencedClass name="OCA\Circles\Exceptions\MembershipNotFoundException"/>
 				<referencedClass name="OCA\Circles\Model\Circle"/>
 				<referencedClass name="OCA\Circles\Model\Member"/>
 				<referencedClass name="OCA\Circles\Model\Probes\CircleProbe"/>
