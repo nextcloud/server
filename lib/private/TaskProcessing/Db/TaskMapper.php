@@ -368,6 +368,31 @@ class TaskMapper extends QBMapper {
 	}
 
 	/**
+	 * @param string $userId
+	 * @return int the number of deleted tasks
+	 * @throws Exception
+	 */
+	public function deleteByUser(string $userId): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete($this->tableName)
+			->where($qb->expr()->eq('user_id', $qb->createPositionalParameter($userId)));
+		return $qb->executeStatement();
+	}
+
+	/**
+	 * @param string $userId
+	 * @return \Generator<Task>
+	 * @throws Exception
+	 */
+	public function yieldTasksByUser(string $userId): \Generator {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select(Task::COLUMNS)
+			->from($this->tableName)
+			->where($qb->expr()->eq('user_id', $qb->createPositionalParameter($userId)));
+		yield from $this->yieldEntities($qb);
+	}
+
+	/**
 	 * @param int $timeout
 	 * @param bool $force If true, ignore the allow_cleanup flag
 	 * @return \Generator<Task>
@@ -384,6 +409,18 @@ class TaskMapper extends QBMapper {
 		foreach ($this->yieldEntities($qb) as $entity) {
 			yield $entity;
 		};
+	}
+
+	/**
+	 * @return \Generator<Task> The tasks which must not be cleaned up automatically
+	 * @throws Exception
+	 */
+	public function yieldProtectedTasks(): \Generator {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select(Task::COLUMNS)
+			->from($this->tableName)
+			->where($qb->expr()->eq('allow_cleanup', $qb->createPositionalParameter(0, IQueryBuilder::PARAM_INT)));
+		yield from $this->yieldEntities($qb);
 	}
 
 	#[\Override]

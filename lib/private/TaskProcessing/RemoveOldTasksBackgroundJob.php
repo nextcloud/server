@@ -57,5 +57,10 @@ class RemoveOldTasksBackgroundJob extends TimedJob {
 		} catch (NotFoundException) {
 			// noop
 		}
+		try {
+			iterator_to_array($this->taskProcessingManager->clearStaleTaskProcessingFiles($this->appData->getFolder('TaskProcessing')));
+		} catch (NotFoundException) {
+			// noop
+		}
 	}
 }

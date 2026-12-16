@@ -1212,6 +1212,35 @@ class Manager implements IManager {
 		$this->taskMapper->delete($taskEntity);
 	}
 
+	/**
+	 * Delete all tasks of a user together with the files of their finished
+	 * tasks stored in appdata
+	 */
+	public function deleteUserTasks(string $userId): void {
+		$fileIds = [];
+		foreach ($this->taskMapper->yieldTasksByUser($userId) as $task) {
+			try {
+				$fileIds = array_merge($fileIds, $this->extractFileIdsFromTask($task->toPublicTask()));
+			} catch (\Throwable $e) {
+				// The task type is unknown, e.g. because its provider app was disabled,
+				// so the file ids cannot be extracted. The row is still deleted and the
+				// files are picked up by the age-based sweep of the appdata folder in
+				// RemoveOldTasksBackgroundJob later.
+				$this->logger->warning('Failed to extract file ids of a task of deleted user ' . $userId, ['exception' => $e]);
+			}
+		}
+		$this->taskMapper->deleteByUser($userId);
+		foreach ($fileIds as $fileId) {
+			try {
+				// only look for output files stored in appData/TaskProcessing/
+				$file = $this->rootFolder->getFirstNodeByIdInPath($fileId, '/' . $this->rootFolder->getAppDataDirectoryName() . '/core/TaskProcessing/');
+				$file?->delete();
+			} catch (\Throwable $e) {
+				$this->logger->warning('Failed to delete a file of a task of deleted user ' . $userId, ['exception' => $e]);
+			}
+		}
+	}
+
 	private function notifyTaskStatus(Task $task, int $status): void {
 		$userId = $task->getUserId();
 		if ($userId !== null
@@ -2063,11 +2092,13 @@ class Manager implements IManager {
 	/**
 	 * @param ISimpleFolder $folder
 	 * @param int $ageInSeconds
+	 * @param array<int, true> $fileIdsToKeep File ids which must not be deleted whatever their age
 	 * @return \Generator
 	 */
-	public function clearFilesOlderThan(ISimpleFolder $folder, int $ageInSeconds = self::MAX_TASK_AGE_SECONDS): \Generator {
+	public function clearFilesOlderThan(ISimpleFolder $folder, int $ageInSeconds = self::MAX_TASK_AGE_SECONDS, array $fileIdsToKeep = []): \Generator {
 		foreach ($folder->getDirectoryListing() as $file) {
-			if ($file->getMTime() < time() - $ageInSeconds) {
+			if ($file->getMTime() < time() - $ageInSeconds
+				&& !isset($fileIdsToKeep[$file->getId()])) {
 				try {
 					$fileName = $file->getName();
 					$file->delete();
@@ -2077,6 +2108,81 @@ class Manager implements IManager {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Delete the files of the TaskProcessing appdata folder which are older
+	 * than the given age and are not referenced by any remaining task row,
+	 * e.g. the files of tasks deleted together with their user or of
+	 * unavailable task types. The files of the tasks which must not be
+	 * cleaned up (allow_cleanup is false) are kept.
+	 *
+	 * @param ISimpleFolder $folder
+	 * @param int $ageInSeconds
+	 * @return \Generator
+	 */
+	public function clearStaleTaskProcessingFiles(ISimpleFolder $folder, int $ageInSeconds = self::MAX_TASK_AGE_SECONDS): \Generator {
+		try {
+			$fileIdsToKeep = $this->getProtectedTaskFileIds();
+		} catch (\Exception $e) {
+			$this->logger->warning('Failed to collect the file ids of the tasks which must not be cleaned up, skipping the stale files sweep', ['exception' => $e]);
+			return;
+		}
+		yield from $this->clearFilesOlderThan($folder, $ageInSeconds, $fileIdsToKeep);
+	}
+
+	/**
+	 * @return array<int, true>
+	 * @throws \Exception
+	 */
+	private function getProtectedTaskFileIds(): array {
+		$fileIds = [];
+		foreach ($this->taskMapper->yieldProtectedTasks() as $task) {
+			try {
+				$taskFileIds = $this->extractFileIdsFromTask($task->toPublicTask());
+			} catch (\Throwable $e) {
+				// The task type is unavailable, e.g. because its provider app
+				// was disabled, so the shapes are unknown and the file ids
+				// cannot be extracted precisely. Conservatively treat every
+				// integer of the input and output as a potential file id.
+				$taskFileIds = $this->extractIntValuesFromJson($task->getInput(), $task->getOutput());
+			}
+			foreach ($taskFileIds as $fileId) {
+				$fileIds[$fileId] = true;
+			}
+		}
+		return $fileIds;
+	}
+
+	/**
+	 * Collect the integer values of a task input and output as a superset of
+	 * its file ids, for when the shapes of the task type are unknown.
+	 *
+	 * @param string|null $inputJson
+	 * @param string|null $outputJson
+	 * @return list<int>
+	 */
+	private function extractIntValuesFromJson(?string $inputJson, ?string $outputJson): array {
+		$values = [];
+		foreach ([$inputJson, $outputJson] as $json) {
+			if (!is_string($json) || $json === '') {
+				continue;
+			}
+			try {
+				$data = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+			} catch (\JsonException) {
+				continue;
+			}
+			if (!is_array($data)) {
+				continue;
+			}
+			array_walk_recursive($data, static function (mixed $value) use (&$values): void {
+				if (is_int($value)) {
+					$values[$value] = true;
+				}
+			});
+		}
+		return array_keys($values);
 	}
 
 	/**
