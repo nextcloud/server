@@ -6820,9 +6820,6 @@
       <code><![CDATA[$configUser]]></code>
       <code><![CDATA[json_encode($job->getArgument())]]></code>
     </PossiblyFalseOperand>
-    <PossiblyNullReference>
-      <code><![CDATA[getId]]></code>
-    </PossiblyNullReference>
   </file>
   <file src="core/Service/LoginFlowV2Service.php">
     <DeprecatedClass>
