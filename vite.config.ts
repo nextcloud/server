@@ -167,7 +167,15 @@ const viteModuleEntries = Object.entries(modules)
 	.flat(1)
 
 export default createAppConfig(Object.fromEntries(viteModuleEntries), {
-	createEmptyCSSEntryPoints: true,
+	codeSplitting: {
+		groups: [
+			// code used by most chunks (Vue, @nextcloud/vue, l10n, axios, …) which every page loads anyway.
+			// Everything else is split automatically, so pages do not load code of unrelated entry points.
+			{ name: 'shared', minShareCount: 40 },
+			// otherwise most @nextcloud/vue components end up in their own tiny chunk
+			{ name: 'nc-vue', test: /node_modules[\\/]@nextcloud[\\/]vue[\\/]/, minShareCount: 10 },
+		],
+	},
 	emptyOutputDirectory: {
 		additionalDirectories: [resolve(import.meta.dirname, 'dist')],
 	},
@@ -230,6 +238,9 @@ export default createAppConfig(Object.fromEntries(viteModuleEntries), {
 				output: {
 					entryFileNames: '[name].mjs',
 					chunkFileNames: '[name]-[hash].chunk.mjs',
+					// Wrapping every module in a lazy init function makes V8 parse large modules
+					// (e.g. the translations of @nextcloud/vue) multiple times
+					strictExecutionOrder: false,
 					assetFileNames({ originalFileNames }) {
 						const apps = originalFileNames.map((name) => name.match(/apps\/([^/]+)\//)?.[1])
 							.filter(Boolean)
