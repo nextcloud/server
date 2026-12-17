@@ -92,7 +92,7 @@ class SearchBuilderTest extends TestCase {
 			$data['size'] = 100;
 		}
 		$data['name'] = basename($data['path']);
-		$data['parent'] = -1;
+		$data['parent'] ??= -1;
 		if (isset($data['mimetype'])) {
 			[$mimepart,] = explode('/', $data['mimetype']);
 			$data['mimepart'] = $this->getAutoMock(IMimeTypeLoader::class)->getId($mimepart);
@@ -138,6 +138,12 @@ class SearchBuilderTest extends TestCase {
 			[new SearchComparison(ISearchComparison::COMPARE_EQUAL, 'mimetype', 'image/jpg'), [0]],
 			[new SearchComparison(ISearchComparison::COMPARE_LIKE, 'mimetype', 'image/%'), [0, 1]],
 			[new SearchComparison(ISearchComparison::COMPARE_IN, 'mimetype', ['image/jpg', 'image/png']), [0, 1]],
+			[new SearchComparison(ISearchComparison::COMPARE_EQUAL, 'parent', 2), [1]],
+			[new SearchComparison(ISearchComparison::COMPARE_IN, 'parent', [1, 2]), [0, 1]],
+			[new SearchBinaryOperator(ISearchBinaryOperator::OPERATOR_AND, [
+				new SearchComparison(ISearchComparison::COMPARE_EQUAL, 'parent', 1),
+				new SearchComparison(ISearchComparison::COMPARE_LIKE, 'name', 'foo%'),
+			]), [0]],
 			[new SearchBinaryOperator(ISearchBinaryOperator::OPERATOR_AND, [
 				new SearchComparison(ISearchComparison::COMPARE_EQUAL, 'size', 50),
 				new SearchComparison(ISearchComparison::COMPARE_LESS_THAN, 'mtime', 125)
@@ -187,14 +193,16 @@ class SearchBuilderTest extends TestCase {
 			'path' => 'foobar',
 			'mtime' => 100,
 			'size' => 50,
-			'mimetype' => 'image/jpg'
+			'mimetype' => 'image/jpg',
+			'parent' => 1,
 		]);
 
 		$fileId[] = $this->addCacheEntry([
 			'path' => 'fooasd',
 			'mtime' => 150,
 			'size' => 50,
-			'mimetype' => 'image/png'
+			'mimetype' => 'image/png',
+			'parent' => 2,
 		]);
 
 		$fileIds = array_map(function ($i) use ($fileId) {

@@ -10,6 +10,9 @@ namespace OCA\Files_Versions\Service;
 
 use OC\Files\Filesystem;
 use OC\Files\ObjectStore\ObjectStoreStorage;
+use OC\Files\Search\SearchBinaryOperator;
+use OC\Files\Search\SearchComparison;
+use OC\Files\Search\SearchQuery;
 use OCA\Files_Sharing\SharedMount;
 use OCA\Files_Versions\BackgroundJob\ExpireFileVersions;
 use OCA\Files_Versions\Events\BeforeVersionDeletedEvent;
@@ -19,7 +22,6 @@ use OCA\Files_Versions\Events\VersionDeletionTrigger;
 use OCA\Files_Versions\Expiration;
 use OCA\Files_Versions\Versions\IVersionManager;
 use OCP\BackgroundJob\IJobList;
-use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Cache\IPropagator;
 use OCP\Files\File;
@@ -30,6 +32,8 @@ use OCP\Files\IRootFolder;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
+use OCP\Files\Search\ISearchBinaryOperator;
+use OCP\Files\Search\ISearchComparison;
 use OCP\Files\Storage\ISharedStorage;
 use OCP\Files\Storage\IWriteStreamStorage;
 use OCP\IDBConnection;
@@ -37,7 +41,6 @@ use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Lock\ILockingProvider;
-use OCP\Util;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -553,7 +556,7 @@ class VersionsService {
 	/**
 	 * Find the versions of one file, or of all files of a user, newest first
 	 *
-	 * The file cache is queried directly, as loading a node for each version is several times slower.
+	 * The file cache is searched directly, as loading a node for each version is several times slower.
 	 *
 	 * @param ?string $filename normalized path of the file relative to the files folder of $uid, null for all files
 	 * @return array<string, array{version: string, path: string, size: int|float}> versions by version path
@@ -573,24 +576,24 @@ class VersionsService {
 		// path of the folder relative to the versions folder
 		$folderPath = $filename === null ? '' : rtrim(dirname($filename), '/');
 
-		$query = $this->connection->getQueryBuilder();
-		$query->select('f.name', 'f.path', 'f.size', 'f.unencrypted_size', 'f.encrypted')
-			->from('filecache', 'f')
-			->where($query->expr()->eq('f.storage', $query->createNamedParameter($folder->getStorage()->getCache()->getNumericStorageId(), IQueryBuilder::PARAM_INT)));
 		if ($filename === null) {
-			$query->innerJoin('f', 'mimetypes', 'm', $query->expr()->eq('f.mimetype', 'm.id'))
-				->andWhere($query->expr()->like('f.path', $query->createNamedParameter($this->connection->escapeLikeParameter($storagePrefix) . '%')))
-				->andWhere($query->expr()->neq('m.mimetype', $query->createNamedParameter(FileInfo::MIMETYPE_FOLDER)));
+			$search = new SearchBinaryOperator(ISearchBinaryOperator::OPERATOR_AND, [
+				new SearchComparison(ISearchComparison::COMPARE_LIKE, 'path', $this->connection->escapeLikeParameter($storagePrefix) . '%'),
+				new SearchBinaryOperator(ISearchBinaryOperator::OPERATOR_NOT, [
+					new SearchComparison(ISearchComparison::COMPARE_EQUAL, 'mimetype', FileInfo::MIMETYPE_FOLDER),
+				]),
+			]);
 		} else {
-			$query->andWhere($query->expr()->eq('f.parent', $query->createNamedParameter($folder->getId(), IQueryBuilder::PARAM_INT)))
-				->andWhere($query->expr()->like('f.name', $query->createNamedParameter($this->connection->escapeLikeParameter(basename($filename) . '.v') . '%')));
+			$search = new SearchBinaryOperator(ISearchBinaryOperator::OPERATOR_AND, [
+				new SearchComparison(ISearchComparison::COMPARE_EQUAL, 'parent', $folder->getId()),
+				new SearchComparison(ISearchComparison::COMPARE_LIKE, 'name', $this->connection->escapeLikeParameter(basename($filename) . '.v') . '%'),
+			]);
 		}
-		$result = $query->executeQuery();
+		$entries = $folder->getStorage()->getCache()->searchQuery(new SearchQuery($search, 0, 0, []));
 
 		$versions = [];
-		while ($row = $result->fetch()) {
-			/** @var array{name: string, path: string, size: int|numeric-string, unencrypted_size: int|numeric-string, encrypted: int|numeric-string|bool} $row */
-			$versionPath = $folderPath . '/' . substr($row['path'], strlen($storagePrefix));
+		foreach ($entries as $entry) {
+			$versionPath = $folderPath . '/' . substr($entry->getPath(), strlen($storagePrefix));
 			$versionsBegin = strrpos($versionPath, '.v');
 			if ($versionsBegin === false) {
 				continue;
@@ -608,10 +611,9 @@ class VersionsService {
 			$versions[$versionPath] = [
 				'version' => $revision,
 				'path' => $path,
-				'size' => Util::numericToNumber((int)$row['encrypted'] !== 0 ? $row['unencrypted_size'] : $row['size']),
+				'size' => $entry->getUnencryptedSize(),
 			];
 		}
-		$result->closeCursor();
 
 		uasort($versions, fn (array $a, array $b): int => (int)$b['version'] <=> (int)$a['version']);
 		return $versions;
