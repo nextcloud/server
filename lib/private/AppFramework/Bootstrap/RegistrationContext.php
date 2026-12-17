@@ -16,6 +16,7 @@ use NCU\Resource\Permission\IRestrictionProvider;
 use NCU\Search\IAccountScopedSearchProvider;
 use OC\AppFramework\DependencyInjection\DIContainer;
 use OC\Support\CrashReport\Registry;
+use OCP\Activity\IActivityResourceType;
 use OCP\App\IAppAccessFilter;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
@@ -190,6 +191,9 @@ class RegistrationContext {
 
 	/** @var list<ServiceRegistration<IRestrictionProvider>> */
 	private array $resourceRestrictionProviders = [];
+
+	/** @var list<ServiceRegistration<IActivityResourceType>> */
+	private array $activityResourceTypes = [];
 
 	/** @var ServiceRegistration<IAppAccessFilter>[] */
 	private array $appAccessFilters = [];
@@ -558,6 +562,11 @@ class RegistrationContext {
 			}
 
 			#[\Override]
+			public function registerActivityResourceType(string $class): void {
+				$this->context->registerActivityResourceType($this->appId, $class);
+			}
+
+			#[\Override]
 			public function registerAppAccessFilter(string $appAccessFilterClass): void {
 				$this->context->registerAppAccessFilter(
 					$this->appId,
@@ -819,6 +828,13 @@ class RegistrationContext {
 	 */
 	public function registerResourceRestrictionProvider(string $appId, string $class): void {
 		$this->resourceRestrictionProviders[] = new ServiceRegistration($appId, $class);
+	}
+
+	/**
+	 * @param class-string<IActivityResourceType> $class
+	 */
+	public function registerActivityResourceType(string $appId, string $class): void {
+		$this->activityResourceTypes[] = new ServiceRegistration($appId, $class);
 	}
 
 	/**
@@ -1261,6 +1277,13 @@ class RegistrationContext {
 	 */
 	public function getResourceRestrictionProviders(): array {
 		return $this->resourceRestrictionProviders;
+	}
+
+	/**
+	 * @return list<ServiceRegistration<IActivityResourceType>>
+	 */
+	public function getActivityResourceTypes(): array {
+		return $this->activityResourceTypes;
 	}
 
 	/**
