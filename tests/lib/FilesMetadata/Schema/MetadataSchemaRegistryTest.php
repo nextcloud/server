@@ -67,8 +67,8 @@ class MetadataSchemaRegistryTest extends TestCase {
 	}
 
 	public function testGetFields(): void {
-		$label = new MetadataField('files', 'label', MetadataFieldType::STRING, 'Sensitivity label');
-		$hash = new MetadataField('hasher', 'content_hash', MetadataFieldType::STRING, 'Content hash');
+		$label = new MetadataField('files', 'files-label', MetadataFieldType::STRING, 'Sensitivity label');
+		$hash = new MetadataField('hasher', 'hasher-content_hash', MetadataFieldType::STRING, 'Content hash');
 		$filesProvider = $this->createProvider($label);
 		$hasherProvider = $this->createProvider($hash);
 		$this->register([
@@ -77,11 +77,11 @@ class MetadataSchemaRegistryTest extends TestCase {
 		]);
 
 		$this->assertSame([
-			'label' => $label,
-			'content_hash' => $hash,
+			'files-label' => $label,
+			'hasher-content_hash' => $hash,
 		], $this->registry->getFields());
-		$this->assertSame($filesProvider, $this->registry->getProvider('label'));
-		$this->assertSame($hasherProvider, $this->registry->getProvider('content_hash'));
+		$this->assertSame($filesProvider, $this->registry->getProvider('files-label'));
+		$this->assertSame($hasherProvider, $this->registry->getProvider('hasher-content_hash'));
 		$this->assertNull($this->registry->getProvider('unknown'));
 	}
 
@@ -89,11 +89,11 @@ class MetadataSchemaRegistryTest extends TestCase {
 		$provider = $this->createMock(IMetadataSchemaProvider::class);
 		$provider->expects($this->once())
 			->method('getFields')
-			->willReturn([new MetadataField('app', 'field', MetadataFieldType::BOOL, 'Field')]);
+			->willReturn([new MetadataField('app', 'app-field', MetadataFieldType::BOOL, 'Field')]);
 		$this->register(['Provider' => ['app', $provider]]);
 
 		$this->registry->getFields();
-		$this->registry->getProvider('field');
+		$this->registry->getProvider('app-field');
 	}
 
 	public static function dataInvalidKey(): array {
@@ -101,6 +101,11 @@ class MetadataSchemaRegistryTest extends TestCase {
 			'empty' => [''],
 			'invalid characters' => ['field.name'],
 			'whitespace' => ['field name'],
+			'without app id prefix' => ['field'],
+			'with only the app id prefix' => ['app-'],
+			'with app id but no dash' => ['app_field'],
+			'prefixed by another app' => ['files-field'],
+			'too long' => ['app-' . str_repeat('a', 28)],
 		];
 	}
 
@@ -114,9 +119,16 @@ class MetadataSchemaRegistryTest extends TestCase {
 		$this->assertSame([], $this->registry->getFields());
 	}
 
+	public function testGetFieldsAcceptsKeyOfMaximumLength(): void {
+		$field = new MetadataField('app', 'app-' . str_repeat('a', 27), MetadataFieldType::STRING, 'Field');
+		$this->register(['Provider' => ['app', $this->createProvider($field)]]);
+
+		$this->assertSame([$field->getKey() => $field], $this->registry->getFields());
+	}
+
 	public function testGetFieldsSkipsFieldOfOtherApp(): void {
 		$this->register([
-			'Provider' => ['app', $this->createProvider(new MetadataField('files', 'label', MetadataFieldType::STRING, 'Label'))],
+			'Provider' => ['app', $this->createProvider(new MetadataField('files', 'files-label', MetadataFieldType::STRING, 'Label'))],
 		]);
 		$this->logger->expects($this->once())->method('error');
 
@@ -124,32 +136,53 @@ class MetadataSchemaRegistryTest extends TestCase {
 	}
 
 	public function testGetFieldsSkipsDuplicateKey(): void {
-		$first = new MetadataField('app', 'field', MetadataFieldType::STRING, 'First');
-		$second = new MetadataField('other', 'field', MetadataFieldType::INT, 'Second');
+		$first = new MetadataField('app', 'app-field', MetadataFieldType::STRING, 'First');
+		$second = new MetadataField('app', 'app-field', MetadataFieldType::INT, 'Second');
 		$firstProvider = $this->createProvider($first);
 		$this->register([
 			'FirstProvider' => ['app', $firstProvider],
-			'SecondProvider' => ['other', $this->createProvider($second)],
+			'SecondProvider' => ['app', $this->createProvider($second)],
 		]);
 		$this->logger->expects($this->once())->method('error');
 
-		$this->assertSame(['field' => $first], $this->registry->getFields());
-		$this->assertSame($firstProvider, $this->registry->getProvider('field'));
+		$this->assertSame(['app-field' => $first], $this->registry->getFields());
+		$this->assertSame($firstProvider, $this->registry->getProvider('app-field'));
 	}
 
 	public function testGetFieldsSkipsFailingProvider(): void {
-		$field = new MetadataField('app', 'field', MetadataFieldType::STRING, 'Field');
+		$field = new MetadataField('app', 'app-field', MetadataFieldType::STRING, 'Field');
 		$this->register([
 			'MissingProvider' => ['broken', null],
 			'Provider' => ['app', $this->createProvider($field)],
 		]);
 		$this->logger->expects($this->once())->method('error');
 
-		$this->assertSame(['field' => $field], $this->registry->getFields());
+		$this->assertSame(['app-field' => $field], $this->registry->getFields());
+	}
+
+	public static function dataMalformedField(): array {
+		return [
+			'not a field' => ['field'],
+			'option is not an option' => [new MetadataField('app', 'app-invalid', MetadataFieldType::ENUM, 'Invalid', '', ['public'])],
+		];
+	}
+
+	#[DataProvider('dataMalformedField')]
+	public function testGetFieldsSkipsMalformedField(mixed $invalid): void {
+		$before = new MetadataField('app', 'app-before', MetadataFieldType::STRING, 'Before');
+		$after = new MetadataField('app', 'app-after', MetadataFieldType::STRING, 'After');
+		$provider = $this->createMock(IMetadataSchemaProvider::class);
+		$provider->expects($this->once())->method('getFields')->willReturn([$before, $invalid, $after]);
+		$this->register(['Provider' => ['app', $provider]]);
+		$this->logger->expects($this->once())->method('error');
+
+		$this->assertSame(['app-before' => $before, 'app-after' => $after], $this->registry->getFields());
+		$this->assertSame(['app-before' => $before, 'app-after' => $after], $this->registry->getFields());
+		$this->assertSame($provider, $this->registry->getProvider('app-after'));
 	}
 
 	public function testGetFieldsIsRetriedUntilAppsAreRegistered(): void {
-		$field = new MetadataField('app', 'field', MetadataFieldType::STRING, 'Field');
+		$field = new MetadataField('app', 'app-field', MetadataFieldType::STRING, 'Field');
 		$coordinator = $this->createMock(Coordinator::class);
 		$coordinator->method('getRegistrationContext')->willReturnOnConsecutiveCalls(null, $this->context);
 		$container = $this->createMock(ContainerInterface::class);
@@ -158,7 +191,7 @@ class MetadataSchemaRegistryTest extends TestCase {
 		$registry = new MetadataSchemaRegistry($coordinator, $container, $this->logger);
 
 		$this->assertSame([], $registry->getFields());
-		$this->assertSame(['field' => $field], $registry->getFields());
+		$this->assertSame(['app-field' => $field], $registry->getFields());
 	}
 
 	public static function dataInvalidOptions(): array {
@@ -176,7 +209,7 @@ class MetadataSchemaRegistryTest extends TestCase {
 	#[DataProvider('dataInvalidOptions')]
 	public function testGetFieldsSkipsInvalidOptions(MetadataFieldType $type, ?array $options): void {
 		$this->register([
-			'Provider' => ['app', $this->createProvider(new MetadataField('app', 'field', $type, 'Field', '', $options))],
+			'Provider' => ['app', $this->createProvider(new MetadataField('app', 'app-field', $type, 'Field', '', $options))],
 		]);
 		$this->logger->expects($this->once())->method('error');
 

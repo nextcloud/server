@@ -14,6 +14,7 @@ use OC\FilesMetadata\Schema\MetadataSchemaManager;
 use OC\FilesMetadata\Schema\MetadataSchemaRegistry;
 use OCP\Actor\Actor;
 use OCP\Actor\Principal;
+use OCP\App\IAppManager;
 use OCP\Files\Node;
 use OCP\FilesMetadata\Exceptions\FilesMetadataNotFoundException;
 use OCP\FilesMetadata\Exceptions\FilesMetadataValidationException;
@@ -22,6 +23,8 @@ use OCP\FilesMetadata\Schema\IMetadataSchemaProvider;
 use OCP\FilesMetadata\Schema\MetadataField;
 use OCP\FilesMetadata\Schema\MetadataFieldOption;
 use OCP\FilesMetadata\Schema\MetadataFieldType;
+use OCP\IUser;
+use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
@@ -30,9 +33,14 @@ use Test\TestCase;
 
 class MetadataSchemaManagerTest extends TestCase {
 	private MetadataSchemaRegistry&MockObject $registry;
+	private IAppManager&MockObject $appManager;
 	private LoggerInterface&MockObject $logger;
 	private MetadataSchemaManager $manager;
 	private string $defaultTimezone;
+	/** @var list<string> apps not enabled for alice */
+	private array $disabledForUser = [];
+	/** @var array<string, list<string>> groups the apps are restricted to */
+	private array $restrictions = [];
 
 	#[\Override]
 	protected function setUp(): void {
@@ -41,7 +49,18 @@ class MetadataSchemaManagerTest extends TestCase {
 		$this->defaultTimezone = date_default_timezone_get();
 		$this->registry = $this->createMock(MetadataSchemaRegistry::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
-		$this->manager = new MetadataSchemaManager($this->registry, $this->logger);
+
+		$alice = $this->createMock(IUser::class);
+		$userManager = $this->createMock(IUserManager::class);
+		$userManager->method('get')->willReturnMap([['alice', $alice]]);
+		$this->appManager = $this->createMock(IAppManager::class);
+		$this->appManager->method('isEnabledForUser')
+			->willReturnCallback(fn (string $appId, ?IUser $user = null): bool => ($user === null || $user === $alice) && !in_array($appId, $this->disabledForUser, true));
+		$this->appManager->method('isEnabledForAnyone')->willReturn(true);
+		$this->appManager->method('getAppRestriction')
+			->willReturnCallback(fn (string $appId): array => $this->restrictions[$appId] ?? []);
+
+		$this->manager = new MetadataSchemaManager($this->registry, $this->appManager, $userManager, $this->logger);
 	}
 
 	#[\Override]
@@ -75,10 +94,20 @@ class MetadataSchemaManagerTest extends TestCase {
 		$this->assertSame(['field' => $field], $this->manager->getFields());
 	}
 
+	public function testGetFieldsOnlyListsAppsEnabledForUser(): void {
+		$enabled = new MetadataField('app', 'field', MetadataFieldType::STRING, 'Field');
+		$disabled = new MetadataField('other', 'other-field', MetadataFieldType::STRING, 'Other');
+		$this->registry->method('getFields')->willReturn(['field' => $enabled, 'other-field' => $disabled]);
+		$this->disabledForUser = ['other'];
+
+		$this->assertSame(['field' => $enabled], $this->manager->getFields());
+	}
+
 	public static function dataValidValue(): array {
 		return [
 			'string' => [MetadataFieldType::STRING, 'confidential', 'confidential'],
 			'empty string' => [MetadataFieldType::STRING, '', ''],
+			'string of maximum length' => [MetadataFieldType::STRING, str_repeat('ä', 255), str_repeat('ä', 255)],
 			'int' => [MetadataFieldType::INT, 42, 42],
 			'int from string' => [MetadataFieldType::INT, '-42', -42],
 			'float' => [MetadataFieldType::FLOAT, 4.2, 4.2],
@@ -108,6 +137,25 @@ class MetadataSchemaManagerTest extends TestCase {
 		$this->assertSame($type->getStorageType(), $metadata->getType('field'));
 	}
 
+	public static function dataIndex(): array {
+		return [
+			'indexed' => [true],
+			'not indexed' => [false],
+		];
+	}
+
+	#[DataProvider('dataIndex')]
+	public function testSetValueKeepsIndex(bool $index): void {
+		$this->registerField(self::createField(MetadataFieldType::STRING));
+		$metadata = new FilesMetadata(1);
+		$metadata->setString('field', 'public', $index);
+
+		$this->manager->setValue($metadata, 'field', 'confidential');
+
+		$this->assertSame('confidential', $metadata->getString('field'));
+		$this->assertSame($index, $metadata->isIndex('field'));
+	}
+
 	public static function dataTimezone(): array {
 		return [
 			'UTC' => ['UTC'],
@@ -132,6 +180,8 @@ class MetadataSchemaManagerTest extends TestCase {
 		return [
 			'string from int' => [MetadataFieldType::STRING, 42],
 			'string from null' => [MetadataFieldType::STRING, null],
+			'string too long' => [MetadataFieldType::STRING, str_repeat('a', 256)],
+			'string with invalid UTF-8' => [MetadataFieldType::STRING, "\xC3\x28"],
 			'int from float' => [MetadataFieldType::INT, 4.2],
 			'int from decimal string' => [MetadataFieldType::INT, '4.2'],
 			'int from text' => [MetadataFieldType::INT, 'abc'],
@@ -184,6 +234,51 @@ class MetadataSchemaManagerTest extends TestCase {
 		$this->manager->setValue(new FilesMetadata(1), 'field', 'abc');
 	}
 
+	public static function dataIndexedString(): array {
+		return [
+			'string of maximum length' => [str_repeat('ä', 63), true],
+			'string too long' => [str_repeat('a', 64), false],
+		];
+	}
+
+	#[DataProvider('dataIndexedString')]
+	public function testSetValueIndexedStringLength(string $value, bool $valid): void {
+		$this->registerField(self::createField(MetadataFieldType::STRING));
+		$metadata = new FilesMetadata(1);
+		$metadata->setString('field', 'existing', true);
+
+		if (!$valid) {
+			$this->expectException(FilesMetadataValidationException::class);
+		}
+		$this->manager->setValue($metadata, 'field', $value);
+
+		$this->assertSame($value, $metadata->getString('field'));
+	}
+
+	public function testSetValueNotIndexedStringIsNotLimitedToIndexLength(): void {
+		$this->registerField(self::createField(MetadataFieldType::STRING));
+		$metadata = new FilesMetadata(1);
+		$value = str_repeat('a', 64);
+
+		$this->manager->setValue($metadata, 'field', $value);
+
+		$this->assertSame($value, $metadata->getString('field'));
+	}
+
+	public function testSetValueDoesNotOverwriteValueOfOtherType(): void {
+		$provider = $this->registerField(self::createField(MetadataFieldType::INT));
+		$provider->expects($this->never())->method('validateValue');
+		$metadata = new FilesMetadata(1);
+		$metadata->setString('field', 'existing');
+
+		$this->expectException(FilesMetadataValidationException::class);
+		try {
+			$this->manager->setValue($metadata, 'field', 42);
+		} finally {
+			$this->assertSame('existing', $metadata->getString('field'));
+		}
+	}
+
 	public function testSetValueUnknownField(): void {
 		$this->registry->method('getFields')->willReturn([]);
 
@@ -212,6 +307,57 @@ class MetadataSchemaManagerTest extends TestCase {
 		$provider->expects($this->once())->method('canEdit')->with($field, $node, $actor)->willReturn(false);
 
 		$this->assertTrue($this->manager->canRead('field', $node, $actor));
+		$this->assertFalse($this->manager->canEdit('field', $node, $actor));
+	}
+
+	public static function dataUser(): array {
+		return [
+			'user' => [Actor::of(Principal::user('alice'))],
+			'app on behalf of a user' => [Actor::of(Principal::system('classification', 'governance'))->onBehalfOf(Principal::user('alice'))],
+		];
+	}
+
+	#[DataProvider('dataUser')]
+	public function testAccessIsDeniedWhenAppIsNotEnabledForUser(Actor $actor): void {
+		$provider = $this->registerField(self::createField(MetadataFieldType::STRING));
+		$provider->expects($this->never())->method('canRead');
+		$provider->expects($this->never())->method('canEdit');
+		$this->disabledForUser = ['app'];
+		$node = $this->createMock(Node::class);
+
+		$this->assertFalse($this->manager->canRead('field', $node, $actor));
+		$this->assertFalse($this->manager->canEdit('field', $node, $actor));
+	}
+
+	public function testAccessIsDeniedForUnknownUser(): void {
+		$provider = $this->registerField(self::createField(MetadataFieldType::STRING));
+		$provider->expects($this->never())->method('canRead');
+		$provider->expects($this->never())->method('canEdit');
+		$actor = Actor::of(Principal::user('unknown'));
+		$node = $this->createMock(Node::class);
+
+		$this->assertFalse($this->manager->canRead('field', $node, $actor));
+		$this->assertFalse($this->manager->canEdit('field', $node, $actor));
+	}
+
+	public static function dataActorWithoutAccount(): array {
+		return [
+			'federated user' => [Actor::of(Principal::user('alice', 'cloud.example.com'))],
+			'app' => [Actor::of(Principal::system('classification', 'governance'))],
+			'public share visitor' => [Actor::of(Principal::anonymous('token', 'files_sharing:visitor'))],
+			'unauthenticated' => [null],
+		];
+	}
+
+	#[DataProvider('dataActorWithoutAccount')]
+	public function testAccessIsDeniedWithoutAccountWhenAppIsRestrictedToGroups(?Actor $actor): void {
+		$provider = $this->registerField(self::createField(MetadataFieldType::STRING));
+		$provider->expects($this->never())->method('canRead');
+		$provider->expects($this->never())->method('canEdit');
+		$this->restrictions = ['app' => ['admin']];
+		$node = $this->createMock(Node::class);
+
+		$this->assertFalse($this->manager->canRead('field', $node, $actor));
 		$this->assertFalse($this->manager->canEdit('field', $node, $actor));
 	}
 
