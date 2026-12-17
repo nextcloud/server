@@ -93,7 +93,7 @@ use RuntimeException;
  */
 class Manager implements IManager {
 
-	private ?IL10N $l;
+	private IL10N $l;
 
 	public function __construct(
 		private LoggerInterface $logger,
