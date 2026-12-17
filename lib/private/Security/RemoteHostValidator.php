@@ -37,7 +37,7 @@ final class RemoteHostValidator implements IRemoteHostValidator {
 
 		$host = rtrim($host, '.');
 
-		$host = idn_to_utf8(strtolower(urldecode($host)));
+		$host = \idn_to_ascii(strtolower(urldecode($host)));
 		if ($host === false) {
 			return false;
 		}
