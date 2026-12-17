@@ -18,6 +18,7 @@ use OCP\IUserManager;
 use OCP\Server;
 use OCP\Teams\ITeamFolderProvider;
 use OCP\Teams\ITeamManager;
+use OCP\Teams\ITeamOwnedResourceProvider;
 use OCP\Teams\ITeamResourceProvider;
 use OCP\Teams\Team;
 use Psr\Container\ContainerExceptionInterface;
@@ -86,6 +87,22 @@ class TeamManager implements ITeamManager {
 		foreach ($this->getProviders() as $provider) {
 			if ($provider instanceof ITeamFolderProvider) {
 				return $provider;
+			}
+		}
+
+		return null;
+	}
+
+	#[\Override]
+	public function getOwningTeamId(string $objectType, string $objectId): ?string {
+		foreach ($this->getProviders() as $provider) {
+			if (!$provider instanceof ITeamOwnedResourceProvider) {
+				continue;
+			}
+
+			$teamId = $provider->getOwningTeamId($objectType, $objectId);
+			if ($teamId !== null) {
+				return $teamId;
 			}
 		}
 
