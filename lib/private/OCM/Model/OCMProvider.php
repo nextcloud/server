@@ -125,7 +125,7 @@ class OCMProvider implements IOCMProvider {
 	}
 
 	/**
-	 * @param string $tokenEndPoint
+	 * @param string $endPoint
 	 *
 	 * @return $this
 	 */
