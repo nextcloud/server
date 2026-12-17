@@ -10862,6 +10862,7 @@
       <code><![CDATA[getToken]]></code>
       <code><![CDATA[getToken]]></code>
       <code><![CDATA[getToken]]></code>
+      <code><![CDATA[getToken]]></code>
       <code><![CDATA[getUID]]></code>
       <code><![CDATA[getUID]]></code>
       <code><![CDATA[invalidateToken]]></code>
@@ -10870,6 +10871,7 @@
       <code><![CDATA[invalidateTokenById]]></code>
       <code><![CDATA[updateLastLoginTimestamp]]></code>
       <code><![CDATA[updatePasswords]]></code>
+      <code><![CDATA[updateTokenActivity]]></code>
     </PossiblyNullReference>
   </file>
   <file src="lib/private/User/User.php">
