@@ -4,17 +4,22 @@
 -->
 
 <script setup lang="ts">
+import type { OCSResponse } from '@nextcloud/typings/ocs'
 import type { INavigationEntry } from '../../types/navigation.d.ts'
 
-import { mdiCog, mdiDotsGrid } from '@mdi/js'
+import { mdiCheck, mdiCog, mdiDotsGrid, mdiPencil, mdiRestore } from '@mdi/js'
 import { getCurrentUser } from '@nextcloud/auth'
+import axios from '@nextcloud/axios'
+import { showError } from '@nextcloud/dialogs'
 import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { isRTL, t } from '@nextcloud/l10n'
-import { generateUrl, imagePath } from '@nextcloud/router'
+import { generateOcsUrl, generateUrl, imagePath } from '@nextcloud/router'
+import { useSortable } from '@vueuse/integrations/useSortable'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcPopover from '@nextcloud/vue/components/NcPopover'
 import AppMenuActions from './AppMenuActions.vue'
 import AppMenuItem from './AppMenuItem.vue'
@@ -24,6 +29,8 @@ import { logger } from '../../utils/logger.ts'
 const SETTINGS_ACTION_IDS = new Set(['logout'])
 
 const SETTINGS_SECTION_IDS = new Set(['settings_personal', 'settings_administration', 'accessibility_settings'])
+
+type IAppOrder = Record<string, { order: number, app?: string }>
 
 // The profile entry is named "View profile" for the account menu, which is an
 // action rather than a page name. The header shows where you are instead.
@@ -79,7 +86,40 @@ const root = useTemplateRef('root')
 const grid = useTemplateRef('grid')
 
 const appList = ref(loadState<INavigationEntry[]>('core', 'apps', []))
+// A configured default (user or admin `defaultapp`). Empty when the first app is only the implicit default.
+const enforcedDefaultApp = loadState<string>('core', 'enforcedDefaultApp', '')
 const opened = ref(false)
+// The footer shows the pencil until this is set, then Cancel, Save, and Reset.
+const isEditingAppOrder = ref(false)
+// True while the edited order is being written to the user setting.
+const isSavingAppOrder = ref(false)
+// Id of the tile whose reorder menu is open. Null hides every menu.
+const openReorderMenuId = ref<string | null>(null)
+// Unsaved order. Kept off `appList` until Save, so Cancel can drop it.
+const appOrderDraft = ref<INavigationEntry[]>([])
+const appOrderSortable = useSortable(grid, appOrderDraft, {
+	animation: 150,
+	disabled: true,
+	forceFallback: true,
+	fallbackOnBody: true,
+	ghostClass: 'app-menu__drop-placeholder',
+	dragClass: 'app-menu__drag-ghost',
+	delay: 200,
+	delayOnTouchOnly: true,
+	touchStartThreshold: 5,
+	watchElement: true,
+	filter: '.app-item--order-locked',
+	// Dropping another app in front of the configured default would move that default.
+	onMove(event) {
+		const related = event.related as HTMLElement | undefined
+		const dragged = event.dragged as HTMLElement | undefined
+		const insertsBeforeLockedApp = isOrderLockedCell(related) && !event.willInsertAfter
+		return !isOrderLockedCell(dragged) && !insertsBeforeLockedApp
+	},
+	onStart() {
+		openReorderMenuId.value = null
+	},
+})
 // Roving tabindex: only this tile has tabindex=0; arrow keys move it.
 const focusedIndex = ref(0)
 // Which button opened the menu, so focus returns to it.
@@ -97,12 +137,26 @@ let clicks = 0
 let clickTimestamp = 0
 
 /**
+ * A scroll leaves a reorder menu behind the tile it opened on.
+ */
+function onGridScroll() {
+	openReorderMenuId.value = null
+}
+
+/**
  * The tile at a position of the grid, whose children are the tiles in order.
  *
  * @param index - Position of the tile
  */
 function gridItem(index: number): HTMLElement | undefined {
-	return grid.value?.children[index] as HTMLElement | undefined
+	const gridCell = grid.value?.children[index] as HTMLElement | undefined
+	if (!gridCell) {
+		return
+	}
+	// While editing the grid cell is the tile's popover, and the tile sits inside it.
+	return gridCell.matches('[role="menuitem"]')
+		? gridCell
+		: gridCell.querySelector<HTMLElement>('.app-item') ?? gridCell
 }
 
 // Only pass noFocusTrap for hover opens; clicks and keyboard keep the trap.
@@ -149,6 +203,9 @@ const currentAppLabel = computed(() => currentApp.value
 // is "More apps" (local app management) for admins and "App store"
 // (apps.nextcloud.com) for everyone else when appstore_link_shown allows it.
 const gridItems = computed(() => {
+	if (isEditingAppOrder.value) {
+		return appOrderDraft.value
+	}
 	const tail: INavigationEntry[] = []
 	if (isAdmin) {
 		tail.push({ ...moreAppsEntry, active: currentApp.value?.id === APP_MANAGEMENT_ID })
@@ -169,6 +226,8 @@ watch(opened, (isOpen) => {
 		// Closed again: end any pending click-grace window.
 		clearSuppressClickTimer()
 		suppressCloseClick.value = false
+		// Next open starts from the pencil, not a leftover edit session.
+		stopEditingAppOrder()
 	}
 })
 
@@ -187,6 +246,127 @@ onBeforeUnmount(() => {
 
 defineExpose({ setNavigationCounter })
 
+function stopEditingAppOrder() {
+	appOrderSortable.option('disabled', true)
+	openReorderMenuId.value = null
+	isEditingAppOrder.value = false
+}
+
+function isEnforcedDefaultApp(app: INavigationEntry | undefined): boolean {
+	return !!app && enforcedDefaultApp !== '' && app.id === enforcedDefaultApp
+}
+
+function isOrderLockedCell(element: HTMLElement | undefined | null): boolean {
+	return !!element && element.classList.contains('app-item--order-locked')
+}
+
+function withEnforcedDefaultFirst(apps: INavigationEntry[]): INavigationEntry[] {
+	const pinned = apps.filter((app) => isEnforcedDefaultApp(app))
+	if (pinned.length === 0) {
+		return apps
+	}
+	return [...pinned, ...apps.filter((app) => !isEnforcedDefaultApp(app))]
+}
+
+async function startEditingAppOrder() {
+	// A leave that already started its close timer must not win over edit mode.
+	clearCloseTimer()
+	appOrderDraft.value = withEnforcedDefaultFirst([...appList.value])
+	focusedIndex.value = 0
+	isEditingAppOrder.value = true
+	// Wait until the utility tile is out of the grid, so it cannot be dragged.
+	await nextTick()
+	if (isEditingAppOrder.value) {
+		appOrderSortable.option('disabled', false)
+	}
+}
+
+async function saveAppOrder() {
+	if (isSavingAppOrder.value || !isEditingAppOrder.value) {
+		return
+	}
+
+	const orderedApps = [...appOrderDraft.value]
+	const appOrder: IAppOrder = {}
+	orderedApps.forEach(({ app, id }, index) => {
+		appOrder[id] = { order: index, app }
+	})
+
+	isSavingAppOrder.value = true
+	// A drag during the request must not change what is stored.
+	appOrderSortable.option('disabled', true)
+
+	try {
+		await saveAppOrderSettings(appOrder)
+		appList.value = orderedApps
+		stopEditingAppOrder()
+	} catch (error) {
+		logger.error('Could not set the app order', { error })
+		showError(t('core', 'Could not set the app order'))
+
+		// Restore the drag state if the request failed.
+		if (isEditingAppOrder.value) {
+			appOrderSortable.option('disabled', false)
+		}
+	} finally {
+		isSavingAppOrder.value = false
+	}
+}
+
+/**
+ * User setting that stores the custom navigation order.
+ */
+function appOrderSettingsUrl(): string {
+	return generateOcsUrl('apps/provisioning_api/api/v1/config/users/{appId}/{configKey}', {
+		appId: 'core',
+		configKey: 'apporder',
+	})
+}
+
+/**
+ * @param appOrder - Navigation id to its position and owning app
+ */
+function saveAppOrderSettings(appOrder: IAppOrder) {
+	return axios.post(appOrderSettingsUrl(), {
+		configValue: JSON.stringify(appOrder),
+	})
+}
+
+/**
+ * Drop the saved order, replace the menu with the server default, and leave edit mode.
+ */
+async function resetAppOrder() {
+	if (isSavingAppOrder.value || !isEditingAppOrder.value) {
+		return
+	}
+
+	isSavingAppOrder.value = true
+	appOrderSortable.option('disabled', true)
+
+	try {
+		await axios.delete(appOrderSettingsUrl())
+		const { data } = await axios.get<OCSResponse<INavigationEntry[]>>(generateOcsUrl('/core/navigation/apps'), {
+			headers: {
+				'OCS-APIRequest': 'true',
+			},
+		})
+		appList.value = data.ocs.data.map((app) => ({
+			...app,
+			default: app.default && app.app === enforcedDefaultApp,
+		}))
+		stopEditingAppOrder()
+		focusedIndex.value = activeGridIndex()
+	} catch (error) {
+		logger.error('Could not reset the app order', { error })
+		showError(t('core', 'Could not reset the app order'))
+	} finally {
+		isSavingAppOrder.value = false
+		if (isEditingAppOrder.value) {
+			appOrderSortable.option('disabled', false)
+		}
+	}
+}
+
 /**
  * focus-trap calls this on deactivation. NcPopover defaults to the slot trigger
  * (waffle); this override makes current-app opens return there instead. Waffle
@@ -200,9 +380,20 @@ function returnFocusTarget(): HTMLElement | null {
 
 /**
  * Blocks the popover's outside-click close during the grace window.
+ * The reorder menu is teleported to document.body, so a click on Move up or
+ * Move down is outside this popover and would close the app menu.
+ *
+ * @param event - The click floating-vue is about to treat as outside
  */
-function autoHideCheck(): boolean {
-	return !suppressCloseClick.value
+function autoHideCheck(event?: Event): boolean {
+	if (suppressCloseClick.value) {
+		return false
+	}
+	const target = event?.target
+	if (target instanceof Element && target.closest('.app-item__move-popover-base')) {
+		return false
+	}
+	return true
 }
 
 /**
@@ -288,7 +479,10 @@ function canHoverOpen(): boolean {
  */
 function onPointerLeave() {
 	clearOpenTimer()
-	scheduleClose()
+	// Leave closes the menu except while the order is being edited.
+	if (!isEditingAppOrder.value) {
+		scheduleClose()
+	}
 	clicks = 0
 }
 
@@ -363,6 +557,7 @@ function setNavigationCounter(id: string, counter: number) {
  */
 function setApps({ apps }: { apps: INavigationEntry[] }) {
 	appList.value = apps
+	stopEditingAppOrder()
 	if (focusedIndex.value >= gridItems.value.length) {
 		focusedIndex.value = activeGridIndex()
 	}
@@ -481,10 +676,15 @@ async function onGridKeydown(event: KeyboardEvent) {
 			// Space's default scrolls the nearest scrollable ancestor (the
 			// popover); intercept and click programmatically. Enter gets the
 			// same treatment so the popover closes uniformly.
-			gridItem(focusedIndex.value)?.click()
-			opened.value = false
 			event.preventDefault()
 			event.stopPropagation()
+			if (isEditingAppOrder.value && isSavingAppOrder.value) {
+				return
+			}
+			gridItem(focusedIndex.value)?.click()
+			if (!isEditingAppOrder.value) {
+				opened.value = false
+			}
 			return
 		}
 		default:
@@ -502,6 +702,29 @@ async function onGridKeydown(event: KeyboardEvent) {
 
 	await nextTick()
 	gridItem(focusedIndex.value)?.focus()
+}
+
+/**
+ * Swap a tile with its neighbour. The step crosses row boundaries,
+ * stops at either end of the list, and cannot pass a configured default app.
+ *
+ * @param index - Position of the tile in the app order draft
+ * @param direction - -1 moves toward the start, 1 toward the end
+ */
+function moveApp(index: number, direction: -1 | 1) {
+	const apps = appOrderDraft.value
+	if (isEnforcedDefaultApp(apps[index])) {
+		return
+	}
+	const targetIndex = index + direction
+	if (targetIndex < 0 || targetIndex >= apps.length || isEnforcedDefaultApp(apps[targetIndex])) {
+		return
+	}
+	const reorderedApps = [...apps]
+	const [movedApp] = reorderedApps.splice(index, 1)
+	reorderedApps.splice(targetIndex, 0, movedApp!)
+	appOrderDraft.value = reorderedApps
+	focusedIndex.value = targetIndex
 }
 </script>
 
@@ -571,14 +794,77 @@ async function onGridKeydown(event: KeyboardEvent) {
 				:aria-label="t('core', 'Apps')"
 				@mouseenter="onPopoverPointerEnter"
 				@mouseleave="onPointerLeave">
-				<div ref="grid" class="app-menu__grid" @keydown="onGridKeydown">
+				<div
+					ref="grid"
+					class="app-menu__grid"
+					@keydown="onGridKeydown"
+					@scroll="onGridScroll">
 					<AppMenuItem
 						v-for="(item, i) in gridItems"
 						:key="item.id"
+						v-model:openReorderMenuId="openReorderMenuId"
 						:app="item"
+						:isEditing="isEditingAppOrder"
+						:isFirstInOrder="i === 0 || isEnforcedDefaultApp(gridItems[i - 1])"
+						:isLastInOrder="i === gridItems.length - 1"
+						:isOrderLocked="isEnforcedDefaultApp(item)"
+						:isReorderDisabled="isSavingAppOrder"
+						:popoverBoundary="grid"
 						:outlined="item.id === 'more-apps' || item.id === 'app-store'"
 						:newTab="item.id === 'app-store'"
-						:tabindex="i === focusedIndex ? 0 : -1" />
+						:tabindex="i === focusedIndex ? 0 : -1"
+						@moveForward="moveApp(i, -1)"
+						@moveBackward="moveApp(i, 1)" />
+				</div>
+				<div class="app-menu__footer">
+					<NcNoteCard
+						v-if="isEditingAppOrder && enforcedDefaultApp"
+						class="app-menu__enforced-note"
+						type="info">
+						{{ t('core', 'The default app can not be changed because it was configured by the administrator.') }}
+					</NcNoteCard>
+					<div class="app-menu__footer-actions">
+						<NcButton
+							v-if="!isEditingAppOrder"
+							class="app-menu__edit"
+							variant="tertiary-no-background"
+							:aria-label="t('core', 'Edit app order')"
+							@click="startEditingAppOrder">
+							<template #icon>
+								<NcIconSvgWrapper :path="mdiPencil" :size="20" />
+							</template>
+						</NcButton>
+						<template v-else>
+							<NcButton
+								class="app-menu__cancel"
+								variant="secondary"
+								:disabled="isSavingAppOrder"
+								@click="stopEditingAppOrder">
+								{{ t('core', 'Cancel') }}
+							</NcButton>
+							<NcButton
+								class="app-menu__save"
+								variant="primary"
+								:disabled="isSavingAppOrder"
+								@click="saveAppOrder">
+								<template #icon>
+									<NcIconSvgWrapper :path="mdiCheck" :size="20" />
+								</template>
+								{{ t('core', 'Save') }}
+							</NcButton>
+						</template>
+					</div>
+					<NcButton
+						v-if="isEditingAppOrder"
+						class="app-menu__reset"
+						variant="tertiary-no-background"
+						:disabled="isSavingAppOrder"
+						@click="resetAppOrder">
+						<template #icon>
+							<NcIconSvgWrapper :path="mdiRestore" :size="20" />
+						</template>
+						{{ t('core', 'Reset default app order') }}
+					</NcButton>
 				</div>
 				<AppMenuActions
 					v-if="navigationActions.length > 0"
@@ -737,6 +1023,8 @@ async function onGridKeydown(event: KeyboardEvent) {
 		// needs to include padding for the peek math to hold.
 		box-sizing: border-box;
 		padding: calc(var(--default-grid-baseline) * 2);
+		// The footer owns the space under the last row.
+		padding-block-end: 0;
 		display: grid;
 		grid-template-columns: repeat(4, var(--app-item-col-width));
 		grid-auto-rows: minmax(var(--app-item-row-height), max-content);
@@ -750,7 +1038,11 @@ async function onGridKeydown(event: KeyboardEvent) {
 		// Extra top padding on first-row tiles so the hover bg reads
 		// concentric with the popover's rounded top corner. !important
 		// because AppItem's scoped rule has the same specificity.
-		> :nth-child(-n+4) {
+		// While editing the grid cell is the popover. Padding that cell
+		// stacks on the tile's own padding and shifts the icons down, so
+		// the extra space has to land on the tile itself.
+		> :nth-child(-n+4):not(:has(.app-item)),
+		> :nth-child(-n+4) :deep(.app-item) {
 			padding-block-start: calc(var(--default-grid-baseline) * 2) !important;
 		}
 
@@ -758,6 +1050,35 @@ async function onGridKeydown(event: KeyboardEvent) {
 		// data-attrs don't reach ::-webkit-scrollbar pseudo-elements in Chrome.
 		scrollbar-width: thin;
 		scrollbar-color: var(--color-scrollbar) transparent;
+	}
+
+	&__footer {
+		display: flex;
+		flex-direction: column;
+		gap: calc(var(--default-grid-baseline) * 2);
+		min-width: 0;
+		padding: calc(var(--default-grid-baseline) * 2);
+	}
+
+	&__enforced-note {
+		width: 0;
+		min-width: 100%;
+	}
+
+	&__footer-actions {
+		display: flex;
+		justify-content: flex-end;
+		align-items: center;
+		gap: calc(var(--default-grid-baseline) * 2);
+	}
+
+	&__cancel,
+	&__save {
+		flex: 1 1 0;
+	}
+
+	&__reset.button-vue {
+		width: 100%;
 	}
 }
 </style>
@@ -782,6 +1103,16 @@ async function onGridKeydown(event: KeyboardEvent) {
 // its hover radius. Restores the system default from apps/theming/css/default.css.
 .app-menu__popover-base .app-menu__popover {
 	--border-radius-element: 8px;
+}
+
+// The drag image is moved to document.body, outside this component's scope.
+.app-menu__drag-ghost {
+	z-index: 100000;
+	opacity: 0.9;
+}
+
+.app-menu__drop-placeholder {
+	opacity: 0.35;
 }
 
 // Outside the scoped block: ::-webkit-scrollbar pseudo-elements need unscoped
