@@ -170,7 +170,7 @@
     "Valid until" : "Geldig tot",
     "Open %s" : "%s openen",
     "%1$s via %2$s" : "%1$s via %2$s",
-    "%s added a note to a file shared with you" : "%s heeft een notitie toegevoegd aan een bestand dat met je is gedeeld",
+    "%s added a note to a file shared with you" : "%s voegde een notitie toe aan een bestand dat met je is gedeeld",
     "Passwords are enforced for link and mail shares" : "Wachtwoorden zijn verplicht voor deellinks en delingen via e-mail",
     "Share recipient is not a valid user" : "De ontvanger van de deling is geen geldige gebruiker",
     "Share recipient is not a valid group" : "De ontvanger van de deling is geen geldige groep",

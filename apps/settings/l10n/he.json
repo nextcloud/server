@@ -146,6 +146,8 @@
     "Enable" : "הפעלה",
     "Google Chrome for Android" : "Google Chrome עבור Android",
     "{productName} Android app" : "יישום אנדרואיד {productName}",
+    "Expired" : "פג",
+    "Expires {date}" : "תפוגה ב־{date}",
     "This session" : "הפעלה זו",
     "Confirm wipe" : "אישור ההשמדה",
     "Do you really want to wipe your data from this device?" : "להשמיד את הנתונים שלך במכשיר הזה?",

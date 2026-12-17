@@ -98,6 +98,7 @@ OC.L10N.register(
     "Enable" : "Aktivizoje",
     "Google Chrome for Android" : "Google Chrome për Android",
     "{productName} Android app" : "{productName} Android app",
+    "Expires {date}" : "Skadon{date}",
     "This session" : "Ky sesion",
     "Log out" : "Shkyçu",
     "Allow filesystem access" : "Lejo aksesin e sistemit të skedarëve",

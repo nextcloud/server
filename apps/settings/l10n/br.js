@@ -136,6 +136,8 @@ OC.L10N.register(
     "Enable" : "Aotreañ",
     "Google Chrome for Android" : "Google Chrome evit Android",
     "{productName} Android app" : "{productName} Arload Android",
+    "Expired" : "Termenet",
+    "Expires {date}" : "Termen {date}",
     "This session" : "An estez-mañ",
     "Confirm wipe" : "Gwiriañ al lemel",
     "Do you really want to wipe your data from this device?" : "C'hoant o peus lemel ar roadennoù diouzh o ardivink ?",

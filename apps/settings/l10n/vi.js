@@ -187,6 +187,8 @@ OC.L10N.register(
     "Google Chrome for Android" : "Google Chrome cho Android",
     "{productName} iOS app" : "Ứng dụng iOS {productName}",
     "{productName} Android app" : "Ứng dụng Android {productName}",
+    "Expired" : "Đã hết hạn",
+    "Expires {date}" : "Hết hạn {date}",
     "This session" : "Phiên này",
     "Confirm wipe" : "Xác nhận xóa",
     "Do you really want to wipe your data from this device?" : "Bạn có thực sự muốn xóa dữ liệu của bạn khỏi thiết bị này?",

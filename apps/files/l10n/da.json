@@ -69,6 +69,7 @@
     "Ownership transfer done" : "Overdragelse af ejerskab gennemført",
     "Your ownership transfer of {path} to {user} has completed." : "Din overdragelse af {path} til {user} er gennemført.",
     "The ownership transfer of {path} from {user} has completed." : "Overdragelsen af {path} fra {user} er gennemført.",
+    "File or folder" : "Fil eller mappe",
     "Name" : "Navn",
     "Owner" : "Ejer",
     "Path" : "Sti",

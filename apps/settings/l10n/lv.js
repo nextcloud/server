@@ -109,6 +109,7 @@ OC.L10N.register(
     "Enable" : "Aktivēt",
     "Google Chrome for Android" : "Google Chrome for Android",
     "{productName} Android app" : "{productName} Android lietotne",
+    "Expires {date}" : "Derīgums beigsies {date}",
     "This session" : "Šajā sesijā",
     "Do you really want to wipe your data from this device?" : "Vai tiešām izdzēst datus šajā ierīcē?",
     "Device settings" : "Ierīces iestatījumi",

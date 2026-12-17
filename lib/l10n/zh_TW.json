@@ -218,6 +218,7 @@
     "The input text" : "輸入文字",
     "Cannot generate more than 12 images" : "無法產生超過 12 張影像",
     "Cannot generate less than 1 image" : "無法產生少於 1 張影像",
+    "The task took too long and was aborted." : "該任務耗時過久，因此已被中止。",
     "Sunday" : "週日",
     "Monday" : "週一",
     "Tuesday" : "週二",

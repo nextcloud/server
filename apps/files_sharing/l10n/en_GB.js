@@ -320,6 +320,8 @@ OC.L10N.register(
     "Shares from apps or other sources which are not included in internal or external shares." : "Shares from apps or other sources which are not included in internal or external shares.",
     "Type names, teams, federated cloud IDs" : "Type names, teams, federated cloud IDs",
     "Type names or teams" : "Type names or teams",
+    "Type names or federated cloud IDs" : "Type names or federated cloud IDs",
+    "Type names" : "Type names",
     "Type a federated cloud ID" : "Type a federated cloud ID",
     "Type an email" : "Type an email",
     "Type an email or federated cloud ID" : "Type an email or federated cloud ID",
