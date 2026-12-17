@@ -142,6 +142,57 @@ final readonly class FederationSharingService {
 	}
 
 	/**
+	 * Sends one OCM SHARE_UNSHARED notification per source to the remote recipient's OCM /notifications endpoint
+	 *
+	 * @param list<ShareSource> $sources
+	 */
+	public function sendUnshare(string $shareId, ShareRecipient $recipient, array $sources): void {
+		if (!$this->sharingManager->isApiEnabled()) {
+			$this->logger->debug('Unified sharing is disabled, not sending unshare for share {shareId}', ['shareId' => $shareId]);
+			return;
+		}
+
+		if ($recipient->instance === null || $recipient->secret === null || $recipient->id === null) {
+			return;
+		}
+
+		$remote = $this->cloudIdManager->getCloudId($recipient->value, $recipient->instance)->getRemote();
+		foreach ($sources as $source) {
+			$resourceType = self::RESOURCE_TYPES[$source->class] ?? null;
+			if ($resourceType === null) {
+				continue;
+			}
+
+			$providerId = self::getProviderId($shareId, $recipient->id, $source->value);
+			$notification = $this->federationFactory->getCloudFederationNotification();
+			$notification->setMessage('SHARE_UNSHARED', $resourceType, $providerId, [
+				'sharedSecret' => $recipient->secret,
+				'message' => 'resource is no longer shared with you',
+			]);
+
+			try {
+				$response = $this->federationProviderManager->sendCloudNotification($remote, $notification);
+			} catch (OCMProviderException $e) {
+				$this->logger->warning('Failed to send unshare {providerId} to {remote}', [
+					'providerId' => $providerId,
+					'remote' => $remote,
+					'exception' => $e,
+				]);
+				continue;
+			}
+
+			if ($response->getStatusCode() !== Http::STATUS_CREATED) {
+				$this->logger->warning('Remote rejected unshare {providerId} with status {status}', [
+					'providerId' => $providerId,
+					'remote' => $remote,
+					'status' => $response->getStatusCode(),
+					'body' => $response->getBody(),
+				]);
+			}
+		}
+	}
+
+	/**
 	 * Format: unified:{shareId}:{recipientId}:{sourceValue}
 	 */
 	public static function getProviderId(string $shareId, string $recipientId, string $sourceValue): string {
