@@ -105,11 +105,14 @@ class Plugin extends \Sabre\CardDAV\Plugin {
 		$result = [];
 		foreach ($validNodes as $validNode) {
 			$contentType = $report->contentType;
-			// we theoretically support versions  3.0 and 4.0 so $vcardType should be dyncamic depending on the node
-			if (method_exists($validNode, 'getVersion') && $validNode->getVersion()) {
-				$contentType .= '; version=' . $validNode->getVersion();
-			} elseif ($report->version) {
-				$contentType .= '; version=' . $report->version;
+			// without address-data in the report there is no content type to add a version to
+			if ($contentType !== null) {
+				// we theoretically support versions  3.0 and 4.0 so $vcardType should be dyncamic depending on the node
+				if (method_exists($validNode, 'getVersion') && $validNode->getVersion()) {
+					$contentType .= '; version=' . $validNode->getVersion();
+				} elseif ($report->version) {
+					$contentType .= '; version=' . $report->version;
+				}
 			}
 			$vcardType = $this->negotiateVCard(
 				$contentType
