@@ -511,7 +511,10 @@ class AppManager implements IAppManager {
 	 */
 	public function removeOverwriteNextcloudRequirement(string $appId): void {
 		$ignoreMaxApps = $this->config->getSystemValue('app_install_overwrite', []);
-		$ignoreMaxApps = array_filter($ignoreMaxApps, fn (string $id) => $id !== $appId);
+		if (!in_array($appId, $ignoreMaxApps, true)) {
+			return;
+		}
+		$ignoreMaxApps = array_values(array_filter($ignoreMaxApps, fn (string $id) => $id !== $appId));
 		$this->config->setSystemValue('app_install_overwrite', $ignoreMaxApps);
 	}
 
