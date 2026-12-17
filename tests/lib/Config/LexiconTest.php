@@ -18,6 +18,7 @@ use OCP\Config\IUserConfig;
 use OCP\Exceptions\AppConfigTypeConflictException;
 use OCP\Exceptions\AppConfigUnknownKeyException;
 use OCP\IAppConfig;
+use OCP\IConfig;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\Group;
 use Test\TestCase;
@@ -171,6 +172,22 @@ class LexiconTest extends TestCase {
 	#[Group('DB')]
 	public function testUserLexiconGetCorrect() {
 		$this->assertSame('abcde', $this->userConfig->getValueString('user1', TestLexicon_E::APPID, 'key1', 'default'));
+	}
+
+	#[Group('DB')]
+	public function testUserLexiconLazyKeyFoundByNonLazyLookups() {
+		$this->userConfig->setValueString('user1', TestLexicon_N::APPID, 'key1', 'lazy_value');
+		$this->assertTrue($this->userConfig->isLazy('user1', TestLexicon_N::APPID, 'key1'));
+
+		// lookups that do not request lazy storage are redirected to it by the lexicon
+		$this->assertTrue($this->userConfig->hasKey('user1', TestLexicon_N::APPID, 'key1'));
+		$this->assertSame('lazy_value', $this->userConfig->getValueMixed('user1', TestLexicon_N::APPID, 'key1'));
+		$this->assertTrue($this->userConfig->hasKey('user1', TestLexicon_N::APPID, 'key1', null));
+
+		// the legacy IConfig path shares the same lookup
+		$this->assertSame('lazy_value', Server::get(IConfig::class)->getUserValue('user1', TestLexicon_N::APPID, 'key1', 'default'));
+
+		$this->userConfig->deleteKey(TestLexicon_N::APPID, 'key1');
 	}
 
 	public function testUserLexiconSetIncorrectValueType() {
