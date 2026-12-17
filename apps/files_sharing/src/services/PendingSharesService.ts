@@ -6,11 +6,11 @@
 import type { INode, Node } from '@nextcloud/files'
 
 import axios from '@nextcloud/axios'
-import { getRootPath } from '@nextcloud/files/dav'
 import { generateOcsUrl } from '@nextcloud/router'
 import { ShareType } from '@nextcloud/sharing'
+import { dirname } from 'path'
 import { getContents } from './SharingService.ts'
-import { client, fetchNode } from '~/apps/files/src/services/WebdavClient.ts'
+import { defaultGetContents } from '~/apps/files/src/services/Files.ts'
 
 /**
  * Get the OCS url parameters for a share node
@@ -49,28 +49,46 @@ export function canRejectShare(node: INode): boolean {
 }
 
 /**
- * Accept a pending share and return the node it is mounted as
+ * Accept a pending share
  *
  * @param node The pending share node
  */
-export async function acceptShare(node: INode): Promise<Node> {
-	const params = getShareParams(node)
-	await axios.post(generateOcsUrl('apps/files_sharing/api/v1/{shareBase}/pending/{id}', params))
+export async function acceptShare(node: INode): Promise<void> {
+	await axios.post(generateOcsUrl('apps/files_sharing/api/v1/{shareBase}/pending/{id}', getShareParams(node)))
+}
 
-	// The mount point can change on accept, e.g. on name conflicts
-	const { data } = await axios.get(generateOcsUrl('apps/files_sharing/api/v1/{shareBase}/{id}', params))
-	const path = node.attributes.remote ? data.ocs.data.mountpoint : data.ocs.data[0].path
-	try {
-		return await fetchNode(path)
-	} catch (error) {
-		if ((error as { status?: number }).status !== 404) {
-			throw error
-		}
-		// A new federated mount can be missing until the user filesystem is set up again,
-		// which listing the root folder does
-		await client.getDirectoryContents(getRootPath())
-		return fetchNode(path)
+/**
+ * Get the path an accepted share is mounted at.
+ * It can differ from the pending one, e.g. on name conflicts.
+ *
+ * @param node The accepted share node
+ */
+async function getAcceptedSharePath(node: INode): Promise<string> {
+	const { id } = getShareParams(node)
+	if (!node.attributes.remote) {
+		const { data } = await axios.get(generateOcsUrl('apps/files_sharing/api/v1/shares/{id}', { id }))
+		return data.ocs.data[0].path
 	}
+
+	// Accepting a remote group share creates a share for the user, with the group share as parent
+	const { data } = await axios.get(generateOcsUrl('apps/files_sharing/api/v1/remote_shares'))
+	const share = data.ocs.data.find((share: { id: string, parent: string | null }) => [share.id, share.parent].includes(String(id)))
+	if (!share) {
+		throw new Error('Accepted remote share not found')
+	}
+	return share.mountpoint
+}
+
+/**
+ * Find an accepted share in the files.
+ * This lists the parent folder, as fetching a new federated mount directly can fail.
+ *
+ * @param node The accepted share node
+ */
+export async function getAcceptedShare(node: INode): Promise<{ path: string, node?: Node }> {
+	const path = await getAcceptedSharePath(node)
+	const { contents } = await defaultGetContents(dirname(path))
+	return { path, node: contents.find((child) => child.path === path) }
 }
 
 /**

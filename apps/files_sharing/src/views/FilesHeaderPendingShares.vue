@@ -74,6 +74,7 @@ import { showError } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
 import { FileType, formatFileSize } from '@nextcloud/files'
 import { formatRelativeTime, t } from '@nextcloud/l10n'
+import { dirname } from 'path'
 import { ref } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
@@ -82,7 +83,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import logger from '../services/logger.ts'
-import { acceptShare, canRejectShare, getPendingShares, rejectShare } from '../services/PendingSharesService.ts'
+import { acceptShare, canRejectShare, getAcceptedShare, getPendingShares, rejectShare } from '../services/PendingSharesService.ts'
 
 const shares = ref<INode[]>([])
 const busy = ref<string[]>([])
@@ -144,15 +145,16 @@ function getBasename(share: INode): string {
  * @param request The request to run
  * @param errorMessage The message to show on error
  */
-async function handle<T>(share: INode, request: (share: INode) => Promise<T>, errorMessage: string): Promise<T | undefined> {
+async function handle(share: INode, request: (share: INode) => Promise<void>, errorMessage: string): Promise<boolean> {
 	busy.value = [...busy.value, share.source]
 	try {
-		const result = await request(share)
+		await request(share)
 		shares.value = shares.value.filter((node) => node.source !== share.source)
-		return result
+		return true
 	} catch (error) {
 		logger.error(errorMessage, { error, share })
 		showError(errorMessage)
+		return false
 	} finally {
 		busy.value = busy.value.filter((source) => source !== share.source)
 	}
@@ -164,10 +166,23 @@ async function handle<T>(share: INode, request: (share: INode) => Promise<T>, er
  * @param share The share node
  */
 async function accept(share: INode) {
-	const node = await handle(share, acceptShare, isFolder(share)
+	const accepted = await handle(share, acceptShare, isFolder(share)
 		? t('files_sharing', 'Could not accept folder')
 		: t('files_sharing', 'Could not accept file'))
+	if (!accepted) {
+		return
+	}
+
+	// The share is accepted at this point, so if it can not be found only open the folder it should be in
+	let path = '/'
+	let node: INode | undefined
+	try {
+		({ path, node } = await getAcceptedShare(share))
+	} catch (error) {
+		logger.error('Could not find accepted share', { error, share })
+	}
 	if (!node) {
+		window.OCP.Files.Router.goToRoute(null, { view: 'files' }, { dir: dirname(path) })
 		return
 	}
 

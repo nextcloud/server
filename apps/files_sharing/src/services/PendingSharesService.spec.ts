@@ -5,19 +5,15 @@
 
 import axios from '@nextcloud/axios'
 import { File } from '@nextcloud/files'
-import { getRootPath } from '@nextcloud/files/dav'
 import { ShareType } from '@nextcloud/sharing'
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
-import { acceptShare, canRejectShare, getPendingShares, rejectShare } from './PendingSharesService.ts'
+import { acceptShare, canRejectShare, getAcceptedShare, getPendingShares, rejectShare } from './PendingSharesService.ts'
 import { getContents } from './SharingService.ts'
-import { client, fetchNode } from '~/apps/files/src/services/WebdavClient.ts'
+import { defaultGetContents } from '~/apps/files/src/services/Files.ts'
 
 vi.mock('@nextcloud/axios')
 vi.mock('./SharingService.ts', () => ({ getContents: vi.fn() }))
-vi.mock('~/apps/files/src/services/WebdavClient.ts', () => ({
-	client: { getDirectoryContents: vi.fn() },
-	fetchNode: vi.fn(),
-}))
+vi.mock('~/apps/files/src/services/Files.ts', () => ({ defaultGetContents: vi.fn() }))
 
 beforeAll(() => {
 	(window as any)._oc_webroot = ''
@@ -25,11 +21,25 @@ beforeAll(() => {
 
 beforeEach(() => {
 	vi.restoreAllMocks()
-	vi.mocked(fetchNode).mockReset()
-	vi.mocked(client.getDirectoryContents).mockReset()
+	vi.mocked(defaultGetContents).mockReset()
 	vi.spyOn(axios, 'post')
 	vi.spyOn(axios, 'delete')
 })
+
+/**
+ * Create a file node at the given path
+ *
+ * @param path The file path
+ */
+function createFile(path: string) {
+	return new File({
+		id: 2,
+		source: `https://cloud.domain.com/remote.php/dav/files/admin${path}`,
+		owner: 'admin',
+		mime: 'text/plain',
+		root: '/files/admin',
+	})
+}
 
 /**
  * Create a pending share node
@@ -70,54 +80,57 @@ describe('Pending shares service', () => {
 		expect(canRejectShare(createShare({ remote_id: '1', share_type: ShareType.Remote }))).toBe(true)
 	})
 
-	test('Accept local share and fetch its mount point', async () => {
-		const node = createShare({})
-		vi.spyOn(axios, 'get').mockResolvedValue({ data: { ocs: { data: [{ path: '/foobar (2).txt' }] } } })
-		vi.mocked(fetchNode).mockResolvedValue(node)
+	test('Accepting only sends the accept request', async () => {
+		await acceptShare(createShare({}))
+		await acceptShare(createShare({ remote: 'https://remote.example' }))
+		expect(axios.post).toHaveBeenNthCalledWith(1, 'http://nextcloud.local/ocs/v2.php/apps/files_sharing/api/v1/shares/pending/123')
+		expect(axios.post).toHaveBeenNthCalledWith(2, 'http://nextcloud.local/ocs/v2.php/apps/files_sharing/api/v1/remote_shares/pending/123')
+	})
 
-		expect(await acceptShare(node)).toBe(node)
-		expect(axios.post).toHaveBeenCalledWith('http://nextcloud.local/ocs/v2.php/apps/files_sharing/api/v1/shares/pending/123')
+	test('Accepted local share is found in the listing of its folder', async () => {
+		const accepted = createFile('/Shares/foobar (2).txt')
+		vi.spyOn(axios, 'get').mockResolvedValue({ data: { ocs: { data: [{ path: '/Shares/foobar (2).txt' }] } } })
+		vi.mocked(defaultGetContents).mockResolvedValue({ folder: {} as never, contents: [createFile('/Shares/foobar.txt'), accepted] })
+
+		expect(await getAcceptedShare(createShare({}))).toEqual({ path: '/Shares/foobar (2).txt', node: accepted })
 		expect(axios.get).toHaveBeenCalledWith('http://nextcloud.local/ocs/v2.php/apps/files_sharing/api/v1/shares/123')
-		expect(fetchNode).toHaveBeenCalledWith('/foobar (2).txt')
+		expect(defaultGetContents).toHaveBeenCalledWith('/Shares')
 	})
 
-	test('Accept remote share and fetch its mount point', async () => {
-		const node = createShare({ remote: 'https://remote.example' })
-		vi.spyOn(axios, 'get').mockResolvedValue({ data: { ocs: { data: { mountpoint: '/foobar.txt' } } } })
+	test('Accepted remote user share is found by its id', async () => {
+		const accepted = createFile('/report.pdf')
+		vi.spyOn(axios, 'get').mockResolvedValue({ data: { ocs: { data: [
+			{ id: '99', parent: null, mountpoint: '/other.pdf' },
+			{ id: '123', parent: null, mountpoint: '/report.pdf' },
+		] } } })
+		vi.mocked(defaultGetContents).mockResolvedValue({ folder: {} as never, contents: [accepted] })
 
-		await acceptShare(node)
-		expect(axios.post).toHaveBeenCalledWith('http://nextcloud.local/ocs/v2.php/apps/files_sharing/api/v1/remote_shares/pending/123')
-		expect(axios.get).toHaveBeenCalledWith('http://nextcloud.local/ocs/v2.php/apps/files_sharing/api/v1/remote_shares/123')
-		expect(fetchNode).toHaveBeenCalledWith('/foobar.txt')
+		expect(await getAcceptedShare(createShare({ remote: 'https://remote.example' }))).toEqual({ path: '/report.pdf', node: accepted })
+		expect(axios.get).toHaveBeenCalledWith('http://nextcloud.local/ocs/v2.php/apps/files_sharing/api/v1/remote_shares')
+		expect(defaultGetContents).toHaveBeenCalledWith('/')
 	})
 
-	test('Accept remote share whose mount is only found after listing the root folder', async () => {
-		const node = createShare({ remote: 'https://remote.example' })
-		vi.spyOn(axios, 'get').mockResolvedValue({ data: { ocs: { data: { mountpoint: '/report.pdf' } } } })
-		vi.mocked(fetchNode)
-			.mockRejectedValueOnce(Object.assign(new Error('Invalid response: 404 Not Found'), { status: 404 }))
-			.mockResolvedValueOnce(node)
+	test('Accepted remote group share is found by its parent', async () => {
+		const accepted = createFile('/report (2).pdf')
+		vi.spyOn(axios, 'get').mockResolvedValue({ data: { ocs: { data: [{ id: '456', parent: '123', mountpoint: '/report (2).pdf' }] } } })
+		vi.mocked(defaultGetContents).mockResolvedValue({ folder: {} as never, contents: [accepted] })
 
-		expect(await acceptShare(node)).toBe(node)
-		expect(client.getDirectoryContents).toHaveBeenCalledWith(getRootPath())
-		expect(fetchNode).toHaveBeenCalledTimes(2)
-		expect(fetchNode).toHaveBeenLastCalledWith('/report.pdf')
+		const share = createShare({ remote: 'https://remote.example', share_type: ShareType.RemoteGroup })
+		expect(await getAcceptedShare(share)).toEqual({ path: '/report (2).pdf', node: accepted })
 	})
 
-	test('Other errors when fetching the accepted node are not retried', async () => {
-		vi.spyOn(axios, 'get').mockResolvedValue({ data: { ocs: { data: [{ path: '/foobar.txt' }] } } })
-		vi.mocked(fetchNode).mockRejectedValue(Object.assign(new Error('Invalid response: 500'), { status: 500 }))
+	test('Accepted share missing from its folder still returns the path', async () => {
+		vi.spyOn(axios, 'get').mockResolvedValue({ data: { ocs: { data: [{ id: '123', parent: null, mountpoint: '/report.pdf' }] } } })
+		vi.mocked(defaultGetContents).mockResolvedValue({ folder: {} as never, contents: [] })
 
-		await expect(acceptShare(createShare({}))).rejects.toThrow('Invalid response: 500')
-		expect(client.getDirectoryContents).not.toHaveBeenCalled()
-		expect(fetchNode).toHaveBeenCalledTimes(1)
+		expect(await getAcceptedShare(createShare({ remote: 'https://remote.example' }))).toEqual({ path: '/report.pdf', node: undefined })
 	})
 
-	test('Failed accept does not fetch the node', async () => {
-		vi.spyOn(axios, 'post').mockRejectedValue(new Error('Mock error'))
+	test('Unknown accepted remote share is an error', async () => {
+		vi.spyOn(axios, 'get').mockResolvedValue({ data: { ocs: { data: [{ id: '99', parent: '98', mountpoint: '/other.pdf' }] } } })
 
-		await expect(acceptShare(createShare({}))).rejects.toThrow('Mock error')
-		expect(fetchNode).not.toHaveBeenCalled()
+		await expect(getAcceptedShare(createShare({ remote: 'https://remote.example' }))).rejects.toThrow('Accepted remote share not found')
+		expect(defaultGetContents).not.toHaveBeenCalled()
 	})
 
 	test('Reject pending remote share', async () => {
