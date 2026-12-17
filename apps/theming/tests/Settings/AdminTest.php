@@ -133,4 +133,8 @@ class AdminTest extends TestCase {
 	public function testGetPriority(): void {
 		$this->assertSame(5, $this->admin->getPriority());
 	}
+
+	public function testGetAuthorizedAppConfig(): void {
+		$this->assertSame(['theming' => ['/^.*$/']], $this->admin->getAuthorizedAppConfig());
+	}
 }
