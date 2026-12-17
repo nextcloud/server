@@ -18,6 +18,7 @@ use OCP\AppFramework\Attribute\Consumable;
 interface ITokenScopeProvider {
 	/**
 	 * Get the scope list for this provider, with short ids. It’s on the caller to prefix them by the appid.
+	 * A scope `cards:read` from the app `deck` becomes `deck:cards:read`, the value `#[TokenScope]` has to name.
 	 * The names should be localized for current request.
 	 *
 	 * @since 36.0.0
