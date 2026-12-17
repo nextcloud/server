@@ -828,7 +828,9 @@ class Trashbin implements IEventListener {
 		$trashBinSize = $trashRoot->getSize();
 		$availableSpace = $this->calculateFreeSpace($trashRoot->getParent(), $trashBinSize, $user);
 
-		$dirContent = $this->trashListing->getTrashFiles('/', $user->getUID(), 'mtime');
+		$dirContent = $this->trashListing->sortOldestFirst(
+			$this->trashListing->getTrashFiles('/', $user->getUID()),
+		);
 
 		// delete all files older then $retention_obligation
 		[$delSize, $count] = $this->deleteExpiredFiles($dirContent, $user->getUID());
