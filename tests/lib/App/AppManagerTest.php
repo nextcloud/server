@@ -257,6 +257,27 @@ class AppManagerTest extends TestCase {
 		$this->assertEquals('no', $this->appConfig->getValue('files_trashbin', 'enabled', 'no'));
 	}
 
+	public function testRemoveOverwriteNextcloudRequirementNotListed(): void {
+		$this->config->method('getSystemValue')
+			->with('app_install_overwrite', [])
+			->willReturn(['other_app']);
+		$this->config->expects($this->never())
+			->method('setSystemValue');
+
+		$this->manager->removeOverwriteNextcloudRequirement('test_app');
+	}
+
+	public function testRemoveOverwriteNextcloudRequirementListed(): void {
+		$this->config->method('getSystemValue')
+			->with('app_install_overwrite', [])
+			->willReturn(['first_app', 'test_app', 'last_app']);
+		$this->config->expects($this->once())
+			->method('setSystemValue')
+			->with('app_install_overwrite', ['first_app', 'last_app']);
+
+		$this->manager->removeOverwriteNextcloudRequirement('test_app');
+	}
+
 	public function testNotEnableIfNotInstalled(): void {
 		$this->expectException(AppPathNotFoundException::class);
 		$this->expectExceptionMessage('Could not find path for some_random_name_which_i_hope_is_not_an_app');
