@@ -10,6 +10,7 @@
 namespace OCA\DAV\CalDAV\Schedule;
 
 use OCA\DAV\CalDAV\CalendarObject;
+use OCA\DAV\CalDAV\TipMessage;
 use OCP\Accounts\IAccountManager;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Defaults;
@@ -107,6 +108,16 @@ class IMipPlugin extends SabreIMipPlugin {
 			if (!$iTipMessage->scheduleStatus) {
 				$iTipMessage->scheduleStatus = '1.0;We got the message, but it\'s not significant enough to warrant an email';
 			}
+			return;
+		}
+
+		// Locally delivered updates are already in the recipient's calendar,
+		// so only new invitations and forced updates are emailed to them
+		if ($iTipMessage instanceof TipMessage
+			&& strcasecmp($iTipMessage->method, self::METHOD_REQUEST) === 0
+			&& $iTipMessage->scheduleStatus === '1.2;Message delivered locally'
+			&& !$iTipMessage->initialRequest
+			&& !$iTipMessage->forceSend) {
 			return;
 		}
 

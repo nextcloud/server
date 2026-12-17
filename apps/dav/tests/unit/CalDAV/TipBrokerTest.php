@@ -100,6 +100,8 @@ class TipBrokerTest extends TestCase {
 		$this->assertEquals('REQUEST', $messages[0]->method);
 		$this->assertEquals($mutatedCalendar->VEVENT->ORGANIZER->getValue(), $messages[0]->sender);
 		$this->assertEquals($mutatedCalendar->VEVENT->ATTENDEE[0]->getValue(), $messages[0]->recipient);
+		$this->assertTrue($messages[0]->initialRequest);
+		$this->assertFalse($messages[0]->forceSend);
 	}
 
 	/**
@@ -121,6 +123,8 @@ class TipBrokerTest extends TestCase {
 		$this->assertEquals($mutatedCalendar->VEVENT->ORGANIZER->getValue(), $messages[0]->sender);
 		$this->assertEquals($mutatedCalendar->VEVENT->ATTENDEE[0]->getValue(), $messages[0]->recipient);
 		$this->assertTrue($messages[0]->significantChange);
+		$this->assertFalse($messages[0]->initialRequest);
+		$this->assertFalse($messages[0]->forceSend);
 	}
 
 	/**
@@ -207,9 +211,11 @@ class TipBrokerTest extends TestCase {
 		$this->assertEquals('REQUEST', $messages[0]->method);
 		$this->assertEquals($mutatedCalendar->VEVENT->ORGANIZER->getValue(), $messages[0]->sender);
 		$this->assertEquals($mutatedCalendar->VEVENT->ATTENDEE[0]->getValue(), $messages[0]->recipient);
+		$this->assertFalse($messages[0]->initialRequest);
 		$this->assertEquals('REQUEST', $messages[1]->method);
 		$this->assertEquals($mutatedCalendar->VEVENT->ORGANIZER->getValue(), $messages[1]->sender);
 		$this->assertEquals($mutatedCalendar->VEVENT->ATTENDEE[1]->getValue(), $messages[1]->recipient);
+		$this->assertTrue($messages[1]->initialRequest);
 	}
 
 	/**
@@ -607,6 +613,9 @@ class TipBrokerTest extends TestCase {
 		$this->assertEquals(2, $messages[0]->sequence);
 		$this->assertEquals($mutatedCalendar->VEVENT->ORGANIZER->getValue(), $messages[0]->sender);
 		$this->assertEquals($mutatedCalendar->VEVENT->ATTENDEE->getValue(), $messages[0]->recipient);
+		$this->assertTrue($messages[0]->significantChange);
+		$this->assertTrue($messages[0]->forceSend);
+		$this->assertFalse($messages[0]->initialRequest);
 		// verify SCHEDULE-FORCE-SEND is removed from the message (sanitized)
 		$this->assertFalse(isset($messages[0]->message->VEVENT->ATTENDEE['SCHEDULE-FORCE-SEND']));
 	}

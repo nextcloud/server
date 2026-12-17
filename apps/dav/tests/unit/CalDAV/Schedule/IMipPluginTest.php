@@ -12,6 +12,7 @@ namespace OCA\DAV\Tests\unit\CalDAV\Schedule;
 use OC\URLGenerator;
 use OCA\DAV\CalDAV\Schedule\IMipPlugin;
 use OCA\DAV\CalDAV\Schedule\IMipService;
+use OCA\DAV\CalDAV\TipMessage;
 use OCP\Accounts\IAccount;
 use OCP\Accounts\IAccountManager;
 use OCP\Accounts\IAccountProperty;
@@ -1430,5 +1431,56 @@ class IMipPluginTest extends TestCase {
 			'system email account' => [false],
 			'user email account' => [true],
 		];
+	}
+
+	public static function localDeliveryProvider(): array {
+		return [
+			'locally delivered update' => ['1.2;Message delivered locally', false, false, false],
+			'locally delivered new invitation' => ['1.2;Message delivered locally', true, false, true],
+			'locally delivered forced update' => ['1.2;Message delivered locally', false, true, true],
+			'externally delivered update' => ['3.7;Could not find principal.', false, false, true],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'localDeliveryProvider')]
+	public function testRequestEmailForLocalDelivery(string $scheduleStatus, bool $initialRequest, bool $forceSend, bool $expectEmail): void {
+		$vCalendar = new VCalendar();
+		$vEvent = new VEvent($vCalendar, 'one', [
+			'UID' => 'uid-1234',
+			'SEQUENCE' => 1,
+			'SUMMARY' => 'Fellowship meeting',
+			'DTSTART' => new \DateTime('2017-06-09 00:00:00'),
+		]);
+		$vEvent->add('ORGANIZER', 'mailto:gandalf@wiz.ard');
+		$vEvent->add('ATTENDEE', 'mailto:frodo@hobb.it', ['RSVP' => 'TRUE']);
+		$vCalendar->add($vEvent);
+
+		$message = new TipMessage();
+		$message->method = 'REQUEST';
+		$message->message = $vCalendar;
+		$message->sender = 'mailto:gandalf@wiz.ard';
+		$message->senderName = 'Mr. Wizard';
+		$message->recipient = 'mailto:frodo@hobb.it';
+		$message->scheduleStatus = $scheduleStatus;
+		$message->initialRequest = $initialRequest;
+		$message->forceSend = $forceSend;
+
+		$this->service->method('getLastOccurrence')->willReturn(1496912700);
+		$this->service->method('eventInstances')->willReturn([$vEvent]);
+		$this->service->method('getCurrentAttendee')->willReturn($vEvent->ATTENDEE);
+		$this->service->method('isRoomOrResource')->willReturn(false);
+		$this->service->method('isCircle')->willReturn(false);
+		$this->service->method('buildRequestEmail')->willReturn($this->emailTemplate);
+		$this->config->method('getValueBool')->willReturnMap([
+			['dav', 'caldav_external_attendees_disabled', false, false],
+			['core', 'mail_providers_enabled', true, false],
+		]);
+		$this->mailer->expects($expectEmail ? self::once() : self::never())
+			->method('send')
+			->willReturn([]);
+
+		$this->plugin->schedule($message);
+
+		$this->assertEquals($expectEmail ? '1.1' : '1.2', $message->getScheduleStatus());
 	}
 }
