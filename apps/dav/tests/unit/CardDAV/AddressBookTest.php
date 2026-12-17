@@ -237,4 +237,84 @@ class AddressBookTest extends TestCase {
 			'read-only sharee' => ['user2', true, false, false],
 		];
 	}
+
+	private static function cardRows(): array {
+		return [
+			['id' => 1, 'uri' => 'a.vcf', 'carddata' => '', 'addressbookid' => 666],
+			['id' => 2, 'uri' => 'b.vcf', 'carddata' => '', 'addressbookid' => 666],
+		];
+	}
+
+	public function testGetChildrenLoadsAdditionalProperties(): void {
+		$favorite = '{http://nextcloud.com/ns}favorite';
+		$path = 'addressbooks/users/user1/default';
+		$backend = $this->createMock(CardDavBackend::class);
+		$backend->method('getCards')
+			->with(666)
+			->willReturn(self::cardRows());
+		$backend->expects($this->once())
+			->method('getAdditionalPropertiesForCards')
+			->with('user1', $path, ['a.vcf', 'b.vcf'])
+			->willReturn(['a.vcf' => [$favorite => '1']]);
+		$addressBook = new AddressBook($backend, ['principaluri' => 'principals/users/user1', 'id' => 666, 'uri' => 'default', '{DAV:}displayname' => 'Contacts'], $this->createMock(IL10N::class));
+
+		[$cardA, $cardB] = $addressBook->getChildren();
+
+		$this->assertSame([$favorite => '1'], $cardA->getProperties([$favorite]));
+		$this->assertSame([], $cardA->getProperties(['{abc}def']));
+		$this->assertSame([], $cardB->getProperties([$favorite]));
+	}
+
+	public function testGetChildLoadsAdditionalProperties(): void {
+		$favorite = '{http://nextcloud.com/ns}favorite';
+		$backend = $this->createMock(CardDavBackend::class);
+		$backend->method('getCard')
+			->with(666, 'a.vcf')
+			->willReturn(self::cardRows()[0]);
+		$backend->expects($this->once())
+			->method('getAdditionalPropertiesForCards')
+			->with('user1', 'addressbooks/users/user1/default', ['a.vcf'])
+			->willReturn(['a.vcf' => [$favorite => '1']]);
+		$addressBook = new AddressBook($backend, ['principaluri' => 'principals/users/user1', 'id' => 666, 'uri' => 'default', '{DAV:}displayname' => 'Contacts'], $this->createMock(IL10N::class));
+
+		$card = $addressBook->getChild('a.vcf');
+
+		$this->assertSame([$favorite => '1'], $card->getProperties([$favorite]));
+	}
+
+	public function testGetMultipleChildrenLoadsAdditionalPropertiesOfSharee(): void {
+		$path = 'addressbooks/users/user2/default_shared_by_user1';
+		$backend = $this->createMock(CardDavBackend::class);
+		$backend->method('getMultipleCards')
+			->with(666, ['a.vcf', 'b.vcf'])
+			->willReturn(self::cardRows());
+		$backend->expects($this->once())
+			->method('getAdditionalPropertiesForCards')
+			->with('user2', $path, ['a.vcf', 'b.vcf'])
+			->willReturn(['a.vcf' => ['{http://nextcloud.com/ns}favorite' => '1']]);
+		$addressBook = new AddressBook($backend, [
+			'{http://owncloud.org/ns}owner-principal' => 'principals/users/user1',
+			'principaluri' => 'principals/users/user2',
+			'id' => 666,
+			'uri' => 'default_shared_by_user1',
+			'{DAV:}displayname' => 'Contacts',
+		], $this->createMock(IL10N::class));
+
+		[$cardA] = $addressBook->getMultipleChildren(['a.vcf', 'b.vcf']);
+
+		$this->assertSame(['{http://nextcloud.com/ns}favorite' => '1'], $cardA->getProperties(['{http://nextcloud.com/ns}favorite']));
+	}
+
+	public function testGetChildrenOutsideUserHomeDoesNotLoadAdditionalProperties(): void {
+		$backend = $this->createMock(CardDavBackend::class);
+		$backend->method('getCards')
+			->willReturn(self::cardRows());
+		$backend->expects($this->never())
+			->method('getAdditionalPropertiesForCards');
+		$addressBook = new AddressBook($backend, ['principaluri' => 'principals/system/system', 'id' => 666, 'uri' => 'system', '{DAV:}displayname' => 'System'], $this->createMock(IL10N::class));
+
+		[$cardA] = $addressBook->getChildren();
+
+		$this->assertSame([], $cardA->getProperties(['{http://nextcloud.com/ns}favorite']));
+	}
 }

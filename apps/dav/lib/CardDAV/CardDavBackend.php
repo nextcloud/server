@@ -298,6 +298,33 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 	}
 
 	/**
+	 * Returns the readable properties a user has stored on cards of an address book in their address book home
+	 *
+	 * @param string $addressBookPath path of the address book in the user's address book home
+	 * @param string[] $cardUris
+	 * @return array<string, array<string, mixed>> decoded property values indexed by card uri and property name
+	 */
+	public function getAdditionalPropertiesForCards(string $userId, string $addressBookPath, array $cardUris): array {
+		$paths = [];
+		foreach ($cardUris as $cardUri) {
+			$paths[] = $addressBookPath . '/' . $cardUri;
+		}
+		$properties = $this->customPropertiesService->getProperties([$userId => $paths])[$userId] ?? [];
+
+		$cardProperties = [];
+		foreach ($cardUris as $cardUri) {
+			$path = $addressBookPath . '/' . $cardUri;
+			foreach ($properties[$path] ?? [] as $name => $value) {
+				if (CustomPropertiesService::isPropertyAllowed($name)) {
+					$cardProperties[$cardUri][$name] = $value;
+				}
+			}
+		}
+
+		return $cardProperties;
+	}
+
+	/**
 	 * Returns the system address book as seen by a user, with the enabled state the user has stored on it
 	 */
 	public function getSystemAddressBookForUser(string $principalUri): ?array {
