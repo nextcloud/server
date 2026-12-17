@@ -17,6 +17,7 @@ use OCA\DAV\CalDAV\DefaultCalendarValidator;
 use OCA\DAV\CalDAV\Integration\ExternalCalendar;
 use OCA\DAV\CalDAV\Outbox;
 use OCA\DAV\CalDAV\Trashbin\TrashbinHome;
+use OCA\DAV\CardDAV\Card;
 use OCA\DAV\Connector\Sabre\Directory;
 use OCA\DAV\Db\PropertyMapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -64,42 +65,6 @@ class CustomPropertiesBackend implements BackendInterface {
 	 * Value is stored as a {DAV:}href string.
 	 */
 	public const PROPERTY_TYPE_HREF = 4;
-
-	/**
-	 * Ignored properties
-	 *
-	 * @var string[]
-	 */
-	private const array IGNORED_PROPERTIES = [
-		'{DAV:}getcontentlength',
-		'{DAV:}getcontenttype',
-		'{DAV:}getetag',
-		'{DAV:}quota-used-bytes',
-		'{DAV:}quota-available-bytes',
-		'{DAV:}getlastmodified',
-		'{DAV:}creationdate',
-		'{DAV:}displayname',
-		'{http://open-collaboration-services.org/ns}share-permissions',
-	];
-
-	/**
-	 * Allowed properties for the oc/nc namespace, all other properties in the namespace are ignored
-	 *
-	 * @var string[]
-	 */
-	private const array ALLOWED_NC_PROPERTIES = [
-		'{http://owncloud.org/ns}calendar-enabled',
-		'{http://owncloud.org/ns}enabled',
-	];
-
-	/**
-	 * Allowed properties for the dav namespace, all other properties in the namespace are ignored
-	 *
-	 * @var string[]
-	 */
-	private const ALLOWED_DAV_PROPERTIES = [
-		'{DAV:}displayname',
-	];
 
 	/**
 	 * Properties set by one user, readable by all others
@@ -217,7 +182,7 @@ class CustomPropertiesBackend implements BackendInterface {
 
 		$requestedProps = array_filter(
 			$requestedProps,
-			$this->isPropertyAllowed(...),
+			CustomPropertiesService::isPropertyAllowed(...),
 		);
 
 		// substr of calendars/ => path is inside the CalDAV component
@@ -273,6 +238,11 @@ class CustomPropertiesBackend implements BackendInterface {
 			}
 		}
 
+		if ($node instanceof Card) {
+			// the card returned the properties it was loaded with, the others are not stored
+			return;
+		}
+
 		if ($node instanceof CalendarObject) {
 			// No custom properties supported on individual events
 			return;
@@ -296,22 +266,6 @@ class CustomPropertiesBackend implements BackendInterface {
 			}
 			$propFind->set($propName, $propValue);
 		}
-	}
-
-	private function isPropertyAllowed(string $property): bool {
-		if (in_array($property, self::IGNORED_PROPERTIES, true)) {
-			return false;
-		}
-		if (str_starts_with($property, '{http://open-collaboration-services.org/ns}')) {
-			return false;
-		}
-		if (str_starts_with($property, '{DAV:}')) {
-			return in_array($property, self::ALLOWED_DAV_PROPERTIES, true);
-		}
-		if (str_starts_with($property, '{http://owncloud.org/ns}') || str_starts_with($property, '{http://nextcloud.org/ns}')) {
-			return in_array($property, self::ALLOWED_NC_PROPERTIES, true);
-		}
-		return true;
 	}
 
 	/**

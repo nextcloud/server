@@ -71,4 +71,33 @@ class CustomPropertiesServiceTest extends TestCase {
 
 		$this->assertSame([], $this->service->getProperties([]));
 	}
+
+	public function testGetPropertiesSplitsLargePathLists(): void {
+		$favorite = '{http://nextcloud.com/ns}favorite';
+		$user1Paths = [];
+		for ($i = 1; $i <= 1001; $i++) {
+			$user1Paths[] = 'addressbooks/users/user1/contacts/' . $i . '.vcf';
+		}
+
+		$queries = [];
+		$this->propertyMapper->expects($this->exactly(2))
+			->method('findPropertiesByPathsAndUsers')
+			->willReturnCallback(function (array $paths) use (&$queries, $favorite): array {
+				$queries[] = $paths;
+				return count($queries) === 2
+					? [self::property('user1', 'addressbooks/users/user1/contacts/1001.vcf', $favorite, '1', CustomPropertiesBackend::PROPERTY_TYPE_STRING)]
+					: [];
+			});
+
+		$properties = $this->service->getProperties([
+			'user1' => $user1Paths,
+			'user2' => ['addressbooks/users/user2/contacts/1.vcf'],
+		]);
+
+		$this->assertSame([
+			['user1' => array_slice($user1Paths, 0, 1000)],
+			['user1' => ['addressbooks/users/user1/contacts/1001.vcf'], 'user2' => ['addressbooks/users/user2/contacts/1.vcf']],
+		], $queries);
+		$this->assertSame(['user1' => ['addressbooks/users/user1/contacts/1001.vcf' => [$favorite => '1']]], $properties);
+	}
 }

@@ -353,6 +353,28 @@ VCF,
 		$this->addressBook->getChild('LDAP:user.vcf');
 	}
 
+	public function testChildExistsForFederation(): void {
+		$this->mockFederationWithRestrictions(true, false, false, false);
+		$this->cardDavBackend->method('getCard')
+			->willReturnMap([
+				[123, 'LDAP:user.vcf', $this->getFederatedCard()],
+				[123, 'LDAP:missing.vcf', false],
+			]);
+
+		self::assertTrue($this->addressBook->childExists('LDAP:user.vcf'));
+		self::assertFalse($this->addressBook->childExists('LDAP:missing.vcf'));
+	}
+
+	#[DataProvider('federationGroupRestrictionProvider')]
+	public function testChildExistsForFederationForbiddenWithGroupRestrictions(bool $enumeration, bool $group, bool $phone, bool $ownGroups): void {
+		$this->mockFederationWithRestrictions($enumeration, $group, $phone, $ownGroups);
+		$this->cardDavBackend->expects(self::never())
+			->method('getCard');
+		$this->expectException(Forbidden::class);
+
+		$this->addressBook->childExists('LDAP:user.vcf');
+	}
+
 	#[DataProvider('federationGroupRestrictionProvider')]
 	public function testGetMultipleChildrenForFederationEmptyWithGroupRestrictions(bool $enumeration, bool $group, bool $phone, bool $ownGroups): void {
 		$this->mockFederationWithRestrictions($enumeration, $group, $phone, $ownGroups);
@@ -548,6 +570,14 @@ VCF,
 		$this->addressBook->getChild('LDAP:user.vcf');
 	}
 
+	public function testChildExistsWithoutEnumeration(): void {
+		$this->mockShareSettings(false, false, false, false);
+		$this->cardDavBackend->expects(self::never())->method('getCard');
+		$this->expectException(Forbidden::class);
+
+		$this->addressBook->childExists('LDAP:user.vcf');
+	}
+
 	public function testGetChildAsGuest(): void {
 		$this->mockShareSettings(true, false, false, false);
 		$user = $this->createMock(IUser::class);
@@ -741,6 +771,23 @@ VCF;
 		$this->expectException(Forbidden::class);
 
 		$this->addressBook->getChild($cardUri);
+	}
+
+	#[DataProvider('inaccessibleCardUriProvider')]
+	public function testChildExistsForbiddenForInaccessibleCardUri(string $cardUri): void {
+		$this->mockShareSettings(true, false, false, true);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('user');
+		$user->method('getBackendClassName')->willReturn('LDAP');
+		$this->userSession->method('getUser')->willReturn($user);
+		$this->groupManager->method('isInGroup')->willReturn(true);
+		$group = $this->createMock(IGroup::class);
+		$group->method('getGID')->willReturn('sales');
+		$this->groupManager->method('getUserGroups')->willReturn([$group]);
+		$this->cardDavBackend->expects(self::never())->method('getCard');
+		$this->expectException(Forbidden::class);
+
+		$this->addressBook->childExists($cardUri);
 	}
 
 	#[DataProvider('inaccessibleCardUriProvider')]
@@ -1127,5 +1174,62 @@ VCF;
 		$this->addressBook->propPatch($propPatch);
 
 		self::assertSame(['{DAV:}displayname', '{urn:ietf:params:xml:ns:carddav}addressbook-description'], $propPatch->getRemainingMutations());
+	}
+
+	private function createSystemAddressBookWithBackend(CardDavBackend&MockObject $backend, string $uri): SystemAddressbook {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('user1');
+		$user->method('getBackendClassName')->willReturn('Database');
+		$this->userSession->method('getUser')->willReturn($user);
+		$this->mockShareSettings(true, false, false, false);
+
+		return new SystemAddressbook(
+			$backend,
+			array_merge($this->addressBookInfo, ['uri' => $uri]),
+			$this->l10n,
+			$this->shareManager,
+			$this->userSession,
+			$this->request,
+			$this->trustedServers,
+			$this->groupManager,
+		);
+	}
+
+	public static function dataGetChildrenLoadsAdditionalPropertiesOfSessionUser(): array {
+		return [
+			'in the user home' => [SystemAddressbook::URI_SHARED, 'addressbooks/users/user1/' . SystemAddressbook::URI_SHARED],
+			'in the system home' => ['system', 'addressbooks/system/system/system'],
+		];
+	}
+
+	#[DataProvider('dataGetChildrenLoadsAdditionalPropertiesOfSessionUser')]
+	public function testGetChildrenLoadsAdditionalPropertiesOfSessionUser(string $uri, string $path): void {
+		$favorite = '{http://nextcloud.com/ns}favorite';
+		$backend = $this->createMock(CardDavBackend::class);
+		$backend->method('getCards')
+			->willReturn([['id' => 1, 'uri' => 'Database:user2.vcf', 'carddata' => '']]);
+		$backend->expects($this->once())
+			->method('getAdditionalPropertiesForCards')
+			->with('user1', $path, ['Database:user2.vcf'])
+			->willReturn(['Database:user2.vcf' => [$favorite => '1']]);
+
+		$cards = $this->createSystemAddressBookWithBackend($backend, $uri)->getChildren();
+
+		$this->assertSame([$favorite => '1'], $cards[0]->getProperties([$favorite]));
+	}
+
+	public function testChildExistsDoesNotLoadAdditionalProperties(): void {
+		$backend = $this->createMock(CardDavBackend::class);
+		$backend->method('getCard')
+			->willReturnMap([
+				[123, 'Database:user2.vcf', ['id' => 1, 'uri' => 'Database:user2.vcf', 'carddata' => '']],
+				[123, 'Database:missing.vcf', false],
+			]);
+		$backend->expects($this->never())
+			->method('getAdditionalPropertiesForCards');
+		$addressBook = $this->createSystemAddressBookWithBackend($backend, SystemAddressbook::URI_SHARED);
+
+		$this->assertTrue($addressBook->childExists('Database:user2.vcf'));
+		$this->assertFalse($addressBook->childExists('Database:missing.vcf'));
 	}
 }
