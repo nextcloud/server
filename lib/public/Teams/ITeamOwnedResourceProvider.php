@@ -93,4 +93,17 @@ interface ITeamOwnedResourceProvider extends ITeamResourceProvider {
 	 * @since 36.0.0
 	 */
 	public function deleteResource(string $teamId, string $resourceId, string $userId): void;
+
+	/**
+	 * Return the ID of the team owning the given object, or null if the object
+	 * is not team-owned or its type is not handled by this provider.
+	 *
+	 * This is called for every published activity, so implementations should
+	 * return null early for object types they do not handle.
+	 *
+	 * @param string $objectType Object type as used in activities, e.g. 'deck_board'
+	 * @param string $objectId Object ID as used in activities
+	 * @since 36.0.0
+	 */
+	public function getOwningTeamId(string $objectType, string $objectId): ?string;
 }
