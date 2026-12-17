@@ -83,8 +83,16 @@ class Storage {
 		6 => ['intervalEndsAfter' => -1,      'step' => 604800],
 	];
 
-	/** @var Application */
-	private static $application;
+	/**
+	 * @psalm-suppress ImpureStaticProperty
+	 */
+	private static ?Application $application = null;
+
+	public static function resetStaticVars(): void {
+		self::$deletedFiles = [];
+		self::$sourcePathAndUser = [];
+		self::$application = null;
+	}
 
 	/**
 	 * get the UID of the owner of the file and the path to the file relative to
