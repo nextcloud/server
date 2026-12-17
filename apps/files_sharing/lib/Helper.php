@@ -17,7 +17,6 @@ use OCP\Util;
 
 class Helper {
 	public static function registerHooks(): void {
-		Util::connectHook('OC_Filesystem', 'post_rename', '\OCA\Files_Sharing\Updater', 'renameHook');
 		Util::connectHook('OC_Filesystem', 'post_delete', '\OCA\Files_Sharing\Hooks', 'unshareChildren');
 	}
 

@@ -175,16 +175,23 @@ jobs:
 
     - name: Run Playwright tests
       run: npm run playwright -- --shard='${{ matrix.shardIndex }}/${{ matrix.shardTotal }}'
+      env:
+        # The start script saves the server log here, the container is removed after the tests
+        NEXTCLOUD_E2E_LOG_FILE: test-results/nextcloud.log
 
-    - name: Show logs
+    - name: Show Nextcloud server log of requests with warnings or errors
       if: failure()
       run: |
-        for id in $(docker ps -aq); do
-          docker container inspect "$id" --format '=== Logs for container {{.Name}} ==='
-          docker logs "$id" >> nextcloud.log
-        done
-        echo '=== Nextcloud server logs ==='
-        docker exec nextcloud-e2e-test-server_server cat data/nextcloud.log
+        grep -Ff <(jq -r 'select(.level >= 2) | .reqId' test-results/nextcloud.log) \
+          test-results/nextcloud.log || true
+
+    - name: Upload Nextcloud server log
+      if: failure()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: nextcloud-log-${{ matrix.shardIndex }}
+        path: test-results/nextcloud.log
+        retention-days: 7
 
     - name: Upload blob report to GitHub Actions Artifacts
       if: ${{ !cancelled() }}
@@ -302,16 +309,22 @@ jobs:
       run: npm run playwright:setup
       env:
         PLAYWRIGHT_SETUP: 'true'
+        # The start script saves the server log here, the container is removed after the tests
+        NEXTCLOUD_E2E_LOG_FILE: test-results/nextcloud.log
 
-    - name: Show logs
+    - name: Show Nextcloud server log of requests with warnings or errors
       if: failure()
       run: |
-        for id in $(docker ps -aq); do
-          docker container inspect "$id" --format '=== Logs for container {{.Name}} ==='
-          docker logs "$id" >> nextcloud.log
-        done
-        echo '=== Nextcloud server logs ==='
-        docker exec nextcloud-e2e-test-server_server cat data/nextcloud.log || true
+        grep -Ff <(jq -r 'select(.level >= 2) | .reqId' test-results/nextcloud.log) \
+          test-results/nextcloud.log || true
+
+    - name: Upload Nextcloud server log
+      if: failure()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: nextcloud-log-setup
+        path: test-results/nextcloud.log
+        retention-days: 7
 
     - name: Upload blob report to GitHub Actions Artifacts
       if: ${{ !cancelled() }}

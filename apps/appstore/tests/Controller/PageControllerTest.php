@@ -17,7 +17,6 @@ use OCP\AppFramework\Services\IInitialState;
 use OCP\IConfig;
 use Test\TestCase;
 
-#[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 final class PageControllerTest extends TestCase {
 
 	private PageController $pageController;

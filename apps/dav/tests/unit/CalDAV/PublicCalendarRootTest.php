@@ -14,6 +14,7 @@ use OCA\DAV\CalDAV\Federation\FederatedCalendarMapper;
 use OCA\DAV\CalDAV\PublicCalendar;
 use OCA\DAV\CalDAV\PublicCalendarRoot;
 use OCA\DAV\Connector\Sabre\Principal;
+use OCA\DAV\DAV\CustomPropertiesService;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IAppConfig;
 use OCP\ICacheFactory;
@@ -25,6 +26,7 @@ use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Security\ISecureRandom;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Sabre\DAV\Exception\Forbidden;
@@ -37,7 +39,6 @@ use Test\TestCase;
  *
  * @package OCA\DAV\Tests\unit\CalDAV
  */
-#[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class PublicCalendarRootTest extends TestCase {
 	public const UNIT_TEST_USER = '';
 	private const string DISABLED_USER_PRINCIPAL = 'principals/users/disabled-caldav-unit-test';
@@ -88,6 +89,7 @@ class PublicCalendarRootTest extends TestCase {
 			$config,
 			$sharingBackend,
 			$this->federatedCalendarMapper,
+			$this->createMock(CustomPropertiesService::class),
 			$this->cacheFactory,
 			false,
 		);
@@ -137,6 +139,7 @@ class PublicCalendarRootTest extends TestCase {
 		], $this->publicCalendarRoot->getACL());
 	}
 
+	#[Group('DB')]
 	public function testGetChild(): void {
 		$calendar = $this->createPublicCalendar();
 
@@ -151,6 +154,7 @@ class PublicCalendarRootTest extends TestCase {
 		$this->assertEquals($calendar, $calendarResult);
 	}
 
+	#[Group('DB')]
 	public function testGetChildIsForbiddenWhenLinkSharingIsDisabled(): void {
 		$calendar = $this->createPublicCalendar();
 
@@ -160,12 +164,14 @@ class PublicCalendarRootTest extends TestCase {
 		$this->publicCalendarRoot->getChild($calendar->getPublishStatus());
 	}
 
+	#[Group('DB')]
 	public function testGetChildren(): void {
 		$this->createPublicCalendar();
 		$calendarResults = $this->publicCalendarRoot->getChildren();
 		$this->assertSame([], $calendarResults);
 	}
 
+	#[Group('DB')]
 	public function testGetChildHidesCalendarOfDisabledUser(): void {
 		$calendar = $this->createPublicCalendar(self::DISABLED_USER_PRINCIPAL);
 		$publicUri = $calendar->getPublishStatus();
@@ -177,6 +183,7 @@ class PublicCalendarRootTest extends TestCase {
 		$this->publicCalendarRoot->getChild($publicUri);
 	}
 
+	#[Group('DB')]
 	public function testGetChildServesCalendarOfDisabledUserWhenHidingIsDisabled(): void {
 		$calendar = $this->createPublicCalendar(self::DISABLED_USER_PRINCIPAL);
 		$publicUri = $calendar->getPublishStatus();

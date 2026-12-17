@@ -6,6 +6,7 @@
 <script setup lang="ts">
 import type { Grant, Preset, Selection } from '../utils/accessLevel.ts'
 
+import { getCapabilities } from '@nextcloud/capabilities'
 import { t } from '@nextcloud/l10n'
 import { computed, useTemplateRef, watch } from 'vue'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
@@ -26,6 +27,8 @@ const areas = useTemplateRef('areas')
 const filesDescription = t('settings', 'Most apps need this for attachments and other file features.')
 // TRANSLATORS Preset for app passwords that can view and download files, but not change them
 const readOnlyLabel = t('settings', 'Read-only files')
+// Notifications is an app, so it can be disabled
+const services = SERVICES.filter((service) => service !== 'notifications' || 'notifications' in getCapabilities())
 
 const preset = computed({
 	get: () => selection.value.preset,
@@ -118,7 +121,7 @@ function toggleApp(app: string, on: boolean) {
 					</div>
 				</template>
 				<NcCheckboxRadioSwitch
-					v-for="service in SERVICES"
+					v-for="service in services"
 					:key="service"
 					:modelValue="selection.grants.includes(service)"
 					@update:modelValue="toggle(service, $event)">

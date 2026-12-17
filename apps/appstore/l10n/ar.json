@@ -9,13 +9,18 @@
     "Actions" : "الإجراءات",
     "Show details" : "عرض التفاصيل",
     "is loading…" : "قيد التحميل…",
+    "Switch to list view" : "التبديل إلى عرض القائمة",
+    "Switch to grid view" : "تبديل إلى العرض الشبكي",
+    "Relevance" : "الصلة بالموضوع",
+    "Rating" : "تقييم",
+    "Latest release" : "أحدَث إصدار",
     "Filter view" : "تصفية العرض",
+    "Sort by" : "رتِّب حسب",
     "Grid size" : "حجم الشبكة",
     "Small grid size" : "حجم شبكة صغير",
     "Medium grid size" : "حجم شبكة متوسط",
     "Large grid size" : "حجم شبكة كبير",
     "Show incompatible" : "إظهار غير المتوافقة",
-    "Grid view" : "عرض كمخطط",
     "Force enable {suite}?" : "فرض تفعيل {suite}؟",
     "Enabling {suite} requires force enabling the app. This may cause issues with your Nextcloud instance. Are you sure you want to proceed?" : "يتطلب تفعيل {suite} فرض تفعيل التطبيق. قد يتسبب ذلك في مشاكل في خادم Nextcloud لديك. هل أنت متأكد من رغبتك في المتابعة؟",
     "Force enable" : "فرض التفعيل",
@@ -160,6 +165,7 @@
     "An error occurred during the request. Unable to proceed." : "حدث خطأ أثناء الطلب. لا يمكن الاستمرار.",
     "Could not update {app}. Please try again later." : "تعذّر تحديث {app}. يرجى المحاولة مرة أخرى لاحقًا.",
     "Could not update an app. Please try again later." : "تعذّر تحديث أحد التطبيقات. يرجى المحاولة مرة أخرى لاحقًا.",
+    "Grid view" : "عرض كمخطط",
     "Could not update an exApp. Please try again later." : "تعذّر تحديث أحد تطبيقات ExApp. يرجى المحاولة مرة أخرى لاحقًا."
 },"pluralForm" :"nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;"
 }

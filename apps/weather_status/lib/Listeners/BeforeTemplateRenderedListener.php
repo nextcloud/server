@@ -35,6 +35,5 @@ class BeforeTemplateRenderedListener implements IEventListener {
 		}
 
 		Util::addScript('weather_status', 'weather-status');
-		Util::addStyle('weather_status', 'weather-status');
 	}
 }

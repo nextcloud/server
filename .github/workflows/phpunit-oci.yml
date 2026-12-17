@@ -37,7 +37,7 @@ jobs:
         options: --health-cmd="redis-cli ping" --health-interval=10s --health-timeout=5s --health-retries=3
 
       oracle:
-        image: ghcr.io/gvenzl/oracle-${{ matrix.oracle-versions < 23 && 'xe' || 'free'  }}:${{ matrix.oracle-versions }}
+        image: ghcr.io/gvenzl/oracle-${{ matrix.oracle-versions < 23 && 'xe' || 'free'  }}:${{ matrix.oracle-versions }}-slim
 
         # Provide passwords and other environment variables to container
         env:
@@ -47,12 +47,7 @@ jobs:
         ports:
           - 1521:1521
 
-        # Provide healthcheck script options for startup
-        options: >-
-          --health-cmd healthcheck.sh
-          --health-interval 20s
-          --health-timeout 10s
-          --health-retries 10
+        # No health check here: the runner checks it with gaps of up to 32 s. The "Wait for Oracle" step waits instead.
 
     steps:
       - name: Checkout server
@@ -77,6 +72,23 @@ jobs:
 
       - name: Set up dependencies
         run: composer i
+
+      # The image logs this line once the database is open and the passwords are set
+      - name: Wait for Oracle
+        env:
+          ORACLE_CONTAINER: ${{ job.services.oracle.id }}
+        run: timeout 300 sh -c "until docker logs $ORACLE_CONTAINER 2>&1 | grep -q 'DATABASE IS READY TO USE'; do sleep 1; done"
+
+      # The database is thrown away after the job, so a commit doesn't need to wait until the redo log is on disk
+      - name: Commit without waiting for the disk
+        env:
+          ORACLE_CONTAINER: ${{ job.services.oracle.id }}
+        run: |
+          docker exec -i "$ORACLE_CONTAINER" sqlplus -s / as sysdba <<'EOF'
+          WHENEVER SQLERROR EXIT FAILURE
+          ALTER SYSTEM SET commit_logging = BATCH SCOPE = BOTH;
+          ALTER SYSTEM SET commit_wait = NOWAIT SCOPE = BOTH;
+          EOF
 
       - name: Set up Nextcloud
         run: |

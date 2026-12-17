@@ -10,14 +10,19 @@ namespace OCA\Files_Sharing\Tests;
 
 use OC\Files\FileInfo;
 use OC\Files\Filesystem;
+use OC\Files\Node\HookConnector;
+use OC\Files\ObjectStore\ObjectStoreStorage;
 use OC\Files\View;
 use OCA\Files_Sharing\Helper;
 use OCA\Files_Trashbin\AppInfo\Application;
 use OCA\Files_Trashbin\Storage;
+use OCA\Files_Trashbin\Trash\ITrashManager;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\Constants;
+use OCP\Files\IRootFolder;
 use OCP\IConfig;
+use OCP\IUserManager;
 use OCP\Server;
 use OCP\Share\IShare;
 
@@ -31,6 +36,8 @@ class UpdaterTest extends TestCase {
 	public static function setUpBeforeClass(): void {
 		parent::setUpBeforeClass();
 		Helper::registerHooks();
+		// emits the node events that Updater listens to, cleared by other test classes
+		Server::get(HookConnector::class)->viewToNode();
 	}
 
 	protected function setUp(): void {
@@ -108,12 +115,12 @@ class UpdaterTest extends TestCase {
 
 		// trashbin should contain the local file but not the mount point
 		$rootView = new View('/' . self::TEST_FILES_SHARING_API_USER2);
-		$trashContent = \OCA\Files_Trashbin\Helper::getTrashFiles('/', self::TEST_FILES_SHARING_API_USER2);
-		$this->assertSame(1, count($trashContent));
-		$firstElement = reset($trashContent);
-		$timestamp = $firstElement['mtime'];
-		$this->assertTrue($rootView->file_exists('files_trashbin/files/localFolder.d' . $timestamp . '/localFile.txt'));
-		$this->assertFalse($rootView->file_exists('files_trashbin/files/localFolder.d' . $timestamp . '/' . $this->folder));
+		$trashContent = $rootView->getDirectoryContent('files_trashbin/files');
+		$this->assertCount(1, $trashContent);
+		$trashName = $trashContent[0]->getName();
+		$this->assertStringStartsWith('localFolder.d', $trashName);
+		$this->assertTrue($rootView->file_exists('files_trashbin/files/' . $trashName . '/localFile.txt'));
+		$this->assertFalse($rootView->file_exists('files_trashbin/files/' . $trashName . '/' . $this->folder));
 
 		//cleanup
 		$rootView->deleteAll('files_trashin');
@@ -123,6 +130,56 @@ class UpdaterTest extends TestCase {
 		}
 
 		Filesystem::getLoader()->removeStorageWrapper(Storage::class);
+	}
+
+	/**
+	 * A file restored from the trash bin into a received share is handled like
+	 * a file moved into it: its reshares are removed when resharing isn't allowed
+	 */
+	public function testRestoreIntoShareWithoutSharePermissionRemovesReshares(): void {
+		$rootFolder = Server::get(IRootFolder::class);
+		$this->loginHelper(self::TEST_FILES_SHARING_API_USER2);
+		if ($rootFolder->getUserFolder(self::TEST_FILES_SHARING_API_USER2)->getStorage()->instanceOfStorage(ObjectStoreStorage::class)) {
+			$this->markTestSkipped('Moving between object store homes changes the file id, which loses the shares');
+		}
+
+		$appManager = Server::get(IAppManager::class);
+		$status = $appManager->isEnabledForUser('files_trashbin');
+		$appManager->enableApp('files_trashbin');
+		$trashbinApp = new Application();
+		$trashbinApp->boot($this->createMock(IBootContext::class));
+
+		try {
+			$userFolder2 = $rootFolder->getUserFolder(self::TEST_FILES_SHARING_API_USER2);
+			$userFolder2->newFolder('inbox')->newFile('mine.txt', 'foo');
+			$this->share(IShare::TYPE_USER, 'inbox/mine.txt', self::TEST_FILES_SHARING_API_USER2, self::TEST_FILES_SHARING_API_USER3, Constants::PERMISSION_READ);
+			$userFolder2->get('inbox/mine.txt')->delete();
+			$userFolder2->get('inbox')->delete();
+			$this->assertCount(1, $this->shareManager->getSharesBy(self::TEST_FILES_SHARING_API_USER2, IShare::TYPE_USER, onlyValid: false));
+
+			// user2 receives a folder named like the original location, without share permission
+			$rootFolder->getUserFolder(self::TEST_FILES_SHARING_API_USER1)->newFolder('inbox');
+			$this->share(IShare::TYPE_USER, 'inbox', self::TEST_FILES_SHARING_API_USER1, self::TEST_FILES_SHARING_API_USER2, Constants::PERMISSION_ALL & ~Constants::PERMISSION_SHARE);
+
+			$this->loginHelper(self::TEST_FILES_SHARING_API_USER2);
+			$trashManager = Server::get(ITrashManager::class);
+			$user2 = Server::get(IUserManager::class)->get(self::TEST_FILES_SHARING_API_USER2);
+			$items = array_values(array_filter($trashManager->listTrashRoot($user2), fn ($item) => $item->getName() === 'mine.txt'));
+			$this->assertCount(1, $items);
+
+			$trashManager->restoreItem($items[0]);
+
+			$userFolder2 = $rootFolder->getUserFolder(self::TEST_FILES_SHARING_API_USER2);
+			$this->assertTrue($userFolder2->nodeExists('inbox/mine.txt'));
+			$this->assertSame([], array_map(fn (IShare $share) => $share->getId(), $this->shareManager->getSharesBy(self::TEST_FILES_SHARING_API_USER2, IShare::TYPE_USER, onlyValid: false)));
+		} finally {
+			$rootFolder->get('/' . self::TEST_FILES_SHARING_API_USER2 . '/files_trashbin')->delete();
+			$rootFolder->getUserFolder(self::TEST_FILES_SHARING_API_USER1)->get('inbox')->delete();
+			if ($status === false) {
+				$appManager->disableApp('files_trashbin');
+			}
+			Filesystem::getLoader()->removeStorageWrapper(Storage::class);
+		}
 	}
 
 	public static function shareFolderProvider() {

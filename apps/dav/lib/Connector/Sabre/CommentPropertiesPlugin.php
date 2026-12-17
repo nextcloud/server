@@ -48,52 +48,68 @@ class CommentPropertiesPlugin extends ServerPlugin {
 		$this->server = $server;
 
 		$this->server->on('preloadCollection', $this->preloadCollection(...));
+		$this->server->on('preloadProperties', $this->preloadProperties(...));
+
 		$this->server->on('propFind', [$this, 'handleGetProperties']);
 	}
 
 	private function cacheDirectory(Directory $directory, PropFind $propFind): void {
-		if (is_null($propFind->getStatus(self::PROPERTY_NAME_UNREAD)) && is_null($propFind->getStatus(self::PROPERTY_NAME_COUNT))) {
+		$this->cacheCounts(
+			[$directory, ...$directory->getChildren()],
+			$propFind->getStatus(self::PROPERTY_NAME_COUNT) !== null,
+			$propFind->getStatus(self::PROPERTY_NAME_UNREAD) !== null,
+		);
+	}
+
+	private function preloadProperties(array $nodes, array $requestedProperties): void {
+		$this->cacheCounts(
+			$nodes,
+			in_array(self::PROPERTY_NAME_COUNT, $requestedProperties, true),
+			in_array(self::PROPERTY_NAME_UNREAD, $requestedProperties, true),
+		);
+	}
+
+	private function cacheCounts(array $nodes, bool $loadCount, bool $loadUnread): void {
+		if (!$loadCount && !$loadUnread) {
 			return;
 		}
 
-		$children = $directory->getChildren();
-
-		$ids = [];
-		foreach ($children as $child) {
-			if (!($child instanceof File || $child instanceof Directory)) {
+		$countIds = [];
+		$unreadIds = [];
+		foreach ($nodes as $node) {
+			if (!$node instanceof File && !$node instanceof Directory) {
 				continue;
 			}
 
-			$id = $child->getId();
+			$id = $node->getId();
 			if ($id === null) {
 				continue;
 			}
 
-			$ids[] = (string)$id;
-		}
-
-		$ids[] = (string)$directory->getId();
-		if (!is_null($propFind->getStatus(self::PROPERTY_NAME_UNREAD))) {
-			$user = $this->userSession->getUser();
-			if ($user) {
-				$unread = $this->commentsManager->getNumberOfUnreadCommentsForObjects('files', $ids, $user);
-				foreach ($unread as $id => $count) {
-					$this->cachedUnreadCount[(int)$id] = $count;
-				}
-			} else {
-				foreach ($ids as $id) {
-					$this->cachedUnreadCount[(int)$id] = null;
-				}
+			if ($loadCount && !isset($this->cachedCount[$id])) {
+				$countIds[(string)$id] = (string)$id;
+			}
+			if ($loadUnread && !isset($this->cachedUnreadCount[$id])) {
+				$unreadIds[(string)$id] = (string)$id;
 			}
 		}
 
-		if (!is_null($propFind->getStatus(self::PROPERTY_NAME_COUNT))) {
-			$commentCounts = $this->commentsManager->getNumberOfCommentsForObjects('files', $ids);
-			foreach ($commentCounts as $id => $count) {
+		if ($countIds !== []) {
+			$counts = $this->commentsManager->getNumberOfCommentsForObjects('files', array_values($countIds));
+			foreach ($counts as $id => $count) {
 				$this->cachedCount[(int)$id] = $count;
 			}
 		}
 
+		if ($unreadIds !== []) {
+			$user = $this->userSession->getUser();
+			if ($user !== null) {
+				$counts = $this->commentsManager->getNumberOfUnreadCommentsForObjects('files', array_values($unreadIds), $user);
+				foreach ($counts as $id => $count) {
+					$this->cachedUnreadCount[(int)$id] = $count;
+				}
+			}
+		}
 	}
 
 	private function preloadCollection(PropFind $propFind, ICollection $collection): void {

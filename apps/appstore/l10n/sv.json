@@ -9,13 +9,19 @@
     "Actions" : "Åtgärder",
     "Show details" : "Visa detaljer",
     "is loading…" : "läses in …",
+    "Switch to list view" : "Växla till listvy",
+    "Switch to grid view" : "Växla till rutnätsvy",
+    "Relevance" : "Relevans",
+    "Rating" : "Betyg",
+    "Latest release" : "Senaste version",
+    "Alphabetical" : "Alfabetisk",
     "Filter view" : "Filtrera vy",
+    "Sort by" : "Sortera efter",
     "Grid size" : "Rutstorlek",
     "Small grid size" : "Liten rutstorlek",
     "Medium grid size" : "Medelstor rutstorlek",
     "Large grid size" : "Stor rutstorlek",
     "Show incompatible" : "Visa inkompatibla",
-    "Grid view" : "Rutnätsvy",
     "Force enable {suite}?" : "Tvinga aktivering av {suite}?",
     "Enabling {suite} requires force enabling the app. This may cause issues with your Nextcloud instance. Are you sure you want to proceed?" : "För att aktivera {suite} måste appen tvångsaktiveras. Det kan orsaka problem med din Nextcloud-instans. Vill du fortsätta?",
     "Force enable" : "Tvångsaktivera",
@@ -160,6 +166,7 @@
     "An error occurred during the request. Unable to proceed." : "Ett fel uppstod under begäran. Det gick inte att fortsätta.",
     "Could not update {app}. Please try again later." : "Det gick inte att uppdatera {app}. Försök igen senare.",
     "Could not update an app. Please try again later." : "Det gick inte att uppdatera en app. Försök igen senare.",
+    "Grid view" : "Rutnätsvy",
     "Could not update an exApp. Please try again later." : "Det gick inte att uppdatera en ExApp. Försök igen senare."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

@@ -55,6 +55,9 @@ p($theme->getTitle());
 	}?> data-themes=<?php p(join(',', $_['enabledThemes'])) ?>>
 		<?php include 'layout.noscript.warning.php'; ?>
 		<?php include 'layout.initial-state.php'; ?>
+		<?php if ($_['iconSpriteHref'] !== null) { ?>
+			<svg class="hidden-visually" aria-hidden="true"><use href="<?php p($_['iconSpriteHref']); ?>"/></svg>
+		<?php } ?>
 
 		<div id="skip-actions">
 			<?php if ($_['id-app-content'] !== null) { ?><a href="<?php p($_['id-app-content']); ?>" class="button primary skip-navigation skip-content"><?php p($l->t('Skip to main content')); ?></a><?php } ?>

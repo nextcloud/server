@@ -185,7 +185,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 		$preListener = function ($node) use (&$test, &$hooksRun): void {
 			$test->assertInstanceOf($this->getNodeClass(), $node);
 			$test->assertEquals('foo', $node->getInternalPath());
-			$test->assertEquals('/bar/foo', $node->getPath());
+			$test->assertEquals('/bar/files/foo', $node->getPath());
 			$test->assertEquals(1, $node->getId());
 			$hooksRun++;
 		};
@@ -196,7 +196,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 		$postListener = function ($node) use (&$test, &$hooksRun): void {
 			$test->assertInstanceOf($this->getNonExistingNodeClass(), $node);
 			$test->assertEquals('foo', $node->getInternalPath());
-			$test->assertEquals('/bar/foo', $node->getPath());
+			$test->assertEquals('/bar/files/foo', $node->getPath());
 			$test->assertEquals(1, $node->getId());
 			$test->assertEquals('text/plain', $node->getMimeType());
 			$hooksRun++;
@@ -219,17 +219,54 @@ abstract class NodeTestCase extends \Test\TestCase {
 
 		$this->view->expects($this->any())
 			->method('getFileInfo')
-			->with('/bar/foo')
+			->with('/bar/files/foo')
 			->willReturn($this->getFileInfo(['permissions' => Constants::PERMISSION_ALL, 'fileid' => 1, 'mimetype' => 'text/plain'], 'foo'));
 
 		$this->view->expects($this->once())
 			->method($this->getViewDeleteMethod())
-			->with('/bar/foo')
+			->with('/bar/files/foo')
 			->willReturn(true);
 
-		$node = $this->createTestNode($root, $this->view, '/bar/foo');
+		$node = $this->createTestNode($root, $this->view, '/bar/files/foo');
 		$node->delete();
 		$this->assertEquals(2, $hooksRun);
+	}
+
+	public static function pathOutsideUserFilesProvider(): array {
+		return [
+			['/bar/files_versions/foo'],
+			['/bar/filesfoo'],
+			['/appdata_x/foo'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('pathOutsideUserFilesProvider')]
+	public function testNoHooksOutsideUserFiles(string $path): void {
+		$hooksRun = 0;
+		$listener = function () use (&$hooksRun): void {
+			$hooksRun++;
+		};
+		$this->listenToNodeHook('preDelete', $listener);
+		$this->listenToNodeHook('postDelete', $listener);
+		$this->listenToNodeHook('preTouch', $listener);
+		$this->listenToNodeHook('postTouch', $listener);
+
+		$this->view->expects($this->any())
+			->method('getFileInfo')
+			->willReturn($this->getFileInfo(['permissions' => Constants::PERMISSION_ALL, 'fileid' => 1, 'mimetype' => 'text/plain'], 'foo'));
+		$this->view->expects($this->once())
+			->method($this->getViewDeleteMethod())
+			->with($path)
+			->willReturn(true);
+		$this->view->expects($this->once())
+			->method('touch')
+			->with($path, 100)
+			->willReturn(true);
+
+		$node = $this->createTestNode($this->root, $this->view, $path);
+		$node->touch(100);
+		$node->delete();
+		$this->assertEquals(0, $hooksRun);
 	}
 
 	public function testDeleteNotPermitted(): void {
@@ -435,7 +472,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 		 */
 		$preListener = function ($node) use (&$test, &$hooksRun): void {
 			$test->assertEquals('foo', $node->getInternalPath());
-			$test->assertEquals('/bar/foo', $node->getPath());
+			$test->assertEquals('/bar/files/foo', $node->getPath());
 			$hooksRun++;
 		};
 
@@ -444,7 +481,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 		 */
 		$postListener = function ($node) use (&$test, &$hooksRun): void {
 			$test->assertEquals('foo', $node->getInternalPath());
-			$test->assertEquals('/bar/foo', $node->getPath());
+			$test->assertEquals('/bar/files/foo', $node->getPath());
 			$hooksRun++;
 		};
 
@@ -464,15 +501,15 @@ abstract class NodeTestCase extends \Test\TestCase {
 
 		$this->view->expects($this->once())
 			->method('touch')
-			->with('/bar/foo', 100)
+			->with('/bar/files/foo', 100)
 			->willReturn(true);
 
 		$this->view->expects($this->any())
 			->method('getFileInfo')
-			->with('/bar/foo')
+			->with('/bar/files/foo')
 			->willReturn($this->getFileInfo(['permissions' => Constants::PERMISSION_ALL], 'foo'));
 
-		$node = $this->createTestNode($root, $this->view, '/bar/foo');
+		$node = $this->createTestNode($root, $this->view, '/bar/files/foo');
 		$node->touch(100);
 		$this->assertEquals(2, $hooksRun);
 	}
@@ -635,7 +672,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 
 		$this->view->expects($this->any())
 			->method($viewMethod)
-			->with('/bar/foo', '/bar/asd')
+			->with('/bar/files/foo', '/bar/files/asd')
 			->willReturn(true);
 
 		$this->view->expects($this->any())
@@ -645,13 +682,13 @@ abstract class NodeTestCase extends \Test\TestCase {
 		/**
 		 * @var File|\PHPUnit\Framework\MockObject\MockObject $node
 		 */
-		$node = $this->createTestNode($root, $this->view, '/bar/foo');
-		$parentNode = new Folder($root, $this->view, '/bar');
-		$targetTestNode = $this->createTestNode($root, $this->view, '/bar/asd');
+		$node = $this->createTestNode($root, $this->view, '/bar/files/foo');
+		$parentNode = new Folder($root, $this->view, '/bar/files');
+		$targetTestNode = $this->createTestNode($root, $this->view, '/bar/files/asd');
 
 		$root->expects($this->any())
 			->method('get')
-			->willReturnMap([['/bar', $parentNode], ['/bar/asd', $targetTestNode]]);
+			->willReturnMap([['/bar/files', $parentNode], ['/bar/files/asd', $targetTestNode]]);
 
 		$hooksRun = 0;
 
@@ -659,7 +696,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 			$this->assertSame($node, $sourceNode);
 			$this->assertInstanceOf($this->getNodeClass(), $sourceNode);
 			$this->assertInstanceOf($this->getNonExistingNodeClass(), $targetNode);
-			$this->assertEquals('/bar/asd', $targetNode->getPath());
+			$this->assertEquals('/bar/files/asd', $targetNode->getPath());
 			$hooksRun++;
 		};
 
@@ -674,7 +711,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 
 		$preWriteListener = function (Node $targetNode) use (&$hooksRun): void {
 			$this->assertInstanceOf($this->getNonExistingNodeClass(), $targetNode);
-			$this->assertEquals('/bar/asd', $targetNode->getPath());
+			$this->assertEquals('/bar/files/asd', $targetNode->getPath());
 			$hooksRun++;
 		};
 
@@ -688,7 +725,7 @@ abstract class NodeTestCase extends \Test\TestCase {
 		$this->listenToNodeHook($postHookName, $postListener);
 		$root->listen('\OC\Files', 'postWrite', $postWriteListener);
 
-		$node->$operationMethod('/bar/asd');
+		$node->$operationMethod('/bar/files/asd');
 
 		$this->assertEquals(4, $hooksRun);
 	}

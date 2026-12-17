@@ -320,6 +320,8 @@ OC.L10N.register(
     "Shares from apps or other sources which are not included in internal or external shares." : "Compartilhamentos de aplicativos ou outras fontes que não estão incluídos em compartilhamentos internos ou externos.",
     "Type names, teams, federated cloud IDs" : "Digite nomes, equipes, IDs de nuvem federada",
     "Type names or teams" : "Digite nomes ou equipes",
+    "Type names or federated cloud IDs" : "Digite nomes ou IDs da nuvem fedarad",
+    "Type names" : "Digite nomes",
     "Type a federated cloud ID" : "Digite um ID de nuvem federada",
     "Type an email" : "Digite um e-mail",
     "Type an email or federated cloud ID" : "Digite um e-mail ou ID de nuvem federada",
