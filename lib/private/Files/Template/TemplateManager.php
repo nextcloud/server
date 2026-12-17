@@ -245,7 +245,6 @@ class TemplateManager implements ITemplateManager {
 		} catch (\Exception $e) {
 		}
 		if ($targetPath !== null && $this->userId !== null) {
-			// ponytail: cached for the lifetime of the service, fine per request, stale in long-running processes
 			$this->contextTemplateFolders[$this->userId][$targetPath] ??= (new TemplateDirectoryResolver())->resolve($this->rootFolder->getUserFolder($this->userId), $targetPath);
 			$folders = array_merge($folders, $this->contextTemplateFolders[$this->userId][$targetPath]);
 		}

@@ -48,7 +48,7 @@ interface ITemplateManager {
 	/**
 	 * Get a list of available file creators and their offered templates
 	 *
-	 * @param ?string $targetPath Destination folder relative to the user root (since 35.0.0)
+	 * @param ?string $targetPath Destination folder relative to the user root (since 36.0.0)
 	 *
 	 * @return list<array{app: string, label: string, extension: string, iconClass: ?string, iconSvgInline: ?string, mimetypes: list<string>, ratio: ?float, actionLabel: string, templates: list<Template>}>
 	 * @since 21.0.0
@@ -59,7 +59,7 @@ interface ITemplateManager {
 	 * Get the fields for a given template
 	 *
 	 * @param int $fileId
-	 * @param ?string $targetPath Destination folder relative to the user root (since 35.0.0)
+	 * @param ?string $targetPath Destination folder relative to the user root (since 36.0.0)
 	 * @return array
 	 * @since 32.0.0
 	 */

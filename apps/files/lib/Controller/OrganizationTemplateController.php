@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace OCA\Files\Controller;
 
-use OC\User\NoUserException;
 use OCA\Files\Template\OrganizationTemplateProvider;
 use OCA\Files_Sharing\ViewOnly;
 use OCP\AppFramework\Http;
@@ -29,6 +28,7 @@ use OCP\Files\NotPermittedException;
 use OCP\IPreview;
 use OCP\IRequest;
 use OCP\IUserManager;
+use OCP\User\Exceptions\UserNotFoundException;
 
 class OrganizationTemplateController extends OCSController {
 	public function __construct(
@@ -60,7 +60,7 @@ class OrganizationTemplateController extends OCSController {
 			$folder = $this->provider->getFolder();
 			$path = $this->rootFolder->getUserFolder($selection['owner'])->getRelativePath($folder->getPath()) ?? '';
 			$available = true;
-		} catch (NotFoundException|NotPermittedException|NoUserException $e) {
+		} catch (NotFoundException|NotPermittedException|UserNotFoundException $e) {
 		}
 		$owner = $selection['owner'];
 		$displayName = $owner === '' ? '' : ($this->userManager->getDisplayName($owner) ?? $owner);
@@ -118,7 +118,7 @@ class OrganizationTemplateController extends OCSController {
 			$response = new FileDisplayResponse($preview, Http::STATUS_OK, ['Content-Type' => $preview->getMimeType()]);
 			$response->cacheFor(86400);
 			return $response;
-		} catch (NotFoundException|NotPermittedException|NoUserException $e) {
+		} catch (NotFoundException|NotPermittedException|UserNotFoundException $e) {
 			throw new OCSNotFoundException('Template preview unavailable');
 		}
 	}

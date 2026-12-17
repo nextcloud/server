@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace OCA\Files\Template;
 
-use OC\User\NoUserException;
 use OCA\Files\ConfigLexicon;
 use OCA\Files_Sharing\ViewOnly;
 use OCP\Encryption\IManager as IEncryptionManager;
@@ -24,6 +23,7 @@ use OCP\Files\Template\Template;
 use OCP\IAppConfig;
 use OCP\IGroupManager;
 use OCP\IURLGenerator;
+use OCP\User\Exceptions\UserNotFoundException;
 
 /** An administrator explicitly publishes this folder's contents to all users. */
 class OrganizationTemplateProvider implements ICustomTemplateProvider {
@@ -85,7 +85,7 @@ class OrganizationTemplateProvider implements ICustomTemplateProvider {
 				}
 			}
 			return $templates;
-		} catch (NotFoundException|NotPermittedException|NoUserException $e) {
+		} catch (NotFoundException|NotPermittedException|UserNotFoundException $e) {
 			return [];
 		}
 	}
