@@ -9,11 +9,11 @@ declare(strict_types=1);
 
 namespace OC\AppFramework\Middleware\Security;
 
+use OC\AppFramework\Http\BruteForceMaxDelayResponse;
 use OC\AppFramework\Utility\ControllerMethodReflector;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\BruteForceProtection;
-use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\Http\Response;
 use OCP\AppFramework\Http\TooManyRequestsResponse;
 use OCP\AppFramework\Middleware;
@@ -117,11 +117,9 @@ class BruteForceMiddleware extends Middleware {
 				if ($controller instanceof OCSController) {
 					// Throwing here would bypass the afterException chain:
 					// afterController runs outside the dispatcher try/catch.
-					// Return a 429 response and let the OCS middleware wrap it.
-					return new DataResponse(
-						['message' => $e->getMessage()],
-						Http::STATUS_TOO_MANY_REQUESTS,
-					);
+					// Return a dedicated 429 type and let the OCS middleware
+					// wrap only that — a plain 429 must pass through untouched.
+					return new BruteForceMaxDelayResponse($e->getMessage());
 				}
 
 				return new TooManyRequestsResponse();

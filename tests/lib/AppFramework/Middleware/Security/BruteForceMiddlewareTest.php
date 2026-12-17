@@ -7,6 +7,7 @@
 
 namespace Test\AppFramework\Middleware\Security;
 
+use OC\AppFramework\Http\BruteForceMaxDelayResponse;
 use OC\AppFramework\Middleware\Security\BruteForceMiddleware;
 use OC\AppFramework\Utility\ControllerMethodReflector;
 use OCP\AppFramework\Http;
@@ -326,8 +327,10 @@ class BruteForceMiddlewareTest extends TestCase {
 		$this->reflector->reflect($controller, 'throttled');
 		$result = $this->bruteForceMiddleware->afterController($controller, 'throttled', $response);
 
-		// Returned as a response, not thrown: exceptions from afterController
-		// never reach the OCS afterException chain.
+		// Returned as a dedicated response type, not thrown: exceptions from
+		// afterController never reach the OCS afterException chain, and only
+		// this type gets wrapped by the OCS middleware.
+		$this->assertInstanceOf(BruteForceMaxDelayResponse::class, $result);
 		$this->assertSame(Http::STATUS_TOO_MANY_REQUESTS, $result->getStatus());
 		$this->assertSame('Reached maximum delay', $result->getData()['message']);
 	}
