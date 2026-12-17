@@ -226,7 +226,7 @@ export default createAppConfig(Object.fromEntries(viteModuleEntries), {
 
 		build: {
 			outDir: 'dist',
-			rollupOptions: {
+			rolldownOptions: {
 				output: {
 					entryFileNames: '[name].mjs',
 					chunkFileNames: '[name]-[hash].chunk.mjs',
@@ -236,32 +236,6 @@ export default createAppConfig(Object.fromEntries(viteModuleEntries), {
 						const appId = apps.length === 1 ? apps[0] : 'common'
 						return `${appId}-[name]-[hash][extname]`
 					},
-					experimentalMinChunkSize: 100 * 1024,
-					/* // with rolldown-vite:
-					advancedChunks: {
-						groups: [
-							// one group for common dependencies
-							{ name: 'common', test: /[\\/]node_modules[\\/]/ },
-							// one group per app with a lower minShareCount to encourage sharing within the app
-							...Object.keys(modules).map((name) => ({
-								name,
-								test: new RegExp(`[\\\\/]apps[\\\\/]${name}[\\\\/]`),
-								minShareCount: 2,
-							})),
-						],
-						// only include modules in the groups if they are used at least by 3 different chunks
-						minShareCount: 3,
-						// only include modules in the groups if they are smaller than 400kb on its own
-						// maxModuleSize: 400 * 1024,
-						// define the groups output size (not too small but also not too big!)
-						minSize: 100 * 1024,
-						maxSize: 800 * 1024,
-					},
-				},
-				experimental: {
-					strictExecutionOrder: true,
-				},
-					*/
 				},
 			},
 		},
