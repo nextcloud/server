@@ -21,6 +21,7 @@ use OCP\IConfig;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Server;
+use OCP\User\Events\UserCreatedEvent;
 use OCP\User\Events\UserDeletedEvent;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -429,6 +430,56 @@ class ManagerTest extends TestCase {
 			->willReturn(false);
 
 		$this->manager->createUserFromBackend('MyUid', 'MyPassword', $backend);
+	}
+
+	public function testCreateUserFromBackendRollsBackWhenListenerThrows(): void {
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('listener failure');
+
+		$eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$eventDispatcher
+			->expects($this->atLeastOnce())
+			->method('dispatchTyped')
+			->willReturnCallback(static function (object $event): void {
+				if ($event instanceof UserCreatedEvent) {
+					throw new \RuntimeException('listener failure');
+				}
+			});
+		$manager = $this->createInstanceWithMocks(Manager::class, ['eventDispatcher' => $eventDispatcher]);
+
+		/** @var \Test\Util\User\Dummy&MockObject $backend */
+		$backend = $this->createMock(\Test\Util\User\Dummy::class);
+		$backend
+			->expects($this->once())
+			->method('createUser')
+			->with('MyUid', 'MyPassword')
+			->willReturn(true);
+		$backend
+			->expects($this->once())
+			->method('deleteUser')
+			->with('MyUid')
+			->willReturn(true);
+		$manager->registerBackend($backend);
+
+		$manager->createUserFromBackend('MyUid', 'MyPassword', $backend);
+	}
+
+	public function testCreateUserFromBackendDoesNotRollBackOnSuccess(): void {
+		/** @var \Test\Util\User\Dummy&MockObject $backend */
+		$backend = $this->createMock(\Test\Util\User\Dummy::class);
+		$backend
+			->expects($this->once())
+			->method('createUser')
+			->with('MyUid', 'MyPassword')
+			->willReturn(true);
+		$backend
+			->expects($this->never())
+			->method('deleteUser');
+
+		$user = $this->manager->createUserFromBackend('MyUid', 'MyPassword', $backend);
+
+		$this->assertInstanceOf(IUser::class, $user);
+		$this->assertSame('MyUid', $user->getUID());
 	}
 
 	public function testCreateUserTwoBackendExists(): void {

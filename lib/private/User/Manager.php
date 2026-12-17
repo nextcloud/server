@@ -482,8 +482,23 @@ class Manager extends PublicEmitter implements IUserManager {
 			throw new \RuntimeException('Failed to get user after creation', previous: $e);
 		}
 		if ($user instanceof IUser) {
-			$this->eventDispatcher->dispatchTyped(new UserCreatedEvent($user, $password));
-			return $user;
+			try {
+				$this->eventDispatcher->dispatchTyped(new UserCreatedEvent($user, $password));
+				return $user;
+			} catch (\Throwable $e) {
+				// The account is already persisted in the backend: roll it
+				// back or the caller gets an exception for an account it
+				// can no longer reference.
+				try {
+					$backend->deleteUser($uid);
+				} catch (\Throwable $cleanupError) {
+					$this->logger->error('Failed to roll back user creation', [
+						'exception' => $cleanupError,
+						'uid' => $uid,
+					]);
+				}
+				throw $e;
+			}
 		}
 		return false;
 	}
