@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * SPDX-FileCopyrightText: 2017 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
@@ -18,8 +20,6 @@ use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\IToken;
 use OC\Authentication\Token\PublicKeyToken;
 use OC\Authentication\TwoFactorAuth\Manager as TwoFactorAuthManager;
-use OC\Hooks\Emitter;
-use OC\Hooks\PublicEmitter;
 use OC\Http\CookieHelper;
 use OC\Security\CSRF\CsrfTokenManager;
 use OCA\DAV\Connector\Sabre\Auth;
@@ -31,6 +31,7 @@ use OCP\Authentication\Exceptions\InvalidTokenException;
 use OCP\DB\Exception;
 use OCP\EventDispatcher\GenericEvent;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\ISetupManager;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IRequest;
@@ -66,10 +67,10 @@ use Psr\Log\LoggerInterface;
  *
  * @package OC\User
  */
-class Session implements IUserSession, Emitter {
+class Session implements IUserSession {
 	use TTransactional;
 
-	protected ?IUser $activeUser = null;
+	private ?IUser $activeUser = null;
 
 	// bool, stores if a user want to access a resource anonymously, e.g if they open a public link
 	private bool $incognitoMode = false;
@@ -97,76 +98,36 @@ class Session implements IUserSession, Emitter {
 		return $this->rememberLoginTokenMapper;
 	}
 
-	private function getThrottler(): IThrottler {
+	protected function getThrottler(): IThrottler {
 		$this->throttler ??= Server::get(IThrottler::class);
 		return $this->throttler;
 	}
 
-	/**
-	 * @param IProvider $provider
-	 */
-	public function setTokenProvider(IProvider $provider) {
+	public function setTokenProvider(IProvider $provider): void {
 		$this->tokenProvider = $provider;
 	}
 
 	/**
-	 * @param string $scope
-	 * @param string $method
-	 * @param callable $callback
-	 */
-	#[\Override]
-	public function listen($scope, $method, callable $callback) {
-		$this->manager->listen($scope, $method, $callback);
-	}
-
-	/**
-	 * @param string $scope optional
-	 * @param string $method optional
-	 * @param callable $callback optional
-	 */
-	#[\Override]
-	public function removeListener($scope = null, $method = null, ?callable $callback = null) {
-		$this->manager->removeListener($scope, $method, $callback);
-	}
-
-	/**
-	 * get the manager object
-	 *
-	 * @return Manager|PublicEmitter
-	 */
-	public function getManager() {
-		return $this->manager;
-	}
-
-	/**
 	 * get the session object
-	 *
-	 * @return ISession
 	 */
-	public function getSession() {
+	public function getSession(): ISession {
 		return $this->session;
 	}
 
 	/**
 	 * set the session object
-	 *
-	 * @param ISession $session
 	 */
-	public function setSession(ISession $session) {
-		if ($this->session instanceof ISession) {
-			$this->session->close();
-		}
+	public function setSession(ISession $session): void {
+		$this->session->close();
 		$this->session = $session;
 		$this->activeUser = null;
 	}
 
 	/**
 	 * set the currently active user
-	 *
-	 * @param IUser|null $user
 	 */
 	#[\Override]
-	public function setUser($user): void {
+	public function setUser(?IUser $user): void {
 		$previousUserId = $this->session->get('user_id');
 		$newUserId = $user?->getUID();
 		if ($previousUserId !== null && $previousUserId !== $newUserId && $this->getImpersonatingUserID() === null) {
@@ -182,8 +143,6 @@ class Session implements IUserSession, Emitter {
 
 	/**
 	 * Temporarily set the currently active user without persisting in the session
-	 *
-	 * @param IUser|null $user
 	 */
 	#[\Override]
 	public function setVolatileActiveUser(?IUser $user): void {
@@ -193,10 +152,10 @@ class Session implements IUserSession, Emitter {
 	/**
 	 * get the current active user
 	 *
-	 * @return IUser|null Current user, otherwise null
+	 * @return ?IUser Current user, otherwise null
 	 */
 	#[\Override]
-	public function getUser() {
+	public function getUser(): ?IUser {
 		if ($this->isIncognitoMode()) {
 			return null;
 		}
@@ -230,7 +189,7 @@ class Session implements IUserSession, Emitter {
 	 * - For token-authenticated clients, the token validity is checked
 	 * - For browsers, the session token validity is checked
 	 */
-	protected function validateSession() {
+	protected function validateSession(): void {
 		$token = null;
 		$appPassword = $this->session->get('app_password');
 
@@ -251,17 +210,15 @@ class Session implements IUserSession, Emitter {
 
 		// Update last seen timestamp
 		if ($this->isLoggedIn()) {
-			$this->getUser()->updateLastLoginTimestamp();
+			$this->getUser()?->updateLastLoginTimestamp();
 		}
 	}
 
 	/**
 	 * Checks whether the user is logged in
-	 *
-	 * @return bool if logged in
 	 */
 	#[\Override]
-	public function isLoggedIn() {
+	public function isLoggedIn(): bool {
 		$user = $this->getUser();
 		if (is_null($user)) {
 			return false;
@@ -275,7 +232,7 @@ class Session implements IUserSession, Emitter {
 	 *
 	 * @param string|null $loginName for the logged in user
 	 */
-	public function setLoginName($loginName) {
+	protected function setLoginName(?string $loginName): void {
 		if (is_null($loginName)) {
 			$this->session->remove('loginname');
 		} else {
@@ -285,10 +242,8 @@ class Session implements IUserSession, Emitter {
 
 	/**
 	 * Get the login name of the current user
-	 *
-	 * @return ?string
 	 */
-	public function getLoginName() {
+	public function getLoginName(): ?string {
 		if ($this->activeUser) {
 			return $this->session->get('loginname');
 		}
@@ -302,9 +257,6 @@ class Session implements IUserSession, Emitter {
 		return null;
 	}
 
-	/**
-	 * @return null|string
-	 */
 	#[\Override]
 	public function getImpersonatingUserID(): ?string {
 		return $this->session->get('oldUserId');
@@ -324,12 +276,13 @@ class Session implements IUserSession, Emitter {
 		}
 		$this->session->set('oldUserId', $currentUser->getUID());
 	}
+
 	/**
 	 * set the token id
 	 *
 	 * @param int|null $token that was used to log in
 	 */
-	protected function setToken($token) {
+	private function setToken(?int $token): void {
 		if ($token === null) {
 			$this->session->remove('token-id');
 		} else {
@@ -338,15 +291,58 @@ class Session implements IUserSession, Emitter {
 	}
 
 	/**
+	 * Check login: apache auth, auth token, basic auth
+	 */
+	public function handleLogin(IRequest $request): bool {
+		if ($request->getHeader('X-Nextcloud-Federation')) {
+			return false;
+		}
+		if (\OC_User::handleApacheAuth()) {
+			return true;
+		}
+		if ($this->tryAppAPILogin($request)) {
+			return true;
+		}
+		if ($this->tryTokenLogin($request)) {
+			return true;
+		}
+		// From $_COOKIE, where an earlier logout or Apache auth in this request removes them. They can be arrays.
+		$username = $_COOKIE['nc_username'] ?? null;
+		$token = $_COOKIE['nc_token'] ?? null;
+		$sessionId = $_COOKIE['nc_session_id'] ?? null;
+		if (is_string($username) && is_string($token) && is_string($sessionId)
+			&& $this->loginWithCookie($username, $token, $sessionId)) {
+			return true;
+		}
+		if ($this->tryBasicAuthLogin($request)) {
+			return true;
+		}
+		return false;
+	}
+
+	protected function tryAppAPILogin(IRequest $request): bool {
+		if (!$request->getHeader('AUTHORIZATION-APP-API')) {
+			return false;
+		}
+		$appManager = Server::get(\OCP\App\IAppManager::class);
+		if (!$appManager->isEnabledForAnyone('app_api')) {
+			return false;
+		}
+		try {
+			$appAPIService = Server::get(\OCA\AppAPI\Service\AppAPIService::class);
+			return $appAPIService->validateExAppRequestToNC($request);
+		} catch (\Psr\Container\NotFoundExceptionInterface|\Psr\Container\ContainerExceptionInterface $e) {
+			return false;
+		}
+	}
+
+	/**
 	 * try to log in with the provided credentials
 	 *
-	 * @param string $uid
-	 * @param string $password
-	 * @return boolean|null
 	 * @throws LoginException
 	 */
 	#[\Override]
-	public function login($uid, $password) {
+	public function login(string $uid, string $password): bool {
 		$this->dispatcher->dispatchTyped(new BeforeUserLoggedInEvent($uid, $password));
 		return $this->loginWithCredentials($uid, $password);
 	}
@@ -368,13 +364,11 @@ class Session implements IUserSession, Emitter {
 	}
 
 	/**
-	 * @param IUser $user
 	 * @param array{loginName:string,password:string,token?:IToken} $loginDetails
-	 * @param bool $regenerateSessionId
 	 * @return true returns true if login successful or an exception otherwise
 	 * @throws LoginException
 	 */
-	public function completeLogin(IUser $user, array $loginDetails, $regenerateSessionId = true) {
+	public function completeLogin(IUser $user, array $loginDetails, bool $regenerateSessionId = true): true {
 		if (!$user->isEnabled()) {
 			// disabled users can not log in
 			// injecting l10n does not work - there is a circular dependency between session and \OCP\L10N\IFactory
@@ -419,8 +413,9 @@ class Session implements IUserSession, Emitter {
 			$loginDetails['password'],
 			$isToken,
 		]);
+
 		if ($this->isLoggedIn()) {
-			$this->prepareUserLogin($firstTimeLogin, $regenerateSessionId);
+			$this->prepareUserLogin($user, $firstTimeLogin, $regenerateSessionId, $isToken);
 			return true;
 		}
 
@@ -434,26 +429,22 @@ class Session implements IUserSession, Emitter {
 	 * Checks token auth enforced
 	 * Checks 2FA enabled
 	 *
-	 * @param string $user
-	 * @param string $password
-	 * @param IRequest $request
-	 * @param IThrottler $throttler
 	 * @throws LoginException
 	 * @throws PasswordLoginForbiddenException
-	 * @return boolean
 	 */
-	public function logClientIn($user,
-		$password,
+	public function logClientIn(
+		string $user,
+		string $password,
 		IRequest $request,
-		IThrottler $throttler) {
+	): bool {
 		$remoteAddress = $request->getRemoteAddress();
-		$currentDelay = $throttler->sleepDelayOrThrowOnMax($remoteAddress, 'login');
+		$currentDelay = $this->getThrottler()->sleepDelayOrThrowOnMax($remoteAddress, 'login');
 
 		$this->dispatcher->dispatchTyped(new BeforeUserLoggedInEvent($user, $password));
 
+		$dbToken = null;
 		try {
 			$dbToken = $this->getTokenFromPassword($password);
-			$isTokenPassword = $dbToken !== null;
 			if (($dbToken instanceof PublicKeyToken)
 				&& !in_array($dbToken->getType(), [IToken::PERMANENT_TOKEN,IToken::ONETIME_TOKEN], true)
 			) {
@@ -464,9 +455,10 @@ class Session implements IUserSession, Emitter {
 			// Just return on an expired token no need to check further or record a failed login
 			return false;
 		}
+		$isTokenPassword = $dbToken !== null;
 
 		if (!$isTokenPassword && ($this->isTokenAuthEnforced() || $this->isTwoFactorEnforced($user))) {
-			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, $user, $password);
+			$this->handleLoginFailed($currentDelay, $remoteAddress, $user, $password);
 			throw new PasswordLoginForbiddenException();
 		}
 
@@ -474,12 +466,11 @@ class Session implements IUserSession, Emitter {
 		if (!$this->loginWithCredentials($user, $password)) {
 			// Failed, maybe the user used their email address
 			if (!filter_var($user, FILTER_VALIDATE_EMAIL)) {
-				$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, $user, $password);
+				$this->handleLoginFailed($currentDelay, $remoteAddress, $user, $password);
 				return false;
 			}
 
 			if ($isTokenPassword) {
-				$dbToken = $this->tokenProvider->getToken($password);
 				$userFromToken = $this->manager->get($dbToken->getUID());
 				$isValidEmailLogin = $userFromToken->getEMailAddress() === $user
 					&& $this->validateTokenLoginName($userFromToken->getEMailAddress(), $dbToken);
@@ -489,7 +480,7 @@ class Session implements IUserSession, Emitter {
 			}
 
 			if (!$isValidEmailLogin) {
-				$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, $user, $password);
+				$this->handleLoginFailed($currentDelay, $remoteAddress, $user, $password);
 				return false;
 			}
 		}
@@ -516,18 +507,18 @@ class Session implements IUserSession, Emitter {
 		return true;
 	}
 
-	private function handleLoginFailed(IThrottler $throttler, int $currentDelay, string $remoteAddress, string $user, ?string $password) {
+	private function handleLoginFailed(int $currentDelay, string $remoteAddress, string $user, ?string $password) {
 		$this->logger->debug("Login failed: '" . $user . "' (Remote IP: '" . $remoteAddress . "')", ['app' => 'core', 'exception' => new \Exception()]);
 
-		$throttler->registerUniqueAttempt('login', $remoteAddress, [$user, $password], ['user' => $user]);
+		$this->getThrottler()->registerUniqueAttempt('login', $remoteAddress, [$user, $password], ['user' => $user]);
 		$this->dispatcher->dispatchTyped(new LoginFailed($user, $password));
 
 		if ($currentDelay === 0) {
-			$throttler->sleepDelayOrThrowOnMax($remoteAddress, 'login');
+			$this->getThrottler()->sleepDelayOrThrowOnMax($remoteAddress, 'login');
 		}
 	}
 
-	protected function supportsCookies(IRequest $request) {
+	private function supportsCookies(IRequest $request): bool {
 		if (!is_null($request->getCookie('cookie_test'))) {
 			return true;
 		}
@@ -539,7 +530,7 @@ class Session implements IUserSession, Emitter {
 		return $this->config->getSystemValueBool('token_auth_enforced', false);
 	}
 
-	protected function isTwoFactorEnforced($username) {
+	protected function isTwoFactorEnforced(string $username): bool {
 		$username = $this->manager->getUserNameFromLoginName($username);
 		$user = $this->manager->get($username);
 		if (is_null($user)) {
@@ -574,7 +565,16 @@ class Session implements IUserSession, Emitter {
 		}
 	}
 
-	protected function prepareUserLogin($firstTimeLogin, $refreshCsrfToken = true) {
+	protected function prepareUserLogin(IUser $user, bool $firstTimeLogin, bool $refreshCsrfToken, bool $isTokenLogin): void {
+		// A token login does not prove knowledge of the password
+		if (!$isTokenLogin) {
+			// Reset brute force delay for this IP address and username
+			$request = Server::get(IRequest::class);
+			$this->getThrottler()->resetDelay($request->getRemoteAddress(), 'login', ['user' => $user->getUID()]);
+		}
+
+		Server::get(ISetupManager::class)->setupForUser($user);
+
 		if ($refreshCsrfToken) {
 			// TODO: mock/inject/use non-static
 			// Refresh the token
@@ -583,8 +583,8 @@ class Session implements IUserSession, Emitter {
 
 		if ($firstTimeLogin) {
 			// trigger any other initialization
-			$this->dispatcher->dispatch(IUser::class . '::firstLogin', new GenericEvent($this->getUser()));
-			$this->dispatcher->dispatchTyped(new UserFirstTimeLoggedInEvent($this->getUser()));
+			$this->dispatcher->dispatch(IUser::class . '::firstLogin', new GenericEvent($user));
+			$this->dispatcher->dispatchTyped(new UserFirstTimeLoggedInEvent($user));
 		}
 	}
 
@@ -592,15 +592,14 @@ class Session implements IUserSession, Emitter {
 	 * Tries to login the user with HTTP Basic Authentication
 	 *
 	 * @todo do not allow basic auth if the user is 2FA enforced
-	 * @param IRequest $request
-	 * @param IThrottler $throttler
 	 * @return boolean if the login was successful
 	 */
-	public function tryBasicAuthLogin(IRequest $request,
-		IThrottler $throttler) {
+	public function tryBasicAuthLogin(
+		IRequest $request,
+	): bool {
 		if (!empty($request->server['PHP_AUTH_USER']) && !empty($request->server['PHP_AUTH_PW'])) {
 			try {
-				if ($this->logClientIn($request->server['PHP_AUTH_USER'], $request->server['PHP_AUTH_PW'], $request, $throttler)) {
+				if ($this->logClientIn($request->server['PHP_AUTH_USER'], $request->server['PHP_AUTH_PW'], $request)) {
 					/**
 					 * Add DAV authenticated. This should in an ideal world not be
 					 * necessary but the iOS App reads cookies from anywhere instead
@@ -627,12 +626,9 @@ class Session implements IUserSession, Emitter {
 	/**
 	 * Log an user in via login name and password
 	 *
-	 * @param string $uid
-	 * @param string $password
-	 * @return boolean
 	 * @throws LoginException if an app canceld the login process or the user is not enabled
 	 */
-	private function loginWithPassword($uid, $password) {
+	private function loginWithPassword(string $uid, string $password): bool {
 		$user = $this->manager->checkPasswordNoLogging($uid, $password);
 		if ($user === false) {
 			// Password check failed
@@ -659,10 +655,9 @@ class Session implements IUserSession, Emitter {
 	 * Log an user in with a given token
 	 *
 	 * @param string $password the login password decrypted from the token
-	 * @return boolean
 	 * @throws LoginException if an app canceled the login process or the user is not enabled
 	 */
-	private function loginWithToken(IToken $dbToken, string $password) {
+	private function loginWithToken(IToken $dbToken, string $password): bool {
 		$uid = $dbToken->getUID();
 		$user = $this->manager->get($uid);
 		if (is_null($user)) {
@@ -736,10 +731,10 @@ class Session implements IUserSession, Emitter {
 	 * If yes, the password is extracted from the token.
 	 * If no, the same password is returned.
 	 *
-	 * @param string $password either the login password or a device token
-	 * @return string|null the password or null if none was set in the token
+	 * @param ?string $password either the login password or a device token
+	 * @return ?string the password or null if none was set in the token
 	 */
-	private function getPassword($password) {
+	private function getPassword(?string $password): ?string {
 		if (is_null($password)) {
 			// This is surely no token ;-)
 			return null;
@@ -756,12 +751,7 @@ class Session implements IUserSession, Emitter {
 		}
 	}
 
-	/**
-	 * @param IToken $dbToken
-	 * @param string $token
-	 * @return boolean
-	 */
-	private function checkTokenCredentials(IToken $dbToken, $token, array &$reason) {
+	private function checkTokenCredentials(IToken $dbToken, string $token, array &$reason): bool {
 		// Check whether login credentials are still valid and the user was not disabled
 		// This check is performed each 5 minutes
 		$lastCheck = $dbToken->getLastCheck() ? : 0;
@@ -929,15 +919,12 @@ class Session implements IUserSession, Emitter {
 	/**
 	 * Tries to login the user with auth token header
 	 *
-	 * @param IRequest $request
 	 * @param bool $allowOcmAccessToken Whether an OCM access token may log in
 	 *                                  from a Bearer header. Only the masked
 	 *                                  public share endpoints may set this.
 	 * @todo check remember me cookie
-	 * @return boolean
 	 */
-	public function tryTokenLogin(IRequest $request, bool $allowOcmAccessToken = false) {
-		$throttler = $this->getThrottler();
+	public function tryTokenLogin(IRequest $request, bool $allowOcmAccessToken = false): bool {
 		$authHeader = $request->getHeader('Authorization');
 		$tokenFromCookie = false;
 		if (str_starts_with($authHeader, 'Bearer ')) {
@@ -962,7 +949,7 @@ class Session implements IUserSession, Emitter {
 		}
 
 		$remoteAddress = $request->getRemoteAddress();
-		$currentDelay = $throttler->sleepDelayOrThrowOnMax($remoteAddress, 'login');
+		$currentDelay = $this->getThrottler()->sleepDelayOrThrowOnMax($remoteAddress, 'login');
 
 		if ($dbToken instanceof PublicKeyToken
 			&& $dbToken->getType() === IToken::TEMPORARY_TOKEN
@@ -982,11 +969,11 @@ class Session implements IUserSession, Emitter {
 		$password = $this->getTokenLoginPassword($dbToken, $token);
 		$this->dispatcher->dispatchTyped(new BeforeUserLoggedInEvent($dbToken->getLoginName(), $password));
 		if (!$this->loginWithToken($dbToken, $password)) {
-			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, $dbToken->getUID(), $token);
+			$this->handleLoginFailed($currentDelay, $remoteAddress, $dbToken->getUID(), $token);
 			return false;
 		}
 		if ($this->validateToken($token) === null) {
-			$this->handleLoginFailed($throttler, $currentDelay, $remoteAddress, $dbToken->getUID(), $token);
+			$this->handleLoginFailed($currentDelay, $remoteAddress, $dbToken->getUID(), $token);
 			return false;
 		}
 
@@ -1122,10 +1109,7 @@ class Session implements IUserSession, Emitter {
 		return true;
 	}
 
-	/**
-	 * @param IUser $user
-	 */
-	public function createRememberMeToken(IUser $user) {
+	public function createRememberMeToken(IUser $user): void {
 		if ($this->config->getSystemValueBool('auto_logout', false)) {
 			return;
 		}
@@ -1151,7 +1135,7 @@ class Session implements IUserSession, Emitter {
 	 * logout the user from the session
 	 */
 	#[\Override]
-	public function logout() {
+	public function logout(): void {
 		$user = $this->getUser();
 		$this->dispatcher->dispatchTyped(new BeforeUserLoggedOutEvent($user));
 		if ($user !== null) {
@@ -1193,11 +1177,8 @@ class Session implements IUserSession, Emitter {
 
 	/**
 	 * Set cookie value to use in next page load
-	 *
-	 * @param string $username username to be set
-	 * @param string $token
 	 */
-	public function setMagicInCookie($username, $token) {
+	public function setMagicInCookie(string $username, string $token): void {
 		$secureCookie = Server::get(IRequest::class)->getServerProtocol() === 'https';
 		$webRoot = \OC::$WEBROOT;
 		if ($webRoot === '') {
@@ -1260,7 +1241,7 @@ class Session implements IUserSession, Emitter {
 	/**
 	 * Remove cookie for "remember username"
 	 */
-	public function unsetMagicInCookie() {
+	public function unsetMagicInCookie(): void {
 		//TODO: DI for cookies and IRequest
 		$secureCookie = Server::get(IRequest::class)->getServerProtocol() === 'https';
 		$domain = $this->config->getSystemValueString('cookie_domain');
@@ -1280,10 +1261,8 @@ class Session implements IUserSession, Emitter {
 
 	/**
 	 * Update password of the browser session token if there is one
-	 *
-	 * @param string $password
 	 */
-	public function updateSessionTokenPassword($password) {
+	public function updateSessionTokenPassword(string $password): void {
 		try {
 			$sessionId = $this->session->getId();
 			$token = $this->tokenProvider->getToken($sessionId);
@@ -1295,7 +1274,7 @@ class Session implements IUserSession, Emitter {
 		}
 	}
 
-	public function updateTokens(string $uid, string $password) {
+	public function updateTokens(string $uid, string $password): void {
 		$this->tokenProvider->updatePasswords($uid, $password);
 	}
 }

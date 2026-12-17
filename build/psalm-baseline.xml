@@ -3236,11 +3236,6 @@
       <code><![CDATA[$message]]></code>
     </PossiblyNullPropertyAssignmentValue>
   </file>
-  <file src="apps/files_external/lib/Migration/DummyUserSession.php">
-    <InvalidReturnType>
-      <code><![CDATA[login]]></code>
-    </InvalidReturnType>
-  </file>
   <file src="apps/files_external/lib/Service/BackendService.php">
     <DeprecatedClass>
       <code><![CDATA[new GenericEvent()]]></code>
@@ -10850,9 +10845,6 @@
       <code><![CDATA[$dbToken]]></code>
       <code><![CDATA[$dbToken]]></code>
     </ArgumentTypeCoercion>
-    <ImplementedReturnTypeMismatch>
-      <code><![CDATA[boolean|null]]></code>
-    </ImplementedReturnTypeMismatch>
     <NoInterfaceProperties>
       <code><![CDATA[$request->server]]></code>
       <code><![CDATA[$request->server]]></code>
@@ -10860,10 +10852,6 @@
     <PossiblyInvalidArgument>
       <code><![CDATA[$name]]></code>
     </PossiblyInvalidArgument>
-    <PossiblyNullArgument>
-      <code><![CDATA[$password]]></code>
-      <code><![CDATA[$this->getUser()]]></code>
-    </PossiblyNullArgument>
     <PossiblyNullReference>
       <code><![CDATA[getEMailAddress]]></code>
       <code><![CDATA[getPassword]]></code>
@@ -10882,7 +10870,6 @@
       <code><![CDATA[invalidateToken]]></code>
       <code><![CDATA[invalidateToken]]></code>
       <code><![CDATA[invalidateTokenById]]></code>
-      <code><![CDATA[updateLastLoginTimestamp]]></code>
       <code><![CDATA[updatePasswords]]></code>
     </PossiblyNullReference>
   </file>
