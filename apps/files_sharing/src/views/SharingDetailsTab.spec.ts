@@ -166,6 +166,55 @@ describe('SharingDetailsTab.saveShare — password guard', () => {
 	})
 })
 
+describe('SharingDetailsTab.saveShare — video verification on creation', () => {
+	beforeEach(() => {
+		vi.clearAllMocks()
+	})
+
+	/**
+	 * @param type the share type
+	 */
+	function newProtectedShare(type: number) {
+		return buildContext({
+			isPublicShare: true,
+			isNewShare: true,
+			isPasswordProtected: true,
+			isPasswordProtectedByTalk: true,
+			isEmailShareType: type === 4,
+			hasUnsavedPassword: true,
+			share: { ...buildContext().share, type, newPassword: 'myPass123', sendPasswordByTalk: true },
+		})
+	}
+
+	it('creates a mail share with video verification enabled', async () => {
+		const ctx = newProtectedShare(4)
+
+		await callSaveShare(ctx)
+
+		expect(ctx.addShare).toHaveBeenCalledWith(expect.objectContaining({ password: 'myPass123', sendPasswordByTalk: true }))
+	})
+
+	it('leaves link share creation unchanged', async () => {
+		const ctx = newProtectedShare(3)
+
+		await callSaveShare(ctx)
+
+		const payload = ctx.addShare.mock.calls[0][0] as Record<string, unknown>
+		expect(payload).not.toHaveProperty('sendPasswordByTalk')
+	})
+})
+
+describe('SharingDetailsTab.addShare', () => {
+	it('sends sendPasswordByTalk the way the share API expects it', async () => {
+		const createShare = vi.fn().mockResolvedValue({ id: 42 })
+		const share = { shareType: 4, shareWith: 'a@example.com', password: 'myPass123', sendPasswordByTalk: true }
+
+		await SharingDetailsTab.methods.addShare.call({ path: '/foo', createShare } as never, share)
+
+		expect(createShare).toHaveBeenCalledWith(expect.objectContaining({ password: 'myPass123', sendPasswordByTalk: 'true' }))
+	})
+})
+
 describe('SharingDetailsTab.allPermissions — capped by what the resharer holds', () => {
 	/**
 	 * @param sharePermissions what the current user received on the node
