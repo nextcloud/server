@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace OCA\Files_Trashbin\Tests\Trash;
 
-use OC\Files\FileInfo;
 use OCA\Files_Trashbin\Db\TrashMetadataMapper;
 use OCA\Files_Trashbin\Trash\TrashListing;
 use OCP\Files\FileInfo;
@@ -21,7 +20,7 @@ class TrashListingTest extends \Test\TestCase {
 		$file = $this->createStub(FileInfo::class);
 		$file->method('getMtime')->willReturn($mtime);
 		return $file;
- 	}
+	}
 
 	public function testSortOldestFirstPreservesOrderForEqualTimestamps(): void {
 		$listing = new TrashListing(
