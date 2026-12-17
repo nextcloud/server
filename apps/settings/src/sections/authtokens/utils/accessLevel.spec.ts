@@ -8,12 +8,12 @@ import type { Selection } from './accessLevel.ts'
 import { describe, expect, it, vi } from 'vitest'
 vi.mock('@nextcloud/initial-state', () => ({
 	loadState: () => [
-		{ id: 'spreed', name: 'Talk', icon: '' },
-		{ id: 'activity', name: 'Activity', icon: '' },
+		{ id: 'spreed', name: 'Talk', icon: '', scopes: [{ id: 'spreed:rooms:read', name: 'Read conversations' }, { id: 'spreed:rooms:write', name: 'Send messages' }] },
+		{ id: 'activity', name: 'Activity', icon: '', scopes: [] },
 	],
 }))
 
-import { accessLabel, areaState, fromScopes, setBase, setGrant, toScopes } from './accessLevel.ts'
+import { accessLabel, appState, areaState, fromScopes, GRANTABLE_APPS, setApp, setAppScope, setBase, setGrant, toScopes } from './accessLevel.ts'
 
 const files = ['files:files:read', 'files:files:write', 'files:dav:read', 'files:dav:write', 'files_sharing:shares:write']
 const calendarContacts = ['dav:calendar:read', 'dav:calendar:write', 'dav:contacts:read', 'dav:contacts:write']
@@ -35,14 +35,36 @@ describe('accessLevel', () => {
 	})
 
 	it('reads app ids as ticked apps and keeps unknown ones', () => {
-		const { selection, kept } = fromScopes(['spreed', 'deck'])
+		const { selection, kept } = fromScopes(['spreed', 'deck', 'spreed:rooms:old'])
 		expect(selection).toEqual({ preset: 'custom', grants: [], apps: ['spreed'] })
-		expect(kept).toEqual(['deck'])
-		expect(toScopes(selection, kept)).toEqual(['spreed', 'deck'])
+		expect(kept).toEqual(['deck', 'spreed:rooms:old'])
+		expect(toScopes(selection, kept)).toEqual(['spreed', 'deck', 'spreed:rooms:old'])
+	})
+
+	it.each([
+		[['spreed', 'spreed:rooms:read'], 'all'],
+		[['spreed:rooms:read', 'spreed:rooms:write'], 'all'],
+	])('reads app scopes %o as %s', (scopes, state) => {
+		const { selection, kept } = fromScopes(scopes)
+		expect(appState(selection.apps, GRANTABLE_APPS[0]!)).toBe(state)
+		expect(toScopes(selection, kept)).toEqual(scopes)
+	})
+
+	it('ticks a whole app in place of its scopes, and unticks both', () => {
+		const talk = GRANTABLE_APPS[0]!
+		expect(setApp(['activity', 'spreed:rooms:read'], talk, true)).toEqual(['activity', 'spreed'])
+		expect(setApp(['activity', 'spreed', 'spreed:rooms:read'], talk, false)).toEqual(['activity'])
+	})
+
+	it('ticks a whole app with its last part, and keeps the other parts when unticking one', () => {
+		const talk = GRANTABLE_APPS[0]!
+		expect(setAppScope(['activity', 'spreed:rooms:read'], talk, 'spreed:rooms:write', true)).toEqual(['activity', 'spreed'])
+		expect(setAppScope(['activity', 'spreed'], talk, 'spreed:rooms:write', false)).toEqual(['activity', 'spreed:rooms:read'])
 	})
 
 	it('labels ticked apps by name', () => {
 		expect(accessLabel({ filesystem: true, scopes: [...files, 'spreed', 'activity'] })).toBe('Files, Talk, and Activity')
+		expect(accessLabel({ filesystem: false, scopes: ['spreed:rooms:read'] })).toBe('Talk (limited)')
 	})
 
 	it('reads a token without scopes as all access', () => {
