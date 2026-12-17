@@ -11,6 +11,7 @@ namespace OC\Core\Command\User;
 use OC\Core\Command\Base;
 use OC\Core\Events\BeforePasswordResetEvent;
 use OC\Core\Events\PasswordResetEvent;
+use OC\User\User;
 use OCP\App\IAppManager;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IUser;
@@ -53,7 +54,7 @@ class ResetPassword extends Base {
 				'no-password',
 				null,
 				InputOption::VALUE_NONE,
-				'Sets the password to blank'
+				'Removes the password instead of setting a new one'
 			)
 		;
 	}
@@ -61,6 +62,7 @@ class ResetPassword extends Base {
 	#[\Override]
 	protected function execute(InputInterface $input, OutputInterface $output): int {
 		$username = $input->getArgument('user');
+		$noPassword = $input->getOption('no-password');
 
 		$user = $this->userManager->get($username);
 		if (is_null($user)) {
@@ -89,8 +91,8 @@ class ResetPassword extends Base {
 				}
 			}
 
-			if ($input->getOption('no-password')) {
-				$question = new ConfirmationQuestion('Are you sure you want to clear the password for ' . $username . '?');
+			if ($noPassword) {
+				$question = new ConfirmationQuestion('Are you sure you want to clear the password for ' . $username . '? ');
 
 				if (!$helper->ask($input, $output, $question)) {
 					return 1;
@@ -123,7 +125,11 @@ class ResetPassword extends Base {
 
 		try {
 			$this->eventDispatcher->dispatchTyped(new BeforePasswordResetEvent($user, $password));
-			$success = $user->setPassword($password);
+			if ($noPassword) {
+				$success = $user instanceof User && $user->clearPassword();
+			} else {
+				$success = $user->setPassword($password);
+			}
 		} catch (\Exception $e) {
 			$output->writeln('<error>' . $e->getMessage() . '</error>');
 			return 1;

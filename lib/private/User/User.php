@@ -383,6 +383,26 @@ class User implements IUser {
 		}
 	}
 
+	/**
+	 * Remove the stored password instead of setting a new one
+	 *
+	 * Only supported by the database backend.
+	 */
+	public function clearPassword(): bool {
+		if (!($this->backend instanceof Database)) {
+			return false;
+		}
+
+		$this->dispatcher->dispatchTyped(new BeforePasswordUpdatedEvent($this, ''));
+		$result = $this->backend->clearPassword($this->uid);
+
+		if ($result) {
+			$this->dispatcher->dispatchTyped(new PasswordUpdatedEvent($this, ''));
+		}
+
+		return $result;
+	}
+
 	#[\Override]
 	public function getPasswordHash(): ?string {
 		if (!($this->backend instanceof IPasswordHashBackend)) {
