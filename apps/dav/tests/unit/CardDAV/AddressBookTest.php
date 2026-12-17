@@ -16,6 +16,7 @@ use OCA\DAV\Connector\Sabre\DavAclPlugin;
 use OCP\IL10N;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
+use Sabre\CardDAV\Backend\BackendInterface;
 use Sabre\DAV\Exception\Forbidden;
 use Sabre\DAV\PropPatch;
 use Sabre\DAV\Server;
@@ -316,5 +317,34 @@ class AddressBookTest extends TestCase {
 		[$cardA] = $addressBook->getChildren();
 
 		$this->assertSame([], $cardA->getProperties(['{http://nextcloud.com/ns}favorite']));
+	}
+
+	public function testAddressBookQueryUsesBackend(): void {
+		$filters = [['name' => 'EMAIL', 'test' => 'anyof', 'is-not-defined' => false, 'param-filters' => [], 'text-matches' => []]];
+		$backend = $this->createMock(CardDavBackend::class);
+		$backend->expects($this->once())
+			->method('addressBookQuery')
+			->with(666, $filters, 'allof', 5)
+			->willReturn(['a.vcf']);
+		$backend->expects($this->never())
+			->method('getCards');
+		$addressBook = new AddressBook($backend, ['principaluri' => 'principals/users/user1', 'id' => 666, 'uri' => 'default', '{DAV:}displayname' => 'Contacts'], $this->createMock(IL10N::class));
+
+		$this->assertSame(['a.vcf'], $addressBook->addressBookQuery($filters, 'allof', 5));
+	}
+
+	public function testAddressBookQueryFiltersCardsOfOtherBackends(): void {
+		$filters = [['name' => 'EMAIL', 'test' => 'anyof', 'is-not-defined' => false, 'param-filters' => [], 'text-matches' => []]];
+		$backend = $this->createMock(BackendInterface::class);
+		$backend->method('getCards')
+			->willReturn([
+				['id' => 1, 'uri' => 'a.vcf', 'carddata' => "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:A\r\nEND:VCARD\r\n"],
+				['id' => 2, 'uri' => 'b.vcf', 'carddata' => "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:B\r\nEMAIL:b@example.com\r\nEND:VCARD\r\n"],
+				['id' => 3, 'uri' => 'c.vcf', 'carddata' => "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:C\r\nEMAIL:c@example.com\r\nEND:VCARD\r\n"],
+			]);
+		$addressBook = new AddressBook($backend, ['principaluri' => 'principals/users/user1', 'id' => 666, 'uri' => 'default', '{DAV:}displayname' => 'Contacts'], $this->createMock(IL10N::class));
+
+		$this->assertSame(['b.vcf', 'c.vcf'], $addressBook->addressBookQuery($filters, 'anyof', null));
+		$this->assertSame(['b.vcf'], $addressBook->addressBookQuery($filters, 'anyof', 1));
 	}
 }

@@ -1,0 +1,1 @@
+{"version":2,"defects":[],"times":{"OCA\\DAV\\Tests\\unit\\CardDAV\\PluginTest::testAddressBookQueryLoadsOnlyMatchingCards":0.012,"OCA\\DAV\\Tests\\unit\\CardDAV\\PluginTest::testAddressBookQueryFiltersCardsOfOtherCollections":0.001}}

@@ -415,6 +415,95 @@ class CardDavBackendTest extends TestCase {
 		}
 	}
 
+	private static function propFilter(string $name, array $textMatches = [], bool $isNotDefined = false, string $test = 'anyof', array $paramFilters = []): array {
+		return [
+			'name' => $name,
+			'test' => $test,
+			'is-not-defined' => $isNotDefined,
+			'param-filters' => $paramFilters,
+			'text-matches' => $textMatches,
+		];
+	}
+
+	private static function textMatch(string $value, string $matchType = 'contains', bool $negate = false): array {
+		return [
+			'negate-condition' => $negate,
+			'collation' => 'i;unicode-casemap',
+			'value' => $value,
+			'match-type' => $matchType,
+		];
+	}
+
+	private function createQueryCards(): int {
+		$this->backend->createAddressBook(self::UNIT_TEST_USER, 'query', []);
+		$bookId = (int)$this->backend->getAddressBooksByUri(self::UNIT_TEST_USER, 'query')['id'];
+		$this->backend->createCard($bookId, 'alice.vcf', "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:alice\r\nFN:Alice Müller\r\nEMAIL:alice@example.com\r\nTEL;TYPE=CELL:+491234\r\nEND:VCARD\r\n");
+		$this->backend->createCard($bookId, 'bob.vcf', "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:bob\r\nFN:Bob Builder\r\nEMAIL:bob@example.org\r\nNOTE:" . str_repeat('x', 300) . "needle\r\nX-CUSTOM:custom-value\r\nEND:VCARD\r\n");
+		$this->backend->createCard($bookId, 'carol.vcf', "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:carol\r\nFN:Carol\r\nTEL;TYPE=HOME:+499876\r\nEND:VCARD\r\n");
+		return $bookId;
+	}
+
+	public static function addressBookQueryProvider(): array {
+		return [
+			'no filters' => [[], 'anyof', ['alice.vcf', 'bob.vcf', 'carol.vcf']],
+			'contains' => [[self::propFilter('EMAIL', [self::textMatch('example.com')])], 'anyof', ['alice.vcf']],
+			'case-insensitive' => [[self::propFilter('EMAIL', [self::textMatch('EXAMPLE')])], 'anyof', ['alice.vcf', 'bob.vcf']],
+			'case-insensitive non-ascii' => [[self::propFilter('FN', [self::textMatch('MÜLLER')])], 'anyof', ['alice.vcf']],
+			'starts-with' => [[self::propFilter('FN', [self::textMatch('bob', 'starts-with')])], 'anyof', ['bob.vcf']],
+			'equals' => [[self::propFilter('FN', [self::textMatch('carol', 'equals')])], 'anyof', ['carol.vcf']],
+			'ends-with' => [[self::propFilter('EMAIL', [self::textMatch('.org', 'ends-with')])], 'anyof', ['bob.vcf']],
+			'match after the cut of the index' => [[self::propFilter('NOTE', [self::textMatch('needle', 'ends-with')])], 'anyof', ['bob.vcf']],
+			'defined' => [[self::propFilter('EMAIL')], 'anyof', ['alice.vcf', 'bob.vcf']],
+			'not defined' => [[self::propFilter('EMAIL', [], true)], 'anyof', ['carol.vcf']],
+			'negated' => [[self::propFilter('FN', [self::textMatch('o', 'contains', true)])], 'anyof', ['alice.vcf']],
+			'not indexed property' => [[self::propFilter('X-CUSTOM', [self::textMatch('custom')])], 'anyof', ['bob.vcf']],
+			'param-filter' => [[self::propFilter('TEL', [], false, 'anyof', [['name' => 'TYPE', 'is-not-defined' => false, 'text-match' => self::textMatch('cell')]])], 'anyof', ['alice.vcf']],
+			'text-matches all of' => [[self::propFilter('EMAIL', [self::textMatch('bob'), self::textMatch('.org', 'ends-with')], false, 'allof')], 'anyof', ['bob.vcf']],
+			'any of' => [[self::propFilter('EMAIL', [self::textMatch('example.com')]), self::propFilter('FN', [self::textMatch('carol', 'equals')])], 'anyof', ['alice.vcf', 'carol.vcf']],
+			'any of with a not indexed filter' => [[self::propFilter('EMAIL', [self::textMatch('example.com')]), self::propFilter('X-CUSTOM')], 'anyof', ['alice.vcf', 'bob.vcf']],
+			'all of' => [[self::propFilter('EMAIL', [self::textMatch('example')]), self::propFilter('FN', [self::textMatch('alice', 'starts-with')])], 'allof', ['alice.vcf']],
+			'all of with a not indexed filter' => [[self::propFilter('EMAIL'), self::propFilter('X-CUSTOM', [], true)], 'allof', ['alice.vcf']],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'addressBookQueryProvider')]
+	public function testAddressBookQuery(array $filters, string $test, array $expected): void {
+		$bookId = $this->createQueryCards();
+
+		$this->assertSame($expected, $this->backend->addressBookQuery($bookId, $filters, $test));
+	}
+
+	public function testAddressBookQueryLimit(): void {
+		$bookId = $this->createQueryCards();
+
+		$this->assertSame(['alice.vcf'], $this->backend->addressBookQuery($bookId, [self::propFilter('EMAIL')], 'anyof', 1));
+	}
+
+	public function testAddressBookQueryUsesPropertyIndex(): void {
+		$bookId = $this->createQueryCards();
+		$query = $this->db->getQueryBuilder();
+		$query->delete('cards_properties')
+			->where($query->expr()->eq('addressbookid', $query->createNamedParameter($bookId, IQueryBuilder::PARAM_INT)))
+			->andWhere($query->expr()->eq('name', $query->createNamedParameter('EMAIL')))
+			->executeStatement();
+
+		// bob's vCard still matches, but the index no longer lists the card as a candidate
+		$this->assertSame([], $this->backend->addressBookQuery($bookId, [self::propFilter('EMAIL', [self::textMatch('bob')])]));
+	}
+
+	public function testAddressBookQueryReadsAllBatches(): void {
+		$this->backend->createAddressBook(self::UNIT_TEST_USER, 'query', []);
+		$bookId = (int)$this->backend->getAddressBooksByUri(self::UNIT_TEST_USER, 'query')['id'];
+		$expected = [];
+		for ($i = 0; $i < 101; $i++) {
+			$uri = sprintf('card%03d.vcf', $i);
+			$this->backend->createCard($bookId, $uri, "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:$i\r\nFN:Card $i\r\nEND:VCARD\r\n");
+			$expected[] = $uri;
+		}
+
+		$this->assertSame($expected, $this->backend->addressBookQuery($bookId, [self::propFilter('FN', [self::textMatch('card', 'starts-with')])]));
+	}
+
 	public function testAddressBookOperations(): void {
 		// create a new address book
 		$this->backend->createAddressBook(self::UNIT_TEST_USER, 'Example', []);

@@ -91,6 +91,31 @@ class SystemAddressbook extends AddressBook {
 		});
 	}
 
+	/**
+	 * Only the cards listed by getChildren() can match
+	 */
+	#[\Override]
+	public function addressBookQuery(array $filters, string $test, ?int $limit): array {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return [];
+		}
+
+		$ownCardUri = SyncService::getCardUri($user);
+		$names = [];
+		foreach ($this->filterCardUrisForSessionUser(parent::addressBookQuery($filters, $test, null)) as $name) {
+			// guests are only listed with their own card
+			if (str_starts_with($name, 'Guests:') && $name !== $ownCardUri) {
+				continue;
+			}
+			$names[] = $name;
+			if ($limit !== null && count($names) >= $limit) {
+				break;
+			}
+		}
+		return $names;
+	}
+
 	#[\Override]
 	protected function resolvePropertiesOwner(): ?array {
 		$user = $this->userSession->getUser();

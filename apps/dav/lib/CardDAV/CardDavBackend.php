@@ -25,6 +25,7 @@ use OCA\DAV\Events\CardUpdatedEvent;
 use OCA\DAV\Exception\UidConflict;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\DB\Exception;
+use OCP\DB\QueryBuilder\ICompositeExpression;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IConfig;
@@ -45,6 +46,12 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 
 	private string $dbCardsTable = 'cards';
 	private string $dbCardsPropertiesTable = 'cards_properties';
+
+	/** cards checked per query of an addressbook-query */
+	private const int QUERY_BATCH_SIZE = 100;
+
+	/** indexed values of at least this many bytes might have been cut to 254 bytes */
+	private const int INDEXED_VALUE_MIN_CUT_LENGTH = 251;
 
 	/** @var array properties to index */
 	private const array INDEXED_PROPERTIES = [
@@ -693,6 +700,156 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 			$result->closeCursor();
 		}
 		return $cards;
+	}
+
+	/**
+	 * Performs an addressbook-query on an address book
+	 *
+	 * Candidates are selected with the property index and then checked against the full vCard.
+	 *
+	 * @param array $filters prop-filters as parsed by \Sabre\CardDAV\Xml\Request\AddressBookQueryReport
+	 * @param 'anyof'|'allof' $test
+	 * @return list<string> uris of the matching cards, ordered by card id
+	 */
+	public function addressBookQuery(int $addressBookId, array $filters, string $test = 'anyof', ?int $limit = null): array {
+		$validator = new AddressBookQueryValidator();
+		$uris = [];
+		$lastId = 0;
+		do {
+			$query = $this->db->getQueryBuilder();
+			$query->select('id', 'uri')
+				->from($this->dbCardsTable)
+				->where($query->expr()->eq('addressbookid', $query->createNamedParameter($addressBookId, IQueryBuilder::PARAM_INT)))
+				->andWhere($query->expr()->gt('id', $query->createNamedParameter($lastId, IQueryBuilder::PARAM_INT)))
+				->orderBy('id')
+				->setMaxResults(self::QUERY_BATCH_SIZE);
+			if ($filters !== []) {
+				$query->addSelect('carddata');
+				$candidates = $this->getQueryCandidatesExpression($query, $addressBookId, $filters, $test);
+				if ($candidates !== null) {
+					$query->andWhere($candidates);
+				}
+			}
+
+			$result = $query->executeQuery();
+			$rows = $result->fetchAllAssociative();
+			$result->closeCursor();
+
+			foreach ($rows as $row) {
+				$lastId = (int)$row['id'];
+				if ($filters !== [] && !$validator->validate($this->readBlob($row['carddata']), $filters, $test)) {
+					continue;
+				}
+				$uris[] = $row['uri'];
+				if ($limit !== null && count($uris) >= $limit) {
+					return $uris;
+				}
+			}
+		} while (count($rows) === self::QUERY_BATCH_SIZE);
+
+		return $uris;
+	}
+
+	/**
+	 * Returns a condition on the card id that every card matching the filters fulfills, or null if the property index cannot narrow them down
+	 *
+	 * @param 'anyof'|'allof' $test
+	 */
+	private function getQueryCandidatesExpression(IQueryBuilder $query, int $addressBookId, array $filters, string $test): string|ICompositeExpression|null {
+		$expressions = [];
+		foreach ($filters as $filter) {
+			$expression = $this->getPropFilterCandidatesExpression($query, $addressBookId, $filter);
+			if ($expression === null) {
+				if ($test === 'anyof') {
+					// a card can match through this filter alone
+					return null;
+				}
+				continue;
+			}
+			$expressions[] = $expression;
+		}
+
+		if ($expressions === []) {
+			return null;
+		}
+		if ($test === 'anyof') {
+			return $query->expr()->orX(...$expressions);
+		}
+		return $query->expr()->andX(...$expressions);
+	}
+
+	/**
+	 * Returns a condition on the card id that every card matching the prop-filter fulfills, or null if the property index cannot narrow them down
+	 */
+	private function getPropFilterCandidatesExpression(IQueryBuilder $query, int $addressBookId, array $filter): string|ICompositeExpression|null {
+		$name = strtoupper($filter['name']);
+		if ($filter['is-not-defined'] || !in_array($name, self::INDEXED_PROPERTIES, true)) {
+			return null;
+		}
+
+		$textConditions = [];
+		foreach ($filter['text-matches'] as $textMatch) {
+			$textConditions[] = $this->getTextMatchCandidatesCondition($query, $textMatch);
+		}
+
+		// a matching card always has the property, and its values match the text-matches
+		// when they all must match, or when no param-filter can make the prop-filter match instead
+		if ($filter['test'] === 'allof') {
+			$expressions = [];
+			foreach ($textConditions as $textCondition) {
+				if ($textCondition !== null) {
+					$expressions[] = $this->getCardsWithPropertyExpression($query, $addressBookId, $name, $textCondition);
+				}
+			}
+			if ($expressions !== []) {
+				return $query->expr()->andX(...$expressions);
+			}
+		} elseif ($textConditions !== [] && $filter['param-filters'] === [] && !in_array(null, $textConditions, true)) {
+			return $this->getCardsWithPropertyExpression($query, $addressBookId, $name, $query->expr()->orX(...$textConditions));
+		}
+
+		return $this->getCardsWithPropertyExpression($query, $addressBookId, $name, null);
+	}
+
+	/**
+	 * Returns a condition on an indexed property value that every value matching the text-match fulfills, or null if the index cannot narrow them down
+	 */
+	private function getTextMatchCandidatesCondition(IQueryBuilder $query, array $textMatch): ?ICompositeExpression {
+		$value = (string)$textMatch['value'];
+		if ($textMatch['negate-condition']) {
+			return null;
+		}
+		// SQLite compares case-insensitively only for ASCII characters
+		if ($this->db->getDatabaseProvider() === IDBConnection::PLATFORM_SQLITE && !mb_check_encoding($value, 'ASCII')) {
+			return null;
+		}
+
+		$escapedValue = $this->db->escapeLikeParameter($value);
+		$pattern = match ($textMatch['match-type']) {
+			'equals' => $escapedValue,
+			'starts-with' => $escapedValue . '%',
+			'ends-with' => '%' . $escapedValue,
+			default => '%' . $escapedValue . '%',
+		};
+
+		return $query->expr()->orX(
+			$query->expr()->iLike('p.value', $query->createNamedParameter($pattern)),
+			// indexed values are cut to 254 bytes, so a cut value might match after the cut
+			$query->expr()->gte($query->func()->octetLength('p.value'), $query->createNamedParameter(self::INDEXED_VALUE_MIN_CUT_LENGTH, IQueryBuilder::PARAM_INT)),
+		);
+	}
+
+	private function getCardsWithPropertyExpression(IQueryBuilder $query, int $addressBookId, string $name, ?ICompositeExpression $valueCondition): string {
+		$cards = $this->db->getQueryBuilder();
+		$cards->select('p.cardid')
+			->from($this->dbCardsPropertiesTable, 'p')
+			->where($cards->expr()->eq('p.addressbookid', $query->createNamedParameter($addressBookId, IQueryBuilder::PARAM_INT)))
+			->andWhere($cards->expr()->eq('p.name', $query->createNamedParameter($name)));
+		if ($valueCondition !== null) {
+			$cards->andWhere($valueCondition);
+		}
+
+		return $query->expr()->in('id', $query->createFunction($cards->getSQL()));
 	}
 
 	/**
