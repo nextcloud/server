@@ -231,7 +231,18 @@ class LoginListener implements IEventListener {
 				$pwdMaxAgeInt = (int)$pwdMaxAge[0];
 				$pwdExpireWarningInt = (int)$pwdExpireWarning[0];
 				if ($pwdMaxAgeInt > 0 && $pwdExpireWarningInt > 0) {
-					$pwdChangedTimeDt = \DateTime::createFromFormat('YmdHisZ', $pwdChangedTime[0]);
+					$pwdChangedTimeDt = false;
+					if (preg_match('/\A(\d{14})(?:[.,]\d+)?(Z|[+-](?:[01]\d|2[0-3])(?:[0-5]\d)?)\z/', $pwdChangedTime[0], $matches)) {
+						// Expiry is calculated in whole seconds, so discard the fractional part.
+						$pwdChangedTimeDt = \DateTime::createFromFormat('!YmdHisO', $matches[1] . $matches[2]);
+					}
+					if ($pwdChangedTimeDt === false || \DateTime::getLastErrors() !== false) {
+						$this->logger->warning('Unable to parse LDAP pwdChangedTime for user {user}', [
+							'app' => 'user_ldap',
+							'user' => $uid,
+						]);
+						return;
+					}
 					$pwdChangedTimeDt->add(new \DateInterval('PT' . $pwdMaxAgeInt . 'S'));
 					$currentDateTime = new \DateTime();
 					$secondsToExpiry = $pwdChangedTimeDt->getTimestamp() - $currentDateTime->getTimestamp();

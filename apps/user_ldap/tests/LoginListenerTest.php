@@ -63,15 +63,29 @@ class LoginListenerTest extends \Test\TestCase {
 		);
 	}
 
-	public static function dataProviderCustomPolicy(): array {
+	public static function dataProviderPasswordExpiryWarning(): array {
 		return [
-			[null],
-			['cn=custom,ou=policies,dc=foo,dc=bar'],
+			'UTC' => [null, 'YmdHis\\Z'],
+			'custom policy' => ['cn=custom,ou=policies,dc=foo,dc=bar', 'YmdHis\\Z'],
+			'fractional seconds' => [null, 'YmdHis.123\\Z'],
+			'long fraction' => [null, 'YmdHis.123456789\\Z'],
+			'comma fraction' => [null, 'YmdHis,123\\Z'],
+			'positive offset' => [null, 'YmdHisO', '+05:30'],
+			'negative offset with fraction' => [null, 'YmdHis.123O', '-07:00'],
+			'hour offset' => [null, 'YmdHis+05', '+05:00'],
+			'invalid value' => [null, 'invalid', 'UTC', false],
+			'invalid date' => [null, '20230230120000Z', 'UTC', false],
+			'invalid offset' => [null, '20231010120000+2560', 'UTC', false],
+			'null byte' => [null, "20231010120000\0Z", 'UTC', false],
+			'missing timezone' => [null, 'YmdHis', 'UTC', false],
+			'empty value' => [null, '', 'UTC', false],
 		];
 	}
 
-	#[DataProvider(methodName: 'dataProviderCustomPolicy')]
-	public function testHandlePasswordExpiryWarning(?string $customDn): void {
+	#[DataProvider(methodName: 'dataProviderPasswordExpiryWarning')]
+	public function testHandlePasswordExpiryWarning(?string $customDn, string $format, string $timezone = 'UTC', bool $valid = true): void {
+		$changedTime = (new \DateTime('now', new \DateTimeZone($timezone)))->sub(new \DateInterval('P28D'));
+		$pwdChangedTime = $valid ? $changedTime->format($format) : $format;
 		$uid = 'alice';
 		$dn = 'uid=alice,dc=foo,dc=bar';
 		// Cannot use createMock because of the __destruct in Connection
@@ -96,11 +110,11 @@ class LoginListenerTest extends \Test\TestCase {
 			->willReturn($connection);
 		$access->expects(self::any())
 			->method('search')
-			->willReturnCallback(static function (string $filter, string $base) use ($dn, $customDn) {
+			->willReturnCallback(static function (string $filter, string $base) use ($dn, $customDn, $pwdChangedTime) {
 				if ($base === $dn) {
 					$attrs = [
 						[
-							'pwdchangedtime' => [(new \DateTime())->sub(new \DateInterval('P28D'))->format('Ymdhis') . 'Z'],
+							'pwdchangedtime' => [$pwdChangedTime],
 							'pwdgraceusetime' => [],
 						],
 					];
@@ -140,10 +154,17 @@ class LoginListenerTest extends \Test\TestCase {
 			->method('setDateTime')
 			->willReturn($notification);
 
-		$this->notificationManager->expects($this->exactly(2))
+		$notification->expects($valid ? self::once() : self::never())
+			->method('setSubject')
+			->with('pwd_exp_warn_days', [2])
+			->willReturn($notification);
+		$this->logger->expects($valid ? self::never() : self::once())
+			->method('warning')
+			->with('Unable to parse LDAP pwdChangedTime for user {user}', ['app' => 'user_ldap', 'user' => $uid]);
+		$this->notificationManager->expects($this->exactly($valid ? 2 : 0))
 			->method('createNotification')
 			->willReturn($notification);
-		$this->notificationManager->expects($this->exactly(1))
+		$this->notificationManager->expects($this->exactly($valid ? 1 : 0))
 			->method('notify');
 
 		$user = $this->createMock(IUser::class);
