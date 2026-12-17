@@ -3851,16 +3851,10 @@
     <InternalMethod>
       <code><![CDATA[getRelativePath]]></code>
     </InternalMethod>
-    <PossiblyNullReference>
-      <code><![CDATA[getOriginalLocation]]></code>
-    </PossiblyNullReference>
-    <UndefinedInterfaceMethod>
-      <code><![CDATA[$file]]></code>
-    </UndefinedInterfaceMethod>
   </file>
   <file src="apps/files_trashbin/lib/Trash/TrashListing.php">
     <ArgumentTypeCoercion>
-      <code><![CDATA[$storage]]></code>
+      <code><![CDATA[$parent->getStorage()]]></code>
     </ArgumentTypeCoercion>
   </file>
   <file src="apps/files_trashbin/lib/Trashbin.php">
