@@ -282,16 +282,16 @@ class TrashbinTest extends \Test\TestCase {
 		$this->verifyArray($filesInTrashUser1AfterDelete, ['user1-2.txt', 'user1-4.txt']);
 	}
 
+	private function trashNode(FileInfo $fileInfo): Node {
+		return $this->rootFolder->get(dirname($fileInfo->getPath()) . '/' . Trashbin::getTrashFilename($fileInfo->getName(), $fileInfo->getMtime()));
+	}
+
 	/**
 	 * verify that the array contains the expected results
 	 *
 	 * @param FileInfo[] $result
 	 * @param string[] $expected
 	 */
-	private function trashNode(FileInfo $fileInfo): Node {
-		return $this->rootFolder->get(dirname($fileInfo->getPath()) . '/' . Trashbin::getTrashFilename($fileInfo->getName(), $fileInfo->getMtime()));
-	}
-
 	private function verifyArray(array $result, array $expected): void {
 		$this->assertCount(count($expected), $result);
 		foreach ($expected as $expectedFile) {
@@ -313,6 +313,7 @@ class TrashbinTest extends \Test\TestCase {
 	 * @param FileInfo[] $files
 	 */
 	private function manipulateDeleteTime(array $files, string $trashRoot, int $expireDate): array {
+		// Keep the choice of files to expire independent of listing order.
 		usort($files, static fn (FileInfo $a, FileInfo $b): int => strcmp($a->getName(), $b->getName()));
 		$counter = 0;
 		foreach ($files as &$file) {
@@ -332,7 +333,7 @@ class TrashbinTest extends \Test\TestCase {
 	 * test expiration of old files in the trash bin until the max size
 	 * of the trash bin is met again
 	 */
-	public function testExpireOldFilesUtilLimitsAreMet(): void {
+	public function testDeleteOldestFilesUntilTrashSizeLimitIsMet(): void {
 
 		// create some files
 		Filesystem::file_put_contents('file1.txt', 'file1');
