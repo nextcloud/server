@@ -27,6 +27,7 @@ class ConfigLexicon implements ILexicon {
 	public const RECENT_FILES_GROUP_MIME_TYPES = 'recent_files_group_mime_types';
 	public const RECENT_FILES_GROUP_TIMESPAN_MINUTES = 'recent_files_group_timespan_minutes';
 	public const LOCAL_CLIENT_INTEGRATION = 'local_client_integration';
+	public const STALE_PART_FILES_LAST_FILEID = 'stale_part_files_last_fileid';
 
 	#[\Override]
 	public function getStrictness(): Strictness {
@@ -78,6 +79,13 @@ class ConfigLexicon implements ILexicon {
 				defaultRaw: true,
 				definition: 'Whether to enable local client integration',
 				lazy: false,
+			),
+			new Entry(
+				self::STALE_PART_FILES_LAST_FILEID,
+				ValueType::INT,
+				defaultRaw: 0,
+				definition: 'Last file id checked by the stale object store part files cleanup, it starts over from 0 at the end of the file cache',
+				lazy: true,
 			),
 		];
 	}
