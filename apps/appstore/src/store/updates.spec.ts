@@ -106,3 +106,20 @@ describe('updating an ExApp through the updates store', () => {
 		expect(showError).toHaveBeenCalledExactlyOnceWith('Could not update ExApp')
 	})
 })
+
+describe('updateApp', () => {
+	test('resolves after the update finished', async () => {
+		const apps = useAppsStore()
+		const updates = useUpdatesStore()
+		await vi.waitFor(() => expect(apps.getAppById('test_app')).not.toBeNull())
+
+		await updates.updateApp('test_app')
+
+		expect(apps.getAppById('test_app')!.update).toBeUndefined()
+	})
+
+	test('propagates the error when the app is not found', async () => {
+		await expect(useUpdatesStore().updateApp('missing'))
+			.rejects.toThrow('One or more apps not found')
+	})
+})
