@@ -233,6 +233,10 @@ class UpdateGroupsService {
 	 * unless another group backend still provides a group with that id containing the user.
 	 */
 	public function dispatchUserRemovedEvent(string $gid, IUser $user): void {
+		if ($gid === '') {
+			return;
+		}
+
 		foreach ($this->groupManager->getBackends() as $backend) {
 			if (!($backend instanceof Group_Proxy) && $backend->inGroup($user->getUID(), $gid)) {
 				return;

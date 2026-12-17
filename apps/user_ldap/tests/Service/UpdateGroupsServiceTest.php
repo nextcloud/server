@@ -219,4 +219,13 @@ class UpdateGroupsServiceTest extends TestCase {
 		], $removed);
 		$this->assertSame(['vanishedGroup', '1234', 'stillResolvableGroup', 'sharedGroup', 'emptyGroup'], $deletedGroups);
 	}
+
+	public function testDispatchUserRemovedEventIgnoresEmptyGroupId(): void {
+		$this->groupManager->method('getBackends')->willReturn([]);
+		$this->groupManager->method('get')->willReturn(null);
+		$this->dispatcher->expects($this->never())
+			->method('dispatchTyped');
+
+		$this->updateGroupsService->dispatchUserRemovedEvent('', $this->createMock(IUser::class));
+	}
 }
