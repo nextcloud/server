@@ -432,6 +432,7 @@ class ManagerTest extends TestCase {
 		$this->manager->createUserFromBackend('MyUid', 'MyPassword', $backend);
 	}
 
+	#[Group('DB')]
 	public function testCreateUserFromBackendRollsBackWhenListenerThrows(): void {
 		$this->expectException(\RuntimeException::class);
 		$this->expectExceptionMessage('listener failure');
@@ -475,6 +476,7 @@ class ManagerTest extends TestCase {
 		$this->assertSame('MyUid', $user->getUID());
 	}
 
+	#[Group('DB')]
 	public function testCreateUserFromBackendRollbackClearsCachedUser(): void {
 		$manager = $this->createInstanceWithMocks(Manager::class, [
 			'eventDispatcher' => $this->createListenerThrowingDispatcher(),
@@ -505,6 +507,7 @@ class ManagerTest extends TestCase {
 		$this->assertNull($manager->get('MyUid'));
 	}
 
+	#[Group('DB')]
 	public function testCreateUserFromBackendPropagatesWhenRollbackReturnsFalse(): void {
 		$this->expectException(\RuntimeException::class);
 		$this->expectExceptionMessage('listener failure');
@@ -536,6 +539,7 @@ class ManagerTest extends TestCase {
 		$manager->createUserFromBackend('MyUid', 'MyPassword', $backend);
 	}
 
+	#[Group('DB')]
 	public function testCreateUserFromBackendPropagatesWhenRollbackThrows(): void {
 		$this->expectException(\RuntimeException::class);
 		// The original listener exception propagates, not the cleanup failure.

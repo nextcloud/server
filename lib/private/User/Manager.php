@@ -486,12 +486,13 @@ class Manager extends PublicEmitter implements IUserManager {
 				$this->eventDispatcher->dispatchTyped(new UserCreatedEvent($user, $password));
 				return $user;
 			} catch (\Throwable $e) {
-				// The account is already persisted in the backend: roll it
-				// back or the caller gets an exception for an account it
-				// can no longer reference.
+				// The account is already persisted in the backend and
+				// earlier listeners may already have run their setup:
+				// run the full user deletion so their cleanup handlers
+				// get the matching deletion events.
 				unset($this->cachedUsers[$uid]);
 				try {
-					if (!$backend->deleteUser($uid)) {
+					if (!$user->delete()) {
 						$this->logger->error('Failed to roll back user creation', [
 							'uid' => $uid,
 						]);
