@@ -127,6 +127,48 @@ class UserTest extends TestCase {
 		$this->assertFalse($user->setPassword('bar', ''));
 	}
 
+	public function testClearPassword(): void {
+		$backend = $this->createMock(Database::class);
+		$backend->expects($this->once())
+			->method('clearPassword')
+			->with('foo')
+			->willReturn(true);
+
+		$events = [];
+		$this->dispatcher->expects($this->exactly(2))
+			->method('dispatchTyped')
+			->willReturnCallback(function (Event $event) use (&$events): void {
+				$this->assertSame('', $event->getPassword());
+				$events[] = $event::class;
+			});
+
+		$user = new User('foo', $backend, $this->dispatcher);
+		$this->assertTrue($user->clearPassword());
+		$this->assertSame([BeforePasswordUpdatedEvent::class, PasswordUpdatedEvent::class], $events);
+	}
+
+	public function testClearPasswordFailureSkipsUpdatedEvent(): void {
+		$backend = $this->createMock(Database::class);
+		$backend->method('clearPassword')->willReturn(false);
+
+		$this->dispatcher->expects($this->once())
+			->method('dispatchTyped')
+			->with($this->isInstanceOf(BeforePasswordUpdatedEvent::class));
+
+		$user = new User('foo', $backend, $this->dispatcher);
+		$this->assertFalse($user->clearPassword());
+	}
+
+	public function testClearPasswordNotSupported(): void {
+		$backend = $this->createMock(Dummy::class);
+		$backend->expects($this->never())->method('setPassword');
+
+		$this->dispatcher->expects($this->never())->method('dispatchTyped');
+
+		$user = new User('foo', $backend, $this->dispatcher);
+		$this->assertFalse($user->clearPassword());
+	}
+
 	public function testChangeAvatarSupportedYes(): void {
 		$backend = $this->createMock(AvatarUserDummy::class);
 		$backend->expects($this->once())

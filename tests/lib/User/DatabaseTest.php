@@ -96,6 +96,22 @@ class DatabaseTest extends Backend {
 		$this->assertSame($user, $this->backend->checkPassword($user, 'newpass'));
 	}
 
+	public function testClearPassword(): void {
+		$user = $this->getUser();
+		$this->backend->createUser($user, 'pass1');
+
+		$this->getAutoMock(IEventDispatcher::class)->expects($this->never())->method('dispatchTyped');
+
+		$this->assertTrue($this->backend->clearPassword($user));
+		$this->assertSame('', $this->backend->getPasswordHash($user));
+		$this->assertFalse($this->backend->checkPassword($user, 'pass1'));
+		$this->assertFalse($this->backend->checkPassword($user, ''));
+	}
+
+	public function testClearPasswordUnknownUser(): void {
+		$this->assertFalse($this->backend->clearPassword($this->getUniqueID('unknown_')));
+	}
+
 	public function testGetDisplayLabel(): void {
 		$user = $this->getUser();
 		$this->backend->createUser($user, 'pass1');
