@@ -296,6 +296,7 @@ OC.L10N.register(
     "Enable" : "Habilitar",
     "Google Chrome for Android" : "Google Chrome para Android",
     "{productName} Android app" : "{productName} aplicación Android",
+    "Expires {date}" : "Vence {date}",
     "This session" : "Esta sesión",
     "Confirm wipe" : "Confirmar borrado",
     "Do you really want to wipe your data from this device?" : "¿Estás seguro de querer borrar tus datos de este dispositivo?",

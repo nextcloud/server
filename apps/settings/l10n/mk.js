@@ -473,6 +473,8 @@ OC.L10N.register(
     "{productName} Talk for iOS" : "{productName} Talk за iOS",
     "{productName} Talk for Android" : "{productName} Talk за Android",
     "Sync client" : "Синхронизирај клиент",
+    "Expired" : "Истечен",
+    "Expires {date}" : "Истекува на {date}",
     "This session" : "Оваа сесија",
     "{client} - {version} ({system})" : "{client} - {version} ({system})",
     "{client} - {version}" : "{client} - {version}",

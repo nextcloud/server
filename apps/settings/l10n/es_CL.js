@@ -100,6 +100,7 @@ OC.L10N.register(
     "Enable" : "Habilitar",
     "Google Chrome for Android" : "Google Chrome para Android",
     "{productName} Android app" : "{productName} aplicación Android",
+    "Expired" : "Expirado",
     "This session" : "Esta sesión",
     "Log out" : "Cerrar sesión",
     "Allow filesystem access" : "Permitir acceso al sistema de archivos",

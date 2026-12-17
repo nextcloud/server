@@ -153,6 +153,8 @@ OC.L10N.register(
     "{productName} Android app" : "Aplicatzione de {productName} pro Android",
     "{productName} Talk for iOS" : "{productName} Talk pro iOS",
     "{productName} Talk for Android" : "{productName} Talk pro Android",
+    "Expired" : "Iscadidu",
+    "Expires {date}" : "Iscadet {date}",
     "This session" : "Custa sessione",
     "Confirm wipe" : "Cunfirma cantzelladura",
     "Do you really want to wipe your data from this device?" : "A beru boles cantzellare is datos dae custu dispositivu?",

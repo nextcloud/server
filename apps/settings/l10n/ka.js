@@ -244,6 +244,8 @@ OC.L10N.register(
     "{productName} Talk for iOS" : "{productName} Talk for iOS",
     "{productName} Talk for Android" : "{productName} Talk for Android",
     "Sync client" : "Sync client",
+    "Expired" : "Expired",
+    "Expires {date}" : "Expires {date}",
     "This session" : "This session",
     "{client} - {version} ({system})" : "{client} - {version} ({system})",
     "{client} - {version}" : "{client} - {version}",

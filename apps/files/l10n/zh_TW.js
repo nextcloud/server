@@ -71,6 +71,7 @@ OC.L10N.register(
     "Ownership transfer done" : "所有權轉移完成",
     "Your ownership transfer of {path} to {user} has completed." : "您將 {path} 的所有權轉移給 {user} 已完成。",
     "The ownership transfer of {path} from {user} has completed." : "來自 {user} 的 {path} 所有權轉移已完成。",
+    "File or folder" : "檔案或資料夾",
     "Name" : "名稱",
     "Owner" : "擁有者",
     "Path" : "路徑",
