@@ -42,13 +42,16 @@ class MailTest extends TestCase {
 
 	public static function dataGetForm(): array {
 		return [
-			[true],
-			[false],
+			[true, [], 'enabled'],
+			[false, ['ssl' => ['allow_self_signed' => true, 'verify_peer' => false, 'verify_peer_name' => false]], 'disabled'],
+			[false, ['ssl' => ['allow_self_signed' => true]], 'custom'],
+			[false, ['ssl' => ['verify_peer' => false]], 'custom'],
+			[false, ['ssl' => ['verify_peer' => false, 'verify_peer_name' => false]], 'custom'],
 		];
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataGetForm')]
-	public function testGetForm(bool $sendmail) {
+	public function testGetForm(bool $sendmail, array $smtpOptions, string $verificationMode) {
 		$finder = $this->createMock(IBinaryFinder::class);
 		$finder->expects(self::atLeastOnce())
 			->method('findBinaryPath')
@@ -72,6 +75,7 @@ class MailTest extends TestCase {
 				['mail_smtpname', '', 'smtp.sender.com'],
 				['mail_smtppassword', '', 'mypassword'],
 				['mail_sendmailmode', 'smtp', 'smtp'],
+				['mail_smtpstreamoptions', [], $smtpOptions],
 			]);
 
 		$initialState = [];
@@ -115,7 +119,7 @@ class MailTest extends TestCase {
 				'mail_smtpname' => 'smtp.sender.com',
 				'mail_smtppassword' => '********',
 				'mail_sendmailmode' => 'smtp',
-				'mail_noverify' => false,
+				'mail_verification_mode' => $verificationMode,
 			],
 		], $initialState);
 	}
