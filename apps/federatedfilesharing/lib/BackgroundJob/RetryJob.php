@@ -62,7 +62,7 @@ class RetryJob extends Job {
 
 		$result = $this->notifications->sendUpdateToRemote($remote, $remoteId, $token, $action, $data, $try);
 
-		if ($result === true || $try > $this->maxTry) {
+		if ($result !== false || $try > $this->maxTry) {
 			$this->retainJob = false;
 		}
 	}

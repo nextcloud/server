@@ -13,6 +13,7 @@ use OC\OCM\OCMSignatoryManager;
 use OCA\CloudFederationAPI\Config;
 use OCA\CloudFederationAPI\Controller\RequestHandlerController;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\JSONResponse;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Federation\Exceptions\ProviderDoesNotExistsException;
@@ -26,6 +27,7 @@ use OCP\Federation\ICloudIdManager;
 use OCP\Federation\ISenderDomainAwareCloudFederationNotification;
 use OCP\Federation\ISenderDomainAwareCloudFederationProvider;
 use OCP\Federation\ISignedCloudFederationProvider;
+use OCP\Federation\IVerifiedResourceCloudFederationProvider;
 use OCP\IAppConfig;
 use OCP\IGroupManager;
 use OCP\IRequest;
@@ -37,6 +39,8 @@ use OCP\OCM\IOCMDiscoveryService;
 use OCP\Security\Signature\Exceptions\IncomingRequestException;
 use OCP\Security\Signature\IIncomingSignedRequest;
 use OCP\Share\Exceptions\ShareNotFound;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -77,7 +81,7 @@ class RequestHandlerControllerTest extends TestCase {
 
 		$this->providerManager->method('getCloudFederationProvider')
 			->willReturnCallback(fn (?string $resourceType): ICloudFederationProvider => match ($resourceType) {
-				'file' => $this->provider,
+				'file', 'folder' => $this->provider,
 				'circle' => $this->senderDomainAwareProvider,
 				default => throw new ProviderDoesNotExistsException($resourceType),
 			});
@@ -215,6 +219,7 @@ class RequestHandlerControllerTest extends TestCase {
 		$response = $this->controller->receiveNotification('CIRCLES_EVENT', 'circle', null, ['event' => []], 'remote.example', null);
 
 		$this->assertSame(Http::STATUS_CREATED, $response->getStatus());
+		$this->assertInstanceOf(JSONResponse::class, $response);
 		$this->assertSame(['result' => []], $response->getData());
 		$events = $this->getOCMNotificationReceivedEvents();
 		$this->assertCount(1, $events);
@@ -256,6 +261,15 @@ class RequestHandlerControllerTest extends TestCase {
 		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
 	}
 
+	#[TestWith(data: ['SHARE_UNSHARED'])]
+	#[TestWith(data: ['SHARE_CHANGE_PERMISSION'])]
+	public function testReceiveShareStateNotificationWithoutResourceType(string $notificationType): void {
+		$response = $this->controller->receiveNotification($notificationType, null, null, ['file' => ['providerId' => '12']], 'remote.example', 'user');
+
+		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		$this->assertSame([], $this->getOCMNotificationReceivedEvents());
+	}
+
 	public function testReceiveNotificationWithSenderDomainForProviderNotSenderDomainAware(): void {
 		$this->provider->expects($this->never())->method('notificationReceived');
 
@@ -271,7 +285,160 @@ class RequestHandlerControllerTest extends TestCase {
 		$this->assertSame(Http::STATUS_NOT_IMPLEMENTED, $response->getStatus());
 		$this->assertCount(1, $this->getOCMNotificationReceivedEvents());
 	}
+
+	private function prepareShareCreation(bool $signed): ICloudFederationShare {
+		$this->config->method('getSupportedShareTypes')->willReturn(['user']);
+		$cloudId = $this->createMock(ICloudId::class);
+		$cloudId->method('getUser')->willReturn('bob');
+		$this->cloudIdManager->method('resolveCloudId')->willReturn($cloudId);
+		$this->userManager->method('getUserNameFromLoginName')->willReturn('bob');
+		$this->userManager->method('userExists')->willReturn(true);
+
+		if ($signed) {
+			$signedRequest = $this->createMock(IIncomingSignedRequest::class);
+			$signedRequest->method('getOrigin')->willReturn('remote.example');
+			$signedRequest->method('getBody')->willReturn('{"owner":"alice@remote.example"}');
+			$this->ocmDiscoveryService->method('getIncomingSignedRequest')->willReturn($signedRequest);
+		}
+
+		$share = $this->createMock(ICloudFederationShare::class);
+		$this->factory->method('getCloudFederationShare')->willReturn($share);
+		return $share;
+	}
+
+	private function addShare(string $resourceType): int {
+		return $this->controller->addShare(
+			'bob@local.example',
+			'shared',
+			null,
+			'0',
+			'alice@remote.example',
+			'Alice',
+			null,
+			null,
+			['name' => 'webdav', 'options' => ['sharedSecret' => 'secret']],
+			'user',
+			$resourceType,
+		)->getStatus();
+	}
+
+	public static function dataResourceTypes(): array {
+		return [['file'], ['folder']];
+	}
+
+	#[DataProvider(methodName: 'dataResourceTypes')]
+	public function testAddShareSignedPassesVerifiedOrigin(string $resourceType): void {
+		$this->provider = $this->createMock(IVerifiedResourceCloudFederationProvider::class);
+		$share = $this->prepareShareCreation(true);
+		$this->provider->expects($this->once())
+			->method('verifiedShareReceived')
+			->with($this->identicalTo($share), 'remote.example');
+		$this->provider->expects($this->never())->method('shareReceived');
+
+		$this->assertSame(Http::STATUS_CREATED, $this->addShare($resourceType));
+	}
+
+	public function testAddShareUnsignedUsesShareReceived(): void {
+		$this->provider = $this->createMock(IVerifiedResourceCloudFederationProvider::class);
+		$share = $this->prepareShareCreation(false);
+		$this->provider->expects($this->once())
+			->method('shareReceived')
+			->with($this->identicalTo($share));
+		$this->provider->expects($this->never())->method('verifiedShareReceived');
+
+		$this->assertSame(Http::STATUS_CREATED, $this->addShare('file'));
+	}
+
+	public function testAddShareSignedForProviderNotVerifiedResourceAware(): void {
+		$share = $this->prepareShareCreation(true);
+		$this->provider->expects($this->once())
+			->method('shareReceived')
+			->with($this->identicalTo($share));
+
+		$this->assertSame(Http::STATUS_CREATED, $this->addShare('file'));
+	}
+
+	public static function dataVerifiedResourceNotifications(): array {
+		return [
+			['SHARE_UNSHARED', 'file', ['file' => ['providerId' => '0']], null],
+			['SHARE_UNSHARED', 'folder', ['file' => ['providerId' => '00']], 'user'],
+			['SHARE_CHANGE_PERMISSION', 'file', ['file' => ['providerId' => '00', 'permissions' => ['read', 'write']]], 'user'],
+			['SHARE_CHANGE_PERMISSION', 'folder', ['file' => ['providerId' => '0', 'permissions' => ['read']]], null],
+		];
+	}
+
+	#[DataProvider(methodName: 'dataVerifiedResourceNotifications')]
+	public function testReceiveNotificationForVerifiedResourceProvider(string $notificationType, string $resourceType, array $payload, ?string $shareType): void {
+		$this->provider = $this->createMock(IVerifiedResourceCloudFederationProvider::class);
+		$received = [];
+		$this->provider->expects($this->once())
+			->method('verifiedResourceNotificationReceived')
+			->willReturnCallback(function (mixed ...$arguments) use (&$received): void {
+				$received = $arguments;
+			});
+		$this->provider->expects($this->never())->method('notificationReceived');
+
+		$response = $this->controller->receiveNotification($notificationType, $resourceType, null, $payload, 'remote.example', $shareType);
+
+		$this->assertSame([$notificationType, $resourceType, $payload, 'remote.example', $shareType], $received);
+		$this->assertSame(Http::STATUS_CREATED, $response->getStatus());
+		$this->assertNotInstanceOf(JSONResponse::class, $response);
+		$this->assertCount(1, $this->getAuditEvents());
+		$this->assertCount(1, $this->getOCMNotificationReceivedEvents());
+	}
+
+	public function testReceiveNotificationPrefersVerifiedResourceCallback(): void {
+		$this->provider = $this->createMock(VerifiedSenderDomainAwareCloudFederationProvider::class);
+		$this->provider->expects($this->once())->method('verifiedResourceNotificationReceived');
+		$this->provider->expects($this->never())->method('senderDomainAwareNotificationReceived');
+
+		$response = $this->controller->receiveNotification('SHARE_UNSHARED', 'file', null, ['file' => ['providerId' => '12']], 'remote.example', null);
+
+		$this->assertSame(Http::STATUS_CREATED, $response->getStatus());
+	}
+
+	public function testReceiveNotificationKeepsSenderDomainAwareCallbackForOtherTypes(): void {
+		$this->provider = $this->createMock(VerifiedSenderDomainAwareCloudFederationProvider::class);
+		$this->provider->expects($this->once())
+			->method('senderDomainAwareNotificationReceived')
+			->with('CIRCLES_EVENT', null, ['event' => []], 'remote.example', null)
+			->willReturn(['result' => []]);
+		$this->provider->expects($this->never())->method('verifiedResourceNotificationReceived');
+
+		$response = $this->controller->receiveNotification('CIRCLES_EVENT', 'file', null, ['event' => []], 'remote.example', null);
+
+		$this->assertInstanceOf(JSONResponse::class, $response);
+		$this->assertSame(Http::STATUS_CREATED, $response->getStatus());
+		$this->assertSame(['result' => []], $response->getData());
+	}
+
+	public function testReceiveNotificationOfOtherTypeForVerifiedResourceProviderOnly(): void {
+		$this->provider = $this->createMock(IVerifiedResourceCloudFederationProvider::class);
+		$this->provider->expects($this->never())->method('verifiedResourceNotificationReceived');
+
+		$response = $this->controller->receiveNotification('SHARE_ACCEPTED', 'file', null, ['file' => ['providerId' => '12']], 'remote.example', null);
+
+		$this->assertSame(Http::STATUS_NOT_IMPLEMENTED, $response->getStatus());
+	}
+
+	public function testReceiveNotificationWithoutSenderDomainForVerifiedResourceProvider(): void {
+		$this->provider = $this->createMock(IVerifiedResourceCloudFederationProvider::class);
+		$this->provider->expects($this->once())
+			->method('notificationReceived')
+			->with('SHARE_UNSHARED', '12', ['sharedSecret' => 'secret'])
+			->willReturn([]);
+		$this->provider->expects($this->never())->method('verifiedResourceNotificationReceived');
+
+		$response = $this->controller->receiveNotification('SHARE_UNSHARED', 'file', '12', ['sharedSecret' => 'secret'], null, null);
+
+		$this->assertInstanceOf(JSONResponse::class, $response);
+		$this->assertSame(Http::STATUS_CREATED, $response->getStatus());
+		$this->assertSame([], $response->getData());
+	}
 }
 
 interface SignedSenderDomainAwareCloudFederationProvider extends ISenderDomainAwareCloudFederationProvider, ISignedCloudFederationProvider {
+}
+
+interface VerifiedSenderDomainAwareCloudFederationProvider extends IVerifiedResourceCloudFederationProvider, ISenderDomainAwareCloudFederationProvider {
 }
