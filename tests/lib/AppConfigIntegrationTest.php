@@ -36,7 +36,7 @@ class AppConfigIntegrationTest extends TestCase {
 	private ICrypto $crypto;
 	private CacheFactory&MockObject $cacheFactory;
 
-	private array $originalConfig;
+	private static array $originalConfig;
 
 	/**
 	 * @var array<string, array<string, array<string, string, int, bool, bool>>>
@@ -98,6 +98,19 @@ class AppConfigIntegrationTest extends TestCase {
 			]
 		];
 
+	#[\Override]
+	public static function setUpBeforeClass(): void {
+		parent::setUpBeforeClass();
+
+		// storing current config, restored after the class
+		$sql = Server::get(IDBConnection::class)->getQueryBuilder();
+		$sql->select('*')
+			->from('appconfig');
+		$result = $sql->executeQuery();
+		self::$originalConfig = $result->fetchAllAssociative();
+		$result->closeCursor();
+	}
+
 	protected function setUp(): void {
 		parent::setUp();
 
@@ -110,81 +123,96 @@ class AppConfigIntegrationTest extends TestCase {
 		$this->cacheFactory = $this->createMock(CacheFactory::class);
 		$this->cacheFactory->method('isLocalCacheAvailable')->willReturn(false);
 
-		// storing current config and emptying the data table
-		$sql = $this->connection->getQueryBuilder();
-		$sql->select('*')
-			->from('appconfig');
-		$result = $sql->executeQuery();
-		$this->originalConfig = $result->fetchAllAssociative();
-		$result->closeCursor();
+		// One transaction, so the rows aren't committed one by one
+		try {
+			$this->connection->beginTransaction();
+			$sql = $this->connection->getQueryBuilder();
+			$sql->delete('appconfig');
+			$sql->executeStatement();
 
-		$sql = $this->connection->getQueryBuilder();
-		$sql->delete('appconfig');
-		$sql->executeStatement();
-
-		$sql = $this->connection->getQueryBuilder();
-		$sql->insert('appconfig')
-			->values(
-				[
-					'appid' => $sql->createParameter('appid'),
-					'configkey' => $sql->createParameter('configkey'),
-					'configvalue' => $sql->createParameter('configvalue'),
-					'type' => $sql->createParameter('type'),
-					'lazy' => $sql->createParameter('lazy')
-				]
-			);
-
-		foreach (self::$baseStruct as $appId => $appData) {
-			foreach ($appData as $key => $row) {
-				$value = $row[1];
-				$type = $row[2] ?? IAppConfig::VALUE_MIXED;
-				if (($row[4] ?? false) === true) {
-					$type |= IAppConfig::VALUE_SENSITIVE;
-					$value = self::invokePrivate(AppConfig::class, 'ENCRYPTION_PREFIX') . $this->crypto->encrypt($value);
-					self::$baseStruct[$appId][$key]['encrypted'] = $value;
-				}
-
-				$sql->setParameters(
+			$sql = $this->connection->getQueryBuilder();
+			$sql->insert('appconfig')
+				->values(
 					[
-						'appid' => $appId,
-						'configkey' => $row[0],
-						'configvalue' => $value,
-						'type' => $type,
-						'lazy' => (($row[3] ?? false) === true) ? 1 : 0
+						'appid' => $sql->createParameter('appid'),
+						'configkey' => $sql->createParameter('configkey'),
+						'configvalue' => $sql->createParameter('configvalue'),
+						'type' => $sql->createParameter('type'),
+						'lazy' => $sql->createParameter('lazy')
 					]
-				)->executeStatement();
+				);
+
+			foreach (self::$baseStruct as $appId => $appData) {
+				foreach ($appData as $key => $row) {
+					$value = $row[1];
+					$type = $row[2] ?? IAppConfig::VALUE_MIXED;
+					if (($row[4] ?? false) === true) {
+						$type |= IAppConfig::VALUE_SENSITIVE;
+						$value = self::invokePrivate(AppConfig::class, 'ENCRYPTION_PREFIX') . $this->crypto->encrypt($value);
+						self::$baseStruct[$appId][$key]['encrypted'] = $value;
+					}
+
+					$sql->setParameters(
+						[
+							'appid' => $appId,
+							'configkey' => $row[0],
+							'configvalue' => $value,
+							'type' => $type,
+							'lazy' => (($row[3] ?? false) === true) ? 1 : 0
+						]
+					)->executeStatement();
+				}
 			}
+			$this->connection->commit();
+		} catch (\Throwable $e) {
+			if ($this->connection->inTransaction()) {
+				$this->connection->rollBack();
+			}
+			throw $e;
 		}
 	}
 
-	protected function tearDown(): void {
-		$sql = $this->connection->getQueryBuilder();
-		$sql->delete('appconfig');
-		$sql->executeStatement();
-
-		$sql = $this->connection->getQueryBuilder();
-		$sql->insert('appconfig')
-			->values(
-				[
-					'appid' => $sql->createParameter('appid'),
-					'configkey' => $sql->createParameter('configkey'),
-					'configvalue' => $sql->createParameter('configvalue'),
-					'lazy' => $sql->createParameter('lazy'),
-					'type' => $sql->createParameter('type'),
-				]
-			);
-
-		foreach ($this->originalConfig as $key => $configs) {
-			$sql->setParameter('appid', $configs['appid'])
-				->setParameter('configkey', $configs['configkey'])
-				->setParameter('configvalue', $configs['configvalue'])
-				->setParameter('lazy', ($configs['lazy'] === '1') ? '1' : '0')
-				->setParameter('type', $configs['type']);
+	#[\Override]
+	public static function tearDownAfterClass(): void {
+		$connection = Server::get(IDBConnection::class);
+		try {
+			$connection->beginTransaction();
+			$sql = $connection->getQueryBuilder();
+			$sql->delete('appconfig');
 			$sql->executeStatement();
-		}
 
-		//		$this->restoreService(AppConfig::class);
-		parent::tearDown();
+			$sql = $connection->getQueryBuilder();
+			$sql->insert('appconfig')
+				->values(
+					[
+						'appid' => $sql->createParameter('appid'),
+						'configkey' => $sql->createParameter('configkey'),
+						'configvalue' => $sql->createParameter('configvalue'),
+						'lazy' => $sql->createParameter('lazy'),
+						'type' => $sql->createParameter('type'),
+					]
+				);
+
+			foreach (self::$originalConfig as $configs) {
+				$sql->setParameter('appid', $configs['appid'])
+					->setParameter('configkey', $configs['configkey'])
+					->setParameter('configvalue', $configs['configvalue'])
+					->setParameter('lazy', ((int)$configs['lazy'] === 1) ? '1' : '0')
+					->setParameter('type', $configs['type']);
+				$sql->executeStatement();
+			}
+			$connection->commit();
+			self::$originalConfig = [];
+		} catch (\Throwable $e) {
+			if ($connection->inTransaction()) {
+				$connection->rollBack();
+			}
+			throw $e;
+		} finally {
+			// It may still hold values written while the fixtures were in the table
+			Server::get(IAppConfig::class)->clearCache();
+			parent::tearDownAfterClass();
+		}
 	}
 
 	/**
