@@ -152,12 +152,14 @@ class OCSMiddlewareTest extends \Test\TestCase {
 			[OCSController::class, new JSONResponse(['message' => 'foo']), false],
 			[OCSController::class, new JSONResponse(['message' => 'foo'], Http::STATUS_UNAUTHORIZED), true, OCSController::RESPOND_UNAUTHORISED],
 			[OCSController::class, new JSONResponse(['message' => 'foo'], Http::STATUS_FORBIDDEN), true],
+			[OCSController::class, new JSONResponse(['message' => 'foo'], Http::STATUS_TOO_MANY_REQUESTS), true],
 
 			[Controller::class, new Response(), false],
 			[Controller::class, new JSONResponse(), false],
 			[Controller::class, new JSONResponse(['message' => 'foo']), false],
 			[Controller::class, new JSONResponse(['message' => 'foo'], Http::STATUS_UNAUTHORIZED), false],
 			[Controller::class, new JSONResponse(['message' => 'foo'], Http::STATUS_FORBIDDEN), false],
+			[Controller::class, new JSONResponse(['message' => 'foo'], Http::STATUS_TOO_MANY_REQUESTS), false],
 		];
 	}
 
