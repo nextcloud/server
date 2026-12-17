@@ -20,6 +20,7 @@ use OCA\Files_Sharing\AppInfo\Application;
 use OCA\Files_Trashbin\AppInfo\Application as TrashbinApplication;
 use OCA\Files_Trashbin\Expiration;
 use OCA\Files_Trashbin\Storage;
+use OCA\Files_Trashbin\Trash\TrashListing;
 use OCA\Files_Trashbin\Trashbin;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -360,6 +361,55 @@ class TrashbinTest extends \Test\TestCase {
 		$this->assertSame(1, count($newTrashContent));
 		$element = reset($newTrashContent);
 		$this->assertSame('file1.txt', $element['name']);
+	}
+
+	public function testExpireSortsTrashBeforeApplyingRetention(): void {
+		Filesystem::file_put_contents('a-old.txt', 'old');
+		Filesystem::file_put_contents('z-new.txt', 'new');
+		Filesystem::unlink('a-old.txt');
+		Filesystem::unlink('z-new.txt');
+
+		$files = $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER1);
+		$this->assertCount(2, $files);
+
+		// The helper sorts by name and ages every other entry.
+		$this->manipulateDeleteTime($files, $this->trashRoot1, time() - 3 * 86400);
+
+		$filesByName = [];
+		foreach ($this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER1) as $file) {
+			$filesByName[$file->getName()] = $file;
+		}
+		$this->assertArrayHasKey('a-old.txt', $filesByName);
+		$this->assertArrayHasKey('z-new.txt', $filesByName);
+		$this->assertGreaterThan(
+			$filesByName['a-old.txt']->getMTime(),
+			$filesByName['z-new.txt']->getMTime(),
+		);
+
+		$listing = $this->getMockBuilder(TrashListing::class)
+			->disableOriginalConstructor()
+			->onlyMethods(['getTrashFiles'])
+			->getMock();
+		$listing->expects($this->once())
+			->method('getTrashFiles')
+			->with('/', self::TEST_TRASHBIN_USER1)
+			->willReturn([$filesByName['z-new.txt'], $filesByName['a-old.txt']]);
+
+		$this->overwriteService(TrashListing::class, $listing);
+		try {
+			$container = \OC::$server->getAppContainerForService(Trashbin::class);
+			$trashbin = $container->resolve(Trashbin::class);
+			$user = Server::get(IUserManager::class)->get(self::TEST_TRASHBIN_USER1);
+			$trashRoot = $this->rootFolder->get($this->trashRoot1);
+
+			$trashbin->expire($trashRoot, $user);
+		} finally {
+			$this->restoreService(TrashListing::class);
+		}
+
+		$remaining = $this->trashListing->getTrashFiles('/', self::TEST_TRASHBIN_USER1);
+		$this->assertCount(1, $remaining);
+		$this->assertSame('z-new.txt', $remaining[0]->getName());
 	}
 
 	/**
