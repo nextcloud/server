@@ -21,7 +21,7 @@ use OCP\AppFramework\Attribute\Consumable;
 final class MetadataField implements JsonSerializable {
 	/**
 	 * @param string $app the app managing the metadata
-	 * @param string $key unique metadata key
+	 * @param string $key unique metadata key, prefixed by the app id and a dash, e.g. `myapp-label`, at most 31 characters
 	 * @param MetadataFieldType $type value type
 	 * @param string $label translated label displayed to users
 	 * @param string $description translated description displayed to users

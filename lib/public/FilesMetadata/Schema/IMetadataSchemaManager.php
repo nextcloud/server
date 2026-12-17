@@ -24,7 +24,7 @@ use OCP\FilesMetadata\Model\IFilesMetadata;
 #[Consumable(since: '36.0.0')]
 interface IMetadataSchemaManager {
 	/**
-	 * All registered fields
+	 * Registered fields of the apps enabled for the current user
 	 *
 	 * @return array<string, MetadataField> fields indexed by their key
 	 * @since 36.0.0
@@ -37,7 +37,7 @@ interface IMetadataSchemaManager {
 	 * Access is not checked, see {@see self::canEdit()}.
 	 *
 	 * The value must match the field type, then the app owning the field validates it.
-	 * - {@see MetadataFieldType::STRING}: a string
+	 * - {@see MetadataFieldType::STRING}: a valid UTF-8 string of at most 255 characters
 	 * - {@see MetadataFieldType::INT}: an int or a string containing one
 	 * - {@see MetadataFieldType::FLOAT}: a finite int, float or a string containing one
 	 * - {@see MetadataFieldType::BOOL}: a bool or one of `'1'`, `'0'`, `'true'`, `'false'`
@@ -45,18 +45,20 @@ interface IMetadataSchemaManager {
 	 *   an ISO 8601 date and time with a time zone offset, e.g. `2026-11-18T09:30:00+01:00`; stored as a unix timestamp
 	 * - {@see MetadataFieldType::ENUM}: the value of one of the field options
 	 *
+	 * If the metadata is indexed, string values cannot exceed 63 characters.
+	 *
 	 * @param IFilesMetadata $metadata the metadata of the file
 	 * @param string $key the key of the metadata field
 	 * @param mixed $value the value to set
 	 * @throws FilesMetadataNotFoundException if no field is registered with this key
-	 * @throws FilesMetadataValidationException if the value is not valid for the field
+	 * @throws FilesMetadataValidationException if the value is not valid for the field, or the file already holds a value of another type under this key
 	 * @since 36.0.0
 	 */
 	public function setValue(IFilesMetadata $metadata, string $key, mixed $value): void;
 
 	/**
 	 * Whether the actor may see the value of the field on the node, as decided by the app owning the field.
-	 * Returns false for unknown fields.
+	 * Returns false for unknown fields and if the app is not enabled for the actor.
 	 *
 	 * @param string $key the key of the metadata field
 	 * @param Node $node the node to which the metadata field applies
@@ -67,7 +69,7 @@ interface IMetadataSchemaManager {
 
 	/**
 	 * Whether the actor may change the value of the field on the node, as decided by the app owning the field.
-	 * Returns false for unknown fields.
+	 * Returns false for unknown fields and if the app is not enabled for the actor.
 	 *
 	 * @param string $key the key of the metadata field
 	 * @param Node $node the node to which the metadata field applies
