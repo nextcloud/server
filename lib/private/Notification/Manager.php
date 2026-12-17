@@ -14,7 +14,6 @@ use OCA\Notifications\App;
 use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IUserManager;
-use OCP\Lockdown\ILockdownManager;
 use OCP\Notification\AlreadyProcessedException;
 use OCP\Notification\IApp;
 use OCP\Notification\IDeferrableApp;
@@ -63,7 +62,6 @@ class Manager implements IManager {
 		protected LoggerInterface $logger,
 		private Coordinator $coordinator,
 		private IRichTextFormatter $richTextFormatter,
-		private ILockdownManager $lockdownManager,
 	) {
 		$this->cache = $cacheFactory->createDistributed('notifications');
 
@@ -353,10 +351,7 @@ class Manager implements IManager {
 			try {
 				$notification = $notifier->prepare($notification, $languageCode);
 			} catch (AlreadyProcessedException $e) {
-				// Without file access, notifiers can't find the files a notification is about
-				if ($this->lockdownManager->canAccessFilesystem()) {
-					$this->markProcessed($notification);
-				}
+				$this->markProcessed($notification);
 				throw $e;
 			} catch (UnknownNotificationException) {
 				continue;
