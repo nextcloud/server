@@ -15,6 +15,10 @@ use OCP\Console\ExitCode;
 use OCP\Console\IOutput;
 use OCP\Console\Verbosity;
 use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\Files\Config\IUserMountCache;
+use OCP\Files\ISetupManager;
+use OCP\Files\Mount\IMountManager;
+use OCP\Files\Storage\IStorage;
 use OCP\IDBConnection;
 
 #[AsCommand(
@@ -24,8 +28,14 @@ use OCP\IDBConnection;
 class RepairTree {
 	public const int CHUNK_SIZE = 200;
 
+	/** @var array<int, ?IStorage> */
+	private array $storages = [];
+
 	public function __construct(
 		private readonly IDBConnection $connection,
+		private readonly IUserMountCache $userMountCache,
+		private readonly ISetupManager $setupManager,
+		private readonly IMountManager $mountManager,
 	) {
 	}
 
@@ -77,7 +87,66 @@ class RepairTree {
 			$this->connection->commit();
 		}
 
+		$this->repairOrphans($output, $fix, $storageId, $path);
+
 		return ExitCode::Success;
+	}
+
+	/**
+	 * Entries whose parent does not exist are listed in no folder and are not removed with their folder.
+	 * Delete them when their file is gone, or attach them to the folder of their path.
+	 */
+	private function repairOrphans(IOutput $output, bool $fix, ?string $storageId, ?string $path): void {
+		$rows = $this->findOrphans($storageId, $path);
+
+		$output->writeln('Found ' . count($rows) . ' file entries without a valid parent');
+
+		foreach ($rows as $row) {
+			$fileId = (int)$row['fileid'];
+			$storage = $this->getStorage((int)$row['storage']);
+			if ($storage === null) {
+				$output->writeln("Storage {$row['storage']} of file $fileId is not available, skipping {$row['path']}");
+				continue;
+			}
+
+			if (!$storage->file_exists($row['path'])) {
+				$output->writeln("File $fileId at {$row['path']} does not exist on its storage, deleting it", Verbosity::Verbose);
+				if ($fix) {
+					$this->deleteById($fileId);
+				}
+				continue;
+			}
+
+			$parentPath = dirname($row['path']);
+			$parentId = $this->getFileId((int)$row['storage'], $parentPath === '.' ? '' : $parentPath);
+			if (!$parentId) {
+				$output->writeln("Parent folder of file $fileId at {$row['path']} is not in the cache, run files:scan on it");
+				continue;
+			}
+
+			$output->writeln("Parent of file $fileId at {$row['path']} is {$row['parent']} but should be $parentId", Verbosity::Verbose);
+			if ($fix) {
+				$query = $this->connection->getQueryBuilder();
+				$query->update('filecache')
+					->set('parent', $query->createNamedParameter((int)$parentId, IQueryBuilder::PARAM_INT))
+					->where($query->expr()->eq('fileid', $query->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
+				$query->executeStatement();
+			}
+		}
+	}
+
+	private function getStorage(int $numericId): ?IStorage {
+		if (!array_key_exists($numericId, $this->storages)) {
+			$mounts = $this->mountManager->findByNumericId($numericId);
+			if ($mounts === []) {
+				foreach ($this->userMountCache->getMountsForStorageId($numericId) as $cachedMount) {
+					$this->setupManager->setupForUser($cachedMount->getUser());
+				}
+				$mounts = $this->mountManager->findByNumericId($numericId);
+			}
+			$this->storages[$numericId] = $mounts === [] ? null : $mounts[0]->getStorage();
+		}
+		return $this->storages[$numericId];
 	}
 
 	private function getFileId(int $storage, string $path) {
@@ -94,6 +163,26 @@ class RepairTree {
 		$query->delete('filecache')
 			->where($query->expr()->eq('fileid', $query->createNamedParameter($fileId)));
 		$query->executeStatement();
+	}
+
+	private function findOrphans(?string $storageId, ?string $path): array {
+		$query = $this->connection->getQueryBuilder();
+
+		$query->select('f.fileid', 'f.storage', 'f.path', 'f.parent')
+			->from('filecache', 'f')
+			->leftJoin('f', 'filecache', 'p', $query->expr()->eq('f.parent', 'p.fileid'))
+			->where($query->expr()->isNull('p.fileid'))
+			->andWhere($query->expr()->neq('f.path_hash', $query->createNamedParameter(md5(''))));
+
+		if ($storageId !== null) {
+			$query->andWhere($query->expr()->eq('f.storage', $query->createNamedParameter($storageId, IQueryBuilder::PARAM_INT)));
+		}
+
+		if ($path !== null) {
+			$query->andWhere($query->expr()->like('f.path', $query->createNamedParameter($path . '%')));
+		}
+
+		return $query->executeQuery()->fetchAllAssociative();
 	}
 
 	private function findBrokenTreeBits(?string $storageId, ?string $path): array {
