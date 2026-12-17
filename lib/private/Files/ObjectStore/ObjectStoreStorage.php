@@ -653,6 +653,12 @@ class ObjectStoreStorage extends Common implements IChunkedFileWrite {
 			return false;
 		}
 
+		// The cache holds the folder tree of an object store, the target folder has to be in it.
+		// This also creates the root entry of a storage that was not used yet.
+		if (!$this->is_dir(dirname($targetInternalPath))) {
+			return false;
+		}
+
 		$sourceCache = $sourceStorage->getCache();
 
 		// An encrypted source has to be read through its encryption wrapper: the metadata
