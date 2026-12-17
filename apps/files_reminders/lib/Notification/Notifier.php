@@ -14,6 +14,7 @@ use OCP\Files\FileInfo;
 use OCP\Files\IRootFolder;
 use OCP\IURLGenerator;
 use OCP\L10N\IFactory;
+use OCP\Lockdown\ILockdownManager;
 use OCP\Notification\AlreadyProcessedException;
 use OCP\Notification\IAction;
 use OCP\Notification\INotification;
@@ -25,6 +26,7 @@ class Notifier implements INotifier {
 		protected IFactory $l10nFactory,
 		protected IURLGenerator $urlGenerator,
 		protected IRootFolder $root,
+		private ILockdownManager $lockdownManager,
 	) {
 	}
 
@@ -47,6 +49,11 @@ class Notifier implements INotifier {
 
 		if ($notification->getApp() !== Application::APP_ID) {
 			throw new UnknownNotificationException();
+		}
+
+		// Without file access the file can't be found, so skip instead of deleting
+		if (!$this->lockdownManager->canAccessFilesystem()) {
+			throw new UnknownNotificationException('No file access');
 		}
 
 		switch ($notification->getSubject()) {
