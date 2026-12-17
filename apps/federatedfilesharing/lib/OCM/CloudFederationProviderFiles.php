@@ -19,6 +19,7 @@ use OCA\Files_Sharing\External\ExternalShare;
 use OCA\Files_Sharing\External\ExternalShareMapper;
 use OCA\Files_Sharing\External\Manager;
 use OCA\GlobalSiteSelector\Service\SlaveService;
+use OCA\Sharing\Federation\FederationSharingService;
 use OCP\Activity\IManager as IActivityManager;
 use OCP\App\IAppManager;
 use OCP\Constants;
@@ -80,6 +81,7 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 		private readonly ISignatureManager $signatureManager,
 		private readonly OCMSignatoryManager $signatoryManager,
 		private readonly IAppConfig $appConfig,
+		private readonly UnifiedShareHandler $unifiedShareHandler,
 	) {
 	}
 
@@ -265,6 +267,14 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 
 	#[Override]
 	public function notificationReceived(string $notificationType, string $providerId, array $notification): array {
+		if (FederationSharingService::parseProviderId($providerId) !== null) {
+			return match ($notificationType) {
+				'SHARE_ACCEPTED' => $this->unifiedShareHandler->shareAccepted($providerId, $notification),
+				'SHARE_DECLINED' => $this->unifiedShareHandler->shareDeclined($providerId, $notification),
+				default => throw new BadRequestException([$notificationType]),
+			};
+		}
+
 		return match ($notificationType) {
 			'SHARE_ACCEPTED' => $this->shareAccepted($providerId, $notification),
 			'SHARE_DECLINED' => $this->shareDeclined($providerId, $notification),
@@ -713,15 +723,21 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 	): string {
 		$provider = $this->shareProviderFactory->getProviderForType(IShare::TYPE_REMOTE);
 		try {
+			// legacy share ('oc_share')
 			$share = $provider->getShareByToken($sharedSecret);
 		} catch (ShareNotFound) {
-			// Maybe we're dealing with a share federated from another server
-			$share = $this->externalShareManager->getShareByToken($sharedSecret);
-			if ($share === false) {
-				return '';
-			}
+			try {
+				// check if it's a unified share ('oc_sharing_share')
+				return $this->unifiedShareHandler->getRemoteRecipientCloudId($sharedSecret);
+			} catch (ShareNotFound) {
+				// check if it's a legacy external share ('oc_share_external')
+				$share = $this->externalShareManager->getShareByToken($sharedSecret);
+				if ($share === false) {
+					return '';
+				}
 
-			return $share->getUser() . '@' . $share->getRemote();
+				return $share->getUser() . '@' . $share->getRemote();
+			}
 		}
 
 		// if uid_owner is a local account, the request comes from the recipient
