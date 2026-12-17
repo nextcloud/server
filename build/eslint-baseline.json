@@ -1,2 +1,7 @@
 {
+  "apps/user_ldap/src/views/LDAPSettingsApp.vue": {
+    "@nextcloud/no-deprecated-library-props": {
+      "count": 2
+    }
+  }
 }

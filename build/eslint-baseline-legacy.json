@@ -1,4 +1,9 @@
 {
+  "apps/files/src/views/FilesAppSettings.vue": {
+    "@nextcloud/no-deprecated-library-props": {
+      "count": 1
+    }
+  },
   "apps/files_sharing/src/components/SharingEntryQuickShareSelect.vue": {
     "vue/no-mutating-props": {
       "count": 2
@@ -10,6 +15,9 @@
     }
   },
   "apps/files_sharing/src/views/SharingDetailsTab.vue": {
+    "@nextcloud/no-deprecated-library-props": {
+      "count": 8
+    },
     "vue/no-mutating-props": {
       "count": 31
     }
@@ -40,6 +48,11 @@
   "core/src/views/Login.vue": {
     "vue/multi-word-component-names": {
       "count": 1
+    }
+  },
+  "core/src/views/WebInstaller.vue": {
+    "@nextcloud/no-deprecated-library-props": {
+      "count": 2
     }
   }
 }
