@@ -32,6 +32,7 @@ jobs:
         id: changes
         continue-on-error: true
         with:
+          predicate-quantifier: 'some-with-excludes'
           filters: |
             src:
               - '.github/workflows/node-bundle-size.yml'
@@ -42,6 +43,8 @@ jobs:
               - 'package-lock.json'
               - 'tsconfig.json'
               - 'vite.config.ts'
+              - '!{apps/*/src,core/src}/**/*.{spec,test}.*'
+              - '!{apps/*/src,core/src}/**/{__mocks__,__tests__,tests}/**'
 
   bundle-size:
     runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
