@@ -39,7 +39,7 @@ class TrashListing {
 	 * @param list<IFileInfo> $files
 	 * @return list<IFileInfo>
 	 */
-	public static function sortOldestFirst(array $files): array {
+	public function sortOldestFirst(array $files): array {
 		usort($files, static fn (IFileInfo $a, IFileInfo $b): int => $a->getMTime() <=> $b->getMTime());
 		return $files;
 	}
