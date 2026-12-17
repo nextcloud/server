@@ -13,6 +13,8 @@ namespace OCP;
 use bantu\IniGetWrapper\IniGetWrapper;
 use OC\AppScriptDependency;
 use OC\AppScriptSort;
+use OC\DB\Connection;
+use OC\DB\MigrationService;
 use OC\Security\CSRF\CsrfTokenManager;
 use OC\SystemConfig;
 use OCP\App\IAppManager;
@@ -621,7 +623,7 @@ class Util {
 		return self::$needUpgradeCache;
 	}
 
-	private static function needUpgradeCheck() {
+	private static function needUpgradeCheck(): bool {
 		$config = Server::get(SystemConfig::class);
 		if (!$config->getValue('installed', false)) {
 			// not installed (nothing to do)
@@ -629,20 +631,20 @@ class Util {
 		}
 
 		$installedVersion = (string)$config->getValue('version', '0.0.0');
-		$codeVersion = implode('.', Util::getVersion());
+		$serverVersion = new ServerVersion();
+		$codeVersion = implode('.', $serverVersion->getVersion());
 
-		// codebase newer: upgrade needed
-		if (version_compare($codeVersion, $installedVersion, '>')) {
-			// upgrade needed
-			return true;
+		if (version_compare($codeVersion, $installedVersion, '=')) {
+			return self::checkAppUpgradeNeeded();
 		}
 
-		// codebase older: downgrade attempt
+		$installedMajorMinor = self::extractMajorMinor($installedVersion);
+		$codeMajorMinor = self::extractMajorMinor($codeVersion);
+
+		// Downgrade attempt
 		if (version_compare($codeVersion, $installedVersion, '<')) {
 			// allow downgrade only in debug and when major.minor match
 			if ($config->getValue('debug', false)) {
-				$installedMajorMinor = self::getMajorMinor($installedVersion);
-				$codeMajorMinor = self::getMajorMinor($codeVersion);
 				if ($installedMajorMinor === $codeMajorMinor) {
 					return true;
 				}
@@ -666,7 +668,20 @@ class Util {
 			));
 		}
 
-		// versions are equal: check whether any enabled apps need upgrading
+		// Upgrade
+		if ($installedMajorMinor !== $codeMajorMinor) {
+			// Major and/or minor version changed
+			return true;
+		}
+
+		// Only patch version was upgraded
+		// Check is there is some migrations to play
+		$migrations = new MigrationService('core', Server::get(Connection::class));
+		$newMigrations = array_diff($migrations->getAvailableVersions(), $migrations->getMigratedVersions());
+		return count($newMigrations) === 0 ? self::checkAppUpgradeNeeded() : true;
+	}
+
+	private static function checkAppUpgradeNeeded(): bool {
 		$appManager = Server::get(IAppManager::class);
 		$apps = $appManager->getEnabledApps();
 		foreach ($apps as $app) {
@@ -680,7 +695,7 @@ class Util {
 	/**
 	 * Helper to return "major.minor" for a version string
 	 */
-	private static function getMajorMinor(string $version): string {
+	private static function extractMajorMinor(string $version): string {
 		$parts = explode('.', $version, 3);
 		// we could sanity check/guard/fallback this more but there's only so much we can do...
 		$major = $parts[0];
