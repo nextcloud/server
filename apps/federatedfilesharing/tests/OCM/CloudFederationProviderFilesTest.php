@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\FederatedFileSharing\Tests\OCM;
 
 use OC\OCM\OCMSignatoryManager;
+use OC\Share20\Share;
 use OCA\FederatedFileSharing\AddressHandler;
 use OCA\FederatedFileSharing\FederatedShareProvider;
 use OCA\FederatedFileSharing\OCM\CloudFederationProviderFiles;
@@ -25,6 +26,7 @@ use OCP\Federation\ICloudFederationProviderManager;
 use OCP\Federation\ICloudFederationShare;
 use OCP\Federation\ICloudIdManager;
 use OCP\Files\IFilenameValidator;
+use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
@@ -41,8 +43,12 @@ use OCP\OCM\IOCMDiscoveryService;
 use OCP\OCM\IOCMProvider;
 use OCP\OCM\OCMCapabilities;
 use OCP\Security\Signature\ISignatureManager;
+use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IManager;
 use OCP\Share\IProviderFactory;
+use OCP\Share\IShare;
+use OCP\Share\IShareProvider;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
@@ -453,5 +459,124 @@ class CloudFederationProviderFilesTest extends TestCase {
 		$this->externalShareManager->expects($this->once())->method('acceptShare');
 
 		$this->provider->shareReceived($this->buildShare());
+	}
+
+	private function createRemoteShare(string $owner, string $sharedBy, string $sharedWith, string $token): IShare&MockObject {
+		$share = $this->createMock(IShare::class);
+		$share->method('getShareOwner')->willReturn($owner);
+		$share->method('getSharedBy')->willReturn($sharedBy);
+		$share->method('getSharedWith')->willReturn($sharedWith);
+		$share->method('getToken')->willReturn($token);
+		return $share;
+	}
+
+	private function mockLocalUsers(string ...$uids): void {
+		$this->userManager->method('get')
+			->willReturnCallback(fn (string $uid): ?IUser => in_array($uid, $uids, true) ? $this->createMock(IUser::class) : null);
+	}
+
+	public static function dataGetFederationIdFromSharedSecretWithProviderId(): array {
+		return [
+			'recipient accepts' => ['SHARE_ACCEPTED', 'user1@remote.example.com'],
+			'recipient declines' => ['SHARE_DECLINED', 'user1@remote.example.com'],
+			're-sharer withdraws the re-share' => ['RESHARE_UNDO', 'bob@nextcloud.example.com'],
+		];
+	}
+
+	#[DataProvider(methodName: 'dataGetFederationIdFromSharedSecretWithProviderId')]
+	public function testGetFederationIdFromSharedSecretWithProviderId(string $notificationType, string $expected): void {
+		$this->mockLocalUsers('alice', 'bob');
+		$share = $this->createRemoteShare('alice', 'bob@nextcloud.example.com', 'user1@remote.example.com', 'sharedtoken');
+
+		$shareProvider = $this->createMock(IShareProvider::class);
+		$shareProvider->method('getShareById')->with('6')->willReturn($share);
+		$shareProvider->expects($this->never())->method('getShareByToken');
+		$this->shareProviderFactory->method('getProviderForType')->with(IShare::TYPE_REMOTE)->willReturn($shareProvider);
+
+		$this->assertSame($expected, $this->provider->getFederationIdFromSharedSecret('sharedtoken', [
+			'sharedSecret' => 'sharedtoken',
+			'notificationType' => $notificationType,
+			'providerId' => '6',
+		]));
+	}
+
+	public function testGetFederationIdFromSharedSecretReshareUndoFromLocalUser(): void {
+		$this->mockLocalUsers('alice', 'bob');
+		$share = $this->createRemoteShare('alice', 'bob', 'user1@remote.example.com', 'sharedtoken');
+
+		$shareProvider = $this->createMock(IShareProvider::class);
+		$shareProvider->method('getShareById')->with('6')->willReturn($share);
+		$this->shareProviderFactory->method('getProviderForType')->willReturn($shareProvider);
+
+		$this->assertSame('user1@remote.example.com', $this->provider->getFederationIdFromSharedSecret('sharedtoken', [
+			'notificationType' => 'RESHARE_UNDO',
+			'providerId' => '6',
+		]));
+	}
+
+	public static function dataGetFederationIdFromSharedSecretFallsBackToToken(): array {
+		return [
+			'no provider id' => [null, false],
+			'non-numeric provider id' => ['abc', false],
+			'unknown provider id' => ['6', true],
+			'provider id of a share with another token' => ['7', false],
+		];
+	}
+
+	#[DataProvider(methodName: 'dataGetFederationIdFromSharedSecretFallsBackToToken')]
+	public function testGetFederationIdFromSharedSecretFallsBackToToken(?string $providerId, bool $unknownId): void {
+		$this->mockLocalUsers('alice');
+		$otherShare = $this->createRemoteShare('alice', 'alice', 'carol@remote.example.com', 'othertoken');
+		$share = $this->createRemoteShare('alice@nextcloud.example.com', 'bob', 'user1@remote.example.com', 'sharedtoken');
+
+		$shareProvider = $this->createMock(IShareProvider::class);
+		if ($providerId === null || $providerId === 'abc') {
+			$shareProvider->expects($this->never())->method('getShareById');
+		} elseif ($unknownId) {
+			$shareProvider->method('getShareById')->willThrowException(new ShareNotFound());
+		} else {
+			$shareProvider->method('getShareById')->with($providerId)->willReturn($otherShare);
+		}
+		$shareProvider->method('getShareByToken')->with('sharedtoken')->willReturn($share);
+		$this->shareProviderFactory->method('getProviderForType')->willReturn($shareProvider);
+
+		$this->assertSame('alice@nextcloud.example.com', $this->provider->getFederationIdFromSharedSecret('sharedtoken', [
+			'notificationType' => 'RESHARE_UNDO',
+			'providerId' => $providerId,
+		]));
+	}
+
+	public function testReshareRequestedCreatesReshareWithNewToken(): void {
+		$share = new Share($this->createMock(IRootFolder::class), $this->userManager);
+		$share->setId('4')
+			->setShareType(IShare::TYPE_REMOTE)
+			->setShareOwner('alice')
+			->setSharedBy('alice')
+			->setSharedWith('bob@nextcloud.example.com')
+			->setPermissions(31)
+			->setToken('originaltoken');
+		$this->federatedShareProvider->method('getShareById')->with('4')->willReturn($share);
+		$this->config->method('getAppValue')->with('core', 'shareapi_default_permissions', '31')->willReturn('31');
+		$this->addressHandler->method('splitUserRemote')->willReturn(['user1', 'remote.example.com']);
+		$this->addressHandler->method('compareAddresses')->willReturn(false);
+
+		$reshare = $this->createMock(IShare::class);
+		$reshare->method('getId')->willReturn('7');
+		$reshare->method('getToken')->willReturn('newtoken');
+		$this->federatedShareProvider->expects($this->once())
+			->method('create')
+			->with($this->callback(fn (IShare $share): bool => $share->getToken() === ''
+				&& $share->getSharedBy() === 'bob@nextcloud.example.com'
+				&& $share->getSharedWith() === 'user1@remote.example.com'))
+			->willReturn($reshare);
+		$this->federatedShareProvider->expects($this->once())->method('storeRemoteId')->with('7', '9');
+
+		$result = $this->provider->notificationReceived('REQUEST_RESHARE', '4', [
+			'sharedSecret' => 'originaltoken',
+			'shareWith' => 'user1@remote.example.com',
+			'senderId' => '9',
+		]);
+
+		$this->assertSame(['token' => 'newtoken', 'providerId' => '7'], $result);
 	}
 }

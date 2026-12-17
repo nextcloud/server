@@ -345,9 +345,9 @@ class RequestHandlerController extends Controller {
 				if ($senderDomain !== null) {
 					$signedRequest = $this->ocmDiscoveryService->getIncomingSignedRequestFromDomain($senderDomain);
 					// sharedSecret is optional: when present, the host of the federation ID it resolves to must match senderDomain
-					$identity = $resourceType !== null && ($notification['sharedSecret'] ?? '') !== '' ? $this->resolveNotificationIdentity($resourceType, $notification) : '';
+					$identity = $resourceType !== null && ($notification['sharedSecret'] ?? '') !== '' ? $this->resolveNotificationIdentity($resourceType, $notificationType, $providerId, $notification) : '';
 				} else {
-					$identity = $this->resolveNotificationIdentity($resourceType, $notification);
+					$identity = $this->resolveNotificationIdentity($resourceType, $notificationType, $providerId, $notification);
 					$signedRequest = $this->ocmDiscoveryService->getIncomingSignedRequest($identity !== '' ? $identity : null);
 				}
 				if ($identity !== '') {
@@ -517,12 +517,14 @@ class RequestHandlerController extends Controller {
 	 * Returns '' when the provider does not implement signed federation.
 	 *
 	 * @param string $resourceType
+	 * @param string $notificationType
+	 * @param string|null $providerId ID of the share the notification is about
 	 * @param array<string, mixed> $notification
 	 *
 	 * @throws IncomingRequestException
 	 * @throws BadRequestException
 	 */
-	private function resolveNotificationIdentity(string $resourceType, array $notification): string {
+	private function resolveNotificationIdentity(string $resourceType, string $notificationType, ?string $providerId, array $notification): string {
 		$sharedSecret = $notification['sharedSecret'] ?? '';
 		if ($sharedSecret === '') {
 			throw new BadRequestException(['sharedSecret']);
@@ -531,7 +533,12 @@ class RequestHandlerController extends Controller {
 		try {
 			$provider = $this->cloudFederationProviderManager->getCloudFederationProvider($resourceType);
 			if ($provider instanceof ISignedCloudFederationProvider || $provider instanceof \NCU\Federation\ISignedCloudFederationProvider) {
-				return $provider->getFederationIdFromSharedSecret($sharedSecret, $notification);
+				// The shared secret alone does not always identify a single share, so the
+				// provider also gets the notification type and the share it is about.
+				$payload = $notification;
+				$payload['notificationType'] = $notificationType;
+				$payload['providerId'] = $providerId;
+				return $provider->getFederationIdFromSharedSecret($sharedSecret, $payload);
 			}
 			$this->logger->debug('cloud federation provider {provider} does not implement ISignedCloudFederationProvider', ['provider' => $provider::class]);
 		} catch (\Exception $e) {

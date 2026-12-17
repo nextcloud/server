@@ -154,6 +154,23 @@ class MountPublicLinkControllerTest extends \Test\TestCase {
 		}
 	}
 
+	public function testCreateFederatedShareDoesNotReuseLinkToken(): void {
+		$this->federatedShareProvider->method('isOutgoingServer2serverShareEnabled')->willReturn(true);
+		$this->addressHandler->method('splitUserRemote')->with('user@server')->willReturn(['user', 'server']);
+		$this->share->setToken('token');
+		$this->share->setPermissions(31);
+		$this->shareManager->method('getShareByToken')->with('token')->willReturn($this->share);
+
+		$this->federatedShareProvider->expects($this->once())
+			->method('create')
+			->with($this->callback(fn (IShare $share): bool => $share->getToken() === ''))
+			->willReturnArgument(0);
+
+		$result = $this->controller->createFederatedShare('user@server', 'token');
+
+		$this->assertSame(Http::STATUS_OK, $result->getStatus());
+	}
+
 	public static function dataTestCreateFederatedShare(): array {
 		return [
 			//shareWith, outgoingSharesAllowed, validShareWith, token, validToken, createSuccessful, expectedReturnData

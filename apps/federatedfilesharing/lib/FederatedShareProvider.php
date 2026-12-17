@@ -767,11 +767,24 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 			->from('share')
 			->where($qb->expr()->in('share_type', $qb->createNamedParameter($this->supportedShareType, IQueryBuilder::PARAM_INT_ARRAY)))
 			->andWhere($qb->expr()->eq('token', $qb->createNamedParameter($token)))
+			->orderBy('id')
 			->executeQuery();
+		$rows = $cursor->fetchAllAssociative();
+		$cursor->closeCursor();
 
-		$data = $cursor->fetchAssociative();
-		if ($data === false) {
+		if ($rows === []) {
 			throw new ShareNotFound('Share not found', $this->l->t('Could not find share'));
+		}
+
+		// Resharing a federated share whose owner is on this instance stores two rows with
+		// the same token: the owner's share and the resharer's record of it. Only the
+		// owner's share, which has a local owner, gives access to the files.
+		$data = $rows[0];
+		foreach ($rows as $row) {
+			if ($this->userManager->userExists($row['uid_owner'])) {
+				$data = $row;
+				break;
+			}
 		}
 
 		try {

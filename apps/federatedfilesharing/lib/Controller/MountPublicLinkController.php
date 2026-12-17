@@ -113,6 +113,8 @@ class MountPublicLinkController extends Controller {
 
 		$share->setSharedWith($shareWith);
 		$share->setShareType(IShare::TYPE_REMOTE);
+		// the federated share needs its own token instead of the one of the link share
+		$share->setToken('');
 
 		try {
 			$this->federatedShareProvider->create($share);
