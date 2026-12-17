@@ -9,9 +9,9 @@ declare(strict_types=1);
 
 namespace OCA\ContactsInteraction\Listeners;
 
-use OCA\ContactsInteraction\Db\CardSearchDao;
 use OCA\ContactsInteraction\Db\RecentContact;
 use OCA\ContactsInteraction\Db\RecentContactMapper;
+use OCA\ContactsInteraction\Service\ExistingContactFinder;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Contacts\Events\ContactInteractedWithEvent;
@@ -31,7 +31,7 @@ class ContactInteractionListener implements IEventListener {
 
 	public function __construct(
 		private RecentContactMapper $mapper,
-		private CardSearchDao $cardSearchDao,
+		private ExistingContactFinder $existingContactFinder,
 		private IUserManager $userManager,
 		private IDBConnection $dbConnection,
 		private ITimeFactory $timeFactory,
@@ -61,19 +61,18 @@ class ContactInteractionListener implements IEventListener {
 			$email = $event->getEmail();
 			$federatedCloudId = $event->getFederatedCloudId();
 
-			$existingContact = $this->cardSearchDao->findExisting(
+			if ($this->existingContactFinder->exists(
 				$event->getActor(),
 				$uid,
 				$email,
-				$federatedCloudId);
-			if ($existingContact !== null) {
+				$federatedCloudId)) {
 				return;
 			}
 
 			$existingRecentlyContacted = $this->mapper->findMatch(
 				$event->getActor(),
-				$uid,
-				$email,
+				$uid ?? $this->getUserIdByEmail($email),
+				$email ?? $this->getEmailAddress($uid),
 				$federatedCloudId
 			);
 			if (!empty($existingRecentlyContacted)) {
@@ -113,6 +112,28 @@ class ContactInteractionListener implements IEventListener {
 		}
 
 		return $user->getDisplayName();
+	}
+
+	/**
+	 * Only used to match existing recent contacts, so the email address of a
+	 * user is never added to the card of a recent contact
+	 */
+	private function getEmailAddress(?string $uid): ?string {
+		if ($uid === null) {
+			return null;
+		}
+		return $this->userManager->get($uid)?->getEMailAddress();
+	}
+
+	private function getUserIdByEmail(?string $email): ?string {
+		if ($email === null) {
+			return null;
+		}
+		$users = $this->userManager->getByEmail($email);
+		if (count($users) !== 1) {
+			return null;
+		}
+		return reset($users)->getUID();
 	}
 
 	private function generateCard(RecentContact $contact): string {

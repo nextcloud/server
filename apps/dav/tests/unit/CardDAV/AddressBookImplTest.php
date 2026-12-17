@@ -11,6 +11,7 @@ namespace OCA\DAV\Tests\unit\CardDAV;
 use OCA\DAV\CardDAV\AddressBook;
 use OCA\DAV\CardDAV\AddressBookImpl;
 use OCA\DAV\CardDAV\CardDavBackend;
+use OCA\DAV\CardDAV\SystemAddressbook;
 use OCA\DAV\Db\PropertyMapper;
 use OCP\IURLGenerator;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -103,6 +104,57 @@ class AddressBookImplTest extends TestCase {
 		$result = $addressBookImpl->search($pattern, $searchProperties, []);
 		$this->assertTrue((is_array($result)));
 		$this->assertSame(2, count($result));
+	}
+
+	public static function dataSystemAddressBookSearch(): array {
+		return [
+			'wildcard search' => [[], true, ['foo.vcf']],
+			'wildcard search without restrictions' => [[], false, ['foo.vcf', 'bar.vcf']],
+			'exact search' => [['wildcard' => false], true, ['foo.vcf', 'bar.vcf']],
+			'exact search with full match' => [['wildcard' => false, 'fullmatch' => true], true, ['foo.vcf', 'bar.vcf']],
+			'exact search without full match' => [['wildcard' => false, 'fullmatch' => false], true, ['foo.vcf']],
+			'exact search without full match and restrictions' => [['wildcard' => false, 'fullmatch' => false], false, ['foo.vcf', 'bar.vcf']],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataSystemAddressBookSearch')]
+	public function testSystemAddressBookSearch(array $options, bool $restricted, array $expectedUris): void {
+		$systemAddressBook = $this->createMock(SystemAddressbook::class);
+		$systemAddressBook->method('hasCardRestrictionsForSessionUser')->willReturn($restricted);
+		$systemAddressBook->method('filterCardUrisForSessionUser')
+			->with(['foo.vcf', 'bar.vcf'])
+			->willReturn(['foo.vcf']);
+		/** @var MockObject&AddressBookImpl $addressBookImpl */
+		$addressBookImpl = $this->getMockBuilder(AddressBookImpl::class)
+			->setConstructorArgs([
+				$systemAddressBook,
+				$this->addressBookInfo,
+				$this->backend,
+				$this->urlGenerator,
+				$this->propertyMapper,
+				null,
+			])
+			->onlyMethods(['vCard2Array', 'readCard'])
+			->getMock();
+		$this->backend->method('search')
+			->willReturnCallback(static function ($id, $pattern, $properties, $options, ?\Closure $filterCardUris): array {
+				$cards = [
+					['uri' => 'foo.vcf', 'carddata' => 'cardData1'],
+					['uri' => 'bar.vcf', 'carddata' => 'cardData2'],
+				];
+				if ($filterCardUris === null) {
+					return $cards;
+				}
+				$visibleUris = $filterCardUris(array_column($cards, 'uri'));
+				return array_filter($cards, static fn (array $card): bool => in_array($card['uri'], $visibleUris, true));
+			});
+		$addressBookImpl->method('readCard')->willReturn($this->vCard);
+		$addressBookImpl->method('vCard2Array')
+			->willReturnCallback(static fn (string $uri): array => ['URI' => $uri]);
+
+		$result = $addressBookImpl->search('pattern', ['EMAIL'], $options);
+
+		$this->assertSame($expectedUris, array_column($result, 'URI'));
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataTestCreate')]

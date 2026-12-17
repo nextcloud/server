@@ -14,8 +14,11 @@ use OCA\DAV\CardDAV\ContactsManager;
 use OCA\DAV\Db\PropertyMapper;
 use OCP\Contacts\IManager;
 use OCP\IAddressBook;
+use OCP\IGroupManager;
 use OCP\IL10N;
 use OCP\IURLGenerator;
+use OCP\IUserSession;
+use OCP\Share\IManager as IShareManager;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
@@ -47,7 +50,14 @@ class ContactsManagerTest extends TestCase {
 				default => [],
 			});
 
-		$this->manager = new ContactsManager($this->backend, $this->l10n, $this->propertyMapper);
+		$this->manager = new ContactsManager(
+			$this->backend,
+			$this->l10n,
+			$this->propertyMapper,
+			$this->createMock(IShareManager::class),
+			$this->createMock(IUserSession::class),
+			$this->createMock(IGroupManager::class),
+		);
 	}
 
 	public function testSetupContactsProvider(): void {
