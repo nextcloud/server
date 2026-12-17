@@ -1216,6 +1216,11 @@ export default {
 
 				if (this.isPasswordProtected) {
 					incomingShare.password = this.share.newPassword
+					// The server refuses to enable video verification on an existing
+					// mail share without a new password, so it must be set on creation
+					if (this.isEmailShareType && this.isPasswordProtectedByTalk) {
+						incomingShare.sendPasswordByTalk = true
+					}
 				}
 
 				let share
@@ -1298,6 +1303,7 @@ export default {
 					attributes: JSON.stringify(share.attributes),
 					...(share.note ? { note: share.note } : {}),
 					...(share.password ? { password: share.password } : {}),
+					...(share.sendPasswordByTalk ? { sendPasswordByTalk: 'true' } : {}),
 				})
 				return resultingShare
 			} catch (error) {
