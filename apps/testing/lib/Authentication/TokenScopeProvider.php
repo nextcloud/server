@@ -22,8 +22,8 @@ final class TokenScopeProvider implements ITokenScopeProvider {
 	public function getScopes(): array {
 		return [
 			[
-				'id' => 'admin',
-				'name' => $this->l10n->t('Admin part of testing application'),
+				'id' => 'example:read',
+				'name' => $this->l10n->t('Read the example'),
 			],
 		];
 	}
