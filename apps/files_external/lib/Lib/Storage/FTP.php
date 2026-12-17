@@ -302,15 +302,21 @@ class FTP extends Common {
 	}
 
 	#[\Override]
-	public function writeStream(string $path, $stream, ?int $size = null): int {
+	public function writeStream(string $path, $stream, ?int $size = null): int|float {
 		if ($size === null) {
 			$stream = CountWrapper::wrap($stream, function ($writtenSize) use (&$size): void {
 				$size = $writtenSize;
 			});
 		}
 
-		$this->getConnection()->fput($this->buildPath($path), $stream);
+		// ftp_fput reports the delivery itself: a transport that consumed
+		// the whole stream and still failed must not pass for a write that
+		// merely buffered its bytes
+		$result = $this->getConnection()->fput($this->buildPath($path), $stream);
 		fclose($stream);
+		if ($result === false) {
+			throw new \RuntimeException("Failed to write stream to $path on FTP storage");
+		}
 
 		return $size;
 	}

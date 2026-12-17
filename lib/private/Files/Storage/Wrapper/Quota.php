@@ -270,7 +270,7 @@ class Quota extends Wrapper {
 	}
 
 	#[\Override]
-	public function writeStream(string $path, $stream, ?int $size = null): int {
+	public function writeStream(string $path, $stream, ?int $size = null): int|float {
 		if (!$this->hasQuota()) {
 			return parent::writeStream($path, $stream, $size);
 		}

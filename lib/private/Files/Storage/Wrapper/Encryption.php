@@ -305,6 +305,11 @@ class Encryption extends Wrapper {
 					|| $mode === 'w+'
 					|| $mode === 'wb'
 					|| $mode === 'wb+'
+					// an exclusive create is the start of a new file, so it
+					// gets the same treatment; the inner exclusive create
+					// already proved the name was free
+					|| $mode === 'x'
+					|| $mode === 'x+'
 				) {
 					// if we update a encrypted file with a un-encrypted one we change the db flag
 					if ($targetIsEncrypted && $encryptionEnabled === false) {
@@ -365,8 +370,16 @@ class Encryption extends Wrapper {
 				if (!is_resource($source)) {
 					return false;
 				}
+				// the encryption stream itself does not know 'x': the
+				// exclusive create above proved a new file, which is what
+				// its 'w' path does
+				$streamMode = match ($mode) {
+					'x' => 'w',
+					'x+' => 'w+',
+					default => $mode,
+				};
 				$handle = \OC\Files\Stream\Encryption::wrap($source, $path, $fullPath, $header,
-					$this->uid, $encryptionModule, $this->getWrapperStorage(), $this, $this->util, $this->fileHelper, $mode,
+					$this->uid, $encryptionModule, $this->getWrapperStorage(), $this, $this->util, $this->fileHelper, $streamMode,
 					$size, $unencryptedSize, $headerSize, $signed);
 
 				return $handle;
@@ -939,7 +952,7 @@ class Encryption extends Wrapper {
 	}
 
 	#[\Override]
-	public function writeStream(string $path, $stream, ?int $size = null): int {
+	public function writeStream(string $path, $stream, ?int $size = null): int|float {
 		// always fall back to fopen
 		$target = $this->fopen($path, 'w');
 		if ($target === false) {

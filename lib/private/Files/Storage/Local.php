@@ -361,6 +361,12 @@ class Local extends Common {
 
 	#[\Override]
 	public function rename(string $source, string $target): bool {
+		// renaming a path onto itself must not remove anything; a missing
+		// source is not a success
+		if ($source === $target) {
+			return $this->file_exists($source);
+		}
+
 		$srcParent = dirname($source);
 		$dstParent = dirname($target);
 
@@ -381,13 +387,13 @@ class Local extends Common {
 			return false;
 		}
 
-		if ($this->file_exists($target)) {
-			if ($this->is_dir($target)) {
-				$this->rmdir($target);
-			} elseif ($this->is_file($target)) {
-				$this->unlink($target);
-			}
+		if ($this->file_exists($target) && $this->is_dir($target)) {
+			// a directory target keeps the previous behavior: it is cleared
+			// recursively, then the rename puts the source in its place
+			$this->rmdir($target);
 		}
+		// a file target is not removed first: rename() replaces it
+		// atomically, so a refused rename keeps the old bytes
 
 		$absoluteSource = $this->getSourcePath($source);
 		$absoluteTarget = $this->getSourcePath($target);
@@ -434,17 +440,125 @@ class Local extends Common {
 			return parent::copy($source, $target);
 		} else {
 			$oldMask = umask($this->defUMask);
-			if ($this->unlinkOnTruncate) {
-				$this->unlink($target);
-			}
-			$result = copy($this->getSourcePath($source), $this->getSourcePath($target));
-			umask($oldMask);
-			if ($this->caseInsensitive) {
-				if (mb_strtolower($target) === mb_strtolower($source) && !$this->file_exists($target)) {
-					return false;
+			try {
+				// Copying a path onto itself is a no-op; a missing source is
+				// not a success. A failed copy never removes a foreign file:
+				// a fresh target name is claimed exclusively, an existing
+				// target is replaced through a verified temp copy and a
+				// rename, and a refused rename swaps nothing. On 32-bit PHP
+				// the copy() stream fast paths overflow the 32-bit stream
+				// offset and corrupt files larger than 2 GiB, so the bytes
+				// are copied in bounded int chunks there; the counter stays
+				// float and an empty read before feof is a broken stream,
+				// not a success.
+				if ($source === $target) {
+					return $this->file_exists($source);
 				}
+				$sourcePath = $this->getSourcePath($source);
+				$targetPath = $this->getSourcePath($target);
+				$replaces = $this->file_exists($target);
+				// raw filesize() wraps beyond 2 GiB on 32-bit PHP; the
+				// storage method routes through LargeFileHelper there
+				$expected = $this->filesize($source);
+				$destPath = null;
+				if ($replaces) {
+					// stage the new content in the target directory; the
+					// exclusive create means a name collision with a foreign
+					// file fails the copy instead of deleting the foreign
+					// file
+					for ($i = 0; $i < 3 && $destPath === null; $i++) {
+						$candidate = $targetPath . '.' . bin2hex(random_bytes(6)) . '.part';
+						$fh = @fopen($candidate, 'xb');
+						if ($fh !== false) {
+							fclose($fh);
+							$destPath = $candidate;
+						}
+					}
+					if ($destPath === null) {
+						// no stageable temp file (read-only directory or
+						// persistent collisions): the old target is untouched
+						return false;
+					}
+				} else {
+					// claim the fresh target name exclusively: a file that
+					// raced into the name is foreign and the copy fails
+					// without truncating it
+					$fh = @fopen($targetPath, 'xb');
+					if ($fh === false) {
+						return false;
+					}
+					fclose($fh);
+					$destPath = $targetPath;
+				}
+				$result = false;
+				$copied = 0.0;
+				if (PHP_INT_SIZE === 8) {
+					// 64-bit stream offsets cannot overflow, keep the fast
+					// path; the destination is this call's own empty file
+					$result = @copy($sourcePath, $destPath);
+					if ($result) {
+						$copied = (float)(filesize($destPath) ?: 0);
+					}
+				} else {
+					$sourceStream = @fopen($sourcePath, 'rb');
+					$targetStream = $sourceStream === false ? false : @fopen($destPath, 'wb');
+					if ($sourceStream !== false && $targetStream !== false) {
+						try {
+							$result = true;
+							for (;;) {
+								$buf = fread($sourceStream, 4 * 1024 * 1024);
+								if ($buf === false) {
+									$result = false;
+									break;
+								}
+								if ($buf === '') {
+									if (!feof($sourceStream)) {
+										$result = false;
+									}
+									break;
+								}
+								if (fwrite($targetStream, $buf) !== strlen($buf)) {
+									$result = false;
+									break;
+								}
+								$copied += strlen($buf);
+							}
+						} catch (\Throwable $e) {
+							// only the temp or partial file of this call is dropped
+							@unlink($destPath);
+							throw $e;
+						} finally {
+							fclose($targetStream);
+							fclose($sourceStream);
+						}
+					} elseif ($sourceStream !== false) {
+						fclose($sourceStream);
+					}
+				}
+				if ($result && $expected !== false && (float)$expected !== $copied) {
+					// the byte count must match the source file exactly;
+					// filesize() reports int|float, exact up to 2^53 as float
+					$result = false;
+				}
+				if ($result && $replaces && !@rename($destPath, $targetPath)) {
+					// a refused rename swaps nothing: the previous target
+					// and the source stay intact, only the temp is dropped
+					// below
+					$result = false;
+				}
+				if (!$result) {
+					// drop only the temp or partial file this call created
+					@unlink($destPath);
+				}
+				if ($this->caseInsensitive) {
+					if (mb_strtolower($target) === mb_strtolower($source) && !$this->file_exists($target)) {
+						return false;
+					}
+				}
+				return $result;
+			} finally {
+				umask($oldMask);
 			}
-			return $result;
 		}
 	}
 
