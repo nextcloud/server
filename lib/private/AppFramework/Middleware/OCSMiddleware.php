@@ -79,6 +79,15 @@ class OCSMiddleware extends Middleware {
 
 				return $this->buildNewResponse($controller, Http::STATUS_FORBIDDEN, $message);
 			}
+			if ($response->getStatus() === Http::STATUS_TOO_MANY_REQUESTS) {
+				$message = '';
+				if ($response instanceof JSONResponse) {
+					/** @var DataResponse $response */
+					$message = $response->getData()['message'] ?? '';
+				}
+
+				return $this->buildNewResponse($controller, Http::STATUS_TOO_MANY_REQUESTS, $message);
+			}
 		}
 
 		return $response;
