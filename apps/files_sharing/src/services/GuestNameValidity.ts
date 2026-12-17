@@ -2,6 +2,7 @@
  * SPDX-FileCopyrightText: 2024 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 import { InvalidFilenameError, InvalidFilenameErrorReason, validateFilename } from '@nextcloud/files'
 import { t } from '@nextcloud/l10n'
 
