@@ -91,6 +91,18 @@ class SystemAddressbook extends AddressBook {
 		});
 	}
 
+	#[\Override]
+	protected function resolvePropertiesOwner(): ?array {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return null;
+		}
+		if ($this->addressBookInfo['uri'] === self::URI_SHARED) {
+			return [$user->getUID(), 'addressbooks/users/' . $user->getUID() . '/' . self::URI_SHARED];
+		}
+		return [$user->getUID(), 'addressbooks/system/system/' . $this->addressBookInfo['uri']];
+	}
+
 	/**
 	 * @param array $paths
 	 * @return Card[]
@@ -135,6 +147,32 @@ class SystemAddressbook extends AddressBook {
 			return new Card($this->carddavBackend, $this->addressBookInfo, $obj);
 		}
 
+		$this->assertCardAccessible($name);
+		return parent::getChild($name);
+	}
+
+	/**
+	 * @throws Forbidden
+	 */
+	#[\Override]
+	public function childExists($name) {
+		if ($this->isFederation()) {
+			try {
+				$this->getChild($name);
+				return true;
+			} catch (NotFound) {
+				return false;
+			}
+		}
+
+		$this->assertCardAccessible($name);
+		return parent::childExists($name);
+	}
+
+	/**
+	 * @throws Forbidden if the session user may not see the card
+	 */
+	private function assertCardAccessible(string $name): void {
 		$user = $this->userSession->getUser();
 		$shareEnumeration = $this->shareManager->allowEnumeration();
 		$shareEnumerationGroup = $this->shareManager->limitEnumerationToGroups();
@@ -142,23 +180,22 @@ class SystemAddressbook extends AddressBook {
 		$restrictToOwnGroups = $this->shareManager->shareWithGroupMembersOnly();
 		if (($user !== null && $user->getBackendClassName() === 'Guests') || !$shareEnumeration || (!$shareEnumerationGroup && $shareEnumerationPhone)) {
 			$ownName = $user !== null ? SyncService::getCardUri($user) : null;
-			if ($ownName === $name) {
-				return parent::getChild($name);
+			if ($ownName !== $name) {
+				throw new Forbidden();
 			}
-			throw new Forbidden();
+			return;
 		}
 		if ($shareEnumerationGroup || $restrictToOwnGroups) {
 			if ($user === null || $this->groupManager === null) {
 				// Group manager is not available, so we can't determine which data is safe
 				throw new Forbidden();
 			}
-			if ($this->isCardAccessible($user, $name)) {
-				return parent::getChild($name);
+			if (!$this->isCardAccessible($user, $name)) {
+				throw new Forbidden();
 			}
-			throw new Forbidden();
 		}
-		return parent::getChild($name);
 	}
+
 	#[\Override]
 	public function getChanges($syncToken, $syncLevel, $limit = null) {
 
