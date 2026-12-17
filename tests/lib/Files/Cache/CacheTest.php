@@ -767,6 +767,34 @@ class CacheTest extends \Test\TestCase {
 		$this->assertTrue($this->cache2->inCache('folder/sub'));
 	}
 
+	public function testRemoveFolderRemovesEntriesWithBrokenParent(): void {
+		$folderData = ['size' => 0, 'mtime' => 0, 'mimetype' => ICacheEntry::DIRECTORY_MIMETYPE];
+		$fileData = ['size' => 100, 'mtime' => 50, 'mimetype' => 'foo/bar'];
+		$this->cache->put('files', $folderData);
+		$this->cache->put('files/upload', $folderData);
+		$this->cache->put('files_trashbin', $folderData);
+		$this->cache->put('files_trashbin/files', $folderData);
+		$orphanId = $this->cache->put('files_trashbin/files/orphan.txt.d1', $fileData);
+		$wrongParentId = $this->cache->put('files_trashbin/files/wrong-parent.txt.d1', $fileData);
+		$siblingId = $this->cache->put('files_trashbin2', $folderData);
+		$this->cache->put('files_trashbin2/files', $folderData);
+		$siblingFileId = $this->cache->put('files_trashbin2/files/keep.txt', $fileData);
+
+		// entries left behind by a move whose target parent was missing from the cache
+		$this->cache->update($orphanId, ['parent' => -1]);
+		$this->cache->update($wrongParentId, ['parent' => $this->cache->getId('files/upload')]);
+
+		$this->cache->remove('files_trashbin');
+
+		$this->assertFalse($this->cache->inCache('files_trashbin/files/orphan.txt.d1'));
+		$this->assertFalse($this->cache->inCache('files_trashbin/files/wrong-parent.txt.d1'));
+		$this->assertFalse($this->cache->get($orphanId));
+		$this->assertFalse($this->cache->get($wrongParentId));
+		$this->assertSame($siblingId, $this->cache->getId('files_trashbin2'));
+		$this->assertSame($siblingFileId, $this->cache->getId('files_trashbin2/files/keep.txt'));
+		$this->assertTrue($this->cache->inCache('files/upload'));
+	}
+
 	public function testCopyFromCachePreservesEncryptedVersion(): void {
 		$data = [
 			'size' => 100, 'mtime' => 50, 'mimetype' => 'foo/bar',

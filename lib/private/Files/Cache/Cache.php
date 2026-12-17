@@ -681,6 +681,36 @@ class Cache implements ICache {
 			$query->executeStatement();
 		}
 
+		// Entries below the folder whose parent link is broken are not found by walking the tree.
+		// Remove them by path, so they can not outlive the folder.
+		if ($entry->getPath() !== '') {
+			$query = $this->getQueryBuilder();
+			$query->select('fileid', 'path')
+				->from('filecache')
+				->whereStorageId($this->getNumericStorageId())
+				->andWhere($query->expr()->like('path', $query->createNamedParameter($this->connection->escapeLikeParameter($entry->getPath()) . '/%')));
+			$leftovers = $query->executeQuery()->fetchAllAssociative();
+
+			foreach (array_chunk(array_column($leftovers, 'fileid'), IQueryBuilder::MAX_IN_PARAMETERS) as $leftoverIds) {
+				$query = $this->getQueryBuilder();
+				$query->delete('filecache')
+					->whereStorageId($this->getNumericStorageId())
+					->andWhere($query->expr()->in('fileid', $query->createNamedParameter($leftoverIds, IQueryBuilder::PARAM_INT_ARRAY)));
+				$query->executeStatement();
+
+				$query = $this->getQueryBuilder();
+				$query->delete('filecache_extended')
+					->where($query->expr()->in('fileid', $query->createNamedParameter($leftoverIds, IQueryBuilder::PARAM_INT_ARRAY)))
+					->hintShardKey('storage', $this->getNumericStorageId());
+				$query->executeStatement();
+			}
+
+			foreach ($leftovers as $leftover) {
+				$deletedIds[] = (int)$leftover['fileid'];
+				$deletedPaths[] = (string)$leftover['path'];
+			}
+		}
+
 		foreach (array_chunk(array_combine($deletedIds, $deletedPaths), IQueryBuilder::MAX_IN_PARAMETERS, true) as $chunk) {
 			$cacheEntryRemovedEvents = [];
 			/** @var array<int, string> $chunk */
