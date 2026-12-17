@@ -113,11 +113,14 @@ class AuthtokensTest extends TestCase {
 			['can_create_app_token', true],
 			['grantable_apps', [['id' => 'spreed', 'name' => 'Talk', 'icon' => '']]],
 			['expired_token_retention', 3600],
+			['max_token_lifetime', 7776000],
 		];
 		$this->serverConfig->method('getSystemValueInt')
-			->with('token_auth_expired_token_retention', 60 * 60 * 24 * 7)
-			->willReturn(3600);
-		$this->initialState->expects($this->exactly(4))
+			->willReturnMap([
+				['token_auth_expired_token_retention', 60 * 60 * 24 * 7, 3600],
+				['token_auth_max_lifetime', 0, 7776000],
+			]);
+		$this->initialState->expects($this->exactly(5))
 			->method('provideInitialState')
 			->willReturnCallback(function () use (&$calls): void {
 				$expected = array_shift($calls);
