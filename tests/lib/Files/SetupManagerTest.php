@@ -192,6 +192,21 @@ class SetupManagerTest extends TestCase {
 		$this->assertTrue($this->setupManager->isSetupComplete($this->user));
 	}
 
+	public function testSetupForPathOfAppdataSetsUpRootOnly(): void {
+		$this->userSession->method('getUser')->willReturn($this->user);
+		$rootMount = $this->createMock(IMountPoint::class);
+
+		$this->mountProviderCollection->expects($this->once())
+			->method('getRootMounts')
+			->willReturn([$rootMount]);
+		$this->mountProviderCollection->expects($this->never())
+			->method('getHomeMountForUser');
+		$this->userMountCache->expects($this->never())
+			->method('getMountForPath');
+
+		$this->setupManager->setupForPath('/appdata_' . \OC_Util::getInstanceId());
+	}
+
 	/**
 	 * Tests that a path is not set up twice for providers implementing
 	 * IPartialMountProvider in setupForPath.

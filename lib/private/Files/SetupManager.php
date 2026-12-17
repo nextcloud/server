@@ -501,14 +501,14 @@ class SetupManager implements ISetupManager {
 			return null;
 		} elseif (str_starts_with($path, '/__groupfolders')) {
 			return null;
+		} elseif (str_starts_with($path, '/appdata_' . \OC_Util::getInstanceId()) || str_starts_with($path, '/files_external/')) {
+			return null;
 		} elseif (substr_count($path, '/') < 2) {
 			if ($user = $this->userSession->getUser()) {
 				return $user;
 			} else {
 				return null;
 			}
-		} elseif (str_starts_with($path, '/appdata_' . \OC_Util::getInstanceId()) || str_starts_with($path, '/files_external/')) {
-			return null;
 		} else {
 			[, $userId] = explode('/', $path);
 		}
