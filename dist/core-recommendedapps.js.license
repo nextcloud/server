@@ -165,7 +165,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 1.4.0
 	- license: MIT
 - semver
-	- version: 7.8.5
+	- version: 7.8.6
 	- license: ISC
 - vue-router
 	- version: 5.7.1
