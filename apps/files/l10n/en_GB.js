@@ -71,6 +71,7 @@ OC.L10N.register(
     "Ownership transfer done" : "Ownership transfer done",
     "Your ownership transfer of {path} to {user} has completed." : "Your ownership transfer of {path} to {user} has completed.",
     "The ownership transfer of {path} from {user} has completed." : "The ownership transfer of {path} from {user} has completed.",
+    "File or folder" : "File or folder",
     "Name" : "Name",
     "Owner" : "Owner",
     "Path" : "Path",

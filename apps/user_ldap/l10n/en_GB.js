@@ -179,6 +179,7 @@ OC.L10N.register(
     "Select LDAP Config" : "Select LDAP Config",
     "Create New Config" : "Create New Config",
     "Create configuration" : "Create configuration",
+    "Configuration-independent settings" : "Configuration-independent settings",
     "When switched on, users imported from LDAP which are then missing will be disabled" : "When switched on, users imported from LDAP which are then missing will be disabled",
     "Disable users missing from LDAP" : "Disable users missing from LDAP",
     "Username-LDAP User Mapping" : "Username-LDAP User Mapping",

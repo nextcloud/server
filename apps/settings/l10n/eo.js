@@ -136,6 +136,8 @@ OC.L10N.register(
     "Enable" : "Ŝalti",
     "Google Chrome for Android" : "Google Chrome por Android",
     "{productName} Android app" : "Android-aplikaĵo {productName}",
+    "Expired" : "Senvalidiĝis",
+    "Expires {date}" : "Senvalidiĝos {date}",
     "This session" : "Tiu ĉi seanco",
     "Confirm wipe" : "Konfirmi forviŝadon",
     "Do you really want to wipe your data from this device?" : "Ĉu vi vere volas forviŝi viajn datumojn el tiu ĉi aparato?",

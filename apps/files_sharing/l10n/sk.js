@@ -320,6 +320,8 @@ OC.L10N.register(
     "Shares from apps or other sources which are not included in internal or external shares." : "Zdieľania z aplikácií alebo iných zdrojov, ktoré nie sú zahrnuté medzi interné ani externé zdieľania.",
     "Type names, teams, federated cloud IDs" : "Zadajte mená, tímy alebo identifikátory federovaného cloudu",
     "Type names or teams" : "Zadajte mená alebo tímy",
+    "Type names or federated cloud IDs" : "Zadajte mená alebo federované cloudové ID",
+    "Type names" : "Zadajte mená",
     "Type a federated cloud ID" : "Zadajte identifikátor federovaného cloudu",
     "Type an email" : "Zadajte e-mail",
     "Type an email or federated cloud ID" : "Zadajte e-mail alebo identifikátor federovaného cloudu",

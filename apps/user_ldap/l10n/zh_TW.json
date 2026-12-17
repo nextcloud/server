@@ -177,6 +177,7 @@
     "Select LDAP Config" : "選取 LDAP 設定",
     "Create New Config" : "建立新設定",
     "Create configuration" : "建立組態",
+    "Configuration-independent settings" : "與組態無關的設定",
     "When switched on, users imported from LDAP which are then missing will be disabled" : "開啟後，從 LDAP 匯入但隨後消失的使用者將被停用",
     "Disable users missing from LDAP" : "停用 LDAP 中沒有的使用者",
     "Username-LDAP User Mapping" : "使用者名稱-LDAP 使用者映射",

@@ -292,6 +292,8 @@ OC.L10N.register(
     "{productName} Talk for iOS" : "{productName} Talk fyrir iOS",
     "{productName} Talk for Android" : "{productName} Talk fyrir Android",
     "Sync client" : "Samstilla biðlara",
+    "Expired" : "Útrunnið",
+    "Expires {date}" : "Rennur út {date}",
     "This session" : "Þessa setu",
     "{client} - {version} ({system})" : "{client} - {version} ({system})",
     "{client} - {version}" : "{client} - {version}",
