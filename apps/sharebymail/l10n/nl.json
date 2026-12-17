@@ -28,7 +28,7 @@
     "Password to access %s" : "Wachtwoord om toegang te krijgen tot %s",
     "It is protected with the following password:" : "Het is beveiligd met het volgende wachtwoord:",
     "This password will expire at %s" : "Dit wachtwoord verloopt op %s",
-    "%s added a note to a file shared with you" : "%s heeft een notitie toegevoegd aan een bestand dat met jou werd gedeeld",
+    "%s added a note to a file shared with you" : "%s voegde een notitie toe aan een bestand dat met je is gedeeld",
     "You just shared %1$s with %2$s. The share was already sent to the recipient. Due to the security policies defined by the administrator of %3$s each share needs to be protected by password and it is not allowed to send the password directly to the recipient. Therefore you need to forward the password manually to the recipient." : "Je deelde %1$s met %2$s. De deling werd al naar de ontvanger gestuurd. Vanwege het beveiligingsbeleid dat is gedefinieerd door de beheerder van %3$s moet elke deling worden beveiligd met een wachtwoord en het is niet toegestaan het wachtwoord rechtstreeks naar de ontvanger te sturen. Daarom moet je het wachtwoord handmatig doorsturen naar de ontvanger.",
     "Password to access %1$s shared by you with %2$s" : "Wachtwoord om toegang te krijgen tot %1$s door jou gedeeld met %2$s",
     "This is the password:" : "Dit is het wachtwoord:",

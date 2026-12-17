@@ -175,6 +175,7 @@
     "None of your currently installed apps provide image generation functionality" : "Ніводная з усталяваных праграм не прадугледжвае функцыі генерацыі відарысаў",
     "Text processing tasks can be implemented by different apps. Here you can set which app should be used for which task." : "Заданні апрацоўкі тэксту могуць выконвацца рознымі праграмамі. Тут вы можаце задаць, якую праграму трэба выкарыстоўваць для якога задання.",
     "Google Chrome for Android" : "Google Chrome для Android",
+    "Expired" : "Скончыўся тэрмін дзеяння",
     "This session" : "Гэты сеанс",
     "{client} - {version} ({system})" : "{client} - {version} ({system})",
     "{client} - {version}" : "{client} - {version}",

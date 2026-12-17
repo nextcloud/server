@@ -320,6 +320,8 @@ OC.L10N.register(
     "Shares from apps or other sources which are not included in internal or external shares." : "Общие ресурсы из приложений и других источников, не относящиеся ко внутренним или внешним.",
     "Type names, teams, federated cloud IDs" : "Введите имена, команды, идентификаторы федеративного облака",
     "Type names or teams" : "Введите имена или команды",
+    "Type names or federated cloud IDs" : "Введите имена или идентификаторы федеративного облака",
+    "Type names" : "Введите имена",
     "Type a federated cloud ID" : "Введите идентификатор федеративного облака",
     "Type an email" : "Введите адрес эл. почты",
     "Type an email or federated cloud ID" : "Введите адрес эл. почты или идентификатор федеративного облака",

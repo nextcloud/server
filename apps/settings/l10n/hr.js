@@ -456,6 +456,8 @@ OC.L10N.register(
     "{productName} Talk for iOS" : "{productName} Talk za iOS",
     "{productName} Talk for Android" : "{productName} Talk za Android",
     "Sync client" : "Klijent za sinkronizaciju",
+    "Expired" : "Istekao",
+    "Expires {date}" : "Istječe {date}",
     "This session" : "Ova sesija",
     "{client} - {version} ({system})" : "{client} – {version} ({system})",
     "{client} - {version}" : "{client} – {version}",
