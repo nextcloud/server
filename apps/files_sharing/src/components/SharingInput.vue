@@ -212,7 +212,7 @@ export default {
 				|| (this.isExternal && this.config.showFederatedSharesToTrustedServersAsInternal)
 
 			if (this.isExternal) {
-				if (getCapabilities().files_sharing.public.enabled === true) {
+				if (this.config.isMailShareAllowed) {
 					shareType.push(ShareType.Email)
 				}
 			} else {
