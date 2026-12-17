@@ -133,6 +133,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['fillStorageInfo'])
 			->getMock();
@@ -287,6 +288,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -699,6 +701,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -943,6 +946,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['editUser'])
 			->getMock();
@@ -1507,6 +1511,12 @@ class UsersControllerTest extends TestCase {
 		$user = $this->getMockBuilder(IUser::class)
 			->disableOriginalConstructor()
 			->getMock();
+		$user
+			->method('getUID')
+			->willReturn('NewUser');
+		$user
+			->method('getHome')
+			->willReturn($this->config->getSystemValueString('datadirectory', \OC::$SERVERROOT . '/data') . '/NewUser');
 		$this->userManager
 			->expects($this->once())
 			->method('createUser')
@@ -5173,6 +5183,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -5267,6 +5278,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -5789,6 +5801,7 @@ class UsersControllerTest extends TestCase {
 			$this->appManager,
 			$this->appConfig,
 			$this->groupDisplayNameCache,
+			Server::get(ISetupManager::class),
 		);
 
 		$this->assertSame([

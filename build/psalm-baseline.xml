@@ -2561,9 +2561,6 @@
       <code><![CDATA[$response->getBody()]]></code>
     </PossiblyInvalidArgument>
     <PossiblyNullArgument>
-      <code><![CDATA[$file]]></code>
-      <code><![CDATA[$file]]></code>
-      <code><![CDATA[$file]]></code>
       <code><![CDATA[$user]]></code>
       <code><![CDATA[$user ?: $group]]></code>
     </PossiblyNullArgument>
