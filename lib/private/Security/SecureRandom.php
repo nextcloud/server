@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 /**
- * SPDX-FileCopyrightText: 2016-2024 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-FileCopyrightText: 2016-2025 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
  * SPDX-License-Identifier: AGPL-3.0-only
  */
@@ -13,17 +13,33 @@ use OCP\Security\ISecureRandom;
 use Random\Randomizer;
 
 /**
- * Class SecureRandom provides a wrapper around the random_int function to generate
- * secure random strings. This use the native CSPRNG.
+ * Secure random string generator recommended for tokens, passwords, secrets, and similar security use cases.
+ *
+ * @see \OCP\Security\ISecureRandom
  */
 class SecureRandom implements ISecureRandom {
 	#[\Override]
 	public function generate(
 		int $length,
-		string $characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/',
+		string $characters = ISecureRandom::CHAR_BASE64_RFC4648,
 	): string {
 		if ($length <= 0) {
-			throw new \LengthException('Invalid length specified: ' . $length . ' must be bigger than 0');
+			throw new \LengthException(
+				'Invalid length specified: ' . $length . ' must be greater than 0'
+			);
+		}
+
+		if (
+			// Check for ASCII-only (no multibyte characters)
+			!mb_check_encoding($characters, 'ASCII')
+			// Check for uniqueness: number of unique bytes must equal original length
+			|| strlen(count_chars($characters, 3)) !== strlen($characters)
+			// Check minimum length
+			|| strlen($characters) < 4
+		) {
+			throw new \InvalidArgumentException(
+				'Character set must be ASCII-only, unique, and at least four characters long.'
+			);
 		}
 
 		/** @var non-empty-string $result */
