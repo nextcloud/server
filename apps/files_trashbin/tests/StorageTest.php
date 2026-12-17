@@ -17,6 +17,7 @@ use OC\Files\Storage\Local;
 use OC\Files\Storage\Temporary;
 use OC\Files\View;
 use OCA\Files_Trashbin\AppInfo\Application;
+use OCA\Files_Trashbin\Db\TrashMetadataMapper;
 use OCA\Files_Trashbin\Events\MoveToTrashEvent;
 use OCA\Files_Trashbin\Storage;
 use OCA\Files_Trashbin\Trash\ITrashManager;
@@ -674,6 +675,36 @@ class StorageTest extends \Test\TestCase {
 		// file should not be in the trashbin
 		$results = $this->rootView->getDirectoryContent($this->user . '/files_trashbin/files/');
 		$this->assertCount(0, $results);
+	}
+
+	/**
+	 * Emptying the trash bin while a file is moved into it must not leave a cache entry behind
+	 */
+	public function testDeleteWhileTrashbinIsEmptied(): void {
+		/** @var Temporary&MockObject $storage */
+		$storage = $this->getMockBuilder(Temporary::class)
+			->setConstructorArgs([[]])
+			->onlyMethods(['rename'])
+			->getMock();
+		$storage->method('rename')
+			->willReturnCallback(function (string $source, string $target) use ($storage): bool {
+				$moved = rename($storage->getSourcePath($source), $storage->getSourcePath($target));
+				// trashbin:cleanup removes the trash bin before the cache entry is moved
+				$storage->rmdir('files_trashbin');
+				$storage->getCache()->remove('files_trashbin');
+				return $moved;
+			});
+		$cache = $storage->getCache();
+
+		Filesystem::mount($storage, [], '/' . $this->user);
+		$storage->mkdir('files');
+		$this->userView->file_put_contents('test.txt', 'foo');
+		$fileId = $cache->getId('files/test.txt');
+
+		$this->userView->unlink('test.txt');
+
+		$this->assertFalse($cache->get($fileId), 'The deleted file must not stay in the cache');
+		$this->assertSame([], Server::get(TrashMetadataMapper::class)->findAllForUser($this->user));
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataTestShouldMoveToTrash')]

@@ -730,6 +730,43 @@ class CacheTest extends \Test\TestCase {
 		$this->assertEquals($this->cache->getId(''), $this->cache->get('targetsub')->getParentId());
 	}
 
+	public function testMoveToMissingParentKeepsSource(): void {
+		$this->cache->put('folder', ['size' => 0, 'mtime' => 0, 'mimetype' => ICacheEntry::DIRECTORY_MIMETYPE]);
+		$fileId = $this->cache->put('folder/foo.txt', ['size' => 100, 'mtime' => 50, 'mimetype' => 'foo/bar']);
+
+		$error = null;
+		try {
+			$this->cache->move('folder/foo.txt', 'missing/foo.txt');
+		} catch (\Exception $e) {
+			$error = $e;
+		}
+		$this->assertNotNull($error, 'Moving below a parent that is not in the cache must fail');
+		$this->assertStringContainsString('missing', $error->getMessage());
+
+		$this->assertFalse($this->cache->inCache('missing/foo.txt'));
+		$this->assertSame($fileId, $this->cache->getId('folder/foo.txt'));
+		$this->assertSame($this->cache->getId('folder'), $this->cache->get('folder/foo.txt')->getParentId());
+	}
+
+	public function testMoveFromCacheToMissingParentKeepsSource(): void {
+		$this->cache2->put('folder', ['size' => 0, 'mtime' => 0, 'mimetype' => ICacheEntry::DIRECTORY_MIMETYPE]);
+		$this->cache2->put('folder/sub', ['size' => 100, 'mtime' => 50, 'mimetype' => 'foo/bar']);
+
+		$error = null;
+		try {
+			$this->cache->moveFromCache($this->cache2, 'folder', 'missing/folder');
+		} catch (\Exception $e) {
+			$error = $e;
+		}
+		$this->assertNotNull($error, 'Moving below a parent that is not in the cache must fail');
+		$this->assertStringContainsString('missing', $error->getMessage());
+
+		$this->assertFalse($this->cache->inCache('missing/folder'));
+		$this->assertFalse($this->cache->inCache('missing/folder/sub'));
+		$this->assertTrue($this->cache2->inCache('folder'));
+		$this->assertTrue($this->cache2->inCache('folder/sub'));
+	}
+
 	public function testCopyFromCachePreservesEncryptedVersion(): void {
 		$data = [
 			'size' => 100, 'mtime' => 50, 'mimetype' => 'foo/bar',

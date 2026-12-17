@@ -281,6 +281,32 @@ class UpdaterTest extends \Test\TestCase {
 		$this->assertEquals($cached['fileid'], $cachedTarget['fileid']);
 	}
 
+	public function testMoveIntoRemovedFolderKeepsSourceEntry(): void {
+		$this->storage->mkdir('trash');
+		$this->storage->file_put_contents('foo.txt', 'qwerty');
+		$this->storage->getScanner()->scan('');
+		$cached = $this->cache->get('foo.txt');
+
+		// the file lands in the target folder, which is then removed from disk and cache
+		// before the cache move happens, like a trash bin that gets emptied concurrently
+		$this->storage->rename('foo.txt', 'trash/foo.txt.d1');
+		$this->storage->rmdir('trash');
+		$this->cache->remove('trash');
+
+		$error = null;
+		try {
+			$this->updater->renameFromStorage($this->storage, 'foo.txt', 'trash/foo.txt.d1');
+		} catch (\Exception $e) {
+			$error = $e;
+		}
+		$this->assertNotNull($error, 'Moving below a parent that is not in the cache must fail');
+		$this->assertStringContainsString('trash', $error->getMessage());
+
+		$this->assertFalse($this->cache->inCache('trash/foo.txt.d1'));
+		$this->assertSame($cached->getId(), $this->cache->getId('foo.txt'));
+		$this->assertSame($this->cache->getId(''), $this->cache->get('foo.txt')->getParentId());
+	}
+
 	public function testMoveCrossStorageSourceNotInCache(): void {
 		$storage2 = new Temporary([]);
 		$cache2 = $storage2->getCache();

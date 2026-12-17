@@ -763,17 +763,23 @@ class Cache implements ICache {
 				throw new \Exception('Source path not found in cache: ' . $sourcePath);
 			}
 
+			// moving below a parent that is not in the cache would leave an entry that no folder lists
+			// and that removing the target folder does not clean up
+			$newParentId = $this->getParentId($targetPath);
+			if ($newParentId === -1 && $targetPath !== '') {
+				throw new \Exception('Parent folder not in filecache for ' . $targetPath);
+			}
+
 			$shardDefinition = $this->connection->getShardDefinition('filecache');
 			if (
 				$shardDefinition
 				&& $shardDefinition->getShardForKey($sourceCache->getNumericStorageId()) !== $shardDefinition->getShardForKey($this->getNumericStorageId())
 			) {
-				$this->moveFromStorageSharded($shardDefinition, $sourceCache, $sourceData, $targetPath);
+				$this->moveFromStorageSharded($shardDefinition, $sourceCache, $sourceData, $targetPath, $newParentId);
 				return;
 			}
 
 			$sourceId = $sourceData['fileid'];
-			$newParentId = $this->getParentId($targetPath);
 
 			[$sourceStorageId, $sourcePath] = $sourceCache->getMoveInfo($sourcePath);
 			[$targetStorageId, $targetPath] = $this->getMoveInfo($targetPath);
@@ -1353,7 +1359,7 @@ class Cache implements ICache {
 		}
 	}
 
-	private function moveFromStorageSharded(ShardDefinition $shardDefinition, ICache $sourceCache, ICacheEntry $sourceEntry, $targetPath): void {
+	private function moveFromStorageSharded(ShardDefinition $shardDefinition, ICache $sourceCache, ICacheEntry $sourceEntry, $targetPath, int $newParentId): void {
 		$sourcePath = $sourceEntry->getPath();
 		while ($sourceCache instanceof CacheWrapper) {
 			if ($sourceCache instanceof CacheJail) {
@@ -1385,7 +1391,7 @@ class Cache implements ICache {
 		foreach ($cacheItems as &$cacheItem) {
 			if ($cacheItem['path'] === $sourcePath) {
 				$cacheItem['path'] = $targetPath;
-				$cacheItem['parent'] = $this->getParentId($targetPath);
+				$cacheItem['parent'] = $newParentId;
 				$cacheItem['name'] = basename($cacheItem['path']);
 			} else {
 				$cacheItem['path'] = $targetPath . '/' . substr($cacheItem['path'], $sourcePathLength + 1); // +1 for the leading slash
