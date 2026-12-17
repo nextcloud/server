@@ -30,6 +30,8 @@ class FeatureContext implements Context {
 		$this->deleteServerConfig('bruteforcesettings', 'apply_allowlist_to_ratelimit');
 		$this->deleteServerConfig('core', 'shareapi_exclude_groups');
 		$this->deleteServerConfig('core', 'shareapi_exclude_groups_list');
+		$this->deleteServerConfig('core', 'shareapi_enabled');
+		$this->deleteServerConfig('core', 'shareapi_only_share_with_group_members');
 		$this->deleteServerConfig('dav', 'system_addressbook_exposed');
 	}
 }

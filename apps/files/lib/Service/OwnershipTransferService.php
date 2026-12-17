@@ -32,6 +32,9 @@ use OCP\Files\ISetupManager;
 use OCP\Files\Mount\IMountManager;
 use OCP\Files\NotFoundException;
 use OCP\IDBConnection;
+use OCP\Interaction\Actions\ShareAction;
+use OCP\Interaction\Receivers\UserReceiver;
+use OCP\Interaction\RestrictInteractionEvent;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
@@ -242,6 +245,23 @@ class OwnershipTransferService {
 		if ($sizeDifference !== 0) {
 			$output->writeln("Transferred folder have a size difference of: $sizeDifference Bytes which means the transfer may be incomplete. Please check the logs if there was any issue during the transfer operation.");
 		}
+	}
+
+	/**
+	 * Check the sharing restrictions for a transfer requested by the source user,
+	 * as the recipient gets their files.
+	 * Transfers stay possible with the share API disabled, as they do not create shares.
+	 *
+	 * @return false|string A user-facing reason why the transfer is not allowed, or false if it is allowed
+	 */
+	public function getTransferRestriction(IUser $sourceUser, IUser $recipientUser): false|string {
+		if (!$this->shareManager->shareApiEnabled()) {
+			return false;
+		}
+
+		// No node is passed, as unlike for sharing the home folder is a valid source
+		$event = new RestrictInteractionEvent($sourceUser->getUID(), $sourceUser, [], new ShareAction(), [new UserReceiver($recipientUser->getUID(), $recipientUser)]);
+		return $event->isInteractionRestricted();
 	}
 
 	private function sanitizeFolderName(string $name): string {
