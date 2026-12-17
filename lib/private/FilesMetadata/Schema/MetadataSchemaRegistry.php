@@ -26,6 +26,9 @@ class MetadataSchemaRegistry {
 	/** @var array<string, MetadataField>|null */
 	private ?array $fields = null;
 
+	// Length of oc_files_metadata_index.meta_key, which holds the keys of indexed metadata
+	private const INDEX_KEY_COLUMN_LENGTH = 31;
+
 	/** @var array<string, IMetadataSchemaProvider> providers indexed by the key of the fields they own */
 	private array $providers = [];
 
@@ -50,13 +53,14 @@ class MetadataSchemaRegistry {
 			return [];
 		}
 
-		$this->fields = [];
+		$fields = [];
+		$providers = [];
 		foreach ($context->getMetadataSchemaProviders() as $registration) {
 			$appId = $registration->getAppId();
 			try {
 				/** @var IMetadataSchemaProvider $provider */
 				$provider = $this->container->get($registration->getService());
-				$fields = $provider->getFields();
+				$providerFields = $provider->getFields();
 			} catch (Throwable $e) {
 				$this->logger->error('Failed to load metadata schema provider ' . $registration->getService(), [
 					'app' => $appId,
@@ -65,18 +69,28 @@ class MetadataSchemaRegistry {
 				continue;
 			}
 
-			foreach ($fields as $field) {
-				$error = $this->validateField($field, $appId);
+			foreach ($providerFields as $field) {
+				try {
+					$error = $this->validateField($field, $appId, $fields);
+				} catch (Throwable $e) {
+					$this->logger->error('Ignoring invalid metadata field of provider ' . $registration->getService(), [
+						'app' => $appId,
+						'exception' => $e,
+					]);
+					continue;
+				}
 				if ($error !== null) {
 					$this->logger->error('Ignoring metadata field "' . $field->getKey() . '": ' . $error, ['app' => $appId]);
 					continue;
 				}
 
-				$this->fields[$field->getKey()] = $field;
-				$this->providers[$field->getKey()] = $provider;
+				$fields[$field->getKey()] = $field;
+				$providers[$field->getKey()] = $provider;
 			}
 		}
 
+		$this->fields = $fields;
+		$this->providers = $providers;
 		return $this->fields;
 	}
 
@@ -86,9 +100,10 @@ class MetadataSchemaRegistry {
 	}
 
 	/**
+	 * @param array<string, MetadataField> $fields fields already loaded
 	 * @return string|null the reason the field is invalid, null if it is valid
 	 */
-	private function validateField(MetadataField $field, string $appId): ?string {
+	private function validateField(MetadataField $field, string $appId, array $fields): ?string {
 		$key = $field->getKey();
 		if ($field->getApp() !== $appId) {
 			return 'it must be registered by app "' . $field->getApp() . '"';
@@ -98,7 +113,14 @@ class MetadataSchemaRegistry {
 		} catch (FilesMetadataKeyFormatException $e) {
 			return $e->getMessage();
 		}
-		if (isset($this->fields[$key])) {
+		$prefix = $appId . '-';
+		if (!str_starts_with($key, $prefix) || $key === $prefix) {
+			return 'it must start with "' . $prefix . '"';
+		}
+		if (strlen($key) > self::INDEX_KEY_COLUMN_LENGTH) {
+			return 'it cannot exceed ' . self::INDEX_KEY_COLUMN_LENGTH . ' characters';
+		}
+		if (isset($fields[$key])) {
 			return 'it is already registered';
 		}
 		$values = array_map(static fn (MetadataFieldOption $option): string => $option->getValue(), $field->getOptions() ?? []);

@@ -11,6 +11,8 @@ namespace OC\FilesMetadata\Schema;
 use DateTimeImmutable;
 use DateTimeInterface;
 use OCP\Actor\Actor;
+use OCP\Actor\PrincipalType;
+use OCP\App\IAppManager;
 use OCP\Files\Node;
 use OCP\FilesMetadata\Exceptions\FilesMetadataNotFoundException;
 use OCP\FilesMetadata\Exceptions\FilesMetadataValidationException;
@@ -19,25 +21,37 @@ use OCP\FilesMetadata\Model\IMetadataValueWrapper;
 use OCP\FilesMetadata\Schema\IMetadataSchemaManager;
 use OCP\FilesMetadata\Schema\MetadataField;
 use OCP\FilesMetadata\Schema\MetadataFieldType;
+use OCP\IUserManager;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
 class MetadataSchemaManager implements IMetadataSchemaManager {
-	/** ISO 8601 formats of an instant, the time zone offset is required */
+	// ISO 8601 formats of an instant, the time zone offset is required
 	private const DATE_FORMATS = [
 		'!Y-m-d\TH:i:sP',
 		'!Y-m-d\TH:i:s.uP',
 	];
 
+	// Maximum length of values of string fields in characters, all metadata of a file is limited to 100000 bytes of JSON
+	private const STRING_FIELD_MAX_LENGTH = 255;
+
+	// Length of oc_files_metadata_index.meta_value_string, which holds indexed string values
+	private const INDEX_STRING_COLUMN_LENGTH = 63;
+
 	public function __construct(
 		private MetadataSchemaRegistry $registry,
+		private IAppManager $appManager,
+		private IUserManager $userManager,
 		private LoggerInterface $logger,
 	) {
 	}
 
 	#[\Override]
 	public function getFields(): array {
-		return $this->registry->getFields();
+		return array_filter(
+			$this->registry->getFields(),
+			fn (MetadataField $field): bool => $this->appManager->isEnabledForUser($field->getApp()),
+		);
 	}
 
 	#[\Override]
@@ -46,9 +60,13 @@ class MetadataSchemaManager implements IMetadataSchemaManager {
 		if ($field === null) {
 			throw new FilesMetadataNotFoundException('No metadata field registered for "' . $key . '"');
 		}
+		$storageType = $field->getType()->getStorageType();
+		if ($metadata->hasKey($key) && $metadata->getType($key) !== $storageType) {
+			throw new FilesMetadataValidationException('Metadata "' . $key . '" already holds a value of type ' . $metadata->getType($key));
+		}
 
 		$normalized = match ($field->getType()) {
-			MetadataFieldType::STRING => is_string($value) ? $value : null,
+			MetadataFieldType::STRING => $this->normalizeString($value),
 			MetadataFieldType::INT => $this->normalizeInt($value),
 			MetadataFieldType::FLOAT => $this->normalizeFloat($value),
 			MetadataFieldType::BOOL => $this->normalizeBool($value),
@@ -57,6 +75,10 @@ class MetadataSchemaManager implements IMetadataSchemaManager {
 		};
 		if ($normalized === null) {
 			throw new FilesMetadataValidationException('Invalid value for metadata field "' . $key . '" of type ' . $field->getType()->value);
+		}
+		$index = $metadata->hasKey($key) && $metadata->isIndex($key);
+		if ($index && is_string($normalized) && mb_strlen($normalized, 'UTF-8') > self::INDEX_STRING_COLUMN_LENGTH) {
+			throw new FilesMetadataValidationException('Value for indexed metadata field "' . $key . '" cannot exceed ' . self::INDEX_STRING_COLUMN_LENGTH . ' characters');
 		}
 
 		try {
@@ -71,11 +93,11 @@ class MetadataSchemaManager implements IMetadataSchemaManager {
 			throw new FilesMetadataValidationException('Could not validate value for metadata field "' . $key . '"', previous: $e);
 		}
 
-		match ($field->getType()->getStorageType()) {
-			IMetadataValueWrapper::TYPE_STRING => $metadata->setString($key, (string)$normalized),
-			IMetadataValueWrapper::TYPE_INT => $metadata->setInt($key, (int)$normalized),
+		match ($storageType) {
+			IMetadataValueWrapper::TYPE_STRING => $metadata->setString($key, (string)$normalized, $index),
+			IMetadataValueWrapper::TYPE_INT => $metadata->setInt($key, (int)$normalized, $index),
 			IMetadataValueWrapper::TYPE_FLOAT => $metadata->setFloat($key, (float)$normalized),
-			IMetadataValueWrapper::TYPE_BOOL => $metadata->setBool($key, (bool)$normalized),
+			IMetadataValueWrapper::TYPE_BOOL => $metadata->setBool($key, (bool)$normalized, $index),
 		};
 	}
 
@@ -92,7 +114,7 @@ class MetadataSchemaManager implements IMetadataSchemaManager {
 	private function checkAccess(string $key, Node $node, ?Actor $actor, bool $edit): bool {
 		$field = $this->registry->getFields()[$key] ?? null;
 		$provider = $this->registry->getProvider($key);
-		if ($field === null || $provider === null) {
+		if ($field === null || $provider === null || !$this->isAppAvailable($field->getApp(), $actor)) {
 			return false;
 		}
 
@@ -107,6 +129,21 @@ class MetadataSchemaManager implements IMetadataSchemaManager {
 			]);
 			return false;
 		}
+	}
+
+	private function isAppAvailable(string $appId, ?Actor $actor): bool {
+		$principal = $actor?->principal;
+		if ($principal?->type === PrincipalType::User && $principal->origin === null) {
+			$user = $this->userManager->get($principal->id);
+			return $user !== null && $this->appManager->isEnabledForUser($appId, $user);
+		}
+
+		// without a local account there are no groups, so only apps enabled for everyone are available
+		return $this->appManager->isEnabledForAnyone($appId) && $this->appManager->getAppRestriction($appId) === [];
+	}
+
+	private function normalizeString(mixed $value): ?string {
+		return is_string($value) && mb_check_encoding($value, 'UTF-8') && mb_strlen($value, 'UTF-8') <= self::STRING_FIELD_MAX_LENGTH ? $value : null;
 	}
 
 	private function normalizeInt(mixed $value): ?int {
