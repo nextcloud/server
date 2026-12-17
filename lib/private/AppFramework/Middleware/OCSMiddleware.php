@@ -8,6 +8,7 @@
 namespace OC\AppFramework\Middleware;
 
 use OC\AppFramework\Http;
+use OC\AppFramework\Http\BruteForceMaxDelayResponse;
 use OC\AppFramework\OCS\BaseResponse;
 use OC\AppFramework\OCS\V1Response;
 use OC\AppFramework\OCS\V2Response;
@@ -79,12 +80,10 @@ class OCSMiddleware extends Middleware {
 
 				return $this->buildNewResponse($controller, Http::STATUS_FORBIDDEN, $message);
 			}
-			if ($response->getStatus() === Http::STATUS_TOO_MANY_REQUESTS) {
-				$message = '';
-				if ($response instanceof JSONResponse) {
-					/** @var DataResponse $response */
-					$message = $response->getData()['message'] ?? '';
-				}
+			if ($response instanceof BruteForceMaxDelayResponse) {
+				// only the brute force middleware emits this type: wrapping any
+				// other 429 would strip its HTTP status (v1) and negotiated body
+				$message = $response->getData()['message'] ?? '';
 
 				return $this->buildNewResponse($controller, Http::STATUS_TOO_MANY_REQUESTS, $message);
 			}

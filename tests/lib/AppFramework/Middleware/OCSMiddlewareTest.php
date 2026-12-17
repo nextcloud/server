@@ -7,12 +7,14 @@
 
 namespace Test\AppFramework\Middleware;
 
+use OC\AppFramework\Http\BruteForceMaxDelayResponse;
 use OC\AppFramework\Middleware\OCSMiddleware;
 use OC\AppFramework\OCS\BaseResponse;
 use OC\AppFramework\OCS\V1Response;
 use OC\AppFramework\OCS\V2Response;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\Response;
 use OCP\AppFramework\OCS\OCSBadRequestException;
@@ -152,14 +154,18 @@ class OCSMiddlewareTest extends \Test\TestCase {
 			[OCSController::class, new JSONResponse(['message' => 'foo']), false],
 			[OCSController::class, new JSONResponse(['message' => 'foo'], Http::STATUS_UNAUTHORIZED), true, OCSController::RESPOND_UNAUTHORISED],
 			[OCSController::class, new JSONResponse(['message' => 'foo'], Http::STATUS_FORBIDDEN), true],
-			[OCSController::class, new JSONResponse(['message' => 'foo'], Http::STATUS_TOO_MANY_REQUESTS), true],
+			[OCSController::class, new BruteForceMaxDelayResponse('foo'), true],
+			// an ordinary 429 (e.g. endpoint rate limiting) is not wrapped:
+			// it keeps its own status and negotiated body
+			[OCSController::class, new DataResponse(['message' => 'foo'], Http::STATUS_TOO_MANY_REQUESTS), false],
+			[OCSController::class, new Response(Http::STATUS_TOO_MANY_REQUESTS), false],
 
 			[Controller::class, new Response(), false],
 			[Controller::class, new JSONResponse(), false],
 			[Controller::class, new JSONResponse(['message' => 'foo']), false],
 			[Controller::class, new JSONResponse(['message' => 'foo'], Http::STATUS_UNAUTHORIZED), false],
 			[Controller::class, new JSONResponse(['message' => 'foo'], Http::STATUS_FORBIDDEN), false],
-			[Controller::class, new JSONResponse(['message' => 'foo'], Http::STATUS_TOO_MANY_REQUESTS), false],
+			[Controller::class, new DataResponse(['message' => 'foo'], Http::STATUS_TOO_MANY_REQUESTS), false],
 		];
 	}
 
