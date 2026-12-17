@@ -15,7 +15,6 @@ use OCP\IURLGenerator;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
 use OCP\Server;
-use Psr\Container\ContainerExceptionInterface;
 use Psr\Log\LoggerInterface;
 
 class GrantableApps {
@@ -53,8 +52,9 @@ class GrantableApps {
 	public function entries(): array {
 		$language = $this->l10nFactory->findLanguage();
 		$entries = [];
-		$tokenScopes = $this->getTokenScopes();
-		foreach ($this->getAppIds() as $app) {
+		$appIds = $this->getAppIds();
+		$tokenScopes = $this->getTokenScopes($appIds);
+		foreach ($appIds as $app) {
 			$name = $this->appManager->getAppInfo($app, false, $language)['name'] ?? null;
 			$entries[] = [
 				'id' => $app,
@@ -68,25 +68,36 @@ class GrantableApps {
 	}
 
 	/**
+	 * @param list<string> $appIds
 	 * @return array<string,list<array{id:string,name:string}>>
 	 */
-	private function getTokenScopes(): array {
+	private function getTokenScopes(array $appIds): array {
 		$context = $this->coordinator->getRegistrationContext();
 		if ($context === null) {
-			// Apps are not registered yet, so don't cache the empty list
 			return [];
 		}
 
 		$tokenScopes = [];
 		foreach ($context->getTokenScopeProviders() as $registration) {
+			$app = $registration->getAppId();
+			if (!in_array($app, $appIds, true)) {
+				continue;
+			}
 			try {
-				$provider = Server::get($registration->getService());
-				$tokenScopes[$registration->getAppId()] = $provider->getScopes();
-			} catch (ContainerExceptionInterface $e) {
+				$scopes = Server::get($registration->getService())->getScopes();
+			} catch (\Throwable $e) {
 				$this->logger->error('Could not load token scope provider: ' . $e->getMessage(), [
 					'exception' => $e,
-					'app' => $registration->getAppId(),
+					'app' => $app,
 				]);
+				continue;
+			}
+
+			// The prefix keeps an app from offering another app's scopes under its own name
+			foreach ($scopes as $scope) {
+				if (is_string($scope['id'] ?? null) && is_string($scope['name'] ?? null)) {
+					$tokenScopes[$app][] = ['id' => $app . ':' . $scope['id'], 'name' => $scope['name']];
+				}
 			}
 		}
 
