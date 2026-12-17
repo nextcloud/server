@@ -8,8 +8,8 @@
       "_InformationOutline-DW24uQEN.chunk.mjs"
     ]
   },
-  "_AccountMenuEntry-CanbknAQ.chunk.mjs": {
-    "file": "AccountMenuEntry-CanbknAQ.chunk.mjs",
+  "_AccountMenuEntry-B0UaaEny.chunk.mjs": {
+    "file": "AccountMenuEntry-B0UaaEny.chunk.mjs",
     "imports": [
       "_mr-lMOGC8ce.chunk.mjs",
       "_NcListItem-DVw0-z3H.chunk.mjs",
@@ -17,7 +17,7 @@
       "_InformationOutline-DW24uQEN.chunk.mjs"
     ],
     "css": [
-      "common-AccountMenuEntry-D9JA4TVO.chunk.css"
+      "common-AccountMenuEntry-gYgtJrEi.chunk.css"
     ]
   },
   "_AppIcon-eHuV3-20.chunk.mjs": {
@@ -5617,7 +5617,7 @@
       "_Close-B94MakCk.chunk.mjs",
       "_xhr-request-C52SX_oF.chunk.mjs",
       "_ro-DlzTvnEs.chunk.mjs",
-      "_AccountMenuEntry-CanbknAQ.chunk.mjs",
+      "_AccountMenuEntry-B0UaaEny.chunk.mjs",
       "_index-CU4nDK0B.chunk.mjs",
       "_NcListItem-DVw0-z3H.chunk.mjs",
       "_lt-DYSHnKs5.chunk.mjs",
@@ -5710,7 +5710,7 @@
       "_NcHeaderMenu-Dut3rKzB.chunk.mjs",
       "_useViewerProps-DYQbEoHs.chunk.mjs",
       "_th-BfEjrn-7.chunk.mjs",
-      "_AccountMenuEntry-CanbknAQ.chunk.mjs",
+      "_AccountMenuEntry-B0UaaEny.chunk.mjs",
       "_mr-lMOGC8ce.chunk.mjs",
       "_logger-ycMdocT5-CnlqFcV1.chunk.mjs",
       "_vi-h4a6O4sv.chunk.mjs",
