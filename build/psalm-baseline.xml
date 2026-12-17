@@ -3127,19 +3127,6 @@
     </PossiblyNullArrayAccess>
   </file>
   <file src="apps/files_external/lib/Lib/Storage/SFTP.php">
-    <InternalClass>
-      <code><![CDATA[new View('/' . $userId . '/files_external')]]></code>
-    </InternalClass>
-    <InternalMethod>
-      <code><![CDATA[getLocalFile]]></code>
-      <code><![CDATA[new View('/' . $userId . '/files_external')]]></code>
-    </InternalMethod>
-    <PossiblyFalseArgument>
-      <code><![CDATA[$fp]]></code>
-      <code><![CDATA[$fp]]></code>
-      <code><![CDATA[$keyPath]]></code>
-      <code><![CDATA[$keyPath]]></code>
-    </PossiblyFalseArgument>
     <PossiblyInvalidArgument>
       <code><![CDATA[$chunk]]></code>
     </PossiblyInvalidArgument>
