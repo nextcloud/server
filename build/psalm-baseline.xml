@@ -5597,14 +5597,6 @@
       <code><![CDATA[$this->getScope()]]></code>
     </ArgumentTypeCoercion>
   </file>
-  <file src="core/AppInfo/Application.php">
-    <InvalidArgument>
-      <code><![CDATA[TeamShareRecipientType::class]]></code>
-    </InvalidArgument>
-    <UndefinedClass>
-      <code><![CDATA[DestroyingCircleEvent]]></code>
-    </UndefinedClass>
-  </file>
   <file src="core/BackgroundJobs/BackgroundCleanupUpdaterBackupsJob.php">
     <DeprecatedClass>
       <code><![CDATA[Files::rmdirr($dir)]]></code>
