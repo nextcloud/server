@@ -62,6 +62,7 @@ class SearchBuilder {
 		'systemtag' => 'string',
 		'favorite' => 'boolean',
 		'fileid' => 'integer',
+		'parent' => 'integer',
 		'storage' => 'integer',
 		'share_with' => 'string',
 		'share_type' => 'integer',
@@ -244,6 +245,8 @@ class SearchBuilder {
 			$field = 'systemtag.name';
 		} elseif ($field === 'fileid') {
 			$field = 'file.fileid';
+		} elseif ($field === 'parent') {
+			$field = 'file.parent';
 		} elseif ($field === 'path' && $type === ISearchComparison::COMPARE_EQUAL && $pathEqHash) {
 			$field = 'path_hash';
 			$value = md5((string)$value);
@@ -267,6 +270,7 @@ class SearchBuilder {
 			'systemtag' => ['eq', 'like'],
 			'favorite' => ['eq'],
 			'fileid' => ['eq', 'in'],
+			'parent' => ['eq', 'in'],
 			'storage' => ['eq', 'in'],
 			'share_with' => ['eq'],
 			'share_type' => ['eq'],
