@@ -36,7 +36,7 @@ jobs:
             src:
               - '.github/workflows/node-bundle-size.yml'
               - 'apps/*/src/**'
-              - 'build/**'
+              - 'build/*.{js,mjs,ts}'
               - 'core/src/**'
               - 'package.json'
               - 'package-lock.json'
@@ -85,7 +85,7 @@ jobs:
         run: |
           sha=$(git rev-parse HEAD^1)
           # cache key over all inputs of the frontend build
-          inputs=$(git ls-tree -r "$sha" | grep -E $'\t(apps/[^/]+/src/|core/src/|build/|package(-lock)?\\.json$|tsconfig\\.json$|vite\\.config\\.ts$)' | sha256sum | cut -d ' ' -f 1)
+          inputs=$(git ls-tree -r "$sha" | grep -E $'\t(apps/[^/]+/src/|core/src/|build/[^/]+\\.(js|mjs|ts)$|package(-lock)?\\.json$|tsconfig\\.json$|vite\\.config\\.ts$)' | sha256sum | cut -d ' ' -f 1)
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "inputs=$inputs" >> "$GITHUB_OUTPUT"
 
