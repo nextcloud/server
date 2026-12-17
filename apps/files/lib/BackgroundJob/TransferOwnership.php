@@ -91,7 +91,9 @@ final class TransferOwnership extends QueuedJob {
 			$this->transferService->transfer(
 				$sourceUserObject,
 				$destinationUserObject,
-				ltrim($path, '/')
+				ltrim($path, '/'),
+				// Requested by the source user and not by an admin, so the user may only pass on what they may reshare
+				onlyReshareableIncomingShares: true,
 			);
 			$this->successNotification($transfer);
 		} catch (TransferOwnershipException $transferOwnershipException) {

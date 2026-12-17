@@ -768,3 +768,85 @@ Feature: transfer-ownership
 		Then As an "user1"
 		And using received transfer folder of "user1" as dav path
 		And as "user1" the folder "/test" exists
+
+	Scenario: transferring ownership requested by the user does not hand over received shares without share permission
+		Given using api version "2"
+		And user "user0" exists
+		And user "user1" exists
+		And user "user2" exists
+		And User "user0" created a folder "/secret"
+		And User "user0" uploads file "data/textfile.txt" to "/secret/plan.txt"
+		And folder "/secret" of user "user0" is shared with user "user1" with permissions 1
+		And user "user1" accepts last share
+		And User "user1" created a folder "/wrap"
+		And User "user1" moved folder "/secret" to "/wrap/secret"
+		And As an "user1"
+		And sending "POST" to "/apps/files/api/v1/transferownership" with
+			| path | /wrap |
+			| recipient | user2 |
+		And the HTTP status code should be "200"
+		And user "user2" accepts the ownership transfer from "user1"
+		And the HTTP status code should be "200"
+		When the ownership transfer from "user1" to "user2" is carried out
+		Then As an "user0"
+		And Getting info of last share
+		And Share fields of last share match with
+			| share_with | user1 |
+			| permissions | 1 |
+		And As an "user2"
+		And using received transfer folder of "user2" as dav path
+		And as "user2" the folder "/wrap" exists
+		And as "user2" the folder "/wrap/secret" does not exist
+		And using old dav path
+		And As an "user1"
+		And Downloaded content when downloading file "/secret/plan.txt" with range "bytes=0-6" should be "This is"
+
+	Scenario: transferring ownership requested by the user does not hand over received shares if resharing is disabled
+		Given using api version "2"
+		And user "user0" exists
+		And user "user1" exists
+		And user "user2" exists
+		And User "user0" created a folder "/secret"
+		And folder "/secret" of user "user0" is shared with user "user1" with permissions 31
+		And user "user1" accepts last share
+		And User "user1" created a folder "/wrap"
+		And User "user1" moved folder "/secret" to "/wrap/secret"
+		And parameter "shareapi_allow_resharing" of app "core" is set to "no"
+		And As an "user1"
+		And sending "POST" to "/apps/files/api/v1/transferownership" with
+			| path | /wrap |
+			| recipient | user2 |
+		And the HTTP status code should be "200"
+		And user "user2" accepts the ownership transfer from "user1"
+		And the HTTP status code should be "200"
+		When the ownership transfer from "user1" to "user2" is carried out
+		Then As an "user0"
+		And Getting info of last share
+		And Share fields of last share match with
+			| share_with | user1 |
+
+	Scenario: transferring ownership requested by the user hands over received shares with share permission
+		Given using api version "2"
+		And user "user0" exists
+		And user "user1" exists
+		And user "user2" exists
+		And User "user0" created a folder "/secret"
+		And folder "/secret" of user "user0" is shared with user "user1" with permissions 17
+		And user "user1" accepts last share
+		And User "user1" created a folder "/wrap"
+		And User "user1" moved folder "/secret" to "/wrap/secret"
+		And As an "user1"
+		And sending "POST" to "/apps/files/api/v1/transferownership" with
+			| path | /wrap |
+			| recipient | user2 |
+		And the HTTP status code should be "200"
+		And user "user2" accepts the ownership transfer from "user1"
+		And the HTTP status code should be "200"
+		When the ownership transfer from "user1" to "user2" is carried out
+		Then As an "user0"
+		And Getting info of last share
+		And Share fields of last share match with
+			| share_with | user2 |
+		And As an "user2"
+		And using received transfer folder of "user2" as dav path
+		And as "user2" the folder "/wrap/secret" exists
