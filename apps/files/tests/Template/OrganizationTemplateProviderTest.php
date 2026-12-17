@@ -140,7 +140,7 @@ class OrganizationTemplateProviderTest extends TestCase {
 	public function testMasterKeyEncryptionIsSupported(): void {
 		$this->encryption->method('isEnabled')->willReturn(true);
 		$this->encryption->method('getDefaultEncryptionModuleId')->willReturn('OC_DEFAULT_MODULE');
-				$this->config->expects(self::once())->method('getValueBool')->with('encryption', 'useMasterKey', true)->willReturn(true);
+		$this->config->expects(self::once())->method('getValueBool')->with('encryption', 'useMasterKey', true)->willReturn(true);
 		self::assertTrue($this->provider->isSupported());
 	}
 
