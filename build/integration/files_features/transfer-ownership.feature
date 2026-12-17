@@ -850,3 +850,35 @@ Feature: transfer-ownership
 		And As an "user2"
 		And using received transfer folder of "user2" as dav path
 		And as "user2" the folder "/wrap/secret" exists
+
+	Scenario: accepting an ownership transfer requested by a user who got disabled since is not allowed
+		Given using api version "2"
+		And user "user0" exists
+		And user "user1" exists
+		And User "user0" created a folder "/test"
+		And As an "user0"
+		And sending "POST" to "/apps/files/api/v1/transferownership" with
+			| path | /test |
+			| recipient | user1 |
+		And the HTTP status code should be "200"
+		And As an "admin"
+		And assure user "user0" is disabled
+		When user "user1" accepts the ownership transfer from "user0"
+		Then the HTTP status code should be "403"
+
+	Scenario: an accepted ownership transfer is not carried out if the requesting user got disabled since
+		Given using api version "2"
+		And user "user0" exists
+		And user "user1" exists
+		And User "user0" created a folder "/test"
+		And As an "user0"
+		And sending "POST" to "/apps/files/api/v1/transferownership" with
+			| path | /test |
+			| recipient | user1 |
+		And the HTTP status code should be "200"
+		And user "user1" accepts the ownership transfer from "user0"
+		And the HTTP status code should be "200"
+		And As an "admin"
+		And assure user "user0" is disabled
+		When the ownership transfer from "user0" to "user1" is carried out
+		Then user "user1" did not receive files transferred from "user0"

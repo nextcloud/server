@@ -96,9 +96,10 @@ final class TransferOwnershipControllerTest extends TestCase {
 		$this->mapper->deleteBy(['sourceUser' => self::SOURCE_USER]);
 	}
 
-	private function createUser(string $uid): IUser&MockObject {
+	private function createUser(string $uid, bool $enabled = true): IUser&MockObject {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn($uid);
+		$user->method('isEnabled')->willReturn($enabled);
 		return $user;
 	}
 
@@ -229,6 +230,20 @@ final class TransferOwnershipControllerTest extends TestCase {
 		}
 		$this->assertSharingRestrictionsChecked();
 		// The request stays, so it can still be rejected
+		$this->assertSame(self::SOURCE_USER, $this->mapper->getById($transfer->id)->sourceUser);
+	}
+
+	public function testAcceptFromDisabledUser(): void {
+		$transfer = $this->insertTransfer();
+		$this->setUpUsersAndFolder($this->createUser(self::SOURCE_USER, false));
+
+		$this->jobList->expects($this->never())->method('add');
+		$this->notificationManager->expects($this->never())->method('markProcessed');
+		$this->eventDispatcher->expects($this->never())->method('dispatchTyped');
+
+		$response = $this->controller->accept($this->createUser(self::TARGET_USER), $transfer->id);
+		$this->assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
+		// The request stays, so it can be accepted once the user is enabled again
 		$this->assertSame(self::SOURCE_USER, $this->mapper->getById($transfer->id)->sourceUser);
 	}
 

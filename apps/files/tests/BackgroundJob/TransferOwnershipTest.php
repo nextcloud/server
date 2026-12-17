@@ -23,6 +23,7 @@ use OCP\IUserManager;
 use OCP\Notification\IManager as NotificationManager;
 use OCP\Notification\INotification;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -79,11 +80,12 @@ final class TransferOwnershipTest extends TestCase {
 		$this->mapper->deleteBy(['sourceUser' => self::SOURCE_USER]);
 	}
 
-	private function setUpUsers(): array {
+	private function setUpUsers(bool $sourceEnabled = true, bool $targetEnabled = true): array {
 		$users = [];
-		foreach ([self::SOURCE_USER, self::TARGET_USER] as $uid) {
+		foreach ([self::SOURCE_USER => $sourceEnabled, self::TARGET_USER => $targetEnabled] as $uid => $enabled) {
 			$user = $this->createMock(IUser::class);
 			$user->method('getUID')->willReturn($uid);
+			$user->method('isEnabled')->willReturn($enabled);
 			$users[] = [$uid, $user];
 		}
 
@@ -116,6 +118,28 @@ final class TransferOwnershipTest extends TestCase {
 
 		$this->expectException(DoesNotExistException::class);
 		$this->mapper->getById($transfer->id);
+	}
+
+	public static function dataDisabledUsers(): array {
+		return [
+			'source disabled' => [false, true],
+			'recipient disabled' => [true, false],
+		];
+	}
+
+	#[DataProvider(methodName: 'dataDisabledUsers')]
+	public function testRunDoesNotTransferWithDisabledUser(bool $sourceEnabled, bool $targetEnabled): void {
+		$transfer = $this->insertTransfer();
+		$this->setUpUsers($sourceEnabled, $targetEnabled);
+
+		$this->transferService->method('getTransferRestriction')->willReturn(false);
+		$this->transferService->expects($this->never())->method('transfer');
+		// The source and the target user are told that the transfer failed
+		$this->notificationManager->expects($this->exactly(2))->method('notify');
+
+		self::invokePrivate($this->job, 'run', [['id' => $transfer->id]]);
+
+		$this->assertSame(self::SOURCE_USER, $this->mapper->getById($transfer->id)->sourceUser);
 	}
 
 	public function testRunDoesNotTransferWhenRestricted(): void {

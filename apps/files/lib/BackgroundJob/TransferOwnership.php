@@ -80,6 +80,13 @@ final class TransferOwnership extends QueuedJob {
 			return;
 		}
 
+		// The users may have been disabled after the transfer was accepted
+		if (!$sourceUserObject->isEnabled() || !$destinationUserObject->isEnabled()) {
+			$this->logger->alert('Could not transfer ownership: User ' . $sourceUser . ' or ' . $destinationUser . ' is disabled');
+			$this->failedNotication($transfer);
+			return;
+		}
+
 		// The sharing restrictions or group memberships may have changed since the transfer was accepted
 		if ($this->transferService->getTransferRestriction($sourceUserObject, $destinationUserObject) !== false) {
 			$this->logger->alert('Could not transfer ownership: Sharing restrictions do not allow transferring from ' . $sourceUser . ' to ' . $destinationUser);
