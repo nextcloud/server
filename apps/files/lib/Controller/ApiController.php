@@ -494,7 +494,7 @@ class ApiController extends Controller {
 	#[NoCSRFRequired]
 	#[OpenAPI(scope: OpenAPI::SCOPE_IGNORE)]
 	public function serviceWorker(): StreamResponse {
-		$response = new StreamResponse(__DIR__ . '/../../../../dist/preview-service-worker.js');
+		$response = new StreamResponse(\OC::$SERVERROOT . '/dist/preview-service-worker.js');
 		$response->setHeaders([
 			'Content-Type' => 'application/javascript',
 			'Service-Worker-Allowed' => '/'
