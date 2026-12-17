@@ -489,8 +489,13 @@ class Manager extends PublicEmitter implements IUserManager {
 				// The account is already persisted in the backend: roll it
 				// back or the caller gets an exception for an account it
 				// can no longer reference.
+				unset($this->cachedUsers[$uid]);
 				try {
-					$backend->deleteUser($uid);
+					if (!$backend->deleteUser($uid)) {
+						$this->logger->error('Failed to roll back user creation', [
+							'uid' => $uid,
+						]);
+					}
 				} catch (\Throwable $cleanupError) {
 					$this->logger->error('Failed to roll back user creation', [
 						'exception' => $cleanupError,
