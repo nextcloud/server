@@ -35,6 +35,8 @@ interface IConferenceProvider {
 	public function getName(): string;
 
 	/**
+	 * Called on every calendar page load: use local data only, no remote calls.
+	 *
 	 * @experimental 36.0.0
 	 */
 	public function isAvailableForUser(IUser $user): bool;
