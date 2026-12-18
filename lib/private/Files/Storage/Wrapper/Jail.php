@@ -300,7 +300,7 @@ class Jail extends Wrapper {
 	}
 
 	#[\Override]
-	public function writeStream(string $path, $stream, ?int $size = null): int {
+	public function writeStream(string $path, $stream, ?int $size = null): int|float {
 		$storage = $this->getWrapperStorage();
 		if ($storage->instanceOfStorage(IWriteStreamStorage::class)) {
 			/** @var IWriteStreamStorage $storage */

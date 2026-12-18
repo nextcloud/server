@@ -22,9 +22,9 @@ interface IWriteStreamStorage extends IStorage {
 	 *
 	 * @param resource $stream
 	 * @param ?int $size the size of the stream if known in advance
-	 * @return int the number of bytes written
+	 * @return int|float the number of bytes written, a float once the count leaves the int range on 32-bit PHP
 	 * @throws GenericFileException
 	 * @since 15.0.0
 	 */
-	public function writeStream(string $path, $stream, ?int $size = null): int;
+	public function writeStream(string $path, $stream, ?int $size = null): int|float;
 }

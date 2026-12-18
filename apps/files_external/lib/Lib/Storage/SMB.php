@@ -25,6 +25,7 @@ use Icewind\SMB\Options;
 use Icewind\SMB\ServerFactory;
 use Icewind\SMB\Wrapped\Server;
 use Icewind\Streams\CallbackWrapper;
+use Icewind\Streams\CountWrapper;
 use Icewind\Streams\IteratorDirectory;
 use OC\Files\Filesystem;
 use OC\Files\Storage\Common;
@@ -448,8 +449,21 @@ class SMB extends Common implements INotifyStorage {
 				case 'w':
 				case 'wb':
 					$source = $this->share->write($fullPath);
-					return CallBackWrapper::wrap($source, null, null, function () use ($fullPath): void {
+					// the share's write stream reports its delivery failure
+					// only as a stream_close result the stream layer ignores,
+					// so the bytes the server actually holds are verified
+					// against the accepted count once the upload is done
+					$written = null;
+					return CallBackWrapper::wrap(CountWrapper::wrap($source,
+						/** @param int $read the number of bytes read through the stream
+						 * @param int|float $write the number of bytes accepted for the upload, a float once it leaves the int range
+						 */
+						static function ($read, $write) use (&$written): void {
+							$written = $write;
+						}
+					), null, null, function () use ($fullPath, &$written): void {
 						unset($this->statCache[$fullPath]);
+						$this->verifyStreamDelivery($fullPath, $written);
 					});
 				case 'a':
 				case 'ab':
@@ -484,7 +498,12 @@ class SMB extends Common implements INotifyStorage {
 					$share = $this->share;
 					return CallbackWrapper::wrap($source, null, null, function () use ($tmpFile, $fullPath, $share): void {
 						unset($this->statCache[$fullPath]);
-						$share->put($tmpFile, $fullPath);
+						// put() reports the delivery itself: a false here is a
+						// broken upload even though the local byte count
+						// looked complete
+						if ($share->put($tmpFile, $fullPath) === false) {
+							throw new \RuntimeException("Failed to write $fullPath on SMB storage");
+						}
 						unlink($tmpFile);
 					});
 			}
@@ -501,6 +520,62 @@ class SMB extends Common implements INotifyStorage {
 		} catch (ConnectException $e) {
 			$this->logger->error('Error while opening file ' . $path . ' on ' . $this->getId(), ['exception' => $e]);
 			throw new StorageNotAvailableException($e->getMessage(), (int)$e->getCode(), $e);
+		}
+	}
+
+	/**
+	 * The only delivery proof a share write stream offers is the file size
+	 * on the server: its own close result is swallowed by the stream layer,
+	 * so a short or failed upload would otherwise pass for a success.
+	 *
+	 * The comparison only runs on provably exact values. Once the accepted
+	 * count leaves the int range, no reported server size is provable on
+	 * 32-bit PHP: the smbclient parser saturates larger decimal strings to
+	 * PHP_INT_MAX and both int wraps — negative and positive — land inside
+	 * the range looking exact (Parser::parseStat casts a decimal string to
+	 * int). The check stays silent there and the transport verdict and the
+	 * caller's own byte accounting remain the only proof.
+	 */
+	private function verifyStreamDelivery(string $fullPath, int|float|null $written): void {
+		if ($written === null) {
+			return;
+		}
+		if ($written > PHP_INT_MAX) {
+			// no server size can be told from a saturated or wrapped one
+			// at this count: comparing would reject honest uploads whose
+			// size is reported as int-max or as a wrap artifact
+			return;
+		}
+		try {
+			$serverSize = $this->share->stat($fullPath)->getSize();
+		} catch (\Throwable $e) {
+			throw new \RuntimeException("Failed to write $fullPath on SMB storage, the server size cannot be checked", 0, $e);
+		}
+		if ($serverSize < 0) {
+			// a negative size is a wrapped reading on 32-bit PHP: it cannot
+			// be compared reliably, so the check stays silent
+			return;
+		}
+		if (PHP_INT_SIZE === 4 && $serverSize === PHP_INT_MAX) {
+			// on 32-bit PHP an int-max server size is either the exact
+			// boundary size or the (int) saturation of a larger one; with
+			// the count inside the range both readings prove a short
+			// delivery, at the boundary they cannot be told apart
+			if ($written >= PHP_INT_MAX) {
+				return;
+			}
+			throw new \RuntimeException("Failed to write $fullPath on SMB storage, the server holds $serverSize of $written bytes");
+		}
+		if (is_float($written)) {
+			// past the int range the accepted byte count becomes a positive
+			// float: compare numerically, a short delivery still fails
+			if ((float)$serverSize !== $written) {
+				throw new \RuntimeException("Failed to write $fullPath on SMB storage, the server holds $serverSize of $written bytes");
+			}
+			return;
+		}
+		if ($serverSize !== $written) {
+			throw new \RuntimeException("Failed to write $fullPath on SMB storage, the server holds $serverSize of $written bytes");
 		}
 	}
 

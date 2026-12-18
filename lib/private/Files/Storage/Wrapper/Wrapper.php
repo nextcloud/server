@@ -386,7 +386,7 @@ class Wrapper implements Storage, ILockingStorage, IWriteStreamStorage {
 	}
 
 	#[\Override]
-	public function writeStream(string $path, $stream, ?int $size = null): int {
+	public function writeStream(string $path, $stream, ?int $size = null): int|float {
 		$storage = $this->getWrapperStorage();
 		if ($storage->instanceOfStorage(IWriteStreamStorage::class)) {
 			/** @var IWriteStreamStorage $storage */
@@ -399,7 +399,7 @@ class Wrapper implements Storage, ILockingStorage, IWriteStreamStorage {
 	/**
 	 * @param resource $stream
 	 */
-	protected function writeStreamFallback(string $path, $stream): int {
+	protected function writeStreamFallback(string $path, $stream): int|float {
 		$target = $this->fopen($path, 'w');
 		if ($target === false) {
 			throw new GenericFileException('Failed to open ' . $path);

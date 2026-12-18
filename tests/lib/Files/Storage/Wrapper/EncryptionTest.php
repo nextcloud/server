@@ -558,6 +558,28 @@ class EncryptionTest extends Storage {
 		$this->assertSame($sourceMeta['size'], $targetMeta['size']);
 	}
 
+	#[\PHPUnit\Framework\Attributes\Group('DB')]
+	public function testFopenExclusiveCreateRunsThroughTheEncryptionStream(): void {
+		$this->encryptionManager->expects($this->any())
+			->method('isEnabled')->willReturn(true);
+		$this->encryptionModule->expects($this->any())
+			->method('encrypt')->willReturnCallback(static fn ($data) => strrev($data));
+
+		$stream = $this->instance->fopen('fresh.txt', 'x');
+		$this->assertIsResource($stream);
+		$this->assertSame(9, fwrite($stream, 'plaintext'));
+		fclose($stream);
+		// the inner exclusive create proved the name: a second one must
+		// fail exactly like the storage's own would
+		$this->assertFalse($this->instance->fopen('fresh.txt', 'x'));
+		// the bytes went through the encryption stream instead of a plain
+		// bypass open of the target name
+		$raw = $this->sourceStorage->file_get_contents('foo/fresh.txt');
+		$this->assertIsString($raw);
+		$this->assertNotSame('plaintext', $raw);
+		$this->assertSame(strrev('plaintext'), $raw);
+	}
+
 	/**
 	 * data provider for testCopyTesting() and dataTestCopyAndRename()
 	 *

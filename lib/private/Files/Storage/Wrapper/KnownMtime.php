@@ -151,7 +151,7 @@ class KnownMtime extends Wrapper {
 	}
 
 	#[\Override]
-	public function writeStream(string $path, $stream, ?int $size = null): int {
+	public function writeStream(string $path, $stream, ?int $size = null): int|float {
 		$result = parent::writeStream($path, $stream, $size);
 		if ($result) {
 			$this->knowMtimes->set($path, $this->clock->now()->getTimestamp());
