@@ -389,6 +389,32 @@ class CardDavBackendTest extends TestCase {
 		}
 	}
 
+	public function testGetAdditionalPropertiesForCards(): void {
+		$favorite = '{http://nextcloud.com/ns}favorite';
+		$path = 'addressbooks/users/carddav-unit-test/contacts';
+		$longUri = str_repeat('a', 250) . '.vcf';
+		try {
+			$this->insertProperty('carddav-unit-test', $path . '/a.vcf', $favorite, '1');
+			// stored, but not readable
+			$this->insertProperty('carddav-unit-test', $path . '/a.vcf', '{http://owncloud.org/ns}foo', '1');
+			$this->insertProperty('carddav-unit-test', sha1($path . '/' . $longUri), $favorite, '1');
+			// properties of other users, other address books and the address book itself are not loaded
+			$this->insertProperty('carddav-unit-test1', $path . '/b.vcf', $favorite, '1');
+			$this->insertProperty('carddav-unit-test', $path . '-other/b.vcf', $favorite, '1');
+			$this->insertProperty('carddav-unit-test', $path, '{http://owncloud.org/ns}enabled', '0');
+
+			$properties = $this->backend->getAdditionalPropertiesForCards('carddav-unit-test', $path, ['a.vcf', 'b.vcf', $longUri]);
+			ksort($properties);
+
+			$this->assertSame([
+				'a.vcf' => [$favorite => '1'],
+				$longUri => [$favorite => '1'],
+			], $properties);
+		} finally {
+			$this->deleteProperties('carddav-unit-test', 'carddav-unit-test1');
+		}
+	}
+
 	public function testAddressBookOperations(): void {
 		// create a new address book
 		$this->backend->createAddressBook(self::UNIT_TEST_USER, 'Example', []);
