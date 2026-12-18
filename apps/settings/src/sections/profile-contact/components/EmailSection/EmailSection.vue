@@ -26,6 +26,8 @@ interface Email {
 
 const { emailMap } = loadState<{ emailMap: { additionalEmails: Email[], primaryEmail: Email, notificationEmail: string } }>('settings', 'personalInfoParameters')
 const { emailChangeSupported } = loadState<{ emailChangeSupported: boolean }>('settings', 'accountParameters')
+// Additional addresses can be switched off with the `profile_enabled_properties` system config
+const additionalEmailsEnabled = !loadState<string[]>('settings', 'disabledAccountProperties', []).includes('additional_mail')
 
 const additionalEmails = ref(emailMap.additionalEmails.map((properties) => ({ ...properties, key: generateUniqueKey() })))
 const primaryEmail = ref({ ...emailMap.primaryEmail, key: generateUniqueKey() })
@@ -105,7 +107,7 @@ function generateUniqueKey() {
 				@update:notificationEmail="notificationEmail = $event"
 				@deleteAdditionalEmail="additionalEmails.splice(index, 1)" />
 
-			<NcFormBox>
+			<NcFormBox v-if="additionalEmailsEnabled">
 				<NcFormBoxButton
 					:label="t('settings', 'Additional address')"
 					:disabled="!isValidSection"
