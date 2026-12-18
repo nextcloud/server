@@ -75,6 +75,11 @@ class ReminderService {
 		if ($checkNode) {
 			$this->checkNode($user, $fileId);
 		}
+		$reminder = $this->findDueReminder($user, $fileId);
+		return $reminder === null ? null : new RichReminder($reminder, $this->root);
+	}
+
+	private function findDueReminder(IUser $user, int $fileId): ?Reminder {
 		$cacheKey = "{$user->getUID()}-$fileId";
 		/** @var null|false|Reminder $cachedReminder */
 		$cachedReminder = $this->folderCache[$cacheKey] ?? $this->cache->get($cacheKey);
@@ -87,7 +92,7 @@ class ReminderService {
 				unset($this->folderCache[$cacheKey]);
 				return null;
 			}
-			return new RichReminder($cachedReminder, $this->root);
+			return $cachedReminder;
 		}
 
 		try {
@@ -98,7 +103,7 @@ class ReminderService {
 			}
 
 			$this->setCached($user->getUID(), $fileId, $reminder);
-			return new RichReminder($reminder, $this->root);
+			return $reminder;
 		} catch (DoesNotExistException $e) {
 			$this->setCached($user->getUID(), $fileId, false);
 			return null;
@@ -126,7 +131,7 @@ class ReminderService {
 	public function createOrUpdate(IUser $user, int $fileId, DateTime $dueDate): bool {
 		$now = new DateTime('now', new DateTimeZone('UTC'));
 		$this->checkNode($user, $fileId);
-		$reminder = $this->getDueForUser($user, $fileId);
+		$reminder = $this->findDueReminder($user, $fileId);
 		if ($reminder === null) {
 			$reminder = new Reminder();
 			$reminder->setUserId($user->getUID());
