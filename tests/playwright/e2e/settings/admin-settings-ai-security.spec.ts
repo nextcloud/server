@@ -116,4 +116,31 @@ test.describe('Settings: security', () => {
 		await expect(page.getByRole('switch', { name: 'Enable server-side encryption' })).not.toBeChecked()
 		expect(await occOutput(['config:app:get', 'core', 'encryption_enabled', '--default-value=no'])).not.toBe('yes')
 	})
+
+	test('cross-origin access settings are saved and invalid origins refused', async ({ page }) => {
+		try {
+			await page.goto('settings/admin/security')
+			const origins = page.getByRole('textbox', { name: 'Allowed origins' })
+			const save = page.getByRole('button', { name: 'Save' })
+
+			await origins.fill('https://App.example.com/\nnull')
+			let saved = page.waitForResponse((r) => r.url().includes('/settings/api/admin/cors') && r.request().method() === 'PUT')
+			await save.click()
+			await awaitPasswordGuardedRequest(page, saved)
+			await expect(page.getByText('Invalid origin: null')).toBeVisible()
+
+			await origins.fill('https://App.example.com/\nhttps://*.example.org')
+			await page.getByRole('switch', { name: 'Allow cross-origin access to public shares' }).check({ force: true })
+			saved = page.waitForResponse((r) => r.url().includes('/settings/api/admin/cors') && r.request().method() === 'PUT')
+			await save.click()
+			await awaitPasswordGuardedRequest(page, saved)
+
+			await page.reload()
+			await expect(page.getByRole('textbox', { name: 'Allowed origins' })).toHaveValue('https://*.example.org\nhttps://app.example.com')
+			await expect(page.getByRole('switch', { name: 'Allow cross-origin access to public shares' })).toBeChecked()
+		} finally {
+			await runOcc(['config:app:delete', 'core', 'cors_allowed_origins'])
+			await runOcc(['config:app:delete', 'core', 'cors_public_shares'])
+		}
+	})
 })
