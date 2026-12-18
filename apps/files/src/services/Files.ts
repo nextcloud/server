@@ -5,7 +5,7 @@
 import type { ContentsWithRoot, File, Folder } from '@nextcloud/files'
 import type { FileStat, ResponseDataDetailed } from 'webdav'
 
-import { getDefaultPropfind, getRootPath, resultToNode } from '@nextcloud/files/dav'
+import { getDavNameSpaces, getDefaultPropfind, getRootPath, resultToNode } from '@nextcloud/files/dav'
 import { join } from 'path'
 import { useFilesStore } from '../store/files.ts'
 import { pinia } from '../store/index.ts'
@@ -90,4 +90,30 @@ async function getLocalSearch(path: string, query: string, signal?: AbortSignal)
 		folder,
 		contents,
 	}
+}
+
+export interface ChildSummary {
+	fileid: number
+	etag: string
+	basename: string
+}
+
+/**
+ * List the file ids, etags and names of the direct children of a folder,
+ * a much lighter request than a full listing for large folders.
+ *
+ * @param path - The folder path
+ * @param options - Options
+ * @param options.signal - Abort signal to cancel the request
+ */
+export async function getChildrenSummary(path: string, options?: { signal: AbortSignal }): Promise<ChildSummary[]> {
+	const contentsResponse = await client.getDirectoryContents(join(getRootPath(), path), {
+		details: true,
+		data: `<?xml version="1.0"?><d:propfind ${getDavNameSpaces()}><d:prop><oc:fileid /><d:getetag /></d:prop></d:propfind>`,
+		signal: options?.signal,
+	}) as ResponseDataDetailed<FileStat[]>
+
+	return contentsResponse.data
+		.filter((result) => result.props?.fileid !== undefined)
+		.map((result) => ({ fileid: Number(result.props!.fileid), etag: String(result.etag ?? ''), basename: result.basename }))
 }
