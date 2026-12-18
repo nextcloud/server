@@ -81,6 +81,8 @@ class UsersControllerTest extends TestCase {
 	private IAppManager $appManager;
 	private IAppConfig&MockObject $appConfig;
 	private GroupDisplayNameCache&MockObject $groupDisplayNameCache;
+	/** @var list<string> */
+	private array $disabledProperties = [];
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -92,6 +94,8 @@ class UsersControllerTest extends TestCase {
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->request = $this->createMock(IRequest::class);
 		$this->accountManager = $this->createMock(IAccountManager::class);
+		$this->accountManager->method('isPropertyEnabled')
+			->willReturnCallback(fn (string $property): bool => !in_array($property, $this->disabledProperties, true));
 		$this->subAdminManager = $this->createMock(ISubAdmin::class);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->l10nFactory = $this->createMock(IFactory::class);
@@ -2539,6 +2543,37 @@ class UsersControllerTest extends TestCase {
 		];
 	}
 
+	public static function dataEditUserDisabledProperty(): array {
+		return [
+			'value' => [IAccountManager::PROPERTY_PRONOUNS, 'they/them'],
+			'scope' => [IAccountManager::PROPERTY_PRONOUNS . 'Scope', IAccountManager::SCOPE_PRIVATE],
+			'additional email' => [IAccountManager::COLLECTION_EMAIL, 'alice@private.example'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataEditUserDisabledProperty')]
+	public function testEditUserDisabledProperty(string $key, string $value): void {
+		$this->disabledProperties = [IAccountManager::PROPERTY_PRONOUNS, IAccountManager::COLLECTION_EMAIL];
+
+		$loggedInUser = $this->createMock(IUser::class);
+		$loggedInUser->method('getUID')->willReturn('admin');
+		$targetUser = $this->createMock(IUser::class);
+		$targetUser->method('getUID')->willReturn('UserToEdit');
+		$targetUser->method('getBackend')->willReturn($this->createMock(UserInterface::class));
+		$this->userSession->method('getUser')->willReturn($loggedInUser);
+		$this->userManager->method('get')->with('UserToEdit')->willReturn($targetUser);
+		$this->groupManager->method('isAdmin')->with('admin')->willReturn(true);
+		$this->groupManager->method('getSubAdmin')->willReturn($this->subAdminManager);
+
+		$this->accountManager->expects($this->never())
+			->method('updateAccount');
+
+		$this->expectException(OCSException::class);
+		$this->expectExceptionCode(113);
+
+		$this->api->editUser('UserToEdit', $key, $value);
+	}
+
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'selfEditChangePropertyProvider')]
 	public function testEditUserRegularUserSelfEditChangePropertyScope($propertyName, $oldScope, $newScope): void {
 		$loggedInUser = $this->getMockBuilder(IUser::class)
@@ -3748,6 +3783,31 @@ class UsersControllerTest extends TestCase {
 		$this->accountManager->expects($this->once())->method('updateAccount')->with($account);
 
 		$this->api->editUserMultiValue($targetUid, IAccountManager::COLLECTION_EMAIL, $key, $value);
+	}
+
+	public static function dataEditUserMultiValueDisabledAdditionalEmail(): array {
+		return [
+			'value' => [IAccountManager::COLLECTION_EMAIL, 'alice@private.example'],
+			'scope' => [IAccountManager::COLLECTION_EMAIL . 'Scope', IAccountManager::SCOPE_PRIVATE],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataEditUserMultiValueDisabledAdditionalEmail')]
+	public function testEditUserMultiValueDisabledAdditionalEmail(string $collectionName, string $value): void {
+		$this->disabledProperties = [IAccountManager::COLLECTION_EMAIL];
+
+		$currentUser = $this->createMock(IUser::class);
+		$currentUser->method('getUID')->willReturn('alice');
+		$currentUser->method('canEditProperty')->willReturn(true);
+		$this->userSession->method('getUser')->willReturn($currentUser);
+		$this->userManager->method('get')->with('alice')->willReturn($currentUser);
+		$this->groupManager->method('getSubAdmin')->willReturn($this->createMock(ISubAdmin::class));
+
+		$this->accountManager->expects($this->never())->method('updateAccount');
+
+		$this->expectException(OCSException::class);
+		$this->expectExceptionCode(103);
+		$this->api->editUserMultiValue('alice', $collectionName, '', $value);
 	}
 
 	public function testEditUserMultiValueRejectsExistingAddress(): void {

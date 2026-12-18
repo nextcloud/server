@@ -223,4 +223,26 @@ interface IAccountManager {
 	 * @since 21.0.0
 	 */
 	public function searchUsers(string $property, array $values): array;
+
+	/**
+	 * Get the account properties the administrator left out of the
+	 * `profile_enabled_properties` system config.
+	 *
+	 * Disabled properties are not collected, stored or exposed: they are
+	 * always returned with an empty value and cannot be set.
+	 *
+	 * @return list<string> names of the disabled properties
+	 * @since 36.0.0
+	 */
+	public function getDisabledProperties(): array;
+
+	/**
+	 * Whether an account property is enabled on this instance.
+	 *
+	 * Returns true for names that are not account properties that can be disabled.
+	 *
+	 * @param string $property name of the property, e.g. IAccountManager::PROPERTY_PRONOUNS
+	 * @since 36.0.0
+	 */
+	public function isPropertyEnabled(string $property): bool;
 }
