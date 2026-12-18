@@ -8,10 +8,16 @@
 namespace Test\AppFramework\Middleware\Security;
 
 use OC\AppFramework\Middleware\Security\BruteForceMiddleware;
+use OC\AppFramework\OCS\V2Response;
 use OC\AppFramework\Utility\ControllerMethodReflector;
+use OC\Core\Controller\ReferenceApiController;
+use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\Http\Response;
+use OCP\Collaboration\Reference\IReferenceManager;
 use OCP\IRequest;
 use OCP\Security\Bruteforce\IThrottler;
+use OCP\Security\Bruteforce\MaxDelayReached;
 use OCP\Server;
 use Psr\Log\LoggerInterface;
 use Test\AppFramework\Middleware\Security\Mock\BruteForceMiddlewareController;
@@ -305,5 +311,28 @@ class BruteForceMiddlewareTest extends TestCase {
 			->with('Response for Test\AppFramework\Middleware\Security\Mock\BruteForceMiddlewareController::testMethodWithoutAnnotation got bruteforce throttled but has no annotation nor attribute defined.');
 
 		$this->bruteForceMiddleware->afterController($controller, 'testMethodWithoutAnnotation', $response);
+	}
+
+	public function testAfterControllerReturnsOcsTooManyRequestsAtMaximum(): void {
+		$this->request->method('getRemoteAddress')->willReturn('192.0.2.1');
+		$this->request->method('getFormat')->willReturn('json');
+		$this->throttler->method('sleepDelayOrThrowOnMax')->willThrowException(new MaxDelayReached());
+		$controller = new ReferenceApiController(
+			'core',
+			$this->request,
+			$this->createMock(IReferenceManager::class),
+			null,
+		);
+		$controller->setOCSVersion(2);
+		$this->reflector->reflect($controller, 'resolveOne');
+		$response = new DataResponse([], Http::STATUS_NOT_FOUND);
+		$response->throttle();
+
+		$result = $this->bruteForceMiddleware->afterController($controller, 'resolveOne', $response);
+
+		$this->assertInstanceOf(V2Response::class, $result);
+		$this->assertSame(Http::STATUS_TOO_MANY_REQUESTS, $result->getStatus());
+		$this->assertSame(Http::STATUS_TOO_MANY_REQUESTS, $result->getOCSStatus());
+		$this->assertSame('failure', json_decode($result->render(), true)['ocs']['meta']['status']);
 	}
 }

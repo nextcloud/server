@@ -22,6 +22,7 @@ interface IReferenceProvider {
 	/**
 	 * Return a reference with its metadata for a given reference identifier
 	 *
+	 * @throws ReferenceLookupFailedException if a security-sensitive lookup fails
 	 * @since 25.0.0
 	 */
 	public function resolveReference(string $referenceText): ?IReference;
