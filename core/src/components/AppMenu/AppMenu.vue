@@ -535,6 +535,9 @@ async function onGridKeydown(event: KeyboardEvent) {
 						<template #icon>
 							<NcIconSvgWrapper :path="mdiDotsGrid" :size="20" />
 						</template>
+						<span class="app-menu__trigger-label">
+							{{ t('core', 'Apps') }}
+						</span>
 					</NcButton>
 					<NcButton
 						v-if="currentApp"
@@ -703,16 +706,22 @@ async function onGridKeydown(event: KeyboardEvent) {
 		mask: var(--header-menu-icon-mask);
 	}
 
+	&__trigger-label,
 	&__current-app-name {
 		// inline-block: inline elements ignore max-width + overflow.
 		display: inline-block;
-		vertical-align: middle;
+		// top rather than middle: centers the capitals with the icon, as the
+		// descender space would otherwise push the text down.
+		vertical-align: top;
 		font-size: var(--default-font-size);
 		font-weight: 500;
 		white-space: nowrap;
 		letter-spacing: -0.5px;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+
+	&__current-app-name {
 		// Cap width so long localized labels ellipsize instead of pushing
 		// the header icons off-screen (.header-start doesn't shrink).
 		max-width: clamp(80px, 22vw, 320px);
