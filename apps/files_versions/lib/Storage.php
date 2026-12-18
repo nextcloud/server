@@ -13,6 +13,8 @@ use OC\Files\ObjectStore\ObjectStoreStorage;
 use OC\Files\Search\SearchBinaryOperator;
 use OC\Files\Search\SearchComparison;
 use OC\Files\Search\SearchQuery;
+use OC\Files\Storage\Wrapper\Quota;
+use OC\Files\Storage\Wrapper\Wrapper;
 use OC\Files\View;
 use OC\User\NoUserException;
 use OCA\Files_Sharing\SharedMount;
@@ -23,6 +25,7 @@ use OCA\Files_Versions\Events\CreateVersionEvent;
 use OCA\Files_Versions\Versions\IVersionManager;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Command\IBus;
+use OCP\Encryption\IManager as IEncryptionManager;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Cache\IPropagator;
 use OCP\Files\FileInfo;
@@ -36,6 +39,7 @@ use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\Files\Search\ISearchBinaryOperator;
 use OCP\Files\Search\ISearchComparison;
+use OCP\Files\Storage\IStorage;
 use OCP\Files\Storage\IWriteStreamStorage;
 use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
@@ -408,22 +412,36 @@ class Storage {
 			$versionCreated = true;
 		}
 
+		// All contents of a file share its file key, so the encrypted version of the
+		// file must never go back. Encrypted content is therefore written again
+		// with the next encrypted version instead of moving the stored blocks.
+		$reEncrypt = Server::get(IEncryptionManager::class)->isEnabled()
+			&& ($fileInfo->isEncrypted() || $oldFileInfo->isEncrypted());
+
 		// rollback
-		if (self::copyFileContents($users_view, $fileToRestore, 'files' . $filename)) {
-			// Restore encrypted version and size of the old file for the newly restored file
+		if (self::copyFileContents($users_view, $fileToRestore, 'files' . $filename, $reEncrypt)) {
+			// Restore the size of the old file for the newly restored file
 			// This has to happen manually here since the file is manually copied
+			$cacheData = [
+				'size' => $oldFileInfo->getData()['size'],
+				'unencrypted_size' => $oldFileInfo->getData()['unencrypted_size'],
+			];
+			if ($reEncrypt) {
+				// the sizes of the version do not describe the content any more if the version was not encrypted
+				$size = $fileInfo->getStorage()->filesize($fileInfo->getInternalPath());
+				if ($size !== false) {
+					$cacheData = ['size' => $size, 'unencrypted_size' => $size];
+				}
+			} else {
+				// the stored blocks were moved, so they keep the encrypted version they were written with
+				$cacheData['encrypted'] = $oldFileInfo->getEncryptedVersion();
+				$cacheData['encryptedVersion'] = $oldFileInfo->getEncryptedVersion();
+			}
 			$cache = $fileInfo->getStorage()->getCache();
-			$cache->update(
-				$fileInfo->getId(), [
-					'encrypted' => $oldFileInfo->getEncryptedVersion(),
-					'encryptedVersion' => $oldFileInfo->getEncryptedVersion(),
-					'size' => $oldFileInfo->getData()['size'],
-					'unencrypted_size' => $oldFileInfo->getData()['unencrypted_size'],
-				]
-			);
+			$cache->update($fileInfo->getId(), $cacheData);
 
 			// the scan triggered by touch() compares with the size written above, so it finds no difference to propagate
-			$sizeDifference = $oldFileInfo->getData()['size'] - $fileInfo->getData()['size'];
+			$sizeDifference = $cacheData['size'] - $fileInfo->getData()['size'];
 			$fileInfo->getStorage()->getPropagator()->propagateChange($fileInfo->getInternalPath(), time(), $sizeDifference);
 
 			$files_view->touch($file, $revision);
@@ -443,10 +461,11 @@ class Storage {
 	 * @param View $view view to use for copying
 	 * @param string $path1 source file to copy
 	 * @param string $path2 target file
+	 * @param bool $reEncrypt write the contents through the storage wrappers instead of moving the stored file
 	 *
 	 * @return bool true for success, false otherwise
 	 */
-	private static function copyFileContents($view, $path1, $path2) {
+	private static function copyFileContents($view, $path1, $path2, bool $reEncrypt = false) {
 		/** @var \OC\Files\Storage\Storage $storage1 */
 		[$storage1, $internalPath1] = $view->resolvePath($path1);
 		/** @var \OC\Files\Storage\Storage $storage2 */
@@ -489,6 +508,8 @@ class Storage {
 				if ($result !== false) {
 					$storage1->unlink($internalPath1);
 				}
+			} elseif ($reEncrypt) {
+				$result = self::rewriteContents($storage1, $internalPath1, $storage2, $internalPath2);
 			} else {
 				$result = $storage2->moveFromStorage($storage1, $internalPath1, $internalPath2);
 			}
@@ -498,6 +519,60 @@ class Storage {
 		}
 
 		return ($result !== false);
+	}
+
+	/**
+	 * Write the contents of $path1 through the storage wrappers into $path2, so that
+	 * encrypted content is encrypted again with the key and next encrypted version of $path2.
+	 * Like uploads, this writes into a part file next to $path2 and replaces $path2 with it,
+	 * or writes directly into $path2 if no part file can be created there.
+	 * $path1 is removed once $path2 was written.
+	 */
+	private static function rewriteContents(IStorage $storage1, string $path1, IStorage $storage2, string $path2): bool {
+		$source = $storage1->fopen($path1, 'r');
+		if (!is_resource($source)) {
+			return false;
+		}
+
+		// the free space was checked before, while the quota stream would count the encrypted size
+		$quota = $storage2 instanceof Wrapper ? $storage2->getInstanceOfStorage(Quota::class) : null;
+		$quota?->enableQuota(false);
+		$partPath = $path2 . '.ocTransferId' . random_int(0, PHP_INT_MAX) . '.part';
+		try {
+			$target = false;
+			if (strlen(basename($partPath)) <= 255) {
+				$target = $storage2->fopen($partPath, 'w');
+			}
+			if (!is_resource($target)) {
+				$partPath = $path2;
+				$target = $storage2->fopen($path2, 'w');
+			}
+
+			$written = false;
+			if (is_resource($target)) {
+				try {
+					$written = stream_copy_to_stream($source, $target);
+				} finally {
+					fclose($target);
+				}
+			}
+
+			if ($written === false
+				|| $written !== $storage1->filesize($path1)
+				|| ($partPath !== $path2 && !$storage2->moveFromStorage($storage2, $partPath, $path2))
+			) {
+				return false;
+			}
+		} finally {
+			$quota?->enableQuota(true);
+			fclose($source);
+			if ($partPath !== $path2 && $storage2->file_exists($partPath)) {
+				$storage2->unlink($partPath);
+			}
+		}
+
+		$storage1->unlink($path1);
+		return true;
 	}
 
 	/**
