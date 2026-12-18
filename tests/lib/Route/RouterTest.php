@@ -8,11 +8,13 @@ declare(strict_types=1);
 
 namespace Test\Route;
 
+use OC\Lockdown\LockdownManager;
 use OC\Route\Router;
 use OCP\App\IAppManager;
 use OCP\Diagnostics\IEventLogger;
 use OCP\IConfig;
 use OCP\IRequest;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
@@ -28,6 +30,7 @@ use Test\TestCase;
 class RouterTest extends TestCase {
 	private Router $router;
 	private IAppManager&MockObject $appManager;
+	public static bool $ran = false;
 
 	#[\Override]
 	protected function setUp(): void {
@@ -75,5 +78,43 @@ class RouterTest extends TestCase {
 
 		// test caching
 		$this->assertEquals('/index.php/apps/files/', $this->router->generate('files.view.index'));
+	}
+
+	public static function legacyRoutes(): array {
+		return [
+			'action route, limited token' => ['action', true, false],
+			'file route, limited token' => ['file', true, false],
+			'action route, normal login' => ['action', false, true],
+		];
+	}
+
+	#[DataProvider('legacyRoutes')]
+	public function testLegacyRoutesRefuseLimitedTokens(string $type, bool $scoped, bool $runs): void {
+		$lockdownManager = $this->createMock(LockdownManager::class);
+		$lockdownManager->method('isScoped')->willReturn($scoped);
+		$container = $this->createMock(ContainerInterface::class);
+		$container->method('get')->with(LockdownManager::class)->willReturn($lockdownManager);
+		$router = $this->getMockBuilder(Router::class)
+			->setConstructorArgs([
+				$this->createMock(LoggerInterface::class),
+				$this->createMock(IRequest::class),
+				$this->createMock(IConfig::class),
+				$this->createMock(IEventLogger::class),
+				$container,
+				$this->appManager,
+			])
+			->onlyMethods(['findMatchingRoute'])
+			->getMock();
+
+		$file = tempnam(sys_get_temp_dir(), 'legacy-route');
+		file_put_contents($file, '<?php \\' . self::class . '::$ran = true;');
+		$router->method('findMatchingRoute')
+			->willReturn($type === 'action' ? ['action' => static fn () => self::$ran = true] : ['file' => $file]);
+		self::$ran = false;
+
+		$router->match('/legacy');
+		unlink($file);
+
+		$this->assertSame($runs, self::$ran);
 	}
 }
