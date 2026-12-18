@@ -2838,25 +2838,47 @@
   <file src="apps/files/lib/Service/OwnershipTransferService.php">
     <InternalClass>
       <code><![CDATA[new View()]]></code>
+      <code><![CDATA[new View()]]></code>
+      <code><![CDATA[new View()]]></code>
     </InternalClass>
     <InternalMethod>
       <code><![CDATA[copy]]></code>
+      <code><![CDATA[file_exists]]></code>
+      <code><![CDATA[file_exists]]></code>
       <code><![CDATA[free_space]]></code>
       <code><![CDATA[getDirectoryContent]]></code>
       <code><![CDATA[getDirectoryContent]]></code>
       <code><![CDATA[getDirectoryContent]]></code>
+      <code><![CDATA[getDirectoryContent]]></code>
       <code><![CDATA[getFileInfo]]></code>
       <code><![CDATA[getFileInfo]]></code>
       <code><![CDATA[getFileInfo]]></code>
       <code><![CDATA[getFileInfo]]></code>
+      <code><![CDATA[getFileInfo]]></code>
+      <code><![CDATA[getMount]]></code>
+      <code><![CDATA[getMount]]></code>
+      <code><![CDATA[getMount]]></code>
+      <code><![CDATA[getMount]]></code>
       <code><![CDATA[getRelativePath]]></code>
       <code><![CDATA[getRelativePath]]></code>
+      <code><![CDATA[isCreatable]]></code>
+      <code><![CDATA[is_dir]]></code>
+      <code><![CDATA[is_dir]]></code>
+      <code><![CDATA[is_dir]]></code>
+      <code><![CDATA[is_dir]]></code>
+      <code><![CDATA[is_dir]]></code>
+      <code><![CDATA[is_dir]]></code>
+      <code><![CDATA[is_dir]]></code>
       <code><![CDATA[is_dir]]></code>
       <code><![CDATA[is_dir]]></code>
       <code><![CDATA[is_file]]></code>
       <code><![CDATA[mkdir]]></code>
       <code><![CDATA[mkdir]]></code>
+      <code><![CDATA[mkdir]]></code>
       <code><![CDATA[new View()]]></code>
+      <code><![CDATA[new View()]]></code>
+      <code><![CDATA[new View()]]></code>
+      <code><![CDATA[rename]]></code>
       <code><![CDATA[rename]]></code>
       <code><![CDATA[rmdir]]></code>
       <code><![CDATA[unlink]]></code>
