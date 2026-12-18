@@ -62,6 +62,8 @@ class VerifyUserData extends Job {
 
 	#[\Override]
 	protected function run($argument) {
+		// The DI container caches this instance, so $retainJob may still be cleared by the previous job of this cron run
+		$this->retainJob = true;
 		$try = (int)$argument['try'] + 1;
 
 		switch ($argument['type']) {
