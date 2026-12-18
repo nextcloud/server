@@ -13,6 +13,7 @@ use OC\Files\Node\NonExistingFile;
 use OCA\AdminAudit\Actions\Action;
 use OCA\AdminAudit\IAuditLogger;
 use OCA\AdminAudit\Operation;
+use OCA\Files_Versions\Events\VersionDeletedEvent;
 use OCA\Files_Versions\Events\VersionRestoredEvent;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
@@ -28,7 +29,7 @@ use OCP\Preview\BeforePreviewFetchedEvent;
 use Psr\Log\LoggerInterface;
 
 /**
- * @template-implements IEventListener<BeforePreviewFetchedEvent|VersionRestoredEvent|NodeRenamedEvent|NodeCreatedEvent|NodeCopiedEvent|NodeWrittenEvent|BeforeNodeReadEvent|BeforeNodeDeletedEvent>
+ * @template-implements IEventListener<BeforePreviewFetchedEvent|VersionRestoredEvent|VersionDeletedEvent|NodeRenamedEvent|NodeCreatedEvent|NodeCopiedEvent|NodeWrittenEvent|BeforeNodeReadEvent|BeforeNodeDeletedEvent>
  */
 class FileEventListener extends Action implements IEventListener {
 	public function __construct(
@@ -44,6 +45,8 @@ class FileEventListener extends Action implements IEventListener {
 			$this->beforePreviewFetched($event);
 		} elseif ($event instanceof VersionRestoredEvent) {
 			$this->versionRestored($event);
+		} elseif ($event instanceof VersionDeletedEvent) {
+			$this->versionDeleted($event);
 		} elseif ($event instanceof NodeRenamedEvent) {
 			$this->nodeRenamed($event);
 		} elseif ($event instanceof NodeCreatedEvent) {
@@ -99,6 +102,13 @@ class FileEventListener extends Action implements IEventListener {
 				'path' => $version->getVersionPath()
 			],
 			['version', 'path']
+		);
+	}
+
+	private function versionDeleted(VersionDeletedEvent $event): void {
+		$this->log(Operation::VersionDeleted, 'Version "%s" was deleted.',
+			['path' => $event->getPath() . '.v' . $event->getRevision()],
+			['path']
 		);
 	}
 

@@ -20,7 +20,7 @@ use OCA\Files_Trashbin\Events\NodeDeletedEvent;
 use OCA\Files_Trashbin\Events\NodeMovedToTrashEvent;
 use OCA\Files_Trashbin\Events\NodeRestoredEvent;
 use OCA\Files_Trashbin\Trash\TrashListing;
-use OCA\Files_Versions\Storage;
+use OCA\Files_Versions\Service\VersionsService;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Command\IBus;
@@ -52,6 +52,7 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
+use OCP\Server;
 use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IProviderFactory;
 use OCP\Share\IShare;
@@ -279,7 +280,7 @@ class Trashbin implements IEventListener {
 					$this->logger->error('A listener failed while moving ' . $file_path . ' to the trash bin', $logContext + ['exception' => $e]);
 				}
 
-				$this->retainVersions($user, $filename, $owner, $ownerPath, $timestamp);
+				$this->retainVersions($node, $user, $filename, $owner, $ownerPath, $timestamp);
 
 				// if owner !== user we need to also add a copy to the users trash
 				if ($user !== $owner) {
@@ -317,13 +318,14 @@ class Trashbin implements IEventListener {
 	/**
 	 * Move file versions to trash so that they can be restored later
 	 *
+	 * @param Node $node the deleted node, as the deleting user accessed it
 	 * @param string $user user whose trash bin receives the versions
 	 * @param string $filename of deleted file
 	 * @param string $owner owner user id
 	 * @param string $ownerPath path relative to the owner's files folder
 	 * @param int $timestamp when the file was deleted
 	 */
-	private function retainVersions(string $user, string $filename, string $owner, string $ownerPath, int $timestamp): void {
+	private function retainVersions(Node $node, string $user, string $filename, string $owner, string $ownerPath, int $timestamp): void {
 		if (!$this->appManager->isEnabledForUser('files_versions')) {
 			return;
 		}
@@ -345,7 +347,7 @@ class Trashbin implements IEventListener {
 				$this->copyNode($versionsNode, $ownerTrashVersions, self::getTrashFilename(basename($ownerPath), $timestamp));
 			}
 			$this->moveVersion($versionsNode, $userTrashVersions, self::getTrashFilename($filename, $timestamp));
-		} elseif ($versions = Storage::getVersions($owner, $ownerPath)) {
+		} elseif ($versions = Server::get(VersionsService::class)->getVersions($owner, $ownerPath)) {
 			foreach ($versions as $v) {
 				try {
 					$versionNode = $ownerRoot->get('files_versions' . $v['path'] . '.v' . $v['version']);
@@ -353,11 +355,13 @@ class Trashbin implements IEventListener {
 					continue;
 				}
 				if ($owner !== $user) {
-					$this->copyNode($versionNode, $ownerTrashVersions, self::getTrashFilename($v['name'] . '.v' . $v['version'], $timestamp));
+					$this->copyNode($versionNode, $ownerTrashVersions, self::getTrashFilename(basename($ownerPath) . '.v' . $v['version'], $timestamp));
 				}
 				$this->moveVersion($versionNode, $userTrashVersions, self::getTrashFilename($filename . '.v' . $v['version'], $timestamp));
 			}
 		}
+
+		Server::get(VersionsService::class)->unmarkDeletedFile($node);
 	}
 
 	/**

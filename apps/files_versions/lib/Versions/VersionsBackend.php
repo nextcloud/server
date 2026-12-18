@@ -10,34 +10,32 @@ declare(strict_types=1);
 namespace OCA\Files_Versions\Versions;
 
 use Exception;
-use OC\Files\View;
 use OCA\DAV\Connector\Sabre\Exception\Forbidden;
 use OCA\Files_Sharing\External\Storage as ExternalShareStorage;
 use OCA\Files_Versions\Db\VersionEntity;
 use OCA\Files_Versions\Db\VersionsMapper;
-use OCA\Files_Versions\Storage;
+use OCA\Files_Versions\Service\VersionsService;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Constants;
 use OCP\Files\File;
 use OCP\Files\FileInfo;
-use OCP\Files\Folder;
 use OCP\Files\IMimeTypeLoader;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
-use OCP\Files\Storage\ISharedStorage;
+use OCP\Files\NotPermittedException;
 use OCP\Files\Storage\IStorage;
 use OCP\IUser;
-use OCP\IUserManager;
 use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
-class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend, INeedSyncVersionBackend, IMetadataVersionBackend, IVersionsImporterBackend {
+final readonly class VersionsBackend implements IVersionBackend, IDeletableVersionBackend, INeedSyncVersionBackend, IMetadataVersionBackend, IVersionsImporterBackend {
 	public function __construct(
 		private IRootFolder $rootFolder,
-		private IUserManager $userManager,
 		private VersionsMapper $versionsMapper,
 		private IMimeTypeLoader $mimeTypeLoader,
 		private IUserSession $userSession,
+		private VersionsService $versionsService,
 		private LoggerInterface $logger,
 	) {
 	}
@@ -49,49 +47,21 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 
 	#[\Override]
 	public function getVersionsForFile(IUser $user, FileInfo $file): array {
-		$storage = $file->getStorage();
-
-		if ($storage->instanceOfStorage(ISharedStorage::class)) {
-			$owner = $storage->getOwner('');
-			if ($owner === false) {
-				throw new NotFoundException('No owner for ' . $file->getPath());
-			}
-
-			$user = $this->userManager->get($owner);
-
-			$fileId = $file->getId();
-			if ($fileId === null) {
-				throw new NotFoundException("File not found ($fileId)");
-			}
-
-			if ($user === null) {
-				throw new NotFoundException("User $owner not found for $fileId");
-			}
-
-			$userFolder = $this->rootFolder->getUserFolder($user->getUID());
-
-			$file = $userFolder->getFirstNodeById($fileId);
-
-			if (!$file) {
-				throw new NotFoundException('version file not found for share owner');
-			}
-		} elseif ($storage->instanceOfStorage(ExternalShareStorage::class)) {
+		if ($file->getStorage()->instanceOfStorage(ExternalShareStorage::class)) {
 			$this->logger->info('Version files not available for external shares');
 
 			return [];
-		} else {
-			$userFolder = $this->rootFolder->getUserFolder($user->getUID());
 		}
+
+		$versionOwner = $this->versionsService->getVersionOwner($file, $user);
+		if ($versionOwner === null) {
+			throw new NotFoundException('No owner found for ' . $file->getPath());
+		}
+		[$user, $file, $relativePath] = $versionOwner;
 
 		$fileId = $file->getId();
 		if ($fileId === null) {
-			throw new NotFoundException("File not found ($fileId)");
-		}
-
-		// Insert entries in the DB for existing versions.
-		$relativePath = $userFolder->getRelativePath($file->getPath());
-		if ($relativePath === null) {
-			throw new NotFoundException("Relative path not found for file $fileId (" . $file->getPath() . ')');
+			throw new NotFoundException('File not found (' . $file->getPath() . ')');
 		}
 
 		$currentVersion = [
@@ -100,127 +70,103 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 			'mimetype' => $file->getMimetype(),
 		];
 
-		$versionsInDB = $this->versionsMapper->findAllVersionsForFileId($file->getId());
-		/** @var array<int, array> */
-		$versionsInFS = array_values(Storage::getVersions($user->getUID(), $relativePath));
+		$versionEntities = [];
+		foreach ($this->versionsMapper->findAllVersionsForFileId($fileId) as $versionEntity) {
+			$versionEntities[$versionEntity->getTimestamp()] = $versionEntity;
+		}
 
-		/** @var array<int, array{db: ?VersionEntity, fs: ?mixed}> */
-		$groupedVersions = [];
+		// The version files are the versions, the database only stores their metadata.
+		// Versions created before the metadata was stored have no database entry.
 		$davVersions = [];
-
-		foreach ($versionsInDB as $version) {
-			$revisionId = $version->getTimestamp();
-			$groupedVersions[$revisionId] = $groupedVersions[$revisionId] ?? [];
-			$groupedVersions[$revisionId]['db'] = $version;
-		}
-
-		foreach ([$currentVersion, ...$versionsInFS] as $version) {
-			$revisionId = $version['version'];
-			$groupedVersions[$revisionId] = $groupedVersions[$revisionId] ?? [];
-			$groupedVersions[$revisionId]['fs'] = $version;
-		}
-
-		/** @var array<string, array{db: ?VersionEntity, fs: ?mixed}> $groupedVersions */
-		foreach ($groupedVersions as $versions) {
-			if (empty($versions['db']) && !empty($versions['fs'])) {
-				$versions['db'] = new VersionEntity();
-				$versions['db']->setFileId($fileId);
-				$versions['db']->setTimestamp((int)$versions['fs']['version']);
-				$versions['db']->setSize((int)$versions['fs']['size']);
-				$versions['db']->setMimetype($this->mimeTypeLoader->getId($versions['fs']['mimetype']));
-				$versions['db']->setMetadata([]);
-				$this->versionsMapper->insert($versions['db']);
-			} elseif (!empty($versions['db']) && empty($versions['fs'])) {
-				$this->versionsMapper->delete($versions['db']);
+		foreach ([$currentVersion, ...$this->versionsService->getVersions($user->getUID(), $relativePath)] as $version) {
+			$timestamp = (int)$version['version'];
+			if (isset($davVersions[$timestamp])) {
 				continue;
 			}
-
-			$version = new Version(
-				$versions['db']->getTimestamp(),
-				$versions['db']->getTimestamp(),
-				$file->getName(),
-				$versions['db']->getSize(),
-				$this->mimeTypeLoader->getMimetypeById($versions['db']->getMimetype()),
-				$userFolder->getRelativePath($file->getPath()),
-				$file,
-				$this,
-				$user,
-				$versions['db']->getMetadata() ?? [],
-			);
-
-			array_push($davVersions, $version);
+			$davVersions[$timestamp] = $this->buildVersion($user, $file, $relativePath, $timestamp, $version['size'], $version['mimetype'], $versionEntities[$timestamp] ?? null);
 		}
 
-		return $davVersions;
+		return array_values($davVersions);
+	}
+
+	/**
+	 * Get the version holding the current content of a file, as stored by {@see self::createVersionEntity()}
+	 *
+	 * @return Version|null null if the version entity does not belong to the current content
+	 */
+	public function getCurrentVersion(File $file, VersionEntity $versionEntity): ?Version {
+		if ($versionEntity->getTimestamp() !== $file->getMTime()
+			|| $file->getStorage()->instanceOfStorage(ExternalShareStorage::class)) {
+			return null;
+		}
+		$versionOwner = $this->versionsService->getVersionOwner($file, $file->getOwner());
+		if ($versionOwner === null) {
+			return null;
+		}
+		[$user, $ownerFile, $relativePath] = $versionOwner;
+		return $this->buildVersion($user, $ownerFile, $relativePath, $versionEntity->getTimestamp(), $ownerFile->getSize(), $ownerFile->getMimetype(), $versionEntity);
+	}
+
+	/**
+	 * The size, mimetype and metadata stored in the version entity take precedence over the given ones
+	 */
+	private function buildVersion(IUser $user, FileInfo $file, string $relativePath, int $timestamp, int|float $size, string $mimetype, ?VersionEntity $versionEntity): Version {
+		return new Version(
+			$timestamp,
+			$timestamp,
+			$file->getName(),
+			$versionEntity?->getSize() ?? $size,
+			($versionEntity instanceof VersionEntity ? $this->mimeTypeLoader->getMimetypeById($versionEntity->getMimetype()) : null) ?? $mimetype,
+			$relativePath,
+			$file,
+			$this,
+			$user,
+			$versionEntity?->getMetadata() ?? [],
+		);
 	}
 
 	#[\Override]
-	public function createVersion(IUser $user, FileInfo $file) {
+	public function createVersion(IUser $user, FileInfo $file): void {
 		$userFolder = $this->rootFolder->getUserFolder($user->getUID());
 		$relativePath = $userFolder->getRelativePath($file->getPath());
-		$userView = new View('/' . $user->getUID());
-		// create all parent folders
-		Storage::createMissingDirectories($relativePath, $userView);
+		if ($relativePath === null) {
+			return;
+		}
+		try {
+			$versionsFolder = $this->versionsService->getVersionsFolderForFile($user->getUID(), $relativePath);
+		} catch (NotPermittedException $notPermittedException) {
+			$this->logger->warning('Could not create a version of {path}', ['path' => $file->getPath(), 'exception' => $notPermittedException]);
+			return;
+		}
 
-		Storage::scheduleExpire($user->getUID(), $relativePath);
+		$this->versionsService->scheduleExpire($user->getUID(), $relativePath);
 
-		// store a new version of a file
-		$userView->copy('files/' . $relativePath, 'files_versions/' . $relativePath . '.v' . $file->getMtime());
-		// ensure the file is scanned
-		$userView->getFileInfo('files_versions/' . $relativePath . '.v' . $file->getMtime());
+		$this->versionsService->copyOrMoveNode($file, $versionsFolder, $file->getName() . '.v' . $file->getMtime(), false);
 	}
 
 	#[\Override]
-	public function rollback(IVersion $version) {
+	public function rollback(IVersion $version): bool {
 		if (!$this->currentUserHasPermissions($version->getSourceFile(), Constants::PERMISSION_UPDATE)) {
 			throw new Forbidden('You cannot restore this version because you do not have update permissions on the source file.');
 		}
 
-		return Storage::rollback($version->getVersionPath(), $version->getRevisionId(), $version->getUser());
-	}
-
-	private function getVersionFolder(IUser $user): Folder {
-		$userRoot = $this->rootFolder->getUserFolder($user->getUID())
-			->getParent();
-		try {
-			/** @var Folder $folder */
-			$folder = $userRoot->get('files_versions');
-			return $folder;
-		} catch (NotFoundException $e) {
-			return $userRoot->newFolder('files_versions');
-		}
+		return $this->versionsService->rollback($version->getVersionPath(), (int)$version->getRevisionId(), $version->getUser());
 	}
 
 	#[\Override]
 	public function read(IVersion $version) {
-		$versions = $this->getVersionFolder($version->getUser());
-		/** @var File $file */
-		$file = $versions->get($version->getVersionPath() . '.v' . $version->getRevisionId());
-		return $file->fopen('r');
+		return $this->versionsService->getVersionFile($version->getUser()->getUID(), $version->getVersionPath(), $version->getRevisionId())->fopen('r');
 	}
 
 	#[\Override]
 	public function getVersionFile(IUser $user, FileInfo $sourceFile, $revision): File {
-		$userFolder = $this->rootFolder->getUserFolder($user->getUID());
-		$owner = $sourceFile->getOwner();
-		$storage = $sourceFile->getStorage();
-
-		// Shared files have their versions in the owners root folder so we need to obtain them from there
-		if ($storage->instanceOfStorage(ISharedStorage::class) && $owner) {
-			/** @var ISharedStorage $storage */
-			$userFolder = $this->rootFolder->getUserFolder($owner->getUID());
-			$user = $owner;
-			$ownerPathInStorage = $sourceFile->getInternalPath();
-			$sourceFile = $storage->getShare()->getNode();
-			if ($sourceFile instanceof Folder) {
-				$sourceFile = $sourceFile->get($ownerPathInStorage);
-			}
+		$versionOwner = $this->versionsService->getVersionOwner($sourceFile, $user);
+		if ($versionOwner === null) {
+			throw new NotFoundException('No owner found for ' . $sourceFile->getPath());
 		}
+		[$owner, , $path] = $versionOwner;
 
-		$versionFolder = $this->getVersionFolder($user);
-		/** @var File $file */
-		$file = $versionFolder->get($userFolder->getRelativePath($sourceFile->getPath()) . '.v' . $revision);
-		return $file;
+		return $this->versionsService->getVersionFile($owner->getUID(), $path, $revision);
 	}
 
 	#[\Override]
@@ -234,12 +180,16 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 			throw new Forbidden('You cannot delete this version because you do not have delete permissions on the source file.');
 		}
 
-		Storage::deleteRevision($version->getVersionPath(), $version->getRevisionId());
-		$versionEntity = $this->versionsMapper->findVersionForFileId(
-			$version->getSourceFile()->getId(),
-			$version->getTimestamp(),
-		);
-		$this->versionsMapper->delete($versionEntity);
+		$this->versionsService->deleteRevision($version->getSourceFile(), (int)$version->getRevisionId());
+		$fileId = $version->getSourceFile()->getId();
+		if ($fileId === null) {
+			return;
+		}
+		try {
+			$versionEntity = $this->versionsMapper->findVersionForFileId($fileId, $version->getTimestamp());
+			$this->versionsMapper->delete($versionEntity);
+		} catch (DoesNotExistException) {
+		}
 	}
 
 	#[\Override]
@@ -274,8 +224,12 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 		return null;
 	}
 
+	/**
+	 * @param array<string, mixed> $properties
+	 */
 	#[\Override]
 	public function updateVersionEntity(File $sourceFile, int $revision, array $properties): void {
+		/** @var array{timestamp?: int, size?: int|float, mimetype?: int} $properties */
 		$versionEntity = $this->versionsMapper->findVersionForFileId($sourceFile->getId(), $revision);
 
 		if (isset($properties['timestamp'])) {
@@ -309,7 +263,8 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 			return ($sourceFile->getPermissions() & $permissions) === $permissions;
 		}
 
-		$nodes = $this->rootFolder->getUserFolder($currentUserId)->getById($sourceFile->getId());
+		$fileId = $sourceFile->getId();
+		$nodes = $fileId === null ? [] : $this->rootFolder->getUserFolder($currentUserId)->getById($fileId);
 
 		if (count($nodes) === 0) {
 			throw new NotFoundException('Version file not accessible by current user');
@@ -327,13 +282,42 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 	#[\Override]
 	public function setMetadataValue(Node $node, int $revision, string $key, string $value): void {
 		if (!$this->currentUserHasPermissions($node, Constants::PERMISSION_UPDATE)) {
-			throw new Forbidden('You cannot update the version\'s metadata because you do not have update permissions on the source file.');
+			throw new Forbidden("You cannot update the version's metadata because you do not have update permissions on the source file.");
 		}
 
-		$versionEntity = $this->versionsMapper->findVersionForFileId($node->getId(), $revision);
+		try {
+			$versionEntity = $this->versionsMapper->findVersionForFileId($node->getId(), $revision);
+		} catch (DoesNotExistException) {
+			$versionEntity = $this->createVersionEntityForRevision($node, $revision);
+		}
 
 		$versionEntity->setMetadataValue($key, $value);
 		$this->versionsMapper->update($versionEntity);
+	}
+
+	/**
+	 * Create the database entry of a version that has none yet
+	 *
+	 * @throws NotFoundException if the version does not exist
+	 */
+	private function createVersionEntityForRevision(Node $node, int $revision): VersionEntity {
+		if ($revision === $node->getMTime()) {
+			$versionFile = $node;
+		} else {
+			$versionOwner = $this->versionsService->getVersionOwner($node);
+			if ($versionOwner === null) {
+				throw new NotFoundException('No owner found for ' . $node->getPath());
+			}
+			$versionFile = $this->versionsService->getVersionFile($versionOwner[0]->getUID(), $versionOwner[2], $revision);
+		}
+
+		$versionEntity = new VersionEntity();
+		$versionEntity->setFileId($node->getId());
+		$versionEntity->setTimestamp($revision);
+		$versionEntity->setSize($versionFile->getSize());
+		$versionEntity->setMimetype($this->mimeTypeLoader->getId($node->getMimetype()));
+		$versionEntity->setMetadata([]);
+		return $this->versionsMapper->insert($versionEntity);
 	}
 
 	/**
@@ -348,10 +332,8 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 			throw new \Exception('Target does not have a relative path' . $target->getPath());
 		}
 
-		$userView = new View('/' . $user->getUID());
-		// create all parent folders
-		Storage::createMissingDirectories($relativePath, $userView);
-		Storage::scheduleExpire($user->getUID(), $relativePath);
+		$versionsFolder = $this->versionsService->getVersionsFolderForFile($user->getUID(), $relativePath);
+		$this->versionsService->scheduleExpire($user->getUID(), $relativePath);
 
 		foreach ($versions as $version) {
 			// 1. Import the file in its new location.
@@ -359,17 +341,20 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 			if ($version->getTimestamp() !== $source->getMTime()) {
 				$backend = $version->getBackend();
 				$versionFile = $backend->getVersionFile($user, $source, $version->getRevisionId());
-				$newVersionPath = 'files_versions/' . $relativePath . '.v' . $version->getTimestamp();
-
 				$versionContent = $versionFile->fopen('r');
 				if ($versionContent === false) {
 					$this->logger->warning('Fail to open version file.', ['source' => $source, 'version' => $version, 'versionFile' => $versionFile]);
 					continue;
 				}
 
-				$userView->file_put_contents($newVersionPath, $versionContent);
-				// ensure the file is scanned
-				$userView->getFileInfo($newVersionPath);
+				try {
+					$versionsFolder->newFile($target->getName() . '.v' . $version->getTimestamp(), $versionContent);
+				} finally {
+					/** @psalm-suppress RedundantConditionGivenDocblockType Some storages close the stream themselves */
+					if (is_resource($versionContent)) {
+						fclose($versionContent);
+					}
+				}
 			}
 
 			// 2. Create the entity in the database
@@ -398,11 +383,9 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 			throw new Exception('Relative path not found for node with path: ' . $source->getPath());
 		}
 
-		$versionFolder = $this->getVersionFolder($user);
-
-		$versions = Storage::getVersions($userId, $relativePath);
+		$versions = $this->versionsService->getVersions($userId, $relativePath);
 		foreach ($versions as $version) {
-			$versionFolder->get($version['path'] . '.v' . (int)$version['version'])->delete();
+			$this->versionsService->getVersionFile($userId, $version['path'], $version['version'])->delete();
 		}
 
 		$this->versionsMapper->deleteAllVersionsForFileId($target->getId());

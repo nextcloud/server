@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace OCA\AdminAudit\AppInfo;
 
 use OCA\AdminAudit\Actions\Sharing;
-use OCA\AdminAudit\Actions\Versions;
 use OCA\AdminAudit\AuditLogger;
 use OCA\AdminAudit\IAuditLogger;
 use OCA\AdminAudit\Listener\AppManagementEventListener;
@@ -27,6 +26,7 @@ use OCA\AdminAudit\Listener\TrashbinEventListener;
 use OCA\AdminAudit\Listener\UserManagementEventListener;
 use OCA\Files_Trashbin\Events\BeforeNodeDeletedEvent as TrashbinBeforeNodeDeletedEvent;
 use OCA\Files_Trashbin\Events\NodeRestoredEvent;
+use OCA\Files_Versions\Events\VersionDeletedEvent;
 use OCA\Files_Versions\Events\VersionRestoredEvent;
 use OCP\App\Events\AppDisableEvent;
 use OCP\App\Events\AppEnableEvent;
@@ -119,6 +119,7 @@ class Application extends App implements IBootstrap {
 		// File events
 		$context->registerEventListener(BeforePreviewFetchedEvent::class, FileEventListener::class);
 		$context->registerEventListener(VersionRestoredEvent::class, FileEventListener::class);
+		$context->registerEventListener(VersionDeletedEvent::class, FileEventListener::class);
 		$context->registerEventListener(NodeRenamedEvent::class, FileEventListener::class);
 		$context->registerEventListener(NodeCreatedEvent::class, FileEventListener::class);
 		$context->registerEventListener(NodeCopiedEvent::class, FileEventListener::class);
@@ -184,7 +185,6 @@ class Application extends App implements IBootstrap {
 	 */
 	private function registerLegacyHooks(IAuditLogger $logger): void {
 		$this->sharingLegacyHooks($logger);
-		$this->versionsHooks($logger);
 	}
 
 	private function sharingLegacyHooks(IAuditLogger $logger): void {
@@ -194,10 +194,5 @@ class Application extends App implements IBootstrap {
 		Util::connectHook(Share::class, 'post_update_password', $shareActions, 'updatePassword');
 		Util::connectHook(Share::class, 'post_set_expiration_date', $shareActions, 'updateExpirationDate');
 		Util::connectHook(Share::class, 'share_link_access', $shareActions, 'shareAccessed');
-	}
-
-	private function versionsHooks(IAuditLogger $logger): void {
-		$versionsActions = new Versions($logger);
-		Util::connectHook('\OCP\Versions', 'delete', $versionsActions, 'delete');
 	}
 }

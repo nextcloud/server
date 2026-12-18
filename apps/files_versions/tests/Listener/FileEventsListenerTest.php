@@ -9,7 +9,10 @@ declare(strict_types=1);
 namespace OCA\Files_Versions\Tests\Listener;
 
 use OCA\Files_Versions\Listener\FileEventsListener;
+use OCA\Files_Versions\Service\VersionsService;
+use OCA\Files_Versions\Versions\INeedSyncVersionBackend;
 use OCA\Files_Versions\Versions\IVersionManager;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Files\File;
 use OCP\Files\IMimeTypeLoader;
 use OCP\Files\IRootFolder;
@@ -40,6 +43,7 @@ class FileEventsListenerTest extends TestCase {
 			$this->versionManager,
 			$this->mimeTypeLoader,
 			$this->userSession,
+			$this->createMock(VersionsService::class),
 			$this->logger,
 		);
 	}
@@ -88,5 +92,30 @@ class FileEventsListenerTest extends TestCase {
 		$this->listener->pre_remove_hook($node);
 
 		$this->assertSame([], $this->getPrivateProperty('versionsDeleted'));
+	}
+
+	public function testPostWriteHookCreatesMissingVersionEntity(): void {
+		$versionManager = $this->createMockForIntersectionOfInterfaces([IVersionManager::class, INeedSyncVersionBackend::class]);
+		$listener = new FileEventsListener(
+			$this->rootFolder,
+			$versionManager,
+			$this->mimeTypeLoader,
+			$this->userSession,
+			$this->createMock(VersionsService::class),
+			$this->logger,
+		);
+		$node = $this->createMock(\OC\Files\Node\File::class);
+		$node->method('getId')->willReturn(42);
+		$node->method('getMTime')->willReturn(1000);
+		$node->method('getMimetype')->willReturn('text/plain');
+		$writeHookInfo = new \ReflectionProperty(FileEventsListener::class, 'writeHookInfo');
+		$writeHookInfo->setValue($listener, [42 => ['previousNode' => $node, 'versionCreated' => false]]);
+
+		$versionManager->method('updateVersionEntity')->willThrowException(new DoesNotExistException('no entity'));
+		$versionManager->expects($this->once())
+			->method('createVersionEntity')
+			->with($node);
+
+		$listener->post_write_hook($node);
 	}
 }

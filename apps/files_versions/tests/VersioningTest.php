@@ -19,7 +19,8 @@ use OCA\Files_Sharing\AppInfo\Application;
 use OCA\Files_Versions\Db\VersionEntity;
 use OCA\Files_Versions\Db\VersionsMapper;
 use OCA\Files_Versions\Events\VersionRestoredEvent;
-use OCA\Files_Versions\Storage;
+use OCA\Files_Versions\Service\ExpireVersionsService;
+use OCA\Files_Versions\Service\VersionsService;
 use OCA\Files_Versions\Versions\IVersionManager;
 use OCP\Constants;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -58,6 +59,8 @@ class VersioningTest extends \Test\TestCase {
 	private $mimeTypeLoader;
 	private $user1;
 	private $user2;
+	private VersionsService $versionsService;
+	private ExpireVersionsService $expireVersionsService;
 
 	public static function setUpBeforeClass(): void {
 		parent::setUpBeforeClass();
@@ -116,6 +119,8 @@ class VersioningTest extends \Test\TestCase {
 		}
 
 		$this->versionsMapper = Server::get(VersionsMapper::class);
+		$this->versionsService = Server::get(VersionsService::class);
+		$this->expireVersionsService = Server::get(ExpireVersionsService::class);
 		$this->mimeTypeLoader = Server::get(IMimeTypeLoader::class);
 
 		$this->user1 = $this->createMock(IUser::class);
@@ -150,8 +155,8 @@ class VersioningTest extends \Test\TestCase {
 		// last interval end at 2592000
 		$startTime = 5000000;
 
-		$testClass = new VersionStorageToTest();
-		[$deleted, $size] = $testClass->callProtectedGetExpireList($startTime, $versions);
+		$method = new \ReflectionMethod(ExpireVersionsService::class, 'getExpireList');
+		[$deleted, $size] = $method->invoke($this->expireVersionsService, $startTime, $versions);
 
 		// we should have deleted 16 files each of the size 1
 		$this->assertEquals($sizeOfAllDeletedFiles, $size);
@@ -319,6 +324,20 @@ class VersioningTest extends \Test\TestCase {
 		$this->assertTrue($this->rootView->file_exists($v2Renamed), 'version 2 of renamed file exists');
 	}
 
+	public function testRenameSkipsVersionsWhenAFileBlocksTheTargetVersionsFolder(): void {
+		Filesystem::file_put_contents('test.txt', 'test file');
+		Filesystem::mkdir('folder');
+		$version = self::USERS_VERSIONS_ROOT . '/test.txt.v' . (time() - 60);
+		$this->rootView->file_put_contents($version, 'version');
+		$this->rootView->file_put_contents(self::USERS_VERSIONS_ROOT . '/folder', 'not a folder');
+
+		$this->assertTrue(Filesystem::rename('test.txt', 'folder/test.txt'));
+
+		$this->assertSame([], \OC_Hook::$thrownExceptions, 'no hook failed');
+		$this->assertTrue(Filesystem::file_exists('folder/test.txt'));
+		$this->assertTrue($this->rootView->file_exists($version), 'the version stays with the old path');
+	}
+
 	public function testRenameInSharedFolder(): void {
 		Filesystem::mkdir('folder1');
 		Filesystem::mkdir('folder1/folder2');
@@ -399,6 +418,8 @@ class VersioningTest extends \Test\TestCase {
 
 		$this->assertTrue($this->rootView->file_exists($v1Renamed));
 		$this->assertTrue($this->rootView->file_exists($v2Renamed));
+		$this->assertCount(0, $this->versionsService->getVersions(self::TEST_VERSIONS_USER, '/folder1/test.txt'));
+		$this->assertCount(2, $this->versionsService->getVersions(self::TEST_VERSIONS_USER, '/folder2/folder1/test.txt'));
 	}
 
 	public function testMoveFileIntoSharedFolderAsRecipient(): void {
@@ -579,11 +600,38 @@ class VersioningTest extends \Test\TestCase {
 
 		$this->assertTrue($this->rootView->file_exists($v1Copied), 'version 1 of copied file exists');
 		$this->assertTrue($this->rootView->file_exists($v2Copied), 'version 2 of copied file exists');
+		$this->assertCount(2, $this->versionsService->getVersions(self::TEST_VERSIONS_USER, '/test2.txt'));
+	}
+
+	public function testCopyFolder(): void {
+		Filesystem::mkdir('folder1');
+		Filesystem::file_put_contents('folder1/test.txt', 'test file');
+
+		$t1 = time();
+		// second version is two weeks older, this way we make sure that no
+		// version will be expired
+		$t2 = $t1 - 60 * 60 * 24 * 14;
+
+		$this->rootView->mkdir(self::USERS_VERSIONS_ROOT . '/folder1');
+		$v1 = self::USERS_VERSIONS_ROOT . '/folder1/test.txt.v' . $t1;
+		$v2 = self::USERS_VERSIONS_ROOT . '/folder1/test.txt.v' . $t2;
+		$this->rootView->file_put_contents($v1, 'version1');
+		$this->rootView->file_put_contents($v2, 'version2');
+
+		Filesystem::copy('folder1', 'folder2');
+
+		$this->runCommands();
+
+		$this->assertTrue($this->rootView->file_exists($v1), 'version 1 of original file exists');
+		$this->assertTrue($this->rootView->file_exists($v2), 'version 2 of original file exists');
+		$this->assertSame('version1', $this->rootView->file_get_contents(self::USERS_VERSIONS_ROOT . '/folder2/test.txt.v' . $t1));
+		$this->assertSame('version2', $this->rootView->file_get_contents(self::USERS_VERSIONS_ROOT . '/folder2/test.txt.v' . $t2));
+		$this->assertCount(2, $this->versionsService->getVersions(self::TEST_VERSIONS_USER, '/folder2/test.txt'));
 	}
 
 	/**
 	 * test if we find all versions and if the versions array contain
-	 * the correct 'path' and 'name'
+	 * the correct 'path'
 	 */
 	public function testGetVersions(): void {
 		$t1 = time();
@@ -601,13 +649,12 @@ class VersioningTest extends \Test\TestCase {
 		$this->rootView->file_put_contents($v2, 'version2');
 
 		// execute copy hook of versions app
-		$versions = Storage::getVersions(self::TEST_VERSIONS_USER, '/subfolder/test.txt');
+		$versions = $this->versionsService->getVersions(self::TEST_VERSIONS_USER, '/subfolder/test.txt');
 
 		$this->assertCount(2, $versions);
 
 		foreach ($versions as $version) {
 			$this->assertSame('/subfolder/test.txt', $version['path']);
-			$this->assertSame('test.txt', $version['name']);
 		}
 
 		//cleanup
@@ -620,10 +667,7 @@ class VersioningTest extends \Test\TestCase {
 	 */
 	public function testGetVersionsEmptyFile(): void {
 		// execute copy hook of versions app
-		$versions = Storage::getVersions(self::TEST_VERSIONS_USER, '');
-		$this->assertCount(0, $versions);
-
-		$versions = Storage::getVersions(self::TEST_VERSIONS_USER, null);
+		$versions = $this->versionsService->getVersions(self::TEST_VERSIONS_USER, '');
 		$this->assertCount(0, $versions);
 	}
 
@@ -632,7 +676,7 @@ class VersioningTest extends \Test\TestCase {
 		// needed to have a FS setup (the background job does this)
 		Server::get(ISetupManager::class)->setupForUser(Server::get(IUserManager::class)->get(self::TEST_VERSIONS_USER));
 
-		$this->assertFalse(Storage::expire('/void/unexist.txt', self::TEST_VERSIONS_USER));
+		$this->assertFalse($this->expireVersionsService->expire('/void/unexist.txt', self::TEST_VERSIONS_USER));
 	}
 
 	public function testExpireNonexistingUser(): void {
@@ -643,7 +687,7 @@ class VersioningTest extends \Test\TestCase {
 		Server::get(ISetupManager::class)->setupForUser(Server::get(IUserManager::class)->get(self::TEST_VERSIONS_USER));
 		Filesystem::file_put_contents('test.txt', 'test file');
 
-		$this->assertFalse(Storage::expire('test.txt', 'unexist'));
+		$this->assertFalse($this->expireVersionsService->expire('test.txt', 'unexist'));
 	}
 
 	public function testRestoreSameStorage(): void {
@@ -685,12 +729,21 @@ class VersioningTest extends \Test\TestCase {
 
 		$firstVersion = current($versions);
 
-		$this->assertFalse(Storage::rollback('folder/test.txt', (int)$firstVersion['version'], $this->user2), 'Revert did not happen');
+		$this->assertFalse($this->versionsService->rollback('folder/test.txt', (int)$firstVersion['version'], $this->user2), 'Revert did not happen');
 
 		$this->loginAsUser(self::TEST_VERSIONS_USER);
 
 		Server::get(\OCP\Share\IManager::class)->deleteShare($share);
 		$this->assertEquals('test file', $file->getContent(), 'File content has not changed');
+	}
+
+	public function testRestoreMissingVersion(): void {
+		Filesystem::file_put_contents('test.txt', 'test file');
+
+		$this->assertFalse($this->versionsService->rollback('test.txt', 12345, $this->user1));
+
+		$this->assertSame('test file', Filesystem::file_get_contents('test.txt'));
+		$this->assertCount(0, $this->versionsService->getVersions(self::TEST_VERSIONS_USER, '/test.txt'));
 	}
 
 	public function testRestoreMovedShare(): void {
@@ -728,7 +781,7 @@ class VersioningTest extends \Test\TestCase {
 
 		$firstVersion = current($versions);
 
-		$this->assertTrue(Storage::rollback('folder/test.txt', $firstVersion['version'], $this->user1));
+		$this->assertTrue($this->versionsService->rollback('folder/test.txt', $firstVersion['version'], $this->user1));
 
 		$this->loginAsUser(self::TEST_VERSIONS_USER);
 
@@ -803,7 +856,7 @@ class VersioningTest extends \Test\TestCase {
 		$versionEntity->setMetadata([]);
 		$this->versionsMapper->insert($versionEntity);
 
-		$oldVersions = Storage::getVersions(
+		$oldVersions = $this->versionsService->getVersions(
 			self::TEST_VERSIONS_USER, '/sub/test.txt'
 		);
 
@@ -848,7 +901,7 @@ class VersioningTest extends \Test\TestCase {
 			'Restored file has mtime from version'
 		);
 
-		$newVersions = Storage::getVersions(
+		$newVersions = $this->versionsService->getVersions(
 			self::TEST_VERSIONS_USER, '/sub/test.txt'
 		);
 
@@ -864,19 +917,24 @@ class VersioningTest extends \Test\TestCase {
 			$this->rootView->file_exists($v2),
 			'Restored version file gone from files_version folder'
 		);
+		[$versionStorage, $versionInternalPath] = $this->rootView->resolvePath($v2);
+		$this->assertFalse(
+			$versionStorage->getCache()->inCache($versionInternalPath),
+			'Restored version file gone from the file cache'
+		);
 
 		$this->assertCount(2, $newVersions, 'Additional version created');
 
 		$this->assertTrue(
-			isset($newVersions[$t0 . '#' . 'test.txt']),
+			isset($newVersions['/sub/test.txt.v' . $t0]),
 			'A version was created for the file before restoration'
 		);
 		$this->assertTrue(
-			isset($newVersions[$t1 . '#' . 'test.txt']),
+			isset($newVersions['/sub/test.txt.v' . $t1]),
 			'Untouched version is still there'
 		);
 		$this->assertFalse(
-			isset($newVersions[$t2 . '#' . 'test.txt']),
+			isset($newVersions['/sub/test.txt.v' . $t2]),
 			'Restored version is not in the list any more'
 		);
 	}
@@ -954,7 +1012,7 @@ class VersioningTest extends \Test\TestCase {
 		[$rootStorage,] = $this->rootView->resolvePath(self::TEST_VERSIONS_USER . '/files_versions');
 		$rootStorage->getScanner()->scan('files_versions');
 
-		$versions = Storage::getVersions(
+		$versions = $this->versionsService->getVersions(
 			self::TEST_VERSIONS_USER, '/' . $path
 		);
 
@@ -981,16 +1039,5 @@ class VersioningTest extends \Test\TestCase {
 
 class DummyHookListener {
 	public function callback() {
-	}
-}
-
-// extend the original class to make it possible to test protected methods
-class VersionStorageToTest extends Storage {
-
-	/**
-	 * @param integer $time
-	 */
-	public function callProtectedGetExpireList($time, $versions) {
-		return self::getExpireList($time, $versions);
 	}
 }
