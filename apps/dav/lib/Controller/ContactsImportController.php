@@ -10,6 +10,7 @@ namespace OCA\DAV\Controller;
 
 use InvalidArgumentException;
 use NCU\AppFramework\Http\Attribute\TokenScope;
+use OC\Lockdown\LockdownManager;
 /**
  * @psalm-type ContactsImportResult = array{items: list<string>, total: non-negative-int}
  */
@@ -42,6 +43,7 @@ class ContactsImportController extends OCSController {
 		private ITempManager $tempManager,
 		private IManager $contactsManager,
 		private ImportService $importService,
+		private LockdownManager $lockdownManager,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -76,8 +78,10 @@ class ContactsImportController extends OCSController {
 			return new DataResponse([], Http::STATUS_UNAUTHORIZED);
 		}
 		if ($user !== null) {
+			// acting for another user is an admin function, app passwords with scopes don't carry admin rights
 			if ($this->userSession->getUser()->getUID() !== $user
-				&& $this->groupManager->isAdmin($this->userSession->getUser()->getUID()) === false) {
+				&& ($this->lockdownManager->isScoped()
+					|| $this->groupManager->isAdmin($this->userSession->getUser()->getUID()) === false)) {
 				return new DataResponse([], Http::STATUS_UNAUTHORIZED);
 			}
 			if (!$this->userManager->userExists($user)) {
