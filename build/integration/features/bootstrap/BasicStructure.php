@@ -50,6 +50,9 @@ trait BasicStructure {
 	/** @var string */
 	private $requestToken;
 
+	/** @var array<string, string> stored bytes of files in the local storage, by file name */
+	private array $localStorageCopies = [];
+
 	protected $adminUser;
 	protected $regularUser;
 	protected $localBaseUrl;
@@ -454,6 +457,30 @@ trait BasicStructure {
 	#[Given('file :filename with text :text is created in local storage')]
 	public function fileIsCreatedInLocalStorageWithText($filename, $text) {
 		$this->createFileWithText("local_storage/$filename", $text);
+	}
+
+	/**
+	 * Keeps a copy of the bytes stored on the local storage for the given file,
+	 * e.g. the encrypted content.
+	 */
+	#[Given('the stored content of :filename in local storage is copied')]
+	public function storedContentInLocalStorageIsCopied($filename) {
+		$content = file_get_contents("work/local_storage/$filename");
+		Assert::assertNotFalse($content);
+		$this->localStorageCopies[$filename] = $content;
+	}
+
+	/**
+	 * Writes the copied bytes back to the local storage without changing the
+	 * modification time, so the file is not rescanned.
+	 */
+	#[When('the stored content of :filename in local storage is replaced with the copy')]
+	public function storedContentInLocalStorageIsReplacedWithTheCopy($filename) {
+		$path = "work/local_storage/$filename";
+		$mtime = filemtime($path);
+		Assert::assertNotFalse(file_put_contents($path, $this->localStorageCopies[$filename]));
+		touch($path, $mtime);
+		clearstatcache();
 	}
 
 	/**
