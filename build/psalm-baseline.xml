@@ -3999,7 +3999,6 @@
       <code><![CDATA[getFileInfo]]></code>
       <code><![CDATA[getFileInfo]]></code>
       <code><![CDATA[getFileInfo]]></code>
-      <code><![CDATA[getFileInfo]]></code>
       <code><![CDATA[getOwner]]></code>
       <code><![CDATA[getPath]]></code>
       <code><![CDATA[is_dir]]></code>
@@ -4044,8 +4043,6 @@
     <PossiblyFalseReference>
       <code><![CDATA[$fileInfo]]></code>
       <code><![CDATA[$info]]></code>
-      <code><![CDATA[getData]]></code>
-      <code><![CDATA[getEncryptedVersion]]></code>
       <code><![CDATA[isUpdateable]]></code>
     </PossiblyFalseReference>
     <PossiblyInvalidArrayAccess>

@@ -26,6 +26,7 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\IMimeTypeLoader;
 use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
+use OCP\Files\NotEnoughSpaceException;
 use OCP\IConfig;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -656,6 +657,47 @@ class VersioningTest extends \Test\TestCase {
 		Filesystem::mount($storage2, [], self::TEST_VERSIONS_USER . '/files/sub');
 
 		$this->doTestRestore();
+	}
+
+	public function testRestoreNotEnoughSpace(): void {
+		$storage2 = $this->getMockBuilder(Temporary::class)
+			->setConstructorArgs([[]])
+			->onlyMethods(['free_space'])
+			->getMock();
+		$storage2->method('free_space')
+			->willReturn(4);
+		Filesystem::mount($storage2, [], self::TEST_VERSIONS_USER . '/files/sub');
+
+		$filePath = self::TEST_VERSIONS_USER . '/files/sub/test.txt';
+		$this->rootView->file_put_contents($filePath, 'test file');
+		$t0 = $this->rootView->filemtime($filePath);
+
+		$t1 = time() - 60;
+		$t2 = $t1 - 60;
+		$v1 = self::USERS_VERSIONS_ROOT . '/sub/test.txt.v' . $t1;
+		$v2 = self::USERS_VERSIONS_ROOT . '/sub/test.txt.v' . $t2;
+		$this->rootView->mkdir(self::USERS_VERSIONS_ROOT . '/sub');
+		// 14 bytes larger than the current file
+		$this->rootView->file_put_contents($v1, 'version that is too big');
+		// 4 bytes larger than the current file
+		$this->rootView->file_put_contents($v2, 'small version');
+
+		try {
+			Storage::rollback('sub/test.txt', $t1, $this->user1);
+			$this->fail('A version larger than the free space must not be restored');
+		} catch (NotEnoughSpaceException) {
+		}
+
+		$this->assertEquals('test file', $this->rootView->file_get_contents($filePath));
+		$this->assertTrue($this->rootView->file_exists($v1));
+		$this->assertFalse(
+			$this->rootView->file_exists(self::USERS_VERSIONS_ROOT . '/sub/test.txt.v' . $t0),
+			'No version is created for a file that is not restored'
+		);
+
+		// only the growth of the file has to fit into the free space
+		$this->assertTrue(Storage::rollback('sub/test.txt', $t2, $this->user1));
+		$this->assertEquals('small version', $this->rootView->file_get_contents($filePath));
 	}
 
 	public function testRestoreNoPermission(): void {

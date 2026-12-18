@@ -16,8 +16,10 @@ use OCA\Files_Versions\Versions\INameableVersion;
 use OCA\Files_Versions\Versions\INameableVersionBackend;
 use OCA\Files_Versions\Versions\IVersion;
 use OCA\Files_Versions\Versions\IVersionManager;
+use OCP\Files\NotEnoughSpaceException;
 use OCP\Files\NotFoundException;
 use Sabre\DAV\Exception\Forbidden;
+use Sabre\DAV\Exception\InsufficientStorage;
 use Sabre\DAV\Exception\NotFound;
 use Sabre\DAV\IFile;
 
@@ -109,7 +111,11 @@ class VersionFile implements IFile {
 	}
 
 	public function rollBack() {
-		$this->versionManager->rollback($this->version);
+		try {
+			$this->versionManager->rollback($this->version);
+		} catch (NotEnoughSpaceException $e) {
+			throw new InsufficientStorage('Not enough free space to restore the version', 0, $e);
+		}
 	}
 
 	public function getVersion(): IVersion {

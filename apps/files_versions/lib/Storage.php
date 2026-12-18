@@ -31,6 +31,7 @@ use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
 use OCP\Files\Node;
+use OCP\Files\NotEnoughSpaceException;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\Files\Search\ISearchBinaryOperator;
@@ -366,6 +367,7 @@ class Storage {
 	 * @param string $file file name
 	 * @param int $revision revision timestamp
 	 * @return bool
+	 * @throws NotEnoughSpaceException if the version does not fit into the free space
 	 */
 	public static function rollback(string $file, int $revision, IUser $user) {
 		// add expected leading slash
@@ -387,6 +389,18 @@ class Storage {
 			return false;
 		}
 
+		$fileToRestore = 'files_versions' . $filename . '.v' . $revision;
+		$oldFileInfo = $users_view->getFileInfo($fileToRestore);
+		if ($oldFileInfo === false) {
+			return false;
+		}
+
+		// versions do not count against the quota, but the restored file does
+		$free = $fileInfo->getStorage()->free_space($fileInfo->getInternalPath());
+		if ($free !== false && $free >= 0 && $free < $oldFileInfo->getSize() - $fileInfo->getSize()) {
+			throw new NotEnoughSpaceException('Not enough free space to restore the version');
+		}
+
 		//first create a new version
 		$version = 'files_versions' . $filename . '.v' . $users_view->filemtime('files' . $filename);
 		if (!$users_view->file_exists($version)) {
@@ -394,12 +408,9 @@ class Storage {
 			$versionCreated = true;
 		}
 
-		$fileToRestore = 'files_versions' . $filename . '.v' . $revision;
-
 		// Restore encrypted version of the old file for the newly restored file
 		// This has to happen manually here since the file is manually copied below
-		$oldVersion = $users_view->getFileInfo($fileToRestore)->getEncryptedVersion();
-		$oldFileInfo = $users_view->getFileInfo($fileToRestore);
+		$oldVersion = $oldFileInfo->getEncryptedVersion();
 		$cache = $fileInfo->getStorage()->getCache();
 		$cache->update(
 			$fileInfo->getId(), [
