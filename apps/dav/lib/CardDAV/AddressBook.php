@@ -266,6 +266,32 @@ class AddressBook extends \Sabre\CardDAV\AddressBook implements IShareable, IMov
 	}
 
 	/**
+	 * Performs an addressbook-query on the cards of this address book
+	 *
+	 * @param array $filters prop-filters as parsed by \Sabre\CardDAV\Xml\Request\AddressBookQueryReport
+	 * @param 'anyof'|'allof' $test
+	 * @return list<string> names of the matching cards
+	 */
+	public function addressBookQuery(array $filters, string $test, ?int $limit): array {
+		if ($this->carddavBackend instanceof CardDavBackend) {
+			return $this->carddavBackend->addressBookQuery($this->addressBookInfo['id'], $filters, $test, $limit);
+		}
+
+		$validator = new AddressBookQueryValidator();
+		$names = [];
+		foreach ($this->getChildren() as $card) {
+			if (!$validator->validate($card->get(), $filters, $test)) {
+				continue;
+			}
+			$names[] = $card->getName();
+			if ($limit !== null && count($names) >= $limit) {
+				break;
+			}
+		}
+		return $names;
+	}
+
+	/**
 	 * Instantiates the card nodes, with the properties the user has stored on the cards
 	 *
 	 * @param array[] $objs

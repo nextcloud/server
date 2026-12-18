@@ -1129,12 +1129,12 @@ VCF;
 		self::assertSame(['{DAV:}displayname', '{urn:ietf:params:xml:ns:carddav}addressbook-description'], $propPatch->getRemainingMutations());
 	}
 
-	private function createSystemAddressBookWithBackend(CardDavBackend&MockObject $backend, string $uri): SystemAddressbook {
+	private function createSystemAddressBookWithBackend(CardDavBackend&MockObject $backend, string $uri, bool $enumeration = true): SystemAddressbook {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('user1');
 		$user->method('getBackendClassName')->willReturn('Database');
 		$this->userSession->method('getUser')->willReturn($user);
-		$this->mockShareSettings(true, false, false, false);
+		$this->mockShareSettings($enumeration, false, false, false);
 
 		return new SystemAddressbook(
 			$backend,
@@ -1169,5 +1169,39 @@ VCF;
 		$cards = $this->createSystemAddressBookWithBackend($backend, $uri)->getChildren();
 
 		$this->assertSame([$favorite => '1'], $cards[0]->getProperties([$favorite]));
+	}
+
+	public function testAddressBookQueryHidesGuestsAndAppliesLimitAfterwards(): void {
+		$filters = [['name' => 'FN', 'test' => 'anyof', 'is-not-defined' => false, 'param-filters' => [], 'text-matches' => []]];
+		$backend = $this->createMock(CardDavBackend::class);
+		$backend->expects($this->once())
+			->method('addressBookQuery')
+			->with(123, $filters, 'anyof', null)
+			->willReturn(['Guests:guest.vcf', 'Database:user2.vcf', 'Database:user3.vcf']);
+
+		$addressBook = $this->createSystemAddressBookWithBackend($backend, SystemAddressbook::URI_SHARED);
+
+		$this->assertSame(['Database:user2.vcf'], $addressBook->addressBookQuery($filters, 'anyof', 1));
+	}
+
+	public function testAddressBookQueryWithoutEnumerationOnlyFindsOwnCard(): void {
+		$backend = $this->createMock(CardDavBackend::class);
+		$backend->method('addressBookQuery')
+			->willReturn(['Database:user1.vcf', 'Database:user2.vcf']);
+
+		$addressBook = $this->createSystemAddressBookWithBackend($backend, SystemAddressbook::URI_SHARED, false);
+
+		$this->assertSame(['Database:user1.vcf'], $addressBook->addressBookQuery([], 'anyof', null));
+	}
+
+	public function testAddressBookQueryWithoutUserFindsNothing(): void {
+		$backend = $this->createMock(CardDavBackend::class);
+		$backend->expects($this->never())
+			->method('addressBookQuery');
+		$this->userSession->method('getUser')->willReturn(null);
+
+		$addressBook = new SystemAddressbook($backend, $this->addressBookInfo, $this->l10n, $this->shareManager, $this->userSession, $this->request, $this->trustedServers, $this->groupManager);
+
+		$this->assertSame([], $addressBook->addressBookQuery([], 'anyof', null));
 	}
 }
