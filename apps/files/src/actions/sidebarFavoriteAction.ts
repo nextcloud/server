@@ -35,8 +35,8 @@ export function registerSidebarFavoriteAction() {
 			return starOutlineSvg
 		},
 
-		onClick({ node, view, folder }) {
-			favoriteNode(node, view, !node.attributes.favorite, folder)
+		onClick({ node }) {
+			favoriteNode(node, !node.attributes.favorite)
 		},
 	})
 }

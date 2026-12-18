@@ -256,7 +256,8 @@ export const useFilesStore = defineStore('files', () => {
 	}
 
 	/**
-	 * Handler for when a node is removed from favorites
+	 * Handler for when a node is removed from favorites,
+	 * also removes it from the listing of the favorites view
 	 *
 	 * @param node - The removed favorite
 	 */
@@ -264,6 +265,11 @@ export const useFilesStore = defineStore('files', () => {
 		const ourNode = getNode(node.source)
 		if (ourNode) {
 			ourNode.attributes.favorite = 0
+		}
+
+		const favoritesRoot = getRoot('favorites') as (IFolder & { _children?: string[] }) | undefined
+		if (favoritesRoot?._children) {
+			favoritesRoot._children = favoritesRoot._children.filter((source) => source !== node.source)
 		}
 	}
 })
