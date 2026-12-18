@@ -51,6 +51,10 @@ class Store implements IStore, IEventListener {
 	 * Hook listener on post login
 	 */
 	public function authenticate(array $params): void {
+		// Passwordless logins (tokens, SSO, passkeys) pass an empty password
+		if ($params['password'] === '') {
+			$params['password'] = null;
+		}
 		if ($params['password'] !== null) {
 			$params['password'] = $this->crypto->encrypt((string)$params['password']);
 		}
