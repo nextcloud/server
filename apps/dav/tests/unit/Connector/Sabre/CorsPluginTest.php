@@ -34,9 +34,10 @@ class CorsPluginTest extends TestCase {
 	/**
 	 * @param array|false|null $tokenScope the token's scope blob, null for a browser session, false when not logged in
 	 */
-	private function send(string $origin, array|false|null $tokenScope, string $method = 'PROPFIND', array $headers = []): Response {
+	private function send(string $origin, array|false|null $tokenScope, string $method = 'PROPFIND', array $headers = [], bool $publicShares = false, bool $publicSharesEnabled = true): Response {
 		$appConfig = $this->createMock(IAppConfig::class);
 		$appConfig->method('getValueArray')->willReturn([self::LISTED]);
+		$appConfig->method('getValueBool')->willReturn($publicSharesEnabled);
 		$request = $this->createMock(IRequest::class);
 		$request->method('getHeader')->with('Origin')->willReturn($origin);
 		$request->method('getServerHost')->willReturn('cloud.example.com');
@@ -54,7 +55,7 @@ class CorsPluginTest extends TestCase {
 			public static function sendResponse(ResponseInterface $response): void {
 			}
 		};
-		$server->addPlugin(new CorsPlugin(new OriginPolicy($appConfig), $request, $userSession, $lockdownManager));
+		$server->addPlugin(new CorsPlugin(new OriginPolicy($appConfig), $request, $userSession, $lockdownManager, $publicShares));
 		$server->httpRequest->setMethod($method);
 		$server->httpRequest->setUrl('/');
 		$server->httpRequest->setHeaders(['Origin' => $origin, ...$headers]);
@@ -133,5 +134,26 @@ class CorsPluginTest extends TestCase {
 
 		$this->assertSame(207, $response->getStatus());
 		$this->assertSame(self::LISTED, $response->getHeader('Access-Control-Allow-Origin'));
+	}
+
+	public function testPublicSharesNeedNoScopedToken(): void {
+		$response = $this->send(self::LISTED, null, publicShares: true);
+
+		$this->assertSame(207, $response->getStatus());
+		$this->assertSame(self::LISTED, $response->getHeader('Access-Control-Allow-Origin'));
+	}
+
+	public function testPublicSharesPreflight(): void {
+		$response = $this->send(self::LISTED, false, 'OPTIONS', ['Access-Control-Request-Method' => 'PUT'], publicShares: true);
+
+		$this->assertSame(204, $response->getStatus());
+		$this->assertSame('PUT', $response->getHeader('Access-Control-Allow-Methods'));
+	}
+
+	public function testPublicSharesSwitchedOff(): void {
+		$response = $this->send(self::LISTED, false, publicShares: true, publicSharesEnabled: false);
+
+		$this->assertSame(207, $response->getStatus());
+		$this->assertFalse($response->hasHeader('Access-Control-Allow-Origin'));
 	}
 }
