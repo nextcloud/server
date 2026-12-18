@@ -39,7 +39,7 @@ OC.L10N.register(
     "Group does not exist" : "Groep bestaat niet",
     "User is not a sub-admin of this group" : "Gebruiker is geen groepsbeheerder van deze groep",
     "Email address not available" : "E-mailadres niet beschikbaar",
-    "Sending email failed" : "E-mail versturen mislukt",
+    "Sending email failed" : "E-mail verzenden mislukt",
     "Logged in account is not mail address owner" : "Het ingelogde account is niet de eigenaar van het e-mailadres",
     "Email confirmation" : "E-mailbevestiging",
     "To enable the email address %s please click the button below." : "Klik op de knop hieronder om het e-mailadres %s in te schakelen.",

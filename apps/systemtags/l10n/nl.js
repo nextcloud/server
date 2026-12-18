@@ -65,7 +65,7 @@ OC.L10N.register(
     "Create" : "Maken",
     "Update" : "Bijwerken",
     "Delete" : "Verwijderen",
-    "Reset" : "Herstellen",
+    "Reset" : "Wissen",
     "Loading …" : "Laden …",
     "_{tag1} will be set and {tag2} will be removed from {count} file._::_{tag1} will be set and {tag2} will be removed from {count} files._" : ["{tag1} wordt ingesteld en {tag2} wordt verwijderd van {count} bestand.","{tag1} wordt ingesteld en {tag2} wordt verwijderd van {count} bestanden."],
     "_{tag} will be set to 1 file._::_{tag} will be set to {count} files._" : ["{tag} wordt ingesteld voor 1 bestand.","{tag} wordt ingesteld voor {count} bestanden."],

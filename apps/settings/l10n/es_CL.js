@@ -111,6 +111,7 @@ OC.L10N.register(
     "App name" : "Nombre de la aplicación",
     "Access" : "Acceso",
     "Custom" : "Personalizado",
+    "Expiration" : "Expiración",
     "App passwords" : "Contraseñas de aplicación",
     "Sessions" : "Sesiones",
     "Login" : "Iniciar sesión",
