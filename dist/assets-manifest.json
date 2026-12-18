@@ -3746,7 +3746,7 @@
     ]
   },
   "apps/files_sharing/src/views/FilesSidebarTab.vue": {
-    "file": "FilesSidebarTab-CRhozt0f.chunk.mjs",
+    "file": "FilesSidebarTab-Dqc0d84-.chunk.mjs",
     "imports": [
       "_tr-Daa_tI0h.chunk.mjs",
       "_zh-CjmdSI2Y.chunk.mjs",
@@ -3802,7 +3802,7 @@
       "_Folder-b3AAKPfx.chunk.mjs"
     ],
     "css": [
-      "files_sharing-FilesSidebarTab-BHb95BG2.chunk.css"
+      "files_sharing-FilesSidebarTab-C75LYQhl.chunk.css"
     ]
   },
   "apps/files_trashbin/src/files-init.ts": {
