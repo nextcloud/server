@@ -36,6 +36,8 @@ class GetSharedSecret extends Job {
 	private string $defaultEndPoint = '/ocs/v2.php/apps/federation/api/v1/shared-secret';
 	/** 30 day = 2592000sec */
 	private int $maxLifespan = 2592000;
+	/** seconds until the next try */
+	private const RETRY_DELAY = 600;
 
 	public function __construct(
 		IClientService $httpClientService,
@@ -177,8 +179,9 @@ class GetSharedSecret extends Job {
 		$url = $argument['url'];
 		$created = $argument['created'] ?? $this->time->getTime();
 		$token = $argument['token'];
-		$this->jobList->add(
+		$this->jobList->scheduleAfter(
 			GetSharedSecret::class,
+			$this->time->getTime() + self::RETRY_DELAY,
 			[
 				'url' => $url,
 				'token' => $token,
