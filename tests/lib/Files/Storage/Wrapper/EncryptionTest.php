@@ -17,19 +17,24 @@ use OC\Files\Cache\CacheEntry;
 use OC\Files\Mount\MountPoint;
 use OC\Files\Storage\Temporary;
 use OC\Files\Storage\Wrapper\Encryption;
+use OC\Files\Storage\Wrapper\Jail;
+use OC\Files\Storage\Wrapper\PermissionsMask;
 use OC\Files\View;
 use OC\Memcache\ArrayCache;
 use OC\User\Manager;
+use OCP\Constants;
 use OCP\Encryption\IEncryptionModule;
 use OCP\Encryption\IFile;
 use OCP\Encryption\Keys\IStorage;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Cache\ICache;
 use OCP\Files\Mount\IMountPoint;
+use OCP\Files\Storage\ISharedStorage;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\ITempManager;
 use OCP\Server;
+use OCP\Share\IShare;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\Files\Storage\Storage;
@@ -1263,6 +1268,61 @@ class EncryptionTest extends Storage {
 		$this->invokePrivate($this->instance, 'copyBetweenStorage', [$storage2, $sourceInternalPath, $targetInternalPath, $preserveMtime, $isRename]);
 
 		$this->assertFalse(false);
+	}
+
+	public static function dataCopyBetweenStorageKeysSource(): array {
+		return [
+			'own storage' => [[], 'files/shared/folder', 'files/shared/folder'],
+			'folder in a received share' => [[['share', 'files/shared']], 'folder', 'files/shared/folder'],
+			'root of a received share' => [[['share', 'files/shared/folder']], '', 'files/shared/folder'],
+			'received share behind a mask' => [[['share', 'files/shared'], ['mask', '']], 'folder', 'files/shared/folder'],
+			'received share of a received share' => [[['share', 'files'], ['share', 'shared']], 'folder', 'files/shared/folder'],
+			// a jail that is not a share passes the mount options on to the storage it wraps
+			'jail' => [[['jail', 'files/shared']], 'folder', 'folder'],
+		];
+	}
+
+	/**
+	 * The keys of the source are looked up below the mount point the source storage
+	 * names, so the path has to be relative to the storage that mount point belongs to.
+	 *
+	 * @param list<array{string, string}> $wrappers
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataCopyBetweenStorageKeysSource')]
+	public function testCopyBetweenStorageKeysSource(array $wrappers, string $sourceInternalPath, string $expectedKeysPath): void {
+		$sourceStorage = $this->createMock(Temporary::class);
+		$sourceStorage->method('instanceOfStorage')
+			->willReturnCallback(fn (string $class): bool => is_a(Temporary::class, $class, true));
+		$sourceStorage->method('getMountOption')
+			->with('mount_point')
+			->willReturn('/owner/');
+		$sourceStorage->expects($this->once())
+			->method('is_dir')
+			->with('files/shared/folder')
+			->willReturn(true);
+		$sourceStorage->method('opendir')
+			->willReturn(false);
+
+		foreach ($wrappers as [$type, $root]) {
+			$sourceStorage = match ($type) {
+				// like \OCA\Files_Sharing\SharedStorage, which answers with the mount
+				// options of the share owner's storage
+				'share' => new class(['storage' => $sourceStorage, 'root' => $root]) extends Jail implements ISharedStorage {
+					public function getShare(): IShare {
+						throw new \BadMethodCallException();
+					}
+				},
+				'jail' => new Jail(['storage' => $sourceStorage, 'root' => $root]),
+				'mask' => new PermissionsMask(['storage' => $sourceStorage, 'mask' => Constants::PERMISSION_READ]),
+			};
+		}
+
+		$this->keyStore->expects($this->once())
+			->method('copyKeys')
+			->with('/owner/' . $expectedKeysPath, '/target')
+			->willReturn(true);
+
+		$this->assertTrue($this->instance->copyFromStorage($sourceStorage, $sourceInternalPath, 'target', false, true));
 	}
 
 	/**

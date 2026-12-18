@@ -26,6 +26,7 @@ use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\GenericFileException;
 use OCP\Files\Mount\IMountPoint;
 use OCP\Files\Storage;
+use OCP\Files\Storage\ISharedStorage;
 use Psr\Log\LoggerInterface;
 
 class Encryption extends Wrapper {
@@ -717,7 +718,7 @@ class Encryption extends Wrapper {
 		// and don't create a new one which would break versions for example.
 		if ($sourceStorage->instanceOfStorage(Common::class) && $sourceStorage->getMountOption('mount_point')) {
 			$mountPoint = $sourceStorage->getMountOption('mount_point');
-			$source = $mountPoint . '/' . $sourceInternalPath;
+			$source = Filesystem::normalizePath($mountPoint . '/' . $this->getPathInMountPointStorage($sourceStorage, $sourceInternalPath));
 			$target = $this->getFullPath($targetInternalPath);
 			$this->copyKeys($source, $target);
 		} else {
@@ -1001,6 +1002,21 @@ class Encryption extends Wrapper {
 		}
 
 		return false;
+	}
+
+	/**
+	 * A received share has no mount options of its own, it answers with those of
+	 * the share owner's storage. Its internal path is relative to the shared node,
+	 * so it has to be unjailed to name the same file below that mount point.
+	 */
+	private function getPathInMountPointStorage(Storage\IStorage $storage, string $internalPath): string {
+		while ($storage instanceof Wrapper) {
+			if ($storage instanceof Jail && $storage instanceof ISharedStorage) {
+				$internalPath = $storage->getUnjailedPath($internalPath);
+			}
+			$storage = $storage->getWrapperStorage();
+		}
+		return $internalPath;
 	}
 
 	/**
