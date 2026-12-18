@@ -167,31 +167,29 @@ class Response {
 	}
 
 	/**
-	 * Adds a new header to the response that will be called before the render
-	 * function
+	 * Sets a response header, replacing any value stored under the same name.
+	 * Header names are trimmed and stored case-sensitively.
+	 *
 	 * @param string $name The name of the HTTP header
-	 * @param string $value The value, null will delete it
+	 * @param string|null $value The value, or null to remove the header
 	 * @return $this
 	 * @since 6.0.0 - return value was added in 7.0.0
 	 */
 	public function addHeader($name, $value) {
-		$name = trim($name);  // always remove leading and trailing whitespace
-		// to be able to reliably check for security
-		// headers
+		$name = trim($name);
 
-		if ($this->status === Http::STATUS_NOT_MODIFIED
-			&& stripos($name, 'x-') === 0) {
-			/** @var IConfig $config */
-			$config = \OCP\Server::get(IConfig::class);
-
-			if ($config->getSystemValueBool('debug', false)) {
-				\OCP\Server::get(LoggerInterface::class)->error('Setting custom header on a 304 is not supported (Header: {header})', [
-					'header' => $name,
-				]);
-			}
+		if (
+			$this->status === Http::STATUS_NOT_MODIFIED
+			&& stripos($name, 'x-') === 0
+			&& Server::get(IConfig::class)->getSystemValueBool('debug', false)
+		) {
+			Server::get(LoggerInterface::class)->error(
+				'Setting custom header on a 304 is not supported (Header: {header})',
+				['header' => $name],
+			);
 		}
 
-		if (is_null($value)) {
+		if ($value === null) {
 			unset($this->headers[$name]);
 		} else {
 			$this->headers[$name] = $value;
