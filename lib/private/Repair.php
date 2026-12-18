@@ -9,6 +9,7 @@ namespace OC;
 
 use OC\DB\ConnectionAdapter;
 use OC\Repair\AddBruteForceCleanupJob;
+use OC\Repair\AddCheckCodeIntegrityJob;
 use OC\Repair\AddCleanupDeletedUsersBackgroundJob;
 use OC\Repair\AddCleanupLoginTokens;
 use OC\Repair\AddCleanupUpdaterBackupsJob;
@@ -204,6 +205,7 @@ class Repair implements IOutput {
 			\OCP\Server::get(AddMovePreviewJob::class),
 			\OCP\Server::get(ConfigKeyMigration::class),
 			\OCP\Server::get(RemoveInvalidSystemTagMappings::class),
+			\OCP\Server::get(AddCheckCodeIntegrityJob::class),
 		];
 	}
 
