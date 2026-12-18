@@ -757,6 +757,8 @@ OC.L10N.register(
     "Files" : "ھۆججەتلەر",
     "Contacts" : "ئالاقىداشلار",
     "No access" : "زىيارەت يوق",
+    "_%n year_::_%n years_" : ["%n يىل","%n يىل"],
+    "_%n day_::_%n days_" : ["%n كۈن","%n كۈن"],
     "For performance reasons, when you enable encryption on a {productName} server only new and changed files are encrypted." : "ئىقتىدار سەۋەبىدىن، {productName} مۇلازىمېتىردا شىفىرلاشنى قوزغاتقاندا، پەقەت يېڭى ۋە ئۆزگەرتىلگەن ھۆججەتلەرلا شىفىرلىنىدۇ.",
     "Could not register device: Network error" : "ئۈسكۈنىنى تىزىملىيالمىدى: تور خاتالىقى",
     "Could not register device: Probably already registered" : "ئۈسكۈنىنى تىزىملىيالمىدى: بەلكىم تىزىملاتقان بولۇشى مۇمكىن",

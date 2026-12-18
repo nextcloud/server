@@ -309,6 +309,7 @@ OC.L10N.register(
     "App name" : "Nombre de la aplicación",
     "Calendar and contacts" : "Calendario y contactos",
     "Custom" : "Personalizado",
+    "Expiration" : "Expiración",
     "App passwords" : "Contraseñas de aplicación",
     "Sessions" : "Sesiones",
     "Login" : "Inicio de sesión",

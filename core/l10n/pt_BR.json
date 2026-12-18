@@ -93,6 +93,8 @@
     "Enter your subscription key in the support app in order to increase the account limit. This does also grant you all additional benefits that Nextcloud Enterprise offers and is highly recommended for the operation in companies." : "Digite sua chave de assinatura no aplicativo de suporte para aumentar o limite de contas. Isso também concede a você todos os benefícios adicionais que o Nextcloud Empresarial oferece e é altamente recomendado para operações em empresas.",
     "Learn more ↗" : "Saiba mais ↗",
     "Review the results in the administration overview." : "Revise os resultados na visão geral da administração.",
+    "Your app password \"%s\" expires soon" : "Sua senha de aplicativo “%s” expirará logo",
+    "Your app password \"%s\" has expired" : "Sua senha de aplicativo “%s” expirou",
     "Create" : "Criar",
     "Delete" : "Excluir",
     "Download" : "Baixar",
