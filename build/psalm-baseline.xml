@@ -5539,9 +5539,9 @@
     </PossiblyFalseOperand>
   </file>
   <file src="apps/workflowengine/lib/Command/Index.php">
-    <PossiblyFalseArgument>
-      <code><![CDATA[\json_encode($ops)]]></code>
-    </PossiblyFalseArgument>
+    <DeprecatedInterface>
+      <code><![CDATA[Index]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="apps/workflowengine/lib/Command/Runtime.php">
     <DeprecatedInterface>
@@ -5577,13 +5577,7 @@
     </ArgumentTypeCoercion>
     <PossiblyUndefinedArrayOffset>
       <code><![CDATA[$row['class']]]></code>
-      <code><![CDATA[$row['class']]]></code>
-      <code><![CDATA[$row['class']]]></code>
     </PossiblyUndefinedArrayOffset>
-    <PropertyTypeCoercion>
-      <code><![CDATA[$this->operations]]></code>
-      <code><![CDATA[$this->operations]]></code>
-    </PropertyTypeCoercion>
   </file>
   <file src="apps/workflowengine/lib/Service/RuleMatcher.php">
     <PossiblyUndefinedMethod>
