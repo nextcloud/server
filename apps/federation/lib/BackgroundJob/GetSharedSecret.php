@@ -60,10 +60,12 @@ class GetSharedSecret extends Job {
 	public function start(IJobList $jobList): void {
 		$target = $this->argument['url'];
 		// only execute if target is still in the list of trusted domains
-		if ($this->trustedServers->isTrustedServer($target)) {
-			$this->parentStart($jobList);
+		if (!$this->trustedServers->isTrustedServer($target)) {
+			$jobList->remove($this, $this->argument);
+			return;
 		}
 
+		$this->parentStart($jobList);
 		$jobList->remove($this, $this->argument);
 
 		if ($this->retainJob) {

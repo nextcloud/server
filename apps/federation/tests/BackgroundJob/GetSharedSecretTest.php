@@ -137,6 +137,19 @@ class GetSharedSecretTest extends TestCase {
 		];
 	}
 
+	public function testStartDoesNotRetainTheJobOfAnUntrustedServerAfterAFailedOne(): void {
+		$this->trustedServers->method('isTrustedServer')->willReturnMap([['trusted', true], ['untrusted', false]]);
+		$this->httpClient->method('get')->willThrowException($this->createMock(ConnectException::class));
+		$this->jobList->expects($this->once())
+			->method('scheduleAfter')
+			->with(GetSharedSecret::class, $this->anything(), $this->callback(static fn (array $argument): bool => $argument['url'] === 'trusted'));
+
+		$this->getSharedSecret->setArgument(['url' => 'trusted', 'token' => 'token']);
+		$this->getSharedSecret->start($this->jobList);
+		$this->getSharedSecret->setArgument(['url' => 'untrusted', 'token' => 'token']);
+		$this->getSharedSecret->start($this->jobList);
+	}
+
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataTestRun')]
 	public function testRun(int $statusCode): void {
 		$target = 'targetURL';
