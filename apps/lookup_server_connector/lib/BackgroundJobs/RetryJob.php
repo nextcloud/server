@@ -101,6 +101,8 @@ class RetryJob extends Job {
 
 	#[\Override]
 	protected function run($argument): void {
+		// The DI container caches this instance, so $retainJob may still be set by the previous job of this cron run
+		$this->retainJob = false;
 		$user = $this->userManager->get($this->argument['userId']);
 		if (!$user instanceof IUser) {
 			// User does not exist anymore
