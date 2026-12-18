@@ -70,6 +70,7 @@ class Dispatcher {
 	 * @throws \Exception
 	 */
 	public function dispatch(Controller $controller, string $methodName): array {
+		$afterControllerDone = false;
 		try {
 			// prefill reflector with everything that's needed for the
 			// middlewares
@@ -113,10 +114,16 @@ class Dispatcher {
 				}
 			}
 
+			$response = $this->middlewareDispatcher->afterController(
+				$controller, $methodName, $response);
+			$afterControllerDone = true;
+
 			// if an exception appears, the middleware checks if it can handle the
 			// exception and creates a response. If no response is created, it is
 			// assumed that there's no middleware who can handle it and the error is
-			// thrown again
+			// thrown again. This also covers exceptions from afterController,
+			// e.g. the OCSException BruteForceMiddleware throws when a throttled
+			// response reaches the maximum delay.
 		} catch (\Exception $exception) {
 			$response = $this->middlewareDispatcher->afterException(
 				$controller, $methodName, $exception);
@@ -126,8 +133,10 @@ class Dispatcher {
 				$controller, $methodName, $exception);
 		}
 
-		$response = $this->middlewareDispatcher->afterController(
-			$controller, $methodName, $response);
+		if (!$afterControllerDone) {
+			$response = $this->middlewareDispatcher->afterController(
+				$controller, $methodName, $response);
+		}
 
 		// depending on the cache object the headers need to be changed
 		return [
