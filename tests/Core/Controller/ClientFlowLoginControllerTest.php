@@ -16,6 +16,7 @@ use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\IToken;
 use OC\Authentication\Token\TokenOrigin;
 use OC\Core\Controller\ClientFlowLoginController;
+use OCA\OAuth2\Db\AccessToken;
 use OCA\OAuth2\Db\AccessTokenMapper;
 use OCA\OAuth2\Db\Client;
 use OCA\OAuth2\Db\ClientMapper;
@@ -513,6 +514,119 @@ class ClientFlowLoginControllerTest extends TestCase {
 		$this->expectAppPasswordCreatedEvents();
 
 		$expected = new RedirectResponse($redirectUrl);
+		$this->assertEquals($expected, $this->clientFlowLoginController->generateAppPassword('MyStateToken', 'MyClientIdentifier'));
+	}
+
+	/**
+	 * A challenge stored for another client is not used, like the state.
+	 *
+	 * @testWith
+	 * ["MyClientIdentifier", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "MyOauthState"]
+	 * ["OtherClientIdentifier", null, ""]
+	 */
+	public function testGeneratePasswordWithPasswordForOauthClientStoresPkceChallenge(string $stateClientIdentifier, ?string $expectedCodeChallenge, string $expectedState): void {
+		$this->session
+			->method('get')
+			->willReturnMap([
+				['client.flow.state.token', 'MyStateToken'],
+				['oauth.state', ['clientIdentifier' => $stateClientIdentifier, 'state' => 'MyOauthState', 'codeChallenge' => str_repeat('a', 43)]],
+			]);
+		$calls = [
+			'client.flow.state.token',
+			'oauth.state',
+		];
+		$this->session
+			->method('remove')
+			->willReturnCallback(function ($key) use (&$calls): void {
+				$expected = array_shift($calls);
+				$this->assertEquals($expected, $key);
+			});
+		$this->session
+			->expects($this->once())
+			->method('getId')
+			->willReturn('SessionId');
+		$myToken = $this->createMock(IToken::class);
+		$myToken
+			->expects($this->once())
+			->method('getLoginName')
+			->willReturn('MyLoginName');
+		$this->tokenProvider
+			->expects($this->once())
+			->method('getToken')
+			->with('SessionId')
+			->willReturn($myToken);
+		$this->tokenProvider
+			->expects($this->once())
+			->method('getPassword')
+			->with($myToken, 'SessionId')
+			->willReturn('MyPassword');
+		$this->random
+			->method('generate')
+			->willReturnMap([
+				[72, ISecureRandom::CHAR_UPPER . ISecureRandom::CHAR_LOWER . ISecureRandom::CHAR_DIGITS, 'MyGeneratedToken'],
+				[128, ISecureRandom::CHAR_UPPER . ISecureRandom::CHAR_LOWER . ISecureRandom::CHAR_DIGITS, 'MyAccessCode'],
+			]);
+		$user = $this->createMock(IUser::class);
+		$user
+			->expects($this->once())
+			->method('getUID')
+			->willReturn('MyUid');
+		$this->userSession
+			->expects($this->once())
+			->method('getUser')
+			->willReturn($user);
+		$token = $this->createMock(IToken::class);
+		$token->method('getId')->willReturn(123);
+		$this->tokenProvider
+			->expects($this->once())
+			->method('generateToken')
+			->with(
+				'MyGeneratedToken',
+				'MyUid',
+				'MyLoginName',
+				'MyPassword',
+				'My OAuth client',
+				IToken::PERMANENT_TOKEN,
+				IToken::DO_NOT_REMEMBER,
+				null,
+				null,
+				TokenOrigin::OAuth2,
+			)
+			->willReturn($token);
+		$client = new Client();
+		$client->id = 42;
+		$client->name = 'My OAuth client';
+		$client->redirectUri = 'https://example.com/redirect.php';
+		$this->clientMapper
+			->expects($this->once())
+			->method('getByIdentifier')
+			->with('MyClientIdentifier')
+			->willReturn($client);
+		$this->crypto
+			->expects($this->once())
+			->method('encrypt')
+			->with('MyGeneratedToken', 'MyAccessCode')
+			->willReturn('EncryptedToken');
+		$this->timeFactory
+			->expects($this->once())
+			->method('now')
+			->willReturn((new \DateTimeImmutable())->setTimestamp(100));
+		$this->accessTokenMapper
+			->expects($this->once())
+			->method('insert')
+			->with($this->callback(function (AccessToken $accessToken) use ($expectedCodeChallenge) {
+				return $accessToken->codeChallenge === $expectedCodeChallenge
+					&& $accessToken->hashedCode === hash('sha512', 'MyAccessCode');
+			}));
+		$this->config
+			->expects($this->once())
+			->method('getSystemValueBool')
+			->with('oauth2.enable_oc_clients', false)
+			->willReturn(false);
+
+		$this->expectAppPasswordCreatedEvents();
+
+		$expected = new RedirectResponse('https://example.com/redirect.php?state=' . $expectedState . '&code=MyAccessCode');
 		$this->assertEquals($expected, $this->clientFlowLoginController->generateAppPassword('MyStateToken', 'MyClientIdentifier'));
 	}
 
