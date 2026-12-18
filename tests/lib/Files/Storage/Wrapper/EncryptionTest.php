@@ -1300,9 +1300,14 @@ class EncryptionTest extends Storage {
 		$sourceStorage->expects($this->once())
 			->method('is_dir')
 			->with('files/shared/folder')
-			->willReturn(true);
-		$sourceStorage->method('opendir')
 			->willReturn(false);
+		$sourceStorage->method('fopen')
+			->willReturnCallback(fn (string $path, string $mode) => fopen(Server::get(ITempManager::class)->getTemporaryFile(), $mode));
+		$sourceCache = $this->createMock(ICache::class);
+		$sourceCache->method('get')
+			->willReturn(['encrypted' => true, 'encryptedVersion' => 1]);
+		$sourceStorage->method('getCache')
+			->willReturn($sourceCache);
 
 		foreach ($wrappers as [$type, $root]) {
 			$sourceStorage = match ($type) {
@@ -1421,14 +1426,17 @@ class EncryptionTest extends Storage {
 
 	public static function dataCopyBetweenStorageFileKey(): array {
 		return [
-			'a copy gets a file key of its own' => ['source.txt', 'target.txt', false, false],
-			'a moved file keeps its file key' => ['source.txt', 'target.txt', true, true],
-			'a copy from one trash bin to another keeps the file key' => ['files_trashbin/file.txt.d1', 'files_trashbin/file.txt.d1', false, true],
+			'a copy gets a file key of its own' => ['source.txt', 'target.txt', false, ['encrypted' => true, 'encryptedVersion' => 1], false],
+			'a moved file keeps its file key' => ['source.txt', 'target.txt', true, ['encrypted' => true, 'encryptedVersion' => 1], true],
+			'a moved file without a cache entry gets a file key of its own' => ['source.txt', 'target.txt', true, false, false],
+			// the versions are encrypted, as the mocked encryption module encrypts every path
+			'a moved file that is not encrypted keeps the key of its versions' => ['source.txt', 'target.txt', true, ['encrypted' => false, 'encryptedVersion' => 0], true],
+			'a copy from one trash bin to another keeps the file key' => ['files_trashbin/file.txt.d1', 'files_trashbin/file.txt.d1', false, ['encrypted' => true, 'encryptedVersion' => 1], true],
 		];
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataCopyBetweenStorageFileKey')]
-	public function testCopyBetweenStorageFileKey(string $sourceInternalPath, string $targetInternalPath, bool $isRename, bool $keepsFileKey): void {
+	public function testCopyBetweenStorageFileKey(string $sourceInternalPath, string $targetInternalPath, bool $isRename, array|false $sourceCacheEntry, bool $keepsFileKey): void {
 		$storage2 = $this->createMock(Temporary::class);
 		$storage2->method('fopen')
 			->willReturnCallback(function ($path, $mode) {
@@ -1440,8 +1448,13 @@ class EncryptionTest extends Storage {
 		$storage2->method('getMountOption')
 			->with('mount_point')
 			->willReturn('/source');
+		$storage2->method('getOwner')
+			->willReturn('owner');
+		$sourceCache = $this->createMock(ICache::class);
+		$sourceCache->method('get')
+			->willReturn($sourceCacheEntry);
 		$storage2->method('getCache')
-			->willReturn($this->createMock(ICache::class));
+			->willReturn($sourceCache);
 		$this->sourceStorage->mkdir('files_trashbin');
 
 		$this->keyStore->expects($keepsFileKey ? $this->once() : $this->never())
