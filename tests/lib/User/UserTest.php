@@ -39,7 +39,6 @@ use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 use Test\Util\User\Dummy;
 
-#[Group(name: 'DB')]
 class UserTest extends TestCase {
 	protected IEventDispatcher&MockObject $dispatcher;
 
@@ -98,6 +97,7 @@ class UserTest extends TestCase {
 		$this->assertEquals('foo', $user->getDisplayName());
 	}
 
+	#[Group('DB')]
 	public function testSetPassword(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');
@@ -182,6 +182,7 @@ class UserTest extends TestCase {
 		$this->assertTrue($user->canChangeAvatar());
 	}
 
+	#[Group('DB')]
 	public function testDelete(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');
@@ -194,6 +195,7 @@ class UserTest extends TestCase {
 		$this->assertTrue($user->delete());
 	}
 
+	#[Group('DB')]
 	public function testDeleteWithDifferentHome(): void {
 		$homeProvider = Server::get(ObjectHomeMountProvider::class);
 		$user = $this->createMock(IUser::class);
@@ -342,7 +344,7 @@ class UserTest extends TestCase {
 	}
 
 	/**
-	 * don't allow display names containing whitespaces only
+	 * A whitespace-only value clears a stored display name. With nothing stored it is a no-op.
 	 */
 	public function testSetDisplayNameEmpty(): void {
 		$backend = $this->createMock(Database::class);
@@ -350,10 +352,59 @@ class UserTest extends TestCase {
 		$backend->expects($this->any())
 			->method('implementsActions')
 			->willReturnCallback(static fn (int $actions): bool => $actions === \OC\User\Backend::SET_DISPLAYNAME);
+		$backend->expects($this->never())
+			->method('setDisplayName');
 
 		$user = new User('foo', $backend, $this->dispatcher);
 		$this->assertFalse($user->setDisplayName(' '));
+		$this->assertSame('', $user->getDisplayLabel());
 		$this->assertEquals('foo', $user->getDisplayName());
+	}
+
+	public function testSetDisplayNameClearsStoredName(): void {
+		$backend = $this->createMock(Database::class);
+
+		$backend->expects($this->any())
+			->method('implementsActions')
+			->willReturnCallback(static fn (int $actions): bool => $actions === \OC\User\Backend::SET_DISPLAYNAME || $actions === \OC\User\Backend::GET_DISPLAYNAME);
+		$backend->method('getDisplayLabel')->willReturn('Foo');
+		$backend->method('getDisplayName')->willReturn('Foo');
+		$backend->expects($this->once())
+			->method('setDisplayName')
+			->with('foo', '')
+			->willReturn(true);
+
+		$this->dispatcher->expects($this->once())
+			->method('dispatchTyped')
+			->with($this->callback(function (Event $event): bool {
+				return $event instanceof UserChangedEvent
+					&& $event->getFeature() === 'displayName'
+					&& $event->getValue() === 'foo'
+					&& $event->getOldValue() === 'Foo';
+			}));
+
+		$user = new User('foo', $backend, $this->dispatcher);
+		$this->assertTrue($user->setDisplayName(''));
+		$this->assertSame('', $user->getDisplayLabel());
+		$this->assertSame('foo', $user->getDisplayName());
+	}
+
+	public function testSetDisplayNameStoresUserId(): void {
+		$backend = $this->createMock(Database::class);
+
+		$backend->expects($this->any())
+			->method('implementsActions')
+			->willReturnCallback(static fn (int $actions): bool => $actions === \OC\User\Backend::SET_DISPLAYNAME);
+		$backend->method('getDisplayLabel')->willReturn('');
+		$backend->expects($this->once())
+			->method('setDisplayName')
+			->with('foo', 'foo')
+			->willReturn(true);
+
+		$user = new User('foo', $backend, $this->dispatcher);
+		$this->assertTrue($user->setDisplayName('foo'));
+		$this->assertSame('foo', $user->getDisplayLabel());
+		$this->assertSame('foo', $user->getDisplayName());
 	}
 
 	public function testSetDisplayNameNotSupported(): void {
@@ -371,6 +422,7 @@ class UserTest extends TestCase {
 		$this->assertEquals('foo', $user->getDisplayName());
 	}
 
+	#[Group('DB')]
 	public function testSetPasswordHooks(): void {
 		$hooksCalled = 0;
 
@@ -415,6 +467,7 @@ class UserTest extends TestCase {
 		];
 	}
 
+	#[Group('DB')]
 	#[DataProvider(methodName: 'dataDeleteEvent')]
 	public function testDeleteEvent(bool $result, int $expectedHooks): void {
 		$hooksCalled = 0;
@@ -527,6 +580,7 @@ class UserTest extends TestCase {
 		$this->assertEquals($expectedHooks, $hooksCalled);
 	}
 
+	#[Group('DB')]
 	public function testDeleteRefusedByBackendKeepsAvatarAndCredentials(): void {
 		$backend = new class extends Dummy {
 			#[\Override]
@@ -559,6 +613,7 @@ class UserTest extends TestCase {
 		}
 	}
 
+	#[Group('DB')]
 	public function testDeleteRecoverState() {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');
@@ -626,6 +681,7 @@ class UserTest extends TestCase {
 		$this->assertEquals($cloudId, $user->getCloudId());
 	}
 
+	#[Group('DB')]
 	public function testSetEMailAddressEmpty(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');
@@ -651,6 +707,7 @@ class UserTest extends TestCase {
 		$user->setSystemEMailAddress('');
 	}
 
+	#[Group('DB')]
 	public function testSetEMailAddress(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');
@@ -698,6 +755,7 @@ class UserTest extends TestCase {
 		$user->setSystemEMailAddress('foo@bar.com');
 	}
 
+	#[Group('DB')]
 	public function testSetQuota(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');
@@ -817,6 +875,7 @@ class UserTest extends TestCase {
 		$this->assertSame(42, $user->getLastLogin());
 	}
 
+	#[Group('DB')]
 	public function testSetEnabled(): void {
 		$backend = $this->createMock(\Test\Util\User\Dummy::class);
 		$backend->method('getBackendName')->willReturn('foo');

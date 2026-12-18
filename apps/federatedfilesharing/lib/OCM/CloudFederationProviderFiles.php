@@ -8,7 +8,6 @@
 namespace OCA\FederatedFileSharing\OCM;
 
 use OC\AppFramework\Http;
-use OC\Files\Filesystem;
 use OC\OCM\OCMSignatoryManager;
 use OC\OCM\Rfc9421SignatoryManager;
 use OCA\FederatedFileSharing\AddressHandler;
@@ -31,7 +30,9 @@ use OCP\Federation\ICloudFederationProviderManager;
 use OCP\Federation\ICloudFederationShare;
 use OCP\Federation\ICloudIdManager;
 use OCP\Federation\ISignedCloudFederationProvider;
+use OCP\Files\Folder;
 use OCP\Files\IFilenameValidator;
+use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
 use OCP\Files\NotFoundException;
 use OCP\HintException;
@@ -80,6 +81,7 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 		private readonly ISignatureManager $signatureManager,
 		private readonly OCMSignatoryManager $signatoryManager,
 		private readonly IAppConfig $appConfig,
+		private readonly IRootFolder $rootFolder,
 	) {
 	}
 
@@ -223,7 +225,7 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 						->setAffectedUser($shareWith)
 						->setLink($link)
 						->setObject('remote_share', (string)$externalShare->getId(), $name);
-					Server::get(IActivityManager::class)->publish($event);
+					$this->activityManager->publish($event);
 					$this->notifyAboutNewShare($shareWith, (string)$externalShare->getId(), $ownerFederatedId, $sharedByFederatedId, $name, $ownerDisplayName);
 
 					// If auto-accept is enabled, accept the share
@@ -240,7 +242,7 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 							->setAffectedUser($user->getUID())
 							->setLink($link)
 							->setObject('remote_share', (string)$externalShare->getId(), $name);
-						Server::get(IActivityManager::class)->publish($event);
+						$this->activityManager->publish($event);
 						$this->notifyAboutNewShare($user->getUID(), (string)$externalShare->getId(), $ownerFederatedId, $sharedByFederatedId, $name, $ownerDisplayName);
 
 						// If auto-accept is enabled, accept the share
@@ -520,7 +522,7 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 					->setSubject(RemoteShares::SUBJECT_REMOTE_SHARE_UNSHARED, [$owner->getId(), $path, $ownerDisplayName])
 					->setAffectedUser($user)
 					->setObject('remote_share', $share->getId(), $path);
-				Server::get(IActivityManager::class)->publish($event);
+				$this->activityManager->publish($event);
 			}
 		}
 
@@ -605,20 +607,19 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 	}
 
 	/**
-	 * @return list{?string, string} with internal path of the file and a absolute link to it
+	 * @return list{string, string} with internal path of the file and a absolute link to it
+	 * @throws NotFoundException
 	 */
 	private function getFile(IUser $user, int $fileSource): array {
-		$this->setupManager->setupForUser($user);
-
-		try {
-			$file = Filesystem::getPath($fileSource);
-		} catch (NotFoundException $e) {
-			$file = null;
+		$userFolder = $this->rootFolder->getUserFolder($user->getUID());
+		$node = $userFolder->getFirstNodeById($fileSource);
+		$file = $node === null ? null : $userFolder->getRelativePath($node->getPath());
+		if ($file === null) {
+			throw new NotFoundException('File ' . $fileSource . ' not found in the user folder');
 		}
-		$args = Filesystem::is_dir($file) ? ['dir' => $file] : ['dir' => dirname($file), 'scrollto' => $file];
-		$urlGenerator = Server::get(IURLGenerator::class);
-		$link = $urlGenerator->getAbsoluteURL(
-			$urlGenerator->linkTo('files', 'index.php', $args)
+		$args = $node instanceof Folder ? ['dir' => $file] : ['dir' => dirname($file), 'scrollto' => $file];
+		$link = $this->urlGenerator->getAbsoluteURL(
+			$this->urlGenerator->linkTo('files', 'index.php', $args)
 		);
 
 		return [$file, $link];

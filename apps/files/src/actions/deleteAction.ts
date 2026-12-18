@@ -4,7 +4,7 @@
  */
 
 import type { IFileAction } from '@nextcloud/files'
-import type { TriggeredActionContext } from '../utils/actionUtils.ts'
+import type { TriggeredActionContext, TriggeredBatchActionContext } from '../utils/actionUtils.ts'
 
 import CloseSvg from '@mdi/svg/svg/close.svg?raw'
 import NetworkOffSvg from '@mdi/svg/svg/network-off.svg?raw'
@@ -75,10 +75,11 @@ export const action: IFileAction = {
 		}
 	},
 
-	async execBatch({ nodes, view }) {
+	async execBatch({ nodes, view, trigger }: TriggeredBatchActionContext) {
 		let confirm = true
 
-		if (shouldAskForConfirmation()) {
+		// Deleting via the hotkey is easy to trigger by accident, so always confirm it
+		if (shouldAskForConfirmation() || trigger === 'hotkey') {
 			confirm = await askConfirmation(nodes, view)
 		} else if (nodes.length >= 5 && !canUnshareOnly(nodes) && !canDisconnectOnly(nodes)) {
 			confirm = await askConfirmation(nodes, view)

@@ -1,0 +1,31 @@
+{
+	"src/app/main.ts": {
+		"file": "app-main.mjs",
+		"isEntry": true,
+		"imports": ["_shared-abc.chunk.mjs", "_lazy-def.chunk.mjs"],
+		"css": ["app-main.css"]
+	},
+	"_shared-abc.chunk.mjs": {
+		"file": "shared-abc.chunk.mjs",
+		"imports": ["_base-123.chunk.mjs"],
+		"css": ["shared.css"]
+	},
+	"_lazy-def.chunk.mjs": {
+		"file": "lazy-def.chunk.mjs",
+		"imports": ["_base-123.chunk.mjs", "_shared-abc.chunk.mjs"],
+		"css": ["lazy.css", "shared.css"]
+	},
+	"_base-123.chunk.mjs": {
+		"file": "base-123.chunk.mjs",
+		"imports": ["_shared-abc.chunk.mjs"],
+		"css": ["base.css"]
+	},
+	"src/other/entry.ts": {
+		"file": "other-entry.mjs",
+		"isEntry": true,
+		"css": ["other.css"]
+	},
+	"style.css": {
+		"file": "style.css"
+	}
+}

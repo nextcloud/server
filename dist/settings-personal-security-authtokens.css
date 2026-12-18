@@ -1,12 +1,7 @@
 /* extracted by css-entry-points-plugin */
-@import './settings-settings-personal-security-authtokens-DL6-odJP.chunk.css';
+@import './settings-settings-personal-security-authtokens-BwvLqzCp.chunk.css';
 @import './common-useViewerProps-C_oBIsvc.chunk.css';
 @import './common-id-ChMZ0yGO.chunk.css';
-@import './common-NcFormBox-ybg-dlGk.chunk.css';
-@import './common-NcFormBoxItem-hWdbgJb9.chunk.css';
-@import './common-NcFormBoxButton-CU3OZMe1.chunk.css';
-@import './common-NcFormGroup-HivHPizg.chunk.css';
-@import './common-NcSettingsSection-D7mIRwIy.chunk.css';
 @import './common-ArrowRight-BotKuLqk.chunk.css';
 @import './common-logger-ycMdocT5-h-QzHxar.chunk.css';
 @import './common-NcPopover-CBXhbIir.chunk.css';
@@ -14,6 +9,11 @@
 @import './common-hu-D1I9Lx2l.chunk.css';
 @import './common-ne-B7Qo-5Z9.chunk.css';
 @import './common-th-DSwaX4xm.chunk.css';
+@import './common-NcFormBox-ybg-dlGk.chunk.css';
+@import './common-NcFormBoxItem-hWdbgJb9.chunk.css';
+@import './common-NcFormBoxButton-CU3OZMe1.chunk.css';
+@import './common-NcFormGroup-HivHPizg.chunk.css';
+@import './common-NcSettingsSection-D7mIRwIy.chunk.css';
 @import './common-NcActionButton-D0gubb8b.chunk.css';
 @import './common-NcActionCheckbox-BryDas_1.chunk.css';
 @import './common-MenuUp-BYmUGVlj.chunk.css';
@@ -21,4 +21,5 @@
 @import './common-Folder-C4Nh99fs.chunk.css';
 @import './common-NcCheckboxRadioSwitch-OgsO4jmK.chunk.css';
 @import './common-NcRadioGroup-XH-NqpP-.chunk.css';
+@import './common-index-BEcUzkBG.chunk.css';
 @import './common-NcPasswordField-BDMBGa9K.chunk.css';

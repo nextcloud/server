@@ -133,6 +133,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['fillStorageInfo'])
 			->getMock();
@@ -287,6 +288,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -699,6 +701,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -943,6 +946,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['editUser'])
 			->getMock();
@@ -1507,6 +1511,12 @@ class UsersControllerTest extends TestCase {
 		$user = $this->getMockBuilder(IUser::class)
 			->disableOriginalConstructor()
 			->getMock();
+		$user
+			->method('getUID')
+			->willReturn('NewUser');
+		$user
+			->method('getHome')
+			->willReturn($this->config->getSystemValueString('datadirectory', \OC::$SERVERROOT . '/data') . '/NewUser');
 		$this->userManager
 			->expects($this->once())
 			->method('createUser')
@@ -1675,6 +1685,10 @@ class UsersControllerTest extends TestCase {
 			->willReturn('Demo User');
 		$targetUser
 			->expects($this->once())
+			->method('getDisplayLabel')
+			->willReturn('Demo User');
+		$targetUser
+			->expects($this->once())
 			->method('getHome')
 			->willReturn('/var/www/newtcloud/data/UID');
 		$targetUser
@@ -1716,6 +1730,7 @@ class UsersControllerTest extends TestCase {
 			'email' => 'demo@nextcloud.com',
 			'displayname' => 'Demo User',
 			'display-name' => 'Demo User',
+			'displayLabel' => 'Demo User',
 			'phone' => 'phone',
 			'address' => 'address',
 			'website' => 'website',
@@ -1809,6 +1824,10 @@ class UsersControllerTest extends TestCase {
 			->method('getDisplayName')
 			->willReturn('Demo User');
 		$targetUser
+			->expects($this->once())
+			->method('getDisplayLabel')
+			->willReturn('Demo User');
+		$targetUser
 			->expects($this->never())
 			->method('getHome');
 		$targetUser
@@ -1864,6 +1883,7 @@ class UsersControllerTest extends TestCase {
 			'email' => 'demo@nextcloud.com',
 			'displayname' => 'Demo User',
 			'display-name' => 'Demo User',
+			'displayLabel' => 'Demo User',
 			'phone' => 'phone',
 			'address' => 'address',
 			'website' => 'website',
@@ -1992,6 +2012,10 @@ class UsersControllerTest extends TestCase {
 			->willReturn('Subadmin User');
 		$targetUser
 			->expects($this->once())
+			->method('getDisplayLabel')
+			->willReturn('Subadmin User');
+		$targetUser
+			->expects($this->once())
 			->method('getSystemEMailAddress')
 			->willReturn('subadmin@nextcloud.com');
 		$targetUser
@@ -2051,6 +2075,7 @@ class UsersControllerTest extends TestCase {
 			'email' => 'subadmin@nextcloud.com',
 			'displayname' => 'Subadmin User',
 			'display-name' => 'Subadmin User',
+			'displayLabel' => 'Subadmin User',
 			'phone' => 'phone',
 			'address' => 'address',
 			'website' => 'website',
@@ -3625,7 +3650,7 @@ class UsersControllerTest extends TestCase {
 		$this->assertArrayHasKey('language', $result->getData()['errors']);
 	}
 
-	public function testEditUserMultiFieldClearDisplayNameResetsToUserId(): void {
+	public function testEditUserMultiFieldClearDisplayName(): void {
 		$currentUser = $this->createMock(IUser::class);
 		$currentUser->method('getUID')->willReturn('admin');
 		$this->userSession->method('getUser')->willReturn($currentUser);
@@ -3643,8 +3668,7 @@ class UsersControllerTest extends TestCase {
 		$subAdmin = $this->createMock(ISubAdmin::class);
 		$this->groupManager->method('getSubAdmin')->willReturn($subAdmin);
 
-		// Clearing display name (empty string) should reset to userId
-		$targetUser->expects($this->once())->method('setDisplayName')->with('targetuser')->willReturn(true);
+		$targetUser->expects($this->once())->method('setDisplayName')->with('')->willReturn(true);
 
 		$result = $this->api->editUserMultiField('targetuser', displayName: '');
 		$this->assertSame(Http::STATUS_OK, $result->getStatus());
@@ -5159,6 +5183,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -5253,6 +5278,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -5775,6 +5801,7 @@ class UsersControllerTest extends TestCase {
 			$this->appManager,
 			$this->appConfig,
 			$this->groupDisplayNameCache,
+			Server::get(ISetupManager::class),
 		);
 
 		$this->assertSame([

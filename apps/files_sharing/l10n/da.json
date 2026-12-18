@@ -318,6 +318,8 @@
     "Shares from apps or other sources which are not included in internal or external shares." : "Delinger fra apps eller andre kilder, som ikke er med i interne eller eksterne delinger.",
     "Type names, teams, federated cloud IDs" : "Skriv navne, teams eller fødererede cloud-ID'er",
     "Type names or teams" : "Skriv navne eller teams",
+    "Type names or federated cloud IDs" : "Skriv navne eller fødererede cloud-ID'er",
+    "Type names" : "Skriv navne",
     "Type a federated cloud ID" : "Indtast et fødereret cloud-ID",
     "Type an email" : "Indtast en e-mail",
     "Type an email or federated cloud ID" : "Indtast en e-mail eller et fødereret cloud-ID",

@@ -378,6 +378,13 @@ export default class Config {
 	}
 
 	/**
+	 * Whether team support is available (Teams app enabled)
+	 */
+	get teamsEnabled(): boolean {
+		return loadState('files_sharing', 'teamsEnabled', false)
+	}
+
+	/**
 	 * Whether the new unified sharing dialog replaces the legacy inline sharing UI.
 	 * Derived from the server capabilities: when the unified sharing API is not
 	 * advertised (capability empty), the legacy inputs and menus are used instead.

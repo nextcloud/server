@@ -320,6 +320,8 @@ OC.L10N.register(
     "Shares from apps or other sources which are not included in internal or external shares." : "Jagamine rakendustest ja muudest allikatest, mis pole sisemise või välise jaosmeedia osa.",
     "Type names, teams, federated cloud IDs" : "Sisesta kasutajanimi, tiimi nimi, kasutajatunnus liitpilves",
     "Type names or teams" : "Sisesta kasutajanimi või tiimi nimi",
+    "Type names or federated cloud IDs" : "Sisesta nimed või kasutajatunnused liitpilves",
+    "Type names" : "Sisesta nimed",
     "Type a federated cloud ID" : "Sisesta kasutajatunnus liitpilves",
     "Type an email" : "Sisesta e-posti aadress",
     "Type an email or federated cloud ID" : "Sisesta e-posti aadress või kasutajatunnus liitpilves",

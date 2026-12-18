@@ -12,15 +12,16 @@ use OC\Files\FileInfo;
 use OCA\Files_Trashbin\Db\TrashMetadata;
 use OCA\Files_Trashbin\Db\TrashMetadataMapper;
 use OCP\Constants;
+use OCP\Federation\ICloudIdManager;
 use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\FileInfo as IFileInfo;
 use OCP\Files\Folder;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
-use OCP\Files\Mount\IMountPoint;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
-use OCP\Files\Storage\IStorage;
+use OCP\IUser;
+use OCP\IUserManager;
 use OCP\Util;
 
 /**
@@ -31,6 +32,8 @@ class TrashListing {
 		private readonly IRootFolder $rootFolder,
 		private readonly TrashMetadataMapper $metadataMapper,
 		private readonly IMimeTypeDetector $mimeTypeDetector,
+		private readonly IUserManager $userManager,
+		private readonly ICloudIdManager $cloudIdManager,
 	) {
 	}
 
@@ -80,7 +83,7 @@ class TrashListing {
 	 *                    or empty to retrieve the root of the trashbin
 	 * @param string $sortAttribute attribute to sort on or empty to disable sorting
 	 * @param bool $sortDescending true for descending sort, false otherwise
-	 * @return \OCP\Files\FileInfo[]
+	 * @return list<IFileInfo>
 	 */
 	public function getTrashFiles(string $dir, string $user, string $sortAttribute = '', bool $sortDescending = false): array {
 		$folder = $this->getTrashDirectory($dir, $user);
@@ -88,31 +91,10 @@ class TrashListing {
 			return [];
 		}
 
-		$isRoot = self::isRoot($dir);
-		$metadataByFileId = [];
-		$metadataByName = [];
-		if ($isRoot) {
-			foreach ($this->metadataMapper->findAllForUser($user) as $metadata) {
-				if ($metadata->fileId !== null) {
-					$metadataByFileId[$metadata->fileId] = $metadata;
-				} else {
-					$metadataByName[$metadata->name][$metadata->getTimestamp()] = $metadata;
-				}
-			}
-		}
-
-		$result = [];
-		$storage = $folder->getStorage();
-		foreach ($storage->getCache()->getFolderContentsById($folder->getId()) as $entry) {
-			$metadata = null;
-			if ($isRoot) {
-				$timestamp = self::getDeletionTimestamp($entry->getName(), $dir);
-				$metadata = $metadataByFileId[$entry->getId()]
-					?? $metadataByName[self::getOriginalName($entry->getName(), $timestamp)][(int)$timestamp]
-					?? null;
-			}
-			$result[] = $this->buildFileInfo($entry, $dir, $metadata, $folder->getPath(), $storage, $folder->getInternalPath(), $folder->getMountPoint());
-		}
+		$result = array_values(array_map(
+			fn (ICacheEntry $entry): FileInfo => $this->buildFileInfo($entry, $dir, $folder),
+			$folder->getStorage()->getCache()->getFolderContentsById($folder->getId()),
+		));
 
 		if ($sortAttribute !== '') {
 			return self::sortFiles($result, $sortAttribute, $sortDescending);
@@ -120,30 +102,115 @@ class TrashListing {
 		return $result;
 	}
 
-	public function getTrashFile(string $dir, string $user, string $name): ?FileInfo {
-		$userRoot = $this->rootFolder->getUserFolder($user)->getParent();
+	/**
+	 * List the items in the root of the trash bin of a user, or in a deleted folder
+	 *
+	 * @return list<ITrashItem>
+	 */
+	public function getTrashItems(ITrashBackend $backend, IUser $user, ?ITrashItem $parent = null): array {
+		$folder = $this->getTrashDirectory($parent?->getTrashPath() ?? '/', $user->getUID());
+		if ($folder === null) {
+			return [];
+		}
+		$entries = array_values($folder->getStorage()->getCache()->getFolderContentsById($folder->getId()));
+
+		if ($parent !== null) {
+			return array_map(function (ICacheEntry $entry) use ($backend, $user, $folder, $parent): ITrashItem {
+				$fileInfo = $this->buildFileInfo($entry, $parent->getTrashPath(), $folder);
+				return new TrashItem(
+					$backend,
+					$parent->getOriginalLocation() . '/' . $fileInfo->getName(),
+					$fileInfo->getMtime(),
+					$parent->getTrashPath() . '/' . $entry->getName(),
+					$fileInfo,
+					$user,
+					$parent->getDeletedBy(),
+				);
+			}, $entries);
+		}
+
+		$metadataByFileId = [];
+		$metadataByName = [];
+		foreach ($this->metadataMapper->findAllForUser($user->getUID()) as $metadata) {
+			if ($metadata->fileId !== null) {
+				$metadataByFileId[$metadata->fileId] = $metadata;
+			} else {
+				$metadataByName[$metadata->name][$metadata->getTimestamp()] = $metadata;
+			}
+		}
+
+		return array_map(function (ICacheEntry $entry) use ($backend, $user, $folder, $metadataByFileId, $metadataByName): ITrashItem {
+			$timestamp = self::getDeletionTimestamp($entry->getName(), '/');
+			$metadata = $metadataByFileId[$entry->getId()]
+				?? $metadataByName[self::getOriginalName($entry->getName(), $timestamp)][(int)$timestamp]
+				?? null;
+			return $this->buildRootItem($backend, $user, $entry, $folder, $metadata);
+		}, $entries);
+	}
+
+	/**
+	 * Get an item in the root of the trash bin of a user by its name in the trash bin
+	 */
+	public function getTrashRootItem(ITrashBackend $backend, IUser $user, string $name): ?ITrashItem {
+		$trashRoot = $this->getTrashDirectory('/', $user->getUID());
+		if ($trashRoot === null) {
+			return null;
+		}
 		try {
-			$node = $userRoot->get('files_trashbin/files/' . ltrim(rtrim($dir, '/') . '/' . $name, '/'));
+			$node = $trashRoot->get($name);
 		} catch (NotFoundException|NotPermittedException) {
 			return null;
 		}
 
-		$metadata = null;
-		if (self::isRoot($dir)) {
-			$timestamp = self::getDeletionTimestamp($node->getName(), $dir);
-			$metadata = $this->metadataMapper->findForItem($user, $node->getId(), self::getOriginalName($node->getName(), $timestamp), (int)$timestamp);
+		$timestamp = self::getDeletionTimestamp($node->getName(), '/');
+		$metadata = $this->metadataMapper->findForItem($user->getUID(), $node->getId(), self::getOriginalName($node->getName(), $timestamp), (int)$timestamp);
+		return $this->buildRootItem($backend, $user, $node->getData(), $trashRoot, $metadata);
+	}
+
+	private function buildRootItem(ITrashBackend $backend, IUser $user, ICacheEntry $entry, Folder $trashRoot, ?TrashMetadata $metadata): ITrashItem {
+		$fileInfo = $this->buildFileInfo($entry, '/', $trashRoot);
+		$location = rtrim($metadata?->location ?? '', '/');
+		$originalName = $metadata?->name ?? self::getOriginalName($entry->getName(), self::getDeletionTimestamp($entry->getName(), '/'));
+		$originalLocation = match ($location) {
+			'' => $fileInfo->getName(),
+			'.' => $originalName,
+			default => $location . '/' . $originalName,
+		};
+
+		return new TrashItem(
+			$backend,
+			$originalLocation,
+			$fileInfo->getMtime(),
+			'/' . $entry->getName(),
+			$fileInfo,
+			$user,
+			$this->resolveDeletedBy($metadata?->deletedBy),
+		);
+	}
+
+	/**
+	 * Resolve the user that deleted a trash item. Files deleted by a federated share
+	 * recipient only carry the recipient's remote cloud ID, which no local IUserManager
+	 * backend can resolve, so fall back to a display-only user for the cloud ID in that
+	 * case instead of leaving the item without an "Unknown" deleted by user.
+	 */
+	private function resolveDeletedBy(?string $uid): ?IUser {
+		if ($uid === null || $uid === '') {
+			return null;
 		}
 
-		$parentInternalPath = dirname($node->getInternalPath());
-		return $this->buildFileInfo(
-			$node->getData(),
-			$dir,
-			$metadata,
-			dirname($node->getPath()),
-			$node->getStorage(),
-			$parentInternalPath === '.' ? '' : $parentInternalPath,
-			$node->getMountPoint(),
-		);
+		$user = $this->userManager->get($uid);
+		if ($user !== null) {
+			return $user;
+		}
+
+		try {
+			$cloudId = $this->cloudIdManager->resolveCloudId($uid);
+		} catch (\InvalidArgumentException) {
+			return null;
+		}
+
+		return $this->userManager->getFederatedUser($cloudId);
 	}
 
 	/**
@@ -187,19 +254,13 @@ class TrashListing {
 		return substr($entryName, 0, -strlen($timestamp) - 2);
 	}
 
-	private function buildFileInfo(ICacheEntry $entry, string $dir, ?TrashMetadata $metadata, string $parentPath, IStorage $storage, string $parentInternalPath, IMountPoint $mount): FileInfo {
+	private function buildFileInfo(ICacheEntry $entry, string $dir, Folder $parent): FileInfo {
 		$entryName = $entry->getName();
-		$name = $entryName;
-		if (self::isRoot($dir)) {
-			$name = pathinfo($entryName, PATHINFO_FILENAME);
-		}
-		$timestamp = self::getDeletionTimestamp($entryName, $dir);
-		$originalPath = rtrim($metadata?->location ?? '', '/');
-		$originalName = $metadata?->name ?? self::getOriginalName($entryName, $timestamp);
+		$name = self::isRoot($dir) ? pathinfo($entryName, PATHINFO_FILENAME) : $entryName;
 		$type = $entry->getMimeType() === ICacheEntry::DIRECTORY_MIMETYPE ? 'dir' : 'file';
-		$i = [
+		$data = [
 			'name' => $name,
-			'mtime' => $timestamp,
+			'mtime' => self::getDeletionTimestamp($entryName, $dir),
 			'mimetype' => $type === 'dir' ? 'httpd/unix-directory' : $this->mimeTypeDetector->detectPath($name),
 			'type' => $type,
 			'directory' => ($dir === '/') ? '' : $dir,
@@ -208,14 +269,6 @@ class TrashListing {
 			'permissions' => Constants::PERMISSION_ALL - Constants::PERMISSION_SHARE,
 			'fileid' => $entry->getId(),
 		];
-		if ($originalPath) {
-			if ($originalPath !== '.') {
-				$i['extraData'] = $originalPath . '/' . $originalName;
-			} else {
-				$i['extraData'] = $originalName;
-			}
-		}
-		$i['deletedBy'] = $metadata?->deletedBy;
-		return new FileInfo($parentPath . '/' . $i['name'], $storage, $parentInternalPath . '/' . $i['name'], $i, $mount);
+		return new FileInfo($parent->getPath() . '/' . $name, $parent->getStorage(), $parent->getInternalPath() . '/' . $name, $data, $parent->getMountPoint());
 	}
 }

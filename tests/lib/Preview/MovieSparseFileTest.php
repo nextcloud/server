@@ -11,9 +11,22 @@ namespace Test\Preview;
 
 use OC\Preview\Movie;
 use OCP\Files\File;
+use OCP\Files\Storage\IStorage;
 use Test\TestCase;
 
 class MovieSparseFileTest extends TestCase {
+	public function testUnreadableRemoteMovieHasNoThumbnail(): void {
+		$file = $this->createStub(File::class);
+		$file->method('getSize')->willReturn(11 * 1024 * 1024);
+		$file->method('fopen')->willReturn(false);
+		$storage = $this->createStub(IStorage::class);
+		$storage->method('isLocal')->willReturn(false);
+		$file->method('getStorage')->willReturn($storage);
+
+		$movie = new Movie(['movieBinary' => 'ffmpeg']);
+		$this->assertNull($movie->getThumbnail($file, 256, 256));
+	}
+
 	public function testInvalid64BitAtomSizeClosesTheStream(): void {
 		// An 'ftyp' atom, then an atom announcing a 64 bit size that is 0
 		$content = pack('N', 8) . 'ftyp' . pack('N', 1) . 'mdat' . str_repeat("\0", 8);
