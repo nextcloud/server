@@ -83,6 +83,20 @@ class AccountManager implements IAccountManager {
 		self::PROPERTY_WEBSITE => self::SCOPE_LOCAL,
 	];
 
+	/**
+	 * Properties core depends on. They are always enabled, whatever the
+	 * `profile_enabled_properties` system config says.
+	 */
+	private const REQUIRED_PROPERTIES = [
+		self::PROPERTY_AVATAR,
+		self::PROPERTY_DISPLAYNAME,
+		self::PROPERTY_EMAIL,
+		self::PROPERTY_PROFILE_ENABLED,
+	];
+
+	/** @var list<string> */
+	private array $disabledProperties;
+
 	public function __construct(
 		private IDBConnection $connection,
 		private IConfig $config,
@@ -99,6 +113,27 @@ class AccountManager implements IAccountManager {
 		private IClientService $clientService,
 	) {
 		$this->internalCache = new CappedMemoryCache();
+
+		$optional = array_values(array_diff([...self::ALLOWED_PROPERTIES, self::COLLECTION_EMAIL], self::REQUIRED_PROPERTIES));
+		$enabled = $this->config->getSystemValue('profile_enabled_properties', $optional);
+		if (!is_array($enabled)) {
+			$this->logger->warning('profile_enabled_properties must be a list of property names, all account properties stay enabled');
+			$enabled = $optional;
+		}
+
+		// A misspelled property should invalidate the entire list, falling back to enabling all properties to prevent unintended data loss.
+		$known = [...self::ALLOWED_PROPERTIES, self::COLLECTION_EMAIL];
+		$unknown = array_values(array_filter($enabled, static fn (mixed $name): bool => !in_array($name, $known, true)));
+		if ($unknown !== []) {
+			$this->logger->warning('profile_enabled_properties contains unknown property names, all account properties stay enabled', [
+				'unknown' => $unknown,
+				'known' => $known,
+			]);
+			$enabled = $optional;
+		}
+
+		// Required properties are always enabled
+		$this->disabledProperties = array_values(array_diff($optional, $enabled));
 	}
 
 	/**
@@ -218,7 +253,41 @@ class AccountManager implements IAccountManager {
 	}
 
 	#[\Override]
+	public function getDisabledProperties(): array {
+		return $this->disabledProperties;
+	}
+
+	#[\Override]
+	public function isPropertyEnabled(string $property): bool {
+		return !in_array($property, $this->getDisabledProperties(), true);
+	}
+
+	/**
+	 * Empty all disabled properties of the account, so that their data is
+	 * neither exposed nor stored.
+	 */
+	private function clearDisabledProperties(IAccount $account): void {
+		foreach ($this->getDisabledProperties() as $name) {
+			if ($this->isCollection($name)) {
+				$account->setPropertyCollection(new AccountPropertyCollection($name));
+				continue;
+			}
+			try {
+				$account->getProperty($name)
+					->setValue('')
+					->setVerified(self::NOT_VERIFIED);
+			} catch (PropertyDoesNotExistException) {
+				// nothing to clear
+			}
+		}
+	}
+
+	#[\Override]
 	public function searchUsers(string $property, array $values): array {
+		if (!$this->isPropertyEnabled($property)) {
+			return [];
+		}
+
 		// the value col is limited to 255 bytes. It is used for searches only.
 		$values = array_map(function (string $value) {
 			return Util::shortenMultibyteString($value, 255);
@@ -670,6 +739,9 @@ class AccountManager implements IAccountManager {
 			$property = $account->getProperty(self::PROPERTY_DISPLAYNAME);
 			$account->setProperty(self::PROPERTY_DISPLAYNAME, $user->getDisplayName(), $property->getScope(), $property->getVerified());
 		}
+		// Values stored before a property was disabled are never handed out.
+		// They are removed from the database on the next updateAccount().
+		$this->clearDisabledProperties($account);
 		$this->internalCache->set($user->getUID(), $account);
 		return $account;
 	}
@@ -835,6 +907,7 @@ class AccountManager implements IAccountManager {
 
 	#[\Override]
 	public function updateAccount(IAccount $account): void {
+		$this->clearDisabledProperties($account);
 		$this->testValueLengths(iterator_to_array($account->getAllProperties()), true);
 		try {
 			$property = $account->getProperty(self::PROPERTY_PHONE);
