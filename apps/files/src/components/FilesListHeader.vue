@@ -38,6 +38,11 @@ export default {
 			type: Object as PropType<View>,
 			required: true,
 		},
+
+		deferRender: {
+			type: Boolean,
+			default: false,
+		},
 	},
 
 	setup() {
@@ -47,6 +52,10 @@ export default {
 		return {
 			queue,
 		}
+	},
+
+	data() {
+		return { rendered: false }
 	},
 
 	computed: {
@@ -62,28 +71,33 @@ export default {
 			}
 			// If the header is enabled, we need to render it
 			logger.debug(`Enabled ${this.header.id} FilesListHeader`, { header: this.header })
+			if (this.deferRender && !this.rendered) {
+				this.renderHeader()
+				return
+			}
 			this.queueUpdate(this.currentFolder, this.currentView)
 		},
 
 		currentFolder(folder: Folder) {
 			// This method can be used to queue an update of the header
 			// It will ensure that the header is only updated once at a time
-			this.queueUpdate(folder, this.currentView)
+			if (!this.deferRender || this.rendered) {
+				this.queueUpdate(folder, this.currentView)
+			}
 		},
 
 		currentView(view: View) {
-			this.queueUpdate(this.currentFolder, view)
+			if (!this.deferRender || this.rendered) {
+				this.queueUpdate(this.currentFolder, view)
+			}
 		},
 	},
 
 	mounted() {
 		logger.debug(`Mounted ${this.header.id} FilesListHeader`, { header: this.header })
-		const initialRender = () => this.header.render(this.$refs.mount as HTMLElement, this.currentFolder, this.currentView)
-		this.queue.add(initialRender).then(() => {
-			logger.debug(`Rendered ${this.header.id} FilesListHeader`, { header: this.header })
-		}).catch((error) => {
-			logger.error(`Error rendering ${this.header.id} FilesListHeader`, { header: this.header, error })
-		})
+		if (!this.deferRender || this.enabled) {
+			this.renderHeader()
+		}
 	},
 
 	unmounted() {
@@ -91,6 +105,16 @@ export default {
 	},
 
 	methods: {
+		renderHeader() {
+			this.rendered = true
+			const initialRender = () => this.header.render(this.$refs.mount as HTMLElement, this.currentFolder, this.currentView)
+			this.queue.add(initialRender).then(() => {
+				logger.debug(`Rendered ${this.header.id} FilesListHeader`, { header: this.header })
+			}).catch((error) => {
+				logger.error(`Error rendering ${this.header.id} FilesListHeader`, { header: this.header, error })
+			})
+		},
+
 		queueUpdate(currentFolder: Folder, currentView: View) {
 			// This method can be used to queue an update of the header
 			// It will ensure that the header is only updated once at a time

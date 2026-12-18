@@ -423,8 +423,8 @@ export default defineComponent({
 <style lang="scss">
 // Allow right click to define the position of the menu
 // only if defined, a closing menu keeps its own copy of the position
-main.app-content[style*="mouse-pos-x"] .v-popper__popper,
-main.app-content .v-popper__popper[style*="mouse-pos-x"] {
+.app-content[style*="mouse-pos-x"] .v-popper__popper,
+.app-content .v-popper__popper[style*="mouse-pos-x"] {
 	transform: translate3d(var(--mouse-pos-x), var(--mouse-pos-y), 0px) !important;
 
 	// If the menu is too close to the bottom, its bottom edge is aligned with the cursor

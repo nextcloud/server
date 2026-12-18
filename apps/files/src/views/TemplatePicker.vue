@@ -234,7 +234,7 @@ export default defineComponent({
 		},
 
 		async createFile(templateFields = []) {
-			const currentDirectory = new URL(window.location.href).searchParams.get('dir') || '/'
+			const currentDirectory = String(window.OCP.Files.Router.query.dir || '/')
 
 			// If the file doesn't have an extension, add the default one
 			if (this.nameWithoutExt === this.name) {
