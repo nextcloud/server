@@ -9,8 +9,11 @@ declare(strict_types=1);
 namespace OCA\DAV\Tests\unit\Connector\Sabre;
 
 use OC\Files\View;
+use OCA\DAV\Connector\Sabre\File;
 use OCA\DAV\Connector\Sabre\QuotaPlugin;
 use OCP\Files\FileInfo;
+use Sabre\DAV\SimpleCollection;
+use Sabre\DAV\Tree;
 use Test\TestCase;
 
 class QuotaPluginTest extends TestCase {
@@ -39,18 +42,50 @@ class QuotaPluginTest extends TestCase {
 		$this->init($quota);
 
 		$this->server->httpRequest = new \Sabre\HTTP\Request('POST', 'dummy.file', $headers);
-		$result = $this->plugin->checkQuota('');
+		$result = $this->plugin->checkQuota('', 0);
 		$this->assertTrue($result);
 	}
 
-	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'quotaExceededProvider')]
-	public function testCheckExceededQuota(int $quota, array $headers): void {
-		$this->expectException(\Sabre\DAV\Exception\InsufficientStorage::class);
+	public function testCheckExceededQuota(): void {
+		$quota = 10;
 
 		$this->init($quota);
 
-		$this->server->httpRequest = new \Sabre\HTTP\Request('POST', 'dummy.file', $headers);
-		$this->plugin->checkQuota('');
+		$this->plugin->checkQuota('', $quota);
+
+		$this->expectException(\Sabre\DAV\Exception\InsufficientStorage::class);
+
+		$this->plugin->checkQuota('', $quota + 1);
+	}
+
+	public static function moveCopyEventProvider(): array {
+		return [['beforeMove'], ['beforeCopy']];
+	}
+
+	/**
+	 * Restoring from the trash bin or versions moves into a collection that is not a files node.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'moveCopyEventProvider')]
+	public function testMoveCopyIntoNonNodeCollection(string $event): void {
+		$view = $this->createMock(View::class);
+		$view->expects($this->never())
+			->method('free_space');
+
+		$tree = $this->createMock(Tree::class);
+		$tree->method('nodeExists')
+			->willReturn(false);
+		$tree->method('getNodeForPath')
+			->willReturnMap([
+				['trashbin/user/trash/file.txt', $this->createMock(File::class)],
+				['trashbin/user/restore', new SimpleCollection('restore')],
+			]);
+
+		$this->server = new \Sabre\DAV\Server();
+		$this->server->tree = $tree;
+		$this->plugin = new QuotaPlugin($view);
+		$this->plugin->initialize($this->server);
+
+		$this->assertTrue($this->plugin->$event('trashbin/user/trash/file.txt', 'trashbin/user/restore/file.txt'));
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'quotaOkayProvider')]
@@ -58,7 +93,7 @@ class QuotaPluginTest extends TestCase {
 		$this->init($quota, 'sub/test.txt');
 
 		$this->server->httpRequest = new \Sabre\HTTP\Request('POST', 'dummy.file', $headers);
-		$result = $this->plugin->checkQuota('/sub/test.txt');
+		$result = $this->plugin->checkQuota('/sub/test.txt', 0);
 		$this->assertTrue($result);
 	}
 
@@ -78,14 +113,6 @@ class QuotaPluginTest extends TestCase {
 			[FileInfo::SPACE_UNLIMITED, ['X-EXPECTED-ENTITY-LENGTH' => '1024']],
 			[FileInfo::SPACE_UNLIMITED, ['CONTENT-LENGTH' => '512']],
 			[FileInfo::SPACE_UNLIMITED, ['OC-TOTAL-LENGTH' => '1024', 'CONTENT-LENGTH' => '512']],
-		];
-	}
-
-	public static function quotaExceededProvider(): array {
-		return [
-			[1023, ['X-EXPECTED-ENTITY-LENGTH' => '1024']],
-			[511, ['CONTENT-LENGTH' => '512']],
-			[2047, ['OC-TOTAL-LENGTH' => '2048', 'CONTENT-LENGTH' => '1024']],
 		];
 	}
 
