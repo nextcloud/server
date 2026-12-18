@@ -105,6 +105,30 @@ class AddressBookImplTest extends TestCase {
 		$this->assertSame(2, count($result));
 	}
 
+	public function testSearchSkipsUnexpectedContent(): void {
+		$this->backend->expects($this->once())->method('search')
+			->willReturn([
+				[
+					'uri' => 'nested.vcf',
+					'carddata' => "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:nested\r\nFN:Nested Component\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nEND:VALARM\r\nEND:VCARD\r\n",
+				],
+				[
+					'uri' => 'broken.vcf',
+					'carddata' => 'not a vCard',
+				],
+				[
+					'uri' => 'valid.vcf',
+					'carddata' => "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:valid\r\nFN:Valid Contact\r\nEND:VCARD\r\n",
+				],
+			]);
+
+		$result = $this->addressBookImpl->search('', ['FN'], []);
+
+		$this->assertSame(['nested.vcf', 'valid.vcf'], array_column($result, 'URI'));
+		$this->assertSame('Nested Component', $result[0]['FN']);
+		$this->assertArrayNotHasKey('VALARM', $result[0]);
+	}
+
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataTestCreate')]
 	public function testCreate(array $properties): void {
 		$uid = 'uid';
