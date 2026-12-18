@@ -1273,4 +1273,58 @@ class CardDavBackendTest extends TestCase {
 		// Check that no crash occurs when prune is called without current changes
 		$deleted = $this->backend->pruneOutdatedSyncTokens(1, 0);
 	}
+
+	public static function dataReadBlobFiltersNonImagePhotos(): array {
+		return [
+			'folded with spaces' => [' '],
+			'folded with tabs' => ["\t"],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataReadBlobFiltersNonImagePhotos')]
+	public function testReadBlobFiltersNonImagePhotos(string $fold): void {
+		$cardData = implode("\r\n", [
+			'BEGIN:VCARD',
+			'VERSION:3.0',
+			'UID:photo',
+			'PHOTO:data:text/plain;base64,AAAA',
+			$fold . 'BBBB',
+			$fold . 'CCCC',
+			'FN:Photo Contact',
+			'END:VCARD',
+			'',
+		]);
+
+		$modified = false;
+		$result = self::invokePrivate($this->backend, 'readBlob', [$cardData, &$modified]);
+
+		$this->assertTrue($modified);
+		$this->assertSame(implode("\r\n", [
+			'BEGIN:VCARD',
+			'VERSION:3.0',
+			'UID:photo',
+			'FN:Photo Contact',
+			'END:VCARD',
+			'',
+		]), $result);
+	}
+
+	public function testReadBlobKeepsImagePhotos(): void {
+		$cardData = implode("\r\n", [
+			'BEGIN:VCARD',
+			'VERSION:3.0',
+			'UID:photo',
+			'PHOTO:data:image/png;base64,AAAA',
+			"\tBBBB",
+			'FN:Photo Contact',
+			'END:VCARD',
+			'',
+		]);
+
+		$modified = false;
+		$result = self::invokePrivate($this->backend, 'readBlob', [$cardData, &$modified]);
+
+		$this->assertFalse($modified);
+		$this->assertSame($cardData, $result);
+	}
 }
