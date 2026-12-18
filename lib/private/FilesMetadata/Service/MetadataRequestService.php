@@ -107,23 +107,28 @@ class MetadataRequestService {
 	 * @psalm-return array<int, IFilesMetadata>
 	 */
 	public function getMetadataFromFileIds(array $fileIds): array {
-		$qb = $this->dbConnection->getQueryBuilder();
-		$qb->select('file_id', 'json', 'sync_token')->from(self::TABLE_METADATA);
-		$qb->where($qb->expr()->in('file_id', $qb->createNamedParameter($fileIds, IQueryBuilder::PARAM_INT_ARRAY)));
+		$chunks = array_chunk($fileIds, 1000);
 
 		$list = [];
-		$result = $qb->executeQuery();
-		while ($data = $result->fetch()) {
-			$fileId = (int)$data['file_id'];
-			$metadata = new FilesMetadata($fileId);
-			try {
-				$metadata->importFromDatabase($data);
-			} catch (FilesMetadataNotFoundException) {
-				continue;
+		foreach ($chunks as $chunk) {
+			$qb = $this->dbConnection->getQueryBuilder();
+			$qb->select('file_id', 'json', 'sync_token')
+				->from(self::TABLE_METADATA)
+				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+
+			$result = $qb->executeQuery();
+			while ($data = $result->fetch()) {
+				$fileId = (int)$data['file_id'];
+				$metadata = new FilesMetadata($fileId);
+				try {
+					$metadata->importFromDatabase($data);
+				} catch (FilesMetadataNotFoundException) {
+					continue;
+				}
+				$list[$fileId] = $metadata;
 			}
-			$list[$fileId] = $metadata;
+			$result->closeCursor();
 		}
-		$result->closeCursor();
 
 		return $list;
 	}

@@ -14,6 +14,9 @@ use OC\FilesMetadata\FilesMetadataManager;
 use OC\FilesMetadata\Job\UpdateSingleMetadata;
 use OC\FilesMetadata\Service\IndexRequestService;
 use OC\FilesMetadata\Service\MetadataRequestService;
+use OCP\DB\IResult;
+use OCP\DB\QueryBuilder\IExpressionBuilder;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\File;
@@ -140,5 +143,73 @@ class FilesMetadataManagerTest extends TestCase {
 
 		$this->requestBackgroundJob = true;
 		return Server::get(IRootFolder::class)->getUserFolder($userId)->newFile('test.txt', 'test');
+	}
+
+	public function testGetMetadataFromFileIdsChunking(): void {
+		$connection = $this->createMock(IDBConnection::class);
+		$qb = $this->createMock(IQueryBuilder::class);
+		$expr = $this->createMock(IExpressionBuilder::class);
+		$result = $this->createMock(IResult::class);
+
+		$connection->method('getQueryBuilder')->willReturn($qb);
+		$qb->method('expr')->willReturn($expr);
+		$qb->method('select')->willReturnSelf();
+		$qb->method('from')->willReturnSelf();
+		$qb->method('where')->willReturnSelf();
+		$qb->method('executeQuery')->willReturn($result);
+		$result->method('fetch')->willReturn(false);
+
+		$fileIds = range(1, 1000 * 2 + 1);
+		$expectedChunks = array_chunk($fileIds, 1000);
+		$boundChunks = [];
+
+		$qb->expects($this->exactly(count($expectedChunks)))
+			->method('createNamedParameter')
+			->willReturnCallback(function (array $chunk, $type) use (&$boundChunks): string {
+				$this->assertSame(IQueryBuilder::PARAM_INT_ARRAY, $type);
+				$boundChunks[] = $chunk;
+				return ':param';
+			});
+
+		$service = new MetadataRequestService($connection, $this->logger);
+		$service->getMetadataFromFileIds($fileIds);
+
+		$this->assertSame($expectedChunks, $boundChunks);
+	}
+
+	public function testGetMetadataFromFileIdsMergesResultsAcrossChunks(): void {
+		$connection = $this->createMock(IDBConnection::class);
+		$qb = $this->createMock(IQueryBuilder::class);
+		$expr = $this->createMock(IExpressionBuilder::class);
+		$result = $this->createMock(IResult::class);
+
+		$connection->method('getQueryBuilder')->willReturn($qb);
+		$qb->method('expr')->willReturn($expr);
+		$qb->method('select')->willReturnSelf();
+		$qb->method('from')->willReturnSelf();
+		$qb->method('where')->willReturnSelf();
+		$qb->method('createNamedParameter')->willReturn(':param');
+		$qb->method('executeQuery')->willReturn($result);
+
+		$fileIds = range(1, 1000 + 2);
+		$firstId = $fileIds[0];
+		$lastId = end($fileIds);
+		$row = static fn (int $fileId): array => [
+			'file_id' => (string)$fileId,
+			'json' => '{}',
+			'sync_token' => 'token',
+		];
+
+		// one row then end-of-result per chunk, so both chunks contribute
+		$fetches = [$row($firstId), false, $row($lastId), false];
+		$result->method('fetch')
+			->willReturnCallback(function () use (&$fetches) {
+				return array_shift($fetches);
+			});
+
+		$service = new MetadataRequestService($connection, $this->logger);
+		$metadata = $service->getMetadataFromFileIds($fileIds);
+
+		$this->assertSame([$firstId, $lastId], array_keys($metadata));
 	}
 }
