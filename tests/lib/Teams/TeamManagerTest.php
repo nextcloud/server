@@ -11,13 +11,40 @@ namespace Test\Teams;
 
 use OC\AppFramework\Bootstrap\Coordinator;
 use OC\Teams\TeamManager;
+use OCA\Circles\CirclesManager;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\Teams\ITeamFolderProvider;
 use OCP\Teams\ITeamResourceProvider;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Test\TestCase;
 
 class TeamManagerTest extends TestCase {
+	public function testIsResourceInTeamNavigationWithoutTeamSupport(): void {
+		$this->assertFalse($this->createTeamManager()->isResourceInTeamNavigation('team-a', 'deck', '7'));
+	}
+
+	public static function resourceInTeamNavigationProvider(): array {
+		return [
+			'pinned to this team' => ['team-a', true],
+			'not pinned to this team' => ['team-b', false],
+		];
+	}
+
+	#[DataProvider('resourceInTeamNavigationProvider')]
+	public function testIsResourceInTeamNavigation(string $teamId, bool $expected): void {
+		if (!class_exists(CirclesManager::class)) {
+			$this->markTestSkipped('Circles app is not installed');
+		}
+
+		$circles = $this->createMock(CirclesManager::class);
+		$circles->expects($this->once())->method('isResourceInTeamNavigation')
+			->with($teamId, 'deck', '7')->willReturn($expected);
+		$manager = new TeamManager($this->createMock(Coordinator::class), $this->createMock(IURLGenerator::class), $circles, $this->createMock(IUserManager::class));
+
+		$this->assertSame($expected, $manager->isResourceInTeamNavigation($teamId, 'deck', '7'));
+	}
+
 	public function testGetTeamFolderProviderReturnsNullWithoutTeamSupport(): void {
 		$teamManager = $this->createTeamManager();
 
