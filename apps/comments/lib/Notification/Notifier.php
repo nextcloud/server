@@ -15,6 +15,7 @@ use OCP\Files\IRootFolder;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
+use OCP\Lockdown\ILockdownManager;
 use OCP\Notification\AlreadyProcessedException;
 use OCP\Notification\IAction;
 use OCP\Notification\INotification;
@@ -28,6 +29,7 @@ class Notifier implements INotifier {
 		protected ICommentsManager $commentsManager,
 		protected IURLGenerator $url,
 		protected IUserManager $userManager,
+		private ILockdownManager $lockdownManager,
 	) {
 	}
 
@@ -87,6 +89,10 @@ class Notifier implements INotifier {
 				$parameters = $notification->getSubjectParameters();
 				if ($parameters[0] !== 'files') {
 					throw new UnknownNotificationException('Unsupported comment object');
+				}
+				// Without file access the file can't be found, so skip instead of deleting
+				if (!$this->lockdownManager->canAccessFilesystem()) {
+					throw new UnknownNotificationException('No file access');
 				}
 				$userFolder = $this->rootFolder->getUserFolder($notification->getUser());
 				$node = $userFolder->getFirstNodeById((int)$parameters[1]);
