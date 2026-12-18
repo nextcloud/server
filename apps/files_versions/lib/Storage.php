@@ -408,21 +408,24 @@ class Storage {
 			$versionCreated = true;
 		}
 
-		// Restore encrypted version of the old file for the newly restored file
-		// This has to happen manually here since the file is manually copied below
-		$oldVersion = $oldFileInfo->getEncryptedVersion();
-		$cache = $fileInfo->getStorage()->getCache();
-		$cache->update(
-			$fileInfo->getId(), [
-				'encrypted' => $oldVersion,
-				'encryptedVersion' => $oldVersion,
-				'size' => $oldFileInfo->getData()['size'],
-				'unencrypted_size' => $oldFileInfo->getData()['unencrypted_size'],
-			]
-		);
-
 		// rollback
 		if (self::copyFileContents($users_view, $fileToRestore, 'files' . $filename)) {
+			// Restore encrypted version and size of the old file for the newly restored file
+			// This has to happen manually here since the file is manually copied
+			$cache = $fileInfo->getStorage()->getCache();
+			$cache->update(
+				$fileInfo->getId(), [
+					'encrypted' => $oldFileInfo->getEncryptedVersion(),
+					'encryptedVersion' => $oldFileInfo->getEncryptedVersion(),
+					'size' => $oldFileInfo->getData()['size'],
+					'unencrypted_size' => $oldFileInfo->getData()['unencrypted_size'],
+				]
+			);
+
+			// the scan triggered by touch() compares with the size written above, so it finds no difference to propagate
+			$sizeDifference = $oldFileInfo->getData()['size'] - $fileInfo->getData()['size'];
+			$fileInfo->getStorage()->getPropagator()->propagateChange($fileInfo->getInternalPath(), time(), $sizeDifference);
+
 			$files_view->touch($file, $revision);
 			Storage::scheduleExpire($user->getUID(), $file);
 

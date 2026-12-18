@@ -30,6 +30,8 @@ use OCP\Files\NotEnoughSpaceException;
 use OCP\IConfig;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\Lock\ILockingProvider;
+use OCP\Lock\LockedException;
 use OCP\Server;
 use OCP\Share\IShare;
 use OCP\User\Exceptions\UserNotFoundException;
@@ -700,6 +702,34 @@ class VersioningTest extends \Test\TestCase {
 		$this->assertEquals('small version', $this->rootView->file_get_contents($filePath));
 	}
 
+	public function testRestoreLockedFile(): void {
+		Filesystem::mkdir('sub');
+		$filePath = self::TEST_VERSIONS_USER . '/files/sub/test.txt';
+		$this->rootView->file_put_contents($filePath, 'test file');
+
+		$t1 = time() - 60;
+		$this->rootView->mkdir(self::USERS_VERSIONS_ROOT . '/sub');
+		$this->rootView->file_put_contents(self::USERS_VERSIONS_ROOT . '/sub/test.txt.v' . $t1, 'a longer version');
+
+		$info1 = $this->rootView->getFileInfo($filePath);
+
+		$this->rootView->lockFile($filePath, ILockingProvider::LOCK_SHARED);
+		try {
+			Storage::rollback('sub/test.txt', $t1, $this->user1);
+			$this->fail('Rolling back a locked file must fail');
+		} catch (LockedException) {
+		} finally {
+			$this->rootView->unlockFile($filePath, ILockingProvider::LOCK_SHARED);
+		}
+
+		$this->assertEquals('test file', $this->rootView->file_get_contents($filePath));
+		$this->assertEquals(
+			$info1->getSize(),
+			$this->rootView->getFileInfo($filePath)->getSize(),
+			'Cached size must not change when rolling back the version failed'
+		);
+	}
+
 	public function testRestoreNoPermission(): void {
 		$this->loginAsUser(self::TEST_VERSIONS_USER);
 
@@ -853,6 +883,7 @@ class VersioningTest extends \Test\TestCase {
 
 		$this->assertEquals('test file', $this->rootView->file_get_contents($filePath));
 		$info1 = $this->rootView->getFileInfo($filePath);
+		$folderInfo1 = $this->rootView->getFileInfo(dirname($filePath));
 
 		$eventDispatcher = Server::get(IEventDispatcher::class);
 		$eventFired = false;
@@ -888,6 +919,11 @@ class VersioningTest extends \Test\TestCase {
 			$info2['mtime'],
 			$t2,
 			'Restored file has mtime from version'
+		);
+		$this->assertEquals(
+			$folderInfo1->getSize() - strlen('test file') + strlen('version2'),
+			$this->rootView->getFileInfo(dirname($filePath))->getSize(),
+			'Size of the parent folder must change after rolling back version'
 		);
 
 		$newVersions = Storage::getVersions(
