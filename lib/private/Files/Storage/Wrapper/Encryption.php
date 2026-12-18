@@ -17,6 +17,7 @@ use OC\Files\Storage\Common;
 use OC\Files\Storage\LocalTempFileTrait;
 use OC\Memcache\ArrayCache;
 use OCP\Cache\CappedMemoryCache;
+use OCP\Encryption\Exceptions\GenericEncryptionException;
 use OCP\Encryption\Exceptions\InvalidHeaderException;
 use OCP\Encryption\IEncryptionModule;
 use OCP\Encryption\IFile;
@@ -690,10 +691,16 @@ class Encryption extends Wrapper {
 		bool $preserveMtime,
 		bool $isRename,
 	): bool {
-		// for versions we have nothing to do, because versions should always use the
-		// key from the original file. Just create a 1:1 copy and done
-		if ($this->isVersion($targetInternalPath)
-			|| $this->isVersion($sourceInternalPath)) {
+		// A copied file has a file key of its own (see below), so the versions of
+		// it are encrypted again with that key like the file itself.
+		$isVersionOfCopy = !$isRename
+			&& $this->isVersion($sourceInternalPath)
+			&& $this->isVersion($targetInternalPath);
+
+		// all other versions use the key of the file they belong to, so they are
+		// copied 1:1
+		if (!$isVersionOfCopy
+			&& ($this->isVersion($targetInternalPath) || $this->isVersion($sourceInternalPath))) {
 			// remember that we try to create a version so that we can detect it during
 			// fopen($sourceInternalPath) and by-pass the encryption in order to
 			// create a 1:1 copy of the file
@@ -714,15 +721,22 @@ class Encryption extends Wrapper {
 			return $result;
 		}
 
-		// first copy the keys that we reuse the existing file key on the target location
-		// and don't create a new one which would break versions for example.
-		if ($sourceStorage->instanceOfStorage(Common::class) && $sourceStorage->getMountOption('mount_point')) {
-			$mountPoint = $sourceStorage->getMountOption('mount_point');
-			$source = Filesystem::normalizePath($mountPoint . '/' . $this->getPathInMountPointStorage($sourceStorage, $sourceInternalPath));
-			$target = $this->getFullPath($targetInternalPath);
-			$this->copyKeys($source, $target);
-		} else {
-			$this->logger->error('Could not find mount point, can\'t keep encryption keys');
+		// A moved file keeps its file key, its versions are encrypted with it. So does
+		// a file copied from one trash bin to another, its versions are moved there 1:1.
+		// Any other copy gets a file key of its own when it is written: the signature
+		// of a block does not cover the file it belongs to, so the blocks of files that
+		// share a file key could be exchanged unnoticed.
+		$keepFileKey = $isRename
+			|| ($this->isInTrashbin($sourceInternalPath) && $this->isInTrashbin($targetInternalPath));
+		if ($keepFileKey) {
+			if ($sourceStorage->instanceOfStorage(Common::class) && $sourceStorage->getMountOption('mount_point')) {
+				$mountPoint = $sourceStorage->getMountOption('mount_point');
+				$source = Filesystem::normalizePath($mountPoint . '/' . $this->getPathInMountPointStorage($sourceStorage, $sourceInternalPath));
+				$target = $this->getFullPath($targetInternalPath);
+				$this->copyKeys($source, $target);
+			} else {
+				$this->logger->error('Could not find mount point, can\'t keep encryption keys');
+			}
 		}
 
 		if ($sourceStorage->is_dir($sourceInternalPath)) {
@@ -742,6 +756,7 @@ class Encryption extends Wrapper {
 		} else {
 			$source = false;
 			$target = false;
+			$skipVersion = false;
 			try {
 				$source = $sourceStorage->fopen($sourceInternalPath, 'r');
 				$target = $this->fopen($targetInternalPath, 'w');
@@ -753,6 +768,15 @@ class Encryption extends Wrapper {
 						$result = true;
 					}
 				}
+			} catch (GenericEncryptionException|InvalidHeaderException $e) {
+				if (!$isVersionOfCopy) {
+					throw $e;
+				}
+				// The copy could not read a 1:1 copy of the version either, as it has a file
+				// key of its own. Such a version must not fail the copy of its file.
+				$this->logger->warning('Could not encrypt version ' . $sourceInternalPath . ' again, it is not copied', ['exception' => $e]);
+				$result = false;
+				$skipVersion = true;
 			} finally {
 				if ($source !== false) {
 					fclose($source);
@@ -771,6 +795,9 @@ class Encryption extends Wrapper {
 				$this->unlink($targetInternalPath);
 				// delete cache entry that was created by fopen
 				$this->getCache()->remove($targetInternalPath);
+			}
+			if ($skipVersion) {
+				$result = true;
 			}
 		}
 		return $result;
@@ -1025,6 +1052,13 @@ class Encryption extends Wrapper {
 	protected function isVersion(string $path): bool {
 		$normalized = Filesystem::normalizePath($path);
 		return substr($normalized, 0, strlen('/files_versions/')) === '/files_versions/';
+	}
+
+	/**
+	 * check if path points to a file or folder in the trash bin
+	 */
+	protected function isInTrashbin(string $path): bool {
+		return str_starts_with(Filesystem::normalizePath($path), '/files_trashbin/');
 	}
 
 	/**

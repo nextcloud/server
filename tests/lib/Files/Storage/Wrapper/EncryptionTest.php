@@ -23,6 +23,7 @@ use OC\Files\View;
 use OC\Memcache\ArrayCache;
 use OC\User\Manager;
 use OCP\Constants;
+use OCP\Encryption\Exceptions\GenericEncryptionException;
 use OCP\Encryption\IEncryptionModule;
 use OCP\Encryption\IFile;
 use OCP\Encryption\Keys\IStorage;
@@ -1416,6 +1417,78 @@ class EncryptionTest extends Storage {
 			['/files_versions/foo.txt.6487634', '/files/foo.txt', false, true],
 			['/files_versions/foo.txt.6487634', '/files/foo.txt', false, false],
 		];
+	}
+
+	public static function dataCopyBetweenStorageFileKey(): array {
+		return [
+			'a copy gets a file key of its own' => ['source.txt', 'target.txt', false, false],
+			'a moved file keeps its file key' => ['source.txt', 'target.txt', true, true],
+			'a copy from one trash bin to another keeps the file key' => ['files_trashbin/file.txt.d1', 'files_trashbin/file.txt.d1', false, true],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataCopyBetweenStorageFileKey')]
+	public function testCopyBetweenStorageFileKey(string $sourceInternalPath, string $targetInternalPath, bool $isRename, bool $keepsFileKey): void {
+		$storage2 = $this->createMock(Temporary::class);
+		$storage2->method('fopen')
+			->willReturnCallback(function ($path, $mode) {
+				$temp = Server::get(ITempManager::class);
+				return fopen($temp->getTemporaryFile(), $mode);
+			});
+		$storage2->method('instanceOfStorage')
+			->willReturn(true);
+		$storage2->method('getMountOption')
+			->with('mount_point')
+			->willReturn('/source');
+		$storage2->method('getCache')
+			->willReturn($this->createMock(ICache::class));
+		$this->sourceStorage->mkdir('files_trashbin');
+
+		$this->keyStore->expects($keepsFileKey ? $this->once() : $this->never())
+			->method('copyKeys')
+			->with('/source/' . $sourceInternalPath, '/' . $targetInternalPath)
+			->willReturn(true);
+
+		$this->assertTrue(
+			$this->invokePrivate($this->instance, 'copyBetweenStorage', [$storage2, $sourceInternalPath, $targetInternalPath, false, $isRename])
+		);
+	}
+
+	/**
+	 * The versions of a copied file are read and written through the encryption
+	 * streams like the file itself. A version that can not be decrypted is left out.
+	 */
+	#[\PHPUnit\Framework\Attributes\TestWith([false])]
+	#[\PHPUnit\Framework\Attributes\TestWith([true])]
+	public function testCopyBetweenStorageVersionOfCopy(bool $decryptionFails): void {
+		$sourceInternalPath = 'files_versions/source.txt.v1';
+		$targetInternalPath = 'files_versions/target.txt.v1';
+
+		$decryptedOnce = false;
+		$storage2 = $this->createMock(Temporary::class);
+		$storage2->method('fopen')
+			->willReturnCallback(function ($path, $mode) use ($decryptionFails, &$decryptedOnce) {
+				if ($decryptionFails && !$decryptedOnce) {
+					$decryptedOnce = true;
+					throw new GenericEncryptionException('Bad Signature');
+				}
+				$temp = Server::get(ITempManager::class)->getTemporaryFile();
+				file_put_contents($temp, 'version');
+				return fopen($temp, $mode);
+			});
+		$this->sourceStorage->mkdir('files_versions');
+
+		$this->keyStore->expects($this->never())->method('copyKeys');
+		$this->arrayCache->expects($this->never())->method('set');
+
+		$this->assertTrue(
+			$this->invokePrivate($this->instance, 'copyBetweenStorage', [$storage2, $sourceInternalPath, $targetInternalPath, false, false])
+		);
+		if ($decryptionFails) {
+			$this->assertFalse($this->sourceStorage->file_exists($targetInternalPath));
+		} else {
+			$this->assertEquals('version', $this->sourceStorage->file_get_contents($targetInternalPath));
+		}
 	}
 
 	/**
