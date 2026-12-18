@@ -35,6 +35,14 @@ interface IConferenceProvider {
 	public function getName(): string;
 
 	/**
+	 * Absolute URL of an SVG icon shown next to the name. Monochrome icons should
+	 * be dark: they are inverted in dark mode.
+	 *
+	 * @experimental 36.0.0
+	 */
+	public function getIconUrl(): string;
+
+	/**
 	 * Whether the user can create conferences with this provider now, i.e. it is
 	 * configured and enabled. Called on every calendar page load: use local data
 	 * only, no remote calls.
