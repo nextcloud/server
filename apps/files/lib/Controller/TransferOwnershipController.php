@@ -60,6 +60,8 @@ final class TransferOwnershipController extends OCSController {
 	 * 403: Transferring ownership is not allowed
 	 */
 	#[NoAdminRequired]
+	// Not OCA\Files_Sharing\TokenScopes::SHARES_WRITE: files_sharing can be disabled, and its classes don't load then
+	#[TokenScope(scope: 'files_sharing:shares:write')]
 	public function transfer(IUser $user, string $recipient, string $path): DataResponse {
 		$recipientUser = $this->userManager->get($recipient);
 
@@ -128,6 +130,7 @@ final class TransferOwnershipController extends OCSController {
 	 * 404: Ownership transfer not found
 	 */
 	#[NoAdminRequired]
+	#[TokenScope(scope: 'files_sharing:shares:write')]
 	public function accept(IUser $user, int $id): DataResponse {
 		try {
 			$transferOwnership = $this->mapper->getById($id);
