@@ -49,6 +49,9 @@ class ObjectStoreStorage extends Common implements IChunkedFileWrite {
 	protected bool $validateWrites = true;
 	private bool $preserveCacheItemsOnDelete = false;
 	private ?int $totalSizeLimit = null;
+	/** @var array<int, string> cache paths of new files whose object is being written, by file id */
+	private array $pendingUploads = [];
+	private bool $pendingUploadsCleanupRegistered = false;
 
 	/**
 	 * @param array $parameters
@@ -536,6 +539,7 @@ class ObjectStoreStorage extends Common implements IChunkedFileWrite {
 				throw new \InvalidArgumentException("trying to upload a file ($path) inside a non-directory ($parent)");
 			}
 			$fileId = $this->getCache()->put($uploadPath, $stat);
+			$this->addPendingUpload($fileId, $uploadPath);
 		}
 
 		$urn = $this->getURN($fileId);
@@ -569,6 +573,7 @@ class ObjectStoreStorage extends Common implements IChunkedFileWrite {
 				 * Else people lose access to existing files
 				 */
 				$this->getCache()->remove($uploadPath);
+				unset($this->pendingUploads[$fileId]);
 				$this->logger->error(
 					'Could not create object ' . $urn . ' for ' . $path,
 					[
@@ -587,6 +592,7 @@ class ObjectStoreStorage extends Common implements IChunkedFileWrite {
 			}
 			throw new GenericFileException('Error while writing stream to object store', 0, $ex);
 		}
+		unset($this->pendingUploads[$fileId]);
 
 		if ($exists) {
 			// Always update the unencrypted size, for encryption the Encryption wrapper will update this afterwards anyways
@@ -602,6 +608,31 @@ class ObjectStoreStorage extends Common implements IChunkedFileWrite {
 		}
 
 		return $totalWritten;
+	}
+
+	/**
+	 * Remove the cache entry of a new file if the process ends before its object is written
+	 */
+	private function addPendingUpload(int $fileId, string $path): void {
+		if (!$this->pendingUploadsCleanupRegistered) {
+			\OC::$server->registerShutdownFunction($this->removePendingUploads(...));
+			$this->pendingUploadsCleanupRegistered = true;
+		}
+		$this->pendingUploads[$fileId] = $path;
+	}
+
+	private function removePendingUploads(): void {
+		foreach ($this->pendingUploads as $fileId => $path) {
+			try {
+				$this->getCache()->remove($path);
+			} catch (\Throwable $e) {
+				$this->logger->warning('Could not remove the cache entry of interrupted upload ' . $fileId . ' for ' . $path, [
+					'app' => 'objectstore',
+					'exception' => $e,
+				]);
+			}
+		}
+		$this->pendingUploads = [];
 	}
 
 	public function getObjectStore(): IObjectStore {
