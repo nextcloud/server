@@ -9,6 +9,7 @@ use OC\Files\Filesystem;
 use OC\Lockdown\LockdownManager;
 use OCA\DAV\Connector\Sabre\Auth;
 use OCA\DAV\Connector\Sabre\BearerAuth;
+use OCA\DAV\Connector\Sabre\CorsPlugin;
 use OCA\DAV\Connector\Sabre\ServerFactory;
 use OCA\DAV\Connector\Sabre\TokenScopePlugin;
 use OCA\DAV\Events\SabrePluginAddEvent;
@@ -79,6 +80,7 @@ $server = $serverFactory->createServer(false, $baseuri, $requestUri, $authPlugin
 	return Filesystem::getView();
 });
 // The legacy tree is the user's files root
+$server->addPlugin(Server::get(CorsPlugin::class));
 $server->addPlugin(new TokenScopePlugin(Server::get(LockdownManager::class), prefix: 'files/'));
 
 // allow setup of additional plugins
