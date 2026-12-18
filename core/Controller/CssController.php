@@ -25,6 +25,7 @@ use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\Files\SimpleFS\ISimpleFile;
 use OCP\Files\SimpleFS\ISimpleFolder;
+use OCP\IConfig;
 use OCP\IRequest;
 
 #[OpenAPI(scope: OpenAPI::SCOPE_IGNORE)]
@@ -36,6 +37,7 @@ class CssController extends Controller {
 		IRequest $request,
 		Factory $appDataFactory,
 		protected ITimeFactory $timeFactory,
+		private readonly IConfig $config,
 	) {
 		parent::__construct($appName, $request);
 
@@ -84,7 +86,7 @@ class CssController extends Controller {
 	private function getFile(ISimpleFolder $folder, string $fileName, bool &$gzip): ISimpleFile {
 		$encoding = $this->request->getHeader('Accept-Encoding');
 
-		if (str_contains($encoding, 'gzip')) {
+		if ($this->config->getSystemValueBool('compression.enabled', true) && str_contains($encoding, 'gzip')) {
 			try {
 				$gzip = true;
 				return $folder->getFile($fileName . '.gzip'); # Safari doesn't like .gz

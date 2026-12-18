@@ -183,7 +183,9 @@ class DIContainer extends SimpleContainer implements IAppContainer {
 
 			$dispatcher = new MiddlewareDispatcher();
 
-			$dispatcher->registerMiddleware($c->get(CompressionMiddleware::class));
+			if ($c->get(IConfig::class)->getSystemValueBool('compression.enabled', true)) {
+				$dispatcher->registerMiddleware($c->get(CompressionMiddleware::class));
+			}
 			$dispatcher->registerMiddleware($c->get(NotModifiedMiddleware::class));
 			$dispatcher->registerMiddleware($c->get(SameSiteCookieMiddleware::class));
 			$dispatcher->registerMiddleware($c->get(CORSMiddleware::class));

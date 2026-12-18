@@ -19,6 +19,7 @@ use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\Files\SimpleFS\ISimpleFile;
 use OCP\Files\SimpleFS\ISimpleFolder;
+use OCP\IConfig;
 use OCP\IRequest;
 use Test\TestCase;
 
@@ -55,7 +56,8 @@ class JsControllerTest extends TestCase {
 			'core',
 			$this->request,
 			$factory,
-			$timeFactory
+			$timeFactory,
+			$this->getAutoMock(IConfig::class),
 		);
 	}
 
@@ -93,7 +95,16 @@ class JsControllerTest extends TestCase {
 		$this->assertInstanceOf(NotFoundResponse::class, $result);
 	}
 
-	public function testGetFile(): void {
+	#[\PHPUnit\Framework\Attributes\TestWith(['', true], 'client does not request gzip')]
+	#[\PHPUnit\Framework\Attributes\TestWith(['gzip', false], 'compression disabled')]
+	public function testGetFile(string $acceptEncoding, bool $compressionEnabled): void {
+		$this->getAutoMock(IConfig::class)->method('getSystemValueBool')
+			->with('compression.enabled', true)
+			->willReturn($compressionEnabled);
+		$this->request->method('getHeader')
+			->with('Accept-Encoding')
+			->willReturn($acceptEncoding);
+
 		$folder = $this->createMock(ISimpleFolder::class);
 		$file = $this->createMock(ISimpleFile::class);
 		$file->method('getName')->willReturn('my name');
@@ -118,6 +129,10 @@ class JsControllerTest extends TestCase {
 	}
 
 	public function testGetGzipFile(): void {
+		$this->getAutoMock(IConfig::class)->method('getSystemValueBool')
+			->with('compression.enabled', true)
+			->willReturnArgument(1);
+
 		$folder = $this->createMock(ISimpleFolder::class);
 		$gzipFile = $this->createMock(ISimpleFile::class);
 		$gzipFile->method('getName')->willReturn('my name');
@@ -147,6 +162,10 @@ class JsControllerTest extends TestCase {
 	}
 
 	public function testGetGzipFileNotFound(): void {
+		$this->getAutoMock(IConfig::class)->method('getSystemValueBool')
+			->with('compression.enabled', true)
+			->willReturnArgument(1);
+
 		$folder = $this->createMock(ISimpleFolder::class);
 		$file = $this->createMock(ISimpleFile::class);
 		$file->method('getName')->willReturn('my name');
