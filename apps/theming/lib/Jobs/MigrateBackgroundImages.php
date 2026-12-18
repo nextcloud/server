@@ -27,6 +27,8 @@ class MigrateBackgroundImages extends QueuedJob {
 
 	public const STAGE_PREPARE = 'prepare';
 	public const STAGE_EXECUTE = 'execute';
+	// seconds until a failed preparation is tried again
+	private const RETRY_DELAY = 3600;
 	// will be saved in appdata/theming/global/
 	protected const STATE_FILE_NAME = '25_dashboard_to_theming_migration_users.json';
 
@@ -72,7 +74,7 @@ class MigrateBackgroundImages extends QueuedJob {
 			$userIds = $result->fetchFirstColumn();
 			$this->storeUserIdsToProcess($userIds);
 		} catch (\Throwable $t) {
-			$this->jobList->add(self::class, ['stage' => self::STAGE_PREPARE]);
+			$this->jobList->scheduleAfter(self::class, $this->time->getTime() + self::RETRY_DELAY, ['stage' => self::STAGE_PREPARE]);
 			throw $t;
 		}
 		$this->jobList->add(self::class, ['stage' => self::STAGE_EXECUTE]);

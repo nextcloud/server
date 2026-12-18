@@ -41,6 +41,9 @@ class RequestSharedSecret extends Job {
 	/** @var int 30 day = 2592000sec */
 	private int $maxLifespan = 2592000;
 
+	/** seconds until a failed request is tried again */
+	private const RETRY_DELAY = 600;
+
 	public function __construct(
 		IClientService $httpClientService,
 		private IURLGenerator $urlGenerator,
@@ -162,8 +165,9 @@ class RequestSharedSecret extends Job {
 		$token = $argument['token'];
 		$attempt = $this->getAttempt($argument) + 1;
 
-		$this->jobList->add(
+		$this->jobList->scheduleAfter(
 			RequestSharedSecret::class,
+			$this->time->getTime() + self::RETRY_DELAY,
 			[
 				'url' => $url,
 				'token' => $token,
