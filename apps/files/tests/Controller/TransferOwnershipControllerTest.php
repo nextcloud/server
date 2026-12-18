@@ -9,10 +9,13 @@ declare(strict_types=1);
 
 namespace OCA\Files\Tests\Controller;
 
+use OCA\Files\BackgroundJob\TransferOwnership as TransferOwnershipJob;
 use OCA\Files\Controller\TransferOwnershipController;
 use OCA\Files\Db\TransferOwnership;
 use OCA\Files\Db\TransferOwnershipMapper;
+use OCA\Files\Service\OwnershipTransferService;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -37,9 +40,15 @@ final class TransferOwnershipControllerTest extends TestCase {
 	private const TARGET_USER = 'transfer-target-audit';
 
 	private NotificationManager&MockObject $notificationManager;
+	private IJobList&MockObject $jobList;
 	private IUserManager&MockObject $userManager;
 	private IRootFolder&MockObject $rootFolder;
 	private IEventDispatcher&MockObject $eventDispatcher;
+	private OwnershipTransferService&MockObject $transferService;
+	/** Returned by OwnershipTransferService::getTransferRestriction */
+	private false|string $transferRestriction = false;
+	/** @var list<array{string, string}> The source and the recipient of each restriction check */
+	private array $restrictionChecks = [];
 	private TransferOwnershipMapper $mapper;
 	private TransferOwnershipController $controller;
 
@@ -50,9 +59,16 @@ final class TransferOwnershipControllerTest extends TestCase {
 		$this->notificationManager = $this->createMock(NotificationManager::class);
 		$this->notificationManager->method('createNotification')
 			->willReturnCallback(fn () => $this->createMock(INotification::class));
+		$this->jobList = $this->createMock(IJobList::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->rootFolder = $this->createMock(IRootFolder::class);
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$this->transferService = $this->createMock(OwnershipTransferService::class);
+		$this->transferService->method('getTransferRestriction')
+			->willReturnCallback(function (IUser $source, IUser $recipient): false|string {
+				$this->restrictionChecks[] = [$source->getUID(), $recipient->getUID()];
+				return $this->transferRestriction;
+			});
 		$this->mapper = Server::get(TransferOwnershipMapper::class);
 		$this->resetDB();
 
@@ -61,11 +77,12 @@ final class TransferOwnershipControllerTest extends TestCase {
 			$this->createMock(IRequest::class),
 			$this->notificationManager,
 			$this->createMock(ITimeFactory::class),
-			$this->createMock(IJobList::class),
+			$this->jobList,
 			$this->mapper,
 			$this->userManager,
 			$this->rootFolder,
 			$this->eventDispatcher,
+			$this->transferService,
 		);
 	}
 
@@ -79,9 +96,10 @@ final class TransferOwnershipControllerTest extends TestCase {
 		$this->mapper->deleteBy(['sourceUser' => self::SOURCE_USER]);
 	}
 
-	private function createUser(string $uid): IUser&MockObject {
+	private function createUser(string $uid, bool $enabled = true): IUser&MockObject {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn($uid);
+		$user->method('isEnabled')->willReturn($enabled);
 		return $user;
 	}
 
@@ -103,9 +121,14 @@ final class TransferOwnershipControllerTest extends TestCase {
 				&& $event->getParameters() === $parameters()));
 	}
 
-	public function testTransferLogsRequest(): void {
-		$source = $this->createUser(self::SOURCE_USER);
-		$this->userManager->method('get')->with(self::TARGET_USER)->willReturn($this->createUser(self::TARGET_USER));
+	/**
+	 * Let the source user own the folder "/folder" in their home storage, and let both users exist
+	 */
+	private function setUpUsersAndFolder(IUser $source): void {
+		$this->userManager->method('get')->willReturnMap([
+			[self::SOURCE_USER, $source],
+			[self::TARGET_USER, $this->createUser(self::TARGET_USER)],
+		]);
 
 		$storage = $this->createMock(IStorage::class);
 		$storage->method('instanceOfStorage')->with(IHomeStorage::class)->willReturn(true);
@@ -117,6 +140,15 @@ final class TransferOwnershipControllerTest extends TestCase {
 		$userFolder = $this->createMock(IUserFolder::class);
 		$userFolder->method('get')->with('/folder')->willReturn($node);
 		$this->rootFolder->method('getUserFolder')->with(self::SOURCE_USER)->willReturn($userFolder);
+	}
+
+	private function assertSharingRestrictionsChecked(): void {
+		$this->assertSame([[self::SOURCE_USER, self::TARGET_USER]], $this->restrictionChecks);
+	}
+
+	public function testTransferLogsRequest(): void {
+		$source = $this->createUser(self::SOURCE_USER);
+		$this->setUpUsersAndFolder($source);
 
 		$this->eventDispatcher->expects($this->once())
 			->method('dispatchTyped')
@@ -135,6 +167,25 @@ final class TransferOwnershipControllerTest extends TestCase {
 
 		$response = $this->controller->transfer($source, self::TARGET_USER, '/folder');
 		$this->assertSame(Http::STATUS_OK, $response->getStatus());
+		$this->assertSharingRestrictionsChecked();
+	}
+
+	public function testTransferRestrictedBySharingSettings(): void {
+		$source = $this->createUser(self::SOURCE_USER);
+		$this->setUpUsersAndFolder($source);
+		$this->transferRestriction = 'Sharing is only allowed with group members';
+
+		$this->notificationManager->expects($this->never())->method('notify');
+		$this->eventDispatcher->expects($this->never())->method('dispatchTyped');
+
+		try {
+			$this->controller->transfer($source, self::TARGET_USER, '/folder');
+			$this->fail('The transfer was not refused');
+		} catch (OCSForbiddenException $e) {
+			$this->assertSame('Sharing is only allowed with group members', $e->getMessage());
+		}
+		$this->assertSharingRestrictionsChecked();
+		$this->assertSame([], iterator_to_array($this->mapper->findBy(['sourceUser' => self::SOURCE_USER])));
 	}
 
 	public function testTransferForbiddenDoesNotLog(): void {
@@ -147,6 +198,10 @@ final class TransferOwnershipControllerTest extends TestCase {
 
 	public function testAcceptLogsAcceptance(): void {
 		$transfer = $this->insertTransfer();
+		$this->setUpUsersAndFolder($this->createUser(self::SOURCE_USER));
+		$this->jobList->expects($this->once())
+			->method('add')
+			->with(TransferOwnershipJob::class, ['id' => $transfer->id]);
 
 		$this->expectAuditEvent(
 			'files.ownership_transfer.accepted',
@@ -156,6 +211,50 @@ final class TransferOwnershipControllerTest extends TestCase {
 
 		$response = $this->controller->accept($this->createUser(self::TARGET_USER), $transfer->id);
 		$this->assertSame(Http::STATUS_OK, $response->getStatus());
+		$this->assertSharingRestrictionsChecked();
+	}
+
+	public function testAcceptRestrictedBySharingSettings(): void {
+		$transfer = $this->insertTransfer();
+		$this->setUpUsersAndFolder($this->createUser(self::SOURCE_USER));
+		$this->transferRestriction = 'Sharing is only allowed with group members';
+
+		$this->jobList->expects($this->never())->method('add');
+		$this->eventDispatcher->expects($this->never())->method('dispatchTyped');
+
+		try {
+			$this->controller->accept($this->createUser(self::TARGET_USER), $transfer->id);
+			$this->fail('The transfer was not refused');
+		} catch (OCSForbiddenException $e) {
+			$this->assertSame('Sharing is only allowed with group members', $e->getMessage());
+		}
+		$this->assertSharingRestrictionsChecked();
+		// The request stays, so it can still be rejected
+		$this->assertSame(self::SOURCE_USER, $this->mapper->getById($transfer->id)->sourceUser);
+	}
+
+	public function testAcceptFromDisabledUser(): void {
+		$transfer = $this->insertTransfer();
+		$this->setUpUsersAndFolder($this->createUser(self::SOURCE_USER, false));
+
+		$this->jobList->expects($this->never())->method('add');
+		$this->notificationManager->expects($this->never())->method('markProcessed');
+		$this->eventDispatcher->expects($this->never())->method('dispatchTyped');
+
+		$response = $this->controller->accept($this->createUser(self::TARGET_USER), $transfer->id);
+		$this->assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
+		// The request stays, so it can be accepted once the user is enabled again
+		$this->assertSame(self::SOURCE_USER, $this->mapper->getById($transfer->id)->sourceUser);
+	}
+
+	public function testAcceptFromDeletedUser(): void {
+		$transfer = $this->insertTransfer();
+		$this->userManager->method('get')->with(self::SOURCE_USER)->willReturn(null);
+
+		$this->jobList->expects($this->never())->method('add');
+
+		$response = $this->controller->accept($this->createUser(self::TARGET_USER), $transfer->id);
+		$this->assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
 	}
 
 	public function testAcceptByOtherUserDoesNotLog(): void {

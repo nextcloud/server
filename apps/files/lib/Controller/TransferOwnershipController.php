@@ -13,11 +13,13 @@ use NCU\AppFramework\Http\Attribute\TokenScope;
 use OCA\Files\BackgroundJob\TransferOwnership;
 use OCA\Files\Db\TransferOwnership as TransferOwnershipEntity;
 use OCA\Files\Db\TransferOwnershipMapper;
+use OCA\Files\Service\OwnershipTransferService;
 use OCA\Files\TokenScopes;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\DataResponse;
+use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\AppFramework\OCSController;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
@@ -43,6 +45,7 @@ final class TransferOwnershipController extends OCSController {
 		private readonly IUserManager $userManager,
 		private readonly IRootFolder $rootFolder,
 		private readonly IEventDispatcher $eventDispatcher,
+		private readonly OwnershipTransferService $transferService,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -54,6 +57,8 @@ final class TransferOwnershipController extends OCSController {
 	 * @param string $path Path of the file
 	 *
 	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN, list<empty>, array{}>
+	 *
+	 * @throws OCSForbiddenException Transferring ownership is not allowed
 	 *
 	 * 200: Ownership transferred successfully
 	 * 400: Transferring ownership is not possible
@@ -78,6 +83,11 @@ final class TransferOwnershipController extends OCSController {
 		$owner = $node->getOwner();
 		if ($owner === null || $owner->getUID() !== $user->getUID() || !$node->getStorage()->instanceOfStorage(IHomeStorage::class)) {
 			return new DataResponse([], Http::STATUS_FORBIDDEN);
+		}
+
+		$restriction = $this->transferService->getTransferRestriction($user, $recipientUser);
+		if ($restriction !== false) {
+			throw new OCSForbiddenException($restriction);
 		}
 
 		$transferOwnership = new TransferOwnershipEntity();
@@ -123,6 +133,8 @@ final class TransferOwnershipController extends OCSController {
 	 *
 	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND, list<empty>, array{}>
 	 *
+	 * @throws OCSForbiddenException Accepting ownership transfer is not allowed
+	 *
 	 * 200: Ownership transfer accepted successfully
 	 * 403: Accepting ownership transfer is not allowed
 	 * 404: Ownership transfer not found
@@ -137,6 +149,18 @@ final class TransferOwnershipController extends OCSController {
 
 		if ($transferOwnership->targetUser !== $user->getUID()) {
 			return new DataResponse([], Http::STATUS_FORBIDDEN);
+		}
+
+		// The files of a disabled user are withdrawn like their shares
+		$sourceUser = $this->userManager->get($transferOwnership->sourceUser);
+		if (!$sourceUser instanceof IUser || !$sourceUser->isEnabled()) {
+			return new DataResponse([], Http::STATUS_FORBIDDEN);
+		}
+
+		// The restrictions or group memberships may have changed since the transfer was requested
+		$restriction = $this->transferService->getTransferRestriction($sourceUser, $user);
+		if ($restriction !== false) {
+			throw new OCSForbiddenException($restriction);
 		}
 
 		$this->jobList->add(TransferOwnership::class, [
