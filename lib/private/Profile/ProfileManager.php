@@ -446,6 +446,12 @@ class ProfileManager implements IProfileManager {
 		];
 
 		$paramMetadata = array_merge($actionsMetadata, $propertiesMetadata);
+		// Properties disabled by the administrator have no visibility to configure
+		$paramMetadata = array_filter(
+			$paramMetadata,
+			fn (string $paramId): bool => $this->accountManager->isPropertyEnabled($paramId),
+			ARRAY_FILTER_USE_KEY,
+		);
 		$configArray = array_intersect_key($configArray, $paramMetadata);
 
 		foreach ($configArray as $paramId => $paramConfig) {

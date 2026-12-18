@@ -13,6 +13,7 @@ use OC\Avatar\AvatarManager;
 use OC\Files\Mount\ObjectHomeMountProvider;
 use OC\User\Database;
 use OC\User\User;
+use OCP\Accounts\IAccountManager;
 use OCP\Comments\ICommentsManager;
 use OCP\Config\IUserConfig;
 use OCP\EventDispatcher\Event;
@@ -923,5 +924,33 @@ class UserTest extends TestCase {
 
 		$user = new User('foo', $backend, $this->dispatcher, null, $userConfig);
 		$this->assertSame('foo@bar.com', $user->getEMailAddress());
+	}
+
+	public static function dataGetPrimaryEMailAddress(): array {
+		return [
+			'additional addresses enabled' => [true, 'alice@private.example'],
+			'additional addresses disabled' => [false, null],
+		];
+	}
+
+	#[DataProvider('dataGetPrimaryEMailAddress')]
+	public function testGetPrimaryEMailAddress(bool $additionalEmailsEnabled, ?string $expected): void {
+		$userConfig = $this->createMock(IUserConfig::class);
+		$userConfig->method('getValueString')
+			->willReturnMap([
+				['foo', 'settings', 'primary_email', '', false, 'alice@private.example'],
+				['foo', 'settings', 'email', '', false, 'alice@example.com'],
+			]);
+		$accountManager = $this->createMock(IAccountManager::class);
+		$accountManager->method('isPropertyEnabled')
+			->with(IAccountManager::COLLECTION_EMAIL)
+			->willReturn($additionalEmailsEnabled);
+
+		$user = new User('foo', new Dummy(), $this->dispatcher, $this->createMock(IConfig::class), $userConfig);
+		self::invokePrivate($user, 'accountManager', [$accountManager]);
+
+		$this->assertSame($expected, $user->getPrimaryEMailAddress());
+		// Notifications fall back to the primary address of the account
+		$this->assertSame($expected ?? 'alice@example.com', $user->getEMailAddress());
 	}
 }

@@ -6487,6 +6487,11 @@
       <code><![CDATA[Profile]]></code>
     </DeprecatedInterface>
   </file>
+  <file src="core/Command/User/PurgeDisabledAccountProperties.php">
+    <DeprecatedInterface>
+      <code><![CDATA[PurgeDisabledAccountProperties]]></code>
+    </DeprecatedInterface>
+  </file>
   <file src="core/Command/User/Report.php">
     <DeprecatedMethod>
       <code><![CDATA[getUsersForUserValue]]></code>

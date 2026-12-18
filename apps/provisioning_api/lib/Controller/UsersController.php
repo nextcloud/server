@@ -927,6 +927,13 @@ class UsersController extends AUserDataOCSController {
 			}
 		}
 
+		// Collections disabled by the administrator can be edited by nobody, nor can their scope
+		$propertyName = str_ends_with($collectionName, self::SCOPE_SUFFIX)
+			? substr($collectionName, 0, -strlen(self::SCOPE_SUFFIX))
+			: $collectionName;
+		if (!$this->accountManager->isPropertyEnabled($propertyName)) {
+			throw new OCSException('', 103);
+		}
 		// Check if permitted to edit this field
 		if (!in_array($collectionName, $permittedFields, true)) {
 			throw new OCSException('', 103);
@@ -1406,6 +1413,13 @@ class UsersController extends AUserDataOCSController {
 				// No rights
 				throw new OCSException('', OCSController::RESPOND_NOT_FOUND);
 			}
+		}
+		// Properties disabled by the administrator can be edited by nobody, nor can their scope
+		$propertyName = str_ends_with($key, self::SCOPE_SUFFIX)
+			? substr($key, 0, -strlen(self::SCOPE_SUFFIX))
+			: $key;
+		if (!$this->accountManager->isPropertyEnabled($propertyName)) {
+			throw new OCSException('', 113);
 		}
 		// Check if permitted to edit this field
 		if (!in_array($key, $permittedFields, true)) {
