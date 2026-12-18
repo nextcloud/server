@@ -39,8 +39,9 @@ class Propagator implements IPropagator {
 		$this->clock = Server::get(ClockInterface::class);
 	}
 
+	// Sizes beyond PHP_INT_MAX arrive as float (exact up to 2^53) on 32-bit PHP.
 	#[Override]
-	public function propagateChange(string $internalPath, int $time, int $sizeDifference = 0): void {
+	public function propagateChange(string $internalPath, int $time, int|float $sizeDifference = 0): void {
 		// Do not propagate changes in ignored paths
 		foreach ($this->ignore as $ignore) {
 			if (str_starts_with($internalPath, $ignore)) {
@@ -93,7 +94,7 @@ class Propagator implements IPropagator {
 			$hasCalculatedSize = $builder->expr()->gt('size', $builder->expr()->literal(-1, IQUeryBuilder::PARAM_INT));
 			$sizeColumn = $builder->getColumnName('size');
 			$newSize = $builder->func()->greatest(
-				$builder->func()->add('size', $builder->createNamedParameter($sizeDifference)),
+				$builder->func()->add('size', $builder->createNamedParameter(self::sizeParam($sizeDifference))),
 				$builder->createNamedParameter(-1, IQueryBuilder::PARAM_INT)
 			);
 
@@ -108,7 +109,7 @@ class Propagator implements IPropagator {
 				$newUnencryptedSize = $builder->func()->greatest(
 					$builder->func()->add(
 						$builder->createFunction("CASE WHEN $hasUnencryptedSize THEN $unencryptedSizeColumn ELSE $sizeColumn END"),
-						$builder->createNamedParameter($sizeDifference)
+						$builder->createNamedParameter(self::sizeParam($sizeDifference))
 					),
 					$builder->createNamedParameter(-1, IQueryBuilder::PARAM_INT)
 				);
@@ -165,12 +166,34 @@ class Propagator implements IPropagator {
 		return $parents;
 	}
 
+	/**
+	 * Byte sizes beyond the int range are floats (exact up to 2^53). They
+	 * go to the database as exact integer strings: a PARAM_INT binding
+	 * would wrap on 32-bit PHP and a raw float stringifies in scientific
+	 * notation on some backends.
+	 *
+	 * @return string|int
+	 */
+	private static function sizeParam(int|float $sizeDifference): string|int {
+		return is_float($sizeDifference) ? sprintf('%.0f', $sizeDifference) : $sizeDifference;
+	}
+
+	/**
+	 * @return array{string|int, int}
+	 */
+	private static function sizeParamAndType(int|float $size): array {
+		if (is_float($size)) {
+			return [sprintf('%.0f', $size), IQueryBuilder::PARAM_STR];
+		}
+		return [$size, IQueryBuilder::PARAM_INT];
+	}
+
 	#[Override]
 	public function beginBatch(): void {
 		$this->inBatch = true;
 	}
 
-	private function addToBatch(string $internalPath, int $time, int $sizeDifference): void {
+	private function addToBatch(string $internalPath, int $time, int|float $sizeDifference): void {
 		if (!isset($this->batch[$internalPath])) {
 			$this->batch[$internalPath] = [
 				'hash' => md5($internalPath),
@@ -242,8 +265,9 @@ class Propagator implements IPropagator {
 					while ($row = $result->fetchAssociative()) {
 						$item = $this->batch[$row['path'] ?? ''];
 						if ($item['size'] && $row['size'] > -1) {
+							[$sizeParam, $sizeType] = self::sizeParamAndType($item['size']);
 							$queryWithSize->setParameter('fileid', $row['fileid'], IQueryBuilder::PARAM_INT)
-								->setParameter('size', $item['size'], IQueryBuilder::PARAM_INT)
+								->setParameter('size', $sizeParam, $sizeType)
 								->setParameter('time', $item['time'], IQueryBuilder::PARAM_INT)
 								->executeStatement();
 						} else {
@@ -276,9 +300,10 @@ class Propagator implements IPropagator {
 
 				foreach ($this->batch as $item) {
 					if ($item['size']) {
+						[$sizeParam, $sizeType] = self::sizeParamAndType($item['size']);
 						$queryWithSize->setParameter('hash', $item['hash'], IQueryBuilder::PARAM_STR)
 							->setParameter('time', $item['time'], IQueryBuilder::PARAM_INT)
-							->setParameter('size', $item['size'], IQueryBuilder::PARAM_INT)
+							->setParameter('size', $sizeParam, $sizeType)
 							->executeStatement();
 					} else {
 						$query->setParameter('hash', $item['hash'], IQueryBuilder::PARAM_STR)
