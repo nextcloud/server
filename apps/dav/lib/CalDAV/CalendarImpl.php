@@ -112,7 +112,7 @@ class CalendarImpl implements ICreateFromString, IHandleImipMessage, ICalendarIs
 		} catch (ParseException) {
 			return null;
 		}
-		$vtimezone = $vobj->VTIMEZONE;
+		$vtimezone = $vobj->select('VTIMEZONE')[0] ?? null;
 		return $vtimezone instanceof VTimeZone ? $vtimezone : null;
 	}
 

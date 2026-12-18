@@ -45,7 +45,7 @@ class TimezoneService {
 		if (!empty($availabilities)) {
 			$availability = $availabilities[0]->getPropertyvalue();
 			try {
-				$vTimezone = Reader::read($availability)->VTIMEZONE;
+				$vTimezone = Reader::read($availability)->select('VTIMEZONE')[0] ?? null;
 			} catch (ParseException) {
 				$vTimezone = null;
 			}
