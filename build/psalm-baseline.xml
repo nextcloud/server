@@ -4376,9 +4376,6 @@
     </PossiblyNullReference>
   </file>
   <file src="apps/settings/lib/Controller/WebAuthnController.php">
-    <DeprecatedMethod>
-      <code><![CDATA[PublicKeyCredentialCreationOptions::createFromArray($this->session->get(self::WEBAUTHN_REGISTRATION))]]></code>
-    </DeprecatedMethod>
     <PossiblyNullArgument>
       <code><![CDATA[$this->userSession->getUser()]]></code>
       <code><![CDATA[$this->userSession->getUser()]]></code>
@@ -6748,11 +6745,6 @@
       <code><![CDATA[@ini_get('disable_functions')]]></code>
     </PossiblyFalseArgument>
   </file>
-  <file src="core/Controller/WebAuthnController.php">
-    <DeprecatedMethod>
-      <code><![CDATA[PublicKeyCredentialRequestOptions::createFromString($this->session->get(self::WEBAUTHN_LOGIN))]]></code>
-    </DeprecatedMethod>
-  </file>
   <file src="core/Db/ProfileConfig.php">
     <PossiblyFalseArgument>
       <code><![CDATA[json_encode($config)]]></code>
@@ -7500,11 +7492,6 @@
     <UndefinedInterfaceMethod>
       <code><![CDATA[$this->providers]]></code>
     </UndefinedInterfaceMethod>
-  </file>
-  <file src="lib/private/Authentication/WebAuthn/Db/PublicKeyCredentialEntity.php">
-    <PossiblyFalseArgument>
-      <code><![CDATA[json_encode($publicKeyCredentialSource)]]></code>
-    </PossiblyFalseArgument>
   </file>
   <file src="lib/private/Avatar/Avatar.php">
     <PossiblyInvalidArrayAccess>
