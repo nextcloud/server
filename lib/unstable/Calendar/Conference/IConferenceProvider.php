@@ -35,7 +35,9 @@ interface IConferenceProvider {
 	public function getName(): string;
 
 	/**
-	 * Called on every calendar page load: use local data only, no remote calls.
+	 * Whether the user can create conferences with this provider now, i.e. it is
+	 * configured and enabled. Called on every calendar page load: use local data
+	 * only, no remote calls.
 	 *
 	 * @experimental 36.0.0
 	 */
