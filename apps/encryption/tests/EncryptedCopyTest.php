@@ -136,4 +136,68 @@ class EncryptedCopyTest extends TestCase {
 			'the version of the overwritten file was not bumped'
 		);
 	}
+
+	/**
+	 * The signature of a block covers the file key, the version and the position of
+	 * the block, but not the file it belongs to. A copy must therefore not share the
+	 * file key of its source.
+	 */
+	public function testCopyGetsOwnFileKey(): void {
+		$view = $this->setUpView();
+		$keyManager = Server::get(KeyManager::class);
+
+		$view->file_put_contents('source.bin', str_repeat('a', 20000));
+
+		$this->assertTrue($view->copy('source.bin', 'target.bin'));
+		$this->assertTrue($view->copy('source.bin', 'other/target.bin'));
+
+		$fileKey = $keyManager->getFileKey('/test1/files/source.bin', null);
+		$this->assertNotEmpty($fileKey);
+		$this->assertNotEmpty($keyManager->getFileKey('/test1/files/target.bin', null));
+		$this->assertNotEquals($fileKey, $keyManager->getFileKey('/test1/files/target.bin', null));
+		$this->assertNotEmpty($keyManager->getFileKey('/test1/files/other/target.bin', null));
+		$this->assertNotEquals($fileKey, $keyManager->getFileKey('/test1/files/other/target.bin', null));
+	}
+
+	/**
+	 * The moved file goes to the trash bin of its source storage, whose names only
+	 * differ by the second; a name no other test moves keeps them apart.
+	 */
+	public function testMoveKeepsFileKey(): void {
+		$view = $this->setUpView();
+		$keyManager = Server::get(KeyManager::class);
+
+		$view->file_put_contents('moved.bin', str_repeat('a', 20000));
+		$fileKey = $keyManager->getFileKey('/test1/files/moved.bin', null);
+		$this->assertNotEmpty($fileKey);
+
+		$this->assertTrue($view->rename('moved.bin', 'other/moved.bin'));
+
+		$this->assertEquals($fileKey, $keyManager->getFileKey('/test1/files/other/moved.bin', null));
+	}
+
+	/**
+	 * Versions are encrypted with the file key of the file they belong to, so the
+	 * versions of a copy are encrypted again with the file key of the copy.
+	 */
+	public function testCopyVersionOfCopiedFile(): void {
+		$view = $this->setUpView();
+		$userView = new View('/test1');
+		$content = str_repeat('a', 20000);
+		$sourceVersion = 'files_versions/source.bin.v' . time();
+		$targetVersion = 'files_versions/target.bin.v' . time();
+
+		$view->file_put_contents('source.bin', $content);
+		if (!$userView->is_dir('files_versions')) {
+			$userView->mkdir('files_versions');
+		}
+		$this->assertTrue($userView->copy('files/source.bin', $sourceVersion));
+		$view->file_put_contents('source.bin', str_repeat('b', 20000));
+
+		$this->assertTrue($view->copy('source.bin', 'target.bin'));
+		$this->assertTrue($userView->copy($sourceVersion, $targetVersion));
+
+		$this->assertEquals($content, $userView->file_get_contents($targetVersion));
+		$this->assertEquals($content, $userView->file_get_contents($sourceVersion));
+	}
 }

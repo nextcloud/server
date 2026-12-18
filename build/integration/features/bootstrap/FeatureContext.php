@@ -20,6 +20,7 @@ class FeatureContext implements Context {
 	use ContactsMenu;
 	use ExternalStorage;
 	use Search;
+	use ServerSideEncryption;
 	use WebDav;
 	use Trashbin;
 	use TwoFactorAuth;
