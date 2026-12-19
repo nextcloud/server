@@ -164,7 +164,6 @@ class EmailProvider extends AbstractProvider {
 
 	/**
 	 * @param VEvent $vevent
-	 * @return array|null
 	 */
 	private function getOrganizerEMailAndNameFromEvent(VEvent $vevent):?array {
 		if (!$vevent->ORGANIZER) {

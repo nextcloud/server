@@ -46,9 +46,6 @@ class DashboardController extends Controller {
 		parent::__construct($appName, $request);
 	}
 
-	/**
-	 * @return TemplateResponse
-	 */
 	#[NoCSRFRequired]
 	#[NoAdminRequired]
 	#[FrontpageRoute(verb: 'GET', url: '/')]

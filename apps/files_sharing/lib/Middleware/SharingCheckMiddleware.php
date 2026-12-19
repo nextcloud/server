@@ -66,7 +66,6 @@ class SharingCheckMiddleware extends Middleware {
 	 * @param Controller $controller
 	 * @param string $methodName
 	 * @param \Exception $exception
-	 * @return Response
 	 * @throws \Exception
 	 */
 	#[\Override]
@@ -84,7 +83,6 @@ class SharingCheckMiddleware extends Middleware {
 
 	/**
 	 * Checks for externalshares controller
-	 * @return bool
 	 */
 	private function externalSharesChecks(): bool {
 		if (!$this->reflector->hasAnnotation('NoIncomingFederatedSharingRequired')
@@ -102,7 +100,6 @@ class SharingCheckMiddleware extends Middleware {
 
 	/**
 	 * Check whether sharing is enabled
-	 * @return bool
 	 */
 	private function isSharingEnabled(): bool {
 		// FIXME: This check is done here since the route is globally defined and not inside the files_sharing app

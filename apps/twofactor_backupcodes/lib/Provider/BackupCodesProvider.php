@@ -34,8 +34,6 @@ class BackupCodesProvider implements IDeactivatableByAdmin, IProvidesPersonalSet
 
 	/**
 	 * Get unique identifier of this 2FA provider
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function getId(): string {
@@ -44,8 +42,6 @@ class BackupCodesProvider implements IDeactivatableByAdmin, IProvidesPersonalSet
 
 	/**
 	 * Get the display name for selecting the 2FA provider
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function getDisplayName(): string {
@@ -54,8 +50,6 @@ class BackupCodesProvider implements IDeactivatableByAdmin, IProvidesPersonalSet
 
 	/**
 	 * Get the description for selecting the 2FA provider
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function getDescription(): string {
@@ -66,7 +60,6 @@ class BackupCodesProvider implements IDeactivatableByAdmin, IProvidesPersonalSet
 	 * Get the template for rending the 2FA provider view
 	 *
 	 * @param IUser $user
-	 * @return ITemplate
 	 */
 	#[\Override]
 	public function getTemplate(IUser $user): ITemplate {
@@ -78,7 +71,6 @@ class BackupCodesProvider implements IDeactivatableByAdmin, IProvidesPersonalSet
 	 *
 	 * @param IUser $user
 	 * @param string $challenge
-	 * @return bool
 	 */
 	#[\Override]
 	public function verifyChallenge(IUser $user, string $challenge): bool {
@@ -89,7 +81,6 @@ class BackupCodesProvider implements IDeactivatableByAdmin, IProvidesPersonalSet
 	 * Decides whether 2FA is enabled for the given user
 	 *
 	 * @param IUser $user
-	 * @return boolean
 	 */
 	#[\Override]
 	public function isTwoFactorAuthEnabledForUser(IUser $user): bool {
@@ -105,7 +96,6 @@ class BackupCodesProvider implements IDeactivatableByAdmin, IProvidesPersonalSet
 	 * enabled on the personal settings page.
 	 *
 	 * @param IUser $user
-	 * @return boolean
 	 */
 	public function isActive(IUser $user): bool {
 		$appIds = array_filter($this->appManager->getEnabledAppsForUser($user), function ($appId) {
@@ -122,8 +112,6 @@ class BackupCodesProvider implements IDeactivatableByAdmin, IProvidesPersonalSet
 
 	/**
 	 * @param IUser $user
-	 *
-	 * @return IPersonalProviderSettings
 	 */
 	#[\Override]
 	public function getPersonalSettings(IUser $user): IPersonalProviderSettings {

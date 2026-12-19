@@ -50,24 +50,16 @@ class DefinitionParameter implements \JsonSerializable {
 	) {
 	}
 
-	/**
-	 * @return string
-	 */
 	public function getName(): string {
 		return $this->name;
 	}
 
-	/**
-	 * @return string
-	 */
 	public function getText(): string {
 		return $this->text;
 	}
 
 	/**
 	 * Get value type
-	 *
-	 * @return int
 	 */
 	public function getType(): int {
 		return $this->type;
@@ -100,9 +92,6 @@ class DefinitionParameter implements \JsonSerializable {
 		return $this;
 	}
 
-	/**
-	 * @return string
-	 */
 	public function getTypeName(): string {
 		switch ($this->type) {
 			case self::VALUE_BOOLEAN:
@@ -116,9 +105,6 @@ class DefinitionParameter implements \JsonSerializable {
 		}
 	}
 
-	/**
-	 * @return int
-	 */
 	public function getFlags(): int {
 		return $this->flags;
 	}
@@ -143,15 +129,11 @@ class DefinitionParameter implements \JsonSerializable {
 
 	/**
 	 * @param int $flag
-	 * @return bool
 	 */
 	public function isFlagSet(int $flag): bool {
 		return (bool)($this->flags & $flag);
 	}
 
-	/**
-	 * @return string
-	 */
 	public function getTooltip(): string {
 		return $this->tooltip;
 	}

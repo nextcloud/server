@@ -66,7 +66,6 @@ class FavoriteProvider implements IProvider {
 
 	/**
 	 * @param IEvent $event
-	 * @return IEvent
 	 * @throws UnknownActivityException
 	 * @since 11.0.0
 	 */
@@ -96,7 +95,6 @@ class FavoriteProvider implements IProvider {
 	/**
 	 * @param IEvent $event
 	 * @param IEvent|null $previousEvent
-	 * @return IEvent
 	 * @throws UnknownActivityException
 	 * @since 11.0.0
 	 */

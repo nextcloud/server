@@ -97,7 +97,6 @@ class GroupProvider implements IProvider {
 
 	/**
 	 * @param string $gid
-	 * @return array
 	 */
 	protected function generateGroupParameter(string $gid): array {
 		if (!isset($this->groupDisplayNames[$gid])) {
@@ -113,7 +112,6 @@ class GroupProvider implements IProvider {
 
 	/**
 	 * @param string $gid
-	 * @return string
 	 */
 	protected function getGroupDisplayName(string $gid): string {
 		$group = $this->groupManager->get($gid);

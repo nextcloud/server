@@ -23,9 +23,6 @@ use Sabre\DAV\PropPatch;
  */
 class CachedSubscription extends \Sabre\CalDAV\Calendar {
 
-	/**
-	 * @return string
-	 */
 	public function getPrincipalURI():string {
 		return $this->calendarInfo['principaluri'];
 	}
@@ -146,7 +143,6 @@ class CachedSubscription extends \Sabre\CalDAV\Calendar {
 
 	/**
 	 * @param array $paths
-	 * @return array
 	 */
 	#[\Override]
 	public function getMultipleChildren(array $paths):array {
@@ -173,7 +169,6 @@ class CachedSubscription extends \Sabre\CalDAV\Calendar {
 
 	/**
 	 * @param string $name
-	 * @return bool
 	 */
 	#[\Override]
 	public function childExists($name):bool {
@@ -187,7 +182,6 @@ class CachedSubscription extends \Sabre\CalDAV\Calendar {
 
 	/**
 	 * @param array $filters
-	 * @return array
 	 */
 	#[\Override]
 	public function calendarQuery(array $filters):array {

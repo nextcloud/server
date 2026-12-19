@@ -334,9 +334,6 @@ class GroupPrincipalBackend implements BackendInterface {
 		return $principal;
 	}
 
-	/**
-	 * @return bool
-	 */
 	private function groupSharingEnabled(): bool {
 		return $this->shareManager->shareApiEnabled() && $this->shareManager->allowGroupSharing();
 	}

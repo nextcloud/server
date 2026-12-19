@@ -46,7 +46,6 @@ class Helper {
 	 *
 	 * @param View|null $view
 	 * @param string|null $userId
-	 * @return string
 	 */
 	public static function getShareFolder(?View $view = null, ?string $userId = null): string {
 		if ($view === null) {

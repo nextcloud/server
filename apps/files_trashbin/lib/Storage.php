@@ -110,7 +110,6 @@ class Storage extends Wrapper {
 	 * get move to trash event
 	 *
 	 * @param Node $node
-	 * @return MoveToTrashEvent
 	 */
 	protected function createMoveToTrashEvent(Node $node): MoveToTrashEvent {
 		return new MoveToTrashEvent($node);

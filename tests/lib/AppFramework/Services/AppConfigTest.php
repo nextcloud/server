@@ -43,7 +43,6 @@ class AppConfigTest extends TestCase {
 	}
 
 	/**
-	 * @return array
 	 * @see testHasAppKey
 	 */
 	public static function providerHasAppKey(): array {
@@ -72,7 +71,6 @@ class AppConfigTest extends TestCase {
 	}
 
 	/**
-	 * @return array
 	 * @see testIsSensitive
 	 */
 	public static function providerIsSensitive(): array {
@@ -119,7 +117,6 @@ class AppConfigTest extends TestCase {
 	}
 
 	/**
-	 * @return array
 	 * @see testIsLazy
 	 */
 	public static function providerIsLazy(): array {
@@ -156,7 +153,6 @@ class AppConfigTest extends TestCase {
 	}
 
 	/**
-	 * @return array
 	 * @see testGetAllAppValues
 	 */
 	public static function providerGetAllAppValues(): array {
@@ -202,7 +198,6 @@ class AppConfigTest extends TestCase {
 	}
 
 	/**
-	 * @return array
 	 * @see testSetAppValueString
 	 * @see testSetAppValueStringException
 	 * @see testSetAppValueInt
@@ -335,7 +330,6 @@ class AppConfigTest extends TestCase {
 	}
 
 	/**
-	 * @return array
 	 * @see testSetAppValueBool
 	 */
 	public static function providerSetAppValueBool(): array {
@@ -441,7 +435,6 @@ class AppConfigTest extends TestCase {
 	}
 
 	/**
-	 * @return array
 	 * @see testGetAppValueString
 	 * @see testGetAppValueStringException
 	 * @see testGetAppValueInt

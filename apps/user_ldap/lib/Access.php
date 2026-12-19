@@ -1245,7 +1245,6 @@ class Access extends LDAPUtility {
 
 	/**
 	 * @param \LDAP\Result|\LDAP\Result[] $sr
-	 * @return int
 	 * @throws ServerNotAvailableException
 	 */
 	private function countEntriesInSearchResults($sr): int {
@@ -2038,7 +2037,6 @@ class Access extends LDAPUtility {
 	 * Is more than one $attr used for search?
 	 *
 	 * @param string|string[]|null $attr
-	 * @return bool
 	 */
 	private function manyAttributes($attr): bool {
 		if (\is_array($attr)) {

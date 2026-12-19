@@ -35,8 +35,6 @@ class CreateVersionEvent extends Event {
 
 	/**
 	 * get Node of the file which should be versioned
-	 *
-	 * @return Node
 	 */
 	public function getNode(): Node {
 		return $this->node;
@@ -51,8 +49,6 @@ class CreateVersionEvent extends Event {
 
 	/**
 	 * should a version be created for this file?
-	 *
-	 * @return bool
 	 */
 	public function shouldCreateVersion(): bool {
 		return $this->createVersion;

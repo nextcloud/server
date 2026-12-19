@@ -695,7 +695,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 
 	/**
 	 * @psalm-return CalendarInfo|null
-	 * @return array|null
 	 */
 	public function getCalendarById(int $calendarId): ?array {
 		$fields = array_column($this->propertyMap, 0);
@@ -1149,7 +1148,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 *
 	 * @param mixed $calendarId
 	 * @param int $calendarType
-	 * @return array
 	 */
 	#[\Override]
 	public function getCalendarObjects($calendarId, $calendarType = self::CALENDAR_TYPE_CALENDAR): array {
@@ -1216,7 +1214,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 *     plus calendars shared with those delegators (transitively).
 	 *
 	 * @param string $principalUri
-	 * @return array
 	 * @throws Exception
 	 */
 	public function getDeletedCalendarObjectsByPrincipal(string $principalUri): array {
@@ -1440,7 +1437,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @param mixed $calendarId
 	 * @param string $objectUri
 	 * @param int $calendarType
-	 * @return array|null
 	 */
 	#[\Override]
 	public function getCalendarObject($calendarId, $objectUri, int $calendarType = self::CALENDAR_TYPE_CALENDAR): ?array {
@@ -1497,7 +1493,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @param mixed $calendarId
 	 * @param string[] $uris
 	 * @param int $calendarType
-	 * @return array
 	 */
 	#[\Override]
 	public function getMultipleCalendarObjects($calendarId, array $uris, $calendarType = self::CALENDAR_TYPE_CALENDAR): array {
@@ -1745,7 +1740,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @param int $targetCalendarId
 	 * @param string $tragetObjectUri
 	 * @param int $calendarType
-	 * @return bool
 	 * @throws Exception
 	 */
 	public function moveCalendarObject(string $sourcePrincipalUri, int $sourceObjectId, string $targetPrincipalUri, int $targetCalendarId, string $tragetObjectUri, int $calendarType = self::CALENDAR_TYPE_CALENDAR): bool {
@@ -2008,7 +2002,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @param mixed $calendarId
 	 * @param array $filters
 	 * @param int $calendarType
-	 * @return array
 	 */
 	#[\Override]
 	public function calendarQuery($calendarId, array $filters, $calendarType = self::CALENDAR_TYPE_CALENDAR):array {
@@ -2793,7 +2786,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 *
 	 * @param int $id
 	 * @param string $principalUri
-	 * @return array|null
 	 */
 	public function getDeletedCalendarObjectByIdForPrincipal(int $id, string $principalUri): ?array {
 		// Visit every accessible path (self + delegators) and keep the most
@@ -2824,7 +2816,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @param int $id
 	 * @param string $principalUri
 	 * @param int|null $proxyOverlay see collectDeletedCalendarObjectsForPrincipal.
-	 * @return array|null
 	 */
 	private function findDeletedCalendarObjectForPrincipal(int $id, string $principalUri, ?int $proxyOverlay): ?array {
 		[$principalUri, $principals] = $this->resolvePrincipal($principalUri);
@@ -3326,7 +3317,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 *
 	 * @param int $modifiedBefore
 	 * @param int $limit
-	 * @return void
 	 */
 	public function deleteOutdatedSchedulingObjects(int $modifiedBefore, int $limit): void {
 		$query = $this->db->getQueryBuilder();
@@ -3390,7 +3380,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @param string[] $objectUris
 	 * @param int $operation 1 = add, 2 = modify, 3 = delete.
 	 * @param int $calendarType
-	 * @return void
 	 */
 	protected function addChanges(int $calendarId, array $objectUris, int $operation, int $calendarType = self::CALENDAR_TYPE_CALENDAR): void {
 		$this->cachedObjects = [];
@@ -3482,7 +3471,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 *   * uid - value of the UID property
 	 *
 	 * @param string $calendarData
-	 * @return array
 	 */
 	public function getDenormalizedData(string $calendarData): array {
 
@@ -4015,7 +4003,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @param int $calendarId
 	 * @param string $uri
 	 * @param int $calendarType
-	 * @return int
 	 */
 	protected function getCalendarObjectId($calendarId, $uri, $calendarType):int {
 		$query = $this->db->getQueryBuilder();
@@ -4185,8 +4172,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 *
 	 * @param array $row
 	 * @param array $calendar
-	 *
-	 * @return array
 	 */
 	private function rowToCalendar($row, array $calendar): array {
 		foreach ($this->propertyMap as $xmlName => [$dbName, $type]) {
@@ -4204,8 +4189,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 *
 	 * @param array $row
 	 * @param array $subscription
-	 *
-	 * @return array
 	 */
 	private function rowToSubscription($row, array $subscription): array {
 		foreach ($this->subscriptionPropertyMap as $xmlName => [$dbName, $type]) {
@@ -4225,8 +4208,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 *
 	 * @param int $calendarId
 	 * @param string $principalUri owner of the calendar
-	 *
-	 * @return void
 	 */
 	protected function purgeCalendarInvitations(int $calendarId, string $principalUri): void {
 		$organizer = $this->getInvitationsOrganizer($principalUri);
@@ -4258,8 +4239,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 *
 	 * @param string $eventId UID of the event
 	 * @param string $principalUri owner of the calendar the event is deleted from
-	 *
-	 * @return void
 	 */
 	protected function purgeObjectInvitations(string $eventId, string $principalUri): void {
 		$organizer = $this->getInvitationsOrganizer($principalUri);

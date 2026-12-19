@@ -48,7 +48,6 @@ class InvitationResponseController extends Controller {
 
 	/**
 	 * @param string $token
-	 * @return TemplateResponse
 	 */
 	#[PublicPage]
 	#[NoCSRFRequired]
@@ -71,7 +70,6 @@ class InvitationResponseController extends Controller {
 
 	/**
 	 * @param string $token
-	 * @return TemplateResponse
 	 */
 	#[PublicPage]
 	#[NoCSRFRequired]
@@ -95,7 +93,6 @@ class InvitationResponseController extends Controller {
 
 	/**
 	 * @param string $token
-	 * @return TemplateResponse
 	 */
 	#[PublicPage]
 	#[NoCSRFRequired]
@@ -107,8 +104,6 @@ class InvitationResponseController extends Controller {
 
 	/**
 	 * @param string $token
-	 *
-	 * @return TemplateResponse
 	 */
 	#[PublicPage]
 	#[NoCSRFRequired]
@@ -163,7 +158,6 @@ class InvitationResponseController extends Controller {
 	 * @param string $partStat participation status of attendee - SEE RFC 5545
 	 * @param int|null $guests
 	 * @param string|null $comment
-	 * @return Message
 	 */
 	private function buildITipResponse(array $row, string $partStat):Message {
 		$iTipMessage = new Message();

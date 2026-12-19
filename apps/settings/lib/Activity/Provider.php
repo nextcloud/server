@@ -51,7 +51,6 @@ class Provider implements IProvider {
 	 * @param string $language
 	 * @param IEvent $event
 	 * @param IEvent|null $previousEvent
-	 * @return IEvent
 	 * @throws UnknownActivityException
 	 * @since 11.0.0
 	 */
@@ -122,7 +121,6 @@ class Provider implements IProvider {
 
 	/**
 	 * @param IEvent $event
-	 * @return array
 	 * @throws UnknownActivityException
 	 */
 	protected function getParameters(IEvent $event): array {

@@ -26,7 +26,6 @@ class ViewOnly {
 
 	/**
 	 * @param string[] $pathsToCheck paths to check, relative to the given folder
-	 * @return bool
 	 */
 	public function check(array $pathsToCheck): bool {
 		if ($this->folder === null) {
@@ -61,7 +60,6 @@ class ViewOnly {
 
 	/**
 	 * @param Folder $dirInfo
-	 * @return bool
 	 * @throws NotFoundException
 	 */
 	private function dirRecursiveCheck(Folder $dirInfo): bool {

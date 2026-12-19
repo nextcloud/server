@@ -596,9 +596,6 @@ class SecurityMiddlewareTest extends \Test\TestCase {
 		$this->assertEquals($expected, $response);
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function exceptionProvider(): array {
 		return [
 			[

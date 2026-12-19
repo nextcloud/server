@@ -580,7 +580,6 @@ class Principal implements BackendInterface {
 	 * Returns the list of circles a principal is a member of
 	 *
 	 * @param string $principal
-	 * @return array
 	 * @throws Exception
 	 * @throws ContainerExceptionInterface
 	 * @suppress PhanUndeclaredClassMethod

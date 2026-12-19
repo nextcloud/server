@@ -197,7 +197,6 @@ class FilesSearchProvider implements IFilteringProvider {
 	 * Format subline for files
 	 *
 	 * @param string $path
-	 * @return string
 	 */
 	private function formatSubline(string $path): string {
 		// Do not show the location if the file is in root

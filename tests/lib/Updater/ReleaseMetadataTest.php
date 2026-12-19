@@ -68,9 +68,6 @@ class ReleaseMetadataTest extends \Test\TestCase {
 		$releaseMetadata->getMetadata($version);
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function getMetadataUrlProvider(): array {
 		return [
 			[

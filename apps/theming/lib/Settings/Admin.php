@@ -36,9 +36,6 @@ class Admin implements IDelegatedSettings {
 	) {
 	}
 
-	/**
-	 * @return TemplateResponse
-	 */
 	#[\Override]
 	public function getForm(): TemplateResponse {
 		$themeable = true;

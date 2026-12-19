@@ -384,8 +384,6 @@ class SharedStorage extends Jail implements LegacyISharedStorage, ISharedStorage
 
 	/**
 	 * return mount point of share, relative to data/user/files
-	 *
-	 * @return string
 	 */
 	public function getMountPoint(): string {
 		return $this->superShare->getTarget();
@@ -401,8 +399,6 @@ class SharedStorage extends Jail implements LegacyISharedStorage, ISharedStorage
 
 	/**
 	 * get the user who shared the file
-	 *
-	 * @return string
 	 */
 	public function getSharedFrom(): string {
 		return $this->superShare->getShareOwner();
@@ -454,8 +450,6 @@ class SharedStorage extends Jail implements LegacyISharedStorage, ISharedStorage
 
 	/**
 	 * return share type, can be "file" or "folder"
-	 *
-	 * @return string
 	 */
 	public function getItemType(): string {
 		return $this->superShare->getNodeType();
@@ -525,8 +519,6 @@ class SharedStorage extends Jail implements LegacyISharedStorage, ISharedStorage
 
 	/**
 	 * unshare complete storage, also the grouped shares
-	 *
-	 * @return bool
 	 */
 	public function unshareStorage(): bool {
 		foreach ($this->groupedShares as $share) {
