@@ -17,6 +17,8 @@ use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IUser;
+use OCP\Lock\ILockingProvider;
+use OCP\Lock\LockedException;
 use OCP\Security\ICrypto;
 use Psr\Log\LoggerInterface;
 
@@ -31,6 +33,7 @@ class Manager {
 		private IConfig $config,
 		private LoggerInterface $logger,
 		private ICacheFactory $cacheFactory,
+		private ILockingProvider $lockingProvider,
 	) {
 		$this->appData = $appDataFactory->get('identityproof');
 		$this->cache = $this->cacheFactory->createDistributed('identityproof::');
@@ -104,26 +107,28 @@ class Manager {
 			return $cached;
 		}
 
-		$root = $this->appData->getFolder('/');
-		try {
-			$folder = $root->getFolder($id);
-		} catch (NotFoundException) {
-			return $this->generateKey($id);
-		}
-
-		$privateKey = $folder->getFile('private')->getContent();
-		$publicKey = $folder->getFile('public')->getContent();
-		$decryptedPrivateKey = $this->crypto->decrypt($privateKey);
-
-		try {
-			if (!$this->cache->set('pair-v1:' . $id, [$publicKey, $privateKey], 60)) {
-				$this->logger->debug('Identity proof key pair was not cached');
+		return $this->withKeyLock($id, function () use ($id): Key {
+			$root = $this->appData->getFolder('/');
+			try {
+				// Look up the child directly: AppData caches missing folders.
+				$folder = $root->getFolder($id);
+			} catch (NotFoundException) {
+				return $this->generateKey($id);
 			}
-		} catch (\Exception $e) {
-			$this->logger->warning('Could not cache identity proof key pair', ['exception' => $e]);
-		}
 
-		return new Key($publicKey, $decryptedPrivateKey);
+			$privateKey = $folder->getFile('private')->getContent();
+			$publicKey = $folder->getFile('public')->getContent();
+			$decryptedPrivateKey = $this->crypto->decrypt($privateKey);
+
+			try {
+				if (!$this->cache->set('pair-v1:' . $id, [$publicKey, $privateKey], 60)) {
+					$this->logger->debug('Identity proof key pair was not cached');
+				}
+			} catch (\Exception $e) {
+				$this->logger->warning('Could not cache identity proof key pair', ['exception' => $e]);
+			}
+			return new Key($publicKey, $decryptedPrivateKey);
+		});
 	}
 
 	private function readCachedKey(string $id): ?Key {
@@ -158,6 +163,32 @@ class Manager {
 	}
 
 	/**
+	 * @template T
+	 * @param callable(): T $callback
+	 * @return T
+	 */
+	private function withKeyLock(string $id, callable $callback): mixed {
+		$lock = hash('sha256', 'identityproof/' . $id);
+		for ($attempt = 0; ; $attempt++) {
+			try {
+				$this->lockingProvider->acquireLock($lock, ILockingProvider::LOCK_EXCLUSIVE);
+				break;
+			} catch (LockedException $e) {
+				if ($attempt >= 40) {
+					throw $e;
+				}
+				usleep(25_000);
+			}
+		}
+
+		try {
+			return $callback();
+		} finally {
+			$this->lockingProvider->releaseLock($lock, ILockingProvider::LOCK_EXCLUSIVE);
+		}
+	}
+
+	/**
 	 * Get public and private key for $user
 	 *
 	 * @throws \RuntimeException
@@ -173,8 +204,10 @@ class Manager {
 	public function setPublicKey(IUser $user, string $publicKey): void {
 		$id = 'user-' . $user->getUID();
 
-		$this->getKeyFolder($id)->newFile('public', $publicKey);
-		$this->invalidateCachedKey($id);
+		$this->withKeyLock($id, function () use ($id, $publicKey): void {
+			$this->getKeyFolder($id)->newFile('public', $publicKey);
+			$this->invalidateCachedKey($id);
+		});
 	}
 
 	/**
@@ -208,7 +241,8 @@ class Manager {
 	}
 
 	public function generateAppKey(string $app, string $name, array $options = []): Key {
-		return $this->generateKey($this->generateAppKeyId($app, $name), $options);
+		$id = $this->generateAppKeyId($app, $name);
+		return $this->withKeyLock($id, fn (): Key => $this->generateKey($id, $options));
 	}
 
 	/**
@@ -239,21 +273,23 @@ class Manager {
 		$publicKey = $details['key'];
 
 		$id = $this->generateAppKeyId($app, $name);
-		return $this->storeKey($id, $publicKey, $privateKey);
+		return $this->withKeyLock($id, fn (): Key => $this->storeKey($id, $publicKey, $privateKey));
 	}
 
 	public function deleteAppKey(string $app, string $name): bool {
 		$id = $this->generateAppKeyId($app, $name);
 
-		try {
-			$folder = $this->getKeyFolder($id);
-		} catch (NotFoundException) {
+		return $this->withKeyLock($id, function () use ($id): bool {
+			try {
+				$folder = $this->getKeyFolder($id);
+			} catch (NotFoundException) {
+				$this->invalidateCachedKey($id);
+				return false;
+			}
+			$folder->delete();
 			$this->invalidateCachedKey($id);
-			return false;
-		}
-		$folder->delete();
-		$this->invalidateCachedKey($id);
-		return true;
+			return true;
+		});
 	}
 
 	private function getKeyFolder(string $id): ISimpleFolder {
