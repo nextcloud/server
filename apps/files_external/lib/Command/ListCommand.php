@@ -183,7 +183,7 @@ class ListCommand extends Base {
 				$mountOptions = $config->getMountOptions();
 				// hide defaults
 				foreach ($mountOptions as $key => $value) {
-					if ($value === $defaultMountOptions[$key]) {
+					if (array_key_exists($key, $defaultMountOptions) && $value === $defaultMountOptions[$key]) {
 						unset($mountOptions[$key]);
 					}
 				}
