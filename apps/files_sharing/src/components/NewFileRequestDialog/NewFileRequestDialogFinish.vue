@@ -71,7 +71,6 @@ import type Share from '../../models/Share.ts'
 
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
-import { generateUrl, getBaseUrl } from '@nextcloud/router'
 import { defineComponent } from 'vue'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcChip from '@nextcloud/vue/components/NcChip'
@@ -129,7 +128,7 @@ export default defineComponent({
 
 	computed: {
 		shareLink() {
-			return generateUrl('/s/{token}', { token: this.share.token }, { baseURL: getBaseUrl() })
+			return this.share.publicUrl
 		},
 	},
 

@@ -126,6 +126,32 @@ class UrlGeneratorTest extends \Test\TestCase {
 		$this->assertEquals($expected, $result);
 	}
 
+	#[\PHPUnit\Framework\Attributes\DataProvider('publicShareRoutes')]
+	public function testPublicShareUrl(string $route, string $base, string $path, string $expected): void {
+		\OC::$WEBROOT = '/cloud';
+		$this->config->method('getSystemValueString')->with('overwrite.share.url')->willReturn($base);
+		$this->router->method('generate')->willReturn($path);
+		$this->request->method('getServerProtocol')->willReturn('https');
+		$this->request->method('getServerHost')->willReturn('internal.example');
+
+		$this->assertSame($expected, $this->urlGenerator->linkToRouteAbsolute($route, ['token' => 'abc']));
+	}
+
+	public static function publicShareRoutes(): array {
+		$route = 'files_sharing.sharecontroller.showShare';
+		$base = 'https://public.example:8443/files';
+		$cases = [
+			'legacy route' => [$route, $base . '/', '/cloud/index.php/s/abc', $base . '/index.php/s/abc'],
+			'pretty URL' => ['files_sharing.share.showShare', 'http://public.example', '/cloud/s/abc', 'http://public.example/s/abc'],
+			'without local prefix' => [$route, $base, '/s/abc', $base . '/s/abc'],
+			'other route' => ['core.login.showLoginForm', $base, '/cloud/login', 'https://internal.example/cloud/login'],
+		];
+		foreach (['', 'invalid', 'ftp://example.org', 'https://user@example.org', $base . '?q=1', $base . '#anchor'] as $invalid) {
+			$cases['fallback ' . $invalid] = [$route, $invalid, '/cloud/s/abc', 'https://internal.example/cloud/s/abc'];
+		}
+		return $cases;
+	}
+
 	public static function provideRoutes(): array {
 		return [
 			['core.Preview.getPreview', 'http://localhost/nextcloud/index.php/core/preview.png'],
