@@ -9,18 +9,30 @@ declare(strict_types=1);
 
 namespace OCA\FederatedFileSharing\Tests;
 
+use OC\Federation\CloudFederationProviderManager;
+use OC\Federation\CloudFederationShare;
+use OC\OCM\OCMSignatoryManager;
 use OCA\FederatedFileSharing\AddressHandler;
 use OCA\FederatedFileSharing\BackgroundJob\RetryJob;
 use OCA\FederatedFileSharing\Notifications;
+use OCP\App\IAppManager;
 use OCP\BackgroundJob\IJobList;
 use OCP\Constants;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Federation\ICloudFederationFactory;
 use OCP\Federation\ICloudFederationProviderManager;
 use OCP\Federation\ICloudFederationShare;
+use OCP\Federation\ICloudIdManager;
 use OCP\Http\Client\IClientService;
+use OCP\Http\Client\IResponse;
+use OCP\IAppConfig;
+use OCP\IConfig;
+use OCP\OCM\IOCMDiscoveryService;
 use OCP\OCS\IDiscoveryService;
+use OCP\Security\Signature\ISignatureManager;
+use OCP\Server;
 use OCP\Share\IShare;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
@@ -29,7 +41,7 @@ class NotificationsTest extends \Test\TestCase {
 	private IClientService&MockObject $httpClientService;
 	private IDiscoveryService&MockObject $discoveryService;
 	private IJobList&MockObject $jobList;
-	private ICloudFederationProviderManager&MockObject $cloudFederationProviderManager;
+	private ICloudFederationProviderManager $cloudFederationProviderManager;
 	private ICloudFederationFactory&MockObject $cloudFederationFactory;
 	private IEventDispatcher&MockObject $eventDispatcher;
 	private LoggerInterface&MockObject $logger;
@@ -86,11 +98,12 @@ class NotificationsTest extends \Test\TestCase {
 		$this->addressHandler->method('splitUserRemote')->willReturn(['recipient', 'https://remote.example']);
 		$this->addressHandler->method('generateRemoteURL')->willReturn('https://local.example');
 		$this->addressHandler->method('urlContainProtocol')->willReturn(true);
+		$this->addressHandler->method('removeProtocolFromUrl')->willReturn('remote.example');
 		$share = $this->createMock(ICloudFederationShare::class);
 		$this->cloudFederationFactory->expects($this->once())
 			->method('getCloudFederationShare')
 			->with(
-				'recipient@https://remote.example',
+				'recipient@remote.example',
 				'document.odt',
 				'',
 				'123',
@@ -113,6 +126,55 @@ class NotificationsTest extends \Test\TestCase {
 			'Owner', 'owner@local.example', 'Owner', 'owner@local.example',
 			IShare::TYPE_REMOTE, $permissions,
 		));
+	}
+
+	/**
+	 * Entered recipient, shareWith of the OCM request and the server it is sent to
+	 */
+	#[TestWith(['user@remote.example', 'user@remote.example', 'https://remote.example'])]
+	#[TestWith(['user@https://remote.example', 'user@remote.example', 'https://remote.example'])]
+	#[TestWith(['user@remote.example:8443', 'user@remote.example:8443', 'https://remote.example:8443'])]
+	#[TestWith(['user@remote.example:443', 'user@remote.example:443', 'https://remote.example:443'])]
+	#[TestWith(['user@remote.example/nextcloud', 'user@remote.example/nextcloud', 'https://remote.example/nextcloud'])]
+	#[TestWith(['user@http://remote.example', 'user@http://remote.example', 'http://remote.example'])]
+	public function testShareAddressAndServerUrl(string $recipient, string $shareWith, string $server): void {
+		$addressHandler = Server::get(AddressHandler::class);
+		foreach (['splitUserRemote', 'urlContainProtocol', 'removeProtocolFromUrl'] as $method) {
+			$this->addressHandler->method($method)
+				->willReturnCallback($addressHandler->$method(...));
+		}
+		$this->cloudFederationFactory->method('getCloudFederationShare')
+			->willReturnCallback(static fn (...$arguments) => new CloudFederationShare(...$arguments));
+
+		$sent = [];
+		$response = $this->createMock(IResponse::class);
+		$response->method('getStatusCode')->willReturn(201);
+		$response->method('getBody')->willReturn('{}');
+		$ocmDiscoveryService = $this->createMock(IOCMDiscoveryService::class);
+		$ocmDiscoveryService->expects($this->once())
+			->method('requestRemoteOcmEndpoint')
+			->willReturnCallback(function (?string $capability, string $remote, string $path, array $payload) use (&$sent, $response): IResponse {
+				$sent = [$remote, $path, $payload['shareWith']];
+				return $response;
+			});
+		$this->cloudFederationProviderManager = new CloudFederationProviderManager(
+			$this->createMock(IConfig::class),
+			$this->createMock(IAppManager::class),
+			$this->createMock(IAppConfig::class),
+			$this->httpClientService,
+			Server::get(ICloudIdManager::class),
+			$ocmDiscoveryService,
+			$this->createMock(ISignatureManager::class),
+			$this->createMock(OCMSignatoryManager::class),
+			$this->logger,
+		);
+
+		$this->assertTrue($this->getInstance()->sendRemoteShare(
+			'share-secret', $recipient, 'document.odt', '123',
+			'Owner', 'owner@local.example', 'Owner', 'owner@local.example',
+			IShare::TYPE_REMOTE, Constants::PERMISSION_READ,
+		));
+		$this->assertSame([$server, '/shares', $shareWith], $sent);
 	}
 
 	public static function legacyPermissionsProvider(): array {
