@@ -108,6 +108,12 @@ class Manager {
 		}
 
 		return $this->withKeyLock($id, function () use ($id): Key {
+			// Another worker may have filled the cache while we waited.
+			$cached = $this->readCachedKey($id);
+			if ($cached !== null) {
+				return $cached;
+			}
+
 			$root = $this->appData->getFolder('/');
 			try {
 				// Look up the child directly: AppData caches missing folders.
