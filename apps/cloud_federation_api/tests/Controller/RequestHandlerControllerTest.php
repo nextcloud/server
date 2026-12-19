@@ -196,6 +196,15 @@ class RequestHandlerControllerTest extends TestCase {
 		$this->assertSame([], $this->getAuditEvents());
 	}
 
+	public function testReceiveNotificationWithoutSharedSecretReturnsBadRequest(): void {
+		$this->provider->expects($this->never())->method('notificationReceived');
+
+		$response = $this->controller->receiveNotification('SHARE_ACCEPTED', 'file', '12', [], null, null);
+
+		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		$this->assertSame([], $this->getAuditEvents());
+	}
+
 	/**
 	 * @return list<OCMNotificationReceivedEvent>
 	 */
