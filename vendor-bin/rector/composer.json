@@ -1,7 +1,7 @@
 {
 	"require-dev": {
 		"ext-intl" : "*",
-		"rector/rector": "^2.9.3",
+		"rector/rector": "^2.9.4",
 		"nextcloud/rector": "^0.6.0"
 	},
 	"config": {
