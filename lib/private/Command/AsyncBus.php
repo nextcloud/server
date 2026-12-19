@@ -55,9 +55,6 @@ abstract class AsyncBus implements IBus {
 		$command->handle();
 	}
 
-	/**
-	 * @return bool
-	 */
 	private function canRunAsync(ICommand $command): bool {
 		$traits = $this->getTraits($command);
 		foreach ($traits as $trait) {

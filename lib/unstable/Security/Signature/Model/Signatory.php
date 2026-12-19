@@ -128,7 +128,6 @@ final class Signatory extends Entity implements JsonSerializable {
 	}
 
 	/**
-	 * @return SignatoryType
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\Model\Signatory}
 	 * @psalm-suppress DeprecatedClass
@@ -148,7 +147,6 @@ final class Signatory extends Entity implements JsonSerializable {
 	}
 
 	/**
-	 * @return SignatoryStatus
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\Model\Signatory}
 	 * @psalm-suppress DeprecatedClass
@@ -179,7 +177,6 @@ final class Signatory extends Entity implements JsonSerializable {
 	}
 
 	/**
-	 * @return array
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\Model\Signatory}
 	 */
@@ -196,7 +193,6 @@ final class Signatory extends Entity implements JsonSerializable {
 	 *
 	 * @param string $uri
 	 *
-	 * @return string
 	 * @throws IdentityNotFoundException if identity cannot be extracted
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\Model\Signatory}

@@ -24,8 +24,6 @@ class CloudId implements ICloudId {
 
 	/**
 	 * The full remote cloud id
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function getId(): string {
@@ -50,8 +48,6 @@ class CloudId implements ICloudId {
 
 	/**
 	 * The username on the remote server
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function getUser(): string {
@@ -60,8 +56,6 @@ class CloudId implements ICloudId {
 
 	/**
 	 * The base address of the remote server
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function getRemote(): string {

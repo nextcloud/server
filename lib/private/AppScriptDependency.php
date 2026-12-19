@@ -28,9 +28,6 @@ class AppScriptDependency {
 		$this->setVisited($visited);
 	}
 
-	/**
-	 * @return string
-	 */
 	public function getId(): string {
 		return $this->id;
 	}
@@ -42,9 +39,6 @@ class AppScriptDependency {
 		$this->id = $id;
 	}
 
-	/**
-	 * @return array
-	 */
 	public function getDeps(): array {
 		return $this->deps;
 	}
@@ -65,9 +59,6 @@ class AppScriptDependency {
 		}
 	}
 
-	/**
-	 * @return bool
-	 */
 	public function isVisited(): bool {
 		return $this->visited;
 	}

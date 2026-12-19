@@ -58,8 +58,6 @@ interface IFullTextSearchPlatform {
 	 * Id must contains only alphanumeric chars, with no space.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getId(): string;
 
@@ -69,8 +67,6 @@ interface IFullTextSearchPlatform {
 	 * available Search Platform
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getName(): string;
 
@@ -80,8 +76,6 @@ interface IFullTextSearchPlatform {
 	 * ./occ fulltextsearch:check command line.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return array
 	 */
 	public function getConfiguration(): array;
 
@@ -113,8 +107,6 @@ interface IFullTextSearchPlatform {
 	 * This is also the right place to check that the Search Service is available.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return bool
 	 */
 	public function testPlatform(): bool;
 
@@ -155,8 +147,6 @@ interface IFullTextSearchPlatform {
 	 * @since 15.0.0
 	 *
 	 * @param IIndexDocument $document
-	 *
-	 * @return IIndex
 	 */
 	public function indexDocument(IIndexDocument $document): IIndex;
 
@@ -179,8 +169,6 @@ interface IFullTextSearchPlatform {
 	 *
 	 * @param string $providerId
 	 * @param string $documentId
-	 *
-	 * @return IIndexDocument
 	 */
 	public function getDocument(string $providerId, string $documentId): IIndexDocument;
 }

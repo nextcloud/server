@@ -71,7 +71,6 @@ class TagManager implements ITagManager, IEventListener {
 	 *
 	 * @param string $objectType
 	 * @param int $objectId
-	 * @return array
 	 */
 	public function getUsersFavoritingObject(string $objectType, int $objectId): array {
 		$query = $this->connection->getQueryBuilder();

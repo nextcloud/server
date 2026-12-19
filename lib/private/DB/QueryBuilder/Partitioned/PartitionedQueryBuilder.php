@@ -106,7 +106,6 @@ class PartitionedQueryBuilder extends ShardedQueryBuilder {
 	 * This is mainly used to ensure that the returned rows from both sides of a partition contains the columns of the join predicate
 	 *
 	 * @param string|IQueryFunction $column
-	 * @return void
 	 */
 	private function ensureSelect(string|IQueryFunction $column, ?string $alias = null): void {
 		$checkColumn = $alias ?: $column;
@@ -147,8 +146,6 @@ class PartitionedQueryBuilder extends ShardedQueryBuilder {
 	 *
 	 * This is done at the end instead of when the `select` call is made, because the `select` calls are generally done
 	 * before we know what tables are involved in the query
-	 *
-	 * @return void
 	 */
 	private function applySelects(): void {
 		foreach ($this->selects as $select) {
@@ -302,7 +299,6 @@ class PartitionedQueryBuilder extends ShardedQueryBuilder {
 	 * Flatten a list of predicates by merging the parts of any "AND" expression into the list of predicates
 	 *
 	 * @param array $predicates
-	 * @return array
 	 */
 	private function flattenPredicates(array $predicates): array {
 		$result = [];

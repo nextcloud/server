@@ -87,7 +87,6 @@ class OCMSignatoryManager implements IJwkResolvingSignatoryManager {
 	/**
 	 * @inheritDoc
 	 *
-	 * @return string
 	 * @since 31.0.0
 	 */
 	#[\Override]
@@ -98,7 +97,6 @@ class OCMSignatoryManager implements IJwkResolvingSignatoryManager {
 	/**
 	 * @inheritDoc
 	 *
-	 * @return array
 	 * @since 31.0.0
 	 */
 	#[\Override]
@@ -117,7 +115,6 @@ class OCMSignatoryManager implements IJwkResolvingSignatoryManager {
 	/**
 	 * @inheritDoc
 	 *
-	 * @return Signatory
 	 * @throws IdentityNotFoundException
 	 * @since 31.0.0
 	 */
@@ -384,7 +381,6 @@ class OCMSignatoryManager implements IJwkResolvingSignatoryManager {
 
 	/**
 	 * @param string $fragment URL fragment (e.g. 'signature' for cavage, 'ecdsa-p256-sha256' for the JWKS-published key)
-	 * @return string
 	 * @throws IdentityNotFoundException
 	 */
 	private function buildLocalKeyId(string $fragment): string {
@@ -398,7 +394,6 @@ class OCMSignatoryManager implements IJwkResolvingSignatoryManager {
 	 * keyId callers re-canonicalize to https through {@see Signatory::setKeyId}.
 	 *
 	 * @param string $path absolute path, starting with a slash
-	 * @return string
 	 */
 	private function buildLocalUrl(string $path): string {
 		if ($this->appConfig->hasKey('core', self::APPCONFIG_SIGN_IDENTITY_EXTERNAL, true)) {

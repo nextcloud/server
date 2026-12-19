@@ -49,8 +49,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 *
 	 * @param mixed ...$x Optional clause. Defaults = null, but requires
 	 *                    at least one defined when converting to string.
-	 *
-	 * @return ICompositeExpression
 	 */
 	#[\Override]
 	public function andX(...$x): ICompositeExpression {
@@ -71,8 +69,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 *
 	 * @param mixed ...$x Optional clause. Defaults = null, but requires
 	 *                    at least one defined when converting to string.
-	 *
-	 * @return ICompositeExpression
 	 */
 	#[\Override]
 	public function orX(...$x): ICompositeExpression {
@@ -90,8 +86,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 * @param mixed $y The right expression.
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function comparison($x, string $operator, $y, $type = null): string {
@@ -114,8 +108,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 * @param mixed $y The right expression.
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function eq($x, $y, $type = null): string {
@@ -137,8 +129,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 * @param mixed $y The right expression.
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function neq($x, $y, $type = null): string {
@@ -160,8 +150,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 * @param mixed $y The right expression.
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function lt($x, $y, $type = null): string {
@@ -183,8 +171,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 * @param mixed $y The right expression.
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function lte($x, $y, $type = null): string {
@@ -206,8 +192,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 * @param mixed $y The right expression.
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function gt($x, $y, $type = null): string {
@@ -229,8 +213,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 * @param mixed $y The right expression.
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function gte($x, $y, $type = null): string {
@@ -243,8 +225,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 * Creates an IS NULL expression with the given arguments.
 	 *
 	 * @param string|ILiteral|IParameter|IQueryFunction $x The field in string format to be restricted by IS NULL.
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function isNull($x): string {
@@ -256,8 +236,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 * Creates an IS NOT NULL expression with the given arguments.
 	 *
 	 * @param string|ILiteral|IParameter|IQueryFunction $x The field in string format to be restricted by IS NOT NULL.
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function isNotNull($x): string {
@@ -272,8 +250,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 * @param mixed $y Argument to be used in LIKE() comparison.
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function like($x, $y, $type = null): string {
@@ -290,7 +266,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
 	 *
-	 * @return string
 	 * @since 9.0.0
 	 */
 	#[\Override]
@@ -305,8 +280,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 * @param mixed $y Argument to be used in NOT LIKE() comparison.
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function notLike($x, $y, $type = null): string {
@@ -323,7 +296,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 * @param int|string|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                              required when comparing text fields for oci compatibility
 	 *
-	 * @return string
 	 * @since 35.0.0
 	 */
 	#[\Override]
@@ -342,8 +314,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 * @param ILiteral|IParameter|IQueryFunction|string|array $y The placeholder or the array of values to be used by IN() comparison.
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function in($x, $y, $type = null): string {
@@ -359,8 +329,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 * @param ILiteral|IParameter|IQueryFunction|string|array $y The placeholder or the array of values to be used by NOT IN() comparison.
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function notIn($x, $y, $type = null): string {
@@ -373,7 +341,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 * Creates a $x = '' statement, because Oracle needs a different check
 	 *
 	 * @param string|ILiteral|IParameter|IQueryFunction $x The field in string format to be inspected by the comparison.
-	 * @return string
 	 * @since 13.0.0
 	 */
 	#[\Override]
@@ -385,7 +352,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 * Creates a `$x <> ''` statement, because Oracle needs a different check
 	 *
 	 * @param string|ILiteral|IParameter|IQueryFunction $x The field in string format to be inspected by the comparison.
-	 * @return string
 	 * @since 13.0.0
 	 */
 	#[\Override]
@@ -398,7 +364,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 *
 	 * @param string|ILiteral $x The field or value to check
 	 * @param int $y Bitmap that must be set
-	 * @return IQueryFunction
 	 * @since 12.0.0
 	 */
 	#[\Override]
@@ -414,7 +379,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 *
 	 * @param string|ILiteral $x The field or value to check
 	 * @param int $y Bitmap that must be set
-	 * @return IQueryFunction
 	 * @since 12.0.0
 	 */
 	#[\Override]
@@ -430,8 +394,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 *
 	 * @param mixed $input The parameter to be quoted.
 	 * @param int $type One of the IQueryBuilder::PARAM_* constants
-	 *
-	 * @return ILiteral
 	 */
 	#[\Override]
 	public function literal($input, $type = IQueryBuilder::PARAM_STR): ILiteral {
@@ -444,7 +406,6 @@ class ExpressionBuilder implements IExpressionBuilder {
 	 * @param string|IQueryFunction $column
 	 * @param mixed $type One of IQueryBuilder::PARAM_*
 	 * @psalm-param IQueryBuilder::PARAM_* $type
-	 * @return IQueryFunction
 	 */
 	#[\Override]
 	public function castColumn($column, $type): IQueryFunction {

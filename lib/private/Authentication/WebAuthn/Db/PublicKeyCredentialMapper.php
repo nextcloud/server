@@ -52,7 +52,6 @@ class PublicKeyCredentialMapper extends QBMapper {
 	 * @param string $uid
 	 * @param int $id
 	 *
-	 * @return PublicKeyCredentialEntity
 	 * @throws DoesNotExistException
 	 */
 	public function findById(string $uid, int $id): PublicKeyCredentialEntity {

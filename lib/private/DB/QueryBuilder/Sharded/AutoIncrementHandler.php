@@ -52,7 +52,6 @@ class AutoIncrementHandler {
 	 * The shard id is encoded in the first byte of the returned value
 	 *
 	 * @param ShardDefinition $shardDefinition
-	 * @return int
 	 * @throws \Exception
 	 */
 	public function getNextPrimaryKey(ShardDefinition $shardDefinition, int $shard): int {

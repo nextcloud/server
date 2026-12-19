@@ -29,7 +29,6 @@ interface ISignatoryManager {
 	 *
 	 * Must be unique.
 	 *
-	 * @return string
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\ISignatoryManager}
 	 */
@@ -46,7 +45,6 @@ interface ISignatoryManager {
 	 *   'dateHeader' => "D, d M Y H:i:s T",
 	 * ]
 	 *
-	 * @return array
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\ISignatoryManager}
 	 */
@@ -57,7 +55,6 @@ interface ISignatoryManager {
 	 *
 	 * Used to sign outgoing request
 	 *
-	 * @return Signatory
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\ISignatoryManager}
 	 * @psalm-suppress DeprecatedClass

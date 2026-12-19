@@ -615,7 +615,6 @@ class Manager extends PublicEmitter implements IUserManager {
 	/**
 	 * returns how many users are disabled
 	 *
-	 * @return int
 	 * @since 12.0.0
 	 */
 	#[\Override]

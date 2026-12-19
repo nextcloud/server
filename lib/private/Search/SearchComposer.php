@@ -354,7 +354,6 @@ class SearchComposer {
 	 * @param string $providerId one of the IDs received by `getProviders`
 	 * @param ISearchQuery $query
 	 *
-	 * @return SearchResult
 	 * @throws InvalidArgumentException when the $providerId does not correspond to a registered provider
 	 */
 	public function search(

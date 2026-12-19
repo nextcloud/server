@@ -246,7 +246,6 @@ class Root extends Folder implements IRootFolder, Emitter {
 
 	/**
 	 * @param bool $includeMounts
-	 * @return int|float
 	 */
 	#[\Override]
 	public function getSize($includeMounts = true): int|float {

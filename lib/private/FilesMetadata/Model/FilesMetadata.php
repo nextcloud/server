@@ -560,7 +560,6 @@ class FilesMetadata implements IFilesMetadata {
 	/**
 	 * @param string $key
 	 *
-	 * @return void
 	 * @throws FilesMetadataKeyFormatException
 	 */
 	private function confirmKeyFormat(string $key): void {
@@ -613,7 +612,6 @@ class FilesMetadata implements IFilesMetadata {
 	 * @param array $data
 	 *
 	 * @inheritDoc
-	 * @return IFilesMetadata
 	 * @since 28.0.0
 	 */
 	#[\Override]
@@ -633,7 +631,6 @@ class FilesMetadata implements IFilesMetadata {
 	 * @param array $data
 	 * @param string $prefix
 	 *
-	 * @return IFilesMetadata
 	 * @throws FilesMetadataNotFoundException
 	 * @since 28.0.0
 	 */

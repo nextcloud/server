@@ -55,8 +55,6 @@ class Checker {
 
 	/**
 	 * Whether code signing is enforced or not.
-	 *
-	 * @return bool
 	 */
 	public function isCodeCheckEnforced(): bool {
 		$notSignedChannels = [ '', 'git'];
@@ -77,7 +75,6 @@ class Checker {
 	 *
 	 * @param string $folderToIterate
 	 * @param string $root
-	 * @return \RecursiveIteratorIterator
 	 * @throws \Exception
 	 */
 	private function getFolderIterator(string $folderToIterate, string $root = ''): \RecursiveIteratorIterator {
@@ -167,7 +164,6 @@ class Checker {
 	 * @param array $hashes
 	 * @param X509 $certificate
 	 * @param RSA\PrivateKey $privateKey
-	 * @return array
 	 */
 	private function createSignatureData(
 		array $hashes,
@@ -268,7 +264,6 @@ class Checker {
 	 * @param string $basePath
 	 * @param string $certificateCN
 	 * @param bool $forceVerify
-	 * @return array
 	 * @throws InvalidSignatureException
 	 * @throws \Exception
 	 */
@@ -377,8 +372,6 @@ class Checker {
 
 	/**
 	 * Whether the code integrity check has passed successful or not
-	 *
-	 * @return bool
 	 */
 	public function hasPassedCheck(): bool {
 		$results = $this->getResults();
@@ -462,7 +455,6 @@ class Checker {
 	 * @param string $appId
 	 * @param string $path Optional path. If none is given it will be guessed.
 	 * @param bool $forceVerify
-	 * @return array
 	 */
 	public function verifyAppSignature(string $appId, string $path = '', bool $forceVerify = false): array {
 		try {
@@ -515,8 +507,6 @@ class Checker {
 	 * ]
 	 *
 	 * Array may be empty in case no problems have been found.
-	 *
-	 * @return array
 	 */
 	public function verifyCoreSignature(): array {
 		try {

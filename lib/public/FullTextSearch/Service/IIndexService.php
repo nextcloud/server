@@ -27,7 +27,6 @@ interface IIndexService {
 	 * @param string $documentId
 	 * @param string $userId
 	 * @param int $status
-	 * @return IIndex
 	 */
 	public function createIndex(string $providerId, string $documentId, string $userId, int $status): IIndex;
 
@@ -39,8 +38,6 @@ interface IIndexService {
 	 *
 	 * @param string $providerId
 	 * @param string $documentId
-	 *
-	 * @return IIndex
 	 */
 	public function getIndex(string $providerId, string $documentId): IIndex;
 

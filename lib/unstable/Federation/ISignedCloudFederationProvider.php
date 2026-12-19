@@ -29,7 +29,6 @@ interface ISignedCloudFederationProvider extends ICloudFederationProvider {
 	 *
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Federation\ISignedCloudFederationProvider}
-	 * @return string
 	 */
 	public function getFederationIdFromSharedSecret(string $sharedSecret, array $payload): string;
 }

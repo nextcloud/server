@@ -1852,7 +1852,6 @@ class Manager implements IManager {
 	 * Check if a specific user can create link shares
 	 *
 	 * @param IUser $user The user to check
-	 * @return bool
 	 */
 	protected function userCanCreateLinkShares(IUser $user): bool {
 		return $this->shareApiAllowLinks($user);

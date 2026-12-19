@@ -146,7 +146,6 @@ class Dispatcher {
 	 * the controller
 	 * @param Controller $controller the controller to be executed
 	 * @param string $methodName the method on the controller that should be executed
-	 * @return Response
 	 */
 	private function executeController(Controller $controller, string $methodName): Response {
 		$arguments = [];

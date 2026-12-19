@@ -30,7 +30,6 @@ class RemoteWipe {
 
 	/**
 	 * @param IToken $token
-	 * @return bool
 	 *
 	 * @throws InvalidTokenException
 	 * @throws WipeTokenException

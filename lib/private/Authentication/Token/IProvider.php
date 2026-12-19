@@ -28,7 +28,6 @@ interface IProvider {
 	 * @param int $type token type
 	 * @param int $remember whether the session token should be used for remember-me
 	 * @param TokenOrigin|null $origin what created the token
-	 * @return OCPIToken
 	 * @throws \RuntimeException when OpenSSL reports a problem
 	 */
 	public function generateToken(string $token,
@@ -50,7 +49,6 @@ interface IProvider {
 	 * @throws InvalidTokenException
 	 * @throws ExpiredTokenException
 	 * @throws WipeTokenException
-	 * @return OCPIToken
 	 */
 	public function getToken(string $tokenId): OCPIToken;
 
@@ -61,7 +59,6 @@ interface IProvider {
 	 * @throws InvalidTokenException
 	 * @throws ExpiredTokenException
 	 * @throws WipeTokenException
-	 * @return OCPIToken
 	 */
 	public function getTokenById(int $tokenId): OCPIToken;
 
@@ -142,7 +139,6 @@ interface IProvider {
 	 * @param string $tokenId
 	 * @throws InvalidTokenException
 	 * @throws PasswordlessTokenException
-	 * @return string
 	 */
 	public function getPassword(OCPIToken $savedToken, string $tokenId): string;
 

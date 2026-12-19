@@ -90,8 +90,6 @@ class Manager implements IManager {
 	 *  - setType()
 	 *  - setAffectedUser()
 	 *  - setSubject()
-	 *
-	 * @return IEvent
 	 */
 	#[\Override]
 	public function generateEvent(): IEvent {
@@ -175,7 +173,6 @@ class Manager implements IManager {
 
 	/**
 	 * @param string $filter Class must implement OCA\Activity\IFilter
-	 * @return void
 	 */
 	#[\Override]
 	public function registerFilter(string $filter): void {
@@ -225,7 +222,6 @@ class Manager implements IManager {
 
 	/**
 	 * @param string $provider Class must implement OCA\Activity\IProvider
-	 * @return void
 	 */
 	#[\Override]
 	public function registerProvider(string $provider): void {
@@ -261,7 +257,6 @@ class Manager implements IManager {
 
 	/**
 	 * @param string $setting Class must implement OCA\Activity\ISetting
-	 * @return void
 	 */
 	#[\Override]
 	public function registerSetting(string $setting): void {
@@ -317,9 +312,6 @@ class Manager implements IManager {
 		$this->formattingObjectId = $id;
 	}
 
-	/**
-	 * @return bool
-	 */
 	#[\Override]
 	public function isFormattingFilteredObject(): bool {
 		return $this->formattingObjectType !== null && $this->formattingObjectId !== null
@@ -335,9 +327,6 @@ class Manager implements IManager {
 		$this->requirePNG = $status;
 	}
 
-	/**
-	 * @return bool
-	 */
 	#[\Override]
 	public function getRequirePNG(): bool {
 		return $this->requirePNG;
@@ -358,7 +347,6 @@ class Manager implements IManager {
 	 *
 	 * Either the user is logged in, or we try to get it from the token
 	 *
-	 * @return string
 	 * @throws \UnexpectedValueException If the token is invalid, does not exist or is not unique
 	 */
 	#[\Override]
@@ -377,7 +365,6 @@ class Manager implements IManager {
 	/**
 	 * Get the user for the token
 	 *
-	 * @return string
 	 * @throws \UnexpectedValueException If the token is invalid, does not exist or is not unique
 	 */
 	protected function getUserFromToken(): string {

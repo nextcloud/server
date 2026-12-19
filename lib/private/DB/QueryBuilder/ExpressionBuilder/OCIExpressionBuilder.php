@@ -83,7 +83,6 @@ class OCIExpressionBuilder extends ExpressionBuilder {
 	 * Creates a $x = '' statement, because Oracle needs a different check
 	 *
 	 * @param string|ILiteral|IParameter|IQueryFunction $x The field in string format to be inspected by the comparison.
-	 * @return string
 	 * @since 13.0.0
 	 */
 	#[\Override]
@@ -95,7 +94,6 @@ class OCIExpressionBuilder extends ExpressionBuilder {
 	 * Creates a `$x <> ''` statement, because Oracle needs a different check
 	 *
 	 * @param string|ILiteral|IParameter|IQueryFunction $x The field in string format to be inspected by the comparison.
-	 * @return string
 	 * @since 13.0.0
 	 */
 	#[\Override]
@@ -109,7 +107,6 @@ class OCIExpressionBuilder extends ExpressionBuilder {
 	 * @param string|IQueryFunction $column
 	 * @param mixed $type One of IQueryBuilder::PARAM_*
 	 * @psalm-param IQueryBuilder::PARAM_* $type
-	 * @return IQueryFunction
 	 */
 	#[\Override]
 	public function castColumn($column, $type): IQueryFunction {

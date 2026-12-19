@@ -193,7 +193,6 @@ class Manager {
 	 * @param string $providerId
 	 * @param IUser $user
 	 * @param string $challenge
-	 * @return boolean
 	 */
 	public function verifyChallenge(string $providerId, IUser $user, string $challenge): bool {
 		$provider = $this->getProvider($user, $providerId);
@@ -261,7 +260,6 @@ class Manager {
 	 * Check if the currently logged in user needs to pass 2FA
 	 *
 	 * @param IUser $user the currently logged in user
-	 * @return boolean
 	 */
 	public function needsSecondFactor(?IUser $user = null): bool {
 		if ($user === null) {

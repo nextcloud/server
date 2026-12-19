@@ -553,7 +553,6 @@ class DAV extends Common {
 	 *
 	 * @param string $path
 	 * @param string $propertyName
-	 * @return mixed
 	 */
 	public function getPropfindPropertyValue(string $path, string $propertyName): mixed {
 		$path = $this->cleanPath($path);
@@ -1012,7 +1011,6 @@ class DAV extends Common {
 	}
 
 	/**
-	 * @return bool
 	 * @throws StorageInvalidException
 	 * @throws StorageNotAvailableException
 	 */

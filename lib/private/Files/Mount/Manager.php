@@ -226,7 +226,6 @@ class Manager implements IMountManager {
 
 	/**
 	 * @param string $path
-	 * @return string
 	 */
 	private function formatPath(string $path): string {
 		$path = Filesystem::normalizePath($path);
@@ -265,8 +264,6 @@ class Manager implements IMountManager {
 	 * Return the mount matching a cached mount info (or mount file info)
 	 *
 	 * @param ICachedMountInfo $info
-	 *
-	 * @return IMountPoint|null
 	 */
 	#[\Override]
 	public function getMountFromMountInfo(ICachedMountInfo $info): ?IMountPoint {

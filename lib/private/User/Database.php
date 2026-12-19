@@ -79,12 +79,11 @@ class Database extends ABackend implements
 	/**
 	 * Create a new user
 	 *
-	 * @param string $uid The username of the user to create
-	 * @param string $password The password of the new user
-	 * @return bool
-	 *
 	 * Creates a new user. Basic checking of username is done in OC_User
 	 * itself, not in its subclasses.
+	 *
+	 * @param string $uid The username of the user to create
+	 * @param string $password The password of the new user
 	 */
 	#[\Override]
 	public function createUser(string $uid, string $password): bool {
@@ -157,11 +156,10 @@ class Database extends ABackend implements
 	/**
 	 * Set password
 	 *
+	 * Change the password of a user
+	 *
 	 * @param string $uid The username
 	 * @param string $password The new password
-	 * @return bool
-	 *
-	 * Change the password of a user
 	 */
 	#[\Override]
 	public function setPassword(string $uid, string $password): bool {
@@ -227,7 +225,6 @@ class Database extends ABackend implements
 	 *
 	 * @param string $uid The username
 	 * @param string $displayName The new display name
-	 * @return bool
 	 *
 	 * @throws \InvalidArgumentException
 	 *
@@ -321,7 +318,6 @@ class Database extends ABackend implements
 	 * @param string $pattern
 	 * @param int|null $limit
 	 * @param int|null $offset
-	 * @return array
 	 * @since 21.0.1
 	 */
 	#[\Override]

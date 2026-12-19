@@ -32,7 +32,6 @@ interface IOutgoingSignedRequest extends ISignedRequest {
 	 * set the host of the recipient of the request.
 	 *
 	 * @param string $host
-	 * @return self
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\IOutgoingSignedRequest}
 	 */
@@ -43,7 +42,6 @@ interface IOutgoingSignedRequest extends ISignedRequest {
 	 * - on incoming request, this is the local hostname of current instance.
 	 * - on outgoing request, this is the remote instance.
 	 *
-	 * @return string
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\IOutgoingSignedRequest}
 	 */
@@ -55,7 +53,6 @@ interface IOutgoingSignedRequest extends ISignedRequest {
 	 * @param string $key
 	 * @param string|int|float $value
 	 *
-	 * @return self
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\IOutgoingSignedRequest}
 	 */
@@ -64,7 +61,6 @@ interface IOutgoingSignedRequest extends ISignedRequest {
 	/**
 	 * returns list of headers value that will be added to the base request
 	 *
-	 * @return array
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\IOutgoingSignedRequest}
 	 */
@@ -75,7 +71,6 @@ interface IOutgoingSignedRequest extends ISignedRequest {
 	 *
 	 * @param list<string> $list
 	 *
-	 * @return self
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\IOutgoingSignedRequest}
 	 */
@@ -95,7 +90,6 @@ interface IOutgoingSignedRequest extends ISignedRequest {
 	 *
 	 * @param SignatureAlgorithm $algorithm
 	 *
-	 * @return self
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\IOutgoingSignedRequest}
 	 * @psalm-suppress DeprecatedClass
@@ -105,7 +99,6 @@ interface IOutgoingSignedRequest extends ISignedRequest {
 	/**
 	 * returns the algorithm set to sign the signature
 	 *
-	 * @return SignatureAlgorithm
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\IOutgoingSignedRequest}
 	 * @psalm-suppress DeprecatedClass
@@ -115,7 +108,6 @@ interface IOutgoingSignedRequest extends ISignedRequest {
 	/**
 	 * sign outgoing request providing a certificate that it emanate from this instance
 	 *
-	 * @return self
 	 * @throws SignatoryException
 	 * @throws SignatoryNotFoundException
 	 * @experimental 31.0.0

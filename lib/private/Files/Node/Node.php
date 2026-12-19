@@ -210,7 +210,6 @@ class Node implements INode {
 
 	/**
 	 * @param bool $includeMounts
-	 * @return int|float
 	 * @throws InvalidPathException
 	 * @throws NotFoundException
 	 */

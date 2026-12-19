@@ -494,7 +494,6 @@ class SetupManager implements ISetupManager {
 	 * Get the user to setup for a path or `null` if the root needs to be setup
 	 *
 	 * @param string $path
-	 * @return IUser|null
 	 */
 	private function getUserForPath(string $path, bool $includeChildren = false): ?IUser {
 		if (($path === '' || $path === '/') && !$includeChildren) {

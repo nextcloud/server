@@ -49,8 +49,6 @@ class CompositeExpression implements ICompositeExpression, \Countable {
 
 	/**
 	 * Retrieves the amount of expressions on composite expression.
-	 *
-	 * @return integer
 	 */
 	#[\Override]
 	public function count(): int {
@@ -59,8 +57,6 @@ class CompositeExpression implements ICompositeExpression, \Countable {
 
 	/**
 	 * Returns the type of this composite expression (AND/OR).
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function getType(): string {
@@ -69,8 +65,6 @@ class CompositeExpression implements ICompositeExpression, \Countable {
 
 	/**
 	 * Retrieves the string representation of this composite expression.
-	 *
-	 * @return string
 	 */
 	public function __toString(): string {
 		if ($this->count() === 1) {

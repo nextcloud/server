@@ -34,7 +34,6 @@ class JoinCondition {
 
 	/**
 	 * @param JoinCondition[] $conditions
-	 * @return JoinCondition
 	 */
 	public static function merge(array $conditions): JoinCondition {
 		$fromColumn = '';
@@ -70,7 +69,6 @@ class JoinCondition {
 	 * @param string $join
 	 * @param string $alias
 	 * @param string $fromAlias
-	 * @return JoinCondition
 	 * @throws InvalidPartitionedQueryException
 	 */
 	public static function parse($condition, string $join, string $alias, string $fromAlias): JoinCondition {

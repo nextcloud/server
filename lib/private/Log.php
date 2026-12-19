@@ -325,7 +325,6 @@ class Log implements ILogger, IDataLogger {
 	 *
 	 * @param Exception|Throwable $exception
 	 * @param array $context
-	 * @return void
 	 * @since 8.2.0
 	 */
 	public function logException(Throwable $exception, array $context = []): void {

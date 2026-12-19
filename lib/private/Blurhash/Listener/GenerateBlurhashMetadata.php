@@ -87,8 +87,6 @@ class GenerateBlurhashMetadata implements IEventListener {
 
 	/**
 	 * @param GdImage $image
-	 *
-	 * @return string
 	 */
 	public function generateBlurHash(GdImage $image): string {
 		$width = imagesx($image);
@@ -111,8 +109,6 @@ class GenerateBlurhashMetadata implements IEventListener {
 
 	/**
 	 * @param IEventDispatcher $eventDispatcher
-	 *
-	 * @return void
 	 */
 	public static function loadListeners(IEventDispatcher $eventDispatcher): void {
 		$eventDispatcher->addServiceListener(MetadataLiveEvent::class, self::class);

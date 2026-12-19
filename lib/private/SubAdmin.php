@@ -148,7 +148,6 @@ class SubAdmin implements ISubAdmin, IEventListener {
 
 	/**
 	 * get all SubAdmins
-	 * @return array
 	 */
 	public function getAllSubAdmins(): array {
 		$qb = $this->dbConn->getQueryBuilder();
