@@ -243,7 +243,6 @@ class OC_User {
 
 	/**
 	 * Returns the current logout URL valid for the currently logged-in user
-	 * @return string
 	 * @deprecated 36.0.0 Use IURLGenerator
 	 */
 	public static function getLogoutUrl(IURLGenerator $urlGenerator): string {

@@ -160,7 +160,6 @@ class Updater extends BasicEmitter {
 	 * @param string $oldVersion
 	 * @param string $newVersion
 	 * @param array $allowedPreviousVersions
-	 * @return bool
 	 */
 	public function isUpgradePossible(string $oldVersion, string $newVersion, array $allowedPreviousVersions): bool {
 		$version = explode('.', $oldVersion);

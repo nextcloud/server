@@ -137,7 +137,6 @@ class MetadataManager {
 	 *
 	 * @param string $appId
 	 *
-	 * @return array
 	 * @throws \Exception
 	 */
 	private function getKnownMigrations(string $appId): array {
@@ -150,7 +149,6 @@ class MetadataManager {
 	 *
 	 * @param array $item
 	 *
-	 * @return MigrationAttribute
 	 * @throws AttributeException
 	 */
 	private function createAttribute(array $item): MigrationAttribute {

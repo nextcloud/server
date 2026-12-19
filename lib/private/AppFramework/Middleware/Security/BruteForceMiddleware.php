@@ -133,7 +133,6 @@ class BruteForceMiddleware extends Middleware {
 	 * @param string $methodName
 	 * @param \Exception $exception
 	 * @throws \Exception
-	 * @return Response
 	 */
 	#[\Override]
 	public function afterException(Controller $controller, string $methodName, \Exception $exception): Response {

@@ -220,7 +220,6 @@ class RouteParser {
 	/**
 	 * Based on a given route name the controller name is generated
 	 * @param string $controller
-	 * @return string
 	 */
 	private function buildControllerName(string $controller): string {
 		if (!isset($this->controllerNameCache[$controller])) {
@@ -232,7 +231,6 @@ class RouteParser {
 	/**
 	 * Based on the action part of the route name the controller method name is generated
 	 * @param string $action
-	 * @return string
 	 */
 	private function buildActionName(string $action): string {
 		return $this->underScoreToCamelCase($action);
@@ -241,7 +239,6 @@ class RouteParser {
 	/**
 	 * Underscored strings are converted to camel case strings
 	 * @param string $str
-	 * @return string
 	 */
 	private function underScoreToCamelCase(string $str): string {
 		$pattern = '/_[a-z]?/';

@@ -205,7 +205,6 @@ class Storage implements IStorage {
 	/**
 	 * @param string $path
 	 * @param string|null $uid
-	 * @return string
 	 * @throws ServerNotAvailableException
 	 *
 	 * Small helper function to fetch the key and verify the value for user and system keys

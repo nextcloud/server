@@ -757,9 +757,6 @@ class Manager implements IManager {
 		return $this->taskTypes;
 	}
 
-	/**
-	 * @return array
-	 */
 	private function _getTaskTypeSettings(): array {
 		try {
 			$json = $this->appConfig->getValueString('core', 'ai.taskprocessing_type_preferences', '', lazy: true);
@@ -786,7 +783,6 @@ class Manager implements IManager {
 	 * @param array<array-key, ShapeEnumValue[]> $enumValues
 	 * @param array $io
 	 * @param bool $optional
-	 * @return void
 	 * @throws ValidationException
 	 */
 	private static function validateInput(array $spec, array $defaults, array $enumValues, array $io, bool $optional = false): void {
@@ -839,7 +835,6 @@ class Manager implements IManager {
 	 * @param array<array-key, ShapeEnumValue[]> $enumValues
 	 * @param array $io
 	 * @param bool $optional
-	 * @return void
 	 * @throws ValidationException
 	 */
 	private static function validateOutputWithFileIds(array $spec, array $enumValues, array $io, bool $optional = false): void {
@@ -867,7 +862,6 @@ class Manager implements IManager {
 	 * @param array<array-key, ShapeEnumValue[]> $enumValues
 	 * @param array $io
 	 * @param bool $optional
-	 * @return void
 	 * @throws ValidationException
 	 */
 	private static function validateOutputWithFileData(array $spec, array $enumValues, array $io, bool $optional = false): void {
@@ -1703,7 +1697,6 @@ class Manager implements IManager {
 	 *
 	 * @param array $output
 	 * @param ShapeDescriptor[] ...$specs the specs that define which keys to keep
-	 * @return array
 	 * @throws NotPermittedException
 	 */
 	public function encapsulateOutputFileData(array $output, ...$specs): array {
@@ -1807,7 +1800,6 @@ class Manager implements IManager {
 	 * Validate input and webhook, fill input default values, set completionExpectedAt, set scheduledAt
 	 *
 	 * @param Task $task
-	 * @return void
 	 * @throws UnauthorizedException
 	 * @throws ValidationException
 	 * @throws \OCP\TaskProcessing\Exception\Exception
@@ -1864,7 +1856,6 @@ class Manager implements IManager {
 	 * which requires an absolute path as URI.
 	 *
 	 * @param Task $task
-	 * @return void
 	 * @throws ValidationException
 	 */
 	private function validateWebhook(Task $task): void {
@@ -1932,7 +1923,6 @@ class Manager implements IManager {
 	 * Store the task in the DB and set its ID in the \OCP\TaskProcessing\Task input param
 	 *
 	 * @param Task $task
-	 * @return void
 	 * @throws Exception
 	 * @throws \JsonException
 	 */
@@ -1947,7 +1937,6 @@ class Manager implements IManager {
 	/**
 	 * @param array $output
 	 * @param ShapeDescriptor[] ...$specs the specs that define which keys to keep
-	 * @return array
 	 * @throws NotPermittedException
 	 */
 	private function validateOutputFileIds(array $output, ...$specs): array {
@@ -1978,7 +1967,6 @@ class Manager implements IManager {
 
 	/**
 	 * @param mixed $id
-	 * @return File
 	 * @throws ValidationException
 	 */
 	private function validateFileId(mixed $id): File {
@@ -2006,7 +1994,6 @@ class Manager implements IManager {
 	/**
 	 * @param mixed $fileId
 	 * @param string|null $userId
-	 * @return void
 	 * @throws UnauthorizedException
 	 */
 	private function validateUserAccessToFile(mixed $fileId, ?string $userId): void {
@@ -2063,7 +2050,6 @@ class Manager implements IManager {
 	/**
 	 * @param ISimpleFolder $folder
 	 * @param int $ageInSeconds
-	 * @return \Generator
 	 */
 	public function clearFilesOlderThan(ISimpleFolder $folder, int $ageInSeconds = self::MAX_TASK_AGE_SECONDS): \Generator {
 		foreach ($folder->getDirectoryListing() as $file) {
@@ -2081,7 +2067,6 @@ class Manager implements IManager {
 
 	/**
 	 * @param int $ageInSeconds
-	 * @return \Generator
 	 * @throws Exception
 	 * @throws InvalidPathException
 	 * @throws NotFoundException

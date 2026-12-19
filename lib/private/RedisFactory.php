@@ -152,8 +152,6 @@ class RedisFactory {
 	/**
 	 * Php redis does support configurable extra parameters since version 5.3.0, see: https://github.com/phpredis/phpredis#connect-open.
 	 * We need to check if the current version supports extra connection parameters, otherwise the connect method will throw an exception
-	 *
-	 * @return boolean
 	 */
 	private function isConnectionParametersSupported(): bool {
 		return \extension_loaded('redis')

@@ -450,8 +450,6 @@ class OC_Util {
 
 	/**
 	 * get an id unique for this instance
-	 *
-	 * @return string
 	 */
 	public static function getInstanceId(): string {
 		$id = Server::get(SystemConfig::class)->getValue('instanceid', null);

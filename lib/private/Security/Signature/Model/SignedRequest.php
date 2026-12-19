@@ -37,7 +37,6 @@ class SignedRequest implements ISignedRequest, JsonSerializable {
 	/**
 	 * @inheritDoc
 	 *
-	 * @return string
 	 * @since 31.0.0
 	 */
 	#[\Override]
@@ -50,7 +49,6 @@ class SignedRequest implements ISignedRequest, JsonSerializable {
 	 *
 	 * @param DigestAlgorithm $algorithm
 	 *
-	 * @return self
 	 * @since 31.0.0
 	 */
 	protected function setDigestAlgorithm(DigestAlgorithm $algorithm): self {
@@ -61,7 +59,6 @@ class SignedRequest implements ISignedRequest, JsonSerializable {
 	/**
 	 * @inheritDoc
 	 *
-	 * @return DigestAlgorithm
 	 * @since 31.0.0
 	 */
 	#[\Override]
@@ -72,7 +69,6 @@ class SignedRequest implements ISignedRequest, JsonSerializable {
 	/**
 	 * @inheritDoc
 	 *
-	 * @return string
 	 * @since 31.0.0
 	 */
 	#[\Override]
@@ -89,7 +85,6 @@ class SignedRequest implements ISignedRequest, JsonSerializable {
 	 *
 	 * @param array $elements
 	 *
-	 * @return self
 	 * @since 31.0.0
 	 */
 	#[\Override]
@@ -101,7 +96,6 @@ class SignedRequest implements ISignedRequest, JsonSerializable {
 	/**
 	 * @inheritDoc
 	 *
-	 * @return array
 	 * @since 31.0.0
 	 */
 	#[\Override]
@@ -112,7 +106,6 @@ class SignedRequest implements ISignedRequest, JsonSerializable {
 	/**
 	 * @param string $key
 	 *
-	 * @return string
 	 * @throws SignatureElementNotFoundException
 	 * @since 31.0.0
 	 *
@@ -131,7 +124,6 @@ class SignedRequest implements ISignedRequest, JsonSerializable {
 	 *
 	 * @param array $data
 	 *
-	 * @return self
 	 * @since 31.0.0
 	 */
 	protected function setSignatureData(array $data): self {
@@ -142,7 +134,6 @@ class SignedRequest implements ISignedRequest, JsonSerializable {
 	/**
 	 * @inheritDoc
 	 *
-	 * @return array
 	 * @since 31.0.0
 	 */
 	#[\Override]
@@ -155,7 +146,6 @@ class SignedRequest implements ISignedRequest, JsonSerializable {
 	 *
 	 * @param string $signature
 	 *
-	 * @return self
 	 * @since 31.0.0
 	 */
 	public function setSignature(string $signature): self {
@@ -166,7 +156,6 @@ class SignedRequest implements ISignedRequest, JsonSerializable {
 	/**
 	 * @inheritDoc
 	 *
-	 * @return string
 	 * @since 31.0.0
 	 */
 	#[\Override]
@@ -178,7 +167,6 @@ class SignedRequest implements ISignedRequest, JsonSerializable {
 	 * @inheritDoc
 	 *
 	 * @param Signatory $signatory
-	 * @return self
 	 * @since 31.0.0
 	 */
 	#[\Override]
@@ -190,7 +178,6 @@ class SignedRequest implements ISignedRequest, JsonSerializable {
 	/**
 	 * @inheritDoc
 	 *
-	 * @return Signatory
 	 * @throws SignatoryNotFoundException
 	 * @since 31.0.0
 	 */
@@ -206,7 +193,6 @@ class SignedRequest implements ISignedRequest, JsonSerializable {
 	/**
 	 * @inheritDoc
 	 *
-	 * @return bool
 	 * @since 31.0.0
 	 */
 	#[\Override]

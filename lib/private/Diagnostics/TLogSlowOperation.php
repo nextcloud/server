@@ -21,8 +21,6 @@ trait TLogSlowOperation {
 	 * @param string $operation
 	 * @param callable $fn
 	 * @psalm-param callable(): R $fn
-	 *
-	 * @return mixed
 	 */
 	public function monitorAndLog(LoggerInterface $logger, string $operation, callable $fn): mixed {
 		$timeBefore = microtime(true);

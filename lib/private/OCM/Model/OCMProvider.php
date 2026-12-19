@@ -50,9 +50,6 @@ class OCMProvider implements IOCMProvider {
 		return $this;
 	}
 
-	/**
-	 * @return bool
-	 */
 	#[\Override]
 	public function isEnabled(): bool {
 		return $this->enabled;
@@ -70,9 +67,6 @@ class OCMProvider implements IOCMProvider {
 		return $this;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
 	public function getApiVersion(): string {
 		return $this->apiVersion;
@@ -81,7 +75,6 @@ class OCMProvider implements IOCMProvider {
 	/**
 	 * returns the invite accept dialog
 	 *
-	 * @return string
 	 * @since 32.0.0
 	 */
 	#[\Override]
@@ -116,9 +109,6 @@ class OCMProvider implements IOCMProvider {
 		return $this;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
 	public function getEndPoint(): string {
 		return $this->endPoint;
@@ -136,9 +126,6 @@ class OCMProvider implements IOCMProvider {
 		return $this;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
 	public function getTokenEndPoint(): string {
 		if (in_array('exchange-token', $this->capabilities, true)) {
@@ -159,17 +146,11 @@ class OCMProvider implements IOCMProvider {
 		return $this;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
 	public function getJwksUri(): string {
 		return $this->jwksUri;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
 	public function getProvider(): string {
 		return $this->provider;
@@ -196,7 +177,6 @@ class OCMProvider implements IOCMProvider {
 
 	/**
 	 * @param string $capability
-	 * @return bool
 	 */
 	#[\Override]
 	public function hasCapability(string $capability): bool {
@@ -210,7 +190,6 @@ class OCMProvider implements IOCMProvider {
 
 	/**
 	 * create a new resource to later add it with {@see IOCMProvider::addResourceType()}
-	 * @return IOCMResource
 	 */
 	#[\Override]
 	public function createNewResourceType(): IOCMResource {
@@ -268,7 +247,6 @@ class OCMProvider implements IOCMProvider {
 	 * @param string $resourceName
 	 * @param string $protocol
 	 *
-	 * @return string
 	 * @throws OCMArgumentException
 	 */
 	#[\Override]
@@ -345,9 +323,6 @@ class OCMProvider implements IOCMProvider {
 		return $this;
 	}
 
-	/**
-	 * @return bool
-	 */
 	private function looksValid(): bool {
 		return ($this->getApiVersion() !== '' && $this->getEndPoint() !== '');
 	}

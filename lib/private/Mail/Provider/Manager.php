@@ -32,8 +32,6 @@ class Manager implements IManager {
 	 * Determine if any mail providers are registered
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return bool
 	 */
 	#[\Override]
 	public function has(): bool {
@@ -46,8 +44,6 @@ class Manager implements IManager {
 	 * Retrieve a count of how many mail providers are registered
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return int
 	 */
 	#[\Override]
 	public function count(): int {
@@ -123,8 +119,6 @@ class Manager implements IManager {
 	 * @since 30.0.0
 	 *
 	 * @param string $providerId provider id
-	 *
-	 * @return IProvider|null
 	 */
 	#[\Override]
 	public function findProviderById(string $providerId): ?IProvider {

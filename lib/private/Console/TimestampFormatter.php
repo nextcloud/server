@@ -54,7 +54,6 @@ class TimestampFormatter implements OutputFormatterInterface {
 	 * Checks if output formatter has style with specified name.
 	 *
 	 * @param string $name
-	 * @return bool
 	 */
 	#[\Override]
 	public function hasStyle(string $name): bool {
@@ -65,7 +64,6 @@ class TimestampFormatter implements OutputFormatterInterface {
 	 * Gets style options from style with specified name.
 	 *
 	 * @param string $name
-	 * @return OutputFormatterStyleInterface
 	 * @throws \InvalidArgumentException When style isn't defined
 	 */
 	#[\Override]

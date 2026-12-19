@@ -282,7 +282,6 @@ class MigrationService {
 	/**
 	 * @param string $m
 	 * @param string[] $knownMigrations
-	 * @return bool
 	 */
 	private function shallBeExecuted($m, $knownMigrations): bool {
 		if (in_array($m, $knownMigrations, true)) {

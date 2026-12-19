@@ -18,8 +18,6 @@ namespace OC\IntegrityCheck\Helpers;
 class EnvironmentHelper {
 	/**
 	 * Provides \OC::$SERVERROOT
-	 *
-	 * @return string
 	 */
 	public function getServerRoot(): string {
 		return rtrim(\OC::$SERVERROOT, '/');

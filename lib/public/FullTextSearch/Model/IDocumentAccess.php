@@ -45,8 +45,6 @@ interface IDocumentAccess {
 	 * @since 16.0.0
 	 *
 	 * @param string $ownerId
-	 *
-	 * @return IDocumentAccess
 	 */
 	public function setOwnerId(string $ownerId): IDocumentAccess;
 
@@ -54,8 +52,6 @@ interface IDocumentAccess {
 	 * Get the Owner of the document.
 	 *
 	 * @since 16.0.0
-	 *
-	 * @return string
 	 */
 	public function getOwnerId(): string;
 
@@ -65,8 +61,6 @@ interface IDocumentAccess {
 	 * @since 16.0.0
 	 *
 	 * @param string $viewerId
-	 *
-	 * @return IDocumentAccess
 	 */
 	public function setViewerId(string $viewerId): IDocumentAccess;
 
@@ -74,8 +68,6 @@ interface IDocumentAccess {
 	 * Get the viewer of the document.
 	 *
 	 * @since 16.0.0
-	 *
-	 * @return string
 	 */
 	public function getViewerId(): string;
 
@@ -85,8 +77,6 @@ interface IDocumentAccess {
 	 * @since 16.0.0
 	 *
 	 * @param array $users
-	 *
-	 * @return IDocumentAccess
 	 */
 	public function setUsers(array $users): IDocumentAccess;
 
@@ -96,8 +86,6 @@ interface IDocumentAccess {
 	 * @since 16.0.0
 	 *
 	 * @param string $user
-	 *
-	 * @return IDocumentAccess
 	 */
 	public function addUser(string $user): IDocumentAccess;
 
@@ -108,8 +96,6 @@ interface IDocumentAccess {
 	 * @since 16.0.0
 	 *
 	 * @param array $users
-	 *
-	 * @return IDocumentAccess
 	 */
 	public function addUsers($users): IDocumentAccess;
 
@@ -117,8 +103,6 @@ interface IDocumentAccess {
 	 * Get the complete list of users that have read access to the document.
 	 *
 	 * @since 16.0.0
-	 *
-	 * @return array
 	 */
 	public function getUsers(): array;
 
@@ -128,8 +112,6 @@ interface IDocumentAccess {
 	 * @since 16.0.0
 	 *
 	 * @param array $groups
-	 *
-	 * @return IDocumentAccess
 	 */
 	public function setGroups(array $groups): IDocumentAccess;
 
@@ -139,8 +121,6 @@ interface IDocumentAccess {
 	 * @since 16.0.0
 	 *
 	 * @param string $group
-	 *
-	 * @return IDocumentAccess
 	 */
 	public function addGroup(string $group): IDocumentAccess;
 
@@ -160,8 +140,6 @@ interface IDocumentAccess {
 	 * Get the complete list of groups that have read access to the document.
 	 *
 	 * @since 16.0.0
-	 *
-	 * @return array
 	 */
 	public function getGroups(): array;
 
@@ -171,8 +149,6 @@ interface IDocumentAccess {
 	 * @since 16.0.0
 	 *
 	 * @param array $circles
-	 *
-	 * @return IDocumentAccess
 	 */
 	public function setCircles(array $circles): IDocumentAccess;
 
@@ -182,8 +158,6 @@ interface IDocumentAccess {
 	 * @since 16.0.0
 	 *
 	 * @param string $circle
-	 *
-	 * @return IDocumentAccess
 	 */
 	public function addCircle(string $circle): IDocumentAccess;
 
@@ -194,8 +168,6 @@ interface IDocumentAccess {
 	 * @since 16.0.0
 	 *
 	 * @param array $circles
-	 *
-	 * @return IDocumentAccess
 	 */
 	public function addCircles(array $circles): IDocumentAccess;
 
@@ -203,8 +175,6 @@ interface IDocumentAccess {
 	 * Get the complete list of circles that have read access to the document.
 	 *
 	 * @since 16.0.0
-	 *
-	 * @return array
 	 */
 	public function getCircles(): array;
 
@@ -214,8 +184,6 @@ interface IDocumentAccess {
 	 * @since 16.0.0
 	 *
 	 * @param array $links
-	 *
-	 * @return IDocumentAccess
 	 */
 	public function setLinks(array $links): IDocumentAccess;
 
@@ -223,8 +191,6 @@ interface IDocumentAccess {
 	 * Get the list of links that have read access to the document.
 	 *
 	 * @since 16.0.0
-	 *
-	 * @return array
 	 */
 	public function getLinks(): array;
 }

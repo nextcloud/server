@@ -45,7 +45,6 @@ class SearchBinaryOperator implements ISearchBinaryOperator {
 
 	/**
 	 * @param ISearchOperator[] $arguments
-	 * @return void
 	 */
 	public function setArguments(array $arguments): void {
 		$this->arguments = $arguments;

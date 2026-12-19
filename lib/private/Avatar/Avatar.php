@@ -85,7 +85,6 @@ abstract class Avatar implements IAvatar {
 	 * Generate SVG avatar
 	 *
 	 * @param int $size The requested image size in pixel
-	 * @return string
 	 *
 	 */
 	protected function getAvatarVector(string $userDisplayName, int $size, bool $darkTheme): string {
@@ -201,7 +200,6 @@ abstract class Avatar implements IAvatar {
 	 * @param string $font font path
 	 * @param int $size font size
 	 * @param int $angle
-	 * @return array
 	 */
 	protected function imageTTFCenter(
 		$image,

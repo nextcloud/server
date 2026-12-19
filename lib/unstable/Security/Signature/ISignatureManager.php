@@ -66,7 +66,6 @@ interface ISignatureManager {
 	 * @param ISignatoryManager $signatoryManager used to get details about remote instance
 	 * @param string|null $body if NULL, body will be extracted from php://input
 	 *
-	 * @return IIncomingSignedRequest
 	 * @throws IncomingRequestException if anything looks wrong with the incoming request
 	 * @throws SignatureNotFoundException if incoming request is not signed
 	 * @throws SignatureException if signature could not be confirmed
@@ -85,7 +84,6 @@ interface ISignatureManager {
 	 * @param string $method needed in the signature
 	 * @param string $uri needed in the signature
 	 *
-	 * @return IOutgoingSignedRequest
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\ISignatureManager}
 	 * @psalm-suppress DeprecatedInterface
@@ -114,7 +112,6 @@ interface ISignatureManager {
 	 * @param string $host remote host
 	 * @param string $account linked account, should be used when multiple signature can exist for the same host
 	 *
-	 * @return Signatory
 	 * @throws SignatoryNotFoundException if entry does not exist in local database
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\ISignatureManager}
@@ -127,7 +124,6 @@ interface ISignatureManager {
 	 *
 	 * @param string $path
 	 *
-	 * @return string
 	 * @throws IdentityNotFoundException if hostname is not set
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\ISignatureManager}
@@ -139,7 +135,6 @@ interface ISignatureManager {
 	 *
 	 * @param string $uri
 	 *
-	 * @return string
 	 * @throws IdentityNotFoundException if identity cannot be extracted
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\ISignatureManager}

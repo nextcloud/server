@@ -60,7 +60,6 @@ class ServerContainer extends SimpleContainer {
 
 	/**
 	 * @param string $appName
-	 * @return DIContainer
 	 * @throws ContainerExceptionInterface
 	 */
 	public function getRegisteredAppContainer(string $appName): DIContainer {
@@ -73,7 +72,6 @@ class ServerContainer extends SimpleContainer {
 
 	/**
 	 * @param string $sensitiveNamespace
-	 * @return DIContainer
 	 * @throws ContainerExceptionInterface
 	 */
 	protected function getAppContainer(string $sensitiveNamespace): DIContainer {
@@ -135,7 +133,6 @@ class ServerContainer extends SimpleContainer {
 	/**
 	 * @internal
 	 * @param string $id
-	 * @return DIContainer|null
 	 */
 	public function getAppContainerForService(string $id): ?DIContainer {
 		if (!str_starts_with($id, 'OCA\\') || substr_count($id, '\\') < 2) {

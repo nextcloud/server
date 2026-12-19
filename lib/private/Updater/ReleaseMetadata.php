@@ -33,7 +33,6 @@ class ReleaseMetadata {
 	 *
 	 * @param string $version
 	 *
-	 * @return array
 	 * @throws ReleaseMetadataException
 	 * @since 30.0.0
 	 */
@@ -56,7 +55,6 @@ class ReleaseMetadata {
 	 *
 	 * @param string $url
 	 *
-	 * @return array
 	 * @throws ReleaseMetadataException
 	 * @since 30.0.0
 	 */

@@ -127,8 +127,6 @@ class PublicKeyToken extends Entity implements INamedToken, IWipeableToken {
 
 	/**
 	 * Get the login name used when generating the token
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function getLoginName(): string {
@@ -162,8 +160,6 @@ class PublicKeyToken extends Entity implements INamedToken, IWipeableToken {
 
 	/**
 	 * Get the timestamp of the last password check
-	 *
-	 * @return int
 	 */
 	#[\Override]
 	public function getLastCheck(): int {

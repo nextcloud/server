@@ -29,7 +29,6 @@ class ObjectHomeMountProvider implements IHomeMountProvider {
 	 *
 	 * @param IUser $user
 	 * @param IStorageFactory $loader
-	 * @return ?IMountPoint
 	 */
 	#[\Override]
 	public function getHomeMountForUser(IUser $user, IStorageFactory $loader): ?IMountPoint {

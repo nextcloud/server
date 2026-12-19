@@ -118,7 +118,6 @@ class CryptoSessionData implements \ArrayAccess, ISession {
 	 * Check if a named key exists in the session
 	 *
 	 * @param string $key
-	 * @return bool
 	 */
 	#[\Override]
 	public function exists(string $key): bool {
@@ -182,7 +181,6 @@ class CryptoSessionData implements \ArrayAccess, ISession {
 	/**
 	 * Wrapper around session_id
 	 *
-	 * @return string
 	 * @throws SessionNotAvailableException
 	 * @since 9.1.0
 	 */
@@ -206,7 +204,6 @@ class CryptoSessionData implements \ArrayAccess, ISession {
 
 	/**
 	 * @param mixed $offset
-	 * @return bool
 	 */
 	#[\Override]
 	public function offsetExists($offset): bool {

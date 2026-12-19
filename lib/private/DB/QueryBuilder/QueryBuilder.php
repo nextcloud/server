@@ -1396,7 +1396,6 @@ class QueryBuilder extends TypedQueryBuilder {
 
 	/**
 	 * Used to get the id of the last inserted element
-	 * @return int
 	 * @throws \BadMethodCallException When being called before an insert query has been run.
 	 */
 	#[\Override]
@@ -1432,7 +1431,6 @@ class QueryBuilder extends TypedQueryBuilder {
 	 * Was protected until version 30.
 	 *
 	 * @param string $table
-	 * @return string
 	 */
 	#[\Override]
 	public function prefixTableName(string $table): string {

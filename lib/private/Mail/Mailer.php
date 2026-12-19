@@ -277,8 +277,6 @@ class Mailer implements IMailer {
 	 * Only supports ssl/tls
 	 * starttls is not enforceable with Symfony Mailer but might be available
 	 * via the automatic config (Symfony Mailer internal)
-	 *
-	 * @return EsmtpTransport
 	 */
 	protected function getSmtpInstance(): EsmtpTransport {
 		// either null or true - if nothing is passed, let the symfony mailer figure out the configuration by itself
@@ -325,8 +323,6 @@ class Mailer implements IMailer {
 
 	/**
 	 * Returns the sendmail transport
-	 *
-	 * @return SendmailTransport
 	 */
 	protected function getSendMailInstance(): SendmailTransport {
 		switch ($this->config->getSystemValueString('mail_smtpmode', 'smtp')) {

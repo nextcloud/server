@@ -32,7 +32,6 @@ class ZIP extends Archive {
 	/**
 	 * add an empty folder to the archive
 	 * @param string $path
-	 * @return bool
 	 */
 	#[\Override]
 	public function addFolder(string $path): bool {

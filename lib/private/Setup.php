@@ -112,7 +112,6 @@ class Setup {
 	/**
 	 * Get the available and supported databases of this instance
 	 *
-	 * @return array
 	 * @throws Exception
 	 */
 	public function getSupportedDatabases(bool $allowAllDatabases = false): array {

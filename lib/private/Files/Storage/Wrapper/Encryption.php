@@ -1078,7 +1078,6 @@ class Encryption extends Wrapper {
 	 * Check if the on-disk data for a file has a valid encrypted header
 	 *
 	 * @param string $path
-	 * @return bool
 	 */
 	public function hasValidHeader(string $path): bool {
 		$firstBlock = $this->readFirstBlock($path);

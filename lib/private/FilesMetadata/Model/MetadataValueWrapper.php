@@ -63,7 +63,6 @@ class MetadataValueWrapper implements IMetadataValueWrapper {
 	 * @param string $type value type
 	 *
 	 * @inheritDoc
-	 * @return bool
 	 * @see self::TYPE_INT
 	 * @see self::TYPE_FLOAT
 	 * @see self::TYPE_BOOL
@@ -82,7 +81,6 @@ class MetadataValueWrapper implements IMetadataValueWrapper {
 	 * @param string $type value type
 	 *
 	 * @inheritDoc
-	 * @return self
 	 * @throws FilesMetadataTypeException if type cannot be confirmed
 	 * @see self::TYPE_INT
 	 * @see self::TYPE_BOOL
@@ -106,7 +104,6 @@ class MetadataValueWrapper implements IMetadataValueWrapper {
 	 * @param string $value string to be set as value
 	 *
 	 * @inheritDoc
-	 * @return self
 	 * @throws FilesMetadataTypeException if wrapper was not set to store a string
 	 * @since 28.0.0
 	 */
@@ -122,7 +119,6 @@ class MetadataValueWrapper implements IMetadataValueWrapper {
 	 * @param int $value int to be set as value
 	 *
 	 * @inheritDoc
-	 * @return self
 	 * @throws FilesMetadataTypeException if wrapper was not set to store an int
 	 * @since 28.0.0
 	 */
@@ -138,7 +134,6 @@ class MetadataValueWrapper implements IMetadataValueWrapper {
 	 * @param float $value float to be set as value
 	 *
 	 * @inheritDoc
-	 * @return self
 	 * @throws FilesMetadataTypeException if wrapper was not set to store a float
 	 * @since 28.0.0
 	 */
@@ -154,7 +149,6 @@ class MetadataValueWrapper implements IMetadataValueWrapper {
 	 * @param bool $value bool to be set as value
 	 *
 	 * @inheritDoc
-	 * @return self
 	 * @throws FilesMetadataTypeException if wrapper was not set to store a bool
 	 * @since 28.0.0
 	 */
@@ -170,7 +164,6 @@ class MetadataValueWrapper implements IMetadataValueWrapper {
 	 * @param array $value array to be set as value
 	 *
 	 * @inheritDoc
-	 * @return self
 	 * @throws FilesMetadataTypeException if wrapper was not set to store an array
 	 * @since 28.0.0
 	 */
@@ -186,7 +179,6 @@ class MetadataValueWrapper implements IMetadataValueWrapper {
 	 * @param string[] $value string list to be set as value
 	 *
 	 * @inheritDoc
-	 * @return self
 	 * @throws FilesMetadataTypeException if wrapper was not set to store a string list
 	 * @since 28.0.0
 	 */
@@ -203,7 +195,6 @@ class MetadataValueWrapper implements IMetadataValueWrapper {
 	 * @param int[] $value int list to be set as value
 	 *
 	 * @inheritDoc
-	 * @return self
 	 * @throws FilesMetadataTypeException if wrapper was not set to store an int list
 	 * @since 28.0.0
 	 */
@@ -364,7 +355,6 @@ class MetadataValueWrapper implements IMetadataValueWrapper {
 	 * @param string $etag etag value
 	 *
 	 * @inheritDoc
-	 * @return self
 	 * @since 29.0.0
 	 */
 	#[\Override]
@@ -377,7 +367,6 @@ class MetadataValueWrapper implements IMetadataValueWrapper {
 	 * @param bool $indexed TRUE to set the stored value as an indexed value
 	 *
 	 * @inheritDoc
-	 * @return self
 	 * @since 28.0.0
 	 */
 	#[\Override]
@@ -401,7 +390,6 @@ class MetadataValueWrapper implements IMetadataValueWrapper {
 	 * @param int $permission edit permission
 	 *
 	 * @inheritDoc
-	 * @return self
 	 * @since 28.0.0
 	 */
 	#[\Override]
@@ -425,7 +413,6 @@ class MetadataValueWrapper implements IMetadataValueWrapper {
 	 * @param array $data serialized version of the object
 	 *
 	 * @inheritDoc
-	 * @return self
 	 * @see jsonSerialize
 	 * @since 28.0.0
 	 */

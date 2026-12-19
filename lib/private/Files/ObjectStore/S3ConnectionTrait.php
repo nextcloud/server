@@ -340,7 +340,6 @@ trait S3ConnectionTrait {
 
 	/**
 	 * Check if SSE-KMS is enabled
-	 * @return bool
 	 */
 	protected function isSSEKMSEnabled(): bool {
 		return !empty($this->params['sse_kms_enabled']) && $this->params['sse_kms_enabled'] === true;

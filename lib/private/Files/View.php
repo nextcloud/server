@@ -1289,7 +1289,6 @@ class View {
 	 * get the path relative to the default root for hook usage
 	 *
 	 * @param string $path
-	 * @return ?string
 	 */
 	private function getHookPath($path): ?string {
 		$view = Filesystem::getView();
@@ -1847,7 +1846,6 @@ class View {
 	 *
 	 * @param int $id
 	 * @param int|null $storageId
-	 * @return string
 	 * @throws NotFoundException
 	 */
 	public function getPath($id, ?int $storageId = null): string {

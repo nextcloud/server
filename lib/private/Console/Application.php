@@ -176,7 +176,6 @@ class Application {
 	 * @param InputInterface $input The input implementation for reading inputs.
 	 * @param ConsoleOutputInterface $output The output implementation
 	 *                                       for writing outputs.
-	 * @return void
 	 */
 	private function writeMaintenanceModeInfo(InputInterface $input, ConsoleOutputInterface $output): void {
 		if (!$output->isQuiet()

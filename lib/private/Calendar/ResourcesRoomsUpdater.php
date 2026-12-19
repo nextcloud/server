@@ -299,8 +299,6 @@ class ResourcesRoomsUpdater {
 	 * serialize array of group restrictions to store them in database
 	 *
 	 * @param array $groups
-	 *
-	 * @return string
 	 */
 	private function serializeGroupRestrictions(array $groups): string {
 		return \json_encode($groups, JSON_THROW_ON_ERROR);
@@ -325,8 +323,6 @@ class ResourcesRoomsUpdater {
 	 * @param string $table
 	 * @param string $foreignKey
 	 * @param int $id
-	 *
-	 * @return array
 	 */
 	private function getAllMetadataOfCache(string $table,
 		string $foreignKey,
@@ -352,8 +348,6 @@ class ResourcesRoomsUpdater {
 	 *
 	 * @param $tableName
 	 * @param $backendId
-	 *
-	 * @return array
 	 */
 	private function getAllCachedByBackend(string $tableName,
 		string $backendId): array {
@@ -392,8 +386,6 @@ class ResourcesRoomsUpdater {
 	 * @param $table
 	 * @param $backendId
 	 * @param $resourceId
-	 *
-	 * @return int
 	 */
 	private function getIdForBackendAndResource(string $table,
 		string $backendId,
