@@ -60,14 +60,15 @@ class SeekableHttpStream implements File {
 	private $current;
 	/** @var int $offset offset of the current chunk */
 	private int $offset = 0;
-	/** @var int $length length of the current chunk */
-	private int $length = 0;
-	/** @var int $totalSize size of the full stream */
-	private int $totalSize = 0;
-	private bool $needReconnect = false;
+	/** @var ?int $length size of the full stream as the current response reports it, null if unknown */
+	private ?int $length = 0;
+	/** @var ?int $totalSize size of the full stream, null if unknown */
+	private ?int $totalSize = 0;
 
+	/**
+	 * @psalm-assert-if-true resource $this->current
+	 */
 	private function reconnect(int $start): bool {
-		$this->needReconnect = false;
 		$range = $start . '-';
 		if ($this->hasOpenStream()) {
 			fclose($this->current);
@@ -91,7 +92,8 @@ class SeekableHttpStream implements File {
 
 		$range = trim(explode(' ', $content)[1]);
 		$begin = intval(explode('-', $range)[0]);
-		$length = intval(explode('/', $range)[1]);
+		$total = explode('/', $range)[1];
+		$length = $total === '*' ? null : intval($total);
 
 		if ($begin !== $start) {
 			$this->current = null;
@@ -135,17 +137,14 @@ class SeekableHttpStream implements File {
 	}
 
 	/**
-	 * @return ?resource
+	 * @return resource
+	 * @throws \Exception if the stream can't be reopened at the current offset
 	 */
 	private function getCurrent() {
-		if ($this->needReconnect) {
-			$this->reconnect($this->offset);
-		}
-		if (is_resource($this->current)) {
+		if ($this->hasOpenStream() || $this->reconnect($this->offset)) {
 			return $this->current;
-		} else {
-			return null;
 		}
+		throw new \Exception('Failed to reopen the stream at offset ' . $this->offset);
 	}
 
 	/**
@@ -166,10 +165,14 @@ class SeekableHttpStream implements File {
 
 	#[\Override]
 	public function stream_read($count) {
-		if (!$this->getCurrent()) {
-			return false;
+		if ($this->totalSize !== null && $this->offset >= $this->totalSize) {
+			return '';
 		}
 		$ret = fread($this->getCurrent(), $count);
+		// Before the end, a blocking read only returns nothing if the connection failed
+		if ($ret === false || ($ret === '' && $this->totalSize !== null)) {
+			throw new \Exception('Failed to read the stream at offset ' . $this->offset);
+		}
 		$this->offset += strlen($ret);
 		return $ret;
 	}
@@ -192,7 +195,7 @@ class SeekableHttpStream implements File {
 				}
 				break;
 			case SEEK_END:
-				if ($this->length === 0) {
+				if ($this->length === null || $this->length === 0) {
 					return false;
 				} elseif ($this->length + $offset === $this->offset) {
 					return true;
@@ -206,7 +209,6 @@ class SeekableHttpStream implements File {
 			fclose($this->current);
 		}
 		$this->current = null;
-		$this->needReconnect = true;
 		return true;
 	}
 
@@ -217,24 +219,15 @@ class SeekableHttpStream implements File {
 
 	#[\Override]
 	public function stream_stat() {
-		if ($this->getCurrent()) {
-			$stat = fstat($this->getCurrent());
-			if ($stat) {
-				$stat['size'] = $this->totalSize;
-			}
-			return $stat;
-		} else {
-			return false;
-		}
+		return $this->totalSize === null ? false : ['size' => $this->totalSize];
 	}
 
 	#[\Override]
 	public function stream_eof() {
-		if ($this->getCurrent()) {
-			return feof($this->getCurrent());
-		} else {
-			return true;
+		if ($this->totalSize !== null) {
+			return $this->offset >= $this->totalSize;
 		}
+		return $this->hasOpenStream() && feof($this->current);
 	}
 
 	#[\Override]
