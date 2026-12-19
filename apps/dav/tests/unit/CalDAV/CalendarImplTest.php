@@ -73,6 +73,30 @@ class CalendarImplTest extends \Test\TestCase {
 		$this->assertEquals($this->calendarImpl->getDisplayColor(), '#AABBCC');
 	}
 
+	public function testGetSchedulingTimezone(): void {
+		$calendarInfo = $this->calendarInfo;
+		$calendarInfo['{urn:ietf:params:xml:ns:caldav}calendar-timezone'] = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nBEGIN:VTIMEZONE\r\nTZID:Europe/Berlin\r\nEND:VTIMEZONE\r\nEND:VCALENDAR\r\n";
+		$calendarImpl = new CalendarImpl($this->calendar, $calendarInfo, $this->backend);
+
+		$this->assertSame('Europe/Berlin', $calendarImpl->getSchedulingTimezone()?->getTimeZone()->getName());
+	}
+
+	public static function invalidTimezoneProvider(): array {
+		return [
+			'not parseable' => ['not a calendar'],
+			'no time zone' => ["BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nBEGIN:VEVENT\r\nUID:1\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('invalidTimezoneProvider')]
+	public function testGetSchedulingTimezoneInvalid(string $timezone): void {
+		$calendarInfo = $this->calendarInfo;
+		$calendarInfo['{urn:ietf:params:xml:ns:caldav}calendar-timezone'] = $timezone;
+		$calendarImpl = new CalendarImpl($this->calendar, $calendarInfo, $this->backend);
+
+		$this->assertNull($calendarImpl->getSchedulingTimezone());
+	}
+
 	public function testGetDisplayPropertiesWhenMissing(): void {
 		$calendarInfo = $this->calendarInfo;
 		unset($calendarInfo['{DAV:}displayname']);
