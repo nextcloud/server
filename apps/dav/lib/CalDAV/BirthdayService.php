@@ -126,7 +126,6 @@ class BirthdayService {
 	 * @param $dateField
 	 * @param $postfix
 	 * @param $reminderOffset
-	 * @return VCalendar|null
 	 * @throws InvalidDataException
 	 */
 	public function buildDateFromContact(string $cardData,
@@ -290,7 +289,6 @@ class BirthdayService {
 	 *
 	 * @param string $existingCalendarData
 	 * @param VCalendar $newCalendarData
-	 * @return bool
 	 */
 	public function birthdayEvenChanged(string $existingCalendarData,
 		VCalendar $newCalendarData):bool {
@@ -377,8 +375,6 @@ class BirthdayService {
 
 	/**
 	 * checks if the admin opted-out of birthday calendars
-	 *
-	 * @return bool
 	 */
 	private function isGloballyEnabled():bool {
 		return $this->config->getAppValue('dav', 'generateBirthdayCalendar', 'yes') === 'yes';
@@ -388,7 +384,6 @@ class BirthdayService {
 	 * Extracts the userId part of a principal
 	 *
 	 * @param string $userPrincipal
-	 * @return string|null
 	 */
 	private function principalToUserId(string $userPrincipal):?string {
 		if (str_starts_with($userPrincipal, 'principals/users/')) {
@@ -401,7 +396,6 @@ class BirthdayService {
 	 * Checks if the user opted-out of birthday calendars
 	 *
 	 * @param string $userPrincipal The user principal to check for
-	 * @return bool
 	 */
 	private function isUserEnabled(string $userPrincipal):bool {
 		$userId = $this->principalToUserId($userPrincipal);
@@ -419,7 +413,6 @@ class BirthdayService {
 	 * PT9H) or null if no reminder is wanted.
 	 *
 	 * @param string $userPrincipal
-	 * @return string|null
 	 */
 	private function getReminderOffsetForUser(string $userPrincipal):?string {
 		$userId = $this->principalToUserId($userPrincipal);

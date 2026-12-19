@@ -85,8 +85,6 @@ class AnonymousOptionsTest extends TestCase {
 class SapiMock extends Sapi {
 	/**
 	 * Overriding this so nothing is ever echo'd.
-	 *
-	 * @return void
 	 */
 	public static function sendResponse(ResponseInterface $response): void {
 	}

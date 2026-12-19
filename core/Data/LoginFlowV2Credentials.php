@@ -17,23 +17,14 @@ class LoginFlowV2Credentials implements \JsonSerializable {
 	) {
 	}
 
-	/**
-	 * @return string
-	 */
 	public function getServer(): string {
 		return $this->server;
 	}
 
-	/**
-	 * @return string
-	 */
 	public function getLoginName(): string {
 		return $this->loginName;
 	}
 
-	/**
-	 * @return string
-	 */
 	public function getAppPassword(): string {
 		return $this->appPassword;
 	}

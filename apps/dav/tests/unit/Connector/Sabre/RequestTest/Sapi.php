@@ -35,7 +35,6 @@ class Sapi {
 
 	/**
 	 * @param \Sabre\HTTP\Response $response
-	 * @return void
 	 */
 	public function sendResponse(Response $response): void {
 		// we need to copy the body since we close the source stream

@@ -240,8 +240,6 @@ class EventReader {
 	 * retrieve date and time of event start
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return DateTime
 	 */
 	public function startDateTime(): DateTime {
 		return DateTime::createFromInterface($this->baseEventStartDate);
@@ -251,8 +249,6 @@ class EventReader {
 	 * retrieve time zone of event start
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return DateTimeZone
 	 */
 	public function startTimeZone(): DateTimeZone {
 		return $this->baseEventStartTimeZone;
@@ -262,8 +258,6 @@ class EventReader {
 	 * retrieve date and time of event end
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return DateTime
 	 */
 	public function endDateTime(): DateTime {
 		return DateTime::createFromInterface($this->baseEventEndDate);
@@ -273,8 +267,6 @@ class EventReader {
 	 * retrieve time zone of event end
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return DateTimeZone
 	 */
 	public function endTimeZone(): DateTimeZone {
 		return $this->baseEventEndTimeZone;
@@ -284,8 +276,6 @@ class EventReader {
 	 * is this an all day event
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return bool
 	 */
 	public function entireDay(): bool {
 		return $this->baseEventStartDateFloating;
@@ -295,8 +285,6 @@ class EventReader {
 	 * is this a recurring event
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return bool
 	 */
 	public function recurs(): bool {
 		return ($this->rruleIterator !== null || $this->rdateIterator !== null);
@@ -340,8 +328,6 @@ class EventReader {
 	 * event recurrence interval
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return int|null
 	 */
 	public function recurringInterval(): ?int {
 		return $this->rruleIterator?->interval();
@@ -355,8 +341,6 @@ class EventReader {
 	 * returns false if RRULE or RDATE are absent, or RRRULE is infinite
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return bool
 	 */
 	public function recurringConcludes(): bool {
 
@@ -382,8 +366,6 @@ class EventReader {
 	 * returns null if RRULE and RDATE are absent
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return int|null
 	 */
 	public function recurringConcludesAfter(): ?int {
 
@@ -406,8 +388,6 @@ class EventReader {
 	 * returns null if RRULE and RDATE are absent or RRULE is infinite
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return DateTime|null
 	 */
 	public function recurringConcludesOn(): ?DateTime {
 
@@ -444,8 +424,6 @@ class EventReader {
 	 * returns blank collection if RRULE is absent, RDATE presents or absents has no affect
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return array
 	 */
 	public function recurringDaysOfWeek(): array {
 		// evaluate if RRULE exists and return day(s) of the week
@@ -459,8 +437,6 @@ class EventReader {
 	 * returns blank collection if RRULE is absent, RDATE presents or absents has no affect
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return array
 	 */
 	public function recurringDaysOfWeekNamed(): array {
 		// evaluate if RRULE exists and extract day(s) of the week
@@ -480,8 +456,6 @@ class EventReader {
 	 * returns blank collection if RRULE is absent, RDATE presents or absents has no affect
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return array
 	 */
 	public function recurringDaysOfMonth(): array {
 		// evaluate if RRULE exists and return day(s) of the month
@@ -495,8 +469,6 @@ class EventReader {
 	 * returns blank collection if RRULE is absent, RDATE presents or absents has no affect
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return array
 	 */
 	public function recurringDaysOfYear(): array {
 		// evaluate if RRULE exists and return day(s) of the year
@@ -510,8 +482,6 @@ class EventReader {
 	 * returns blank collection if RRULE is absent or SETPOS is absent, RDATE presents or absents has no affect
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return array
 	 */
 	public function recurringWeeksOfMonth(): array {
 		// evaluate if RRULE exists and RRULE is relative return relative position(s)
@@ -525,8 +495,6 @@ class EventReader {
 	 * returns blank collection if RRULE is absent or SETPOS is absent, RDATE presents or absents has no affect
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return array
 	 */
 	public function recurringWeeksOfMonthNamed(): array {
 		// evaluate if RRULE exists and extract relative position(s)
@@ -546,8 +514,6 @@ class EventReader {
 	 * returns blank collection if RRULE is absent, RDATE presents or absents has no affect
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return array
 	 */
 	public function recurringWeeksOfYear(): array {
 		// evaluate if RRULE exists and return weeks(s) of the year
@@ -561,8 +527,6 @@ class EventReader {
 	 * returns blank collection if RRULE is absent, RDATE presents or absents has no affect
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return array
 	 */
 	public function recurringMonthsOfYear(): array {
 		// evaluate if RRULE exists and return month(s) of the year
@@ -576,8 +540,6 @@ class EventReader {
 	 * returns blank collection if RRULE is absent, RDATE presents or absents has no affect
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return array
 	 */
 	public function recurringMonthsOfYearNamed(): array {
 		// evaluate if RRULE exists and extract month(s) of the year
@@ -597,8 +559,6 @@ class EventReader {
 	 * returns blank collection if RRULE is absent, RDATE presents or absents has no affect
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return array
 	 */
 	public function recurringRelativePosition(): array {
 		// evaluate if RRULE exists and return relative position(s)
@@ -612,8 +572,6 @@ class EventReader {
 	 * returns blank collection if RRULE is absent or SETPOS is absent, RDATE presents or absents has no affect
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return array
 	 */
 	public function recurringRelativePositionNamed(): array {
 		// evaluate if RRULE exists and extract relative position(s)
@@ -649,8 +607,6 @@ class EventReader {
 	 * sets the current recurrence to the first recurrence in the collection
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return void
 	 */
 	public function recurrenceRewind(): void {
 		// rewind and increment rrule
@@ -679,8 +635,6 @@ class EventReader {
 	 * sets the current recurrence to the next recurrence in the collection
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return void
 	 */
 	public function recurrenceAdvance(): void {
 		// place holders
@@ -758,8 +712,6 @@ class EventReader {
 	 * @since 30.0.0
 	 *
 	 * @param DateTimeInterface $dt date and time to advance
-	 *
-	 * @return void
 	 */
 	public function recurrenceAdvanceTo(DateTimeInterface $dt): void {
 		while ($this->recurrenceCurrentDate !== null && $this->recurrenceCurrentDate < $dt) {

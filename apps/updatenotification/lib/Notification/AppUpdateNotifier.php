@@ -43,7 +43,6 @@ class AppUpdateNotifier implements INotifier {
 	/**
 	 * @param INotification $notification
 	 * @param string $languageCode The code of the language that should be used to prepare the notification
-	 * @return INotification
 	 * @throws UnknownNotificationException When the notification was not prepared by a notifier
 	 * @throws AlreadyProcessedException When the app is no longer known
 	 */

@@ -14,7 +14,6 @@ class GenerateMimetypeFileBuilder {
 	 * Generate mime type list file
 	 *
 	 * @param array<string,string> $aliases
-	 * @return string
 	 */
 	public function generateFile(array $aliases, array $names): string {
 		// Remove comments

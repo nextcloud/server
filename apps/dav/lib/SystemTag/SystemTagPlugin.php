@@ -581,7 +581,6 @@ class SystemTagPlugin extends \Sabre\DAV\ServerPlugin {
 	 * Check if the user can update the tag for the given file ids
 	 *
 	 * @param list<string> $fileIds
-	 * @return bool
 	 */
 	private function canUpdateTagForFileIds(array $fileIds): bool {
 		$user = $this->userSession->getUser();

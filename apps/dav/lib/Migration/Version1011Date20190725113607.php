@@ -66,7 +66,6 @@ class Version1011Date20190725113607 extends SimpleMigrationStep {
 
 	/**
 	 * @param string $type
-	 * @return string
 	 */
 	private function getMetadataTableName(string $type):string {
 		return 'calendar_' . $type . 's_md';

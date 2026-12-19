@@ -34,9 +34,6 @@ class VersionsMapper extends QBMapper {
 		return $this->findEntities($qb);
 	}
 
-	/**
-	 * @return VersionEntity
-	 */
 	public function findCurrentVersionForFileId(int $fileId): VersionEntity {
 		$qb = $this->db->getQueryBuilder();
 

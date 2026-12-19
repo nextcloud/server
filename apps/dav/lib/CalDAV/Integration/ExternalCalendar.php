@@ -80,7 +80,6 @@ abstract class ExternalCalendar implements CalDAV\ICalendar, DAV\IProperties {
 	 * Checks whether the calendar uri is app-generated
 	 *
 	 * @param string $calendarUri
-	 * @return bool
 	 */
 	public static function isAppGeneratedCalendar(string $calendarUri):bool {
 		return str_starts_with($calendarUri, self::PREFIX) && substr_count($calendarUri, self::DELIMITER) >= 2;
@@ -90,7 +89,6 @@ abstract class ExternalCalendar implements CalDAV\ICalendar, DAV\IProperties {
 	 * Splits an app-generated calendar-uri into appId and calendarUri
 	 *
 	 * @param string $calendarUri
-	 * @return array
 	 */
 	public static function splitAppGeneratedCalendarUri(string $calendarUri):array {
 		$array = array_slice(explode(self::DELIMITER, $calendarUri, 3), 1);
@@ -108,7 +106,6 @@ abstract class ExternalCalendar implements CalDAV\ICalendar, DAV\IProperties {
 	 * the reserved name for calendar uris
 	 *
 	 * @param string $calendarUri
-	 * @return bool
 	 */
 	public static function doesViolateReservedName(string $calendarUri):bool {
 		return str_starts_with($calendarUri, self::PREFIX);

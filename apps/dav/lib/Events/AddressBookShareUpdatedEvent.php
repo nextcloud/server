@@ -40,7 +40,6 @@ class AddressBookShareUpdatedEvent extends Event {
 	}
 
 	/**
-	 * @return int
 	 * @since 20.0.0
 	 */
 	public function getAddressBookId(): int {
@@ -48,7 +47,6 @@ class AddressBookShareUpdatedEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 20.0.0
 	 */
 	public function getAddressBookData(): array {
@@ -56,7 +54,6 @@ class AddressBookShareUpdatedEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 20.0.0
 	 */
 	public function getOldShares(): array {
@@ -64,7 +61,6 @@ class AddressBookShareUpdatedEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 20.0.0
 	 */
 	public function getAdded(): array {
@@ -72,7 +68,6 @@ class AddressBookShareUpdatedEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 20.0.0
 	 */
 	public function getRemoved(): array {

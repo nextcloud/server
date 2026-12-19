@@ -31,9 +31,6 @@ class FileName extends AbstractStringCheck implements IFileCheck {
 		parent::__construct($l);
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
 	protected function getActualValue(): string {
 		$fileName = $this->path === null ? '' : basename($this->path);
@@ -57,7 +54,6 @@ class FileName extends AbstractStringCheck implements IFileCheck {
 	 * @param string $operator
 	 * @param string $checkValue
 	 * @param string $actualValue
-	 * @return bool
 	 */
 	#[\Override]
 	protected function executeStringCheck($operator, $checkValue, $actualValue): bool {

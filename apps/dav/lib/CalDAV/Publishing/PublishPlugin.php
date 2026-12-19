@@ -56,8 +56,6 @@ class PublishPlugin extends ServerPlugin {
 	 *
 	 * Using this name other plugins will be able to access other plugins
 	 * using Sabre\DAV\Server::getPlugin
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function getPluginName(): string {

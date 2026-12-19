@@ -40,7 +40,6 @@ class FilenamesController extends OCSController {
 	 * Toggle the Windows filename support feature.
 	 *
 	 * @param bool $enabled - The new state of the Windows filename support
-	 * @return DataResponse
 	 */
 	#[OpenAPI(scope: OpenAPI::SCOPE_IGNORE)]
 	#[Route(type: Route::TYPE_API, verb: 'POST', url: '/api/v1/filenames/windows-compatibility')]
@@ -54,7 +53,6 @@ class FilenamesController extends OCSController {
 	 *
 	 * @param null|int $limit Limit the number of users to be sanitized per run
 	 * @param null|string $charReplacement Optionally specify a character to replace forbidden characters with
-	 * @return DataResponse
 	 * @throws OCSBadRequestException On invalid parameters or if a sanitization is already running
 	 */
 	#[OpenAPI(scope: OpenAPI::SCOPE_IGNORE)]
@@ -87,7 +85,6 @@ class FilenamesController extends OCSController {
 	}
 
 	/**
-	 * @return DataResponse
 	 * @throws OCSBadRequestException If there is no filename sanitization in progress
 	 */
 	#[OpenAPI(scope: OpenAPI::SCOPE_IGNORE)]

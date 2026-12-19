@@ -29,9 +29,6 @@ class WellKnownController extends Controller {
 		parent::__construct('core', $request);
 	}
 
-	/**
-	 * @return Response
-	 */
 	#[PublicPage]
 	#[NoCSRFRequired]
 	#[FrontpageRoute(verb: 'GET', url: '.well-known/{service}')]

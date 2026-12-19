@@ -440,7 +440,6 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 	 * @param IShare $share
 	 * @param string $password
 	 * @param array $emails
-	 * @return bool
 	 */
 	protected function sendPassword(IShare $share, string $password, array $emails): bool {
 		$filename = $share->getNode()->getName();

@@ -20,9 +20,6 @@ class CodesGenerated extends Event {
 		parent::__construct();
 	}
 
-	/**
-	 * @return IUser
-	 */
 	public function getUser(): IUser {
 		return $this->user;
 	}

@@ -156,8 +156,6 @@ class Scan extends StorageAuthBase {
 
 	/**
 	 * Formats microtime into a human readable format
-	 *
-	 * @return string
 	 */
 	protected function formatExecTime(): string {
 		$secs = round($this->execTime);

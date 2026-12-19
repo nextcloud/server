@@ -24,8 +24,6 @@ class SettingsManager {
 
 	/**
 	 * should the password for a mail share be send to the recipient
-	 *
-	 * @return bool
 	 */
 	public function sendPasswordByMail(): bool {
 		$sendPasswordByMail = $this->config->getAppValue('sharebymail', 'sendpasswordmail', $this->sendPasswordByMailDefault);
@@ -34,8 +32,6 @@ class SettingsManager {
 
 	/**
 	 * should add reply to with initiator mail
-	 *
-	 * @return bool
 	 */
 	public function replyToInitiator(): bool {
 		$replyToInitiator = $this->config->getAppValue('sharebymail', 'replyToInitiator', $this->replyToInitiatorDefault);

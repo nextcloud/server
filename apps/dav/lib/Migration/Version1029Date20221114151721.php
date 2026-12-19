@@ -21,7 +21,6 @@ class Version1029Date20221114151721 extends SimpleMigrationStep {
 	 * @param IOutput $output
 	 * @param Closure $schemaClosure The `\Closure` returns a `ISchemaWrapper`
 	 * @param array $options
-	 * @return null|ISchemaWrapper
 	 * @throws SchemaException
 	 */
 	#[\Override]

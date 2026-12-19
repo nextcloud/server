@@ -1306,7 +1306,6 @@ trait WebDav {
 	}
 
 	/**
-	 * @return array
 	 * @throws Exception
 	 */
 	private function convertResponseToDavSingleEntry(): array {
@@ -1318,9 +1317,6 @@ trait WebDav {
 		return array_shift($results);
 	}
 
-	/**
-	 * @return array
-	 */
 	private function convertResponseToDavEntries(): array {
 		$client = $this->getSabreClient($this->currentUser);
 		$parsedResponse = $client->parseMultiStatus((string)$this->response->getBody());

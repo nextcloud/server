@@ -36,7 +36,6 @@ class CalendarDeletedEvent extends Event {
 	}
 
 	/**
-	 * @return int
 	 * @since 20.0.0
 	 */
 	public function getCalendarId(): int {
@@ -44,7 +43,6 @@ class CalendarDeletedEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 20.0.0
 	 */
 	public function getCalendarData(): array {
@@ -52,7 +50,6 @@ class CalendarDeletedEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 20.0.0
 	 */
 	public function getShares(): array {

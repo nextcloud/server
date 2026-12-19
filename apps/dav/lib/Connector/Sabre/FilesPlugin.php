@@ -714,8 +714,6 @@ class FilesPlugin extends ServerPlugin {
 
 	/**
 	 * init default internal metadata
-	 *
-	 * @return IFilesMetadataManager
 	 */
 	private function initFilesMetadataManager(): IFilesMetadataManager {
 		/** @var IFilesMetadataManager $manager */
@@ -730,8 +728,6 @@ class FilesPlugin extends ServerPlugin {
 	 *
 	 * @param Node $node
 	 * @param string $userId
-	 *
-	 * @return int
 	 */
 	private function getMetadataFileAccessRight(Node $node, string $userId): int {
 		if ($node->getOwner()?->getUID() === $userId) {

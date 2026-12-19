@@ -108,7 +108,6 @@ class SectionSearch implements IProvider {
 	 * @param IIconSection[][] $sections
 	 * @param string $subline
 	 * @param string $routeName
-	 * @return array
 	 */
 	public function searchSections(ISearchQuery $query, array $sections, string $subline, string $routeName): array {
 		$result = [];

@@ -72,7 +72,6 @@ interface ITheme {
 	 * Get the media query triggering this theme
 	 * Optional, ignored if falsy
 	 *
-	 * @return string
 	 * @since 25.0.0
 	 */
 	public function getMediaQuery(): string;
@@ -80,7 +79,6 @@ interface ITheme {
 	/**
 	 * Return the list of changed css variables
 	 *
-	 * @return array
 	 * @since 25.0.0
 	 */
 	public function getCSSVariables(): array;
@@ -90,7 +88,6 @@ interface ITheme {
 	 * ⚠️ Warning, should be used slightly.
 	 * Theoretically, editing the variables should be enough.
 	 *
-	 * @return string
 	 * @since 25.0.0
 	 */
 	public function getCustomCss(): string;

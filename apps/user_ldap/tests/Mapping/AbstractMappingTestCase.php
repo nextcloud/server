@@ -45,7 +45,6 @@ abstract class AbstractMappingTestCase extends \Test\TestCase {
 
 	/**
 	 * returns an array of test entries with dn, name and uuid as keys
-	 * @return array
 	 */
 	protected static function getTestData(): array {
 		return [

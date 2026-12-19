@@ -384,7 +384,6 @@ class ShareAPIController extends OCSController {
 	 *
 	 * @param string $query
 	 * @param string $property
-	 * @return string
 	 */
 	private function getDisplayNameFromAddressBook(string $query, string $property): string {
 		// FIXME: If we inject the contacts manager it gets initialized before any address books are registered
@@ -461,7 +460,6 @@ class ShareAPIController extends OCSController {
 	 * @param array $userIds
 	 * @param bool $cacheOnly - do not reach LUS, get data from cache.
 	 *
-	 * @return array
 	 * @throws ContainerExceptionInterface
 	 */
 	private function retrieveFederatedDisplayName(array $userIds, bool $cacheOnly = false): array {
@@ -491,8 +489,6 @@ class ShareAPIController extends OCSController {
 	 *
 	 * @param string $userId
 	 * @param bool $cacheOnly if true will not reach the lus but will only get data from cache
-	 *
-	 * @return string
 	 */
 	private function getCachedFederatedDisplayName(string $userId, bool $cacheOnly = true): string {
 		$details = $this->retrieveFederatedDisplayName([$userId], $cacheOnly);
@@ -1517,7 +1513,6 @@ class ShareAPIController extends OCSController {
 	 *
 	 * @param IShare $share the share to check
 	 * @param boolean $checkGroups check groups as well?
-	 * @return boolean
 	 * @throws NotFoundException
 	 *
 	 * @suppress PhanUndeclaredClassMethod
@@ -1606,7 +1601,6 @@ class ShareAPIController extends OCSController {
 	 * Does the user have edit permission on the share
 	 *
 	 * @param IShare $share the share to check
-	 * @return boolean
 	 */
 	protected function canEditShare(IShare $share): bool {
 		// A file with permissions 0 can't be accessed by us. So Don't show it
@@ -1639,7 +1633,6 @@ class ShareAPIController extends OCSController {
 	 * Does the user have delete permission on the share
 	 *
 	 * @param IShare $share the share to check
-	 * @return boolean
 	 */
 	protected function canDeleteShare(IShare $share): bool {
 		// A file with permissions 0 can't be accessed by us. So Don't show it
@@ -1680,7 +1673,6 @@ class ShareAPIController extends OCSController {
 	 * It can then be restored from the deleted shares section.
 	 *
 	 * @param IShare $share the share to check
-	 * @return boolean
 	 *
 	 * @suppress PhanUndeclaredClassMethod
 	 */
@@ -1735,7 +1727,6 @@ class ShareAPIController extends OCSController {
 	 * @param string $expireDate
 	 *
 	 * @throws \Exception
-	 * @return \DateTime
 	 */
 	private function parseDate(string $expireDate): \DateTime {
 		try {
@@ -1754,7 +1745,6 @@ class ShareAPIController extends OCSController {
 	 * not support this we need to check all backends.
 	 *
 	 * @param string $id
-	 * @return IShare
 	 * @throws ShareNotFound
 	 */
 	private function getShareById(string $id): IShare {
@@ -1905,8 +1895,6 @@ class ShareAPIController extends OCSController {
 	/**
 	 * @param string $viewer
 	 * @param Node $node
-	 *
-	 * @return bool
 	 */
 	private function hasResharingRights($viewer, $node): bool {
 		if ($viewer === $node->getOwner()->getUID()) {
@@ -1937,7 +1925,6 @@ class ShareAPIController extends OCSController {
 	 * @param IShare $share
 	 * @param Node $node
 	 *
-	 * @return bool
 	 * @throws NotFoundException
 	 * @throws InvalidPathException
 	 */

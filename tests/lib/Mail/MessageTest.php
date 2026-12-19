@@ -26,9 +26,6 @@ class MessageTest extends TestCase {
 	/** @var Message */
 	private $message;
 
-	/**
-	 * @return array
-	 */
 	public static function mailAddressProvider(): array {
 		return [
 			[

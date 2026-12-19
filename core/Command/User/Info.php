@@ -86,7 +86,6 @@ class Info extends Base {
 
 	/**
 	 * @param IUser $user
-	 * @return array
 	 */
 	protected function getStorageInfo(IUser $user): array {
 		$root = Server::get(IRootFolder::class);

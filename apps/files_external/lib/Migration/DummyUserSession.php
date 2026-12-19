@@ -47,7 +47,6 @@ class DummyUserSession implements IUserSession {
 	/**
 	 * get getImpersonatingUserID
 	 *
-	 * @return string|null
 	 * @since 17.0.0
 	 */
 	#[\Override]

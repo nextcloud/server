@@ -78,7 +78,6 @@ class CssController extends Controller {
 	 * @param ISimpleFolder $folder
 	 * @param string $fileName
 	 * @param bool $gzip is set to true if we use the gzip file
-	 * @return ISimpleFile
 	 * @throws NotFoundException
 	 */
 	private function getFile(ISimpleFolder $folder, string $fileName, bool &$gzip): ISimpleFile {

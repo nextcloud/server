@@ -483,8 +483,6 @@ class KeyManagerTest extends TestCase {
 
 	/**
 	 * data provider for testAddSystemKeys()
-	 *
-	 * @return array
 	 */
 	public static function dataTestAddSystemKeys(): array {
 		return [

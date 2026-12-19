@@ -110,7 +110,6 @@ class SystemAddressbook extends AddressBook {
 
 	/**
 	 * @param string $name
-	 * @return Card
 	 * @throws NotFound
 	 * @throws Forbidden
 	 */
@@ -390,7 +389,6 @@ class SystemAddressbook extends AddressBook {
 	 * @see https://github.com/nextcloud/server/issues/38042
 	 *
 	 * @param array $obj
-	 * @return string|null
 	 */
 	private function extractCarddata(array $obj): ?string {
 		$cardData = $obj['carddata'];

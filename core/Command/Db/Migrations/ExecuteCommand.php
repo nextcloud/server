@@ -43,7 +43,6 @@ class ExecuteCommand extends Command implements CompletionAwareInterface {
 	/**
 	 * @param InputInterface $input
 	 * @param OutputInterface $output
-	 * @return int
 	 */
 	#[\Override]
 	public function execute(InputInterface $input, OutputInterface $output): int {

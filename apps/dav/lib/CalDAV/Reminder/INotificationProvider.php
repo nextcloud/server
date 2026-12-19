@@ -26,7 +26,6 @@ interface INotificationProvider {
 	 * @param string|null $calendarDisplayName
 	 * @param string[] $principalEmailAddresses All email addresses associated to the principal owning the calendar object
 	 * @param IUser[] $users
-	 * @return void
 	 */
 	public function send(VEvent $vevent,
 		?string $calendarDisplayName,

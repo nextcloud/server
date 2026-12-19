@@ -401,7 +401,6 @@ class ClientFlowLoginV2Controller extends Controller {
 	}
 
 	/**
-	 * @return LoginFlowV2
 	 * @throws LoginFlowV2NotFoundException
 	 * @throws LoginFlowV2ClientForbiddenException
 	 */

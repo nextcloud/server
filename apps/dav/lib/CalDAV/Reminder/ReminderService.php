@@ -382,7 +382,6 @@ class ReminderService {
 	 * @param string|null $alarmHash
 	 * @param bool $isRecurring
 	 * @param bool $isRecurrenceException
-	 * @return array
 	 */
 	private function getRemindersForVAlarm(VAlarm $valarm,
 		array $objectData,
@@ -616,7 +615,6 @@ class ReminderService {
 	 * If the hash changes, we have to update all relative alarms.
 	 *
 	 * @param VEvent $vevent
-	 * @return string
 	 */
 	private function getEventHash(VEvent $vevent):string {
 		$properties = [
@@ -650,7 +648,6 @@ class ReminderService {
 	 * If the hash changes, we have to update oc_dav_reminders.
 	 *
 	 * @param VAlarm $valarm
-	 * @return string
 	 */
 	private function getAlarmHash(VAlarm $valarm):string {
 		$properties = [
@@ -672,7 +669,6 @@ class ReminderService {
 	 * @param VObject\Component\VCalendar $vcalendar
 	 * @param int $recurrenceId
 	 * @param bool $isRecurrenceException
-	 * @return VEvent|null
 	 */
 	private function getVEventByRecurrenceId(VObject\Component\VCalendar $vcalendar,
 		int $recurrenceId,
@@ -729,7 +725,6 @@ class ReminderService {
 
 	/**
 	 * @param VEvent $vevent
-	 * @return string
 	 */
 	private function getStatusOfEvent(VEvent $vevent):string {
 		if ($vevent->STATUS) {
@@ -744,7 +739,6 @@ class ReminderService {
 
 	/**
 	 * @param VObject\Component\VEvent $vevent
-	 * @return bool
 	 */
 	private function wasEventCancelled(VObject\Component\VEvent $vevent):bool {
 		return $this->getStatusOfEvent($vevent) === 'CANCELLED';
@@ -761,7 +755,6 @@ class ReminderService {
 
 	/**
 	 * @param string $calendarData
-	 * @return VObject\Component\VCalendar|null
 	 */
 	private function parseCalendarData(string $calendarData):?VObject\Component\VCalendar {
 		try {
@@ -774,7 +767,6 @@ class ReminderService {
 
 	/**
 	 * @param string $principalUri
-	 * @return IUser|null
 	 */
 	private function getUserFromPrincipalURI(string $principalUri):?IUser {
 		if (!$principalUri) {
@@ -827,7 +819,6 @@ class ReminderService {
 
 	/**
 	 * @param array $vevents
-	 * @return VEvent|null
 	 */
 	private function getMasterItemFromListOfVEvents(array $vevents):?VEvent {
 		$elements = array_values(array_filter($vevents, function (VEvent $vevent) {
@@ -846,7 +837,6 @@ class ReminderService {
 
 	/**
 	 * @param VAlarm $valarm
-	 * @return bool
 	 */
 	private function isAlarmRelative(VAlarm $valarm):bool {
 		$trigger = $valarm->TRIGGER;
@@ -855,7 +845,6 @@ class ReminderService {
 
 	/**
 	 * @param VEvent $vevent
-	 * @return int
 	 */
 	private function getEffectiveRecurrenceIdOfVEvent(VEvent $vevent):int {
 		if (isset($vevent->{'RECURRENCE-ID'})) {
@@ -867,7 +856,6 @@ class ReminderService {
 
 	/**
 	 * @param VEvent $vevent
-	 * @return bool
 	 */
 	private function isRecurring(VEvent $vevent):bool {
 		return isset($vevent->RRULE) || isset($vevent->RDATE);
@@ -875,8 +863,6 @@ class ReminderService {
 
 	/**
 	 * @param int $calendarid
-	 *
-	 * @return DateTimeZone
 	 */
 	private function getCalendarTimeZone(int $calendarid): DateTimeZone {
 		$calendarInfo = $this->caldavBackend->getCalendarById($calendarid);

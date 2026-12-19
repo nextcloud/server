@@ -43,9 +43,6 @@ class PredefinedStatusService {
 	) {
 	}
 
-	/**
-	 * @return array
-	 */
 	public function getDefaultStatuses(): array {
 		return [
 			[
@@ -118,7 +115,6 @@ class PredefinedStatusService {
 
 	/**
 	 * @param string $id
-	 * @return array|null
 	 */
 	public function getDefaultStatusById(string $id): ?array {
 		foreach ($this->getDefaultStatuses() as $status) {
@@ -132,7 +128,6 @@ class PredefinedStatusService {
 
 	/**
 	 * @param string $id
-	 * @return string|null
 	 */
 	public function getIconForId(string $id): ?string {
 		switch ($id) {
@@ -160,7 +155,6 @@ class PredefinedStatusService {
 	/**
 	 * @param string $lang
 	 * @param string $id
-	 * @return string|null
 	 */
 	public function getTranslatedStatusForId(string $id): ?string {
 		switch ($id) {
@@ -187,7 +181,6 @@ class PredefinedStatusService {
 
 	/**
 	 * @param string $id
-	 * @return bool
 	 */
 	public function isValidId(string $id): bool {
 		return \in_array($id, [

@@ -371,7 +371,6 @@ class ApiController extends Controller {
 	 * Returns the current logged-in user's storage stats.
 	 *
 	 * @param ?string $dir the directory to get the storage stats from
-	 * @return JSONResponse
 	 */
 	#[NoAdminRequired]
 	#[TokenScope(scope: TokenScopes::FILES_READ)]
@@ -388,7 +387,6 @@ class ApiController extends Controller {
 	 * @param string $view
 	 * @param string $key
 	 * @param string|bool $value
-	 * @return JSONResponse
 	 */
 	#[NoAdminRequired]
 	public function setViewConfig(string $view, string $key, $value): JSONResponse {
@@ -403,8 +401,6 @@ class ApiController extends Controller {
 
 	/**
 	 * Get the user view config
-	 *
-	 * @return JSONResponse
 	 */
 	#[NoAdminRequired]
 	#[TokenScope(scope: TokenScopes::FILES_READ)]
@@ -417,7 +413,6 @@ class ApiController extends Controller {
 	 *
 	 * @param string $key
 	 * @param string|bool $value
-	 * @return JSONResponse
 	 */
 	#[NoAdminRequired]
 	public function setConfig(string $key, $value): JSONResponse {
@@ -432,8 +427,6 @@ class ApiController extends Controller {
 
 	/**
 	 * Get the user config
-	 *
-	 * @return JSONResponse
 	 */
 	#[NoAdminRequired]
 	#[TokenScope(scope: TokenScopes::FILES_READ)]
@@ -445,7 +438,6 @@ class ApiController extends Controller {
 	 * Toggle default for showing/hiding hidden files
 	 *
 	 * @param bool $value
-	 * @return Response
 	 * @throws PreConditionNotMetException
 	 */
 	#[NoAdminRequired]
@@ -458,7 +450,6 @@ class ApiController extends Controller {
 	 * Toggle default for cropping preview images
 	 *
 	 * @param bool $value
-	 * @return Response
 	 * @throws PreConditionNotMetException
 	 */
 	#[NoAdminRequired]
@@ -471,7 +462,6 @@ class ApiController extends Controller {
 	 * Toggle default for files grid view
 	 *
 	 * @param bool $show
-	 * @return Response
 	 * @throws PreConditionNotMetException
 	 */
 	#[NoAdminRequired]

@@ -318,7 +318,6 @@ class ThemingController extends Controller {
 	 * Revert setting to default value
 	 *
 	 * @param string $setting setting which should be reverted
-	 * @return DataResponse
 	 * @throws NotPermittedException
 	 */
 	#[AuthorizedAdminSetting(settings: Admin::class)]
@@ -353,7 +352,6 @@ class ThemingController extends Controller {
 	/**
 	 * Revert all theming settings to their default values
 	 *
-	 * @return DataResponse
 	 * @throws NotPermittedException
 	 */
 	#[AuthorizedAdminSetting(settings: Admin::class)]

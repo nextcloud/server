@@ -224,7 +224,6 @@ class RuleMatcher implements IRuleMatcher {
 
 	/**
 	 * @param WorkflowEngineCheck $check
-	 * @return bool
 	 */
 	public function check(array $check): bool {
 		try {

@@ -248,7 +248,6 @@ class BackendService {
 	 * Check a backend if a user is allowed to mount it
 	 *
 	 * @param Backend $backend
-	 * @return bool
 	 */
 	public function isAllowedUserBackend(Backend $backend): bool {
 		return ($this->isUserMountingAllowed() && array_intersect($backend->getIdentifierAliases(), $this->userMountingBackends));
