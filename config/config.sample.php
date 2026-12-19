@@ -1068,6 +1068,35 @@ $CONFIG = [
 	'http_client_add_user_agent_url' => false,
 
 	/**
+	 * Client certificates for outgoing HTTPS requests
+	 *
+	 * Maps hostnames to a client certificate and key. Nextcloud presents
+	 * them during the TLS handshake of matching HTTPS requests. Use this
+	 * for backends that require client certificate authentication, without
+	 * sending the certificates to unrelated hosts.
+	 *
+	 * A key is either a single hostname, or it starts with ``*.`` and then
+	 * matches all subdomains of the remaining name. The most specific key
+	 * wins. Hostname matching is case-insensitive. Provide ``key_password``
+	 * for an encrypted key. Example::
+	 *
+	 *     'http_client_tls' => [
+	 *         'internal.example.com' => [
+	 *             'cert' => '/etc/nextcloud/certs/example.crt',
+	 *             'key' => '/etc/nextcloud/certs/example.key',
+	 *             'key_password' => 'secret',
+	 *         ],
+	 *         '*.backend.example' => [
+	 *             'cert' => '/etc/nextcloud/certs/wildcard.crt',
+	 *             'key' => '/etc/nextcloud/certs/wildcard.key',
+	 *         ],
+	 *     ],
+	 *
+	 * Defaults to ``[]`` (no client certificates)
+	 */
+	'http_client_tls' => [],
+
+	/**
 	 * Deleted Items (trash bin)
 	 *
 	 * These parameters control the Deleted files app.
