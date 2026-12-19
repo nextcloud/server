@@ -136,7 +136,7 @@ class ManagerTest extends TestCase {
 			->with('user-MyUid')
 			->willReturn($folder);
 		$this->appData->expects($this->never())->method('newFolder');
-		$get = $this->cache->expects($this->once())->method('get')->with('pair-v1:user-MyUid');
+		$get = $this->cache->expects($this->exactly(2))->method('get')->with('pair-v1:user-MyUid');
 		match ($cacheState) {
 			'miss' => $get->willReturn(null),
 			'unavailable' => $get->willThrowException(new \RuntimeException('Cache unavailable')),
@@ -174,6 +174,33 @@ class ManagerTest extends TestCase {
 			->method('get')
 			->with('pair-v1:user-MyUid')
 			->willReturn(['MyPublicKey', 'EncryptedPrivateKey']);
+
+		$expected = new Key('MyPublicKey', 'MyPrivateKey');
+		$this->assertEquals($expected, $this->manager->getKey($user));
+	}
+
+	public function testGetKeyUsesCacheFilledWhileWaitingForLock(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('MyUid');
+
+		$lock = hash('sha256', 'identityproof/user-MyUid');
+		$cacheFilled = false;
+		$this->lockingProvider->expects($this->once())->method('acquireLock')
+			->with($lock, ILockingProvider::LOCK_EXCLUSIVE)
+			->willReturnCallback(static function () use (&$cacheFilled): void {
+				$cacheFilled = true;
+			});
+		$this->lockingProvider->expects($this->once())->method('releaseLock')
+			->with($lock, ILockingProvider::LOCK_EXCLUSIVE);
+		$this->cache->expects($this->exactly(2))->method('get')
+			->with('pair-v1:user-MyUid')
+			->willReturnCallback(static function () use (&$cacheFilled): ?array {
+				return $cacheFilled ? ['MyPublicKey', 'EncryptedPrivateKey'] : null;
+			});
+		$this->cache->expects($this->never())->method('set');
+		$this->appData->expects($this->never())->method('getFolder');
+		$this->crypto->expects($this->once())->method('decrypt')
+			->with('EncryptedPrivateKey')->willReturn('MyPrivateKey');
 
 		$expected = new Key('MyPublicKey', 'MyPrivateKey');
 		$this->assertEquals($expected, $this->manager->getKey($user));
