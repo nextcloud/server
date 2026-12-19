@@ -7,14 +7,18 @@
 
 namespace Test\AppFramework\Middleware\Security;
 
+use OC\AppFramework\Http\BruteForceMaxDelayResponse;
 use OC\AppFramework\Middleware\Security\BruteForceMiddleware;
 use OC\AppFramework\Utility\ControllerMethodReflector;
+use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Response;
 use OCP\IRequest;
 use OCP\Security\Bruteforce\IThrottler;
+use OCP\Security\Bruteforce\MaxDelayReached;
 use OCP\Server;
 use Psr\Log\LoggerInterface;
 use Test\AppFramework\Middleware\Security\Mock\BruteForceMiddlewareController;
+use Test\AppFramework\Middleware\Security\Mock\OCSController;
 use Test\TestCase;
 
 class BruteForceMiddlewareTest extends TestCase {
@@ -305,5 +309,29 @@ class BruteForceMiddlewareTest extends TestCase {
 			->with('Response for Test\AppFramework\Middleware\Security\Mock\BruteForceMiddlewareController::testMethodWithoutAnnotation got bruteforce throttled but has no annotation nor attribute defined.');
 
 		$this->bruteForceMiddleware->afterController($controller, 'testMethodWithoutAnnotation', $response);
+	}
+
+	public function testAfterControllerMaxDelayOnOcsControllerReturns429(): void {
+		/** @var Response|\PHPUnit\Framework\MockObject\MockObject $response */
+		$response = $this->createMock(Response::class);
+		$response->method('isThrottled')
+			->willReturn(true);
+		$response->method('getThrottleMetadata')
+			->willReturn([]);
+		$this->request->method('getRemoteAddress')
+			->willReturn('127.0.0.1');
+		$this->throttler->method('sleepDelayOrThrowOnMax')
+			->willThrowException(new MaxDelayReached('Reached maximum delay'));
+
+		$controller = new OCSController('test', $this->request);
+		$this->reflector->reflect($controller, 'throttled');
+		$result = $this->bruteForceMiddleware->afterController($controller, 'throttled', $response);
+
+		// Returned as a dedicated response type, not thrown: exceptions from
+		// afterController never reach the OCS afterException chain, and only
+		// this type gets wrapped by the OCS middleware.
+		$this->assertInstanceOf(BruteForceMaxDelayResponse::class, $result);
+		$this->assertSame(Http::STATUS_TOO_MANY_REQUESTS, $result->getStatus());
+		$this->assertSame('Reached maximum delay', $result->getData()['message']);
 	}
 }
