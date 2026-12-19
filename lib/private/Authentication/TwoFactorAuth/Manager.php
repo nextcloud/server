@@ -34,6 +34,8 @@ use OCP\Session\Exceptions\SessionNotAvailableException;
 use Psr\Log\LoggerInterface;
 use function array_diff;
 use function array_filter;
+use function array_pop;
+use function count;
 
 class Manager {
 	public const SESSION_UID_KEY = 'two_factor_auth_uid';
@@ -185,6 +187,30 @@ class Manager {
 			return $fixedStates[$provider->getId()];
 		});
 		return new ProviderSet($enabled, $isProviderMissing);
+	}
+
+	/**
+	 * Get the route that continues a pending second-factor login: the provider
+	 * setup if 2FA is enforced but not set up, the challenge of the only
+	 * provider, or else the provider selection
+	 *
+	 * @return array{0: non-empty-string, 1: array<string, string>} route name and parameters
+	 */
+	public function getChallengeRoute(IUser $user): array {
+		$providerSet = $this->getProviderSet($user);
+		if ($providerSet->isProviderMissing()) {
+			return ['core.TwoFactorChallenge.selectChallenge', []];
+		}
+		$providers = $providerSet->getPrimaryProviders();
+		if (empty($providers)
+			&& !empty($this->getLoginSetupProviders($user))
+			&& $this->mandatoryTwoFactor->isEnforcedFor($user)) {
+			return ['core.TwoFactorChallenge.setupProviders', []];
+		}
+		if (count($providers) === 1) {
+			return ['core.TwoFactorChallenge.showChallenge', ['challengeProviderId' => array_pop($providers)->getId()]];
+		}
+		return ['core.TwoFactorChallenge.selectChallenge', []];
 	}
 
 	/**

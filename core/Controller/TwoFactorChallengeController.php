@@ -66,8 +66,19 @@ class TwoFactorChallengeController extends Controller {
 	#[NoCSRFRequired]
 	#[FrontpageRoute(verb: 'GET', url: '/login/selectchallenge')]
 	#[TwoFactorSetUpDoneRequired]
-	public function selectChallenge(?string $redirect_url = null): StandaloneTemplateResponse {
+	public function selectChallenge(?string $redirect_url = null): StandaloneTemplateResponse|RedirectResponse {
 		$user = $this->userSession->getUser();
+		[$route, $routeParams] = $this->twoFactorManager->getChallengeRoute($user);
+		// Rendering a challenge may send a code, so only pages the user opens (not prefetches) skip the selection
+		if ($route === 'core.TwoFactorChallenge.showChallenge'
+			&& $this->request->getHeader('Sec-Fetch-Dest') === 'document'
+			&& $this->request->getHeader('Sec-Purpose') === '') {
+			if ($redirect_url !== null) {
+				$routeParams['redirect_url'] = $redirect_url;
+			}
+			return new RedirectResponse($this->urlGenerator->linkToRoute($route, $routeParams));
+		}
+
 		$providerSet = $this->twoFactorManager->getProviderSet($user);
 		$allProviders = $providerSet->getProviders();
 		[$providers, $backupProvider] = $this->splitProvidersAndBackupCodes($allProviders);
