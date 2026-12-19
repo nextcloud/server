@@ -28,11 +28,19 @@ class ErrorHandler {
 	}
 
 	/**
+	 * Error types that end the request and can only be caught at shutdown
+	 */
+	private const FATAL_ERRORS = E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR;
+
+	/**
 	 * Fatal errors handler
+	 *
+	 * Other error types are handled by onError(). Ignoring them here avoids logging
+	 * a warning suppressed with @, which stays in error_get_last() until shutdown.
 	 */
 	public function onShutdown(): void {
 		$error = error_get_last();
-		if ($error) {
+		if ($error && ($error['type'] & self::FATAL_ERRORS)) {
 			$msg = $error['message'] . ' at ' . $error['file'] . '#' . $error['line'];
 			$this->logger->critical(self::removePassword($msg), ['app' => 'PHP']);
 		}
