@@ -21,6 +21,8 @@ use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IUser;
+use OCP\Lock\ILockingProvider;
+use OCP\Lock\LockedException;
 use OCP\Security\ICrypto;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
@@ -35,6 +37,7 @@ class ManagerTest extends TestCase {
 	private LoggerInterface&MockObject $logger;
 	private ICacheFactory&MockObject $cacheFactory;
 	private ICache&MockObject $cache;
+	private ILockingProvider&MockObject $lockingProvider;
 	private ISimpleFolder&MockObject $rootFolder;
 
 	#[\Override]
@@ -52,6 +55,7 @@ class ManagerTest extends TestCase {
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->cacheFactory = $this->createMock(ICacheFactory::class);
 		$this->cache = $this->createMock(ICache::class);
+		$this->lockingProvider = $this->createMock(ILockingProvider::class);
 		$this->rootFolder = $this->createMock(ISimpleFolder::class);
 		$this->appData->method('getFolder')->with('/')->willReturn($this->rootFolder);
 
@@ -77,6 +81,7 @@ class ManagerTest extends TestCase {
 				$this->config,
 				$this->logger,
 				$this->cacheFactory,
+				$this->lockingProvider,
 			);
 		} else {
 			return $this->getMockBuilder(Manager::class)
@@ -86,6 +91,7 @@ class ManagerTest extends TestCase {
 					$this->config,
 					$this->logger,
 					$this->cacheFactory,
+					$this->lockingProvider,
 				])
 				->onlyMethods($setMethods)
 				->getMock();
@@ -249,6 +255,7 @@ class ManagerTest extends TestCase {
 		$this->manager->expects($this->never())->method('generateKeyPair');
 		$this->appData->expects($this->never())->method('newFolder');
 		$this->cache->expects($this->never())->method('set');
+		$this->lockingProvider->expects($this->once())->method('releaseLock');
 
 		if ($missingPrivateFile) {
 			$folder->method('getFile')->with('private')->willThrowException(new NotFoundException());
@@ -269,6 +276,38 @@ class ManagerTest extends TestCase {
 			'incomplete pair' => [true],
 			'undecryptable pair' => [false],
 		];
+	}
+
+	public function testContendingReaderUsesThePersistedPair(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('MyUid');
+		$lock = hash('sha256', 'identityproof/user-MyUid');
+		$lockAttempts = 0;
+		$this->lockingProvider->expects($this->exactly(2))->method('acquireLock')
+			->with($lock, ILockingProvider::LOCK_EXCLUSIVE)
+			->willReturnCallback(static function () use (&$lockAttempts, $lock): void {
+				if (++$lockAttempts === 1) {
+					throw new LockedException($lock);
+				}
+			});
+		$this->lockingProvider->expects($this->once())->method('releaseLock')
+			->with($lock, ILockingProvider::LOCK_EXCLUSIVE);
+
+		$folder = $this->createMock(ISimpleFolder::class);
+		$this->rootFolder->expects($this->once())->method('getFolder')
+			->with('user-MyUid')->willReturnCallback(static function () use ($folder, &$lockAttempts): ISimpleFolder {
+				self::assertSame(2, $lockAttempts);
+				return $folder;
+			});
+		$public = $this->createMock(ISimpleFile::class);
+		$public->method('getContent')->willReturn('WinnerPublic');
+		$private = $this->createMock(ISimpleFile::class);
+		$private->method('getContent')->willReturn('WinnerEncryptedPrivate');
+		$folder->method('getFile')->willReturnMap([['public', $public], ['private', $private]]);
+		$this->crypto->method('decrypt')->with('WinnerEncryptedPrivate')->willReturn('WinnerPrivate');
+		$this->manager->expects($this->never())->method('generateKeyPair');
+
+		$this->assertEquals(new Key('WinnerPublic', 'WinnerPrivate'), $this->manager->getKey($user));
 	}
 
 	public function testGenerateKeyPair(): void {
