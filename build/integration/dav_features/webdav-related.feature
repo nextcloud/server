@@ -745,6 +745,83 @@ Feature: webdav-related
 		And Downloading file "/üäöé/äöü.txt"
 		Then Downloaded content should be the created file
 
+	# With the default 64 buckets, user0 and user1 have their homes in different buckets
+	@s3-multipart
+	Scenario: Upload chunked file with new chunking v2 into a share from another bucket
+		Given using new dav path
+		And user "user0" exists
+		And user "user1" exists
+		And As an "user1"
+		And user "user1" created a folder "/testshare"
+		And as "user1" creating a share with
+			| path        | testshare |
+			| shareType   | 0         |
+			| permissions | 31        |
+			| shareWith   | user0     |
+		And user "user0" accepts last share
+		And As an "user0"
+		And user "user0" creates a file locally with "3" x 5 MB chunks
+		And user "user0" creates a new chunking v2 upload with id "chunking-42" and destination "/testshare/myChunkedFile.txt"
+		And user "user0" uploads new chunk v2 file "1" to id "chunking-42"
+		And user "user0" uploads new chunk v2 file "2" to id "chunking-42"
+		And user "user0" uploads new chunk v2 file "3" to id "chunking-42"
+		Then the chunking v2 upload "chunking-42" should be stored in folder "/testshare" of user "user1" when that is in another bucket
+		When user "user0" moves new chunk v2 file with id "chunking-42"
+		Then the S3 multipart upload was successful with status "201"
+		And user "user1" should not see any part file in folder "/testshare"
+		When As an "user1"
+		And Downloading file "/testshare/myChunkedFile.txt"
+		Then Downloaded content should be the created file
+
+	@s3-multipart
+	Scenario: Overwrite a shared file from another bucket with new chunking v2
+		Given using new dav path
+		And user "user0" exists
+		And user "user1" exists
+		And As an "user1"
+		And user "user1" created a folder "/testshare"
+		And User "user1" copies file "/welcome.txt" to "/testshare/test.txt"
+		And as "user1" creating a share with
+			| path        | testshare |
+			| shareType   | 0         |
+			| permissions | 31        |
+			| shareWith   | user0     |
+		And user "user0" accepts last share
+		And As an "user0"
+		And user "user0" creates a file locally with "3" x 5 MB chunks
+		And user "user0" creates a new chunking v2 upload with id "chunking-update" and destination "/testshare/test.txt"
+		And user "user0" uploads new chunk v2 file "1" to id "chunking-update"
+		And user "user0" uploads new chunk v2 file "2" to id "chunking-update"
+		And user "user0" uploads new chunk v2 file "3" to id "chunking-update"
+		When user "user0" moves new chunk v2 file with id "chunking-update"
+		Then the S3 multipart upload was successful with status "204"
+		And user "user1" should not see any part file in folder "/testshare"
+		When As an "user1"
+		And Downloading file "/testshare/test.txt"
+		Then Downloaded content should be the created file
+
+	@s3-multipart
+	Scenario: Cancel a chunking v2 upload into a share from another bucket
+		Given using new dav path
+		And user "user0" exists
+		And user "user1" exists
+		And As an "user1"
+		And user "user1" created a folder "/testshare"
+		And as "user1" creating a share with
+			| path        | testshare |
+			| shareType   | 0         |
+			| permissions | 31        |
+			| shareWith   | user0     |
+		And user "user0" accepts last share
+		And As an "user0"
+		And user "user0" creates a file locally with "1" x 5 MB chunks
+		And user "user0" creates a new chunking v2 upload with id "chunking-cancel" and destination "/testshare/myChunkedFile.txt"
+		And user "user0" uploads new chunk v2 file "1" to id "chunking-cancel"
+		And the chunking v2 upload "chunking-cancel" should be stored in folder "/testshare" of user "user1" when that is in another bucket
+		When user "user0" cancels the chunking v2 upload with id "chunking-cancel"
+		Then the HTTP status code should be "204"
+		And user "user1" should not see any part file in folder "/testshare"
+
 	@requires-s3
 	Scenario: Cannot overwrite a file the user may not update with new chunking v2
 		Given using new dav path
