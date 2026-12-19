@@ -619,7 +619,7 @@ trait Sharing {
 			'item_source' => 'A_NUMBER',
 			'file_source' => 'A_NUMBER',
 			'file_parent' => 'A_NUMBER',
-			'mail_send' => '0'
+			'mail_send' => '1'
 		];
 		$expectedFields = array_merge($defaultExpectedFields, $body->getRowsHash());
 
