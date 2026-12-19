@@ -33,6 +33,7 @@ class ClientService implements IClientService {
 		private IConfig $config,
 		private ICertificateManager $certificateManager,
 		private DnsPinMiddleware $dnsPinMiddleware,
+		private ClientTlsMiddleware $clientTlsMiddleware,
 		private IRemoteHostValidator $remoteHostValidator,
 		private IEventLogger $eventLogger,
 		protected LoggerInterface $logger,
@@ -47,6 +48,7 @@ class ClientService implements IClientService {
 		if ($this->config->getSystemValueBool('dns_pinning', true)) {
 			$stack->push($this->dnsPinMiddleware->addDnsPinning());
 		}
+		$stack->push($this->clientTlsMiddleware);
 		$stack->push(new BodySizeLimitMiddleware());
 		$stack->push(Middleware::tap(function (RequestInterface $request): void {
 			$this->eventLogger->start('http:request', $request->getMethod() . ' request to ' . $request->getRequestTarget());
