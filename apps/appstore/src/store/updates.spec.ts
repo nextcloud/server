@@ -29,6 +29,7 @@ vi.mock('@nextcloud/password-confirmation', () => ({
 	addPasswordConfirmationInterceptors: vi.fn(),
 	confirmPassword: vi.fn(),
 	PwdConfirmationMode: { Lax: 'lax', Strict: 'strict' },
+	withStrictPasswordConfirmation: (callback: (axiosInstance: unknown) => unknown) => callback(axios),
 }))
 vi.mock('@nextcloud/vue/functions/dialog', () => ({ spawnDialog: vi.fn() }))
 vi.mock('../components/DaemonSelectionDialog/DaemonSelectionDialog.vue', () => ({ default: {} }))
@@ -39,6 +40,17 @@ const { useAppsStore } = await import('./apps.ts')
 const { useUpdatesStore } = await import('./updates.ts')
 
 let updateError: Error | undefined
+
+const regularApp = {
+	id: 'regular_app',
+	name: 'Regular app',
+	appstore: true,
+	active: true,
+	installed: true,
+	isCompatible: true,
+	version: '1.0.0',
+	update: '2.0.0',
+}
 
 beforeEach(() => {
 	vi.resetAllMocks()
@@ -74,6 +86,9 @@ beforeEach(() => {
 		if (url.endsWith('/apps/app_api/daemons')) {
 			return { data: { daemons: [], default_daemon_config: '' } }
 		}
+		if (url.endsWith('/apps')) {
+			return { data: { ocs: { data: [regularApp] } } }
+		}
 		return { data: { ocs: { data: [] } } }
 	})
 })
@@ -104,5 +119,36 @@ describe('updating an ExApp through the updates store', () => {
 		expect(apps.getAppById('test_app')!.update).toBe('2.0.0')
 		expect(updates.updateCount).toBe(1)
 		expect(showError).toHaveBeenCalledExactlyOnceWith('Could not update ExApp')
+	})
+})
+
+describe('updateApp', () => {
+	test('resolves after the update finished', async () => {
+		const apps = useAppsStore()
+		const updates = useUpdatesStore()
+		await vi.waitFor(() => expect(apps.getAppById('test_app')).not.toBeNull())
+
+		await updates.updateApp('test_app')
+
+		expect(apps.getAppById('test_app')!.update).toBeUndefined()
+	})
+
+	test('propagates the error when the app is not found', async () => {
+		await expect(useUpdatesStore().updateApp('missing'))
+			.rejects.toThrow('One or more apps not found')
+	})
+
+	test('resolves after updating a regular app', async () => {
+		const apps = useAppsStore()
+		const updates = useUpdatesStore()
+		await vi.waitFor(() => expect(apps.getAppById('regular_app')).not.toBeNull())
+
+		await updates.updateApp('regular_app')
+
+		expect(axios.post).toHaveBeenCalledWith(
+			expect.stringContaining('/apps/update'),
+			{ appId: 'regular_app' },
+		)
+		expect(apps.getAppById('regular_app')!.update).toBeUndefined()
 	})
 })
