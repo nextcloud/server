@@ -100,8 +100,6 @@ class SFTPReadStream implements File {
 				return false;
 		}
 
-		$this->request_chunk(256 * 1024);
-
 		return true;
 	}
 
@@ -127,7 +125,11 @@ class SFTPReadStream implements File {
 		$this->buffer = '';
 		// a previous read may have reached the end of the file, reading from the new position has to work again
 		$this->eof = false;
-		$this->request_chunk(256 * 1024);
+		// collect the outstanding read-ahead for the old position; the next stream_read() requests the new one
+		if ($this->pendingRead) {
+			$this->invokeSftp($this->sftp, 'get_sftp_packet');
+			$this->pendingRead = false;
+		}
 	}
 
 	#[\Override]
@@ -138,6 +140,11 @@ class SFTPReadStream implements File {
 	#[\Override]
 	public function stream_read($count) {
 		if (!$this->eof && strlen($this->buffer) < $count) {
+			// the first READ is only sent here, not in stream_open()/seekTo(): phpseclib >= 3.0.59 discards outstanding
+			// replies in every public SFTP call, and callers stat the file between fopen() and the first fread()
+			if (!$this->pendingRead) {
+				$this->request_chunk(256 * 1024);
+			}
 			$chunk = $this->read_chunk();
 			$this->buffer .= $chunk;
 			if (!$this->eof) {
@@ -153,10 +160,6 @@ class SFTPReadStream implements File {
 	}
 
 	private function request_chunk(int $size) {
-		if ($this->pendingRead) {
-			$this->invokeSftp($this->sftp, 'get_sftp_packet');
-		}
-
 		$packet = pack('Na*N3', strlen($this->handle), $this->handle, $this->internalPosition / 4294967296, $this->internalPosition, $size);
 		$this->pendingRead = true;
 		try {
