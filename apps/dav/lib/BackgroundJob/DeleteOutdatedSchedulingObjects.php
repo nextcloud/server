@@ -15,6 +15,9 @@ use OCP\BackgroundJob\TimedJob;
 use Psr\Log\LoggerInterface;
 
 class DeleteOutdatedSchedulingObjects extends TimedJob {
+	/** Counter proposals are kept for the organizer to accept or decline them */
+	public const COUNTER_RETENTION = 30 * 24 * 60 * 60;
+
 	public function __construct(
 		private CalDavBackend $calDavBackend,
 		private LoggerInterface $logger,
@@ -30,8 +33,8 @@ class DeleteOutdatedSchedulingObjects extends TimedJob {
 	 */
 	#[\Override]
 	protected function run($argument): void {
-		$time = $this->time->getTime() - (60 * 60);
-		$this->calDavBackend->deleteOutdatedSchedulingObjects($time, 50000);
+		$now = $this->time->getTime();
+		$this->calDavBackend->deleteOutdatedSchedulingObjects($now - (60 * 60), 50000, $now - self::COUNTER_RETENTION);
 		$this->logger->info('Removed outdated scheduling objects');
 	}
 }
