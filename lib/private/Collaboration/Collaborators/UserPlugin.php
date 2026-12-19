@@ -7,6 +7,7 @@
 
 namespace OC\Collaboration\Collaborators;
 
+use OCP\Accounts\IAccountManager;
 use OCP\Collaboration\Collaborators\ISearchPlugin;
 use OCP\Collaboration\Collaborators\ISearchResult;
 use OCP\Collaboration\Collaborators\SearchResultType;
@@ -31,6 +32,7 @@ readonly class UserPlugin implements ISearchPlugin {
 		private IUserSession $userSession,
 		private IUserStatusManager $userStatusManager,
 		private IDBConnection $connection,
+		private IAccountManager $accountManager,
 	) {
 	}
 
@@ -123,12 +125,16 @@ readonly class UserPlugin implements ISearchPlugin {
 			}
 
 			if ($this->shareManager->matchEmail()) {
+				$emailProperties = [IAccountManager::PROPERTY_EMAIL];
+				if ($this->accountManager->isPropertyEnabled(IAccountManager::COLLECTION_EMAIL)) {
+					$emailProperties[] = IAccountManager::COLLECTION_EMAIL;
+				}
 				$qb = $this->connection->getQueryBuilder();
 				$qb
 					->select('uid', 'value', 'name')
 					->from('accounts_data')
 					->where($qb->expr()->eq($qb->func()->lower('value'), $qb->createNamedParameter($lowerSearch)))
-					->andWhere($qb->expr()->in('name', $qb->createNamedParameter(['email', 'additional_mail'], IQueryBuilder::PARAM_STR_ARRAY)));
+					->andWhere($qb->expr()->in('name', $qb->createNamedParameter($emailProperties, IQueryBuilder::PARAM_STR_ARRAY)));
 				$result = $qb->executeQuery();
 				while ($row = $result->fetchAssociative()) {
 					$uid = $row['uid'];

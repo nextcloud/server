@@ -1651,6 +1651,7 @@ return array(
     'OC\\Core\\Command\\User\\LastSeen' => $baseDir . '/core/Command/User/LastSeen.php',
     'OC\\Core\\Command\\User\\ListCommand' => $baseDir . '/core/Command/User/ListCommand.php',
     'OC\\Core\\Command\\User\\Profile' => $baseDir . '/core/Command/User/Profile.php',
+    'OC\\Core\\Command\\User\\PurgeDisabledAccountProperties' => $baseDir . '/core/Command/User/PurgeDisabledAccountProperties.php',
     'OC\\Core\\Command\\User\\Report' => $baseDir . '/core/Command/User/Report.php',
     'OC\\Core\\Command\\User\\ResetPassword' => $baseDir . '/core/Command/User/ResetPassword.php',
     'OC\\Core\\Command\\User\\Setting' => $baseDir . '/core/Command/User/Setting.php',
