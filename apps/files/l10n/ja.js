@@ -71,6 +71,7 @@ OC.L10N.register(
     "Ownership transfer done" : "所有権の譲渡が完了しました",
     "Your ownership transfer of {path} to {user} has completed." : "{user} への {path} の所有権転送が完了しました。",
     "The ownership transfer of {path} from {user} has completed." : "{user} からの {path} の所有権転送が完了しました。",
+    "File or folder" : "ファイルまたはフォルダー",
     "Name" : "名前",
     "Owner" : "作成者",
     "Path" : "Path",

@@ -37,7 +37,7 @@
     "Open updater" : "Updater openen",
     "Download now" : "Nu downloaden",
     "Web updater is disabled. Please use the command line updater or the appropriate update mechanism for your installation method (e.g. Docker pull) to update." : "De webupdater is uitgeschakeld. Gebruik de updater via de opdrachtregel of het juiste updatemechanisme voor je installatiemethode (bijv. Docker pull) om bij te werken.",
-    "What's new?" : "Wat is nieuw?",
+    "What's new?" : "Wat is er nieuw?",
     "View changelog" : "Wijzigingen bekijken",
     "The update check is not yet finished. Please refresh the page." : "De updatecontrole is niet afgerond. Ververs de pagina.",
     "Your version is up to date." : "Je versie is up-to-date.",
@@ -54,9 +54,9 @@
     "Give feedback" : "Feedback geven",
     "Get started" : "Aan de slag",
     "No changelog available" : "Geen wijzigingsoverzicht beschikbaar",
-    "What's new in {app} {version}" : "Wat is nieuw in {app} {version}",
+    "What's new in {app} {version}" : "Wat is er nieuw in {app} {version}",
     "Changelog for app {app}" : "Wijzigingsoverzicht voor app {app}",
-    "What's new in {app} version {version}" : "Wat is nieuw in {app} versie {version}",
+    "What's new in {app} version {version}" : "Wat is er nieuw in {app} versie {version}",
     "{version} is available. Get more information on how to update." : "{version} is beschikbaar. Meer informatie over het bijwerken."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }
