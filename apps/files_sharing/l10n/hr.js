@@ -402,7 +402,6 @@ OC.L10N.register(
     "Public link sharing is disabled by the administrator" : "Administrator je onemogućio dijeljenje javnih poveznica",
     "Sharing %1$s failed because the back end does not allow shares from type %2$s" : "Neuspješno dijeljenje %1$s jer pozadinski servis ne dopušta dijeljenje vrste %2$s",
     "Public upload disabled by the administrator" : "Administrator je onemogućio javno otpremanje",
-    "Tokens must contain at least 1 character and may only contain letters, numbers, or a hyphen" : "Tokeni moraju sadržavati najmanje 1 znak i smiju sadržavati samo slova, brojeve ili crticu",
     "Remove email" : "Ukloni e-poštu",
     "Set the public share link token to something easy to remember or generate a new token. It is not recommended to use a guessable token for shares which contain sensitive information." : "Postavite token javne poveznice za dijeljenje na nešto lako pamtljivo ili generirajte novi token. Ne preporučuje se korištenje lako pogodivog tokena za dijeljenja koja sadrže osjetljive informacije."
 },

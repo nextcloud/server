@@ -423,7 +423,6 @@ OC.L10N.register(
     "Public link sharing is disabled by the administrator" : "المشاركة عن طريق الروابط العامة معطّلة من قِبَل مسؤول النظام",
     "Sharing %1$s failed because the back end does not allow shares from type %2$s" : "فشلت مشاركة %1$s لأن الخادم لا يسمح بالمشاركة من النوع %2$s",
     "Public upload disabled by the administrator" : "عمليات الرفع العامة معطّلة من قِبَل مسؤول النظام",
-    "Tokens must contain at least 1 character and may only contain letters, numbers, or a hyphen" : "الأَمَارَات يجب أن تحوي حرفاً واحداً 1 على الأقل ويجب أن تحوي فقط حروفاً أو أرقاماً أو شَرْطَات.",
     "Remove email" : "حذف  البريد الإلكتروني",
     "Set the public share link token to something easy to remember or generate a new token. It is not recommended to use a guessable token for shares which contain sensitive information." : "عيّن أَمَارَة رابط المشارَكة العامة على شيء يسهل تذكره أو أنشئ أَمَارَة جديدة. لا يُنصح باستعمال أَمَارَة يمكن تخمينها للمشارَكات التي تحتوي على معلومات حساسة."
 },

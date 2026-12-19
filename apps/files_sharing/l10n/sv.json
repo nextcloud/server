@@ -421,7 +421,6 @@
     "Public link sharing is disabled by the administrator" : "Delning via offentlig länk har inaktiverats av administratören",
     "Sharing %1$s failed because the back end does not allow shares from type %2$s" : "Det gick inte att dela %1$s eftersom bakomliggande system inte tillåter delningar av typen %2$s",
     "Public upload disabled by the administrator" : "Offentlig uppladdning har inaktiverats av administratören",
-    "Tokens must contain at least 1 character and may only contain letters, numbers, or a hyphen" : "En token måste bestå av minst ett tecken och får bara innehålla bokstäver, siffror eller bindestreck",
     "Remove email" : "Ta bort e-postadress",
     "Set the public share link token to something easy to remember or generate a new token. It is not recommended to use a guessable token for shares which contain sensitive information." : "Ange en token för den offentliga delningslänken som är lätt att komma ihåg eller generera en ny. Det rekommenderas inte att använda en token som är lätt att gissa för delningar med känslig information."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
