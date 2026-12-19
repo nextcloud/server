@@ -15,5 +15,5 @@ This file is generated from multiple sources. Included packages:
 	- version: 1.0.0
 	- license: AGPL-3.0-or-later
 - vue-router
-	- version: 5.6.1
+	- version: 5.7.1
 	- license: MIT
