@@ -14,6 +14,7 @@ use OCA\Files_Trashbin\Trash\ITrashItem;
 use OCA\Files_Trashbin\Trash\ITrashManager;
 use OCP\Files\FileInfo;
 use OCP\Files\NotFoundException;
+use OCP\Files\NotPermittedException;
 use OCP\IUser;
 use Sabre\DAV\Exception\Forbidden;
 use Sabre\DAV\Exception\NotFound;
@@ -99,6 +100,8 @@ abstract class AbstractTrash implements ITrash {
 			$this->trashManager->restoreItem($this->data);
 		} catch (NotFoundException $e) {
 			throw new NotFound($e->getMessage(), 0, $e);
+		} catch (NotPermittedException $e) {
+			throw new Forbidden('Not permitted to restore this item', previous: $e);
 		}
 		return true;
 	}
