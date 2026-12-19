@@ -132,8 +132,35 @@ class SeekableHttpStreamTest extends TestCase {
 		$this->assertTrue(feof($handle));
 	}
 
-	public function testReadFailsWhenTheConnectionEndsBeforeTheEnd(): void {
-		$handle = $this->open($this->serve(self::partialResponse(0, strlen(self::DATA) - 1, (string)strlen(self::DATA), 10)));
+	public function testReadContinuesWithANewRequestWhenTheConnectionEndsBeforeTheEnd(): void {
+		$size = (string)strlen(self::DATA);
+		$handle = $this->open($this->serve(
+			self::partialResponse(0, strlen(self::DATA) - 1, $size, 10),
+			self::partialResponse(10, strlen(self::DATA) - 1, $size),
+		));
+
+		$this->assertSame(self::DATA, stream_get_contents($handle));
+	}
+
+	#[TestWith(['"v1"', '"v2"', '26'])]
+	#[TestWith(['W/"v1"', '"v2"', '50'])]
+	public function testReadFailsWhenTheFileChangedBeforeTheNewRequest(string $etag, string $newEtag, string $newSize): void {
+		$size = (string)strlen(self::DATA);
+		$handle = $this->open($this->serve(
+			self::partialResponse(0, strlen(self::DATA) - 1, $size, 10, $etag),
+			self::partialResponse(10, strlen(self::DATA) - 1, $newSize, null, $newEtag),
+		));
+
+		$this->expectExceptionMessage('Failed to reopen the stream at offset 10');
+		stream_get_contents($handle);
+	}
+
+	public function testReadFailsWhenTheNewRequestEndsBeforeTheEndToo(): void {
+		$size = (string)strlen(self::DATA);
+		$handle = $this->open($this->serve(
+			self::partialResponse(0, strlen(self::DATA) - 1, $size, 10),
+			self::partialResponse(10, strlen(self::DATA) - 1, $size, 0),
+		));
 
 		$this->expectExceptionMessage('Failed to read the stream at offset 10');
 		stream_get_contents($handle);
