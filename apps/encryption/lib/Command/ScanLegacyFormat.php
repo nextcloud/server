@@ -51,7 +51,7 @@ class ScanLegacyFormat extends Command {
 		foreach ($this->userManager->getSeenUsers() as $user) {
 			$output->writeln('Scanning all files for ' . $user->getUID());
 			$this->setupUserFileSystem($user);
-			$result = $result && $this->scanFolder($output, '/' . $user->getUID());
+			$result = $this->scanFolder($output, '/' . $user->getUID()) && $result;
 		}
 
 		if ($result) {
