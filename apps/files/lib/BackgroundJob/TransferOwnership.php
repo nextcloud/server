@@ -12,6 +12,7 @@ namespace OCA\Files\BackgroundJob;
 use OCA\Files\AppInfo\Application;
 use OCA\Files\Db\TransferOwnership as Transfer;
 use OCA\Files\Db\TransferOwnershipMapper;
+use OCA\Files\Exception\PartialOwnershipTransferException;
 use OCA\Files\Exception\TransferOwnershipException;
 use OCA\Files\Service\OwnershipTransferService;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -87,6 +88,9 @@ final class TransferOwnership extends QueuedJob {
 				ltrim($path, '/')
 			);
 			$this->successNotification($transfer);
+		} catch (PartialOwnershipTransferException $e) {
+			$this->logger->warning($e->getMessage(), ['exception' => $e]);
+			$this->partialNotification($transfer, $e->destinationPath);
 		} catch (TransferOwnershipException $transferOwnershipException) {
 			$this->logger->error(
 				$transferOwnershipException->getMessage(),
@@ -98,6 +102,22 @@ final class TransferOwnership extends QueuedJob {
 		}
 
 		$this->mapper->delete($transfer);
+	}
+
+	private function partialNotification(Transfer $transfer, string $destinationPath): void {
+		$relativePath = substr($destinationPath, strlen('/' . $transfer->targetUser . '/files/'));
+		foreach ([$transfer->sourceUser, $transfer->targetUser] as $user) {
+			$notification = $this->notificationManager->createNotification();
+			$notification->setUser($user)
+				->setApp(Application::APP_ID)
+				->setDateTime($this->time->getDateTime())
+				->setSubject('transferOwnershipPartial', [
+					'targetUser' => $transfer->targetUser,
+					'destinationPath' => $relativePath,
+				])
+				->setObject('transfer', (string)$transfer->id);
+			$this->notificationManager->notify($notification);
+		}
 	}
 
 	private function failedNotication(Transfer $transfer): void {
