@@ -927,22 +927,64 @@ class DAV extends Common {
 			return $this->getMetaFromPropfind($path, $response);
 		}
 	}
-	private function getMetaFromPropfind(string $path, array $response): array {
-		if (isset($response['{DAV:}getetag'])) {
-			$etag = trim($response['{DAV:}getetag'], '"');
-			if (strlen($etag) > 40) {
-				$etag = md5($etag);
-			}
-		} else {
-			$etag = parent::getETag($path);
+
+	/**
+	 * Get the ETag to store in the file cache from a PROPFIND response
+	 *
+	 * Nextcloud hands the cached ETag to its own clients as a strong ETag, so a weak
+	 * remote ETag (`W/"…"`, RFC 9110 section 8.8.3) is not passed through as is.
+	 * Instead the cached ETag is derived from the weak value, the size and the
+	 * modification time, so that a change in any of them gives a new ETag.
+	 * Strong ETags are used without quotes, mapped to their MD5 when they don't fit
+	 * the 40 character cache column.
+	 *
+	 * A weak ETag without a valid size or modification time still gives a stable
+	 * cache ETag, so unchanged entries don't get a new ETag on every scan, but it is
+	 * marked as not reliable: the weak value alone doesn't prove the content is unchanged.
+	 *
+	 * @return array{etag: string, reliable: bool}|null null if the response has no ETag
+	 */
+	private function getEtagFromPropfind(array $response): ?array {
+		if (!isset($response['{DAV:}getetag'])) {
+			return null;
+		}
+		$etag = $response['{DAV:}getetag'];
+
+		if (!str_starts_with($etag, 'W/')) {
+			$etag = trim($etag, '"');
+			return ['etag' => strlen($etag) > 40 ? md5($etag) : $etag, 'reliable' => true];
 		}
 
-		$responseType = [];
-		if (isset($response['{DAV:}resourcetype'])) {
-			/** @var ResourceType[] $response */
-			$responseType = $response['{DAV:}resourcetype']->getValue();
+		$mtime = isset($response['{DAV:}getlastmodified']) ? strtotime($response['{DAV:}getlastmodified']) : false;
+		if ($this->isCollection($response)) {
+			// collections have no content length
+			$size = '';
+		} elseif (isset($response['{DAV:}getcontentlength']) && ctype_digit((string)$response['{DAV:}getcontentlength'])) {
+			$size = (string)$response['{DAV:}getcontentlength'];
+		} else {
+			$size = null;
 		}
-		$type = (count($responseType) > 0 && $responseType[0] === '{DAV:}collection') ? 'dir' : 'file';
+
+		return [
+			'etag' => md5(implode("\n", ['W', trim(substr($etag, 2), '"'), $size ?? '-', $mtime === false ? '-' : (string)$mtime])),
+			'reliable' => $size !== null && $mtime !== false,
+		];
+	}
+
+	private function isCollection(array $response): bool {
+		if (!isset($response['{DAV:}resourcetype'])) {
+			return false;
+		}
+		/** @var ResourceType $resourceType */
+		$resourceType = $response['{DAV:}resourcetype'];
+		$value = $resourceType->getValue();
+		return count($value) > 0 && $value[0] === '{DAV:}collection';
+	}
+
+	private function getMetaFromPropfind(string $path, array $response): array {
+		$etag = $this->getEtagFromPropfind($response)['etag'] ?? parent::getETag($path);
+
+		$type = $this->isCollection($response) ? 'dir' : 'file';
 		if ($type === 'dir') {
 			$mimeType = 'httpd/unix-directory';
 		} elseif (isset($response['{DAV:}getcontenttype'])) {
@@ -1112,7 +1154,12 @@ class DAV extends Common {
 			}
 			if (isset($response['{DAV:}getetag'])) {
 				$cachedData = $this->getCache()->get($path);
-				$etag = trim($response['{DAV:}getetag'], '"');
+				['etag' => $etag, 'reliable' => $reliable] = $this->getEtagFromPropfind($response);
+				if (!$reliable) {
+					// weak ETag without valid size or modification time, so it can't tell whether the entry changed;
+					// the scanner revalidates the entry and keeps the stable ETag if nothing else changed
+					return true;
+				}
 				if (($cachedData === false) || (!empty($etag) && ($cachedData['etag'] !== $etag))) {
 					return true;
 				} elseif (isset($response['{http://open-collaboration-services.org/ns}share-permissions'])) {
