@@ -20,7 +20,6 @@ abstract class ABackend implements GroupInterface, IBatchMethodsBackend {
 	 * @since 14.0.0
 	 *
 	 * @param int $actions The action to check for
-	 * @return bool
 	 */
 	#[\Override]
 	public function implementsActions($actions): bool {

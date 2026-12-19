@@ -56,7 +56,6 @@ class MultimodalContextAgentInteraction implements IInternalTaskType {
 	}
 
 	/**
-	 * @return string
 	 * @since 35.0.0
 	 */
 	#[\Override]

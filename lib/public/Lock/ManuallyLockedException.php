@@ -47,7 +47,6 @@ class ManuallyLockedException extends LockedException {
 	}
 
 	/**
-	 * @return int
 	 * @since 18.0.0
 	 */
 	public function getTimeout(): int {
@@ -55,7 +54,6 @@ class ManuallyLockedException extends LockedException {
 	}
 
 	/**
-	 * @return string|null
 	 * @since 18.0.0
 	 */
 	public function getOwner(): ?string {

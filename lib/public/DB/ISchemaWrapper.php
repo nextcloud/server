@@ -82,8 +82,6 @@ interface ISchemaWrapper {
 	/**
 	 * Gets the DatabasePlatform for the database.
 	 *
-	 * @return AbstractPlatform
-	 *
 	 * @throws Exception
 	 * @since 23.0.0
 	 */

@@ -32,7 +32,6 @@ class GenericMigrationAttribute extends MigrationAttribute {
 	}
 
 	/**
-	 * @return string
 	 * @since 30.0.0
 	 */
 	#[\Override]
@@ -41,7 +40,6 @@ class GenericMigrationAttribute extends MigrationAttribute {
 	}
 
 	/**
-	 * @return array
 	 * @since 30.0.0
 	 */
 	#[\Override]

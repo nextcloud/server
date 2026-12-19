@@ -23,8 +23,6 @@ interface IManager {
 	 * determine if any mail providers are registered
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return bool
 	 */
 	public function has(): bool;
 
@@ -32,8 +30,6 @@ interface IManager {
 	 * retrieve a count of how many mail providers are registered
 	 *
 	 * @since 30.0.0
-	 *
-	 * @return int
 	 */
 	public function count(): int;
 
@@ -61,8 +57,6 @@ interface IManager {
 	 * @since 30.0.0
 	 *
 	 * @param string $providerId provider id
-	 *
-	 * @return IProvider|null
 	 */
 	public function findProviderById(string $providerId): ?IProvider;
 

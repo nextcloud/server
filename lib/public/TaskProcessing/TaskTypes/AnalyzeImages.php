@@ -56,7 +56,6 @@ class AnalyzeImages implements ITaskType {
 	}
 
 	/**
-	 * @return string
 	 * @since 32.0.0
 	 */
 	#[\Override]

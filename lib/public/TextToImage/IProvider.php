@@ -35,7 +35,6 @@ interface IProvider {
 	 *
 	 * @param string $prompt The input text
 	 * @param resource[] $resources The file resources to write the images to
-	 * @return void
 	 * @since 28.0.0
 	 * @throws RuntimeException If the text could not be processed
 	 */

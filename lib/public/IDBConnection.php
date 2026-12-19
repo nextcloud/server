@@ -217,7 +217,6 @@ interface IDBConnection {
 	/**
 	 * Check if a transaction is active
 	 *
-	 * @return bool
 	 * @since 8.2.0
 	 */
 	public function inTransaction(): bool;
@@ -238,7 +237,6 @@ interface IDBConnection {
 
 	/**
 	 * Gets the error code and message as a string for logging
-	 * @return string
 	 * @since 6.0.0
 	 * @deprecated 21.0.0 doesn't return anything meaningful
 	 */
@@ -265,7 +263,6 @@ interface IDBConnection {
 	/**
 	 * Establishes the connection with the database.
 	 *
-	 * @return bool
 	 * @throws Exception since 21.0.0
 	 * @since 8.0.0
 	 */
@@ -327,7 +324,6 @@ interface IDBConnection {
 	 * Check if a table exists
 	 *
 	 * @param string $table table name without the prefix
-	 * @return bool
 	 * @throws Exception since 21.0.0
 	 * @since 8.0.0
 	 */
@@ -337,7 +333,6 @@ interface IDBConnection {
 	 * Escape a parameter to be used in a LIKE query
 	 *
 	 * @param string $param
-	 * @return string
 	 * @since 9.0.0
 	 */
 	public function escapeLikeParameter(string $param): string;
@@ -345,7 +340,6 @@ interface IDBConnection {
 	/**
 	 * Check whether or not the current database support 4byte wide unicode
 	 *
-	 * @return bool
 	 * @since 11.0.0
 	 */
 	public function supports4ByteText(): bool;
@@ -353,7 +347,6 @@ interface IDBConnection {
 	/**
 	 * Create the schema of the connected database
 	 *
-	 * @return Schema
 	 * @throws Exception since 21.0.0
 	 * @since 13.0.0
 	 */
@@ -384,7 +377,6 @@ interface IDBConnection {
 	 * Get the shard definition by name, if configured
 	 *
 	 * @param string $name
-	 * @return ShardDefinition|null
 	 * @since 30.0.0
 	 */
 	public function getShardDefinition(string $name): ?ShardDefinition;
@@ -392,7 +384,6 @@ interface IDBConnection {
 	/**
 	 * Get a helper class for implementing cross-shard moves
 	 *
-	 * @return CrossShardMoveHelper
 	 * @since 30.0.0
 	 */
 	public function getCrossShardMoveHelper(): CrossShardMoveHelper;

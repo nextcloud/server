@@ -55,7 +55,6 @@ class TextToTextSummary implements ITaskType {
 	}
 
 	/**
-	 * @return string
 	 * @since 30.0.0
 	 */
 	#[\Override]

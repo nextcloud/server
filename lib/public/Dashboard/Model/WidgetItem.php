@@ -69,8 +69,6 @@ final class WidgetItem implements JsonSerializable {
 	 * Get the item title
 	 *
 	 * @since 22.0.0
-	 *
-	 * @return string
 	 */
 	public function getTitle(): string {
 		return $this->title;
@@ -80,8 +78,6 @@ final class WidgetItem implements JsonSerializable {
 	 * Get the item subtitle
 	 *
 	 * @since 22.0.0
-	 *
-	 * @return string
 	 */
 	public function getSubtitle(): string {
 		return $this->subtitle;
@@ -91,8 +87,6 @@ final class WidgetItem implements JsonSerializable {
 	 * Get the item link
 	 *
 	 * @since 22.0.0
-	 *
-	 * @return string
 	 */
 	public function getLink(): string {
 		return $this->link;
@@ -103,8 +97,6 @@ final class WidgetItem implements JsonSerializable {
 	 * The icon should be a square svg or a jpg/png of at least 44x44px
 	 *
 	 * @since 22.0.0
-	 *
-	 * @return string
 	 */
 	public function getIconUrl(): string {
 		return $this->iconUrl;
@@ -114,8 +106,6 @@ final class WidgetItem implements JsonSerializable {
 	 * Get the item since ID
 	 *
 	 * @since 22.0.0
-	 *
-	 * @return string
 	 */
 	public function getSinceId(): string {
 		return $this->sinceId;
@@ -125,8 +115,6 @@ final class WidgetItem implements JsonSerializable {
 	 * Get the overlay icon url
 	 *
 	 * @since 27.1.0
-	 *
-	 * @return string
 	 */
 	public function getOverlayIconUrl(): string {
 		return $this->overlayIconUrl;

@@ -29,7 +29,6 @@ class BeforeGroupCreatedEvent extends Event {
 	}
 
 	/**
-	 * @return string
 	 * @since 18.0.0
 	 */
 	public function getName(): string {

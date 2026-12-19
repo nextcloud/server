@@ -28,7 +28,6 @@ interface IContentProviderWithSearchTask extends IContentProvider {
 	 *
 	 * Return an empty string to keep it empty.
 	 *
-	 * @return string
 	 * @since 35.0.0
 	 */
 	public function getDataDescription(): string;
@@ -47,7 +46,6 @@ interface IContentProviderWithSearchTask extends IContentProvider {
 	 *
 	 * Return an empty string to use the generic default.
 	 *
-	 * @return string
 	 * @since 35.0.0
 	 */
 	public function getSearchTaskDescription(): string;

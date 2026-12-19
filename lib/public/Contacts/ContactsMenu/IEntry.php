@@ -15,7 +15,6 @@ use JsonSerializable;
 interface IEntry extends JsonSerializable {
 	/**
 	 * @since 12.0
-	 * @return string
 	 */
 	public function getFullName(): string;
 
@@ -44,7 +43,6 @@ interface IEntry extends JsonSerializable {
 	 * @param string $status
 	 * @param string $statusMessage
 	 * @param string|null $icon
-	 * @return void
 	 */
 	public function setStatus(string $status,
 		?string $statusMessage = null,

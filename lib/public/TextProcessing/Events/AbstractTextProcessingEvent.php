@@ -27,7 +27,6 @@ abstract class AbstractTextProcessingEvent extends Event {
 	}
 
 	/**
-	 * @return Task
 	 * @since 27.1.0
 	 */
 	public function getTask(): Task {

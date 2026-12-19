@@ -97,7 +97,6 @@ interface IMountManager {
 	 *
 	 * @param ICachedMountInfo $info
 	 *
-	 * @return IMountPoint|null
 	 * @since 28.0.0
 	 */
 	public function getMountFromMountInfo(ICachedMountInfo $info): ?IMountPoint;

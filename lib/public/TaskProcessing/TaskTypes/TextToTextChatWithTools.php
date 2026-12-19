@@ -58,7 +58,6 @@ class TextToTextChatWithTools implements IInternalTaskType {
 	}
 
 	/**
-	 * @return string
 	 * @since 31.0.0
 	 */
 	#[\Override]

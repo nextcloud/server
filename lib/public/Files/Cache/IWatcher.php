@@ -41,7 +41,6 @@ interface IWatcher {
 	 * When set to `null`, every path will be checked for updates
 	 *
 	 * @param ?string $filter
-	 * @return void
 	 * @since 33.0.0
 	 */
 	public function setCheckFilter(?string $filter): void;

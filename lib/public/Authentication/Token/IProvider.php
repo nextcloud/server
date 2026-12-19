@@ -35,7 +35,6 @@ interface IProvider {
 	 * @throws InvalidTokenException
 	 * @throws ExpiredTokenException
 	 * @throws WipeTokenException
-	 * @return IToken
 	 */
 	public function getToken(string $tokenId): IToken;
 }

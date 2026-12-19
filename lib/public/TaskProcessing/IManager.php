@@ -114,7 +114,6 @@ interface IManager {
 
 	/**
 	 * @param int $id The id of the task
-	 * @return Task
 	 * @throws Exception If the query failed
 	 * @throws NotFoundException If the task could not be found
 	 * @since 30.0.0
@@ -169,7 +168,6 @@ interface IManager {
 	/**
 	 * @param list<string> $taskTypeIds
 	 * @param list<int> $taskIdsToIgnore
-	 * @return Task
 	 * @throws Exception If the query failed
 	 * @throws NotFoundException If no task could not be found
 	 * @since 30.0.0
@@ -205,7 +203,6 @@ interface IManager {
 	/**
 	 * @param int $id The id of the task
 	 * @param string|null $userId The user id that scheduled the task
-	 * @return int
 	 * @throws Exception If the query failed
 	 * @throws NotFoundException If the task could not be found
 	 * @throws PreConditionNotMetException If the task is not scheduled
@@ -216,7 +213,6 @@ interface IManager {
 	/**
 	 * @param int $id The id of the task
 	 * @param string|null $userId The user id that scheduled the task
-	 * @return Task
 	 * @throws Exception If the query failed
 	 * @throws NotFoundException If the task could not be found
 	 * @since 30.0.0
@@ -286,7 +282,6 @@ interface IManager {
 	 * Changes the task status to STATUS_RUNNING and, if successful, returns True.
 	 *
 	 * @param Task $task
-	 * @return bool
 	 * @since 30.0.0
 	 */
 	public function lockTask(Task $task): bool;

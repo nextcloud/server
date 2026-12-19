@@ -16,49 +16,41 @@ namespace OCP;
  */
 interface ICertificate {
 	/**
-	 * @return string
 	 * @since 8.0.0
 	 */
 	public function getName(): string;
 
 	/**
-	 * @return string|null
 	 * @since 8.0.0
 	 */
 	public function getCommonName(): ?string;
 
 	/**
-	 * @return string|null
 	 * @since 8.0.0
 	 */
 	public function getOrganization(): ?string;
 
 	/**
-	 * @return \DateTime
 	 * @since 8.0.0
 	 */
 	public function getIssueDate(): \DateTime;
 
 	/**
-	 * @return \DateTime
 	 * @since 8.0.0
 	 */
 	public function getExpireDate(): \DateTime;
 
 	/**
-	 * @return bool
 	 * @since 8.0.0
 	 */
 	public function isExpired(): bool;
 
 	/**
-	 * @return string|null
 	 * @since 8.0.0
 	 */
 	public function getIssuerName(): ?string;
 
 	/**
-	 * @return string|null
 	 * @since 8.0.0
 	 */
 	public function getIssuerOrganization(): ?string;

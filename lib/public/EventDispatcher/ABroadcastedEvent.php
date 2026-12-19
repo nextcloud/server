@@ -25,7 +25,6 @@ abstract class ABroadcastedEvent extends Event implements JsonSerializable {
 	 *
 	 * Uses the fully qualified event class name by default
 	 *
-	 * @return string
 	 * @since 18.0.0
 	 */
 	public function broadcastAs(): string {

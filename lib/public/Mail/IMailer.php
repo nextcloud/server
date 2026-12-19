@@ -42,7 +42,6 @@ interface IMailer {
 	/**
 	 * Creates a new message object that can be passed to send()
 	 *
-	 * @return IMessage
 	 * @since 8.1.0
 	 */
 	public function createMessage(): IMessage;
@@ -51,7 +50,6 @@ interface IMailer {
 	 * @param string|null $data
 	 * @param string|null $filename
 	 * @param string|null $contentType
-	 * @return IAttachment
 	 * @since 13.0.0
 	 */
 	public function createAttachment($data = null, $filename = null, $contentType = null): IAttachment;
@@ -59,7 +57,6 @@ interface IMailer {
 	/**
 	 * @param string $path
 	 * @param string|null $contentType
-	 * @return IAttachment
 	 * @since 13.0.0
 	 */
 	public function createAttachmentFromPath(string $path, $contentType = null): IAttachment;
@@ -69,7 +66,6 @@ interface IMailer {
 	 *
 	 * @param string $emailId
 	 * @param array $data
-	 * @return IEMailTemplate
 	 * @since 12.0.0 Parameters added in 12.0.3
 	 */
 	public function createEMailTemplate(string $emailId, array $data = []): IEMailTemplate;

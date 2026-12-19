@@ -46,7 +46,6 @@ class ContactInteractedWithEvent extends Event {
 	}
 
 	/**
-	 * @return IUser
 	 * @since 19.0.0
 	 */
 	public function getActor(): IUser {
@@ -54,7 +53,6 @@ class ContactInteractedWithEvent extends Event {
 	}
 
 	/**
-	 * @return string|null
 	 * @since 19.0.0
 	 */
 	public function getUid(): ?string {
@@ -66,7 +64,6 @@ class ContactInteractedWithEvent extends Event {
 	 *
 	 * @param string $uid
 	 *
-	 * @return self
 	 * @since 19.0.0
 	 */
 	public function setUid(string $uid): self {
@@ -75,7 +72,6 @@ class ContactInteractedWithEvent extends Event {
 	}
 
 	/**
-	 * @return string|null
 	 * @since 19.0.0
 	 */
 	public function getEmail(): ?string {
@@ -87,7 +83,6 @@ class ContactInteractedWithEvent extends Event {
 	 *
 	 * @param string $email
 	 *
-	 * @return self
 	 * @since 19.0.0
 	 */
 	public function setEmail(string $email): self {
@@ -96,7 +91,6 @@ class ContactInteractedWithEvent extends Event {
 	}
 
 	/**
-	 * @return string|null
 	 * @since 19.0.0
 	 */
 	public function getFederatedCloudId(): ?string {
@@ -108,7 +102,6 @@ class ContactInteractedWithEvent extends Event {
 	 *
 	 * @param string $federatedCloudId
 	 *
-	 * @return self
 	 * @since 19.0.0
 	 */
 	public function setFederatedCloudId(string $federatedCloudId): self {

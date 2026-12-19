@@ -20,7 +20,6 @@ interface IActionFactory {
 	 * @param string $name localized name of the action
 	 * @param string $href target URL
 	 * @param string $appId the app ID registering the action
-	 * @return ILinkAction
 	 */
 	public function newLinkAction(string $icon, string $name, string $href, string $appId = ''): ILinkAction;
 
@@ -33,7 +32,6 @@ interface IActionFactory {
 	 * @param string $name localized name of the action
 	 * @param string $email target e-mail address
 	 * @param string $appId the appName registering the action
-	 * @return ILinkAction
 	 */
 	public function newEMailAction(string $icon, string $name, string $email, string $appId = ''): ILinkAction;
 }

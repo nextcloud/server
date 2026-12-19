@@ -48,7 +48,6 @@ class MetadataNamedEvent extends AMetadataEvent {
 	 * This is used to know if your app is the called one when running the
 	 *    ./occ files:scan --generate-metadata [name]
 	 *
-	 * @return string
 	 * @since 28.0.0
 	 */
 	public function getName(): string {

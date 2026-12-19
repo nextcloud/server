@@ -121,7 +121,6 @@ interface IImage {
 	/**
 	 * @param int $width
 	 * @param int $height
-	 * @return bool
 	 * @since 8.1.0
 	 */
 	public function preciseResize(int $width, int $height): bool;
@@ -170,7 +169,6 @@ interface IImage {
 	/**
 	 * create a copy of this image
 	 *
-	 * @return IImage
 	 * @since 19.0.0
 	 */
 	public function copy(): IImage;
@@ -182,7 +180,6 @@ interface IImage {
 	 * @param int $y Vertical position
 	 * @param int $w Width
 	 * @param int $h Height
-	 * @return IImage
 	 * @since 19.0.0
 	 */
 	public function cropCopy(int $x, int $y, int $w, int $h): IImage;
@@ -192,7 +189,6 @@ interface IImage {
 	 *
 	 * @param int $width
 	 * @param int $height
-	 * @return IImage
 	 * @since 19.0.0
 	 */
 	public function preciseResizeCopy(int $width, int $height): IImage;
@@ -201,7 +197,6 @@ interface IImage {
 	 * Resizes the image preserving ratio, returning a new copy
 	 *
 	 * @param int $maxSize The maximum size of either the width or height.
-	 * @return IImage
 	 * @since 19.0.0
 	 */
 	public function resizeCopy(int $maxSize): IImage;

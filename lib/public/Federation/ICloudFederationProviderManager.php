@@ -73,7 +73,6 @@ interface ICloudFederationProviderManager {
 
 	/**
 	 * @param ICloudFederationShare $share
-	 * @return IResponse
 	 * @throws OCMProviderException
 	 * @since 29.0.0
 	 */
@@ -94,7 +93,6 @@ interface ICloudFederationProviderManager {
 	/**
 	 * @param string $url
 	 * @param ICloudFederationNotification $notification
-	 * @return IResponse
 	 * @throws OCMProviderException
 	 * @since 29.0.0
 	 */

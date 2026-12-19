@@ -31,7 +31,6 @@ class BeforeMessageSent extends Event {
 	}
 
 	/**
-	 * @return IMessage
 	 * @since 19.0.0
 	 */
 	public function getMessage(): IMessage {

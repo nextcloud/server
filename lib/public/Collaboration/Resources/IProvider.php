@@ -18,7 +18,6 @@ interface IProvider {
 	/**
 	 * Get the resource type of the provider
 	 *
-	 * @return string
 	 * @since 16.0.0
 	 */
 	public function getType(): string;
@@ -27,7 +26,6 @@ interface IProvider {
 	 * Get the rich object data of a resource
 	 *
 	 * @param IResource $resource
-	 * @return array
 	 * @since 16.0.0
 	 */
 	public function getResourceRichObject(IResource $resource): array;
@@ -37,7 +35,6 @@ interface IProvider {
 	 *
 	 * @param IResource $resource
 	 * @param IUser|null $user
-	 * @return bool
 	 * @since 16.0.0
 	 */
 	public function canAccessResource(IResource $resource, ?IUser $user): bool;

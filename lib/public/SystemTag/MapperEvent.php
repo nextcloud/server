@@ -56,7 +56,6 @@ class MapperEvent extends Event implements IWebhookCompatibleEvent {
 	}
 
 	/**
-	 * @return string
 	 * @since 9.0.0
 	 */
 	public function getEvent(): string {
@@ -64,7 +63,6 @@ class MapperEvent extends Event implements IWebhookCompatibleEvent {
 	}
 
 	/**
-	 * @return string
 	 * @since 9.0.0
 	 */
 	public function getObjectType(): string {
@@ -72,7 +70,6 @@ class MapperEvent extends Event implements IWebhookCompatibleEvent {
 	}
 
 	/**
-	 * @return string
 	 * @since 9.0.0
 	 */
 	public function getObjectId(): string {
@@ -88,7 +85,6 @@ class MapperEvent extends Event implements IWebhookCompatibleEvent {
 	}
 
 	/**
-	 * @return array
 	 * @since 32.0.0
 	 */
 	#[\Override]

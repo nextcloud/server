@@ -16,19 +16,16 @@ use OCP\IUser;
  */
 interface IResource {
 	/**
-	 * @return string
 	 * @since 16.0.0
 	 */
 	public function getType(): string;
 
 	/**
-	 * @return string
 	 * @since 16.0.0
 	 */
 	public function getId(): string;
 
 	/**
-	 * @return array
 	 * @since 16.0.0
 	 */
 	public function getRichObject(): array;
@@ -37,7 +34,6 @@ interface IResource {
 	 * Can a user/guest access the resource
 	 *
 	 * @param IUser|null $user
-	 * @return bool
 	 * @since 16.0.0
 	 */
 	public function canAccess(?IUser $user): bool;

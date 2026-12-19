@@ -25,7 +25,6 @@ interface ISignedCloudFederationProvider extends ICloudFederationProvider {
 	 * @param array $payload
 	 *
 	 * @since 31.0.0
-	 * @return string
 	 */
 	public function getFederationIdFromSharedSecret(string $sharedSecret, array $payload): string;
 }

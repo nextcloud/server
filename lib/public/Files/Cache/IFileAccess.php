@@ -26,7 +26,6 @@ interface IFileAccess {
 	 *
 	 * @param int $fileId
 	 * @param int $storageId
-	 * @return ICacheEntry|null
 	 *
 	 * @since 29.0.0
 	 */
@@ -37,7 +36,6 @@ interface IFileAccess {
 	 *
 	 * @param string $path
 	 * @param int $storageId
-	 * @return ICacheEntry|null
 	 *
 	 * @since 29.0.0
 	 */
@@ -49,7 +47,6 @@ interface IFileAccess {
 	 * If the storage id is known then `getByFileIdInStorage` is preferred as it can be more efficient in some setups.
 	 *
 	 * @param int $fileId
-	 * @return ICacheEntry|null
 	 *
 	 * @since 29.0.0
 	 */

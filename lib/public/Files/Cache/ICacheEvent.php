@@ -16,13 +16,11 @@ use OCP\Files\Storage\IStorage;
  */
 interface ICacheEvent {
 	/**
-	 * @return IStorage
 	 * @since 16.0.0
 	 */
 	public function getStorage(): IStorage;
 
 	/**
-	 * @return string
 	 * @since 16.0.0
 	 */
 	public function getPath(): string;
@@ -34,13 +32,11 @@ interface ICacheEvent {
 	public function setPath(string $path): void;
 
 	/**
-	 * @return int
 	 * @since 16.0.0
 	 */
 	public function getFileId(): int;
 
 	/**
-	 * @return int
 	 * @since 21.0.0
 	 */
 	public function getStorageId(): int;

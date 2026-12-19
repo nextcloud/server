@@ -17,7 +17,6 @@ use Psr\Log\LoggerInterface;
 interface ILogFactory {
 	/**
 	 * @param string $type - one of: file, errorlog, syslog, systemd
-	 * @return IWriter
 	 * @since 14.0.0
 	 */
 	public function get(string $type): IWriter;
@@ -29,7 +28,6 @@ interface ILogFactory {
 	 * @param bool $structuredContext Keep array values of the context as structured data in the log entry
 	 *                                instead of encoding them to a JSON string. Values used as message
 	 *                                placeholders are always converted to strings.
-	 * @return LoggerInterface
 	 * @since 22.0.0 - Parameters $type and $tag were added in 24.0.0
 	 * @since 36.0.0 - Parameter $structuredContext was added
 	 */

@@ -16,13 +16,11 @@ use OCP\IUser;
  */
 interface ICollection {
 	/**
-	 * @return int
 	 * @since 16.0.0
 	 */
 	public function getId(): int;
 
 	/**
-	 * @return string
 	 * @since 16.0.0
 	 */
 	public function getName(): string;
@@ -60,7 +58,6 @@ interface ICollection {
 	 * Can a user/guest access the collection
 	 *
 	 * @param IUser|null $user
-	 * @return bool
 	 * @since 16.0.0
 	 */
 	public function canAccess(?IUser $user): bool;

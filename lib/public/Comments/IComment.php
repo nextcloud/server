@@ -246,7 +246,6 @@ interface IComment extends JsonSerializable {
 	/**
 	 * returns the reference id of the comment
 	 *
-	 * @return string|null
 	 * @since 19.0.0
 	 */
 	public function getReferenceId(): ?string;
@@ -255,7 +254,6 @@ interface IComment extends JsonSerializable {
 	 * sets (overwrites) the reference id of the comment
 	 *
 	 * @param string|null $referenceId e.g. sha256 hash sum
-	 * @return IComment
 	 * @since 19.0.0
 	 */
 	public function setReferenceId(?string $referenceId): IComment;
@@ -263,7 +261,6 @@ interface IComment extends JsonSerializable {
 	/**
 	 * Returns the metadata of the comment
 	 *
-	 * @return array|null
 	 * @since 29.0.0
 	 */
 	public function getMetaData(): ?array;
@@ -273,7 +270,6 @@ interface IComment extends JsonSerializable {
 	 * Data as a json encoded array
 	 *
 	 * @param array|null $metaData
-	 * @return IComment
 	 * @throws \JsonException When the metadata can not be converted to a json encoded string
 	 * @since 29.0.0
 	 */
@@ -295,7 +291,6 @@ interface IComment extends JsonSerializable {
 	 * The keys is the emoji of reaction and the value is the total.
 	 *
 	 * @param array<string, integer>|null $reactions e.g. ["👍":1]
-	 * @return IComment
 	 * @since 24.0.0
 	 */
 	public function setReactions(?array $reactions): IComment;
@@ -304,7 +299,6 @@ interface IComment extends JsonSerializable {
 	 * Set message expire date
 	 *
 	 * @param \DateTime|null $dateTime
-	 * @return IComment
 	 * @since 25.0.0
 	 */
 	public function setExpireDate(?\DateTime $dateTime): IComment;
@@ -312,7 +306,6 @@ interface IComment extends JsonSerializable {
 	/**
 	 * Get message expire date
 	 *
-	 * @return ?\DateTime
 	 * @since 25.0.0
 	 */
 	public function getExpireDate(): ?\DateTime;

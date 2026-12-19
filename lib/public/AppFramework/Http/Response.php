@@ -205,7 +205,6 @@ class Response {
 	 * @template NewH as array<string, mixed>
 	 * @param NewH $headers value header pairs
 	 * @psalm-this-out static<S, NewH>
-	 * @return static
 	 * @since 8.0.0
 	 */
 	public function setHeaders(array $headers): static {
@@ -264,7 +263,6 @@ class Response {
 	 * @template NewS as int
 	 * @param NewS $status a HTTP status code, see also the STATUS constants
 	 * @psalm-this-out static<NewS, H>
-	 * @return static
 	 * @since 6.0.0 - return value was added in 7.0.0
 	 */
 	public function setStatus($status): static {

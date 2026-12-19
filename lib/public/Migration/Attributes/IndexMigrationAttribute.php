@@ -44,7 +44,6 @@ class IndexMigrationAttribute extends MigrationAttribute {
 	}
 
 	/**
-	 * @return IndexType|null
 	 * @since 30.0.0
 	 */
 	public function getType(): ?IndexType {
@@ -65,7 +64,6 @@ class IndexMigrationAttribute extends MigrationAttribute {
 	}
 
 	/**
-	 * @return array
 	 * @since 30.0.0
 	 */
 	#[\Override]

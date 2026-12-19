@@ -44,7 +44,6 @@ interface IFilesMetadataManager {
 	 * @param int $process type of process
 	 * @param string $namedEvent limit process to a named event
 	 *
-	 * @return IFilesMetadata
 	 * @see self::PROCESS_BACKGROUND
 	 * @see self::PROCESS_LIVE
 	 * @see self::PROCESS_NAMED
@@ -62,7 +61,6 @@ interface IFilesMetadataManager {
 	 * @param int $fileId file id
 	 * @param boolean $generate Generate if metadata does not exist
 	 *
-	 * @return IFilesMetadata
 	 * @throws FilesMetadataNotFoundException if not found
 	 * @since 28.0.0
 	 * @deprecated 36.0.0 use `getMetadataForNode` instead.
@@ -75,7 +73,6 @@ interface IFilesMetadataManager {
 	 * @param Node|ICacheEntry $node file id
 	 * @param boolean $generate Generate if metadata does not exist
 	 *
-	 * @return IFilesMetadata
 	 * @throws FilesMetadataNotFoundException if not found
 	 * @since 36.0.0
 	 */
@@ -109,7 +106,6 @@ interface IFilesMetadataManager {
 	 *
 	 * @param int $fileId file id
 	 *
-	 * @return void
 	 * @since 28.0.0
 	 */
 	public function deleteMetadata(int $fileId): void;
@@ -119,7 +115,6 @@ interface IFilesMetadataManager {
 	 *
 	 * @param int $storage The storage id coresponding to the $fileIds
 	 * @param array<int> $fileIds file ids
-	 * @return void
 	 * @since 32.0.0
 	 */
 	public function deleteMetadataForFiles(int $storage, array $fileIds): void;
@@ -131,7 +126,6 @@ interface IFilesMetadataManager {
 	 * @param string $fileTableAlias alias of the table that contains data about files
 	 * @param string $fileIdField alias of the field that contains file ids
 	 *
-	 * @return IMetadataQuery
 	 * @see IMetadataQuery
 	 * @since 28.0.0
 	 */
@@ -147,7 +141,6 @@ interface IFilesMetadataManager {
 	 *
 	 * Note: this method loads lazy appconfig values.
 	 *
-	 * @return IFilesMetadata
 	 * @since 28.0.0
 	 */
 	public function getKnownMetadata(): IFilesMetadata;

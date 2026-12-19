@@ -18,7 +18,6 @@ interface ISearchKnownUsersBackend {
 	 * @param string $pattern
 	 * @param int|null $limit
 	 * @param int|null $offset
-	 * @return array
 	 * @since 21.0.1
 	 */
 	public function searchKnownUsersByDisplayName(string $searcher, string $pattern, ?int $limit = null, ?int $offset = null): array;

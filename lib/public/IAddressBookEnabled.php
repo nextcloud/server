@@ -19,7 +19,6 @@ namespace OCP;
 interface IAddressBookEnabled extends IAddressBook {
 	/**
 	 * Check if the address book is enabled
-	 * @return bool
 	 * @since 32.0.0
 	 */
 	public function isEnabled(): bool;

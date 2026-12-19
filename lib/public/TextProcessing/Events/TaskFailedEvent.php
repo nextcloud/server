@@ -27,7 +27,6 @@ class TaskFailedEvent extends AbstractTextProcessingEvent {
 	}
 
 	/**
-	 * @return string
 	 * @since 27.1.0
 	 */
 	public function getErrorMessage(): string {

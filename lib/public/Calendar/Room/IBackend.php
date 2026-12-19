@@ -46,7 +46,6 @@ interface IBackend {
 	/**
 	 * Get unique identifier of the backend.
 	 *
-	 * @return string
 	 * @since 14.0.0
 	 */
 	public function getBackendIdentifier():string;

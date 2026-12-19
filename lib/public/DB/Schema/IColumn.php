@@ -75,43 +75,36 @@ interface IColumn {
 	public function getType(): ColumnType;
 
 	/**
-	 * @return int|null
 	 * @since 35.0.0
 	 */
 	public function getLength(): ?int;
 
 	/**
-	 * @return int
 	 * @since 35.0.0
 	 */
 	public function getPrecision(): int;
 
 	/**
-	 * @return int
 	 * @since 35.0.0
 	 */
 	public function getScale(): int;
 
 	/**
-	 * @return bool
 	 * @since 35.0.0
 	 */
 	public function getUnsigned(): bool;
 
 	/**
-	 * @return bool
 	 * @since 35.0.0
 	 */
 	public function getFixed(): bool;
 
 	/**
-	 * @return bool
 	 * @since 35.0.0
 	 */
 	public function getNotnull(): bool;
 
 	/**
-	 * @return mixed
 	 * @since 35.0.0
 	 */
 	public function getDefault(): mixed;

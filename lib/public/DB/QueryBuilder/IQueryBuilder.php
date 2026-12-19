@@ -209,7 +209,6 @@ interface IQueryBuilder {
 	 * Execute for select statements
 	 *
 	 * @param ?IDBConnection $connection (optional) the connection to run the query against. since 30.0
-	 * @return IResult
 	 * @since 22.0.0
 	 *
 	 * @throws Exception
@@ -1081,7 +1080,6 @@ interface IQueryBuilder {
 
 	/**
 	 * Used to get the id of the last inserted element
-	 * @return int
 	 * @throws \BadMethodCallException When being called before an insert query has been run.
 	 * @since 9.0.0
 	 */
@@ -1103,7 +1101,6 @@ interface IQueryBuilder {
 	 * Returns the table name with database prefix as needed by the implementation
 	 *
 	 * @param string $table
-	 * @return string
 	 * @since 30.0.0
 	 */
 	public function prefixTableName(string $table): string;
@@ -1139,7 +1136,6 @@ interface IQueryBuilder {
 	/**
 	 * Get a list of column names that are expected in the query output
 	 *
-	 * @return array
 	 * @since 30.0.0
 	 */
 	public function getOutputColumns(): array;

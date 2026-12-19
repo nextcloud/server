@@ -75,7 +75,6 @@ interface IThrottler {
 	 * Check if the IP is allowed to bypass the brute force protection
 	 *
 	 * @param string $ip
-	 * @return bool
 	 * @since 28.0.0
 	 */
 	public function isBypassListed(string $ip): bool;
@@ -86,7 +85,6 @@ interface IThrottler {
 	 * @param string $ip
 	 * @param string $action optionally filter by action
 	 * @param float $maxAgeHours
-	 * @return int
 	 * @since 25.0.0
 	 * @deprecated 28.0.0 This method is considered internal as of Nextcloud 28. Use {@see showBruteforceWarning()} to decide whether a warning should be shown.
 	 */
@@ -97,7 +95,6 @@ interface IThrottler {
 	 *
 	 * @param string $ip
 	 * @param string $action optionally filter by action
-	 * @return bool
 	 * @since 28.0.0
 	 */
 	public function showBruteforceWarning(string $ip, string $action = ''): bool;
@@ -107,7 +104,6 @@ interface IThrottler {
 	 *
 	 * @param string $ip
 	 * @param string $action optionally filter by action
-	 * @return int
 	 * @since 25.0.0
 	 * @deprecated 28.0.0 This method is considered internal as of Nextcloud 28. Use {@see showBruteforceWarning()} to decide whether a warning should be shown.
 	 */
