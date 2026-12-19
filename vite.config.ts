@@ -167,7 +167,15 @@ const viteModuleEntries = Object.entries(modules)
 	.flat(1)
 
 export default createAppConfig(Object.fromEntries(viteModuleEntries), {
-	createEmptyCSSEntryPoints: true,
+	codeSplitting: {
+		groups: [
+			// code used by most chunks (Vue, @nextcloud/vue, l10n, axios, …) which every page loads anyway.
+			// Everything else is split automatically, so pages do not load code of unrelated entry points.
+			{ name: 'shared', minShareCount: 40 },
+			// otherwise most @nextcloud/vue components end up in their own tiny chunk
+			{ name: 'nc-vue', test: /node_modules[\\/]@nextcloud[\\/]vue[\\/]/, minShareCount: 10 },
+		],
+	},
 	emptyOutputDirectory: {
 		additionalDirectories: [resolve(import.meta.dirname, 'dist')],
 	},
@@ -226,42 +234,19 @@ export default createAppConfig(Object.fromEntries(viteModuleEntries), {
 
 		build: {
 			outDir: 'dist',
-			rollupOptions: {
+			rolldownOptions: {
 				output: {
 					entryFileNames: '[name].mjs',
 					chunkFileNames: '[name]-[hash].chunk.mjs',
+					// Wrapping every module in a lazy init function makes V8 parse large modules
+					// (e.g. the translations of @nextcloud/vue) multiple times
+					strictExecutionOrder: false,
 					assetFileNames({ originalFileNames }) {
 						const apps = originalFileNames.map((name) => name.match(/apps\/([^/]+)\//)?.[1])
 							.filter(Boolean)
 						const appId = apps.length === 1 ? apps[0] : 'common'
 						return `${appId}-[name]-[hash][extname]`
 					},
-					experimentalMinChunkSize: 100 * 1024,
-					/* // with rolldown-vite:
-					advancedChunks: {
-						groups: [
-							// one group for common dependencies
-							{ name: 'common', test: /[\\/]node_modules[\\/]/ },
-							// one group per app with a lower minShareCount to encourage sharing within the app
-							...Object.keys(modules).map((name) => ({
-								name,
-								test: new RegExp(`[\\\\/]apps[\\\\/]${name}[\\\\/]`),
-								minShareCount: 2,
-							})),
-						],
-						// only include modules in the groups if they are used at least by 3 different chunks
-						minShareCount: 3,
-						// only include modules in the groups if they are smaller than 400kb on its own
-						// maxModuleSize: 400 * 1024,
-						// define the groups output size (not too small but also not too big!)
-						minSize: 100 * 1024,
-						maxSize: 800 * 1024,
-					},
-				},
-				experimental: {
-					strictExecutionOrder: true,
-				},
-					*/
 				},
 			},
 		},
