@@ -9506,14 +9506,6 @@
       <code><![CDATA[$previewWidth]]></code>
     </PossiblyUndefinedArrayOffset>
   </file>
-  <file src="lib/private/Preview/Bundled.php">
-    <PossiblyFalseArgument>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$sourceTmp]]></code>
-      <code><![CDATA[$sourceTmp]]></code>
-      <code><![CDATA[$targetTmp]]></code>
-    </PossiblyFalseArgument>
-  </file>
   <file src="lib/private/Preview/FFmpegOverIpClient.php">
     <PossiblyInvalidArrayAccess>
       <code><![CDATA[$header['length']]]></code>
