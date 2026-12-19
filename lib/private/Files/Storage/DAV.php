@@ -938,10 +938,13 @@ class DAV extends Common {
 	 * Strong ETags are used without quotes, mapped to their MD5 when they don't fit
 	 * the 40 character cache column.
 	 *
-	 * @return string|null the cache ETag, or null if the response has no usable ETag
-	 *                     (no ETag at all, or a weak ETag without valid size or modification time)
+	 * A weak ETag without a valid size or modification time still gives a stable
+	 * cache ETag, so unchanged entries don't get a new ETag on every scan, but it is
+	 * marked as not reliable: the weak value alone doesn't prove the content is unchanged.
+	 *
+	 * @return array{etag: string, reliable: bool}|null null if the response has no ETag
 	 */
-	private function getEtagFromPropfind(array $response): ?string {
+	private function getEtagFromPropfind(array $response): ?array {
 		if (!isset($response['{DAV:}getetag'])) {
 			return null;
 		}
@@ -949,23 +952,23 @@ class DAV extends Common {
 
 		if (!str_starts_with($etag, 'W/')) {
 			$etag = trim($etag, '"');
-			return strlen($etag) > 40 ? md5($etag) : $etag;
+			return ['etag' => strlen($etag) > 40 ? md5($etag) : $etag, 'reliable' => true];
 		}
 
 		$mtime = isset($response['{DAV:}getlastmodified']) ? strtotime($response['{DAV:}getlastmodified']) : false;
-		if ($mtime === false) {
-			return null;
-		}
 		if ($this->isCollection($response)) {
 			// collections have no content length
 			$size = '';
 		} elseif (isset($response['{DAV:}getcontentlength']) && ctype_digit((string)$response['{DAV:}getcontentlength'])) {
 			$size = (string)$response['{DAV:}getcontentlength'];
 		} else {
-			return null;
+			$size = null;
 		}
 
-		return md5(implode("\n", ['W', trim(substr($etag, 2), '"'), $size, (string)$mtime]));
+		return [
+			'etag' => md5(implode("\n", ['W', trim(substr($etag, 2), '"'), $size ?? '-', $mtime === false ? '-' : (string)$mtime])),
+			'reliable' => $size !== null && $mtime !== false,
+		];
 	}
 
 	private function isCollection(array $response): bool {
@@ -979,7 +982,7 @@ class DAV extends Common {
 	}
 
 	private function getMetaFromPropfind(string $path, array $response): array {
-		$etag = $this->getEtagFromPropfind($response) ?? parent::getETag($path);
+		$etag = $this->getEtagFromPropfind($response)['etag'] ?? parent::getETag($path);
 
 		$type = $this->isCollection($response) ? 'dir' : 'file';
 		if ($type === 'dir') {
@@ -1151,9 +1154,10 @@ class DAV extends Common {
 			}
 			if (isset($response['{DAV:}getetag'])) {
 				$cachedData = $this->getCache()->get($path);
-				$etag = $this->getEtagFromPropfind($response);
-				if ($etag === null) {
-					// weak ETag without valid size or modification time, so it can't tell whether the entry changed
+				['etag' => $etag, 'reliable' => $reliable] = $this->getEtagFromPropfind($response);
+				if (!$reliable) {
+					// weak ETag without valid size or modification time, so it can't tell whether the entry changed;
+					// the scanner revalidates the entry and keeps the stable ETag if nothing else changed
 					return true;
 				}
 				if (($cachedData === false) || (!empty($etag) && ($cachedData['etag'] !== $etag))) {

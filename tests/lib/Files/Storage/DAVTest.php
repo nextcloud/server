@@ -193,6 +193,10 @@ class DAVTest extends TestCase {
 			'invalid mtime' => [self::fileResponse('W/"abc123"', '5', 'not a date')],
 			'missing size' => [self::fileResponse('W/"abc123"', null)],
 			'negative size' => [self::fileResponse('W/"abc123"', '-1')],
+			'collection without mtime' => [[
+				'{DAV:}getetag' => 'W/"abc123"',
+				'{DAV:}resourcetype' => new ResourceType(['{DAV:}collection']),
+			]],
 		];
 	}
 
@@ -202,14 +206,18 @@ class DAVTest extends TestCase {
 	}
 
 	#[DataProvider(methodName: 'unusableWeakEtagProvider')]
-	public function testStatStoresLocalEtagForWeakEtagWithoutValidMetadata(array $response): void {
+	public function testStatStoresStableLocalEtagForWeakEtagWithoutValidMetadata(array $response): void {
 		$storage = $this->createStorage();
 		$storage->propfindResponse = $response;
 		$etag = $storage->stat('file.txt')['etag'];
 
-		$this->assertIsString($etag);
-		$this->assertNotSame('', $etag);
+		$this->assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $etag);
 		$this->assertStringNotContainsString('abc123', $etag, 'the weak remote validator must not be stored');
+		$this->assertNotSame(md5('abc123'), $etag);
+		$this->assertSame($etag, $storage->stat('file.txt')['etag'], 'an unchanged response must give the same ETag on every scan');
+
+		$storage->propfindResponse = ['{DAV:}getetag' => 'W/"def456"'] + $response;
+		$this->assertNotSame($etag, $storage->stat('file.txt')['etag'], 'a changed weak value must give a new ETag');
 	}
 
 	/**
