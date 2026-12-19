@@ -128,7 +128,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return ?DateTime
 	 * @since 30.0.0
 	 */
 	final public function getCompletionExpectedAt(): ?DateTime {
@@ -136,7 +135,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return int|null
 	 * @since 30.0.0
 	 */
 	final public function getId(): ?int {
@@ -176,7 +174,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return string
 	 * @since 30.0.0
 	 */
 	final public function getAppId(): string {
@@ -184,7 +181,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return null|string
 	 * @since 30.0.0
 	 */
 	final public function getCustomId(): ?string {
@@ -192,7 +188,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return string|null
 	 * @since 30.0.0
 	 */
 	final public function getUserId(): ?string {
@@ -200,7 +195,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return int
 	 * @since 30.0.0
 	 */
 	final public function getLastUpdated(): int {
@@ -216,7 +210,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return int|null
 	 * @since 30.0.0
 	 */
 	final public function getScheduledAt(): ?int {
@@ -232,7 +225,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return int|null
 	 * @since 30.0.0
 	 */
 	final public function getStartedAt(): ?int {
@@ -248,7 +240,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return int|null
 	 * @since 30.0.0
 	 */
 	final public function getEndedAt(): ?int {
@@ -264,7 +255,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return bool
 	 * @since 32.0.0
 	 */
 	final public function getAllowCleanup(): bool {
@@ -280,7 +270,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return bool
 	 * @since 33.0.0
 	 */
 	final public function getIncludeWatermark(): bool {
@@ -296,7 +285,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return bool
 	 * @since 35.0.0
 	 */
 	final public function getPreferStreaming(): bool {
@@ -349,7 +337,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return string|null
 	 * @since 30.0.0
 	 */
 	final public function getErrorMessage(): ?string {
@@ -358,7 +345,6 @@ final class Task implements \JsonSerializable {
 
 	/**
 	 * @param array $input
-	 * @return void
 	 * @since 30.0.0
 	 */
 	final public function setInput(array $input): void {
@@ -367,7 +353,6 @@ final class Task implements \JsonSerializable {
 
 	/**
 	 * @param float|null $progress
-	 * @return void
 	 * @throws ValidationException
 	 * @since 30.0.0
 	 */
@@ -379,7 +364,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return float|null
 	 * @since 30.0.0
 	 */
 	final public function getProgress(): ?float {
@@ -387,7 +371,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return null|string
 	 * @since 30.0.0
 	 */
 	final public function getWebhookUri(): ?string {
@@ -396,7 +379,6 @@ final class Task implements \JsonSerializable {
 
 	/**
 	 * @param string|null $webhookUri
-	 * @return void
 	 * @since 30.0.0
 	 */
 	final public function setWebhookUri(?string $webhookUri): void {
@@ -404,7 +386,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return null|string
 	 * @since 30.0.0
 	 */
 	final public function getWebhookMethod(): ?string {
@@ -413,7 +394,6 @@ final class Task implements \JsonSerializable {
 
 	/**
 	 * @param string|null $webhookMethod
-	 * @return void
 	 * @since 30.0.0
 	 */
 	final public function setWebhookMethod(?string $webhookMethod): void {

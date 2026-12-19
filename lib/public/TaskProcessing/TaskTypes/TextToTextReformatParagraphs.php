@@ -56,7 +56,6 @@ class TextToTextReformatParagraphs implements IInternalTaskType {
 	}
 
 	/**
-	 * @return string
 	 * @since 34.0.0
 	 */
 	#[\Override]

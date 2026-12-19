@@ -31,14 +31,12 @@ interface IApacheBackend {
 	 * offer (e.g. Kerberos/SPNEGO where logging out client-side has no
 	 * effect since the browser will just re-authenticate transparently).
 	 *
-	 * @return string
 	 * @since 12.0.3
 	 */
 	public function getLogoutUrl(): string;
 
 	/**
 	 * Return the id of the current user
-	 * @return string
 	 * @since 6.0.0
 	 */
 	public function getCurrentUserId(): string;

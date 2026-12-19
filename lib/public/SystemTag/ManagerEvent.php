@@ -58,7 +58,6 @@ class ManagerEvent extends Event {
 	}
 
 	/**
-	 * @return string
 	 * @since 9.0.0
 	 */
 	public function getEvent(): string {
@@ -66,7 +65,6 @@ class ManagerEvent extends Event {
 	}
 
 	/**
-	 * @return ISystemTag
 	 * @since 9.0.0
 	 */
 	public function getTag(): ISystemTag {
@@ -74,7 +72,6 @@ class ManagerEvent extends Event {
 	}
 
 	/**
-	 * @return ISystemTag
 	 * @since 9.0.0
 	 * @throws \BadMethodCallException
 	 */

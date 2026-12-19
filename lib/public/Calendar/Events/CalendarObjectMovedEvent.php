@@ -32,7 +32,6 @@ class CalendarObjectMovedEvent extends Event implements IWebhookCompatibleEvent 
 	}
 
 	/**
-	 * @return int
 	 * @since 32.0.0
 	 */
 	public function getSourceCalendarId(): int {
@@ -40,7 +39,6 @@ class CalendarObjectMovedEvent extends Event implements IWebhookCompatibleEvent 
 	}
 
 	/**
-	 * @return array
 	 * @since 32.0.0
 	 */
 	public function getSourceCalendarData(): array {
@@ -48,7 +46,6 @@ class CalendarObjectMovedEvent extends Event implements IWebhookCompatibleEvent 
 	}
 
 	/**
-	 * @return int
 	 * @since 32.0.0
 	 */
 	public function getTargetCalendarId(): int {
@@ -56,7 +53,6 @@ class CalendarObjectMovedEvent extends Event implements IWebhookCompatibleEvent 
 	}
 
 	/**
-	 * @return array
 	 * @since 32.0.0
 	 */
 	public function getTargetCalendarData(): array {
@@ -64,7 +60,6 @@ class CalendarObjectMovedEvent extends Event implements IWebhookCompatibleEvent 
 	}
 
 	/**
-	 * @return array
 	 * @since 32.0.0
 	 */
 	public function getSourceShares(): array {
@@ -72,7 +67,6 @@ class CalendarObjectMovedEvent extends Event implements IWebhookCompatibleEvent 
 	}
 
 	/**
-	 * @return array
 	 * @since 32.0.0
 	 */
 	public function getTargetShares(): array {
@@ -80,7 +74,6 @@ class CalendarObjectMovedEvent extends Event implements IWebhookCompatibleEvent 
 	}
 
 	/**
-	 * @return array
 	 * @since 32.0.0
 	 */
 	public function getObjectData(): array {
@@ -88,7 +81,6 @@ class CalendarObjectMovedEvent extends Event implements IWebhookCompatibleEvent 
 	}
 
 	/**
-	 * @return array
 	 * @since 32.0.0
 	 */
 	#[\Override]

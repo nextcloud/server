@@ -42,7 +42,6 @@ interface ISession {
 	 * Check if a named key exists in the session
 	 *
 	 * @param string $key
-	 * @return bool
 	 * @since 6.0.0
 	 */
 	public function exists(string $key): bool;
@@ -88,7 +87,6 @@ interface ISession {
 	/**
 	 * Wrapper around session_id
 	 *
-	 * @return string
 	 * @throws SessionNotAvailableException
 	 * @since 9.1.0
 	 */

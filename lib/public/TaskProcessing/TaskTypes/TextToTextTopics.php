@@ -56,7 +56,6 @@ class TextToTextTopics implements IInternalTaskType {
 	}
 
 	/**
-	 * @return string
 	 * @since 30.0.0
 	 */
 	#[\Override]

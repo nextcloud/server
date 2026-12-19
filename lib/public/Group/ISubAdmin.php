@@ -56,7 +56,6 @@ interface ISubAdmin {
 	 * checks if a user is a SubAdmin of a group
 	 * @param IUser $user
 	 * @param IGroup $group
-	 * @return bool
 	 *
 	 * @since 16.0.0
 	 */
@@ -65,7 +64,6 @@ interface ISubAdmin {
 	/**
 	 * checks if a user is a SubAdmin
 	 * @param IUser $user
-	 * @return bool
 	 *
 	 * @since 16.0.0
 	 */
@@ -75,7 +73,6 @@ interface ISubAdmin {
 	 * checks if a user is a accessible by a subadmin
 	 * @param IUser $subadmin
 	 * @param IUser $user
-	 * @return bool
 	 *
 	 * @since 16.0.0
 	 */

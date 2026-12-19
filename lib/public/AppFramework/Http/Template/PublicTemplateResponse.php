@@ -81,7 +81,6 @@ class PublicTemplateResponse extends TemplateResponse {
 	}
 
 	/**
-	 * @return string
 	 * @since 14.0.0
 	 */
 	public function getHeaderTitle(): string {
@@ -97,7 +96,6 @@ class PublicTemplateResponse extends TemplateResponse {
 	}
 
 	/**
-	 * @return string
 	 * @since 14.0.0
 	 */
 	public function getHeaderDetails(): string {
@@ -122,7 +120,6 @@ class PublicTemplateResponse extends TemplateResponse {
 	}
 
 	/**
-	 * @return IMenuAction
 	 * @since 14.0.0
 	 * @throws \Exception
 	 */
@@ -134,7 +131,6 @@ class PublicTemplateResponse extends TemplateResponse {
 	}
 
 	/**
-	 * @return int
 	 * @since 14.0.0
 	 */
 	public function getActionCount(): int {
@@ -164,7 +160,6 @@ class PublicTemplateResponse extends TemplateResponse {
 	}
 
 	/**
-	 * @return string
 	 * @since 14.0.0
 	 */
 	#[\Override]

@@ -188,7 +188,6 @@ interface IShare {
 
 	/**
 	 * Get the fileid of the node of this share
-	 * @return int
 	 * @since 9.0.0
 	 * @throws NotFoundException
 	 */
@@ -301,7 +300,6 @@ interface IShare {
 	 * Create share attributes object
 	 *
 	 * @since 25.0.0
-	 * @return IAttributes
 	 */
 	public function newAttributes(): IAttributes;
 
@@ -318,7 +316,6 @@ interface IShare {
 	 * Get share attributes
 	 *
 	 * @since 25.0.0
-	 * @return ?IAttributes
 	 */
 	public function getAttributes(): ?IAttributes;
 
@@ -487,7 +484,6 @@ interface IShare {
 
 	/**
 	 * Returns whether the share is password protected by any means (e.g. password or OTP)
-	 * @return bool
 	 * @since 35.0.0
 	 */
 	public function isPasswordProtected(): bool;
@@ -523,7 +519,6 @@ interface IShare {
 	 * being enabled for the owner of the share or not; it just cover whether
 	 * the option is enabled for the share itself or not.
 	 *
-	 * @return bool
 	 * @since 14.0.0
 	 */
 	public function getSendPasswordByTalk(): bool;
@@ -640,7 +635,6 @@ interface IShare {
 	 * hide download buttons etc.
 	 *
 	 * @param bool $hide
-	 * @return IShare
 	 * @since 15.0.0
 	 */
 	public function setHideDownload(bool $hide): IShare;
@@ -650,7 +644,6 @@ interface IShare {
 	 * This is mainly for public shares. It will signal that the share page should
 	 * hide download buttons etc.
 	 *
-	 * @return bool
 	 * @since 15.0.0
 	 */
 	public function getHideDownload(): bool;
@@ -666,7 +659,6 @@ interface IShare {
 	/**
 	 * Gets a flag that stores whether a reminder via email has been sent
 	 *
-	 * @return bool
 	 * @since 31.0.0
 	 */
 	public function getReminderSent(): bool;

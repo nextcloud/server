@@ -69,7 +69,6 @@ interface ISignatureManager {
 	 * @param string|null $origin for RFC 9421, the signer origin from the caller
 	 *                            (the keyid is opaque)
 	 *
-	 * @return IIncomingSignedRequest
 	 * @throws IncomingRequestException if anything looks wrong with the incoming request
 	 * @throws SignatureNotFoundException if incoming request is not signed
 	 * @throws SignatureException if signature could not be confirmed
@@ -90,7 +89,6 @@ interface ISignatureManager {
 	 * @param string $method needed in the signature
 	 * @param string $uri needed in the signature
 	 *
-	 * @return IOutgoingSignedRequest
 	 * @since 33.0.0
 	 */
 	public function getOutgoingSignedRequest(ISignatoryManager $signatoryManager, string $content, string $method, string $uri): IOutgoingSignedRequest;
@@ -115,7 +113,6 @@ interface ISignatureManager {
 	 * @param string $host remote host
 	 * @param string $account linked account, should be used when multiple signature can exist for the same host
 	 *
-	 * @return Signatory
 	 * @throws SignatoryNotFoundException if entry does not exist in local database
 	 * @since 33.0.0
 	 */
@@ -126,7 +123,6 @@ interface ISignatureManager {
 	 *
 	 * @param string $path
 	 *
-	 * @return string
 	 * @throws IdentityNotFoundException if hostname is not set
 	 * @since 33.0.0
 	 */
@@ -137,7 +133,6 @@ interface ISignatureManager {
 	 *
 	 * @param string $uri
 	 *
-	 * @return string
 	 * @throws IdentityNotFoundException if identity cannot be extracted
 	 * @since 33.0.0
 	 */

@@ -30,14 +30,12 @@ interface ITimeFactory extends ClockInterface {
 	/**
 	 * @param string $time
 	 * @param \DateTimeZone|null $timezone
-	 * @return \DateTime
 	 * @since 15.0.0
 	 */
 	public function getDateTime(string $time = 'now', ?\DateTimeZone $timezone = null): \DateTime;
 
 	/**
 	 * @param \DateTimeZone $timezone
-	 * @return static
 	 * @since 26.0.0
 	 */
 	public function withTimeZone(\DateTimeZone $timezone): static;

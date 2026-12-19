@@ -48,7 +48,6 @@ class WidgetButton {
 	/**
 	 * Get the button type, either "new", "more" or "setup"
 	 *
-	 * @return string
 	 * @since 25.0.0
 	 */
 	public function getType(): string {
@@ -58,7 +57,6 @@ class WidgetButton {
 	/**
 	 * Get the absolute url the buttons links to
 	 *
-	 * @return string
 	 * @since 25.0.0
 	 */
 	public function getLink(): string {
@@ -68,7 +66,6 @@ class WidgetButton {
 	/**
 	 * Get the translated text for the button
 	 *
-	 * @return string
 	 * @since 25.0.0
 	 */
 	public function getText(): string {

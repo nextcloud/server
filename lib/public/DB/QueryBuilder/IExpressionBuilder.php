@@ -54,7 +54,6 @@ interface IExpressionBuilder {
 	 * @param mixed ...$x Optional clause. Defaults = null, but requires
 	 *                    at least one defined when converting to string.
 	 *
-	 * @return \OCP\DB\QueryBuilder\ICompositeExpression
 	 * @since 8.2.0
 	 * @since 30.0.0 Calling the method without any arguments is deprecated and will throw with the next Doctrine/DBAL update
 	 *
@@ -74,7 +73,6 @@ interface IExpressionBuilder {
 	 * @param mixed ...$x Optional clause. Defaults = null, but requires
 	 *                    at least one defined when converting to string.
 	 *
-	 * @return \OCP\DB\QueryBuilder\ICompositeExpression
 	 * @since 8.2.0
 	 * @since 30.0.0 Calling the method without any arguments is deprecated and will throw with the next Doctrine/DBAL update
 	 *
@@ -91,7 +89,6 @@ interface IExpressionBuilder {
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
 	 *
-	 * @return string
 	 * @since 8.2.0 - Parameter $type was added in 9.0.0
 	 *
 	 * @psalm-taint-sink sql $x
@@ -116,7 +113,6 @@ interface IExpressionBuilder {
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
 	 *
-	 * @return string
 	 * @since 8.2.0 - Parameter $type was added in 9.0.0
 	 *
 	 * @psalm-taint-sink sql $x
@@ -139,7 +135,6 @@ interface IExpressionBuilder {
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
 	 *
-	 * @return string
 	 * @since 8.2.0 - Parameter $type was added in 9.0.0
 	 *
 	 * @psalm-taint-sink sql $x
@@ -162,7 +157,6 @@ interface IExpressionBuilder {
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
 	 *
-	 * @return string
 	 * @since 8.2.0 - Parameter $type was added in 9.0.0
 	 *
 	 * @psalm-taint-sink sql $x
@@ -185,7 +179,6 @@ interface IExpressionBuilder {
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
 	 *
-	 * @return string
 	 * @since 8.2.0 - Parameter $type was added in 9.0.0
 	 *
 	 * @psalm-taint-sink sql $x
@@ -208,7 +201,6 @@ interface IExpressionBuilder {
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
 	 *
-	 * @return string
 	 * @since 8.2.0 - Parameter $type was added in 9.0.0
 	 *
 	 * @psalm-taint-sink sql $x
@@ -231,7 +223,6 @@ interface IExpressionBuilder {
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
 	 *
-	 * @return string
 	 * @since 8.2.0 - Parameter $type was added in 9.0.0
 	 *
 	 * @psalm-taint-sink sql $x
@@ -245,7 +236,6 @@ interface IExpressionBuilder {
 	 *
 	 * @param string|ILiteral|IParameter|IQueryFunction $x The field in string format to be restricted by IS NULL.
 	 *
-	 * @return string
 	 * @since 8.2.0
 	 *
 	 * @psalm-taint-sink sql $x
@@ -257,7 +247,6 @@ interface IExpressionBuilder {
 	 *
 	 * @param string|ILiteral|IParameter|IQueryFunction $x The field in string format to be restricted by IS NOT NULL.
 	 *
-	 * @return string
 	 * @since 8.2.0
 	 *
 	 * @psalm-taint-sink sql $x
@@ -272,7 +261,6 @@ interface IExpressionBuilder {
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
 	 *
-	 * @return string
 	 * @since 8.2.0 - Parameter $type was added in 9.0.0
 	 *
 	 * @psalm-taint-sink sql $x
@@ -289,7 +277,6 @@ interface IExpressionBuilder {
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
 	 *
-	 * @return string
 	 * @since 8.2.0 - Parameter $type was added in 9.0.0
 	 *
 	 * @psalm-taint-sink sql $x
@@ -306,7 +293,6 @@ interface IExpressionBuilder {
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
 	 *
-	 * @return string
 	 * @since 9.0.0
 	 *
 	 * @psalm-taint-sink sql $x
@@ -324,7 +310,6 @@ interface IExpressionBuilder {
 	 *                                          required when comparing text fields for oci compatibility
 	 *
 	 *
-	 * @return string
 	 * @since 35.0.0
 	 *
 	 * @psalm-taint-sink sql $x
@@ -341,7 +326,6 @@ interface IExpressionBuilder {
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
 	 *
-	 * @return string
 	 * @since 8.2.0 - Parameter $type was added in 9.0.0
 	 *
 	 * @psalm-taint-sink sql $x
@@ -358,7 +342,6 @@ interface IExpressionBuilder {
 	 * @param mixed|null $type one of the IQueryBuilder::PARAM_* constants
 	 *                         required when comparing text fields for oci compatibility
 	 *
-	 * @return string
 	 * @since 8.2.0 - Parameter $type was added in 9.0.0
 	 *
 	 * @psalm-taint-sink sql $x
@@ -371,7 +354,6 @@ interface IExpressionBuilder {
 	 * Creates a $x = '' statement, because Oracle needs a different check
 	 *
 	 * @param string|ILiteral|IParameter|IQueryFunction $x The field in string format to be inspected by the comparison.
-	 * @return string
 	 * @since 13.0.0
 	 *
 	 * @psalm-taint-sink sql $x
@@ -382,7 +364,6 @@ interface IExpressionBuilder {
 	 * Creates a `$x <> ''` statement, because Oracle needs a different check
 	 *
 	 * @param string|ILiteral|IParameter|IQueryFunction $x The field in string format to be inspected by the comparison.
-	 * @return string
 	 * @since 13.0.0
 	 *
 	 * @psalm-taint-sink sql $x
@@ -394,7 +375,6 @@ interface IExpressionBuilder {
 	 *
 	 * @param string|ILiteral $x The field or value to check
 	 * @param int $y Bitmap that must be set
-	 * @return IQueryFunction
 	 * @since 12.0.0
 	 *
 	 * @psalm-taint-sink sql $x
@@ -407,7 +387,6 @@ interface IExpressionBuilder {
 	 *
 	 * @param string|ILiteral $x The field or value to check
 	 * @param int $y Bitmap that must be set
-	 * @return IQueryFunction
 	 * @since 12.0.0
 	 *
 	 * @psalm-taint-sink sql $x
@@ -421,7 +400,6 @@ interface IExpressionBuilder {
 	 * @param mixed $input The parameter to be quoted.
 	 * @param int $type One of the IQueryBuilder::PARAM_* constants
 	 *
-	 * @return ILiteral
 	 * @since 8.2.0
 	 *
 	 * @psalm-taint-sink sql $input
@@ -435,7 +413,6 @@ interface IExpressionBuilder {
 	 * @param string|IQueryFunction $column
 	 * @param mixed $type One of IQueryBuilder::PARAM_*
 	 * @psalm-param IQueryBuilder::PARAM_* $type
-	 * @return IQueryFunction
 	 * @since 9.0.0
 	 *
 	 * @psalm-taint-sink sql $column
@@ -450,7 +427,6 @@ interface IExpressionBuilder {
 	 *
 	 * @param IQueryBuilder $subQuery The subquery to check for existence.
 	 *
-	 * @return IQueryFunction
 	 * @since 36.0.0
 	 */
 	public function exists(IQueryBuilder $subQuery): IQueryFunction;
@@ -462,7 +438,6 @@ interface IExpressionBuilder {
 	 *
 	 * @param IQueryBuilder $subQuery The subquery to check for non-existence.
 	 *
-	 * @return IQueryFunction
 	 * @since 36.0.0
 	 */
 	public function notExists(IQueryBuilder $subQuery): IQueryFunction;

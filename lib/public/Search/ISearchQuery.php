@@ -50,7 +50,6 @@ interface ISearchQuery {
 	/**
 	 * Get the sort order of results as defined as SORT_* constants on this interface
 	 *
-	 * @return int
 	 * @since 20.0.0
 	 */
 	public function getSortOrder(): int;
@@ -58,7 +57,6 @@ interface ISearchQuery {
 	/**
 	 * Get the number of items to return for a paginated result
 	 *
-	 * @return int
 	 * @see \OCP\Search\IProvider for details
 	 * @since 20.0.0
 	 */
@@ -74,13 +72,11 @@ interface ISearchQuery {
 	public function getCursor();
 
 	/**
-	 * @return string
 	 * @since 20.0.0
 	 */
 	public function getRoute(): string;
 
 	/**
-	 * @return array
 	 * @since 20.0.0
 	 */
 	public function getRouteParameters(): array;

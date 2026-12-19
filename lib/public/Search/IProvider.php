@@ -29,8 +29,6 @@ interface IProvider {
 	 *
 	 * Example: 'mail', 'mail_recipients', 'files_sharing'
 	 *
-	 * @return string
-	 *
 	 * @since 20.0.0
 	 */
 	public function getId(): string;
@@ -39,8 +37,6 @@ interface IProvider {
 	 * Get the translated name of this search provider
 	 *
 	 * Example: 'Mail', 'Contacts'...
-	 *
-	 * @return string
 	 *
 	 * @since 20.0.0
 	 */
@@ -53,8 +49,6 @@ interface IProvider {
 	 *
 	 * @param string $route the route the user is currently at, e.g. files.view.index
 	 * @param array $routeParameters the parameters of the route the user is currently at, e.g. [fileId = 982, dir = "/"]
-	 *
-	 * @return int|null
 	 *
 	 * @since 20.0.0
 	 * @since 28.0.0 Can return null
@@ -82,8 +76,6 @@ interface IProvider {
 	 *
 	 * @param IUser $user
 	 * @param ISearchQuery $query
-	 *
-	 * @return SearchResult
 	 *
 	 * @since 20.0.0
 	 */

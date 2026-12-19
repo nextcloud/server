@@ -19,7 +19,6 @@ interface ICapabilityAwareOCMProvider extends IOCMProvider {
 	/**
 	 * get the token endpoint URL
 	 *
-	 * @return string
 	 * @since 32.0.0
 	 */
 	#[\Override]

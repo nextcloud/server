@@ -107,8 +107,6 @@ class SearchResultEntry implements JsonSerializable {
 	}
 
 	/**
-	 * @return array
-	 *
 	 * @since 20.0.0
 	 */
 	#[\Override]

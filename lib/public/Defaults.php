@@ -36,7 +36,6 @@ class Defaults {
 
 	/**
 	 * get base URL for the organisation behind your ownCloud instance
-	 * @return string
 	 * @since 6.0.0
 	 */
 	public function getBaseUrl(): string {
@@ -45,7 +44,6 @@ class Defaults {
 
 	/**
 	 * link to the desktop sync client
-	 * @return string
 	 * @since 6.0.0
 	 */
 	public function getSyncClientUrl(): string {
@@ -54,7 +52,6 @@ class Defaults {
 
 	/**
 	 * link to the iOS client
-	 * @return string
 	 * @since 8.0.0
 	 */
 	public function getiOSClientUrl(): string {
@@ -63,7 +60,6 @@ class Defaults {
 
 	/**
 	 * link to the Android client
-	 * @return string
 	 * @since 8.0.0
 	 */
 	public function getAndroidClientUrl(): string {
@@ -81,7 +77,6 @@ class Defaults {
 
 	/**
 	 * base URL to the documentation of your ownCloud instance
-	 * @return string
 	 * @since 6.0.0
 	 */
 	public function getDocBaseUrl(): string {
@@ -90,7 +85,6 @@ class Defaults {
 
 	/**
 	 * name of your Nextcloud instance (e.g. MyPrivateCloud)
-	 * @return string
 	 * @since 6.0.0
 	 */
 	public function getName(): string {
@@ -100,7 +94,6 @@ class Defaults {
 	/**
 	 * Name of the software product (defaults to Nextcloud)
 	 *
-	 * @return string
 	 * @since 22.0.0
 	 */
 	public function getProductName(): string {
@@ -109,7 +102,6 @@ class Defaults {
 
 	/**
 	 * name of your ownCloud instance containing HTML styles
-	 * @return string
 	 * @since 8.0.0
 	 * @deprecated 22.0.0
 	 */
@@ -119,7 +111,6 @@ class Defaults {
 
 	/**
 	 * Entity behind your onwCloud instance
-	 * @return string
 	 * @since 6.0.0
 	 */
 	public function getEntity(): string {
@@ -128,7 +119,6 @@ class Defaults {
 
 	/**
 	 * ownCloud slogan
-	 * @return string
 	 * @since 6.0.0
 	 */
 	public function getSlogan(?string $lang = null): string {
@@ -137,7 +127,6 @@ class Defaults {
 
 	/**
 	 * footer, short version
-	 * @return string
 	 * @since 6.0.0
 	 */
 	public function getShortFooter(): string {
@@ -146,7 +135,6 @@ class Defaults {
 
 	/**
 	 * footer, long version
-	 * @return string
 	 * @since 6.0.0
 	 */
 	public function getLongFooter(): string {
@@ -166,7 +154,6 @@ class Defaults {
 	 * Themed logo url
 	 *
 	 * @param bool $useSvg Whether to point to the SVG image or a fallback
-	 * @return string
 	 * @since 12.0.0
 	 */
 	public function getLogo(bool $useSvg = true): string {
@@ -185,7 +172,6 @@ class Defaults {
 
 	/**
 	 * Returns primary color
-	 * @return string
 	 * @since 12.0.0
 	 */
 	public function getColorPrimary(): string {
@@ -194,7 +180,6 @@ class Defaults {
 
 	/**
 	 * Return the default color primary
-	 * @return string
 	 * @since 25.0.4
 	 */
 	public function getDefaultColorPrimary(): string {
@@ -224,7 +209,6 @@ class Defaults {
 
 	/**
 	 * Returns primary color
-	 * @return string
 	 * @since 13.0.0
 	 */
 	public function getTextColorPrimary(): string {
@@ -233,7 +217,6 @@ class Defaults {
 
 	/**
 	 * Returns primary color
-	 * @return string
 	 * @since 25.0.4
 	 */
 	public function getDefaultTextColorPrimary(): string {

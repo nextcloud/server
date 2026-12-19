@@ -26,7 +26,6 @@ interface ITalkBackend {
 	 * @param IUser[] $moderators
 	 * @param IConversationOptions $options configuration for the conversation
 	 *
-	 * @return IConversation
 	 * @since 24.0.0
 	 */
 	public function createConversation(string $name,
@@ -38,7 +37,6 @@ interface ITalkBackend {
 	 *
 	 * @param string $id conversation id
 	 *
-	 * @return void
 	 * @since 26.0.0
 	 */
 	public function deleteConversation(string $id): void;
@@ -48,7 +46,6 @@ interface ITalkBackend {
 	 *
 	 * Also returns false when no backend is enabled for the user
 	 *
-	 * @return bool
 	 * @since 34.0.0
 	 */
 	public function isAllowedToCreateConversations(): bool;
@@ -56,7 +53,6 @@ interface ITalkBackend {
 	/**
 	 * Check if the Talk backend is enabled for the logged-in user
 	 *
-	 * @return bool
 	 * @since 34.0.0
 	 */
 	public function isEnabledForUser(): bool;

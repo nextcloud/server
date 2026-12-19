@@ -52,7 +52,6 @@ class CriticalActionPerformedEvent extends Event {
 	}
 
 	/**
-	 * @return string
 	 * @since 22.0.0
 	 */
 	public function getLogMessage(): string {
@@ -60,7 +59,6 @@ class CriticalActionPerformedEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 22.0.0
 	 */
 	public function getParameters(): array {
@@ -68,7 +66,6 @@ class CriticalActionPerformedEvent extends Event {
 	}
 
 	/**
-	 * @return bool
 	 * @since 22.0.0
 	 */
 	public function getObfuscateParameters(): bool {

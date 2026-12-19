@@ -286,7 +286,6 @@ interface IManager {
 	 * Is public link sharing enabled
 	 *
 	 * @param ?IUser $user User to check against group exclusions, defaults to current session user
-	 * @return bool
 	 * @since 9.0.0
 	 * @since 33.0.0 Added optional $user parameter
 	 */
@@ -382,7 +381,6 @@ interface IManager {
 	 * If shareWithGroupMembersOnly is enabled, return an optional
 	 * list of groups that must be excluded from the principle of
 	 * belonging to the same group.
-	 * @return array
 	 * @since 27.0.0
 	 */
 	public function shareWithGroupMembersOnlyExcludeGroupsList(): array;

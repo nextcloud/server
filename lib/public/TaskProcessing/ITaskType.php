@@ -23,7 +23,6 @@ interface ITaskType {
 	 * Returns the unique id of this task type
 	 *
 	 * @since 30.0.0
-	 * @return string
 	 */
 	public function getId(): string;
 
@@ -31,7 +30,6 @@ interface ITaskType {
 	 * Returns the localized name of this task type
 	 *
 	 * @since 30.0.0
-	 * @return string
 	 */
 	public function getName(): string;
 
@@ -39,7 +37,6 @@ interface ITaskType {
 	 * Returns the localized description of this task type
 	 *
 	 * @since 30.0.0
-	 * @return string
 	 */
 	public function getDescription(): string;
 

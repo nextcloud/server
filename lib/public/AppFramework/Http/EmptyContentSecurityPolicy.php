@@ -61,7 +61,6 @@ class EmptyContentSecurityPolicy {
 
 	/**
 	 * @param bool $state
-	 * @return EmptyContentSecurityPolicy
 	 * @since 24.0.0
 	 */
 	public function useStrictDynamic(bool $state = false): self {
@@ -73,7 +72,6 @@ class EmptyContentSecurityPolicy {
 	 * In contrast to `useStrictDynamic` this only sets strict-dynamic on script-src-elem
 	 * Meaning only grants trust to all imports of scripts that were loaded in `<script>` tags, and thus weakens less the CSP.
 	 * @param bool $state
-	 * @return EmptyContentSecurityPolicy
 	 * @since 28.0.0
 	 */
 	public function useStrictDynamicOnScripts(bool $state = false): self {

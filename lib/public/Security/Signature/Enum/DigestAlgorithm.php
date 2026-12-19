@@ -26,7 +26,6 @@ enum DigestAlgorithm: string {
 	/**
 	 * returns hashing algorithm to be used when generating digest
 	 *
-	 * @return string
 	 * @since 33.0.0
 	 */
 	public function getHashingAlgorithm(): string {

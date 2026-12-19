@@ -31,7 +31,6 @@ interface IOCMDiscoveryService {
 	 * @param string $remote address of the remote provider
 	 * @param bool $skipCache ignore cache, refresh data
 	 *
-	 * @return IOCMProvider
 	 * @throws OCMProviderException if no valid discovery data can be returned
 	 * @since 28.0.0
 	 * @since 32.0.0 returns ICapabilityAwareOCMProvider instead of IOCMProvider
@@ -47,7 +46,6 @@ interface IOCMDiscoveryService {
 	 * @param bool $fullDetails complete details, including public keys.
 	 *                          Set to FALSE for client (capabilities) purpose.
 	 *
-	 * @return IOCMProvider
 	 * @since 33.0.0
 	 */
 	public function getLocalOCMProvider(bool $fullDetails = true): IOCMProvider;

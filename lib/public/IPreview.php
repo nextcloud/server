@@ -69,7 +69,6 @@ interface IPreview {
 	 * @param IPreview::MODE_* $mode
 	 * @param string $mimeType To force a given mimetype for the file (files_versions needs this)
 	 * @param bool $cacheResult Whether to cache the preview on the filesystem. Default to true. Can be useful to set to false to limit the amount of stored previews.
-	 * @return ISimpleFile
 	 * @throws NotFoundException
 	 * @throws \InvalidArgumentException if the preview would be invalid (in case the original image is invalid)
 	 * @since 11.0.0 - \InvalidArgumentException was added in 12.0.0

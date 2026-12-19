@@ -86,7 +86,6 @@ interface File extends Node {
 	/**
 	 * Get the extension of this file
 	 *
-	 * @return string
 	 * @since 15.0.0
 	 */
 	#[\Override]

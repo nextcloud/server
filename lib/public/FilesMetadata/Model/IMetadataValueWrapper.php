@@ -80,7 +80,6 @@ interface IMetadataValueWrapper extends JsonSerializable {
 	 *
 	 * @param string $type value type
 	 *
-	 * @return bool
 	 * @see self::TYPE_INT
 	 * @see self::TYPE_FLOAT
 	 * @see self::TYPE_BOOL
@@ -97,7 +96,6 @@ interface IMetadataValueWrapper extends JsonSerializable {
 	 *
 	 * @param string $type value type
 	 *
-	 * @return self
 	 * @throws FilesMetadataTypeException if type cannot be confirmed
 	 * @see self::TYPE_INT
 	 * @see self::TYPE_BOOL
@@ -115,7 +113,6 @@ interface IMetadataValueWrapper extends JsonSerializable {
 	 *
 	 * @param string $value string to be set as value
 	 *
-	 * @return self
 	 * @throws FilesMetadataTypeException if wrapper was not set to store a string
 	 * @since 28.0.0
 	 */
@@ -126,7 +123,6 @@ interface IMetadataValueWrapper extends JsonSerializable {
 	 *
 	 * @param int $value int to be set as value
 	 *
-	 * @return self
 	 * @throws FilesMetadataTypeException if wrapper was not set to store an int
 	 * @since 28.0.0
 	 */
@@ -137,7 +133,6 @@ interface IMetadataValueWrapper extends JsonSerializable {
 	 *
 	 * @param float $value float to be set as value
 	 *
-	 * @return self
 	 * @throws FilesMetadataTypeException if wrapper was not set to store a float
 	 * @since 28.0.0
 	 */
@@ -148,7 +143,6 @@ interface IMetadataValueWrapper extends JsonSerializable {
 	 *
 	 * @param bool $value bool to be set as value
 	 *
-	 * @return self
 	 * @throws FilesMetadataTypeException if wrapper was not set to store a bool
 	 * @since 28.0.0
 	 */
@@ -159,7 +153,6 @@ interface IMetadataValueWrapper extends JsonSerializable {
 	 *
 	 * @param array $value array to be set as value
 	 *
-	 * @return self
 	 * @throws FilesMetadataTypeException if wrapper was not set to store an array
 	 * @since 28.0.0
 	 */
@@ -170,7 +163,6 @@ interface IMetadataValueWrapper extends JsonSerializable {
 	 *
 	 * @param string[] $value string list to be set as value
 	 *
-	 * @return self
 	 * @throws FilesMetadataTypeException if wrapper was not set to store a string list
 	 * @since 28.0.0
 	 */
@@ -181,7 +173,6 @@ interface IMetadataValueWrapper extends JsonSerializable {
 	 *
 	 * @param int[] $value int list to be set as value
 	 *
-	 * @return self
 	 * @throws FilesMetadataTypeException if wrapper was not set to store an int list
 	 * @since 28.0.0
 	 */
@@ -279,7 +270,6 @@ interface IMetadataValueWrapper extends JsonSerializable {
 	 *
 	 * @param string $etag etag value
 	 *
-	 * @return self
 	 * @since 29.0.0
 	 */
 	public function setEtag(string $etag): self;
@@ -287,7 +277,6 @@ interface IMetadataValueWrapper extends JsonSerializable {
 	/**
 	 * @param bool $indexed TRUE to set the stored value as an indexed value
 	 *
-	 * @return self
 	 * @since 28.0.0
 	 */
 	public function setIndexed(bool $indexed): self;
@@ -306,7 +295,6 @@ interface IMetadataValueWrapper extends JsonSerializable {
 	 *
 	 * @param int $permission edit permission
 	 *
-	 * @return self
 	 * @since 28.0.0
 	 */
 	public function setEditPermission(int $permission): self;
@@ -325,7 +313,6 @@ interface IMetadataValueWrapper extends JsonSerializable {
 	 *
 	 * @param array $data serialized version of the object
 	 *
-	 * @return self
 	 * @see jsonSerialize
 	 * @since 28.0.0
 	 */

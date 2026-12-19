@@ -36,7 +36,6 @@ interface IProvider {
 	 * provider handles
 	 *
 	 * @since 30.0.0
-	 * @return string
 	 */
 	public function getTaskTypeId(): string;
 

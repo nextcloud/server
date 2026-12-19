@@ -23,7 +23,6 @@ interface IBroker {
 	/**
 	 * Check if the Talk backend is available
 	 *
-	 * @return bool
 	 * @since 24.0.0
 	 */
 	public function hasBackend(): bool;
@@ -31,7 +30,6 @@ interface IBroker {
 	/**
 	 * Create a new instance of the objects object for specifics of a new conversation
 	 *
-	 * @return IConversationOptions
 	 * @throws NoBackendException when Talk is not available
 	 * @since 24.0.0
 	 */
@@ -47,7 +45,6 @@ interface IBroker {
 	 * @param IUser[] $moderators
 	 * @param IConversationOptions|null $options optional configuration for the conversation
 	 *
-	 * @return IConversation
 	 * @throws NoBackendException when Talk is not available
 	 * @since 24.0.0
 	 */
@@ -60,7 +57,6 @@ interface IBroker {
 	 *
 	 * @param string $id conversation id
 	 *
-	 * @return void
 	 * @throws NoBackendException when Talk is not available
 	 * @since 26.0.0
 	 */
@@ -71,7 +67,6 @@ interface IBroker {
 	 *
 	 * Also returns false when no backend is available
 	 *
-	 * @return bool
 	 * @since 34.0.0
 	 */
 	public function isAllowedToCreateConversations(): bool;
@@ -81,7 +76,6 @@ interface IBroker {
 	 *
 	 * Also returns false when no backend is available
 	 *
-	 * @return bool
 	 * @since 34.0.0
 	 */
 	public function isEnabledForUser(): bool;

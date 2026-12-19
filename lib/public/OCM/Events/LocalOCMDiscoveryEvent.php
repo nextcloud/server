@@ -58,8 +58,6 @@ class LocalOCMDiscoveryEvent extends Event {
 	/**
 	 * Returns the ocm provider.
 	 *
-	 * @return IOCMProvider
-	 *
 	 * @since 35.0.0
 	 */
 	public function getProvider(): IOCMProvider {

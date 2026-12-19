@@ -17,7 +17,6 @@ interface IContentProvider {
 	/**
 	 * The ID of the provider
 	 *
-	 * @return string
 	 * @since 32.0.0
 	 */
 	public function getId(): string;
@@ -25,7 +24,6 @@ interface IContentProvider {
 	/**
 	 * The ID of the app making the provider avaialble
 	 *
-	 * @return string
 	 * @since 32.0.0
 	 */
 	public function getAppId(): string;
@@ -34,7 +32,6 @@ interface IContentProvider {
 	 * The absolute URL to the content item
 	 *
 	 * @param string $id
-	 * @return string
 	 * @since 32.0.0
 	 */
 	public function getItemUrl(string $id): string;
@@ -42,7 +39,6 @@ interface IContentProvider {
 	/**
 	 * Starts the initial import of content items into context chat
 	 *
-	 * @return void
 	 * @since 32.0.0
 	 */
 	public function triggerInitialImport(): void;

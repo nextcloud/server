@@ -21,7 +21,6 @@ interface INotifier {
 	/**
 	 * Identifier of the notifier, only use [a-z0-9_]
 	 *
-	 * @return string
 	 * @since 17.0.0
 	 */
 	public function getID(): string;
@@ -29,7 +28,6 @@ interface INotifier {
 	/**
 	 * Human-readable name describing the notifier
 	 *
-	 * @return string
 	 * @since 17.0.0
 	 */
 	public function getName(): string;
@@ -37,7 +35,6 @@ interface INotifier {
 	/**
 	 * @param INotification $notification
 	 * @param string $languageCode The code of the language that should be used to prepare the notification
-	 * @return INotification
 	 * @throws UnknownNotificationException When the notification was not prepared by a notifier
 	 * @throws AlreadyProcessedException When the notification is not needed anymore and should be deleted
 	 * @throws IncompleteParsedNotificationException Only to be thrown by the {@see IManager}

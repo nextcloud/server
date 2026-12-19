@@ -20,8 +20,6 @@ interface IAvailabilityCoordinator {
 	/**
 	 * Check if the feature is enabled on this instance
 	 *
-	 * @return bool
-	 *
 	 * @since 28.0.0
 	 */
 	public function isEnabled(): bool;
@@ -44,7 +42,6 @@ interface IAvailabilityCoordinator {
 	 * Is the absence in effect at this moment
 	 *
 	 * @param IOutOfOfficeData $data
-	 * @return bool
 	 * @since 28.0.0
 	 */
 	public function isInEffect(IOutOfOfficeData $data): bool;

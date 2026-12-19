@@ -16,7 +16,6 @@ interface IContentManager {
 	/**
 	 * Checks if the context chat app is enabled or not
 	 *
-	 * @return bool
 	 * @since 32.0.0
 	 */
 	public function isContextChatAvailable(): bool;
@@ -25,7 +24,6 @@ interface IContentManager {
 	 * @param string $appId
 	 * @param string $providerId
 	 * @param class-string<IContentProvider> $providerClass
-	 * @return void
 	 * @since 32.0.0
 	 */
 	public function registerContentProvider(string $appId, string $providerId, string $providerClass): void;
@@ -33,7 +31,6 @@ interface IContentManager {
 	/**
 	 * Emits an event to collect all content providers
 	 *
-	 * @return void
 	 * @since 32.0.0
 	 */
 	public function collectAllContentProviders(): void;
@@ -43,7 +40,6 @@ interface IContentManager {
 	 *
 	 * @param string $appId
 	 * @param ContentItem[] $items
-	 * @return void
 	 * @since 32.0.0
 	 */
 	public function submitContent(string $appId, array $items): void;
@@ -59,7 +55,6 @@ interface IContentManager {
 	 * @param string $itemId
 	 * @param Type\UpdateAccessOp::* $op
 	 * @param array $userIds
-	 * @return void
 	 * @since 32.0.0
 	 */
 	public function updateAccess(string $appId, string $providerId, string $itemId, string $op, array $userIds): void;
@@ -72,7 +67,6 @@ interface IContentManager {
 	 * @param string $providerId
 	 * @param Type\UpdateAccessOp::* $op
 	 * @param array $userIds
-	 * @return void
 	 * @since 32.0.0
 	 */
 	public function updateAccessProvider(string $appId, string $providerId, string $op, array $userIds): void;
@@ -86,7 +80,6 @@ interface IContentManager {
 	 * @param string $providerId
 	 * @param string $itemId
 	 * @param array $userIds
-	 * @return void
 	 * @since 32.0.0
 	 */
 	public function updateAccessDeclarative(string $appId, string $providerId, string $itemId, array $userIds): void;
@@ -97,7 +90,6 @@ interface IContentManager {
 	 *
 	 * @param string $appId
 	 * @param string $providerId
-	 * @return void
 	 * @since 32.0.0
 	 */
 	public function deleteProvider(string $appId, string $providerId): void;
@@ -108,7 +100,6 @@ interface IContentManager {
 	 * @param string $appId
 	 * @param string $providerId
 	 * @param string[] $itemIds
-	 * @return void
 	 * @since 32.0.0
 	 */
 	public function deleteContent(string $appId, string $providerId, array $itemIds): void;

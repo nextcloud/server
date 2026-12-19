@@ -196,7 +196,6 @@ interface IAccountManager {
 	 * @since 15.0.0
 	 *
 	 * @param IUser $user
-	 * @return IAccount
 	 */
 	public function getAccount(IUser $user): IAccount;
 
@@ -218,7 +217,6 @@ interface IAccountManager {
 	 *                         search even if a property name was given e.g. email property and email
 	 *                         collection)
 	 * @param string[] $values
-	 * @return array
 	 *
 	 * @since 21.0.0
 	 */

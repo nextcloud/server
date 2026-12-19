@@ -15,7 +15,6 @@ namespace OCP\AppFramework\Http\Template;
 interface IMenuAction {
 	/**
 	 * @since 14.0.0
-	 * @return string
 	 */
 	public function getId(): string;
 
@@ -23,7 +22,6 @@ interface IMenuAction {
 	 * The translated label of the menu item.
 	 *
 	 * @since 14.0.0
-	 * @return string
 	 */
 	public function getLabel(): string;
 
@@ -31,13 +29,11 @@ interface IMenuAction {
 	 * The link this menu item points to.
 	 *
 	 * @since 14.0.0
-	 * @return string
 	 */
 	public function getLink(): string;
 
 	/**
 	 * @since 14.0.0
-	 * @return int
 	 */
 	public function getPriority(): int;
 
@@ -46,7 +42,6 @@ interface IMenuAction {
 	 * The returned HTML will be wrapped within a listitem element (`<li>...</li>`).
 	 *
 	 * @since 14.0.0
-	 * @return string
 	 */
 	public function render(): string;
 }

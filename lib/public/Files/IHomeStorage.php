@@ -22,7 +22,6 @@ interface IHomeStorage extends IStorage {
 	/**
 	 * Get the user for this home storage
 	 *
-	 * @return IUser
 	 * @since 28.0.0
 	 */
 	public function getUser(): IUser;

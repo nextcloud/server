@@ -75,8 +75,6 @@ interface IPreparedStatement {
 	 * @param mixed $value
 	 * @param int $type
 	 *
-	 * @return bool
-	 *
 	 * @throws Exception
 	 *
 	 * @since 21.0.0
@@ -89,8 +87,6 @@ interface IPreparedStatement {
 	 * @param int $type
 	 * @param int|null $length
 	 *
-	 * @return bool
-	 *
 	 * @throws Exception
 	 *
 	 * @since 21.0.0
@@ -100,16 +96,12 @@ interface IPreparedStatement {
 	/**
 	 * @param mixed[]|null $params
 	 *
-	 * @return IResult
-	 *
 	 * @since 21.0.0
 	 * @throws Exception
 	 */
 	public function execute($params = null): IResult;
 
 	/**
-	 * @return int
-	 *
 	 * @since 21.0.0
 	 *
 	 * @throws Exception

@@ -46,7 +46,6 @@ interface IRuleMatcher extends IFileCheck {
 	 * returns the entity which might provide more information, depending on
 	 * the interfaces it implements
 	 *
-	 * @return IEntity
 	 * @since 18.0.0
 	 */
 	public function getEntity(): IEntity;

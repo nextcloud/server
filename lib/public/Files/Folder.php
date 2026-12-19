@@ -174,7 +174,6 @@ interface Folder extends Node {
 	 * instead and select the correct node from the result.
 	 *
 	 * @param int $id
-	 * @return Node|null
 	 * @since 29.0.0
 	 */
 	public function getFirstNodeById(int $id): ?Node;

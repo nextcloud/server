@@ -30,7 +30,6 @@ use function class_exists;
  *
  * @param string|null $appId optional parameter to acquire the app-specific logger
  *
- * @return LoggerInterface
  * @since 24.0.0
  */
 function logger(?string $appId = null): LoggerInterface {

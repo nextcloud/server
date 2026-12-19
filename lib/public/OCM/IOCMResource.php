@@ -31,7 +31,6 @@ interface IOCMResource extends JsonSerializable {
 	/**
 	 * get name of the resource
 	 *
-	 * @return string
 	 * @since 28.0.0
 	 */
 	public function getName(): string;

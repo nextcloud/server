@@ -37,7 +37,6 @@ class TextPlainResponse extends Response {
 
 	/**
 	 * Returns the text
-	 * @return string
 	 * @since 22.0.0
 	 * @throws \Exception If data could not get encoded
 	 */

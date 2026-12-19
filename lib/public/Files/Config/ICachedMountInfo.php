@@ -18,7 +18,6 @@ use OCP\IUser;
  */
 interface ICachedMountInfo {
 	/**
-	 * @return IUser
 	 * @since 9.0.0
 	 */
 	public function getUser(): IUser;
@@ -58,7 +57,6 @@ interface ICachedMountInfo {
 	/**
 	 * Get the internal path (within the storage) of the root of the mount
 	 *
-	 * @return string
 	 * @since 11.0.0
 	 */
 	public function getRootInternalPath(): string;
@@ -66,7 +64,6 @@ interface ICachedMountInfo {
 	/**
 	 * Get the class of the mount provider that this mount originates from
 	 *
-	 * @return string
 	 * @since 24.0.0
 	 */
 	public function getMountProvider(): string;
@@ -74,7 +71,6 @@ interface ICachedMountInfo {
 	/**
 	 * Get a key that uniquely identifies the mount
 	 *
-	 * @return string
 	 * @since 28.0.0
 	 */
 	public function getKey(): string;

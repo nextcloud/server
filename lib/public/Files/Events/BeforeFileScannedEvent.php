@@ -29,7 +29,6 @@ class BeforeFileScannedEvent extends Event {
 	}
 
 	/**
-	 * @return string
 	 * @since 18.0.0
 	 */
 	public function getAbsolutePath(): string {

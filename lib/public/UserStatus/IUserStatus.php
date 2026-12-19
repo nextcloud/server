@@ -92,7 +92,6 @@ interface IUserStatus {
 	/**
 	 * Get the user this status is connected to
 	 *
-	 * @return string
 	 * @since 20.0.0
 	 */
 	public function getUserId():string;
@@ -112,7 +111,6 @@ interface IUserStatus {
 	/**
 	 * Get a custom message provided by the user
 	 *
-	 * @return string|null
 	 * @since 20.0.0
 	 */
 	public function getMessage():?string;
@@ -120,7 +118,6 @@ interface IUserStatus {
 	/**
 	 * Get a custom icon provided by the user
 	 *
-	 * @return string|null
 	 * @since 20.0.0
 	 */
 	public function getIcon():?string;
@@ -128,7 +125,6 @@ interface IUserStatus {
 	/**
 	 * Gets the time that the custom status will be cleared at
 	 *
-	 * @return DateTimeImmutable|null
 	 * @since 20.0.0
 	 */
 	public function getClearAt():?DateTimeImmutable;

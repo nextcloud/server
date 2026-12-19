@@ -19,7 +19,6 @@ interface ILinkAction extends IAction {
 
 	/**
 	 * @since 12.0
-	 * @return string
 	 */
 	public function getHref(): string;
 }

@@ -15,21 +15,18 @@ namespace OCP\Authentication;
 interface IAlternativeLogin {
 	/**
 	 * Label shown on the login option
-	 * @return string
 	 * @since 20.0.0
 	 */
 	public function getLabel(): string;
 
 	/**
 	 * Relative link to the login option
-	 * @return string
 	 * @since 20.0.0
 	 */
 	public function getLink(): string;
 
 	/**
 	 * CSS classes added to the alternative login option on the login screen
-	 * @return string
 	 * @since 20.0.0
 	 */
 	public function getClass(): string;

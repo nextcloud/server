@@ -29,7 +29,6 @@ class BeforeUserDeletedEvent extends Event {
 	}
 
 	/**
-	 * @return IUser
 	 * @since 18.0.0
 	 */
 	public function getUser(): IUser {

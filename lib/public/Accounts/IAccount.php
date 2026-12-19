@@ -28,7 +28,6 @@ interface IAccount extends \JsonSerializable {
 	 * @param string $scope Must be one of the VISIBILITY_ prefixed constants of \OCP\Accounts\IAccountManager
 	 * @param string $verified \OCP\Accounts\IAccountManager::NOT_VERIFIED | \OCP\Accounts\IAccountManager::VERIFICATION_IN_PROGRESS | \OCP\Accounts\IAccountManager::VERIFIED
 	 * @param string $verificationData Optional, defaults to empty string. Since @22.0.0.
-	 * @return IAccount
 	 */
 	public function setProperty(string $property, string $value, string $scope, string $verified, string $verificationData = ''): IAccount;
 
@@ -38,7 +37,6 @@ interface IAccount extends \JsonSerializable {
 	 * @since 15.0.0
 	 *
 	 * @param string $property Must be one of the PROPERTY_ prefixed constants of \OCP\Accounts\IAccountManager
-	 * @return IAccountProperty
 	 * @throws PropertyDoesNotExistException
 	 */
 	public function getProperty(string $property): IAccountProperty;
@@ -143,8 +141,6 @@ interface IAccount extends \JsonSerializable {
 	 * Get the related user for the account data
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return IUser
 	 */
 	public function getUser(): IUser;
 }

@@ -30,7 +30,6 @@ class ShapeDescriptor implements \JsonSerializable {
 	}
 
 	/**
-	 * @return string
 	 * @since 30.0.0
 	 */
 	public function getName(): string {
@@ -38,7 +37,6 @@ class ShapeDescriptor implements \JsonSerializable {
 	}
 
 	/**
-	 * @return string
 	 * @since 30.0.0
 	 */
 	public function getDescription(): string {
@@ -46,7 +44,6 @@ class ShapeDescriptor implements \JsonSerializable {
 	}
 
 	/**
-	 * @return EShapeType
 	 * @since 30.0.0
 	 */
 	public function getShapeType(): EShapeType {

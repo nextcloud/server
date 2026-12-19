@@ -18,7 +18,6 @@ interface ICacheFactory {
 	/**
 	 * Check if any memory cache backend is available
 	 *
-	 * @return bool
 	 * @since 7.0.0
 	 */
 	public function isAvailable(): bool;
@@ -26,7 +25,6 @@ interface ICacheFactory {
 	/**
 	 * Check if a local memory cache backend is available
 	 *
-	 * @return bool
 	 * @since 14.0.0
 	 */
 	public function isLocalCacheAvailable(): bool;
@@ -35,7 +33,6 @@ interface ICacheFactory {
 	 * create a cache instance for storing locks
 	 *
 	 * @param string $prefix
-	 * @return IMemcache
 	 * @since 13.0.0
 	 */
 	public function createLocking(string $prefix = ''): IMemcache;
@@ -44,7 +41,6 @@ interface ICacheFactory {
 	 * create a distributed cache instance
 	 *
 	 * @param string $prefix
-	 * @return ICache
 	 * @since 13.0.0
 	 */
 	public function createDistributed(string $prefix = ''): ICache;
@@ -53,7 +49,6 @@ interface ICacheFactory {
 	 * create a local cache instance
 	 *
 	 * @param string $prefix
-	 * @return ICache
 	 * @since 13.0.0
 	 */
 	public function createLocal(string $prefix = ''): ICache;
@@ -69,7 +64,6 @@ interface ICacheFactory {
 	 * caches, there is no data exchange between the instances.
 	 *
 	 * @param int $capacity maximum number of cache keys
-	 * @return ICache
 	 * @since 28.0.0
 	 */
 	public function createInMemory(int $capacity = 512): ICache;

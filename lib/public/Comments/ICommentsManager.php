@@ -214,7 +214,6 @@ interface ICommentsManager {
 	 * @param string $objectId
 	 * @param int $lastRead
 	 * @param string $verb
-	 * @return int
 	 * @since 21.0.0
 	 * @deprecated 24.0.0 - Use getNumberOfCommentsWithVerbsForObjectSinceComment instead
 	 */
@@ -225,7 +224,6 @@ interface ICommentsManager {
 	 * @param string $objectId
 	 * @param int $lastRead
 	 * @param string[] $verbs
-	 * @return int
 	 * @since 24.0.0
 	 */
 	public function getNumberOfCommentsWithVerbsForObjectSinceComment(string $objectType, string $objectId, int $lastRead, array $verbs): int;
@@ -235,7 +233,6 @@ interface ICommentsManager {
 	 * @param string $objectId
 	 * @param \DateTime $beforeDate
 	 * @param string $verb
-	 * @return int
 	 * @since 21.0.0
 	 */
 	public function getLastCommentBeforeDate(string $objectType, string $objectId, \DateTime $beforeDate, string $verb = ''): int;
@@ -305,7 +302,6 @@ interface ICommentsManager {
 	 * @param string $actorType
 	 * @param string $actorId
 	 * @param string $reaction
-	 * @return IComment
 	 * @throws NotFoundException
 	 * @throws PreConditionNotMetException
 	 * @since 24.0.0
@@ -342,7 +338,6 @@ interface ICommentsManager {
 	/**
 	 * Support reactions
 	 *
-	 * @return bool
 	 * @since 24.0.0
 	 */
 	public function supportReactions(): bool;

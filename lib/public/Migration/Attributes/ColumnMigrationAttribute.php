@@ -46,7 +46,6 @@ class ColumnMigrationAttribute extends MigrationAttribute {
 	}
 
 	/**
-	 * @return string
 	 * @since 30.0.0
 	 */
 	public function getName(): string {
@@ -65,7 +64,6 @@ class ColumnMigrationAttribute extends MigrationAttribute {
 	}
 
 	/**
-	 * @return ColumnType|null
 	 * @since 30.0.0
 	 */
 	public function getType(): ?ColumnType {
@@ -87,7 +85,6 @@ class ColumnMigrationAttribute extends MigrationAttribute {
 	}
 
 	/**
-	 * @return array
 	 * @since 30.0.0
 	 */
 	#[\Override]

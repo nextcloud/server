@@ -22,8 +22,6 @@ interface IProvidesPersonalSettings extends IProvider {
 	/**
 	 * @param IUser $user
 	 *
-	 * @return IPersonalProviderSettings
-	 *
 	 * @since 15.0.0
 	 */
 	public function getPersonalSettings(IUser $user): IPersonalProviderSettings;

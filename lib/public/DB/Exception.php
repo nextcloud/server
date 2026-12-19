@@ -129,7 +129,6 @@ class Exception extends BaseException {
 	public const REASON_LOCK_WAIT_TIMEOUT = 15;
 
 	/**
-	 * @return int|null
 	 * @psalm-return Exception::REASON_*
 	 * @since 21.0.0
 	 */

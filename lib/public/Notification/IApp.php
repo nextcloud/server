@@ -29,7 +29,6 @@ interface IApp {
 
 	/**
 	 * @param INotification $notification
-	 * @return int
 	 * @since 9.0.0
 	 */
 	public function getCount(INotification $notification): int;

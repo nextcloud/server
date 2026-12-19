@@ -48,7 +48,6 @@ interface IFilesMetadata extends JsonSerializable {
 	/**
 	 * returns the storage id linked to this metadata
 	 *
-	 * @return int
 	 * @since 36.0.0
 	 */
 	public function getStorageId(): int;
@@ -100,7 +99,6 @@ interface IFilesMetadata extends JsonSerializable {
 	 *
 	 * @param string $key metadata key
 	 *
-	 * @return bool
 	 * @since 28.0.0
 	 */
 	public function isIndex(string $key): bool;
@@ -109,7 +107,6 @@ interface IFilesMetadata extends JsonSerializable {
 	 * returns file etag stored during the last update of the metadata key
 	 *
 	 * @param string $key metadata key
-	 * @return string
 	 * @since 29.0.0
 	 */
 	public function getEtag(string $key): string;
@@ -139,7 +136,6 @@ interface IFilesMetadata extends JsonSerializable {
 	 *
 	 * @param string $key metadata key
 	 *
-	 * @return int
 	 * @since 28.0.0
 	 */
 	public function getEditPermission(string $key): int;
@@ -253,7 +249,6 @@ interface IFilesMetadata extends JsonSerializable {
 	 * @param string $value metadata value
 	 * @param bool $index set TRUE if value must be indexed
 	 *
-	 * @return self
 	 * @since 28.0.0
 	 */
 	public function setString(string $key, string $value, bool $index = false): self;
@@ -265,7 +260,6 @@ interface IFilesMetadata extends JsonSerializable {
 	 * @param int $value metadata value
 	 * @param bool $index set TRUE if value must be indexed
 	 *
-	 * @return self
 	 * @since 28.0.0
 	 */
 	public function setInt(string $key, int $value, bool $index = false): self;
@@ -276,7 +270,6 @@ interface IFilesMetadata extends JsonSerializable {
 	 * @param string $key metadata key
 	 * @param float $value metadata value
 	 *
-	 * @return self
 	 * @since 28.0.0
 	 */
 	public function setFloat(string $key, float $value): self;
@@ -288,7 +281,6 @@ interface IFilesMetadata extends JsonSerializable {
 	 * @param bool $value metadata value
 	 * @param bool $index set TRUE if value must be indexed
 	 *
-	 * @return self
 	 * @since 28.0.0
 	 */
 	public function setBool(string $key, bool $value, bool $index = false): self;
@@ -299,7 +291,6 @@ interface IFilesMetadata extends JsonSerializable {
 	 * @param string $key metadata key
 	 * @param array $value metadata value
 	 *
-	 * @return self
 	 * @since 28.0.0
 	 */
 	public function setArray(string $key, array $value): self;
@@ -311,7 +302,6 @@ interface IFilesMetadata extends JsonSerializable {
 	 * @param string[] $value metadata value
 	 * @param bool $index set TRUE if each values from the list must be indexed
 	 *
-	 * @return self
 	 * @since 28.0.0
 	 */
 	public function setStringList(string $key, array $value, bool $index = false): self;
@@ -323,7 +313,6 @@ interface IFilesMetadata extends JsonSerializable {
 	 * @param int[] $value metadata value
 	 * @param bool $index set TRUE if each values from the list must be indexed
 	 *
-	 * @return self
 	 * @since 28.0.0
 	 */
 	public function setIntList(string $key, array $value, bool $index = false): self;
@@ -333,7 +322,6 @@ interface IFilesMetadata extends JsonSerializable {
 	 *
 	 * @param string $key metadata key
 	 *
-	 * @return self
 	 * @since 28.0.0
 	 */
 	public function unset(string $key): self;
@@ -343,7 +331,6 @@ interface IFilesMetadata extends JsonSerializable {
 	 *
 	 * @param string $keyPrefix metadata key prefix
 	 *
-	 * @return self
 	 * @since 28.0.0
 	 */
 	public function removeStartsWith(string $keyPrefix): self;
@@ -369,7 +356,6 @@ interface IFilesMetadata extends JsonSerializable {
 	 *
 	 * @param array $data serialized version of the object
 	 *
-	 * @return self
 	 * @see jsonSerialize
 	 * @since 28.0.0
 	 */

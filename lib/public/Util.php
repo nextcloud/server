@@ -192,7 +192,6 @@ class Util {
 	/**
 	 * Return the list of scripts injected to the page
 	 *
-	 * @return array
 	 * @since 24.0.0
 	 */
 	public static function getScripts(): array {
@@ -492,7 +491,6 @@ class Util {
 	 * Character '/' is preserved as is.
 	 *
 	 * @param string $component part of URI to encode
-	 * @return string
 	 * @since 6.0.0
 	 */
 	public static function encodePath(string $component): string {

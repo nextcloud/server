@@ -44,7 +44,6 @@ interface IAction {
 	public function setLabel(string $label): IAction;
 
 	/**
-	 * @return string
 	 * @since 9.0.0
 	 */
 	public function getLabel(): string;
@@ -59,7 +58,6 @@ interface IAction {
 	public function setParsedLabel(string $label): IAction;
 
 	/**
-	 * @return string
 	 * @since 9.0.0
 	 */
 	public function getParsedLabel(): string;
@@ -72,7 +70,6 @@ interface IAction {
 	public function setPrimary(bool $primary): IAction;
 
 	/**
-	 * @return bool
 	 * @since 9.0.0
 	 */
 	public function isPrimary(): bool;
@@ -92,25 +89,21 @@ interface IAction {
 	public function setLink(string $link, string $requestType): IAction;
 
 	/**
-	 * @return string
 	 * @since 9.0.0
 	 */
 	public function getLink(): string;
 
 	/**
-	 * @return string
 	 * @since 9.0.0
 	 */
 	public function getRequestType(): string;
 
 	/**
-	 * @return bool
 	 * @since 9.0.0
 	 */
 	public function isValid(): bool;
 
 	/**
-	 * @return bool
 	 * @since 9.0.0
 	 */
 	public function isValidParsed(): bool;

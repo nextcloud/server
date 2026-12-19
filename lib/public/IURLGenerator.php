@@ -59,7 +59,6 @@ interface IURLGenerator {
 	/**
 	 * @param string $routeName
 	 * @param array $arguments
-	 * @return string
 	 * @since 15.0.0
 	 */
 	public function linkToOCSRouteAbsolute(string $routeName, array $arguments = []): string;
@@ -103,7 +102,6 @@ interface IURLGenerator {
 	/**
 	 * Returns the URL of the default page based on the system configuration
 	 * and the apps visible for the current user
-	 * @return string
 	 * @since 23.0.0
 	 */
 	public function linkToDefaultPageUrl(): string;
@@ -130,7 +128,6 @@ interface IURLGenerator {
 	/**
 	 * Return the url to the logout action.
 	 *
-	 * @return string
 	 * @since 35.0.0
 	 */
 	public function getLogoutUrl(): string;

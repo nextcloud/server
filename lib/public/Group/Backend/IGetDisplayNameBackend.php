@@ -18,7 +18,6 @@ use OCP\AppFramework\Attribute\Implementable;
 interface IGetDisplayNameBackend {
 	/**
 	 * @param string $gid
-	 * @return string
 	 * @since 17.0.0
 	 */
 	public function getDisplayName(string $gid): string;

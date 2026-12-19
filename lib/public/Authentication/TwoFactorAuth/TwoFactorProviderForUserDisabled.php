@@ -33,7 +33,6 @@ class TwoFactorProviderForUserDisabled extends Event {
 	}
 
 	/**
-	 * @return IUser
 	 * @since 22.0.0
 	 */
 	public function getUser(): IUser {
@@ -41,7 +40,6 @@ class TwoFactorProviderForUserDisabled extends Event {
 	}
 
 	/**
-	 * @return IProvider
 	 * @since 22.0.0
 	 */
 	public function getProvider(): IProvider {

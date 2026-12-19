@@ -26,7 +26,6 @@ interface IRemoteHostValidator {
 	 *
 	 * @param string $host hostname of the remote server, IPv4 or IPv6 address
 	 *
-	 * @return bool
 	 * @since 26.0.0
 	 */
 	public function isValid(string $host): bool;

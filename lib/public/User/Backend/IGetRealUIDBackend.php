@@ -22,7 +22,6 @@ interface IGetRealUIDBackend {
 	 *
 	 * @since 17.0.0
 	 * @param string $uid
-	 * @return string
 	 */
 	public function getRealUID(string $uid): string;
 }
