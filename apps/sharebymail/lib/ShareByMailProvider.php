@@ -152,30 +152,25 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 	 * create activity if a file/folder was shared by mail
 	 */
 	protected function createShareActivity(IShare $share, string $type = 'share'): void {
-		$userFolder = $this->rootFolder->getUserFolder($share->getSharedBy());
+		$fileId = $share->getNodeId();
+		$path = $this->getRelativePathForUser($share->getSharedBy(), $fileId);
 
 		$this->publishActivity(
 			$type === 'share' ? Activity::SUBJECT_SHARED_EMAIL_SELF : Activity::SUBJECT_UNSHARED_EMAIL_SELF,
-			[$userFolder->getRelativePath($share->getNode()->getPath()), $share->getSharedWith()],
+			[$path, $share->getSharedWith()],
 			$share->getSharedBy(),
-			$share->getNode()->getId(),
-			(string)$userFolder->getRelativePath($share->getNode()->getPath())
+			$fileId,
+			$path
 		);
 
 		if ($share->getShareOwner() !== $share->getSharedBy()) {
-			$ownerFolder = $this->rootFolder->getUserFolder($share->getShareOwner());
-			$fileId = $share->getNode()->getId();
-			$node = $ownerFolder->getFirstNodeById($fileId);
-			if ($node === null) {
-				throw new \LogicException("Unable to find node $fileId asociated with the share");
-			}
-			$ownerPath = $node->getPath();
+			$ownerPath = $this->getRelativePathForUser($share->getShareOwner(), $fileId);
 			$this->publishActivity(
 				$type === 'share' ? Activity::SUBJECT_SHARED_EMAIL_BY : Activity::SUBJECT_UNSHARED_EMAIL_BY,
-				[$ownerFolder->getRelativePath($ownerPath), $share->getSharedWith(), $share->getSharedBy()],
+				[$ownerPath, $share->getSharedWith(), $share->getSharedBy()],
 				$share->getShareOwner(),
 				$fileId,
-				(string)$ownerFolder->getRelativePath($ownerPath)
+				$ownerPath
 			);
 		}
 	}
@@ -184,25 +179,41 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 	 * create activity if a file/folder was shared by mail
 	 */
 	protected function createPasswordSendActivity(IShare $share, string $sharedWith, bool $sendToSelf): void {
-		$userFolder = $this->rootFolder->getUserFolder($share->getSharedBy());
+		$fileId = $share->getNodeId();
+		$path = $this->getRelativePathForUser($share->getSharedBy(), $fileId);
 
 		if ($sendToSelf) {
 			$this->publishActivity(
 				Activity::SUBJECT_SHARED_EMAIL_PASSWORD_SEND_SELF,
-				[$userFolder->getRelativePath($share->getNode()->getPath())],
+				[$path],
 				$share->getSharedBy(),
-				$share->getNode()->getId(),
-				(string)$userFolder->getRelativePath($share->getNode()->getPath())
+				$fileId,
+				$path
 			);
 		} else {
 			$this->publishActivity(
 				Activity::SUBJECT_SHARED_EMAIL_PASSWORD_SEND,
-				[$userFolder->getRelativePath($share->getNode()->getPath()), $sharedWith],
+				[$path, $sharedWith],
 				$share->getSharedBy(),
-				$share->getNode()->getId(),
-				(string)$userFolder->getRelativePath($share->getNode()->getPath())
+				$fileId,
+				$path
 			);
 		}
+	}
+
+	/**
+	 * Path of the file as seen by the given user, which differs from the
+	 * share node's own path when the user is a resharer and not the owner.
+	 *
+	 * @throws \LogicException when the user cannot access the file
+	 */
+	private function getRelativePathForUser(string $userId, int $fileId): string {
+		$userFolder = $this->rootFolder->getUserFolder($userId);
+		$node = $userFolder->getFirstNodeById($fileId);
+		if ($node === null) {
+			throw new \LogicException("Unable to find node $fileId associated with the share");
+		}
+		return (string)$userFolder->getRelativePath($node->getPath());
 	}
 
 	/**

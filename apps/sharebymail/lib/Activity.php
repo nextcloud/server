@@ -143,6 +143,10 @@ class Activity implements IProvider {
 		$parameters = $event->getSubjectParameters();
 		$objectId = $event->getObjectId();
 
+		if (!is_string($parameters[0] ?? null)) {
+			throw new UnknownActivityException('Missing file path');
+		}
+
 		return match ($subject) {
 			self::SUBJECT_SHARED_EMAIL_SELF,
 			self::SUBJECT_UNSHARED_EMAIL_SELF,

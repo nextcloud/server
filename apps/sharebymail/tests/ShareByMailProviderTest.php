@@ -19,6 +19,7 @@ use OCP\Defaults;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
+use OCP\Files\IUserFolder;
 use OCP\Files\Node;
 use OCP\HintException;
 use OCP\IConfig;
@@ -1114,6 +1115,83 @@ class ShareByMailProviderTest extends TestCase {
 		$instance->expects($this->once())->method('removeShareFromTable')->with('42');
 		$instance->expects($this->once())->method('createShareActivity')->with($this->share, 'unshare');
 		$instance->delete($this->share);
+	}
+
+	private function mockUserFolders(array $relativePaths): void {
+		$folders = [];
+		foreach ($relativePaths as $userId => $relativePath) {
+			$absolutePath = '/' . $userId . '/files' . $relativePath;
+			$node = $this->createMock(Node::class);
+			$node->method('getPath')->willReturn($absolutePath);
+			$folder = $this->createMock(IUserFolder::class);
+			$folder->method('getFirstNodeById')->with(42)->willReturn($node);
+			$folder->method('getRelativePath')->willReturnMap([[$absolutePath, $relativePath]]);
+			$folders[$userId] = $folder;
+		}
+		$this->rootFolder->method('getUserFolder')
+			->willReturnCallback(fn (string $userId) => $folders[$userId]);
+	}
+
+	public function testCreateShareActivityForReshareUsesEachUsersPath(): void {
+		$this->share->method('getNodeId')->willReturn(42);
+		$this->share->method('getSharedBy')->willReturn('resharer');
+		$this->share->method('getShareOwner')->willReturn('owner');
+		$this->share->method('getSharedWith')->willReturn('guest@example.com');
+		$this->share->expects($this->never())->method('getNode');
+		$this->mockUserFolders([
+			'resharer' => '/Shared/file.txt',
+			'owner' => '/folder/file.txt',
+		]);
+
+		$instance = $this->getInstance(['publishActivity']);
+		$instance->expects($this->exactly(2))
+			->method('publishActivity')
+			->willReturnCallback(function (string $subject, array $parameters, string $affectedUser, int $fileId, string $filePath): void {
+				$expected = match ($affectedUser) {
+					'resharer' => ['unshared_with_email_self', ['/Shared/file.txt', 'guest@example.com'], '/Shared/file.txt'],
+					'owner' => ['unshared_with_email_by', ['/folder/file.txt', 'guest@example.com', 'resharer'], '/folder/file.txt'],
+				};
+				$this->assertSame($expected, [$subject, $parameters, $filePath]);
+				$this->assertSame(42, $fileId);
+			});
+
+		$this->invokePrivate($instance, 'createShareActivity', [$this->share, 'unshare']);
+	}
+
+	public function testCreateShareActivityThrowsWhenUserCannotAccessFile(): void {
+		$this->share->method('getNodeId')->willReturn(42);
+		$this->share->method('getSharedBy')->willReturn('resharer');
+		$folder = $this->createMock(IUserFolder::class);
+		$folder->method('getFirstNodeById')->with(42)->willReturn(null);
+		$this->rootFolder->method('getUserFolder')->with('resharer')->willReturn($folder);
+
+		$instance = $this->getInstance(['publishActivity']);
+		$instance->expects($this->never())->method('publishActivity');
+
+		$this->expectException(\LogicException::class);
+		$this->invokePrivate($instance, 'createShareActivity', [$this->share, 'unshare']);
+	}
+
+	public static function dataCreatePasswordSendActivity(): array {
+		return [
+			[true, 'shared_with_email_password_send_self', ['/Shared/file.txt']],
+			[false, 'shared_with_email_password_send', ['/Shared/file.txt', 'guest@example.com']],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataCreatePasswordSendActivity')]
+	public function testCreatePasswordSendActivityUsesSharerPath(bool $sendToSelf, string $expectedSubject, array $expectedParameters): void {
+		$this->share->method('getNodeId')->willReturn(42);
+		$this->share->method('getSharedBy')->willReturn('resharer');
+		$this->share->expects($this->never())->method('getNode');
+		$this->mockUserFolders(['resharer' => '/Shared/file.txt']);
+
+		$instance = $this->getInstance(['publishActivity']);
+		$instance->expects($this->once())
+			->method('publishActivity')
+			->with($expectedSubject, $expectedParameters, 'resharer', 42, '/Shared/file.txt');
+
+		$this->invokePrivate($instance, 'createPasswordSendActivity', [$this->share, 'guest@example.com', $sendToSelf]);
 	}
 
 	public function testGetShareById(): void {
