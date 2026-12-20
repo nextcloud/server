@@ -400,6 +400,6 @@
     "More options at %s" : "Meer opties op %s",
     "Due on %s by %s" : "Uiterlijk op %s om %s",
     "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "De synchronisatie van het DAV-systeemadresboek is niet uitgevoerd omdat je instantie meer dan 1000 gebruikers heeft of omdat er een fout is opgetreden. Voer het handmatig uit door \"occ dav:sync-system-addressbook\" aan te roepen.",
-    "Delegate:" : "Gemachtigde:"
+    "Delegate:" : "Gedelegeerde:"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }
