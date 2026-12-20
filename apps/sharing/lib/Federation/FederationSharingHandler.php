@@ -124,6 +124,10 @@ class FederationSharingHandler {
 		} catch (Exception $exception) {
 			$this->connection->rollBack();
 			throw $exception;
+		} finally {
+			// discard the queued PostShareRecipientRemovedEvent, otherwise SendFederatedUnshareListener
+			// would send SHARE_UNSHARED to the remote recipient, which already removed the share
+			$this->sharingManager->discardPendingEvents();
 		}
 
 		$this->logger->info('Remote recipient {recipientId} declined share {shareId}', ['shareId' => $share->id, 'recipientId' => $recipient->id]);
