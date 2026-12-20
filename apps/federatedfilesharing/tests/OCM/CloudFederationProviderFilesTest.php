@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\FederatedFileSharing\Tests\OCM;
 
+use NCU\Sharing\ISharingManager;
 use OC\OCM\OCMSignatoryManager;
 use OCA\FederatedFileSharing\AddressHandler;
 use OCA\FederatedFileSharing\FederatedShareProvider;
@@ -88,6 +89,7 @@ class CloudFederationProviderFilesTest extends TestCase {
 	private IAppConfig&MockObject $appConfig;
 	private IRootFolder&MockObject $rootFolder;
 	private FederationSharingHandler&MockObject $federationSharingHandler;
+	private ISharingManager&MockObject $sharingManager;
 
 	private CloudFederationProviderFiles $provider;
 
@@ -120,6 +122,7 @@ class CloudFederationProviderFilesTest extends TestCase {
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->rootFolder = $this->createMock(IRootFolder::class);
 		$this->federationSharingHandler = $this->createMock(FederationSharingHandler::class);
+		$this->sharingManager = $this->createMock(ISharingManager::class);
 
 		$this->provider = new CloudFederationProviderFiles(
 			$this->appManager,
@@ -148,6 +151,7 @@ class CloudFederationProviderFilesTest extends TestCase {
 			$this->appConfig,
 			$this->rootFolder,
 			$this->federationSharingHandler,
+			$this->sharingManager,
 		);
 	}
 

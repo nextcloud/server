@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace OCA\Sharing\Federation;
 
 use Exception;
+use InvalidArgumentException;
+use NCU\Sharing\Exception\ShareInvalidException;
 use NCU\Sharing\Exception\ShareNotFoundException;
 use NCU\Sharing\ISharingManager;
 use NCU\Sharing\ISharingRegistry;
@@ -17,11 +19,20 @@ use NCU\Sharing\Recipient\ShareRecipient;
 use NCU\Sharing\Share;
 use NCU\Sharing\ShareAccessContext;
 use NCU\Sharing\ShareState;
+use NCU\Sharing\ShareUser;
 use NCU\Sharing\Source\IShareSourceTypeRemote;
+use NCU\Sharing\Source\ShareSource;
+use OC\Core\Sharing\Recipient\GroupShareRecipientType;
+use OC\Core\Sharing\Recipient\UserShareRecipientType;
+use OCP\AppFramework\Http;
 use OCP\Federation\Exceptions\BadRequestException;
+use OCP\Federation\Exceptions\ProviderCouldNotAddShareException;
+use OCP\Federation\ICloudFederationShare;
 use OCP\Federation\ICloudIdManager;
 use OCP\IDBConnection;
+use OCP\IUserManager;
 use OCP\Share\Exceptions\ShareNotFound;
+use OCP\Snowflake\ISnowflakeGenerator;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -35,8 +46,105 @@ class FederationSharingHandler {
 		private readonly IDBConnection $connection,
 		private readonly ICloudIdManager $cloudIdManager,
 		private readonly LoggerInterface $logger,
+		private readonly ShareSourceRemoteMapper $shareSourceRemoteMapper,
+		private readonly IUserManager $userManager,
 		private readonly ISharingRegistry $registry,
+		private readonly ISnowflakeGenerator $snowflakeGenerator,
 	) {
+	}
+
+	/**
+	 * @return string the source value of the ShareSourceRemote
+	 * @throws ProviderCouldNotAddShareException
+	 */
+	public function shareReceived(ICloudFederationShare $federationShare, ?string $accessToken): string {
+		$providerId = $federationShare->getProviderId();
+		$sharedSecret = $federationShare->getShareSecret();
+		$name = $federationShare->getResourceName();
+
+		if ($federationShare->getShareType() === 'group') {
+			$recipientClass = GroupShareRecipientType::class;
+			$shareWith = $federationShare->getShareWith();
+		} else {
+			$recipientClass = UserShareRecipientType::class;
+			$shareWith = $this->userManager->getUserNameFromLoginName($federationShare->getShareWith());
+		}
+
+		if ($providerId === '' || $sharedSecret === '' || $name === '' || $shareWith === '') {
+			throw new ProviderCouldNotAddShareException('server can not add remote share, missing parameter', '', Http::STATUS_BAD_REQUEST);
+		}
+
+		$remoteSourceType = $this->getRemoteSourceTypeByResourceType($federationShare->getResourceType());
+		if (!$remoteSourceType instanceof IShareSourceTypeRemote) {
+			throw new ProviderCouldNotAddShareException('Unsupported resource type: ' . $federationShare->getResourceType(), '', Http::STATUS_BAD_REQUEST);
+		}
+
+		if (!$remoteSourceType->isResourceNameValid($name)) {
+			throw new ProviderCouldNotAddShareException('The resource name is invalid.', '', Http::STATUS_BAD_REQUEST);
+		}
+
+		$owner = $this->getShareUserFromCloudId($federationShare->getOwner());
+		// if no explicit information about the person who created the share was sent
+		// we assume that the share comes from the owner
+		$sharedBy = $federationShare->getSharedBy();
+		$initiator = $sharedBy !== '' ? $this->getShareUserFromCloudId($sharedBy) : $owner;
+
+		$recipient = new ShareRecipient($recipientClass, $shareWith, null, null, $initiator);
+
+		$accessContext = new ShareAccessContext(overrideChecks: true);
+
+		try {
+			$this->connection->beginTransaction();
+
+			// share sources with the same shared secret belong to the same unified share
+			$siblingSourcesRemote = $this->shareSourceRemoteMapper->findBySharedSecret($sharedSecret);
+			// sanity check that the source does not already exist (e.g. previous unshare did not reach this instance)
+			foreach ($siblingSourcesRemote as $siblingSourceRemote) {
+				if ($siblingSourceRemote->providerId === $providerId) {
+					$this->connection->commit();
+					return $siblingSourceRemote->sourceValue;
+				}
+			}
+
+			// ShareSourceRemote ('oc_sharing_share_sources_remote') complements ShareSource ('oc_sharing_share_sources')
+			// if it represents a source from a remote instance, with additional data required by the OCM protocol
+			$sourceRemote = new ShareSourceRemote();
+			$sourceRemote->sourceValue = $this->snowflakeGenerator->nextId();
+			$sourceRemote->providerId = $providerId;
+			$sourceRemote->name = $name;
+			$sourceRemote->sharedSecret = $sharedSecret;
+			$sourceRemote->accessToken = $accessToken;
+
+			// the remote source has no ID on this instance (e.g. its file ID only exists on the other instance),
+			// so we use a unique ID generated on this instance as the source value
+			$source = new ShareSource($remoteSourceType::class, $sourceRemote->sourceValue);
+
+			if ($siblingSourcesRemote === []) {
+				$share = $this->sharingManager->createShareFromRemote($accessContext, $owner, [$source], $recipient);
+			} else {
+				$siblingShare = $this->sharingManager->getShare($accessContext, (string)$siblingSourcesRemote[0]->shareId);
+				if ($siblingShare->owner->userId !== $owner->userId || $siblingShare->owner->instance !== $owner->instance) {
+					throw new ProviderCouldNotAddShareException('The shared secret belongs to another owner.', '', Http::STATUS_BAD_REQUEST);
+				}
+
+				$share = $this->sharingManager->addShareSourceFromRemote($accessContext, $siblingShare, $source);
+			}
+
+			$sourceRemote->shareId = (int)$share->id;
+			$this->shareSourceRemoteMapper->insert($sourceRemote);
+
+			$this->connection->commit();
+		} catch (ShareInvalidException) {
+			$this->connection->rollBack();
+			throw new ProviderCouldNotAddShareException('Recipient does not exist', '', Http::STATUS_BAD_REQUEST);
+		} catch (Exception $exception) {
+			$this->connection->rollBack();
+			throw $exception;
+		}
+
+		$this->logger->info('Received share {providerId} from {owner} as share {shareId}', ['providerId' => $providerId, 'owner' => $federationShare->getOwner(), 'shareId' => $share->id]);
+
+		return $sourceRemote->sourceValue;
 	}
 
 	/**
@@ -166,6 +274,25 @@ class FederationSharingHandler {
 		}
 
 		throw new ShareNotFound();
+	}
+
+	/**
+	 * @throws ProviderCouldNotAddShareException
+	 */
+	private function getShareUserFromCloudId(string $cloudId): ShareUser {
+		try {
+			$resolvedCloudId = $this->cloudIdManager->resolveCloudId($cloudId);
+		} catch (InvalidArgumentException) {
+			throw new ProviderCouldNotAddShareException('Invalid cloud ID: ' . $cloudId, '', Http::STATUS_BAD_REQUEST);
+		}
+
+		$user = $resolvedCloudId->getUser();
+		$remote = $resolvedCloudId->getRemote();
+		if ($user === '' || $remote === '') {
+			throw new ProviderCouldNotAddShareException('Invalid cloud ID: ' . $cloudId, '', Http::STATUS_BAD_REQUEST);
+		}
+
+		return new ShareUser($user, $remote);
 	}
 
 	private function matchesProviderId(string $providerId, Share $share, ShareRecipient $recipient): bool {
