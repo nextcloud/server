@@ -318,6 +318,8 @@
     "Shares from apps or other sources which are not included in internal or external shares." : "Scaireanna ó aipeanna nó ó fhoinsí eile nach bhfuil san áireamh i scaireanna inmheánacha ná seachtracha.",
     "Type names, teams, federated cloud IDs" : "Ainmneacha clóscríofa, foirne, aitheantóirí scamall cónaidhme",
     "Type names or teams" : "Clóscríobh ainmneacha nó foirne",
+    "Type names or federated cloud IDs" : "Clóscríobh ainmneacha nó IDanna néil chónaidhmeacha",
+    "Type names" : "Ainmneacha cineálacha",
     "Type a federated cloud ID" : "Clóscríobh ID scamall cónaidhme",
     "Type an email" : "Clóscríobh ríomhphost",
     "Type an email or federated cloud ID" : "Clóscríobh ríomhphost nó aitheantóir scamall cónaidhme",

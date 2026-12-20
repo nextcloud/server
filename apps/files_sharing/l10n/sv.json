@@ -318,6 +318,8 @@
     "Shares from apps or other sources which are not included in internal or external shares." : "Delningar från appar eller andra källor som inte ingår i interna eller externa delningar.",
     "Type names, teams, federated cloud IDs" : "Skriv namn, team eller federerade moln-ID:n",
     "Type names or teams" : "Skriv namn eller team",
+    "Type names or federated cloud IDs" : "Skriv namn eller federerade moln-ID:n",
+    "Type names" : "Skriv namn",
     "Type a federated cloud ID" : "Skriv ett federerat moln-ID",
     "Type an email" : "Skriv en e-postadress",
     "Type an email or federated cloud ID" : "Skriv en e-postadress eller federerat moln-ID",
