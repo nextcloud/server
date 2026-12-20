@@ -474,7 +474,16 @@ final class SharingManager implements ISharingManager, IEventListener {
 			);
 		}
 
-		$this->backend->addShareRecipient($share->id, $recipient);
+		$recipientId = $this->backend->addShareRecipient($share->id, $recipient);
+		$recipient = new ShareRecipient(
+			$recipient->class,
+			$recipient->value,
+			$recipient->instance,
+			$recipient->secret,
+			$recipient->initiator,
+			$recipient->permissions,
+			$recipientId,
+		);
 
 		$recipients = $share->recipients;
 		$recipients[] = $recipient;
@@ -635,6 +644,8 @@ final class SharingManager implements ISharingManager, IEventListener {
 					$recipient->instance,
 					$secret,
 					$shareRecipient->initiator,
+					$shareRecipient->permissions,
+					$shareRecipient->id,
 				);
 			}
 		}
@@ -796,6 +807,7 @@ final class SharingManager implements ISharingManager, IEventListener {
 					$shareRecipient->secret,
 					$shareRecipient->initiator,
 					$permissions,
+					$shareRecipient->id,
 				);
 
 				break;

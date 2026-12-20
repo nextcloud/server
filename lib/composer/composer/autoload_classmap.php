@@ -101,6 +101,7 @@ return array(
     'NCU\\Sharing\\ShareUserStatus' => $baseDir . '/lib/unstable/Sharing/ShareUserStatus.php',
     'NCU\\Sharing\\Source\\IShareSourceMetadata' => $baseDir . '/lib/unstable/Sharing/Source/IShareSourceMetadata.php',
     'NCU\\Sharing\\Source\\IShareSourceType' => $baseDir . '/lib/unstable/Sharing/Source/IShareSourceType.php',
+    'NCU\\Sharing\\Source\\IShareSourceTypeRemote' => $baseDir . '/lib/unstable/Sharing/Source/IShareSourceTypeRemote.php',
     'NCU\\Sharing\\Source\\ShareSource' => $baseDir . '/lib/unstable/Sharing/Source/ShareSource.php',
     'NCU\\Sharing\\Source\\ShareSourceMetadata' => $baseDir . '/lib/unstable/Sharing/Source/ShareSourceMetadata.php',
     'NCU\\WorkflowEngine\\Events\\RegisterRuntimeOperationsEvent' => $baseDir . '/lib/unstable/WorkflowEngine/Events/RegisterRuntimeOperationsEvent.php',

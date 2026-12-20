@@ -24,5 +24,6 @@ return array(
     'OCA\\FederatedFileSharing\\Settings\\Admin' => $baseDir . '/../lib/Settings/Admin.php',
     'OCA\\FederatedFileSharing\\Settings\\Personal' => $baseDir . '/../lib/Settings/Personal.php',
     'OCA\\FederatedFileSharing\\Settings\\PersonalSection' => $baseDir . '/../lib/Settings/PersonalSection.php',
+    'OCA\\FederatedFileSharing\\Sharing\\Source\\RemoteNodeShareSourceType' => $baseDir . '/../lib/Sharing/Source/RemoteNodeShareSourceType.php',
     'OCA\\FederatedFileSharing\\TokenHandler' => $baseDir . '/../lib/TokenHandler.php',
 );
