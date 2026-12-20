@@ -131,6 +131,30 @@ final readonly class FederationSharingService {
 	}
 
 	/**
+	 * Format: unified:{shareId}:{recipientId}
+	 */
+	public static function getClientId(string $shareId, string $recipientId): string {
+		return self::PROVIDER_ID_PREFIX . ':' . $shareId . ':' . $recipientId;
+	}
+
+	/**
+	 * @return ?array{shareId: non-empty-string, recipientId: non-empty-string, resourceType: non-empty-string, sourceValue: non-empty-string} null if the provider ID does not belong to a share
+	 */
+	public static function parseProviderId(string $providerId): ?array {
+		$parts = explode(':', $providerId, 5);
+		if (count($parts) !== 5) {
+			return null;
+		}
+
+		[$prefix, $shareId, $recipientId, $resourceType, $sourceValue] = $parts;
+		if ($prefix !== self::PROVIDER_ID_PREFIX || $shareId === '' || $recipientId === '' || $resourceType === '' || $sourceValue === '') {
+			return null;
+		}
+
+		return ['shareId' => $shareId, 'recipientId' => $recipientId, 'resourceType' => $resourceType, 'sourceValue' => $sourceValue];
+	}
+
+	/**
 	 * The remote source type that corresponds to a given local source type, or null if there is none.
 	 * IShareSourceTypeRemote provides details required by the OCM protocol, e.g. the resource type.
 	 *

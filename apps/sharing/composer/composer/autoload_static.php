@@ -41,6 +41,7 @@ class ComposerStaticInitSharing
         'OCA\\Sharing\\Command\\UpdateShareState' => __DIR__ . '/..' . '/../lib/Command/UpdateShareState.php',
         'OCA\\Sharing\\Command\\UpdateShareUserStatus' => __DIR__ . '/..' . '/../lib/Command/UpdateShareUserStatus.php',
         'OCA\\Sharing\\Controller\\ApiV1Controller' => __DIR__ . '/..' . '/../lib/Controller/ApiV1Controller.php',
+        'OCA\\Sharing\\Federation\\FederationSharingHandler' => __DIR__ . '/..' . '/../lib/Federation/FederationSharingHandler.php',
         'OCA\\Sharing\\Federation\\FederationSharingService' => __DIR__ . '/..' . '/../lib/Federation/FederationSharingService.php',
         'OCA\\Sharing\\Federation\\ShareSourceRemote' => __DIR__ . '/..' . '/../lib/Federation/ShareSourceRemote.php',
         'OCA\\Sharing\\Federation\\ShareSourceRemoteMapper' => __DIR__ . '/..' . '/../lib/Federation/ShareSourceRemoteMapper.php',

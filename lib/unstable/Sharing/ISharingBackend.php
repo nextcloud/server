@@ -212,6 +212,15 @@ interface ISharingBackend {
 	public function getShares(ShareAccessContext $accessContext, ?array $filterShareIDs, ?string $filterSourceTypeClass, ?string $filterSourceTypeValue, ?ShareState $filterState, ?ShareUserStatus $filterUserStatus, ?string $lastShareID, ?int $limit): array;
 
 	/**
+	 * Get the ID of the share that has a recipient with the secret.
+	 *
+	 * @return non-empty-string
+	 * @throws ShareNotFoundException
+	 * @experimental 36.0.0
+	 */
+	public function getShareIdByRecipientSecret(string $secret): string;
+
+	/**
 	 * Get the owner of a share.
 	 *
 	 * @param non-empty-string $id

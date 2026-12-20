@@ -915,6 +915,11 @@ final class SharingManager implements ISharingManager, IEventListener {
 	}
 
 	#[\Override]
+	public function getShareIdByRecipientSecret(string $secret): string {
+		return $this->backend->getShareIdByRecipientSecret($secret);
+	}
+
+	#[\Override]
 	public function dispatchPendingEvents(): void {
 		if ($this->dbConnection->inTransaction()) {
 			return;

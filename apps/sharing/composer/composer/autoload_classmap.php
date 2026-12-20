@@ -26,6 +26,7 @@ return array(
     'OCA\\Sharing\\Command\\UpdateShareState' => $baseDir . '/../lib/Command/UpdateShareState.php',
     'OCA\\Sharing\\Command\\UpdateShareUserStatus' => $baseDir . '/../lib/Command/UpdateShareUserStatus.php',
     'OCA\\Sharing\\Controller\\ApiV1Controller' => $baseDir . '/../lib/Controller/ApiV1Controller.php',
+    'OCA\\Sharing\\Federation\\FederationSharingHandler' => $baseDir . '/../lib/Federation/FederationSharingHandler.php',
     'OCA\\Sharing\\Federation\\FederationSharingService' => $baseDir . '/../lib/Federation/FederationSharingService.php',
     'OCA\\Sharing\\Federation\\ShareSourceRemote' => $baseDir . '/../lib/Federation/ShareSourceRemote.php',
     'OCA\\Sharing\\Federation\\ShareSourceRemoteMapper' => $baseDir . '/../lib/Federation/ShareSourceRemoteMapper.php',
