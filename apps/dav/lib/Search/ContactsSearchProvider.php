@@ -21,6 +21,7 @@ use OCP\Search\ISearchQuery;
 use OCP\Search\SearchResult;
 use OCP\Search\SearchResultEntry;
 use Sabre\VObject\Component\VCard;
+use Sabre\VObject\ParseException;
 use Sabre\VObject\Reader;
 
 class ContactsSearchProvider implements IFilteringProvider {
@@ -102,11 +103,14 @@ class ContactsSearchProvider implements IFilteringProvider {
 				'company' => $query->getFilter('company'),
 			],
 		);
-		$formattedResults = \array_map(function (array $contactRow) use ($addressBooksById):SearchResultEntry {
+		$formattedResults = [];
+		foreach ($searchResults as $contactRow) {
+			$vCard = $this->readVCard($contactRow['carddata']);
+			if ($vCard === null) {
+				continue;
+			}
 			$addressBook = $addressBooksById[$contactRow['addressbookid']];
 
-			/** @var VCard $vCard */
-			$vCard = Reader::read($contactRow['carddata']);
 			$thumbnailUrl = '';
 			if ($vCard->PHOTO) {
 				$thumbnailUrl = $this->getDavUrlForContact($addressBook['principaluri'], $addressBook['uri'], $contactRow['uri']) . '?photo';
@@ -121,15 +125,35 @@ class ContactsSearchProvider implements IFilteringProvider {
 			$result->addAttribute('email', $subline);
 			$result->addAttribute('phoneNumber', (string)$vCard->TEL);
 
-			return $result;
-		}, $searchResults);
+			$formattedResults[] = $result;
+		}
 
 		return SearchResult::paginated(
 			$this->getName(),
 			$formattedResults,
-			$query->getCursor() + count($formattedResults)
+			$query->getCursor() + count($searchResults)
 		);
 	}
+
+	/**
+	 * Parses a stored card, returning null if it is not a vCard
+	 */
+	private function readVCard(string $cardData): ?VCard {
+		try {
+			$vCard = Reader::read($cardData);
+		} catch (ParseException) {
+			return null;
+		}
+		if (!$vCard instanceof VCard) {
+			return null;
+		}
+		// Components are not valid in a vCard and would shadow properties of the same name
+		foreach ($vCard->getComponents() as $component) {
+			$vCard->remove($component);
+		}
+		return $vCard;
+	}
+
 	private function getPersonDisplayName(?IFilter $person): ?string {
 		$user = $person?->get();
 		if ($user instanceof IUser) {
@@ -166,12 +190,7 @@ class ContactsSearchProvider implements IFilteringProvider {
 	}
 
 	protected function generateSubline(VCard $vCard): string {
-		$emailAddresses = $vCard->select('EMAIL');
-		if (!is_array($emailAddresses) || empty($emailAddresses)) {
-			return '';
-		}
-
-		return (string)$emailAddresses[0];
+		return (string)$vCard->EMAIL;
 	}
 
 	#[\Override]
