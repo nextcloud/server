@@ -109,6 +109,9 @@ class AddressBookImpl implements ICreateContactFromString, IAddressBookEnabled, 
 				// A card that can not be parsed can not be returned, the others still can
 				continue;
 			}
+			if (!$vCard instanceof VCard) {
+				continue;
+			}
 			$vCards[] = $this->vCard2Array($result['uri'], $vCard, $withTypes);
 		}
 

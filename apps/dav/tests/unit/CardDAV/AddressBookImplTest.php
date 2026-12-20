@@ -112,6 +112,10 @@ class AddressBookImplTest extends TestCase {
 					'carddata' => 'not a vCard',
 				],
 				[
+					'uri' => 'calendar.vcf',
+					'carddata' => "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nBEGIN:VEVENT\r\nUID:event\r\nDTSTART:20260101T000000Z\r\nSUMMARY:Event\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+				],
+				[
 					'uri' => 'valid.vcf',
 					'carddata' => "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:valid\r\nFN:Valid Contact\r\nEND:VCARD\r\n",
 				],
