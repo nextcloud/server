@@ -117,19 +117,40 @@ final class OauthApiControllerTest extends TestCase {
 
 	public function testGetTokenInvalidGrantType(): void {
 		$expected = new JSONResponse([
-			'error' => 'invalid_grant',
+			'error' => 'unsupported_grant_type',
 		], Http::STATUS_BAD_REQUEST);
-		$expected->throttle(['invalid_grant' => 'foo']);
+		$expected->throttle(['unsupported_grant_type' => 'foo']);
 
 		/** @psalm-suppress InvalidArgument Test that we don't trust user input */
 		$this->assertEquals($expected, $this->oauthApiController->getToken('foo', null, null, null, null));
 	}
 
-	public function testGetTokenInvalidCode(): void {
+	public static function missingCodeProvider(): array {
+		return [
+			'authorization code' => ['authorization_code'],
+			'refresh token' => ['refresh_token'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'missingCodeProvider')]
+	public function testGetTokenMissingCode(string $grantType): void {
 		$expected = new JSONResponse([
 			'error' => 'invalid_request',
 		], Http::STATUS_BAD_REQUEST);
 		$expected->throttle(['invalid_request' => 'token not found']);
+
+		$this->accessTokenMapper->expects($this->never())
+			->method('getByCode');
+
+		/** @psalm-suppress ArgumentTypeCoercion */
+		$this->assertEquals($expected, $this->oauthApiController->getToken($grantType, null, null, null, null));
+	}
+
+	public function testGetTokenInvalidCode(): void {
+		$expected = new JSONResponse([
+			'error' => 'invalid_grant',
+		], Http::STATUS_BAD_REQUEST);
+		$expected->throttle(['invalid_grant' => 'token not found']);
 
 		$this->accessTokenMapper->method('getByCode')
 			->with('invalidcode')
@@ -143,9 +164,9 @@ final class OauthApiControllerTest extends TestCase {
 		$expiredSince = 123;
 
 		$expected = new JSONResponse([
-			'error' => 'invalid_request',
+			'error' => 'invalid_grant',
 		], Http::STATUS_BAD_REQUEST);
-		$expected->throttle(['invalid_request' => 'authorization_code_expired', 'expired_since' => $expiredSince]);
+		$expected->throttle(['invalid_grant' => 'authorization_code_expired', 'expired_since' => $expiredSince]);
 
 		$accessToken = new AccessToken();
 		$accessToken->clientId = 42;
@@ -169,9 +190,9 @@ final class OauthApiControllerTest extends TestCase {
 		$codeCreatedAt = 100;
 
 		$expected = new JSONResponse([
-			'error' => 'invalid_request',
+			'error' => 'invalid_grant',
 		], Http::STATUS_BAD_REQUEST);
-		$expected->throttle(['invalid_request' => 'authorization_code_received_for_active_token']);
+		$expected->throttle(['invalid_grant' => 'authorization_code_received_for_active_token']);
 
 		$accessToken = new AccessToken();
 		$accessToken->clientId = 42;
@@ -196,9 +217,9 @@ final class OauthApiControllerTest extends TestCase {
 		$codeCreatedAt = 100;
 
 		$expected = new JSONResponse([
-			'error' => 'invalid_request',
+			'error' => 'invalid_grant',
 		], Http::STATUS_BAD_REQUEST);
-		$expected->throttle(['invalid_request' => 'client not found', 'client_id' => 42]);
+		$expected->throttle(['invalid_grant' => 'client not found', 'client_id' => 42]);
 
 		$accessToken = new AccessToken();
 		$accessToken->clientId = 42;
@@ -481,9 +502,9 @@ final class OauthApiControllerTest extends TestCase {
 
 	public function testRefreshTokenInvalidRefreshToken(): void {
 		$expected = new JSONResponse([
-			'error' => 'invalid_request',
+			'error' => 'invalid_grant',
 		], Http::STATUS_BAD_REQUEST);
-		$expected->throttle(['invalid_request' => 'token not found']);
+		$expected->throttle(['invalid_grant' => 'token not found']);
 
 		$this->accessTokenMapper->method('getByCode')
 			->with('invalidrefresh')
@@ -494,9 +515,9 @@ final class OauthApiControllerTest extends TestCase {
 
 	public function testRefreshTokenClientDoesNotExist(): void {
 		$expected = new JSONResponse([
-			'error' => 'invalid_request',
+			'error' => 'invalid_grant',
 		], Http::STATUS_BAD_REQUEST);
-		$expected->throttle(['invalid_request' => 'client not found', 'client_id' => 42]);
+		$expected->throttle(['invalid_grant' => 'client not found', 'client_id' => 42]);
 
 		$accessToken = new AccessToken();
 		$accessToken->clientId = 42;
@@ -560,9 +581,9 @@ final class OauthApiControllerTest extends TestCase {
 
 	public function testRefreshTokenInvalidAppToken(): void {
 		$expected = new JSONResponse([
-			'error' => 'invalid_request',
+			'error' => 'invalid_grant',
 		], Http::STATUS_BAD_REQUEST);
-		$expected->throttle(['invalid_request' => 'token is invalid']);
+		$expected->throttle(['invalid_grant' => 'token is invalid']);
 
 		$accessToken = new AccessToken();
 		$accessToken->clientId = 42;
@@ -1035,22 +1056,34 @@ final class OauthApiControllerTest extends TestCase {
 		$this->assertEquals($expected, $this->oauthApiController->getToken('refresh_token', null, 'validrefresh', 'clientId', 'clientSecret'));
 	}
 
-	public function testRefreshTokenRedeemedConcurrently(): void {
+	public static function redeemedConcurrentlyProvider(): array {
+		return [
+			'authorization code' => ['authorization_code', 0, 'authorization_code_already_redeemed'],
+			'refresh token' => ['refresh_token', 1, 'refresh_token_already_redeemed'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'redeemedConcurrentlyProvider')]
+	public function testGetTokenRedeemedConcurrently(string $grantType, int $tokenCount, string $throttleReason): void {
 		$expected = new JSONResponse([
-			'error' => 'invalid_request',
+			'error' => 'invalid_grant',
 		], Http::STATUS_BAD_REQUEST);
-		$expected->throttle(['invalid_request' => 'refresh_token_already_redeemed']);
+		$expected->throttle(['invalid_grant' => $throttleReason]);
 
 		$accessToken = new AccessToken();
 		$accessToken->id = 21;
 		$accessToken->clientId = 42;
-		$accessToken->tokenCount = 1;
+		$accessToken->tokenCount = $tokenCount;
+		$accessToken->codeCreatedAt = 100;
 		$accessToken->tokenId = 1337;
 		$accessToken->encryptedToken = 'encryptedToken';
 
 		$this->accessTokenMapper->method('getByCode')
-			->with('validrefresh')
+			->with('validcode')
 			->willReturn($accessToken);
+
+		$this->timeFactory->method('now')
+			->willReturn((new \DateTimeImmutable())->setTimestamp(101));
 
 		$client = new Client();
 		$client->clientIdentifier = 'clientId';
@@ -1061,7 +1094,7 @@ final class OauthApiControllerTest extends TestCase {
 
 		$this->crypto
 			->method('decrypt')
-			->with('encryptedToken', 'validrefresh')
+			->with('encryptedToken', 'validcode')
 			->willReturn('decryptedToken');
 
 		$this->crypto
@@ -1107,13 +1140,16 @@ final class OauthApiControllerTest extends TestCase {
 			->method('rotateToken')
 			->with(
 				21,
-				'validrefresh',
+				'validcode',
 				'random128',
 				'newEncryptedToken',
-				'refresh_token',
+				$grantType,
 			)->willReturn(0);
 
-		$this->assertEquals($expected, $this->oauthApiController->getToken('refresh_token', null, 'validrefresh', 'clientId', 'clientSecret'));
+		/** @psalm-suppress ArgumentTypeCoercion */
+		$this->assertEquals($expected, $grantType === 'authorization_code'
+			? $this->oauthApiController->getToken($grantType, 'validcode', null, 'clientId', 'clientSecret')
+			: $this->oauthApiController->getToken($grantType, null, 'validcode', 'clientId', 'clientSecret'));
 	}
 
 	/**
