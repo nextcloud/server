@@ -203,6 +203,67 @@ final class SharingManager implements ISharingManager, IEventListener {
 	}
 
 	#[\Override]
+	public function createShareFromRemote(ShareAccessContext $accessContext, ShareUser $owner, array $sources, ShareRecipient $recipient): Share {
+		if (!$accessContext->overrideChecks) {
+			throw new RuntimeException('Only possible if checks are overridden.');
+		}
+
+		if ($owner->instance === null) {
+			throw new RuntimeException('The owner of a remote share must be on a remote instance.');
+		}
+
+		if ($recipient->instance !== null) {
+			throw new RuntimeException('The recipient of a remote share must be local.');
+		}
+
+		foreach ($sources as $source) {
+			if (!isset($this->registry->getSourceTypes()[$source->class])) {
+				throw new RuntimeException('The source type is not registered: ' . $source->class);
+			}
+		}
+
+		if (($recipientType = $this->registry->getRecipientTypes()[$recipient->class] ?? null) === null) {
+			throw new RuntimeException('The recipient type is not registered: ' . $recipient->class);
+		}
+
+		if (!$recipientType->validateRecipient($recipient->value)) {
+			throw new ShareInvalidException(
+				'Invalid recipient: ' . $recipient->value . ' ' . $recipient->class,
+				$this->l10n->t('The recipient does not exist.')
+			);
+		}
+
+		$shareId = $this->snowflakeGenerator->nextId();
+		$lastUpdated = $this->getTime();
+		$this->backend->createShare($shareId, $owner, $lastUpdated);
+
+		foreach ($sources as $source) {
+			$this->backend->addShareSource($shareId, $source);
+		}
+
+		$this->backend->addShareRecipient($shareId, new ShareRecipient(
+			$recipient->class,
+			$recipient->value,
+			null,
+			$this->generateSecret(),
+			$recipient->initiator,
+		));
+
+		$this->backend->updateShareState($shareId, ShareState::Active);
+
+		$share = $this->backend->getShare($accessContext, $shareId);
+		[$share] = $this->processShareUpdates([$share]);
+
+		$this->audit('Share "%s" of "%s" on "%s" was received', [
+			'shareId' => $share->id,
+			'owner' => $owner->userId,
+			'instance' => $owner->instance,
+		], 'unified_sharing.share.received');
+
+		return $share;
+	}
+
+	#[\Override]
 	public function onOwnerDeleted(ShareAccessContext $accessContext, ShareUser $owner): void {
 		if (!$accessContext->overrideChecks) {
 			throw new RuntimeException('Only possible if checks are overridden.');
@@ -258,8 +319,6 @@ final class SharingManager implements ISharingManager, IEventListener {
 
 	#[\Override]
 	public function updateShareUserStatus(ShareAccessContext $accessContext, Share $share, ShareUserStatus $userStatus): Share {
-		$this->assertLocalShare($share);
-
 		if (!($currentUser = $accessContext->currentUser) instanceof IUser) {
 			throw new RuntimeException('No user present to update share status for.');
 		}
@@ -350,6 +409,50 @@ final class SharingManager implements ISharingManager, IEventListener {
 		], 'unified_sharing.source.added');
 
 		$this->pendingEvents[] = new PostShareSourceAddedEvent($share, $source);
+
+		return $share;
+	}
+
+	#[\Override]
+	public function addShareSourceFromRemote(ShareAccessContext $accessContext, Share $share, ShareSource $source): Share {
+		if (!$accessContext->overrideChecks) {
+			throw new RuntimeException('Only possible if checks are overridden.');
+		}
+
+		if ($share->owner->instance === null) {
+			throw new RuntimeException('Only possible for shares with a remote owner.');
+		}
+
+		if (!isset($this->registry->getSourceTypes()[$source->class])) {
+			throw new RuntimeException('The source type is not registered: ' . $source->class);
+		}
+
+		$time = $this->getTime();
+		$this->backend->setLastUpdated([$share->id], $time);
+
+		$this->backend->addShareSource($share->id, $source);
+
+		$sources = $share->sources;
+		$sources[] = $source;
+		$share = new Share(
+			$share->id,
+			$share->owner,
+			$time,
+			$share->state,
+			$share->userStatus,
+			$sources,
+			$share->recipients,
+			$share->properties,
+			$share->permissions,
+		);
+
+		[$share] = $this->processShareUpdates([$share]);
+
+		$this->audit('Share "%s": source %s "%s" was received', [
+			'shareId' => $share->id,
+			'sourceClass' => $source->class,
+			'sourceValue' => $source->value,
+		], 'unified_sharing.source.received');
 
 		return $share;
 	}
@@ -1150,7 +1253,8 @@ final class SharingManager implements ISharingManager, IEventListener {
 	 */
 	private function processShareUpdates(array $shares): array {
 		foreach ($shares as &$share) {
-			if ($share->state === ShareState::Active) {
+			// The state of remote shares is controlled by the owner's instance
+			if ($share->state === ShareState::Active && $share->owner->instance === null) {
 				try {
 					$this->assertShareCanBeActive($share);
 				} catch (ShareInvalidException) {

@@ -7,6 +7,7 @@
 
 namespace OCA\FederatedFileSharing\OCM;
 
+use NCU\Sharing\ISharingManager;
 use OC\AppFramework\Http;
 use OC\OCM\OCMSignatoryManager;
 use OC\OCM\Rfc9421SignatoryManager;
@@ -85,6 +86,7 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 		private readonly IAppConfig $appConfig,
 		private readonly IRootFolder $rootFolder,
 		private readonly FederationSharingHandler $federationSharingHandler,
+		private readonly ISharingManager $sharingManager,
 	) {
 	}
 
@@ -153,6 +155,10 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 			} catch (\Exception $e) {
 				$this->logger->debug('Could not discover remote capabilities for token exchange', ['remote' => $remote, 'exception' => $e]);
 			}
+		}
+
+		if ($this->sharingManager->isApiEnabled() && FederationSharingService::parseProviderId($remoteId) !== null) {
+			return $this->federationSharingHandler->shareReceived($share, $accessToken ?: null);
 		}
 
 		// if no explicit information about the person who created the share was sent
@@ -274,8 +280,8 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 			return match ($notificationType) {
 				'SHARE_ACCEPTED' => $this->federationSharingHandler->shareAccepted($providerId, $notification),
 				'SHARE_DECLINED' => $this->federationSharingHandler->shareDeclined($providerId, $notification),
-				// receiving instance still stores unified shares as legacy external shares ('oc_share_external'), so we use the legacy method
-				// TODO: create and use FederationSharingHandler::shareUnshared() once the receiving instance stores unified shares
+				// only shares stored as legacy external shares ('oc_share_external') can be unshared for now
+				// TODO: create and use FederationSharingHandler::shareUnshared()
 				'SHARE_UNSHARED' => $this->unshare($providerId, $notification),
 				default => throw new BadRequestException([$notificationType]),
 			};
