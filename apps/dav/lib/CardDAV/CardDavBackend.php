@@ -1160,11 +1160,15 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 			return $cardData;
 		}
 
-		$cardDataArray = explode("\r\n", $cardData);
+		// Split and unfold like the vCard parser: lines end at "\n" with any
+		// trailing "\r" stripped, and a "" or "0" line ends a folded property
+		// and is discarded along with it.
+		$rawLines = preg_split('/(?<=\n)/', $cardData, -1, PREG_SPLIT_NO_EMPTY);
 
 		$cardDataFiltered = [];
 		$removingPhoto = false;
-		foreach ($cardDataArray as $line) {
+		foreach ($rawLines as $rawLine) {
+			$line = rtrim($rawLine, "\r\n");
 			if (str_starts_with($line, 'PHOTO:data:')
 				&& !str_starts_with($line, 'PHOTO:data:image/')) {
 				// Filter out PHOTO data of non-images
@@ -1179,11 +1183,16 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 				}
 				// No leading whitespace means this is a new property
 				$removingPhoto = false;
+				if ($line === '0') {
+					// Keep the line blank so the parser still ends the previous
+					// property here instead of reading "0" as a property
+					$rawLine = substr($rawLine, 1);
+				}
 			}
 
-			$cardDataFiltered[] = $line;
+			$cardDataFiltered[] = $rawLine;
 		}
-		return implode("\r\n", $cardDataFiltered);
+		return implode('', $cardDataFiltered);
 	}
 
 	/**
