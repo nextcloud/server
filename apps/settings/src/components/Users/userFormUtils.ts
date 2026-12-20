@@ -79,13 +79,11 @@ export function resolveLanguage(user, serverLanguages): LanguageOption {
  * @return Form-ready data object
  */
 export function userToFormData(user, allGroups, quotaOptions, serverLanguages) {
-	const groups = user.groups
-		.map((id) => allGroups.find((g) => g.id === id))
-		.filter(Boolean)
-
-	const subadminGroups = (user.subadmin ?? [])
-		.map((id) => allGroups.find((g) => g.id === id))
-		.filter(Boolean)
+	// Groups load page by page, so a membership may not be in the store yet.
+	// Keep it with its id as name: dropping it would remove the account from it on save.
+	const toGroup = (id) => allGroups.find((g) => g.id === id) ?? { id, name: id }
+	const groups = user.groups.map(toGroup)
+	const subadminGroups = (user.subadmin ?? []).map(toGroup)
 
 	let quota
 	if (user.quota?.quota >= 0) {
