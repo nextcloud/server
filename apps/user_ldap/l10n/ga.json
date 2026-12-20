@@ -177,6 +177,7 @@
     "Select LDAP Config" : "Roghnaigh Cumraíocht LDAP",
     "Create New Config" : "Cruthaigh Cumraíocht Nua",
     "Create configuration" : "Cruthaigh cumraíocht",
+    "Configuration-independent settings" : "Socruithe atá neamhspleách ar chumraíocht",
     "When switched on, users imported from LDAP which are then missing will be disabled" : "Nuair a chuirtear ar siúl é, díchumasófar úsáideoirí a allmhairítear ó LDAP atá in easnamh ansin",
     "Disable users missing from LDAP" : "Díchumasaigh úsáideoirí in easnamh ó LDAP",
     "Username-LDAP User Mapping" : "Mapáil Úsáideora Ainm Úsáideora-LDAP",

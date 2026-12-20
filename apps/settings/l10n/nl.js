@@ -1075,7 +1075,7 @@ OC.L10N.register(
     "Ask questions or discuss" : "Vragen stellen of discussiëren",
     "Rate the app" : "De app beoordelen",
     "Rate" : "Beoordelen",
-    "Changelog" : "Wijzigingslog",
+    "Changelog" : "Wijzigingsoverzicht",
     "Device" : "Apparaat",
     "Last activity" : "Laatste activiteit",
     "Devices & sessions" : "Apparaten en sessies",
