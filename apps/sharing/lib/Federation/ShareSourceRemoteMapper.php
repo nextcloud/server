@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Sharing\Federation;
 
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\ORM\Repository;
 
 /**
@@ -30,5 +31,21 @@ final class ShareSourceRemoteMapper extends Repository {
 	 */
 	public function findBySharedSecret(string $sharedSecret): array {
 		return iterator_to_array($this->findBy(['sharedSecret' => $sharedSecret]), false);
+	}
+
+	/**
+	 * @throws DoesNotExistException
+	 */
+	public function findBySharedSecretAndProviderId(string $sharedSecret, string $providerId): ShareSourceRemote {
+		return $this->findOneBy(['sharedSecret' => $sharedSecret, 'providerId' => $providerId]);
+	}
+
+	public function existsByProviderId(string $providerId): bool {
+		try {
+			$this->findOneBy(['providerId' => $providerId]);
+			return true;
+		} catch (DoesNotExistException) {
+			return false;
+		}
 	}
 }

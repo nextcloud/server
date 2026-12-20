@@ -277,11 +277,14 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 	#[Override]
 	public function notificationReceived(string $notificationType, string $providerId, array $notification): array {
 		if (FederationSharingService::parseProviderId($providerId) !== null) {
+			if ($notificationType === 'SHARE_UNSHARED' && $this->federationSharingHandler->isShareSourceRemote($providerId)) {
+				return $this->federationSharingHandler->shareUnshared($providerId, $notification);
+			}
+
 			return match ($notificationType) {
 				'SHARE_ACCEPTED' => $this->federationSharingHandler->shareAccepted($providerId, $notification),
 				'SHARE_DECLINED' => $this->federationSharingHandler->shareDeclined($providerId, $notification),
-				// only shares stored as legacy external shares ('oc_share_external') can be unshared for now
-				// TODO: create and use FederationSharingHandler::shareUnshared()
+				// shares received while the unified sharing API was disabled are stored as legacy external shares ('oc_share_external')
 				'SHARE_UNSHARED' => $this->unshare($providerId, $notification),
 				default => throw new BadRequestException([$notificationType]),
 			};
@@ -741,6 +744,12 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 				// check if it's a unified share ('oc_sharing_share')
 				return $this->federationSharingHandler->getRemoteRecipientCloudId($sharedSecret);
 			} catch (ShareNotFound) {
+				// check if it's a unified share with a remote owner ('oc_sharing_share_sources_remote')
+				$ownerCloudId = $this->federationSharingHandler->getRemoteOwnerCloudId($sharedSecret);
+				if ($ownerCloudId !== null) {
+					return $ownerCloudId;
+				}
+
 				// check if it's a legacy external share ('oc_share_external')
 				$share = $this->externalShareManager->getShareByToken($sharedSecret);
 				if ($share === false) {
