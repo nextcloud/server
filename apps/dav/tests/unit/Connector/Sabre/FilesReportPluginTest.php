@@ -275,7 +275,7 @@ class FilesReportPluginTest extends \Test\TestCase {
 		$this->assertCount(2, $result);
 		$this->assertInstanceOf(Directory::class, $result[0]);
 		$this->assertEquals('first node', $result[0]->getName());
-		$this->assertInstanceOf(\OCA\DAV\Connector\Sabre\File::class, $result[1]);
+		$this->assertInstanceOf(DavFile::class, $result[1]);
 		$this->assertEquals('second node', $result[1]->getName());
 	}
 
@@ -315,7 +315,7 @@ class FilesReportPluginTest extends \Test\TestCase {
 		$this->assertCount(2, $result);
 		$this->assertInstanceOf(Directory::class, $result[0]);
 		$this->assertEquals('first node', $result[0]->getName());
-		$this->assertInstanceOf(\OCA\DAV\Connector\Sabre\File::class, $result[1]);
+		$this->assertInstanceOf(DavFile::class, $result[1]);
 		$this->assertEquals('second node', $result[1]->getName());
 	}
 
@@ -326,7 +326,7 @@ class FilesReportPluginTest extends \Test\TestCase {
 		$fileInfo->method('isReadable')->willReturn(true);
 
 		$node1 = $this->createMock(Directory::class);
-		$node2 = $this->createMock(\OCA\DAV\Connector\Sabre\File::class);
+		$node2 = $this->createMock(DavFile::class);
 
 		$node1->expects($this->once())
 			->method('getInternalFileId')

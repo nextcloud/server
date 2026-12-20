@@ -26,6 +26,7 @@ use OCA\DAV\Connector\Sabre\ExceptionLoggerPlugin;
 use OCA\DAV\Connector\Sabre\MaintenancePlugin;
 use OCA\DAV\Connector\Sabre\Principal;
 use OCA\DAV\Connector\Sabre\TokenScopePlugin;
+use OCA\DAV\DAV\CustomPropertiesService;
 use OCP\Accounts\IAccountManager;
 use OCP\App\IAppManager;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -85,7 +86,7 @@ $calDavBackend = new CalDavBackend(
 	$config,
 	Server::get(\OCA\DAV\CalDAV\Sharing\Backend::class),
 	Server::get(FederatedCalendarMapper::class),
-	Server::get(\OCA\DAV\DAV\CustomPropertiesService::class),
+	Server::get(CustomPropertiesService::class),
 	Server::get(ICacheFactory::class),
 	true
 );

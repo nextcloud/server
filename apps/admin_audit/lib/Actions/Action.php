@@ -52,8 +52,8 @@ class Action {
 			$baseContext['operation'] = $operation instanceof Operation ? $operation->value : $operation;
 		}
 
-		if (\OCP\Server::get(IUserSession::class)->getImpersonatingUserID() !== null) {
-			$baseContext['impersonator'] = \OCP\Server::get(IUserSession::class)->getImpersonatingUserID();
+		if (Server::get(IUserSession::class)->getImpersonatingUserID() !== null) {
+			$baseContext['impersonator'] = Server::get(IUserSession::class)->getImpersonatingUserID();
 		}
 
 		foreach ($elements as $element) {
