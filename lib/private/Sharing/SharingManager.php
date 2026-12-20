@@ -10,6 +10,9 @@ declare(strict_types=1);
 namespace OC\Sharing;
 
 use Exception;
+use NCU\Sharing\Event\PostShareRecipientAddedEvent;
+use NCU\Sharing\Event\PostShareSourceAddedEvent;
+use NCU\Sharing\Event\PostShareStateUpdatedEvent;
 use NCU\Sharing\Event\SharesDefaultSetEvent;
 use NCU\Sharing\Event\SharesDeletedEvent;
 use NCU\Sharing\Event\SharesUpdatedEvent;
@@ -61,22 +64,29 @@ use RuntimeException;
  * @psalm-import-type SharingShare from Share
  * @template-implements IEventListener<BeforeUserDeletedEvent|SharesDefaultSetEvent>
  */
-final readonly class SharingManager implements ISharingManager, IEventListener {
-	private Randomizer $randomizer;
+final class SharingManager implements ISharingManager, IEventListener {
+	private readonly Randomizer $randomizer;
 
-	private IL10N $l10n;
+	private readonly IL10N $l10n;
+
+	/**
+	 * Events to be dispatched after the surrounding transaction is committed
+	 *
+	 * @var list<Event>
+	 */
+	private array $pendingEvents = [];
 
 	public function __construct(
-		private IEventDispatcher $eventDispatcher,
-		private IUserManager $userManager,
-		private IFactory $l10nFactory,
-		private ISnowflakeGenerator $snowflakeGenerator,
-		private IDBConnection $dbConnection,
-		private ISharingRegistry $registry,
-		private ISharingBackend $backend,
-		private ClockInterface $clock,
-		private IManager $legacySharingManager,
-		private IConfig $config,
+		private readonly IEventDispatcher $eventDispatcher,
+		private readonly IUserManager $userManager,
+		private readonly IFactory $l10nFactory,
+		private readonly ISnowflakeGenerator $snowflakeGenerator,
+		private readonly IDBConnection $dbConnection,
+		private readonly ISharingRegistry $registry,
+		private readonly ISharingBackend $backend,
+		private readonly ClockInterface $clock,
+		private readonly IManager $legacySharingManager,
+		private readonly IConfig $config,
 	) {
 		$this->randomizer = new Randomizer();
 		$this->l10n = $l10nFactory->get('sharing');
@@ -218,6 +228,7 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 
 		$this->backend->updateShareState($share->id, $state);
 
+		$previousState = $share->state;
 		$share = new Share(
 			$share->id,
 			$share->owner,
@@ -236,6 +247,8 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 			'shareId' => $share->id,
 			'state' => $state->value,
 		], 'unified_sharing.share.state_updated');
+
+		$this->pendingEvents[] = new PostShareStateUpdatedEvent($share, $previousState);
 
 		return $share;
 	}
@@ -332,6 +345,8 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 			'sourceClass' => $source->class,
 			'sourceValue' => $source->value,
 		], 'unified_sharing.source.added');
+
+		$this->pendingEvents[] = new PostShareSourceAddedEvent($share, $source);
 
 		return $share;
 	}
@@ -485,6 +500,8 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 			'recipientValue' => $recipient->value,
 			'instance' => $recipient->instance ?? 'local',
 		], 'unified_sharing.recipient.added');
+
+		$this->pendingEvents[] = new PostShareRecipientAddedEvent($share, $recipient);
 
 		return $share;
 	}
@@ -883,6 +900,24 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 	#[\Override]
 	public function getShare(ShareAccessContext $accessContext, string $id): Share {
 		return $this->backend->getShare($accessContext, $id);
+	}
+
+	#[\Override]
+	public function dispatchPendingEvents(): void {
+		if ($this->dbConnection->inTransaction()) {
+			return;
+		}
+
+		$events = $this->pendingEvents;
+		$this->pendingEvents = [];
+		foreach ($events as $event) {
+			$this->eventDispatcher->dispatchTyped($event);
+		}
+	}
+
+	#[\Override]
+	public function discardPendingEvents(): void {
+		$this->pendingEvents = [];
 	}
 
 	#[\Override]
