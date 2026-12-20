@@ -40,9 +40,11 @@ final class DeleteShare extends SharingBase {
 				$share = $this->manager->getShare($this->accessContext, $id);
 				$this->manager->deleteShare($this->accessContext, $share);
 				$this->dbConnection->commit();
+				$this->manager->dispatchPendingEvents();
 				return Base::SUCCESS;
 			} catch (Exception $exception) {
 				$this->dbConnection->rollBack();
+				$this->manager->discardPendingEvents();
 				throw $exception;
 			}
 		} catch (AShareException $aShareException) {

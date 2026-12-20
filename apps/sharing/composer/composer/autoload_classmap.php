@@ -31,6 +31,7 @@ return array(
     'OCA\\Sharing\\Federation\\ShareSourceRemote' => $baseDir . '/../lib/Federation/ShareSourceRemote.php',
     'OCA\\Sharing\\Federation\\ShareSourceRemoteMapper' => $baseDir . '/../lib/Federation/ShareSourceRemoteMapper.php',
     'OCA\\Sharing\\Listener\\SendFederatedShareListener' => $baseDir . '/../lib/Listener/SendFederatedShareListener.php',
+    'OCA\\Sharing\\Listener\\SendFederatedUnshareListener' => $baseDir . '/../lib/Listener/SendFederatedUnshareListener.php',
     'OCA\\Sharing\\Middleware\\ShareApiEnabledMiddleware' => $baseDir . '/../lib/Middleware/ShareApiEnabledMiddleware.php',
     'OCA\\Sharing\\Migration\\Version1000Date20250929161325' => $baseDir . '/../lib/Migration/Version1000Date20250929161325.php',
     'OCA\\Sharing\\Migration\\Version1000Date20260731171922' => $baseDir . '/../lib/Migration/Version1000Date20260731171922.php',
