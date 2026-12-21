@@ -221,6 +221,25 @@ class BearerAuthTest extends TestCase {
 		$this->assertSame('principals/users/shared-secret', $bearerAuth->validateBearerToken($this->createOcmAccessToken()));
 	}
 
+	public function testFederatedGroupTokenUsesValidatedShareWithoutPublicSecret(): void {
+		$auth = $this->newOcmBearerAuth();
+		$share = $this->mockFederatedShare(sharedSecret: 'hashed-index', shareType: IShare::TYPE_FEDERATED_GROUP);
+		$this->shareManager->expects($this->never())->method('getShareByToken');
+
+		$result = $auth->validateBearerToken($this->createOcmAccessToken(['share_type' => IShare::TYPE_FEDERATED_GROUP]));
+
+		$this->assertSame('principals/users/ocFederatedSharing:42', $result);
+		$this->assertSame($share, $auth->getShare());
+	}
+
+	public function testFederatedGroupTokenCannotBeUsedAfterTypeChange(): void {
+		$auth = $this->newOcmBearerAuth();
+		$this->mockFederatedShare(shareType: IShare::TYPE_REMOTE);
+		$this->userSession->method('tryTokenLogin')->willReturn(false);
+
+		$this->assertFalse($auth->validateBearerToken($this->createOcmAccessToken(['share_type' => IShare::TYPE_FEDERATED_GROUP])));
+	}
+
 	public function testValidateBearerTokenIgnoresOcmAccessTokenWhenNotAllowed(): void {
 		$bearerAuth = $this->newOcmBearerAuth(allowOcmAccessToken: false);
 		$this->mockFederatedShare();
@@ -244,6 +263,7 @@ class BearerAuthTest extends TestCase {
 			'wrong token type' => [[], 'JWT', []],
 			'share is not federated' => [[], 'at+jwt', ['shareType' => IShare::TYPE_LINK]],
 			'share secret resolves to another share' => [[], 'at+jwt', ['secretHolderFullId' => 'ocFederatedSharing:1337']],
+			'group share without bound type' => [[], 'at+jwt', ['shareType' => IShare::TYPE_FEDERATED_GROUP]],
 		];
 	}
 

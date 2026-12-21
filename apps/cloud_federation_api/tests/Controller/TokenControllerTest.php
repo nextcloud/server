@@ -12,6 +12,7 @@ namespace OCA\CloudFederationAPI\Tests\Controller;
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
 use OC\OCM\OCMSignatoryManager;
+use OC\Share20\Manager as ShareManager;
 use OCA\CloudFederationAPI\Controller\TokenController;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\DataResponse;
@@ -42,7 +43,7 @@ class TokenControllerTest extends TestCase {
 	private ISignatureManager&MockObject $signatureManager;
 	private OCMSignatoryManager&MockObject $signatoryManager;
 	private IAppConfig&MockObject $appConfig;
-	private IShareManager&MockObject $shareManager;
+	private ShareManager&MockObject $shareManager;
 	private ICloudIdManager&MockObject $cloudIdManager;
 
 	private TokenController $controller;
@@ -63,7 +64,7 @@ class TokenControllerTest extends TestCase {
 			->willReturnCallback(static fn (string $uri): string => (string)parse_url($uri, PHP_URL_HOST));
 		$this->signatoryManager = $this->createMock(OCMSignatoryManager::class);
 		$this->appConfig = $this->createMock(IAppConfig::class);
-		$this->shareManager = $this->createMock(IShareManager::class);
+		$this->shareManager = $this->createMock(ShareManager::class);
 		$this->cloudIdManager = $this->createMock(ICloudIdManager::class);
 
 		$this->controller = new TokenController(
@@ -134,7 +135,7 @@ class TokenControllerTest extends TestCase {
 		$share->method('getSharedWith')->willReturn($sharedWith);
 		$share->method('getId')->willReturn('789');
 		$this->shareManager->method('getShareByToken')
-			->with($refreshToken)
+			->with($refreshToken, true)
 			->willReturn($share);
 
 		$cloudId = $this->createMock(ICloudId::class);
@@ -210,6 +211,49 @@ class TokenControllerTest extends TestCase {
 		$result = $this->controller->accessToken('authorization_code', 'valid-refresh-token');
 
 		$this->assertEquals(Http::STATUS_OK, $result->getStatus());
+	}
+
+	public function testOtherShareManagerStillUsesOrdinaryTokenLookup(): void {
+		$manager = $this->createMock(IShareManager::class);
+		$manager->expects($this->exactly(2))->method('getShareByToken')->with('invalid')
+			->willThrowException(new ShareNotFound());
+		$controller = new TokenController($this->request, $this->random, $this->timeFactory, $this->logger,
+			$this->signatureManager, $this->signatoryManager, $this->appConfig, $manager, $this->cloudIdManager);
+		$this->mockSignedRequest();
+
+		$this->assertSame(Http::STATUS_UNAUTHORIZED, $controller->accessToken('authorization_code', 'invalid')->getStatus());
+	}
+
+	public function testFederatedGroupRequiresSignedRecipient(): void {
+		$this->mockSignatory('fixedjtivalue00');
+		$this->mockShare('grant-secret', substr(hash('sha256', 'grant-secret'), 0, 32), IShare::TYPE_FEDERATED_GROUP);
+		$this->mockSignedRequest();
+
+		$result = $this->controller->accessToken('authorization_code', 'grant-secret');
+
+		$this->assertSame(Http::STATUS_OK, $result->getStatus());
+		JWT::$timestamp = 1000000;
+		$claims = JWT::decode($result->getData()['access_token'], new Key($this->publicKeyPem, 'RS256'));
+		$this->assertSame(IShare::TYPE_FEDERATED_GROUP, $claims->share_type);
+	}
+
+	public function testFederatedGroupRejectsUnsignedExchange(): void {
+		$this->mockShare('grant-secret', substr(hash('sha256', 'grant-secret'), 0, 32), IShare::TYPE_FEDERATED_GROUP);
+		$this->signatureManager->method('getIncomingSignedRequest')
+			->willThrowException(new SignatureNotFoundException());
+
+		$result = $this->controller->accessToken('authorization_code', 'grant-secret');
+
+		$this->assertSame(Http::STATUS_UNAUTHORIZED, $result->getStatus());
+	}
+
+	public function testFederatedGroupRejectsWrongSigner(): void {
+		$this->mockShare('grant-secret', substr(hash('sha256', 'grant-secret'), 0, 32), IShare::TYPE_FEDERATED_GROUP);
+		$this->mockSignedRequest('other.example.com');
+
+		$result = $this->controller->accessToken('authorization_code', 'grant-secret');
+
+		$this->assertSame(Http::STATUS_UNAUTHORIZED, $result->getStatus());
 	}
 
 	public function testAccessTokenWithNonFederatedShare(): void {
