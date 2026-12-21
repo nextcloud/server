@@ -14,6 +14,7 @@ use Icewind\Streams\IteratorDirectory;
 use OC\Files\Filesystem;
 use OC\MemCache\ArrayCache;
 use OC\OCM\OCMSignatoryManager;
+use OC\OCM\Rfc9421SignatoryManager;
 use OCP\AppFramework\Http;
 use OCP\Constants;
 use OCP\Diagnostics\IEventLogger;
@@ -129,6 +130,7 @@ class DAV extends Common {
 	/** @var string */
 	protected $user;
 	protected ?int $authType = null;
+	private bool $requireSignedTokenExchange;
 	/** @var string */
 	protected $host;
 	/** @var bool */
@@ -181,6 +183,7 @@ class DAV extends Common {
 	 */
 	public function __construct(array $parameters) {
 		$this->statCache = new ArrayCache();
+		$this->requireSignedTokenExchange = $parameters['requireSignedTokenExchange'] ?? false;
 		$this->httpClientService = Server::get(IClientService::class);
 		if (isset($parameters['discoveryService'])) {
 			$this->discoveryService = $parameters['discoveryService'];
@@ -238,7 +241,6 @@ class DAV extends Common {
 		if ($this->ready) {
 			return;
 		}
-		$this->ready = true;
 
 		// For Basic auth, the share token is kept as the user name
 		$token = $this->user;
@@ -308,6 +310,7 @@ class DAV extends Common {
 			$this->logger->debug('dav ' . $request->getMethod() . ' request to external storage: ' . $request->getAbsoluteUrl() . ' took ' . round($elapsed * 1000, 1) . 'ms', ['app' => 'dav']);
 			$this->eventLogger->end('fs:storage:dav:request');
 		});
+		$this->ready = true;
 	}
 
 	/**
@@ -321,6 +324,10 @@ class DAV extends Common {
 			$host = ($this->secure ? 'https://' : 'http://') . $this->host;
 			$ocmProvider = $this->discoveryService->discover($host);
 			$tokenEndpoint = $ocmProvider->getTokenEndPoint();
+			if ($this->requireSignedTokenExchange
+				&& (!$this->secure || !$ocmProvider->hasCapability('http-sig') || !str_starts_with($tokenEndpoint, $host . '/'))) {
+				throw new StorageNotAvailableException('Signed token exchange on the storage origin is required');
+			}
 
 			if ($tokenEndpoint === '') {
 				$this->logger->error('OCM provider response missing tokenEndPoint', ['app' => 'dav']);
@@ -344,10 +351,13 @@ class DAV extends Common {
 				'connect_timeout' => 10,
 				'nextcloud' => ['allow_local_address' => $this->allowLocalAddress],
 			];
+			if ($this->requireSignedTokenExchange) {
+				$options['allow_redirects'] = false;
+			}
 
 			try {
 				$options = $this->signatureManager->signOutgoingRequestIClientPayload(
-					$this->signatoryManager,
+					$this->requireSignedTokenExchange ? new Rfc9421SignatoryManager($this->signatoryManager) : $this->signatoryManager,
 					$options,
 					'post',
 					$tokenEndpoint

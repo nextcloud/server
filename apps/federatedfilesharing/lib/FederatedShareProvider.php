@@ -89,13 +89,26 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 		$shareType = $share->getShareType();
 		$expirationDate = $share->getExpirationDate();
 
-		if ($shareType === IShare::TYPE_REMOTE_GROUP
+		if (($shareType === IShare::TYPE_REMOTE_GROUP || $shareType === IShare::TYPE_FEDERATED_GROUP)
 			&& !$this->isOutgoingServer2serverGroupShareEnabled()
 		) {
 			$message = 'It is not allowed to send federated group shares from this server.';
 			$message_t = $this->l->t('It is not allowed to send federated group shares from this server.');
 			$this->logger->debug($message, ['app' => 'Federated File Sharing']);
 			throw new \Exception($message_t);
+		}
+
+		if ($shareType === IShare::TYPE_FEDERATED_GROUP) {
+			$this->cloudIdManager->resolveCloudId($shareWith);
+			if (!$this->isOutgoingServer2serverShareEnabled() || $share->getShareOwner() !== $sharedBy
+				|| !($permissions & Constants::PERMISSION_READ) || ($permissions & Constants::PERMISSION_SHARE)
+				|| !$share->getToken()) {
+				throw new GenericShareException('Invalid federated group grant');
+			}
+			$id = $this->addShareToDB($itemSource, $itemType, $shareWith, $sharedBy, $sharedBy, $permissions,
+				substr(hash('sha256', $share->getToken()), 0, 32), $shareType, $expirationDate,
+				DateTimeImmutable::createFromInterface($share->getShareTime() ?? $this->timeFactory->now()));
+			return $this->getShareById($id);
 		}
 
 		/*
@@ -340,6 +353,9 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 	 */
 	#[\Override]
 	public function update(IShare $share): IShare {
+		if ($share->getShareType() === IShare::TYPE_FEDERATED_GROUP) {
+			throw new GenericShareException('Federated group grants must be replaced by the group provider');
+		}
 		/*
 		 * We allow updating the permissions of federated shares
 		 */
@@ -478,6 +494,10 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 	 */
 	#[\Override]
 	public function delete(IShare $share) {
+		if ($share->getShareType() === IShare::TYPE_FEDERATED_GROUP) {
+			$this->removeShareFromTable($share->getId());
+			return;
+		}
 		[, $remote] = $this->addressHandler->splitUserRemote($share->getSharedWith());
 
 		// if the local user is the owner we can send the unShare request directly...
@@ -670,10 +690,14 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 	public function getShareById($id, $recipientId = null) {
 		$qb = $this->dbConnection->getQueryBuilder();
 
+		$types = $this->supportedShareType;
+		if ($recipientId === null) {
+			$types[] = IShare::TYPE_FEDERATED_GROUP;
+		}
 		$qb->select('*')
 			->from('share')
 			->where($qb->expr()->eq('id', $qb->createNamedParameter($id)))
-			->andWhere($qb->expr()->in('share_type', $qb->createNamedParameter($this->supportedShareType, IQueryBuilder::PARAM_INT_ARRAY)));
+			->andWhere($qb->expr()->in('share_type', $qb->createNamedParameter($types, IQueryBuilder::PARAM_INT_ARRAY)));
 
 		$cursor = $qb->executeQuery();
 		$data = $cursor->fetchAssociative();
@@ -760,16 +784,22 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 	}
 
 	#[Override]
-	public function getShareByToken(string $token): IShare {
+	public function getShareByToken(#[\SensitiveParameter] string $token, bool $forOCM = false): IShare {
 		$qb = $this->dbConnection->getQueryBuilder();
 
-		$cursor = $qb->select('*')
+		$qb->select('*')
 			->from('share')
 			->where($qb->expr()->in('share_type', $qb->createNamedParameter($this->supportedShareType, IQueryBuilder::PARAM_INT_ARRAY)))
-			->andWhere($qb->expr()->eq('token', $qb->createNamedParameter($token)))
-			->executeQuery();
-
+			->andWhere($qb->expr()->eq('token', $qb->createNamedParameter($token)));
+		if ($forOCM) {
+			$qb->orWhere($qb->expr()->andX(
+				$qb->expr()->eq('share_type', $qb->createNamedParameter(IShare::TYPE_FEDERATED_GROUP)),
+				$qb->expr()->eq('token', $qb->createNamedParameter(substr(hash('sha256', $token), 0, 32))),
+			));
+		}
+		$cursor = $qb->executeQuery();
 		$data = $cursor->fetchAssociative();
+		$cursor->closeCursor();
 		if ($data === false) {
 			throw new ShareNotFound('Share not found', $this->l->t('Could not find share'));
 		}
