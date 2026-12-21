@@ -17,6 +17,7 @@ use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
+use OCP\Lockdown\ILockdownManager;
 use OCP\Notification\AlreadyProcessedException;
 use OCP\Notification\INotification;
 use OCP\Notification\INotifier;
@@ -36,6 +37,7 @@ class Notifier implements INotifier {
 		protected IGroupManager $groupManager,
 		protected IUserManager $userManager,
 		protected IURLGenerator $url,
+		private ILockdownManager $lockdownManager,
 	) {
 	}
 
@@ -84,6 +86,11 @@ class Notifier implements INotifier {
 			$share = $this->shareManager->getShareById($attemptId, $notification->getUser());
 		} catch (ShareNotFound $e) {
 			throw new AlreadyProcessedException();
+		}
+
+		// Without file access the file can't be found, so skip instead of deleting
+		if (!$this->lockdownManager->canAccessFilesystem()) {
+			throw new UnknownNotificationException('No file access');
 		}
 
 		try {
