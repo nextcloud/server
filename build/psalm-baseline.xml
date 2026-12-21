@@ -3559,7 +3559,6 @@
   </file>
   <file src="apps/files_sharing/lib/Helper.php">
     <DeprecatedMethod>
-      <code><![CDATA[Util::connectHook('OC_Filesystem', 'post_delete', '\OCA\Files_Sharing\Hooks', 'unshareChildren')]]></code>
       <code><![CDATA[getUserValue]]></code>
     </DeprecatedMethod>
     <InternalMethod>
@@ -3570,23 +3569,6 @@
     </InternalMethod>
     <PossiblyNullReference>
       <code><![CDATA[file_exists]]></code>
-    </PossiblyNullReference>
-  </file>
-  <file src="apps/files_sharing/lib/Hooks.php">
-    <InternalClass>
-      <code><![CDATA[new View('/')]]></code>
-    </InternalClass>
-    <InternalMethod>
-      <code><![CDATA[getAbsolutePath]]></code>
-      <code><![CDATA[new View('/')]]></code>
-      <code><![CDATA[unlink]]></code>
-    </InternalMethod>
-    <PossiblyNullArgument>
-      <code><![CDATA[$path]]></code>
-    </PossiblyNullArgument>
-    <PossiblyNullReference>
-      <code><![CDATA[getAbsolutePath]]></code>
-      <code><![CDATA[instanceOfStorage]]></code>
     </PossiblyNullReference>
   </file>
   <file src="apps/files_sharing/lib/Listener/UserShareAcceptanceListener.php">

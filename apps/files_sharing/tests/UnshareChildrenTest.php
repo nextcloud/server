@@ -9,9 +9,11 @@
 namespace OCA\Files_Sharing\Tests;
 
 use OC\Files\Filesystem;
+use OC\Files\Node\HookConnector;
 use OCP\Constants;
+use OCP\Files\IRootFolder;
+use OCP\Server;
 use OCP\Share\IShare;
-use OCP\Util;
 
 /**
  * Class UnshareChildrenTest
@@ -30,7 +32,8 @@ class UnshareChildrenTest extends TestCase {
 	protected function setUp(): void {
 		parent::setUp();
 
-		Util::connectHook('OC_Filesystem', 'post_delete', '\OCA\Files_Sharing\Hooks', 'unshareChildren');
+		// emits the node events that the listener handles, cleared by other test classes
+		Server::get(HookConnector::class)->viewToNode();
 
 		$this->folder = self::TEST_FOLDER_NAME;
 		$this->subfolder = '/subfolder_share_api_test';
@@ -90,5 +93,30 @@ class UnshareChildrenTest extends TestCase {
 
 		// the folder for the owner should still exists
 		$this->assertTrue(Filesystem::file_exists($this->folder));
+	}
+
+	public function testUnshareChildrenOnNodeDelete(): void {
+		$this->share(
+			IShare::TYPE_USER,
+			$this->folder . $this->filename,
+			self::TEST_FILES_SHARING_API_USER1,
+			self::TEST_FILES_SHARING_API_USER2,
+			Constants::PERMISSION_READ | Constants::PERMISSION_SHARE
+		);
+
+		self::loginHelper(self::TEST_FILES_SHARING_API_USER2);
+		$userFolder = Server::get(IRootFolder::class)->getUserFolder(self::TEST_FILES_SHARING_API_USER2);
+		$localFolder = $userFolder->newFolder('localDir');
+		$userFolder->get($this->filename)->move($localFolder->getPath() . $this->filename);
+		$localFolder->newFile('local.txt', 'local');
+
+		$localFolder->get('local.txt')->delete();
+		$this->assertCount(1, $this->shareManager->getSharedWith(self::TEST_FILES_SHARING_API_USER2, IShare::TYPE_USER));
+
+		$userFolder->get('localDir')->delete();
+		$this->assertEmpty($this->shareManager->getSharedWith(self::TEST_FILES_SHARING_API_USER2, IShare::TYPE_USER));
+
+		self::loginHelper(self::TEST_FILES_SHARING_API_USER1);
+		$this->assertTrue(Filesystem::file_exists($this->folder . $this->filename));
 	}
 }
