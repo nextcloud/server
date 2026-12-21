@@ -564,6 +564,9 @@ class FolderTest extends NodeTestCase {
 		$cache->method('get')
 			->with(1)
 			->willReturn($fileInfo);
+		// the root of the mount is known from the mount cache
+		$cache->expects($this->never())
+			->method('getId');
 
 		$root->method('getMountsIn')
 			->with('/bar/foo')
