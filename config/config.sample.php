@@ -532,6 +532,16 @@ $CONFIG = [
 	'token_auth_enforced' => false,
 
 	/**
+	 * Allows users to create app passwords (tokens) in their personal security settings.
+	 * Setting this to false prevents users from creating app passwords in the personal
+	 * security settings and via the login flow or the API. This can be useful when SSO
+	 * is enforced and app passwords would bypass it.
+	 *
+	 * Defaults to ``true``
+	 */
+	'auth_can_create_app_token' => true,
+
+	/**
 	 * Enforce two-factor authentication for all users, or for members of specific
 	 * groups. Managed via ``occ twofactorauth:enforce``.
 	 *
