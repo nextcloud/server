@@ -11,6 +11,7 @@ namespace Test\Files\Config;
 use OC\DB\Exceptions\DbalException;
 use OC\DB\QueryBuilder\Literal;
 use OC\Files\Cache\Cache;
+use OC\Files\Cache\CacheEntry;
 use OC\Files\Config\UserMountCache;
 use OC\Files\Mount\MountPoint;
 use OC\Files\Storage\Storage;
@@ -667,6 +668,37 @@ class UserMountCacheTest extends TestCase {
 			$this->assertEquals('/asd/foo/', $this->cache->getMountForPath($user, "/asd/foo/file$i")->getMountPoint());
 		}
 		$this->assertSame($queriesBefore, $this->connection->getInner()->getStats()['executed']);
+	}
+
+	public function testGetMountForPathOfParentRunsNoQuery(): void {
+		$user = $this->userManager->get('u1');
+
+		[$storage] = $this->getStorage(10);
+		$this->cache->registerMounts($user, [new MountPoint($storage, '/asd/'), new MountPoint($storage, '/asd/foo/')]);
+		$this->cache->flush();
+
+		$this->assertEquals('/asd/foo/', $this->cache->getMountForPath($user, '/asd/foo/bar/file')->getMountPoint());
+
+		$queriesBefore = $this->connection->getInner()->getStats()['executed'];
+		$this->assertEquals('/asd/foo/', $this->cache->getMountForPath($user, '/asd/foo/bar')->getMountPoint());
+		$this->assertEquals('/asd/', $this->cache->getMountForPath($user, '/asd/')->getMountPoint());
+		$this->assertSame($queriesBefore, $this->connection->getInner()->getStats()['executed']);
+
+		$this->assertEquals('/asd/foo/', $this->cache->getMountForPath($user, '/asd/foo/bar/other')->getMountPoint());
+		$this->assertSame($queriesBefore + 1, $this->connection->getInner()->getStats()['executed']);
+	}
+
+	public function testGetMountForPathSeesMountsAddedAfterLookup(): void {
+		$user = $this->userManager->get('u1');
+
+		[$storage] = $this->getStorage(10);
+		$this->cache->registerMounts($user, [new MountPoint($storage, '/asd/')]);
+		$this->cache->flush();
+		$this->assertEquals('/asd/', $this->cache->getMountForPath($user, '/asd/foo/file')->getMountPoint());
+
+		[, $rootId] = $this->getStorage(11);
+		$this->cache->addMount($user, '/asd/foo/', new CacheEntry(['fileid' => $rootId, 'storage' => 11, 'path' => '']), 'dummy');
+		$this->assertEquals('/asd/foo/', $this->cache->getMountForPath($user, '/asd/foo/file')->getMountPoint());
 	}
 
 	public function testGetMountsInPath(): void {
