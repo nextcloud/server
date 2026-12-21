@@ -27,6 +27,8 @@ use Sabre\HTTP\RequestInterface;
 use Sabre\HTTP\ResponseInterface;
 
 class BearerAuth extends AbstractBearer {
+	private ?IShare $groupShare = null;
+
 	public function __construct(
 		private IUserSession $userSession,
 		private ISession $session,
@@ -56,6 +58,7 @@ class BearerAuth extends AbstractBearer {
 	 */
 	#[\Override]
 	public function validateBearerToken($bearerToken) {
+		$this->groupShare = null;
 		$this->setupManager->setupForCurrentUser();
 		$this->token = $bearerToken;
 		if ($this->allowOcmAccessToken) {
@@ -111,11 +114,18 @@ class BearerAuth extends AbstractBearer {
 			}
 
 			$share = $this->shareManager->getShareById('ocFederatedSharing:' . $claims->client_id);
-			if (!in_array($share->getShareType(), [IShare::TYPE_REMOTE, IShare::TYPE_REMOTE_GROUP], true)
+			if (!in_array($share->getShareType(), [IShare::TYPE_REMOTE, IShare::TYPE_REMOTE_GROUP, IShare::TYPE_FEDERATED_GROUP], true)
+				|| (isset($claims->share_type) && $claims->share_type !== $share->getShareType())
+				|| ($share->getShareType() === IShare::TYPE_FEDERATED_GROUP && ($claims->share_type ?? null) !== IShare::TYPE_FEDERATED_GROUP)
 				|| !hash_equals($share->getShareOwner(), $claims->sub)
 				|| !hash_equals((string)$share->getSharedWith(), $claims->aud)
 			) {
 				return null;
+			}
+
+			if ($share->getShareType() === IShare::TYPE_FEDERATED_GROUP) {
+				$this->groupShare = $share;
+				return $share->getFullId();
 			}
 
 			$sharedSecret = $share->getToken();
@@ -135,6 +145,9 @@ class BearerAuth extends AbstractBearer {
 	}
 
 	public function getShare(): IShare {
+		if ($this->groupShare !== null) {
+			return $this->groupShare;
+		}
 		$shareManager = $this->shareManager ?? Server::get(IManager::class);
 		$share = $shareManager->getShareByToken($this->token);
 		return $share;

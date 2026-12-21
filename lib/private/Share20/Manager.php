@@ -17,6 +17,7 @@ use OC\KnownUser\KnownUserService;
 use OC\Share\Constants as ShareConstants;
 use OC\Share20\Exception\ProviderException;
 use OCA\Circles\Api\v1\Circles;
+use OCA\FederatedFileSharing\FederatedShareProvider;
 use OCA\Files_Sharing\AppInfo\Application;
 use OCA\Files_Sharing\SharedStorage;
 use OCA\Files_Sharing\ViewOnly;
@@ -64,6 +65,7 @@ use OCP\Server;
 use OCP\Share;
 use OCP\Share\Events\BeforeShareCreatedEvent;
 use OCP\Share\Events\BeforeShareDeletedEvent;
+use OCP\Share\Events\FederatedGroupShareAccessEvent;
 use OCP\Share\Events\ShareAcceptedEvent;
 use OCP\Share\Events\ShareCreatedEvent;
 use OCP\Share\Events\ShareDeletedEvent;
@@ -185,7 +187,7 @@ class Manager implements IManager {
 			if ($share->getSharedWith() === null) {
 				throw new \InvalidArgumentException($this->l->t('Share recipient should not be empty'));
 			}
-		} elseif ($share->getShareType() === IShare::TYPE_REMOTE_GROUP) {
+		} elseif ($share->getShareType() === IShare::TYPE_REMOTE_GROUP || $share->getShareType() === IShare::TYPE_FEDERATED_GROUP) {
 			if ($share->getSharedWith() === null) {
 				throw new \InvalidArgumentException($this->l->t('Share recipient should not be empty'));
 			}
@@ -237,7 +239,7 @@ class Manager implements IManager {
 			IShare::TYPE_EMAIL => new EmailReceiver($share->getSharedWith()),
 			IShare::TYPE_REMOTE => new RemoteUserReceiver($share->getSharedWith()),
 			IShare::TYPE_CIRCLE => new CircleReceiver($share->getSharedWith()),
-			IShare::TYPE_REMOTE_GROUP => new RemoteGroupReceiver($share->getSharedWith()),
+			IShare::TYPE_REMOTE_GROUP, IShare::TYPE_FEDERATED_GROUP => new RemoteGroupReceiver($share->getSharedWith()),
 			IShare::TYPE_ROOM => new RoomReceiver($share->getSharedWith()),
 			IShare::TYPE_DECK => new DeckReceiver((int)$share->getSharedWith()),
 			default => throw new \InvalidArgumentException('Unknown share type.'),
@@ -359,7 +361,7 @@ class Manager implements IManager {
 	 * @throws \Exception
 	 */
 	protected function validateExpirationDateInternal(IShare $share): IShare {
-		$isRemote = $share->getShareType() === IShare::TYPE_REMOTE || $share->getShareType() === IShare::TYPE_REMOTE_GROUP;
+		$isRemote = $share->getShareType() === IShare::TYPE_REMOTE || $share->getShareType() === IShare::TYPE_REMOTE_GROUP || $share->getShareType() === IShare::TYPE_FEDERATED_GROUP;
 
 		if ($isRemote) {
 			$defaultExpireDate = $this->shareApiRemoteDefaultExpireDate();
@@ -543,7 +545,7 @@ class Manager implements IManager {
 
 				// Verify the expiration date
 				$share = $this->validateExpirationDateInternal($share);
-			} elseif ($share->getShareType() === IShare::TYPE_REMOTE || $share->getShareType() === IShare::TYPE_REMOTE_GROUP) {
+			} elseif ($share->getShareType() === IShare::TYPE_REMOTE || $share->getShareType() === IShare::TYPE_REMOTE_GROUP || $share->getShareType() === IShare::TYPE_FEDERATED_GROUP) {
 				// Verify the expiration date
 				$share = $this->validateExpirationDateInternal($share);
 			} elseif ($share->getShareType() === IShare::TYPE_LINK
@@ -1513,8 +1515,9 @@ class Manager implements IManager {
 		return $share;
 	}
 
+	/** @param bool $forOCM Include federated group grants for OCM token exchange only. */
 	#[Override]
-	public function getShareByToken(string $token): IShare {
+	public function getShareByToken(#[\SensitiveParameter] string $token, bool $forOCM = false): IShare {
 		// tokens cannot be valid local usernames or empty
 		if ($token === '' || $this->userManager->userExists($token)) {
 			throw new ShareNotFound();
@@ -1532,7 +1535,9 @@ class Manager implements IManager {
 		if ($share === null) {
 			try {
 				$provider = $this->factory->getProviderForType(IShare::TYPE_REMOTE);
-				$share = $provider->getShareByToken($token);
+				$share = $forOCM && $provider instanceof FederatedShareProvider
+					? $provider->getShareByToken($token, true)
+					: $provider->getShareByToken($token);
 			} catch (ProviderException|ShareNotFound) {
 			}
 		}
@@ -1578,7 +1583,7 @@ class Manager implements IManager {
 			throw new ShareNotFound($this->l->t('The requested share does not exist anymore'));
 		}
 
-		$this->checkShare($share);
+		$this->checkShare($share, refreshToken: $forOCM ? $token : null);
 
 		/*
 		 * Reduce the permissions for link or email shares if public upload is not enabled
@@ -1627,7 +1632,7 @@ class Manager implements IManager {
 	 * @param ?string $viewer Account the share is checked for, defaults to the account of the current session
 	 * @throws ShareNotFound
 	 */
-	private function checkShare(IShare $share, int &$added = 1, ?string $viewer = null): void {
+	private function checkShare(IShare $share, int &$added = 1, ?string $viewer = null, #[\SensitiveParameter] ?string $refreshToken = null): void {
 		if ($share->isExpired()) {
 			$this->deleteShare($share);
 			// Remove 1 to added, because this share was deleted
@@ -1636,6 +1641,14 @@ class Manager implements IManager {
 		}
 		if ($this->isHiddenDisabledUserShare($share, $viewer ?? $this->userSession->getUser()?->getUID())) {
 			throw new ShareNotFound($this->l->t('The requested share does not exist anymore'));
+		}
+
+		if ($share->getShareType() === IShare::TYPE_FEDERATED_GROUP) {
+			$event = new FederatedGroupShareAccessEvent($share, $refreshToken);
+			$this->dispatcher->dispatchTyped($event);
+			if (!$event->isAuthorized() || !($share->getPermissions() & Constants::PERMISSION_READ)) {
+				throw new ShareNotFound();
+			}
 		}
 
 		// For link and email shares, verify the share owner can still create such shares

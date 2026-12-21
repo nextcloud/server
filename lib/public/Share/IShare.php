@@ -99,6 +99,12 @@ interface IShare {
 	public const TYPE_DECK_USER = 13;
 
 	/**
+	 * One recipient server of a federated group.
+	 * @since 36.0.0
+	 */
+	public const TYPE_FEDERATED_GROUP = 14;
+
+	/**
 	 * @since 26.0.0
 	 * @deprecated 33.0.0 The app is abandonned.
 	 */
