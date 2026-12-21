@@ -287,12 +287,21 @@ class DashboardApiControllerTest extends TestCase {
 		$this->assertSame(['before', 'after'], array_keys($this->controller->$endpoint(teamId: 'team')->getData()));
 	}
 
-	public function testTeamLayoutReturnsSelectionAndEditPermission(): void {
-		$this->teamManager->method('isMemberOfTeam')->with('team', 'alice')->willReturn(true);
-		$this->teamManager->method('getDashboardWidgetIds')->with('team', 'alice')->willReturn(['a', 'b']);
-		$this->teamManager->method('isAdminOfTeam')->with('team', 'alice')->willReturn(false);
+	public static function teamLayoutEditPermissionProvider(): array {
+		return [
+			'may edit' => [true],
+			'may not edit' => [false],
+		];
+	}
 
-		$this->assertSame(['widgetIds' => ['a', 'b'], 'canEdit' => false], $this->controller->getTeamLayout('team')->getData());
+	#[DataProvider('teamLayoutEditPermissionProvider')]
+	public function testTeamLayoutReturnsSelectionAndEditPermission(bool $canEdit): void {
+		$this->teamManager->method('isMemberOfTeam')->with('team', 'alice')->willReturn(true);
+		$this->teamManager->method('canManageTeamResource')->with('team', 'alice', 'dashboard')->willReturn($canEdit);
+		$this->teamManager->method('getTeamAppConfig')->with('team', 'alice', 'dashboard', 'layout')->willReturn('["a","b"]');
+		$this->service->method('decodeTeamLayout')->with('["a","b"]')->willReturn(['a', 'b']);
+
+		$this->assertSame(['widgetIds' => ['a', 'b'], 'canEdit' => $canEdit], $this->controller->getTeamLayout('team')->getData());
 	}
 
 	public static function rejectedTeamLayoutProvider(): array {
@@ -309,41 +318,41 @@ class DashboardApiControllerTest extends TestCase {
 	#[DataProvider('rejectedTeamLayoutProvider')]
 	public function testTeamLayoutRejectsInaccessibleTeams(string $method, array $arguments, string $teamId, ?string $userId, string $exceptionClass, string $message): void {
 		$this->teamManager->method('isMemberOfTeam')->willReturn(false);
-		$this->teamManager->expects($this->never())->method('getDashboardWidgetIds');
-		$this->teamManager->expects($this->never())->method('setDashboardWidgetIds');
+		$this->teamManager->expects($this->never())->method('getTeamAppConfig');
+		$this->teamManager->expects($this->never())->method('setTeamAppConfig');
 		$this->expectException($exceptionClass);
 		$this->expectExceptionMessage($message);
 		$this->createController($userId)->$method($teamId, ...$arguments);
 	}
 
-	public function testSetTeamLayoutRequiresAdmin(): void {
+	public function testSetTeamLayoutRequiresEditPermission(): void {
 		$this->teamManager->method('isMemberOfTeam')->willReturn(true);
-		$this->teamManager->method('isAdminOfTeam')->willReturn(false);
-		$this->teamManager->expects($this->never())->method('setDashboardWidgetIds');
+		$this->teamManager->method('canManageTeamResource')->with('team', 'alice', 'dashboard')->willReturn(false);
+		$this->teamManager->expects($this->never())->method('setTeamAppConfig');
 		$this->expectException(OCSForbiddenException::class);
 		$this->controller->setTeamLayout('team', ['a']);
 	}
 
 	public function testSetTeamLayoutSavesSanitizedSelectionOrDefaults(): void {
 		$this->teamManager->method('isMemberOfTeam')->willReturn(true);
-		$this->teamManager->method('isAdminOfTeam')->willReturn(true);
+		$this->teamManager->method('canManageTeamResource')->willReturn(true);
 		$this->service->expects($this->once())->method('sanitizeTeamLayout')->with(['a', 'a', ''])->willReturn(['a']);
 		$saved = [];
-		$this->teamManager->expects($this->exactly(2))->method('setDashboardWidgetIds')
-			->willReturnCallback(function (string $teamId, string $userId, ?array $widgetIds) use (&$saved): void {
-				$saved[] = [$teamId, $userId, $widgetIds];
+		$this->teamManager->expects($this->exactly(2))->method('setTeamAppConfig')
+			->willReturnCallback(function (string $teamId, string $userId, string $appId, string $key, ?string $value) use (&$saved): void {
+				$saved[] = [$teamId, $userId, $appId, $key, $value];
 			});
 
 		$this->assertSame(['widgetIds' => ['a'], 'canEdit' => true], $this->controller->setTeamLayout('team', ['a', 'a', ''])->getData());
 		$this->assertSame(['widgetIds' => null, 'canEdit' => true], $this->controller->setTeamLayout('team', null)->getData());
-		$this->assertSame([['team', 'alice', ['a']], ['team', 'alice', null]], $saved);
+		$this->assertSame([['team', 'alice', 'dashboard', 'layout', '["a"]'], ['team', 'alice', 'dashboard', 'layout', null]], $saved);
 	}
 
 	public function testSetTeamLayoutReportsBackendFailure(): void {
 		$this->teamManager->method('isMemberOfTeam')->willReturn(true);
-		$this->teamManager->method('isAdminOfTeam')->willReturn(true);
+		$this->teamManager->method('canManageTeamResource')->willReturn(true);
 		$this->service->method('sanitizeTeamLayout')->willReturn([]);
-		$this->teamManager->method('setDashboardWidgetIds')->willThrowException(new \RuntimeException('boom'));
+		$this->teamManager->method('setTeamAppConfig')->willThrowException(new \RuntimeException('boom'));
 		$this->logger->expects($this->once())->method('warning');
 		$this->expectException(OCSException::class);
 		$this->controller->setTeamLayout('team', []);

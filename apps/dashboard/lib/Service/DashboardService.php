@@ -73,6 +73,15 @@ class DashboardService {
 	}
 
 	/**
+	 * @return list<string>|null Null when the team uses the automatic defaults
+	 */
+	public function decodeTeamLayout(?string $layout): ?array {
+		$widgetIds = json_decode($layout ?? 'null');
+
+		return is_array($widgetIds) && array_is_list($widgetIds) ? $this->sanitizeTeamLayout($widgetIds) : null;
+	}
+
+	/**
 	 * @return list<string>
 	 */
 	public function getStatuses(): array {

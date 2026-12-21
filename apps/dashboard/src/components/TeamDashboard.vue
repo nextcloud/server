@@ -16,6 +16,7 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import ApiDashboardWidget from './ApiDashboardWidget.vue'
+import DashboardWidgetCard from './DashboardWidgetCard.vue'
 import DashboardWidgetChoice from './DashboardWidgetChoice.vue'
 import DashboardWidgetHeading from './DashboardWidgetHeading.vue'
 import { logger } from '../logger.ts'
@@ -116,20 +117,22 @@ useEventListener(document, 'visibilitychange', () => {
 		</NcEmptyContent>
 		<NcEmptyContent v-else-if="!visible.length" :name="layout?.widgetIds?.length === 0 ? t('dashboard', 'No widgets selected') : t('dashboard', 'No widgets available')" />
 		<div v-else class="team-overview__widgets">
-			<section
+			<DashboardWidgetCard
 				v-for="widget in visible"
 				:key="widget.id"
-				class="team-overview__widget"
+				tag="section"
+				tinted
 				:aria-label="widget.title">
-				<DashboardWidgetHeading
-					class="team-overview__heading"
-					tag="h3"
-					:title="widget.title"
-					:iconUrl="widget.icon_url"
-					:iconClass="widget.icon_class"
-					:href="widget.widget_url" />
+				<template #header>
+					<DashboardWidgetHeading
+						tag="h3"
+						:title="widget.title"
+						:iconUrl="widget.icon_url"
+						:iconClass="widget.icon_class"
+						:href="widget.widget_url" />
+				</template>
 				<ApiDashboardWidget :widget="widget" :data="items[widget.id]" :loading="false" />
-			</section>
+			</DashboardWidgetCard>
 		</div>
 		<NcDialog
 			v-if="customizing"
@@ -171,8 +174,6 @@ useEventListener(document, 'visibilitychange', () => {
 </template>
 
 <style lang="scss" scoped>
-@use '../widget-card.scss';
-
 .team-overview__header {
 	display: flex;
 	flex-wrap: wrap;
@@ -186,29 +187,7 @@ useEventListener(document, 'visibilitychange', () => {
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: center;
-	gap: 2 * widget-card.$gutter;
-}
-
-.team-overview__widget {
-	box-sizing: border-box;
-	min-width: 0;
-	padding: widget-card.$header-padding widget-card.$header-padding widget-card.$content-bottom-margin;
-	// Teams has a solid backdrop, so its cards need a tinted surface to stand out.
-	@include widget-card.surface(var(--color-background-dark));
-}
-
-@media (min-width: (widget-card.$compact-max-width + 1px)) {
-	.team-overview__heading + * {
-		min-height: widget-card.$content-height;
-	}
-}
-
-.team-overview__heading {
-	@include widget-card.heading(widget-card.$header-padding);
-}
-
-.team-overview__heading :deep(a) {
-	color: inherit;
+	gap: 32px;
 }
 
 .team-overview__choices {

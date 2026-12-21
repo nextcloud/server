@@ -36,6 +36,7 @@ function render() {
 		global: {
 			stubs: {
 				DashboardWidgetChoice: false,
+				DashboardWidgetCard: false,
 				DashboardWidgetHeading: false,
 				NcButton: { template: '<button><slot /></button>' },
 				NcDialog: { template: '<div><slot /><slot name="actions" /></div>' },
@@ -179,7 +180,8 @@ describe('TeamDashboard', () => {
 	it('exposes a mount API that aborts in-flight team requests on cleanup', async () => {
 		vi.mocked(fetchTeamDashboardItems).mockImplementation(() => new Promise(() => {}))
 		const el = document.createElement('div')
-		expect(window.OCA.Dashboard).toHaveProperty('mountTeamDashboard', mountTeamDashboard)
+		expect(window.OCA.TeamDashboard).toEqual({ mount: mountTeamDashboard })
+		expect(window.OCA.Dashboard).toBeUndefined()
 		const unmount = mountTeamDashboard(el, { ...options, teamId: 'team-b' })
 		await flushPromises()
 		const [teamId, , signal] = vi.mocked(fetchTeamDashboardItems).mock.calls[0]!

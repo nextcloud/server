@@ -101,7 +101,7 @@ describe('DashboardApp.vue', () => {
 
 		expect(panels.element.value).toBeInstanceOf(HTMLElement)
 		expect(panels.list.value).toEqual(['first', 'second', 'third'])
-		expect(panels.options).toMatchObject({ handle: '.panel--header', delay: 500, delayOnTouchOnly: true })
+		expect(panels.options).toMatchObject({ handle: '.widget-card__header', delay: 500, delayOnTouchOnly: true })
 
 		expect(modalPanels.element.value).toBeNull()
 		expect(modalPanels.options).toMatchObject({ handle: '.draggable', watchElement: true })
@@ -118,7 +118,7 @@ describe('DashboardApp.vue', () => {
 		expect(axios.post).toHaveBeenCalledWith(expect.stringContaining('/apps/dashboard/api/v3/layout'), {
 			layout: ['second', 'third', 'first'],
 		})
-		const panelTitles = [...panels.element.value!.querySelectorAll('.panel--header')].map((header) => header.textContent?.trim())
+		const panelTitles = [...panels.element.value!.querySelectorAll('.widget-card__header')].map((header) => header.textContent?.trim())
 		expect(panelTitles).toEqual(['Second widget', 'Third widget', 'First widget'])
 	})
 

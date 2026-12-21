@@ -45,6 +45,7 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type DashboardWidgetItems from ResponseDefinitions
  */
 class DashboardApiController extends OCSController {
+	private const TEAM_LAYOUT_KEY = 'layout';
 
 	public function __construct(
 		string $appName,
@@ -245,8 +246,8 @@ class DashboardApiController extends OCSController {
 		$userId = $this->requireTeamMember($teamId);
 
 		return new DataResponse([
-			'widgetIds' => $this->teamManager->getDashboardWidgetIds($teamId, $userId),
-			'canEdit' => $this->teamManager->isAdminOfTeam($teamId, $userId),
+			'widgetIds' => $this->service->decodeTeamLayout($this->teamManager->getTeamAppConfig($teamId, $userId, $this->appName, self::TEAM_LAYOUT_KEY)),
+			'canEdit' => $this->teamManager->canManageTeamResource($teamId, $userId, $this->appName),
 		]);
 	}
 
@@ -258,7 +259,7 @@ class DashboardApiController extends OCSController {
 	 * @return DataResponse<Http::STATUS_OK, array{widgetIds: ?list<string>, canEdit: true}, array{}>
 	 * @throws OCSNotFoundException Team not found
 	 * @throws OCSBadRequestException Empty team ID
-	 * @throws OCSForbiddenException Only team admins can change the layout
+	 * @throws OCSForbiddenException The user may not change the layout
 	 *
 	 * 200: Team layout updated
 	 */
@@ -266,13 +267,13 @@ class DashboardApiController extends OCSController {
 	#[ApiRoute(verb: 'PUT', url: '/api/v1/teams/{teamId}/layout')]
 	public function setTeamLayout(string $teamId, ?array $widgetIds): DataResponse {
 		$userId = $this->requireTeamMember($teamId);
-		if (!$this->teamManager->isAdminOfTeam($teamId, $userId)) {
-			throw new OCSForbiddenException('Only team admins can change the dashboard');
+		if (!$this->teamManager->canManageTeamResource($teamId, $userId, $this->appName)) {
+			throw new OCSForbiddenException('You are not allowed to change the team dashboard');
 		}
 
 		$widgetIds = $widgetIds === null ? null : $this->service->sanitizeTeamLayout($widgetIds);
 		try {
-			$this->teamManager->setDashboardWidgetIds($teamId, $userId, $widgetIds);
+			$this->teamManager->setTeamAppConfig($teamId, $userId, $this->appName, self::TEAM_LAYOUT_KEY, $widgetIds === null ? null : json_encode($widgetIds, JSON_THROW_ON_ERROR));
 		} catch (\RuntimeException $e) {
 			$this->logger->warning('Failed to save the team dashboard layout', ['team' => $teamId, 'exception' => $e]);
 			throw new OCSException('Could not save the team dashboard layout');

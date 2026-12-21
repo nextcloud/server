@@ -13,9 +13,9 @@ use OC\AppFramework\Bootstrap\Coordinator;
 use OC\Teams\TeamManager;
 use OCA\Circles\CirclesManager;
 use OCA\Circles\Exceptions\CircleNotFoundException;
+use OCA\Circles\Exceptions\MemberLevelException;
 use OCA\Circles\Model\Circle;
 use OCA\Circles\Model\FederatedUser;
-use OCA\Circles\Model\Member;
 use OCA\Circles\Model\Probes\CircleProbe;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
@@ -27,10 +27,6 @@ use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
 class TeamManagerTest extends TestCase {
-	public function testIsMemberOfTeamWithoutTeamSupport(): void {
-		$this->assertFalse($this->createTeamManager()->isMemberOfTeam('team', 'user'));
-	}
-
 	public function testIsMemberOfTeamUsesMemberOnlyProbe(): void {
 		$circlesManager = $this->createCirclesManager();
 		$federatedUser = $this->createMock(FederatedUser::class);
@@ -40,17 +36,54 @@ class TeamManagerTest extends TestCase {
 			->with('user')->willReturn($federatedUser);
 		$circlesManager->expects($this->once())->method('startSession')->with($federatedUser);
 		$circlesManager->expects($this->once())->method('getCircle')
-			->with('team', $this->equalTo($probe))->willReturn($this->createMock(Circle::class));
+			->with('team', $this->equalTo($probe))->willReturn($this->createCircle());
 
 		$this->assertTrue($this->createTeamManagerWithCircles($circlesManager)->isMemberOfTeam('team', 'user'));
 	}
 
-	public function testIsMemberOfTeamReturnsFalseForMissingTeamOrNonMember(): void {
+	public function testIsMemberOfTeamForMissingTeamOrNonMember(): void {
 		$circlesManager = $this->createCirclesManager();
 		$circlesManager->method('getLocalFederatedUser')->willReturn($this->createMock(FederatedUser::class));
 		$circlesManager->expects($this->once())->method('getCircle')->willThrowException(new CircleNotFoundException());
 
 		$this->assertFalse($this->createTeamManagerWithCircles($circlesManager)->isMemberOfTeam('team', 'user'));
+	}
+
+	public static function managePermissions(): array {
+		return [
+			'app data allowed' => [null, true],
+			'app data denied' => [null, false],
+			'resource allowed' => ['42', true],
+			'resource denied' => ['42', false],
+		];
+	}
+
+	#[DataProvider('managePermissions')]
+	public function testCanManageTeamResourceAsksCirclesForTheUser(?string $resourceId, bool $allowed): void {
+		$circlesManager = $this->createCirclesManager();
+		$federatedUser = $this->createMock(FederatedUser::class);
+		$calls = [];
+		$circlesManager->method('getLocalFederatedUser')->with('user')->willReturn($federatedUser);
+		$circlesManager->expects($this->once())->method('startSession')->with($federatedUser)
+			->willReturnCallback(function () use (&$calls): void {
+				$calls[] = 'startSession';
+			});
+		$circlesManager->expects($this->once())->method('canManageTeamResource')->with('team', 'dashboard', $resourceId)
+			->willReturnCallback(function () use (&$calls, $allowed): bool {
+				$calls[] = 'canManageTeamResource';
+				return $allowed;
+			});
+
+		$this->assertSame($allowed, $this->createTeamManagerWithCircles($circlesManager)->canManageTeamResource('team', 'user', 'dashboard', $resourceId));
+		$this->assertSame(['startSession', 'canManageTeamResource'], $calls);
+	}
+
+	public function testCanManageTeamResourceIsFalseOnBackendFailure(): void {
+		$circlesManager = $this->createCirclesManager();
+		$circlesManager->method('getLocalFederatedUser')->willThrowException(new \Exception('unknown user'));
+		$circlesManager->expects($this->never())->method('canManageTeamResource');
+
+		$this->assertFalse($this->createTeamManagerWithCircles($circlesManager)->canManageTeamResource('team', 'user', 'dashboard'));
 	}
 
 	public function testGetSharedWithWithoutTeamSupport(): void {
@@ -82,112 +115,118 @@ class TeamManagerTest extends TestCase {
 		$this->assertSame([$resource], $teamManager->getSharedWith('team', 'user'));
 	}
 
-	public function testTeamDashboardWithoutTeamSupport(): void {
+	public function testTeamWithoutTeamSupport(): void {
 		$teamManager = $this->createTeamManager();
 
-		$this->assertFalse($teamManager->isAdminOfTeam('team', 'user'));
-		$this->assertNull($teamManager->getDashboardWidgetIds('team', 'user'));
+		$this->assertFalse($teamManager->isMemberOfTeam('team', 'user'));
+		$this->assertFalse($teamManager->canManageTeamResource('team', 'user', 'app'));
+		$this->assertNull($teamManager->getTeamAppConfig('team', 'user', 'app', 'key'));
 		$this->expectException(\RuntimeException::class);
-		$teamManager->setDashboardWidgetIds('team', 'user', ['a']);
+		$teamManager->setTeamAppConfig('team', 'user', 'app', 'key', 'value');
 	}
 
-	public static function adminLevels(): array {
-		return [
-			'member' => [static fn (): int => Member::LEVEL_MEMBER, false],
-			'moderator' => [static fn (): int => Member::LEVEL_MODERATOR, false],
-			'admin' => [static fn (): int => Member::LEVEL_ADMIN, true],
-			'owner' => [static fn (): int => Member::LEVEL_OWNER, true],
-		];
-	}
-
-	#[DataProvider('adminLevels')]
-	public function testIsAdminOfTeamUsesInitiatorLevel(\Closure $level, bool $expected): void {
+	public function testGetTeamAppConfigIsScopedByApp(): void {
 		$circlesManager = $this->createCirclesManager();
 		$circlesManager->method('getLocalFederatedUser')->willReturn($this->createMock(FederatedUser::class));
-		$circlesManager->method('getCircle')->willReturn($this->createCircle($level()));
+		$circlesManager->method('getCircle')->willReturn($this->createCircle([
+			'key' => 'raw',
+			'app:dashboard:layout' => '["a"]',
+		]));
+		$teamManager = $this->createTeamManagerWithCircles($circlesManager);
 
-		$this->assertSame($expected, $this->createTeamManagerWithCircles($circlesManager)->isAdminOfTeam('team', 'user'));
+		$this->assertSame('["a"]', $teamManager->getTeamAppConfig('team', 'user', 'dashboard', 'layout'));
+		$this->assertNull($teamManager->getTeamAppConfig('team', 'user', 'other', 'layout'));
 	}
 
-	public function testIsAdminOfTeamReturnsFalseForNonMember(): void {
+	public function testGetTeamAppConfigForNonMember(): void {
 		$circlesManager = $this->createCirclesManager();
 		$circlesManager->method('getLocalFederatedUser')->willReturn($this->createMock(FederatedUser::class));
 		$circlesManager->method('getCircle')->willThrowException(new CircleNotFoundException());
 
-		$this->assertFalse($this->createTeamManagerWithCircles($circlesManager)->isAdminOfTeam('team', 'user'));
+		$this->assertNull($this->createTeamManagerWithCircles($circlesManager)->getTeamAppConfig('team', 'user', 'dashboard', 'layout'));
 	}
 
-	public static function dashboardSettings(): array {
-		return [
-			'unset' => [[], null],
-			'null' => [['dashboardWidgetIds' => 'null'], null],
-			'broken' => [['dashboardWidgetIds' => 'broken'], null],
-			'object' => [['dashboardWidgetIds' => '{"a":"b"}'], null],
-			'empty selection' => [['dashboardWidgetIds' => '[]'], []],
-			'selection' => [['dashboardWidgetIds' => '["a","b"]'], ['a', 'b']],
-		];
-	}
-
-	#[DataProvider('dashboardSettings')]
-	public function testGetDashboardWidgetIds(array $settings, ?array $expected): void {
+	public function testSetTeamAppConfigStoresScopedValueAsTheUser(): void {
 		$circlesManager = $this->createCirclesManager();
-		$circlesManager->method('getLocalFederatedUser')->willReturn($this->createMock(FederatedUser::class));
-		$circlesManager->method('getCircle')->willReturn($this->createCircle(Member::LEVEL_MEMBER, $settings));
-
-		$this->assertSame($expected, $this->createTeamManagerWithCircles($circlesManager)->getDashboardWidgetIds('team', 'user'));
-	}
-
-	public function testGetDashboardWidgetIdsForNonMember(): void {
-		$circlesManager = $this->createCirclesManager();
-		$circlesManager->method('getLocalFederatedUser')->willReturn($this->createMock(FederatedUser::class));
-		$circlesManager->method('getCircle')->willThrowException(new CircleNotFoundException());
-
-		$this->assertNull($this->createTeamManagerWithCircles($circlesManager)->getDashboardWidgetIds('team', 'user'));
-	}
-
-	public function testSetDashboardWidgetIdsStoresJsonAndUnsetsOnNull(): void {
-		$circlesManager = $this->createCirclesManager();
-		$circlesManager->method('getLocalFederatedUser')->willReturn($this->createMock(FederatedUser::class));
-		$circlesManager->method('getCircle')->willReturn($this->createCircle(Member::LEVEL_ADMIN));
-		$stored = [];
+		$federatedUser = $this->createMock(FederatedUser::class);
+		$calls = [];
+		$circlesManager->method('getLocalFederatedUser')->with('user')->willReturn($federatedUser);
+		$circlesManager->expects($this->exactly(2))->method('startSession')->with($federatedUser)
+			->willReturnCallback(function () use (&$calls): void {
+				$calls[] = ['startSession'];
+			});
 		$circlesManager->expects($this->exactly(2))->method('updateSetting')
-			->willReturnCallback(function (string $teamId, string $setting, ?string $value) use (&$stored): void {
-				$stored[] = [$teamId, $setting, $value];
+			->willReturnCallback(function (string $teamId, string $setting, ?string $value) use (&$calls): void {
+				$calls[] = [$teamId, $setting, $value];
 			});
 		$teamManager = $this->createTeamManagerWithCircles($circlesManager);
 
-		$teamManager->setDashboardWidgetIds('team', 'user', ['a', 'b']);
-		$teamManager->setDashboardWidgetIds('team', 'user', null);
+		$teamManager->setTeamAppConfig('team', 'user', 'dashboard', 'layout', '["a"]');
+		$teamManager->setTeamAppConfig('team', 'user', 'dashboard', 'layout', null);
 
-		$this->assertSame([['team', 'dashboardWidgetIds', '["a","b"]'], ['team', 'dashboardWidgetIds', null]], $stored);
+		$this->assertSame([
+			['startSession'], ['team', 'app:dashboard:layout', '["a"]'],
+			['startSession'], ['team', 'app:dashboard:layout', null],
+		], $calls);
 	}
 
-	public function testSetDashboardWidgetIdsRequiresAdmin(): void {
+	public function testSetTeamAppConfigWrapsPermissionDenial(): void {
 		$circlesManager = $this->createCirclesManager();
 		$circlesManager->method('getLocalFederatedUser')->willReturn($this->createMock(FederatedUser::class));
-		$circlesManager->method('getCircle')->willReturn($this->createCircle(Member::LEVEL_MODERATOR));
-		$circlesManager->expects($this->never())->method('updateSetting');
+		$circlesManager->method('updateSetting')->willThrowException(new MemberLevelException('Insufficient rights'));
 
 		$this->expectException(\RuntimeException::class);
-		$this->createTeamManagerWithCircles($circlesManager)->setDashboardWidgetIds('team', 'user', ['a']);
+		$this->expectExceptionMessage('Insufficient rights');
+		$this->createTeamManagerWithCircles($circlesManager)->setTeamAppConfig('team', 'user', 'dashboard', 'layout', 'value');
 	}
 
-	public function testSetDashboardWidgetIdsWrapsBackendFailures(): void {
+	public function testSetTeamAppConfigWrapsBackendFailures(): void {
 		$circlesManager = $this->createCirclesManager();
 		$circlesManager->method('getLocalFederatedUser')->willReturn($this->createMock(FederatedUser::class));
-		$circlesManager->method('getCircle')->willReturn($this->createCircle(Member::LEVEL_ADMIN));
 		$circlesManager->method('updateSetting')->willThrowException(new \Exception('boom'));
 
 		$this->expectException(\RuntimeException::class);
 		$this->expectExceptionMessage('boom');
-		$this->createTeamManagerWithCircles($circlesManager)->setDashboardWidgetIds('team', 'user', ['a']);
+		$this->createTeamManagerWithCircles($circlesManager)->setTeamAppConfig('team', 'user', 'dashboard', 'layout', 'value');
 	}
 
-	private function createCircle(int $initiatorLevel, array $settings = []): Circle&MockObject {
-		$initiator = $this->createMock(Member::class);
-		$initiator->method('getLevel')->willReturn($initiatorLevel);
+	public static function invalidConfigNames(): array {
+		return [
+			'empty app' => ['', 'key'],
+			'empty key' => ['app', ''],
+			'colon in app' => ['app:other', 'key'],
+		];
+	}
+
+	#[DataProvider('invalidConfigNames')]
+	public function testTeamAppConfigRejectsInvalidNames(string $appId, string $key): void {
+		$teamManager = $this->createTeamManager();
+
+		try {
+			$teamManager->getTeamAppConfig('team', 'user', $appId, $key);
+			$this->fail('getTeamAppConfig accepted an invalid name');
+		} catch (\InvalidArgumentException) {
+		}
+		$this->expectException(\InvalidArgumentException::class);
+		$teamManager->setTeamAppConfig('team', 'user', $appId, $key, 'value');
+	}
+
+	public static function invalidResources(): array {
+		return [
+			'empty app' => ['', null],
+			'colon in app' => ['app:other', null],
+			'empty resource' => ['app', ''],
+		];
+	}
+
+	#[DataProvider('invalidResources')]
+	public function testCanManageTeamResourceRejectsInvalidIds(string $appId, ?string $resourceId): void {
+		$this->expectException(\InvalidArgumentException::class);
+		$this->createTeamManager()->canManageTeamResource('team', 'user', $appId, $resourceId);
+	}
+
+	private function createCircle(array $settings = []): Circle&MockObject {
 		$circle = $this->createMock(Circle::class);
-		$circle->method('getInitiator')->willReturn($initiator);
 		$circle->method('getSettings')->willReturn($settings);
 
 		return $circle;

@@ -19,7 +19,7 @@ withDefaults(defineProps<{
 </script>
 
 <template>
-	<component :is="tag">
+	<component :is="tag" class="widget-heading">
 		<img v-if="iconUrl" :src="iconUrl" alt="">
 		<span v-else :class="iconClass" aria-hidden="true" />
 		<a v-if="href" :href="href">{{ title }}</a>
@@ -28,3 +28,39 @@ withDefaults(defineProps<{
 		</template>
 	</component>
 </template>
+
+<style lang="scss" scoped>
+.widget-heading {
+	display: block;
+	flex: 1 1 auto;
+	min-width: 0;
+	margin: 0;
+	padding: 16px 8px;
+	height: 56px;
+	font-size: 20px;
+	line-height: 24px;
+	font-weight: bold;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+
+	img,
+	span {
+		background-size: 32px;
+		width: 32px;
+		height: 32px;
+		background-position: center;
+		float: left;
+		margin-top: -6px;
+		margin-inline: 6px 16px;
+	}
+
+	img {
+		filter: var(--background-invert-if-dark);
+	}
+
+	a {
+		color: inherit;
+	}
+}
+</style>

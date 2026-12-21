@@ -15,30 +15,26 @@
 		</ul>
 
 		<div ref="panelsElement" class="panels">
-			<div v-for="panelId in layout" :key="panelId" class="panel">
-				<template v-if="isApiWidgetV2(panels[panelId].id)">
-					<div class="panel--header">
-						<DashboardWidgetHeading
-							:title="apiWidgets[panels[panelId].id].title"
-							:iconUrl="apiWidgets[panels[panelId].id].icon_url"
-							:iconClass="apiWidgets[panels[panelId].id].icon_class" />
-					</div>
-					<div class="panel--content">
-						<ApiDashboardWidget
-							:widget="apiWidgets[panels[panelId].id]"
-							:data="apiWidgetItems[panels[panelId].id]"
-							:loading="loadingItems" />
-					</div>
+			<DashboardWidgetCard
+				v-for="panelId in layout"
+				:key="panelId"
+				class="panel"
+				:loading="!isApiWidgetV2(panels[panelId].id) && !panels[panelId].mounted">
+				<template #header>
+					<DashboardWidgetHeading
+						v-if="isApiWidgetV2(panels[panelId].id)"
+						:title="apiWidgets[panels[panelId].id].title"
+						:iconUrl="apiWidgets[panels[panelId].id].icon_url"
+						:iconClass="apiWidgets[panels[panelId].id].icon_class" />
+					<DashboardWidgetHeading v-else :title="panels[panelId].title" :iconClass="panels[panelId].iconClass" />
 				</template>
-				<template v-else>
-					<div class="panel--header">
-						<DashboardWidgetHeading :title="panels[panelId].title" :iconClass="panels[panelId].iconClass" />
-					</div>
-					<div class="panel--content" :class="{ loading: !panels[panelId].mounted }">
-						<div :ref="panels[panelId].id" :data-id="panels[panelId].id" />
-					</div>
-				</template>
-			</div>
+				<ApiDashboardWidget
+					v-if="isApiWidgetV2(panels[panelId].id)"
+					:widget="apiWidgets[panels[panelId].id]"
+					:data="apiWidgetItems[panels[panelId].id]"
+					:loading="loadingItems" />
+				<div v-else :ref="panels[panelId].id" :data-id="panels[panelId].id" />
+			</DashboardWidgetCard>
 		</div>
 
 		<div class="footer">
@@ -117,6 +113,7 @@ import NcModal from '@nextcloud/vue/components/NcModal'
 import NcUserStatusIcon from '@nextcloud/vue/components/NcUserStatusIcon'
 import Pencil from 'vue-material-design-icons/Pencil.vue'
 import ApiDashboardWidget from './components/ApiDashboardWidget.vue'
+import DashboardWidgetCard from './components/DashboardWidgetCard.vue'
 import DashboardWidgetChoice from './components/DashboardWidgetChoice.vue'
 import DashboardWidgetHeading from './components/DashboardWidgetHeading.vue'
 import { logger } from './logger.ts'
@@ -142,6 +139,7 @@ export default {
 	components: {
 		ApiDashboardWidget,
 		DashboardWidgetChoice,
+		DashboardWidgetCard,
 		DashboardWidgetHeading,
 		NcButton,
 		NcModal,
@@ -183,7 +181,7 @@ export default {
 		// useSortable applies the new order on the next tick, so the end handlers have to wait for it
 		useSortable(panelsElement, layout, {
 			...sortableOptions,
-			handle: '.panel--header',
+			handle: '.widget-card__header',
 			onEnd: async () => {
 				await nextTick()
 				saveLayout()
@@ -529,8 +527,6 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-@use './widget-card.scss';
-
 :global(#content.app-dashboard) {
 	margin-inline: 0;
 	width: 100%;
@@ -565,59 +561,26 @@ export default {
 	flex-wrap: wrap;
 }
 
-.panel, .panels > div {
-	margin: widget-card.$gutter;
+.panel {
+	margin: 16px;
 	align-self: stretch;
-	@include widget-card.surface;
 
 	&.sortable-ghost {
-		 opacity: 0.1;
+		opacity: 0.1;
 	}
 
-	& > .panel--header {
-		display: flex;
+	:deep(.widget-card__header) {
 		z-index: 1;
-		top: 50px;
-		padding: widget-card.$header-padding;
 		cursor: grab;
 
 		&,
-		:deep(*) {
+		* {
 			-webkit-touch-callout: none;
-			-webkit-user-select: none;
-			-khtml-user-select: none;
-			-moz-user-select: none;
-			-ms-user-select: none;
 			user-select: none;
 		}
 
 		&:active {
 			cursor: grabbing;
-		}
-
-		a {
-			flex-grow: 1;
-		}
-
-		> h2 {
-			align-items: center;
-			flex-grow: 1;
-			cursor: grab;
-			@include widget-card.heading;
-		}
-	}
-
-	& > .panel--content {
-		margin: 0 widget-card.$header-padding widget-card.$content-bottom-margin widget-card.$header-padding;
-		height: widget-card.$content-height;
-		// We specifically do not want scrollbars inside widgets
-		overflow: visible;
-	}
-
-	// No need to extend height of widgets if only one column is shown
-	@media only screen and (max-width: widget-card.$compact-max-width) {
-		& > .panel--content {
-			height: auto;
 		}
 	}
 }

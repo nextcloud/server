@@ -38,9 +38,10 @@ interface ITeamWidget extends IAPIWidgetV2 {
 	public function getTeamUrl(string $teamId, string $userId): ?string;
 
 	/**
-	 * The dashboard checks team membership before calling this method.
-	 * Implementations must also apply the user's permissions to the team's
-	 * resources and items before returning them.
+	 * The dashboard only calls this method for members of the team, so
+	 * implementations don't need to check team membership. They only need to
+	 * apply restrictions their app adds on top of it, e.g. a team resource
+	 * where some items are hidden from part of the team.
 	 *
 	 * @since 36.0.0
 	 */

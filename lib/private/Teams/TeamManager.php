@@ -24,8 +24,6 @@ use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
 
 class TeamManager implements ITeamManager {
-	private const SETTING_DASHBOARD_WIDGET_IDS = 'dashboardWidgetIds';
-
 	/** @var ?ITeamResourceProvider[] */
 	private ?array $providers = null;
 
@@ -99,29 +97,59 @@ class TeamManager implements ITeamManager {
 	}
 
 	#[\Override]
-	public function isAdminOfTeam(string $teamId, string $userId): bool {
-		$team = $this->getTeamAsMember($teamId, $userId);
-		return $team !== null && $team->getInitiator()->getLevel() >= Member::LEVEL_ADMIN;
-	}
-
-	#[\Override]
-	public function getDashboardWidgetIds(string $teamId, string $userId): ?array {
-		$widgetIds = json_decode($this->getTeamAsMember($teamId, $userId)?->getSettings()[self::SETTING_DASHBOARD_WIDGET_IDS] ?? 'null');
-
-		return is_array($widgetIds) && array_is_list($widgetIds) ? $widgetIds : null;
-	}
-
-	#[\Override]
-	public function setDashboardWidgetIds(string $teamId, string $userId, ?array $widgetIds): void {
-		if ($this->circlesManager === null || !$this->isAdminOfTeam($teamId, $userId)) {
-			throw new \RuntimeException('Insufficient permissions to change the team dashboard');
+	public function canManageTeamResource(string $teamId, string $userId, string $appId, ?string $resourceId = null): bool {
+		$this->validateAppId($appId);
+		if ($resourceId === '') {
+			throw new \InvalidArgumentException('Invalid resource ID');
+		}
+		if (!$this->hasTeamSupport()) {
+			return false;
 		}
 
 		try {
-			$this->circlesManager->updateSetting($teamId, self::SETTING_DASHBOARD_WIDGET_IDS, $widgetIds === null ? null : json_encode($widgetIds));
-		} catch (\Exception $e) {
-			throw new \RuntimeException('Could not update the team dashboard: ' . $e->getMessage(), 0, $e);
+			$this->circlesManager->startSession($this->circlesManager->getLocalFederatedUser($userId));
+			return $this->circlesManager->canManageTeamResource($teamId, $appId, $resourceId);
+		} catch (\Exception) {
+			return false;
 		}
+	}
+
+	#[\Override]
+	public function getTeamAppConfig(string $teamId, string $userId, string $appId, string $key): ?string {
+		$setting = $this->getCirclesSettingName($appId, $key);
+
+		return $this->getTeamAsMember($teamId, $userId)?->getSettings()[$setting] ?? null;
+	}
+
+	#[\Override]
+	public function setTeamAppConfig(string $teamId, string $userId, string $appId, string $key, ?string $value): void {
+		$setting = $this->getCirclesSettingName($appId, $key);
+		if (!$this->hasTeamSupport()) {
+			throw new \RuntimeException('Teams are not available');
+		}
+
+		try {
+			// Circles checks that the session user may change the team's settings
+			$this->circlesManager->startSession($this->circlesManager->getLocalFederatedUser($userId));
+			$this->circlesManager->updateSetting($teamId, $setting, $value);
+		} catch (\Exception $e) {
+			throw new \RuntimeException('Could not update the team app config: ' . $e->getMessage(), 0, $e);
+		}
+	}
+
+	private function validateAppId(string $appId): void {
+		if ($appId === '' || str_contains($appId, ':')) {
+			throw new \InvalidArgumentException('Invalid app ID');
+		}
+	}
+
+	private function getCirclesSettingName(string $appId, string $key): string {
+		$this->validateAppId($appId);
+		if ($key === '') {
+			throw new \InvalidArgumentException('Invalid setting key');
+		}
+
+		return 'app:' . $appId . ':' . $key;
 	}
 
 	#[\Override]

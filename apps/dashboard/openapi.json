@@ -978,7 +978,7 @@
                         }
                     },
                     "403": {
-                        "description": "Only team admins can change the layout",
+                        "description": "The user may not change the layout",
                         "content": {
                             "application/json": {
                                 "schema": {

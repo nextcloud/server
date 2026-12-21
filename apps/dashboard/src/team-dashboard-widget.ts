@@ -20,4 +20,5 @@ export function mountTeamDashboard(el: HTMLElement, options: TeamDashboardOption
 	return () => app.unmount()
 }
 
-Object.assign(window.OCA.Dashboard ??= {}, { mountTeamDashboard })
+// Kept out of OCA.Dashboard, which apps treat as a sign that the dashboard page is loaded
+window.OCA.TeamDashboard = { mount: mountTeamDashboard }
