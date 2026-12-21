@@ -30,14 +30,15 @@ interface IShareRecipientType {
 	public function getDisplayName(IFactory $l10nFactory): string;
 
 	/**
-	 * Validate that a recipient exists.
+	 * Validate that a recipient exists if local, or that it is a valid Federated Cloud ID if remote.
 	 *
 	 * Any check if the recipient is allowed to be shared to, must be implemented through {@see RestrictInteractionEvent}.
 	 *
 	 * @param non-empty-string $recipient
 	 * @experimental 35.0.0
+	 * @experimental 36.0.0 Added $instance parameter
 	 */
-	public function validateRecipient(string $recipient): bool;
+	public function validateRecipient(string $recipient, ?string $instance): bool;
 
 	/**
 	 * Get possible recipient values for the current user.
@@ -71,6 +72,7 @@ interface IShareRecipientType {
 	/**
 	 * @param non-empty-string $recipient
 	 * @experimental 35.0.0
+	 * @experimental 36.0.0 Added $instance parameter
 	 */
-	public function getRecipientInteractionReceiver(string $recipient): InteractionReceiver;
+	public function getRecipientInteractionReceiver(string $recipient, ?string $instance): InteractionReceiver;
 }
