@@ -48,6 +48,7 @@ class ZipFolderPluginTest extends TestCase {
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
 		$this->timezoneFactory = $this->createMock(IDateTimeZone::class);
+		$this->timezoneFactory->method('getTimeZone')->willReturn(new \DateTimeZone('UTC'));
 		$this->config = $this->createMock(IConfig::class);
 		$this->response = $this->createMock(Response::class);
 		$this->l10n = $this->createMock(IL10N::class);
