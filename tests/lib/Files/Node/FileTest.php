@@ -234,6 +234,28 @@ class FileTest extends NodeTestCase {
 		$this->assertEquals(2, $hooksCalled);
 	}
 
+	public function testFOpenWriteSendsPostWriteWhenViewSendsHooks(): void {
+		$hooks = [];
+		$this->listenToNodeHook('preWrite', function () use (&$hooks): void {
+			$hooks[] = 'preWrite';
+		});
+		$this->listenToNodeHook('postWrite', function () use (&$hooks): void {
+			$hooks[] = 'postWrite';
+		});
+
+		$this->view->method('shouldEmitHooks')
+			->willReturn(true);
+		$this->view->method('fopen')
+			->willReturn(fopen('php://memory', 'w+'));
+		$this->view->method('getFileInfo')
+			->willReturn($this->getFileInfo(['permissions' => Constants::PERMISSION_ALL]));
+
+		$node = new File($this->root, $this->view, '/bar/files/foo');
+		$node->fopen('w');
+
+		$this->assertSame(['postWrite'], $hooks);
+	}
+
 	public function testFOpenReadNotPermitted(): void {
 		$this->expectException(NotPermittedException::class);
 
