@@ -22,7 +22,7 @@ readonly class ServerInfo implements IServerInfo {
 	#[Override]
 	public function getServerId(): int {
 		$serverid = $this->config->getSystemValueInt('serverid', -1);
-		if ($serverid < 1) {
+		if ($serverid < 0) {
 			// Fallback: generates a server ID based on hostname
 			/** @var int<0,max> */
 			$serverid = PHP_INT_SIZE === 4
