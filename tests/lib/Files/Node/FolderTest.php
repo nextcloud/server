@@ -252,18 +252,35 @@ class FolderTest extends NodeTestCase {
 			->method('getUser')
 			->willReturn($this->user);
 
-		$view->method('getFileInfo')
-			->with('/bar/foo')
-			->willReturn($this->getFileInfo(['permissions' => Constants::PERMISSION_ALL]));
+		$cache = $this->createMock(Cache::class);
+		$cache->expects($this->once())
+			->method('update')
+			->with(42, $this->callback(fn (array $data): bool => array_keys($data) === ['creation_time']));
+		$storage = $this->createMock(IStorage::class);
+		$storage->method('getCache')
+			->willReturn($cache);
+		$childInfo = new FileInfo('/bar/foo/asd', $storage, 'asd', ['fileid' => 42, 'mimetype' => 'text/plain'], $this->createMock(IMountPoint::class));
+
+		$view->expects($this->exactly(2))
+			->method('getFileInfo')
+			->willReturnMap([
+				['/bar/foo', false, $this->getFileInfo(['permissions' => Constants::PERMISSION_ALL])],
+				['/bar/foo/asd', false, $childInfo],
+			]);
+		$view->expects($this->never())
+			->method('putFileInfo');
 
 		$view->method('touch')
 			->with('/bar/foo/asd')
 			->willReturn(true);
 
 		$node = new Folder($root, $view, '/bar/foo');
-		$child = new File($root, $view, '/bar/foo/asd', null, $node);
 		$result = $node->newFile('asd');
-		$this->assertEquals($child, $result);
+
+		$this->assertInstanceOf(File::class, $result);
+		$this->assertSame('/bar/foo/asd', $result->getPath());
+		$this->assertSame(42, $result->getId());
+		$this->assertGreaterThan(0, $result->getCreationTime());
 	}
 
 	public function testNewFileNotPermitted(): void {
@@ -1158,7 +1175,7 @@ class FolderTest extends NodeTestCase {
 		$view->method('getFileInfo')
 			->willReturnCallback(function (string $path) use ($folderName) {
 				if ($path === '/bar/foo' || $path === '/bar/foo/' . $folderName) {
-					return $this->getFileInfo(['permissions' => Constants::PERMISSION_ALL]);
+					return $this->getFileInfo(['fileid' => 42, 'permissions' => Constants::PERMISSION_ALL]);
 				}
 				$this->fail('Trying to get ' . $path);
 			});

@@ -137,6 +137,7 @@ class Folder extends Node implements IFolder {
 			$fullPath = $this->getFullPath($path);
 			$nonExisting = new NonExistingFolder($this->root, $this->view, $fullPath);
 			$this->sendHooks(['preWrite', 'preCreate'], [$nonExisting]);
+			$info = null;
 			if (!$this->view->mkdir($fullPath)) {
 				// maybe another concurrent process created the folder already
 				if (!$this->view->is_dir($fullPath)) {
@@ -144,7 +145,7 @@ class Folder extends Node implements IFolder {
 				} else {
 					// we need to ensure we don't return before the concurrent request has finished updating the cache
 					$tries = 5;
-					while (!$this->view->getFileInfo($fullPath)) {
+					while (!($info = $this->view->getFileInfo($fullPath))) {
 						if ($tries < 1) {
 							throw new NotPermittedException('Could not create folder "' . $fullPath . '", folder exists but unable to get cache entry');
 						}
@@ -154,7 +155,7 @@ class Folder extends Node implements IFolder {
 				}
 			}
 			$parent = dirname($fullPath) === $this->getPath() ? $this : null;
-			$node = new Folder($this->root, $this->view, $fullPath, null, $parent);
+			$node = new Folder($this->root, $this->view, $fullPath, $info, $parent);
 			$this->sendHooks(['postWrite', 'postCreate'], [$node]);
 			return $node;
 		} else {
@@ -186,8 +187,15 @@ class Folder extends Node implements IFolder {
 			if ($result === false) {
 				throw new NotPermittedException('Could not create path "' . $fullPath . '"');
 			}
-			$node = new File($this->root, $this->view, $fullPath, null, $this);
-			$this->view->putFileInfo($fullPath, ['creation_time' => time()]);
+			$info = $this->view->getFileInfo($fullPath, false);
+			$fileId = $info ? $info->getId() : null;
+			if (!$info instanceof \OC\Files\FileInfo || $fileId === null) {
+				throw new NotPermittedException('Could not create path "' . $fullPath . '", file exists but unable to get cache entry');
+			}
+			$creationTime = time();
+			$info->getStorage()->getCache($info->getInternalPath())->update($fileId, ['creation_time' => $creationTime]);
+			$info['creation_time'] = $creationTime;
+			$node = new File($this->root, $this->view, $fullPath, $info, $this);
 			$this->sendHooks(['postWrite', 'postCreate'], [$node]);
 			return $node;
 		}

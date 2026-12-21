@@ -19,6 +19,7 @@ use OC\Memcache\ArrayCache;
 use OCP\Constants;
 use OCP\EventDispatcher\GenericEvent;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\Cache\ICache;
 use OCP\Files\Config\IUserMountCache;
 use OCP\Files\InvalidPathException;
 use OCP\Files\IRootFolder;
@@ -145,6 +146,8 @@ abstract class NodeTestCase extends \Test\TestCase {
 		$storage->expects($this->any())
 			->method('getId')
 			->willReturn('home::someuser');
+		$storage->method('getCache')
+			->willReturn($this->createMock(ICache::class));
 		return $storage;
 	}
 

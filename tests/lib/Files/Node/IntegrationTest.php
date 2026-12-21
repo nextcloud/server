@@ -96,6 +96,15 @@ class IntegrationTest extends \Test\TestCase {
 		parent::tearDown();
 	}
 
+	public function testNewFileSetsCreationTime(): void {
+		$before = time();
+		$file = $this->root->newFile('/created.txt');
+
+		$this->assertGreaterThanOrEqual($before, $file->getCreationTime());
+		$this->assertSame($file->getCreationTime(), $this->root->get('/created.txt')->getCreationTime());
+		$this->assertSame($file->getId(), $this->root->get('/created.txt')->getId());
+	}
+
 	public function testBasicFile(): void {
 		$file = $this->root->newFile('/foo.txt');
 		$this->assertCount(2, $this->root->getDirectoryListing());
