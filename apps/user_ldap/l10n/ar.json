@@ -177,6 +177,7 @@
     "Select LDAP Config" : "اختيار تهيئة LDAP",
     "Create New Config" : "إنشاء تهيئة جديدة",
     "Create configuration" : "إنشاء تهيئة",
+    "Configuration-independent settings" : "إعدادات مستقلة عن التهيئة",
     "When switched on, users imported from LDAP which are then missing will be disabled" : "عند التشغيل، سيتم تعطيل المستخدمين الذين تمّ استيرادهم من LDAP لكن تعذّر إيحادهم عندها",
     "Disable users missing from LDAP" : "إيقاف المستخدمين غير الموجودين على LDAP",
     "Username-LDAP User Mapping" : "الربط بين اسم المستخدم في LDAP و المستخدم",
