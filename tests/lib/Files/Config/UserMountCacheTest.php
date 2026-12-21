@@ -649,6 +649,26 @@ class UserMountCacheTest extends TestCase {
 		$this->assertEquals('/asd/foo/', $this->cache->getMountForPath($user, '/asd/foo/')->getMountPoint());
 	}
 
+	public function testGetMountForPathLoadsAllMountsAfterRepeatedLookups(): void {
+		$user = $this->userManager->get('u1');
+
+		[$storage] = $this->getStorage(10);
+		$mount1 = new MountPoint($storage, '/asd/');
+		$mount2 = new MountPoint($storage, '/asd/foo/');
+		$this->cache->registerMounts($user, [$mount1, $mount2]);
+		$this->cache->flush();
+
+		for ($i = 0; $i < 6; $i++) {
+			$this->assertEquals('/asd/', $this->cache->getMountForPath($user, "/asd/file$i")->getMountPoint());
+		}
+
+		$queriesBefore = $this->connection->getInner()->getStats()['executed'];
+		for ($i = 0; $i < 4; $i++) {
+			$this->assertEquals('/asd/foo/', $this->cache->getMountForPath($user, "/asd/foo/file$i")->getMountPoint());
+		}
+		$this->assertSame($queriesBefore, $this->connection->getInner()->getStats()['executed']);
+	}
+
 	public function testGetMountsInPath(): void {
 		$user = $this->userManager->get('u1');
 

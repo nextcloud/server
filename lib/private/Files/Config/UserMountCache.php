@@ -31,6 +31,8 @@ use Psr\Log\LoggerInterface;
  * Cache mounts points per user in the cache so we can easily look them up
  */
 class UserMountCache implements IUserMountCache {
+	/** Number of mount lookups by path for a user after which all of the user's mounts are loaded at once */
+	private const MAX_PATH_LOOKUPS = 5;
 
 	/**
 	 * Cached mount info.
@@ -46,6 +48,8 @@ class UserMountCache implements IUserMountCache {
 	private CappedMemoryCache $internalPathCache;
 	/** @var CappedMemoryCache<array> */
 	private CappedMemoryCache $cacheInfoCache;
+	/** @var array<string, int> */
+	private array $pathLookupCount = [];
 
 	/**
 	 * UserMountCache constructor.
@@ -515,6 +519,10 @@ class UserMountCache implements IUserMountCache {
 		}
 
 		$mounts = [];
+		$this->pathLookupCount[$user->getUID()] = ($this->pathLookupCount[$user->getUID()] ?? 0) + 1;
+		if ($this->pathLookupCount[$user->getUID()] > self::MAX_PATH_LOOKUPS) {
+			$this->getMountsForUser($user);
+		}
 		if (isset($this->mountsForUsers[$user->getUID()])) {
 			foreach ($this->mountsForUsers[$user->getUID()] as $mount) {
 				$mounts[$mount->getMountPoint()] = $mount;
