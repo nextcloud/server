@@ -35,6 +35,7 @@ use OCP\IUserManager;
 use OCP\Share\IPublicShareTemplateProvider;
 use OCP\Share\IShare;
 use OCP\Util;
+use Psr\Log\LoggerInterface;
 
 class DefaultPublicShareTemplateProvider implements IPublicShareTemplateProvider {
 
@@ -52,6 +53,7 @@ class DefaultPublicShareTemplateProvider implements IPublicShareTemplateProvider
 		private ITemplateManager $templateManager,
 		private IInitialState $initialState,
 		private IAppConfig $appConfig,
+		private LoggerInterface $logger,
 	) {
 	}
 
@@ -124,7 +126,11 @@ class DefaultPublicShareTemplateProvider implements IPublicShareTemplateProvider
 		// Allow external apps to register their scripts
 		$this->eventDispatcher->dispatchTyped(new BeforeTemplateRenderedEvent($share));
 
-		$this->addMetaHeaders($share);
+		try {
+			$this->addMetaHeaders($share);
+		} catch (\Exception $e) {
+			$this->logger->warning('Error while adding OpenGraph headers for share page', ['exception' => $e]);
+		}
 
 		// CSP to allow office
 		$csp = new ContentSecurityPolicy();
