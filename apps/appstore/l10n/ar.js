@@ -16,6 +16,7 @@ OC.L10N.register(
     "Relevance" : "الصلة بالموضوع",
     "Rating" : "تقييم",
     "Latest release" : "أحدَث إصدار",
+    "Alphabetical" : "أبجديًا",
     "Filter view" : "تصفية العرض",
     "Sort by" : "رتِّب حسب",
     "Grid size" : "حجم الشبكة",

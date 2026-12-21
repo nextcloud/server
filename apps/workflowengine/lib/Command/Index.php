@@ -9,15 +9,15 @@ declare(strict_types=1);
 
 namespace OCA\WorkflowEngine\Command;
 
+use OC\Core\Command\Base;
 use OCA\WorkflowEngine\Helper\ScopeContext;
 use OCA\WorkflowEngine\Manager;
 use OCP\WorkflowEngine\IManager;
-use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
-class Index extends Command {
+class Index extends Base {
 
 	public function __construct(
 		private Manager $manager,
@@ -27,6 +27,7 @@ class Index extends Command {
 
 	#[\Override]
 	protected function configure() {
+		parent::configure();
 		$this
 			->setName('workflows:list')
 			->setDescription('Lists configured workflows')
@@ -39,7 +40,7 @@ class Index extends Command {
 			->addArgument(
 				'scopeId',
 				InputArgument::OPTIONAL,
-				'User IDs when the scope is "user"',
+				'User ID when the scope is "user", lists workflows of all users when omitted',
 				null
 			);
 	}
@@ -54,13 +55,17 @@ class Index extends Command {
 
 	#[\Override]
 	protected function execute(InputInterface $input, OutputInterface $output): int {
-		$ops = $this->manager->getAllOperations(
-			new ScopeContext(
-				$this->mappedScope($input->getArgument('scope')),
-				$input->getArgument('scopeId')
-			)
-		);
-		$output->writeln(\json_encode($ops));
+		if ($input->getArgument('scope') === 'user' && $input->getArgument('scopeId') === null) {
+			$ops = $this->manager->getAllUserOperations();
+		} else {
+			$ops = $this->manager->getAllOperations(
+				new ScopeContext(
+					$this->mappedScope($input->getArgument('scope')),
+					$input->getArgument('scopeId')
+				)
+			);
+		}
+		$this->writeArrayInOutputFormat($input, $output, $ops);
 		return 0;
 	}
 }

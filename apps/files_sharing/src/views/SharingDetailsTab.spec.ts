@@ -5,6 +5,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SharingDetailsTab from './SharingDetailsTab.vue'
+import SharesMixin from '../mixins/SharesMixin.js'
+import Config from '../services/ConfigService.ts'
 
 type Ctx = ReturnType<typeof buildContext>
 
@@ -317,5 +319,33 @@ describe('SharingDetailsTab.passwordExpirationTime', () => {
 
 	it('reports no expiration when the password does not expire', () => {
 		expect(expirationFor(null)).toBe(null)
+	})
+})
+
+describe('SharingDetailsTab.hasExpirationDate — default remote expiration', () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ now: new Date('2026-01-01T12:00:00Z') })
+		window.OC.appConfig = { core: { defaultRemoteExpireDateEnabled: true, defaultRemoteExpireDate: 7 } }
+	})
+
+	afterEach(() => {
+		vi.useRealTimers()
+		delete window.OC.appConfig
+	})
+
+	it('sets the default remote expiration date when re-enabled', () => {
+		const ctx = {
+			isUserShare: false,
+			isGroupShare: false,
+			isRemoteShare: true,
+			isPublicShare: false,
+			config: new Config(),
+			share: { expireDate: '' },
+			formatDateToString: SharesMixin.methods.formatDateToString,
+		}
+		const defaultExpiryDate = SharingDetailsTab.computed.defaultExpiryDate.call(ctx as never)
+
+		expect(() => SharingDetailsTab.computed.hasExpirationDate.set.call({ ...ctx, defaultExpiryDate } as never, true)).not.toThrow()
+		expect(ctx.share.expireDate).toBe('2026-01-08')
 	})
 })

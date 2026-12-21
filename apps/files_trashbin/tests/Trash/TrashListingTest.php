@@ -11,9 +11,11 @@ namespace OCA\Files_Trashbin\Tests\Trash;
 
 use OCA\Files_Trashbin\Db\TrashMetadataMapper;
 use OCA\Files_Trashbin\Trash\TrashListing;
+use OCP\Federation\ICloudIdManager;
 use OCP\Files\FileInfo;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
+use OCP\IUserManager;
 
 class TrashListingTest extends \Test\TestCase {
 	private function makeFileInfo(int $mtime): FileInfo {
@@ -27,6 +29,8 @@ class TrashListingTest extends \Test\TestCase {
 			$this->createStub(IRootFolder::class),
 			$this->createStub(TrashMetadataMapper::class),
 			$this->createStub(IMimeTypeDetector::class),
+			$this->createStub(IUserManager::class),
+			$this->createStub(ICloudIdManager::class),
 		);
 		$firstTie = $this->makeFileInfo(100);
 		$secondTie = $this->makeFileInfo(100);

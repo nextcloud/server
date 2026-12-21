@@ -14,6 +14,7 @@ use OCA\DAV\Comments\EntityCollection;
 use OCP\Comments\IComment;
 use OCP\Comments\ICommentsManager;
 use OCP\Comments\NotFoundException;
+use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -130,5 +131,25 @@ class EntityCollectionTest extends \Test\TestCase {
 			->willThrowException(new NotFoundException());
 
 		$this->assertFalse($this->collection->childExists('44'));
+	}
+
+	public function testSetReadMarker(): void {
+		$user = $this->createMock(IUser::class);
+		$this->userSession->method('getUser')->willReturn($user);
+		$this->commentsManager->expects($this->once())
+			->method('setReadMark')
+			->with('files', '19', new \DateTime('2026-01-01 12:00:00'), $user);
+
+		$this->assertTrue($this->collection->setReadMarker('2026-01-01 12:00:00'));
+	}
+
+	public function testSetReadMarkerInTheFuture(): void {
+		$user = $this->createMock(IUser::class);
+		$this->userSession->method('getUser')->willReturn($user);
+		$this->commentsManager->expects($this->once())
+			->method('setReadMark')
+			->with('files', '19', $this->callback(fn (\DateTime $dateTime): bool => $dateTime <= new \DateTime()), $user);
+
+		$this->assertTrue($this->collection->setReadMarker((new \DateTime('+1 hour'))->format(\DateTime::ATOM)));
 	}
 }

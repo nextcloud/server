@@ -10,6 +10,8 @@ OC.L10N.register(
     "The \"files_reminders\" app needs the notification app to work properly. You should either enable notifications or disable files_reminder." : "برنامه «files_reminders» برای کارکرد صحیح به برنامه اعلان‌ها نیاز دارد. باید یا اعلان‌ها را فعال کنید یا «files_reminder» را غیرفعال نمایید.",
     "Set file reminders" : "تنظیم یادآوری‌های فایل",
     "**📣 File reminders**\n\nSet file reminders.\n\nNote: to use the `File reminders` app, ensure that the `Notifications` app is installed and enabled. The `Notifications` app provides the necessary APIs for the `File reminders` app to work correctly." : "**📣 یادآورهای پرونده**\n\nیادآورهای پرونده را تنظیم کنید.\n\nنکته: برای استفاده از برنامهٔ `File reminders`، مطمئن شوید که برنامهٔ `Notifications` نصب و فعال است. برنامهٔ `Notifications` رابط‌های برنامه‌نویسی لازم را برای کارکرد درست برنامهٔ `File reminders` فراهم می‌کند.",
+    "We reminded you of this file {relativeDueDate}" : "ما {relativeDueDate} این فایل را به شما یادآوری کردیم",
+    "We will remind you of this file {relativeDueDate}" : "ما {relativeDueDate} این فایل را به شما یادآوری خواهیم کرد",
     "Please choose a valid date & time" : "لطفاً یک تاریخ و ساعت معتبر انتخاب کنید",
     "Reminder set for \"{fileName}\"" : "یادآوری برای \"{fileName}\" تنظیم شد",
     "Failed to set reminder" : "تنظیم یادآوری انجام نشد",

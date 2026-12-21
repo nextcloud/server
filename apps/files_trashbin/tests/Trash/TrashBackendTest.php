@@ -24,14 +24,23 @@ use OCA\Files_Trashbin\Trashbin;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Config\IUserConfig;
 use OCP\Constants;
+use OCP\EventDispatcher\Event;
+use OCP\EventDispatcher\GenericEvent;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Exceptions\AbortedEventException;
 use OCP\Files\Cache\ICache;
+use OCP\Files\Events\Node\AbstractNodeEvent;
+use OCP\Files\Events\Node\AbstractNodesEvent;
 use OCP\Files\Events\Node\BeforeNodeRenamedEvent;
+use OCP\Files\Events\Node\NodeCopiedEvent;
+use OCP\Files\Events\Node\NodeCreatedEvent;
 use OCP\Files\Events\Node\NodeRenamedEvent;
+use OCP\Files\Events\Node\NodeTouchedEvent;
+use OCP\Files\Events\Node\NodeWrittenEvent;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\Files\Storage\IStorage;
 use OCP\FilesMetadata\IFilesMetadataManager;
@@ -312,6 +321,51 @@ class TrashBackendTest extends \Test\TestCase {
 		$this->assertCount(1, $versions);
 		$this->assertStringStartsWith('test.txt.v', $versions[0]->getName());
 		$this->assertCount(0, $this->userFolder()->getParent()->get('files_trashbin/versions')->getDirectoryListing());
+	}
+
+	public function testVersionsMoveToAndFromTheTrashWithoutFileEvents(): void {
+		$this->userFolder()->newFolder('share')->newFile('test.txt', 'v1')->putContent('v2');
+		$recipient = $this->shareFolderWithNewUser('share');
+		$this->loginAsUser($recipient->getUID());
+
+		$paths = [];
+		$record = function (Event $event) use (&$paths): void {
+			$nodes = match (true) {
+				$event instanceof AbstractNodesEvent => [$event->getSource(), $event->getTarget()],
+				$event instanceof AbstractNodeEvent => [$event->getNode()],
+				$event instanceof GenericEvent => is_array($event->getSubject()) ? $event->getSubject() : [$event->getSubject()],
+				default => [],
+			};
+			foreach ($nodes as $node) {
+				if ($node instanceof Node && preg_match('#^/[^/]+/files/#', $node->getPath()) !== 1) {
+					$paths[] = $node->getPath();
+				}
+			}
+		};
+		$eventNames = [
+			NodeCopiedEvent::class, NodeCreatedEvent::class, NodeRenamedEvent::class, NodeTouchedEvent::class, NodeWrittenEvent::class,
+			'\\OCP\\Files::postCopy', '\\OCP\\Files::postCreate', '\\OCP\\Files::postRename', '\\OCP\\Files::postTouch', '\\OCP\\Files::postWrite',
+		];
+		$dispatcher = Server::get(IEventDispatcher::class);
+		foreach ($eventNames as $eventName) {
+			$dispatcher->addListener($eventName, $record);
+		}
+		try {
+			$this->userFolder($recipient)->get('share/test.txt')->delete();
+			$this->assertSame([], $paths, 'moving to the trash bin sends no events outside of the files of the users');
+			$this->assertCount(1, $this->userFolder()->getParent()->get('files_trashbin/versions')->getDirectoryListing());
+			$this->assertCount(1, $this->userFolder($recipient)->getParent()->get('files_trashbin/versions')->getDirectoryListing());
+
+			[$item] = $this->backend->listTrashRoot($recipient);
+			$this->backend->restoreItem($item);
+		} finally {
+			foreach ($eventNames as $eventName) {
+				$dispatcher->removeListener($eventName, $record);
+			}
+		}
+
+		$this->assertCount(1, $this->userFolder()->getParent()->get('files_versions/share')->getDirectoryListing());
+		$this->assertSame([], preg_grep('#/(files_versions|files_trashbin/versions)/#', $paths), 'restoring sends no events for the versions');
 	}
 
 	public function testRestoreItemRestoresVersionsNextToTheRestoredPath(): void {
