@@ -40,4 +40,11 @@ class PartFileInRootUploadTest extends UploadTest {
 		$this->restoreService('AllConfig');
 		parent::tearDown();
 	}
+
+	/**
+	 * The primary storage case needs the plain user setup of UploadTest.
+	 */
+	public static function storageProvider(): array {
+		return ['local storage' => [false]];
+	}
 }

@@ -35,4 +35,11 @@ class EncryptionMasterKeyUploadTest extends UploadTest {
 		$this->loginWithEncryption($name);
 		return new View('/' . $name . '/files');
 	}
+
+	/**
+	 * The primary storage case needs the plain user setup of UploadTest.
+	 */
+	public static function storageProvider(): array {
+		return ['local storage' => [false]];
+	}
 }
