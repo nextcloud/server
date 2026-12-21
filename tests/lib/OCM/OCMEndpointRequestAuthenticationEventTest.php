@@ -14,6 +14,16 @@ use OCP\OCM\Exceptions\OCMArgumentException;
 use Test\TestCase;
 
 final class OCMEndpointRequestAuthenticationEventTest extends TestCase {
+	public function testCapabilityAndPath(): void {
+		$event = new OCMEndpointRequestAuthenticationEvent('GET', '/shares/received/42/', [], null);
+		$this->assertSame('shares', $event->getRequestedCapability());
+		$this->assertSame('/received/42', $event->getPath());
+
+		$event = new OCMEndpointRequestAuthenticationEvent('GET', 'shares', [], null);
+		$this->assertSame('shares', $event->getRequestedCapability());
+		$this->assertSame('/', $event->getPath());
+	}
+
 	public function testIdenticalIdentityClaimsAreDeduplicated(): void {
 		$event = new OCMEndpointRequestAuthenticationEvent(
 			'GET',
