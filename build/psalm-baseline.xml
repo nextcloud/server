@@ -6570,9 +6570,6 @@
     <DeprecatedMethod>
       <code><![CDATA[getDelay]]></code>
     </DeprecatedMethod>
-    <PossiblyNullArgument>
-      <code><![CDATA[$result->getErrorMessage()]]></code>
-    </PossiblyNullArgument>
   </file>
   <file src="core/Controller/LostController.php">
     <DeprecatedMethod>
