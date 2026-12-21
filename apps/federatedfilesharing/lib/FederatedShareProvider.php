@@ -321,7 +321,7 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 	 * @param int $permissions
 	 * @param string $token
 	 * @param int $shareType
-	 * @param \DateTime $expirationDate
+	 * @param \DateTime|null $expirationDate
 	 */
 	private function addShareToDB($itemSource, $itemType, $shareWith, $sharedBy, $uidOwner, $permissions, $token, $shareType, $expirationDate, DateTimeImmutable $shareTime): string {
 		$qb = $this->dbConnection->getQueryBuilder();

@@ -324,10 +324,6 @@ class DAV extends Common {
 			$host = ($this->secure ? 'https://' : 'http://') . $this->host;
 			$ocmProvider = $this->discoveryService->discover($host);
 			$tokenEndpoint = $ocmProvider->getTokenEndPoint();
-			if ($this->requireSignedTokenExchange
-				&& (!$this->secure || !$ocmProvider->hasCapability('http-sig') || !str_starts_with($tokenEndpoint, $host . '/'))) {
-				throw new StorageNotAvailableException('Signed token exchange on the storage origin is required');
-			}
 
 			if ($tokenEndpoint === '') {
 				$this->logger->error('OCM provider response missing tokenEndPoint', ['app' => 'dav']);
@@ -351,13 +347,18 @@ class DAV extends Common {
 				'connect_timeout' => 10,
 				'nextcloud' => ['allow_local_address' => $this->allowLocalAddress],
 			];
+			$signatoryManager = $this->signatoryManager;
 			if ($this->requireSignedTokenExchange) {
+				if (!$this->secure || !$ocmProvider->hasCapability('http-sig') || !str_starts_with($tokenEndpoint, $host . '/')) {
+					throw new StorageNotAvailableException('Signed token exchange on the storage origin is required');
+				}
 				$options['allow_redirects'] = false;
+				$signatoryManager = new Rfc9421SignatoryManager($this->signatoryManager);
 			}
 
 			try {
 				$options = $this->signatureManager->signOutgoingRequestIClientPayload(
-					$this->requireSignedTokenExchange ? new Rfc9421SignatoryManager($this->signatoryManager) : $this->signatoryManager,
+					$signatoryManager,
 					$options,
 					'post',
 					$tokenEndpoint

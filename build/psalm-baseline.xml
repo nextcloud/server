@@ -2521,10 +2521,6 @@
       <code><![CDATA[$remoteId]]></code>
       <code><![CDATA[$token]]></code>
     </PossiblyInvalidArrayAccess>
-    <PossiblyNullArgument>
-      <code><![CDATA[$expirationDate]]></code>
-      <code><![CDATA[$share->getExpirationDate()]]></code>
-    </PossiblyNullArgument>
     <PossiblyNullReference>
       <code><![CDATA[getUID]]></code>
     </PossiblyNullReference>
