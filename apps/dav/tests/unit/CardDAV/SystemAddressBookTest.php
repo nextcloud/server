@@ -89,6 +89,25 @@ class SystemAddressBookTest extends TestCase {
 		$this->shareManager->method('shareWithGroupMembersOnlyExcludeGroupsList')->willReturn($ownGroups ? $excludedGroups : []);
 	}
 
+	public static function dataCardRestrictionsForSessionUser(): array {
+		return [
+			'no restrictions' => [true, false, false, false, 'Database', false],
+			'enumeration disabled' => [false, false, false, false, 'Database', true],
+			'enumeration limited to groups' => [true, true, false, false, 'Database', true],
+			'enumeration limited to phone' => [true, false, true, false, 'Database', true],
+			'only share with group members' => [true, false, false, true, 'Database', true],
+			'guest' => [true, false, false, false, 'Guests', true],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataCardRestrictionsForSessionUser')]
+	public function testHasCardRestrictionsForSessionUser(bool $enumeration, bool $group, bool $phone, bool $ownGroups, string $backend, bool $expected): void {
+		$this->mockShareSettings($enumeration, $group, $phone, $ownGroups);
+		$this->mockSessionUser('user', $backend);
+
+		$this->assertSame($expected, $this->addressBook->hasCardRestrictionsForSessionUser());
+	}
+
 	public function testGetChildrenAsGuest(): void {
 		$this->mockShareSettings(true, false, false, false);
 		$user = $this->createMock(IUser::class);
