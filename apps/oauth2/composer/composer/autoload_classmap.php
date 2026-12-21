@@ -7,6 +7,7 @@ $baseDir = $vendorDir;
 
 return array(
     'Composer\\InstalledVersions' => $vendorDir . '/composer/InstalledVersions.php',
+    'OCA\\OAuth2\\AppInfo\\Application' => $baseDir . '/../lib/AppInfo/Application.php',
     'OCA\\OAuth2\\BackgroundJob\\CleanupExpiredAuthorizationCode' => $baseDir . '/../lib/BackgroundJob/CleanupExpiredAuthorizationCode.php',
     'OCA\\OAuth2\\Command\\AddClient' => $baseDir . '/../lib/Command/AddClient.php',
     'OCA\\OAuth2\\Command\\DeleteClient' => $baseDir . '/../lib/Command/DeleteClient.php',
@@ -32,4 +33,5 @@ return array(
     'OCA\\OAuth2\\Migration\\Version030000Date20261218000000' => $baseDir . '/../lib/Migration/Version030000Date20261218000000.php',
     'OCA\\OAuth2\\Service\\ClientService' => $baseDir . '/../lib/Service/ClientService.php',
     'OCA\\OAuth2\\Settings\\Admin' => $baseDir . '/../lib/Settings/Admin.php',
+    'OCA\\OAuth2\\WellKnown\\AuthorizationServerMetadataHandler' => $baseDir . '/../lib/WellKnown/AuthorizationServerMetadataHandler.php',
 );

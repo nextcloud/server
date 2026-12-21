@@ -22,6 +22,7 @@ class ComposerStaticInitOAuth2
 
     public static $classMap = array (
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
+        'OCA\\OAuth2\\AppInfo\\Application' => __DIR__ . '/..' . '/../lib/AppInfo/Application.php',
         'OCA\\OAuth2\\BackgroundJob\\CleanupExpiredAuthorizationCode' => __DIR__ . '/..' . '/../lib/BackgroundJob/CleanupExpiredAuthorizationCode.php',
         'OCA\\OAuth2\\Command\\AddClient' => __DIR__ . '/..' . '/../lib/Command/AddClient.php',
         'OCA\\OAuth2\\Command\\DeleteClient' => __DIR__ . '/..' . '/../lib/Command/DeleteClient.php',
@@ -47,6 +48,7 @@ class ComposerStaticInitOAuth2
         'OCA\\OAuth2\\Migration\\Version030000Date20261218000000' => __DIR__ . '/..' . '/../lib/Migration/Version030000Date20261218000000.php',
         'OCA\\OAuth2\\Service\\ClientService' => __DIR__ . '/..' . '/../lib/Service/ClientService.php',
         'OCA\\OAuth2\\Settings\\Admin' => __DIR__ . '/..' . '/../lib/Settings/Admin.php',
+        'OCA\\OAuth2\\WellKnown\\AuthorizationServerMetadataHandler' => __DIR__ . '/..' . '/../lib/WellKnown/AuthorizationServerMetadataHandler.php',
     );
 
     public static function getInitializer(ClassLoader $loader)
