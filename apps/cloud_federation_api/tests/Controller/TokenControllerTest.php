@@ -233,7 +233,9 @@ class TokenControllerTest extends TestCase {
 
 		$this->assertSame(Http::STATUS_OK, $result->getStatus());
 		JWT::$timestamp = 1000000;
-		$claims = JWT::decode($result->getData()['access_token'], new Key($this->publicKeyPem, 'RS256'));
+		$accessToken = $result->getData()['access_token'] ?? null;
+		$this->assertIsString($accessToken);
+		$claims = JWT::decode($accessToken, new Key($this->publicKeyPem, 'RS256'));
 		$this->assertSame(IShare::TYPE_FEDERATED_GROUP, $claims->share_type);
 	}
 
