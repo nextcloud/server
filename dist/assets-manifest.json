@@ -251,8 +251,8 @@
       "_translations-CudShmaG.chunk.mjs"
     ]
   },
-  "_FilesSidebarTab-DhXHPNBC.chunk.mjs": {
-    "file": "FilesSidebarTab-DhXHPNBC.chunk.mjs",
+  "_FilesSidebarTab-BRu9WKPD.chunk.mjs": {
+    "file": "FilesSidebarTab-BRu9WKPD.chunk.mjs",
     "imports": [
       "_logger-ycMdocT5-DdZZaume.chunk.mjs",
       "_ne-CqN1KIqO.chunk.mjs",
@@ -274,7 +274,7 @@
       "_GetComments-ByqyWq26.chunk.mjs"
     ],
     "css": [
-      "common-FilesSidebarTab-D3pJkUzC.chunk.css"
+      "common-FilesSidebarTab-C4yE73oY.chunk.css"
     ]
   },
   "_Folder-CGHNQ1DT.chunk.mjs": {
@@ -2170,7 +2170,7 @@
       "_activity-8weTaV8R.chunk.mjs",
       "_translations-CudShmaG.chunk.mjs",
       "_pl-DC5gMgsT.chunk.mjs",
-      "_FilesSidebarTab-DhXHPNBC.chunk.mjs",
+      "_FilesSidebarTab-BRu9WKPD.chunk.mjs",
       "_pt-PT-qGn5V_l2.chunk.mjs",
       "_tr-DPmxFOsk.chunk.mjs",
       "_mr-lMOGC8ce.chunk.mjs",
