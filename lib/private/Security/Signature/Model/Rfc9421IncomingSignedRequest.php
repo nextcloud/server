@@ -379,6 +379,9 @@ class Rfc9421IncomingSignedRequest extends SignedRequest implements
 			}
 			$components = [];
 			foreach ($entry->getValue() as $item) {
+				if (!$item instanceof Item) {
+					throw new SignatureException('component identifier in Signature-Input must be an item');
+				}
 				$value = $item->getValue();
 				if (!is_string($value)) {
 					throw new SignatureException('component identifier in Signature-Input must be a string');
