@@ -32,6 +32,7 @@ use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\Server;
+use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IManager;
 use OCP\Share\IShare;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -208,6 +209,37 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$this->assertEquals(19, $share->getPermissions());
 		$this->assertEquals('token', $share->getToken());
 		$this->assertEquals($expirationDate, $share->getExpirationDate());
+	}
+
+	public function testFederatedGroupGrantIsNotAnIndividualOrPublicShare(): void {
+		$this->config->method('getAppValue')->willReturnMap([
+			['files_sharing', 'outgoing_server2server_group_share_enabled', 'no', 'yes'],
+			['files_sharing', 'outgoing_server2server_share_enabled', 'yes', 'yes'],
+		]);
+		$node = $this->createMock(File::class);
+		$node->method('getId')->willReturn(42);
+		$secret = 'grant-secret-not-a-public-token';
+		$share = $this->shareManager->newShare();
+		$share->setShareType(IShare::TYPE_FEDERATED_GROUP)
+			->setShareOwner('owner')
+			->setSharedBy('owner')
+			->setSharedWith('group@remote.example.com')
+			->setPermissions(Constants::PERMISSION_READ)
+			->setToken($secret)
+			->setNode($node);
+		$this->notifications->expects($this->never())->method('sendRemoteShare');
+
+		$created = $this->provider->create($share);
+
+		$this->assertSame(substr(hash('sha256', $secret), 0, 32), $created->getToken());
+		$this->assertSame($created->getId(), $this->provider->getShareByToken($secret, true)->getId());
+		try {
+			$this->provider->getShareById($created->getId(), 'owner');
+			$this->fail('A per-server grant must not be a user-scoped share');
+		} catch (ShareNotFound) {
+		}
+		$this->expectException(ShareNotFound::class);
+		$this->provider->getShareByToken($secret);
 	}
 
 	public function testCreateSameNameAsMountedFederatedShare(): void {

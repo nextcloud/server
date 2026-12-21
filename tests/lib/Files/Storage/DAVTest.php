@@ -10,11 +10,16 @@ declare(strict_types=1);
 namespace Test\Files\Storage;
 
 use OC\Files\Storage\DAV;
+use OC\OCM\Rfc9421SignatoryManager;
+use OCP\Files\StorageNotAvailableException;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
 use OCP\IConfig;
 use OCP\ITempManager;
+use OCP\OCM\IOCMDiscoveryService;
+use OCP\OCM\IOCMProvider;
+use OCP\Security\Signature\ISignatureManager;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -46,6 +51,59 @@ class DAVTest extends TestCase {
 			'root' => '/',
 			'secure' => false,
 		]);
+	}
+
+	private function createSignedStorage(IOCMProvider $provider): TestDAVStorage {
+		$discovery = $this->createMock(IOCMDiscoveryService::class);
+		$discovery->method('discover')->willReturn($provider);
+		return new TestDAVStorage([
+			'host' => 'remote.example.com',
+			'user' => 'grant-secret',
+			'password' => '',
+			'root' => '/',
+			'secure' => true,
+			'requireSignedTokenExchange' => true,
+			'discoveryService' => $discovery,
+		]);
+	}
+
+	public function testSignedExchangeRequiresCapabilityAndSameOrigin(): void {
+		foreach ([['https://remote.example.com/token', false], ['https://other.example.com/token', true]] as [$endpoint, $capability]) {
+			$provider = $this->createMock(IOCMProvider::class);
+			$provider->method('getTokenEndPoint')->willReturn($endpoint);
+			$provider->method('hasCapability')->willReturn($capability);
+			$this->client->expects($this->never())->method('post');
+
+			try {
+				$this->createSignedStorage($provider)->callExchangeRefreshToken();
+				$this->fail('The token exchange must reject this endpoint');
+			} catch (StorageNotAvailableException) {
+			}
+		}
+	}
+
+	public function testSignedExchangeUsesRfc9421WithoutRedirects(): void {
+		$provider = $this->createMock(IOCMProvider::class);
+		$provider->method('getTokenEndPoint')->willReturn('https://remote.example.com/token');
+		$provider->method('hasCapability')->with('http-sig')->willReturn(true);
+		$signatureManager = $this->createMock(ISignatureManager::class);
+		$signatureManager->expects($this->once())->method('signOutgoingRequestIClientPayload')
+			->willReturnCallback(function ($signatory, array $options): array {
+				$this->assertInstanceOf(Rfc9421SignatoryManager::class, $signatory);
+				$this->assertFalse($options['allow_redirects']);
+				return $options;
+			});
+		$this->overwriteService(ISignatureManager::class, $signatureManager);
+		try {
+			$response = $this->createMock(IResponse::class);
+			$response->method('getStatusCode')->willReturn(200);
+			$response->method('getBody')->willReturn('{"access_token":"issued","token_type":"Bearer"}');
+			$this->client->expects($this->once())->method('post')->willReturn($response);
+
+			$this->assertSame('issued', $this->createSignedStorage($provider)->callExchangeRefreshToken());
+		} finally {
+			$this->restoreService(ISignatureManager::class);
+		}
 	}
 
 	public static function allowLocalAddressProvider(): array {
@@ -96,6 +154,10 @@ class DAVTest extends TestCase {
 }
 
 class TestDAVStorage extends DAV {
+	public function callExchangeRefreshToken(): string {
+		return $this->exchangeRefreshToken();
+	}
+
 	public function callUploadFile(string $path, string $target): void {
 		$this->uploadFile($path, $target);
 	}
