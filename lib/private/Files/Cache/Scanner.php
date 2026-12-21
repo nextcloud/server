@@ -116,25 +116,19 @@ class Scanner extends BasicEmitter implements IScanner {
 		}
 
 		// acquire a lock
-		if ($lock) {
-			if ($this->storage->instanceOfStorage(ILockingStorage::class)) {
-				$this->storage->acquireLock($file, ILockingProvider::LOCK_SHARED, $this->lockingProvider);
-			}
+		$fileLockAcquired = false;
+		if ($lock && $this->storage->instanceOfStorage(ILockingStorage::class)) {
+			$this->storage->acquireLock($file, ILockingProvider::LOCK_SHARED, $this->lockingProvider);
+			$fileLockAcquired = true;
 		}
 
 		try {
-			$data = $data ?? $this->getData($file);
-		} catch (ForbiddenException $e) {
-			if ($lock) {
-				if ($this->storage->instanceOfStorage(ILockingStorage::class)) {
-					$this->storage->releaseLock($file, ILockingProvider::LOCK_SHARED, $this->lockingProvider);
-				}
+			try {
+				$data = $data ?? $this->getData($file);
+			} catch (ForbiddenException $e) {
+				return null;
 			}
 
-			return null;
-		}
-
-		try {
 			if ($data === null) {
 				$this->removeFromCache($file);
 			} else {
@@ -232,7 +226,7 @@ class Scanner extends BasicEmitter implements IScanner {
 			}
 		} finally {
 			// release the acquired lock
-			if ($lock && $this->storage->instanceOfStorage(ILockingStorage::class)) {
+			if ($fileLockAcquired) {
 				$this->storage->releaseLock($file, ILockingProvider::LOCK_SHARED, $this->lockingProvider);
 			}
 		}
@@ -301,12 +295,18 @@ class Scanner extends BasicEmitter implements IScanner {
 			$reuse = ($recursive === self::SCAN_SHALLOW) ? self::REUSE_ETAG | self::REUSE_SIZE : self::REUSE_ETAG;
 		}
 
-		if ($lock && $this->storage->instanceOfStorage(ILockingStorage::class)) {
-			$this->storage->acquireLock('scanner::' . $path, ILockingProvider::LOCK_EXCLUSIVE, $this->lockingProvider);
-			$this->storage->acquireLock($path, ILockingProvider::LOCK_SHARED, $this->lockingProvider);
-		}
+		$scannerLockAcquired = false;
+		$pathLockAcquired = false;
+		$useLocks = $lock && $this->storage->instanceOfStorage(ILockingStorage::class);
 
 		try {
+			if ($useLocks) {
+				$this->storage->acquireLock('scanner::' . $path, ILockingProvider::LOCK_EXCLUSIVE, $this->lockingProvider);
+				$scannerLockAcquired = true;
+				$this->storage->acquireLock($path, ILockingProvider::LOCK_SHARED, $this->lockingProvider);
+				$pathLockAcquired = true;
+			}
+
 			$data = $this->scanFile($path, $reuse, -1, lock: $lock);
 			if ($data !== null && $data['mimetype'] === 'httpd/unix-directory') {
 				$size = $this->scanChildren($path, $recursive, $reuse, $data['fileid'], $lock, $data['size']);
@@ -316,9 +316,14 @@ class Scanner extends BasicEmitter implements IScanner {
 			$this->removeFromCache($path);
 			return null;
 		} finally {
-			if ($lock && $this->storage->instanceOfStorage(ILockingStorage::class)) {
-				$this->storage->releaseLock($path, ILockingProvider::LOCK_SHARED, $this->lockingProvider);
-				$this->storage->releaseLock('scanner::' . $path, ILockingProvider::LOCK_EXCLUSIVE, $this->lockingProvider);
+			try {
+				if ($pathLockAcquired) {
+					$this->storage->releaseLock($path, ILockingProvider::LOCK_SHARED, $this->lockingProvider);
+				}
+			} finally {
+				if ($scannerLockAcquired) {
+					$this->storage->releaseLock('scanner::' . $path, ILockingProvider::LOCK_EXCLUSIVE, $this->lockingProvider);
+				}
 			}
 		}
 		return $data;
@@ -340,29 +345,27 @@ class Scanner extends BasicEmitter implements IScanner {
 	 *
 	 */
 	protected function array_diff_assoc_multi(array $array1, array $array2) {
-
 		$result = [];
 
 		foreach ($array1 as $key => $value) {
-
-			// if $array2 doesn't have the same key, that's a result
 			if (!array_key_exists($key, $array2)) {
 				$result[$key] = $value;
 				continue;
 			}
 
-			// if $array2's value for the same key is different, that's a result
-			if ($array2[$key] !== $value && !is_array($value)) {
+			$cachedValue = $array2[$key];
+			if ($cachedValue === $value) {
+				continue;
+			}
+
+			if (!is_array($value) || !is_array($cachedValue)) {
 				$result[$key] = $value;
 				continue;
 			}
 
-			if (is_array($value)) {
-				$nestedDiff = $this->array_diff_assoc_multi($value, $array2[$key]);
-				if (!empty($nestedDiff)) {
-					$result[$key] = $nestedDiff;
-					continue;
-				}
+			$nestedDiff = $this->array_diff_assoc_multi($value, $cachedValue);
+			if ($nestedDiff !== []) {
+				$result[$key] = $nestedDiff;
 			}
 		}
 		return $result;
@@ -447,90 +450,103 @@ class Scanner extends BasicEmitter implements IScanner {
 		$existingChildren = $this->getExistingChildren($folderId);
 		$newChildren = iterator_to_array($this->storage->getDirectoryContent($path));
 
-		if (count($existingChildren) === 0 && count($newChildren) === 0) {
+		if ($existingChildren === [] && $newChildren === []) {
 			// no need to do a transaction
 			return [];
 		}
 
+		$transactionActive = false;
 		if ($this->useTransactions) {
 			$this->connection->beginTransaction();
+			$transactionActive = true;
 		}
 
-		$exceptionOccurred = false;
-		$childQueue = [];
-		$newChildNames = [];
-		foreach ($newChildren as $fileMeta) {
-			$permissions = $fileMeta['scan_permissions'] ?? $fileMeta['permissions'];
-			if ($permissions === 0) {
-				continue;
-			}
-			$originalFile = $fileMeta['name'];
-			$file = trim(Filesystem::normalizePath($originalFile), '/');
-			if (trim($originalFile, '/') !== $file) {
-				// encoding mismatch, might require compatibility wrapper
-				Server::get(LoggerInterface::class)->debug('Scanner: Skipping non-normalized file name "' . $originalFile . '" in path "' . $path . '".', ['app' => 'core']);
-				$this->emit('\OC\Files\Cache\Scanner', 'normalizedNameMismatch', [$path ? $path . '/' . $originalFile : $originalFile]);
-				// skip this entry
-				continue;
-			}
+		try {
+			$exceptionOccurred = false;
+			$childQueue = [];
+			$newChildNames = [];
+			foreach ($newChildren as $fileMeta) {
+				$permissions = $fileMeta['scan_permissions'] ?? $fileMeta['permissions'];
+				if ($permissions === 0) {
+					continue;
+				}
+				$originalFile = $fileMeta['name'];
+				$file = trim(Filesystem::normalizePath($originalFile), '/');
+				if (trim($originalFile, '/') !== $file) {
+					// encoding mismatch, might require compatibility wrapper
+					Server::get(LoggerInterface::class)->debug('Scanner: Skipping non-normalized file name "' . $originalFile . '" in path "' . $path . '".', ['app' => 'core']);
+					$this->emit('\OC\Files\Cache\Scanner', 'normalizedNameMismatch', [$path ? $path . '/' . $originalFile : $originalFile]);
+					// skip this entry
+					continue;
+				}
 
-			$newChildNames[] = $file;
-			$child = $path ? $path . '/' . $file : $file;
-			try {
-				$existingData = $existingChildren[$file] ?? false;
-				$data = $this->scanFile($child, $reuse, $folderId, $existingData, $lock, $fileMeta);
-				if ($data) {
-					if ($data['mimetype'] === 'httpd/unix-directory' && $recursive === self::SCAN_RECURSIVE) {
-						$childQueue[$child] = [$data['fileid'], $data['size']];
-					} elseif ($data['mimetype'] === 'httpd/unix-directory' && $recursive === self::SCAN_RECURSIVE_INCOMPLETE && $data['size'] === -1) {
-						// only recurse into folders which aren't fully scanned
-						$childQueue[$child] = [$data['fileid'], $data['size']];
-					} elseif ($data['size'] === -1) {
-						$size = -1;
-					} elseif ($size !== -1) {
-						$size += $data['size'];
+				$newChildNames[$file] = true;
+				$child = $path ? $path . '/' . $file : $file;
+				try {
+					$existingData = $existingChildren[$file] ?? false;
+					$data = $this->scanFile($child, $reuse, $folderId, $existingData, $lock, $fileMeta);
+					if ($data) {
+						if ($data['mimetype'] === 'httpd/unix-directory' && $recursive === self::SCAN_RECURSIVE) {
+							$childQueue[$child] = [$data['fileid'], $data['size']];
+						} elseif ($data['mimetype'] === 'httpd/unix-directory' && $recursive === self::SCAN_RECURSIVE_INCOMPLETE && $data['size'] === -1) {
+							// only recurse into folders which aren't fully scanned
+							$childQueue[$child] = [$data['fileid'], $data['size']];
+						} elseif ($data['size'] === -1) {
+							$size = -1;
+						} elseif ($size !== -1) {
+							$size += $data['size'];
+						}
+
+						if (isset($data['etag_changed']) && $data['etag_changed']) {
+							$etagChanged = true;
+						}
 					}
-
-					if (isset($data['etag_changed']) && $data['etag_changed']) {
-						$etagChanged = true;
+				} catch (Exception $ex) {
+					// might happen if inserting duplicate while a scanning
+					// process is running in parallel
+					// log and ignore
+					if ($transactionActive) {
+						$this->connection->rollback();
+						$transactionActive = false;
+						$this->connection->beginTransaction();
+						$transactionActive = true;
 					}
+					Server::get(LoggerInterface::class)->debug('Exception while scanning file "' . $child . '"', [
+						'app' => 'core',
+						'exception' => $ex,
+					]);
+					$exceptionOccurred = true;
+				} catch (LockedException $e) {
+					if ($transactionActive) {
+						$this->connection->rollback();
+						$transactionActive = false;
+					}
+					throw $e;
 				}
-			} catch (Exception $ex) {
-				// might happen if inserting duplicate while a scanning
-				// process is running in parallel
-				// log and ignore
-				if ($this->useTransactions) {
-					$this->connection->rollback();
-					$this->connection->beginTransaction();
+			}
+			foreach ($existingChildren as $childName => $_childData) {
+				if (!isset($newChildNames[$childName])) {
+					$child = $path ? $path . '/' . $childName : $childName;
+					$this->removeFromCache((string)$child);
 				}
-				Server::get(LoggerInterface::class)->debug('Exception while scanning file "' . $child . '"', [
-					'app' => 'core',
-					'exception' => $ex,
-				]);
-				$exceptionOccurred = true;
-			} catch (LockedException $e) {
-				if ($this->useTransactions) {
-					$this->connection->rollback();
-				}
-				throw $e;
+			}
+			if ($transactionActive) {
+				$this->connection->commit();
+				$transactionActive = false;
+			}
+			if ($exceptionOccurred) {
+				// It might happen that the parallel scan process has already
+				// inserted mimetypes but those weren't available yet inside the transaction
+				// To make sure to have the updated mime types in such cases,
+				// we reload them here
+				Server::get(IMimeTypeLoader::class)->reset();
+			}
+			return $childQueue;
+		} finally {
+			if ($transactionActive) {
+				$this->connection->rollback();
 			}
 		}
-		$removedChildren = \array_diff(array_keys($existingChildren), $newChildNames);
-		foreach ($removedChildren as $childName) {
-			$child = $path ? $path . '/' . $childName : $childName;
-			$this->removeFromCache((string)$child);
-		}
-		if ($this->useTransactions) {
-			$this->connection->commit();
-		}
-		if ($exceptionOccurred) {
-			// It might happen that the parallel scan process has already
-			// inserted mimetypes but those weren't available yet inside the transaction
-			// To make sure to have the updated mime types in such cases,
-			// we reload them here
-			Server::get(IMimeTypeLoader::class)->reset();
-		}
-		return $childQueue;
 	}
 
 	/**
@@ -543,7 +559,7 @@ class Scanner extends BasicEmitter implements IScanner {
 	 */
 	#[\Override]
 	public static function isPartialFile($file) {
-		if (pathinfo($file, PATHINFO_EXTENSION) === 'part') {
+		if (str_ends_with(rtrim($file, '/'), '.part')) {
 			return true;
 		}
 		if (str_contains($file, '.part/')) {

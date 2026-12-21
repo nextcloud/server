@@ -1,7 +1,7 @@
 OC.L10N.register(
     "core",
     {
-    "_%n file does not match the signed release. It may have been modified or added without authorization._::_%n files do not match the signed release. They may have been modified or added without authorization._" : ["%n Datei stimmt nicht mit der signierten Version überein. Möglicherweise wurde sie ohne Genehmigung geändert oder hinzugefügt.","%n Dateien stimmen nicht mit der signierten Version überein. Möglicherweise wurden sie ohne Genehmigung geändert oder hinzugefügt."],
+    "_%n file does not match the signed release. It may have been modified or added without authorization._::_%n files do not match the signed release. They may have been modified or added without authorization._" : ["%n Datei stimmt nicht mit der signierten Version überein. Möglicherweise wurde sie unbefugt geändert oder hinzugefügt.","%n Dateien stimmen nicht mit der signierten Version überein. Möglicherweise wurden sie unbefugt geändert oder hinzugefügt."],
     "_The signature of %s is missing or invalid, so it could not be verified._::_The %n signatures of %s are missing or invalid, so they could not be verified._" : ["Die Signatur von %s fehlt oder ist ungültig, sodass sie nicht überprüft werden konnte.","Die %n Signaturen von %s fehlen oder sind ungültig, sodass sie nicht überprüft werden konnten."],
     "The code integrity check result has changed" : "Ergebnis der Code-Integritätsprüfung hat sich geändert",
     "Review integrity check results" : "Ergebnisse der Integritätsprüfung überprüfen",
@@ -95,6 +95,10 @@ OC.L10N.register(
     "Enter your subscription key in the support app in order to increase the account limit. This does also grant you all additional benefits that Nextcloud Enterprise offers and is highly recommended for the operation in companies." : "Geben Sie Ihren Abonnementschlüssel in der Support-App ein, um das Konto-Limit zu erhöhen. Damit erhalten Sie auch alle zusätzlichen Vorteile, die Nextcloud Enterprise bietet. Dies ist für den Betrieb in Unternehmen sehr zu empfehlen.",
     "Learn more ↗" : "Erfahren Sie mehr ↗",
     "Review the results in the administration overview." : "Die Ergebnisse in der Administrationsübersicht überprüfen",
+    "Your app password \"%s\" expires soon" : "Das App-Passwort \"%s\" läuft bald ab",
+    "It stops working on %s. To keep the device connected, log in again from it." : "Es funktioniert ab %s nicht mehr. Damit das Gerät verbunden bleibt, erneut auf dem Gerät anmelden.",
+    "Your app password \"%s\" has expired" : "Das App-Passwort \"%s\" ist abgelaufen",
+    "Log in again from the device that used it to reconnect it." : "Zum Wiederverbinden erneut auf dem Gerät anmelden, das es verwendet hat.",
     "Create" : "Erstellen",
     "Delete" : "Löschen",
     "Download" : "Herunterladen",

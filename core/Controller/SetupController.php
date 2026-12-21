@@ -103,9 +103,7 @@ class SetupController {
 		Util::addStyle('server', null);
 
 		Util::addScript('core', 'main');
-		Util::addStyle('core', 'main');
 		Util::addScript('core', 'install');
-		Util::addStyle('core', 'install');
 		Util::addTranslations('core');
 
 		$this->initialStateService->provideInitialState('core', 'config', $parameters);

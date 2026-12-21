@@ -88,9 +88,7 @@ class Http extends BaseHttp {
 
 	/**
 	 * Gets the correct header
-	 * @param int Http::CONSTANT $status the constant from the Http class
-	 * @param \DateTime $lastModified formatted last modified date
-	 * @param string $ETag the etag
+	 * @param Http::STATUS_* $status the constant from the Http class
 	 * @return string
 	 */
 	public function getStatusHeader($status) {

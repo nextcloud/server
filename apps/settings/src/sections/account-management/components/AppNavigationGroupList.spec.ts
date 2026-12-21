@@ -112,4 +112,47 @@ describe('AppNavigationGroupList', () => {
 		expect(store.createGroup).toHaveBeenCalledWith('Team & Co 50%')
 		expect(mocks.push).toHaveBeenCalledWith({ name: 'group', params: { selectedGroup: 'Team%20%26%20Co%2050%25' } })
 	})
+
+	describe('group search for group admins', () => {
+		const GroupListItemStub = {
+			props: ['id', 'name'],
+			render() {
+				return h('li', { 'data-group': this.id }, this.name)
+			},
+		}
+
+		/**
+		 * Mount the list as a group admin who manages the given groups and search for a query
+		 *
+		 * @param query The search query
+		 */
+		async function searchAsGroupAdmin(query: string) {
+			const wrapper = mountList(false, { GroupListItem: GroupListItemStub })
+			const store = useUsersStore()
+			store.subAdminGroups = ['Team (A)', 'dev.ops', 'devXops', 'a[b]'].map((name) => ({
+				id: name,
+				name,
+				usercount: 1,
+				disabled: 0,
+				canAdd: true,
+				canRemove: true,
+			}))
+			store.searchQuery = query
+			await flushPromises()
+			return wrapper.findAll('li[data-group]').map((item) => item.attributes('data-group'))
+		}
+
+		it('matches characters that are special in a regular expression literally', async () => {
+			expect(await searchAsGroupAdmin('(')).toEqual(['Team (A)'])
+			expect(await searchAsGroupAdmin('[b]')).toEqual(['a[b]'])
+		})
+
+		it('does not treat a dot as a wildcard', async () => {
+			expect(await searchAsGroupAdmin('dev.ops')).toEqual(['dev.ops'])
+		})
+
+		it('still finds groups by a part of their name', async () => {
+			expect(await searchAsGroupAdmin('DEV')).toEqual(['dev.ops', 'devXops'])
+		})
+	})
 })

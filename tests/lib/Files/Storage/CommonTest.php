@@ -24,7 +24,6 @@ use PHPUnit\Framework\MockObject\MockObject;
  *
  * @package Test\Files\Storage
  */
-#[\PHPUnit\Framework\Attributes\Group('DB')]
 class CommonTest extends Storage {
 
 	private string $tmpDir;

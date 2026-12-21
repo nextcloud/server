@@ -34,16 +34,20 @@ const loading = ref(false)
 const iconSource = computed(() => `${props.icon}?v=${versionHash}`)
 
 /**
- * Show the loading indicator while navigating, unless a listener of the
- * parent already handled the click.
+ * Show the loading indicator while navigating in this tab, unless
+ * another listener handled the click, for example to open a dialog.
  *
  * @param event - The click event
  */
 function onClick(event: MouseEvent) {
 	emit('click', event)
-	if (!event.defaultPrevented) {
-		loading.value = true
+	if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+		return
 	}
+	// Apps can add own listeners to the link, which run after this one
+	setTimeout(() => {
+		loading.value = !event.defaultPrevented
+	})
 }
 </script>
 

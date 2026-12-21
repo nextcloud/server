@@ -71,6 +71,7 @@ class AzureTest extends ObjectStoreTestCase {
 		$this->assertSame('files/Grüße.txt', $listed[0]['metadata']['original-path']);
 	}
 
+	#[\PHPUnit\Framework\Attributes\Group('DB')]
 	public function testPreSignedUrl(): void {
 		$this->cleanupAfter('presigned');
 		$instance = $this->getInstance(['use_presigned_url' => true]);

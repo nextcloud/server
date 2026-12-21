@@ -2561,9 +2561,6 @@
       <code><![CDATA[$response->getBody()]]></code>
     </PossiblyInvalidArgument>
     <PossiblyNullArgument>
-      <code><![CDATA[$file]]></code>
-      <code><![CDATA[$file]]></code>
-      <code><![CDATA[$file]]></code>
       <code><![CDATA[$user]]></code>
       <code><![CDATA[$user ?: $group]]></code>
     </PossiblyNullArgument>
@@ -3854,16 +3851,10 @@
     <InternalMethod>
       <code><![CDATA[getRelativePath]]></code>
     </InternalMethod>
-    <PossiblyNullReference>
-      <code><![CDATA[getOriginalLocation]]></code>
-    </PossiblyNullReference>
-    <UndefinedInterfaceMethod>
-      <code><![CDATA[$file]]></code>
-    </UndefinedInterfaceMethod>
   </file>
   <file src="apps/files_trashbin/lib/Trash/TrashListing.php">
     <ArgumentTypeCoercion>
-      <code><![CDATA[$storage]]></code>
+      <code><![CDATA[$parent->getStorage()]]></code>
     </ArgumentTypeCoercion>
   </file>
   <file src="apps/files_trashbin/lib/Trashbin.php">
@@ -4945,6 +4936,7 @@
       <code><![CDATA[getUserValue]]></code>
       <code><![CDATA[getUserValue]]></code>
       <code><![CDATA[setUserValue]]></code>
+      <code><![CDATA[setUserValue]]></code>
     </DeprecatedMethod>
     <PossiblyFalseArgument>
       <code><![CDATA[$storableUserIds]]></code>
@@ -4967,6 +4959,7 @@
       <code><![CDATA[deleteUserValue]]></code>
       <code><![CDATA[deleteUserValue]]></code>
       <code><![CDATA[getUserValue]]></code>
+      <code><![CDATA[setUserValue]]></code>
       <code><![CDATA[setUserValue]]></code>
       <code><![CDATA[setUserValue]]></code>
       <code><![CDATA[setUserValue]]></code>
@@ -5050,6 +5043,11 @@
     <PossiblyNullArgument>
       <code><![CDATA[$user]]></code>
     </PossiblyNullArgument>
+  </file>
+  <file src="apps/updatenotification/lib/Command/Check.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Check]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="apps/updatenotification/lib/Controller/APIController.php">
     <PossiblyFalseArgument>
@@ -5541,9 +5539,9 @@
     </PossiblyFalseOperand>
   </file>
   <file src="apps/workflowengine/lib/Command/Index.php">
-    <PossiblyFalseArgument>
-      <code><![CDATA[\json_encode($ops)]]></code>
-    </PossiblyFalseArgument>
+    <DeprecatedInterface>
+      <code><![CDATA[Index]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="apps/workflowengine/lib/Command/Runtime.php">
     <DeprecatedInterface>
@@ -5579,13 +5577,7 @@
     </ArgumentTypeCoercion>
     <PossiblyUndefinedArrayOffset>
       <code><![CDATA[$row['class']]]></code>
-      <code><![CDATA[$row['class']]]></code>
-      <code><![CDATA[$row['class']]]></code>
     </PossiblyUndefinedArrayOffset>
-    <PropertyTypeCoercion>
-      <code><![CDATA[$this->operations]]></code>
-      <code><![CDATA[$this->operations]]></code>
-    </PropertyTypeCoercion>
   </file>
   <file src="apps/workflowengine/lib/Service/RuleMatcher.php">
     <PossiblyUndefinedMethod>
@@ -6408,31 +6400,7 @@
     </DeprecatedInterface>
   </file>
   <file src="core/Command/User/AuthTokens/ListCommand.php">
-    <ArgumentTypeCoercion>
-      <code><![CDATA[function (IToken $token) use ($input): mixed {
-			$sensitive = [
-				'password',
-				'password_hash',
-				'token',
-				'public_key',
-				'private_key',
-			];
-			$data = array_diff_key($token->jsonSerialize(), array_flip($sensitive));
-
-			if ($input->getOption('output') === self::OUTPUT_FORMAT_PLAIN) {
-				$data = $this->formatTokenForPlainOutput($data);
-			}
-
-			return $data;
-		}]]></code>
-    </ArgumentTypeCoercion>
-    <DeprecatedClass>
-      <code><![CDATA[IToken::PERMANENT_TOKEN]]></code>
-      <code><![CDATA[IToken::TEMPORARY_TOKEN]]></code>
-      <code><![CDATA[IToken::WIPE_TOKEN]]></code>
-    </DeprecatedClass>
     <DeprecatedInterface>
-      <code><![CDATA[IToken]]></code>
       <code><![CDATA[ListCommand]]></code>
     </DeprecatedInterface>
   </file>
@@ -6844,9 +6812,6 @@
       <code><![CDATA[$configUser]]></code>
       <code><![CDATA[json_encode($job->getArgument())]]></code>
     </PossiblyFalseOperand>
-    <PossiblyNullReference>
-      <code><![CDATA[getId]]></code>
-    </PossiblyNullReference>
   </file>
   <file src="core/Service/LoginFlowV2Service.php">
     <DeprecatedClass>
@@ -8243,11 +8208,6 @@
     </PropertyTypeCoercion>
   </file>
   <file src="lib/private/Files/Cache/Cache.php">
-    <ArgumentTypeCoercion>
-      <code><![CDATA[$sizes]]></code>
-      <code><![CDATA[$unencryptedOnlySizes]]></code>
-      <code><![CDATA[$unencryptedSizes]]></code>
-    </ArgumentTypeCoercion>
     <FalsableReturnStatement>
       <code><![CDATA[current($this->querySearchHelper->searchInCaches($query, [$this]))]]></code>
     </FalsableReturnStatement>
@@ -9585,13 +9545,6 @@
       <code><![CDATA[$previewWidth]]></code>
     </PossiblyUndefinedArrayOffset>
   </file>
-  <file src="lib/private/Preview/Imaginary.php">
-    <PossiblyInvalidArgument>
-      <code><![CDATA[$response->getBody()]]></code>
-      <code><![CDATA[$response->getBody()]]></code>
-      <code><![CDATA[$response->getBody()]]></code>
-    </PossiblyInvalidArgument>
-  </file>
   <file src="lib/private/Preview/MarkDown.php">
     <PossiblyFalseArgument>
       <code><![CDATA[$content]]></code>
@@ -9625,22 +9578,6 @@
   </file>
   <file src="lib/private/Preview/Movie.php">
     <PossiblyFalseArgument>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
       <code><![CDATA[$sparseFile]]></code>
       <code><![CDATA[$sparseFile]]></code>
       <code><![CDATA[$sparseFile]]></code>
@@ -11154,9 +11091,6 @@
     </PossiblyNullArgument>
   </file>
   <file src="lib/public/Collaboration/Reference/LinkReferenceProvider.php">
-    <PossiblyFalseArgument>
-      <code><![CDATA[$responseContent]]></code>
-    </PossiblyFalseArgument>
     <PossiblyNullArgument>
       <code><![CDATA[$object->images[0]->url]]></code>
       <code><![CDATA[$object->images[0]->url]]></code>
