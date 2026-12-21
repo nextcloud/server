@@ -153,7 +153,7 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 	 */
 	protected function createShareActivity(IShare $share, string $type = 'share'): void {
 		$fileId = $share->getNodeId();
-		$path = $this->getRelativePathForUser($share->getSharedBy(), $fileId);
+		$path = $this->getRelativePathForUser($share, $share->getSharedBy());
 
 		$this->publishActivity(
 			$type === 'share' ? Activity::SUBJECT_SHARED_EMAIL_SELF : Activity::SUBJECT_UNSHARED_EMAIL_SELF,
@@ -164,7 +164,7 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 		);
 
 		if ($share->getShareOwner() !== $share->getSharedBy()) {
-			$ownerPath = $this->getRelativePathForUser($share->getShareOwner(), $fileId);
+			$ownerPath = $this->getRelativePathForUser($share, $share->getShareOwner());
 			$this->publishActivity(
 				$type === 'share' ? Activity::SUBJECT_SHARED_EMAIL_BY : Activity::SUBJECT_UNSHARED_EMAIL_BY,
 				[$ownerPath, $share->getSharedWith(), $share->getSharedBy()],
@@ -180,7 +180,7 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 	 */
 	protected function createPasswordSendActivity(IShare $share, string $sharedWith, bool $sendToSelf): void {
 		$fileId = $share->getNodeId();
-		$path = $this->getRelativePathForUser($share->getSharedBy(), $fileId);
+		$path = $this->getRelativePathForUser($share, $share->getSharedBy());
 
 		if ($sendToSelf) {
 			$this->publishActivity(
@@ -202,13 +202,21 @@ class ShareByMailProvider extends DefaultShareProvider implements IShareProvider
 	}
 
 	/**
-	 * Path of the file as seen by the given user, which differs from the
-	 * share node's own path when the user is a resharer and not the owner.
+	 * Path of the shared file as seen by the given user. Uses the share's own
+	 * node when it lies in the user's folder, so the mount the user shared
+	 * from is kept. Otherwise, e.g. for a resharer once the share was loaded
+	 * from the owner's view, falls back to any node of that user for the file.
 	 *
 	 * @throws \LogicException when the user cannot access the file
 	 */
-	private function getRelativePathForUser(string $userId, int $fileId): string {
+	private function getRelativePathForUser(IShare $share, string $userId): string {
 		$userFolder = $this->rootFolder->getUserFolder($userId);
+		$path = $userFolder->getRelativePath($share->getNode()->getPath());
+		if ($path !== null) {
+			return $path;
+		}
+
+		$fileId = $share->getNodeId();
 		$node = $userFolder->getFirstNodeById($fileId);
 		if ($node === null) {
 			throw new \LogicException("Unable to find node $fileId associated with the share");

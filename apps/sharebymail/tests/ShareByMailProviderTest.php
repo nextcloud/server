@@ -1117,30 +1117,44 @@ class ShareByMailProviderTest extends TestCase {
 		$instance->delete($this->share);
 	}
 
-	private function mockUserFolders(array $relativePaths): void {
-		$folders = [];
-		foreach ($relativePaths as $userId => $relativePath) {
-			$absolutePath = '/' . $userId . '/files' . $relativePath;
-			$node = $this->createMock(Node::class);
-			$node->method('getPath')->willReturn($absolutePath);
+	/**
+	 * @param array<string, array{?string, ?string}> $folders user id => [relative path of the share node, relative path of getFirstNodeById()]
+	 */
+	private function mockShareNodeAndUserFolders(string $shareNodePath, array $folders): void {
+		$shareNode = $this->createMock(Node::class);
+		$shareNode->method('getPath')->willReturn($shareNodePath);
+		$this->share->method('getNode')->willReturn($shareNode);
+		$this->share->method('getNodeId')->willReturn(42);
+
+		$userFolders = [];
+		foreach ($folders as $userId => [$shareNodeRelativePath, $firstNodeRelativePath]) {
 			$folder = $this->createMock(IUserFolder::class);
-			$folder->method('getFirstNodeById')->with(42)->willReturn($node);
-			$folder->method('getRelativePath')->willReturnMap([[$absolutePath, $relativePath]]);
-			$folders[$userId] = $folder;
+			$pathMap = [[$shareNodePath, $shareNodeRelativePath]];
+			if ($firstNodeRelativePath === null) {
+				$folder->method('getFirstNodeById')->with(42)->willReturn(null);
+			} else {
+				$firstNodePath = '/' . $userId . '/files' . $firstNodeRelativePath;
+				$firstNode = $this->createMock(Node::class);
+				$firstNode->method('getPath')->willReturn($firstNodePath);
+				$folder->expects($shareNodeRelativePath === null ? $this->once() : $this->never())
+					->method('getFirstNodeById')->with(42)->willReturn($firstNode);
+				$pathMap[] = [$firstNodePath, $firstNodeRelativePath];
+			}
+			$folder->method('getRelativePath')->willReturnMap($pathMap);
+			$userFolders[$userId] = $folder;
 		}
 		$this->rootFolder->method('getUserFolder')
-			->willReturnCallback(fn (string $userId) => $folders[$userId]);
+			->willReturnCallback(fn (string $userId) => $userFolders[$userId]);
 	}
 
-	public function testCreateShareActivityForReshareUsesEachUsersPath(): void {
-		$this->share->method('getNodeId')->willReturn(42);
+	public function testCreateShareActivityForLoadedReshareUsesEachUsersPath(): void {
 		$this->share->method('getSharedBy')->willReturn('resharer');
 		$this->share->method('getShareOwner')->willReturn('owner');
 		$this->share->method('getSharedWith')->willReturn('guest@example.com');
-		$this->share->expects($this->never())->method('getNode');
-		$this->mockUserFolders([
-			'resharer' => '/Shared/file.txt',
-			'owner' => '/folder/file.txt',
+		// A share loaded from the database resolves its node in the owner's folder
+		$this->mockShareNodeAndUserFolders('/owner/files/folder/file.txt', [
+			'resharer' => [null, '/Shared/file.txt'],
+			'owner' => ['/folder/file.txt', '/other/file.txt'],
 		]);
 
 		$instance = $this->getInstance(['publishActivity']);
@@ -1158,12 +1172,27 @@ class ShareByMailProviderTest extends TestCase {
 		$this->invokePrivate($instance, 'createShareActivity', [$this->share, 'unshare']);
 	}
 
+	public function testCreateShareActivityKeepsSharersMountWhenFileHasSeveral(): void {
+		$this->share->method('getSharedBy')->willReturn('sharer');
+		$this->share->method('getShareOwner')->willReturn('sharer');
+		$this->share->method('getSharedWith')->willReturn('guest@example.com');
+		$this->mockShareNodeAndUserFolders('/sharer/files/Chosen mount/file.txt', [
+			'sharer' => ['/Chosen mount/file.txt', '/Other mount/file.txt'],
+		]);
+
+		$instance = $this->getInstance(['publishActivity']);
+		$instance->expects($this->once())
+			->method('publishActivity')
+			->with('shared_with_email_self', ['/Chosen mount/file.txt', 'guest@example.com'], 'sharer', 42, '/Chosen mount/file.txt');
+
+		$this->invokePrivate($instance, 'createShareActivity', [$this->share]);
+	}
+
 	public function testCreateShareActivityThrowsWhenUserCannotAccessFile(): void {
-		$this->share->method('getNodeId')->willReturn(42);
 		$this->share->method('getSharedBy')->willReturn('resharer');
-		$folder = $this->createMock(IUserFolder::class);
-		$folder->method('getFirstNodeById')->with(42)->willReturn(null);
-		$this->rootFolder->method('getUserFolder')->with('resharer')->willReturn($folder);
+		$this->mockShareNodeAndUserFolders('/owner/files/folder/file.txt', [
+			'resharer' => [null, null],
+		]);
 
 		$instance = $this->getInstance(['publishActivity']);
 		$instance->expects($this->never())->method('publishActivity');
@@ -1181,10 +1210,10 @@ class ShareByMailProviderTest extends TestCase {
 
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataCreatePasswordSendActivity')]
 	public function testCreatePasswordSendActivityUsesSharerPath(bool $sendToSelf, string $expectedSubject, array $expectedParameters): void {
-		$this->share->method('getNodeId')->willReturn(42);
 		$this->share->method('getSharedBy')->willReturn('resharer');
-		$this->share->expects($this->never())->method('getNode');
-		$this->mockUserFolders(['resharer' => '/Shared/file.txt']);
+		$this->mockShareNodeAndUserFolders('/owner/files/folder/file.txt', [
+			'resharer' => [null, '/Shared/file.txt'],
+		]);
 
 		$instance = $this->getInstance(['publishActivity']);
 		$instance->expects($this->once())
