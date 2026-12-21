@@ -701,6 +701,34 @@ class UserMountCacheTest extends TestCase {
 		$this->assertEquals('/asd/foo/', $this->cache->getMountForPath($user, '/asd/foo/file')->getMountPoint());
 	}
 
+	public function testGetMountAtPathUsesEarlierLookups(): void {
+		$user = $this->userManager->get('u1');
+
+		[$storage, $rootId] = $this->getStorage(10);
+		$this->cache->registerMounts($user, [new MountPoint($storage, '/asd/')]);
+		$this->cache->flush();
+		$this->cache->getMountForPath($user, '/asd/foo/file');
+
+		$queriesBefore = $this->connection->getInner()->getStats()['executed'];
+		$this->assertSame($rootId, $this->cache->getMountAtPath($user, '/asd/')?->getRootId());
+		$this->assertNull($this->cache->getMountAtPath($user, '/asd/foo/'));
+		$this->assertSame($queriesBefore, $this->connection->getInner()->getStats()['executed']);
+	}
+
+	public function testGetMountAtPathUsesMountsOfFileId(): void {
+		$user = $this->userManager->get('u1');
+
+		[$storage, $rootId] = $this->getStorage(10);
+		$fileId = $this->createCacheEntry('foo', 10);
+		$this->cache->registerMounts($user, [new MountPoint($storage, '/asd/')]);
+		$this->cache->flush();
+		$this->cache->getMountsForFileId($fileId, 'u1');
+
+		$queriesBefore = $this->connection->getInner()->getStats()['executed'];
+		$this->assertSame($rootId, $this->cache->getMountAtPath($user, '/asd/')?->getRootId());
+		$this->assertSame($queriesBefore, $this->connection->getInner()->getStats()['executed']);
+	}
+
 	public function testGetMountsInPath(): void {
 		$user = $this->userManager->get('u1');
 

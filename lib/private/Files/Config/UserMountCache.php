@@ -423,6 +423,9 @@ class UserMountCache implements IUserMountCache {
 			if ($user === null && !$this->userManager->userExists($row['user_id'])) {
 				continue;
 			}
+			if ($user !== null) {
+				$this->mountsByPath[$user][$row['mount_point']] = $this->dbRowToMountInfo($row);
+			}
 
 			$mounts[] = new CachedMountFileInfo(
 				new LazyUser($row['user_id'], $this->userManager),
@@ -686,6 +689,9 @@ class UserMountCache implements IUserMountCache {
 				}
 			}
 			return null;
+		}
+		if (array_key_exists($mountPoint, $this->mountsByPath[$user->getUID()] ?? [])) {
+			return $this->mountsByPath[$user->getUID()][$mountPoint];
 		}
 
 		$builder = $this->connection->getQueryBuilder();
