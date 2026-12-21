@@ -43,14 +43,9 @@ final class OCMEndpointRequestAuthenticationEvent extends Event {
 			$this->ocmAddresses[$ocmAddress] = true;
 		}
 
-		$path = trim($path, '/');
-		if (!str_contains($path, '/')) {
-			$this->capability = $path;
-			$path = '';
-		} else {
-			[$this->capability, $path] = explode('/', $path, 2);
-		}
-		$this->path = $path;
+		$parts = explode('/', trim($path, '/'), 2);
+		$this->capability = $parts[0];
+		$this->path = $parts[1] ?? '';
 	}
 
 	/**
