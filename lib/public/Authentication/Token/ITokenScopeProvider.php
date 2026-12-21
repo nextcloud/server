@@ -9,12 +9,12 @@ declare(strict_types=1);
 
 namespace OCP\Authentication\Token;
 
-use OCP\AppFramework\Attribute\Consumable;
+use OCP\AppFramework\Attribute\Implementable;
 
 /**
  * @since 36.0.0
  */
-#[Consumable(since: '36.0.0')]
+#[Implementable(since: '36.0.0')]
 interface ITokenScopeProvider {
 	/**
 	 * Get the scope list for this provider, with short ids. It’s on the caller to prefix them by the appid.
