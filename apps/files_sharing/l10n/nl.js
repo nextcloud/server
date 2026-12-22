@@ -316,7 +316,7 @@ OC.L10N.register(
     "Link shares" : "Deellinks",
     "Shares" : "Delingen",
     "Share files within your organization. Recipients who can already view the file can also use this link for easy access." : "Deel bestanden in je organisatie. Ontvangers die het bestand al kunnen zien, kunnen deze link ook gebruiken voor makkelijke toegang.",
-    "Share files with others outside your organization via public links and email addresses. You can also share to {productName} accounts on other instances using their federated cloud ID." : "Deel bestanden met anderen buiten je organisatie via openbare links en e-mailadressen, Je kan ook delen naar{productName} accounts op andere instanties door gebruik te maken van hun gefedereerde cloud ID.",
+    "Share files with others outside your organization via public links and email addresses. You can also share to {productName} accounts on other instances using their federated cloud ID." : "Deel bestanden met anderen buiten je organisatie via openbare links en e-mailadressen. Je kunt ook delen met {productName}-accounts op andere instanties via hun gefedereerde cloud-ID.",
     "Shares from apps or other sources which are not included in internal or external shares." : "Delingen van apps of andere bronnen die niet onder interne of externe delingen vallen.",
     "Type names, teams, federated cloud IDs" : "Namen, teams of gefedereerde cloud-ID's invoeren",
     "Type names or teams" : "Namen of teams invoeren",
