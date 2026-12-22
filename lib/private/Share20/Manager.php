@@ -713,9 +713,15 @@ class Manager implements IManager {
 			$plainTextPassword = $share->getPassword();
 			$updatedPassword = $this->updateSharePasswordIfNeeded($share, $originalShare);
 
-			if ($share->getToken() !== '') {
+			$token = $share->getToken();
+			if ($token !== '') {
+				if ($token !== $originalShare->getToken()
+					&& $this->userManager->userExists($token)) {
+					throw new ShareTokenException('Unable to update share. Share token already exists');
+				}
+
 				try {
-					$shareFound = $this->getShareByToken($share->getToken());
+					$shareFound = $this->getShareByToken($token);
 					if ($share->getId() !== $shareFound->getId()) {
 						throw new ShareTokenException('Unable to update share. Share token already exists');
 					}
