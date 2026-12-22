@@ -340,6 +340,13 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		if (!$databaseUsed && $databaseAllowed && getenv('DB_UNUSED') !== false) {
 			$this->fail('The database was not used, but it was allowed');
 		}
+		if ($databaseUsed) {
+			$db = Server::get(IDBConnection::class);
+			if ($db->inTransaction()) {
+				$db->rollBack();
+				self::fail('There was a transaction still in progress and needed to be rolled back. Please fix this in your test.');
+			}
+		}
 
 		// further cleanup
 		$hookExceptions = \OC_Hook::$thrownExceptions;
@@ -386,7 +393,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		} catch (\Throwable $e) {
 			// Ignore - may be called before bootstrap completes
 		}
-		
+
 		self::logout();
 
 		parent::tearDown();
