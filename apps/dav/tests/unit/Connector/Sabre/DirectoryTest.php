@@ -198,6 +198,7 @@ class DirectoryTest extends \Test\TestCase {
 		$this->getDir('sub')->createDirectory('new');
 	}
 
+	#[Group('DB')]
 	public function testMoveThrowsWhenStorageNotAvailable(): void {
 		$view = new class(['a' => true, 'a/b' => true, 'b' => true, 'b/b' => false], ['a/b' => true]) extends TestViewDirectory {
 			public function rename($source, $target, array $options = []) {

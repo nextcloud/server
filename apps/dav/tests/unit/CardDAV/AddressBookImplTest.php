@@ -11,7 +11,6 @@ namespace OCA\DAV\Tests\unit\CardDAV;
 use OCA\DAV\CardDAV\AddressBook;
 use OCA\DAV\CardDAV\AddressBookImpl;
 use OCA\DAV\CardDAV\CardDavBackend;
-use OCA\DAV\Db\PropertyMapper;
 use OCP\IURLGenerator;
 use PHPUnit\Framework\MockObject\MockObject;
 use Sabre\VObject\Component\VCard;
@@ -24,7 +23,6 @@ class AddressBookImplTest extends TestCase {
 	private AddressBook&MockObject $addressBook;
 	private IURLGenerator&MockObject $urlGenerator;
 	private CardDavBackend&MockObject $backend;
-	private PropertyMapper&MockObject $propertyMapper;
 	private VCard&MockObject $vCard;
 	private AddressBookImpl $addressBookImpl;
 
@@ -41,14 +39,12 @@ class AddressBookImplTest extends TestCase {
 		$this->backend = $this->createMock(CardDavBackend::class);
 		$this->vCard = $this->createMock(VCard::class);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
-		$this->propertyMapper = $this->createMock(PropertyMapper::class);
 
 		$this->addressBookImpl = new AddressBookImpl(
 			$this->addressBook,
 			$this->addressBookInfo,
 			$this->backend,
 			$this->urlGenerator,
-			$this->propertyMapper,
 			null
 		);
 	}
@@ -73,7 +69,6 @@ class AddressBookImplTest extends TestCase {
 					$this->addressBookInfo,
 					$this->backend,
 					$this->urlGenerator,
-					$this->propertyMapper,
 					null
 				]
 			)
@@ -117,7 +112,6 @@ class AddressBookImplTest extends TestCase {
 					$this->addressBookInfo,
 					$this->backend,
 					$this->urlGenerator,
-					$this->propertyMapper,
 					null
 				]
 			)
@@ -169,7 +163,6 @@ class AddressBookImplTest extends TestCase {
 					$this->addressBookInfo,
 					$this->backend,
 					$this->urlGenerator,
-					$this->propertyMapper,
 					null
 				]
 			)
@@ -208,7 +201,6 @@ class AddressBookImplTest extends TestCase {
 					$this->addressBookInfo,
 					$this->backend,
 					$this->urlGenerator,
-					$this->propertyMapper,
 					null
 				]
 			)
@@ -287,7 +279,6 @@ class AddressBookImplTest extends TestCase {
 					$this->addressBookInfo,
 					$this->backend,
 					$this->urlGenerator,
-					$this->propertyMapper,
 					null
 				]
 			)
@@ -486,7 +477,6 @@ class AddressBookImplTest extends TestCase {
 			$addressBookInfo,
 			$this->backend,
 			$this->urlGenerator,
-			$this->propertyMapper,
 			null
 		);
 
@@ -507,7 +497,6 @@ class AddressBookImplTest extends TestCase {
 			$addressBookInfo,
 			$this->backend,
 			$this->urlGenerator,
-			$this->propertyMapper,
 			'user2'
 		);
 
@@ -529,11 +518,32 @@ class AddressBookImplTest extends TestCase {
 			$addressBookInfo,
 			$this->backend,
 			$this->urlGenerator,
-			$this->propertyMapper,
 			'user2'
 		);
 
 		$this->assertFalse($addressBookImpl->isSystemAddressBook());
 		$this->assertFalse($addressBookImpl->isShared());
+	}
+
+	public static function isEnabledProvider(): array {
+		return [
+			'no user' => [null, ['{http://owncloud.org/ns}enabled' => '0'], true],
+			'no stored state' => ['user1', [], true],
+			'stored enabled' => ['user1', ['{http://owncloud.org/ns}enabled' => '1'], true],
+			'stored disabled' => ['user1', ['{http://owncloud.org/ns}enabled' => '0'], false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'isEnabledProvider')]
+	public function testIsEnabled(?string $userId, array $properties, bool $expected): void {
+		$addressBookImpl = new AddressBookImpl(
+			$this->addressBook,
+			array_merge($this->addressBookInfo, $properties),
+			$this->backend,
+			$this->urlGenerator,
+			$userId,
+		);
+
+		$this->assertSame($expected, $addressBookImpl->isEnabled());
 	}
 }
