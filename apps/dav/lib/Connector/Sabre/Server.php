@@ -220,6 +220,13 @@ class Server extends \Sabre\DAV\Server {
 			} catch (\Exception) {
 			}
 
+			if ($this->headersSent()) {
+				// The response has already started, so appending an XML error
+				// would corrupt a partial download. End the transfer short
+				// instead and let the client detect the incomplete response.
+				return;
+			}
+
 			if ($e instanceof TypeError) {
 				/*
 				 * The TypeError includes the file path where the error occurred,
@@ -281,6 +288,10 @@ class Server extends \Sabre\DAV\Server {
 			$this->httpResponse->setBody($DOM->saveXML());
 			$this->sapi->sendResponse($this->httpResponse);
 		}
+	}
+
+	protected function headersSent(): bool {
+		return headers_sent();
 	}
 
 	/**
