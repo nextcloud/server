@@ -386,6 +386,8 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		} catch (\Throwable $e) {
 			// Ignore - may be called before bootstrap completes
 		}
+		
+		self::logout();
 
 		parent::tearDown();
 	}
