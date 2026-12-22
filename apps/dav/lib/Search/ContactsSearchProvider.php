@@ -190,7 +190,9 @@ class ContactsSearchProvider implements IFilteringProvider {
 	}
 
 	protected function generateSubline(VCard $vCard): string {
-		return (string)$vCard->EMAIL;
+		$emailAddresses = $vCard->select('EMAIL');
+		// Keys may not start at 0, as readVCard() removes components
+		return (string)(reset($emailAddresses) ?: '');
 	}
 
 	#[\Override]
