@@ -693,8 +693,7 @@ class UserMountCache implements IUserMountCache {
 			->from('mounts', 'm')
 			->innerJoin('m', 'filecache', 'f', $builder->expr()->eq('m.root_id', 'f.fileid'))
 			->where($builder->expr()->eq('user_id', $builder->createNamedParameter($user->getUID())))
-			->andWhere($builder->expr()->eq('mount_point_hash', $builder->createNamedParameter(hash('xxh128', $mountPoint))))
-			->setMaxResults(1);
+			->andWhere($builder->expr()->eq('mount_point_hash', $builder->createNamedParameter(hash('xxh128', $mountPoint))));
 
 		$row = $query->executeQuery()->fetch();
 		return $row ? $this->dbRowToMountInfo($row) : null;
