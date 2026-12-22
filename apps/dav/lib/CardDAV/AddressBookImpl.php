@@ -7,7 +7,6 @@
  */
 namespace OCA\DAV\CardDAV;
 
-use OCA\DAV\Db\PropertyMapper;
 use OCP\Constants;
 use OCP\IAddressBookEnabled;
 use OCP\IAddressBookWritable;
@@ -33,7 +32,6 @@ class AddressBookImpl implements ICreateContactFromString, IAddressBookEnabled, 
 		private array $addressBookInfo,
 		private CardDavBackend $backend,
 		private IURLGenerator $urlGenerator,
-		private PropertyMapper $propertyMapper,
 		private ?string $userId,
 	) {
 	}
@@ -331,20 +329,7 @@ class AddressBookImpl implements ICreateContactFromString, IAddressBookEnabled, 
 			return true;
 		}
 
-		if ($this->isSystemAddressBook()) {
-			$user = $this->userId ;
-			$uri = 'z-server-generated--system';
-		} else {
-			$user = str_replace('principals/users/', '', $this->addressBookInfo['principaluri']);
-			$uri = $this->addressBookInfo['uri'];
-		}
-
-		$path = 'addressbooks/users/' . $user . '/' . $uri;
-		$properties = $this->propertyMapper->findPropertyByPathAndName($user, $path, '{http://owncloud.org/ns}enabled');
-		if (count($properties) > 0) {
-			return (bool)$properties[0]->getPropertyvalue();
-		}
-		return true;
+		return (bool)($this->addressBookInfo['{http://owncloud.org/ns}enabled'] ?? true);
 	}
 
 	public function isWritable(): bool {
