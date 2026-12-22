@@ -16,6 +16,7 @@ use OCP\App\IAppManager;
 use OCP\Files\Node;
 use OCP\FilesMetadata\Exceptions\FilesMetadataNotFoundException;
 use OCP\FilesMetadata\Exceptions\FilesMetadataValidationException;
+use OCP\FilesMetadata\IFilesMetadataManager;
 use OCP\FilesMetadata\Model\IFilesMetadata;
 use OCP\FilesMetadata\Model\IMetadataValueWrapper;
 use OCP\FilesMetadata\Schema\IMetadataSchemaManager;
@@ -40,6 +41,7 @@ class MetadataSchemaManager implements IMetadataSchemaManager {
 
 	public function __construct(
 		private MetadataSchemaRegistry $registry,
+		private IFilesMetadataManager $filesMetadataManager,
 		private IAppManager $appManager,
 		private IUserManager $userManager,
 		private LoggerInterface $logger,
@@ -76,7 +78,7 @@ class MetadataSchemaManager implements IMetadataSchemaManager {
 		if ($normalized === null) {
 			throw new FilesMetadataValidationException('Invalid value for metadata field "' . $key . '" of type ' . $field->getType()->value);
 		}
-		$index = $metadata->hasKey($key) && $metadata->isIndex($key);
+		$index = $metadata->hasKey($key) ? $metadata->isIndex($key) : $this->isKnownIndex($key);
 		if ($index && is_string($normalized) && mb_strlen($normalized, 'UTF-8') > self::INDEX_STRING_COLUMN_LENGTH) {
 			throw new FilesMetadataValidationException('Value for indexed metadata field "' . $key . '" cannot exceed ' . self::INDEX_STRING_COLUMN_LENGTH . ' characters');
 		}
@@ -99,6 +101,11 @@ class MetadataSchemaManager implements IMetadataSchemaManager {
 			IMetadataValueWrapper::TYPE_FLOAT => $metadata->setFloat($key, (float)$normalized),
 			IMetadataValueWrapper::TYPE_BOOL => $metadata->setBool($key, (bool)$normalized, $index),
 		};
+	}
+
+	private function isKnownIndex(string $key): bool {
+		$known = $this->filesMetadataManager->getKnownMetadata();
+		return $known->hasKey($key) && $known->isIndex($key);
 	}
 
 	#[\Override]

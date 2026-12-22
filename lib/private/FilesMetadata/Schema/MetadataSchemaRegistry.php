@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OC\FilesMetadata\Schema;
 
 use OC\AppFramework\Bootstrap\Coordinator;
+use OC\AppFramework\Bootstrap\ServiceRegistration;
 use OC\FilesMetadata\Model\FilesMetadata;
 use OCP\FilesMetadata\Exceptions\FilesMetadataKeyFormatException;
 use OCP\FilesMetadata\Schema\IMetadataSchemaProvider;
@@ -23,8 +24,11 @@ use Throwable;
  * Loads the metadata fields registered by apps
  */
 class MetadataSchemaRegistry {
-	/** @var array<string, MetadataField>|null */
-	private ?array $fields = null;
+	/** @var array<string, MetadataField> */
+	private array $fields = [];
+
+	/** @var ServiceRegistration<IMetadataSchemaProvider>[]|null registrations the fields were loaded from */
+	private ?array $registrations = null;
 
 	// Length of oc_files_metadata_index.meta_key, which holds the keys of indexed metadata
 	private const INDEX_KEY_COLUMN_LENGTH = 31;
@@ -43,19 +47,21 @@ class MetadataSchemaRegistry {
 	 * @return array<string, MetadataField> fields indexed by their key
 	 */
 	public function getFields(): array {
-		if ($this->fields !== null) {
-			return $this->fields;
-		}
-
 		$context = $this->coordinator->getRegistrationContext();
 		if ($context === null) {
 			// apps are not registered yet
 			return [];
 		}
 
+		// apps registered lazily, e.g. on installation, add registrations to the context
+		$registrations = $context->getMetadataSchemaProviders();
+		if ($registrations === $this->registrations) {
+			return $this->fields;
+		}
+
 		$fields = [];
 		$providers = [];
-		foreach ($context->getMetadataSchemaProviders() as $registration) {
+		foreach ($registrations as $registration) {
 			$appId = $registration->getAppId();
 			try {
 				/** @var IMetadataSchemaProvider $provider */
@@ -91,6 +97,7 @@ class MetadataSchemaRegistry {
 
 		$this->fields = $fields;
 		$this->providers = $providers;
+		$this->registrations = $registrations;
 		return $this->fields;
 	}
 
