@@ -15,6 +15,7 @@
 	html body[data-themes],
 	html:root :is(
 		[data-theme-default],
+		[data-theme-highcontrast],
 		[data-theme-light],
 		[data-theme-dark],
 		[data-theme-light-highcontrast],

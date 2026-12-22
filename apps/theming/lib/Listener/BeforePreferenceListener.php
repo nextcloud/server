@@ -24,7 +24,7 @@ class BeforePreferenceListener implements IEventListener {
 	/**
 	 * @var string[]
 	 */
-	private const array ALLOWED_KEYS = ['force_enable_blur_filter', 'shortcuts_disabled', 'primary_color', ConfigLexicon::TOAST_TIMEOUT];
+	private const array ALLOWED_KEYS = ['force_enable_blur_filter', 'shortcuts_disabled', 'primary_color', ConfigLexicon::TOAST_TIMEOUT, 'color_schema', 'high_contrast'];
 
 	public function __construct(
 		private IAppManager $appManager,
@@ -67,6 +67,12 @@ class BeforePreferenceListener implements IEventListener {
 				case ConfigLexicon::TOAST_TIMEOUT:
 					$value = filter_var($event->getConfigValue(), FILTER_VALIDATE_INT);
 					$event->setValid($value !== false && in_array($value, Capabilities::TOAST_TIMEOUT_VALUES, true));
+					break;
+				case 'color_schema':
+					$event->setValid(in_array($event->getConfigValue(), ['light', 'default', 'dark'], true));
+					break;
+				case 'high_contrast':
+					$event->setValid($event->getConfigValue() === 'yes' || $event->getConfigValue() === 'no');
 					break;
 				default:
 					$event->setValid(false);

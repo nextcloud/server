@@ -8,49 +8,15 @@ declare(strict_types=1);
 
 namespace OCA\Theming\Themes;
 
-use OCA\Theming\ITheme;
-
-class DarkTheme extends DefaultTheme implements ITheme {
+class DarkTheme extends DefaultThemeVariant {
 
 	protected bool $isDarkVariant = true;
 
 	#[\Override]
-	public function getId(): string {
-		return 'dark';
-	}
-
-	#[\Override]
-	public function getTitle(): string {
-		return $this->l->t('Dark theme');
-	}
-
-	#[\Override]
-	public function getEnableLabel(): string {
-		return $this->l->t('Enable dark theme');
-	}
-
-	#[\Override]
-	public function getDescription(): string {
-		return $this->l->t('A dark theme to ease your eyes by reducing the overall luminosity and brightness.');
-	}
-
-	#[\Override]
-	public function getMediaQuery(): string {
-		return '(prefers-color-scheme: dark)';
-	}
-
-	#[\Override]
-	public function getMeta(): array {
-		// https://html.spec.whatwg.org/multipage/semantics.html#meta-color-scheme
-		return [[
-			'name' => 'color-scheme',
-			'content' => 'dark',
-		]];
-	}
-
-	#[\Override]
 	public function getCSSVariables(): array {
 		$defaultVariables = parent::getCSSVariables();
+		// Only set on :root, where the reduced motion theme can override them
+		unset($defaultVariables['--animation-quick'], $defaultVariables['--animation-slow']);
 
 		$colorMainText = '#EBEBEB';
 		$colorMainBackground = '#171717';

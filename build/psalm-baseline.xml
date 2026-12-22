@@ -4878,9 +4878,6 @@
   </file>
   <file src="apps/theming/lib/Controller/ThemingController.php">
     <PossiblyNullArgument>
-      <code><![CDATA[$customCssWithoutComments]]></code>
-      <code><![CDATA[$customCssWithoutComments]]></code>
-      <code><![CDATA[$customCssWithoutComments]]></code>
       <code><![CDATA[$image['tmp_name']]]></code>
     </PossiblyNullArgument>
     <PossiblyNullArrayAccess>
@@ -4941,6 +4938,13 @@
     <PossiblyFalseArgument>
       <code><![CDATA[$storableUserIds]]></code>
     </PossiblyFalseArgument>
+  </file>
+  <file src="apps/theming/lib/Migration/Version4000Date20261222180000.php">
+    <DeprecatedMethod>
+      <code><![CDATA[setUserValue]]></code>
+      <code><![CDATA[setUserValue]]></code>
+      <code><![CDATA[setUserValue]]></code>
+    </DeprecatedMethod>
   </file>
   <file src="apps/theming/lib/Listener/BeforeTemplateRenderedListener.php">
     <DeprecatedClass>
@@ -5006,11 +5010,6 @@
       <code><![CDATA[getAppValue]]></code>
       <code><![CDATA[getUserValue]]></code>
       <code><![CDATA[getUserValue]]></code>
-      <code><![CDATA[getUserValue]]></code>
-    </DeprecatedMethod>
-  </file>
-  <file src="apps/theming/lib/Themes/DefaultTheme.php">
-    <DeprecatedMethod>
       <code><![CDATA[getUserValue]]></code>
     </DeprecatedMethod>
   </file>
