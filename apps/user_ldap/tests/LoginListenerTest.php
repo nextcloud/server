@@ -11,10 +11,12 @@ namespace OCA\User_LDAP\Tests;
 
 use OCA\User_LDAP\Access;
 use OCA\User_LDAP\Connection;
+use OCA\User_LDAP\Db\GroupMembership;
 use OCA\User_LDAP\Db\GroupMembershipMapper;
 use OCA\User_LDAP\Group_Proxy;
 use OCA\User_LDAP\ILDAPWrapper;
 use OCA\User_LDAP\LoginListener;
+use OCA\User_LDAP\Service\UpdateGroupsService;
 use OCA\User_LDAP\User_Proxy;
 use OCP\Config\IUserConfig;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -36,6 +38,7 @@ class LoginListenerTest extends \Test\TestCase {
 	private GroupMembershipMapper&MockObject $groupMembershipMapper;
 	private IUserConfig&MockObject $userConfig;
 	private INotificationManager&MockObject $notificationManager;
+	private UpdateGroupsService&MockObject $updateGroupsService;
 
 	private LoginListener $listener;
 
@@ -50,6 +53,7 @@ class LoginListenerTest extends \Test\TestCase {
 		$this->groupMembershipMapper = $this->createMock(GroupMembershipMapper::class);
 		$this->userConfig = $this->createMock(IUserConfig::class);
 		$this->notificationManager = $this->createMock(INotificationManager::class);
+		$this->updateGroupsService = $this->createMock(UpdateGroupsService::class);
 
 		$this->listener = new LoginListener(
 			$this->dispatcher,
@@ -60,6 +64,7 @@ class LoginListenerTest extends \Test\TestCase {
 			$this->groupMembershipMapper,
 			$this->userConfig,
 			$this->notificationManager,
+			$this->updateGroupsService,
 		);
 	}
 
@@ -150,5 +155,27 @@ class LoginListenerTest extends \Test\TestCase {
 		$user->method('getUID')->willReturn($uid);
 
 		self::invokePrivate($this->listener, 'handlePasswordExpiry', [$user]);
+	}
+
+	public function testUpdateGroupsDispatchesRemovalForLostGroup(): void {
+		$this->groupMembershipMapper->method('findGroupMembershipsForUser')
+			->with('alice')
+			->willReturn([
+				GroupMembership::fromParams(['groupid' => 'vanishedGroup', 'userid' => 'alice']),
+				GroupMembership::fromParams(['groupid' => 'keptGroup', 'userid' => 'alice']),
+			]);
+		$this->groupBackend->method('getUserGroups')
+			->with('alice')
+			->willReturn(['keptGroup']);
+		$this->groupMembershipMapper->expects($this->once())
+			->method('delete');
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('alice');
+
+		$this->updateGroupsService->expects($this->once())
+			->method('dispatchUserRemovedEvent')
+			->with('vanishedGroup', $user);
+
+		self::invokePrivate($this->listener, 'updateGroups', [$user]);
 	}
 }
