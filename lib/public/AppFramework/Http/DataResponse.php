@@ -11,8 +11,13 @@ namespace OCP\AppFramework\Http;
 use OCP\AppFramework\Http;
 
 /**
- * A generic DataResponse class that is used to return generic data responses
- * for responders to transform
+ * A response containing data to be formatted by a controller's responder.
+ *
+ * Use this class to return data from a controller without specifying
+ * the output format. The same data can be rendered in different formats
+ * (such as JSON or XML) depending on the requested format and registered
+ * responders.
+ *
  * @since 8.0.0
  * @template-covariant S of Http::STATUS_*
  * @template-covariant T of mixed
@@ -21,15 +26,14 @@ use OCP\AppFramework\Http;
  */
 class DataResponse extends Response {
 	/**
-	 * response data
 	 * @var T
 	 */
 	protected $data;
 
 	/**
-	 * @param T $data the object or array that should be transformed
-	 * @param S $statusCode the Http status code, defaults to 200
-	 * @param H $headers additional key value based headers
+	 * @param T $data The data to format
+	 * @param S $statusCode The HTTP status code
+	 * @param H $headers Additional response headers
 	 * @since 8.0.0
 	 */
 	public function __construct(mixed $data = [], int $statusCode = Http::STATUS_OK, array $headers = []) {
@@ -39,10 +43,11 @@ class DataResponse extends Response {
 	}
 
 	/**
-	 * Sets values in the data json array
+	 * Replaces the response data.
+	 *
 	 * @psalm-suppress InvalidTemplateParam
-	 * @param T $data an array or object which will be transformed
-	 * @return $this Reference to this object
+	 * @param T $data The new response data
+	 * @return $this
 	 * @since 8.0.0
 	 */
 	public function setData($data) {
@@ -52,8 +57,7 @@ class DataResponse extends Response {
 	}
 
 	/**
-	 * Used to get the set parameters
-	 * @return T the data
+	 * @return T The response data before formatting
 	 * @since 8.0.0
 	 */
 	public function getData() {
