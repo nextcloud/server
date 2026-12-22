@@ -51,7 +51,7 @@
     "Clipboard not available. Please copy the cloud ID manually." : "Klembord niet beschikbaar. Kopieer de cloud-ID handmatig.",
     "Copied!" : "Gekopieerd!",
     "Federated Cloud" : "Gefedereerde cloud",
-    "You can share with anyone who uses a {productName} server or other Open Cloud Mesh (OCM) compatible servers and services! Just put their Federated Cloud ID in the share dialog. It looks like person@cloud.example.com" : "Je kunt delen met iedereen die een {productName}-server of andere met Open Cloud Mesh (OCM) compatibele servers en diensten gebruikt! Vul hun gefedereerde Cloud-ID in bij het delen. Dit ziet eruit als person@cloud.example.com",
+    "You can share with anyone who uses a {productName} server or other Open Cloud Mesh (OCM) compatible servers and services! Just put their Federated Cloud ID in the share dialog. It looks like person@cloud.example.com" : "Je kunt delen met iedereen die een {productName}-server of andere met Open Cloud Mesh (OCM) compatibele servers en diensten gebruikt! Vul hun gefedereerde cloud-ID in bij het delen. Dit ziet eruit als person@cloud.example.com",
     "Your Federated Cloud ID" : "Jouw gefedereerde cloud-ID",
     "Share it so your friends can share files with you:" : "Deel het, zodat anderen bestanden met je kunnen delen:",
     "Bluesky" : "Bluesky",

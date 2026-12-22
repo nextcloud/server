@@ -318,6 +318,8 @@
     "Shares from apps or other sources which are not included in internal or external shares." : "Partages provenant d'applications ou d'autres sources qui ne sont pas inclus dans les partages internes ou externes.",
     "Type names, teams, federated cloud IDs" : "Tapez des noms, des équipes, ou des ID de cloud fédéré",
     "Type names or teams" : "Tapez des noms ou des équipes",
+    "Type names or federated cloud IDs" : "Tapez des noms ou des ID de cloud fédéré",
+    "Type names" : "Tapez des noms",
     "Type a federated cloud ID" : "Tapez un ID de cloud fédéré",
     "Type an email" : "Tapez un e-mail",
     "Type an email or federated cloud ID" : "Tapez un e-mail ou un ID de cloud fédéré",
