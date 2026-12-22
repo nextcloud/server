@@ -46,6 +46,7 @@ class ContactsMenuController extends Controller {
 				$entries['contacts'],
 				fn (IEntry $entry) => array_key_exists($entry->getProperty('UID'), $memberIds)
 			);
+			$entries['contacts'] = array_values($entries['contacts']);
 		}
 		return $entries;
 	}
