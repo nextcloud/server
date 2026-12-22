@@ -18,6 +18,7 @@ use OCP\App\IAppManager;
 use OCP\Files\Node;
 use OCP\FilesMetadata\Exceptions\FilesMetadataNotFoundException;
 use OCP\FilesMetadata\Exceptions\FilesMetadataValidationException;
+use OCP\FilesMetadata\IFilesMetadataManager;
 use OCP\FilesMetadata\Model\IMetadataValueWrapper;
 use OCP\FilesMetadata\Schema\IMetadataSchemaProvider;
 use OCP\FilesMetadata\Schema\MetadataField;
@@ -35,6 +36,7 @@ class MetadataSchemaManagerTest extends TestCase {
 	private MetadataSchemaRegistry&MockObject $registry;
 	private IAppManager&MockObject $appManager;
 	private LoggerInterface&MockObject $logger;
+	private FilesMetadata $known;
 	private MetadataSchemaManager $manager;
 	private string $defaultTimezone;
 	/** @var list<string> apps not enabled for alice */
@@ -60,7 +62,11 @@ class MetadataSchemaManagerTest extends TestCase {
 		$this->appManager->method('getAppRestriction')
 			->willReturnCallback(fn (string $appId): array => $this->restrictions[$appId] ?? []);
 
-		$this->manager = new MetadataSchemaManager($this->registry, $this->appManager, $userManager, $this->logger);
+		$this->known = new FilesMetadata();
+		$filesMetadataManager = $this->createMock(IFilesMetadataManager::class);
+		$filesMetadataManager->method('getKnownMetadata')->willReturnCallback(fn () => $this->known);
+
+		$this->manager = new MetadataSchemaManager($this->registry, $filesMetadataManager, $this->appManager, $userManager, $this->logger);
 	}
 
 	#[\Override]
@@ -154,6 +160,27 @@ class MetadataSchemaManagerTest extends TestCase {
 
 		$this->assertSame('confidential', $metadata->getString('field'));
 		$this->assertSame($index, $metadata->isIndex('field'));
+	}
+
+	#[DataProvider('dataIndex')]
+	public function testSetValueFirstValueUsesKnownIndex(bool $index): void {
+		$this->registerField(self::createField(MetadataFieldType::STRING));
+		$this->known->import(['field' => ['type' => IMetadataValueWrapper::TYPE_STRING, 'indexed' => $index]]);
+		$metadata = new FilesMetadata(1);
+
+		$this->manager->setValue($metadata, 'field', 'confidential');
+
+		$this->assertSame('confidential', $metadata->getString('field'));
+		$this->assertSame($index, $metadata->isIndex('field'));
+	}
+
+	public function testSetValueFirstValueOfKnownIndexIsLimitedToIndexLength(): void {
+		$this->registerField(self::createField(MetadataFieldType::STRING));
+		$this->known->import(['field' => ['type' => IMetadataValueWrapper::TYPE_STRING, 'indexed' => true]]);
+		$metadata = new FilesMetadata(1);
+
+		$this->expectException(FilesMetadataValidationException::class);
+		$this->manager->setValue($metadata, 'field', str_repeat('a', 64));
 	}
 
 	public static function dataTimezone(): array {

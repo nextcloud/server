@@ -194,6 +194,19 @@ class MetadataSchemaRegistryTest extends TestCase {
 		$this->assertSame(['app-field' => $field], $registry->getFields());
 	}
 
+	public function testGetFieldsPicksUpLazilyRegisteredApps(): void {
+		$field = new MetadataField('app', 'app-field', MetadataFieldType::STRING, 'Field');
+		$lazyField = new MetadataField('lazy', 'lazy-field', MetadataFieldType::STRING, 'Lazy field');
+		$this->providers = ['Provider' => $this->createProvider($field), 'LazyProvider' => $this->createProvider($lazyField)];
+		$registration = new ServiceRegistration('app', 'Provider');
+		$registrations = [$registration, new ServiceRegistration('lazy', 'LazyProvider')];
+		$this->context->method('getMetadataSchemaProviders')->willReturnOnConsecutiveCalls([$registration], $registrations, $registrations);
+
+		$this->assertSame(['app-field' => $field], $this->registry->getFields());
+		$this->assertSame(['app-field' => $field, 'lazy-field' => $lazyField], $this->registry->getFields());
+		$this->assertSame($this->providers['LazyProvider'], $this->registry->getProvider('lazy-field'));
+	}
+
 	public static function dataInvalidOptions(): array {
 		return [
 			'enum without options' => [MetadataFieldType::ENUM, null],
