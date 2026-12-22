@@ -12,6 +12,7 @@ use OCA\DAV\CalDAV\CalDavBackend;
 use OCA\DAV\CalDAV\Calendar;
 use OCA\DAV\CalDAV\CalendarHome;
 use OCA\DAV\CalDAV\DefaultCalendarValidator;
+use OCA\DAV\CardDAV\Card;
 use OCA\DAV\DAV\CustomPropertiesBackend;
 use OCA\DAV\Db\PropertyMapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -200,6 +201,28 @@ class CustomPropertiesBackendTest extends TestCase {
 
 		$this->backend->propFind('calendars/foo/bar_path_1337_0', $propFind);
 		$this->assertEquals($props, $setProps);
+	}
+
+	public function testPropFindCardDoesNotQuery(): void {
+		$path = 'addressbooks/users/dummy_user_42/contacts/card.vcf';
+		$db = $this->createMock(IDBConnection::class);
+		$db->expects($this->never())
+			->method($this->anything());
+		$backend = new CustomPropertiesBackend(
+			$this->server,
+			$this->tree,
+			$db,
+			$this->user,
+			$this->propertyMapper,
+			$this->defaultCalendarValidator,
+		);
+		$this->tree->method('getNodeForPath')
+			->willReturn($this->createMock(Card::class));
+
+		$propFind = new PropFind($path, ['{abc}def']);
+		$backend->propFind($path, $propFind);
+
+		$this->assertSame(['{abc}def'], $propFind->get404Properties());
 	}
 
 	public static function propFindPublishedPropertiesProvider(): array {

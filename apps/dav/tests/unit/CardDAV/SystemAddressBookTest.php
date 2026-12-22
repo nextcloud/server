@@ -1128,4 +1128,46 @@ VCF;
 
 		self::assertSame(['{DAV:}displayname', '{urn:ietf:params:xml:ns:carddav}addressbook-description'], $propPatch->getRemainingMutations());
 	}
+
+	private function createSystemAddressBookWithBackend(CardDavBackend&MockObject $backend, string $uri): SystemAddressbook {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('user1');
+		$user->method('getBackendClassName')->willReturn('Database');
+		$this->userSession->method('getUser')->willReturn($user);
+		$this->mockShareSettings(true, false, false, false);
+
+		return new SystemAddressbook(
+			$backend,
+			array_merge($this->addressBookInfo, ['uri' => $uri]),
+			$this->l10n,
+			$this->shareManager,
+			$this->userSession,
+			$this->request,
+			$this->trustedServers,
+			$this->groupManager,
+		);
+	}
+
+	public static function dataGetChildrenLoadsAdditionalPropertiesOfSessionUser(): array {
+		return [
+			'in the user home' => [SystemAddressbook::URI_SHARED, 'addressbooks/users/user1/' . SystemAddressbook::URI_SHARED],
+			'in the system home' => ['system', 'addressbooks/system/system/system'],
+		];
+	}
+
+	#[DataProvider('dataGetChildrenLoadsAdditionalPropertiesOfSessionUser')]
+	public function testGetChildrenLoadsAdditionalPropertiesOfSessionUser(string $uri, string $path): void {
+		$favorite = '{http://nextcloud.com/ns}favorite';
+		$backend = $this->createMock(CardDavBackend::class);
+		$backend->method('getCards')
+			->willReturn([['id' => 1, 'uri' => 'Database:user2.vcf', 'carddata' => '']]);
+		$backend->expects($this->once())
+			->method('getAdditionalPropertiesForCards')
+			->with('user1', $path, ['Database:user2.vcf'])
+			->willReturn(['Database:user2.vcf' => [$favorite => '1']]);
+
+		$cards = $this->createSystemAddressBookWithBackend($backend, $uri)->getChildren();
+
+		$this->assertSame([$favorite => '1'], $cards[0]->getProperties([$favorite]));
+	}
 }

@@ -91,6 +91,18 @@ class SystemAddressbook extends AddressBook {
 		});
 	}
 
+	#[\Override]
+	protected function resolvePropertiesOwner(): ?array {
+		$user = $this->userSession->getUser();
+		if ($user === null) {
+			return null;
+		}
+		if ($this->addressBookInfo['uri'] === self::URI_SHARED) {
+			return [$user->getUID(), 'addressbooks/users/' . $user->getUID() . '/' . self::URI_SHARED];
+		}
+		return [$user->getUID(), 'addressbooks/system/system/' . $this->addressBookInfo['uri']];
+	}
+
 	/**
 	 * @param array $paths
 	 * @return Card[]

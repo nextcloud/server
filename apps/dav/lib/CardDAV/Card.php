@@ -9,7 +9,23 @@ declare(strict_types=1);
 
 namespace OCA\DAV\CardDAV;
 
-class Card extends \Sabre\CardDAV\Card {
+use Sabre\CardDAV\Backend\BackendInterface;
+use Sabre\DAV\IProperties;
+use Sabre\DAV\PropPatch;
+
+class Card extends \Sabre\CardDAV\Card implements IProperties {
+	/**
+	 * @param array<string, mixed> $additionalProperties properties the user has stored on the card
+	 */
+	public function __construct(
+		BackendInterface $carddavBackend,
+		array $addressBookInfo,
+		array $cardData,
+		private readonly array $additionalProperties = [],
+	) {
+		parent::__construct($carddavBackend, $addressBookInfo, $cardData);
+	}
+
 	public function getId(): int {
 		return (int)$this->cardData['id'];
 	}
@@ -45,5 +61,15 @@ class Card extends \Sabre\CardDAV\Card {
 			return $this->addressBookInfo['{http://owncloud.org/ns}owner-principal'];
 		}
 		return parent::getOwner();
+	}
+
+	#[\Override]
+	public function getProperties($properties): array {
+		return array_intersect_key($this->additionalProperties, array_flip($properties));
+	}
+
+	#[\Override]
+	public function propPatch(PropPatch $propPatch): void {
+		// stored by the custom properties backend
 	}
 }
