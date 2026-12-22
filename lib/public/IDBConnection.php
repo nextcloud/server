@@ -224,6 +224,10 @@ interface IDBConnection {
 
 	/**
 	 * Commit the database changes done during a transaction that is in progress
+	 *
+	 * If this fails, call rollBack() as after any other error. Without that call,
+	 * the rollBack() of an enclosing transaction may do nothing.
+	 *
 	 * @since 6.0.0
 	 * @throws Exception since 21.0.0
 	 */
@@ -231,6 +235,10 @@ interface IDBConnection {
 
 	/**
 	 * Rollback the database changes done during a transaction that is in progress
+	 *
+	 * Since 36.0.0, this does nothing if a failed commit or closing the connection has
+	 * already ended the transaction.
+	 *
 	 * @since 6.0.0
 	 * @throws Exception since 21.0.0
 	 */

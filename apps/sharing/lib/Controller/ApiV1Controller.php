@@ -118,8 +118,8 @@ final class ApiV1Controller extends OCSController {
 		}
 
 		try {
+			$this->dbConnection->beginTransaction();
 			try {
-				$this->dbConnection->beginTransaction();
 				$forShare = ($id === null) ? null : $this->manager->getShare($this->accessContext, $id);
 				$recipients = $this->manager->searchRecipients($this->accessContext, $filterRecipientTypeClasses, $query, $limit, $offset, $forShare);
 
@@ -166,9 +166,8 @@ final class ApiV1Controller extends OCSController {
 	#[UserRateLimit(limit: 30, period: 60)]
 	public function createShare(): DataResponse {
 		try {
+			$this->dbConnection->beginTransaction();
 			try {
-				$this->dbConnection->beginTransaction();
-
 				$share = $this->manager->createShare($this->accessContext);
 
 				$this->dbConnection->commit();
@@ -205,9 +204,8 @@ final class ApiV1Controller extends OCSController {
 		}
 
 		try {
+			$this->dbConnection->beginTransaction();
 			try {
-				$this->dbConnection->beginTransaction();
-
 				$share = $this->manager->getShare($this->accessContext, $id);
 				$share = $this->manager->updateShareState($this->accessContext, $share, $shareState);
 				$this->dbConnection->commit();
@@ -245,9 +243,8 @@ final class ApiV1Controller extends OCSController {
 		}
 
 		try {
+			$this->dbConnection->beginTransaction();
 			try {
-				$this->dbConnection->beginTransaction();
-
 				$share = $this->manager->getShare($this->accessContext, $id);
 				$share = $this->manager->updateShareUserStatus($this->accessContext, $share, $shareUserStatus);
 				$this->dbConnection->commit();
@@ -279,9 +276,8 @@ final class ApiV1Controller extends OCSController {
 	#[UserRateLimit(limit: 60, period: 60)]
 	public function addShareSource(string $id, string $class, string $value): DataResponse {
 		try {
+			$this->dbConnection->beginTransaction();
 			try {
-				$this->dbConnection->beginTransaction();
-
 				$share = $this->manager->getShare($this->accessContext, $id);
 				$share = $this->manager->addShareSource($this->accessContext, $share, new ShareSource($class, $value));
 				$this->dbConnection->commit();
@@ -316,9 +312,8 @@ final class ApiV1Controller extends OCSController {
 	#[UserRateLimit(limit: 60, period: 60)]
 	public function removeShareSource(string $id, string $class, string $value): DataResponse {
 		try {
+			$this->dbConnection->beginTransaction();
 			try {
-				$this->dbConnection->beginTransaction();
-
 				$share = $this->manager->getShare($this->accessContext, $id);
 				$share = $this->manager->removeShareSource($this->accessContext, $share, new ShareSource($class, $value));
 				$this->dbConnection->commit();
@@ -353,9 +348,8 @@ final class ApiV1Controller extends OCSController {
 	#[UserRateLimit(limit: 120, period: 60)]
 	public function addShareRecipient(string $id, string $class, string $value, ?string $instance): DataResponse {
 		try {
+			$this->dbConnection->beginTransaction();
 			try {
-				$this->dbConnection->beginTransaction();
-
 				$share = $this->manager->getShare($this->accessContext, $id);
 				$share = $this->manager->addShareRecipient($this->accessContext, $share, new ShareRecipient($class, $value, $instance));
 				$this->dbConnection->commit();
@@ -391,9 +385,8 @@ final class ApiV1Controller extends OCSController {
 	#[UserRateLimit(limit: 120, period: 60)]
 	public function removeShareRecipient(string $id, string $class, string $value, ?string $instance): DataResponse {
 		try {
+			$this->dbConnection->beginTransaction();
 			try {
-				$this->dbConnection->beginTransaction();
-
 				$share = $this->manager->getShare($this->accessContext, $id);
 				$share = $this->manager->removeShareRecipient($this->accessContext, $share, new ShareRecipient($class, $value, $instance));
 				$this->dbConnection->commit();
@@ -429,9 +422,8 @@ final class ApiV1Controller extends OCSController {
 	#[UserRateLimit(limit: 20, period: 60)]
 	public function updateShareRecipientSecret(string $id, string $class, string $value, ?string $instance, string $secret): DataResponse {
 		try {
+			$this->dbConnection->beginTransaction();
 			try {
-				$this->dbConnection->beginTransaction();
-
 				$share = $this->manager->getShare($this->accessContext, $id);
 				$share = $this->manager->updateShareRecipientSecret($this->accessContext, $share, new ShareRecipient($class, $value, $instance), $secret);
 				$this->dbConnection->commit();
@@ -467,9 +459,8 @@ final class ApiV1Controller extends OCSController {
 	#[UserRateLimit(limit: 120, period: 60)]
 	public function updateShareProperty(string $id, string $class, ?string $value): DataResponse {
 		try {
+			$this->dbConnection->beginTransaction();
 			try {
-				$this->dbConnection->beginTransaction();
-
 				$share = $this->manager->getShare($this->accessContext, $id);
 				$share = $this->manager->updateShareProperty($this->accessContext, $share, new ShareProperty($class, $value));
 				$this->dbConnection->commit();
@@ -505,9 +496,8 @@ final class ApiV1Controller extends OCSController {
 	#[UserRateLimit(limit: 240, period: 60)]
 	public function updateSharePermission(string $id, string $class, bool $enabled): DataResponse {
 		try {
+			$this->dbConnection->beginTransaction();
 			try {
-				$this->dbConnection->beginTransaction();
-
 				$share = $this->manager->getShare($this->accessContext, $id);
 				$share = $this->manager->updateSharePermission($this->accessContext, $share, new SharePermission($class, $enabled));
 				$this->dbConnection->commit();
@@ -545,9 +535,8 @@ final class ApiV1Controller extends OCSController {
 	#[UserRateLimit(limit: 240, period: 60)]
 	public function updateShareRecipientPermission(string $id, string $recipientClass, string $recipientValue, ?string $recipientInstance, string $permissionClass, bool $enabled): DataResponse {
 		try {
+			$this->dbConnection->beginTransaction();
 			try {
-				$this->dbConnection->beginTransaction();
-
 				$share = $this->manager->getShare($this->accessContext, $id);
 				$share = $this->manager->updateShareRecipientPermission($this->accessContext, $share, new ShareRecipient($recipientClass, $recipientValue, $recipientInstance), new SharePermission($permissionClass, $enabled));
 				$this->dbConnection->commit();
@@ -580,9 +569,8 @@ final class ApiV1Controller extends OCSController {
 	#[UserRateLimit(limit: 60, period: 60)]
 	public function selectSharePermissionPreset(string $id, string $permissionPresetClass): DataResponse {
 		try {
+			$this->dbConnection->beginTransaction();
 			try {
-				$this->dbConnection->beginTransaction();
-
 				$share = $this->manager->getShare($this->accessContext, $id);
 				$share = $this->manager->selectSharePermissionPreset($this->accessContext, $share, $permissionPresetClass);
 				$this->dbConnection->commit();
@@ -613,9 +601,8 @@ final class ApiV1Controller extends OCSController {
 	#[UserRateLimit(limit: 60, period: 60)]
 	public function deleteShare(string $id): DataResponse {
 		try {
+			$this->dbConnection->beginTransaction();
 			try {
-				$this->dbConnection->beginTransaction();
-
 				$share = $this->manager->getShare($this->accessContext, $id);
 				$this->manager->deleteShare($this->accessContext, $share);
 				$this->dbConnection->commit();
@@ -650,9 +637,8 @@ final class ApiV1Controller extends OCSController {
 	#[BruteForceProtection(action: 'getShare')]
 	public function getShare(string $id, ?string $secret = null, array $arguments = []): DataResponse {
 		try {
+			$this->dbConnection->beginTransaction();
 			try {
-				$this->dbConnection->beginTransaction();
-
 				$share = $this->manager->getShare(new ShareAccessContext($this->accessContext->currentUser, $secret, $arguments, $this->accessContext->overrideChecks), $id);
 				$this->dbConnection->commit();
 				return new DataResponse($share->format($this->registry, $this->l10nFactory, $this->urlGenerator, $this->userManager, $this->accessContext));
@@ -721,9 +707,8 @@ final class ApiV1Controller extends OCSController {
 			}
 		}
 
+		$this->dbConnection->beginTransaction();
 		try {
-			$this->dbConnection->beginTransaction();
-
 			$shares = $this->manager->getShares($this->accessContext, $filterSourceTypeClass, $filterSourceTypeValue, $filterState, $filterUserStatus, $lastShareID, $limit);
 			$this->dbConnection->commit();
 			return new DataResponse(Share::formatMultiple($this->registry, $this->l10nFactory, $this->urlGenerator, $this->userManager, $this->accessContext, $shares));
