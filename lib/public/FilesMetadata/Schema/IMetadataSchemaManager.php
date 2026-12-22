@@ -45,7 +45,9 @@ interface IMetadataSchemaManager {
 	 *   an ISO 8601 date and time with a time zone offset, e.g. `2026-11-18T09:30:00+01:00`; stored as a unix timestamp
 	 * - {@see MetadataFieldType::ENUM}: the value of one of the field options
 	 *
-	 * If the metadata is indexed, string values cannot exceed 63 characters.
+	 * If the file already holds a value for the key, the new value keeps its index setting.
+	 * The first value of a key on a file is indexed if the key is indexed in {@see IFilesMetadataManager::getKnownMetadata()}.
+	 * Indexed string values cannot exceed 63 characters.
 	 *
 	 * @param IFilesMetadata $metadata the metadata of the file
 	 * @param string $key the key of the metadata field
