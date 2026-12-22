@@ -37,6 +37,17 @@ interface ITeamManager {
 	public function getTeamFolderProvider(): ?ITeamFolderProvider;
 
 	/**
+	 * Get the ID of the team owning the given object, as reported by the first
+	 * {@see ITeamOwnedResourceProvider} that knows it.
+	 *
+	 * @param string $objectType Object type as used in activities, e.g. 'deck_board'
+	 * @param string $objectId Object ID as used in activities
+	 * @return string|null Null when the object is not team-owned or Teams is not available
+	 * @since 36.0.0
+	 */
+	public function getOwningTeamId(string $objectType, string $objectId): ?string;
+
+	/**
 	 * Returns all team resources for a given team and user
 	 *
 	 * @return list<TeamResource>
