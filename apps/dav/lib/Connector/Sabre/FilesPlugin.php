@@ -10,10 +10,13 @@ namespace OCA\DAV\Connector\Sabre;
 
 use OC\AppFramework\Http\Request;
 use OC\FilesMetadata\Model\FilesMetadata;
+use OC\FilesMetadata\Schema\MetadataSchemaRegistry;
 use OCA\DAV\Connector\Sabre\Exception\InvalidPath;
 use OCA\Files_Sharing\External\Mount as SharingExternalMount;
 use OCA\Files_Sharing\SharedStorage;
 use OCP\Accounts\IAccountManager;
+use OCP\Actor\Actor;
+use OCP\Actor\Principal;
 use OCP\Constants;
 use OCP\Files\ForbiddenException;
 use OCP\Files\IFilenameValidator;
@@ -25,6 +28,7 @@ use OCP\FilesMetadata\Exceptions\FilesMetadataException;
 use OCP\FilesMetadata\Exceptions\FilesMetadataNotFoundException;
 use OCP\FilesMetadata\IFilesMetadataManager;
 use OCP\FilesMetadata\Model\IMetadataValueWrapper;
+use OCP\FilesMetadata\Schema\IMetadataSchemaManager;
 use OCP\IConfig;
 use OCP\IPreview;
 use OCP\IRequest;
@@ -480,7 +484,13 @@ class FilesPlugin extends ServerPlugin {
 			});
 
 			foreach ($node->getFileInfo()->getMetadata() as $metadataKey => $metadataValue) {
-				$propFind->handle(self::FILE_METADATA_PREFIX . $metadataKey, fn () => $metadataValue);
+				$propFind->handle(self::FILE_METADATA_PREFIX . $metadataKey, function () use ($node, $metadataKey, $metadataValue) {
+					if ($this->isMetadataField($metadataKey)
+						&& !\OCP\Server::get(IMetadataSchemaManager::class)->canRead($metadataKey, $node->getNode(), $this->getMetadataActor())) {
+						return null;
+					}
+					return $metadataValue;
+				});
 			}
 
 			$propFind->handle(self::HIDDEN_PROPERTYNAME, function () use ($node) {
@@ -662,6 +672,21 @@ class FilesPlugin extends ServerPlugin {
 					$metadata = $filesMetadataManager->getMetadataForNode($node->getNode(), true);
 					$metadataKey = substr($mutation, strlen(self::FILE_METADATA_PREFIX));
 
+					if ($this->isMetadataField($metadataKey)) {
+						$schemaManager = \OCP\Server::get(IMetadataSchemaManager::class);
+						if (!$schemaManager->canEdit($metadataKey, $node->getNode(), $this->getMetadataActor())) {
+							throw new FilesMetadataException('you do not have enough rights to update \'' . $metadataKey . '\' on this node');
+						}
+
+						if ($value === null) {
+							$metadata->unset($metadataKey);
+						} else {
+							$schemaManager->setValue($metadata, $metadataKey, $value);
+						}
+						$filesMetadataManager->saveMetadata($metadata);
+						return true;
+					}
+
 					// confirm metadata key is editable via PROPPATCH
 					if ($knownMetadata->getEditPermission($metadataKey) < $accessRight) {
 						throw new FilesMetadataException('you do not have enough rights to update \'' . $metadataKey . '\' on this node');
@@ -710,6 +735,18 @@ class FilesPlugin extends ServerPlugin {
 				}
 			);
 		}
+	}
+
+	/**
+	 * Whether the metadata key is a field registered by an app, whose access is decided by that app
+	 */
+	private function isMetadataField(string $key): bool {
+		return isset(\OCP\Server::get(MetadataSchemaRegistry::class)->getFields()[$key]);
+	}
+
+	private function getMetadataActor(): ?Actor {
+		$userId = $this->userSession->getUser()?->getUID();
+		return $userId === null ? null : Actor::of(Principal::user($userId));
 	}
 
 	/**
