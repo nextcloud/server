@@ -16,6 +16,7 @@ use OCP\AppFramework\Services\IAppConfig;
 use OCP\Config\IUserConfig;
 use OCP\IUser;
 use OCP\IUserManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
@@ -121,4 +122,20 @@ class DashboardServiceTest extends TestCase {
 		$this->assertEquals('', $birthdate);
 	}
 
+	public static function teamLayoutProvider(): array {
+		return [
+			'unset' => [null, null],
+			'null' => ['null', null],
+			'broken' => ['broken', null],
+			'object' => ['{"a":"b"}', null],
+			'empty selection' => ['[]', []],
+			'selection' => ['["a","b"]', ['a', 'b']],
+			'invalid entries' => ['["a","",1,"a","b"]', ['a', 'b']],
+		];
+	}
+
+	#[DataProvider('teamLayoutProvider')]
+	public function testDecodeTeamLayout(?string $layout, ?array $expected): void {
+		$this->assertSame($expected, $this->service->decodeTeamLayout($layout));
+	}
 }

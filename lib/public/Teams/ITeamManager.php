@@ -37,6 +37,51 @@ interface ITeamManager {
 	public function getTeamFolderProvider(): ?ITeamFolderProvider;
 
 	/**
+	 * Whether the user is a member of the team, including inherited membership.
+	 *
+	 * @since 36.0.0
+	 */
+	public function isMemberOfTeam(string $teamId, string $userId): bool;
+
+	/**
+	 * Whether the user may manage an app's data or one of its resources in the team.
+	 *
+	 * The Teams backend decides, so apps do not need to know about team roles.
+	 * Per-resource permissions are not supported yet, so a resource currently
+	 * gets the same answer as the app's data in the team.
+	 *
+	 * @param string $appId App that owns the data or resource, the resource provider ID for team resources
+	 * @param string|null $resourceId App-local resource ID, or null for the app's data in the team, such as its team app config
+	 * @throws \InvalidArgumentException When the app ID is empty or contains ':', or the resource ID is empty
+	 * @since 36.0.0
+	 */
+	public function canManageTeamResource(string $teamId, string $userId, string $appId, ?string $resourceId = null): bool;
+
+	/**
+	 * Get a config value an app stores for the team.
+	 *
+	 * Values are scoped by app, so apps cannot read the settings of the
+	 * Teams backend or the config of other apps.
+	 *
+	 * @return string|null Null when the value is not set or the user is not a member of the team
+	 * @throws \InvalidArgumentException When the app ID or key is empty, or the app ID contains ':'
+	 * @since 36.0.0
+	 */
+	public function getTeamAppConfig(string $teamId, string $userId, string $appId, string $key): ?string;
+
+	/**
+	 * Set a config value an app stores for the team.
+	 *
+	 * The Teams backend checks the permission, see {@see self::canManageTeamResource()}.
+	 *
+	 * @param string|null $value Null removes the value
+	 * @throws \InvalidArgumentException When the app ID or key is empty, or the app ID contains ':'
+	 * @throws \RuntimeException When the user may not change the app's config or the Teams backend is unavailable
+	 * @since 36.0.0
+	 */
+	public function setTeamAppConfig(string $teamId, string $userId, string $appId, string $key, ?string $value): void;
+
+	/**
 	 * Returns all team resources for a given team and user
 	 *
 	 * @return list<TeamResource>
