@@ -82,6 +82,17 @@ class ClientFlowLoginController extends Controller {
 		return $stored['state'];
 	}
 
+	/**
+	 * The PKCE code challenge the OAuth client passed to the authorize endpoint, if that client is the one being granted
+	 */
+	private function getOAuthCodeChallenge(string $clientIdentifier): ?string {
+		$stored = $this->session->get('oauth.state');
+		if (!is_array($stored) || ($stored['clientIdentifier'] ?? null) !== $clientIdentifier) {
+			return null;
+		}
+		return $stored['codeChallenge'] ?? null;
+	}
+
 	private function getClientName(): string {
 		$userAgent = $this->request->getHeader('user-agent');
 		return $userAgent !== '' ? $userAgent : 'unknown';
@@ -312,6 +323,7 @@ class ClientFlowLoginController extends Controller {
 			$accessToken->hashedCode = hash('sha512', $code);
 			$accessToken->tokenId = $generatedToken->getId();
 			$accessToken->codeCreatedAt = $this->timeFactory->now()->getTimestamp();
+			$accessToken->codeChallenge = $this->getOAuthCodeChallenge($clientIdentifier);
 			$this->accessTokenMapper->insert($accessToken);
 
 			$enableOcClients = $this->config->getSystemValueBool('oauth2.enable_oc_clients', false);

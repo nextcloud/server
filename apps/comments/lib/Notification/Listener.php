@@ -8,7 +8,9 @@
 
 namespace OCA\Comments\Notification;
 
+use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Comments\CommentsEvent;
+use OCP\Comments\Events\CommentUpdatedEvent;
 use OCP\Comments\IComment;
 use OCP\IUserManager;
 use OCP\Notification\IManager;
@@ -18,6 +20,7 @@ class Listener {
 	public function __construct(
 		protected IManager $notificationManager,
 		protected IUserManager $userManager,
+		protected ITimeFactory $timeFactory,
 	) {
 	}
 
@@ -31,6 +34,10 @@ class Listener {
 		}
 
 		$notification = $this->instantiateNotification($comment);
+		if ($event instanceof CommentUpdatedEvent) {
+			// Mentions added by an edit must not count as read by an earlier read mark
+			$notification->setDateTime($this->timeFactory->getDateTime());
+		}
 
 		foreach ($mentions as $uid) {
 			if (($comment->getActorType() === 'users' && $uid === $comment->getActorId())

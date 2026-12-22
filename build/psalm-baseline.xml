@@ -4936,6 +4936,7 @@
       <code><![CDATA[getUserValue]]></code>
       <code><![CDATA[getUserValue]]></code>
       <code><![CDATA[setUserValue]]></code>
+      <code><![CDATA[setUserValue]]></code>
     </DeprecatedMethod>
     <PossiblyFalseArgument>
       <code><![CDATA[$storableUserIds]]></code>
@@ -4958,6 +4959,7 @@
       <code><![CDATA[deleteUserValue]]></code>
       <code><![CDATA[deleteUserValue]]></code>
       <code><![CDATA[getUserValue]]></code>
+      <code><![CDATA[setUserValue]]></code>
       <code><![CDATA[setUserValue]]></code>
       <code><![CDATA[setUserValue]]></code>
       <code><![CDATA[setUserValue]]></code>
@@ -5041,6 +5043,11 @@
     <PossiblyNullArgument>
       <code><![CDATA[$user]]></code>
     </PossiblyNullArgument>
+  </file>
+  <file src="apps/updatenotification/lib/Command/Check.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Check]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="apps/updatenotification/lib/Controller/APIController.php">
     <PossiblyFalseArgument>
@@ -5532,9 +5539,9 @@
     </PossiblyFalseOperand>
   </file>
   <file src="apps/workflowengine/lib/Command/Index.php">
-    <PossiblyFalseArgument>
-      <code><![CDATA[\json_encode($ops)]]></code>
-    </PossiblyFalseArgument>
+    <DeprecatedInterface>
+      <code><![CDATA[Index]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="apps/workflowengine/lib/Command/Runtime.php">
     <DeprecatedInterface>
@@ -5570,13 +5577,7 @@
     </ArgumentTypeCoercion>
     <PossiblyUndefinedArrayOffset>
       <code><![CDATA[$row['class']]]></code>
-      <code><![CDATA[$row['class']]]></code>
-      <code><![CDATA[$row['class']]]></code>
     </PossiblyUndefinedArrayOffset>
-    <PropertyTypeCoercion>
-      <code><![CDATA[$this->operations]]></code>
-      <code><![CDATA[$this->operations]]></code>
-    </PropertyTypeCoercion>
   </file>
   <file src="apps/workflowengine/lib/Service/RuleMatcher.php">
     <PossiblyUndefinedMethod>
@@ -6569,9 +6570,6 @@
     <DeprecatedMethod>
       <code><![CDATA[getDelay]]></code>
     </DeprecatedMethod>
-    <PossiblyNullArgument>
-      <code><![CDATA[$result->getErrorMessage()]]></code>
-    </PossiblyNullArgument>
   </file>
   <file src="core/Controller/LostController.php">
     <DeprecatedMethod>

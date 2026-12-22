@@ -44,6 +44,7 @@ class ComposerStaticInitOAuth2
         'OCA\\OAuth2\\Migration\\Version011603Date20230620111039' => __DIR__ . '/..' . '/../lib/Migration/Version011603Date20230620111039.php',
         'OCA\\OAuth2\\Migration\\Version011901Date20240829164356' => __DIR__ . '/..' . '/../lib/Migration/Version011901Date20240829164356.php',
         'OCA\\OAuth2\\Migration\\Version030000Date20261209000000' => __DIR__ . '/..' . '/../lib/Migration/Version030000Date20261209000000.php',
+        'OCA\\OAuth2\\Migration\\Version030000Date20261218000000' => __DIR__ . '/..' . '/../lib/Migration/Version030000Date20261218000000.php',
         'OCA\\OAuth2\\Service\\ClientService' => __DIR__ . '/..' . '/../lib/Service/ClientService.php',
         'OCA\\OAuth2\\Settings\\Admin' => __DIR__ . '/..' . '/../lib/Settings/Admin.php',
     );
