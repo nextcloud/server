@@ -16,6 +16,9 @@ use Sabre\DAV\PropFind;
 use Sabre\DAV\Server;
 
 class Plugin extends \Sabre\CardDAV\Plugin {
+	/** matching cards loaded at once for an addressbook-query */
+	private const int QUERY_CARDS_BATCH_SIZE = 100;
+
 	#[\Override]
 	public function initialize(Server $server) {
 		$server->on('propFind', [$this, 'propFind']);
@@ -72,33 +75,52 @@ class Plugin extends \Sabre\CardDAV\Plugin {
 	#[\Override]
 	protected function addressbookQueryReport($report) {
 		$depth = $this->server->getHTTPDepth(0);
+		$requestNode = $this->server->tree->getNodeForPath($this->server->getRequestUri());
 
-		if ($depth === 0) {
-			$candidateNodes = [
-				$this->server->tree->getNodeForPath($this->server->getRequestUri()),
-			];
-			if (!$candidateNodes[0] instanceof ICard) {
-				throw new ReportNotSupported('The addressbook-query report is not supported on this url with Depth: 0');
+		if ($depth !== 0 && $requestNode instanceof AddressBook) {
+			/** @var 'anyof'|'allof' $test checked when the report is parsed */
+			$test = $report->test;
+			$paths = [];
+			foreach ($requestNode->addressBookQuery($report->filters, $test, $report->limit ?: null) as $name) {
+				$paths[] = $this->server->getRequestUri() . '/' . $name;
+			}
+
+			$validNodes = [];
+			foreach (array_chunk($paths, self::QUERY_CARDS_BATCH_SIZE) as $chunk) {
+				$nodes = $this->server->tree->getMultipleNodes($chunk);
+				foreach ($chunk as $path) {
+					if (isset($nodes[$path])) {
+						$validNodes[] = $nodes[$path];
+					}
+				}
 			}
 		} else {
-			$candidateNodes = $this->server->tree->getChildren($this->server->getRequestUri());
-		}
-
-		$validNodes = [];
-		foreach ($candidateNodes as $node) {
-			if (!$node instanceof ICard) {
-				continue;
+			if ($depth === 0) {
+				$candidateNodes = [$requestNode];
+				if (!$requestNode instanceof ICard) {
+					throw new ReportNotSupported('The addressbook-query report is not supported on this url with Depth: 0');
+				}
+			} else {
+				$candidateNodes = $this->server->tree->getChildren($this->server->getRequestUri());
 			}
 
-			if (!$this->validateFilters($node->get(), $report->filters, $report->test)) {
-				continue;
-			}
+			$validator = new AddressBookQueryValidator();
+			$validNodes = [];
+			foreach ($candidateNodes as $node) {
+				if (!$node instanceof ICard) {
+					continue;
+				}
 
-			$validNodes[] = $node;
+				if (!$validator->validate($node->get(), $report->filters, $report->test)) {
+					continue;
+				}
 
-			if ($report->limit && $report->limit <= count($validNodes)) {
-				// We hit the maximum number of items, we can stop now.
-				break;
+				$validNodes[] = $node;
+
+				if ($report->limit && $report->limit <= count($validNodes)) {
+					// We hit the maximum number of items, we can stop now.
+					break;
+				}
 			}
 		}
 
