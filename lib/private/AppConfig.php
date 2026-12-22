@@ -1101,7 +1101,7 @@ class AppConfig implements IAppConfig {
 		if ($sensitive) {
 			$type |= self::VALUE_SENSITIVE;
 			$value = self::ENCRYPTION_PREFIX . $this->crypto->encrypt($value);
-		} else {
+		} elseif (str_starts_with($value, self::ENCRYPTION_PREFIX)) {
 			$value = $this->crypto->decrypt(substr($value, self::ENCRYPTION_PREFIX_LENGTH));
 		}
 
@@ -1113,7 +1113,13 @@ class AppConfig implements IAppConfig {
 			->andWhere($update->expr()->eq('configkey', $update->createNamedParameter($key)));
 		$update->executeStatement();
 
+		if ($lazy) {
+			$this->lazyCache[$app][$key] = $value;
+		} else {
+			$this->fastCache[$app][$key] = $value;
+		}
 		$this->valueTypes[$app][$key] = $type;
+		$this->clearLocalCache();
 
 		return true;
 	}

@@ -1526,6 +1526,22 @@ class AppConfigIntegrationTest extends TestCase {
 		// Migrate to non-sensitive / non-encrypted
 		$appConfig->updateSensitive('testapp', $key, false);
 		$this->assertConfigKey('testapp', $key, $secret);
+
+		// Can get in same run
+		$this->assertSame($secret, $appConfig->getValueString('testapp', $key));
+		$this->assertSame($secret, $appConfig->getDetails('testapp', $key)['value']);
+	}
+
+	public function testUpdateSensitiveToNonSensitiveAfterChangingLazy(): void {
+		$key = self::getUniqueID('secret');
+		$appConfig = $this->generateAppConfig();
+
+		$appConfig->setValueString('testapp', $key, 'old', lazy: true, sensitive: true);
+		$appConfig->setValueString('testapp', $key, 'new', lazy: false);
+
+		$this->assertTrue($appConfig->updateSensitive('testapp', $key, false));
+		$this->assertConfigKey('testapp', $key, 'new');
+		$this->assertSame('new', $appConfig->getValueString('testapp', $key));
 	}
 
 	public function testUpdateNonSensitiveValueToSensitiveWithUpdateSensitive(): void {
@@ -1540,6 +1556,10 @@ class AppConfigIntegrationTest extends TestCase {
 		// Migrate to sensitive / encrypted
 		$appConfig->updateSensitive('testapp', $key, true);
 		$this->assertConfigValueNotEquals('testapp', $key, $secret);
+
+		// Can get in same run
+		$this->assertSame($secret, $appConfig->getValueString('testapp', $key));
+		$this->assertStringNotContainsString($secret, $appConfig->statusCache()['fastCache']['testapp'][$key]);
 	}
 
 	public function testSearchKeyNoLazyLoading(): void {
