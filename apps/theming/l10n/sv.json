@@ -8,7 +8,7 @@
     "The given privacy policy address is not a valid URL" : "URL:en till integritetspolicyn är inte giltig",
     "The given slogan is too long" : "Den angivna slogan är för lång",
     "The given color is invalid" : "Den angivna färgen är inte tillgänglig",
-    "%1$s should be true or false" : "%1$s skall vara sant eller falskt",
+    "%1$s should be true or false" : "%1$s ska vara sant eller falskt",
     "%1$s can only be set to %2$s through the API" : "%1$s kan endast sättas till %2$s via API.",
     "Invalid setting key" : "Ogiltig inställningsnyckel",
     "Saved" : "Sparat",

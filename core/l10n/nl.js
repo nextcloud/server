@@ -347,7 +347,7 @@ OC.L10N.register(
     "Schedule work & meetings, synced with all your devices." : "Plan je werk en vergaderingen, gesynchroniseerd met al je apparaten.",
     "Keep your colleagues and friends in one place without leaking their private info." : "Bewaar je collega's en vrienden op één plaats zonder hun persoonlijke gegevens te laten uitlekken.",
     "Simple email app nicely integrated with Files, Contacts and Calendar." : "Simpele e-mailapp, handig geïntegreerd met Bestanden, Contactpersonen en Agenda.",
-    "Chatting, video calls, screen sharing, online meetings and web conferencing – in your browser and with mobile apps." : "Chatten, videobellen, scherm delen, online vergaderingen en webconferenties, in je browser en met mobiele apps.",
+    "Chatting, video calls, screen sharing, online meetings and web conferencing – in your browser and with mobile apps." : "Chatten, videobellen, schermdelen, online vergaderingen en webconferenties, in je browser en met mobiele apps.",
     "Collaborative documents, spreadsheets and presentations, built on Collabora Online." : "Samenwerken aan documenten, spreadsheets en presentaties, gebouwd op Collabora Online.",
     "Distraction free note taking app." : "Notitieapp zonder afleiding.",
     "Password confirmation was aborted" : "Wachtwoordbevestiging is afgebroken",
