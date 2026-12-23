@@ -13,6 +13,7 @@ namespace Test;
 use OC\App\AppStore\Fetcher\AppFetcher;
 use OC\Command\QueueBus;
 use OC\DB\Connection;
+use OC\DB\ConnectionAdapter;
 use OC\Files\AppData\Factory;
 use OC\Files\Cache\Storage;
 use OC\Files\Config\MountProviderCollection;
@@ -341,10 +342,16 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 			$this->fail('The database was not used, but it was allowed');
 		}
 		if ($databaseUsed) {
-			$db = Server::get(IDBConnection::class);
+			$db = Server::get(ConnectionAdapter::class);
 			if ($db->inTransaction()) {
+				$backtrace = $db->getTransactionBacktrace();
 				$db->rollBack();
-				self::fail('There was a transaction still in progress and needed to be rolled back. Please fix this in your test.');
+				$serverRootLength = strlen(\OC::$SERVERROOT);
+				$formattedBacktrace = $backtrace ? join("\n", array_map(function (array $trace) use ($serverRootLength): string {
+					$file = substr($trace['file'], $serverRootLength);
+					return "$file:{$trace['line']} {$trace['function']}";
+				}, $backtrace)) : '';
+				self::fail("There was a transaction still in progress and needed to be rolled back. Please fix this in your test.\n" . $formattedBacktrace);
 			}
 		}
 
