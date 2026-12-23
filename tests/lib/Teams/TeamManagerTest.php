@@ -11,11 +11,18 @@ namespace Test\Teams;
 
 use OC\AppFramework\Bootstrap\Coordinator;
 use OC\Teams\TeamManager;
+use OCA\Circles\CirclesManager;
+use OCA\Circles\Exceptions\CircleNotFoundException;
+use OCA\Circles\Model\Circle;
+use OCA\Circles\Model\FederatedUser;
+use OCA\Circles\Model\Member;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\Teams\ITeamFolderProvider;
 use OCP\Teams\ITeamOwnedResourceProvider;
 use OCP\Teams\ITeamResourceProvider;
+use OCP\Teams\TeamMemberRole;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Test\TestCase;
 
 class TeamManagerTest extends TestCase {
@@ -92,6 +99,46 @@ class TeamManagerTest extends TestCase {
 		]);
 
 		$this->assertNull($teamManager->getOwningTeamId('files', '7'));
+	}
+
+	public static function dataMemberRole(): array {
+		return [
+			'member' => [Member::LEVEL_MEMBER, TeamMemberRole::Member],
+			'moderator' => [Member::LEVEL_MODERATOR, TeamMemberRole::Moderator],
+			'admin' => [Member::LEVEL_ADMIN, TeamMemberRole::Admin],
+			'owner' => [Member::LEVEL_OWNER, TeamMemberRole::Owner],
+			'no level' => [Member::LEVEL_NONE, null],
+		];
+	}
+
+	#[DataProvider('dataMemberRole')]
+	public function testGetMemberRoleMapsInitiatorLevel(int $level, ?TeamMemberRole $expected): void {
+		$initiator = new Member();
+		$initiator->setLevel($level);
+		$circle = new Circle();
+		$circle->setInitiator($initiator);
+
+		$circlesManager = $this->createMock(CirclesManager::class);
+		$circlesManager->method('getFederatedUser')->with('alice', Member::TYPE_USER)->willReturn($this->createMock(FederatedUser::class));
+		$circlesManager->method('getCircle')->with('team1')->willReturn($circle);
+
+		$teamManager = new TeamManager($this->createMock(Coordinator::class), $this->createMock(IURLGenerator::class), $circlesManager, $this->createMock(IUserManager::class));
+
+		$this->assertSame($expected, $teamManager->getMemberRole('team1', 'alice'));
+	}
+
+	public function testGetMemberRoleReturnsNullForNonMember(): void {
+		$circlesManager = $this->createMock(CirclesManager::class);
+		$circlesManager->method('getFederatedUser')->willReturn($this->createMock(FederatedUser::class));
+		$circlesManager->method('getCircle')->willThrowException(new CircleNotFoundException());
+
+		$teamManager = new TeamManager($this->createMock(Coordinator::class), $this->createMock(IURLGenerator::class), $circlesManager, $this->createMock(IUserManager::class));
+
+		$this->assertNull($teamManager->getMemberRole('team1', 'bob'));
+	}
+
+	public function testGetMemberRoleReturnsNullWithoutTeamSupport(): void {
+		$this->assertNull($this->createTeamManager()->getMemberRole('team1', 'alice'));
 	}
 
 	private function createTeamManager(bool $hasTeamSupport = false): TeamManager {

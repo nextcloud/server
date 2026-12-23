@@ -12,6 +12,8 @@ use OCA\DAV\AppInfo\PluginManager;
 use OCA\DAV\CalDAV\Federation\FederatedCalendarFactory;
 use OCA\DAV\CalDAV\Integration\ExternalCalendar;
 use OCA\DAV\CalDAV\Integration\ICalendarProvider;
+use OCA\DAV\CalDAV\Team\TeamCalendar;
+use OCA\DAV\CalDAV\Team\TeamCalendarHelper;
 use OCA\DAV\CalDAV\Trashbin\TrashbinHome;
 use OCP\App\IAppManager;
 use OCP\IAppConfig;
@@ -80,7 +82,9 @@ class CalendarHome extends \Sabre\CalDAV\CalendarHome {
 			TrashbinHome::NAME,
 		];
 
-		if (\in_array($name, $reservedNames, true) || ExternalCalendar::doesViolateReservedName($name)) {
+		if (\in_array($name, $reservedNames, true)
+			|| ExternalCalendar::doesViolateReservedName($name)
+			|| TeamCalendarHelper::isTeamCalendarUri($name)) {
 			throw new MethodNotAllowed('The resource you tried to create has a reserved name');
 		}
 
@@ -113,6 +117,10 @@ class CalendarHome extends \Sabre\CalDAV\CalendarHome {
 
 		if ($this->caldavBackend instanceof CalDavBackend) {
 			$objects[] = new TrashbinHome($this->caldavBackend, $this->principalInfo);
+
+			foreach ($this->caldavBackend->getTeamCalendarsForUser($this->principalInfo['uri']) as $teamCalendar) {
+				$objects[] = new TeamCalendar($this->caldavBackend, $teamCalendar);
+			}
 
 			$federatedCalendars = $this->caldavBackend->getFederatedCalendarsForUser(
 				$this->principalInfo['uri'],
@@ -174,6 +182,15 @@ class CalendarHome extends \Sabre\CalDAV\CalendarHome {
 			$calendar = $this->caldavBackend->getCalendarByUri($this->principalInfo['uri'], $name);
 			if (!empty($calendar)) {
 				return new Calendar($this->caldavBackend, $calendar, $this->l10n, $this->config, $this->logger);
+			}
+
+			// Team calendar
+			if (TeamCalendarHelper::isTeamCalendarUri($name)) {
+				$teamCalendar = $this->caldavBackend->getTeamCalendarForMember($this->principalInfo['uri'], $name);
+				if ($teamCalendar !== null) {
+					return new TeamCalendar($this->caldavBackend, $teamCalendar);
+				}
+				throw new NotFound('Node with name \'' . $name . '\' could not be found');
 			}
 
 			// Federated calendar
