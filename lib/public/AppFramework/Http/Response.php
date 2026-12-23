@@ -305,6 +305,7 @@ class Response {
 
 	/**
 	 * @param EmptyContentSecurityPolicy $csp The response's content security policy
+	 * @psalm-assert EmptyContentSecurityPolicy $this->contentSecurityPolicy
 	 * @return $this
 	 * @since 8.1.0
 	 */
@@ -342,6 +343,7 @@ class Response {
 	}
 
 	/**
+	 * @psalm-assert EmptyFeaturePolicy $this->featurePolicy
 	 * @since 17.0.0
 	 */
 	public function setFeaturePolicy(EmptyFeaturePolicy $featurePolicy): self {
@@ -393,9 +395,9 @@ class Response {
 	/**
 	 * Marks the response for throttling by the brute-force protection middleware.
 	 *
+	 * The optional metadata provides additional context about the failed attempt.
 	 * For controller methods using {@see Attribute\BruteForceProtection},
-	 * the optional `action` key restricts attempt registration to the
-	 * matching action.
+	 * the `action` key restricts attempt registration to the matching action.
 	 *
 	 * Use {@see \OCP\Security\Bruteforce\IThrottler::UNIQUE_ATTEMPT_IDENTIFIER}
 	 * to enable deduplication of repeated attempts. The identifier is hashed
@@ -403,7 +405,6 @@ class Response {
 	 * not contain sensitive information.
 	 *
 	 * @param array{action?: string, unique_attempt_identifier?: string|array, ...} $metadata
-	 *     Additional context associated with the failed attempt.
 	 * @see \OCP\Security\Bruteforce\IThrottler::registerAttempt()
 	 * @see \OCP\Security\Bruteforce\IThrottler::registerUniqueAttempt()
 	 * @since 12.0.0
