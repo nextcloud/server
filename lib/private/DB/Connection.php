@@ -782,6 +782,10 @@ class Connection extends PrimaryReadReplicaConnection {
 		return $this->getTransactionNestingLevel() > 0;
 	}
 
+	public function getTransactionBacktrace(): ?array {
+		return $this->transactionBacktrace;
+	}
+
 	/**
 	 * Escape a parameter to be used in a LIKE query
 	 *
