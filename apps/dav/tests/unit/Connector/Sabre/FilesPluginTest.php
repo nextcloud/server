@@ -11,6 +11,7 @@ namespace OCA\DAV\Tests\unit\Connector\Sabre;
 
 use OC\Accounts\Account;
 use OC\Accounts\AccountProperty;
+use OC\FilesMetadata\Schema\MetadataSchemaRegistry;
 use OC\User\User;
 use OCA\DAV\Connector\Sabre\Directory;
 use OCA\DAV\Connector\Sabre\Exception\InvalidPath;
@@ -23,9 +24,16 @@ use OCP\Files\FileInfo;
 use OCP\Files\IFilenameValidator;
 use OCP\Files\InvalidPathException;
 use OCP\Files\StorageNotAvailableException;
+use OCP\FilesMetadata\Exceptions\FilesMetadataException;
+use OCP\FilesMetadata\IFilesMetadataManager;
+use OCP\FilesMetadata\Model\IFilesMetadata;
+use OCP\FilesMetadata\Schema\IMetadataSchemaManager;
+use OCP\FilesMetadata\Schema\MetadataField;
+use OCP\FilesMetadata\Schema\MetadataFieldType;
 use OCP\IConfig;
 use OCP\IPreview;
 use OCP\IRequest;
+use OCP\IUser;
 use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -455,6 +463,110 @@ class FilesPluginTest extends TestCase {
 		);
 
 		$this->addToAssertionCount(1);
+	}
+
+	private function registerMetadataField(string $key): IMetadataSchemaManager&MockObject {
+		$registry = $this->createMock(MetadataSchemaRegistry::class);
+		$registry->method('getFields')
+			->willReturn([$key => new MetadataField('app', $key, MetadataFieldType::STRING, 'Field')]);
+		$this->overwriteService(MetadataSchemaRegistry::class, $registry);
+
+		$schemaManager = $this->createMock(IMetadataSchemaManager::class);
+		$this->overwriteService(IMetadataSchemaManager::class, $schemaManager);
+		return $schemaManager;
+	}
+
+	public function testGetPropertiesHidesMetadataFieldsTheActorCannotRead(): void {
+		$node = $this->createTestNode(File::class);
+		$node->getFileInfo()->method('getMetadata')->willReturn([
+			'field' => 'confidential',
+			'files-live-photo' => 'peer',
+		]);
+		$schemaManager = $this->registerMetadataField('field');
+
+		$propFind = new PropFind('/dummyPath', [
+			FilesPlugin::FILE_METADATA_PREFIX . 'field',
+			FilesPlugin::FILE_METADATA_PREFIX . 'files-live-photo',
+		], 0);
+
+		$schemaManager->expects($this->once())
+			->method('canRead')
+			->with('field', $this->anything(), null)
+			->willReturn(false);
+
+		$this->plugin->handleGetProperties($propFind, $node);
+
+		$this->assertNull($propFind->get(FilesPlugin::FILE_METADATA_PREFIX . 'field'));
+		$this->assertSame([FilesPlugin::FILE_METADATA_PREFIX . 'field'], $propFind->get404Properties());
+		$this->assertSame('peer', $propFind->get(FilesPlugin::FILE_METADATA_PREFIX . 'files-live-photo'));
+	}
+
+	public function testGetPropertiesReturnsMetadataFieldsTheActorCanRead(): void {
+		$node = $this->createTestNode(File::class);
+		$node->getFileInfo()->method('getMetadata')->willReturn(['field' => 'confidential']);
+		$schemaManager = $this->registerMetadataField('field');
+		$schemaManager->method('canRead')->willReturn(true);
+
+		$propFind = new PropFind('/dummyPath', [FilesPlugin::FILE_METADATA_PREFIX . 'field'], 0);
+		$this->plugin->handleGetProperties($propFind, $node);
+
+		$this->assertSame('confidential', $propFind->get(FilesPlugin::FILE_METADATA_PREFIX . 'field'));
+	}
+
+	/**
+	 * @return IFilesMetadata&MockObject the metadata of the node
+	 */
+	private function setUpMetadataUpdate(IFilesMetadataManager&MockObject $filesMetadataManager): IFilesMetadata&MockObject {
+		$this->createTestNode(File::class);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('alice');
+		$this->userSession->method('getUser')->willReturn($user);
+
+		$metadata = $this->createMock(IFilesMetadata::class);
+		$filesMetadataManager->method('getKnownMetadata')->willReturn($this->createMock(IFilesMetadata::class));
+		$filesMetadataManager->method('getMetadataForNode')->willReturn($metadata);
+		$this->overwriteService(IFilesMetadataManager::class, $filesMetadataManager);
+		return $metadata;
+	}
+
+	public function testUpdatePropsSetsMetadataFieldTheActorCanEdit(): void {
+		$filesMetadataManager = $this->createMock(IFilesMetadataManager::class);
+		$metadata = $this->setUpMetadataUpdate($filesMetadataManager);
+		$schemaManager = $this->registerMetadataField('field');
+
+		$schemaManager->expects($this->once())
+			->method('canEdit')
+			->with('field', $this->anything(), $this->callback(fn ($actor): bool => $actor->principal->id === 'alice'))
+			->willReturn(true);
+		$schemaManager->expects($this->once())
+			->method('setValue')
+			->with($metadata, 'field', 'confidential');
+		$filesMetadataManager->expects($this->once())
+			->method('saveMetadata')
+			->with($metadata);
+
+		$propPatch = new PropPatch([FilesPlugin::FILE_METADATA_PREFIX . 'field' => 'confidential']);
+		$this->plugin->handleUpdateProperties('/dummypath', $propPatch);
+		$propPatch->commit();
+
+		$this->assertEquals(200, $propPatch->getResult()[FilesPlugin::FILE_METADATA_PREFIX . 'field']);
+	}
+
+	public function testUpdatePropsDoesNotChangeMetadataFieldTheActorCannotEdit(): void {
+		$filesMetadataManager = $this->createMock(IFilesMetadataManager::class);
+		$metadata = $this->setUpMetadataUpdate($filesMetadataManager);
+		$schemaManager = $this->registerMetadataField('field');
+
+		$schemaManager->method('canEdit')->willReturn(false);
+		$schemaManager->expects($this->never())->method('setValue');
+		$metadata->expects($this->never())->method('unset');
+		$filesMetadataManager->expects($this->never())->method('saveMetadata');
+
+		$propPatch = new PropPatch([FilesPlugin::FILE_METADATA_PREFIX . 'field' => null]);
+		$this->plugin->handleUpdateProperties('/dummypath', $propPatch);
+
+		$this->expectException(FilesMetadataException::class);
+		$propPatch->commit();
 	}
 
 	public function testUpdateProps(): void {

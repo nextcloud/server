@@ -563,7 +563,7 @@ class FilesMetadata implements IFilesMetadata {
 	 * @return void
 	 * @throws FilesMetadataKeyFormatException
 	 */
-	private function confirmKeyFormat(string $key): void {
+	public static function confirmKeyFormat(string $key): void {
 		$acceptedChars = ['-', '_'];
 		if (ctype_alnum(str_replace($acceptedChars, '', $key))) {
 			return;
