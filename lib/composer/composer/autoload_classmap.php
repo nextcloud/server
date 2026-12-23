@@ -1818,6 +1818,7 @@ return array(
     'OC\\Core\\Migrations\\Version36000Date20261103000000' => $baseDir . '/core/Migrations/Version36000Date20261103000000.php',
     'OC\\Core\\Migrations\\Version36000Date20261208000000' => $baseDir . '/core/Migrations/Version36000Date20261208000000.php',
     'OC\\Core\\Migrations\\Version36000Date20261209000000' => $baseDir . '/core/Migrations/Version36000Date20261209000000.php',
+    'OC\\Core\\Migrations\\Version36000Date20261223000000' => $baseDir . '/core/Migrations/Version36000Date20261223000000.php',
     'OC\\Core\\Notification\\CoreNotifier' => $baseDir . '/core/Notification/CoreNotifier.php',
     'OC\\Core\\Resource\\Permission\\ACorePermission' => $baseDir . '/core/Resource/Permission/ACorePermission.php',
     'OC\\Core\\Resource\\Permission\\CreatePermission' => $baseDir . '/core/Resource/Permission/CreatePermission.php',
