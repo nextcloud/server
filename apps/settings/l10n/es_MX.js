@@ -369,6 +369,7 @@ OC.L10N.register(
     "Error while creating device token" : "Se presentó un error al crear la ficha en el dispositivo",
     "Create new app password" : "Crear una nueva contraseña de aplicación",
     "App name" : "Nombre de la aplicación",
+    "Choose at least one option" : "Elija al menos una opción",
     "Access" : "Acceso",
     "Calendar and contacts" : "Calendario y contactos",
     "Custom" : "Personalizado",

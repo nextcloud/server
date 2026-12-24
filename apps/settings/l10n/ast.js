@@ -278,6 +278,7 @@ OC.L10N.register(
     "Error while creating device token" : "Hebo error mentanto se creaba'l pase del preséu",
     "Create new app password" : "Crear una contraseña d'aplicación",
     "App name" : "Nome de l'aplicación",
+    "Choose at least one option" : "Escueyi polo menos una opción",
     "Access" : "Accesu",
     "Calendar and contacts" : "Calendariu y contautos",
     "Custom" : "Personalizar",
