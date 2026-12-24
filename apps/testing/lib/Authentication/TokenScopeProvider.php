@@ -25,6 +25,10 @@ final class TokenScopeProvider implements ITokenScopeProvider {
 				'id' => 'example:read',
 				'name' => $this->l10n->t('Read the example'),
 			],
+			[
+				'id' => 'example:write',
+				'name' => $this->l10n->t('Edit the example'),
+			],
 		];
 	}
 }

@@ -20,13 +20,15 @@ interface IGrantableApp {
 	id: string
 	name: string
 	icon: string
+	/** Parts of the app a password can be limited to, ids with the app id in front */
+	scopes: { id: string, name: string }[]
 }
 
 export const GRANTABLE_APPS = loadState<IGrantableApp[]>('settings', 'grantable_apps', [])
 
 export interface Selection {
 	preset: Preset
-	/** Ticked apps, stored as their app id */
+	/** Ticked apps and app scopes. A bare app id covers the whole app */
 	apps: string[]
 	/** Ticked grants, only used when the preset is not `all` */
 	grants: Grant[]
@@ -110,7 +112,7 @@ export function fromScopes(scopes?: string[]): { selection: Selection, kept: str
 
 	const held = GRANTS.filter((grant) => GRANT_SCOPES[grant].every((scope) => scopes.includes(scope)))
 	const grants = held.filter((grant) => held.includes(parentOf(grant)))
-	const apps = GRANTABLE_APPS.map((app) => app.id).filter((id) => scopes.includes(id))
+	const apps = GRANTABLE_APPS.flatMap((app) => [app.id, ...app.scopes.map((scope) => scope.id)]).filter((id) => scopes.includes(id))
 	const shown = [...grants.flatMap((grant) => GRANT_SCOPES[grant]), ...apps]
 	const kept = scopes.filter((scope) => !shown.includes(scope))
 
@@ -141,6 +143,58 @@ export function areaState(grants: Grant[], area: Area): AreaState {
 		return 'none'
 	}
 	return AREA_OPTIONS[area].every((option) => grants.includes(option)) ? 'all' : 'partial'
+}
+
+/**
+ * @param apps Ticked apps and app scopes
+ * @param app App to check
+ */
+export function appState(apps: string[], app: IGrantableApp): AreaState {
+	if (apps.includes(app.id)) {
+		return 'all'
+	}
+	const held = app.scopes.filter((scope) => apps.includes(scope.id)).length
+	if (held === 0) {
+		return 'none'
+	}
+	return held === app.scopes.length ? 'all' : 'partial'
+}
+
+/**
+ * Drops the app's parts either way, the app id covers them.
+ *
+ * @param apps Ticked apps and app scopes
+ * @param app App to change
+ * @param on Whether to tick it
+ */
+export function setApp(apps: string[], app: IGrantableApp, on: boolean): string[] {
+	const own = [app.id, ...app.scopes.map((scope) => scope.id)]
+	const others = apps.filter((id) => !own.includes(id))
+	return on ? [...others, app.id] : others
+}
+
+/**
+ * @param apps Ticked apps and app scopes
+ * @param app App the part belongs to
+ * @param scope Part to check
+ */
+export function hasAppScope(apps: string[], app: IGrantableApp, scope: string): boolean {
+	return apps.includes(app.id) || apps.includes(scope)
+}
+
+/**
+ * Ticking the last missing part stores the app id instead, it stands for all parts.
+ *
+ * @param apps Ticked apps and app scopes
+ * @param app App the part belongs to
+ * @param scope Part to change
+ * @param on Whether to tick it
+ */
+export function setAppScope(apps: string[], app: IGrantableApp, scope: string, on: boolean): string[] {
+	const ids = app.scopes.map((option) => option.id)
+	const held = ids.filter((id) => id === scope ? on : hasAppScope(apps, app, id))
+	const others = setApp(apps, app, false)
+	return held.length === ids.length ? [...others, app.id] : [...others, ...held]
 }
 
 /**
@@ -190,7 +244,14 @@ export function accessLabel(scope: ITokenScope): string {
 		return [selection.grants.includes(READ_ONLY[area].write) ? GRANT_LABELS[area] : READ_ONLY[area].label]
 	})
 	parts.push(...SERVICES.filter((service) => selection.grants.includes(service)).map((service) => GRANT_LABELS[service]))
-	parts.push(...GRANTABLE_APPS.filter((app) => selection.apps.includes(app.id)).map((app) => app.name))
+	parts.push(...GRANTABLE_APPS.flatMap((app) => {
+		const state = appState(selection.apps, app)
+		if (state === 'none') {
+			return []
+		}
+		// TRANSLATORS {app} is an app name. The app password can reach only some parts of that app
+		return [state === 'all' ? app.name : t('settings', '{app} (limited)', { app: app.name }, undefined, { escape: false })]
+	}))
 	if (kept.length > 0) {
 		// TRANSLATORS Last item of a list such as "Files and other access"
 		parts.push(parts.length === 0 ? t('settings', 'Other access') : t('settings', 'other access'))

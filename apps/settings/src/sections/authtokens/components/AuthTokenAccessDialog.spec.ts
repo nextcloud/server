@@ -17,6 +17,14 @@ enableAutoUnmount(afterEach)
 
 const getCapabilities = vi.hoisted(() => vi.fn(() => ({})))
 vi.mock('@nextcloud/capabilities', () => ({ getCapabilities }))
+vi.mock('@nextcloud/initial-state', () => ({
+	loadState: (app: string, key: string, fallback: unknown) => key === 'grantable_apps'
+		? [
+				{ id: 'spreed', name: 'Talk', icon: '', scopes: [{ id: 'spreed:rooms:read', name: 'Read conversations' }, { id: 'spreed:rooms:write', name: 'Send messages' }] },
+				{ id: 'deck', name: 'Deck', icon: '', scopes: [{ id: 'deck:cards:read', name: 'Read cards' }] },
+			]
+		: fallback,
+}))
 
 const NcDialog = {
 	props: ['buttons'],
@@ -68,6 +76,30 @@ describe('AuthTokenAccessDialog', () => {
 		expect(checkbox(dialog, 'Can edit calendars').checked).toBe(false)
 		expect(checkbox(dialog, 'Contacts').checked).toBe(true)
 		expect(checkbox(dialog, 'Contacts').indeterminate).toBe(false)
+	})
+
+	it('shows part of an app as mixed, and the whole app once every part is ticked', async () => {
+		const dialog = mountDialog(makeToken({ filesystem: true, scopes: ['spreed:rooms:read'] }))
+		expect(checkbox(dialog, 'Talk').indeterminate).toBe(true)
+
+		await fireEvent.click(checkbox(dialog, 'Send messages'))
+
+		expect(checkbox(dialog, 'Talk').checked).toBe(true)
+		expect(checkbox(dialog, 'Talk').indeterminate).toBe(false)
+	})
+
+	it('groups the options under their area or app', () => {
+		const dialog = mountDialog(makeToken({ filesystem: true, scopes: ['dav:calendar:read'] }))
+		const group = (name: string) => getByRole(dialog.element as HTMLElement, 'group', { name })
+
+		expect(getByRole(group('Calendar'), 'checkbox', { name: 'View calendars' })).toBeTruthy()
+		expect(getByRole(group('Talk'), 'checkbox', { name: 'Send messages' })).toBeTruthy()
+	})
+
+	it('lists no parts for an app with only one', () => {
+		const dialog = mountDialog(makeToken({ filesystem: true, scopes: ['dav:calendar:read'] }))
+
+		expect(queryByRole(dialog.element as HTMLElement, 'checkbox', { name: 'Read cards' })).toBeNull()
 	})
 
 	it.each([
