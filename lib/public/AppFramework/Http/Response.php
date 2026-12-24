@@ -353,6 +353,7 @@ class Response {
 	}
 
 	/**
+	 * @psalm-mutation-free
 	 * @return string|null The entity tag, or null if not set
 	 * @since 6.0.0
 	 */
@@ -361,6 +362,7 @@ class Response {
 	}
 
 	/**
+	 * @psalm-mutation-free
 	 * @return \DateTime|null The last modification time, or null if not set
 	 * @since 6.0.0
 	 */
@@ -369,7 +371,8 @@ class Response {
 	}
 
 	/**
-	 * @param string $ETag The entity tag without surrounding quotes
+	 * @param string|null $ETag The entity tag without surrounding quotes,
+	 *                          or null to clear it
 	 * @return $this
 	 * @since 6.0.0
 	 * @since 7.0.0 Added return value
@@ -381,7 +384,8 @@ class Response {
 	}
 
 	/**
-	 * @param \DateTime $lastModified The last modification time
+	 * @param \DateTime|null $lastModified The last modification time,
+	 *                                    or null to clear it
 	 * @return $this
 	 * @since 6.0.0
 	 * @since 7.0.0 Added return value
