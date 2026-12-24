@@ -199,9 +199,10 @@ function keepFocus() {
 		overflow: hidden;
 	}
 
+	// Same size as the move buttons, so the buttons stay aligned in every row
 	&__placeholder {
-		height: 44px;
-		width: 44px;
+		height: var(--default-clickable-area);
+		width: var(--default-clickable-area);
 	}
 
 	&__icon {
