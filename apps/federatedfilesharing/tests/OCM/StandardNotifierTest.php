@@ -18,6 +18,7 @@ use OCP\OCM\Exceptions\OCMProviderException;
 use OCP\OCM\IOCMDiscoveryService;
 use OCP\Security\Signature\ISignatureManager;
 use OCP\Security\Signature\Model\Signatory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -49,11 +50,19 @@ class StandardNotifierTest extends TestCase {
 		);
 	}
 
-	private function send(): bool {
-		return $this->notifier->send('https://remote.example', 'SHARE_UNSHARED', 'folder', '42', 'gone');
+	private function send(?array $permissions = null): bool {
+		return $this->notifier->send('https://remote.example', 'SHARE_UNSHARED', 'folder', '42', 'gone', $permissions);
 	}
 
-	public function testBody(): void {
+	public static function dataBody(): array {
+		return [
+			[null, ['providerId' => '42']],
+			[['read', 'update'], ['providerId' => '42', 'permissions' => ['read', 'update']]],
+		];
+	}
+
+	#[DataProvider('dataBody')]
+	public function testBody(?array $permissions, array $file): void {
 		$response = $this->createMock(IResponse::class);
 		$response->method('getStatusCode')->willReturn(201);
 		$this->discoveryService->expects($this->once())
@@ -61,12 +70,12 @@ class StandardNotifierTest extends TestCase {
 			->with(null, 'https://remote.example', '/notifications', [
 				'notificationType' => 'SHARE_UNSHARED',
 				'resourceType' => 'folder',
-				'notification' => ['message' => 'gone', 'file' => ['providerId' => '42']],
+				'notification' => ['message' => 'gone', 'file' => $file],
 				'senderDomain' => 'local.example:8443',
 			], 'post')
 			->willReturn($response);
 
-		$this->assertTrue($this->send());
+		$this->assertTrue($this->send($permissions));
 	}
 
 	public function testRefused(): void {

@@ -225,4 +225,22 @@ class NotificationsTest extends \Test\TestCase {
 
 		$instance->sendRemoteUnShare('https://remote.example', '42', 'token', $resourceType);
 	}
+
+	public static function dataSendPermissionChangeToRecipient(): array {
+		return [
+			[Constants::PERMISSION_READ, ['read']],
+			[Constants::PERMISSION_READ | Constants::PERMISSION_UPDATE | Constants::PERMISSION_SHARE, ['read', 'update', 'share']],
+			[Constants::PERMISSION_ALL, ['read', 'create', 'update', 'delete', 'share']],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataSendPermissionChangeToRecipient')]
+	public function testSendPermissionChangeToRecipient(int $permissions, array $expected): void {
+		$this->standardNotifier->expects($this->once())->method('send')
+			->with('https://remote.example', 'SHARE_CHANGE_PERMISSION', 'file', '42', $this->anything(), $expected)
+			->willReturn(false);
+		$this->jobList->expects($this->never())->method('add');
+
+		$this->getInstance()->sendPermissionChangeToRecipient('https://remote.example', '42', $permissions);
+	}
 }

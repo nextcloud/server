@@ -33,9 +33,10 @@ class StandardNotifier {
 
 	/**
 	 * @param string $providerId ID of the share on the server that owns it
+	 * @param list<string>|null $permissions new permissions, only for SHARE_CHANGE_PERMISSION
 	 * @return bool false if the remote did not accept the notification, e.g. because it only knows the legacy format
 	 */
-	public function send(string $remote, string $notificationType, string $resourceType, string $providerId, string $message): bool {
+	public function send(string $remote, string $notificationType, string $resourceType, string $providerId, string $message, ?array $permissions = null): bool {
 		if ($this->appConfig->getValueBool('core', OCMSignatoryManager::APPCONFIG_SIGN_DISABLED, lazy: true)) {
 			// receivers must refuse this format without a signature
 			return false;
@@ -47,7 +48,7 @@ class StandardNotifier {
 			);
 			$notification->setMessage($notificationType, $resourceType, '', [
 				'message' => $message,
-				'file' => ['providerId' => $providerId],
+				'file' => ['providerId' => $providerId] + ($permissions === null ? [] : ['permissions' => $permissions]),
 			]);
 			$status = $this->discoveryService->requestRemoteOcmEndpoint(
 				null,

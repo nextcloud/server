@@ -340,6 +340,10 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 	 */
 	#[\Override]
 	public function update(IShare $share): IShare {
+		// the share was offered to the recipient by the server of the owner, so only that one reports changes
+		$permissionsChanged = $this->userManager->userExists($share->getShareOwner())
+			&& (int)$this->getRawShare($share->getId())['permissions'] !== $share->getPermissions();
+
 		/*
 		 * We allow updating the permissions of federated shares
 		 */
@@ -361,6 +365,11 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 		 */
 		if ($this->shouldNotifyRemote($share)) {
 			$this->sendPermissionUpdate($share);
+		}
+
+		if ($permissionsChanged) {
+			[, $remote] = $this->addressHandler->splitUserRemote($share->getSharedWith());
+			$this->notifications->sendPermissionChangeToRecipient($remote, $share->getId(), $share->getPermissions());
 		}
 
 		return $share;

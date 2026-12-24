@@ -13,6 +13,7 @@ use OCA\FederatedFileSharing\Events\FederatedShareAddedEvent;
 use OCA\FederatedFileSharing\OCM\StandardNotifier;
 use OCP\AppFramework\Http;
 use OCP\BackgroundJob\IJobList;
+use OCP\Constants;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Federation\ICloudFederationFactory;
 use OCP\Federation\ICloudFederationProviderManager;
@@ -202,6 +203,22 @@ class Notifications {
 	 */
 	public function sendPermissionChange($remote, $remoteId, $token, $permissions) {
 		$this->sendUpdateToRemote($remote, $remoteId, $token, 'permissions', ['permissions' => $permissions]);
+	}
+
+	/**
+	 * Tell the server of the recipient which permissions the share has now. This is not
+	 * tried again, because the permissions are enforced here whether the recipient knows or not.
+	 */
+	public function sendPermissionChangeToRecipient(string $remote, string $shareId, int $permissions): void {
+		// Permissions::fromNextcloud() only has `write`, which includes deleting
+		$names = array_filter([
+			'read' => $permissions & Constants::PERMISSION_READ,
+			'create' => $permissions & Constants::PERMISSION_CREATE,
+			'update' => $permissions & Constants::PERMISSION_UPDATE,
+			'delete' => $permissions & Constants::PERMISSION_DELETE,
+			'share' => $permissions & Constants::PERMISSION_SHARE,
+		]);
+		$this->standardNotifier->send($remote, 'SHARE_CHANGE_PERMISSION', 'file', $shareId, 'permissions of the share changed', array_keys($names));
 	}
 
 	/**
