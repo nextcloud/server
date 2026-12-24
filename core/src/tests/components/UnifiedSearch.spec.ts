@@ -8,6 +8,15 @@ import { enableAutoUnmount, shallowMount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 
+// useHotKey decides once, when it is first imported, whether Ctrl means Cmd. jsdom names
+// the host system in its user agent, so pin one where Ctrl stays Ctrl.
+vi.hoisted(() => {
+	Object.defineProperty(window.navigator, 'userAgent', {
+		configurable: true,
+		value: 'Mozilla/5.0 (X11; Linux x86_64; rv:145.0) Gecko/20100101 Firefox/145.0',
+	})
+})
+
 const mobile = ref(false)
 vi.mock('@nextcloud/vue/composables/useIsMobile', () => ({
 	useIsSmallMobile: () => mobile,
