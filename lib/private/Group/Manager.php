@@ -9,6 +9,7 @@
 namespace OC\Group;
 
 use OC\Hooks\PublicEmitter;
+use OC\Lockdown\LockdownManager;
 use OC\Settings\AuthorizedGroupMapper;
 use OC\SubAdmin;
 use OCA\Settings\Settings\Admin\Users;
@@ -56,6 +57,7 @@ class Manager extends PublicEmitter implements IGroupManager {
 		private DisplayNameCache $displayNameCache,
 		private IRemoteAddress $remoteAddress,
 		private IUserSession $userSession,
+		private LockdownManager $lockdownManager,
 	) {
 		$this->listen('\OC\Group', 'preDelete', function (IGroup $group): void {
 			unset($this->cachedGroups[$group->getGID()]);
@@ -312,8 +314,8 @@ class Manager extends PublicEmitter implements IGroupManager {
 	 */
 	#[\Override]
 	public function isAdmin($userId) {
-		if (!$this->remoteAddress->allowsAdminActions()
-			&& ($userId === $this->userSession->getUser()?->getUID())) {
+		if ($userId === $this->userSession->getUser()?->getUID()
+			&& (!$this->remoteAddress->allowsAdminActions() || $this->lockdownManager->isScoped())) {
 			return false;
 		}
 
