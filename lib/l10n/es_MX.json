@@ -252,6 +252,7 @@
     "Storage is temporarily not available" : "El almacenamieto se encuentra temporalmente no disponible",
     "Storage connection timeout. %s" : "El tiempo de la conexión del almacenamiento se agotó. %s",
     "Images" : "Imágenes",
+    "Question" : "Pregunta",
     "System prompt" : "Prompt del sistema",
     "Define rules and assumptions that the assistant should follow during the conversation." : "Define las reglas y suposiciones que el asistente debe seguir durante la conversación.",
     "Chat history" : "Historial de la conversación",
