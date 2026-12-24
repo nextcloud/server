@@ -314,6 +314,7 @@ OC.L10N.register(
     "Error while creating device token" : "Villa við að búa til teikn fyrir tækið",
     "Create new app password" : "Búa til nýtt lykilorð forrits",
     "App name" : "Heiti forrits",
+    "Choose at least one option" : "Veldu að minnsta kosti %n valkost",
     "Access" : "Aðgangur",
     "Calendar and contacts" : "Dagatal og tengiliðir",
     "Custom" : "Sérsniðið",

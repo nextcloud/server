@@ -525,6 +525,7 @@ OC.L10N.register(
     "Apply" : "Aplica",
     "School" : "Escola",
     "Default" : "Per defecte",
+    "Organization" : "Organització",
     "Contact" : "Contacte",
     "Choose your profile picture" : "Trieu la vostra imatge de perfil",
     "Error cropping profile picture" : "Error en retallar la imatge de perfil",

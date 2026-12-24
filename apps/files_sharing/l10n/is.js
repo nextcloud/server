@@ -249,6 +249,7 @@ OC.L10N.register(
     "Upload only" : "Einungis innsending",
     "Advanced settings" : "Ítarlegri valkostir",
     "Share label" : "Merking á sameign",
+    "Share link token" : "Teikn deilingartengils",
     "Generating…" : "Útbý…",
     "Generate new token" : "Búa til nýtt teikn",
     "Set password" : "Stilltu lykilorð",
