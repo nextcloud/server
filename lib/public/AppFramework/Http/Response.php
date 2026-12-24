@@ -385,7 +385,7 @@ class Response {
 
 	/**
 	 * @param \DateTime|null $lastModified The last modification time,
-	 *                                    or null to clear it
+	 *                                     or null to clear it
 	 * @return $this
 	 * @since 6.0.0
 	 * @since 7.0.0 Added return value
