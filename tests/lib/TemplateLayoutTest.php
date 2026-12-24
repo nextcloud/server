@@ -15,10 +15,12 @@ use OC\InitialStateService;
 use OC\TemplateLayout;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Http\TemplateResponse;
+use OCP\Config\IUserConfig;
 use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\INavigationManager;
 use OCP\IRequest;
+use OCP\IUser;
 use OCP\IUserSession;
 use OCP\ServerVersion;
 use OCP\Template\ITemplate;
@@ -204,5 +206,52 @@ class TemplateLayoutTest extends \Test\TestCase {
 		self::assertContains('core/js/unified-search', \OC_Util::$styles);
 		self::assertNotContains('core/css/unified-search', \OC_Util::$styles);
 		self::assertNotContains('core/css/legacy-unified-search', \OC_Util::$styles);
+	}
+
+	public static function dataPinnedEntryIds(): array {
+		return [
+			'nothing pinned' => [[], []],
+			'pinned ids in stored order' => [['mail', 'files'], ['mail', 'files']],
+			'non-string entries are dropped' => [['files', 3, null, ['x'], 'mail'], ['files', 'mail']],
+			'keys are reindexed' => [['a' => 'files', 'b' => 'mail'], ['files', 'mail']],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataPinnedEntryIds')]
+	public function testGetPinnedEntryIds(array $stored, array $expected): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('alice');
+		$userSession = $this->createMock(IUserSession::class);
+		$userSession->method('getUser')->willReturn($user);
+		$userConfig = $this->createMock(IUserConfig::class);
+		$userConfig->expects(self::once())
+			->method('getValueArray')
+			->with('alice', 'core', 'apps_pinned')
+			->willReturn($stored);
+		$this->overwriteService(IUserSession::class, $userSession);
+		$this->overwriteService(IUserConfig::class, $userConfig);
+
+		try {
+			self::assertSame($expected, self::invokePrivate($this->createTemplateLayout(), 'getPinnedEntryIds'));
+		} finally {
+			$this->restoreService(IUserSession::class);
+			$this->restoreService(IUserConfig::class);
+		}
+	}
+
+	public function testGetPinnedEntryIdsWithoutUser(): void {
+		$userSession = $this->createMock(IUserSession::class);
+		$userSession->method('getUser')->willReturn(null);
+		$userConfig = $this->createMock(IUserConfig::class);
+		$userConfig->expects(self::never())->method('getValueArray');
+		$this->overwriteService(IUserSession::class, $userSession);
+		$this->overwriteService(IUserConfig::class, $userConfig);
+
+		try {
+			self::assertSame([], self::invokePrivate($this->createTemplateLayout(), 'getPinnedEntryIds'));
+		} finally {
+			$this->restoreService(IUserSession::class);
+			$this->restoreService(IUserConfig::class);
+		}
 	}
 }
