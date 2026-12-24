@@ -11034,7 +11034,9 @@
     <LessSpecificReturnStatement>
       <code><![CDATA[array_merge($mergeWith, $this->headers)]]></code>
     </LessSpecificReturnStatement>
-    <MoreSpecificReturnType/>
+   <MoreSpecificReturnType>
+      <code><![CDATA[array{X-Request-Id: string, Cache-Control: string, Content-Security-Policy: string, Feature-Policy: string, X-Robots-Tag: string, Last-Modified?: string, ETag?: string, X-User-Id?: string, ...H}]]></code>
+    </MoreSpecificReturnType>
     <PossiblyInvalidPropertyAssignmentValue>
       <code><![CDATA[$this->headers]]></code>
     </PossiblyInvalidPropertyAssignmentValue>
