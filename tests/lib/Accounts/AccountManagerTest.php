@@ -718,6 +718,56 @@ class AccountManagerTest extends TestCase {
 		}
 	}
 
+	/**
+	 * Stored data leaves out default values like locallyVerified, value and verified.
+	 */
+	private function storedAccountData(string $website): array {
+		return [
+			['name' => IAccountManager::PROPERTY_DISPLAYNAME, 'value' => 'Alice', 'scope' => IAccountManager::SCOPE_FEDERATED, 'verified' => IAccountManager::NOT_VERIFIED],
+			['name' => IAccountManager::PROPERTY_WEBSITE, 'value' => $website, 'scope' => IAccountManager::SCOPE_LOCAL, 'verified' => IAccountManager::NOT_VERIFIED],
+			['name' => IAccountManager::PROPERTY_AVATAR, 'scope' => IAccountManager::SCOPE_FEDERATED],
+		];
+	}
+
+	private function accountWithWebsite(IUser $user, string $website): Account {
+		$account = new Account($user);
+		$account->setProperty(IAccountManager::PROPERTY_DISPLAYNAME, 'Alice', IAccountManager::SCOPE_FEDERATED, IAccountManager::NOT_VERIFIED);
+		$account->setProperty(IAccountManager::PROPERTY_WEBSITE, $website, IAccountManager::SCOPE_LOCAL, IAccountManager::NOT_VERIFIED);
+		$account->setProperty(IAccountManager::PROPERTY_AVATAR, '', IAccountManager::SCOPE_FEDERATED, IAccountManager::NOT_VERIFIED);
+		return $account;
+	}
+
+	public function testUpdateAccountWithoutChanges(): void {
+		$user = $this->createMock(IUser::class);
+		$manager = $this->getInstance(['getUser', 'updateExistingUser']);
+		$manager->method('getUser')
+			->with($user, false)
+			->willReturn($this->storedAccountData('https://example.com'));
+
+		$manager->expects($this->never())
+			->method('updateExistingUser');
+		$this->eventDispatcher->expects($this->never())
+			->method('dispatchTyped');
+
+		$manager->updateAccount($this->accountWithWebsite($user, 'https://example.com'));
+	}
+
+	public function testUpdateAccountWithChanges(): void {
+		$user = $this->createMock(IUser::class);
+		$manager = $this->getInstance(['getUser', 'updateExistingUser']);
+		$manager->method('getUser')
+			->with($user, false)
+			->willReturn($this->storedAccountData('https://example.com'));
+
+		$manager->expects($this->once())
+			->method('updateExistingUser');
+		$this->eventDispatcher->expects($this->once())
+			->method('dispatchTyped')
+			->with($this->isInstanceOf(UserUpdatedEvent::class));
+
+		$manager->updateAccount($this->accountWithWebsite($user, 'https://nextcloud.com'));
+	}
+
 	public static function dataSanitizeOnUpdate(): array {
 		return [
 			[IAccountManager::PROPERTY_WEBSITE, 'https://nextcloud.com', 'https://nextcloud.com'],
