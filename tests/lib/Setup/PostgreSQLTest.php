@@ -8,8 +8,15 @@ declare(strict_types=1);
 
 namespace Test\Setup;
 
+use Doctrine\DBAL\Result;
+use Doctrine\DBAL\Statement;
+use OC\DB\Connection;
+use OC\DB\ConnectionFactory;
 use OC\Setup\PostgreSQL;
 use OC\SystemConfig;
+use OCP\DB\IResult;
+use OCP\DB\QueryBuilder\IExpressionBuilder;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IL10N;
 use OCP\Security\ISecureRandom;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -189,6 +196,87 @@ class PostgreSQLTest extends TestCase {
 		$errors = $this->database->validate($this->options(['pgsql_ssl' => self::PGSQL_SSL]));
 
 		$this->assertEquals([], $errors);
+	}
+
+	/**
+	 * Connections are opened right away, so the new database has to exist before
+	 * connecting to it. Granting the permissions still needs the admin login data.
+	 */
+	public function testSetupCreatesDatabaseBeforeConnectingToIt(): void {
+		$steps = [];
+
+		$result = $this->createMock(IResult::class);
+		// the admin can create roles, neither the new user nor the database exist yet
+		$result->method('rowCount')->willReturnOnConsecutiveCalls(1, 0, 0, 0);
+		$queryBuilder = $this->createMock(IQueryBuilder::class);
+		foreach (['select', 'from', 'where', 'andWhere'] as $method) {
+			$queryBuilder->method($method)->willReturnSelf();
+		}
+		$queryBuilder->method('expr')->willReturn($this->createMock(IExpressionBuilder::class));
+		$queryBuilder->method('executeQuery')->willReturn($result);
+
+		$connection = $this->createMock(Connection::class);
+		$connection->method('getQueryBuilder')->willReturn($queryBuilder);
+		$connection->method('prepare')
+			->willReturnCallback(function (string $sql) use (&$steps): Statement {
+				$steps[] = implode(' ', array_slice(explode(' ', $sql), 0, 2));
+				return $this->createMock(Statement::class);
+			});
+		$connection->method('executeQuery')
+			->willReturnCallback(function (string $sql) use (&$steps): Result {
+				$steps[] = implode(' ', array_slice(explode(' ', $sql), 0, 2));
+				return $this->createMock(Result::class);
+			});
+
+		$connectionFactory = $this->createMock(ConnectionFactory::class);
+		$connectionFactory->method('getConnection')
+			->willReturnCallback(function (string $type, array $params) use (&$steps, $connection): Connection {
+				$steps[] = 'connect to ' . ($params['dbname'] ?? 'nextcloud') . ' as ' . $params['user'] . ':' . $params['password'];
+				return $connection;
+			});
+
+		$values = [];
+		$this->config->method('setValues')
+			->willReturnCallback(function (array $configs) use (&$values): void {
+				$values = array_merge($values, $configs);
+			});
+		$this->config->method('getValue')
+			->willReturnCallback(function (string $key, mixed $default = '') use (&$values): mixed {
+				return $values[$key] ?? $default;
+			});
+		$this->logger->expects($this->never())->method('warning');
+
+		$random = $this->createMock(ISecureRandom::class);
+		$random->method('generate')->willReturn('generated-password');
+		$database = new class($this->createMock(IL10N::class), $this->config, $this->logger, $random, $connectionFactory) extends PostgreSQL {
+			public function __construct(
+				IL10N $trans,
+				SystemConfig $config,
+				LoggerInterface $logger,
+				ISecureRandom $random,
+				private ConnectionFactory $connectionFactory,
+			) {
+				parent::__construct($trans, $config, $logger, $random);
+			}
+
+			#[\Override]
+			protected function createConnectionFactory(): ConnectionFactory {
+				return $this->connectionFactory;
+			}
+		};
+		$database->initialize($this->options());
+		$database->setupDatabase();
+
+		$this->assertSame('oc_admin', $values['dbuser']);
+		$this->assertNotSame('admin-password', $values['dbpassword']);
+		$this->assertSame([
+			'connect to postgres as admin:admin-password',
+			'CREATE USER',
+			'CREATE DATABASE',
+			'connect to nextcloud as admin:admin-password',
+			'GRANT CREATE',
+			'connect to nextcloud as oc_admin:' . $values['dbpassword'],
+		], $steps);
 	}
 
 	private function options(array $additional = []): array {

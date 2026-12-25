@@ -10335,13 +10335,6 @@
       <code><![CDATA[getenv('ORACLE_SID')]]></code>
     </PossiblyFalseOperand>
   </file>
-  <file src="lib/private/Setup/PostgreSQL.php">
-    <PossiblyUndefinedVariable>
-      <code><![CDATA[$canCreateRoles]]></code>
-      <code><![CDATA[$connectionMainDatabase]]></code>
-      <code><![CDATA[$connectionMainDatabase]]></code>
-    </PossiblyUndefinedVariable>
-  </file>
   <file src="lib/private/SetupCheck/SetupCheckManager.php">
     <PossiblyNullReference>
       <code><![CDATA[getSetupChecks]]></code>
