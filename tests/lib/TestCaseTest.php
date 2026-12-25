@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Test;
 
+use OC\SystemConfig;
 use OCP\Constants;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
@@ -48,6 +49,16 @@ class TestCaseTest extends TestCase {
 		$this->overwriteSystemConfig(self::KEY, 'overwritten');
 
 		$this->assertSame('overwritten', $this->config->getSystemValue(self::KEY));
+	}
+
+	public function testNullTemporarilyRemovesTheKey(): void {
+		$this->config->setSystemValue(self::KEY, false);
+
+		$this->overwriteSystemConfig(self::KEY, null);
+		$this->assertNotContains(self::KEY, Server::get(SystemConfig::class)->getKeys());
+
+		$this->restoreAllSystemConfig();
+		$this->assertFalse($this->config->getSystemValue(self::KEY, true));
 	}
 
 	public function testRestoreRemovesAPreviouslyUnsetKey(): void {

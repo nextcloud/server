@@ -428,9 +428,9 @@ class Server {
 			}
 		});
 
-		$this->server->addPlugin(
-			new PropfindCompressionPlugin()
-		);
+		if ($config->getSystemValueBool('compression.enabled', true)) {
+			$this->server->addPlugin(new PropfindCompressionPlugin());
+		}
 	}
 
 	public function exec() {
