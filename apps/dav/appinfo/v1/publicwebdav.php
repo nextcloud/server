@@ -9,9 +9,12 @@ use OC\Files\Filesystem;
 use OC\Files\Storage\Wrapper\DirPermissionsMask;
 use OC\Files\Storage\Wrapper\PermissionsMask;
 use OC\Files\View;
+use OC\Lockdown\LockdownManager;
 use OC\OCM\OCMSignatoryManager;
+use OC\Security\CORS\OriginPolicy;
 use OCA\DAV\Connector\LegacyPublicAuth;
 use OCA\DAV\Connector\Sabre\BearerAuth;
+use OCA\DAV\Connector\Sabre\CorsPlugin;
 use OCA\DAV\Connector\Sabre\ServerFactory;
 use OCA\DAV\Files\Sharing\FilesDropPlugin;
 use OCA\DAV\Files\Sharing\PublicLinkCheckPlugin;
@@ -164,6 +167,7 @@ $server = $serverFactory->createServer(
 
 $server->addPlugin($linkCheckPlugin);
 $server->addPlugin($filesDropPlugin);
+$server->addPlugin(new CorsPlugin(Server::get(OriginPolicy::class), Server::get(IRequest::class), Server::get(IUserSession::class), Server::get(LockdownManager::class), publicShares: true));
 // allow setup of additional plugins
 $event = new BeforeSabrePubliclyLoadedEvent($server);
 $eventDispatcher->dispatchTyped($event);
