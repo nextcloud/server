@@ -334,6 +334,7 @@ class TipBroker extends Broker {
 				}
 			}
 		}
+		$significanceEventInfo = $this->withoutPartstatOnlyInstances($calendar, $eventInfo, $oldEventInfo);
 		// detect attendee mutations
 		$attendees = array_unique(
 			array_merge(
@@ -401,13 +402,13 @@ class TipBroker extends Broker {
 			// determine if this attendee needs to be notified of the change, based on whether
 			// a significant property changed on the event, or the set of instances they are part of changed
 			$oldAttendeeInstances = isset($oldEventInfo['attendees'][$attendee]) ? array_keys($oldEventInfo['attendees'][$attendee]['instances']) : [];
-			$newAttendeeInstances = array_keys($eventInfo['attendees'][$attendee]['instances']);
+			$newAttendeeInstances = array_keys($significanceEventInfo['attendees'][$attendee]['instances'] ?? []);
 
 			$significantChange
 				= $eventInfo['attendees'][$attendee]['forceSend'] === 'REQUEST'
 				|| count($oldAttendeeInstances) !== count($newAttendeeInstances)
 				|| count(array_diff($oldAttendeeInstances, $newAttendeeInstances)) > 0
-				|| $oldEventInfo['significantChangeHash'] !== $eventInfo['significantChangeHash'];
+				|| $oldEventInfo['significantChangeHash'] !== $significanceEventInfo['significantChangeHash'];
 
 			$messages[] = $this->generateMessage(
 				$instances, $organizerHref, $organizerName, $eventInfo['attendees'][$attendee], $objectId, $objectType, $objectSequence, 'REQUEST', $template, $significantChange
@@ -415,6 +416,77 @@ class TipBroker extends Broker {
 		}
 
 		return $messages;
+	}
+
+	/**
+	 * Returns the event info without new recurrence instances that only store participation status,
+	 * such as the instance created when a reply to a single occurrence is processed.
+	 *
+	 * Such an instance starts at its recurrence id and has the same duration, significant properties
+	 * and attendees as the master.
+	 */
+	protected function withoutPartstatOnlyInstances(VCalendar $calendar, array $eventInfo, array $oldEventInfo): array {
+		if (!isset($eventInfo['instances']['master'], $oldEventInfo['instances']['master'])) {
+			return $eventInfo;
+		}
+		$newInstances = array_diff_key($eventInfo['instances'], $oldEventInfo['instances']);
+		if ($newInstances === []) {
+			return $eventInfo;
+		}
+		$master = $eventInfo['instances']['master'];
+		$masterReader = new EventReader($master);
+		$masterDuration = $masterReader->endDateTime()->getTimestamp() - $masterReader->startDateTime()->getTimestamp();
+		$properties = array_diff($this->significantChangeProperties, ['DTSTART', 'DTEND', 'DURATION', 'DUE', 'RRULE', 'RDATE', 'EXDATE']);
+
+		$partstatOnlyInstances = [];
+		foreach ($newInstances as $instanceId => $instance) {
+			$reader = new EventReader($instance);
+			if ($reader->startDateTime()->getTimestamp() === $this->getRecurrenceKey($instance)
+				&& $reader->endDateTime()->getTimestamp() - $reader->startDateTime()->getTimestamp() === $masterDuration
+				&& $this->getPropertyValues($instance, $properties) === $this->getPropertyValues($master, $properties)
+				&& $this->getAttendeeAddresses($instance) === $this->getAttendeeAddresses($master)) {
+				$partstatOnlyInstances[$instanceId] = true;
+			}
+		}
+		if ($partstatOnlyInstances === []) {
+			return $eventInfo;
+		}
+
+		$significanceCalendar = clone $calendar;
+		foreach ($significanceCalendar->select('VEVENT') as $vevent) {
+			if (isset($vevent->{'RECURRENCE-ID'}) && isset($partstatOnlyInstances[$vevent->{'RECURRENCE-ID'}->getValue()])) {
+				$significanceCalendar->remove($vevent);
+			}
+		}
+		return $this->parseEventInfo($significanceCalendar);
+	}
+
+	/**
+	 * @param string[] $propertyNames
+	 * @return array<string, list<string>>
+	 */
+	protected function getPropertyValues(VEvent $vevent, array $propertyNames): array {
+		$values = [];
+		foreach ($propertyNames as $propertyName) {
+			foreach ($vevent->select($propertyName) as $property) {
+				$values[$propertyName][] = $property->getValue();
+			}
+		}
+		return $values;
+	}
+
+	/**
+	 * @return list<string>
+	 */
+	protected function getAttendeeAddresses(VEvent $vevent): array {
+		$addresses = [];
+		foreach ($vevent->select('ATTENDEE') as $attendee) {
+			if ($attendee instanceof CalAddress) {
+				$addresses[] = $attendee->getNormalizedValue();
+			}
+		}
+		sort($addresses);
+		return $addresses;
 	}
 
 	/**
