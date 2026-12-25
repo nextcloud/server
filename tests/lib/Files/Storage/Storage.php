@@ -12,6 +12,7 @@ use OC\Files\Cache\Watcher;
 use OC\Files\Storage\Wrapper\Wrapper;
 use OCP\Files\Storage\IStorage;
 use OCP\Files\Storage\IWriteStreamStorage;
+use PHPUnit\Framework\Attributes\Group;
 
 abstract class Storage extends \Test\TestCase {
 	/**
@@ -326,6 +327,7 @@ abstract class Storage extends \Test\TestCase {
 	 * Test whether checkUpdate properly returns false when there was
 	 * no change.
 	 */
+	#[Group('DB')]
 	public function testCheckUpdate(): void {
 		if ($this->instance instanceof Wrapper) {
 			$this->markTestSkipped('Cannot test update check on wrappers');

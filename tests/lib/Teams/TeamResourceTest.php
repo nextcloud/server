@@ -33,4 +33,19 @@ final class TeamResourceTest extends TestCase {
 		self::assertSame('/reference', $resource->getReferenceUrl());
 		self::assertSame('/reference', $resource->jsonSerialize()['referenceUrl']);
 	}
+
+	public function testResourceActionsAreDisabledByDefaultAndIndependentlyConfigurable(): void {
+		$provider = $this->createMock(ITeamResourceProvider::class);
+		$default = (new TeamResource($provider, '1', 'Resource', '/open'))->jsonSerialize();
+		self::assertFalse($default['canRename']);
+		self::assertFalse($default['canDelete']);
+
+		$rename = (new TeamResource($provider, '1', 'Resource', '/open', canRename: true))->jsonSerialize();
+		self::assertTrue($rename['canRename']);
+		self::assertFalse($rename['canDelete']);
+
+		$delete = (new TeamResource($provider, '1', 'Resource', '/open', canDelete: true))->jsonSerialize();
+		self::assertFalse($delete['canRename']);
+		self::assertTrue($delete['canDelete']);
+	}
 }

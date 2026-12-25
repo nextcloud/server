@@ -18,13 +18,13 @@ use OCP\IURLGenerator;
 use OCP\OCM\Events\LocalOCMDiscoveryEvent;
 use OCP\OCM\Events\OCMEndpointRequestEvent;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\LoggerInterface;
 use ReflectionClass;
 use Test\OCM\Listeners\LocalOCMDiscoveryTestEvent;
 use Test\OCM\Listeners\OCMEndpointRequestTestEvent;
 use Test\TestCase;
 
-#[\PHPUnit\Framework\Attributes\Group('DB')]
 class DiscoveryServiceTest extends TestCase {
 	private LoggerInterface $logger;
 	private RegistrationContext $context;
@@ -112,6 +112,7 @@ class DiscoveryServiceTest extends TestCase {
 		];
 	}
 
+	#[Group('DB')]
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataTestOCMRequest')]
 	public function testOCMRequest(string $path, int $expectedStatus, ?array $expectedResult): void {
 		$this->context->for('ocm-request-app')->registerEventListener(OCMEndpointRequestEvent::class, OCMEndpointRequestTestEvent::class);
@@ -124,6 +125,7 @@ class DiscoveryServiceTest extends TestCase {
 		}
 	}
 
+	#[Group('DB')]
 	#[\PHPUnit\Framework\Attributes\TestWith([true])]
 	#[\PHPUnit\Framework\Attributes\TestWith([false])]
 	public function testLocalBaseCapability(bool $fullDetails): void {
@@ -131,6 +133,7 @@ class DiscoveryServiceTest extends TestCase {
 		$this->assertEmpty(array_diff(['notifications', 'shares', 'exchange-token', 'protocol-object'], $local->getCapabilities()->toArray()));
 	}
 
+	#[Group('DB')]
 	public function testLocalCapabilitiesAdvertiseHttpSigByDefault(): void {
 		// `http-sig` is the OCM-spec flag signalling RFC 9421 support backed
 		// by the JWK Set published at the URL in `jwksUri`. Advertised
@@ -139,6 +142,7 @@ class DiscoveryServiceTest extends TestCase {
 		$this->assertTrue($local->hasCapability('http-sig'));
 	}
 
+	#[Group('DB')]
 	public function testLocalDiscoveryAdvertisesJwksUri(): void {
 		// scheme follows the instance base URL
 		$local = $this->discoveryService->getLocalOCMProvider();
@@ -149,6 +153,7 @@ class DiscoveryServiceTest extends TestCase {
 		$this->assertStringContainsString('cloud_federation_api/api/v1/jwks', $jwksUri);
 	}
 
+	#[Group('DB')]
 	public function testLocalAddedCapability(): void {
 		$this->context->for('ocm-capability-app')->registerEventListener(LocalOCMDiscoveryEvent::class, LocalOCMDiscoveryTestEvent::class);
 		$this->context->delegateEventListenerRegistrations($this->dispatcher);

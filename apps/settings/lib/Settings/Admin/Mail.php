@@ -93,7 +93,6 @@ class Mail implements IDelegatedSettings {
 		]);
 
 		Util::addScript('settings', 'admin-mail');
-		Util::addStyle('settings', 'admin-mail');
 		return new TemplateResponse('settings', 'settings/admin/additional-mail', renderAs: '');
 	}
 

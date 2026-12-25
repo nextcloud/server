@@ -568,6 +568,52 @@ $CONFIG = [
 	'token_auth_activity_update' => 60,
 
 	/**
+	 * Delete app passwords and other permanent tokens that have not been used for
+	 * this many seconds. Each use moves the date forward, so a client that keeps
+	 * syncing keeps its token. To cap the lifetime from the creation date
+	 * instead, use ``token_auth_max_lifetime``.
+	 *
+	 * Defaults to ``31536000`` (365 days)
+	 */
+	'token_auth_token_retention' => 60 * 60 * 24 * 365,
+
+	/**
+	 * Maximum lifetime in seconds of app passwords and other permanent tokens,
+	 * like the ones clients get through Login Flow v2 or OAuth2, counted from
+	 * their creation. Once expired, the token is rejected and the client has to
+	 * log in again, however often it is used. ``0`` means no limit.
+	 *
+	 * Unlike ``token_auth_token_retention``, activity does not extend it, and
+	 * OAuth2 refresh tokens can't renew it either. Users get a notification
+	 * 7 days and 24 hours before the expiration, and once it has expired. A
+	 * warning is skipped when the lifetime is not longer than its period.
+	 *
+	 * Only tokens created after setting this value are affected, existing tokens
+	 * keep their current expiration date.
+	 *
+	 * Expired tokens stay listed for ``token_auth_expired_token_retention``, so
+	 * users can still regenerate them in their security settings.
+	 *
+	 * Defaults to ``0``
+	 */
+	'token_auth_max_lifetime' => 0,
+
+	/**
+	 * Keep tokens past their expiration date for this many seconds before
+	 * deleting them. This covers tokens capped by ``token_auth_max_lifetime``
+	 * as well as OAuth2 and other tokens with an expiration date.
+	 *
+	 * During that time a client still sending the token is rejected without
+	 * counting as a failed login, users still see the token and can regenerate
+	 * it. Once deleted, the token is treated like a wrong password and counts
+	 * towards brute force protection, so keep this at least as long as devices
+	 * usually stay offline.
+	 *
+	 * Defaults to ``604800`` (7 days)
+	 */
+	'token_auth_expired_token_retention' => 60 * 60 * 24 * 7,
+
+	/**
 	 * Whether the brute force protection shipped with Nextcloud should be enabled or not.
 	 *
 	 * WARNING: Disabling this is discouraged for security reasons.
@@ -660,21 +706,40 @@ $CONFIG = [
 	'auth.webauthn.enabled' => true,
 
 	/**
-	 * Whether encrypted passwords should be stored in the database
+	 * Whether recoverable login passwords should be stored in authentication-token
+	 * records.
 	 *
-	 * The passwords are only decrypted using the login token stored uniquely in the
-	 * clients and allow connecting to external storages, autoconfiguring mail accounts in
-	 * the mail app, and periodically checking if the password is still valid.
+	 * When enabled and the login password is available to Nextcloud, a separate,
+	 * reversibly encrypted copy of the password is stored in the server-side records
+	 * associated with the user's authentication tokens. This is separate from the
+	 * one-way password hash used for account authentication.
 	 *
-	 * This might be desirable to disable this functionality when using one-time
-	 * passwords or when having a password policy enforcing long passwords (> 300
-	 * characters).
+	 * The recoverable password copy is used for features that require the original
+	 * login credentials, such as connecting to external storage, autoconfiguring
+	 * accounts in the Mail app, and periodically checking whether a password remains
+	 * valid.
 	 *
-	 * By default, the passwords are stored encrypted in the database.
+	 * A recoverable password is encrypted using an RSA key pair associated with its
+	 * authentication-token record. Passwords longer than 214 bytes require a larger
+	 * RSA key, which increases token-generation overhead.
 	 *
-	 * WARNING: If disabled, password changes on the user backend (e.g., on LDAP) no
-	 * longer log connected clients out automatically. Users can still disconnect
-	 * the clients by deleting the app token from the security settings.
+	 * Administrators may wish to disable this option when users routinely use very
+	 * long passwords (215 to 469 bytes), when one-time login credentials should not
+	 * be stored, or when deployed authentication flows do not require password
+	 * recovery. Disabling it prevents the recoverable password copy from being stored
+	 * and avoids password-length-related RSA key-size increases. However, operations
+	 * that require Nextcloud to have access to the original login password will no
+	 * longer work.
+	 *
+	 * NOTE: Nextcloud enforces a maximum account password length of 469 bytes whether
+	 * this option is enabled or disabled.
+	 *
+	 * WARNING: If disabled, password changes made directly in an external user
+	 * backend, such as LDAP, no longer automatically invalidate connected clients.
+	 * Users can still disconnect clients by deleting their app tokens from the
+	 * security settings.
+	 *
+	 * Defaults to ``true``.
 	 */
 	'auth.storeCryptedPassword' => true,
 
@@ -1746,12 +1811,18 @@ $CONFIG = [
 	 * The maximum width, in pixels, of a preview. A value of ``null`` means there
 	 * is no limit.
 	 *
+	 * Previews of files that are not images (e.g. PDFs, office documents and videos) are
+	 * additionally limited to 1024 pixels.
+	 *
 	 * Defaults to ``4096``
 	 */
 	'preview_max_x' => 4096,
 	/**
 	 * The maximum height, in pixels, of a preview. A value of ``null`` means there
 	 * is no limit.
+	 *
+	 * Previews of files that are not images (e.g. PDFs, office documents and videos) are
+	 * additionally limited to 1024 pixels.
 	 *
 	 * Defaults to ``4096``
 	 */
@@ -2476,6 +2547,9 @@ $CONFIG = [
 			'timeout' => 0,
 			// optional: use the CA bundle managed by Nextcloud instead of the system bundle. Default: false
 			'use_nextcloud_bundle' => false,
+			// optional: let clients download files directly from Azure with short-lived read-only
+			// shared access signatures instead of through Nextcloud. Default: false
+			'use_presigned_url' => false,
 		],
 	],
 
@@ -3012,9 +3086,9 @@ $CONFIG = [
 	 *
 	 *      occ files_external:create /mountpoint local null::null -c datadir=/path/to/data
 	 *
-	 * Defaults to ``true``
+	 * Defaults to ``false``
 	 */
-	'files_external_allow_create_new_local' => true,
+	'files_external_allow_create_new_local' => false,
 
 	/**
 	 * Specify how often the local filesystem (Nextcloud data/ directory and NFS

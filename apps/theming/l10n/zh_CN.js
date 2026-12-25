@@ -111,6 +111,7 @@ OC.L10N.register(
     "Could not set primary color" : "无法设置主要颜色",
     "Set a primary color to highlight important elements. The color used for elements such as primary buttons might differ a bit as it gets adjusted to fulfill accessibility requirements." : "设置主要颜色以突出显示重要元素。用于主要按钮等元素的颜色可能会有所不同，因为它会被调整以满足无障碍要求。",
     "Reset primary color" : "重置主要颜色",
+    "{time} seconds" : "{time} 秒",
     "Reset to default" : "重置为默认设置",
     "Non image file selected" : "未选择图片文件",
     "Failed to upload image" : "无法上传图片",

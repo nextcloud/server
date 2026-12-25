@@ -9,12 +9,16 @@ declare(strict_types=1);
 
 namespace Test\Authentication\Token;
 
+use OC\AppFramework\Bootstrap\Coordinator;
+use OC\AppFramework\Bootstrap\RegistrationContext;
 use OC\Authentication\Token\GrantableApps;
 use OCP\App\IAppManager;
+use OCP\Authentication\Token\ITokenScopeProvider;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
+use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
 class GrantableAppsTest extends TestCase {
@@ -35,13 +39,32 @@ class GrantableAppsTest extends TestCase {
 		$appManager->method('getAppIcon')->willReturnCallback(static fn (string $app): ?string => $app === 'deck' ? 'deck.svg' : null);
 		$urlGenerator = $this->createMock(IURLGenerator::class);
 		$urlGenerator->method('imagePath')->with('core', 'places/default-app-icon.svg')->willReturn('default.svg');
-		$grantableApps = new GrantableApps($appManager, $userSession, $l10nFactory, $urlGenerator);
+
+		$deckScopes = $this->createMock(ITokenScopeProvider::class);
+		$deckScopes->method('getScopes')->willReturn([
+			['id' => 'cards:read', 'name' => 'Boards and cards'],
+			['id' => 'cards:write'],
+		]);
+		$this->overwriteService('DeckTokenScopes', $deckScopes);
+		$talkScopes = $this->createMock(ITokenScopeProvider::class);
+		$talkScopes->method('getScopes')->willThrowException(new \RuntimeException());
+		$this->overwriteService('TalkTokenScopes', $talkScopes);
+		$context = new RegistrationContext($this->createMock(LoggerInterface::class));
+		$context->registerTokenScopeProvider('deck', 'DeckTokenScopes');
+		$context->registerTokenScopeProvider('spreed', 'TalkTokenScopes');
+		$context->registerTokenScopeProvider('files', 'NeverLoaded');
+		$coordinator = $this->createMock(Coordinator::class);
+		$coordinator->method('getRegistrationContext')->willReturn($context);
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())->method('error');
+
+		$grantableApps = new GrantableApps($appManager, $userSession, $l10nFactory, $urlGenerator, $coordinator, $logger);
 
 		$this->assertSame([
-			['id' => 'activity', 'name' => 'activity', 'icon' => 'default.svg'],
-			['id' => 'deck', 'name' => 'Deck', 'icon' => 'deck.svg'],
-			['id' => 'spreed', 'name' => 'Talk', 'icon' => 'default.svg'],
-			['id' => 'circles', 'name' => 'Teams', 'icon' => 'default.svg'],
+			['id' => 'activity', 'name' => 'activity', 'icon' => 'default.svg', 'scopes' => []],
+			['id' => 'deck', 'name' => 'Deck', 'icon' => 'deck.svg', 'scopes' => [['id' => 'deck:cards:read', 'name' => 'Boards and cards']]],
+			['id' => 'spreed', 'name' => 'Talk', 'icon' => 'default.svg', 'scopes' => []],
+			['id' => 'circles', 'name' => 'Teams', 'icon' => 'default.svg', 'scopes' => []],
 		], $grantableApps->entries());
 		$this->assertSame(['spreed', 'circles', 'deck', 'activity'], $grantableApps->getAppIds());
 	}
@@ -49,7 +72,7 @@ class GrantableAppsTest extends TestCase {
 	public function testNothingWithoutUser(): void {
 		$userSession = $this->createMock(IUserSession::class);
 		$userSession->method('getUser')->willReturn(null);
-		$grantableApps = new GrantableApps($this->createMock(IAppManager::class), $userSession, $this->createMock(IFactory::class), $this->createMock(IURLGenerator::class));
+		$grantableApps = $this->createInstanceWithMocks(GrantableApps::class, ['userSession' => $userSession]);
 
 		$this->assertSame([], $grantableApps->getAppIds());
 		$this->assertSame([], $grantableApps->entries());

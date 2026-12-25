@@ -221,11 +221,11 @@ class Manager {
 			$this->sendFeedbackToRemote($externalShare, 'accept');
 			$event = new FederatedShareAddedEvent($externalShare->getRemote());
 			$this->eventDispatcher->dispatchTyped($event);
-			$this->eventDispatcher->dispatchTyped(new InvalidateMountCacheEvent($user));
 			$result = true;
 		}
 
 		if ($result) {
+			$this->eventDispatcher->dispatchTyped(new InvalidateMountCacheEvent($user));
 			$this->logRemoteShareDecision($externalShare, $user, 'accepted', 'files_sharing.remote_share.accepted');
 		}
 
@@ -261,6 +261,7 @@ class Manager {
 		}
 
 		if ($result) {
+			$this->eventDispatcher->dispatchTyped(new InvalidateMountCacheEvent($user));
 			$this->logRemoteShareDecision($externalShare, $user, 'declined', 'files_sharing.remote_share.declined');
 		}
 

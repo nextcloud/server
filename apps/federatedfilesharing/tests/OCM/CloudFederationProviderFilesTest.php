@@ -24,8 +24,13 @@ use OCP\Federation\ICloudFederationFactory;
 use OCP\Federation\ICloudFederationProviderManager;
 use OCP\Federation\ICloudFederationShare;
 use OCP\Federation\ICloudIdManager;
+use OCP\Files\File;
+use OCP\Files\Folder;
 use OCP\Files\IFilenameValidator;
+use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
+use OCP\Files\IUserFolder;
+use OCP\Files\Node;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
@@ -41,8 +46,11 @@ use OCP\OCM\IOCMDiscoveryService;
 use OCP\OCM\IOCMProvider;
 use OCP\OCM\OCMCapabilities;
 use OCP\Security\Signature\ISignatureManager;
+use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IManager;
 use OCP\Share\IProviderFactory;
+use OCP\Share\IShare;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
@@ -77,6 +85,7 @@ class CloudFederationProviderFilesTest extends TestCase {
 	private ISignatureManager&MockObject $signatureManager;
 	private OCMSignatoryManager&MockObject $signatoryManager;
 	private IAppConfig&MockObject $appConfig;
+	private IRootFolder&MockObject $rootFolder;
 
 	private CloudFederationProviderFiles $provider;
 
@@ -107,6 +116,7 @@ class CloudFederationProviderFilesTest extends TestCase {
 		$this->signatureManager = $this->createMock(ISignatureManager::class);
 		$this->signatoryManager = $this->createMock(OCMSignatoryManager::class);
 		$this->appConfig = $this->createMock(IAppConfig::class);
+		$this->rootFolder = $this->createMock(IRootFolder::class);
 
 		$this->provider = new CloudFederationProviderFiles(
 			$this->appManager,
@@ -133,6 +143,7 @@ class CloudFederationProviderFilesTest extends TestCase {
 			$this->signatureManager,
 			$this->signatoryManager,
 			$this->appConfig,
+			$this->rootFolder,
 		);
 	}
 
@@ -398,7 +409,6 @@ class CloudFederationProviderFilesTest extends TestCase {
 		$this->activityManager->expects($this->exactly($recipients))
 			->method('publish')
 			->with($event);
-		$this->overwriteService(IActivityManager::class, $this->activityManager);
 	}
 
 	public function testShareReceivedActivityLinksToPendingShares(): void {
@@ -453,5 +463,79 @@ class CloudFederationProviderFilesTest extends TestCase {
 		$this->externalShareManager->expects($this->once())->method('acceptShare');
 
 		$this->provider->shareReceived($this->buildShare());
+	}
+
+	public static function dataAcceptShareActivity(): array {
+		return [
+			'file' => [File::class, '/Documents/report.txt', ['dir' => '/Documents', 'scrollto' => '/Documents/report.txt']],
+			'folder' => [Folder::class, '/Documents', ['dir' => '/Documents']],
+		];
+	}
+
+	/**
+	 * @param class-string<Node> $nodeClass
+	 */
+	#[DataProvider('dataAcceptShareActivity')]
+	public function testAcceptShareActivityPointsToTheSharedNode(string $nodeClass, string $relativePath, array $expectedArgs): void {
+		$this->expectAcceptShareActivity($relativePath, $expectedArgs);
+
+		$node = $this->createMock($nodeClass);
+		$node->method('getPath')->willReturn('/owner/files' . $relativePath);
+		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->method('getFirstNodeById')->with(42)->willReturn($node);
+		$userFolder->method('getRelativePath')->with('/owner/files' . $relativePath)->willReturn($relativePath);
+		$this->rootFolder->method('getUserFolder')->with('owner')->willReturn($userFolder);
+
+		self::invokePrivate($this->provider, 'executeAcceptShare', [$this->buildLocalShare()]);
+	}
+
+	public function testAcceptShareWithoutAccessToTheSharedNode(): void {
+		$this->activityManager->expects($this->never())->method('publish');
+
+		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->method('getFirstNodeById')->with(42)->willReturn(null);
+		$this->rootFolder->method('getUserFolder')->with('owner')->willReturn($userFolder);
+
+		$this->expectException(ShareNotFound::class);
+		self::invokePrivate($this->provider, 'executeAcceptShare', [$this->buildLocalShare()]);
+	}
+
+	private function buildLocalShare(): IShare {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('owner');
+		$this->userManager->method('get')->with('owner')->willReturn($user);
+
+		$sharedNode = $this->createMock(File::class);
+		$sharedNode->method('getId')->willReturn(42);
+		$share = $this->createMock(IShare::class);
+		$share->method('getShareOwner')->willReturn('owner');
+		$share->method('getSharedWith')->willReturn('recipient@example.com');
+		$share->method('getNode')->willReturn($sharedNode);
+		return $share;
+	}
+
+	private function expectAcceptShareActivity(string $file, array $expectedArgs): void {
+		$this->urlGenerator->expects($this->once())
+			->method('linkTo')
+			->with('files', 'index.php', $expectedArgs)
+			->willReturn('/index.php/apps/files');
+		$this->urlGenerator->method('getAbsoluteURL')
+			->with('/index.php/apps/files')
+			->willReturn('https://local.example.com/index.php/apps/files');
+
+		$event = $this->createMock(IEvent::class);
+		foreach (['setApp', 'setType', 'setSubject', 'setAffectedUser'] as $method) {
+			$event->method($method)->willReturnSelf();
+		}
+		$event->expects($this->once())
+			->method('setObject')
+			->with('files', 42, $file)
+			->willReturnSelf();
+		$event->expects($this->once())
+			->method('setLink')
+			->with('https://local.example.com/index.php/apps/files')
+			->willReturnSelf();
+		$this->activityManager->method('generateEvent')->willReturn($event);
+		$this->activityManager->expects($this->once())->method('publish')->with($event);
 	}
 }

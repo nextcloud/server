@@ -39,4 +39,7 @@ final class AccessToken {
 
 	#[Column(name: 'token_count', type: ColumnType::Bigint, default: 0)]
 	public int $tokenCount = 0;
+
+	#[Column(name: 'code_challenge', type: ColumnType::String, length: 128, nullable: true)]
+	public ?string $codeChallenge = null;
 }

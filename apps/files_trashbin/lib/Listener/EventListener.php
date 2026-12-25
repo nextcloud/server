@@ -12,6 +12,7 @@ namespace OCA\Files_Trashbin\Listener;
 use OCA\Files_Trashbin\Storage;
 use OCA\Files_Trashbin\Trash\ITrashManager;
 use OCA\Files_Trashbin\Trashbin;
+use OCP\App\IAppManager;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\EventDispatcher\IEventListener;
@@ -36,6 +37,8 @@ class EventListener implements IEventListener {
 		private readonly IEventDispatcher $eventDispatcher,
 		private readonly LoggerInterface $logger,
 		private readonly ITrashManager $trashManager,
+		private readonly Trashbin $trashbin,
+		private readonly IAppManager $appManager,
 		private readonly ?string $userId = null,
 	) {
 	}
@@ -56,13 +59,13 @@ class EventListener implements IEventListener {
 
 			$user = $this->userManager->get($this->userId);
 			if ($user) {
-				Trashbin::resizeTrash($trashRoot, $user);
+				$this->trashbin->resizeTrash($trashRoot, $user);
 			}
 		}
 
 		// Clean up user specific settings if user gets deleted
 		if ($event instanceof BeforeUserDeletedEvent) {
-			Trashbin::deleteUser($event->getUser()->getUID());
+			$this->trashbin->deleteUser($event->getUser()->getUID());
 		}
 
 		if ($event instanceof BeforeFileSystemSetupEvent) {
@@ -77,6 +80,7 @@ class EventListener implements IEventListener {
 						$this->eventDispatcher,
 						$this->rootFolder,
 						$this->request,
+						$this->appManager,
 					);
 				},
 				1);

@@ -8,9 +8,9 @@
 
 namespace OC\Core\Command\User;
 
-use OC\Files\Filesystem;
 use OCA\Settings\Mailer\NewUserMailHelper;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\ISetupManager;
 use OCP\IAppConfig;
 use OCP\IGroup;
 use OCP\IGroupManager;
@@ -36,6 +36,7 @@ class Add extends Command {
 		private NewUserMailHelper $mailHelper,
 		private IEventDispatcher $eventDispatcher,
 		private ISecureRandom $secureRandom,
+		private ISetupManager $setupManager,
 	) {
 		parent::__construct();
 	}
@@ -152,7 +153,7 @@ class Add extends Command {
 		if (!empty($groups)) {
 			// Make sure we init the Filesystem for the user, in case we need to
 			// init some group shares.
-			Filesystem::init($user->getUID(), '');
+			$this->setupManager->setupForUser($user);
 		}
 
 		foreach ($groups as $groupName) {

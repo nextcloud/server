@@ -71,6 +71,7 @@ OC.L10N.register(
     "Ownership transfer done" : "Передача владения завершена",
     "Your ownership transfer of {path} to {user} has completed." : "Владение {path} передано пользователю {user}.",
     "The ownership transfer of {path} from {user} has completed." : "Пользователь {user} передал(а) вам владение {path}.",
+    "File or folder" : "Файл или папка",
     "Name" : "Имя",
     "Owner" : "Владелец",
     "Path" : "Путь",

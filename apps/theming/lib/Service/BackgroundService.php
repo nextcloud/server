@@ -11,6 +11,7 @@ namespace OCA\Theming\Service;
 
 use InvalidArgumentException;
 use OCA\Theming\AppInfo\Application;
+use OCP\Color;
 use OCP\Files\File;
 use OCP\Files\IAppData;
 use OCP\Files\IRootFolder;
@@ -242,9 +243,10 @@ class BackgroundService {
 		if ($handle === false) {
 			throw new InvalidArgumentException('Invalid image file');
 		}
-		$this->getAppDataFolder()->newFile('background.jpg', $handle);
+		$this->getAppDataFolder($userId)->newFile('background.jpg', $handle);
 
-		$this->recalculateMeanColor();
+		$this->recalculateMeanColor($userId);
+		$this->config->setUserValue($userId, Application::APP_ID, 'background_image', self::BACKGROUND_CUSTOM);
 	}
 
 	public function recalculateMeanColor(?string $userId = null): void {
@@ -258,9 +260,8 @@ class BackgroundService {
 
 		$meanColor = $this->calculateMeanColor($image);
 		if ($meanColor !== false) {
-			$this->setColorBackground($meanColor);
+			$this->config->setUserValue($userId, Application::APP_ID, 'background_color', $meanColor);
 		}
-		$this->config->setUserValue($userId, Application::APP_ID, 'background_image', self::BACKGROUND_CUSTOM);
 	}
 
 	/**
@@ -305,7 +306,7 @@ class BackgroundService {
 		$background = $this->config->getUserValue($userId, Application::APP_ID, 'background_image', self::BACKGROUND_DEFAULT);
 		if ($background === self::BACKGROUND_CUSTOM) {
 			try {
-				return $this->getAppDataFolder()->getFile('background.jpg');
+				return $this->getAppDataFolder($userId)->getFile('background.jpg');
 			} catch (NotFoundException|NotPermittedException $e) {
 				return null;
 			}
@@ -338,19 +339,6 @@ class BackgroundService {
 	 * It only takes the upper part into account so that a matching text color can be derived for the app menu
 	 */
 	private function calculateMeanColor(Image $image): false|string {
-		/**
-		 * Small helper to ensure one channel is returned as 8byte hex
-		 */
-		function toHex(int $channel): string {
-			$hex = dechex($channel);
-			return match (strlen($hex)) {
-				0 => '00',
-				1 => '0' . $hex,
-				2 => $hex,
-				default => 'ff',
-			};
-		}
-
 		$tempImage = new Image();
 
 		// Crop to only analyze top bar
@@ -383,10 +371,11 @@ class BackgroundService {
 				$blues[] = $value & 0xFF;
 			}
 		}
-		$meanColor = '#' . toHex((int)(array_sum($reds) / count($reds)));
-		$meanColor .= toHex((int)(array_sum($greens) / count($greens)));
-		$meanColor .= toHex((int)(array_sum($blues) / count($blues)));
-		return $meanColor;
+		return (new Color(
+			(int)(array_sum($reds) / count($reds)),
+			(int)(array_sum($greens) / count($greens)),
+			(int)(array_sum($blues) / count($blues)),
+		))->name();
 	}
 
 	/**

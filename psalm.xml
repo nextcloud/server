@@ -134,6 +134,7 @@
 		<file name="build/stubs/psr_container.php"/>
 		<file name="build/stubs/redis.php"/>
 		<file name="build/stubs/redis_cluster.php"/>
+		<file name="build/stubs/sapi.php"/>
 		<file name="build/stubs/sftp.php"/>
 		<file name="build/stubs/sodium.php"/>
 		<file name="build/stubs/ssh2.php"/>

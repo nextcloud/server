@@ -69,6 +69,11 @@ final class TeamShareRecipientType extends AShareRecipientTypeSearchCollaborator
 	}
 
 	#[\Override]
+	public function getUsers(string $recipient): array {
+		return $this->getTeamManager()->getLocalMembersOfTeam($recipient, null);
+	}
+
+	#[\Override]
 	public function getRecipientDisplayName(string $recipient, ?string $instance): ?string {
 		if ($instance !== null) {
 			return null;

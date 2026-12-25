@@ -8,6 +8,7 @@
 namespace OC\Repair\Owncloud;
 
 use OC\Authentication\Token\IProvider as ITokenProvider;
+use OC\Authentication\Token\TokenOrigin;
 use OC\DB\Connection;
 use OC\DB\SchemaWrapper;
 use OCA\OAuth2\Db\AccessToken;
@@ -234,6 +235,7 @@ class MigrateOauthTables implements IRepairStep {
 					"oc_migrated_client{$clientId}_t{$now}_i$index",
 					IToken::PERMANENT_TOKEN,
 					IToken::DO_NOT_REMEMBER,
+					origin: TokenOrigin::OAuth2,
 				);
 				$authToken->setExpires($now - 3600);
 				$this->tokenProvider->updateToken($authToken);

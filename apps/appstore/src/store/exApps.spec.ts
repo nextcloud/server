@@ -18,7 +18,7 @@ const showError = vi.hoisted(() => vi.fn())
 vi.mock('@nextcloud/dialogs', () => ({ showError }))
 
 const spawnDialog = vi.hoisted(() => vi.fn())
-vi.mock('@nextcloud/vue', () => ({ spawnDialog }))
+vi.mock('@nextcloud/vue/functions/dialog', () => ({ spawnDialog }))
 vi.mock('../components/DaemonSelectionDialog/DaemonSelectionDialog.vue', () => ({ default: {} }))
 
 const confirmPassword = vi.hoisted(() => vi.fn())

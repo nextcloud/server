@@ -16,6 +16,7 @@ import { action as deleteAction } from '../actions/deleteAction.ts'
 import { useActiveStore } from '../store/active.ts'
 import { useFilesStore } from '../store/files.ts'
 import { pinia } from '../store/index.ts'
+import { useSelectionStore } from '../store/selection.ts'
 import { useUserConfigStore } from '../store/userconfig.ts'
 import { useHotKeys } from './useHotKeys.ts'
 
@@ -109,6 +110,7 @@ describe('HotKeysService testing', () => {
 
 		const files = useFilesStore(pinia)
 		files.setRoot({ service: 'files', root })
+		useSelectionStore(pinia).reset()
 
 		// Setting the view first as it reset the active node
 		activeStore.activeView = view
@@ -156,6 +158,51 @@ describe('HotKeysService testing', () => {
 
 		expect(deleteAction.exec).toHaveBeenCalledOnce()
 		expect(deleteAction.exec).toHaveBeenCalledWith(expect.objectContaining({ trigger: 'hotkey' }))
+	})
+
+	it('runs the action on the selection rather than the focused node', () => {
+		const selected = [2, 3].map((id) => new File({
+			id: 10 + id,
+			source: `https://cloud.domain.com/remote.php/dav/files/admin/selected-${id}.txt`,
+			root: '/files/admin',
+			owner: 'admin',
+			mime: 'text/plain',
+			permissions: Permission.ALL,
+		}))
+		useFilesStore(pinia).updateNodes(selected)
+		useSelectionStore(pinia).set(selected.map((node) => node.source))
+
+		component.unmount()
+		registerFileAction(deleteAction)
+		component = mount(TestComponent)
+
+		dispatchEvent({ key: 'Delete', code: 'Delete' })
+
+		expect(deleteAction.exec).not.toHaveBeenCalled()
+		expect(deleteAction.execBatch).toHaveBeenCalledOnce()
+		expect(deleteAction.execBatch).toHaveBeenCalledWith(expect.objectContaining({ nodes: selected, trigger: 'hotkey' }))
+	})
+
+	it('runs the action on a single selected node rather than the focused node', () => {
+		const selected = new File({
+			id: 12,
+			source: 'https://cloud.domain.com/remote.php/dav/files/admin/selected.txt',
+			root: '/files/admin',
+			owner: 'admin',
+			mime: 'text/plain',
+			permissions: Permission.ALL,
+		})
+		useFilesStore(pinia).updateNodes([selected])
+		useSelectionStore(pinia).set([selected.source])
+
+		component.unmount()
+		registerFileAction(deleteAction)
+		component = mount(TestComponent)
+
+		dispatchEvent({ key: 'Delete', code: 'Delete' })
+
+		expect(deleteAction.exec).toHaveBeenCalledOnce()
+		expect(deleteAction.exec).toHaveBeenCalledWith(expect.objectContaining({ nodes: [selected] }))
 	})
 
 	// actions implemented by the composable

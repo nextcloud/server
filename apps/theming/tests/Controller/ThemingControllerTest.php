@@ -789,7 +789,7 @@ class ThemingControllerTest extends TestCase {
 			->method('getName')
 			->willReturn('Nextcloud');
 		$this->urlGenerator
-			->expects($this->once())
+			->expects($this->exactly(2))
 			->method('getBaseUrl')
 			->willReturn('localhost');
 		$this->urlGenerator
@@ -807,6 +807,7 @@ class ThemingControllerTest extends TestCase {
 		$response = new JSONResponse([
 			'name' => 'Nextcloud',
 			'start_url' => 'localhost',
+			'scope' => 'localhost',
 			'icons'
 				=> [
 					[

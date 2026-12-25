@@ -196,6 +196,7 @@ abstract class AUserDataOCSController extends OCSController {
 		$data[self::USER_FIELD_NOTIFICATION_EMAIL] = $targetUserObject->getPrimaryEMailAddress();
 
 		$backend = $targetUserObject->getBackend();
+		$data['displayLabel'] = $targetUserObject->getDisplayLabel();
 		$data['backendCapabilities'] = [
 			'setDisplayName' => $backend instanceof ISetDisplayNameBackend || $backend->implementsActions(Backend::SET_DISPLAYNAME),
 			'setPassword' => $backend instanceof ISetPasswordBackend || $backend->implementsActions(Backend::SET_PASSWORD),
@@ -351,7 +352,10 @@ abstract class AUserDataOCSController extends OCSController {
 					self::USER_FIELD_QUOTA => $storage['quota'],
 				];
 			} else {
-				$userFileInfo = $this->rootFolder->getUserFolder($userId)->getStorage()->getCache()->get('');
+				// Only files/ counts against the quota. On object store the home root
+				// also holds files_trashbin, files_versions and uploads.
+				$userFolder = $this->rootFolder->getUserFolder($userId);
+				$userFileInfo = $userFolder->getStorage()->getCache()->get($userFolder->getInternalPath());
 				$used = $userFileInfo->getSize();
 
 				if ($quota > 0) {

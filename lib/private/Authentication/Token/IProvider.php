@@ -27,6 +27,7 @@ interface IProvider {
 	 * @param string $name Name will be trimmed to 120 chars when longer
 	 * @param int $type token type
 	 * @param int $remember whether the session token should be used for remember-me
+	 * @param TokenOrigin|null $origin what created the token
 	 * @return OCPIToken
 	 * @throws \RuntimeException when OpenSSL reports a problem
 	 */
@@ -39,6 +40,7 @@ interface IProvider {
 		int $remember = OCPIToken::DO_NOT_REMEMBER,
 		?array $scope = null,
 		?int $expires = null,
+		?TokenOrigin $origin = null,
 	): OCPIToken;
 
 	/**

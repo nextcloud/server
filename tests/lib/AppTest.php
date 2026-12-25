@@ -24,12 +24,13 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Server;
 use OCP\ServerVersion;
+use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\LoggerInterface;
 
 /**
  * Class AppTest
  */
-#[\PHPUnit\Framework\Attributes\Group('DB')]
+#[Group('DB')]
 class AppTest extends \Test\TestCase {
 	public const TEST_USER1 = 'user1';
 	public const TEST_USER2 = 'user2';
@@ -45,6 +46,7 @@ class AppTest extends \Test\TestCase {
 	private static IGroup $group2;
 
 	public static function setUpBeforeClass(): void {
+		parent::setUpBeforeClass();
 		$userManager = Server::get(IUserManager::class);
 		$groupManager = Server::get(IGroupManager::class);
 
@@ -67,6 +69,7 @@ class AppTest extends \Test\TestCase {
 
 		self::$group1->delete();
 		self::$group2->delete();
+		parent::tearDownAfterClass();
 	}
 
 	/**

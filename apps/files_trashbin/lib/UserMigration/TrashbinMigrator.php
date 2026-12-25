@@ -10,11 +10,12 @@ declare(strict_types=1);
 namespace OCA\Files_Trashbin\UserMigration;
 
 use OCA\Files_Trashbin\AppInfo\Application;
+use OCA\Files_Trashbin\Db\TrashMetadata;
+use OCA\Files_Trashbin\Db\TrashMetadataMapper;
 use OCA\Files_Trashbin\Trashbin;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
-use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IUser;
 use OCP\UserMigration\IExportDestination;
@@ -34,8 +35,8 @@ class TrashbinMigrator implements IMigrator, ISizeEstimationMigrator {
 
 	public function __construct(
 		protected IRootFolder $root,
-		protected IDBConnection $dbc,
 		protected IL10N $l10n,
+		protected TrashMetadataMapper $metadataMapper,
 	) {
 	}
 
@@ -75,12 +76,8 @@ class TrashbinMigrator implements IMigrator, ISizeEstimationMigrator {
 			$exportDestination->copyFolder($trashbinFolder, static::PATH_FILES_FOLDER);
 			$originalLocations = [];
 			// TODO Export all extra data and bump migrator to v2
-			foreach (Trashbin::getExtraData($uid) as $filename => $extraData) {
-				$locationData = [];
-				foreach ($extraData as $timestamp => ['location' => $location]) {
-					$locationData[$timestamp] = $location;
-				}
-				$originalLocations[$filename] = $locationData;
+			foreach ($this->metadataMapper->findAllForUser($uid) as $metadata) {
+				$originalLocations[$metadata->name][$metadata->getTimestamp()] = $metadata->location;
 			}
 			$exportDestination->addFileContents(static::PATH_LOCATIONS_FILE, json_encode($originalLocations));
 		} catch (NotFoundException $e) {
@@ -120,23 +117,14 @@ class TrashbinMigrator implements IMigrator, ISizeEstimationMigrator {
 				throw new UserMigrationException('Could not import trashbin.', 0, $e);
 			}
 			$locations = json_decode($importSource->getFileContents(static::PATH_LOCATIONS_FILE), true, 512, JSON_THROW_ON_ERROR);
-			$qb = $this->dbc->getQueryBuilder();
-			$qb->insert('files_trash')
-				->values([
-					'id' => $qb->createParameter('id'),
-					'timestamp' => $qb->createParameter('timestamp'),
-					'location' => $qb->createParameter('location'),
-					'user' => $qb->createNamedParameter($uid),
-				]);
-			foreach ($locations as $id => $fileLocations) {
+			foreach ($locations as $name => $fileLocations) {
 				foreach ($fileLocations as $timestamp => $location) {
-					$qb
-						->setParameter('id', $id)
-						->setParameter('timestamp', $timestamp)
-						->setParameter('location', $location)
-					;
-
-					$qb->executeStatement();
+					try {
+						$fileId = $trashbinFolder->get('files/' . Trashbin::getTrashFilename((string)$name, (int)$timestamp))->getId();
+					} catch (NotFoundException) {
+						$fileId = null;
+					}
+					$this->metadataMapper->insert(TrashMetadata::create($uid, (string)$name, (int)$timestamp, $location, null, $fileId));
 				}
 			}
 		} else {

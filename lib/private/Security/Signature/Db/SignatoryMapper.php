@@ -89,7 +89,7 @@ class SignatoryMapper extends QBMapper {
 	}
 
 	/**
-	 * @param Signatory $signator
+	 * @param Signatory $signatory
 	 */
 	public function updatePublicKey(Signatory $signatory): int {
 		$qb = $this->db->getQueryBuilder();
