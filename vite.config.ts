@@ -200,10 +200,11 @@ export default createAppConfig(Object.fromEntries(viteModuleEntries), {
 					disableDevLogs: true,
 					// Define runtime caching rules.
 					runtimeCaching: [{
-						// Match any preview file request
-						// /apps/files_trashbin/preview?fileId=156380&a=1
-						// /core/preview?fileId=155842&a=1
-						urlPattern: /^.*\/(apps|core)(\/[a-z-_]+)?\/preview.*/i,
+						// Match preview endpoints regardless of installation path.
+						// Covered: core, references, trash and versions.
+						// Photos has its own worker; dedicated public-share preview routes are excluded.
+						urlPattern: ({ url, sameOrigin }) => sameOrigin
+							&& /\/(?:core\/(?:preview(?:\.png)?|references\/preview\/[^/]+)|apps\/files_(?:trashbin|versions)\/preview)$/.test(url.pathname),
 
 						// Apply a strategy.
 						handler: 'CacheFirst',
