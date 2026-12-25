@@ -194,8 +194,12 @@ export default createAppConfig(Object.fromEntries(viteModuleEntries), {
 					skipWaiting: true,
 					inlineWorkboxRuntime: true,
 					sourcemap: false,
-					// skip precache
-					globPatterns: undefined,
+					// Don't precache build assets:
+					// Vite PWA defaults globDirectory to the build output.
+					// Select no files for precaching; other Workbox integrations may differ.
+					globPatterns: [],
+					// Vite PWA defaults navigateFallback to 'index.html'
+					navigateFallback: null,
 					// Increase perfs with less logging
 					disableDevLogs: true,
 					// Define runtime caching rules.
