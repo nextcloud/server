@@ -26,6 +26,10 @@ class OriginPolicy {
 	) {
 	}
 
+	public function isConfigured(): bool {
+		return $this->appConfig->getValueArray('core', self::CONFIG_ALLOWED_ORIGINS) !== [];
+	}
+
 	/**
 	 * The request's origin, or null for same-origin requests and requests without one
 	 */
