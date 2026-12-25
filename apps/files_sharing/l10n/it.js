@@ -398,6 +398,7 @@ OC.L10N.register(
     "Share not found" : "Condivisione non trovata",
     "Back to %s" : "Torna a %s",
     "Add to your Nextcloud" : "Aggiungi al tuo Nextcloud",
+    "Cannot share with a disabled account." : "Non puoi condividere con un account disabilitato.",
     "Group sharing is disabled by the administrator" : "La condivisione di gruppo è disabilitata dall'amministratore",
     "Public link sharing is disabled by the administrator" : "La condivisione pubblica di collegamenti è disabilitata dall'amministratore",
     "Sharing %1$s failed because the back end does not allow shares from type %2$s" : "Condivisione di %1$s non riuscita poiché il motore non consente condivisioni del tipo %2$s",

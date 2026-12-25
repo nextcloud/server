@@ -325,6 +325,7 @@ OC.L10N.register(
     "Confirm" : "Confirma",
     "Submit" : "Envia",
     "Rename group" : "Canvia el nom del grup",
+    "Delete group" : "Suprimeix el grup",
     "Default language" : "Llengua per defecte",
     "Common languages" : "Llengües freqüents",
     "Other languages" : "Altres llengües",
