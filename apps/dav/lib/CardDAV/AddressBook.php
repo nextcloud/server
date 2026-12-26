@@ -164,32 +164,22 @@ class AddressBook extends \Sabre\CardDAV\AddressBook implements IShareable, IMov
 		if (!$obj) {
 			throw new NotFound('Card not found');
 		}
-		$obj['acl'] = $this->getChildACL();
-		return new Card($this->carddavBackend, $this->addressBookInfo, $obj);
+		return $this->instantiateCards([$obj])[0];
+	}
+
+	#[\Override]
+	public function childExists($name) {
+		return $this->carddavBackend->getCard($this->addressBookInfo['id'], $name) !== false;
 	}
 
 	#[\Override]
 	public function getChildren() {
-		$objs = $this->carddavBackend->getCards($this->addressBookInfo['id']);
-		$children = [];
-		foreach ($objs as $obj) {
-			$obj['acl'] = $this->getChildACL();
-			$children[] = new Card($this->carddavBackend, $this->addressBookInfo, $obj);
-		}
-
-		return $children;
+		return $this->instantiateCards($this->carddavBackend->getCards($this->addressBookInfo['id']));
 	}
 
 	#[\Override]
 	public function getMultipleChildren(array $paths) {
-		$objs = $this->carddavBackend->getMultipleCards($this->addressBookInfo['id'], $paths);
-		$children = [];
-		foreach ($objs as $obj) {
-			$obj['acl'] = $this->getChildACL();
-			$children[] = new Card($this->carddavBackend, $this->addressBookInfo, $obj);
-		}
-
-		return $children;
+		return $this->instantiateCards($this->carddavBackend->getMultipleCards($this->addressBookInfo['id'], $paths));
 	}
 
 	#[\Override]
@@ -278,5 +268,41 @@ class AddressBook extends \Sabre\CardDAV\AddressBook implements IShareable, IMov
 			Server::get(LoggerInterface::class)->error('Could not move calendar object: ' . $e->getMessage(), ['exception' => $e]);
 			return false;
 		}
+	}
+
+	/**
+	 * Instantiates the card nodes, with the properties the user has stored on the cards
+	 *
+	 * @param array[] $objs
+	 * @return list<Card>
+	 */
+	private function instantiateCards(array $objs): array {
+		$owner = $this->carddavBackend instanceof CardDavBackend ? $this->resolvePropertiesOwner() : null;
+		$properties = [];
+		if ($owner !== null && $objs !== []) {
+			[$userId, $addressBookPath] = $owner;
+			$properties = $this->carddavBackend->getAdditionalPropertiesForCards($userId, $addressBookPath, array_column($objs, 'uri'));
+		}
+
+		$children = [];
+		foreach ($objs as $obj) {
+			$obj['acl'] = $this->getChildACL();
+			$children[] = new Card($this->carddavBackend, $this->addressBookInfo, $obj, $owner !== null ? ($properties[$obj['uri']] ?? []) : []);
+		}
+
+		return $children;
+	}
+
+	/**
+	 * Returns the user whose stored properties apply to the cards, and the path they are stored under
+	 *
+	 * @return array{string, string}|null
+	 */
+	protected function resolvePropertiesOwner(): ?array {
+		[$prefix, $userId] = \Sabre\Uri\split($this->addressBookInfo['principaluri']);
+		if ($prefix !== 'principals/users') {
+			return null;
+		}
+		return [$userId, 'addressbooks/users/' . $userId . '/' . $this->addressBookInfo['uri']];
 	}
 }
