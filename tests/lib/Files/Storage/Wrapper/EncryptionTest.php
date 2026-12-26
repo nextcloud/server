@@ -17,19 +17,25 @@ use OC\Files\Cache\CacheEntry;
 use OC\Files\Mount\MountPoint;
 use OC\Files\Storage\Temporary;
 use OC\Files\Storage\Wrapper\Encryption;
+use OC\Files\Storage\Wrapper\Jail;
+use OC\Files\Storage\Wrapper\PermissionsMask;
 use OC\Files\View;
 use OC\Memcache\ArrayCache;
 use OC\User\Manager;
+use OCP\Constants;
+use OCP\Encryption\Exceptions\GenericEncryptionException;
 use OCP\Encryption\IEncryptionModule;
 use OCP\Encryption\IFile;
 use OCP\Encryption\Keys\IStorage;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Cache\ICache;
 use OCP\Files\Mount\IMountPoint;
+use OCP\Files\Storage\ISharedStorage;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\ITempManager;
 use OCP\Server;
+use OCP\Share\IShare;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\Files\Storage\Storage;
@@ -1265,6 +1271,66 @@ class EncryptionTest extends Storage {
 		$this->assertFalse(false);
 	}
 
+	public static function dataCopyBetweenStorageKeysSource(): array {
+		return [
+			'own storage' => [[], 'files/shared/folder', 'files/shared/folder'],
+			'folder in a received share' => [[['share', 'files/shared']], 'folder', 'files/shared/folder'],
+			'root of a received share' => [[['share', 'files/shared/folder']], '', 'files/shared/folder'],
+			'received share behind a mask' => [[['share', 'files/shared'], ['mask', '']], 'folder', 'files/shared/folder'],
+			'received share of a received share' => [[['share', 'files'], ['share', 'shared']], 'folder', 'files/shared/folder'],
+			// a jail that is not a share passes the mount options on to the storage it wraps
+			'jail' => [[['jail', 'files/shared']], 'folder', 'folder'],
+		];
+	}
+
+	/**
+	 * The keys of the source are looked up below the mount point the source storage
+	 * names, so the path has to be relative to the storage that mount point belongs to.
+	 *
+	 * @param list<array{string, string}> $wrappers
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataCopyBetweenStorageKeysSource')]
+	public function testCopyBetweenStorageKeysSource(array $wrappers, string $sourceInternalPath, string $expectedKeysPath): void {
+		$sourceStorage = $this->createMock(Temporary::class);
+		$sourceStorage->method('instanceOfStorage')
+			->willReturnCallback(fn (string $class): bool => is_a(Temporary::class, $class, true));
+		$sourceStorage->method('getMountOption')
+			->with('mount_point')
+			->willReturn('/owner/');
+		$sourceStorage->expects($this->once())
+			->method('is_dir')
+			->with('files/shared/folder')
+			->willReturn(false);
+		$sourceStorage->method('fopen')
+			->willReturnCallback(fn (string $path, string $mode) => fopen(Server::get(ITempManager::class)->getTemporaryFile(), $mode));
+		$sourceCache = $this->createMock(ICache::class);
+		$sourceCache->method('get')
+			->willReturn(['encrypted' => true, 'encryptedVersion' => 1]);
+		$sourceStorage->method('getCache')
+			->willReturn($sourceCache);
+
+		foreach ($wrappers as [$type, $root]) {
+			$sourceStorage = match ($type) {
+				// like \OCA\Files_Sharing\SharedStorage, which answers with the mount
+				// options of the share owner's storage
+				'share' => new class(['storage' => $sourceStorage, 'root' => $root]) extends Jail implements ISharedStorage {
+					public function getShare(): IShare {
+						throw new \BadMethodCallException();
+					}
+				},
+				'jail' => new Jail(['storage' => $sourceStorage, 'root' => $root]),
+				'mask' => new PermissionsMask(['storage' => $sourceStorage, 'mask' => Constants::PERMISSION_READ]),
+			};
+		}
+
+		$this->keyStore->expects($this->once())
+			->method('copyKeys')
+			->with('/owner/' . $expectedKeysPath, '/target')
+			->willReturn(true);
+
+		$this->assertTrue($this->instance->copyFromStorage($sourceStorage, $sourceInternalPath, 'target', false, true));
+	}
+
 	/**
 	 *
 	 * @param string $sourceInternalPath
@@ -1356,6 +1422,86 @@ class EncryptionTest extends Storage {
 			['/files_versions/foo.txt.6487634', '/files/foo.txt', false, true],
 			['/files_versions/foo.txt.6487634', '/files/foo.txt', false, false],
 		];
+	}
+
+	public static function dataCopyBetweenStorageFileKey(): array {
+		return [
+			'a copy gets a file key of its own' => ['source.txt', 'target.txt', false, ['encrypted' => true, 'encryptedVersion' => 1], false],
+			'a moved file keeps its file key' => ['source.txt', 'target.txt', true, ['encrypted' => true, 'encryptedVersion' => 1], true],
+			'a moved file without a cache entry gets a file key of its own' => ['source.txt', 'target.txt', true, false, false],
+			// the versions are encrypted, as the mocked encryption module encrypts every path
+			'a moved file that is not encrypted keeps the key of its versions' => ['source.txt', 'target.txt', true, ['encrypted' => false, 'encryptedVersion' => 0], true],
+			'a copy from one trash bin to another keeps the file key' => ['files_trashbin/file.txt.d1', 'files_trashbin/file.txt.d1', false, ['encrypted' => true, 'encryptedVersion' => 1], true],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataCopyBetweenStorageFileKey')]
+	public function testCopyBetweenStorageFileKey(string $sourceInternalPath, string $targetInternalPath, bool $isRename, array|false $sourceCacheEntry, bool $keepsFileKey): void {
+		$storage2 = $this->createMock(Temporary::class);
+		$storage2->method('fopen')
+			->willReturnCallback(function ($path, $mode) {
+				$temp = Server::get(ITempManager::class);
+				return fopen($temp->getTemporaryFile(), $mode);
+			});
+		$storage2->method('instanceOfStorage')
+			->willReturn(true);
+		$storage2->method('getMountOption')
+			->with('mount_point')
+			->willReturn('/source');
+		$storage2->method('getOwner')
+			->willReturn('owner');
+		$sourceCache = $this->createMock(ICache::class);
+		$sourceCache->method('get')
+			->willReturn($sourceCacheEntry);
+		$storage2->method('getCache')
+			->willReturn($sourceCache);
+		$this->sourceStorage->mkdir('files_trashbin');
+
+		$this->keyStore->expects($keepsFileKey ? $this->once() : $this->never())
+			->method('copyKeys')
+			->with('/source/' . $sourceInternalPath, '/' . $targetInternalPath)
+			->willReturn(true);
+
+		$this->assertTrue(
+			$this->invokePrivate($this->instance, 'copyBetweenStorage', [$storage2, $sourceInternalPath, $targetInternalPath, false, $isRename])
+		);
+	}
+
+	/**
+	 * The versions of a copied file are read and written through the encryption
+	 * streams like the file itself. A version that can not be decrypted is left out.
+	 */
+	#[\PHPUnit\Framework\Attributes\TestWith([false])]
+	#[\PHPUnit\Framework\Attributes\TestWith([true])]
+	public function testCopyBetweenStorageVersionOfCopy(bool $decryptionFails): void {
+		$sourceInternalPath = 'files_versions/source.txt.v1';
+		$targetInternalPath = 'files_versions/target.txt.v1';
+
+		$decryptedOnce = false;
+		$storage2 = $this->createMock(Temporary::class);
+		$storage2->method('fopen')
+			->willReturnCallback(function ($path, $mode) use ($decryptionFails, &$decryptedOnce) {
+				if ($decryptionFails && !$decryptedOnce) {
+					$decryptedOnce = true;
+					throw new GenericEncryptionException('Bad Signature');
+				}
+				$temp = Server::get(ITempManager::class)->getTemporaryFile();
+				file_put_contents($temp, 'version');
+				return fopen($temp, $mode);
+			});
+		$this->sourceStorage->mkdir('files_versions');
+
+		$this->keyStore->expects($this->never())->method('copyKeys');
+		$this->arrayCache->expects($this->never())->method('set');
+
+		$this->assertTrue(
+			$this->invokePrivate($this->instance, 'copyBetweenStorage', [$storage2, $sourceInternalPath, $targetInternalPath, false, false])
+		);
+		if ($decryptionFails) {
+			$this->assertFalse($this->sourceStorage->file_exists($targetInternalPath));
+		} else {
+			$this->assertEquals('version', $this->sourceStorage->file_get_contents($targetInternalPath));
+		}
 	}
 
 	/**
