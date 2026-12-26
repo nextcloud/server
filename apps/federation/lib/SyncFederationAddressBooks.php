@@ -9,6 +9,7 @@
 namespace OCA\Federation;
 
 use OCA\DAV\CardDAV\SyncService;
+use OCA\DAV\Exception\InvalidSyncTokenException;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\OCS\IDiscoveryService;
@@ -44,45 +45,17 @@ class SyncFederationAddressBooks {
 				continue;
 			}
 			$targetBookId = $trustedServer['url_hash'];
-			$targetPrincipal = 'principals/system/system';
-			$targetBookProperties = [
-				'{DAV:}displayname' => $url
-			];
 
 			try {
-				$syncToken = $full ? null : $oldSyncToken;
-
-				$book = $this->syncService->ensureSystemAddressBookExists($targetPrincipal, $targetBookId, $targetBookProperties);
-				if ($full) {
-					$this->syncService->markCardsAsPending($book['id']);
-				}
-
-				do {
-					$previousSyncToken = $syncToken;
-					[$syncToken, $truncated] = $this->syncService->syncRemoteAddressBook(
-						$url,
-						$cardDavUser,
-						$addressBookUrl,
-						$sharedSecret,
-						$syncToken,
-						$targetBookId,
-						$targetPrincipal,
-						$targetBookProperties,
-						$this->appConfig->getAppValueBool(ConfigLexicon::IGNORE_REMOTE_SYSTEM_ADDRESS_BOOK),
-					);
-					if ($truncated && ($syncToken === null || $syncToken === $previousSyncToken)) {
-						throw new \RuntimeException("Truncated sync response from $url did not advance the sync token");
-					}
-					if (!$full && $truncated && $syncToken !== null) {
-						// Keep the progress of completed pages in case a later page fails.
-						// A full sync must restart from scratch so pending cards get deleted.
-						$this->dbHandler->setServerSyncToken($url, $syncToken);
-						$oldSyncToken = $syncToken;
-					}
-				} while ($truncated);
-
-				if ($full) {
-					$this->syncService->deletePendingCards($book['id']);
+				try {
+					$syncToken = $this->syncAddressBook($full, $oldSyncToken, $url, $cardDavUser, $addressBookUrl, $sharedSecret, $targetBookId);
+				} catch (InvalidSyncTokenException $e) {
+					// The remote no longer has the changes since our sync token, e.g. because it pruned them.
+					// A delta sync would leave us with an incomplete address book, so start over.
+					$this->logger->warning("Sync token for $url was rejected by the remote server, performing a full sync", [
+						'exception' => $e,
+					]);
+					$syncToken = $this->syncAddressBook(true, $oldSyncToken, $url, $cardDavUser, $addressBookUrl, $sharedSecret, $targetBookId);
 				}
 
 				if ($syncToken !== $oldSyncToken) {
@@ -109,5 +82,59 @@ class SyncFederationAddressBooks {
 				$callback($url, $ex);
 			}
 		}
+	}
+
+	/**
+	 * @param ?string $storedSyncToken The sync token stored for the server, updated when a page is persisted
+	 */
+	private function syncAddressBook(
+		bool $full,
+		?string &$storedSyncToken,
+		string $url,
+		string $cardDavUser,
+		string $addressBookUrl,
+		string $sharedSecret,
+		string $targetBookId,
+	): ?string {
+		$syncToken = $full ? null : $storedSyncToken;
+		$targetPrincipal = 'principals/system/system';
+		$targetBookProperties = [
+			'{DAV:}displayname' => $url
+		];
+
+		$book = $this->syncService->ensureSystemAddressBookExists($targetPrincipal, $targetBookId, $targetBookProperties);
+		if ($full) {
+			$this->syncService->markCardsAsPending($book['id']);
+		}
+
+		do {
+			$previousSyncToken = $syncToken;
+			[$syncToken, $truncated] = $this->syncService->syncRemoteAddressBook(
+				$url,
+				$cardDavUser,
+				$addressBookUrl,
+				$sharedSecret,
+				$syncToken,
+				$targetBookId,
+				$targetPrincipal,
+				$targetBookProperties,
+				$this->appConfig->getAppValueBool(ConfigLexicon::IGNORE_REMOTE_SYSTEM_ADDRESS_BOOK),
+			);
+			if ($truncated && ($syncToken === null || $syncToken === $previousSyncToken)) {
+				throw new \RuntimeException("Truncated sync response from $url did not advance the sync token");
+			}
+			if (!$full && $truncated && $syncToken !== null) {
+				// Keep the progress of completed pages in case a later page fails.
+				// A full sync must restart from scratch so pending cards get deleted.
+				$this->dbHandler->setServerSyncToken($url, $syncToken);
+				$storedSyncToken = $syncToken;
+			}
+		} while ($truncated);
+
+		if ($full) {
+			$this->syncService->deletePendingCards($book['id']);
+		}
+
+		return $syncToken;
 	}
 }
