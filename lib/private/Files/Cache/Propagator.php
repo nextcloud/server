@@ -137,7 +137,7 @@ class Propagator implements IPropagator {
 				}
 				break;
 			} catch (DbalException $e) {
-				if ($this->connection->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {
+				if ($this->connection->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE && $this->connection->inTransaction()) {
 					$this->connection->rollBack();
 				}
 				if (!$e->isRetryable()) {
@@ -281,7 +281,9 @@ class Propagator implements IPropagator {
 
 			$this->connection->commit();
 		} catch (\Exception $e) {
-			$this->connection->rollback();
+			if ($this->connection->inTransaction()) {
+				$this->connection->rollBack();
+			}
 			throw $e;
 		}
 	}
