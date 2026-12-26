@@ -184,6 +184,23 @@ class ObjectStoreStorageTest extends Storage {
 		$this->assertTrue($this->instance->file_exists('test.txt'));
 	}
 
+	public function testInterruptedWriteRemovedOnShutdown(): void {
+		$objectStore = $this->createMock(IObjectStore::class);
+		$objectStore->method('writeObject')->willThrowException(new \Error('Maximum execution time exceeded'));
+		$this->instance->setObjectStore($objectStore);
+
+		try {
+			$this->instance->file_put_contents('test.txt', 'foo');
+			$this->fail('expected error');
+		} catch (\Error) {
+		}
+		$this->assertTrue($this->instance->getCache()->inCache('test.txt.part'));
+
+		self::invokePrivate($this->instance, 'removePendingUploads');
+
+		$this->assertFalse($this->instance->getCache()->inCache('test.txt.part'));
+	}
+
 	public function testDeleteObjectFailureKeepCache(): void {
 		$objectStore = $this->instance->getObjectStore();
 		$this->instance->setObjectStore(new FailDeleteObjectStore($objectStore));
