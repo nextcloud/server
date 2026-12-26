@@ -20,6 +20,7 @@ use OCP\IUser;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
+use OCP\Notification\AlreadyProcessedException;
 use OCP\Notification\IAction;
 use OCP\Notification\IDismissableNotifier;
 use OCP\Notification\IManager;
@@ -53,6 +54,7 @@ final readonly class Notifier implements INotifier, IDismissableNotifier {
 	/**
 	 * @param string $languageCode The code of the language that should be used to prepare the notification
 	 * @throws UnknownNotificationException When the notification was not prepared by a notifier
+	 * @throws AlreadyProcessedException When the notification references a deleted user and should be deleted
 	 */
 	#[\Override]
 	public function prepare(INotification $notification, string $languageCode): INotification {
@@ -316,6 +318,6 @@ final readonly class Notifier implements INotifier, IDismissableNotifier {
 			return $user;
 		}
 
-		throw new \InvalidArgumentException('User not found');
+		throw new AlreadyProcessedException();
 	}
 }
