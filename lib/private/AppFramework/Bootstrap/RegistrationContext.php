@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OC\AppFramework\Bootstrap;
 
 use Closure;
+use NCU\Calendar\Conference\IConferenceProvider;
 use NCU\Resource\IResourceType;
 use NCU\Resource\Permission\IPermission;
 use NCU\Resource\Permission\IRestrictionProvider;
@@ -80,6 +81,9 @@ class RegistrationContext {
 
 	/** @var ServiceRegistration<IRoomBackend>[] */
 	private $calendarRoomBackendRegistrations = [];
+
+	/** @var ServiceRegistration<IConferenceProvider>[] */
+	private array $conferenceProviders = [];
 
 	/** @var ServiceRegistration<IUserMigrator>[] */
 	private $userMigrators = [];
@@ -451,6 +455,14 @@ class RegistrationContext {
 			}
 
 			#[\Override]
+			public function registerConferenceProvider(string $class): void {
+				$this->context->registerConferenceProvider(
+					$this->appId,
+					$class
+				);
+			}
+
+			#[\Override]
 			public function registerUserMigrator(string $migratorClass): void {
 				$this->context->registerUserMigrator(
 					$this->appId,
@@ -721,6 +733,10 @@ class RegistrationContext {
 			$appId,
 			$class,
 		);
+	}
+
+	public function registerConferenceProvider(string $appId, string $class): void {
+		$this->conferenceProviders[] = new ServiceRegistration($appId, $class);
 	}
 
 	/**
@@ -1159,6 +1175,13 @@ class RegistrationContext {
 	 */
 	public function getCalendarRoomBackendRegistrations(): array {
 		return $this->calendarRoomBackendRegistrations;
+	}
+
+	/**
+	 * @return ServiceRegistration<IConferenceProvider>[]
+	 */
+	public function getConferenceProviders(): array {
+		return $this->conferenceProviders;
 	}
 
 	/**
