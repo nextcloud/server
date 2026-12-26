@@ -3896,17 +3896,6 @@
       <code><![CDATA[getSupportedApps]]></code>
     </UndefinedInterfaceMethod>
   </file>
-  <file src="lib/private/Teams/TeamManager.php">
-    <LessSpecificReturnStatement>
-      <code><![CDATA[array_map($this->circleToTeam(...), $this->circlesManager->probeCircles())]]></code>
-    </LessSpecificReturnStatement>
-    <MoreSpecificReturnType>
-      <code><![CDATA[array]]></code>
-    </MoreSpecificReturnType>
-    <UndefinedDocblockClass>
-      <code><![CDATA[Circle[]]]></code>
-    </UndefinedDocblockClass>
-  </file>
   <file src="lib/private/Template/Base.php">
     <FalsableReturnStatement>
       <code><![CDATA[$data]]></code>
