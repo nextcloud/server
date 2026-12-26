@@ -625,6 +625,78 @@ class VersioningTest extends \Test\TestCase {
 		$this->assertCount(0, $versions);
 	}
 
+	/**
+	 * A row written by 32-bit PHP can hold a truncated 0 for the current
+	 * revision while the file itself is large. The current revision must
+	 * report the live file size, older revisions must keep their stored
+	 * sizes (including an honest 0), their metadata must survive, and
+	 * enumeration must not rewrite the stored rows.
+	 */
+	public function testGetVersionsStaleZeroSizeCurrentRow(): void {
+		$userView = new View('/' . self::TEST_VERSIONS_USER);
+		$userView->mkdir('files/sub');
+		$userView->file_put_contents('files/sub/stale.txt', 'live file content');
+		$info = $userView->getFileInfo('files/sub/stale.txt');
+		$this->assertNotFalse($info);
+		$t0 = $info->getMtime();
+
+		$t1 = $t0 - 60 * 60;
+		$t2 = $t0 - 2 * 60 * 60;
+		$this->rootView->mkdir(self::USERS_VERSIONS_ROOT . '/sub');
+		$v1 = self::USERS_VERSIONS_ROOT . '/sub/stale.txt.v' . $t1;
+		$v2 = self::USERS_VERSIONS_ROOT . '/sub/stale.txt.v' . $t2;
+		$this->rootView->file_put_contents($v1, 'version1');
+		$this->rootView->file_put_contents($v2, '');
+		$fileInfoV1 = $this->rootView->getFileInfo($v1);
+
+		// the unique (file_id, timestamp) index must not trip over rows of
+		// a previous run that reused this file id
+		$this->versionsMapper->deleteAllVersionsForFileId($info->getId());
+
+		// rows as they were written: current revision holds a truncated 0,
+		// the older revision its real size, the empty one an honest 0
+		$staleMetadata = ['label' => 'nightly'];
+		foreach ([[$t0, 0, $staleMetadata], [$t1, $fileInfoV1->getSize(), []], [$t2, 0, []]] as [$timestamp, $size, $metadata]) {
+			$versionEntity = new VersionEntity();
+			$versionEntity->setFileId($info->getId());
+			$versionEntity->setTimestamp($timestamp);
+			$versionEntity->setSize($size);
+			$versionEntity->setMimetype($this->mimeTypeLoader->getId($info->getMimetype()));
+			$versionEntity->setMetadata($metadata);
+			$this->versionsMapper->insert($versionEntity);
+		}
+
+		$versionManager = Server::get(IVersionManager::class);
+		$versions = $versionManager->getVersionsForFile($this->user1, $info);
+		$this->assertCount(3, $versions);
+
+		$byRevision = [];
+		foreach ($versions as $version) {
+			$byRevision[$version->getRevisionId()] = $version;
+		}
+
+		// the current revision reports the live size despite the stored 0
+		$this->assertSame($info->getSize(), $byRevision[$t0]->getSize());
+		// older revisions keep their stored sizes, none of them the live size
+		$this->assertSame($fileInfoV1->getSize(), $byRevision[$t1]->getSize());
+		$this->assertSame(0, $byRevision[$t2]->getSize());
+		// the metadata of the stale row is preserved
+		$this->assertSame($staleMetadata, $byRevision[$t0]->getMetadata());
+
+		// enumeration must not rewrite the stored rows; the mapper query
+		// has no ORDER BY, so row order is up to the DB — sort by key
+		$storedSizes = [];
+		foreach ($this->versionsMapper->findAllVersionsForFileId($info->getId()) as $row) {
+			$storedSizes[$row->getTimestamp()] = $row->getSize();
+		}
+		ksort($storedSizes);
+		$this->assertSame([
+			$t2 => 0,
+			$t1 => $fileInfoV1->getSize(),
+			$t0 => 0,
+		], $storedSizes);
+	}
+
 	public function testExpireNonexistingFile(): void {
 		$this->logout();
 		// needed to have a FS setup (the background job does this)
