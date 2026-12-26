@@ -24,4 +24,11 @@ final class ShareSourceRemoteMapper extends Repository {
 	public function findBySourceValues(array $sourceValues): array {
 		return iterator_to_array($this->findBy(['sourceValue' => $sourceValues]), false);
 	}
+
+	/**
+	 * @return list<ShareSourceRemote>
+	 */
+	public function findBySharedSecret(string $sharedSecret): array {
+		return iterator_to_array($this->findBy(['sharedSecret' => $sharedSecret]), false);
+	}
 }
