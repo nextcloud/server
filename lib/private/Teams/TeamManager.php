@@ -161,6 +161,15 @@ class TeamManager implements ITeamManager {
 		return array_map($this->circleToTeam(...), $this->getTeams($provider->getTeamsForResource($resourceId), $userId));
 	}
 
+	#[\Override]
+	public function isResourceInTeamNavigation(string $teamId, string $providerId, string $resourceId): bool {
+		if (!$this->hasTeamSupport()) {
+			return false;
+		}
+
+		return $this->circlesManager->isResourceInTeamNavigation($teamId, $providerId, $resourceId);
+	}
+
 	private function getTeamInternal(string $teamId, ?string $userId, ?CircleProbe $probe = null): ?Circle {
 		if (!$this->hasTeamSupport()) {
 			return null;
