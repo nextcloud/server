@@ -35,6 +35,7 @@ use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Server;
 use Psr\Log\LoggerInterface;
+use Test\Traits\UserTrait;
 
 class LongId extends Temporary {
 	#[\Override]
@@ -51,6 +52,8 @@ class LongId extends Temporary {
  */
 #[\PHPUnit\Framework\Attributes\Group('DB')]
 class CacheTest extends \Test\TestCase {
+	use UserTrait;
+
 	/**
 	 * @var Temporary $storage ;
 	 */
@@ -604,6 +607,46 @@ class CacheTest extends \Test\TestCase {
 			} catch (\Exception $e) {
 			}
 		}
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('selectedTagFieldProvider')]
+	public function testSearchQuerySelectingTagFieldReturnsEachFileOnce(string $selectField): void {
+		$user = $this->createUser(static::getUniqueID('user'), '');
+		$otherUser = $this->createUser(static::getUniqueID('other'), '');
+
+		$fileIds = [];
+		foreach (['foo1', 'foo2', 'foo3'] as $name) {
+			$fileIds[] = $this->cache->put($name, ['size' => 1, 'mtime' => 20, 'mimetype' => 'foo/file']);
+		}
+
+		$tagManager = Server::get(ITagManager::class);
+		$ownTags = $tagManager->load('files', [], false, $user->getUID());
+		$otherUserTags = $tagManager->load('files', [], false, $otherUser->getUID());
+		$otherTypeTags = $tagManager->load('event', [], false, $user->getUID());
+		$this->assertTrue($ownTags->tagAs($fileIds[0], 'tag1'));
+		$this->assertTrue($ownTags->tagAs($fileIds[0], 'tag2'));
+		$this->assertTrue($otherUserTags->tagAs($fileIds[0], 'tag1'));
+		$this->assertTrue($otherTypeTags->tagAs($fileIds[0], 'tag1'));
+
+		try {
+			$results = $this->cache->searchQuery(new SearchQuery(
+				new SearchComparison(ISearchComparison::COMPARE_LIKE, 'name', 'foo%'),
+				3, 0, [new SearchOrder(ISearchOrder::DIRECTION_ASCENDING, 'fileid')], $user, false, [$selectField]
+			));
+		} finally {
+			$ownTags->delete(['tag1', 'tag2']);
+			$otherUserTags->delete('tag1');
+			$otherTypeTags->delete('tag1');
+		}
+
+		$this->assertSame($fileIds, array_map(static fn (ICacheEntry $entry): int => $entry->getId(), $results));
+	}
+
+	public static function selectedTagFieldProvider(): array {
+		return [
+			'favorite' => ['favorite'],
+			'tags' => ['tagname'],
+		];
 	}
 
 	public function testSearchByQuery(): void {
