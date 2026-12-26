@@ -124,7 +124,6 @@ class Signatory extends Entity implements JsonSerializable {
 	}
 
 	/**
-	 * @return SignatoryType
 	 * @since 33.0.0
 	 */
 	public function getSignatoryType(): SignatoryType {
@@ -140,7 +139,6 @@ class Signatory extends Entity implements JsonSerializable {
 	}
 
 	/**
-	 * @return SignatoryStatus
 	 * @since 33.0.0
 	 */
 	public function getSignatoryStatus(): SignatoryStatus {
@@ -167,7 +165,6 @@ class Signatory extends Entity implements JsonSerializable {
 	}
 
 	/**
-	 * @return array
 	 * @since 33.0.0
 	 */
 	#[\Override]
@@ -183,7 +180,6 @@ class Signatory extends Entity implements JsonSerializable {
 	 *
 	 * @param string $uri
 	 *
-	 * @return string
 	 * @throws IdentityNotFoundException if identity cannot be extracted
 	 * @since 33.0.0
 	 */

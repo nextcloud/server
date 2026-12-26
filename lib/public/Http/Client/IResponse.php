@@ -23,20 +23,17 @@ interface IResponse {
 	public function getBody();
 
 	/**
-	 * @return int
 	 * @since 8.1.0
 	 */
 	public function getStatusCode(): int;
 
 	/**
 	 * @param string $key
-	 * @return string
 	 * @since 8.1.0
 	 */
 	public function getHeader(string $key): string;
 
 	/**
-	 * @return array
 	 * @since 8.1.0
 	 */
 	public function getHeaders(): array;

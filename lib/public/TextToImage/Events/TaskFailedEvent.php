@@ -29,7 +29,6 @@ class TaskFailedEvent extends AbstractTextToImageEvent {
 	}
 
 	/**
-	 * @return string
 	 * @since 28.0.0
 	 */
 	public function getErrorMessage(): string {

@@ -56,7 +56,6 @@ class TextToTextChangeTone implements ITaskType {
 	}
 
 	/**
-	 * @return string
 	 * @since 31.0.0
 	 */
 	#[\Override]

@@ -27,7 +27,6 @@ abstract class AbstractTextToImageEvent extends Event {
 	}
 
 	/**
-	 * @return Task
 	 * @since 28.0.0
 	 */
 	public function getTask(): Task {

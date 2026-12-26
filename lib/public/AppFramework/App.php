@@ -98,7 +98,6 @@ class App {
 	}
 
 	/**
-	 * @return ContainerInterface
 	 * @since 6.0.0
 	 * @since 35.0.0 Typed as returning a ContainerInterface instead of the deprecated IAppContainer
 	 */

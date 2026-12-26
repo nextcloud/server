@@ -19,7 +19,6 @@ interface IMimeTypeLoader {
 	 * Get a mimetype from its ID
 	 *
 	 * @param int $id
-	 * @return string|null
 	 * @since 8.2.0
 	 */
 	public function getMimetypeById(int $id): ?string;
@@ -28,7 +27,6 @@ interface IMimeTypeLoader {
 	 * Get a mimetype ID, adding the mimetype to the DB if it does not exist
 	 *
 	 * @param string $mimetype
-	 * @return int
 	 * @since 8.2.0
 	 */
 	public function getId(string $mimetype): int;
@@ -37,7 +35,6 @@ interface IMimeTypeLoader {
 	 * Test if a mimetype exists in the database
 	 *
 	 * @param string $mimetype
-	 * @return bool
 	 * @since 8.2.0
 	 */
 	public function exists(string $mimetype): bool;
@@ -54,7 +51,6 @@ interface IMimeTypeLoader {
 	 *
 	 * @param string $ext
 	 * @param int $mimeTypeId
-	 * @return int
 	 * @since 32.0.0
 	 */
 	public function updateFilecache(string $ext, int $mimeTypeId): int;

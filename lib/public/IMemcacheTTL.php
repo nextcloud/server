@@ -26,7 +26,6 @@ interface IMemcacheTTL extends IMemcache {
 	/**
 	 * Get the ttl for an existing value, in seconds till expiry
 	 *
-	 * @return int|false
 	 * @since 27
 	 */
 	public function getTTL(string $key): int|false;

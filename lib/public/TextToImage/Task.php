@@ -97,7 +97,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return int
 	 * @since 28.0.0
 	 */
 	final public function getNumberOfImages(): int {
@@ -129,7 +128,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return ?DateTime
 	 * @since 28.0.0
 	 */
 	final public function getCompletionExpectedAt(): ?DateTime {
@@ -137,7 +135,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return int|null
 	 * @since 28.0.0
 	 */
 	final public function getId(): ?int {
@@ -153,7 +150,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return string
 	 * @since 28.0.0
 	 */
 	final public function getInput(): string {
@@ -161,7 +157,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return string
 	 * @since 28.0.0
 	 */
 	final public function getAppId(): string {
@@ -169,7 +164,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return null|string
 	 * @since 28.0.0
 	 */
 	final public function getIdentifier(): ?string {
@@ -177,7 +171,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return string|null
 	 * @since 28.0.0
 	 */
 	final public function getUserId(): ?string {

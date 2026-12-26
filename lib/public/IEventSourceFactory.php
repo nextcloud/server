@@ -16,7 +16,6 @@ interface IEventSourceFactory {
 	/**
 	 * Create a new event source
 	 *
-	 * @return IEventSource
 	 * @since 28.0.0
 	 */
 	public function create(): IEventSource;

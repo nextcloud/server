@@ -56,7 +56,6 @@ class AudioToTextSubtitles implements ITaskType {
 	}
 
 	/**
-	 * @return string
 	 * @since 35.0.0
 	 */
 	#[\Override]

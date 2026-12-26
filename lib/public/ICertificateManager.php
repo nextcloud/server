@@ -25,7 +25,6 @@ interface ICertificateManager {
 	/**
 	 * @param string $certificate the certificate data
 	 * @param string $name the filename for the certificate
-	 * @return \OCP\ICertificate
 	 * @throws \Exception If the certificate could not get added
 	 * @since 8.0.0 - since 8.1.0 throws exception instead of returning false
 	 */
@@ -33,7 +32,6 @@ interface ICertificateManager {
 
 	/**
 	 * @param string $name
-	 * @return bool
 	 * @since 8.0.0
 	 */
 	public function removeCertificate(string $name): bool;
@@ -41,7 +39,6 @@ interface ICertificateManager {
 	/**
 	 * Get the path to the certificate bundle
 	 *
-	 * @return string
 	 * @since 8.0.0
 	 */
 	public function getCertificateBundle(): string;
@@ -49,7 +46,6 @@ interface ICertificateManager {
 	/**
 	 * Get the full local path to the certificate bundle
 	 *
-	 * @return string
 	 * @since 9.0.0
 	 */
 	public function getAbsoluteBundlePath(): string;

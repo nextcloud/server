@@ -22,7 +22,6 @@ interface ITrustedDomainHelper {
 	 * have been configured and the url is valid, returns true.
 	 *
 	 * @param string $url
-	 * @return bool
 	 * @since 23.0.0
 	 */
 	public function isTrustedUrl(string $url): bool;
@@ -34,7 +33,6 @@ interface ITrustedDomainHelper {
 	 * This is used to prevent Host Header Poisoning.
 	 *
 	 * @param string $domainWithPort
-	 * @return bool
 	 * @since 23.0.0
 	 */
 	public function isTrustedDomain(string $domainWithPort): bool;

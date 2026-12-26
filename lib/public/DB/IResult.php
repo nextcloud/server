@@ -120,8 +120,6 @@ interface IResult {
 	public function fetchColumn();
 
 	/**
-	 * @return int
-	 *
 	 * @since 21.0.0
 	 */
 	public function rowCount(): int;

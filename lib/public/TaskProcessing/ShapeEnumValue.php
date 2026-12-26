@@ -28,7 +28,6 @@ class ShapeEnumValue implements \JsonSerializable {
 	}
 
 	/**
-	 * @return string
 	 * @since 30.0.0
 	 */
 	public function getName(): string {
@@ -36,7 +35,6 @@ class ShapeEnumValue implements \JsonSerializable {
 	}
 
 	/**
-	 * @return string
 	 * @since 30.0.0
 	 */
 	public function getValue(): string {

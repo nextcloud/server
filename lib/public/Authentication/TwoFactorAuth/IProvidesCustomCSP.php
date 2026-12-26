@@ -16,8 +16,6 @@ use OCP\AppFramework\Http\ContentSecurityPolicy;
  */
 interface IProvidesCustomCSP {
 	/**
-	 * @return ContentSecurityPolicy
-	 *
 	 * @since 13.0.0
 	 */
 	public function getCSP(): ContentSecurityPolicy;

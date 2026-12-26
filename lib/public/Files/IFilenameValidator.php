@@ -20,7 +20,6 @@ interface IFilenameValidator {
 	 * which might have additional naming rules.
 	 *
 	 * @param string $filename The filename to check for validity
-	 * @return bool
 	 * @since 30.0.0
 	 */
 	public function isFilenameValid(string $filename): bool;

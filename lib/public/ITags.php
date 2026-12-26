@@ -108,7 +108,6 @@ interface ITags {
 	 *
 	 * @param string $name The tag name to check for.
 	 * @param string $user The user whose tags are to be checked.
-	 * @return bool
 	 * @since 8.0.0
 	 */
 	public function userHasTag(string $name, string $user): bool;
@@ -127,7 +126,6 @@ interface ITags {
 	 *
 	 * @param string|integer $from The name or ID of the existing tag
 	 * @param string $to The new name of the tag.
-	 * @return bool
 	 * @since 6.0.0
 	 */
 	public function rename(string|int $from, string $to): bool;

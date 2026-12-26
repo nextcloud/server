@@ -19,7 +19,6 @@ use OCP\AppFramework\Attribute\Consumable;
 #[Consumable(since: '30.0.0')]
 class AddIndex extends IndexMigrationAttribute {
 	/**
-	 * @return string
 	 * @since 30.0.0
 	 */
 	#[\Override]

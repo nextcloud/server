@@ -32,7 +32,6 @@ final class FileShaped {
 	}
 
 	/**
-	 * @return string
 	 * @since 35.0.0
 	 */
 	public function getData(): string {

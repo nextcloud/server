@@ -40,7 +40,6 @@ interface ITemplateManager {
 	/**
 	 * Get a list of available file creators
 	 *
-	 * @return array
 	 * @since 21.0.0
 	 */
 	public function listCreators(): array;
@@ -57,26 +56,22 @@ interface ITemplateManager {
 	 * Get the fields for a given template
 	 *
 	 * @param int $fileId
-	 * @return array
 	 * @since 32.0.0
 	 */
 	public function listTemplateFields(int $fileId): array;
 
 	/**
-	 * @return bool
 	 * @since 21.0.0
 	 */
 	public function hasTemplateDirectory(): bool;
 
 	/**
 	 * @param string $path
-	 * @return void
 	 * @since 21.0.0
 	 */
 	public function setTemplatePath(string $path): void;
 
 	/**
-	 * @return string
 	 * @since 21.0.0
 	 */
 	public function getTemplatePath(): string;

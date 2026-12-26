@@ -17,7 +17,6 @@ namespace OCP\Http\Client;
 interface IClientService {
 	/**
 	 * @param ?callable $handler Handler that overrides the default CurlHandler
-	 * @return IClient
 	 * @since 8.1.0
 	 * @since 35.0.0 Added $handler optional param
 	 */

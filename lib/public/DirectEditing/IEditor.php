@@ -21,7 +21,6 @@ interface IEditor {
 	 * e.g. richdocuments
 	 *
 	 * @since 18.0.0
-	 * @return string
 	 */
 	public function getId(): string;
 
@@ -31,7 +30,6 @@ interface IEditor {
 	 * e.g. Collabora Online
 	 *
 	 * @since 18.0.0
-	 * @return string
 	 */
 	public function getName(): string;
 
@@ -63,7 +61,6 @@ interface IEditor {
 	 * Return if the view is able to securely view a file without downloading it to the browser
 	 *
 	 * @since 18.0.0
-	 * @return bool
 	 */
 	public function isSecure(): bool;
 
@@ -76,7 +73,6 @@ interface IEditor {
 	 * This behavior is similar to the current direct editing implementation in collabora where we generate a one-time token and switch over to the regular wopi token for the actual editing/saving process
 	 *
 	 * @since 18.0.0
-	 * @return Response
 	 */
 	public function open(IToken $token): Response;
 }

@@ -37,7 +37,6 @@ trait RotationTrait {
 	}
 
 	/**
-	 * @return bool
 	 * @since 14.0.0
 	 */
 	protected function shouldRotateBySize():bool {

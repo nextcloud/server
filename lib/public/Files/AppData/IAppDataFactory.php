@@ -18,7 +18,6 @@ interface IAppDataFactory {
 	/**
 	 * Get the AppData folder for the specified $appId
 	 * @param string $appId
-	 * @return IAppData
 	 * @since 25.0.0
 	 */
 	public function get(string $appId): IAppData;

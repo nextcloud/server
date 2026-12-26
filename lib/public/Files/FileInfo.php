@@ -253,7 +253,6 @@ interface FileInfo {
 	/**
 	 * Get the extension of the file
 	 *
-	 * @return string
 	 * @since 15.0.0
 	 */
 	public function getExtension(): string;
@@ -266,7 +265,6 @@ interface FileInfo {
 	 * creation time is not set automatically by the server and is generally only available
 	 * for files uploaded by the sync clients
 	 *
-	 * @return int
 	 * @since 18.0.0
 	 */
 	public function getCreationTime(): int;
@@ -279,7 +277,6 @@ interface FileInfo {
 	 * Upload time will be set automatically by the server for files uploaded over DAV
 	 * files created by Nextcloud apps generally do not have an the upload time set
 	 *
-	 * @return int
 	 * @since 18.0.0
 	 */
 	public function getUploadTime(): int;
@@ -289,7 +286,6 @@ interface FileInfo {
 	 *
 	 * Last activity is the more recent of the upload time and the modification time
 	 *
-	 * @return int
 	 * @since 34.0.0
 	 */
 	public function getLastActivity(): int;
@@ -298,7 +294,6 @@ interface FileInfo {
 	 * Get the fileid or the parent folder
 	 * or -1 if this item has no parent folder (because it is the root)
 	 *
-	 * @return int
 	 * @since 28.0.0
 	 */
 	public function getParentId(): int;
@@ -314,7 +309,6 @@ interface FileInfo {
 	/**
 	 * Get the filecache data for the file
 	 *
-	 * @return ICacheEntry
 	 * @since 34.0.0
 	 */
 	public function getData(): ICacheEntry;

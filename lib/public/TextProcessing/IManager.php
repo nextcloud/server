@@ -83,7 +83,6 @@ interface IManager {
 
 	/**
 	 * @param int $id The id of the task
-	 * @return Task
 	 * @throws RuntimeException If the query failed
 	 * @throws NotFoundException If the task could not be found
 	 * @since 27.1.0
@@ -93,7 +92,6 @@ interface IManager {
 	/**
 	 * @param int $id The id of the task
 	 * @param string|null $userId The user id that scheduled the task
-	 * @return Task
 	 * @throws RuntimeException If the query failed
 	 * @throws NotFoundException If the task could not be found
 	 * @since 27.1.0
@@ -104,7 +102,6 @@ interface IManager {
 	 * @param string $userId
 	 * @param string $appId
 	 * @param string|null $identifier
-	 * @return array
 	 * @since 27.1.0
 	 */
 	public function getUserTasksByApp(string $userId, string $appId, ?string $identifier = null): array;

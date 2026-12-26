@@ -48,7 +48,6 @@ interface IRegistrationContext {
 	 *
 	 * @param string $reporterClass
 	 * @psalm-param class-string<\OCP\Support\CrashReport\IReporter> $reporterClass
-	 * @return void
 	 * @since 20.0.0
 	 */
 	public function registerCrashReporter(string $reporterClass): void;
@@ -59,7 +58,6 @@ interface IRegistrationContext {
 	 *
 	 * @param string $widgetClass
 	 * @psalm-param class-string<\OCP\Dashboard\IWidget> $widgetClass
-	 * @return void
 	 * @since 20.0.0
 	 */
 	public function registerDashboardWidget(string $widgetClass): void;
@@ -72,7 +70,6 @@ interface IRegistrationContext {
 	 * @psalm-param callable(IContainer): mixed $factory
 	 * @param bool $shared If set to true the factory result will be cached otherwise every query will call the factory again
 	 *
-	 * @return void
 	 * @see IContainer::registerService()
 	 *
 	 * @since 20.0.0
@@ -95,7 +92,6 @@ interface IRegistrationContext {
 	 * @param string $name
 	 * @param mixed $value
 	 *
-	 * @return void
 	 * @see IContainer::registerParameter()
 	 *
 	 * @since 20.0.0
@@ -126,7 +122,6 @@ interface IRegistrationContext {
 	 * @param bool $global load this middleware also for requests of other apps? Added in Nextcloud 26
 	 * @psalm-param class-string<\OCP\AppFramework\Middleware> $class
 	 *
-	 * @return void
 	 * @see IAppContainer::registerMiddleWare()
 	 *
 	 * @since 20.0.0
@@ -144,8 +139,6 @@ interface IRegistrationContext {
 	 * @param string $class
 	 * @psalm-param class-string<\OCP\Search\IProvider> $class
 	 *
-	 * @return void
-	 *
 	 * @since 20.0.0
 	 */
 	public function registerSearchProvider(string $class): void;
@@ -160,8 +153,6 @@ interface IRegistrationContext {
 	 * @param string $class
 	 * @psalm-param class-string<\NCU\Search\IAccountScopedSearchProvider> $class
 	 *
-	 * @return void
-	 *
 	 * @since 36.0.0
 	 */
 	public function registerAccountScopedSearchProvider(string $class): void;
@@ -173,8 +164,6 @@ interface IRegistrationContext {
 	 *
 	 * @param string $class
 	 * @psalm-param class-string<\OCP\Authentication\IAlternativeLogin> $class
-	 *
-	 * @return void
 	 *
 	 * @since 20.0.0
 	 * @deprecated 34.0.0 Use registerAlternativeLoginProvider instead.
@@ -200,8 +189,6 @@ interface IRegistrationContext {
 	 * @param string $class
 	 * @psalm-param class-string<\OCP\AppFramework\Services\InitialStateProvider> $class
 	 *
-	 * @return void
-	 *
 	 * @since 21.0.0
 	 */
 	public function registerInitialStateProvider(string $class): void;
@@ -213,8 +200,6 @@ interface IRegistrationContext {
 	 *
 	 * @param string $class
 	 * @psalm-param class-string<\OCP\Http\WellKnown\IHandler> $class
-	 *
-	 * @return void
 	 *
 	 * @since 21.0.0
 	 */
@@ -324,7 +309,6 @@ interface IRegistrationContext {
 	 *
 	 * @param string $actionClass
 	 * @psalm-param class-string<\OCP\Profile\ILinkAction> $actionClass
-	 * @return void
 	 * @since 23.0.0
 	 */
 	public function registerProfileLinkAction(string $actionClass): void;
@@ -335,7 +319,6 @@ interface IRegistrationContext {
 	 * This service must only be used by the Talk app
 	 *
 	 * @param string $backend
-	 * @return void
 	 * @since 24.0.0
 	 */
 	public function registerTalkBackend(string $backend): void;
@@ -368,7 +351,6 @@ interface IRegistrationContext {
 	 *
 	 * @param string $migratorClass
 	 * @psalm-param class-string<\OCP\UserMigration\IMigrator> $migratorClass
-	 * @return void
 	 * @since 24.0.0
 	 */
 	public function registerUserMigrator(string $migratorClass): void;
@@ -379,7 +361,6 @@ interface IRegistrationContext {
 	 *
 	 * @param string $class
 	 * @param string[] $methods
-	 * @return void
 	 * @since 25.0.0
 	 * @deprecated 36.0.0 use \SensitiveParameter attribute instead
 	 */
@@ -390,7 +371,6 @@ interface IRegistrationContext {
 	 *
 	 * @param string $class
 	 * @psalm-param class-string<\OCP\Share\IPublicShareTemplateProvider> $class
-	 * @return void
 	 * @since 26.0.0
 	 */
 	public function registerPublicShareTemplateProvider(string $class): void;
@@ -419,7 +399,6 @@ interface IRegistrationContext {
 	 *
 	 * @param string $declarativeSettingsClass
 	 * @psalm-param class-string<\OCP\Settings\IDeclarativeSettingsForm> $declarativeSettingsClass
-	 * @return void
 	 * @since 29.0.0
 	 */
 	public function registerDeclarativeSettings(string $declarativeSettingsClass): void;
@@ -430,7 +409,6 @@ interface IRegistrationContext {
 	 *
 	 * @param string $taskProcessingProviderClass
 	 * @psalm-param class-string<\OCP\TaskProcessing\IProvider> $taskProcessingProviderClass
-	 * @return void
 	 * @since 30.0.0
 	 */
 	public function registerTaskProcessingProvider(string $taskProcessingProviderClass): void;
@@ -441,7 +419,6 @@ interface IRegistrationContext {
 	 *
 	 * @param string $taskProcessingTaskTypeClass
 	 * @psalm-param class-string<\OCP\TaskProcessing\ITaskType> $taskProcessingTaskTypeClass
-	 * @return void
 	 * @since 30.0.0
 	 */
 	public function registerTaskProcessingTaskType(string $taskProcessingTaskTypeClass): void;
@@ -452,8 +429,6 @@ interface IRegistrationContext {
 	 *
 	 * @param string $class
 	 * @psalm-param class-string<\OCP\Files\Conversion\IConversionProvider> $class
-	 *
-	 * @return void
 	 *
 	 * @since 31.0.0
 	 */

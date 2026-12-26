@@ -18,8 +18,6 @@ interface IActivatableAtLogin extends IProvider {
 	/**
 	 * @param IUser $user
 	 *
-	 * @return ILoginSetupProvider
-	 *
 	 * @since 17.0.0
 	 */
 	public function getLoginSetup(IUser $user): ILoginSetupProvider;

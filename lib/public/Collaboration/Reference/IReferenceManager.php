@@ -69,7 +69,6 @@ interface IReferenceManager {
 	 * @param string $userId
 	 * @param string $providerId
 	 * @param int|null $timestamp use current timestamp if null
-	 * @return bool
 	 * @since 26.0.0
 	 */
 	public function touchProvider(string $userId, string $providerId, ?int $timestamp = null): bool;

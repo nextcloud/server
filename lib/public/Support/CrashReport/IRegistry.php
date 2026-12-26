@@ -58,8 +58,6 @@ interface IRegistry {
 	 * @param string $message
 	 * @param array $context
 	 *
-	 * @return void
-	 *
 	 * @deprecated 20.0.0 used internally only
 	 * @since 17.0.0
 	 */
@@ -68,7 +66,6 @@ interface IRegistry {
 	/**
 	 * Check if any reporter has been registered to delegate to
 	 *
-	 * @return bool
 	 * @deprecated 20.0.0 use internally only
 	 * @since 26.0.0
 	 */

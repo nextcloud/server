@@ -34,7 +34,6 @@ abstract class AbstractCalendarObjectEvent extends Event implements IWebhookComp
 	}
 
 	/**
-	 * @return int
 	 * @since 32.0.0
 	 */
 	public function getCalendarId(): int {
@@ -42,7 +41,6 @@ abstract class AbstractCalendarObjectEvent extends Event implements IWebhookComp
 	}
 
 	/**
-	 * @return array
 	 * @since 32.0.0
 	 */
 	public function getCalendarData(): array {
@@ -50,7 +48,6 @@ abstract class AbstractCalendarObjectEvent extends Event implements IWebhookComp
 	}
 
 	/**
-	 * @return array
 	 * @since 32.0.0
 	 */
 	public function getShares(): array {
@@ -58,7 +55,6 @@ abstract class AbstractCalendarObjectEvent extends Event implements IWebhookComp
 	}
 
 	/**
-	 * @return array
 	 * @since 32.0.0
 	 */
 	public function getObjectData(): array {
@@ -66,7 +62,6 @@ abstract class AbstractCalendarObjectEvent extends Event implements IWebhookComp
 	}
 
 	/**
-	 * @return array
 	 * @since 32.0.0
 	 */
 	#[\Override]

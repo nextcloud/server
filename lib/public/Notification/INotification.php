@@ -23,7 +23,6 @@ interface INotification {
 	public function setApp(string $app): INotification;
 
 	/**
-	 * @return string
 	 * @since 9.0.0
 	 */
 	public function getApp(): string;
@@ -38,7 +37,6 @@ interface INotification {
 	public function setUser(string $user): INotification;
 
 	/**
-	 * @return string
 	 * @since 9.0.0
 	 */
 	public function getUser(): string;
@@ -53,7 +51,6 @@ interface INotification {
 	public function setDateTime(\DateTime $dateTime): INotification;
 
 	/**
-	 * @return \DateTime
 	 * @since 9.0.0
 	 */
 	public function getDateTime(): \DateTime;
@@ -69,13 +66,11 @@ interface INotification {
 	public function setObject(string $type, string $id): INotification;
 
 	/**
-	 * @return string
 	 * @since 9.0.0
 	 */
 	public function getObjectType(): string;
 
 	/**
-	 * @return string
 	 * @since 9.0.0
 	 */
 	public function getObjectId(): string;
@@ -91,13 +86,11 @@ interface INotification {
 	public function setSubject(string $subject, array $parameters = []): INotification;
 
 	/**
-	 * @return string
 	 * @since 9.0.0
 	 */
 	public function getSubject(): string;
 
 	/**
-	 * @return array
 	 * @since 9.0.0
 	 */
 	public function getSubjectParameters(): array;
@@ -121,7 +114,6 @@ interface INotification {
 	public function setParsedSubject(string $subject): INotification;
 
 	/**
-	 * @return string
 	 * @since 9.0.0
 	 */
 	public function getParsedSubject(): string;
@@ -145,7 +137,6 @@ interface INotification {
 	public function setRichSubject(string $subject, array $parameters = []): INotification;
 
 	/**
-	 * @return string
 	 * @since 11.0.0
 	 */
 	public function getRichSubject(): string;
@@ -167,13 +158,11 @@ interface INotification {
 	public function setMessage(string $message, array $parameters = []): INotification;
 
 	/**
-	 * @return string
 	 * @since 9.0.0
 	 */
 	public function getMessage(): string;
 
 	/**
-	 * @return array
 	 * @since 9.0.0
 	 */
 	public function getMessageParameters(): array;
@@ -197,7 +186,6 @@ interface INotification {
 	public function setParsedMessage(string $message): INotification;
 
 	/**
-	 * @return string
 	 * @since 9.0.0
 	 */
 	public function getParsedMessage(): string;
@@ -221,7 +209,6 @@ interface INotification {
 	public function setRichMessage(string $message, array $parameters = []): INotification;
 
 	/**
-	 * @return string
 	 * @since 11.0.0
 	 */
 	public function getRichMessage(): string;
@@ -246,7 +233,6 @@ interface INotification {
 	public function setLink(string $link): INotification;
 
 	/**
-	 * @return string
 	 * @since 9.0.0
 	 */
 	public function getLink(): string;
@@ -269,7 +255,6 @@ interface INotification {
 	 *
 	 * It's automatically color inverted by clients when needed
 	 *
-	 * @return string
 	 * @since 11.0.0
 	 */
 	public function getIcon(): string;
@@ -287,7 +272,6 @@ interface INotification {
 	public function isPriorityNotification(): bool;
 
 	/**
-	 * @return IAction
 	 * @since 9.0.0
 	 */
 	public function createAction(): IAction;
@@ -323,13 +307,11 @@ interface INotification {
 	public function getParsedActions(): array;
 
 	/**
-	 * @return bool
 	 * @since 9.0.0
 	 */
 	public function isValid(): bool;
 
 	/**
-	 * @return bool
 	 * @since 9.0.0
 	 */
 	public function isValidParsed(): bool;

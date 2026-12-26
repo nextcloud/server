@@ -18,7 +18,6 @@ interface IResource {
 	 *
 	 * This id has to be unique within the backend
 	 *
-	 * @return string
 	 * @since 14.0.0
 	 */
 	public function getId():string;
@@ -26,7 +25,6 @@ interface IResource {
 	/**
 	 * get the display name for a resource
 	 *
-	 * @return string
 	 * @since 14.0.0
 	 */
 	public function getDisplayName():string;
@@ -47,7 +45,6 @@ interface IResource {
 	 *
 	 * The email address has to be globally unique
 	 *
-	 * @return string
 	 * @since 14.0.0
 	 */
 	public function getEMail():string;
@@ -55,7 +52,6 @@ interface IResource {
 	/**
 	 * Get corresponding backend object
 	 *
-	 * @return IBackend
 	 * @since 14.0.0
 	 */
 	public function getBackend():IBackend;

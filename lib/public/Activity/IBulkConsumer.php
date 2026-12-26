@@ -17,7 +17,6 @@ interface IBulkConsumer extends IConsumer {
 	 * @param IEvent $event
 	 * @param array $affectedUserIds
 	 * @param ISetting $setting
-	 * @return void
 	 * @since 32.0.0
 	 */
 	public function bulkReceive(IEvent $event, array $affectedUserIds, ISetting $setting): void;

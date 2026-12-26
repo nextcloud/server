@@ -67,7 +67,6 @@ interface ISearchComparison extends ISearchOperator {
 	/**
 	 * Get the type of comparison, one of the ISearchComparison::COMPARE_* constants
 	 *
-	 * @return string
 	 * @since 12.0.0
 	 */
 	public function getType(): string;
@@ -77,7 +76,6 @@ interface ISearchComparison extends ISearchOperator {
 	 *
 	 * i.e. 'size', 'name' or 'mimetype'
 	 *
-	 * @return string
 	 * @since 12.0.0
 	 */
 	public function getField(): string;
@@ -85,7 +83,6 @@ interface ISearchComparison extends ISearchOperator {
 	/**
 	 * extra means data are not related to the main files table
 	 *
-	 * @return string
 	 * @since 28.0.0
 	 */
 	public function getExtra(): string;

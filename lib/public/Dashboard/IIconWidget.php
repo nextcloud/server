@@ -19,7 +19,6 @@ interface IIconWidget extends IWidget {
 	 *
 	 * The icon will be inverted automatically in mobile clients and when using dark mode
 	 *
-	 * @return string
 	 * @since 25.0.0
 	 */
 	public function getIconUrl(): string;

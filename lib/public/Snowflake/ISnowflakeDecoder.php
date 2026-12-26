@@ -28,7 +28,6 @@ interface ISnowflakeDecoder {
 	 *  - createdAt: timestamp at which ID was generated
 	 *  - isCli: if ID was generated using CLI or not
 	 *
-	 * @return Snowflake
 	 * @since 33.0
 	 */
 	public function decode(string $snowflakeId): Snowflake;

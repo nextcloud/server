@@ -30,7 +30,6 @@ interface ISignatoryManager {
 	 *
 	 * Must be unique.
 	 *
-	 * @return string
 	 * @since 33.0.0
 	 */
 	public function getProviderId(): string;
@@ -46,7 +45,6 @@ interface ISignatoryManager {
 	 *   'dateHeader' => "D, d M Y H:i:s T",
 	 * ]
 	 *
-	 * @return array
 	 * @since 33.0.0
 	 */
 	public function getOptions(): array;
@@ -56,7 +54,6 @@ interface ISignatoryManager {
 	 *
 	 * Used to sign outgoing request
 	 *
-	 * @return Signatory
 	 * @since 33.0.0
 	 */
 	public function getLocalSignatory(): Signatory;

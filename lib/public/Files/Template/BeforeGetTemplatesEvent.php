@@ -42,8 +42,6 @@ class BeforeGetTemplatesEvent extends Event {
 	}
 
 	/**
-	 * @return bool
-	 *
 	 * @since 32.0.0
 	 */
 	public function shouldGetFields(): bool {

@@ -204,7 +204,6 @@ class Reference implements IReference {
 
 	/**
 	 * @param IReference $reference
-	 * @return array
 	 * @since 25.0.0
 	 */
 	public static function toCache(IReference $reference): array {
@@ -223,7 +222,6 @@ class Reference implements IReference {
 
 	/**
 	 * @param array $cache
-	 * @return IReference
 	 * @since 25.0.0
 	 */
 	public static function fromCache(array $cache): IReference {

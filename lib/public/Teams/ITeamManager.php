@@ -104,7 +104,6 @@ interface ITeamManager {
 	/**
 	 * Returns whether the Teams backend is available
 	 *
-	 * @return bool
 	 * @since 34.0.0
 	 */
 	public function hasTeamSupport(): bool;

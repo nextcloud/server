@@ -56,7 +56,6 @@ class ImageToImage implements ITaskType {
 	}
 
 	/**
-	 * @return string
 	 * @since 36.0.0
 	 */
 	#[\Override]

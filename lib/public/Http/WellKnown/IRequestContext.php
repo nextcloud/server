@@ -21,8 +21,6 @@ use OCP\IRequest;
  */
 interface IRequestContext {
 	/**
-	 * @return IRequest
-	 *
 	 * @since 21.0.0
 	 */
 	public function getHttpRequest(): IRequest;

@@ -48,7 +48,6 @@ enum ValueType: int {
 	 *
 	 * @param string $definition
 	 *
-	 * @return self
 	 * @throws IncorrectTypeException
 	 *
 	 * @since 32.0.0
@@ -71,7 +70,6 @@ enum ValueType: int {
 	/**
 	 * get string definition for current enum value
 	 *
-	 * @return string
 	 * @throws IncorrectTypeException
 	 *
 	 * @since 32.0.0
@@ -94,7 +92,6 @@ enum ValueType: int {
 	/**
 	 * get corresponding AppConfig flag value
 	 *
-	 * @return int
 	 * @throws IncorrectTypeException
 	 *
 	 * @since 32.0.0

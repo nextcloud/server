@@ -71,7 +71,6 @@ interface IManager {
 
 	/**
 	 * @param int $id The id of the task
-	 * @return Task
 	 * @throws RuntimeException If the query failed
 	 * @throws TaskNotFoundException If the task could not be found
 	 * @since 28.0.0
@@ -81,7 +80,6 @@ interface IManager {
 	/**
 	 * @param int $id The id of the task
 	 * @param string|null $userId The user id that scheduled the task
-	 * @return Task
 	 * @throws RuntimeException If the query failed
 	 * @throws TaskNotFoundException If the task could not be found
 	 * @since 28.0.0

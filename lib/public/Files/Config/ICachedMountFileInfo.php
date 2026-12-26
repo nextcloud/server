@@ -16,13 +16,11 @@ interface ICachedMountFileInfo extends ICachedMountInfo {
 	/**
 	 * Return the path for the file within the cached mount
 	 *
-	 * @return string
 	 * @since 13.0.0
 	 */
 	public function getInternalPath(): string;
 
 	/**
-	 * @return string
 	 * @since 13.0.0
 	 */
 	public function getPath(): string;

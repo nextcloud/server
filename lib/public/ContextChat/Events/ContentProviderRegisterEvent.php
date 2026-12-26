@@ -29,7 +29,6 @@ class ContentProviderRegisterEvent extends Event {
 	 * @param string $appId
 	 * @param string $providerId
 	 * @param class-string<IContentProvider> $providerClass
-	 * @return void
 	 * @since 32.0.0
 	 */
 	public function registerContentProvider(string $appId, string $providerId, string $providerClass): void {

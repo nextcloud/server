@@ -18,7 +18,6 @@ interface IBulkProvider {
 	/**
 	 * @since 28.0
 	 * @param list<IEntry> $entries
-	 * @return void
 	 */
 	public function process(array $entries): void;
 }

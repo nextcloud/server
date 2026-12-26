@@ -233,7 +233,6 @@ interface IRequest {
 	 * The value is not guaranteed to be globally unique. If `mod_unique_id` is
 	 * installed, that value may be used by the implementation.
 	 *
-	 * @return string
 	 * @since 8.1.0
 	 */
 	public function getId(): string;
@@ -282,7 +281,6 @@ interface IRequest {
 	 *
 	 * @psalm-taint-source input
 	 *
-	 * @return string
 	 * @since 8.1.0
 	 */
 	public function getRequestUri(): string;
@@ -371,7 +369,6 @@ interface IRequest {
 	 * The `format` request parameter takes precedence. Otherwise the format may
 	 * be inferred from the `Accept` header.
 	 *
-	 * @return string|null
 	 * @since 33.0.0
 	 */
 	public function getFormat(): ?string;

@@ -19,16 +19,12 @@ interface IProvidesIcons extends IProvider {
 	/**
 	 * Get the path to the light (white) icon of this provider
 	 *
-	 * @return String
-	 *
 	 * @since 15.0.0
 	 */
 	public function getLightIcon(): String;
 
 	/**
 	 * Get the path to the dark (black) icon of this provider
-	 *
-	 * @return String
 	 *
 	 * @since 15.0.0
 	 */

@@ -34,7 +34,6 @@ interface IIncomingSignedRequest extends ISignedRequest {
 	/**
 	 * returns the base IRequest
 	 *
-	 * @return IRequest
 	 * @since 33.0.0
 	 */
 	public function getRequest(): IRequest;
@@ -43,7 +42,6 @@ interface IIncomingSignedRequest extends ISignedRequest {
 	 * get the hostname at the source of the base request.
 	 * based on the keyId defined in the signature header.
 	 *
-	 * @return string
 	 * @since 33.0.0
 	 */
 	public function getOrigin(): string;
@@ -52,7 +50,6 @@ interface IIncomingSignedRequest extends ISignedRequest {
 	 * returns the keyId extracted from the signature headers.
 	 * keyId is a mandatory entry in the headers of a signed request.
 	 *
-	 * @return string
 	 * @throws SignatureElementNotFoundException
 	 * @since 33.0.0
 	 */

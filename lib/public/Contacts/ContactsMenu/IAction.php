@@ -52,7 +52,6 @@ interface IAction extends JsonSerializable {
 	public function setAppId(string $appId);
 
 	/**
-	 * @return string
 	 * @since 23.0.0
 	 */
 	public function getAppId(): string;

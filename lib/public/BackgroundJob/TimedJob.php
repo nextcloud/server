@@ -47,7 +47,6 @@ abstract class TimedJob extends Job {
 	 * Whether the background job is time sensitive and needs to run soon after
 	 * the scheduled interval, of if it is okay to be delayed until a later time.
 	 *
-	 * @return bool
 	 * @since 24.0.0
 	 */
 	public function isTimeSensitive(): bool {
@@ -61,7 +60,6 @@ abstract class TimedJob extends Job {
 	 *
 	 * @param int $sensitivity
 	 * @psalm-param IJob::TIME_* $sensitivity
-	 * @return void
 	 * @since 24.0.0
 	 */
 	public function setTimeSensitivity(int $sensitivity): void {

@@ -26,7 +26,6 @@ interface ISearchOrder {
 	/**
 	 * The direction to sort in, either ISearchOrder::DIRECTION_ASCENDING or ISearchOrder::DIRECTION_DESCENDING
 	 *
-	 * @return string
 	 * @since 12.0.0
 	 */
 	public function getDirection(): string;
@@ -34,7 +33,6 @@ interface ISearchOrder {
 	/**
 	 * The field to sort on
 	 *
-	 * @return string
 	 * @since 12.0.0
 	 */
 	public function getField(): string;
@@ -42,7 +40,6 @@ interface ISearchOrder {
 	/**
 	 * extra means data are not related to the main files table
 	 *
-	 * @return string
 	 * @since 28.0.0
 	 */
 	public function getExtra(): string;

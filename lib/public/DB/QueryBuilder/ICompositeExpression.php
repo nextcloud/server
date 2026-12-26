@@ -18,7 +18,6 @@ interface ICompositeExpression {
 	 *
 	 * @param array $parts
 	 *
-	 * @return ICompositeExpression
 	 * @since 8.2.0
 	 */
 	public function addMultiple(array $parts = []): ICompositeExpression;
@@ -28,7 +27,6 @@ interface ICompositeExpression {
 	 *
 	 * @param mixed $part
 	 *
-	 * @return ICompositeExpression
 	 * @since 8.2.0
 	 */
 	public function add($part): ICompositeExpression;
@@ -36,7 +34,6 @@ interface ICompositeExpression {
 	/**
 	 * Retrieves the amount of expressions on composite expression.
 	 *
-	 * @return integer
 	 * @since 8.2.0
 	 */
 	public function count(): int;
@@ -44,7 +41,6 @@ interface ICompositeExpression {
 	/**
 	 * Returns the type of this composite expression (AND/OR).
 	 *
-	 * @return string
 	 * @since 8.2.0
 	 */
 	public function getType(): string;

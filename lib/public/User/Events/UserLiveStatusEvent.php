@@ -53,7 +53,6 @@ class UserLiveStatusEvent extends Event {
 	}
 
 	/**
-	 * @return IUser
 	 * @since 20.0.0
 	 */
 	public function getUser(): IUser {
@@ -61,7 +60,6 @@ class UserLiveStatusEvent extends Event {
 	}
 
 	/**
-	 * @return string
 	 * @since 20.0.0
 	 */
 	public function getStatus(): string {
@@ -69,7 +67,6 @@ class UserLiveStatusEvent extends Event {
 	}
 
 	/**
-	 * @return int
 	 * @since 20.0.0
 	 */
 	public function getTimestamp(): int {

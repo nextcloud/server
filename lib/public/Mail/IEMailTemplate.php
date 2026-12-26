@@ -202,8 +202,6 @@ interface IEMailTemplate {
 	/**
 	 * Returns the rendered email subject as string
 	 *
-	 * @return string
-	 *
 	 * @since 13.0.0
 	 */
 	public function renderSubject(): string;
@@ -211,16 +209,12 @@ interface IEMailTemplate {
 	/**
 	 * Returns the rendered HTML email as string
 	 *
-	 * @return string
-	 *
 	 * @since 12.0.0
 	 */
 	public function renderHtml(): string;
 
 	/**
 	 * Returns the rendered plain text email as string
-	 *
-	 * @return string
 	 *
 	 * @since 12.0.0
 	 */

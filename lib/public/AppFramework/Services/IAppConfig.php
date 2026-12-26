@@ -81,7 +81,6 @@ interface IAppConfig {
 	 *
 	 * @param string $key the key of the value, under which will be saved
 	 * @param string $value the value that should be stored
-	 * @return void
 	 * @since 20.0.0
 	 * @deprecated 29.0.0 use {@see setAppValueString()}
 	 */
@@ -277,7 +276,6 @@ interface IAppConfig {
 	 * Delete an app wide defined value
 	 *
 	 * @param string $key the key of the value, under which it was saved
-	 * @return void
 	 * @since 20.0.0
 	 */
 	public function deleteAppValue(string $key): void;
@@ -285,7 +283,6 @@ interface IAppConfig {
 	/**
 	 * Removes all keys in appconfig belonging to the app
 	 *
-	 * @return void
 	 * @since 20.0.0
 	 */
 	public function deleteAppValues(): void;
@@ -309,7 +306,6 @@ interface IAppConfig {
 	 * @param string $userId the userId of the user that we want to store the value under
 	 * @param string $key the key under which the value is being stored
 	 * @param mixed $default the default value to be returned if the value isn't set
-	 * @return string
 	 * @since 20.0.0
 	 */
 	public function getUserValue(string $userId, string $key, string $default = ''): string;

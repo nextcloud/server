@@ -276,7 +276,6 @@ interface IAppConfig {
 	 * @param string $key config key
 	 * @param bool|null $lazy
 	 *
-	 * @return int
 	 * @throws AppConfigUnknownKeyException
 	 * @since 29.0.0
 	 * @see VALUE_STRING
@@ -455,7 +454,6 @@ interface IAppConfig {
 	 * @param string $app id of the app
 	 * @param string $key config key
 	 *
-	 * @return array
 	 * @throws AppConfigUnknownKeyException if config key is not known in database
 	 * @since 29.0.0
 	 */
@@ -495,7 +493,6 @@ interface IAppConfig {
 	 *
 	 * @param string $type
 	 *
-	 * @return int
 	 * @since 29.0.0
 	 */
 	public function convertTypeToInt(string $type): int;
@@ -506,7 +503,6 @@ interface IAppConfig {
 	 *
 	 * @param int $type
 	 *
-	 * @return string
 	 * @since 29.0.0
 	 */
 	public function convertTypeToString(int $type): string;

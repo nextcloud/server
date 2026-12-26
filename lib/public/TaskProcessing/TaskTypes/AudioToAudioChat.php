@@ -56,7 +56,6 @@ class AudioToAudioChat implements IInternalTaskType {
 	}
 
 	/**
-	 * @return string
 	 * @since 32.0.0
 	 */
 	#[\Override]

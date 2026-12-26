@@ -19,7 +19,6 @@ use OCP\AppFramework\Attribute\Consumable;
 #[Consumable(since: '32.0.0')]
 class DataCleansing extends DataMigrationAttribute {
 	/**
-	 * @return string
 	 * @since 32.0.0
 	 */
 	#[\Override]

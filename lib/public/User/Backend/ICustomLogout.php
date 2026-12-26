@@ -20,8 +20,6 @@ interface ICustomLogout {
 	 * @since 20.0.0
 	 *
 	 * The url to redirect to for logout
-	 *
-	 * @return string
 	 */
 	public function getLogoutUrl(): string;
 }

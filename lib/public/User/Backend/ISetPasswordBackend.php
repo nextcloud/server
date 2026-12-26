@@ -18,7 +18,6 @@ interface ISetPasswordBackend {
 	 *
 	 * @param string $uid The username
 	 * @param string $password The new password
-	 * @return bool
 	 */
 	public function setPassword(string $uid, string $password): bool;
 }

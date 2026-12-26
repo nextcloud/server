@@ -32,7 +32,6 @@ interface ISystemTagManagerFactory {
 	/**
 	 * creates and returns an instance of the system tag manager
 	 *
-	 * @return ISystemTagManager
 	 * @since 9.0.0
 	 * @deprecated 33.0.0
 	 */
@@ -42,7 +41,6 @@ interface ISystemTagManagerFactory {
 	 * creates and returns an instance of the system tag object
 	 * mapper
 	 *
-	 * @return ISystemTagObjectMapper
 	 * @since 9.0.0
 	 * @deprecated 33.0.0
 	 */

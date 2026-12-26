@@ -33,7 +33,6 @@ interface IOutgoingSignedRequest extends ISignedRequest {
 	 * set the host of the recipient of the request.
 	 *
 	 * @param string $host
-	 * @return self
 	 * @since 33.0.0
 	 */
 	public function setHost(string $host): self;
@@ -43,7 +42,6 @@ interface IOutgoingSignedRequest extends ISignedRequest {
 	 * - on incoming request, this is the local hostname of current instance.
 	 * - on outgoing request, this is the remote instance.
 	 *
-	 * @return string
 	 * @since 33.0.0
 	 */
 	public function getHost(): string;
@@ -54,7 +52,6 @@ interface IOutgoingSignedRequest extends ISignedRequest {
 	 * @param string $key
 	 * @param string|int|float $value
 	 *
-	 * @return self
 	 * @since 33.0.0
 	 */
 	public function addHeader(string $key, string|int|float $value): self;
@@ -62,7 +59,6 @@ interface IOutgoingSignedRequest extends ISignedRequest {
 	/**
 	 * returns list of headers value that will be added to the base request
 	 *
-	 * @return array
 	 * @since 33.0.0
 	 */
 	public function getHeaders(): array;
@@ -72,7 +68,6 @@ interface IOutgoingSignedRequest extends ISignedRequest {
 	 *
 	 * @param list<string> $list
 	 *
-	 * @return self
 	 * @since 33.0.0
 	 */
 	public function setHeaderList(array $list): self;
@@ -90,7 +85,6 @@ interface IOutgoingSignedRequest extends ISignedRequest {
 	 *
 	 * @param SignatureAlgorithm $algorithm
 	 *
-	 * @return self
 	 * @since 33.0.0
 	 */
 	public function setAlgorithm(SignatureAlgorithm $algorithm): self;
@@ -98,7 +92,6 @@ interface IOutgoingSignedRequest extends ISignedRequest {
 	/**
 	 * returns the algorithm set to sign the signature
 	 *
-	 * @return SignatureAlgorithm
 	 * @since 33.0.0
 	 */
 	public function getAlgorithm(): SignatureAlgorithm;
@@ -106,7 +99,6 @@ interface IOutgoingSignedRequest extends ISignedRequest {
 	/**
 	 * sign outgoing request providing a certificate that it emanate from this instance
 	 *
-	 * @return self
 	 * @throws SignatoryException
 	 * @throws SignatoryNotFoundException
 	 * @since 33.0.0
