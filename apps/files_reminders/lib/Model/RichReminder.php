@@ -24,6 +24,10 @@ class RichReminder extends Reminder implements JsonSerializable {
 		parent::__construct();
 	}
 
+	public function getReminder(): Reminder {
+		return $this->reminder;
+	}
+
 	/**
 	 * @throws NodeNotFoundException
 	 */
