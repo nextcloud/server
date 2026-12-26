@@ -25,6 +25,8 @@ class RestoreBackgroundImageColor extends QueuedJob {
 
 	public const STAGE_PREPARE = 'prepare';
 	public const STAGE_EXECUTE = 'execute';
+	// seconds until a failed preparation is tried again
+	private const RETRY_DELAY = 3600;
 	// will be saved in appdata/theming/global/
 	protected const STATE_FILE_NAME = '30_background_image_color_restoration.json';
 
@@ -86,7 +88,7 @@ class RestoreBackgroundImageColor extends QueuedJob {
 			$this->logger->info('Prepare to restore background information for {users} users', ['users' => count($userIds)]);
 			$this->storeUserIdsToProcess($userIds);
 		} catch (\Throwable $t) {
-			$this->jobList->add(self::class, ['stage' => self::STAGE_PREPARE]);
+			$this->jobList->scheduleAfter(self::class, $this->time->getTime() + self::RETRY_DELAY, ['stage' => self::STAGE_PREPARE]);
 			throw $t;
 		}
 		$this->jobList->add(self::class, ['stage' => self::STAGE_EXECUTE]);
