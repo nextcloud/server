@@ -46,11 +46,6 @@ trait EncryptionTrait {
 	private IUserManager $userManagerEncTrait;
 	private SetupManager $setupManagerEncTrait;
 
-	/**
-	 * @var IConfig
-	 */
-	private $config;
-
 	private IAppConfig $appConfig;
 
 	/**
@@ -101,10 +96,9 @@ trait EncryptionTrait {
 	}
 
 	protected function setUpEncryptionTrait() {
-		$this->config = Server::get(IConfig::class);
 		$this->appConfig = Server::get(IAppConfig::class);
 		$this->encryptionWasEnabled = $this->appConfig->getValueBool('core', 'encryption_enabled');
-		$this->originalEncryptionModule = $this->config->getAppValue('core', 'default_encryption_module');
+		$this->originalEncryptionModule = $this->appConfig->getValueString('core', 'default_encryption_module');
 
 		$this->appConfig->setValueBool('core', 'encryption_enabled', true);
 		$this->assertTrue(Server::get(\OCP\Encryption\IManager::class)->isEnabled());
@@ -118,7 +112,7 @@ trait EncryptionTrait {
 		$this->setupManagerEncTrait = Server::get(SetupManager::class);
 
 		Server::get(IAppManager::class)->loadApp('encryption');
-		$this->config->setAppValue('core', 'default_encryption_module', Encryption::ID);
+		$this->appConfig->setValueString('core', 'default_encryption_module', Encryption::ID);
 
 		$this->encryptionApp = new Application([], $isReady);
 
@@ -135,10 +129,10 @@ trait EncryptionTrait {
 	}
 
 	protected function tearDownEncryptionTrait() {
-		if ($this->config) {
+		if (isset($this->appConfig)) {
 			$this->appConfig->setValueBool('core', 'encryption_enabled', $this->encryptionWasEnabled);
-			$this->config->setAppValue('core', 'default_encryption_module', $this->originalEncryptionModule);
-			$this->config->deleteAppValue('encryption', 'useMasterKey');
+			$this->appConfig->setValueString('core', 'default_encryption_module', $this->originalEncryptionModule);
+			$this->appConfig->deleteKey('encryption', 'useMasterKey');
 		}
 	}
 }
