@@ -191,11 +191,12 @@ defineExpose({ setNavigationCounter })
  * focus-trap calls this on deactivation. NcPopover defaults to the slot trigger
  * (waffle); this override makes current-app opens return there instead. Waffle
  * is the fallback since current-app only renders when an app is active.
+ * Returns false, leaving focus untouched, once the trigger is gone.
  */
-function returnFocusTarget(): HTMLElement | null {
+function returnFocusTarget(): HTMLElement | false {
 	return openedFrom.value === 'currentApp'
-		? root.value?.querySelector('.app-menu__current-app') ?? null
-		: root.value?.querySelector('.app-menu__waffle') ?? null
+		? root.value?.querySelector('.app-menu__current-app') ?? false
+		: root.value?.querySelector('.app-menu__waffle') ?? false
 }
 
 /**

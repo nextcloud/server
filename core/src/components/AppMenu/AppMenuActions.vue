@@ -102,10 +102,10 @@ watch(() => props.actions, () => {
 
 /**
  * focus-trap deactivation target of the submenu: the cell that opened it,
- * inside the still open app menu popover.
+ * inside the still open app menu popover, or false once it is gone.
  */
-function returnFocusTarget(): HTMLElement | null {
-	return overflowTrigger.value?.$el ?? null
+function returnFocusTarget(): HTMLElement | false {
+	return overflowTrigger.value?.$el ?? false
 }
 
 /**

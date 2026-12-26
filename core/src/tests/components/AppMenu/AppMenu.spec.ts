@@ -5,7 +5,7 @@
 
 import type { INavigationEntry } from '../../../types/navigation.d.ts'
 
-import { mount } from '@vue/test-utils'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 // Hoisted so mocks exist before the SFC's imports run.
@@ -131,12 +131,7 @@ beforeEach(async () => {
 	AppMenu = (await import('../../../components/AppMenu/AppMenu.vue')).default
 })
 
-afterEach(() => {
-	// NcPopover teleports to <body>; clear teleported nodes between tests.
-	while (document.body.firstChild) {
-		document.body.removeChild(document.body.firstChild)
-	}
-})
+enableAutoUnmount(afterEach)
 
 function gridLabels(): string[] {
 	return Array.from(document.querySelectorAll('.app-menu__grid [role="menuitem"]'))
