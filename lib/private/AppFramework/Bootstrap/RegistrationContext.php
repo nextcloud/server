@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OC\AppFramework\Bootstrap;
 
 use Closure;
+use NCU\Files\NodeAttributes\INodeAttributeProvider;
 use NCU\Resource\IResourceType;
 use NCU\Resource\Permission\IPermission;
 use NCU\Resource\Permission\IRestrictionProvider;
@@ -158,6 +159,9 @@ class RegistrationContext {
 
 	/** @var PreviewProviderRegistration[] */
 	private array $previewProviders = [];
+
+	/** @var NodeAttributeProviderRegistration[] */
+	private array $nodeAttributeProviders = [];
 
 	/** @var ServiceRegistration<IDeclarativeSettingsForm>[] */
 	private array $declarativeSettings = [];
@@ -407,6 +411,15 @@ class RegistrationContext {
 				$this->context->registerReferenceProvider(
 					$this->appId,
 					$class
+				);
+			}
+
+			#[\Override]
+			public function registerNodeAttributeProvider(string $class, array $attributes): void {
+				$this->context->registerNodeAttributeProvider(
+					$this->appId,
+					$class,
+					$attributes
 				);
 			}
 
@@ -685,6 +698,14 @@ class RegistrationContext {
 
 	public function registerReferenceProvider(string $appId, string $class): void {
 		$this->referenceProviders[] = new ServiceRegistration($appId, $class);
+	}
+
+	/**
+	 * @param class-string<INodeAttributeProvider> $class
+	 * @param list<string> $attributes
+	 */
+	public function registerNodeAttributeProvider(string $appId, string $class, array $attributes): void {
+		$this->nodeAttributeProviders[] = new NodeAttributeProviderRegistration($appId, $class, $attributes);
 	}
 
 	/**
@@ -1114,6 +1135,13 @@ class RegistrationContext {
 	 */
 	public function getPreviewProviders(): array {
 		return $this->previewProviders;
+	}
+
+	/**
+	 * @return NodeAttributeProviderRegistration[]
+	 */
+	public function getNodeAttributeProviders(): array {
+		return $this->nodeAttributeProviders;
 	}
 
 	/**
