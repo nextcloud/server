@@ -59,15 +59,18 @@ class PhpMaxFileSize implements ISetupCheck {
 			]);
 		}
 
+		// max_input_time = -1 falls back to max_execution_time; 0 (and -1 for max_execution_time) means unlimited
+		$effective_max_input_time = $max_input_time === -1 ? $max_execution_time : $max_input_time;
+
 		// Check if the PHP execution time is too low
-		if ($max_input_time < $recommendedTime && $max_input_time !== -1) {
+		if ($effective_max_input_time < $recommendedTime && $effective_max_input_time !== 0 && $effective_max_input_time !== -1) {
 			$warnings[] = $this->l10n->t('The PHP max_input_time is too low. A time of at least %1$s is recommended. Current value: %2$s.', [
 				$recommendedTime,
-				$max_input_time,
+				$effective_max_input_time,
 			]);
 		}
 
-		if ($max_execution_time < $recommendedTime && $max_execution_time !== -1) {
+		if ($max_execution_time < $recommendedTime && $max_execution_time !== 0 && $max_execution_time !== -1) {
 			$warnings[] = $this->l10n->t('The PHP max_execution_time is too low. A time of at least %1$s is recommended. Current value: %2$s.', [
 				$recommendedTime,
 				$max_execution_time,
