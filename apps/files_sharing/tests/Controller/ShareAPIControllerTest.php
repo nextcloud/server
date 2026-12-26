@@ -1,7 +1,7 @@
 <?php
 
 /**
- * SPDX-FileCopyrightText: 2016-2024 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-FileCopyrightText: 2016-2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
  * SPDX-License-Identifier: AGPL-3.0-only
  */
@@ -11,6 +11,7 @@ namespace OCA\Files_Sharing\Tests\Controller;
 use OC\Files\Cache\CacheDependencies;
 use OC\Files\Storage\Wrapper\Wrapper;
 use OC\Files\View;
+use OC\OneTimePassword\OneTimePassword;
 use OCA\Federation\TrustedServers;
 use OCA\Files_Sharing\Controller\ShareAPIController;
 use OCA\Files_Sharing\External\Storage;
@@ -50,6 +51,8 @@ use OCP\IUserManager;
 use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
 use OCP\Mail\IMailer;
+use OCP\OneTimePassword\IManager as IOTPManager;
+use OCP\Security\ISecureRandom;
 use OCP\Server;
 use OCP\Share\Exceptions\GenericShareException;
 use OCP\Share\Exceptions\ShareNotFound;
@@ -90,6 +93,7 @@ class ShareAPIControllerTest extends TestCase {
 	private ShareAPIController $ocs;
 
 	private IManager&MockObject $shareManager;
+	private IOTPManager&MockObject $otpManager;
 	private IGroupManager&MockObject $groupManager;
 	private IUserManager&MockObject $userManager;
 	private IRequest&MockObject $request;
@@ -119,6 +123,7 @@ class ShareAPIControllerTest extends TestCase {
 		$this->shareManager
 			->expects($this->any())
 			->method('shareProviderExists')->willReturn(true);
+		$this->otpManager = $this->createMock(IOTPManager::class);
 		$this->groupManager = $this->createMock(IGroupManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->request = $this->createMock(IRequest::class);
@@ -154,6 +159,7 @@ class ShareAPIControllerTest extends TestCase {
 			$this->appName,
 			$this->request,
 			$this->shareManager,
+			$this->otpManager,
 			$this->groupManager,
 			$this->userManager,
 			$this->rootFolder,
@@ -172,6 +178,7 @@ class ShareAPIControllerTest extends TestCase {
 			$this->tagManager,
 			$this->getEmailValidatorWithStrictEmailCheck(),
 			$this->trustedServers,
+			Server::get(ISecureRandom::class),
 			$this->currentUser,
 		);
 
@@ -183,6 +190,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->appName,
 				$this->request,
 				$this->shareManager,
+				$this->otpManager,
 				$this->groupManager,
 				$this->userManager,
 				$this->rootFolder,
@@ -201,6 +209,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->tagManager,
 				$this->getEmailValidatorWithStrictEmailCheck(),
 				$this->trustedServers,
+				Server::get(ISecureRandom::class),
 				$this->currentUser,
 			])->onlyMethods(['formatShare'])
 			->getMock();
@@ -629,6 +638,7 @@ class ShareAPIControllerTest extends TestCase {
 		?string $password = null,
 		string $label = '',
 		?IShareAttributes $attributes = null,
+		?OneTimePassword $otp = null,
 	): MockObject {
 		$share = $this->createMock(IShare::class);
 		$share->method('getId')->willReturn($id);
@@ -649,7 +659,8 @@ class ShareAPIControllerTest extends TestCase {
 		$share->method('getMailSend')->willReturn($mail_send);
 		$share->method('getToken')->willReturn($token);
 		$share->method('getPassword')->willReturn($password);
-		$share->method('isPasswordProtected')->willReturn(!empty($password));
+		$share->method('getOneTimePassword')->willReturn($otp);
+		$share->method('isPasswordProtected')->willReturn(!empty($password) || $otp !== null);
 
 		if ($shareType === IShare::TYPE_USER
 			|| $shareType === IShare::TYPE_GROUP
@@ -734,6 +745,8 @@ class ShareAPIControllerTest extends TestCase {
 			'is-mount-root' => false,
 			'mount-type' => '',
 			'original_displayname' => null,
+			'otp_provider' => null,
+			'otp_recipient' => null,
 		];
 		$data['File shared with user'] = [$share, $expected, true];
 
@@ -793,6 +806,8 @@ class ShareAPIControllerTest extends TestCase {
 			'is-mount-root' => false,
 			'mount-type' => '',
 			'original_displayname' => null,
+			'otp_provider' => null,
+			'otp_recipient' => null,
 		];
 		$data['Folder shared with group'] = [$share, $expected, true];
 
@@ -814,7 +829,9 @@ class ShareAPIControllerTest extends TestCase {
 			'personal note',
 			'token',
 			'password',
-			'first link share'
+			'first link share',
+			null,
+			(new OneTimePassword('mock', 'recipient'))->setId(5)
 		];
 		$expected = [
 			'id' => '101',
@@ -856,12 +873,15 @@ class ShareAPIControllerTest extends TestCase {
 			'is-mount-root' => false,
 			'mount-type' => '',
 			'original_displayname' => null,
+			'otp_provider' => 'mock',
+			'otp_recipient' => 'recipient',
 		];
 		$data['File shared by link with Expire'] = [$share, $expected, false];
 
 		return $data;
 	}
 
+	#[\PHPUnit\Framework\Attributes\Group(name: 'OTP')]
 	#[DataProvider(methodName: 'dataGetShare')]
 	public function testGetShare(array $shareParams, array $result, bool $attributes): void {
 
@@ -904,6 +924,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->appName,
 				$this->request,
 				$this->shareManager,
+				$this->otpManager,
 				$this->groupManager,
 				$this->userManager,
 				$this->rootFolder,
@@ -922,6 +943,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->tagManager,
 				$this->getEmailValidatorWithStrictEmailCheck(),
 				$this->trustedServers,
+				Server::get(ISecureRandom::class),
 				$this->currentUser,
 			])
 			->onlyMethods(['canAccessShare'])
@@ -1609,6 +1631,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->appName,
 				$this->request,
 				$this->shareManager,
+				$this->otpManager,
 				$this->groupManager,
 				$this->userManager,
 				$this->rootFolder,
@@ -1627,6 +1650,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->tagManager,
 				$this->getEmailValidatorWithStrictEmailCheck(),
 				$this->trustedServers,
+				Server::get(ISecureRandom::class),
 				$this->currentUser,
 			])
 			->onlyMethods(['formatShare'])
@@ -1978,6 +2002,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->appName,
 				$this->request,
 				$this->shareManager,
+				$this->otpManager,
 				$this->groupManager,
 				$this->userManager,
 				$this->rootFolder,
@@ -1996,6 +2021,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->tagManager,
 				$this->getEmailValidatorWithStrictEmailCheck(),
 				$this->trustedServers,
+				Server::get(ISecureRandom::class),
 				$this->currentUser,
 			])->onlyMethods(['formatShare'])
 			->getMock();
@@ -2094,12 +2120,63 @@ class ShareAPIControllerTest extends TestCase {
 				&& $share->getPermissions() === Constants::PERMISSION_READ // publicUpload was set to false
 				&& $share->getSharedBy() === 'currentUser'
 				&& $share->getPassword() === 'password'
+				&& $share->isPasswordProtected()
 				&& $share->getExpirationDate() === null;
 			})
 		)->willReturnArgument(0);
 
 		$expected = new DataResponse([]);
 		$result = $ocs->createShare('valid-path', Constants::PERMISSION_READ, IShare::TYPE_LINK, null, 'false', 'password', null, '');
+
+		$this->assertInstanceOf(get_class($expected), $result);
+		$this->assertEquals($expected->getData(), $result->getData());
+	}
+
+	#[\PHPUnit\Framework\Attributes\Group(name: 'OTP')]
+	public function testCreateShareLinkOTP(): void {
+		$ocs = $this->mockFormatShare();
+
+		$path = $this->getMockBuilder(Folder::class)->getMock();
+		$path->method('getId')->willReturn(42);
+		$storage = $this->createMock(IStorage::class);
+		$storage->method('instanceOfStorage')
+			->willReturnMap([
+				['OCA\Files_Sharing\External\Storage', false],
+				['OCA\Files_Sharing\SharedStorage', false],
+			]);
+		$path->method('getStorage')->willReturn($storage);
+		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->method('get')->with('valid-path')->willReturn($path);
+		$userFolder->method('getById')
+			->willReturn([]);
+		$this->rootFolder->method('getUserFolder')->with($this->currentUser)->willReturn($userFolder);
+
+		$this->shareManager->method('newShare')->willReturn(Server::get(IManager::class)->newShare());
+		$this->shareManager->method('shareApiAllowLinks')->willReturn(true);
+		$this->shareManager->method('shareApiLinkAllowPublicUpload')->willReturn(true);
+
+		$this->shareManager->expects($this->once())->method('createShare')->with(
+			$this->callback(function (IShare $share) use ($path) {
+				return $share->getNode() === $path
+					&& $share->getShareType() === IShare::TYPE_LINK
+					&& $share->getPermissions() === Constants::PERMISSION_READ // publicUpload was set to false
+					&& $share->getSharedBy() === 'currentUser'
+					&& $share->getPassword() !== null // is set to random value due to OTP
+					&& $share->getOneTimePassword()?->getProviderId() === 'mock'
+					&& $share->getOneTimePassword()?->getRecipient() === 'recipient'
+					&& $share->isPasswordProtected()
+					&& $share->getExpirationDate() === null;
+			})
+		)->willReturnCallback(function (IShare $share) {
+			return $share->setId(1)->setShareTime(new \DateTime());
+		});
+		$this->otpManager->expects($this->once())
+			->method('createOTP')
+			->with('mock', 'recipient')
+			->willReturn((new OneTimePassword('mock', 'recipient'))->setId(5));
+
+		$expected = new DataResponse([]);
+		$result = $ocs->createShare('valid-path', Constants::PERMISSION_READ, IShare::TYPE_LINK, null, 'false', '', null, '', '', '', null, null, 'mock', 'recipient');
 
 		$this->assertInstanceOf(get_class($expected), $result);
 		$this->assertEquals($expected->getData(), $result->getData());
@@ -2265,6 +2342,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->appName,
 				$this->request,
 				$this->shareManager,
+				$this->otpManager,
 				$this->groupManager,
 				$this->userManager,
 				$this->rootFolder,
@@ -2283,6 +2361,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->tagManager,
 				$this->getEmailValidatorWithStrictEmailCheck(),
 				$this->trustedServers,
+				Server::get(ISecureRandom::class),
 				$this->currentUser,
 			])->onlyMethods(['formatShare'])
 			->getMock();
@@ -2337,6 +2416,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->appName,
 				$this->request,
 				$this->shareManager,
+				$this->otpManager,
 				$this->groupManager,
 				$this->userManager,
 				$this->rootFolder,
@@ -2355,6 +2435,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->tagManager,
 				$this->getEmailValidatorWithStrictEmailCheck(),
 				$this->trustedServers,
+				Server::get(ISecureRandom::class),
 				$this->currentUser,
 			])->onlyMethods(['formatShare'])
 			->getMock();
@@ -2556,6 +2637,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->appName,
 				$this->request,
 				$this->shareManager,
+				$this->otpManager,
 				$this->groupManager,
 				$this->userManager,
 				$this->rootFolder,
@@ -2574,6 +2656,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->tagManager,
 				$this->getEmailValidatorWithStrictEmailCheck(),
 				$this->trustedServers,
+				Server::get(ISecureRandom::class),
 				$this->currentUser,
 			])->onlyMethods(['formatShare'])
 			->getMock();
@@ -2744,6 +2827,112 @@ class ShareAPIControllerTest extends TestCase {
 
 		$this->assertInstanceOf(get_class($expected), $result);
 		$this->assertEquals($expected->getData(), $result->getData());
+	}
+
+	private function prepareOneTimePasswordUpdate(IShare $share): ShareAPIController {
+		$ocs = $this->mockFormatShare();
+
+		[$userFolder, $node] = $this->getNonSharedUserFolder();
+		$node->method('getId')->willReturn(42);
+		$share->setPermissions(Constants::PERMISSION_READ)
+			->setSharedBy($this->currentUser)
+			->setNode($node);
+
+		$this->shareManager->method('getShareById')->with('ocinternal:42')->willReturn($share);
+		$this->shareManager->method('getSharedWith')->willReturn([]);
+		$this->rootFolder->method('getUserFolder')->with($this->currentUser)->willReturn($userFolder);
+		$userFolder->method('getById')->with(42)->willReturn([$node]);
+		$userFolder->method('getFirstNodeById')->with(42)->willReturn($node);
+		$mountPoint = $this->createMock(IMountPoint::class);
+		$node->method('getMountPoint')->willReturn($mountPoint);
+		$mountPoint->method('getStorageRootId')->willReturn(42);
+
+		return $ocs;
+	}
+
+	public function testUpdateLinkShareSetOneTimePassword(): void {
+		$share = $this->newShare()->setShareType(IShare::TYPE_LINK);
+		$ocs = $this->prepareOneTimePasswordUpdate($share);
+
+		$this->otpManager->expects($this->once())
+			->method('createOTP')
+			->with('mock', 'someone@example.com')
+			->willReturn((new OneTimePassword('mock', 'someone@example.com'))->setId(5));
+		$this->shareManager->expects($this->once())->method('updateShare')->with(
+			$this->callback(function (IShare $share) {
+				return $share->getOneTimePassword()?->getId() === 5
+					&& is_string($share->getPassword())
+					&& strlen($share->getPassword()) === 64;
+			})
+		)->willReturnArgument(0);
+
+		$result = $ocs->updateShare(42, otpProvider: 'mock', otpRecipient: 'someone@example.com');
+		$this->assertInstanceOf(DataResponse::class, $result);
+	}
+
+	public function testUpdateLinkShareRejectsInvalidOneTimePasswordRecipient(): void {
+		$share = $this->newShare()->setShareType(IShare::TYPE_LINK);
+		$ocs = $this->prepareOneTimePasswordUpdate($share);
+
+		$this->otpManager->method('createOTP')->willThrowException(new \InvalidArgumentException('invalid recipient'));
+		$this->shareManager->expects($this->never())->method('updateShare');
+
+		$this->expectException(OCSBadRequestException::class);
+		$ocs->updateShare(42, otpProvider: 'mock', otpRecipient: 'admin@localhost');
+	}
+
+	public function testUpdateMailShareRejectsOneTimePassword(): void {
+		$share = $this->newShare()->setShareType(IShare::TYPE_EMAIL);
+		$ocs = $this->prepareOneTimePasswordUpdate($share);
+
+		$this->otpManager->expects($this->never())->method('createOTP');
+		$this->shareManager->expects($this->never())->method('updateShare');
+
+		$this->expectException(OCSBadRequestException::class);
+		$ocs->updateShare(42, otpProvider: 'mock', otpRecipient: 'someone@example.com');
+	}
+
+	public static function dataUpdateLinkShareClearOneTimePassword(): array {
+		return [
+			'empty provider' => ['', ''],
+			'empty recipient' => [null, ''],
+		];
+	}
+
+	#[DataProvider('dataUpdateLinkShareClearOneTimePassword')]
+	public function testUpdateLinkShareClearOneTimePassword(?string $otpProvider, string $otpRecipient): void {
+		$share = $this->newShare()
+			->setShareType(IShare::TYPE_LINK)
+			->setPassword('internal')
+			->setOneTimePassword((new OneTimePassword('mock', 'someone@example.com'))->setId(5));
+		$ocs = $this->prepareOneTimePasswordUpdate($share);
+
+		$this->otpManager->expects($this->never())->method('createOTP');
+		$this->shareManager->expects($this->once())->method('updateShare')->with(
+			$this->callback(function (IShare $share) {
+				return $share->getOneTimePassword() === null
+					&& $share->getPassword() === null;
+			})
+		)->willReturnArgument(0);
+
+		$ocs->updateShare(42, otpProvider: $otpProvider, otpRecipient: $otpRecipient);
+	}
+
+	public function testUpdateLinkShareReplaceOneTimePasswordWithPassword(): void {
+		$share = $this->newShare()
+			->setShareType(IShare::TYPE_LINK)
+			->setPassword('internal')
+			->setOneTimePassword((new OneTimePassword('mock', 'someone@example.com'))->setId(5));
+		$ocs = $this->prepareOneTimePasswordUpdate($share);
+
+		$this->shareManager->expects($this->once())->method('updateShare')->with(
+			$this->callback(function (IShare $share) {
+				return $share->getOneTimePassword() === null
+					&& $share->getPassword() === 'new password';
+			})
+		)->willReturnArgument(0);
+
+		$ocs->updateShare(42, password: 'new password', otpProvider: '', otpRecipient: '');
 	}
 
 	public function testUpdateLinkShareSet(): void {
@@ -3796,6 +3985,8 @@ class ShareAPIControllerTest extends TestCase {
 			'mount-type' => '',
 			'original_displayname' => null,
 			'item_permissions' => 1,
+			'otp_provider' => null,
+			'otp_recipient' => null,
 			...$attributesExpectations,
 			...$nodeExpectations,
 			...$linkExpectations,
@@ -3919,6 +4110,8 @@ class ShareAPIControllerTest extends TestCase {
 			'url' => null,
 			'label' => 'new link share',
 			'share_with' => 'redacted',
+			'otp_provider' => null,
+			'otp_recipient' => null
 		];
 
 		$result['Link share'] = self::formatShareCase($shareWithExpects, $methods, $expects);
@@ -3943,9 +4136,33 @@ class ShareAPIControllerTest extends TestCase {
 			'item_permissions' => 11,
 			'url' => 'myLink',
 			'password' => null,
+			'otp_provider' => null,
+			'otp_recipient' => null
 		];
 
 		$result['Link share with current user as initiator'] = self::formatShareCase($shareWithExpects, $methods, $expects);
+
+		$shareWithExpects = self::getShareWithExpects(IShare::TYPE_LINK);
+		$methods = [
+			'setSharedBy' => 'currentUser',
+			'setToken' => 'myToken',
+			'setOneTimePassword' => new OneTimePassword('mock', 'recipient')
+		];
+		$expects = [
+			'uid_owner' => 'currentUser',
+			'displayname_owner' => 'currentUser',
+			'token' => 'myToken',
+			'share_with' => null,
+			'can_edit' => true,
+			'can_delete' => true,
+			'item_permissions' => 11,
+			'url' => 'myLink',
+			'password' => null,
+			'otp_provider' => 'mock',
+			'otp_recipient' => 'recipient'
+		];
+
+		$result['Link share with one time password'] = self::formatShareCase($shareWithExpects, $methods, $expects);
 
 		$shareWithExpects = self::getShareWithExpects(IShare::TYPE_LINK);
 		$methods = [
@@ -3962,6 +4179,8 @@ class ShareAPIControllerTest extends TestCase {
 			'uid_file_owner' => 'currentUser',
 			'displayname_file_owner' => 'currentUser',
 			'item_permissions' => 7,
+			'otp_provider' => null,
+			'otp_recipient' => null
 		];
 
 		$users = [[ 'currentUser', ['getDisplayName' => 'currentUser']]];
@@ -3984,6 +4203,8 @@ class ShareAPIControllerTest extends TestCase {
 			'item_permissions' => 31,
 			'token' => null,
 			'url' => null,
+			'otp_provider' => null,
+			'otp_recipient' => null
 		];
 
 		$users = [['currentUser', ['getDisplayName' => 'currentUser']]];
@@ -3999,6 +4220,8 @@ class ShareAPIControllerTest extends TestCase {
 			'share_with' => 'user@server.com',
 			'share_with_displayname' => 'foobar',
 			'is_trusted_server' => false,
+			'otp_provider' => null,
+			'otp_recipient' => null
 		];
 
 		$result['Remote share'] = self::formatShareCase($shareWithExpects, $methods, $expects);
@@ -4013,6 +4236,8 @@ class ShareAPIControllerTest extends TestCase {
 			'share_with' => 'user@server.com',
 			'share_with_displayname' => 'foobar',
 			'is_trusted_server' => false,
+			'otp_provider' => null,
+			'otp_recipient' => null
 		];
 
 		$result['Remote group share'] = self::formatShareCase($shareWithExpects, $methods, $expects);
@@ -4030,6 +4255,8 @@ class ShareAPIControllerTest extends TestCase {
 			'share_with' => '4815162342',
 			'share_with_displayname' => 'The display name',
 			'share_with_avatar' => 'path/to/the/avatar',
+			'otp_provider' => null,
+			'otp_recipient' => null
 		];
 
 		$result['Circle with id, display name and avatar set by the Circles app'] = self::formatShareCase($shareWithExpects, $methods, $expects);
@@ -4045,6 +4272,8 @@ class ShareAPIControllerTest extends TestCase {
 			'share_with_displayname' => 'Circle (Public circle, circleOwner)',
 			'share_with_avatar' => '',
 			'note' => '',
+			'otp_provider' => null,
+			'otp_recipient' => null
 		];
 
 		$result['Circle with id set by the Circles app'] = self::formatShareCase($shareWithExpects, $methods, $expects);
@@ -4060,6 +4289,8 @@ class ShareAPIControllerTest extends TestCase {
 			'share_with' => 'Circle',
 			'share_with_displayname' => 'Circle (Public circle, circleOwner)',
 			'share_with_avatar' => '',
+			'otp_provider' => null,
+			'otp_recipient' => null
 		];
 
 		$result['Circle with id not set by the Circles app'] = self::formatShareCase($shareWithExpects, $methods, $expects);
@@ -4080,6 +4311,8 @@ class ShareAPIControllerTest extends TestCase {
 			'share_with_displayname' => 'mail display name',
 			'password' => 'redacted',
 			'password_expiration_time' => null,
+			'otp_provider' => null,
+			'otp_recipient' => null
 		];
 
 		$result['Mail share'] = self::formatShareCase($shareWithExpects, $methods, $expects);
@@ -4106,6 +4339,8 @@ class ShareAPIControllerTest extends TestCase {
 			'item_permissions' => 11,
 			'password' => null,
 			'password_expiration_time' => null,
+			'otp_provider' => null,
+			'otp_recipient' => null
 		];
 
 		$result['Mail share with current user as initiator and token'] = self::formatShareCase($shareWithExpects, $methods, $expects);
@@ -4177,6 +4412,7 @@ class ShareAPIControllerTest extends TestCase {
 	}
 
 	#[DataProvider(methodName: 'dataFormatShare')]
+	#[\PHPUnit\Framework\Attributes\Group(name: 'OTP')]
 	public function testFormatShare(
 		array $expects,
 		array $shareParams,
@@ -4196,6 +4432,7 @@ class ShareAPIControllerTest extends TestCase {
 		);
 
 		$share = $this->getConfiguredShare($shareParams);
+
 		$this->userManager->method('get')->willReturnMap($users);
 
 		$recipientGroup = $this->createMock(IGroup::class);
@@ -4361,6 +4598,8 @@ class ShareAPIControllerTest extends TestCase {
 				'original_displayname' => null,
 				'attributes' => null,
 				'item_permissions' => 1,
+				'otp_provider' => null,
+				'otp_recipient' => null
 			], false, []
 		];
 
@@ -4402,6 +4641,8 @@ class ShareAPIControllerTest extends TestCase {
 				'original_displayname' => null,
 				'attributes' => null,
 				'item_permissions' => 9,
+				'otp_provider' => null,
+				'otp_recipient' => null
 			], true, [
 				'share_with_displayname' => 'recipientRoomName'
 			]

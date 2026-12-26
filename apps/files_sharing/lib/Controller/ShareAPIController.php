@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 /**
- * SPDX-FileCopyrightText: 2016-2024 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-FileCopyrightText: 2016-2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
  * SPDX-License-Identifier: AGPL-3.0-only
  */
@@ -49,6 +49,7 @@ use OCP\HintException;
 use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IDateTimeZone;
+use OCP\IDBConnection;
 use OCP\IGroupManager;
 use OCP\IL10N;
 use OCP\IPreview;
@@ -60,6 +61,9 @@ use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
 use OCP\Mail\IEmailValidator;
 use OCP\Mail\IMailer;
+use OCP\OneTimePassword\Exceptions\OTPProviderNotFoundException;
+use OCP\OneTimePassword\IManager as IOTPManager;
+use OCP\Security\ISecureRandom;
 use OCP\Server;
 use OCP\Share\Exceptions\GenericShareException;
 use OCP\Share\Exceptions\ShareNotFound;
@@ -95,6 +99,7 @@ class ShareAPIController extends OCSController {
 		string $appName,
 		IRequest $request,
 		private IManager $shareManager,
+		private IOTPManager $otpManager,
 		private IGroupManager $groupManager,
 		private IUserManager $userManager,
 		private IRootFolder $rootFolder,
@@ -113,9 +118,34 @@ class ShareAPIController extends OCSController {
 		private ITagManager $tagManager,
 		private IEmailValidator $emailValidator,
 		private ?TrustedServers $trustedServers,
+		private ISecureRandom $secureRandom,
+		private IDBConnection  $db,
 		private ?string $userId = null,
 	) {
 		parent::__construct($appName, $request);
+	}
+
+	/**
+	 * Protect a link share with a new one-time password for the given provider and recipient
+	 *
+	 * The share keeps a random password, which is stored in the session after a successful authentication.
+	 *
+	 * @throws OCSBadRequestException if the provider does not exist or does not accept the recipient
+	 * @throws \OCP\DB\Exception if the function was called without a started db transaction
+	 */
+	private function setOneTimePassword(IShare $share, string $provider, string $recipient): void {
+		if (!$this->db->inTransaction()) {
+			throw new \OCP\DB\Exception("otp creation for shares not allowed outside of DB transaction");
+		}
+		try {
+			$otp = $this->otpManager->createOTP($provider, $recipient);
+		} catch (OTPProviderNotFoundException $e) {
+			throw new OCSBadRequestException($this->l->t('No OTP provider found for id %s', [$provider]));
+		} catch (\InvalidArgumentException $e) {
+			throw new OCSBadRequestException($this->l->t('The recipient is not valid for this one-time password provider'));
+		}
+		$share->setOneTimePassword($otp);
+		$share->setPassword($this->secureRandom->generate(64));
 	}
 
 	/**
@@ -363,6 +393,9 @@ class ShareAPIController extends OCSController {
 			}
 		}
 
+		$result['otp_provider'] = $share->getOneTimePassword()?->getProviderId();
+		$result['otp_recipient'] = $share->getOneTimePassword()?->getRecipient();
+
 		$result['mail_send'] = $share->getMailSend() ? 1 : 0;
 		$result['hide_download'] = $share->getHideDownload() ? 1 : 0;
 
@@ -606,9 +639,11 @@ class ShareAPIController extends OCSController {
 	 * @param string $label Label for the share (only used in link and email)
 	 * @param string|null $attributes Additional attributes for the share
 	 * @param 'false'|'true'|null $sendMail Send a mail to the recipient
+	 * @param ?string $otpProvider The id of an otp provider (e.g. 'email')
+	 * @param ?string $otpRecipient The identifier of an OTP recipient (e.g. an email address)
 	 *
 	 * @return DataResponse<Http::STATUS_OK, Files_SharingShare, array{}>
-	 * @throws OCSBadRequestException Unknown share type
+	 * @throws OCSBadRequestException Unknown share type or invalid combination of arguments
 	 * @throws OCSException
 	 * @throws OCSForbiddenException Creating the share is not allowed
 	 * @throws OCSNotFoundException Creating the share failed
@@ -632,7 +667,10 @@ class ShareAPIController extends OCSController {
 		string $label = '',
 		?string $attributes = null,
 		?string $sendMail = null,
+		?string $otpProvider = null,
+		?string $otpRecipient = null,
 	): DataResponse {
+
 		assert($this->userId !== null);
 
 		$share = $this->shareManager->newShare();
@@ -735,97 +773,114 @@ class ShareAPIController extends OCSController {
 			$share->setMailSend($sendMail === 'true');
 		}
 
-		if ($shareType === IShare::TYPE_USER) {
-			// Valid user is required to share
-			if ($shareWith === null || !$this->userManager->userExists($shareWith)) {
-				throw new OCSNotFoundException($this->l->t('Please specify a valid account to share with'));
-			}
-			$share->setSharedWith($shareWith);
-			$share->setPermissions($permissions);
-		} elseif ($shareType === IShare::TYPE_GROUP) {
-			// Valid group is required to share
-			if ($shareWith === null || !$this->groupManager->groupExists($shareWith)) {
-				throw new OCSNotFoundException($this->l->t('Please specify a valid group'));
-			}
-			$share->setSharedWith($shareWith);
-			$share->setPermissions($permissions);
-		} elseif ($shareType === IShare::TYPE_LINK
-			|| $shareType === IShare::TYPE_EMAIL) {
+		$this->startTransaction();
 
-			$this->validateLinkSharePermissions($node, $permissions, $hasPublicUpload);
-			$share->setPermissions($permissions);
-
-			// Set password
-			if ($password !== '') {
-				$share->setPassword($password);
-			}
-
-			// Only share by mail have a recipient
-			if (is_string($shareWith) && $shareType === IShare::TYPE_EMAIL) {
-				// If sending a mail have been requested, validate the mail address
-				if ($share->getMailSend() && !$this->emailValidator->isValid($shareWith)) {
-					throw new OCSNotFoundException($this->l->t('Please specify a valid email address'));
+		try {
+			if ($shareType === IShare::TYPE_USER) {
+				// Valid user is required to share
+				if ($shareWith === null || !$this->userManager->userExists($shareWith)) {
+					throw new OCSNotFoundException($this->l->t('Please specify a valid account to share with'));
 				}
 				$share->setSharedWith($shareWith);
-			}
-
-			// If we have a label, use it
-			if ($label !== '') {
-				if (strlen($label) > 255) {
-					throw new OCSBadRequestException('Maximum label length is 255');
+				$share->setPermissions($permissions);
+			} elseif ($shareType === IShare::TYPE_GROUP) {
+				// Valid group is required to share
+				if ($shareWith === null || !$this->groupManager->groupExists($shareWith)) {
+					throw new OCSNotFoundException($this->l->t('Please specify a valid group'));
 				}
-				$share->setLabel($label);
-			}
+				$share->setSharedWith($shareWith);
+				$share->setPermissions($permissions);
+			} elseif ($shareType === IShare::TYPE_LINK
+				|| $shareType === IShare::TYPE_EMAIL) {
 
-			if ($sendPasswordByTalk === 'true') {
-				if (!$this->appManager->isEnabledForUser('spreed')) {
-					throw new OCSForbiddenException($this->l->t('Sharing %s sending the password by Nextcloud Talk failed because Nextcloud Talk is not enabled', [$node->getPath()]));
+				$this->validateLinkSharePermissions($node, $permissions, $hasPublicUpload);
+				$share->setPermissions($permissions);
+
+				if ($otpRecipient !== null && $otpRecipient !== '') {
+					if ($shareType !== IShare::TYPE_LINK) {
+						throw new OCSBadRequestException($this->l->t('One-time passwords are only supported for link shares'));
+					}
+					if ($otpProvider === null || $otpProvider === '') {
+						throw new OCSBadRequestException($this->l->t('otpProvider must not be empty if otpRecipient is given'));
+					}
+					if ($password !== '') {
+						throw new OCSBadRequestException($this->l->t('otpRecipient and password are mutually exclusive (but both were given)'));
+					}
+					$this->setOneTimePassword($share, $otpProvider, $otpRecipient);
+				} elseif ($password !== '') {
+					$share->setPassword($password);
 				}
 
-				$share->setSendPasswordByTalk(true);
-			}
-		} elseif ($shareType === IShare::TYPE_REMOTE) {
-			if ($shareWith === null) {
-				throw new OCSNotFoundException($this->l->t('Please specify a valid federated account ID'));
-			}
+				// Only share by mail have a recipient
+				if (is_string($shareWith) && $shareType === IShare::TYPE_EMAIL) {
+					// If sending a mail have been requested, validate the mail address
+					if ($share->getMailSend() && !$this->emailValidator->isValid($shareWith)) {
+						throw new OCSNotFoundException($this->l->t('Please specify a valid email address'));
+					}
+					$share->setSharedWith($shareWith);
+				}
 
-			$share->setSharedWith($shareWith);
-			$share->setPermissions($permissions);
-			$share->setSharedWithDisplayName($this->getCachedFederatedDisplayName($shareWith, false));
-		} elseif ($shareType === IShare::TYPE_REMOTE_GROUP) {
-			if ($shareWith === null) {
-				throw new OCSNotFoundException($this->l->t('Please specify a valid federated group ID'));
-			}
+				// If we have a label, use it
+				if ($label !== '') {
+					if (strlen($label) > 255) {
+						throw new OCSBadRequestException('Maximum label length is 255');
+					}
+					$share->setLabel($label);
+				}
 
-			$share->setSharedWith($shareWith);
-			$share->setPermissions($permissions);
-		} elseif ($shareType === IShare::TYPE_CIRCLE) {
-			if (!Server::get(IAppManager::class)->isEnabledForUser('circles') || !class_exists('\OCA\Circles\ShareByCircleProvider')) {
-				throw new OCSNotFoundException($this->l->t('You cannot share to a Team if the app is not enabled'));
-			}
+				if ($sendPasswordByTalk === 'true') {
+					if (!$this->appManager->isEnabledForUser('spreed')) {
+						throw new OCSForbiddenException($this->l->t('Sharing %s sending the password by Nextcloud Talk failed because Nextcloud Talk is not enabled', [$node->getPath()]));
+					}
 
-			$circle = Circles::detailsCircle($shareWith);
+					$share->setSendPasswordByTalk(true);
+				}
+			} elseif ($shareType === IShare::TYPE_REMOTE) {
+				if ($shareWith === null) {
+					throw new OCSNotFoundException($this->l->t('Please specify a valid federated account ID'));
+				}
 
-			// Valid team is required to share
-			if ($circle === null) {
-				throw new OCSNotFoundException($this->l->t('Please specify a valid team'));
+				$share->setSharedWith($shareWith);
+				$share->setPermissions($permissions);
+				$share->setSharedWithDisplayName($this->getCachedFederatedDisplayName($shareWith, false));
+			} elseif ($shareType === IShare::TYPE_REMOTE_GROUP) {
+				if ($shareWith === null) {
+					throw new OCSNotFoundException($this->l->t('Please specify a valid federated group ID'));
+				}
+
+				$share->setSharedWith($shareWith);
+				$share->setPermissions($permissions);
+			} elseif ($shareType === IShare::TYPE_CIRCLE) {
+				if (!Server::get(IAppManager::class)->isEnabledForUser('circles') || !class_exists('\OCA\Circles\ShareByCircleProvider')) {
+					throw new OCSNotFoundException($this->l->t('You cannot share to a Team if the app is not enabled'));
+				}
+
+				$circle = Circles::detailsCircle($shareWith);
+
+				// Valid team is required to share
+				if ($circle === null) {
+					throw new OCSNotFoundException($this->l->t('Please specify a valid team'));
+				}
+				$share->setSharedWith($shareWith);
+				$share->setPermissions($permissions);
+			} elseif ($shareType === IShare::TYPE_ROOM) {
+				try {
+					$this->getRoomShareHelper()->createShare($share, $shareWith, $permissions, $expireDate ?? '');
+				} catch (ContainerExceptionInterface $e) {
+					throw new OCSForbiddenException($this->l->t('Sharing %s failed because the back end does not support room shares', [$node->getPath()]));
+				}
+			} elseif ($shareType === IShare::TYPE_DECK) {
+				try {
+					$this->getDeckShareHelper()->createShare($share, $shareWith, $permissions, $expireDate ?? '');
+				} catch (ContainerExceptionInterface $e) {
+					throw new OCSForbiddenException($this->l->t('Sharing %s failed because the back end does not support room shares', [$node->getPath()]));
+				}
+			} else {
+				throw new OCSBadRequestException($this->l->t('Unknown share type'));
 			}
-			$share->setSharedWith($shareWith);
-			$share->setPermissions($permissions);
-		} elseif ($shareType === IShare::TYPE_ROOM) {
-			try {
-				$this->getRoomShareHelper()->createShare($share, $shareWith, $permissions, $expireDate ?? '');
-			} catch (ContainerExceptionInterface $e) {
-				throw new OCSForbiddenException($this->l->t('Sharing %s failed because the back end does not support room shares', [$node->getPath()]));
-			}
-		} elseif ($shareType === IShare::TYPE_DECK) {
-			try {
-				$this->getDeckShareHelper()->createShare($share, $shareWith, $permissions, $expireDate ?? '');
-			} catch (ContainerExceptionInterface $e) {
-				throw new OCSForbiddenException($this->l->t('Sharing %s failed because the back end does not support room shares', [$node->getPath()]));
-			}
-		} else {
-			throw new OCSBadRequestException($this->l->t('Unknown share type'));
+		} catch (\Exception $e) {
+			$this->rollbackTransactionGracefully();
+			throw $e;
 		}
 
 		$share->setShareType($shareType);
@@ -837,6 +892,7 @@ class ShareAPIController extends OCSController {
 
 		try {
 			$share = $this->shareManager->createShare($share);
+			$this->commitTransaction();
 		} catch (HintException $e) {
 			$code = $e->getCode() === 0 ? 403 : $e->getCode();
 			throw new OCSException($e->getHint(), $code);
@@ -1250,10 +1306,13 @@ class ShareAPIController extends OCSController {
 	 *                              You will have to use the sendMail action to send the mail.
 	 * @param string|null $shareWith New recipient for email shares
 	 * @param string|null $token New token
+	 * @param ?string $otpProvider The id of an otp provider (e.g. 'email')
+	 * @param ?string $otpRecipient The identifier of an OTP recipient (e.g. an email address)
 	 * @return DataResponse<Http::STATUS_OK, Files_SharingShare, array{}>
 	 * @throws OCSBadRequestException Share could not be updated because the requested changes are invalid
 	 * @throws OCSForbiddenException Missing permissions to update the share
 	 * @throws OCSNotFoundException Share not found
+	 * @throws OCSException
 	 *
 	 * 200: Share updated successfully
 	 */
@@ -1272,6 +1331,8 @@ class ShareAPIController extends OCSController {
 		?string $attributes = null,
 		?string $sendMail = null,
 		?string $token = null,
+		?string $otpProvider = null,
+		?string $otpRecipient = null,
 	): DataResponse {
 		try {
 			$share = $this->getShareById($id);
@@ -1301,6 +1362,8 @@ class ShareAPIController extends OCSController {
 			&& $attributes === null
 			&& $sendMail === null
 			&& $token === null
+			&& $otpProvider === null
+			&& $otpRecipient === null
 		) {
 			throw new OCSBadRequestException($this->l->t('Wrong or no update parameter given'));
 		}
@@ -1318,87 +1381,113 @@ class ShareAPIController extends OCSController {
 			$share->setMailSend($sendMail === 'true');
 		}
 
-		/**
-		 * expiration date, password and publicUpload only make sense for link shares
-		 */
-		if ($share->getShareType() === IShare::TYPE_LINK
-			|| $share->getShareType() === IShare::TYPE_EMAIL) {
+		$this->startTransaction();
 
-			// Update hide download state
-			if ($hideDownload === 'true') {
-				$share->setHideDownload(true);
-			} elseif ($hideDownload === 'false') {
-				$share->setHideDownload(false);
-			}
+		try {
+			/**
+			 * expiration date, password and publicUpload only make sense for link shares
+			 */
+			if ($share->getShareType() === IShare::TYPE_LINK
+				|| $share->getShareType() === IShare::TYPE_EMAIL) {
 
-			// If either manual permissions are specified or publicUpload
-			// then we need to also update the permissions of the share
-			if ($permissions !== null || $publicUpload !== null) {
-				$hasPublicUpload = $this->getLegacyPublicUpload($publicUpload);
-				$permissions = $this->getLinkSharePermissions($permissions ?? Constants::PERMISSION_READ, $hasPublicUpload);
-				$this->validateLinkSharePermissions($share->getNode(), $permissions, $hasPublicUpload);
-				$share->setPermissions($permissions);
-			}
+				// Update hide download state
+				if ($hideDownload === 'true') {
+					$share->setHideDownload(true);
+				} elseif ($hideDownload === 'false') {
+					$share->setHideDownload(false);
+				}
 
-			$passwordParamSent = $password !== null;
-			if ($passwordParamSent) {
-				if ($password === '') {
-					$share->setPassword(null);
-				} else {
-					$share->setPassword($password);
+				// If either manual permissions are specified or publicUpload
+				// then we need to also update the permissions of the share
+				if ($permissions !== null || $publicUpload !== null) {
+					$hasPublicUpload = $this->getLegacyPublicUpload($publicUpload);
+					$permissions = $this->getLinkSharePermissions($permissions ?? Constants::PERMISSION_READ, $hasPublicUpload);
+					$this->validateLinkSharePermissions($share->getNode(), $permissions, $hasPublicUpload);
+					$share->setPermissions($permissions);
+				}
+
+				$clearOneTimePassword = $otpProvider === '' || $otpRecipient === '';
+				if (!$clearOneTimePassword && ($otpProvider !== null || $otpRecipient !== null)) {
+					if ($share->getShareType() !== IShare::TYPE_LINK) {
+						throw new OCSBadRequestException($this->l->t('One-time passwords are only supported for link shares'));
+					}
+					if ($otpProvider === null || $otpRecipient === null) {
+						throw new OCSBadRequestException($this->l->t('otpProvider and otpRecipient must be given together'));
+					}
+					if ($password !== null && $password !== '') {
+						throw new OCSBadRequestException($this->l->t('otpRecipient and password are mutually exclusive (but both were given)'));
+					}
+					$origOTP = $share->getOneTimePassword();
+					if ($origOTP?->getProviderId() !== $otpProvider || $origOTP?->getRecipient() !== $otpRecipient) {
+						$this->setOneTimePassword($share, $otpProvider, $otpRecipient);
+					}
+				} elseif ($clearOneTimePassword || $password !== null) {
+					if ($password !== null || $share->getOneTimePassword() !== null) {
+						$share->setPassword($password === '' ? null : $password);
+					}
+
+					$origOTP = $share->getOneTimePassword();
+					if ($origOTP) {
+						$this->otpManager->deleteOTP($origOTP->getId());
+					}
+					$share->setOneTimePassword(null);
+				}
+
+				if ($label !== null) {
+					if (strlen($label) > 255) {
+						throw new OCSBadRequestException('Maximum label length is 255');
+					}
+					$share->setLabel($label);
+				}
+
+				if ($sendPasswordByTalk === 'true') {
+					if (!$this->appManager->isEnabledForUser('spreed')) {
+						throw new OCSForbiddenException($this->l->t('"Sending the password by Nextcloud Talk" for sharing a file or folder failed because Nextcloud Talk is not enabled.'));
+					}
+
+					$share->setSendPasswordByTalk(true);
+				} elseif ($sendPasswordByTalk !== null) {
+					$share->setSendPasswordByTalk(false);
+				}
+
+				if ($token !== null) {
+					if (!$this->shareManager->allowCustomTokens()) {
+						throw new OCSForbiddenException($this->l->t('Custom share link tokens have been disabled by the administrator'));
+					}
+					if (!$this->validateToken($token)) {
+						throw new OCSBadRequestException($this->l->t('Tokens must be between 1 and %s characters long and may only contain letters, numbers, or a hyphen', [self::TOKEN_MAX_LENGTH]));
+					}
+					$share->setToken($token);
 				}
 			}
 
-			if ($label !== null) {
-				if (strlen($label) > 255) {
-					throw new OCSBadRequestException('Maximum label length is 255');
+			// NOT A LINK SHARE
+			else {
+				if ($permissions !== null) {
+					$share->setPermissions($permissions);
 				}
-				$share->setLabel($label);
 			}
 
-			if ($sendPasswordByTalk === 'true') {
-				if (!$this->appManager->isEnabledForUser('spreed')) {
-					throw new OCSForbiddenException($this->l->t('"Sending the password by Nextcloud Talk" for sharing a file or folder failed because Nextcloud Talk is not enabled.'));
-				}
-
-				$share->setSendPasswordByTalk(true);
-			} elseif ($sendPasswordByTalk !== null) {
-				$share->setSendPasswordByTalk(false);
-			}
-
-			if ($token !== null) {
-				if (!$this->shareManager->allowCustomTokens()) {
-					throw new OCSForbiddenException($this->l->t('Custom share link tokens have been disabled by the administrator'));
-				}
-				if (!$this->validateToken($token)) {
-					throw new OCSBadRequestException($this->l->t('Tokens must be between 1 and %s characters long and may only contain letters, numbers, or a hyphen', [self::TOKEN_MAX_LENGTH]));
-				}
-				$share->setToken($token);
-			}
-		}
-
-		// NOT A LINK SHARE
-		else {
-			if ($permissions !== null) {
-				$share->setPermissions($permissions);
-			}
-		}
-
-		if ($expireDate === '') {
-			$share->setExpirationDate(null);
-		} elseif ($expireDate !== null) {
-			try {
-				$expireDateTime = $this->parseDate($expireDate);
-				$expireDateTime->setTime(23, 59, 59);
+			if ($expireDate === '') {
+				$share->setExpirationDate(null);
+			} elseif ($expireDate !== null) {
+				try {
+					$expireDateTime = $this->parseDate($expireDate);
+					$expireDateTime->setTime(23, 59, 59);
 				$share->setExpirationDate($expireDateTime);
-			} catch (\Exception $e) {
-				throw new OCSBadRequestException($e->getMessage(), $e);
+				} catch (\Exception $e) {
+					throw new OCSBadRequestException($e->getMessage(), $e);
+				}
 			}
+		} catch (\Exception $e) {
+			$this->rollbackTransactionGracefully();
+			throw $e;
 		}
 
 		try {
 			$this->checkInheritedAttributes($share);
 			$share = $this->shareManager->updateShare($share);
+			$this->commitTransaction();
 		} catch (HintException $e) {
 			$code = $e->getCode() === 0 ? 403 : $e->getCode();
 			throw new OCSException($e->getHint(), (int)$code);
@@ -2267,5 +2356,35 @@ class ShareAPIController extends OCSController {
 		}
 
 		return $fileList;
+	}
+
+	/**
+	 * @throws OCSException
+	 */
+	private function startTransaction(): void {
+		try {
+			$this->db->beginTransaction();
+		} catch (\OCP\DB\Exception $e) {
+			throw new OCSException('internal error', 500, $e);
+		}
+	}
+
+	/**
+	 * @throws OCSException
+	 */
+	private function commitTransaction(): void {
+		try {
+			$this->db->commit();
+		} catch (\OCP\DB\Exception $e) {
+			throw new OCSException('internal error', 500, $e);
+		}
+	}
+
+	private function rollbackTransactionGracefully(): void {
+		try {
+			$this->db->rollBack();
+		} catch (\OCP\DB\Exception $dbErr) {
+			$this->logger->error("An error occurred while rolling back a database transaction.", ['exception' => $dbErr]);
+		}
 	}
 }
