@@ -33,6 +33,7 @@ jobs:
         id: changes
         continue-on-error: true
         with:
+          predicate-quantifier: 'some-with-excludes'
           filters: |
             src:
               - '.github/workflows/**'
@@ -41,6 +42,7 @@ jobs:
               - '**/lib/**'
               - '**/templates/**'
               - '**/tests/**'
+              - '!tests/playwright/**'
               - 'vendor/**'
               - 'vendor-bin/**'
               - '.php-cs-fixer.dist.php'

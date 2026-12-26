@@ -29,12 +29,14 @@ jobs:
         id: changes
         continue-on-error: true
         with:
+          predicate-quantifier: 'some-with-excludes'
           filters: |
             src:
               - '.github/workflows/**'
               - '3rdparty/**'
               - '**/lib/**'
               - '**/tests/**'
+              - '!tests/playwright/**'
               - '**/vendor-bin/**'
               - '.php-cs-fixer.dist.php'
               - 'composer.json'
