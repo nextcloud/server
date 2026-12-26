@@ -624,7 +624,7 @@ class ObjectStoreStorage extends Common implements IChunkedFileWrite {
 		if ($sourceStorage->instanceOfStorage(Encryption::class)
 			&& $this->sourceMayContainEncryptedContent($sourceStorage->getCache()->get($sourceInternalPath))
 		) {
-			return parent::copyFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
+			return parent::copyFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath, $preserveMtime);
 		}
 
 		if ($sourceStorage->instanceOfStorage(ObjectStoreStorage::class)) {
@@ -644,7 +644,7 @@ class ObjectStoreStorage extends Common implements IChunkedFileWrite {
 			}
 		}
 
-		return parent::copyFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
+		return parent::copyFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath, $preserveMtime);
 	}
 
 	#[\Override]
