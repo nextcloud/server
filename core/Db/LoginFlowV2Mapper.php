@@ -34,7 +34,6 @@ class LoginFlowV2Mapper extends QBMapper {
 
 	/**
 	 * @param string $pollToken
-	 * @return LoginFlowV2
 	 * @throws DoesNotExistException
 	 */
 	public function getByPollToken(string $pollToken): LoginFlowV2 {
@@ -51,7 +50,6 @@ class LoginFlowV2Mapper extends QBMapper {
 
 	/**
 	 * @param string $loginToken
-	 * @return LoginFlowV2
 	 * @throws DoesNotExistException
 	 */
 	public function getByLoginToken(string $loginToken): LoginFlowV2 {
@@ -101,7 +99,6 @@ class LoginFlowV2Mapper extends QBMapper {
 
 	/**
 	 * @param LoginFlowV2 $flowV2
-	 * @return LoginFlowV2
 	 * @throws DoesNotExistException
 	 */
 	private function validateTimestamp(LoginFlowV2 $flowV2): LoginFlowV2 {

@@ -79,8 +79,6 @@ class GuestAvatarTest extends TestCase {
 
 	/**
 	 * Asserts that "testIsCustomAvatar" returns false for guests.
-	 *
-	 * @return void
 	 */
 	public function testIsCustomAvatar(): void {
 		self::assertFalse($this->guestAvatar->isCustomAvatar());

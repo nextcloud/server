@@ -69,7 +69,6 @@ class FileUtils {
 	 * Get file by either id of path
 	 *
 	 * @param string $fileInput
-	 * @return Node|null
 	 */
 	public function getNode(string $fileInput): ?Node {
 		if (is_numeric($fileInput)) {
@@ -300,7 +299,6 @@ class FileUtils {
 
 	/**
 	 * @param StorageInfo $storage
-	 * @return array
 	 */
 	public function formatStorage(array $storage): array {
 		return [
@@ -315,7 +313,6 @@ class FileUtils {
 
 	/**
 	 * @param \Iterator<StorageInfo> $storages
-	 * @return \Iterator
 	 */
 	public function formatStorages(\Iterator $storages): \Iterator {
 		foreach ($storages as $storage) {

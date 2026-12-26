@@ -78,8 +78,6 @@ class AppleQuirksPlugin extends ServerPlugin {
 	 * Check whether the given $userAgent string pretends to originate from OSX.
 	 *
 	 * @param string $userAgent
-	 *
-	 * @return bool
 	 */
 	protected function isMacOSUserAgent(string $userAgent):bool {
 		return str_starts_with(self::OSX_AGENT_PREFIX, $userAgent);
@@ -89,8 +87,6 @@ class AppleQuirksPlugin extends ServerPlugin {
 	 * Decode the given OSX DAV agent string.
 	 *
 	 * @param string $agent
-	 *
-	 * @return null|array
 	 */
 	protected function decodeMacOSAgentString(string $userAgent):?array {
 		// OSX agent string is like: macOS/13.2.1 (22D68) dataaccessd/1.0

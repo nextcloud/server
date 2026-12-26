@@ -152,7 +152,6 @@ class TagSearchProvider implements IProvider {
 	 *
 	 * @param $query
 	 * @param array $tagInfo
-	 * @return string
 	 */
 	private function formatSubline(ISearchQuery $query, array $tagInfo): string {
 		/**

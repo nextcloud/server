@@ -299,9 +299,6 @@ class EmailProviderTest extends AbstractNotificationProviderTestCase {
 		$this->provider->send($vcalendar->VEVENT, $this->calendarDisplayName, $principalEmailAddresses, $users);
 	}
 
-	/**
-	 * @return IEMailTemplate
-	 */
 	private function getTemplateMock():IEMailTemplate {
 		$template = $this->createMock(IEMailTemplate::class);
 
@@ -359,7 +356,6 @@ class EmailProviderTest extends AbstractNotificationProviderTestCase {
 	 * @param string $toMail
 	 * @param IEMailTemplate $templateMock
 	 * @param array|null $replyTo
-	 * @return IMessage
 	 */
 	private function getMessageMock(string $toMail, IEMailTemplate $templateMock, ?array $replyTo = null):IMessage {
 		$message = $this->createMock(IMessage::class);

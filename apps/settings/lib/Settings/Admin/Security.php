@@ -25,9 +25,6 @@ class Security implements ISettings {
 	) {
 	}
 
-	/**
-	 * @return TemplateResponse
-	 */
 	#[\Override]
 	public function getForm(): TemplateResponse {
 		$encryptionModules = $this->manager->getEncryptionModules();

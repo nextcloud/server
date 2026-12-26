@@ -104,7 +104,6 @@ class UserGlobalStoragesService extends GlobalStoragesService {
 	 * user applicable > group applicable > 'all'
 	 *
 	 * @param StorageConfig $storage
-	 * @return int
 	 */
 	protected function getPriorityType(StorageConfig $storage): int {
 		$applicableUsers = $storage->getApplicableUsers();

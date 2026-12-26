@@ -19,7 +19,6 @@ interface ITrashItem extends FileInfo {
 	/**
 	 * Get the trash backend for this item
 	 *
-	 * @return ITrashBackend
 	 * @since 15.0.0
 	 */
 	public function getTrashBackend(): ITrashBackend;
@@ -27,7 +26,6 @@ interface ITrashItem extends FileInfo {
 	/**
 	 * Get the original location for the trash item
 	 *
-	 * @return string
 	 * @since 15.0.0
 	 */
 	public function getOriginalLocation(): string;
@@ -35,7 +33,6 @@ interface ITrashItem extends FileInfo {
 	/**
 	 * Get the timestamp that the file was moved to trash
 	 *
-	 * @return int
 	 * @since 15.0.0
 	 */
 	public function getDeletedTime(): int;
@@ -43,7 +40,6 @@ interface ITrashItem extends FileInfo {
 	/**
 	 * Get the path of the item relative to the users trashbin
 	 *
-	 * @return string
 	 * @since 15.0.0
 	 */
 	public function getTrashPath(): string;
@@ -51,7 +47,6 @@ interface ITrashItem extends FileInfo {
 	/**
 	 * Whether the item is a deleted item in the root of the trash, or a file in a subfolder
 	 *
-	 * @return bool
 	 * @since 15.0.0
 	 */
 	public function isRootItem(): bool;
@@ -59,7 +54,6 @@ interface ITrashItem extends FileInfo {
 	/**
 	 * Get the user for which this trash item applies
 	 *
-	 * @return IUser
 	 * @since 15.0.0
 	 */
 	public function getUser(): IUser;

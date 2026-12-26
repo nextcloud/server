@@ -185,9 +185,6 @@ class DependencyAnalyzerTest extends TestCase {
 		$this->assertEquals($expectedMissing, $missing);
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function providesOC(): array {
 		return [
 			// no version -> no missing dependency
@@ -389,9 +386,6 @@ class DependencyAnalyzerTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function providesOS(): array {
 		return [
 			[[], null],
@@ -401,9 +395,6 @@ class DependencyAnalyzerTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function providesLibs(): array {
 		return [
 			// we expect curl to exist
@@ -431,9 +422,6 @@ class DependencyAnalyzerTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function providesCommands(): array {
 		return [
 			[[], null],
@@ -449,9 +437,6 @@ class DependencyAnalyzerTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function providesDatabases(): array {
 		return [
 			// non BC - in case on databases are defined -> all are supported
@@ -462,9 +447,6 @@ class DependencyAnalyzerTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function providesPhpVersion(): array {
 		return [
 			[[], null, null, null],

@@ -47,7 +47,6 @@ class ShareTargetValidator {
 	 *
 	 * @param callable(string):?ICachedMountInfo $getMountByPath
 	 * @param IShare[] $childShares
-	 * @return string
 	 */
 	public function verifyMountPoint(
 		IUser $user,

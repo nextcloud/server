@@ -45,7 +45,6 @@ abstract class ACalendarSearchProvider implements IProvider {
 	 * calendarId => calendar
 	 *
 	 * @param string $principalUri
-	 * @return array
 	 */
 	protected function getSortedCalendars(string $principalUri): array {
 		$calendars = $this->backend->getCalendarsForUser($principalUri);
@@ -62,7 +61,6 @@ abstract class ACalendarSearchProvider implements IProvider {
 	 * subscriptionId => subscription
 	 *
 	 * @param string $principalUri
-	 * @return array
 	 */
 	protected function getSortedSubscriptions(string $principalUri): array {
 		$subscriptions = $this->backend->getSubscriptionsForUser($principalUri);
@@ -89,7 +87,6 @@ abstract class ACalendarSearchProvider implements IProvider {
 	 *
 	 * @param VCalendar $vCalendar
 	 * @param string $componentName
-	 * @return Component|null
 	 */
 	protected function getPrimaryComponent(VCalendar $vCalendar, string $componentName): ?Component {
 		$first = null;

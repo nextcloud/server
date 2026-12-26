@@ -102,7 +102,6 @@ class ConfigAdapter implements IMountProvider, IAuthoritativeMountProvider, IPar
 
 	/**
 	 * @param list<StorageConfig> $storageConfigs
-	 * @return array
 	 * @throws ContainerExceptionInterface
 	 */
 	private function getAvailableStorages(array $storageConfigs, IUser $user): array {

@@ -23,7 +23,6 @@ class BeforeFileDirectDownloadedEvent extends Event {
 	}
 
 	/**
-	 * @return File
 	 * @since 22.0.0
 	 */
 	public function getFile(): File {

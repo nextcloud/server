@@ -27,7 +27,6 @@ class NotificationProviderManager {
 	 * Checks whether a provider for a given ACTION exists
 	 *
 	 * @param string $type
-	 * @return bool
 	 */
 	public function hasProvider(string $type):bool {
 		return (\in_array($type, ReminderService::REMINDER_TYPES, true)
@@ -38,7 +37,6 @@ class NotificationProviderManager {
 	 * Get provider for a given ACTION
 	 *
 	 * @param string $type
-	 * @return INotificationProvider
 	 * @throws NotificationProvider\ProviderNotAvailableException
 	 * @throws NotificationTypeDoesNotExistException
 	 */

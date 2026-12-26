@@ -718,9 +718,6 @@ class LostControllerTest extends TestCase {
 		$this->assertEquals($expectedResponse, $response);
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function dataTwoUsersWithSameEmailOneDisabled(): array {
 		return [
 			['userEnabled1' => true, 'userEnabled2' => false],

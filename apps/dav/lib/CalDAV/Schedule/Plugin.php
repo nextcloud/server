@@ -489,7 +489,6 @@ EOF;
 	 * Returns a list of addresses that are associated with a principal.
 	 *
 	 * @param string $principal
-	 * @return string|null
 	 */
 	protected function getCalendarUserTypeForPrincipal($principal):?string {
 		$calendarUserType = '{' . self::NS_CALDAV . '}calendar-user-type';
@@ -508,7 +507,6 @@ EOF;
 
 	/**
 	 * @param ITip\Message $iTipMessage
-	 * @return null|Property
 	 */
 	private function getCurrentAttendee(ITip\Message $iTipMessage):?Property {
 		/** @var VEvent $vevent */
@@ -525,7 +523,6 @@ EOF;
 
 	/**
 	 * @param Property|null $attendee
-	 * @return bool
 	 */
 	private function getAttendeeRSVP(?Property $attendee = null):bool {
 		if ($attendee !== null) {
@@ -540,7 +537,6 @@ EOF;
 
 	/**
 	 * @param VEvent $vevent
-	 * @return Property\ICalendar\DateTime
 	 */
 	private function getDTEndFromVEvent(VEvent $vevent):Property\ICalendar\DateTime {
 		if (isset($vevent->DTEND)) {
@@ -575,7 +571,6 @@ EOF;
 	 * @param \DateTimeInterface $start
 	 * @param \DateTimeInterface $end
 	 * @param string $ignoreUID
-	 * @return bool
 	 */
 	private function isAvailableAtTime(string $email, \DateTimeInterface $start, \DateTimeInterface $end, string $ignoreUID):bool {
 		// This method is heavily inspired by Sabre\CalDAV\Schedule\Plugin::scheduleLocalDelivery
@@ -709,7 +704,6 @@ EOF;
 
 	/**
 	 * @param string $email
-	 * @return string
 	 */
 	private function stripOffMailTo(string $email): string {
 		if (stripos($email, 'mailto:') === 0) {

@@ -305,7 +305,6 @@ class Backend {
 	 *
 	 * @param string $principal
 	 * @param array[] $shares
-	 * @return bool
 	 */
 	protected function isAlreadyShared(string $principal, array $shares): bool {
 		foreach ($shares as $share) {

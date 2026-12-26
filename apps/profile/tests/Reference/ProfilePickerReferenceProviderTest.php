@@ -192,7 +192,6 @@ class ProfilePickerReferenceProviderTest extends \Test\TestCase {
 
 	/**
 	 * @param string $userId
-	 * @return IReference|null
 	 */
 	private function setupUserAccountReferenceExpectation(string $userId): ?IReference {
 		$user = $this->createMock(IUser::class);

@@ -27,7 +27,6 @@ class SetAcceptedStatus implements IRepairStep {
 	/**
 	 * Returns the step's name
 	 *
-	 * @return string
 	 * @since 9.1.0
 	 */
 	#[\Override]

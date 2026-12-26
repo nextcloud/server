@@ -257,7 +257,6 @@ class SharesReminderJob extends TimedJob {
 	 * This method accepts data obtained by {@link prepareReminder} and sends reminder email.
 	 *
 	 * @param array $reminderInfo
-	 * @return void
 	 */
 	private function sendReminder(array $reminderInfo): void {
 		$instanceName = $this->defaults->getName();
@@ -288,7 +287,6 @@ class SharesReminderJob extends TimedJob {
 	 *
 	 * @param IL10N $l
 	 * @param array $folder Folder the user should be reminded of
-	 * @return IEMailTemplate
 	 */
 	private function generateEMailTemplate(IL10N $l, array $folder): IEMailTemplate {
 		$emailTemplate = $this->mailer->createEMailTemplate('files_sharing.SharesReminder', [

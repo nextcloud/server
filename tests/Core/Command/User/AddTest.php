@@ -134,9 +134,6 @@ class AddTest extends TestCase {
 		]);
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function addEmailDataProvider(): array {
 		return [
 			'Valid E-Mail' => [

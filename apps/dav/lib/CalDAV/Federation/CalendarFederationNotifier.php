@@ -33,7 +33,6 @@ class CalendarFederationNotifier {
 	 * Notify a remote server to sync a calendar.
 	 *
 	 * @param ICloudId $shareWith The cloud id of the remote sharee.
-	 * @return IResponse
 	 *
 	 * @throws OCMProviderException If sending the notification fails.
 	 */

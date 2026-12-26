@@ -224,8 +224,6 @@ class AppConfigIntegrationTest extends TestCase {
 	/**
 	 * @param bool $preLoading TRUE will preload the 'fast' cache, which is the normal behavior of usual
 	 *                         IAppConfig
-	 *
-	 * @return IAppConfig
 	 */
 	private function generateAppConfig(bool $preLoading = true): IAppConfig {
 		/** @var AppConfig $config */
@@ -630,7 +628,6 @@ class AppConfigIntegrationTest extends TestCase {
 	}
 
 	/**
-	 * @return array
 	 * @see testGetValueType
 	 *
 	 * @see testGetValueMixed

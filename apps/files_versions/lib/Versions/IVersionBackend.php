@@ -26,7 +26,6 @@ interface IVersionBackend {
 	 * If false is returned then the next applicable backend will be used
 	 *
 	 * @param IStorage $storage
-	 * @return bool
 	 * @since 17.0.0
 	 */
 	public function useBackendForStorage(IStorage $storage): bool;
@@ -74,8 +73,6 @@ interface IVersionBackend {
 	 * @param IUser $user
 	 * @param FileInfo $sourceFile
 	 * @param int|string $revision
-	 *
-	 * @return File
 	 *
 	 * @since 15.0.0
 	 */

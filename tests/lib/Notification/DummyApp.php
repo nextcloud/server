@@ -33,7 +33,6 @@ class DummyApp implements IApp {
 
 	/**
 	 * @param INotification $notification
-	 * @return int
 	 * @since 9.0.0
 	 */
 	#[\Override]

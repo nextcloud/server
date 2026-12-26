@@ -1197,11 +1197,10 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 	/**
 	 * Check if backend implements actions
 	 *
-	 * @param int $actions bitwise-or'ed actions
-	 * @return boolean
-	 *
 	 * Returns the supported actions as int to be
 	 * compared with GroupInterface::CREATE_GROUP etc.
+	 *
+	 * @param int $actions bitwise-or'ed actions
 	 */
 	#[\Override]
 	public function implementsActions($actions): bool {

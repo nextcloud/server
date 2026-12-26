@@ -63,7 +63,6 @@ class GenerateMetadataCommand extends Command {
 	/**
 	 * get all apps and extract attributes
 	 *
-	 * @return array
 	 * @throws \Exception
 	 */
 	private function extractMigrationMetadataFromApps(): array {

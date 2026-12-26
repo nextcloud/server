@@ -44,7 +44,6 @@ class LoginFlowV2Service {
 
 	/**
 	 * @param string $pollToken
-	 * @return LoginFlowV2Credentials
 	 * @throws LoginFlowV2NotFoundException
 	 */
 	public function poll(string $pollToken): LoginFlowV2Credentials {
@@ -82,7 +81,6 @@ class LoginFlowV2Service {
 
 	/**
 	 * @param string $loginToken
-	 * @return LoginFlowV2
 	 * @throws LoginFlowV2NotFoundException
 	 * @throws LoginFlowV2ClientForbiddenException
 	 */

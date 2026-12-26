@@ -50,8 +50,6 @@ class ModeTest extends TestCase {
 
 	/**
 	 * Setups the test environment.
-	 *
-	 * @return void
 	 */
 	#[\Override]
 	protected function setUp(): void {
@@ -67,8 +65,6 @@ class ModeTest extends TestCase {
 
 	/**
 	 * Provides test data for the execute test.
-	 *
-	 * @return array
 	 */
 	public static function getExecuteTestData(): array {
 		return [

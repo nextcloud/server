@@ -370,9 +370,6 @@ class IMipPlugin extends SabreIMipPlugin {
 		return false;
 	}
 
-	/**
-	 * @return ?VCalendar
-	 */
 	public function getVCalendar(): ?VCalendar {
 		return $this->vCalendar;
 	}

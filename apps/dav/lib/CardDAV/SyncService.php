@@ -263,7 +263,6 @@ class SyncService extends ASyncService {
 
 	/**
 	 * @param IUser $user
-	 * @return string
 	 */
 	public static function getCardUri(IUser $user): string {
 		return $user->getBackendClassName() . ':' . $user->getUID() . '.vcf';

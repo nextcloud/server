@@ -35,18 +35,12 @@ class CheckSetupController extends Controller {
 		parent::__construct($appName, $request);
 	}
 
-	/**
-	 * @return DataResponse
-	 */
 	#[NoCSRFRequired]
 	#[NoAdminRequired]
 	public function setupCheckManager(): DataResponse {
 		return new DataResponse($this->setupCheckManager->runAll());
 	}
 
-	/**
-	 * @return RedirectResponse
-	 */
 	#[NoCSRFRequired]
 	#[AuthorizedAdminSetting(settings: Overview::class)]
 	public function rescanFailedIntegrityCheck(): RedirectResponse {

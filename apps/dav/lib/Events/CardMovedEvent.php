@@ -34,7 +34,6 @@ class CardMovedEvent extends Event {
 	}
 
 	/**
-	 * @return int
 	 * @since 27.0.0
 	 */
 	public function getSourceAddressBookId(): int {
@@ -42,7 +41,6 @@ class CardMovedEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 27.0.0
 	 */
 	public function getSourceAddressBookData(): array {
@@ -50,7 +48,6 @@ class CardMovedEvent extends Event {
 	}
 
 	/**
-	 * @return int
 	 * @since 27.0.0
 	 */
 	public function getTargetAddressBookId(): int {
@@ -58,7 +55,6 @@ class CardMovedEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 27.0.0
 	 */
 	public function getTargetAddressBookData(): array {
@@ -66,7 +62,6 @@ class CardMovedEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 27.0.0
 	 */
 	public function getSourceShares(): array {
@@ -74,7 +69,6 @@ class CardMovedEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 27.0.0
 	 */
 	public function getTargetShares(): array {
@@ -82,7 +76,6 @@ class CardMovedEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 27.0.0
 	 */
 	public function getObjectData(): array {

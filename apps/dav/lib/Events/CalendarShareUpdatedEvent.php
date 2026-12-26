@@ -51,7 +51,6 @@ class CalendarShareUpdatedEvent extends Event {
 
 	/**
 	 * @psalm-return CalendarInfo
-	 * @return array
 	 * @since 20.0.0
 	 */
 	public function getCalendarData(): array {

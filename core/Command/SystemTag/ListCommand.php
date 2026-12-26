@@ -54,7 +54,6 @@ class ListCommand extends Base {
 
 	/**
 	 * @param ISystemtag[] $tags
-	 * @return array
 	 */
 	private function formatTags(array $tags): array {
 		$result = [];

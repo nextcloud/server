@@ -47,7 +47,6 @@ class Notifier implements INotifier {
 	/**
 	 * Identifier of the notifier, only use [a-z0-9_]
 	 *
-	 * @return string
 	 * @since 17.0.0
 	 */
 	#[\Override]
@@ -58,7 +57,6 @@ class Notifier implements INotifier {
 	/**
 	 * Human readable name describing the notifier
 	 *
-	 * @return string
 	 * @since 17.0.0
 	 */
 	#[\Override]
@@ -71,7 +69,6 @@ class Notifier implements INotifier {
 	 *
 	 * @param INotification $notification
 	 * @param string $languageCode The code of the language that should be used to prepare the notification
-	 * @return INotification
 	 * @throws UnknownNotificationException
 	 */
 	#[\Override]
@@ -95,7 +92,6 @@ class Notifier implements INotifier {
 
 	/**
 	 * @param INotification $notification
-	 * @return INotification
 	 */
 	private function prepareReminderNotification(INotification $notification):INotification {
 		$imagePath = $this->urlGenerator->imagePath('core', 'places/calendar.svg');
@@ -195,7 +191,6 @@ class Notifier implements INotifier {
 
 	/**
 	 * @param array $parameters
-	 * @return string
 	 */
 	private function getTitleFromParameters(array $parameters):string {
 		return $parameters['title'] ?? $this->l10n->t('Untitled event');
@@ -203,7 +198,6 @@ class Notifier implements INotifier {
 
 	/**
 	 * @param array $parameters
-	 * @return string
 	 * @throws \Exception
 	 */
 	private function generateDateString(array $parameters):string {
@@ -272,7 +266,6 @@ class Notifier implements INotifier {
 	/**
 	 * @param DateTime $dtStart
 	 * @param DateTime $dtEnd
-	 * @return bool
 	 */
 	private function isDayEqual(DateTime $dtStart,
 		DateTime $dtEnd):bool {
@@ -281,7 +274,6 @@ class Notifier implements INotifier {
 
 	/**
 	 * @param DateTime $dt
-	 * @return string
 	 */
 	private function getWeekDayName(DateTime $dt):string {
 		return (string)$this->l10n->l('weekdayName', $dt, ['width' => 'abbreviated']);
@@ -289,7 +281,6 @@ class Notifier implements INotifier {
 
 	/**
 	 * @param DateTime $dt
-	 * @return string
 	 */
 	private function getDateString(DateTime $dt):string {
 		return (string)$this->l10n->l('date', $dt, ['width' => 'medium']);
@@ -297,7 +288,6 @@ class Notifier implements INotifier {
 
 	/**
 	 * @param DateTime $dt
-	 * @return string
 	 */
 	private function getDateTimeString(DateTime $dt):string {
 		return (string)$this->l10n->l('datetime', $dt, ['width' => 'medium|short']);
@@ -305,7 +295,6 @@ class Notifier implements INotifier {
 
 	/**
 	 * @param DateTime $dt
-	 * @return string
 	 */
 	private function getTimeString(DateTime $dt):string {
 		return (string)$this->l10n->l('time', $dt, ['width' => 'short']);

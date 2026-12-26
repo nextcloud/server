@@ -45,7 +45,6 @@ class Backend {
 	/**
 	 * Get all reminders with a notification date before now
 	 *
-	 * @return array
 	 * @throws \Exception
 	 */
 	public function getRemindersToProcess():array {
@@ -96,7 +95,6 @@ class Backend {
 	 * Get all scheduled reminders for an event
 	 *
 	 * @param int $objectId
-	 * @return array
 	 */
 	public function getAllScheduledRemindersForEvent(int $objectId):array {
 		$query = $this->db->getQueryBuilder();
@@ -180,7 +178,6 @@ class Backend {
 	 * Remove a reminder by it's id
 	 *
 	 * @param integer $reminderId
-	 * @return void
 	 */
 	public function removeReminder(int $reminderId):void {
 		$query = $this->db->getQueryBuilder();
@@ -207,7 +204,6 @@ class Backend {
 	 * Remove all reminders for a calendar
 	 *
 	 * @param int $calendarId
-	 * @return void
 	 */
 	public function cleanRemindersForCalendar(int $calendarId):void {
 		$query = $this->db->getQueryBuilder();
@@ -219,7 +215,6 @@ class Backend {
 
 	/**
 	 * @param array $row
-	 * @return array
 	 */
 	private function fixRowTyping(array $row): array {
 		$row['id'] = (int)$row['id'];

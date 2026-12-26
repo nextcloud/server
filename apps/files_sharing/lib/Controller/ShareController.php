@@ -130,7 +130,6 @@ class ShareController extends AuthPublicShareController {
 	 * Validate the identity token of a public share
 	 *
 	 * @param ?string $identityToken
-	 * @return bool
 	 */
 	#[\Override]
 	protected function validateIdentity(?string $identityToken = null): bool {
@@ -272,7 +271,6 @@ class ShareController extends AuthPublicShareController {
 
 	/**
 	 * @param string $path
-	 * @return TemplateResponse
 	 * @throws NotFoundException
 	 * @throws \Exception
 	 */

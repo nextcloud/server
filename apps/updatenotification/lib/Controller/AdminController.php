@@ -59,9 +59,6 @@ class AdminController extends Controller {
 		return new DataResponse(['status' => 'success', 'data' => ['message' => $this->l10n->t('Channel updated')]]);
 	}
 
-	/**
-	 * @return DataResponse
-	 */
 	public function createCredentials(): DataResponse {
 		if ($this->config->getSystemValueBool('upgrade.disable-web')) {
 			return new DataResponse(['status' => 'error', 'message' => $this->l10n->t('Web updater is disabled')], Http::STATUS_FORBIDDEN);

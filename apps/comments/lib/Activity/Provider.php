@@ -32,7 +32,6 @@ class Provider implements IProvider {
 	 * @param string $language
 	 * @param IEvent $event
 	 * @param IEvent|null $previousEvent
-	 * @return IEvent
 	 * @throws UnknownActivityException
 	 * @since 11.0.0
 	 */

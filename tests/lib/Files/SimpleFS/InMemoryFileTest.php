@@ -37,8 +37,6 @@ class InMemoryFileTest extends TestCase {
 
 	/**
 	 * Asserts that putContent replaces the file contents.
-	 *
-	 * @return void
 	 */
 	public function testPutContent(): void {
 		$this->testPdf->putContent('test');
@@ -52,8 +50,6 @@ class InMemoryFileTest extends TestCase {
 
 	/**
 	 * Asserts that getName returns the name passed on file creation.
-	 *
-	 * @return void
 	 */
 	public function testGetName(): void {
 		self::assertEquals('test.pdf', $this->testPdf->getName());
@@ -61,8 +57,6 @@ class InMemoryFileTest extends TestCase {
 
 	/**
 	 * Asserts that the file size is the size of the test file.
-	 *
-	 * @return void
 	 */
 	public function testGetSize(): void {
 		self::assertEquals(7083, $this->testPdf->getSize());
@@ -70,8 +64,6 @@ class InMemoryFileTest extends TestCase {
 
 	/**
 	 * Asserts the file contents are the same than the original file contents.
-	 *
-	 * @return void
 	 */
 	public function testGetContent(): void {
 		self::assertEquals(
@@ -82,8 +74,6 @@ class InMemoryFileTest extends TestCase {
 
 	/**
 	 * Asserts the test file modification time is an integer.
-	 *
-	 * @return void
 	 */
 	public function testGetMTime(): void {
 		self::assertTrue(is_int($this->testPdf->getMTime()));
@@ -91,8 +81,6 @@ class InMemoryFileTest extends TestCase {
 
 	/**
 	 * Asserts the test file mime type is "application/json".
-	 *
-	 * @return void
 	 */
 	public function testGetMimeType(): void {
 		self::assertEquals('application/pdf', $this->testPdf->getMimeType());
@@ -110,8 +98,6 @@ class InMemoryFileTest extends TestCase {
 
 	/**
 	 * Asserts that write() raises an NotPermittedException.
-	 *
-	 * @return void
 	 */
 	public function testWrite(): void {
 		self::expectException(NotPermittedException::class);

@@ -46,7 +46,6 @@ abstract class StorageAuthBase extends Base {
 	/**
 	 * @param InputInterface $input
 	 * @param OutputInterface $output
-	 * @return array
 	 * @psalm-return array{0: StorageConfig, 1: IStorage}|array{0: null, 1: null}
 	 */
 	protected function createStorage(InputInterface $input, OutputInterface $output): array {

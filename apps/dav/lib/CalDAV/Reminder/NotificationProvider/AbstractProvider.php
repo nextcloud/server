@@ -51,7 +51,6 @@ abstract class AbstractProvider implements INotificationProvider {
 	 * @param string|null $calendarDisplayName
 	 * @param string[] $principalEmailAddresses
 	 * @param IUser[] $users
-	 * @return void
 	 */
 	#[\Override]
 	abstract public function send(VEvent $vevent,
@@ -59,9 +58,6 @@ abstract class AbstractProvider implements INotificationProvider {
 		array $principalEmailAddresses,
 		array $users = []): void;
 
-	/**
-	 * @return string
-	 */
 	protected function getFallbackLanguage():string {
 		if ($this->fallbackLanguage) {
 			return $this->fallbackLanguage;
@@ -75,7 +71,6 @@ abstract class AbstractProvider implements INotificationProvider {
 
 	/**
 	 * @param string $lang
-	 * @return bool
 	 */
 	protected function hasL10NForLang(string $lang):bool {
 		return $this->l10nFactory->languageExists('dav', $lang);
@@ -83,7 +78,6 @@ abstract class AbstractProvider implements INotificationProvider {
 
 	/**
 	 * @param string $lang
-	 * @return IL10N
 	 */
 	protected function getL10NForLang(string $lang):IL10N {
 		if (isset($this->l10ns[$lang])) {
@@ -98,7 +92,6 @@ abstract class AbstractProvider implements INotificationProvider {
 
 	/**
 	 * @param VEvent $vevent
-	 * @return string
 	 */
 	private function getStatusOfEvent(VEvent $vevent):string {
 		if ($vevent->STATUS) {
@@ -113,7 +106,6 @@ abstract class AbstractProvider implements INotificationProvider {
 
 	/**
 	 * @param VEvent $vevent
-	 * @return bool
 	 */
 	protected function isEventTentative(VEvent $vevent):bool {
 		return $this->getStatusOfEvent($vevent) === 'TENTATIVE';
@@ -121,7 +113,6 @@ abstract class AbstractProvider implements INotificationProvider {
 
 	/**
 	 * @param VEvent $vevent
-	 * @return Property\ICalendar\DateTime
 	 */
 	protected function getDTEndFromEvent(VEvent $vevent):Property\ICalendar\DateTime {
 		if (isset($vevent->DTEND)) {

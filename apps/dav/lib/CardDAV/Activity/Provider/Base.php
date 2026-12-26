@@ -39,7 +39,6 @@ abstract class Base implements IProvider {
 	/**
 	 * @param array $data
 	 * @param IL10N $l
-	 * @return array
 	 */
 	protected function generateAddressbookParameter(array $data, IL10N $l): array {
 		if ($data['uri'] === CardDavBackend::PERSONAL_ADDRESSBOOK_URI
@@ -68,7 +67,6 @@ abstract class Base implements IProvider {
 
 	/**
 	 * @param string $gid
-	 * @return array
 	 */
 	protected function generateGroupParameter(string $gid): array {
 		if (!isset($this->groupDisplayNames[$gid])) {
@@ -84,7 +82,6 @@ abstract class Base implements IProvider {
 
 	/**
 	 * @param string $gid
-	 * @return string
 	 */
 	protected function getGroupDisplayName(string $gid): string {
 		$group = $this->groupManager->get($gid);
