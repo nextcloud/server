@@ -67,7 +67,7 @@ async function saveDisclaimer(text: string) {
 				{{ t('settings', 'Allow sharing with groups') }}
 			</NcCheckboxRadioSwitch>
 			<NcCheckboxRadioSwitch v-model="settings.onlyShareWithGroupMembers">
-				{{ t('settings', 'Restrict users to only share with users in their groups') }}
+				{{ t('settings', 'Restrict accounts to only share with accounts in their groups') }}
 			</NcCheckboxRadioSwitch>
 			<div v-show="settings.onlyShareWithGroupMembers" id="settings-sharing-api-excluded-groups" class="sharing__labeled-entry sharing__input">
 				<span aria-hidden="true">{{ t('settings', 'Ignore the following groups when checking group membership') }}</span>
