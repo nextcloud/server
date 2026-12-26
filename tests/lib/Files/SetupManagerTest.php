@@ -18,12 +18,14 @@ use OC\Share20\ShareDisableChecker;
 use OCP\App\IAppManager;
 use OCP\Constants;
 use OCP\Diagnostics\IEventLogger;
+use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Config\ICachedMountInfo;
 use OCP\Files\Config\IMountProvider;
 use OCP\Files\Config\IPartialMountProvider;
 use OCP\Files\Config\IUserMountCache;
 use OCP\Files\Config\MountProviderArgs;
+use OCP\Files\Events\UserHomeSetupEvent;
 use OCP\Files\Mount\IMountManager;
 use OCP\Files\Mount\IMountPoint;
 use OCP\Files\Storage\IStorageFactory;
@@ -55,6 +57,7 @@ class SetupManagerTest extends TestCase {
 	private LockdownManager&MockObject $lockdownManager;
 	private IStorageFactory&MockObject $storageFactory;
 	private IUserSession&MockObject $userSession;
+	private IEventDispatcher&MockObject $eventDispatcher;
 	private SetupManager $setupManager;
 	private IUser&MockObject $user;
 	private string $userId;
@@ -64,10 +67,6 @@ class SetupManagerTest extends TestCase {
 	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
-		$eventLogger = $this->createMock(IEventLogger::class);
-		$eventLogger->method('start');
-		$eventLogger->method('end');
-
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->cache = $this->createMock(ICache::class);
 
@@ -88,40 +87,48 @@ class SetupManagerTest extends TestCase {
 
 		$this->mountProviderCollection = $this->createMock(MountProviderCollection::class);
 		$this->mountManager = $this->createMock(IMountManager::class);
-		$eventDispatcher = $this->createMock(IEventDispatcher::class);
-		$eventDispatcher->method('addListener');
 		$this->userMountCache = $this->createMock(IUserMountCache::class);
 		$this->lockdownManager = $this->createMock(LockdownManager::class);
 		$this->storageFactory = $this->createMock(IStorageFactory::class);
 		$this->userSession = $this->createMock(IUserSession::class);
-		$cacheFactory = $this->createMock(ICacheFactory::class);
-		$cacheFactory->expects($this->once())
-			->method('createDistributed')
-			->with('setupmanager::')
-			->willReturn($this->cache);
-		$logger = $this->createMock(LoggerInterface::class);
-		$config = $this->createMock(IConfig::class);
-		$config->method('getSystemValueBool')->willReturn(false);
-		$shareDisableChecker = $this->createMock(ShareDisableChecker::class);
-		$appManager = $this->createMock(IAppManager::class);
+		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$this->eventDispatcher->method('addListener');
 		$this->fileAccess = $this->createMock(FileAccess::class);
 
 		$this->lockdownManager->method('canAccessFilesystem')->willReturn(true);
 
-		$this->setupManager = new SetupManager(
+		$this->setupManager = $this->createSetupManager($this->cache, false);
+	}
+
+	private function createSetupManager(ICache $cache, bool $optimizeAuthoritativeProviders): SetupManager {
+		$eventLogger = $this->createMock(IEventLogger::class);
+		$eventLogger->method('start');
+		$eventLogger->method('end');
+		$cacheFactory = $this->createMock(ICacheFactory::class);
+		$cacheFactory->expects($this->once())
+			->method('createDistributed')
+			->with('setupmanager::')
+			->willReturn($cache);
+		$config = $this->createMock(IConfig::class);
+		$config->method('getSystemValueBool')
+			->willReturnCallback(fn (string $key): bool => $key === 'debug.optimize-authoritative-providers' && $optimizeAuthoritativeProviders);
+		$config->method('getSystemValueInt')
+			->willReturnArgument(1);
+
+		return new SetupManager(
 			$eventLogger,
 			$this->mountProviderCollection,
 			$this->mountManager,
 			$this->userManager,
-			$eventDispatcher,
+			$this->eventDispatcher,
 			$this->userMountCache,
 			$this->lockdownManager,
 			$this->userSession,
 			$cacheFactory,
-			$logger,
+			$this->createMock(LoggerInterface::class),
 			$config,
-			$shareDisableChecker,
-			$appManager,
+			$this->createMock(ShareDisableChecker::class),
+			$this->createMock(IAppManager::class),
 			$this->fileAccess,
 			$this->createMock(IAppConfig::class),
 			$this->storageFactory,
@@ -190,6 +197,53 @@ class SetupManagerTest extends TestCase {
 		$this->setupManager->setupForCurrentUser();
 
 		$this->assertTrue($this->setupManager->isSetupComplete($this->user));
+	}
+
+	public static function dataSetupForPathWithNonAuthoritativeMount(): array {
+		return [
+			'path in scanned mount' => [42, '/alice/files/parent/share/file.txt', false, false],
+			'path in unscanned mount' => [-1, '/alice/files/parent/share/file.txt', false, true],
+			'unscanned mount point' => [-1, '/alice/files/parent/share', false, true],
+			'parent of unscanned mount with children' => [-1, '/alice/files/parent', true, true],
+			'parent of unscanned mount without children' => [-1, '/alice/files/parent', false, false],
+			'sibling of unscanned mount' => [-1, '/alice/files/parent/share2', false, false],
+		];
+	}
+
+	/**
+	 * Tests that paths in mounts of non-authoritative providers which can't be
+	 * found in the mount cache, because their storage isn't scanned yet, are set
+	 * up fully, and that the mounts are only marked as cached once all of them
+	 * are in the mount cache.
+	 */
+	#[DataProvider('dataSetupForPathWithNonAuthoritativeMount')]
+	public function testSetupForPathWithNonAuthoritativeMount(int $rootId, string $path, bool $includeChildren, bool $expectFullSetup): void {
+		$cache = $this->createMock(ICache::class);
+		$cache->method('get')->willReturn(null);
+		$cache->expects($rootId === -1 ? $this->never() : $this->once())
+			->method('set')
+			->with($this->userId, true);
+		$setupManager = $this->createSetupManager($cache, true);
+
+		$providerMount = $this->createMock(IMountPoint::class);
+		$providerMount->method('getMountPoint')->willReturn('/alice/files/parent/share/');
+		$providerMount->method('getStorageRootId')->willReturn($rootId);
+
+		$this->mountProviderCollection->method('getProviders')
+			->willReturn([new SetupManagerTestFullMountProvider()]);
+		$this->mountProviderCollection->method('getUserMountsForProviderClasses')
+			->with($this->user, [SetupManagerTestFullMountProvider::class])
+			->willReturn([$providerMount]);
+		$this->mountProviderCollection->expects($expectFullSetup ? $this->once() : $this->never())
+			->method('addMountForUser');
+		// the home mount is looked up again after the home setup
+		$this->userMountCache->expects($expectFullSetup ? $this->never() : $this->exactly(2))
+			->method('getMountForPath')
+			->willReturn($this->getCachedMountInfo('/alice/', 1, SetupManagerTestFullMountProvider::class));
+
+		$setupManager->setupForPath($path, $includeChildren);
+
+		$this->assertSame($expectFullSetup, $setupManager->isSetupComplete($this->user));
 	}
 
 	/**
@@ -274,6 +328,40 @@ class SetupManagerTest extends TestCase {
 	 * Tests that providers that are not implementing IPartialMountProvider are
 	 * not set up more than once by setupForPath.
 	 */
+	/**
+	 * Tests that mounts added to the mount cache by listeners of the home setup
+	 * event, like postponed share updates, are used for the path.
+	 */
+	public function testSetupForPathInHomeMountUsesMountsAddedOnHomeSetup(): void {
+		$cachedHomeMount = $this->getCachedMountInfo("/{$this->userId}/", 42, SetupManagerTestFullMountProvider::class);
+		$cachedMount = $this->getCachedMountInfo($this->mountPoint, 43);
+
+		$homeSetupDone = false;
+		$this->eventDispatcher->method('dispatchTyped')
+			->willReturnCallback(function (Event $event) use (&$homeSetupDone): void {
+				$homeSetupDone = $homeSetupDone || $event instanceof UserHomeSetupEvent;
+			});
+		$this->userMountCache->expects($this->exactly(2))
+			->method('getMountForPath')
+			->with($this->user, $this->path)
+			->willReturnCallback(function () use (&$homeSetupDone, $cachedHomeMount, $cachedMount): ICachedMountInfo {
+				return $homeSetupDone ? $cachedMount : $cachedHomeMount;
+			});
+		$this->fileAccess->method('getByFileId')
+			->with(43)
+			->willReturn($this->createMock(CacheEntry::class));
+		$this->mountProviderCollection->method('getHomeMountForUser')
+			->willReturn($this->createMock(IMountPoint::class));
+		$this->mountProviderCollection->expects($this->never())
+			->method('getUserMountsForProviderClasses');
+		$this->mountProviderCollection->expects($this->once())
+			->method('getUserMountsFromProviderByPath')
+			->with(SetupManagerTestPartialMountProvider::class, $this->path, false, $this->anything())
+			->willReturn([]);
+
+		$this->setupManager->setupForPath($this->path, false);
+	}
+
 	public function testSetupForPathWithNonPartialProviderSkipsAlreadySetupProvider(): void {
 		$cachedMount = $this->getCachedMountInfo($this->mountPoint, 42,
 			IMountProvider::class);

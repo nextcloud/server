@@ -76,6 +76,13 @@ class SetupManager implements ISetupManager {
 	// List of users for which we've already refreshed the non-authoritative mounts
 	private array $usersMountsUpdated = [];
 	/**
+	 * Mount points of non-authoritative mounts that are missing from the mount cache
+	 * because their storage is not scanned yet, indexed by UserUID.
+	 *
+	 * @var array<string, list<string>>
+	 */
+	private array $unregisteredMountPoints = [];
+	/**
 	 * An array of provider classes that have been set up, indexed by UserUID.
 	 *
 	 * @var array<string, class-string<IMountProvider>[]>
@@ -286,8 +293,12 @@ class SetupManager implements ISetupManager {
 			)
 		);
 		$providerNames = array_map(fn (IMountProvider $provider) => get_class($provider), $nonAuthoritativeProviders);
-		$mount = $this->mountProviderCollection->getUserMountsForProviderClasses($user, $providerNames);
-		$this->userMountCache->registerMounts($user, $mount, $providerNames);
+		$mounts = $this->mountProviderCollection->getUserMountsForProviderClasses($user, $providerNames);
+		$this->userMountCache->registerMounts($user, $mounts, $providerNames);
+		$this->unregisteredMountPoints[$user->getUID()] = array_values(array_map(
+			static fn (IMountPoint $mount): string => $mount->getMountPoint(),
+			array_filter($mounts, static fn (IMountPoint $mount): bool => $mount->getStorageRootId() === -1),
+		));
 
 		$this->usersMountsUpdated[$user->getUID()] = true;
 		$this->updatingProviders = false;
@@ -422,6 +433,11 @@ class SetupManager implements ISetupManager {
 	}
 
 	private function markUserMountsCached(IUser $user): void {
+		// keep refreshing the non-authoritative mounts until all of them are in the mount cache
+		if (!empty($this->unregisteredMountPoints[$user->getUID()])) {
+			return;
+		}
+
 		$cacheDuration = $this->config->getSystemValueInt('fs_mount_cache_duration', 5 * 60);
 		if ($cacheDuration > 0) {
 			$this->cache->set($user->getUID(), true, $cacheDuration);
@@ -544,6 +560,12 @@ class SetupManager implements ISetupManager {
 			return;
 		}
 
+		// mounts missing from the mount cache can only be found by a full setup
+		if ($this->isPathInUnregisteredMount($user, $path, $includeChildren)) {
+			$this->setupForUser($user);
+			return;
+		}
+
 		if (!isset($this->setupUserMountProviders[$user->getUID()])) {
 			$this->setupUserMountProviders[$user->getUID()] = [];
 		}
@@ -557,7 +579,12 @@ class SetupManager implements ISetupManager {
 			return;
 		}
 
-		$this->oneTimeUserSetup($user, $cachedMount->getMountPoint() === '/' . $user->getUID() . '/' ? $cachedMount : null);
+		if ($cachedMount->getMountPoint() === '/' . $user->getUID() . '/' && !$this->isSetupStarted($user)) {
+			$this->oneTimeUserSetup($user, $cachedMount);
+			// listeners of the home setup event can add mounts inside the home folder, e.g. postponed share updates
+			$cachedMount = $this->userMountCache->getMountForPath($user, $path);
+		}
+		$this->oneTimeUserSetup($user);
 
 		$this->eventLogger->start('fs:setup:user:path', "Setup $path filesystem for user");
 		$this->eventLogger->start('fs:setup:user:path:find', "Find mountpoint for $path");
@@ -703,6 +730,16 @@ class SetupManager implements ISetupManager {
 		$this->eventLogger->end('fs:setup:user:path');
 	}
 
+	private function isPathInUnregisteredMount(IUser $user, string $path, bool $includeChildren): bool {
+		$path = rtrim($path, '/') . '/';
+		foreach ($this->unregisteredMountPoints[$user->getUID()] ?? [] as $mountPoint) {
+			if (str_starts_with($path, $mountPoint) || ($includeChildren && str_starts_with($mountPoint, $path))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private function fullSetupRequired(IUser $user): bool {
 		if ($this->forceFullSetup) {
 			return true;
@@ -796,6 +833,7 @@ class SetupManager implements ISetupManager {
 		$this->setupMountProviderPaths = [];
 		$this->fullSetupRequired = [];
 		$this->usersMountsUpdated = [];
+		$this->unregisteredMountPoints = [];
 		$this->rootSetup = false;
 		$this->mountManager->clear();
 		$this->userMountCache->clear();
