@@ -13,6 +13,7 @@ use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
 use OC\OCM\OCMSignatoryManager;
 use OCA\CloudFederationAPI\Controller\TokenController;
+use OCA\Sharing\Federation\FederationSharingHandler;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -44,6 +45,7 @@ class TokenControllerTest extends TestCase {
 	private IAppConfig&MockObject $appConfig;
 	private IShareManager&MockObject $shareManager;
 	private ICloudIdManager&MockObject $cloudIdManager;
+	private FederationSharingHandler&MockObject $federationSharingHandler;
 
 	private TokenController $controller;
 
@@ -65,6 +67,7 @@ class TokenControllerTest extends TestCase {
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->shareManager = $this->createMock(IShareManager::class);
 		$this->cloudIdManager = $this->createMock(ICloudIdManager::class);
+		$this->federationSharingHandler = $this->createMock(FederationSharingHandler::class);
 
 		$this->controller = new TokenController(
 			$this->request,
@@ -76,6 +79,7 @@ class TokenControllerTest extends TestCase {
 			$this->appConfig,
 			$this->shareManager,
 			$this->cloudIdManager,
+			$this->federationSharingHandler,
 		);
 	}
 
@@ -311,6 +315,9 @@ class TokenControllerTest extends TestCase {
 	public function testAccessTokenInvalidToken(): void {
 		$this->mockSignedRequest();
 		$this->shareManager->method('getShareByToken')
+			->with('invalid-token')
+			->willThrowException(new ShareNotFound());
+		$this->federationSharingHandler->method('getShareAndRemoteRecipientBySecret')
 			->with('invalid-token')
 			->willThrowException(new ShareNotFound());
 
