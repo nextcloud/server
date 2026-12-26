@@ -996,7 +996,12 @@ class Cache implements ICache {
 
 	#[\Override]
 	public function searchQuery(ISearchQuery $query) {
-		return current($this->querySearchHelper->searchInCaches($query, [$this]));
+		$results = $this->querySearchHelper->searchInCaches($query, [$this]);
+		if (count($results)) {
+			return current($results);
+		} else {
+			return [];
+		}
 	}
 
 	/**

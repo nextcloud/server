@@ -57,13 +57,21 @@ class QuerySearchHelper {
 		ISearchQuery $searchQuery,
 		array $caches,
 		?IMetadataQuery $metadataQuery = null,
-	): void {
+	): bool {
 		$storageFilters = array_values(array_map(function (ICache $cache) {
 			return $cache->getQueryFilterForStorage();
 		}, $caches));
 		$storageFilter = new SearchBinaryOperator(ISearchBinaryOperator::OPERATOR_OR, $storageFilters);
 		$filter = new SearchBinaryOperator(ISearchBinaryOperator::OPERATOR_AND, [$searchQuery->getSearchOperation(), $storageFilter]);
 		$this->queryOptimizer->processOperator($filter);
+
+		if (
+			$filter instanceof SearchComparison
+			&& $filter->getType() === ISearchComparison::COMPARE_IN
+			&& $filter->getValue() === []
+		) {
+			return false;
+		}
 
 		$searchExpr = $this->searchBuilder->searchOperatorToDBExpr($query, $filter, $metadataQuery);
 		if ($searchExpr) {
@@ -78,6 +86,8 @@ class QuerySearchHelper {
 		if ($searchQuery->getOffset()) {
 			$query->setFirstResult($searchQuery->getOffset());
 		}
+
+		return true;
 	}
 
 	/**
@@ -87,7 +97,10 @@ class QuerySearchHelper {
 		$query = $this->getQueryBuilder();
 		$query->selectTagUsage();
 
-		$this->applySearchConstraints($query, $searchQuery, $caches);
+		$canHaveResults = $this->applySearchConstraints($query, $searchQuery, $caches);
+		if ($canHaveResults) {
+			return [];
+		}
 
 		$result = $query->executeQuery();
 		/** @var list<array{id: int, name: string, visibility: int, editable: int, ref_file_id: int, number_files: int}> $tags */
@@ -188,7 +201,10 @@ class QuerySearchHelper {
 
 		$metadataQuery = $query->selectMetadata();
 
-		$this->applySearchConstraints($query, $searchQuery, $caches, $metadataQuery);
+		$canHaveResults = $this->applySearchConstraints($query, $searchQuery, $caches, $metadataQuery);
+		if (!$canHaveResults) {
+			return [];
+		}
 
 		$result = $query->executeQuery();
 		$files = $result->fetchAllAssociative();

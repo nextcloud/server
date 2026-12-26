@@ -90,4 +90,13 @@ class SearchIntegrationTest extends TestCase {
 			$this->assertEquals($this->cache->getId($resultPath), $results[0]->getId());
 		}
 	}
+
+	public function testSearchEmptyQuery(): void {
+		$operator = new SearchComparison(ISearchComparison::COMPARE_IN, 'name', []);
+		$query = new SearchQuery($operator, 10, 0, [], $this->user);
+
+		$results = $this->cache->searchQuery($query);
+
+		$this->assertCount(0, $results);
+	}
 }
