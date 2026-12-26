@@ -69,6 +69,7 @@ final readonly class Notifier implements INotifier, IDismissableNotifier {
 			'transferownershipRequestDenied' => $this->handleTransferOwnershipRequestDenied($notification, $languageCode),
 			'transferOwnershipFailedSource' => $this->handleTransferOwnershipFailedSource($notification, $languageCode),
 			'transferOwnershipFailedTarget' => $this->handleTransferOwnershipFailedTarget($notification, $languageCode),
+			'transferOwnershipPartial' => $this->handleTransferOwnershipPartial($notification, $languageCode),
 			'transferOwnershipDoneSource' => $this->handleTransferOwnershipDoneSource($notification, $languageCode),
 			'transferOwnershipDoneTarget' => $this->handleTransferOwnershipDoneTarget($notification, $languageCode),
 			default => throw new UnknownNotificationException('Unhandled subject')
@@ -207,6 +208,30 @@ final readonly class Notifier implements INotifier, IDismissableNotifier {
 				]);
 
 		return $notification;
+	}
+
+	private function handleTransferOwnershipPartial(INotification $notification, string $languageCode): INotification {
+		$l = $this->l10nFactory->get('files', $languageCode);
+		$params = $notification->getSubjectParameters();
+		$targetUser = $this->getUser((string)$params['targetUser']);
+		$path = (string)$params['destinationPath'];
+
+		return $notification->setRichSubject($l->t('Ownership transfer partially completed'))
+			->setRichMessage(
+				$l->t('Files were moved to {path} in the Files of {user}, but some shares could not be restored.'),
+				[
+					'path' => [
+						'type' => 'highlight',
+						'id' => $targetUser->getUID() . '::' . $path,
+						'name' => $path,
+					],
+					'user' => [
+						'type' => 'user',
+						'id' => $targetUser->getUID(),
+						'name' => $targetUser->getDisplayName(),
+					],
+				],
+			);
 	}
 
 	public function handleTransferOwnershipDoneSource(INotification $notification, string $languageCode): INotification {

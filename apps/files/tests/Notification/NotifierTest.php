@@ -18,6 +18,7 @@ use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IURLGenerator;
+use OCP\IUser;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
@@ -33,6 +34,7 @@ final class NotifierTest extends TestCase {
 
 	private IJobList&MockObject $jobList;
 	private IEventDispatcher&MockObject $eventDispatcher;
+	private IUserManager&MockObject $userManager;
 	private TransferOwnershipMapper $mapper;
 	private Notifier $notifier;
 
@@ -45,15 +47,18 @@ final class NotifierTest extends TestCase {
 			->willReturnCallback(fn () => $this->createMock(INotification::class));
 		$this->jobList = $this->createMock(IJobList::class);
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$this->userManager = $this->createMock(IUserManager::class);
 		$this->mapper = Server::get(TransferOwnershipMapper::class);
 		$this->mapper->deleteBy(['sourceUser' => self::SOURCE_USER]);
+		$urlGenerator = $this->createStub(IURLGenerator::class);
+		$urlGenerator->method('getAbsoluteURL')->willReturn('https://example.com/folder-move.svg');
 
 		$this->notifier = new Notifier(
-			$this->createMock(IFactory::class),
-			$this->createMock(IURLGenerator::class),
+			Server::get(IFactory::class),
+			$urlGenerator,
 			$this->mapper,
 			$notificationManager,
-			$this->createMock(IUserManager::class),
+			$this->userManager,
 			$this->jobList,
 			$this->createMock(ITimeFactory::class),
 			$this->eventDispatcher,
@@ -110,5 +115,26 @@ final class NotifierTest extends TestCase {
 		$this->eventDispatcher->expects($this->never())->method('dispatchTyped');
 
 		$this->notifier->dismissNotification($this->createRequestNotification($transfer->id));
+	}
+
+	public function testPartialTransferNotificationShowsDestination(): void {
+		$target = $this->createStub(IUser::class);
+		$target->method('getUID')->willReturn('target');
+		$target->method('getDisplayName')->willReturn('Target User');
+		$this->userManager->method('get')->with('target')->willReturn($target);
+
+		$notification = Server::get(IManager::class)->createNotification()
+			->setApp('files')
+			->setSubject('transferOwnershipPartial', [
+				'targetUser' => 'target',
+				'destinationPath' => 'Transferred folder/file.txt',
+			]);
+		$this->notifier->prepare($notification, 'en');
+
+		$this->assertSame('Ownership transfer partially completed', $notification->getRichSubject());
+		$this->assertStringContainsString('some shares could not be restored', $notification->getRichMessage());
+		$params = $notification->getRichMessageParameters();
+		$this->assertSame('Transferred folder/file.txt', $params['path']['name']);
+		$this->assertSame('Target User', $params['user']['name']);
 	}
 }
