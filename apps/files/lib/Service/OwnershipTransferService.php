@@ -20,6 +20,7 @@ use OCA\Files_External\Config\ConfigAdapter;
 use OCA\GroupFolders\Mount\GroupMountPoint;
 use OCP\Console\IOutput;
 use OCP\Console\Verbosity;
+use OCP\Constants;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Encryption\IManager as IEncryptionManager;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -31,7 +32,11 @@ use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
 use OCP\Files\Mount\IMountManager;
 use OCP\Files\NotFoundException;
+use OCP\IAppConfig;
 use OCP\IDBConnection;
+use OCP\Interaction\Actions\ShareAction;
+use OCP\Interaction\Receivers\UserReceiver;
+use OCP\Interaction\RestrictInteractionEvent;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
@@ -61,6 +66,7 @@ class OwnershipTransferService {
 		private IEventDispatcher $eventDispatcher,
 		private IDBConnection $connection,
 		private ISetupManager $setupManager,
+		private IAppConfig $appConfig,
 	) {
 	}
 
@@ -71,6 +77,8 @@ class OwnershipTransferService {
 	 *
 	 * @param IOutput|null $output
 	 * @param bool $move
+	 * @param bool $onlyReshareableIncomingShares Only hand over the incoming shares the source user may reshare,
+	 *                                            for transfers requested by the source user instead of an admin
 	 * @throws TransferOwnershipException
 	 * @throws UserNotFoundException
 	 */
@@ -83,6 +91,7 @@ class OwnershipTransferService {
 		bool $firstLogin = false,
 		bool $includeExternalStorage = false,
 		bool $useUserId = false,
+		bool $onlyReshareableIncomingShares = false,
 	): void {
 		$output = $output ?? new NullOutput();
 		$sourceUid = $sourceUser->getUID();
@@ -202,6 +211,13 @@ class OwnershipTransferService {
 			$output,
 			$sourcePath,
 		);
+		if ($onlyReshareableIncomingShares) {
+			$reshareableShares = $this->filterReshareableShares($sourceUid, $sourceShares);
+			$keptShares = array_diff_key($sourceShares, $reshareableShares);
+			$shares = $this->filterSharesOutsideOfIncomingShares($sourceUid, $shares, $keptShares);
+			$this->moveSharesToRoot($sourceUser, $keptShares, $output);
+			$sourceShares = $reshareableShares;
+		}
 		$destinationShares = $this->collectIncomingShares(
 			$destinationUid,
 			$output,
@@ -242,6 +258,23 @@ class OwnershipTransferService {
 		if ($sizeDifference !== 0) {
 			$output->writeln("Transferred folder have a size difference of: $sizeDifference Bytes which means the transfer may be incomplete. Please check the logs if there was any issue during the transfer operation.");
 		}
+	}
+
+	/**
+	 * Check the sharing restrictions for a transfer requested by the source user,
+	 * as the recipient gets their files.
+	 * Transfers stay possible with the share API disabled, as they do not create shares.
+	 *
+	 * @return false|string A user-facing reason why the transfer is not allowed, or false if it is allowed
+	 */
+	public function getTransferRestriction(IUser $sourceUser, IUser $recipientUser): false|string {
+		if (!$this->shareManager->shareApiEnabled()) {
+			return false;
+		}
+
+		// No node is passed, as unlike for sharing the home folder is a valid source
+		$event = new RestrictInteractionEvent($sourceUser->getUID(), $sourceUser, [], new ShareAction(), [new UserReceiver($recipientUser->getUID(), $recipientUser)]);
+		return $event->isInteractionRestricted();
 	}
 
 	private function sanitizeFolderName(string $name): string {
@@ -456,6 +489,81 @@ class OwnershipTransferService {
 		$output->progressFinish();
 		$output->writeln('');
 		return $shares;
+	}
+
+	/**
+	 * Handing an incoming share over to another user is a reshare, so only keep
+	 * the shares the user may reshare, like SharedStorage::isSharable() does.
+	 *
+	 * @param array<int, IShare> $shares shares keyed by node ID
+	 * @return array<int, IShare> shares keyed by node ID
+	 */
+	private function filterReshareableShares(string $uid, array $shares): array {
+		if ($this->shareManager->sharingDisabledForUser($uid)
+			|| !$this->appConfig->getValueBool('core', 'shareapi_allow_resharing', true)) {
+			return [];
+		}
+
+		return array_filter($shares, static fn (IShare $share): bool => ($share->getPermissions() & Constants::PERMISSION_SHARE) === Constants::PERMISSION_SHARE);
+	}
+
+	/**
+	 * Remove the reshares of nodes inside incoming shares that stay with the user,
+	 * as the user keeps access to these nodes and stays their sharer.
+	 *
+	 * @param array<array{share: IShare, suffix: string}> $shares shares of the user
+	 * @param array<int, IShare> $incomingShares
+	 * @return array<array{share: IShare, suffix: string}>
+	 */
+	private function filterSharesOutsideOfIncomingShares(string $uid, array $shares, array $incomingShares): array {
+		$incomingPaths = [];
+		foreach ($incomingShares as $incomingShare) {
+			try {
+				$incomingPaths[] = [$incomingShare->getShareOwner(), $incomingShare->getNode()->getPath() . '/'];
+			} catch (NotFoundException) {
+			}
+		}
+
+		return array_values(array_filter($shares, static function (array $share) use ($uid, $incomingPaths): bool {
+			if ($share['share']->getShareOwner() === $uid) {
+				return true;
+			}
+
+			try {
+				// Like the incoming share, the node of a reshare is resolved in the files of the share owner
+				$path = $share['share']->getNode()->getPath() . '/';
+			} catch (NotFoundException) {
+				return true;
+			}
+			foreach ($incomingPaths as [$owner, $incomingPath]) {
+				if ($share['share']->getShareOwner() === $owner && str_starts_with($path, $incomingPath)) {
+					return false;
+				}
+			}
+			return true;
+		}));
+	}
+
+	/**
+	 * Move incoming shares that stay with the user out of the transferred folders,
+	 * as they would otherwise be mounted below a folder the user no longer has.
+	 *
+	 * @param array<int, IShare> $shares
+	 */
+	private function moveSharesToRoot(IUser $user, array $shares, IOutput $output): void {
+		$userFolder = $this->rootFolder->getUserFolder($user->getUID());
+		foreach ($shares as $share) {
+			if (dirname($share->getTarget()) === '/') {
+				continue;
+			}
+
+			try {
+				$share->setTarget('/' . $userFolder->getNonExistingName(basename($share->getTarget())));
+				$this->shareManager->moveShare($share, $user->getUID());
+			} catch (\Throwable $e) {
+				$output->writeln('<error>Could not move share with id ' . $share->getId() . ': ' . $e->getMessage() . '</error>');
+			}
+		}
 	}
 
 	/**
