@@ -266,28 +266,16 @@ class ConvertType extends Command implements CompletionAwareInterface {
 	protected function getToDBConnection(InputInterface $input, OutputInterface $output) {
 		$type = $input->getArgument('type');
 		$connectionParams = $this->connectionFactory->createConnectionParams(type: $type);
+		unset($connectionParams['port'], $connectionParams['unix_socket']);
 		$connectionParams = array_merge($connectionParams, [
-			'host' => $input->getArgument('hostname'),
 			'user' => $input->getArgument('username'),
 			'password' => $input->getOption('password'),
 			'dbname' => $input->getArgument('database'),
-		]);
+		], $this->connectionFactory->splitHostFromPortAndSocket($input->getArgument('hostname')));
 
-		// parse port
 		if ($input->getOption('port')) {
 			$connectionParams['port'] = $input->getOption('port');
-		}
-
-		// parse hostname for unix socket
-		if (preg_match('/^(.+)(:(\d+|[^:]+))?$/', $input->getArgument('hostname'), $matches)) {
-			$connectionParams['host'] = $matches[1];
-			if (isset($matches[3])) {
-				if (is_numeric($matches[3])) {
-					$connectionParams['port'] = $matches[3];
-				} else {
-					$connectionParams['unix_socket'] = $matches[3];
-				}
-			}
+			unset($connectionParams['unix_socket']);
 		}
 
 		return $this->connectionFactory->getConnection($type, $connectionParams);
