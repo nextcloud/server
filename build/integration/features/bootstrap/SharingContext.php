@@ -42,4 +42,9 @@ class SharingContext implements Context {
 	public function resetShareFolder(): void {
 		$this->runOcc(['config:system:delete', 'share_folder']);
 	}
+
+	#[AfterScenario('@enable_share_mail')]
+	public function resetEnableShareMail(): void {
+		$this->runOcc(['config:system:delete', 'sharing.enable_share_mail']);
+	}
 }
