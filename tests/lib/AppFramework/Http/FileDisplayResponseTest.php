@@ -45,7 +45,34 @@ class FileDisplayResponseTest extends \Test\TestCase {
 	public function testHeader(): void {
 		$headers = $this->response->getHeaders();
 		$this->assertArrayHasKey('Content-Disposition', $headers);
-		$this->assertSame('inline; filename="myFileName"', $headers['Content-Disposition']);
+		$this->assertSame('inline; filename=myFileName', $headers['Content-Disposition']);
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('filenameEncodingProvider')]
+	public function testFilenameEncoding(string $filename, string $expectedDisposition): void {
+		$file = $this->createMock(ISimpleFile::class);
+		$file->method('getETag')->willReturn('myETag');
+		$file->method('getName')->willReturn($filename);
+		$file->method('getMTime')->willReturn(1464825600);
+
+		$response = new FileDisplayResponse($file);
+		$headers = $response->getHeaders();
+
+		$this->assertSame($expectedDisposition, $headers['Content-Disposition']);
+	}
+
+	public static function filenameEncodingProvider(): array {
+		return [
+			'percent sequence' => ['100%25.png', 'inline; filename=100_25.png; filename*=utf-8\'\'100%2525.png'],
+			'quotes' => ['"quoted".png', 'inline; filename="\"quoted\".png"'],
+			'non-ASCII' => ['Grüße.png', 'inline; filename=Grusse.png; filename*=utf-8\'\'Gr%C3%BC%C3%9Fe.png'],
+			'slash from transliteration' => ['½.png', 'inline; filename=" 1_2.png"; filename*=utf-8\'\'%C2%BD.png'],
+			'backslash from transliteration' => ['a＼b.txt', 'inline; filename=a_b.txt; filename*=utf-8\'\'a%EF%BC%BCb.txt'],
+			'nothing left after transliteration' => ["\u{0301}", 'inline; filename=_; filename*=utf-8\'\'%CC%81'],
+			'only percent' => ['%', 'inline; filename=_; filename*=utf-8\'\'%25'],
+			'control character' => ["a\x01b.txt", 'inline; filename=a_b.txt; filename*=utf-8\'\'a%01b.txt'],
+			'path separators' => ['a/b\\c.txt', 'inline; filename=a-b-c.txt'],
+		];
 	}
 
 	public function testETag(): void {

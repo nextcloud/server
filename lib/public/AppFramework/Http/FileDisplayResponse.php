@@ -10,6 +10,8 @@ namespace OCP\AppFramework\Http;
 use OCP\AppFramework\Http;
 use OCP\Files\File;
 use OCP\Files\SimpleFS\ISimpleFile;
+use Symfony\Component\HttpFoundation\HeaderUtils;
+use Symfony\Component\String\UnicodeString;
 
 /**
  * Class FileDisplayResponse
@@ -34,7 +36,10 @@ class FileDisplayResponse extends Response implements ICallbackResponse {
 		parent::__construct($statusCode, $headers);
 
 		$this->file = $file;
-		$this->addHeader('Content-Disposition', 'inline; filename="' . rawurldecode($file->getName()) . '"');
+		$sanitized = str_replace(['/', '\\'], '-', $file->getName());
+		// Symfony throws if the fallback is empty for a non-ASCII name or contains one of these characters
+		$fallback = (new UnicodeString($sanitized))->ascii()->replaceMatches('#[^\x20-\x7e]|[%/\\\\]#', '_')->toString() ?: '_';
+		$this->addHeader('Content-Disposition', HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_INLINE, $sanitized, $fallback));
 
 		$this->setETag($file->getEtag());
 		$lastModified = new \DateTime();
