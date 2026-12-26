@@ -149,10 +149,11 @@ class MailSettingsController extends Controller {
 	 */
 	#[AuthorizedAdminSetting(settings: Mail::class)]
 	public function sendTestMail() {
-		$email = $this->config->getUserValue($this->userSession->getUser()->getUID(), $this->appName, 'email', '');
+		$user = $this->userSession->getUser();
+		$email = $user->getEMailAddress();
 		if (!empty($email)) {
 			try {
-				$displayName = $this->userSession->getUser()->getDisplayName();
+				$displayName = $user->getDisplayName();
 
 				$template = $this->mailer->createEMailTemplate('settings.TestEmail', [
 					'displayname' => $displayName,
@@ -184,7 +185,7 @@ class MailSettingsController extends Controller {
 		}
 
 		$this->config->setAppValue('core', 'emailTestSuccessful', '0');
-		$this->logger->error('Failed sending test email: User ' . $this->userSession->getUser()->getUID() . ' has no email address configured in their account settings');
+		$this->logger->error('Failed sending test email: User ' . $user->getUID() . ' has no email address configured in their account settings');
 		return new DataResponse($this->l10n->t('You need to set your account email before being able to send test emails. Go to %s for that.', [$this->urlGenerator->linkToRouteAbsolute('settings.PersonalSettings.index')]), Http::STATUS_BAD_REQUEST);
 	}
 }
