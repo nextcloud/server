@@ -21,6 +21,7 @@ use OCP\IUserSession;
 use OCP\Server;
 use OCP\Settings\IDeclarativeManager;
 use OCP\Settings\IManager;
+use OCP\Util;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
@@ -115,6 +116,23 @@ class PersonalSettingsControllerTest extends TestCase {
 			->with('settings_personal');
 
 		$this->personalSettingsController->index('additional');
+	}
+
+	public function testSettingsTranslationsLoadBeforeTheMainBundle(): void {
+		Util::resetStaticProperties();
+		try {
+			$this->stubSettingsFor('additional');
+			$this->personalSettingsController->index('additional');
+
+			$scripts = Util::getScripts();
+			$translations = array_filter($scripts, static fn (string $path): bool => str_starts_with($path, 'settings/l10n/'));
+			self::assertCount(1, $translations);
+			$entry = array_search('settings/js/main', $scripts, true);
+			self::assertIsInt($entry);
+			self::assertLessThan($entry, array_key_first($translations));
+		} finally {
+			Util::resetStaticProperties();
+		}
 	}
 
 	public function testThemingSectionActivatesAccessibilityNavEntry(): void {
