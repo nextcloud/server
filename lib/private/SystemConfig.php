@@ -58,6 +58,7 @@ class SystemConfig {
 			'matches' => true,
 		],
 		'license-key' => true,
+		'gss.jwt.key' => true,
 		'redis' => [
 			'host' => true,
 			'password' => true,
