@@ -94,15 +94,15 @@ trait CheckServerResponseTrait {
 	 * @param string $method The HTTP method to use
 	 * @param string $url The absolute path (URL with webroot but without host) to check, can be the output of `IURLGenerator`
 	 * @param bool $isRootRequest If set the webroot is removed from URLs to make the request target the host's root. Example usage are the /.well-known URLs in the root path.
-	 * @param array{ignoreSSL?: bool, httpErrors?: bool, options?: array} $options HTTP client related options, like
-	 *                                                                             [
-	 *                                                                             // Ignore invalid SSL certificates (e.g. self signed)
-	 *                                                                             'ignoreSSL' => true,
-	 *                                                                             // Ignore requests with HTTP errors (will not yield if request has a 4xx or 5xx response)
-	 *                                                                             'httpErrors' => true,
-	 *                                                                             // Additional options for the HTTP client (see `IClient`)
-	 *                                                                             'options' => [],
-	 *                                                                             ]
+	 * @param array{ignoreSSL?: bool, httpErrors?: bool, httpsOnly?: bool, options?: array} $options HTTP client related options, like
+	 *                                                                                               [
+	 *                                                                                               // Ignore invalid SSL certificates (e.g. self signed)
+	 *                                                                                               'ignoreSSL' => true,
+	 *                                                                                               // Ignore requests with HTTP errors (will not yield if request has a 4xx or 5xx response)
+	 *                                                                                               'httpErrors' => true,
+	 *                                                                                               // Additional options for the HTTP client (see `IClient`)
+	 *                                                                                               'options' => [],
+	 *                                                                                               ]
 	 *
 	 * @return Generator<int, IResponse>
 	 * @since 31.0.0
@@ -115,6 +115,9 @@ trait CheckServerResponseTrait {
 		$requestOptions = array_merge($requestOptions, $options['options'] ?? []);
 
 		foreach ($this->getTestUrls($url, $isRootRequest) as $testURL) {
+			if (($options['httpsOnly'] ?? false) && !str_starts_with(strtolower($testURL), 'https://')) {
+				continue;
+			}
 			try {
 				yield $client->request($method, $testURL, $requestOptions);
 			} catch (\Throwable $e) {
