@@ -133,4 +133,40 @@ class ImportServiceTest extends \Test\TestCase {
 			$this->assertSame(ImportDisposition::Created, $event->disposition);
 		}
 	}
+
+	public static function parseErrorProvider(): array {
+		return [
+			'continue' => [ContactsImportOptions::ERROR_CONTINUE, 2],
+			'fail' => [ContactsImportOptions::ERROR_FAIL, 1],
+		];
+	}
+
+	#[DataProvider('parseErrorProvider')]
+	public function testImportReportsMalformedCard(int $policy, int $created): void {
+		$stream = fopen('php://memory', 'r+');
+		fwrite($stream,
+			"BEGIN:VCARD\r\nVERSION:3.0\r\nUID:first\r\nFN:First\r\nN:First;;;;\r\nEND:VCARD\r\n"
+			. "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:broken\r\nINVALID LINE\r\nEND:VCARD\r\n"
+			. "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:last\r\nFN:Last\r\nN:Last;;;;\r\nEND:VCARD\r\n"
+		);
+		rewind($stream);
+		$options = new ContactsImportOptions();
+		$options->setCounts(true);
+		$options->setErrors($policy);
+		$this->addressBook->method('getKey')->willReturn('1');
+		$this->backend->expects($this->exactly($created))->method('getCardByUID')->willReturn(null);
+		$this->backend->expects($this->exactly($created))->method('createCard')->willReturn('etag');
+		$result = iterator_to_array($this->service->import($stream, $this->addressBook, $options), false);
+
+		$this->assertCount($created + 2, $result);
+		$this->assertSame(3, $result[0]->vcard);
+		$this->assertSame(ImportDisposition::Created, $result[1]->disposition);
+		$this->assertSame(ImportDisposition::Error, $result[2]->disposition);
+		$this->assertStringContainsString('vCard at byte', $result[2]->errors[0]);
+		if ($policy === ContactsImportOptions::ERROR_CONTINUE) {
+			$this->assertSame(ImportDisposition::Created, $result[3]->disposition);
+			$this->assertSame('last', $result[3]->identifier);
+		}
+	}
+
 }
