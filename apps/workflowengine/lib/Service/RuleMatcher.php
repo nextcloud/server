@@ -8,6 +8,8 @@ declare(strict_types=1);
  */
 namespace OCA\WorkflowEngine\Service;
 
+use OCA\WorkflowEngine\Check\FileSize;
+use OCA\WorkflowEngine\Check\RequestTime;
 use OCA\WorkflowEngine\Helper\LogContext;
 use OCA\WorkflowEngine\Helper\ScopeContext;
 use OCA\WorkflowEngine\Manager;
@@ -109,7 +111,9 @@ class RuleMatcher implements IRuleMatcher {
 			$operations = array_merge($operations, $this->manager->getOperations($class, $scope));
 		}
 
-		if ($this->entity instanceof IEntity) {
+		// Operations added below belong to users other than the acting one
+		$otherUsersOffset = count($operations);
+		if ($this->entity instanceof IEntity && $this->manager->isUserScopeEnabled()) {
 			/** @var ScopeContext[] $additionalScopes */
 			$additionalScopes = $this->manager->getAllConfiguredScopesForOperation($class);
 			foreach ($additionalScopes as $hash => $scopeCandidate) {
@@ -129,7 +133,7 @@ class RuleMatcher implements IRuleMatcher {
 		}
 
 		$matches = [];
-		foreach ($operations as $operation) {
+		foreach ($operations as $index => $operation) {
 			$configuredEvents = json_decode($operation['events'], true);
 			if ($this->eventName !== null && !in_array($this->eventName, $configuredEvents)) {
 				continue;
@@ -139,6 +143,9 @@ class RuleMatcher implements IRuleMatcher {
 			$checks = $this->manager->getChecks($checkIds);
 
 			foreach ($checks as $check) {
+				if ($index >= $otherUsersOffset && !$this->isAvailableForOtherUsersFlow($check['class'])) {
+					continue 2;
+				}
 				if (!$this->check($check)) {
 					// Check did not match, continue with the next operation
 					continue 2;
@@ -176,6 +183,22 @@ class RuleMatcher implements IRuleMatcher {
 		}
 
 		return $matches;
+	}
+
+	/**
+	 * Flows of other users run within the request of the acting user, so they
+	 * may test the entity, but not who acts on it or from where.
+	 */
+	private function isAvailableForOtherUsersFlow(string $checkClass): bool {
+		try {
+			$checkInstance = $this->container->get($checkClass);
+		} catch (ContainerExceptionInterface $e) {
+			return false;
+		}
+
+		return $checkInstance instanceof ICheck
+			&& $checkInstance->isAvailableForScope(IManager::SCOPE_USER)
+			&& ($checkInstance instanceof IEntityCheck || $checkInstance instanceof FileSize || $checkInstance instanceof RequestTime);
 	}
 
 	/**
