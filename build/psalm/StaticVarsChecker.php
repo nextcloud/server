@@ -11,27 +11,21 @@ use PhpParser\Node\Stmt\Property;
 use PhpParser\Node\Stmt\Static_;
 use Psalm\CodeLocation;
 use Psalm\IssueBuffer;
+use Psalm\Plugin\EventHandler\AfterClassLikeAnalysisInterface;
 use Psalm\Plugin\EventHandler\AfterStatementAnalysisInterface;
+use Psalm\Plugin\EventHandler\Event\AfterClassLikeAnalysisEvent;
 use Psalm\Plugin\EventHandler\Event\AfterStatementAnalysisEvent;
 
 /**
  * Complains about static property in classes and static vars in methods
  */
-class StaticVarsChecker implements AfterStatementAnalysisInterface {
-	public static function afterStatementAnalysis(AfterStatementAnalysisEvent $event): ?bool {
+class StaticVarsChecker implements AfterStatementAnalysisInterface, AfterClassLikeAnalysisInterface {
+	public static function afterStatementAnalysis(AfterStatementAnalysisEvent|AfterClassLikeAnalysisEvent $event): ?bool {
+		if ($event instanceof AfterClassLikeAnalysisEvent) {
+			return static::afterClassLikeAnalysis($event);
+		}
 		$stmt = $event->getStmt();
-		if ($stmt instanceof Property) {
-			if ($stmt->isStatic()) {
-				IssueBuffer::maybeAdd(
-					// ImpureStaticProperty is close enough, all static properties are impure to my eyes
-					new \Psalm\Issue\ImpureStaticProperty(
-						'Static property should not be used as they do not follow requests lifecycle',
-						new CodeLocation($event->getStatementsSource(), $stmt),
-					),
-					$event->getStatementsSource()->getSuppressedIssues(),
-				);
-			}
-		} elseif ($stmt instanceof Static_) {
+		if ($stmt instanceof Static_) {
 			IssueBuffer::maybeAdd(
 				// Same logic
 				new \Psalm\Issue\ImpureStaticVariable(
@@ -39,6 +33,24 @@ class StaticVarsChecker implements AfterStatementAnalysisInterface {
 					new CodeLocation($event->getStatementsSource(), $stmt),
 				),
 				$event->getStatementsSource()->getSuppressedIssues(),
+			);
+		}
+		return null;
+	}
+
+	private static function afterClassLikeAnalysis(AfterClassLikeAnalysisEvent $event): ?bool {
+		$class_storage = $event->getClasslikeStorage();
+		foreach ($class_storage->properties as $name => $property) {
+			if (!$property->is_static || !$property->location) {
+				continue;
+			}
+			IssueBuffer::maybeAdd(
+				new \Psalm\Issue\ImpureStaticProperty(
+					'Static property should not be used as they do not follow requests lifecycle',
+					$property->location
+				),
+				$class_storage->suppressed_issues + $property->suppressed_issues
+					+ $event->getStatementsSource()->getSuppressedIssues(),
 			);
 		}
 		return null;

@@ -22,15 +22,12 @@ use Psr\Container\ContainerExceptionInterface;
  * This class provides different helper functions to make the life of a developer easier
  *
  * @since 4.0.0
+ * @psalm-suppress ImpureStaticProperty legacy stuff, keep them for now
  */
 class Util {
-	/** @psalm-suppress ImpureStaticProperty legacy stuff, keep them for now */
 	private static array $scriptsInit = [];
-	/** @psalm-suppress ImpureStaticProperty */
 	private static array $scripts = [];
-	/** @psalm-suppress ImpureStaticProperty */
 	private static array $scriptDeps = [];
-	/** @psalm-suppress ImpureStaticProperty */
 	private static ?bool $needUpgradeCache = null;
 
 	/**

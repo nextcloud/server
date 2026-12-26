@@ -47,68 +47,48 @@ require_once __DIR__ . '/public/Constants.php';
 /**
  * Class that is a namespace for all global OC variables
  * @internal
+ * @psalm-suppress ImpureStaticProperty
  */
 class OC {
 	/**
 	 * The installation path for Nextcloud  on the server (e.g. /srv/http/nextcloud)
 	 * @internal Use auto-loaded $serverRoot with DI instead.
-	 * @psalm-suppress ImpureStaticProperty
 	 */
 	public static string $SERVERROOT = '';
 	/**
 	 * the current request path relative to the Nextcloud root (e.g. files/index.php)
-	 * @psalm-suppress ImpureStaticProperty
 	 */
 	private static string $SUBURI = '';
 	/**
 	 * the Nextcloud root path for http requests (e.g. /nextcloud)
-	 * @psalm-suppress ImpureStaticProperty
 	 */
 	public static string $WEBROOT = '';
 	/**
 	 * The installation path array of the apps folder on the server (e.g. /srv/http/nextcloud) 'path' and
 	 * web path in 'url'
-	 * @psalm-suppress ImpureStaticProperty
 	 */
 	public static array $APPSROOTS = [];
 
-	/**
-	 * @psalm-suppress ImpureStaticProperty
-	 */
 	public static string $configDir;
 
 	/**
 	 * requested app
-	 * @psalm-suppress ImpureStaticProperty
 	 */
 	public static string $REQUESTEDAPP = '';
 
 	/**
 	 * check if Nextcloud runs in cli mode
-	 * @psalm-suppress ImpureStaticProperty
 	 */
 	public static bool $CLI = false;
 
-	/**
-	 * @psalm-suppress ImpureStaticProperty
-	 */
 	public static \Composer\Autoload\ClassLoader $composerAutoloader;
 
-	/**
-	 * @psalm-suppress ImpureStaticProperty
-	 */
 	public static \OC\Server $server;
 
-	/**
-	 * @psalm-suppress ImpureStaticProperty
-	 */
 	private static \OC\Config $config;
 	private static float $loaderStart;
 	private static float $loaderEnd;
 
-	/**
-	 * @psalm-suppress ImpureStaticProperty
-	 */
 	private static bool $oneTimeChecksDone = false;
 
 	/**
@@ -1393,6 +1373,9 @@ class OC {
 		Filesystem::reset();
 		/** @psalm-suppress InternalMethod */
 		\OCP\Util::resetStaticProperties();
+		if (class_exists(\OCA\Files_Versions\Storage::class)) {
+			\OCA\Files_Versions\Storage::resetStaticVars();
+		}
 	}
 
 	/**
