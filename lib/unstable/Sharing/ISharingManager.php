@@ -85,6 +85,13 @@ interface ISharingManager {
 	public function addShareSourceFromRemote(ShareAccessContext $accessContext, Share $share, ShareSource $source): Share;
 
 	/**
+	 * Remove a source that the remote owner stopped sharing from a share.
+	 *
+	 * @experimental 36.0.0
+	 */
+	public function removeShareSourceFromRemote(ShareAccessContext $accessContext, Share $share, ShareSource $source): Share;
+
+	/**
 	 * Perform all updates when the owner was deleted.
 	 *
 	 * @experimental 35.0.0

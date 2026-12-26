@@ -24,6 +24,7 @@ use NCU\Sharing\Source\IShareSourceTypeRemote;
 use NCU\Sharing\Source\ShareSource;
 use OC\Core\Sharing\Recipient\GroupShareRecipientType;
 use OC\Core\Sharing\Recipient\UserShareRecipientType;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
 use OCP\Federation\Exceptions\BadRequestException;
 use OCP\Federation\Exceptions\ProviderCouldNotAddShareException;
@@ -148,6 +149,47 @@ class FederationSharingHandler {
 	}
 
 	/**
+	 * Whether the provider ID belongs to a source stored as ShareSourceRemote, or to a legacy external share otherwise
+	 */
+	public function isShareSourceRemote(string $providerId): bool {
+		if (!$this->sharingManager->isApiEnabled()) {
+			return false;
+		}
+
+		return $this->shareSourceRemoteMapper->existsByProviderId($providerId);
+	}
+
+	/**
+	 * Get the cloud ID of the remote owner of the share that the shared secret belongs to.
+	 *
+	 * @return ?string null if the shared secret does not belong to a share with a remote owner
+	 */
+	public function getRemoteOwnerCloudId(string $sharedSecret): ?string {
+		if (!$this->sharingManager->isApiEnabled()) {
+			return null;
+		}
+
+		$sourcesRemote = $this->shareSourceRemoteMapper->findBySharedSecret($sharedSecret);
+		if ($sourcesRemote === []) {
+			return null;
+		}
+
+		try {
+			$this->connection->beginTransaction();
+			$share = $this->sharingManager->getShare(new ShareAccessContext(overrideChecks: true), (string)$sourcesRemote[0]->shareId);
+			$this->connection->commit();
+		} catch (ShareNotFoundException) {
+			$this->connection->rollBack();
+			return null;
+		} catch (Exception $exception) {
+			$this->connection->rollBack();
+			throw $exception;
+		}
+
+		return $this->cloudIdManager->getCloudId($share->owner->userId, $share->owner->instance)->getId();
+	}
+
+	/**
 	 * Get the cloud ID of the remote recipient that the shared secret belongs to.
 	 *
 	 * @throws ShareNotFound
@@ -239,6 +281,57 @@ class FederationSharingHandler {
 		}
 
 		$this->logger->info('Remote recipient {recipientId} declined share {shareId}', ['shareId' => $share->id, 'recipientId' => $recipient->id]);
+
+		return [];
+	}
+
+	/**
+	 * The remote owner stopped sharing one source. The whole share is deleted when it was the last source.
+	 *
+	 * @throws BadRequestException
+	 * @throws ShareNotFound
+	 * @param array<string, mixed> $notification
+	 */
+	public function shareUnshared(string $providerId, array $notification): array {
+		if (!isset($notification['sharedSecret']) || !is_string($notification['sharedSecret'])) {
+			throw new BadRequestException(['sharedSecret']);
+		}
+		$sharedSecret = $notification['sharedSecret'];
+
+		$accessContext = new ShareAccessContext(overrideChecks: true);
+
+		try {
+			$this->connection->beginTransaction();
+
+			try {
+				$sourceRemote = $this->shareSourceRemoteMapper->findBySharedSecretAndProviderId($sharedSecret, $providerId);
+				$share = $this->sharingManager->getShare($accessContext, (string)$sourceRemote->shareId);
+			} catch (DoesNotExistException|ShareNotFoundException) {
+				throw new ShareNotFound();
+			}
+
+			$this->shareSourceRemoteMapper->delete($sourceRemote);
+
+			if (count($share->sources) > 1) {
+				foreach ($share->sources as $source) {
+					if ($source->value === $sourceRemote->sourceValue) {
+						$this->sharingManager->removeShareSourceFromRemote($accessContext, $share, $source);
+					}
+				}
+			} else {
+				$this->sharingManager->deleteShare($accessContext, $share);
+			}
+
+			$this->connection->commit();
+		} catch (Exception $exception) {
+			$this->connection->rollBack();
+			$this->sharingManager->discardPendingEvents();
+			throw $exception;
+		}
+
+		$this->sharingManager->dispatchPendingEvents();
+
+		$this->logger->info('Remote owner unshared {providerId} of share {shareId}', ['providerId' => $providerId, 'shareId' => $share->id]);
 
 		return [];
 	}
