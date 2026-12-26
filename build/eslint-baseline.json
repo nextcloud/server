@@ -1,4 +1,9 @@
 {
+  "apps/files/src/views/FilesAppSettings.vue": {
+    "@nextcloud/no-deprecated-library-props": {
+      "count": 1
+    }
+  },
   "apps/files_sharing/src/components/FileListFilterAccount.vue": {
     "vue/attribute-hyphenation": {
       "count": 2
@@ -94,11 +99,6 @@
       "count": 4
     }
   },
-  "apps/files_sharing/src/components/SidebarTabExternal/SidebarTabExternalAction.vue": {
-    "vue/attribute-hyphenation": {
-      "count": 1
-    }
-  },
   "apps/files_sharing/src/components/SidebarTabExternal/SidebarTabExternalSectionLegacy.vue": {
     "vue/attribute-hyphenation": {
       "count": 1
@@ -110,6 +110,9 @@
     }
   },
   "apps/files_sharing/src/views/SharingDetailsTab.vue": {
+    "@nextcloud/no-deprecated-library-props": {
+      "count": 8
+    },
     "vue/attribute-hyphenation": {
       "count": 19
     },
@@ -152,10 +155,12 @@
       "count": 6
     }
   },
+  "apps/user_ldap/src/views/LDAPSettingsApp.vue": {
+    "@nextcloud/no-deprecated-library-props": {
+      "count": 2
+    }
+  },
   "build/icons.mjs": {
-    "@stylistic/exp-list-style": {
-      "count": 1
-    },
     "no-console": {
       "count": 1
     },
@@ -166,6 +171,11 @@
   "core/src/views/Login.vue": {
     "vue/multi-word-component-names": {
       "count": 1
+    }
+  },
+  "core/src/views/WebInstaller.vue": {
+    "@nextcloud/no-deprecated-library-props": {
+      "count": 2
     }
   }
 }

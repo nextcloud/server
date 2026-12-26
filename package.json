@@ -34,6 +34,14 @@
     "test:watch": "vitest watch",
     "watch": "NODE_ENV=development vite build --mode development --watch"
   },
+  "allowScripts": {
+    "@parcel/watcher": true,
+    "core-js": true,
+    "cpu-features": true,
+    "esbuild": true,
+    "protobufjs": true,
+    "ssh2": true
+  },
   "browserslist": [
     "extends @nextcloud/browserslist-config"
   ],
@@ -116,13 +124,5 @@
   "engines": {
     "node": "^24.0.0",
     "npm": "^11.3.0"
-  },
-  "allowScripts": {
-    "core-js": true,
-    "cpu-features": true,
-    "esbuild": true,
-    "protobufjs": true,
-    "ssh2": true,
-    "@parcel/watcher": true
   }
 }

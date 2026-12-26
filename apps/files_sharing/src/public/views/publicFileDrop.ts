@@ -1,7 +1,8 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2024 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 import type { App } from 'vue'
 
 import svgCloudUpload from '@mdi/svg/svg/cloud-upload.svg?raw'
