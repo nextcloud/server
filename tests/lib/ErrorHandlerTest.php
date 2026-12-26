@@ -70,4 +70,29 @@ class ErrorHandlerTest extends TestCase {
 
 		self::assertTrue($result);
 	}
+
+	public function testOnShutdownIgnoresSuppressedWarning(): void {
+		$this->getAutoMock(LoggerInterface::class)->expects(self::never())
+			->method('critical');
+
+		// Let PHP record the warning in error_get_last(), as it does before our handler is registered
+		set_error_handler(static fn (): bool => false);
+		try {
+			@trigger_error('Suppressed warning', E_USER_WARNING);
+		} finally {
+			restore_error_handler();
+		}
+		self::assertSame(E_USER_WARNING, error_get_last()['type'] ?? null);
+
+		$this->errorHandler->onShutdown();
+		error_clear_last();
+	}
+
+	public function testOnShutdownWithoutError(): void {
+		$this->getAutoMock(LoggerInterface::class)->expects(self::never())
+			->method('critical');
+
+		error_clear_last();
+		$this->errorHandler->onShutdown();
+	}
 }
