@@ -920,6 +920,7 @@ OC.L10N.register(
     "Calendar (read only)" : "Kalendár (len na čítanie)",
     "Contacts (read only)" : "Kontakty (len na čítanie)",
     "All access without files" : "Úplný prístup okrem súborov",
+    "{app} (limited)" : "{app} (obmedzené)",
     "Other access" : "Iný prístup",
     "other access" : "iný prístup",
     "No access" : "Žiadny prístup",

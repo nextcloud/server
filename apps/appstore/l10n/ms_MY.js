@@ -10,6 +10,7 @@ OC.L10N.register(
     "Show details" : "Tunjukkan butiran",
     "Switch to list view" : "Tukar ke paparan senarai",
     "Switch to grid view" : "Tukar ke paparan grid",
+    "Rating" : "Penilaian",
     "Sort by" : "Susun mengikut",
     "Cancel" : "Cancel",
     "Office suite switching is managed through the Nextcloud All-in-One interface." : "Penukaran suite pejabat diuruskan melalui antara muka Nextcloud All-in-One.",
