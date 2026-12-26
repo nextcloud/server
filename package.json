@@ -34,6 +34,14 @@
     "test:watch": "vitest watch",
     "watch": "NODE_ENV=development vite build --mode development --watch"
   },
+  "allowScripts": {
+    "@parcel/watcher": true,
+    "core-js": true,
+    "cpu-features": true,
+    "esbuild": true,
+    "protobufjs": true,
+    "ssh2": true
+  },
   "browserslist": [
     "extends @nextcloud/browserslist-config"
   ],
@@ -84,7 +92,7 @@
   "devDependencies": {
     "@nextcloud/browserslist-config": "^3.1.2",
     "@nextcloud/e2e-test-server": "^0.7.0",
-    "@nextcloud/eslint-config": "^9.0.1",
+    "@nextcloud/eslint-config": "^9.1.0",
     "@nextcloud/icons": "0.1.0",
     "@nextcloud/stylelint-config": "^3.2.2",
     "@nextcloud/typings": "^1.10.0",
@@ -100,7 +108,7 @@
     "axe-core": "^4.14.1",
     "concurrently": "^10.1.0",
     "es-module-lexer": "^2.3.2",
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "eslint-plugin-no-only-tests": "^3.4.0",
     "is-svg": "^6.1.0",
     "jsdom": "^31.3.0",
@@ -116,13 +124,5 @@
   "engines": {
     "node": "^24.0.0",
     "npm": "^11.3.0"
-  },
-  "allowScripts": {
-    "core-js": true,
-    "cpu-features": true,
-    "esbuild": true,
-    "protobufjs": true,
-    "ssh2": true,
-    "@parcel/watcher": true
   }
 }
