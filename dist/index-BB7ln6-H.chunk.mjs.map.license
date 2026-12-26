@@ -1,0 +1,14 @@
+SPDX-License-Identifier: MIT
+SPDX-FileCopyrightText: Anthony Fu <https://github.com/antfu>
+SPDX-FileCopyrightText: Jacob Clevenger<https://github.com/wheatjs>
+
+This file is generated from multiple sources. Included packages:
+- @vueuse/components
+	- version: 15.0.0
+	- license: MIT
+- @vueuse/core
+	- version: 15.0.0
+	- license: MIT
+- @vueuse/shared
+	- version: 15.0.0
+	- license: MIT
