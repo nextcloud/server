@@ -340,7 +340,8 @@ class LoginController extends Controller {
 				$user,
 				$user,
 				$redirect_url,
-				$this->l10n->t('Unsupported email length (>255)')
+				null,
+				message: $this->l10n->t('Unsupported email length (>255)'),
 			);
 		}
 
@@ -372,13 +373,17 @@ class LoginController extends Controller {
 
 	/**
 	 * Creates a login failed response.
+	 *
+	 * @param ?string $error One of the LOGIN_MSG_* error codes handled by the login form
+	 * @param ?string $message Translated message shown as is on the login form
 	 */
 	private function createLoginFailedResponse(
 		?string $user,
 		string $originalUser,
 		?string $redirect_url,
-		string $loginMessage,
+		?string $error,
 		bool $throttle = true,
+		?string $message = null,
 	): RedirectResponse {
 		// Read current user and append if possible we need to
 		// return the unmodified user otherwise we will leak the login name
@@ -393,7 +398,8 @@ class LoginController extends Controller {
 			$response->throttle(['user' => substr($user ?? '', 0, 64)]);
 		}
 		$this->session->set('loginMessages', [
-			[$loginMessage], []
+			$error !== null ? [$error] : [],
+			$message !== null ? [$message] : [],
 		]);
 
 		return $response;

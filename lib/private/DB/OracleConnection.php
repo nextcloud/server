@@ -29,10 +29,8 @@ class OracleConnection extends Connection {
 
 	#[\Override]
 	public function truncateTable(string $table, bool $cascade) {
-		if ($table[0] !== $this->getDatabasePlatform()->getIdentifierQuoteCharacter()) {
-			$table = $this->quoteIdentifier($table);
-		}
-		return parent::truncateTable($table, $cascade);
+		$this->executeStatement($this->getDatabasePlatform()
+			->getTruncateTableSQL($this->quoteIdentifier($this->tablePrefix . trim($table)), $cascade));
 	}
 
 	/**

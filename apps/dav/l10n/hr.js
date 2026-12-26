@@ -55,8 +55,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n dan","%n dana","%n dana"],
     "_%n hour_::_%n hours_" : ["%n sat","%n sati","%n sati"],
     "_%n minute_::_%n minutes_" : ["%n minute/minuta","%n minuta","%n minuta"],
-    "%s (in %s)" : "%s (u %s)",
-    "%s (%s ago)" : "%s (prije %s)",
     "Calendar: %s" : "Kalendar: %s",
     "Date: %s" : "Datum: %s",
     "Description: %s" : "Opis: %s",
@@ -245,7 +243,6 @@ OC.L10N.register(
     "Events" : "Događaji",
     "Untitled task" : "Zadatak bez naslova",
     "Completed on %s" : "Završeno na %s",
-    "Due on %s by %s" : "%s treba završiti do %s",
     "Due on %s" : "Treba završiti do %s",
     "This is an example contact" : "Ovo je primjer kontakta",
     "Welcome to Nextcloud Calendar!\n\nThis is a sample event - explore the flexibility of planning with Nextcloud Calendar by making any edits you want!\n\nWith Nextcloud Calendar, you can:\n- Create, edit, and manage events effortlessly.\n- Create multiple calendars and share them with teammates, friends, or family.\n- Check availability and display your busy times to others.\n- Seamlessly integrate with apps and devices via CalDAV.\n- Customize your experience: schedule recurring events, adjust notifications and other settings." : "Dobrodošli u Nextcloud Kalendar!\n\nOvo je primjer događaja – istražite fleksibilnost planiranja s Nextcloud Kalendarom tako da napravite bilo kakve izmjene koje želite!\n\nUz Nextcloud Kalendar možete:\n- Jednostavno stvarati, uređivati i upravljati događajima..\n- Stvarati više kalendara i dijeliti ih s kolegama, prijateljima ili obitelji.\n- Provjeravati dostupnost i drugima prikazivati svoja zauzeta razdoblja.\n- Neprimjetno se integrirati s aplikacijama i uređajima putem CalDAV-a.\n- Prilagoditi svoje iskustvo: zakazivati ponavljajuće događaje, prilagođavati obavijesti i druge postavke.",
@@ -253,7 +250,6 @@ OC.L10N.register(
     "System Address Book" : "Adresar sustava",
     "DAV system address book" : "DAV adresar sustava",
     "No outstanding DAV system address book sync." : "Nema neriješene sinkronizacije DAV adresara sustava.",
-    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Sinkronizacija DAV adresara sustava još nije pokrenuta jer vaša instanca ima više od 1000 korisnika ili je došlo do pogreške. Pokrenite je ručno pozivanjem naredbe „occ dav:sync-system-addressbook”.",
     "DAV system address book size" : "Veličina DAV adresara sustava",
     "The system address book is disabled" : "Adresar sustava je onemogućen",
     "The system address book is enabled, but contains more than the configured limit of %d contacts" : "Adresar sustava je omogućen, ali sadrži više od konfiguriranog ograničenja od %d kontakata",
@@ -345,6 +341,8 @@ OC.L10N.register(
     "Date:" : "Datum:",
     "Where:" : "Gdje:",
     "Description:" : "Opis:",
+    "%s (in %s)" : "%s (u %s)",
+    "%s (%s ago)" : "%s (prije %s)",
     "Organizer:" : "Organizator:",
     "Attendees:" : "Polaznici:",
     "Title:" : "Naslov:",
@@ -352,6 +350,8 @@ OC.L10N.register(
     "Location:" : "Lokacija:",
     "Link:" : "Poveznica:",
     "Occurring:" : "Događa se:",
-    "More options at %s" : "Više mogućnosti na %s"
+    "More options at %s" : "Više mogućnosti na %s",
+    "Due on %s by %s" : "%s treba završiti do %s",
+    "The DAV system address book sync has not run yet as your instance has more than 1000 users or because an error occurred. Please run it manually by calling \"occ dav:sync-system-addressbook\"." : "Sinkronizacija DAV adresara sustava još nije pokrenuta jer vaša instanca ima više od 1000 korisnika ili je došlo do pogreške. Pokrenite je ručno pozivanjem naredbe „occ dav:sync-system-addressbook”."
 },
 "nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;");

@@ -26,6 +26,8 @@ class CriticalActionPerformedEventTest extends TestCase {
 			['federatedfilesharing.share.accepted'],
 			['files.cache_entry.inserted'],
 			['app2.entity.action3'],
+			['app_3.entity.action3'],
+			['app-three.entity.action3'],  // hypen in the appId
 		];
 	}
 
@@ -44,7 +46,7 @@ class CriticalActionPerformedEventTest extends TestCase {
 			'two segments' => ['auth.login'],
 			'four segments' => ['deck.card.label.added'],
 			'uppercase' => ['Auth.Login.Failed'],
-			'hyphen' => ['auth.login.two-factor'],
+			'hyphen in segment other than appId (first)' => ['auth.login.two-factor'],
 			'leading digit' => ['1auth.login.failed'],
 			'empty segment' => ['auth..failed'],
 			'trailing dot' => ['auth.login.failed.'],

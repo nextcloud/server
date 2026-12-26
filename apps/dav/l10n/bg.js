@@ -55,8 +55,6 @@ OC.L10N.register(
     "_%n day_::_%n days_" : ["%n  дни","%n дни"],
     "_%n hour_::_%n hours_" : ["%n часове","%n часа"],
     "_%n minute_::_%n minutes_" : ["%n минути","%n минути"],
-    "%s (in %s)" : "%s (в %s)",
-    "%s (%s ago)" : "%s (преди %s)",
     "Calendar: %s" : "Календар: %s",
     "Date: %s" : "Дата: %s",
     "Description: %s" : "Описание: %s",
@@ -158,7 +156,6 @@ OC.L10N.register(
     "Events" : "Събития",
     "Untitled task" : "Задача без заглавие",
     "Completed on %s" : "Завършен на %s",
-    "Due on %s by %s" : "Краен срок на %s от %s",
     "Due on %s" : "Краен срок на %s",
     "WebDAV endpoint" : "WebDAV крайна точка",
     "Your web server is not yet properly set up to allow file synchronization, because the WebDAV interface seems to be broken." : "Вашият уеб сървър все още не е удачно настроен да позволява синхронизация на файлове, защото WebDAV интерфейсът не работи.",
@@ -223,11 +220,14 @@ OC.L10N.register(
     "Date:" : "Дата:",
     "Where:" : "Къде:",
     "Description:" : "Описание:",
+    "%s (in %s)" : "%s (в %s)",
+    "%s (%s ago)" : "%s (преди %s)",
     "Organizer:" : "Organizer/организатор/:",
     "Attendees:" : "Участници:",
     "Title:" : "Заглавие:",
     "Location:" : "Местоположение:",
     "Link:" : "Връзка:",
-    "More options at %s" : "Още опции при %s"
+    "More options at %s" : "Още опции при %s",
+    "Due on %s by %s" : "Краен срок на %s от %s"
 },
 "nplurals=2; plural=(n != 1);");

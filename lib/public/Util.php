@@ -131,6 +131,9 @@ class Util {
 		}
 
 		self::$scriptsInit[] = $path;
+		if (!empty($application)) {
+			self::addScriptStyleSlot($path);
+		}
 	}
 
 	/**
@@ -170,6 +173,20 @@ class Util {
 		} else {
 			self::$scripts[$application][] = $path;
 		}
+
+		if (!empty($application) && $file !== null) {
+			self::addScriptStyleSlot($path);
+		}
+	}
+
+	/**
+	 * Reserve the position of a script's stylesheets in the style list: the
+	 * stylesheets of its build manifest entry are emitted there.
+	 */
+	private static function addScriptStyleSlot(string $path): void {
+		if (!in_array($path, \OC_Util::$styles, true)) {
+			\OC_Util::$styles[] = $path;
+		}
 	}
 
 	/**
@@ -201,6 +218,7 @@ class Util {
 	 */
 	private static function scriptOrderValue(string $name): int {
 		return match($name) {
+			'core/js/initial-state' => 3, // provides window._nc_initial_state which every other script may read
 			'core/js/main' => 2,
 			default => str_starts_with($name, 'core/l10n/')
 				? 1 // core translations have to be loaded directly after core-main

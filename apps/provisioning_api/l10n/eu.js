@@ -2,6 +2,8 @@ OC.L10N.register(
     "provisioning_api",
     {
     "Logged in account must be an administrator or have authorization to edit this setting." : "Saioa hasitako erabiltzaileak administratzailea edo ezarpen hau editatzeko baimena duena izan behar du.",
+    "The given value was rejected" : "Emandako balioa baztertu da",
+    "Deleting the given key was rejected" : "Emandako gakoa ezabatzea baztertu da",
     "Could not create non-existing user ID" : "Ezin izan da sortu existitzen ez den erabiltzailearen IDa",
     "User already exists" : "Erabiltzailea dagoeneko existitzen da",
     "Group %1$s does not exist" : "%1$s taldea ez da existitzen",
@@ -14,9 +16,16 @@ OC.L10N.register(
     "An email address is required, to send a password link to the user." : "Helbide elektroniko bat behar da erabiltzaileari pasahitz-esteka bat bidaltzeko.",
     "Required email address was not provided" : "Beharrezkoa den helbide elektronikoa falta da",
     "User creation failed" : "Huts egin du erabiltzailea sortzen",
+    "Cannot change display name for this user" : "Ezin da erabiltzaile honen bistaratze-izena aldatu",
     "Invalid email address" : "Baliogabeko helbide elektronikoa",
+    "Language change is not allowed on this instance" : "Instantzia honetan ez da onartzen hizkuntza aldatzea",
     "Invalid language" : "Hizkuntza baliogabea",
+    "Insufficient permissions to change quota" : "Ez dago baimen nahikorik kuota aldatzeko",
+    "Insufficient permissions to change groups" : "Ez dago baimen nahikorik taldeak aldatzeko",
+    "Group %s does not exist" : "%s taldea ez da existitzen",
     "Not viable to remove user from the last group you are sub-admin of" : "Ez dago modurik azpi-administratzaile zaren talde horretatik erabiltzailea kentzeko",
+    "Insufficient permissions to change sub-admin groups" : "Ez dago baimen nahikorik azpi-administratzaileen taldeak aldatzeko",
+    "Insufficient permissions to change manager" : "Ez dago baimen nahikorik arduraduna aldatzeko",
     "Invalid quota value: %1$s" : "Kuota baliogabea: %1$s",
     "Invalid quota value. %1$s is exceeding the maximum quota" : "Kuota baliogabea. %1$s kuota maximotik gain dago",
     "Unlimited quota is forbidden on this instance" : "Kuota mugagabea debekatuta dago instantzia honetan",
@@ -42,6 +51,6 @@ OC.L10N.register(
     "Email confirmation successful" : "Mezu elektronikoaren berrespena ongi egin da",
     "Provisioning API" : "API hornitzen",
     "This application enables a set of APIs that external systems can use to manage accounts, groups and apps." : "Aplikazio honek API multzo bat gaitzen du kanpoko sistemei aukera emanez kontuak, taldeak eta aplikazioak kudeatzeko.  ",
-    "This application enables a set of APIs that external systems can use to create, edit, delete and query account\n\t\tattributes, query, set and remove groups, set quota and query total storage used in Nextcloud. Group admin accounts\n\t\tcan also query Nextcloud and perform the same functions as an admin for groups they manage. The API also enables\n\t\tan admin to query for active Nextcloud applications, application info, and to enable or disable an app remotely.\n\t\tOnce the app is enabled, HTTP requests can be used via a Basic Auth header to perform any of the functions\n\t\tlisted above. More information is available in the Provisioning API documentation, including example calls\n\t\tand server responses." : "Aplikazio honek gaitzen du kanpoko sistemek kontuak sortu, editatu, ezabatu eta kontsultatzeko erabili ditzaketen API multzo bat\n\t\tatributuak, kontsultak, taldeak ezarri eta kendu, kuota ezarri eta Nextcloud-en erabilitako biltegiratze osoa kontsultatu. Taldeko administratzaileek\n\t\tNextcloud ere kontsulta dezakete eta administratzaile baten funtzio berdinak bete kudeatzen dituzten taldeentzako. APIak ere gaitzen du\n\t\tadministratzaile bat Nextcloud kontsultatzeko aplikazio aktiboak, aplikazioen informazioa eta aplikazio bat urrunetik gaitzeko edo desgaitzeko.\n\t\tAplikazioa gaituta dagoenean, HTTP eskaerak oinarrizko autentifikazio goiburu baten bidez erabili daitezke betetzeko\n\t\tgoian zerrendatuko edozein funtzio. Informazio gehiago eskuragarri dago API hornitze- dokumentazioan, adibide-deiak\n\t\teta zerbitzariaren erantzunak barne."
+    "This application enables a set of APIs that external systems can use to create, edit, delete and query account\n\t\tattributes, query, set and remove groups, set quota and query total storage used in Nextcloud. Group admin accounts\n\t\tcan also query Nextcloud and perform the same functions as an admin for groups they manage. The API also enables\n\t\tan admin to query for active Nextcloud applications, application info, and to enable or disable an app remotely.\n\t\tOnce the app is enabled, HTTP requests can be used via a Basic Auth header to perform any of the functions\n\t\tlisted above. More information is available in the Provisioning API documentation, including example calls\n\t\tand server responses." : "Aplikazio honek gaitzen du kanpoko sistemek kontuak sortu, editatu, ezabatu eta kontsultatzeko erabili ditzaketen API multzo bat\n\t\tatributuak, kontsultak, taldeak ezarri eta kendu, kuota ezarri eta Nextcloud-en erabilitako biltegiratze osoa kontsultatu. Taldeko administratzaileek\n\t\tNextcloud ere kontsulta dezakete eta administratzaile baten funtzio berdinak bete kudeatzen dituzten taldeentzako. APIak ere gaitzen du\n\t\tadministratzaile bat Nextcloud kontsultatzeko aplikazio aktiboak, aplikazioen informazioa eta aplikazio bat urrunetik gaitzeko edo desgaitzeko.\n\t\tAplikazioa gaituta dagoenean, HTTP eskaerak oinarrizko autentifikazio goiburu baten bidez erabili daitezke betetzeko\n\t\tgoian zerrendatutako edozein funtzio. Informazio gehiago eskuragarri dago API hornitze- dokumentazioan, adibide-deiak\n\t\teta zerbitzariaren erantzunak barne."
 },
 "nplurals=2; plural=(n != 1);");

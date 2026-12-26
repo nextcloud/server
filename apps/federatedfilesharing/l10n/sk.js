@@ -22,7 +22,8 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Zdieľanie prostredníctvom federovaného cloudu",
     "Sharing" : "Zdieľanie",
     "Federated file sharing" : "Federované zdieľanie súborov",
-    "Provide federated file sharing across servers" : "Poskytnúť federované zdieľanie súborov medzi servermi",
+    "Enables federated file sharing across compatible servers" : "Umožňuje federované zdieľanie súborov medzi kompatibilnými servermi",
+    "Provides federated file and folder sharing across compatible servers, including remote share invitations and notifications." : "Poskytuje federované zdieľanie súborov a priečinkov medzi kompatibilnými servermi vrátane pozvánok na vzdialené zdieľanie a upozornení.",
     "Confirm data upload to lookup server" : "Potvrdiť nahranie dát na vyhľadávací server",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Keď je táto možnosť povolená, všetky vlastnosti účtu (napr. e-mailová adresa), ktorých viditeľnosť je nastavená na „zverejnené“, sa automaticky synchronizujú, prenesú do externého systému a sprístupnia vo verejnom globálnom adresári.",
     "Enable data upload" : "Povoliť nahrávanie dát",
@@ -66,6 +67,7 @@ OC.L10N.register(
     "Remote share" : "Vzdialené zdieľanie",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Chcete pridať vzdialené zdieľanie {name} od používateľa {owner}@{remote}?",
     "Remote share password" : "Heslo k vzdialenému zdieľaniu",
-    "Incoming share could not be processed" : "Prichádzajúce zdieľanie sa nepodarilo spracovať"
+    "Incoming share could not be processed" : "Prichádzajúce zdieľanie sa nepodarilo spracovať",
+    "Provide federated file sharing across servers" : "Poskytnúť federované zdieľanie súborov medzi servermi"
 },
 "nplurals=4; plural=(n % 1 == 0 && n == 1 ? 0 : n % 1 == 0 && n >= 2 && n <= 4 ? 1 : n % 1 != 0 ? 2: 3);");

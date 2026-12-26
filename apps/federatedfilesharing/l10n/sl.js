@@ -22,7 +22,6 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Souporaba zveznega oblaka",
     "Sharing" : "Souporaba",
     "Federated file sharing" : "Souporaba v zveznem oblaku",
-    "Provide federated file sharing across servers" : "Omogoči zvezno souporabo prek različnih strežnikov",
     "Unable to update federated files sharing config" : "Ni mogoče posodobiti nastavitev zvezne souporabe datotek",
     "Adjust how people can share between servers. This includes shares between people on this server as well if they are using federated sharing." : "Prilagodite možnosti, kako je mogoče izmenjevati vsebino med strežniki. Nastavitev vključuje dejavnosti me uporabniki na tem strežniku in med zveznimi povezavami z zunanjimi strežniki.",
     "Allow people on this server to send shares to other servers (this option also allows WebDAV access to public shares)" : "Dovoli uporabnikom tega strežnika pošiljanje povezav za souporabo na druge strežnike (možnost omogoči tudi dostop prek WebDAV do javnih povezav)",
@@ -47,6 +46,7 @@ OC.L10N.register(
     "Add remote share" : "Dodaj oddaljeno mesto za souporabo",
     "Remote share" : "Oddaljeno mesto za souporabo",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Ali želite dodati oddaljeno mesto uporabe {name} uporabnika {owner}@{remote}?",
-    "Remote share password" : "Geslo za oddaljeno souporabo"
+    "Remote share password" : "Geslo za oddaljeno souporabo",
+    "Provide federated file sharing across servers" : "Omogoči zvezno souporabo prek različnih strežnikov"
 },
 "nplurals=4; plural=(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3);");

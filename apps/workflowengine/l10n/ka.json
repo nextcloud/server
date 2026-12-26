@@ -19,17 +19,10 @@
     "File copied" : "File copied",
     "Tag assigned" : "Tag assigned",
     "Someone" : "Someone",
-    "%s created %s" : "%s created %s",
-    "%s modified %s" : "%s modified %s",
-    "%s deleted %s" : "%s deleted %s",
-    "%s accessed %s" : "%s accessed %s",
-    "%s renamed %s" : "%s renamed %s",
-    "%s copied %s" : "%s copied %s",
     "Operation #%s does not exist" : "Operation #%s does not exist",
     "Entity %s is invalid" : "Entity %s is invalid",
     "Entity %s does not exist" : "Entity %s does not exist",
     "No events are chosen." : "No events are chosen.",
-    "Entity %s has no event %s" : "Entity %s has no event %s",
     "The provided operation data is too long" : "The provided operation data is too long",
     "Operation %s is invalid" : "Operation %s is invalid",
     "Operation %s does not exist" : "Operation %s does not exist",
@@ -114,6 +107,13 @@
     "not between" : "not between",
     "Request user agent" : "Request user agent",
     "is member of" : "is member of",
-    "is not member of" : "is not member of"
+    "is not member of" : "is not member of",
+    "%s created %s" : "%s created %s",
+    "%s modified %s" : "%s modified %s",
+    "%s deleted %s" : "%s deleted %s",
+    "%s accessed %s" : "%s accessed %s",
+    "%s renamed %s" : "%s renamed %s",
+    "%s copied %s" : "%s copied %s",
+    "Entity %s has no event %s" : "Entity %s has no event %s"
 },"pluralForm" :"nplurals=2; plural=(n!=1);"
 }

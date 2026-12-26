@@ -269,6 +269,14 @@ class Database extends ABackend implements
 	}
 
 	/**
+	 * Display name stored in the users table, or an empty string when none is set.
+	 */
+	public function getDisplayLabel(string $uid): string {
+		$user = $this->getUser($uid, false);
+		return $user === false ? '' : $user['displayname'];
+	}
+
+	/**
 	 * Get a list of all display names and user ids.
 	 *
 	 * @param string $search
@@ -383,7 +391,7 @@ class Database extends ABackend implements
 	 * @return array|false User if found, false otherwise
 	 */
 	private function getUser(string $loginName, bool $tryEmail = true): array|false {
-		if (isset($this->cache[$loginName])) {
+		if (isset($this->cache[$loginName]) && ($this->cache[$loginName] !== false || !$tryEmail)) {
 			return $this->cache[$loginName];
 		}
 		if ($tryEmail && $this->cacheByEmail->hasKey($loginName)) {
@@ -432,11 +440,13 @@ class Database extends ABackend implements
 					return $this->cache[$uid];
 				}
 			}
+
+			// Not found by email, so cache as not existing
+			$this->cacheByEmail[$loginName] = false;
 		}
 
 		// Not found by uid nor email, so cache as not existing
 		$this->cache[$loginName] = false;
-		$this->cacheByEmail[$loginName] = false;
 		return false;
 	}
 

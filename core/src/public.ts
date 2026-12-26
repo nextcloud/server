@@ -9,7 +9,7 @@ let prevHeight = footer?.offsetHeight
 
 const onResize: ResizeObserverCallback = (entries) => {
 	for (const entry of entries) {
-		const height = entry.contentRect.height
+		const height = entry.borderBoxSize[0].blockSize
 		if (height === prevHeight) {
 			return
 		}

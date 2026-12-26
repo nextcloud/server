@@ -9,15 +9,16 @@ OC.L10N.register(
     "Use backup code" : "Tumia nambari ya kuthibitisha",
     "Two factor backup codes" : "Nambari mbili mbadala za misimbo",
     "A two-factor auth backup codes provider" : "Mtoa huduma wa misimbo ya uthibitishaji wa vipengele viwili",
-    "An error occurred while generating your backup codes" : "Hitilafu ilitokea wakati wa kuunda misimbo yako mbadala",
-    "Backup codes have been generated. {used} of {total} codes have been used." : "Misimbo ya hifadhi rudufu imetolewa. {used}kati ya misimbo {total} zimetumika.",
     "These are your backup codes. Please save and/or print them as you will not be able to read the codes again later." : "Hii ndiyo misimbo yako mbadala. Tafadhali ihifadhi na/au uichapishe kwani hutaweza kusoma misimbo tena baadaye.",
+    "Download" : "Pakua",
+    "An error occurred while generating your backup codes" : "Hitilafu ilitokea wakati wa kuunda misimbo yako mbadala",
     "Regenerate backup codes" : "Tengeneza upya misimbo mbadala ya usaidizi",
-    "Print backup codes" : "Chapisha misimbo mbadala ya usaidizi",
-    "Save backup codes" : "Hifadhi misimbo mbadala ya usaidizi",
-    "If you regenerate backup codes, you automatically invalidate old codes." : "Ukiunda upya misimbo mbadala, unabatilisha misimbo ya zamani kiotomatiki.",
     "{name} backup codes" : "{name}  misimbo mbadala ya usaidizi",
     "Use one of the backup codes you saved when setting up two-factor authentication." : "Tumia mojawapo ya misimbo mbadala uliyohifadhi wakati wa kusanidi uthibitishaji wa vipengele viwili.",
-    "Submit" : "Wasilisha"
+    "Submit" : "Wasilisha",
+    "Backup codes have been generated. {used} of {total} codes have been used." : "Misimbo ya hifadhi rudufu imetolewa. {used}kati ya misimbo {total} zimetumika.",
+    "Print backup codes" : "Chapisha misimbo mbadala ya usaidizi",
+    "Save backup codes" : "Hifadhi misimbo mbadala ya usaidizi",
+    "If you regenerate backup codes, you automatically invalidate old codes." : "Ukiunda upya misimbo mbadala, unabatilisha misimbo ya zamani kiotomatiki."
 },
 "nplurals=2; plural=(n != 1);");

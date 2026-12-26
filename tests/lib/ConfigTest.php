@@ -120,6 +120,22 @@ class ConfigTest extends TestCase {
 		$this->assertEquals($expected, $content);
 	}
 
+	public function testSetValueReturnsWhetherConfigChanged(): void {
+		$config = $this->getConfig();
+		$this->assertTrue($config->setValue('foo', 'moo'));
+		$this->assertFalse($config->setValue('foo', 'moo'));
+	}
+
+	public function testSetValueWritesValueOverriddenByEnvironment(): void {
+		putenv('NC_foo=baz');
+		try {
+			$this->assertTrue($this->getConfig()->setValue('foo', 'baz'));
+		} finally {
+			putenv('NC_foo');
+		}
+		$this->assertSame('baz', $this->getConfig()->getValue('foo'));
+	}
+
 	public function testSetValues(): void {
 		$config = $this->getConfig();
 		$content = file_get_contents($this->configFile);

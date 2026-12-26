@@ -6,12 +6,13 @@
 <script setup lang="ts">
 import type { Grant, Preset, Selection } from '../utils/accessLevel.ts'
 
+import { getCapabilities } from '@nextcloud/capabilities'
 import { t } from '@nextcloud/l10n'
 import { computed, useTemplateRef, watch } from 'vue'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
-import { AREA_OPTIONS, AREAS, areaState, GRANT_LABELS, GRANTABLE_APPS, PRESET_GRANTS, SERVICES, setGrant, toScopes } from '../utils/accessLevel.ts'
+import { appState, AREA_OPTIONS, AREAS, areaState, BASE_LABELS, GRANT_LABELS, GRANTABLE_APPS, hasAppScope, PRESET_GRANTS, SERVICES, setApp, setAppScope, setBase, setGrant, toScopes } from '../utils/accessLevel.ts'
 
 /** What the app password can reach */
 const selection = defineModel<Selection>({ required: true })
@@ -24,6 +25,10 @@ const props = defineProps<{
 const areas = useTemplateRef('areas')
 
 const filesDescription = t('settings', 'Most apps need this for attachments and other file features.')
+// TRANSLATORS Preset for app passwords that can view and download files, but not change them
+const readOnlyLabel = t('settings', 'Read-only files')
+// Notifications is an app, so it can be disabled
+const services = SERVICES.filter((service) => service !== 'notifications' || 'notifications' in getCapabilities())
 
 const preset = computed({
 	get: () => selection.value.preset,
@@ -45,16 +50,21 @@ watch([() => selection.value, areas], () => {
  * @param on Whether to tick it
  */
 function toggle(grant: Grant, on: boolean) {
-	selection.value = { ...selection.value, preset: 'custom', grants: setGrant(selection.value.grants, grant, on) }
+	setGrants(setGrant(selection.value.grants, grant, on))
 }
 
 /**
- * @param app App id to change
- * @param on Whether to tick it
+ * @param grants Grants to tick, switching to Custom
  */
-function toggleApp(app: string, on: boolean) {
-	const apps = selection.value.apps.filter((id) => id !== app)
-	selection.value = { ...selection.value, preset: 'custom', apps: on ? [...apps, app] : apps }
+function setGrants(grants: Grant[]) {
+	selection.value = { ...selection.value, preset: 'custom', grants }
+}
+
+/**
+ * @param apps Apps and app scopes to tick, switching to Custom
+ */
+function setApps(apps: string[]) {
+	selection.value = { ...selection.value, preset: 'custom', apps }
 }
 </script>
 
@@ -66,6 +76,9 @@ function toggleApp(app: string, on: boolean) {
 			</NcCheckboxRadioSwitch>
 			<NcCheckboxRadioSwitch value="files" :description="t('settings', 'Read, edit and share files.')">
 				{{ t('settings', 'Files only') }}
+			</NcCheckboxRadioSwitch>
+			<NcCheckboxRadioSwitch value="readOnly" :description="t('settings', 'View and download files, without changing or sharing them.')">
+				{{ readOnlyLabel }}
 			</NcCheckboxRadioSwitch>
 			<NcCheckboxRadioSwitch value="calendarContacts" :description="t('settings', 'Read and edit calendars and contacts.')">
 				{{ t('settings', 'Calendar and contacts') }}
@@ -90,7 +103,12 @@ function toggleApp(app: string, on: boolean) {
 						@update:modelValue="toggle(area, $event)">
 						{{ GRANT_LABELS[area] }}
 					</NcCheckboxRadioSwitch>
-					<div :class="$style.accessPicker__options">
+					<div :class="$style.accessPicker__options" role="group" :aria-label="GRANT_LABELS[area]">
+						<NcCheckboxRadioSwitch
+							:modelValue="selection.grants.includes(area)"
+							@update:modelValue="setGrants(setBase(selection.grants, area, $event))">
+							{{ BASE_LABELS[area] }}
+						</NcCheckboxRadioSwitch>
 						<NcCheckboxRadioSwitch
 							v-for="option in AREA_OPTIONS[area]"
 							:key="option"
@@ -101,23 +119,38 @@ function toggleApp(app: string, on: boolean) {
 					</div>
 				</template>
 				<NcCheckboxRadioSwitch
-					v-for="service in SERVICES"
+					v-for="service in services"
 					:key="service"
 					:modelValue="selection.grants.includes(service)"
 					@update:modelValue="toggle(service, $event)">
 					{{ GRANT_LABELS[service] }}
 				</NcCheckboxRadioSwitch>
 				<hr v-if="GRANTABLE_APPS.length > 0" :class="$style.accessPicker__divider">
-				<NcCheckboxRadioSwitch
-					v-for="app in GRANTABLE_APPS"
-					:key="app.id"
-					:modelValue="selection.apps.includes(app.id)"
-					@update:modelValue="toggleApp(app.id, $event)">
-					<span :class="$style.accessPicker__app">
-						<img :class="$style.accessPicker__appIcon" :src="app.icon" alt="">
-						{{ app.name }}
-					</span>
-				</NcCheckboxRadioSwitch>
+				<template v-for="app in GRANTABLE_APPS" :key="app.id">
+					<NcCheckboxRadioSwitch
+						:modelValue="appState(selection.apps, app) === 'all'"
+						:indeterminate="appState(selection.apps, app) === 'partial'"
+						@update:modelValue="setApps(setApp(selection.apps, app, $event))">
+						<span :class="$style.accessPicker__app">
+							<img :class="$style.accessPicker__appIcon" :src="app.icon" alt="">
+							{{ app.name }}
+						</span>
+					</NcCheckboxRadioSwitch>
+					<!-- A single part is the whole app -->
+					<div
+						v-if="app.scopes.length > 1"
+						:class="$style.accessPicker__options"
+						role="group"
+						:aria-label="app.name">
+						<NcCheckboxRadioSwitch
+							v-for="scope in app.scopes"
+							:key="scope.id"
+							:modelValue="hasAppScope(selection.apps, app, scope.id)"
+							@update:modelValue="setApps(setAppScope(selection.apps, app, scope.id, $event))">
+							{{ scope.name }}
+						</NcCheckboxRadioSwitch>
+					</div>
+				</template>
 			</div>
 		</template>
 

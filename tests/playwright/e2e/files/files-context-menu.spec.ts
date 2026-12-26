@@ -47,6 +47,14 @@ async function recordPoppers(page: Page, action: () => Promise<void>, durationMs
 	// record the state before the action
 	await page.waitForFunction(() => (window as unknown as { __samples: Sample[] }).__samples.length > 0)
 	await action()
+	// The page can be busy for a while after the list rendered, delaying the menu by more than
+	// the recorded window: wait for the newly opened menu to be fully shown and the only one visible
+	await page.waitForFunction(() => {
+		const samples = (window as unknown as { __samples: Sample[] }).__samples
+		const before = samples[0].poppers.map((p) => p.id)
+		const { poppers } = samples.at(-1)!
+		return poppers.length === 1 && poppers[0].opacity === '1' && !before.includes(poppers[0].id)
+	})
 	await page.waitForTimeout(durationMs)
 	return page.evaluate(() => {
 		const w = window as unknown as { __samples: Sample[], __stop: boolean }
@@ -109,8 +117,7 @@ test.describe('Files: right click actions menu', () => {
 	})
 
 	test('no menu moves when switching rows', async ({ page, filesListPage }) => {
-		await rightClick(filesListPage.getRowForFile('file-02.txt'))
-		await page.waitForTimeout(500)
+		await recordPoppers(page, () => rightClick(filesListPage.getRowForFile('file-02.txt')), 0)
 
 		const samples = await recordPoppers(page, () => rightClick(filesListPage.getRowForFile('file-06.txt')))
 		const log = summarize(samples)
@@ -120,8 +127,7 @@ test.describe('Files: right click actions menu', () => {
 	})
 
 	test('menu opened by its trigger after a right click opens under the trigger', async ({ page, filesListPage }) => {
-		await rightClick(filesListPage.getRowForFile('file-02.txt'))
-		await page.waitForTimeout(500)
+		await recordPoppers(page, () => rightClick(filesListPage.getRowForFile('file-02.txt')), 0)
 
 		const row = filesListPage.getRowForFile('file-06.txt')
 		await row.hover()

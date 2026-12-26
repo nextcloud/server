@@ -69,7 +69,7 @@ const filteredGroups = computed(() => {
 	}
 
 	const substring = groupsSearchQuery.value.toLowerCase()
-	return userGroups.value.filter((group) => group.id.toLowerCase().search(substring) !== -1 || group.title.toLowerCase().search(substring) !== -1)
+	return userGroups.value.filter((group) => group.id.toLowerCase().includes(substring) || group.title.toLowerCase().includes(substring))
 })
 
 /** Elements of the rendered group items, by group id */

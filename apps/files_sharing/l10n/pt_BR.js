@@ -320,6 +320,8 @@ OC.L10N.register(
     "Shares from apps or other sources which are not included in internal or external shares." : "Compartilhamentos de aplicativos ou outras fontes que não estão incluídos em compartilhamentos internos ou externos.",
     "Type names, teams, federated cloud IDs" : "Digite nomes, equipes, IDs de nuvem federada",
     "Type names or teams" : "Digite nomes ou equipes",
+    "Type names or federated cloud IDs" : "Digite nomes ou IDs da nuvem fedarad",
+    "Type names" : "Digite nomes",
     "Type a federated cloud ID" : "Digite um ID de nuvem federada",
     "Type an email" : "Digite um e-mail",
     "Type an email or federated cloud ID" : "Digite um e-mail ou ID de nuvem federada",
@@ -423,7 +425,6 @@ OC.L10N.register(
     "Public link sharing is disabled by the administrator" : "O compartilhamento por link público foi desativado pelo administrador",
     "Sharing %1$s failed because the back end does not allow shares from type %2$s" : "O compartilhamento %1$s falhou porque a infraestrutura não permite compartilhamentos do tipo %2$s",
     "Public upload disabled by the administrator" : "Upload público foi desativado pelo administrador",
-    "Tokens must contain at least 1 character and may only contain letters, numbers, or a hyphen" : "Os tokens devem conter pelo menos 1 caractere e podem incluir apenas letras, números ou um hífen",
     "Remove email" : "Remover e-mail",
     "Set the public share link token to something easy to remember or generate a new token. It is not recommended to use a guessable token for shares which contain sensitive information." : "Defina o token do link de compartilhamento público para algo fácil de lembrar ou gere um novo token. Não é recomendado usar um token fácil de adivinhar para compartilhamentos que contenham informações confidenciais."
 },

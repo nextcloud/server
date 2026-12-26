@@ -147,10 +147,15 @@ class EntityCollection extends RootCollection implements IProperties {
 	}
 
 	/**
-	 * Sets the read marker to the specified date for the logged in user
+	 * Sets the read marker to the specified date for the logged in user,
+	 * at most the current server time
 	 */
 	public function setReadMarker(?string $value): bool {
+		$now = new \DateTime();
 		$dateTime = new \DateTime($value ?? 'now');
+		if ($dateTime > $now) {
+			$dateTime = $now;
+		}
 		$user = $this->userSession->getUser();
 		$this->commentsManager->setReadMark($this->name, $this->id, $dateTime, $user);
 		return true;

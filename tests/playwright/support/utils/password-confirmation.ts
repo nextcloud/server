@@ -58,7 +58,8 @@ export async function awaitPasswordGuardedRequest<T>(page: Page, pending: Promis
 
 	const dialog = passwordConfirmationDialog(page)
 	await expect(async () => {
-		await expect(dialog).toBeHidden({ timeout: 1_000 })
+		// a strict dialog stays open until the request returns; a shorter timeout re-runs the handler
+		await expect(dialog).toBeHidden({ timeout: GUARDED_REQUEST_TIMEOUT })
 		expect(settled, 'the guarded request did not complete').toBe(true)
 	}).toPass({ timeout: GUARDED_REQUEST_TIMEOUT })
 

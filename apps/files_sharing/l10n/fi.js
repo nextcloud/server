@@ -238,6 +238,7 @@ OC.L10N.register(
     "Allow editing" : "Salli muokkaus",
     "Advanced settings" : "Lisäasetukset",
     "Share label" : "Jaon nimi",
+    "Share link token" : "Jakolinkin poletti",
     "Generating…" : "Luodaan…",
     "Generate new token" : "Luo uusi poletti",
     "Set password" : "Aseta salasana",

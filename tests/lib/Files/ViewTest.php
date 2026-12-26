@@ -127,6 +127,7 @@ class ViewTest extends \Test\TestCase {
 	private ?Storage $tempStorage = null;
 
 	public static function setUpBeforeClass(): void {
+		parent::setUpBeforeClass();
 		Server::get(IUserManager::class)->clearBackends();
 		Server::get(IUserManager::class)->registerBackend(new \Test\Util\User\Dummy());
 
@@ -177,6 +178,7 @@ class ViewTest extends \Test\TestCase {
 	public static function tearDownAfterClass(): void {
 		self::$userObject->delete();
 		self::$groupObject->delete();
+		parent::tearDownAfterClass();
 	}
 
 	public function testCacheAPI(): void {

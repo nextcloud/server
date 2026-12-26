@@ -8,12 +8,13 @@ OC.L10N.register(
     "Backup code" : "קוד גיבוי",
     "Use backup code" : "שימוש בקוד גיבוי",
     "Two factor backup codes" : "קודים לגיבוי אימות דו־שלבי",
+    "Download" : "הורדה",
     "An error occurred while generating your backup codes" : "אירעה שגיאה ביצירת הקודים שלך לגיבוי",
     "Regenerate backup codes" : "יצירת קודים לגיבוי",
+    "{name} backup codes" : "{name} קודים לגיבוי",
+    "Submit" : "שליחה",
     "Print backup codes" : "הדפסת קודים לגיבוי",
     "Save backup codes" : "שמירת קודים לגיבוי",
-    "If you regenerate backup codes, you automatically invalidate old codes." : "ייצור של קודים חדשים לגיבוי יבטל את תוקף הקודים הישנים.",
-    "{name} backup codes" : "{name} קודים לגיבוי",
-    "Submit" : "שליחה"
+    "If you regenerate backup codes, you automatically invalidate old codes." : "ייצור של קודים חדשים לגיבוי יבטל את תוקף הקודים הישנים."
 },
 "nplurals=3; plural=(n == 1 && n % 1 == 0) ? 0 : (n == 2 && n % 1 == 0) ? 1: 2;");

@@ -28,6 +28,11 @@ return [
 			'verb' => 'POST',
 		],
 		[
+			'name' => 'Config#deleteAppValues',
+			'url' => '/api/v1/app',
+			'verb' => 'DELETE',
+		],
+		[
 			'name' => 'Config#deleteAppValue',
 			'url' => '/api/v1/app/{appid}/{configkey}',
 			'verb' => 'DELETE',

@@ -7,11 +7,24 @@
     "Could not add server" : "تعذّرت إضافة الخادم",
     "Trusted servers" : "الخوادم الموثوقة",
     "Federation" : "الربط عبر السحابة الموحدة",
-    "Federation allows you to connect with other trusted servers to exchange the account directory." : "يسمح لك الاتحاد بالاتصال بخوادم موثوقة أخرى لتبادل أدلة الحسابات معها.",
-    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "يسمح لك الاتحاد بالاتصال بخوادم موثوقة أخرى لتبادل أدلة الحسابات معها. على سبيل المثال، سيتم استخدام هذا للإكمال التلقائي للحسابات الخارجية عند المشاركة عبر السحابة الموحدة federated sharing.",
+    "Connects trusted servers to support optional account discovery" : "يربط الخوادم الموثوقة لدعم اكتشاف الحسابات الاختياري",
+    "Manages trusted server connections, shared-secret exchange, and account discovery for optional federation features such as external account lookup." : "يدير اتصالات الخوادم الموثوقة، وتبادل السر المشترك، واكتشاف الحسابات لميزات الاتحاد الاختيارية مثل البحث عن الحسابات الخارجية.",
+    "Could not add trusted server. Please try again later." : "تعذّرت إضافة الخادم الموثوق. يرجى المحاولة مرة أخرى لاحقًا.",
+    "Add trusted server" : "إضافة خادم موثوق",
+    "Server url" : "عنوان URL للخادم",
     "Add" : "إضافة",
+    "Server ok" : "الخادم يعمل بشكل سليم",
+    "User list was exchanged at least once successfully with the remote server." : "تم تبادل قائمة المستخدمين مع الخادم البعيد بنجاح مرة واحدة على الأقل.",
+    "Server pending" : "الخادم قيد الانتظار",
+    "Waiting for shared secret or initial user list exchange." : "في انتظار السر المشترك أو التبادل الأولي لقائمة المستخدمين.",
+    "Server access revoked" : "تم سحب حق وصول الخادم",
+    "Server failure" : "فشل الخادم",
+    "Connection to the remote server failed or the remote server is misconfigured." : "فشل الاتصال بالخادم البعيد أو أن الخادم البعيد غير مُهيّأ بشكل صحيح.",
+    "Failed to delete trusted server. Please try again later." : "تعذّر حذف الخادم الموثوق. يرجى المحاولة مرة أخرى لاحقًا.",
     "Delete" : "حذف",
     "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing. It is not necessary to add a server as trusted server in order to create a federated share." : "يسمح لك الاتحاد بالاتصال بخوادم موثوقة أخرى لتبادل أدلة الحسابات معها. على سبيل المثال، سيتم استخدام هذا للإكمال التلقائي للحسابات الخارجية عند المشاركة الاتحادية. ليس من الضروري إضافة خادم كخادم موثوق به لإنشاء مشاركة السحابة الموحدة.",
-    "Each server must validate the other. This process may require a few cron cycles." : "يجب على كل خادوم أن يُصادِق على الآخر. هذه العملية يمكن أن تستغرق عدة دورات من مهام الخلفية cron."
+    "Each server must validate the other. This process may require a few cron cycles." : "يجب على كل خادوم أن يُصادِق على الآخر. هذه العملية يمكن أن تستغرق عدة دورات من مهام الخلفية cron.",
+    "Federation allows you to connect with other trusted servers to exchange the account directory." : "يسمح لك الاتحاد بالاتصال بخوادم موثوقة أخرى لتبادل أدلة الحسابات معها.",
+    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "يسمح لك الاتحاد بالاتصال بخوادم موثوقة أخرى لتبادل أدلة الحسابات معها. على سبيل المثال، سيتم استخدام هذا للإكمال التلقائي للحسابات الخارجية عند المشاركة عبر السحابة الموحدة federated sharing."
 },"pluralForm" :"nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;"
 }

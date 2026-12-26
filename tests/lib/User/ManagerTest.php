@@ -29,7 +29,6 @@ use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
-#[Group('DB')]
 class ManagerTest extends TestCase {
 	private IUserManager $manager;
 
@@ -180,6 +179,33 @@ class ManagerTest extends TestCase {
 		$this->manager->registerBackend($backend);
 
 		$this->assertFalse($this->manager->checkPassword("foo\0", 'bar'));
+	}
+
+	public static function dataCheckPasswordUrlDecode(): array {
+		return [
+			'plain' => ['bar', ['bar']],
+			'invalid escape' => ['100%', ['100%']],
+			'plus' => ['a+b', ['a+b', 'a b']],
+			'encoded' => ['p%C3%A4ss', ['p%C3%A4ss', 'päss']],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataCheckPasswordUrlDecode')]
+	public function testCheckPasswordRetriesOnlyWhenDecodingChangesPassword(string $password, array $expectedPasswords): void {
+		$checkedPasswords = [];
+		$backend = $this->createMock(\Test\Util\User\Dummy::class);
+		$backend->method('checkPassword')
+			->willReturnCallback(function (string $loginName, string $password) use (&$checkedPasswords) {
+				$checkedPasswords[] = $password;
+				return false;
+			});
+		$backend->method('implementsActions')
+			->willReturnCallback(fn ($actions) => $actions === BACKEND::CHECK_PASSWORD);
+
+		$this->manager->registerBackend($backend);
+
+		$this->assertFalse($this->manager->checkPassword('foo', $password));
+		$this->assertSame($expectedPasswords, $checkedPasswords);
 	}
 
 	public function testGetOneBackendExists(): void {
@@ -552,6 +578,7 @@ class ManagerTest extends TestCase {
 		$this->assertSame([100, 40], $askedLimits);
 	}
 
+	#[Group('DB')]
 	public function testCountUsersOnlyDisabled(): void {
 		$this->manager = Server::get(IUserManager::class);
 		// count other users in the db before adding our own
@@ -577,6 +604,7 @@ class ManagerTest extends TestCase {
 		$user4->delete();
 	}
 
+	#[Group('DB')]
 	public function testCountUsersOnlySeen(): void {
 		$this->manager = Server::get(IUserManager::class);
 		// count other users in the db before adding our own
@@ -603,6 +631,7 @@ class ManagerTest extends TestCase {
 		$user4->delete();
 	}
 
+	#[Group('DB')]
 	public function testCallForSeenUsers(): void {
 		$this->manager = Server::get(IUserManager::class);
 		// count other users in the db before adding our own
@@ -637,6 +666,7 @@ class ManagerTest extends TestCase {
 		$user4->delete();
 	}
 
+	#[Group('DB')]
 	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
 	#[\PHPUnit\Framework\Attributes\PreserveGlobalState(enabled: false)]
 	public function testRecentlyActive(): void {
@@ -695,6 +725,7 @@ class ManagerTest extends TestCase {
 		$user5->delete();
 	}
 
+	#[Group('DB')]
 	public function testDeleteUser(): void {
 		/** @var AllConfig&MockObject */
 		$config = $this->getMockBuilder(AllConfig::class)

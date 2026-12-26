@@ -977,12 +977,6 @@
     <MoreSpecificReturnType>
       <code><![CDATA[VCard]]></code>
     </MoreSpecificReturnType>
-    <PossiblyInvalidArgument>
-      <code><![CDATA[$user]]></code>
-    </PossiblyInvalidArgument>
-    <PossiblyInvalidOperand>
-      <code><![CDATA[$user]]></code>
-    </PossiblyInvalidOperand>
     <UndefinedMagicPropertyAssignment>
       <code><![CDATA[$vCard->UID]]></code>
     </UndefinedMagicPropertyAssignment>
@@ -2396,9 +2390,6 @@
     <ArgumentTypeCoercion>
       <code><![CDATA['\OCP\Files\IHomeStorage']]></code>
     </ArgumentTypeCoercion>
-    <ImplementedParamTypeMismatch>
-      <code><![CDATA[$position]]></code>
-    </ImplementedParamTypeMismatch>
     <InternalClass>
       <code><![CDATA[new View()]]></code>
       <code><![CDATA[new View()]]></code>
@@ -2411,7 +2402,12 @@
       <code><![CDATA[$pos]]></code>
     </PossiblyFalseArgument>
     <PossiblyFalseOperand>
-      <code><![CDATA[$this->crypt->symmetricEncryptFileContent($chunk, $this->fileKey, $this->version + 1, (string)$position)]]></code>
+      <code><![CDATA[$this->crypt->symmetricEncryptFileContent(
+				$chunk,
+				$this->fileKey,
+				$this->version + 1,
+				(string)$blockPosition,
+			)]]></code>
     </PossiblyFalseOperand>
   </file>
   <file src="apps/encryption/lib/KeyManager.php">
@@ -2559,9 +2555,6 @@
       <code><![CDATA[$response->getBody()]]></code>
     </PossiblyInvalidArgument>
     <PossiblyNullArgument>
-      <code><![CDATA[$file]]></code>
-      <code><![CDATA[$file]]></code>
-      <code><![CDATA[$file]]></code>
       <code><![CDATA[$user]]></code>
       <code><![CDATA[$user ?: $group]]></code>
     </PossiblyNullArgument>
@@ -2812,9 +2805,6 @@
     <ArgumentTypeCoercion>
       <code><![CDATA[$peerFile]]></code>
     </ArgumentTypeCoercion>
-    <PossiblyNullArgument>
-      <code><![CDATA[$node]]></code>
-    </PossiblyNullArgument>
     <PossiblyNullReference>
       <code><![CDATA[getFirstNodeById]]></code>
     </PossiblyNullReference>
@@ -3258,10 +3248,10 @@
     </ArgumentTypeCoercion>
     <PossiblyNullArgument>
       <code><![CDATA[$config]]></code>
-      <code><![CDATA[$deletedStorage]]></code>
     </PossiblyNullArgument>
     <PossiblyNullReference>
       <code><![CDATA[getBackend]]></code>
+      <code><![CDATA[getMountPoint]]></code>
     </PossiblyNullReference>
   </file>
   <file src="apps/files_external/lib/Service/UserGlobalStoragesService.php">
@@ -3564,7 +3554,6 @@
   <file src="apps/files_sharing/lib/Helper.php">
     <DeprecatedMethod>
       <code><![CDATA[Util::connectHook('OC_Filesystem', 'post_delete', '\OCA\Files_Sharing\Hooks', 'unshareChildren')]]></code>
-      <code><![CDATA[Util::connectHook('OC_Filesystem', 'post_rename', '\OCA\Files_Sharing\Updater', 'renameHook')]]></code>
       <code><![CDATA[getUserValue]]></code>
     </DeprecatedMethod>
     <InternalMethod>
@@ -3810,34 +3799,6 @@
       <code><![CDATA[$this->userSession->getUser()]]></code>
     </PossiblyNullArgument>
   </file>
-  <file src="apps/files_trashbin/lib/Helper.php">
-    <InternalClass>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/files')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/files')]]></code>
-    </InternalClass>
-    <InternalMethod>
-      <code><![CDATA[getAbsolutePath]]></code>
-      <code><![CDATA[getAbsolutePath]]></code>
-      <code><![CDATA[getAbsolutePath]]></code>
-      <code><![CDATA[getAbsolutePath]]></code>
-      <code><![CDATA[getMount]]></code>
-      <code><![CDATA[getMount]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/files')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/files')]]></code>
-    </InternalMethod>
-    <PossiblyNullArgument>
-      <code><![CDATA[$pathparts['extension']]]></code>
-    </PossiblyNullArgument>
-    <PossiblyNullReference>
-      <code><![CDATA[getCache]]></code>
-      <code><![CDATA[getCache]]></code>
-    </PossiblyNullReference>
-    <PossiblyUndefinedArrayOffset>
-      <code><![CDATA[$pathparts['extension']]]></code>
-    </PossiblyUndefinedArrayOffset>
-  </file>
   <file src="apps/files_trashbin/lib/Sabre/AbstractTrash.php">
     <InvalidNullableReturnType>
       <code><![CDATA[int]]></code>
@@ -3876,154 +3837,30 @@
     </PossiblyNullReference>
   </file>
   <file src="apps/files_trashbin/lib/Storage.php">
-    <ArgumentTypeCoercion>
-      <code><![CDATA[$parameters]]></code>
-    </ArgumentTypeCoercion>
     <DeprecatedMethod>
       <code><![CDATA[dispatch]]></code>
     </DeprecatedMethod>
-    <PossiblyNullReference>
-      <code><![CDATA[dispatchTyped]]></code>
-      <code><![CDATA[getById]]></code>
-      <code><![CDATA[getUserFolder]]></code>
-      <code><![CDATA[info]]></code>
-      <code><![CDATA[moveToTrash]]></code>
-      <code><![CDATA[userExists]]></code>
-    </PossiblyNullReference>
   </file>
-  <file src="apps/files_trashbin/lib/Trash/LegacyTrashBackend.php">
+  <file src="apps/files_trashbin/lib/Trash/TrashBackend.php">
     <InternalMethod>
       <code><![CDATA[getRelativePath]]></code>
     </InternalMethod>
-    <PossiblyNullArgument>
-      <code><![CDATA[$item->isRootItem() ? $item->getDeletedTime() : null]]></code>
-    </PossiblyNullArgument>
-    <PossiblyNullReference>
-      <code><![CDATA[getOriginalLocation]]></code>
-    </PossiblyNullReference>
-    <UndefinedInterfaceMethod>
-      <code><![CDATA[$file]]></code>
-    </UndefinedInterfaceMethod>
+  </file>
+  <file src="apps/files_trashbin/lib/Trash/TrashListing.php">
+    <ArgumentTypeCoercion>
+      <code><![CDATA[$parent->getStorage()]]></code>
+    </ArgumentTypeCoercion>
   </file>
   <file src="apps/files_trashbin/lib/Trashbin.php">
-    <DeprecatedMethod>
-      <code><![CDATA[Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_moveToTrash', ['filePath' => Filesystem::normalizePath($file_path),
-				'trashPath' => Filesystem::normalizePath(static::getTrashFilename($filename, $timestamp))])]]></code>
-      <code><![CDATA[Util::emitHook('\OCA\Files_Trashbin\Trashbin', 'post_restore', ['filePath' => $targetPath, 'trashPath' => $sourcePath])]]></code>
-    </DeprecatedMethod>
-    <InternalClass>
-      <code><![CDATA[new View('/' . $owner)]]></code>
-      <code><![CDATA[new View('/' . $uid . '/files')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/versions')]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/')]]></code>
-      <code><![CDATA[new View('/')]]></code>
-      <code><![CDATA[new View('/')]]></code>
-    </InternalClass>
-    <InternalMethod>
-      <code><![CDATA[chroot]]></code>
-      <code><![CDATA[chroot]]></code>
-      <code><![CDATA[copy]]></code>
-      <code><![CDATA[copy]]></code>
-      <code><![CDATA[file_exists]]></code>
-      <code><![CDATA[file_exists]]></code>
-      <code><![CDATA[file_exists]]></code>
-      <code><![CDATA[file_exists]]></code>
-      <code><![CDATA[file_exists]]></code>
-      <code><![CDATA[filemtime]]></code>
-      <code><![CDATA[filemtime]]></code>
-      <code><![CDATA[filemtime]]></code>
-      <code><![CDATA[filemtime]]></code>
-      <code><![CDATA[filesize]]></code>
-      <code><![CDATA[filesize]]></code>
-      <code><![CDATA[filesize]]></code>
-      <code><![CDATA[free_space]]></code>
-      <code><![CDATA[getDirectoryContent]]></code>
-      <code><![CDATA[getFileInfo]]></code>
-      <code><![CDATA[getFileInfo]]></code>
-      <code><![CDATA[getPath]]></code>
-      <code><![CDATA[getRoot]]></code>
-      <code><![CDATA[isCreatable]]></code>
-      <code><![CDATA[isCreatable]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[is_dir]]></code>
-      <code><![CDATA[mkdir]]></code>
-      <code><![CDATA[mkdir]]></code>
-      <code><![CDATA[mkdir]]></code>
-      <code><![CDATA[mkdir]]></code>
-      <code><![CDATA[mkdir]]></code>
-      <code><![CDATA[new View('/' . $owner)]]></code>
-      <code><![CDATA[new View('/' . $uid . '/files')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin')]]></code>
-      <code><![CDATA[new View('/' . $user . '/files_trashbin/versions')]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/' . $user)]]></code>
-      <code><![CDATA[new View('/')]]></code>
-      <code><![CDATA[new View('/')]]></code>
-      <code><![CDATA[new View('/')]]></code>
-      <code><![CDATA[opendir]]></code>
-      <code><![CDATA[rename]]></code>
-      <code><![CDATA[rename]]></code>
-      <code><![CDATA[rename]]></code>
-      <code><![CDATA[rename]]></code>
-      <code><![CDATA[resolvePath]]></code>
-      <code><![CDATA[resolvePath]]></code>
-      <code><![CDATA[resolvePath]]></code>
-      <code><![CDATA[resolvePath]]></code>
-      <code><![CDATA[resolvePath]]></code>
-      <code><![CDATA[resolvePath]]></code>
-      <code><![CDATA[touch]]></code>
-      <code><![CDATA[touch]]></code>
-      <code><![CDATA[touch]]></code>
-      <code><![CDATA[touch]]></code>
-    </InternalMethod>
-    <InvalidArgument>
-      <code><![CDATA[$timestamp]]></code>
-    </InvalidArgument>
+    <DeprecatedInterface>
+      <code><![CDATA[private]]></code>
+    </DeprecatedInterface>
     <PossiblyFalseArgument>
-      <code><![CDATA[$location]]></code>
-      <code><![CDATA[$location]]></code>
-      <code><![CDATA[$user]]></code>
+      <code><![CDATA[$availableSpace]]></code>
     </PossiblyFalseArgument>
     <PossiblyFalseOperand>
-      <code><![CDATA[$location]]></code>
-      <code><![CDATA[$location]]></code>
-      <code><![CDATA[$location]]></code>
-      <code><![CDATA[$user]]></code>
-      <code><![CDATA[$user]]></code>
-      <code><![CDATA[$user]]></code>
-      <code><![CDATA[$user]]></code>
-      <code><![CDATA[$user]]></code>
-      <code><![CDATA[$user]]></code>
+      <code><![CDATA[$quota]]></code>
     </PossiblyFalseOperand>
-    <PossiblyFalseReference>
-      <code><![CDATA[$fileInfo]]></code>
-      <code><![CDATA[$info]]></code>
-    </PossiblyFalseReference>
-    <PossiblyInvalidArrayAccess>
-      <code><![CDATA[$info['fileid']]]></code>
-    </PossiblyInvalidArrayAccess>
-    <PossiblyNullArgument>
-      <code><![CDATA[$root]]></code>
-      <code><![CDATA[$timestamp]]></code>
-    </PossiblyNullArgument>
-    <PossiblyUndefinedVariable>
-      <code><![CDATA[$offset]]></code>
-    </PossiblyUndefinedVariable>
   </file>
   <file src="apps/files_trashbin/lib/UserMigration/TrashbinMigrator.php">
     <PossiblyFalseArgument>
@@ -4280,6 +4117,11 @@
   <file src="apps/oauth2/lib/Command/DeleteClient.php">
     <DeprecatedInterface>
       <code><![CDATA[DeleteClient]]></code>
+    </DeprecatedInterface>
+  </file>
+  <file src="apps/oauth2/lib/Command/ListClients.php">
+    <DeprecatedInterface>
+      <code><![CDATA[ListClients]]></code>
     </DeprecatedInterface>
   </file>
   <file src="apps/profile/lib/Controller/ProfileApiController.php">
@@ -5088,6 +4930,7 @@
       <code><![CDATA[getUserValue]]></code>
       <code><![CDATA[getUserValue]]></code>
       <code><![CDATA[setUserValue]]></code>
+      <code><![CDATA[setUserValue]]></code>
     </DeprecatedMethod>
     <PossiblyFalseArgument>
       <code><![CDATA[$storableUserIds]]></code>
@@ -5110,6 +4953,7 @@
       <code><![CDATA[deleteUserValue]]></code>
       <code><![CDATA[deleteUserValue]]></code>
       <code><![CDATA[getUserValue]]></code>
+      <code><![CDATA[setUserValue]]></code>
       <code><![CDATA[setUserValue]]></code>
       <code><![CDATA[setUserValue]]></code>
       <code><![CDATA[setUserValue]]></code>
@@ -5193,6 +5037,11 @@
     <PossiblyNullArgument>
       <code><![CDATA[$user]]></code>
     </PossiblyNullArgument>
+  </file>
+  <file src="apps/updatenotification/lib/Command/Check.php">
+    <DeprecatedInterface>
+      <code><![CDATA[Check]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="apps/updatenotification/lib/Controller/APIController.php">
     <PossiblyFalseArgument>
@@ -5348,9 +5197,6 @@
     <PossiblyNullArgument>
       <code><![CDATA[$sanitizedDn]]></code>
     </PossiblyNullArgument>
-    <RiskyCast>
-      <code><![CDATA[str_replace('s', '', $lastKey)]]></code>
-    </RiskyCast>
   </file>
   <file src="apps/user_ldap/lib/Jobs/CleanUp.php">
     <DeprecatedMethod>
@@ -5684,9 +5530,9 @@
     </PossiblyFalseOperand>
   </file>
   <file src="apps/workflowengine/lib/Command/Index.php">
-    <PossiblyFalseArgument>
-      <code><![CDATA[\json_encode($ops)]]></code>
-    </PossiblyFalseArgument>
+    <DeprecatedInterface>
+      <code><![CDATA[Index]]></code>
+    </DeprecatedInterface>
   </file>
   <file src="apps/workflowengine/lib/Command/Runtime.php">
     <DeprecatedInterface>
@@ -5722,13 +5568,7 @@
     </ArgumentTypeCoercion>
     <PossiblyUndefinedArrayOffset>
       <code><![CDATA[$row['class']]]></code>
-      <code><![CDATA[$row['class']]]></code>
-      <code><![CDATA[$row['class']]]></code>
     </PossiblyUndefinedArrayOffset>
-    <PropertyTypeCoercion>
-      <code><![CDATA[$this->operations]]></code>
-      <code><![CDATA[$this->operations]]></code>
-    </PropertyTypeCoercion>
   </file>
   <file src="apps/workflowengine/lib/Service/RuleMatcher.php">
     <PossiblyUndefinedMethod>
@@ -6551,31 +6391,7 @@
     </DeprecatedInterface>
   </file>
   <file src="core/Command/User/AuthTokens/ListCommand.php">
-    <ArgumentTypeCoercion>
-      <code><![CDATA[function (IToken $token) use ($input): mixed {
-			$sensitive = [
-				'password',
-				'password_hash',
-				'token',
-				'public_key',
-				'private_key',
-			];
-			$data = array_diff_key($token->jsonSerialize(), array_flip($sensitive));
-
-			if ($input->getOption('output') === self::OUTPUT_FORMAT_PLAIN) {
-				$data = $this->formatTokenForPlainOutput($data);
-			}
-
-			return $data;
-		}]]></code>
-    </ArgumentTypeCoercion>
-    <DeprecatedClass>
-      <code><![CDATA[IToken::PERMANENT_TOKEN]]></code>
-      <code><![CDATA[IToken::TEMPORARY_TOKEN]]></code>
-      <code><![CDATA[IToken::WIPE_TOKEN]]></code>
-    </DeprecatedClass>
     <DeprecatedInterface>
-      <code><![CDATA[IToken]]></code>
       <code><![CDATA[ListCommand]]></code>
     </DeprecatedInterface>
   </file>
@@ -6745,9 +6561,6 @@
     <DeprecatedMethod>
       <code><![CDATA[getDelay]]></code>
     </DeprecatedMethod>
-    <PossiblyNullArgument>
-      <code><![CDATA[$result->getErrorMessage()]]></code>
-    </PossiblyNullArgument>
   </file>
   <file src="core/Controller/LostController.php">
     <DeprecatedMethod>
@@ -6987,9 +6800,6 @@
       <code><![CDATA[$configUser]]></code>
       <code><![CDATA[json_encode($job->getArgument())]]></code>
     </PossiblyFalseOperand>
-    <PossiblyNullReference>
-      <code><![CDATA[getId]]></code>
-    </PossiblyNullReference>
   </file>
   <file src="core/Service/LoginFlowV2Service.php">
     <DeprecatedClass>
@@ -8386,11 +8196,6 @@
     </PropertyTypeCoercion>
   </file>
   <file src="lib/private/Files/Cache/Cache.php">
-    <ArgumentTypeCoercion>
-      <code><![CDATA[$sizes]]></code>
-      <code><![CDATA[$unencryptedOnlySizes]]></code>
-      <code><![CDATA[$unencryptedSizes]]></code>
-    </ArgumentTypeCoercion>
     <FalsableReturnStatement>
       <code><![CDATA[current($this->querySearchHelper->searchInCaches($query, [$this]))]]></code>
     </FalsableReturnStatement>
@@ -8739,11 +8544,6 @@
       <code><![CDATA[getCache]]></code>
     </PossiblyNullReference>
   </file>
-  <file src="lib/private/Files/ObjectStore/Azure.php">
-    <PossiblyFalseArgument>
-      <code><![CDATA[strpos($this->endpoint, ':')]]></code>
-    </PossiblyFalseArgument>
-  </file>
   <file src="lib/private/Files/ObjectStore/ObjectStoreScanner.php">
     <PossiblyInvalidArrayAccess>
       <code><![CDATA[$stat['size']]]></code>
@@ -8903,11 +8703,6 @@
     </InvalidOperand>
     <PossiblyFalseArgument>
       <code><![CDATA[$dh]]></code>
-      <code><![CDATA[$dir]]></code>
-      <code><![CDATA[$dir]]></code>
-      <code><![CDATA[$dir]]></code>
-      <code><![CDATA[$sourceStream]]></code>
-      <code><![CDATA[$targetStream]]></code>
     </PossiblyFalseArgument>
     <PossiblyInvalidOperand>
       <code><![CDATA[$result]]></code>
@@ -9379,11 +9174,6 @@
       <code><![CDATA[$parts[1]]]></code>
     </PossiblyUndefinedArrayOffset>
   </file>
-  <file src="lib/private/Http/Client/DnsPinMiddleware.php">
-    <PossiblyFalseArgument>
-      <code><![CDATA[idn_to_utf8($hostName)]]></code>
-    </PossiblyFalseArgument>
-  </file>
   <file src="lib/private/Image.php">
     <FalsableReturnStatement>
       <code><![CDATA[ob_get_clean()]]></code>
@@ -9673,9 +9463,6 @@
     </ArgumentTypeCoercion>
   </file>
   <file src="lib/private/OCM/OCMDiscoveryService.php">
-    <PossiblyInvalidArgument>
-      <code><![CDATA[$body]]></code>
-    </PossiblyInvalidArgument>
     <PossiblyUndefinedVariable>
       <code><![CDATA[$exception]]></code>
     </PossiblyUndefinedVariable>
@@ -9746,13 +9533,6 @@
       <code><![CDATA[$previewWidth]]></code>
     </PossiblyUndefinedArrayOffset>
   </file>
-  <file src="lib/private/Preview/Imaginary.php">
-    <PossiblyInvalidArgument>
-      <code><![CDATA[$response->getBody()]]></code>
-      <code><![CDATA[$response->getBody()]]></code>
-      <code><![CDATA[$response->getBody()]]></code>
-    </PossiblyInvalidArgument>
-  </file>
   <file src="lib/private/Preview/MarkDown.php">
     <PossiblyFalseArgument>
       <code><![CDATA[$content]]></code>
@@ -9786,22 +9566,6 @@
   </file>
   <file src="lib/private/Preview/Movie.php">
     <PossiblyFalseArgument>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
-      <code><![CDATA[$content]]></code>
       <code><![CDATA[$sparseFile]]></code>
       <code><![CDATA[$sparseFile]]></code>
       <code><![CDATA[$sparseFile]]></code>
@@ -10031,11 +9795,6 @@
       <code><![CDATA[$keepTag['id']]]></code>
     </PossiblyNullArrayAccess>
   </file>
-  <file src="lib/private/Resource/Permission/PermissionManager.php">
-    <PossiblyInvalidArrayOffset>
-      <code><![CDATA[$this->getResourceTypes()[$resourceType]]]></code>
-    </PossiblyInvalidArrayOffset>
-  </file>
   <file src="lib/private/RichObjectStrings/RichTextFormatter.php">
     <PossiblyUndefinedArrayOffset>
       <code><![CDATA[$parameter['name']]]></code>
@@ -10051,9 +9810,6 @@
     </PossiblyFalseOperand>
   </file>
   <file src="lib/private/Route/CachingRouter.php">
-    <PossiblyFalseArgument>
-      <code><![CDATA[json_encode($parameters)]]></code>
-    </PossiblyFalseArgument>
     <PossiblyNullArgument>
       <code><![CDATA[$this->root]]></code>
     </PossiblyNullArgument>
@@ -10694,7 +10450,6 @@
     </PossiblyNullReference>
     <PossiblyUndefinedVariable>
       <code><![CDATA[$plainTextPassword]]></code>
-      <code><![CDATA[$target]]></code>
     </PossiblyUndefinedVariable>
   </file>
   <file src="lib/private/Share20/ProviderFactory.php">
@@ -10849,9 +10604,6 @@
       <code><![CDATA[$userId]]></code>
       <code><![CDATA[$userId]]></code>
     </PossiblyNullArgument>
-    <PossiblyNullReference>
-      <code><![CDATA[getBackend]]></code>
-    </PossiblyNullReference>
     <PossiblyUndefinedArrayOffset>
       <code><![CDATA[$exAppId]]></code>
       <code><![CDATA[$httpMethod]]></code>
@@ -10862,30 +10614,6 @@
     <RiskyCast>
       <code><![CDATA[$input[$key]]]></code>
     </RiskyCast>
-  </file>
-  <file src="lib/private/Teams/TeamManager.php">
-    <LessSpecificReturnStatement>
-      <code><![CDATA[array_map($this->circleToTeam(...), $this->circlesManager->probeCircles())]]></code>
-    </LessSpecificReturnStatement>
-    <MoreSpecificReturnType>
-      <code><![CDATA[array]]></code>
-    </MoreSpecificReturnType>
-    <PossiblyNullReference>
-      <code><![CDATA[getCircle]]></code>
-      <code><![CDATA[getCircle]]></code>
-      <code><![CDATA[getFederatedUser]]></code>
-      <code><![CDATA[getFederatedUser]]></code>
-      <code><![CDATA[getLocalFederatedUser]]></code>
-      <code><![CDATA[getTeamResourceProviders]]></code>
-      <code><![CDATA[probeCircles]]></code>
-      <code><![CDATA[startSession]]></code>
-      <code><![CDATA[startSession]]></code>
-      <code><![CDATA[startSession]]></code>
-      <code><![CDATA[startSuperSession]]></code>
-    </PossiblyNullReference>
-    <UndefinedDocblockClass>
-      <code><![CDATA[Circle[]]]></code>
-    </UndefinedDocblockClass>
   </file>
   <file src="lib/private/TempManager.php">
     <PossiblyFalseArgument>
@@ -11351,9 +11079,6 @@
     </PossiblyNullArgument>
   </file>
   <file src="lib/public/Collaboration/Reference/LinkReferenceProvider.php">
-    <PossiblyFalseArgument>
-      <code><![CDATA[$responseContent]]></code>
-    </PossiblyFalseArgument>
     <PossiblyNullArgument>
       <code><![CDATA[$object->images[0]->url]]></code>
       <code><![CDATA[$object->images[0]->url]]></code>

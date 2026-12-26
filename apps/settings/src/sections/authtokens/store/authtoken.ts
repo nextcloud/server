@@ -38,6 +38,14 @@ export interface IToken {
 	 * Last activity as UNIX timestamp (in seconds)
 	 */
 	lastActivity: number
+	/**
+	 * Hard expiration date set by the server's maximum lifetime, as UNIX timestamp (in seconds)
+	 */
+	maxExpires?: number | null
+	/**
+	 * What created the token, such as "app_password" or "oauth2". Null for tokens from before it was recorded
+	 */
+	origin?: string | null
 	name: string
 	type: TokenType
 	scope: ITokenScope
@@ -62,6 +70,15 @@ export interface ITokenResponse {
 	token: string
 }
 
+/**
+ * Most recently active first
+ *
+ * @param tokens Tokens to sort in place
+ */
+function sortByActivity(tokens: IToken[]): IToken[] {
+	return tokens.sort((t1, t2) => t2.lastActivity - t1.lastActivity)
+}
+
 export const useAuthTokenStore = defineStore('auth-token', {
 	state() {
 		return {
@@ -69,6 +86,25 @@ export const useAuthTokenStore = defineStore('auth-token', {
 		}
 	},
 	getters: {
+		/**
+		 * Long-lived tokens: anything that is neither a session nor a one-time login,
+		 * so an unknown type stays visible and revocable
+		 *
+		 * @param state Current store state
+		 */
+		appPasswords(state): IToken[] {
+			return sortByActivity(state.tokens.filter((token) => token.type !== TokenType.TEMPORARY_TOKEN && token.type !== TokenType.ONETIME_TOKEN))
+		},
+
+		/**
+		 * Logins with the account password, which expire on their own when idle
+		 *
+		 * @param state Current store state
+		 */
+		sessions(state): IToken[] {
+			return sortByActivity(state.tokens.filter((token) => token.type === TokenType.TEMPORARY_TOKEN))
+		},
+
 		/**
 		 * Must stay in step with `destroyOthers()` server side, or the confirmation
 		 * count disagrees with what actually gets revoked.
@@ -104,16 +140,34 @@ export const useAuthTokenStore = defineStore('auth-token', {
 		 *
 		 * @param name The token name
 		 * @param scopes Scopes to limit the token to, null for all access
+		 * @param expiresInDays Days until the token stops working, null for no own limit
 		 */
-		async addToken(name: string, scopes: string[] | null = null) {
+		async addToken(name: string, scopes: string[] | null = null, expiresInDays: number | null = null) {
 			logger.debug('Creating a new app token')
 
 			// Let the failure reach the caller: AuthTokenAccessDialog is the one that
 			// reports it, the same way updateToken leaves reporting to its callers.
-			const { data } = await axios.post<ITokenResponse>(BASE_URL, { name, oneTime: true, scopes }, { confirmPassword: PwdConfirmationMode.Strict })
+			const { data } = await axios.post<ITokenResponse>(BASE_URL, { name, oneTime: true, scopes, expiresInDays }, { confirmPassword: PwdConfirmationMode.Strict })
 
 			this.tokens.push(data.deviceToken)
 			logger.debug('App token created')
+			return data
+		},
+
+		/**
+		 * Replace the secret of an app password, keeping its name and access
+		 *
+		 * @param token Token to regenerate
+		 * @param expiresInDays Days until the new password stops working, null for no own limit
+		 */
+		async regenerateToken(token: IToken, expiresInDays: number | null = null) {
+			logger.debug('Regenerating app token', { token })
+
+			// Let the failure reach the caller, like addToken
+			const { data } = await axios.post<ITokenResponse>(`${BASE_URL}/${token.id}/regenerate`, { expiresInDays }, { confirmPassword: PwdConfirmationMode.Strict })
+
+			this.tokens = [...this.tokens.filter(({ id }) => id !== token.id), data.deviceToken]
+			logger.debug('App token regenerated')
 			return data
 		},
 
@@ -152,11 +206,11 @@ export const useAuthTokenStore = defineStore('auth-token', {
 				const revoked = new Set(data.revoked)
 				this.tokens = this.tokens.filter(({ id }) => !revoked.has(id))
 				logger.debug('Other app tokens revoked', { count: data.revoked.length })
-				showSuccess(n('settings', 'Revoked %n other session', 'Revoked %n other sessions', data.revoked.length))
+				showSuccess(n('settings', 'Revoked %n other session or app password', 'Revoked %n other sessions and app passwords', data.revoked.length))
 				return data
 			} catch (error) {
 				logger.error('Could not revoke the other app tokens', { error })
-				showError(t('settings', 'Could not revoke the other sessions'))
+				showError(t('settings', 'Could not revoke the other sessions and app passwords'))
 			}
 			return null
 		},

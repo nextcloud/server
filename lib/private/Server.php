@@ -78,7 +78,10 @@ use OC\Files\Type\Loader;
 use OC\Files\View;
 use OC\FilesMetadata\FilesMetadataManager;
 use OC\FullTextSearch\FullTextSearchManager;
+use OC\Governance\LabelManager;
+use OC\Group\DisplayNameCache as GroupDisplayNameCache;
 use OC\Http\Client\ClientService;
+use OC\Icons\IconManager;
 use OC\IntegrityCheck\Checker;
 use OC\IntegrityCheck\Helpers\EnvironmentHelper;
 use OC\IntegrityCheck\Helpers\FileAccessHelper;
@@ -215,6 +218,7 @@ use OCP\Files\Template\ITemplateManager;
 use OCP\FilesMetadata\IFilesMetadataManager;
 use OCP\FullTextSearch\IFullTextSearchManager;
 use OCP\GlobalScale\IGlobalScaleService;
+use OCP\Group\Events\GroupChangedEvent;
 use OCP\Group\Events\GroupDeletedEvent;
 use OCP\Group\ISubAdmin;
 use OCP\Http\Client\IClientService;
@@ -225,6 +229,7 @@ use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\ICertificateManager;
 use OCP\IConfig;
+use OCP\Icons\IIconManager;
 use OCP\IDateTimeFormatter;
 use OCP\IDateTimeZone;
 use OCP\IDBConnection;
@@ -379,6 +384,7 @@ class Server extends ServerContainer {
 		$this->registerAlias(IFile::class, File::class);
 		$this->registerAlias(IStorage::class, Storage::class);
 		$this->registerAlias(ITagManager::class, TagManager::class);
+		$this->registerAlias(IIconManager::class, IconManager::class);
 
 		$this->registerAlias(ISystemTagManagerFactory::class, SystemTagManagerFactory::class);
 		/** @deprecated 35.0.0 */
@@ -440,6 +446,13 @@ class Server extends ServerContainer {
 		});
 
 		$this->registerAlias(IGroupManager::class, \OC\Group\Manager::class);
+		$this->registerService(GroupDisplayNameCache::class, static function (ContainerInterface $c): GroupDisplayNameCache {
+			return new GroupDisplayNameCache(
+				$c->get(ICacheFactory::class),
+				// The group manager itself depends on this cache.
+				static fn (): \OC\Group\Manager => $c->get(\OC\Group\Manager::class),
+			);
+		});
 
 		$this->registerService(Store::class, static function (ContainerInterface $c) {
 			$session = $c->get(ISession::class);
@@ -1121,6 +1134,7 @@ class Server extends ServerContainer {
 
 		$this->registerAlias(\NCU\Resource\Permission\IPermissionManager::class, PermissionManager::class);
 		$this->registerAlias(\NCU\Resource\Permission\IAccessManager::class, AccessManager::class);
+		$this->registerAlias(\NCU\Governance\ILabelManager::class, LabelManager::class);
 
 		$this->registerService(IGlobalScaleService::class, static function (ContainerInterface $c): IGlobalScaleService {
 			/** @var Coordinator $coordinator */
@@ -1151,6 +1165,8 @@ class Server extends ServerContainer {
 		$eventDispatcher->addServiceListener(UserLoggedInWithCookieEvent::class, Store::class);
 		$eventDispatcher->addServiceListener(UserChangedEvent::class, UserChangedListener::class);
 		$eventDispatcher->addServiceListener(UserDeletedEvent::class, SubAdmin::class);
+		$eventDispatcher->addServiceListener(GroupChangedEvent::class, GroupDisplayNameCache::class);
+		$eventDispatcher->addServiceListener(GroupDeletedEvent::class, GroupDisplayNameCache::class);
 		$eventDispatcher->addServiceListener(GroupDeletedEvent::class, SubAdmin::class);
 		$eventDispatcher->addServiceListener(BeforeTemplateRenderedEvent::class, LoadViewerListener::class);
 		$eventDispatcher->addServiceListener(UserLoggedInWithCookieEvent::class, UserLoggedInWithCookieListener::class);

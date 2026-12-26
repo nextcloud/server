@@ -70,7 +70,7 @@ async function authenticate() {
  */
 async function completeAuthentication(challenge: AuthenticationResponseJSON) {
 	try {
-		const { defaultRedirectUrl } = await finishAuthentication(challenge)
+		const { defaultRedirectUrl } = await finishAuthentication(challenge, props.redirectUrl || undefined)
 		logger.debug('Logged in redirecting')
 		if (props.redirectUrl) {
 			const redirectUrl = props.redirectUrl.startsWith('/') ? props.redirectUrl : '/' + props.redirectUrl

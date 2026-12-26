@@ -10,6 +10,8 @@ namespace OCA\DAV\CardDAV;
 
 use OC\Search\Filter\DateTimeFilter;
 use OCA\DAV\Connector\Sabre\Principal;
+use OCA\DAV\DAV\CustomPropertiesBackend;
+use OCA\DAV\DAV\CustomPropertiesService;
 use OCA\DAV\DAV\Sharing\Backend;
 use OCA\DAV\DAV\Sharing\IShareable;
 use OCA\DAV\Events\AddressBookCreatedEvent;
@@ -63,6 +65,7 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 		private IEventDispatcher $dispatcher,
 		private Sharing\Backend $sharingBackend,
 		private IConfig $config,
+		private CustomPropertiesService $customPropertiesService,
 	) {
 	}
 
@@ -194,7 +197,7 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 			}
 			$result->closeCursor();
 
-			return array_values($addressBooks);
+			return $this->addAdditionalPropertiesToAddressBooks(array_values($addressBooks));
 		}, $this->db);
 	}
 
@@ -223,7 +226,7 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 		}
 		$result->closeCursor();
 
-		return array_values($addressBooks);
+		return $this->addAdditionalPropertiesToAddressBooks(array_values($addressBooks));
 	}
 
 	/**
@@ -288,6 +291,32 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 		}
 
 		$this->addOwnerPrincipal($addressBook);
+
+		[$addressBook] = $this->addAdditionalPropertiesToAddressBooks([$addressBook]);
+
+		return $addressBook;
+	}
+
+	/**
+	 * Returns the system address book as seen by a user, with the enabled state the user has stored on it
+	 */
+	public function getSystemAddressBookForUser(string $principalUri): ?array {
+		$addressBook = $this->getAddressBooksByUri('principals/system/system', 'system');
+		if ($addressBook === null) {
+			return null;
+		}
+
+		[$prefix, $userId] = \Sabre\Uri\split($principalUri);
+		if ($prefix !== 'principals/users' && $prefix !== 'principals') {
+			return $addressBook;
+		}
+
+		$enabledKey = '{http://owncloud.org/ns}enabled';
+		$path = 'addressbooks/users/' . $userId . '/' . SystemAddressbook::URI_SHARED;
+		$enabled = $this->customPropertiesService->getProperties([$userId => [$path]])[$userId][$path][$enabledKey] ?? null;
+		if ($enabled !== null && $this->isValidAdditionalProperty($enabledKey, $enabled)) {
+			$addressBook[$enabledKey] = $enabled;
+		}
 
 		return $addressBook;
 	}
@@ -1614,6 +1643,63 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 		return $principalUri;
 	}
 
+	/**
+	 * Adds the properties the user whose address book home an address book is in has stored on it
+	 *
+	 * Only allow-listed properties with a valid value are applied: the enabled state on all
+	 * address books, and on address books shared with the user the properties a sharee can
+	 * customize, which override the owner's values.
+	 *
+	 * @param array[] $addressBooks
+	 * @return array[]
+	 */
+	private function addAdditionalPropertiesToAddressBooks(array $addressBooks): array {
+		$ownerPrincipalKey = '{' . \OCA\DAV\DAV\Sharing\Plugin::NS_OWNCLOUD . '}owner-principal';
+		$enabledKey = '{http://owncloud.org/ns}enabled';
+
+		$paths = [];
+		$addressBookPaths = [];
+		foreach ($addressBooks as $key => $addressBook) {
+			[$prefix, $userId] = \Sabre\Uri\split($addressBook['principaluri']);
+			if ($prefix !== 'principals/users' && $prefix !== 'principals') {
+				continue;
+			}
+			$path = 'addressbooks/users/' . $userId . '/' . $addressBook['uri'];
+			$paths[$userId][] = $path;
+			$addressBookPaths[$key] = [$userId, $path];
+		}
+		if ($paths === []) {
+			return $addressBooks;
+		}
+
+		$properties = $this->customPropertiesService->getProperties($paths);
+		foreach ($addressBookPaths as $key => [$userId, $path]) {
+			$addressBook = $addressBooks[$key];
+			$allowedProperties = [$enabledKey];
+			if (isset($addressBook[$ownerPrincipalKey]) && $addressBook[$ownerPrincipalKey] !== $addressBook['principaluri']) {
+				$allowedProperties = array_merge($allowedProperties, CustomPropertiesBackend::SHARED_ADDRESSBOOK_PROPERTIES);
+			}
+			foreach ($allowedProperties as $name) {
+				if (isset($properties[$userId][$path][$name]) && $this->isValidAdditionalProperty($name, $properties[$userId][$path][$name])) {
+					$addressBook[$name] = $properties[$userId][$path][$name];
+				}
+			}
+			$addressBooks[$key] = $addressBook;
+		}
+
+		return $addressBooks;
+	}
+
+	/**
+	 * Checks that a stored address book property has the type its consumers expect
+	 */
+	private function isValidAdditionalProperty(string $name, mixed $value): bool {
+		return match ($name) {
+			'{http://owncloud.org/ns}enabled' => is_scalar($value),
+			default => is_string($value),
+		};
+	}
+
 	private function addOwnerPrincipal(array &$addressbookInfo): void {
 		$ownerPrincipalKey = '{' . \OCA\DAV\DAV\Sharing\Plugin::NS_OWNCLOUD . '}owner-principal';
 		$displaynameKey = '{' . \OCA\DAV\DAV\Sharing\Plugin::NS_NEXTCLOUD . '}owner-displayname';
@@ -1648,6 +1734,24 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 		}
 		// should already be handled, but just in case
 		throw new BadRequest('vCard can not be empty');
+	}
+
+	/**
+	 * Up to $limit cards of an address book with an id above $afterId, oldest
+	 * first, to go through a large address book in batches.
+	 *
+	 * @return array[]
+	 */
+	public function getCardsAfter(int $addressBookId, int $afterId, int $limit): array {
+		$query = $this->db->getQueryBuilder();
+		$query->select(['id', 'addressbookid', 'uri', 'lastmodified', 'etag', 'size', 'carddata', 'uid'])
+			->from($this->dbCardsTable)
+			->where($query->expr()->eq('addressbookid', $query->createNamedParameter($addressBookId, IQueryBuilder::PARAM_INT)))
+			->andWhere($query->expr()->gt('id', $query->createNamedParameter($afterId, IQueryBuilder::PARAM_INT)))
+			->orderBy('id', 'ASC')
+			->setMaxResults($limit);
+
+		return $this->getCardsFromQuery($query);
 	}
 
 	/**

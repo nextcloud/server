@@ -320,6 +320,8 @@ OC.L10N.register(
     "Shares from apps or other sources which are not included in internal or external shares." : "Jagamine rakendustest ja muudest allikatest, mis pole sisemise või välise jaosmeedia osa.",
     "Type names, teams, federated cloud IDs" : "Sisesta kasutajanimi, tiimi nimi, kasutajatunnus liitpilves",
     "Type names or teams" : "Sisesta kasutajanimi või tiimi nimi",
+    "Type names or federated cloud IDs" : "Sisesta nimed või kasutajatunnused liitpilves",
+    "Type names" : "Sisesta nimed",
     "Type a federated cloud ID" : "Sisesta kasutajatunnus liitpilves",
     "Type an email" : "Sisesta e-posti aadress",
     "Type an email or federated cloud ID" : "Sisesta e-posti aadress või kasutajatunnus liitpilves",
@@ -423,7 +425,6 @@ OC.L10N.register(
     "Public link sharing is disabled by the administrator" : "Avaliku lingiga jagamine on administraatori poolt keelatud",
     "Sharing %1$s failed because the back end does not allow shares from type %2$s" : "„%1$s“ jagamine ei õnnestunud, sest server ei luba „%2$s“ tüüpi jagamisi",
     "Public upload disabled by the administrator" : "Avalik üleslaadimine on administraatori poolt keelatud",
-    "Tokens must contain at least 1 character and may only contain letters, numbers, or a hyphen" : "Tunnuslubades peab olema vähemalt 1 tähemärk ning võib olla vaid tähti, numbreid ja sisekriipse",
     "Remove email" : "Eemalda e-posti aadress",
     "Set the public share link token to something easy to remember or generate a new token. It is not recommended to use a guessable token for shares which contain sensitive information." : "Sisesta avaliku jagamislingi jaoks midagi lihtsalt meeldejäetavat või genereeri uus tunnusluba. Kui link viitab delikaatsetele andmetele, siis palun ära kasuta kergesti aimatavaid tunnuslube."
 },

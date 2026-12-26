@@ -18,6 +18,7 @@ use OC\Files\View;
 use OCA\DAV\Connector\Sabre\Directory;
 use OCA\DAV\Connector\Sabre\Exception\Forbidden;
 use OCA\DAV\Connector\Sabre\Exception\InvalidPath;
+use OCA\DAV\Connector\Sabre\Exception\StorageNotAvailable;
 use OCA\Files_Sharing\External\Storage;
 use OCP\Constants;
 use OCP\Files\ForbiddenException;
@@ -26,6 +27,7 @@ use OCP\Files\Mount\IMountPoint;
 use OCP\Files\Storage\IStorage;
 use OCP\Files\StorageNotAvailableException;
 use OCP\Lock\ILockingProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Sabre\DAV\Exception\NotFound;
 use Test\Traits\UserTrait;
@@ -59,7 +61,6 @@ class TestViewDirectory extends View {
 	}
 }
 
-#[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class DirectoryTest extends \Test\TestCase {
 	use UserTrait;
 
@@ -172,6 +173,48 @@ class DirectoryTest extends \Test\TestCase {
 
 		$dir = $this->getDir('sub');
 		$dir->delete();
+	}
+
+	public function testDeleteFolderThrowsWhenStorageNotAvailable(): void {
+		$this->info->method('isDeletable')->willReturn(true);
+		$this->view->expects($this->once())
+			->method('rmdir')
+			->with('sub')
+			->willThrowException(new StorageNotAvailableException());
+
+		$this->expectException(StorageNotAvailable::class);
+		$this->expectExceptionMessage('Storage is temporarily not available');
+		$this->getDir('sub')->delete();
+	}
+
+	public function testCreateDirectoryThrowsWhenStorageNotAvailable(): void {
+		$this->info->method('isCreatable')->willReturn(true);
+		$this->view->expects($this->once())
+			->method('mkdir')
+			->willThrowException(new StorageNotAvailableException());
+
+		$this->expectException(StorageNotAvailable::class);
+		$this->expectExceptionMessage('Storage is temporarily not available');
+		$this->getDir('sub')->createDirectory('new');
+	}
+
+	#[Group('DB')]
+	public function testMoveThrowsWhenStorageNotAvailable(): void {
+		$view = new class(['a' => true, 'a/b' => true, 'b' => true, 'b/b' => false], ['a/b' => true]) extends TestViewDirectory {
+			public function rename($source, $target, array $options = []) {
+				throw new StorageNotAvailableException();
+			}
+		};
+		$sourceNode = new Directory($view, new FileInfo('a/b', null, null, ['type' => FileInfo::TYPE_FOLDER], null));
+		$targetNode = $this->getMockBuilder(Directory::class)
+			->onlyMethods(['childExists'])
+			->setConstructorArgs([$view, new FileInfo('b', null, null, ['type' => FileInfo::TYPE_FOLDER], null)])
+			->getMock();
+		$targetNode->method('childExists')->willReturn(false);
+
+		$this->expectException(StorageNotAvailable::class);
+		$this->expectExceptionMessage('Storage is temporarily not available');
+		$targetNode->moveInto('b', 'a/b', $sourceNode);
 	}
 
 	/**
@@ -291,7 +334,8 @@ class DirectoryTest extends \Test\TestCase {
 	}
 
 	public function testGetChildThrowStorageNotAvailableException(): void {
-		$this->expectException(\Sabre\DAV\Exception\ServiceUnavailable::class);
+		$this->expectException(StorageNotAvailable::class);
+		$this->expectExceptionMessage('Storage is temporarily not available');
 
 		$this->view->expects($this->once())
 			->method('getFileInfo')
@@ -463,6 +507,7 @@ class DirectoryTest extends \Test\TestCase {
 		$dir->getNodeForPath('/my/deep/folder/');
 	}
 
+	#[Group('DB')]
 	public function testGetQuotaInfoUnlimited(): void {
 		$this->createUser('user', 'password');
 		self::loginAsUser('user');
@@ -517,6 +562,7 @@ class DirectoryTest extends \Test\TestCase {
 		$this->assertEquals([200, -3], $dir->getQuotaInfo()); //200 used, unlimited
 	}
 
+	#[Group('DB')]
 	public function testGetQuotaInfoSpecific(): void {
 		$this->createUser('user', 'password');
 		self::loginAsUser('user');
@@ -568,6 +614,7 @@ class DirectoryTest extends \Test\TestCase {
 		$this->assertEquals([200, 800], $dir->getQuotaInfo()); //200 used, 800 free
 	}
 
+	#[Group('DB')]
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'moveFailedProvider')]
 	public function testMoveFailed(string $source, string $destination, array $updatables, array $deletables): void {
 		$this->expectException(\Sabre\DAV\Exception\Forbidden::class);
@@ -575,12 +622,14 @@ class DirectoryTest extends \Test\TestCase {
 		$this->moveTest($source, $destination, $updatables, $deletables);
 	}
 
+	#[Group('DB')]
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'moveSuccessProvider')]
 	public function testMoveSuccess(string $source, string $destination, array $updatables, array $deletables): void {
 		$this->moveTest($source, $destination, $updatables, $deletables);
 		$this->addToAssertionCount(1);
 	}
 
+	#[Group('DB')]
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'moveFailedInvalidCharsProvider')]
 	public function testMoveFailedInvalidChars(string $source, string $destination, array $updatables, array $deletables): void {
 		$this->expectException(InvalidPath::class);

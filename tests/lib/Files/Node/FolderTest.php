@@ -40,6 +40,7 @@ use OCP\Files\Search\ISearchComparison;
 use OCP\Files\Search\ISearchOrder;
 use OCP\Files\Storage\IStorage;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\Traits\UserTrait;
 
@@ -49,7 +50,6 @@ use Test\Traits\UserTrait;
  *
  * @package Test\Files\Node
  */
-#[\PHPUnit\Framework\Attributes\Group('DB')]
 class FolderTest extends NodeTestCase {
 	use UserTrait;
 
@@ -302,6 +302,7 @@ class FolderTest extends NodeTestCase {
 		$this->assertEquals(100, $node->getFreeSpace());
 	}
 
+	#[Group('DB')]
 	public function testSearch(): void {
 		$manager = $this->createMock(Manager::class);
 		$view = $this->getRootViewMock();
@@ -349,6 +350,7 @@ class FolderTest extends NodeTestCase {
 		$this->assertEquals('/bar/foo/qwerty', $result[0]->getPath());
 	}
 
+	#[Group('DB')]
 	public function testSearchInRoot(): void {
 		$manager = $this->createMock(Manager::class);
 		$view = $this->getRootViewMock();
@@ -392,6 +394,7 @@ class FolderTest extends NodeTestCase {
 		$this->assertEquals('/foo', $result[0]->getPath());
 	}
 
+	#[Group('DB')]
 	public function testSearchInStorageRoot(): void {
 		$manager = $this->createMock(Manager::class);
 		$view = $this->getRootViewMock();
@@ -434,6 +437,7 @@ class FolderTest extends NodeTestCase {
 		$this->assertEquals('/bar/foo/qwerty', $result[0]->getPath());
 	}
 
+	#[Group('DB')]
 	public function testSearchSubStorages(): void {
 		$manager = $this->createMock(Manager::class);
 		$view = $this->getRootViewMock();
@@ -507,6 +511,7 @@ class FolderTest extends NodeTestCase {
 		$this->assertFalse($folder->isSubNode($file));
 	}
 
+	#[Group('DB')]
 	public function testGetById(): void {
 		$manager = $this->createMock(Manager::class);
 		$view = $this->getRootViewMock();
@@ -558,6 +563,7 @@ class FolderTest extends NodeTestCase {
 		$this->assertEquals('/bar/foo/qwerty', $result[0]->getPath());
 	}
 
+	#[Group('DB')]
 	public function testGetByIdMountRoot(): void {
 		$manager = $this->createMock(Manager::class);
 		$view = $this->getRootViewMock();
@@ -605,6 +611,7 @@ class FolderTest extends NodeTestCase {
 		$this->assertEquals('/bar', $result[0]->getPath());
 	}
 
+	#[Group('DB')]
 	public function testGetByIdOutsideFolder(): void {
 		$manager = $this->createMock(Manager::class);
 		$view = $this->getRootViewMock();
@@ -651,6 +658,7 @@ class FolderTest extends NodeTestCase {
 		$this->assertEquals(0, count($result));
 	}
 
+	#[Group('DB')]
 	public function testGetByIdMultipleStorages(): void {
 		$manager = $this->createMock(Manager::class);
 		$view = $this->getRootViewMock();
@@ -752,6 +760,7 @@ class FolderTest extends NodeTestCase {
 		$this->assertEquals($expected, $node->getNonExistingName($name));
 	}
 
+	#[Group('DB')]
 	public function testRecent(): void {
 		$manager = $this->createMock(Manager::class);
 		$folderPath = '/bar/foo';
@@ -820,6 +829,61 @@ class FolderTest extends NodeTestCase {
 		$this->assertEquals([$id1, $id2, $id3], $ids);
 	}
 
+	#[Group('DB')]
+	public function testRecentIncludesUploads(): void {
+		$manager = $this->createMock(Manager::class);
+		$view = $this->getRootViewMock();
+		/** @var \PHPUnit\Framework\MockObject\MockObject|Root $root */
+		$root = $this->getMockBuilder(Root::class)
+			->onlyMethods(['getUser', 'getMountsIn', 'getMount'])
+			->setConstructorArgs([$manager, $view, $this->user, $this->userMountCache, $this->logger, $this->userManager, $this->eventDispatcher, $this->cacheFactory, $this->appConfig])
+			->getMock();
+		/** @var \PHPUnit\Framework\MockObject\MockObject|FileInfo $folderInfo */
+		$folderInfo = $this->getMockBuilder(FileInfo::class)
+			->disableOriginalConstructor()->getMock();
+
+		$baseTime = time();
+		$storage = new Temporary();
+		$mount = new MountPoint($storage, '');
+
+		$folderInfo->method('getMountPoint')->willReturn($mount);
+		$root->method('getMount')->willReturn($mount);
+		$root->method('getMountsIn')->willReturn([]);
+
+		$cache = $storage->getCache();
+		$cache->insert('', ['size' => 0, 'mtime' => 0, 'mimetype' => ICacheEntry::DIRECTORY_MIMETYPE]);
+		$cache->insert('bar', ['size' => 0, 'mtime' => 0, 'mimetype' => ICacheEntry::DIRECTORY_MIMETYPE]);
+		$edited = $cache->put('bar/edited.txt', [
+			'storage_mtime' => $baseTime - 100,
+			'mtime' => $baseTime - 100,
+			'mimetype' => 'text/plain',
+			'size' => 3,
+			'permissions' => Constants::PERMISSION_ALL,
+		]);
+		// Uploaded just now, keeping the mtime it had on the uploader's device
+		$uploaded = $cache->put('bar/uploaded.txt', [
+			'storage_mtime' => $baseTime,
+			'mtime' => $baseTime - 30 * 24 * 60 * 60,
+			'upload_time' => $baseTime,
+			'mimetype' => 'text/plain',
+			'size' => 3,
+			'permissions' => Constants::PERMISSION_ALL,
+		]);
+		$cache->put('bar/old.txt', [
+			'storage_mtime' => $baseTime - 30 * 24 * 60 * 60,
+			'mtime' => $baseTime - 30 * 24 * 60 * 60,
+			'mimetype' => 'text/plain',
+			'size' => 3,
+			'permissions' => Constants::PERMISSION_ALL,
+		]);
+
+		$node = new Folder($root, $view, '/bar', $folderInfo);
+
+		$ids = array_map(fn (Node $node): int => (int)$node->getId(), $node->getRecent(5));
+		$this->assertEquals([$uploaded, $edited], $ids);
+	}
+
+	#[Group('DB')]
 	public function testRecentFolder(): void {
 		$manager = $this->createMock(Manager::class);
 		$folderPath = '/bar/foo';
@@ -886,6 +950,7 @@ class FolderTest extends NodeTestCase {
 		$this->assertEquals($baseTime - 100, $nodes[1]->getMTime());
 	}
 
+	#[Group('DB')]
 	public function testRecentJail(): void {
 		$manager = $this->createMock(Manager::class);
 		$folderPath = '/bar/foo';
@@ -971,6 +1036,7 @@ class FolderTest extends NodeTestCase {
 	 * @throws NotFoundException
 	 * @throws InvalidPathException
 	 */
+	#[Group('DB')]
 	#[\PHPUnit\Framework\Attributes\DataProvider('offsetLimitProvider')]
 	public function testSearchSubStoragesLimitOffset(int $offset, int $limit, array $expectedPaths, array $ordering): void {
 		if (!$ordering) {

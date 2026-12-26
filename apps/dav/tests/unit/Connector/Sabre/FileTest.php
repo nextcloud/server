@@ -18,6 +18,7 @@ use OC\Files\View;
 use OCA\DAV\Connector\Sabre\Exception\FileLocked;
 use OCA\DAV\Connector\Sabre\Exception\Forbidden;
 use OCA\DAV\Connector\Sabre\Exception\InvalidPath;
+use OCA\DAV\Connector\Sabre\Exception\StorageNotAvailable;
 use OCA\DAV\Connector\Sabre\File;
 use OCP\Constants;
 use OCP\Encryption\Exceptions\GenericEncryptionException;
@@ -31,6 +32,7 @@ use OCP\Files\NotPermittedException;
 use OCP\Files\Storage\IStorage;
 use OCP\Files\StorageNotAvailableException;
 use OCP\IConfig;
+use OCP\IL10N;
 use OCP\IRequestId;
 use OCP\ITempManager;
 use OCP\IUserManager;
@@ -39,6 +41,7 @@ use OCP\Lock\LockedException;
 use OCP\Server;
 use OCP\Util;
 use PHPUnit\Framework\MockObject\MockObject;
+use Sabre\DAV\Exception\ServiceUnavailable;
 use Test\HookHelper;
 use Test\TestCase;
 use Test\Traits\MountProviderTrait;
@@ -144,7 +147,7 @@ class FileTest extends TestCase {
 			],
 			[
 				new StorageNotAvailableException(),
-				'Sabre\DAV\Exception\ServiceUnavailable'
+				StorageNotAvailable::class
 			],
 			[
 				new \Sabre\DAV\Exception('Generic sabre exception'),
@@ -208,6 +211,10 @@ class FileTest extends TestCase {
 		}
 
 		$this->assertInstanceOf($expectedException, $caughtException);
+		if ($caughtException instanceof StorageNotAvailable) {
+			// what desktop clients look for to tell it from maintenance mode
+			$this->assertStringStartsWith('Storage is temporarily not available', $caughtException->getMessage());
+		}
 		if ($checkPreviousClass) {
 			$this->assertInstanceOf(get_class($thrownException), $caughtException->getPrevious());
 		}
@@ -685,6 +692,43 @@ class FileTest extends TestCase {
 		$file->setName("/i\nvalid");
 	}
 
+	public static function setNameExceptionProvider(): array {
+		return [
+			[new LockedException('/valid'), FileLocked::class, 423],
+			[new ForbiddenException('', false), Forbidden::class, 403],
+			[new StorageNotAvailableException(), ServiceUnavailable::class, 503],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'setNameExceptionProvider')]
+	public function testSetNameConvertsException(\Exception $thrown, string $expectedClass, int $expectedStatus): void {
+		/** @var View&MockObject */
+		$view = $this->getMockBuilder(View::class)
+			->onlyMethods(['rename', 'getRelativePath', 'verifyPath'])
+			->getMock();
+		$view->method('getRelativePath')
+			->willReturnArgument(0);
+		$view->expects($this->once())
+			->method('rename')
+			->with('/valid', '/renamed')
+			->willThrowException($thrown);
+
+		$info = new \OC\Files\FileInfo('/valid', $this->getMockStorage(), null, [
+			'permissions' => Constants::PERMISSION_ALL,
+			'type' => FileInfo::TYPE_FILE,
+		], null);
+		$file = new File($view, $info);
+
+		try {
+			$file->setName('renamed');
+			$this->fail('Expected ' . $expectedClass);
+		} catch (\Sabre\DAV\Exception $e) {
+			$this->assertInstanceOf($expectedClass, $e);
+			$this->assertSame($expectedStatus, $e->getHTTPCode());
+			$this->assertSame($thrown, $e->getPrevious());
+		}
+	}
+
 	public function testUploadAbort(): void {
 		// setup
 		/** @var View&MockObject */
@@ -808,6 +852,25 @@ class FileTest extends TestCase {
 
 		// action
 		$file->delete();
+	}
+
+	public function testDeleteThrowsWhenStorageNotAvailable(): void {
+		$view = $this->createMock(View::class);
+		$view->method('getRelativePath')
+			->with('/test.txt')
+			->willReturn('');
+		$view->expects($this->once())
+			->method('unlink')
+			->willThrowException(new StorageNotAvailableException());
+
+		$info = new \OC\Files\FileInfo('/test.txt', $this->getMockStorage(), null, [
+			'permissions' => Constants::PERMISSION_ALL,
+			'type' => FileInfo::TYPE_FILE,
+		], null);
+
+		$this->expectException(StorageNotAvailable::class);
+		$this->expectExceptionMessage('Storage is temporarily not available: Failed to unlink: ');
+		(new File($view, $info))->delete();
 	}
 
 	public function testDeleteThrowsWhenDeletionThrows(): void {
@@ -997,25 +1060,64 @@ class FileTest extends TestCase {
 		];
 	}
 
-	public function testGetFopenFails(): void {
-		$this->expectException(\Sabre\DAV\Exception\ServiceUnavailable::class);
+	public static function languageProvider(): array {
+		return [
+			'English' => [null],
+			'French' => ['Impossible d\'ouvrir le fichier'],
+		];
+	}
 
+	/**
+	 * Desktop clients take any other 503 for maintenance mode and abort their sync run
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'languageProvider')]
+	public function testGetFopenFailsOnExistingFile(?string $translation): void {
+		$file = $this->getFileOpeningAs(false, true, $translation);
+
+		$this->expectException(StorageNotAvailable::class);
+		$this->expectExceptionMessageMatches('/^Storage is temporarily not available: /');
+		$file->get();
+	}
+
+	public function testGetFopenFailsOnMissingFile(): void {
+		$file = $this->getFileOpeningAs(false, false);
+
+		$this->expectException(\Sabre\DAV\Exception\NotFound::class);
+		$file->get();
+	}
+
+	public function testGetFilesizeFailsAfterOpening(): void {
+		$file = $this->getFileOpeningAs(fopen('php://memory', 'r'), true);
+
+		$this->expectException(StorageNotAvailable::class);
+		$this->expectExceptionMessageMatches('/^Storage is temporarily not available: /');
+		$file->get();
+	}
+
+	/**
+	 * @param resource|false $stream what fopen() answers, filesize() answers false
+	 * @param ?string $translation what every translated message reads, null for English
+	 */
+	private function getFileOpeningAs($stream, bool $exists, ?string $translation = null): File {
 		/** @var View&MockObject */
 		$view = $this->getMockBuilder(View::class)
-			->onlyMethods(['fopen'])
+			->onlyMethods(['fopen', 'file_exists', 'filesize'])
 			->getMock();
-		$view->expects($this->atLeastOnce())
-			->method('fopen')
-			->willReturn(false);
+		$view->method('fopen')->willReturn($stream);
+		$view->method('file_exists')->willReturn($exists);
+		$view->method('filesize')->willReturn(false);
 
 		$info = new \OC\Files\FileInfo('/test.txt', $this->getMockStorage(), null, [
 			'permissions' => Constants::PERMISSION_ALL,
 			'type' => FileInfo::TYPE_FILE,
 		], null);
 
-		$file = new File($view, $info);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnCallback(
+			fn (string $text, array $parameters = []): string => $translation ?? vsprintf(str_replace(['%1$s', '%2$d'], ['%s', '%d'], $text), $parameters),
+		);
 
-		$file->get();
+		return new File($view, $info, null, null, $l10n);
 	}
 
 	public function testGetFopenThrows(): void {

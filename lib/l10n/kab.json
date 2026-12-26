@@ -12,7 +12,6 @@
     "Email" : "Imayl",
     "Phone" : "Tiliɣri",
     "Call %s" : "Siwel i %s",
-    "Twitter" : "Twitter",
     "Website" : "Asmel web",
     "Address" : "Adresse",
     "Profile picture" : "Tugna n umaɣnu",
@@ -56,6 +55,7 @@
     "Settings" : "Iɣewwaṛen",
     "Log out" : "Senser",
     "Accounts" : "Imiḍanen",
+    "Twitter" : "Twitter",
     "Authentication error" : "Tuccḍa deg usesteb"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

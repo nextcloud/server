@@ -7,7 +7,6 @@
     "__language_name__" : "Interlingua de IALA",
     "Email" : "E-posta",
     "Phone" : "Phono",
-    "Twitter" : "Twitter",
     "Website" : "Sito web",
     "Address" : "Adresse",
     "Profile picture" : "Pictura de profilo",
@@ -60,10 +59,13 @@
     "Dec." : "Dec.",
     "A valid password must be provided" : "Un contrasigno valide debe esser providite",
     "Storage is temporarily not available" : "Immagazinage es provisorimente non disponibile",
+    "Question" : "Question",
+    "Text" : "Texto",
     "Summary" : "Summario",
     "Settings" : "Configurationes",
     "Log out" : "Clauder session",
     "Accounts" : "Accounts",
+    "Twitter" : "Twitter",
     "Authentication error" : "Error in authentication"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }
