@@ -14,7 +14,9 @@ use OC\DB\Connection;
 use OC\DB\ConnectionAdapter;
 use OC\DB\ConnectionFactory;
 use OC\DB\MySqlTools;
+use OC\SystemConfig;
 use OCP\App\IAppManager;
+use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IURLGenerator;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -92,6 +94,74 @@ class ConvertTypeTest extends TestCase {
 		$this->assertStringContainsString('does not support 4-byte characters', $display);
 		$this->assertStringContainsString('https://docs.example.com/mysql_4byte_support', $display);
 		$this->assertStringContainsString('--skip-utf8mb4-check', $display);
+	}
+
+	public static function hostnameProvider(): array {
+		return [
+			'host with port' => ['db.example:5433', null, 'db.example', 5433, null],
+			'host with socket' => ['localhost:/run/postgresql', null, 'localhost', null, '/run/postgresql'],
+			'plain host' => ['db.example', null, 'db.example', null, null],
+			'port option overrides hostname port' => ['db.example:5433', '6543', 'db.example', '6543', null],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('hostnameProvider')]
+	public function testHostnamePortAndSocketAreParsed(string $hostname, ?string $portOption, string $expectedHost, int|string|null $expectedPort, ?string $expectedSocket): void {
+		$systemConfig = $this->createMock(SystemConfig::class);
+		$systemConfig->method('getValue')->willReturnCallback(
+			static fn (string $key, mixed $default = null): mixed => $default
+		);
+		$connectionFactory = $this->getMockBuilder(ConnectionFactory::class)
+			->setConstructorArgs([$systemConfig, $this->createMock(ICacheFactory::class)])
+			->onlyMethods(['createConnectionParams', 'getConnection'])
+			->getMock();
+		$connectionFactory->method('createConnectionParams')->willReturn([
+			'host' => 'old.example',
+			'port' => 1111,
+			'unix_socket' => '/old.sock',
+		]);
+
+		$capturedParams = null;
+		$connectionFactory->expects($this->once())
+			->method('getConnection')
+			->with('pgsql', $this->callback(static function (array $params) use (&$capturedParams): bool {
+				$capturedParams = $params;
+				return true;
+			}))
+			->willReturn($this->toDB);
+
+		$command = new ConvertType(
+			$this->createMock(IConfig::class),
+			$connectionFactory,
+			$this->createMock(IAppManager::class),
+			$this->urlGenerator,
+			$this->mySqlTools,
+		);
+
+		$this->input->method('getArgument')->willReturnMap([
+			['type', 'pgsql'],
+			['hostname', $hostname],
+			['username', 'nextcloud'],
+			['database', 'nextcloud'],
+		]);
+		$this->input->method('getOption')->willReturnMap([
+			['password', 'secret'],
+			['port', $portOption],
+		]);
+
+		self::invokePrivate($command, 'getToDBConnection', [$this->input, $this->output]);
+
+		$this->assertSame($expectedHost, $capturedParams['host']);
+		if ($expectedPort === null) {
+			$this->assertArrayNotHasKey('port', $capturedParams);
+		} else {
+			$this->assertSame($expectedPort, $capturedParams['port']);
+		}
+		if ($expectedSocket === null) {
+			$this->assertArrayNotHasKey('unix_socket', $capturedParams);
+		} else {
+			$this->assertSame($expectedSocket, $capturedParams['unix_socket']);
+		}
 	}
 
 	public function testMysqlTargetWithout4ByteSupportSkipped(): void {
