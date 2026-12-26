@@ -5,7 +5,7 @@
 
 import type { SetupConfig, SetupLinks } from '../types/install.d.ts'
 
-import { cleanup, findByRole, fireEvent, getAllByRole, getByRole, render } from '@testing-library/vue'
+import { cleanup, findByRole, fireEvent, getAllByRole, getByRole, queryByRole, render } from '@testing-library/vue'
 import { beforeEach, describe, expect, it } from 'vitest'
 import SetupView from './WebInstaller.vue'
 
@@ -116,7 +116,7 @@ describe('Default setup page', () => {
 		await expect(component.findByText(/Only MySQL.* is available./)).resolves.not.toThrow()
 
 		// No SQLite warning
-		await expect(component.findByText(/SQLite should only be used for minimal and development instances/)).rejects.toThrow()
+		expect(component.queryByText(/SQLite should only be used for minimal and development instances/)).toBeNull()
 
 		// database config
 		await expect(component.findByRole('textbox', { name: /Database user/ })).resolves.not.toThrow()
@@ -145,7 +145,7 @@ describe('Default setup page', () => {
 		expect(getAllByRole(dbTypes, 'radio')).toHaveLength(4)
 
 		// but no database config fields
-		await expect(findByRole(dbTypes, 'group', { name: /Database connection/ })).rejects.toThrow()
+		expect(queryByRole(dbTypes, 'group', { name: /Database connection/ })).toBeNull()
 
 		// Change to MySQL
 		await fireEvent.click(getByRole(dbTypes, 'radio', { name: /MySQL/, checked: false }))
@@ -155,7 +155,7 @@ describe('Default setup page', () => {
 		// now the database config fields are visible
 		await expect(component.findByRole('group', { name: /Database connection/ })).resolves.not.toThrow()
 		// but not the Database tablespace
-		await expect(component.findByRole('textbox', { name: /Database tablespace/ })).rejects.toThrow()
+		expect(component.queryByRole('textbox', { name: /Database tablespace/ })).toBeNull()
 
 		// Change to Oracle
 		await fireEvent.click(getByRole(dbTypes, 'radio', { name: /Oracle/, checked: false }))
@@ -181,7 +181,8 @@ describe('Encrypted database connection', () => {
 		} as SetupConfig)
 		const component = render(SetupView)
 
-		await expect(component.findByText('Encrypted database connection', { selector: 'summary' })).rejects.toThrow()
+		await expect(component.findByRole('group', { name: 'Database type' })).resolves.not.toThrow()
+		expect(component.queryByText('Encrypted database connection', { selector: 'summary' })).toBeNull()
 	})
 
 	it('Offers the PDO options for mysql', async () => {
@@ -195,8 +196,8 @@ describe('Encrypted database connection', () => {
 		await expect(component.findByRole('checkbox', { name: /Do not verify that the server certificate/ })).resolves.not.toThrow()
 
 		// Both are PostgreSQL specific
-		await expect(component.findByRole('textbox', { name: /Encryption mode/ })).rejects.toThrow()
-		await expect(component.findByRole('textbox', { name: /Certificate revocation list path/ })).rejects.toThrow()
+		expect(component.queryByRole('textbox', { name: /Encryption mode/ })).toBeNull()
+		expect(component.queryByRole('textbox', { name: /Certificate revocation list path/ })).toBeNull()
 	})
 
 	it('Submits the no-verify checkbox by value', async () => {
@@ -224,7 +225,7 @@ describe('Encrypted database connection', () => {
 		await expect(component.findByRole('textbox', { name: /Certificate revocation list path/ })).resolves.not.toThrow()
 
 		// MySQL specific
-		await expect(component.findByRole('checkbox', { name: /Do not verify that the server certificate/ })).rejects.toThrow()
+		expect(component.queryByRole('checkbox', { name: /Do not verify that the server certificate/ })).toBeNull()
 	})
 
 	it('Renders the submitted values on error', async () => {
@@ -369,7 +370,7 @@ describe('Setup page with autoconfig', () => {
 		await expect(component.findByText('Autoconfig file detected')).resolves.not.toThrow()
 
 		// Oracle tablespace is hidden
-		await expect(component.findByRole('textbox', { name: 'Database tablespace' })).rejects.toThrow()
+		expect(component.queryByRole('textbox', { name: 'Database tablespace' })).toBeNull()
 
 		// Database and storage section is hidden as already set in autoconfig
 		await expect(component.findByText('Storage & database')).resolves.not.toThrow()

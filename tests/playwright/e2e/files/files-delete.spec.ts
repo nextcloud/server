@@ -4,7 +4,7 @@
  */
 
 import { expect, test } from '../../support/fixtures/files-page.ts'
-import { mkdir, uploadContent } from '../../support/utils/dav.ts'
+import { DAV_FILES_ENDPOINT, mkdir, uploadContent } from '../../support/utils/dav.ts'
 
 test.describe('Files: Delete', () => {
 	test('can delete a file', async ({ page, user, filesListPage }) => {
@@ -36,19 +36,20 @@ test.describe('Files: Delete', () => {
 		// All 5 preview thumbnails must finish loading before we delete
 		await expect(page.locator('.files-list__row-icon-preview--loaded')).toHaveCount(5)
 
-		// Retry the bulk delete until the folder is empty. A transient DAV lock
-		// (423) on a freshly-uploaded file makes its DELETE fail and the app keeps
-		// the row, so a single pass can leave a file behind. Re-selecting and
-		// re-deleting whatever remains converges on the empty end state without
-		// depending on every concurrent DELETE succeeding on the first try.
-		await expect(async () => {
-			await filesListPage.selectAll()
-			await filesListPage.triggerSelectionAction('delete')
-			await page.getByRole('dialog', { name: 'Confirm deletion' })
-				.getByRole('button', { name: 'Delete files' })
-				.click()
+		const deletions = Promise.all(files.map((file) => page.waitForResponse((response) => response.request().method() === 'DELETE'
+			&& DAV_FILES_ENDPOINT.test(response.url())
+			&& response.url().endsWith(`/root/${file}`))))
 
-			await expect(filesListPage.getRows()).toHaveCount(0)
-		}).toPass({ timeout: 30_000 })
+		await filesListPage.selectAll()
+		await filesListPage.triggerSelectionAction('delete')
+		await page.getByRole('dialog', { name: 'Confirm deletion' })
+			.getByRole('button', { name: 'Delete files' })
+			.click()
+
+		for (const response of await deletions) {
+			const body = await response.text().catch(() => '')
+			expect(response.status(), `${response.url()}: ${body}`).toBe(204)
+		}
+		await expect(filesListPage.getRows()).toHaveCount(0)
 	})
 })

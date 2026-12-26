@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace Test\Security\Normalizer;
 
 use OC\Security\Normalizer\IpAddress;
+use OCP\IConfig;
+use OCP\Server;
 use Test\TestCase;
 
 class IpAddressTest extends TestCase {
@@ -62,6 +64,35 @@ class IpAddressTest extends TestCase {
 	#[\PHPUnit\Framework\Attributes\DataProvider('subnetDataProvider')]
 	public function testGetSubnet($input, $expected): void {
 		$this->assertSame($expected, (new IpAddress($input))->getSubnet());
+	}
+
+	public static function ipv6SubnetSizeProvider(): array {
+		return [
+			[32, '2001:db8::/32'],
+			[33, '2001:db8:8000::/33'],
+			[40, '2001:db8:ff00::/40'],
+			[52, '2001:db8:ffff:f000::/52'],
+			[56, '2001:db8:ffff:ff00::/56'],
+			[60, '2001:db8:ffff:fff0::/60'],
+			[63, '2001:db8:ffff:fffe::/63'],
+			[64, '2001:db8:ffff:ffff::/64'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('ipv6SubnetSizeProvider')]
+	public function testGetSubnetWithCustomIpv6SubnetSize(int $size, string $expected): void {
+		$config = Server::get(IConfig::class);
+		$previous = $config->getSystemValue('security.ipv6_normalized_subnet_size', null);
+		$config->setSystemValue('security.ipv6_normalized_subnet_size', $size);
+		try {
+			$this->assertSame($expected, (new IpAddress('2001:db8:ffff:ffff:ffff:ffff:ffff:ffff'))->getSubnet());
+		} finally {
+			if ($previous === null) {
+				$config->deleteSystemValue('security.ipv6_normalized_subnet_size');
+			} else {
+				$config->setSystemValue('security.ipv6_normalized_subnet_size', $previous);
+			}
+		}
 	}
 
 	public function testToString(): void {

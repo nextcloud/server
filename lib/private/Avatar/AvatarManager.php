@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+
 /**
  * SPDX-FileCopyrightText: 2019-2024 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
@@ -61,11 +62,16 @@ class AvatarManager implements IAvatarManager {
 		$user = $this->userManager->get($userId);
 		if ($user === null) {
 			// Remote avatars are only fetched for logged-in users, e.g. to show the owner of a federated share
-			if ($this->userSession->getUser() !== null && $this->cloudIdManager->isValidCloudId($userId)) {
-				return $this->getRemoteAvatar($userId);
+			if ($this->cloudIdManager->isValidCloudId($userId)) {
+				if ($this->userSession->getUser() !== null) {
+					return $this->getRemoteAvatar($userId);
+				}
+				throw new \Exception('user does not exist');
 			}
 
-			throw new \Exception('user does not exist');
+			// Return generic avatar if local user not found
+			$fakeUserId = $userId[0] . '%fake';
+			return $this->getGuestAvatar($fakeUserId);
 		}
 
 		if (!$user->isEnabled()) {

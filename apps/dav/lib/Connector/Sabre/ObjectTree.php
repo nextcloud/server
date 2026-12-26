@@ -15,24 +15,19 @@ use OC\Files\View;
 use OCA\DAV\Connector\Sabre\Exception\FileLocked;
 use OCA\DAV\Connector\Sabre\Exception\Forbidden;
 use OCA\DAV\Connector\Sabre\Exception\InvalidPath;
+use OCA\DAV\Connector\Sabre\Exception\StorageNotAvailable;
 use OCP\Files\ForbiddenException;
 use OCP\Files\InvalidPathException;
 use OCP\Files\Mount\IMountManager;
 use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
 use OCP\Lock\LockedException;
+use Sabre\DAV\INode;
+use Sabre\DAV\Server;
 
 class ObjectTree extends CachingTree {
-
-	/**
-	 * @var View
-	 */
-	protected $fileView;
-
-	/**
-	 * @var IMountManager
-	 */
-	protected $mountManager;
+	protected ?View $fileView = null;
+	protected ?IMountManager $mountManager = null;
 
 	/**
 	 * Creates the object
@@ -55,14 +50,13 @@ class ObjectTree extends CachingTree {
 	 * Returns the INode object for the requested path
 	 *
 	 * @param string $path
-	 * @return \Sabre\DAV\INode
 	 * @throws InvalidPath
 	 * @throws \Sabre\DAV\Exception\Locked
 	 * @throws \Sabre\DAV\Exception\NotFound
 	 * @throws \Sabre\DAV\Exception\ServiceUnavailable
 	 */
 	#[\Override]
-	public function getNodeForPath($path) {
+	public function getNodeForPath($path): INode {
 		if (!$this->fileView) {
 			throw new \Sabre\DAV\Exception\ServiceUnavailable('filesystem not setup');
 		}
@@ -111,7 +105,7 @@ class ObjectTree extends CachingTree {
 					throw new StorageNotAvailableException();
 				}
 			} catch (StorageNotAvailableException $e) {
-				throw new \Sabre\DAV\Exception\ServiceUnavailable('Storage is temporarily not available', 0, $e);
+				throw new StorageNotAvailable('', $e);
 			} catch (StorageInvalidException $e) {
 				throw new \Sabre\DAV\Exception\NotFound('Storage ' . $path . ' is invalid');
 			} catch (LockedException $e) {
@@ -154,7 +148,7 @@ class ObjectTree extends CachingTree {
 	 * @return void
 	 */
 	#[\Override]
-	public function copy($sourcePath, $destinationPath) {
+	public function copy($sourcePath, $destinationPath, int $depth = Server::DEPTH_INFINITY): void {
 		if (!$this->fileView) {
 			throw new \Sabre\DAV\Exception\ServiceUnavailable('filesystem not setup');
 		}
@@ -170,7 +164,13 @@ class ObjectTree extends CachingTree {
 		}
 
 		// this will trigger existence check
-		$this->getNodeForPath($sourcePath);
+		$sourceNode = $this->getNodeForPath($sourcePath);
+
+		if ($sourceNode instanceof Directory && $depth !== Server::DEPTH_INFINITY) {
+			// Fallback to sabre slow default implementation with $depth support.
+			parent::copy($sourcePath, $destinationPath, $depth);
+			return;
+		}
 
 		[$destinationDir, $destinationName] = \Sabre\Uri\split($destinationPath);
 		try {
@@ -182,7 +182,7 @@ class ObjectTree extends CachingTree {
 		try {
 			$this->fileView->copy($sourcePath, $destinationPath);
 		} catch (StorageNotAvailableException $e) {
-			throw new \Sabre\DAV\Exception\ServiceUnavailable($e->getMessage());
+			throw new StorageNotAvailable($e->getMessage(), $e);
 		} catch (ForbiddenException $ex) {
 			throw new Forbidden($ex->getMessage(), $ex->getRetry());
 		} catch (LockedException $e) {

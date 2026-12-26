@@ -111,7 +111,7 @@ function resetFilter() {
  *
  * @param event The deselect custom event carrying the tag ID
  */
-function onDeselect(event: CustomEvent<number>) {
+function onDeselect(event: CustomEvent<string>) {
 	selectedTags.value = selectedTags.value.filter((t) => t.id !== event.detail)
 }
 </script>

@@ -1,14 +1,14 @@
 { "translations": {
-    "Added to the list of trusted servers" : "Lisatud usaldatud serverite nimekirja",
+    "Added to the list of trusted servers" : "Lisatud usaldatud serverite loendisse",
     "No server found with ID: %s" : "Ei leidunud serverit, mille tunnus on: %s",
     "Could not remove server" : "Serveri eemaldamine ei õnnestunud",
-    "Server is already in the list of trusted servers." : "Server on juba usaldatud serverite nimekirjas.",
-    "No server to federate with found" : "Ei leitud ühtegi serverit, millega liidenduda",
-    "Could not add server" : "Serveri lisamine ebaõnnestus",
+    "Server is already in the list of trusted servers." : "Server on juba usaldatud serverite loendis.",
+    "No server to federate with found" : "Ei leitud ühtegi serverit, millega liidenduda (födereeruda)",
+    "Could not add server" : "Serveri lisamine ei õnnestunud",
     "Trusted servers" : "Usaldatud serverid",
-    "Federation" : "Liidendus",
-    "Federation allows you to connect with other trusted servers to exchange the account directory." : "Liitjagamine võimaldab sul kasutajakontode kataloogi vahetamiseks luua ühenduse teiste usaldusväärsete serveritega.",
-    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "Liitjagamine võimaldab kontokataloogi vahendamiseks luua ühenduse teiste usaldusväärsete serveritega. Näiteks kasutatakse seda väliste kontode automaatseks täitmiseks ühendatud jagamiseks.",
+    "Federation" : "Liitpilv ehk födereerimine",
+    "Connects trusted servers to support optional account discovery" : "Ühendab usaldusväärsed serverid toetamaks võimalikku kasutajakontode tuvastamist ja avastamist",
+    "Manages trusted server connections, shared-secret exchange, and account discovery for optional federation features such as external account lookup." : "Haldab usaldusväärsete serverite ühendusi, jagatud saladuste vahetamist ja ja kasutajakontode otsimist ja leidmist selliste liitpilve (födereerimise) lisavõimaluste jaoks, nagu väliste kontode otsing.",
     "Could not add trusted server. Please try again later." : "Usaldatava serveri lisamine ei õnnestunud. Palun proovi lisada hiljem.",
     "Add trusted server" : "Lisa usaldatav server",
     "Server url" : "Serveri võrguaadress",
@@ -23,6 +23,8 @@
     "Failed to delete trusted server. Please try again later." : "Usaldatava serveri kustutamine ei õnnestunud. Palun proovi hiljem uuesti.",
     "Delete" : "Kustuta",
     "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing. It is not necessary to add a server as trusted server in order to create a federated share." : "Liitjagamine võimaldab kontokataloogi vahendamiseks luua ühenduse teiste usaldusväärsete serveritega. Näiteks kasutatakse seda väliste kontode automaatseks täitmiseks ühendatud jagamiseks. Liitjagamise loomiseks ei ole vaja serverit usaldusväärse serverina lisada.",
-    "Each server must validate the other. This process may require a few cron cycles." : "Iga server peab valideerima teise. See protsess võib võtta mitu cron tsüklit."
+    "Each server must validate the other. This process may require a few cron cycles." : "Iga server peab valideerima teise. See protsess võib võtta mitu cron tsüklit.",
+    "Federation allows you to connect with other trusted servers to exchange the account directory." : "Liitjagamine (födereerimine) võimaldab sul kasutajakontode kataloogi vahetamiseks luua ühenduse teiste usaldusväärsete serveritega.",
+    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "Liitjagamine võimaldab kontokataloogi vahendamiseks luua ühenduse teiste usaldusväärsete serveritega. Näiteks kasutatakse seda väliste kontode automaatseks täitmiseks ühendatud jagamiseks."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

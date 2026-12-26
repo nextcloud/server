@@ -12,10 +12,11 @@ namespace OCA\Files_External\Tests\Service;
 use OCA\Files_External\Event\StorageCreatedEvent;
 use OCA\Files_External\Event\StorageDeletedEvent;
 use OCA\Files_External\Event\StorageUpdatedEvent;
+use OCA\Files_External\Service\DBConfigService;
 use OCA\Files_External\Service\GlobalStoragesService;
 use OCP\Files\Events\InvalidateMountCacheEvent;
+use PHPUnit\Framework\Attributes\Group;
 
-#[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class GlobalStoragesServiceTest extends StoragesServiceTestCase {
 	protected function setUp(): void {
 		parent::setUp();
@@ -115,6 +116,7 @@ class GlobalStoragesServiceTest extends StoragesServiceTestCase {
 		];
 	}
 
+	#[Group('DB')]
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'storageDataProvider')]
 	public function testAddStorage($storageParams): void {
 		$storage = $this->makeStorageConfig($storageParams);
@@ -128,6 +130,7 @@ class GlobalStoragesServiceTest extends StoragesServiceTestCase {
 		$this->assertEquals($storage->getBackend(), $newStorage->getBackend());
 		$this->assertEquals($storage->getAuthMechanism(), $newStorage->getAuthMechanism());
 		$this->assertEquals($storage->getBackendOptions(), $newStorage->getBackendOptions());
+		$this->assertSame(1, $newStorage->getMountOption('filesystem_check_changes'));
 		$this->assertEquals($storage->getApplicableUsers(), $newStorage->getApplicableUsers());
 		$this->assertEquals($storage->getApplicableGroups(), $newStorage->getApplicableGroups());
 		$this->assertEquals($storage->getPriority(), $newStorage->getPriority());
@@ -137,6 +140,65 @@ class GlobalStoragesServiceTest extends StoragesServiceTestCase {
 		$this->assertEquals($baseId + 1, $nextStorage->getId());
 	}
 
+	#[Group('DB')]
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'filesystemCheckChangesProvider')]
+	public function testAddStoragePreservesFilesystemCheckChanges(int $value): void {
+		$storage = $this->makeStorageConfig([
+			'mountPoint' => 'mountpoint-' . $value,
+			'backendIdentifier' => 'identifier:\OCA\Files_External\Lib\Backend\SMB',
+			'authMechanismIdentifier' => 'identifier:\Auth\Mechanism',
+			'backendOptions' => [
+				'option1' => 'value1',
+			],
+			'applicableUsers' => [],
+			'applicableGroups' => [],
+			'mountOptions' => [
+				'filesystem_check_changes' => $value,
+			],
+		]);
+
+		$newStorage = $this->service->addStorage($storage);
+		$reloadedStorage = $this->service->getStorage($newStorage->getId());
+
+		$this->assertSame(
+			$value,
+			$reloadedStorage->getMountOption('filesystem_check_changes')
+		);
+	}
+
+	public static function filesystemCheckChangesProvider(): array {
+		return [
+			'never' => [0],
+			'once per request' => [1],
+			'always' => [2],
+		];
+	}
+
+	#[Group('DB')]
+	public function testLoadingMountWithoutFilesystemCheckChangesUsesCompatibilityDefault(): void {
+		$mountId = $this->dbConfig->addMount(
+			'mountpoint',
+			'identifier:\OCA\Files_External\Lib\Backend\SMB',
+			'identifier:\Auth\Mechanism',
+			100,
+			DBConfigService::MOUNT_TYPE_ADMIN
+		);
+
+		$this->dbConfig->addApplicable(
+			$mountId,
+			DBConfigService::APPLICABLE_TYPE_GLOBAL,
+			null
+		);
+
+		$storage = $this->service->getStorage($mountId);
+
+		$this->assertSame(
+			1,
+			$storage->getMountOption('filesystem_check_changes')
+		);
+	}
+
+	#[Group('DB')]
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'storageDataProvider')]
 	public function testUpdateStorage($updatedStorageParams): void {
 		$updatedStorage = $this->makeStorageConfig($updatedStorageParams);
@@ -170,6 +232,7 @@ class GlobalStoragesServiceTest extends StoragesServiceTestCase {
 		$this->assertEquals(0, $newStorage->getStatus());
 	}
 
+	#[Group('DB')]
 	public function testEventsAddStorage(): void {
 		$storage = $this->makeTestStorageData();
 		$storage->setApplicableUsers(['user1']);
@@ -180,6 +243,7 @@ class GlobalStoragesServiceTest extends StoragesServiceTestCase {
 		$this->assertSame($storage, $this->dispatchedEvents[0]->getNewConfig());
 	}
 
+	#[Group('DB')]
 	public function testEventsUpdateStorage(): void {
 		$storage = $this->makeTestStorageData();
 		$storage->setApplicableUsers(['user1']);
@@ -195,6 +259,7 @@ class GlobalStoragesServiceTest extends StoragesServiceTestCase {
 		$this->assertEqualsCanonicalizing(['user1', 'user2'], $this->dispatchedEvents[0]->getNewConfig()->getApplicableUsers());
 	}
 
+	#[Group('DB')]
 	public function testEventsRenameMountPoint(): void {
 		$storage = $this->makeTestStorageData();
 		$storage->setApplicableUsers(['user1', 'user2']);
@@ -211,6 +276,7 @@ class GlobalStoragesServiceTest extends StoragesServiceTestCase {
 		$this->assertEquals('/renamedMountpoint', $this->dispatchedEvents[1]->getNewConfig()->getMountPoint());
 	}
 
+	#[Group('DB')]
 	public function testEventsDeleteStorage(): void {
 		$storage = $this->makeTestStorageData();
 		$storage->setApplicableUsers(['user1']);
@@ -224,6 +290,7 @@ class GlobalStoragesServiceTest extends StoragesServiceTestCase {
 		$this->assertEquals($storage->getId(), $this->dispatchedEvents[0]->getOldConfig()->getId());
 	}
 
+	#[Group('DB')]
 	public function testAuditEvents(): void {
 		$storage = $this->makeTestStorageData();
 		$storage->setApplicableUsers(['user1', 'user2']);

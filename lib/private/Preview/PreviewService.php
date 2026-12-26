@@ -13,6 +13,7 @@ use OC\Preview\Db\Preview;
 use OC\Preview\Db\PreviewMapper;
 use OC\Preview\Storage\StorageFactory;
 use OCP\DB\Exception;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\NotPermittedException;
 use OCP\IDBConnection;
 
@@ -56,7 +57,7 @@ class PreviewService {
 			$qb->select('id', 'file_id', 'storage_id')
 				->from($this->previewMapper->getTableName(), 'p1')
 				->innerJoin('p1', $qb->createFunction('(' . $maxQb->getSQL() . ')'), 'p2', $qb->expr()->eq('p1.id', 'p2.max_id'))
-				->setMaxResults(1000);
+				->setMaxResults(IQueryBuilder::MAX_IN_PARAMETERS);
 
 			$result = $qb->executeQuery();
 
@@ -105,13 +106,15 @@ class PreviewService {
 	}
 
 	/**
+	 * Delete all previews, optionally restricted to an mtime range (both bounds exclusive).
+	 *
 	 * @throws NotPermittedException
 	 * @throws Exception
 	 */
-	public function deleteAll(): void {
+	public function deleteAll(?int $mtimeAfter = null, ?int $mtimeBefore = null): void {
 		$lastId = '0';
 		while (true) {
-			$previews = $this->previewMapper->getPreviews($lastId, PreviewMapper::MAX_CHUNK_SIZE);
+			$previews = $this->previewMapper->getPreviews($lastId, PreviewMapper::MAX_CHUNK_SIZE, mtimeAfter: $mtimeAfter, mtimeBefore: $mtimeBefore);
 			$i = 0;
 
 			// FIXME: Should we use transaction here? Du to the I/O created when

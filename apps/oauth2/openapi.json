@@ -3,7 +3,7 @@
     "info": {
         "title": "oauth2",
         "version": "0.0.1",
-        "description": "Allows OAuth2 compatible authentication from other web applications.",
+        "description": "Allows external applications to access Nextcloud using OAuth 2.0.",
         "license": {
             "name": "agpl"
         }
@@ -70,6 +70,24 @@
                         "name": "redirect_uri",
                         "in": "query",
                         "description": "URI to redirect to after the flow (is only used for legacy ownCloud clients)",
+                        "schema": {
+                            "type": "string",
+                            "default": ""
+                        }
+                    },
+                    {
+                        "name": "code_challenge",
+                        "in": "query",
+                        "description": "PKCE code challenge (optional, RFC 7636 format)",
+                        "schema": {
+                            "type": "string",
+                            "default": ""
+                        }
+                    },
+                    {
+                        "name": "code_challenge_method",
+                        "in": "query",
+                        "description": "PKCE code challenge method. Only \"S256\" is supported. If omitted, RFC 7636 defaults to \"plain\", which is rejected.",
                         "schema": {
                             "type": "string",
                             "default": ""
@@ -153,6 +171,12 @@
                                         "type": "string",
                                         "nullable": true,
                                         "description": "Client secret"
+                                    },
+                                    "code_verifier": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "PKCE code verifier in RFC 7636 format (required if code_challenge was provided, rejected otherwise)"
                                     }
                                 }
                             }

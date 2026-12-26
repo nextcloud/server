@@ -544,6 +544,7 @@ class ThemingController extends Controller {
 			}
 			$description = $info['summary'] ?? '';
 		}
+		$standalone = $this->config->getSystemValueBool('theming.standalone_window.enabled', true);
 		/**
 		 * @var string $description
 		 * @var string $shortName
@@ -552,6 +553,7 @@ class ThemingController extends Controller {
 			'name' => $name,
 			'short_name' => $shortName,
 			'start_url' => $startUrl,
+			'scope' => $this->urlGenerator->getBaseUrl(),
 			'theme_color' => $this->themingDefaults->getColorPrimary(),
 			'background_color' => $this->themingDefaults->getColorPrimary(),
 			'description' => $description,
@@ -570,8 +572,8 @@ class ThemingController extends Controller {
 						'sizes' => '16x16'
 					]
 				],
-			'display_override' => [$this->config->getSystemValueBool('theming.standalone_window.enabled', true) ? 'minimal-ui' : ''],
-			'display' => $this->config->getSystemValueBool('theming.standalone_window.enabled', true) ? 'standalone' : 'browser'
+			'display_override' => $standalone ? ['minimal-ui'] : [],
+			'display' => $standalone ? 'standalone' : 'browser'
 		];
 		$response = new JSONResponse($responseJS);
 		$response->cacheFor(3600);

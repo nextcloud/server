@@ -11,6 +11,8 @@ namespace OC\Sharing;
 
 use Exception;
 use NCU\Sharing\Event\SharesDefaultSetEvent;
+use NCU\Sharing\Event\SharesDeletedEvent;
+use NCU\Sharing\Event\SharesUpdatedEvent;
 use NCU\Sharing\Exception\ShareInvalidException;
 use NCU\Sharing\Exception\ShareOperationForbiddenException;
 use NCU\Sharing\ISharingBackend;
@@ -84,20 +86,25 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 	public function searchRecipients(
 		ShareAccessContext $accessContext, ?array $filterRecipientTypeClasses, string $query, int $limit, int $offset, ?Share $forShare = null,
 	): array {
+		$recipientTypes = $this->registry->getRecipientTypes();
+
+		if ($filterRecipientTypeClasses !== null) {
+			$filterRecipientTypeClasses = array_values(array_filter(array_unique($filterRecipientTypeClasses), fn (string $filterRecipientTypeClass): bool => isset($recipientTypes[$filterRecipientTypeClass])));
+			if ($filterRecipientTypeClasses === []) {
+				return [];
+			}
+		}
+
 		$user = $accessContext->currentUser;
 		if ($query === '' && $user instanceof IUser) {
 			$shareUser = new ShareUser($user->getUID(), null);
 			return $this->backend->getRecommendedRecipients($shareUser, $filterRecipientTypeClasses, $forShare?->id, $limit, $offset);
 		}
 
-		$recipientTypes = $this->registry->getRecipientTypes();
-
 		if ($filterRecipientTypeClasses !== null) {
 			$filteredRecipientTypes = [];
-			foreach (array_unique($filterRecipientTypeClasses) as $recipientTypeClass) {
-				if (($recipientType = $recipientTypes[$recipientTypeClass] ?? null) === null) {
-					throw new RuntimeException('The recipient type is not registered: ' . $recipientTypeClass);
-				}
+			foreach ($filterRecipientTypeClasses as $recipientTypeClass) {
+				$recipientType = $recipientTypes[$recipientTypeClass];
 
 				if (!$recipientType instanceof IShareRecipientTypeSearch) {
 					throw new RuntimeException('The recipient type is not searchable: ' . $recipientTypeClass);
@@ -190,11 +197,16 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 
 		// No need to update the last updated timestamp, because the share will be deleted anyway.
 
-		$this->backend->onOwnerDeleted($owner);
+		$ids = $this->backend->onOwnerDeleted($owner);
+		if ($ids !== []) {
+			$this->eventDispatcher->dispatchTyped(new SharesDeletedEvent($ids));
+		}
 	}
 
 	#[\Override]
 	public function updateShareState(ShareAccessContext $accessContext, Share $share, ShareState $state): Share {
+		$this->assertLocalShare($share);
+
 		$time = $this->getTime();
 		$this->backend->setLastUpdated([$share->id], $time);
 
@@ -230,6 +242,8 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 
 	#[\Override]
 	public function updateShareUserStatus(ShareAccessContext $accessContext, Share $share, ShareUserStatus $userStatus): Share {
+		$this->assertLocalShare($share);
+
 		if (!($currentUser = $accessContext->currentUser) instanceof IUser) {
 			throw new RuntimeException('No user present to update share status for.');
 		}
@@ -267,9 +281,7 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 
 	#[\Override]
 	public function addShareSource(ShareAccessContext $accessContext, Share $share, ShareSource $source): Share {
-		if ($share->owner->instance !== null) {
-			throw new ShareOperationForbiddenException();
-		}
+		$this->assertLocalShare($share);
 
 		// only the owner can add sources, otherwise a user could add sources others don't have access to, which would remove their access
 		$this->validateShareEditPermissions($accessContext, $share, true);
@@ -326,6 +338,8 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 
 	#[\Override]
 	public function removeShareSource(ShareAccessContext $accessContext, Share $share, ShareSource $source): Share {
+		$this->assertLocalShare($share);
+
 		// only the owner can remove sources, to mirror the "add source" permissions
 		$this->validateShareEditPermissions($accessContext, $share, true);
 
@@ -387,6 +401,8 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 
 	#[\Override]
 	public function addShareRecipient(ShareAccessContext $accessContext, Share $share, ShareRecipient $recipient): Share {
+		$this->assertLocalShare($share);
+
 		if (!($currentUser = $accessContext->currentUser) instanceof IUser) {
 			throw new RuntimeException('No current user provided in access context.');
 		}
@@ -475,6 +491,8 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 
 	#[\Override]
 	public function removeShareRecipient(ShareAccessContext $accessContext, Share $share, ShareRecipient $recipient): Share {
+		$this->assertLocalShare($share);
+
 		try {
 			$this->validateShareEditPermissions($accessContext, $share);
 		} catch (ShareOperationForbiddenException) {
@@ -564,6 +582,8 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 
 	#[\Override]
 	public function updateShareRecipientSecret(ShareAccessContext $accessContext, Share $share, ShareRecipient $recipient, string $secret): Share {
+		$this->assertLocalShare($share);
+
 		try {
 			$this->validateShareEditPermissions($accessContext, $share);
 		} catch (ShareOperationForbiddenException) {
@@ -627,6 +647,8 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 
 	#[\Override]
 	public function updateShareProperty(ShareAccessContext $accessContext, Share $share, ShareProperty $property): Share {
+		$this->assertLocalShare($share);
+
 		$this->validateShareEditPermissions($accessContext, $share);
 
 		if (($propertyType = $this->registry->getPropertyTypes()[$property->class] ?? null) === null) {
@@ -640,15 +662,17 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 		$time = $this->getTime();
 		$this->backend->setLastUpdated([$share->id], $time);
 
-		$value = $this->backend->updateShareProperty($share->id, $property);
+		$value = $property->value;
 		if ($propertyType instanceof ISharePropertyTypeModifyValue) {
-			$value = $propertyType->modifyValueOnLoad($value);
+			$value = $propertyType->modifyValueOnSave($this->backend->getSharePropertyValue($share->id, $property->class), $value);
 		}
 
 		$property = new ShareProperty(
 			$property->class,
 			$value,
 		);
+
+		$this->backend->updateShareProperty($share->id, $property);
 
 		$properties = $share->properties;
 		$properties[$property->class] = $property;
@@ -677,6 +701,8 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 
 	#[\Override]
 	public function updateSharePermission(ShareAccessContext $accessContext, Share $share, SharePermission $permission): Share {
+		$this->assertLocalShare($share);
+
 		$this->validateShareEditPermissions($accessContext, $share);
 
 		if (!isset($this->registry->getPermissionTypes()[$permission->class])) {
@@ -720,6 +746,8 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 
 	#[\Override]
 	public function updateShareRecipientPermission(ShareAccessContext $accessContext, Share $share, ShareRecipient $recipient, SharePermission $permission): Share {
+		$this->assertLocalShare($share);
+
 		$time = $this->getTime();
 		$this->backend->setLastUpdated([$share->id], $time);
 
@@ -784,6 +812,8 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 
 	#[\Override]
 	public function selectSharePermissionPreset(ShareAccessContext $accessContext, Share $share, string $permissionPresetClass): Share {
+		$this->assertLocalShare($share);
+
 		$this->validateShareEditPermissions($accessContext, $share);
 
 		if (($this->registry->getPermissionPresetCompatiblePermissionTypeClasses()[$permissionPresetClass] ?? null) === null) {
@@ -827,6 +857,8 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 
 	#[\Override]
 	public function deleteShare(ShareAccessContext $accessContext, Share $share): void {
+		// Deleting a remote share is allowed.
+
 		// No need to update the last updated timestamp, because the share will be deleted anyway.
 
 		$this->validateShareEditPermissions($accessContext, $share);
@@ -837,6 +869,8 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 			'shareId' => $share->id,
 			'owner' => $share->owner->userId,
 		], 'unified_sharing.share.deleted');
+
+		$this->eventDispatcher->dispatchTyped(new SharesDeletedEvent([$share->id]));
 	}
 
 	/**
@@ -861,7 +895,7 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 		?string $lastShareID,
 		?int $limit,
 	): array {
-		return $this->backend->getShares($accessContext, $filterSourceTypeClass, $filterSourceTypeValue, $filterState, $filterUserStatus, $lastShareID, $limit);
+		return $this->backend->getShares($accessContext, null, $filterSourceTypeClass, $filterSourceTypeValue, $filterState, $filterUserStatus, $lastShareID, $limit);
 	}
 
 	#[\Override]
@@ -1070,6 +1104,8 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 			}
 		}
 
+		$this->eventDispatcher->dispatchTyped(new SharesUpdatedEvent(array_map(static fn (Share $share): string => $share->id, $shares)));
+
 		return $shares;
 	}
 
@@ -1085,5 +1121,11 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 		}
 
 		throw new \RuntimeException('invalid date-time');
+	}
+
+	private function assertLocalShare(Share $share): void {
+		if ($share->owner->instance !== null) {
+			throw new RuntimeException('The SharingManager can only modify local shares.');
+		}
 	}
 }

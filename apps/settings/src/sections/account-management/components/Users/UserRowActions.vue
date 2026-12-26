@@ -50,7 +50,7 @@ const enabledActions = computed<UserAction[]>(() => props.actions.filter((action
 			:key="index"
 			:disabled="disabled"
 			:aria-label="text"
-			:icon="icon"
+			:icon="isSvg(icon) ? undefined : icon"
 			closeAfterClick
 			@click="(event) => action(event, { ...user })">
 			{{ text }}

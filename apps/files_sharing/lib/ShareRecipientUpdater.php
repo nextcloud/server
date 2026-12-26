@@ -74,6 +74,16 @@ class ShareRecipientUpdater {
 	 * Validate a single received share for a user
 	 */
 	public function updateForAddedShare(IUser $user, IShare $share): void {
+		// a share for a node the user already received is merged into the existing share mount
+		$existingShareMounts = array_filter(
+			$this->userMountCache->getMountsForFileId($share->getNodeId(), $user->getUID()),
+			fn (ICachedMountInfo $mount) => $mount->getMountProvider() === MountProvider::class && $mount->getRootId() === $share->getNodeId(),
+		);
+		if ($existingShareMounts !== []) {
+			$this->updateForUser($user);
+			return;
+		}
+
 		$target = $this->shareTargetValidator->verifyMountPoint($user, $share, fn ($path) => $this->userMountCache->getMountAtPath($user, $path), [$share]);
 		$mountPoint = $this->getMountPointFromTarget($user, $target);
 

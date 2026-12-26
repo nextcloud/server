@@ -5,7 +5,7 @@ OC.L10N.register(
     "No recent status changes" : "Keine kürzlichen Statusänderungen",
     "In a meeting" : "In einer Besprechung",
     "Commuting" : "Pendelt",
-    "Out sick" : "Krank geschrieben",
+    "Out sick" : "Krankgeschrieben",
     "Vacationing" : "Im Urlaub",
     "Out of office" : "Nicht im Büro",
     "Working remotely" : "Arbeitet aus der Ferne",

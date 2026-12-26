@@ -4,29 +4,51 @@
 -->
 <template>
 	<NcSelectTags
-		v-model="newValue"
+		:modelValue="currentTag"
 		:aria-label-combobox="t('workflowengine', 'Tag')"
+		:fetchTags="false"
+		:options="tags"
 		:limit="null"
 		:multiple="false"
-		@update:modelValue="emitValue()" />
+		passthru
+		@update:modelValue="update" />
 </template>
 
 <script setup lang="ts">
+import type { SystemTag } from '../../helpers/systemTags.ts'
+
 import { t } from '@nextcloud/l10n'
+import { computed, onMounted, ref } from 'vue'
 import NcSelectTags from '@nextcloud/vue/components/NcSelectTags'
 import { useCheckValue } from '../../composables/useCheckValue.ts'
+import { fetchSystemTags } from '../../helpers/systemTags.ts'
+import { logger } from '../../logger.ts'
 
 const props = withDefaults(defineProps<{ modelValue?: string }>(), { modelValue: '' })
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
-const { newValue, emitValue } = useCheckValue<number | null>(
+const tags = ref<SystemTag[]>([])
+
+const { newValue, emitValue } = useCheckValue(
 	() => props.modelValue,
 	(value) => emit('update:modelValue', value),
-	{
-		// NcSelectTags works on numeric tag ids, a rule stores the id as a string
-		parse: (modelValue) => (modelValue === '' ? null : Number.parseInt(modelValue)),
-		format: (value) => String(value || ''),
-	},
 )
+
+const currentTag = computed(() => tags.value.find((tag) => tag.id === newValue.value) ?? null)
+
+/**
+ * @param tag - The selected tag, `null` when the selection was cleared
+ */
+function update(tag: SystemTag | null): void {
+	emitValue(tag?.id ?? '')
+}
+
+onMounted(async () => {
+	try {
+		tags.value = await fetchSystemTags()
+	} catch (error) {
+		logger.error('Failed to load system tags', { error })
+	}
+})
 </script>

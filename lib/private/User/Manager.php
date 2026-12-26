@@ -271,7 +271,11 @@ class Manager extends PublicEmitter implements IUserManager {
 		// since http basic auth doesn't provide a standard way of handling non ascii password we allow password to be urlencoded
 		// we only do this decoding after using the plain password fails to maintain compatibility with any password that happens
 		// to contain urlencoded patterns by "accident".
-		$password = urldecode($password);
+		$decodedPassword = urldecode($password);
+		if ($decodedPassword === $password) {
+			return false;
+		}
+		$password = $decodedPassword;
 
 		foreach ($backends as $backend) {
 			if ($backend instanceof ICheckPasswordBackend || $backend->implementsActions(Backend::CHECK_PASSWORD)) {
@@ -725,8 +729,9 @@ class Manager extends PublicEmitter implements IUserManager {
 	public function getByEmail($email): array {
 		$users = [];
 		$userConfig = $this->getUserConfig();
-		// looking for 'email' only (and not primary_mail) is intentional
-		$userIds = $userConfig->searchUsersByValueString('settings', 'email', $email, caseInsensitive: true);
+		// looking for 'email' only (and not primary_mail) is intentional.
+		// Stored lowercase in the indexed column, so compare that column directly.
+		$userIds = $userConfig->searchUsersByValueString('settings', 'email', strtolower($email));
 		foreach ($userIds as $userId) {
 			$user = $this->get($userId);
 			if ($user !== null) {

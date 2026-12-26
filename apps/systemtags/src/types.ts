@@ -4,7 +4,7 @@
  */
 
 export interface BaseTag {
-	id?: number
+	id?: string
 	userVisible: boolean
 	userAssignable: boolean
 	readonly canAssign: boolean // Computed server-side

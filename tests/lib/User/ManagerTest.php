@@ -27,7 +27,6 @@ use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
-#[Group('DB')]
 class ManagerTest extends TestCase {
 	private IUserManager $manager;
 
@@ -178,6 +177,33 @@ class ManagerTest extends TestCase {
 		$this->manager->registerBackend($backend);
 
 		$this->assertFalse($this->manager->checkPassword("foo\0", 'bar'));
+	}
+
+	public static function dataCheckPasswordUrlDecode(): array {
+		return [
+			'plain' => ['bar', ['bar']],
+			'invalid escape' => ['100%', ['100%']],
+			'plus' => ['a+b', ['a+b', 'a b']],
+			'encoded' => ['p%C3%A4ss', ['p%C3%A4ss', 'päss']],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataCheckPasswordUrlDecode')]
+	public function testCheckPasswordRetriesOnlyWhenDecodingChangesPassword(string $password, array $expectedPasswords): void {
+		$checkedPasswords = [];
+		$backend = $this->createMock(\Test\Util\User\Dummy::class);
+		$backend->method('checkPassword')
+			->willReturnCallback(function (string $loginName, string $password) use (&$checkedPasswords) {
+				$checkedPasswords[] = $password;
+				return false;
+			});
+		$backend->method('implementsActions')
+			->willReturnCallback(fn ($actions) => $actions === BACKEND::CHECK_PASSWORD);
+
+		$this->manager->registerBackend($backend);
+
+		$this->assertFalse($this->manager->checkPassword('foo', $password));
+		$this->assertSame($expectedPasswords, $checkedPasswords);
 	}
 
 	public function testGetOneBackendExists(): void {
@@ -515,6 +541,7 @@ class ManagerTest extends TestCase {
 		$this->assertEquals(7 + 16, $users);
 	}
 
+	#[Group('DB')]
 	public function testCountUsersOnlyDisabled(): void {
 		$this->manager = Server::get(IUserManager::class);
 		// count other users in the db before adding our own
@@ -540,6 +567,7 @@ class ManagerTest extends TestCase {
 		$user4->delete();
 	}
 
+	#[Group('DB')]
 	public function testCountUsersOnlySeen(): void {
 		$this->manager = Server::get(IUserManager::class);
 		// count other users in the db before adding our own
@@ -566,6 +594,7 @@ class ManagerTest extends TestCase {
 		$user4->delete();
 	}
 
+	#[Group('DB')]
 	public function testCallForSeenUsers(): void {
 		$this->manager = Server::get(IUserManager::class);
 		// count other users in the db before adding our own
@@ -600,6 +629,7 @@ class ManagerTest extends TestCase {
 		$user4->delete();
 	}
 
+	#[Group('DB')]
 	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
 	#[\PHPUnit\Framework\Attributes\PreserveGlobalState(enabled: false)]
 	public function testRecentlyActive(): void {
@@ -658,6 +688,7 @@ class ManagerTest extends TestCase {
 		$user5->delete();
 	}
 
+	#[Group('DB')]
 	public function testDeleteUser(): void {
 		/** @var AllConfig&MockObject */
 		$config = $this->getMockBuilder(AllConfig::class)
@@ -689,8 +720,13 @@ class ManagerTest extends TestCase {
 		$userConfig = $this->createMock(IUserConfig::class);
 		$userConfig->expects($this->once())
 			->method('searchUsersByValueString')
-			->with('settings', 'email', 'test@example.com')
-			->willReturnCallback(function () {
+			->willReturnCallback(function (string $app, string $key, string $value, bool $caseInsensitive = false) {
+				// The lookup must compare the indexed column to the lowercased address.
+				// caseInsensitive wraps the column in lower() and the index is not used.
+				$this->assertSame('settings', $app);
+				$this->assertSame('email', $key);
+				$this->assertSame('test@example.com', $value);
+				$this->assertFalse($caseInsensitive);
 				yield 'uid1';
 				yield 'uid99';
 				yield 'uid2';
@@ -712,7 +748,7 @@ class ManagerTest extends TestCase {
 				return $user;
 			});
 
-		$users = $this->manager->getByEmail('test@example.com');
+		$users = $this->manager->getByEmail('Test@Example.com');
 		$this->assertCount(2, $users);
 		$this->assertEquals('uid1', $users[0]->getUID());
 		$this->assertEquals('uid2', $users[1]->getUID());

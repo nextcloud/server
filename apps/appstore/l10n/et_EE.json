@@ -9,13 +9,19 @@
     "Actions" : "Tegevused",
     "Show details" : "Näita üksikasju",
     "is loading…" : "on laadimisel…",
+    "Switch to list view" : "Kasuta loendivaadet",
+    "Switch to grid view" : "Kasuta ruudustikuvaadet",
+    "Relevance" : "Asjakohasus",
+    "Rating" : "Hinnang",
+    "Latest release" : "Viimane versioon",
+    "Alphabetical" : "Tähestikuline",
     "Filter view" : "Filtreeritud vaade",
+    "Sort by" : "Järjestus",
     "Grid size" : "Ruudustikvaade",
     "Small grid size" : "Väike ruudustikuvaade",
     "Medium grid size" : "Keskmine ruudustikuvaade",
     "Large grid size" : "Suur ruudustikuvaade",
     "Show incompatible" : "Näita mitteühilduvaid",
-    "Grid view" : "Ruudustikvaade",
     "Force enable {suite}?" : "Kas võtad sundkorras kasutusele: {suite}?",
     "Enabling {suite} requires force enabling the app. This may cause issues with your Nextcloud instance. Are you sure you want to proceed?" : "Kui võtad „{suite}“ paketi kasutusele, pead seda tegema sundkorras. See võib aga põhjustada sinu Nextcloudi serveris probleeme. Kas oled kindel, et tahad jätkata?",
     "Force enable" : "Võta sundkorras kasutusele",
@@ -158,8 +164,9 @@
     "Could not load apps list. Please try again later." : "Rakenduste loendi laadimine ei õnnestunud. Palun proovi hiljem uuesti.",
     "Could not update the app. Please try again later." : "Rakenduse uuendamine ei õnnestunud. Palun proovi hiljem uuesti.",
     "An error occurred during the request. Unable to proceed." : "Päringu ajal tekkis viga. Jätkamine pole võimalik.",
-    "Could not update an exApp. Please try again later." : "ExApp süsteemirakenduse uuendamine ei õnnestunud. Palun proovi hiljem uuesti.",
     "Could not update {app}. Please try again later." : "„{app}“ rakenduse uuendamine ei õnnestunud. Palun proovi hiljem uuesti.",
-    "Could not update an app. Please try again later." : "Rakenduse uuendamine ei õnnestunud. Palun proovi hiljem uuesti."
+    "Could not update an app. Please try again later." : "Rakenduse uuendamine ei õnnestunud. Palun proovi hiljem uuesti.",
+    "Grid view" : "Ruudustikvaade",
+    "Could not update an exApp. Please try again later." : "ExApp süsteemirakenduse uuendamine ei õnnestunud. Palun proovi hiljem uuesti."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

@@ -31,7 +31,8 @@ const settingsAdminMail = loadState<{
 	smtpSendmailModeOptions: { label: string, id: string }[]
 }>('settings', 'settingsAdminMail')
 
-const initialConfig = loadState<{
+type VerificationMode = 'enabled' | 'disabled' | 'custom'
+const { mail_verification_mode: initialVerificationMode, ...initialConfig } = loadState<{
 	mail_domain: string
 	mail_from_address: string
 	mail_smtpmode: string
@@ -42,10 +43,29 @@ const initialConfig = loadState<{
 	mail_smtpname: string
 	mail_smtppassword: string
 	mail_sendmailmode: string
-
-	mail_noverify: boolean
+	mail_verification_mode: VerificationMode
 }>('settings', 'settingsAdminMailConfig')
 const mailConfig = ref({ ...initialConfig })
+
+const savedVerification = ref<VerificationMode>(initialVerificationMode)
+const verification = ref<VerificationMode>(savedVerification.value)
+const verificationOptions = computed(() => [
+	{ label: t('settings', 'Verify certificate and hostname'), id: 'enabled' as const },
+	{ label: t('settings', 'Disable certificate verification (insecure)'), id: 'disabled' as const },
+	...(savedVerification.value === 'custom'
+		? [{ label: t('settings', 'Custom configuration'), id: 'custom' as const }]
+		: []),
+])
+const selectedVerification = computed({
+	get() {
+		return verificationOptions.value.find((option) => option.id === verification.value)
+	},
+	set(value) {
+		if (value) {
+			verification.value = value.id
+		}
+	},
+})
 
 const smtpMode = computed({
 	get() {
@@ -83,6 +103,9 @@ const testEmailError = ref('')
  * Send a test email to verify the email settings
  */
 async function testEmail() {
+	if (isSaving.value || isSendingTestEmail.value) {
+		return
+	}
 	testEmailError.value = ''
 	isSendingTestEmail.value = true
 	try {
@@ -104,6 +127,9 @@ async function testEmail() {
  * Submit the mail settings form
  */
 async function onSubmit() {
+	if (isSaving.value || isSendingTestEmail.value) {
+		return
+	}
 	isSaving.value = true
 	try {
 		await confirmPassword()
@@ -117,7 +143,12 @@ async function onSubmit() {
 		const config: Record<string, string | boolean> = { ...mailConfig.value }
 		delete config.mail_smtppassword
 		delete config.mail_smtpname
+		const submittedVerification = verification.value
+		if (submittedVerification !== savedVerification.value && submittedVerification !== 'custom') {
+			config.mail_noverify = submittedVerification === 'disabled'
+		}
 		await axios.post(generateUrl('/settings/admin/mailsettings'), config)
+		savedVerification.value = submittedVerification
 
 		testEmailError.value = ''
 	} catch (error) {
@@ -164,9 +195,19 @@ async function onSubmit() {
 					:options="settingsAdminMail.smtpSendmailModeOptions"
 					required />
 
-				<NcCheckboxRadioSwitch v-model="mailConfig.mail_noverify" type="switch">
-					{{ t('settings', 'Disable certificate verification (insecure)') }}
-				</NcCheckboxRadioSwitch>
+				<NcSelect
+					v-if="smtpMode?.id === 'smtp'"
+					v-model="selectedVerification"
+					:inputLabel="t('settings', 'Certificate verification')"
+					:options="verificationOptions"
+					:disabled="isSaving"
+					required />
+				<NcNoteCard v-if="smtpMode?.id === 'smtp' && verification === 'disabled'" type="warning">
+					{{ t('settings', 'Certificate and hostname verification are disabled. An attacker could impersonate the mail server.') }}
+				</NcNoteCard>
+				<NcNoteCard v-if="smtpMode?.id === 'smtp' && verification === 'custom'" type="warning">
+					{{ t('settings', 'Custom certificate verification settings are in use and may be insecure. They will be preserved unless you select another option.') }}
+				</NcNoteCard>
 			</NcFormBox>
 
 			<NcFormGroup :label="t('settings', 'From address')">
@@ -224,7 +265,7 @@ async function onSubmit() {
 
 			<div :class="$style.adminSettingsMailServer__formAction">
 				<NcButton
-					:disabled="isSendingTestEmail"
+					:disabled="isSaving || isSendingTestEmail"
 					variant="success"
 					@click="testEmail">
 					<template v-if="isSendingTestEmail" #icon>
@@ -233,7 +274,7 @@ async function onSubmit() {
 					{{ isSendingTestEmail ? t('settings', 'Sending test email…') : t('settings', 'Send test email') }}
 				</NcButton>
 				<NcButton
-					:disabled="isSaving"
+					:disabled="isSaving || isSendingTestEmail"
 					type="submit"
 					variant="primary">
 					<template v-if="isSaving" #icon>

@@ -136,6 +136,12 @@ SPDX-FileCopyrightText = "2022 Nextcloud GmbH and Nextcloud contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 [[annotations]]
+path = ["dist/assets-manifest.json", "tests/lib/Template/data/assets-manifest/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Nextcloud GmbH and Nextcloud contributors"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+[[annotations]]
 path = ["tests/playwright/tsconfig.json"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Nextcloud GmbH and Nextcloud contributors"
@@ -211,6 +217,12 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 path = ["apps/dav/lib/ExampleContentFiles/exampleContact.vcf", "tests/lib/AppFramework/Middleware/Mock/UseSessionController.php", "tests/lib/AppFramework/Middleware/Security/Mock/BruteForceMiddlewareController.php", "tests/lib/AppFramework/Middleware/Security/Mock/RateLimitingMiddlewareController.php"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2025 Nextcloud GmbH and Nextcloud contributors"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+[[annotations]]
+path = ["tests/data/testimage-disguised-svg.heic"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Nextcloud GmbH and Nextcloud contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 [[annotations]]
@@ -356,3 +368,15 @@ path = "core/img/libreoffice.svg"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2011-2026 The Document Foundation"
 SPDX-License-Identifier = "LicenseRef-TheDocumentFoundationTrademarks"
+
+[[annotations]]
+path = ["core/img/icons/**", "core/img/icons.svg"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Google LLC (icons: Material Symbols)"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "core/img/icons.json"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Nextcloud GmbH and Nextcloud contributors"
+SPDX-License-Identifier = "AGPL-3.0-or-later"

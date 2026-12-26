@@ -74,8 +74,6 @@ OC.L10N.register(
     "User profile Website will be set from the specified attribute" : "Уеб сайтът на потребителския профил ще бъде зададен от определения атрибут",
     "Address Field" : "Поле за Адрес",
     "User profile Address will be set from the specified attribute" : "Адресът на потребителския профил ще бъде зададен от определения атрибут",
-    "Twitter Field" : "Twitter Поле",
-    "User profile Twitter will be set from the specified attribute" : "Потребителският профил вTwitter ще бъде зададен от определения атрибут",
     "Fediverse Field" : "Fediverse Поле",
     "User profile Fediverse will be set from the specified attribute" : "Потребителският профил във Fediverse ще бъде зададен от определения атрибут",
     "Organisation Field" : "Поле за име на Организация",
@@ -102,7 +100,6 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "Възникна неуточнена грешка. Моля, проверете журнала и настройките.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "Невалиден филтър за търсене, вероятно поради проблеми със синтаксиса като нечетен брой отворени и затворени скоби. Моля, проверете.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "Възникна грешка при свързване към LDAP/AD. Моля, проверете хост сървър, порт и идентификационни данни.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Заместителят „ %u“ липсва. Той ще бъде заменен с името за вход при запитване към LDAP/AD.",
     "LDAP/AD Username:" : "LDAP / AD Потребител:",
     "LDAP/AD Email Address:" : "LDAP / AD имейл адрес:",
     "Other Attributes:" : "Други атрибути:",
@@ -133,6 +130,7 @@ OC.L10N.register(
     "Groups" : "Групи",
     "Advanced" : "Допълнителни",
     "Expert" : "Експерт",
+    "Failed to save settings" : "Неуспешно запазване на настройките",
     "Username-LDAP User Mapping" : "Име на потребител-LDAP Потребителско съпоставяне ",
     "Usernames are used to store and assign metadata. In order to precisely identify and recognize users, each LDAP user will have an internal username. This requires a mapping from username to LDAP user. The created username is mapped to the UUID of the LDAP user. Additionally the DN is cached as well to reduce LDAP interaction, but it is not used for identification. If the DN changes, the changes will be found. The internal username is used all over. Clearing the mappings will have leftovers everywhere. Clearing the mappings is not configuration sensitive, it affects all LDAP configurations! Never clear the mappings in a production environment, only in a testing or experimental stage." : "Потребителските имена се използват за съхраняване и присвояване на метаданни. С цел точно идентифициране и разпознаване на потребителите, всеки потребител на LDAP ще има вътрешно име на потребител. Това изисква съпоставяне от име на потребител към потребител на LDAP. Създаденото име на потребител се съпоставя с UUID на потребителя на LDAP. Освен това DN се кешира, за да се намали взаимодействието с LDAP, но не се използва за идентификация. Ако DN се промени, промените ще бъдат намерени. Вътрешното име на потребител се използва навсякъде. Изчистването на съпоставянията ще има остатъци навсякъде. Изчистването на съпоставянията не е чувствително към конфигурацията, засяга всички LDAP конфигурации! Никога не изчиствайте съпоставянията в производствена среда, само в тестов или експериментален етап.",
     "Clear Username-LDAP User Mapping" : "Изчистване на име на потребител-LDAP Потребителско съпоставяне ",
@@ -147,6 +145,9 @@ OC.L10N.register(
     "An error occurred" : "Възникна грешка",
     "Mode switch" : "Превключване на режим",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Превключването на режима ще активира автоматичните LDAP заявки. В зависимост от размера на вашия LDAP може да отнеме известно време. Все още ли искате да превключите режима?",
-    "Confirm" : "Потвърдете"
+    "Confirm" : "Потвърдете",
+    "Twitter Field" : "Twitter Поле",
+    "User profile Twitter will be set from the specified attribute" : "Потребителският профил вTwitter ще бъде зададен от определения атрибут",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Заместителят „ %u“ липсва. Той ще бъде заменен с името за вход при запитване към LDAP/AD."
 },
 "nplurals=2; plural=(n != 1);");

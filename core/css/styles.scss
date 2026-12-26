@@ -6,6 +6,7 @@
 
 @use 'sass:math';
 @use 'variables.scss';
+@use 'functions.scss';
 
 :root {
 	font-size: var(--default-font-size);
@@ -177,12 +178,6 @@ body {
 }
 
 
-/* CONTENT ------------------------------------------------------------------ */
-
-#app-navigation * {
-	box-sizing: border-box;
-}
-
 /* EMPTY CONTENT DISPLAY ------------------------------------------------------------ */
 
 #emptycontent,
@@ -270,10 +265,14 @@ body[dir='rtl'] #dbpassword {
 	position: absolute !important;
 	height: 20px;
 	width: 24px;
-	background-image: var(--icon-toggle-dark);
-	background-repeat: no-repeat;
-	background-position: center;
 	opacity: .3;
+
+	&::after {
+		content: '';
+		display: block;
+		height: 100%;
+		@include functions.icon-mask('../img/actions/toggle.svg');
+	}
 }
 
 /* Feedback for keyboard focus and mouse hover */

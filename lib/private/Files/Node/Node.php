@@ -9,7 +9,6 @@
 namespace OC\Files\Node;
 
 use OC\Files\Filesystem;
-use OC\Files\Utils\PathHelper;
 use OC\Files\View;
 use OCP\Constants;
 use OCP\EventDispatcher\GenericEvent;
@@ -86,10 +85,22 @@ class Node implements INode {
 	}
 
 	/**
+	 * Send the hooks for an operation on nodes inside the files folder of a user
+	 *
+	 * Like the hooks of the View, no hooks are sent for other folders, such as
+	 * the versions or the trash bin of a user.
+	 *
 	 * @param string[] $hooks
+	 * @param INode[]|null $args
 	 */
 	protected function sendHooks($hooks, ?array $args = null) {
 		$args = !empty($args) ? $args : [$this];
+		foreach ($args as $node) {
+			if (preg_match('#^/[^/]+/files(/|$)#', $node->getPath()) !== 1) {
+				return;
+			}
+		}
+
 		/** @var IEventDispatcher $dispatcher */
 		$dispatcher = Server::get(IEventDispatcher::class);
 		foreach ($hooks as $hook) {
@@ -219,12 +230,11 @@ class Node implements INode {
 	}
 
 	/**
-	 * @return int
 	 * @throws InvalidPathException
 	 * @throws NotFoundException
 	 */
 	#[\Override]
-	public function getPermissions() {
+	public function getPermissions(): int {
 		return $this->getFileInfo(false)->getPermissions();
 	}
 
@@ -323,7 +333,7 @@ class Node implements INode {
 	 * @return string
 	 */
 	protected function normalizePath($path) {
-		return PathHelper::normalizePath($path);
+		return Filesystem::normalizePath($path);
 	}
 
 	/**

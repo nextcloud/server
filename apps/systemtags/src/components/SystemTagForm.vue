@@ -115,7 +115,7 @@ const tagProperties = computed((): Omit<Tag, 'id' | 'canAssign'> => {
  *
  * @param tagId - The selected tag ID
  */
-function onSelectTag(tagId: number | null) {
+function onSelectTag(tagId: string | null) {
 	const tag = props.tags.find((search) => search.id === tagId) || null
 	selectedTag.value = tag
 }

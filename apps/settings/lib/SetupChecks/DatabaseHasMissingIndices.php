@@ -83,7 +83,7 @@ class DatabaseHasMissingIndices implements ISetupCheck {
 			$list = $this->l10n->t('Missing indices:');
 			foreach ($missingIndices as $missingIndex) {
 				$processed++;
-				$list .= "\n " . $this->l10n->t('"%s" in table "%s"', [$missingIndex['indexName'], $missingIndex['tableName']]);
+				$list .= "\n " . $this->l10n->t('"%1$s" in table "%2$s"', [$missingIndex['indexName'], $missingIndex['tableName']]);
 				if (count($missingIndices) > $processed) {
 					$list .= ', ';
 				}

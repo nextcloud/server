@@ -13,12 +13,15 @@ use OC\User\User;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\HintException;
+use OCP\IConfig;
 use OCP\Security\Events\ValidatePasswordPolicyEvent;
+use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Class DatabaseTest
  */
-#[\PHPUnit\Framework\Attributes\Group('DB')]
+#[Group('DB')]
 class DatabaseTest extends Backend {
 	/** @var array */
 	private $users;
@@ -93,6 +96,17 @@ class DatabaseTest extends Backend {
 		$this->assertSame($user, $this->backend->checkPassword($user, 'newpass'));
 	}
 
+	public function testGetDisplayLabel(): void {
+		$user = $this->getUser();
+		$this->backend->createUser($user, 'pass1');
+		$this->assertSame('', $this->backend->getDisplayLabel($user));
+
+		$this->backend->setDisplayName($user, 'Display Label');
+		$this->assertSame('Display Label', $this->backend->getDisplayLabel($user));
+
+		$this->assertSame('', $this->backend->getDisplayLabel($this->getUniqueID('missing_')));
+	}
+
 	public function testCreateUserInvalidatesCache(): void {
 		$user1 = $this->getUniqueID('test_');
 		$this->assertFalse($this->backend->userExists($user1));
@@ -154,5 +168,47 @@ class DatabaseTest extends Backend {
 		$user = $this->getUser();
 		$this->backend->createUser($user, $user);
 		self::assertEquals($base + 1, $this->backend->countUsers());
+	}
+
+	public function testEmailIsOnlyALoginName(): void {
+		$user = $this->getUser();
+		$this->backend->createUser($user, 'pass1');
+		$email = "$user@nextcloud.com";
+
+		$config = Server::get(IConfig::class);
+		$config->setUserValue($user, 'settings', 'email', $email);
+
+		try {
+			// The email address can be used to log in ...
+			$this->assertSame($user, $this->backend->checkPassword($email, 'pass1'));
+			$this->assertFalse($this->backend->checkPassword($email, 'pass2'));
+			$this->assertSame($user, $this->backend->getUserNameFromLoginName($email));
+			$this->assertSame($user, $this->backend->getUserNameFromLoginName(strtoupper($user)));
+
+			// ... but it is not a user id
+			$this->assertFalse($this->backend->userExists($email));
+			$this->assertFalse($this->backend->getHome($email));
+			$this->assertTrue($this->backend->userExists($user));
+		} finally {
+			$config->deleteUserValue($user, 'settings', 'email');
+		}
+	}
+
+	public function testEmailLoginAfterUserIdLookup(): void {
+		$user = $this->getUser();
+		$this->backend->createUser($user, 'pass1');
+		$email = "$user@nextcloud.com";
+
+		$config = Server::get(IConfig::class);
+		$config->setUserValue($user, 'settings', 'email', $email);
+
+		try {
+			// Looking the email up as a user id must not poison the login lookup
+			$this->assertFalse($this->backend->userExists($email));
+			$this->assertSame($user, $this->backend->checkPassword($email, 'pass1'));
+			$this->assertSame($user, $this->backend->getUserNameFromLoginName($email));
+		} finally {
+			$config->deleteUserValue($user, 'settings', 'email');
+		}
 	}
 }

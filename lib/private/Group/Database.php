@@ -469,7 +469,7 @@ class Database extends ABackend implements
 	/**
 	 * get the number of disabled users in a group
 	 *
-	 * @param string $search
+	 * @param string $gid
 	 *
 	 * @return int
 	 */
@@ -591,6 +591,11 @@ class Database extends ABackend implements
 			->set('displayname', $query->createNamedParameter($displayName))
 			->where($query->expr()->eq('gid', $query->createNamedParameter($gid)));
 		$query->executeStatement();
+
+		$this->groupCache[$gid] = [
+			'gid' => $gid,
+			'displayname' => $displayName,
+		];
 
 		return true;
 	}

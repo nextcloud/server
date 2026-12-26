@@ -14,9 +14,12 @@ use OCA\Files_Versions\Command\CleanUp;
 use OCA\Files_Versions\Db\VersionsMapper;
 use OCP\Files\Cache\ICache;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Files\IUserFolder;
 use OCP\Files\Storage\IStorage;
+use OCP\IUser;
 use OCP\UserInterface;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
@@ -26,11 +29,11 @@ use Test\TestCase;
  *
  * @package OCA\Files_Versions\Tests\Command
  */
-#[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class CleanupTest extends TestCase {
 	protected Manager&MockObject $userManager;
 	protected IRootFolder&MockObject $rootFolder;
 	protected VersionsMapper&MockObject $versionMapper;
+	protected ISetupManager&MockObject $setupManager;
 	protected CleanUp $cleanup;
 
 	protected function setUp(): void {
@@ -39,15 +42,25 @@ class CleanupTest extends TestCase {
 		$this->rootFolder = $this->createMock(IRootFolder::class);
 		$this->userManager = $this->createMock(Manager::class);
 		$this->versionMapper = $this->createMock(VersionsMapper::class);
+		$this->setupManager = $this->createMock(ISetupManager::class);
 
-		$this->cleanup = new CleanUp($this->rootFolder, $this->userManager, $this->versionMapper);
+		$this->cleanup = new CleanUp($this->rootFolder, $this->userManager, $this->versionMapper, $this->setupManager);
 	}
 
 	/**
 	 * @param boolean $nodeExists
 	 */
+	#[Group('DB')]
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataTestDeleteVersions')]
 	public function testDeleteVersions(bool $nodeExists): void {
+		$user = $this->createMock(IUser::class);
+		$this->userManager->method('get')
+			->with('testUser')
+			->willReturn($user);
+		$this->setupManager->expects($this->once())
+			->method('setupForUser')
+			->with($user);
+
 		$this->rootFolder->expects($this->once())
 			->method('nodeExists')
 			->with('/testUser/files_versions')
@@ -101,7 +114,7 @@ class CleanupTest extends TestCase {
 
 		$instance = $this->getMockBuilder(CleanUp::class)
 			->onlyMethods(['deleteVersions'])
-			->setConstructorArgs([$this->rootFolder, $this->userManager, $this->versionMapper])
+			->setConstructorArgs([$this->rootFolder, $this->userManager, $this->versionMapper, $this->setupManager])
 			->getMock();
 		$instance->expects($this->exactly(count($userIds)))
 			->method('deleteVersions')
@@ -131,7 +144,7 @@ class CleanupTest extends TestCase {
 
 		$instance = $this->getMockBuilder(CleanUp::class)
 			->onlyMethods(['deleteVersions'])
-			->setConstructorArgs([$this->rootFolder, $this->userManager, $this->versionMapper])
+			->setConstructorArgs([$this->rootFolder, $this->userManager, $this->versionMapper, $this->setupManager])
 			->getMock();
 
 		$backend = $this->getMockBuilder(UserInterface::class)

@@ -27,7 +27,6 @@ use OCP\Files\Mount\IMountManager;
  *
  * @package OCA\DAV\Tests\Unit\Connector\Sabre
  */
-#[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class ObjectTreeTest extends \Test\TestCase {
 	public static function copyDataProvider(): array {
 		return [
@@ -78,7 +77,7 @@ class ObjectTreeTest extends \Test\TestCase {
 		$objectTree->expects($this->once())
 			->method('getNodeForPath')
 			->with($this->identicalTo($sourcePath))
-			->willReturn(false);
+			->willReturn($this->createMock(File::class));
 
 		/** @var ObjectTree $objectTree */
 		$mountManager = Filesystem::getMountManager();

@@ -9,6 +9,7 @@
 namespace OCA\DAV\Tests\unit\CardDAV;
 
 use OC\KnownUser\KnownUserService;
+use OC\Search\Filter\DateTimeFilter;
 use OCA\DAV\CalDAV\Federation\FederationSharingService;
 use OCA\DAV\CalDAV\Proxy\ProxyMapper;
 use OCA\DAV\CardDAV\AddressBook;
@@ -16,6 +17,8 @@ use OCA\DAV\CardDAV\CardDavBackend;
 use OCA\DAV\CardDAV\Sharing\Backend;
 use OCA\DAV\CardDAV\Sharing\Service;
 use OCA\DAV\Connector\Sabre\Principal;
+use OCA\DAV\DAV\CustomPropertiesBackend;
+use OCA\DAV\DAV\CustomPropertiesService;
 use OCA\DAV\DAV\RemoteUserPrincipalBackend;
 use OCA\DAV\DAV\Sharing\SharingMapper;
 use OCA\DAV\Exception\UidConflict;
@@ -38,6 +41,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Sabre\DAV\Exception\BadRequest;
 use Sabre\DAV\PropPatch;
+use Sabre\DAV\Xml\Property\Complex;
 use Sabre\VObject\Component\VCard;
 use Sabre\VObject\Property\Text;
 use Test\TestCase;
@@ -177,6 +181,7 @@ class CardDavBackendTest extends TestCase {
 			$this->dispatcher,
 			$this->sharingBackend,
 			$this->config,
+			Server::get(CustomPropertiesService::class),
 		);
 	}
 
@@ -232,6 +237,156 @@ class CardDavBackendTest extends TestCase {
 		}
 
 		parent::tearDown();
+	}
+
+	private function insertProperty(string $userId, string $path, string $name, mixed $value): void {
+		$type = CustomPropertiesBackend::PROPERTY_TYPE_STRING;
+		if (is_object($value)) {
+			$type = CustomPropertiesBackend::PROPERTY_TYPE_OBJECT;
+			$value = str_replace(chr(0), '\x00', serialize($value));
+		}
+
+		$query = $this->db->getQueryBuilder();
+		$query->insert('properties')
+			->values([
+				'userid' => $query->createNamedParameter($userId),
+				'propertypath' => $query->createNamedParameter($path),
+				'propertyname' => $query->createNamedParameter($name),
+				'propertyvalue' => $query->createNamedParameter($value),
+				'valuetype' => $query->createNamedParameter($type, IQueryBuilder::PARAM_INT),
+			])
+			->executeStatement();
+	}
+
+	private function deleteProperties(string ...$userIds): void {
+		$query = $this->db->getQueryBuilder();
+		$query->delete('properties')
+			->where($query->expr()->in('userid', $query->createNamedParameter($userIds, IQueryBuilder::PARAM_STR_ARRAY)))
+			->executeStatement();
+	}
+
+	/**
+	 * Creates an address book of UNIT_TEST_USER shared with UNIT_TEST_USER1 and one owned by UNIT_TEST_USER1
+	 */
+	private function createSharedAndOwnAddressBooks(): void {
+		$this->userManager->method('userExists')
+			->willReturn(true);
+
+		$this->backend->createAddressBook(self::UNIT_TEST_USER, 'sharer-book', ['{DAV:}displayname' => 'Shared']);
+		$this->backend->createAddressBook(self::UNIT_TEST_USER1, 'sharee-book', ['{DAV:}displayname' => 'Own']);
+		$sharerBook = new AddressBook($this->backend, $this->backend->getAddressBooksForUser(self::UNIT_TEST_USER)[0], $this->createMock(IL10N::class));
+		$this->backend->updateShares($sharerBook, [['href' => 'principal:' . self::UNIT_TEST_USER1]], []);
+	}
+
+	private function deleteSharedAndOwnAddressBooks(): void {
+		foreach ($this->backend->getUsersOwnAddressBooks(self::UNIT_TEST_USER1) as $book) {
+			$this->backend->deleteAddressBook($book['id']);
+		}
+		$this->deleteProperties('carddav-unit-test', 'carddav-unit-test1');
+	}
+
+	/**
+	 * @param array[] $addressBooks
+	 * @return array<string, array>
+	 */
+	private function indexByUri(array $addressBooks): array {
+		$indexed = [];
+		foreach ($addressBooks as $addressBook) {
+			$indexed[$addressBook['uri']] = $addressBook;
+		}
+		return $indexed;
+	}
+
+	public function testGetAddressBooksAddsAdditionalProperties(): void {
+		$enabledKey = '{http://owncloud.org/ns}enabled';
+		$displayNameKey = '{DAV:}displayname';
+		$sharedPath = 'addressbooks/users/carddav-unit-test1/sharer-book_shared_by_carddav-unit-test';
+		$ownPath = 'addressbooks/users/carddav-unit-test1/sharee-book';
+
+		$this->createSharedAndOwnAddressBooks();
+		try {
+			// a sharee can override the display name, unlisted properties are never applied
+			$this->insertProperty('carddav-unit-test1', $sharedPath, $enabledKey, '0');
+			$this->insertProperty('carddav-unit-test1', $sharedPath, $displayNameKey, 'Renamed');
+			$this->insertProperty('carddav-unit-test1', $sharedPath, '{abc}def', 'unlisted');
+			// on own address books, stored properties never override the display name
+			$this->insertProperty('carddav-unit-test1', $ownPath, $enabledKey, '0');
+			$this->insertProperty('carddav-unit-test1', $ownPath, $displayNameKey, 'Stored');
+			// properties stored by other users or on cards are not applied
+			$this->insertProperty('carddav-unit-test', $ownPath, $enabledKey, '1');
+			$this->insertProperty('carddav-unit-test1', $sharedPath . '/card.vcf', $enabledKey, '1');
+
+			$books = $this->indexByUri($this->backend->getAddressBooksForUser(self::UNIT_TEST_USER1));
+			$this->assertCount(2, $books);
+
+			$shared = $books['sharer-book_shared_by_carddav-unit-test'];
+			$this->assertSame('0', $shared[$enabledKey]);
+			$this->assertSame('Renamed', $shared[$displayNameKey]);
+			$this->assertArrayNotHasKey('{abc}def', $shared);
+
+			$own = $books['sharee-book'];
+			$this->assertSame('0', $own[$enabledKey]);
+			$this->assertSame('Own', $own[$displayNameKey]);
+
+			$ownBooks = $this->backend->getUsersOwnAddressBooks(self::UNIT_TEST_USER1);
+			$this->assertCount(1, $ownBooks);
+			$this->assertSame('0', $ownBooks[0][$enabledKey]);
+			$this->assertSame('0', $this->backend->getAddressBooksByUri(self::UNIT_TEST_USER1, 'sharee-book')[$enabledKey]);
+
+			// the sharer's view of the address book is not affected
+			$sharerBooks = $this->backend->getAddressBooksForUser(self::UNIT_TEST_USER);
+			$this->assertArrayNotHasKey($enabledKey, $sharerBooks[0]);
+			$this->assertSame('Shared', $sharerBooks[0][$displayNameKey]);
+		} finally {
+			$this->deleteSharedAndOwnAddressBooks();
+		}
+	}
+
+	public function testGetAddressBooksIgnoresInvalidAdditionalProperties(): void {
+		$enabledKey = '{http://owncloud.org/ns}enabled';
+		$displayNameKey = '{DAV:}displayname';
+		$sharedPath = 'addressbooks/users/carddav-unit-test1/sharer-book_shared_by_carddav-unit-test';
+		$ownPath = 'addressbooks/users/carddav-unit-test1/sharee-book';
+
+		$this->createSharedAndOwnAddressBooks();
+		try {
+			$this->insertProperty('carddav-unit-test1', $sharedPath, $displayNameKey, new Complex('<x/>'));
+			$this->insertProperty('carddav-unit-test1', $ownPath, $enabledKey, new Complex('<x/>'));
+
+			$books = $this->indexByUri($this->backend->getAddressBooksForUser(self::UNIT_TEST_USER1));
+
+			$this->assertStringStartsWith('Shared', $books['sharer-book_shared_by_carddav-unit-test'][$displayNameKey]);
+			$this->assertArrayNotHasKey($enabledKey, $books['sharee-book']);
+		} finally {
+			$this->deleteSharedAndOwnAddressBooks();
+		}
+	}
+
+	public function testGetSystemAddressBookForUserAppliesUsersEnabledState(): void {
+		$enabledKey = '{http://owncloud.org/ns}enabled';
+		$createdId = null;
+		if ($this->backend->getAddressBooksByUri('principals/system/system', 'system') === null) {
+			$createdId = $this->backend->createAddressBook('principals/system/system', 'system', []);
+		}
+
+		try {
+			$this->insertProperty('carddav-unit-test', 'addressbooks/users/carddav-unit-test/z-server-generated--system', $enabledKey, '0');
+			$this->insertProperty('carddav-unit-test1', 'addressbooks/users/carddav-unit-test1/z-server-generated--system', $enabledKey, '1');
+			$this->insertProperty('carddav-unit-test2', 'addressbooks/users/carddav-unit-test2/z-server-generated--system', $enabledKey, new Complex('<x/>'));
+
+			$addressBook = $this->backend->getSystemAddressBookForUser(self::UNIT_TEST_USER);
+			$this->assertSame('system', $addressBook['uri']);
+			$this->assertSame('0', $addressBook[$enabledKey]);
+
+			$this->assertSame('1', $this->backend->getSystemAddressBookForUser(self::UNIT_TEST_USER1)[$enabledKey]);
+			$this->assertArrayNotHasKey($enabledKey, $this->backend->getSystemAddressBookForUser('principals/users/carddav-unit-test2'));
+			$this->assertArrayNotHasKey($enabledKey, $this->backend->getSystemAddressBookForUser('principals/users/carddav-unit-test3'));
+		} finally {
+			$this->deleteProperties('carddav-unit-test', 'carddav-unit-test1', 'carddav-unit-test2');
+			if ($createdId !== null) {
+				$this->backend->deleteAddressBook($createdId);
+			}
+		}
 	}
 
 	public function testAddressBookOperations(): void {
@@ -339,7 +494,7 @@ class CardDavBackendTest extends TestCase {
 	public function testCardOperations(): void {
 		/** @var CardDavBackend&MockObject $backend */
 		$backend = $this->getMockBuilder(CardDavBackend::class)
-			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend,$this->config])
+			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class)])
 			->onlyMethods(['updateProperties', 'purgeProperties'])
 			->getMock();
 
@@ -446,7 +601,7 @@ class CardDavBackendTest extends TestCase {
 
 	public function testMultiCard(): void {
 		$this->backend = $this->getMockBuilder(CardDavBackend::class)
-			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend,$this->config])
+			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class)])
 			->onlyMethods(['updateProperties'])
 			->getMock();
 
@@ -500,7 +655,7 @@ class CardDavBackendTest extends TestCase {
 
 	public function testMultipleUIDOnDifferentAddressbooks(): void {
 		$this->backend = $this->getMockBuilder(CardDavBackend::class)
-			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend,$this->config])
+			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class)])
 			->onlyMethods(['updateProperties'])
 			->getMock();
 
@@ -523,7 +678,7 @@ class CardDavBackendTest extends TestCase {
 
 	public function testMoveCardToCollectionWithSameUID(): void {
 		$this->backend = $this->getMockBuilder(CardDavBackend::class)
-			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config])
+			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class)])
 			->onlyMethods(['updateProperties'])
 			->getMock();
 
@@ -545,7 +700,7 @@ class CardDavBackendTest extends TestCase {
 
 	public function testMultipleUIDDenied(): void {
 		$this->backend = $this->getMockBuilder(CardDavBackend::class)
-			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config])
+			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class)])
 			->onlyMethods(['updateProperties'])
 			->getMock();
 
@@ -568,7 +723,7 @@ class CardDavBackendTest extends TestCase {
 
 	public function testNoValidUID(): void {
 		$this->backend = $this->getMockBuilder(CardDavBackend::class)
-			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config])
+			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class)])
 			->onlyMethods(['updateProperties'])
 			->getMock();
 
@@ -586,7 +741,7 @@ class CardDavBackendTest extends TestCase {
 
 	public function testDeleteWithoutCard(): void {
 		$this->backend = $this->getMockBuilder(CardDavBackend::class)
-			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config])
+			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class)])
 			->onlyMethods([
 				'getCardId',
 				'addChange',
@@ -692,9 +847,26 @@ class CardDavBackendTest extends TestCase {
 		$this->assertEmpty($this->backend->getPendingCards($bookId));
 	}
 
+	public function testGetCardsAfterGoesThroughAnAddressBookInBatches(): void {
+		$this->backend->createAddressBook(self::UNIT_TEST_USER, 'Example', []);
+		$this->backend->createAddressBook(self::UNIT_TEST_USER, 'Other', []);
+		$books = $this->backend->getUsersOwnAddressBooks(self::UNIT_TEST_USER);
+		$bookId = (int)$books[0]['id'];
+		foreach ([$this->vcardTest0, $this->vcardTest1, $this->vcardTest2] as $vcard) {
+			$this->backend->createCard($bookId, $this->getUniqueID('card'), $vcard);
+		}
+		$this->backend->createCard((int)$books[1]['id'], $this->getUniqueID('card'), $this->vcardTest0);
+
+		$first = $this->backend->getCardsAfter($bookId, 0, 2);
+		$rest = $this->backend->getCardsAfter($bookId, (int)$first[1]['id'], 2);
+
+		$this->assertSame(['Test', 'Test2'], array_column($first, 'uid'));
+		$this->assertSame(['Test3'], array_column($rest, 'uid'));
+	}
+
 	public function testSyncSupport(): void {
 		$this->backend = $this->getMockBuilder(CardDavBackend::class)
-			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config])
+			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class)])
 			->onlyMethods(['updateProperties'])
 			->getMock();
 
@@ -786,7 +958,7 @@ class CardDavBackendTest extends TestCase {
 		$cardId = 2;
 
 		$backend = $this->getMockBuilder(CardDavBackend::class)
-			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config])
+			->setConstructorArgs([$this->db, $this->principal, $this->userManager, $this->dispatcher, $this->sharingBackend, $this->config, Server::get(CustomPropertiesService::class)])
 			->onlyMethods(['getCardId'])->getMock();
 
 		$backend->expects($this->any())->method('getCardId')->willReturn($cardId);
@@ -910,62 +1082,7 @@ class CardDavBackendTest extends TestCase {
 
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataTestSearch')]
 	public function testSearch(string $pattern, array $properties, array $options, array $expectedUris, array $expectedNeedles): void {
-		$vCards = [];
-
-		$vCards[0] = new VCard();
-		$vCards[0]->add(new Text($vCards[0], 'UID', 'uid-0'));
-		$vCards[0]->add(new Text($vCards[0], 'FN', 'John Doe'));
-		$vCards[0]->add(new Text($vCards[0], 'CLOUD', 'john@nextcloud.com'));
-
-		$vCards[1] = new VCard();
-		$vCards[1]->add(new Text($vCards[1], 'UID', 'uid-1'));
-		$vCards[1]->add(new Text($vCards[1], 'FN', 'John M. Doe'));
-
-		$vCards[2] = new VCard();
-		$vCards[2]->add(new Text($vCards[2], 'UID', 'uid-2'));
-		$vCards[2]->add(new Text($vCards[2], 'FN', 'find without options'));
-		$vCards[2]->add(new Text($vCards[2], 'CLOUD', 'peter_pan@nextcloud.com'));
-
-		$vCardIds = [];
-		$query = $this->db->getQueryBuilder();
-		for ($i = 0; $i < 3; $i++) {
-			$query->insert($this->dbCardsTable)
-				->values(
-					[
-						'addressbookid' => $query->createNamedParameter(0),
-						'carddata' => $query->createNamedParameter($vCards[$i]->serialize(), IQueryBuilder::PARAM_LOB),
-						'uri' => $query->createNamedParameter('uri' . $i),
-						'lastmodified' => $query->createNamedParameter(time()),
-						'etag' => $query->createNamedParameter('etag' . $i),
-						'size' => $query->createNamedParameter(120),
-					]
-				);
-			$query->executeStatement();
-			$vCardIds[] = $query->getLastInsertId();
-		}
-
-		$propertyRows = [
-			[$vCardIds[0], 'FN', 'John Doe'],
-			[$vCardIds[0], 'CLOUD', 'John@nextcloud.com'],
-			[$vCardIds[1], 'FN', 'John M. Doe'],
-			[$vCardIds[2], 'FN', 'find without options'],
-			[$vCardIds[2], 'CLOUD', 'peter_pan@nextcloud.com'],
-		];
-
-		foreach ($propertyRows as [$cardId, $name, $value]) {
-			$query = $this->db->getQueryBuilder();
-			$query->insert($this->dbCardsPropertiesTable)
-				->values(
-					[
-						'addressbookid' => $query->createNamedParameter(0),
-						'cardid' => $query->createNamedParameter($cardId),
-						'name' => $query->createNamedParameter($name),
-						'value' => $query->createNamedParameter($value),
-						'preferred' => $query->createNamedParameter(0),
-					]
-				);
-			$query->executeStatement();
-		}
+		$this->seedSearchCards();
 
 		$result = $this->backend->search(0, $pattern, $properties, $options);
 
@@ -987,6 +1104,81 @@ class CardDavBackendTest extends TestCase {
 				strpos($row['carddata'], $expectedByUri[$row['uri']]),
 				'Returned carddata does not contain expected fragment for ' . $row['uri']
 			);
+		}
+	}
+
+	public function testSearchPaginationUsesCardIdOrder(): void {
+		$this->seedSearchCards();
+
+		$firstPage = $this->backend->search(0, 'john', ['FN'], [
+			'limit' => 1,
+			'offset' => 0,
+		]);
+		$secondPage = $this->backend->search(0, 'john', ['FN'], [
+			'limit' => 1,
+			'offset' => 1,
+		]);
+		$twoResults = $this->backend->search(0, 'john', ['FN'], [
+			'limit' => 2,
+		]);
+
+		self::assertSame(['uri0'], array_column($firstPage, 'uri'));
+		self::assertSame(['uri1'], array_column($secondPage, 'uri'));
+		self::assertSame(['uri0', 'uri1'], array_column($twoResults, 'uri'));
+	}
+
+	private function seedSearchCards(): void {
+		$vCards = [];
+
+		$vCards[0] = new VCard();
+		$vCards[0]->add(new Text($vCards[0], 'UID', 'uid-0'));
+		$vCards[0]->add(new Text($vCards[0], 'FN', 'John Doe'));
+		$vCards[0]->add(new Text($vCards[0], 'CLOUD', 'john@nextcloud.com'));
+
+		$vCards[1] = new VCard();
+		$vCards[1]->add(new Text($vCards[1], 'UID', 'uid-1'));
+		$vCards[1]->add(new Text($vCards[1], 'FN', 'John M. Doe'));
+
+		$vCards[2] = new VCard();
+		$vCards[2]->add(new Text($vCards[2], 'UID', 'uid-2'));
+		$vCards[2]->add(new Text($vCards[2], 'FN', 'find without options'));
+		$vCards[2]->add(new Text($vCards[2], 'CLOUD', 'peter_pan@nextcloud.com'));
+
+		$vCardIds = [];
+		$query = $this->db->getQueryBuilder();
+		for ($i = 0; $i < 3; $i++) {
+			$query->insert($this->dbCardsTable)
+				->values([
+					'addressbookid' => $query->createNamedParameter(0),
+					'carddata' => $query->createNamedParameter($vCards[$i]->serialize(), IQueryBuilder::PARAM_LOB),
+					'uri' => $query->createNamedParameter('uri' . $i),
+					'lastmodified' => $query->createNamedParameter(time()),
+					'etag' => $query->createNamedParameter('etag' . $i),
+					'size' => $query->createNamedParameter(120),
+				]);
+			$query->executeStatement();
+			$vCardIds[] = $query->getLastInsertId();
+		}
+
+		$propertyRows = [
+			[$vCardIds[0], 'FN', 'John Doe'],
+			[$vCardIds[0], 'CLOUD', 'John@nextcloud.com'],
+			[$vCardIds[1], 'FN', 'John M. Doe'],
+			[$vCardIds[2], 'FN', 'find without options'],
+			[$vCardIds[2], 'CLOUD', 'peter_pan@nextcloud.com'],
+		];
+
+		foreach ($propertyRows as [$cardId, $name, $value]) {
+			$query = $this->db->getQueryBuilder();
+			$query->insert($this->dbCardsPropertiesTable)
+				->values([
+					'addressbookid' => $query->createNamedParameter(0),
+					'cardid' => $query->createNamedParameter($cardId),
+					'name' => $query->createNamedParameter($name),
+					'value' => $query->createNamedParameter($value),
+					'preferred' => $query->createNamedParameter(0),
+				]);
+			$query->executeStatement();
 		}
 	}
 
@@ -1056,6 +1248,42 @@ class CardDavBackendTest extends TestCase {
 				'expectedNeedles' => ['John Doe', 'find without options'],
 			],
 		];
+	}
+
+	public static function dataSearchPrincipalUriWithDateFilter(): array {
+		$since = new DateTimeFilter('1960-01-01');
+		$until = new DateTimeFilter('1980-12-31');
+
+		return [
+			'no date filter' => [
+				'options' => ['since' => null, 'until' => null],
+				'expectedUris' => ['birthday.vcf', 'no-birthday.vcf'],
+			],
+			'since' => [
+				'options' => ['since' => $since, 'until' => null],
+				'expectedUris' => ['birthday.vcf'],
+			],
+			'until' => [
+				'options' => ['since' => null, 'until' => $until],
+				'expectedUris' => ['birthday.vcf'],
+			],
+			'since and until' => [
+				'options' => ['since' => $since, 'until' => $until],
+				'expectedUris' => ['birthday.vcf'],
+			],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataSearchPrincipalUriWithDateFilter')]
+	public function testSearchPrincipalUriWithDateFilter(array $options, array $expectedUris): void {
+		$bookId = $this->backend->createAddressBook(self::UNIT_TEST_USER, 'Example', []);
+		$vCard = new VCard(['UID' => 'birthday', 'FN' => 'Test Birthday', 'BDAY' => '19700101']);
+		$this->backend->createCard($bookId, 'birthday.vcf', $vCard->serialize());
+		$this->backend->createCard($bookId, 'no-birthday.vcf', $this->vcardTest0);
+
+		$result = $this->backend->searchPrincipalUri(self::UNIT_TEST_USER, 'Test', ['FN'], $options);
+
+		$this->assertEqualsCanonicalizing($expectedUris, array_column($result, 'uri'));
 	}
 
 	public function testGetCardUri(): void {

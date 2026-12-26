@@ -9,8 +9,8 @@ OC.L10N.register(
     "Could not add server" : "Ezin izan da zerbitzaria gehitu",
     "Trusted servers" : "Zerbitzari fidagarriak",
     "Federation" : "Federazioa",
-    "Federation allows you to connect with other trusted servers to exchange the account directory." : "Federazioak fidagarriak diren beste zerbitzariekin kontu-direktorioa konektatzea ahalbidetzen dizu.",
-    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "Federazioaren bidez fidagarriak diren zerbitzariekin kontu-direktorioa trukatzeko aukera dago. Adibidez, kanpo erabiltzaileak automatikoki betetzeko erabil daiteke, federatze partekatuan. ",
+    "Connects trusted servers to support optional account discovery" : "Zerbitzari fidagarriak konektatzen ditu aukerako kontuen aurkikuntza ahalbidetzeko",
+    "Manages trusted server connections, shared-secret exchange, and account discovery for optional federation features such as external account lookup." : "Zerbitzari fidagarrien konexioak, sekretu partekatuen trukea eta kontuen aurkikuntza kudeatzen ditu, kanpoko kontuen bilaketa bezalako aukerako federazio-eginbideetarako.",
     "Could not add trusted server. Please try again later." : "Ezin izan da gehitu zerbitzari fidagarria. Saiatu beranduago.",
     "Add trusted server" : "Gehitu zerbitzari fidagarria",
     "Server url" : "Zerbitzariaren URLa",
@@ -25,6 +25,8 @@ OC.L10N.register(
     "Failed to delete trusted server. Please try again later." : "Huts egin du zerbitzari fidagarria ezabatu. Saiatu berriro geroago.",
     "Delete" : "Ezabatu",
     "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing. It is not necessary to add a server as trusted server in order to create a federated share." : "Federazioaren bidez fidagarriak diren zerbitzariekin kontu-direktorioa trukatzeko aukera dago. Adibidez, kanpo erabiltzaileak automatikoki betetzeko erabil daiteke, federatze partekatuan. Federatze partekatua egiteko ez da beharrezkoa zerbitzari bat gehitzea zerbitzari fidagarri gisa.",
-    "Each server must validate the other. This process may require a few cron cycles." : "Zerbitzari bakoitza bestea balioztatu behar du. Prozesu honek cron ziklo batzuk beharko ditu."
+    "Each server must validate the other. This process may require a few cron cycles." : "Zerbitzari bakoitza bestea balioztatu behar du. Prozesu honek cron ziklo batzuk beharko ditu.",
+    "Federation allows you to connect with other trusted servers to exchange the account directory." : "Federazioak fidagarriak diren beste zerbitzariekin kontu-direktorioa konektatzea ahalbidetzen dizu.",
+    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "Federazioaren bidez fidagarriak diren zerbitzariekin kontu-direktorioa trukatzeko aukera dago. Adibidez, kanpo erabiltzaileak automatikoki betetzeko erabil daiteke, federatze partekatuan. "
 },
 "nplurals=2; plural=(n != 1);");

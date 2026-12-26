@@ -26,6 +26,7 @@ class ConfigLexicon implements ILexicon {
 	public const SHARE_LINK_PASSWORD_ENFORCED = 'shareapi_enforce_links_password';
 	public const SHARE_LINK_EXPIRE_DATE_DEFAULT = 'shareapi_default_expire_date';
 	public const SHARE_LINK_EXPIRE_DATE_ENFORCED = 'shareapi_enforce_expire_date';
+	public const SHARE_LOOKUP_LABEL_SHOW_EMAIL = 'shareapi_lookup_label_show_email';
 	public const USER_LANGUAGE = 'lang';
 	public const OCM_DISCOVERY_ENABLED = 'ocm_discovery_enabled';
 	public const DAV_REPAIR_REMOVED_BROKEN_PROPERTIES = 'dav_repair_removed_broken_properties';
@@ -45,6 +46,8 @@ class ConfigLexicon implements ILexicon {
 	public const APPSTORE_LINK_SHOWN = 'appstore_link_shown';
 
 	public const INTEGRITY_CHECK_NOTIFIED_RESULT = 'integrity_check_notified_result';
+
+	public const AUTH_TOKEN_EXPIRY_NOTIFIED = 'auth_token_expiry_notified';
 
 	#[\Override]
 	public function getStrictness(): Strictness {
@@ -97,6 +100,12 @@ class ConfigLexicon implements ILexicon {
 					default => false,
 				},
 				definition: 'Enforce expiration date for shares via link or mail'
+			),
+			new Entry(
+				key: self::SHARE_LOOKUP_LABEL_SHOW_EMAIL,
+				type: ValueType::BOOL,
+				defaultRaw: false,
+				definition: 'Show the email address instead of the federated cloud ID in the label of lookup server results (Global Scale)',
 			),
 			new Entry(self::LASTCRON_TIMESTAMP, ValueType::INT, 0, 'timestamp of last cron execution'),
 			new Entry(self::OCM_DISCOVERY_ENABLED, ValueType::BOOL, true, 'enable/disable OCM'),
@@ -154,6 +163,7 @@ class ConfigLexicon implements ILexicon {
 			new Entry(self::USER_LANGUAGE, ValueType::STRING, definition: 'language'),
 			new Entry(self::USER_LOCALE, ValueType::STRING, definition: 'locale'),
 			new Entry(self::USER_TIMEZONE, ValueType::STRING, definition: 'timezone'),
+			new Entry(self::AUTH_TOKEN_EXPIRY_NOTIFIED, ValueType::ARRAY, [], 'last expiry notification sent per auth token id', lazy: true),
 		];
 	}
 }

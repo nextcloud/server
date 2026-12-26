@@ -398,11 +398,11 @@ OC.L10N.register(
     "Share not found" : "Berbagi tidak ditemukan",
     "Back to %s" : "Kembali ke %s",
     "Add to your Nextcloud" : "Tambahkan ke Nextcloud Anda",
+    "Cannot share with a disabled account." : "Tidak dapat berbagi dengan akun yang tidak aktif.",
     "Group sharing is disabled by the administrator" : "Berbagi grup dinonaktifkan oleh administrator",
     "Public link sharing is disabled by the administrator" : "Pembagian tautan publik dinonaktifkan oleh administrator",
     "Sharing %1$s failed because the back end does not allow shares from type %2$s" : "Berbagi %1$s gagal karena back end tidak mengizinkan berbagi dari tipe %2$s",
     "Public upload disabled by the administrator" : "Pengunggahan publik dinonaktifkan oleh administrator",
-    "Tokens must contain at least 1 character and may only contain letters, numbers, or a hyphen" : "Token harus berisi setidaknya 1 karakter dan hanya boleh berisi huruf, angka, atau tanda hubung",
     "Remove email" : "Hapus email",
     "Set the public share link token to something easy to remember or generate a new token. It is not recommended to use a guessable token for shares which contain sensitive information." : "Tetapkan token tautan berbagi publik menjadi sesuatu yang mudah diingat atau buat token baru. Tidak disarankan menggunakan token yang mudah ditebak untuk berbagi yang berisi informasi sensitif."
 },

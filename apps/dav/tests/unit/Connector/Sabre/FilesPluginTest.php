@@ -27,19 +27,20 @@ use OCP\IConfig;
 use OCP\IPreview;
 use OCP\IRequest;
 use OCP\IUserSession;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Sabre\DAV\INode;
 use Sabre\DAV\PropFind;
 use Sabre\DAV\PropPatch;
 use Sabre\DAV\Server;
 use Sabre\DAV\Tree;
+use Sabre\HTTP\Request;
 use Sabre\HTTP\RequestInterface;
 use Sabre\HTTP\Response;
 use Sabre\HTTP\ResponseInterface;
 use Sabre\Xml\Service;
 use Test\TestCase;
 
-#[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class FilesPluginTest extends TestCase {
 
 	private Tree&MockObject $tree;
@@ -293,6 +294,7 @@ class FilesPluginTest extends TestCase {
 		$this->assertSame('["share","read","write"]', $propFind->get(FilesPlugin::OCM_SHARE_PERMISSIONS_PROPERTYNAME));
 	}
 
+	#[Group('DB')]
 	public function testGetPropertiesStorageNotAvailable(): void {
 		/** @var File&MockObject $node */
 		$node = $this->createTestNode(File::class);
@@ -696,6 +698,28 @@ class FilesPluginTest extends TestCase {
 			});
 
 		$this->plugin->httpGet($request, $response);
+	}
+
+	public function testDownloadHeadersKeepContentDispositionOfOtherPlugins(): void {
+		$node = $this->createMock(File::class);
+		$node->method('getName')
+			->willReturn('file.txt.d1796644689');
+		$this->tree->method('getNodeForPath')
+			->with('trashbin/alice/trash/file.txt.d1796644689')
+			->willReturn($node);
+
+		// FilesPlugin is registered before the plugins of other apps
+		$server = new Server($this->tree);
+		$this->plugin->initialize($server);
+		$server->on('afterMethod:GET', function (RequestInterface $request, ResponseInterface $response): void {
+			$response->addHeader('Content-Disposition', 'attachment; filename="file.txt"');
+		});
+
+		$response = new Response();
+		$server->emit('afterMethod:GET', [new Request('GET', '/trashbin/alice/trash/file.txt.d1796644689'), $response]);
+
+		$this->assertSame(['attachment; filename="file.txt"'], $response->getHeaderAsArray('Content-Disposition'));
+		$this->assertSame(['no'], $response->getHeaderAsArray('X-Accel-Buffering'));
 	}
 
 	public function testHasPreview(): void {

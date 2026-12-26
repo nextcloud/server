@@ -7,17 +7,21 @@
     "Use backup code" : "Utiliser un code de récupération",
     "Two factor backup codes" : "Codes de récupération pour l’authentification à deux facteurs",
     "A two-factor auth backup codes provider" : "Un fournisseur de codes de récupération pour l’authentification à deux facteurs",
-    "An error occurred while generating your backup codes" : "Une erreur est survenue lors de la génération de vos codes de récupération",
-    "Backup codes have been generated. {used} of {total} codes have been used." : "Les codes de récupération ont été générés. Nombre de codes utilisés : {used} sur {total}.",
-    "These are your backup codes. Please save and/or print them as you will not be able to read the codes again later." : "Ce sont vos codes de récupération. Veuillez les enregistrer et/ou les imprimer, car vous ne pourrez plus les consulter par la suite.",
+    "New backup codes" : "Nouveaux codes de récupération",
     "List of backup codes" : "Liste des codes de récupération",
+    "These are your backup codes. Please save and/or print them as you will not be able to read the codes again later." : "Ce sont vos codes de récupération. Veuillez les enregistrer et/ou les imprimer, car vous ne pourrez plus les consulter par la suite.",
+    "Print" : "Imprimer",
+    "Download" : "Télécharger",
+    "_{used} out of the {total} current codes has been used. Regenerating invalidates the old codes._::_{used} out of the {total} current codes have been used. Regenerating invalidates the old codes._" : ["{used} code sur les {total} actuels a été utilisé. Régénérer des codes invalide les anciens.","{used} codes sur les {total} actuels ont été utilisés. Régénérer des codes invalide les anciens.","{used} codes sur les {total} actuels ont été utilisés. Régénérer des codes invalide les anciens."],
+    "An error occurred while generating your backup codes" : "Une erreur est survenue lors de la génération de vos codes de récupération",
     "Regenerate backup codes" : "Régénérer les codes de récupération",
-    "Print backup codes" : "Imprimer les codes de récupération",
-    "Save backup codes" : "Enregistrer les codes de récupération",
-    "If you regenerate backup codes, you automatically invalidate old codes." : "Si vous régénérez les codes de récupération, vous invalidez automatiquement les anciens codes.",
     "{name} backup codes" : "Codes de récupération de {name}",
     "Unable to open a new tab for printing" : "Impossible d’ouvrir un nouvel onglet pour l’impression",
     "Use one of the backup codes you saved when setting up two-factor authentication." : "Utilisez l'un des codes de récupération que vous avez enregistrés lors de la configuration de l'authentification à deux facteurs.",
-    "Submit" : "Soumettre"
+    "Submit" : "Soumettre",
+    "Backup codes have been generated. {used} of {total} codes have been used." : "Les codes de récupération ont été générés. Nombre de codes utilisés : {used} sur {total}.",
+    "Print backup codes" : "Imprimer les codes de récupération",
+    "Save backup codes" : "Enregistrer les codes de récupération",
+    "If you regenerate backup codes, you automatically invalidate old codes." : "Si vous régénérez les codes de récupération, vous invalidez automatiquement les anciens codes."
 },"pluralForm" :"nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

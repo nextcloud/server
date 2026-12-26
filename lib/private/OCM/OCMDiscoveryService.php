@@ -51,6 +51,8 @@ use Psr\Log\LoggerInterface;
 final class OCMDiscoveryService implements IOCMDiscoveryService {
 	private ICache $cache;
 	public const string API_VERSION = '1.1.2';
+	/** Largest remote discovery document accepted (bytes), as it is cached. */
+	private const int MAX_DISCOVERY_SIZE = 64 * 1024;
 	private ?IOCMProvider $localProvider = null;
 	/** @var array<string, IOCMProvider> */
 	private array $remoteProviders = [];
@@ -137,7 +139,11 @@ final class OCMDiscoveryService implements IOCMDiscoveryService {
 				try {
 					$response = $client->get($url, $options);
 					if ($response->getStatusCode() === Http::STATUS_OK) {
-						$body = $response->getBody();
+						$responseBody = (string)$response->getBody();
+						if (strlen($responseBody) > self::MAX_DISCOVERY_SIZE) {
+							throw new OCMProviderException('discovery document too large');
+						}
+						$body = $responseBody;
 						$status = $response->getStatusCode();
 						// update provider with data returned by the request
 						$provider->import(json_decode($body, true, 8, JSON_THROW_ON_ERROR) ?? []);
@@ -288,6 +294,37 @@ final class OCMDiscoveryService implements IOCMDiscoveryService {
 			throw new IncomingRequestException('Invalid signature');
 		}
 		return null;
+	}
+
+	/**
+	 * @inheritDoc
+	 *
+	 * @throws IncomingRequestException
+	 * @since 36.0.0
+	 */
+	#[\Override]
+	public function getIncomingSignedRequestFromDomain(string $senderDomain): IIncomingSignedRequest {
+		try {
+			$origin = $this->signatureManager->extractIdentityFromUri('https://' . $senderDomain);
+			$signedRequest = $this->signatureManager->getIncomingSignedRequest($this->signatoryManager, null, $origin);
+		} catch (IdentityNotFoundException $e) {
+			throw new IncomingRequestException('invalid sender domain: ' . $senderDomain, previous: $e);
+		} catch (SignatureNotFoundException|SignatoryNotFoundException $e) {
+			$this->logger->debug('remote does not support signed request', ['exception' => $e]);
+			// as per OCM spec, sender should make HTTP request using httpsig
+			throw new IncomingRequestException('Unsigned request', previous: $e);
+		} catch (SignatureException $e) {
+			$this->logger->warning('wrongly signed request', ['exception' => $e]);
+			throw new IncomingRequestException('Invalid signature');
+		}
+
+		if ($signedRequest->getOrigin() !== $origin) {
+			throw new IncomingRequestException(
+				'sender domain ' . $origin . ' does not match signed origin ' . $signedRequest->getOrigin()
+			);
+		}
+
+		return $signedRequest;
 	}
 
 	/**

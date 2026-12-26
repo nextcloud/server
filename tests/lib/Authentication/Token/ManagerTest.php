@@ -211,6 +211,18 @@ class ManagerTest extends TestCase {
 		$this->assertEquals([$t1, $t2], $result);
 	}
 
+	public function testGetAllTokensByUser(): void {
+		$t1 = new PublicKeyToken();
+		$t2 = new PublicKeyToken();
+
+		$this->getAutoMock(PublicKeyTokenProvider::class)
+			->method('getAllTokensByUser')
+			->with('uid')
+			->willReturn([$t1, $t2]);
+
+		$this->assertEquals([$t1, $t2], $this->manager->getAllTokensByUser('uid'));
+	}
+
 	public function testRenewSessionTokenPublicKey(): void {
 		$this->getAutoMock(PublicKeyTokenProvider::class)->expects($this->once())
 			->method('renewSessionToken')
@@ -319,7 +331,7 @@ class ManagerTest extends TestCase {
 
 		$this->getAutoMock(PublicKeyTokenProvider::class)
 			->expects($this->once())
-			->method('getTokenByUser')
+			->method('getAllTokensByUser')
 			->with('theUser')
 			->willReturn([$t1, $t2]);
 
@@ -350,7 +362,7 @@ class ManagerTest extends TestCase {
 
 		$this->getAutoMock(PublicKeyTokenProvider::class)
 			->expects($this->once())
-			->method('getTokenByUser')
+			->method('getAllTokensByUser')
 			->with('theUser')
 			->willReturn([$t1, $t2, $t3]);
 		$this->getAutoMock(PublicKeyTokenProvider::class)

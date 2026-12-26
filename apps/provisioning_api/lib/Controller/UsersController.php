@@ -37,6 +37,7 @@ use OCP\AppFramework\OCS\OCSNotFoundException;
 use OCP\AppFramework\OCSController;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Group\ISubAdmin;
 use OCP\HintException;
 use OCP\IAppConfig;
@@ -100,6 +101,7 @@ class UsersController extends AUserDataOCSController {
 		private IAppManager $appManager,
 		private IAppConfig $appConfig,
 		GroupDisplayNameCache $groupDisplayNameCache,
+		private ISetupManager $setupManager,
 	) {
 		parent::__construct(
 			$appName,
@@ -634,6 +636,11 @@ class UsersController extends AUserDataOCSController {
 				throw new OCSException($this->l10n->t('User creation failed'), 111);
 			}
 
+			if ($groups !== []) {
+				// Make sure we init the Filesystem for the user, in case we need to init some group shares.
+				$this->setupManager->setupForUser($newUser);
+			}
+
 			$this->logger->info('Successful addUser call with userid: ' . $userid, ['app' => 'ocs_api']);
 			foreach ($groups as $group) {
 				$this->groupManager->get($group)->addUser($newUser);
@@ -1163,9 +1170,7 @@ class UsersController extends AUserDataOCSController {
 
 		// Apply remaining changes — all fully validated, setters won't throw
 		if ($displayName !== null) {
-			// OC\User\User::setDisplayName() rejects empty strings (!empty check),
-			// so "clear display name" means "reset to userId" — the default.
-			$targetUser->setDisplayName($displayName !== '' ? $displayName : $userId);
+			$targetUser->setDisplayName($displayName);
 		}
 
 		if ($email !== null) {
@@ -1505,6 +1510,11 @@ class UsersController extends AUserDataOCSController {
 					}
 
 					$mailCollection->addPropertyWithDefaults($value);
+					$property = $mailCollection->getPropertyByValue($value);
+					if ($property && $targetUser->getUID() !== $currentLoggedInUser->getUID()) {
+						// mails set by an admin for another user are auto-verified
+						$property->setLocallyVerified(IAccountManager::VERIFIED);
+					}
 					$this->accountManager->updateAccount($userAccount);
 				} else {
 					throw new OCSException('', 101);

@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\DAV\Tests\unit\Connector\Sabre;
 
 use Firebase\JWT\JWT;
+use OC\Files\SetupManager;
 use OC\OCM\OCMSignatoryManager;
 use OC\User\Session;
 use OCA\DAV\Connector\Sabre\BearerAuth;
@@ -20,12 +21,12 @@ use OCP\IUserSession;
 use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IManager as IShareManager;
 use OCP\Share\IShare;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Sabre\HTTP\RequestInterface;
 use Sabre\HTTP\ResponseInterface;
 use Test\TestCase;
 
-#[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class BearerAuthTest extends TestCase {
 	private const KEY_ID = 'https://local.example.com/index.php/ocm#signature';
 	private const ISSUER = 'https://local.example.com';
@@ -39,6 +40,7 @@ class BearerAuthTest extends TestCase {
 
 	private IShareManager&MockObject $shareManager;
 	private OCMSignatoryManager&MockObject $ocmSignatoryManager;
+	private SetupManager&MockObject $setupManager;
 
 	/** Private key matching the JWK Set served by $ocmSignatoryManager. */
 	private string $jwksPrivateKeyPem = '';
@@ -53,12 +55,14 @@ class BearerAuthTest extends TestCase {
 		$this->shareManager = $this->createMock(IShareManager::class);
 		$this->ocmSignatoryManager = $this->createMock(OCMSignatoryManager::class);
 		$this->ocmSignatoryManager->method('getLocalJwks')->willReturn([$this->generateJwk()]);
+		$this->setupManager = $this->createMock(SetupManager::class);
 
 		$this->bearerAuth = new BearerAuth(
 			$this->userSession,
 			$this->session,
 			$this->request,
 			$this->config,
+			setupManager: $this->setupManager,
 		);
 	}
 
@@ -159,6 +163,7 @@ class BearerAuthTest extends TestCase {
 			allowOcmAccessToken: $allowOcmAccessToken,
 			shareManager: $this->shareManager,
 			ocmSignatoryManager: $this->ocmSignatoryManager,
+			setupManager: $this->setupManager,
 		);
 	}
 
@@ -172,6 +177,7 @@ class BearerAuthTest extends TestCase {
 		$this->assertFalse($this->bearerAuth->validateBearerToken('Token'));
 	}
 
+	#[Group('DB')]
 	public function testValidateBearerToken(): void {
 		$this->userSession
 			->expects($this->once())
@@ -187,6 +193,10 @@ class BearerAuthTest extends TestCase {
 			->expects($this->once())
 			->method('getUser')
 			->willReturn($user);
+		$this->setupManager
+			->expects($this->once())
+			->method('setupForUser')
+			->with($user);
 
 		$this->assertSame('principals/users/admin', $this->bearerAuth->validateBearerToken('Token'));
 	}

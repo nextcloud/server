@@ -169,19 +169,15 @@ class UserConfig implements IUserConfig {
 	#[\Override]
 	public function hasKey(string $userId, string $app, string $key, ?bool $lazy = false): bool {
 		$this->assertParams($userId, $app, $key);
+		$this->matchAndApplyLexiconDefinition($userId, $app, $key, $lazy);
 		$this->loadConfig($userId, $lazy);
-		$this->matchAndApplyLexiconDefinition($userId, $app, $key);
 
 		if ($lazy === null) {
 			$appCache = $this->getValues($userId, $app);
 			return isset($appCache[$key]);
 		}
 
-		if ($lazy) {
-			return isset($this->lazyCache[$userId][$app][$key]);
-		}
-
-		return isset($this->fastCache[$userId][$app][$key]);
+		return $this->keyExistsInCache($userId, $app, $key, $lazy);
 	}
 
 	/**
@@ -253,16 +249,17 @@ class UserConfig implements IUserConfig {
 	#[\Override]
 	public function isLazy(string $userId, string $app, string $key): bool {
 		$this->matchAndApplyLexiconDefinition($userId, $app, $key);
+		$this->assertParams($userId, $app, $key);
 
 		// there is a huge probability the non-lazy config are already loaded
 		// meaning that we can start by only checking if a current non-lazy key exists
-		if ($this->hasKey($userId, $app, $key, false)) {
+		if ($this->keyExistsInCache($userId, $app, $key, false)) {
 			// meaning key is not lazy.
 			return false;
 		}
 
 		// as key is not found as non-lazy, we load and search in the lazy config
-		if ($this->hasKey($userId, $app, $key, true)) {
+		if ($this->keyExistsInCache($userId, $app, $key, true)) {
 			return true;
 		}
 
@@ -334,7 +331,13 @@ class UserConfig implements IUserConfig {
 	 * @param bool $lazy search within lazy loaded config
 	 * @param ValueType|null $typedAs enforce type for the returned values
 	 *
-	 * @return array<string, string|int|float|bool|array> [appId => value]
+	 * @return (
+	 *      $typedAs is ValueType::INT ? array<string, int> : (
+	 *      $typedAs is ValueType::FLOAT ? array<string, float> : (
+	 *      $typedAs is ValueType::BOOL ? array<string, bool> : (
+	 *      $typedAs is ValueType::ARRAY ? array<string, array> : (
+	 *      $typedAs is ValueType ? array<string, string> :
+	 *      array<string, string|int|float|bool|array>))))) [appId => value]
 	 * @since 31.0.0
 	 */
 	#[\Override]
@@ -355,11 +358,10 @@ class UserConfig implements IUserConfig {
 				$entry = $cache[$app][$key];
 				try {
 					$value = $this->getDecryptedSensitiveValue($userId, $app, $key, $entry);
-					$value = $this->convertTypedValue($value, $typedAs ?? $entry->getType());
 				} catch (IncorrectTypeException|UnknownKeyException) {
 					$value = $entry->getRawValue();
 				}
-				$values[$app] = $value;
+				$values[$app] = $this->convertTypedValue($value, $typedAs ?? $entry->getType());
 			}
 		}
 
@@ -374,7 +376,13 @@ class UserConfig implements IUserConfig {
 	 * @param ValueType|null $typedAs enforce type for the returned values
 	 * @param array|null $userIds limit to a list of user ids
 	 *
-	 * @return array<string, string|int|float|bool|array> [userId => value]
+	 * @return (
+	 *      $typedAs is ValueType::INT ? array<string, int> : (
+	 *      $typedAs is ValueType::FLOAT ? array<string, float> : (
+	 *      $typedAs is ValueType::BOOL ? array<string, bool> : (
+	 *      $typedAs is ValueType::ARRAY ? array<string, array> : (
+	 *      $typedAs is ValueType ? array<string, string> :
+	 *      array<string, string|int|float|bool|array>))))) [userId => value]
 	 * @since 31.0.0
 	 */
 	#[\Override]
@@ -398,12 +406,7 @@ class UserConfig implements IUserConfig {
 		$executeAndStoreValue = function (IQueryBuilder $qb) use (&$values, $typedAs): IResult {
 			$result = $qb->executeQuery();
 			while ($row = $result->fetchAssociative()) {
-				$value = $row['configvalue'];
-				try {
-					$value = $this->convertTypedValue($value, $typedAs ?? ValueType::from((int)$row['type']));
-				} catch (IncorrectTypeException) {
-				}
-				$values[$row['userid']] = $value;
+				$values[$row['userid']] = $this->convertTypedValue($row['configvalue'], $typedAs ?? ValueType::from((int)$row['type']));
 			}
 			return $result;
 		};
@@ -598,7 +601,7 @@ class UserConfig implements IUserConfig {
 		string $default = '',
 		?bool $lazy = false,
 	): string {
-		$this->matchAndApplyLexiconDefinition($userId, $app, $key);
+		$this->matchAndApplyLexiconDefinition($userId, $app, $key, $lazy);
 		try {
 			$lazy ??= $this->isLazy($userId, $app, $key);
 		} catch (UnknownKeyException) {
@@ -1185,11 +1188,11 @@ class UserConfig implements IUserConfig {
 			value:$value,
 			crypto:$this->crypto,
 		);
-		-		$sensitive = $newEntry->isSensitive();
+		$sensitive = $newEntry->isSensitive();
 		if ($newEntry->isSensitive() || ($this->hasKey($userId, $app, $key, $lazy) && $this->isSensitive($userId, $app, $key, $lazy))) {
 			$newEntry->setSensitive(true);
 		}
-		$value = $newEntry->getDecryptedSensitiveValue();
+		$value = $newEntry->getRawValue();
 		$flags = $newEntry->getFlags();
 
 		// if requested, we fill the 'indexed' field with current value
@@ -1305,27 +1308,27 @@ class UserConfig implements IUserConfig {
 			$update->executeStatement();
 		}
 
-		$this->dispatcher->dispatchTyped(new UserConfigChangedEvent($userId, $app, $key, $value, $oldValue));
-
 		if ($refreshCache) {
 			$this->clearCache($userId);
-			return true;
+		} else {
+			// update local cache
+			$entry = new UserConfigEntry(
+				value: $value,
+				type: $type,
+				flags: $flags,
+				crypto:$this->crypto,
+			);
+			if ($lazy) {
+				/** @psalm-suppress InvalidArgument https://github.com/vimeo/psalm/issues/6350 */
+				$this->lazyCache[$userId][$app][$key] = $entry;
+			} else {
+				/** @psalm-suppress InvalidArgument https://github.com/vimeo/psalm/issues/6350 */
+				$this->fastCache[$userId][$app][$key] = $entry;
+			}
 		}
 
-		// update local cache
-		$entry = new UserConfigEntry(
-			value: $value,
-			type: $type,
-			flags: $flags,
-			crypto:$this->crypto,
-		);
-		if ($lazy) {
-			/** @psalm-suppress InvalidArgument https://github.com/vimeo/psalm/issues/6350 */
-			$this->lazyCache[$userId][$app][$key] = $entry;
-		} else {
-			/** @psalm-suppress InvalidArgument https://github.com/vimeo/psalm/issues/6350 */
-			$this->fastCache[$userId][$app][$key] = $entry;
-		}
+		// dispatched once the cache is updated, so listeners read the new value
+		$this->dispatcher->dispatchTyped(new UserConfigChangedEvent($userId, $app, $key, $value, $oldValue));
 
 		return true;
 	}
@@ -1798,7 +1801,6 @@ class UserConfig implements IUserConfig {
 	 * @param string $prefKey assert config key fit in database
 	 * @param bool $allowEmptyUser
 	 * @param bool $allowEmptyApp $app can be empty string
-	 * @param ValueType|null $valueType assert value type is only one type
 	 * @throws InvalidArgumentException if userId, app, or prefKey is invalid (too long, or empty string)
 	 */
 	private function assertParams(
@@ -1957,13 +1959,25 @@ class UserConfig implements IUserConfig {
 				return in_array(strtolower($value), ['1', 'true', 'yes', 'on'], true);
 			case ValueType::ARRAY:
 				try {
-					return json_decode($value, true, flags: JSON_THROW_ON_ERROR);
+					$decoded = json_decode($value, true, flags: JSON_THROW_ON_ERROR);
 				} catch (JsonException) {
-					// ignoreable
+					$decoded = null;
 				}
-				break;
+				return is_array($decoded) ? $decoded : [];
 		}
 		return $value;
+	}
+
+	/**
+	 * Probe the loaded caches for a config key, without applying the lexicon.
+	 * Used internally where re-entering hasKey() would recurse through the lexicon lookup.
+	 */
+	private function keyExistsInCache(string $userId, string $app, string $key, bool $lazy): bool {
+		$this->loadConfig($userId, $lazy);
+		if ($lazy) {
+			return isset($this->lazyCache[$userId][$app][$key]);
+		}
+		return isset($this->fastCache[$userId][$app][$key]);
 	}
 
 	private function getDecryptedSensitiveValue(string $userId, string $app, string $key, UserConfigEntry $entry): string {
@@ -2029,7 +2043,7 @@ class UserConfig implements IUserConfig {
 		}
 
 		$enforcedValue = $this->config->getSystemValue('lexicon.default.userconfig.enforced', [])[$app][$key] ?? false;
-		if (!$enforcedValue && $this->hasKey($userId, $app, $key, $lazy)) {
+		if (!$enforcedValue && $this->keyExistsInCache($userId, $app, $key, $lazy)) {
 			// if key exists there should be no need to extract default
 			return true;
 		}
@@ -2068,7 +2082,7 @@ class UserConfig implements IUserConfig {
 	 * manage ConfigLexicon behavior based on strictness set in IConfigLexicon
 	 *
 	 * @param Strictness|null $strictness
-	 * @param string $line
+	 * @param string $configAppKey
 	 *
 	 * @return bool TRUE if conflict can be fully ignored
 	 * @throws UnknownKeyException

@@ -57,6 +57,10 @@ const { adminGroup, recentGroup, disabledGroup } = useFormatGroups(groups)
 const settings = computed(() => usersStore.serverData)
 /** True if the current user is a (delegated) admin */
 const isAdminOrDelegatedAdmin = computed(() => settings.value.isAdmin || settings.value.isDelegatedAdmin)
+/** The server stops counting the accounts of subadmins at this limit */
+const SUBADMIN_USER_COUNT_LIMIT = 999
+/** True if the overall user count is only a lower bound */
+const isUserCountCapped = computed(() => !isAdminOrDelegatedAdmin.value && userCount.value >= SUBADMIN_USER_COUNT_LIMIT)
 
 /**
  * Open the new-user form dialog
@@ -98,7 +102,11 @@ function showNewUserMenu() {
 					<NcIconSvgWrapper :path="mdiAccountOutline" />
 				</template>
 				<template #counter>
-					<NcCounterBubble v-if="userCount" :type="!selectedGroup ? 'highlighted' : undefined" :count="userCount" />
+					<NcCounterBubble
+						v-if="userCount"
+						:type="!selectedGroup ? 'highlighted' : undefined"
+						:count="isUserCountCapped ? `${SUBADMIN_USER_COUNT_LIMIT}+` : userCount"
+						:raw="isUserCountCapped" />
 				</template>
 			</NcAppNavigationItem>
 

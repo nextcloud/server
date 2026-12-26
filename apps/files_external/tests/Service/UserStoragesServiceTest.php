@@ -81,7 +81,11 @@ class UserStoragesServiceTest extends StoragesServiceTestCase {
 		$this->assertEquals($storage->getBackend(), $newStorage->getBackend());
 		$this->assertEquals($storage->getAuthMechanism(), $newStorage->getAuthMechanism());
 		$this->assertEquals($storage->getBackendOptions(), $newStorage->getBackendOptions());
-		$this->assertSame($storage->getMountOptions(), $newStorage->getMountOptions());
+		$expectedMountOptions = $storage->getMountOptions();
+		$actualMountOptions = $newStorage->getMountOptions();
+		ksort($expectedMountOptions);
+		ksort($actualMountOptions);
+		$this->assertSame($expectedMountOptions, $actualMountOptions);
 		$this->assertEquals(0, $newStorage->getStatus());
 
 		$this->assertDispatchedEvents([StorageCreatedEvent::class, InvalidateMountCacheEvent::class]);

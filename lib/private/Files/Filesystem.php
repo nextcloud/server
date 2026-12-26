@@ -39,6 +39,12 @@ class Filesystem {
 	public static bool $loaded = false;
 
 	/**
+	 * @psalm-suppress ImpureStaticProperty Only used to avoid registering event
+	 *   handlers more than once.
+	 */
+	private static ?\WeakReference $eventDispatcherRef = null;
+
+	/**
 	 * @psalm-suppress ImpureStaticProperty This class has a reset method
 	 */
 	private static ?View $defaultInstance = null;
@@ -247,7 +253,7 @@ class Filesystem {
 	 */
 	public static function getMountPoint($path) {
 		if (!self::$mounts) {
-			\OC_Util::setupFS();
+			Server::get(SetupManager::class)->setupForCurrentUser();
 		}
 		$mount = self::$mounts->find($path);
 		return $mount->getMountPoint();
@@ -261,7 +267,7 @@ class Filesystem {
 	 */
 	public static function getMountPoints($path) {
 		if (!self::$mounts) {
-			\OC_Util::setupFS();
+			Server::get(SetupManager::class)->setupForCurrentUser();
 		}
 		$result = [];
 		$mounts = self::$mounts->findIn($path);
@@ -329,10 +335,14 @@ class Filesystem {
 		self::$defaultInstance = new View($root);
 		/** @var IEventDispatcher $eventDispatcher */
 		$eventDispatcher = Server::get(IEventDispatcher::class);
-		$eventDispatcher->addListener(FilesystemTornDownEvent::class, function (): void {
-			self::$defaultInstance = null;
-			self::$loaded = false;
-		});
+		// register listeners once per dispatcher instance
+		if (self::$eventDispatcherRef?->get() !== $eventDispatcher) {
+			self::$eventDispatcherRef = \WeakReference::create($eventDispatcher);
+			$eventDispatcher->addListener(FilesystemTornDownEvent::class, function (): void {
+				self::$defaultInstance = null;
+				self::$loaded = false;
+			});
+		}
 
 		self::initMountManager();
 
@@ -387,7 +397,7 @@ class Filesystem {
 	 * @deprecated 36.0.0 Use {@see \OCP\Files\ISetupManager::tearDown()} instead.
 	 */
 	public static function tearDown() {
-		\OC_Util::tearDownFS();
+		Server::get(SetupManager::class)->tearDown();
 	}
 
 	/**
@@ -413,7 +423,7 @@ class Filesystem {
 	 */
 	public static function mount($class, $arguments, $mountpoint) {
 		if (!self::$mounts) {
-			\OC_Util::setupFS();
+			Server::get(SetupManager::class)->setupForCurrentUser();
 		}
 		$mount = new MountPoint($class, $mountpoint, $arguments, self::getLoader());
 		self::$mounts->addMount($mount);
@@ -643,19 +653,16 @@ class Filesystem {
 		}
 
 		//add leading slash, if it is already there we strip it anyway
-		$path = '/' . $path;
+		$path = '/' . str_replace('\\', '/', $path);
 
-		$patterns = [
-			'#\\\\#s',       // no windows style '\\' slashes
-			'#/\.(/\.)*/#s', // remove '/./'
-			'#\//+#s',       // remove sequence of slashes
-			'#/\.$#s',       // remove trailing '/.'
-		];
-
+		// remove '/./' segments, duplicate slashes and a trailing '/.'
 		do {
-			$count = 0;
-			$path = preg_replace($patterns, '/', $path, -1, $count);
-		} while ($count > 0);
+			$previous = $path;
+			$path = str_replace(['/./', '//', chr(0)], ['/', '/', ''], $path);
+			if (str_ends_with($path, '/.')) {
+				$path = substr($path, 0, -1);
+			}
+		} while ($path !== $previous);
 
 		//remove trailing slash
 		if ($stripTrailingSlash && strlen($path) > 1) {

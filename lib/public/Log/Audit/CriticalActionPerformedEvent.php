@@ -42,7 +42,7 @@ class CriticalActionPerformedEvent extends Event {
 		bool $obfuscateParameters = false,
 		?string $operation = null) {
 		parent::__construct();
-		if ($operation !== null && !preg_match('/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/', $operation)) {
+		if ($operation !== null && !preg_match('/^[a-z][a-z0-9_-]*\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/', $operation)) {
 			throw new \InvalidArgumentException('Operation "' . $operation . '" is not in the form app.entity.action');
 		}
 		$this->logMessage = $logMessage;

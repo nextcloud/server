@@ -560,6 +560,8 @@ class Request implements \ArrayAccess, \Countable, IRequest {
 							if (preg_match('/^\[(.+?)\](?::\d+)?$/', $IP, $matches) && isset($matches[1])) {
 								$IP = $matches[1];
 							}
+							// Strip the zone of link-local addresses (fe80::1%eth0)
+							$IP = explode('%', $IP, 2)[0];
 						} elseif ($colons === 1) {
 							// IPv4 with port
 							$IP = substr($IP, 0, strpos($IP, ':'));
@@ -572,6 +574,8 @@ class Request implements \ArrayAccess, \Countable, IRequest {
 						if (filter_var($IP, FILTER_VALIDATE_IP) !== false) {
 							return $IP;
 						}
+
+						return $remoteAddress;
 					}
 				}
 			}
@@ -798,7 +802,7 @@ class Request implements \ArrayAccess, \Countable, IRequest {
 	#[\Override]
 	public function getFormat(): ?string {
 		$format = $this->getParam('format');
-		if ($format !== null) {
+		if (is_string($format)) {
 			return $format;
 		}
 

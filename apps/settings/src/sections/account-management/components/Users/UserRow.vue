@@ -8,6 +8,11 @@ import type { LanguageOption, QuotaOption } from '../../../../components/Users/u
 import type { IUser, UserAction } from '../../../../views/user-types.d.ts'
 import type { ServerData } from '../../store/users.ts'
 
+import svgAccountCheckOutline from '@mdi/svg/svg/account-check-outline.svg?raw'
+import svgAccountOffOutline from '@mdi/svg/svg/account-off-outline.svg?raw'
+import svgCellphoneRemove from '@mdi/svg/svg/cellphone-remove.svg?raw'
+import svgEmailOutline from '@mdi/svg/svg/email-outline.svg?raw'
+import svgTrashCanOutline from '@mdi/svg/svg/trash-can-outline.svg?raw'
 import { getCurrentUser } from '@nextcloud/auth'
 import { showSuccess } from '@nextcloud/dialogs'
 import { formatFileSize, parseFileSize } from '@nextcloud/files'
@@ -169,24 +174,24 @@ const userQuota = computed(() => {
 const userActions = computed(() => {
 	const actions: UserAction[] = [
 		{
-			icon: 'icon-delete',
+			icon: svgTrashCanOutline,
 			text: t('settings', 'Delete account'),
 			action: deleteUser,
 		},
 		{
-			icon: 'icon-delete',
+			icon: svgCellphoneRemove,
 			text: t('settings', 'Disconnect all devices and delete local data'),
 			action: wipeUserDevices,
 		},
 		{
-			icon: props.user.enabled ? 'icon-close' : 'icon-add',
+			icon: props.user.enabled ? svgAccountOffOutline : svgAccountCheckOutline,
 			text: props.user.enabled ? t('settings', 'Disable account') : t('settings', 'Enable account'),
 			action: enableDisableUser,
 		},
 	]
 	if (props.user.email !== null && props.user.email !== '') {
 		actions.push({
-			icon: 'icon-mail',
+			icon: svgEmailOutline,
 			text: t('settings', 'Resend welcome email'),
 			action: sendWelcomeMail,
 		})

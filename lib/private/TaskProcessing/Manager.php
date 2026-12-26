@@ -31,6 +31,7 @@ use OCP\Files\GenericFileException;
 use OCP\Files\IAppData;
 use OCP\Files\InvalidPathException;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Files\Node;
 use OCP\Files\NotPermittedException;
 use OCP\Files\SimpleFS\ISimpleFile;
@@ -126,6 +127,13 @@ class Manager implements IManager {
 
 	public const MAX_TASK_AGE_SECONDS = 60 * 60 * 24 * 31 * 6; // 6 months
 
+	/** Minimum time a running task may go without any update before it is considered stuck */
+	public const STUCK_TASK_MIN_TIMEOUT_SECONDS = 60 * 60;
+	/** A running task is considered stuck after this many times its provider's expected runtime without any update */
+	public const STUCK_TASK_EXPECTED_RUNTIME_FACTOR = 4;
+	/** Maximum number of stuck tasks failed in one call to failStuckTasks, also used as the page size when looking for them */
+	public const STUCK_TASK_BATCH_SIZE = 100;
+
 	private const string TASK_TYPES_CACHE_KEY = 'available_task_types_v3';
 	private const string TASK_TYPE_IDS_CACHE_KEY = 'available_task_type_ids';
 
@@ -170,6 +178,7 @@ class Manager implements IManager {
 		private IFactory $l10nFactory,
 		private ITimeFactory $timeFactory,
 		private IRemoteHostValidator $remoteHostValidator,
+		private ISetupManager $setupManager,
 	) {
 		$this->appData = $appDataFactory->get('core');
 		$this->distributedCache = $cacheFactory->createDistributed('task_processing::');
@@ -1069,6 +1078,9 @@ class Manager implements IManager {
 		} else {
 			$user = $this->userManager->get($userId);
 		}
+		if ($user === null) {
+			return false;
+		}
 
 		$guestsAllowed = $this->appConfig->getValueString('core', 'ai.taskprocessing_guests', 'false');
 		if ($guestsAllowed === 'true' || !class_exists(UserBackend::class) || !($user->getBackend() instanceof UserBackend)) {
@@ -1258,11 +1270,79 @@ class Manager implements IManager {
 		}
 	}
 
+	/**
+	 * Fail running tasks that have not been updated for so long that their worker has most likely died.
+	 *
+	 * Every progress report and intermediate output bumps a task's last update time,
+	 * so the time since the last update is how long the worker has been silent.
+	 *
+	 * @param int $limit Maximum number of tasks to mark as failed; the rest are left for the next call
+	 * @return int The number of tasks that were marked as failed
+	 * @throws \OCP\TaskProcessing\Exception\Exception
+	 */
+	public function failStuckTasks(int $limit = self::STUCK_TASK_BATCH_SIZE): int {
+		$now = $this->timeFactory->now()->getTimestamp();
+		$error = 'The task was running for too long without any update. The worker processing it has most likely died.';
+		$timeouts = [];
+		$failedTasks = 0;
+		$lastId = 0;
+		try {
+			do {
+				$taskEntities = $this->taskMapper->findRunningNotUpdatedSince($now - self::STUCK_TASK_MIN_TIMEOUT_SECONDS, $lastId, $limit);
+				foreach ($taskEntities as $taskEntity) {
+					$lastId = $taskEntity->getId();
+					if ($failedTasks >= $limit) {
+						return $failedTasks;
+					}
+					$taskTypeId = $taskEntity->getType();
+					$timeouts[$taskTypeId] ??= $this->getStuckTaskTimeout($taskTypeId);
+					if ($taskEntity->getLastUpdated() >= $now - $timeouts[$taskTypeId]) {
+						continue;
+					}
+					$userId = $taskEntity->getUserId();
+					$user = $userId !== null ? $this->userManager->get($userId) : null;
+					$userFacingError = $this->l10nFactory->get('core', $this->l10nFactory->getUserLanguage($user))
+						->t('The task took too long and was aborted.');
+					if (!$this->taskMapper->failRunningTask($taskEntity, $error, $userFacingError)) {
+						continue;
+					}
+					$failedTasks++;
+					$this->logger->warning('A TaskProcessing ' . $taskTypeId . ' task with id ' . $taskEntity->getId() . ' was marked as failed, because it was running without any update for more than ' . $timeouts[$taskTypeId] . ' seconds.');
+					try {
+						$task = $taskEntity->toPublicTask();
+					} catch (\JsonException $e) {
+						$this->logger->error('Could not parse the TaskProcessing task with id ' . $taskEntity->getId() . ' after marking it as failed, so no one was notified', ['exception' => $e]);
+						continue;
+					}
+					$this->notifyTaskStatus($task, Task::STATUS_FAILED);
+					$this->runWebhook($task);
+					$this->dispatcher->dispatchTyped(new TaskFailedEvent($task, $error));
+				}
+			} while (count($taskEntities) === $limit && $failedTasks < $limit);
+		} catch (\OCP\DB\Exception $e) {
+			throw new \OCP\TaskProcessing\Exception\Exception('There was a problem failing stuck tasks', 0, $e);
+		}
+		return $failedTasks;
+	}
+
+	/**
+	 * @return int The number of seconds a running task of the given type may go without any update
+	 */
+	private function getStuckTaskTimeout(string $taskTypeId): int {
+		try {
+			$expectedRuntime = $this->getPreferredProvider($taskTypeId)->getExpectedRuntime();
+		} catch (\OCP\TaskProcessing\Exception\Exception) {
+			// The provider is gone, so nothing will finish this task anymore
+			return self::STUCK_TASK_MIN_TIMEOUT_SECONDS;
+		}
+		return max(self::STUCK_TASK_MIN_TIMEOUT_SECONDS, self::STUCK_TASK_EXPECTED_RUNTIME_FACTOR * $expectedRuntime);
+	}
+
 	#[\Override]
 	public function setTaskProgress(int $id, float $progress): bool {
 		// TODO: Not sure if we should rather catch the exceptions of getTask here and fail silently
 		$task = $this->getTask($id);
-		if ($task->getStatus() === Task::STATUS_CANCELLED) {
+		if ($task->getStatus() !== Task::STATUS_SCHEDULED && $task->getStatus() !== Task::STATUS_RUNNING) {
 			return false;
 		}
 		// only set the start time if the task is going from scheduled to running
@@ -1351,6 +1431,10 @@ class Manager implements IManager {
 		$task = $this->getTask($id);
 		if ($task->getStatus() === Task::STATUS_CANCELLED) {
 			$this->logger->info('A TaskProcessing ' . $task->getTaskTypeId() . ' task with id ' . $id . ' finished but was cancelled in the mean time. Moving on without storing result.');
+			return;
+		}
+		if ($task->getStatus() !== Task::STATUS_SCHEDULED && $task->getStatus() !== Task::STATUS_RUNNING) {
+			$this->logger->info('A TaskProcessing ' . $task->getTaskTypeId() . ' task with id ' . $id . ' finished but had already ended in the mean time. Moving on without storing result.');
 			return;
 		}
 		if ($error !== null) {
@@ -1493,8 +1577,9 @@ class Manager implements IManager {
 	 * @throws GenericFileException|LockedException|NotPermittedException|ValidationException|UnauthorizedException
 	 */
 	public function fillInputFileData(?string $userId, array $input, ...$specs): array {
-		if ($userId !== null) {
-			\OC_Util::setupFS($userId);
+		$user = $userId !== null ? $this->userManager->get($userId) : null;
+		if ($user !== null) {
+			$this->setupManager->setupForUser($user);
 		}
 		$newInputOutput = [];
 		$spec = array_reduce($specs, fn ($carry, $spec) => $carry + $spec, []);
@@ -1577,10 +1662,11 @@ class Manager implements IManager {
 	#[\Override]
 	public function getTasks(
 		?string $userId, ?string $taskTypeId = null, ?string $appId = null, ?string $customId = null,
-		?int $status = null, ?int $scheduleAfter = null, ?int $endedBefore = null,
+		?int $status = null, ?int $scheduleAfter = null, ?int $endedBefore = null, ?int $limit = null,
+		bool $includeIO = true,
 	): array {
 		try {
-			$taskEntities = $this->taskMapper->findTasks($userId, $taskTypeId, $appId, $customId, $status, $scheduleAfter, $endedBefore);
+			$taskEntities = $this->taskMapper->findTasks($userId, $taskTypeId, $appId, $customId, $status, $scheduleAfter, $endedBefore, $limit, $includeIO);
 			return array_map(fn ($taskEntity): Task => $taskEntity->toPublicTask(), $taskEntities);
 		} catch (\OCP\DB\Exception $e) {
 			throw new \OCP\TaskProcessing\Exception\Exception('There was a problem finding the tasks', 0, $e);

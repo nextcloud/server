@@ -12,6 +12,7 @@ namespace OCA\Settings\Tests\Controller;
 use OC\Authentication\WebAuthn\Db\PublicKeyCredentialEntity;
 use OC\Authentication\WebAuthn\Manager;
 use OCA\Settings\Controller\WebAuthnController;
+use OCP\AppFramework\Http;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IRequest;
 use OCP\ISession;
@@ -31,11 +32,13 @@ class WebAuthnControllerTest extends TestCase {
 	private ISession&MockObject $session;
 	private IEventDispatcher&MockObject $eventDispatcher;
 	private WebAuthnController $controller;
+	private bool $webAuthnAvailable = true;
 
 	protected function setUp(): void {
 		parent::setUp();
 
 		$this->manager = $this->createMock(Manager::class);
+		$this->manager->method('isWebAuthnAvailable')->willReturnCallback(fn (): bool => $this->webAuthnAvailable);
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->session = $this->createMock(ISession::class);
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
@@ -94,6 +97,34 @@ class WebAuthnControllerTest extends TestCase {
 			->with($this->callback(fn (CriticalActionPerformedEvent $event): bool => $event->getOperation() === 'auth.webauthn_device.removed'
 				&& $event->getParameters() === ['deviceId' => 17]
 				&& $event->getLogMessage() === 'WebAuthn device with ID "%s" was removed'));
+
+		$this->controller->deleteRegistration(17);
+	}
+
+	public function testStartRegistrationRefusedWhenDisabled(): void {
+		$this->webAuthnAvailable = false;
+		$this->manager->expects($this->never())->method('startRegistration');
+
+		$response = $this->controller->startRegistration();
+
+		$this->assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
+	}
+
+	public function testFinishRegistrationRefusedWhenDisabled(): void {
+		$this->webAuthnAvailable = false;
+		$this->session->method('exists')->willReturn(true);
+		$this->manager->expects($this->never())->method('finishRegister');
+		$this->eventDispatcher->expects($this->never())->method('dispatchTyped');
+
+		$response = $this->controller->finishRegistration('My key', '{}');
+
+		$this->assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
+	}
+
+	public function testDeleteRegistrationAllowedWhenDisabled(): void {
+		$this->webAuthnAvailable = false;
+		$this->userSession->method('getUser')->willReturn($this->createMock(IUser::class));
+		$this->manager->expects($this->once())->method('deleteRegistration');
 
 		$this->controller->deleteRegistration(17);
 	}

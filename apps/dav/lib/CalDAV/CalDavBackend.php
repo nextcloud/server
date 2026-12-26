@@ -17,6 +17,8 @@ use OCA\DAV\CalDAV\Federation\FederatedCalendarEntity;
 use OCA\DAV\CalDAV\Federation\FederatedCalendarMapper;
 use OCA\DAV\CalDAV\Sharing\Backend;
 use OCA\DAV\Connector\Sabre\Principal;
+use OCA\DAV\DAV\CustomPropertiesBackend;
+use OCA\DAV\DAV\CustomPropertiesService;
 use OCA\DAV\DAV\Sharing\IShareable;
 use OCA\DAV\Events\CachedCalendarObjectCreatedEvent;
 use OCA\DAV\Events\CachedCalendarObjectDeletedEvent;
@@ -133,6 +135,11 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 */
 	public const MAX_DATE = '2038-01-01';
 
+	/** Seconds the earliest time zone (UTC+14) is ahead of UTC */
+	private const int FLOATING_TIME_MAX_OFFSET_AHEAD = 14 * 3600;
+	/** Seconds the latest time zone (UTC-12) is behind UTC */
+	private const int FLOATING_TIME_MAX_OFFSET_BEHIND = 12 * 3600;
+
 	public const ACCESS_PUBLIC = 4;
 	public const CLASSIFICATION_PUBLIC = 0;
 	public const CLASSIFICATION_PRIVATE = 1;
@@ -163,13 +170,13 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @var array
 	 */
 	public array $subscriptionPropertyMap = [
-		'{DAV:}displayname' => ['displayname', 'string'],
-		'{http://apple.com/ns/ical/}refreshrate' => ['refreshrate', 'string'],
-		'{http://apple.com/ns/ical/}calendar-order' => ['calendarorder', 'int'],
-		'{http://apple.com/ns/ical/}calendar-color' => ['calendarcolor', 'string'],
-		'{http://calendarserver.org/ns/}subscribed-strip-todos' => ['striptodos', 'bool'],
-		'{http://calendarserver.org/ns/}subscribed-strip-alarms' => ['stripalarms', 'string'],
-		'{http://calendarserver.org/ns/}subscribed-strip-attachments' => ['stripattachments', 'string'],
+		'{DAV:}displayname' => ['displayname', 'string', 100],
+		'{http://apple.com/ns/ical/}refreshrate' => ['refreshrate', 'string', 10],
+		'{http://apple.com/ns/ical/}calendar-order' => ['calendarorder', 'int', 0],
+		'{http://apple.com/ns/ical/}calendar-color' => ['calendarcolor', 'string', 255],
+		'{http://calendarserver.org/ns/}subscribed-strip-todos' => ['striptodos', 'bool', 0],
+		'{http://calendarserver.org/ns/}subscribed-strip-alarms' => ['stripalarms', 'bool', 0],
+		'{http://calendarserver.org/ns/}subscribed-strip-attachments' => ['stripattachments', 'bool', 0],
 	];
 
 	/**
@@ -220,6 +227,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 		private IConfig $config,
 		private Sharing\Backend $calendarSharingBackend,
 		private FederatedCalendarMapper $federatedCalendarMapper,
+		private CustomPropertiesService $customPropertiesService,
 		ICacheFactory $cacheFactory,
 		private bool $legacyEndpoint = false,
 	) {
@@ -461,7 +469,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			}
 			$result->closeCursor();
 
-			return array_values($calendars);
+			return $this->addAdditionalPropertiesToCalendars(array_values($calendars));
 		}, $this->db);
 	}
 
@@ -510,7 +518,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			}
 		}
 		$stmt->closeCursor();
-		return array_values($calendars);
+		return $this->addAdditionalPropertiesToCalendars(array_values($calendars));
 	}
 
 	/**
@@ -677,6 +685,8 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 		$calendar = $this->rowToCalendar($row, $calendar);
 		$calendar = $this->addOwnerPrincipalToCalendar($calendar);
 		$calendar = $this->addResourceTypeToCalendar($row, $calendar);
+
+		[$calendar] = $this->addAdditionalPropertiesToCalendars([$calendar]);
 
 		return $calendar;
 	}
@@ -3065,9 +3075,14 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 
 		$propertiesBoolean = ['striptodos', 'stripalarms', 'stripattachments'];
 
-		foreach ($this->subscriptionPropertyMap as $xmlName => [$dbName, $type]) {
+		foreach ($this->subscriptionPropertyMap as $xmlName => [$dbName, $type, $length]) {
 			if (array_key_exists($xmlName, $properties)) {
-				$values[$dbName] = $properties[$xmlName];
+				if ($type === 'string' && is_string($properties[$xmlName])) {
+					$values[$dbName] = mb_substr($properties[$xmlName], 0, $length);
+				} else {
+					$values[$dbName] = $properties[$xmlName];
+				}
+
 				if (in_array($dbName, $propertiesBoolean, true)) {
 					$values[$dbName] = true;
 				}
@@ -3124,7 +3139,14 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 					$newValues['source'] = $propertyValue->getHref();
 				} else {
 					$fieldName = $this->subscriptionPropertyMap[$propertyName][0];
-					$newValues[$fieldName] = $propertyValue;
+					$fieldType = $this->subscriptionPropertyMap[$propertyName][1];
+
+					if ($fieldType === 'string' && is_string($propertyValue)) {
+						$fieldLength = $this->subscriptionPropertyMap[$propertyName][2];
+						$newValues[$fieldName] = mb_substr($propertyValue, 0, $fieldLength);
+					} else {
+						$newValues[$fieldName] = $propertyValue;
+					}
 				}
 			}
 
@@ -3465,6 +3487,15 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			// VTODO components can have no start date
 			$startDate = $component->DTSTART instanceof \Sabre\VObject\Property\ICalendar\DateTime ? $component->DTSTART->getDateTime() : null;
 			$endDate = $startDate ? clone $startDate : null;
+			// Dates and times without a time zone are read as UTC here, but take place
+			// at a different UTC time in every time zone
+			$isFloating = false;
+			foreach (['DTSTART', 'DTEND', 'DUE'] as $name) {
+				if ($component->$name instanceof \Sabre\VObject\Property\ICalendar\DateTime && $component->$name->isFloating()) {
+					$isFloating = true;
+				}
+			}
+			$isInfinite = false;
 			if ($startDate) {
 				// Recurring
 				if ($component->RRULE || $component->RDATE) {
@@ -3481,7 +3512,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 						}
 					}
 					// RRULE can be infinate or limited by a UNTIL or COUNT
-					$isInfinite = false;
 					if ($component->RRULE) {
 						try {
 							$rule = new EventReaderRRule($component->RRULE->getValue(), $startDate);
@@ -3527,9 +3557,18 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 					}
 				}
 			}
-			// convert dates to timestamp and prevent negative values
-			$data['firstOccurence'] = $startDate ? max(0, $startDate->getTimestamp()) : 0;
-			$data['lastOccurence'] = $endDate ? max(0, $endDate->getTimestamp()) : 0;
+			// convert dates to timestamp
+			$firstOccurence = $startDate ? $startDate->getTimestamp() : 0;
+			$lastOccurence = $endDate ? $endDate->getTimestamp() : 0;
+			// Cover the floating range in every time zone, from UTC+14 to UTC-12
+			if ($isFloating) {
+				$firstOccurence -= self::FLOATING_TIME_MAX_OFFSET_AHEAD;
+				if ($endDate && !$isInfinite) {
+					$lastOccurence += self::FLOATING_TIME_MAX_OFFSET_BEHIND;
+				}
+			}
+			$data['firstOccurence'] = $startDate ? $firstOccurence : 0;
+			$data['lastOccurence'] = $endDate ? $lastOccurence : 0;
 
 			return $data;
 		};
@@ -4023,6 +4062,66 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	}
 
 	/**
+	 * Adds the properties the user whose calendar home a calendar is in has stored on it
+	 *
+	 * Only allow-listed properties with a valid value are applied: the enabled state on all
+	 * calendars, and on calendars shared with the user the properties a sharee can customize,
+	 * which override the owner's values.
+	 *
+	 * @param array[] $calendars
+	 * @return array[]
+	 */
+	private function addAdditionalPropertiesToCalendars(array $calendars): array {
+		$ownerPrincipalKey = '{' . \OCA\DAV\DAV\Sharing\Plugin::NS_OWNCLOUD . '}owner-principal';
+		$enabledKey = '{http://owncloud.org/ns}calendar-enabled';
+
+		$paths = [];
+		$calendarPaths = [];
+		foreach ($calendars as $key => $calendar) {
+			[$prefix, $userId] = Uri\split($calendar['principaluri']);
+			if ($prefix !== 'principals/users' && $prefix !== 'principals') {
+				continue;
+			}
+			$path = 'calendars/' . $userId . '/' . $calendar['uri'];
+			$paths[$userId][] = $path;
+			$calendarPaths[$key] = [$userId, $path];
+		}
+		if ($paths === []) {
+			return $calendars;
+		}
+
+		$properties = $this->customPropertiesService->getProperties($paths);
+		foreach ($calendarPaths as $key => [$userId, $path]) {
+			$calendar = $calendars[$key];
+			$allowedProperties = [$enabledKey];
+			if (isset($calendar[$ownerPrincipalKey]) && $calendar[$ownerPrincipalKey] !== $calendar['principaluri']) {
+				$allowedProperties = array_merge($allowedProperties, CustomPropertiesBackend::SHARED_CALENDAR_PROPERTIES);
+			}
+			foreach ($allowedProperties as $name) {
+				if (isset($properties[$userId][$path][$name]) && $this->isValidAdditionalProperty($name, $properties[$userId][$path][$name])) {
+					$calendar[$name] = $properties[$userId][$path][$name];
+				}
+			}
+			$calendars[$key] = $calendar;
+		}
+
+		return $calendars;
+	}
+
+	/**
+	 * Checks that a stored calendar property has the type its consumers expect
+	 */
+	private function isValidAdditionalProperty(string $name, mixed $value): bool {
+		return match ($name) {
+			'{urn:ietf:params:xml:ns:caldav}schedule-calendar-transp' => $value instanceof ScheduleCalendarTransp,
+			'{http://apple.com/ns/ical/}calendar-order' => is_numeric($value),
+			'{http://owncloud.org/ns}calendar-enabled',
+			'{http://nextcloud.com/ns}disable-alarm-notifications' => is_scalar($value),
+			default => is_string($value),
+		};
+	}
+
+	/**
 	 * adds information about an owner to the calendar data
 	 *
 	 */
@@ -4123,7 +4222,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 		$cmd->delete($this->dbObjectInvitationsTable)
 			->where($cmd->expr()->in('uid', $cmd->createParameter('uids'), IQueryBuilder::PARAM_STR_ARRAY))
 			->andWhere($cmd->expr()->eq('organizer', $cmd->createNamedParameter($organizer, IQueryBuilder::PARAM_STR), IQueryBuilder::PARAM_STR));
-		foreach (array_chunk($allIds, 1000) as $chunkIds) {
+		foreach (array_chunk($allIds, IQueryBuilder::MAX_IN_PARAMETERS) as $chunkIds) {
 			$cmd->setParameter('uids', $chunkIds, IQueryBuilder::PARAM_STR_ARRAY);
 			$cmd->executeStatement();
 		}

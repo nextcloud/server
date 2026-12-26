@@ -281,15 +281,23 @@ $CONFIG = [
 	'default_timezone' => 'Europe/Berlin',
 
 	/**
-	 * ``true`` enables the Help menu item in the user menu (top right of the
-	 * Nextcloud Web interface).
-	 * ``false`` removes the Help item.
+	 * Controls the visibility of the "Help & privacy" navigation entry for
+	 * signed-in users. Set to ``false`` to hide it.
+	 *
+	 * Defaults to ``true``
 	 */
 	'knowledgebaseenabled' => true,
 
 	/**
-	 * ``true`` embeds the documentation in an iframe inside Nextcloud.
-	 * ``false`` only shows buttons to the online documentation.
+	 * Determines how documentation is displayed on the "Help & privacy" page.
+	 *
+	 * - ``true``: Embeds bundled documentation within an iframe.
+	 * - ``false``: Displays links to external documentation and other help and
+	 *   privacy resources.
+	 *
+	 * Custom themes may override the external documentation URLs.
+	 *
+	 * Defaults to ``false``
 	 */
 	'knowledgebase.embedded' => false,
 
@@ -298,6 +306,34 @@ $CONFIG = [
 	 * pages), and ``false`` prevents them from changing their display names.
 	 */
 	'allow_user_to_change_display_name' => true,
+
+	/**
+	 * ``true`` allows users to change their email address (on their Personal
+	 * pages), and ``false`` prevents them from changing their email address.
+	 * Falls back to ``allow_user_to_change_display_name`` if not set.
+	 *
+	 * Defaults to ``true``
+	 */
+	'allow_user_to_change_email' => true,
+
+	/**
+	 * ``true`` allows users to create app passwords (tokens) in their personal
+	 * security settings. Set to ``false`` to prevent users from generating app
+	 * passwords, for example when SSO is enforced and app passwords would
+	 * bypass it.
+	 *
+	 * Defaults to ``true``
+	 */
+	'auth_can_create_app_token' => true,
+
+	/**
+	 * Validity period (in seconds) for one-time authentication tokens, such as
+	 * those used for email-based login or share link authentication.
+	 * The minimum value is ``120``.
+	 *
+	 * Defaults to ``120``
+	 */
+	'auth_onetime_token_validity' => 120,
 
 	/**
 	 * The directory containing initial content copied to a user's personal files
@@ -496,6 +532,30 @@ $CONFIG = [
 	'token_auth_enforced' => false,
 
 	/**
+	 * Enforce two-factor authentication for all users, or for members of specific
+	 * groups. Managed via ``occ twofactorauth:enforce``.
+	 *
+	 * Defaults to ``'false'`` (stored as string)
+	 */
+	'twofactor_enforced' => 'false',
+
+	/**
+	 * When ``twofactor_enforced`` is ``'true'``, restrict enforcement to these
+	 * groups. All other users are not affected. Empty array enforces for all users.
+	 *
+	 * Defaults to ``[]``
+	 */
+	'twofactor_enforced_groups' => [],
+
+	/**
+	 * Exclude specific groups from two-factor authentication enforcement.
+	 * Only relevant when ``twofactor_enforced`` is ``'true'``.
+	 *
+	 * Defaults to ``[]``
+	 */
+	'twofactor_enforced_excluded_groups' => [],
+
+	/**
 	 * The interval at which token activity should be updated.
 	 * Increasing this value means that the last activity on the security page gets
 	 * more outdated.
@@ -506,6 +566,52 @@ $CONFIG = [
 	 * Defaults to ``60``
 	 */
 	'token_auth_activity_update' => 60,
+
+	/**
+	 * Delete app passwords and other permanent tokens that have not been used for
+	 * this many seconds. Each use moves the date forward, so a client that keeps
+	 * syncing keeps its token. To cap the lifetime from the creation date
+	 * instead, use ``token_auth_max_lifetime``.
+	 *
+	 * Defaults to ``31536000`` (365 days)
+	 */
+	'token_auth_token_retention' => 60 * 60 * 24 * 365,
+
+	/**
+	 * Maximum lifetime in seconds of app passwords and other permanent tokens,
+	 * like the ones clients get through Login Flow v2 or OAuth2, counted from
+	 * their creation. Once expired, the token is rejected and the client has to
+	 * log in again, however often it is used. ``0`` means no limit.
+	 *
+	 * Unlike ``token_auth_token_retention``, activity does not extend it, and
+	 * OAuth2 refresh tokens can't renew it either. Users get a notification
+	 * 7 days and 24 hours before the expiration, and once it has expired. A
+	 * warning is skipped when the lifetime is not longer than its period.
+	 *
+	 * Only tokens created after setting this value are affected, existing tokens
+	 * keep their current expiration date.
+	 *
+	 * Expired tokens stay listed for ``token_auth_expired_token_retention``, so
+	 * users can still regenerate them in their security settings.
+	 *
+	 * Defaults to ``0``
+	 */
+	'token_auth_max_lifetime' => 0,
+
+	/**
+	 * Keep tokens past their expiration date for this many seconds before
+	 * deleting them. This covers tokens capped by ``token_auth_max_lifetime``
+	 * as well as OAuth2 and other tokens with an expiration date.
+	 *
+	 * During that time a client still sending the token is rejected without
+	 * counting as a failed login, users still see the token and can regenerate
+	 * it. Once deleted, the token is treated like a wrong password and counts
+	 * towards brute force protection, so keep this at least as long as devices
+	 * usually stay offline.
+	 *
+	 * Defaults to ``604800`` (7 days)
+	 */
+	'token_auth_expired_token_retention' => 60 * 60 * 24 * 7,
 
 	/**
 	 * Whether the brute force protection shipped with Nextcloud should be enabled or not.
@@ -600,21 +706,40 @@ $CONFIG = [
 	'auth.webauthn.enabled' => true,
 
 	/**
-	 * Whether encrypted passwords should be stored in the database
+	 * Whether recoverable login passwords should be stored in authentication-token
+	 * records.
 	 *
-	 * The passwords are only decrypted using the login token stored uniquely in the
-	 * clients and allow connecting to external storages, autoconfiguring mail accounts in
-	 * the mail app, and periodically checking if the password is still valid.
+	 * When enabled and the login password is available to Nextcloud, a separate,
+	 * reversibly encrypted copy of the password is stored in the server-side records
+	 * associated with the user's authentication tokens. This is separate from the
+	 * one-way password hash used for account authentication.
 	 *
-	 * This might be desirable to disable this functionality when using one-time
-	 * passwords or when having a password policy enforcing long passwords (> 300
-	 * characters).
+	 * The recoverable password copy is used for features that require the original
+	 * login credentials, such as connecting to external storage, autoconfiguring
+	 * accounts in the Mail app, and periodically checking whether a password remains
+	 * valid.
 	 *
-	 * By default, the passwords are stored encrypted in the database.
+	 * A recoverable password is encrypted using an RSA key pair associated with its
+	 * authentication-token record. Passwords longer than 214 bytes require a larger
+	 * RSA key, which increases token-generation overhead.
 	 *
-	 * WARNING: If disabled, password changes on the user backend (e.g., on LDAP) no
-	 * longer log connected clients out automatically. Users can still disconnect
-	 * the clients by deleting the app token from the security settings.
+	 * Administrators may wish to disable this option when users routinely use very
+	 * long passwords (215 to 469 bytes), when one-time login credentials should not
+	 * be stored, or when deployed authentication flows do not require password
+	 * recovery. Disabling it prevents the recoverable password copy from being stored
+	 * and avoids password-length-related RSA key-size increases. However, operations
+	 * that require Nextcloud to have access to the original login password will no
+	 * longer work.
+	 *
+	 * NOTE: Nextcloud enforces a maximum account password length of 469 bytes whether
+	 * this option is enabled or disabled.
+	 *
+	 * WARNING: If disabled, password changes made directly in an external user
+	 * backend, such as LDAP, no longer automatically invalidate connected clients.
+	 * Users can still disconnect clients by deleting their app tokens from the
+	 * security settings.
+	 *
+	 * Defaults to ``true``.
 	 */
 	'auth.storeCryptedPassword' => true,
 
@@ -920,6 +1045,16 @@ $CONFIG = [
 	 * Defaults to ``false``
 	 */
 	'allow_local_remote_servers' => true,
+
+	/**
+	 * Enable DNS pinning for outbound HTTP requests. When enabled, Nextcloud
+	 * resolves the hostname of a request target once and rejects the connection
+	 * if the resolved IP changes during the request. This prevents DNS rebinding
+	 * attacks at the cost of slightly increased latency on the first request.
+	 *
+	 * Defaults to ``true``
+	 */
+	'dns_pinning' => true,
 
 	/**
 	 * Add the URL of the Nextcloud server in User-Agent headers HTTP calls.
@@ -1429,6 +1564,15 @@ $CONFIG = [
 		=> 'https://f-droid.org/packages/com.nextcloud.client/',
 
 	/**
+	 * URL shown as a sign-up / registration link on the login page. Set to a
+	 * custom URL to point users to your own registration flow.
+	 * Set to empty string ``''`` to hide the link entirely.
+	 *
+	 * Defaults to ``'https://nextcloud.com/register'``
+	 */
+	'registration_link' => 'https://nextcloud.com/register',
+
+	/**
 	 * Activity
 	 *
 	 * Options for the activity app.
@@ -1470,6 +1614,63 @@ $CONFIG = [
 	'activity_use_cached_mountpoints' => false,
 
 	/**
+	 * Dedicated database connection for the Activity app.
+	 *
+	 * On busy installations the ``*_activity`` table is often the fastest-growing
+	 * table in the database. Offloading it to a separate database server or
+	 * instance reduces I/O contention on the main database.
+	 *
+	 * When any of the ``activity_db*`` keys below is present, the Activity app
+	 * opens a second connection using those values, falling back to the
+	 * corresponding main-connection value for any key that is omitted.  The
+	 * database type (``dbtype``) and table prefix (``dbtableprefix``) are always
+	 * inherited from the main connection and cannot be overridden.
+	 *
+	 * All four keys must point to a database that already contains the activity
+	 * tables; run ``occ db:migrate activity`` after setting up the new database.
+	 */
+
+	/**
+	 * Hostname (and optional port) of the dedicated Activity database server.
+	 * Port can be appended with a colon, e.g. ``db-activity.example.com:3306``.
+	 * Defaults to the value of ``dbhost``.
+	 */
+	// 'activity_dbhost' => '',
+
+	/**
+	 * Name of the dedicated Activity database.
+	 * Defaults to the value of ``dbname``.
+	 */
+	// 'activity_dbname' => '',
+
+	/**
+	 * Username for the dedicated Activity database connection.
+	 * Defaults to the value of ``dbuser``.
+	 */
+	// 'activity_dbuser' => '',
+
+	/**
+	 * Password for the dedicated Activity database connection.
+	 * Defaults to the value of ``dbpassword``.
+	 */
+	// 'activity_dbpassword' => '',
+
+	/**
+	 * Low-level PDO driver options for the dedicated Activity database connection,
+	 * e.g. TLS/SSL parameters for MySQL.
+	 *
+	 * Defaults to the value of ``dbdriveroptions``.
+	 *
+	 * Example for MySQL with TLS::
+	 *
+	 *     'activity_dbdriveroptions' => [
+	 *         PDO::MYSQL_ATTR_SSL_CA  => '/etc/ssl/certs/ca-certificates.crt',
+	 *         PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT => true,
+	 *     ],
+	 */
+	// 'activity_dbdriveroptions' => [],
+
+	/**
 	 * Apps
 	 *
 	 * Options for the Apps folder, Apps store, and App code checker.
@@ -1487,11 +1688,41 @@ $CONFIG = [
 	'defaultapp' => 'dashboard,files',
 
 	/**
+	 * Interval (in seconds) at which sync clients poll the server for changes.
+	 * Lowering this value increases server load; increasing it reduces update
+	 * frequency for connected clients.
+	 *
+	 * Defaults to ``60``
+	 */
+	'pollinterval' => 60,
+
+	/**
+	 * WebDAV root path advertised to sync clients via the capabilities API.
+	 * Clients use this value to construct the WebDAV URL; changing it does not
+	 * remap the server's routing. Only set this if you have configured a custom
+	 * WebDAV path at the web server level and need clients to use that path.
+	 *
+	 * Defaults to ``'remote.php/webdav'``
+	 */
+	'webdav-root' => 'remote.php/webdav',
+
+	/**
 	 * When enabled, admins may install apps from the Nextcloud app store.
 	 *
 	 * Defaults to ``true``
 	 */
 	'appstoreenabled' => true,
+
+	/**
+	 * Allow installing apps that declare a maximum version requirement lower than
+	 * the current Nextcloud version. List the app IDs to override.
+	 * Apps force-enabled via ``occ app:enable --force`` are added here automatically.
+	 *
+	 * Use with care: apps may be incompatible with the current server version.
+	 *
+	 * Defaults to ``[]``
+	 */
+	'app_install_overwrite' => [],
 
 	/**
 	 * Enables the installation of apps from a self-hosted apps store.
@@ -1535,6 +1766,14 @@ $CONFIG = [
 	 */
 
 	/**
+	 * ``true`` enables avatar support. Set to ``false`` to disable avatars
+	 * server-wide, which also removes the avatar section from personal settings.
+	 *
+	 * Defaults to ``true``
+	 */
+	'enable_avatars' => true,
+
+	/**
 	 * By default, Nextcloud can generate previews for the following filetypes:
 	 *
 	 * - Image files
@@ -1572,12 +1811,18 @@ $CONFIG = [
 	 * The maximum width, in pixels, of a preview. A value of ``null`` means there
 	 * is no limit.
 	 *
+	 * Previews of files that are not images (e.g. PDFs, office documents and videos) are
+	 * additionally limited to 1024 pixels.
+	 *
 	 * Defaults to ``4096``
 	 */
 	'preview_max_x' => 4096,
 	/**
 	 * The maximum height, in pixels, of a preview. A value of ``null`` means there
 	 * is no limit.
+	 *
+	 * Previews of files that are not images (e.g. PDFs, office documents and videos) are
+	 * additionally limited to 1024 pixels.
 	 *
 	 * Defaults to ``4096``
 	 */
@@ -1640,6 +1885,18 @@ $CONFIG = [
 	 * See https://github.com/h2non/imaginary
 	 */
 	'preview_imaginary_url' => 'http://previews_hpb:8088/',
+
+	/**
+	 * Image format used when generating preview thumbnails via the Imaginary
+	 * service. Applies only when ``preview_imaginary_url`` is configured.
+	 * Accepted values: ``jpeg``, ``webp``, ``png``.
+	 *
+	 * ``webp`` produces smaller files at comparable quality. ``jpeg`` has the
+	 * broadest client compatibility.
+	 *
+	 * Defaults to ``'jpeg'``
+	 */
+	'preview_format' => 'jpeg',
 
 	/**
 	 * If you want to set an API key for Imaginary.
@@ -2264,6 +2521,39 @@ $CONFIG = [
 	],
 
 	/**
+	 * To use Azure Blob Storage
+	 */
+	'objectstore' => [
+		'class' => 'OC\\Files\\ObjectStore\\Azure',
+		'arguments' => [
+			'container' => 'nextcloud',
+			'account_name' => 'your-storage-account',
+			'account_key' => 'your-base64-account-key',
+			// optional: blob service endpoint, e.g. for sovereign clouds, Azure Stack or Azurite.
+			// Default: https://<account_name>.blob.core.windows.net
+			'endpoint' => 'https://your-storage-account.blob.core.windows.net',
+			// optional: create the container if it does not exist. Default: false
+			'autocreate' => false,
+			// optional: objects larger than this are uploaded in blocks of this size, in bytes.
+			// Every block is buffered in a temporary file during the upload. Default: 33554432 (32 MiB)
+			'upload_block_size' => 33554432,
+			// optional: Azure Storage service version, for environments that do not support the default yet
+			'api_version' => '2025-01-05',
+			// optional: maximum number of retries for failed requests. Default: 3
+			'retries' => 3,
+			// optional: connect timeout and total request timeout in seconds, 0 means no limit.
+			// Default: 5 and 0
+			'connect_timeout' => 5,
+			'timeout' => 0,
+			// optional: use the CA bundle managed by Nextcloud instead of the system bundle. Default: false
+			'use_nextcloud_bundle' => false,
+			// optional: let clients download files directly from Azure with short-lived read-only
+			// shared access signatures instead of through Nextcloud. Default: false
+			'use_presigned_url' => false,
+		],
+	],
+
+	/**
 	 * If this is set to true and a multibucket object store is configured, then
 	 * newly created previews are put into 256 dedicated buckets.
 	 *
@@ -2475,13 +2765,20 @@ $CONFIG = [
 	 * SQLite3 journal mode can be specified using this configuration parameter -
 	 * can be ``'WAL'`` or ``'DELETE'``. See https://www.sqlite.org/wal.html for more details.
 	 */
-	'sqlite.journal_mode' => 'DELETE',
+	'sqlite.journal_mode' => 'WAL',
 
 	/**
 	 * Number of milliseconds a SQLite3 connection will wait for a lock held by
 	 * another connection to clear before giving up with a "database is locked"
 	 * error. See https://www.sqlite.org/pragma.html#pragma_busy_timeout for
 	 * more details.
+	 *
+	 * With the journal mode ``'WAL'``, starting a transaction also waits for the write
+	 * lock for up to this time and then starts without it.
+	 *
+	 * A transaction without the write lock doesn't wait again if it has read something
+	 * before. Its first write fails right away if another connection is writing, or has
+	 * written since in the journal mode ``'WAL'``.
 	 */
 	'sqlite.busy_timeout' => 30000,
 
@@ -2789,9 +3086,9 @@ $CONFIG = [
 	 *
 	 *      occ files_external:create /mountpoint local null::null -c datadir=/path/to/data
 	 *
-	 * Defaults to ``true``
+	 * Defaults to ``false``
 	 */
-	'files_external_allow_create_new_local' => true,
+	'files_external_allow_create_new_local' => false,
 
 	/**
 	 * Specify how often the local filesystem (Nextcloud data/ directory and NFS
@@ -2875,16 +3172,26 @@ $CONFIG = [
 	'trusted_proxies' => ['203.0.113.45', '198.51.100.128', '192.168.2.0/24'],
 
 	/**
-	 * Headers trusted as containing the client IP address when used with
-	 * ``trusted_proxies``. For example, use ``HTTP_X_FORWARDED_FOR`` for the
-	 * ``X-Forwarded-For`` header.
+	 * HTTP header keys containing the original client IP address as provided by a
+	 * trusted reverse proxy.
 	 *
-	 * Incorrect configuration allows clients to spoof their IP address, bypassing
-	 * access controls and rendering logs unreliable.
+	 * This setting is used only when the request originates from an address listed in
+	 * ``trusted_proxies``. The de facto standard ``X-Forwarded-For`` header, exposed
+	 * as ``HTTP_X_FORWARDED_FOR``, is Nextcloud's default, so this setting often does
+	 * not need to be configured. See
+	 * https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Forwarded-For
+	 * for details.
 	 *
-	 * Defaults to ``['HTTP_X_FORWARDED_FOR']``
+	 * Only add headers that are set or sanitized by a trusted proxy. Incorrect
+	 * configuration allows clients to spoof their IP address, bypass access
+	 * controls, and make logs unreliable.
+	 *
+	 * Header values may contain a comma-separated list of IP addresses. The
+	 * rightmost non-proxy address is used.
+	 *
+	 * Defaults to ``['HTTP_X_FORWARDED_FOR']``.
 	 */
-	'forwarded_for_headers' => ['HTTP_X_FORWARDED', 'HTTP_FORWARDED_FOR'],
+	'forwarded_for_headers' => ['HTTP_X_FORWARDED_FOR'],
 
 	/**
 	 * List of trusted IP ranges for admin actions. If non-empty, all admin actions
@@ -2920,6 +3227,16 @@ $CONFIG = [
 	 * Defaults to ``10`` megabytes
 	 */
 	'max_filesize_animated_gifs_public_sharing' => 10,
+
+	/**
+	 * Enable transactional file locking. This prevents simultaneous processes
+	 * from writing to the same files, which can cause data corruption.
+	 * Disabling this is strongly discouraged unless you are using an external
+	 * file locking provider.
+	 *
+	 * Defaults to ``true``
+	 */
+	'filelocking.enabled' => true,
 
 	/**
 	 * Set the lock's time-to-live (TTL) in seconds. Locks older than this are
@@ -3330,4 +3647,42 @@ $CONFIG = [
 	 * Defaults to ``60``.
 	 */
 	'background_jobs_expiration_days' => 60,
+
+	/**
+	 * Set default values for user config keys that an app declares in its
+	 * config lexicon. Only keys declared in the app's lexicon are affected.
+	 * The default is used when reading a single key and the user has not
+	 * stored a value for it.
+	 *
+	 * Use native PHP types matching the lexicon entry (``true``, ``10``),
+	 * not quoted strings. Values are cast without validation, so ``'false'``
+	 * for a boolean entry is read as ``true``.
+	 *
+	 * Format: ``'<appId>' => ['<configKey>' => <value>]``
+	 *
+	 * Defaults to ``[]``
+	 */
+	'lexicon.default.userconfig' => [
+		'viewer' => [
+			'slideshow_delay' => 10,
+		],
+	],
+
+	/**
+	 * Enforce the defaults of user config keys that an app declares in its
+	 * config lexicon. Only keys declared in the app's lexicon are affected.
+	 * When reading a single key, the value from ``lexicon.default.userconfig``
+	 * (or the lexicon's own default) is returned and any value stored for the
+	 * user is ignored, but not deleted. Attempts to change the value through
+	 * the user config API are ignored.
+	 *
+	 * Format: ``'<appId>' => ['<configKey>' => true]``
+	 *
+	 * Defaults to ``[]``
+	 */
+	'lexicon.default.userconfig.enforced' => [
+		'viewer' => [
+			'slideshow_delay' => true,
+		],
+	],
 ];

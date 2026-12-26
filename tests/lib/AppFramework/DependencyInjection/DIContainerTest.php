@@ -16,15 +16,16 @@ use OC\AppFramework\Bootstrap\RegistrationContext;
 use OC\AppFramework\DependencyInjection\DIContainer;
 use OC\AppFramework\Http\Request;
 use OC\AppFramework\Middleware\AdditionalScriptsMiddleware;
+use OC\AppFramework\Middleware\Security\PasswordConfirmationMiddleware;
+use OC\AppFramework\Middleware\Security\RateLimitingMiddleware;
 use OC\AppFramework\Middleware\Security\SecurityMiddleware;
 use OC\AppFramework\Middleware\Security\TokenScopeMiddleware;
 use OCP\AppFramework\Middleware;
-use OCP\AppFramework\QueryException;
 use OCP\IConfig;
 use OCP\IRequestId;
 use PHPUnit\Framework\MockObject\MockObject;
+use Psr\Container\ContainerExceptionInterface;
 
-#[\PHPUnit\Framework\Attributes\Group('DB')]
 class DIContainerTest extends \Test\TestCase {
 	private DIContainer&MockObject $container;
 
@@ -88,6 +89,20 @@ class DIContainerTest extends \Test\TestCase {
 			array_search(AdditionalScriptsMiddleware::class, $classes, true),
 			array_search(TokenScopeMiddleware::class, $classes, true),
 		);
+	}
+
+	public function testTokenScopeMiddlewareRefusesRequestsBeforeTheyCountAgainstTheAccount(): void {
+		$this->container->registerService('Request', fn () => new Request(
+			['method' => 'GET'],
+			$this->createMock(IRequestId::class),
+			$this->createMock(IConfig::class)
+		));
+		$middlewares = $this->container->get('MiddlewareDispatcher')->getMiddlewares();
+		$classes = array_map(get_class(...), $middlewares);
+
+		$tokenScope = array_search(TokenScopeMiddleware::class, $classes, true);
+		$this->assertLessThan(array_search(PasswordConfirmationMiddleware::class, $classes, true), $tokenScope);
+		$this->assertLessThan(array_search(RateLimitingMiddleware::class, $classes, true), $tokenScope);
 	}
 
 	public function testMiddlewareDispatcherIncludesBootstrapMiddlewares(): void {
@@ -155,7 +170,7 @@ class DIContainerTest extends \Test\TestCase {
 	}
 
 	public function testInvalidAppClass(): void {
-		$this->expectException(QueryException::class);
+		$this->expectException(ContainerExceptionInterface::class);
 		$this->container->get('\OCA\Name\Foo');
 	}
 }

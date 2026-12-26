@@ -18,21 +18,27 @@ use OCA\DAV\CalDAV\CalDavBackend;
 use OCA\DAV\CalDAV\Calendar;
 use OCA\DAV\CalDAV\Federation\FederatedCalendarEntity;
 use OCA\DAV\Connector\Sabre\Principal;
+use OCA\DAV\DAV\CustomPropertiesBackend;
+use OCA\DAV\DAV\CustomPropertiesService;
 use OCA\DAV\DAV\Sharing\Backend as DavSharingBackend;
 use OCA\DAV\DAV\Sharing\Plugin as SharingPlugin;
 use OCA\DAV\DAV\Sharing\SharingMapper;
 use OCA\DAV\Events\CalendarDeletedEvent;
 use OCA\DAV\Exception\UidConflict;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IConfig;
 use OCP\IL10N;
 use OCP\IUser;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Security\ISecureRandom;
+use OCP\Server;
 use Psr\Log\NullLogger;
+use Sabre\CalDAV\Xml\Property\ScheduleCalendarTransp;
 use Sabre\DAV\Exception\BadRequest;
 use Sabre\DAV\Exception\Forbidden;
 use Sabre\DAV\Exception\NotFound;
 use Sabre\DAV\PropPatch;
+use Sabre\DAV\Xml\Property\Complex;
 use Sabre\DAV\Xml\Property\Href;
 use Sabre\DAVACL\IACL;
 use function time;
@@ -955,6 +961,50 @@ EOD;
 		$this->assertCount(0, $subscriptions);
 	}
 
+	public function testSubscriptionsHugeProps(): void {
+		$first_longname = 'This is a very long name, longer than 100 characters, used on purpose with the intention to test truncation';
+		$second_longname = 'Another very long name, longer than 100 characters, used to test truncation while updating the subscription';
+
+		$id = $this->backend->createSubscription(self::UNIT_TEST_USER, 'Subscription', [
+			'{DAV:}displayname' => $first_longname,
+			'{http://calendarserver.org/ns/}source' => new Href('test-source'),
+			'{http://apple.com/ns/ical/}calendar-color' => '#1C4587',
+			'{http://calendarserver.org/ns/}subscribed-strip-todos' => ''
+		]);
+
+		$subscriptions = $this->backend->getSubscriptionsForUser(self::UNIT_TEST_USER);
+		$this->assertEquals(mb_substr($first_longname, 0, 100), $subscriptions[0]['{DAV:}displayname']);
+
+		$patch = new PropPatch([
+			'{DAV:}displayname' => $second_longname,
+		]);
+		$this->backend->updateSubscription($id, $patch);
+		$patch->commit();
+
+		$subscriptions = $this->backend->getSubscriptionsForUser(self::UNIT_TEST_USER);
+		$this->assertEquals(mb_substr($second_longname, 0, 100), $subscriptions[0]['{DAV:}displayname']);
+	}
+
+	public function testSubscriptionsRemoveStringProp(): void {
+		$id = $this->backend->createSubscription(self::UNIT_TEST_USER, 'Subscription', [
+			'{DAV:}displayname' => 'Subscription',
+			'{http://calendarserver.org/ns/}source' => new Href('test-source'),
+			'{http://apple.com/ns/ical/}refreshrate' => null,
+		]);
+
+		$subscriptions = $this->backend->getSubscriptionsForUser(self::UNIT_TEST_USER);
+		$this->assertNull($subscriptions[0]['{http://apple.com/ns/ical/}refreshrate']);
+
+		$patch = new PropPatch([
+			'{DAV:}displayname' => null,
+		]);
+		$this->backend->updateSubscription($id, $patch);
+		$patch->commit();
+
+		$subscriptions = $this->backend->getSubscriptionsForUser(self::UNIT_TEST_USER);
+		$this->assertNull($subscriptions[0]['{DAV:}displayname']);
+	}
+
 	public static function providesSchedulingData(): array {
 		$data = <<<EOS
 BEGIN:VCALENDAR
@@ -1061,12 +1111,12 @@ EOS;
 
 	public static function providesCalDataForGetDenormalizedData(): array {
 		return [
-			'first occurrence before unix epoch starts' => [0, 'firstOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sabre//Sabre VObject 4.1.1//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nUID:413F269B-B51B-46B1-AFB6-40055C53A4DC\r\nDTSTAMP:20160309T095056Z\r\nDTSTART;VALUE=DATE:16040222\r\nDTEND;VALUE=DATE:16040223\r\nRRULE:FREQ=YEARLY\r\nSUMMARY:SUMMARY\r\nTRANSP:TRANSPARENT\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
+			'first occurrence before unix epoch starts' => [(new DateTime('1604-02-21T10:00:00Z'))->getTimestamp(), 'firstOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sabre//Sabre VObject 4.1.1//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nUID:413F269B-B51B-46B1-AFB6-40055C53A4DC\r\nDTSTAMP:20160309T095056Z\r\nDTSTART;VALUE=DATE:16040222\r\nDTEND;VALUE=DATE:16040223\r\nRRULE:FREQ=YEARLY\r\nSUMMARY:SUMMARY\r\nTRANSP:TRANSPARENT\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
 			'no first occurrence because yearly' => [null, 'firstOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sabre//Sabre VObject 4.1.1//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nUID:413F269B-B51B-46B1-AFB6-40055C53A4DC\r\nDTSTAMP:20160309T095056Z\r\nRRULE:FREQ=YEARLY\r\nSUMMARY:SUMMARY\r\nTRANSP:TRANSPARENT\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
 
 			'last occurrence is max when only last VEVENT in group is weekly' => [(new DateTime(CalDavBackend::MAX_DATE))->getTimestamp(), 'lastOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sabre//Sabre VObject 4.3.0//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nDTSTART;TZID=America/Los_Angeles:20200812T103000\r\nDTEND;TZID=America/Los_Angeles:20200812T110000\r\nDTSTAMP:20200927T180638Z\r\nUID:asdfasdfasdf@google.com\r\nRECURRENCE-ID;TZID=America/Los_Angeles:20200811T123000\r\nCREATED:20200626T181848Z\r\nLAST-MODIFIED:20200922T192707Z\r\nSUMMARY:Weekly 1:1\r\nTRANSP:OPAQUE\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART;TZID=America/Los_Angeles:20200728T123000\r\nDTEND;TZID=America/Los_Angeles:20200728T130000\r\nEXDATE;TZID=America/Los_Angeles:20200818T123000\r\nRRULE:FREQ=WEEKLY;BYDAY=TU\r\nDTSTAMP:20200927T180638Z\r\nUID:asdfasdfasdf@google.com\r\nCREATED:20200626T181848Z\r\nDESCRIPTION:Setting up recurring time on our calendars\r\nLAST-MODIFIED:20200922T192707Z\r\nSUMMARY:Weekly 1:1\r\nTRANSP:OPAQUE\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
 
-			'last occurrence before unix epoch starts' => [0, 'lastOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sabre//Sabre VObject 4.3.0//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:19110324\r\nDTEND;VALUE=DATE:19110325\r\nDTSTAMP:20200927T180638Z\r\nUID:asdfasdfasdf@google.com\r\nCREATED:20200626T181848Z\r\nDESCRIPTION:Very old event\r\nLAST-MODIFIED:20200922T192707Z\r\nSUMMARY:Some old event\r\nTRANSP:OPAQUE\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
+			'last occurrence before unix epoch starts' => [(new DateTime('1911-03-25T12:00:00Z'))->getTimestamp(), 'lastOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sabre//Sabre VObject 4.3.0//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:19110324\r\nDTEND;VALUE=DATE:19110325\r\nDTSTAMP:20200927T180638Z\r\nUID:asdfasdfasdf@google.com\r\nCREATED:20200626T181848Z\r\nDESCRIPTION:Very old event\r\nLAST-MODIFIED:20200922T192707Z\r\nSUMMARY:Some old event\r\nTRANSP:OPAQUE\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
 
 			'first occurrence is found when not first VEVENT in group' => [(new DateTime('2020-09-01T110000', new DateTimeZone('America/Los_Angeles')))->getTimestamp(), 'firstOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sabre//Sabre VObject 4.3.0//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nDTSTART;TZID=America/Los_Angeles:20201013T110000\r\nDTEND;TZID=America/Los_Angeles:20201013T120000\r\nDTSTAMP:20200927T180638Z\r\nUID:asdf0000@google.com\r\nRECURRENCE-ID;TZID=America/Los_Angeles:20201013T110000\r\nCREATED:20160330T034726Z\r\nLAST-MODIFIED:20200925T042014Z\r\nSTATUS:CONFIRMED\r\nTRANSP:OPAQUE\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART;TZID=America/Los_Angeles:20200901T110000\r\nDTEND;TZID=America/Los_Angeles:20200901T120000\r\nRRULE:FREQ=WEEKLY;BYDAY=TU\r\nEXDATE;TZID=America/Los_Angeles:20200922T110000\r\nEXDATE;TZID=America/Los_Angeles:20200915T110000\r\nEXDATE;TZID=America/Los_Angeles:20200908T110000\r\nDTSTAMP:20200927T180638Z\r\nUID:asdf0000@google.com\r\nCREATED:20160330T034726Z\r\nLAST-MODIFIED:20200915T162810Z\r\nSTATUS:CONFIRMED\r\nTRANSP:OPAQUE\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
 
@@ -1091,14 +1141,24 @@ EOS;
 			'VJOURNAL uid' => ['19970901T130000Z-123405@example.com', 'uid', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VJOURNAL\r\nUID:19970901T130000Z-123405@example.com\r\nDTSTAMP:19970901T130000Z\r\nDTSTART;VALUE=DATE:19970317\r\nSUMMARY:Staff meeting minutes\r\nEND:VJOURNAL\r\nEND:VCALENDAR\r\n"],
 			'VJOURNAL componentType' => ['VJOURNAL', 'componentType', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VJOURNAL\r\nUID:19970901T130000Z-123405@example.com\r\nDTSTAMP:19970901T130000Z\r\nDTSTART;VALUE=DATE:19970317\r\nSUMMARY:Staff meeting minutes\r\nEND:VJOURNAL\r\nEND:VCALENDAR\r\n"],
 			'VJOURNAL without CLASS -> public' => [CalDavBackend::CLASSIFICATION_PUBLIC, 'classification', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VJOURNAL\r\nUID:19970901T130000Z-123405@example.com\r\nDTSTAMP:19970901T130000Z\r\nDTSTART;VALUE=DATE:19970317\r\nSUMMARY:Staff meeting minutes\r\nEND:VJOURNAL\r\nEND:VCALENDAR\r\n"],
-			'VJOURNAL last occurrence equals first occurrence (not a VEVENT)' => [(new DateTime('1997-03-17'))->getTimestamp(), 'lastOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VJOURNAL\r\nUID:19970901T130000Z-123405@example.com\r\nDTSTAMP:19970901T130000Z\r\nDTSTART;VALUE=DATE:19970317\r\nSUMMARY:Staff meeting minutes\r\nEND:VJOURNAL\r\nEND:VCALENDAR\r\n"],
+			'VJOURNAL last occurrence equals first occurrence (not a VEVENT)' => [(new DateTime('1997-03-17T09:00:00Z'))->getTimestamp(), 'lastOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VJOURNAL\r\nUID:19970901T130000Z-123405@example.com\r\nDTSTAMP:19970901T130000Z\r\nDTSTART:19970317T090000Z\r\nSUMMARY:Staff meeting minutes\r\nEND:VJOURNAL\r\nEND:VCALENDAR\r\n"],
+			'all-day VJOURNAL last occurrence is its date, covering UTC-12' => [(new DateTime('1997-03-17T12:00:00Z'))->getTimestamp(), 'lastOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VJOURNAL\r\nUID:19970901T130000Z-123405@example.com\r\nDTSTAMP:19970901T130000Z\r\nDTSTART;VALUE=DATE:19970317\r\nSUMMARY:Staff meeting minutes\r\nEND:VJOURNAL\r\nEND:VCALENDAR\r\n"],
 
 			// Additional VEVENT branches
 			'VEVENT with DURATION instead of DTEND' => [(new DateTime('2024-03-01T11:00:00Z'))->getTimestamp(), 'lastOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nUID:vevent-duration@example.com\r\nDTSTAMP:20240301T080000Z\r\nDTSTART:20240301T090000Z\r\nDURATION:PT2H\r\nSUMMARY:Event with duration\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
-			'all-day VEVENT without DTEND defaults to one day' => [(new DateTime('2024-03-02'))->getTimestamp(), 'lastOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nUID:vevent-allday@example.com\r\nDTSTAMP:20240301T080000Z\r\nDTSTART;VALUE=DATE:20240301\r\nSUMMARY:All day event\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
+			'all-day VEVENT without DTEND defaults to one day' => [(new DateTime('2024-03-02T12:00:00Z'))->getTimestamp(), 'lastOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nUID:vevent-allday@example.com\r\nDTSTAMP:20240301T080000Z\r\nDTSTART;VALUE=DATE:20240301\r\nSUMMARY:All day event\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
 			'VEVENT with RDATE only (no RRULE) uses latest RDATE as last occurrence' => [(new DateTime('2024-03-10T09:00:00Z'))->getTimestamp(), 'lastOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nUID:vevent-rdate-only@example.com\r\nDTSTAMP:20240301T080000Z\r\nDTSTART:20240301T090000Z\r\nRDATE:20240305T090000Z,20240310T090000Z\r\nSUMMARY:Event with RDATE only\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
 			'VEVENT with RDATE only and a DURATION includes duration of the last occurrence' => [(new DateTime('2024-03-10T09:30:00Z'))->getTimestamp(), 'lastOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nUID:vevent-rdate-duration@example.com\r\nDTSTAMP:20240301T080000Z\r\nDTSTART:20240301T090000Z\r\nDURATION:PT30M\r\nRDATE:20240305T090000Z,20240310T090000Z\r\nSUMMARY:Event with RDATE and duration\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
 			'VEVENT with RRULE COUNT and DTEND includes duration of the last occurrence' => [(new DateTime('2024-03-03T10:00:00Z'))->getTimestamp(), 'lastOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nUID:vevent-rrule-count-dtend@example.com\r\nDTSTAMP:20240301T080000Z\r\nDTSTART:20240301T090000Z\r\nDTEND:20240301T100000Z\r\nRRULE:FREQ=DAILY;COUNT=3\r\nSUMMARY:Event with RRULE count and DTEND\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
+			// Floating times and dates cover every time zone, from UTC+14 to UTC-12
+			'floating time first occurrence covers UTC+14' => [(new DateTime('2024-02-29T19:00:00Z'))->getTimestamp(), 'firstOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nUID:floating@example.com\r\nDTSTAMP:20240301T080000Z\r\nDTSTART:20240301T090000\r\nDTEND:20240301T100000\r\nSUMMARY:Floating\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
+			'floating time last occurrence covers UTC-12' => [(new DateTime('2024-03-01T22:00:00Z'))->getTimestamp(), 'lastOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nUID:floating@example.com\r\nDTSTAMP:20240301T080000Z\r\nDTSTART:20240301T090000\r\nDTEND:20240301T100000\r\nSUMMARY:Floating\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
+			'all-day first occurrence covers UTC+14' => [(new DateTime('2024-02-29T10:00:00Z'))->getTimestamp(), 'firstOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nUID:floating@example.com\r\nDTSTAMP:20240301T080000Z\r\nDTSTART;VALUE=DATE:20240301\r\nDTEND;VALUE=DATE:20240302\r\nSUMMARY:Floating\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
+			'all-day last occurrence covers UTC-12' => [(new DateTime('2024-03-02T12:00:00Z'))->getTimestamp(), 'lastOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nUID:floating@example.com\r\nDTSTAMP:20240301T080000Z\r\nDTSTART;VALUE=DATE:20240301\r\nDTEND;VALUE=DATE:20240302\r\nSUMMARY:Floating\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
+			'recurring all-day last occurrence covers UTC-12' => [(new DateTime('2024-03-04T12:00:00Z'))->getTimestamp(), 'lastOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nUID:floating@example.com\r\nDTSTAMP:20240301T080000Z\r\nDTSTART;VALUE=DATE:20240301\r\nDTEND;VALUE=DATE:20240302\r\nRRULE:FREQ=DAILY;COUNT=3\r\nSUMMARY:Floating\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
+			'infinite floating recurrence keeps the maximum last occurrence' => [(new DateTime(CalDavBackend::MAX_DATE))->getTimestamp(), 'lastOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nUID:floating@example.com\r\nDTSTAMP:20240301T080000Z\r\nDTSTART:20240301T090000\r\nDTEND:20240301T100000\r\nRRULE:FREQ=WEEKLY\r\nSUMMARY:Floating\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
+			'floating end widens a start with a time zone' => [(new DateTime('2024-03-01T09:00:00Z'))->getTimestamp() - 14 * 3600, 'firstOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nUID:floating@example.com\r\nDTSTAMP:20240301T080000Z\r\nDTSTART:20240301T090000Z\r\nDTEND:20240301T100000\r\nSUMMARY:Floating\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
+			'time zone start and end are not widened' => [(new DateTime('2024-03-01T10:00:00Z'))->getTimestamp(), 'lastOccurence', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nUID:floating@example.com\r\nDTSTAMP:20240301T080000Z\r\nDTSTART:20240301T090000Z\r\nDTEND:20240301T100000Z\r\nSUMMARY:Floating\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
 			'component without UID' => [null, 'uid', "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SabreDAV//SabreDAV//EN\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nDTSTAMP:20240301T080000Z\r\nDTSTART:20240301T090000Z\r\nSUMMARY:Event without UID\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"],
 
 			// Recurrence exception without an accompanying master, e.g. an iTip
@@ -1468,6 +1528,7 @@ EOD;
 			$this->createMock(IConfig::class),
 			$this->sharingBackend,
 			$this->federatedCalendarMapper,
+			Server::get(CustomPropertiesService::class),
 			$this->cacheFactory,
 		);
 		$calendarId = $calendarType === CalDavBackend::CALENDAR_TYPE_CALENDAR ? $this->createTestCalendar() : $this->createTestSubscription();
@@ -1805,14 +1866,174 @@ EOD;
 		$this->assertCount(4, $mySearchResults);
 		$this->assertCount(3, $sharerSearchResults);
 
-		$this->assertStringEqualsStringIgnoringLineEndingsWithTrim($myPublic, $mySearchResults[0]['calendardata']);
-		$this->assertStringEqualsStringIgnoringLineEndingsWithTrim($myPrivate, $mySearchResults[1]['calendardata']);
-		$this->assertStringEqualsStringIgnoringLineEndingsWithTrim($myConfidential, $mySearchResults[2]['calendardata']);
-		$this->assertStringEqualsStringIgnoringLineEndingsWithTrim($sharerPublic, $mySearchResults[3]['calendardata']);
+		$this->assertEqualsCanonicalizing([$myPublic, $myPrivate, $myConfidential, $sharerPublic], array_column($mySearchResults, 'calendardata'));
+		$this->assertEqualsCanonicalizing([$sharerPublic, $sharerPrivate, $sharerConfidential], array_column($sharerSearchResults, 'calendardata'));
+	}
 
-		$this->assertStringEqualsStringIgnoringLineEndingsWithTrim($sharerPublic, $sharerSearchResults[0]['calendardata']);
-		$this->assertStringEqualsStringIgnoringLineEndingsWithTrim($sharerPrivate, $sharerSearchResults[1]['calendardata']);
-		$this->assertStringEqualsStringIgnoringLineEndingsWithTrim($sharerConfidential, $sharerSearchResults[2]['calendardata']);
+	private function insertProperty(string $userId, string $path, string $name, mixed $value): void {
+		$type = CustomPropertiesBackend::PROPERTY_TYPE_STRING;
+		if (is_object($value)) {
+			$type = CustomPropertiesBackend::PROPERTY_TYPE_OBJECT;
+			$value = str_replace(chr(0), '\x00', serialize($value));
+		}
+
+		$query = $this->db->getQueryBuilder();
+		$query->insert('properties')
+			->values([
+				'userid' => $query->createNamedParameter($userId),
+				'propertypath' => $query->createNamedParameter($path),
+				'propertyname' => $query->createNamedParameter($name),
+				'propertyvalue' => $query->createNamedParameter($value),
+				'valuetype' => $query->createNamedParameter($type, IQueryBuilder::PARAM_INT),
+			])
+			->executeStatement();
+	}
+
+	private function deleteProperties(string ...$userIds): void {
+		$query = $this->db->getQueryBuilder();
+		$query->delete('properties')
+			->where($query->expr()->in('userid', $query->createNamedParameter($userIds, IQueryBuilder::PARAM_STR_ARRAY)))
+			->executeStatement();
+	}
+
+	public function testGetCalendarsAddsAdditionalProperties(): void {
+		$this->userManager->expects($this->any())
+			->method('userExists')
+			->willReturn(true);
+
+		$sharee = self::UNIT_TEST_USER;
+		$sharer = self::UNIT_TEST_USER1;
+		$transparencyKey = '{urn:ietf:params:xml:ns:caldav}schedule-calendar-transp';
+		$enabledKey = '{http://owncloud.org/ns}calendar-enabled';
+		$readOnlyKey = '{http://owncloud.org/ns}read-only';
+
+		$this->backend->createCalendar($sharee, 'calendar-uri-sharee', [
+			$transparencyKey => new ScheduleCalendarTransp('opaque'),
+		]);
+		$this->backend->createCalendar($sharer, 'calendar-uri-sharer', [
+			$transparencyKey => new ScheduleCalendarTransp('opaque'),
+		]);
+		$sharerCalendar = new Calendar($this->backend, $this->backend->getCalendarsForUser($sharer)[0], $this->createMock(IL10N::class), $this->createMock(IConfig::class), new NullLogger());
+		$this->backend->updateShares($sharerCalendar, [
+			[
+				'href' => 'principal:' . $sharee,
+				'readOnly' => true,
+			],
+		], []);
+
+		$sharedPath = 'calendars/caldav-unit-test/calendar-uri-sharer_shared_by_caldav-unit-test1';
+		$ownPath = 'calendars/caldav-unit-test/calendar-uri-sharee';
+		try {
+			// a sharee can override the transparency, read-only is never applied
+			$this->insertProperty('caldav-unit-test', $sharedPath, $transparencyKey, new ScheduleCalendarTransp('opaque'));
+			$this->insertProperty('caldav-unit-test', $sharedPath, $enabledKey, '0');
+			$this->insertProperty('caldav-unit-test', $sharedPath, $readOnlyKey, '0');
+			// on own calendars, stored properties never override the calendar's values
+			$this->insertProperty('caldav-unit-test', $ownPath, $transparencyKey, new ScheduleCalendarTransp('transparent'));
+			$this->insertProperty('caldav-unit-test', $ownPath, $enabledKey, '0');
+			// properties stored by other users or on other paths are not applied
+			$this->insertProperty('caldav-unit-test1', $sharedPath, '{http://apple.com/ns/ical/}calendar-color', '#ff0000');
+			$this->insertProperty('caldav-unit-test', $ownPath . '/event.ics', '{http://apple.com/ns/ical/}calendar-color', '#00ff00');
+
+			$calendars = [];
+			foreach ($this->backend->getCalendarsForUser($sharee) as $calendar) {
+				$calendars[$calendar['uri']] = $calendar;
+			}
+			$this->assertCount(2, $calendars);
+
+			$shared = $calendars['calendar-uri-sharer_shared_by_caldav-unit-test1'];
+			$this->assertSame('opaque', $shared[$transparencyKey]->getValue());
+			$this->assertSame('0', $shared[$enabledKey]);
+			$this->assertTrue($shared[$readOnlyKey]);
+			$this->assertNotSame('#ff0000', $shared['{http://apple.com/ns/ical/}calendar-color'] ?? null);
+
+			$own = $calendars['calendar-uri-sharee'];
+			$this->assertSame('opaque', $own[$transparencyKey]->getValue());
+			$this->assertSame('0', $own[$enabledKey]);
+			$this->assertNotSame('#00ff00', $own['{http://apple.com/ns/ical/}calendar-color'] ?? null);
+
+			$calendarByUri = $this->backend->getCalendarByUri($sharee, 'calendar-uri-sharee');
+			$this->assertSame('opaque', $calendarByUri[$transparencyKey]->getValue());
+			$this->assertSame('0', $calendarByUri[$enabledKey]);
+			$ownCalendars = $this->backend->getUsersOwnCalendars($sharee);
+			$this->assertCount(1, $ownCalendars);
+			$this->assertSame('opaque', $ownCalendars[0][$transparencyKey]->getValue());
+			$this->assertSame('0', $ownCalendars[0][$enabledKey]);
+
+			// the sharer's view of the calendar is not affected
+			$sharerCalendars = $this->backend->getCalendarsForUser($sharer);
+			$this->assertSame('opaque', $sharerCalendars[0][$transparencyKey]->getValue());
+			$this->assertArrayNotHasKey($enabledKey, $sharerCalendars[0]);
+		} finally {
+			$this->deleteProperties('caldav-unit-test', 'caldav-unit-test1');
+		}
+	}
+
+	public function testGetCalendarsIgnoresUnlistedAndInvalidAdditionalProperties(): void {
+		$this->userManager->expects($this->any())
+			->method('userExists')
+			->willReturn(true);
+
+		$sharee = self::UNIT_TEST_USER;
+		$sharer = self::UNIT_TEST_USER1;
+		$ownerPrincipalKey = '{http://owncloud.org/ns}owner-principal';
+		$publicKey = '{http://owncloud.org/ns}public';
+		$displayNameKey = '{DAV:}displayname';
+		$colorKey = '{http://apple.com/ns/ical/}calendar-color';
+
+		$this->backend->createCalendar($sharee, 'calendar-uri-sharee', [
+			$displayNameKey => 'Own',
+			$colorKey => '#000000',
+		]);
+		$this->backend->createCalendar($sharer, 'calendar-uri-sharer', [
+			$displayNameKey => 'Shared',
+			$colorKey => '#000000',
+		]);
+		$sharerCalendar = new Calendar($this->backend, $this->backend->getCalendarsForUser($sharer)[0], $this->createMock(IL10N::class), $this->createMock(IConfig::class), new NullLogger());
+		$this->backend->updateShares($sharerCalendar, [
+			[
+				'href' => 'principal:' . $sharee,
+				'readOnly' => true,
+			],
+		], []);
+
+		$sharedPath = 'calendars/caldav-unit-test/calendar-uri-sharer_shared_by_caldav-unit-test1';
+		$ownPath = 'calendars/caldav-unit-test/calendar-uri-sharee';
+		try {
+			$this->insertProperty('caldav-unit-test', $ownPath, $ownerPrincipalKey, $sharer);
+			$this->insertProperty('caldav-unit-test', $ownPath, $publicKey, '1');
+			$this->insertProperty('caldav-unit-test', $ownPath, $displayNameKey, 'Stored');
+			$this->insertProperty('caldav-unit-test', $ownPath, $colorKey, '#ff0000');
+			$this->insertProperty('caldav-unit-test', $sharedPath, $publicKey, '1');
+			$this->insertProperty('caldav-unit-test', $sharedPath, $displayNameKey, new Complex('<x/>'));
+			$this->insertProperty('caldav-unit-test', $sharedPath, $colorKey, '#00ff00');
+
+			$ownCalendars = [
+				$this->backend->getCalendarByUri($sharee, 'calendar-uri-sharee'),
+				$this->backend->getUsersOwnCalendars($sharee)[0],
+			];
+			foreach ($this->backend->getCalendarsForUser($sharee) as $calendar) {
+				if ($calendar['uri'] === 'calendar-uri-sharee') {
+					$ownCalendars[] = $calendar;
+				} else {
+					$shared = $calendar;
+				}
+			}
+
+			$this->assertCount(3, $ownCalendars);
+			foreach ($ownCalendars as $own) {
+				$this->assertNotSame($sharer, $own[$ownerPrincipalKey] ?? null);
+				$this->assertArrayNotHasKey($publicKey, $own);
+				$this->assertSame('Own', $own[$displayNameKey]);
+				$this->assertSame('#000000', $own[$colorKey]);
+			}
+
+			$this->assertArrayNotHasKey($publicKey, $shared);
+			$this->assertIsString($shared[$displayNameKey]);
+			$this->assertSame('#00ff00', $shared[$colorKey]);
+		} finally {
+			$this->deleteProperties('caldav-unit-test', 'caldav-unit-test1');
+		}
 	}
 
 	/**
@@ -2751,23 +2972,8 @@ EOD;
 		// Results without a time range are likewise not expanded.
 		$this->assertCount(4, $mySearchResults);
 		$this->assertCount(3, $sharerSearchResults);
-		$this->assertStringContainsString('SUMMARY:My Test (public)', $mySearchResults[0]['calendardata']);
-		$this->assertStringContainsString('DTSTART;TZID=Europe/Berlin:20131027T130000', $mySearchResults[0]['calendardata']);
-		$this->assertStringContainsString('RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', $mySearchResults[0]['calendardata']);
-		$this->assertStringContainsString('SUMMARY:My Test (private)', $mySearchResults[1]['calendardata']);
-		$this->assertStringContainsString('DTSTART;TZID=Europe/Berlin:20131027T130000', $mySearchResults[1]['calendardata']);
-		$this->assertStringContainsString('SUMMARY:My Test (confidential)', $mySearchResults[2]['calendardata']);
-		$this->assertStringContainsString('DTSTART;TZID=Europe/Berlin:20131027T130000', $mySearchResults[2]['calendardata']);
-		$this->assertStringContainsString('SUMMARY:Sharer Test (public)', $mySearchResults[3]['calendardata']);
-		$this->assertStringContainsString('DTSTART;TZID=Europe/Berlin:20131027T130000', $mySearchResults[3]['calendardata']);
-		$this->assertStringContainsString('SUMMARY:Sharer Test (public)', $sharerSearchResults[0]['calendardata']);
-		$this->assertStringContainsString('RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', $sharerSearchResults[0]['calendardata']);
-		$this->assertStringContainsString('SUMMARY:Sharer Test (private)', $sharerSearchResults[1]['calendardata']);
-		$this->assertStringContainsString('SUMMARY:Sharer Test (confidential)', $sharerSearchResults[2]['calendardata']);
-	}
-
-	private function assertStringEqualsStringIgnoringLineEndingsWithTrim(string $expected, string $actual, string $message = ''): void {
-		$this->assertStringEqualsStringIgnoringLineEndings(trim($expected), trim($actual), $message);
+		$this->assertEqualsCanonicalizing([$myPublic, $myPrivate, $myConfidential, $sharerPublic], array_column($mySearchResults, 'calendardata'));
+		$this->assertEqualsCanonicalizing([$sharerPublic, $sharerPrivate, $sharerConfidential], array_column($sharerSearchResults, 'calendardata'));
 	}
 
 	private function buildFederatedCalendarEntity(int $state): FederatedCalendarEntity {

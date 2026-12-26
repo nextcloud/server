@@ -11,6 +11,7 @@ namespace OC\Core\Command\Encryption;
 
 use OC\Encryption\Util;
 use OC\Files\View;
+use OCP\Files\ISetupManager;
 use OCP\IConfig;
 use OCP\IUserManager;
 use OCP\Security\ICrypto;
@@ -26,6 +27,7 @@ class MigrateKeyStorage extends Command {
 		protected IConfig $config,
 		protected Util $util,
 		private ICrypto $crypto,
+		private ISetupManager $setupManager,
 	) {
 		parent::__construct();
 	}
@@ -164,8 +166,11 @@ class MigrateKeyStorage extends Command {
 	 * setup file system for the given user
 	 */
 	protected function setupUserFS(string $uid): void {
-		\OC_Util::tearDownFS();
-		\OC_Util::setupFS($uid);
+		$this->setupManager->tearDown();
+		$user = $this->userManager->get($uid);
+		if ($user !== null) {
+			$this->setupManager->setupForUser($user);
+		}
 	}
 
 	/**

@@ -31,6 +31,7 @@ use OC\AppFramework\Middleware\Security\SameSiteCookieMiddleware;
 use OC\AppFramework\Middleware\Security\SecurityMiddleware;
 use OC\AppFramework\Middleware\Security\TokenScopeMiddleware;
 use OC\AppFramework\Middleware\SessionMiddleware;
+use OC\AppFramework\QueryException;
 use OC\AppFramework\ScopedPsrLogger;
 use OC\AppFramework\Services\AppConfig;
 use OC\AppFramework\Services\InitialState;
@@ -47,7 +48,6 @@ use OCA\WorkflowEngine\Manager;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Http\IOutput;
 use OCP\AppFramework\IAppContainer;
-use OCP\AppFramework\QueryException;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\Files\AppData\IAppDataFactory;
@@ -209,14 +209,15 @@ class DIContainer extends SimpleContainer implements IAppContainer {
 			$dispatcher->registerMiddleware($securityMiddleware);
 			$dispatcher->registerMiddleware($c->get(CSPMiddleware::class));
 			$dispatcher->registerMiddleware($c->get(FeaturePolicyMiddleware::class));
+			$dispatcher->registerMiddleware($c->get(AdditionalScriptsMiddleware::class));
+			// After AdditionalScriptsMiddleware, so pages are refused before their listeners run.
+			// Before the middlewares below, so a refused request doesn't count against the account
+			$dispatcher->registerMiddleware($c->get(TokenScopeMiddleware::class));
 			$dispatcher->registerMiddleware($c->get(PasswordConfirmationMiddleware::class));
 			$dispatcher->registerMiddleware($c->get(TwoFactorMiddleware::class));
 			$dispatcher->registerMiddleware($c->get(BruteForceMiddleware::class));
 			$dispatcher->registerMiddleware($c->get(RateLimitingMiddleware::class));
 			$dispatcher->registerMiddleware($c->get(PublicShareMiddleware::class));
-			$dispatcher->registerMiddleware($c->get(AdditionalScriptsMiddleware::class));
-			// After AdditionalScriptsMiddleware, so pages are refused before their listeners run
-			$dispatcher->registerMiddleware($c->get(TokenScopeMiddleware::class));
 
 			$coordinator = $c->get(Coordinator::class);
 			$registrationContext = $coordinator->getRegistrationContext();

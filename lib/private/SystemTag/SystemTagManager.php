@@ -18,6 +18,7 @@ use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserSession;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
+use OCP\Snowflake\ISnowflakeGenerator;
 use OCP\SystemTag\Events\TagCreatedEvent;
 use OCP\SystemTag\Events\TagDeletedEvent;
 use OCP\SystemTag\Events\TagUpdatedEvent;
@@ -48,6 +49,7 @@ class SystemTagManager implements ISystemTagManager {
 		protected IEventDispatcher $dispatcher,
 		private IUserSession $userSession,
 		private IAppConfig $appConfig,
+		private ISnowflakeGenerator $generator,
 	) {
 		$query = $this->connection->getQueryBuilder();
 		$this->selectTagQuery = $query->select('*')
@@ -187,8 +189,10 @@ class SystemTagManager implements ISystemTagManager {
 		// Length of name column is 64
 		$truncatedTagName = substr($tagName, 0, 64);
 		$query = $this->connection->getQueryBuilder();
+		$tagId = $this->generator->nextId();
 		$query->insert(self::TAG_TABLE)
 			->values([
+				'id' => $query->createNamedParameter($tagId),
 				'name' => $query->createNamedParameter($truncatedTagName),
 				'visibility' => $query->createNamedParameter($userVisible ? 1 : 0),
 				'editable' => $query->createNamedParameter($userAssignable ? 1 : 0),
@@ -208,10 +212,8 @@ class SystemTagManager implements ISystemTagManager {
 			throw $e;
 		}
 
-		$tagId = $query->getLastInsertId();
-
 		$tag = new SystemTag(
-			(string)$tagId,
+			$tagId,
 			$truncatedTagName,
 			$userVisible,
 			$userAssignable

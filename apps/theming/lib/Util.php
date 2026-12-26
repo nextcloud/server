@@ -122,6 +122,15 @@ class Util {
 	}
 
 	/**
+	 * Multiply the HSL lightness, like CSS `hsl(from <color> h s calc(l * <factor>))`
+	 */
+	public function scaleLightness(string $color, float $factor): string {
+		$hsl = Color::hexToHsl($color);
+		$hsl['L'] = min(1, $hsl['L'] * $factor);
+		return '#' . Color::hslToHex($hsl);
+	}
+
+	/**
 	 * Convert RGB to HSL
 	 *
 	 * Copied from cssphp, copyright Leaf Corcoran, licensed under MIT

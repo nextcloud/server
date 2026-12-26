@@ -19,6 +19,7 @@ use OC\Files\Storage\Wrapper\Encoding;
 use OC\Files\Storage\Wrapper\PermissionsMask;
 use OC\Files\Storage\Wrapper\Quota;
 use OC\Lockdown\Filesystem\NullStorage;
+use OC\Lockdown\LockdownManager;
 use OC\ServerNotAvailableException;
 use OC\Share20\ShareDisableChecker;
 use OC_Hook;
@@ -58,7 +59,6 @@ use OCP\IConfig;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
-use OCP\Lockdown\ILockdownManager;
 use OCP\Share\Events\ShareCreatedEvent;
 use Override;
 use Psr\Log\LoggerInterface;
@@ -105,7 +105,7 @@ class SetupManager implements ISetupManager {
 		private IUserManager $userManager,
 		private IEventDispatcher $eventDispatcher,
 		private IUserMountCache $userMountCache,
-		private ILockdownManager $lockdownManager,
+		private LockdownManager $lockdownManager,
 		private IUserSession $userSession,
 		ICacheFactory $cacheFactory,
 		private LoggerInterface $logger,
@@ -223,6 +223,21 @@ class SetupManager implements ISetupManager {
 			}
 			return $storage;
 		}, 50, $existingMounts);
+
+		$this->storageFactory->addStorageWrapper('token_scope', function (string $mountPoint, IStorage $storage, IMountPoint $mount) {
+			// The root mount holds appdata, which reading also writes to (previews)
+			if ($mountPoint === '/') {
+				return $storage;
+			}
+			$permissions = $this->lockdownManager->filePermissions();
+			if ($permissions === Constants::PERMISSION_ALL) {
+				return $storage;
+			}
+			return new PermissionsMask([
+				'storage' => $storage,
+				'mask' => $permissions,
+			]);
+		}, 50, $existingMounts);
 	}
 
 	/**
@@ -305,8 +320,10 @@ class SetupManager implements ISetupManager {
 
 	/**
 	 * Part of the user setup that is run only once per user.
+	 *
+	 * @param ICachedMountInfo|null $cachedHomeMount the home mount from the mount cache, if already loaded
 	 */
-	private function oneTimeUserSetup(IUser $user): void {
+	private function oneTimeUserSetup(IUser $user, ?ICachedMountInfo $cachedHomeMount = null): void {
 		if ($this->isSetupStarted($user)) {
 			return;
 		}
@@ -346,7 +363,11 @@ class SetupManager implements ISetupManager {
 			$homeMount = $this->mountProviderCollection->getHomeMountForUser($user);
 			$this->mountManager->addMount($homeMount);
 
-			if ($homeMount->getStorageRootId() === -1) {
+			// A cached home mount of the same storage has a root, which spares the query for it
+			$isHomeScanned = $cachedHomeMount !== null
+				&& $cachedHomeMount->getStorageId() === $homeMount->getNumericStorageId()
+				&& $cachedHomeMount->getRootId() > 0;
+			if (!$isHomeScanned && $homeMount->getStorageRootId() === -1) {
 				$this->eventLogger->start('fs:setup:user:home:scan', 'Scan home filesystem for user');
 				$homeMount->getStorage()->mkdir('');
 				$homeMount->getStorage()->getScanner()->scan('');
@@ -457,6 +478,19 @@ class SetupManager implements ISetupManager {
 	}
 
 	/**
+	 * Set up the filesystem for the logged-in user, or only the root
+	 * filesystem if no user is logged in.
+	 */
+	public function setupForCurrentUser(): void {
+		$user = $this->userSession->getUser();
+		if ($user !== null) {
+			$this->setupForUser($user);
+		} else {
+			$this->setupRoot();
+		}
+	}
+
+	/**
 	 * Get the user to setup for a path or `null` if the root needs to be setup
 	 *
 	 * @param string $path
@@ -523,7 +557,7 @@ class SetupManager implements ISetupManager {
 			return;
 		}
 
-		$this->oneTimeUserSetup($user);
+		$this->oneTimeUserSetup($user, $cachedMount->getMountPoint() === '/' . $user->getUID() . '/' ? $cachedMount : null);
 
 		$this->eventLogger->start('fs:setup:user:path', "Setup $path filesystem for user");
 		$this->eventLogger->start('fs:setup:user:path:find', "Find mountpoint for $path");

@@ -91,12 +91,14 @@ class ClientFlowLoginV2Controller extends Controller {
 	#[OpenAPI(scope: OpenAPI::SCOPE_IGNORE)]
 	#[UseSession]
 	#[FrontpageRoute(verb: 'GET', url: '/login/v2/flow/{token}')]
-	public function landing(string $token, $user = '', int $direct = 0): Response {
+	public function landing(string $token, string $user = '', int $direct = 0): Response {
 		if (!$this->loginFlowV2Service->startLoginFlow($token)) {
 			return $this->loginTokenForbiddenResponse();
 		}
 
 		$this->session->set(self::TOKEN_NAME, $token);
+		// A state token issued for a previous flow must not be usable for this one
+		$this->session->remove(self::STATE_NAME);
 
 		return new RedirectResponse(
 			$this->urlGenerator->linkToRouteAbsolute('core.ClientFlowLoginV2.showAuthPickerPage', ['user' => $user, 'direct' => $direct])
@@ -137,7 +139,6 @@ class ClientFlowLoginV2Controller extends Controller {
 		]);
 
 		Util::addScript('core', 'login_flow');
-		Util::addStyle('core', 'login_flow');
 		return new StandaloneTemplateResponse(
 			$this->appName,
 			'loginflow',
@@ -176,7 +177,6 @@ class ClientFlowLoginV2Controller extends Controller {
 		]);
 
 		Util::addScript('core', 'login_flow');
-		Util::addStyle('core', 'login_flow');
 		return new StandaloneTemplateResponse(
 			$this->appName,
 			'loginflow',
@@ -292,7 +292,6 @@ class ClientFlowLoginV2Controller extends Controller {
 	private function handleFlowDone(bool $result): StandaloneTemplateResponse {
 		if ($result) {
 			Util::addScript('core', 'login_flow');
-			Util::addStyle('core', 'login_flow');
 			$this->initialState->provideInitialState('loginFlowState', 'done');
 			$this->initialState->provideInitialState('loginFlowDone', [
 				'securitySettingsUrl' => $this->urlGenerator->linkToRouteAbsolute('settings.PersonalSettings.index', ['section' => 'security']),

@@ -12,7 +12,7 @@ export class DevicesSessionsSettingsPage {
 	constructor(private readonly page: Page) {}
 
 	heading(): Locator {
-		return this.page.getByRole('heading', { name: 'Devices & sessions', level: 2 })
+		return this.page.getByRole('heading', { name: 'Apps and devices', level: 2 })
 	}
 
 	async open(): Promise<void> {
@@ -20,13 +20,17 @@ export class DevicesSessionsSettingsPage {
 		await expect(this.heading()).toBeVisible()
 	}
 
-	/** Product-owned id: the security page renders several unrelated tables. */
-	tokenList(): Locator {
-		return this.page.locator('#app-tokens-table')
+	appPasswordList(): Locator {
+		return this.page.getByRole('group', { name: 'App passwords', exact: true })
 	}
 
+	sessionList(): Locator {
+		return this.page.getByRole('group', { name: 'Sessions', exact: true })
+	}
+
+	/** Rows of both lists. Product-owned ids: token rows have no list or table role to scope by. */
 	tokenRows(): Locator {
-		return this.tokenList().locator('tbody').getByRole('row')
+		return this.page.locator(':is(#app-passwords-list, #sessions-list) > :is([data-id], :has([data-id]))')
 	}
 
 	/**
@@ -37,11 +41,11 @@ export class DevicesSessionsSettingsPage {
 	}
 
 	revokeAllButton(): Locator {
-		return this.page.getByRole('button', { name: 'Revoke all other sessions' })
+		return this.page.getByRole('button', { name: 'Revoke all other sessions and app passwords', exact: true })
 	}
 
 	revokeAllDialog(): Locator {
-		return this.page.getByRole('dialog', { name: 'Revoke all other sessions?' })
+		return this.page.getByRole('dialog', { name: 'Revoke all other sessions and app passwords?' })
 	}
 
 	async openRevokeAllDialog(): Promise<Locator> {
@@ -76,7 +80,7 @@ export class DevicesSessionsSettingsPage {
 	 * @param options - Labels of the boxes to tick, with the Custom preset
 	 */
 	async createAppPassword(name: string, access: string, options: string[] = []): Promise<void> {
-		await this.page.getByRole('button', { name: 'Create new app password' }).click()
+		await this.page.getByRole('button', { name: 'New app password' }).click()
 		const dialog = this.accessDialog('Create new app password')
 		await dialog.getByRole('textbox', { name: 'App name' }).fill(name)
 		await dialog.getByRole('radio', { name: access }).check({ force: true })

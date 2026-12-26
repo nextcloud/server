@@ -291,6 +291,27 @@ class TagsTest extends \Test\TestCase {
 		$this->assertEquals(9, count($tagger->getIdsForTag('Family')));
 	}
 
+	public function testTagAsAlreadyTaggedIsNotLogged(): void {
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->never())->method('error');
+		$this->overwriteService(LoggerInterface::class, $logger);
+		$tagMgr = new TagManager(
+			$this->tagMapper,
+			$this->userSession,
+			$this->userManager,
+			Server::get(IDBConnection::class),
+			$logger,
+			Server::get(IEventDispatcher::class),
+			$this->rootFolder
+		);
+		$tagger = $tagMgr->load($this->objectType);
+
+		$this->assertTrue($tagger->tagAs(1, 'Family'));
+		$this->assertFalse($tagger->tagAs(1, 'Family'));
+		$this->assertFalse($tagger->tagAs(1, 'family'));
+		$this->assertEquals([1], $tagger->getIdsForTag('Family'));
+	}
+
 	#[\PHPUnit\Framework\Attributes\Depends('testTagAs')]
 	public function testUnTag(): void {
 		$objIds = [1, 2, 3, 4, 5, 6, 7, 8, 9];

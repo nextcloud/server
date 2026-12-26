@@ -10,12 +10,10 @@ import { test as randomUserTest } from './random-user.ts'
 
 /**
  * Extends the random-user fixture with a `page` logged in as that user.
- * The page runs in an isolated browser context — no admin session leaks in.
  */
 export const test = randomUserTest.extend({
-	page: async ({ browser, user }, use) => {
-		const page = await browser.newPage()
-		await retryWithBackoff('Authenticating as random user', () => login(page.request, user))
+	page: async ({ page, context, user }, use) => {
+		await retryWithBackoff('Authenticating as random user', () => login(context.request, user))
 		await installPasswordConfirmationHandler(page, user.password)
 		await use(page)
 	},

@@ -44,6 +44,7 @@ class Manager implements IProvider, OCPIProvider {
 		int $remember = OCPIToken::DO_NOT_REMEMBER,
 		?array $scope = null,
 		?int $expires = null,
+		?TokenOrigin $origin = null,
 	): OCPIToken {
 		if (mb_strlen($name) > 128) {
 			$name = mb_substr($name, 0, 120) . '…';
@@ -59,6 +60,7 @@ class Manager implements IProvider, OCPIProvider {
 			$remember,
 			$scope,
 			$expires,
+			$origin,
 		);
 	}
 
@@ -93,6 +95,11 @@ class Manager implements IProvider, OCPIProvider {
 	#[\Override]
 	public function getTokenByUser(string $uid): array {
 		return $this->publicKeyTokenProvider->getTokenByUser($uid);
+	}
+
+	#[\Override]
+	public function getAllTokensByUser(string $uid): iterable {
+		return $this->publicKeyTokenProvider->getAllTokensByUser($uid);
 	}
 
 	/**
@@ -235,7 +242,7 @@ class Manager implements IProvider, OCPIProvider {
 
 	#[\Override]
 	public function invalidateTokensOfUser(string $uid, ?string $clientName) {
-		$tokens = $this->getTokenByUser($uid);
+		$tokens = $this->getAllTokensByUser($uid);
 		foreach ($tokens as $token) {
 			if ($clientName === null || ($token->getName() === $clientName)) {
 				$this->invalidateTokenById($uid, $token->getId());

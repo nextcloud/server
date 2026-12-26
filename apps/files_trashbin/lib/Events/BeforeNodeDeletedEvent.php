@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Files_Trashbin\Events;
 
+use OCP\AppFramework\Attribute\Listenable;
 use OCP\EventDispatcher\Event;
 use OCP\Files\Node;
 
@@ -17,6 +18,7 @@ use OCP\Files\Node;
  *
  * @since 35.0.0
  */
+#[Listenable(since: '35.0.0')]
 class BeforeNodeDeletedEvent extends Event {
 	public function __construct(
 		private readonly Node $source,
