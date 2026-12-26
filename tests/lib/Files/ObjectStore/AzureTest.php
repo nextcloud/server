@@ -10,6 +10,7 @@ namespace Test\Files\ObjectStore;
 use Icewind\Streams\CountWrapper;
 use OC\Files\ObjectStore\Azure;
 use OC\Files\ObjectStore\ContentDisposition;
+use OCP\Files\NotFoundException;
 use OCP\Http\Client\IClientService;
 use OCP\IConfig;
 use OCP\Server;
@@ -91,7 +92,7 @@ class AzureTest extends ObjectStoreTestCase {
 	}
 
 	public function testReadNonExistingThrowsNotFound(): void {
-		$this->expectException(\OCP\Files\NotFoundException::class);
+		$this->expectException(NotFoundException::class);
 		@$this->getInstance()->readObject('non-existing');
 	}
 }
