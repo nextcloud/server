@@ -10,6 +10,8 @@ namespace OCA\Files_Trashbin;
 
 use OC\Files\Node\NonExistingFile;
 use OC\Files\Node\NonExistingFolder;
+use OC\Files\ObjectStore\ObjectStoreStorage;
+use OC\Files\Storage\Wrapper\Wrapper;
 use OC\Files\View;
 use OC\Share20\Exception\ProviderException;
 use OCA\Files_Trashbin\Command\Expire;
@@ -649,6 +651,18 @@ class Trashbin implements IEventListener {
 
 		$this->metadataMapper->deleteForUser($user->getUID());
 
+		// Remove cache rows that are no longer part of the tree, they were not
+		// reached by the deletion above which walks the trash bin by parent
+		try {
+			$this->deleteOrphanCacheRows($user->getUID(), 'files_trashbin');
+		} catch (\Exception $e) {
+			$this->logger->warning('Failed to remove orphan cache rows of the trash bin of user "{user}"', [
+				'exception' => $e,
+				'app' => 'files_trashbin',
+				'user' => $user->getUID(),
+			]);
+		}
+
 		// Single-File Hooks
 		foreach ($trashNodes as $trashNode) {
 			$event = new NodeDeletedEvent($trashNode->getPath());
@@ -674,10 +688,25 @@ class Trashbin implements IEventListener {
 		$trashPath = $this->getTrashPath($node, $user);
 		$fileId = $node->getId();
 		$size = $node->getSize();
+		$file = ltrim($trashPath, '/');
 
 		$this->eventDispatcher->dispatchTyped(new Events\BeforeNodeDeletedEvent($node));
 		$node->delete();
 		$this->eventDispatcher->dispatchTyped(new NodeDeletedEvent($node->getPath()));
+
+		// Remove cache rows of children that are no longer part of the tree,
+		// they were not reached by the deletion above which walks by parent
+		try {
+			$this->deleteOrphanCacheRows($user, 'files_trashbin/files/' . $file);
+			$this->deleteOrphanCacheRows($user, 'files_trashbin/versions/' . $file);
+		} catch (\Exception $e) {
+			$this->logger->warning('Failed to remove orphan cache rows of trash bin item "{item}" of user "{user}"', [
+				'exception' => $e,
+				'app' => 'files_trashbin',
+				'item' => $file,
+				'user' => $user,
+			]);
+		}
 
 		return $size + $this->deleteVersionsAndMetadata($user, $trashPath, $timestamp, $fileId);
 	}
@@ -955,6 +984,93 @@ class Trashbin implements IEventListener {
 			return $this->rootFolder->getUserFolder($user)->getStorage()->getPropagator();
 		} catch (\Exception) {
 			return null;
+		}
+	}
+
+	/**
+	 * Remove file cache rows below the given path whose parent row is missing,
+	 * together with the objects they still point to
+	 *
+	 * Deletions walk the trash bin by parent, so rows without a valid parent
+	 * are not reached and would otherwise stay there forever.
+	 *
+	 * @throws \Exception when the cache rows could not be removed
+	 */
+	private function deleteOrphanCacheRows(string $user, string $prefix): void {
+		$storage = $this->rootFolder->getUserFolder($user)->getStorage();
+		$storageId = $storage->getCache()->getNumericStorageId();
+		if ($storageId === null) {
+			return;
+		}
+
+		// Unwrap the storage to find the object store backend, if any, so the
+		// objects of the orphan rows are removed together with their rows
+		$objectStoreStorage = null;
+		$probe = $storage;
+		while ($probe instanceof IStorage) {
+			if ($probe instanceof ObjectStoreStorage) {
+				$objectStoreStorage = $probe;
+				break;
+			}
+			$probe = $probe instanceof Wrapper ? $probe->getWrapperStorage() : null;
+		}
+
+		$parentExists = $this->connection->getQueryBuilder();
+		$parentExists->select('p.fileid')
+			->from('filecache', 'p')
+			->where($parentExists->expr()->eq('p.fileid', 'f.parent'));
+
+		$select = $this->connection->getQueryBuilder();
+		$select->select('f.fileid')
+			->from('filecache', 'f')
+			->where($select->expr()->eq('f.storage', $select->createNamedParameter($storageId, IQueryBuilder::PARAM_INT)))
+			->andWhere($select->expr()->orX(
+				$select->expr()->like('f.path', $select->createNamedParameter($this->connection->escapeLikeParameter($prefix) . '/%')),
+				$select->expr()->eq('f.path', $select->createNamedParameter($prefix)),
+			))
+			->andWhere($select->expr()->notExists($parentExists));
+
+		$delete = $this->connection->getQueryBuilder();
+		$delete->delete('filecache')
+			->where($delete->expr()->eq('fileid', $delete->createParameter('fileid')));
+
+		// Deleting the top of a disconnected subtree makes its children parentless,
+		// so repeat until no further rows are reachable
+		$removed = 0;
+		$fileIds = [];
+		do {
+			$result = $select->executeQuery();
+			$fileIds = [];
+			while (($fileId = $result->fetchOne()) !== false) {
+				$fileIds[] = (int)$fileId;
+			}
+			$result->closeCursor();
+
+			foreach ($fileIds as $fileId) {
+				if ($objectStoreStorage !== null) {
+					try {
+						$objectStoreStorage->getObjectStore()->deleteObject($objectStoreStorage->getURN($fileId));
+					} catch (\Exception $e) {
+						$this->logger->warning('Failed to remove the object of the orphan cache row {fileId}', [
+							'exception' => $e,
+							'app' => 'files_trashbin',
+							'fileId' => $fileId,
+						]);
+					}
+				}
+				$delete->setParameter('fileid', $fileId, IQueryBuilder::PARAM_INT);
+				$delete->executeStatement();
+				$removed++;
+			}
+		} while ($fileIds);
+
+		if ($removed > 0) {
+			$this->logger->info('Removed {count} orphan cache row(s) below "{path}" of user "{user}"', [
+				'app' => 'files_trashbin',
+				'count' => $removed,
+				'path' => $prefix,
+				'user' => $user,
+			]);
 		}
 	}
 
