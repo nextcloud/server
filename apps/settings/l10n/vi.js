@@ -403,6 +403,7 @@ OC.L10N.register(
     "_%n app has an update available_::_%n apps have an update available_" : ["%n ứng dụng có sẵn bản cập nhật"],
     "_Update_::_Update all_" : ["Cập nhật tất cả"],
     "Loading" : "Đang tải",
+    "{index} of {total}" : "{index} / {total}",
     "Type" : "Loại",
     "Description" : "Mô tả",
     "View in store" : "Xem tại cửa hàng",
