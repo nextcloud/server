@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace OCA\DAV\Paginate;
 
+use OCA\DAV\AppInfo\Application;
+use OCA\DAV\ConfigLexicon;
+use OCP\IAppConfig;
 use Sabre\DAV\Auth\Plugin as AuthPlugin;
 use Sabre\DAV\Server;
 use Sabre\DAV\ServerPlugin;
@@ -27,23 +30,34 @@ class PaginatePlugin extends ServerPlugin {
 	private $server;
 
 	public function __construct(
-		private PaginateCache $cache,
-		private int $pageSize = 100,
+		private readonly IAppConfig $appConfig,
+		private readonly PaginateCache $cache,
+		private readonly int $pageSize = 100,
 	) {
+	}
+
+	private function enabled(): bool {
+		return $this->appConfig->getValueBool(Application::APP_ID, ConfigLexicon::ENABLE_PAGINATION);
 	}
 
 	#[\Override]
 	public function initialize(Server $server): void {
 		$this->server = $server;
-		$server->on('beforeMultiStatus', [$this, 'onMultiStatus']);
-		$server->on('method:SEARCH', [$this, 'onMethod'], 1);
-		$server->on('method:PROPFIND', [$this, 'onMethod'], 1);
-		$server->on('method:REPORT', [$this, 'onMethod'], 1);
+		if ($this->enabled()) {
+			$server->on('beforeMultiStatus', [$this, 'onMultiStatus']);
+			$server->on('method:SEARCH', [$this, 'onMethod'], 1);
+			$server->on('method:PROPFIND', [$this, 'onMethod'], 1);
+			$server->on('method:REPORT', [$this, 'onMethod'], 1);
+		}
 	}
 
 	#[\Override]
 	public function getFeatures(): array {
-		return ['nc-paginate'];
+		if ($this->enabled()) {
+			return ['nc-paginate'];
+		} else {
+			return [];
+		}
 	}
 
 	public function onMultiStatus(&$fileProperties): void {
