@@ -101,6 +101,9 @@ class Manager implements IManager {
 					$template['mimetype'] = $creator->getMimetype();
 					return $template;
 				}, $templates);
+
+				// The OCS API returns the templates keyed by their id
+				$templates = array_column($templates, null, 'id');
 			}
 		}
 		$return = [];
