@@ -100,7 +100,7 @@ class ImportService {
 				continue;
 			}
 			$vObject = $value;
-			if (!isset($vObject->UID)) {
+			if (!isset($vObject->UID) || trim($vObject->UID->getValue()) === '') {
 				$vObject->UID = UUIDUtil::getUUID();
 			}
 			$uid = $vObject->UID->getValue();
