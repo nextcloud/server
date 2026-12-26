@@ -138,6 +138,55 @@ END:VCALENDAR');
 		self::assertEquals('Europe/Prague', $timezone);
 	}
 
+	public function testGetUserTimezoneSkipsSharedCalendars(): void {
+		$this->userConfig->expects(self::exactly(2))
+			->method('getValueString')
+			->willReturnMap([
+				['test123', 'core', 'timezone', '', false, ''],
+				['test123', 'dav', 'defaultCalendar', CalDavBackend::PERSONAL_CALENDAR_URI, false, 'personal'],
+			]);
+		$shared = $this->createMock(CalendarImpl::class);
+		$shared->method('getUri')->willReturn('personal');
+		$shared->method('isShared')->willReturn(true);
+		$shared->expects(self::never())->method('getSchedulingTimezone');
+		$own = $this->createMock(CalendarImpl::class);
+		$own->method('getUri')->willReturn('work');
+		$vtz = $this->createMock(VTimeZone::class);
+		$vtz->method('getTimeZone')->willReturn(new DateTimeZone('Europe/Prague'));
+		$own->method('getSchedulingTimezone')->willReturn($vtz);
+		$this->calendarManager->expects(self::once())
+			->method('getCalendarsForPrincipal')
+			->with('principals/users/test123')
+			->willReturn([
+				$shared,
+				$own,
+			]);
+
+		$timezone = $this->service->getUserTimezone('test123');
+
+		self::assertEquals('Europe/Prague', $timezone);
+	}
+
+	public function testGetUserTimezoneOnlySharedCalendars(): void {
+		$shared = $this->createMock(CalendarImpl::class);
+		$shared->method('getUri')->willReturn('personal');
+		$shared->method('isShared')->willReturn(true);
+		$shared->expects(self::never())->method('getSchedulingTimezone');
+		$this->calendarManager->method('getCalendarsForPrincipal')
+			->willReturn([$shared]);
+
+		self::assertNull($this->service->getUserTimezone('test123'));
+	}
+
+	public function testGetUserTimezoneInvalidAvailability(): void {
+		$property = new Property();
+		$property->setPropertyvalue('not a calendar');
+		$this->propertyMapper->method('findPropertyByPathAndName')
+			->willReturn([$property]);
+
+		self::assertNull($this->service->getUserTimezone('test123'));
+	}
+
 	public function testGetUserTimezoneNoneFound(): void {
 		$timezone = $this->service->getUserTimezone('test123');
 
