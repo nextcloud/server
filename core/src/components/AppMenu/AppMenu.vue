@@ -12,11 +12,13 @@ import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { isRTL, t } from '@nextcloud/l10n'
 import { generateUrl, imagePath } from '@nextcloud/router'
+import { useElementSize } from '@vueuse/core'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcPopover from '@nextcloud/vue/components/NcPopover'
 import AppMenuActions from './AppMenuActions.vue'
+import AppMenuEntry from './AppMenuEntry.vue'
 import AppMenuItem from './AppMenuItem.vue'
 import { logger } from '../../utils/logger.ts'
 
@@ -64,6 +66,9 @@ const appStoreEntry: INavigationEntry = {
 	unread: 0,
 }
 
+// Edge length of a pinned entry, equal to --header-height.
+const PINNED_ENTRY_WIDTH = 44
+
 // `placement: bottom-start` swaps the anchor edge under RTL but the skidding
 // sign isn't auto-mirrored, so it is flipped here. Nextcloud's language
 // doesn't change at runtime.
@@ -74,9 +79,16 @@ const settingsList = loadState<Record<string, INavigationEntry>>('core', 'settin
 // Fail closed: a missing state must not leak the link.
 const appStoreLinkShown = loadState<boolean>('core', 'appStoreLinkShown', false)
 const isAdmin = getCurrentUser()?.isAdmin ?? false
+// Entry ids the user pinned to show inline in the top bar
+// (user preference `core`/`apps_pinned`)
+const pinnedAppIds = loadState<string[]>('core', 'apps-pinned', [])
 
 const root = useTemplateRef('root')
 const grid = useTemplateRef('grid')
+// The list of pinned entries; measured to only render as many entries as fit
+// the space left between the menu triggers and the centered search.
+const pinnedList = useTemplateRef('pinnedList')
+const { width: pinnedListWidth } = useElementSize(pinnedList)
 
 const appList = ref(loadState<INavigationEntry[]>('core', 'apps', []))
 const opened = ref(false)
@@ -157,6 +169,20 @@ const gridItems = computed(() => {
 	}
 	return [...appList.value, ...tail]
 })
+
+// Apps the user pinned to show inline in the top bar, following the
+// (user-sortable) navigation order of `appList`.
+const pinnedApps = computed(() => appList.value.filter(({ id }) => pinnedAppIds.includes(id)))
+
+// Number of pinned entries fitting the measured list width.
+const pinnedAppLimit = computed(() => Math.max(Math.floor(pinnedListWidth.value / PINNED_ENTRY_WIDTH), 0))
+
+const visiblePinnedApps = computed(() => pinnedApps.value.slice(0, pinnedAppLimit.value))
+
+// The current-app trigger only repeats what an inline pinned entry already
+// shows (the active entry carries an indicator), so hide it while the active
+// app is visible in the pinned list.
+const showCurrentAppButton = computed(() => !visiblePinnedApps.value.some(({ id }) => id === currentApp.value?.id))
 
 // On open, land the roving stop on the active app rather than index 0 and
 // measure the grid as soon as it mounts (before the open transition finishes,
@@ -537,7 +563,7 @@ async function onGridKeydown(event: KeyboardEvent) {
 						</template>
 					</NcButton>
 					<NcButton
-						v-if="currentApp"
+						v-if="currentApp && showCurrentAppButton"
 						class="app-menu__current-app"
 						variant="tertiary-no-background"
 						:aria-label="currentAppLabel"
@@ -586,6 +612,16 @@ async function onGridKeydown(event: KeyboardEvent) {
 					@click="opened = false" />
 			</div>
 		</NcPopover>
+		<ul
+			v-if="pinnedApps.length > 0"
+			ref="pinnedList"
+			class="app-menu__list"
+			:aria-label="t('core', 'Pinned apps')">
+			<AppMenuEntry
+				v-for="app in visiblePinnedApps"
+				:key="app.id"
+				:app="app" />
+		</ul>
 	</nav>
 </template>
 
@@ -593,6 +629,29 @@ async function onGridKeydown(event: KeyboardEvent) {
 .app-menu {
 	display: flex;
 	align-items: center;
+	// Fill the remaining header-start space so the pinned entries list can
+	// grow into it; min-width lets the menu yield before pushing the
+	// centered search around.
+	flex: 1 1;
+	min-width: 0;
+	// The size the currently focussed pinned entry will grow to show the full name
+	--app-menu-entry-growth: calc(var(--default-grid-baseline) * 4);
+
+	&__list {
+		display: flex;
+		flex-wrap: nowrap;
+		// Claim the free space (measured to cap the rendered entries),
+		// never intrinsic size, so the list cannot overflow the header.
+		flex: 1 1;
+		width: 0;
+		margin-inline: calc(var(--app-menu-entry-growth) / 2);
+
+		// App switching is covered by the waffle popover on small screens,
+		// same breakpoint as for the current-app button.
+		@media only screen and (max-width: 1024px) {
+			display: none !important;
+		}
+	}
 
 	// Wrapper for both triggers: full header height for the click area, with one
 	// shared highlight spanning the waffle and the current app.
