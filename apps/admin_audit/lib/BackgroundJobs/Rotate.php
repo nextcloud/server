@@ -29,8 +29,16 @@ class Rotate extends TimedJob {
 
 	#[\Override]
 	protected function run($argument): void {
-		$default = $this->config->getSystemValue('datadirectory', \OC::$SERVERROOT . '/data') . '/audit.log';
-		$this->filePath = $this->appConfig->getAppValueString('logfile', $default);
+		if ($this->config->getSystemValueString('log_type_audit', 'file') !== 'file') {
+			return;
+		}
+
+		// Same resolution as AuditLogger
+		$this->filePath = $this->config->getSystemValueString('logfile_audit', '');
+		if ($this->filePath === '') {
+			$default = $this->config->getSystemValue('datadirectory', \OC::$SERVERROOT . '/data') . '/audit.log';
+			$this->filePath = $this->appConfig->getAppValueString('logfile', $default);
+		}
 
 		if ($this->filePath === '') {
 			// default log file, nothing to do
