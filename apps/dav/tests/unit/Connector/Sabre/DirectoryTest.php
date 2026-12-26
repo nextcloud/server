@@ -18,6 +18,7 @@ use OC\Files\View;
 use OCA\DAV\Connector\Sabre\Directory;
 use OCA\DAV\Connector\Sabre\Exception\Forbidden;
 use OCA\DAV\Connector\Sabre\Exception\InvalidPath;
+use OCA\DAV\Connector\Sabre\Exception\StorageNotAvailable;
 use OCA\Files_Sharing\External\Storage;
 use OCP\Constants;
 use OCP\Files\ForbiddenException;
@@ -174,6 +175,47 @@ class DirectoryTest extends \Test\TestCase {
 		$dir->delete();
 	}
 
+	public function testDeleteFolderThrowsWhenStorageNotAvailable(): void {
+		$this->info->method('isDeletable')->willReturn(true);
+		$this->view->expects($this->once())
+			->method('rmdir')
+			->with('sub')
+			->willThrowException(new StorageNotAvailableException());
+
+		$this->expectException(StorageNotAvailable::class);
+		$this->expectExceptionMessage('Storage is temporarily not available');
+		$this->getDir('sub')->delete();
+	}
+
+	public function testCreateDirectoryThrowsWhenStorageNotAvailable(): void {
+		$this->info->method('isCreatable')->willReturn(true);
+		$this->view->expects($this->once())
+			->method('mkdir')
+			->willThrowException(new StorageNotAvailableException());
+
+		$this->expectException(StorageNotAvailable::class);
+		$this->expectExceptionMessage('Storage is temporarily not available');
+		$this->getDir('sub')->createDirectory('new');
+	}
+
+	public function testMoveThrowsWhenStorageNotAvailable(): void {
+		$view = new class(['a' => true, 'a/b' => true, 'b' => true, 'b/b' => false], ['a/b' => true]) extends TestViewDirectory {
+			public function rename($source, $target, array $options = []) {
+				throw new StorageNotAvailableException();
+			}
+		};
+		$sourceNode = new Directory($view, new FileInfo('a/b', null, null, ['type' => FileInfo::TYPE_FOLDER], null));
+		$targetNode = $this->getMockBuilder(Directory::class)
+			->onlyMethods(['childExists'])
+			->setConstructorArgs([$view, new FileInfo('b', null, null, ['type' => FileInfo::TYPE_FOLDER], null)])
+			->getMock();
+		$targetNode->method('childExists')->willReturn(false);
+
+		$this->expectException(StorageNotAvailable::class);
+		$this->expectExceptionMessage('Storage is temporarily not available');
+		$targetNode->moveInto('b', 'a/b', $sourceNode);
+	}
+
 	/**
 	 * A failed or interrupted upload must not leave the exclusive part-file
 	 * lock behind. Otherwise every later upload to the same path keeps getting
@@ -291,7 +333,8 @@ class DirectoryTest extends \Test\TestCase {
 	}
 
 	public function testGetChildThrowStorageNotAvailableException(): void {
-		$this->expectException(\Sabre\DAV\Exception\ServiceUnavailable::class);
+		$this->expectException(StorageNotAvailable::class);
+		$this->expectExceptionMessage('Storage is temporarily not available');
 
 		$this->view->expects($this->once())
 			->method('getFileInfo')
