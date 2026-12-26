@@ -286,7 +286,14 @@ class ImageManager {
 			if ($newImage !== false) {
 				$this->config->setAppValue('theming', 'logoDimensions', imagesx($newImage) . 'x' . imagesy($newImage));
 			} elseif (str_starts_with($detectedMimeType, 'image/svg')) {
-				$matched = preg_match('/viewbox=["\']\d* \d* (\d*\.?\d*) (\d*\.?\d*)["\']/i', $content, $matches);
+				$number = '(?:\d+(?:\.\d*)?|\.\d+)';
+				$signedNumber = '[+-]?' . $number;
+				$sep = '(?:\s*,\s*|\s+)';
+				$matched = preg_match(
+					'/viewbox=["\']\s*' . $signedNumber . $sep . $signedNumber . $sep . '(' . $number . ')' . $sep . '(' . $number . ')\s*["\']/i',
+					$content,
+					$matches
+				);
 				if ($matched) {
 					$this->config->setAppValue('theming', 'logoDimensions', $matches[1] . 'x' . $matches[2]);
 				} else {

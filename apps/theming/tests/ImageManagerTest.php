@@ -427,4 +427,55 @@ class ImageManagerTest extends TestCase {
 
 		$this->imageManager->updateImage('favicon', __DIR__ . '/../../../tests/data/lorem.txt');
 	}
+
+	public static function dataLogoSvgViewBox(): array {
+		return [
+			'standard' => ['0 0 100 50', '100x50'],
+			'negative min-x and min-y' => ['-1 -1 202 52', '202x52'],
+			'decimal values' => ['0.5 -0.25 100.5 .75', '100.5x.75'],
+			'comma separated' => ['0,0,100,50', '100x50'],
+			'comma and spaces' => [' -1, 0, 120, 40 ', '120x40'],
+			'invalid empty' => ['', null],
+			'invalid missing height' => ['0 0 100', null],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataLogoSvgViewBox')]
+	public function testUpdateLogoSvgViewBox(string $viewBox, ?string $expectedDimensions): void {
+		$file = $this->createMock(ISimpleFile::class);
+		$folder = $this->createMock(ISimpleFolder::class);
+		$oldFile = $this->createMock(ISimpleFile::class);
+		$folder->expects($this->any())
+			->method('getFile')
+			->willReturn($oldFile);
+		$this->rootFolder
+			->expects($this->any())
+			->method('getFolder')
+			->with('images')
+			->willReturn($folder);
+		$folder->expects($this->once())
+			->method('newFile')
+			->with('logo')
+			->willReturn($file);
+
+		if ($expectedDimensions !== null) {
+			$this->config->expects($this->once())
+				->method('setAppValue')
+				->with('theming', 'logoDimensions', $expectedDimensions);
+		} else {
+			$this->config->expects($this->never())
+				->method('setAppValue');
+			$this->config->expects($this->atLeastOnce())
+				->method('deleteAppValue')
+				->with('theming', 'logoDimensions');
+		}
+
+		$tmpFile = tempnam(sys_get_temp_dir(), 'nc-svg-') . '.svg';
+		file_put_contents($tmpFile, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' . $viewBox . '"></svg>');
+		try {
+			$this->imageManager->updateImage('logo', $tmpFile);
+		} finally {
+			@unlink($tmpFile);
+		}
+	}
 }
