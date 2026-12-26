@@ -7398,12 +7398,8 @@
       <code><![CDATA[$loginData->getUser()]]></code>
       <code><![CDATA[$loginData->getUser()]]></code>
       <code><![CDATA[$loginData->getUser()]]></code>
-      <code><![CDATA[$loginData->getUser()]]></code>
-      <code><![CDATA[$loginData->getUser()]]></code>
     </PossiblyFalseArgument>
     <PossiblyNullArgument>
-      <code><![CDATA[$loginData->getUser()]]></code>
-      <code><![CDATA[$loginData->getUser()]]></code>
       <code><![CDATA[$loginData->getUser()]]></code>
       <code><![CDATA[$loginData->getUser()]]></code>
       <code><![CDATA[$loginData->getUser()]]></code>
