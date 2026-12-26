@@ -10,6 +10,7 @@ OC.L10N.register(
     "Show details" : "विवरण दिखाएँ",
     "Switch to list view" : "सूची व्यू पर जाएँ",
     "Switch to grid view" : "ग्रिड व्यू पर जाएँ",
+    "Rating" : "रेटिंग",
     "Cancel" : "Cancel",
     "Office suite switching is managed through the Nextcloud All-in-One interface." : "ऑफ़िस सूट बदलना Nextcloud All-in-One इंटरफ़ेस से प्रबंधित किया जाता है।",
     "Please use the AIO interface to switch between office suites." : "ऑफ़िस सूट के बीच बदलने के लिए कृपया AIO इंटरफ़ेस का उपयोग करें।",

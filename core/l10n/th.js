@@ -86,6 +86,7 @@ OC.L10N.register(
     "Password" : "รหัสผ่าน",
     "Email" : "อีเมล",
     "Group" : "กลุ่ม",
+    "Team" : "ทีม",
     "Public link" : "ลิงก์สาธารณะ",
     "User" : "ผู้ใช้",
     "Windows Command Script" : "สคริปคำสั่งระบบวินโวส์",
