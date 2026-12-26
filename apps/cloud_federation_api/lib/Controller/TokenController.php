@@ -9,6 +9,7 @@ namespace OCA\CloudFederationAPI\Controller;
 
 use Firebase\JWT\JWT;
 use OC\OCM\OCMSignatoryManager;
+use OC\Share20\Manager;
 use OCP\AppFramework\ApiController;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\FrontpageRoute;
@@ -59,12 +60,12 @@ class TokenController extends ApiController {
 	 * @param string $code refresh token
 	 * @return string|null signer origin, or null if it cannot be determined
 	 */
-	private function resolveOriginFromRefreshToken(string $code): ?string {
+	private function resolveOriginFromRefreshToken(#[\SensitiveParameter] string $code): ?string {
 		if ($code === '') {
 			return null;
 		}
 		try {
-			$share = $this->shareManager->getShareByToken($code);
+			$share = $this->getShareForExchange($code);
 			$sharedWith = $share->getSharedWith();
 			if ($sharedWith === null || $sharedWith === '') {
 				return null;
@@ -74,6 +75,12 @@ class TokenController extends ApiController {
 		} catch (ShareNotFound|IdentityNotFoundException|\InvalidArgumentException) {
 			return null;
 		}
+	}
+
+	private function getShareForExchange(#[\SensitiveParameter] string $code): IShare {
+		return $this->shareManager instanceof Manager
+			? $this->shareManager->getShareByToken($code, true)
+			: $this->shareManager->getShareByToken($code);
 	}
 
 	/**
@@ -166,9 +173,10 @@ class TokenController extends ApiController {
 	#[PublicPage]
 	#[NoCSRFRequired]
 	#[FrontpageRoute(verb: 'POST', url: '/api/v1/access-token')]
-	public function accessToken(string $grant_type = '', string $code = ''): DataResponse {
+	public function accessToken(string $grant_type = '', #[\SensitiveParameter] string $code = ''): DataResponse {
 		try {
-			$signedRequest = $this->verifySignedRequest($this->resolveOriginFromRefreshToken($code));
+			$origin = $this->resolveOriginFromRefreshToken($code);
+			$signedRequest = $this->verifySignedRequest($origin);
 		} catch (IncomingRequestException $e) {
 			$this->logger->warning('Token request signature verification failed', [
 				'exception' => $e
@@ -196,11 +204,13 @@ class TokenController extends ApiController {
 		$refreshToken = $code;
 
 		try {
-			$share = $this->shareManager->getShareByToken($refreshToken);
-			if (!in_array($share->getShareType(), [IShare::TYPE_REMOTE, IShare::TYPE_REMOTE_GROUP], true)
-				|| $share->getToken() === null
-				|| !hash_equals($share->getToken(), $refreshToken)
-			) {
+			$share = $this->getShareForExchange($refreshToken);
+			$valid = match ($share->getShareType()) {
+				IShare::TYPE_FEDERATED_GROUP => $origin !== null && $signedRequest?->getOrigin() === $origin,
+				IShare::TYPE_REMOTE, IShare::TYPE_REMOTE_GROUP => $share->getToken() !== null && hash_equals($share->getToken(), $refreshToken),
+				default => false,
+			};
+			if (!$valid) {
 				return new DataResponse(
 					['error' => 'invalid_grant'],
 					Http::STATUS_UNAUTHORIZED
@@ -229,6 +239,9 @@ class TokenController extends ApiController {
 				'exp' => $expiresAt,
 				'jti' => $this->random->generate(16, ISecureRandom::CHAR_LOWER . ISecureRandom::CHAR_UPPER . ISecureRandom::CHAR_DIGITS),
 			];
+			if ($share->getShareType() === IShare::TYPE_FEDERATED_GROUP) {
+				$payload['share_type'] = IShare::TYPE_FEDERATED_GROUP;
+			}
 
 			$accessTokenString = JWT::encode($payload, $jwtKey, $jwtAlgorithm, $keyId, ['typ' => 'at+jwt']);
 

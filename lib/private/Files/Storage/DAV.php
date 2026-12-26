@@ -14,6 +14,7 @@ use Icewind\Streams\IteratorDirectory;
 use OC\Files\Filesystem;
 use OC\MemCache\ArrayCache;
 use OC\OCM\OCMSignatoryManager;
+use OC\OCM\Rfc9421SignatoryManager;
 use OCP\AppFramework\Http;
 use OCP\Constants;
 use OCP\Diagnostics\IEventLogger;
@@ -129,6 +130,7 @@ class DAV extends Common {
 	/** @var string */
 	protected $user;
 	protected ?int $authType = null;
+	private bool $requireSignedTokenExchange;
 	/** @var string */
 	protected $host;
 	/** @var bool */
@@ -181,6 +183,7 @@ class DAV extends Common {
 	 */
 	public function __construct(array $parameters) {
 		$this->statCache = new ArrayCache();
+		$this->requireSignedTokenExchange = $parameters['requireSignedTokenExchange'] ?? false;
 		$this->httpClientService = Server::get(IClientService::class);
 		if (isset($parameters['discoveryService'])) {
 			$this->discoveryService = $parameters['discoveryService'];
@@ -238,7 +241,6 @@ class DAV extends Common {
 		if ($this->ready) {
 			return;
 		}
-		$this->ready = true;
 
 		// For Basic auth, the share token is kept as the user name
 		$token = $this->user;
@@ -308,6 +310,7 @@ class DAV extends Common {
 			$this->logger->debug('dav ' . $request->getMethod() . ' request to external storage: ' . $request->getAbsoluteUrl() . ' took ' . round($elapsed * 1000, 1) . 'ms', ['app' => 'dav']);
 			$this->eventLogger->end('fs:storage:dav:request');
 		});
+		$this->ready = true;
 	}
 
 	/**
@@ -344,10 +347,18 @@ class DAV extends Common {
 				'connect_timeout' => 10,
 				'nextcloud' => ['allow_local_address' => $this->allowLocalAddress],
 			];
+			$signatoryManager = $this->signatoryManager;
+			if ($this->requireSignedTokenExchange) {
+				if (!$this->secure || !$ocmProvider->hasCapability('http-sig') || !str_starts_with($tokenEndpoint, $host . '/')) {
+					throw new StorageNotAvailableException('Signed token exchange on the storage origin is required');
+				}
+				$options['allow_redirects'] = false;
+				$signatoryManager = new Rfc9421SignatoryManager($this->signatoryManager);
+			}
 
 			try {
 				$options = $this->signatureManager->signOutgoingRequestIClientPayload(
-					$this->signatoryManager,
+					$signatoryManager,
 					$options,
 					'post',
 					$tokenEndpoint

@@ -16,6 +16,7 @@ use OC\Share20\Exception\ProviderException;
 use OC\Share20\Manager;
 use OC\Share20\Share;
 use OC\Share20\ShareDisableChecker;
+use OCA\FederatedFileSharing\FederatedShareProvider;
 use OCA\Files_Sharing\Listener\RestrictInteractionListener;
 use OCP\Constants;
 use OCP\DB\IResult;
@@ -53,6 +54,7 @@ use OCP\Security\ISecureRandom;
 use OCP\Server;
 use OCP\Share\Events\BeforeShareCreatedEvent;
 use OCP\Share\Events\BeforeShareDeletedEvent;
+use OCP\Share\Events\FederatedGroupShareAccessEvent;
 use OCP\Share\Events\ShareCreatedEvent;
 use OCP\Share\Events\ShareDeletedEvent;
 use OCP\Share\Events\ShareDeletedFromSelfEvent;
@@ -811,6 +813,34 @@ class ManagerTest extends \Test\TestCase {
 			->willReturn($share);
 
 		$this->assertEquals($share, $this->manager->getShareById('default:42'));
+	}
+
+	#[DataProvider('federatedGroupAccessCases')]
+	public function testFederatedGroupAccessRequiresActiveReadGrant(bool $authorized, int $permissions): void {
+		$share = $this->createMock(IShare::class);
+		$share->method('getShareType')->willReturn(IShare::TYPE_FEDERATED_GROUP);
+		$share->method('getPermissions')->willReturn($permissions);
+		$this->defaultProvider->method('getShareById')->willReturn($share);
+		$this->dispatcher->expects($this->once())->method('dispatchTyped')
+			->willReturnCallback(function (Event $event) use ($authorized): void {
+				$this->assertInstanceOf(FederatedGroupShareAccessEvent::class, $event);
+				if ($authorized) {
+					$event->authorize('grant-secret');
+				}
+			});
+
+		if (!$authorized || !$permissions) {
+			$this->expectException(ShareNotFound::class);
+		}
+		$this->assertSame($share, $this->manager->getShareById('default:42'));
+	}
+
+	public static function federatedGroupAccessCases(): array {
+		return [
+			[false, Constants::PERMISSION_READ],
+			[true, 0],
+			[true, Constants::PERMISSION_READ],
+		];
 	}
 
 	public function testGetShareByIdOfDisabledInitiatorAsShareOwner(): void {
@@ -3938,6 +3968,35 @@ class ManagerTest extends \Test\TestCase {
 
 		$ret = $manager->getShareByToken('token');
 		$this->assertSame($share, $ret);
+	}
+
+	#[DataProvider('federatedGroupRefreshTokens')]
+	public function testFederatedGroupExchangeChecksFullSecret(string $token, bool $valid): void {
+		$this->config->method('getAppValue')->willReturn('no');
+		$share = $this->createMock(IShare::class);
+		$share->method('getShareType')->willReturn(IShare::TYPE_FEDERATED_GROUP);
+		$share->method('getPermissions')->willReturn(Constants::PERMISSION_READ);
+		$provider = $this->createMock(FederatedShareProvider::class);
+		$provider->expects($this->once())->method('getShareByToken')->with($token, true)->willReturn($share);
+		$factory = $this->createMock(IProviderFactory::class);
+		$factory->method('getProviderForType')->with(IShare::TYPE_REMOTE)->willReturn($provider);
+		$this->dispatcher->method('dispatchTyped')->willReturnCallback(static function (Event $event): void {
+			if ($event instanceof FederatedGroupShareAccessEvent) {
+				$event->authorize('grant-secret');
+			}
+		});
+
+		if (!$valid) {
+			$this->expectException(ShareNotFound::class);
+		}
+		$this->assertSame($share, $this->createManager($factory)->getShareByToken($token, true));
+	}
+
+	public static function federatedGroupRefreshTokens(): array {
+		return [
+			['grant-secret', true],
+			['wrong-secret', false],
+		];
 	}
 
 	public function testGetShareByTokenRoom(): void {
