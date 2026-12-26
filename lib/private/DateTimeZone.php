@@ -26,10 +26,11 @@ class DateTimeZone implements IDateTimeZone {
 	 */
 	#[\Override]
 	public function getTimeZone(int|false $timestamp = false, ?string $userId = null): \DateTimeZone {
-		$uid = $userId ?? $this->session->get('user_id');
+		$sessionUserId = $this->session->get('user_id');
+		$uid = $userId ?? $sessionUserId;
 		$timezoneName = $this->config->getUserValue($uid, 'core', 'timezone', '');
 		if ($timezoneName === '') {
-			if ($uid === $userId && $this->session->exists('timezone')) {
+			if ($uid === $sessionUserId && $this->session->exists('timezone')) {
 				return $this->guessTimeZoneFromOffset($this->session->get('timezone'), $timestamp);
 			}
 			return $this->getDefaultTimeZone();
