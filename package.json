@@ -83,7 +83,7 @@
   },
   "devDependencies": {
     "@nextcloud/browserslist-config": "^3.1.2",
-    "@nextcloud/e2e-test-server": "^0.6.1",
+    "@nextcloud/e2e-test-server": "^0.7.0",
     "@nextcloud/eslint-config": "^9.0.1",
     "@nextcloud/icons": "0.1.0",
     "@nextcloud/stylelint-config": "^3.2.2",
