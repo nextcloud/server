@@ -708,6 +708,123 @@ class Group_LDAPTest extends TestCase {
 		$this->assertSame(4, count($users));
 	}
 
+	public static function usersInGroupProvider(): array {
+		return [
+			'members by DN' => ['member', '', ['kira', 'lisa'], ['lisa' => true, 'kira' => true, 'maggie' => false, 'gone' => false]],
+			'members by uid' => ['memberUid', '', ['kira', 'lisa'], []],
+			'members by DN, search' => ['member', 'ki', ['kira'], ['kira' => true]],
+			'members by uid, search' => ['memberUid', 'ki', ['kira'], []],
+		];
+	}
+
+	/**
+	 * The update job removes everybody from the group who is not listed here,
+	 * and users cached as missing can be marked as deleted.
+	 *
+	 * @param array<string, bool> $cachedAsExisting
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider('usersInGroupProvider')]
+	public function testUsersInGroupListsMembersMatchingTheUserFilter(string $memberAttribute, string $search, array $expected, array $cachedAsExisting): void {
+		$groupDN = 'cn=foobar,dc=foo,dc=bar';
+		$directory = [
+			'lisa' => ['objectClass' => 'person', 'displayName' => 'Lisa'],
+			'kira' => ['objectClass' => 'person'],
+			'maggie' => ['objectClass' => 'device', 'displayName' => 'Maggie'],
+		];
+		$memberUids = ['lisa', 'kira', 'maggie', 'gone'];
+		$toDN = static fn (string $uid): string => 'uid=' . $uid . ',dc=foo,dc=bar';
+		$toUid = static fn (string $dn): string => substr(explode(',', $dn)[0], 4);
+		$matches = static function (string $uid, string $filter) use ($directory): bool {
+			if (!isset($directory[$uid])) {
+				return false;
+			}
+			$entry = $directory[$uid] + ['uid' => $uid];
+			preg_match_all('/\((\w+)=(\w*)(\*?)\)/', $filter, $conditions, PREG_SET_ORDER);
+			foreach ($conditions as [, $attribute, $value, $wildcard]) {
+				$actual = $entry[$attribute] ?? null;
+				if ($actual === null || ($wildcard === '*' ? !str_starts_with($actual, $value) : $actual !== $value)) {
+					return false;
+				}
+			}
+			return true;
+		};
+
+		$this->access->connection->expects($this->any())
+			->method('__get')
+			->willReturnCallback(static fn (string $name) => match ($name) {
+				'ldapBaseGroups' => [],
+				'ldapDynamicGroupMemberURL' => '',
+				'ldapGroupMemberAssocAttr' => $memberAttribute,
+				'ldapLoginFilter' => '(uid=%uid)',
+				'ldapNestedGroups' => 0,
+				'ldapUserDisplayName' => 'displayName',
+				'ldapUserFilter' => '(objectClass=person)',
+				default => 1,
+			});
+		$this->access->connection->expects($this->any())
+			->method('getFromCache')
+			->willReturn(null);
+		$cached = [];
+		$this->access->connection->expects($this->any())
+			->method('writeToCache')
+			->willReturnCallback(static function (string $key, mixed $value) use (&$cached): void {
+				if (str_starts_with($key, 'userExistsOnLDAP')) {
+					$cached[substr($key, strlen('userExistsOnLDAP'))] = $value;
+				}
+			});
+		$this->access->expects($this->any())
+			->method('groupname2dn')
+			->willReturn($groupDN);
+		$this->access->expects($this->any())
+			->method('isDNPartOfBase')
+			->willReturn(true);
+		$this->access->userManager->expects($this->any())
+			->method('getAttributes')
+			->willReturn(['displayName', 'mail']);
+		$this->access->expects($this->any())
+			->method('escapeFilterPart')
+			->willReturnArgument(0);
+		$this->access->expects($this->any())
+			->method('combineFilterWithAnd')
+			->willReturnCallback(static fn (array $filters): string => '(&' . implode('', $filters) . ')');
+		$this->access->expects($this->any())
+			->method('getFilterPartForUserSearch')
+			->willReturnCallback(static fn (string $search): string => $search === '' ? '(displayName=*)' : '(uid=' . $search . '*)');
+		$this->access->expects($this->any())
+			->method('dn2username')
+			->willReturnCallback($toUid);
+		$this->access->expects($this->any())
+			->method('readAttribute')
+			->willReturnCallback(static function (string $dn, string $attribute, string $filter = '') use ($groupDN, $directory, $memberUids, $matches, $toDN, $toUid): array|false {
+				if ($dn === $groupDN) {
+					return match (strtolower($attribute)) {
+						'' => [],
+						'member' => array_map($toDN, $memberUids),
+						'memberuid' => $memberUids,
+						default => false,
+					};
+				}
+				if (!$matches($toUid($dn), $filter)) {
+					return false;
+				}
+				if ($attribute === '') {
+					return [];
+				}
+				return isset($directory[$toUid($dn)][$attribute]) ? [$directory[$toUid($dn)][$attribute]] : false;
+			});
+		$this->access->expects($this->any())
+			->method('fetchListOfUsers')
+			->willReturnCallback(static fn (string $filter): array => array_values(array_map(
+				static fn (string $uid): array => ['dn' => [$toDN($uid)]],
+				array_filter(array_keys($directory), static fn (string $uid): bool => $matches($uid, $filter)),
+			)));
+
+		$this->initBackend();
+
+		$this->assertSame($expected, $this->groupBackend->usersInGroup('foobar', $search));
+		$this->assertSame($cachedAsExisting, $cached);
+	}
+
 	/**
 	 * tests that a user counting is complete, if all its members have the group
 	 * as their primary.
