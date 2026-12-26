@@ -12,6 +12,8 @@ use OC\AppFramework\Http\Request;
 use OC\Authentication\Events\LoginFailed;
 use OC\Authentication\Exceptions\PasswordlessTokenException;
 use OC\Authentication\Exceptions\PasswordLoginForbiddenException;
+use OC\Authentication\Exceptions\TokenPasswordExpiredException;
+use OC\Authentication\Exceptions\WipeTokenException;
 use OC\Authentication\RememberLogin\RememberLoginToken;
 use OC\Authentication\RememberLogin\RememberLoginTokenMapper;
 use OC\Authentication\Token\IProvider;
@@ -422,10 +424,8 @@ class SessionTest extends TestCase {
 			->method('getToken')
 			->with('app-password')
 			->willReturn($token);
-		$manager->expects($this->once())
-			->method('checkPasswordNoLogging')
-			->with('bar', 'app-password')
-			->willReturn(false);
+		$manager->expects($this->never())
+			->method('checkPasswordNoLogging');
 
 		// Decoding must not turn an unrelated login name into a match.
 		$this->assertFalse($userSession->login('bar', 'app-password'));
@@ -526,6 +526,60 @@ class SessionTest extends TestCase {
 			->willReturn(false);
 
 		$userSession->login('foo', 'bar');
+	}
+
+	public function testLoginWithTokenFailingCredentialCheckDoesNotTryPassword(): void {
+		$session = $this->createMock(Memory::class);
+		$manager = $this->createMock(Manager::class);
+		$userSession = new Session($manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher);
+
+		$token = new PublicKeyToken();
+		$token->setLoginName('foo');
+		$token->setLastCheck(0);
+		$token->setUid('foo');
+		$this->tokenProvider->expects($this->once())
+			->method('getToken')
+			->with('app-password')
+			->willReturn($token);
+		$this->tokenProvider->method('getPassword')
+			->with($token, 'app-password')
+			->willReturn('stored-password');
+		$manager->expects($this->once())
+			->method('checkPassword')
+			->with('foo', 'stored-password')
+			->willReturn(false);
+		$this->tokenProvider->expects($this->once())
+			->method('markPasswordInvalid')
+			->with($token, 'app-password');
+
+		$manager->expects($this->never())
+			->method('checkPasswordNoLogging');
+
+		$this->assertFalse($userSession->login('foo', 'app-password'));
+	}
+
+	public static function dataUnusableToken(): array {
+		return [
+			'password invalid' => [new TokenPasswordExpiredException(new PublicKeyToken())],
+			'remote wipe' => [new WipeTokenException(new PublicKeyToken())],
+		];
+	}
+
+	#[DataProvider(methodName: 'dataUnusableToken')]
+	public function testLoginWithUnusableTokenDoesNotTryPassword(\Throwable $exception): void {
+		$session = $this->createMock(Memory::class);
+		$manager = $this->createMock(Manager::class);
+		$userSession = new Session($manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher);
+
+		$this->tokenProvider->expects($this->once())
+			->method('getToken')
+			->with('app-password')
+			->willThrowException($exception);
+
+		$manager->expects($this->never())
+			->method('checkPasswordNoLogging');
+
+		$this->assertFalse($userSession->login('foo', 'app-password'));
 	}
 
 	public function testLogClientInNoTokenPasswordWith2fa(): void {
