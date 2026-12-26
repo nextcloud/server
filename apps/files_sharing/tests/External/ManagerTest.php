@@ -20,9 +20,11 @@ use OCA\Files_Sharing\External\MountProvider;
 use OCA\Files_Sharing\Tests\TestCase;
 use OCP\BackgroundJob\IJobList;
 use OCP\Contacts\IManager;
+use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Federation\ICloudFederationFactory;
 use OCP\Federation\ICloudFederationProviderManager;
+use OCP\Files\Events\InvalidateMountCacheEvent;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
@@ -610,6 +612,44 @@ class ManagerTest extends TestCase {
 
 		// second time must fail as the mount point is gone
 		$this->assertFalse($this->manager->removeShare($this->user, $this->user->getUID() . '/files/' . $shareData->getName()));
+	}
+
+	/**
+	 * @return \ArrayObject<int, ?string> UIDs of the users whose mount cache got invalidated
+	 */
+	private function collectInvalidatedMountCacheUsers(): \ArrayObject {
+		$invalidatedUsers = new \ArrayObject();
+		$this->eventDispatcher->method('dispatchTyped')
+			->willReturnCallback(function (Event $event) use ($invalidatedUsers): void {
+				if ($event instanceof InvalidateMountCacheEvent) {
+					$invalidatedUsers->append($event->getUser()?->getUID());
+				}
+			});
+		return $invalidatedUsers;
+	}
+
+	public function testAcceptAndDeclineGroupShareInvalidateMountCache(): void {
+		$invalidatedUsers = $this->collectInvalidatedMountCacheUsers();
+		[, $groupShare] = $this->createTestGroupShare();
+
+		$this->assertTrue($this->manager->acceptShare($groupShare, $this->user));
+		$this->assertSame([$this->user->getUID()], $invalidatedUsers->getArrayCopy());
+
+		$this->assertTrue($this->manager->declineShare($groupShare, $this->user));
+		$this->assertSame([$this->user->getUID(), $this->user->getUID()], $invalidatedUsers->getArrayCopy());
+	}
+
+	public function testAcceptAndDeclineUserShareInvalidateMountCache(): void {
+		$this->manager->method('tryOCMEndPoint')->willReturn([]);
+		$invalidatedUsers = $this->collectInvalidatedMountCacheUsers();
+		$acceptedShare = $this->createTestUserShare($this->user->getUID());
+		$declinedShare = $this->createTestUserShare($this->user->getUID());
+
+		$this->assertTrue($this->manager->acceptShare($acceptedShare, $this->user));
+		$this->assertSame([$this->user->getUID()], $invalidatedUsers->getArrayCopy());
+
+		$this->assertTrue($this->manager->declineShare($declinedShare, $this->user));
+		$this->assertSame([$this->user->getUID(), $this->user->getUID()], $invalidatedUsers->getArrayCopy());
 	}
 
 	public function testDeclineThenAcceptGroupShareAgainThroughGroupShare(): void {
