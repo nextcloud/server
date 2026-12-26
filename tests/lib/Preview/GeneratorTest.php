@@ -861,6 +861,42 @@ class GeneratorTest extends TestCase {
 		$this->assertSame('64-64.png', $result->getName());
 	}
 
+	#[TestWith(['image/jpeg', 4096])]
+	#[TestWith(['text/plain', 1024])]
+	#[TestWith(['application/pdf', 1024])]
+	#[TestWith(['video/mp4', 1024])]
+	#[TestWith(['application/x-photoshop', 4096])]
+	#[TestWith(['application/illustrator', 4096])]
+	public function testMaxPreviewSize(string $mimeType, int $expectedSize): void {
+		$file = $this->getFile(42, $mimeType);
+
+		$this->previewManager->method('isMimeSupported')->willReturn(true);
+		$this->previewMapper->method('getAvailablePreviews')
+			->willReturn([42 => []]);
+		$this->config->method('getSystemValueInt')
+			->willReturnCallback(fn ($key, $default) => $default);
+
+		$provider = $this->createMock(IProviderV2::class);
+		$provider->method('isAvailable')->willReturn(true);
+		$this->previewManager->method('getProviders')
+			->willReturn(['/.*/' => ['provider']]);
+		$this->helper->method('getProvider')
+			->willReturn($provider);
+
+		$this->helper->expects($this->once())
+			->method('getThumbnail')
+			->with($provider, $file, $expectedSize, $expectedSize)
+			->willReturn($this->getMockImage($expectedSize, $expectedSize, 'my data'));
+
+		$this->previewMapper->method('insert')
+			->willReturnCallback(fn (Preview $preview): Preview => $preview);
+		$this->storageFactory->method('writePreview')
+			->willReturn(1000);
+
+		$result = $this->generator->getPreview($file);
+		$this->assertSame("$expectedSize-$expectedSize-max.png", $result->getName());
+	}
+
 	public function testUnreadbleFile(): void {
 		$file = $this->createMock(File::class);
 		$file->method('isReadable')
