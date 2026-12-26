@@ -46,6 +46,7 @@ class ComposerStaticInitSharing
         'OCA\\Sharing\\Federation\\ShareSourceRemote' => __DIR__ . '/..' . '/../lib/Federation/ShareSourceRemote.php',
         'OCA\\Sharing\\Federation\\ShareSourceRemoteMapper' => __DIR__ . '/..' . '/../lib/Federation/ShareSourceRemoteMapper.php',
         'OCA\\Sharing\\Listener\\SendFederatedShareListener' => __DIR__ . '/..' . '/../lib/Listener/SendFederatedShareListener.php',
+        'OCA\\Sharing\\Listener\\SendFederatedUnshareListener' => __DIR__ . '/..' . '/../lib/Listener/SendFederatedUnshareListener.php',
         'OCA\\Sharing\\Middleware\\ShareApiEnabledMiddleware' => __DIR__ . '/..' . '/../lib/Middleware/ShareApiEnabledMiddleware.php',
         'OCA\\Sharing\\Migration\\Version1000Date20250929161325' => __DIR__ . '/..' . '/../lib/Migration/Version1000Date20250929161325.php',
         'OCA\\Sharing\\Migration\\Version1000Date20260731171922' => __DIR__ . '/..' . '/../lib/Migration/Version1000Date20260731171922.php',
