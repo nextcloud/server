@@ -179,7 +179,7 @@ export default defineComponent({
 			inlineActions: true,
 			mime: userConfigStore.userConfig.show_mime_column
 				&& isWide.value // only show on wide screens
-				&& props.nodes.some((node: INode) => node.mime !== undefined || node.mime !== 'application/octet-stream'),
+				&& props.nodes.some((node: INode) => node.mime !== undefined && node.mime !== 'application/octet-stream'),
 			size: isSizeAvailable.value,
 			mtime: isMtimeAvailable.value,
 			columns: isNarrow.value ? [] : (props.currentView.columns ?? []),
