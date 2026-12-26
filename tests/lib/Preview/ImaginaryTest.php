@@ -106,4 +106,41 @@ class ImaginaryTest extends TestCase {
 		$preview = (new Imaginary([]))->getThumbnail($file, 256, 256);
 		$this->assertNotNull($preview);
 	}
+
+	#[TestWith(['image/heic'])]
+	#[TestWith(['image/heif'])]
+	#[TestWith(['image/gif'])]
+	public function testNoAutorotateForHeifAndGif(string $mimeType): void {
+		$content = $this->getJpeg(6);
+
+		$file = $this->createMock(File::class);
+		$file->method('getSize')->willReturn(strlen($content));
+		$file->method('getMimeType')->willReturn($mimeType);
+		$file->method('fopen')->willReturnCallback(function () use ($content) {
+			$stream = fopen('php://memory', 'r+');
+			fwrite($stream, $content);
+			rewind($stream);
+			return $stream;
+		});
+
+		$response = $this->createMock(IResponse::class);
+		$response->method('getStatusCode')->willReturn(200);
+		$response->method('getHeader')->willReturn('');
+		$responseBody = fopen('php://memory', 'r+');
+		fwrite($responseBody, $this->getJpeg(null));
+		rewind($responseBody);
+		$response->method('getBody')->willReturn($responseBody);
+
+		$this->client->expects($this->once())
+			->method('post')
+			->willReturnCallback(function (string $url, array $options) use ($response): IResponse {
+				$operations = array_column(json_decode($options['query']['operations'], true), 'operation');
+				// Autorotate fails on these files, and they need no rotation
+				$this->assertSame(['fit'], $operations);
+				return $response;
+			});
+
+		$preview = (new Imaginary([]))->getThumbnail($file, 256, 256);
+		$this->assertNotNull($preview);
+	}
 }
