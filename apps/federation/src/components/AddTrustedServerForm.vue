@@ -53,7 +53,7 @@ async function onAdd() {
 		<div :class="$style.addTrustedServerForm__wrapper">
 			<NcTextField
 				v-model="newServerUrl"
-				:label="t('federation', 'Server url')"
+				:label="t('federation', 'Server URL')"
 				placeholder="https://…"
 				required
 				type="url" />
