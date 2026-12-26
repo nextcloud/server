@@ -258,7 +258,6 @@ import { mdiCheck, mdiContentCopy } from '@mdi/js'
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
 import { formatRelativeTime, t } from '@nextcloud/l10n'
-import { generateUrl, getBaseUrl } from '@nextcloud/router'
 import { ShareType } from '@nextcloud/sharing'
 import { getSidebarInlineActions } from '@nextcloud/sharing/ui'
 import { useQRCode } from '@vueuse/integrations/useQRCode'
@@ -335,7 +334,7 @@ export default {
 	setup(props) {
 		// tracks whether modal should be opened or not
 		const showQRCode = ref(false)
-		const shareLink = computed(() => generateUrl('/s/{token}', { token: props.share?.token }, { baseURL: getBaseUrl() }))
+		const shareLink = computed(() => props.share?.publicUrl ?? '')
 		const qrCode = useQRCode(() => showQRCode.value ? shareLink.value : '')
 
 		return {
