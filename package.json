@@ -62,7 +62,7 @@
     "debounce": "^3.0.0",
     "marked": "^18.4.2",
     "p-queue": "^10.0.0",
-    "pinia": "^4.1.0",
+    "pinia": "^4.1.1",
     "sortablejs": "^1.15.7",
     "vue": "^3.5.47",
     "vue-router": "^5.7.6",
