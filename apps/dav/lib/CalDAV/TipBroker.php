@@ -403,15 +403,19 @@ class TipBroker extends Broker {
 			$oldAttendeeInstances = isset($oldEventInfo['attendees'][$attendee]) ? array_keys($oldEventInfo['attendees'][$attendee]['instances']) : [];
 			$newAttendeeInstances = array_keys($eventInfo['attendees'][$attendee]['instances']);
 
+			$forceSend = $eventInfo['attendees'][$attendee]['forceSend'] === 'REQUEST';
 			$significantChange
-				= $eventInfo['attendees'][$attendee]['forceSend'] === 'REQUEST'
+				= $forceSend
 				|| count($oldAttendeeInstances) !== count($newAttendeeInstances)
 				|| count(array_diff($oldAttendeeInstances, $newAttendeeInstances)) > 0
 				|| $oldEventInfo['significantChangeHash'] !== $eventInfo['significantChangeHash'];
 
-			$messages[] = $this->generateMessage(
+			$message = $this->generateMessage(
 				$instances, $organizerHref, $organizerName, $eventInfo['attendees'][$attendee], $objectId, $objectType, $objectSequence, 'REQUEST', $template, $significantChange
 			);
+			$message->initialRequest = $oldAttendeeInstances === [];
+			$message->forceSend = $forceSend;
+			$messages[] = $message;
 		}
 
 		return $messages;
@@ -437,7 +441,7 @@ class TipBroker extends Broker {
 	 * @param VCalendar $template The template calendar object (without event components)
 	 * @param bool $significantChange Whether a property listed in $significantChangeProperties changed,
 	 *                                or the attendee's set of instances changed
-	 * @return Message The generated iTip message ready to be sent
+	 * @return TipMessage The generated iTip message ready to be sent
 	 */
 	protected function generateMessage(
 		array $instances,
@@ -450,7 +454,7 @@ class TipBroker extends Broker {
 		string $method,
 		VCalendar $template,
 		bool $significantChange,
-	): Message {
+	): TipMessage {
 
 		$recipientAddress = $attendee['href'] ?? '';
 		$recipientName = $attendee['name'] ?? '';
@@ -465,7 +469,7 @@ class TipBroker extends Broker {
 			$vObject->add($this->componentSanitizeScheduling(clone $instance));
 		}
 
-		$message = new Message();
+		$message = new TipMessage();
 		$message->method = $method;
 		$message->uid = $objectId;
 		$message->component = $objectType;
