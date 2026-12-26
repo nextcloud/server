@@ -38,8 +38,8 @@ abstract class Middleware {
 	 * This is being run when either the beforeController method or the
 	 * controller method itself is throwing an exception. The middleware is
 	 * asked in reverse order to handle the exception and to return a response.
-	 * If the response is null, it is assumed that the exception could not be
-	 * handled and the error will be thrown again
+	 * If the middleware cannot handle the exception, it should rethrow it so
+	 * the next middleware in the reverse order can try to handle it.
 	 *
 	 * @param Controller $controller the controller that is being called
 	 * @param string $methodName the name of the method that will be called on
