@@ -30,6 +30,8 @@ use OCP\Files\InvalidPathException;
 use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
 use OCP\Files\Mount\IMountManager;
+use OCP\Files\Mount\IMountPoint;
+use OCP\Files\Mount\IShareOwnerlessMount;
 use OCP\Files\NotFoundException;
 use OCP\IDBConnection;
 use OCP\IUser;
@@ -71,6 +73,12 @@ class OwnershipTransferService {
 	 *
 	 * @param IOutput|null $output
 	 * @param bool $move
+	 * @param string|null $destinationPath folder of the destination user to put the files in,
+	 *                                     instead of a new "Transferred from" folder
+	 * @param string|null $incomingSharesPath folder in the home of the destination user to put the incoming shares in,
+	 *                                        when the destination path is outside their home. Without it, the
+	 *                                        incoming shares are not transferred in that case
+	 * @param bool $createMissingFolders whether to create the destination path and the incoming shares path if they do not exist
 	 * @throws TransferOwnershipException
 	 * @throws UserNotFoundException
 	 */
@@ -83,6 +91,9 @@ class OwnershipTransferService {
 		bool $firstLogin = false,
 		bool $includeExternalStorage = false,
 		bool $useUserId = false,
+		?string $destinationPath = null,
+		?string $incomingSharesPath = null,
+		bool $createMissingFolders = false,
 	): void {
 		$output = $output ?? new NullOutput();
 		$sourceUid = $sourceUser->getUID();
@@ -108,7 +119,12 @@ class OwnershipTransferService {
 
 		$view = new View();
 
-		if ($move) {
+		if ($destinationPath !== null) {
+			if ($move) {
+				throw new TransferOwnershipException('A destination path cannot be used when moving to the root of the destination user', 1);
+			}
+			$finalTarget = $this->getDestinationFolder($destinationUid, $destinationPath, $view);
+		} elseif ($move) {
 			$finalTarget = "$destinationUid/files/";
 		} else {
 			$l = $this->l10nFactory->get('files', $this->l10nFactory->getUserLanguage($destinationUser));
@@ -144,10 +160,55 @@ class OwnershipTransferService {
 			throw new TransferOwnershipException('Destination path does not exists or is not empty', 1);
 		}
 
+		if ($incomingSharesPath !== null && $destinationPath === null) {
+			throw new TransferOwnershipException('An incoming shares path can only be used with a destination path', 1);
+		}
+
+		// share target of the folder to put the incoming shares in, null to keep their location relative to the transferred files
+		$incomingSharesTarget = null;
+		$incomingSharesFolder = null;
+		$transferIncomingShares = true;
+		if ($destinationPath !== null) {
+			if (!$this->isHomeMount($view->getMount($finalTarget), $destinationUid)) {
+				if ($incomingSharesPath === null) {
+					$transferIncomingShares = false;
+				} else {
+					$incomingSharesFolder = $this->getIncomingSharesFolder($destinationUid, $incomingSharesPath, $view);
+					$incomingSharesTarget = substr($incomingSharesFolder, strlen("$destinationUid/files"));
+				}
+			} elseif ($incomingSharesPath !== null) {
+				throw new TransferOwnershipException('An incoming shares path can only be used when the destination path is outside the home folder of the destination user', 1);
+			}
+
+			if ($sourcePath === "$sourceUid/files") {
+				$transferredNames = array_map(static fn (FileInfo $entry): string => $entry->getName(), $this->getHomeRootEntries($view, $sourceUid, $includeExternalStorage));
+			} else {
+				$transferredNames = [basename($sourcePath)];
+			}
+
+			foreach ($transferredNames as $name) {
+				if ($view->file_exists("$finalTarget/$name")) {
+					throw new TransferOwnershipException("Destination path already contains \"$name\"", 1);
+				}
+			}
+
+			// create folders if needed and allowed
+			if ($createMissingFolders) {
+				$this->createFolder($view, $finalTarget);
+				if ($incomingSharesFolder !== null) {
+					$this->createFolder($view, $incomingSharesFolder);
+				}
+			} elseif (!$view->is_dir($finalTarget)) {
+				throw new TransferOwnershipException("Destination path does not exist: $destinationPath", 1);
+			} elseif ($incomingSharesFolder !== null && !$view->is_dir($incomingSharesFolder)) {
+				throw new TransferOwnershipException("Incoming shares path does not exist: $incomingSharesPath", 1);
+			}
+		}
+
 		// analyse source folder
 		$this->analyse(
 			$sourceUid,
-			$destinationUid,
+			$destinationPath !== null ? $finalTarget : "$destinationUid/files/",
 			$sourcePath,
 			$view,
 			$output
@@ -162,6 +223,8 @@ class OwnershipTransferService {
 		);
 
 		$sourceSize = $view->getFileInfo($sourcePath)->getSize();
+		$targetInfoBefore = $view->getFileInfo($finalTarget);
+		$targetSizeBefore = $targetInfoBefore !== false ? $targetInfoBefore->getSize() : 0;
 
 		// transfer the files
 		$this->transferFiles(
@@ -171,8 +234,9 @@ class OwnershipTransferService {
 			$view,
 			$output,
 			$includeExternalStorage,
+			$destinationPath !== null,
 		);
-		$sizeDifference = $sourceSize - $view->getFileInfo($finalTarget)->getSize();
+		$sizeDifference = $sourceSize - ($view->getFileInfo($finalTarget)->getSize() - $targetSizeBefore);
 
 		// Files in Team folders are not transferred, so their size needs to be subtracted to avoid warnings about size differences
 		$mounts = Server::get(IMountManager::class)->getAll();
@@ -197,33 +261,38 @@ class OwnershipTransferService {
 		}
 
 		// transfer the incoming shares
-		$sourceShares = $this->collectIncomingShares(
-			$sourceUid,
-			$output,
-			$sourcePath,
-		);
-		$destinationShares = $this->collectIncomingShares(
-			$destinationUid,
-			$output,
-			null,
-		);
-		$this->transferIncomingShares(
-			$sourceUid,
-			$destinationUid,
-			$sourceShares,
-			$destinationShares,
-			$output,
-			$path,
-			$finalTarget,
-			$move
-		);
+		if ($transferIncomingShares) {
+			$sourceShares = $this->collectIncomingShares(
+				$sourceUid,
+				$output,
+				$sourcePath,
+			);
+			$destinationShares = $this->collectIncomingShares(
+				$destinationUid,
+				$output,
+				null,
+			);
+			$this->transferIncomingShares(
+				$sourceUid,
+				$destinationUid,
+				$sourceShares,
+				$destinationShares,
+				$output,
+				$path,
+				$finalTarget,
+				$move,
+				$incomingSharesTarget,
+			);
+		} else {
+			$output->writeln("<comment>Incoming shares of $sourceUid are not transferred, as the destination path is outside the home folder of $destinationUid</comment>");
+		}
 
-		$destinationPath = $finalTarget . '/' . $path;
+		$targetLocation = $sourcePath === "$sourceUid/files" ? $finalTarget : $finalTarget . '/' . basename($sourcePath);
 		// restore the shares
 		$this->restoreShares(
 			$sourceUid,
 			$destinationUid,
-			$destinationPath,
+			$targetLocation,
 			$shares,
 			$output
 		);
@@ -251,6 +320,162 @@ class OwnershipTransferService {
 		return preg_replace('/-{2,}/s', '-', $name);
 	}
 
+	/**
+	 * Whether the destination path is - or will be - in the home folder of the destination user,
+	 * rather than in a storage where files have no owner (ie Team Folders)
+	 *
+	 * @throws TransferOwnershipException if the destination path is not a valid destination folder
+	 */
+	public function isLocalDestination(IUser $destinationUser, string $destinationPath): bool {
+		$this->setupManager->setupForUser($destinationUser);
+		$view = new View();
+		$folder = $this->getDestinationFolder($destinationUser->getUID(), $destinationPath, $view);
+		return $this->isHomeMount($view->getMount($folder), $destinationUser->getUID());
+	}
+
+	/**
+	 * Return the list of missing folders that needs to be created in
+	 * case they are missing once both are validated.
+	 *
+	 * List can contain the destination path and the incoming shares path
+	 *
+	 * @return list<string>
+	 * @throws TransferOwnershipException if one of the paths is not a valid folder, existing or to create
+	 */
+	public function getMissingFolders(IUser $destinationUser, string $destinationPath, ?string $incomingSharesPath = null): array {
+		$this->setupManager->setupForUser($destinationUser);
+		$view = new View();
+		$missingFolders = [];
+		if (!$view->is_dir($this->getDestinationFolder($destinationUser->getUID(), $destinationPath, $view))) {
+			$missingFolders[] = $destinationPath;
+		}
+		if ($incomingSharesPath !== null
+			&& !$view->is_dir($this->getIncomingSharesFolder($destinationUser->getUID(), $incomingSharesPath, $view))) {
+			$missingFolders[] = $incomingSharesPath;
+		}
+		return $missingFolders;
+	}
+
+	/**
+	 * Resolves and validates the folder to transfer the files into.
+	 *
+	 * The folder may not exist yet, in which case its closest existing parent is checked,
+	 * as the folder is created there. The folder must:
+	 * - be a valid path, and be or be created in a folder,
+	 * - be in the home of the destination user, or in a storage where files have no owner, such as a team folder,
+	 * - allow the destination user to create files in it.
+	 *
+	 * @param string $destinationUid uid of the destination user, whose filesystem must be set up
+	 * @param string $destinationPath path of the folder, relative to the files of the destination user
+	 * @param View $view view on the root of the filesystem
+	 * @return string the destination folder, relative to the root of the filesystem: "<uid>/files/<path>"
+	 * @throws TransferOwnershipException if the folder does not meet one of the conditions above
+	 */
+	private function getDestinationFolder(string $destinationUid, string $destinationPath, View $view): string {
+		if (!Filesystem::isValidPath($destinationPath)) {
+			throw new TransferOwnershipException("Invalid destination path: $destinationPath", 1);
+		}
+		$folder = rtrim("$destinationUid/files/" . trim($destinationPath, '/'), '/');
+		$existingFolder = $this->getExistingAncestor($view, $folder);
+		if (!$view->is_dir($existingFolder)) {
+			throw new TransferOwnershipException("Destination path is not a folder: $destinationPath", 1);
+		}
+
+		$mount = $view->getMount($folder);
+		if (!$mount instanceof IShareOwnerlessMount && !$this->isHomeMount($mount, $destinationUid)) {
+			throw new TransferOwnershipException('Destination path must be in the home folder of the destination user, or in a storage where files have no owner, such as a team folder or an external storage configured by the admin', 1);
+		}
+
+		if (!$view->isCreatable($existingFolder)) {
+			throw new TransferOwnershipException("Destination user cannot create files in the destination path: $destinationPath", 1);
+		}
+
+		return $folder;
+	}
+
+	/**
+	 * Resolves and validates the folder to put the shares received by the source user in,
+	 * used when the destination path is outside the home of the destination user.
+	 *
+	 * The folder may not exist yet, in which case its closest existing parent is checked,
+	 * as the folder is created there. The folder must:
+	 * - be a valid path, and be or be created in a folder,
+	 * - be in the home of the destination user, as received shares are mounted there.
+	 *
+	 * @param string $destinationUid uid of the destination user, whose filesystem must be set up
+	 * @param string $incomingSharesPath path of the folder, relative to the files of the destination user
+	 * @param View $view view on the root of the filesystem
+	 * @return string the folder for the incoming shares, relative to the root of the filesystem: "<uid>/files/<path>"
+	 * @throws TransferOwnershipException if the folder does not meet one of the conditions above
+	 */
+	private function getIncomingSharesFolder(string $destinationUid, string $incomingSharesPath, View $view): string {
+		if (!Filesystem::isValidPath($incomingSharesPath)) {
+			throw new TransferOwnershipException("Invalid incoming shares path: $incomingSharesPath", 1);
+		}
+		$folder = rtrim("$destinationUid/files/" . trim($incomingSharesPath, '/'), '/');
+		if (!$view->is_dir($this->getExistingAncestor($view, $folder))) {
+			throw new TransferOwnershipException("Incoming shares path is not a folder: $incomingSharesPath", 1);
+		}
+		if (!$this->isHomeMount($view->getMount($folder), $destinationUid)) {
+			throw new TransferOwnershipException("Incoming shares path must be in the home folder of the destination user: $incomingSharesPath", 1);
+		}
+
+		return $folder;
+	}
+
+	/**
+	 * @return string the path if it exists, otherwise its closest existing parent
+	 */
+	private function getExistingAncestor(View $view, string $path): string {
+		while (!$view->file_exists($path) && str_contains($path, '/')) {
+			$path = dirname($path);
+		}
+		return $path;
+	}
+
+	/**
+	 * Creates the folder and its missing parents
+	 *
+	 * @throws TransferOwnershipException
+	 */
+	private function createFolder(View $view, string $folder): void {
+		if ($view->is_dir($folder)) {
+			return;
+		}
+		$this->createFolder($view, dirname($folder));
+		if ($view->mkdir($folder) === false) {
+			throw new TransferOwnershipException("Could not create folder $folder", 1);
+		}
+	}
+
+	/**
+	 * return TRUE if mountpoint is user's home
+	 */
+	private function isHomeMount(IMountPoint $mount, string $uid): bool {
+		return $mount->getMountPoint() === "/$uid/";
+	}
+
+	/**
+	 * Lists the files and folders at the root of the user's files that a full transfer moves:
+	 * the ones stored in their home, and the external storages when they are included.
+	 * Other mounts, such as received shares and team folders, are left out.
+	 *
+	 * @return list<FileInfo>
+	 */
+	private function getHomeRootEntries(View $view, string $uid, bool $includeExternalStorage): array {
+		$entries = [];
+		foreach ($view->getDirectoryContent("$uid/files") as $entry) {
+			$mount = $entry->getMountPoint();
+			$isInHome = $this->isHomeMount($mount, $uid);
+			$isExternalStorage = $mount->getMountProvider() === ConfigAdapter::class;
+			if ($isInHome || ($includeExternalStorage && $isExternalStorage)) {
+				$entries[] = $entry;
+			}
+		}
+
+		return $entries;
+	}
+
 	private function walkFiles(View $view, $path, Closure $callBack) {
 		foreach ($view->getDirectoryContent($path) as $fileInfo) {
 			if (!$callBack($fileInfo)) {
@@ -269,7 +494,7 @@ class OwnershipTransferService {
 	 */
 	protected function analyse(
 		string $sourceUid,
-		string $destinationUid,
+		string $destinationFolder,
 		string $sourcePath,
 		View $view,
 		IOutput $output,
@@ -281,8 +506,9 @@ class OwnershipTransferService {
 			throw new TransferOwnershipException("Unknown path provided: $sourcePath", 1);
 		}
 		$size = $sourceFileInfo->getSize(false);
-		$freeSpace = $view->free_space($destinationUid . '/files/');
-		if ($size > $freeSpace && $freeSpace !== FileInfo::SPACE_UNKNOWN) {
+		$freeSpace = $view->free_space($destinationFolder);
+		// negative values mean that the free space is unknown, not computed or unlimited
+		if ($freeSpace >= 0 && $size > $freeSpace) {
 			throw new TransferOwnershipException('Target user does not have enough free space available.', 1);
 		}
 
@@ -468,6 +694,7 @@ class OwnershipTransferService {
 		View $view,
 		IOutput $output,
 		bool $includeExternalStorage,
+		bool $intoExistingFolder = false,
 	): void {
 		$output->writeln("Transferring files to $finalTarget ...");
 
@@ -482,6 +709,13 @@ class OwnershipTransferService {
 		/// handle the external storages mounted at the root, or the admin specifying an external storage with --path
 		if ($sourceInfo->getInternalPath() === '' && $includeExternalStorage) {
 			$this->moveMountContents($view, $sourcePath, $finalTarget);
+		} elseif ($intoExistingFolder && $sourcePath === "$sourceUid/files") {
+			// the destination folder already exists and may be the root of a mount, so entries are moved one by one
+			foreach ($this->getHomeRootEntries($view, $sourceUid, false) as $entry) {
+				if ($view->rename($entry->getPath(), $finalTarget . '/' . $entry->getName(), ['checkSubMounts' => false]) === false) {
+					throw new TransferOwnershipException('Could not transfer ' . $entry->getName(), 1);
+				}
+			}
 		} else {
 			if ($view->rename($sourcePath, $finalTarget, ['checkSubMounts' => false]) === false) {
 				throw new TransferOwnershipException('Could not transfer files.', 1);
@@ -571,6 +805,8 @@ class OwnershipTransferService {
 							// Try to get the "old" id.
 							// Normally the ID is preserved,
 							// but for transferes between different storages the ID might change
+							// resetting the id drops the node resolved before the transfer, so it is looked up for the new owner
+							$share->setNodeId($share->getNodeId());
 							$newNodeId = $share->getNode()->getId();
 						} catch (NotFoundException) {
 							// ID has changed due to transfer between different storages
@@ -599,6 +835,8 @@ class OwnershipTransferService {
 	/**
 	 * @param array<int, IShare> $sourceShares shares of the source user, keyed by node ID
 	 * @param array<int, IShare> $destinationShares shares of the destination user, keyed by node ID
+	 * @param string|null $sharesTarget share target of the folder to put the shares in, instead of
+	 *                                  keeping their location relative to the transferred files
 	 */
 	private function transferIncomingShares(
 		string $sourceUid,
@@ -609,6 +847,7 @@ class OwnershipTransferService {
 		string $path,
 		string $finalTarget,
 		bool $move,
+		?string $sharesTarget = null,
 	): void {
 		$output->writeln('Restoring incoming shares ...');
 		$output->progressStart(count($sourceShares));
@@ -627,8 +866,9 @@ class OwnershipTransferService {
 				if (!str_starts_with($share->getTarget(), $pathToCheck)) {
 					continue;
 				}
-				$shareTarget = $share->getTarget();
-				$shareTarget = $finalShareTarget . $shareTarget;
+				$shareTarget = $sharesTarget !== null
+					? $sharesTarget . '/' . basename($share->getTarget())
+					: $finalShareTarget . $share->getTarget();
 				if ($share->getShareType() === IShare::TYPE_USER
 					&& $share->getSharedBy() === $destinationUid) {
 					$this->promoteLinkShares($share);
@@ -654,7 +894,7 @@ class OwnershipTransferService {
 						$newMountPoint = $this->getShareMountPoint($destinationUid, $shareTarget);
 						$share->setTarget($shareTarget);
 						$this->shareManager->moveShare($share, $destinationUid);
-						$this->mountManager->moveMount($oldMountPoint, $newMountPoint);
+						$this->moveLoadedMount($oldMountPoint, $newMountPoint);
 						continue;
 					}
 					$this->promoteLinkShares($share, $destinationShare->getId());
@@ -678,7 +918,7 @@ class OwnershipTransferService {
 					$newMountPoint = $this->getShareMountPoint($destinationUid, $shareTarget);
 					$share->setTarget($shareTarget);
 					$this->shareManager->moveShare($share, $destinationUid);
-					$this->mountManager->moveMount($oldMountPoint, $newMountPoint);
+					$this->moveLoadedMount($oldMountPoint, $newMountPoint);
 					continue;
 				}
 			} catch (NotFoundException $e) {
@@ -705,6 +945,16 @@ class OwnershipTransferService {
 			->where($qb->expr()->eq('parent', $qb->createNamedParameter($share->getId())))
 			->andWhere($qb->expr()->in('share_type', $qb->createNamedParameter([IShare::TYPE_LINK, IShare::TYPE_EMAIL], IQueryBuilder::PARAM_INT_ARRAY)))
 			->executeStatement();
+	}
+
+	/**
+	 * Moves a mount of the current process, if it is loaded: a share received by
+	 * the source user is not mounted for the destination user yet
+	 */
+	private function moveLoadedMount(string $mountPoint, string $target): void {
+		if ($this->mountManager->find($mountPoint)?->getMountPoint() === $mountPoint) {
+			$this->mountManager->moveMount($mountPoint, $target);
+		}
 	}
 
 	private function getShareMountPoint(string $uid, string $target): string {
