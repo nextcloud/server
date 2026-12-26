@@ -135,6 +135,26 @@ class CertificateManagerTest extends \Test\TestCase {
 		$this->assertTrue($this->certificateManager->removeCertificate('GoodCertificate'));
 	}
 
+	public function testGetAbsoluteBundlePathWithoutUploadedCertificates(): void {
+		// Uploaded certificates live in a shared folder, so remove what earlier tests left behind.
+		foreach ($this->certificateManager->listCertificates() as $certificate) {
+			$this->certificateManager->removeCertificate($certificate->getName());
+		}
+
+		$this->assertSame(\OC::$SERVERROOT . '/resources/config/ca-bundle.crt', $this->certificateManager->getAbsoluteBundlePath());
+	}
+
+	public function testGetAbsoluteBundlePathWithUploadedCertificate(): void {
+		$this->certificateManager->addCertificate(file_get_contents(__DIR__ . '/../../data/certificates/goodCertificate.crt'), 'GoodCertificate');
+
+		$bundlePath = $this->certificateManager->getAbsoluteBundlePath();
+		$this->assertNotSame(\OC::$SERVERROOT . '/resources/config/ca-bundle.crt', $bundlePath);
+		$this->assertStringContainsString(
+			file_get_contents(__DIR__ . '/../../data/certificates/goodCertificate.crt'),
+			file_get_contents($bundlePath)
+		);
+	}
+
 	public function testGetCertificateBundle(): void {
 		$this->assertSame('/files_external/rootcerts.crt', $this->certificateManager->getCertificateBundle());
 	}
