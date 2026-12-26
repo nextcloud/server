@@ -176,10 +176,10 @@ class ImportService {
 	 */
 	private function componentValidate(VCard $vObject, bool $repair, int $level): array {
 		// validate component(S)
-		$issues = $vObject->validate(Node::PROFILE_CALDAV);
+		$issues = $vObject->validate(Node::PROFILE_CARDDAV);
 		// attempt to repair
 		if ($repair && count($issues) > 0) {
-			$issues = $vObject->validate(Node::REPAIR);
+			$issues = $vObject->validate(Node::REPAIR | Node::PROFILE_CARDDAV);
 		}
 		// filter out messages based on level
 		$result = [];
