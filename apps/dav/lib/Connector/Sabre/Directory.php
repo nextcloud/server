@@ -575,6 +575,12 @@ class Directory extends Node implements
 				// to the node API
 				/** @psalm-suppress InternalMethod */
 				$info = $this->fileView->getFileInfo($scanPath, false);
+				if ($info === false) {
+					// an ancestor of the requested path is not in the cache,
+					// report the path as not found instead of failing
+					throw new \Sabre\DAV\Exception\NotFound('File with name ' . $destinationPath
+						. ' could not be located');
+				}
 				$directory = new Directory($this->fileView, $info, $this->tree, $this->shareManager);
 				$readable = $directory->getNode()->isReadable();
 				if (!$readable) {
