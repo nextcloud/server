@@ -102,6 +102,7 @@
     "es-module-lexer": "^2.3.2",
     "eslint": "^10.16.0",
     "eslint-plugin-no-only-tests": "^3.4.0",
+    "fake-indexeddb": "^6.2.5",
     "is-svg": "^6.1.0",
     "jsdom": "^31.3.0",
     "jsdom-testing-mocks": "^1.16.0",
