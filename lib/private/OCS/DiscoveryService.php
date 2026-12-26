@@ -42,7 +42,6 @@ class DiscoveryService implements IDiscoveryService {
 	 * @param string $remote
 	 * @param string $service the service you want to discover
 	 * @param bool $skipCache We won't check if the data is in the cache. This is useful if a background job is updating the status
-	 * @return array
 	 */
 	#[\Override]
 	public function discover(string $remote, string $service, bool $skipCache = false): array {
@@ -85,7 +84,6 @@ class DiscoveryService implements IDiscoveryService {
 	 *
 	 * @param array $decodedServices
 	 * @param string $service
-	 * @return array
 	 */
 	protected function getEndpoints(array $decodedServices, string $service): array {
 		$discoveredServices = [];
@@ -106,7 +104,6 @@ class DiscoveryService implements IDiscoveryService {
 	 * returns false
 	 *
 	 * @param string $url
-	 * @return bool
 	 */
 	protected function isSafeUrl(string $url): bool {
 		return (bool)preg_match('/^[\/\.\-A-Za-z0-9]+$/', $url);

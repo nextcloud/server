@@ -37,8 +37,6 @@ interface IIndexDocument {
 	 * Returns the Id of the original document.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getId(): string;
 
@@ -46,8 +44,6 @@ interface IIndexDocument {
 	 * Returns the Id of the provider.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getProviderId(): string;
 
@@ -59,8 +55,6 @@ interface IIndexDocument {
 	 * @since 15.0.0
 	 *
 	 * @param IIndex $index
-	 *
-	 * @return IIndexDocument
 	 */
 	public function setIndex(IIndex $index): IIndexDocument;
 
@@ -68,8 +62,6 @@ interface IIndexDocument {
 	 * Get the Index.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return IIndex
 	 */
 	public function getIndex(): IIndex;
 
@@ -77,8 +69,6 @@ interface IIndexDocument {
 	 * return if Index is defined.
 	 *
 	 * @since 16.0.0
-	 *
-	 * @return bool
 	 */
 	public function hasIndex(): bool;
 
@@ -88,8 +78,6 @@ interface IIndexDocument {
 	 * @since 15.0.0
 	 *
 	 * @param int $modifiedTime
-	 *
-	 * @return IIndexDocument
 	 */
 	public function setModifiedTime(int $modifiedTime): IIndexDocument;
 
@@ -97,8 +85,6 @@ interface IIndexDocument {
 	 * Get the modified time of the original document.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return int
 	 */
 	public function getModifiedTime(): int;
 
@@ -108,8 +94,6 @@ interface IIndexDocument {
 	 * @since 15.0.0
 	 *
 	 * @param int $time
-	 *
-	 * @return bool
 	 */
 	public function isOlderThan(int $time): bool;
 
@@ -130,8 +114,6 @@ interface IIndexDocument {
 	 * Get the IDocumentAccess related to the original document.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return IDocumentAccess
 	 */
 	public function getAccess(): IDocumentAccess;
 
@@ -141,8 +123,6 @@ interface IIndexDocument {
 	 * @since 15.0.0
 	 *
 	 * @param string $tag
-	 *
-	 * @return IIndexDocument
 	 */
 	public function addTag(string $tag): IIndexDocument;
 
@@ -152,8 +132,6 @@ interface IIndexDocument {
 	 * @since 15.0.0
 	 *
 	 * @param array $tags
-	 *
-	 * @return IIndexDocument
 	 */
 	public function setTags(array $tags): IIndexDocument;
 
@@ -161,8 +139,6 @@ interface IIndexDocument {
 	 * Get the list of tags assigned to the original document.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return array
 	 */
 	public function getTags(): array;
 
@@ -172,8 +148,6 @@ interface IIndexDocument {
 	 * @since 15.0.0
 	 *
 	 * @param string $tag
-	 *
-	 * @return IIndexDocument
 	 */
 	public function addMetaTag(string $tag): IIndexDocument;
 
@@ -183,8 +157,6 @@ interface IIndexDocument {
 	 * @since 15.0.0
 	 *
 	 * @param array $tags
-	 *
-	 * @return IIndexDocument
 	 */
 	public function setMetaTags(array $tags): IIndexDocument;
 
@@ -192,8 +164,6 @@ interface IIndexDocument {
 	 * Get the list of meta tags assigned to the original document.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return array
 	 */
 	public function getMetaTags(): array;
 
@@ -204,8 +174,6 @@ interface IIndexDocument {
 	 *
 	 * @param string $sub
 	 * @param string $tag
-	 *
-	 * @return IIndexDocument
 	 */
 	public function addSubTag(string $sub, string $tag): IIndexDocument;
 
@@ -215,8 +183,6 @@ interface IIndexDocument {
 	 * @since 15.0.0
 	 *
 	 * @param array $tags
-	 *
-	 * @return IIndexDocument
 	 */
 	public function setSubTags(array $tags): IIndexDocument;
 
@@ -228,8 +194,6 @@ interface IIndexDocument {
 	 * @since 15.0.0
 	 *
 	 * @param bool $formatted
-	 *
-	 * @return array
 	 */
 	public function getSubTags(bool $formatted = false): array;
 
@@ -239,8 +203,6 @@ interface IIndexDocument {
 	 * @since 15.0.0
 	 *
 	 * @param string $source
-	 *
-	 * @return IIndexDocument
 	 */
 	public function setSource(string $source): IIndexDocument;
 
@@ -248,8 +210,6 @@ interface IIndexDocument {
 	 * Get the source of the original document.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getSource(): string;
 
@@ -259,8 +219,6 @@ interface IIndexDocument {
 	 * @since 15.0.0
 	 *
 	 * @param string $title
-	 *
-	 * @return IIndexDocument
 	 */
 	public function setTitle(string $title): IIndexDocument;
 
@@ -268,8 +226,6 @@ interface IIndexDocument {
 	 * Get the title of the original document.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getTitle(): string;
 
@@ -282,8 +238,6 @@ interface IIndexDocument {
 	 *
 	 * @param string $content
 	 * @param int $encoded
-	 *
-	 * @return IIndexDocument
 	 */
 	public function setContent(string $content, int $encoded = 0): IIndexDocument;
 
@@ -291,8 +245,6 @@ interface IIndexDocument {
 	 * Get the content of the original document.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getContent(): string;
 
@@ -300,8 +252,6 @@ interface IIndexDocument {
 	 * Returns the type of the encoding on the content.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return int
 	 */
 	public function isContentEncoded(): int;
 
@@ -309,8 +259,6 @@ interface IIndexDocument {
 	 * Return the size of the content.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return int
 	 */
 	public function getContentSize(): int;
 
@@ -318,8 +266,6 @@ interface IIndexDocument {
 	 * Generate an hash, based on the content of the original document.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return IIndexDocument
 	 */
 	public function initHash(): IIndexDocument;
 
@@ -329,8 +275,6 @@ interface IIndexDocument {
 	 * @since 15.0.0
 	 *
 	 * @param string $hash
-	 *
-	 * @return IIndexDocument
 	 */
 	public function setHash(string $hash): IIndexDocument;
 
@@ -338,8 +282,6 @@ interface IIndexDocument {
 	 * Get the hash of the original document.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getHash(): string;
 
@@ -353,8 +295,6 @@ interface IIndexDocument {
 	 *
 	 * @param string $part
 	 * @param string $content
-	 *
-	 * @return IIndexDocument
 	 */
 	public function addPart(string $part, string $content): IIndexDocument;
 
@@ -364,8 +304,6 @@ interface IIndexDocument {
 	 * @since 15.0.0
 	 *
 	 * @param array $parts
-	 *
-	 * @return IIndexDocument
 	 */
 	public function setParts(array $parts): IIndexDocument;
 
@@ -373,8 +311,6 @@ interface IIndexDocument {
 	 * Get all parts of the IIndexDocument.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return array
 	 */
 	public function getParts(): array;
 
@@ -384,8 +320,6 @@ interface IIndexDocument {
 	 * @since 15.0.0
 	 *
 	 * @param string $link
-	 *
-	 * @return IIndexDocument
 	 */
 	public function setLink(string $link): IIndexDocument;
 
@@ -393,8 +327,6 @@ interface IIndexDocument {
 	 * Get the link.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getLink(): string;
 
@@ -404,8 +336,6 @@ interface IIndexDocument {
 	 * @since 15.0.0
 	 *
 	 * @param array $more
-	 *
-	 * @return IIndexDocument
 	 */
 	public function setMore(array $more): IIndexDocument;
 
@@ -413,8 +343,6 @@ interface IIndexDocument {
 	 * Get more information.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return array
 	 */
 	public function getMore(): array;
 
@@ -426,8 +354,6 @@ interface IIndexDocument {
 	 *
 	 * @param string $source
 	 * @param string $excerpt
-	 *
-	 * @return IIndexDocument
 	 */
 	public function addExcerpt(string $source, string $excerpt): IIndexDocument;
 
@@ -437,8 +363,6 @@ interface IIndexDocument {
 	 * @since 16.0.0
 	 *
 	 * @param array $excerpts
-	 *
-	 * @return IIndexDocument
 	 */
 	public function setExcerpts(array $excerpts): IIndexDocument;
 
@@ -446,8 +370,6 @@ interface IIndexDocument {
 	 * Get all excerpts of the content of the original document.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return array
 	 */
 	public function getExcerpts(): array;
 
@@ -458,8 +380,6 @@ interface IIndexDocument {
 	 * @since 15.0.0
 	 *
 	 * @param string $score
-	 *
-	 * @return IIndexDocument
 	 */
 	public function setScore(string $score): IIndexDocument;
 
@@ -467,8 +387,6 @@ interface IIndexDocument {
 	 * Get the score.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getScore(): string;
 
@@ -483,8 +401,6 @@ interface IIndexDocument {
 	 *
 	 * @param string $info
 	 * @param string $value
-	 *
-	 * @return IIndexDocument
 	 */
 	public function setInfo(string $info, string $value): IIndexDocument;
 
@@ -495,8 +411,6 @@ interface IIndexDocument {
 	 *
 	 * @param string $info
 	 * @param string $default
-	 *
-	 * @return string
 	 */
 	public function getInfo(string $info, string $default = ''): string;
 
@@ -511,8 +425,6 @@ interface IIndexDocument {
 	 *
 	 * @param string $info
 	 * @param array $value
-	 *
-	 * @return IIndexDocument
 	 */
 	public function setInfoArray(string $info, array $value): IIndexDocument;
 
@@ -523,8 +435,6 @@ interface IIndexDocument {
 	 *
 	 * @param string $info
 	 * @param array $default
-	 *
-	 * @return array
 	 */
 	public function getInfoArray(string $info, array $default = []): array;
 
@@ -539,8 +449,6 @@ interface IIndexDocument {
 	 *
 	 * @param string $info
 	 * @param int $value
-	 *
-	 * @return IIndexDocument
 	 */
 	public function setInfoInt(string $info, int $value): IIndexDocument;
 
@@ -551,8 +459,6 @@ interface IIndexDocument {
 	 *
 	 * @param string $info
 	 * @param int $default
-	 *
-	 * @return int
 	 */
 	public function getInfoInt(string $info, int $default = 0): int;
 
@@ -567,8 +473,6 @@ interface IIndexDocument {
 	 *
 	 * @param string $info
 	 * @param bool $value
-	 *
-	 * @return IIndexDocument
 	 */
 	public function setInfoBool(string $info, bool $value): IIndexDocument;
 
@@ -579,8 +483,6 @@ interface IIndexDocument {
 	 *
 	 * @param string $info
 	 * @param bool $default
-	 *
-	 * @return bool
 	 */
 	public function getInfoBool(string $info, bool $default = false): bool;
 
@@ -588,8 +490,6 @@ interface IIndexDocument {
 	 * Get all info.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return array
 	 */
 	public function getInfoAll(): array;
 }

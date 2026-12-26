@@ -54,7 +54,6 @@ class AppConfig implements IAppConfig {
 	 * @param string $key config key
 	 * @param bool|null $lazy TRUE to search within lazy loaded config, NULL to search within all config
 	 *
-	 * @return bool
 	 * @throws AppConfigUnknownKeyException if config key is not known
 	 * @since 29.0.0
 	 */
@@ -226,7 +225,6 @@ class AppConfig implements IAppConfig {
 	 *
 	 * @since 20.0.0
 	 * @deprecated 29.0.0 use {@see getAppValueString()}
-	 * @return string
 	 */
 	#[\Override]
 	public function getAppValue(string $key, string $default = ''): string {

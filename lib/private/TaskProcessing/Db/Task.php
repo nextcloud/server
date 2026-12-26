@@ -146,7 +146,6 @@ class Task extends Entity {
 	}
 
 	/**
-	 * @return OCPTask
 	 * @throws \JsonException
 	 */
 	public function toPublicTask(): OCPTask {

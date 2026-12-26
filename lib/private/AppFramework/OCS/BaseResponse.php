@@ -61,7 +61,6 @@ abstract class BaseResponse extends Response {
 
 	/**
 	 * @param array<string,string|int> $meta
-	 * @return string
 	 */
 	protected function renderResult(array $meta): string {
 		$status = $this->getStatus();

@@ -68,7 +68,6 @@ class Image implements IImage {
 	 * Determine whether the object contains an image resource.
 	 *
 	 * @psalm-assert-if-true \GdImage $this->resource
-	 * @return bool
 	 */
 	#[\Override]
 	public function valid(): bool {
@@ -91,8 +90,6 @@ class Image implements IImage {
 
 	/**
 	 * Returns the width of the image or -1 if no image is loaded.
-	 *
-	 * @return int
 	 */
 	#[\Override]
 	public function width(): int {
@@ -104,8 +101,6 @@ class Image implements IImage {
 
 	/**
 	 * Returns the height of the image or -1 if no image is loaded.
-	 *
-	 * @return int
 	 */
 	#[\Override]
 	public function height(): int {
@@ -117,8 +112,6 @@ class Image implements IImage {
 
 	/**
 	 * Returns the width when the image orientation is top-left.
-	 *
-	 * @return int
 	 */
 	#[\Override]
 	public function widthTopLeft(): int {
@@ -142,8 +135,6 @@ class Image implements IImage {
 
 	/**
 	 * Returns the height when the image orientation is top-left.
-	 *
-	 * @return int
 	 */
 	#[\Override]
 	public function heightTopLeft(): int {
@@ -169,7 +160,6 @@ class Image implements IImage {
 	 * Outputs the image.
 	 *
 	 * @param string $mimeType
-	 * @return bool
 	 */
 	#[\Override]
 	public function show(?string $mimeType = null): bool {
@@ -187,7 +177,6 @@ class Image implements IImage {
 	 *
 	 * @param string $filePath
 	 * @param string $mimeType
-	 * @return bool
 	 */
 
 	#[\Override]
@@ -473,8 +462,6 @@ class Image implements IImage {
 	/**
 	 * (I'm open for suggestions on better method name ;)
 	 * Fixes orientation based on EXIF data.
-	 *
-	 * @return bool
 	 */
 	#[\Override]
 	public function fixOrientation(): bool {
@@ -875,7 +862,6 @@ class Image implements IImage {
 	 * Resizes the image preserving ratio.
 	 *
 	 * @param int $maxSize The maximum size of either the width or height.
-	 * @return bool
 	 */
 	#[\Override]
 	public function resize(int $maxSize): bool {
@@ -911,7 +897,6 @@ class Image implements IImage {
 	/**
 	 * @param int $width
 	 * @param int $height
-	 * @return bool
 	 */
 	#[\Override]
 	public function preciseResize(int $width, int $height): bool {
@@ -1086,7 +1071,6 @@ class Image implements IImage {
 	 *
 	 * @param int $maxWidth
 	 * @param int $maxHeight
-	 * @return bool
 	 */
 	#[\Override]
 	public function fitIn(int $maxWidth, int $maxHeight): bool {
@@ -1110,7 +1094,6 @@ class Image implements IImage {
 	 *
 	 * @param int $maxWidth
 	 * @param int $maxHeight
-	 * @return bool
 	 */
 	#[\Override]
 	public function scaleDownToFit(int $maxWidth, int $maxHeight): bool {

@@ -117,7 +117,6 @@ class ConnectionFactory {
 	 * @brief Get default connection parameters for a given DBMS.
 	 * @param string $type DBMS type
 	 * @param array $additionalConnectionParams Additional connection parameters
-	 * @return \OC\DB\Connection
 	 */
 	public function getConnection(string $type, array $additionalConnectionParams): Connection {
 		$normalizedType = $this->normalizeType($type);
@@ -268,7 +267,6 @@ class ConnectionFactory {
 
 	/**
 	 * @param string $host
-	 * @return array
 	 */
 	protected function splitHostFromPortAndSocket($host): array {
 		$params = [

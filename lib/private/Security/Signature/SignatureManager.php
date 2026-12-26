@@ -87,7 +87,6 @@ class SignatureManager implements ISignatureManager {
 	 * @param ISignatoryManager $signatoryManager used to get details about remote instance
 	 * @param string|null $body if NULL, body will be extracted from php://input
 	 *
-	 * @return IIncomingSignedRequest
 	 * @throws IncomingRequestException if anything looks wrong with the incoming request
 	 * @throws SignatureNotFoundException if incoming request is not signed
 	 * @throws SignatureException if signature could not be confirmed
@@ -247,7 +246,6 @@ class SignatureManager implements ISignatureManager {
 	 * @param string $method needed in the signature
 	 * @param string $uri needed in the signature
 	 *
-	 * @return IOutgoingSignedRequest
 	 * @throws IdentityNotFoundException
 	 * @throws SignatoryException
 	 * @throws SignatoryNotFoundException
@@ -314,7 +312,6 @@ class SignatureManager implements ISignatureManager {
 	 * @param string $account linked account, should be used when multiple signature can exist for the same
 	 *                        host
 	 *
-	 * @return Signatory
 	 * @throws SignatoryNotFoundException if entry does not exist in local database
 	 * @since 31.0.0
 	 */
@@ -330,7 +327,6 @@ class SignatureManager implements ISignatureManager {
 	 *
 	 * @param string $path
 	 *
-	 * @return string
 	 * @throws IdentityNotFoundException is identity is not set in app config
 	 * @since 31.0.0
 	 */
@@ -350,7 +346,6 @@ class SignatureManager implements ISignatureManager {
 	 *
 	 * @param string $uri
 	 *
-	 * @return string
 	 * @throws IdentityNotFoundException if identity cannot be extracted
 	 * @since 31.0.0
 	 */
@@ -366,7 +361,6 @@ class SignatureManager implements ISignatureManager {
 	 * @param ISignatoryManager $signatoryManager
 	 * @param IIncomingSignedRequest $signedRequest
 	 *
-	 * @return Signatory
 	 * @throws InvalidKeyOriginException
 	 * @throws SignatoryNotFoundException
 	 * @see ISignatoryManager::getRemoteSignatory
@@ -394,7 +388,6 @@ class SignatureManager implements ISignatureManager {
 	/**
 	 * @param string $keyId
 	 *
-	 * @return Signatory
 	 * @throws SignatoryNotFoundException
 	 */
 	private function getStoredSignatory(string $keyId): Signatory {

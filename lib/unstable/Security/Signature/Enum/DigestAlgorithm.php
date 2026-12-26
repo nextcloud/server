@@ -30,7 +30,6 @@ enum DigestAlgorithm: string {
 	/**
 	 * returns hashing algorithm to be used when generating digest
 	 *
-	 * @return string
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\Enum\DigestAlgorithm}
 	 * @psalm-suppress DeprecatedConstant

@@ -302,9 +302,6 @@ class Session implements IUserSession, Emitter {
 		return null;
 	}
 
-	/**
-	 * @return null|string
-	 */
 	#[\Override]
 	public function getImpersonatingUserID(): ?string {
 		return $this->session->get('oldUserId');

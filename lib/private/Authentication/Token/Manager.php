@@ -32,7 +32,6 @@ class Manager implements IProvider, OCPIProvider {
 	 * @param string $name Name will be trimmed to 120 chars when longer
 	 * @param int $type token type
 	 * @param int $remember whether the session token should be used for remember-me
-	 * @return OCPIToken
 	 */
 	#[\Override]
 	public function generateToken(string $token,
@@ -128,7 +127,6 @@ class Manager implements IProvider, OCPIProvider {
 	 *
 	 * @param int $tokenId
 	 * @throws InvalidTokenException
-	 * @return OCPIToken
 	 */
 	#[\Override]
 	public function getTokenById(int $tokenId): OCPIToken {
@@ -147,7 +145,6 @@ class Manager implements IProvider, OCPIProvider {
 	 * @param string $oldSessionId
 	 * @param string $sessionId
 	 * @throws InvalidTokenException
-	 * @return OCPIToken
 	 */
 	#[\Override]
 	public function renewSessionToken(string $oldSessionId, string $sessionId): OCPIToken {
@@ -165,7 +162,6 @@ class Manager implements IProvider, OCPIProvider {
 	 * @param string $tokenId session token
 	 * @throws InvalidTokenException
 	 * @throws PasswordlessTokenException
-	 * @return string
 	 */
 	#[\Override]
 	public function getPassword(OCPIToken $savedToken, string $tokenId): string {
@@ -203,7 +199,6 @@ class Manager implements IProvider, OCPIProvider {
 	 * @param OCPIToken $token
 	 * @param string $oldTokenId
 	 * @param string $newTokenId
-	 * @return OCPIToken
 	 * @throws InvalidTokenException
 	 * @throws \RuntimeException when OpenSSL reports a problem
 	 */
@@ -219,7 +214,6 @@ class Manager implements IProvider, OCPIProvider {
 
 	/**
 	 * @param OCPIToken $token
-	 * @return IProvider
 	 * @throws InvalidTokenException
 	 */
 	private function getProvider(OCPIToken $token): IProvider {

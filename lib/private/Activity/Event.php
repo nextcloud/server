@@ -80,9 +80,6 @@ class Event implements IEvent {
 		return $this;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
 	public function getApp(): string {
 		return $this->app;
@@ -100,9 +97,6 @@ class Event implements IEvent {
 		return $this;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
 	public function getType(): string {
 		return $this->type;
@@ -120,9 +114,6 @@ class Event implements IEvent {
 		return $this;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
 	public function getAffectedUser(): string {
 		return $this->affectedUser;
@@ -140,9 +131,6 @@ class Event implements IEvent {
 		return $this;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
 	public function getAuthor(): string {
 		return $this->author;
@@ -160,9 +148,6 @@ class Event implements IEvent {
 		return $this;
 	}
 
-	/**
-	 * @return int
-	 */
 	#[\Override]
 	public function getTimestamp(): int {
 		return $this->timestamp;
@@ -181,17 +166,11 @@ class Event implements IEvent {
 		return $this;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
 	public function getSubject(): string {
 		return $this->subject;
 	}
 
-	/**
-	 * @return array
-	 */
 	#[\Override]
 	public function getSubjectParameters(): array {
 		return $this->subjectParameters;
@@ -210,7 +189,6 @@ class Event implements IEvent {
 	}
 
 	/**
-	 * @return string
 	 * @since 11.0.0
 	 */
 	#[\Override]
@@ -241,7 +219,6 @@ class Event implements IEvent {
 	}
 
 	/**
-	 * @return string
 	 * @since 11.0.0
 	 */
 	#[\Override]
@@ -271,17 +248,11 @@ class Event implements IEvent {
 		return $this;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
 	public function getMessage(): string {
 		return $this->message;
 	}
 
-	/**
-	 * @return array
-	 */
 	#[\Override]
 	public function getMessageParameters(): array {
 		return $this->messageParameters;
@@ -297,7 +268,6 @@ class Event implements IEvent {
 	}
 
 	/**
-	 * @return string
 	 * @since 11.0.0
 	 */
 	#[\Override]
@@ -325,7 +295,6 @@ class Event implements IEvent {
 	}
 
 	/**
-	 * @return string
 	 * @since 11.0.0
 	 */
 	#[\Override]
@@ -362,25 +331,16 @@ class Event implements IEvent {
 		return $this;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
 	public function getObjectType(): string {
 		return $this->objectType;
 	}
 
-	/**
-	 * @return int|string
-	 */
 	#[\Override]
 	public function getObjectId(): string|int {
 		return $this->objectId;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
 	public function getObjectName(): string {
 		return $this->objectName;
@@ -398,9 +358,6 @@ class Event implements IEvent {
 		return $this;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
 	public function getLink(): string {
 		return $this->link;
@@ -419,7 +376,6 @@ class Event implements IEvent {
 	}
 
 	/**
-	 * @return string
 	 * @since 11.0.0
 	 */
 	#[\Override]
@@ -448,7 +404,6 @@ class Event implements IEvent {
 	}
 
 	/**
-	 * @return bool
 	 * @since 8.2.0
 	 */
 	#[\Override]
@@ -460,7 +415,6 @@ class Event implements IEvent {
 	}
 
 	/**
-	 * @return bool
 	 * @since 8.2.0
 	 */
 	#[\Override]

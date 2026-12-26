@@ -41,8 +41,6 @@ interface ISearchService {
 	 * @since 15.0.0
 	 *
 	 * @param array $request
-	 *
-	 * @return ISearchRequest
 	 */
 	public function generateSearchRequest(array $request): ISearchRequest;
 

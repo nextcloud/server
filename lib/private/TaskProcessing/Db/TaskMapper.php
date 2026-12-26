@@ -32,7 +32,6 @@ class TaskMapper extends QBMapper {
 
 	/**
 	 * @param int $id
-	 * @return Task
 	 * @throws Exception
 	 * @throws DoesNotExistException
 	 * @throws MultipleObjectsReturnedException
@@ -48,7 +47,6 @@ class TaskMapper extends QBMapper {
 	/**
 	 * @param list<string> $taskTypes
 	 * @param list<int> $taskIdsToIgnore
-	 * @return Task
 	 * @throws DoesNotExistException
 	 * @throws Exception
 	 */
@@ -123,7 +121,6 @@ class TaskMapper extends QBMapper {
 	 * Atomic claim using FOR UPDATE SKIP LOCKED in a single transaction.
 	 *
 	 * @param list<string> $taskTypes
-	 * @return Task|null
 	 * @throws Exception
 	 */
 	private function claimWithSkipLocked(array $taskTypes): ?Task {
@@ -200,7 +197,6 @@ class TaskMapper extends QBMapper {
 	 * looping under contention.
 	 *
 	 * @param list<string> $taskTypes
-	 * @return Task|null
 	 * @throws Exception
 	 */
 	private function claimWithBoundedRetry(array $taskTypes): ?Task {
@@ -230,7 +226,6 @@ class TaskMapper extends QBMapper {
 	/**
 	 * @param int $id
 	 * @param string|null $userId
-	 * @return Task
 	 * @throws DoesNotExistException
 	 * @throws Exception
 	 * @throws MultipleObjectsReturnedException
@@ -579,7 +574,6 @@ class TaskMapper extends QBMapper {
 
 	/**
 	 * @param int $timestamp
-	 * @return int
 	 * @throws Exception
 	 */
 	public function countPendingTasksBefore(int $timestamp): int {

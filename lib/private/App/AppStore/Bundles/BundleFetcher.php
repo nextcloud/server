@@ -36,7 +36,6 @@ class BundleFetcher {
 	 * Get the bundle with the specified identifier
 	 *
 	 * @param string $identifier
-	 * @return Bundle
 	 * @throws \BadMethodCallException If the bundle does not exist
 	 */
 	public function getBundleByIdentifier(string $identifier): Bundle {

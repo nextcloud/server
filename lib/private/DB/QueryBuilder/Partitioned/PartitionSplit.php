@@ -52,7 +52,6 @@ class PartitionSplit {
 	 * Check if a query predicate mentions a table or alias from this partition
 	 *
 	 * @param string $predicate
-	 * @return bool
 	 */
 	public function checkPredicateForTable(string $predicate): bool {
 		foreach ($this->getTablesAndAliases() as $name) {

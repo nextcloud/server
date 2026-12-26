@@ -206,7 +206,6 @@ class AppConfig implements IAppConfig {
 	 * @param string $key config key
 	 * @param bool|null $lazy TRUE to search within lazy loaded config, NULL to search within all config
 	 *
-	 * @return bool
 	 * @throws AppConfigUnknownKeyException if config key is not known
 	 * @since 29.0.0
 	 */
@@ -520,7 +519,6 @@ class AppConfig implements IAppConfig {
 	 * @param bool $lazy search within lazy loaded config
 	 * @param int $type value type {@see VALUE_STRING} {@see VALUE_INT}{@see VALUE_FLOAT} {@see VALUE_BOOL} {@see VALUE_ARRAY}
 	 *
-	 * @return string
 	 * @throws AppConfigTypeConflictException if type from database is not VALUE_MIXED and different from the requested one
 	 * @throws InvalidArgumentException
 	 */
@@ -1161,7 +1159,6 @@ class AppConfig implements IAppConfig {
 	 * @param string $app id of the app
 	 * @param string $key config key
 	 *
-	 * @return array
 	 * @throws AppConfigUnknownKeyException if config key is not known in database
 	 * @since 29.0.0
 	 */
@@ -1255,7 +1252,6 @@ class AppConfig implements IAppConfig {
 	/**
 	 * @param string $type
 	 *
-	 * @return int
 	 * @throws AppConfigIncorrectTypeException
 	 * @since 29.0.0
 	 */
@@ -1275,7 +1271,6 @@ class AppConfig implements IAppConfig {
 	/**
 	 * @param int $type
 	 *
-	 * @return string
 	 * @throws AppConfigIncorrectTypeException
 	 * @since 29.0.0
 	 */
@@ -1362,7 +1357,6 @@ class AppConfig implements IAppConfig {
 	 * For debug purpose.
 	 * Returns the cached data.
 	 *
-	 * @return array
 	 * @since 29.0.0
 	 * @internal
 	 */
@@ -1621,8 +1615,6 @@ class AppConfig implements IAppConfig {
 	 *
 	 * @param string $value
 	 * @param int $type
-	 *
-	 * @return string|int|float|bool|array
 	 */
 	private function convertTypedValue(string $value, int $type): string|int|float|bool|array {
 		switch ($type) {

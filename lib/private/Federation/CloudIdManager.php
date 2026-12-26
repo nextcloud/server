@@ -69,7 +69,6 @@ class CloudIdManager implements ICloudIdManager {
 
 	/**
 	 * @param string $cloudId
-	 * @return ICloudId
 	 * @throws \InvalidArgumentException
 	 */
 	#[\Override]
@@ -235,7 +234,6 @@ class CloudIdManager implements ICloudIdManager {
 
 	/**
 	 * @param string $url
-	 * @return string
 	 */
 	#[\Override]
 	public function removeProtocolFromUrl(string $url, bool $httpsOnly = false): string {
@@ -267,7 +265,6 @@ class CloudIdManager implements ICloudIdManager {
 	 * all return: http://localhost
 	 *
 	 * @param string $remote
-	 * @return string
 	 */
 	protected function stripShareLinkFragments(string $remote): string {
 		$remote = str_replace('\\', '/', $remote);
@@ -281,7 +278,6 @@ class CloudIdManager implements ICloudIdManager {
 
 	/**
 	 * @param string $cloudId
-	 * @return bool
 	 */
 	#[\Override]
 	public function isValidCloudId(string $cloudId): bool {

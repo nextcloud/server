@@ -16,7 +16,6 @@ class QueryOptimizerStep {
 	 * Allow optimizer steps to inspect the entire query before starting processing
 	 *
 	 * @param ISearchOperator $operator
-	 * @return void
 	 */
 	public function inspectOperator(ISearchOperator $operator): void {
 		if ($operator instanceof ISearchBinaryOperator) {

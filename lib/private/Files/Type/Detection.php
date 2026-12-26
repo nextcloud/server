@@ -182,7 +182,6 @@ class Detection implements IMimeTypeDetector {
 	 * detect MIME type only based on filename, content of file is not used
 	 *
 	 * @param string $path
-	 * @return string
 	 */
 	#[\Override]
 	public function detectPath($path): string {
@@ -214,7 +213,6 @@ class Detection implements IMimeTypeDetector {
 	 * Detect MIME type only based on the content of file.
 	 *
 	 * @param string $path
-	 * @return string
 	 * @since 18.0.0
 	 */
 	#[\Override]
@@ -279,7 +277,6 @@ class Detection implements IMimeTypeDetector {
 	 * Detect MIME type based on both filename and content
 	 *
 	 * @param string $path
-	 * @return string
 	 */
 	#[\Override]
 	public function detect($path): string {
@@ -296,7 +293,6 @@ class Detection implements IMimeTypeDetector {
 	 * Detect MIME type based on the content of a string
 	 *
 	 * @param string $data
-	 * @return string
 	 */
 	#[\Override]
 	public function detectString($data): string {
@@ -321,7 +317,6 @@ class Detection implements IMimeTypeDetector {
 	 * Get a secure MIME type that won't expose potential XSS.
 	 *
 	 * @param string $mimeType
-	 * @return string
 	 */
 	#[\Override]
 	public function getSecureMimeType($mimeType): string {

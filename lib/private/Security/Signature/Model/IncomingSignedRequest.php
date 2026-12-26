@@ -189,7 +189,6 @@ class IncomingSignedRequest extends SignedRequest implements
 	/**
 	 * @inheritDoc
 	 *
-	 * @return IRequest
 	 * @since 31.0.0
 	 */
 	#[\Override]
@@ -211,7 +210,6 @@ class IncomingSignedRequest extends SignedRequest implements
 	/**
 	 * @inheritDoc
 	 *
-	 * @return string
 	 * @throws IncomingRequestException
 	 * @since 31.0.0
 	 */
@@ -227,7 +225,6 @@ class IncomingSignedRequest extends SignedRequest implements
 	 * returns the keyId extracted from the signature headers.
 	 * keyId is a mandatory entry in the headers of a signed request.
 	 *
-	 * @return string
 	 * @throws SignatureElementNotFoundException
 	 * @since 31.0.0
 	 */

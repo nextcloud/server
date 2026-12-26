@@ -53,7 +53,6 @@ class MySqlExpressionBuilder extends ExpressionBuilder {
 	 * @param string|IQueryFunction $column
 	 * @param mixed $type One of IQueryBuilder::PARAM_*
 	 * @psalm-param IQueryBuilder::PARAM_* $type
-	 * @return IQueryFunction
 	 */
 	#[\Override]
 	public function castColumn($column, $type): IQueryFunction {

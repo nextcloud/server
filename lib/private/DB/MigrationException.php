@@ -16,9 +16,6 @@ class MigrationException extends \Exception {
 		parent::__construct($message);
 	}
 
-	/**
-	 * @return string
-	 */
 	public function getTable(): string {
 		return $this->table;
 	}

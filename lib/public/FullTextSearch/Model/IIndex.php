@@ -109,8 +109,6 @@ interface IIndex {
 	 * Get the Id of the Content Provider.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getProviderId(): string;
 
@@ -118,8 +116,6 @@ interface IIndex {
 	 * Get the Id of the original document.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getDocumentId(): string;
 
@@ -128,8 +124,6 @@ interface IIndex {
 	 * If empty (''), means collection is the default one used by the internal framework
 	 *
 	 * @since 24.0.0
-	 *
-	 * @return string
 	 */
 	public function getCollection(): string;
 
@@ -139,8 +133,6 @@ interface IIndex {
 	 * @since 15.0.0
 	 *
 	 * @param string $source
-	 *
-	 * @return IIndex
 	 */
 	public function setSource(string $source): IIndex;
 
@@ -148,8 +140,6 @@ interface IIndex {
 	 * Get the source of the original document.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getSource(): string;
 
@@ -159,8 +149,6 @@ interface IIndex {
 	 * @since 15.0.0
 	 *
 	 * @param string $ownerId
-	 *
-	 * @return IIndex
 	 */
 	public function setOwnerId(string $ownerId): IIndex;
 
@@ -168,8 +156,6 @@ interface IIndex {
 	 * Get the owner of the original document.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getOwnerId(): string;
 
@@ -181,8 +167,6 @@ interface IIndex {
 	 *
 	 * @param int $status
 	 * @param bool $reset
-	 *
-	 * @return IIndex
 	 */
 	public function setStatus(int $status, bool $reset = false): IIndex;
 
@@ -190,8 +174,6 @@ interface IIndex {
 	 * Get the current index status of the original document.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return int
 	 */
 	public function getStatus(): int;
 
@@ -201,8 +183,6 @@ interface IIndex {
 	 * @since 15.0.0
 	 *
 	 * @param int $status
-	 *
-	 * @return bool
 	 */
 	public function isStatus(int $status): bool;
 
@@ -212,8 +192,6 @@ interface IIndex {
 	 * @since 15.0.0
 	 *
 	 * @param int $status
-	 *
-	 * @return IIndex
 	 */
 	public function unsetStatus(int $status): IIndex;
 
@@ -224,8 +202,6 @@ interface IIndex {
 	 *
 	 * @param string $option
 	 * @param string $value
-	 *
-	 * @return IIndex
 	 */
 	public function addOption(string $option, string $value): IIndex;
 
@@ -236,8 +212,6 @@ interface IIndex {
 	 *
 	 * @param string $option
 	 * @param int $value
-	 *
-	 * @return IIndex
 	 */
 	public function addOptionInt(string $option, int $value): IIndex;
 
@@ -248,8 +222,6 @@ interface IIndex {
 	 *
 	 * @param string $option
 	 * @param string $default
-	 *
-	 * @return string
 	 */
 	public function getOption(string $option, string $default = ''): string;
 
@@ -260,8 +232,6 @@ interface IIndex {
 	 *
 	 * @param string $option
 	 * @param int $default
-	 *
-	 * @return int
 	 */
 	public function getOptionInt(string $option, int $default = 0): int;
 
@@ -269,8 +239,6 @@ interface IIndex {
 	 * Get all options related to the original document.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return array
 	 */
 	public function getOptions(): array;
 
@@ -282,8 +250,6 @@ interface IIndex {
 	 * @param string $message
 	 * @param string $exception
 	 * @param int $sev
-	 *
-	 * @return IIndex
 	 */
 	public function addError(string $message, string $exception = '', int $sev = self::ERROR_SEV_3): IIndex;
 
@@ -291,8 +257,6 @@ interface IIndex {
 	 * Returns the number of known errors related to the Index.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return int
 	 */
 	public function getErrorCount(): int;
 
@@ -309,8 +273,6 @@ interface IIndex {
 	 * @since 15.0.0
 	 *
 	 * @param int $lastIndex
-	 *
-	 * @return IIndex
 	 */
 	public function setLastIndex(int $lastIndex = -1): IIndex;
 
@@ -318,8 +280,6 @@ interface IIndex {
 	 * Get the date of the last index.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return int
 	 */
 	public function getLastIndex(): int;
 }

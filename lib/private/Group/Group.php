@@ -124,7 +124,6 @@ class Group implements IGroup {
 	 * check if a user is in the group
 	 *
 	 * @param IUser $user
-	 * @return bool
 	 */
 	#[\Override]
 	public function inGroup(IUser $user): bool {
@@ -228,7 +227,6 @@ class Group implements IGroup {
 	 * returns the number of users matching the search string
 	 *
 	 * @param string $search
-	 * @return int|bool
 	 */
 	#[\Override]
 	public function count($search = ''): int|bool {
@@ -249,8 +247,6 @@ class Group implements IGroup {
 
 	/**
 	 * returns the number of disabled users
-	 *
-	 * @return int|bool
 	 */
 	#[\Override]
 	public function countDisabled(): int|bool {
@@ -303,8 +299,6 @@ class Group implements IGroup {
 
 	/**
 	 * Delete the group
-	 *
-	 * @return bool
 	 */
 	#[\Override]
 	public function delete(): bool {
@@ -347,7 +341,6 @@ class Group implements IGroup {
 	}
 
 	/**
-	 * @return bool
 	 * @since 14.0.0
 	 */
 	#[\Override]
@@ -361,7 +354,6 @@ class Group implements IGroup {
 	}
 
 	/**
-	 * @return bool
 	 * @since 14.0.0
 	 */
 	#[\Override]
@@ -375,7 +367,6 @@ class Group implements IGroup {
 	}
 
 	/**
-	 * @return bool
 	 * @since 16.0.0
 	 */
 	#[\Override]

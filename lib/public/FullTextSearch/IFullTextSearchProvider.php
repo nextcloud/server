@@ -58,8 +58,6 @@ interface IFullTextSearchProvider {
 	 * Id must contains only alphanumeric chars, with no space.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getId(): string;
 
@@ -68,8 +66,6 @@ interface IFullTextSearchProvider {
 	 * This is used in multiple places, so better use a clear display name.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getName(): string;
 
@@ -79,8 +75,6 @@ interface IFullTextSearchProvider {
 	 * ./occ fulltextsearch:check command line.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return array
 	 */
 	public function getConfiguration(): array;
 
@@ -91,8 +85,6 @@ interface IFullTextSearchProvider {
 	 * @see ISearchTemplate
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return ISearchTemplate
 	 */
 	public function getSearchTemplate(): ISearchTemplate;
 
@@ -183,8 +175,6 @@ interface IFullTextSearchProvider {
 	 * @since 15.0.0
 	 *
 	 * @param IIndexDocument $document
-	 *
-	 * @return bool
 	 */
 	public function isDocumentUpToDate(IIndexDocument $document): bool;
 
@@ -214,8 +204,6 @@ interface IFullTextSearchProvider {
 	 * @since 15.0.0
 	 *
 	 * @param IIndex $index
-	 *
-	 * @return IIndexDocument
 	 */
 	public function updateDocument(IIndex $index): IIndexDocument;
 

@@ -22,7 +22,6 @@ abstract class Session implements \ArrayAccess, ISession {
 
 	/**
 	 * @param mixed $offset
-	 * @return bool
 	 */
 	#[\Override]
 	public function offsetExists($offset): bool {

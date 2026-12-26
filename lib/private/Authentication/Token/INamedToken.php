@@ -14,7 +14,6 @@ interface INamedToken extends IToken {
 	 * Set token name
 	 *
 	 * @param string $name
-	 * @return void
 	 */
 	public function setName(string $name): void;
 }

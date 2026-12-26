@@ -166,8 +166,6 @@ class Client implements IClient {
 	 * 'http' and 'https' schemes, in addition to a 'no' key value pair
 	 * providing a list of host names that should not be proxied to.
 	 *
-	 * @return array|null
-	 *
 	 * The return array looks like:
 	 * [
 	 *   'http' => 'username:password@proxy.example.com',
@@ -277,7 +275,6 @@ class Client implements IClient {
 	 *                       'verify' => true, // bool or string to CA file
 	 *                       'debug' => true,
 	 *                       'timeout' => 5,
-	 * @return IResponse
 	 * @throws \Exception If the request could not get completed
 	 */
 	#[\Override]
@@ -314,7 +311,6 @@ class Client implements IClient {
 	 *                       'verify' => true, // bool or string to CA file
 	 *                       'debug' => true,
 	 *                       'timeout' => 5,
-	 * @return IResponse
 	 * @throws \Exception If the request could not get completed
 	 */
 	#[\Override]
@@ -355,7 +351,6 @@ class Client implements IClient {
 	 *                       'verify' => true, // bool or string to CA file
 	 *                       'debug' => true,
 	 *                       'timeout' => 5,
-	 * @return IResponse
 	 * @throws \Exception If the request could not get completed
 	 */
 	#[\Override]
@@ -402,7 +397,6 @@ class Client implements IClient {
 	 *                       'verify' => true, // bool or string to CA file
 	 *                       'debug' => true,
 	 *                       'timeout' => 5,
-	 * @return IResponse
 	 * @throws \Exception If the request could not get completed
 	 */
 	#[\Override]
@@ -443,7 +437,6 @@ class Client implements IClient {
 	 *                       'verify' => true, // bool or string to CA file
 	 *                       'debug' => true,
 	 *                       'timeout' => 5,
-	 * @return IResponse
 	 * @throws \Exception If the request could not get completed
 	 */
 	#[\Override]
@@ -484,7 +477,6 @@ class Client implements IClient {
 	 *                       'verify' => true, // bool or string to CA file
 	 *                       'debug' => true,
 	 *                       'timeout' => 5,
-	 * @return IResponse
 	 * @throws \Exception If the request could not get completed
 	 */
 	#[\Override]
@@ -525,7 +517,6 @@ class Client implements IClient {
 	 *                       'verify' => true, // bool or string to CA file
 	 *                       'debug' => true,
 	 *                       'timeout' => 5,
-	 * @return IResponse
 	 * @throws \Exception If the request could not get completed
 	 */
 	#[\Override]
@@ -544,7 +535,6 @@ class Client implements IClient {
 	 * Get the response of a Throwable thrown by the request methods when possible
 	 *
 	 * @param \Throwable $e
-	 * @return IResponse
 	 * @throws \Throwable When $e did not have a response
 	 * @since 29.0.0
 	 */
@@ -584,7 +574,6 @@ class Client implements IClient {
 	 *                       'verify' => true, // bool or string to CA file
 	 *                       'debug' => true,
 	 *                       'timeout' => 5,
-	 * @return IResponse
 	 * @throws \Exception If the request could not get completed
 	 */
 	#[\Override]
@@ -640,7 +629,6 @@ class Client implements IClient {
 	 *                       'verify' => true, // bool or string to CA file
 	 *                       'debug' => true,
 	 *                       'timeout' => 5,
-	 * @return IPromise
 	 */
 	#[\Override]
 	public function getAsync(
@@ -675,7 +663,6 @@ class Client implements IClient {
 	 *                       'verify' => true, // bool or string to CA file
 	 *                       'debug' => true,
 	 *                       'timeout' => 5,
-	 * @return IPromise
 	 */
 	#[\Override]
 	public function headAsync(
@@ -715,7 +702,6 @@ class Client implements IClient {
 	 *                       'verify' => true, // bool or string to CA file
 	 *                       'debug' => true,
 	 *                       'timeout' => 5,
-	 * @return IPromise
 	 */
 	#[\Override]
 	public function postAsync(
@@ -760,7 +746,6 @@ class Client implements IClient {
 	 *                       'verify' => true, // bool or string to CA file
 	 *                       'debug' => true,
 	 *                       'timeout' => 5,
-	 * @return IPromise
 	 */
 	#[\Override]
 	public function putAsync(
@@ -800,7 +785,6 @@ class Client implements IClient {
 	 *                       'verify' => true, // bool or string to CA file
 	 *                       'debug' => true,
 	 *                       'timeout' => 5,
-	 * @return IPromise
 	 */
 	#[\Override]
 	public function deleteAsync(
@@ -840,7 +824,6 @@ class Client implements IClient {
 	 *                       'verify' => true, // bool or string to CA file
 	 *                       'debug' => true,
 	 *                       'timeout' => 5,
-	 * @return IPromise
 	 */
 	#[\Override]
 	public function optionsAsync(

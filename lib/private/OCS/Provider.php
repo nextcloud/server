@@ -27,9 +27,6 @@ class Provider extends Controller {
 		parent::__construct($appName, $request);
 	}
 
-	/**
-	 * @return JSONResponse
-	 */
 	public function buildProviderList(): JSONResponse {
 		$services = [
 			'PRIVATE_DATA' => [

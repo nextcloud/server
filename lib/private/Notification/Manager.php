@@ -200,7 +200,6 @@ class Manager implements IManager {
 	}
 
 	/**
-	 * @return INotification
 	 * @since 8.2.0
 	 */
 	#[\Override]
@@ -209,7 +208,6 @@ class Manager implements IManager {
 	}
 
 	/**
-	 * @return bool
 	 * @since 8.2.0
 	 */
 	#[\Override]
@@ -229,7 +227,6 @@ class Manager implements IManager {
 	}
 
 	/**
-	 * @return bool
 	 * @since 14.0.0
 	 */
 	#[\Override]
@@ -239,7 +236,6 @@ class Manager implements IManager {
 
 	/**
 	 * The calling app should only "flush" when it got returned true on the defer call
-	 * @return bool
 	 * @since 20.0.0
 	 */
 	#[\Override]
@@ -323,7 +319,6 @@ class Manager implements IManager {
 	/**
 	 * Identifier of the notifier, only use [a-z0-9_]
 	 *
-	 * @return string
 	 * @since 17.0.0
 	 */
 	#[\Override]
@@ -334,7 +329,6 @@ class Manager implements IManager {
 	/**
 	 * Human readable name describing the notifier
 	 *
-	 * @return string
 	 * @since 17.0.0
 	 */
 	#[\Override]
@@ -410,7 +404,6 @@ class Manager implements IManager {
 
 	/**
 	 * @param INotification $notification
-	 * @return int
 	 */
 	#[\Override]
 	public function getCount(INotification $notification): int {

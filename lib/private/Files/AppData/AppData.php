@@ -59,7 +59,6 @@ class AppData implements IAppData {
 	}
 
 	/**
-	 * @return Folder
 	 * @throws \RuntimeException
 	 */
 	private function getAppDataFolder(): Folder {

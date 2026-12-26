@@ -78,7 +78,6 @@ final class OCMDiscoveryService implements IOCMDiscoveryService {
 	 * @param string $remote address of the remote provider
 	 * @param bool $skipCache ignore cache, refresh data
 	 *
-	 * @return IOCMProvider
 	 * @throws OCMProviderException if no valid discovery data can be returned
 	 * @since 28.0.0
 	 */
@@ -185,7 +184,6 @@ final class OCMDiscoveryService implements IOCMDiscoveryService {
 	 * @param bool $fullDetails complete details, including public keys.
 	 *                          Set to FALSE for client (capabilities) purpose.
 	 *
-	 * @return IOCMProvider
 	 * @since 33.0.0
 	 */
 	#[\Override]

@@ -19,8 +19,6 @@ class MemoryInfo {
 
 	/**
 	 * Tests if the memory limit is greater or equal the recommended value.
-	 *
-	 * @return bool
 	 */
 	public function isMemoryLimitSufficient(): bool {
 		$memoryLimit = $this->getMemoryLimit();

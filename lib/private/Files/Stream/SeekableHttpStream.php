@@ -149,7 +149,6 @@ class SeekableHttpStream implements File {
 	}
 
 	/**
-	 * @return bool
 	 * @psalm-assert-if-true resource $this->current
 	 */
 	private function hasOpenStream(): bool {

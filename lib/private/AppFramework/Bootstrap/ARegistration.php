@@ -18,9 +18,6 @@ abstract class ARegistration {
 	) {
 	}
 
-	/**
-	 * @return string
-	 */
 	public function getAppId(): string {
 		return $this->appId;
 	}

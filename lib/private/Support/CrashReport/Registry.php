@@ -71,8 +71,6 @@ class Registry implements IRegistry {
 
 	/**
 	 * Delegate a message to all reporters that implement IMessageReporter
-	 *
-	 * @return void
 	 */
 	#[\Override]
 	public function delegateMessage(string $message, array $context = []): void {

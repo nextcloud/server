@@ -31,7 +31,6 @@ class TaskMapper extends QBMapper {
 
 	/**
 	 * @param int $id
-	 * @return Task
 	 * @throws Exception
 	 * @throws DoesNotExistException
 	 * @throws MultipleObjectsReturnedException
@@ -47,7 +46,6 @@ class TaskMapper extends QBMapper {
 	/**
 	 * @param int $id
 	 * @param string|null $userId
-	 * @return Task
 	 * @throws DoesNotExistException
 	 * @throws Exception
 	 * @throws MultipleObjectsReturnedException
@@ -69,7 +67,6 @@ class TaskMapper extends QBMapper {
 	 * @param string $userId
 	 * @param string $appId
 	 * @param string|null $identifier
-	 * @return array
 	 * @throws Exception
 	 */
 	public function findUserTasksByApp(?string $userId, string $appId, ?string $identifier = null): array {

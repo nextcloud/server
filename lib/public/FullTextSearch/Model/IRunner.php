@@ -83,7 +83,6 @@ interface IRunner {
 	 * @param string $action
 	 * @param bool $force
 	 *
-	 * @return string
 	 * @throws \Exception
 	 */
 	public function updateAction(string $action = '', bool $force = false): string;

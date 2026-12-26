@@ -48,8 +48,6 @@ class MandatoryTwoFactor {
 	 * check their membership of those groups.
 	 *
 	 * @param IUser $user
-	 *
-	 * @return bool
 	 */
 	public function isEnforcedFor(IUser $user): bool {
 		$state = $this->getState();

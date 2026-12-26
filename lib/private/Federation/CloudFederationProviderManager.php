@@ -137,7 +137,6 @@ class CloudFederationProviderManager implements ICloudFederationProviderManager 
 
 	/**
 	 * @param ICloudFederationShare $share
-	 * @return IResponse
 	 * @throws OCMProviderException
 	 */
 	#[\Override]
@@ -185,7 +184,6 @@ class CloudFederationProviderManager implements ICloudFederationProviderManager 
 	/**
 	 * @param string $url
 	 * @param ICloudFederationNotification $notification
-	 * @return IResponse
 	 * @throws OCMProviderException
 	 */
 	#[\Override]

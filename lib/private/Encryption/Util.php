@@ -352,7 +352,6 @@ class Util {
 	 *
 	 * @param string $encryptionModuleId
 	 * @param string $path path to the file, relative to data/
-	 * @return string
 	 */
 	public function getFileKeyDir(string $encryptionModuleId, string $path): string {
 		[$owner, $filename] = $this->getUidAndFilename($path);
