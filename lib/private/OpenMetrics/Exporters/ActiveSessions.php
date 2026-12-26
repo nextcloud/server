@@ -52,9 +52,13 @@ class ActiveSessions implements IMetricFamily {
 		];
 		foreach ($timeFrames as $label => $time) {
 			$queryBuilder = $this->connection->getQueryBuilder();
-			$result = $queryBuilder->select($queryBuilder->func()->count('*'))
+			// The session tokens of one login are one session
+			$logins = $this->connection->getQueryBuilder();
+			$logins->selectDistinct($logins->func()->coalesce('login_id', 'id'))
 				->from('authtoken')
-				->where($queryBuilder->expr()->gte('last_activity', $queryBuilder->createNamedParameter($time)))
+				->where($logins->expr()->gte('last_activity', $queryBuilder->createNamedParameter($time)));
+			$result = $queryBuilder->select($queryBuilder->func()->count('*'))
+				->from($queryBuilder->createFunction('(' . $logins->getSQL() . ')'), 'logins')
 				->executeQuery();
 
 			yield new Metric((int)$result->fetchOne(), ['time' => $label]);

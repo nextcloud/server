@@ -16,7 +16,6 @@ use OC\Authentication\TwoFactorAuth\MandatoryTwoFactor;
 use OC\Authentication\TwoFactorAuth\ProviderLoader;
 use OCP\Activity\IEvent;
 use OCP\Activity\IManager;
-use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Authentication\TwoFactorAuth\IActivatableAtLogin;
 use OCP\Authentication\TwoFactorAuth\IProvider;
@@ -352,7 +351,8 @@ class ManagerTest extends TestCase {
 		$this->getAutoMock(TokenProvider::class)->method('getToken')
 			->with('mysessionid')
 			->willReturn($token);
-		$token->method('getId')
+		$this->getAutoMock(TokenProvider::class)->method('getLoginId')
+			->with($token)
 			->willReturn(42);
 		$this->getAutoMock(IConfig::class)->expects($this->once())
 			->method('deleteUserValue')
@@ -441,7 +441,8 @@ class ManagerTest extends TestCase {
 		$this->getAutoMock(TokenProvider::class)->method('getToken')
 			->with('mysessionid')
 			->willReturn($token);
-		$token->method('getId')
+		$this->getAutoMock(TokenProvider::class)->method('getLoginId')
+			->with($token)
 			->willReturn(42);
 
 		$user->method('getUID')
@@ -516,13 +517,15 @@ class ManagerTest extends TestCase {
 		$this->getAutoMock(TokenProvider::class)->method('getToken')
 			->with('mysessionid')
 			->willReturn($token);
-		$token->method('getId')
+		$this->getAutoMock(TokenProvider::class)->method('getLoginId')
+			->with($token)
 			->willReturn(42);
 
 		$this->getAutoMock(ITimeFactory::class)->method('getTime')
 			->willReturn(1337);
 
-		$this->getAutoMock(IConfig::class)->method('setUserValue')
+		$this->getAutoMock(IConfig::class)->expects($this->once())
+			->method('setUserValue')
 			->with($this->user->getUID(), 'login_token_2fa', '42', '1337');
 
 		$this->manager->prepareTwoFactorLogin($this->user, true);
@@ -546,13 +549,15 @@ class ManagerTest extends TestCase {
 		$this->getAutoMock(TokenProvider::class)->method('getToken')
 			->with('mysessionid')
 			->willReturn($token);
-		$token->method('getId')
+		$this->getAutoMock(TokenProvider::class)->method('getLoginId')
+			->with($token)
 			->willReturn(42);
 
 		$this->getAutoMock(ITimeFactory::class)->method('getTime')
 			->willReturn(1337);
 
-		$this->getAutoMock(IConfig::class)->method('setUserValue')
+		$this->getAutoMock(IConfig::class)->expects($this->once())
+			->method('setUserValue')
 			->with($this->user->getUID(), 'login_token_2fa', '42', '1337');
 
 		$this->manager->prepareTwoFactorLogin($this->user, false);
@@ -604,12 +609,12 @@ class ManagerTest extends TestCase {
 			->willReturn('mysessionid');
 
 		$token = $this->createMock(IToken::class);
-		$token->method('getId')
-			->willReturn(40);
-
 		$this->getAutoMock(TokenProvider::class)->method('getToken')
 			->with('mysessionid')
 			->willReturn($token);
+		$this->getAutoMock(TokenProvider::class)->method('getLoginId')
+			->with($token)
+			->willReturn(40);
 
 		$this->getAutoMock(IConfig::class)->method('getUserKeys')
 			->with('user', 'login_token_2fa')
@@ -738,46 +743,10 @@ class ManagerTest extends TestCase {
 		];
 		$this->getAutoMock(TokenProvider::class)->expects($this->exactly(3))
 			->method('invalidateTokenById')
-			->willReturnCallback(function () use (&$invalidateCalls): void {
+			->willReturnCallback(function () use (&$invalidateCalls): bool {
 				$expected = array_shift($invalidateCalls);
 				$this->assertEquals($expected, func_get_args());
-			});
-
-		$this->manager->clearTwoFactorPending('theUserId');
-	}
-
-	public function testClearTwoFactorPendingTokenDoesNotExist() {
-		$this->getAutoMock(IConfig::class)->method('getUserKeys')
-			->with('theUserId', 'login_token_2fa')
-			->willReturn([
-				'42', '43', '44'
-			]);
-
-		$deleteUserValueCalls = [
-			['theUserId', 'login_token_2fa', '42'],
-			['theUserId', 'login_token_2fa', '43'],
-			['theUserId', 'login_token_2fa', '44'],
-		];
-		$this->getAutoMock(IConfig::class)->expects($this->exactly(3))
-			->method('deleteUserValue')
-			->willReturnCallback(function () use (&$deleteUserValueCalls): void {
-				$expected = array_shift($deleteUserValueCalls);
-				$this->assertEquals($expected, func_get_args());
-			});
-
-		$invalidateCalls = [
-			['theUserId', 42],
-			['theUserId', 43],
-			['theUserId', 44],
-		];
-		$this->getAutoMock(TokenProvider::class)->expects($this->exactly(3))
-			->method('invalidateTokenById')
-			->willReturnCallback(function ($user, $tokenId) use (&$invalidateCalls): void {
-				$expected = array_shift($invalidateCalls);
-				$this->assertEquals($expected, func_get_args());
-				if ($tokenId === 43) {
-					throw new DoesNotExistException('token does not exist');
-				}
+				return true;
 			});
 
 		$this->manager->clearTwoFactorPending('theUserId');

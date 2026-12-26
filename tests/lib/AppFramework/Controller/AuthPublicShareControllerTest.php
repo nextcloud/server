@@ -134,4 +134,32 @@ class AuthPublicShareControllerTest extends \Test\TestCase {
 		$this->assertSame('myLink!', $result->getRedirectURL());
 		$this->assertTrue($tokenStored);
 	}
+
+	public function testAuthenticateValidPasswordKeepsTheRedirectWhenTheSessionIsCleared(): void {
+		$this->controller->setToken('token');
+		$this->controller->method('verifyPassword')
+			->with('password')
+			->willReturn(true);
+		$this->controller->method('getPasswordHash')
+			->willReturn('hash');
+
+		$data = ['public_link_authenticate_redirect' => json_encode(['_route' => 'app.share.showShare', 'token' => 'token', 'path' => '/folder'])];
+		$this->session->method('get')
+			->willReturnCallback(function (string $key) use (&$data): mixed {
+				return $data[$key] ?? null;
+			});
+		// As when the login of the session can't follow its new id
+		$this->session->method('regenerateId')
+			->willReturnCallback(function () use (&$data): void {
+				$data = [];
+			});
+
+		$this->urlGenerator->expects($this->once())
+			->method('linkToRoute')
+			->with('app.share.showShare', ['token' => 'token', 'path' => '/folder'])
+			->willReturn('myLink!');
+
+		$result = $this->controller->authenticate('password');
+		$this->assertSame('myLink!', $result->getRedirectURL());
+	}
 }
