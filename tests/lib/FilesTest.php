@@ -39,4 +39,71 @@ class FilesTest extends TestCase {
 		Files::rmdirr($baseDir);
 		$this->assertFalse(file_exists($baseDir));
 	}
+
+	/**
+	 * A folder with many entries must be removed completely
+	 */
+	public function testRecursiveFolderDeletionWithManyFiles(): void {
+		$baseDir = Server::get(ITempManager::class)->getTemporaryFolder();
+		mkdir($baseDir . '/app/js', 0777, true);
+		mkdir($baseDir . '/app/l10n', 0777, true);
+		for ($i = 0; $i < 600; $i++) {
+			file_put_contents($baseDir . '/app/js/chunk-' . $i . '.mjs', 'x');
+		}
+		for ($i = 0; $i < 200; $i++) {
+			file_put_contents($baseDir . '/app/l10n/lang-' . $i . '.json', '{}');
+		}
+
+		$this->assertTrue(Files::rmdirr($baseDir . '/app'));
+		$this->assertFalse(file_exists($baseDir . '/app'));
+
+		Files::rmdirr($baseDir);
+	}
+
+	/**
+	 * With $deleteSelf = false only the contents are removed
+	 */
+	public function testRecursiveFolderDeletionKeepsFolder(): void {
+		$baseDir = Server::get(ITempManager::class)->getTemporaryFolder();
+		mkdir($baseDir . '/keep/sub', 0777, true);
+		file_put_contents($baseDir . '/keep/file.txt', 'x');
+		file_put_contents($baseDir . '/keep/sub/file.txt', 'x');
+
+		$this->assertTrue(Files::rmdirr($baseDir . '/keep', false));
+		$this->assertDirectoryExists($baseDir . '/keep');
+		$this->assertSame(['.', '..'], scandir($baseDir . '/keep'));
+
+		Files::rmdirr($baseDir);
+	}
+
+	/**
+	 * Symlinks are removed, their targets are left untouched
+	 */
+	public function testRecursiveFolderDeletionDoesNotFollowSymlinks(): void {
+		$baseDir = Server::get(ITempManager::class)->getTemporaryFolder();
+		mkdir($baseDir . '/outside');
+		file_put_contents($baseDir . '/outside/must-survive.txt', 'x');
+		mkdir($baseDir . '/victim');
+		symlink($baseDir . '/outside', $baseDir . '/victim/link');
+
+		$this->assertTrue(Files::rmdirr($baseDir . '/victim'));
+		$this->assertFalse(file_exists($baseDir . '/victim'));
+		$this->assertFileExists($baseDir . '/outside/must-survive.txt');
+
+		Files::rmdirr($baseDir);
+	}
+
+	/**
+	 * A single file is deleted, a missing path is not an error
+	 */
+	public function testRecursiveDeletionOfFileAndMissingPath(): void {
+		$baseDir = Server::get(ITempManager::class)->getTemporaryFolder();
+		file_put_contents($baseDir . '/single.txt', 'x');
+
+		$this->assertTrue(Files::rmdirr($baseDir . '/single.txt'));
+		$this->assertFileDoesNotExist($baseDir . '/single.txt');
+		$this->assertTrue(Files::rmdirr($baseDir . '/does-not-exist'));
+
+		Files::rmdirr($baseDir);
+	}
 }
