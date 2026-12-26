@@ -44,6 +44,7 @@ use Sabre\DAV\PropPatch;
 use Sabre\DAV\Xml\Property\Complex;
 use Sabre\VObject\Component\VCard;
 use Sabre\VObject\Property\Text;
+use Sabre\VObject\Reader;
 use Test\TestCase;
 use function time;
 
@@ -1426,5 +1427,86 @@ class CardDavBackendTest extends TestCase {
 
 		// Check that no crash occurs when prune is called without current changes
 		$deleted = $this->backend->pruneOutdatedSyncTokens(1, 0);
+	}
+
+	public static function dataReadBlobFiltersNonImagePhotos(): array {
+		return [
+			'folded with spaces' => [' '],
+			'folded with tabs' => ["\t"],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataReadBlobFiltersNonImagePhotos')]
+	public function testReadBlobFiltersNonImagePhotos(string $fold): void {
+		$cardData = implode("\r\n", [
+			'BEGIN:VCARD',
+			'VERSION:3.0',
+			'UID:photo',
+			'PHOTO:data:text/plain;base64,AAAA',
+			$fold . 'BBBB',
+			$fold . 'CCCC',
+			'FN:Photo Contact',
+			'END:VCARD',
+			'',
+		]);
+
+		$modified = false;
+		$result = self::invokePrivate($this->backend, 'readBlob', [$cardData, &$modified]);
+
+		$this->assertTrue($modified);
+		$this->assertSame(implode("\r\n", [
+			'BEGIN:VCARD',
+			'VERSION:3.0',
+			'UID:photo',
+			'FN:Photo Contact',
+			'END:VCARD',
+			'',
+		]), $result);
+	}
+
+	public static function dataReadBlobFiltersPhotosLikeParser(): array {
+		return [
+			'bare LF line ending' => [
+				"BEGIN:VCARD\r\nVERSION:3.0\r\nUID:photo\r\nFN:Photo Contact\r\nPHOTO:data:text/plain,x\nEND:VCARD\r\nEND:X\r\nEND:VCARD\r\n",
+				"BEGIN:VCARD\r\nVERSION:3.0\r\nUID:photo\r\nFN:Photo Contact\r\nEND:VCARD\r\nEND:X\r\nEND:VCARD\r\n",
+			],
+			'zero line after the photo' => [
+				"BEGIN:VCARD\r\nVERSION:3.0\r\nUID:photo\r\nFN:Photo Contact\r\n\r\nPHOTO:data:text/plain,x\r\n0\r\nEND:VCARD\r\n",
+				"BEGIN:VCARD\r\nVERSION:3.0\r\nUID:photo\r\nFN:Photo Contact\r\n\r\n\r\nEND:VCARD\r\n",
+			],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataReadBlobFiltersPhotosLikeParser')]
+	public function testReadBlobFiltersPhotosLikeParser(string $cardData, string $expected): void {
+		$this->assertSame('Photo Contact', (string)Reader::read($cardData)->FN);
+
+		$modified = false;
+		$result = self::invokePrivate($this->backend, 'readBlob', [$cardData, &$modified]);
+
+		$this->assertTrue($modified);
+		$this->assertSame($expected, $result);
+		$vCard = Reader::read($result);
+		$this->assertSame('Photo Contact', (string)$vCard->FN);
+		$this->assertNull($vCard->PHOTO);
+	}
+
+	public function testReadBlobKeepsImagePhotos(): void {
+		$cardData = implode("\r\n", [
+			'BEGIN:VCARD',
+			'VERSION:3.0',
+			'UID:photo',
+			'PHOTO:data:image/png;base64,AAAA',
+			"\tBBBB",
+			'FN:Photo Contact',
+			'END:VCARD',
+			'',
+		]);
+
+		$modified = false;
+		$result = self::invokePrivate($this->backend, 'readBlob', [$cardData, &$modified]);
+
+		$this->assertFalse($modified);
+		$this->assertSame($cardData, $result);
 	}
 }
