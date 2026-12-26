@@ -9,6 +9,7 @@
 namespace Test\Files\Storage\Wrapper;
 
 use Exception;
+use Icewind\Streams\CallbackWrapper;
 use OC\Encryption\Exceptions\ModuleDoesNotExistsException;
 use OC\Encryption\File;
 use OC\Encryption\Util;
@@ -1467,6 +1468,89 @@ class EncryptionTest extends Storage {
 			[true, true, true, true, true],
 			[true, true, null, false, true],
 			[false, true, true, true, false],
+		];
+	}
+
+	/**
+	 * A source stream that fails part way through must still leave both streams
+	 * closed: an encryption stream that stays open is only closed during engine
+	 * shutdown, where writing back into the storage layer is no longer safe.
+	 */
+	public function testWriteStreamClosesStreamsWhenTheSourceFails(): void {
+		$target = fopen('php://temp', 'w+');
+
+		/** @var Encryption&MockObject $storage */
+		$storage = $this->getMockBuilder(Encryption::class)
+			->disableOriginalConstructor()
+			->onlyMethods(['fopen', 'shouldEncrypt'])
+			->getMock();
+		$storage->method('shouldEncrypt')
+			->willReturn(true);
+		$storage->expects($this->once())
+			->method('fopen')
+			->willReturn($target);
+
+		$source = fopen('php://temp', 'r+');
+		fwrite($source, 'some data');
+		rewind($source);
+		$failing = CallbackWrapper::wrap($source, function ($count): void {
+			throw new Exception('source stream failed');
+		});
+
+		$thrown = null;
+		try {
+			$storage->writeStream('foo.txt', $failing);
+		} catch (\Throwable $e) {
+			$thrown = $e;
+		}
+
+		$this->assertNotNull($thrown, 'Expected the source failure to propagate');
+		$this->assertEquals('source stream failed', $thrown->getMessage());
+		$this->assertFalse(is_resource($failing), 'source stream was closed');
+		$this->assertFalse(is_resource($target), 'target stream was closed');
+	}
+
+	/**
+	 * Only a write that has to produce an encrypted file goes through fopen():
+	 * a plaintext write keeps the wrapped storage's own writeStream().
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'writeStreamTargetProvider')]
+	public function testWriteStreamUsesWrappedStorageForPlaintext(bool $shouldEncrypt, array|false $cacheEntry, bool $passThrough): void {
+		$source = fopen('php://temp', 'r+');
+		fwrite($source, 'some data');
+		rewind($source);
+
+		$wrapped = $this->createMock(Temporary::class);
+		$wrapped->method('instanceOfStorage')->willReturn(true);
+		$wrapped->expects($passThrough ? $this->once() : $this->never())
+			->method('writeStream')
+			->with('foo.txt', $source, 9)
+			->willReturn(9);
+
+		$cache = $this->createMock(ICache::class);
+		$cache->method('get')->willReturn($cacheEntry === false ? false : new CacheEntry($cacheEntry));
+
+		/** @var Encryption&MockObject $storage */
+		$storage = $this->getMockBuilder(Encryption::class)
+			->disableOriginalConstructor()
+			->onlyMethods(['fopen', 'shouldEncrypt', 'getCache', 'getWrapperStorage'])
+			->getMock();
+		$storage->method('shouldEncrypt')->willReturn($shouldEncrypt);
+		$storage->method('getCache')->willReturn($cache);
+		$storage->method('getWrapperStorage')->willReturn($wrapped);
+		$storage->expects($passThrough ? $this->never() : $this->once())
+			->method('fopen')
+			->willReturn(fopen('php://temp', 'w+'));
+
+		$this->assertEquals(9, $storage->writeStream('foo.txt', $source, 9));
+	}
+
+	public static function writeStreamTargetProvider(): array {
+		return [
+			'new plaintext file' => [false, false, true],
+			'plaintext file' => [false, ['encrypted' => false], true],
+			'encrypted file on a mount that no longer encrypts' => [false, ['encrypted' => true], false],
+			'file on an encrypting mount' => [true, ['encrypted' => false], false],
 		];
 	}
 }
