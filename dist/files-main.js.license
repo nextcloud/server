@@ -142,7 +142,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 3.0.0
 	- license: GPL-3.0-or-later
 - @nextcloud/l10n
-	- version: 3.4.1
+	- version: 3.5.0
 	- license: GPL-3.0-or-later
 - @nextcloud/logger
 	- version: 3.0.3
@@ -183,6 +183,9 @@ This file is generated from multiple sources. Included packages:
 - p-queue
 	- version: 8.1.1
 	- license: MIT
+- p-timeout
+	- version: 6.1.4
+	- license: MIT
 - @nextcloud/vue
 	- version: 8.42.1
 	- license: AGPL-3.0-or-later
@@ -199,6 +202,9 @@ This file is generated from multiple sources. Included packages:
 	- version: 3.5.45
 	- license: MIT
 - @vue/runtime-core
+	- version: 3.5.45
+	- license: MIT
+- @vue/shared
 	- version: 3.5.45
 	- license: MIT
 - @vue/runtime-dom
@@ -259,7 +265,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 1.1.0
 	- license: MIT
 - dompurify
-	- version: 3.5.1
+	- version: 3.5.2
 	- license: (MPL-2.0 OR Apache-2.0)
 - emoji-mart-vue-fast
 	- version: 15.0.5
@@ -556,7 +562,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 5.12.0
 	- license: MIT
 - webpack
-	- version: 5.113.0
+	- version: 5.114.2
 	- license: MIT
 - base64-js
 	- version: 1.5.1
