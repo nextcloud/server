@@ -657,7 +657,11 @@ class Manager implements IManager {
 	protected function validateEvents(string $entity, array $events, IOperation $operation): void {
 		/** @psalm-taint-escape callable */
 		$entity = $entity;
-		$reflection = new \ReflectionClass($entity);
+		try {
+			$reflection = new \ReflectionClass($entity);
+		} catch (\ReflectionException) {
+			throw new \UnexpectedValueException($this->l->t('Entity %s does not exist', [$entity]));
+		}
 		if ($entity !== IEntity::class && !in_array(IEntity::class, $reflection->getInterfaceNames(), true)) {
 			throw new \UnexpectedValueException($this->l->t('Entity %s is invalid', [$entity]));
 		}
@@ -700,7 +704,11 @@ class Manager implements IManager {
 
 		/** @psalm-taint-escape callable */
 		$class = $class;
-		$reflection = new \ReflectionClass($class);
+		try {
+			$reflection = new \ReflectionClass($class);
+		} catch (\ReflectionException) {
+			throw new \UnexpectedValueException($this->l->t('Operation %s does not exist', [$class]));
+		}
 		if ($class !== IOperation::class && !in_array(IOperation::class, $reflection->getInterfaceNames(), true)) {
 			throw new \UnexpectedValueException($this->l->t('Operation %s is invalid', [$class]) . join(', ', $reflection->getInterfaceNames()));
 		}
@@ -735,7 +743,11 @@ class Manager implements IManager {
 
 			/** @psalm-taint-escape callable */
 			$checkClass = $check['class'];
-			$reflection = new \ReflectionClass($checkClass);
+			try {
+				$reflection = new \ReflectionClass($checkClass);
+			} catch (\ReflectionException) {
+				throw new \UnexpectedValueException($this->l->t('Check %s does not exist', [$checkClass]));
+			}
 			if ($checkClass !== ICheck::class && !in_array(ICheck::class, $reflection->getInterfaceNames(), true)) {
 				throw new \UnexpectedValueException($this->l->t('Check %s is invalid', [$class]));
 			}
