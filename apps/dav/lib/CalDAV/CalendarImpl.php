@@ -292,7 +292,7 @@ class CalendarImpl implements ICreateFromString, IHandleImipMessage, ICalendarIs
 		$userAddresses = array_map('strtolower', array_map('urldecode', $userAddresses));
 		// validate the method, recipient and sender
 		$imipMethod = strtoupper($vObject->METHOD->getValue());
-		if (in_array($imipMethod, ['REPLY', 'REFRESH'], true)) {
+		if (in_array($imipMethod, ['REPLY', 'REFRESH', 'COUNTER'], true)) {
 			// extract sender (REPLY and REFRESH method should only have one attendee)
 			$sender = strtolower($vObject->VEVENT->ATTENDEE->getValue());
 			// extract and verify the recipient
