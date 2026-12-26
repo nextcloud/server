@@ -649,10 +649,23 @@ class Request implements \ArrayAccess, \Countable, IRequest {
 	#[\Override]
 	public function getRequestUri(): string {
 		$uri = isset($this->server['REQUEST_URI']) ? $this->server['REQUEST_URI'] : '';
-		if ($this->config->getSystemValueString('overwritewebroot') !== '' && $this->isOverwriteCondition()) {
-			$uri = $this->getScriptName() . substr($uri, \strlen($this->server['SCRIPT_NAME']));
+		$overwriteWebRoot = $this->config->getSystemValueString('overwritewebroot');
+		if ($overwriteWebRoot === '' || !$this->isOverwriteCondition()) {
+			return $uri;
 		}
-		return $uri;
+
+		$scriptName = $this->server['SCRIPT_NAME'];
+		if ($uri === '' || str_starts_with($uri, $scriptName)) {
+			return $this->getScriptName() . substr($uri, \strlen($scriptName));
+		}
+
+		// Pretty URLs do not contain the script name, so only the web root can be replaced
+		$subUri = $this->getScriptSubUri();
+		$webRoot = str_ends_with($scriptName, $subUri) ? substr($scriptName, 0, -\strlen($subUri)) : '';
+		if (str_starts_with($uri, $webRoot)) {
+			$uri = substr($uri, \strlen($webRoot));
+		}
+		return '/' . ltrim(rtrim($overwriteWebRoot, '/') . $uri, '/');
 	}
 
 	#[\Override]
@@ -707,12 +720,18 @@ class Request implements \ArrayAccess, \Countable, IRequest {
 		$name = $this->server['SCRIPT_NAME'] ?? '';
 		$overwriteWebRoot = $this->config->getSystemValueString('overwritewebroot');
 		if ($overwriteWebRoot !== '' && $this->isOverwriteCondition()) {
-			// FIXME: This code is untestable due to __DIR__, also that hardcoded path is really dangerous
-			$serverRoot = str_replace('\\', '/', substr(__DIR__, 0, -\strlen('lib/private/appframework/http/')));
-			$suburi = str_replace('\\', '/', substr(realpath($this->server['SCRIPT_FILENAME']), \strlen($serverRoot)));
-			$name = '/' . ltrim($overwriteWebRoot . $suburi, '/');
+			$name = '/' . ltrim($overwriteWebRoot . $this->getScriptSubUri(), '/');
 		}
 		return $name;
+	}
+
+	/**
+	 * Path of the executed script relative to the server root, e.g. `/index.php`
+	 */
+	private function getScriptSubUri(): string {
+		// FIXME: This code is untestable due to __DIR__, also that hardcoded path is really dangerous
+		$serverRoot = str_replace('\\', '/', substr(__DIR__, 0, -\strlen('lib/private/appframework/http/')));
+		return str_replace('\\', '/', substr(realpath($this->server['SCRIPT_FILENAME']), \strlen($serverRoot)));
 	}
 
 	#[\Override]
