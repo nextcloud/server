@@ -22,7 +22,6 @@ use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\IUser;
 use OCP\IUserManager;
-use OCP\Util;
 
 /**
  * Lists the contents of the trash bin with the metadata of the deleted items
@@ -38,54 +37,24 @@ class TrashListing {
 	}
 
 	/**
-	 * Sort the given file info array.
+	 * Sorts trash entries by deletion time, oldest first.
 	 *
 	 * @param list<IFileInfo> $files
 	 * @return list<IFileInfo>
 	 */
-	public static function sortFiles(array $files, string $sortAttribute = 'name', bool $sortDescending = false): array {
-		$sortFunc = 'compareFileNames';
-		if ($sortAttribute === 'mtime') {
-			$sortFunc = 'compareTimestamp';
-		} elseif ($sortAttribute === 'size') {
-			$sortFunc = 'compareSize';
-		}
-		usort($files, [self::class, $sortFunc]);
-		if ($sortDescending) {
-			$files = array_reverse($files);
-		}
+	public function sortOldestFirst(array $files): array {
+		usort($files, static fn (IFileInfo $a, IFileInfo $b): int => $a->getMTime() <=> $b->getMTime());
 		return $files;
 	}
 
-	private static function compareFileNames(IFileInfo $a, IFileInfo $b): int {
-		$aType = $a->getType();
-		$bType = $b->getType();
-		if ($aType === 'dir' && $bType !== 'dir') {
-			return -1;
-		} elseif ($aType !== 'dir' && $bType === 'dir') {
-			return 1;
-		}
-		return Util::naturalSortCompare($a->getName(), $b->getName());
-	}
-
-	private static function compareTimestamp(IFileInfo $a, IFileInfo $b): int {
-		return ($a->getMTime() < $b->getMTime()) ? -1 : 1;
-	}
-
-	private static function compareSize(IFileInfo $a, IFileInfo $b): int {
-		return ($a->getSize() < $b->getSize()) ? -1 : 1;
-	}
-
 	/**
-	 * Retrieves the contents of a trash bin directory.
+	 * Retrieves the unsorted contents of a trash bin directory.
 	 *
-	 * @param string $dir path to the directory inside the trashbin
-	 *                    or empty to retrieve the root of the trashbin
-	 * @param string $sortAttribute attribute to sort on or empty to disable sorting
-	 * @param bool $sortDescending true for descending sort, false otherwise
-	 * @return list<IFileInfo>
+	 * @param string $dir Path inside the trash bin to retrieve; use '/' or '' for the root.
+	 * @param string $user User ID of the trash bin owner.
+	 * @return list<FileInfo>
 	 */
-	public function getTrashFiles(string $dir, string $user, string $sortAttribute = '', bool $sortDescending = false): array {
+	public function getTrashFiles(string $dir, string $user): array {
 		$folder = $this->getTrashDirectory($dir, $user);
 		if ($folder === null) {
 			return [];
@@ -96,9 +65,6 @@ class TrashListing {
 			$folder->getStorage()->getCache()->getFolderContentsById($folder->getId()),
 		));
 
-		if ($sortAttribute !== '') {
-			return self::sortFiles($result, $sortAttribute, $sortDescending);
-		}
 		return $result;
 	}
 
