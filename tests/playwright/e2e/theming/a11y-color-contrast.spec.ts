@@ -8,7 +8,12 @@ import { createRandomUser, login } from '@nextcloud/e2e-test-server/playwright'
 import { expect, test } from '@playwright/test'
 import { resolve } from 'node:path'
 
-const themesToTest = ['light', 'dark', 'light-highcontrast', 'dark-highcontrast']
+const themesToTest = {
+	light: { colorSchema: 'light', highContrast: 'no' },
+	dark: { colorSchema: 'dark', highContrast: 'no' },
+	'light-highcontrast': { colorSchema: 'light', highContrast: 'yes' },
+	'dark-highcontrast': { colorSchema: 'dark', highContrast: 'yes' },
+} as const
 
 const testCases = {
 	'Main text': {
@@ -45,13 +50,14 @@ const testCases = {
 	},
 }
 
-for (const theme of themesToTest) {
+for (const [theme, appearance] of Object.entries(themesToTest)) {
 	test(`Accessibility of Nextcloud theming colors: ${theme}`, async ({ page, context }) => {
 		const user = await createRandomUser()
 		const failures: string[] = []
 
 		try {
-			await runOcc(['user:setting', '--', user.userId, 'theming', 'enabled-themes', `["${theme}"]`])
+			await runOcc(['user:setting', '--', user.userId, 'theming', 'color_schema', appearance.colorSchema])
+			await runOcc(['user:setting', '--', user.userId, 'theming', 'high_contrast', appearance.highContrast])
 			await login(context.request, user)
 			await page.goto('')
 

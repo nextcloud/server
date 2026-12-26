@@ -9,12 +9,12 @@ namespace OCA\Theming\Tests\Themes;
 
 use OCA\Theming\AppInfo\Application;
 use OCA\Theming\ImageManager;
-use OCA\Theming\ITheme;
 use OCA\Theming\Service\BackgroundService;
 use OCA\Theming\Themes\DarkHighContrastTheme;
 use OCA\Theming\ThemingDefaults;
 use OCA\Theming\Util;
 use OCP\App\IAppManager;
+use OCP\Config\IUserConfig;
 use OCP\Files\IAppData;
 use OCP\IConfig;
 use OCP\IL10N;
@@ -96,6 +96,7 @@ class DarkHighContrastThemeTest extends AccessibleThemeTestCase {
 			$this->urlGenerator,
 			$this->imageManager,
 			$this->config,
+			$this->createMock(IUserConfig::class),
 			$this->l10n,
 			$this->appManager,
 			null,
@@ -104,27 +105,4 @@ class DarkHighContrastThemeTest extends AccessibleThemeTestCase {
 		parent::setUp();
 	}
 
-	public function testGetId(): void {
-		$this->assertEquals('dark-highcontrast', $this->theme->getId());
-	}
-
-	public function testGetType(): void {
-		$this->assertEquals(ITheme::TYPE_THEME, $this->theme->getType());
-	}
-
-	public function testGetTitle(): void {
-		$this->assertEquals('Dark theme with high contrast mode', $this->theme->getTitle());
-	}
-
-	public function testGetEnableLabel(): void {
-		$this->assertEquals('Enable dark high contrast mode', $this->theme->getEnableLabel());
-	}
-
-	public function testGetDescription(): void {
-		$this->assertEquals('Similar to the high contrast mode, but with dark colours.', $this->theme->getDescription());
-	}
-
-	public function testGetMediaQuery(): void {
-		$this->assertEquals('(prefers-color-scheme: dark) and (prefers-contrast: more)', $this->theme->getMediaQuery());
-	}
 }

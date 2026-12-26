@@ -51,10 +51,6 @@ class ThemeInjectionService {
 
 		// Themes
 		foreach ($this->themesService->getThemes() as $theme) {
-			// Ignore default theme as already processed first
-			if ($theme->getId() === $this->defaultTheme->getId()) {
-				continue;
-			}
 			$this->addThemeHeaders($theme, false);
 		}
 

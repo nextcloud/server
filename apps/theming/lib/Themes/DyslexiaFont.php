@@ -9,8 +9,17 @@ declare(strict_types=1);
 namespace OCA\Theming\Themes;
 
 use OCA\Theming\ITheme;
+use OCA\Theming\IThemeVariant;
+use OCP\IL10N;
+use OCP\IURLGenerator;
 
-class DyslexiaFont extends DefaultTheme implements ITheme {
+class DyslexiaFont extends BaseTheme implements IThemeVariant {
+
+	public function __construct(
+		private IL10N $l,
+		private IURLGenerator $urlGenerator,
+	) {
+	}
 
 	#[\Override]
 	public function getId(): string {
@@ -47,14 +56,9 @@ class DyslexiaFont extends DefaultTheme implements ITheme {
 
 	#[\Override]
 	public function getCSSVariables(): array {
-		$variables = parent::getCSSVariables();
-		$originalFontFace = $variables['--font-face'];
-
-		$variables = [
-			'--font-face' => 'OpenDyslexic, ' . $originalFontFace
+		return [
+			'--font-face' => 'OpenDyslexic, ' . self::FONT_FACE,
 		];
-
-		return $variables;
 	}
 
 	#[\Override]

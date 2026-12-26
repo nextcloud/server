@@ -212,6 +212,7 @@ class TemplateLayout {
 			$themesService = null;
 		}
 		$page->assign('enabledThemes', $themesService?->getEnabledThemes() ?? []);
+		$page->assign('themeAttributeIds', $themesService?->getThemeAttributeIds() ?? []);
 
 		if ($this->config->getSystemValueBool('installed', false)) {
 			if (empty($this->versionHash)) {

@@ -13,12 +13,9 @@ use OCA\Theming\Controller\UserThemeController;
 use OCA\Theming\ITheme;
 use OCA\Theming\Service\BackgroundService;
 use OCA\Theming\Service\ThemesService;
-use OCA\Theming\Themes\DarkHighContrastTheme;
-use OCA\Theming\Themes\DarkTheme;
 use OCA\Theming\Themes\DefaultTheme;
 use OCA\Theming\Themes\DyslexiaFont;
-use OCA\Theming\Themes\HighContrastTheme;
-use OCA\Theming\Themes\LightTheme;
+use OCA\Theming\Themes\ReducedMotion;
 use OCA\Theming\ThemingDefaults;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\OCS\OCSBadRequestException;
@@ -51,11 +48,8 @@ class UserThemeControllerTest extends TestCase {
 
 		$this->themes = [
 			'default' => $this->createMock(DefaultTheme::class),
-			'light' => $this->createMock(LightTheme::class),
-			'dark' => $this->createMock(DarkTheme::class),
-			'light-highcontrast' => $this->createMock(HighContrastTheme::class),
-			'dark-highcontrast' => $this->createMock(DarkHighContrastTheme::class),
 			'opendyslexic' => $this->createMock(DyslexiaFont::class),
+			'reduced-motion' => $this->createMock(ReducedMotion::class),
 		];
 
 		$user = $this->createMock(IUser::class);
@@ -82,11 +76,12 @@ class UserThemeControllerTest extends TestCase {
 	public static function dataTestThemes(): array {
 		return [
 			['default'],
-			['light'],
-			['dark'],
-			['light-highcontrast'],
-			['dark-highcontrast'],
 			['opendyslexic'],
+			['reduced-motion'],
+			['light', OCSBadRequestException::class],
+			['dark', OCSBadRequestException::class],
+			['light-highcontrast', OCSBadRequestException::class],
+			['dark-highcontrast', OCSBadRequestException::class],
 			['', OCSBadRequestException::class],
 			['badTheme', OCSBadRequestException::class],
 		];
