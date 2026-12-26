@@ -17,6 +17,8 @@ use OCP\Exceptions\AppConfigUnknownKeyException;
 use OCP\IAppConfig;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Helper\HelperSet;
+use Symfony\Component\Console\Helper\QuestionHelper;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Test\TestCase;
@@ -114,6 +116,75 @@ class SetConfigTest extends TestCase {
 			->with($this->stringContains($expectedMessage));
 
 		self::invokePrivate($this->command, 'execute', [$this->consoleInput, $this->consoleOutput]);
+	}
+
+	public static function dataSetSensitive(): array {
+		return [
+			'clear flag' => ['string', IAppConfig::VALUE_STRING, 'setValueString', 'newvalue', true, false, false],
+			'clear flag of boolean' => ['boolean', IAppConfig::VALUE_BOOL, 'setValueBool', 'true', true, false, false],
+			'set flag of boolean' => ['boolean', IAppConfig::VALUE_BOOL, 'setValueBool', 'true', false, true, true],
+			'set flag of new boolean' => ['boolean', IAppConfig::VALUE_BOOL, 'setValueBool', 'true', null, true, true],
+			'keep flag without option' => ['string', IAppConfig::VALUE_STRING, 'setValueString', 'newvalue', true, null, true],
+			'no flag without option' => ['string', IAppConfig::VALUE_STRING, 'setValueString', 'newvalue', false, null, null],
+			'no flag for new key without option' => ['string', IAppConfig::VALUE_STRING, 'setValueString', 'newvalue', null, null, null],
+		];
+	}
+
+	/**
+	 * @param ?bool $stored the stored sensitive flag, null if the key does not exist
+	 * @param ?bool $option the value of the --sensitive/--no-sensitive option, null if not given
+	 * @param ?bool $expected the flag to be applied, null if it must not be touched
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataSetSensitive')]
+	public function testSetSensitive(string $typeString, int $type, string $setter, string $value, ?bool $stored, ?bool $option, ?bool $expected): void {
+		$this->command->setHelperSet(new HelperSet(['question' => new QuestionHelper()]));
+		$changed = $expected !== null && $expected !== $stored;
+
+		$appConfig = $this->getAutoMock(AppConfig::class);
+		$appConfig->method('convertTypeToInt')->willReturn($type);
+		if ($stored === null) {
+			$appConfig->method('getValueType')->willThrowException(new AppConfigUnknownKeyException());
+			$appConfig->method('isLazy')->willThrowException(new AppConfigUnknownKeyException());
+			$appConfig->method('isSensitive')->willThrowException(new AppConfigUnknownKeyException());
+		} else {
+			$appConfig->method('getValueType')->willReturn($type);
+			$appConfig->method('isSensitive')->willReturn($stored);
+		}
+		// the value itself is unchanged, so only the flag can cause an update
+		$appConfig->expects($this->once())
+			->method($setter)
+			->willReturn(false);
+		$appConfig->expects($changed ? $this->once() : ($expected === null ? $this->never() : $this->any()))
+			->method('updateSensitive')
+			->with('app-name', 'name', $expected)
+			->willReturn($changed);
+		$appConfig->method('getDetails')
+			->willReturn(['sensitive' => $expected ?? false, 'value' => $value, 'typeString' => $typeString, 'lazy' => false]);
+
+		$this->consoleInput->method('getArgument')
+			->willReturnMap([
+				['app', 'app-name'],
+				['name', 'name'],
+			]);
+		$this->consoleInput->method('getOption')
+			->willReturnMap([
+				['value', $value],
+				['type', $typeString],
+				['lazy', null],
+				['sensitive', $option],
+				['no-interaction', true],
+			]);
+		$this->consoleInput->method('hasParameterOption')
+			->willReturnMap([
+				['--update-only', false, false],
+				['--type', false, true],
+				['--value', false, true],
+			]);
+		$this->consoleOutput->expects($this->once())
+			->method('writeln')
+			->with($this->stringContains($changed ? 'is now set to' : 'was not updated'));
+
+		$this->assertSame(0, self::invokePrivate($this->command, 'execute', [$this->consoleInput, $this->consoleOutput]));
 	}
 
 	public function testSetRejected(): void {
