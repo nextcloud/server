@@ -11,7 +11,6 @@ namespace OCA\Files_Sharing\Tests;
 
 use OC\Files\Node\HookConnector;
 use OC\Files\View;
-use OCA\Files_Sharing\Helper;
 use OCA\Files_Sharing\ViewOnly;
 use OCP\Constants;
 use OCP\Files\NotFoundException;
@@ -24,7 +23,6 @@ use PHPUnit\Framework\Attributes\Group;
 class ReshareAttributesTest extends TestCase {
 	public static function setUpBeforeClass(): void {
 		parent::setUpBeforeClass();
-		Helper::registerHooks();
 		// emits the node events that Updater listens to, cleared by other test classes
 		Server::get(HookConnector::class)->viewToNode();
 	}

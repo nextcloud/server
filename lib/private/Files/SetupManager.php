@@ -430,6 +430,17 @@ class SetupManager implements ISetupManager {
 	}
 
 	/**
+	 * The home mount from the mount cache, for a user whose one-time setup is still to run.
+	 * Earlier lookups of paths or file ids of the user usually already loaded it.
+	 */
+	private function getCachedHomeMount(IUser $user): ?ICachedMountInfo {
+		if ($this->isSetupStarted($user)) {
+			return null;
+		}
+		return $this->userMountCache->getMountAtPath($user, '/' . $user->getUID() . '/');
+	}
+
+	/**
 	 * Executes the one-time user setup and, if the user can access the
 	 * filesystem, executes $mountCallback.
 	 *
@@ -557,7 +568,7 @@ class SetupManager implements ISetupManager {
 			return;
 		}
 
-		$this->oneTimeUserSetup($user, $cachedMount->getMountPoint() === '/' . $user->getUID() . '/' ? $cachedMount : null);
+		$this->oneTimeUserSetup($user, $cachedMount->getMountPoint() === '/' . $user->getUID() . '/' ? $cachedMount : $this->getCachedHomeMount($user));
 
 		$this->eventLogger->start('fs:setup:user:path', "Setup $path filesystem for user");
 		$this->eventLogger->start('fs:setup:user:path:find', "Find mountpoint for $path");
@@ -755,7 +766,7 @@ class SetupManager implements ISetupManager {
 
 		$this->eventLogger->start('fs:setup:user:providers', 'Setup filesystem for ' . implode(', ', $providers));
 
-		$this->oneTimeUserSetup($user);
+		$this->oneTimeUserSetup($user, $this->getCachedHomeMount($user));
 
 		// home providers are always used
 		$providers = array_filter($providers, function (string $provider) {

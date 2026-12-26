@@ -78,12 +78,15 @@ class Manager implements IMountManager {
 	 */
 	#[\Override]
 	public function find(string $path): IMountPoint {
-		$this->setupManager->setupForPath($path);
-		$path = Filesystem::normalizePath($path);
+		$normalizedPath = Filesystem::normalizePath($path);
 
-		if (isset($this->pathCache[$path])) {
-			return $this->pathCache[$path];
+		// the cache is cleared whenever mounts change, so a hit means the path was already set up
+		if (isset($this->pathCache[$normalizedPath])) {
+			return $this->pathCache[$normalizedPath];
 		}
+
+		$this->setupManager->setupForPath($path);
+		$path = $normalizedPath;
 
 		if (count($this->mounts) === 0) {
 			$this->setupManager->setupRoot();
@@ -113,12 +116,15 @@ class Manager implements IMountManager {
 
 	#[\Override]
 	public function findIn(string $path): array {
-		$this->setupManager->setupForPath($path, true);
-		$path = $this->formatPath($path);
+		$formattedPath = $this->formatPath($path);
 
-		if (isset($this->inPathCache[$path])) {
-			return $this->inPathCache[$path];
+		// the cache is cleared whenever mounts change, so a hit means the path was already set up
+		if (isset($this->inPathCache[$formattedPath])) {
+			return $this->inPathCache[$formattedPath];
 		}
+
+		$this->setupManager->setupForPath($path, true);
+		$path = $formattedPath;
 
 		if (!$this->areMountsSorted) {
 			ksort($this->mounts, SORT_STRING);

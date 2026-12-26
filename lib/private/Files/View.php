@@ -1299,7 +1299,10 @@ class View {
 		return $view->getRelativePath($this->getAbsolutePath($path));
 	}
 
-	private function shouldEmitHooks(string $path = ''): bool {
+	/**
+	 * Whether file operations on the path send the legacy filesystem hooks
+	 */
+	public function shouldEmitHooks(string $path = ''): bool {
 		if ($path && Scanner::isPartialFile($path)) {
 			return false;
 		}

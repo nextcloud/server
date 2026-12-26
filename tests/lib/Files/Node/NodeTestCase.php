@@ -19,6 +19,7 @@ use OC\Memcache\ArrayCache;
 use OCP\Constants;
 use OCP\EventDispatcher\GenericEvent;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\Cache\ICache;
 use OCP\Files\Config\IUserMountCache;
 use OCP\Files\InvalidPathException;
 use OCP\Files\IRootFolder;
@@ -145,6 +146,8 @@ abstract class NodeTestCase extends \Test\TestCase {
 		$storage->expects($this->any())
 			->method('getId')
 			->willReturn('home::someuser');
+		$storage->method('getCache')
+			->willReturn($this->createMock(ICache::class));
 		return $storage;
 	}
 
@@ -264,6 +267,35 @@ abstract class NodeTestCase extends \Test\TestCase {
 			->willReturn(true);
 
 		$node = $this->createTestNode($this->root, $this->view, $path);
+		$node->touch(100);
+		$node->delete();
+		$this->assertEquals(0, $hooksRun);
+	}
+
+	public function testNoDuplicateHooksWhenViewSendsThem(): void {
+		$hooksRun = 0;
+		$listener = function () use (&$hooksRun): void {
+			$hooksRun++;
+		};
+		$this->listenToNodeHook('preDelete', $listener);
+		$this->listenToNodeHook('postDelete', $listener);
+		$this->listenToNodeHook('preTouch', $listener);
+		$this->listenToNodeHook('postTouch', $listener);
+
+		$this->view->method('shouldEmitHooks')
+			->with('/bar/files/foo')
+			->willReturn(true);
+		$this->view->expects($this->any())
+			->method('getFileInfo')
+			->willReturn($this->getFileInfo(['permissions' => Constants::PERMISSION_ALL, 'fileid' => 1, 'mimetype' => 'text/plain'], 'foo'));
+		$this->view->expects($this->once())
+			->method($this->getViewDeleteMethod())
+			->willReturn(true);
+		$this->view->expects($this->once())
+			->method('touch')
+			->willReturn(true);
+
+		$node = $this->createTestNode($this->root, $this->view, '/bar/files/foo');
 		$node->touch(100);
 		$node->delete();
 		$this->assertEquals(0, $hooksRun);

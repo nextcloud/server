@@ -192,6 +192,14 @@ class SetupManagerTest extends TestCase {
 		$this->assertTrue($this->setupManager->isSetupComplete($this->user));
 	}
 
+	public function testSetupForUserDoesNotLookUpCachedHomeMount(): void {
+		$this->mountProviderCollection->method('getHomeMountForUser')
+			->willReturn($this->createMock(IMountPoint::class));
+		$this->userMountCache->expects($this->never())->method('getMountAtPath');
+
+		$this->setupManager->setupForUser($this->user);
+	}
+
 	/**
 	 * Tests that a path is not set up twice for providers implementing
 	 * IPartialMountProvider in setupForPath.
@@ -265,6 +273,26 @@ class SetupManagerTest extends TestCase {
 		$homeMount->expects($expectRootIdQuery ? $this->once() : $this->never())
 			->method('getStorageRootId')
 			->willReturn(42);
+		$this->mountProviderCollection->method('getHomeMountForUser')->willReturn($homeMount);
+
+		$this->setupManager->setupForPath($this->path, false);
+	}
+
+	public function testSetupForPathOutsideHomeMountUsesCachedHomeRootId(): void {
+		$cachedMount = $this->getCachedMountInfo("/{$this->userId}/files/folder/", 43);
+		$this->userMountCache->method('getMountForPath')->willReturn($cachedMount);
+		$cachedHomeMount = $this->getCachedMountInfo("/{$this->userId}/", 42);
+		$cachedHomeMount->method('getStorageId')->willReturn(10);
+		$this->userMountCache->expects($this->once())
+			->method('getMountAtPath')
+			->with($this->user, "/{$this->userId}/")
+			->willReturn($cachedHomeMount);
+		$this->fileAccess->method('getByFileId')->willReturn($this->createMock(CacheEntry::class));
+		$this->mountProviderCollection->method('getUserMountsFromProviderByPath')->willReturn([]);
+
+		$homeMount = $this->createMock(IMountPoint::class);
+		$homeMount->method('getNumericStorageId')->willReturn(10);
+		$homeMount->expects($this->never())->method('getStorageRootId');
 		$this->mountProviderCollection->method('getHomeMountForUser')->willReturn($homeMount);
 
 		$this->setupManager->setupForPath($this->path, false);
