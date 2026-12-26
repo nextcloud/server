@@ -270,6 +270,10 @@ class SecurityMiddleware extends Middleware {
 					$usernamePrefill = $this->request->getParam('user', '');
 					if ($usernamePrefill !== '') {
 						$params['user'] = $usernamePrefill;
+						// Login names may contain an @, which is not allowed in the redirect URL
+						if (isset($params['redirect_url'])) {
+							$params['redirect_url'] = $this->removeQueryParameter($params['redirect_url'], 'user');
+						}
 					}
 					if ($this->request->getParam('direct')) {
 						$params['direct'] = 1;
@@ -292,6 +296,21 @@ class SecurityMiddleware extends Middleware {
 		}
 
 		throw $exception;
+	}
+
+	/**
+	 * Remove a parameter from the query string of a URL
+	 */
+	private function removeQueryParameter(string $url, string $name): string {
+		[$path, $query] = array_pad(explode('?', $url, 2), 2, null);
+		if ($query === null) {
+			return $url;
+		}
+		$parts = array_filter(
+			explode('&', $query),
+			static fn (string $part): bool => $part !== '' && urldecode(explode('=', $part, 2)[0]) !== $name,
+		);
+		return $parts === [] ? $path : $path . '?' . implode('&', $parts);
 	}
 
 	/**
