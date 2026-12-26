@@ -15,7 +15,6 @@ use OCA\Theming\ThemingDefaults;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\IConfig;
-use OCP\INavigationManager;
 use OCP\Settings\ISettings;
 use OCP\Util;
 
@@ -27,7 +26,6 @@ class Personal implements ISettings {
 		private ThemesService $themesService,
 		private IInitialState $initialStateService,
 		private ThemingDefaults $themingDefaults,
-		private INavigationManager $navigationManager,
 	) {
 	}
 
@@ -51,9 +49,6 @@ class Personal implements ISettings {
 				return $theme['type'] !== ITheme::TYPE_THEME || $theme['id'] === $enforcedTheme;
 			});
 		}
-
-		// Get the default entry enforced by admin
-		$forcedDefaultEntry = $this->navigationManager->getDefaultEntryIdForUser(null, false);
 
 		/** List of all shipped backgrounds */
 		$this->initialStateService->provideInitialState('shippedBackgrounds', BackgroundService::SHIPPED_BACKGROUNDS);
@@ -79,10 +74,6 @@ class Personal implements ISettings {
 		$this->initialStateService->provideInitialState('enforceTheme', $enforcedTheme);
 		$this->initialStateService->provideInitialState('isUserThemingDisabled', $this->themingDefaults->isUserThemingDisabled());
 		$this->initialStateService->provideInitialState('enableBlurFilter', $this->config->getUserValue($this->userId, 'theming', 'force_enable_blur_filter', ''));
-		$this->initialStateService->provideInitialState('navigationBar', [
-			'userAppOrder' => json_decode($this->config->getUserValue($this->userId, 'core', 'apporder', '[]'), true, flags:JSON_THROW_ON_ERROR),
-			'enforcedDefaultApp' => $forcedDefaultEntry
-		]);
 
 		Util::addStyle(Application::APP_ID, 'settings-personal');
 		Util::addScript(Application::APP_ID, 'settings-personal');
