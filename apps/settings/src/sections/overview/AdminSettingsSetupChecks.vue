@@ -26,6 +26,15 @@ const {
 	loggingSectionUrl,
 } = loadState<Record<string, string>>('settings', 'setup-checks-section')
 
+const setupChecksDescription = t(
+	'settings',
+	'{productName} automatically checks for common setup issues that can affect security, performance, or features such as file sync. Enabled apps may also provide additional checks. See the documentation for help interpreting the results.',
+	{
+		productName: window.OC.theme.productName,
+	},
+	{ escape: false },
+)
+
 const adminDocsHtml = t(
 	'settings',
 	'Please double check the {linkStartInstallationGuides}installation guides{linkEnd}, and check for any errors or warnings in the {linkStartLog}log{linkEnd}.',
@@ -83,8 +92,8 @@ async function loadSetupChecks() {
 <template>
 	<NcSettingsSection
 		id="security-warning"
-		:name="t('settings', 'Security & setup warnings')"
-		:description="t('settings', 'It is important for the security and performance of your instance that everything is configured correctly. To help you with that we are doing some automatic checks. Please see the linked documentation for more information.')"
+		:name="t('settings', 'Security & setup checks')"
+		:description="setupChecksDescription"
 		:docUrl="sectionDocsUrl">
 		<NcEmptyContent v-if="loading" :name="t('settings', 'Checking your server …')">
 			<template #icon>
