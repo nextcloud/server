@@ -13,6 +13,7 @@ use OC\AppFramework\Utility\ControllerMethodReflector;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\BruteForceProtection;
+use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\Http\Response;
 use OCP\AppFramework\Http\TooManyRequestsResponse;
 use OCP\AppFramework\Middleware;
@@ -114,7 +115,11 @@ class BruteForceMiddleware extends Middleware {
 				}
 			} catch (MaxDelayReached $e) {
 				if ($controller instanceof OCSController) {
-					throw new OCSException($e->getMessage(), Http::STATUS_TOO_MANY_REQUESTS);
+					$format = $this->request->getFormat();
+					if ($format === null || !$controller->isResponderRegistered($format)) {
+						$format = 'xml';
+					}
+					return $controller->buildResponse(new DataResponse([], Http::STATUS_TOO_MANY_REQUESTS), $format);
 				}
 
 				return new TooManyRequestsResponse();

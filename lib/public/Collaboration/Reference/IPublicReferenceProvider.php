@@ -15,6 +15,7 @@ interface IPublicReferenceProvider extends IReferenceProvider {
 	/**
 	 * Return a reference with its metadata for a given reference identifier and sharingToken
 	 *
+	 * @throws ReferenceLookupFailedException if a security-sensitive lookup fails
 	 * @since 30.0.0
 	 */
 	public function resolveReferencePublic(string $referenceText, string $sharingToken): ?IReference;
