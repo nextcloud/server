@@ -99,6 +99,17 @@ abstract class ProviderV2 implements IProviderV2 {
 	}
 
 	/**
+	 * Create a temporary file that is removed automatically
+	 */
+	protected function getTemporaryFile(): string|false {
+		$path = Server::get(ITempManager::class)->getTemporaryFile();
+		if ($path !== false) {
+			$this->tmpFiles[] = $path;
+		}
+		return $path;
+	}
+
+	/**
 	 * Clean any generated temporary files
 	 */
 	protected function cleanTmpFiles(): void {
