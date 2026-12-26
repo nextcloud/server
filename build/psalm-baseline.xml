@@ -2780,7 +2780,6 @@
   <file src="apps/files/lib/Controller/ViewController.php">
     <DeprecatedMethod>
       <code><![CDATA[\OC_Helper::getStorageInfo($dir, $rootInfo ?: null)]]></code>
-      <code><![CDATA[getUserValue]]></code>
     </DeprecatedMethod>
     <PossiblyNullReference>
       <code><![CDATA[getUID]]></code>
