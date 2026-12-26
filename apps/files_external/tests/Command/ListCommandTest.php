@@ -58,4 +58,28 @@ class ListCommandTest extends CommandTestCase {
 
 		$this->assertNotEquals($output[0]['authentication_type'], $output[1]['authentication_type']);
 	}
+
+	public function testListHidesOnlyKnownDefaultMountOptions(): void {
+		$l10n = $this->createMock(IL10N::class);
+		$instance = $this->getInstance();
+		$mount = new StorageConfig();
+		$mount->setAuthMechanism(new NullMechanism($l10n));
+		$mount->setBackend(new Local($l10n, new NullMechanism($l10n)));
+		// An option key set outside the known defaults (e.g. a typo from
+		// `occ files_external:option`) must not emit an
+		// "Undefined array key" warning and must still be listed.
+		$mount->setMountOptions([
+			'enable_sharing' => false, // default value: hidden
+			'unknown_option_key' => 'somevalue', // unknown key: kept
+		]);
+		$input = $this->getInput($instance, [], []);
+		$output = new BufferedOutput();
+
+		$instance->listMounts('', [$mount], $input, $output);
+		$text = $output->fetch();
+
+		// the unknown option key is kept and printed, no warning is emitted
+		$this->assertStringContainsString('unknown_option_key', $text);
+		$this->assertStringNotContainsString('Undefined array key', $text);
+	}
 }
