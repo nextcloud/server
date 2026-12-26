@@ -765,6 +765,25 @@ class ConflictingExternalTaskType implements ITaskType {
 	}
 }
 
+class ShapeFailingProvider extends SuccessfulSyncProvider {
+	public const ID = 'test:sync:shape-failing';
+
+	public function __construct(
+		private \Throwable $exception,
+	) {
+	}
+
+	#[\Override]
+	public function getId(): string {
+		return self::ID;
+	}
+
+	#[\Override]
+	public function getOptionalInputShape(): array {
+		throw $this->exception;
+	}
+}
+
 #[\PHPUnit\Framework\Attributes\Group('DB')]
 class TaskProcessingTest extends \Test\TestCase {
 	private Coordinator&MockObject $coordinator;
@@ -908,6 +927,28 @@ class TaskProcessingTest extends \Test\TestCase {
 		self::assertTrue($this->manager->hasProviders());
 		self::expectException(PreConditionNotMetException::class);
 		$this->manager->scheduleTask(new Task(TextToText::ID, ['input' => 'Hello'], 'test', null));
+	}
+
+	public static function dataShapeGetterThrows(): array {
+		return [
+			'provider unavailable' => [new \OCP\TaskProcessing\Exception\Exception('Missing dependency'), 'debug', 'error'],
+			'provider broken' => [new \RuntimeException('Bug'), 'error', 'debug'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataShapeGetterThrows')]
+	public function testGetAvailableTaskTypesSkipsProviderWhoseShapeGetterThrows(\Throwable $exception, string $loggedLevel, string $notLoggedLevel): void {
+		$this->appConfig->setValueString('core', 'ai.taskprocessing_type_preferences', '', lazy: true);
+		$this->providers[ShapeFailingProvider::class] = new ShapeFailingProvider($exception);
+		$this->registrationContext->expects($this->any())->method('getTaskProcessingProviders')->willReturn([
+			new ServiceRegistration('test', ShapeFailingProvider::class)
+		]);
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())->method($loggedLevel)->with($this->anything(), ['exception' => $exception]);
+		$logger->expects($this->never())->method($notLoggedLevel);
+		self::invokePrivate($this->manager, 'logger', [$logger]);
+
+		self::assertCount(0, $this->manager->getAvailableTaskTypes());
 	}
 
 	public function testGetAvailableTaskTypesForDeletedUser(): void {
