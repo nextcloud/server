@@ -10,8 +10,10 @@ namespace OCA\FederatedFileSharing;
 
 use OC\ServerNotAvailableException;
 use OCA\FederatedFileSharing\Events\FederatedShareAddedEvent;
+use OCA\FederatedFileSharing\OCM\StandardNotifier;
 use OCP\AppFramework\Http;
 use OCP\BackgroundJob\IJobList;
+use OCP\Constants;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Federation\ICloudFederationFactory;
 use OCP\Federation\ICloudFederationProviderManager;
@@ -32,6 +34,7 @@ class Notifications {
 		private ICloudFederationFactory $cloudFederationFactory,
 		private IEventDispatcher $eventDispatcher,
 		private LoggerInterface $logger,
+		private StandardNotifier $standardNotifier,
 	) {
 	}
 
@@ -170,10 +173,11 @@ class Notifications {
 	 * @param string $remote url
 	 * @param string $id share id
 	 * @param string $token
+	 * @param string|null $resourceType type the share was offered with, null if another server offered it
 	 * @return bool
 	 */
-	public function sendRemoteUnShare($remote, $id, $token) {
-		$this->sendUpdateToRemote($remote, $id, $token, 'unshare');
+	public function sendRemoteUnShare($remote, $id, $token, ?string $resourceType = null) {
+		$this->sendUpdateToRemote($remote, $id, $token, 'unshare', $resourceType === null ? [] : ['resourceType' => $resourceType]);
 	}
 
 	/**
@@ -199,6 +203,22 @@ class Notifications {
 	 */
 	public function sendPermissionChange($remote, $remoteId, $token, $permissions) {
 		$this->sendUpdateToRemote($remote, $remoteId, $token, 'permissions', ['permissions' => $permissions]);
+	}
+
+	/**
+	 * Tell the server of the recipient which permissions the share has now. This is not
+	 * tried again, because the permissions are enforced here whether the recipient knows or not.
+	 */
+	public function sendPermissionChangeToRecipient(string $remote, string $shareId, int $permissions): void {
+		// Permissions::fromNextcloud() only has `write`, which includes deleting
+		$names = array_filter([
+			'read' => $permissions & Constants::PERMISSION_READ,
+			'create' => $permissions & Constants::PERMISSION_CREATE,
+			'update' => $permissions & Constants::PERMISSION_UPDATE,
+			'delete' => $permissions & Constants::PERMISSION_DELETE,
+			'share' => $permissions & Constants::PERMISSION_SHARE,
+		]);
+		$this->standardNotifier->send($remote, 'SHARE_CHANGE_PERMISSION', 'file', $shareId, 'permissions of the share changed', array_keys($names));
 	}
 
 	/**
@@ -313,6 +333,7 @@ class Notifications {
 		if ($action === 'share') {
 			unset($fields['permissions']);
 		}
+		unset($fields['resourceType']);
 
 		return $this->tryLegacyEndPoint($remoteDomain, $urlSuffix, $fields);
 	}
@@ -400,6 +421,10 @@ class Notifications {
 				return $this->federationProviderManager->sendNotification($remoteDomain, $notification);
 			case 'unshare':
 				//owner unshares the file from the recipient again
+				if (isset($fields['resourceType'])
+					&& $this->standardNotifier->send($remoteDomain, 'SHARE_UNSHARED', $fields['resourceType'], (string)$fields['remoteId'], 'file is no longer shared with you')) {
+					return [];
+				}
 				$notification = $this->cloudFederationFactory->getCloudFederationNotification();
 				$notification->setMessage('SHARE_UNSHARED',
 					'file',
