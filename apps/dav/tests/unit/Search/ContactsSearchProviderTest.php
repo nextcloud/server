@@ -218,6 +218,54 @@ class ContactsSearchProviderTest extends TestCase {
 		$this->assertTrue($result1Data['rounded']);
 	}
 
+	public function testSearchSkipsUnexpectedContent(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('john.doe');
+		$query = $this->createMock(ISearchQuery::class);
+		$query->method('getLimit')->willReturn(5);
+		$query->method('getCursor')->willReturn(20);
+		$this->appManager->method('isEnabledForUser')->willReturn(true);
+		$this->backend->method('getAddressBooksForUser')
+			->willReturn([
+				[
+					'id' => 99,
+					'principaluri' => 'principals/users/john.doe',
+					'uri' => 'addressbook-uri-99',
+				],
+			]);
+		$this->backend->method('searchPrincipalUri')
+			->willReturn([
+				[
+					'addressbookid' => 99,
+					'uri' => 'broken.vcf',
+					'carddata' => 'not a vCard',
+				],
+				[
+					'addressbookid' => 99,
+					'uri' => 'calendar.vcf',
+					'carddata' => "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nBEGIN:VEVENT\r\nUID:event\r\nDTSTART:20260101T000000Z\r\nSUMMARY:Event\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+				],
+				[
+					'addressbookid' => 99,
+					'uri' => 'nested.vcf',
+					'carddata' => "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:nested\r\nBEGIN:FN\r\nX-FOO:bar\r\nEND:FN\r\nBEGIN:EMAIL\r\nX-FOO:bar\r\nEND:EMAIL\r\nBEGIN:TEL\r\nX-FOO:bar\r\nEND:TEL\r\nFN:Nested Component\r\nEMAIL:nested@example.com\r\nTEL:+123\r\nEND:VCARD\r\n",
+				],
+				[
+					'addressbookid' => 99,
+					'uri' => 'vcard0.vcf',
+					'carddata' => $this->vcardTest0,
+				],
+			]);
+
+		$data = $this->provider->search($user, $query)->jsonSerialize();
+
+		$this->assertSame(24, $data['cursor']);
+		$entries = array_map(static fn (SearchResultEntry $entry): array => $entry->jsonSerialize(), $data['entries']);
+		$this->assertSame(['Nested Component', 'FN of Test'], array_column($entries, 'title'));
+		$this->assertSame(['nested@example.com', 'forrestgump@example.com'], array_column($entries, 'subline'));
+		$this->assertSame('+123', $entries[0]['attributes']['phoneNumber']);
+	}
+
 	public function testGetDavUrlForContact(): void {
 		$this->urlGenerator->expects($this->once())
 			->method('linkTo')
