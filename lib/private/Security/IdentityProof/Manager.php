@@ -12,10 +12,13 @@ namespace OC\Security\IdentityProof;
 use OC\Files\AppData\Factory;
 use OCP\Files\IAppData;
 use OCP\Files\NotFoundException;
+use OCP\Files\SimpleFS\ISimpleFolder;
 use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IUser;
+use OCP\Lock\ILockingProvider;
+use OCP\Lock\LockedException;
 use OCP\Security\ICrypto;
 use Psr\Log\LoggerInterface;
 
@@ -30,19 +33,19 @@ class Manager {
 		private IConfig $config,
 		private LoggerInterface $logger,
 		private ICacheFactory $cacheFactory,
+		private ILockingProvider $lockingProvider,
 	) {
 		$this->appData = $appDataFactory->get('identityproof');
 		$this->cache = $this->cacheFactory->createDistributed('identityproof::');
 	}
 
 	/**
-	 * Calls the openssl functions to generate a public and private key.
-	 * In a separate function for unit testing purposes.
+	 * Generate a public and private key pair using OpenSSL.
 	 *
-	 * @param array $options config options to generate key {@see openssl_csr_new}
-	 *
-	 * @return array [$publicKey, $privateKey]
-	 * @throws \RuntimeException
+	 * @param array{algorithm?: string, bits?: int, type?: int} $options
+	 *        OpenSSL digest algorithm, private key size, and key type.
+	 * @return array{string, string} PEM-encoded public and private keys, respectively.
+	 * @throws \RuntimeException if OpenSSL fails to generate or export the key.
 	 */
 	protected function generateKeyPair(array $options = []): array {
 		$config = [
@@ -51,7 +54,6 @@ class Manager {
 			'private_key_type' => $options['type'] ?? OPENSSL_KEYTYPE_RSA,
 		];
 
-		// Generate new key
 		$res = openssl_pkey_new($config);
 		if ($res === false) {
 			$this->logOpensslError();
@@ -63,7 +65,6 @@ class Manager {
 			throw new \RuntimeException('OpenSSL reported a problem');
 		}
 
-		// Extract the public key from $res to $pubKey
 		$publicKey = openssl_pkey_get_details($res);
 		$publicKey = $publicKey['key'];
 
@@ -71,58 +72,125 @@ class Manager {
 	}
 
 	/**
-	 * Generate a key for a given ID
-	 * Note: If a key already exists it will be overwritten
+	 * Generate a key pair for an ID, overwriting any existing pair.
 	 *
-	 * @param string $id key id
-	 * @param array $options config options to generate key {@see openssl_csr_new}
+	 * @param string $id key ID
+	 * @param array{algorithm?: string, bits?: int, type?: int} $options See generateKeyPair().
+	 * @throws \RuntimeException if OpenSSL fails to generate or export the key.
 	 *
-	 * @throws \RuntimeException
+	 * @TODO: check/document exceptions
 	 */
 	protected function generateKey(string $id, array $options = []): Key {
 		[$publicKey, $privateKey] = $this->generateKeyPair($options);
+		return $this->storeKey($id, $publicKey, $privateKey);
+	}
 
-		// Write the private and public key to the disk
-		try {
-			$this->appData->newFolder($id);
-		} catch (\Exception) {
-		}
-		$folder = $this->appData->getFolder($id);
-		$folder->newFile('private')
-			->putContent($this->crypto->encrypt($privateKey));
-		$folder->newFile('public')
-			->putContent($publicKey);
+	private function storeKey(string $id, string $publicKey, string $privateKey): Key {
+		$encryptedPrivateKey = $this->crypto->encrypt($privateKey);
+		$folder = $this->appData->newFolder($id);
+		$folder->newFile('private', $encryptedPrivateKey);
+		$folder->newFile('public', $publicKey);
 
+		$this->invalidateCachedKey($id);
 		return new Key($publicKey, $privateKey);
 	}
 
 	/**
-	 * Get key for a specific id
+	 * Return the key pair for an ID, generating it if its folder is absent.
 	 *
-	 * @throws \RuntimeException
+	 * An incomplete stored pair or a storage or decryption failure is
+	 * propagated; it does not cause an existing identity to be replaced.
 	 */
 	protected function retrieveKey(string $id): Key {
-		try {
-			$cachedPublicKey = $this->cache->get($id . '-public');
-			$cachedPrivateKey = $this->cache->get($id . '-private');
+		$cached = $this->readCachedKey($id);
+		if ($cached !== null) {
+			return $cached;
+		}
 
-			if ($cachedPublicKey !== null && $cachedPrivateKey !== null) {
-				$decryptedPrivateKey = $this->crypto->decrypt($cachedPrivateKey);
-
-				return new Key($cachedPublicKey, $decryptedPrivateKey);
+		return $this->withKeyLock($id, function () use ($id): Key {
+			// Another worker may have filled the cache while we waited.
+			$cached = $this->readCachedKey($id);
+			if ($cached !== null) {
+				return $cached;
 			}
 
-			$folder = $this->appData->getFolder($id);
+			$root = $this->appData->getFolder('/');
+			try {
+				// Look up the child directly: AppData caches missing folders.
+				$folder = $root->getFolder($id);
+			} catch (NotFoundException) {
+				return $this->generateKey($id);
+			}
+
 			$privateKey = $folder->getFile('private')->getContent();
 			$publicKey = $folder->getFile('public')->getContent();
-
-			$this->cache->set($id . '-public', $publicKey);
-			$this->cache->set($id . '-private', $privateKey);
-
 			$decryptedPrivateKey = $this->crypto->decrypt($privateKey);
+
+			try {
+				if (!$this->cache->set('pair-v1:' . $id, [$publicKey, $privateKey], 60)) {
+					$this->logger->debug('Identity proof key pair was not cached');
+				}
+			} catch (\Exception $e) {
+				$this->logger->warning('Could not cache identity proof key pair', ['exception' => $e]);
+			}
+			return new Key($publicKey, $decryptedPrivateKey);
+		});
+	}
+
+	private function readCachedKey(string $id): ?Key {
+		try {
+			$pair = $this->cache->get('pair-v1:' . $id);
+			if ($pair === null) {
+				return null;
+			}
+
+			if (!is_array($pair) || !is_string($pair[0] ?? null) || !is_string($pair[1] ?? null)) {
+				$this->logger->warning('Invalid cached identity proof key pair');
+				return null;
+			}
+
+			$privateKey = $pair[1];
+			$publicKey = $pair[0];
+			$decryptedPrivateKey = $this->crypto->decrypt($privateKey);
+
 			return new Key($publicKey, $decryptedPrivateKey);
 		} catch (\Exception $e) {
-			return $this->generateKey($id);
+			$this->logger->warning('Could not read cached identity proof key pair', ['exception' => $e]);
+			return null;
+		}
+	}
+
+	private function invalidateCachedKey(string $id): void {
+		try {
+			$this->cache->remove('pair-v1:' . $id);
+		} catch (\Exception $e) {
+			$this->logger->warning('Could not invalidate cached identity proof key pair', ['exception' => $e]);
+		}
+	}
+
+	/**
+	 * @template T
+	 * @param callable(): T $callback
+	 * @return T
+	 */
+	private function withKeyLock(string $id, callable $callback): mixed {
+		$lock = hash('sha256', 'identityproof/' . $id);
+		for ($attempt = 0; ; $attempt++) {
+			try {
+				$this->lockingProvider->acquireLock($lock, ILockingProvider::LOCK_EXCLUSIVE);
+				break;
+			} catch (LockedException $e) {
+				if ($attempt >= 40) {
+					throw $e;
+				}
+				usleep(25_000);
+			}
+		}
+
+		try {
+			return $callback();
+		} finally {
+			$this->lockingProvider->releaseLock($lock, ILockingProvider::LOCK_EXCLUSIVE);
 		}
 	}
 
@@ -142,10 +210,10 @@ class Manager {
 	public function setPublicKey(IUser $user, string $publicKey): void {
 		$id = 'user-' . $user->getUID();
 
-		$folder = $this->appData->getFolder($id);
-		$folder->newFile('public', $publicKey);
-
-		$this->cache->set($id . '-public', $publicKey);
+		$this->withKeyLock($id, function () use ($id, $publicKey): void {
+			$this->getKeyFolder($id)->newFile('public', $publicKey);
+			$this->invalidateCachedKey($id);
+		});
 	}
 
 	/**
@@ -161,10 +229,13 @@ class Manager {
 		return $this->retrieveKey('system-' . $instanceId);
 	}
 
+	/**
+	 * Check that both key files exist, without validating their contents.
+	 */
 	public function hasAppKey(string $app, string $name): bool {
 		$id = $this->generateAppKeyId($app, $name);
 		try {
-			$folder = $this->appData->getFolder($id);
+			$folder = $this->getKeyFolder($id);
 			return ($folder->fileExists('public') && $folder->fileExists('private'));
 		} catch (NotFoundException) {
 			return false;
@@ -176,13 +247,14 @@ class Manager {
 	}
 
 	public function generateAppKey(string $app, string $name, array $options = []): Key {
-		return $this->generateKey($this->generateAppKeyId($app, $name), $options);
+		$id = $this->generateAppKeyId($app, $name);
+		return $this->withKeyLock($id, fn (): Key => $this->generateKey($id, $options));
 	}
 
 	/**
-	 * Generate an ECDSA P-256 (prime256v1, SECG/JOSE ES256 curve) keypair via
-	 * openssl. Returns PEM private + PEM public. Overwrites if already
-	 * present. Private key is encrypted on disk.
+	 * Generate an ECDSA P-256 (prime256v1, SECG/JOSE ES256 curve) key pair.
+	 * Returns a Key containing PEM-encoded public and private keys and
+	 * overwrites any existing pair. The private key is encrypted in AppData.
 	 *
 	 * @throws \RuntimeException
 	 */
@@ -207,27 +279,27 @@ class Manager {
 		$publicKey = $details['key'];
 
 		$id = $this->generateAppKeyId($app, $name);
-		try {
-			$this->appData->newFolder($id);
-		} catch (\Exception) {
-		}
-		$folder = $this->appData->getFolder($id);
-		$folder->newFile('private')
-			->putContent($this->crypto->encrypt($privateKey));
-		$folder->newFile('public')
-			->putContent($publicKey);
-
-		return new Key($publicKey, $privateKey);
+		return $this->withKeyLock($id, fn (): Key => $this->storeKey($id, $publicKey, $privateKey));
 	}
 
 	public function deleteAppKey(string $app, string $name): bool {
-		try {
-			$folder = $this->appData->getFolder($this->generateAppKeyId($app, $name));
+		$id = $this->generateAppKeyId($app, $name);
+
+		return $this->withKeyLock($id, function () use ($id): bool {
+			try {
+				$folder = $this->getKeyFolder($id);
+			} catch (NotFoundException) {
+				$this->invalidateCachedKey($id);
+				return false;
+			}
 			$folder->delete();
+			$this->invalidateCachedKey($id);
 			return true;
-		} catch (NotFoundException) {
-			return false;
-		}
+		});
+	}
+
+	private function getKeyFolder(string $id): ISimpleFolder {
+		return $this->appData->getFolder('/')->getFolder($id);
 	}
 
 	private function generateAppKeyId(string $app, string $name): string {
