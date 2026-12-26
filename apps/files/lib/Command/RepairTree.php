@@ -55,6 +55,11 @@ class RepairTree {
 			->where($query->expr()->eq('fileid', $query->createParameter('fileid')));
 
 		foreach ($rows as $row) {
+			if ((int)$row['fileid'] === (int)$row['parent']) {
+				$output->writeln("File {$row['fileid']} with path {$row['path']} is its own parent, skipping. Run files:scan on its parent folder to repair it");
+				continue;
+			}
+
 			$output->writeln("Path of file {$row['fileid']} is {$row['path']} but should be {$row['parent_path']}/{$row['name']} based on its parent", Verbosity::Verbose);
 
 			if ($fix) {
