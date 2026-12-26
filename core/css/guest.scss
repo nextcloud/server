@@ -537,8 +537,9 @@ form .warning input[type='checkbox']+label {
 }
 
 .two-factor-code-digits {
-	// Left-align from the start of six centered digits, so the caret sits on the first placeholder digit
-	padding-inline-start: calc(50% - 3ch - 1.25em) !important;
+	// Left-align from the start of the centered digits, so the caret sits on the first placeholder digit.
+	// Providers with codes of another length set --two-factor-code-length on the input.
+	padding-inline-start: calc(50% - var(--two-factor-code-length, 6) * .5ch - (var(--two-factor-code-length, 6) - 1) * .25em) !important;
 	text-align: start;
 	font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 	font-size: 26px !important;
