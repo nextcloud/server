@@ -34,6 +34,9 @@ use Psr\Log\LoggerInterface;
 use RuntimeException;
 
 class QueryBuilder extends TypedQueryBuilder {
+	/** Oracle allows at most this many target columns over all INTO clauses of an INSERT ALL */
+	private const int ORACLE_MAX_INSERT_ALL_COLUMNS = 999;
+
 	private \Doctrine\DBAL\Query\QueryBuilder $queryBuilder;
 	private QuoteHelper $helper;
 	private bool $automaticTablePrefix = true;
@@ -285,6 +288,9 @@ class QueryBuilder extends TypedQueryBuilder {
 
 		try {
 			$this->prepareForExecute();
+			if ($this->bulkInsertRows !== [] && $this->lastInsertedTable !== null) {
+				return $this->executeBulkInsert($connection);
+			}
 			return $connection->executeStatement(
 				$this->getSQL(),
 				$this->getParameters(),
@@ -316,6 +322,41 @@ class QueryBuilder extends TypedQueryBuilder {
 			return $this->getBulkInsertSQL($this->lastInsertedTable);
 		}
 		return $this->queryBuilder->getSQL();
+	}
+
+	/**
+	 * Insert the rows added with addValues(), split over several statements where the
+	 * database limits the size of one
+	 */
+	private function executeBulkInsert(IDBConnection $connection): int {
+		$rows = $this->bulkInsertRows;
+		$rowsPerStatement = count($rows);
+		if ($this->connection->getDatabaseProvider() === IDBConnection::PLATFORM_ORACLE) {
+			$rowsPerStatement = max(1, intdiv(self::ORACLE_MAX_INSERT_ALL_COLUMNS, count($rows[0])));
+		}
+		if ($rowsPerStatement >= count($rows)) {
+			return $connection->executeStatement($this->getSQL(), $this->getParameters(), $this->getParameterTypes());
+		}
+
+		$parameters = $this->getParameters();
+		$types = $this->getParameterTypes();
+		$inserted = 0;
+		try {
+			foreach (array_chunk($rows, $rowsPerStatement) as $chunk) {
+				$this->bulkInsertRows = $chunk;
+				// Only bind the parameters of these rows, as Oracle rejects unused bind variables
+				preg_match_all('/:(\w+)/', implode(' ', array_merge(...array_map(array_values(...), $chunk))), $matches);
+				$used = array_flip($matches[1]);
+				$inserted += $connection->executeStatement(
+					$this->getSQL(),
+					array_intersect_key($parameters, $used),
+					array_intersect_key($types, $used),
+				);
+			}
+		} finally {
+			$this->bulkInsertRows = $rows;
+		}
+		return $inserted;
 	}
 
 	private function getBulkInsertSQL(string $table): string {
