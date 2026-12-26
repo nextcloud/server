@@ -22,6 +22,7 @@ use OCP\Files\IRootFolder;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\HintException;
+use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IL10N;
@@ -65,6 +66,7 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 		private ICloudFederationProviderManager $cloudFederationProviderManager,
 		private LoggerInterface $logger,
 		private ITimeFactory $timeFactory,
+		private IAppConfig $appConfig,
 	) {
 	}
 
@@ -96,6 +98,13 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 			$message_t = $this->l->t('It is not allowed to send federated group shares from this server.');
 			$this->logger->debug($message, ['app' => 'Federated File Sharing']);
 			throw new \Exception($message_t);
+		}
+
+		if (!$this->isThirdPartySharingEnabled()
+			&& $share->getNode()->getStorage()->instanceOfStorage(ExternalStorage::class)
+		) {
+			$message_t = $this->l->t('Resharing files received from another server is not allowed on this server');
+			throw new GenericShareException($message_t, $message_t);
 		}
 
 		/*
@@ -1027,6 +1036,13 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 		// TODO: Reenable if lookup server is used again
 		// return $result;
 		return false;
+	}
+
+	/**
+	 * Check if the admin allows federated shares to be shared on with a third server
+	 */
+	public function isThirdPartySharingEnabled(): bool {
+		return $this->appConfig->getValueBool('files_sharing', 'federated_third_party_sharing_enabled', true);
 	}
 
 	/**

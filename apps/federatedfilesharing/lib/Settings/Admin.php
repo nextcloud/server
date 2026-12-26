@@ -40,6 +40,7 @@ class Admin implements IDelegatedSettings {
 		$this->initialState->provideInitialState('sharingFederatedDocUrl', $this->urlGenerator->linkToDocs('admin-sharing-federated'));
 		$this->initialState->provideInitialState('outgoingServer2serverShareEnabled', $this->fedShareProvider->isOutgoingServer2serverShareEnabled());
 		$this->initialState->provideInitialState('incomingServer2serverShareEnabled', $this->fedShareProvider->isIncomingServer2serverShareEnabled());
+		$this->initialState->provideInitialState('thirdPartySharingEnabled', $this->fedShareProvider->isThirdPartySharingEnabled());
 		$this->initialState->provideInitialState('federatedGroupSharingSupported', $this->fedShareProvider->isFederatedGroupSharingSupported());
 		$this->initialState->provideInitialState('outgoingServer2serverGroupShareEnabled', $this->fedShareProvider->isOutgoingServer2serverGroupShareEnabled());
 		$this->initialState->provideInitialState('incomingServer2serverGroupShareEnabled', $this->fedShareProvider->isIncomingServer2serverGroupShareEnabled());
@@ -83,6 +84,7 @@ class Admin implements IDelegatedSettings {
 			'files_sharing' => [
 				'outgoing_server2server_share_enabled',
 				'incoming_server2server_share_enabled',
+				'federated_third_party_sharing_enabled',
 				'federatedGroupSharingSupported',
 				'outgoingServer2serverGroupShareEnabled',
 				'incomingServer2serverGroupShareEnabled',
