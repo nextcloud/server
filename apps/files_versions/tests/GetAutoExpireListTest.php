@@ -8,7 +8,14 @@ declare(strict_types=1);
 
 namespace OCA\Files_Versions\Tests;
 
-use OCA\Files_Versions\Storage;
+use OCA\Files_Versions\Db\VersionsMapper;
+use OCA\Files_Versions\Expiration;
+use OCA\Files_Versions\Service\ExpireVersionsService;
+use OCA\Files_Versions\Service\VersionsService;
+use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
+use OCP\IUserManager;
+use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
 class GetAutoExpireListTest extends TestCase {
@@ -25,12 +32,20 @@ class GetAutoExpireListTest extends TestCase {
 	 * @param array $versions
 	 * @return array{array<int,array>, int}
 	 */
-	private static function callGetAutoExpireList(int $now, array $versions): array {
-		$ref = new \ReflectionClass(Storage::class);
-		$method = $ref->getMethod('getAutoExpireList');
+	private function callGetAutoExpireList(int $now, array $versions): array {
+		$service = new ExpireVersionsService(
+			$this->createMock(IRootFolder::class),
+			$this->createMock(IUserManager::class),
+			$this->createMock(ISetupManager::class),
+			$this->createMock(VersionsService::class),
+			$this->createMock(VersionsMapper::class),
+			$this->createMock(Expiration::class),
+			$this->createMock(LoggerInterface::class),
+		);
+		$method = new \ReflectionMethod(ExpireVersionsService::class, 'getAutoExpireList');
 
 		/** @var array{array<int,array>, int} */
-		return $method->invoke(null, $now, $versions);
+		return $method->invoke($service, $now, $versions);
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('provideBucketKeepsLatest')]
@@ -65,7 +80,7 @@ class GetAutoExpireListTest extends TestCase {
 			],
 		];
 
-		[$toDelete, $deletedSize] = self::callGetAutoExpireList($now, $versions);
+		[$toDelete, $deletedSize] = $this->callGetAutoExpireList($now, $versions);
 
 		$deletedKeys = array_map('intval', array_keys($toDelete));
 
@@ -151,7 +166,7 @@ class GetAutoExpireListTest extends TestCase {
 			];
 		}
 
-		[$toDelete, $size] = self::callGetAutoExpireList($now, $versions);
+		[$toDelete, $size] = $this->callGetAutoExpireList($now, $versions);
 
 		$retained = array_diff(array_keys($versions), array_keys($toDelete));
 		$retainedCount = count($retained);
@@ -203,7 +218,7 @@ class GetAutoExpireListTest extends TestCase {
 			$versions[$ts] = ['version' => $ts, 'size' => 1, 'path' => 'f'];
 		}
 
-		[$toDelete] = self::callGetAutoExpireList($now, $versions);
+		[$toDelete] = $this->callGetAutoExpireList($now, $versions);
 		$retained = array_diff_key($versions, $toDelete);
 
 		$this->assertSame(

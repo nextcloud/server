@@ -13,8 +13,7 @@ use OC\DB\Exceptions\DbalException;
 use OC\Files\Filesystem;
 use OC\Files\Node\NonExistingFile;
 use OC\Files\Node\NonExistingFolder;
-use OC\Files\View;
-use OCA\Files_Versions\Storage;
+use OCA\Files_Versions\Service\VersionsService;
 use OCA\Files_Versions\Versions\INeedSyncVersionBackend;
 use OCA\Files_Versions\Versions\IVersionManager;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -39,6 +38,7 @@ use OCP\Files\IRootFolder;
 use OCP\Files\Mount\IMovableMount;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
+use OCP\Files\NotPermittedException;
 use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
@@ -72,6 +72,7 @@ class FileEventsListener implements IEventListener {
 		private IVersionManager $versionManager,
 		private IMimeTypeLoader $mimeTypeLoader,
 		private IUserSession $userSession,
+		private VersionsService $versionsService,
 		private LoggerInterface $logger,
 	) {
 	}
@@ -289,7 +290,7 @@ class FileEventsListener implements IEventListener {
 			return;
 		}
 
-		$result = Storage::store($path);
+		$result = $this->versionsService->store($node);
 
 		// Store the result of the version creation so it can be used in post_write_hook.
 		$this->writeHookInfo[$node->getId()] = [
@@ -349,15 +350,10 @@ class FileEventsListener implements IEventListener {
 						],
 					);
 				}
-			} catch (DoesNotExistException $e) {
-				// This happens if the versions app was not enabled while the file was created or updated the last time.
-				// meaning there is no such revision and we need to create this file.
-				if ($writeHookInfo['versionCreated']) {
-					$this->created($node);
-				} else {
-					// Normally this should not happen so we re-throw the exception to not hide any potential issues.
-					throw $e;
-				}
+			} catch (DoesNotExistException) {
+				// This happens if the versions app was not enabled while the file was created or updated the last time,
+				// so the current content has no version entry yet.
+				$this->created($node);
 			} catch (Exception $e) {
 				$this->logger->error('Failed to update existing version for ' . $node->getPath(), [
 					'exception' => $e,
@@ -391,12 +387,8 @@ class FileEventsListener implements IEventListener {
 			return;
 		}
 		$node = $this->versionsDeleted[$path];
-		$relativePath = $this->getPathForNode($node);
 		unset($this->versionsDeleted[$path]);
-		if ($relativePath === null) {
-			return;
-		}
-		Storage::delete($relativePath);
+		$this->versionsService->delete($node);
 		// If no new version was stored in the FS, no new version should be added in the DB.
 		// So we simply update the associated version.
 		if ($node instanceof File && $this->versionManager instanceof INeedSyncVersionBackend) {
@@ -412,7 +404,7 @@ class FileEventsListener implements IEventListener {
 		if ($path === null) {
 			return;
 		}
-		Storage::markDeletedFile($path);
+		$this->versionsService->markDeletedFile($node);
 		$this->versionsDeleted[$node->getPath()] = $node;
 	}
 
@@ -437,7 +429,11 @@ class FileEventsListener implements IEventListener {
 		if ($oldPath === null || $newPath === null) {
 			return;
 		}
-		Storage::renameOrCopy($oldPath, $newPath, 'rename');
+		try {
+			$this->versionsService->renameOrCopy($source, $target, 'rename');
+		} catch (NotPermittedException $e) {
+			$this->logger->warning('Could not move the versions of {path}', ['path' => $newPath, 'exception' => $e]);
+		}
 	}
 
 	/**
@@ -459,13 +455,17 @@ class FileEventsListener implements IEventListener {
 		if ($oldPath === null || $newPath === null) {
 			return;
 		}
-		Storage::renameOrCopy($oldPath, $newPath, 'copy');
+		try {
+			$this->versionsService->renameOrCopy($source, $target, 'copy');
+		} catch (NotPermittedException $e) {
+			$this->logger->warning('Could not copy the versions of {path}', ['path' => $newPath, 'exception' => $e]);
+		}
 	}
 
 	/**
 	 * Remember owner and the owner path of the source file.
 	 * If the file already exists, then it was a upload of a existing file
-	 * over the web interface and we call Storage::store() directly
+	 * over the web interface and we store a new version of it directly
 	 *
 	 *
 	 */
@@ -477,31 +477,24 @@ class FileEventsListener implements IEventListener {
 			return;
 		}
 
+		if ($this->getPathForNode($source) === null || $this->getPathForNode($target) === null) {
+			return;
+		}
+
+		if ($this->userSession->getUser() === null) {
+			return;
+		}
+
 		// if we rename a movable mount point, then the versions don't have to be renamed
-		$oldPath = $this->getPathForNode($source);
-		$newPath = $this->getPathForNode($target);
-		if ($oldPath === null || $newPath === null) {
+		$mount = $source->getMountPoint();
+		if ($mount instanceof IMovableMount && $mount->getInternalPath($source->getPath()) === '') {
 			return;
 		}
 
-		$user = $this->userSession->getUser()?->getUID();
-		if ($user === null) {
-			return;
-		}
-
-		$absOldPath = Filesystem::normalizePath('/' . $user . '/files' . $oldPath);
-		$manager = Filesystem::getMountManager();
-		$mount = $manager->find($absOldPath);
-		$internalPath = $mount->getInternalPath($absOldPath);
-		if ($internalPath === '' && $mount instanceof IMovableMount) {
-			return;
-		}
-
-		$view = new View($user . '/files');
-		if ($view->file_exists($newPath)) {
-			Storage::store($newPath);
+		if ($this->rootFolder->nodeExists($target->getPath())) {
+			$this->versionsService->store($target);
 		} else {
-			Storage::setSourcePathAndUser($oldPath);
+			$this->versionsService->setSourcePathAndUser($source);
 		}
 	}
 

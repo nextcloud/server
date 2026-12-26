@@ -145,15 +145,23 @@ class VersionManager implements IVersionManager, IDeletableVersionBackend, INeed
 		if ($backend instanceof INeedSyncVersionBackend) {
 			$versionEntity = $backend->createVersionEntity($file);
 
-			if ($versionEntity instanceof VersionEntity) {
-				foreach ($backend->getVersionsForFile($file->getOwner(), $file) as $version) {
-					if ($version->getRevisionId() === $versionEntity->getTimestamp()) {
-						$this->dispatcher->dispatchTyped(new VersionCreatedEvent($file, $version));
-						break;
-					}
-				}
+			$version = $versionEntity instanceof VersionEntity ? $this->getCreatedVersion($backend, $file, $versionEntity) : null;
+			if ($version !== null) {
+				$this->dispatcher->dispatchTyped(new VersionCreatedEvent($file, $version));
 			}
 		}
+	}
+
+	private function getCreatedVersion(IVersionBackend&INeedSyncVersionBackend $backend, File $file, VersionEntity $versionEntity): ?IVersion {
+		if ($backend instanceof VersionsBackend) {
+			return $backend->getCurrentVersion($file, $versionEntity);
+		}
+		foreach ($backend->getVersionsForFile($file->getOwner(), $file) as $version) {
+			if ($version->getRevisionId() === $versionEntity->getTimestamp()) {
+				return $version;
+			}
+		}
+		return null;
 	}
 
 	#[\Override]

@@ -8,9 +8,8 @@
 
 namespace OCA\Files_Versions\Command;
 
-use OC\Files\View;
 use OCA\Files_Versions\Expiration;
-use OCA\Files_Versions\Storage;
+use OCA\Files_Versions\Service\ExpireVersionsService;
 use OCP\Files\ISetupManager;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -25,6 +24,7 @@ class ExpireVersions extends Command {
 		private IUserManager $userManager,
 		private Expiration $expiration,
 		private ISetupManager $setupManager,
+		private ExpireVersionsService $expireVersionsService,
 	) {
 		parent::__construct();
 	}
@@ -76,25 +76,15 @@ class ExpireVersions extends Command {
 	}
 
 	public function expireVersionsForUser(IUser $user): void {
-		if (!$this->setupFS($user)) {
-			return;
-		}
-		Storage::expireOlderThanMaxForUser($user->getUID());
+		$this->setupFS($user);
+		$this->expireVersionsService->expireOlderThanMaxForUser($user->getUID());
 	}
 
 	/**
 	 * Act on behalf on versions item owner
 	 */
-	protected function setupFS(IUser $user): bool {
+	protected function setupFS(IUser $user): void {
 		$this->setupManager->tearDown();
 		$this->setupManager->setupForUser($user);
-
-		// Check if this user has a version directory
-		$view = new View('/' . $user->getUID());
-		if (!$view->is_dir('/files_versions')) {
-			return false;
-		}
-
-		return true;
 	}
 }

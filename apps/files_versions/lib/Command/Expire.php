@@ -8,13 +8,14 @@
 
 namespace OCA\Files_Versions\Command;
 
-use OCA\Files_Versions\Storage;
+use OCA\Files_Versions\BackgroundJob\ExpireFileVersions;
+use OCP\BackgroundJob\IJobList;
 use OCP\Command\ICommand;
-use OCP\Files\StorageNotAvailableException;
-use OCP\IUserManager;
 use OCP\Server;
-use Psr\Log\LoggerInterface;
 
+/**
+ * @deprecated 36.0.0 Only moves the expiry commands queued before an upgrade to {@see ExpireFileVersions}
+ */
 class Expire implements ICommand {
 	public function __construct(
 		private string $user,
@@ -24,25 +25,6 @@ class Expire implements ICommand {
 
 	#[\Override]
 	public function handle(): void {
-		/** @var IUserManager $userManager */
-		$userManager = Server::get(IUserManager::class);
-		if (!$userManager->userExists($this->user)) {
-			// User has been deleted already
-			return;
-		}
-
-		try {
-			Storage::expire($this->fileName, $this->user);
-		} catch (StorageNotAvailableException $e) {
-			// In case of external storage and session credentials, the expiration
-			// fails because the command does not have those credentials
-
-			$logger = Server::get(LoggerInterface::class);
-			$logger->warning($e->getMessage(), [
-				'exception' => $e,
-				'uid' => $this->user,
-				'fileName' => $this->fileName,
-			]);
-		}
+		Server::get(IJobList::class)->add(ExpireFileVersions::class, ['uid' => $this->user, 'path' => $this->fileName]);
 	}
 }
