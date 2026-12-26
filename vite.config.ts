@@ -6,6 +6,7 @@
 import { createAppConfig } from '@nextcloud/vite-config'
 import { resolve } from 'node:path'
 import { VitePWA } from 'vite-plugin-pwa'
+import { isPreviewRequest } from './build/preview-route.ts'
 import { supportedBrowsersDefine } from './build/supported-browsers.ts'
 import { AssetsManifestPlugin } from './build/vite-plugin-assets-manifest.mjs'
 
@@ -200,11 +201,7 @@ export default createAppConfig(Object.fromEntries(viteModuleEntries), {
 					disableDevLogs: true,
 					// Define runtime caching rules.
 					runtimeCaching: [{
-						// Match preview endpoints regardless of installation path.
-						// Covered: core, references, trash and versions.
-						// Photos has its own worker; dedicated public-share preview routes are excluded.
-						urlPattern: ({ url, sameOrigin }) => sameOrigin
-							&& /\/(?:core\/(?:preview(?:\.png)?|references\/preview\/[^/]+)|apps\/files_(?:trashbin|versions)\/preview)$/.test(url.pathname),
+						urlPattern: isPreviewRequest,
 
 						// Apply a strategy.
 						handler: 'CacheFirst',
