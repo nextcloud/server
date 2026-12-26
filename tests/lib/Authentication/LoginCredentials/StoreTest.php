@@ -49,6 +49,63 @@ class StoreTest extends TestCase {
 		$this->store->authenticate($params);
 	}
 
+	public static function passwordlessLoginProvider(): array {
+		return [
+			'token login' => [true],
+			'SSO or passkey login' => [false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('passwordlessLoginProvider')]
+	public function testAuthenticatePasswordlessLogin(bool $isTokenLogin): void {
+		$params = [
+			'run' => true,
+			'uid' => 'user123',
+			'loginName' => 'user123',
+			'password' => '',
+			'isTokenLogin' => $isTokenLogin,
+		];
+		$stored = array_merge($params, ['password' => null]);
+
+		$this->getAutoMock(ISession::class)->expects($this->once())
+			->method('set')
+			->with($this->equalTo('login_credentials'), $this->equalTo(json_encode($stored)));
+		$this->getAutoMock(ICrypto::class)->expects($this->never())
+			->method('encrypt');
+
+		$this->store->authenticate($params);
+	}
+
+	public function testPasswordlessLoginHasNoLoginPassword(): void {
+		$session = $this->getAutoMock(ISession::class);
+		$stored = null;
+		$session->method('set')
+			->willReturnCallback(function (string $key, string $value) use (&$stored): void {
+				$stored = $value;
+			});
+		$session->method('getId')->willReturn('sess2233');
+		$session->method('exists')->with('login_credentials')->willReturn(true);
+		$session->method('get')->with('login_credentials')
+			->willReturnCallback(function () use (&$stored): ?string {
+				return $stored;
+			});
+		$this->getAutoMock(IProvider::class)->method('getToken')
+			->with('sess2233')
+			->willThrowException(new InvalidTokenException());
+		$this->getAutoMock(ICrypto::class)->expects($this->never())
+			->method('decrypt');
+
+		$this->store->authenticate([
+			'run' => true,
+			'uid' => 'user123',
+			'loginName' => 'user123',
+			'password' => '',
+			'isTokenLogin' => true,
+		]);
+
+		$this->assertNull($this->store->getLoginCredentials()->getPassword());
+	}
+
 	public function testSetSession(): void {
 		$session = $this->createMock(ISession::class);
 
