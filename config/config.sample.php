@@ -2571,6 +2571,21 @@ $CONFIG = [
 	'objectstore.multibucket.preview-distribution' => false,
 
 	/**
+	 * Age in seconds after which an unfinished upload on the primary object store is
+	 * considered interrupted.
+	 *
+	 * A new file gets its ``.part`` file cache entry before its object is written. When
+	 * the PHP process ends during the upload (timeout, killed worker), that entry stays
+	 * behind. A daily background job removes such entries once they are older than this
+	 * age and have no object. Entries that do have an object are only logged.
+	 *
+	 * Keep this longer than your longest upload.
+	 *
+	 * Defaults to ``86400`` (1 day)
+	 */
+	'objectstore.stale_part_files_age' => 86400,
+
+	/**
 	 * Sharing
 	 *
 	 * Global settings for Sharing
