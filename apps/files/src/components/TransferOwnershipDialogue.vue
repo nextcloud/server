@@ -145,7 +145,9 @@ async function submit() {
 		logger.error('Could not send ownership transfer request', { error })
 
 		if (isAxiosError(error) && error.response?.status === 403) {
-			showError(t('files', 'Cannot transfer ownership of a file or folder you do not own'))
+			// The sharing restrictions explain why the transfer is not allowed
+			const message = (error.response.data as OCSResponse | undefined)?.ocs?.meta?.message
+			showError(message || t('files', 'Cannot transfer ownership of a file or folder you do not own'))
 		} else {
 			showError(t('files', 'Error while sending ownership transfer request'))
 		}

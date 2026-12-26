@@ -662,3 +662,223 @@ Feature: transfer-ownership
 		When transferring ownership of path "test" from "user0" to "user1"
 		Then the command output contains the text "Unknown path provided: test"
 		And the command failed with exit code 1
+
+	Scenario: transferring ownership requested by the user
+		Given using api version "2"
+		And user "user0" exists
+		And user "user1" exists
+		And User "user0" created a folder "/test"
+		And User "user0" uploads file "data/textfile.txt" to "/test/somefile.txt"
+		And As an "user0"
+		When sending "POST" to "/apps/files/api/v1/transferownership" with
+			| path | /test |
+			| recipient | user1 |
+		And the HTTP status code should be "200"
+		And user "user1" accepts the ownership transfer from "user0"
+		And the HTTP status code should be "200"
+		And the ownership transfer from "user0" to "user1" is carried out
+		Then As an "user1"
+		And using received transfer folder of "user1" as dav path
+		And Downloaded content when downloading file "/test/somefile.txt" with range "bytes=0-6" should be "This is"
+		And using old dav path
+		And as "user0" the folder "/test" does not exist
+
+	Scenario: transferring ownership requested by the user is only allowed to group members if sharing is restricted to them
+		Given using api version "2"
+		And user "user0" exists
+		And user "user1" exists
+		And user "user2" exists
+		And As an "admin"
+		And group "group0" exists
+		And Add user "user0" to the group "group0"
+		And Add user "user2" to the group "group0"
+		And parameter "shareapi_only_share_with_group_members" of app "core" is set to "yes"
+		And User "user0" created a folder "/test"
+		And As an "user0"
+		When sending "POST" to "/apps/files/api/v1/transferownership" with
+			| path | /test |
+			| recipient | user1 |
+		Then the HTTP status code should be "403"
+		And As an "user0"
+		And sending "POST" to "/apps/files/api/v1/transferownership" with
+			| path | /test |
+			| recipient | user2 |
+		And the HTTP status code should be "200"
+
+	Scenario: transferring ownership requested by the user is not allowed if sharing is disabled for the user
+		Given using api version "2"
+		And user "user0" exists
+		And user "user1" exists
+		And As an "admin"
+		And group "nosharing" exists
+		And Add user "user0" to the group "nosharing"
+		And parameter "shareapi_exclude_groups" of app "core" is set to "yes"
+		And parameter "shareapi_exclude_groups_list" of app "core" is set to "nosharing"
+		And User "user0" created a folder "/test"
+		And As an "user0"
+		When sending "POST" to "/apps/files/api/v1/transferownership" with
+			| path | /test |
+			| recipient | user1 |
+		Then the HTTP status code should be "403"
+
+	Scenario: accepting an ownership transfer is not allowed if sharing got restricted since it was requested
+		Given using api version "2"
+		And user "user0" exists
+		And user "user1" exists
+		And User "user0" created a folder "/test"
+		And As an "user0"
+		And sending "POST" to "/apps/files/api/v1/transferownership" with
+			| path | /test |
+			| recipient | user1 |
+		And the HTTP status code should be "200"
+		And parameter "shareapi_only_share_with_group_members" of app "core" is set to "yes"
+		When user "user1" accepts the ownership transfer from "user0"
+		Then the HTTP status code should be "403"
+
+	Scenario: an accepted ownership transfer is not carried out if sharing got restricted since
+		Given using api version "2"
+		And user "user0" exists
+		And user "user1" exists
+		And User "user0" created a folder "/test"
+		And As an "user0"
+		And sending "POST" to "/apps/files/api/v1/transferownership" with
+			| path | /test |
+			| recipient | user1 |
+		And the HTTP status code should be "200"
+		And user "user1" accepts the ownership transfer from "user0"
+		And the HTTP status code should be "200"
+		And parameter "shareapi_only_share_with_group_members" of app "core" is set to "yes"
+		When the ownership transfer from "user0" to "user1" is carried out
+		Then user "user1" did not receive files transferred from "user0"
+
+	Scenario: transferring ownership requested by the user is allowed if the share API is disabled
+		Given using api version "2"
+		And user "user0" exists
+		And user "user1" exists
+		And User "user0" created a folder "/test"
+		And parameter "shareapi_enabled" of app "core" is set to "no"
+		And As an "user0"
+		When sending "POST" to "/apps/files/api/v1/transferownership" with
+			| path | /test |
+			| recipient | user1 |
+		And the HTTP status code should be "200"
+		And user "user1" accepts the ownership transfer from "user0"
+		And the HTTP status code should be "200"
+		And the ownership transfer from "user0" to "user1" is carried out
+		Then As an "user1"
+		And using received transfer folder of "user1" as dav path
+		And as "user1" the folder "/test" exists
+
+	Scenario: transferring ownership requested by the user does not hand over received shares without share permission
+		Given using api version "2"
+		And user "user0" exists
+		And user "user1" exists
+		And user "user2" exists
+		And User "user0" created a folder "/secret"
+		And User "user0" uploads file "data/textfile.txt" to "/secret/plan.txt"
+		And folder "/secret" of user "user0" is shared with user "user1" with permissions 1
+		And user "user1" accepts last share
+		And User "user1" created a folder "/wrap"
+		And User "user1" moved folder "/secret" to "/wrap/secret"
+		And As an "user1"
+		And sending "POST" to "/apps/files/api/v1/transferownership" with
+			| path | /wrap |
+			| recipient | user2 |
+		And the HTTP status code should be "200"
+		And user "user2" accepts the ownership transfer from "user1"
+		And the HTTP status code should be "200"
+		When the ownership transfer from "user1" to "user2" is carried out
+		Then As an "user0"
+		And Getting info of last share
+		And Share fields of last share match with
+			| share_with | user1 |
+			| permissions | 1 |
+		And As an "user2"
+		And using received transfer folder of "user2" as dav path
+		And as "user2" the folder "/wrap" exists
+		And as "user2" the folder "/wrap/secret" does not exist
+		And using old dav path
+		And As an "user1"
+		And Downloaded content when downloading file "/secret/plan.txt" with range "bytes=0-6" should be "This is"
+
+	Scenario: transferring ownership requested by the user does not hand over received shares if resharing is disabled
+		Given using api version "2"
+		And user "user0" exists
+		And user "user1" exists
+		And user "user2" exists
+		And User "user0" created a folder "/secret"
+		And folder "/secret" of user "user0" is shared with user "user1" with permissions 31
+		And user "user1" accepts last share
+		And User "user1" created a folder "/wrap"
+		And User "user1" moved folder "/secret" to "/wrap/secret"
+		And parameter "shareapi_allow_resharing" of app "core" is set to "no"
+		And As an "user1"
+		And sending "POST" to "/apps/files/api/v1/transferownership" with
+			| path | /wrap |
+			| recipient | user2 |
+		And the HTTP status code should be "200"
+		And user "user2" accepts the ownership transfer from "user1"
+		And the HTTP status code should be "200"
+		When the ownership transfer from "user1" to "user2" is carried out
+		Then As an "user0"
+		And Getting info of last share
+		And Share fields of last share match with
+			| share_with | user1 |
+
+	Scenario: transferring ownership requested by the user hands over received shares with share permission
+		Given using api version "2"
+		And user "user0" exists
+		And user "user1" exists
+		And user "user2" exists
+		And User "user0" created a folder "/secret"
+		And folder "/secret" of user "user0" is shared with user "user1" with permissions 17
+		And user "user1" accepts last share
+		And User "user1" created a folder "/wrap"
+		And User "user1" moved folder "/secret" to "/wrap/secret"
+		And As an "user1"
+		And sending "POST" to "/apps/files/api/v1/transferownership" with
+			| path | /wrap |
+			| recipient | user2 |
+		And the HTTP status code should be "200"
+		And user "user2" accepts the ownership transfer from "user1"
+		And the HTTP status code should be "200"
+		When the ownership transfer from "user1" to "user2" is carried out
+		Then As an "user0"
+		And Getting info of last share
+		And Share fields of last share match with
+			| share_with | user2 |
+		And As an "user2"
+		And using received transfer folder of "user2" as dav path
+		And as "user2" the folder "/wrap/secret" exists
+
+	Scenario: accepting an ownership transfer requested by a user who got disabled since is not allowed
+		Given using api version "2"
+		And user "user0" exists
+		And user "user1" exists
+		And User "user0" created a folder "/test"
+		And As an "user0"
+		And sending "POST" to "/apps/files/api/v1/transferownership" with
+			| path | /test |
+			| recipient | user1 |
+		And the HTTP status code should be "200"
+		And As an "admin"
+		And assure user "user0" is disabled
+		When user "user1" accepts the ownership transfer from "user0"
+		Then the HTTP status code should be "403"
+
+	Scenario: an accepted ownership transfer is not carried out if the requesting user got disabled since
+		Given using api version "2"
+		And user "user0" exists
+		And user "user1" exists
+		And User "user0" created a folder "/test"
+		And As an "user0"
+		And sending "POST" to "/apps/files/api/v1/transferownership" with
+			| path | /test |
+			| recipient | user1 |
+		And the HTTP status code should be "200"
+		And user "user1" accepts the ownership transfer from "user0"
+		And the HTTP status code should be "200"
+		And As an "admin"
+		And assure user "user0" is disabled
+		When the ownership transfer from "user0" to "user1" is carried out
+		Then user "user1" did not receive files transferred from "user0"
