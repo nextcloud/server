@@ -421,6 +421,61 @@ class FileTest extends TestCase {
 	}
 
 	/**
+	 * Overwrite an existing file with content of the same size and its previous mtime
+	 */
+	private function doOverwrite(string $path, string $content, int $mtime): array {
+		$view = Filesystem::getView();
+		$before = $view->getFileInfo($path);
+		$request = new Request([
+			'server' => [
+				'HTTP_X_OC_MTIME' => (string)$mtime,
+			]
+		], $this->requestId, $this->config, null);
+
+		/** @var File&MockObject $file */
+		$file = $this->getMockBuilder(File::class)
+			->setConstructorArgs([$view, $before, null, $request])
+			->onlyMethods(['header'])
+			->getMock();
+
+		$view->lockFile($path, ILockingProvider::LOCK_SHARED);
+		$result = $file->put($this->getStream($content));
+		$view->unlockFile($path, ILockingProvider::LOCK_SHARED);
+
+		return [$before, $view->getFileInfo($path), $result];
+	}
+
+	public function testPutOverwriteChangesEtagWhenMtimeAndSizeStayTheSame(): void {
+		$view = Filesystem::getView();
+		$view->file_put_contents('/foo.txt', 'some data');
+		$view->touch('/foo.txt', 1700000000);
+
+		[$before, $after, $result] = $this->doOverwrite('/foo.txt', 'test data', 1700000000);
+
+		$this->assertEquals('test data', $view->file_get_contents('/foo.txt'));
+		$this->assertEquals(1700000000, $after->getMtime());
+		$this->assertNotEquals($before->getEtag(), $after->getEtag());
+		$this->assertEquals('"' . $after->getEtag() . '"', $result);
+	}
+
+	public function testPutOverwriteKeepsStorageEtagWhenItChanged(): void {
+		$view = Filesystem::getView();
+		$view->file_put_contents('/foo.txt', 'some other data');
+		$view->touch('/foo.txt', 1700000000);
+
+		[$before, $after] = $this->doOverwrite('/foo.txt', 'test data', 1700000000);
+
+		[$storage, $internalPath] = $view->resolvePath('/foo.txt');
+		$this->assertNotEquals($before->getEtag(), $after->getEtag());
+
+		$storageEtag = $storage->getETag($internalPath);
+		if ($storageEtag !== $storage->getETag($internalPath)) {
+			$this->markTestSkipped('The storage returns a new etag on every call, so there is no storage etag to compare with');
+		}
+		$this->assertEquals($storageEtag, $after->getEtag());
+	}
+
+	/**
 	 * Test that putting a file triggers create hooks
 	 */
 	public function testPutSingleFileTriggersHooks(): void {
