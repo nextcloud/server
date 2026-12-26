@@ -11,7 +11,11 @@ declare(strict_types=1);
 namespace Test\Activity;
 
 use OC\Activity\Manager;
+use OC\AppFramework\Bootstrap\Coordinator;
+use OC\AppFramework\Bootstrap\RegistrationContext;
+use OCP\Activity\Exceptions\ActivityResourceTypeNotFoundException;
 use OCP\Activity\Exceptions\IncompleteActivityException;
+use OCP\Activity\IActivityResourceType;
 use OCP\Activity\IConsumer;
 use OCP\Activity\IEvent;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -23,6 +27,7 @@ use OCP\IUserSession;
 use OCP\RichObjectStrings\IRichTextFormatter;
 use OCP\RichObjectStrings\IValidator;
 use PHPUnit\Framework\MockObject\MockObject;
+use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
 class ManagerTest extends TestCase {
@@ -34,6 +39,8 @@ class ManagerTest extends TestCase {
 	protected IValidator&MockObject $validator;
 	protected IRichTextFormatter&MockObject $richTextFormatter;
 	private ITimeFactory&MockObject $time;
+	private Coordinator&MockObject $coordinator;
+	private LoggerInterface&MockObject $logger;
 
 	#[\Override]
 	protected function setUp(): void {
@@ -45,6 +52,10 @@ class ManagerTest extends TestCase {
 		$this->validator = $this->createMock(IValidator::class);
 		$this->richTextFormatter = $this->createMock(IRichTextFormatter::class);
 		$this->time = $this->createMock(ITimeFactory::class);
+		$this->coordinator = $this->createMock(Coordinator::class);
+		$this->overwriteService(Coordinator::class, $this->coordinator);
+		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->overwriteService(LoggerInterface::class, $this->logger);
 
 		$this->activityManager = new Manager(
 			$this->request,
@@ -286,6 +297,99 @@ class ManagerTest extends TestCase {
 		});
 
 		$this->activityManager->publish($event);
+	}
+
+	/**
+	 * @param array<string, object> $services
+	 */
+	private function registerActivityResourceTypes(array $services): void {
+		$context = new RegistrationContext($this->createMock(LoggerInterface::class));
+		foreach ($services as $name => $service) {
+			$this->overwriteService($name, $service);
+			$context->registerActivityResourceType('test_app', $name);
+		}
+		$this->coordinator->method('getRegistrationContext')->willReturn($context);
+	}
+
+	private function createActivityResourceType(string $id, ?string $joinTable = 'filecache', ?string $joinColumn = 'fileid', string $filterColumn = 'storage'): IActivityResourceType&MockObject {
+		$type = $this->createMock(IActivityResourceType::class);
+		$type->method('getId')->willReturn($id);
+		$type->method('getObjectType')->willReturn('files');
+		$type->method('getJoinTable')->willReturn($joinTable);
+		$type->method('getJoinColumn')->willReturn($joinColumn);
+		$type->method('getFilterColumn')->willReturn($filterColumn);
+		return $type;
+	}
+
+	public function testGetActivityResourceTypes(): void {
+		$storage = $this->createActivityResourceType('files_storage');
+		$board = $this->createActivityResourceType('deck_board', null, null, 'object_id');
+		$this->registerActivityResourceTypes(['TestStorageType' => $storage, 'TestBoardType' => $board]);
+
+		$this->assertSame(['files_storage' => $storage, 'deck_board' => $board], $this->activityManager->getActivityResourceTypes());
+		$this->assertSame($board, $this->activityManager->getActivityResourceType('deck_board'));
+	}
+
+	public function testGetActivityResourceTypeNotFound(): void {
+		$this->registerActivityResourceTypes([]);
+
+		$this->expectException(ActivityResourceTypeNotFoundException::class);
+		$this->activityManager->getActivityResourceType('files_storage');
+	}
+
+	public function testGetActivityResourceTypesWithoutRegistrationContext(): void {
+		$this->assertSame([], $this->activityManager->getActivityResourceTypes());
+	}
+
+	public static function dataGetActivityResourceTypesInvalid(): array {
+		return [
+			'invalid id' => ['files-storage', 'filecache', 'fileid', 'storage'],
+			'join table without column' => ['files_storage', 'filecache', null, 'storage'],
+			'join column without table' => ['files_storage', null, 'fileid', 'storage'],
+			'sql in join table' => ['files_storage', 'filecache f; --', 'fileid', 'storage'],
+			'sql in join column' => ['files_storage', 'filecache', 'fileid OR 1=1', 'storage'],
+			'sql in filter column' => ['files_storage', 'filecache', 'fileid', 'storage)'],
+			'trailing newline' => ['files_storage', "filecache\n", 'fileid', 'storage'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataGetActivityResourceTypesInvalid')]
+	public function testGetActivityResourceTypesSkipsInvalid(string $id, ?string $joinTable, ?string $joinColumn, string $filterColumn): void {
+		$valid = $this->createActivityResourceType('deck_board', null, null, 'object_id');
+		$this->registerActivityResourceTypes([
+			'TestInvalidType' => $this->createActivityResourceType($id, $joinTable, $joinColumn, $filterColumn),
+			'TestValidType' => $valid,
+		]);
+		$this->logger->expects($this->once())->method('error');
+
+		$this->assertSame(['deck_board' => $valid], $this->activityManager->getActivityResourceTypes());
+	}
+
+	public function testGetActivityResourceTypesSkipsDuplicate(): void {
+		$first = $this->createActivityResourceType('files_storage');
+		$this->registerActivityResourceTypes([
+			'TestType1' => $first,
+			'TestType2' => $this->createActivityResourceType('files_storage'),
+		]);
+		$this->logger->expects($this->once())->method('error');
+
+		$this->assertSame(['files_storage' => $first], $this->activityManager->getActivityResourceTypes());
+	}
+
+	public function testGetActivityResourceTypesSkipsWrongInterface(): void {
+		$this->registerActivityResourceTypes(['TestType' => new \stdClass()]);
+		$this->logger->expects($this->once())->method('error');
+
+		$this->assertSame([], $this->activityManager->getActivityResourceTypes());
+	}
+
+	public function testGetActivityResourceTypesSkipsUnloadableClass(): void {
+		$context = new RegistrationContext($this->createMock(LoggerInterface::class));
+		$context->registerActivityResourceType('test_app', 'OCA\\DoesNotExist\\ResourceType');
+		$this->coordinator->method('getRegistrationContext')->willReturn($context);
+		$this->logger->expects($this->once())->method('error');
+
+		$this->assertSame([], $this->activityManager->getActivityResourceTypes());
 	}
 }
 
