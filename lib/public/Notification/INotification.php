@@ -287,6 +287,35 @@ interface INotification {
 	public function isPriorityNotification(): bool;
 
 	/**
+	 * Set the delivery channels the notification must not be sent through
+	 *
+	 * @param list<string> $channels
+	 * @return $this
+	 * @throws InvalidValueException if a channel is not a non-empty string
+	 * @since 36.0.0
+	 */
+	public function setExcludedChannels(array $channels): INotification;
+
+	/**
+	 * Restrict the delivery channels to the given ones; an empty list allows all channels
+	 *
+	 * @param list<string> $channels
+	 * @return $this
+	 * @throws InvalidValueException if a channel is not a non-empty string
+	 * @since 36.0.0
+	 */
+	public function setIncludedChannels(array $channels): INotification;
+
+	/**
+	 * Whether the notification may be delivered through the given channel
+	 *
+	 * Excluded channels always take precedence over included ones.
+	 *
+	 * @since 36.0.0
+	 */
+	public function hasChannel(string $channel): bool;
+
+	/**
 	 * @return IAction
 	 * @since 9.0.0
 	 */

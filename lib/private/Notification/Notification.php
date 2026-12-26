@@ -43,6 +43,8 @@ class Notification implements INotification {
 	protected string $link = '';
 	protected string $icon = '';
 	protected bool $priorityNotification = false;
+	protected array $excludedChannels = [];
+	protected array $includedChannels = [];
 	protected array $actions = [];
 	protected array $actionsParsed = [];
 	protected bool $hasPrimaryAction = false;
@@ -405,6 +407,50 @@ class Notification implements INotification {
 	#[\Override]
 	public function isPriorityNotification(): bool {
 		return $this->priorityNotification;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	#[\Override]
+	public function setExcludedChannels(array $channels): INotification {
+		$this->excludedChannels = $this->validateChannels($channels, 'excludedChannels');
+		return $this;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	#[\Override]
+	public function setIncludedChannels(array $channels): INotification {
+		$this->includedChannels = $this->validateChannels($channels, 'includedChannels');
+		return $this;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	#[\Override]
+	public function hasChannel(string $channel): bool {
+		if (in_array($channel, $this->excludedChannels, true)) {
+			return false;
+		}
+
+		return $this->includedChannels === [] || in_array($channel, $this->includedChannels, true);
+	}
+
+	/**
+	 * @return list<string>
+	 * @throws InvalidValueException if a channel is not a non-empty string
+	 */
+	protected function validateChannels(array $channels, string $field): array {
+		foreach ($channels as $channel) {
+			if (!is_string($channel) || $channel === '') {
+				throw new InvalidValueException($field);
+			}
+		}
+
+		return array_values(array_unique($channels));
 	}
 
 	/**
