@@ -9,6 +9,7 @@
 namespace Test\User;
 
 use OC\AllConfig;
+use OC\Memcache\ArrayCache;
 use OC\USER\BACKEND;
 use OC\User\Database;
 use OC\User\Manager;
@@ -204,6 +205,60 @@ class ManagerTest extends TestCase {
 
 		$this->assertFalse($this->manager->checkPassword('foo', $password));
 		$this->assertSame($expectedPasswords, $checkedPasswords);
+	}
+
+	private function createManagerWithBackendCache(): Manager {
+		$cache = new ArrayCache();
+		$cacheFactory = $this->createMock(ICacheFactory::class);
+		$cacheFactory->method('createDistributed')->willReturn($cache);
+		return $this->createInstanceWithMocks(Manager::class, [ICacheFactory::class => $cacheFactory]);
+	}
+
+	public function testCheckPasswordUsesBackendCachedByGet(): void {
+		$manager = $this->createManagerWithBackendCache();
+		$local = new \Test\Util\User\CountingDummy();
+		$local->createUser('localuser', 'secret');
+		$external = new \Test\Util\User\CountingDummy();
+		$manager->registerBackend($local);
+		$manager->registerBackend($external);
+
+		$this->assertNotNull($manager->get('localuser'));
+
+		$this->assertFalse($manager->checkPassword('localuser', 'wrong'));
+		$this->assertSame(0, $external->passwordChecks, 'A failed login must not be forwarded to other backends');
+
+		$this->assertInstanceOf(IUser::class, $manager->checkPassword('localuser', 'secret'));
+		$this->assertSame(0, $external->passwordChecks);
+	}
+
+	public function testCheckPasswordUsesBackendCachedByGetForSecondBackend(): void {
+		$manager = $this->createManagerWithBackendCache();
+		$local = new \Test\Util\User\CountingDummy();
+		$external = new \Test\Util\User\CountingDummy();
+		$external->createUser('ext user', 'secret');
+		$manager->registerBackend($local);
+		$manager->registerBackend($external);
+
+		$this->assertNotNull($manager->get('ext user'));
+
+		$user = $manager->checkPassword('ext user', 'secret');
+		$this->assertInstanceOf(IUser::class, $user);
+		$this->assertSame('ext user', $user->getUID());
+		$this->assertSame(0, $local->passwordChecks);
+	}
+
+	public function testCheckPasswordTriesAllBackendsWithoutCachedBackend(): void {
+		$manager = $this->createManagerWithBackendCache();
+		$local = new \Test\Util\User\CountingDummy();
+		$external = new \Test\Util\User\CountingDummy();
+		$external->createUser('extuser', 'secret');
+		$manager->registerBackend($local);
+		$manager->registerBackend($external);
+
+		$user = $manager->checkPassword('extuser', 'secret');
+		$this->assertInstanceOf(IUser::class, $user);
+		$this->assertSame(1, $local->passwordChecks);
+		$this->assertSame(1, $external->passwordChecks);
 	}
 
 	public function testGetOneBackendExists(): void {

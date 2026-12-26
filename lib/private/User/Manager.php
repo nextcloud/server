@@ -252,7 +252,7 @@ class Manager extends PublicEmitter implements IUserManager {
 		}
 		$password = str_replace("\0", '', $password);
 
-		$cachedBackend = $this->cache->get($loginName);
+		$cachedBackend = $this->cache->get(sha1($loginName));
 		if ($cachedBackend !== null && isset($this->backends[$cachedBackend])) {
 			$backends = [$this->backends[$cachedBackend]];
 		} else {
