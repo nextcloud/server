@@ -176,11 +176,11 @@ class Storage extends Wrapper {
 		}
 	}
 
-	protected function disableTrash(): void {
+	public function disableTrash(): void {
 		$this->trashEnabled = false;
 	}
 
-	protected function enableTrash(): void {
+	public function enableTrash(): void {
 		$this->trashEnabled = true;
 	}
 }

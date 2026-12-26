@@ -86,6 +86,7 @@ class Connection extends PrimaryReadReplicaConnection {
 	protected ShardConnectionManager $shardConnectionManager;
 	protected AutoIncrementHandler $autoIncrementHandler;
 	protected bool $isShardingEnabled;
+	private ?\Exception $transactionException = null;
 
 	public const SHARD_PRESETS = [
 		'filecache' => [
@@ -478,6 +479,15 @@ class Connection extends PrimaryReadReplicaConnection {
 			return (int)parent::executeStatement($sql, $params, $types);
 		} catch (\Exception $e) {
 			$this->logDatabaseException($e);
+			if ($this->inTransaction()) {
+				// with postgresql, an exception inside a transaction requires a rollback before we can do any other exception
+				// instead of throwing the error that the exception is aborted, show the original error
+				if ($this->transactionException && $e instanceof Exception\DriverException && $e->getSQLState() === '25P02') {
+					throw new Exception('Aborted transaction not rolled back', 0, $this->transactionException);
+				} else {
+					$this->transactionException = $e;
+				}
+			}
 			throw $e;
 		}
 	}
@@ -772,6 +782,10 @@ class Connection extends PrimaryReadReplicaConnection {
 		return $this->getTransactionNestingLevel() > 0;
 	}
 
+	public function getTransactionBacktrace(): ?array {
+		return $this->transactionBacktrace;
+	}
+
 	/**
 	 * Escape a parameter to be used in a LIKE query
 	 *
@@ -869,6 +883,7 @@ class Connection extends PrimaryReadReplicaConnection {
 
 	#[\Override]
 	public function commit() {
+		$this->transactionException = null;
 		$result = parent::commit();
 		if ($this->getTransactionNestingLevel() === 0) {
 			$timeTook = microtime(true) - $this->transactionActiveSince;
@@ -896,6 +911,7 @@ class Connection extends PrimaryReadReplicaConnection {
 
 	#[\Override]
 	public function rollBack() {
+		$this->transactionException = null;
 		$result = parent::rollBack();
 		if ($this->getTransactionNestingLevel() === 0) {
 			$timeTook = microtime(true) - $this->transactionActiveSince;

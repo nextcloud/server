@@ -148,6 +148,10 @@ class ConnectionAdapter implements IDBConnection {
 		return $this->inner->inTransaction();
 	}
 
+	public function getTransactionBacktrace(): ?array {
+		return $this->inner->getTransactionBacktrace();
+	}
+
 	#[\Override]
 	public function commit(): void {
 		try {

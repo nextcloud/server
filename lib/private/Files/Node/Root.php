@@ -312,7 +312,7 @@ class Root extends Folder implements IRootFolder, Emitter {
 		if (is_null($userObject)) {
 			// Change this to UserNotFoundException in the future when all consumers
 			// are ported to the new exception
-			$e = new NoUserException('Backends provided no user object');
+			$e = new NoUserException('Backends provided no user object for ' . $userId);
 			$this->logger->error(
 				sprintf(
 					'Backends provided no user object for %s',

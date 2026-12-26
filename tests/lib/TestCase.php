@@ -13,6 +13,7 @@ namespace Test;
 use OC\App\AppStore\Fetcher\AppFetcher;
 use OC\Command\QueueBus;
 use OC\DB\Connection;
+use OC\DB\ConnectionAdapter;
 use OC\Files\AppData\Factory;
 use OC\Files\Cache\Storage;
 use OC\Files\Config\MountProviderCollection;
@@ -340,6 +341,19 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		if (!$databaseUsed && $databaseAllowed && getenv('DB_UNUSED') !== false) {
 			$this->fail('The database was not used, but it was allowed');
 		}
+		if ($databaseUsed) {
+			$db = Server::get(ConnectionAdapter::class);
+			if ($db->inTransaction()) {
+				$backtrace = $db->getTransactionBacktrace();
+				$db->rollBack();
+				$serverRootLength = strlen(\OC::$SERVERROOT);
+				$formattedBacktrace = $backtrace ? join("\n", array_map(function (array $trace) use ($serverRootLength): string {
+					$file = substr($trace['file'], $serverRootLength);
+					return "$file:{$trace['line']} {$trace['function']}";
+				}, $backtrace)) : '';
+				self::fail("There was a transaction still in progress and needed to be rolled back. Please fix this in your test.\n" . $formattedBacktrace);
+			}
+		}
 
 		// further cleanup
 		$hookExceptions = \OC_Hook::$thrownExceptions;
@@ -386,6 +400,8 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		} catch (\Throwable $e) {
 			// Ignore - may be called before bootstrap completes
 		}
+
+		self::logout();
 
 		parent::tearDown();
 	}
