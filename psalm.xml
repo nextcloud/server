@@ -153,6 +153,10 @@
 		<UndefinedClass>
 			<errorLevel type="suppress">
 				<referencedClass name="OCA\Circles\CirclesManager"/>
+				<referencedClass name="OCA\Circles\Events\AddingCircleMemberEvent"/>
+				<referencedClass name="OCA\Circles\Events\CreatingCircleEvent"/>
+				<referencedClass name="OCA\Circles\Events\DestroyingCircleEvent"/>
+				<referencedClass name="OCA\Circles\Events\RemovingCircleMemberEvent"/>
 				<referencedClass name="OCA\Circles\Exceptions\CircleNotFoundException"/>
 				<referencedClass name="OCA\Circles\Model\Circle"/>
 				<referencedClass name="OCA\Circles\Model\Member"/>

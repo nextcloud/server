@@ -57,6 +57,7 @@ use OC\Federation\CloudFederationFactory;
 use OC\Federation\CloudFederationProviderManager;
 use OC\Federation\CloudIdManager;
 use OC\Files\Cache\FileAccess;
+use OC\Files\Config\MountCacheInvalidationListener;
 use OC\Files\Config\MountProviderCollection;
 use OC\Files\Config\UserMountCache;
 use OC\Files\Conversion\ConversionManager;
@@ -1171,6 +1172,7 @@ class Server extends ServerContainer {
 		$eventDispatcher->addServiceListener(BeforeTemplateRenderedEvent::class, LoadViewerListener::class);
 		$eventDispatcher->addServiceListener(UserLoggedInWithCookieEvent::class, UserLoggedInWithCookieListener::class);
 
+		MountCacheInvalidationListener::register($eventDispatcher);
 		FilesMetadataManager::loadListeners($eventDispatcher);
 		GenerateBlurhashMetadata::loadListeners($eventDispatcher);
 	}
