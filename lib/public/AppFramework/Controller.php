@@ -15,20 +15,22 @@ use OCP\AppFramework\Http\Response;
 use OCP\IRequest;
 
 /**
- * Base class to inherit your controllers from
+ * Base class for Nextcloud app controllers.
+ *
+ * Provides subclasses with access to the app ID and current request,
+ * and supports registering responders to format controller return values.
+ *
  * @since 6.0.0
  */
 abstract class Controller {
 	/**
-	 * app name
 	 * @var string
 	 * @since 7.0.0
 	 */
 	protected $appName;
 
 	/**
-	 * current request
-	 * @var \OCP\IRequest
+	 * @var IRequest
 	 * @since 6.0.0
 	 */
 	protected $request;
@@ -40,17 +42,15 @@ abstract class Controller {
 	private $responders;
 
 	/**
-	 * constructor of the controller
-	 * @param string $appName the name of the app
-	 * @param IRequest $request an instance of the request
-	 * @since 6.0.0 - parameter $appName was added in 7.0.0 - parameter $app was removed in 7.0.0
+	 * @param string $appName The app ID
+	 * @param IRequest $request The current request
+	 * @since 6.0.0
+	 * @since 7.0.0 Replaced $app with $appName
 	 */
-	public function __construct($appName,
-		IRequest $request) {
+	public function __construct($appName, IRequest $request) {
 		$this->appName = $appName;
 		$this->request = $request;
 
-		// default responders
 		$this->responders = [
 			'json' => function ($data) {
 				if ($data instanceof DataResponse) {
@@ -60,7 +60,7 @@ abstract class Controller {
 					);
 					$dataHeaders = $data->getHeaders();
 					$headers = $response->getHeaders();
-					// do not overwrite Content-Type if it already exists
+					// Prefer an explicit Content-Type set on the DataResponse.
 					if (isset($dataHeaders['Content-Type'])) {
 						unset($headers['Content-Type']);
 					}
@@ -78,24 +78,29 @@ abstract class Controller {
 
 					return $response;
 				}
+
 				return new JSONResponse($data);
 			}
 		];
 	}
 
 	/**
-	 * Parses an HTTP accept header and returns the supported responder type
+	 * Returns the first format in the Accept header for which a responder
+	 * is registered.
+	 *
+	 * Media type parameters and quality weights are not parsed.
+	 *
 	 * @param string $acceptHeader
-	 * @param string $default
-	 * @return string the responder type
+	 * @param string $default Format to return if no entry matches
+	 * @return string
 	 * @since 7.0.0
-	 * @since 9.1.0 Added default parameter
-	 * @deprecated 33.0.0 Use {@see \OCP\IRequest::getFormat} instead
+	 * @since 9.1.0 Added $default
+	 * @deprecated 33.0.0 Use {@see IRequest::getFormat()} instead. If the result
+	 *                    is not null, check it with {@see isResponderRegistered()}.
 	 */
 	public function getResponderByHTTPHeader($acceptHeader, $default = 'json') {
 		$headers = explode(',', $acceptHeader);
 
-		// return the first matching responder
 		foreach ($headers as $header) {
 			$header = strtolower(trim($header));
 
@@ -106,14 +111,16 @@ abstract class Controller {
 			}
 		}
 
-		// no matching header return default
 		return $default;
 	}
 
 	/**
-	 * Registers a formatter for a type
-	 * @param string $format
-	 * @param Closure $responder
+	 * Registers a responder for the specified format, replacing any existing
+	 * responder for that format.
+	 *
+	 * @param string $format The response format
+	 * @param Closure $responder A callback that receives the controller's
+	 *                           return value and returns a {@see Response}
 	 * @since 7.0.0
 	 */
 	protected function registerResponder($format, Closure $responder) {
@@ -121,12 +128,12 @@ abstract class Controller {
 	}
 
 	/**
-	 * Serializes and formats a response
-	 * @param mixed $response the value that was returned from a controller and
-	 *                        is not a Response instance
-	 * @param string $format the format for which a formatter has been registered
-	 * @throws \DomainException if format does not match a registered formatter
+	 * Builds a response using the responder registered for the specified format.
+	 *
+	 * @param mixed $response A {@see DataResponse} instance or raw controller return value
+	 * @param string $format The response format
 	 * @return Response
+	 * @throws \DomainException If no responder is registered for the format
 	 * @since 7.0.0
 	 */
 	public function buildResponse($response, $format = 'json') {
@@ -140,6 +147,9 @@ abstract class Controller {
 	}
 
 	/**
+	 * Checks whether a responder is registered for the specified format.
+	 *
+	 * @param string $responder The response format, e.g. 'json'
 	 * @since 33.0.0
 	 */
 	public function isResponderRegistered(string $responder): bool {

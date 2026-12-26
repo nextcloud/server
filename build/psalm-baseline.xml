@@ -7190,12 +7190,6 @@
       <code><![CDATA[$this->request->server]]></code>
     </NoInterfaceProperties>
   </file>
-  <file src="lib/private/AppFramework/Middleware/Security/CSPMiddleware.php">
-    <PossiblyNullArgument>
-      <code><![CDATA[$policy]]></code>
-      <code><![CDATA[$policy]]></code>
-    </PossiblyNullArgument>
-  </file>
   <file src="lib/private/AppFramework/Middleware/Security/RateLimitingMiddleware.php">
     <ArgumentTypeCoercion>
       <code><![CDATA[$exception->getCode()]]></code>
@@ -11041,17 +11035,22 @@
       <code><![CDATA[array_merge($mergeWith, $this->headers)]]></code>
     </LessSpecificReturnStatement>
     <MoreSpecificReturnType>
-      <code><![CDATA[array{X-Request-Id: string, Cache-Control: string, Content-Security-Policy: string, Feature-Policy: string, X-Robots-Tag: string, Last-Modified?: string, ETag?: string, ...H}]]></code>
+      <code><![CDATA[array{
+	 *     X-Request-Id: string,
+	 *     Cache-Control: string,
+	 *     Content-Security-Policy: string,
+	 *     Feature-Policy: string,
+	 *     X-Robots-Tag: string,
+	 *     Last-Modified?: string,
+	 *     ETag?: string,
+	 *     X-User-Id?: string,
+	 *     ...H
+	 * }]]></code>
     </MoreSpecificReturnType>
     <PossiblyInvalidPropertyAssignmentValue>
       <code><![CDATA[$this->headers]]></code>
     </PossiblyInvalidPropertyAssignmentValue>
-    <PossiblyNullReference>
-      <code><![CDATA[buildPolicy]]></code>
-    </PossiblyNullReference>
     <PropertyTypeCoercion>
-      <code><![CDATA[$csp]]></code>
-      <code><![CDATA[$featurePolicy]]></code>
       <code><![CDATA[$status]]></code>
     </PropertyTypeCoercion>
   </file>

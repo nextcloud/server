@@ -18,59 +18,49 @@ use OCP\Server;
 use Psr\Log\LoggerInterface;
 
 /**
- * Base class for responses. Also used to just send headers.
+ * Base class for HTTP responses returned by controllers.
  *
- * It handles headers, HTTP status code, last modified and ETag.
+ * Provides support for setting the HTTP status code, headers and cookies.
+ * Use this class directly to return a response without a body, or extend
+ * it to implement specialized response types.
+ *
  * @since 6.0.0
  * @template-covariant S of Http::STATUS_*
  * @template-covariant H of array<string, mixed>
  */
 class Response {
-	/**
-	 * Headers
-	 * @var H
-	 */
+	/** @var H Explicitly set headers, excluding generated defaults */
 	private $headers;
 
-	/**
-	 * Cookies that will be need to be constructed as header
-	 * @var array
-	 */
+	/** @var array Cookies keyed by name */
 	private $cookies = [];
 
-	/**
-	 * HTTP status code - defaults to STATUS OK
-	 * @var S
-	 */
+	/** @var S HTTP status */
 	private $status;
 
-	/**
-	 * Last modified date
-	 * @var \DateTime
-	 */
+	/** @var \DateTime|null */
 	private $lastModified;
 
-	/**
-	 * ETag
-	 * @var string
-	 */
+	/** @var string|null */
 	private $ETag;
 
-	/** @var ContentSecurityPolicy|null Used Content-Security-Policy */
+	/** @var EmptyContentSecurityPolicy|null */
 	private $contentSecurityPolicy = null;
 
-	/** @var FeaturePolicy */
+	/** @var EmptyFeaturePolicy|null */
 	private $featurePolicy;
 
 	/** @var bool */
 	private $throttled = false;
+
 	private bool $flushEarly = false;
+
 	/** @var array */
 	private $throttleMetadata = [];
 
 	/**
-	 * @param S $status
-	 * @param H $headers
+	 * @param S $status The HTTP status code
+	 * @param H $headers Additional response headers
 	 * @since 17.0.0
 	 */
 	public function __construct(int $status = Http::STATUS_OK, array $headers = []) {
@@ -79,20 +69,21 @@ class Response {
 	}
 
 	/**
-	 * Caches the response
+	 * Sets the Cache-Control and Expires headers for the response.
 	 *
-	 * @param int $cacheSeconds amount of seconds the response is fresh, 0 to disable cache.
-	 * @param bool $public whether the page should be cached by public proxy. Usually should be false, unless this is a static resources.
-	 * @param bool $immutable whether browser should treat the resource as immutable and not ask the server for each page load if the resource changed.
+	 * @param int $cacheSeconds How long the response stays fresh, in seconds.
+	 *                          A non-positive value disables storage and removes Expires.
+	 * @param bool $public Allow shared caches to store the response
+	 * @param bool $immutable Indicate that the response will not change while fresh
 	 * @return $this
-	 * @since 6.0.0 - return value was added in 7.0.0
+	 * @since 6.0.0
+	 * @since 7.0.0 Added return value
 	 */
 	public function cacheFor(int $cacheSeconds, bool $public = false, bool $immutable = false) {
 		if ($cacheSeconds > 0) {
 			$cacheStore = $public ? 'public' : 'private';
 			$this->addHeader('Cache-Control', sprintf('%s, max-age=%s, %s', $cacheStore, $cacheSeconds, ($immutable ? 'immutable' : 'must-revalidate')));
 
-			// Set expires header
 			$expires = new \DateTime();
 			$time = \OCP\Server::get(ITimeFactory::class);
 			$expires->setTimestamp($time->getTime());
@@ -107,46 +98,55 @@ class Response {
 	}
 
 	/**
-	 * Adds a new cookie to the response
-	 * @param string $name The name of the cookie
-	 * @param string $value The value of the cookie
-	 * @param \DateTime|null $expireDate Date on that the cookie should expire, if set
-	 *                                   to null cookie will be considered as session
-	 *                                   cookie.
-	 * @param string $sameSite The samesite value of the cookie. Defaults to Lax. Other possibilities are Strict or None
+	 * Adds a cookie or replaces one with the same name.
+	 *
+	 * @param string $name The cookie name
+	 * @param string $value The cookie value
+	 * @param \DateTime|null $expireDate Expiration date, or null for a session cookie
+	 * @param string $sameSite The SameSite attribute: Lax, Strict or None
 	 * @return $this
 	 * @since 8.0.0
 	 */
 	public function addCookie($name, $value, ?\DateTime $expireDate = null, $sameSite = 'Lax') {
 		$this->cookies[$name] = ['value' => $value, 'expireDate' => $expireDate, 'sameSite' => $sameSite];
+
 		return $this;
 	}
 
 	/**
-	 * Set the specified cookies
-	 * @param array $cookies array('foo' => array('value' => 'bar', 'expire' => null))
+	 * Replaces all cookies on the response.
+	 *
+	 * @param array $cookies Cookies keyed by name, e.g.
+	 *                       `['foo' => ['value' => 'bar', 'expireDate' => null, 'sameSite' => 'Lax']]`
 	 * @return $this
 	 * @since 8.0.0
 	 */
 	public function setCookies(array $cookies) {
 		$this->cookies = $cookies;
+
 		return $this;
 	}
 
 	/**
-	 * Invalidates the specified cookie
-	 * @param string $name
+	 * Instructs the client to remove the specified cookie.
+	 *
+	 * This does not invalidate any associated server-side state.
+	 *
+	 * @param string $name The cookie name
 	 * @return $this
 	 * @since 8.0.0
 	 */
 	public function invalidateCookie($name) {
+		// PHP's setcookie() also sets Max-Age=0 for past expiration dates.
 		$this->addCookie($name, 'expired', new \DateTime('1971-01-01 00:00'));
+
 		return $this;
 	}
 
 	/**
-	 * Invalidates the specified cookies
-	 * @param array $cookieNames array('foo', 'bar')
+	 * Instructs the client to remove the specified cookies.
+	 *
+	 * @param array $cookieNames Names of the cookies to remove
 	 * @return $this
 	 * @since 8.0.0
 	 */
@@ -154,12 +154,12 @@ class Response {
 		foreach ($cookieNames as $cookieName) {
 			$this->invalidateCookie($cookieName);
 		}
+
 		return $this;
 	}
 
 	/**
-	 * Returns the cookies
-	 * @return array
+	 * @return array Response cookies keyed by name
 	 * @since 8.0.0
 	 */
 	public function getCookies() {
@@ -167,17 +167,22 @@ class Response {
 	}
 
 	/**
-	 * Adds a new header to the response that will be called before the render
-	 * function
-	 * @param string $name The name of the HTTP header
-	 * @param string $value The value, null will delete it
+	 * Sets a response header or replaces the value stored under the same key.
+	 *
+	 * Header names are trimmed but matched case-sensitively.
+	 *
+	 * @param string $name The HTTP header name
+	 * @param string|null $value The header value, or null to remove an explicitly
+	 *                           set header. A framework-provided default may still
+	 *                           appear in {@see getHeaders()}.
 	 * @return $this
-	 * @since 6.0.0 - return value was added in 7.0.0
+	 * @since 6.0.0
+	 * @since 7.0.0 Added return value
 	 */
 	public function addHeader($name, $value) {
-		$name = trim($name);  // always remove leading and trailing whitespace
-		// to be able to reliably check for security
-		// headers
+		// Trim whitespace so security header checks can match the name reliably.
+		// FIXME: Match header names case-insensitively as required by HTTP.
+		$name = trim($name);
 
 		if ($this->status === Http::STATUS_NOT_MODIFIED
 			&& stripos($name, 'x-') === 0) {
@@ -201,9 +206,10 @@ class Response {
 	}
 
 	/**
-	 * Set the headers
+	 * Replaces all explicitly set headers. Use {@see addHeader()} to change one.
+	 *
 	 * @template NewH as array<string, mixed>
-	 * @param NewH $headers value header pairs
+	 * @param NewH $headers Header values keyed by name
 	 * @psalm-this-out static<S, NewH>
 	 * @return static
 	 * @since 8.0.0
@@ -216,8 +222,24 @@ class Response {
 	}
 
 	/**
-	 * Returns the set headers
-	 * @return array{X-Request-Id: string, Cache-Control: string, Content-Security-Policy: string, Feature-Policy: string, X-Robots-Tag: string, Last-Modified?: string, ETag?: string, ...H} the headers
+	 * Returns response headers, including those added automatically
+	 * by the framework. Explicitly set headers take precedence when the
+	 * keys match exactly.
+	 *
+	 * The framework derives Last-Modified and ETag from the corresponding
+	 * response properties and includes X-User-Id for authenticated users.
+	 *
+	 * @return array{
+	 *     X-Request-Id: string,
+	 *     Cache-Control: string,
+	 *     Content-Security-Policy: string,
+	 *     Feature-Policy: string,
+	 *     X-Robots-Tag: string,
+	 *     Last-Modified?: string,
+	 *     ETag?: string,
+	 *     X-User-Id?: string,
+	 *     ...H
+	 * }
 	 * @since 6.0.0
 	 */
 	public function getHeaders() {
@@ -251,8 +273,7 @@ class Response {
 	}
 
 	/**
-	 * By default renders no output
-	 * @return string
+	 * @return string The response body, empty by default
 	 * @since 6.0.0
 	 */
 	public function render() {
@@ -260,12 +281,12 @@ class Response {
 	}
 
 	/**
-	 * Set response status
 	 * @template NewS as int
-	 * @param NewS $status a HTTP status code, see also the STATUS constants
+	 * @param NewS $status The HTTP status code
 	 * @psalm-this-out static<NewS, H>
 	 * @return static
-	 * @since 6.0.0 - return value was added in 7.0.0
+	 * @since 6.0.0
+	 * @since 7.0.0 Added return value
 	 */
 	public function setStatus($status): static {
 		/** @psalm-suppress InvalidPropertyAssignmentValue Expected due to @psalm-this-out */
@@ -275,40 +296,54 @@ class Response {
 	}
 
 	/**
-	 * Set a Content-Security-Policy
-	 * @param EmptyContentSecurityPolicy $csp Policy to set for the response object
+	 * @return S The HTTP status code
+	 * @since 6.0.0
+	 */
+	public function getStatus() {
+		return $this->status;
+	}
+
+	/**
+	 * @param EmptyContentSecurityPolicy $csp The response's content security policy
+	 * @psalm-assert EmptyContentSecurityPolicy $this->contentSecurityPolicy
 	 * @return $this
 	 * @since 8.1.0
 	 */
 	public function setContentSecurityPolicy(EmptyContentSecurityPolicy $csp) {
 		$this->contentSecurityPolicy = $csp;
+
 		return $this;
 	}
 
 	/**
-	 * Get the currently used Content-Security-Policy
-	 * @return EmptyContentSecurityPolicy|null Used Content-Security-Policy or null if
-	 *                                         none specified.
+	 * Returns the response's content security policy, creating an empty one if needed.
+	 *
+	 * @return EmptyContentSecurityPolicy
 	 * @since 8.1.0
 	 */
 	public function getContentSecurityPolicy() {
 		if ($this->contentSecurityPolicy === null) {
 			$this->setContentSecurityPolicy(new EmptyContentSecurityPolicy());
 		}
+
 		return $this->contentSecurityPolicy;
 	}
 
 	/**
+	 * Returns the response's feature policy, creating an empty one if needed.
+	 *
 	 * @since 17.0.0
 	 */
 	public function getFeaturePolicy(): EmptyFeaturePolicy {
 		if ($this->featurePolicy === null) {
 			$this->setFeaturePolicy(new EmptyFeaturePolicy());
 		}
+
 		return $this->featurePolicy;
 	}
 
 	/**
+	 * @psalm-assert EmptyFeaturePolicy $this->featurePolicy
 	 * @since 17.0.0
 	 */
 	public function setFeaturePolicy(EmptyFeaturePolicy $featurePolicy): self {
@@ -318,17 +353,8 @@ class Response {
 	}
 
 	/**
-	 * Get response status
-	 * @since 6.0.0
-	 * @return S
-	 */
-	public function getStatus() {
-		return $this->status;
-	}
-
-	/**
-	 * Get the ETag
-	 * @return string the etag
+	 * @psalm-mutation-free
+	 * @return string|null The entity tag, or null if not set
 	 * @since 6.0.0
 	 */
 	public function getETag() {
@@ -336,8 +362,8 @@ class Response {
 	}
 
 	/**
-	 * Get "last modified" date
-	 * @return \DateTime RFC2822 formatted last modified date
+	 * @psalm-mutation-free
+	 * @return \DateTime|null The last modification time, or null if not set
 	 * @since 6.0.0
 	 */
 	public function getLastModified() {
@@ -345,10 +371,11 @@ class Response {
 	}
 
 	/**
-	 * Set the ETag
-	 * @param string $ETag
-	 * @return Response Reference to this object
-	 * @since 6.0.0 - return value was added in 7.0.0
+	 * @param string|null $ETag The entity tag without surrounding quotes,
+	 *                          or null to clear it
+	 * @return $this
+	 * @since 6.0.0
+	 * @since 7.0.0 Added return value
 	 */
 	public function setETag($ETag) {
 		$this->ETag = $ETag;
@@ -357,10 +384,11 @@ class Response {
 	}
 
 	/**
-	 * Set "last modified" date
-	 * @param \DateTime $lastModified
-	 * @return Response Reference to this object
-	 * @since 6.0.0 - return value was added in 7.0.0
+	 * @param \DateTime|null $lastModified The last modification time,
+	 *                                     or null to clear it
+	 * @return $this
+	 * @since 6.0.0
+	 * @since 7.0.0 Added return value
 	 */
 	public function setLastModified($lastModified) {
 		$this->lastModified = $lastModified;
@@ -369,10 +397,20 @@ class Response {
 	}
 
 	/**
-	 * Marks the response as to throttle. Will be throttled when the
-	 * @BruteForceProtection annotation is added.
+	 * Marks the response for throttling by the brute-force protection middleware.
 	 *
-	 * @param array{unique_attempt_identifier?: string|array, ...} $metadata
+	 * The optional metadata provides additional context about the failed attempt.
+	 * For controller methods using {@see Attribute\BruteForceProtection},
+	 * the `action` key restricts attempt registration to the matching action.
+	 *
+	 * Use {@see \OCP\Security\Bruteforce\IThrottler::UNIQUE_ATTEMPT_IDENTIFIER}
+	 * to enable deduplication of repeated attempts. The identifier is hashed
+	 * before storage. Other metadata may be stored as provided and should
+	 * not contain sensitive information.
+	 *
+	 * @param array{action?: string, unique_attempt_identifier?: string|array, ...} $metadata
+	 * @see \OCP\Security\Bruteforce\IThrottler::registerAttempt()
+	 * @see \OCP\Security\Bruteforce\IThrottler::registerUniqueAttempt()
 	 * @since 12.0.0
 	 */
 	public function throttle(array $metadata = []) {
@@ -381,9 +419,8 @@ class Response {
 	}
 
 	/**
-	 * Returns the throttle metadata, defaults to empty array
-	 *
-	 * @return array
+	 * @return array Metadata supplied to {@see throttle()}, or an empty array
+	 *               if none was supplied
 	 * @since 13.0.0
 	 */
 	public function getThrottleMetadata() {
@@ -391,8 +428,7 @@ class Response {
 	}
 
 	/**
-	 * Whether the current response is throttled.
-	 *
+	 * @return bool Whether the response has been marked for throttling
 	 * @since 12.0.0
 	 */
 	public function isThrottled() {
@@ -400,8 +436,8 @@ class Response {
 	}
 
 	/**
-	 * Request that the response is sent to the client as soon as it is complete,
-	 * instead of when the PHP process is done. Enable this only when the
+	 * Requests that the response be sent as soon as it is complete, before
+	 * PHP finishes processing the request. Enable this only when the
 	 * controller leaves work behind that the client does not have to wait for.
 	 *
 	 * Things to be aware of before enabling this:
@@ -410,12 +446,12 @@ class Response {
 	 *   afterwards can no longer write to it.
 	 * - The status code and the body are final at that point. Errors happening
 	 *   afterwards can only be logged, never reported to the client.
-	 * - Nothing may be written to the output afterwards, the Content-Length has
-	 *   already been announced.
+	 * - Nothing may be written to the output afterwards. The Content-Length
+	 *   header may already have been sent.
 	 * - The worker of the web server stays occupied until the process really
 	 *   ends, so this improves latency but not throughput.
 	 * - Administrators can turn this off globally with the `flush_response_early`
-	 *   system config option
+	 *   system configuration option.
 	 *
 	 * @since 36.0.0
 	 */
@@ -424,7 +460,7 @@ class Response {
 	}
 
 	/**
-	 * Whether the response should be sent to the client as soon as it is complete
+	 * Returns whether early flushing was requested for this response.
 	 *
 	 * @since 36.0.0
 	 */
