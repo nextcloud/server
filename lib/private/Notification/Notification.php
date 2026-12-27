@@ -25,6 +25,9 @@ class Notification implements INotification {
 		'twofactor_nextcloud_notification',
 	];
 
+	/** Longest time in seconds that the memory caches keep an entry */
+	private const int MAX_PARSED_MAX_AGE = 30 * 24 * 60 * 60;
+
 	protected string $app = '';
 	protected string $user = '';
 	protected \DateTime $dateTime;
@@ -43,6 +46,8 @@ class Notification implements INotification {
 	protected string $link = '';
 	protected string $icon = '';
 	protected bool $priorityNotification = false;
+	/** @var non-negative-int */
+	protected int $parsedMaxAge = 0;
 	protected array $actions = [];
 	protected array $actionsParsed = [];
 	protected bool $hasPrimaryAction = false;
@@ -405,6 +410,28 @@ class Notification implements INotification {
 	#[\Override]
 	public function isPriorityNotification(): bool {
 		return $this->priorityNotification;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	#[\Override]
+	public function setParsedMaxAge(int $seconds): INotification {
+		/** @psalm-suppress DocblockTypeContradiction */
+		if ($seconds < 0) {
+			throw new InvalidValueException('parsedMaxAge');
+		}
+
+		$this->parsedMaxAge = min($seconds, self::MAX_PARSED_MAX_AGE);
+		return $this;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	#[\Override]
+	public function getParsedMaxAge(): int {
+		return $this->parsedMaxAge;
 	}
 
 	/**
