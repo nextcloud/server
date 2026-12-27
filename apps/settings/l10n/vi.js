@@ -250,6 +250,7 @@ OC.L10N.register(
     "Current password" : "Mật khẩu cũ",
     "Next" : "Tiếp theo",
     "Apply" : "Áp dụng",
+    "School" : "Trường học",
     "Contact" : "Liên hệ",
     "Choose your profile picture" : "Chọn ảnh hồ sơ của bạn",
     "Error cropping profile picture" : "Lỗi cắt ảnh hồ sơ",

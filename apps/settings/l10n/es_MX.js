@@ -443,6 +443,7 @@ OC.L10N.register(
     "Current password" : "Contraseña actual",
     "Next" : "Siguiente",
     "Apply" : "Aplicar",
+    "School" : "Escuela",
     "Default" : "Por omisión",
     "Contact" : "Contacto",
     "Choose your profile picture" : "Elegir la foto de perfil",

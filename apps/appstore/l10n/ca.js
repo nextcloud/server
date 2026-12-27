@@ -3,7 +3,7 @@ OC.L10N.register(
     {
     "App store" : "Botiga d'aplicacions",
     "Apps" : "Aplicacions",
-    "Nextcloud Appstore" : "Botiga d'aplicacions de Nextcloud",
+    "Nextcloud Appstore" : "Botiga d'aplicacions del Nextcloud",
     "App name" : "Nom de l'aplicació",
     "Version" : "Versió",
     "Support level" : "Nivell de suport",
@@ -115,7 +115,7 @@ OC.L10N.register(
     "Could not load app discover section" : "No s'ha pogut carregar la secció de descoberta d'aplicacions",
     "Could not render element" : "No s'ha pogut representar l'element",
     "Nothing to show" : "Res a mostrar",
-    "Could not load section content from app store." : "No s'ha pogut carregar el contingut de la secció del magatzem d'aplicacions.",
+    "Could not load section content from app store." : "No s'ha pogut carregar el contingut de la secció de la botiga d'aplicacions.",
     "Loading" : "S'està carregant",
     "Fetching the latest news…" : "Recollint les darreres notícies…",
     "Update all applications" : "Actualitza totes les aplicacions",

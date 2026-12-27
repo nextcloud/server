@@ -29,7 +29,7 @@ OC.L10N.register(
     "Theming" : "Aparença",
     "Appearance and accessibility" : "Aparença i accessibilitat",
     "PHP Imagick module" : "Mòdul Imagick del PHP",
-    "The PHP module \"imagick\" is not enabled although the theming app is. For favicon generation to work correctly, you need to install and enable this module." : "El mòdul del PHP «imagick» no està habilitat però l'aplicació Temes sí. Perquè la generació d'icones de lloc funcioni correctament, cal instal·lar i habilitar aquest mòdul.",
+    "The PHP module \"imagick\" is not enabled although the theming app is. For favicon generation to work correctly, you need to install and enable this module." : "El mòdul del PHP «imagick» no està habilitat, però l'aplicació Temes sí. Perquè la generació d'icones de lloc funcioni correctament, cal instal·lar i habilitar aquest mòdul.",
     "The PHP module \"imagick\" in this instance has no SVG support. For better compatibility it is recommended to install it." : "El mòdul «imagick» del PHP d'aquesta instància no és compatible amb SVG. Per a millorar la compatibilitat, es recomana instal·lar-lo.",
     "Dark theme with high contrast mode" : "Tema fosc amb mode de contrast alt",
     "Enable dark high contrast mode" : "Habilita el mode fosc de contrast alt",
