@@ -7,6 +7,7 @@
 
 namespace Test\Collaboration\Collaborators;
 
+use OC\Collaboration\Collaborators\ContactsSearch;
 use OC\Collaboration\Collaborators\MailPlugin;
 use OC\Collaboration\Collaborators\SearchResult;
 use OC\Federation\CloudIdManager;
@@ -77,7 +78,7 @@ class MailPluginTest extends TestCase {
 
 	public function instantiatePlugin(int $shareType) {
 		$this->plugin = new MailPlugin(
-			$this->contactsManager,
+			new ContactsSearch($this->contactsManager),
 			$this->cloudIdManager,
 			$this->config,
 			$this->groupManager,
