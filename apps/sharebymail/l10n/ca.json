@@ -1,8 +1,8 @@
 { "translations": {
     "Shared with {email}" : "Compartit amb {email}",
     "Shared with {email} by {actor}" : "Compartit amb {email} per {actor}",
-    "Unshared from {email}" : "No compartit de {email}",
-    "Unshared from {email} by {actor}" : "No compartit de {email} per {actor}",
+    "Unshared from {email}" : "S'ha deixat de compartir amb {email}",
+    "Unshared from {email} by {actor}" : "{actor} l'ha deixat de compartir amb {email}",
     "Password for mail share sent to {email}" : "Contrasenya per compartició per correu enviada a {email}",
     "Password for mail share sent to you" : "Contrasenya per compartició per correu que us han enviat",
     "You shared {file} with {email} by mail" : "Heu compartit {file} amb {email} per correu electrònic",

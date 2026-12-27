@@ -338,7 +338,7 @@ OC.L10N.register(
     "Reset password" : "Reinicialitza la contrasenya",
     "Back to login" : "Torna a l'inici de sessió",
     "If this account exists, a password reset message has been sent to its email address. If you do not receive it, verify your email address and/or Login, check your spam/junk folders or ask your local administration for help." : "Si aquest compte existeix, s'ha enviat un missatge de restabliment de la contrasenya a la seva adreça de correu electrònic. Si no el rebeu, verifiqueu la vostra adreça de correu electrònic i/o inici de sessió, comproveu les vostres carpetes de correu brossa o demaneu ajuda a l'administració local.",
-    "Couldn't send reset email. Please contact your administrator." : "No s'ha pogut reinicialitzar l'adreça electrònica. Contacteu amb l'administrador.",
+    "Couldn't send reset email. Please contact your administrator." : "No s'ha pogut enviar el correu de reinicialització. Contacteu amb l'administrador.",
     "Password cannot be changed. Please contact your administrator." : "No es pot canviar la contrasenya. Contacteu amb l'administrador.",
     "New password" : "Contrasenya nova",
     "Your files are encrypted. There will be no way to get your data back after your password is reset. If you are not sure what to do, please contact your administrator before you continue. Do you really want to continue?" : "Els vostres fitxers estan xifrats. No hi haurà manera de recuperar les dades quan reinicialitzeu la contrasenya. Si no sabeu el que feu, contacteu amb l'administrador abans de continuar. Segur que voleu continuar ara?",

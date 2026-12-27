@@ -63,7 +63,7 @@ OC.L10N.register(
     "Allow recovery of my encrypted files" : "Permet la recuperació dels meus fitxers xifrats",
     "Default encryption module" : "Mòdul de xifratge per defecte",
     "Server-side encryption is disabled. To enable it, open Administration settings, select Security, and turn on Server-side encryption." : "El xifratge en el servidor està inhabilitat. Per a habilitar-lo, obriu els Paràmetres d'administració, seleccioneu Seguretat i activeu el Xifratge en el servidor.",
-    "Invalid private key for encryption app. Please update your private key password in your personal settings to recover access to your encrypted files." : "Clau privada no és vàlida per a l'aplicació de xifratge. Si us plau, actualitzeu la contrasenya de la clau privada als vostrses paràmetres personalz per recuperar l'accés als vostres fitxers xifrats.",
+    "Invalid private key for encryption app. Please update your private key password in your personal settings to recover access to your encrypted files." : "La clau privada de l'aplicació de xifratge no és vàlida. Actualitzeu la contrasenya de la clau privada a la configuració personal per recuperar l'accés als fitxers xifrats.",
     "Encryption App is enabled, but your keys are not initialized. Please log-out and log-in again." : "L'aplicació de xifratge està habilitada, però les vostres claus no s'han inicialitzat. Si us plau, tanqueu la sessió i torneu a iniciar la sessió.",
     "Please enable server side encryption in the admin settings in order to use the encryption module." : "Si us plau, activeu el xifratge del servidor als paràmetres de l'administrador per poder fer servir el mòdul de xifratge.",
     "Encryption app is enabled and ready" : "L'aplicació de xifratge està habilitada i preparada",
@@ -77,7 +77,7 @@ OC.L10N.register(
     "Current log-in password" : "Contrasenya actual d’inici de sessió",
     "Enabling this option will allow you to reobtain access to your encrypted files in case of password loss" : "Si activeu aquesta opció, podreu accedir als vostres fitxers encriptats en cas de pèrdua de contrasenya",
     "Enable password recovery" : "Habilita la recuperació de la contrasenya",
-    "Encryption app is enabled but your keys are not initialized, please log-out and log-in again" : "L'aplicació de xifratge està activada però les claus no estan inicialitzades, tanqueu la sessió i inicieu-ne una de nova.",
+    "Encryption app is enabled but your keys are not initialized, please log-out and log-in again" : "L'aplicació de xifratge està activada, però les vostres claus no estan inicialitzades. Tanqueu la sessió i torneu a iniciar-la.",
     "Basic encryption module" : "Mòdul de xifratge bàsic"
 },
 "nplurals=2; plural=(n != 1);");

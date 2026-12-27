@@ -136,6 +136,7 @@ OC.L10N.register(
     "Current password" : "Contraseña actual",
     "Next" : "Siguiente",
     "Apply" : "Aplicar",
+    "School" : "Escuela",
     "Contact" : "Contacto",
     "Picture provided by original account" : "Imagen proporcionada por la cuenta original ",
     "Your phone number" : "Su número telefónico",

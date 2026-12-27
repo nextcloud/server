@@ -189,6 +189,7 @@ OC.L10N.register(
     "Current password" : "Nuna pasvorto",
     "Next" : "Posten",
     "Apply" : "Validigi",
+    "School" : "Lernejo",
     "Contact" : "Kontakto",
     "Picture provided by original account" : "Bildo el la origina konto",
     "Your phone number" : "Via telefonnumero",
