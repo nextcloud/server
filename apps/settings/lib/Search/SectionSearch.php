@@ -65,35 +65,21 @@ class SectionSearch implements IProvider {
 	public function search(IUser $user, ISearchQuery $query): SearchResult {
 		$isAdmin = $this->groupManager->isAdmin($user->getUID());
 
-		$personalSections = $this->settingsManager->getPersonalSections();
-		foreach ($personalSections as $priority => $sections) {
-			$personalSections[$priority] = array_values(array_filter(
-				$sections,
-				fn (IIconSection $section) => !empty($this->settingsManager->getPersonalSettings($section->getID())),
-			));
-		}
-
-		$adminSections = $this->settingsManager->getAdminSections();
-		foreach ($adminSections as $priority => $sections) {
-			$adminSections[$priority] = array_values(array_filter(
-				$sections,
-				fn (IIconSection $section) => !empty($this->settingsManager->getAllowedAdminSettings($section->getID(), $user)),
-			));
-		}
-
 		$result = $this->searchSections(
 			$query,
-			$personalSections,
+			$this->settingsManager->getPersonalSections(),
 			$isAdmin ? $this->l->t('Personal') : '',
-			'settings.PersonalSettings.index'
+			'settings.PersonalSettings.index',
+			fn (IIconSection $section): bool => !empty($this->settingsManager->getPersonalSettings($section->getID())),
 		);
 
-		if ($this->groupManager->isAdmin($user->getUID())) {
+		if ($isAdmin) {
 			$result = array_merge($result, $this->searchSections(
 				$query,
-				$adminSections,
+				$this->settingsManager->getAdminSections(),
 				$this->l->t('Administration'),
-				'settings.AdminSettings.index'
+				'settings.AdminSettings.index',
+				fn (IIconSection $section): bool => !empty($this->settingsManager->getAllowedAdminSettings($section->getID(), $user)),
 			));
 		}
 
@@ -108,8 +94,10 @@ class SectionSearch implements IProvider {
 	 * @param IIconSection[][] $sections
 	 * @param string $subline
 	 * @param string $routeName
+	 * @param \Closure(IIconSection): bool $hasSettings Expensive, so only called for sections matching the query
+	 * @return SearchResultEntry[]
 	 */
-	public function searchSections(ISearchQuery $query, array $sections, string $subline, string $routeName): array {
+	private function searchSections(ISearchQuery $query, array $sections, string $subline, string $routeName, \Closure $hasSettings): array {
 		$result = [];
 		foreach ($sections as $priority => $sectionsByPriority) {
 			foreach ($sectionsByPriority as $section) {
@@ -117,6 +105,10 @@ class SectionSearch implements IProvider {
 					stripos($section->getName(), $query->getTerm()) === false
 					&& stripos($section->getID(), $query->getTerm()) === false
 				) {
+					continue;
+				}
+
+				if (!$hasSettings($section)) {
 					continue;
 				}
 
