@@ -68,6 +68,7 @@ use OCP\Share\IShareProvider;
 use OCP\Share\IShareProviderSupportsAllSharesInFolder;
 use OCP\Util;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockBuilder;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Container\ContainerInterface;
@@ -3313,7 +3314,20 @@ class ManagerTest extends \Test\TestCase {
 		$manager->createShare($share);
 	}
 
+	private function mockUnusedToken(): void {
+		$result = $this->createMock(IResult::class);
+		$result->method('fetchOne')->willReturn(false);
+		$qb = $this->createMock(IQueryBuilder::class);
+		$qb->method($this->logicalOr('select', 'from', 'where', 'setMaxResults'))->willReturnSelf();
+		$qb->method('expr')->willReturn($this->createMock(IExpressionBuilder::class));
+		$qb->method('executeQuery')->willReturn($result);
+		$this->connection->method('getQueryBuilder')->willReturn($qb);
+		$this->defaultProvider->method('getShareByToken')->willThrowException(new ShareNotFound());
+	}
+
 	public function testCreateShareLink(): void {
+		$this->mockUnusedToken();
+
 		$manager = $this->createManagerMock()
 			->onlyMethods([
 				'generalChecks',
@@ -3409,6 +3423,8 @@ class ManagerTest extends \Test\TestCase {
 	}
 
 	public function testCreateShareMail(): void {
+		$this->mockUnusedToken();
+
 		$manager = $this->createManagerMock()
 			->onlyMethods([
 				'generalChecks',
@@ -3496,6 +3512,8 @@ class ManagerTest extends \Test\TestCase {
 	}
 
 	public function testCreateShareMailSendsClearPassword(): void {
+		$this->mockUnusedToken();
+
 		$manager = $this->createManagerMock()
 			->onlyMethods([
 				'generalChecks',
@@ -5925,6 +5943,65 @@ class ManagerTest extends \Test\TestCase {
 		}
 
 		$this->assertSame($expected, $manager->currentUserCanEnumerateTargetUser($currentUser, $targetUser));
+	}
+
+	#[Group('DB')]
+	#[DataProvider('dataGenerateToken')]
+	public function testGenerateToken(int $shareType, ?string $expiration, int $collisions, array $expectedLengths): void {
+		$this->appConfig->method('getValueInt')->willReturn(15);
+		$connection = Server::get(IDBConnection::class);
+		$this->connection->method('getQueryBuilder')->willReturnCallback($connection->getQueryBuilder(...));
+		$this->defaultProvider->method('getShareByToken')->willThrowException(new ShareNotFound());
+
+		$qb = $connection->getQueryBuilder();
+		$qb->insert('share')->values([
+			'share_type' => $qb->createNamedParameter($shareType),
+			'uid_owner' => $qb->createNamedParameter('owner'),
+			'item_type' => $qb->createNamedParameter('file'),
+			'token' => $qb->createNamedParameter('usedToken'),
+			'expiration' => $qb->createNamedParameter($expiration),
+		])->executeStatement();
+		$id = $qb->getLastInsertId();
+
+		$lengths = [];
+		$this->secureRandom->method('generate')
+			->willReturnCallback(static function (int $length) use (&$lengths, $collisions): string {
+				$lengths[] = $length;
+				return count($lengths) <= $collisions ? 'usedToken' : 'freeToken';
+			});
+
+		try {
+			$this->assertSame('freeToken', $this->manager->generateToken());
+			$this->assertSame($expectedLengths, $lengths);
+		} finally {
+			$qb = $connection->getQueryBuilder();
+			$qb->delete('share')->where($qb->expr()->eq('id', $qb->createNamedParameter($id)))->executeStatement();
+		}
+	}
+
+	public static function dataGenerateToken(): array {
+		return [
+			'first token is free' => [IShare::TYPE_LINK, null, 0, [15]],
+			'used by a link share' => [IShare::TYPE_LINK, null, 1, [15, 15]],
+			'used by an expired link share' => [IShare::TYPE_LINK, '2020-01-01 00:00:00', 1, [15, 15]],
+			'used by a mail share' => [IShare::TYPE_EMAIL, null, 1, [15, 15]],
+			'used by a room share' => [IShare::TYPE_ROOM, null, 1, [15, 15]],
+			'longer token after three collisions' => [IShare::TYPE_LINK, null, 3, [15, 15, 15, 16]],
+		];
+	}
+
+	public function testGenerateTokenUsedByExternalTeamMember(): void {
+		$this->appConfig->method('getValueInt')->willReturn(19);
+		$this->mockUnusedToken();
+		$this->secureRandom->method('generate')->willReturnOnConsecutiveCalls('teamToken', 'freeToken');
+
+		$teamProvider = $this->createMock(IShareProvider::class);
+		$teamProvider->method('getShareByToken')
+			->willReturnCallback(fn (string $token): IShare => $token === 'teamToken' ? $this->createMock(IShare::class) : throw new ShareNotFound());
+		$factory = $this->createMock(IProviderFactory::class);
+		$factory->method('getProviderForType')->with(IShare::TYPE_CIRCLE)->willReturn($teamProvider);
+
+		$this->assertSame('freeToken', $this->createManager($factory)->generateToken());
 	}
 
 	public function testDuplicateCustomTokens(): void {

@@ -2088,6 +2088,33 @@ class Manager implements IManager {
 		return max(ShareConstants::MIN_TOKEN_LENGTH, min($tokenLength, ShareConstants::MAX_TOKEN_LENGTH));
 	}
 
+	/**
+	 * Whether a share already uses the token.
+	 *
+	 * The Teams app stores the tokens of external members in a table of its own, all
+	 * other tokens are in the share table.
+	 */
+	private function isTokenInUse(string $token): bool {
+		$qb = $this->connection->getQueryBuilder();
+		$result = $qb->select('id')
+			->from('share')
+			->where($qb->expr()->eq('token', $qb->createNamedParameter($token)))
+			->setMaxResults(1)
+			->executeQuery();
+		$inUse = $result->fetchOne() !== false;
+		$result->closeCursor();
+		if ($inUse) {
+			return true;
+		}
+
+		try {
+			$this->factory->getProviderForType(IShare::TYPE_CIRCLE)->getShareByToken($token);
+			return true;
+		} catch (ProviderException|ShareNotFound) {
+			return false;
+		}
+	}
+
 	#[Override]
 	public function generateToken(): string {
 		// Initial token length
@@ -2103,13 +2130,8 @@ class Manager implements IManager {
 					ISecureRandom::CHAR_HUMAN_READABLE,
 				);
 
-				try {
-					// Try to fetch a share with the generated token
-					$this->getShareByToken($token);
-					$tokenExists = true; // Token exists, we need to try again
-				} catch (ShareNotFound $e) {
-					// Token is unique, exit the loop
-					$tokenExists = false;
+				$tokenExists = $this->isTokenInUse($token);
+				if (!$tokenExists) {
 					break;
 				}
 			}
