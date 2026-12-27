@@ -138,6 +138,7 @@ OC.L10N.register(
     "Current password" : "Fjalëkalimi aktual",
     "Next" : "I ardhshëm",
     "Apply" : "Apliko",
+    "School" : "Shkollë",
     "Default" : "Paraprake",
     "Organization" : "Organizate",
     "Contact" : "Kontakt",

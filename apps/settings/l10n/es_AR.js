@@ -354,6 +354,7 @@ OC.L10N.register(
     "Current password" : "Contraseña actual",
     "Next" : "Siguiente",
     "Apply" : "Aplicar",
+    "School" : "Escuela",
     "Default" : "Por defecto",
     "Contact" : "Contacto",
     "Choose your profile picture" : "Elegí tu foto del perfil",
