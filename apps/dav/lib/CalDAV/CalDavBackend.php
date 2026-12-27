@@ -11,6 +11,7 @@ namespace OCA\DAV\CalDAV;
 use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
+use DateTimeZone;
 use Generator;
 use OCA\DAV\AppInfo\Application;
 use OCA\DAV\CalDAV\Federation\FederatedCalendarEntity;
@@ -1937,6 +1938,16 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 		}, $this->db);
 	}
 
+	#[\Override]
+	protected function validateFilterForObject(array $object, array $filters) {
+		/** @var VCalendar $vObject */
+		$vObject = Reader::read($object['calendardata']);
+		$result = (new TimeRangeValidator())->validate($vObject, $filters);
+		$vObject->destroy();
+
+		return $result;
+	}
+
 	/**
 	 * Performs a calendar-query on the contents of this calendar.
 	 *
@@ -2360,12 +2371,16 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			$calendarObjects = $this->searchCalendarObjects($outerQuery, $start, $end);
 		}
 
-		$calendarObjects = array_map(function ($o) use ($options) {
+		$seriesShortener = new SeriesShortener();
+		$calendarObjects = array_map(function ($o) use ($options, $seriesShortener) {
 			$calendarData = Reader::read($o['calendardata']);
 
 			// Expand recurrences if an explicit time range is requested
 			if ($calendarData instanceof VCalendar
 				&& isset($options['timerange']['start'], $options['timerange']['end'])) {
+				foreach ($calendarData->select('VEVENT') as $event) {
+					$seriesShortener->shorten($event, $options['timerange']['start'], $options['timerange']['end'], new DateTimeZone('UTC'));
+				}
 				$calendarData = $calendarData->expand(
 					$options['timerange']['start'],
 					$options['timerange']['end'],
