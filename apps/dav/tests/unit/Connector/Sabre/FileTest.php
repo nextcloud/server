@@ -22,6 +22,7 @@ use OCA\DAV\Connector\Sabre\Exception\StorageNotAvailable;
 use OCA\DAV\Connector\Sabre\File;
 use OCP\Constants;
 use OCP\Encryption\Exceptions\GenericEncryptionException;
+use OCP\Files\Cache\IUpdater;
 use OCP\Files\EntityTooLargeException;
 use OCP\Files\FileInfo;
 use OCP\Files\ForbiddenException;
@@ -1091,6 +1092,53 @@ class FileTest extends TestCase {
 
 		$this->expectException(StorageNotAvailable::class);
 		$this->expectExceptionMessageMatches('/^Storage is temporarily not available: /');
+		$file->get();
+	}
+
+	/**
+	 * A file that is opened with $openedContent through the view and then contains "new"
+	 */
+	private function getFileReplacedAfterOpening(string $openedContent, bool $encrypted, IUpdater $updater, ?LockedException $locked = null): File {
+		/** @var View&MockObject */
+		$view = $this->getMockBuilder(View::class)
+			->onlyMethods(['fopen', 'filesize', 'getFileInfo', 'lockFile', 'unlockFile'])
+			->getMock();
+		$openedStream = $this->getStream($openedContent);
+		$view->expects($this->once())->method('fopen')->willReturn($openedStream);
+		$view->method('filesize')->willReturn(3);
+		if ($locked !== null) {
+			$view->method('lockFile')->willThrowException($locked);
+		}
+
+		$data = ['permissions' => Constants::PERMISSION_ALL, 'type' => FileInfo::TYPE_FILE, 'encrypted' => $encrypted];
+		$storage = $this->getMockStorage();
+		$storage->method('getUpdater')->willReturn($updater);
+		$storage->method('fopen')->willReturnCallback(function () use ($openedStream) {
+			$this->assertFalse(is_resource($openedStream), 'The first stream is closed before the file is opened again');
+			return $this->getStream('new');
+		});
+		$view->method('getFileInfo')->willReturn(new \OC\Files\FileInfo('/test.txt', $storage, '', $data + ['size' => 3], null));
+
+		return new File($view, new \OC\Files\FileInfo('/test.txt', $storage, '', $data + ['size' => strlen($openedContent)], null));
+	}
+
+	#[\PHPUnit\Framework\Attributes\TestWith([false, 'old content', 'old content'])]
+	#[\PHPUnit\Framework\Attributes\TestWith([true, 'old content', 'new'])]
+	#[\PHPUnit\Framework\Attributes\TestWith([false, '', 'new'])]
+	public function testGetContentMatchesSizeIfReplacedAfterOpening(bool $encrypted, string $openedContent, string $expectedContent): void {
+		$this->overwriteSystemConfig('filelocking.read_locks', false);
+		$file = $this->getFileReplacedAfterOpening($openedContent, $encrypted, $this->createMock(IUpdater::class));
+
+		$this->assertSame($expectedContent, stream_get_contents($file->get()));
+		$this->assertSame(strlen($expectedContent), $file->getSize());
+	}
+
+	public function testGetDoesNotUpdateCacheOfLockedFile(): void {
+		$updater = $this->createMock(IUpdater::class);
+		$updater->expects($this->never())->method('update');
+		$file = $this->getFileReplacedAfterOpening('', false, $updater, new LockedException('/test.txt'));
+
+		$this->expectException(FileLocked::class);
 		$file->get();
 	}
 

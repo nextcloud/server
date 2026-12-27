@@ -2138,6 +2138,152 @@ class ViewTest extends \Test\TestCase {
 		$this->assertNull($this->getFileLockType($view, $path), 'File unlocked after fclose');
 	}
 
+	private function mountStorageWithFileInFolder(): void {
+		$storage = new Temporary([]);
+		Filesystem::mount($storage, [], self::$user . '/');
+		$storage->mkdir('files');
+		$storage->mkdir('files/dir');
+		$storage->file_put_contents('files/dir/test.txt', 'old content');
+		$storage->getScanner()->scan('files');
+	}
+
+	public function testReadLocksFileAndParentsUntilClosed(): void {
+		$this->mountStorageWithFileInFolder();
+		$view = new View('/' . self::$user . '/files/');
+
+		$handle = $view->fopen('dir/test.txt', 'r');
+
+		$this->assertEquals(ILockingProvider::LOCK_SHARED, $this->getFileLockType($view, 'dir/test.txt'));
+		$this->assertEquals(ILockingProvider::LOCK_SHARED, $this->getFileLockType($view, 'dir'));
+
+		fclose($handle);
+
+		$this->assertNull($this->getFileLockType($view, 'dir/test.txt'));
+		$this->assertNull($this->getFileLockType($view, 'dir'));
+	}
+
+	#[\PHPUnit\Framework\Attributes\TestWith(['fopen', 'dir/test.txt', ['r']])]
+	#[\PHPUnit\Framework\Attributes\TestWith(['file_get_contents', 'dir/test.txt', []])]
+	#[\PHPUnit\Framework\Attributes\TestWith(['opendir', 'dir/sub', []])]
+	public function testReadWithoutReadLocksOnlyLocksPathWhileOpening(string $operation, string $path, array $arguments): void {
+		$this->overwriteSystemConfig('filelocking.read_locks', false);
+		$view = new View('/' . self::$user . '/files/');
+
+		$locksDuring = [];
+		/** @var Temporary&MockObject $storage */
+		$storage = $this->getMockBuilder(Temporary::class)
+			->onlyMethods([$operation])
+			->getMock();
+		$storage->expects($this->once())
+			->method($operation)
+			->willReturnCallback(function () use ($view, $path, $operation, &$locksDuring) {
+				$locksDuring = [$this->getFileLockType($view, $path), $this->getFileLockType($view, 'dir')];
+				return $operation === 'file_get_contents' ? 'content' : fopen('php://temp', 'r+');
+			});
+		Filesystem::mount($storage, [], self::$user . '/');
+
+		$this->connectMockHooks('read', $view, $path, $lockTypePre, $lockTypePost);
+
+		$result = $view->$operation($path, ...$arguments);
+
+		$this->assertEquals(ILockingProvider::LOCK_SHARED, $lockTypePre, 'Path locked during pre-hook');
+		$this->assertEquals([ILockingProvider::LOCK_SHARED, null], $locksDuring, 'Only the path itself locked during the operation');
+		$this->assertNull($this->getFileLockType($view, $path), 'Path not locked after the operation');
+		if (is_resource($result)) {
+			fclose($result);
+			$this->assertNull($this->getFileLockType($view, $path), 'Path not locked after closing');
+		}
+	}
+
+	public function testWriteWhileReadingWithoutReadLocks(): void {
+		$this->overwriteSystemConfig('filelocking.read_locks', false);
+		$this->mountStorageWithFileInFolder();
+		$view = new View('/' . self::$user . '/files/');
+
+		$handle = $view->fopen('dir/test.txt', 'r');
+		$view->file_put_contents('dir/new.txt', 'new content');
+		$this->assertTrue($view->rename('dir/new.txt', 'dir/test.txt'));
+
+		$this->assertEquals('old content', stream_get_contents($handle));
+		fclose($handle);
+		$this->assertEquals('new content', $view->file_get_contents('dir/test.txt'));
+		$this->assertNull($this->getFileLockType($view, 'dir/test.txt'));
+		$this->assertNull($this->getFileLockType($view, 'dir'));
+	}
+
+	#[\PHPUnit\Framework\Attributes\TestWith([true])]
+	#[\PHPUnit\Framework\Attributes\TestWith([false])]
+	public function testReadWhileWritingIsRejected(bool $readLocks): void {
+		$this->overwriteSystemConfig('filelocking.read_locks', $readLocks);
+		$this->mountStorageWithFileInFolder();
+		$view = new View('/' . self::$user . '/files/');
+
+		$handle = $view->fopen('dir/test.txt', 'w');
+		try {
+			$view->fopen('dir/test.txt', 'r');
+			$this->fail('Opened a file that is being written');
+		} catch (LockedException) {
+			$this->assertEquals(ILockingProvider::LOCK_EXCLUSIVE, $this->getFileLockType($view, 'dir/test.txt'));
+		} finally {
+			fclose($handle);
+		}
+		$this->assertNull($this->getFileLockType($view, 'dir/test.txt'));
+	}
+
+	#[\PHPUnit\Framework\Attributes\TestWith([true])]
+	#[\PHPUnit\Framework\Attributes\TestWith([false])]
+	public function testReadKeepsCacheEntryWhileParentIsMoved(bool $readLocks): void {
+		$this->overwriteSystemConfig('filelocking.read_locks', $readLocks);
+		$this->mountStorageWithFileInFolder();
+		$view = new View('/' . self::$user . '/files/');
+		[$storage] = $view->resolvePath('dir');
+
+		$view->lockFile('dir', ILockingProvider::LOCK_EXCLUSIVE);
+		$storage->rename('files/dir', 'files/moved');
+		try {
+			$view->fopen('dir/test.txt', 'r');
+			$this->fail('Opened a file in a folder that is being moved');
+		} catch (LockedException) {
+			$this->assertTrue($storage->getCache()->inCache('files/dir/test.txt'));
+		} finally {
+			$view->unlockFile('dir', ILockingProvider::LOCK_EXCLUSIVE);
+		}
+		$this->assertNull($this->getFileLockType($view, 'dir/test.txt'));
+	}
+
+	public function testReadWithoutReadLocksUnlocksAfterException(): void {
+		$this->overwriteSystemConfig('filelocking.read_locks', false);
+		$view = new View('/' . self::$user . '/files/');
+
+		/** @var Temporary&MockObject $storage */
+		$storage = $this->getMockBuilder(Temporary::class)
+			->onlyMethods(['fopen'])
+			->getMock();
+		$storage->method('fopen')->willThrowException(new \RuntimeException('Simulated exception'));
+		Filesystem::mount($storage, [], self::$user . '/');
+
+		try {
+			$view->fopen('test.txt', 'r');
+			$this->fail('Exception was not rethrown');
+		} catch (\RuntimeException) {
+			$this->assertNull($this->getFileLockType($view, 'test.txt'));
+		}
+	}
+
+	public function testWriteLocksParentsWithoutReadLocks(): void {
+		$this->overwriteSystemConfig('filelocking.read_locks', false);
+		$this->mountStorageWithFileInFolder();
+		$view = new View('/' . self::$user . '/files/');
+
+		$handle = $view->fopen('dir/test.txt', 'w');
+		$this->assertEquals(ILockingProvider::LOCK_EXCLUSIVE, $this->getFileLockType($view, 'dir/test.txt'));
+		$this->assertEquals(ILockingProvider::LOCK_SHARED, $this->getFileLockType($view, 'dir'));
+
+		fclose($handle);
+		$this->assertNull($this->getFileLockType($view, 'dir/test.txt'));
+		$this->assertNull($this->getFileLockType($view, 'dir'));
+	}
+
 	/**
 	 * Test locks for fopen with fclose at the end
 	 *

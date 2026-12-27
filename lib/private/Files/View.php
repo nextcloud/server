@@ -38,6 +38,7 @@ use OCP\Files\Storage\IStorage;
 use OCP\Files\StorageInvalidException;
 use OCP\Files\StorageNotAvailableException;
 use OCP\Files\UnseekableException;
+use OCP\IConfig;
 use OCP\ITempManager;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -74,6 +75,8 @@ class View {
 	private string $fakeRoot = '';
 	private ILockingProvider $lockingProvider;
 	private bool $lockingEnabled;
+	/** Whether reads keep the file and its parents locked until the stream is closed */
+	private bool $readLocksEnabled;
 	private bool $updaterEnabled = true;
 	private UserManager $userManager;
 	private LoggerInterface $logger;
@@ -89,6 +92,7 @@ class View {
 		$this->fakeRoot = $root;
 		$this->lockingProvider = Server::get(ILockingProvider::class);
 		$this->lockingEnabled = !($this->lockingProvider instanceof NoopLockingProvider);
+		$this->readLocksEnabled = Server::get(IConfig::class)->getSystemValueBool('filelocking.read_locks', true);
 		$this->userManager = Server::get(IUserManager::class);
 		$this->logger = Server::get(LoggerInterface::class);
 	}
@@ -1058,8 +1062,14 @@ class View {
 			$mount = $this->getMount($path);
 			$internalPath = $mount->getInternalPath($this->getAbsolutePath($path));
 			$storage = $mount->getStorage();
-			if ($storage->getCache()->inCache($internalPath) && !$storage->file_exists($internalPath)) {
-				$this->writeUpdate($storage, $internalPath);
+			// the cache can also be out of sync because a parent folder is being moved
+			$this->lockFile($path, ILockingProvider::LOCK_SHARED);
+			try {
+				if ($storage->getCache()->inCache($internalPath) && !$storage->file_exists($internalPath)) {
+					$this->writeUpdate($storage, $internalPath);
+				}
+			} finally {
+				$this->unlockFile($path, ILockingProvider::LOCK_SHARED);
 			}
 		}
 		return $handle;
@@ -1203,10 +1213,22 @@ class View {
 				return false;
 			}
 
-			if (in_array('write', $hooks, true) || in_array('delete', $hooks, true) || in_array('read', $hooks, true)) {
+			$isWrite = in_array('write', $hooks, true) || in_array('delete', $hooks, true);
+			// Only the file itself, and only while it is opened: enough to never open a file that is being written
+			$lockOnlyWhileOpening = !$this->readLocksEnabled && !$isWrite && in_array('read', $hooks, true);
+			if ($lockOnlyWhileOpening) {
+				$this->lockPath($path, ILockingProvider::LOCK_SHARED);
+			} elseif ($isWrite || in_array('read', $hooks, true)) {
 				// always a shared lock during pre-hooks so the hook can read the file
 				$this->lockFile($path, ILockingProvider::LOCK_SHARED);
 			}
+			$releaseSharedLock = function () use ($path, $lockOnlyWhileOpening): void {
+				if ($lockOnlyWhileOpening) {
+					$this->unlockPath($path, ILockingProvider::LOCK_SHARED);
+				} else {
+					$this->unlockFile($path, ILockingProvider::LOCK_SHARED);
+				}
+			};
 
 			$run = $this->runHooks($hooks, $path);
 			[$storage, $internalPath] = Filesystem::resolvePath($absolutePath . $postFix);
@@ -1231,7 +1253,7 @@ class View {
 					if (in_array('write', $hooks, true) || in_array('delete', $hooks, true)) {
 						$this->unlockFile($path, ILockingProvider::LOCK_EXCLUSIVE);
 					} elseif (in_array('read', $hooks, true)) {
-						$this->unlockFile($path, ILockingProvider::LOCK_SHARED);
+						$releaseSharedLock();
 					}
 					throw $e;
 				}
@@ -1253,7 +1275,7 @@ class View {
 				}
 
 				$unlockLater = false;
-				if ($this->lockingEnabled && $operation === 'fopen' && is_resource($result)) {
+				if ($this->lockingEnabled && !$lockOnlyWhileOpening && $operation === 'fopen' && is_resource($result)) {
 					$unlockLater = true;
 					// make sure our unlocking callback will still be called if connection is aborted
 					ignore_user_abort(true);
@@ -1275,11 +1297,11 @@ class View {
 				if (!$unlockLater
 					&& (in_array('write', $hooks, true) || in_array('delete', $hooks, true) || in_array('read', $hooks, true))
 				) {
-					$this->unlockFile($path, ILockingProvider::LOCK_SHARED);
+					$releaseSharedLock();
 				}
 				return $result;
 			} else {
-				$this->unlockFile($path, ILockingProvider::LOCK_SHARED);
+				$releaseSharedLock();
 			}
 		}
 		return null;
