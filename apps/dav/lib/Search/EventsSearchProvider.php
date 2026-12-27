@@ -185,7 +185,7 @@ class EventsSearchProvider extends ACalendarSearchProvider implements IFiltering
 			} else {
 				$calendar = $subscriptionsById[$searchResult['calendarid']];
 			}
-			$subline = $this->generateSubline($component, $calendar);
+			$subline = $this->generateSubline($component, $calendar, $user->getUID());
 			$resourceUrl = $this->getDeepLinkToCalendarApp($calendar['principaluri'], $calendar['uri'], $searchResult['uri']);
 			$result = new SearchResultEntry('', $title, $subline, $resourceUrl, 'icon-calendar-dark', false);
 
@@ -318,12 +318,18 @@ class EventsSearchProvider extends ACalendarSearchProvider implements IFiltering
 			. $calendarObjectUri;
 	}
 
-	protected function generateSubline(Component $eventComponent, array $calendarInfo): string {
+	protected function generateSubline(Component $eventComponent, array $calendarInfo, string $userId): string {
 		$dtStart = $eventComponent->DTSTART;
 		$dtEnd = $this->getDTEndForEvent($eventComponent);
 		$isAllDayEvent = $dtStart instanceof Property\ICalendar\Date;
-		$startDateTime = new \DateTime($dtStart->getDateTime()->format(\DateTimeInterface::ATOM));
-		$endDateTime = new \DateTime($dtEnd->getDateTime()->format(\DateTimeInterface::ATOM));
+		if ($isAllDayEvent) {
+			// All-day dates must not be shifted into another timezone.
+			$startDateTime = new \DateTime($dtStart->getDateTime()->format(\DateTimeInterface::ATOM));
+			$endDateTime = new \DateTime($dtEnd->getDateTime()->format(\DateTimeInterface::ATOM));
+		} else {
+			$startDateTime = $this->getDateTimeInUserTimeZone($dtStart, $userId);
+			$endDateTime = $this->getDateTimeInUserTimeZone($dtEnd, $userId);
+		}
 
 		if ($isAllDayEvent) {
 			$endDateTime->modify('-1 day');
