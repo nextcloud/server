@@ -12,8 +12,6 @@ use Psr\Log\LoggerInterface;
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-require_once __DIR__ . '/lib/versioncheck.php';
-
 try {
 	require_once __DIR__ . '/lib/base.php';
 

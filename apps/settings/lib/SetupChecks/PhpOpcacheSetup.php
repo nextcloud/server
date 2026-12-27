@@ -79,6 +79,10 @@ class PhpOpcacheSetup implements ISetupCheck {
 				$level = 'error';
 			}
 
+			if ($this->hasChangedPreloadedScripts($status ?: [])) {
+				$recommendations[] = $this->l10n->t('The code of Nextcloud was changed after PHP was started, but PHP keeps using the preloaded code from before. Restart PHP, for example the PHP-FPM service, after every change.');
+			}
+
 			// Check whether OPcache is full, which can be either the overall OPcache size or limit of cached keys reached.
 			// If the limit of cached keys has been reached, num_cached_keys equals max_cached_keys. The recommendation contains this value instead of opcache.max_accelerated_files, since the effective limit is a next higher prime number: https://www.php.net/manual/en/opcache.configuration.php#ini.opcache.max-accelerated-files
 			// Else, the remaining $status['memory_usage']['free_memory'] was too low to store another script. Aside of used_memory, this can be also due to wasted_memory, remaining cache keys from scripts changed on disk.
@@ -118,6 +122,24 @@ class PhpOpcacheSetup implements ISetupCheck {
 		}
 
 		return [$level, $recommendations];
+	}
+
+	/**
+	 * Preloaded scripts are never checked for changes by OPcache
+	 */
+	private function hasChangedPreloadedScripts(array $opcacheStatus): bool {
+		$startTime = $opcacheStatus['opcache_statistics']['start_time'] ?? 0;
+		foreach ($opcacheStatus['preload_statistics']['scripts'] ?? [] as $script) {
+			if (!str_starts_with($script, \OC::$SERVERROOT . '/')) {
+				continue;
+			}
+			// Archives and package managers restore an old modification time, but never the change time
+			$changeTime = @filectime($script);
+			if ($changeTime === false || $changeTime > $startTime) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	#[\Override]

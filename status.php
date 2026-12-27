@@ -8,8 +8,6 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-require_once __DIR__ . '/lib/versioncheck.php';
-
 use OC\SystemConfig;
 use OCP\Defaults;
 use OCP\Server;
