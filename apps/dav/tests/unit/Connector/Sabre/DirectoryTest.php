@@ -11,22 +11,30 @@ namespace OCA\DAV\Tests\unit\Connector\Sabre;
 
 use OC\Files\FileInfo;
 use OC\Files\Filesystem;
+use OC\Files\Mount\HomeMountPoint;
+use OC\Files\Node\File;
 use OC\Files\Node\Folder;
 use OC\Files\Node\Node;
 use OC\Files\Storage\Wrapper\Quota;
 use OC\Files\View;
+use OCA\DAV\Connector\Sabre\CachingTree;
 use OCA\DAV\Connector\Sabre\Directory;
 use OCA\DAV\Connector\Sabre\Exception\Forbidden;
 use OCA\DAV\Connector\Sabre\Exception\InvalidPath;
 use OCA\DAV\Connector\Sabre\Exception\StorageNotAvailable;
+use OCA\DAV\Storage\PublicShareWrapper;
 use OCA\Files_Sharing\External\Storage;
 use OCP\Constants;
 use OCP\Files\ForbiddenException;
 use OCP\Files\InvalidPathException;
 use OCP\Files\Mount\IMountPoint;
+use OCP\Files\Mount\ISharedMountPoint;
+use OCP\Files\Storage\ISharedStorage;
 use OCP\Files\Storage\IStorage;
 use OCP\Files\StorageNotAvailableException;
 use OCP\Lock\ILockingProvider;
+use OCP\Share\IShare;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Sabre\DAV\Exception\NotFound;
@@ -366,6 +374,108 @@ class DirectoryTest extends \Test\TestCase {
 		$dir->getChild('.');
 	}
 
+	public static function ancestorProvider(): array {
+		return [
+			'virtual conversation folder' => [true],
+			'hidden team folder' => [false, 'team'],
+			'orphan inside a share' => [false, 'inside'],
+			'missing parent of a user share' => [false, 'user'],
+			'parent on another storage' => [false, 'external'],
+			'existing but hidden home folder' => [false, 'exists'],
+			'unreadable attachment' => [false, 'leaf'],
+			'non-share storage' => [false, 'storage'],
+			'room share without read access' => [false, 'share'],
+			'unreadable mount root' => [false, 'mount'],
+			'unreadable higher ancestor' => [false, 'ancestor'],
+			'second missing ancestor' => [false, 'missing'],
+		];
+	}
+
+	#[DataProvider('ancestorProvider')]
+	public function testGetNodeForPathWithMissingAncestor(bool $allowed, string $case = 'room'): void {
+		$root = $this->createStub(Folder::class);
+		$root->method('getPath')->willReturn('/user/files');
+		$root->method('getStorage')->willReturn($this->storage);
+		$root->method('isReadable')->willReturn(true);
+		$path = 'Talk/conversation/sender/attachment';
+		$target = $this->createStub(File::class);
+		$root->method('get')->willReturn($target);
+		$target->method('getPath')->willReturn('/user/files/' . $path);
+		$target->method('getMimeType')->willReturn('text/plain');
+		$target->method('isReadable')->willReturn($case !== 'leaf');
+
+		$mount = $case === 'team'
+			? $this->createStub(IMountPoint::class)
+			: $this->createStubForIntersectionOfInterfaces([IMountPoint::class, ISharedMountPoint::class]);
+		$mount->method('getMountPoint')->willReturn($case === 'inside' ? '/user/files/Talk/' : '/user/files/Talk/conversation/sender/');
+		$target->method('getMountPoint')->willReturn($mount);
+		$storage = $this->createStub(ISharedStorage::class);
+		$storage->method('instanceOfStorage')->willReturn($case !== 'storage');
+		$share = $this->createStub(IShare::class);
+		$share->method('getShareType')->willReturn($case === 'user' ? IShare::TYPE_USER : IShare::TYPE_ROOM);
+		$share->method('getPermissions')->willReturn($case === 'share' ? 0 : Constants::PERMISSION_READ);
+		$storage->method('getShare')->willReturn($share);
+		$target->method('getStorage')->willReturn($storage);
+
+		$this->view->method('getRelativePath')->willReturnCallback(static fn (string $p) => substr($p, strlen('/user/files')));
+		$this->view->method('getAbsolutePath')->willReturnCallback(static fn (string $p) => '/user/files' . $p);
+		$this->view->method('getMount')->willReturn($this->createStub($case === 'external' ? IMountPoint::class : HomeMountPoint::class));
+		$this->view->method('file_exists')->willReturn($case === 'exists');
+		$sender = $this->createStub(Folder::class);
+		$sender->method('isReadable')->willReturn($case !== 'mount');
+		$talk = $this->createStub(Folder::class);
+		$talk->method('isReadable')->willReturn($case !== 'ancestor');
+		$this->view->method('getFileInfo')->willReturnMap([
+			['/Talk/conversation/sender', false, $sender],
+			['/Talk/conversation', false, false],
+			['/Talk', false, $case === 'missing' ? false : $talk],
+		]);
+
+		$tree = new CachingTree(new Directory($this->view, $root));
+		$directory = new Directory($this->view, $root, $tree);
+		if ($allowed) {
+			$node = $directory->getNodeForPath($path);
+			$this->assertSame($target, $node->getNode());
+			$this->assertSame($node, $tree->getNodeForPath($path));
+			return;
+		}
+
+		try {
+			$directory->getNodeForPath($path);
+			$this->fail('The inaccessible path resolved');
+		} catch (NotFound) {
+			$this->expectException(NotFound::class);
+			$tree->getNodeForPath($path);
+		}
+	}
+
+	public function testGetNodeForPathInFileDrop(): void {
+		$share = $this->createStub(IShare::class);
+		$share->method('getPermissions')->willReturn(Constants::PERMISSION_CREATE);
+		$storage = $this->createStub(PublicShareWrapper::class);
+		$storage->method('instanceOfStorage')->willReturn(true);
+		$storage->method('getShare')->willReturn($share);
+		$root = $this->createStub(Folder::class);
+		$root->method('getPath')->willReturn('/');
+		$root->method('getStorage')->willReturn($storage);
+		$root->method('isReadable')->willReturn(false);
+		$folder = $this->createStub(Folder::class);
+		$folder->method('getPath')->willReturn('/nickname/subfolder');
+		$folder->method('getMimeType')->willReturn(FileInfo::MIMETYPE_FOLDER);
+		$file = $this->createStub(File::class);
+		$file->method('getMimeType')->willReturn('text/plain');
+		$root->method('get')->willReturnMap([
+			['nickname/subfolder', $folder],
+			['nickname/file', $file],
+		]);
+		$this->view->method('getRelativePath')->willReturnArgument(0);
+
+		$directory = new Directory($this->view, $root);
+		$this->assertSame($folder, $directory->getNodeForPath('nickname/subfolder')->getNode());
+		$this->expectException(NotFound::class);
+		$directory->getNodeForPath('nickname/file');
+	}
+
 	public function testGetNodeForPath(): void {
 		$directoryNode = $this->createMock(Folder::class);
 		$pathNode = $this->createMock(Folder::class);
@@ -405,9 +515,6 @@ class DirectoryTest extends \Test\TestCase {
 			->method('getFileInfo')
 			->willReturn($pathParentNode);
 
-		$pathParentNode->expects($this->exactly(2))
-			->method('getPath')
-			->willReturnOnConsecutiveCalls('/my/deep', '/my');
 		$pathParentNode->expects($this->exactly(2))
 			->method('isReadable')
 			->willReturn(true);
@@ -455,9 +562,6 @@ class DirectoryTest extends \Test\TestCase {
 			->method('getFileInfo')
 			->willReturn($pathParentNode);
 
-		$pathParentNode->expects($this->exactly(2))
-			->method('getPath')
-			->willReturnOnConsecutiveCalls('/my/deep', '/my');
 		$pathParentNode->expects($this->exactly(2))
 			->method('isReadable')
 			->willReturnOnConsecutiveCalls(true, false);
