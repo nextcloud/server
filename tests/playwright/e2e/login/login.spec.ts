@@ -29,6 +29,17 @@ const test = baseTest.extend<{
 })
 
 test.describe('Login', () => {
+	test('keeps the footer separate from the login box on short screens', async ({ page }) => {
+		await page.setViewportSize({ width: 800, height: 480 })
+		const loginPage = new LoginPage(page)
+		await loginPage.goto()
+		await expect(loginPage.usernameInput()).toBeVisible()
+
+		const bottom = await page.locator('.login-box').evaluate(el => el.getBoundingClientRect().bottom)
+		const top = await page.getByRole('contentinfo').evaluate(el => el.getBoundingClientRect().top)
+		expect(top).toBeGreaterThan(bottom)
+	})
+
 	test('successful login lands on the dashboard', async ({ page, user }) => {
 		const loginPage = new LoginPage(page)
 		await loginPage.goto()
