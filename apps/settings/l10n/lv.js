@@ -156,6 +156,7 @@ OC.L10N.register(
     "Current password" : "Pašreizējā parole",
     "Next" : "Nākamā",
     "Apply" : "Apstiprināt",
+    "School" : "Skola",
     "Contact" : "Kontaktpersona",
     "The file must be a PNG or JPG" : "Datnei jābūt PNG vai JPG",
     "Unable to update date of birth" : "Nevarēja atjaunināt dzimšanas datumu",
