@@ -1,0 +1,2 @@
+import{a as r}from"./it-DP_ItYIg.chunk.mjs";import{l as n}from"./xhr-request-BE2kRF46.chunk.mjs";import"./tr-DLiwLBu1.chunk.mjs";import"./th-Bs3QXW76.chunk.mjs";import"./sl-DW5yuihT.chunk.mjs";import"./mr-CY-iN8t9.chunk.mjs";window.addEventListener("DOMContentLoaded",async()=>{try{n.debug("Running web cron"),await window.fetch(`${r()}/cron.php`),n.debug("Web cron successful")}catch(o){n.debug("Running web cron failed",{error:o})}});
+//# sourceMappingURL=core-ajax-cron.mjs.map

@@ -1,0 +1,365 @@
+/*!
+ * SPDX-FileCopyrightText: 2016-2024 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+@use 'variables.scss';
+
+@media screen and (width < #{variables.$breakpoint-mobile}) {
+	// Make the body full width on mobile
+	:root {
+		--body-container-margin: 0px !important;
+		--body-container-radius: 0px !important;
+	}
+}
+
+
+html {
+	width: 100%;
+	height: 100%;
+	position: absolute;
+	// color-background-plain should always be defined.
+	background-color: var(--color-background-plain, var(--color-main-background));
+}
+
+body {
+	// Legacy variables deprecated in Nextcloud 20 - to be removed soon
+	--color-text-light: var(--color-main-text);
+	--color-text-lighter: var(--color-text-maxcontrast);
+
+	// color-background-plain should always be defined.
+	background-color: var(--color-background-plain, var(--color-main-background));
+	// user background, or plain color
+	background-image: var(--image-background);
+	background-size: cover;
+	background-position: center;
+	position: fixed;
+	width: 100%;
+	height: calc(100vh - env(safe-area-inset-bottom));
+}
+
+/* BASE STYLING ------------------------------------------------------------ */
+// no h1 allowed since h1 = logo
+h2,
+h3,
+h4,
+h5,
+h6 {
+	font-weight: 600;
+	line-height: 1.5;
+	margin-top: 24px;
+	margin-bottom: 12px;
+	color: var(--color-main-text);
+}
+
+h2 {
+	font-size: 1.8em;
+}
+
+h3 {
+	font-size: 1.6em;
+}
+
+h4 {
+	font-size: 1.4em;
+}
+
+h5 {
+	font-size: 1.25em;
+}
+
+h6 {
+	font-size: 1.1em;
+}
+
+/* do not use italic typeface style, instead lighter color */
+em {
+	font-style: normal;
+	color: var(--color-text-maxcontrast);
+}
+
+dl {
+	padding: 12px 0;
+}
+
+dt,
+dd {
+	display: inline-block;
+	padding: 12px;
+	padding-inline-start: 0;
+}
+
+dt {
+	width: 130px;
+	white-space: nowrap;
+	text-align: end;
+}
+
+kbd {
+	padding: 4px 10px;
+	border: 1px solid #ccc;
+	box-shadow: 0 1px 0 rgba(0, 0, 0, .2);
+	border-radius: var(--border-radius);
+	display: inline-block;
+	white-space: nowrap;
+}
+
+
+/* APP STYLING ------------------------------------------------------------ */
+
+#content[class*='app-'] * {
+	box-sizing: border-box;
+}
+
+/* CONTENT  --------------------------------------------------------- */
+#content {
+	box-sizing: border-box;
+	position: static;
+	margin: var(--body-container-margin);
+	margin-top: var(--header-height);
+	padding: 0;
+	display: flex;
+	width: calc(100% - var(--body-container-margin) * 2);
+	height: var(--body-height);
+	border-radius: var(--body-container-radius);
+	overflow: clip;
+
+	&:not(.with-sidebar--full) {
+		position: fixed;
+	}
+}
+
+@media only screen and (width < #{variables.$breakpoint-mobile}) {
+	#content {
+		border-start-start-radius: var(--border-radius-large);
+		border-start-end-radius: var(--border-radius-large);
+	}
+}
+
+/* GENERAL SECTION ------------------------------------------------------------ */
+.section {
+	display: block;
+	padding: 30px;
+	margin-bottom: 24px;
+	&.hidden {
+		display: none !important;
+	}
+	/* slight position correction of checkboxes and radio buttons */
+	input {
+		&[type='checkbox'],
+		&[type='radio'] {
+			vertical-align: -2px;
+			margin-inline-end: 4px;
+		}
+	}
+}
+
+.sub-section {
+	position: relative;
+	margin-top: 10px;
+	margin-inline-start: 27px;
+	margin-bottom: 10px;
+}
+
+.v-popper__inner div.open > ul {
+	> li > a > span.action-link__icon,
+	> li > a > span.action-router__icon,
+	> li > a > img {
+		filter: var(--background-invert-if-dark);
+
+		// We do not want to invert the color of the user_status emoji:
+		// https://github.com/nextcloud/nextcloud-vue/blob/8899087f8f8d45e0ed744bde9faa00b625a21905/src/components/NcAvatar/NcAvatar.vue#L495
+		&[src^="data"] {
+			filter: none;
+		}
+	}
+}
+
+/* CONTENT LIST ------------------------------------------------------------ */
+.app-content-list {
+	position: -webkit-sticky;
+	position: relative;
+	top: 0;
+	border-inline-end: 1px solid var(--color-border);
+	display: flex;
+	flex-direction: column;
+	transition: transform 250ms ease-in-out;
+	min-height: 100%;
+	max-height: 100%;
+	overflow-y: auto;
+	overflow-x: hidden;
+	flex: 1 1 variables.$list-min-width;
+	min-width: variables.$list-min-width;
+	max-width: variables.$list-max-width;
+
+	/* Default item */
+	.app-content-list-item {
+		position: relative;
+		height: 68px;
+		cursor: pointer;
+		padding: 10px 7px;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		flex: 0 0 auto;
+
+		/* Icon fixes */
+		&,
+		> .app-content-list-item-menu {
+			> [class^='icon-'],
+			> [class*=' icon-'] {
+				order: 4;
+				width: 24px;
+				height: 24px;
+				margin: -7px; // right padding of item
+				padding: 22px;
+				opacity: .3;
+				cursor: pointer;
+				&:hover,
+				&:focus {
+					opacity: .7;
+				}
+				&[class^='icon-star'],
+				&[class*=' icon-star'] {
+					opacity: .7;
+					&:hover,
+					&:focus {
+						opacity: 1 ;
+					}
+
+				}
+				&.icon-starred {
+					opacity: 1 ;
+				}
+			}
+		}
+
+		&:hover,
+		&:focus,
+		&.active {
+			background-color: var(--color-background-dark);
+			// display checkbox on hover/focus/active
+			.app-content-list-item-checkbox.checkbox + label {
+				display: flex;
+			}
+		}
+
+		.app-content-list-item-checkbox.checkbox + label,
+		.app-content-list-item-star {
+			position: absolute;
+			height: 40px;
+			width: 40px;
+			z-index: 50;
+		}
+
+		.app-content-list-item-checkbox.checkbox {
+			&:checked,
+			&:hover,
+			&:focus,
+			&.active {
+				+ label {
+					// display checkbox if checked
+					display: flex;
+					// if checked, lower the opacity of the avatar
+					+ .app-content-list-item-icon {
+						opacity: .7;
+					}
+				}
+			}
+			+ label {
+				top: 14px;
+				inset-inline-start: 7px;
+				// hidden by default, only chown on hover-focus or if checked
+				display: none;
+				&::before {
+					margin: 0;
+				}
+				/* Hide the star, priority to the checkbox */
+				~ .app-content-list-item-star {
+					display: none;
+				}
+			}
+		}
+
+		.app-content-list-item-star {
+			display: flex;
+			top: 10px;
+			inset-inline-start: 32px;
+			background-size: 16px;
+			height: 20px;
+			width: 20px;
+			margin: 0;
+			padding: 0;
+		}
+
+		.app-content-list-item-icon {
+			position: absolute;
+			display: inline-block;
+			height: 40px;
+			width: 40px;
+			line-height: 40px;
+			border-radius: 50%;
+			vertical-align: middle;
+			margin-inline-end: 10px;
+			color: #fff;
+			text-align: center;
+			font-size: 1.5em;
+			text-transform: capitalize;
+			object-fit: cover;
+			user-select: none;
+			cursor: pointer;
+			top: 50%;
+			margin-top: -20px;
+		}
+
+		.app-content-list-item-line-one,
+		.app-content-list-item-line-two {
+			display: block;
+			padding-inline: 50px 10px;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			order: 1;
+			flex: 1 1 0px;
+			cursor: pointer;
+		}
+
+		.app-content-list-item-line-two {
+			opacity: .5;
+			order: 3;
+			flex: 1 0;
+			flex-basis: calc(100% - var(--default-clickable-area));
+		}
+
+		.app-content-list-item-details {
+			order: 2;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			max-width: 100px;
+			opacity: .5;
+			font-size: 80%;
+			user-select: none;
+		}
+
+		.app-content-list-item-menu {
+			order: 4;
+			position: relative;
+			.popovermenu {
+				margin: 0;
+				// action icon have -7px margin
+				// default popover is normally 5px
+				inset-inline-end: -2px;
+			}
+		}
+	}
+	&.selection .app-content-list-item-checkbox.checkbox + label {
+		display: flex;
+	}
+}
+
+.button.primary.skip-navigation:focus-visible {
+	box-shadow: 0 0 0 4px var(--color-main-background) !important;
+	outline: 2px solid var(--color-main-text) !important;
+}

@@ -1,0 +1,2 @@
+import{l as t}from"./logger-Blo13gS3.chunk.mjs";import"./sl-DW5yuihT.chunk.mjs";import"./tr-DLiwLBu1.chunk.mjs";import"./it-DP_ItYIg.chunk.mjs";import"./th-Bs3QXW76.chunk.mjs";import"./mr-CY-iN8t9.chunk.mjs";class r{#i=new Map;registerHandler(i){this.#i.has(i.id)&&t.warn(`Auth mechanism handler with id '${i.id}' is already registered`),this.#i.set(i.id,i)}getHandler(i){return this.#i.values().find(e=>e.enabled(i))}}window.OCA.FilesExternal??={},window.OCA.FilesExternal.AuthMechanism=new r;
+//# sourceMappingURL=files_external-init_settings.mjs.map

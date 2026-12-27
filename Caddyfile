@@ -1,0 +1,119 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# THIS IS AN EXPERIMENTAL FEATURE
+# DO NOT USE THIS IN PRODUCTION, YOU HAVE BEEN WARNED.
+{
+	metrics
+	frankenphp {
+		max_threads auto
+		max_requests 100
+		php_ini memory_limit 512M
+
+		worker {
+			num 2
+			file index.php
+			watch lib/**/*.php
+			watch config/**/*.php
+			watch apps/**/*.php
+			watch apps-*/**/*.php
+			watch core/**/*.php
+			watch 3rdparty/**/*.php
+			watch *.php
+
+			match /index.php/*
+			max_consecutive_failures -1
+		}
+		worker {
+			num 2
+			file remote.php
+			match /remote.php/*
+			watch lib/**/*.php
+			watch config/**/*.php
+			watch apps/**/*.php
+			watch apps-*/**/*.php
+			watch core/**/*.php
+			watch 3rdparty/**/*.php
+			watch *.php
+			max_consecutive_failures -1
+		}
+		worker {
+			num 2
+			file ocs/v1.php
+			match /ocs/v1.php/*
+			match /ocs/v2.php/*
+			watch lib/**/*.php
+			watch config/**/*.php
+			watch apps/**/*.php
+			watch apps-*/**/*.php
+			watch core/**/*.php
+			watch 3rdparty/**/*.php
+			watch *.php
+			max_consecutive_failures -1
+		}
+	}
+}
+
+{$SERVER_NAME:localhost} {
+	php_server {
+		# Keeps /index.php out of Nextcloud's generated URLs, matching the pretty-URL rewrite below.
+		env front_controller_active true
+	}
+
+	log {
+		level ERROR
+		output stderr
+	}
+
+	encode gzip
+
+	# Wrapped in route{} so these all run in the order written, regardless of Caddy's
+	# default directive ordering: the specific rewrites and the forbidden-path block
+	# must be evaluated before the catch-all pretty-URL rewrite below.
+	route {
+		redir /.well-known/carddav /remote.php/dav 301
+		redir /.well-known/caldav /remote.php/dav 301
+
+		# Rule: Prevent access to non-public files and directories
+		@forbidden {
+			path_regexp ^/(?:build|tests|config|lib|3rdparty|templates|data)(?:$|/)
+		}
+		respond @forbidden 404
+
+		# Rule: Prevent access to dotfiles and other non-public files (RE2 has no lookahead, so .well-known is excluded separately)
+		@forbiddenPrefix {
+			path_regexp ^/(?:\.|autotest|occ|issue|indie|db_|console|README)
+			not path /.well-known/*
+		}
+		respond @forbiddenPrefix 404
+
+		# Rule: Maps most RFC 8615 compliant well-known URIs to our main frontend controller (/index.php) by default
+		@wellKnown {
+			path /.well-known/*
+			not path /.well-known/acme-challenge/* /.well-known/pki-validation/*
+		}
+		rewrite @wellKnown /index.php{path}
+
+		rewrite /ocm-provider /index.php{path}
+		rewrite /ocm-provider/ /index.php{path}
+
+		# Rule: Only the entry points may be executed directly, any other PHP script is handled by the front controller
+		@phpNotEntryPoint {
+			path_regexp \.php(?:$|/)
+			not path_regexp ^/(?:index|remote|public|cron|core/ajax/update|status|ocs/v[12]|updater/.+|ocs-provider/.+|.+/richdocumentscode(?:_arm64)?/proxy)\.php(?:$|/)
+		}
+		rewrite @phpNotEntryPoint /index.php{path}
+
+		# Pretty URLs: rewrite anything that isn't already destined for a PHP entry point
+		# and doesn't correspond to an existing static file (assets, etc.) to the
+		# front controller, so /login works instead of only /index.php/login.
+		# "/" is left to php_server's index fallback: rewritten to /index.php/, the file
+		# server would return index.php's source instead of executing it.
+		@prettyUrl {
+			not path /
+			not path_regexp \.php(?:$|/)
+			not file
+		}
+		rewrite @prettyUrl /index.php{path}
+	}
+}

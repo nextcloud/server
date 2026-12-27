@@ -1,0 +1,88 @@
+<?php
+
+/**
+ * SPDX-FileCopyrightText: 2019-2024 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-FileCopyrightText: 2016 ownCloud, Inc.
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+namespace OCA\Settings\Controller;
+
+use OC\AppFramework\Http;
+use OC\IntegrityCheck\Checker;
+use OCA\Settings\Settings\Admin\Overview;
+use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http\Attribute\AuthorizedAdminSetting;
+use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\Attribute\OpenAPI;
+use OCP\AppFramework\Http\DataDisplayResponse;
+use OCP\AppFramework\Http\DataResponse;
+use OCP\AppFramework\Http\RedirectResponse;
+use OCP\IRequest;
+use OCP\IURLGenerator;
+use OCP\SetupCheck\ISetupCheckManager;
+
+#[OpenAPI(scope: OpenAPI::SCOPE_IGNORE)]
+class CheckSetupController extends Controller {
+	public function __construct(
+		$appName,
+		IRequest $request,
+		private IURLGenerator $urlGenerator,
+		private Checker $checker,
+		private ISetupCheckManager $setupCheckManager,
+	) {
+		parent::__construct($appName, $request);
+	}
+
+	#[NoCSRFRequired]
+	#[NoAdminRequired]
+	public function setupCheckManager(): DataResponse {
+		return new DataResponse($this->setupCheckManager->runAll());
+	}
+
+	#[NoCSRFRequired]
+	#[AuthorizedAdminSetting(settings: Overview::class)]
+	public function rescanFailedIntegrityCheck(): RedirectResponse {
+		$this->checker->runInstanceVerification();
+		return new RedirectResponse(
+			$this->urlGenerator->linkToRoute('settings.AdminSettings.index', ['section' => 'overview'])
+		);
+	}
+
+	#[NoCSRFRequired]
+	#[AuthorizedAdminSetting(settings: Overview::class)]
+	public function getFailedIntegrityCheckFiles(): DataDisplayResponse {
+		if (!$this->checker->isCodeCheckEnforced()) {
+			return new DataDisplayResponse('Integrity checker has been disabled. Integrity cannot be verified.');
+		}
+
+		$completeResults = $this->checker->getResults();
+
+		if ($completeResults === null) {
+			return new DataDisplayResponse('Integrity checker has not been run. Integrity information not available.');
+		}
+
+		if (!empty($completeResults)) {
+			$formattedTextResponse = json_encode($completeResults, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR);
+		} else {
+			$formattedTextResponse = 'No errors have been found.';
+		}
+
+		return new DataDisplayResponse(
+			$formattedTextResponse,
+			Http::STATUS_OK,
+			[
+				'Content-Type' => 'text/plain',
+			]
+		);
+	}
+
+	/**
+	 * @return DataResponse
+	 */
+	#[AuthorizedAdminSetting(settings: Overview::class)]
+	public function check() {
+		return new DataResponse($this->setupCheckManager->runAll());
+	}
+}
