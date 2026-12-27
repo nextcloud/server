@@ -178,6 +178,27 @@ class DecryptAllTest extends TestCase {
 		);
 	}
 
+	public function testDecryptAllWithoutEncryptionModule(): void {
+		$this->encryptionManager->expects($this->once())
+			->method('getEncryptionModules')
+			->willReturn([]);
+
+		$messages = [];
+		$this->outputInterface->method('writeln')
+			->willReturnCallback(function (string $message) use (&$messages): void {
+				$messages[] = $message;
+			});
+
+		$this->userManager->expects($this->never())->method('getBackends');
+		$this->view->expects($this->never())->method('copy');
+
+		$this->assertFalse(
+			$this->instance->decryptAll($this->inputInterface, $this->outputInterface)
+		);
+		$this->assertContains('No encryption module is available, so encrypted files cannot be decrypted.', $messages);
+		$this->assertNotContains('all files could be decrypted successfully!', $messages);
+	}
+
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataTestDecryptAllUsersFiles')]
 	public function testDecryptAllUsersFiles($user): void {
 		/** @var DecryptAll&MockObject $instance */
