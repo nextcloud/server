@@ -12,6 +12,7 @@ use OC\Hooks\PublicEmitter;
 use OC\Lockdown\LockdownManager;
 use OC\Settings\AuthorizedGroupMapper;
 use OC\SubAdmin;
+use OC\User\Database as UserDatabase;
 use OCA\Settings\Settings\Admin\Users;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Group\Backend\IBatchMethodsBackend;
@@ -407,6 +408,11 @@ class Manager extends PublicEmitter implements IGroupManager {
 		$groupUsers = [];
 
 		if (!empty($search)) {
+			$databaseBackend = $this->getDatabaseUserBackend();
+			if ($databaseBackend !== null && $group instanceof Group && $group->isDatabaseGroup()) {
+				return $this->searchDatabaseGroup($databaseBackend, $group, $search, $limit, (int)$offset);
+			}
+
 			// only user backends have the capability to do a complex search for users
 			$searchOffset = 0;
 			$searchLimit = $limit * 100;
@@ -438,6 +444,49 @@ class Manager extends PublicEmitter implements IGroupManager {
 			$matchingUsers[$groupUser->getUID()] = $groupUser->getDisplayName();
 		}
 		return $matchingUsers;
+	}
+
+	/**
+	 * Search the members of a group that is only stored in the database.
+	 * Members without a display name are listed by their user id. The members are sorted in
+	 * blocks of 100 pages, so that the pages of a search neither overlap nor leave out members.
+	 *
+	 * @return array<array-key, string> Display names indexed by user id
+	 */
+	private function searchDatabaseGroup(UserDatabase $backend, Group $group, string $search, ?int $limit, int $offset): array {
+		if (!$limit) {
+			return [];
+		}
+
+		$blockSize = $limit * 100;
+		$maxResults = ceil(($offset + $limit) / $blockSize) * $blockSize;
+		$isLimited = $limit > 0 && $maxResults < PHP_INT_MAX;
+		$displayNames = $backend->getDisplayNamesInGroup($group->getGID(), $search, $isLimited ? (int)$maxResults : null);
+		foreach ($displayNames as $uid => $displayName) {
+			if (empty($displayName)) {
+				$displayNames[$uid] = (string)$uid;
+			}
+		}
+
+		$sorted = [];
+		foreach (array_chunk($displayNames, $isLimited ? $blockSize : PHP_INT_MAX, true) as $block) {
+			uasort($block, strcasecmp(...));
+			$sorted += $block;
+		}
+
+		return array_slice($sorted, $offset, $limit === -1 ? null : $limit, true);
+	}
+
+	/**
+	 * Get the user backend if all users of the instance are stored in the database
+	 */
+	private function getDatabaseUserBackend(): ?UserDatabase {
+		$backends = array_values($this->userManager->getBackends());
+		if (count($backends) === 1 && $backends[0]::class === UserDatabase::class) {
+			return $backends[0];
+		}
+
+		return null;
 	}
 
 	/**
