@@ -718,9 +718,9 @@ class SetupManager implements ISetupManager {
 	}
 
 	/**
-	 * @param string $path
 	 * @param string[] $providers
 	 */
+	#[Override]
 	public function setupForProvider(string $path, array $providers): void {
 		$user = $this->getUserForPath($path);
 		if (!$user) {
@@ -756,6 +756,11 @@ class SetupManager implements ISetupManager {
 		$this->eventLogger->start('fs:setup:user:providers', 'Setup filesystem for ' . implode(', ', $providers));
 
 		$this->oneTimeUserSetup($user);
+
+		if (!$this->lockdownManager->canAccessFilesystem()) {
+			$this->eventLogger->end('fs:setup:user:providers');
+			return;
+		}
 
 		// home providers are always used
 		$providers = array_filter($providers, function (string $provider) {

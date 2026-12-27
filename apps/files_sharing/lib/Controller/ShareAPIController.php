@@ -21,6 +21,7 @@ use OCA\Federation\TrustedServers;
 use OCA\Files\TokenScopes as FilesTokenScopes;
 use OCA\Files_Sharing\Exceptions\SharingRightsException;
 use OCA\Files_Sharing\External\Storage;
+use OCA\Files_Sharing\MountProvider;
 use OCA\Files_Sharing\ResponseDefinitions;
 use OCA\Files_Sharing\SharedStorage;
 use OCA\Files_Sharing\TokenScopes as SharingTokenScopes;
@@ -42,6 +43,7 @@ use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\InvalidPathException;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Files\Mount\IShareOwnerlessMount;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
@@ -112,6 +114,7 @@ class ShareAPIController extends OCSController {
 		private IMailer $mailer,
 		private ITagManager $tagManager,
 		private IEmailValidator $emailValidator,
+		private ISetupManager $setupManager,
 		private ?TrustedServers $trustedServers,
 		private ?string $userId = null,
 	) {
@@ -871,6 +874,11 @@ class ShareAPIController extends OCSController {
 		$filteredShares = array_filter($shares, function (IShare $share) {
 			return $share->getShareOwner() !== $this->userId && $share->getSharedBy() !== $this->userId;
 		});
+
+		if ($node === null && count($filteredShares) > 1) {
+			// The mount of every share is needed below, so set them up together instead of one by one
+			$this->setupManager->setupForProvider('/' . $this->userId . '/files', [MountProvider::class]);
+		}
 
 		$formatted = [];
 		foreach ($filteredShares as $share) {
