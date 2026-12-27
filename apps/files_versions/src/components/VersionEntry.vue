@@ -77,7 +77,7 @@
 		<!-- Actions -->
 		<template #actions>
 			<NcActionButton
-				v-if="enableLabeling && hasUpdatePermissions"
+				v-if="enableLabeling && hasWritePermissions"
 				data-cy-files-versions-version-action="label"
 				:closeAfterClick="true"
 				@click="labelUpdate">
@@ -97,7 +97,7 @@
 				{{ t('files_versions', 'Compare to current version') }}
 			</NcActionButton>
 			<NcActionButton
-				v-if="!isCurrent && hasUpdatePermissions"
+				v-if="!isCurrent && hasWritePermissions"
 				data-cy-files-versions-version-action="restore"
 				:closeAfterClick="true"
 				@click="restoreVersion">
@@ -236,11 +236,11 @@ const enableDeletion = computed(() => {
 })
 
 const hasDeletePermissions = computed(() => {
-	return hasPermission(props.node, Permission.DELETE)
+	return hasPermission(props.node, Permission.WRITE) && hasPermission(props.node, Permission.DELETE)
 })
 
-const hasUpdatePermissions = computed(() => {
-	return hasPermission(props.node, Permission.UPDATE)
+const hasWritePermissions = computed(() => {
+	return hasPermission(props.node, Permission.WRITE)
 })
 
 const isDownloadable = computed(() => {
