@@ -38,6 +38,7 @@ use OCP\Files\Events\Node\NodeRenamedEvent;
 use OCP\Files\Events\Node\NodeTouchedEvent;
 use OCP\Files\Events\Node\NodeWrittenEvent;
 use OCP\Files\File;
+use OCP\Files\FileInfo;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
@@ -159,7 +160,7 @@ class TrashBackendTest extends \Test\TestCase {
 		$this->assertTrue($item->isRootItem());
 		$this->assertSame($deletedTime, (int)$item->getMtime());
 		$this->assertSame('text/plain', $item->getMimetype());
-		$this->assertSame(\OCP\Files\FileInfo::TYPE_FILE, $item->getType());
+		$this->assertSame(FileInfo::TYPE_FILE, $item->getType());
 		$this->assertSame(3, (int)$item->getSize());
 		$this->assertSame($this->user->getUID(), $item->getUser()->getUID());
 		$this->assertSame($this->user->getUID(), $item->getDeletedBy()?->getUID());
@@ -229,7 +230,7 @@ class TrashBackendTest extends \Test\TestCase {
 		[$root] = $this->deleteAndGetRootItem('folder');
 		$deletedTime = $root->getDeletedTime();
 
-		$this->assertSame(\OCP\Files\FileInfo::TYPE_FOLDER, $root->getType());
+		$this->assertSame(FileInfo::TYPE_FOLDER, $root->getType());
 		$this->assertSame('/folder.d' . $deletedTime, $root->getTrashPath());
 
 		$children = $this->backend->listTrashFolder($root);
