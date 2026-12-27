@@ -108,29 +108,12 @@ class DefaultTheme implements ITheme {
 		$colorInfoText = '#0066AC';
 		$colorInfoElement = '#0077C7';
 
-		$user = $this->userSession->getUser();
-		// Chromium based browsers currently (2024) have huge performance issues with blur filters
-		$isChromium = $this->request !== null && $this->request->isUserAgent([Request::USER_AGENT_CHROME, Request::USER_AGENT_MS_EDGE]);
-		// Ignore MacOS because they always have hardware accelartion
-		$isChromium = $isChromium && !$this->request->isUserAgent(['/Macintosh/']);
-		// Allow to force the blur filter
-		$forceEnableBlur = $user === null ? false : $this->config->getUserValue(
-			$user->getUID(),
-			'theming',
-			'force_enable_blur_filter',
-		);
-		$workingBlur = match($forceEnableBlur) {
-			'yes' => true,
-			'no' => false,
-			default => !$isChromium
-		};
-
 		$variables = [
 			'--color-main-background' => $colorMainBackground,
 			'--color-main-background-rgb' => $colorMainBackgroundRGB,
 			'--color-main-background-translucent' => 'rgba(var(--color-main-background-rgb), .97)',
 			'--color-main-background-blur' => 'rgba(var(--color-main-background-rgb), .8)',
-			'--filter-background-blur' => $workingBlur ? 'blur(25px)' : 'none',
+			'--filter-background-blur' => $this->getBackgroundBlurFilter(),
 
 			// to use like this: background-image: linear-gradient(0, var('--gradient-main-background));
 			'--gradient-main-background' => 'var(--color-main-background) 0%, var(--color-main-background-translucent) 85%, transparent 100%',
@@ -282,5 +265,29 @@ class DefaultTheme implements ITheme {
 	#[\Override]
 	public function getCustomCss(): string {
 		return '';
+	}
+
+	/**
+	 * The filter for blurred backgrounds, depending on the browser and the user setting
+	 */
+	public function getBackgroundBlurFilter(): string {
+		$user = $this->userSession->getUser();
+		// Chromium based browsers currently (2024) have huge performance issues with blur filters
+		$isChromium = $this->request !== null && $this->request->isUserAgent([Request::USER_AGENT_CHROME, Request::USER_AGENT_MS_EDGE]);
+		// Ignore MacOS because they always have hardware accelartion
+		$isChromium = $isChromium && !$this->request->isUserAgent(['/Macintosh/']);
+		// Allow to force the blur filter
+		$forceEnableBlur = $user === null ? false : $this->config->getUserValue(
+			$user->getUID(),
+			'theming',
+			'force_enable_blur_filter',
+		);
+		$workingBlur = match($forceEnableBlur) {
+			'yes' => true,
+			'no' => false,
+			default => !$isChromium
+		};
+
+		return $workingBlur ? 'blur(25px)' : 'none';
 	}
 }

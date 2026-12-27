@@ -5,6 +5,8 @@ Feature: theming
 	Scenario: themed stylesheets are available for users
 		Given user "user0" exists
 		And As an "user0"
+		When sending "GET" with exact url to "/index.php/apps/theming/themes/combined.css"
+		Then the HTTP status code should be "200"
 		When sending "GET" with exact url to "/index.php/apps/theming/theme/default.css"
 		Then the HTTP status code should be "200"
 		When sending "GET" with exact url to "/index.php/apps/theming/theme/light.css"
@@ -20,6 +22,8 @@ Feature: theming
 
 	Scenario: themed stylesheets are available for guests
 		Given As an "anonymous"
+		When sending "GET" with exact url to "/index.php/apps/theming/themes/combined.css"
+		Then the HTTP status code should be "200"
 		When sending "GET" with exact url to "/index.php/apps/theming/theme/default.css"
 		Then the HTTP status code should be "200"
 		When sending "GET" with exact url to "/index.php/apps/theming/theme/light.css"
@@ -40,6 +44,8 @@ Feature: theming
 		And As an "admin"
 		And assure user "user0" is disabled
 		And As an "user0"
+		When sending "GET" with exact url to "/index.php/apps/theming/themes/combined.css"
+		Then the HTTP status code should be "200"
 		When sending "GET" with exact url to "/index.php/apps/theming/theme/default.css"
 		Then the HTTP status code should be "200"
 		When sending "GET" with exact url to "/index.php/apps/theming/theme/light.css"

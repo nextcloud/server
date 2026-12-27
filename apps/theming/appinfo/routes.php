@@ -39,6 +39,11 @@ return [
 			'verb' => 'GET',
 		],
 		[
+			'name' => 'Theming#getCombinedStylesheet',
+			'url' => '/themes/combined.css',
+			'verb' => 'GET',
+		],
+		[
 			'name' => 'Theming#getImage',
 			'url' => '/image/{key}',
 			'verb' => 'GET',
