@@ -273,9 +273,14 @@ class ConvertType extends Command implements CompletionAwareInterface {
 			'dbname' => $input->getArgument('database'),
 		], $this->connectionFactory->splitHostFromPortAndSocket($input->getArgument('hostname')));
 
+		// Explicit nulls clear a port/socket inherited from the source
+		// config when getConnection() re-reads it and merges these
+		// parameters on top; the factory drops the nulls before Doctrine.
+		$connectionParams += ['port' => null, 'unix_socket' => null];
+
 		if ($input->getOption('port')) {
 			$connectionParams['port'] = $input->getOption('port');
-			unset($connectionParams['unix_socket']);
+			$connectionParams['unix_socket'] = null;
 		}
 
 		return $this->connectionFactory->getConnection($type, $connectionParams);

@@ -259,6 +259,14 @@ class ConnectionFactory {
 
 		$connectionParams = array_merge($connectionParams, $additionalConnectionParams);
 
+		// An explicit null port/socket clears the value inherited from the
+		// config; Doctrine must not receive null for either parameter.
+		foreach (['port', 'unix_socket'] as $key) {
+			if (array_key_exists($key, $connectionParams) && $connectionParams[$key] === null) {
+				unset($connectionParams[$key]);
+			}
+		}
+
 		$replica = $this->config->getValue($configPrefix . 'dbreplica', $this->config->getValue('dbreplica', [])) ?: [$connectionParams];
 		return array_merge($connectionParams, [
 			'primary' => $connectionParams,
