@@ -126,6 +126,18 @@ interface IUserManager {
 	public function getDisabledUsers(?int $limit = null, int $offset = 0, string $search = ''): array;
 
 	/**
+	 * Get which of the given users are disabled
+	 *
+	 * Use this instead of calling IUser::isEnabled() in a loop. Ids of users that
+	 * do not exist are ignored. Ids are matched to users like in get().
+	 *
+	 * @param list<string> $userIds
+	 * @return list<string> ids of the disabled users, as they were given
+	 * @since 36.0.0
+	 */
+	public function getDisabledUserIds(array $userIds): array;
+
+	/**
 	 * Search known users (from phonebook sync) by displayName
 	 *
 	 * @param string $searcher

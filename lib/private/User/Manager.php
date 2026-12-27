@@ -12,6 +12,7 @@ use OC\Hooks\PublicEmitter;
 use OC\KnownUser\KnownUserService;
 use OC\Memcache\WithLocalCache;
 use OCP\Config\IUserConfig;
+use OCP\Config\ValueType;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Federation\ICloudId;
@@ -368,6 +369,32 @@ class Manager extends PublicEmitter implements IUserManager {
 		}
 
 		return array_slice($users, $offset, $limit);
+	}
+
+	#[\Override]
+	public function getDisabledUserIds(array $userIds): array {
+		$databaseDecides = !array_any($this->backends, static fn (UserInterface $backend): bool => $backend instanceof IProvideEnabledStateBackend);
+		if ($databaseDecides) {
+			$realUids = [];
+			$otherBackendMapsIds = false;
+			foreach ($this->backends as $backend) {
+				if ($backend instanceof Database) {
+					array_push($realUids, ...$backend->getRealUIDs($userIds));
+				} elseif ($backend instanceof IGetRealUIDBackend) {
+					$otherBackendMapsIds = true;
+				}
+			}
+			$inDatabase = array_fill_keys(array_map(mb_strtolower(...), $realUids), true);
+			$enabled = $this->getUserConfig()->getValuesByUsers('core', 'enabled', ValueType::BOOL, array_values(array_unique([...$userIds, ...$realUids])));
+			$disabled = [];
+			foreach (array_keys($enabled, false, true) as $userId) {
+				$disabled[mb_strtolower((string)$userId)] = true;
+			}
+			$userIds = array_filter($userIds, static fn (string $userId): bool => isset($disabled[mb_strtolower($userId)])
+				|| ($otherBackendMapsIds && !isset($inDatabase[mb_strtolower($userId)])));
+		}
+
+		return array_values(array_filter($userIds, fn (string $userId): bool => $this->get($userId)?->isEnabled() === false));
 	}
 
 	/**

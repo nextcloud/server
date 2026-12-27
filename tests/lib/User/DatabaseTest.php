@@ -160,6 +160,16 @@ class DatabaseTest extends Backend {
 		$this->assertCount(2, $result);
 	}
 
+	public function testGetRealUIDs(): void {
+		$user1 = $this->getUser();
+		$user2 = $this->getUser();
+		$this->backend->createUser($user1, 'pass1');
+		$this->backend->createUser($user2, 'pass2');
+
+		$this->assertSame([], $this->backend->getRealUIDs([]));
+		$this->assertEqualsCanonicalizing([$user1, $user2], $this->backend->getRealUIDs([strtoupper($user1), $user2, 'missing']));
+	}
+
 	public function testUserCount(): void {
 		$base = $this->backend->countUsers() ?: 0;
 		$users = $this->backend->getUsers();

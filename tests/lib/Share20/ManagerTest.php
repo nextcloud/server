@@ -3803,30 +3803,82 @@ class ManagerTest extends \Test\TestCase {
 		$this->assertCount(0, $shares);
 	}
 
-	public function testGetSharedWithOfDisabledInitiator(): void {
+	#[DataProvider('dataGetSharedWithOfDisabledAccounts')]
+	public function testGetSharedWithOfDisabledAccounts(bool $byPath, array $disabled, string $hide, array $expected): void {
+		$this->config->method('getAppValue')
+			->willReturnMap([
+				['files_sharing', 'hide_disabled_user_shares', 'yes', $hide],
+			]);
+		$this->userManager->method('getDisabledUserIds')
+			->willReturnCallback(static fn (array $userIds): array => array_values(array_intersect($disabled, $userIds)));
+		// Loading the accounts one by one is what the batch lookup avoids
+		$this->userManager->expects($this->never())->method('get');
+
+		$shares = [];
+		foreach ([['owner', 'owner'], ['owner', 'initiator'], ['recipient', 'initiator'], ['123', '123']] as $id => [$owner, $initiator]) {
+			$shares[] = $this->manager->newShare()
+				->setId((string)$id)
+				->setShareType(IShare::TYPE_USER)
+				->setShareOwner($owner)
+				->setSharedBy($initiator)
+				->setSharedWith('recipient');
+		}
+
+		if ($byPath) {
+			$this->defaultProvider->method('getSharedWithByPath')->willReturn(new \ArrayIterator($shares));
+			$result = $this->manager->getSharedWithByPath('recipient', IShare::TYPE_USER, '/', true, -1);
+		} else {
+			$this->defaultProvider->method('getSharedWith')->willReturn($shares);
+			$result = $this->manager->getSharedWith('recipient', IShare::TYPE_USER, null, -1);
+		}
+
+		$ids = [];
+		foreach ($result as $share) {
+			$ids[] = $share->getId();
+		}
+		$this->assertSame($expected, $ids);
+	}
+
+	public static function dataGetSharedWithOfDisabledAccounts(): iterable {
+		foreach (['getSharedWith' => false, 'getSharedWithByPath' => true] as $method => $byPath) {
+			yield "$method, nobody disabled" => [$byPath, [], 'yes', ['0', '1', '2', '3']];
+			yield "$method, owner disabled" => [$byPath, ['owner'], 'yes', ['2', '3']];
+			yield "$method, initiator disabled, still visible to the owner" => [$byPath, ['initiator'], 'yes', ['0', '2', '3']];
+			yield "$method, numeric user id disabled" => [$byPath, ['123'], 'yes', ['0', '1', '2']];
+			yield "$method, shares of disabled accounts are not hidden" => [$byPath, ['owner', 'initiator', '123'], 'no', ['0', '1', '2', '3']];
+		}
+	}
+
+	/**
+	 * @param list<string> $initiators initiator of each share
+	 */
+	#[DataProvider('dataGetSharedWithChecksFewAccountsOneByOne')]
+	public function testGetSharedWithChecksFewAccountsOneByOne(array $initiators, string $disabled, bool $withNode = false): void {
 		$this->config->method('getAppValue')
 			->willReturnMap([
 				['files_sharing', 'hide_disabled_user_shares', 'yes', 'yes'],
 			]);
+		$this->userManager->expects($this->never())->method('getDisabledUserIds');
+		$this->userManager->method('get')
+			->willReturnCallback(fn (string $uid): IUser => $this->createEnabledUser($uid !== $disabled));
+		$this->defaultProvider->method('getSharedWith')->willReturn(array_map(
+			fn (string $initiator): IShare => $this->manager->newShare()
+				->setShareType(IShare::TYPE_USER)
+				->setShareOwner('owner')
+				->setSharedBy($initiator)
+				->setSharedWith('recipient'),
+			$initiators,
+		));
 
-		$share = $this->manager->newShare();
-		$share->setShareType(IShare::TYPE_USER)
-			->setShareOwner('owner')
-			->setSharedBy('initiator')
-			->setSharedWith('recipient');
+		$node = $withNode ? $this->createMock(Node::class) : null;
+		$this->assertSame([], $this->manager->getSharedWith('recipient', IShare::TYPE_USER, $node));
+	}
 
-		$this->userManager->method('get')->willReturnMap([
-			['owner', $this->createEnabledUser(true)],
-			['initiator', $this->createEnabledUser(false)],
-		]);
-
-		$this->defaultProvider->expects($this->once())
-			->method('getSharedWith')
-			->willReturn([$share]);
-
-		$shares = $this->manager->getSharedWith('recipient', IShare::TYPE_USER);
-
-		$this->assertCount(0, $shares);
+	public static function dataGetSharedWithChecksFewAccountsOneByOne(): iterable {
+		yield 'several shares of one account' => [['owner', 'owner'], 'owner'];
+		yield 'single share with a disabled owner' => [['initiator'], 'owner'];
+		yield 'single share with a disabled initiator' => [['initiator'], 'initiator'];
+		yield 'several shares of one node' => [['owner', 'initiator'], 'owner', true];
 	}
 
 	/**

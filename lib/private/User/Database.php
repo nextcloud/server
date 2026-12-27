@@ -12,6 +12,7 @@ namespace OC\User;
 use InvalidArgumentException;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\Cache\CappedMemoryCache;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IConfig;
 use OCP\IDBConnection;
@@ -546,6 +547,28 @@ class Database extends ABackend implements
 		}
 
 		return $this->cache[$uid]['uid'];
+	}
+
+	/**
+	 * Get the real UIDs of several users at once
+	 *
+	 * @param list<string> $uids UIDs in any case
+	 * @return list<string> The real UIDs of the users that exist
+	 */
+	public function getRealUIDs(array $uids): array {
+		$realUids = [];
+		foreach (array_chunk(array_map(mb_strtolower(...), $uids), 1000) as $chunk) {
+			$qb = $this->getDbConnection()->getQueryBuilder();
+			$qb->select('uid')
+				->from($this->table)
+				->where($qb->expr()->in('uid_lower', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_STR_ARRAY)));
+			$result = $qb->executeQuery();
+			while ($row = $result->fetchAssociative()) {
+				$realUids[] = (string)$row['uid'];
+			}
+			$result->closeCursor();
+		}
+		return $realUids;
 	}
 
 	private function fixLimit($limit) {
