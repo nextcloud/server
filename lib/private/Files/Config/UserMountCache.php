@@ -38,6 +38,21 @@ class UserMountCache implements IUserMountCache {
 	 * @var CappedMemoryCache<ICachedMountInfo[]>
 	 **/
 	private CappedMemoryCache $mountsForUsers;
+
+	/**
+	 * Entries of $mountsForUsers indexed by mount point, built when needed
+	 *
+	 * @var CappedMemoryCache<array<string, ICachedMountInfo>>
+	 **/
+	private CappedMemoryCache $mountPointsForUsers;
+
+	/**
+	 * Mount points that were looked up in the database per user, `false` if nothing is mounted there
+	 *
+	 * @var CappedMemoryCache<CappedMemoryCache<ICachedMountInfo|false>>
+	 **/
+	private CappedMemoryCache $checkedMountPoints;
+
 	/**
 	 * fileid => internal path mapping for cached mount info.
 	 *
@@ -60,6 +75,15 @@ class UserMountCache implements IUserMountCache {
 		$this->cacheInfoCache = new CappedMemoryCache();
 		$this->internalPathCache = new CappedMemoryCache();
 		$this->mountsForUsers = new CappedMemoryCache();
+		$this->mountPointsForUsers = new CappedMemoryCache();
+		$this->checkedMountPoints = new CappedMemoryCache();
+	}
+
+	/**
+	 * Forget the mount points of a user, has to be called whenever their mounts change
+	 */
+	private function forgetMountPoints(string $userUID): void {
+		unset($this->mountPointsForUsers[$userUID], $this->checkedMountPoints[$userUID]);
 	}
 
 	#[\Override]
@@ -109,6 +133,7 @@ class UserMountCache implements IUserMountCache {
 		if ($addedMounts || $removedMounts || $changedMounts) {
 			$this->connection->beginTransaction();
 			$userUID = $user->getUID();
+			$this->forgetMountPoints($userUID);
 			try {
 				foreach ($addedMounts as $mount) {
 					$this->logger->debug("Adding mount '{$mount->getKey()}' for user '$userUID'", ['app' => 'files', 'mount_provider' => $mount->getMountProvider()]);
@@ -276,6 +301,7 @@ class UserMountCache implements IUserMountCache {
 				}
 			}
 			$this->mountsForUsers[$userUID] = $mounts;
+			$this->forgetMountPoints($userUID);
 		}
 		return $this->mountsForUsers[$userUID];
 	}
@@ -440,6 +466,7 @@ class UserMountCache implements IUserMountCache {
 		$query = $builder->delete('mounts')
 			->where($builder->expr()->eq('user_id', $builder->createNamedParameter($user->getUID())));
 		$query->executeStatement();
+		$this->forgetMountPoints($user->getUID());
 	}
 
 	#[\Override]
@@ -450,6 +477,7 @@ class UserMountCache implements IUserMountCache {
 			->where($builder->expr()->eq('user_id', $builder->createNamedParameter($userId)))
 			->andWhere($builder->expr()->eq('storage_id', $builder->createNamedParameter($storageId, IQueryBuilder::PARAM_INT)));
 		$query->executeStatement();
+		$this->forgetMountPoints($userId);
 	}
 
 	#[\Override]
@@ -459,6 +487,7 @@ class UserMountCache implements IUserMountCache {
 		$query = $builder->delete('mounts')
 			->where($builder->expr()->eq('storage_id', $builder->createNamedParameter($storageId, IQueryBuilder::PARAM_INT)));
 		$query->executeStatement();
+		$this->checkedMountPoints = new CappedMemoryCache();
 	}
 
 	/**
@@ -496,6 +525,8 @@ class UserMountCache implements IUserMountCache {
 	public function clear(): void {
 		$this->cacheInfoCache = new CappedMemoryCache();
 		$this->mountsForUsers = new CappedMemoryCache();
+		$this->mountPointsForUsers = new CappedMemoryCache();
+		$this->checkedMountPoints = new CappedMemoryCache();
 	}
 
 	#[\Override]
@@ -514,25 +545,18 @@ class UserMountCache implements IUserMountCache {
 			}
 		}
 
-		$mounts = [];
-		if (isset($this->mountsForUsers[$user->getUID()])) {
-			foreach ($this->mountsForUsers[$user->getUID()] as $mount) {
-				$mounts[$mount->getMountPoint()] = $mount;
+		$userUID = $user->getUID();
+		if (isset($this->mountsForUsers[$userUID])) {
+			if (!isset($this->mountPointsForUsers[$userUID])) {
+				$mounts = [];
+				foreach ($this->mountsForUsers[$userUID] as $mount) {
+					$mounts[$mount->getMountPoint()] = $mount;
+				}
+				$this->mountPointsForUsers[$userUID] = $mounts;
 			}
+			$mounts = $this->mountPointsForUsers[$userUID];
 		} else {
-			$searchPathHashes = array_map(static fn (string $path) => hash('xxh128', $path), $searchPaths);
-
-			$builder = $this->connection->getQueryBuilder();
-			$query = $builder->select('storage_id', 'root_id', 'user_id', 'mount_point', 'mount_id', 'f.path', 'mount_provider_class')
-				->from('mounts', 'm')
-				->innerJoin('m', 'filecache', 'f', $builder->expr()->eq('m.root_id', 'f.fileid'))
-				->where($builder->expr()->eq('user_id', $builder->createNamedParameter($user->getUID())))
-				->andWhere($builder->expr()->in('mount_point_hash', $builder->createNamedParameter($searchPathHashes, IQueryBuilder::PARAM_STR_ARRAY)));
-
-			foreach ($query->executeQuery()->fetchAll() as $row) {
-				$mount = $this->dbRowToMountInfo($row);
-				$mounts[$mount->getMountPoint()] = $mount;
-			}
+			$mounts = $this->getMountsAtMountPoints($user, $searchPaths);
 		}
 
 		// note that $searchPaths is sorted deepest path first
@@ -543,6 +567,49 @@ class UserMountCache implements IUserMountCache {
 		}
 
 		throw new NotFoundException('No cached mount for path ' . $path);
+	}
+
+	/**
+	 * Get the mounts at any of the given mount points, every mount point is only looked up once
+	 *
+	 * @param list<string> $mountPoints
+	 * @return array<string, ICachedMountInfo> Mounts indexed by mount point
+	 */
+	private function getMountsAtMountPoints(IUser $user, array $mountPoints): array {
+		$userUID = $user->getUID();
+		/** @var CappedMemoryCache<ICachedMountInfo|false> $checkedMountPoints */
+		$checkedMountPoints = $this->checkedMountPoints[$userUID] ??= new CappedMemoryCache();
+		$mounts = [];
+		$uncheckedMountPoints = [];
+		foreach ($mountPoints as $mountPoint) {
+			$mount = $checkedMountPoints->get($mountPoint);
+			if ($mount === null) {
+				$uncheckedMountPoints[] = $mountPoint;
+			} elseif ($mount !== false) {
+				$mounts[$mountPoint] = $mount;
+			}
+		}
+		if (count($uncheckedMountPoints) === 0) {
+			return $mounts;
+		}
+
+		$mountPointHashes = array_map(static fn (string $mountPoint) => hash('xxh128', $mountPoint), $uncheckedMountPoints);
+		$builder = $this->connection->getQueryBuilder();
+		$query = $builder->select('storage_id', 'root_id', 'user_id', 'mount_point', 'mount_id', 'f.path', 'mount_provider_class')
+			->from('mounts', 'm')
+			->innerJoin('m', 'filecache', 'f', $builder->expr()->eq('m.root_id', 'f.fileid'))
+			->where($builder->expr()->eq('user_id', $builder->createNamedParameter($userUID)))
+			->andWhere($builder->expr()->in('mount_point_hash', $builder->createNamedParameter($mountPointHashes, IQueryBuilder::PARAM_STR_ARRAY)));
+
+		foreach ($query->executeQuery()->fetchAll() as $row) {
+			$mount = $this->dbRowToMountInfo($row);
+			$mounts[$mount->getMountPoint()] = $mount;
+		}
+		foreach ($uncheckedMountPoints as $mountPoint) {
+			$checkedMountPoints->set($mountPoint, $mounts[$mountPoint] ?? false);
+		}
+
+		return $mounts;
 	}
 
 	#[\Override]
@@ -587,9 +654,10 @@ class UserMountCache implements IUserMountCache {
 		$query->executeStatement();
 
 		$parts = explode('/', $mountPoint);
-		if (count($parts) > 3) {
+		if (count($parts) > 2) {
 			[, $userId] = $parts;
 			unset($this->mountsForUsers[$userId]);
+			$this->forgetMountPoints($userId);
 		}
 
 		if ($user && $mount) {
@@ -617,6 +685,7 @@ class UserMountCache implements IUserMountCache {
 				'mount_provider_class' => $query->createNamedParameter($mountProvider)
 			]);
 
+		$this->forgetMountPoints($user->getUID());
 		try {
 			$query->executeStatement();
 
@@ -646,6 +715,8 @@ class UserMountCache implements IUserMountCache {
 		$this->cacheInfoCache = new CappedMemoryCache();
 		$this->internalPathCache = new CappedMemoryCache();
 		$this->mountsForUsers = new CappedMemoryCache();
+		$this->mountPointsForUsers = new CappedMemoryCache();
+		$this->checkedMountPoints = new CappedMemoryCache();
 	}
 
 	#[\Override]
