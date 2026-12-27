@@ -64,7 +64,7 @@ final readonly class SnowflakeGenerator implements ISnowflakeGenerator {
 	 */
 	#[Override]
 	public function minForTimeId(int $timestamp): string {
-		return $this->packSnowflakeId($timestamp - self::TS_OFFSET, 0, 0, 0, 0);
+		return $this->packSnowflakeId(max(0, $timestamp - self::TS_OFFSET), 0, 0, 0, 0);
 	}
 
 	/**

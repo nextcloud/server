@@ -92,6 +92,15 @@ class GeneratorTest extends TestCase {
 		$this->assertEquals(0, $data->getServerId());
 	}
 
+	public function testMinForTimeBeforeOffset(): void {
+		$generator = new SnowflakeGenerator(new TimeFactory(), $this->sequence, $this->serverInfo);
+
+		// Times before TS_OFFSET must not wrap around to a huge ID,
+		// otherwise deleteBefore() would remove every row.
+		$this->assertSame('0', $generator->minForTimeId(ISnowflakeGenerator::TS_OFFSET - 1));
+		$this->assertSame('0', $generator->minForTimeId(0));
+	}
+
 	#[DataProvider('provideSnowflakeData')]
 	public function testGeneratorWithFixedTime(string $date, int $expectedSeconds, int $expectedMilliseconds): void {
 		$dt = new \DateTimeImmutable($date);
