@@ -129,8 +129,8 @@ class MailPlugin implements ISearchPlugin {
 						continue;
 					}
 
-					$contactGroups = $this->groupManager->getUserGroupIds($contactUser);
 					if ($this->shareWithGroupOnly) {
+						$contactGroups = $this->groupManager->getUserGroupIds($contactUser);
 						$userGroups ??= $this->groupManager->getUserGroupIds($this->userSession->getUser());
 						if (array_intersect($contactGroups, array_diff($userGroups, $this->shareWithGroupOnlyExcludeGroupsList)) === []) {
 							continue;
@@ -178,6 +178,7 @@ class MailPlugin implements ISearchPlugin {
 
 						if (!$addToWide && $this->shareeEnumerationInGroupOnly) {
 							$userGroups ??= $this->groupManager->getUserGroupIds($this->userSession->getUser());
+							$contactGroups = $this->groupManager->getUserGroupIds($contactUser);
 							$addToWide = array_intersect($contactGroups, $userGroups) !== [];
 						}
 
