@@ -59,6 +59,18 @@ class CronService {
 	}
 
 	/**
+	 * Check whether the given UTC hour is inside the four-hour maintenance window.
+	 */
+	public static function isWithinMaintenanceWindow(int $currentHour, int $startHour): bool {
+		$endHour = $startHour + 4;
+		if ($startHour <= 20) {
+			return $currentHour >= $startHour && $currentHour < $endHour;
+		}
+		$endHour -= 24;
+		return $currentHour >= $startHour || $currentHour < $endHour;
+	}
+
+	/**
 	 * @param callable(string):void $callback
 	 */
 	public function registerVerboseCallback(callable $callback): void {
@@ -144,20 +156,7 @@ class CronService {
 		if ($jobClasses === null && $startHour <= 23) {
 			$date = new \DateTime('now', new \DateTimeZone('UTC'));
 			$currentHour = (int)$date->format('G');
-			$endHour = $startHour + 4;
-
-			if ($startHour <= 20) {
-				// Start time: 01:00
-				// End time: 05:00
-				// Only run sensitive tasks when it's before the start or after the end
-				$onlyTimeSensitive = $currentHour < $startHour || $currentHour > $endHour;
-			} else {
-				// Start time: 23:00
-				// End time: 03:00
-				$endHour -= 24; // Correct the end time from 27:00 to 03:00
-				// Only run sensitive tasks when it's after the end and before the start
-				$onlyTimeSensitive = $currentHour > $endHour && $currentHour < $startHour;
-			}
+			$onlyTimeSensitive = !self::isWithinMaintenanceWindow($currentHour, $startHour);
 		}
 
 		// Try to log and unlock job in case of failure (eg. Allowed memory size exhausted)
