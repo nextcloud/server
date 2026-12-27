@@ -573,6 +573,66 @@ class SecurityMiddlewareTest extends \Test\TestCase {
 		$this->assertEquals($expected, $response);
 	}
 
+	public static function dataAfterExceptionRemovesUserFromRedirectUrl(): array {
+		return [
+			'only user' => [
+				'nextcloud/index.php/login/v2/grant?user=alice@example.com',
+				'nextcloud/index.php/login/v2/grant',
+			],
+			'user with other parameters' => [
+				'nextcloud/index.php/login/v2/grant?stateToken=abc&user=alice@example.com&direct=1',
+				'nextcloud/index.php/login/v2/grant?stateToken=abc&direct=1',
+			],
+			'encoded user' => [
+				'nextcloud/index.php/login/v2/grant?stateToken=abc&user=alice%40example.com',
+				'nextcloud/index.php/login/v2/grant?stateToken=abc',
+			],
+			'similarly named parameters' => [
+				'nextcloud/index.php/login/v2/grant?username=x&user=alice@example.com&users=1',
+				'nextcloud/index.php/login/v2/grant?username=x&users=1',
+			],
+			'trailing separator' => [
+				'nextcloud/index.php/login/v2/grant?user=alice@example.com&',
+				'nextcloud/index.php/login/v2/grant',
+			],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataAfterExceptionRemovesUserFromRedirectUrl')]
+	public function testAfterExceptionRemovesUserFromRedirectUrl(string $requestUri, string $expectedRedirectUrl): void {
+		$this->request = new Request(
+			[
+				'get' => [
+					'user' => 'alice@example.com',
+				],
+				'server' => [
+					'HTTP_ACCEPT' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+					'REQUEST_URI' => $requestUri,
+				],
+			],
+			$this->createMock(IRequestId::class),
+			$this->createMock(IConfig::class)
+		);
+		$this->middleware = $this->getMiddleware(false, false, false);
+		$this->urlGenerator
+			->expects($this->once())
+			->method('linkToRoute')
+			->with(
+				'core.login.showLoginForm',
+				[
+					'redirect_url' => $expectedRedirectUrl,
+					'user' => 'alice@example.com',
+				]
+			)
+			->willReturn('http://localhost/nextcloud/index.php/login');
+		$response = $this->middleware->afterException(
+			$this->controller,
+			'test',
+			new NotLoggedInException()
+		);
+		$this->assertEquals(new RedirectResponse('http://localhost/nextcloud/index.php/login'), $response);
+	}
+
 	public function testAfterExceptionRedirectsToWebRootAfterStrictCookieFail(): void {
 		$this->request = new Request(
 			[
