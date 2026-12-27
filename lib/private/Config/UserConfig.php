@@ -1256,7 +1256,7 @@ class UserConfig implements IUserConfig {
 		if (!$inserted) {
 			$currType = ($this->fastCache[$userId][$app][$key] ?? $this->lazyCache[$userId][$app][$key] ?? null)?->getType();
 			if ($currType === null) { // this might happen when switching lazy loading status
-				$this->loadConfigAll($userId);
+				$this->clearCache($userId, true);
 
 				if (!isset($this->fastCache[$userId][$app][$key]) && !isset($this->lazyCache[$userId][$app][$key])) {
 					throw new UnknownKeyException("unknown key $app $key for $userId even though $updateReason");
@@ -1875,13 +1875,17 @@ class UserConfig implements IUserConfig {
 		}
 
 		$rows = $result->fetchAllAssociative();
+
+		// Set for users without any value as well, so that they are not queried again
+		if ($lazy !== true) {
+			$this->fastCache[$userId] ??= [];
+		}
+		if ($lazy !== false) {
+			$this->lazyCache[$userId] ??= [];
+		}
+
 		foreach ($rows as $row) {
-			$valueDetail = new UserConfigEntry(
-				value: $row['configvalue'] ?? '',
-				type: ValueType::from((int)($row['type'] ?? 0)),
-				flags: (int)($row['flags'] ?? 0),
-				crypto:$this->crypto,
-			);
+			$valueDetail = $this->createEntryFromRow($row);
 			if ($this->migrationCompleted && (($row['lazy'] ?? ($lazy ?? 0) ? 1 : 0) === 1)) {
 				/** @psalm-suppress InvalidArgument https://github.com/vimeo/psalm/issues/6350 */
 				$this->lazyCache[$userId][$row['appid']][$row['configkey']] = $valueDetail;
@@ -1891,6 +1895,66 @@ class UserConfig implements IUserConfig {
 			}
 		}
 		$result->closeCursor();
+	}
+
+	private function createEntryFromRow(array $row): UserConfigEntry {
+		return new UserConfigEntry(
+			value: $row['configvalue'] ?? '',
+			type: ValueType::from((int)($row['type'] ?? 0)),
+			flags: (int)($row['flags'] ?? 0),
+			crypto:$this->crypto,
+		);
+	}
+
+	/**
+	 * Load the non-lazy config of several users at once.
+	 *
+	 * To be used before reading the config of each user in a loop, which would
+	 * otherwise run one query per user. The cache only holds a limited number of
+	 * users, so long lists have to be processed in batches. Users that are already
+	 * loaded are not queried again and become the last ones to be dropped from the
+	 * cache.
+	 *
+	 * @param list<string> $userIds
+	 */
+	public function preloadUsers(array $userIds): void {
+		if (!$this->migrationCompleted) {
+			return;
+		}
+
+		$missing = [];
+		foreach (array_unique($userIds) as $userId) {
+			if ($this->isLoaded($userId, false)) {
+				$entries = $this->fastCache[$userId];
+				unset($this->fastCache[$userId]);
+				$this->fastCache[$userId] = $entries;
+			} elseif ($userId !== '' && strlen($userId) <= self::USER_MAX_LENGTH) {
+				$missing[] = $userId;
+			}
+		}
+		// A single user is loaded when needed
+		if (count($missing) < 2) {
+			return;
+		}
+
+		foreach (array_chunk($missing, IQueryBuilder::MAX_IN_PARAMETERS) as $chunk) {
+			$qb = $this->connection->getQueryBuilder();
+			$qb->select('userid', 'appid', 'configkey', 'configvalue', 'type', 'flags')
+				->from('preferences')
+				->where($qb->expr()->in('userid', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_STR_ARRAY)))
+				->andWhere($qb->expr()->eq('lazy', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)));
+
+			$entries = array_fill_keys($chunk, []);
+			$result = $qb->executeQuery();
+			while ($row = $result->fetchAssociative()) {
+				$entries[$row['userid']][$row['appid']][$row['configkey']] = $this->createEntryFromRow($row);
+			}
+			$result->closeCursor();
+
+			foreach ($entries as $userId => $userEntries) {
+				$this->fastCache[(string)$userId] = $userEntries;
+			}
+		}
 	}
 
 	/**

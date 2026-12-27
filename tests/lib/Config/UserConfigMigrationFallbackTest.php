@@ -13,6 +13,7 @@ use OC\Config\ConfigManager;
 use OC\Config\PresetManager;
 use OC\Config\UserConfig;
 use OC\DB\Exceptions\DbalException;
+use OCP\Config\Lexicon\Preset;
 use OCP\DB\Exception as DBException;
 use OCP\DB\IResult;
 use OCP\DB\QueryBuilder\IExpressionBuilder;
@@ -131,6 +132,34 @@ class UserConfigMigrationFallbackTest extends TestCase {
 
 		$this->expectException(DBException::class);
 		$userConfig->getValueString('user1', 'settings', 'email');
+	}
+
+	/**
+	 * Test that a user is not cached as having no config when the rows could not be fetched.
+	 */
+	public function testLoadConfigQueriesAgainAfterFailedFetch(): void {
+		$result = $this->createMock(IResult::class);
+		$result->method('fetchAllAssociative')
+			->willReturnOnConsecutiveCalls(
+				$this->throwException(new DBException('connection lost')),
+				[['appid' => 'settings', 'configkey' => 'email', 'configvalue' => 'user@example.com', 'type' => 0, 'flags' => 0]],
+			);
+
+		$qb = $this->createMockQueryBuilder();
+		$qb->method('executeQuery')->willReturn($result);
+		$this->connection->method('getQueryBuilder')->willReturn($qb);
+
+		$this->presetManager->method('getLexiconPreset')->willReturn(Preset::NONE);
+
+		$userConfig = $this->getUserConfig();
+
+		try {
+			$userConfig->getValueString('user1', 'settings', 'email');
+			$this->fail('The failed fetch has to be reported');
+		} catch (DBException) {
+		}
+
+		$this->assertSame('user@example.com', $userConfig->getValueString('user1', 'settings', 'email'));
 	}
 
 	/**
