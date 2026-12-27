@@ -34,13 +34,13 @@ interface IAction extends JsonSerializable {
 	public function setName(string $name);
 
 	/**
-	 * @param int $priority priorize actions, high order ones are shown on top
+	 * @param int $priority prioritize actions, high order ones are shown on top
 	 * @since 12.0
 	 */
 	public function setPriority(int $priority);
 
 	/**
-	 * @return int priority to priorize actions, high order ones are shown on top
+	 * @return int priority to prioritize actions, high order ones are shown on top
 	 * @since 12.0
 	 */
 	public function getPriority(): int;

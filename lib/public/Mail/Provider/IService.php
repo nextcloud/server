@@ -49,7 +49,7 @@ interface IService {
 	public function capabilities(): array;
 
 	/**
-	 * gets the localized human frendly name of this service
+	 * gets the localized human friendly name of this service
 	 *
 	 * @since 30.0.0
 	 *
@@ -58,7 +58,7 @@ interface IService {
 	public function getLabel(): string;
 
 	/**
-	 * sets the localized human frendly name of this service
+	 * sets the localized human friendly name of this service
 	 *
 	 * @since 30.0.0
 	 *

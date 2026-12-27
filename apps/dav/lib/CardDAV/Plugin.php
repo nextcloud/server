@@ -107,7 +107,7 @@ class Plugin extends \Sabre\CardDAV\Plugin {
 			$contentType = $report->contentType;
 			// without address-data in the report there is no content type to add a version to
 			if ($contentType !== null) {
-				// we theoretically support versions  3.0 and 4.0 so $vcardType should be dyncamic depending on the node
+				// we theoretically support versions  3.0 and 4.0 so $vcardType should be dynamic depending on the node
 				if (method_exists($validNode, 'getVersion') && $validNode->getVersion()) {
 					$contentType .= '; version=' . $validNode->getVersion();
 				} elseif ($report->version) {

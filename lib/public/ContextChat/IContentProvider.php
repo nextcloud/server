@@ -23,7 +23,7 @@ interface IContentProvider {
 	public function getId(): string;
 
 	/**
-	 * The ID of the app making the provider avaialble
+	 * The ID of the app making the provider available
 	 *
 	 * @return string
 	 * @since 32.0.0

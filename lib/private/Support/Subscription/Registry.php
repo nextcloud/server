@@ -150,7 +150,7 @@ class Registry implements IRegistry {
 	}
 
 	private function getUserCount(): int {
-		/* We cannot limit because we substract disabled users afterward. But we limit to mapped users so should be not too expensive. */
+		/* We cannot limit because we subtract disabled users afterward. But we limit to mapped users so should be not too expensive. */
 		$userCount = (int)$this->userManager->countUsersTotal(0, true);
 
 		$disabledUsers = $this->config->getUsersForUserValue('core', 'enabled', 'false');
