@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Test\Snowflake;
 
 use OC\Snowflake\APCuSequence;
+use OCP\Snowflake\ISnowflakeGenerator;
 
 /**
  * @package Test
@@ -22,5 +23,17 @@ class APCuTest extends ISequenceBase {
 		parent::setUp();
 
 		$this->sequence = new APCuSequence();
+	}
+
+	public function testNextIdReturnsFalseInRestartSecond(): void {
+		if (!function_exists('apcu_enabled') || !apcu_enabled()) {
+			$this->markTestSkipped('APCu is not enabled');
+		}
+
+		apcu_clear_cache();
+		$startTime = (int)apcu_cache_info(true)['start_time'];
+
+		// $seconds is relative to TS_OFFSET, while APCu reports Unix time.
+		$this->assertFalse($this->sequence->nextId(42, $startTime - ISnowflakeGenerator::TS_OFFSET, 0));
 	}
 }
