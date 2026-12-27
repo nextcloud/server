@@ -16,6 +16,7 @@ use OC\Files\Utils\PathHelper;
 use OC\Files\View;
 use OC\Hooks\Emitter;
 use OC\Hooks\PublicEmitter;
+use OC\Lockdown\LockdownManager;
 use OC\User\NoUserException;
 use OCA\Files\AppInfo\Application;
 use OCA\Files\ConfigLexicon;
@@ -341,7 +342,12 @@ class Root extends Folder implements IRootFolder, Emitter {
 					$this->cacheFactory,
 				);
 			} else {
-				$folder = new LazyUserFolder($this, $userObject, $this->mountManager, $this->useDefaultHomeFoldersPermissions);
+				// App passwords can be limited in what they may do with files
+				$lockdownManager = Server::get(LockdownManager::class);
+				$useDefaultPermissions = $this->useDefaultHomeFoldersPermissions
+					&& $lockdownManager->canAccessFilesystem()
+					&& $lockdownManager->filePermissions() === Constants::PERMISSION_ALL;
+				$folder = new LazyUserFolder($this, $userObject, $this->mountManager, $useDefaultPermissions);
 			}
 
 			$this->userFolderCache->set($userId, $folder);
