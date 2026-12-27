@@ -64,6 +64,20 @@ interface IManager extends IApp, IPreloadableNotifier {
 	public function dismissNotification(INotification $notification): void;
 
 	/**
+	 * Send the same notification to many users
+	 *
+	 * This is faster than calling `notify()` for each user. The user of the given
+	 * notification is ignored and users listed multiple times are notified once.
+	 *
+	 * @param INotification $notification
+	 * @param list<string> $userIds
+	 * @throws IncompleteNotificationException When the notification does not have all required fields set
+	 * @throws InvalidValueException When one of the user ids is invalid, nobody is notified in this case
+	 * @since 36.0.0
+	 */
+	public function notifyUsers(INotification $notification, array $userIds): void;
+
+	/**
 	 * Start deferring notifications until `flush()` is called
 	 *
 	 * The calling app should only "flush" when it got returned true on the defer call,
