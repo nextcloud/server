@@ -1688,6 +1688,67 @@ class ShareAPIControllerTest extends TestCase {
 		$this->assertEquals($expected, $result->getData());
 	}
 
+	public function testFormatShareChecksPermissionsOnce(): void {
+		$outdated = $this->createMockNode(File::class, 42, '/file.txt', 'text/plain', Constants::PERMISSION_READ);
+		$current = $this->createMock(File::class);
+		foreach (['getId', 'getPath', 'getMimetype', 'getMountPoint', 'getParent', 'getStorage', 'getPermissions'] as $method) {
+			$current->method($method)->willReturn($outdated->$method());
+		}
+		$current->method('getSize')->willReturn(5);
+		$current->method('getMTime')->willReturn(1700000000);
+		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->expects($this->exactly(3))
+			->method('getFirstNodeById')
+			->with(42)
+			->willReturnOnConsecutiveCalls($outdated, $outdated, $current);
+		$this->rootFolder->method('getUserFolder')
+			->with($this->currentUser)
+			->willReturn($userFolder);
+
+		$share = $this->newShare()
+			->setId('1')
+			->setNodeId(42)
+			->setShareType(IShare::TYPE_GROUP)
+			->setSharedWith('group')
+			->setSharedBy('owner')
+			->setShareOwner('owner')
+			->setTarget('/file.txt')
+			->setShareTime(new \DateTime('2000-01-01T00:01:02'))
+			->setPermissions(Constants::PERMISSION_READ);
+
+		$result = self::invokePrivate($this->ocs, 'formatShare', [$share]);
+
+		$this->assertFalse($result['can_edit']);
+		$this->assertFalse($result['can_delete']);
+		$this->assertSame(5, $result['item_size']);
+		$this->assertSame(1700000000, $result['item_mtime']);
+	}
+
+	public function testPermissionChecksUseCurrentNode(): void {
+		$node = $this->createMock(File::class);
+		$node->method('getMountPoint')->willReturn($this->createMock(IShareOwnerlessMount::class));
+		$node->method('getPermissions')->willReturn(Constants::PERMISSION_SHARE);
+		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->method('getFirstNodeById')
+			->with(42)
+			->willReturnOnConsecutiveCalls(null, $node, null);
+		$this->rootFolder->method('getUserFolder')
+			->with($this->currentUser)
+			->willReturn($userFolder);
+
+		$share = $this->newShare()
+			->setNodeId(42)
+			->setShareType(IShare::TYPE_GROUP)
+			->setSharedWith('group')
+			->setSharedBy('owner')
+			->setShareOwner('owner')
+			->setPermissions(Constants::PERMISSION_READ);
+
+		$this->assertFalse(self::invokePrivate($this->ocs, 'canAccessShare', [$share]));
+		$this->assertTrue(self::invokePrivate($this->ocs, 'canEditShare', [$share]));
+		$this->assertFalse(self::invokePrivate($this->ocs, 'canDeleteShare', [$share]));
+	}
+
 	public function testCanAccessShareAsOwner(): void {
 		$share = $this->createMock(IShare::class);
 		$share->method('getPermissions')->willReturn(Constants::PERMISSION_ALL);
