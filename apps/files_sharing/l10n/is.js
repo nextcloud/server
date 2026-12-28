@@ -179,6 +179,7 @@ OC.L10N.register(
     "Added by {initiator}" : "Bætt við af {initiator}",
     "Cannot copy, please copy the link manually" : "Mistókst að afrita, afritaðu tengilinn handvirkt",
     "Copy internal link" : "Afrita innri tengil",
+    "For people who already have access" : "For people who already have access",
     "Internal link" : "Innri tengill",
     "{shareWith} by {initiator}" : "{shareWith} af {initiator}",
     "Shared via link by {initiator}" : "Deilt með tengli af {initiator}",

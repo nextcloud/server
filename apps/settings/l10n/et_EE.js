@@ -920,6 +920,7 @@ OC.L10N.register(
     "Calendar (read only)" : "Kontaktid (vaid lugemiseks)",
     "Contacts (read only)" : "Kontaktid (vaid lugemiseks)",
     "All access without files" : "Kogu ligipääs ilma failideta",
+    "{app} (limited)" : "{app} (piirangutega)",
     "Other access" : "Muu ligipääs",
     "other access" : "muu ligipääs",
     "No access" : "Ligipääs puudub",

@@ -68,6 +68,7 @@ OC.L10N.register(
     "Checksum" : "Giá trị tổng kiểm",
     "Shared with" : "Chia sẽ với",
     "Tags" : "Nhãn",
+    "Content" : "Nội dung",
     "in %s" : "trong %s",
     "Transferred from %1$s on %2$s" : "Chuyển từ %1$s tại %2$s",
     "Delete files" : "Xoá các tập tin",

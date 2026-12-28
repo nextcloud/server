@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2019 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -32,7 +32,6 @@ import appswebroots from './appswebroots.js'
 import { getCapabilities } from './capabilities.js'
 import Config from './config.js'
 import {
-	coreApps,
 	menuSpeed,
 	PERMISSION_ALL,
 	PERMISSION_CREATE,
@@ -43,7 +42,6 @@ import {
 	PERMISSION_UPDATE,
 	TAG_FAVORITE,
 } from './constants.js'
-import { currentUser, getCurrentUser } from './currentuser.js'
 import { debug } from './debug.js'
 import Dialogs from './dialogs.js'
 import EventSource from './eventsource.js'
@@ -69,7 +67,6 @@ export default {
 	/*
 	 * Constants
 	 */
-	coreApps,
 	menuSpeed,
 	PERMISSION_ALL,
 	PERMISSION_CREATE,
@@ -86,24 +83,9 @@ export default {
 	appConfig,
 	appswebroots,
 	config: Config,
-	/**
-	 * Currently logged in user or null if none
-	 *
-	 * @type {string}
-	 * @deprecated use `getCurrentUser` from https://www.npmjs.com/package/@nextcloud/auth
-	 */
-	currentUser,
 	dialogs: Dialogs,
 	EventSource,
 	MimeType,
-	/**
-	 * Returns the currently logged in user or null if there is no logged in
-	 * user (public page mode)
-	 *
-	 * @since 9.0.0
-	 * @deprecated 19.0.0 use `getCurrentUser` from https://www.npmjs.com/package/@nextcloud/auth
-	 */
-	getCurrentUser,
 	isUserAdmin,
 	L10N,
 

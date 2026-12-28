@@ -64,7 +64,7 @@
     "Update" : "Actualitza",
     "Delete" : "Suprimeix",
     "Reset" : "Reinicialitza",
-    "Loading …" : "S'està carregant ...",
+    "Loading …" : "S'està carregant …",
     "_{tag1} will be set and {tag2} will be removed from {count} file._::_{tag1} will be set and {tag2} will be removed from {count} files._" : ["S'establirà {tag1} i s'eliminarà {tag2} d'{count} fitxer.","S'establirà {tag1} i s'eliminarà {tag2} de {count} fitxers."],
     "_{tag} will be set to 1 file._::_{tag} will be set to {count} files._" : ["{tag} s'establirà en 1 fitxer.","{tag} s'establirà en {count} fitxers."],
     "_{tag} will be removed from {count} file._::_{tag} will be removed from {count} files._" : ["{tag} s'eliminarà d'{count} fitxer.","{tag} s'eliminarà de {count} fitxers."],

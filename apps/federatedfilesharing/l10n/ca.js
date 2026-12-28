@@ -49,7 +49,7 @@ OC.L10N.register(
     "Share with me through my #Nextcloud Federated Cloud ID" : "Comparteix contingut amb mi amb el meu ID del núvol federat del #Nextcloud",
     "Share with me via Nextcloud" : "Comparteix contingut amb mi a través del Nextcloud",
     "Cloud ID copied" : "S'ha copiat l'ID del núvol",
-    "Copy" : "Còpia",
+    "Copy" : "Copia",
     "Clipboard not available. Please copy the cloud ID manually." : "Porta-retalls no disponible. Copieu l'identificador del núvol manualment.",
     "Copied!" : "S'ha copiat!",
     "Federated Cloud" : "Núvol federat",

@@ -122,6 +122,7 @@ OC.L10N.register(
     "Added by {initiator}" : "Added by {initiator}",
     "Cannot copy, please copy the link manually" : "Cannot copy, please copy the link manually",
     "Copy internal link" : "Copy internal link",
+    "For people who already have access" : "For people who already have access",
     "Internal link" : "Internal link",
     "{shareWith} by {initiator}" : "{shareWith} by {initiator}",
     "Shared via link by {initiator}" : "Shared via link by {initiator}",
