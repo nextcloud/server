@@ -185,7 +185,7 @@ OC.L10N.register(
     "Tar archive" : "Tar-archief",
     "XML document" : "XML-document",
     "YAML document" : "YAML-document",
-    "Zip archive" : "Zip-archief",
+    "Zip archive" : "Ziparchief",
     "Zstandard archive" : "Zstandard-archief",
     "AAC audio" : "AAC-audio",
     "FLAC audio" : "FLAC-audio",

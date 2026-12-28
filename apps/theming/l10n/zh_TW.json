@@ -62,7 +62,7 @@
     "Global default apps" : "全域預設應用程式",
     "Default app priority" : "預設應用程式順序",
     "If an app is not enabled for a user, the next app with lower priority is used." : "若某個應用程式未對使用者啟用，則會為他使用下一個順序的應用程式。",
-    "Theming makes it possible to easily customize the look and feel of your instance and supported clients. This will be visible for all users." : "佈景主題讓您可以輕鬆自訂站台與支援客戶端的外觀與感覺。這對所有使用者都可以看見。",
+    "Theming makes it possible to easily customize the look and feel of your instance and supported clients. This will be visible for all users." : "佈景主題讓您可以輕鬆自訂站台與支援用戶端的外觀與感覺。這對所有使用者都可以看見。",
     "Name" : "名稱",
     "Web link" : "網頁連結",
     "Slogan" : "標語",
@@ -127,7 +127,7 @@
     "Supplementary themes" : "補充佈景主題",
     "Fonts" : "字型",
     "Misc accessibility options" : "其他無障礙選項",
-    "Enable blur background filter (may increase GPU load)" : "啟用模糊背景過濾（可能會增加 GPU 負載）",
+    "Enable blur background filter (may increase GPU load)" : "啟用模糊背景篩選（可能會增加 GPU 負載）",
     "Customization has been disabled by your administrator" : "您的管理員已停用自訂",
     "Unable to apply the setting." : "無法套用設定。"
 },"pluralForm" :"nplurals=1; plural=0;"
