@@ -492,6 +492,30 @@ class SetupManagerTest extends TestCase {
 		$this->setupManager->setupForPath($childPath, true);
 	}
 
+	public function testSetupForPathWithChildrenDoesNotCoverOtherFolders(): void {
+		$otherPath = "/{$this->userId}/files/other/share";
+		$homeMount = $this->getCachedMountInfo("/{$this->userId}/", 1, SetupManagerTestFullMountProvider::class);
+		$childMount = $this->getCachedMountInfo("{$this->path}/share/", 42);
+		$otherMount = $this->getCachedMountInfo("$otherPath/", 43);
+		$this->userMountCache->method('getMountForPath')
+			->willReturnCallback(fn (IUser $user, string $path): ICachedMountInfo => $path === $otherPath ? $otherMount : $homeMount);
+		$this->userMountCache->method('getMountsInPath')->willReturn([$childMount]);
+		$this->fileAccess->method('getByFileIds')->willReturn([42 => $this->createMock(CacheEntry::class)]);
+		$this->fileAccess->method('getByFileId')->willReturn($this->createMock(CacheEntry::class));
+
+		$setupPaths = [];
+		$this->mountProviderCollection->method('getUserMountsFromProviderByPath')
+			->willReturnCallback(function (string $provider, string $path) use (&$setupPaths): array {
+				$setupPaths[] = $path;
+				return [];
+			});
+
+		$this->setupManager->setupForPath($this->path, true);
+		$this->setupManager->setupForPath($otherPath);
+
+		$this->assertSame([$this->path, $otherPath], $setupPaths);
+	}
+
 	/**
 	 * Tests that when called twice setupForPath does not set up mounts from
 	 * providers implementing IPartialMountProviders or IMountProvider.

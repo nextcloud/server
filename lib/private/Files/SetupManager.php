@@ -661,7 +661,7 @@ class SetupManager implements ISetupManager {
 						$rootsMetadata[$id] = $fileMetadata;
 					}
 				}
-				$this->setupMountProviderPaths[$mountPoint] = self::SETUP_WITH_CHILDREN;
+				$this->setupMountProviderPaths[rtrim($path, '/') . '/'] = self::SETUP_WITH_CHILDREN;
 				foreach ($authoritativeCachedMounts as $providerClass => $cachedMounts) {
 					$providerArgs = array_values(array_filter(array_map(
 						static function (ICachedMountInfo $info) use ($rootsMetadata) {
