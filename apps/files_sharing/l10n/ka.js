@@ -122,6 +122,7 @@ OC.L10N.register(
     "Added by {initiator}" : "Added by {initiator}",
     "Cannot copy, please copy the link manually" : "Cannot copy, please copy the link manually",
     "Copy internal link" : "Copy internal link",
+    "For people who already have access" : "For people who already have access",
     "Internal link" : "Internal link",
     "{shareWith} by {initiator}" : "{shareWith} by {initiator}",
     "Shared via link by {initiator}" : "Shared via link by {initiator}",
@@ -240,7 +241,6 @@ OC.L10N.register(
     "Group sharing is disabled by the administrator" : "Group sharing is disabled by the administrator",
     "Public link sharing is disabled by the administrator" : "Public link sharing is disabled by the administrator",
     "Sharing %1$s failed because the back end does not allow shares from type %2$s" : "Sharing %1$s failed because the back end does not allow shares from type %2$s",
-    "Public upload disabled by the administrator" : "Public upload disabled by the administrator",
-    "Via “{folder}”" : "Via “{folder}”"
+    "Public upload disabled by the administrator" : "Public upload disabled by the administrator"
 },
 "nplurals=2; plural=(n!=1);");

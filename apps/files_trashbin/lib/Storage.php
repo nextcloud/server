@@ -20,7 +20,6 @@ use OCP\Files\Node;
 use OCP\Files\Storage\IStorage;
 use OCP\IRequest;
 use OCP\IUserManager;
-use OCP\Server;
 use Psr\Log\LoggerInterface;
 
 class Storage extends Wrapper {
@@ -28,17 +27,17 @@ class Storage extends Wrapper {
 	private bool $trashEnabled = true;
 
 	/**
-	 * Storage constructor.
-	 * @param array $parameters
+	 * @param array{storage: IStorage, mountPoint: string} $parameters
 	 */
 	public function __construct(
 		$parameters,
-		private ?ITrashManager $trashManager = null,
-		private ?IUserManager $userManager = null,
-		private ?LoggerInterface $logger = null,
-		private ?IEventDispatcher $eventDispatcher = null,
-		private ?IRootFolder $rootFolder = null,
-		private ?IRequest $request = null,
+		private readonly ITrashManager $trashManager,
+		private readonly IUserManager $userManager,
+		private readonly LoggerInterface $logger,
+		private readonly IEventDispatcher $eventDispatcher,
+		private readonly IRootFolder $rootFolder,
+		private readonly IRequest $request,
+		private readonly IAppManager $appManager,
 	) {
 		$this->mountPoint = $parameters['mountPoint'];
 		parent::__construct($parameters);
@@ -126,9 +125,9 @@ class Storage extends Wrapper {
 	 * @return bool true if the operation succeeded, false otherwise
 	 */
 	private function doDelete(string $path, string $method): bool {
-		$isTrashbinEnabled = Server::get(IAppManager::class)->isEnabledForUser('files_trashbin');
+		$isTrashbinEnabled = $this->appManager->isEnabledForUser('files_trashbin');
 		$isPartFile = pathinfo($path, PATHINFO_EXTENSION) === 'part';
-		$isSkipTrashHeaderSet = $this->request !== null && $this->request->getHeader('X-NC-Skip-Trashbin') === 'true';
+		$isSkipTrashHeaderSet = $this->request->getHeader('X-NC-Skip-Trashbin') === 'true';
 		// We keep the shouldMoveToTrash call at the end to prevent emitting unnecessary event.
 		$shouldMoveToTrash = $isTrashbinEnabled && !$isPartFile && !$isSkipTrashHeaderSet && $this->shouldMoveToTrash($path);
 
@@ -146,32 +145,6 @@ class Storage extends Wrapper {
 		}
 
 		return call_user_func([$this->getWrapperStorage(), $method], $path);
-	}
-
-	/**
-	 * Setup the storage wrapper callback
-	 */
-	public static function setupStorage(): void {
-		$trashManager = Server::get(ITrashManager::class);
-		$userManager = Server::get(IUserManager::class);
-		$logger = Server::get(LoggerInterface::class);
-		$eventDispatcher = Server::get(IEventDispatcher::class);
-		$rootFolder = Server::get(IRootFolder::class);
-		$request = Server::get(IRequest::class);
-		Filesystem::addStorageWrapper(
-			Storage::class,
-			function (string $mountPoint, IStorage $storage) use ($trashManager, $userManager, $logger, $eventDispatcher, $rootFolder, $request) {
-				return new Storage(
-					['storage' => $storage, 'mountPoint' => $mountPoint],
-					$trashManager,
-					$userManager,
-					$logger,
-					$eventDispatcher,
-					$rootFolder,
-					$request,
-				);
-			},
-			1);
 	}
 
 	public function getMountPoint() {

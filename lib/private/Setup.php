@@ -16,6 +16,7 @@ use InvalidArgumentException;
 use OC\AppFramework\Bootstrap\Coordinator;
 use OC\Authentication\Token\PublicKeyTokenProvider;
 use OC\Authentication\Token\TokenCleanupJob;
+use OC\Core\BackgroundJobs\AuthTokenExpiryNotificationJob;
 use OC\Core\BackgroundJobs\CheckCodeIntegrityJob;
 use OC\Core\BackgroundJobs\CleanupBackgroundJobsJob;
 use OC\Core\BackgroundJobs\ExpirePreviewsJob;
@@ -27,11 +28,11 @@ use OC\Setup\MySQL;
 use OC\Setup\OCI;
 use OC\Setup\PostgreSQL;
 use OC\Setup\Sqlite;
+use OC\TaskProcessing\FailStuckTasksBackgroundJob;
 use OC\TextProcessing\RemoveOldTasksBackgroundJob;
 use OC\User\BackgroundJobs\CleanupDeletedUsers;
 use OC\User\BackgroundJobs\CleanupLoginTokens;
 use OC\User\Session;
-use OCP\AppFramework\QueryException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\Defaults;
@@ -54,6 +55,7 @@ use OCP\Security\ISecureRandom;
 use OCP\Server;
 use OCP\ServerVersion;
 use OCP\Util;
+use Psr\Container\ContainerExceptionInterface;
 use Psr\Log\LoggerInterface;
 
 class Setup {
@@ -534,12 +536,14 @@ class Setup {
 		$jobList->add(Rotate::class);
 		$jobList->add(BackgroundCleanupJob::class);
 		$jobList->add(RemoveOldTasksBackgroundJob::class);
+		$jobList->add(FailStuckTasksBackgroundJob::class);
 		$jobList->add(CleanupDeletedUsers::class);
 		$jobList->add(CleanupLoginTokens::class);
 		$jobList->add(GenerateMetadataJob::class);
 		$jobList->add(ExpirePreviewsJob::class);
 		$jobList->add(CleanupBackgroundJobsJob::class);
 		$jobList->add(CheckCodeIntegrityJob::class);
+		$jobList->add(AuthTokenExpiryNotificationJob::class);
 	}
 
 	/**
@@ -575,7 +579,7 @@ class Setup {
 	/**
 	 * Append the correct ErrorDocument path for Apache hosts
 	 *
-	 * @throws QueryException
+	 * @throws ContainerExceptionInterface
 	 */
 	public static function updateHtaccess(): bool {
 		$config = Server::get(SystemConfig::class);

@@ -19,18 +19,11 @@
     "File copied" : "Datoteka je kopirana",
     "Tag assigned" : "Dodijeljena oznaka",
     "Someone" : "Netko",
-    "%s created %s" : "%s je stvorio %s",
-    "%s modified %s" : "%s je izmijenio %s",
-    "%s deleted %s" : "%s je izbrisao %s",
-    "%s accessed %s" : "%s je pristupio %s",
-    "%s renamed %s" : "%s je preimenovao %s",
-    "%s copied %s" : "%s je kopirao %s",
     "%1$s assigned %2$s to %3$s" : "%1$s je dodijelio/la %2$s korisniku %3$s",
     "Operation #%s does not exist" : "Radnja #%s ne postoji",
     "Entity %s is invalid" : "Entitet %s nije valjan",
     "Entity %s does not exist" : "Entitet %s ne postoji",
     "No events are chosen." : "Nema odabranih događaja.",
-    "Entity %s has no event %s" : "Entitet %s nema događaja %s",
     "The provided operation data is too long" : "Pruženi podaci o radnji su predugački",
     "Operation %s is invalid" : "Radnja %s nije važeća",
     "Operation %s does not exist" : "Radnja %s ne postoji",
@@ -121,6 +114,13 @@
     "Request user agent" : "Zatraži korisničkog agenta",
     "Group membership" : "Članstvo u grupi",
     "is member of" : "je član",
-    "is not member of" : "nije član"
+    "is not member of" : "nije član",
+    "%s created %s" : "%s je stvorio %s",
+    "%s modified %s" : "%s je izmijenio %s",
+    "%s deleted %s" : "%s je izbrisao %s",
+    "%s accessed %s" : "%s je pristupio %s",
+    "%s renamed %s" : "%s je preimenovao %s",
+    "%s copied %s" : "%s je kopirao %s",
+    "Entity %s has no event %s" : "Entitet %s nema događaja %s"
 },"pluralForm" :"nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;"
 }

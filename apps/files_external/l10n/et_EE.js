@@ -175,7 +175,7 @@ OC.L10N.register(
     "Secret key" : "Salavõti",
     "S3 Storage" : "Amazon S3",
     "Enable SSL" : "Kasuta SSL-i",
-    "Enable Path Style" : "Luba otsingtee stiilis",
+    "Enable Path Style" : "Kasuta asukoha stiili",
     "Legacy (v2) authentication" : "Pärandvormis autentimine (v2)",
     "Use presigned S3 url" : "Kasuta ajutist S3-e ettevalmistatud võrguaadressi",
     "FTP" : "FTP",

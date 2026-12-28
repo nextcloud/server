@@ -52,6 +52,33 @@ use Psr\Log\LoggerInterface;
  * - ChangePropagator: updates the mtime and etags of parent folders whenever a change to the cache is made to the cache by the updater
  */
 class Cache implements ICache {
+	/**
+	 * Database columns accepted by normalizeData().
+	 *
+	 * Associative lookup avoids rebuilding and scanning a list on every call.
+	 */
+	private const CACHE_FIELDS = [
+		'path' => true,
+		'parent' => true,
+		'name' => true,
+		'mimetype' => true,
+		'size' => true,
+		'mtime' => true,
+		'storage_mtime' => true,
+		'encrypted' => true,
+		'etag' => true,
+		'permissions' => true,
+		'checksum' => true,
+		'storage' => true,
+		'unencrypted_size' => true,
+	];
+
+	private const EXTENSION_FIELDS = [
+		'metadata_etag' => true,
+		'creation_time' => true,
+		'upload_time' => true,
+	];
+
 	use MoveFromCacheTrait {
 		MoveFromCacheTrait::moveFromCache as moveFromCacheFallback;
 	}
@@ -376,13 +403,16 @@ class Cache implements ICache {
 
 			$query->update('filecache')
 				->whereFileId($id)
-				->whereStorageId($this->getNumericStorageId())
-				->andWhere($query->expr()->orX(...array_map(function ($key, $value) use ($query) {
-					return $query->expr()->orX(
-						$query->expr()->neq($key, $query->createNamedParameter($value)),
-						$query->expr()->isNull($key)
-					);
-				}, array_keys($values), array_values($values))));
+				->whereStorageId($this->getNumericStorageId());
+
+			$conditions = [];
+			foreach ($values as $key => $value) {
+				$conditions[] = $query->expr()->orX(
+					$query->expr()->neq($key, $query->createNamedParameter($value)),
+					$query->expr()->isNull($key)
+				);
+			}
+			$query->andWhere($query->expr()->orX(...$conditions));
 
 			foreach ($values as $key => $value) {
 				$query->set($key, $query->createNamedParameter($value));
@@ -453,13 +483,16 @@ class Cache implements ICache {
 		$query = $this->getQueryBuilder();
 		$query->update('filecache_extended')
 			->whereFileId($id)
-			->hintShardKey('storage', $this->getNumericStorageId())
-			->andWhere($query->expr()->orX(...array_map(function ($key, $value) use ($query) {
-				return $query->expr()->orX(
-					$query->expr()->neq($key, $query->createNamedParameter($value)),
-					$query->expr()->isNull($key)
-				);
-			}, array_keys($extensionValues), array_values($extensionValues))));
+			->hintShardKey('storage', $this->getNumericStorageId());
+
+		$conditions = [];
+		foreach ($extensionValues as $key => $value) {
+			$conditions[] = $query->expr()->orX(
+				$query->expr()->neq($key, $query->createNamedParameter($value)),
+				$query->expr()->isNull($key)
+			);
+		}
+		$query->andWhere($query->expr()->orX(...$conditions));
 
 		foreach ($extensionValues as $key => $value) {
 			$query->set($key, $query->createNamedParameter($value));
@@ -475,11 +508,6 @@ class Cache implements ICache {
 	 * @return array
 	 */
 	protected function normalizeData(array $data): array {
-		$fields = [
-			'path', 'parent', 'name', 'mimetype', 'size', 'mtime', 'storage_mtime', 'encrypted',
-			'etag', 'permissions', 'checksum', 'storage', 'unencrypted_size'];
-		$extensionFields = ['metadata_etag', 'creation_time', 'upload_time'];
-
 		$doNotCopyStorageMTime = false;
 		if (array_key_exists('mtime', $data) && $data['mtime'] === null) {
 			// this horrific magic tells it to not copy storage_mtime to mtime
@@ -490,7 +518,7 @@ class Cache implements ICache {
 		$params = [];
 		$extensionParams = [];
 		foreach ($data as $name => $value) {
-			if (in_array($name, $fields, true)) {
+			if (isset(self::CACHE_FIELDS[$name])) {
 				if ($name === 'path') {
 					$params['path_hash'] = md5($value);
 				} elseif ($name === 'mimetype') {
@@ -510,7 +538,7 @@ class Cache implements ICache {
 				}
 				$params[$name] = $value;
 			}
-			if (in_array($name, $extensionFields, true)) {
+			if (isset(self::EXTENSION_FIELDS[$name])) {
 				$extensionParams[$name] = $value;
 			}
 		}
@@ -623,26 +651,23 @@ class Cache implements ICache {
 	private function removeChildren(ICacheEntry $entry) {
 		$parentIds = [$entry->getId()];
 		$queue = [$entry->getId()];
-		$deletedIds = [];
-		$deletedPaths = [];
+		$deletedEntries = [];
 
 		// we walk depth first through the file tree, removing all filecache_extended attributes while we walk
 		// and collecting all folder ids to later use to delete the filecache entries
 		while ($entryId = array_pop($queue)) {
 			$children = $this->getFolderContentsById($entryId);
-			$childIds = array_map(function (ICacheEntry $cacheEntry) {
-				return $cacheEntry->getId();
-			}, $children);
-			$childPaths = array_map(function (ICacheEntry $cacheEntry) {
-				return $cacheEntry->getPath();
-			}, $children);
+			$childIds = [];
 
-			foreach ($childIds as $childId) {
-				$deletedIds[] = $childId;
-			}
+			foreach ($children as $child) {
+				$childId = $child->getId();
+				$childIds[] = $childId;
+				$deletedEntries[$childId] = $child->getPath();
 
-			foreach ($childPaths as $childPath) {
-				$deletedPaths[] = $childPath;
+				if ($child->getMimeType() === FileInfo::MIMETYPE_FOLDER) {
+					$parentIds[] = $childId;
+					$queue[] = $childId;
+				}
 			}
 
 			$query = $this->getQueryBuilder();
@@ -653,18 +678,6 @@ class Cache implements ICache {
 			foreach (array_chunk($childIds, IQueryBuilder::MAX_IN_PARAMETERS) as $childIdChunk) {
 				$query->setParameter('childIds', $childIdChunk, IQueryBuilder::PARAM_INT_ARRAY);
 				$query->executeStatement();
-			}
-
-			/** @var ICacheEntry[] $childFolders */
-			$childFolders = [];
-			foreach ($children as $child) {
-				if ($child->getMimeType() === FileInfo::MIMETYPE_FOLDER) {
-					$childFolders[] = $child;
-				}
-			}
-			foreach ($childFolders as $folder) {
-				$parentIds[] = $folder->getId();
-				$queue[] = $folder->getId();
 			}
 		}
 
@@ -681,7 +694,7 @@ class Cache implements ICache {
 			$query->executeStatement();
 		}
 
-		foreach (array_chunk(array_combine($deletedIds, $deletedPaths), IQueryBuilder::MAX_IN_PARAMETERS, true) as $chunk) {
+		foreach (array_chunk($deletedEntries, IQueryBuilder::MAX_IN_PARAMETERS, true) as $chunk) {
 			$cacheEntryRemovedEvents = [];
 			/** @var array<int, string> $chunk */
 			foreach ($chunk as $fileId => $filePath) {
@@ -1076,34 +1089,56 @@ class Cache implements ICache {
 			}
 
 			$result = $query->executeQuery();
-			$rows = $result->fetchAllAssociative();
+
+			// Aggregate rows as they are fetched. This avoids retaining the full
+			// result set and constructing three additional arrays.
+			$hasRows = false;
+			$sum = 0;
+			$min = null;
+			$unencryptedSum = 0;
+			$unencryptedMin = null;
+			$unencryptedMax = null;
+
+			while (($row = $result->fetchAssociative()) !== false) {
+				$size = Util::numericToNumber($row['size']);
+				$unencryptedOnlySize = Util::numericToNumber($row['unencrypted_size']);
+				$unencryptedSize = Util::numericToNumber(
+					$row['encrypted'] ? $row['unencrypted_size'] : $row['size']
+				);
+
+				if (!$hasRows) {
+					$min = $size;
+					$unencryptedMin = $unencryptedSize;
+					$unencryptedMax = $unencryptedOnlySize;
+					$hasRows = true;
+				} else {
+					if ($size < $min) {
+						$min = $size;
+					}
+					if ($unencryptedSize < $unencryptedMin) {
+						$unencryptedMin = $unencryptedSize;
+					}
+					if ($unencryptedOnlySize > $unencryptedMax) {
+						$unencryptedMax = $unencryptedOnlySize;
+					}
+				}
+
+				$sum += $size;
+				$unencryptedSum += $unencryptedSize;
+			}
+
 			$result->closeCursor();
 
-			if ($rows) {
-				$sizes = array_map(function (array $row) {
-					return Util::numericToNumber($row['size']);
-				}, $rows);
-				$unencryptedOnlySizes = array_map(function (array $row) {
-					return Util::numericToNumber($row['unencrypted_size']);
-				}, $rows);
-				$unencryptedSizes = array_map(function (array $row) {
-					return Util::numericToNumber($row['encrypted'] ? $row['unencrypted_size'] : $row['size']);
-				}, $rows);
-
-				$sum = array_sum($sizes);
-				$min = min($sizes);
-
-				$unencryptedSum = array_sum($unencryptedSizes);
-				$unencryptedMin = min($unencryptedSizes);
-				$unencryptedMax = max($unencryptedOnlySizes);
-
+			if ($hasRows) {
 				$sum = 0 + $sum;
 				$min = 0 + $min;
+
 				if ($min === -1) {
 					$totalSize = $min;
 				} else {
 					$totalSize = $sum;
 				}
+
 				if ($unencryptedMin === -1 || $min === -1) {
 					$unencryptedTotal = $unencryptedMin;
 				} else {

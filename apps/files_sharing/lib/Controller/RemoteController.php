@@ -8,6 +8,8 @@
 
 namespace OCA\Files_Sharing\Controller;
 
+use NCU\AppFramework\Http\Attribute\TokenScope;
+use OCA\Files\TokenScopes;
 use OCA\Files_Sharing\External\ExternalShare;
 use OCA\Files_Sharing\External\Manager;
 use OCA\Files_Sharing\ResponseDefinitions;
@@ -28,6 +30,7 @@ use RuntimeException;
  * @psalm-import-type Files_SharingRemoteShare from ResponseDefinitions
  * @api
  */
+#[TokenScope(scope: TokenScopes::FILES_WRITE)]
 class RemoteController extends OCSController {
 	/**
 	 * Remote controller constructor.
@@ -59,6 +62,7 @@ class RemoteController extends OCSController {
 	 * 200: Pending remote shares returned
 	 */
 	#[NoAdminRequired]
+	#[TokenScope(scope: TokenScopes::FILES_READ)]
 	public function getOpenShares(): DataResponse {
 		$shares = $this->externalManager->getOpenShares($this->getUser());
 		$shares = array_map($this->extendShareInfo(...), $shares);
@@ -149,6 +153,7 @@ class RemoteController extends OCSController {
 	 * 200: Accepted remote shares returned
 	 */
 	#[NoAdminRequired]
+	#[TokenScope(scope: TokenScopes::FILES_READ)]
 	public function getShares(): DataResponse {
 		$shares = $this->externalManager->getAcceptedShares($this->getUser());
 		$shares = array_map(fn (ExternalShare $share) => $this->extendShareInfo($share), $shares);
@@ -165,6 +170,7 @@ class RemoteController extends OCSController {
 	 * 200: Share returned
 	 */
 	#[NoAdminRequired]
+	#[TokenScope(scope: TokenScopes::FILES_READ)]
 	public function getShare(string $id): DataResponse {
 		$shareInfo = $this->externalManager->getShare($id, $this->getUser());
 

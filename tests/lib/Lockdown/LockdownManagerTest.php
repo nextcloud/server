@@ -11,7 +11,9 @@ use OC\Authentication\Token\PublicKeyToken;
 use OC\Authentication\Token\TokenScopes;
 use OC\Lockdown\LockdownManager;
 use OCA\Files\TokenScopes as FilesTokenScopes;
+use OCA\Files_Sharing\TokenScopes as SharingTokenScopes;
 use OCP\Authentication\Token\IToken;
+use OCP\Constants;
 use OCP\ISession;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Test\TestCase;
@@ -80,6 +82,40 @@ class LockdownManagerTest extends TestCase {
 	#[DataProvider('hasScope')]
 	public function testHasScope(array $scope, string $requested, bool $expected): void {
 		$this->assertSame($expected, $this->managerWithScope($scope)->hasScope($requested));
+	}
+
+	public function testIsScopedWithoutToken(): void {
+		$manager = new LockdownManager($this->sessionCallback, new TokenScopes());
+		$this->assertFalse($manager->isScoped());
+	}
+
+	public static function isScoped(): array {
+		return [
+			'legacy' => [[IToken::SCOPE_FILESYSTEM => true], false],
+			'scoped' => [[TokenScopes::KEY => ['dav:calendar:read']], true],
+			'empty scopes' => [[TokenScopes::KEY => []], true],
+			'malformed' => [[TokenScopes::KEY => 'dav:calendar:read'], true],
+		];
+	}
+
+	#[DataProvider('isScoped')]
+	public function testIsScoped(array $scope, bool $expected): void {
+		$this->assertSame($expected, $this->managerWithScope($scope)->isScoped());
+	}
+
+	public static function filePermissions(): array {
+		return [
+			'legacy' => [[IToken::SCOPE_FILESYSTEM => true], Constants::PERMISSION_ALL],
+			'read only' => [[TokenScopes::KEY => [FilesTokenScopes::FILES_READ]], Constants::PERMISSION_READ],
+			'read and share' => [[TokenScopes::KEY => [FilesTokenScopes::FILES_READ, SharingTokenScopes::SHARES_WRITE]], Constants::PERMISSION_READ | Constants::PERMISSION_SHARE],
+			'read and write' => [[TokenScopes::KEY => [FilesTokenScopes::FILES_READ, FilesTokenScopes::FILES_WRITE]], Constants::PERMISSION_ALL & ~Constants::PERMISSION_SHARE],
+			'malformed' => [[TokenScopes::KEY => 'files:files:write'], Constants::PERMISSION_READ],
+		];
+	}
+
+	#[DataProvider('filePermissions')]
+	public function testFilePermissions(array $scope, int $expected): void {
+		$this->assertSame($expected, $this->managerWithScope($scope)->filePermissions());
 	}
 
 	private function managerWithScope(array $scope): LockdownManager {

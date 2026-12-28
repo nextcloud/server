@@ -91,6 +91,74 @@ Feature: dav-v2-public
 		And Downloading file "/public-upload/target.txt" as "user0"
 		Then Downloaded content should be "AAAAA"
 
+	Scenario: Finalizing a public chunked upload with MOVE overwrites the target without delete permission
+		Given using new dav path
+		And user "user0" exists
+		And As an "user0"
+		And user "user0" created a folder "/public-upload"
+		And User "user0" uploads file with content "original content" to "/public-upload/target.txt"
+		And as "user0" creating a share with
+			| path        | public-upload |
+			| shareType   | 3             |
+			| permissions | 7             |
+		And creating a new public chunking upload with id "chunking-public-update"
+		And uploading new public chunk file "1" with "AAAAA" to id "chunking-public-update"
+		When moving new public chunk file with id "chunking-public-update" to "/target.txt"
+		Then the HTTP status code should be "204"
+		And Downloading file "/public-upload/target.txt" as "user0"
+		Then Downloaded content should be "AAAAA"
+
+	Scenario: Moving a public upload chunk onto a file of a read-only share does not delete it
+		Given using new dav path
+		And user "user0" exists
+		And As an "user0"
+		And user "user0" created a folder "/public-readonly"
+		And User "user0" uploads file with content "original content" to "/public-readonly/target.txt"
+		And as "user0" creating a share with
+			| path        | public-readonly |
+			| shareType   | 3               |
+			| permissions | 1               |
+		And creating a new public chunking upload with id "chunking-public-readonly"
+		And uploading new public chunk file "1" with "AAAAA" to id "chunking-public-readonly"
+		When moving public chunk "1" of upload "chunking-public-readonly" to "/target.txt"
+		Then the HTTP status code should be "403"
+		And Downloading file "/public-readonly/target.txt" as "user0"
+		Then Downloaded content should be "original content"
+
+	Scenario: Copying a public upload folder onto a folder of a read-only share does not delete it
+		Given using new dav path
+		And user "user0" exists
+		And As an "user0"
+		And user "user0" created a folder "/public-readonly"
+		And user "user0" created a folder "/public-readonly/sub"
+		And User "user0" uploads file with content "original content" to "/public-readonly/sub/target.txt"
+		And as "user0" creating a share with
+			| path        | public-readonly |
+			| shareType   | 3               |
+			| permissions | 1               |
+		And creating a new public chunking upload with id "chunking-public-copy-folder"
+		When copying public upload folder "chunking-public-copy-folder" to "/sub"
+		Then the HTTP status code should be "405"
+		And Downloading file "/public-readonly/sub/target.txt" as "user0"
+		Then Downloaded content should be "original content"
+
+	Scenario: Moving a public upload chunk onto a file of a share without update permission does not replace it
+		Given using new dav path
+		And user "user0" exists
+		And As an "user0"
+		And user "user0" created a folder "/public-create"
+		And User "user0" uploads file with content "original content" to "/public-create/target.txt"
+		And as "user0" creating a share with
+			| path        | public-create |
+			| shareType   | 3             |
+			| permissions | 5             |
+		And creating a new public chunking upload with id "chunking-public-create"
+		And uploading new public chunk file "1" with "AAAAA" to id "chunking-public-create"
+		When moving public chunk "1" of upload "chunking-public-create" to "/target.txt"
+		Then the HTTP status code should be "403"
+		And Downloading file "/public-create/target.txt" as "user0"
+		Then Downloaded content should be "original content"
+
 	Scenario: Download a folder
 		Given using new dav path
 		And As an "admin"

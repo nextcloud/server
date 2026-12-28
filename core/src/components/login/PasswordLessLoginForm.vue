@@ -70,7 +70,7 @@ async function authenticate() {
  */
 async function completeAuthentication(challenge: AuthenticationResponseJSON) {
 	try {
-		const { defaultRedirectUrl } = await finishAuthentication(challenge)
+		const { defaultRedirectUrl } = await finishAuthentication(challenge, props.redirectUrl || undefined)
 		logger.debug('Logged in redirecting')
 		if (props.redirectUrl) {
 			const redirectUrl = props.redirectUrl.startsWith('/') ? props.redirectUrl : '/' + props.redirectUrl
@@ -103,8 +103,8 @@ async function completeAuthentication(challenge: AuthenticationResponseJSON) {
 			required
 			:autocomplete="autoCompleteAllowed ? 'on' : 'off'"
 			:error="!validCredentials"
-			:label="t('core', 'Login or email')"
-			:placeholder="t('core', 'Login or email')"
+			:label="t('core', 'Login name or email')"
+			:placeholder="t('core', 'Login name or email')"
 			:helperText="!validCredentials ? t('core', 'Your account is not setup for passwordless login.') : ''" />
 
 		<LoginButton

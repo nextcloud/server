@@ -7,14 +7,15 @@
     "Use backup code" : "Usar un códigu de recuperación",
     "Two factor backup codes" : "Códigos de recuperación de l'autenticación en dos pasos",
     "A two-factor auth backup codes provider" : "Un fornidor de códigos de recuperación pa l'autenticación en dos pasos",
+    "Download" : "Baxar",
     "An error occurred while generating your backup codes" : "Prodúxose un error mentanto se xeneraben los códigos de recuperación",
-    "Backup codes have been generated. {used} of {total} codes have been used." : "Xeneráronse los códigos de recuperación y usáronse {used} de {total} códigos.",
     "Regenerate backup codes" : "Volver xenerar los códigos de recuperación",
-    "Print backup codes" : "Imprentar los códigos de recuperación",
-    "Save backup codes" : "Guardar los códigos de recuperación",
-    "If you regenerate backup codes, you automatically invalidate old codes." : "Si vuelves xenerar los códigos de recuperación, anules automáticamente los antiguos.",
     "{name} backup codes" : "Códigos de recuperación de: {name}",
     "Use one of the backup codes you saved when setting up two-factor authentication." : "Usa unu de los códigos de recuperación que guardesti cuando configuresti l'autenticación en dos pasos.",
-    "Submit" : "Unviar"
+    "Submit" : "Unviar",
+    "Backup codes have been generated. {used} of {total} codes have been used." : "Xeneráronse los códigos de recuperación y usáronse {used} de {total} códigos.",
+    "Print backup codes" : "Imprentar los códigos de recuperación",
+    "Save backup codes" : "Guardar los códigos de recuperación",
+    "If you regenerate backup codes, you automatically invalidate old codes." : "Si vuelves xenerar los códigos de recuperación, anules automáticamente los antiguos."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

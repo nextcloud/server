@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2023 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -56,7 +56,6 @@ export type LDAPConfig = {
 	ldapPagingSize: string // Example: 500
 	turnOnPasswordChange: '0' | '1' // Example: 1
 	ldapDynamicGroupMemberURL: string
-	markRemnantsAsDisabled: '0' | '1' // Example: 1
 	ldapDefaultPPolicyDN: string
 	ldapExtStorageHomeAttribute: string
 	ldapAttributePhone: string

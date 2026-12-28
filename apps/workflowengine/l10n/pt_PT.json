@@ -19,17 +19,10 @@
     "File copied" : "Ficheiro copiado",
     "Tag assigned" : "Etiqueta atribuída",
     "Someone" : "Alguém",
-    "%s created %s" : "1%s criado 1%s",
-    "%s modified %s" : "1%s modificado 1%s",
-    "%s deleted %s" : "1%s apagado 1%s",
-    "%s accessed %s" : "1%s acedido 1%s",
-    "%s renamed %s" : "1%s renomeado 1%s",
-    "%s copied %s" : "1%s copiado 1%s",
     "Operation #%s does not exist" : "Operação #1%s não existe",
     "Entity %s is invalid" : "Entidade %s é inválida",
     "Entity %s does not exist" : "Entidade %s não existe",
     "No events are chosen." : "Não são escolhidos eventos.",
-    "Entity %s has no event %s" : "Entidade %s não tem evento %s",
     "The provided operation data is too long" : "Os dados de operação fornecidos são muito longos",
     "Operation %s is invalid" : "Operação %s é inválida",
     "Operation %s does not exist" : "Operação %s não existe",
@@ -113,6 +106,13 @@
     "Request user agent" : "Solicitar agente de utilizador",
     "Group membership" : "Associação ao grupo",
     "is member of" : "é membro de",
-    "is not member of" : "não é um membro de"
+    "is not member of" : "não é um membro de",
+    "%s created %s" : "1%s criado 1%s",
+    "%s modified %s" : "1%s modificado 1%s",
+    "%s deleted %s" : "1%s apagado 1%s",
+    "%s accessed %s" : "1%s acedido 1%s",
+    "%s renamed %s" : "1%s renomeado 1%s",
+    "%s copied %s" : "1%s copiado 1%s",
+    "Entity %s has no event %s" : "Entidade %s não tem evento %s"
 },"pluralForm" :"nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

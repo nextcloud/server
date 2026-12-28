@@ -18,6 +18,7 @@ use OC\Share20\UserDeletedListener;
 use OC\Share20\UserRemovedListener;
 use OC\User\DisabledUserException;
 use OCP\App\Events\AppsLoadedEvent;
+use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Events\BeforeFileSystemSetupEvent;
 use OCP\Files\ISetupManager;
@@ -214,29 +215,58 @@ class OC {
 
 		// Check if config is writable
 		$configFileWritable = is_writable($configFilePath);
-		$configReadOnly = Server::get(IConfig::class)->getSystemValueBool('config_is_read_only');
-		if (!$configFileWritable && !$configReadOnly
-			|| !$configFileWritable && \OCP\Util::needUpgrade()) {
-			$urlGenerator = Server::get(IURLGenerator::class);
-			$l = Server::get(\OCP\L10N\IFactory::class)->get('lib');
-
-			if (self::$CLI) {
-				echo $l->t('Cannot write into "config" directory!') . "\n";
-				echo $l->t('This can usually be fixed by giving the web server write access to the config directory.') . "\n";
-				echo "\n";
-				echo $l->t('But, if you prefer to keep config.php file read only, set the option "config_is_read_only" to true in it.') . "\n";
-				echo $l->t('See %s', [ $urlGenerator->linkToDocs('admin-config') ]) . "\n";
-				exit;
-			} else {
-				Server::get(ITemplateManager::class)->printErrorPage(
-					$l->t('Cannot write into "config" directory!'),
-					$l->t('This can usually be fixed by giving the web server write access to the config directory.') . ' '
-					. $l->t('But, if you prefer to keep config.php file read only, set the option "config_is_read_only" to true in it.') . ' '
-					. $l->t('See %s', [ $urlGenerator->linkToDocs('admin-config') ]),
-					503
-				);
-			}
+		if ($configFileWritable) {
+			return;
 		}
+
+		$configReadOnly = Server::get(IConfig::class)->getSystemValueBool('config_is_read_only');
+		$needUpgrade = \OCP\Util::needUpgrade();
+
+		// Admin intentionally froze config.php and no upgrade is pending: nothing to warn about.
+		if ($configReadOnly && !$needUpgrade) {
+			return;
+		}
+
+		$urlGenerator = Server::get(IURLGenerator::class);
+		$l = Server::get(\OCP\L10N\IFactory::class)->get('lib');
+		$docs = $l->t('See %s', [ $urlGenerator->linkToDocs('admin-config') ]);
+
+		if ($needUpgrade && $configReadOnly) {
+			// Upgrades require a writable config.php even when config_is_read_only is set
+			$lines = [
+				$l->t('Your Nextcloud instance needs an update, but config.php is configured as read-only via "config_is_read_only".'),
+				$l->t('Temporarily set "config_is_read_only" to false and make sure the config directory is writable for the web server, run the upgrade, then restore read-only mode.'),
+				$docs,
+			];
+		} elseif ($needUpgrade) {
+			$lines = [
+				$l->t('Your Nextcloud instance needs an update, but the config directory is not writable.'),
+				$l->t('This can usually be fixed by giving the web server write access to the config directory.'),
+				$docs,
+			];
+		} else {
+			$lines = [
+				$l->t('This can usually be fixed by giving the web server write access to the config directory.'),
+				$l->t('But, if you prefer to keep config.php file read only, set the option "config_is_read_only" to true in it.'),
+				$docs,
+			];
+		}
+
+		$title = $l->t('Cannot write into "config" directory!');
+
+		if (self::$CLI) {
+			echo $title . "\n";
+			foreach ($lines as $line) {
+				echo $line . "\n";
+			}
+			exit;
+		}
+
+		Server::get(ITemplateManager::class)->printErrorPage(
+			$title,
+			implode(' ', $lines),
+			503
+		);
 	}
 
 	public static function checkInstalled(\OC\SystemConfig $systemConfig): void {
@@ -266,7 +296,6 @@ class OC {
 			// render error page
 			$template = Server::get(ITemplateManager::class)->getTemplate('', 'update.user', 'guest');
 			\OCP\Util::addScript('core', 'maintenance');
-			\OCP\Util::addScript('core', 'common');
 			\OCP\Util::addStyle('core', 'guest');
 			$template->printPage();
 			die();
@@ -314,11 +343,8 @@ class OC {
 			&& $_GET['IKnowThatThisIsABigInstanceAndTheUpdateRequestCouldRunIntoATimeoutAndHowToRestoreABackup'] === 'IAmSuperSureToDoThis';
 
 		Util::addTranslations('core');
-		Util::addScript('core', 'common');
 		Util::addScript('core', 'main');
-		Util::addStyle('core', 'main');
 		Util::addScript('core', 'update');
-		Util::addStyle('core', 'update');
 
 		$initialState = Server::get(IInitialStateService::class);
 		$serverVersion = Server::get(\OCP\ServerVersion::class);
@@ -463,15 +489,11 @@ class OC {
 		$sessionName = OC_Util::getInstanceId();
 
 		try {
-			$logger = null;
-			if (Server::get(\OC\SystemConfig::class)->getValue('installed', false)) {
-				$logger = logger('core');
-			}
-
 			// set the session name to the instance id - which is unique
 			$session = new \OC\Session\Internal(
 				$sessionName,
-				$logger,
+				logger('core'),
+				Server::get(ITimeFactory::class),
 			);
 
 			$cryptoWrapper = Server::get(\OC\Session\CryptoWrapper::class);
@@ -494,7 +516,7 @@ class OC {
 			if (isset($_COOKIE[session_name()])) {
 				setcookie(session_name(), '', -1, self::$WEBROOT ? : '/');
 			}
-			Server::get(IUserSession::class)->logout();
+			Server::get(\OC\User\Session::class)->endInactiveSession();
 		}
 
 		if (!self::hasSessionRelaxedExpiry()) {
@@ -779,7 +801,14 @@ class OC {
 		self::handleAuthHeaders();
 
 		// setup the basic server
-		self::$server = new \OC\Server(\OC::$WEBROOT, self::$config);
+		/** @psalm-suppress RedundantPropertyInitializationCheck The server is first initialized here */
+		if (!isset(self::$server)) {
+			self::$server = new \OC\Server(\OC::$WEBROOT, self::$config);
+		} else {
+			set_exception_handler(null);
+			set_error_handler(null);
+			self::$server->reset();
+		}
 		self::$server->boot();
 
 		self::oneTimeChecks();
@@ -825,7 +854,7 @@ class OC {
 			} else {
 				set_error_handler([$errorHandler, 'onError']);
 			}
-			register_shutdown_function([$errorHandler, 'onShutdown']);
+			self::$server->registerShutdownFunction($errorHandler->onShutdown(...));
 			set_exception_handler($exceptionHandler);
 		}
 
@@ -924,11 +953,8 @@ class OC {
 			$appManager->loadApp('settings');
 		}
 
-		//make sure temporary files are cleaned up
-		$tmpManager = Server::get(\OCP\ITempManager::class);
-		register_shutdown_function([$tmpManager, 'clean']);
 		$lockProvider = Server::get(\OCP\Lock\ILockingProvider::class);
-		register_shutdown_function([$lockProvider, 'releaseAll']);
+		self::$server->registerShutdownFunction($lockProvider->releaseAll(...));
 
 		$host = $request->getInsecureServerHost();
 		/**
@@ -974,11 +1000,11 @@ class OC {
 		$eventLogger->log('init', 'OC::init', $loaderStart, microtime(true));
 		$eventLogger->start('runtime', 'Runtime');
 		$eventLogger->start('request', 'Full request after boot');
-		register_shutdown_function(function () use ($eventLogger) {
+		self::$server->registerShutdownFunction(static function () use ($eventLogger) {
 			$eventLogger->end('request');
 		});
 
-		register_shutdown_function(function () use ($config) {
+		self::$server->registerShutdownFunction(static function () use ($config) {
 			$memoryPeak = memory_get_peak_usage();
 			$debugModeEnabled = $config->getSystemValueBool('debug', false);
 			$memoryLimit = null;
@@ -1032,13 +1058,16 @@ class OC {
 		if ($systemConfig->getValue('installed', false) && !\OCP\Util::needUpgrade()) {
 			// NOTE: This will be replaced to use OCP
 			$userSession = Server::get(\OC\User\Session::class);
-			$userSession->listen('\OC\User', 'postLogin', function () use ($userSession) {
+			$userSession->listen('\OC\User', 'postLogin', function ($loggedInUser, $loginName, $password, bool $isTokenLogin) use ($userSession) {
 				if (!defined('PHPUNIT_RUN') && $userSession->isLoggedIn() && ($user = $userSession->getUser()) !== null) {
-					// reset brute force delay for this IP address and username
-					$uid = $user->getUID();
-					$request = Server::get(IRequest::class);
-					$throttler = Server::get(IThrottler::class);
-					$throttler->resetDelay($request->getRemoteAddress(), 'login', ['user' => $uid]);
+					// A token login does not prove knowledge of the password
+					if (!$isTokenLogin) {
+						// reset brute force delay for this IP address and username
+						$uid = $user->getUID();
+						$request = Server::get(IRequest::class);
+						$throttler = Server::get(IThrottler::class);
+						$throttler->resetDelay($request->getRemoteAddress(), 'login', ['user' => $uid]);
+					}
 
 					Server::get(ISetupManager::class)->setupForUser($user);
 				}
@@ -1298,10 +1327,12 @@ class OC {
 		if ($userSession->tryTokenLogin($request)) {
 			return true;
 		}
-		if (isset($_COOKIE['nc_username'])
-			&& isset($_COOKIE['nc_token'])
-			&& isset($_COOKIE['nc_session_id'])
-			&& $userSession->loginWithCookie($_COOKIE['nc_username'], $_COOKIE['nc_token'], $_COOKIE['nc_session_id'])) {
+		// From $_COOKIE, where an earlier logout or Apache auth in this request removes them. They can be arrays.
+		$username = $_COOKIE['nc_username'] ?? null;
+		$token = $_COOKIE['nc_token'] ?? null;
+		$sessionId = $_COOKIE['nc_session_id'] ?? null;
+		if (is_string($username) && is_string($token) && is_string($sessionId)
+			&& $userSession->loginWithCookie($username, $token, $sessionId)) {
 			return true;
 		}
 		if ($userSession->tryBasicAuthLogin($request, Server::get(IThrottler::class))) {

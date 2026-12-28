@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Files_Trashbin\Sabre;
 
 use OCA\Files_Trashbin\Trash\ITrashManager;
+use OCA\Files_Trashbin\Trashbin;
 use OCP\IConfig;
 use OCP\IUserSession;
 use OCP\Server;
@@ -22,6 +23,7 @@ class RootCollection extends AbstractPrincipalCollection {
 		private ITrashManager $trashManager,
 		PrincipalBackend\BackendInterface $principalBackend,
 		IConfig $config,
+		private Trashbin $trashbin,
 	) {
 		parent::__construct($principalBackend, 'principals/users');
 		$this->disableListing = !$config->getSystemValue('debug', false);
@@ -44,7 +46,7 @@ class RootCollection extends AbstractPrincipalCollection {
 		if (is_null($user) || $name !== $user->getUID()) {
 			throw new \Sabre\DAV\Exception\Forbidden();
 		}
-		return new TrashHome($principalInfo, $this->trashManager, $user);
+		return new TrashHome($principalInfo, $this->trashManager, $user, $this->trashbin);
 	}
 
 	#[\Override]

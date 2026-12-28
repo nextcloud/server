@@ -43,7 +43,7 @@ class Expire implements ICommand {
 			if (!$trashRoot instanceof Folder) {
 				throw new \LogicException("Didn't expect files_trashbin to be a file instead of a folder");
 			}
-			Trashbin::expire($trashRoot, $user);
+			Server::get(Trashbin::class)->expire($trashRoot, $user);
 		} catch (\Exception $e) {
 			Server::get(LoggerInterface::class)->error('Error while expiring trashbin for user ' . $user->getUID(), ['exception' => $e]);
 		} finally {

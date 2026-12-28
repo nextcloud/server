@@ -8,16 +8,17 @@ declare(strict_types=1);
 
 namespace OCA\Encryption\Services;
 
-use OC\Files\Filesystem;
 use OCA\Encryption\Crypto\Crypt;
 use OCA\Encryption\KeyManager;
 use OCA\Encryption\Recovery;
 use OCA\Encryption\Session;
 use OCA\Encryption\Util;
 use OCP\Encryption\Exceptions\GenericEncryptionException;
-use OCP\IUser;
+use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\ISetupManager;
 use OCP\IUserManager;
 use OCP\IUserSession;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use Psr\Log\LoggerInterface;
 
 class PassphraseService {
@@ -33,6 +34,8 @@ class PassphraseService {
 		private LoggerInterface $logger,
 		private IUserManager $userManager,
 		private IUserSession $userSession,
+		private IEventDispatcher $eventDispatcher,
+		private ISetupManager $setupManager,
 	) {
 	}
 
@@ -96,7 +99,7 @@ class PassphraseService {
 		} else {
 			// admin changed the password for a different user, create new keys and re-encrypt file keys
 			$recoveryPassword = $recoveryPassword ?? '';
-			$this->initMountPoints($user);
+			$this->setupManager->setupForUser($user);
 
 			$recoveryKeyId = $this->keyManager->getRecoveryKeyId();
 			$recoveryKey = $this->keyManager->getSystemPrivateKey($recoveryKeyId);
@@ -133,6 +136,12 @@ class PassphraseService {
 				}
 
 				$this->keyManager->setPrivateKey($userId, $this->crypt->generateHeader() . $encryptedKey);
+				$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+					'Encryption keys of user "%s" were regenerated',
+					['userId' => $userId],
+					false,
+					'encryption.user_keys.regenerated',
+				));
 
 				if ($recoveryPassword !== '') {
 					// if recovery key is set we can re-encrypt the key files
@@ -142,12 +151,5 @@ class PassphraseService {
 			}
 		}
 		return false;
-	}
-
-	/**
-	 * Init mount points for given user
-	 */
-	private function initMountPoints(IUser $user): void {
-		Filesystem::initMountPoints($user);
 	}
 }

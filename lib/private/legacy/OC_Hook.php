@@ -8,7 +8,6 @@
 use OC\Files\Cache\Scanner;
 use OC\Files\Filesystem;
 use OC\ServerNotAvailableException;
-use OCA\Files_Trashbin\Trashbin;
 use OCP\HintException;
 use OCP\Server;
 use OCP\Share;
@@ -23,8 +22,6 @@ class OC_Hook {
 		[Filesystem::CLASSNAME, Filesystem::signal_read],
 		[Filesystem::CLASSNAME, Filesystem::signal_create],
 		[Filesystem::CLASSNAME, Filesystem::signal_post_create],
-		[Filesystem::CLASSNAME, Filesystem::signal_update],
-		[Filesystem::CLASSNAME, Filesystem::signal_post_update],
 		[Filesystem::CLASSNAME, Filesystem::signal_write],
 		[Filesystem::CLASSNAME, Filesystem::signal_post_write],
 		[Filesystem::CLASSNAME, Filesystem::signal_delete],
@@ -35,31 +32,18 @@ class OC_Hook {
 		[Filesystem::CLASSNAME, Filesystem::signal_post_copy],
 		[Filesystem::CLASSNAME, Filesystem::signal_touch],
 		[Filesystem::CLASSNAME, Filesystem::signal_post_touch],
-		[Filesystem::CLASSNAME, Filesystem::signal_delete_mount],
-		[Filesystem::CLASSNAME, Filesystem::signal_create_mount],
 		[Filesystem::CLASSNAME, Filesystem::signal_setup],
 		[Filesystem::CLASSNAME, Filesystem::signal_pre_setup],
 		[Filesystem::CLASSNAME, Filesystem::signal_post_init_mountpoints],
 		[Filesystem::CLASSNAME, 'umount'],
 		[Filesystem::CLASSNAME, 'post_umount'],
 		[Share::class,'share_link_access'],
-		[Share::class,'pre_unshare'],
-		[Share::class,'post_unshare'],
-		[Share::class,'post_unshareFromSelf'],
-		[Share::class,'pre_shared'],
-		[Share::class,'post_shared'],
 		[Share::class,'post_set_expiration_date'],
 		[Share::class,'post_update_password'],
 		[Share::class,'post_update_permissions'],
 		['OC\Files\Storage\Shared','fopen'],
 		['OC\Files\Storage\Shared','file_get_contents'],
 		['OC\Files\Storage\Shared','file_put_contents'],
-		[Trashbin::class,'post_moveToTrash'],
-		[Trashbin::class,'post_restore'],
-		['OCP\Trashbin','delete'],
-		['OCP\Trashbin','preDelete'],
-		['OCP\Trashbin','preDeleteAll'],
-		['OCP\Trashbin','deleteAll'],
 		['OCP\Versions','preDelete'],
 		['OCP\Versions','delete'],
 		['OC\User','assignedUserId'],
@@ -67,8 +51,6 @@ class OC_Hook {
 		['OC\User','postUnassignedUserId'],
 		[Scanner::class,'scan_file'],
 		[Scanner::class,'post_scan_file'],
-		['Scanner','removeFromCache'],
-		['Scanner','addToCache'],
 		['Scanner','correctFolderSize'],
 		/* Only used by tests */
 		['LegacyHookTest', 'error'],

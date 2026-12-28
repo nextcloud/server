@@ -2,6 +2,8 @@ OC.L10N.register(
     "provisioning_api",
     {
     "Logged in account must be an administrator or have authorization to edit this setting." : "حساب وارد شده باید مدیر باشد یا مجوز ویرایش این تنظیم را داشته باشد",
+    "The given value was rejected" : "مقدار داده‌شده رد شد",
+    "Deleting the given key was rejected" : "حذف کلید داده‌شده رد شد",
     "Could not create non-existing user ID" : "امکان ایجاد شناسه کاربری غیرموجود وجود ندارد",
     "User already exists" : "کاربر از قبل وجود دارد",
     "Group %1$s does not exist" : "گروه %1$s وجود ندارد",

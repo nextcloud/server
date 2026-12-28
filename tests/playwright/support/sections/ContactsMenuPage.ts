@@ -1,4 +1,4 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -65,6 +65,10 @@ export class ContactsMenuPage {
 	 * a network request always follows a fill().
 	 */
 	async search(query: string): Promise<void> {
+		const searched = this.page.waitForResponse((r) => r.url().includes('/contactsmenu/contacts')
+			&& r.request().method() === 'POST'
+			&& r.request().postDataJSON()?.filter === query)
 		await this.page.getByRole('searchbox', { name: 'Search contacts' }).fill(query)
+		await searched
 	}
 }

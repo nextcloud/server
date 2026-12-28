@@ -66,12 +66,16 @@ interface IEncryptionModule {
 	public function end($path, $position);
 
 	/**
-	 * encrypt data
+	 * Encrypt data
 	 *
-	 * @param string $data you want to encrypt
-	 * @param string $position position of the block we want to encrypt (starts with '0')
+	 * The data may span several blocks, each block is encrypted for its own position.
 	 *
-	 * @return mixed encrypted data
+	 * @param string $data Plaintext to encrypt
+	 * @param string $position Zero-based index of the first block in the data, e.g. '3',
+	 *                         following blocks use the next indexes. An `end` suffix,
+	 *                         e.g. '3end', only marks a final incomplete block of the file.
+	 *
+	 * @return mixed Encrypted data
 	 *
 	 * @since 8.1.0
 	 * @since 9.0.0 parameter $position added

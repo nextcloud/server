@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   phpunit-mariadb:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
 
     strategy:
       fail-fast: false
@@ -24,8 +24,8 @@ jobs:
         include:
           - mariadb-versions: '10.11'
             php-versions: '8.3'
-          - mariadb-versions: '12.3'
-            php-versions: '8.5'
+          - mariadb-versions: '13.1'
+            php-versions: '8.6'
 
     name: MariaDB ${{ matrix.mariadb-versions }} (PHP ${{ matrix.php-versions }}) - database tests
 

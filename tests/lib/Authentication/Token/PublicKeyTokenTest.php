@@ -26,4 +26,25 @@ class PublicKeyTokenTest extends TestCase {
 		$token = new PublicKeyToken();
 		$this->assertEquals($scope, $token->getScopeAsArray());
 	}
+
+	public function testSetNameScrubsInvalidUtf8(): void {
+		$token = new PublicKeyToken();
+		$token->setName("Spy\xff");
+
+		$this->assertTrue(mb_check_encoding($token->getName(), 'UTF-8'));
+		$this->assertStringStartsWith('Spy', $token->getName());
+	}
+
+	public function testSetNameKeepsValidUtf8(): void {
+		$token = new PublicKeyToken();
+		$token->setName('Müller’s iPhone');
+
+		$this->assertSame('Müller’s iPhone', $token->getName());
+	}
+
+	public function testStoredInvalidNameSerializesToJson(): void {
+		$token = PublicKeyToken::fromRow(['id' => 1, 'name' => "Spy\xff", 'type' => IToken::PERMANENT_TOKEN]);
+
+		$this->assertIsString(json_encode($token->jsonSerialize(), JSON_THROW_ON_ERROR));
+	}
 }

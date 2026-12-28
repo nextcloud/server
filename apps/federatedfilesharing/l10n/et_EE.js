@@ -1,11 +1,11 @@
 OC.L10N.register(
     "federatedfilesharing",
     {
-    "Invalid Federated Cloud ID" : "Vigane liitpilve ID",
+    "Invalid Federated Cloud ID" : "Vigane liitpilve tunnus",
     "Server to server sharing is not enabled on this server" : "Serveritevaheline jagamine ei ole selle pilves aktiiveeritud",
-    "Couldn't establish a federated share." : "Liitjagamist ei õnnestunud luua",
+    "Couldn't establish a federated share." : "Liitpilves jagamise loomine ei õnnestunud",
     "Couldn't establish a federated share, maybe the password was wrong." : "Liitjagamist ei õnnestunud luua, vast oli salasõna vale.",
-    "Federated Share request sent, you will receive an invitation. Check your notifications." : "Liitjagamise päring edastatud, sulle saadetakse kutse. Kontrolli oma teateid.",
+    "Federated Share request sent, you will receive an invitation. Check your notifications." : "Liitpilves jagamise päring edastatud, sulle saadetakse kutse. Kontrolli oma teavitusi.",
     "Couldn't establish a federated share, it looks like the server to federate with is too old (Nextcloud <= 9)." : "Liitjagamist ei saanud luua, näib, et liitmiseks mõeldud server on liiga vana (Nextcloud <= 9).",
     "It is not allowed to send federated group shares from this server." : "Sellest serverist ei ole lubatud liitrühma jagamisi saata.",
     "Sharing %1$s failed, because this item is already shared with the account %2$s" : "%1$s jagamine ebaõnnestus, kuna seda üksust on juba jagatud kontoga %2$s",
@@ -22,7 +22,8 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Jagamine liitpilves",
     "Sharing" : "Jagamine",
     "Federated file sharing" : "Failide jagamine liitpilves",
-    "Provide federated file sharing across servers" : "Toeta failide jagamist liitpilves üle serverite",
+    "Enables federated file sharing across compatible servers" : "Lülitab sisse failide jagamise liitpilves (födereeritud võrgus) seda võimalust toetavate serverite jaoks",
+    "Provides federated file and folder sharing across compatible servers, including remote share invitations and notifications." : "Tagab failide ja kaustade jagamise liitpilves (födereeritud võrgus) seda võimalust toetavate serverite jaoks, sealhulgas kaugseadmetest jagamisel saadetavate kutsete ja teavituste edastamise.",
     "Confirm data upload to lookup server" : "Kinnita andmete üleslaadimine tuvastusserverisse",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Kui see eelistus on kasutusel, siis kõik kasutajakonto andmed, mille nähtavuseks on märgitud „avaldatud“, sünkroniseeritakse automaatselt välistesse serveritesse ning avaldatakse liitpilve üldises aadressiraamatus.",
     "Enable data upload" : "Luba andmete üleslaadimine",
@@ -42,7 +43,7 @@ OC.L10N.register(
     "The lookup server is only available for global scale." : "Tuvastusserver on mõeldud kasutamiseks liitpilve jaoks.",
     "Search global and public address book for people" : "Otsi inimesi globaalsest ja avalikust aadressiraamatust",
     "Allow people to publish their data to a global and public address book" : "Luba inimestel avaldada oma andmeid globaalses ja avalikus aadressiraamatus",
-    "Trusted federation" : "Usaldatud liitjagamine",
+    "Trusted federation" : "Usaldusväärne jagamine liitpilves (födereeritud võrgus)",
     "Automatically accept shares from trusted federated accounts and groups by default" : "Aktsepteeri vaikimisi usaldusväärsete liitkontode ja rühmade jagamisi automaatselt",
     "Share with me through my #Nextcloud Federated Cloud ID, see {url}" : "Jaga minuga minu #Nextcloudi kasutajatunnuse abil liitpilves, vaata {url}",
     "Share with me through my #Nextcloud Federated Cloud ID" : "Jaga minuga minu #Nextcloudi kasutajatunnuse abil liitpilves",
@@ -66,6 +67,7 @@ OC.L10N.register(
     "Remote share" : "Kaugjagamine",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Soovid lisada kaugjagamise {name} asukohast {owner}@{remote}?",
     "Remote share password" : "Kaugjagamise salasõna",
-    "Incoming share could not be processed" : "Sissetulevat kausta ei saanud töödelda"
+    "Incoming share could not be processed" : "Sissetulevat kausta ei saanud töödelda",
+    "Provide federated file sharing across servers" : "Toeta failide jagamist liitpilves üle serverite"
 },
 "nplurals=2; plural=(n != 1);");

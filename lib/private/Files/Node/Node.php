@@ -9,12 +9,12 @@
 namespace OC\Files\Node;
 
 use OC\Files\Filesystem;
-use OC\Files\Utils\PathHelper;
 use OC\Files\View;
 use OCP\Constants;
 use OCP\EventDispatcher\GenericEvent;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Cache\ICacheEntry;
+use OCP\Files\DavUtil;
 use OCP\Files\FileInfo;
 use OCP\Files\InvalidPathException;
 use OCP\Files\IRootFolder;
@@ -85,14 +85,26 @@ class Node implements INode {
 	}
 
 	/**
+	 * Send the hooks for an operation on nodes inside the files folder of a user
+	 *
+	 * Like the hooks of the View, no hooks are sent for other folders, such as
+	 * the versions or the trash bin of a user.
+	 *
 	 * @param string[] $hooks
+	 * @param INode[]|null $args
 	 */
 	protected function sendHooks($hooks, ?array $args = null) {
 		$args = !empty($args) ? $args : [$this];
+		foreach ($args as $node) {
+			if (preg_match('#^/[^/]+/files(/|$)#', $node->getPath()) !== 1) {
+				return;
+			}
+		}
+
 		/** @var IEventDispatcher $dispatcher */
 		$dispatcher = Server::get(IEventDispatcher::class);
 		foreach ($hooks as $hook) {
-			if (method_exists($this->root, 'emit')) {
+			if ($hook === 'postWrite' && method_exists($this->root, 'emit')) {
 				$this->root->emit('\OC\Files', $hook, $args);
 			}
 
@@ -218,12 +230,11 @@ class Node implements INode {
 	}
 
 	/**
-	 * @return int
 	 * @throws InvalidPathException
 	 * @throws NotFoundException
 	 */
 	#[\Override]
-	public function getPermissions() {
+	public function getPermissions(): int {
 		return $this->getFileInfo(false)->getPermissions();
 	}
 
@@ -322,7 +333,7 @@ class Node implements INode {
 	 * @return string
 	 */
 	protected function normalizePath($path) {
-		return PathHelper::normalizePath($path);
+		return Filesystem::normalizePath($path);
 	}
 
 	/**
@@ -461,6 +472,17 @@ class Node implements INode {
 				)
 			)
 		) {
+			if (dirname($this->path) === dirname($targetPath)) {
+				$canMove = DavUtil::canRename($this, $parent);
+			} else {
+				// the source is removed from its folder, so it needs to be deletable unless it is a movable mount point
+				$canMove = $this->isDeletable()
+					|| ($this->getInternalPath() === '' && $this->getMountPoint() instanceof IMovableMount);
+			}
+			if (!$canMove) {
+				throw new NotPermittedException('No permission to move ' . $this->path);
+			}
+
 			$nonExisting = $this->createNonExistingNode($targetPath);
 			$this->sendHooks(['preRename'], [$this, $nonExisting]);
 			$this->sendHooks(['preWrite'], [$nonExisting]);

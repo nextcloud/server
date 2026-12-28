@@ -10,6 +10,7 @@ namespace OC\Core\Controller;
 use OC\Authentication\Events\AppPasswordCreatedEvent;
 use OC\Authentication\Exceptions\PasswordlessTokenException;
 use OC\Authentication\Token\IProvider;
+use OC\Authentication\Token\TokenOrigin;
 use OCA\OAuth2\Db\AccessToken;
 use OCA\OAuth2\Db\AccessTokenMapper;
 use OCA\OAuth2\Db\ClientMapper;
@@ -68,6 +69,28 @@ class ClientFlowLoginController extends Controller {
 		private IInitialState $initialState,
 	) {
 		parent::__construct($appName, $request);
+	}
+
+	/**
+	 * The state the OAuth client passed to the authorize endpoint, if that client is the one being granted
+	 */
+	private function getOAuthState(string $clientIdentifier): ?string {
+		$stored = $this->session->get('oauth.state');
+		if (!is_array($stored) || ($stored['clientIdentifier'] ?? null) !== $clientIdentifier) {
+			return null;
+		}
+		return $stored['state'];
+	}
+
+	/**
+	 * The PKCE code challenge the OAuth client passed to the authorize endpoint, if that client is the one being granted
+	 */
+	private function getOAuthCodeChallenge(string $clientIdentifier): ?string {
+		$stored = $this->session->get('oauth.state');
+		if (!is_array($stored) || ($stored['clientIdentifier'] ?? null) !== $clientIdentifier) {
+			return null;
+		}
+		return $stored['codeChallenge'] ?? null;
 	}
 
 	private function getClientName(): string {
@@ -132,6 +155,7 @@ class ClientFlowLoginController extends Controller {
 			ISecureRandom::CHAR_LOWER . ISecureRandom::CHAR_UPPER . ISecureRandom::CHAR_DIGITS
 		);
 		$this->session->set(self::STATE_NAME, $stateToken);
+		$oauthState = $this->getOAuthState($clientIdentifier);
 
 		$csp = new ContentSecurityPolicy();
 		if ($client) {
@@ -147,7 +171,7 @@ class ClientFlowLoginController extends Controller {
 			'instanceName' => $this->defaults->getName(),
 			'stateToken' => $stateToken,
 			'serverHost' => $this->getServerPath(),
-			'oauthState' => $this->session->get('oauth.state'),
+			'oauthState' => $oauthState,
 			'direct' => (bool)$direct,
 			'providedRedirectUri' => $providedRedirectUri,
 			'loginRedirectUrl' => $this->urlGenerator->linkToRoute(
@@ -155,7 +179,7 @@ class ClientFlowLoginController extends Controller {
 				[
 					'stateToken' => $stateToken,
 					'clientIdentifier' => $clientIdentifier,
-					'oauthState' => $this->session->get('oauth.state'),
+					'oauthState' => $oauthState,
 					'user' => $user,
 					'direct' => $direct,
 					'providedRedirectUri' => $providedRedirectUri,
@@ -164,7 +188,6 @@ class ClientFlowLoginController extends Controller {
 		]);
 
 		Util::addScript('core', 'login_flow');
-		Util::addStyle('core', 'login_flow');
 		$response = new StandaloneTemplateResponse(
 			$this->appName,
 			'loginflow',
@@ -216,7 +239,7 @@ class ClientFlowLoginController extends Controller {
 			'instanceName' => $this->defaults->getName(),
 			'stateToken' => $stateToken,
 			'serverHost' => $this->getServerPath(),
-			'oauthState' => $this->session->get('oauth.state'),
+			'oauthState' => $this->getOAuthState($clientIdentifier),
 			'direct' => $direct,
 			'providedRedirectUri' => $providedRedirectUri,
 			'userDisplayName' => $user->getDisplayName(),
@@ -224,7 +247,6 @@ class ClientFlowLoginController extends Controller {
 		]);
 
 		Util::addScript('core', 'login_flow');
-		Util::addStyle('core', 'login_flow');
 		$response = new StandaloneTemplateResponse(
 			$this->appName,
 			'loginflow',
@@ -289,7 +311,8 @@ class ClientFlowLoginController extends Controller {
 			$password,
 			$clientName,
 			IToken::PERMANENT_TOKEN,
-			IToken::DO_NOT_REMEMBER
+			IToken::DO_NOT_REMEMBER,
+			origin: $client ? TokenOrigin::OAuth2 : TokenOrigin::Client,
 		);
 
 		if ($client) {
@@ -300,6 +323,7 @@ class ClientFlowLoginController extends Controller {
 			$accessToken->hashedCode = hash('sha512', $code);
 			$accessToken->tokenId = $generatedToken->getId();
 			$accessToken->codeCreatedAt = $this->timeFactory->now()->getTimestamp();
+			$accessToken->codeChallenge = $this->getOAuthCodeChallenge($clientIdentifier);
 			$this->accessTokenMapper->insert($accessToken);
 
 			$enableOcClients = $this->config->getSystemValueBool('oauth2.enable_oc_clients', false);
@@ -324,7 +348,7 @@ class ClientFlowLoginController extends Controller {
 
 			$redirectUri .= sprintf(
 				'state=%s&code=%s',
-				urlencode($this->session->get('oauth.state')),
+				urlencode($this->getOAuthState($clientIdentifier) ?? ''),
 				urlencode($code)
 			);
 			$this->session->remove('oauth.state');

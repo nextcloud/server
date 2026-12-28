@@ -49,6 +49,10 @@ class WebAuthnController extends Controller {
 	public function startAuthentication(string $loginName): JSONResponse {
 		$this->logger->debug('Starting WebAuthn login');
 
+		if (!$this->webAuthnManger->isWebAuthnAvailable()) {
+			return new JSONResponse([], Http::STATUS_FORBIDDEN);
+		}
+
 		$this->logger->debug('Converting login name to UID');
 		$uid = $this->userManager->getUserNameFromLoginName($loginName);
 		$this->logger->debug('Got UID: ' . $uid);
@@ -64,8 +68,12 @@ class WebAuthnController extends Controller {
 	#[PublicPage]
 	#[UseSession]
 	#[FrontpageRoute(verb: 'POST', url: 'login/webauthn/finish')]
-	public function finishAuthentication(string $data): JSONResponse {
+	public function finishAuthentication(string $data, ?string $redirect_url = null): JSONResponse {
 		$this->logger->debug('Validating WebAuthn login');
+
+		if (!$this->webAuthnManger->isWebAuthnAvailable()) {
+			return new JSONResponse([], Http::STATUS_FORBIDDEN);
+		}
 
 		if (!$this->session->exists(self::WEBAUTHN_LOGIN)
 			|| !$this->session->exists(self::WEBAUTHN_LOGIN_UID)
@@ -85,7 +93,9 @@ class WebAuthnController extends Controller {
 		$loginData = new LoginData(
 			$this->request,
 			$loginName,
-			''
+			'',
+			// Needed by the login chain to limit the lifetime of sessions created for the login flow
+			redirectUrl: $redirect_url,
 		);
 		$loginData->setUser($this->userManager->get($uid));
 		$loginData->setWebAuthnUserVerified($authenticatorData->isUserVerified());

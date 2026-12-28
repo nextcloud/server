@@ -15,13 +15,13 @@ use OCP\ISession;
 use OCP\ITempManager;
 use OCP\Server;
 use OCP\Util;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Class UtilTest
  *
  * @package Test
  */
-#[\PHPUnit\Framework\Attributes\Group('DB')]
 class UtilTest extends \Test\TestCase {
 	public function testGetVersion(): void {
 		$version = Util::getVersion();
@@ -89,6 +89,7 @@ class UtilTest extends \Test\TestCase {
 	/**
 	 * If no strict email check is enabled "localhost" should validate as a valid email domain
 	 */
+	#[Group('DB')]
 	public function testGetDefaultEmailAddress(): void {
 		$config = Server::get(IConfig::class);
 		$config->setAppValue('core', 'enforce_strict_email_check', 'no');
@@ -169,6 +170,7 @@ class UtilTest extends \Test\TestCase {
 
 		\OC_Util::$styles = [];
 		self::invokePrivate(Util::class, 'scripts', [[]]);
+		self::invokePrivate(Util::class, 'scriptsInit', [[]]);
 		self::invokePrivate(Util::class, 'scriptDeps', [[]]);
 	}
 	#[\Override]
@@ -177,6 +179,7 @@ class UtilTest extends \Test\TestCase {
 
 		\OC_Util::$styles = [];
 		self::invokePrivate(Util::class, 'scripts', [[]]);
+		self::invokePrivate(Util::class, 'scriptsInit', [[]]);
 		self::invokePrivate(Util::class, 'scriptDeps', [[]]);
 	}
 
@@ -195,7 +198,6 @@ class UtilTest extends \Test\TestCase {
 		Util::addScript('myApp4', 'myApp4JSFile', 'myApp3');
 		Util::addScript('myApp3', 'myApp3JSFile', 'myApp2');
 		Util::addScript('myApp2', 'myApp2JSFile', 'myApp');
-		Util::addScript('core', 'common');
 		Util::addScript('core', 'main');
 
 		$scripts = Util::getScripts();
@@ -203,18 +205,14 @@ class UtilTest extends \Test\TestCase {
 		// Core should appear first
 		$this->assertEquals(
 			0,
-			array_search('core/js/common', $scripts, true)
-		);
-		$this->assertEquals(
-			1,
 			array_search('core/js/main', $scripts, true)
 		);
 		$this->assertEquals(
-			2,
+			1,
 			array_search('core/js/myFancyJSFile1', $scripts, true)
 		);
 		$this->assertEquals(
-			3,
+			2,
 			array_search('core/js/myFancyJSFile4', $scripts, true)
 		);
 
@@ -248,7 +246,6 @@ class UtilTest extends \Test\TestCase {
 
 		// All scripts still there
 		$scripts = [
-			'core/js/common',
 			'core/js/main',
 			'core/js/myFancyJSFile1',
 			'core/js/myFancyJSFile4',
@@ -271,6 +268,32 @@ class UtilTest extends \Test\TestCase {
 		foreach ($scripts as $script) {
 			$this->assertContains($script, $scripts);
 		}
+	}
+
+	public function testAddScriptInitialStateFirst(): void {
+		Util::addScript('myApp', 'main');
+		Util::addScript('core', 'main');
+		Util::addScript('core', 'initial-state');
+
+		$scripts = Util::getScripts();
+		$this->assertSame('core/js/initial-state', $scripts[0]);
+		$this->assertSame('core/js/main', $scripts[1]);
+	}
+
+	public function testAddScriptReservesStyleSlot(): void {
+		Util::addStyle('core', 'before');
+		Util::addScript('files', 'main');
+		Util::addInitScript('files_sharing', 'init');
+		Util::addStyle('core', 'after');
+		// add duplicate
+		Util::addScript('files', 'main');
+
+		$this->assertEquals([
+			'core/css/before',
+			'files/js/main',
+			'files_sharing/js/init',
+			'core/css/after',
+		], \OC_Util::$styles);
 	}
 
 	public function testAddScriptCircularDependency(): void {

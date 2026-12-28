@@ -18,9 +18,9 @@ use OC\DB\Connection;
 use OC\DB\ConnectionAdapter;
 use OCP\IDBConnection;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use Test\TestCase;
 
-#[\PHPUnit\Framework\Attributes\Group('DB')]
 class ConnectionTest extends TestCase {
 
 	public function testSingleNodeConnectsToPrimaryOnly(): void {
@@ -99,6 +99,7 @@ class ConnectionTest extends TestCase {
 		$connection->ensureConnectedToReplica();
 	}
 
+	#[Group('DB')]
 	public function testSuccessfulQueryResetsConnectivityCheckTimer(): void {
 		$inner = $this->getInnerConnection();
 
