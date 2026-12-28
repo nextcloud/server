@@ -122,6 +122,7 @@ OC.L10N.register(
     "Added by {initiator}" : "Được thêm bởi {initiator}",
     "Cannot copy, please copy the link manually" : "Không thể sao chép, vui lòng sao chép liên kết bằng tay",
     "Copy internal link" : "Copy internal link",
+    "For people who already have access" : "For people who already have access",
     "Internal link" : "Liên kết nội bộ",
     "{shareWith} by {initiator}" : "{shareWith} bởi {initiator}",
     "Shared via link by {initiator}" : "Được chia sẻ qua liên kết bởi {initiator}",

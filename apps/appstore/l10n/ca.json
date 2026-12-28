@@ -84,7 +84,7 @@
     "Supported" : "Amb suport",
     "Featured" : "Destacada",
     "This app is supported via your current Nextcloud subscription." : "Aquesta aplicació té suport mitjançant la vostra subscripció actual a Nextcloud.",
-    "Featured apps are developed by and within the community. They offer central functionality and are ready for production use." : "Les aplicacions destacades es desenvolupen per i dins de la comunitat. Ofereixen funcionalitats centrals i estan preparades per ser emprades en producció.",
+    "Featured apps are developed by and within the community. They offer central functionality and are ready for production use." : "La comunitat desenvolupa les aplicacions destacades. Aquestes aplicacions ofereixen funcions essencials i estan preparades per a l’ús en producció.",
     "Community rating: {score}/5" : "Valoració de la comunitat: {score}/5",
     "Choose Deploy Daemon for {appName}" : "Trieu el dimoni de desplegament per a {appName}",
     "No Deploy daemons configured" : "No s'ha configurat cap dimoni de desplegament",
