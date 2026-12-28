@@ -11,8 +11,10 @@ use OC\AppFramework\Middleware\Security\Exceptions\NotConfirmedException;
 use OC\AppFramework\Middleware\Security\PasswordConfirmationMiddleware;
 use OC\AppFramework\Utility\ControllerMethodReflector;
 use OC\Authentication\Token\IProvider;
+use OC\Lockdown\LockdownManager;
 use OC\User\Manager;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\Authentication\Exceptions\InvalidTokenException;
 use OCP\Authentication\Token\IToken;
 use OCP\IRequest;
 use OCP\ISession;
@@ -46,6 +48,7 @@ class PasswordConfirmationMiddlewareTest extends TestCase {
 	/** @var Manager&\PHPUnit\Framework\MockObject\MockObject */
 	private Manager $userManager;
 	private IRemoteAddress&MockObject $remoteAddress;
+	private LockdownManager&MockObject $lockdownManager;
 
 	#[\Override]
 	protected function setUp(): void {
@@ -64,6 +67,7 @@ class PasswordConfirmationMiddlewareTest extends TestCase {
 			$this->createMock(IRequest::class)
 		);
 		$this->remoteAddress = $this->createMock(IRemoteAddress::class);
+		$this->lockdownManager = $this->createMock(LockdownManager::class);
 
 		$this->middleware = new PasswordConfirmationMiddleware(
 			$this->reflector,
@@ -74,6 +78,7 @@ class PasswordConfirmationMiddlewareTest extends TestCase {
 			$this->request,
 			$this->userManager,
 			$this->remoteAddress,
+			$this->lockdownManager,
 		);
 	}
 
@@ -209,6 +214,16 @@ class PasswordConfirmationMiddlewareTest extends TestCase {
 		}
 
 		$this->assertSame(false, $thrown);
+	}
+
+	public function testScopedTokenCannotSkipConfirmation(): void {
+		$this->reflector->reflect($this->controller, 'testSSO');
+		$this->lockdownManager->method('isScoped')->willReturn(true);
+		$this->tokenProvider->method('getToken')->willThrowException(new InvalidTokenException());
+		$this->remoteAddress->method('allowsBypassPasswordConfirmation')->willReturn(true);
+
+		$this->expectException(NotConfirmedException::class);
+		$this->middleware->beforeController($this->controller, 'testSSO');
 	}
 
 	public function testAuthHeader(): void {

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OC\Settings;
 
+use OC\Lockdown\LockdownManager;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\AppFramework\Db\QBMapper;
@@ -17,6 +18,7 @@ use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
 use OCP\IUser;
+use OCP\IUserSession;
 use OCP\Server;
 
 /**
@@ -32,6 +34,11 @@ class AuthorizedGroupMapper extends QBMapper {
 	 * @throws Exception
 	 */
 	public function findAllClassesForUser(IUser $user): array {
+		if ($user->getUID() === Server::get(IUserSession::class)->getUser()?->getUID()
+			&& Server::get(LockdownManager::class)->isScoped()) {
+			return [];
+		}
+
 		$qb = $this->db->getQueryBuilder();
 
 		$groupManager = Server::get(IGroupManager::class);

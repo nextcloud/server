@@ -10,6 +10,7 @@ namespace OC\AppFramework\Middleware\Security;
 use OC\AppFramework\Middleware\Security\Exceptions\NotConfirmedException;
 use OC\AppFramework\Utility\ControllerMethodReflector;
 use OC\Authentication\Token\IProvider;
+use OC\Lockdown\LockdownManager;
 use OC\User\Manager;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\PasswordConfirmationRequired;
@@ -38,6 +39,7 @@ class PasswordConfirmationMiddleware extends Middleware {
 		private readonly IRequest $request,
 		private readonly Manager $userManager,
 		private readonly IRemoteAddress $remoteAddress,
+		private readonly LockdownManager $lockdownManager,
 	) {
 	}
 
@@ -48,6 +50,11 @@ class PasswordConfirmationMiddleware extends Middleware {
 	public function beforeController(Controller $controller, string $methodName): void {
 		if (!$this->needsPasswordConfirmation()) {
 			return;
+		}
+
+		// Has to run before the early returns below, they skip the confirmation
+		if ($this->lockdownManager->isScoped()) {
+			throw new NotConfirmedException();
 		}
 
 		$user = $this->userSession->getUser();
