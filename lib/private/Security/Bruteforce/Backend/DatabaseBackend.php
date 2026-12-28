@@ -10,12 +10,14 @@ declare(strict_types=1);
 namespace OC\Security\Bruteforce\Backend;
 
 use OCP\IDBConnection;
+use Psr\Log\LoggerInterface;
 
 class DatabaseBackend implements IBackend {
 	private const string TABLE_NAME = 'bruteforce_attempts';
 
 	public function __construct(
 		private IDBConnection $db,
+		private readonly LoggerInterface $logger,
 	) {
 	}
 
@@ -39,7 +41,7 @@ class DatabaseBackend implements IBackend {
 			$query->andWhere($query->expr()->eq('action', $query->createNamedParameter($action)));
 
 			if ($metadata !== null) {
-				$trimmedMetaData = $this->trimMetaData($metadata);
+				$trimmedMetaData = $this->hashMetaData($metadata);
 				$query->andWhere($query->expr()->eq('metadata', $query->createNamedParameter($trimmedMetaData)));
 			}
 		}
@@ -68,7 +70,7 @@ class DatabaseBackend implements IBackend {
 			$query->andWhere($query->expr()->eq('action', $query->createNamedParameter($action)));
 
 			if ($metadata !== null) {
-				$trimmedMetaData = $this->trimMetaData($metadata);
+				$trimmedMetaData = $this->hashMetaData($metadata);
 				$query->andWhere($query->expr()->eq('metadata', $query->createNamedParameter($trimmedMetaData)));
 			}
 		}
@@ -99,24 +101,20 @@ class DatabaseBackend implements IBackend {
 		$qb->insert(self::TABLE_NAME);
 		foreach ($values as $column => $value) {
 			if ($column === 'metadata') {
-				$value = $this->trimMetaData($value);
+				$value = $this->hashMetaData($value);
 			}
 			$qb->setValue($column, $qb->createNamedParameter($value));
 		}
 		$qb->executeStatement();
 	}
 
-	protected function trimMetaData(array $metadata): string {
+	private function hashMetaData(array $metadata): string {
 		try {
 			$data = json_encode($metadata, JSON_THROW_ON_ERROR);
-		} catch (\JsonException) {
+		} catch (\JsonException $e) {
+			$this->logger->info('Invalid metadata passed to bruteforce backend', ['exception' => $e]);
 			$data = 'INVALID';
 		}
-
-		$trimmed = substr($data, 0, 254);
-		if ($trimmed !== $data) {
-			$trimmed .= '…';
-		}
-		return $trimmed;
+		return \hash('sha1', $data);
 	}
 }

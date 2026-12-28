@@ -55,10 +55,12 @@ class ExpressionBuilderDBTest extends TestCase {
 	 */
 	#[\PHPUnit\Framework\Attributes\DataProvider('likeProvider')]
 	public function testLike($param1, $param2, $match): void {
+		$this->insertTestingRow();
+
 		$query = $this->connection->getQueryBuilder();
 
 		$query->select(new Literal('1'))
-			->from('users')
+			->from('testing')
 			->where($query->expr()->like($query->createNamedParameter($param1), $query->createNamedParameter($param2)));
 
 		$result = $query->executeQuery();
@@ -92,10 +94,12 @@ class ExpressionBuilderDBTest extends TestCase {
 	 */
 	#[\PHPUnit\Framework\Attributes\DataProvider('ilikeProvider')]
 	public function testILike($param1, $param2, $match): void {
+		$this->insertTestingRow();
+
 		$query = $this->connection->getQueryBuilder();
 
 		$query->select(new Literal('1'))
-			->from('users')
+			->from('testing')
 			->where($query->expr()->iLike($query->createNamedParameter($param1), $query->createNamedParameter($param2)));
 
 		$result = $query->executeQuery();
@@ -129,10 +133,12 @@ class ExpressionBuilderDBTest extends TestCase {
 	 */
 	#[\PHPUnit\Framework\Attributes\DataProvider('notILikeProvider')]
 	public function testNotILike($param1, $param2, $match): void {
+		$this->insertTestingRow();
+
 		$query = $this->connection->getQueryBuilder();
 
 		$query->select(new Literal('1'))
-			->from('users')
+			->from('testing')
 			->where($query->expr()->notILike($query->createNamedParameter($param1), $query->createNamedParameter($param2)));
 
 		$result = $query->executeQuery();
@@ -277,11 +283,11 @@ class ExpressionBuilderDBTest extends TestCase {
 
 		$query1 = $connection->getQueryBuilder()
 			->select(new Literal('1'))
-			->from('users');
+			->from('testing');
 
 		$query2 = $connection->getQueryBuilder();
 		$query2->select(new Literal('1'))
-			->from('users')
+			->from('testing')
 			->where($query2->expr()->eq($query2->createNamedParameter('a'), $query2->createNamedParameter('b')));
 		return [
 			[$query1, true],
@@ -291,6 +297,8 @@ class ExpressionBuilderDBTest extends TestCase {
 
 	#[DataProvider('dataExists')]
 	public function testExists(IQueryBuilder $subquery, bool $match): void {
+		$this->insertTestingRow();
+
 		$query = $this->connection->getQueryBuilder();
 
 		foreach ($subquery->getParameters() as $key => $value) {
@@ -298,7 +306,7 @@ class ExpressionBuilderDBTest extends TestCase {
 		}
 
 		$query->select(new Literal('1'))
-			->from('users')
+			->from('testing')
 			->where($query->expr()->exists($subquery));
 
 		$result = $query->executeQuery();
@@ -313,6 +321,8 @@ class ExpressionBuilderDBTest extends TestCase {
 
 	#[DataProvider('dataNotExists')]
 	public function testNotExists(IQueryBuilder $subquery, bool $match): void {
+		$this->insertTestingRow();
+
 		$query = $this->connection->getQueryBuilder();
 
 		foreach ($subquery->getParameters() as $key => $value) {
@@ -320,13 +330,24 @@ class ExpressionBuilderDBTest extends TestCase {
 		}
 
 		$query->select(new Literal('1'))
-			->from('users')
+			->from('testing')
 			->where($query->expr()->notExists($subquery));
 
 		$result = $query->executeQuery();
 		$column = $result->fetchOne();
 		$result->closeCursor();
 		$this->assertEquals($match, $column);
+	}
+
+	/**
+	 * Inserts a row into the testing table, so queries selecting from it return
+	 * a row whenever their condition matches.
+	 */
+	protected function insertTestingRow(): void {
+		$insert = $this->connection->getQueryBuilder();
+		$insert->insert('testing')
+			->values(['datetime' => $insert->createNamedParameter(null, IQueryBuilder::PARAM_NULL)])
+			->executeStatement();
 	}
 
 	protected function createConfig($appId, $key, $value) {

@@ -47,7 +47,7 @@ class Share implements IShare {
 	/** @var string */
 	private $shareOwner;
 	/** @var int-mask-of<Constants::PERMISSION_*> */
-	private $permissions;
+	private int $permissions = 0;
 	/** @var IAttributes */
 	private $attributes;
 	/** @var self::STATUS_* */
@@ -121,6 +121,15 @@ class Share implements IShare {
 
 		$this->providerId = $id;
 		return $this;
+	}
+
+	#[Override]
+	public function getProviderId(): string {
+		if ($this->providerId === null) {
+			throw new \UnexpectedValueException;
+		}
+
+		return $this->providerId;
 	}
 
 	#[Override]
@@ -308,22 +317,16 @@ class Share implements IShare {
 		return $this->sharedWithAvatar;
 	}
 
-	/**
-	 * @inheritdoc
-	 */
 	#[\Override]
-	public function setPermissions($permissions) {
+	public function setPermissions(int $permissions): self {
 		//TODO checks
 
 		$this->permissions = $permissions;
 		return $this;
 	}
 
-	/**
-	 * @inheritdoc
-	 */
 	#[\Override]
-	public function getPermissions() {
+	public function getPermissions(): int {
 		return $this->permissions;
 	}
 
@@ -447,8 +450,9 @@ class Share implements IShare {
 	 */
 	#[\Override]
 	public function isExpired() {
-		return $this->getExpirationDate() !== null
-			&& $this->getExpirationDate() <= new \DateTime();
+		$data = $this->getExpirationDate();
+		return $data !== null
+			&& \DateTimeImmutable::createFromInterface($data)->setTime(23, 59, 59) <= new \DateTimeImmutable();
 	}
 
 	/**

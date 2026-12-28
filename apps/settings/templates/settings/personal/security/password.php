@@ -5,7 +5,7 @@
  */
 
 if ($_['passwordChangeSupported']) {
-	\OCP\Util::addScript('settings', 'vue-settings-personal-password');
+	\OCP\Util::addScript('settings', 'personal-password');
 }
 ?>
 <div id="security-password"></div>

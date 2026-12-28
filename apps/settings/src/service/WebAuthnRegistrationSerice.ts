@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2020 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -10,6 +10,11 @@ import { translate as t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
 import { startRegistration as registerWebAuthn } from '@simplewebauthn/browser'
 import logger from '../logger.ts'
+
+export interface WebAuthnDevice {
+	id: number
+	name: string | null
+}
 
 /**
  * Start registering a new device
@@ -43,7 +48,7 @@ export async function startRegistration() {
 export async function finishRegistration(name: string, data: RegistrationResponseJSON) {
 	const url = generateUrl('/settings/api/personal/webauthn/registration')
 
-	const resp = await axios.post(url, { name, data: JSON.stringify(data) })
+	const resp = await axios.post<WebAuthnDevice>(url, { name, data: JSON.stringify(data) })
 	return resp.data
 }
 

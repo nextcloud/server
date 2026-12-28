@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2020 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -33,10 +33,11 @@ export async function startAuthentication(loginName: string) {
  * Verify webauthn authentication
  *
  * @param authData The authentication data to sent to the server
+ * @param redirectUrl The URL the login form was asked to redirect to after the login
  */
-export async function finishAuthentication(authData: AuthenticationResponseJSON) {
+export async function finishAuthentication(authData: AuthenticationResponseJSON, redirectUrl?: string) {
 	const url = generateUrl('/login/webauthn/finish')
 
-	const { data } = await Axios.post(url, { data: JSON.stringify(authData) })
+	const { data } = await Axios.post(url, { data: JSON.stringify(authData), redirect_url: redirectUrl })
 	return data
 }

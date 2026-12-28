@@ -10,10 +10,12 @@ declare(strict_types=1);
 namespace OC\AppFramework\Http\Attributes;
 
 use Attribute;
-use OC\OCM\OCMDiscoveryService;
+use OC\AppFramework\Utility\QueryNotFoundException;
 use OCA\Federation\TrustedServers;
 use OCP\AppFramework\Http\Attribute\AnonRateLimit;
+use OCP\Federation\ICloudIdManager;
 use OCP\IRequest;
+use OCP\OCM\IOCMDiscoveryService;
 use OCP\Server;
 
 /**
@@ -24,14 +26,20 @@ use OCP\Server;
  */
 #[Attribute(Attribute::TARGET_METHOD)]
 class FederationRateLimit extends AnonRateLimit {
-	private readonly OCMDiscoveryService $discoveryService;
+	private readonly IOCMDiscoveryService $discoveryService;
+	private readonly ICloudIdManager $cloudIdManager;
 	private readonly ?TrustedServers $trustedServers;
 
 	public function __construct(int $limit, int $period) {
 		parent::__construct($limit, $period);
 
-		$this->discoveryService = Server::get(OCMDiscoveryService::class);
-		$this->trustedServers = Server::get(TrustedServers::class);
+		$this->discoveryService = Server::get(IOCMDiscoveryService::class);
+		$this->cloudIdManager = Server::get(ICloudIdManager::class);
+		try {
+			$this->trustedServers = Server::get(TrustedServers::class);
+		} catch (QueryNotFoundException) {
+			$this->trustedServers = null;
+		}
 	}
 
 	#[\Override]
@@ -40,9 +48,23 @@ class FederationRateLimit extends AnonRateLimit {
 			return true;
 		}
 
+		$owner = $request->getParam('owner');
+		if (!is_string($owner)) {
+			return true;
+		}
+
+		// Checked before the signature, so requests from other servers count without any remote lookup
 		try {
-			$owner = $request->getParam('owner');
-			$signedRequest = $this->discoveryService->getIncomingSignedRequest(is_string($owner) ? $owner : null);
+			$remote = $this->cloudIdManager->resolveCloudId(trim($owner, '@'))->getRemote();
+		} catch (\InvalidArgumentException) {
+			return true;
+		}
+		if (!$this->trustedServers->isTrustedServer($remote)) {
+			return true;
+		}
+
+		try {
+			$signedRequest = $this->discoveryService->getIncomingSignedRequest($owner);
 			if (!$signedRequest) {
 				return true;
 			}

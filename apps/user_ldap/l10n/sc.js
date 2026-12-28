@@ -85,7 +85,6 @@ OC.L10N.register(
     "An unspecified error occurred. Please check log and settings." : "B'at àpidu un'errore no ispetzificadu. Càstia su registru e sa cunfiguratzione.",
     "The search filter is invalid, probably due to syntax issues like uneven number of opened and closed brackets. Please revise." : "Su filtru de chirca no est bàlidu, forsis pro problemas de sintassi comente unu nùmeru dìspari de parèntesi abertas e serradas. Torra a castiare.",
     "A connection error to LDAP/AD occurred. Please check host, port and credentials." : "B'at àpidu un'errore de connessione a LDAP/AD. Càstia su retzidore, sa porta e is credentziales.",
-    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Mancat s'elementu provisòriu\"%uid\". At a èssere cambiadu cun su nùmene de atzessu cando s'at a preguntare LDAP/AP.",
     "LDAP/AD Username:" : "Nùmene utente LDAP/AD",
     "LDAP/AD Email Address:" : "Indiritzu Posta Eletrònica LDAP/AD:",
     "Other Attributes:" : "Àteros atributos:",
@@ -116,6 +115,7 @@ OC.L10N.register(
     "Groups" : "Grupos",
     "Advanced" : "Connoschèntzia avantzada",
     "Expert" : "Connoschèntzia arta meda",
+    "Failed to save settings" : "No at fatu a sarvare is informatziones",
     "Username-LDAP User Mapping" : "Assòtziu Nùmene utente-Utente LDAP",
     "Usernames are used to store and assign metadata. In order to precisely identify and recognize users, each LDAP user will have an internal username. This requires a mapping from username to LDAP user. The created username is mapped to the UUID of the LDAP user. Additionally the DN is cached as well to reduce LDAP interaction, but it is not used for identification. If the DN changes, the changes will be found. The internal username is used all over. Clearing the mappings will have leftovers everywhere. Clearing the mappings is not configuration sensitive, it affects all LDAP configurations! Never clear the mappings in a production environment, only in a testing or experimental stage." : "Is nùmenes utente d'impreant pro archiviare e assignare is metadatos. Pro identificare a pretzisu e connòschere is utentes, cada utente LDAP at a tènnere unu nùmene utente de intro. Custu rechedet un'assòtziu dae nùmene utente a utente LDAP. Su nùmene utente creadu est assotziadu a s'UUID de s'utente LDAP. In prus su DN si ponet in memòria temporànea pro minimare s'interatzione cun LDAP, ma non s'impreat pro s'identificatzione. Si su DN càmbiat, is càmbios s'ant a agatare. Su nùmene utente de intro s'impreat in totue. Limpiende is assòtzios s'ant a lassare arrastos a s'at a interessare totu sa cunfiguratzione LDAP! Non limpies mai is assòtzios in un'ambiente de produtzione, ma isceti in una fase de proa o isperimentos.",
     "Clear Username-LDAP User Mapping" : "Lìmpia assòtziu Nùmene utente-Utente LDAP",
@@ -130,6 +130,7 @@ OC.L10N.register(
     "An error occurred" : "B'at àpidu un'errore",
     "Mode switch" : "Càmbia modalidade",
     "Switching the mode will enable automatic LDAP queries. Depending on your LDAP size they may take a while. Do you still want to switch the mode?" : "Cambiende sa modalidade s'ant a ativare is rechestas automàticas LDAP. Segundu sa mannària de su LDAP diant pòdere istentare de prus. Boles sighire a cambiare sa modalidade?",
-    "Confirm" : "Cunfirma"
+    "Confirm" : "Cunfirma",
+    "The \"%uid\" placeholder is missing. It will be replaced with the login name when querying LDAP/AD." : "Mancat s'elementu provisòriu\"%uid\". At a èssere cambiadu cun su nùmene de atzessu cando s'at a preguntare LDAP/AP."
 },
 "nplurals=2; plural=(n != 1);");

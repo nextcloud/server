@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2019 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -22,8 +22,6 @@ export const useStore = defineStore('twofactor_backupcodes', () => {
 	 * Generate new backup codes and update the store state
 	 */
 	async function generate(): Promise<void> {
-		enabled.value = false
-
 		const { codes: newCodes, state } = await generateCodes()
 		enabled.value = state.enabled
 		total.value = state.total

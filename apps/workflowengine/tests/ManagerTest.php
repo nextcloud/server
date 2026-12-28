@@ -12,7 +12,6 @@ use OCA\WorkflowEngine\Entity\File;
 use OCA\WorkflowEngine\Helper\ScopeContext;
 use OCA\WorkflowEngine\Manager;
 use OCP\App\IAppManager;
-use OCP\AppFramework\QueryException;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -26,6 +25,7 @@ use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\IUserSession;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Server;
 use OCP\SystemTag\ISystemTagManager;
 use OCP\WorkflowEngine\Events\RegisterEntitiesEvent;
@@ -37,6 +37,7 @@ use OCP\WorkflowEngine\IOperation;
 use OCP\WorkflowEngine\IRuleMatcher;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -147,6 +148,20 @@ class ManagerTest extends TestCase {
 			$query->delete($table)
 				->executeStatement();
 		}
+	}
+
+	/**
+	 * @return \ArrayObject<int, CriticalActionPerformedEvent>
+	 */
+	protected function collectAuditEvents(): \ArrayObject {
+		$events = new \ArrayObject();
+		$this->dispatcher->method('dispatchTyped')
+			->willReturnCallback(function (Event $event) use ($events): void {
+				if ($event instanceof CriticalActionPerformedEvent) {
+					$events[] = $event;
+				}
+			});
+		return $events;
 	}
 
 	public function testChecks(): void {
@@ -275,6 +290,33 @@ class ManagerTest extends TestCase {
 		$this->assertSame(2, count($userOps['OCA\WFE\TestUserOp']));
 	}
 
+	public function testGetAllUserOperations(): void {
+		$entity = File::class;
+
+		$operation = $this->createMock(IOperation::class);
+		$operation->method('isAvailableForScope')
+			->willReturnMap([
+				[IManager::SCOPE_ADMIN, true],
+				[IManager::SCOPE_USER, true],
+			]);
+		$this->container->method('get')
+			->willReturn($operation);
+
+		$opId1 = $this->invokePrivate($this->manager, 'insertOperation', ['OCA\WFE\TestOp', 'Test01', [11], 'foo', $entity, []]);
+		$this->invokePrivate($this->manager, 'addScope', [$opId1, $this->buildScope()]);
+		$opId2 = $this->invokePrivate($this->manager, 'insertOperation', ['OCA\WFE\TestOp', 'Test02', [22], 'bar', $entity, []]);
+		$this->invokePrivate($this->manager, 'addScope', [$opId2, $this->buildScope('jackie')]);
+		$opId3 = $this->invokePrivate($this->manager, 'insertOperation', ['OCA\WFE\TestOp', 'Test03', [33], 'baz', $entity, []]);
+		$this->invokePrivate($this->manager, 'addScope', [$opId3, $this->buildScope('alice')]);
+
+		$ops = $this->manager->getAllUserOperations();
+
+		$this->assertSame(['OCA\WFE\TestOp'], array_keys($ops));
+		$actors = array_column($ops['OCA\WFE\TestOp'], 'scope_actor_id');
+		sort($actors);
+		$this->assertSame(['alice', 'jackie'], $actors);
+	}
+
 	public function testGetOperations(): void {
 		$adminScope = $this->buildScope();
 		$userScope = $this->buildScope('jackie');
@@ -327,7 +369,7 @@ class ManagerTest extends TestCase {
 					case 'OCA\WFE\TestOp':
 						return $operation;
 					case 'OCA\WFE\OtherTestOp':
-						throw new QueryException();
+						throw $this->createMock(ContainerExceptionInterface::class);
 				}
 			});
 
@@ -426,7 +468,9 @@ class ManagerTest extends TestCase {
 						->onlyMethods($this->filterClassMethods(File::class, ['getEvents']))
 						->getMock();
 				}
-				return $this->createMock(ICheck::class);
+				$checkMock = $this->createMock(ICheck::class);
+				$checkMock->method('isAvailableForScope')->willReturn(true);
+				return $checkMock;
 			});
 
 		$opId1 = $this->invokePrivate(
@@ -445,6 +489,8 @@ class ManagerTest extends TestCase {
 
 		$check1 = ['class' => ICheck::class, 'operator' => 'eq', 'value' => 'asdf'];
 		$check2 = ['class' => ICheck::class, 'operator' => 'eq', 'value' => 23456];
+
+		$auditEvents = $this->collectAuditEvents();
 
 		/** @noinspection PhpUnhandledExceptionInspection */
 		$op = $this->manager->updateOperation($opId1, 'Test01a', [$check1, $check2], 'foohur', $adminScope, $entity, ['\OCP\Files::postDelete']);
@@ -465,6 +511,25 @@ class ManagerTest extends TestCase {
 				$this->assertTrue(true);
 			}
 		}
+
+		$this->assertCount(2, $auditEvents);
+		$this->assertSame('workflowengine.rule.updated', $auditEvents[0]->getOperation());
+		$this->assertSame('Flow rule "%s" with operation "%s" on entity "%s" was updated in the %s scope', $auditEvents[0]->getLogMessage());
+		$this->assertSame([
+			'ruleId' => $opId1,
+			'operationClass' => TestAdminOp::class,
+			'entity' => $entity,
+			'scopeType' => 'admin',
+		], $auditEvents[0]->getParameters());
+		$this->assertSame('workflowengine.rule.updated', $auditEvents[1]->getOperation());
+		$this->assertSame('Flow rule "%s" with operation "%s" on entity "%s" was updated in the %s scope of user "%s"', $auditEvents[1]->getLogMessage());
+		$this->assertSame([
+			'ruleId' => $opId2,
+			'operationClass' => TestUserOp::class,
+			'entity' => $entity,
+			'scopeType' => 'user',
+			'scopeId' => 'jackie',
+		], $auditEvents[1]->getParameters());
 	}
 
 	public function testDeleteOperation(): void {
@@ -492,6 +557,8 @@ class ManagerTest extends TestCase {
 		);
 		$this->invokePrivate($this->manager, 'addScope', [$opId2, $userScope]);
 
+		$auditEvents = $this->collectAuditEvents();
+
 		foreach ([[$adminScope, $opId2], [$userScope, $opId1]] as $run) {
 			try {
 				/** @noinspection PhpUnhandledExceptionInspection */
@@ -515,6 +582,65 @@ class ManagerTest extends TestCase {
 				$this->assertInstanceOf(\UnexpectedValueException::class, $e);
 			}
 		}
+
+		$this->assertCount(2, $auditEvents);
+		$this->assertSame('workflowengine.rule.deleted', $auditEvents[0]->getOperation());
+		$this->assertSame('Flow rule "%s" with operation "%s" on entity "%s" was deleted in the %s scope', $auditEvents[0]->getLogMessage());
+		$this->assertSame([
+			'ruleId' => $opId1,
+			'operationClass' => 'OCA\WFE\TestAdminOp',
+			'entity' => $entity,
+			'scopeType' => 'admin',
+		], $auditEvents[0]->getParameters());
+		$this->assertSame('workflowengine.rule.deleted', $auditEvents[1]->getOperation());
+		$this->assertSame('Flow rule "%s" with operation "%s" on entity "%s" was deleted in the %s scope of user "%s"', $auditEvents[1]->getLogMessage());
+		$this->assertSame([
+			'ruleId' => $opId2,
+			'operationClass' => 'OCA\WFE\TestUserOp',
+			'entity' => $entity,
+			'scopeType' => 'user',
+			'scopeId' => 'jackie',
+		], $auditEvents[1]->getParameters());
+	}
+
+	public function testAddOperation(): void {
+		$userScope = $this->buildScope('jackie');
+		$entity = File::class;
+
+		$cache = $this->createMock(ICache::class);
+		$this->cacheFactory->method('createDistributed')->willReturn($cache);
+
+		$operationMock = $this->createMock(IOperation::class);
+		$operationMock->method('isAvailableForScope')->willReturn(true);
+		$eventMock = $this->createMock(IEntityEvent::class);
+		$eventMock->method('getEventName')->willReturn('MyEvent');
+		$entityMock = $this->createMock(IEntity::class);
+		$entityMock->method('getEvents')->willReturn([$eventMock]);
+		$checkMock = $this->createMock(ICheck::class);
+		$checkMock->method('isAvailableForScope')->willReturn(true);
+		$this->container->method('get')
+			->willReturnCallback(fn (string $class) => match ($class) {
+				TestUserOp::class => $operationMock,
+				$entity => $entityMock,
+				default => $checkMock,
+			});
+
+		$auditEvents = $this->collectAuditEvents();
+
+		$check = ['class' => ICheck::class, 'operator' => 'eq', 'value' => 'asdf'];
+		/** @noinspection PhpUnhandledExceptionInspection */
+		$op = $this->manager->addOperation(TestUserOp::class, 'Test01', [$check], 'foo', $userScope, $entity, ['MyEvent']);
+
+		$this->assertCount(1, $auditEvents);
+		$this->assertSame('workflowengine.rule.created', $auditEvents[0]->getOperation());
+		$this->assertSame('Flow rule "%s" with operation "%s" on entity "%s" was created in the %s scope of user "%s"', $auditEvents[0]->getLogMessage());
+		$this->assertSame([
+			'ruleId' => (int)$op['id'],
+			'operationClass' => TestUserOp::class,
+			'entity' => $entity,
+			'scopeType' => 'user',
+			'scopeId' => 'jackie',
+		], $auditEvents[0]->getParameters());
 	}
 
 	public function testGetEntitiesListBuildInOnly(): void {
@@ -600,6 +726,10 @@ class ManagerTest extends TestCase {
 			->method('getEventName')
 			->willReturn('MyEvent');
 
+		$checkMock->expects($this->once())
+			->method('isAvailableForScope')
+			->with(IManager::SCOPE_ADMIN)
+			->willReturn(true);
 		$checkMock->expects($this->any())
 			->method('supportedEntities')
 			->willReturn([IEntity::class]);
@@ -756,6 +886,7 @@ class ManagerTest extends TestCase {
 		$entityMock->method('getEvents')->willReturn([$myEventMock, $otherEventMock]);
 
 		$checkMock = $this->createMock(ICheck::class);
+		$checkMock->method('isAvailableForScope')->willReturn(true);
 		$checkMock->method('supportedEntities')->willReturn([]);
 
 		$this->container->expects($this->any())
@@ -920,5 +1051,29 @@ class ManagerTest extends TestCase {
 		} catch (\UnexpectedValueException $e) {
 			$this->assertSame('Operation OCP\WorkflowEngine\IOperation is invalid', $e->getMessage());
 		}
+	}
+
+	public function testValidateOperationCheckNotAvailableForScope(): void {
+		$check = ['class' => ICheck::class, 'operator' => 'is', 'value' => 'admin'];
+
+		$operationMock = $this->createMock(IOperation::class);
+		$operationMock->method('isAvailableForScope')->willReturn(true);
+		$eventMock = $this->createMock(IEntityEvent::class);
+		$eventMock->method('getEventName')->willReturn('MyEvent');
+		$entityMock = $this->createMock(IEntity::class);
+		$entityMock->method('getEvents')->willReturn([$eventMock]);
+		$checkMock = $this->createMock(ICheck::class);
+		$checkMock->method('isAvailableForScope')->willReturnCallback(fn (int $scope): bool => $scope === IManager::SCOPE_ADMIN);
+		$checkMock->expects($this->never())->method('validateCheck');
+		$this->container->method('get')
+			->willReturnCallback(fn (string $class) => match ($class) {
+				IOperation::class => $operationMock,
+				IEntity::class => $entityMock,
+				ICheck::class => $checkMock,
+			});
+
+		$this->expectException(\UnexpectedValueException::class);
+		$this->expectExceptionMessage('Check OCP\WorkflowEngine\ICheck is invalid');
+		$this->manager->validateOperation(IOperation::class, 'test', [$check], 'operationData', $this->buildScope('jackie'), IEntity::class, ['MyEvent']);
 	}
 }

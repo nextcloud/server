@@ -19,17 +19,10 @@
     "File copied" : "Plik skopiowany",
     "Tag assigned" : "Etykieta przypisana",
     "Someone" : "Ktoś",
-    "%s created %s" : "%s utworzył %s",
-    "%s modified %s" : "%s zmodyfikował %s",
-    "%s deleted %s" : "%s usunął %s",
-    "%s accessed %s" : "%s udostępnił %s",
-    "%s renamed %s" : "%s zmienił %s",
-    "%s copied %s" : "%s skopiował %s",
     "Operation #%s does not exist" : "Operacja do wykonania #%s nie istnieje",
     "Entity %s is invalid" : "Obiekt %s jest nieprawidłowy",
     "Entity %s does not exist" : "Obiekt %s nie istnieje",
     "No events are chosen." : "Nie wybrano żadnych wydarzeń.",
-    "Entity %s has no event %s" : "Obiekt %s nie ma zdarzenia %s",
     "The provided operation data is too long" : "Podane dane operacji są za długie",
     "Operation %s is invalid" : "Operacja %s jest nieprawidłowa",
     "Operation %s does not exist" : "Operacja do wykonania %s nie istnieje",
@@ -116,6 +109,13 @@
     "Request user agent" : "Żądanie agenta użytkownika",
     "Group membership" : "Członkostwo grupy",
     "is member of" : "jest członkiem w",
-    "is not member of" : "nie jest członkiem w"
+    "is not member of" : "nie jest członkiem w",
+    "%s created %s" : "%s utworzył %s",
+    "%s modified %s" : "%s zmodyfikował %s",
+    "%s deleted %s" : "%s usunął %s",
+    "%s accessed %s" : "%s udostępnił %s",
+    "%s renamed %s" : "%s zmienił %s",
+    "%s copied %s" : "%s skopiował %s",
+    "Entity %s has no event %s" : "Obiekt %s nie ma zdarzenia %s"
 },"pluralForm" :"nplurals=4; plural=(n==1 ? 0 : (n%10>=2 && n%10<=4) && (n%100<12 || n%100>14) ? 1 : n!=1 && (n%10>=0 && n%10<=1) || (n%10>=5 && n%10<=9) || (n%100>=12 && n%100<=14) ? 2 : 3);"
 }

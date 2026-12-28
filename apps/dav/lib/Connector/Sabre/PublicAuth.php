@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace OCA\DAV\Connector\Sabre;
 
+use OCP\AppFramework\PublicShareController;
 use OCP\Defaults;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IRequest;
@@ -68,10 +69,6 @@ class PublicAuth extends AbstractBasic {
 		try {
 			$this->throttler->sleepDelayOrThrowOnMax($this->request->getRemoteAddress(), self::BRUTEFORCE_ACTION);
 
-			if (count($_COOKIE) > 0 && !$this->request->passesStrictCookieCheck() && $this->getShare()->isPasswordProtected()) {
-				throw new PreconditionFailed('Strict cookie check failed');
-			}
-
 			$auth = new HTTP\Auth\Basic(
 				$this->realm,
 				$request,
@@ -79,6 +76,12 @@ class PublicAuth extends AbstractBasic {
 			);
 
 			$userpass = $auth->getCredentials();
+
+			// the check targets ambient session replay, supplied credentials are not ambient
+			if ($userpass === null && count($_COOKIE) > 0 && !$this->request->passesStrictCookieCheck() && $this->getShare()->isPasswordProtected()) {
+				throw new PreconditionFailed('Strict cookie check failed');
+			}
+
 			// If authentication provided, checking its validity
 			if ($userpass && !$this->validateUserPass($userpass[0], $userpass[1])) {
 				return [false, 'Username or password was incorrect'];
@@ -86,7 +89,7 @@ class PublicAuth extends AbstractBasic {
 
 			return $this->checkToken();
 		} catch (NotAuthenticated|MaxDelayReached $e) {
-			$this->throttler->registerAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress());
+			$this->throttler->registerUniqueAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress(), $userpass ?? '');
 			throw $e;
 		} catch (PreconditionFailed $e) {
 			$response->setHeader(
@@ -105,12 +108,24 @@ class PublicAuth extends AbstractBasic {
 		}
 	}
 
+	#[\Override]
+	public function challenge(RequestInterface $request, ResponseInterface $response): void {
+		if (in_array('XMLHttpRequest', explode(',', $request->getHeader('X-Requested-With') ?? ''), true)) {
+			// do not challenge over ajax, use dummy auth name to prevent browser popup
+			$response->addHeader('WWW-Authenticate', 'DummyBasic realm="' . $this->realm . '"');
+			$response->setStatus(401);
+			return;
+		}
+		parent::challenge($request, $response);
+	}
+
 	/**
 	 * Extract token from request url
 	 * @throws NotFound
 	 */
 	private function getToken(): string {
-		$path = $this->request->getPathInfo() ?: '';
+		// Normalized the same way as Sabre resolves the requested node
+		$path = \Sabre\Uri\normalize($this->request->getRawPathInfo());
 		// ['', 'dav', 'files', 'token']
 		$splittedPath = explode('/', $path);
 
@@ -118,7 +133,7 @@ class PublicAuth extends AbstractBasic {
 			throw new NotFound();
 		}
 
-		return $splittedPath[3];
+		return rawurldecode($splittedPath[3]);
 	}
 
 	/**
@@ -134,7 +149,7 @@ class PublicAuth extends AbstractBasic {
 			/** @var IShare $share */
 			$share = $this->shareManager->getShareByToken($token);
 		} catch (ShareNotFound $e) {
-			$this->throttler->registerAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress());
+			$this->throttler->registerUniqueAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress(), $token);
 			$this->eventDispatcher->dispatchTyped(new ShareLinkAccessFailedEvent($token, null, ShareLinkAccessFailedEvent::REASON_NOT_FOUND));
 			throw new NotFound();
 		}
@@ -143,14 +158,15 @@ class PublicAuth extends AbstractBasic {
 		$this->userSession->setIncognitoMode(true);
 
 		// If already authenticated
-		if ($this->isShareInSession($share)) {
+		if (self::isShareInSession($this->session, $share)) {
 			return [true, $this->principalPrefix . $token];
 		}
 
 		// If the share is protected but user is not authenticated
 		if ($share->isPasswordProtected()) {
-			$this->throttler->registerAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress());
-			throw new NotAuthenticated();
+			$this->throttler->registerUniqueAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress(), $token);
+			// only a returned failure reaches Auth\Plugin::challenge()
+			return [false, 'No password supplied for password protected share'];
 		}
 
 		return [true, $this->principalPrefix . $token];
@@ -175,7 +191,7 @@ class PublicAuth extends AbstractBasic {
 		try {
 			$share = $this->getShare();
 		} catch (ShareNotFound $e) {
-			$this->throttler->registerAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress());
+			$this->throttler->registerUniqueAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress(), [$username, $password]);
 			$this->eventDispatcher->dispatchTyped(new ShareLinkAccessFailedEvent($this->getToken(), null, ShareLinkAccessFailedEvent::REASON_NOT_FOUND));
 			return false;
 		}
@@ -190,14 +206,14 @@ class PublicAuth extends AbstractBasic {
 				// Validate password if provided
 				if ($this->shareManager->checkPassword($share, $password)) {
 					// If not set, set authenticated session cookie
-					if (!$this->isShareInSession($share)) {
-						$this->addShareToSession($share);
+					if (!self::isShareInSession($this->session, $share)) {
+						self::addShareToSession($this->session, $share);
 					}
 					return true;
 				}
 
 				// We are already authenticated for this share in the session
-				if ($this->isShareInSession($share)) {
+				if (self::isShareInSession($this->session, $share)) {
 					return true;
 				}
 
@@ -210,13 +226,13 @@ class PublicAuth extends AbstractBasic {
 					throw new NotAuthenticated('Cannot authenticate over ajax calls');
 				}
 
-				$this->throttler->registerAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress());
+				$this->throttler->registerUniqueAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress(), [$username, $password]);
 				return false;
 			} elseif ($share->getShareType() === IShare::TYPE_REMOTE) {
 				return true;
 			}
 
-			$this->throttler->registerAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress());
+			$this->throttler->registerUniqueAttempt(self::BRUTEFORCE_ACTION, $this->request->getRemoteAddress(), [$username, $password]);
 			return false;
 		}
 
@@ -234,26 +250,39 @@ class PublicAuth extends AbstractBasic {
 		return $this->share;
 	}
 
-	private function addShareToSession(IShare $share): void {
-		$allowedShareIds = $this->session->get(self::DAV_AUTHENTICATED) ?? [];
-		if (!is_array($allowedShareIds)) {
-			$allowedShareIds = [];
+	/**
+	 * Remember in the session that the password of the share was verified.
+	 *
+	 * The share token is stored together with the current password hash (shared
+	 * with the public share page), so changing the share password invalidates it.
+	 */
+	public static function addShareToSession(ISession $session, IShare $share): void {
+		// Never store a plain text password in the session
+		if (!$share->isPasswordHashed()) {
+			return;
 		}
 
-		$allowedShareIds[] = $share->getId();
-		$this->session->set(self::DAV_AUTHENTICATED, $allowedShareIds);
+		$allowedTokens = self::getAuthenticatedTokens($session);
+		$allowedTokens[$share->getToken()] = $share->getPassword();
+		$session->set(PublicShareController::DAV_AUTHENTICATED_FRONTEND, json_encode($allowedTokens));
 	}
 
-	private function isShareInSession(IShare $share): bool {
-		if (!$this->session->exists(self::DAV_AUTHENTICATED)) {
-			return false;
-		}
+	/**
+	 * Check if the current password of the share was verified in the session
+	 */
+	public static function isShareInSession(ISession $session, IShare $share): bool {
+		$passwordHash = $share->getPassword();
+		$sessionHash = self::getAuthenticatedTokens($session)[$share->getToken()] ?? null;
+		return is_string($passwordHash)
+			&& is_string($sessionHash)
+			&& hash_equals($passwordHash, $sessionHash);
+	}
 
-		$allowedShareIds = $this->session->get(self::DAV_AUTHENTICATED);
-		if (!is_array($allowedShareIds)) {
-			return false;
-		}
-
-		return in_array($share->getId(), $allowedShareIds, true);
+	/**
+	 * @return array<string, string> share token => password hash
+	 */
+	private static function getAuthenticatedTokens(ISession $session): array {
+		$allowedTokens = json_decode($session->get(PublicShareController::DAV_AUTHENTICATED_FRONTEND) ?? '[]', true);
+		return is_array($allowedTokens) ? $allowedTokens : [];
 	}
 }

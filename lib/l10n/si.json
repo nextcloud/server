@@ -18,7 +18,6 @@
     "This is an automatically sent email, please do not reply." : "මෙය ස්වයංක්‍රීයව යවන ලද විද්‍යුත් තැපෑලකි, කරුණාකර පිළිතුරු නොදෙන්න.",
     "Email" : "විද්‍යුත් තැපෑල",
     "Phone" : "දුරකථනය",
-    "Twitter" : "ට්විටර්",
     "Website" : "වියමන අඩවිය",
     "Address" : "ලිපිනය",
     "About" : "පිළිබඳව",
@@ -63,6 +62,7 @@
     "Apps" : "යෙදුම්",
     "Settings" : "සැකසුම්",
     "Log out" : "නික්මෙන්න",
-    "Accounts" : "Accounts"
+    "Accounts" : "Accounts",
+    "Twitter" : "ට්විටර්"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

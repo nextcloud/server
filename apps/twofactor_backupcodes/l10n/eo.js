@@ -9,14 +9,15 @@ OC.L10N.register(
     "Use backup code" : "Uzi rezervkodon",
     "Two factor backup codes" : "Dufazaj rezervkodoj",
     "A two-factor auth backup codes provider" : "Provizanto de rezervkodoj por dufaza aŭtentigo",
+    "Download" : "Elŝuti",
     "An error occurred while generating your backup codes" : "Eraro okazis dum generado de viaj rezervkodoj",
-    "Backup codes have been generated. {used} of {total} codes have been used." : "Rezervkodoj generiĝis. {used} kodoj el {total} uziĝis.",
     "Regenerate backup codes" : "Regeneri rezervkodojn",
-    "Print backup codes" : "Presi la rezervkodojn",
-    "Save backup codes" : "Konservi la rezervkodojn",
-    "If you regenerate backup codes, you automatically invalidate old codes." : "Si vi regeneras rezervkodojn, vi aŭtomate senvalidigas la antaŭajn.",
     "{name} backup codes" : "{name} rezervkodoj",
     "Use one of the backup codes you saved when setting up two-factor authentication." : "Uzu unu el viaj rezervkodoj, kiujn vi konservis dum agordo de dufaza aŭtentigo.",
-    "Submit" : "Sendi"
+    "Submit" : "Sendi",
+    "Backup codes have been generated. {used} of {total} codes have been used." : "Rezervkodoj generiĝis. {used} kodoj el {total} uziĝis.",
+    "Print backup codes" : "Presi la rezervkodojn",
+    "Save backup codes" : "Konservi la rezervkodojn",
+    "If you regenerate backup codes, you automatically invalidate old codes." : "Si vi regeneras rezervkodojn, vi aŭtomate senvalidigas la antaŭajn."
 },
 "nplurals=2; plural=(n != 1);");

@@ -133,7 +133,6 @@ OC.L10N.register(
     "Copy" : "Afrita",
     "Send link via email" : "Senda tengil með tölvupósti",
     "Enter an email address or paste a list" : "Settu inn tölvupóstfang eða límdu inn lista",
-    "Remove email" : "Fjarlægja tölvupóstfang",
     "Select a destination" : "Veldu áfangastað",
     "Select" : "Velja",
     "What are you requesting?" : "Hvað ertu að biðja um?",
@@ -180,6 +179,7 @@ OC.L10N.register(
     "Added by {initiator}" : "Bætt við af {initiator}",
     "Cannot copy, please copy the link manually" : "Mistókst að afrita, afritaðu tengilinn handvirkt",
     "Copy internal link" : "Afrita innri tengil",
+    "For people who already have access" : "For people who already have access",
     "Internal link" : "Innri tengill",
     "{shareWith} by {initiator}" : "{shareWith} af {initiator}",
     "Shared via link by {initiator}" : "Deilt með tengli af {initiator}",
@@ -250,6 +250,7 @@ OC.L10N.register(
     "Upload only" : "Einungis innsending",
     "Advanced settings" : "Ítarlegri valkostir",
     "Share label" : "Merking á sameign",
+    "Share link token" : "Teikn deilingartengils",
     "Generating…" : "Útbý…",
     "Generate new token" : "Búa til nýtt teikn",
     "Set password" : "Stilltu lykilorð",
@@ -354,6 +355,6 @@ OC.L10N.register(
     "Public link sharing is disabled by the administrator" : "Deiling opinberra sameignartengla hefur verið gerð óvirk af kerfisstjóra.",
     "Sharing %1$s failed because the back end does not allow shares from type %2$s" : "Deiling %1$s mistókst, því bakvinnslukerfið leyfir ekki sameignir af gerðinni %2$s",
     "Public upload disabled by the administrator" : "Opinber innsending hefur verið gerð óvirk af kerfisstjóra.",
-    "Via “{folder}”" : "Í gegnum “{folder}”"
+    "Remove email" : "Fjarlægja tölvupóstfang"
 },
 "nplurals=2; plural=(n % 10 != 1 || n % 100 == 11);");

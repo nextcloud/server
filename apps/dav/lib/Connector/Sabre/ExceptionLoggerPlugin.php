@@ -12,6 +12,7 @@ namespace OCA\DAV\Connector\Sabre;
 
 use OCA\DAV\Connector\Sabre\Exception\FileLocked;
 use OCA\DAV\Connector\Sabre\Exception\PasswordLoginForbidden;
+use OCA\DAV\Connector\Sabre\Exception\StorageNotAvailable;
 use OCA\DAV\Exception\ServerMaintenanceMode;
 use OCP\Files\StorageNotAvailableException;
 use Psr\Log\LoggerInterface;
@@ -54,6 +55,7 @@ class ExceptionLoggerPlugin extends \Sabre\DAV\ServerPlugin {
 		// Happens when an external storage or federated share is temporarily
 		// not available
 		StorageNotAvailableException::class => true,
+		StorageNotAvailable::class => true,
 		// happens if some a client uses the wrong method for a given URL
 		// the error message itself is visible on the client side anyways
 		NotImplemented::class => true,

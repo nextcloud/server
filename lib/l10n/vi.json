@@ -1,6 +1,6 @@
 { "translations": {
-    "Cannot write into \"config\" directory!" : "Không thể ghi vào thư mục \"config\"!",
     "See %s" : "Xem %s",
+    "Cannot write into \"config\" directory!" : "Không thể ghi vào thư mục \"config\"!",
     "The page could not be found on the server." : "Không thể tìm thấy trang trên máy chủ.",
     "Email verification" : "Xác thực email",
     "Click the following button to confirm your email." : "Nhấn nút sau để xác nhận email của bạn.",
@@ -36,7 +36,6 @@
     "__language_name__" : "Tiếng Việt",
     "Email" : "Thư điện tử",
     "Phone" : "Điện thoại",
-    "Twitter" : "Twitter",
     "Website" : "Website",
     "Address" : "Địa chỉ",
     "Profile picture" : "Ảnh đại diện",
@@ -93,6 +92,7 @@
     "PHP module %s not installed." : "PHP mô đun %s chưa được cài đặt",
     "Storage is temporarily not available" : "Kho lưu trữ tạm thời không khả dụng",
     "Images" : "Hình ảnh",
+    "Question" : "Câu hỏi",
     "Instructions" : "Hướng dẫn",
     "Text" : "Văn bản",
     "Summary" : "Tóm tắt",
@@ -102,6 +102,7 @@
     "Settings" : "Thiết lập",
     "Log out" : "Đăng xuất",
     "Accounts" : "Tài khoản",
+    "Twitter" : "Twitter",
     "Application is not enabled" : "Ứng dụng không được BẬT",
     "Authentication error" : "Lỗi xác thực",
     "Token expired. Please reload page." : "Mã Token đã hết hạn. Hãy tải lại trang."

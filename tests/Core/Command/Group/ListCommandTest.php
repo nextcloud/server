@@ -11,6 +11,7 @@ use OC\Core\Command\Group\ListCommand;
 use OCP\IGroup;
 use OCP\IGroupManager;
 use OCP\IUser;
+use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Test\TestCase;
@@ -42,6 +43,13 @@ class ListCommandTest extends TestCase {
 		$this->output = $this->createMock(OutputInterface::class);
 	}
 
+	private function createUser(string $uid, string $displayName): IUser&MockObject {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn($uid);
+		$user->method('getDisplayName')->willReturn($displayName);
+		return $user;
+	}
+
 	public function testExecute(): void {
 		$group1 = $this->createMock(IGroup::class);
 		$group1->method('getGID')->willReturn('group1');
@@ -50,7 +58,9 @@ class ListCommandTest extends TestCase {
 		$group3 = $this->createMock(IGroup::class);
 		$group3->method('getGID')->willReturn('group3');
 
-		$user = $this->createMock(IUser::class);
+		$user1 = $this->createUser('user1', 'User One');
+		$user2 = $this->createUser('user2', 'User Two');
+		$user3 = $this->createUser('user3', 'User Three');
 
 		$this->groupManager->method('search')
 			->with(
@@ -61,8 +71,8 @@ class ListCommandTest extends TestCase {
 
 		$group1->method('getUsers')
 			->willReturn([
-				'user1' => $user,
-				'user2' => $user,
+				'user1' => $user1,
+				'user2' => $user2,
 			]);
 
 		$group2->method('getUsers')
@@ -71,8 +81,8 @@ class ListCommandTest extends TestCase {
 
 		$group3->method('getUsers')
 			->willReturn([
-				'user1' => $user,
-				'user3' => $user,
+				'user1' => $user1,
+				'user3' => $user3,
 			]);
 
 		$this->input->method('getOption')
@@ -122,7 +132,9 @@ class ListCommandTest extends TestCase {
 		$group3->method('getGID')->willReturn('group3');
 		$group3->method('getDisplayName')->willReturn('Group 3');
 
-		$user = $this->createMock(IUser::class);
+		$user1 = $this->createUser('user1', 'User One');
+		$user2 = $this->createUser('user2', 'User Two');
+		$user3 = $this->createUser('user3', 'User Three');
 
 		$this->groupManager->method('search')
 			->with(
@@ -133,8 +145,8 @@ class ListCommandTest extends TestCase {
 
 		$group1->method('getUsers')
 			->willReturn([
-				'user1' => $user,
-				'user2' => $user,
+				'user1' => $user1,
+				'user2' => $user2,
 			]);
 
 		$group1->method('getBackendNames')
@@ -149,8 +161,8 @@ class ListCommandTest extends TestCase {
 
 		$group3->method('getUsers')
 			->willReturn([
-				'user1' => $user,
-				'user3' => $user,
+				'user1' => $user1,
+				'user3' => $user3,
 			]);
 
 		$group3->method('getBackendNames')
@@ -179,8 +191,8 @@ class ListCommandTest extends TestCase {
 							'displayName' => 'Group 1',
 							'backends' => ['Database'],
 							'users' => [
-								'user1',
-								'user2',
+								'user1: User One',
+								'user2: User Two',
 							],
 						],
 						'group2' => [
@@ -192,8 +204,8 @@ class ListCommandTest extends TestCase {
 							'displayName' => 'Group 3',
 							'backends' => ['LDAP'],
 							'users' => [
-								'user1',
-								'user3',
+								'user1: User One',
+								'user3: User Three',
 							],
 						]
 					]

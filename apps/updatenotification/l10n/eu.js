@@ -3,6 +3,7 @@ OC.L10N.register(
     {
     "Channel updated" : "Kanala eguneratuta",
     "Web updater is disabled" : "Web eguneratzailea desgaituta dago",
+    "Configuration is read-only" : "Konfigurazioa irakurtzeko soilik da",
     "App updated" : "Aplikazioa eguneratuta dago",
     "See what's new" : "Ikusi zer den berri",
     "{app} updated to version {version}" : "{app} eguneratuta dago {version} bertsioan",

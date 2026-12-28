@@ -1,5 +1,6 @@
 { "translations": {
     "The owner does not exist: %s" : "Jabea ez da existitzen: %s",
-    "Sharing" : "Partekatzea"
+    "Sharing" : "Partekatzea",
+    "This app provides APIs and occ commands to manage shares." : "Aplikazio honek partekatzeak kudeatzeko APIak eta occ komandoak eskaintzen ditu."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

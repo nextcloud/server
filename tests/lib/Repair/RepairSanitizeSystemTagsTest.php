@@ -12,6 +12,7 @@ use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
 use OCP\Server;
+use OCP\Snowflake\ISnowflakeGenerator;
 use PHPUnit\Framework\MockObject\MockObject;
 
 /**
@@ -23,12 +24,14 @@ class RepairSanitizeSystemTagsTest extends \Test\TestCase {
 	private RepairSanitizeSystemTags $repair;
 	private IDBConnection $connection;
 	private IOutput&MockObject $output;
+	private ISnowflakeGenerator $generator;
 
 	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
 
 		$this->connection = Server::get(IDBConnection::class);
+		$this->generator = Server::get(ISnowflakeGenerator::class);
 		$this->output = $this->createMock(IOutput::class);
 		$this->repair = new RepairSanitizeSystemTags($this->connection);
 
@@ -150,16 +153,18 @@ class RepairSanitizeSystemTagsTest extends \Test\TestCase {
 	}
 
 	private function addTag(string $name, int $visibility = 1, int $editable = 1): int {
+		$id = (int)$this->generator->nextId();
 		$qb = $this->connection->getQueryBuilder();
 		$qb->insert('systemtag')
 			->values([
+				'id' => $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT),
 				'name' => $qb->createNamedParameter($name),
 				'visibility' => $qb->createNamedParameter($visibility, IQueryBuilder::PARAM_INT),
 				'editable' => $qb->createNamedParameter($editable, IQueryBuilder::PARAM_INT),
 			])
 			->executeStatement();
 
-		return $qb->getLastInsertId();
+		return $id;
 	}
 
 	private function addMapping(int $tagId, string $objectId, string $objectType = 'files'): void {
