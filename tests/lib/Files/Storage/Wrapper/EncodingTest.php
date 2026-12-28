@@ -241,4 +241,80 @@ class EncodingTest extends \Test\Files\Storage\Storage {
 		$this->assertNull($this->instance->getMetaData('/test/null'));
 	}
 
+	public function testMkdirInsideEncodedDirectory(): void {
+		$this->sourceStorage->mkdir(self::NFD_NAME);
+
+		$this->assertTrue($this->instance->mkdir(self::NFC_NAME . '/sub'));
+		$this->assertTrue($this->sourceStorage->is_dir(self::NFD_NAME . '/sub'));
+		$this->assertFalse($this->sourceStorage->file_exists(self::NFC_NAME));
+	}
+
+	public function testNewEncodedFileInsideEncodedDirectory(): void {
+		$this->sourceStorage->mkdir(self::NFD_NAME);
+
+		$this->assertEquals(3, $this->instance->file_put_contents(self::NFC_NAME . '/' . self::NFC_NAME . '.txt', 'bar'));
+		$this->assertEquals('bar', $this->sourceStorage->file_get_contents(self::NFD_NAME . '/' . self::NFC_NAME . '.txt'));
+		$this->assertFalse($this->sourceStorage->file_exists(self::NFC_NAME));
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('accessNameProvider')]
+	public function testWriteStreamOverwriteEncoding(string $accessName): void {
+		$this->sourceStorage->file_put_contents(self::NFD_NAME, 'foo');
+
+		$this->assertEquals(3, $this->instance->writeStream($accessName, $this->getStream('bar')));
+		$this->assertEquals('bar', $this->sourceStorage->file_get_contents(self::NFD_NAME));
+		$this->assertFalse($this->sourceStorage->file_exists(self::NFC_NAME));
+	}
+
+	public function testWriteStreamInsideEncodedDirectory(): void {
+		$this->sourceStorage->mkdir(self::NFD_NAME);
+
+		$this->assertEquals(3, $this->instance->writeStream(self::NFC_NAME . '/test.txt', $this->getStream('bar')));
+		$this->assertEquals('bar', $this->sourceStorage->file_get_contents(self::NFD_NAME . '/test.txt'));
+		$this->assertFalse($this->sourceStorage->file_exists(self::NFC_NAME));
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('accessNameProvider')]
+	public function testGetSourcePathEncoding(string $accessName): void {
+		$this->sourceStorage->mkdir(self::NFD_NAME);
+		$this->sourceStorage->file_put_contents(self::NFD_NAME . '/' . self::NFD_NAME, 'bar');
+
+		$this->assertEquals(
+			$this->sourceStorage->getSourcePath(self::NFD_NAME . '/' . self::NFD_NAME),
+			$this->instance->getSourcePath($accessName . '/' . $accessName),
+		);
+	}
+
+	public static function crossStorageOperationProvider(): array {
+		return [
+			['copyFromStorage', true],
+			['moveFromStorage', false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('crossStorageOperationProvider')]
+	public function testCopyAndMoveEncodedFileToLocalStorage(string $operation, bool $sourceExistsAfter): void {
+		$this->sourceStorage->mkdir(self::NFD_NAME);
+		$this->sourceStorage->file_put_contents(self::NFD_NAME . '/' . self::NFD_NAME, 'bar');
+		$targetStorage = new Temporary([]);
+
+		try {
+			$this->assertTrue($targetStorage->$operation($this->instance, self::NFC_NAME . '/' . self::NFC_NAME, 'target.txt'));
+			$this->assertEquals('bar', $targetStorage->file_get_contents('target.txt'));
+			$this->assertSame($sourceExistsAfter, $this->sourceStorage->file_exists(self::NFD_NAME . '/' . self::NFD_NAME));
+		} finally {
+			$targetStorage->cleanUp();
+		}
+	}
+
+	/**
+	 * @return resource
+	 */
+	private function getStream(string $content) {
+		$stream = fopen('php://temp', 'r+');
+		fwrite($stream, $content);
+		rewind($stream);
+		return $stream;
+	}
+
 }
