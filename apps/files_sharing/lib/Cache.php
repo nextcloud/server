@@ -164,7 +164,7 @@ class Cache extends CacheJail {
 		}
 		$entry['uid_owner'] = $this->share->getShareOwner();
 		$entry['displayname_owner'] = $this->getOwnerDisplayName();
-		if ($path === '') {
+		if ($entry['path'] === '') {
 			$entry['is_share_mount_point'] = true;
 		}
 		return $entry;

@@ -605,6 +605,14 @@ class CacheTest extends TestCase {
 		}
 	}
 
+	public function testShareRootStaysMountPointAfterWrite(): void {
+		$this->assertTrue($this->user2View->getFileInfo('shareddir')['is_share_mount_point']);
+
+		$this->user2View->file_put_contents('shareddir/new.txt', 'new');
+
+		$this->assertTrue($this->user2View->getFileInfo('shareddir')['is_share_mount_point']);
+	}
+
 	public function testWatcherRootChange(): void {
 		$sourceStorage = new Temporary();
 		$sourceStorage->mkdir('shared');
