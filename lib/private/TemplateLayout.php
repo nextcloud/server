@@ -17,7 +17,7 @@ use OC\Authentication\Token\IProvider;
 use OC\Core\AppInfo\Application;
 use OC\Core\AppInfo\ConfigLexicon;
 use OC\Files\FilenameValidator;
-use OC\Search\SearchQuery;
+use OC\Icons\IconManager;
 use OC\Security\CSP\ContentSecurityPolicyNonceManager;
 use OC\Template\CSSResourceLocator;
 use OC\Template\JSConfigHelper;
@@ -60,6 +60,7 @@ class TemplateLayout {
 		private ITemplateManager $templateManager,
 		private ServerVersion $serverVersion,
 		private IRequest $request,
+		private IconManager $iconManager,
 	) {
 	}
 
@@ -87,15 +88,9 @@ class TemplateLayout {
 				$this->initialState->provideInitialState('core', 'appStoreLinkShown', Server::get(AppStoreLinkVisibility::class)->isShownToUsers());
 
 				$this->initialState->provideInitialState('unified-search', 'min-search-length', $this->appConfig->getValueInt(Application::APP_ID, ConfigLexicon::UNIFIED_SEARCH_MIN_SEARCH_LENGTH));
-				if ($this->config->getSystemValueBool('unified_search.enabled', false) || !$this->config->getSystemValueBool('enable_non-accessible_features', true)) {
-					$this->initialState->provideInitialState('unified-search', 'limit-default', (int)$this->config->getAppValue('core', 'unified-search.limit-default', (string)SearchQuery::LIMIT_DEFAULT));
-					$this->initialState->provideInitialState('unified-search', 'live-search', $this->config->getAppValue('core', 'unified-search.live-search', 'yes') === 'yes');
-					Util::addScript('core', 'legacy-unified-search', 'core');
-					Util::addStyle('core', 'legacy-unified-search');
-				} else {
-					Util::addScript('core', 'unified-search', 'core');
-					Util::addStyle('core', 'unified-search');
-				}
+				Util::addScript('core', 'unified-search', 'core');
+
+				Util::addScript('core', 'appmenu', 'core');
 
 				// Set logo link target
 				$logoUrl = $this->config->getSystemValueString('logo_url', '');
@@ -229,6 +224,7 @@ class TemplateLayout {
 		}
 
 		// Add the js files
+		Util::addScript('core', 'initial-state');
 		$jsFiles = $this->findJavascriptFiles(Util::getScripts());
 		$page->assign('jsfiles', []);
 		if ($this->config->getSystemValueBool('installed', false) && $renderAs !== TemplateResponse::RENDER_AS_ERROR) {
@@ -264,6 +260,13 @@ class TemplateLayout {
 			$page->append('jsfiles', $web . '/' . $file . $this->getVersionHashSuffix());
 		}
 
+		// Preloads of the imports of entries resolved through the build manifest.
+		// They are preloaded by the URL the entries import them with: only page
+		// scripts are cache-busted through the import map, and those are not preloaded.
+		$jsLocator = $this->jsLocator;
+		\assert($jsLocator !== null);
+		$page->assign('manifest_preloads', $jsLocator->getManifestPreloads());
+
 		try {
 			$pathInfo = $this->request->getPathInfo();
 		} catch (\Exception $e) {
@@ -289,11 +292,19 @@ class TemplateLayout {
 		$page->assign('cssfiles', []);
 		$page->assign('printcssfiles', []);
 		$this->initialState->provideInitialState('core', 'versionHash', $this->versionHash);
+		$icons = $this->iconManager->getInitialState();
+		$this->initialState->provideInitialState('core', 'icons', $icons);
+		// rendered as hidden <use> so the sprite loads while the HTML is parsed
+		$page->assign('iconSpriteHref', isset($icons['spriteIcons'][0]) ? $icons['spriteUrl'] . '#i-' . $icons['spriteIcons'][0] : null);
+		$cssLocator = $this->cssLocator;
+		\assert($cssLocator !== null);
 		foreach ($cssFiles as $info) {
 			$web = $info[1];
 			$file = $info[2];
 
-			if (str_ends_with($file, 'print.css')) {
+			if ($cssLocator->isManifestCss($info[0], $file)) {
+				$page->append('cssfiles', $web . '/' . $file);
+			} elseif (str_ends_with($file, 'print.css')) {
 				$page->append('printcssfiles', $web . '/' . $file . $this->getVersionHashSuffix());
 			} else {
 				$suffix = $this->getVersionHashSuffix($web, $file);
@@ -312,7 +323,7 @@ class TemplateLayout {
 			$page->assign('viewport_maximum_scale', '1.0');
 		}
 
-		$page->assign('initialStates', $this->initialState->getInitialStates());
+		$page->assign('initialStates', $this->initialState->getInitialStatesJson());
 
 		$page->assign('id-app-content', $renderAs === TemplateResponse::RENDER_AS_USER ? '#app-content' : '#content');
 		$page->assign('id-app-navigation', $renderAs === TemplateResponse::RENDER_AS_USER ? '#app-navigation' : null);

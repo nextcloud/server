@@ -1,0 +1,28 @@
+OC.L10N.register(
+    "profile",
+    {
+    "View profile" : "ดูโปรไฟล์",
+    "Profile picker" : "ตัวเลือกโปรไฟล์",
+    "Profile" : "โปรไฟล์",
+    "This application provides the profile" : "แอปพลิเคชันนี้ให้บริการโปรไฟล์",
+    "Provides a customizable user profile interface." : "มีอินเทอร์เฟซโปรไฟล์ผู้ใช้ที่ปรับแต่งได้",
+    "Searching …" : "กำลังค้นหา …",
+    "Not found" : "ไม่พบ",
+    "Search for a user profile" : "ค้นหาโปรไฟล์ผู้ใช้",
+    "Search for a user profile. Start typing" : "ค้นหาโปรไฟล์ผู้ใช้ เริ่มพิมพ์ได้เลย",
+    "Insert selected user profile link" : "แทรกลิงก์โปรไฟล์ของผู้ใช้ที่เลือก",
+    "Insert" : "แทรก",
+    "You & {user}" : "คุณและ {user}",
+    "You have not added any info yet" : "คุณยังไม่ได้เพิ่มข้อมูลใด ๆ",
+    "{user} has not added any info yet" : "{user} ยังไม่ได้เพิ่มข้อมูลใด ๆ",
+    "Error opening the user status modal, try hard refreshing the page" : "เกิดข้อผิดพลาดในการเปิดหน้าต่างสถานะผู้ใช้ ลองรีเฟรชหน้าแบบล้างแคช",
+    "Edit profile" : "แก้ไขโปรไฟล์",
+    "The headline and about sections will show up here" : "ส่วนคำโปรยและส่วนเกี่ยวกับจะแสดงที่นี่",
+    "Profile not found" : "ไม่พบโปรไฟล์",
+    "The profile does not exist or is unavailable." : "ไม่มีโปรไฟล์นี้หรือโปรไฟล์ไม่พร้อมใช้งาน",
+    "Back to %s" : "กลับไปยัง %s",
+    "Provides a customisable user profile interface." : "มีอินเทอร์เฟซโปรไฟล์ผู้ใช้ที่ปรับแต่งได้",
+    "Edit Profile" : "แก้ไขโปรไฟล์",
+    "The profile does not exist." : "ไม่มีโปรไฟล์นี้"
+},
+"nplurals=1; plural=0;");

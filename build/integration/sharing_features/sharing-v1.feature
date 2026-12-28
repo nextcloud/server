@@ -20,7 +20,6 @@ Feature: sharing
 
   Scenario: Creating a share with a group
     Given user "user0" exists
-    And user "user1" exists
     And group "sharing-group" exists
     And As an "user0"
     When creating a share with

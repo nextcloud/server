@@ -9,14 +9,15 @@ OC.L10N.register(
     "Use backup code" : "Използвай код за възстановяване",
     "Two factor backup codes" : "Двустепенни резервни кодове",
     "A two-factor auth backup codes provider" : "Доставчик на двустепенни резервни кодове за удостоверяване",
+    "Download" : "Изтегляне",
     "An error occurred while generating your backup codes" : "Възникна грешка при генерирането на резервния код",
-    "Backup codes have been generated. {used} of {total} codes have been used." : "Резервен код е бил генериран. Използвани са {used} от {total} кода.",
     "Regenerate backup codes" : "Регенериране на резервния код",
-    "Print backup codes" : "Принтиране на резервния код",
-    "Save backup codes" : "Записване на резервния код",
-    "If you regenerate backup codes, you automatically invalidate old codes." : "При регенерирането на резервния код, стария код автоматично бива анулиран.",
     "{name} backup codes" : "{name} резервни кодове",
     "Use one of the backup codes you saved when setting up two-factor authentication." : "Използвайте един от резервните кодове, които сте запазили, когато настройвате двустепенно удостоверяване.",
-    "Submit" : "Изпращане"
+    "Submit" : "Изпращане",
+    "Backup codes have been generated. {used} of {total} codes have been used." : "Резервен код е бил генериран. Използвани са {used} от {total} кода.",
+    "Print backup codes" : "Принтиране на резервния код",
+    "Save backup codes" : "Записване на резервния код",
+    "If you regenerate backup codes, you automatically invalidate old codes." : "При регенерирането на резервния код, стария код автоматично бива анулиран."
 },
 "nplurals=2; plural=(n != 1);");

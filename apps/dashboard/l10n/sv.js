@@ -3,7 +3,7 @@ OC.L10N.register(
     {
     "Dashboard" : "Dashboard",
     "Dashboard app" : "Dashboard-app",
-    "Start your day informed\n\nThe Nextcloud Dashboard is your starting point of the day, giving you an overview of your upcoming appointments, urgent emails, chat messages, incoming tickets, latest tweets and much more! People can add the widgets they like and change the background to their liking." : "Börja dagen välinformerad\n\nNextcloud Dashboard är dagens startpunkt och ger dig en översikt över kommande möten, brådskande e-postmeddelanden, chattmeddelanden, inkommande ärenden, de senaste inläggen och mycket mer. Användare kan lägga till valfria widgetar och anpassa bakgrunden.",
+    "Start your day informed\n\nThe Nextcloud Dashboard is your starting point of the day, giving you an overview of your upcoming appointments, urgent emails, chat messages, incoming tickets, latest tweets and much more! People can add the widgets they like and change the background to their liking." : "Börja dagen välinformerad\n\nNextcloud Dashboard är en bra start på dagen och ger dig en översikt över kommande möten, brådskande e-postmeddelanden, chattmeddelanden, inkommande supportärenden, de senaste tweetarna och mycket mer. Du kan lägga till de widgetar du vill ha och anpassa bakgrunden.",
     "Weather" : "Väder",
     "Status" : "Status",
     "Good morning" : "God morgon",
@@ -20,7 +20,7 @@ OC.L10N.register(
     "Edit widgets" : "Ändra widgetar",
     "Get more widgets from the App Store" : "Hämta fler widgetar från appbutiken",
     "Weather service" : "Vädertjänst",
-    "For your privacy, the weather data is requested by your {productName} server on your behalf so the weather service receives no personal information." : "För din integritet begär din {productName}-server väderdata å dina vägnar, så vädertjänsten får ingen personlig information.",
+    "For your privacy, the weather data is requested by your {productName} server on your behalf so the weather service receives no personal information." : "För att skydda din integritet hämtar din {productName}-server väderdata åt dig. Väderleverantören får då ingen personlig information.",
     "Weather data from Met.no" : "Väderdata från Met.no",
     "geocoding with Nominatim" : "Geokodning med Nominatim",
     "elevation data from OpenTopoData" : "Höjddata från OpenTopoData"

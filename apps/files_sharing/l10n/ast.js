@@ -143,6 +143,7 @@ OC.L10N.register(
     "Added by {initiator}" : "{initiator} amestó l'elementu",
     "Cannot copy, please copy the link manually" : "Nun se pue copiar. Copia l'enllaz manualmente",
     "Copy internal link" : "Copiar l'enllaz internu",
+    "For people who already have access" : "For people who already have access",
     "Internal link" : "Enllaz internu",
     "{shareWith} by {initiator}" : "«{shareWith}» por {initiator}",
     "Shared via link by {initiator}" : "{initiator} compartío l'elementu per enllaz",
@@ -200,6 +201,9 @@ OC.L10N.register(
     "Upload only" : "Xubir namás",
     "Advanced settings" : "Configuración avanzada",
     "Share label" : "Etiqueta d'usu compartíu",
+    "Share link token" : "Pase del enllaz compartíu",
+    "Generating…" : "Xenerando…",
+    "Generate new token" : "Xenerar un pase nuevu",
     "Set password" : "Afitar la contraseña",
     "Password expires {passwordExpirationTime}" : "La contraseña caduca: {passwordExpirationTime}",
     "Password expired" : "La contraseña caducó",
@@ -268,7 +272,6 @@ OC.L10N.register(
     "Group sharing is disabled by the administrator" : "L'alministración desactivó la compartición grupal",
     "Public link sharing is disabled by the administrator" : "L'alministración desactivó al compartición d'enllaces públicos",
     "Sharing %1$s failed because the back end does not allow shares from type %2$s" : "Nun se pudo compartir «%1$s» porque'l backend nun permite los elementos compartíos del tipu «%2$s»",
-    "Public upload disabled by the administrator" : "L'alministración desactivó la xuba pública",
-    "Via “{folder}”" : "Per «{folder}»"
+    "Public upload disabled by the administrator" : "L'alministración desactivó la xuba pública"
 },
 "nplurals=2; plural=(n != 1);");

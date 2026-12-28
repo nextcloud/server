@@ -40,6 +40,9 @@ abstract class Bitmap extends ProviderV2 {
 
 	abstract protected function getImagickFormatHint(): string;
 
+	protected function postProcessPreview(Imagick $image): void {
+	}
+
 	#[\Override]
 	public function getThumbnail(File $file, int $maxX, int $maxY): ?IImage {
 		$tmpPath = $this->getLocalFile($file);
@@ -107,6 +110,7 @@ abstract class Bitmap extends ProviderV2 {
 		// Layer 0 contains either the bitmap or a flat representation of all vector layers
 		$bp->readImage($this->getImagickFormatHint() . ':' . $tmpPath . '[0]');
 
+		$this->postProcessPreview($bp);
 		$bp = $this->resize($bp, $maxX, $maxY);
 
 		$bp->setImageFormat('png');

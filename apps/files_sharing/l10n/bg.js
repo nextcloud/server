@@ -126,6 +126,7 @@ OC.L10N.register(
     "Added by {initiator}" : "Добавено от {initiator}",
     "Cannot copy, please copy the link manually" : "Не може да се копира, моля, копирайте връзката ръчно",
     "Copy internal link" : "Копиране на вътрешна връзка",
+    "For people who already have access" : "For people who already have access",
     "Internal link" : "Вътрешна връзка",
     "{shareWith} by {initiator}" : "{shareWith} чрез {initiator}",
     "Shared via link by {initiator}" : "Споделено чрез връзка от {initiator}",
@@ -159,6 +160,7 @@ OC.L10N.register(
     "ScienceMesh" : "ScienceMesh /приложение/",
     "on {server}" : "на {server}",
     "Search for internal recipients" : "Търси вътрешни получатели",
+    "Delete share" : "Delete share",
     "Delete" : "Изтрий",
     "File drop" : "Пускане/Преместване/ на файл",
     "Terms of service" : "Условия за ползване",
@@ -171,6 +173,9 @@ OC.L10N.register(
     "Allow editing" : "Разреши редактиране",
     "Advanced settings" : "Допълнителни настройки",
     "Share label" : " Споделяне на етикет",
+    "Share link token" : "Токен на връзката за споделяне",
+    "Generating…" : "Генериране…",
+    "Generate new token" : "Генериране на нов токен",
     "Password expires {passwordExpirationTime}" : "Паролата изтича {passwordExpirationTime}",
     "Password expired" : "Паролата е изтекла",
     "Video verification" : "Видео потвърждение",
@@ -225,7 +230,6 @@ OC.L10N.register(
     "Group sharing is disabled by the administrator" : "Груповото споделяне е спряно от администратора",
     "Public link sharing is disabled by the administrator" : "Публичното споделяне на линкове е спряно от администратора",
     "Sharing %1$s failed because the back end does not allow shares from type %2$s" : "Споделянето %1$s не бе успешно, защото вътрешния сървър не позволява споделяния от тип %2$s",
-    "Public upload disabled by the administrator" : "Публичното качване е е спряно от администратора",
-    "Via “{folder}”" : "Чрез “{folder}”"
+    "Public upload disabled by the administrator" : "Публичното качване е е спряно от администратора"
 },
 "nplurals=2; plural=(n != 1);");

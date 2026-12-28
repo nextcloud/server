@@ -79,13 +79,6 @@
 				:title="t('user_ldap', 'User attribute whether user is active or inactive, should be `TRUE` if active, `FALSE` if not.')"
 				@change="(event) => ldapConfigProxy.ldapUserActiveState = event.target.value" />
 
-			<NcCheckboxRadioSwitch
-				:modelValue="ldapConfigProxy.markRemnantsAsDisabled === '1'"
-				:aria-label="t('user_ldap', 'When switched on, users imported from LDAP which are then missing will be disabled')"
-				@update:modelValue="ldapConfigProxy.markRemnantsAsDisabled = $event ? '1' : '0'">
-				{{ t('user_ldap', 'Disable users missing from LDAP') }}
-			</NcCheckboxRadioSwitch>
-
 			<NcTextField
 				autocomplete="off"
 				:modelValue="ldapConfigProxy.ldapGroupDisplayName"
@@ -221,9 +214,9 @@
 
 			<NcTextField
 				autocomplete="off"
-				:label="t('user_ldap', 'Twitter Field')"
+				:label="t('user_ldap', 'X (formerly Twitter) Field')"
 				:modelValue="ldapConfigProxy.ldapAttributeTwitter"
-				:helperText="t('user_ldap', 'User profile Twitter will be set from the specified attribute')"
+				:helperText="t('user_ldap', 'User profile X (formerly Twitter) will be set from the specified attribute')"
 				@change="(event) => ldapConfigProxy.ldapAttributeTwitter = event.target.value" />
 
 			<NcTextField
@@ -274,8 +267,11 @@
 <script lang="ts" setup>
 import { getCapabilities } from '@nextcloud/capabilities'
 import { t } from '@nextcloud/l10n'
-import { NcCheckboxRadioSwitch, NcSelect, NcTextArea, NcTextField } from '@nextcloud/vue'
 import { computed } from 'vue'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
+import NcSelect from '@nextcloud/vue/components/NcSelect'
+import NcTextArea from '@nextcloud/vue/components/NcTextArea'
+import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { useLDAPConfigsStore } from '../../store/configs.ts'
 
 const props = defineProps<{ configId: string }>()
@@ -286,11 +282,11 @@ const ldapConfigProxy = computed(() => ldapConfigsStore.getConfigProxy(props.con
 const instanceName = (getCapabilities() as { theming: { name: string } }).theming.name
 
 const groupMemberAssociation = {
-	uniqueMember: 'uniqueMember',
-	memberUid: 'memberUid',
+	uniquemember: 'uniqueMember',
+	memberuid: 'memberUid',
 	member: 'member (AD)',
-	gidNumber: 'gidNumber',
-	zimbraMailForwardingAddress: 'zimbraMailForwardingAddress',
+	gidnumber: 'gidNumber',
+	zimbramailforwardingaddress: 'zimbraMailForwardingAddress',
 }
 </script>
 

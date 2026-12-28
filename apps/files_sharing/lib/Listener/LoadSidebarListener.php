@@ -19,6 +19,7 @@ use OCP\GlobalScale\IConfig;
 use OCP\IAppConfig;
 use OCP\Server;
 use OCP\Share\IManager;
+use OCP\Teams\ITeamManager;
 use OCP\Util;
 
 /**
@@ -29,6 +30,7 @@ class LoadSidebarListener implements IEventListener {
 	public function __construct(
 		private IInitialState $initialState,
 		private IManager $shareManager,
+		private ITeamManager $teamManager,
 	) {
 	}
 
@@ -37,9 +39,8 @@ class LoadSidebarListener implements IEventListener {
 		if (!($event instanceof LoadSidebar)) {
 			return;
 		}
+		Util::addStyle(Application::APP_ID, 'files_sharing_tab');
 		Util::addScript(Application::APP_ID, 'files_sharing_tab', 'files');
-		// Vue 3 bridge exposing the unified sharing dialog on OCA.Sharing for the
-		// (Vue 2) sidebar to trigger without bundling Vue 3.
 
 		$appConfig = Server::get(IAppConfig::class);
 		$gsConfig = Server::get(IConfig::class);
@@ -53,5 +54,6 @@ class LoadSidebarListener implements IEventListener {
 		$this->initialState->provideInitialState('showFederatedSharesAsInternal', $showFederatedAsInternal);
 		$this->initialState->provideInitialState('showFederatedSharesToTrustedServersAsInternal', $showFederatedToTrustedAsInternal);
 		$this->initialState->provideInitialState('showExternalSharing', $showExternalSharing);
+		$this->initialState->provideInitialState('teamsEnabled', $this->teamManager->hasTeamSupport());
 	}
 }

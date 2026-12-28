@@ -19,18 +19,11 @@
     "File copied" : "ファイル複製時",
     "Tag assigned" : "タグ割り当て時",
     "Someone" : "誰か",
-    "%s created %s" : "%s が %s を作成",
-    "%s modified %s" : "%s が %s を更新",
-    "%s deleted %s" : "%s が %s を削除",
-    "%s accessed %s" : "%s が %s にアクセス",
-    "%s renamed %s" : "%s が %s をリネーム",
-    "%s copied %s" : "%s を %s に複製",
     "%1$s assigned %2$s to %3$s" : "%1$s が %2$s を %3$s に割り当て",
     "Operation #%s does not exist" : "#%s 操作は存在しません",
     "Entity %s is invalid" : "エンティティー %s が間違っています",
     "Entity %s does not exist" : "エンティティー %s がありません",
     "No events are chosen." : "イベントが選択されていません。",
-    "Entity %s has no event %s" : "エンティティー %s には %s のイベントはありません",
     "The provided operation data is too long" : "提供された操作データが長すぎます",
     "Operation %s is invalid" : "%s 操作は無効です",
     "Operation %s does not exist" : "%s 操作は存在しません",
@@ -123,6 +116,13 @@
     "Request user agent" : "リクエスト時のユーザーエージェント",
     "Group membership" : "グループメンバー",
     "is member of" : "が次のグループのメンバーである",
-    "is not member of" : "が次のグループのメンバーではない"
+    "is not member of" : "が次のグループのメンバーではない",
+    "%s created %s" : "%s が %s を作成",
+    "%s modified %s" : "%s が %s を更新",
+    "%s deleted %s" : "%s が %s を削除",
+    "%s accessed %s" : "%s が %s にアクセス",
+    "%s renamed %s" : "%s が %s をリネーム",
+    "%s copied %s" : "%s を %s に複製",
+    "Entity %s has no event %s" : "エンティティー %s には %s のイベントはありません"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

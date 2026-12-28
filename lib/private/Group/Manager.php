@@ -9,6 +9,7 @@
 namespace OC\Group;
 
 use OC\Hooks\PublicEmitter;
+use OC\Lockdown\LockdownManager;
 use OC\Settings\AuthorizedGroupMapper;
 use OC\SubAdmin;
 use OCA\Settings\Settings\Admin\Users;
@@ -19,7 +20,6 @@ use OCP\Group\Backend\IGroupDetailsBackend;
 use OCP\Group\Events\BeforeGroupCreatedEvent;
 use OCP\Group\Events\GroupCreatedEvent;
 use OCP\GroupInterface;
-use OCP\ICacheFactory;
 use OCP\IDBConnection;
 use OCP\IGroup;
 use OCP\IGroupManager;
@@ -35,13 +35,8 @@ use function is_string;
  *
  * Hooks available in scope \OC\Group:
  * - preAddUser(\OC\Group\Group $group, \OC\User\User $user)
- * - postAddUser(\OC\Group\Group $group, \OC\User\User $user)
  * - preRemoveUser(\OC\Group\Group $group, \OC\User\User $user)
- * - postRemoveUser(\OC\Group\Group $group, \OC\User\User $user)
  * - preDelete(\OC\Group\Group $group)
- * - postDelete(\OC\Group\Group $group)
- * - preCreate(string $groupId)
- * - postCreate(\OC\Group\Group $group)
  *
  * @package OC\Group
  */
@@ -53,19 +48,17 @@ class Manager extends PublicEmitter implements IGroupManager {
 	/** @var array<string, list<string>> */
 	private array $cachedUserGroups = [];
 	private ?SubAdmin $subAdmin = null;
-	private DisplayNameCache $displayNameCache;
 	private const int MAX_GROUP_LENGTH = 255;
 
 	public function __construct(
 		private \OC\User\Manager $userManager,
 		private IEventDispatcher $dispatcher,
 		private LoggerInterface $logger,
-		ICacheFactory $cacheFactory,
+		private DisplayNameCache $displayNameCache,
 		private IRemoteAddress $remoteAddress,
 		private IUserSession $userSession,
+		private LockdownManager $lockdownManager,
 	) {
-		$this->displayNameCache = new DisplayNameCache($cacheFactory, $this);
-
 		$this->listen('\OC\Group', 'preDelete', function (IGroup $group): void {
 			unset($this->cachedGroups[$group->getGID()]);
 			$this->cachedUserGroups = [];
@@ -256,7 +249,6 @@ class Manager extends PublicEmitter implements IGroupManager {
 			throw new \Exception('Group name is limited to ' . self::MAX_GROUP_LENGTH . ' characters');
 		} else {
 			$this->dispatcher->dispatchTyped(new BeforeGroupCreatedEvent($gid));
-			$this->emit('\OC\Group', 'preCreate', [$gid]);
 			foreach ($this->backends as $backend) {
 				if ($backend->implementsActions(Backend::CREATE_GROUP)) {
 					if ($backend instanceof ICreateNamedGroupBackend) {
@@ -264,13 +256,11 @@ class Manager extends PublicEmitter implements IGroupManager {
 						if (($gid = $backend->createGroup($groupName)) !== null) {
 							$group = $this->getGroupObject($gid);
 							$this->dispatcher->dispatchTyped(new GroupCreatedEvent($group));
-							$this->emit('\OC\Group', 'postCreate', [$group]);
 							return $group;
 						}
 					} elseif ($backend->createGroup($gid)) {
 						$group = $this->getGroupObject($gid);
 						$this->dispatcher->dispatchTyped(new GroupCreatedEvent($group));
-						$this->emit('\OC\Group', 'postCreate', [$group]);
 						return $group;
 					}
 				}
@@ -324,8 +314,8 @@ class Manager extends PublicEmitter implements IGroupManager {
 	 */
 	#[\Override]
 	public function isAdmin($userId) {
-		if (!$this->remoteAddress->allowsAdminActions()
-			&& ($userId === $this->userSession->getUser()?->getUID())) {
+		if ($userId === $this->userSession->getUser()?->getUID()
+			&& (!$this->remoteAddress->allowsAdminActions() || $this->lockdownManager->isScoped())) {
 			return false;
 		}
 

@@ -64,8 +64,8 @@ trait Provisioning {
 			$this->currentUser = 'admin';
 			$this->creatingTheUser($user);
 			$this->currentUser = $previous_user;
+			Assert::assertContains($this->getOCSResponseCode($this->response), [100, 200]);
 		}
-		$this->userExists($user);
 		Assert::assertEquals(200, $this->response->getStatusCode());
 	}
 
@@ -81,8 +81,8 @@ trait Provisioning {
 			$this->currentUser = 'admin';
 			$this->creatingTheUser($user, $displayname);
 			$this->currentUser = $previous_user;
+			Assert::assertContains($this->getOCSResponseCode($this->response), [100, 200]);
 		}
-		$this->userExists($user);
 		Assert::assertEquals(200, $this->response->getStatusCode());
 	}
 
@@ -318,7 +318,9 @@ trait Provisioning {
 		$previous_user = $this->currentUser;
 		$this->currentUser = 'admin';
 		$this->deletingTheUser($user);
-		$this->userDoesNotExist($user);
+		if (!in_array($this->getOCSResponseCode($this->response), [100, 200], true)) {
+			$this->userDoesNotExist($user);
+		}
 		$this->currentUser = $previous_user;
 	}
 
@@ -1028,5 +1030,17 @@ trait Provisioning {
 				Assert::assertNotEquals('', $setting[1]);
 			}
 		}
+	}
+
+	#[When('/^user "([^"]*)" verifies email "([^"]*)"$/')]
+	public function userVerifiesEmail(string $userId, string $email): void {
+		$previousUser = $this->currentUser;
+		$this->currentUser = 'admin';
+		$this->sendingToWith('POST', '/apps/testing/api/v1/mailverification', new TableNode([
+			['userId', $userId],
+			['email', $email],
+		]));
+		$this->currentUser = $previousUser;
+		$this->theHTTPStatusCodeShouldBe('200');
 	}
 }

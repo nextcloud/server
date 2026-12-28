@@ -15,7 +15,10 @@ use OC\Files\Cache\Scanner;
 use OC\Files\Storage\Storage;
 use OC\Files\Storage\Temporary;
 use OCP\Files\Cache\IScanner;
+use OCP\Files\ForbiddenException;
 use OCP\IDBConnection;
+use OCP\Lock\ILockingProvider;
+use OCP\Lock\LockedException;
 use OCP\Server;
 use Test\TestCase;
 
@@ -160,14 +163,14 @@ class ScannerTest extends TestCase {
 
 		$this->scanner->scan('', IScanner::SCAN_SHALLOW);
 		$this->assertFalse($this->cache->inCache('folder/bar.txt'));
-		$this->assertFalse($this->cache->inCache('folder/2bar.txt'));
+		$this->assertFalse($this->cache->inCache('folder2/bar.txt'));
 		$cachedData = $this->cache->get('');
 		$this->assertEquals(-1, $cachedData['size']);
 
 		$this->scanner->backgroundScan();
 
 		$this->assertTrue($this->cache->inCache('folder/bar.txt'));
-		$this->assertTrue($this->cache->inCache('folder/bar.txt'));
+		$this->assertTrue($this->cache->inCache('folder2/bar.txt'));
 
 		$cachedData = $this->cache->get('');
 		$this->assertnotEquals(-1, $cachedData['size']);
@@ -182,16 +185,15 @@ class ScannerTest extends TestCase {
 
 		$this->scanner->scan('', IScanner::SCAN_SHALLOW);
 		$this->assertFalse($this->cache->inCache('folder/bar.txt'));
-		$this->assertFalse($this->cache->inCache('folder/2bar.txt'));
 		$this->assertFalse($this->cache->inCache('folder2/bar.txt'));
-		$this->cache->put('folder2', ['size' => 1]); // mark as complete
+		// Mark folder2 complete so the incomplete-only scan skips its contents.
+		$this->cache->put('folder2', ['size' => 1]);
 
 		$cachedData = $this->cache->get('');
 		$this->assertEquals(-1, $cachedData['size']);
 
 		$this->scanner->scan('', IScanner::SCAN_RECURSIVE_INCOMPLETE, IScanner::REUSE_ETAG | IScanner::REUSE_SIZE);
 
-		$this->assertTrue($this->cache->inCache('folder/bar.txt'));
 		$this->assertTrue($this->cache->inCache('folder/bar.txt'));
 		$this->assertFalse($this->cache->inCache('folder2/bar.txt'));
 
@@ -212,7 +214,7 @@ class ScannerTest extends TestCase {
 		$this->cache->put('folder', ['size' => -1]);
 		$this->cache->put('folder/subfolder1', ['size' => -1]);
 
-		// do a scan to get the folders into the cache.
+		// Cache the newly created directory tree before adding files to it.
 		$this->scanner->backgroundScan();
 
 		$this->assertTrue($this->cache->inCache('folder/subfolder1/subfolder3'));
@@ -221,7 +223,7 @@ class ScannerTest extends TestCase {
 		$this->storage->file_put_contents('folder/subfolder1/subfolder3/bar3.txt', 'foobar');
 		$this->storage->file_put_contents('folder/subfolder2/bar2.txt', 'foobar');
 
-		//mark folders as incomplete.
+		// Mark the new files' parent folders incomplete to simulate notifications.
 		$this->cache->put('folder/subfolder1', ['size' => -1]);
 		$this->cache->put('folder/subfolder2', ['size' => -1]);
 		$this->cache->put('folder/subfolder1/subfolder3', ['size' => -1]);
@@ -232,7 +234,6 @@ class ScannerTest extends TestCase {
 		$this->assertTrue($this->cache->inCache('folder/subfolder2/bar2.txt'));
 		$this->assertTrue($this->cache->inCache('folder/subfolder1/subfolder3/bar3.txt'));
 
-		//check if folder sizes are correct.
 		$this->assertEquals(18, $this->cache->get('folder')['size']);
 		$this->assertEquals(12, $this->cache->get('folder/subfolder1')['size']);
 		$this->assertEquals(6, $this->cache->get('folder/subfolder1/subfolder3')['size']);
@@ -314,7 +315,7 @@ class ScannerTest extends TestCase {
 
 		$this->scanner->scan('folder/bar.txt');
 
-		// manipulate etag to simulate an empty etag
+		// Simulate a cached file with an empty ETag.
 		$this->scanner->scan('', IScanner::SCAN_SHALLOW, IScanner::REUSE_ETAG);
 		/** @var CacheEntry $data0 */
 		$data0 = $this->cache->get('folder/bar.txt');
@@ -326,10 +327,10 @@ class ScannerTest extends TestCase {
 		$data0['etag'] = '';
 		$this->cache->put('folder/bar.txt', $data0->getData());
 
-		// rescan
+		// Rescanning must replace the empty cached ETag.
 		$this->scanner->scan('folder/bar.txt', IScanner::SCAN_SHALLOW, IScanner::REUSE_ETAG);
 
-		// verify cache content
+		// The recreated ETag must be non-empty.
 		$newData0 = $this->cache->get('folder/bar.txt');
 		$this->assertIsString($newData0['etag']);
 		$this->assertNotEmpty($newData0['etag']);
@@ -404,9 +405,271 @@ class ScannerTest extends TestCase {
 			['foo.txt.part', true],
 			['/sub/folder/foo.txt.part', true],
 			['/sub/folder.part/foo.txt', true],
+			['foo.txt.part/', true],
+			['/sub/folder.part/', true],
 			['foo.txt', false],
 			['/sub/folder/foo.txt', false],
+			['foo.part.txt', false],
+			['part', false],
+			['', false],
 		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataArrayDiffAssocMulti')]
+	public function testArrayDiffAssocMulti(array $new, array $cached, array $expected): void {
+		$method = new \ReflectionMethod(Scanner::class, 'array_diff_assoc_multi');
+		$this->assertSame($expected, $method->invoke($this->scanner, $new, $cached));
+	}
+
+	public static function dataArrayDiffAssocMulti(): array {
+		return [
+			'identical' => [['a' => 1, 'b' => ['c' => 2]], ['a' => 1, 'b' => ['c' => 2]], []],
+			'key missing in cache' => [['a' => 1, 'b' => 2], ['a' => 1], ['b' => 2]],
+			'extra keys in cache are ignored' => [['a' => 1], ['a' => 1, 'b' => 2], []],
+			'scalar changed' => [['a' => 2], ['a' => 1], ['a' => 2]],
+			'strict comparison' => [['a' => '1'], ['a' => 1], ['a' => '1']],
+			'nested partial change' => [
+				['a' => ['x' => 1, 'y' => 2]],
+				['a' => ['x' => 1, 'y' => 3]],
+				['a' => ['y' => 2]],
+			],
+			'nested key missing in cache' => [['a' => ['x' => 1]], ['a' => []], ['a' => ['x' => 1]]],
+			'array replaces cached scalar' => [['a' => ['x' => 1]], ['a' => 1], ['a' => ['x' => 1]]],
+			'scalar replaces cached array' => [['a' => 1], ['a' => ['x' => 1]], ['a' => 1]],
+			'null replaces cached array' => [['a' => null], ['a' => []], ['a' => null]],
+			'empty array against filled cached array' => [['a' => []], ['a' => ['x' => 1]], []],
+		];
+	}
+
+	/**
+	 * @return array{0: Temporary, 1: \ArrayObject}
+	 */
+	private function createLockRecordingStorage(?callable $failOn = null): array {
+		$events = new \ArrayObject();
+		$storage = $this->getMockBuilder(Temporary::class)
+			->setConstructorArgs([[]])
+			->onlyMethods(['acquireLock', 'releaseLock', 'getMetaData'])
+			->getMock();
+		$storage->method('acquireLock')->willReturnCallback(
+			function (string $path, int $type) use ($events, $failOn): void {
+				$events[] = "acquire:$path:$type";
+				if ($failOn !== null && $failOn('acquire', $path, $type)) {
+					throw new LockedException($path);
+				}
+			}
+		);
+		$storage->method('releaseLock')->willReturnCallback(
+			function (string $path, int $type) use ($events, $failOn): void {
+				$events[] = "release:$path:$type";
+				if ($failOn !== null && $failOn('release', $path, $type)) {
+					throw new LockedException($path);
+				}
+			}
+		);
+		return [$storage, $events];
+	}
+
+	public function testScanReleasesLocksInReverseOrder(): void {
+		[$storage, $events] = $this->createLockRecordingStorage();
+		$storage->method('getMetaData')->willReturn(null);
+
+		$this->assertNull((new Scanner($storage))->scan('missing'));
+
+		$shared = ILockingProvider::LOCK_SHARED;
+		$exclusive = ILockingProvider::LOCK_EXCLUSIVE;
+		$this->assertSame([
+			"acquire:scanner::missing:$exclusive",
+			"acquire:missing:$shared",
+			"acquire:missing:$shared",
+			"release:missing:$shared",
+			"release:missing:$shared",
+			"release:scanner::missing:$exclusive",
+		], $events->getArrayCopy());
+	}
+
+	public function testScanWithoutLockDoesNotTouchLocks(): void {
+		[$storage, $events] = $this->createLockRecordingStorage();
+		$storage->method('getMetaData')->willReturn(null);
+
+		(new Scanner($storage))->scan('missing', IScanner::SCAN_RECURSIVE, -1, false);
+
+		$this->assertSame([], $events->getArrayCopy());
+	}
+
+	public function testScanOnlyReleasesTheScannerLockWhenPathLockFails(): void {
+		[$storage, $events] = $this->createLockRecordingStorage(
+			fn (string $op, string $path, int $type): bool => $op === 'acquire' && $path === 'dir',
+		);
+		$storage->method('getMetaData')->willReturn(null);
+
+		try {
+			(new Scanner($storage))->scan('dir');
+			$this->fail('LockedException expected');
+		} catch (LockedException) {
+		}
+
+		$this->assertSame([
+			'acquire:scanner::dir:' . ILockingProvider::LOCK_EXCLUSIVE,
+			'acquire:dir:' . ILockingProvider::LOCK_SHARED,
+			'release:scanner::dir:' . ILockingProvider::LOCK_EXCLUSIVE,
+		], $events->getArrayCopy());
+	}
+
+	public function testScanReleasesScannerLockWhenPathLockReleaseFails(): void {
+		[$storage, $events] = $this->createLockRecordingStorage(
+			fn (string $op, string $path, int $type): bool => $op === 'release' && $path === 'dir',
+		);
+		$storage->method('getMetaData')->willReturn(null);
+
+		try {
+			(new Scanner($storage))->scan('dir');
+			$this->fail('LockedException expected');
+		} catch (LockedException) {
+		}
+
+		$this->assertSame(
+			'release:scanner::dir:' . ILockingProvider::LOCK_EXCLUSIVE,
+			$events->getArrayCopy()[count($events) - 1],
+		);
+	}
+
+	public function testScanFileReleasesLockWhenForbidden(): void {
+		[$storage, $events] = $this->createLockRecordingStorage();
+		$storage->method('getMetaData')->willThrowException(new ForbiddenException('forbidden', false));
+
+		$this->assertNull((new Scanner($storage))->scanFile('foo.txt'));
+
+		$this->assertSame([
+			'acquire:foo.txt:' . ILockingProvider::LOCK_SHARED,
+			'release:foo.txt:' . ILockingProvider::LOCK_SHARED,
+		], $events->getArrayCopy());
+	}
+
+	public function testScanFileDoesNotReleaseLockItFailedToAcquire(): void {
+		[$storage, $events] = $this->createLockRecordingStorage(
+			fn (string $op, string $path, int $type): bool => $op === 'acquire',
+		);
+		$storage->method('getMetaData')->willReturn(null);
+
+		try {
+			(new Scanner($storage))->scanFile('foo.txt');
+			$this->fail('LockedException expected');
+		} catch (LockedException) {
+		}
+
+		$this->assertSame(['acquire:foo.txt:' . ILockingProvider::LOCK_SHARED], $events->getArrayCopy());
+	}
+
+	public function testScanFileWithoutLockDoesNotTouchLocks(): void {
+		[$storage, $events] = $this->createLockRecordingStorage();
+		$storage->method('getMetaData')->willThrowException(new ForbiddenException('forbidden', false));
+
+		$this->assertNull((new Scanner($storage))->scanFile('foo.txt', 0, -1, null, false));
+
+		$this->assertSame([], $events->getArrayCopy());
+	}
+
+	/**
+	 * Scans the root folder twice: once to fill the cache, then with a scanner
+	 * whose scanFile() throws $failure for foo.txt and a connection that records
+	 * transaction calls.
+	 *
+	 * @param list<string> $calls receives the recorded transaction calls
+	 */
+	private function scanWithFailingChild(?\Throwable $failure, &$calls, bool $useTransactions = true): void {
+		$this->storage->file_put_contents('foo.txt', 'foo');
+		$this->storage->file_put_contents('bar.txt', 'bar');
+		$this->scanner->scan('');
+
+		$calls = [];
+		$connection = $this->createMock(IDBConnection::class);
+		foreach (['beginTransaction', 'commit', 'rollback'] as $name) {
+			$connection->method($name)->willReturnCallback(function () use (&$calls, $name): bool {
+				$calls[] = $name;
+				return true;
+			});
+		}
+
+		$scanner = new class($this->storage, $failure) extends Scanner {
+			public function __construct(
+				Storage $storage,
+				private ?\Throwable $failure,
+			) {
+				parent::__construct($storage);
+			}
+
+			#[\Override]
+			public function scanFile($file, $reuseExisting = 0, $parentId = -1, $cacheData = null, $lock = true, $data = null) {
+				if ($file === 'foo.txt' && $this->failure !== null) {
+					throw $this->failure;
+				}
+				return parent::scanFile($file, $reuseExisting, $parentId, $cacheData, $lock, $data);
+			}
+		};
+		$scanner->setUseTransactions($useTransactions);
+		(new \ReflectionProperty(Scanner::class, 'connection'))->setValue($scanner, $connection);
+
+		$scanner->scan('');
+	}
+
+	public function testScanChildrenCommitsTransaction(): void {
+		$this->scanWithFailingChild(null, $calls);
+
+		$this->assertSame(['beginTransaction', 'commit'], $calls);
+	}
+
+	public function testScanChildrenRestartsTransactionAfterChildException(): void {
+		$this->scanWithFailingChild($this->createDbalException(), $calls);
+
+		$this->assertSame(['beginTransaction', 'rollback', 'beginTransaction', 'commit'], $calls);
+		$this->assertTrue($this->cache->inCache('bar.txt'));
+	}
+
+	public function testScanChildrenRollsBackAndRethrowsLockedException(): void {
+		$calls = [];
+		try {
+			$this->scanWithFailingChild(new LockedException('foo.txt'), $calls);
+			$this->fail('LockedException expected');
+		} catch (LockedException) {
+		}
+
+		$this->assertSame(['beginTransaction', 'rollback'], $calls);
+	}
+
+	private function createDbalException(): \Throwable {
+		return new \Doctrine\DBAL\Exception('duplicate');
+	}
+
+	public function testScanChildrenRollsBackOnUnexpectedThrowable(): void {
+		$calls = [];
+		try {
+			$this->scanWithFailingChild(new \Error('boom'), $calls);
+			$this->fail('Error expected');
+		} catch (\Error $e) {
+			$this->assertSame('boom', $e->getMessage());
+		}
+
+		$this->assertSame(['beginTransaction', 'rollback'], $calls);
+	}
+
+	public function testScanChildrenWithoutTransactionsNeverTouchesThem(): void {
+		$this->scanWithFailingChild($this->createDbalException(), $calls, false);
+
+		$this->assertSame([], $calls);
+	}
+
+	public function testRemovedChildWithNumericName(): void {
+		$this->storage->file_put_contents('1', 'one');
+		$this->storage->file_put_contents('2', 'two');
+		$this->scanner->scan('');
+		$this->assertTrue($this->cache->inCache('1'));
+		$this->assertTrue($this->cache->inCache('2'));
+
+		$this->storage->unlink('2');
+		$this->scanner->scan('');
+
+		$this->assertTrue($this->cache->inCache('1'));
+		$this->assertFalse($this->cache->inCache('2'));
 	}
 
 	public function testNoETagUnscannedFolder(): void {
@@ -415,14 +678,14 @@ class ScannerTest extends TestCase {
 		$this->scanner->scan('');
 
 		$oldFolderEntry = $this->cache->get('folder');
-		// create a new file in a folder by keeping the mtime unchanged, but mark the folder as unscanned
+		// Add a file without changing the folder mtime, then mark the folder unscanned.
 		$this->storage->file_put_contents('folder/new.txt', 'foo');
 		$this->storage->touch('folder', $oldFolderEntry->getMTime());
 		$this->cache->update($oldFolderEntry->getId(), ['size' => -1]);
 
 		$this->scanner->scan('');
 
-		$this->cache->inCache('folder/new.txt');
+		$this->assertTrue($this->cache->inCache('folder/new.txt'));
 
 		$newFolderEntry = $this->cache->get('folder');
 		$this->assertNotEquals($newFolderEntry->getEtag(), $oldFolderEntry->getEtag());
@@ -436,17 +699,18 @@ class ScannerTest extends TestCase {
 
 		$oldFolderEntry1 = $this->cache->get('folder');
 		$oldFolderEntry2 = $this->cache->get('folder/sub');
-		// create a new file in a folder by keeping the mtime unchanged, but mark the folder as unscanned
+		// Add a file without changing its parent folder's mtime, then mark that folder unscanned.
 		$this->storage->file_put_contents('folder/sub/new.txt', 'foo');
-		$this->storage->touch('folder/sub', $oldFolderEntry1->getMTime());
+		$this->storage->touch('folder/sub', $oldFolderEntry2->getMTime());
 
-		// we only mark the direct parent as unscanned, which is the current "notify" behavior
+		// Notifications mark the new file's direct parent as unscanned, not its ancestors.
 		$this->cache->update($oldFolderEntry2->getId(), ['size' => -1]);
 
 		$this->scanner->scan('');
 
-		$this->cache->inCache('folder/new.txt');
+		$this->assertTrue($this->cache->inCache('folder/sub/new.txt'));
 
+		// The changed subfolder ETag must also be reflected in its ancestor.
 		$newFolderEntry1 = $this->cache->get('folder');
 		$this->assertNotEquals($newFolderEntry1->getEtag(), $oldFolderEntry1->getEtag());
 		$newFolderEntry2 = $this->cache->get('folder/sub');

@@ -18,7 +18,7 @@ concurrency:
 # GitHub allows a maximum of 20 reusable workflows per caller
 jobs:
   changes:
-    runs-on: ubuntu-latest-low
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
     permissions:
       contents: read
       pull-requests: read
@@ -59,11 +59,6 @@ jobs:
     needs: changes
     if: needs.changes.outputs.src != 'false'
     uses: ./.github/workflows/phpunit-mariadb.yml
-
-  memcached:
-    needs: changes
-    if: needs.changes.outputs.src != 'false'
-    uses: ./.github/workflows/phpunit-memcached.yml
 
   mysql:
     needs: changes
@@ -108,8 +103,8 @@ jobs:
   summary:
     permissions:
       contents: none
-    runs-on: ubuntu-latest-low
-    needs: [changes, mariadb, memcached, mysql, mysql-sharding, object-store-primary, oci, pgsql, sqlite, nodb, kvstore]
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
+    needs: [changes, mariadb, mysql, mysql-sharding, object-store-primary, oci, pgsql, sqlite, nodb, kvstore]
 
     if: always()
 

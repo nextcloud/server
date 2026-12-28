@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OC\Repair;
 
+use OC\TaskProcessing\FailStuckTasksBackgroundJob;
 use OC\TaskProcessing\RemoveOldTasksBackgroundJob;
 use OC\TextProcessing\RemoveOldTasksBackgroundJob as RemoveOldTextProcessingTasksBackgroundJob;
 use OC\TextToImage\RemoveOldTasksBackgroundJob as RemoveOldTextToImageTasksBackgroundJob;
@@ -32,5 +33,6 @@ class AddRemoveOldTasksBackgroundJob implements IRepairStep {
 		$this->jobList->add(RemoveOldTextProcessingTasksBackgroundJob::class);
 		$this->jobList->add(RemoveOldTextToImageTasksBackgroundJob::class);
 		$this->jobList->add(RemoveOldTasksBackgroundJob::class);
+		$this->jobList->add(FailStuckTasksBackgroundJob::class);
 	}
 }

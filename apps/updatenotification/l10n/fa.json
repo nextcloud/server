@@ -22,7 +22,7 @@
     "_<strong>%n</strong> app has no compatible version for this {productName} version available._::_<strong>%n</strong> apps have no compatible version for this {productName} version available._" : ["<strong>%n</strong> برنامه فاقد نسخهٔ سازگار با این نسخهٔ دردسترس {productName} است.","<strong>%n</strong> برنامه فاقد نسخهٔ سازگار با این نسخهٔ دردسترس {productName} هستند."],
     "Enterprise" : "سازمانی",
     "For enterprise use. Provides always the latest patch level, but will not update to the next major release immediately." : "برای استفاده سازمانی. همیشه آخرین سطح وصله را ارائه می‌دهد، اما بلافاصله به انتشار اصلی بعدی به‌روزرسانی نمی‌شود.",
-    "That update happens once {vendor} has done additional hardening and testing for large-scale and mission-critical deployments." : "این به‌روزرسانی زمانی اتفاق می‌افتد که {vendor} سخت‌افزاری و آزمایش بیشتری برای استقرارهای بزرگ و حیاتی انجام داده باشد.",
+    "That update happens once {vendor} has done additional hardening and testing for large-scale and mission-critical deployments." : "این به‌روزرسانی زمانی انجام می‌شود که {vendor} مقاوم‌سازی و آزمایش بیشتری برای استقرارهای بزرگ و حیاتی انجام داده باشد.",
     "This channel is only available to customers and provides the {enterprise} package." : "این کانال فقط برای مشتریان در دسترس است و بسته {enterprise} را ارائه می‌دهد.",
     "Stable" : "پایدار",
     "The most recent stable version. It is suited for regular use and will always update to the latest major version." : "جدیدترین نسخه پایدار. برای استفاده معمولی مناسب است و همیشه به آخرین نسخه اصلی به‌روزرسانی می‌شود.",

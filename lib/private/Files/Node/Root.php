@@ -253,35 +253,23 @@ class Root extends Folder implements IRootFolder, Emitter {
 		return 0;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
-	public function getEtag() {
+	public function getEtag(): string {
 		return '';
 	}
 
-	/**
-	 * @return int
-	 */
 	#[\Override]
-	public function getPermissions() {
+	public function getPermissions(): int {
 		return Constants::PERMISSION_CREATE;
 	}
 
-	/**
-	 * @return bool
-	 */
 	#[\Override]
-	public function isReadable() {
+	public function isReadable(): bool {
 		return false;
 	}
 
-	/**
-	 * @return bool
-	 */
 	#[\Override]
-	public function isUpdateable() {
+	public function isUpdateable(): bool {
 		return false;
 	}
 
@@ -371,7 +359,9 @@ class Root extends Folder implements IRootFolder, Emitter {
 		// scope the cache by user, so we don't return nodes for different users
 		if ($this->user) {
 			$cachedPath = $this->pathByIdCache->get($this->user->getUID() . '::' . $id);
-			if ($cachedPath && str_starts_with($cachedPath, $path)) {
+			// the cached path has to be inside $path, sharing its prefix is not enough:
+			// "/user/files_trashbin/files/a.txt" starts with "/user/files" too
+			if ($cachedPath && PathHelper::getRelativePath($path, $cachedPath) !== null) {
 				// getting the node by path is significantly cheaper than finding it by id
 				try {
 					$node = $this->get($cachedPath);

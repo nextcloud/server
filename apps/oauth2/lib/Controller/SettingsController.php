@@ -35,7 +35,7 @@ final class SettingsController extends Controller {
 		}
 
 		if ($redirectUri === '' || filter_var($redirectUri, FILTER_VALIDATE_URL) === false) {
-			return new JSONResponse(['message' => $this->l->t('Your redirect URL needs to be a full URL for example: https://yourdomain.com/path')], Http::STATUS_BAD_REQUEST);
+			return new JSONResponse(['message' => $this->l->t('Enter a complete redirect URL, for example: https://example.com/path.')], Http::STATUS_BAD_REQUEST);
 		}
 
 		$result = $this->clientService->addClient($name, $redirectUri);

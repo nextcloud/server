@@ -9,6 +9,7 @@
 namespace OCA\Comments\Tests\Unit\Notification;
 
 use OCA\Comments\Notification\Listener;
+use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Comments\Events\BeforeCommentUpdatedEvent;
 use OCP\Comments\Events\CommentAddedEvent;
 use OCP\Comments\Events\CommentDeletedEvent;
@@ -25,6 +26,7 @@ class ListenerTest extends TestCase {
 	protected IManager&MockObject $notificationManager;
 	protected IUserManager&MockObject $userManager;
 	protected IURLGenerator&MockObject $urlGenerator;
+	protected ITimeFactory&MockObject $timeFactory;
 	protected Listener $listener;
 
 	#[\Override]
@@ -33,10 +35,12 @@ class ListenerTest extends TestCase {
 
 		$this->notificationManager = $this->createMock(IManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
+		$this->timeFactory = $this->createMock(ITimeFactory::class);
 
 		$this->listener = new Listener(
 			$this->notificationManager,
-			$this->userManager
+			$this->userManager,
+			$this->timeFactory,
 		);
 	}
 
@@ -111,6 +115,38 @@ class ListenerTest extends TestCase {
 			]);
 
 		$this->listener->evaluate($event);
+	}
+
+	public static function dataEvaluateDateTime(): array {
+		return [
+			'add' => ['add', '2026-01-01 12:00:00'],
+			'update' => ['update', '2026-02-01 12:00:00'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataEvaluateDateTime')]
+	public function testEvaluateDateTime(string $eventType, string $expectedDateTime): void {
+		$comment = $this->createMock(IComment::class);
+		$comment->method('getObjectType')->willReturn('files');
+		$comment->method('getCreationDateTime')->willReturn(new \DateTime('2026-01-01 12:00:00'));
+		$comment->method('getMentions')->willReturn([['type' => 'user', 'id' => 'foobar']]);
+		$comment->method('getId')->willReturn('1234');
+		$this->timeFactory->method('getDateTime')->willReturn(new \DateTime('2026-02-01 12:00:00'));
+
+		$dateTimes = [];
+		$notification = $this->createMock(INotification::class);
+		$notification->method($this->anything())->willReturn($notification);
+		$notification->method('setDateTime')->willReturnCallback(function (\DateTime $dateTime) use ($notification, &$dateTimes) {
+			$dateTimes[] = $dateTime;
+			return $notification;
+		});
+		$this->notificationManager->method('createNotification')->willReturn($notification);
+		$this->userManager->method('userExists')->willReturn(true);
+
+		$event = $eventType === 'add' ? new CommentAddedEvent($comment) : new CommentUpdatedEvent($comment);
+		$this->listener->evaluate($event);
+
+		$this->assertEquals(new \DateTime($expectedDateTime), end($dateTimes));
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'eventProvider')]
