@@ -429,6 +429,7 @@ class LoginFlowV2ServiceUnitTest extends TestCase {
 
 		if ($completed) {
 			$this->assertInstanceOf(CriticalActionPerformedEvent::class, $events[0]);
+			$this->assertSame('auth.app_password.created', $events[0]->getOperation());
 			$this->assertSame(['tokenId' => 7, 'tokenName' => 'client_name'], $events[0]->getParameters());
 			$this->assertInstanceOf(LoginFlowV2GrantedEvent::class, $events[1]);
 			$this->assertSame($appToken, $events[1]->getToken());
