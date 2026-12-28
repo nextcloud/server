@@ -3,6 +3,7 @@ OC.L10N.register(
     {
     "Dashboard" : "แดชบอร์ด",
     "Dashboard app" : "แอปแดชบอร์ด",
+    "Start your day informed\n\nThe Nextcloud Dashboard is your starting point of the day, giving you an overview of your upcoming appointments, urgent emails, chat messages, incoming tickets, latest tweets and much more! People can add the widgets they like and change the background to their liking." : "เริ่มต้นวันใหม่อย่างรู้ทันข้อมูล\n\nแดชบอร์ดของ Nextcloud คือจุดเริ่มต้นของวัน ที่ให้คุณเห็นภาพรวมของนัดหมายที่กำลังจะมาถึง อีเมลเร่งด่วน ข้อความแชต ตั๋วงานที่เข้ามา ทวีตล่าสุด และอื่น ๆ อีกมาก! ผู้ใช้สามารถเพิ่มวิดเจ็ตที่ชอบและเปลี่ยนพื้นหลังได้ตามใจ",
     "Weather" : "สภาพอากาศ",
     "Status" : "สถานะ",
     "Good morning" : "สวัสดีตอนเช้า",
@@ -13,10 +14,13 @@ OC.L10N.register(
     "Good evening, {name}" : "สวัสดีตอนเย็น {name}",
     "Hello" : "สวัสดี",
     "Hello, {name}" : "สวัสดี {name}",
+    "Happy birthday 🥳🤩🎂🎉" : "สุขสันต์วันเกิด 🥳🤩🎂🎉",
+    "Happy birthday, {name} 🥳🤩🎂🎉" : "สุขสันต์วันเกิด {name} 🥳🤩🎂🎉",
     "Customize" : "ปรับแต่ง",
     "Edit widgets" : "แก้ไขวิดเจ็ต",
     "Get more widgets from the App Store" : "เลือกวิดเจ็ตจาก App Store",
     "Weather service" : "บริการสภาพอากาศ",
+    "For your privacy, the weather data is requested by your {productName} server on your behalf so the weather service receives no personal information." : "เพื่อความเป็นส่วนตัวของคุณ เซิร์ฟเวอร์ {productName} จะขอข้อมูลสภาพอากาศแทนคุณ บริการข้อมูลสภาพอากาศจึงไม่ได้รับข้อมูลส่วนบุคคลใด ๆ",
     "Weather data from Met.no" : "ข้อมูลสภาพอากาศจาก Met.no",
     "geocoding with Nominatim" : "พิกัดภูมิศาสตร์จาก Nominatim",
     "elevation data from OpenTopoData" : "ข้อมูลความสูงจาก OpenTopoData"
