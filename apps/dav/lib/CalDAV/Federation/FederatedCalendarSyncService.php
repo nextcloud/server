@@ -17,6 +17,7 @@ use OCP\Http\Client\IClientService;
 use OCP\IConfig;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Log\LoggerInterface;
+use Sabre\DAV\Exception\BadRequest;
 
 class FederatedCalendarSyncService extends ASyncService {
 	private const string SYNC_TOKEN_PREFIX = 'http://sabre.io/ns/sync/';
@@ -50,6 +51,26 @@ class FederatedCalendarSyncService extends ASyncService {
 			'remoteUrl' => $calendar->getRemoteUrl(),
 			'token' => $calendar->getToken(),
 		];
+	}
+
+	/**
+	 * Build the absolute url of an object in the remote calendar.
+	 *
+	 * The name is a single path segment and not a uri reference, so it may contain characters
+	 * like colons. prepareUri() is only meant for hrefs.
+	 *
+	 * @throws BadRequest If the name can't be the name of an object in the calendar.
+	 */
+	private function prepareObjectUri(string $remoteUrl, string $name): string {
+		// The names of synced objects are stored as sent by the remote server, i.e. percent-encoded
+		$decodedName = rawurldecode($name);
+		if (in_array($decodedName, ['', '.', '..'], true) || str_contains($decodedName, '/')) {
+			throw new BadRequest('Invalid calendar object name');
+		}
+
+		// Encodes reserved characters but preserves already encoded ones
+		$uri = \GuzzleHttp\Psr7\Utils::uriFor($remoteUrl);
+		return (string)$uri->withPath(rtrim($uri->getPath(), '/') . '/' . $name);
 	}
 
 	/**
@@ -150,11 +171,12 @@ class FederatedCalendarSyncService extends ASyncService {
 	/**
 	 * Create a calendar object on the remote server.
 	 *
+	 * @throws BadRequest If the name can't be the name of an object in the calendar.
 	 * @throws ClientExceptionInterface If the remote request fails.
 	 */
 	public function createCalendarObject(FederatedCalendarEntity $calendar, string $name, string $data): string {
 		$credentials = $this->getCredentials($calendar);
-		$objectUrl = $this->prepareUri($credentials['remoteUrl'], $name);
+		$objectUrl = $this->prepareObjectUri($credentials['remoteUrl'], $name);
 
 		return $this->requestPut(
 			$objectUrl,
@@ -168,11 +190,12 @@ class FederatedCalendarSyncService extends ASyncService {
 	/**
 	 * Update a calendar object on the remote server.
 	 *
+	 * @throws BadRequest If the name can't be the name of an object in the calendar.
 	 * @throws ClientExceptionInterface If the remote request fails.
 	 */
 	public function updateCalendarObject(FederatedCalendarEntity $calendar, string $name, string $data): string {
 		$credentials = $this->getCredentials($calendar);
-		$objectUrl = $this->prepareUri($credentials['remoteUrl'], $name);
+		$objectUrl = $this->prepareObjectUri($credentials['remoteUrl'], $name);
 
 		return $this->requestPut(
 			$objectUrl,
@@ -186,11 +209,12 @@ class FederatedCalendarSyncService extends ASyncService {
 	/**
 	 * Delete a calendar object on the remote server.
 	 *
+	 * @throws BadRequest If the name can't be the name of an object in the calendar.
 	 * @throws ClientExceptionInterface If the remote request fails.
 	 */
 	public function deleteCalendarObject(FederatedCalendarEntity $calendar, string $name): void {
 		$credentials = $this->getCredentials($calendar);
-		$objectUrl = $this->prepareUri($credentials['remoteUrl'], $name);
+		$objectUrl = $this->prepareObjectUri($credentials['remoteUrl'], $name);
 
 		$this->requestDelete($objectUrl, $credentials['username'], $credentials['token']);
 	}

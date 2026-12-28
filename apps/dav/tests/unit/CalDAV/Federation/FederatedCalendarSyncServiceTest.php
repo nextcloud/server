@@ -22,6 +22,7 @@ use OCP\IConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
+use Sabre\DAV\Exception\BadRequest;
 use Test\TestCase;
 
 class FederatedCalendarSyncServiceTest extends TestCase {
@@ -261,5 +262,92 @@ class FederatedCalendarSyncServiceTest extends TestCase {
 			->method('updateSyncTime');
 
 		$this->assertEquals(0, $this->federatedCalendarSyncService->syncOne($calendar));
+	}
+
+	private function createWritableCalendar(): FederatedCalendarEntity {
+		$calendar = new FederatedCalendarEntity();
+		$calendar->setId(1);
+		$calendar->setPrincipaluri('principals/users/user1');
+		$calendar->setRemoteUrl('https://remote.tld/remote.php/dav/remote-calendars/abcdef123/cal1_shared_by_user2');
+		$calendar->setToken('token');
+
+		$cloudId = $this->createMock(ICloudId::class);
+		$cloudId->method('getId')
+			->willReturn('user1@nextcloud.testing');
+		$this->cloudIdManager->method('getCloudId')
+			->with('user1')
+			->willReturn($cloudId);
+		$this->config->method('getSystemValue')
+			->willReturn(false);
+
+		return $calendar;
+	}
+
+	public static function provideObjectNames(): array {
+		return [
+			['event.ics', 'event.ics'],
+			['uid@example.org.ics', 'uid@example.org.ics'],
+			['with space.ics', 'with%20space.ics'],
+			["\u{fc}ml\u{e4}ut.ics", '%C3%BCml%C3%A4ut.ics'],
+			['100%.ics', '100%25.ics'],
+			// The names of synced objects are stored percent-encoded
+			['with%20space.ics', 'with%20space.ics'],
+			// Characters with a meaning in uris
+			['20270105T10:00:00-abc.ics', '20270105T10:00:00-abc.ics'],
+			['meeting:1', 'meeting:1'],
+			['uid:1@example.org.ics', 'uid:1@example.org.ics'],
+			['event.ics?foo=bar', 'event.ics%3Ffoo=bar'],
+			['event.ics#foo', 'event.ics%23foo'],
+		];
+	}
+
+	#[DataProvider(methodName: 'provideObjectNames')]
+	public function testObjectUrl(string $name, string $expectedSegment): void {
+		$calendar = $this->createWritableCalendar();
+		$expectedUrl = 'https://remote.tld/remote.php/dav/remote-calendars/abcdef123/cal1_shared_by_user2/' . $expectedSegment;
+
+		$response = $this->createMock(IResponse::class);
+		$response->method('getHeader')
+			->with('ETag')
+			->willReturn('"etag"');
+		$client = $this->createMock(IClient::class);
+		$client->expects(self::exactly(2))
+			->method('put')
+			->with($expectedUrl, self::anything())
+			->willReturn($response);
+		$client->expects(self::once())
+			->method('delete')
+			->with($expectedUrl, self::anything());
+		$this->clientService->method('newClient')
+			->willReturn($client);
+
+		$this->federatedCalendarSyncService->createCalendarObject($calendar, $name, 'data');
+		$this->federatedCalendarSyncService->updateCalendarObject($calendar, $name, 'data');
+		$this->federatedCalendarSyncService->deleteCalendarObject($calendar, $name);
+	}
+
+	public static function provideInvalidObjectNames(): array {
+		return [[''], ['.'], ['..'], ['%2e%2E'], ['foo/event.ics'], ['foo%2Fevent.ics']];
+	}
+
+	#[DataProvider(methodName: 'provideInvalidObjectNames')]
+	public function testInvalidObjectName(string $name): void {
+		$calendar = $this->createWritableCalendar();
+		$this->clientService->expects(self::never())
+			->method('newClient');
+
+		$service = $this->federatedCalendarSyncService;
+		foreach ([
+			static fn () => $service->createCalendarObject($calendar, $name, 'data'),
+			static fn () => $service->updateCalendarObject($calendar, $name, 'data'),
+			static fn () => $service->deleteCalendarObject($calendar, $name),
+		] as $request) {
+			try {
+				$request();
+				$this->fail('Expected a BadRequest exception');
+			} catch (BadRequest $e) {
+				$this->assertSame('Invalid calendar object name', $e->getMessage());
+			}
+		}
 	}
 }
