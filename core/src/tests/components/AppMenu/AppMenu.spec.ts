@@ -161,6 +161,12 @@ describe('core: AppMenu', () => {
 		expect(wrapper.get('.app-menu__current-app').attributes('aria-label')).toBe('Open apps menu, currently in Files')
 	})
 
+	it('shows a visible "Apps" label on the waffle trigger', () => {
+		const wrapper = mount(AppMenu, { attachTo: document.body })
+
+		expect(wrapper.get('.app-menu__waffle').text()).toBe('Apps')
+	})
+
 	it('renders one AppItem per app in the list, plus the "App store" tile for non-admins', async () => {
 		const wrapper = mount(AppMenu, { attachTo: document.body })
 		await openPopover(wrapper)
