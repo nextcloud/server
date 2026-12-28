@@ -111,7 +111,7 @@ class CalendarFederationProviderTest extends TestCase {
 			->method('isIncomingServer2serverShareEnabled')
 			->willReturn(true);
 
-		$this->federatedCalendarMapper->expects(self::once())
+		$this->federatedCalendarMapper->expects(self::exactly(2))
 			->method('findByUri')
 			->with(
 				'principals/users/sharee1',
@@ -190,7 +190,7 @@ class CalendarFederationProviderTest extends TestCase {
 			->method('isIncomingServer2serverShareEnabled')
 			->willReturn(true);
 
-		$this->federatedCalendarMapper->expects(self::once())
+		$this->federatedCalendarMapper->expects(self::exactly(2))
 			->method('findByUri')
 			->willReturn(null);
 
@@ -220,6 +220,80 @@ class CalendarFederationProviderTest extends TestCase {
 			->method('add');
 
 		$this->assertEquals(10, $this->calendarFederationProvider->shareReceived($share));
+	}
+
+	public static function provideConcurrentShareData(): array {
+		return [
+			// The other request is a copy of the same share
+			'same token' => ['token', false],
+			// The other request is for a different share
+			'other token' => ['other-token', true],
+		];
+	}
+
+	#[DataProvider(methodName: 'provideConcurrentShareData')]
+	public function testShareReceivedWithConcurrentRequest(string $otherToken, bool $isRejected): void {
+		$share = $this->createMock(ICloudFederationShare::class);
+		$share->method('getShareType')
+			->willReturn('user');
+		$share->method('getProtocol')
+			->willReturn([
+				'version' => 'v1',
+				'url' => 'https://nextcloud.remote/remote.php/dav/remote-calendars/abcdef123/cal1_shared_by_user1',
+				'displayName' => 'Calendar 1',
+				'color' => '#ff0000',
+				'access' => 3,
+				'components' => 'VEVENT,VTODO',
+			]);
+		$share->method('getShareWith')
+			->willReturn('sharee1');
+		$share->method('getShareSecret')
+			->willReturn('token');
+		$share->method('getOwner')
+			->willReturn('user1@nextcloud.remote');
+		$share->method('getSharedBy')
+			->willReturn('user1@nextcloud.remote');
+		$share->method('getSharedByDisplayName')
+			->willReturn('User 1');
+
+		$this->calendarFederationConfig->method('isFederationEnabled')
+			->willReturn(true);
+		$this->calendarFederationConfig->method('isIncomingServer2serverShareEnabled')
+			->willReturn(true);
+
+		$otherCalendar = new FederatedCalendarEntity();
+		$otherCalendar->setId(9);
+		$otherCalendar->setPrincipaluri('principals/users/sharee1');
+		$otherCalendar->setUri('ae4b8ab904076fff2b955ea21b1a0d92');
+		$otherCalendar->setRemoteUrl('https://nextcloud.remote/remote.php/dav/remote-calendars/abcdef123/cal1_shared_by_user1');
+		$otherCalendar->setToken($otherToken);
+		$otherCalendar->setState(FederatedCalendarEntity::STATE_PENDING);
+
+		// Inserted by the other request after the first lookup
+		$this->federatedCalendarMapper->expects(self::exactly(2))
+			->method('findByUri')
+			->with('principals/users/sharee1', 'ae4b8ab904076fff2b955ea21b1a0d92')
+			->willReturnOnConsecutiveCalls(null, $otherCalendar);
+		$this->federatedCalendarMapper->expects(self::once())
+			->method('insert')
+			->willReturnCallback(static function (FederatedCalendarEntity $calendar) {
+				$calendar->setId(10);
+				return $calendar;
+			});
+		$this->federatedCalendarMapper->expects(self::once())
+			->method('deleteById')
+			->with(10);
+		$this->federatedCalendarMapper->expects($isRejected ? self::never() : self::once())
+			->method('update')
+			->with($otherCalendar);
+		$this->invitationService->expects(self::never())
+			->method('notifyAboutNewShare');
+
+		if ($isRejected) {
+			$this->expectException(ProviderCouldNotAddShareException::class);
+			$this->expectExceptionCode(403);
+		}
+		$this->assertEquals(9, $this->calendarFederationProvider->shareReceived($share));
 	}
 
 	public function testShareReceivedWithExistingCalendar(): void {
@@ -747,7 +821,7 @@ class CalendarFederationProviderTest extends TestCase {
 			->method('isIncomingServer2serverShareEnabled')
 			->willReturn(true);
 
-		$this->federatedCalendarMapper->expects(self::once())
+		$this->federatedCalendarMapper->expects(self::exactly(2))
 			->method('findByUri')
 			->with(
 				'principals/users/sharee1',

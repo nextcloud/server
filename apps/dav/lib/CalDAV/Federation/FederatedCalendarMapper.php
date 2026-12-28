@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace OCA\DAV\CalDAV\Federation;
 
 use OCP\AppFramework\Db\DoesNotExistException;
-use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\AppFramework\Db\QBMapper;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -65,6 +64,10 @@ class FederatedCalendarMapper extends QBMapper {
 		return $this->findEntities($qb);
 	}
 
+	/**
+	 * The database does not enforce unique uris. If there are duplicates, an accepted calendar is
+	 * preferred over a pending one and an older one over a newer one.
+	 */
 	public function findByUri(string $principalUri, string $uri): ?FederatedCalendarEntity {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')
@@ -78,14 +81,14 @@ class FederatedCalendarMapper extends QBMapper {
 				'uri',
 				$qb->createNamedParameter($uri, IQueryBuilder::PARAM_STR),
 				IQueryBuilder::PARAM_STR,
-			));
+			))
+			->orderBy('state', 'DESC')
+			->addOrderBy('id', 'ASC')
+			->setMaxResults(1);
 
 		try {
 			return $this->findEntity($qb);
 		} catch (DoesNotExistException $e) {
-			return null;
-		} catch (MultipleObjectsReturnedException $e) {
-			// Should never happen
 			return null;
 		}
 	}
