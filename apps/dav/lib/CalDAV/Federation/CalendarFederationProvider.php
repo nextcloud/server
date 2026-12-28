@@ -148,8 +148,9 @@ class CalendarFederationProvider implements ICloudFederationProvider {
 			$calendar->setDisplayName($displayName);
 			$calendar->setColor($color);
 			$calendar->setToken($share->getShareSecret());
-			$calendar->setSharedBy($share->getSharedBy());
-			$calendar->setSharedByDisplayName($share->getSharedByDisplayName());
+			// Calendars can't be reshared, so the sharer is always the owner.
+			$calendar->setSharedBy($share->getOwner());
+			$calendar->setSharedByDisplayName($share->getOwnerDisplayName());
 			$calendar->setPermissions($permissions);
 			$calendar->setComponents($components);
 			$calendar->setState(FederatedCalendarEntity::STATE_PENDING);
@@ -176,7 +177,7 @@ class CalendarFederationProvider implements ICloudFederationProvider {
 				// the display name and color from that point on.
 				$calendar->setDisplayName($displayName);
 				$calendar->setColor($color);
-				$calendar->setSharedByDisplayName($share->getSharedByDisplayName());
+				$calendar->setSharedByDisplayName($share->getOwnerDisplayName());
 			}
 			$this->federatedCalendarMapper->update($calendar);
 		}
