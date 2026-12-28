@@ -63,4 +63,14 @@ class PropertyMapper extends QBMapper {
 
 		return $this->findEntities($selectQb);
 	}
+
+	/**
+	 * @throws \OCP\DB\Exception
+	 */
+	public function deleteByUserId(string $userId): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete(self::TABLE_NAME)
+			->where($qb->expr()->eq('userid', $qb->createNamedParameter($userId)))
+			->executeStatement();
+	}
 }

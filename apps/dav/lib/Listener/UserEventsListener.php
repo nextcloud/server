@@ -14,6 +14,8 @@ use OCA\DAV\CalDAV\CalDavBackend;
 use OCA\DAV\CalDAV\Proxy\ProxyMapper;
 use OCA\DAV\CardDAV\CardDavBackend;
 use OCA\DAV\CardDAV\SyncService;
+use OCA\DAV\Db\AbsenceMapper;
+use OCA\DAV\Db\PropertyMapper;
 use OCA\DAV\Service\ExampleContactService;
 use OCA\DAV\Service\ExampleEventService;
 use OCP\Accounts\UserUpdatedEvent;
@@ -57,6 +59,8 @@ class UserEventsListener implements IEventListener {
 		private LoggerInterface $logger,
 		private IJobList $jobList,
 		private ProxyMapper $proxyMapper,
+		private AbsenceMapper $absenceMapper,
+		private PropertyMapper $propertyMapper,
 	) {
 	}
 
@@ -168,6 +172,9 @@ class UserEventsListener implements IEventListener {
 	private function deleteUserData(string $uid): void {
 		$this->proxyMapper->deleteAllByPrincipal('principals/users/' . $uid);
 		$this->calDav->deleteAllFederatedCalendarsByUser('principals/users/' . $uid);
+		$this->calDav->deleteAllSchedulingObjectsByUser('principals/users/' . $uid);
+		$this->absenceMapper->deleteByUserId($uid);
+		$this->propertyMapper->deleteByUserId($uid);
 	}
 
 	public function postDeleteGroup(string $gid): void {

@@ -3299,6 +3299,17 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	}
 
 	/**
+	 * Deletes all scheduling objects from the inbox collection of a user.
+	 */
+	public function deleteAllSchedulingObjectsByUser(string $principalUri): void {
+		$this->cachedObjects = [];
+		$query = $this->db->getQueryBuilder();
+		$query->delete('schedulingobjects')
+			->where($query->expr()->eq('principaluri', $query->createNamedParameter($principalUri)))
+			->executeStatement();
+	}
+
+	/**
 	 * Deletes all scheduling objects last modified before $modifiedBefore from the inbox collection.
 	 *
 	 * @param int $modifiedBefore
