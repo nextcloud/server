@@ -61,4 +61,18 @@ class ProxyMapper extends QBMapper {
 
 		return $this->findEntities($qb);
 	}
+
+	/**
+	 * Delete all delegations given by or to a principal
+	 */
+	public function deleteAllByPrincipal(string $principalUri): void {
+		$qb = $this->db->getQueryBuilder();
+
+		$qb->delete($this->getTableName())
+			->where($qb->expr()->orX(
+				$qb->expr()->eq('owner_id', $qb->createNamedParameter($principalUri)),
+				$qb->expr()->eq('proxy_id', $qb->createNamedParameter($principalUri)),
+			))
+			->executeStatement();
+	}
 }

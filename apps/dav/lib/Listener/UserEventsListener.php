@@ -11,6 +11,7 @@ namespace OCA\DAV\Listener;
 
 use OCA\DAV\BackgroundJob\UserStatusAutomation;
 use OCA\DAV\CalDAV\CalDavBackend;
+use OCA\DAV\CalDAV\Proxy\ProxyMapper;
 use OCA\DAV\CardDAV\CardDavBackend;
 use OCA\DAV\CardDAV\SyncService;
 use OCA\DAV\Service\ExampleContactService;
@@ -55,6 +56,7 @@ class UserEventsListener implements IEventListener {
 		private ExampleEventService $exampleEventService,
 		private LoggerInterface $logger,
 		private IJobList $jobList,
+		private ProxyMapper $proxyMapper,
 	) {
 	}
 
@@ -73,6 +75,7 @@ class UserEventsListener implements IEventListener {
 			$this->preUnassignedUserId($event->getUserId());
 		} elseif ($event instanceof UserDeletedEvent) {
 			$this->postDeleteUser($event->getUid());
+			$this->deleteUserData($event->getUid());
 		} elseif ($event instanceof UserIdUnassignedEvent) {
 			$this->postDeleteUser($event->getUserId());
 		} elseif ($event instanceof UserChangedEvent) {
@@ -131,14 +134,14 @@ class UserEventsListener implements IEventListener {
 			$this->syncService->deleteUser($this->usersToDelete[$uid]);
 		}
 
-		foreach ($this->calendarsToDelete[$uid] as $calendar) {
+		foreach ($this->calendarsToDelete[$uid] ?? [] as $calendar) {
 			$this->calDav->deleteCalendar(
 				$calendar['id'],
 				true // Make sure the data doesn't go into the trashbin, a new user with the same UID would later see it otherwise
 			);
 		}
 
-		foreach ($this->subscriptionsToDelete[$uid] as $subscription) {
+		foreach ($this->subscriptionsToDelete[$uid] ?? [] as $subscription) {
 			$this->calDav->deleteSubscription(
 				$subscription['id'],
 			);
@@ -146,7 +149,7 @@ class UserEventsListener implements IEventListener {
 		$this->calDav->deleteAllSharesByUser('principals/users/' . $uid);
 		$this->cardDav->deleteAllSharesByUser('principals/users/' . $uid);
 
-		foreach ($this->addressBooksToDelete[$uid] as $addressBook) {
+		foreach ($this->addressBooksToDelete[$uid] ?? [] as $addressBook) {
 			$this->cardDav->deleteAddressBook($addressBook['id']);
 		}
 
@@ -155,6 +158,15 @@ class UserEventsListener implements IEventListener {
 		unset($this->calendarsToDelete[$uid]);
 		unset($this->subscriptionsToDelete[$uid]);
 		unset($this->addressBooksToDelete[$uid]);
+	}
+
+	/**
+	 * Delete the remaining data of a user that is not part of their own calendars and address books.
+	 *
+	 * Not done when only the UID is unassigned: the user still exists and keeps their calendars then.
+	 */
+	private function deleteUserData(string $uid): void {
+		$this->proxyMapper->deleteAllByPrincipal('principals/users/' . $uid);
 	}
 
 	public function postDeleteGroup(string $gid): void {
