@@ -246,8 +246,8 @@ class FederatedCalendarTest extends TestCase {
 	}
 
 	public function testDelete(): void {
-		$this->federatedCalendarMapper->expects(self::once())
-			->method('deleteById')
+		$this->caldavBackend->expects(self::once())
+			->method('deleteFederatedCalendar')
 			->with(10);
 
 		$this->federatedCalendar->delete();

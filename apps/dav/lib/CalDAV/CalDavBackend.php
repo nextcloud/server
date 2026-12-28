@@ -4328,18 +4328,26 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * of the calendar objects.
 	 */
 	public function deleteAllFederatedCalendarsByUser(string $principalUri): void {
+		foreach ($this->federatedCalendarMapper->findByPrincipalUri($principalUri) as $federatedCalendar) {
+			$this->deleteFederatedCalendar($federatedCalendar->getId());
+		}
+	}
+
+	/**
+	 * Deletes a federated calendar including the local copies of its calendar objects. The calendar
+	 * on the remote server is not touched.
+	 */
+	public function deleteFederatedCalendar(int $id): void {
 		$this->cachedObjects = [];
-		$this->atomic(function () use ($principalUri): void {
-			foreach ($this->federatedCalendarMapper->findByPrincipalUri($principalUri) as $federatedCalendar) {
-				foreach (['calendarobjects', 'calendarchanges', $this->dbObjectPropertiesTable] as $table) {
-					$query = $this->db->getQueryBuilder();
-					$query->delete($table)
-						->where($query->expr()->eq('calendarid', $query->createNamedParameter($federatedCalendar->getId(), IQueryBuilder::PARAM_INT)))
-						->andWhere($query->expr()->eq('calendartype', $query->createNamedParameter(self::CALENDAR_TYPE_FEDERATED, IQueryBuilder::PARAM_INT)))
-						->executeStatement();
-				}
-				$this->federatedCalendarMapper->deleteById($federatedCalendar->getId());
+		$this->atomic(function () use ($id): void {
+			foreach (['calendarobjects', 'calendarchanges', $this->dbObjectPropertiesTable] as $table) {
+				$query = $this->db->getQueryBuilder();
+				$query->delete($table)
+					->where($query->expr()->eq('calendarid', $query->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+					->andWhere($query->expr()->eq('calendartype', $query->createNamedParameter(self::CALENDAR_TYPE_FEDERATED, IQueryBuilder::PARAM_INT)))
+					->executeStatement();
 			}
+			$this->federatedCalendarMapper->deleteById($id);
 		}, $this->db);
 	}
 

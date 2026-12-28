@@ -147,6 +147,8 @@ class CalendarFederationProvider implements ICloudFederationProvider, IValidatio
 
 			// A concurrent request for the same calendar might have inserted it as well since the
 			// lookup above. All requests agree on the one to keep, continue with that one.
+			// If the other row is not visible yet (e.g. on a database cluster), both can be kept and
+			// the sharee is invited twice. The calendar home can deal with duplicates.
 			$keptCalendar = $this->federatedCalendarMapper->findByUri($sharedWithPrincipal, $calendarUri);
 			if ($keptCalendar !== null && $keptCalendar->getId() !== $calendar->getId()) {
 				$this->federatedCalendarMapper->deleteById($calendar->getId());

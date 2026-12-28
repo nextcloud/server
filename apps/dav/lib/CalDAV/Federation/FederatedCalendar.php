@@ -192,7 +192,7 @@ class FederatedCalendar implements ICalendar, IProperties, IMultiGet {
 
 	#[\Override]
 	public function delete(): void {
-		$this->federatedCalendarMapper->deleteById($this->getResourceId());
+		$this->caldavBackend->deleteFederatedCalendar($this->getResourceId());
 	}
 
 	/**
