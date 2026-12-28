@@ -301,6 +301,24 @@ class SetupManagerTest extends TestCase {
 		$this->assertTrue($this->setupManager->isSetupComplete($this->user));
 	}
 
+	public function testSetupForPathSetsUpWholeProviderAfterManyPaths(): void {
+		$this->userMountCache->method('getMountForPath')
+			->willReturnCallback(fn (IUser $user, string $path): ICachedMountInfo => $this->getCachedMountInfo($path . '/', 42));
+		$this->fileAccess->method('getByFileId')->willReturn($this->createMock(CacheEntry::class));
+
+		$this->mountProviderCollection->expects($this->exactly(10))
+			->method('getUserMountsFromProviderByPath')
+			->willReturn([]);
+		$this->mountProviderCollection->expects($this->once())
+			->method('getUserMountsForProviderClasses')
+			->with($this->user, [SetupManagerTestPartialMountProvider::class])
+			->willReturn([$this->createMock(IMountPoint::class)]);
+
+		for ($i = 0; $i < 20; $i++) {
+			$this->setupManager->setupForPath($this->path . $i);
+		}
+	}
+
 	/**
 	 * Tests that providers that are not implementing IPartialMountProvider are
 	 * not set up more than once by setupForPath.

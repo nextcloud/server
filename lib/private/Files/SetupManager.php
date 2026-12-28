@@ -87,6 +87,12 @@ class SetupManager implements ISetupManager {
 	 * @var array<string, int>
 	 */
 	private array $setupMountProviderPaths = [];
+	/**
+	 * Number of mounts that were set up one by one, per user and provider
+	 *
+	 * @var array<string, array<string, int>>
+	 */
+	private array $partialSetupCounts = [];
 	private ICache $cache;
 	private bool $listeningForProviders;
 	private array $fullSetupRequired = [];
@@ -95,6 +101,7 @@ class SetupManager implements ISetupManager {
 	private bool $optimizeAuthoritativeProviders;
 	private const int SETUP_WITH_CHILDREN = 1;
 	private const int SETUP_WITHOUT_CHILDREN = 0;
+	private const int MAX_PARTIAL_SETUPS = 10;
 
 	private bool $updatingProviders = false;
 
@@ -583,7 +590,9 @@ class SetupManager implements ISetupManager {
 				return;
 			}
 
-			if (is_a($mountProvider, IPartialMountProvider::class, true)) {
+			$partialSetupCount = $this->partialSetupCounts[$user->getUID()][$mountProvider] ?? 0;
+			if ($partialSetupCount < self::MAX_PARTIAL_SETUPS && is_a($mountProvider, IPartialMountProvider::class, true)) {
+				$this->partialSetupCounts[$user->getUID()][$mountProvider] = $partialSetupCount + 1;
 				$rootId = $cachedMount->getRootId();
 				$rootMetadata = $this->fileAccess->getByFileId($rootId);
 				if (!$rootMetadata) {
@@ -602,6 +611,8 @@ class SetupManager implements ISetupManager {
 					)
 				);
 			} else {
+				/** @var class-string<IMountProvider> $mountProvider */
+				$this->dropPartialMountsForUser($user, [$mountProvider]);
 				$currentProviders[] = $mountProvider;
 				$setupProviders[] = $mountProvider;
 				$fullProviderMounts[] = $this->mountProviderCollection->getUserMountsForProviderClasses($user, [$mountProvider]);
@@ -804,6 +815,7 @@ class SetupManager implements ISetupManager {
 		$this->setupUsersComplete = [];
 		$this->setupUserMountProviders = [];
 		$this->setupMountProviderPaths = [];
+		$this->partialSetupCounts = [];
 		$this->fullSetupRequired = [];
 		$this->usersMountsUpdated = [];
 		$this->rootSetup = false;
