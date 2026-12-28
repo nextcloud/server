@@ -3052,4 +3052,49 @@ EOD;
 		// Clean up
 		$this->backend->deleteCalendar($calendars[0]['id'], true);
 	}
+
+	public function testDeleteAllFederatedCalendarsByUser(): void {
+		$data = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:test\r\nBEGIN:VEVENT\r\nUID:%s\r\nDTSTAMP:20270101T100000Z\r\nDTSTART:20270105T100000Z\r\nSUMMARY:Test\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+		// Same id as a regular calendar which must not be touched
+		$calendarId = $this->createTestCalendar();
+		$otherCalendarId = $calendarId + 1;
+		$this->backend->createCalendarObject($calendarId, 'own.ics', sprintf($data, 'own'));
+		$this->backend->createCalendarObject($calendarId, 'event.ics', sprintf($data, 'federated'), CalDavBackend::CALENDAR_TYPE_FEDERATED);
+		$this->backend->createCalendarObject($otherCalendarId, 'event.ics', sprintf($data, 'other'), CalDavBackend::CALENDAR_TYPE_FEDERATED);
+
+		$federatedCalendar = new FederatedCalendarEntity();
+		$federatedCalendar->setId($calendarId);
+		$otherFederatedCalendar = new FederatedCalendarEntity();
+		$otherFederatedCalendar->setId($otherCalendarId);
+		$this->federatedCalendarMapper->method('findByPrincipalUri')
+			->willReturnCallback(static fn (string $principalUri): array => match ($principalUri) {
+				self::UNIT_TEST_USER => [$federatedCalendar],
+				self::UNIT_TEST_USER1 => [$otherFederatedCalendar],
+			});
+		$deletedIds = [];
+		$this->federatedCalendarMapper->method('deleteById')
+			->willReturnCallback(static function (int $id) use (&$deletedIds): void {
+				$deletedIds[] = $id;
+			});
+
+		$this->backend->deleteAllFederatedCalendarsByUser(self::UNIT_TEST_USER);
+
+		$this->assertSame([$calendarId], $deletedIds);
+		$this->assertCount(0, $this->backend->getCalendarObjects($calendarId, CalDavBackend::CALENDAR_TYPE_FEDERATED));
+		$this->assertCount(1, $this->backend->getCalendarObjects($otherCalendarId, CalDavBackend::CALENDAR_TYPE_FEDERATED));
+		$this->assertCount(1, $this->backend->getCalendarObjects($calendarId));
+		foreach (['calendarchanges', 'calendarobjects_props'] as $table) {
+			$query = $this->db->getQueryBuilder();
+			$result = $query->select($query->func()->count('*'))
+				->from($table)
+				->where($query->expr()->eq('calendarid', $query->createNamedParameter($calendarId)))
+				->andWhere($query->expr()->eq('calendartype', $query->createNamedParameter(CalDavBackend::CALENDAR_TYPE_FEDERATED)))
+				->executeQuery();
+			$this->assertEquals(0, $result->fetchOne(), $table);
+			$result->closeCursor();
+		}
+
+		// Clean up
+		$this->backend->deleteAllFederatedCalendarsByUser(self::UNIT_TEST_USER1);
+	}
 }

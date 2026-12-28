@@ -157,6 +157,7 @@ class UserEventsListenerTest extends TestCase {
 		$this->calDavBackend->expects($this->once())->method('deleteAllSharesByUser');
 		$this->cardDavBackend->expects($this->once())->method('deleteAllSharesByUser');
 		$this->proxyMapper->expects($this->once())->method('deleteAllByPrincipal')->with('principals/users/newUser');
+		$this->calDavBackend->expects($this->once())->method('deleteAllFederatedCalendarsByUser')->with('principals/users/newUser');
 
 		$this->cardDavBackend->expects($this->once())->method('getUsersOwnAddressBooks')->willReturn([
 			['id' => 'personal']

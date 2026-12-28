@@ -4312,6 +4312,26 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 		return $federatedCalendar->toCalendarInfo();
 	}
 
+	/**
+	 * Deletes all federated calendars of a user, including pending invitations and the local copies
+	 * of the calendar objects.
+	 */
+	public function deleteAllFederatedCalendarsByUser(string $principalUri): void {
+		$this->cachedObjects = [];
+		$this->atomic(function () use ($principalUri): void {
+			foreach ($this->federatedCalendarMapper->findByPrincipalUri($principalUri) as $federatedCalendar) {
+				foreach (['calendarobjects', 'calendarchanges', $this->dbObjectPropertiesTable] as $table) {
+					$query = $this->db->getQueryBuilder();
+					$query->delete($table)
+						->where($query->expr()->eq('calendarid', $query->createNamedParameter($federatedCalendar->getId(), IQueryBuilder::PARAM_INT)))
+						->andWhere($query->expr()->eq('calendartype', $query->createNamedParameter(self::CALENDAR_TYPE_FEDERATED, IQueryBuilder::PARAM_INT)))
+						->executeStatement();
+				}
+				$this->federatedCalendarMapper->deleteById($federatedCalendar->getId());
+			}
+		}, $this->db);
+	}
+
 	private function logCalendarAuditEvent(string $message, int $calendarId, array $calendarData, string $operation): void {
 		$this->logAuditEvent($message, [
 			'calendarId' => $calendarId,

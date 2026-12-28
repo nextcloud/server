@@ -167,6 +167,7 @@ class UserEventsListener implements IEventListener {
 	 */
 	private function deleteUserData(string $uid): void {
 		$this->proxyMapper->deleteAllByPrincipal('principals/users/' . $uid);
+		$this->calDav->deleteAllFederatedCalendarsByUser('principals/users/' . $uid);
 	}
 
 	public function postDeleteGroup(string $gid): void {
