@@ -161,7 +161,7 @@ class AccountFilter extends FileListFilter implements IFileListFilterWithUi {
 		}
 
 		this.#availableAccounts = [...available.values()]
-		this.dispatchEvent(new CustomEvent('accounts-updated'))
+		this.dispatchEvent(new CustomEvent('accounts-updated', { detail: this.#availableAccounts }))
 	}
 }
 
