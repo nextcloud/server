@@ -1,0 +1,130 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: MIT
+name: Lint config.sample.php
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lint-config-sample-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
+
+    outputs:
+      src: ${{ steps.changes.outputs.src }}
+
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: changes
+        continue-on-error: true
+        with:
+          filters: |
+            src:
+              - '.github/workflows/lint-config-sample.yml'
+              - 'config/config.sample.php'
+
+  lint:
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
+
+    needs: changes
+    if: needs.changes.outputs.src != 'false'
+
+    name: config.sample.php documentation
+
+    steps:
+      - name: Checkout server
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: config/config.sample.php
+          sparse-checkout-cone-mode: false
+
+      # Same converter that generates config_sample_php_parameters.rst in nextcloud/documentation
+      - name: Checkout config converter
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: nextcloud/nextcloud-config-converter
+          ref: 0845ed6f584e59a01ee0ca947722174dabe3fb6e
+          path: config-converter
+
+      - name: Set up php
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        timeout-minutes: 5
+        with:
+          php-version: '8.3'
+          coverage: none
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install converter dependencies
+        run: composer install --working-dir=config-converter --no-dev --no-progress
+
+      - name: Set up python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      # Keep in sync with requirements.txt of nextcloud/documentation
+      - name: Install Sphinx
+        run: pip install Sphinx==9.2.0 sphinx-lint==1.0.2
+
+      - name: Generate RST from config.sample.php
+        run: |
+          DOCS_DIR="$RUNNER_TEMP/config-sample-docs"
+          echo "DOCS_DIR=$DOCS_DIR" >> "$GITHUB_ENV"
+          mkdir -p "$DOCS_DIR/configuration_server"
+          # The page lives in admin_manual/configuration_server, references to other pages of the manual cannot be resolved here
+          cat > "$DOCS_DIR/conf.py" <<'EOF'
+          root_doc = 'configuration_server/config_sample_php_parameters'
+          suppress_warnings = ['ref.doc', 'ref.ref']
+          EOF
+          cat > "$DOCS_DIR/configuration_server/config_sample_php_parameters.rst" <<'EOF'
+          ========================
+          Configuration Parameters
+          ========================
+
+          .. DEFAULT_SECTION_START
+          .. DEFAULT_SECTION_END
+
+          .. ALL_OTHER_SECTIONS_START
+          .. ALL_OTHER_SECTIONS_END
+          EOF
+          output=$(php config-converter/convert.php \
+            --input-file=config/config.sample.php \
+            --output-file="$DOCS_DIR/configuration_server/config_sample_php_parameters.rst")
+          echo "$output"
+          if grep -q 'Uncommon' <<< "$output"; then
+            echo '::error file=config/config.sample.php::Malformed doc block in config.sample.php, every comment must start with "/**" and end with " */" on their own lines'
+            exit 1
+          fi
+
+      - name: Run sphinx-lint
+        run: sphinx-lint "$DOCS_DIR"
+
+      - name: Build with Sphinx
+        run: sphinx-build -W --keep-going -b dummy "$DOCS_DIR" "$DOCS_DIR/_build"
+
+      - name: Show generated RST on failure
+        if: failure()
+        run: cat -n "$DOCS_DIR/configuration_server/config_sample_php_parameters.rst"
+
+  summary:
+    permissions:
+      contents: none
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
+    needs: [changes, lint]
+
+    if: always()
+
+    name: lint-config-sample-summary
+
+    steps:
+      - name: Summary status
+        run: if ${{ needs.changes.outputs.src != 'false' && needs.lint.result != 'success' }}; then exit 1; fi

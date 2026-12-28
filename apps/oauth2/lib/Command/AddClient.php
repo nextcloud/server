@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * SPDX-FileCopyrightText: 2025 Nextcloud GmbH
+ * SPDX-FileCopyrightText: 2025 Nextcloud GmbH and Nextcloud contributors
  * SPDX-FileContributor: Carl Schwan
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -33,16 +33,17 @@ final class AddClient extends Base {
 		parent::configure();
 
 		$this->setName('oauth2:add-client');
-		$this->setDescription('This command adds a new oauth2 client.');
+		$this->setDescription('Register a new OAuth 2.0 client.');
+		$this->setHelp('The output includes a client secret. Copy and store it securely; it cannot be retrieved later.');
 		$this->addArgument(
 			self::ARGUMENT_CLIENT_NAME,
 			InputArgument::REQUIRED,
-			'Name of the oauth2 client',
+			'Name of the OAuth 2.0 client',
 		);
 		$this->addArgument(
 			self::ARGUMENT_CLIENT_REDIRECT_URI,
 			InputArgument::REQUIRED,
-			'Redirection uri of the oauth2 client ',
+			'Redirect URL provided by the external application',
 		);
 	}
 
@@ -56,12 +57,12 @@ final class AddClient extends Base {
 
 		// Should not happen but just to be sure
 		if (empty($redirectUri) || empty($name)) {
-			$output->writeln('<error>Redirect uri or name is empty</error>');
+			$output->writeln('<error>Client name and redirect URL must not be empty.</error>');
 			return Command::FAILURE;
 		}
 
 		if (filter_var($redirectUri, FILTER_VALIDATE_URL) === false) {
-			$output->writeln('<error>Your redirect URL needs to be a full URL for example: https://yourdomain.com/path</error>');
+			$output->writeln('<error>Enter a complete redirect URL, for example: https://example.com/path.</error>');
 			return Command::FAILURE;
 		}
 

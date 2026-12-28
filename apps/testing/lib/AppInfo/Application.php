@@ -9,6 +9,7 @@
 namespace OCA\Testing\AppInfo;
 
 use OCA\Testing\AlternativeHomeUserBackend;
+use OCA\Testing\Authentication\TokenScopeProvider;
 use OCA\Testing\Conversion\ConversionProvider;
 use OCA\Testing\HiddenGroupBackend;
 use OCA\Testing\Listener\GetDeclarativeSettingsValueListener;
@@ -67,6 +68,8 @@ class Application extends App implements IBootstrap {
 		$context->registerEventListener(DeclarativeSettingsRegisterFormEvent::class, RegisterDeclarativeSettingsListener::class);
 		$context->registerEventListener(DeclarativeSettingsGetValueEvent::class, GetDeclarativeSettingsValueListener::class);
 		$context->registerEventListener(DeclarativeSettingsSetValueEvent::class, SetDeclarativeSettingsValueListener::class);
+
+		$context->registerTokenScopeProvider(TokenScopeProvider::class);
 	}
 
 	#[\Override]

@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace Test;
 
+use OC\App\AppStore\AppStoreLinkVisibility;
+use OC\Icons\IconManager;
 use OC\InitialStateService;
 use OC\TemplateLayout;
 use OCP\App\IAppManager;
@@ -17,8 +19,11 @@ use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\INavigationManager;
 use OCP\IRequest;
+use OCP\IUserSession;
 use OCP\ServerVersion;
+use OCP\Template\ITemplate;
 use OCP\Template\ITemplateManager;
+use OCP\Util;
 use PHPUnit\Framework\MockObject\MockObject;
 
 class TemplateLayoutTest extends \Test\TestCase {
@@ -30,6 +35,7 @@ class TemplateLayoutTest extends \Test\TestCase {
 	private ITemplateManager&MockObject $templateManager;
 	private ServerVersion&MockObject $serverVersion;
 	private IRequest&MockObject $request;
+	private IconManager&MockObject $iconManager;
 
 	private TemplateLayout $templateLayout;
 
@@ -45,6 +51,14 @@ class TemplateLayoutTest extends \Test\TestCase {
 		$this->templateManager = $this->createMock(ITemplateManager::class);
 		$this->serverVersion = $this->createMock(ServerVersion::class);
 		$this->request = $this->createMock(IRequest::class);
+		$this->iconManager = $this->createMock(IconManager::class);
+	}
+
+	#[\Override]
+	protected function tearDown(): void {
+		\OC_Util::$styles = [];
+		self::invokePrivate(Util::class, 'scripts', [[]]);
+		parent::tearDown();
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataVersionHash')]
@@ -80,7 +94,57 @@ class TemplateLayoutTest extends \Test\TestCase {
 		$this->request->method('getPathInfo')
 			->willReturn('/' . $path);
 
-		$this->templateLayout = new TemplateLayout(
+		$this->templateLayout = $this->createTemplateLayout();
+
+		$layout = $this->templateLayout->getPageTemplate(TemplateResponse::RENDER_AS_ERROR, '');
+
+		self::invokePrivate($this->templateLayout, 'versionHash', ['version_hash']);
+
+		$hash = self::invokePrivate($this->templateLayout, 'getVersionHashSuffix', [$path, $file]);
+		self::assertEquals($expected, $hash);
+	}
+
+	public static function dataProvidesIcons(): array {
+		return [
+			'sprite' => [['close', 'star'], '/core/img/icons.svg?v=abc#i-close'],
+			'empty sprite' => [[], null],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataProvidesIcons')]
+	public function testProvidesIcons(array $spriteIcons, ?string $expectedSpriteHref): void {
+		$icons = [
+			'iconUrl' => '/core/img/icons/{name}.svg?v=abc',
+			'spriteUrl' => '/core/img/icons.svg?v=abc',
+			'spriteIcons' => $spriteIcons,
+		];
+		$this->iconManager->method('getInitialState')
+			->willReturn($icons);
+
+		$provided = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(function (string $app, string $key, mixed $data) use (&$provided): void {
+				$provided[$app . '/' . $key] = $data;
+			});
+
+		$assigned = [];
+		$page = $this->createMock(ITemplate::class);
+		$page->method('assign')
+			->willReturnCallback(function (string $key, mixed $value) use (&$assigned): void {
+				$assigned[$key] = $value;
+			});
+		$this->templateManager->method('getTemplate')
+			->willReturn($page);
+
+		$this->createTemplateLayout()->getPageTemplate(TemplateResponse::RENDER_AS_ERROR, '');
+
+		self::assertSame($icons, $provided['core/icons'] ?? null);
+		self::assertArrayHasKey('iconSpriteHref', $assigned);
+		self::assertSame($expectedSpriteHref, $assigned['iconSpriteHref']);
+	}
+
+	private function createTemplateLayout(): TemplateLayout {
+		return new TemplateLayout(
 			$this->config,
 			$this->appConfig,
 			$this->appManager,
@@ -89,14 +153,8 @@ class TemplateLayoutTest extends \Test\TestCase {
 			$this->templateManager,
 			$this->serverVersion,
 			$this->request,
+			$this->iconManager,
 		);
-
-		$layout = $this->templateLayout->getPageTemplate(TemplateResponse::RENDER_AS_ERROR, '');
-
-		self::invokePrivate($this->templateLayout, 'versionHash', ['version_hash']);
-
-		$hash = self::invokePrivate($this->templateLayout, 'getVersionHashSuffix', [$path, $file]);
-		self::assertEquals($expected, $hash);
 	}
 
 	public static function dataVersionHash() {
@@ -110,4 +168,41 @@ class TemplateLayoutTest extends \Test\TestCase {
 		];
 	}
 
+	public static function dataUserLayoutLoadsUnifiedSearch(): array {
+		return [
+			'default configuration' => [[]],
+			'non-accessible features disabled' => [['enable_non-accessible_features' => false]],
+			'removed legacy switch still set' => [['unified_search.enabled' => true]],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataUserLayoutLoadsUnifiedSearch')]
+	public function testUserLayoutLoadsUnifiedSearch(array $systemConfig): void {
+		\OC_Util::$styles = [];
+		self::invokePrivate(Util::class, 'scripts', [[]]);
+
+		$this->overwriteService(AppStoreLinkVisibility::class, $this->createMock(AppStoreLinkVisibility::class));
+		$this->overwriteService(IUserSession::class, $this->createMock(IUserSession::class));
+
+		$this->config->method('getSystemValueBool')
+			->willReturnCallback(fn (string $key, bool $default) => $systemConfig[$key] ?? ($key === 'installed' ? false : $default));
+		$this->config->method('getSystemValueString')
+			->willReturnArgument(1);
+		$this->request->method('getPathInfo')
+			->willReturn('/apps/files/');
+		$this->navigationManager->method('getAll')
+			->willReturn([]);
+		$this->templateManager->method('getTemplate')
+			->willReturn($this->createMock(ITemplate::class));
+
+		$this->createTemplateLayout()->getPageTemplate(TemplateResponse::RENDER_AS_USER, '');
+
+		$scripts = Util::getScripts();
+		self::assertContains('core/js/unified-search', $scripts);
+		self::assertNotContains('core/js/legacy-unified-search', $scripts);
+		// the entry's stylesheets are emitted at the style slot of its script
+		self::assertContains('core/js/unified-search', \OC_Util::$styles);
+		self::assertNotContains('core/css/unified-search', \OC_Util::$styles);
+		self::assertNotContains('core/css/legacy-unified-search', \OC_Util::$styles);
+	}
 }

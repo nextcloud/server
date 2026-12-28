@@ -50,19 +50,15 @@ class IpAddress {
 			return $ip . '/' . $maskSize;
 		}
 
-		if (PHP_INT_SIZE === 4) {
-			// 32-bit PHP
-			$value = match($maskSize) {
-				64 => -1,
-				63 => PHP_INT_MAX,
-				default => (1 << ($maskSize - 32)) - 1,
-			};
-			// as long as we support 32bit PHP we cannot use the `P` pack formatter (and not overflow 32bit integer)
-			$mask = pack('VVVV', -1, $value, 0, 0);
-		} else {
-			// 64-bit PHP
-			$mask = pack('VVP', (1 << 32) - 1, (1 << ($maskSize - 32)) - 1, 0);
+		// Build the network mask byte by byte (network order), so that prefix lengths
+		// which are not a multiple of 8 set the *most* significant bits of the last
+		// partial byte (e.g. /60 => ...:fff0 and not ...:ff0f).
+		$mask = str_repeat("\xff", intdiv($maskSize, 8));
+		$remainingBits = $maskSize % 8;
+		if ($remainingBits > 0) {
+			$mask .= chr((0xff << (8 - $remainingBits)) & 0xff);
 		}
+		$mask = str_pad($mask, 16, "\x00");
 
 		return inet_ntop($binary & $mask) . '/' . $maskSize;
 	}

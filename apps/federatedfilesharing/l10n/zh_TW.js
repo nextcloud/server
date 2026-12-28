@@ -2,7 +2,7 @@ OC.L10N.register(
     "federatedfilesharing",
     {
     "Invalid Federated Cloud ID" : "無效的聯邦雲端 ID",
-    "Server to server sharing is not enabled on this server" : "伺服器對伺服器共享在這台伺服器上面並未啟用",
+    "Server to server sharing is not enabled on this server" : "伺服器對伺服器分享在這台伺服器上面並未啟用",
     "Couldn't establish a federated share." : "無法建立聯邦分享。",
     "Couldn't establish a federated share, maybe the password was wrong." : "無法建立聯邦分享，可能是密碼錯誤。",
     "Federated Share request sent, you will receive an invitation. Check your notifications." : "已傳送聯邦分享請求，您將會收到邀請。請檢查您的通知。",
@@ -22,7 +22,8 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "聯邦雲端分享",
     "Sharing" : "分享",
     "Federated file sharing" : "聯邦檔案分享",
-    "Provide federated file sharing across servers" : "提供跨伺服器的聯邦檔案分享",
+    "Enables federated file sharing across compatible servers" : "啟用相容伺服器之間聯盟式雲端檔案分享功能",
+    "Provides federated file and folder sharing across compatible servers, including remote share invitations and notifications." : "提供相容伺服器之間的聯盟式雲端檔案及資料夾分享功能，包括遠端分享邀請及通知。",
     "Confirm data upload to lookup server" : "確認資料上傳至查詢伺服器",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "啟用後，所有範圍能見度設定為「公開」的帳號屬性（例如電子郵件地址）將會自動同步並傳輸到外部系統，並在公開全域通訊錄中提供。",
     "Enable data upload" : "啟用資料上傳",
@@ -66,6 +67,7 @@ OC.L10N.register(
     "Remote share" : "遠端分享",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "是否要新增來自 {owner}@{remote} 的遠端分享 {name} ？",
     "Remote share password" : "遠端分享密碼",
-    "Incoming share could not be processed" : "無法處理收到的分享"
+    "Incoming share could not be processed" : "無法處理收到的分享",
+    "Provide federated file sharing across servers" : "提供跨伺服器的聯邦檔案分享"
 },
 "nplurals=1; plural=0;");

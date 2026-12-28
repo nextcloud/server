@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2023 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -285,7 +285,7 @@ describe('SharingService share to Node mapping', () => {
 		id: 4,
 		share_type: ShareType.User,
 		parent: null,
-		remote: 'http://exampe.com',
+		remote: 'http://example.com',
 		remote_id: '12345',
 		share_token: 'share-token',
 		name: '/test.md',
@@ -304,7 +304,7 @@ describe('SharingService share to Node mapping', () => {
 		id: 4,
 		share_type: ShareType.User,
 		parent: null,
-		remote: 'http://exampe.com',
+		remote: 'http://example.com',
 		remote_id: '12345',
 		share_token: 'share-token',
 		name: '/test.md',

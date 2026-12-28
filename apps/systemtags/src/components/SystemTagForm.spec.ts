@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import SystemTagForm from './SystemTagForm.vue'
 
 const tags: TagWithId[] = Array.from({ length: 8 }, (_, index) => ({
-	id: index + 1,
+	id: String(index + 1),
 	displayName: `tag ${index + 1}`,
 	userVisible: true,
 	userAssignable: true,

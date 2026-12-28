@@ -11,7 +11,11 @@ namespace OCA\Files_Sharing;
 use OC\Files\Cache\FileAccess;
 use OC\Files\Filesystem;
 use OC\Files\Mount\MountPoint;
+use OC\Share20\Manager;
 use OCP\Constants;
+use OCP\EventDispatcher\Event;
+use OCP\EventDispatcher\IEventListener;
+use OCP\Files\Events\Node\NodeRenamedEvent;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\Mount\IMountManager;
@@ -20,14 +24,31 @@ use OCP\IUserSession;
 use OCP\Server;
 use OCP\Share\IShare;
 
-class Updater {
+/** @template-implements IEventListener<NodeRenamedEvent> */
+class Updater implements IEventListener {
 
-	/**
-	 * @param array $params
-	 */
-	public static function renameHook($params) {
-		self::renameChildren($params['oldpath'], $params['newpath']);
-		self::moveShareInOrOutOfShare($params['newpath']);
+	#[\Override]
+	public function handle(Event $event): void {
+		if (!$event instanceof NodeRenamedEvent) {
+			return;
+		}
+
+		$userInSession = Server::get(IUserSession::class)->getUser();
+		if (!$userInSession) {
+			return;
+		}
+		$userFolder = Server::get(IRootFolder::class)->getUserFolder($userInSession->getUID());
+		$newPath = $userFolder->getRelativePath($event->getTarget()->getPath());
+		if ($newPath === null) {
+			return;
+		}
+
+		// the source is outside the user's files when restoring from the trash bin
+		$oldPath = $userFolder->getRelativePath($event->getSource()->getPath());
+		if ($oldPath !== null) {
+			self::renameChildren($oldPath, $newPath);
+		}
+		self::moveShareInOrOutOfShare($newPath);
 	}
 
 	/**
@@ -65,6 +86,10 @@ class Updater {
 		}
 
 		$shareManager = Server::get(\OCP\Share\IManager::class);
+
+		if ($shareManager instanceof Manager) {
+			$shareManager->restrictDownloadOfReshares($src);
+		}
 
 		// We intentionally include invalid shares, as they have been automatically invalidated due to the node no longer
 		// being accessible for the user. Only in this case where we adjust the share after it was moved we want to ignore

@@ -20,7 +20,6 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Federated Cloud Sharing",
     "Sharing" : "Sharing",
     "Federated file sharing" : "Federated file sharing",
-    "Provide federated file sharing across servers" : "Provide federated file sharing across servers",
     "Unable to update federated files sharing config" : "Unable to update federated files sharing config",
     "Share with me through my #Nextcloud Federated Cloud ID, see {url}" : "Share with me through my #Nextcloud Federated Cloud ID, see {url}",
     "Share with me through my #Nextcloud Federated Cloud ID" : "Share with me through my #Nextcloud Federated Cloud ID",
@@ -36,6 +35,7 @@ OC.L10N.register(
     "Add remote share" : "Add remote share",
     "Remote share" : "Remote share",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Do you want to add the remote share {name} from {owner}@{remote}?",
-    "Remote share password" : "Remote share password"
+    "Remote share password" : "Remote share password",
+    "Provide federated file sharing across servers" : "Provide federated file sharing across servers"
 },
 "nplurals=2; plural=(n!=1);");

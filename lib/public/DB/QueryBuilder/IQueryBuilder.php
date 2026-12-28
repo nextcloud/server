@@ -43,6 +43,10 @@ interface IQueryBuilder {
 	 * @since 9.0.0
 	 */
 	public const PARAM_LOB = ParameterType::LARGE_OBJECT;
+	/**
+	 * @since 36.0.0
+	 */
+	public const PARAM_BINARY = ParameterType::BINARY;
 
 	/**
 	 * @since 9.0.0
@@ -812,6 +816,43 @@ interface IQueryBuilder {
 	 * @psalm-taint-sink sql $values
 	 */
 	public function values(array $values);
+
+	/**
+	 * Adds a row of values to an insert query indexed by column names,
+	 * allowing multiple rows to be inserted with a single statement.
+	 *
+	 * Every row must set the same columns. Use named parameters for bindings.
+	 * Use addValues() for every row of a bulk insert. Mixing it with
+	 * values() or setValue() on the same query
+	 * builder throws a query exception. Executing the query clears the rows
+	 * and bindings, so the query builder can be reused for the next batch.
+	 *
+	 * <code>
+	 *     $qb = $conn->getQueryBuilder()
+	 *         ->insert('users');
+	 *     foreach ($users as $user) {
+	 *         $qb->addValues([
+	 *             'name' => $qb->createNamedParameter($user['name']),
+	 *             'email' => $qb->createNamedParameter($user['email']),
+	 *         ]);
+	 *     }
+	 *     $qb->executeStatement();
+	 * </code>
+	 *
+	 * The caller is responsible for keeping the number of rows small enough
+	 * to stay below the parameter limits of the database (e.g. 65535 for PostgreSQL).
+	 * The value returned by getLastInsertId() after a multi-row insert depends
+	 * on the database and should not be relied upon.
+	 * On sharded tables, the rows are inserted with one statement per row.
+	 *
+	 * @param array<string, IParameter|IQueryFunction|string> $values The values of the row indexed by column names.
+	 *
+	 * @return $this This QueryBuilder instance.
+	 * @since 36.0.0
+	 *
+	 * @psalm-taint-sink sql $values
+	 */
+	public function addValues(array $values): self;
 
 	/**
 	 * Specifies a restriction over the groups of the query.

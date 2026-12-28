@@ -33,6 +33,7 @@ use OCP\ICacheFactory;
 use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IUserSession;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\WorkflowEngine\Events\RegisterChecksEvent;
 use OCP\WorkflowEngine\Events\RegisterEntitiesEvent;
 use OCP\WorkflowEngine\Events\RegisterOperationsEvent;
@@ -246,10 +247,23 @@ class Manager implements IManager {
 	}
 
 	public function getAllOperations(ScopeContext $scopeContext): array {
-		if (isset($this->operations[$scopeContext->getHash()])) {
-			return $this->operations[$scopeContext->getHash()];
+		if (!isset($this->operations[$scopeContext->getHash()])) {
+			$this->operations[$scopeContext->getHash()] = $this->fetchOperations($scopeContext->getScope(), $scopeContext->getScopeId());
 		}
+		return $this->operations[$scopeContext->getHash()];
+	}
 
+	/**
+	 * Operations of all users, grouped by operation class
+	 */
+	public function getAllUserOperations(): array {
+		return $this->fetchOperations(IManager::SCOPE_USER, null);
+	}
+
+	/**
+	 * @param ?string $scopeId only applied to the user scope, null for all users
+	 */
+	private function fetchOperations(int $scope, ?string $scopeId): array {
 		$query = $this->connection->getQueryBuilder();
 
 		$query->select('o.*')
@@ -257,16 +271,15 @@ class Manager implements IManager {
 			->selectAlias('s.value', 'scope_actor_id')
 			->from('flow_operations', 'o')
 			->leftJoin('o', 'flow_operations_scope', 's', $query->expr()->eq('o.id', 's.operation_id'))
-			->where($query->expr()->eq('s.type', $query->createParameter('scope')));
+			->where($query->expr()->eq('s.type', $query->createNamedParameter($scope)));
 
-		if ($scopeContext->getScope() === IManager::SCOPE_USER) {
-			$query->andWhere($query->expr()->eq('s.value', $query->createParameter('scopeId')));
+		if ($scope === IManager::SCOPE_USER && $scopeId !== null) {
+			$query->andWhere($query->expr()->eq('s.value', $query->createNamedParameter($scopeId)));
 		}
 
-		$query->setParameters(['scope' => $scopeContext->getScope(), 'scopeId' => $scopeContext->getScopeId()]);
 		$result = $query->executeQuery();
 
-		$this->operations[$scopeContext->getHash()] = [];
+		$operations = [];
 		while ($row = $result->fetchAssociative()) {
 			try {
 				/** @var IOperation $operation */
@@ -279,13 +292,11 @@ class Manager implements IManager {
 				continue;
 			}
 
-			if (!isset($this->operations[$scopeContext->getHash()][$row['class']])) {
-				$this->operations[$scopeContext->getHash()][$row['class']] = [];
-			}
-			$this->operations[$scopeContext->getHash()][$row['class']][] = $row;
+			$operations[$row['class']][] = $row;
 		}
+		$result->closeCursor();
 
-		return $this->operations[$scopeContext->getHash()];
+		return $operations;
 	}
 
 	public function getOperations(string $class, ScopeContext $scopeContext): array {
@@ -487,6 +498,8 @@ class Manager implements IManager {
 			throw $e;
 		}
 
+		$this->dispatchRuleAuditEvent('created', $id, $class, $entity, $scope);
+
 		return $this->getOperation($id);
 	}
 
@@ -567,6 +580,8 @@ class Manager implements IManager {
 		unset($this->operations[$scopeContext->getHash()]);
 		$this->cacheFactory->createDistributed('flow')->remove('events');
 
+		$this->dispatchRuleAuditEvent('updated', $id, (string)$row['class'], $entity, $scopeContext);
+
 		return $this->getOperation($id);
 	}
 
@@ -579,6 +594,7 @@ class Manager implements IManager {
 		if (!$this->canModify($id, $scopeContext)) {
 			throw new \DomainException('Target operation not within scope');
 		};
+		$row = $this->getOperation($id);
 		$query = $this->connection->getQueryBuilder();
 		try {
 			$this->connection->beginTransaction();
@@ -603,7 +619,35 @@ class Manager implements IManager {
 
 		$this->cacheFactory->createDistributed('flow')->remove('events');
 
+		if ($result) {
+			$this->dispatchRuleAuditEvent('deleted', $id, (string)$row['class'], (string)$row['entity'], $scopeContext);
+		}
+
 		return $result;
+	}
+
+	/**
+	 * @param 'created'|'updated'|'deleted' $action
+	 */
+	private function dispatchRuleAuditEvent(string $action, int $id, string $class, string $entity, ScopeContext $scope): void {
+		$message = 'Flow rule "%s" with operation "%s" on entity "%s" was ' . $action . ' in the %s scope';
+		$params = [
+			'ruleId' => $id,
+			'operationClass' => $class,
+			'entity' => $entity,
+			'scopeType' => $scope->getScope() === IManager::SCOPE_USER ? 'user' : 'admin',
+		];
+		if ($scope->getScope() === IManager::SCOPE_USER) {
+			$message .= ' of user "%s"';
+			$params['scopeId'] = $scope->getScopeId();
+		}
+
+		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			$message,
+			$params,
+			false,
+			'workflowengine.rule.' . $action,
+		));
 	}
 
 	/**
@@ -639,7 +683,7 @@ class Manager implements IManager {
 
 		$diff = array_diff($events, $availableEvents);
 		if (!empty($diff)) {
-			throw new \UnexpectedValueException($this->l->t('Entity %s has no event %s', [$entity, array_shift($diff)]));
+			throw new \UnexpectedValueException($this->l->t('Entity %1$s has no event %2$s', [$entity, array_shift($diff)]));
 		}
 	}
 
@@ -701,6 +745,10 @@ class Manager implements IManager {
 				$instance = $this->container->get($checkClass);
 			} catch (ContainerExceptionInterface) {
 				throw new \UnexpectedValueException($this->l->t('Check %s does not exist', [$class]));
+			}
+
+			if (!$instance->isAvailableForScope($scope->getScope())) {
+				throw new \UnexpectedValueException($this->l->t('Check %s is invalid', [$checkClass]));
 			}
 
 			if (!empty($instance->supportedEntities())

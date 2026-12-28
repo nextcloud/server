@@ -11,37 +11,29 @@ use OCP\Files\Storage\IStorage;
 use OCP\IUser;
 
 class TrashManager implements ITrashManager {
-	/** @var ITrashBackend[] */
-	private $backends = [];
+	/** @var array<string, ITrashBackend> backends by the storage type they are for */
+	private array $backends = [];
 
-	private $trashPaused = false;
+	private bool $trashPaused = false;
 
 	#[\Override]
 	public function registerBackend(string $storageType, ITrashBackend $backend) {
 		$this->backends[$storageType] = $backend;
 	}
 
-	/**
-	 * @return ITrashBackend[]
-	 */
-	private function getBackends(): array {
-		return $this->backends;
-	}
-
 	#[\Override]
 	public function listTrashRoot(IUser $user): array {
-		$items = array_reduce($this->getBackends(), function (array $items, ITrashBackend $backend) use ($user) {
-			return array_merge($items, $backend->listTrashRoot($user));
-		}, []);
-		usort($items, function (ITrashItem $a, ITrashItem $b) {
-			return $b->getDeletedTime() - $a->getDeletedTime();
-		});
+		$items = [];
+		foreach ($this->backends as $backend) {
+			$items = array_merge($items, $backend->listTrashRoot($user));
+		}
+		usort($items, fn (ITrashItem $a, ITrashItem $b): int => $b->getDeletedTime() <=> $a->getDeletedTime());
 		return $items;
 	}
 
 	#[\Override]
 	public function getTrashRootItem(IUser $user, string $name): ?ITrashItem {
-		foreach ($this->getBackends() as $backend) {
+		foreach ($this->backends as $backend) {
 			$item = $backend->getTrashRootItem($user, $name);
 			if ($item !== null) {
 				return $item;
@@ -50,47 +42,38 @@ class TrashManager implements ITrashManager {
 		return null;
 	}
 
-	private function getBackendForItem(ITrashItem $item) {
-		return $item->getTrashBackend();
-	}
-
 	#[\Override]
 	public function listTrashFolder(ITrashItem $folder): array {
-		return $this->getBackendForItem($folder)->listTrashFolder($folder);
+		return $folder->getTrashBackend()->listTrashFolder($folder);
 	}
 
 	#[\Override]
 	public function restoreItem(ITrashItem $item) {
-		return $this->getBackendForItem($item)->restoreItem($item);
+		return $item->getTrashBackend()->restoreItem($item);
 	}
 
 	#[\Override]
 	public function removeItem(ITrashItem $item) {
-		$this->getBackendForItem($item)->removeItem($item);
+		$item->getTrashBackend()->removeItem($item);
 	}
 
 	/**
-	 * @param IStorage $storage
-	 * @return ITrashBackend
+	 * Get the backend registered for the most specific type of the storage
+	 *
 	 * @throws BackendNotFoundException
 	 */
 	public function getBackendForStorage(IStorage $storage): ITrashBackend {
-		$fullType = get_class($storage);
-		$foundType = array_reduce(array_keys($this->backends), function ($type, $registeredType) use ($storage) {
-			if (
-				$storage->instanceOfStorage($registeredType)
-				&& ($type === '' || is_subclass_of($registeredType, $type))
-			) {
-				return $registeredType;
-			} else {
-				return $type;
+		$foundType = null;
+		foreach (array_keys($this->backends) as $type) {
+			/** @var class-string<IStorage> $type */
+			if ($storage->instanceOfStorage($type) && ($foundType === null || is_subclass_of($type, $foundType))) {
+				$foundType = $type;
 			}
-		}, '');
-		if ($foundType === '') {
-			throw new BackendNotFoundException("Trash backend for $fullType not found");
-		} else {
-			return $this->backends[$foundType];
 		}
+		if ($foundType === null) {
+			throw new BackendNotFoundException('Trash backend for ' . get_class($storage) . ' not found');
+		}
+		return $this->backends[$foundType];
 	}
 
 	#[\Override]
@@ -118,9 +101,9 @@ class TrashManager implements ITrashManager {
 	#[\Override]
 	public function getTrashNodeById(IUser $user, int $fileId) {
 		foreach ($this->backends as $backend) {
-			$item = $backend->getTrashNodeById($user, $fileId);
-			if ($item !== null) {
-				return $item;
+			$node = $backend->getTrashNodeById($user, $fileId);
+			if ($node !== null) {
+				return $node;
 			}
 		}
 		return null;

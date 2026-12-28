@@ -1,4 +1,4 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -20,6 +20,12 @@ test.describe('Settings: App management', () => {
 
 		// Wait for the apps table to load
 		await appstorePage.appsTable().waitFor({ state: 'visible', timeout: 10000 })
+	})
+
+	test.afterAll(async () => {
+		// Leave the apps the tests toggle in the state the other suites expect
+		await runOcc(['app:disable', 'testing'], { failOnError: false })
+		await runOcc(['app:enable', 'updatenotification'], { failOnError: false })
 	})
 
 	test('Can enable an installed app', async ({ page, appstorePage }) => {
@@ -150,7 +156,7 @@ test.describe('Settings: App management', () => {
 		await expect(appstorePage.versionText()).toBeVisible()
 	})
 
-	test('Limit app usage to group', async ({ appstorePage }) => {
+	test('Limit app usage to group', async ({ page, appstorePage }) => {
 		// Open the "Active apps" section
 		await appstorePage.openEnabledApps()
 
@@ -172,8 +178,10 @@ test.describe('Settings: App management', () => {
 		// Select the admin option from the dropdown
 		await appstorePage.groupOption('admin').click()
 
-		// Click the Save button
+		// Click the Save button, saving needs a strict password confirmation
+		const limitRequest = page.waitForResponse((response) => response.url().includes('/ocs/v2.php/apps/appstore/api/v1/apps/enable'))
 		await appstorePage.dialogSaveButton().click()
+		await awaitPasswordGuardedRequest(page, limitRequest)
 
 		// Verify the group is now in the "Limited to groups" list
 		const limitedList = appstorePage.limitedToGroupsList()
@@ -190,7 +198,9 @@ test.describe('Settings: App management', () => {
 		await appstorePage.deselectGroupButton('admin').click()
 
 		// Click Save
+		const unlimitRequest = page.waitForResponse((response) => response.url().includes('/ocs/v2.php/apps/appstore/api/v1/apps/enable'))
 		await appstorePage.dialogSaveButton().click()
+		await awaitPasswordGuardedRequest(page, unlimitRequest)
 
 		// Verify the "Limited to groups" list is no longer visible
 		await expect(appstorePage.limitedToGroupsList()).toHaveCount(0)

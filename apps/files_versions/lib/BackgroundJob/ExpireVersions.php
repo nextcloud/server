@@ -13,6 +13,7 @@ use OCA\Files_Versions\Expiration;
 use OCA\Files_Versions\Storage;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\TimedJob;
+use OCP\Files\ISetupManager;
 use OCP\IConfig;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -24,6 +25,7 @@ class ExpireVersions extends TimedJob {
 		private IConfig $config,
 		private IUserManager $userManager,
 		private Expiration $expiration,
+		private ISetupManager $setupManager,
 		ITimeFactory $time,
 	) {
 		parent::__construct($time);
@@ -44,23 +46,22 @@ class ExpireVersions extends TimedJob {
 		}
 
 		$this->userManager->callForSeenUsers(function (IUser $user): void {
-			$uid = $user->getUID();
-			if (!$this->setupFS($uid)) {
+			if (!$this->setupFS($user)) {
 				return;
 			}
-			Storage::expireOlderThanMaxForUser($uid);
+			Storage::expireOlderThanMaxForUser($user->getUID());
 		});
 	}
 
 	/**
 	 * Act on behalf on trash item owner
 	 */
-	protected function setupFS(string $user): bool {
-		\OC_Util::tearDownFS();
-		\OC_Util::setupFS($user);
+	protected function setupFS(IUser $user): bool {
+		$this->setupManager->tearDown();
+		$this->setupManager->setupForUser($user);
 
 		// Check if this user has a versions directory
-		$view = new View('/' . $user);
+		$view = new View('/' . $user->getUID());
 		if (!$view->is_dir('/files_versions')) {
 			return false;
 		}

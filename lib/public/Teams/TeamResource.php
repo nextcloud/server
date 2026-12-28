@@ -13,6 +13,10 @@ namespace OCP\Teams;
 class TeamResource implements \JsonSerializable {
 	/**
 	 * @since 29.0.0
+	 * @since 36.0.0 Added $canRename and $canDelete
+	 *
+	 * @param bool $canRename Whether this resource supports renaming
+	 * @param bool $canDelete Whether this resource supports deletion
 	 */
 	public function __construct(
 		private ITeamResourceProvider $teamResourceProvider,
@@ -22,6 +26,9 @@ class TeamResource implements \JsonSerializable {
 		private ?string $iconSvg = null,
 		private ?string $iconURL = null,
 		private ?string $iconEmoji = null,
+		private ?string $referenceUrl = null,
+		private bool $canRename = false,
+		private bool $canDelete = false,
 	) {
 	}
 
@@ -58,6 +65,33 @@ class TeamResource implements \JsonSerializable {
 	 */
 	public function getUrl(): string {
 		return $this->url;
+	}
+
+	/**
+	 * Optional URL to resolve for an embedded reference, in addition to the navigation URL.
+	 *
+	 * @since 36.0.0
+	 */
+	public function getReferenceUrl(): ?string {
+		return $this->referenceUrl;
+	}
+
+	/**
+	 * Whether renaming is supported. Callers must still check permissions.
+	 *
+	 * @since 36.0.0
+	 */
+	public function canRename(): bool {
+		return $this->canRename;
+	}
+
+	/**
+	 * Whether deletion is supported. Callers must still check permissions.
+	 *
+	 * @since 36.0.0
+	 */
+	public function canDelete(): bool {
+		return $this->canDelete;
 	}
 
 	/**
@@ -98,9 +132,12 @@ class TeamResource implements \JsonSerializable {
 	 *     id: string,
 	 *     label: string,
 	 *     url: string,
+	 *     referenceUrl: ?string,
 	 *     iconSvg: ?string,
 	 *     iconURL: ?string,
 	 *     iconEmoji: ?string,
+	 *     canRename: bool,
+	 *     canDelete: bool,
 	 *     provider: array{
 	 *         id: string,
 	 *         name: string,
@@ -116,9 +153,12 @@ class TeamResource implements \JsonSerializable {
 			'id' => $this->resourceId,
 			'label' => $this->label,
 			'url' => $this->url,
+			'referenceUrl' => $this->referenceUrl,
 			'iconSvg' => $this->iconSvg,
 			'iconURL' => $this->iconURL,
 			'iconEmoji' => $this->iconEmoji,
+			'canRename' => $this->canRename,
+			'canDelete' => $this->canDelete,
 			'provider' => [
 				'id' => $this->teamResourceProvider->getId(),
 				'name' => $this->teamResourceProvider->getName(),

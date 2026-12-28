@@ -57,6 +57,7 @@ class DeleteOrphanedSharesJobTest extends \Test\TestCase {
 	private $user2;
 
 	public static function setUpBeforeClass(): void {
+		parent::setUpBeforeClass();
 		$appManager = Server::get(IAppManager::class);
 		self::$trashBinStatus = $appManager->isEnabledForUser('files_trashbin');
 		$appManager->disableApp('files_trashbin');
@@ -69,6 +70,7 @@ class DeleteOrphanedSharesJobTest extends \Test\TestCase {
 		if (self::$trashBinStatus) {
 			Server::get(IAppManager::class)->enableApp('files_trashbin');
 		}
+		parent::tearDownAfterClass();
 	}
 
 	protected function setUp(): void {

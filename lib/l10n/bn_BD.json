@@ -1,6 +1,6 @@
 { "translations": {
-    "Cannot write into \"config\" directory!" : "\"config\" ডিরেক্টরিতে লেখা যায়না!",
     "See %s" : "%s দেখ",
+    "Cannot write into \"config\" directory!" : "\"config\" ডিরেক্টরিতে লেখা যায়না!",
     "Sample configuration detected" : "নমুনা কনফিগারেশন পাওয়া গেছে",
     "Unknown filetype" : "অজানা প্রকৃতির ফাইল",
     "Invalid image" : "অবৈধ চিত্র",

@@ -24,7 +24,6 @@ use PHPUnit\Framework\MockObject\MockObject;
  *
  * @package Test\Files\Node
  */
-#[\PHPUnit\Framework\Attributes\Group('DB')]
 class FileTest extends NodeTestCase {
 	#[\Override]
 	protected function createTestNode(IRootFolder $root, View&MockObject $view, string $path, array $data = [], string $internalPath = '', ?IStorage $storage = null): File {
@@ -60,8 +59,8 @@ class FileTest extends NodeTestCase {
 			throw new \Exception('Hooks are not supposed to be called');
 		};
 
-		$root->listen('\OC\Files', 'preWrite', $hook);
-		$root->listen('\OC\Files', 'postWrite', $hook);
+		$this->listenToNodeHook('preWrite', $hook);
+		$this->listenToNodeHook('postWrite', $hook);
 
 		$this->view->expects($this->once())
 			->method('file_get_contents')
@@ -175,8 +174,8 @@ class FileTest extends NodeTestCase {
 			throw new \Exception('Hooks are not supposed to be called');
 		};
 
-		$root->listen('\OC\Files', 'preWrite', $hook);
-		$root->listen('\OC\Files', 'postWrite', $hook);
+		$this->listenToNodeHook('preWrite', $hook);
+		$this->listenToNodeHook('postWrite', $hook);
 
 		$this->view->expects($this->once())
 			->method('fopen')
@@ -213,20 +212,20 @@ class FileTest extends NodeTestCase {
 			$hooksCalled++;
 		};
 
-		$root->listen('\OC\Files', 'preWrite', $hook);
-		$root->listen('\OC\Files', 'postWrite', $hook);
+		$this->listenToNodeHook('preWrite', $hook);
+		$this->listenToNodeHook('postWrite', $hook);
 
 		$this->view->expects($this->once())
 			->method('fopen')
-			->with('/bar/foo', 'w')
+			->with('/bar/files/foo', 'w')
 			->willReturn($stream);
 
 		$this->view->expects($this->once())
 			->method('getFileInfo')
-			->with('/bar/foo')
+			->with('/bar/files/foo')
 			->willReturn($this->getFileInfo(['permissions' => Constants::PERMISSION_ALL]));
 
-		$node = new File($root, $this->view, '/bar/foo');
+		$node = new File($root, $this->view, '/bar/files/foo');
 		$fh = $node->fopen('w');
 		$this->assertEquals($stream, $fh);
 		fwrite($fh, 'bar');

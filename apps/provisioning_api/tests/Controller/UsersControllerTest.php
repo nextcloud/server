@@ -28,7 +28,12 @@ use OCP\AppFramework\OCS\OCSException;
 use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\AppFramework\OCSController;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\Cache\ICache;
+use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
+use OCP\Files\IUserFolder;
+use OCP\Files\Storage\IStorage;
 use OCP\Group\ISubAdmin;
 use OCP\IAppConfig;
 use OCP\IConfig;
@@ -41,15 +46,19 @@ use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Mail\IEMailTemplate;
 use OCP\Security\Events\GenerateSecurePasswordEvent;
 use OCP\Security\ISecureRandom;
+use OCP\Server;
 use OCP\UserInterface;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Test\TestCase;
 
+#[Group(name: 'DB')]
 class UsersControllerTest extends TestCase {
 	protected IUserManager&MockObject $userManager;
 	protected IConfig&MockObject $config;
@@ -124,6 +133,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['fillStorageInfo'])
 			->getMock();
@@ -278,6 +288,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -461,6 +472,313 @@ class UsersControllerTest extends TestCase {
 		$this->assertEquals($expected, $this->api->getDisabledUsersDetails('MyCustomSearch', 3)->getData());
 	}
 
+	public function testGetEnabledUsersDetailsAsAdminSkipsDisabledUntilPageIsFull(): void {
+		$loggedInUser = $this->createUserMock('admin', true);
+		$this->userSession
+			->method('getUser')
+			->willReturn($loggedInUser);
+		$this->groupManager
+			->method('getSubAdmin')
+			->willReturn($this->subAdminManager);
+		$this->groupManager
+			->method('isAdmin')
+			->willReturn(true);
+		$this->userManager
+			->expects($this->exactly(3))
+			->method('search')
+			->willReturnMap([
+				['MyCustomSearch', 2, 0, ['user1' => $this->createUserMock('user1', false), 'user2' => $this->createUserMock('user2', false)]],
+				['MyCustomSearch', 2, 2, ['alice' => $this->createUserMock('alice', true), 'user3' => $this->createUserMock('user3', false)]],
+				['MyCustomSearch', 2, 4, ['bob' => $this->createUserMock('bob', true), 'joe' => $this->createUserMock('joe', true)]],
+			]);
+
+		$this->request
+			->method('getRequestUri')
+			->willReturn('/ocs/v2.php/cloud/users/details?search=MyCustomSearch&limit=2&enabled=1');
+		$this->urlGenerator
+			->method('getAbsoluteURL')
+			->with('/ocs/v2.php/cloud/users/details')
+			->willReturn('https://cloud.example.com/ocs/v2.php/cloud/users/details');
+
+		$response = $this->api->getUsersDetails('MyCustomSearch', 2, 0, true);
+		$this->assertSame(['alice', 'bob', 'joe'], array_keys($response->getData()['users']));
+		$this->assertSame(
+			'<https://cloud.example.com/ocs/v2.php/cloud/users/details?search=MyCustomSearch&enabled=1&limit=2&offset=6>; rel="next"',
+			$response->getHeaders()['Link']
+		);
+	}
+
+	public function testGetDisabledUsersDetailsAsAdminViaEnabledFilter(): void {
+		$this->userSession
+			->method('getUser')
+			->willReturn($this->createUserMock('admin', true));
+		$this->groupManager
+			->method('getSubAdmin')
+			->willReturn($this->subAdminManager);
+		$this->groupManager
+			->method('isAdmin')
+			->willReturn(true);
+		$this->userManager
+			->expects($this->exactly(2))
+			->method('search')
+			->willReturnMap([
+				['MyCustomSearch', 2, 0, ['alice' => $this->createUserMock('alice', true), 'user1' => $this->createUserMock('user1', false)]],
+				['MyCustomSearch', 2, 2, ['user2' => $this->createUserMock('user2', false), 'bob' => $this->createUserMock('bob', true)]],
+			]);
+
+		$this->request
+			->method('getRequestUri')
+			->willReturn('/ocs/v2.php/cloud/users/details?search=MyCustomSearch&limit=2&enabled=0');
+		$this->urlGenerator
+			->method('getAbsoluteURL')
+			->with('/ocs/v2.php/cloud/users/details')
+			->willReturn('https://cloud.example.com/ocs/v2.php/cloud/users/details');
+
+		$response = $this->api->getUsersDetails('MyCustomSearch', 2, 0, false);
+		$this->assertSame(['user1', 'user2'], array_keys($response->getData()['users']));
+		$this->assertSame(
+			'<https://cloud.example.com/ocs/v2.php/cloud/users/details?search=MyCustomSearch&enabled=0&limit=2&offset=4>; rel="next"',
+			$response->getHeaders()['Link']
+		);
+	}
+
+	public function testGetUsersDetailsWithoutEnabledFilterReturnsAllUsers(): void {
+		$this->userSession
+			->method('getUser')
+			->willReturn($this->createUserMock('admin', true));
+		$this->groupManager
+			->method('getSubAdmin')
+			->willReturn($this->subAdminManager);
+		$this->groupManager
+			->method('isAdmin')
+			->willReturn(true);
+		$this->userManager
+			->expects($this->once())
+			->method('search')
+			->with('MyCustomSearch', 2, 0)
+			->willReturn(['alice' => $this->createUserMock('alice', true), 'user1' => $this->createUserMock('user1', false)]);
+
+		$this->request
+			->method('getRequestUri')
+			->willReturn('/ocs/v2.php/cloud/users/details?search=MyCustomSearch&limit=2');
+		$this->urlGenerator
+			->method('getAbsoluteURL')
+			->with('/ocs/v2.php/cloud/users/details')
+			->willReturn('https://cloud.example.com/ocs/v2.php/cloud/users/details');
+
+		$response = $this->api->getUsersDetails('MyCustomSearch', 2, 0);
+		$this->assertSame(['alice', 'user1'], array_keys($response->getData()['users']));
+		$this->assertSame(
+			'<https://cloud.example.com/ocs/v2.php/cloud/users/details?search=MyCustomSearch&limit=2&offset=2>; rel="next"',
+			$response->getHeaders()['Link']
+		);
+	}
+
+	public function testGetEnabledUsersDetailsAsAdminStopsAtEndOfResults(): void {
+		$loggedInUser = $this->createUserMock('admin', true);
+		$this->userSession
+			->method('getUser')
+			->willReturn($loggedInUser);
+		$this->groupManager
+			->method('getSubAdmin')
+			->willReturn($this->subAdminManager);
+		$this->groupManager
+			->method('isAdmin')
+			->willReturn(true);
+		$this->userManager
+			->expects($this->exactly(3))
+			->method('search')
+			->willReturnMap([
+				['MyCustomSearch', 2, 0, ['alice' => $this->createUserMock('alice', true), 'user1' => $this->createUserMock('user1', false)]],
+				['MyCustomSearch', 2, 2, ['user2' => $this->createUserMock('user2', false)]],
+				['MyCustomSearch', 2, 4, []],
+			]);
+
+		$response = $this->api->getUsersDetails('MyCustomSearch', 2, 0, true);
+		$this->assertSame(['alice'], array_keys($response->getData()['users']));
+		$this->assertArrayNotHasKey('Link', $response->getHeaders());
+	}
+
+	public function testGetUsersDetailsAsSubAdminFiltersByEnabledState(): void {
+		$loggedInUser = $this->createUserMock('subadmin', true);
+		$this->userSession
+			->method('getUser')
+			->willReturn($loggedInUser);
+		$this->groupManager
+			->method('isAdmin')
+			->willReturn(false);
+		$firstGroup = $this->createMock(IGroup::class);
+		$secondGroup = $this->createMock(IGroup::class);
+		$subAdminManager = $this->createMock(SubAdmin::class);
+		$subAdminManager
+			->method('isSubAdmin')
+			->with($loggedInUser)
+			->willReturn(true);
+		$subAdminManager
+			->method('getSubAdminsGroups')
+			->with($loggedInUser)
+			->willReturn([$firstGroup, $secondGroup]);
+		$this->groupManager
+			->method('getSubAdmin')
+			->willReturn($subAdminManager);
+		$this->groupManager
+			->expects($this->never())
+			->method('displayNamesInGroup');
+
+		$firstGroup
+			->method('searchUsers')
+			->with('MyCustomSearch')
+			->willReturn([
+				$this->createUserMock('user1', false),
+				$this->createUserMock('bob', true),
+				$this->createUserMock('alice', true),
+			]);
+		$secondGroup
+			->method('searchUsers')
+			->with('MyCustomSearch')
+			->willReturn([
+				$this->createUserMock('alice', true),
+				$this->createUserMock('user2', false),
+				$this->createUserMock('joe', true),
+				$this->createUserMock('jim', true),
+			]);
+
+		$response = $this->api->getUsersDetails('MyCustomSearch', 2, 1, true);
+		$this->assertSame(['alice', 'joe'], array_keys($response->getData()['users']));
+
+		$response = $this->api->getUsersDetails('MyCustomSearch', 2, 0, false);
+		$this->assertSame(['user1', 'user2'], array_keys($response->getData()['users']));
+	}
+
+	public function testGetEnabledLastLoggedInUsersSkipsDisabledAndMissingUntilPageIsFull(): void {
+		$this->userSession
+			->method('getUser')
+			->willReturn($this->createUserMock('admin', true));
+		$users = [
+			'user1' => $this->createUserMock('user1', false),
+			'alice' => $this->createUserMock('alice', true),
+			'bob' => $this->createUserMock('bob', true),
+		];
+		$this->userManager
+			->method('get')
+			->willReturnCallback(fn (string $uid) => $users[$uid] ?? null);
+		$this->userManager
+			->expects($this->exactly(2))
+			->method('getLastLoggedInUsers')
+			->willReturnMap([
+				[2, 0, 'MyCustomSearch', ['user1', 'alice']],
+				[2, 2, 'MyCustomSearch', ['removed', 'bob']],
+			]);
+
+		$this->request
+			->method('getRequestUri')
+			->willReturn('/ocs/v2.php/cloud/users/recent?search=MyCustomSearch&limit=2&enabled=1');
+		$this->urlGenerator
+			->method('getAbsoluteURL')
+			->with('/ocs/v2.php/cloud/users/recent')
+			->willReturn('https://cloud.example.com/ocs/v2.php/cloud/users/recent');
+
+		$api = $this->getMockBuilder(UsersController::class)
+			->setConstructorArgs([
+				'provisioning_api',
+				$this->request,
+				$this->userManager,
+				$this->config,
+				$this->groupManager,
+				$this->userSession,
+				$this->accountManager,
+				$this->subAdminManager,
+				$this->l10nFactory,
+				$this->rootFolder,
+				$this->urlGenerator,
+				$this->logger,
+				$this->newUserMailHelper,
+				$this->secureRandom,
+				$this->remoteWipe,
+				$this->knownUserService,
+				$this->eventDispatcher,
+				$this->phoneNumberUtil,
+				$this->appManager,
+				$this->appConfig,
+				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
+			])
+			->onlyMethods(['getUserData'])
+			->getMock();
+		$api->method('getUserData')
+			->willReturnCallback(fn (string $uid) => ['id' => $uid]);
+
+		$response = $api->getLastLoggedInUsers('MyCustomSearch', 2, 0, true);
+		$this->assertSame(['alice', 'bob'], array_keys($response->getData()['users']));
+		$this->assertSame(
+			'<https://cloud.example.com/ocs/v2.php/cloud/users/recent?search=MyCustomSearch&enabled=1&limit=2&offset=4>; rel="next"',
+			$response->getHeaders()['Link']
+		);
+	}
+
+	public function testSearchFilteredUsersCollectsDisabledUsers(): void {
+		$pages = [
+			0 => [$this->createUserMock('alice', true), null],
+			2 => [$this->createUserMock('user1', false), $this->createUserMock('bob', true)],
+			4 => [$this->createUserMock('user2', false)],
+		];
+
+		[$users, $nextOffset, $hasMore] = self::invokePrivate($this->api, 'searchFilteredUsers', [
+			fn (?int $limit, int $offset): array => $pages[$offset] ?? [],
+			2,
+			0,
+			false,
+		]);
+
+		$this->assertSame(['user1', 'user2'], array_map(fn (IUser $user): string => $user->getUID(), $users));
+		$this->assertSame(6, $nextOffset);
+		$this->assertTrue($hasMore);
+	}
+
+	public function testSearchFilteredUsersDoesNotSkipUsersOfMultipleBackends(): void {
+		$backends = [];
+		foreach (['a', 'b'] as $backend) {
+			for ($i = 0; $i < 30; $i++) {
+				$backends[$backend][] = $this->createUserMock(sprintf('%s%02d', $backend, $i), $i % 3 !== 0);
+			}
+		}
+		// Like IUserManager::search(), limit and offset are applied per backend
+		$search = function (?int $limit, int $offset) use ($backends): array {
+			$page = [];
+			foreach ($backends as $users) {
+				$page = array_merge($page, array_slice($users, $offset, $limit));
+			}
+			return $page;
+		};
+
+		$found = [];
+		$offset = 0;
+		do {
+			[$users, $offset, $hasMore] = self::invokePrivate($this->api, 'searchFilteredUsers', [$search, 25, $offset, true]);
+			foreach ($users as $user) {
+				$found[] = $user->getUID();
+			}
+		} while ($hasMore);
+
+		$this->assertCount(40, $found);
+		$this->assertCount(40, array_unique($found));
+	}
+
+	public function testSearchFilteredUsersStopsAfterTenSourcePages(): void {
+		$calls = 0;
+		$search = function (?int $limit, int $offset) use (&$calls): array {
+			$calls++;
+			return [$this->createUserMock('user' . $offset, false), $this->createUserMock('user' . ($offset + 1), false)];
+		};
+
+		[$users, $nextOffset, $hasMore] = self::invokePrivate($this->api, 'searchFilteredUsers', [$search, 2, 0, true]);
+
+		$this->assertSame([], $users);
+		$this->assertSame(10, $calls);
+		$this->assertSame(20, $nextOffset);
+		$this->assertTrue($hasMore);
+	}
+
 	public function testAddUserAlreadyExisting(): void {
 		$this->expectException(OCSException::class);
 		$this->expectExceptionCode(102);
@@ -628,6 +946,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['editUser'])
 			->getMock();
@@ -990,13 +1309,20 @@ class UsersControllerTest extends TestCase {
 			->method('groupExists')
 			->with('ExistingGroup')
 			->willReturn(true);
+		$uid = 'NewUser';
 		$user = $this->getMockBuilder(IUser::class)
 			->disableOriginalConstructor()
 			->getMock();
+		$user
+			->method('getUID')
+			->willReturn($uid);
+		$user
+			->method('getHome')
+			->willReturn($this->config->getSystemValueString('datadirectory', \OC::$SERVERROOT . '/data') . '/' . $uid);
 		$this->userManager
 			->expects($this->once())
 			->method('createUser')
-			->with('NewUser', 'PasswordOfTheNewUser')
+			->with($uid, 'PasswordOfTheNewUser')
 			->willReturn($user);
 		$group = $this->getMockBuilder('OCP\IGroup')
 			->disableOriginalConstructor()
@@ -1012,8 +1338,8 @@ class UsersControllerTest extends TestCase {
 			->willReturn($group);
 
 		$calls = [
-			['Successful addUser call with userid: NewUser', ['app' => 'ocs_api']],
-			['Added userid NewUser to group ExistingGroup', ['app' => 'ocs_api']],
+			['Successful addUser call with userid: ' . $uid, ['app' => 'ocs_api']],
+			['Added userid ' . $uid . ' to group ExistingGroup', ['app' => 'ocs_api']],
 		];
 		$this->logger
 			->expects($this->exactly(2))
@@ -1023,7 +1349,8 @@ class UsersControllerTest extends TestCase {
 				$this->assertEquals($expected, func_get_args());
 			});
 
-		$this->assertArrayHasKey('id', $this->api->addUser('NewUser', 'PasswordOfTheNewUser', '', '', ['ExistingGroup'])->getData());
+		$this->assertArrayHasKey('id', $this->api->addUser($uid, 'PasswordOfTheNewUser', '', '', ['ExistingGroup'])->getData());
+		$this->assertTrue(Server::get(ISetupManager::class)->isSetupComplete($user));
 	}
 
 	public function testAddUserUnsuccessful(): void {
@@ -1184,6 +1511,12 @@ class UsersControllerTest extends TestCase {
 		$user = $this->getMockBuilder(IUser::class)
 			->disableOriginalConstructor()
 			->getMock();
+		$user
+			->method('getUID')
+			->willReturn('NewUser');
+		$user
+			->method('getHome')
+			->willReturn($this->config->getSystemValueString('datadirectory', \OC::$SERVERROOT . '/data') . '/NewUser');
 		$this->userManager
 			->expects($this->once())
 			->method('createUser')
@@ -1325,6 +1658,10 @@ class UsersControllerTest extends TestCase {
 			IAccountManager::PROPERTY_BIOGRAPHY => ['value' => 'biography'],
 			IAccountManager::PROPERTY_PROFILE_ENABLED => ['value' => '1'],
 			IAccountManager::PROPERTY_PRONOUNS => ['value' => 'they/them'],
+		], [
+			'unverified@nextcloud.com' => IAccountManager::NOT_VERIFIED,
+			'verified@nextcloud.com' => IAccountManager::VERIFIED,
+			'pending@nextcloud.com' => IAccountManager::VERIFICATION_IN_PROGRESS,
 		]);
 		$this->config
 			->method('getUserValue')
@@ -1345,6 +1682,10 @@ class UsersControllerTest extends TestCase {
 		$targetUser
 			->expects($this->once())
 			->method('getDisplayName')
+			->willReturn('Demo User');
+		$targetUser
+			->expects($this->once())
+			->method('getDisplayLabel')
 			->willReturn('Demo User');
 		$targetUser
 			->expects($this->once())
@@ -1389,6 +1730,7 @@ class UsersControllerTest extends TestCase {
 			'email' => 'demo@nextcloud.com',
 			'displayname' => 'Demo User',
 			'display-name' => 'Demo User',
+			'displayLabel' => 'Demo User',
 			'phone' => 'phone',
 			'address' => 'address',
 			'website' => 'website',
@@ -1403,7 +1745,7 @@ class UsersControllerTest extends TestCase {
 				'setDisplayName' => true,
 				'setPassword' => true,
 			],
-			'additional_mail' => [],
+			'additional_mail' => ['verified@nextcloud.com'],
 			'organisation' => 'organisation',
 			'role' => 'role',
 			'headline' => 'headline',
@@ -1482,6 +1824,10 @@ class UsersControllerTest extends TestCase {
 			->method('getDisplayName')
 			->willReturn('Demo User');
 		$targetUser
+			->expects($this->once())
+			->method('getDisplayLabel')
+			->willReturn('Demo User');
+		$targetUser
 			->expects($this->never())
 			->method('getHome');
 		$targetUser
@@ -1537,6 +1883,7 @@ class UsersControllerTest extends TestCase {
 			'email' => 'demo@nextcloud.com',
 			'displayname' => 'Demo User',
 			'display-name' => 'Demo User',
+			'displayLabel' => 'Demo User',
 			'phone' => 'phone',
 			'address' => 'address',
 			'website' => 'website',
@@ -1665,6 +2012,10 @@ class UsersControllerTest extends TestCase {
 			->willReturn('Subadmin User');
 		$targetUser
 			->expects($this->once())
+			->method('getDisplayLabel')
+			->willReturn('Subadmin User');
+		$targetUser
+			->expects($this->once())
 			->method('getSystemEMailAddress')
 			->willReturn('subadmin@nextcloud.com');
 		$targetUser
@@ -1702,6 +2053,9 @@ class UsersControllerTest extends TestCase {
 			IAccountManager::PROPERTY_BIOGRAPHY => ['value' => 'biography'],
 			IAccountManager::PROPERTY_PROFILE_ENABLED => ['value' => '1'],
 			IAccountManager::PROPERTY_PRONOUNS => ['value' => 'they/them'],
+		], [
+			'verified@nextcloud.com' => IAccountManager::VERIFIED,
+			'pending@nextcloud.com' => IAccountManager::VERIFICATION_IN_PROGRESS,
 		]);
 
 		$this->l10nFactory
@@ -1721,6 +2075,7 @@ class UsersControllerTest extends TestCase {
 			'email' => 'subadmin@nextcloud.com',
 			'displayname' => 'Subadmin User',
 			'display-name' => 'Subadmin User',
+			'displayLabel' => 'Subadmin User',
 			'phone' => 'phone',
 			'address' => 'address',
 			'website' => 'website',
@@ -1735,7 +2090,7 @@ class UsersControllerTest extends TestCase {
 				'setDisplayName' => false,
 				'setPassword' => false,
 			],
-			'additional_mail' => [],
+			'additional_mail' => ['verified@nextcloud.com'],
 			'organisation' => 'organisation',
 			'role' => 'role',
 			'headline' => 'headline',
@@ -2015,6 +2370,54 @@ class UsersControllerTest extends TestCase {
 		$this->expectException(OCSException::class);
 		$this->expectExceptionCode(101);
 		$this->api->editUser('UserToEdit', 'additional_mail', 'demo1@nextcloud.com')->getData();
+	}
+
+	public static function dataEditUserAddAdditionalEmailVerification(): array {
+		return [
+			'user adds own address' => ['bob', 'bob', false, false],
+			'admin adds own address' => ['admin', 'admin', true, false],
+			'admin adds address for other user' => ['admin', 'bob', true, true],
+			'subadmin adds address for user in their group' => ['subadmin', 'bob', false, true],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataEditUserAddAdditionalEmailVerification')]
+	public function testEditUserAddAdditionalEmailVerification(string $currentUid, string $targetUid, bool $isAdmin, bool $expectVerified): void {
+		$currentUser = $this->createMock(IUser::class);
+		$currentUser->method('getUID')->willReturn($currentUid);
+		$this->userSession->method('getUser')->willReturn($currentUser);
+
+		$targetUser = $currentUid === $targetUid ? $currentUser : $this->createMock(IUser::class);
+		$targetUser->method('getUID')->willReturn($targetUid);
+		$targetUser->method('getBackend')->willReturn($this->createMock(UserInterface::class));
+		$this->userManager->method('get')->with($targetUid)->willReturn($targetUser);
+
+		$this->groupManager->method('isAdmin')->willReturnCallback(fn (string $uid): bool => $isAdmin && $uid === $currentUid);
+		$this->groupManager->method('isDelegatedAdmin')->willReturn(false);
+		$subAdmin = $this->createMock(ISubAdmin::class);
+		$subAdmin->method('isUserAccessible')->willReturnCallback(fn (IUser $a, IUser $b): bool => $a->getUID() === 'subadmin');
+		$this->groupManager->method('getSubAdmin')->willReturn($subAdmin);
+
+		$property = $this->createMock(IAccountProperty::class);
+		$property->expects($expectVerified ? $this->once() : $this->never())
+			->method('setLocallyVerified')
+			->with(IAccountManager::VERIFIED);
+		$collection = $this->createMock(IAccountPropertyCollection::class);
+		$added = false;
+		$collection->expects($this->once())->method('addPropertyWithDefaults')->with('new@example.com')
+			->willReturnCallback(function () use (&$added, $collection) {
+				$added = true;
+				return $collection;
+			});
+		$collection->method('getPropertyByValue')->willReturnCallback(function (string $v) use (&$added, $property) {
+			return $added && $v === 'new@example.com' ? $property : null;
+		});
+		$account = $this->createMock(IAccount::class);
+		$account->method('getPropertyCollection')->willReturn($collection);
+		$this->accountManager->method('getAccount')->willReturn($account);
+		$this->accountManager->expects($this->once())->method('updateAccount')->with($account);
+
+		$this->api->editUser($targetUid, IAccountManager::COLLECTION_EMAIL, 'New@example.com ');
 	}
 
 	public function testEditUserRegularUserSelfEditChangeEmailInvalid(): void {
@@ -2337,6 +2740,9 @@ class UsersControllerTest extends TestCase {
 			->method('getBackend')
 			->willReturn($backend);
 
+		$this->eventDispatcher->expects($this->never())
+			->method('dispatchTyped');
+
 		$this->assertEquals([], $this->api->editUser('UserToEdit', 'quota', '3042824')->getData());
 	}
 
@@ -2425,6 +2831,9 @@ class UsersControllerTest extends TestCase {
 			->expects($this->any())
 			->method('getBackend')
 			->willReturn($backend);
+
+		$this->eventDispatcher->expects($this->never())
+			->method('dispatchTyped');
 
 		$this->assertEquals([], $this->api->editUser('UserToEdit', 'quota', '3042824')->getData());
 	}
@@ -2574,6 +2983,8 @@ class UsersControllerTest extends TestCase {
 			->expects($this->any())
 			->method('getBackend')
 			->willReturn($backend);
+
+		$this->expectAuditEvent('users.user.account_updated', ['userId' => 'UserToEdit', 'field' => 'language'], 'Account of user "%s" was changed: %s');
 
 		$this->assertEquals([], $this->api->editUser('UserToEdit', 'language', 'de')->getData());
 	}
@@ -2840,6 +3251,9 @@ class UsersControllerTest extends TestCase {
 		$targetUser->expects($this->once())->method('setDisplayName')->with('New Name')->willReturn(true);
 		$targetUser->expects($this->once())->method('setSystemEMailAddress')->with('new@example.com');
 
+		$this->eventDispatcher->expects($this->never())
+			->method('dispatchTyped');
+
 		$result = $this->api->editUserMultiField('targetuser', displayName: 'New Name', email: 'new@example.com');
 
 		$this->assertInstanceOf(DataResponse::class, $result);
@@ -2889,6 +3303,9 @@ class UsersControllerTest extends TestCase {
 
 		$targetUser->expects($this->never())->method('setDisplayName');
 		$targetUser->expects($this->never())->method('setPassword');
+
+		$this->eventDispatcher->expects($this->never())
+			->method('dispatchTyped');
 
 		$result = $this->api->editUserMultiField('targetuser');
 
@@ -3233,7 +3650,7 @@ class UsersControllerTest extends TestCase {
 		$this->assertArrayHasKey('language', $result->getData()['errors']);
 	}
 
-	public function testEditUserMultiFieldClearDisplayNameResetsToUserId(): void {
+	public function testEditUserMultiFieldClearDisplayName(): void {
 		$currentUser = $this->createMock(IUser::class);
 		$currentUser->method('getUID')->willReturn('admin');
 		$this->userSession->method('getUser')->willReturn($currentUser);
@@ -3251,11 +3668,205 @@ class UsersControllerTest extends TestCase {
 		$subAdmin = $this->createMock(ISubAdmin::class);
 		$this->groupManager->method('getSubAdmin')->willReturn($subAdmin);
 
-		// Clearing display name (empty string) should reset to userId
-		$targetUser->expects($this->once())->method('setDisplayName')->with('targetuser')->willReturn(true);
+		$targetUser->expects($this->once())->method('setDisplayName')->with('')->willReturn(true);
 
 		$result = $this->api->editUserMultiField('targetuser', displayName: '');
 		$this->assertSame(Http::STATUS_OK, $result->getStatus());
+	}
+
+	public function testEditUserMultiFieldByAdminIsAudited(): void {
+		$currentUser = $this->createMock(IUser::class);
+		$currentUser->method('getUID')->willReturn('admin');
+		$this->userSession->method('getUser')->willReturn($currentUser);
+
+		$targetUser = $this->createMock(IUser::class);
+		$targetUser->method('getUID')->willReturn('targetuser');
+		$targetUser->method('getBackend')->willReturn($this->createMock(UserInterface::class));
+		$this->userManager->method('get')->with('targetuser')->willReturn($targetUser);
+
+		$this->groupManager->method('isAdmin')->with('admin')->willReturn(true);
+		$this->groupManager->method('isDelegatedAdmin')->willReturn(false);
+		$this->groupManager->method('getSubAdmin')->willReturn($this->createMock(ISubAdmin::class));
+		$this->l10nFactory->method('languageExists')->willReturn(true);
+
+		$this->expectAuditEvent('users.user.account_updated', ['userId' => 'targetuser', 'field' => 'language'], 'Account of user "%s" was changed: %s');
+
+		$result = $this->api->editUserMultiField('targetuser', quota: 'default', language: 'de');
+		$this->assertSame(Http::STATUS_OK, $result->getStatus());
+	}
+
+	public function testEditUserMultiValueByAdminIsAudited(): void {
+		$currentUser = $this->createMock(IUser::class);
+		$currentUser->method('getUID')->willReturn('admin');
+		$this->userSession->method('getUser')->willReturn($currentUser);
+
+		$targetUser = $this->createMock(IUser::class);
+		$targetUser->method('getUID')->willReturn('targetuser');
+		$this->userManager->method('get')->with('targetuser')->willReturn($targetUser);
+
+		$this->groupManager->method('isAdmin')->with('admin')->willReturn(true);
+		$this->groupManager->method('getSubAdmin')->willReturn($this->createMock(ISubAdmin::class));
+
+		$collection = $this->createMock(IAccountPropertyCollection::class);
+		$collection->expects($this->once())
+			->method('removePropertyByValue')
+			->with('old@example.com');
+		$account = $this->createMock(IAccount::class);
+		$account->method('getPropertyCollection')->willReturn($collection);
+		$this->accountManager->method('getAccount')->willReturn($account);
+		$this->accountManager->expects($this->once())
+			->method('updateAccount')
+			->with($account);
+
+		$this->expectAuditEvent('users.user.account_updated', ['userId' => 'targetuser', 'field' => IAccountManager::COLLECTION_EMAIL], 'Account of user "%s" was changed: %s');
+
+		$this->api->editUserMultiValue('targetuser', IAccountManager::COLLECTION_EMAIL, 'old@example.com', '');
+	}
+
+	public static function dataEditUserMultiValueAddEmailVerification(): array {
+		return [
+			'user adds own address' => ['bob', 'bob', false, '', 'alice@example.com', false],
+			'user re-adds own address' => ['bob', 'bob', false, 'alice@example.com', 'alice@example.com', false],
+			'admin adds own address' => ['admin', 'admin', true, '', 'admin2@example.com', false],
+			'admin adds address for other user' => ['admin', 'bob', true, '', 'bob2@example.com', true],
+			'admin replaces address for other user' => ['admin', 'bob', true, 'old@example.com', 'bob2@example.com', true],
+			'subadmin adds address for user in their group' => ['subadmin', 'bob', false, '', 'bob2@example.com', true],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataEditUserMultiValueAddEmailVerification')]
+	public function testEditUserMultiValueAddEmailVerification(string $currentUid, string $targetUid, bool $isAdmin, string $key, string $value, bool $expectVerified): void {
+		$currentUser = $this->createMock(IUser::class);
+		$currentUser->method('getUID')->willReturn($currentUid);
+		$this->userSession->method('getUser')->willReturn($currentUser);
+
+		$targetUser = $currentUid === $targetUid ? $currentUser : $this->createMock(IUser::class);
+		$targetUser->method('getUID')->willReturn($targetUid);
+		$targetUser->method('canEditProperty')->willReturn(true);
+		$this->userManager->method('get')->with($targetUid)->willReturn($targetUser);
+
+		$this->groupManager->method('isAdmin')->willReturnCallback(fn (string $uid): bool => $isAdmin && $uid === $currentUid);
+		$this->groupManager->method('isDelegatedAdmin')->willReturn(false);
+		$subAdmin = $this->createMock(ISubAdmin::class);
+		$subAdmin->method('isUserAccessible')->willReturnCallback(fn (IUser $a, IUser $b): bool => $a->getUID() === $b->getUID() || $a->getUID() === 'subadmin');
+		$this->groupManager->method('getSubAdmin')->willReturn($subAdmin);
+
+		$property = $this->createMock(IAccountProperty::class);
+		$property->expects($expectVerified ? $this->once() : $this->never())
+			->method('setLocallyVerified')
+			->with(IAccountManager::VERIFIED);
+		$collection = $this->createMock(IAccountPropertyCollection::class);
+		$collection->expects($this->once())->method('removePropertyByValue')->with($key);
+		$added = false;
+		$collection->expects($this->once())->method('addPropertyWithDefaults')->with($value)
+			->willReturnCallback(function () use (&$added, $collection) {
+				$added = true;
+				return $collection;
+			});
+		$collection->method('getPropertyByValue')->willReturnCallback(function (string $v) use (&$added, $value, $property) {
+			return $added && $v === $value ? $property : null;
+		});
+		$account = $this->createMock(IAccount::class);
+		$account->method('getPropertyCollection')->willReturn($collection);
+		$this->accountManager->method('getAccount')->willReturn($account);
+		$this->accountManager->expects($this->once())->method('updateAccount')->with($account);
+
+		$this->api->editUserMultiValue($targetUid, IAccountManager::COLLECTION_EMAIL, $key, $value);
+	}
+
+	public function testEditUserMultiValueRejectsExistingAddress(): void {
+		$currentUser = $this->createMock(IUser::class);
+		$currentUser->method('getUID')->willReturn('admin');
+		$this->userSession->method('getUser')->willReturn($currentUser);
+
+		$targetUser = $this->createMock(IUser::class);
+		$targetUser->method('getUID')->willReturn('bob');
+		$this->userManager->method('get')->with('bob')->willReturn($targetUser);
+
+		$this->groupManager->method('isAdmin')->willReturnCallback(fn (string $uid): bool => $uid === 'admin');
+		$this->groupManager->method('isDelegatedAdmin')->willReturn(false);
+		$this->groupManager->method('getSubAdmin')->willReturn($this->createMock(ISubAdmin::class));
+
+		$collection = $this->createMock(IAccountPropertyCollection::class);
+		$collection->method('getPropertyByValue')
+			->with('existing@example.com')
+			->willReturn($this->createMock(IAccountProperty::class));
+		$collection->expects($this->never())->method('removePropertyByValue');
+		$collection->expects($this->never())->method('addPropertyWithDefaults');
+		$account = $this->createMock(IAccount::class);
+		$account->method('getPropertyCollection')->willReturn($collection);
+		$this->accountManager->method('getAccount')->willReturn($account);
+		$this->accountManager->expects($this->never())->method('updateAccount');
+
+		$this->expectException(OCSException::class);
+		$this->expectExceptionCode(101);
+		$this->api->editUserMultiValue('bob', IAccountManager::COLLECTION_EMAIL, 'old@example.com', 'Existing@example.com ');
+	}
+
+	public function testEditUserPasswordByAdminIsNotAuditedAsAccountUpdate(): void {
+		$loggedInUser = $this->createMock(IUser::class);
+		$loggedInUser->method('getUID')->willReturn('admin');
+		$this->userSession->method('getUser')->willReturn($loggedInUser);
+
+		$targetUser = $this->createMock(IUser::class);
+		$targetUser->method('getUID')->willReturn('targetuser');
+		$targetUser->method('canChangePassword')->willReturn(true);
+		$targetUser->method('getBackend')->willReturn($this->createMock(UserInterface::class));
+		$targetUser->expects($this->once())
+			->method('setPassword')
+			->with('NewPassword');
+		$this->userManager->method('get')->with('targetuser')->willReturn($targetUser);
+
+		$this->groupManager->method('isAdmin')->with('admin')->willReturn(true);
+		$this->groupManager->method('getSubAdmin')->willReturn($this->createMock(ISubAdmin::class));
+
+		$this->eventDispatcher->expects($this->never())
+			->method('dispatchTyped');
+
+		$this->api->editUser('targetuser', 'password', 'NewPassword');
+	}
+
+	public static function dataWipeUserDevices(): array {
+		return [
+			'tokens marked for wipe' => [true],
+			'no wipeable tokens' => [false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataWipeUserDevices')]
+	public function testWipeUserDevices(bool $marked): void {
+		$loggedInUser = $this->createMock(IUser::class);
+		$loggedInUser->method('getUID')->willReturn('admin');
+		$this->userSession->method('getUser')->willReturn($loggedInUser);
+
+		$targetUser = $this->createMock(IUser::class);
+		$targetUser->method('getUID')->willReturn('targetuser');
+		$this->userManager->method('get')->with('targetuser')->willReturn($targetUser);
+
+		$this->groupManager->method('isAdmin')->willReturnCallback(fn (string $uid): bool => $uid === 'admin');
+		$this->groupManager->method('getSubAdmin')->willReturn($this->createMock(ISubAdmin::class));
+
+		$this->remoteWipe->expects($this->once())
+			->method('markAllTokensForWipe')
+			->with($targetUser)
+			->willReturn($marked);
+
+		if ($marked) {
+			$this->expectAuditEvent('auth.remote_wipe.requested', ['userId' => 'targetuser'], 'Remote wipe was requested for all devices of user "%s"');
+		} else {
+			$this->eventDispatcher->expects($this->never())
+				->method('dispatchTyped');
+		}
+
+		$this->api->wipeUserDevices('targetuser');
+	}
+
+	private function expectAuditEvent(string $operation, array $parameters, string $message): void {
+		$this->eventDispatcher->expects($this->once())
+			->method('dispatchTyped')
+			->with($this->callback(fn (CriticalActionPerformedEvent $event): bool => $event->getOperation() === $operation
+				&& $event->getParameters() === $parameters
+				&& $event->getLogMessage() === $message));
 	}
 
 	public function testDeleteUserNotExistingUser(): void {
@@ -3795,6 +4406,11 @@ class UsersControllerTest extends TestCase {
 			->with($loggedInUser, $targetGroup)
 			->willReturn(true);
 
+		$subAdminManager->expects($this->once())
+			->method('isUserAccessible')
+			->with($loggedInUser, $targetUser)
+			->willReturn(true);
+
 		$this->groupManager->expects($this->once())
 			->method('getSubAdmin')
 			->willReturn($subAdminManager);
@@ -3813,6 +4429,61 @@ class UsersControllerTest extends TestCase {
 			->willReturn($loggedInUser);
 
 		$this->assertEquals(new DataResponse(), $this->api->addToGroup('TargetUser', 'GroupToAddTo'));
+	}
+
+	public function testAddInvisibleUserToGroupFailAsSubadmin(): void {
+		$targetUser = $this->createMock(IUser::class);
+		$loggedInUser = $this->createMock(IUser::class);
+		$loggedInUser
+			->expects($this->exactly(2))
+			->method('getUID')
+			->willReturn('subadmin');
+
+		$targetGroup = $this->createMock(IGroup::class);
+
+		$this->groupManager
+			->expects($this->once())
+			->method('get')
+			->with('GroupToAddTo')
+			->willReturn($targetGroup);
+
+		$subAdminManager = $this->createMock(SubAdmin::class);
+		$subAdminManager
+			->expects($this->once())
+			->method('isSubAdminOfGroup')
+			->with($loggedInUser, $targetGroup)
+			->willReturn(true);
+
+		$subAdminManager
+			->expects($this->once())
+			->method('isUserAccessible')
+			->with($loggedInUser, $targetUser)
+			->willReturn(false);
+
+		$this->groupManager
+			->expects($this->once())
+			->method('getSubAdmin')
+			->willReturn($subAdminManager);
+		$this->groupManager
+			->expects($this->once())
+			->method('isAdmin')
+			->with('subadmin')
+			->willReturn(false);
+
+		$this->userManager
+			->expects($this->once())
+			->method('get')
+			->with('TargetUser')
+			->willReturn($targetUser);
+
+		$this->userSession
+			->expects($this->once())
+			->method('getUser')
+			->willReturn($loggedInUser);
+
+		$this->expectException(OCSException::class);
+		$this->expectExceptionCode(104);
+		$this->api->addToGroup('TargetUser', 'GroupToAddTo');
 	}
 
 	public function testAddToGroupSuccessAsAdmin(): void {
@@ -4512,6 +5183,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -4606,6 +5278,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -4836,6 +5509,8 @@ class UsersControllerTest extends TestCase {
 			->method('sendMail')
 			->with($targetUser, $emailTemplate);
 
+		$this->expectAuditEvent('users.user.welcome_email_sent', ['userId' => 'user-id'], 'Welcome email was sent to user "%s"');
+
 		$this->api->resendWelcomeMessage('UserToGet');
 	}
 
@@ -5047,7 +5722,10 @@ class UsersControllerTest extends TestCase {
 		$this->assertEquals($expectedResp, $this->api->getEditableFields('userId'));
 	}
 
-	private function mockAccount($targetUser, $accountProperties) {
+	/**
+	 * @param array<string, string> $additionalMails email address => locally verified state
+	 */
+	private function mockAccount($targetUser, $accountProperties, array $additionalMails = []) {
 		$mockedProperties = [];
 
 		foreach ($accountProperties as $propertyName => $data) {
@@ -5057,12 +5735,81 @@ class UsersControllerTest extends TestCase {
 			$mockedProperties[] = [$propertyName, $mockedProperty];
 		}
 
+		$mailProperties = [];
+		foreach ($additionalMails as $email => $verified) {
+			$mailProperty = $this->createMock(IAccountProperty::class);
+			$mailProperty->method('getValue')->willReturn($email);
+			$mailProperty->method('getLocallyVerified')->willReturn($verified);
+			$mailProperties[] = $mailProperty;
+		}
+		$mailCollection = $this->createMock(IAccountPropertyCollection::class);
+		$mailCollection->method('getProperties')->willReturn($mailProperties);
+
 		$account = $this->createMock(IAccount::class);
 		$account->method('getProperty')
 			->willReturnMap($mockedProperties);
+		$account->method('getPropertyCollection')
+			->with(IAccountManager::COLLECTION_EMAIL)
+			->willReturn($mailCollection);
 
 		$this->accountManager->expects($this->any())->method('getAccount')
 			->with($targetUser)
 			->willReturn($account);
+	}
+
+	public function testFillStorageInfoCountsOnlyUserFiles(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('alice');
+		$user->method('getQuota')->willReturn('10 MB');
+
+		$rootEntry = $this->createMock(ICacheEntry::class);
+		$rootEntry->method('getSize')->willReturn(10485760);
+		$filesEntry = $this->createMock(ICacheEntry::class);
+		$filesEntry->method('getSize')->willReturn(3145728);
+		// On object store the home root also includes trashbin, versions and uploads
+		$cache = $this->createMock(ICache::class);
+		$cache->method('get')->willReturnMap([
+			['', $rootEntry],
+			['files', $filesEntry],
+		]);
+		$storage = $this->createMock(IStorage::class);
+		$storage->method('getCache')->willReturn($cache);
+		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->method('getStorage')->willReturn($storage);
+		$userFolder->method('getInternalPath')->willReturn('files');
+		$this->rootFolder->method('getUserFolder')->with('alice')->willReturn($userFolder);
+
+		$api = new UsersController(
+			'provisioning_api',
+			$this->request,
+			$this->userManager,
+			$this->config,
+			$this->groupManager,
+			$this->userSession,
+			$this->accountManager,
+			$this->subAdminManager,
+			$this->l10nFactory,
+			$this->rootFolder,
+			$this->urlGenerator,
+			$this->logger,
+			$this->newUserMailHelper,
+			$this->secureRandom,
+			$this->remoteWipe,
+			$this->knownUserService,
+			$this->eventDispatcher,
+			$this->phoneNumberUtil,
+			$this->appManager,
+			$this->appConfig,
+			$this->groupDisplayNameCache,
+			Server::get(ISetupManager::class),
+		);
+
+		$this->assertSame([
+			'free' => 7340032,
+			'used' => 3145728,
+			'total' => 10485760,
+			'relative' => 30.0,
+			'quota' => 10485760,
+		], self::invokePrivate($api, 'fillStorageInfo', [$user]));
 	}
 }

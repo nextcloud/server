@@ -12,8 +12,10 @@ namespace Test\Template;
 use OC\AppConfig;
 use OC\Files\AppData\AppData;
 use OC\Files\AppData\Factory;
+use OC\Template\AssetsManifest;
 use OC\Template\CSSResourceLocator;
 use OCA\Theming\ThemingDefaults;
+use OCP\App\AppPathNotFoundException;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Files\IAppData;
@@ -56,9 +58,7 @@ class CSSResourceLocatorTest extends \Test\TestCase {
 			$this->logger,
 			$this->createMock(IConfig::class),
 			Server::get(IAppManager::class),
-			'theme',
-			['core' => 'map'],
-			['3rd' => 'party'],
+			new AssetsManifest($this->cacheFactory, $this->config),
 		);
 	}
 
@@ -119,5 +119,156 @@ class CSSResourceLocatorTest extends \Test\TestCase {
 		array_pop(\OC::$APPSROOTS);
 		unlink($new_apps_path_symlink);
 		$this->rrmdir($new_apps_path);
+	}
+
+	private function manifestLocator(string $manifest = 'manifest.json', ?IConfig $config = null): CSSResourceLocator {
+		$manifestPath = \OC::$SERVERROOT . '/tests/lib/Template/data/assets-manifest/' . $manifest;
+		return new class($this->logger, $config ?? $this->createMock(IConfig::class), Server::get(IAppManager::class), new AssetsManifest($this->cacheFactory, $this->config), $manifestPath) extends CSSResourceLocator {
+			public function __construct(
+				$logger,
+				$config,
+				$appManager,
+				$assetsManifest,
+				private string $manifestPath,
+			) {
+				parent::__construct($logger, $config, $appManager, $assetsManifest);
+			}
+
+			#[\Override]
+			protected function getAssetsManifestPath(): string {
+				return $this->manifestPath;
+			}
+		};
+	}
+
+	private function resourceFiles(CSSResourceLocator $locator): array {
+		return array_map(static fn (array $resource) => $resource[2], $locator->getResources());
+	}
+
+	public function testStyleOfManifestEntryResolvesClosureCss(): void {
+		$locator = $this->manifestLocator();
+		$locator->find(['app/css/main']);
+
+		$this->assertSame(
+			['dist/base.css', 'dist/shared.css', 'dist/lazy.css', 'dist/app-main.css'],
+			$this->resourceFiles($locator),
+		);
+		$this->assertTrue($locator->isManifestCss(\OC::$SERVERROOT, 'dist/base.css'));
+	}
+
+	public function testScriptSlotEmitsEntryCssInPlace(): void {
+		$first = \OC::$SERVERROOT . '/dist/testcssapp-first.css';
+		$last = \OC::$SERVERROOT . '/dist/testcssapp-last.css';
+		touch($first);
+		touch($last);
+		try {
+			$locator = $this->manifestLocator();
+			$locator->find(['testcssapp/css/first', 'app/js/main', 'testcssapp/css/last']);
+
+			$this->assertSame(
+				['dist/testcssapp-first.css', 'dist/base.css', 'dist/shared.css', 'dist/lazy.css', 'dist/app-main.css', 'dist/testcssapp-last.css'],
+				$this->resourceFiles($locator),
+			);
+			$this->assertFalse($locator->isManifestCss(\OC::$SERVERROOT, 'dist/testcssapp-first.css'));
+		} finally {
+			unlink($first);
+			unlink($last);
+		}
+	}
+
+	public function testManifestCssIsAppendedOncePerPage(): void {
+		$locator = $this->manifestLocator();
+		$locator->find(['app/js/main', 'app/css/main', 'other/js/entry']);
+
+		$this->assertSame(
+			['dist/base.css', 'dist/shared.css', 'dist/lazy.css', 'dist/app-main.css', 'dist/other.css'],
+			$this->resourceFiles($locator),
+		);
+	}
+
+	public function testScriptSlotWithoutEntryAddsNothing(): void {
+		$this->logger->expects($this->never())->method('error');
+
+		$locator = $this->manifestLocator();
+		$locator->find(['unknownapp/js/script']);
+
+		$this->assertSame([], $locator->getResources());
+	}
+
+	public function testScriptSlotFallsBackToEntryCssWithoutManifest(): void {
+		$distFile = \OC::$SERVERROOT . '/dist/testcssapp-test.css';
+		touch($distFile);
+		try {
+			$locator = $this->manifestLocator('nope.json');
+			// the style of the same entry resolves to the same file
+			$locator->find(['testcssapp/js/test', 'testcssapp/css/test']);
+
+			$this->assertSame(['dist/testcssapp-test.css'], $this->resourceFiles($locator));
+			$this->assertFalse($locator->isManifestCss(\OC::$SERVERROOT, 'dist/testcssapp-test.css'));
+		} finally {
+			unlink($distFile);
+		}
+	}
+
+	public function testThemeOverridesStyleOfScriptEntry(): void {
+		$theme = 'test-theme-' . $this->randomString();
+		$themeDir = \OC::$SERVERROOT . '/themes/' . $theme;
+		mkdir($themeDir . '/app/css', 0777, true);
+		mkdir($themeDir . '/unknownapp/css', 0777, true);
+		touch($themeDir . '/app/css/main.css');
+		touch($themeDir . '/unknownapp/css/script.css');
+		try {
+			$config = $this->createMock(IConfig::class);
+			$config->method('getSystemValueString')->willReturnMap([['theme', '', $theme]]);
+
+			$locator = $this->manifestLocator('manifest.json', $config);
+			$locator->find(['app/js/main', 'app/css/main', 'unknownapp/js/script']);
+
+			// the theme stylesheet of the entry is found once, a script without entry gets none
+			$this->assertSame(
+				['dist/base.css', 'dist/shared.css', 'dist/lazy.css', 'dist/app-main.css', 'themes/' . $theme . '/app/css/main.css'],
+				$this->resourceFiles($locator),
+			);
+		} finally {
+			$this->rrmdir($themeDir);
+		}
+	}
+
+	private function appManifestLocator(): CSSResourceLocator {
+		$appManager = $this->createMock(IAppManager::class);
+		$appManager->method('getAppPath')->willReturnCallback(fn (string $app) => $app === 'myapp'
+			? \OC::$SERVERROOT . '/tests/lib/Template/data/assets-manifest/apps/myapp'
+			: throw new AppPathNotFoundException());
+		$appManager->method('getAppWebPath')->willReturnCallback(fn (string $app) => $app === 'myapp'
+			? '/custom_apps/myapp'
+			: throw new AppPathNotFoundException());
+		return new CSSResourceLocator(
+			$this->logger,
+			$this->createMock(IConfig::class),
+			$appManager,
+			new AssetsManifest($this->cacheFactory, $this->config),
+		);
+	}
+
+	public function testScriptSlotOfAppEntryEmitsAppManifestCss(): void {
+		$appPath = realpath(\OC::$SERVERROOT . '/tests/lib/Template/data/assets-manifest/apps/myapp');
+		$locator = $this->appManifestLocator();
+		$locator->find(['myapp/js/myapp-main', 'myapp/css/myapp-main']);
+
+		// the style of the entry resolves to the same stylesheets, so they are only added once
+		$this->assertSame([
+			[$appPath, '/custom_apps/myapp', 'css/shared.chunk.css'],
+			[$appPath, '/custom_apps/myapp', 'css/main.chunk.css'],
+		], $locator->getResources());
+		$this->assertTrue($locator->isManifestCss($appPath, 'css/main.chunk.css'));
+	}
+
+	public function testAppStyleWithoutManifestEntryIsLoadedFromAppDirectory(): void {
+		$appPath = realpath(\OC::$SERVERROOT . '/tests/lib/Template/data/assets-manifest/apps/myapp');
+		$locator = $this->appManifestLocator();
+		$locator->find(['myapp/js/other', 'myapp/css/custom']);
+
+		$this->assertSame([[$appPath, '/custom_apps/myapp', 'css/custom.css']], $locator->getResources());
+		$this->assertFalse($locator->isManifestCss($appPath, 'css/custom.css'));
 	}
 }

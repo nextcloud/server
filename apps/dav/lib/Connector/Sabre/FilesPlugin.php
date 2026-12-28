@@ -30,6 +30,7 @@ use OCP\IPreview;
 use OCP\IRequest;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
+use OCP\OCM\Permissions;
 use OCP\User\Exceptions\UserNotFoundException;
 use Sabre\DAV\Exception\Forbidden;
 use Sabre\DAV\Exception\NotFound;
@@ -148,7 +149,8 @@ class FilesPlugin extends ServerPlugin {
 		$this->server->on('propPatch', [$this, 'handleUpdateProperties']);
 		$this->server->on('afterBind', [$this, 'sendFileIdHeader']);
 		$this->server->on('afterWriteContent', [$this, 'sendFileIdHeader']);
-		$this->server->on('afterMethod:GET', [$this,'httpGet']);
+		// Late, so that httpGet only adds its Content-Disposition when no other plugin set one
+		$this->server->on('afterMethod:GET', [$this, 'httpGet'], 200);
 		$this->server->on('afterMethod:GET', [$this, 'handleDownloadToken']);
 		$this->server->on('afterResponse', function ($request, ResponseInterface $response): void {
 			$body = $response->getBody();
@@ -349,7 +351,7 @@ class FilesPlugin extends ServerPlugin {
 				$ncPermissions = $node->getSharePermissions(
 					$user->getUID()
 				);
-				$ocmPermissions = $this->ncPermissions2ocmPermissions($ncPermissions);
+				$ocmPermissions = Permissions::fromNextcloud($ncPermissions);
 				return json_encode($ocmPermissions, JSON_THROW_ON_ERROR);
 			});
 
@@ -566,31 +568,6 @@ class FilesPlugin extends ServerPlugin {
 				$propFind->handle(self::SUBFOLDER_COUNT_PROPERTYNAME, $nbFolders);
 			}
 		}
-	}
-
-	/**
-	 * translate Nextcloud permissions to OCM Permissions
-	 *
-	 * @param $ncPermissions
-	 * @return array
-	 */
-	protected function ncPermissions2ocmPermissions($ncPermissions) {
-		$ocmPermissions = [];
-
-		if ($ncPermissions & Constants::PERMISSION_SHARE) {
-			$ocmPermissions[] = 'share';
-		}
-
-		if ($ncPermissions & Constants::PERMISSION_READ) {
-			$ocmPermissions[] = 'read';
-		}
-
-		if (($ncPermissions & Constants::PERMISSION_CREATE)
-			|| ($ncPermissions & Constants::PERMISSION_UPDATE)) {
-			$ocmPermissions[] = 'write';
-		}
-
-		return $ocmPermissions;
 	}
 
 	/**

@@ -8,9 +8,14 @@ import type { IAppstoreApp, IAppstoreExApp } from '../apps.d.ts'
 
 import { mdiCheck, mdiInformationOutline, mdiUpdate, mdiWeb } from '@mdi/js'
 import { getLanguage, t } from '@nextcloud/l10n'
-import { NcButton, NcDialog, NcIconSvgWrapper, NcLoadingIcon, NcNoteCard } from '@nextcloud/vue'
 import { computed, ref } from 'vue'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcDialog from '@nextcloud/vue/components/NcDialog'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import MarkdownPreview from './MarkdownPreview.vue'
+import { pinia } from '../store/pinia.ts'
 import { useUpdatesStore } from '../store/updates.ts'
 import logger from '../utils/logger.ts'
 
@@ -22,7 +27,7 @@ const emit = defineEmits<{
 	close: []
 }>()
 
-const store = useUpdatesStore()
+const store = useUpdatesStore(pinia)
 const showDetails = ref('')
 const isUpdating = ref(false)
 

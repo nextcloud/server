@@ -7,7 +7,7 @@
 <div class="section development-notice">
 	<p>
 		<a href="<?php p($_['reasons-use-nextcloud-pdf-link']); ?>" id="open-reasons-use-nextcloud-pdf" class="link-button" target="_blank">
-			<span class="icon-file-text" aria-hidden="true"></span>
+			<svg class="link-button__icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6,2A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2H6M6,4H13V9H18V20H6V4M8,12V14H16V12H8M8,16V18H13V16H8Z" /></svg>
 			<?php p($l->t('Reasons to use Nextcloud in your organization'));?>
 		</a>
 	</p>

@@ -115,4 +115,90 @@ class CommentsPropertiesPluginTest extends \Test\TestCase {
 			$this->assertSame($unread, 42);
 		}
 	}
+
+	public function testPreloadPropertiesBatchesCommentCounts(): void {
+		$user = $this->createMock(IUser::class);
+		$this->userSession->method('getUser')->willReturn($user);
+
+		$file = $this->createMock(File::class);
+		$file->method('getId')->willReturn(111);
+		$folder = $this->createMock(Directory::class);
+		$folder->method('getId')->willReturn(222);
+
+		$this->commentsManager->expects($this->once())
+			->method('getNumberOfCommentsForObjects')
+			->with('files', ['111', '222'])
+			->willReturn([111 => 3, 222 => 0]);
+		$this->commentsManager->expects($this->once())
+			->method('getNumberOfUnreadCommentsForObjects')
+			->with('files', ['111', '222'], $user)
+			->willReturn([111 => 2, 222 => 0]);
+		$this->commentsManager->expects($this->never())
+			->method('getNumberOfCommentsForObject');
+
+		$server = new Server($this->createMock(\Sabre\DAV\Tree::class));
+		$this->plugin->initialize($server);
+		$properties = [
+			CommentPropertiesPluginImplementation::PROPERTY_NAME_COUNT,
+			CommentPropertiesPluginImplementation::PROPERTY_NAME_UNREAD,
+		];
+		$server->emit('preloadProperties', [[$file, $folder], $properties]);
+
+		foreach ([[$file, 3, 2], [$folder, 0, 0]] as [$node, $count, $unread]) {
+			$propFind = new PropFind('/file', $properties, 0);
+			$this->plugin->handleGetProperties($propFind, $node);
+
+			$this->assertSame($count, $propFind->get(CommentPropertiesPluginImplementation::PROPERTY_NAME_COUNT));
+			$this->assertSame($unread, $propFind->get(CommentPropertiesPluginImplementation::PROPERTY_NAME_UNREAD));
+		}
+	}
+
+	public static function requestedCommentPropertyProvider(): array {
+		return [
+			'count only' => [CommentPropertiesPluginImplementation::PROPERTY_NAME_COUNT, true, false],
+			'unread only' => [CommentPropertiesPluginImplementation::PROPERTY_NAME_UNREAD, false, true],
+			'neither' => ['{DAV:}getetag', false, false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'requestedCommentPropertyProvider')]
+	public function testPreloadOnlyRequestedCommentProperties(
+		string $property,
+		bool $expectCount,
+		bool $expectUnread,
+	): void {
+		$user = $this->createMock(IUser::class);
+		$this->userSession->method('getUser')->willReturn($user);
+		$file = $this->createMock(File::class);
+		$file->method('getId')->willReturn(111);
+
+		$this->commentsManager->expects($expectCount ? $this->once() : $this->never())
+			->method('getNumberOfCommentsForObjects')
+			->willReturn([111 => 0]);
+		$this->commentsManager->expects($expectUnread ? $this->once() : $this->never())
+			->method('getNumberOfUnreadCommentsForObjects')
+			->willReturn([111 => 0]);
+
+		$server = new Server($this->createMock(\Sabre\DAV\Tree::class));
+		$this->plugin->initialize($server);
+		$server->emit('preloadProperties', [[$file], [$property]]);
+	}
+
+	public function testPreloadUnreadCommentsWithoutUser(): void {
+		$this->userSession->method('getUser')->willReturn(null);
+		$file = $this->createMock(File::class);
+		$file->method('getId')->willReturn(111);
+
+		$this->commentsManager->expects($this->never())
+			->method('getNumberOfUnreadCommentsForObjects');
+
+		$server = new Server($this->createMock(\Sabre\DAV\Tree::class));
+		$this->plugin->initialize($server);
+		$property = CommentPropertiesPluginImplementation::PROPERTY_NAME_UNREAD;
+		$server->emit('preloadProperties', [[$file], [$property]]);
+
+		$propFind = new PropFind('/file', [$property], 0);
+		$this->plugin->handleGetProperties($propFind, $file);
+		$this->assertSame(404, $propFind->getStatus($property));
+	}
 }

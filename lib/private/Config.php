@@ -135,13 +135,16 @@ class Config {
 	 *
 	 * @param string $key key
 	 * @param mixed $value value
+	 * @return bool True if config.php was changed, false if it already contained the value
 	 * @throws HintException
 	 */
-	public function setValue($key, $value) {
+	public function setValue($key, $value): bool {
 		if ($this->set($key, $value)) {
 			// Write changes
 			$this->writeData();
+			return true;
 		}
+		return false;
 	}
 
 	/**

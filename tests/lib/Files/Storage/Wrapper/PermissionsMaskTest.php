@@ -15,8 +15,8 @@ use OCP\Constants;
 use OCP\Files\Cache\IScanner;
 use OCP\Files\GenericFileException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 
-#[\PHPUnit\Framework\Attributes\Group('DB')]
 class PermissionsMaskTest extends \Test\Files\Storage\Storage {
 	/**
 	 * @var Temporary
@@ -47,6 +47,60 @@ class PermissionsMaskTest extends \Test\Files\Storage\Storage {
 		$storage = $this->getMaskedStorage(Constants::PERMISSION_ALL - Constants::PERMISSION_CREATE);
 		$this->assertFalse($storage->mkdir('foo'));
 		$this->assertFalse($storage->file_exists('foo'));
+	}
+
+	public static function dataRenamePartFile(): array {
+		$partialFileName = 'x.ocTransferId123.part';
+		return [
+			'renaming partial file in same directory' => [
+				'sourcePath' => $partialFileName,
+				'targetPath' => 'x',
+				'shouldSucceed' => true,
+			],
+			'renaming partial file for file uploaded in parent (part_file_in_storage=false) ' => [
+				'sourcePath' => '/A/' . $partialFileName,
+				'targetPath' => '/A/Share/x',
+				'shouldSucceed' => true,
+			],
+			'renaming partial file for file uploaded in ancestor (part_file_in_storage=false) ' => [
+				'sourcePath' => '/A/' . $partialFileName,
+				'targetPath' => '/A/B/C/Share/x',
+				'shouldSucceed' => true,
+			],
+			'renaming non-partial file in parent' => [
+				'sourcePath' => '/A/foo.ocTransferId123',
+				'targetPath' => '/A/Share/x',
+				'shouldSucceed' => false,
+			],
+			'renaming partial file into existing file' => [
+				'sourcePath' => '/A/' . $partialFileName,
+				'targetPath' => '/A/Share/x',
+				'shouldSucceed' => false,
+				'targetExisting' => true,
+			]
+		];
+	}
+	#[DataProvider(methodName: 'dataRenamePartFile')]
+	public function testRenamePartFile(string $sourcePath, string $targetPath, bool $shouldSucceed, bool $targetExisting = false): void {
+		$storage = $this->getMaskedStorage(Constants::PERMISSION_ALL - Constants::PERMISSION_UPDATE);
+		$directories = array_unique([ ...explode('/', dirname($sourcePath)), ...explode('/', dirname($targetPath)) ]);
+		$path = '';
+		foreach ($directories as $part) {
+			if (in_array($part, ['', '.'], true)) {
+				continue;
+			}
+			$path .= $part . '/';
+			$this->assertTrue($storage->mkdir($path));
+		}
+
+		$this->assertNotFalse($this->sourceStorage->file_put_contents($sourcePath, 'bar'));
+		$this->assertTrue($this->sourceStorage->file_exists($sourcePath));
+		if ($targetExisting) {
+			$this->assertNotFalse($this->sourceStorage->file_put_contents($targetPath, 'existing'));
+			$this->assertTrue($this->sourceStorage->file_exists($targetPath));
+		}
+
+		$this->assertEquals($shouldSucceed, $storage->rename($sourcePath, $targetPath), 'Renaming should ' . ($shouldSucceed ? '' : 'not ') . 'succeed');
 	}
 
 	public function testRmdirNoDelete(): void {
@@ -172,6 +226,7 @@ class PermissionsMaskTest extends \Test\Files\Storage\Storage {
 		$this->assertSame('old', $this->sourceStorage->file_get_contents('foo'));
 	}
 
+	#[Group('DB')]
 	public function testScanNewFiles(): void {
 		$storage = $this->getMaskedStorage(Constants::PERMISSION_READ + Constants::PERMISSION_CREATE);
 		$storage->file_put_contents('foo', 'bar');
@@ -181,6 +236,7 @@ class PermissionsMaskTest extends \Test\Files\Storage\Storage {
 		$this->assertEquals(Constants::PERMISSION_READ, $storage->getCache()->get('foo')->getPermissions());
 	}
 
+	#[Group('DB')]
 	public function testScanNewWrappedFiles(): void {
 		$storage = $this->getMaskedStorage(Constants::PERMISSION_READ + Constants::PERMISSION_CREATE);
 		$wrappedStorage = new Wrapper(['storage' => $storage]);
@@ -191,6 +247,7 @@ class PermissionsMaskTest extends \Test\Files\Storage\Storage {
 		$this->assertEquals(Constants::PERMISSION_READ, $storage->getCache()->get('foo')->getPermissions());
 	}
 
+	#[Group('DB')]
 	public function testScanNewFilesNested(): void {
 		$storage = $this->getMaskedStorage(Constants::PERMISSION_READ + Constants::PERMISSION_CREATE + Constants::PERMISSION_UPDATE);
 		$nestedStorage = new PermissionsMask([
@@ -206,6 +263,7 @@ class PermissionsMaskTest extends \Test\Files\Storage\Storage {
 		$this->assertEquals(Constants::PERMISSION_READ, $wrappedStorage->getCache()->get('foo')->getPermissions());
 	}
 
+	#[Group('DB')]
 	public function testScanUnchanged(): void {
 		$this->sourceStorage->mkdir('foo');
 		$this->sourceStorage->file_put_contents('foo/bar.txt', 'bar');
@@ -223,6 +281,7 @@ class PermissionsMaskTest extends \Test\Files\Storage\Storage {
 		$this->assertFalse($called);
 	}
 
+	#[Group('DB')]
 	public function testScanUnchangedWrapped(): void {
 		$this->sourceStorage->mkdir('foo');
 		$this->sourceStorage->file_put_contents('foo/bar.txt', 'bar');

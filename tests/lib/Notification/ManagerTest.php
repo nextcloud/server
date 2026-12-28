@@ -16,8 +16,11 @@ use OC\Notification\Manager;
 use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IUserManager;
+use OCP\Lockdown\ILockdownManager;
+use OCP\Notification\AlreadyProcessedException;
 use OCP\Notification\IManager;
 use OCP\Notification\INotification;
+use OCP\Notification\INotifier;
 use OCP\RichObjectStrings\IRichTextFormatter;
 use OCP\RichObjectStrings\IValidator;
 use OCP\Support\Subscription\IRegistry;
@@ -122,6 +125,7 @@ class ManagerTest extends TestCase {
 				$this->getAutoMock(LoggerInterface::class),
 				$this->getAutoMock(Coordinator::class),
 				$this->getAutoMock(IRichTextFormatter::class),
+				$this->getAutoMock(ILockdownManager::class),
 			])
 			->onlyMethods(['getApps'])
 			->getMock();
@@ -153,6 +157,7 @@ class ManagerTest extends TestCase {
 				$this->getAutoMock(LoggerInterface::class),
 				$this->getAutoMock(Coordinator::class),
 				$this->getAutoMock(IRichTextFormatter::class),
+				$this->getAutoMock(ILockdownManager::class),
 			])
 			->onlyMethods(['getApps'])
 			->getMock();
@@ -178,6 +183,7 @@ class ManagerTest extends TestCase {
 				$this->getAutoMock(LoggerInterface::class),
 				$this->getAutoMock(Coordinator::class),
 				$this->getAutoMock(IRichTextFormatter::class),
+				$this->getAutoMock(ILockdownManager::class),
 			])
 			->onlyMethods(['getApps'])
 			->getMock();
@@ -204,6 +210,7 @@ class ManagerTest extends TestCase {
 				$this->getAutoMock(LoggerInterface::class),
 				$this->getAutoMock(Coordinator::class),
 				$this->getAutoMock(IRichTextFormatter::class),
+				$this->getAutoMock(ILockdownManager::class),
 			])
 			->onlyMethods(['getApps'])
 			->getMock();
@@ -238,5 +245,44 @@ class ManagerTest extends TestCase {
 			->willReturn($userCount);
 
 		$this->assertSame($isFair, $this->manager->isFairUseOfFreePushService());
+	}
+
+	public static function dataPrepareAlreadyProcessed(): array {
+		return [
+			'file access' => [true, 1],
+			'no file access' => [false, 0],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataPrepareAlreadyProcessed')]
+	public function testPrepareAlreadyProcessed(bool $canAccessFilesystem, int $markProcessed): void {
+		$notification = $this->createMock(INotification::class);
+		$notifier = $this->createMock(INotifier::class);
+		$notifier->method('prepare')
+			->willThrowException(new AlreadyProcessedException());
+		$this->getAutoMock(ILockdownManager::class)->method('canAccessFilesystem')
+			->willReturn($canAccessFilesystem);
+
+		$manager = $this->getMockBuilder(Manager::class)
+			->setConstructorArgs([
+				$this->getAutoMock(IValidator::class),
+				$this->getAutoMock(IUserManager::class),
+				$this->getAutoMock(ICacheFactory::class),
+				$this->getAutoMock(IRegistry::class),
+				$this->getAutoMock(LoggerInterface::class),
+				$this->getAutoMock(Coordinator::class),
+				$this->getAutoMock(IRichTextFormatter::class),
+				$this->getAutoMock(ILockdownManager::class),
+			])
+			->onlyMethods(['getNotifiers', 'markProcessed'])
+			->getMock();
+		$manager->method('getNotifiers')
+			->willReturn([$notifier]);
+		$manager->expects($this->exactly($markProcessed))
+			->method('markProcessed')
+			->with($notification);
+
+		$this->expectException(AlreadyProcessedException::class);
+		$manager->prepare($notification, 'en');
 	}
 }

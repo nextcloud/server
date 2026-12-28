@@ -19,18 +19,11 @@
     "File copied" : "Fichier copié",
     "Tag assigned" : "Étiquette assignée",
     "Someone" : "Quelqu'un",
-    "%s created %s" : "%s créé %s",
-    "%s modified %s" : "%s modifié %s",
-    "%s deleted %s" : "%s supprimé %s",
-    "%s accessed %s" : "%s a consulté %s",
-    "%s renamed %s" : "%s renommé %s",
-    "%s copied %s" : "%s copié %s",
     "%1$s assigned %2$s to %3$s" : "%1$s assigné de %2$s à %3$s",
     "Operation #%s does not exist" : "L’opération #%s n’existe pas",
     "Entity %s is invalid" : "L'entité %s n'est pas valide",
     "Entity %s does not exist" : "L'entité %sn'existe pas",
     "No events are chosen." : "Aucun évènement a été choisi.",
-    "Entity %s has no event %s" : "L'entité %s n'a aucun évènement %s",
     "The provided operation data is too long" : "Les données d'exploitation fournies sont trop longues",
     "Operation %s is invalid" : "L’opération %s est invalide",
     "Operation %s does not exist" : "L’opération %s n’existe pas",
@@ -126,6 +119,13 @@
     "Request user agent" : "Client utilisé pour la requête",
     "Group membership" : "Membre du groupe",
     "is member of" : "est membre de",
-    "is not member of" : "n’est pas membre de"
+    "is not member of" : "n’est pas membre de",
+    "%s created %s" : "%s créé %s",
+    "%s modified %s" : "%s modifié %s",
+    "%s deleted %s" : "%s supprimé %s",
+    "%s accessed %s" : "%s a consulté %s",
+    "%s renamed %s" : "%s renommé %s",
+    "%s copied %s" : "%s copié %s",
+    "Entity %s has no event %s" : "L'entité %s n'a aucun évènement %s"
 },"pluralForm" :"nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }
