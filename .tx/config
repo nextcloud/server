@@ -1,6 +1,6 @@
 [main]
 host     = https://www.transifex.com
-lang_map = fi_FI: fi, hu_HU: hu, nb_NO: nb, sk_SK: sk, th_TH: th, ja_JP: ja, bg_BG: bg, cs_CZ: cs
+lang_map = fi_FI: fi, hu_HU: hu, nb_NO: nb, sk_SK: sk, th_TH: th, ja_JP: ja, bg_BG: bg, cs_CZ: cs, sr@latin: sr_Latn
 
 [o:nextcloud:p:nextcloud:r:admin_audit]
 file_filter = translationfiles/<lang>/admin_audit.po
