@@ -74,6 +74,9 @@ class FileUtils {
 	public function getNode(string $fileInput): ?Node {
 		if (is_numeric($fileInput)) {
 			$id = (int)$fileInput;
+			if ($id <= 0) {
+				return null;
+			}
 			$mounts = $this->userMountCache->getMountsForFileId($id);
 			if ($mounts) {
 				$mount = reset($mounts);
