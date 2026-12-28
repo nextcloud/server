@@ -380,6 +380,7 @@ class SetupManager implements ISetupManager {
 				$homeMount->getStorage()->getScanner()->scan('');
 				$this->eventLogger->end('fs:setup:user:home:scan');
 			}
+			$this->ensureFilesFolder($user, $homeMount, $isHomeScanned);
 			$this->eventLogger->end('fs:setup:user:home');
 
 			$event = new UserHomeSetupEvent($user, $homeMount);
@@ -399,6 +400,23 @@ class SetupManager implements ISetupManager {
 		$this->listenForNewMountProviders();
 
 		$this->eventLogger->end('fs:setup:user:onetime');
+	}
+
+	/**
+	 * Creates the files folder of a home storage that does not have one yet.
+	 *
+	 * A home mount from the mount cache is only checked when the cached mounts
+	 * of the user were updated in the same request.
+	 */
+	private function ensureFilesFolder(IUser $user, IMountPoint $homeMount, bool $isHomeCached): void {
+		if ($isHomeCached && !isset($this->usersMountsUpdated[$user->getUID()])) {
+			return;
+		}
+
+		$storage = $homeMount->getStorage();
+		if ($storage !== null && !$storage->file_exists('files')) {
+			$storage->mkdir('files');
+		}
 	}
 
 	/**

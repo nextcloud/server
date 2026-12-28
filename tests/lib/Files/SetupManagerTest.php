@@ -272,6 +272,45 @@ class SetupManagerTest extends TestCase {
 		$this->setupManager->setupForPath($this->path, false);
 	}
 
+	#[TestWith([false, true])]
+	#[TestWith([true, false])]
+	public function testSetupForUserCreatesMissingFilesFolder(bool $hasFilesFolder, bool $expectCreation): void {
+		$homeMount = $this->getHomeMountWithFilesFolder($hasFilesFolder, $expectCreation);
+		$this->mountProviderCollection->method('getHomeMountForUser')->willReturn($homeMount);
+
+		$this->setupManager->setupForUser($this->user);
+	}
+
+	#[TestWith([true])]
+	#[TestWith([false])]
+	public function testSetupForPathCreatesMissingFilesFolderAfterMountUpdate(bool $mountsUpdated): void {
+		$cachedMount = $this->getCachedMountInfo("/{$this->userId}/", 42);
+		$cachedMount->method('getStorageId')->willReturn(10);
+		$this->userMountCache->method('getMountForPath')->willReturn($cachedMount);
+		$this->fileAccess->method('getByFileId')->willReturn($this->createMock(CacheEntry::class));
+		$homeMount = $this->getHomeMountWithFilesFolder(false, $mountsUpdated);
+		$homeMount->method('getNumericStorageId')->willReturn(10);
+		$this->mountProviderCollection->method('getHomeMountForUser')->willReturn($homeMount);
+		if ($mountsUpdated) {
+			(new \ReflectionProperty(SetupManager::class, 'usersMountsUpdated'))
+				->setValue($this->setupManager, [$this->userId => true]);
+		}
+
+		$this->setupManager->setupForPath($this->path);
+	}
+
+	private function getHomeMountWithFilesFolder(bool $hasFilesFolder, bool $expectCreation): IMountPoint&MockObject {
+		$storage = $this->createMock(Storage::class);
+		$storage->method('file_exists')->with('files')->willReturn($hasFilesFolder);
+		$storage->expects($expectCreation ? $this->once() : $this->never())
+			->method('mkdir')
+			->with('files');
+		$homeMount = $this->createMock(IMountPoint::class);
+		$homeMount->method('getStorage')->willReturn($storage);
+		$homeMount->method('getStorageRootId')->willReturn(42);
+		return $homeMount;
+	}
+
 	#[TestWith(['/'])]
 	#[TestWith(['/files/'])]
 	public function testSetupForPathUsesMountAddedDuringHomeSetup(string $previousMountPoint): void {
