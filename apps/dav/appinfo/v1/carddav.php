@@ -23,6 +23,7 @@ use OCA\DAV\Connector\Sabre\ExceptionLoggerPlugin;
 use OCA\DAV\Connector\Sabre\MaintenancePlugin;
 use OCA\DAV\Connector\Sabre\Principal;
 use OCA\DAV\Connector\Sabre\TokenScopePlugin;
+use OCA\DAV\DAV\CustomPropertiesService;
 use OCP\Accounts\IAccountManager;
 use OCP\App\IAppManager;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -68,7 +69,7 @@ $cardDavBackend = new CardDavBackend(
 	Server::get(IEventDispatcher::class),
 	Server::get(\OCA\DAV\CardDAV\Sharing\Backend::class),
 	Server::get(IConfig::class),
-	Server::get(\OCA\DAV\DAV\CustomPropertiesService::class),
+	Server::get(CustomPropertiesService::class),
 );
 
 $debugging = Server::get(IConfig::class)->getSystemValue('debug', false);
