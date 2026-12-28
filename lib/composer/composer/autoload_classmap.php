@@ -8,9 +8,9 @@ $baseDir = dirname(dirname($vendorDir));
 return array(
     'Composer\\InstalledVersions' => $vendorDir . '/composer/InstalledVersions.php',
     'NCU\\AppFramework\\Http\\Attribute\\TokenScope' => $baseDir . '/lib/unstable/AppFramework/Http/Attribute/TokenScope.php',
-    'NCU\\Calendar\\Conference\\ConferenceRoom' => $baseDir . '/lib/unstable/Calendar/Conference/ConferenceRoom.php',
-    'NCU\\Calendar\\Conference\\IConferenceRoomProvider' => $baseDir . '/lib/unstable/Calendar/Conference/IConferenceRoomProvider.php',
     'NCU\\Calendar\\OnlineMeeting\\Exceptions\\OnlineMeetingException' => $baseDir . '/lib/unstable/Calendar/OnlineMeeting/Exceptions/OnlineMeetingException.php',
+    'NCU\\Calendar\\OnlineMeeting\\ExistingMeeting' => $baseDir . '/lib/unstable/Calendar/OnlineMeeting/ExistingMeeting.php',
+    'NCU\\Calendar\\OnlineMeeting\\IExistingMeetingProvider' => $baseDir . '/lib/unstable/Calendar/OnlineMeeting/IExistingMeetingProvider.php',
     'NCU\\Calendar\\OnlineMeeting\\IOnlineMeetingProvider' => $baseDir . '/lib/unstable/Calendar/OnlineMeeting/IOnlineMeetingProvider.php',
     'NCU\\Calendar\\OnlineMeeting\\IOnlineMeetingProviderRegistry' => $baseDir . '/lib/unstable/Calendar/OnlineMeeting/IOnlineMeetingProviderRegistry.php',
     'NCU\\Calendar\\OnlineMeeting\\JoinLink' => $baseDir . '/lib/unstable/Calendar/OnlineMeeting/JoinLink.php',

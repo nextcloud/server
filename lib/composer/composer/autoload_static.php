@@ -49,9 +49,9 @@ class ComposerStaticInit749170dad3f5e7f9ca158f5a9f04f6a2
     public static $classMap = array (
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
         'NCU\\AppFramework\\Http\\Attribute\\TokenScope' => __DIR__ . '/../../..' . '/lib/unstable/AppFramework/Http/Attribute/TokenScope.php',
-        'NCU\\Calendar\\Conference\\ConferenceRoom' => __DIR__ . '/../../..' . '/lib/unstable/Calendar/Conference/ConferenceRoom.php',
-        'NCU\\Calendar\\Conference\\IConferenceRoomProvider' => __DIR__ . '/../../..' . '/lib/unstable/Calendar/Conference/IConferenceRoomProvider.php',
         'NCU\\Calendar\\OnlineMeeting\\Exceptions\\OnlineMeetingException' => __DIR__ . '/../../..' . '/lib/unstable/Calendar/OnlineMeeting/Exceptions/OnlineMeetingException.php',
+        'NCU\\Calendar\\OnlineMeeting\\ExistingMeeting' => __DIR__ . '/../../..' . '/lib/unstable/Calendar/OnlineMeeting/ExistingMeeting.php',
+        'NCU\\Calendar\\OnlineMeeting\\IExistingMeetingProvider' => __DIR__ . '/../../..' . '/lib/unstable/Calendar/OnlineMeeting/IExistingMeetingProvider.php',
         'NCU\\Calendar\\OnlineMeeting\\IOnlineMeetingProvider' => __DIR__ . '/../../..' . '/lib/unstable/Calendar/OnlineMeeting/IOnlineMeetingProvider.php',
         'NCU\\Calendar\\OnlineMeeting\\IOnlineMeetingProviderRegistry' => __DIR__ . '/../../..' . '/lib/unstable/Calendar/OnlineMeeting/IOnlineMeetingProviderRegistry.php',
         'NCU\\Calendar\\OnlineMeeting\\JoinLink' => __DIR__ . '/../../..' . '/lib/unstable/Calendar/OnlineMeeting/JoinLink.php',

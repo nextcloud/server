@@ -7,16 +7,16 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace NCU\Calendar\Conference;
+namespace NCU\Calendar\OnlineMeeting;
 
 /**
  * An existing meeting a user can link to another event
  *
  * @experimental 36.0.0
  */
-final class ConferenceRoom {
+final class ExistingMeeting {
 	/**
-	 * @param non-empty-string $id The provider's identifier of the meeting, as in {@see Conference::$id}
+	 * @param non-empty-string $id The provider's identifier of the meeting, as in {@see OnlineMeeting::$id}
 	 * @param string $name Shown to the user when picking the meeting
 	 * @experimental 36.0.0
 	 */
