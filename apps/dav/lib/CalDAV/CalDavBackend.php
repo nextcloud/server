@@ -1824,7 +1824,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 
 					$this->dispatcher->dispatchTyped(new CalendarObjectDeletedEvent($calendarId, $calendarRow, $shares, $data));
 					$this->logCalendarObjectAuditEvent('deleted', $calendarId, $calendarRow, $data, 'dav.calendar_object.deleted');
-				} else {
+				} elseif ($calendarType === self::CALENDAR_TYPE_SUBSCRIPTION) {
 					$subscriptionRow = $this->getSubscriptionById($calendarId);
 
 					$this->dispatcher->dispatchTyped(new CachedCalendarObjectDeletedEvent($calendarId, $subscriptionRow, [], $data));

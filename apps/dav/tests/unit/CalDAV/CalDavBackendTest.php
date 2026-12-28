@@ -3069,6 +3069,18 @@ EOD;
 		$this->backend->deleteAllSchedulingObjectsByUser(self::UNIT_TEST_USER1);
 	}
 
+	public function testDeleteFederatedCalendarObjectPermanently(): void {
+		$data = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:test\r\nBEGIN:VEVENT\r\nUID:federated\r\nDTSTAMP:20270101T100000Z\r\nDTSTART:20270105T100000Z\r\nSUMMARY:Test\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+		$calendarId = $this->createTestCalendar() + 1;
+		$this->backend->createCalendarObject($calendarId, 'event.ics', $data, CalDavBackend::CALENDAR_TYPE_FEDERATED);
+		$this->assertCount(1, $this->backend->getCalendarObjects($calendarId, CalDavBackend::CALENDAR_TYPE_FEDERATED));
+
+		$this->backend->deleteCalendarObject($calendarId, 'event.ics', CalDavBackend::CALENDAR_TYPE_FEDERATED, true);
+
+		$this->assertCount(0, $this->backend->getCalendarObjects($calendarId, CalDavBackend::CALENDAR_TYPE_FEDERATED));
+		$this->backend->deleteFederatedCalendar($calendarId);
+	}
+
 	public function testDeleteAllFederatedCalendarsByUser(): void {
 		$data = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:test\r\nBEGIN:VEVENT\r\nUID:%s\r\nDTSTAMP:20270101T100000Z\r\nDTSTART:20270105T100000Z\r\nSUMMARY:Test\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
 		// Same id as a regular calendar which must not be touched
