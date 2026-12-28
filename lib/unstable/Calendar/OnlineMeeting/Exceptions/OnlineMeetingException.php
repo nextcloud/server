@@ -7,7 +7,7 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace NCU\Calendar\Conference\Exceptions;
+namespace NCU\Calendar\OnlineMeeting\Exceptions;
 
 use OCP\HintException;
 
@@ -16,5 +16,5 @@ use OCP\HintException;
  *
  * @experimental 36.0.0
  */
-final class ConferenceException extends HintException {
+final class OnlineMeetingException extends HintException {
 }

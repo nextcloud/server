@@ -29,7 +29,7 @@ use OC\Avatar\AvatarManager;
 use OC\BackgroundJob\JobList;
 use OC\BackgroundJob\JobRuns;
 use OC\Blurhash\Listener\GenerateBlurhashMetadata;
-use OC\Calendar\Conference\ConferenceProviderRegistry;
+use OC\Calendar\OnlineMeeting\OnlineMeetingProviderRegistry;
 use OC\Collaboration\Collaborators\GroupPlugin;
 use OC\Collaboration\Collaborators\MailByMailPlugin;
 use OC\Collaboration\Collaborators\RemoteGroupPlugin;
@@ -1133,7 +1133,7 @@ class Server extends ServerContainer {
 
 		$this->registerAlias(\NCU\Search\IAccountScopedSearchProviderRegistry::class, AccountScopedSearchProviderRegistry::class);
 
-		$this->registerAlias(\NCU\Calendar\Conference\IConferenceProviderRegistry::class, ConferenceProviderRegistry::class);
+		$this->registerAlias(\NCU\Calendar\OnlineMeeting\IOnlineMeetingProviderRegistry::class, OnlineMeetingProviderRegistry::class);
 
 		$this->registerAlias(\NCU\Resource\Permission\IPermissionManager::class, PermissionManager::class);
 		$this->registerAlias(\NCU\Resource\Permission\IAccessManager::class, AccessManager::class);

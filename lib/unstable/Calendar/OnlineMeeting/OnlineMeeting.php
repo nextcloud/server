@@ -7,15 +7,15 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace NCU\Calendar\Conference;
+namespace NCU\Calendar\OnlineMeeting;
 
 /**
  * @experimental 36.0.0
  */
-final class Conference {
+final class OnlineMeeting {
 	/**
 	 * @param non-empty-string $id The provider's identifier of the meeting, not its join URL
-	 * @param non-empty-list<ConferenceLink> $links The first link is the one to join from a browser
+	 * @param non-empty-list<JoinLink> $links The first link is the one to join from a browser
 	 * @experimental 36.0.0
 	 */
 	public function __construct(

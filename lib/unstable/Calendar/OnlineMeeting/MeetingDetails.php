@@ -7,14 +7,14 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace NCU\Calendar\Conference;
+namespace NCU\Calendar\OnlineMeeting;
 
 /**
- * The event a conference is created for.
+ * The event a meeting is created for.
  *
  * @experimental 36.0.0
  */
-final class ConferenceDetails {
+final class MeetingDetails {
 	/**
 	 * @experimental 36.0.0
 	 */

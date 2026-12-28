@@ -7,7 +7,7 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace NCU\Calendar\Conference;
+namespace NCU\Calendar\OnlineMeeting;
 
 use OCP\AppFramework\Attribute\Consumable;
 
@@ -15,9 +15,9 @@ use OCP\AppFramework\Attribute\Consumable;
  * @experimental 36.0.0
  */
 #[Consumable(since: '36.0.0')]
-interface IConferenceProviderRegistry {
+interface IOnlineMeetingProviderRegistry {
 	/**
-	 * @return array<non-empty-lowercase-string, IConferenceProvider> keyed by getId()
+	 * @return array<non-empty-lowercase-string, IOnlineMeetingProvider> keyed by getId()
 	 * @experimental 36.0.0
 	 */
 	public function getProviders(): array;
@@ -25,5 +25,5 @@ interface IConferenceProviderRegistry {
 	/**
 	 * @experimental 36.0.0
 	 */
-	public function getProvider(string $id): ?IConferenceProvider;
+	public function getProvider(string $id): ?IOnlineMeetingProvider;
 }

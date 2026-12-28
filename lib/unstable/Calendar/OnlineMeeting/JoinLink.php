@@ -7,17 +7,17 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace NCU\Calendar\Conference;
+namespace NCU\Calendar\OnlineMeeting;
 
 /**
  * One RFC 7986 CONFERENCE property.
  *
  * @experimental 36.0.0
  */
-final class ConferenceLink {
+final class JoinLink {
 	/**
 	 * @param non-empty-string $uri e.g. https:, sip: or tel:
-	 * @param list<ConferenceFeature> $features
+	 * @param list<MeetingFeature> $features
 	 * @experimental 36.0.0
 	 */
 	public function __construct(

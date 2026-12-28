@@ -7,14 +7,14 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace NCU\Calendar\Conference;
+namespace NCU\Calendar\OnlineMeeting;
 
 /**
  * Values of the RFC 7986 FEATURE parameter.
  *
  * @experimental 36.0.0
  */
-enum ConferenceFeature: string {
+enum MeetingFeature: string {
 	/**
 	 * @experimental 36.0.0
 	 */

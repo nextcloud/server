@@ -7,23 +7,23 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace Test\Calendar\Conference;
+namespace Test\Calendar\OnlineMeeting;
 
-use NCU\Calendar\Conference\IConferenceProvider;
+use NCU\Calendar\OnlineMeeting\IOnlineMeetingProvider;
 use OC\AppFramework\Bootstrap\Coordinator;
 use OC\AppFramework\Bootstrap\RegistrationContext;
 use OC\AppFramework\Bootstrap\ServiceRegistration;
-use OC\Calendar\Conference\ConferenceProviderRegistry;
+use OC\Calendar\OnlineMeeting\OnlineMeetingProviderRegistry;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
-class ConferenceProviderRegistryTest extends TestCase {
+class OnlineMeetingProviderRegistryTest extends TestCase {
 	private Coordinator&MockObject $coordinator;
 	private ContainerInterface&MockObject $container;
 	private LoggerInterface&MockObject $logger;
-	private ConferenceProviderRegistry $registry;
+	private OnlineMeetingProviderRegistry $registry;
 
 	#[\Override]
 	protected function setUp(): void {
@@ -32,11 +32,11 @@ class ConferenceProviderRegistryTest extends TestCase {
 		$this->coordinator = $this->createMock(Coordinator::class);
 		$this->container = $this->createMock(ContainerInterface::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
-		$this->registry = new ConferenceProviderRegistry($this->coordinator, $this->container, $this->logger);
+		$this->registry = new OnlineMeetingProviderRegistry($this->coordinator, $this->container, $this->logger);
 	}
 
-	private function provider(string $id): IConferenceProvider&MockObject {
-		$provider = $this->createMock(IConferenceProvider::class);
+	private function provider(string $id): IOnlineMeetingProvider&MockObject {
+		$provider = $this->createMock(IOnlineMeetingProvider::class);
 		$provider->method('getId')->willReturn($id);
 		return $provider;
 	}
@@ -45,7 +45,7 @@ class ConferenceProviderRegistryTest extends TestCase {
 		$cms = $this->provider('cms');
 		$meet = $this->provider('meet');
 		$context = $this->createMock(RegistrationContext::class);
-		$context->method('getConferenceProviders')->willReturn([
+		$context->method('getOnlineMeetingProviders')->willReturn([
 			new ServiceRegistration('integration_cms', 'CmsProvider'),
 			new ServiceRegistration('integration_meet', 'MeetProvider'),
 		]);
@@ -63,7 +63,7 @@ class ConferenceProviderRegistryTest extends TestCase {
 	public function testBrokenProviderIsSkippedAndLogged(): void {
 		$cms = $this->provider('cms');
 		$context = $this->createMock(RegistrationContext::class);
-		$context->method('getConferenceProviders')->willReturn([
+		$context->method('getOnlineMeetingProviders')->willReturn([
 			new ServiceRegistration('broken_app', 'BrokenProvider'),
 			new ServiceRegistration('integration_cms', 'CmsProvider'),
 		]);
@@ -73,7 +73,7 @@ class ConferenceProviderRegistryTest extends TestCase {
 			default => throw new \RuntimeException('missing dependency'),
 		});
 		$this->logger->expects(self::once())->method('error')
-			->with('Could not load a conference provider', self::callback(fn (array $context) => $context['app'] === 'broken_app'));
+			->with('Could not load an online meeting provider', self::callback(fn (array $context) => $context['app'] === 'broken_app'));
 
 		self::assertSame(['cms' => $cms], $this->registry->getProviders());
 	}
@@ -81,7 +81,7 @@ class ConferenceProviderRegistryTest extends TestCase {
 	public function testNothingIsCachedBeforeAppsAreRegistered(): void {
 		$cms = $this->provider('cms');
 		$context = $this->createMock(RegistrationContext::class);
-		$context->method('getConferenceProviders')->willReturn([
+		$context->method('getOnlineMeetingProviders')->willReturn([
 			new ServiceRegistration('integration_cms', 'CmsProvider'),
 		]);
 		$this->coordinator->method('getRegistrationContext')->willReturnOnConsecutiveCalls(null, $context);

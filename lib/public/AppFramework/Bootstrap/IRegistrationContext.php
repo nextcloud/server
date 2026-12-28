@@ -359,12 +359,12 @@ interface IRegistrationContext {
 	/**
 	 * Register a provider for online meetings linked from calendar events
 	 *
-	 * `\NCU\Calendar\Conference\IConferenceProvider` is currently experimental and may still change.
+	 * `\NCU\Calendar\OnlineMeeting\IOnlineMeetingProvider` is currently experimental and may still change.
 	 *
-	 * @psalm-param class-string<\NCU\Calendar\Conference\IConferenceProvider> $class
+	 * @psalm-param class-string<\NCU\Calendar\OnlineMeeting\IOnlineMeetingProvider> $class
 	 * @since 36.0.0
 	 */
-	public function registerConferenceProvider(string $class): void;
+	public function registerOnlineMeetingProvider(string $class): void;
 
 	/**
 	 * @param class-string<\OCP\Teams\ITeamResourceProvider> $class

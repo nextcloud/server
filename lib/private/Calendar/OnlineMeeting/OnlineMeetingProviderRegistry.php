@@ -7,17 +7,17 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OC\Calendar\Conference;
+namespace OC\Calendar\OnlineMeeting;
 
-use NCU\Calendar\Conference\IConferenceProvider;
-use NCU\Calendar\Conference\IConferenceProviderRegistry;
+use NCU\Calendar\OnlineMeeting\IOnlineMeetingProvider;
+use NCU\Calendar\OnlineMeeting\IOnlineMeetingProviderRegistry;
 use OC\AppFramework\Bootstrap\Coordinator;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
-final class ConferenceProviderRegistry implements IConferenceProviderRegistry {
-	/** @var array<non-empty-lowercase-string, IConferenceProvider>|null */
+final class OnlineMeetingProviderRegistry implements IOnlineMeetingProviderRegistry {
+	/** @var array<non-empty-lowercase-string, IOnlineMeetingProvider>|null */
 	private ?array $providers = null;
 
 	public function __construct(
@@ -33,12 +33,12 @@ final class ConferenceProviderRegistry implements IConferenceProviderRegistry {
 	}
 
 	#[\Override]
-	public function getProvider(string $id): ?IConferenceProvider {
+	public function getProvider(string $id): ?IOnlineMeetingProvider {
 		return $this->load()[$id] ?? null;
 	}
 
 	/**
-	 * @return array<non-empty-lowercase-string, IConferenceProvider>
+	 * @return array<non-empty-lowercase-string, IOnlineMeetingProvider>
 	 */
 	private function load(): array {
 		if ($this->providers !== null) {
@@ -52,12 +52,12 @@ final class ConferenceProviderRegistry implements IConferenceProviderRegistry {
 		}
 
 		$providers = [];
-		foreach ($context->getConferenceProviders() as $registration) {
+		foreach ($context->getOnlineMeetingProviders() as $registration) {
 			try {
-				/** @var IConferenceProvider $provider */
+				/** @var IOnlineMeetingProvider $provider */
 				$provider = $this->container->get($registration->getService());
 			} catch (Throwable $e) {
-				$this->logger->error('Could not load a conference provider', [
+				$this->logger->error('Could not load an online meeting provider', [
 					'exception' => $e,
 					'app' => $registration->getAppId(),
 				]);
