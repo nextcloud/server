@@ -156,6 +156,7 @@ class SharedStorage extends Jail implements LegacyISharedStorage, ISharedStorage
 
 		$this->initialized = true;
 		self::$initDepth++;
+		$cacheBeforeSetup = $this->cache;
 
 		try {
 			if (self::$initDepth > 10) {
@@ -187,7 +188,8 @@ class SharedStorage extends Jail implements LegacyISharedStorage, ISharedStorage
 				$this->nonMaskedStorage = $ownerNode->getStorage();
 				$this->sourcePath = $ownerNode->getPath();
 				$this->rootPath = $ownerNode->getInternalPath();
-				$this->cache = null;
+				// callers like getWatcher() may already hold the cache from before the setup, a recursive setup may have replaced it
+				$this->cache = $cacheBeforeSetup;
 				$this->storage = new PermissionsMask([
 					'storage' => $this->nonMaskedStorage,
 					'mask' => $this->superShare->getPermissions(),
