@@ -21,6 +21,7 @@ use OCP\Http\Client\IResponse;
 use OCP\IConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Log\LoggerInterface;
 use Sabre\DAV\Exception\BadRequest;
 use Test\TestCase;
@@ -264,6 +265,73 @@ class FederatedCalendarSyncServiceTest extends TestCase {
 		$this->assertEquals(0, $this->federatedCalendarSyncService->syncOne($calendar));
 	}
 
+	public static function provideSyncedObjectNames(): array {
+		return [
+			// [name in the response, stored names, expected name]
+			'plain name' => ['event.ics', ['event.ics'], 'event.ics'],
+			'created by the sharee' => ['with%20space%2B1.ics', ['with space+1.ics'], 'with space+1.ics'],
+			'synced by an older version' => ['with%20space.ics', ['with%20space.ics'], 'with%20space.ics'],
+			'not stored yet' => ['event%3Ffoo%23bar.ics', [], 'event?foo#bar.ics'],
+			'name looks encoded itself' => ['with%2520space.ics', [], 'with%2520space.ics'],
+			'encoded slash' => ['foo%2Fevent.ics', [], 'foo%2Fevent.ics'],
+		];
+	}
+
+	#[DataProvider(methodName: 'provideSyncedObjectNames')]
+	public function testSyncedObjectName(string $responseName, array $storedNames, string $expectedName): void {
+		$calendar = $this->createWritableCalendar();
+		$path = '/remote.php/dav/remote-calendars/abcdef123/cal1_shared_by_user2/' . $responseName;
+
+		$changed = '<d:propstat><d:prop><d:getetag>"abc"</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>';
+		$deleted = '<d:status>HTTP/1.1 404 Not Found</d:status>';
+		$responses = array_map(function (string $status) use ($path): IResponse {
+			$response = $this->createMock(IResponse::class);
+			$response->method('getBody')
+				->willReturn('<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"><d:response><d:href>' . $path . '</d:href>' . $status . '</d:response><d:sync-token>http://sabre.io/ns/sync/101</d:sync-token></d:multistatus>');
+			return $response;
+		}, [$changed, $deleted]);
+		$getResponse = $this->createMock(IResponse::class);
+		$getResponse->method('getBody')
+			->willReturn('data');
+		$client = $this->createMock(IClient::class);
+		$client->method('request')
+			->willReturnOnConsecutiveCalls(...$responses);
+		$client->expects(self::once())
+			->method('get')
+			->with('https://remote.tld' . $path, self::anything())
+			->willReturn($getResponse);
+		$this->clientService->method('newClient')
+			->willReturn($client);
+
+		$this->backend->method('getCalendarObject')
+			->willReturnCallback(static fn (int $id, string $name): ?array => in_array($name, $storedNames, true) ? ['id' => 10] : null);
+		$this->backend->expects(self::once())
+			->method($storedNames === [] ? 'createCalendarObject' : 'updateCalendarObject')
+			->with(1, $expectedName, 'data', CalDavBackend::CALENDAR_TYPE_FEDERATED);
+		$this->backend->expects(self::once())
+			->method('deleteCalendarObject')
+			->with(1, $expectedName, CalDavBackend::CALENDAR_TYPE_FEDERATED, true);
+
+		$this->federatedCalendarSyncService->syncOne($calendar);
+		$this->federatedCalendarSyncService->syncOne($calendar);
+	}
+
+	public function testSyncOneRemovesCalendarWhenUnauthorized(): void {
+		$calendar = $this->createWritableCalendar();
+		$client = $this->createMock(IClient::class);
+		$client->method('request')
+			->willThrowException(new class('Unauthorized', 401) extends \Exception implements ClientExceptionInterface {
+			});
+		$this->clientService->method('newClient')
+			->willReturn($client);
+
+		$this->backend->expects(self::once())
+			->method('deleteFederatedCalendar')
+			->with(1);
+
+		$this->assertSame(0, $this->federatedCalendarSyncService->syncOne($calendar));
+	}
+
 	private function createWritableCalendar(): FederatedCalendarEntity {
 		$calendar = new FederatedCalendarEntity();
 		$calendar->setId(1);
@@ -286,17 +354,17 @@ class FederatedCalendarSyncServiceTest extends TestCase {
 	public static function provideObjectNames(): array {
 		return [
 			['event.ics', 'event.ics'],
-			['uid@example.org.ics', 'uid@example.org.ics'],
+			['uid@example.org.ics', 'uid%40example.org.ics'],
 			['with space.ics', 'with%20space.ics'],
 			["\u{fc}ml\u{e4}ut.ics", '%C3%BCml%C3%A4ut.ics'],
 			['100%.ics', '100%25.ics'],
-			// The names of synced objects are stored percent-encoded
+			// Synced objects might be stored percent-encoded
 			['with%20space.ics', 'with%20space.ics'],
 			// Characters with a meaning in uris
-			['20270105T10:00:00-abc.ics', '20270105T10:00:00-abc.ics'],
-			['meeting:1', 'meeting:1'],
-			['uid:1@example.org.ics', 'uid:1@example.org.ics'],
-			['event.ics?foo=bar', 'event.ics%3Ffoo=bar'],
+			['20270105T10:00:00-abc.ics', '20270105T10%3A00%3A00-abc.ics'],
+			['meeting:1', 'meeting%3A1'],
+			['uid:1@example.org.ics', 'uid%3A1%40example.org.ics'],
+			['event.ics?foo=bar', 'event.ics%3Ffoo%3Dbar'],
 			['event.ics#foo', 'event.ics%23foo'],
 		];
 	}

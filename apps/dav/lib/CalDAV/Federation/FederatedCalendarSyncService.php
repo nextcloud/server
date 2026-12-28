@@ -62,15 +62,41 @@ class FederatedCalendarSyncService extends ASyncService {
 	 * @throws BadRequest If the name can't be the name of an object in the calendar.
 	 */
 	private function prepareObjectUri(string $remoteUrl, string $name): string {
-		// The names of synced objects are stored as sent by the remote server, i.e. percent-encoded
+		// The names of synced objects might be stored percent-encoded, see getLocalObjectUri()
 		$decodedName = rawurldecode($name);
 		if (in_array($decodedName, ['', '.', '..'], true) || str_contains($decodedName, '/')) {
 			throw new BadRequest('Invalid calendar object name');
 		}
 
-		// Encodes reserved characters but preserves already encoded ones
-		$uri = \GuzzleHttp\Psr7\Utils::uriFor($remoteUrl);
-		return (string)$uri->withPath(rtrim($uri->getPath(), '/') . '/' . $name);
+		return rtrim($remoteUrl, '/') . '/' . rawurlencode($decodedName);
+	}
+
+	/**
+	 * Get the name under which an object of the remote calendar is stored locally.
+	 *
+	 * Objects created by the sharee are stored under their decoded name, so synced objects have to
+	 * use it as well. Objects synced by older versions might still be stored percent-encoded.
+	 */
+	private function getLocalObjectUri(FederatedCalendarEntity $calendar, string $resource): string {
+		$encodedName = basename($resource);
+		$decodedName = rawurldecode($encodedName);
+		if ($decodedName === $encodedName) {
+			return $encodedName;
+		}
+
+		// Keep names encoded that would be ambiguous or no valid name of an object otherwise
+		if (rawurldecode($decodedName) !== $decodedName
+			|| in_array($decodedName, ['.', '..'], true)
+			|| str_contains($decodedName, '/')) {
+			return $encodedName;
+		}
+
+		$isStored = fn (string $name): bool => $this->backend->getCalendarObject(
+			$calendar->getId(),
+			$name,
+			CalDavBackend::CALENDAR_TYPE_FEDERATED,
+		) !== null;
+		return !$isStored($decodedName) && $isStored($encodedName) ? $encodedName : $decodedName;
 	}
 
 	/**
@@ -105,7 +131,7 @@ class FederatedCalendarSyncService extends ASyncService {
 		// Process changes from remote
 		$downloadedEvents = 0;
 		foreach ($response['response'] as $resource => $status) {
-			$objectUri = basename($resource);
+			$objectUri = $this->getLocalObjectUri($calendar, $resource);
 			if (isset($status[200])) {
 				// Object created or updated
 				$absoluteUrl = $this->prepareUri($credentials['remoteUrl'], $resource);
