@@ -920,6 +920,7 @@ OC.L10N.register(
     "Calendar (read only)" : "التقويم (للقراءة فقط)",
     "Contacts (read only)" : "جهات الاتصال (للقراءة فقط)",
     "All access without files" : "وصول كامل باستثناء الملفات",
+    "{app} (limited)" : "{app} (محدود)",
     "Other access" : "صلاحيات وصول أخرى",
     "other access" : "صلاحيات وصول أخرى",
     "No access" : "بدون وصول",

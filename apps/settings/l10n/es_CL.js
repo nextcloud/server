@@ -140,6 +140,7 @@ OC.L10N.register(
     "Current password" : "Contraseña actual",
     "Next" : "Siguiente",
     "Apply" : "Aplicar",
+    "School" : "Escuela",
     "Default" : "Por defecto",
     "Organization" : "Organización",
     "Contact" : "Contacto",

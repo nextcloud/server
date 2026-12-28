@@ -135,7 +135,7 @@ OC.L10N.register(
     "More weather for {adr}" : "{adr} 的更多天氣",
     "Loading weather" : "正在載入天氣",
     "Set location for weather" : "設定天氣位置",
-    "Remove from favorites" : "從喜愛中移除",
+    "Remove from favorites" : "從最愛中移除",
     "Add as favorite" : "新增為喜愛",
     "You are not logged in." : "您未登入。",
     "There was an error getting the weather status information." : "取得天氣狀態資訊時發生錯誤。",
@@ -148,6 +148,6 @@ OC.L10N.register(
     "Unknown weather code" : "未知天氣代碼",
     "Detect location" : "偵測位置",
     "Set custom address" : "設定自訂位置",
-    "Favorites" : "喜愛"
+    "Favorites" : "最愛"
 },
 "nplurals=1; plural=0;");
