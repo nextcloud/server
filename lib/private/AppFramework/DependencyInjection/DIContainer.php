@@ -103,7 +103,7 @@ class DIContainer extends SimpleContainer implements IAppContainer {
 		 * Core services
 		 */
 		/* Cannot be an alias because Output is not in OCA */
-		$this->registerService(IOutput::class, fn (ContainerInterface $c): IOutput => new Output($c->get('webRoot')));
+		$this->registerService(IOutput::class, fn (ContainerInterface $c): IOutput => new Output($c->get('webRoot'), $c->get(Http::class)));
 
 		$this->registerService(IAppData::class, function (ContainerInterface $c): IAppData {
 			return $c->get(IAppDataFactory::class)->get($c->get('appName'));
