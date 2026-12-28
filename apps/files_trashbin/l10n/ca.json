@@ -22,6 +22,6 @@
     "No deleted files" : "No hi ha cap fitxer suprimit",
     "Files and folders you have deleted will show up here" : "Els fitxers i les carpetes que suprimiu es mostraran aquí",
     "All files have been permanently deleted" : "S'han suprimit permanentment tots els fitxers",
-    "Failed to empty deleted files" : "No s'han pogut buidar els fitxers suprimits"
+    "Failed to empty deleted files" : "No s'ha pogut buidar la paperera"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }
