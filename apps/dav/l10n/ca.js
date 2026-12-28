@@ -366,7 +366,7 @@ OC.L10N.register(
     "Reminders are always sent to organizers and attendees." : "Sempre s'envien recordatoris als organitzadors i als assistents.",
     "Enable notifications for events via push" : "Habilita les notificacions automàtiques per als esdeveniments",
     "Example content" : "Contingut d'exemple",
-    "Example content serves to showcase the features of Nextcloud. Default content is shipped with Nextcloud, and can be replaced by custom content." : "El contingut d'exemple serveix per mostrar les funcionalitats del Nextcloud. El contingut per defecte es distribueix amb el Nextcloud i es pot substituir per contingut personalitzat.",
+    "Example content serves to showcase the features of Nextcloud. Default content is shipped with Nextcloud, and can be replaced by custom content." : "El contingut d'exemple serveix per a mostrar les funcionalitats del Nextcloud. El contingut per defecte es distribueix amb el Nextcloud i es pot substituir per contingut personalitzat.",
     "Availability" : "Disponibilitat",
     "If you configure your working hours, other people will see when you are out of office when they book a meeting." : "Si configureu el vostre horari laboral, la resta de persones veuran quan sou fora de l'oficina quan planifiquin una reunió.",
     "Absence" : "Absència",

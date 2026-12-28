@@ -143,6 +143,7 @@ OC.L10N.register(
     "Added by {initiator}" : "{initiator} amestó l'elementu",
     "Cannot copy, please copy the link manually" : "Nun se pue copiar. Copia l'enllaz manualmente",
     "Copy internal link" : "Copiar l'enllaz internu",
+    "For people who already have access" : "For people who already have access",
     "Internal link" : "Enllaz internu",
     "{shareWith} by {initiator}" : "«{shareWith}» por {initiator}",
     "Shared via link by {initiator}" : "{initiator} compartío l'elementu per enllaz",
