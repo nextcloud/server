@@ -32,7 +32,6 @@ import appswebroots from './appswebroots.js'
 import { getCapabilities } from './capabilities.js'
 import Config from './config.js'
 import {
-	coreApps,
 	menuSpeed,
 	PERMISSION_ALL,
 	PERMISSION_CREATE,
@@ -69,7 +68,6 @@ export default {
 	/*
 	 * Constants
 	 */
-	coreApps,
 	menuSpeed,
 	PERMISSION_ALL,
 	PERMISSION_CREATE,
