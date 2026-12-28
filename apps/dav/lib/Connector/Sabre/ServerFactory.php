@@ -177,6 +177,7 @@ class ServerFactory {
 					$this->userSession,
 					\OCP\Server::get(IFilenameValidator::class),
 					\OCP\Server::get(IAccountManager::class),
+					\OCP\Server::get(IUserManager::class),
 					$isPublicShare,
 					!$debugEnabled
 				)

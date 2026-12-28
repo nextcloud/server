@@ -37,6 +37,7 @@ use OCP\IRequest;
 use OCP\ITagManager;
 use OCP\ITags;
 use OCP\IUser;
+use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\SystemTag\ISystemTag;
 use OCP\SystemTag\ISystemTagManager;
@@ -359,6 +360,7 @@ class FilesReportPluginTest extends \Test\TestCase {
 				$this->createMock(IUserSession::class),
 				$validator,
 				$accountManager,
+				$this->createMock(IUserManager::class),
 			)
 		);
 		$this->plugin->initialize($this->server);
