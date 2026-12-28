@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Files_Trashbin\Events;
 
+use OCP\AppFramework\Attribute\Listenable;
 use OCP\Exceptions\AbortedEventException;
 use OCP\Files\Events\Node\AbstractNodesEvent;
 use OCP\Files\Node;
@@ -16,6 +17,7 @@ use OCP\Files\Node;
 /**
  * @since 28.0.0
  */
+#[Listenable(since: '28.0.0')]
 class BeforeNodeRestoredEvent extends AbstractNodesEvent {
 	public function __construct(
 		Node $source,

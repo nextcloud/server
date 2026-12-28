@@ -33,7 +33,6 @@ class CopyDirectoryStorage extends StorageNoRecursiveCopy {
  *
  * @package Test\Files\Storage
  */
-#[\PHPUnit\Framework\Attributes\Group('DB')]
 class CopyDirectoryTest extends Storage {
 	#[\Override]
 	protected function setUp(): void {

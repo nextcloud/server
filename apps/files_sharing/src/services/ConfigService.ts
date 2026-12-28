@@ -1,7 +1,8 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2019 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 import { getCapabilities } from '@nextcloud/capabilities'
 import { loadState } from '@nextcloud/initial-state'
 import { isSharingDialogAvailable } from './SharingDialog.ts'
@@ -375,6 +376,13 @@ export default class Config {
 	 */
 	get showExternalSharing(): boolean {
 		return loadState('files_sharing', 'showExternalSharing', true)
+	}
+
+	/**
+	 * Whether team support is available (Teams app enabled)
+	 */
+	get teamsEnabled(): boolean {
+		return loadState('files_sharing', 'teamsEnabled', false)
 	}
 
 	/**

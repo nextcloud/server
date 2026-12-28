@@ -1789,13 +1789,7 @@
                         "type": "object",
                         "required": [
                             "windows_compatible_filenames",
-                            "$comment",
                             "bigfilechunking",
-                            "blacklisted_files",
-                            "forbidden_filenames",
-                            "forbidden_filename_basenames",
-                            "forbidden_filename_characters",
-                            "forbidden_filename_extensions",
                             "chunked_upload",
                             "file_conversions",
                             "directEditing"
@@ -1804,42 +1798,8 @@
                             "windows_compatible_filenames": {
                                 "type": "boolean"
                             },
-                            "$comment": {
-                                "type": "string",
-                                "nullable": true
-                            },
                             "bigfilechunking": {
                                 "type": "boolean"
-                            },
-                            "blacklisted_files": {
-                                "type": "array",
-                                "items": {
-                                    "type": "object"
-                                }
-                            },
-                            "forbidden_filenames": {
-                                "type": "array",
-                                "items": {
-                                    "type": "string"
-                                }
-                            },
-                            "forbidden_filename_basenames": {
-                                "type": "array",
-                                "items": {
-                                    "type": "string"
-                                }
-                            },
-                            "forbidden_filename_characters": {
-                                "type": "array",
-                                "items": {
-                                    "type": "string"
-                                }
-                            },
-                            "forbidden_filename_extensions": {
-                                "type": "array",
-                                "items": {
-                                    "type": "string"
-                                }
                             },
                             "chunked_upload": {
                                 "type": "object",
@@ -1931,6 +1891,61 @@
                             "type": "array",
                             "items": {
                                 "type": "object"
+                            }
+                        }
+                    }
+                }
+            },
+            "FilesPublicCapabilities": {
+                "type": "object",
+                "required": [
+                    "files"
+                ],
+                "properties": {
+                    "files": {
+                        "type": "object",
+                        "required": [
+                            "$comment",
+                            "blacklisted_files",
+                            "forbidden_filenames",
+                            "forbidden_filename_basenames",
+                            "forbidden_filename_characters",
+                            "forbidden_filename_extensions"
+                        ],
+                        "properties": {
+                            "$comment": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "blacklisted_files": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object"
+                                }
+                            },
+                            "forbidden_filenames": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            },
+                            "forbidden_filename_basenames": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            },
+                            "forbidden_filename_characters": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            },
+                            "forbidden_filename_extensions": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
                             }
                         }
                     }
@@ -3829,6 +3844,7 @@
                     "biography",
                     "display-name",
                     "displayname",
+                    "displayLabel",
                     "email",
                     "fediverse",
                     "groups",
@@ -3903,6 +3919,9 @@
                         "type": "string"
                     },
                     "displayname": {
+                        "type": "string"
+                    },
+                    "displayLabel": {
                         "type": "string"
                     },
                     "displaynameScope": {
@@ -8098,6 +8117,9 @@
                                                                 },
                                                                 {
                                                                     "$ref": "#/components/schemas/FilesCapabilities"
+                                                                },
+                                                                {
+                                                                    "$ref": "#/components/schemas/FilesPublicCapabilities"
                                                                 },
                                                                 {
                                                                     "$ref": "#/components/schemas/FilesSharingCapabilities"
@@ -19465,7 +19487,7 @@
         "/index.php/ocm/notifications": {
             "post": {
                 "operationId": "cloud_federation_api-request_handler-receive-notification",
-                "summary": "Send a notification about an existing share",
+                "summary": "Send a notification about a known share or resource",
                 "tags": [
                     "cloud_federation_api/request_handler"
                 ],
@@ -19485,8 +19507,7 @@
                             "schema": {
                                 "type": "object",
                                 "required": [
-                                    "notificationType",
-                                    "resourceType"
+                                    "notificationType"
                                 ],
                                 "properties": {
                                     "notificationType": {
@@ -19495,6 +19516,7 @@
                                     },
                                     "resourceType": {
                                         "type": "string",
+                                        "nullable": true,
                                         "description": "calendar, file, contact,..."
                                     },
                                     "providerId": {
@@ -19509,6 +19531,16 @@
                                         "additionalProperties": {
                                             "type": "object"
                                         }
+                                    },
+                                    "senderDomain": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "description": "Domain of the sending server"
+                                    },
+                                    "shareType": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "description": "Type of the recipient the notification is about, e.g. user"
                                     }
                                 }
                             }
@@ -19550,7 +19582,7 @@
                         }
                     },
                     "501": {
-                        "description": "The resource type is not supported",
+                        "description": "The resource type or the notification type is not supported",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -26755,6 +26787,142 @@
                 }
             }
         },
+        "/ocs/v2.php/apps/files/api/v1/opened": {
+            "post": {
+                "operationId": "files-opened-opened",
+                "summary": "Report that the current user opened a file or folder",
+                "description": "Clients call this when the user actually opens a node, not when they read its content (sync, previews, downloads). Apps can listen to it to know what the user works with. It is for statistics only: clients send it when they choose to, so it must not be relied on for access or auditing.",
+                "tags": [
+                    "files/opened"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "fileId"
+                                ],
+                                "properties": {
+                                    "fileId": {
+                                        "type": "integer",
+                                        "format": "int64",
+                                        "description": "ID of the opened file or folder"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Open reported",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The file or folder was not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/ocs/v2.php/apps/files_external/api/v1/mounts": {
             "get": {
                 "operationId": "files_external-api-get-user-mounts",
@@ -30824,6 +30992,24 @@
                             "type": "string",
                             "default": ""
                         }
+                    },
+                    {
+                        "name": "code_challenge",
+                        "in": "query",
+                        "description": "PKCE code challenge (optional, RFC 7636 format)",
+                        "schema": {
+                            "type": "string",
+                            "default": ""
+                        }
+                    },
+                    {
+                        "name": "code_challenge_method",
+                        "in": "query",
+                        "description": "PKCE code challenge method. Only \"S256\" is supported. If omitted, RFC 7636 defaults to \"plain\", which is rejected.",
+                        "schema": {
+                            "type": "string",
+                            "default": ""
+                        }
                     }
                 ],
                 "responses": {
@@ -30903,6 +31089,12 @@
                                         "type": "string",
                                         "nullable": true,
                                         "description": "Client secret"
+                                    },
+                                    "code_verifier": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "PKCE code verifier in RFC 7636 format (required if code_challenge was provided, rejected otherwise)"
                                     }
                                 }
                             }
@@ -32466,6 +32658,16 @@
                         }
                     },
                     {
+                        "name": "enabled",
+                        "in": "query",
+                        "description": "Only return users with this enabled state, or all users if null. Use the `Link` header for the next page offset",
+                        "schema": {
+                            "type": "boolean",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
                         "name": "OCS-APIRequest",
                         "in": "header",
                         "description": "Required to be true for the API request to pass",
@@ -33582,6 +33784,52 @@
                             }
                         }
                     },
+                    "400": {
+                        "description": "Deletion rejected",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "data": {
+                                                            "type": "object",
+                                                            "required": [
+                                                                "message"
+                                                            ],
+                                                            "properties": {
+                                                                "message": {
+                                                                    "type": "string"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "description": "App or key is not allowed",
                         "content": {
@@ -33769,6 +34017,52 @@
                                                     "$ref": "#/components/schemas/OCSMeta"
                                                 },
                                                 "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Value rejected",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "data": {
+                                                            "type": "object",
+                                                            "required": [
+                                                                "message"
+                                                            ],
+                                                            "properties": {
+                                                                "message": {
+                                                                    "type": "string"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -34210,6 +34504,16 @@
                             "type": "integer",
                             "format": "int64",
                             "default": 0
+                        }
+                    },
+                    {
+                        "name": "enabled",
+                        "in": "query",
+                        "description": "Only return users with this enabled state, or all users if null. Use the `Link` header for the next page offset",
+                        "schema": {
+                            "type": "boolean",
+                            "nullable": true,
+                            "default": null
                         }
                     },
                     {
@@ -34696,6 +35000,16 @@
                             "type": "integer",
                             "format": "int64",
                             "default": 0
+                        }
+                    },
+                    {
+                        "name": "enabled",
+                        "in": "query",
+                        "description": "Only return users with this enabled state, or all users if null. Use the `Link` header for the next page offset",
+                        "schema": {
+                            "type": "boolean",
+                            "nullable": true,
+                            "default": null
                         }
                     },
                     {
@@ -38164,7 +38478,8 @@
                             "items": {
                                 "type": "string",
                                 "minLength": 1
-                            }
+                            },
+                            "minItems": 1
                         }
                     },
                     {
@@ -38206,7 +38521,8 @@
                         "schema": {
                             "type": "string",
                             "nullable": true,
-                            "default": null
+                            "default": null,
+                            "minLength": 1
                         }
                     },
                     {
@@ -38544,7 +38860,8 @@
                         "description": "ID of the share",
                         "required": true,
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                         }
                     },
                     {
@@ -38751,7 +39068,8 @@
                         "description": "ID of the share",
                         "required": true,
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                         }
                     },
                     {
@@ -38935,7 +39253,8 @@
                         "description": "ID of the share",
                         "required": true,
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                         }
                     },
                     {
@@ -39121,7 +39440,8 @@
                         "description": "ID of the share",
                         "required": true,
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                         }
                     },
                     {
@@ -39331,7 +39651,8 @@
                         "description": "ID of the share",
                         "required": true,
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                         }
                     },
                     {
@@ -39517,7 +39838,8 @@
                         "description": "ID of the share",
                         "required": true,
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                         }
                     },
                     {
@@ -39743,7 +40065,8 @@
                         "description": "ID of the share",
                         "required": true,
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                         }
                     },
                     {
@@ -39956,7 +40279,8 @@
                         "description": "ID of the share",
                         "required": true,
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                         }
                     },
                     {
@@ -40169,7 +40493,8 @@
                         "description": "ID of the share",
                         "required": true,
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                         }
                     },
                     {
@@ -40400,7 +40725,8 @@
                         "description": "ID of the share",
                         "required": true,
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                         }
                     },
                     {
@@ -40578,7 +40904,8 @@
                         "description": "ID of the share",
                         "required": true,
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                         }
                     },
                     {
@@ -40766,7 +41093,8 @@
                         "description": "ID of the share",
                         "required": true,
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                         }
                     },
                     {
@@ -40922,7 +41250,8 @@
                         "description": "ID of the share",
                         "required": true,
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                         }
                     },
                     {
@@ -41068,7 +41397,8 @@
                         "description": "The ID of the previous share. This is used as an offset and only shares with higher IDs are returned.",
                         "schema": {
                             "type": "string",
-                            "nullable": true
+                            "nullable": true,
+                            "minLength": 1
                         }
                     },
                     {

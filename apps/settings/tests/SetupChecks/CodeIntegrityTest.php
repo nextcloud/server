@@ -120,7 +120,20 @@ class CodeIntegrityTest extends TestCase {
 			->willReturn(true);
 		$this->checker->expects($this->atLeastOnce())
 			->method('getResults')
-			->willReturn(['mocked']);
+			->willReturn([
+				'core' => [
+					'EXTRA_FILE' => ['/core/extra_file.php' => []],
+					'INVALID_HASH' => [
+						'/lib/base.php' => ['expected' => 'abc', 'current' => 'def'],
+					],
+				],
+				'bookmarks' => [
+					'EXCEPTION' => [
+						'class' => 'OC\\IntegrityCheck\\Exceptions\\InvalidSignatureException',
+						'message' => 'Signature data not found.',
+					],
+				],
+			]);
 		$this->checker->expects(($this->atLeastOnce()))
 			->method('hasPassedCheck')
 			->willReturn(false);
@@ -130,6 +143,40 @@ class CodeIntegrityTest extends TestCase {
 			$this->urlGenerator,
 			$this->checker,
 		);
-		$this->assertEquals(SetupResult::ERROR, $check->run()->getSeverity());
+		$result = $check->run();
+		$this->assertEquals(SetupResult::ERROR, $result->getSeverity());
+
+		$description = $result->getDescription();
+		$this->assertStringContainsString("\n\n#### Technical information\n", $description);
+		$this->assertStringContainsString("- core\n", $description);
+		$this->assertStringContainsString("\t- Unexpected file\n\t\t- '/core/extra\\_file\\.php'\n", $description);
+		$this->assertStringContainsString("\t- Invalid file (hash mismatch)\n\t\t- '/lib/base\\.php'\n", $description);
+		$this->assertStringContainsString("- bookmarks\n\t- Exception\n", $description);
+		$this->assertStringContainsString("\t\t- Signature data not found\\.\n", $description);
+	}
+
+	public function testNumericFileNameIsListed(): void {
+		$this->checker->expects($this->atLeastOnce())
+			->method('isCodeCheckEnforced')
+			->willReturn(true);
+		$this->checker->expects($this->atLeastOnce())
+			->method('getResults')
+			->willReturn([
+				'core' => [
+					'EXTRA_FILE' => ['123' => ['expected' => '', 'current' => 'abc']],
+				],
+			]);
+		$this->checker->expects(($this->atLeastOnce()))
+			->method('hasPassedCheck')
+			->willReturn(false);
+
+		$check = new CodeIntegrity(
+			$this->l10n,
+			$this->urlGenerator,
+			$this->checker,
+		);
+		$result = $check->run();
+		$this->assertEquals(SetupResult::ERROR, $result->getSeverity());
+		$this->assertStringContainsString("\t- Unexpected file\n\t\t- '123'\n", $result->getDescription());
 	}
 }

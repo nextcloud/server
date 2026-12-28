@@ -2,10 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 Feature: avatar
 
-  Background:
-    Given user "user0" exists
-
   Scenario: get default user avatar
+    Given user "user0" exists
     When user "user0" gets avatar for user "user0"
     Then The following headers should be set
       | Content-Type | image/png |
@@ -14,6 +12,7 @@ Feature: avatar
     And last avatar is not a single color
 
   Scenario: get default user avatar as an anonymous user
+    Given user "user0" exists
     When user "anonymous" gets avatar for user "user0"
     Then The following headers should be set
       | Content-Type | image/png |
@@ -22,7 +21,8 @@ Feature: avatar
     And last avatar is not a single color
 
   Scenario: set square user avatar from file
-    Given Logging in using web as "user0"
+    Given user "user0" exists
+    And Logging in using web as "user0"
     When logged in user posts avatar from file "data/green-square-256.png"
     And user "user0" gets avatar for user "user0"
     And The following headers should be set
@@ -39,7 +39,8 @@ Feature: avatar
     And last avatar is a single "#00FF00" color
 
   Scenario: set square user avatar from internal path
-    Given user "user0" uploads file "data/green-square-256.png" to "/internal-green-square-256.png"
+    Given user "user0" exists
+    And user "user0" uploads file "data/green-square-256.png" to "/internal-green-square-256.png"
     And Logging in using web as "user0"
     When logged in user posts avatar from internal path "internal-green-square-256.png"
     And user "user0" gets avatar for user "user0" with size "64"
@@ -56,7 +57,8 @@ Feature: avatar
     And last avatar is a single "#00FF00" color
 
   Scenario: delete user avatar
-    Given Logging in using web as "user0"
+    Given user "user0" exists
+    And Logging in using web as "user0"
     And logged in user posts avatar from file "data/green-square-256.png"
     And user "user0" gets avatar for user "user0"
     And The following headers should be set
@@ -85,6 +87,7 @@ Feature: avatar
     And last avatar is not a single color
 
   Scenario: get default guest avatar
+    Given user "user0" exists
     When user "user0" gets avatar for guest "guest0"
     Then The following headers should be set
       | Content-Type | image/png |

@@ -9,13 +9,19 @@
     "Actions" : "Akcje",
     "Show details" : "Pokaż szczegóły",
     "is loading…" : "ładowanie...",
+    "Switch to list view" : "Przełącz na widok listy",
+    "Switch to grid view" : "Przełącz na widok siatki",
+    "Relevance" : "Ważne",
+    "Rating" : "Ocena",
+    "Latest release" : "Najnowsze wydanie",
+    "Alphabetical" : "Alfabetycznie",
     "Filter view" : "Widok filtrów",
+    "Sort by" : "Sortuj według",
     "Grid size" : "Rozmiar siatki",
     "Small grid size" : "Mały rozmiar siatki",
     "Medium grid size" : "Średni rozmiar siatki",
     "Large grid size" : "Duży rozmiar siatki",
     "Show incompatible" : "Pokaż niekompatybilne",
-    "Grid view" : "Widok siatki",
     "Force enable {suite}?" : "Wymusić włączenie {suite}?",
     "Enabling {suite} requires force enabling the app. This may cause issues with your Nextcloud instance. Are you sure you want to proceed?" : "Włączenie {suite} wymaga wymuszenia aktywacji aplikacji. Może to powodować problemy z instancją Nextcloud. Czy na pewno chcesz kontynuować?",
     "Force enable" : "Wymuś włączenie",
@@ -149,6 +155,7 @@
     "Could not load app categories. Please try again later." : "Nie udało się wczytać kategorii aplikacji. Spróbuj ponownie później",
     "Could not load apps list. Please try again later." : "Nie udało się wczytać listy aplikacji. Spróbuj ponownie później",
     "Could not update the app. Please try again later." : "Nie udało się zaktualizować aplikacji. Spróbuj ponownie później.",
-    "An error occurred during the request. Unable to proceed." : "Wystąpił błąd podczas żądania. Nie można kontynuować."
+    "An error occurred during the request. Unable to proceed." : "Wystąpił błąd podczas żądania. Nie można kontynuować.",
+    "Grid view" : "Widok siatki"
 },"pluralForm" :"nplurals=4; plural=(n==1 ? 0 : (n%10>=2 && n%10<=4) && (n%100<12 || n%100>14) ? 1 : n!=1 && (n%10>=0 && n%10<=1) || (n%10>=5 && n%10<=9) || (n%100>=12 && n%100<=14) ? 2 : 3);"
 }

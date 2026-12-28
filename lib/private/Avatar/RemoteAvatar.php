@@ -20,6 +20,7 @@ use Psr\Log\LoggerInterface;
 
 class RemoteAvatar extends Avatar {
 	private const int IMAGE_CACHE_AGE = 60 * 60 * 24; // One day
+	private const int MAX_AVATAR_SIZE = 2 * 1024 * 1024;
 
 	private ICloudId $cloudId;
 
@@ -92,24 +93,14 @@ class RemoteAvatar extends Avatar {
 		$clientService = Server::get(IClientService::class);
 		$client = $clientService->newClient();
 		$response = $client->get($url, [
-			'verify' => !$this->config->getSystemValueBool('sharing.federation.allowSelfSignedCertificates', false)
+			'verify' => !$this->config->getSystemValueBool('sharing.federation.allowSelfSignedCertificates', false),
+			'timeout' => 5,
+			'nextcloud' => ['max_body_size' => self::MAX_AVATAR_SIZE],
 		]);
 
 		$contentType = $response->getHeader('Content-Type');
 		if (str_starts_with($contentType, 'image/') === false) {
 			throw new \Exception('Unknown filetype');
-		}
-
-		$avatar = $response->getBody();
-		if ($avatar === null) {
-			throw new \Exception('Failed to fetch remote avatar');
-		}
-
-		if (is_resource($avatar)) {
-			$avatar = stream_get_contents($avatar);
-			if ($avatar === false) {
-				throw new \Exception('Failed to fetch remote avatar');
-			}
 		}
 
 		$ext = match ($contentType) {
@@ -119,7 +110,7 @@ class RemoteAvatar extends Avatar {
 			'image/webp' => 'webp',
 			default => 'png',
 		};
-		return $this->folder->newFile($filename . '.' . $ext, $avatar);
+		return $this->folder->newFile($filename . '.' . $ext, $response->getBody());
 	}
 
 	/**

@@ -42,7 +42,6 @@ final class TeamShareRecipientType extends AShareRecipientTypeSearchCollaborator
 		private readonly IDBConnection $dbConnection,
 		private readonly ISharingManager $manager,
 	) {
-		$eventDispatcher->addServiceListener(DestroyingCircleEvent::class, self::class);
 	}
 
 	// CirclesManager class is not registered yet when the class is instantiated.
@@ -67,6 +66,11 @@ final class TeamShareRecipientType extends AShareRecipientTypeSearchCollaborator
 		}
 
 		return array_map(static fn (Team $team): string => $team->getId(), $this->getTeamManager()->getTeamsForUser($currentUser->getUID()));
+	}
+
+	#[\Override]
+	public function getUsers(string $recipient): array {
+		return $this->getTeamManager()->getLocalMembersOfTeam($recipient, null);
 	}
 
 	#[\Override]

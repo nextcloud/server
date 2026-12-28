@@ -29,7 +29,7 @@ export async function getContents(path, options: { signal: AbortSignal }): Promi
 			contents,
 			folder: new Folder({
 				id: 0,
-				source: `${defaultRemoteURL}${getRootPath()}}#search`,
+				source: `${defaultRemoteURL}${getRootPath()}#search`,
 				owner: getCurrentUser()!.uid,
 				permissions: Permission.READ,
 				root: getRootPath(),

@@ -75,11 +75,9 @@ trait CommonSettingsTrait {
 	 * Load the frontend script including the custom backend dependencies
 	 */
 	protected function loadScriptsAndStyles() {
-		Util::addStyle('files_external', 'init_settings');
 		Util::addInitScript('files_external', 'init_settings');
 
 		Util::addScript('files_external', 'settings');
-		Util::addStyle('files_external', 'settings');
 
 		// load custom JS
 		foreach ($this->backendService->getAvailableBackends() as $backend) {

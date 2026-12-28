@@ -11,11 +11,14 @@ use OC\Authentication\Token\PublicKeyToken;
 use OC\Files\Filesystem;
 use OC\Lockdown\Filesystem\NullStorage;
 use OCP\Authentication\Token\IToken;
+use OCP\Files\ISetupManager;
+use OCP\IUserManager;
 use OCP\Lockdown\ILockdownManager;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use Test\Traits\UserTrait;
 
-#[\PHPUnit\Framework\Attributes\Group('DB')]
+#[Group('DB')]
 class NoFSTest extends \Test\TestCase {
 	use UserTrait;
 
@@ -42,8 +45,9 @@ class NoFSTest extends \Test\TestCase {
 	}
 
 	public function testSetupFS(): void {
-		\OC_Util::tearDownFS();
-		\OC_Util::setupFS('foo');
+		$setupManager = Server::get(ISetupManager::class);
+		$setupManager->tearDown();
+		$setupManager->setupForUser(Server::get(IUserManager::class)->get('foo'));
 
 		$this->assertInstanceOf(NullStorage::class, Filesystem::getStorage('/foo/files'));
 	}

@@ -1,0 +1,12 @@
+{
+	"src/main.ts": {
+		"file": "js/myapp-main.mjs",
+		"isEntry": true,
+		"imports": ["_shared-abc.chunk.mjs"],
+		"css": ["css/main.chunk.css"]
+	},
+	"_shared-abc.chunk.mjs": {
+		"file": "js/shared-abc.chunk.mjs",
+		"css": ["css/shared.chunk.css"]
+	}
+}

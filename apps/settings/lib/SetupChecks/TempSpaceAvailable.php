@@ -64,7 +64,7 @@ class TempSpaceAvailable implements ISetupCheck {
 		}
 
 		if (empty($nextcloudTempPath)) {
-			return SetupResult::error('The temporary directory of this instance points to an either non-existing or non-writable directory.');
+			return SetupResult::error($this->l10n->t('The temporary directory of this instance points to an either non-existing or non-writable directory.'));
 		}
 
 		if (!is_dir($phpTempPath)) {

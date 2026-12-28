@@ -9,8 +9,8 @@ OC.L10N.register(
     "Could not add server" : "امکان افزودن سرور وجود نداشت",
     "Trusted servers" : "سرورهای مورد اعتماد",
     "Federation" : "اتحاد",
-    "Federation allows you to connect with other trusted servers to exchange the account directory." : "اتحاد به شما امکان می‌دهد با سایر سرورهای مورد اعتماد برای تبادل دایرکتوری حساب‌ها ارتباط برقرار کنید",
-    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "اتحاد به شما امکان می‌دهد با سایر سرورهای مورد اعتماد برای تبادل دایرکتوری حساب‌ها ارتباط برقرار کنید. برای مثال از این ویژگی برای تکمیل خودکار حساب‌های خارجی برای اشتراک‌گذاری اتحادی استفاده خواهد شد",
+    "Connects trusted servers to support optional account discovery" : "سرورهای مورد اعتماد را برای پشتیبانی از کشف اختیاری حساب‌ها متصل می‌کند",
+    "Manages trusted server connections, shared-secret exchange, and account discovery for optional federation features such as external account lookup." : "اتصال‌های سرورهای مورد اعتماد، تبادل راز مشترک و کشف حساب را برای قابلیت‌های اختیاری اتحاد مانند جستجوی حساب‌های خارجی مدیریت می‌کند.",
     "Could not add trusted server. Please try again later." : "امکان افزودن سرور مورد اعتماد وجود نداشت. لطفاً بعداً دوباره تلاش کنید",
     "Add trusted server" : "افزودن سرور مورد اعتماد",
     "Server url" : "آدرس سرور",
@@ -25,6 +25,8 @@ OC.L10N.register(
     "Failed to delete trusted server. Please try again later." : "حذف سرور مورد اعتماد ناموفق بود. لطفاً بعداً دوباره تلاش کنید",
     "Delete" : "حذف",
     "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing. It is not necessary to add a server as trusted server in order to create a federated share." : "اتحاد به شما امکان می‌دهد با سایر سرورهای مورد اعتماد برای تبادل دایرکتوری حساب‌ها ارتباط برقرار کنید. برای مثال از این ویژگی برای تکمیل خودکار حساب‌های خارجی برای اشتراک‌گذاری اتحادی استفاده خواهد شد. برای ایجاد یک اشتراک‌گذاری اتحادی نیازی به افزودن سرور به عنوان سرور مورد اعتماد نیست",
-    "Each server must validate the other. This process may require a few cron cycles." : "هر سرور باید دیگری را تأیید کند. این فرآیند ممکن است به چند چرخه cron نیاز داشته باشد"
+    "Each server must validate the other. This process may require a few cron cycles." : "هر سرور باید دیگری را تأیید کند. این فرآیند ممکن است به چند چرخه cron نیاز داشته باشد",
+    "Federation allows you to connect with other trusted servers to exchange the account directory." : "اتحاد به شما امکان می‌دهد با سایر سرورهای مورد اعتماد برای تبادل دایرکتوری حساب‌ها ارتباط برقرار کنید",
+    "Federation allows you to connect with other trusted servers to exchange the account directory. For example this will be used to auto-complete external accounts for federated sharing." : "اتحاد به شما امکان می‌دهد با سایر سرورهای مورد اعتماد برای تبادل دایرکتوری حساب‌ها ارتباط برقرار کنید. برای مثال از این ویژگی برای تکمیل خودکار حساب‌های خارجی برای اشتراک‌گذاری اتحادی استفاده خواهد شد"
 },
 "nplurals=2; plural=(n > 1);");

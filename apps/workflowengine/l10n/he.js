@@ -25,7 +25,6 @@ OC.L10N.register(
     "Entity %s is invalid" : "היישות %s שגויה",
     "Entity %s does not exist" : "היישות %s לא קיימת",
     "No events are chosen." : "לא נבחרו אירועים.",
-    "Entity %s has no event %s" : "ליישות %s אין אירוע %s",
     "Operation %s is invalid" : "הפעולה %s שגויה",
     "Operation %s does not exist" : "הפעולה %s לא קיימת",
     "At least one check needs to be provided" : "יש לספק לפחות בדיקה אחת",
@@ -102,6 +101,7 @@ OC.L10N.register(
     "not between" : "לא בין",
     "Request user agent" : "סוכן משתמש הבקשה",
     "is member of" : "חבר בקבוצה",
-    "is not member of" : "לא חבר בקבוצה"
+    "is not member of" : "לא חבר בקבוצה",
+    "Entity %s has no event %s" : "ליישות %s אין אירוע %s"
 },
 "nplurals=3; plural=(n == 1 && n % 1 == 0) ? 0 : (n == 2 && n % 1 == 0) ? 1: 2;");

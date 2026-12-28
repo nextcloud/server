@@ -10,6 +10,7 @@ namespace OCA\Files_Versions\Command;
 
 use OCA\Files_Versions\Db\VersionsMapper;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\IUserBackend;
 use OCP\IUserManager;
 use Symfony\Component\Console\Command\Command;
@@ -23,6 +24,7 @@ class CleanUp extends Command {
 		protected IRootFolder $rootFolder,
 		protected IUserManager $userManager,
 		protected VersionsMapper $versionMapper,
+		protected ISetupManager $setupManager,
 	) {
 		parent::__construct();
 	}
@@ -102,8 +104,13 @@ class CleanUp extends Command {
 	 * delete versions for the given user
 	 */
 	protected function deleteVersions(string $user, ?string $path = null): void {
-		\OC_Util::tearDownFS();
-		\OC_Util::setupFS($user);
+		$userObject = $this->userManager->get($user);
+		if ($userObject === null) {
+			return;
+		}
+
+		$this->setupManager->tearDown();
+		$this->setupManager->setupForUser($userObject);
 
 		$userHomeStorageId = $this->rootFolder->getUserFolder($user)->getStorage()->getCache()->getNumericStorageId();
 		$this->versionMapper->deleteAllVersionsForUser($userHomeStorageId, $path);

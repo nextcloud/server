@@ -15,6 +15,7 @@ use OCP\Encryption\IEncryptionModule;
 use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use Test\TestCase;
 
 class ManagerTest extends TestCase {

@@ -14,7 +14,6 @@ OC.L10N.register(
     "The given group does not exist" : "Norādītā grupa nepastāv.",
     "File" : "Datne",
     "File renamed" : "Datne pārdēvēta",
-    "%s renamed %s" : "%s pārdēvēja %s",
     "Operation #%s does not exist" : "Operation #%s does not exist",
     "Operation %s is invalid" : "Darbība %s ir nederīga",
     "Operation %s does not exist" : "Darbība %s nepastāv",
@@ -24,6 +23,8 @@ OC.L10N.register(
     "Check %s is invalid or does not exist" : "Pārbaude %s ir nederīga vai nepastāv",
     "Flow" : "Plūsma",
     "Nextcloud workflow engine" : "Nextcloud darbplūsmu dzinis",
+    "Filter" : "Filtrs",
+    "Remove filter" : "Noņemt filtru",
     "Audio" : "Audio",
     "Folder" : "Mape",
     "Images" : "Attēli",
@@ -69,6 +70,7 @@ OC.L10N.register(
     "not between" : "nav starp",
     "Request user agent" : "Nepieciešams lietotāja aģents",
     "is member of" : "ir dalībnieks",
-    "is not member of" : "nav dalībnieks"
+    "is not member of" : "nav dalībnieks",
+    "%s renamed %s" : "%s pārdēvēja %s"
 },
 "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n != 0 ? 1 : 2);");

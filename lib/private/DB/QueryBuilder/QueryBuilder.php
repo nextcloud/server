@@ -40,6 +40,13 @@ class QueryBuilder extends TypedQueryBuilder {
 	private bool $nonEmptyWhere = false;
 	protected ?string $lastInsertedTable = null;
 	private array $selectedColumns = [];
+	/**
+	 * Rows added with addValues(), as quoted column => SQL expression
+	 * @var list<array<string, string>>
+	 */
+	private array $bulkInsertRows = [];
+	/** Whether values() or setValue() was used, which can't be combined with addValues() */
+	private bool $hasInsertValues = false;
 
 	/**
 	 * Initializes a new QueryBuilder.
@@ -272,16 +279,23 @@ class QueryBuilder extends TypedQueryBuilder {
 			throw new RuntimeException('Invalid query type, expected INSERT, DELETE or UPDATE statement');
 		}
 
-		$this->prepareForExecute();
 		if (!$connection) {
 			$connection = $this->connection;
 		}
 
-		return $connection->executeStatement(
-			$this->getSQL(),
-			$this->getParameters(),
-			$this->getParameterTypes(),
-		);
+		try {
+			$this->prepareForExecute();
+			return $connection->executeStatement(
+				$this->getSQL(),
+				$this->getParameters(),
+				$this->getParameterTypes(),
+			);
+		} finally {
+			if ($this->bulkInsertRows !== []) {
+				$this->bulkInsertRows = [];
+				$this->setParameters([]);
+			}
+		}
 	}
 
 	/**
@@ -298,7 +312,34 @@ class QueryBuilder extends TypedQueryBuilder {
 	 */
 	#[\Override]
 	public function getSQL() {
+		if ($this->bulkInsertRows !== [] && $this->lastInsertedTable !== null) {
+			return $this->getBulkInsertSQL($this->lastInsertedTable);
+		}
 		return $this->queryBuilder->getSQL();
+	}
+
+	private function getBulkInsertSQL(string $table): string {
+		foreach (array_keys($this->getParameters()) as $key) {
+			if (is_int($key)) {
+				throw new QueryException('Bulk inserts require named parameters');
+			}
+		}
+
+		$firstRow = $this->bulkInsertRows[0];
+		$columns = array_keys($firstRow);
+		$valueLists = [];
+		foreach ($this->bulkInsertRows as $row) {
+			if (count($row) !== count($columns) || array_diff_key($row, $firstRow) !== []) {
+				throw new QueryException('All rows of a bulk insert must set the same columns');
+			}
+			$valueLists[] = '(' . implode(', ', array_map(static fn (string $column): string => $row[$column], $columns)) . ')';
+		}
+
+		$into = $this->getTableName($table) . ' (' . implode(', ', $columns) . ')';
+		if (count($valueLists) > 1 && $this->connection->getDatabaseProvider() === IDBConnection::PLATFORM_ORACLE) {
+			return 'INSERT ALL ' . implode(' ', array_map(static fn (string $values): string => 'INTO ' . $into . ' VALUES ' . $values, $valueLists)) . ' SELECT 1 FROM DUAL';
+		}
+		return 'INSERT INTO ' . $into . ' VALUES ' . implode(', ', $valueLists);
 	}
 
 	/**
@@ -674,6 +715,8 @@ class QueryBuilder extends TypedQueryBuilder {
 		);
 
 		$this->lastInsertedTable = $insert;
+		$this->bulkInsertRows = [];
+		$this->hasInsertValues = false;
 
 		return $this;
 	}
@@ -1022,6 +1065,8 @@ class QueryBuilder extends TypedQueryBuilder {
 	 */
 	#[\Override]
 	public function setValue($column, $value) {
+		$this->assertNoBulkInsert();
+		$this->hasInsertValues = true;
 		$this->queryBuilder->setValue(
 			$this->helper->quoteColumnName($column),
 			(string)$value
@@ -1051,6 +1096,8 @@ class QueryBuilder extends TypedQueryBuilder {
 	 */
 	#[\Override]
 	public function values(array $values) {
+		$this->assertNoBulkInsert();
+		$this->hasInsertValues = true;
 		$quotedValues = [];
 		foreach ($values as $key => $value) {
 			$quotedValues[$this->helper->quoteColumnName($key)] = $value;
@@ -1059,6 +1106,30 @@ class QueryBuilder extends TypedQueryBuilder {
 		$this->queryBuilder->values($quotedValues);
 
 		return $this;
+	}
+
+	#[\Override]
+	public function addValues(array $values): self {
+		if ($this->hasInsertValues) {
+			throw new QueryException('Cannot mix addValues() with values() or setValue() on the same query builder');
+		}
+		$quotedValues = [];
+		foreach ($values as $key => $value) {
+			$expression = (string)$value;
+			if ($expression === '?') {
+				throw new QueryException('Bulk inserts require named parameters');
+			}
+			$quotedValues[$this->helper->quoteColumnName($key)] = $expression;
+		}
+		$this->bulkInsertRows[] = $quotedValues;
+
+		return $this;
+	}
+
+	private function assertNoBulkInsert(): void {
+		if ($this->bulkInsertRows !== []) {
+			throw new QueryException('Cannot mix addValues() with values() or setValue() on the same query builder');
+		}
 	}
 
 	/**

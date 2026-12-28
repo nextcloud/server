@@ -14,6 +14,7 @@ use OC\AppFramework\Bootstrap\Coordinator;
 use OC\Core\AppInfo\Application;
 use OC\Core\AppInfo\ConfigLexicon;
 use OC\Core\ResponseDefinitions;
+use OCP\App\IAppManager;
 use OCP\IAppConfig;
 use OCP\IURLGenerator;
 use OCP\IUser;
@@ -71,6 +72,7 @@ class SearchComposer {
 		private IURLGenerator $urlGenerator,
 		private LoggerInterface $logger,
 		private IAppConfig $appConfig,
+		private IAppManager $appManager,
 	) {
 		$this->commonFilters = [
 			IFilter::BUILTIN_TERM => new FilterDefinition(IFilter::BUILTIN_TERM, FilterDefinition::TYPE_STRING),
@@ -166,17 +168,21 @@ class SearchComposer {
 	 * Get a list of all provider IDs & Names for the consecutive calls to `search`
 	 * Sort the list by the order property
 	 *
+	 * @param IUser $user the user to list the providers for
 	 * @param string $route the route the user is currently at
 	 * @param array $routeParameters the parameters of the route the user is currently at
 	 *
 	 * @return list<CoreUnifiedSearchProvider>
 	 */
-	public function getProviders(string $route, array $routeParameters): array {
+	public function getProviders(IUser $user, string $route, array $routeParameters): array {
 		$this->loadLazyProviders();
 
 		$providers = array_map(
-			function (array $providerData) use ($route, $routeParameters) {
+			function (array $providerData) use ($user, $route, $routeParameters) {
 				$appId = $providerData['appId'];
+				if (!$this->appManager->isEnabledForUser($appId, $user)) {
+					return;
+				}
 				$provider = $providerData['provider'];
 				$order = $provider->getOrder($route, $routeParameters);
 				if ($order === null) {
@@ -361,6 +367,10 @@ class SearchComposer {
 		$provider = $this->providers[$providerId]['provider'] ?? null;
 		if ($provider === null) {
 			throw new InvalidArgumentException("Provider $providerId is unknown");
+		}
+
+		if (!$this->appManager->isEnabledForUser($this->providers[$providerId]['appId'], $user)) {
+			return SearchResult::complete($provider->getName(), []);
 		}
 
 		return $provider->search($user, $query);

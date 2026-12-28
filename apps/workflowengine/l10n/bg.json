@@ -19,17 +19,10 @@
     "File copied" : "Файлът е копиран",
     "Tag assigned" : "Присвоен е етикет",
     "Someone" : "Някой",
-    "%s created %s" : "%s създаде %s",
-    "%s modified %s" : "%s промени %s",
-    "%s deleted %s" : "%s изтри %s",
-    "%s accessed %s" : "%s достъпи %s",
-    "%s renamed %s" : "%s преименува %s",
-    "%s copied %s" : "%s копира %s",
     "Operation #%s does not exist" : "Операция #%s не съществува",
     "Entity %s is invalid" : "Обект %s е невалиден",
     "Entity %s does not exist" : "Обект %s не съществува",
     "No events are chosen." : "Не са избрани събития.",
-    "Entity %s has no event %s" : "Обект %s няма събитие %s",
     "The provided operation data is too long" : "Предоставените оперативни данни са твърде дълги",
     "Operation %s is invalid" : "Операция %s е невалидна",
     "Operation %s does not exist" : "Операция %s не съществува",
@@ -115,6 +108,13 @@
     "not between" : "не между",
     "Request user agent" : "Потребителски агент на заявка",
     "is member of" : "е член на",
-    "is not member of" : "не е член на"
+    "is not member of" : "не е член на",
+    "%s created %s" : "%s създаде %s",
+    "%s modified %s" : "%s промени %s",
+    "%s deleted %s" : "%s изтри %s",
+    "%s accessed %s" : "%s достъпи %s",
+    "%s renamed %s" : "%s преименува %s",
+    "%s copied %s" : "%s копира %s",
+    "Entity %s has no event %s" : "Обект %s няма събитие %s"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

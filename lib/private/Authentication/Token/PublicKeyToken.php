@@ -31,6 +31,10 @@ use OCP\DB\Types;
  * @method bool getPasswordInvalid()
  * @method string getPasswordHash()
  * @method setPasswordHash(string $hash)
+ * @method int|null getMaxExpires()
+ * @method void setMaxExpires(?int $maxExpires)
+ * @method string|null getOrigin()
+ * @method void setOrigin(?string $origin)
  */
 class PublicKeyToken extends Entity implements INamedToken, IWipeableToken {
 	public const VERSION = 2;
@@ -71,6 +75,12 @@ class PublicKeyToken extends Entity implements INamedToken, IWipeableToken {
 	/** @var int */
 	protected $expires;
 
+	/** @var int|null hard expiration date, which unlike expires is never moved */
+	protected $maxExpires;
+
+	/** @var string|null a TokenOrigin value */
+	protected $origin;
+
 	/** @var string */
 	protected $privateKey;
 
@@ -96,6 +106,8 @@ class PublicKeyToken extends Entity implements INamedToken, IWipeableToken {
 		$this->addType('lastCheck', Types::INTEGER);
 		$this->addType('scope', 'string');
 		$this->addType('expires', Types::INTEGER);
+		$this->addType('maxExpires', Types::INTEGER);
+		$this->addType('origin', Types::STRING);
 		$this->addType('publicKey', 'string');
 		$this->addType('privateKey', 'string');
 		$this->addType('version', Types::INTEGER);
@@ -139,8 +151,10 @@ class PublicKeyToken extends Entity implements INamedToken, IWipeableToken {
 	public function jsonSerialize(): array {
 		return [
 			'id' => $this->id,
-			'name' => $this->name,
+			'name' => $this->getName(),
 			'lastActivity' => $this->lastActivity,
+			'maxExpires' => $this->maxExpires,
+			'origin' => $this->origin,
 			'type' => $this->type,
 			'scope' => $this->getScopeAsArray()
 		];
@@ -196,12 +210,14 @@ class PublicKeyToken extends Entity implements INamedToken, IWipeableToken {
 
 	#[\Override]
 	public function getName(): string {
-		return parent::getName();
+		// Rows stored before names were scrubbed may hold invalid UTF-8
+		return mb_scrub(parent::getName() ?? '', 'UTF-8');
 	}
 
 	#[\Override]
 	public function setName(string $name): void {
-		parent::setName($name);
+		// Names often come from the User-Agent header, which isn't guaranteed to be UTF-8
+		parent::setName(mb_scrub($name, 'UTF-8'));
 	}
 
 	#[\Override]
