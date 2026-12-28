@@ -36,12 +36,12 @@
 <script setup lang="ts">
 import type { AccountFilter, IAccountData } from '../files_filters/AccountFilter.ts'
 
+import { getCurrentUser } from '@nextcloud/auth'
 import { t } from '@nextcloud/l10n'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import { getCurrentUser } from '../../../../core/src/OC/currentuser.js'
 
 interface IUserSelectData {
 	id: string
@@ -53,7 +53,7 @@ const props = defineProps<{
 	filter: AccountFilter
 }>()
 
-const currentUserId = getCurrentUser()!.uid
+const currentUserId = getCurrentUser()?.uid
 
 const accountFilter = ref('')
 const availableAccounts = ref<IUserSelectData[]>([])
