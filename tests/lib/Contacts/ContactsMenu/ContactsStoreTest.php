@@ -771,6 +771,8 @@ class ContactsStoreTest extends TestCase {
 			->willReturnMap([
 				['core', 'shareapi_allow_share_dialog_user_enumeration', 'yes', 'no'],
 				['core', 'shareapi_restrict_user_enumeration_full_match', 'yes', 'yes'],
+				['core', 'shareapi_restrict_user_enumeration_full_match_email', 'yes', 'yes'],
+				['core', 'shareapi_restrict_user_enumeration_full_match_user_id', 'yes', 'yes'],
 			]);
 
 		/** @var IUser|MockObject $user */
@@ -934,6 +936,45 @@ class ContactsStoreTest extends TestCase {
 		$this->assertEquals([
 			'anne@example.com'
 		], $entry[0]->getEMailAddresses());
+	}
+
+	public static function dataFullMatchFields(): array {
+		return [
+			'both' => ['yes', 'yes', ['a567'], ['a567'], 'a567'],
+			'email only' => ['yes', 'no', ['a567'], [], 'a567'],
+			'user id only' => ['no', 'yes', [], ['a567'], null],
+			'none' => ['no', 'no', [], [], null],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataFullMatchFields')]
+	public function testFullMatchOnlyOnAllowedFields(string $matchEmail, string $matchUserId, array $foundByEmail, array $foundByUserId, ?string $findOneByEmail): void {
+		$this->config
+			->method('getAppValue')
+			->willReturnMap([
+				['core', 'shareapi_allow_share_dialog_user_enumeration', 'yes', 'no'],
+				['core', 'shareapi_restrict_user_enumeration_full_match', 'yes', 'yes'],
+				['core', 'shareapi_restrict_user_enumeration_full_match_email', 'yes', $matchEmail],
+				['core', 'shareapi_restrict_user_enumeration_full_match_user_id', 'yes', $matchUserId],
+			]);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('user123');
+		$this->contactsManager->method('search')
+			->willReturn([
+				[
+					'UID' => 'a567',
+					'FN' => 'Darren Roner',
+					'EMAIL' => ['darren@roner.au'],
+					'isLocalSystemBook' => true,
+				],
+			]);
+		$ids = static fn (array $entries): array => array_map(static fn ($entry) => $entry->getProperty('UID'), $entries);
+
+		$this->assertSame($foundByEmail, $ids($this->contactsStore->getContacts($user, 'darren@roner.au')));
+		$this->assertSame($foundByUserId, $ids($this->contactsStore->getContacts($user, 'a567')));
+		$this->assertSame($findOneByEmail, $this->contactsStore->findOne($user, 4, 'darren@roner.au')?->getProperty('UID'));
+		// The details of an account that is already known by its id are not a search result
+		$this->assertSame('a567', $this->contactsStore->findOne($user, 0, 'a567')?->getProperty('UID'));
 	}
 
 	public function testFindOneUser(): void {

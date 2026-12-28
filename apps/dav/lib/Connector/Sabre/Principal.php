@@ -248,6 +248,7 @@ class Principal implements BackendInterface {
 		$allowEnumerationFullMatch = $this->shareManager->allowEnumerationFullMatch();
 		$ignoreSecondDisplayName = $this->shareManager->ignoreSecondDisplayName();
 		$matchEmail = $this->shareManager->matchEmail();
+		$matchDisplayName = $this->shareManager->matchDisplayName();
 
 		$currentUser = $this->userSession->getUser();
 		$shareWithGroupMembersOnly = $this->shareManager->shareWithGroupMembersOnly();
@@ -283,8 +284,8 @@ class Principal implements BackendInterface {
 						}
 					} else {
 						$users = $this->userManager->getByEmail($value);
-						$users = \array_filter($users, function (IUser $user) use ($currentUser, $value, $limitEnumerationPhone, $limitEnumerationGroup, $allowEnumerationFullMatch, $currentUserGroups) {
-							if ($allowEnumerationFullMatch && $user->getSystemEMailAddress() === $value) {
+						$users = \array_filter($users, function (IUser $user) use ($currentUser, $value, $limitEnumerationPhone, $limitEnumerationGroup, $allowEnumerationFullMatch, $matchEmail, $currentUserGroups) {
+							if ($allowEnumerationFullMatch && $matchEmail && $user->getSystemEMailAddress() === $value) {
 								return true;
 							}
 
@@ -309,7 +310,7 @@ class Principal implements BackendInterface {
 				case '{DAV:}displayname':
 
 					if (!$allowEnumeration) {
-						if ($allowEnumerationFullMatch) {
+						if ($allowEnumerationFullMatch && $matchDisplayName) {
 							$lowerSearch = strtolower($value);
 							$users = $this->userManager->searchDisplayName($value, $searchLimit);
 							$users = \array_filter($users, static function (IUser $user) use ($lowerSearch, $ignoreSecondDisplayName) {
@@ -321,8 +322,8 @@ class Principal implements BackendInterface {
 						}
 					} else {
 						$users = $this->userManager->searchDisplayName($value, $searchLimit);
-						$users = \array_filter($users, function (IUser $user) use ($currentUser, $value, $limitEnumerationPhone, $limitEnumerationGroup, $allowEnumerationFullMatch, $currentUserGroups) {
-							if ($allowEnumerationFullMatch && $user->getDisplayName() === $value) {
+						$users = \array_filter($users, function (IUser $user) use ($currentUser, $value, $limitEnumerationPhone, $limitEnumerationGroup, $allowEnumerationFullMatch, $matchDisplayName, $currentUserGroups) {
+							if ($allowEnumerationFullMatch && $matchDisplayName && $user->getDisplayName() === $value) {
 								return true;
 							}
 
