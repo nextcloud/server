@@ -3,6 +3,7 @@ SPDX-License-Identifier: Apache-2.0
 SPDX-License-Identifier: MIT
 SPDX-FileCopyrightText: Austin Andrews
 SPDX-FileCopyrightText: Denis Pushkarev
+SPDX-FileCopyrightText: Evan You
 SPDX-FileCopyrightText: Nextcloud GmbH and Nextcloud contributors
 
 This file is generated from multiple sources. Included packages:
@@ -10,8 +11,11 @@ This file is generated from multiple sources. Included packages:
 	- version: 7.4.47
 	- license: Apache-2.0
 - core-js
-	- version: 3.51.0
+	- version: 3.52.0
 	- license: MIT
 - nextcloud
 	- version: 1.0.0
 	- license: AGPL-3.0-or-later
+- vite
+	- version: 7.3.8
+	- license: MIT
