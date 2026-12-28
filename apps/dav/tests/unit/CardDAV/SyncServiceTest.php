@@ -15,6 +15,7 @@ use OC\Http\Client\Response;
 use OCA\DAV\CardDAV\CardDavBackend;
 use OCA\DAV\CardDAV\Converter;
 use OCA\DAV\CardDAV\SyncService;
+use OCA\DAV\Exception\InvalidSyncTokenException;
 use OCP\DB\Exception;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
@@ -866,6 +867,38 @@ END:VCARD';
 			'system',
 			'1234567890',
 			null,
+			'1',
+			'principals/system/system',
+			[]
+		);
+	}
+
+	public static function provideForbiddenReport(): array {
+		return [
+			'invalid sync token' => ['<d:error xmlns:d="DAV:"><d:valid-sync-token/></d:error>', InvalidSyncTokenException::class],
+			'other precondition' => ['<d:error xmlns:d="DAV:"><d:need-privileges/></d:error>', ClientException::class],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'provideForbiddenReport')]
+	public function testForbiddenReport(string $body, string $expectedException): void {
+		$this->client
+			->method('request')
+			->willThrowException(new ClientException(
+				'Client error: `REPORT` resulted in a `403 Forbidden` response',
+				new PsrRequest('REPORT', 'https://server2.internal/remote.php/dav/addressbooks/system/system/system'),
+				new PsrResponse(403, [], $body),
+			));
+		$this->backend->expects($this->never())
+			->method('deleteAddressBook');
+
+		$this->expectException($expectedException);
+		$this->service->syncRemoteAddressBook(
+			'',
+			'system',
+			'system',
+			'1234567890',
+			'http://sabre.io/ns/sync/42',
 			'1',
 			'principals/system/system',
 			[]

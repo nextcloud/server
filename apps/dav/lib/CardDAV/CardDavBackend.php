@@ -957,7 +957,7 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 	 * @param string $syncToken
 	 * @param int $syncLevel
 	 * @param int|null $limit
-	 * @return array
+	 * @return array|null
 	 */
 	#[\Override]
 	public function getChangesForAddressBook($addressBookId, $syncToken, $syncLevel, $limit = null) {
@@ -989,6 +989,9 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 				$syncValues = explode('_', $syncToken);
 				$lastID = $syncValues[1];
 				$initialSyncToken = $syncValues[2];
+				if ($this->isSyncTokenOutdated((int)$addressBookId, (int)$initialSyncToken, (int)$currentToken)) {
+					return null;
+				}
 				$qb = $this->db->getQueryBuilder();
 				$qb->select('id', 'uri')
 					->from('cards')
@@ -1012,6 +1015,10 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 					$result['result_truncated'] = count($result['added']) >= $limit;
 				}
 			} elseif ($syncToken) {
+				if ($this->isSyncTokenOutdated((int)$addressBookId, (int)$syncToken, (int)$currentToken)) {
+					return null;
+				}
+
 				$qb = $this->db->getQueryBuilder();
 				$qb->select('uri', 'operation', 'synctoken')
 					->from('addressbookchanges')
@@ -1105,6 +1112,29 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 			}
 			return $result;
 		}, $this->db);
+	}
+
+	/**
+	 * Checks whether changes after the given sync token were already removed by
+	 * pruneOutdatedSyncTokens(). A delta sync from such a token would silently
+	 * miss those changes, so the client has to do a full sync instead.
+	 */
+	private function isSyncTokenOutdated(int $addressBookId, int $syncToken, int $currentToken): bool {
+		// Sync tokens start at 1, a token of 0 describes the same (empty) state
+		$syncToken = max($syncToken, 1);
+		if ($syncToken >= $currentToken) {
+			return false;
+		}
+
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->min('synctoken'))
+			->from('addressbookchanges')
+			->where($qb->expr()->eq('addressbookid', $qb->createNamedParameter($addressBookId, IQueryBuilder::PARAM_INT)));
+		$result = $qb->executeQuery();
+		$oldestSyncToken = $result->fetchOne();
+		$result->closeCursor();
+
+		return $oldestSyncToken === null || (int)$oldestSyncToken > $syncToken;
 	}
 
 	/**

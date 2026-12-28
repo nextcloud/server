@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace OCA\DAV\Tests\unit\CalDAV\Federation;
 
+use GuzzleHttp\Exception\ClientException;
+use GuzzleHttp\Psr7\Request as PsrRequest;
+use GuzzleHttp\Psr7\Response as PsrResponse;
 use OCA\DAV\CalDAV\CalDavBackend;
 use OCA\DAV\CalDAV\Federation\FederatedCalendarEntity;
 use OCA\DAV\CalDAV\Federation\FederatedCalendarMapper;
@@ -208,6 +211,130 @@ class FederatedCalendarSyncServiceTest extends TestCase {
 			->with(1, 101);
 
 		$this->assertEquals(1, $this->federatedCalendarSyncService->syncOne($calendar));
+	}
+
+	private function mockCloudIdAndConfig(): void {
+		$cloudId = $this->createMock(ICloudId::class);
+		$cloudId->method('getId')
+			->willReturn('user1@nextcloud.testing');
+		$this->cloudIdManager->method('getCloudId')
+			->with('user1')
+			->willReturn($cloudId);
+
+		$this->config->method('getSystemValueInt')
+			->willReturn(30);
+		$this->config->method('getSystemValue')
+			->willReturn(false);
+	}
+
+	private function createInvalidSyncTokenException(string $url): ClientException {
+		return new ClientException(
+			'Client error: `REPORT` resulted in a `403 Forbidden` response',
+			new PsrRequest('REPORT', $url),
+			new PsrResponse(403, [], '<?xml version="1.0" encoding="utf-8"?><d:error xmlns:d="DAV:"><d:valid-sync-token/></d:error>'),
+		);
+	}
+
+	public function testSyncOneFullSyncWhenSyncTokenIsRejected(): void {
+		$calendar = new FederatedCalendarEntity();
+		$calendar->setId(1);
+		$calendar->setPrincipaluri('principals/users/user1');
+		$calendar->setRemoteUrl('https://remote.tld/remote.php/dav/remote-calendars/abcdef123/cal1_shared_by_user2');
+		$calendar->setSyncToken(100);
+		$calendar->setToken('token');
+		$this->mockCloudIdAndConfig();
+
+		$invalidSyncToken = $this->createInvalidSyncTokenException($calendar->getRemoteUrl());
+
+		$fullSyncResponse = $this->createMock(IResponse::class);
+		$fullSyncResponse->method('getBody')
+			->willReturn('<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:">
+  <d:response>
+    <d:href>/remote.php/dav/remote-calendars/abcdef123/cal1_shared_by_user2/event1.ics</d:href>
+    <d:propstat><d:prop><d:getetag>"1"</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
+  </d:response>
+  <d:sync-token>http://sabre.io/ns/sync/120</d:sync-token>
+</d:multistatus>');
+
+		$requestBodies = [];
+		$client = $this->createMock(IClient::class);
+		$client->expects(self::exactly(2))
+			->method('request')
+			->willReturnCallback(function (string $method, string $url, array $options) use (&$requestBodies, $invalidSyncToken, $fullSyncResponse) {
+				$requestBodies[] = $options['body'];
+				if (count($requestBodies) === 1) {
+					throw $invalidSyncToken;
+				}
+				return $fullSyncResponse;
+			});
+		$downloadResponse = $this->createMock(IResponse::class);
+		$downloadResponse->method('getBody')
+			->willReturn('BEGIN:VCALENDAR' . "\r\n" . 'END:VCALENDAR');
+		$client->method('get')
+			->willReturn($downloadResponse);
+		$this->clientService->method('newClient')
+			->willReturn($client);
+
+		$this->backend->method('getCalendarObject')
+			->willReturn(['uri' => 'event1.ics']);
+		$this->backend->expects(self::once())
+			->method('updateCalendarObject')
+			->with(1, 'event1.ics', self::anything(), CalDavBackend::CALENDAR_TYPE_FEDERATED);
+		$this->backend->method('getCalendarObjects')
+			->with(1, CalDavBackend::CALENDAR_TYPE_FEDERATED)
+			->willReturn([['uri' => 'event1.ics'], ['uri' => 'stale.ics']]);
+		// Only the object that is gone on the remote is removed
+		$this->backend->expects(self::once())
+			->method('deleteCalendarObject')
+			->with(1, 'stale.ics', CalDavBackend::CALENDAR_TYPE_FEDERATED, true);
+
+		$this->federatedCalendarMapper->expects(self::once())
+			->method('updateSyncTokenAndTime')
+			->with(1, 120);
+
+		$this->assertEquals(1, $this->federatedCalendarSyncService->syncOne($calendar));
+		$this->assertStringContainsString('http://sabre.io/ns/sync/100', $requestBodies[0]);
+		$this->assertStringNotContainsString('http://sabre.io/ns/sync/', $requestBodies[1]);
+	}
+
+	public function testSyncOneTruncatedFullSyncKeepsLocalObjects(): void {
+		$calendar = new FederatedCalendarEntity();
+		$calendar->setId(1);
+		$calendar->setPrincipaluri('principals/users/user1');
+		$calendar->setRemoteUrl('https://remote.tld/remote.php/dav/remote-calendars/abcdef123/cal1_shared_by_user2');
+		$calendar->setSyncToken(100);
+		$calendar->setToken('token');
+		$this->mockCloudIdAndConfig();
+
+		$invalidSyncToken = $this->createInvalidSyncTokenException($calendar->getRemoteUrl());
+		$response = $this->createMock(IResponse::class);
+		$response->method('getBody')
+			->willReturn('<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:">
+  <d:response>
+    <d:href>/remote.php/dav/remote-calendars/abcdef123/cal1_shared_by_user2</d:href>
+    <d:status>HTTP/1.1 507 Insufficient Storage</d:status>
+  </d:response>
+  <d:sync-token>http://sabre.io/ns/sync/5</d:sync-token>
+</d:multistatus>');
+		$client = $this->createMock(IClient::class);
+		$client->expects(self::exactly(2))
+			->method('request')
+			->willReturnOnConsecutiveCalls(
+				self::throwException($invalidSyncToken),
+				$response,
+			);
+		$this->clientService->method('newClient')
+			->willReturn($client);
+
+		// Objects missing from a truncated response may still exist on the remote
+		$this->backend->expects(self::never())
+			->method('getCalendarObjects');
+		$this->backend->expects(self::never())
+			->method('deleteCalendarObject');
+
+		$this->federatedCalendarSyncService->syncOne($calendar);
 	}
 
 	public static function provideUnexpectedSyncTokenData(): array {
