@@ -26,6 +26,7 @@ use OCP\Files\Config\IUserMountCache;
 use OCP\Files\Config\MountProviderArgs;
 use OCP\Files\Mount\IMountManager;
 use OCP\Files\Mount\IMountPoint;
+use OCP\Files\NotFoundException;
 use OCP\Files\Storage\IStorageFactory;
 use OCP\IAppConfig;
 use OCP\ICache;
@@ -269,6 +270,35 @@ class SetupManagerTest extends TestCase {
 		$this->mountProviderCollection->method('getHomeMountForUser')->willReturn($homeMount);
 
 		$this->setupManager->setupForPath($this->path, false);
+	}
+
+	#[TestWith(['/'])]
+	#[TestWith(['/files/'])]
+	public function testSetupForPathUsesMountAddedDuringHomeSetup(string $previousMountPoint): void {
+		$homeMount = $this->getCachedMountInfo("/{$this->userId}$previousMountPoint", 1);
+		$addedMount = $this->getCachedMountInfo($this->mountPoint, 42);
+		$this->userMountCache->method('getMountForPath')
+			->willReturnOnConsecutiveCalls($homeMount, $addedMount);
+		$this->fileAccess->method('getByFileId')
+			->with(42)
+			->willReturn($this->createMock(CacheEntry::class));
+
+		$this->mountProviderCollection->expects($this->once())
+			->method('getUserMountsFromProviderByPath')
+			->with(SetupManagerTestPartialMountProvider::class, $this->path, false)
+			->willReturn([$this->createMock(IMountPoint::class)]);
+
+		$this->setupManager->setupForPath($this->path);
+	}
+
+	public function testSetupForPathSetsUpUserIfMountIsRemovedDuringHomeSetup(): void {
+		$this->userMountCache->expects($this->exactly(2))
+			->method('getMountForPath')
+			->willReturnOnConsecutiveCalls($this->getCachedMountInfo($this->mountPoint, 42), $this->throwException(new NotFoundException()));
+
+		$this->setupManager->setupForPath("{$this->path}/file");
+
+		$this->assertTrue($this->setupManager->isSetupComplete($this->user));
 	}
 
 	/**

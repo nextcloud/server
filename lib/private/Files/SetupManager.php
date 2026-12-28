@@ -552,12 +552,17 @@ class SetupManager implements ISetupManager {
 
 		try {
 			$cachedMount = $this->userMountCache->getMountForPath($user, $path);
+			if (!$this->isSetupStarted($user)) {
+				$isHomeMount = $cachedMount->getMountPoint() === '/' . $user->getUID() . '/';
+				$this->oneTimeUserSetup($user, $isHomeMount ? $cachedMount : null);
+				if ($cachedMount->getMountPoint() !== rtrim($path, '/') . '/') {
+					$cachedMount = $this->userMountCache->getMountForPath($user, $path);
+				}
+			}
 		} catch (NotFoundException $e) {
 			$this->setupForUser($user);
 			return;
 		}
-
-		$this->oneTimeUserSetup($user, $cachedMount->getMountPoint() === '/' . $user->getUID() . '/' ? $cachedMount : null);
 
 		$this->eventLogger->start('fs:setup:user:path', "Setup $path filesystem for user");
 		$this->eventLogger->start('fs:setup:user:path:find', "Find mountpoint for $path");
