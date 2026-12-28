@@ -603,6 +603,21 @@ final class UserDirectoryTest extends TestCase {
 		$this->assertSame(1, $this->directory->count(self::OTHER_BACKEND));
 	}
 
+	public function testSearchIgnoresAccentsOfDisplayNamesAndOrdersThemAlphabetically(): void {
+		if (DirectoryEntryRepository::getDisplayNameCollation(Server::get(IDBConnection::class)) === null) {
+			$this->markTestSkipped('Only MySQL and MariaDB give display names a collation of their own');
+		}
+		$this->directory->assign(self::BACKEND, 'ext-1', 'user_z', 'Zoe');
+		$this->directory->assign(self::BACKEND, 'ext-2', 'user_e', 'émile');
+		$this->directory->assign(self::BACKEND, 'ext-3', 'user_f', 'Felix');
+		$this->directory->assign(self::BACKEND, 'ext-4', 'user_d', 'Eduard');
+
+		$uids = static fn (array $entries): array => array_map(static fn (IDirectoryEntry $entry): string => $entry->getUid(), $entries);
+
+		$this->assertSame(['user_d', 'user_e', 'user_f', 'user_z'], $uids($this->directory->search(self::BACKEND, 'user_')));
+		$this->assertSame(['user_e'], $uids($this->directory->search(self::BACKEND, 'EMIL')));
+	}
+
 	public function testPasswordHash(): void {
 		$entry = $this->directory->assign(self::BACKEND, 'ext-1', 'alice');
 		$this->assertNull($entry->getPasswordHash());

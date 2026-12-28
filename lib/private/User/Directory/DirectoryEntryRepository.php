@@ -13,6 +13,7 @@ use OC\AppFramework\ORM\EntityInfo;
 use OC\AppFramework\ORM\PropertyAttributes;
 use OCP\AppFramework\ORM\Repository;
 use OCP\DB\Exception;
+use OCP\DB\QueryBuilder\IParameter;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\DB\QueryBuilder\IQueryFunction;
 use OCP\IDBConnection;
@@ -26,6 +27,26 @@ class DirectoryEntryRepository extends Repository {
 
 	/** Added to a snowflake id, moves its timestamp by one millisecond */
 	private const int SNOWFLAKE_MILLISECOND = 1 << 22;
+
+	/**
+	 * Case- and accent-insensitive collation of the display_name column on MySQL and MariaDB
+	 *
+	 * It orders display names alphabetically and lets the user search ignore accents.
+	 */
+	public static function getDisplayNameCollation(IDBConnection $connection): ?string {
+		return match ($connection->getDatabaseProvider(true)) {
+			IDBConnection::PLATFORM_MYSQL => 'utf8mb4_0900_ai_ci',
+			IDBConnection::PLATFORM_MARIADB => 'utf8mb4_uca1400_nopad_ai_ci',
+			default => null,
+		};
+	}
+
+	/**
+	 * Column definition of display_name with the collation of {@see self::getDisplayNameCollation()}
+	 */
+	public static function getDisplayNameDefinition(string $collation): string {
+		return 'VARCHAR(255) CHARACTER SET utf8mb4 COLLATE ' . $collation . ' NULL';
+	}
 
 	public function findByUid(string $uid): ?DirectoryEntry {
 		[$qb, $relations] = $this->buildSelectQuery();
@@ -106,10 +127,10 @@ class DirectoryEntryRepository extends Repository {
 	 * @return array<array-key, DirectoryEntry> by user id
 	 */
 	public function findByEmail(string $backendId, string $email): array {
-		[$qb, $relations] = $this->buildSearchQuery($backendId);
+		$qb = $this->buildSearchQuery($backendId);
 		$qb->andWhere($qb->expr()->eq('e.email', $qb->createNamedParameter(DirectoryEntry::normalizeEmail($email))));
 
-		return $this->fetchPage($qb, $relations, null, null);
+		return $this->fetchPage($qb, null, null);
 	}
 
 	public function findByExternalId(string $backendId, string $externalId): ?DirectoryEntry {
@@ -124,26 +145,26 @@ class DirectoryEntryRepository extends Repository {
 	 * @return array<array-key, DirectoryEntry> by user id
 	 */
 	public function search(string $backendId, string $pattern, ?int $limit, ?int $offset, bool $matchEmail): array {
-		[$qb, $relations] = $this->buildSearchQuery($backendId);
+		$qb = $this->buildSearchQuery($backendId);
 		$like = $qb->createNamedParameter('%' . $this->connection->escapeLikeParameter($pattern) . '%');
 		$conditions = [
 			$qb->expr()->iLike('e.uid', $like),
 			$qb->expr()->iLike('e.login_name', $like),
-			$qb->expr()->iLike('e.display_name', $like),
+			$this->likeDisplayName($qb, $like),
 		];
 		if ($matchEmail) {
 			$conditions[] = $qb->expr()->iLike('e.email', $like);
 		}
 		$qb->andWhere($qb->expr()->orX(...$conditions));
 
-		return $this->fetchPage($qb, $relations, $limit, $offset);
+		return $this->fetchPage($qb, $limit, $offset);
 	}
 
 	/**
 	 * @return array<array-key, DirectoryEntry> by user id
 	 */
 	public function searchKnownUsers(string $backendId, string $searcher, string $pattern, ?int $limit, ?int $offset): array {
-		[$qb, $relations] = $this->buildSearchQuery($backendId);
+		$qb = $this->buildSearchQuery($backendId);
 		$like = '%' . $this->connection->escapeLikeParameter($pattern) . '%';
 		$qb->innerJoin('e', 'known_users', 'k', $qb->expr()->andX(
 			$qb->expr()->eq('k.known_user', 'e.uid'),
@@ -152,10 +173,10 @@ class DirectoryEntryRepository extends Repository {
 			->andWhere($qb->expr()->orX(
 				$qb->expr()->iLike('e.uid', $qb->createNamedParameter($like)),
 				$qb->expr()->iLike('e.login_name', $qb->createNamedParameter($like)),
-				$qb->expr()->iLike('e.display_name', $qb->createNamedParameter($like)),
+				$this->likeDisplayName($qb, $qb->createNamedParameter($like)),
 			));
 
-		return $this->fetchPage($qb, $relations, $limit, $offset);
+		return $this->fetchPage($qb, $limit, $offset);
 	}
 
 	/**
@@ -410,12 +431,13 @@ class DirectoryEntryRepository extends Repository {
 	}
 
 	/**
-	 * @return array{0: IQueryBuilder, 1: array<string, array{attributes: PropertyAttributes, entityInfo: EntityInfo<object>}>}
+	 * Query for the user ids of matching users of a backend, completed by the caller
 	 */
-	private function buildSearchQuery(string $backendId): array {
-		[$qb, $relations] = $this->buildSelectQuery();
-		$qb->where($qb->expr()->eq('e.backend', $qb->createNamedParameter($backendId)));
-		return [$qb, $relations];
+	private function buildSearchQuery(string $backendId): IQueryBuilder {
+		$qb = $this->connection->getQueryBuilder();
+		return $qb->select('e.uid')
+			->from($this->getTableName(), 'e')
+			->where($qb->expr()->eq('e.backend', $qb->createNamedParameter($backendId)));
 	}
 
 	/**
@@ -456,16 +478,44 @@ class DirectoryEntryRepository extends Repository {
 	}
 
 	/**
-	 * @param array<string, array{attributes: PropertyAttributes, entityInfo: EntityInfo<object>}> $relations
+	 * Case-insensitive match of display_name, whose collation is case-insensitive on MySQL and MariaDB
+	 */
+	private function likeDisplayName(IQueryBuilder $qb, IParameter|string $like): string {
+		return self::getDisplayNameCollation($this->connection) === null
+			? $qb->expr()->iLike('e.display_name', $like)
+			: $qb->expr()->like('e.display_name', $like);
+	}
+
+	/**
+	 * A page of the users found by a search query, in display name order
+	 *
+	 * The user ids are selected before the entries, so that MySQL and MariaDB find them
+	 * in the user_dir_search index alone and stop reading it once the page is full.
+	 *
 	 * @return array<array-key, DirectoryEntry> by user id
 	 */
-	private function fetchPage(IQueryBuilder $qb, array $relations, ?int $limit, ?int $offset): array {
-		$qb->orderBy($qb->func()->lower('e.display_name'), 'ASC')
-			->addOrderBy('e.uid_lower', 'ASC')
-			->setMaxResults($limit)
-			->setFirstResult($offset ?? 0);
+	private function fetchPage(IQueryBuilder $qb, ?int $limit, ?int $offset): array {
+		if (self::getDisplayNameCollation($this->connection) === null) {
+			$qb->orderBy($qb->func()->lower('e.display_name'), 'ASC')
+				->addOrderBy('e.uid_lower', 'ASC');
+		} else {
+			$qb->orderBy('e.display_name', 'ASC')
+				->addOrderBy('e.uid', 'ASC');
+		}
+		$result = $qb->setMaxResults($limit)
+			->setFirstResult($offset ?? 0)
+			->executeQuery();
+		$uids = array_map(strval(...), $result->fetchFirstColumn());
+		$result->closeCursor();
 
-		return $this->fetchAll($qb, $relations);
+		$entries = $this->findByUids($uids);
+		$page = [];
+		foreach ($uids as $uid) {
+			if (isset($entries[$uid])) {
+				$page[$uid] = $entries[$uid];
+			}
+		}
+		return $page;
 	}
 
 	/**

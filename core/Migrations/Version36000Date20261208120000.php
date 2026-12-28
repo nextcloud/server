@@ -10,8 +10,12 @@ declare(strict_types=1);
 namespace OC\Core\Migrations;
 
 use Closure;
+use Doctrine\DBAL\Schema\Column as DBALColumn;
+use OC\DB\Schema\Column;
+use OC\User\Directory\DirectoryEntryRepository;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\DB\Schema\IColumn;
 use OCP\DB\Types;
 use OCP\IDBConnection;
 use OCP\Migration\Attributes\CreateTable;
@@ -28,6 +32,7 @@ use Override;
 		'Users of the database backend are copied from oc_users',
 		'email is a copy of the settings/email user preference',
 		'uid_lower and login_name_lower are lowercased copies of uid and login_name, for case-insensitive lookups',
+		'On MySQL and MariaDB, display_name has a case- and accent-insensitive collation, and user_dir_search holds every searched column, ordered by display name',
 	],
 )]
 final class Version36000Date20261208120000 extends SimpleMigrationStep {
@@ -85,10 +90,14 @@ final class Version36000Date20261208120000 extends SimpleMigrationStep {
 			'notnull' => false,
 			'length' => 64,
 		]);
-		$table->addColumn('display_name', Types::STRING, [
+		$displayName = $table->addColumn('display_name', Types::STRING, [
 			'notnull' => false,
 			'length' => 255,
 		]);
+		$displayNameCollation = DirectoryEntryRepository::getDisplayNameCollation($this->connection);
+		if ($displayNameCollation !== null) {
+			$this->getDoctrineColumn($displayName)->setPlatformOptions(['charset' => 'utf8mb4', 'collation' => $displayNameCollation]);
+		}
 		$table->addColumn('home', Types::STRING, [
 			'notnull' => false,
 			'length' => 255,
@@ -105,6 +114,10 @@ final class Version36000Date20261208120000 extends SimpleMigrationStep {
 		$table->addUniqueIndex(['uid'], 'user_dir_uid');
 		$table->addUniqueIndex(['uid_lower'], 'user_dir_uid_lower');
 		$table->addUniqueIndex(['login_name_lower'], 'user_dir_login_name_lower');
+		if ($displayNameCollation !== null) {
+			// lets the user search read users in display name order from the index alone
+			$table->addIndex(['backend', 'display_name', 'uid', 'login_name', 'email'], 'user_dir_search');
+		}
 		$table->addUniqueIndex(['backend', 'external_id'], 'user_dir_backend_ext');
 		if ($this->connection->getDatabaseProvider() === IDBConnection::PLATFORM_ORACLE) {
 			// a unique index of Oracle would allow a single user without external reference per backend
@@ -115,6 +128,16 @@ final class Version36000Date20261208120000 extends SimpleMigrationStep {
 		$table->addIndex(['email'], 'user_dir_email');
 
 		return $schema;
+	}
+
+	/**
+	 * The column of Doctrine, for the MySQL options the public schema API doesn't offer
+	 */
+	private function getDoctrineColumn(IColumn $column): DBALColumn {
+		if (!$column instanceof Column) {
+			throw new \LogicException('Unexpected column implementation ' . $column::class);
+		}
+		return $column->getWrappedColumn();
 	}
 
 	#[Override]

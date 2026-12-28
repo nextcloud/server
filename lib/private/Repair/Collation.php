@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace OC\Repair;
 
 use Doctrine\DBAL\Exception\DriverException;
+use OC\User\Directory\DirectoryEntryRepository;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
@@ -62,6 +63,7 @@ class Collation implements IRepairStep {
 			$query = $this->connection->prepare('ALTER TABLE `' . $table . '` CONVERT TO CHARACTER SET ' . $characterSet . ' COLLATE ' . $characterSet . '_bin;');
 			try {
 				$query->execute();
+				$this->restoreUserDirectoryCollation($table);
 			} catch (DriverException $e) {
 				// Just log this
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
@@ -74,6 +76,17 @@ class Collation implements IRepairStep {
 		if (empty($tables)) {
 			$output->info('All tables already have the correct collation -> nothing to do');
 		}
+	}
+
+	/**
+	 * Converting the user directory also converts the collation of its display names
+	 */
+	private function restoreUserDirectoryCollation(string $table): void {
+		$collation = DirectoryEntryRepository::getDisplayNameCollation($this->connection);
+		if ($collation === null || $table !== $this->config->getSystemValueString('dbtableprefix', 'oc_') . 'user_directory') {
+			return;
+		}
+		$this->connection->executeStatement('ALTER TABLE `' . $table . '` MODIFY `display_name` ' . DirectoryEntryRepository::getDisplayNameDefinition($collation));
 	}
 
 	/**
@@ -99,8 +112,9 @@ class Collation implements IRepairStep {
 			. '	FROM INFORMATION_SCHEMA . COLUMNS'
 			. '	WHERE TABLE_SCHEMA = ?'
 			. "	AND (COLLATION_NAME NOT IN ($collationList) OR CHARACTER_SET_NAME NOT IN ($charsetList))"
-			. "	AND TABLE_NAME LIKE '*PREFIX*%'",
-			[$dbName]
+			. "	AND TABLE_NAME LIKE '*PREFIX*%'"
+			. "	AND NOT (TABLE_NAME = '*PREFIX*user_directory' AND COLUMN_NAME = 'display_name' AND COLLATION_NAME = ?)",
+			[$dbName, (string)DirectoryEntryRepository::getDisplayNameCollation($connection)]
 		);
 		$rows = $statement->fetchAllAssociative();
 		$result = [];
