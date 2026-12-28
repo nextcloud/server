@@ -72,9 +72,9 @@ class PublicCalendarRoot extends Collection implements IACL {
 	 * `files_sharing` and the status of the owning user (disabled or not).
 	 */
 	private function validateVisibility(string $principalUri): bool {
-		$hideCalendarsOfDisabledUsers = $this->appConfig->getValueBool(
-			'files_sharing', 'hide_disabled_user_shares', true
-		);
+		$hideCalendarsOfDisabledUsers = $this->appConfig->getValueString(
+			'files_sharing', 'hide_disabled_user_shares', 'yes'
+		) === 'yes';
 
 		if (!$hideCalendarsOfDisabledUsers) {
 			return true;
