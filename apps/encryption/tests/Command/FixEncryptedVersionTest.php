@@ -12,7 +12,6 @@ namespace OCA\Encryption\Tests\Command;
 
 use OC\Files\View;
 use OCA\Encryption\Command\FixEncryptedVersion;
-use OCA\Encryption\KeyManager;
 use OCA\Encryption\Util;
 use OCP\Encryption\IManager;
 use OCP\Files\ISetupManager;
@@ -50,8 +49,6 @@ class FixEncryptedVersionTest extends TestCase {
 
 	public function setUp(): void {
 		parent::setUp();
-		Server::get(KeyManager::class)->validateMasterKey();
-		Server::get(KeyManager::class)->validateShareKey();
 
 		Server::get(IAppConfig::class)->setValueBool('encryption', 'useMasterKey', true);
 
@@ -63,8 +60,6 @@ class FixEncryptedVersionTest extends TestCase {
 		$this->createUser($this->userId, 'foo12345678');
 		$tmpFolder = Server::get(ITempManager::class)->getTemporaryFolder();
 		$this->registerMount($this->userId, '\OC\Files\Storage\Local', '/' . $this->userId, ['datadir' => $tmpFolder]);
-		$this->setupForUser($this->userId, 'foo12345678');
-		$this->loginWithEncryption($this->userId);
 
 		$this->fixEncryptedVersion = new FixEncryptedVersion(
 			Server::get(IConfig::class),
@@ -82,6 +77,11 @@ class FixEncryptedVersionTest extends TestCase {
 		$this->assertTrue($manager->isReadyForUser($this->userId));
 	}
 
+	private function loginAndGetFilesView(): View {
+		$this->loginWithEncryption($this->userId, 'foo12345678');
+		return new View('/' . $this->userId . '/files');
+	}
+
 	/**
 	 * In this test the encrypted version of the file is less than the original value
 	 * but greater than zero
@@ -90,7 +90,7 @@ class FixEncryptedVersionTest extends TestCase {
 		$this->util->expects($this->once())->method('isMasterKeyEnabled')
 			->willReturn(true);
 
-		$view = new View('/' . $this->userId . '/files');
+		$view = $this->loginAndGetFilesView();
 
 		$view->touch('hello.txt');
 		$view->touch('world.txt');
@@ -158,7 +158,7 @@ Fixed the file: \"/$this->userId/files/world.txt\" with version 4", $output);
 		$this->util->expects($this->once())->method('isMasterKeyEnabled')
 			->willReturn(true);
 
-		$view = new View('/' . $this->userId . '/files');
+		$view = $this->loginAndGetFilesView();
 
 		$view->touch('hello.txt');
 		$view->touch('world.txt');
@@ -217,7 +217,7 @@ Fixed the file: \"/$this->userId/files/world.txt\" with version 4", $output);
 		$this->util->expects($this->once())->method('isMasterKeyEnabled')
 			->willReturn(true);
 
-		$view = new View('/' . $this->userId . '/files');
+		$view = $this->loginAndGetFilesView();
 
 		$view->touch('bar.txt');
 		for ($i = 0; $i < 40; $i++) {
@@ -247,7 +247,7 @@ Fixed the file: \"/$this->userId/files/world.txt\" with version 4", $output);
 		$this->util->expects($this->once())->method('isMasterKeyEnabled')
 			->willReturn(true);
 
-		$view = new View('/' . $this->userId . '/files');
+		$view = $this->loginAndGetFilesView();
 
 		// create a file, it's encrypted and also the version is set in the database
 		$view->touch('hello.txt');
@@ -290,7 +290,7 @@ Fixed the file: \"/$this->userId/files/hello.txt\" with version 0 (unencrypted)"
 		$this->util->expects($this->once())->method('isMasterKeyEnabled')
 			->willReturn(true);
 
-		$view = new View('/' . $this->userId . '/files');
+		$view = $this->loginAndGetFilesView();
 
 		$view->touch('hello.txt');
 		$view->touch('world.txt');
@@ -314,7 +314,7 @@ The file \"/$this->userId/files/hello.txt\" is: OK", $output);
 		$this->util->expects($this->once())->method('isMasterKeyEnabled')
 			->willReturn(true);
 
-		$view = new View('/' . $this->userId . '/files');
+		$view = $this->loginAndGetFilesView();
 
 		$view->mkdir('sub');
 		$view->touch('sub/hello.txt');

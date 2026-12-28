@@ -10,8 +10,6 @@ namespace OCA\encryption\tests;
 
 use OC\Files\Storage\Temporary;
 use OC\Files\View;
-use OCA\Encryption\KeyManager;
-use OCP\Server;
 use Test\TestCase;
 use Test\Traits\EncryptionTrait;
 use Test\Traits\MountProviderTrait;
@@ -30,12 +28,9 @@ class EncryptedCopyTest extends TestCase {
 	use UserTrait;
 
 	private function setUpView(): View {
-		Server::get(KeyManager::class)->validateMasterKey();
-		Server::get(KeyManager::class)->validateShareKey();
 		$this->createUser('test1', 'test2');
-		$this->setupForUser('test1', 'test2');
 		$this->registerMount('test1', new Temporary(), '/test1/files/other');
-		$this->loginWithEncryption('test1');
+		$this->loginWithEncryption('test1', 'test2');
 
 		return new View('/test1/files');
 	}
