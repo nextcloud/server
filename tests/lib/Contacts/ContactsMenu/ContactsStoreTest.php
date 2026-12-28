@@ -959,15 +959,25 @@ class ContactsStoreTest extends TestCase {
 			]);
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('user123');
+		// The menu only searches names and email addresses, so an account is only found by its id if
+		// its display name is the same
+		$contact = [
+			'UID' => 'a567',
+			'FN' => 'a567',
+			'EMAIL' => ['darren@roner.au'],
+			'isLocalSystemBook' => true,
+		];
 		$this->contactsManager->method('search')
-			->willReturn([
-				[
-					'UID' => 'a567',
-					'FN' => 'Darren Roner',
-					'EMAIL' => ['darren@roner.au'],
-					'isLocalSystemBook' => true,
-				],
-			]);
+			->willReturnCallback(static function (string $pattern, array $searchProperties) use ($contact): array {
+				foreach ($searchProperties as $property) {
+					foreach ((array)($contact[$property] ?? []) as $value) {
+						if (str_contains($value, $pattern)) {
+							return [$contact];
+						}
+					}
+				}
+				return [];
+			});
 		$ids = static fn (array $entries): array => array_map(static fn ($entry) => $entry->getProperty('UID'), $entries);
 
 		$this->assertSame($foundByEmail, $ids($this->contactsStore->getContacts($user, 'darren@roner.au')));
