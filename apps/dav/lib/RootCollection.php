@@ -111,6 +111,7 @@ class RootCollection extends SimpleCollection {
 			$logger,
 			$dispatcher,
 			$config,
+			$appConfig,
 			$calendarSharingBackend,
 			Server::get(FederatedCalendarMapper::class),
 			Server::get(CustomPropertiesService::class),
@@ -160,6 +161,7 @@ class RootCollection extends SimpleCollection {
 			$contactsSharingBackend,
 			$config,
 			Server::get(CustomPropertiesService::class),
+			$appConfig,
 		);
 		$usersAddressBookRoot = new AddressBookRoot($userPrincipalBackend, $usersCardDavBackend, $pluginManager, $userSession->getUser(), $groupManager, 'principals/users');
 		$usersAddressBookRoot->disableListing = $disableListing;
@@ -172,6 +174,7 @@ class RootCollection extends SimpleCollection {
 			$contactsSharingBackend,
 			$config,
 			Server::get(CustomPropertiesService::class),
+			$appConfig,
 		);
 		$systemAddressBookRoot = new AddressBookRoot(new SystemPrincipalBackend(), $systemCardDavBackend, $pluginManager, $userSession->getUser(), $groupManager, 'principals/system');
 		$systemAddressBookRoot->disableListing = $disableListing;
