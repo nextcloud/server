@@ -7,8 +7,8 @@
 
 namespace Test\Files\ObjectStore;
 
-use Icewind\Streams\Wrapper;
 use OC\Files\ObjectStore\S3;
+use OCP\Files\NotFoundException;
 use OCP\IConfig;
 use OCP\Server;
 
@@ -18,33 +18,6 @@ class MultiPartUploadS3 extends S3 {
 		$this->getConnection()->upload($this->bucket, $urn, $stream, 'private', [
 			'mup_threshold' => 1,
 		]);
-	}
-}
-
-class NonSeekableStream extends Wrapper {
-	public static function wrap($source) {
-		$context = stream_context_create([
-			'nonseek' => [
-				'source' => $source,
-			],
-		]);
-		return Wrapper::wrapSource($source, $context, 'nonseek', self::class);
-	}
-
-	#[\Override]
-	public function dir_opendir($path, $options) {
-		return false;
-	}
-
-	#[\Override]
-	public function stream_open($path, $mode, $options, &$opened_path) {
-		$this->loadContext('nonseek');
-		return true;
-	}
-
-	#[\Override]
-	public function stream_seek($offset, $whence = SEEK_SET) {
-		return false;
 	}
 }
 
@@ -65,6 +38,18 @@ class S3Test extends ObjectStoreTestCase {
 		}
 
 		return new S3($config['arguments']);
+	}
+
+	public function testReadNonExistingThrowsNotFound(): void {
+		$s3 = $this->getInstance();
+
+		set_error_handler(fn (int $errno, string $errstr): bool => str_starts_with($errstr, 'fopen('));
+		try {
+			$this->expectException(NotFoundException::class);
+			$s3->readObject('non-existing');
+		} finally {
+			restore_error_handler();
+		}
 	}
 
 	public function testUploadNonSeekable(): void {

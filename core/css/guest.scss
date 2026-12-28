@@ -687,6 +687,11 @@ form #selectDbType {
 
 /* Errors */
 /* Warnings and errors are the same */
+.guest-icon {
+	display: block;
+	margin-inline: auto;
+}
+
 .body-login-container {
 	display: flex;
 	flex-direction: column;
@@ -698,12 +703,6 @@ form #selectDbType {
 	-webkit-user-select: text;
 	-ms-user-select: text;
 	user-select: text;
-
-	/* TODO: Change all .warning/.update/.error to .body-login-container */
-	.icon-big {
-		background-size: 70px;
-		height: 70px;
-	}
 
 	form {
 		width: initial;
@@ -760,17 +759,6 @@ body[dir='rtl'] .update img.float-spinner {
 #update-progress-detailed {
 	text-align: start;
 	margin-bottom: 12px;
-}
-
-.update-show-detailed {
-	padding: 12px;
-	display: block;
-	opacity: .75;
-
-	.icon-caret-white {
-		display: inline-block;
-		vertical-align: middle;
-	}
 }
 
 #update-progress-icon {

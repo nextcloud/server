@@ -179,7 +179,7 @@ class VersioningTest extends \Test\TestCase {
 					['version' => 4999997, 'path' => 'keep', 'size' => 1],
 					['version' => 4999995, 'path' => 'keep', 'size' => 1],
 					['version' => 4999994, 'path' => 'delete', 'size' => 1],
-					//next slice (60sec) starts at 4999990 keep one version every 10 secons
+					//next slice (60sec) starts at 4999990 keep one version every 10 seconds
 					['version' => 4999988, 'path' => 'keep', 'size' => 1],
 					['version' => 4999978, 'path' => 'keep', 'size' => 1],
 					['version' => 4999975, 'path' => 'delete', 'size' => 1],
@@ -207,7 +207,7 @@ class VersioningTest extends \Test\TestCase {
 					['version' => 4777201, 'path' => 'delete', 'size' => 1],
 					['version' => 4777501, 'path' => 'delete', 'size' => 1],
 					['version' => 4740000, 'path' => 'keep', 'size' => 1],
-					// final slice starts at 2408000 keep one version every 604800 secons
+					// final slice starts at 2408000 keep one version every 604800 seconds
 					['version' => 2408000, 'path' => 'keep', 'size' => 1],
 					['version' => 1803201, 'path' => 'delete', 'size' => 1],
 					['version' => 1803200, 'path' => 'keep', 'size' => 1],
@@ -221,7 +221,7 @@ class VersioningTest extends \Test\TestCase {
 			[
 				[
 					// first slice (10sec) keep one version every 2 seconds
-					// next slice (60sec) starts at 4999990 keep one version every 10 secons
+					// next slice (60sec) starts at 4999990 keep one version every 10 seconds
 					// next slice (3600sec) start at 4999940 keep one version every 60 seconds
 					// next slice (86400sec) start at 4996400 keep one version every 3600 seconds
 					['version' => 4996400, 'path' => 'keep', 'size' => 1],
@@ -239,7 +239,7 @@ class VersioningTest extends \Test\TestCase {
 					['version' => 4777201, 'path' => 'delete', 'size' => 1],
 					['version' => 4777501, 'path' => 'delete', 'size' => 1],
 					['version' => 4740000, 'path' => 'keep', 'size' => 1],
-					// final slice starts at 2408000 keep one version every 604800 secons
+					// final slice starts at 2408000 keep one version every 604800 seconds
 					['version' => 2408000, 'path' => 'keep', 'size' => 1],
 					['version' => 1803201, 'path' => 'delete', 'size' => 1],
 					['version' => 1803200, 'path' => 'keep', 'size' => 1],
@@ -258,7 +258,7 @@ class VersioningTest extends \Test\TestCase {
 					['version' => 4999997, 'path' => 'keep', 'size' => 1],
 					['version' => 4999995, 'path' => 'keep', 'size' => 1],
 					['version' => 4999994, 'path' => 'delete', 'size' => 1],
-					//next slice (60sec) starts at 4999990 keep one version every 10 secons
+					//next slice (60sec) starts at 4999990 keep one version every 10 seconds
 					['version' => 4999988, 'path' => 'keep', 'size' => 1],
 					['version' => 4999978, 'path' => 'keep', 'size' => 1],
 					//next slice (3600sec) start at 4999940 keep one version every 60 seconds
@@ -272,7 +272,7 @@ class VersioningTest extends \Test\TestCase {
 					['version' => 4777201, 'path' => 'delete', 'size' => 1],
 					['version' => 4777501, 'path' => 'delete', 'size' => 1],
 					['version' => 4740000, 'path' => 'keep', 'size' => 1],
-					// final slice starts at 2408000 keep one version every 604800 secons
+					// final slice starts at 2408000 keep one version every 604800 seconds
 					['version' => 2408000, 'path' => 'keep', 'size' => 1],
 					['version' => 1803201, 'path' => 'delete', 'size' => 1],
 					['version' => 1803200, 'path' => 'keep', 'size' => 1],
@@ -630,7 +630,7 @@ class VersioningTest extends \Test\TestCase {
 	public function testExpireNonexistingFile(): void {
 		$this->logout();
 		// needed to have a FS setup (the background job does this)
-		\OC_Util::setupFS(self::TEST_VERSIONS_USER);
+		Server::get(ISetupManager::class)->setupForUser(Server::get(IUserManager::class)->get(self::TEST_VERSIONS_USER));
 
 		$this->assertFalse(Storage::expire('/void/unexist.txt', self::TEST_VERSIONS_USER));
 	}
@@ -640,7 +640,7 @@ class VersioningTest extends \Test\TestCase {
 
 		$this->logout();
 		// needed to have a FS setup (the background job does this)
-		\OC_Util::setupFS(self::TEST_VERSIONS_USER);
+		Server::get(ISetupManager::class)->setupForUser(Server::get(IUserManager::class)->get(self::TEST_VERSIONS_USER));
 		Filesystem::file_put_contents('test.txt', 'test file');
 
 		$this->assertFalse(Storage::expire('test.txt', 'unexist'));
@@ -934,7 +934,7 @@ class VersioningTest extends \Test\TestCase {
 
 		// note: public link upload does this,
 		// needed to make the hooks fire
-		\OC_Util::setupFS(self::TEST_VERSIONS_USER);
+		Server::get(ISetupManager::class)->setupForUser(Server::get(IUserManager::class)->get(self::TEST_VERSIONS_USER));
 
 		$userView = new View('/' . self::TEST_VERSIONS_USER . '/files');
 		$this->createAndCheckVersions(
@@ -974,7 +974,7 @@ class VersioningTest extends \Test\TestCase {
 
 		Server::get(ISetupManager::class)->tearDown();
 		\OC_User::setUserId($user);
-		\OC_Util::setupFS($user);
+		Server::get(ISetupManager::class)->setupForUser(Server::get(IUserManager::class)->get($user));
 		Server::get(IRootFolder::class)->getUserFolder($user);
 	}
 }

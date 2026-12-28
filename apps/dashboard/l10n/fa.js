@@ -3,7 +3,7 @@ OC.L10N.register(
     {
     "Dashboard" : "پیشخوان",
     "Dashboard app" : "برنامهٔ پیشخوان",
-    "Start your day informed\n\nThe Nextcloud Dashboard is your starting point of the day, giving you an overview of your upcoming appointments, urgent emails, chat messages, incoming tickets, latest tweets and much more! People can add the widgets they like and change the background to their liking." : "روز خود را آگاهانه آغاز کنید",
+    "Start your day informed\n\nThe Nextcloud Dashboard is your starting point of the day, giving you an overview of your upcoming appointments, urgent emails, chat messages, incoming tickets, latest tweets and much more! People can add the widgets they like and change the background to their liking." : "روز خود را آگاهانه آغاز کنید\n\nپیشخوان نکست‌کلود نقطه شروع روز شماست و نمایی کلی از قرارهای پیش رو، ایمیل‌های فوری، پیام‌های گفتگو، تیکت‌های ورودی، آخرین توییت‌ها و موارد بسیار دیگر به شما می‌دهد! افراد می‌توانند ابزارک‌های دلخواه خود را اضافه کنند و پس‌زمینه را به سلیقه خود تغییر دهند.",
     "Weather" : "آب و هوا",
     "Status" : "وضعیت",
     "Good morning" : "صبح بخیر",

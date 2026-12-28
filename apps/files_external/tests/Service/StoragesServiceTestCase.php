@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace OCA\Files_External\Tests\Service;
 
 use OC\Files\Cache\Storage;
-use OC\Files\Filesystem;
+use OCA\Files_External\Event\StorageDeletedEvent;
 use OCA\Files_External\Lib\Auth\AuthMechanism;
 use OCA\Files_External\Lib\Auth\InvalidAuth;
 use OCA\Files_External\Lib\Auth\NullMechanism;
@@ -22,6 +22,8 @@ use OCA\Files_External\NotFoundException;
 use OCA\Files_External\Service\BackendService;
 use OCA\Files_External\Service\DBConfigService;
 use OCA\Files_External\Service\StoragesService;
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Cache\ICache;
 use OCP\Files\Config\IUserMountCache;
@@ -31,9 +33,10 @@ use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IUser;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Security\ICrypto;
 use OCP\Server;
-use OCP\Util;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 
 class CleaningDBConfig extends DBConfigService {
@@ -58,14 +61,16 @@ abstract class StoragesServiceTestCase extends \Test\TestCase {
 	protected BackendService&MockObject $backendService;
 	protected string $dataDir;
 	protected CleaningDBConfig $dbConfig;
-	protected static array $hookCalls;
+	/** @var list<Event> */
+	protected array $dispatchedEvents = [];
+	/** @var list<CriticalActionPerformedEvent> */
+	protected array $auditEvents = [];
 	protected IEventDispatcher&MockObject $eventDispatcher;
 	protected IAppConfig&MockObject $appConfig;
 
 	protected function setUp(): void {
 		parent::setUp();
 		$this->dbConfig = new CleaningDBConfig(Server::get(IDBConnection::class), Server::get(ICrypto::class));
-		self::$hookCalls = [];
 		$config = Server::get(IConfig::class);
 		$this->dataDir = $config->getSystemValue(
 			'datadirectory',
@@ -73,6 +78,14 @@ abstract class StoragesServiceTestCase extends \Test\TestCase {
 		);
 
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$this->eventDispatcher->method('dispatchTyped')
+			->willReturnCallback(function (Event $event): void {
+				if ($event instanceof CriticalActionPerformedEvent) {
+					$this->auditEvents[] = $event;
+				} else {
+					$this->dispatchedEvents[] = $event;
+				}
+			});
 		$this->appConfig = $this->createMock(IAppConfig::class);
 
 		// prepare BackendService mock
@@ -118,19 +131,9 @@ abstract class StoragesServiceTestCase extends \Test\TestCase {
 		$this->backendService->method('getBackends')
 			->willReturn($backends);
 		$this->overwriteService(BackendService::class, $this->backendService);
-
-		Util::connectHook(
-			Filesystem::CLASSNAME,
-			Filesystem::signal_create_mount,
-			get_class($this), 'createHookCallback');
-		Util::connectHook(
-			Filesystem::CLASSNAME,
-			Filesystem::signal_delete_mount,
-			get_class($this), 'deleteHookCallback');
 	}
 
 	protected function tearDown(): void {
-		self::$hookCalls = [];
 		if ($this->dbConfig) {
 			$this->dbConfig->clean();
 		}
@@ -208,6 +211,7 @@ abstract class StoragesServiceTestCase extends \Test\TestCase {
 		$this->service->updateStorage($storage);
 	}
 
+	#[Group('DB')]
 	public function testNonExistingStorage(): void {
 		$this->expectException(NotFoundException::class);
 
@@ -238,6 +242,7 @@ abstract class StoragesServiceTestCase extends \Test\TestCase {
 		];
 	}
 
+	#[Group('DB')]
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'deleteStorageDataProvider')]
 	public function testDeleteStorage(array $backendOptions, string $rustyStorageId): void {
 		$backend = $this->backendService->getBackend('identifier:\OCA\Files_External\Lib\Backend\DAV');
@@ -284,6 +289,26 @@ abstract class StoragesServiceTestCase extends \Test\TestCase {
 		// get numeric id for later check
 		$numericId = $storageCache->getNumericId();
 
+		$path = $this->getUniqueID('file');
+		$qb = Server::get(IDBConnection::class)->getQueryBuilder();
+		$qb->insert('filecache')
+			->values([
+				'storage' => $qb->createNamedParameter($numericId, IQueryBuilder::PARAM_INT),
+				'path' => $qb->createNamedParameter($path),
+				'path_hash' => $qb->createNamedParameter(md5($path)),
+				'parent' => $qb->createNamedParameter(-1, IQueryBuilder::PARAM_INT),
+				'name' => $qb->createNamedParameter($path),
+			])
+			->executeStatement();
+
+		// listeners of StorageDeletedEvent clear the mount cache, like MountCacheService does
+		$this->eventDispatcher->method('dispatchTyped')
+			->willReturnCallback(function (Event $event) use ($mountCache, $user): void {
+				if ($event instanceof StorageDeletedEvent) {
+					$mountCache->removeMount('dummy', $user);
+				}
+			});
+
 		$this->service->removeStorage($id);
 
 		$caught = false;
@@ -305,12 +330,23 @@ abstract class StoragesServiceTestCase extends \Test\TestCase {
 		$storages = $result->fetchAll();
 		$result->closeCursor();
 		$this->assertCount(0, $storages, 'expected 0 storages, got ' . json_encode($storages));
+
+		// filecache entries of the storage were removed
+		$qb = Server::get(IDBConnection::class)->getQueryBuilder();
+		$result = $qb->select('fileid')
+			->from('filecache')
+			->where($qb->expr()->eq('storage', $qb->createNamedParameter($numericId, IQueryBuilder::PARAM_INT)))
+			->executeQuery();
+		$fileIds = $result->fetchFirstColumn();
+		$result->closeCursor();
+		$this->assertCount(0, $fileIds, 'expected 0 filecache entries, got ' . json_encode($fileIds));
 	}
 
 	protected function actualDeletedUnexistingStorageTest() {
 		$this->service->removeStorage(255);
 	}
 
+	#[Group('DB')]
 	public function testDeleteUnexistingStorage(): void {
 		$this->expectException(NotFoundException::class);
 
@@ -371,6 +407,7 @@ abstract class StoragesServiceTestCase extends \Test\TestCase {
 		$this->assertInstanceOf(InvalidAuth::class, $storage->getAuthMechanism());
 	}
 
+	#[Group('DB')]
 	public function testGetStoragesBackendNotVisible(): void {
 		/** @var Backend&MockObject $backend */
 		$backend = $this->backendService->getBackend('identifier:\OCA\Files_External\Lib\Backend\SMB');
@@ -397,6 +434,7 @@ abstract class StoragesServiceTestCase extends \Test\TestCase {
 		$this->assertEmpty($this->service->getStorages());
 	}
 
+	#[Group('DB')]
 	public function testGetStoragesAuthMechanismNotVisible(): void {
 		/** @var Backend&MockObject $backend */
 		$backend = $this->backendService->getBackend('identifier:\OCA\Files_External\Lib\Backend\SMB');
@@ -423,46 +461,14 @@ abstract class StoragesServiceTestCase extends \Test\TestCase {
 		$this->assertEmpty($this->service->getStorages());
 	}
 
-	public static function createHookCallback($params): void {
-		self::$hookCalls[] = [
-			'signal' => Filesystem::signal_create_mount,
-			'params' => $params
-		];
-	}
-
-	public static function deleteHookCallback($params): void {
-		self::$hookCalls[] = [
-			'signal' => Filesystem::signal_delete_mount,
-			'params' => $params
-		];
-	}
-
 	/**
-	 * Asserts hook call
-	 *
-	 * @param array $callData hook call data to check
-	 * @param string $signal signal name
-	 * @param string $mountPath mount path
-	 * @param string $mountType mount type
-	 * @param string $applicable applicable users
+	 * @param list<class-string<Event>> $expected
 	 */
-	protected function assertHookCall($callData, $signal, $mountPath, $mountType, $applicable) {
-		$this->assertEquals($signal, $callData['signal']);
-		$params = $callData['params'];
-		$this->assertEquals(
-			$mountPath,
-			$params[Filesystem::signal_param_path]
-		);
-		$this->assertEquals(
-			$mountType,
-			$params[Filesystem::signal_param_mount_type]
-		);
-		$this->assertEquals(
-			$applicable,
-			$params[Filesystem::signal_param_users]
-		);
+	protected function assertDispatchedEvents(array $expected): void {
+		$this->assertSame($expected, array_map(static fn (Event $event): string => $event::class, $this->dispatchedEvents));
 	}
 
+	#[Group('DB')]
 	public function testUpdateStorageMountPoint(): void {
 		$backend = $this->backendService->getBackend('identifier:\OCA\Files_External\Lib\Backend\SMB');
 		$authMechanism = $this->backendService->getAuthMechanism('identifier:\Auth\Mechanism');

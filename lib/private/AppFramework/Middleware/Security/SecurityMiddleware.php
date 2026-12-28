@@ -50,7 +50,6 @@ use OCP\IUserSession;
 use OCP\Security\Ip\IRemoteAddress;
 use OCP\Server;
 use Psr\Log\LoggerInterface;
-use ReflectionMethod;
 
 /**
  * Used to do all the authentication and checking stuff for a controller method
@@ -296,7 +295,6 @@ class SecurityMiddleware extends Middleware {
 	}
 
 	/**
-	 * @param ReflectionMethod $reflectionMethod
 	 * @return list<string>
 	 */
 	public function getAuthorizedAdminSettingClasses(): array {

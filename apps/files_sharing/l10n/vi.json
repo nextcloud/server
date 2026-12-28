@@ -120,6 +120,7 @@
     "Added by {initiator}" : "Được thêm bởi {initiator}",
     "Cannot copy, please copy the link manually" : "Không thể sao chép, vui lòng sao chép liên kết bằng tay",
     "Copy internal link" : "Copy internal link",
+    "For people who already have access" : "For people who already have access",
     "Internal link" : "Liên kết nội bộ",
     "{shareWith} by {initiator}" : "{shareWith} bởi {initiator}",
     "Shared via link by {initiator}" : "Được chia sẻ qua liên kết bởi {initiator}",
@@ -168,6 +169,9 @@
     "Upload only" : "Chỉ tải lên",
     "Advanced settings" : "Cài đặt nâng cao",
     "Share label" : "Chia sẻ nhãn",
+    "Share link token" : "Mã liên kết chia sẻ",
+    "Generating…" : "Đang tạo…",
+    "Generate new token" : "Tạo mã mới",
     "Set password" : "Đặt mật khẩu",
     "Password expires {passwordExpirationTime}" : "Mật khẩu hết hạn {passwordExpirationTime}",
     "Password expired" : "Mật khẩu quá hạn",
@@ -236,7 +240,6 @@
     "Group sharing is disabled by the administrator" : "Chia sẻ nhóm bị quản trị viên vô hiệu hóa",
     "Public link sharing is disabled by the administrator" : "Chia sẻ liên kết công khai bị quản trị viên vô hiệu hóa",
     "Sharing %1$s failed because the back end does not allow shares from type %2$s" : "Chia sẻ %1$s không thành công vì phần phụ trợ không cho phép chia sẻ từ loại %2$s",
-    "Public upload disabled by the administrator" : "Tải lên công khai bị quản trị viên vô hiệu hóa",
-    "Via “{folder}”" : "Thông qua “{folder}”"
+    "Public upload disabled by the administrator" : "Tải lên công khai bị quản trị viên vô hiệu hóa"
 },"pluralForm" :"nplurals=1; plural=0;"
 }

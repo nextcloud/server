@@ -7,17 +7,19 @@
     "Use backup code" : "Χρήση εφεδρικού κωδικού",
     "Two factor backup codes" : "Εφεδρικοί κωδικοί δύο παραγόντων",
     "A two-factor auth backup codes provider" : "Ένας πάροχος εφεδρικών κωδικών ελέγχου ταυτότητας δύο παραγόντων",
-    "An error occurred while generating your backup codes" : "Προέκυψε σφάλμα κατά τη δημιουργία των εφεδρικών κωδικών σας",
-    "Backup codes have been generated. {used} of {total} codes have been used." : "Δημιουργήθηκαν εφεδρικοί κωδικοί. Χρησιμοποιήθηκαν {used} από {total} κωδικούς.",
-    "These are your backup codes. Please save and/or print them as you will not be able to read the codes again later." : "Αυτοί είναι οι εφεδρικοί σας κωδικοί. Παρακαλούμε αποθηκεύστε ή/και εκτυπώστε τους, καθώς δεν θα μπορείτε να τους δείτε ξανά αργότερα.",
     "List of backup codes" : "Λίστα εφεδρικών κωδικών",
+    "These are your backup codes. Please save and/or print them as you will not be able to read the codes again later." : "Αυτοί είναι οι εφεδρικοί σας κωδικοί. Παρακαλούμε αποθηκεύστε ή/και εκτυπώστε τους, καθώς δεν θα μπορείτε να τους δείτε ξανά αργότερα.",
+    "Print" : "Εκτύπωση",
+    "Download" : "Λήψη",
+    "An error occurred while generating your backup codes" : "Προέκυψε σφάλμα κατά τη δημιουργία των εφεδρικών κωδικών σας",
     "Regenerate backup codes" : "Επαναδημιουργία εφεδρικών κωδικών",
-    "Print backup codes" : "Εκτύπωση εφεδρικών κωδικών",
-    "Save backup codes" : "Αποθήκευση εφεδρικών κωδικών",
-    "If you regenerate backup codes, you automatically invalidate old codes." : "Εάν επαναδημιουργήσετε εφεδρικούς κωδικούς, οι παλιοί κωδικοί ακυρώνονται αυτόματα.",
     "{name} backup codes" : "Εφεδρικοί κωδικοί {name}",
     "Unable to open a new tab for printing" : "Αδυναμία ανοίγματος νέας καρτέλας για εκτύπωση",
     "Use one of the backup codes you saved when setting up two-factor authentication." : "Χρησιμοποιήστε έναν από τους εφεδρικούς κωδικούς που αποθηκεύσατε κατά τη ρύθμιση του ελέγχου ταυτότητας δύο παραγόντων.",
-    "Submit" : "Υποβολή"
+    "Submit" : "Υποβολή",
+    "Backup codes have been generated. {used} of {total} codes have been used." : "Δημιουργήθηκαν εφεδρικοί κωδικοί. Χρησιμοποιήθηκαν {used} από {total} κωδικούς.",
+    "Print backup codes" : "Εκτύπωση εφεδρικών κωδικών",
+    "Save backup codes" : "Αποθήκευση εφεδρικών κωδικών",
+    "If you regenerate backup codes, you automatically invalidate old codes." : "Εάν επαναδημιουργήσετε εφεδρικούς κωδικούς, οι παλιοί κωδικοί ακυρώνονται αυτόματα."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

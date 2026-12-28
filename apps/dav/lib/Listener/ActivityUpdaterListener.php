@@ -157,8 +157,8 @@ class ActivityUpdaterListener implements IEventListener {
 					sprintf('Activity generated for updated calendar object in calendar %d', $event->getCalendarId())
 				);
 			} catch (Throwable $e) {
-				// Any error with activities shouldn't abort the calendar deletion, so we just log it
-				$this->logger->error('Error generating activity for a deleted calendar object: ' . $e->getMessage(), [
+				// Any error with activities shouldn't abort the calendar object update, so we just log it
+				$this->logger->error('Error generating activity for an updated calendar object: ' . $e->getMessage(), [
 					'exception' => $e,
 				]);
 			}
@@ -176,8 +176,8 @@ class ActivityUpdaterListener implements IEventListener {
 					sprintf('Activity generated for moved calendar object from calendar %d to calendar %d', $event->getSourceCalendarId(), $event->getTargetCalendarId())
 				);
 			} catch (Throwable $e) {
-				// Any error with activities shouldn't abort the calendar deletion, so we just log it
-				$this->logger->error('Error generating activity for a deleted calendar object: ' . $e->getMessage(), [
+				// Any error with activities shouldn't abort the calendar object move, so we just log it
+				$this->logger->error('Error generating activity for a moved calendar object: ' . $e->getMessage(), [
 					'exception' => $e,
 				]);
 			}
@@ -194,8 +194,8 @@ class ActivityUpdaterListener implements IEventListener {
 					sprintf('Activity generated for a calendar object of calendar %d that is moved to trash', $event->getCalendarId())
 				);
 			} catch (Throwable $e) {
-				// Any error with activities shouldn't abort the calendar object creation, so we just log it
-				$this->logger->error('Error generating activity for a new calendar object: ' . $e->getMessage(), [
+				// Any error with activities shouldn't abort moving the calendar object to trash, so we just log it
+				$this->logger->error('Error generating activity for a calendar object moved to trash: ' . $e->getMessage(), [
 					'exception' => $e,
 				]);
 			}

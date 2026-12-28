@@ -22,7 +22,8 @@ OC.L10N.register(
     "Federated Cloud Sharing" : "Межсерверный общий доступ",
     "Sharing" : "Общий доступ",
     "Federated file sharing" : "Межсерверный общий доступ к файлам",
-    "Provide federated file sharing across servers" : "Межсерверный общий доступ к файлам",
+    "Enables federated file sharing across compatible servers" : "Общий доступ к файлам между совместимыми серверами",
+    "Provides federated file and folder sharing across compatible servers, including remote share invitations and notifications." : "Межсерверный общий доступ к файлам и папкам: приглашения к общим ресурсам с других совместимых серверов и уведомления о них.",
     "Confirm data upload to lookup server" : "Подтвердите отправку данных на поисковый сервер",
     "When enabled, all account properties (e.g. email address) with scope visibility set to \"published\", will be automatically synced and transmitted to an external system and made available in a public, global address book." : "Если включить, все свойства учётной записи с видимостью «опубликовано» (например, адрес эл. почты) будут автоматически передаваться во внешнюю систему и станут доступны в общедоступной глобальной адресной книге.",
     "Enable data upload" : "Включить отправку данных",
@@ -66,6 +67,7 @@ OC.L10N.register(
     "Remote share" : "Общий ресурс другого сервера",
     "Do you want to add the remote share {name} from {owner}@{remote}?" : "Добавить общий ресурс {name} пользователя {owner}@{remote}?",
     "Remote share password" : "Пароль общего ресурса другого сервера",
-    "Incoming share could not be processed" : "Не удалось обработать входящий общий ресурс"
+    "Incoming share could not be processed" : "Не удалось обработать входящий общий ресурс",
+    "Provide federated file sharing across servers" : "Межсерверный общий доступ к файлам"
 },
 "nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || (n%100>=11 && n%100<=14)? 2 : 3);");

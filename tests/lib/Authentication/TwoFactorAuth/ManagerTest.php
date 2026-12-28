@@ -646,14 +646,70 @@ class ManagerTest extends TestCase {
 	}
 
 	public function testNeedsSecondFactorAppPassword(): void {
-		$user = $this->createMock(IUser::class);
 		$this->getAutoMock(ISession::class)->method('exists')
 			->willReturnMap([
 				['app_password', true],
 				['app_api', true]
 			]);
+		$this->getAutoMock(ISession::class)->method('get')
+			->willReturnMap([
+				['app_password', 'apppassword'],
+			]);
 
-		$this->assertFalse($this->manager->needsSecondFactor($user));
+		$token = $this->createMock(IToken::class);
+		$token->method('getUID')
+			->willReturn('user-uid');
+		$this->getAutoMock(TokenProvider::class)->expects($this->once())
+			->method('getToken')
+			->with('apppassword')
+			->willReturn($token);
+
+		$this->assertFalse($this->manager->needsSecondFactor($this->user));
+	}
+
+	public function testNeedsSecondFactorAppPasswordOfOtherUser(): void {
+		$this->prepareProviders();
+
+		$this->getAutoMock(ISession::class)->method('exists')
+			->willReturnMap([
+				['app_password', true],
+				[Manager::SESSION_UID_KEY, true],
+			]);
+		$this->getAutoMock(ISession::class)->method('get')
+			->willReturnMap([
+				['app_password', 'apppassword'],
+			]);
+
+		$token = $this->createMock(IToken::class);
+		$token->method('getUID')
+			->willReturn('other-uid');
+		$this->getAutoMock(TokenProvider::class)->expects($this->once())
+			->method('getToken')
+			->with('apppassword')
+			->willReturn($token);
+
+		$this->assertTrue($this->manager->needsSecondFactor($this->user));
+	}
+
+	public function testNeedsSecondFactorInvalidAppPassword(): void {
+		$this->prepareProviders();
+
+		$this->getAutoMock(ISession::class)->method('exists')
+			->willReturnMap([
+				['app_password', true],
+				[Manager::SESSION_UID_KEY, true],
+			]);
+		$this->getAutoMock(ISession::class)->method('get')
+			->willReturnMap([
+				['app_password', 'apppassword'],
+			]);
+
+		$this->getAutoMock(TokenProvider::class)->expects($this->once())
+			->method('getToken')
+			->with('apppassword')
+			->willThrowException(new InvalidTokenException());
+
+		$this->assertTrue($this->manager->needsSecondFactor($this->user));
 	}
 
 	public function testClearTwoFactorPending() {

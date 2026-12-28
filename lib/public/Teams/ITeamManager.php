@@ -7,6 +7,8 @@
 
 namespace OCP\Teams;
 
+use OCP\IUser;
+
 /**
  * @since 29.0.0
  */
@@ -33,6 +35,17 @@ interface ITeamManager {
 	 * @since 35.0.0
 	 */
 	public function getTeamFolderProvider(): ?ITeamFolderProvider;
+
+	/**
+	 * Get the ID of the team owning the given object, as reported by the first
+	 * {@see ITeamOwnedResourceProvider} that knows it.
+	 *
+	 * @param string $objectType Object type as used in activities, e.g. 'deck_board'
+	 * @param string $objectId Object ID as used in activities
+	 * @return string|null Null when the object is not team-owned or Teams is not available
+	 * @since 36.0.0
+	 */
+	public function getOwningTeamId(string $objectType, string $objectId): ?string;
 
 	/**
 	 * Returns all team resources for a given team and user
@@ -70,12 +83,23 @@ interface ITeamManager {
 	 * Returns a mapping of user ID to display name for all members of a given team.
 	 *
 	 * @param string $teamId ID of the team whose members are being queried
-	 * @param string $userId ID of the user from whose point of view the members are being queried
+	 * @param ?string $userId ID of the user from whose point of view the members are being queried
 	 *
 	 * @return array<string, string> userId => displayName
 	 * @since 34.0.0
 	 */
-	public function getMembersOfTeam(string $teamId, string $userId): array;
+	public function getMembersOfTeam(string $teamId, ?string $userId): array;
+
+	/**
+	 * Returns all local members of a given team.
+	 *
+	 * @param string $teamId ID of the team whose members are being queried
+	 * @param ?string $userId ID of the user from whose point of view the members are being queried
+	 *
+	 * @return list<IUser>
+	 * @since 36.0.0
+	 */
+	public function getLocalMembersOfTeam(string $teamId, ?string $userId): array;
 
 	/**
 	 * Returns whether the Teams backend is available

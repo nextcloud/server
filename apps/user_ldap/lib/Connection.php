@@ -72,7 +72,7 @@ use Psr\Log\LoggerInterface;
  * @property string $ldapExpertUsernameAttr
  * @property string $ldapExpertUUIDUserAttr
  * @property string $ldapExpertUUIDGroupAttr
- * @property string $markRemnantsAsDisabled
+ * @property bool $markRemnantsAsDisabled
  * @property string $lastJpegPhotoLookup
  * @property string $ldapNestedGroups
  * @property string $ldapPagingSize

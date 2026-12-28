@@ -60,8 +60,6 @@ class RemoteAvatarTest extends TestCase {
 	/**
 	 * Stubs the client returned by IClientService::newClient() to respond to
 	 * a single GET request, optionally asserting the requested URL/options.
-	 *
-	 * @param string|resource|false $body
 	 */
 	private function mockRemoteClient(string $contentType, string $body, ?string $expectedUrl = null, ?array $expectedOptions = null): void {
 		$response = $this->createMock(IResponse::class);
@@ -97,7 +95,7 @@ class RemoteAvatarTest extends TestCase {
 			'image/png',
 			$fileContents,
 			'https://remote.example.com/index.php/avatar/user/64',
-			['verify' => true],
+			['verify' => true, 'timeout' => 5, 'nextcloud' => ['max_body_size' => 2 * 1024 * 1024]],
 		);
 
 		$expectedFile = $this->createMock(ISimpleFile::class);
@@ -135,6 +133,18 @@ class RemoteAvatarTest extends TestCase {
 
 		$this->expectException(\Exception::class);
 		$this->expectExceptionMessage('Unknown filetype');
+
+		$this->avatar->getFile(64);
+	}
+
+	public function testGetFilePassesOnFailedRequests(): void {
+		$error = new \RuntimeException('Request failed');
+		$client = $this->createMock(IClient::class);
+		$client->method('get')->willThrowException($error);
+		$this->clientService->method('newClient')->willReturn($client);
+		$this->folder->expects($this->never())->method('newFile');
+
+		$this->expectExceptionObject($error);
 
 		$this->avatar->getFile(64);
 	}

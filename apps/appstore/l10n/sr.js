@@ -7,7 +7,13 @@ OC.L10N.register(
     "Groups" : "Групе",
     "Actions" : "Радње",
     "Show details" : "Прикажи детаље",
-    "Grid view" : "Приказ мреже",
+    "Switch to list view" : "Пређи на поглед листе",
+    "Switch to grid view" : "Пређи на поглед мреже",
+    "Relevance" : "Релевантност",
+    "Rating" : "По оцени",
+    "Latest release" : "Најновије издање",
+    "Alphabetical" : "Абецедно",
+    "Sort by" : "Разврстај",
     "Cancel" : "Откажи",
     "Learn more" : "Сазнајте више",
     "Daemon" : "Сервис",
@@ -99,6 +105,7 @@ OC.L10N.register(
     "App bundles" : "Пакети апликација",
     "Featured apps" : "Препоручене апликације",
     "Supported apps" : "Подржане апликације",
-    "An error occurred during the request. Unable to proceed." : "Током захтева је дошло до грешке. Не може да се настави."
+    "An error occurred during the request. Unable to proceed." : "Током захтева је дошло до грешке. Не може да се настави.",
+    "Grid view" : "Приказ мреже"
 },
 "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);");

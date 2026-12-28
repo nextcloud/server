@@ -1,0 +1,21 @@
+{
+	"src/app/main.ts": {
+		"file": "app-main.mjs",
+		"isEntry": true,
+		"imports": ["_component-abc.chunk.mjs", "_library-def.chunk.mjs", "src/lib/entry.ts"],
+		"css": ["app-main.css"]
+	},
+	"src/lib/entry.ts": {
+		"file": "lib-entry.mjs",
+		"isEntry": true
+	},
+	"_component-abc.chunk.mjs": {
+		"file": "component-abc.chunk.mjs",
+		"imports": ["_library-def.chunk.mjs"],
+		"css": ["component.css"]
+	},
+	"_library-def.chunk.mjs": {
+		"file": "library-def.chunk.mjs",
+		"css": ["library.css"]
+	}
+}

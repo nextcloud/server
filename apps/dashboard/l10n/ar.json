@@ -18,6 +18,7 @@
     "Edit widgets" : "تعديل أدوات الصفحة الرئيسية",
     "Get more widgets from the App Store" : "يمكنك الحصول على المزيد من الأدوات من متجر التطبيقات",
     "Weather service" : "خدمة الطقس",
+    "For your privacy, the weather data is requested by your {productName} server on your behalf so the weather service receives no personal information." : "حفاظًا على خصوصيتك، يطلب خادم {productName} بيانات الطقس نيابةً عنك، لذا لا تتلقى خدمة الطقس أي معلومات شخصية.",
     "Weather data from Met.no" : "بيانات الطقس من Met.no",
     "geocoding with Nominatim" : "الترميز الجغرافي مع Nominatim",
     "elevation data from OpenTopoData" : "بيانات التقييم من OpenTopoData"

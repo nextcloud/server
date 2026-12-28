@@ -107,6 +107,7 @@ OC.L10N.register(
     "Could not set primary color" : "Non foi posíbel definir a cor principal",
     "Set a primary color to highlight important elements. The color used for elements such as primary buttons might differ a bit as it gets adjusted to fulfill accessibility requirements." : "Defina unha cor principal para resaltar elementos importantes. A cor utilizada para elementos como os botóns principais pode diferir un pouco a medida que se axusta para cumprir cos requisitos de accesibilidade.",
     "Reset primary color" : "Restabelecer a cor principal",
+    "{time} seconds" : "{time} segundos",
     "Reset to default" : "Restabelecer os valores predeterminados",
     "Non image file selected" : "Non foi seleccionado ningún ficheiro de imaxe",
     "Failed to upload image" : "Produciuse un fallo ao enviar a imaxe.",

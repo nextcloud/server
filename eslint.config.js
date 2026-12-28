@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2019 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -29,6 +29,8 @@ export default defineConfig([
 		languageOptions: {
 			globals: {
 				PRODUCTION: 'readonly',
+				// build/supported-browsers.ts
+				__SUPPORTED_BROWSERS_REGEXP__: 'readonly',
 			},
 		},
 	},

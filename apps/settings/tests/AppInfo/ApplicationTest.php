@@ -26,7 +26,6 @@ use Test\TestCase;
  *
  * @package Tests\Settings
  */
-#[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class ApplicationTest extends TestCase {
 	protected Application $app;
 	protected ContainerInterface $container;
@@ -58,5 +57,11 @@ class ApplicationTest extends TestCase {
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataContainerQuery')]
 	public function testContainerQuery(string $service, string $expected): void {
 		$this->assertTrue($this->container->get($service) instanceof $expected);
+	}
+
+	public function testMiddlewareDispatcherIncludesSubadminMiddleware(): void {
+		$middlewares = $this->container->get('MiddlewareDispatcher')->getMiddlewares();
+		$subadminMiddlewares = array_filter($middlewares, static fn ($middleware) => $middleware instanceof SubadminMiddleware);
+		$this->assertNotEmpty($subadminMiddlewares, 'Middleware dispatcher must include SubadminMiddleware');
 	}
 }

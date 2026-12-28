@@ -19,6 +19,7 @@ use OC\Share20\Exception\ProviderException;
 use OCA\Circles\Api\v1\Circles;
 use OCA\Files_Sharing\AppInfo\Application;
 use OCA\Files_Sharing\SharedStorage;
+use OCA\Files_Sharing\ViewOnly;
 use OCA\ShareByMail\ShareByMailProvider;
 use OCP\Constants;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -54,6 +55,7 @@ use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Security\Events\ValidatePasswordPolicyEvent;
 use OCP\Security\IHasher;
 use OCP\Security\ISecureRandom;
@@ -67,6 +69,8 @@ use OCP\Share\Events\ShareCreatedEvent;
 use OCP\Share\Events\ShareDeletedEvent;
 use OCP\Share\Events\ShareDeletedFromSelfEvent;
 use OCP\Share\Events\ShareMovedEvent;
+use OCP\Share\Events\ShareRestoredEvent;
+use OCP\Share\Events\ShareUpdatedEvent;
 use OCP\Share\Exceptions\AlreadySharedException;
 use OCP\Share\Exceptions\GenericShareException;
 use OCP\Share\Exceptions\ShareNotFound;
@@ -90,7 +94,6 @@ use RuntimeException;
 class Manager implements IManager {
 
 	private ?IL10N $l;
-	private LegacyHooks $legacyHooks;
 
 	public function __construct(
 		private LoggerInterface $logger,
@@ -112,9 +115,6 @@ class Manager implements IManager {
 		private IDBConnection $connection,
 	) {
 		$this->l = $this->l10nFactory->get('lib');
-		// The constructor of LegacyHooks registers the listeners of share events
-		// do not remove if those are not properly migrated
-		$this->legacyHooks = new LegacyHooks($this->dispatcher);
 	}
 
 	/**
@@ -224,11 +224,6 @@ class Manager implements IManager {
 			throw new \InvalidArgumentException($this->l->t('Shared path must be either a file or a folder'));
 		}
 
-		// Permissions should be set
-		if ($share->getPermissions() === null) {
-			throw new \InvalidArgumentException($this->l->t('Valid permissions are required for sharing'));
-		}
-
 		// Permissions must be valid
 		if ($share->getPermissions() < 0 || $share->getPermissions() > Constants::PERMISSION_ALL) {
 			throw new \InvalidArgumentException($this->l->t('Valid permissions are required for sharing'));
@@ -300,7 +295,6 @@ class Manager implements IManager {
 		if (!$share->getNoExpirationDate() || $isEnforced) {
 			if ($expirationDate !== null) {
 				$expirationDate->setTimezone($this->dateTimeZone->getTimeZone());
-				$expirationDate->setTime(23, 59, 59);
 
 				$date = new \DateTime('now', $this->dateTimeZone->getTimeZone());
 				$date->setTime(0, 0, 0);
@@ -432,7 +426,7 @@ class Manager implements IManager {
 
 			// Identical share already exists
 			if ($existingShare->getSharedWith() === $share->getSharedWith() && $existingShare->getShareType() === $share->getShareType()) {
-				throw new AlreadySharedException($this->l->t('Sharing %s failed, because this item is already shared with the account %s', [$share->getNode()->getName(), $share->getSharedWithDisplayName()]), $existingShare);
+				throw new AlreadySharedException($this->l->t('Sharing %1$s failed, because this item is already shared with the account %2$s', [$share->getNode()->getName(), $share->getSharedWithDisplayName()]), $existingShare);
 			}
 
 			// The share is already shared with this user via a group share
@@ -442,7 +436,7 @@ class Manager implements IManager {
 					$user = $this->userManager->get($share->getSharedWith());
 
 					if ($group->inGroup($user) && $existingShare->getShareOwner() !== $share->getShareOwner()) {
-						throw new AlreadySharedException($this->l->t('Sharing %s failed, because this item is already shared with the account %s', [$share->getNode()->getName(), $share->getSharedWithDisplayName()]), $existingShare);
+						throw new AlreadySharedException($this->l->t('Sharing %1$s failed, because this item is already shared with the account %2$s', [$share->getNode()->getName(), $share->getSharedWithDisplayName()]), $existingShare);
 					}
 				}
 			}
@@ -590,9 +584,9 @@ class Manager implements IManager {
 				}
 			}
 
-			if ($share->getTarget() === null) {
-				$target = $shareFolder . '/' . $share->getNode()->getName();
-				$target = Filesystem::normalizePath($target);
+			$target = $share->getTarget();
+			if (($target ?? '') === '') {
+				$target = Filesystem::normalizePath($shareFolder . '/' . $share->getNode()->getName());
 				$share->setTarget($target);
 			}
 
@@ -611,7 +605,7 @@ class Manager implements IManager {
 			$share->setNode($oldShare->getNode());
 
 			// Reset the target if it is null for the new share
-			if ($share->getTarget() === '') {
+			if (($share->getTarget() ?? '') === '') {
 				$share->setTarget($target);
 			}
 		} catch (AlreadySharedException $e) {
@@ -636,7 +630,9 @@ class Manager implements IManager {
 		}
 
 		// Post share event
-		$this->dispatchEvent(new ShareCreatedEvent($share), 'share created');
+		$event = new ShareCreatedEvent($share);
+		$this->dispatchEvent($event, 'share created');
+		$share = $event->getShare();
 
 		// Send email if needed
 		if ($this->config->getSystemValueBool('sharing.enable_share_mail', true)) {
@@ -717,6 +713,16 @@ class Manager implements IManager {
 			$plainTextPassword = $share->getPassword();
 			$updatedPassword = $this->updateSharePasswordIfNeeded($share, $originalShare);
 
+			if ($share->getToken() !== '') {
+				try {
+					$shareFound = $this->getShareByToken($share->getToken());
+					if ($share->getId() !== $shareFound->getId()) {
+						throw new ShareTokenException('Unable to update share. Share token already exists');
+					}
+				} catch (ShareNotFound $e) {
+				}
+			}
+
 			/**
 			 * Cannot enable the getSendPasswordByTalk if there is no password set
 			 */
@@ -762,6 +768,16 @@ class Manager implements IManager {
 			$share = $provider->update($share);
 		}
 
+		$event = new ShareUpdatedEvent($share);
+		$this->dispatchEvent($event, 'share updated');
+		$share = $event->getShare();
+
+		if (in_array($share->getShareType(), [IShare::TYPE_USER, IShare::TYPE_GROUP, IShare::TYPE_CIRCLE, IShare::TYPE_ROOM, IShare::TYPE_DECK], true)
+			&& $originalShare->getAttributes()?->getAttribute('permissions', 'download') !== false
+			&& $share->getAttributes()?->getAttribute('permissions', 'download') === false) {
+			$this->restrictDownloadOfReshares($share->getNode(), [$share->getFullId() => true]);
+		}
+
 		if ($expirationDateUpdated === true) {
 			\OC_Hook::emit(Share::class, 'post_set_expiration_date', [
 				'itemType' => $share->getNode() instanceof File ? 'file' : 'folder',
@@ -799,7 +815,158 @@ class Manager implements IManager {
 			]);
 		}
 
+		$attributes = $this->formatShareAttributes($share);
+		if ($share->getHideDownload() !== $originalShare->getHideDownload()
+			|| $attributes !== $this->formatShareAttributes($originalShare)) {
+			$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+				'The attributes of the share of the %s with ID "%s" were updated: hide download "%s", attributes "%s" (Share ID: %s)',
+				[
+					'itemType' => $share->getNodeType(),
+					'itemSource' => $share->getNodeId(),
+					'hideDownload' => $share->getHideDownload() ? 'enabled' : 'disabled',
+					'attributes' => $attributes,
+					'id' => $share->getId(),
+					'shareType' => $share->getShareType(),
+				],
+				false,
+				'sharing.share.attributes_updated',
+			));
+		}
+
+		if ($share->getToken() !== $originalShare->getToken()) {
+			$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+				'The link token of the share of the %s with ID "%s" was changed (Share ID: %s)',
+				[
+					'itemType' => $share->getNodeType(),
+					'itemSource' => $share->getNodeId(),
+					'id' => $share->getId(),
+					'shareType' => $share->getShareType(),
+				],
+				false,
+				'sharing.share.token_updated',
+			));
+		}
+
 		return $share;
+	}
+
+	/**
+	 * Format the share attributes as a comma-separated list of `scope.key=value`
+	 */
+	private function formatShareAttributes(IShare $share): string {
+		$attributes = $share->getAttributes()?->toArray() ?? [];
+		return implode(', ', array_map(
+			static fn (array $attribute): string => $attribute['scope'] . '.' . $attribute['key'] . '=' . json_encode($attribute['value']),
+			$attributes,
+		));
+	}
+
+	/**
+	 * Restrict downloads of the reshares of the given node and its descendants
+	 * whose sharer cannot download them through a chain of received shares
+	 * that allow downloads, starting at the owner.
+	 *
+	 * @param array<string, true> $restrictedShareIds full ids of received shares to treat as restricted
+	 */
+	public function restrictDownloadOfReshares(Node $node, array $restrictedShareIds = []): void {
+		$reshares = $this->getResharesOf($node);
+
+		// Grow the allowed reshares from received shares outside of them, so that
+		// reshares which only allow each other (cycles) end up restricted.
+		$allowed = [];
+		$allowsDownload = function (IShare $receivedShare) use ($restrictedShareIds, $reshares, &$allowed): bool {
+			$id = $receivedShare->getFullId();
+			return !isset($restrictedShareIds[$id])
+				&& $receivedShare->getAttributes()?->getAttribute('permissions', 'download') !== false
+				&& (!isset($reshares[$id]) || isset($allowed[$id]));
+		};
+		do {
+			$changed = false;
+			foreach ($reshares as $id => $reshare) {
+				if (isset($allowed[$id]) || $reshare->getAttributes()?->getAttribute('permissions', 'download') === false) {
+					continue;
+				}
+				if ($this->canDownloadThroughReceivedShares($reshare->getSharedBy(), $reshare->getNodeId(), $allowsDownload)) {
+					$allowed[$id] = true;
+					$changed = true;
+				}
+			}
+		} while ($changed);
+
+		foreach ($reshares as $id => $reshare) {
+			if (isset($allowed[$id]) || $reshare->getAttributes()?->getAttribute('permissions', 'download') === false) {
+				continue;
+			}
+			$attributes = $reshare->getAttributes() ?? $reshare->newAttributes();
+			$attributes->setAttribute('permissions', 'download', false);
+			$reshare->setAttributes($attributes);
+			$this->factory->getProviderForType($reshare->getShareType())->update($reshare);
+			$this->dispatchEvent(new ShareUpdatedEvent($reshare), 'share updated');
+		}
+	}
+
+	/**
+	 * Get the shares of the node and its descendants that were not created by the node owner.
+	 *
+	 * @return array<string, IShare> shares indexed by their full id
+	 */
+	private function getResharesOf(Node $node): array {
+		$internalPath = $node->getInternalPath();
+
+		$qb = $this->connection->getQueryBuilder();
+		$qb->select('s.id', 's.share_type')
+			->from('share', 's')
+			->innerJoin('s', 'filecache', 'f', $qb->expr()->eq('s.file_source', 'f.fileid'))
+			->where($qb->expr()->eq('f.storage', $qb->createNamedParameter($node->getStorage()->getCache()->getNumericStorageId(), IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->in('s.item_type', $qb->createNamedParameter(['file', 'folder'], IQueryBuilder::PARAM_STR_ARRAY)))
+			->andWhere($qb->expr()->neq('s.share_type', $qb->createNamedParameter(IShare::TYPE_USERGROUP, IQueryBuilder::PARAM_INT)));
+
+		$owner = $node->getOwner()?->getUID();
+		if ($owner !== null) {
+			$qb->andWhere($qb->expr()->neq('s.uid_initiator', $qb->createNamedParameter($owner)));
+		}
+		if ($internalPath !== '') {
+			$qb->andWhere($qb->expr()->orX(
+				$qb->expr()->eq('f.fileid', $qb->createNamedParameter($node->getId(), IQueryBuilder::PARAM_INT)),
+				$qb->expr()->like('f.path', $qb->createNamedParameter($this->connection->escapeLikeParameter($internalPath) . '/%')),
+			));
+		}
+
+		$reshares = [];
+		$result = $qb->executeQuery();
+		while ($row = $result->fetchAssociative()) {
+			try {
+				$reshare = $this->factory->getProviderForType((int)$row['share_type'])->getShareById((string)$row['id']);
+				$reshares[$reshare->getFullId()] = $reshare;
+			} catch (ProviderException|ShareNotFound) {
+			}
+		}
+		$result->closeCursor();
+
+		return $reshares;
+	}
+
+	/**
+	 * Whether the user can download the node through their own storage or
+	 * through one of the shares they received it from.
+	 *
+	 * @param callable(IShare): bool $allowsDownload whether a received share allows downloads
+	 */
+	private function canDownloadThroughReceivedShares(string $userId, int $nodeId, callable $allowsDownload): bool {
+		try {
+			$nodes = $this->rootFolder->getUserFolder($userId)->getById($nodeId);
+		} catch (\Exception $e) {
+			$this->logger->warning('Could not resolve the received shares of ' . $userId . ', restricting downloads of their reshares', ['exception' => $e]);
+			return false;
+		}
+
+		foreach ($nodes as $node) {
+			if (ViewOnly::canDownloadThroughMount($node, $allowsDownload)) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	#[Override]
@@ -815,6 +982,7 @@ class Manager implements IManager {
 
 		$event = new ShareAcceptedEvent($share);
 		$this->dispatchEvent($event, 'share accepted');
+		$share = $event->getShare();
 
 		return $share;
 	}
@@ -1080,7 +1248,13 @@ class Manager implements IManager {
 		[$providerId,] = $this->splitFullId($share->getFullId());
 		$provider = $this->factory->getProvider($providerId);
 
-		return $provider->restore($share, $recipientId);
+		$share = $provider->restore($share, $recipientId);
+
+		$event = new ShareRestoredEvent($share);
+		$this->dispatchEvent($event, 'share restored');
+		$share = $event->getShare();
+
+		return $share;
 	}
 
 	#[Override]
@@ -1111,11 +1285,13 @@ class Manager implements IManager {
 		[$providerId,] = $this->splitFullId($share->getFullId());
 		$provider = $this->factory->getProvider($providerId);
 
-		$result = $provider->move($share, $recipientId);
+		$share = $provider->move($share, $recipientId);
 
-		$this->dispatchEvent(new ShareMovedEvent($share, $recipient), 'share moved');
+		$event = new ShareMovedEvent($share, $recipient);
+		$this->dispatchEvent($event, 'share moved');
+		$share = $event->getShare();
 
-		return $result;
+		return $share;
 	}
 
 	#[Override]
@@ -1501,6 +1677,9 @@ class Manager implements IManager {
 			$share->setPasswordHash($newHash);
 			$provider = $this->factory->getProviderForType($share->getShareType());
 			$provider->update($share);
+
+			$event = new ShareUpdatedEvent($share);
+			$this->dispatchEvent($event, 'share updated');
 		}
 
 		return true;

@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2024 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -9,7 +9,7 @@ let prevHeight = footer?.offsetHeight
 
 const onResize: ResizeObserverCallback = (entries) => {
 	for (const entry of entries) {
-		const height = entry.contentRect.height
+		const height = entry.borderBoxSize[0].blockSize
 		if (height === prevHeight) {
 			return
 		}

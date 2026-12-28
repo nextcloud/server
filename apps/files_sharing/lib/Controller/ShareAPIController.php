@@ -10,16 +10,21 @@ declare(strict_types=1);
 namespace OCA\Files_Sharing\Controller;
 
 use Exception;
+use NCU\AppFramework\Http\Attribute\TokenScope;
+use OC\AppFramework\QueryException;
 use OC\Core\AppInfo\ConfigLexicon;
 use OC\Files\FileInfo;
 use OC\Files\Storage\Wrapper\Wrapper;
 use OCA\Circles\Api\v1\Circles;
 use OCA\Deck\Sharing\ShareAPIHelper;
 use OCA\Federation\TrustedServers;
+use OCA\Files\TokenScopes as FilesTokenScopes;
 use OCA\Files_Sharing\Exceptions\SharingRightsException;
 use OCA\Files_Sharing\External\Storage;
 use OCA\Files_Sharing\ResponseDefinitions;
 use OCA\Files_Sharing\SharedStorage;
+use OCA\Files_Sharing\TokenScopes as SharingTokenScopes;
+use OCA\Files_Sharing\ViewOnly;
 use OCA\GlobalSiteSelector\Service\SlaveService;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Http;
@@ -32,7 +37,6 @@ use OCP\AppFramework\OCS\OCSException;
 use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\AppFramework\OCS\OCSNotFoundException;
 use OCP\AppFramework\OCSController;
-use OCP\AppFramework\QueryException;
 use OCP\Constants;
 use OCP\Files\File;
 use OCP\Files\Folder;
@@ -74,6 +78,7 @@ use Psr\Log\LoggerInterface;
  *
  * @psalm-import-type Files_SharingShare from ResponseDefinitions
  */
+#[TokenScope(scope: FilesTokenScopes::FILES_WRITE)]
 class ShareAPIController extends OCSController {
 
 	/** Maximum length of a custom share token, matching the oc_share.token database column. */
@@ -510,6 +515,7 @@ class ShareAPIController extends OCSController {
 	 * 200: Share returned
 	 */
 	#[NoAdminRequired]
+	#[TokenScope(scope: FilesTokenScopes::FILES_READ)]
 	public function getShare(string $id, bool $include_tags = false): DataResponse {
 		try {
 			$share = $this->getShareById($id);
@@ -547,6 +553,7 @@ class ShareAPIController extends OCSController {
 	 * 200: Share deleted successfully
 	 */
 	#[NoAdminRequired]
+	#[TokenScope(scope: SharingTokenScopes::SHARES_WRITE)]
 	public function deleteShare(string $id): DataResponse {
 		try {
 			$share = $this->getShareById($id);
@@ -611,6 +618,7 @@ class ShareAPIController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 600)]
+	#[TokenScope(scope: SharingTokenScopes::SHARES_WRITE)]
 	public function createShare(
 		?string $path = null,
 		?int $permissions = null,
@@ -699,6 +707,7 @@ class ShareAPIController extends OCSController {
 			if ($expireDate !== '') {
 				try {
 					$expireDateTime = $this->parseDate($expireDate);
+					$expireDateTime->setTime(23, 59, 59);
 					$share->setExpirationDate($expireDateTime);
 				} catch (\Exception $e) {
 					throw new OCSNotFoundException($e->getMessage(), $e);
@@ -950,6 +959,7 @@ class ShareAPIController extends OCSController {
 	 * 200: Shares returned
 	 */
 	#[NoAdminRequired]
+	#[TokenScope(scope: FilesTokenScopes::FILES_READ)]
 	public function getShares(
 		string $shared_with_me = 'false',
 		string $reshares = 'false',
@@ -1142,6 +1152,7 @@ class ShareAPIController extends OCSController {
 	 * 200: Shares returned
 	 */
 	#[NoAdminRequired]
+	#[TokenScope(scope: FilesTokenScopes::FILES_READ)]
 	public function getInheritedShares(string $path): DataResponse {
 		// get Node from (string) path.
 		$userFolder = $this->rootFolder->getUserFolder($this->userId);
@@ -1183,7 +1194,7 @@ class ShareAPIController extends OCSController {
 		$nodes = [];
 		while (true) {
 			$node = $node->getParent();
-			if ($node->getPath() === $basePath) {
+			if ($node->getId() < 0 || $node->getPath() === $basePath) {
 				break;
 			}
 			$nodes[] = $node;
@@ -1247,6 +1258,7 @@ class ShareAPIController extends OCSController {
 	 * 200: Share updated successfully
 	 */
 	#[NoAdminRequired]
+	#[TokenScope(scope: SharingTokenScopes::SHARES_WRITE)]
 	public function updateShare(
 		string $id,
 		?int $permissions = null,
@@ -1377,6 +1389,7 @@ class ShareAPIController extends OCSController {
 		} elseif ($expireDate !== null) {
 			try {
 				$expireDateTime = $this->parseDate($expireDate);
+				$expireDateTime->setTime(23, 59, 59);
 				$share->setExpirationDate($expireDateTime);
 			} catch (\Exception $e) {
 				throw new OCSBadRequestException($e->getMessage(), $e);
@@ -1389,6 +1402,8 @@ class ShareAPIController extends OCSController {
 		} catch (HintException $e) {
 			$code = $e->getCode() === 0 ? 403 : $e->getCode();
 			throw new OCSException($e->getHint(), (int)$code);
+		} catch (ShareTokenException $e) {
+			throw new OCSBadRequestException($e->getMessage(), $e);
 		} catch (\Exception $e) {
 			$this->logger->error($e->getMessage(), ['exception' => $e]);
 			throw new OCSBadRequestException('Failed to update share.', $e);
@@ -1416,6 +1431,7 @@ class ShareAPIController extends OCSController {
 	 * 200: Pending shares returned
 	 */
 	#[NoAdminRequired]
+	#[TokenScope(scope: FilesTokenScopes::FILES_READ)]
 	public function pendingShares(): DataResponse {
 		$pendingShares = [];
 
@@ -1829,23 +1845,6 @@ class ShareAPIController extends OCSController {
 	}
 
 	/**
-	 * Returns the helper of ShareAPIHelper for sciencemesh shares.
-	 *
-	 * If the sciencemesh application is not enabled or the helper is not available
-	 * a ContainerExceptionInterface is thrown instead.
-	 *
-	 * @return ShareAPIHelper
-	 * @throws ContainerExceptionInterface
-	 */
-	private function getSciencemeshShareHelper() {
-		if (!$this->appManager->isEnabledForUser('sciencemesh')) {
-			throw new QueryException();
-		}
-
-		return $this->serverContainer->get('\OCA\ScienceMesh\Sharing\ShareAPIHelper');
-	}
-
-	/**
 	 * @param string $viewer
 	 * @param Node $node
 	 * @param bool $reShares
@@ -2103,14 +2102,13 @@ class ShareAPIController extends OCSController {
 
 				/** @var SharedStorage $storage */
 				$originalShare = $storage->getShare();
-				$inheritedAttributes = $originalShare->getAttributes();
 
 				// For federated shares: users can only be MORE restrictive, never LESS restrictive
 				// If parent has hideDownload=true, child MUST have hideDownload=true
 				$parentHidesDownload = $originalShare->getHideDownload();
 
 				// Check if download permission is available from parent
-				$parentAllowsDownload = $inheritedAttributes === null || $inheritedAttributes->getAttribute('permissions', 'download') !== false;
+				$parentAllowsDownload = ViewOnly::canDownloadThroughMount($node);
 
 				// Apply inheritance rules:
 				// 1. If parent hides download, child must hide download
@@ -2160,6 +2158,7 @@ class ShareAPIController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 10, period: 600)]
+	#[TokenScope(scope: SharingTokenScopes::SHARES_WRITE)]
 	public function sendShareEmail(string $id, $password = ''): DataResponse {
 		try {
 			$share = $this->getShareById($id);

@@ -7,7 +7,12 @@ OC.L10N.register(
     "Groups" : "Grupe",
     "Actions" : "Radnje",
     "Show details" : "Prikaži detalje",
-    "Grid view" : "Prikaz rešetke",
+    "Switch to list view" : "Prebacite na prikaz popisa",
+    "Switch to grid view" : "Prebacite se na prikaz rešetke",
+    "Relevance" : "Važnost",
+    "Rating" : "Ocjena",
+    "Alphabetical" : "Abecedno",
+    "Sort by" : "Razvrstaj prema",
     "Cancel" : "Otkaži",
     "Office suite switching is managed through the Nextcloud All-in-One interface." : "Prebacivanjem uredskih paketa upravlja se putem sučelja Nextcloud All-in-One.",
     "Please use the AIO interface to switch between office suites." : "Za prebacivanje između uredskih paketa koristite AIO sučelje.",
@@ -114,6 +119,7 @@ OC.L10N.register(
     "Best security: documents never leave your server" : "Najbolja sigurnost: dokumenti nikad ne napuštaju vaš poslužitelj",
     "Best ODF compatibility" : "Najbolja ODF kompatibilnost",
     "Best support for legacy files" : "Najbolja podrška za starije datoteke",
-    "An error occurred during the request. Unable to proceed." : "Došlo je do pogreške tijekom zahtjeva. Nije moguće nastaviti."
+    "An error occurred during the request. Unable to proceed." : "Došlo je do pogreške tijekom zahtjeva. Nije moguće nastaviti.",
+    "Grid view" : "Prikaz rešetke"
 },
 "nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;");

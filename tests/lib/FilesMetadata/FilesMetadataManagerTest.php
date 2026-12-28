@@ -11,17 +11,22 @@ namespace Test\FilesMetadata;
 use OC\BackgroundJob\JobList;
 use OC\Files\Storage\Temporary;
 use OC\FilesMetadata\FilesMetadataManager;
+use OC\FilesMetadata\Job\UpdateSingleMetadata;
 use OC\FilesMetadata\Service\IndexRequestService;
 use OC\FilesMetadata\Service\MetadataRequestService;
+use OCP\DB\IResult;
 use OCP\DB\QueryBuilder\IExpressionBuilder;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\FilesMetadata\AMetadataEvent;
+use OCP\FilesMetadata\Event\MetadataLiveEvent;
 use OCP\IAppConfig;
 use OCP\IDBConnection;
+use OCP\IUserManager;
 use OCP\Server;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -43,6 +48,7 @@ class FilesMetadataManagerTest extends TestCase {
 	private IDBConnection $connection;
 	private Folder $userFolder;
 	private array $metadata = [];
+	private bool $requestBackgroundJob = false;
 
 	#[\Override]
 	protected function setUp(): void {
@@ -60,6 +66,9 @@ class FilesMetadataManagerTest extends TestCase {
 					}
 				}
 			}
+			if ($this->requestBackgroundJob && $event instanceof MetadataLiveEvent) {
+				$event->requestBackgroundJob();
+			}
 		});
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
@@ -74,6 +83,7 @@ class FilesMetadataManagerTest extends TestCase {
 			$this->logger,
 			$this->metadataRequestService,
 			$this->indexRequestService,
+			Server::get(IUserManager::class),
 		);
 
 		$this->createUser('metatest', '');
@@ -95,6 +105,45 @@ class FilesMetadataManagerTest extends TestCase {
 		$retrieved = $this->manager->getMetadata($file->getId());
 		$this->assertEquals($file->getId(), $retrieved->getFileId());
 		$this->assertEquals('yes', $retrieved->getString('istest'));
+	}
+
+	public function testRefreshMetadataQueuesJobForLocalOwner(): void {
+		$userId = self::getUniqueID('metaowner');
+		$file = $this->createFileWithOwner($userId, $userId);
+
+		$this->jobList->expects($this->once())
+			->method('add')
+			->with(UpdateSingleMetadata::class, [$userId, $file->getId()]);
+
+		$this->manager->refreshMetadata($file);
+	}
+
+	public function testRefreshMetadataSkipsJobForRemoteOwner(): void {
+		$file = $this->createFileWithOwner(self::getUniqueID('metaowner'), 'alice@remote.example.com');
+
+		$this->jobList->expects($this->never())->method('add');
+
+		$this->manager->refreshMetadata($file);
+	}
+
+	/**
+	 * Creates a file for a new user on a storage that reports $ownerId as its owner
+	 */
+	private function createFileWithOwner(string $userId, string $ownerId): File {
+		$storage = new class([]) extends Temporary {
+			public string $ownerId;
+
+			#[\Override]
+			public function getOwner(string $path): string|false {
+				return $this->ownerId;
+			}
+		};
+		$storage->ownerId = $ownerId;
+		$this->createUser($userId, '');
+		$this->registerMount($userId, $storage, '/' . $userId);
+
+		$this->requestBackgroundJob = true;
+		return Server::get(IRootFolder::class)->getUserFolder($userId)->newFile('test.txt', 'test');
 	}
 
 	public function testDropMetadataForFilesChunking(): void {
@@ -128,5 +177,75 @@ class FilesMetadataManagerTest extends TestCase {
 		$service->dropMetadataForFiles(123, $fileIds);
 
 		$this->assertSame($expectedChunks, $boundChunks);
+	}
+
+	public function testGetMetadataFromFileIdsChunking(): void {
+		$connection = $this->createMock(IDBConnection::class);
+		$qb = $this->createMock(IQueryBuilder::class);
+		$expr = $this->createMock(IExpressionBuilder::class);
+		$result = $this->createMock(IResult::class);
+
+		$connection->method('getQueryBuilder')->willReturn($qb);
+		$qb->method('expr')->willReturn($expr);
+		$qb->method('select')->willReturnSelf();
+		$qb->method('from')->willReturnSelf();
+		$qb->method('where')->willReturnSelf();
+		$qb->method('runAcrossAllShards')->willReturnSelf();
+		$qb->method('executeQuery')->willReturn($result);
+		$result->method('fetchAssociative')->willReturn(false);
+
+		$fileIds = range(1, IQueryBuilder::MAX_IN_PARAMETERS * 2 + 1);
+		$expectedChunks = array_chunk($fileIds, IQueryBuilder::MAX_IN_PARAMETERS);
+		$boundChunks = [];
+
+		$qb->expects($this->exactly(count($expectedChunks)))
+			->method('createNamedParameter')
+			->willReturnCallback(function (array $chunk, $type) use (&$boundChunks): string {
+				$this->assertSame(IQueryBuilder::PARAM_INT_ARRAY, $type);
+				$boundChunks[] = $chunk;
+				return ':param';
+			});
+
+		$service = new MetadataRequestService($connection, $this->logger);
+		$service->getMetadataFromFileIds($fileIds);
+
+		$this->assertSame($expectedChunks, $boundChunks);
+	}
+
+	public function testGetMetadataFromFileIdsMergesResultsAcrossChunks(): void {
+		$connection = $this->createMock(IDBConnection::class);
+		$qb = $this->createMock(IQueryBuilder::class);
+		$expr = $this->createMock(IExpressionBuilder::class);
+		$result = $this->createMock(IResult::class);
+
+		$connection->method('getQueryBuilder')->willReturn($qb);
+		$qb->method('expr')->willReturn($expr);
+		$qb->method('select')->willReturnSelf();
+		$qb->method('from')->willReturnSelf();
+		$qb->method('where')->willReturnSelf();
+		$qb->method('runAcrossAllShards')->willReturnSelf();
+		$qb->method('createNamedParameter')->willReturn(':param');
+		$qb->method('executeQuery')->willReturn($result);
+
+		$fileIds = range(1, IQueryBuilder::MAX_IN_PARAMETERS + 2);
+		$firstId = $fileIds[0];
+		$lastId = end($fileIds);
+		$row = static fn (int $fileId): array => [
+			'file_id' => (string)$fileId,
+			'json' => '{}',
+			'sync_token' => 'token',
+		];
+
+		// one row then end-of-result per chunk, so both chunks contribute
+		$fetches = [$row($firstId), false, $row($lastId), false];
+		$result->method('fetchAssociative')
+			->willReturnCallback(function () use (&$fetches) {
+				return array_shift($fetches);
+			});
+
+		$service = new MetadataRequestService($connection, $this->logger);
+		$metadata = $service->getMetadataFromFileIds($fileIds);
+
+		$this->assertSame([$firstId, $lastId], array_keys($metadata));
 	}
 }

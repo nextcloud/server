@@ -236,11 +236,8 @@ class LazyFolder implements Folder {
 		return $this->__call(__FUNCTION__, func_get_args());
 	}
 
-	/**
-	 * @inheritDoc
-	 */
 	#[\Override]
-	public function getPermissions() {
+	public function getPermissions(): int {
 		if (isset($this->data['permissions'])) {
 			return $this->data['permissions'];
 		}
@@ -403,7 +400,7 @@ class LazyFolder implements Folder {
 	#[\Override]
 	public function getFullPath($path) {
 		if (isset($this->data['path'])) {
-			$path = PathHelper::normalizePath($path);
+			$path = Filesystem::normalizePath($path);
 			if (!Filesystem::isValidPath($path)) {
 				throw new NotPermittedException('Invalid path "' . $path . '"');
 			}

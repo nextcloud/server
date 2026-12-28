@@ -4,42 +4,51 @@
 -->
 
 <script setup lang="ts">
-import { mdiFilterVariant, mdiSizeL, mdiSizeM, mdiSizeS, mdiViewGrid } from '@mdi/js'
+import type { AppSortOrder } from '../utils/sortApps.ts'
+
+import { mdiFilterVariant, mdiFormatListBulletedSquare, mdiSizeL, mdiSizeM, mdiSizeS, mdiViewGridOutline } from '@mdi/js'
 import { t } from '@nextcloud/l10n'
-import { watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionButtonGroup from '@nextcloud/vue/components/NcActionButtonGroup'
+import NcActionCaption from '@nextcloud/vue/components/NcActionCaption'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
+import NcActionRadio from '@nextcloud/vue/components/NcActionRadio'
 import NcActions from '@nextcloud/vue/components/NcActions'
+import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import { useUserSettingsStore } from '../store/userSettings.ts'
+
+defineProps<{
+	/** Whether to show the sort options */
+	sortable?: boolean
+}>()
 
 const route = useRoute()
 const router = useRouter()
 const userSettingsStore = useUserSettingsStore()
 
-watch(() => userSettingsStore.isGridView, (enabled: boolean) => {
+const gridViewButtonLabel = computed(() => userSettingsStore.isGridView
+	? t('appstore', 'Switch to list view')
+	: t('appstore', 'Switch to grid view'))
+
+const sortOptions: { value: AppSortOrder, label: string }[] = [
+	{ value: 'relevance', label: t('appstore', 'Relevance') },
+	{ value: 'rating', label: t('appstore', 'Rating') },
+	{ value: 'release', label: t('appstore', 'Latest release') },
+	{ value: 'name', label: t('appstore', 'Alphabetical') },
+]
+
+watch(() => userSettingsStore.sortOrder, (sortOrder) => {
 	router.replace({
 		...route,
 		query: {
 			...route.query,
-			grid: enabled ? null : undefined,
+			sort: sortOrder === 'relevance' ? undefined : sortOrder,
 		},
 	})
-})
-
-watch(() => userSettingsStore.defaultGridSize, (newSize) => {
-	if (userSettingsStore.isGridView) {
-		router.replace({
-			...route,
-			query: {
-				...route.query,
-				grid: newSize || null,
-			},
-		})
-	}
 })
 
 watch(() => userSettingsStore.showIncompatible, (showIncompatible) => {
@@ -69,6 +78,19 @@ watch(() => userSettingsStore.showIncompatible, (showIncompatible) => {
 			<template #icon>
 				<NcIconSvgWrapper :path="mdiFilterVariant" />
 			</template>
+			<template v-if="sortable">
+				<NcActionCaption :name="t('appstore', 'Sort by')" />
+				<NcActionRadio
+					v-for="option in sortOptions"
+					:key="option.value"
+					v-model="userSettingsStore.sortOrder"
+					name="appstore-sort-order"
+					:value="option.value">
+					{{ option.label }}
+				</NcActionRadio>
+				<NcActionSeparator />
+			</template>
+
 			<NcActionButtonGroup v-if="userSettingsStore.isGridView" :name="t('appstore', 'Grid size')">
 				<NcActionButton
 					:aria-label="t('appstore', 'Small grid size')"
@@ -108,11 +130,12 @@ watch(() => userSettingsStore.showIncompatible, (showIncompatible) => {
 		</NcActions>
 
 		<NcButton
-			v-model:pressed="userSettingsStore.isGridView"
-			:aria-label="t('appstore', 'Grid view')"
-			variant="tertiary">
+			:aria-label="gridViewButtonLabel"
+			:title="gridViewButtonLabel"
+			variant="tertiary"
+			@click="userSettingsStore.isGridView = !userSettingsStore.isGridView">
 			<template #icon>
-				<NcIconSvgWrapper :path="mdiViewGrid" />
+				<NcIconSvgWrapper :path="userSettingsStore.isGridView ? mdiFormatListBulletedSquare : mdiViewGridOutline" />
 			</template>
 		</NcButton>
 	</div>
@@ -129,7 +152,7 @@ watch(() => userSettingsStore.showIncompatible, (showIncompatible) => {
 
 	z-index: 999;
 
-	button:not([aria-pressed="true"]):not(:hover) {
+	button:not(:hover) {
 		background-color: var(--color-main-background) !important;
 	}
 }

@@ -1,10 +1,12 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SharingDetailsTab from './SharingDetailsTab.vue'
+import SharesMixin from '../mixins/SharesMixin.js'
+import Config from '../services/ConfigService.ts'
 
 type Ctx = ReturnType<typeof buildContext>
 
@@ -166,6 +168,55 @@ describe('SharingDetailsTab.saveShare — password guard', () => {
 	})
 })
 
+describe('SharingDetailsTab.saveShare — video verification on creation', () => {
+	beforeEach(() => {
+		vi.clearAllMocks()
+	})
+
+	/**
+	 * @param type the share type
+	 */
+	function newProtectedShare(type: number) {
+		return buildContext({
+			isPublicShare: true,
+			isNewShare: true,
+			isPasswordProtected: true,
+			isPasswordProtectedByTalk: true,
+			isEmailShareType: type === 4,
+			hasUnsavedPassword: true,
+			share: { ...buildContext().share, type, newPassword: 'myPass123', sendPasswordByTalk: true },
+		})
+	}
+
+	it('creates a mail share with video verification enabled', async () => {
+		const ctx = newProtectedShare(4)
+
+		await callSaveShare(ctx)
+
+		expect(ctx.addShare).toHaveBeenCalledWith(expect.objectContaining({ password: 'myPass123', sendPasswordByTalk: true }))
+	})
+
+	it('leaves link share creation unchanged', async () => {
+		const ctx = newProtectedShare(3)
+
+		await callSaveShare(ctx)
+
+		const payload = ctx.addShare.mock.calls[0][0] as Record<string, unknown>
+		expect(payload).not.toHaveProperty('sendPasswordByTalk')
+	})
+})
+
+describe('SharingDetailsTab.addShare', () => {
+	it('sends sendPasswordByTalk the way the share API expects it', async () => {
+		const createShare = vi.fn().mockResolvedValue({ id: 42 })
+		const share = { shareType: 4, shareWith: 'a@example.com', password: 'myPass123', sendPasswordByTalk: true }
+
+		await SharingDetailsTab.methods.addShare.call({ path: '/foo', createShare } as never, share)
+
+		expect(createShare).toHaveBeenCalledWith(expect.objectContaining({ password: 'myPass123', sendPasswordByTalk: 'true' }))
+	})
+})
+
 describe('SharingDetailsTab.allPermissions — capped by what the resharer holds', () => {
 	/**
 	 * @param sharePermissions what the current user received on the node
@@ -199,5 +250,102 @@ describe('SharingDetailsTab.allPermissions — capped by what the resharer holds
 
 	it('falls back to full permissions when the DAV property is missing', () => {
 		expect(permissionsFor(undefined)).toBe('31')
+	})
+})
+
+describe('SharingDetailsTab.saveShare — notifying the share list', () => {
+	beforeEach(() => {
+		vi.clearAllMocks()
+	})
+
+	it('emits the share created on the server', async () => {
+		const created = { id: 42, _share: { id: 42 } }
+		const ctx = buildContext({
+			isPublicShare: false,
+			addShare: vi.fn().mockResolvedValue(created),
+		})
+
+		await callSaveShare(ctx)
+
+		expect(ctx.$emit).toHaveBeenCalledWith('add:share', created)
+		expect(ctx.share._share.id).toBe(42)
+	})
+
+	it('saves the legacy external actions through their rendered component', async () => {
+		const onSave = vi.fn().mockResolvedValue(undefined)
+		const ctx = buildContext({
+			isNewShare: false,
+			share: { ...buildContext().share, id: 42, _share: { id: 42 } },
+			$refs: {
+				externalShareActions: [],
+				externalLinkActions: [{ $refs: { component: { onSave } } }, { $refs: {} }],
+			},
+		})
+
+		await callSaveShare(ctx)
+
+		expect(onSave).toHaveBeenCalledOnce()
+		expect(ctx.$emit).toHaveBeenCalledWith('close-sharing-details')
+	})
+})
+
+describe('SharingDetailsTab.passwordExpirationTime', () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ now: new Date('2026-01-01T00:00:00Z') })
+	})
+
+	afterEach(() => {
+		vi.useRealTimers()
+	})
+
+	/**
+	 * @param passwordExpirationTime The password expiration time of the share
+	 */
+	function expirationFor(passwordExpirationTime: string | null) {
+		const ctx = {
+			share: { passwordExpirationTime },
+			isValidShareAttribute: (v: unknown) => typeof v === 'string' && v.length > 0,
+		}
+		return SharingDetailsTab.computed.passwordExpirationTime.call(ctx as never)
+	}
+
+	it('shows the time left until the password expires', () => {
+		expect(expirationFor('2026-01-03T00:00:00Z')).toBe('in 2 days')
+	})
+
+	it('reports an expired password', () => {
+		expect(expirationFor('2025-12-31T00:00:00Z')).toBe(false)
+	})
+
+	it('reports no expiration when the password does not expire', () => {
+		expect(expirationFor(null)).toBe(null)
+	})
+})
+
+describe('SharingDetailsTab.hasExpirationDate — default remote expiration', () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ now: new Date('2026-01-01T12:00:00Z') })
+		window.OC.appConfig = { core: { defaultRemoteExpireDateEnabled: true, defaultRemoteExpireDate: 7 } }
+	})
+
+	afterEach(() => {
+		vi.useRealTimers()
+		delete window.OC.appConfig
+	})
+
+	it('sets the default remote expiration date when re-enabled', () => {
+		const ctx = {
+			isUserShare: false,
+			isGroupShare: false,
+			isRemoteShare: true,
+			isPublicShare: false,
+			config: new Config(),
+			share: { expireDate: '' },
+			formatDateToString: SharesMixin.methods.formatDateToString,
+		}
+		const defaultExpiryDate = SharingDetailsTab.computed.defaultExpiryDate.call(ctx as never)
+
+		expect(() => SharingDetailsTab.computed.hasExpirationDate.set.call({ ...ctx, defaultExpiryDate } as never, true)).not.toThrow()
+		expect(ctx.share.expireDate).toBe('2026-01-08')
 	})
 })

@@ -78,7 +78,10 @@ use OC\Files\Type\Loader;
 use OC\Files\View;
 use OC\FilesMetadata\FilesMetadataManager;
 use OC\FullTextSearch\FullTextSearchManager;
+use OC\Governance\LabelManager;
+use OC\Group\DisplayNameCache as GroupDisplayNameCache;
 use OC\Http\Client\ClientService;
+use OC\Icons\IconManager;
 use OC\IntegrityCheck\Checker;
 use OC\IntegrityCheck\Helpers\EnvironmentHelper;
 use OC\IntegrityCheck\Helpers\FileAccessHelper;
@@ -105,6 +108,8 @@ use OC\Preview\MimeIconProvider;
 use OC\Preview\WatcherConnector;
 use OC\Profile\ProfileManager;
 use OC\Profiler\Profiler;
+use OC\Resource\Permission\AccessManager;
+use OC\Resource\Permission\PermissionManager;
 use OC\RichObjectStrings\RichTextFormatter;
 use OC\RichObjectStrings\Validator;
 use OC\Route\CachingRouter;
@@ -155,7 +160,6 @@ use OC\Template\LoadViewerListener;
 use OC\Translation\TranslationManager;
 use OC\User\AvailabilityCoordinator;
 use OC\User\DisplayNameCache;
-use OC\User\Listeners\BeforeUserDeletedListener;
 use OC\User\Listeners\UserChangedListener;
 use OC\User\Listeners\UserLoggedInWithCookieListener;
 use OC\User\Session;
@@ -214,6 +218,7 @@ use OCP\Files\Template\ITemplateManager;
 use OCP\FilesMetadata\IFilesMetadataManager;
 use OCP\FullTextSearch\IFullTextSearchManager;
 use OCP\GlobalScale\IGlobalScaleService;
+use OCP\Group\Events\GroupChangedEvent;
 use OCP\Group\Events\GroupDeletedEvent;
 use OCP\Group\ISubAdmin;
 use OCP\Http\Client\IClientService;
@@ -224,6 +229,7 @@ use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\ICertificateManager;
 use OCP\IConfig;
+use OCP\Icons\IIconManager;
 use OCP\IDateTimeFormatter;
 use OCP\IDateTimeZone;
 use OCP\IDBConnection;
@@ -291,7 +297,6 @@ use OCP\SystemTag\ISystemTagObjectMapper;
 use OCP\Talk\IBroker;
 use OCP\Teams\ITeamManager;
 use OCP\Translation\ITranslationManager;
-use OCP\User\Events\BeforeUserDeletedEvent;
 use OCP\User\Events\UserChangedEvent;
 use OCP\User\Events\UserDeletedEvent;
 use OCP\User\Events\UserLoggedInEvent;
@@ -308,12 +313,28 @@ use Psr\Log\LoggerInterface;
  * TODO: hookup all manager classes
  */
 class Server extends ServerContainer {
+	private array $shutdownFunctions = [];
+
 	public function __construct(
 		private string $webRoot,
-		Config $config,
+		private Config $config,
 	) {
 		parent::__construct();
+		$this->runInitialRegistrations();
 
+		register_shutdown_function($this->shutdown(...));
+	}
+
+	/**
+	 * Empty container and re-run initial registration
+	 */
+	public function reset(): void {
+		$this->shutdown();
+		parent::__construct();
+		$this->runInitialRegistrations();
+	}
+
+	public function runInitialRegistrations(): void {
 		// To find out if we are running from CLI or not
 		$this->registerParameter('isCLI', \OC::$CLI);
 		$this->registerParameter('serverRoot', \OC::$SERVERROOT);
@@ -363,6 +384,7 @@ class Server extends ServerContainer {
 		$this->registerAlias(IFile::class, File::class);
 		$this->registerAlias(IStorage::class, Storage::class);
 		$this->registerAlias(ITagManager::class, TagManager::class);
+		$this->registerAlias(IIconManager::class, IconManager::class);
 
 		$this->registerAlias(ISystemTagManagerFactory::class, SystemTagManagerFactory::class);
 		/** @deprecated 35.0.0 */
@@ -424,6 +446,13 @@ class Server extends ServerContainer {
 		});
 
 		$this->registerAlias(IGroupManager::class, \OC\Group\Manager::class);
+		$this->registerService(GroupDisplayNameCache::class, static function (ContainerInterface $c): GroupDisplayNameCache {
+			return new GroupDisplayNameCache(
+				$c->get(ICacheFactory::class),
+				// The group manager itself depends on this cache.
+				static fn (): \OC\Group\Manager => $c->get(\OC\Group\Manager::class),
+			);
+		});
 
 		$this->registerService(Store::class, static function (ContainerInterface $c) {
 			$session = $c->get(ISession::class);
@@ -474,7 +503,7 @@ class Server extends ServerContainer {
 
 		$this->registerAlias(IConfig::class, AllConfig::class);
 
-		$this->registerService(SystemConfig::class, static fn ($c) => new SystemConfig($config));
+		$this->registerService(SystemConfig::class, fn ($c) => new SystemConfig($this->config));
 
 		$this->registerAlias(IAppConfig::class, \OC\AppConfig::class);
 		$this->registerAlias(IUserConfig::class, UserConfig::class);
@@ -671,6 +700,8 @@ class Server extends ServerContainer {
 
 			return $manager;
 		});
+
+		$this->registerAlias(MountProviderCollection::class, IMountProviderCollection::class);
 
 		$this->registerService(IBus::class, static function (ContainerInterface $c): IBus {
 			$busClass = $c->get(IConfig::class)->getSystemValueString('commandbus');
@@ -1102,6 +1133,10 @@ class Server extends ServerContainer {
 
 		$this->registerAlias(\NCU\Search\IAccountScopedSearchProviderRegistry::class, AccountScopedSearchProviderRegistry::class);
 
+		$this->registerAlias(\NCU\Resource\Permission\IPermissionManager::class, PermissionManager::class);
+		$this->registerAlias(\NCU\Resource\Permission\IAccessManager::class, AccessManager::class);
+		$this->registerAlias(\NCU\Governance\ILabelManager::class, LabelManager::class);
+
 		$this->registerService(IGlobalScaleService::class, static function (ContainerInterface $c): IGlobalScaleService {
 			/** @var Coordinator $coordinator */
 			$coordinator = $c->get(Coordinator::class);
@@ -1130,8 +1165,9 @@ class Server extends ServerContainer {
 		$eventDispatcher->addServiceListener(UserLoggedInEvent::class, Store::class);
 		$eventDispatcher->addServiceListener(UserLoggedInWithCookieEvent::class, Store::class);
 		$eventDispatcher->addServiceListener(UserChangedEvent::class, UserChangedListener::class);
-		$eventDispatcher->addServiceListener(BeforeUserDeletedEvent::class, BeforeUserDeletedListener::class);
 		$eventDispatcher->addServiceListener(UserDeletedEvent::class, SubAdmin::class);
+		$eventDispatcher->addServiceListener(GroupChangedEvent::class, GroupDisplayNameCache::class);
+		$eventDispatcher->addServiceListener(GroupDeletedEvent::class, GroupDisplayNameCache::class);
 		$eventDispatcher->addServiceListener(GroupDeletedEvent::class, SubAdmin::class);
 		$eventDispatcher->addServiceListener(BeforeTemplateRenderedEvent::class, LoadViewerListener::class);
 		$eventDispatcher->addServiceListener(UserLoggedInWithCookieEvent::class, UserLoggedInWithCookieListener::class);
@@ -1148,5 +1184,16 @@ class Server extends ServerContainer {
 
 	public function getWebRoot(): string {
 		return $this->webRoot;
+	}
+
+	public function registerShutdownFunction(callable $function): void {
+		$this->shutdownFunctions[] = $function;
+	}
+
+	public function shutdown(): void {
+		foreach ($this->shutdownFunctions as $shutdownFunction) {
+			$shutdownFunction();
+		}
+		$this->shutdownFunctions = [];
 	}
 }

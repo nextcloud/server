@@ -77,7 +77,7 @@ async function addClient() {
 <template>
 	<NcSettingsSection
 		:name="t('oauth2', 'OAuth 2.0 clients')"
-		:description="t('oauth2', 'OAuth 2.0 allows external services to request access to {instanceName}.', { instanceName }, { escape: false })"
+		:description="t('oauth2', 'Register OAuth 2.0 clients so users can authorize external applications to access their {instanceName} accounts.', { instanceName }, { escape: false })"
 		:docUrl="oauthDocLink">
 		<table v-if="clients.length > 0" :class="[$style.oauthApp__table, { [$style.oauthApp__table_withSecret]: showSecretWarning }]">
 			<thead>
@@ -86,13 +86,13 @@ async function addClient() {
 						{{ t('oauth2', 'Name') }}
 					</th>
 					<th>
-						{{ t('oauth2', 'Redirection URI') }}
+						{{ t('oauth2', 'Redirect URL') }}
 					</th>
 					<th>
-						{{ t('oauth2', 'Client identifier') }}
+						{{ t('oauth2', 'Client ID') }}
 					</th>
 					<th>
-						{{ t('oauth2', 'Secret key') }}
+						{{ t('oauth2', 'Client secret') }}
 					</th>
 					<th>
 						<span class="hidden-visually">{{ t('oauth2', 'Delete client') }}</span>
@@ -110,11 +110,12 @@ async function addClient() {
 		<NcNoteCard
 			v-if="showSecretWarning"
 			type="warning">
-			{{ t('oauth2', 'Make sure you store the secret key, it cannot be recovered.') }}
+			{{ t('oauth2', 'Copy and securely store the client secret. You cannot retrieve it after leaving this page.') }}
 		</NcNoteCard>
 
 		<br>
 		<h3>{{ t('oauth2', 'Add client') }}</h3>
+		<p>{{ t('oauth2', 'Enter the redirect URL provided by the external application.') }}</p>
 		<NcNoteCard v-if="newClient.error" type="error">
 			{{ newClient.errorMsg }}
 		</NcNoteCard>
@@ -132,8 +133,8 @@ async function addClient() {
 				type="url"
 				:class="$style.oauthApp__form__input"
 				name="redirectUri"
-				:label="t('oauth2', 'Redirection URI')"
-				:placeholder="t('oauth2', 'Redirection URI')" />
+				:label="t('oauth2', 'Redirect URL')"
+				:placeholder="t('oauth2', 'Redirect URL')" />
 			<NcButton type="submit" :class="$style.oauthApp__submitButton">
 				{{ t('oauth2', 'Add') }}
 			</NcButton>

@@ -2,11 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 Feature: theming
 
-	Background:
-		Given user "user0" exists
-
 	Scenario: themed stylesheets are available for users
-		Given As an "user0"
+		Given user "user0" exists
+		And As an "user0"
 		When sending "GET" with exact url to "/index.php/apps/theming/theme/default.css"
 		Then the HTTP status code should be "200"
 		When sending "GET" with exact url to "/index.php/apps/theming/theme/light.css"
@@ -38,7 +36,8 @@ Feature: theming
 		Then the HTTP status code should be "200"
 
 	Scenario: themed stylesheets are available for disabled users
-		Given As an "admin"
+		Given user "user0" exists
+		And As an "admin"
 		And assure user "user0" is disabled
 		And As an "user0"
 		When sending "GET" with exact url to "/index.php/apps/theming/theme/default.css"
@@ -55,7 +54,8 @@ Feature: theming
 		Then the HTTP status code should be "200"
 
 	Scenario: themed images are available for users
-		Given Logging in using web as "admin"
+		Given user "user0" exists
+		And Logging in using web as "admin"
 		And logged in admin uploads theming image for "background" from file "data/clouds.jpg"
 		And logged in admin uploads theming image for "logo" from file "data/coloured-pattern-non-square.png"
 		And logged in admin uploads theming image for "logoheader" from file "data/coloured-pattern-non-square.png"
@@ -81,7 +81,8 @@ Feature: theming
 		Then the HTTP status code should be "200"
 
 	Scenario: themed images are available for disabled users
-		Given Logging in using web as "admin"
+		Given user "user0" exists
+		And Logging in using web as "admin"
 		And logged in admin uploads theming image for "background" from file "data/clouds.jpg"
 		And logged in admin uploads theming image for "logo" from file "data/coloured-pattern-non-square.png"
 		And logged in admin uploads theming image for "logoheader" from file "data/coloured-pattern-non-square.png"
@@ -96,7 +97,8 @@ Feature: theming
 		Then the HTTP status code should be "200"
 
 	Scenario: themed icons are available for users
-		Given As an "user0"
+		Given user "user0" exists
+		And As an "user0"
 		When sending "GET" with exact url to "/index.php/apps/theming/favicon"
 		Then the HTTP status code should be "200"
 		When sending "GET" with exact url to "/index.php/apps/theming/icon"
@@ -118,7 +120,8 @@ Feature: theming
 		Then the HTTP status code should be "200"
 
 	Scenario: themed icons are available for disabled users
-		Given As an "admin"
+		Given user "user0" exists
+		And As an "admin"
 		And assure user "user0" is disabled
 		And As an "user0"
 		When sending "GET" with exact url to "/index.php/apps/theming/favicon"

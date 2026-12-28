@@ -132,7 +132,6 @@ OC.L10N.register(
     "Copy" : "Copiar",
     "Send link via email" : "Enviar la liga por correo electrónico",
     "Enter an email address or paste a list" : "Ingrese una dirección de correo electrónico o pegue una lista",
-    "Remove email" : "Eliminar correo electrónico",
     "Select a destination" : "Seleccionar un destino",
     "Select" : "Seleccionar",
     "What are you requesting?" : "¿Qué está solicitando?",
@@ -185,6 +184,7 @@ OC.L10N.register(
     "Added by {initiator}" : "Añadido por {initiator}",
     "Cannot copy, please copy the link manually" : "No se ha podido copiar, por favor, copia el enlace manualmente",
     "Copy internal link" : "Copiar enlace interno",
+    "For people who already have access" : "For people who already have access",
     "Internal link" : "Enlace interno",
     "{shareWith} by {initiator}" : "{shareWith} por {initiator}",
     "Shared via link by {initiator}" : "Compartido vía enlace por {initiator}",
@@ -246,6 +246,9 @@ OC.L10N.register(
     "Upload only" : "Sólo carga",
     "Advanced settings" : "Configuraciones avanzadas",
     "Share label" : "Etiqueta del recurso compartido",
+    "Share link token" : "Token del enlace para compartir",
+    "Generating…" : "Generando…",
+    "Generate new token" : "Generar nuevo token",
     "Set password" : "Establecer contraseña",
     "Password expires {passwordExpirationTime}" : "La contraseña caduca el {passwordExpirationTime}",
     "Password expired" : "Contraseña caduca",
@@ -323,6 +326,6 @@ OC.L10N.register(
     "Public link sharing is disabled by the administrator" : "Compartir ligas públicas está deshabilitado por el administrador",
     "Sharing %1$s failed because the back end does not allow shares from type %2$s" : "Compartir %1$s falló porque el servidor no permite compartir recursos del tipo %2$s",
     "Public upload disabled by the administrator" : "Cargas públicas deshabilitadas por el administrador",
-    "Via “{folder}”" : "Vía \"{folder}\""
+    "Remove email" : "Eliminar correo electrónico"
 },
 "nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");

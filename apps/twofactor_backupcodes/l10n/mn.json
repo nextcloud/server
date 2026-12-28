@@ -7,17 +7,19 @@
     "Use backup code" : "Нөөц кодыг ашиглах",
     "Two factor backup codes" : "Нөөц кодын хоёр хүчин зүйл",
     "A two-factor auth backup codes provider" : "Хоёр хүчин зүйлийн баталгаажуулалтын нөөц код нийлүүлэгч",
-    "An error occurred while generating your backup codes" : "Таны нөөц кодыг үүсгэх явцад алдаа гарлаа",
-    "Backup codes have been generated. {used} of {total} codes have been used." : "Нөөц кодууд үүсгэгдсэн. {total} кодоос {used} ашиглагдсан.",
-    "These are your backup codes. Please save and/or print them as you will not be able to read the codes again later." : "Эдгээр нь таны нөөц кодууд юм. Дараа нь кодыг дахин уншиж чадахгүй тул тэдгээрийг хадгалах ба/эсвэл хэвлэнэ үү.",
     "List of backup codes" : "Нөөц кодуудын жагсаалт",
+    "These are your backup codes. Please save and/or print them as you will not be able to read the codes again later." : "Эдгээр нь таны нөөц кодууд юм. Дараа нь кодыг дахин уншиж чадахгүй тул тэдгээрийг хадгалах ба/эсвэл хэвлэнэ үү.",
+    "Print" : "Хэвлэх",
+    "Download" : "Татах",
+    "An error occurred while generating your backup codes" : "Таны нөөц кодыг үүсгэх явцад алдаа гарлаа",
     "Regenerate backup codes" : "Нөөц кодыг дахин сэргээх",
-    "Print backup codes" : "Нөөц кодыг хэвлэх",
-    "Save backup codes" : "Нөөц кодыг хадгалах",
-    "If you regenerate backup codes, you automatically invalidate old codes." : "хэрвээ нөөц кодыг дахин сэргээх бол, та хуучин кодыг автоматаар хүчингүй болгоно",
     "{name} backup codes" : "{name} нөөц кодууд",
     "Unable to open a new tab for printing" : "Хэвлэхийн тулд шинэ таб нээж чадсангүй",
     "Use one of the backup codes you saved when setting up two-factor authentication." : "Хоёр хүчин зүйлийн баталгаажуулалт тохируулах үед хадгалсан нөөц кодуудын аль нэгийг ашиглана уу.",
-    "Submit" : "мэдэгдэх"
+    "Submit" : "мэдэгдэх",
+    "Backup codes have been generated. {used} of {total} codes have been used." : "Нөөц кодууд үүсгэгдсэн. {total} кодоос {used} ашиглагдсан.",
+    "Print backup codes" : "Нөөц кодыг хэвлэх",
+    "Save backup codes" : "Нөөц кодыг хадгалах",
+    "If you regenerate backup codes, you automatically invalidate old codes." : "хэрвээ нөөц кодыг дахин сэргээх бол, та хуучин кодыг автоматаар хүчингүй болгоно"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }
