@@ -280,3 +280,23 @@ Feature: auth
 		And a new client token limited to "files:files:read files:dav:read" is added
 		When requesting "/index.php/core/preview.png?file=/read-only-preview.png&x=32&y=32" with "GET" using scoped basic token auth
 		Then the HTTP status code should be "200"
+
+	Scenario: a files token gets no trash previews without the trash scope
+		Given a new client token limited to "files:files:read files:files:write files:dav:read files:dav:write" is added
+		When requesting "/index.php/apps/files_trashbin/preview?fileId=1" with "GET" using scoped basic token auth
+		Then the HTTP status code should be "403"
+
+	Scenario: a files token with the trash scope reaches trash previews
+		Given a new client token limited to "files:files:read files:files:write files_trashbin:dav:read" is added
+		When requesting "/index.php/apps/files_trashbin/preview?fileId=1" with "GET" using scoped basic token auth
+		Then the HTTP status code should be "404"
+
+	Scenario: a files token gets no version previews without the versions scope
+		Given a new client token limited to "files:files:read files:files:write files:dav:read files:dav:write" is added
+		When requesting "/index.php/apps/files_versions/preview?file=/welcome.txt&version=1" with "GET" using scoped basic token auth
+		Then the HTTP status code should be "403"
+
+	Scenario: a files token with the versions scope reaches version previews
+		Given a new client token limited to "files:files:read files:files:write files_versions:dav:read" is added
+		When requesting "/index.php/apps/files_versions/preview?file=/welcome.txt&version=1" with "GET" using scoped basic token auth
+		Then the HTTP status code should be "404"

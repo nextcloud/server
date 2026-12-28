@@ -344,7 +344,7 @@ class Trashbin implements IEventListener {
 			if ($owner !== $user) {
 				$this->copyNode($versionsNode, $ownerTrashVersions, self::getTrashFilename(basename($ownerPath), $timestamp));
 			}
-			$this->moveNode($versionsNode, $userTrashVersions, self::getTrashFilename($filename, $timestamp));
+			$this->moveVersion($versionsNode, $userTrashVersions, self::getTrashFilename($filename, $timestamp));
 		} elseif ($versions = Storage::getVersions($owner, $ownerPath)) {
 			foreach ($versions as $v) {
 				try {
@@ -355,25 +355,31 @@ class Trashbin implements IEventListener {
 				if ($owner !== $user) {
 					$this->copyNode($versionNode, $ownerTrashVersions, self::getTrashFilename($v['name'] . '.v' . $v['version'], $timestamp));
 				}
-				$this->moveNode($versionNode, $userTrashVersions, self::getTrashFilename($filename . '.v' . $v['version'], $timestamp));
+				$this->moveVersion($versionNode, $userTrashVersions, self::getTrashFilename($filename . '.v' . $v['version'], $timestamp));
 			}
 		}
 	}
 
 	/**
-	 * Copy a node on the storage level, without emitting copy hooks.
+	 * Copy a node outside of the files of the users with its modification times, skipping it if it can't be copied
 	 */
-	private function copyNode(Node $source, Folder $targetParent, string $targetName): bool {
-		$sourceStorage = $source->getStorage();
-		$targetStorage = $targetParent->getStorage();
-		$targetInternalPath = ltrim($targetParent->getInternalPath() . '/' . $targetName, '/');
-
-		if (!$targetStorage->copyFromStorage($sourceStorage, $source->getInternalPath(), $targetInternalPath)) {
-			return false;
+	private function copyNode(Node $source, Folder $targetParent, string $targetName): void {
+		try {
+			$copy = $source->copy($targetParent->getPath() . '/' . $targetName);
+		} catch (NotFoundException|NotPermittedException) {
+			return;
 		}
-		$targetStorage->getUpdater()->copyFromStorage($sourceStorage, $source->getInternalPath(), $targetInternalPath);
-		$this->copyMTimes($source, $targetParent->get($targetName));
-		return true;
+		$this->copyMTimes($source, $copy);
+	}
+
+	/**
+	 * Move a node outside of the files of the users, skipping it if it can't be moved
+	 */
+	private function moveVersion(Node $source, Folder $targetParent, string $targetName): void {
+		try {
+			$source->move($targetParent->getPath() . '/' . $targetName);
+		} catch (NotFoundException|NotPermittedException) {
+		}
 	}
 
 	/**
@@ -484,7 +490,7 @@ class Trashbin implements IEventListener {
 	}
 
 	/**
-	 * Move a node on the storage level, without emitting rename hooks.
+	 * Move a node on the storage level, without emitting rename hooks, to restore it into the files of a user
 	 */
 	private function moveNode(Node $source, Folder $targetParent, string $targetName): bool {
 		/** @var ILockingStorage&IStorage $sourceStorage */
@@ -546,7 +552,7 @@ class Trashbin implements IEventListener {
 		try {
 			$versionsFolder = $trashVersions->get($file);
 			if ($versionsFolder instanceof Folder) {
-				$this->moveNode($versionsFolder, $ownerVersionsParent, $versionedName);
+				$this->moveVersion($versionsFolder, $ownerVersionsParent, $versionedName);
 				return;
 			}
 		} catch (NotFoundException) {
@@ -560,7 +566,7 @@ class Trashbin implements IEventListener {
 			} catch (NotFoundException) {
 				continue;
 			}
-			$this->moveNode($version, $ownerVersionsParent, $versionedName . '.v' . $v);
+			$this->moveVersion($version, $ownerVersionsParent, $versionedName . '.v' . $v);
 		}
 	}
 

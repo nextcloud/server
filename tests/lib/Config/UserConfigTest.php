@@ -463,6 +463,20 @@ class UserConfigTest extends TestCase {
 		$this->assertEquals($result, $userConfig->isLazy($userId, $appId, $key));
 	}
 
+	public static function providerIsLazyInvalidParams(): array {
+		return [
+			['', 'app1', 'key1'],
+			['user1', 'app1', str_repeat('k', 65)],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('providerIsLazyInvalidParams')]
+	public function testIsLazyInvalidParams(string $userId, string $appId, string $key): void {
+		$userConfig = $this->generateUserConfig();
+		$this->expectException(\InvalidArgumentException::class);
+		$userConfig->isLazy($userId, $appId, $key);
+	}
+
 	public static function providerGetValues(): array {
 		return [
 			[

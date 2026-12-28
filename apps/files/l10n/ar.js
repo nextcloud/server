@@ -71,6 +71,7 @@ OC.L10N.register(
     "Ownership transfer done" : "تم نقل ملكية الملفات بنجاح",
     "Your ownership transfer of {path} to {user} has completed." : "عمليتك لنقل الـ {path} إلى {user} تمت بنجاح.",
     "The ownership transfer of {path} from {user} has completed." : "نقل ملكية الملفات لـ {path} من قبل {user} تمت بنجاح.",
+    "File or folder" : "ملف أو مجلد",
     "Name" : "الاسم",
     "Owner" : "المالك",
     "Path" : "المسار",

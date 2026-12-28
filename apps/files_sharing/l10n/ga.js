@@ -320,6 +320,8 @@ OC.L10N.register(
     "Shares from apps or other sources which are not included in internal or external shares." : "Scaireanna ó aipeanna nó ó fhoinsí eile nach bhfuil san áireamh i scaireanna inmheánacha ná seachtracha.",
     "Type names, teams, federated cloud IDs" : "Ainmneacha clóscríofa, foirne, aitheantóirí scamall cónaidhme",
     "Type names or teams" : "Clóscríobh ainmneacha nó foirne",
+    "Type names or federated cloud IDs" : "Clóscríobh ainmneacha nó IDanna néil chónaidhmeacha",
+    "Type names" : "Ainmneacha cineálacha",
     "Type a federated cloud ID" : "Clóscríobh ID scamall cónaidhme",
     "Type an email" : "Clóscríobh ríomhphost",
     "Type an email or federated cloud ID" : "Clóscríobh ríomhphost nó aitheantóir scamall cónaidhme",
@@ -423,7 +425,6 @@ OC.L10N.register(
     "Public link sharing is disabled by the administrator" : "Tá comhroinnt naisc phoiblí díchumasaithe ag an riarthóir",
     "Sharing %1$s failed because the back end does not allow shares from type %2$s" : "Theip ar chomhroinnt %1$s toisc nach gceadaíonn an cúlcheann scaireanna ón gcineál %2$s",
     "Public upload disabled by the administrator" : "Dhíchumasaigh an riarthóir an uaslódáil phoiblí",
-    "Tokens must contain at least 1 character and may only contain letters, numbers, or a hyphen" : "Ní mór carachtar 1 ar a laghad a bheith sna comharthaí agus ní fhéadfaidh ach litreacha, uimhreacha nó fleiscín a bheith iontu",
     "Remove email" : "Bain ríomhphost",
     "Set the public share link token to something easy to remember or generate a new token. It is not recommended to use a guessable token for shares which contain sensitive information." : "Socraigh an comhartha nasc scaireanna poiblí le rud éigin atá éasca le cuimhneamh nó giniúint comhartha nua. Ní mholtar comhartha inmheasta a úsáid le haghaidh scaireanna ina bhfuil faisnéis íogair."
 },

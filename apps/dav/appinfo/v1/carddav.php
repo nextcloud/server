@@ -68,6 +68,7 @@ $cardDavBackend = new CardDavBackend(
 	Server::get(IEventDispatcher::class),
 	Server::get(\OCA\DAV\CardDAV\Sharing\Backend::class),
 	Server::get(IConfig::class),
+	Server::get(\OCA\DAV\DAV\CustomPropertiesService::class),
 );
 
 $debugging = Server::get(IConfig::class)->getSystemValue('debug', false);

@@ -425,7 +425,6 @@ OC.L10N.register(
     "Public link sharing is disabled by the administrator" : "Возможность предоставления общего доступа созданием общедоступных ссылок отключена администратором",
     "Sharing %1$s failed because the back end does not allow shares from type %2$s" : "Не удалось предоставить общий доступ к «%1$s», поскольку механизм удалённого обмена не разрешает публикации типа %2$s",
     "Public upload disabled by the administrator" : "Выгрузка в общедоступную папку запрещена администратором",
-    "Tokens must contain at least 1 character and may only contain letters, numbers, or a hyphen" : "Токен должен содержать хотя бы 1 символ и может состоять только из букв, цифр и дефисов",
     "Remove email" : "Удалить адрес эл. почты",
     "Set the public share link token to something easy to remember or generate a new token. It is not recommended to use a guessable token for shares which contain sensitive information." : "Задайте для общедоступной ссылки легко запоминаемый токен или создайте новый. Для общих ресурсов с конфиденциальными данными не используйте легко угадываемый токен."
 },

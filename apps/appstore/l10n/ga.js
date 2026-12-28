@@ -16,6 +16,7 @@ OC.L10N.register(
     "Relevance" : "Ábharthacht",
     "Rating" : "Rátáil",
     "Latest release" : "Eisiúint is déanaí",
+    "Alphabetical" : "In ord aibítre",
     "Filter view" : "Radharc scagaire",
     "Sort by" : "Sórtáil de réir",
     "Grid size" : "Méid an ghreille",

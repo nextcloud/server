@@ -16,6 +16,7 @@ use OC\Files\ObjectStore\StorageObjectStore;
 use OC\Files\Storage\Storage;
 use OC\Files\Storage\Temporary;
 use OC\Files\View;
+use OCP\Files\Storage\IReliableEtagStorage;
 use OCP\Files\Storage\IStorage;
 
 /**
@@ -73,6 +74,29 @@ class UpdaterTest extends \Test\TestCase {
 		$cached = $this->cache->get('foo.txt');
 		$this->assertEquals(3, $cached['size']);
 		$this->assertEquals('text/plain', $cached['mimetype']);
+	}
+
+	public function testNewFileUpdatesParentEtagsOnReliableEtagStorage(): void {
+		$storage = new class([]) extends Temporary implements IReliableEtagStorage {
+		};
+		$storage->mkdir('foo/bar');
+		$storage->getScanner()->scan('');
+		$cache = $storage->getCache();
+
+		$paths = ['', 'foo', 'foo/bar'];
+		$oldMTime = time() - 100;
+		foreach ($paths as $path) {
+			$cache->put($path, ['mtime' => $oldMTime]);
+		}
+		$oldEtags = array_map(fn (string $path) => $cache->get($path)->getEtag(), $paths);
+
+		$storage->file_put_contents('foo/bar/file.txt', 'bar');
+		$storage->getUpdater()->update('foo/bar/file.txt');
+
+		foreach ($paths as $i => $path) {
+			$this->assertGreaterThan($oldMTime, $cache->get($path)->getMTime(), "mtime for '$path' not updated");
+			$this->assertNotEquals($oldEtags[$i], $cache->get($path)->getEtag(), "etag for '$path' not updated");
+		}
 	}
 
 	public function testUpdatedFile(): void {

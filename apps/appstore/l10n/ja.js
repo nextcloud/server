@@ -20,6 +20,7 @@ OC.L10N.register(
     "Please use the AIO interface to switch between office suites." : "オフィススイートの切り替えにはAIOインターフェースをご利用ください。",
     "Disable office suites" : "オフィススイートを無効にする",
     "installed" : "インストール済み",
+    "Features" : "設備",
     "Learn more" : "もっと見る",
     "Daemon" : "デーモン",
     "Deploy Daemon" : "デーモンのデプロイ",

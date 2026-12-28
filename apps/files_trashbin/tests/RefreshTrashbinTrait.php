@@ -14,10 +14,8 @@ use OCA\Files_Trashbin\Trash\ITrashManager;
 use OCA\Files_Trashbin\Trash\TrashBackend;
 use OCA\Files_Trashbin\Trash\TrashListing;
 use OCA\Files_Trashbin\Trashbin;
-use OCP\Federation\ICloudIdManager;
 use OCP\Files\IRootFolder;
 use OCP\Files\Storage\IStorage;
-use OCP\IUserManager;
 use OCP\Server;
 
 /**
@@ -39,8 +37,6 @@ trait RefreshTrashbinTrait {
 		$this->overwriteService(Trashbin::class, $this->trashbin);
 		Server::get(ITrashManager::class)->registerBackend(IStorage::class, new TrashBackend(
 			$container->get(IRootFolder::class),
-			$container->get(IUserManager::class),
-			$container->get(ICloudIdManager::class),
 			$this->trashbin,
 			$this->trashListing,
 		));

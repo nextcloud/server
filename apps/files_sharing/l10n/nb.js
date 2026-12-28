@@ -185,6 +185,7 @@ OC.L10N.register(
     "Added by {initiator}" : "Lagt til av {initiator}",
     "Cannot copy, please copy the link manually" : "Kan ikke kopiere, kopier lenken manuelt",
     "Copy internal link" : "Kopier intern lenke",
+    "For people who already have access" : "For people who already have access",
     "Internal link" : "Intern lenke",
     "{shareWith} by {initiator}" : "{shareWith} av {initiator}",
     "Shared via link by {initiator}" : "Delt via lenke av {initiator}",

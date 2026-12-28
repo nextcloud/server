@@ -1,0 +1,2 @@
+import{_ as o}from"./useViewerProps-Cs57L7xj.chunk.mjs";import{o as a,c as t}from"./InformationOutline-BB5mPSEC.chunk.mjs";const r={name:"NcActionSeparator"},c={class:"action action-separator action--disabled",role:"separator"};function e(n,s,i,p,d,l){return a(),t("li",c)}const _=o(r,[["render",e],["__scopeId","data-v-3e2324b7"]]);export{_ as N};
+//# sourceMappingURL=NcActionSeparator-D2neKnZ6.chunk.mjs.map

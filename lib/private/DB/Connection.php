@@ -343,7 +343,7 @@ class Connection extends PrimaryReadReplicaConnection {
 	/**
 	 * Prepares an SQL statement.
 	 *
-	 * @param string $statement The SQL statement to prepare.
+	 * @param string $sql The SQL statement to prepare.
 	 * @param int|null $limit
 	 * @param int|null $offset
 	 *

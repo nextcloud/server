@@ -290,6 +290,33 @@ class ManagerTest extends TestCase {
 		$this->assertSame(2, count($userOps['OCA\WFE\TestUserOp']));
 	}
 
+	public function testGetAllUserOperations(): void {
+		$entity = File::class;
+
+		$operation = $this->createMock(IOperation::class);
+		$operation->method('isAvailableForScope')
+			->willReturnMap([
+				[IManager::SCOPE_ADMIN, true],
+				[IManager::SCOPE_USER, true],
+			]);
+		$this->container->method('get')
+			->willReturn($operation);
+
+		$opId1 = $this->invokePrivate($this->manager, 'insertOperation', ['OCA\WFE\TestOp', 'Test01', [11], 'foo', $entity, []]);
+		$this->invokePrivate($this->manager, 'addScope', [$opId1, $this->buildScope()]);
+		$opId2 = $this->invokePrivate($this->manager, 'insertOperation', ['OCA\WFE\TestOp', 'Test02', [22], 'bar', $entity, []]);
+		$this->invokePrivate($this->manager, 'addScope', [$opId2, $this->buildScope('jackie')]);
+		$opId3 = $this->invokePrivate($this->manager, 'insertOperation', ['OCA\WFE\TestOp', 'Test03', [33], 'baz', $entity, []]);
+		$this->invokePrivate($this->manager, 'addScope', [$opId3, $this->buildScope('alice')]);
+
+		$ops = $this->manager->getAllUserOperations();
+
+		$this->assertSame(['OCA\WFE\TestOp'], array_keys($ops));
+		$actors = array_column($ops['OCA\WFE\TestOp'], 'scope_actor_id');
+		sort($actors);
+		$this->assertSame(['alice', 'jackie'], $actors);
+	}
+
 	public function testGetOperations(): void {
 		$adminScope = $this->buildScope();
 		$userScope = $this->buildScope('jackie');

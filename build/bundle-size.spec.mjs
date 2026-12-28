@@ -121,6 +121,7 @@ describe('compare', () => {
 		)
 
 		expect(report.startsWith(COMMENT_MARKER)).toBe(true)
+		expect(report).toContain('<!-- significant-entries: 0 -->')
 		expect(report).toContain('No significant changes')
 		expect(report).toContain('`files-main` +900 B (+0.2 %)')
 	})
@@ -128,26 +129,71 @@ describe('compare', () => {
 	it('lists entry points with significant initial size changes', () => {
 		const report = compare(
 			stats({ 'files-main': entry(500000), 'core-main': entry(300000), 'core-login': entry(200000) }),
-			stats({ 'files-main': entry(530000), 'core-main': entry(298000), 'core-login': entry(200010) }),
+			stats({ 'files-main': entry(530000), 'core-main': entry(296000), 'core-login': entry(200010) }),
 		)
 
+		expect(report).toContain('<!-- significant-entries: 2 -->')
 		expect(report).toContain('**2 of 3 entry points changed significantly** (1 🔺 grew, 1 🔻 shrank)')
 		const [summary] = report.split('<details>')
 		expect(summary).toContain('| `files-main` | 530.0 kB | +30.0 kB (+6.0 %) |')
-		expect(summary).toContain('| `core-main` | 298.0 kB | −2.0 kB (−0.7 %) |')
+		expect(summary).toContain('| `core-main` | 296.0 kB | −4.0 kB (−1.3 %) |')
 		expect(summary).not.toContain('core-login')
 		expect(summary.indexOf('files-main')).toBeLessThan(summary.indexOf('core-main'))
 	})
 
-	it('uses a higher threshold for lazy assets', () => {
-		const lazy = (gzip) => ({ files: 1, raw: gzip, gzip })
+	it('requires an absolute and a relative change of the initial size', () => {
 		const report = compare(
-			stats({ a: entry(1000, { lazy: lazy(50000) }), b: entry(1000, { lazy: lazy(50000) }) }),
-			stats({ a: entry(1000, { lazy: lazy(55000) }), b: entry(1000, { lazy: lazy(61000) }) }),
+			stats({ 'files-init': entry(800000), 'core-ajax-cron': entry(3000), 'theming-theming': entry(1000) }),
+			stats({ 'files-init': entry(806000), 'core-ajax-cron': entry(5500), 'theming-theming': entry(2900) }),
 		)
 
-		expect(report).toContain('**1 of 2 entry points changed significantly**')
-		expect(report.split('<details>')[0]).toContain('| `b` |')
+		const [summary] = report.split('<details>')
+		expect(summary).toContain('**1 of 3 entry points changed significantly**')
+		expect(summary).toContain('| `core-ajax-cron` |')
+		// +6 kB is only 0.75 %, +1.9 kB is below 2 kB
+		expect(summary).not.toContain('files-init')
+		expect(summary).not.toContain('theming-theming')
+	})
+
+	it('only lists changes of lazy assets', () => {
+		const lazy = (gzip) => ({ files: 1, raw: gzip, gzip })
+		const report = compare(
+			stats({ 'files-main': entry(500000, { lazy: lazy(50000) }) }),
+			stats({ 'files-main': entry(500000, { lazy: lazy(150000) }) }),
+		)
+
+		expect(report).toContain('No significant changes')
+		expect(report).toContain('| 150.0 kB | +100.0 kB (+200.0 %) |')
+	})
+
+	it('groups entry points with about the same change of initial JS', () => {
+		const report = compare(
+			stats({ a: entry(400000), b: entry(400000), c: entry(400000), d: entry(400000), e: entry(400000), f: entry(400000), g: entry(400000) }),
+			stats({ a: entry(410150), b: entry(410000), c: entry(410100), d: entry(410050), e: entry(430000), f: entry(390000), g: entry(410000, { initialCss: { files: 1, raw: 9000, gzip: 3000 } }) }),
+		)
+
+		const [summary] = report.split('<details><summary>All entry points')
+		expect(summary).toContain('**7 of 7 entry points changed significantly** (6 🔺 grew, 1 🔻 shrank)')
+		expect(summary).toContain('Changed together, likely through a shared chunk:')
+		expect(summary).toContain('<details><summary>🔺 <b>4 entry points</b>: +10.0 kB to +10.2 kB initial JS each (+2.5 %)</summary>\n\n`a`, `b`, `c`, `d`\n')
+		expect(summary).toContain('| `e` | 430.0 kB | +30.0 kB (+7.5 %) |')
+		expect(summary).toContain('| `f` | 390.0 kB | −10.0 kB (−2.5 %) |')
+		// also changed its CSS, so it is listed on its own
+		expect(summary).toContain('| `g` | 410.0 kB | +10.0 kB (+2.5 %) |')
+		expect(summary).not.toContain('| `a` |')
+	})
+
+	it('does not group fewer than three entry points or different changes', () => {
+		const report = compare(
+			stats({ a: entry(400000), b: entry(400000), c: entry(400000), d: entry(400000), e: entry(400000) }),
+			stats({ a: entry(410000), b: entry(410100), c: entry(390000), d: entry(389900), e: entry(420000) }),
+		)
+
+		const [summary] = report.split('<details><summary>All entry points')
+		expect(summary).not.toContain('Changed together')
+		for (const name of ['a', 'b', 'c', 'd', 'e']) {
+			expect(summary).toContain(`| \`${name}\` |`)
+		}
 	})
 
 	it('rejects statistics that are not entry point names and sizes', () => {

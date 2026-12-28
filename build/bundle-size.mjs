@@ -27,12 +27,21 @@ import { gzipSync } from 'node:zlib'
 
 export const COMMENT_MARKER = '<!-- nextcloud-bundle-size-report -->'
 
-/** Minimum gzip size changes (bytes) to report an entry point as changed */
+/**
+ * An entry point is reported as changed if one of its initial gzip sizes
+ * changed by at least `bytes` and by at least `ratio` of its base size.
+ * Lazy assets are only listed, as they are not loaded with the page.
+ */
 const THRESHOLDS = {
-	initialJs: 1024,
-	initialCss: 1024,
-	lazy: 10 * 1024,
+	initialJs: { bytes: 2000, ratio: 0.01 },
+	initialCss: { bytes: 1000, ratio: 0.01 },
 }
+
+/**
+ * Changed entry points whose initial JS changed by about the same size are
+ * reported together, as this usually is a change of a chunk shared by all of them.
+ */
+const GROUPING = { minSize: 3, bytes: 200, ratio: 0.02 }
 
 /**
  * Collect the size statistics of a vite build output directory.
@@ -165,6 +174,18 @@ export async function collect(dist) {
 }
 
 /**
+ * Check if a size change is large enough to report.
+ *
+ * @param {keyof THRESHOLDS} metric the changed metric
+ * @param {number} base the base size
+ * @param {number} delta the size change
+ */
+function exceedsThreshold(metric, base, delta) {
+	const { bytes, ratio } = THRESHOLDS[metric]
+	return Math.abs(delta) >= bytes && (base === 0 || Math.abs(delta) >= ratio * base)
+}
+
+/**
  * Format a size in bytes.
  *
  * @param {number} bytes the size
@@ -244,36 +265,79 @@ export function compare(base, head) {
 	const empty = { files: 0, raw: 0, gzip: 0 }
 	const emptyEntry = { entry: empty, initialJs: empty, initialCss: empty, lazy: empty }
 	const names = [...new Set([...Object.keys(base.entries), ...Object.keys(head.entries)])]
+	const byChange = (a, b) => Math.abs(b.delta.initialJs) - Math.abs(a.delta.initialJs)
+		|| Math.abs(b.delta.initialCss) - Math.abs(a.delta.initialCss)
+		|| Math.abs(b.delta.lazy) - Math.abs(a.delta.lazy)
+		|| a.name.localeCompare(b.name)
 
 	const rows = names.map((name) => {
 		const before = base.entries[name] ?? emptyEntry
 		const after = head.entries[name] ?? emptyEntry
-		const delta = Object.fromEntries(Object.keys(THRESHOLDS)
+		const delta = Object.fromEntries(['initialJs', 'initialCss', 'lazy']
 			.map((metric) => [metric, after[metric].gzip - before[metric].gzip]))
-		const significant = !(name in base.entries) || !(name in head.entries)
-			|| Object.entries(THRESHOLDS).some(([metric, threshold]) => Math.abs(delta[metric]) >= threshold)
-		return { name, before, after, delta, significant }
-	}).sort((a, b) => Math.abs(b.delta.initialJs) - Math.abs(a.delta.initialJs)
-		|| Math.abs(b.delta.initialCss) - Math.abs(a.delta.initialCss)
-		|| Math.abs(b.delta.lazy) - Math.abs(a.delta.lazy)
-		|| a.name.localeCompare(b.name))
+		const changed = Object.fromEntries(Object.keys(THRESHOLDS)
+			.map((metric) => [metric, exceedsThreshold(metric, before[metric].gzip, delta[metric])]))
+		const status = !(name in base.entries) ? 'added' : (!(name in head.entries) ? 'removed' : undefined)
+		const significant = status !== undefined || Object.values(changed).some(Boolean)
+		return { name, before, after, delta, changed, status, significant }
+	}).sort(byChange)
+	const significant = rows.filter((row) => row.significant)
 
-	const renderRow = ({ name, before, after }) => {
-		const added = !(name in base.entries)
-		const status = added ? ' 🆕' : (!(name in head.entries) ? ' 🗑️' : '')
-		return `| \`${name}\`${status}`
+	// cluster entry points with only an initial JS change of about the same size
+	const groups = []
+	const groupable = significant
+		.filter((row) => row.status === undefined && !row.changed.initialCss)
+		.sort((a, b) => a.delta.initialJs - b.delta.initialJs)
+	for (const row of groupable) {
+		const group = groups.at(-1)
+		const previous = group?.at(-1).delta.initialJs
+		const tolerance = Math.max(GROUPING.bytes, GROUPING.ratio * Math.abs(row.delta.initialJs))
+		if (group && Math.sign(previous) === Math.sign(row.delta.initialJs) && row.delta.initialJs - previous <= tolerance) {
+			group.push(row)
+		} else {
+			groups.push([row])
+		}
+	}
+	const sharedGroups = groups.filter((group) => group.length >= GROUPING.minSize)
+		.sort((a, b) => b.length - a.length)
+	const grouped = new Set(sharedGroups.flat())
+	const individual = significant.filter((row) => !grouped.has(row))
+
+	const renderRow = ({ name, before, after, status }) => {
+		const added = status === 'added'
+		const icon = added ? ' 🆕' : (status === 'removed' ? ' 🗑️' : '')
+		return `| \`${name}\`${icon}`
 			+ ` | ${formatSize(after.initialJs.gzip)} | ${formatDelta(before.initialJs.gzip, after.initialJs.gzip, added)}`
 			+ ` | ${after.initialJs.files} (${formatCountDelta(before.initialJs.files, after.initialJs.files)})`
 			+ ` | ${formatSize(after.initialCss.gzip)} | ${formatDelta(before.initialCss.gzip, after.initialCss.gzip, added)}`
 			+ ` | ${formatSize(after.lazy.gzip)} | ${formatDelta(before.lazy.gzip, after.lazy.gzip, added)} |`
+	}
+	const formatRange = (values, format) => {
+		const [min, max] = [format(Math.min(...values)), format(Math.max(...values))]
+		return min === max ? min : `${min} to ${max}`
+	}
+	const renderGroup = (group) => {
+		const icon = group[0].delta.initialJs > 0 ? '🔺' : '🔻'
+		const sizeRange = formatRange(group.map((row) => row.delta.initialJs), (size) => formatSize(size, true))
+		const percentRange = formatRange(
+			group.map((row) => row.delta.initialJs / row.before.initialJs.gzip * 100),
+			(percent) => `${percent > 0 ? '+' : '−'}${Math.abs(percent).toFixed(1)} %`,
+		)
+		const members = group.map((row) => `\`${row.name}\``).sort().join(', ')
+		return [
+			`<details><summary>${icon} <b>${group.length} entry points</b>: ${sizeRange} initial JS each (${percentRange})</summary>`,
+			'',
+			members,
+			'',
+			'</details>',
+		]
 	}
 	const tableHeader = [
 		'| Entry point | Initial JS | Δ | Chunks | Initial CSS | Δ | Lazy | Δ |',
 		'|---|--:|--:|--:|--:|--:|--:|--:|',
 	]
 
-	const significant = rows.filter((row) => row.significant)
-	const lines = [COMMENT_MARKER, '### 📦 Bundle size report', '']
+	const lines = [COMMENT_MARKER, `<!-- significant-entries: ${significant.length} -->`, '### 📦 Bundle size report', '']
 	if (significant.length === 0) {
 		const largest = rows[0]
 		lines.push('✅ **No significant changes** of the entry point sizes.')
@@ -283,14 +347,17 @@ export function compare(base, head) {
 	} else {
 		const grown = significant.filter((row) => row.delta.initialJs + row.delta.initialCss > 0).length
 		const shrunk = significant.filter((row) => row.delta.initialJs + row.delta.initialCss < 0).length
-		lines.push(
-			`**${significant.length} of ${names.length} entry points changed significantly** (${grown} 🔺 grew, ${shrunk} 🔻 shrank).`,
-			'',
-			...tableHeader,
-			...significant.map(renderRow),
-		)
+		lines.push(`**${significant.length} of ${names.length} entry points changed significantly** (${grown} 🔺 grew, ${shrunk} 🔻 shrank).`, '')
+		if (sharedGroups.length > 0) {
+			lines.push('Changed together, likely through a shared chunk:', '', ...sharedGroups.flatMap(renderGroup), '')
+		}
+		if (individual.length > 0) {
+			lines.push(...tableHeader, ...individual.map(renderRow), '')
+		}
+		lines.pop()
 	}
 
+	const describe = ({ bytes, ratio }) => `${formatSize(bytes)} and ${ratio * 100} %`
 	lines.push(
 		'',
 		'| Total | Base | Head | Δ |',
@@ -307,8 +374,8 @@ export function compare(base, head) {
 		'</details>',
 		'',
 		'<sub>All sizes are gzip compressed. <b>Initial</b>: the entry point and everything it imports statically, loaded together with the entry point. '
-		+ '<b>Lazy</b>: JS and CSS additionally reachable through dynamic imports. '
-		+ `Entry points are listed as changed if initial JS or CSS changed by at least ${formatSize(THRESHOLDS.initialJs)} or lazy assets by at least ${formatSize(THRESHOLDS.lazy)}.</sub>`,
+		+ '<b>Lazy</b>: JS and CSS additionally reachable through dynamic imports, not loaded with the page. '
+		+ `Entry points are listed as changed if added, removed, or if their initial JS changed by at least ${describe(THRESHOLDS.initialJs)} or their initial CSS by at least ${describe(THRESHOLDS.initialCss)}.</sub>`,
 	)
 	return lines.join('\n') + '\n'
 }

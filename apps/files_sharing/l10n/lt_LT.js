@@ -410,7 +410,6 @@ OC.L10N.register(
     "Public link sharing is disabled by the administrator" : "Administratorius išjungė bendrinimą per viešąsias nuorodas",
     "Sharing %1$s failed because the back end does not allow shares from type %2$s" : "Bendrinimas %1$s nepavyko, kadangi sistema nepalaiko bendrinimų šio tipo %2$s",
     "Public upload disabled by the administrator" : "Įkėlimas viešam naudojimui yra išjungtas",
-    "Tokens must contain at least 1 character and may only contain letters, numbers, or a hyphen" : "Žymuo turi būti sudarytas iš ne mažiau kaip 1 simbolio ir gali būti sudarytas tik iš raidžių, skaičių arba brūkšnelio",
     "Remove email" : "Šalinti el. paštą",
     "Set the public share link token to something easy to remember or generate a new token. It is not recommended to use a guessable token for shares which contain sensitive information." : "Nustatykite viešosios nuorodos žymenį taip, kad jį būtų lengva įsiminti, arba sugeneruokite naują žymenį. Nerekomenduojama naudoti lengvai atspėjamą žymenį, jei dalinatės slapta informacija."
 },

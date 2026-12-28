@@ -469,7 +469,7 @@ class Database extends ABackend implements
 	/**
 	 * get the number of disabled users in a group
 	 *
-	 * @param string $search
+	 * @param string $gid
 	 *
 	 * @return int
 	 */

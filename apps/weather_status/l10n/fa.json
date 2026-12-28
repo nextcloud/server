@@ -48,7 +48,7 @@
     "{temperature} {unit} partly cloudy and polar twilight" : "{temperature} {unit} نیمه ابری و گرگ و میش قطبی",
     "{temperature} {unit} light rain and thunder later today" : "{temperature} {unit} باران سبک و رعد و برق در ادامه امروز",
     "{temperature} {unit} light rain and thunder" : "{temperature} {unit} باران سبک و رعد و برق",
-    "{temperature} {unit} rain and thunder later today" : "{temperature} {unit} باران و رعد و برق",
+    "{temperature} {unit} rain and thunder later today" : "{temperature} {unit} باران و رعد و برق در ادامه امروز",
     "{temperature} {unit} rain and thunder" : "{temperature} {unit} باران و رعد و برق",
     "{temperature} {unit} heavy rain and thunder later today" : "{temperature} {unit} باران شدید و رعد و برق بعداً امروز",
     "{temperature} {unit} heavy rain and thunder" : "{temperature} {unit} باران شدید و رعد و برق",

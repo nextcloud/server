@@ -72,7 +72,6 @@ class ServerContainer extends SimpleContainer {
 	}
 
 	/**
-	 * @param string $namespace
 	 * @param string $sensitiveNamespace
 	 * @return DIContainer
 	 * @throws ContainerExceptionInterface
