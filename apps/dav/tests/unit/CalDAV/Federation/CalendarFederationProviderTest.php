@@ -98,10 +98,13 @@ class CalendarFederationProviderTest extends TestCase {
 			->willReturn('token');
 		$share->method('getOwner')
 			->willReturn('user1@nextcloud.remote');
-		$share->method('getSharedBy')
-			->willReturn('user1@nextcloud.remote');
-		$share->method('getSharedByDisplayName')
+		$share->method('getOwnerDisplayName')
 			->willReturn('User 1');
+		// The sharer is always taken from the owner
+		$share->method('getSharedBy')
+			->willReturn('user2@other.remote');
+		$share->method('getSharedByDisplayName')
+			->willReturn('User 2');
 
 		$this->calendarFederationConfig->expects(self::once())
 			->method('isFederationEnabled')
@@ -177,9 +180,7 @@ class CalendarFederationProviderTest extends TestCase {
 			->willReturn('token');
 		$share->method('getOwner')
 			->willReturn('user1@nextcloud.remote');
-		$share->method('getSharedBy')
-			->willReturn('user1@nextcloud.remote');
-		$share->method('getSharedByDisplayName')
+		$share->method('getOwnerDisplayName')
 			->willReturn('User 1');
 
 		$this->calendarFederationConfig->expects(self::once())
@@ -332,10 +333,13 @@ class CalendarFederationProviderTest extends TestCase {
 			->willReturn('token');
 		$share->method('getOwner')
 			->willReturn('user1@nextcloud.remote');
-		$share->method('getSharedBy')
-			->willReturn('user1@nextcloud.remote');
-		$share->method('getSharedByDisplayName')
+		$share->method('getOwnerDisplayName')
 			->willReturn('User 1');
+		// The sharer is always taken from the owner
+		$share->method('getSharedBy')
+			->willReturn('user2@other.remote');
+		$share->method('getSharedByDisplayName')
+			->willReturn('User 2');
 
 		$this->calendarFederationConfig->expects(self::once())
 			->method('isFederationEnabled')
@@ -734,9 +738,9 @@ class CalendarFederationProviderTest extends TestCase {
 			->willReturn('sharee1');
 		$share->method('getShareSecret')
 			->willReturn('token');
-		$share->method('getSharedBy')
+		$share->method('getOwner')
 			->willReturn('user1@nextcloud.remote');
-		$share->method('getSharedByDisplayName')
+		$share->method('getOwnerDisplayName')
 			->willReturn('User 1');
 
 		$this->calendarFederationConfig->expects(self::once())

@@ -52,6 +52,7 @@ use OCP\Share\IAttributes;
 use OCP\Share\IPublicShareTemplateFactory;
 use OCP\Share\IShare;
 use PHPUnit\Framework\MockObject\MockObject;
+use Psr\Log\LoggerInterface;
 use Test\Traits\UserTrait;
 
 /**
@@ -83,6 +84,7 @@ class ShareControllerTest extends \Test\TestCase {
 	private FederatedShareProvider&MockObject $federatedShareProvider;
 	private IPublicShareTemplateFactory&MockObject $publicShareTemplateFactory;
 	private IUserSession&MockObject $userSession;
+	private LoggerInterface&MockObject $logger;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -109,6 +111,7 @@ class ShareControllerTest extends \Test\TestCase {
 		$this->defaults = $this->createMock(Defaults::class);
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->publicShareTemplateFactory = $this->createMock(IPublicShareTemplateFactory::class);
+		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->publicShareTemplateFactory
 			->expects($this->any())
 			->method('getProvider')
@@ -127,6 +130,7 @@ class ShareControllerTest extends \Test\TestCase {
 					$this->templateManager,
 					$this->initialState,
 					$this->appConfig,
+					$this->logger,
 				)
 			);
 

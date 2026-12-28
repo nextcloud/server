@@ -27,6 +27,7 @@ use OCP\AppFramework\Db\TTransactional;
 use OCP\DB\Exception;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IUserManager;
@@ -66,6 +67,7 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 		private Sharing\Backend $sharingBackend,
 		private IConfig $config,
 		private CustomPropertiesService $customPropertiesService,
+		private IAppConfig $appConfig,
 	) {
 	}
 
@@ -156,7 +158,7 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 
 			$readOnlyPropertyName = '{' . \OCA\DAV\DAV\Sharing\Plugin::NS_OWNCLOUD . '}read-only';
 			while ($row = $result->fetchAssociative()) {
-				if ($row['principaluri'] === $principalUri) {
+				if ($row['principaluri'] === $principalUri || $this->isHiddenDisabledUserShare((string)$row['principaluri'])) {
 					continue;
 				}
 				// system address books can not be shared, ignore rows stored before that was enforced
@@ -1713,6 +1715,24 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 		if (isset($principalInformation['{DAV:}displayname'])) {
 			$addressbookInfo[$displaynameKey] = $principalInformation['{DAV:}displayname'];
 		}
+	}
+
+	/**
+	 * Whether an address book shared by the given owner has to be hidden from
+	 * its sharees, because the owner account is disabled and the
+	 * `files_sharing/hide_disabled_user_shares` setting is enabled.
+	 */
+	private function isHiddenDisabledUserShare(string $ownerPrincipalUri): bool {
+		if (!$this->appConfig->getValueBool('files_sharing', 'hide_disabled_user_shares', true)) {
+			return false;
+		}
+
+		[$prefix, $name] = \Sabre\Uri\split($ownerPrincipalUri);
+		if ($prefix !== 'principals/users') {
+			return false;
+		}
+
+		return $this->userManager->get((string)$name)?->isEnabled() === false;
 	}
 
 	/**
