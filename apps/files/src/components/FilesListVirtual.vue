@@ -28,6 +28,7 @@
 				:key="header.id"
 				:currentFolder="currentFolder"
 				:currentView="currentView"
+				:deferRender="embedded"
 				:header="header" />
 		</template>
 
@@ -143,6 +144,11 @@ export default defineComponent({
 		},
 
 		navigating: {
+			type: Boolean,
+			default: false,
+		},
+
+		embedded: {
 			type: Boolean,
 			default: false,
 		},

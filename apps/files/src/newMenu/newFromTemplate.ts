@@ -11,18 +11,20 @@ import { addNewFileMenuEntry, Permission } from '@nextcloud/files'
 import { loadState } from '@nextcloud/initial-state'
 import { translate as t } from '@nextcloud/l10n'
 import { isPublicShare } from '@nextcloud/sharing/public'
-import { createApp, defineAsyncComponent, h } from 'vue'
+import { createApp, defineAsyncComponent, h, shallowRef } from 'vue'
 import { newNodeName } from '../utils/newNodeDialog.ts'
 
 // async to reduce bundle size
 const TemplatePickerVue = defineAsyncComponent(() => import('../views/TemplatePicker.vue'))
 let TemplatePicker: ComponentPublicInstance & { open: (n: string, t: TemplateFile) => void } | null = null
+const templateParent = shallowRef<IFolder>()
 
 /**
  *
- * @param context
+ * @param context - Folder where the template will be created
  */
 async function getTemplatePicker(context: IFolder) {
+	templateParent.value = context
 	if (TemplatePicker === null) {
 		// Create document root
 		const mountingPoint = document.createElement('div')
@@ -34,7 +36,7 @@ async function getTemplatePicker(context: IFolder) {
 			methods: { open(...args) { this.$refs.picker.open(...args) } },
 			render: () => h(TemplatePickerVue, {
 				ref: 'picker',
-				parent: context,
+				parent: templateParent.value,
 			}),
 		})
 		TemplatePicker = app.mount(mountingPoint) as ComponentPublicInstance & { open: (n: string, t: TemplateFile) => void }

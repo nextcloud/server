@@ -335,7 +335,7 @@ export default defineComponent({
 		 */
 		setMenuPosition(event?: MouseEvent) {
 			// Actions menu is contained within the app content
-			const root = this.$el?.closest('main.app-content') as HTMLElement | null
+			const root = this.$el?.closest('.app-content') as HTMLElement | null
 			if (!root) {
 				return
 			}
