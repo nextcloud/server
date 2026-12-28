@@ -69,7 +69,14 @@ class SharesUpdatedListener implements IEventListener {
 	public function handle(Event $event): void {
 		// don't trigger the on-setup checks if this handler triggers an fs setup
 		$oldState = $this->homeSetupListener->setDisabled(true);
+		try {
+			$this->handleEvent($event);
+		} finally {
+			$this->homeSetupListener->setDisabled($oldState);
+		}
+	}
 
+	private function handleEvent(Event $event): void {
 		if ($event instanceof UserShareAccessUpdatedEvent) {
 			foreach ($event->getUsers() as $user) {
 				$this->updateOrMarkUser($user);
@@ -133,8 +140,6 @@ class SharesUpdatedListener implements IEventListener {
 				});
 			}
 		}
-
-		$this->homeSetupListener->setDisabled($oldState);
 	}
 
 	private function markOrRun(IUser $user, callable $callback): void {

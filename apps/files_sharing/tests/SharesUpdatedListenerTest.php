@@ -39,6 +39,7 @@ class SharesUpdatedListenerTest extends \Test\TestCase {
 	private IAppConfig $appConfig;
 	private ClockInterface&MockObject $clock;
 	private LoggerInterface&MockObject $logger;
+	private UserHomeSetupListener $homeSetupListener;
 	private $clockFn;
 
 	private int $time = 0;
@@ -62,7 +63,7 @@ class SharesUpdatedListenerTest extends \Test\TestCase {
 				return ($this->clockFn)();
 			});
 		$this->logger = $this->createMock(LoggerInterface::class);
-		$homeSetupListener = new UserHomeSetupListener($this->shareRecipientUpdater, $this->userConfig);
+		$this->homeSetupListener = new UserHomeSetupListener($this->shareRecipientUpdater, $this->userConfig);
 
 		$this->sharesUpdatedListener = new SharesUpdatedListener(
 			$this->manager,
@@ -71,7 +72,7 @@ class SharesUpdatedListenerTest extends \Test\TestCase {
 			$this->clock,
 			$this->logger,
 			$this->appConfig,
-			$homeSetupListener,
+			$this->homeSetupListener,
 			$this->createMock(ExternalManager::class),
 		);
 	}
@@ -145,6 +146,21 @@ class SharesUpdatedListenerTest extends \Test\TestCase {
 
 		// must not throw: user2 is still processed
 		$this->sharesUpdatedListener->handle($event);
+	}
+
+	public function testHomeSetupListenerIsRestoredAfterFailure(): void {
+		$user = $this->createUser('user1', '');
+		$this->shareRecipientUpdater->method('updateForUser')
+			->willThrowException(new \RuntimeException('update failed'));
+
+		try {
+			$this->sharesUpdatedListener->handle(new UserShareAccessUpdatedEvent([$user]));
+			$this->fail('The exception should not be swallowed');
+		} catch (\RuntimeException $e) {
+			$this->assertSame('update failed', $e->getMessage());
+		}
+
+		$this->assertFalse($this->homeSetupListener->setDisabled(false));
 	}
 
 	public function testShareAccessUpdated() {
