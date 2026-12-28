@@ -69,6 +69,7 @@ class PublicCalendarRootTest extends TestCase {
 		$dispatcher = $this->createMock(IEventDispatcher::class);
 		$config = $this->createMock(IConfig::class);
 		$sharingBackend = $this->createMock(\OCA\DAV\CalDAV\Sharing\Backend::class);
+		$this->appConfig = $this->createMock(IAppConfig::class);
 
 		$this->principal->expects($this->any())->method('getGroupMembership')
 			->withAnyParameters()
@@ -86,6 +87,7 @@ class PublicCalendarRootTest extends TestCase {
 			$this->logger,
 			$dispatcher,
 			$config,
+			$this->appConfig,
 			$sharingBackend,
 			$this->federatedCalendarMapper,
 			$this->createMock(CustomPropertiesService::class),
@@ -94,7 +96,6 @@ class PublicCalendarRootTest extends TestCase {
 		);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->config = $this->createMock(IConfig::class);
-		$this->appConfig = $this->createMock(IAppConfig::class);
 
 		$this->publicCalendarRoot = new PublicCalendarRoot($this->backend,
 			$this->l10n, $this->config, $this->appConfig, $this->logger, $this->userManager);
