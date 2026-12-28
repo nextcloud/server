@@ -313,6 +313,150 @@ class PublicKeyTokenProviderTest extends TestCase {
 		);
 	}
 
+	/**
+	 * Provider whose hasher forwards to the real one, so the tests can count
+	 * the slow hash operations
+	 */
+	private function createProviderWithHasher(IHasher&MockObject $hasher): PublicKeyTokenProvider {
+		return new PublicKeyTokenProvider(
+			$this->mapper,
+			$this->crypto,
+			$this->config,
+			$this->db,
+			$this->logger,
+			$this->timeFactory,
+			$hasher,
+			$this->cacheFactory,
+			$this->eventDispatcher,
+		);
+	}
+
+	public function testGenerateTokenReusesMatchingPasswordHash(): void {
+		$password = 'passme';
+		$existingHash = $this->hasher->hash(sha1($password) . $password);
+		$existing = new PublicKeyToken();
+		$existing->setPasswordHash($existingHash);
+		$this->mapper->method('getFirstTokenForUser')
+			->with('user')
+			->willReturn($existing);
+		$this->config->method('getSystemValueBool')
+			->willReturnMap([
+				['auth.storeCryptedPassword', true, true],
+			]);
+
+		$hasher = $this->createMock(IHasher::class);
+		$hasher->expects($this->never())
+			->method('hash');
+		$hasher->expects($this->once())
+			->method('verify')
+			->willReturnCallback(fn (string $message, string $hash): bool => $this->hasher->verify($message, $hash));
+		$this->mapper->expects($this->never())
+			->method('getTokenByUser');
+
+		$actual = $this->createProviderWithHasher($hasher)
+			->generateToken('tokentokentokentokentoken', 'user', 'User', $password, 'name', IToken::TEMPORARY_TOKEN);
+
+		$this->assertSame($existingHash, $actual->getPasswordHash());
+	}
+
+	public function testGenerateTokenDoesNotVerifyItsOwnNewPasswordHash(): void {
+		$password = 'passme';
+		$this->mapper->method('getFirstTokenForUser')
+			->willReturn(null);
+		$inserted = null;
+		$this->mapper->method('insert')
+			->willReturnCallback(function (PublicKeyToken $token) use (&$inserted) {
+				$inserted = $token;
+				return $token;
+			});
+		$this->mapper->method('getTokenByUser')
+			->with('user')
+			->willReturnCallback(function () use (&$inserted) {
+				return [$inserted];
+			});
+		$this->config->method('getSystemValueBool')
+			->willReturnMap([
+				['auth.storeCryptedPassword', true, true],
+			]);
+
+		$hasher = $this->createMock(IHasher::class);
+		$hasher->expects($this->once())
+			->method('hash')
+			->willReturnCallback(fn (string $message): string => $this->hasher->hash($message));
+		$hasher->expects($this->never())
+			->method('verify');
+
+		$actual = $this->createProviderWithHasher($hasher)
+			->generateToken('tokentokentokentokentoken', 'user', 'User', $password, 'name', IToken::TEMPORARY_TOKEN);
+
+		$this->assertTrue($this->hasher->verify(sha1($password) . $password, $actual->getPasswordHash()));
+	}
+
+	public function testLoginVerifiesExistingPasswordHashOnlyOnce(): void {
+		// An interactive login touches the provider three times for the same
+		// password: UserLoggedInListener::updatePasswords() first, then
+		// CreateSessionTokenCommand creates the session token
+		// (generateToken()) and finally calls updateTokens() again, which is
+		// another updatePasswords(). The per-request hash-check cache must make
+		// the slow verify run only once across all three.
+		$password = 'passme';
+		$existing = new PublicKeyToken();
+		$existing->setUid('user');
+		$existing->setType(IToken::PERMANENT_TOKEN);
+		$existing->setPasswordHash($this->hasher->hash(sha1($password) . $password));
+		$this->mapper->method('getTokenByUser')
+			->with('user')
+			->willReturn([$existing]);
+		$this->mapper->method('getFirstTokenForUser')
+			->with('user')
+			->willReturn($existing);
+		$this->config->method('getSystemValueBool')
+			->willReturnMap([
+				['auth.storeCryptedPassword', true, true],
+			]);
+
+		$hasher = $this->createMock(IHasher::class);
+		$hasher->expects($this->never())
+			->method('hash');
+		$hasher->expects($this->once())
+			->method('verify')
+			->willReturnCallback(fn (string $message, string $hash): bool => $this->hasher->verify($message, $hash));
+
+		$provider = $this->createProviderWithHasher($hasher);
+		$provider->updatePasswords('user', $password);
+		$provider->generateToken('tokentokentokentokentoken', 'user', 'User', $password, 'name', IToken::TEMPORARY_TOKEN);
+		$provider->updatePasswords('user', $password);
+	}
+
+	public function testPasswordHashCheckIsNotReusedForAnotherPassword(): void {
+		$existing = new PublicKeyToken();
+		$existing->setPasswordHash($this->hasher->hash(sha1('passme') . 'passme'));
+		$this->mapper->method('getFirstTokenForUser')
+			->with('user')
+			->willReturn($existing);
+		$this->mapper->method('getTokenByUser')
+			->willReturn([]);
+		$this->config->method('getSystemValueBool')
+			->willReturnMap([
+				['auth.storeCryptedPassword', true, true],
+			]);
+
+		$hasher = $this->createMock(IHasher::class);
+		$hasher->method('hash')
+			->willReturnCallback(fn (string $message): string => $this->hasher->hash($message));
+		$hasher->expects($this->exactly(2))
+			->method('verify')
+			->willReturnCallback(fn (string $message, string $hash): bool => $this->hasher->verify($message, $hash));
+
+		$provider = $this->createProviderWithHasher($hasher);
+		$first = $provider->generateToken('tokentokentokentokentoken1', 'user', 'User', 'passme', 'name', IToken::TEMPORARY_TOKEN);
+		$second = $provider->generateToken('tokentokentokentokentoken2', 'user', 'User', 'other', 'name', IToken::TEMPORARY_TOKEN);
+
+		$this->assertSame($existing->getPasswordHash(), $first->getPasswordHash());
+		$this->assertNotSame($existing->getPasswordHash(), $second->getPasswordHash());
+		$this->assertTrue($this->hasher->verify(sha1('other') . 'other', $second->getPasswordHash()));
+	}
+
 	public function testGenerateTokenInvalidName(): void {
 		$token = 'tokentokentokentokentoken';
 		$uid = 'user';

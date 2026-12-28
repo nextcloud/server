@@ -19,6 +19,7 @@ use OCP\AppFramework\Db\TTransactional;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Authentication\Events\TokenInvalidatedEvent;
 use OCP\Authentication\Token\IToken as OCPIToken;
+use OCP\Cache\CappedMemoryCache;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\ICache;
 use OCP\ICacheFactory;
@@ -46,6 +47,22 @@ class PublicKeyTokenProvider implements IProvider {
 	/** @var ICache */
 	private $cache;
 
+	/**
+	 * Results of password hash checks done during this request, so that the
+	 * same (deliberately slow) check is not repeated within one login.
+	 *
+	 * Maps a password hash to [password fingerprint, matches]. The fingerprint
+	 * is an HMAC with a per-instance random key, so the plain password is
+	 * never kept here.
+	 *
+	 * Bounded so a request that touches many passwords cannot grow it without
+	 * limit; the oldest entries are evicted once the cap is reached.
+	 *
+	 * @var CappedMemoryCache<array{0: string, 1: bool}>
+	 */
+	private CappedMemoryCache $passwordHashChecks;
+	private ?string $passwordHashCheckKey = null;
+
 	public function __construct(
 		private PublicKeyTokenMapper $mapper,
 		private ICrypto $crypto,
@@ -60,6 +77,7 @@ class PublicKeyTokenProvider implements IProvider {
 		$this->cache = $cacheFactory->isLocalCacheAvailable()
 			? $cacheFactory->createLocal('authtoken_')
 			: $cacheFactory->createInMemory();
+		$this->passwordHashChecks = new CappedMemoryCache(16);
 	}
 
 	/**
@@ -90,14 +108,12 @@ class PublicKeyTokenProvider implements IProvider {
 		// We need to check against one old token to see if there is a password
 		// hash that we can reuse for detecting outdated passwords
 		$randomOldToken = $this->mapper->getFirstTokenForUser($uid);
-		$oldTokenMatches = $randomOldToken && $randomOldToken->getPasswordHash() && $password !== null && $this->hasher->verify(sha1($password) . $password, $randomOldToken->getPasswordHash());
+		$oldTokenMatches = $randomOldToken && $randomOldToken->getPasswordHash() && $password !== null && $this->verifyPasswordHash($password, $randomOldToken->getPasswordHash());
 
-		$dbToken = $this->newToken($token, $uid, $loginName, $password, $name, $type, $remember, $expires);
+		// Reuse the matching hash instead of computing a new one that would be discarded
+		$dbToken = $this->newToken($token, $uid, $loginName, $password, $name, $type, $remember, $expires,
+			$oldTokenMatches ? $randomOldToken->getPasswordHash() : null);
 		$dbToken->setOrigin($origin?->value);
-
-		if ($oldTokenMatches) {
-			$dbToken->setPasswordHash($randomOldToken->getPasswordHash());
-		}
 
 		if ($scope !== null) {
 			$dbToken->setScope($scope);
@@ -406,7 +422,30 @@ class PublicKeyTokenProvider implements IProvider {
 	}
 
 	private function hashPassword(string $password): string {
-		return $this->hasher->hash(sha1($password) . $password);
+		$hash = $this->hasher->hash(sha1($password) . $password);
+		// A hash we just created matches by construction, no need to verify it again
+		$this->rememberPasswordHashCheck($password, $hash, true);
+		return $hash;
+	}
+
+	private function verifyPasswordHash(string $password, string $hash): bool {
+		$fingerprint = $this->passwordFingerprint($password);
+		if (isset($this->passwordHashChecks[$hash]) && hash_equals($this->passwordHashChecks[$hash][0], $fingerprint)) {
+			return $this->passwordHashChecks[$hash][1];
+		}
+
+		$matches = $this->hasher->verify(sha1($password) . $password, $hash);
+		$this->rememberPasswordHashCheck($password, $hash, $matches);
+		return $matches;
+	}
+
+	private function rememberPasswordHashCheck(string $password, string $hash, bool $matches): void {
+		$this->passwordHashChecks[$hash] = [$this->passwordFingerprint($password), $matches];
+	}
+
+	private function passwordFingerprint(string $password): string {
+		$this->passwordHashCheckKey ??= random_bytes(32);
+		return hash_hmac('sha256', $password, $this->passwordHashCheckKey);
 	}
 
 	#[\Override]
@@ -510,6 +549,7 @@ class PublicKeyTokenProvider implements IProvider {
 		int $type,
 		int $remember,
 		?int $expires,
+		?string $passwordHash = null,
 	): PublicKeyToken {
 		$dbToken = new PublicKeyToken();
 		$dbToken->setUid($uid);
@@ -557,7 +597,7 @@ class PublicKeyTokenProvider implements IProvider {
 
 		if ($storeCryptedPassword) {
 			$dbToken->setPassword($this->encryptPassword($password, $publicKey));
-			$dbToken->setPasswordHash($this->hashPassword($password));
+			$dbToken->setPasswordHash($passwordHash ?? $this->hashPassword($password));
 		}
 
 		$dbToken->setName($name);
@@ -625,7 +665,7 @@ class PublicKeyTokenProvider implements IProvider {
 					$hashNeedsUpdate[''] = true;
 					$needsUpdating = true;
 				} elseif (!isset($hashNeedsUpdate[$passwordHash])) {
-					if (!$this->hasher->verify(sha1($password) . $password, $passwordHash)) {
+					if (!$this->verifyPasswordHash($password, $passwordHash)) {
 						$hashNeedsUpdate[$passwordHash] = true;
 					} else {
 						$hashNeedsUpdate[$passwordHash] = false;
