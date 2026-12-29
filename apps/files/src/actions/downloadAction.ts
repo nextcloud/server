@@ -223,6 +223,7 @@ function longestCommonPath(first: string, second: string): string {
  */
 async function downloadNodes(nodes: INode[]) {
 	let url: URL
+	let filenames: string[] | undefined
 
 	if (!nodes[0]) {
 		throw new Error('No nodes to download')
@@ -244,7 +245,6 @@ async function downloadNodes(nodes: INode[]) {
 			return
 		} else {
 			url = new URL(nodes[0].encodedSource)
-			url.searchParams.append('accept', 'zip')
 		}
 	} else {
 		url = new URL(nodes[0].encodedSource)
@@ -254,17 +254,19 @@ async function downloadNodes(nodes: INode[]) {
 		}
 		url.pathname = base
 
-		// The URL contains the path encoded so we need to decode as the query.append will re-encode it
-		const filenames = nodes.map((node) => decodeURIComponent(node.encodedSource.slice(url.href.length + 1)))
-		url.searchParams.append('accept', 'zip')
+		// The files are sent as JSON, so the encoded path needs to be decoded
+		filenames = nodes.map((node) => decodeURIComponent(node.encodedSource.slice(url.href.length + 1)))
+	}
 
-		if (url.pathname.at(-1) !== '/') {
-			url.pathname = `${url.pathname}/`
-		}
+	if (url.pathname.at(-1) !== '/') {
+		url.pathname = `${url.pathname}/`
+	}
+	url.searchParams.append('accept', 'zip')
 
-		// try to see if the resource is still available
-		await axios.head(url.href)
+	// try to see if the resource is still available
+	await axios.head(url.href)
 
+	if (filenames) {
 		// A form cannot retry with a new token, and an outdated one would end the session
 		const requesttoken = await fetchRequestToken()
 
@@ -278,11 +280,6 @@ async function downloadNodes(nodes: INode[]) {
 		return
 	}
 
-	if (url.pathname.at(-1) !== '/') {
-		url.pathname = `${url.pathname}/`
-	}
-
-	await axios.head(url.href)
 	triggerDownload(url.href)
 }
 
