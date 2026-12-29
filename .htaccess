@@ -143,6 +143,8 @@
 ##
 
     RewriteRule ^(?:build|tests|config|lib|3rdparty|templates)/.* - [R=404,L]
+    RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$
+    RewriteRule ^(?:data/.*|composer\.(?:json|lock)|package(?:-lock)?\.json|core/shipped\.json)$ - [R=404,L]
 
 ##
 ## Rule: Maps most RFC 8615 compliant well-known URIs to our main frontend controller (/index.php) by default
