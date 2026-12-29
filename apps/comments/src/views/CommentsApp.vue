@@ -186,15 +186,15 @@ export default {
 		 */
 		async getComments() {
 			// Cancel any ongoing request
-			this.cancelRequest('cancel')
+			this.cancelRequest()
+
+			// Init cancellable request
+			const { request, abort } = cancelableRequest(getComments)
+			this.cancelRequest = abort
 
 			try {
 				this.loading = true
 				this.error = ''
-
-				// Init cancellable request
-				const { request, abort } = cancelableRequest(getComments)
-				this.cancelRequest = abort
 
 				// Fetch comments
 				const { data: comments } = await request({
@@ -221,13 +221,16 @@ export default {
 				// Increase offset for next fetch
 				this.offset += DEFAULT_LIMIT
 			} catch (error) {
-				if (error.message === 'cancel') {
+				// A newer request replaced this one and owns the state now
+				if (this.cancelRequest !== abort) {
 					return
 				}
 				this.error = t('comments', 'Unable to load the comments list')
 				logger.error('Error loading the comments list', { error })
 			} finally {
-				this.loading = false
+				if (this.cancelRequest === abort) {
+					this.loading = false
+				}
 			}
 		},
 
