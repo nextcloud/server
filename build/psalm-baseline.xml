@@ -680,9 +680,6 @@
     <ArgumentTypeCoercion>
       <code><![CDATA[$this->generateDateString($parameters)]]></code>
     </ArgumentTypeCoercion>
-    <TypeDoesNotContainType>
-      <code><![CDATA[$diff === false]]></code>
-    </TypeDoesNotContainType>
   </file>
   <file src="apps/dav/lib/CalDAV/Reminder/ReminderService.php">
     <ArgumentTypeCoercion>
