@@ -13,7 +13,10 @@ use OC\Files\Mount\CacheMountProvider;
 use OC\Files\Storage\StorageFactory;
 use OCP\Files\Storage\IStorageFactory;
 use OCP\IConfig;
+use OCP\ITempManager;
 use OCP\IUser;
+use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use Test\TestCase;
 
 class CacheMountProviderTestStream {
@@ -33,6 +36,7 @@ class CacheMountProviderTestStream {
 	}
 }
 
+#[Group('DB')]
 class CacheMountProviderTest extends TestCase {
 	private IConfig $config;
 	private IUser $user;
@@ -72,7 +76,7 @@ class CacheMountProviderTest extends TestCase {
 		$mounts = $provider->getMountsForUser($this->user, $this->storageFactory);
 
 		$this->assertCount(2, $mounts);
-		$this->assertEquals(1, CacheMountProviderTestStream::$statCounter);
+		$this->assertEquals(3, CacheMountProviderTestStream::$statCounter);
 		$this->assertEquals(2, CacheMountProviderTestStream::$mkdirCounter);
 
 		$cacheMountProvider = $mounts[0];
@@ -92,5 +96,20 @@ class CacheMountProviderTest extends TestCase {
 
 		$uploadsStorage->mkdir('foobar');
 		$this->assertEquals(4, CacheMountProviderTestStream::$mkdirCounter);
+	}
+
+	public function testRootsAreScanned(): void {
+		$this->config->method('getSystemValueString')
+			->willReturn(Server::get(ITempManager::class)->getTemporaryFolder());
+		$this->user->method('getUID')
+			->willReturn('bob');
+
+		$provider = new CacheMountProvider($this->config);
+		$mounts = $provider->getMountsForUser($this->user, $this->storageFactory);
+
+		$this->assertCount(2, $mounts);
+		foreach ($mounts as $mount) {
+			$this->assertGreaterThan(0, $mount->getStorageRootId());
+		}
 	}
 }

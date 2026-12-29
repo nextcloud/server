@@ -18,6 +18,8 @@ use Override;
 
 /**
  * Mount provider for custom cache storages
+ *
+ * The root of these storages is always scanned, so that their mounts are part of the mount cache.
  */
 class CacheMountProvider implements IMountProvider {
 	public function __construct(
@@ -35,10 +37,16 @@ class CacheMountProvider implements IMountProvider {
 				mkdir($cacheDir . '/uploads', 0770, true);
 			}
 
-			return [
+			$mounts = [
 				new MountPoint('\OC\Files\Storage\Local', '/' . $user->getUID() . '/cache', ['datadir' => $cacheDir], $loader, null, null, self::class),
 				new MountPoint('\OC\Files\Storage\Local', '/' . $user->getUID() . '/uploads', ['datadir' => $cacheDir . '/uploads'], $loader, null, null, self::class)
 			];
+			foreach ($mounts as $mount) {
+				if ($mount->getStorageRootId() === -1) {
+					$mount->getStorage()?->getScanner()->scanFile('');
+				}
+			}
+			return $mounts;
 		} else {
 			return [];
 		}

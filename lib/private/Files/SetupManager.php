@@ -271,15 +271,17 @@ class SetupManager implements ISetupManager {
 
 	/**
 	 * Update the cached mounts for all non-authoritative mount providers for a user.
+	 *
+	 * @return bool false if there are mounts that can't be found through the mount cache
 	 */
-	private function updateNonAuthoritativeProviders(IUser $user): void {
+	private function updateNonAuthoritativeProviders(IUser $user): bool {
 		if (isset($this->usersMountsUpdated[$user->getUID()])) {
-			return;
+			return true;
 		}
 
 		// prevent recursion loop from when getting mounts from providers ends up setting up the filesystem
 		if ($this->updatingProviders) {
-			return;
+			return true;
 		}
 		$this->updatingProviders = true;
 
@@ -293,11 +295,21 @@ class SetupManager implements ISetupManager {
 			)
 		);
 		$providerNames = array_map(fn (IMountProvider $provider) => get_class($provider), $nonAuthoritativeProviders);
-		$mount = $this->mountProviderCollection->getUserMountsForProviderClasses($user, $providerNames);
-		$this->userMountCache->registerMounts($user, $mount, $providerNames);
+		$mounts = $this->mountProviderCollection->getUserMountsForProviderClasses($user, $providerNames);
+		$this->userMountCache->registerMounts($user, $mounts, $providerNames);
 
 		$this->usersMountsUpdated[$user->getUID()] = true;
 		$this->updatingProviders = false;
+		return $this->canCacheMounts($mounts);
+	}
+
+	/**
+	 * Mounts without a scanned root are not part of the mount cache
+	 *
+	 * @param IMountPoint[] $mounts
+	 */
+	private function canCacheMounts(array $mounts): bool {
+		return array_all($mounts, static fn (IMountPoint $mount): bool => $mount->getStorageRootId() !== -1);
 	}
 
 	#[Override]
@@ -442,7 +454,10 @@ class SetupManager implements ISetupManager {
 		});
 		$this->registerMounts($user, $mounts, $newProviders);
 
-		$this->markUserMountsCached($user);
+		$nonAuthoritativeMounts = array_filter($mounts, static fn (IMountPoint $mount): bool => !is_a($mount->getMountProvider(), IAuthoritativeMountProvider::class, true));
+		if ($this->canCacheMounts($nonAuthoritativeMounts)) {
+			$this->markUserMountsCached($user);
+		}
 		$this->eventLogger->end('fs:setup:user:full:post');
 	}
 
@@ -554,8 +569,7 @@ class SetupManager implements ISetupManager {
 		}
 
 		if ($this->fullSetupRequired($user)) {
-			if ($this->optimizeAuthoritativeProviders) {
-				$this->updateNonAuthoritativeProviders($user);
+			if ($this->optimizeAuthoritativeProviders && $this->updateNonAuthoritativeProviders($user)) {
 				$this->markUserMountsCached($user);
 			} else {
 				$this->setupForUser($user);
@@ -778,8 +792,7 @@ class SetupManager implements ISetupManager {
 		}
 
 		if (!$providersAreAuthoritative && $this->fullSetupRequired($user)) {
-			if ($this->optimizeAuthoritativeProviders) {
-				$this->updateNonAuthoritativeProviders($user);
+			if ($this->optimizeAuthoritativeProviders && $this->updateNonAuthoritativeProviders($user)) {
 				$this->markUserMountsCached($user);
 			} else {
 				$this->setupForUser($user);

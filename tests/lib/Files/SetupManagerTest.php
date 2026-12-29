@@ -104,6 +104,7 @@ class SetupManagerTest extends TestCase {
 		$logger = $this->createMock(LoggerInterface::class);
 		$config = $this->createMock(IConfig::class);
 		$config->method('getSystemValueBool')->willReturn(false);
+		$config->method('getSystemValueInt')->willReturnArgument(1);
 		$shareDisableChecker = $this->createMock(ShareDisableChecker::class);
 		$appManager = $this->createMock(IAppManager::class);
 		$this->fileAccess = $this->createMock(FileAccess::class);
@@ -338,6 +339,28 @@ class SetupManagerTest extends TestCase {
 		$this->setupManager->setupForPath("{$this->path}/file");
 
 		$this->assertTrue($this->setupManager->isSetupComplete($this->user));
+	}
+
+	#[TestWith([42, false])]
+	#[TestWith([-1, true])]
+	public function testSetupForPathSetsUpUserIfAMountIsNotScanned(int $rootId, bool $expectFullSetup): void {
+		(new \ReflectionProperty(SetupManager::class, 'optimizeAuthoritativeProviders'))->setValue($this->setupManager, true);
+		(new \ReflectionProperty(SetupManager::class, 'fullSetupRequired'))->setValue($this->setupManager, [$this->userId => true]);
+		$mount = $this->createMock(IMountPoint::class);
+		$mount->method('getStorageRootId')->willReturn($rootId);
+		$mount->method('getMountPoint')->willReturn($this->mountPoint);
+		$mount->method('getMountProvider')->willReturn(SetupManagerTestFullMountProvider::class);
+		$this->mountManager->method('getAll')->willReturn([$this->mountPoint => $mount]);
+		$this->mountProviderCollection->method('getProviders')->willReturn([new SetupManagerTestFullMountProvider()]);
+		$this->mountProviderCollection->method('getUserMountsForProviderClasses')->willReturn([$mount]);
+		$this->userMountCache->method('getMountForPath')
+			->willReturn($this->getCachedMountInfo("/{$this->userId}/", 1, SetupManagerTestFullMountProvider::class));
+
+		$this->cache->expects($expectFullSetup ? $this->never() : $this->once())->method('set');
+
+		$this->setupManager->setupForPath($this->path);
+
+		$this->assertSame($expectFullSetup, $this->setupManager->isSetupComplete($this->user));
 	}
 
 	public function testSetupForPathSetsUpWholeProviderAfterManyPaths(): void {
