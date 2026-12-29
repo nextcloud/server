@@ -319,7 +319,16 @@ class File extends Node implements IFile {
 					$renameOkay = $storage->moveFromStorage($partStorage, $internalPartPath, $internalPath);
 					$fileExists = $storage->file_exists($internalPath);
 					if ($renameOkay === false || $fileExists === false) {
-						Server::get(LoggerInterface::class)->error('renaming part file to final file failed $renameOkay: ' . ($renameOkay ? 'true' : 'false') . ', $fileExists: ' . ($fileExists ? 'true' : 'false') . ')', ['app' => 'webdav']);
+						$parentInternalPath = dirname($internalPath);
+						if ($parentInternalPath === '.') {
+							$parentInternalPath = '';
+						}
+						$targetParentPermissions = $storage->getPermissions($parentInternalPath);
+						Server::get(LoggerInterface::class)
+							->error(
+								'renaming part file to final file failed $renameOkay: ' . ($renameOkay ? 'true' : 'false') . ', $fileExists: ' . ($fileExists ? 'true' : 'false') . ')',
+								['app' => 'webdav', 'parent_permissions' => $targetParentPermissions]
+							);
 						throw new Exception($this->l10n->t('Could not rename part file to final file'));
 					}
 				} catch (ForbiddenException $ex) {
