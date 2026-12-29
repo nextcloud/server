@@ -356,7 +356,6 @@ class ShareesAPIController extends OCSController {
 	 * Method to get out the static call for better testing
 	 *
 	 * @param string $itemType
-	 * @return bool
 	 */
 	protected function isRemoteSharingAllowed(): bool {
 		return $this->federatedShareProvider->isOutgoingServer2serverShareEnabled();
@@ -371,7 +370,6 @@ class ShareesAPIController extends OCSController {
 	 *
 	 * @param int $page Current page
 	 * @param array $params Parameters for the URL
-	 * @return string
 	 */
 	protected function getPaginationLink(int $page, array $params): string {
 		if ($this->isV2()) {
@@ -383,9 +381,6 @@ class ShareesAPIController extends OCSController {
 		return '<' . $url . http_build_query($params) . '>; rel="next"';
 	}
 
-	/**
-	 * @return bool
-	 */
 	protected function isV2(): bool {
 		return $this->request->getScriptName() === '/ocs/v2.php';
 	}

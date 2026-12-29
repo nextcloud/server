@@ -525,4 +525,12 @@ interface IRegistrationContext {
 	 * @since 33.0.10
 	 */
 	public function registerAppAccessFilter(string $appAccessFilterClass): void;
+
+	/**
+	 * Register an authtoken scope that allows to restrict authtoken access to only some controller methods within an app.
+	 *
+	 * @param class-string<\OCP\Authentication\Token\ITokenScopeProvider> $tokenScopeProviderClass
+	 * @since 36.0.0
+	 */
+	public function registerTokenScopeProvider(string $tokenScopeProviderClass): void;
 }

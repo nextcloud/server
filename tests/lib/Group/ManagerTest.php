@@ -10,6 +10,7 @@ namespace Test\Group;
 
 use OC\Group\Database;
 use OC\Group\DisplayNameCache;
+use OC\Lockdown\LockdownManager;
 use OC\User\Manager;
 use OC\User\User;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -21,6 +22,7 @@ use OCP\Group\Backend\IRemoveFromGroupBackend;
 use OCP\Group\Backend\ISearchableGroupBackend;
 use OCP\GroupInterface;
 use OCP\IUser;
+use OCP\IUserSession;
 use OCP\Security\Ip\IRemoteAddress;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
@@ -471,6 +473,22 @@ class ManagerTest extends TestCase {
 		$manager->addBackend($backend);
 
 		$this->assertFalse($manager->isAdmin('user1'));
+	}
+
+	public function testNotAdminWithLimitedAppPassword(): void {
+		$backend = $this->getTestBackend();
+		$backend->method('getUserGroups')
+			->willReturn(['admin']);
+		$backend->method('groupExists')
+			->willReturn(true);
+		$this->getAutoMock(IUserSession::class)->method('getUser')->willReturn($this->getTestUser('user1'));
+		$this->getAutoMock(LockdownManager::class)->method('isScoped')->willReturn(true);
+
+		$manager = $this->createInstanceWithMocks(\OC\Group\Manager::class);
+		$manager->addBackend($backend);
+
+		$this->assertFalse($manager->isAdmin('user1'));
+		$this->assertTrue($manager->isAdmin('user2'));
 	}
 
 	public function testGetUserGroupsMultipleBackends(): void {

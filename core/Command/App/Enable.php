@@ -112,7 +112,6 @@ class Enable extends Command implements CompletionAwareInterface {
 
 	/**
 	 * @param array $groupIds
-	 * @return array
 	 */
 	private function resolveGroupIds(array $groupIds): array {
 		$groups = [];

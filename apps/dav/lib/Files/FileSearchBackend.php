@@ -331,8 +331,6 @@ class FileSearchBackend implements ISearchBackend {
 
 	/**
 	 * @param Query $query
-	 *
-	 * @return ISearchQuery
 	 */
 	private function transformQuery(Query $query, ?SearchBinaryOperator $scopeOperators = null): ISearchQuery {
 		$orders = array_map(function (Order $order): ISearchOrder {

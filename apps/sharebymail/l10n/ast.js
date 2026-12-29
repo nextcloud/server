@@ -20,6 +20,7 @@ OC.L10N.register(
     "Failed to send share by email" : "Nun se pue unviar l'elementu compartíu per corréu electrónicu",
     "Note" : "Nota",
     "Password" : "Contraseña",
+    "Required" : "Obligatoria",
     "%1$s via %2$s" : "%1$s per %2$s",
     "It is protected with the following password:" : "L'elementu ta protexíu cola contraseña siguiente:",
     "This password will expire at %s" : "La contraseña va caducar a la hora: %s",

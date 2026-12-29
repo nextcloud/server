@@ -77,7 +77,6 @@ class CalendarObject extends \Sabre\CalDAV\CalendarObject {
 
 	/**
 	 * @param Component\VCalendar $vObject
-	 * @return void
 	 */
 	private function createConfidentialObject(Component\VCalendar $vObject): void {
 		/** @var Component $vElement */

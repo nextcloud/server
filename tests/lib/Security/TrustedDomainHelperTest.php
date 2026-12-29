@@ -61,9 +61,6 @@ class TrustedDomainHelperTest extends \Test\TestCase {
 		$this->assertEquals($result, $trustedDomainHelper->isTrustedDomain($testDomain));
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function trustedDomainDataProvider(): array {
 		$trustedHostTestList = [
 			'host.one.test',

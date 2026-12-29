@@ -647,9 +647,6 @@ trait Sharing {
 		}
 	}
 
-	/**
-	 * @return SimpleXMLElement
-	 */
 	private function getXmlResponse(): \SimpleXMLElement {
 		return simplexml_load_string($this->response->getBody());
 	}

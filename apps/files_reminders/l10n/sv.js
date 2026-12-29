@@ -17,7 +17,7 @@ OC.L10N.register(
     "Failed to set reminder" : "Det gick inte att ställa in påminnelsen",
     "Reminder cleared for \"{fileName}\"" : "Påminnelsen för ”{fileName}” har tagits bort",
     "Failed to clear reminder" : "Det gick inte att ta bort påminnelsen",
-    "Reminder at custom date & time" : "Påminnelse vid anpassad tidpunkt",
+    "Reminder at custom date & time" : "Påminnelse vid anpassat datum och klockslag",
     "Cancel" : "Avbryt",
     "Clear reminder" : "Ta bort påminnelse",
     "Set reminder" : "Ställ in påminnelse",

@@ -66,7 +66,6 @@ trait FrontendDefinitionTrait {
 
 	/**
 	 * @param string $custom
-	 * @return self
 	 */
 	public function addCustomJs(string $custom): self {
 		$this->customJs[] = $custom;

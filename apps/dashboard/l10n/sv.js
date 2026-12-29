@@ -3,7 +3,7 @@ OC.L10N.register(
     {
     "Dashboard" : "Dashboard",
     "Dashboard app" : "Dashboard-app",
-    "Start your day informed\n\nThe Nextcloud Dashboard is your starting point of the day, giving you an overview of your upcoming appointments, urgent emails, chat messages, incoming tickets, latest tweets and much more! People can add the widgets they like and change the background to their liking." : "Börja dagen välinformerad\n\nNextcloud Dashboard är en bra start på dagen och ger dig en översikt över kommande möten, brådskande e-postmeddelanden, chattmeddelanden, inkommande supportärenden, de senaste tweetarna och mycket mer. Du kan lägga till de widgetar du vill ha och anpassa bakgrunden.",
+    "Start your day informed\n\nThe Nextcloud Dashboard is your starting point of the day, giving you an overview of your upcoming appointments, urgent emails, chat messages, incoming tickets, latest tweets and much more! People can add the widgets they like and change the background to their liking." : "Börja dagen välinformerad\n\nNextcloud Dashboard ger dig en överblick över kommande möten, brådskande e-postmeddelanden, chattmeddelanden, inkommande supportärenden, de senaste tweetarna och mycket mer. Du kan lägga till de widgetar du vill ha och anpassa bakgrunden.",
     "Weather" : "Väder",
     "Status" : "Status",
     "Good morning" : "God morgon",

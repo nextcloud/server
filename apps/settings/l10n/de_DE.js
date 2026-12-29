@@ -920,6 +920,7 @@ OC.L10N.register(
     "Calendar (read only)" : "Kalender (Schreibgeschützt)",
     "Contacts (read only)" : "Kontakte (Schreibgeschützt)",
     "All access without files" : "Vollzugriff ohne Dateien",
+    "{app} (limited)" : "{app} (begrenzt)",
     "Other access" : "Anderer Zugriff",
     "other access" : "Anderer Zugriff",
     "No access" : "Kein Zugriff",

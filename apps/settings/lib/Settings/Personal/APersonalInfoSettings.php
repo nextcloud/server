@@ -161,7 +161,6 @@ abstract class APersonalInfoSettings implements ISettings {
 
 	/**
 	 * Check if is fair use of free push service
-	 * @return boolean
 	 */
 	private function isFairUseOfFreePushService(): bool {
 		return $this->manager->isFairUseOfFreePushService();

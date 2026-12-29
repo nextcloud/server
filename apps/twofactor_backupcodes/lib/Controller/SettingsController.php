@@ -34,9 +34,6 @@ class SettingsController extends Controller {
 		parent::__construct($appName, $request);
 	}
 
-	/**
-	 * @return JSONResponse
-	 */
 	#[NoAdminRequired]
 	#[PasswordConfirmationRequired]
 	public function createCodes(): JSONResponse {

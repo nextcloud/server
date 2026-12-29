@@ -39,7 +39,6 @@ interface ITrashBackend {
 	 * Get a specific item in the root of the trashbin
 	 *
 	 * @param IUser $user
-	 * @return ?ITrashItem
 	 * @since 36.0.0
 	 */
 	public function getTrashRootItem(IUser $user, string $name): ?ITrashItem;

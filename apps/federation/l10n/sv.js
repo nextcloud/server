@@ -17,7 +17,7 @@ OC.L10N.register(
     "Add" : "Lägg till",
     "Server ok" : "Servern är ok",
     "User list was exchanged at least once successfully with the remote server." : "Användarlistan har utväxlats med fjärrservern minst en gång utan fel.",
-    "Server pending" : "Väntar",
+    "Server pending" : "Servern väntar",
     "Waiting for shared secret or initial user list exchange." : "Väntar på en delad hemlighet eller det första utbytet av användarlistan.",
     "Server access revoked" : "Serveråtkomsten har återkallats",
     "Server failure" : "Serverfel",

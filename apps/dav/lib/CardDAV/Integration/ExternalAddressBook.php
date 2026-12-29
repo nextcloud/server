@@ -71,8 +71,6 @@ abstract class ExternalAddressBook implements IAddressBook, DAV\IProperties {
 	 * Checks whether the address book uri is app-generated
 	 *
 	 * @param string $uri
-	 *
-	 * @return bool
 	 */
 	public static function isAppGeneratedAddressBook(string $uri): bool {
 		return str_starts_with($uri, self::PREFIX) && substr_count($uri, self::DELIMITER) >= 2;
@@ -82,8 +80,6 @@ abstract class ExternalAddressBook implements IAddressBook, DAV\IProperties {
 	 * Splits an app-generated uri into appId and uri
 	 *
 	 * @param string $uri
-	 *
-	 * @return array
 	 */
 	public static function splitAppGeneratedAddressBookUri(string $uri): array {
 		$array = array_slice(explode(self::DELIMITER, $uri, 3), 1);
@@ -101,8 +97,6 @@ abstract class ExternalAddressBook implements IAddressBook, DAV\IProperties {
 	 * the reserved name for URIs
 	 *
 	 * @param string $uri
-	 *
-	 * @return bool
 	 */
 	public static function doesViolateReservedName(string $uri): bool {
 		return str_starts_with($uri, self::PREFIX);
