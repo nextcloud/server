@@ -15,7 +15,7 @@ namespace NCU\Calendar\OnlineMeeting;
 final class OnlineMeeting {
 	/**
 	 * @param non-empty-string $id The provider's identifier of the meeting, not its join URL
-	 * @param non-empty-list<JoinLink> $links The first link is the one to join from a browser
+	 * @param non-empty-list<JoinLink> $links The first link is the one to join from a browser. Every attendee sees all links: no host or moderator links
 	 * @experimental 36.0.0
 	 */
 	public function __construct(
