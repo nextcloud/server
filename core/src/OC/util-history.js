@@ -6,9 +6,7 @@
 import OC from './index.js'
 
 /**
- * Utility class for the history API,
- * includes fallback to using the URL hash when
- * the browser doesn't support the history API.
+ * Utility class for the history API
  *
  * @namespace OC.Util.History
  */
@@ -17,16 +15,11 @@ export default {
 	_handlers: [],
 
 	/**
-	 * Push the current URL parameters to the history stack
-	 * and change the visible URL.
-	 * Note: this includes a workaround for IE8/IE9 that uses
-	 * the hash part instead of the search part.
+	 * Push or replace a history entry and change the visible URL.
 	 *
-	 * @param {object | string} params to append to the URL, can be either a string
-	 * or a map
-	 * @param {string} [url] URL to be used, otherwise the current URL will be used,
-	 * using the params as query string
-	 * @param {boolean} [replace] whether to replace instead of pushing
+	 * @param {object | string} [params] History state; also used to build the default query string
+	 * @param {string} [url] URL to use; defaults to the current path with params as the query string
+	 * @param {boolean} [replace] Whether to replace the current entry instead of pushing
 	 */
 	_pushState(params, url, replace) {
 		let strParams
@@ -36,60 +29,29 @@ export default {
 			strParams = OC.buildQueryString(params)
 		}
 
-		if (window.history.pushState) {
-			url = url || location.pathname + '?' + strParams
-			// Workaround for bug with SVG and window.history.pushState on Firefox < 51
-			// https://bugzilla.mozilla.org/show_bug.cgi?id=652991
-			const isFirefox = navigator.userAgent.toLowerCase().indexOf('firefox') > -1
-			if (isFirefox && parseInt(navigator.userAgent.split('/').pop()) < 51) {
-				const patterns = document.querySelectorAll('[fill^="url(#"], [stroke^="url(#"], [filter^="url(#invert"]')
-				for (let i = 0, ii = patterns.length, pattern; i < ii; i++) {
-					pattern = patterns[i]
-					// eslint-disable-next-line no-self-assign
-					pattern.style.fill = pattern.style.fill
-					// eslint-disable-next-line no-self-assign
-					pattern.style.stroke = pattern.style.stroke
-					pattern.removeAttribute('filter')
-					pattern.setAttribute('filter', 'url(#invert)')
-				}
-			}
-			if (replace) {
-				window.history.replaceState(params, '', url)
-			} else {
-				window.history.pushState(params, '', url)
-			}
+		url = url || location.pathname + '?' + strParams
+		if (replace) {
+			window.history.replaceState(params, '', url)
 		} else {
-			// use URL hash for IE8
-			window.location.hash = '?' + strParams
-			// inhibit next onhashchange that just added itself
-			// to the event queue
-			this._cancelPop = true
+			window.history.pushState(params, '', url)
 		}
 	},
 
 	/**
-	 * Push the current URL parameters to the history stack
-	 * and change the visible URL.
-	 * Note: this includes a workaround for IE8/IE9 that uses
-	 * the hash part instead of the search part.
+	 * Push a history entry and change the visible URL
 	 *
-	 * @param {object | string} params to append to the URL, can be either a string or a map
-	 * @param {string} [url] URL to be used, otherwise the current URL will be used, using the params as query string
+	 * @param {object | string} [params] History state; also used to build the default query string
+	 * @param {string} [url] URL to use; defaults to the current path with params as the query string
 	 */
 	pushState(params, url) {
 		this._pushState(params, url, false)
 	},
 
 	/**
-	 * Push the current URL parameters to the history stack
-	 * and change the visible URL.
-	 * Note: this includes a workaround for IE8/IE9 that uses
-	 * the hash part instead of the search part.
+	 * Replace the current history entry and change the visible URL.
 	 *
-	 * @param {object | string} params to append to the URL, can be either a string
-	 * or a map
-	 * @param {string} [url] URL to be used, otherwise the current URL will be used,
-	 * using the params as query string
+	 * @param {object | string} [params] History state; also used to build the default query string
+	 * @param {string} [url] URL to use; defaults to the current path with params as the query string
 	 */
 	replaceState(params, url) {
 		this._pushState(params, url, true)
@@ -98,15 +60,14 @@ export default {
 	/**
 	 * Add a popstate handler
 	 *
-	 * @param {Function} handler handler
+	 * @param {Function} handler Callback that receives the resolved history parameters
 	 */
 	addOnPopStateHandler(handler) {
 		this._handlers.push(handler)
 	},
 
 	/**
-	 * Parse a query string from the hash part of the URL.
-	 * (workaround for IE8 / IE9)
+	 * Extract the query string from the URL fragment.
 	 *
 	 * @return {string}
 	 */
@@ -117,41 +78,38 @@ export default {
 			return hash.substr(pos + 1)
 		}
 		if (hash.length) {
-			// remove hash sign
 			return hash.substr(1)
 		}
 		return ''
 	},
 
-	_decodeQuery(query) {
-		return query.replace(/\+/g, ' ')
-	},
-
 	/**
-	 * Parse the query/search part of the URL.
-	 * Also try and parse it from the URL hash (for IE8)
+	 * Parse parameters from the URL hash and query string.
+	 * Query-string parameters take precedence.
 	 *
 	 * @return {object} map of parameters
 	 */
 	parseUrlQuery() {
 		const query = this._parseHashQuery()
 		let params
-		// try and parse from URL hash first
+
 		if (query) {
-			params = OC.parseQueryString(this._decodeQuery(query))
+			params = OC.parseQueryString(query)
 		}
-		// else read from query attributes
+
 		return {
 			...(params || {}),
-			...OC.parseQueryString(this._decodeQuery(location.search)),
+			...OC.parseQueryString(location.search),
 		}
 	},
 
+	/**
+	 * Notify registered handlers using the history state, or URL parameters
+	 * if the state is absent. String states are parsed as query strings.
+	 *
+	 * @param {PopStateEvent} e Browser history event
+	 */
 	_onPopState(e) {
-		if (this._cancelPop) {
-			this._cancelPop = false
-			return
-		}
 		let params
 		if (!this._handlers.length) {
 			return
