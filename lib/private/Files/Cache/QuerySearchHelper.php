@@ -252,6 +252,9 @@ class QuerySearchHelper {
 		if (!$limitToHome) {
 			$mounts = $root->getMountsIn($path);
 			foreach ($mounts as $mount) {
+				if ($mount->getOption('hide_from_files', false)) {
+					continue;
+				}
 				$storage = $mount->getStorage();
 				if ($storage) {
 					$relativeMountPoint = ltrim(substr($mount->getMountPoint(), $rootLength), '/');

@@ -1488,7 +1488,8 @@ class View {
 	public function addSubMounts(FileInfo $info, $extOnly = false): void {
 		$mounts = Filesystem::getMountManager()->findIn($info->getPath());
 		$info->setSubMounts(array_filter($mounts, function (IMountPoint $mount) use ($extOnly) {
-			return !($extOnly && $mount instanceof SharedMount);
+			return !$mount->getOption('hide_from_files', false)
+				&& !($extOnly && $mount instanceof SharedMount);
 		}));
 	}
 
@@ -1571,6 +1572,9 @@ class View {
 
 		$dirLength = strlen($path);
 		foreach ($mounts as $mount) {
+			if ($mount->getOption('hide_from_files', false)) {
+				continue;
+			}
 			$mountPoint = $mount->getMountPoint();
 			$subStorage = $mount->getStorage();
 			if ($subStorage) {
@@ -1781,6 +1785,9 @@ class View {
 
 			$mounts = Filesystem::getMountManager()->findIn($this->fakeRoot);
 			foreach ($mounts as $mount) {
+				if ($mount->getOption('hide_from_files', false)) {
+					continue;
+				}
 				$mountPoint = $mount->getMountPoint();
 				$storage = $mount->getStorage();
 				if ($storage) {
