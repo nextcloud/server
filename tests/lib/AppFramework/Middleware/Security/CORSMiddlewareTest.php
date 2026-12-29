@@ -13,12 +13,18 @@ use OC\AppFramework\Middleware\Security\CORSMiddleware;
 use OC\AppFramework\Middleware\Security\Exceptions\SecurityException;
 use OC\AppFramework\Utility\ControllerMethodReflector;
 use OC\Authentication\Exceptions\PasswordLoginForbiddenException;
+use OC\Authentication\Token\PublicKeyToken;
+use OC\Authentication\Token\TokenScopes;
+use OC\Lockdown\LockdownManager;
+use OC\Security\CORS\OriginPolicy;
 use OC\User\Session;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\Response;
+use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IRequest;
 use OCP\IRequestId;
+use OCP\ISession;
 use OCP\Security\Bruteforce\IThrottler;
 use OCP\Server;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -32,6 +38,8 @@ class CORSMiddlewareTest extends \Test\TestCase {
 	private CORSMiddlewareController $controller;
 	private LoggerInterface $logger;
 
+	private const LISTED = 'https://app.example.com';
+
 	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
@@ -42,6 +50,36 @@ class CORSMiddlewareTest extends \Test\TestCase {
 		$this->controller = new CORSMiddlewareController(
 			'test',
 			$this->createMock(IRequest::class)
+		);
+	}
+
+	/**
+	 * @param list<string> $origins the allowed origins
+	 * @param array|null $tokenScope the token's scope blob, null for a browser session or no login
+	 */
+	private function middleware(Request $request, array $origins = [], ?array $tokenScope = null): CORSMiddleware {
+		$appConfig = $this->createMock(IAppConfig::class);
+		$appConfig->method('getValueArray')->willReturn($origins);
+		$lockdownManager = new LockdownManager(fn () => $this->createMock(ISession::class), new TokenScopes());
+		if ($tokenScope !== null) {
+			$token = new PublicKeyToken();
+			$token->setScope($tokenScope);
+			$lockdownManager->setToken($token);
+		}
+		return new CORSMiddleware($request, $this->reflector, $this->session, $this->throttler, new OriginPolicy($appConfig), $lockdownManager);
+	}
+
+	private function crossOriginRequest(string $origin): Request {
+		return new Request(
+			['server' => [
+				'HTTP_ORIGIN' => $origin,
+				'HTTP_HOST' => 'cloud.example.com',
+				'HTTPS' => 'on',
+				'PHP_AUTH_USER' => 'user',
+				'PHP_AUTH_PW' => 'app-password',
+			]],
+			$this->createMock(IRequestId::class),
+			$this->createMock(IConfig::class)
 		);
 	}
 
@@ -64,7 +102,7 @@ class CORSMiddlewareTest extends \Test\TestCase {
 			$this->createMock(IConfig::class)
 		);
 		$this->reflector->reflect($this->controller, $method);
-		$middleware = new CORSMiddleware($request, $this->reflector, $this->session, $this->throttler);
+		$middleware = $this->middleware($request);
 
 		$response = $middleware->afterController($this->controller, $method, new Response());
 		$headers = $response->getHeaders();
@@ -82,7 +120,7 @@ class CORSMiddlewareTest extends \Test\TestCase {
 			$this->createMock(IConfig::class)
 		);
 		$this->reflector->reflect($this->controller, __FUNCTION__);
-		$middleware = new CORSMiddleware($request, $this->reflector, $this->session, $this->throttler);
+		$middleware = $this->middleware($request);
 
 		$response = $middleware->afterController($this->controller, __FUNCTION__, new Response());
 		$headers = $response->getHeaders();
@@ -104,7 +142,7 @@ class CORSMiddlewareTest extends \Test\TestCase {
 			$this->createMock(IConfig::class)
 		);
 		$this->reflector->reflect($this->controller, $method);
-		$middleware = new CORSMiddleware($request, $this->reflector, $this->session, $this->throttler);
+		$middleware = $this->middleware($request);
 
 		$response = $middleware->afterController($this->controller, $method, new Response());
 		$headers = $response->getHeaders();
@@ -132,7 +170,7 @@ class CORSMiddlewareTest extends \Test\TestCase {
 			$this->createMock(IConfig::class)
 		);
 		$this->reflector->reflect($this->controller, $method);
-		$middleware = new CORSMiddleware($request, $this->reflector, $this->session, $this->throttler, $this->logger);
+		$middleware = $this->middleware($request);
 
 		$response = new Response();
 		$response->addHeader('AcCess-control-Allow-Credentials ', 'TRUE');
@@ -156,7 +194,7 @@ class CORSMiddlewareTest extends \Test\TestCase {
 			$this->createMock(IConfig::class)
 		);
 		$this->reflector->reflect($this->controller, $method);
-		$middleware = new CORSMiddleware($request, $this->reflector, $this->session, $this->throttler, $this->logger);
+		$middleware = $this->middleware($request);
 		$this->session->expects($this->once())
 			->method('isLoggedIn')
 			->willReturn(false);
@@ -188,7 +226,7 @@ class CORSMiddlewareTest extends \Test\TestCase {
 			$this->createMock(IConfig::class)
 		);
 		$this->reflector->reflect($this->controller, $method);
-		$middleware = new CORSMiddleware($request, $this->reflector, $this->session, $this->throttler);
+		$middleware = $this->middleware($request);
 		$this->session->expects($this->once())
 			->method('isLoggedIn')
 			->willReturn(true);
@@ -227,7 +265,7 @@ class CORSMiddlewareTest extends \Test\TestCase {
 			->with($this->equalTo('user'), $this->equalTo('pass'))
 			->willReturn(true);
 		$this->reflector->reflect($this->controller, $method);
-		$middleware = new CORSMiddleware($request, $this->reflector, $this->session, $this->throttler);
+		$middleware = $this->middleware($request);
 
 		$middleware->beforeController($this->controller, $method);
 	}
@@ -258,7 +296,7 @@ class CORSMiddlewareTest extends \Test\TestCase {
 			->with($this->equalTo('user'), $this->equalTo('pass'))
 			->willThrowException(new PasswordLoginForbiddenException);
 		$this->reflector->reflect($this->controller, $method);
-		$middleware = new CORSMiddleware($request, $this->reflector, $this->session, $this->throttler);
+		$middleware = $this->middleware($request);
 
 		$middleware->beforeController($this->controller, $method);
 	}
@@ -289,7 +327,7 @@ class CORSMiddlewareTest extends \Test\TestCase {
 			->with($this->equalTo('user'), $this->equalTo('pass'))
 			->willReturn(false);
 		$this->reflector->reflect($this->controller, $method);
-		$middleware = new CORSMiddleware($request, $this->reflector, $this->session, $this->throttler);
+		$middleware = $this->middleware($request);
 
 		$middleware->beforeController($this->controller, $method);
 	}
@@ -304,7 +342,7 @@ class CORSMiddlewareTest extends \Test\TestCase {
 			$this->createMock(IConfig::class)
 		);
 		$this->reflector->reflect($this->controller, __FUNCTION__);
-		$middleware = new CORSMiddleware($request, $this->reflector, $this->session, $this->throttler);
+		$middleware = $this->middleware($request);
 		$response = $middleware->afterException($this->controller, __FUNCTION__, new SecurityException('A security exception'));
 
 		$expected = new JSONResponse(['message' => 'A security exception'], 500);
@@ -321,7 +359,7 @@ class CORSMiddlewareTest extends \Test\TestCase {
 			$this->createMock(IConfig::class)
 		);
 		$this->reflector->reflect($this->controller, __FUNCTION__);
-		$middleware = new CORSMiddleware($request, $this->reflector, $this->session, $this->throttler);
+		$middleware = $this->middleware($request);
 		$response = $middleware->afterException($this->controller, __FUNCTION__, new SecurityException('A security exception', 501));
 
 		$expected = new JSONResponse(['message' => 'A security exception'], 501);
@@ -341,7 +379,89 @@ class CORSMiddlewareTest extends \Test\TestCase {
 			$this->createMock(IConfig::class)
 		);
 		$this->reflector->reflect($this->controller, __FUNCTION__);
-		$middleware = new CORSMiddleware($request, $this->reflector, $this->session, $this->throttler);
+		$middleware = $this->middleware($request);
 		$middleware->afterException($this->controller, __FUNCTION__, new \Exception('A regular exception'));
+	}
+
+	public static function dataListedOrigin(): array {
+		return [
+			'scoped token' => [[TokenScopes::KEY => ['files']], null],
+			'full-access token' => [[], 403],
+			'browser session' => [null, 403],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataListedOrigin')]
+	public function testListedOriginNeedsScopedToken(?array $tokenScope, ?int $refusedWith): void {
+		$this->session->method('isLoggedIn')->willReturn(true);
+		$this->session->method('logClientIn')->willReturn(true);
+		$this->reflector->reflect($this->controller, 'testSetCORSAPIHeaderAttribute');
+		$middleware = $this->middleware($this->crossOriginRequest(self::LISTED), [self::LISTED], $tokenScope);
+
+		if ($refusedWith !== null) {
+			$this->expectException(SecurityException::class);
+			$this->expectExceptionCode($refusedWith);
+		}
+		$middleware->beforeController($this->controller, 'testSetCORSAPIHeaderAttribute');
+
+		$headers = $middleware->afterController($this->controller, 'testSetCORSAPIHeaderAttribute', new Response())->getHeaders();
+		$this->assertSame(self::LISTED, $headers['Access-Control-Allow-Origin']);
+		$this->assertSame('Origin', $headers['Vary']);
+		$this->assertArrayNotHasKey('Access-Control-Allow-Credentials', $headers);
+	}
+
+	public function testUnlistedOriginIsProcessedWithoutHeader(): void {
+		$this->session->method('isLoggedIn')->willReturn(true);
+		$this->session->method('logClientIn')->willReturn(true);
+		$this->reflector->reflect($this->controller, 'testSetCORSAPIHeaderAttribute');
+		$middleware = $this->middleware($this->crossOriginRequest('https://evil.test'), [self::LISTED]);
+
+		$middleware->beforeController($this->controller, 'testSetCORSAPIHeaderAttribute');
+
+		$headers = $middleware->afterController($this->controller, 'testSetCORSAPIHeaderAttribute', new Response())->getHeaders();
+		$this->assertArrayNotHasKey('Access-Control-Allow-Origin', $headers);
+		$this->assertSame('Origin', $headers['Vary']);
+	}
+
+	public function testAnonymousPublicPageFromListedOrigin(): void {
+		$this->session->method('isLoggedIn')->willReturn(false);
+		$this->session->expects($this->never())->method('logClientIn');
+		$this->reflector->reflect($this->controller, 'testNoCORSAttributeOnAnonymousPublicPageAttribute');
+		$middleware = $this->middleware($this->crossOriginRequest(self::LISTED), [self::LISTED]);
+
+		$middleware->beforeController($this->controller, 'testNoCORSAttributeOnAnonymousPublicPageAttribute');
+
+		$headers = $middleware->afterController($this->controller, 'testNoCORSAttributeOnAnonymousPublicPageAttribute', new Response())->getHeaders();
+		$this->assertSame(self::LISTED, $headers['Access-Control-Allow-Origin']);
+	}
+
+	public function testErrorResponseCarriesHeader(): void {
+		$this->reflector->reflect($this->controller, 'testSetCORSAPIHeaderAttribute');
+		$middleware = $this->middleware($this->crossOriginRequest(self::LISTED), [self::LISTED]);
+
+		// The dispatcher passes responses from afterException through afterController
+		$response = $middleware->afterException($this->controller, 'testSetCORSAPIHeaderAttribute', new SecurityException('denied', 403));
+		$headers = $middleware->afterController($this->controller, 'testSetCORSAPIHeaderAttribute', $response)->getHeaders();
+		$this->assertSame(self::LISTED, $headers['Access-Control-Allow-Origin']);
+	}
+
+	public static function dataPreflightOfApiController(): array {
+		return [
+			'nothing listed' => [[], 'https://evil.test', true],
+			'listed' => [[self::LISTED], self::LISTED, true],
+			'unlisted' => [[self::LISTED], 'https://evil.test', false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataPreflightOfApiController')]
+	public function testPreflightOfApiController(array $origins, string $origin, bool $keepsHeader): void {
+		$this->reflector->reflect($this->controller, 'testNoAnnotationNoCORSHEADER');
+		$middleware = $this->middleware($this->crossOriginRequest($origin), $origins);
+		// What ApiController::preflightedCors() returns
+		$response = new Response();
+		$response->addHeader('Access-Control-Allow-Origin', $origin);
+
+		$headers = $middleware->afterController($this->controller, 'testNoAnnotationNoCORSHEADER', $response)->getHeaders();
+		$this->assertSame($keepsHeader, isset($headers['Access-Control-Allow-Origin']));
 	}
 }
