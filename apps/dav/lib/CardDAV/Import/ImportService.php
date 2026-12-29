@@ -16,6 +16,7 @@ use OCA\DAV\CardDAV\CardDavBackend;
 use OCP\Contacts\ContactsImportOptions;
 use Sabre\VObject\Component\VCard;
 use Sabre\VObject\Node;
+use Sabre\VObject\ParseException;
 use Sabre\VObject\Reader;
 use Sabre\VObject\UUIDUtil;
 
@@ -53,7 +54,7 @@ class ImportService {
 	 *
 	 * @param resource $source
 	 *
-	 * @return Generator<int|string, VCard|array{VCARD: int}, mixed, void>
+	 * @return Generator<int|string, VCard|ImportObjectEvent|array{VCARD: int}, mixed, void>
 	 */
 	public function importText($source, ?ContactsImportOptions $options = null): Generator {
 		if (!is_resource($source)) {
@@ -73,8 +74,19 @@ class ImportService {
 			// extract all instances of component and unserialize to object
 			$instance = $instances[0];
 			$sObjectContents = $importer->extract($instance[2], $instance[3]);
-			/** @var VCard $vObject */
-			$vObject = Reader::read($sObjectContents);
+			try {
+				$vObject = Reader::read($sObjectContents);
+				if (!$vObject instanceof VCard) {
+					throw new ParseException('Expected a vCard component');
+				}
+			} catch (ParseException $e) {
+				yield new ImportObjectEvent(
+					identifier: null,
+					disposition: ImportDisposition::Error,
+					errors: ['vCard at byte ' . $instance[2] . ': ' . $e->getMessage()],
+				);
+				continue;
+			}
 			yield $vObject;
 		}
 	}
@@ -86,7 +98,7 @@ class ImportService {
 	 *
 	 * @param resource $source
 	 * @param ContactsImportOptions $options
-	 * @param callable $generator<ContactsImportOptions>: Generator<VCard>
+	 * @param callable $generator<ContactsImportOptions>: Generator<VCard|ImportObjectEvent>
 	 *
 	 * @return Generator<int, ImportEvent>
 	 */
@@ -97,6 +109,13 @@ class ImportService {
 				yield new ImportCountEvent(
 					vcard: $value['VCARD'] ?? 0,
 				);
+				continue;
+			}
+			if ($value instanceof ImportObjectEvent) {
+				yield $value;
+				if ($options->getErrors() === $options::ERROR_FAIL) {
+					return;
+				}
 				continue;
 			}
 			$vObject = $value;
