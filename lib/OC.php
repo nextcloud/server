@@ -1399,6 +1399,13 @@ class OC {
 	 * @internal
 	 */
 	public static function handleRequests(callable $handler): void {
+		$handler = static function () use ($handler): void {
+			$handler();
+			if (isset(self::$server)) {
+				self::$server->runDeferredFunctions();
+			}
+		};
+
 		if (function_exists('frankenphp_handle_request') && isset($_SERVER['FRANKENPHP_WORKER']) && $_SERVER['FRANKENPHP_WORKER'] === '1') {
 			$maxRequests = (int)($_SERVER['MAX_REQUESTS'] ?? 0);
 			for ($nbRequests = 0; !$maxRequests || $nbRequests < $maxRequests; ++$nbRequests) {

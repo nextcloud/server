@@ -1090,7 +1090,7 @@ class Manager implements IManager {
 	}
 
 	#[\Override]
-	public function scheduleTask(Task $task): void {
+	public function scheduleTask(Task $task, bool $deferred = false): void {
 		if (!$this->checkGuestAccess($task->getUserId())) {
 			throw new PreConditionNotMetException('Access to this resource is forbidden for guests.');
 		}
@@ -1105,6 +1105,10 @@ class Manager implements IManager {
 		$provider = $this->getPreferredProvider($task->getTaskTypeId());
 		if ($provider instanceof ISynchronousProvider) {
 			$this->jobList->add(SynchronousBackgroundJob::class, null);
+			$taskId = $task->getId();
+			if ($deferred && $taskId !== null) {
+				$this->serverContainer->get(DeferredTaskRunner::class)->add($taskId);
+			}
 		}
 		if ($provider instanceof ITriggerableProvider) {
 			try {

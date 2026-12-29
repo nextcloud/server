@@ -13,6 +13,7 @@ use OC\Accounts\AccountManager;
 use OC\Activity\EventMerger;
 use OC\App\AppManager;
 use OC\AppFramework\Bootstrap\Coordinator;
+use OC\AppFramework\Http\Output;
 use OC\AppFramework\Http\Request;
 use OC\AppFramework\Http\RequestId;
 use OC\AppFramework\Services\AppConfig;
@@ -171,6 +172,7 @@ use OCP\Accounts\IAccountManager;
 use OCP\Activity\IEventMerger;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Http\Events\BeforeTemplateRenderedEvent;
+use OCP\AppFramework\Http\IOutput;
 use OCP\AppFramework\Utility\IControllerMethodReflector;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Authentication\LoginCredentials\IStore;
@@ -314,6 +316,8 @@ use Psr\Log\LoggerInterface;
  */
 class Server extends ServerContainer {
 	private array $shutdownFunctions = [];
+	/** @var list<callable(): void> */
+	private array $deferredFunctions = [];
 
 	public function __construct(
 		private string $webRoot,
@@ -330,6 +334,7 @@ class Server extends ServerContainer {
 	 */
 	public function reset(): void {
 		$this->shutdown();
+		$this->deferredFunctions = [];
 		parent::__construct();
 		$this->runInitialRegistrations();
 	}
@@ -1104,6 +1109,7 @@ class Server extends ServerContainer {
 		$this->registerAlias(IAvailabilityCoordinator::class, AvailabilityCoordinator::class);
 		$this->registerAlias(IDeclarativeManager::class, DeclarativeManager::class);
 		$this->registerAlias(\OCP\TaskProcessing\IManager::class, \OC\TaskProcessing\Manager::class);
+		$this->registerService(IOutput::class, fn (): IOutput => new Output($this->webRoot));
 		$this->registerAlias(IRemoteAddress::class, RemoteAddress::class);
 		$this->registerAlias(\OCP\Security\Ip\IFactory::class, \OC\Security\Ip\Factory::class);
 		$this->registerAlias(IRichTextFormatter::class, RichTextFormatter::class);
@@ -1194,5 +1200,27 @@ class Server extends ServerContainer {
 			$shutdownFunction();
 		}
 		$this->shutdownFunctions = [];
+	}
+
+	/**
+	 * Register a function to run once the current web request was handled. It is
+	 * skipped when the request ends with exit(), and never runs on the command line.
+	 *
+	 * @param callable(): void $function
+	 */
+	public function registerDeferredFunction(callable $function): void {
+		$this->deferredFunctions[] = $function;
+	}
+
+	public function runDeferredFunctions(): void {
+		$functions = $this->deferredFunctions;
+		$this->deferredFunctions = [];
+		foreach ($functions as $function) {
+			try {
+				$function();
+			} catch (\Throwable $e) {
+				$this->get(LoggerInterface::class)->error('Deferred function failed', ['app' => 'core', 'exception' => $e]);
+			}
+		}
 	}
 }

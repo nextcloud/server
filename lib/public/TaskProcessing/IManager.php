@@ -68,13 +68,17 @@ interface IManager {
 
 	/**
 	 * @param Task $task The task to run
+	 * @param bool $deferred Try to run the task in this process once the response was sent to the client.
+	 *                       Only for short tasks with a synchronous provider. The task is left to the
+	 *                       worker or background job when that is not possible.
 	 * @throws PreConditionNotMetException If no or not the requested provider was registered but this method was still called
 	 * @throws ValidationException the given task input didn't pass validation against the task type's input shape and/or the providers optional input shape specs, or the specified webhook didn't pass validation
 	 * @throws Exception storing the task in the database failed
 	 * @throws UnauthorizedException the user scheduling the task does not have access to the files used in the input
 	 * @since 30.0.0
+	 * @since 36.0.0 Added the `deferred` argument
 	 */
-	public function scheduleTask(Task $task): void;
+	public function scheduleTask(Task $task, bool $deferred = false): void;
 
 	/**
 	 * Run the task and return the finished task
