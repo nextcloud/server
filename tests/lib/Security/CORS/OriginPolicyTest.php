@@ -83,6 +83,57 @@ class OriginPolicyTest extends TestCase {
 		$this->assertSame($expected, $this->policy($origins, $publicShares)->isAllowedForPublicShares($origin));
 	}
 
+	public static function dataNormalize(): array {
+		return [
+			'empty' => [[], []],
+			'any' => [['*'], ['*']],
+			'exact' => [['https://app.example.com'], ['https://app.example.com']],
+			'case, whitespace, trailing slash' => [[' HTTPS://App.Example.com/ '], ['https://app.example.com']],
+			'path, query, fragment' => [['https://app.example.com/a/b?c#d'], ['https://app.example.com']],
+			'default ports' => [['https://app.example.com:443', 'http://app.example.com:80'], ['http://app.example.com', 'https://app.example.com']],
+			'other port' => [['https://app.example.com:8443'], ['https://app.example.com:8443']],
+			'IPv6' => [['http://[::1]:8090'], ['http://[::1]:8090']],
+			'wildcard' => [['https://*.example.com:8443/'], ['https://*.example.com:8443']],
+			'deduplicated and sorted' => [['https://b.test', 'https://a.test', 'https://B.test'], ['https://a.test', 'https://b.test']],
+		];
+	}
+
+	#[DataProvider('dataNormalize')]
+	public function testNormalize(array $origins, array $expected): void {
+		$this->assertSame($expected, $this->policy([])->normalize($origins));
+	}
+
+	public static function dataNormalizeRefuses(): array {
+		return [
+			'empty string' => [''],
+			'not a string' => [['https://app.example.com']],
+			'null' => ['null'],
+			'host only' => ['app.example.com'],
+			'other scheme' => ['ftp://app.example.com'],
+			'extension' => ['moz-extension://abc'],
+			'userinfo' => ['https://user@app.example.com'],
+			'password' => ['https://user:pass@app.example.com'],
+			'wildcard in the middle' => ['https://app.*.example.com'],
+			'wildcard in a label' => ['https://a*.example.com'],
+			'wildcard only' => ['https://*'],
+			'wildcard on a top-level domain' => ['https://*.com'],
+			'wildcard on an IP address' => ['http://*.[::1]'],
+			'invalid host' => ['https://a b.example.com'],
+			'invalid port' => ['https://app.example.com:99999'],
+		];
+	}
+
+	#[DataProvider('dataNormalizeRefuses')]
+	public function testNormalizeRefuses(mixed $entry): void {
+		$this->expectException(\InvalidArgumentException::class);
+		$this->policy([])->normalize(['https://ok.example.com', $entry]);
+	}
+
+	public function testNormalizeRefusesTooMany(): void {
+		$this->expectException(\InvalidArgumentException::class);
+		$this->policy([])->normalize(array_map(fn (int $i) => "https://app$i.example.com", range(0, OriginPolicy::MAX_ORIGINS)));
+	}
+
 	public static function dataCrossOrigin(): array {
 		return [
 			'no header' => ['', null],
