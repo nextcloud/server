@@ -2058,6 +2058,89 @@ EOD;
 		self::assertSame(0, $deleted);
 	}
 
+	/**
+	 * @throws \OCP\DB\Exception
+	 * @throws \Sabre\DAV\Exception\BadRequest
+	 */
+	public function testGetChangesForCalendarReportsRecreatedObjectAsAdded(): void {
+		$calendarId = $this->createTestCalendar();
+		$syncToken = $this->backend->getChangesForCalendar($calendarId, '', 1)['syncToken'];
+
+		$uri = static::getUniqueID('calobj');
+		$calData = <<<EOD
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:Nextcloud Calendar
+BEGIN:VEVENT
+UID:47d15e3ec7
+DTSTAMP;VALUE=DATE-TIME:20130910T125139Z
+SUMMARY:Test Event
+DTSTART;VALUE=DATE-TIME:20130912T130000Z
+DTEND;VALUE=DATE-TIME:20130912T140000Z
+END:VEVENT
+END:VCALENDAR
+EOD;
+
+		$this->backend->createCalendarObject($calendarId, $uri, $calData);
+		$this->backend->deleteCalendarObject($calendarId, $uri);
+		$this->backend->createCalendarObject($calendarId, $uri, $calData);
+
+		$changes = $this->backend->getChangesForCalendar($calendarId, $syncToken, 100);
+		$this->assertSame([$uri], $changes['added']);
+		$this->assertSame([], $changes['modified']);
+		$this->assertNotContains($uri, $changes['deleted']);
+	}
+
+	/**
+	 * @throws \OCP\DB\Exception
+	 * @throws \Sabre\DAV\Exception\BadRequest
+	 */
+	public function testGetChangesForCalendarReturnsOneLatestOperationPerUri(): void {
+		$calendarId = $this->createTestCalendar();
+		$syncToken = $this->backend->getChangesForCalendar($calendarId, '', 1)['syncToken'];
+
+		$calDataModified = <<<EOD
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:Nextcloud Calendar
+BEGIN:VEVENT
+UID:47d15e3ec8
+DTSTAMP;VALUE=DATE-TIME:20130910T125139Z
+SUMMARY:Test Event
+DTSTART;VALUE=DATE-TIME:20130912T130000Z
+DTEND;VALUE=DATE-TIME:20130912T140000Z
+END:VEVENT
+END:VCALENDAR
+EOD;
+		$calDataDeleted = <<<EOD
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:Nextcloud Calendar
+BEGIN:VEVENT
+UID:47d15e3ec9
+DTSTAMP;VALUE=DATE-TIME:20130910T125139Z
+SUMMARY:Test Event
+DTSTART;VALUE=DATE-TIME:20130912T130000Z
+DTEND;VALUE=DATE-TIME:20130912T140000Z
+END:VEVENT
+END:VCALENDAR
+EOD;
+
+		$uriModified = static::getUniqueID('calobj');
+		$uriDeleted = static::getUniqueID('calobj');
+		// several changes per uri, the latest one must win
+		$this->backend->createCalendarObject($calendarId, $uriModified, $calDataModified);
+		$this->backend->updateCalendarObject($calendarId, $uriModified, $calDataModified);
+		$this->backend->updateCalendarObject($calendarId, $uriModified, $calDataModified);
+		$this->backend->createCalendarObject($calendarId, $uriDeleted, $calDataDeleted);
+		$this->backend->deleteCalendarObject($calendarId, $uriDeleted);
+
+		$changes = $this->backend->getChangesForCalendar($calendarId, $syncToken, 100);
+		$this->assertSame([], $changes['added']);
+		$this->assertSame([$uriModified], $changes['modified']);
+		$this->assertSame([$uriDeleted], $changes['deleted']);
+	}
+
 	public function testSearchAndExpandRecurrences(): void {
 		$calendarId = $this->createTestCalendar();
 		$calendarInfo = [
