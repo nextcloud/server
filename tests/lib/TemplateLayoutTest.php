@@ -19,6 +19,7 @@ use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\INavigationManager;
 use OCP\IRequest;
+use OCP\IUser;
 use OCP\IUserSession;
 use OCP\ServerVersion;
 use OCP\Template\ITemplate;
@@ -204,5 +205,51 @@ class TemplateLayoutTest extends \Test\TestCase {
 		self::assertContains('core/js/unified-search', \OC_Util::$styles);
 		self::assertNotContains('core/css/unified-search', \OC_Util::$styles);
 		self::assertNotContains('core/css/legacy-unified-search', \OC_Util::$styles);
+	}
+
+	public static function dataUserLayoutProvidesHasCustomAppOrder(): array {
+		return [
+			'no saved order' => ['[]', false],
+			'custom order' => ['{"files":{"order":0,"app":"files"}}', true],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataUserLayoutProvidesHasCustomAppOrder')]
+	public function testUserLayoutProvidesHasCustomAppOrder(string $appOrder, bool $expected): void {
+		\OC_Util::$styles = [];
+		self::invokePrivate(Util::class, 'scripts', [[]]);
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('alice');
+		$user->method('getDisplayName')->willReturn('Alice');
+
+		$userSession = $this->createMock(IUserSession::class);
+		$userSession->method('getUser')->willReturn($user);
+
+		$this->overwriteService(AppStoreLinkVisibility::class, $this->createMock(AppStoreLinkVisibility::class));
+		$this->overwriteService(IUserSession::class, $userSession);
+
+		$this->config->method('getSystemValueBool')
+			->willReturnCallback(fn (string $key, bool $default) => $key === 'installed' ? false : $default);
+		$this->config->method('getSystemValueString')
+			->willReturnArgument(1);
+		$this->config->method('getUserValue')
+			->willReturnCallback(fn (string $uid, string $app, string $key, mixed $default) => $key === 'apporder' ? $appOrder : $default);
+		$this->request->method('getPathInfo')
+			->willReturn('/apps/files/');
+		$this->navigationManager->method('getAll')
+			->willReturn([]);
+		$this->templateManager->method('getTemplate')
+			->willReturn($this->createMock(ITemplate::class));
+
+		$provided = [];
+		$this->initialState->method('provideInitialState')
+			->willReturnCallback(function (string $app, string $key, mixed $data) use (&$provided): void {
+				$provided[$app . '/' . $key] = $data;
+			});
+
+		$this->createTemplateLayout()->getPageTemplate(TemplateResponse::RENDER_AS_USER, '');
+
+		self::assertSame($expected, $provided['core/hasCustomAppOrder'] ?? null);
 	}
 }

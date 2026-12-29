@@ -50,7 +50,6 @@
 
 	<UserSectionHotkeys />
 	<UserSectionToastTimeout />
-	<UserSectionAppMenu />
 </template>
 
 <script setup lang="ts">
@@ -65,7 +64,6 @@ import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwit
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
 import ThemeList from '../components/ThemeList.vue'
-import UserSectionAppMenu from '../components/UserSectionAppMenu.vue'
 import UserSectionBackground from '../components/UserSectionBackground.vue'
 import UserSectionHotkeys from '../components/UserSectionHotkeys.vue'
 import UserSectionPrimaryColor from '../components/UserSectionPrimaryColor.vue'
