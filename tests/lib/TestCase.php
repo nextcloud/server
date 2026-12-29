@@ -235,9 +235,9 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 	}
 
 	/**
-	 * Sets a system config value for the duration of the test, restoring the
-	 * previous one in tearDown. System config is persisted to config.php, so a
-	 * leaked value would outlive the whole run.
+	 * Sets a system config value for the duration of the test, or removes the
+	 * key if the value is null. tearDown restores the previous value because
+	 * system config changes persist in config.php across test runs.
 	 */
 	protected function overwriteSystemConfig(string $key, mixed $value): void {
 		$config = Server::get(IConfig::class);
@@ -246,7 +246,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 			$this->systemConfigValues[$key] = $config->getSystemValue($key, null);
 		}
 
-		$config->setSystemValue($key, $value);
+		$config->setSystemValues([$key => $value]);
 	}
 
 	public function restoreAllSystemConfig(): void {

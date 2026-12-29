@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\DAV\Tests\unit;
 
+use OCA\DAV\Connector\Sabre\PropfindCompressionPlugin;
 use OCA\DAV\Server;
 use OCP\IRequest;
 
@@ -20,6 +21,18 @@ use OCP\IRequest;
  */
 #[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class ServerTest extends \Test\TestCase {
+
+	#[\PHPUnit\Framework\Attributes\TestWith([null, true], 'enabled by default')]
+	#[\PHPUnit\Framework\Attributes\TestWith([true, true], 'explicitly enabled')]
+	#[\PHPUnit\Framework\Attributes\TestWith([false, false], 'explicitly disabled')]
+	public function testPropfindCompressionRegistration(?bool $configured, bool $expected): void {
+		$this->overwriteSystemConfig('compression.enabled', $configured);
+		$this->loginAsUser('admin');
+
+		$server = new Server($this->createMock(IRequest::class), '/');
+
+		$this->assertSame($expected, $server->server->getPlugin(PropfindCompressionPlugin::class) !== null);
+	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'providesUris')]
 	public function test(string $uri, array $plugins): void {
