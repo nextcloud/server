@@ -119,7 +119,9 @@ function chunkify(t) {
  * @namespace OC.Util
  */
 export default {
-
+	/**
+	 * @deprecated 36.0.0 - Use your app's router or native browser APIs instead.
+	 */
 	History,
 
 	/**
