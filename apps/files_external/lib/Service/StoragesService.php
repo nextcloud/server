@@ -263,8 +263,6 @@ abstract class StoragesService {
 	 * @param array|null $applicableUsers users for which to mount the storage
 	 * @param array|null $applicableGroups groups for which to mount the storage
 	 * @param int|null $priority priority
-	 *
-	 * @return StorageConfig
 	 */
 	public function createStorage(
 		string $mountPoint,

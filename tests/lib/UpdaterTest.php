@@ -25,9 +25,6 @@ class UpdaterTest extends TestCase {
 		$this->updater = $this->createInstanceWithMocks(Updater::class);
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function versionCompatibilityTestData(): array {
 		return [
 			// Upgrade with invalid version
@@ -77,9 +74,6 @@ class UpdaterTest extends TestCase {
 		$this->assertSame($result, $this->updater->isUpgradePossible($oldVersion, $newVersion, $allowedVersions));
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function majorUpgradeTestData(): array {
 		return [
 			// Same major version

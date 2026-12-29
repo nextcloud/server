@@ -92,7 +92,6 @@ class Auth implements BackendInterface {
 	 *
 	 * @param RequestInterface $request
 	 * @param ResponseInterface $response
-	 * @return void
 	 */
 	public function challenge(RequestInterface $request, ResponseInterface $response): void {
 		// TODO: Implement challenge() method.

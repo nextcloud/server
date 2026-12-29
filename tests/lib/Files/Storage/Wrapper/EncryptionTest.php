@@ -810,8 +810,6 @@ class EncryptionTest extends Storage {
 
 	/**
 	 * data provider for testCopyTesting() and dataTestCopyAndRename()
-	 *
-	 * @return array
 	 */
 	public static function dataTestCopyAndRename(): array {
 		return [

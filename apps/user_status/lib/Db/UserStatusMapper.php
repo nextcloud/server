@@ -90,7 +90,6 @@ class UserStatusMapper extends QBMapper {
 	/**
 	 * @param int|null $limit
 	 * @param int|null $offset
-	 * @return array
 	 */
 	public function findAllRecent(?int $limit = null, ?int $offset = null): array {
 		$qb = $this->db->getQueryBuilder();
@@ -122,7 +121,6 @@ class UserStatusMapper extends QBMapper {
 
 	/**
 	 * @param string $userId
-	 * @return UserStatus
 	 * @throws DoesNotExistException
 	 */
 	public function findByUserId(string $userId, bool $isBackup = false): UserStatus {
@@ -137,7 +135,6 @@ class UserStatusMapper extends QBMapper {
 
 	/**
 	 * @param array $userIds
-	 * @return array
 	 */
 	public function findByUserIds(array $userIds): array {
 		$qb = $this->db->getQueryBuilder();
@@ -323,7 +320,6 @@ class UserStatusMapper extends QBMapper {
 
 	/**
 	 * @param string $userId
-	 * @return bool
 	 * @throws \OCP\DB\Exception
 	 */
 	public function createBackupStatus(string $userId): bool {

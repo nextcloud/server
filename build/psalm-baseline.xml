@@ -699,7 +699,7 @@
 				VObject\Reader::OPTION_FORGIVING)]]></code>
     </LessSpecificReturnStatement>
     <MoreSpecificReturnType>
-      <code><![CDATA[VObject\Component\VCalendar|null]]></code>
+      <code><![CDATA[?VObject\Component\VCalendar]]></code>
       <code><![CDATA[VObject\Component\VEvent[]]]></code>
     </MoreSpecificReturnType>
     <UndefinedMagicPropertyFetch>

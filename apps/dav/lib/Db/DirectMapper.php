@@ -23,7 +23,6 @@ class DirectMapper extends QBMapper {
 
 	/**
 	 * @param string $token
-	 * @return Direct
 	 * @throws DoesNotExistException
 	 */
 	public function getByToken(string $token): Direct {

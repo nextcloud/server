@@ -27,9 +27,6 @@ class SessionStorageTest extends \Test\TestCase {
 		$this->sessionStorage = new SessionStorage($this->session);
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function getTokenDataProvider(): array {
 		return [
 			[

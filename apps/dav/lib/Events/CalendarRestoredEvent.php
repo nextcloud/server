@@ -31,7 +31,6 @@ class CalendarRestoredEvent extends Event {
 	}
 
 	/**
-	 * @return int
 	 * @since 22.0.0
 	 */
 	public function getCalendarId(): int {
@@ -39,7 +38,6 @@ class CalendarRestoredEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 22.0.0
 	 */
 	public function getCalendarData(): array {
@@ -47,7 +45,6 @@ class CalendarRestoredEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 22.0.0
 	 */
 	public function getShares(): array {

@@ -23,7 +23,6 @@ class Version1012Date20190808122342 extends SimpleMigrationStep {
 	 * @param IOutput $output
 	 * @param \Closure $schemaClosure The `\Closure` returns a `ISchemaWrapper`
 	 * @param array $options
-	 * @return null|ISchemaWrapper
 	 * @since 17.0.0
 	 */
 	#[\Override]

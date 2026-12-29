@@ -42,7 +42,6 @@ class CollaborationResourcesController extends OCSController {
 
 	/**
 	 * @param int $collectionId
-	 * @return ICollection
 	 * @throws CollectionException when the collection was not found for the user
 	 */
 	protected function getCollection(int $collectionId): ICollection {

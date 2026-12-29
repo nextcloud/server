@@ -125,7 +125,6 @@ HELP);
 	 * Get the system configs
 	 *
 	 * @param bool $noSensitiveValues
-	 * @return array
 	 */
 	protected function getSystemConfigs(bool $noSensitiveValues): array {
 		$keys = $this->systemConfig->getKeys();

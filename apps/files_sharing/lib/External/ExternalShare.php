@@ -126,7 +126,6 @@ class ExternalShare extends SnowflakeAwareEntity implements \JsonSerializable {
 
 	/**
 	 * @internal For unit tests
-	 * @return ExternalShare
 	 */
 	public function clone(): self {
 		$newShare = new ExternalShare();

@@ -58,7 +58,6 @@ class ViewConfig {
 	 * Get the list of allowed config values for a given key
 	 *
 	 * @param string $key a valid config key
-	 * @return array
 	 */
 	private function getAllowedConfigValues(string $key): array {
 		foreach (self::ALLOWED_CONFIGS as $config) {
@@ -126,8 +125,6 @@ class ViewConfig {
 
 	/**
 	 * Get the current user configs array for a given view
-	 *
-	 * @return array
 	 */
 	public function getConfig(string $view): array {
 		if ($this->user === null) {
@@ -151,8 +148,6 @@ class ViewConfig {
 
 	/**
 	 * Get the current user configs array
-	 *
-	 * @return array
 	 */
 	public function getConfigs(): array {
 		if ($this->user === null) {

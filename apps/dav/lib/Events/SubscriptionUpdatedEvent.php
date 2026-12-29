@@ -38,7 +38,6 @@ class SubscriptionUpdatedEvent extends Event {
 	}
 
 	/**
-	 * @return int
 	 * @since 20.0.0
 	 */
 	public function getSubscriptionId(): int {
@@ -46,7 +45,6 @@ class SubscriptionUpdatedEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 20.0.0
 	 */
 	public function getSubscriptionData(): array {
@@ -54,7 +52,6 @@ class SubscriptionUpdatedEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 20.0.0
 	 */
 	public function getShares(): array {
@@ -62,7 +59,6 @@ class SubscriptionUpdatedEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 20.0.0
 	 */
 	public function getMutations(): array {

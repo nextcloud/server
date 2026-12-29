@@ -56,7 +56,6 @@ class BuildCalendarSearchIndexBackgroundJob extends QueuedJob {
 	/**
 	 * @param int $offset
 	 * @param int $stopAt
-	 * @return int
 	 */
 	private function buildIndex(int $offset, int $stopAt): int {
 		$query = $this->db->getQueryBuilder();

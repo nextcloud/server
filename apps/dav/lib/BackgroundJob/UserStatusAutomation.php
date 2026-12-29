@@ -123,7 +123,6 @@ class UserStatusAutomation extends TimedJob {
 	 * @param string $property
 	 * @param $userId
 	 * @param $argument
-	 * @return void
 	 */
 	private function processAvailability(string $property, string $userId, bool $hasDndForOfficeHours): void {
 		$isCurrentlyAvailable = false;

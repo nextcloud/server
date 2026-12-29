@@ -145,7 +145,6 @@ class ObjectTree extends CachingTree {
 	 * @throws \Sabre\DAV\Exception\Locked
 	 * @throws \Sabre\DAV\Exception\NotFound
 	 * @throws \Sabre\DAV\Exception\ServiceUnavailable
-	 * @return void
 	 */
 	#[\Override]
 	public function copy($sourcePath, $destinationPath, int $depth = Server::DEPTH_INFINITY): void {

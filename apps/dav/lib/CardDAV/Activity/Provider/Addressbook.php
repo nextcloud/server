@@ -43,7 +43,6 @@ class Addressbook extends Base {
 	 * @param string $language
 	 * @param IEvent $event
 	 * @param IEvent|null $previousEvent
-	 * @return IEvent
 	 * @throws UnknownActivityException
 	 */
 	#[\Override]

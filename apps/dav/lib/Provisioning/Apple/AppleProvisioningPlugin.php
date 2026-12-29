@@ -52,7 +52,6 @@ class AppleProvisioningPlugin extends ServerPlugin {
 	/**
 	 * @param RequestInterface $request
 	 * @param ResponseInterface $response
-	 * @return boolean
 	 */
 	public function httpGet(RequestInterface $request, ResponseInterface $response):bool {
 		if ($request->getPath() !== 'provisioning/' . AppleProvisioningNode::FILENAME) {
@@ -136,9 +135,6 @@ class AppleProvisioningPlugin extends ServerPlugin {
 		return false;
 	}
 
-	/**
-	 * @return string
-	 */
 	private function getTemplate():string {
 		return <<<EOF
 <?xml version="1.0" encoding="UTF-8"?>

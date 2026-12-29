@@ -66,7 +66,6 @@ class BackupCodeStorage {
 
 	/**
 	 * @param IUser $user
-	 * @return bool
 	 */
 	public function hasBackupCodes(IUser $user): bool {
 		return $this->mapper->findOneByUser($user) !== null;
@@ -74,7 +73,6 @@ class BackupCodeStorage {
 
 	/**
 	 * @param IUser $user
-	 * @return array
 	 */
 	public function getBackupCodesState(IUser $user): array {
 		$codes = $this->mapper->findByUser($user);

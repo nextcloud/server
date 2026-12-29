@@ -67,7 +67,6 @@ class FileMimeType extends AbstractStringCheck implements IFileCheck {
 	 * @param string $storageId
 	 * @param string|null $path
 	 * @param string $mimeType
-	 * @return string
 	 */
 	protected function cacheAndReturnMimeType(string $storageId, ?string $path, string $mimeType): string {
 		if ($path !== null && $mimeType !== 'application/octet-stream') {

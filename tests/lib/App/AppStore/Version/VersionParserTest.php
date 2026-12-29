@@ -22,9 +22,6 @@ class VersionParserTest extends TestCase {
 		$this->versionParser = new VersionParser();
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function versionProvider(): array {
 		return [
 			[

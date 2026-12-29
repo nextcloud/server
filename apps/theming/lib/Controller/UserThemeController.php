@@ -100,7 +100,6 @@ class UserThemeController extends OCSController {
 	 * Disable theme
 	 *
 	 * @param string $themeId the theme ID
-	 * @return ITheme
 	 * @throws OCSBadRequestException
 	 * @throws PreConditionNotMetException
 	 */

@@ -104,7 +104,6 @@ class UserConfig {
 	 * Get the list of allowed config values for a given key
 	 *
 	 * @param string $key a valid config key
-	 * @return array
 	 */
 	private function getAllowedConfigValues(string $key): array {
 		foreach (self::ALLOWED_CONFIGS as $config) {
@@ -162,8 +161,6 @@ class UserConfig {
 
 	/**
 	 * Get the current user configs array
-	 *
-	 * @return array
 	 */
 	public function getConfigs(): array {
 		if ($this->user === null) {

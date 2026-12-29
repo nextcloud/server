@@ -812,7 +812,6 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 	 * Create a share object from an database row
 	 *
 	 * @param array $data
-	 * @return IShare
 	 * @throws InvalidShare
 	 * @throws ShareNotFound
 	 */

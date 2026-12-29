@@ -49,7 +49,6 @@ class Listener {
 
 	/**
 	 * @param IShare $share
-	 * @return INotification
 	 */
 	protected function instantiateNotification(IShare $share): INotification {
 		$notification = $this->notificationManager->createNotification();
