@@ -8,6 +8,10 @@
 
 namespace Test\Files\Cache;
 
+use Doctrine\DBAL\Exception as DoctrineException;
+use OC\DB\Exceptions\DbalException;
+use OC\DB\QueryBuilder\Sharded\CrossShardMoveHelper;
+use OC\DB\QueryBuilder\Sharded\ShardDefinition;
 use OC\Files\Cache\Cache;
 use OC\Files\Cache\CacheDependencies;
 use OC\Files\Cache\CacheEntry;
@@ -1102,5 +1106,70 @@ class CacheTest extends \Test\TestCase {
 		$this->assertEquals(null, $entry->getMetadataEtag());
 
 		$this->cache->remove('sub');
+	}
+
+	public function testMoveFromCacheBeginTransactionFails(): void {
+		$folderData = ['size' => 100, 'mtime' => 50, 'mimetype' => ICacheEntry::DIRECTORY_MIMETYPE];
+		$this->cache2->put('folder', $folderData);
+
+		$exception = DbalException::wrap(new DoctrineException('The transaction could not be started'));
+		$realConnection = Server::get(IDBConnection::class);
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('getQueryBuilder')
+			->willReturnCallback($realConnection->getQueryBuilder(...));
+		$connection->method('beginTransaction')
+			->willThrowException($exception);
+		$connection->expects($this->never())
+			->method('rollBack');
+
+		$this->expectExceptionObject($exception);
+		$this->createCache($connection)->moveFromCache($this->cache2, 'folder', 'targetfolder');
+	}
+
+	public function testMoveFromCacheAcrossShardsSourceCommitFails(): void {
+		$this->cache2->put('file.txt', ['size' => 100, 'mtime' => 50, 'mimetype' => 'text/plain']);
+
+		$exception = DbalException::wrap(new DoctrineException('The commit failed'));
+		$sourceConnection = $this->createMock(IDBConnection::class);
+		$sourceConnection->method('commit')
+			->willThrowException($exception);
+		$sourceConnection->expects($this->once())
+			->method('rollBack');
+		$targetConnection = $this->createMock(IDBConnection::class);
+		$targetConnection->expects($this->never())
+			->method('commit');
+		$targetConnection->expects($this->once())
+			->method('rollBack');
+
+		$shardDefinition = $this->createMock(ShardDefinition::class);
+		$shardDefinition->method('getShardForKey')
+			->willReturnArgument(0);
+		$helper = $this->createMock(CrossShardMoveHelper::class);
+		$helper->method('getConnection')
+			->willReturnMap([
+				[$shardDefinition, $this->cache2->getNumericStorageId(), $sourceConnection],
+				[$shardDefinition, $this->cache->getNumericStorageId(), $targetConnection],
+			]);
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->method('getShardDefinition')
+			->willReturn($shardDefinition);
+		$connection->method('getCrossShardMoveHelper')
+			->willReturn($helper);
+
+		$this->expectExceptionObject($exception);
+		$this->createCache($connection)->moveFromCache($this->cache2, 'file.txt', 'target.txt');
+	}
+
+	private function createCache(IDBConnection $connection): Cache {
+		return new Cache($this->storage, new CacheDependencies(
+			Server::get(IMimeTypeLoader::class),
+			$connection,
+			Server::get(IEventDispatcher::class),
+			Server::get(QuerySearchHelper::class),
+			Server::get(SystemConfig::class),
+			Server::get(LoggerInterface::class),
+			Server::get(IFilesMetadataManager::class),
+			Server::get(DisplayNameCache::class),
+		));
 	}
 }

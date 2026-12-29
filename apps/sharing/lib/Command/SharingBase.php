@@ -65,9 +65,8 @@ abstract class SharingBase extends Base {
 		$this->applyActor($input);
 
 		try {
+			$this->dbConnection->beginTransaction();
 			try {
-				$this->dbConnection->beginTransaction();
-
 				$share = $closure();
 				$this->dbConnection->commit();
 

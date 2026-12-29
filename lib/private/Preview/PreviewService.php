@@ -144,9 +144,8 @@ class PreviewService {
 		$lastId = '0';
 		$startTime = time();
 		while (true) {
+			$this->connection->beginTransaction();
 			try {
-				$this->connection->beginTransaction();
-
 				$previews = $this->previewMapper->getPreviews($lastId, PreviewMapper::MAX_CHUNK_SIZE, $maxAgeDays);
 				$i = 0;
 				foreach ($previews as $preview) {
@@ -154,16 +153,16 @@ class PreviewService {
 					$i++;
 					$lastId = $preview->getId();
 				}
-
-				$this->connection->commit();
-
-				if ($i !== PreviewMapper::MAX_CHUNK_SIZE) {
-					break;
-				}
 			} catch (Exception $e) {
 				$this->connection->commit();
 
 				throw $e;
+			}
+
+			$this->connection->commit();
+
+			if ($i !== PreviewMapper::MAX_CHUNK_SIZE) {
+				break;
 			}
 
 			// Stop if execution time is more than one hour.

@@ -95,8 +95,8 @@ final readonly class NodeShareSourceType implements IShareSourceType, IEventList
 
 	#[\Override]
 	public function handle(Event $event): void {
+		$this->dbConnection->beginTransaction();
 		try {
-			$this->dbConnection->beginTransaction();
 			$this->manager->onSourceDeleted(new ShareAccessContext(overrideChecks: true), new ShareSource(self::class, (string)$event->getNode()->getId()));
 			$this->dbConnection->commit();
 		} catch (Exception $exception) {

@@ -832,8 +832,8 @@ class Cache implements ICache {
 				// Retry up to 4 times because we should receive up to 4 concurrent requests from the frontend
 				$retryLimit = 4;
 				for ($i = 1; $i <= $retryLimit; $i++) {
+					$this->connection->beginTransaction();
 					try {
-						$this->connection->beginTransaction();
 						foreach ($childChunks as $chunk) {
 							$query->setParameter('files', $chunk, IQueryBuilder::PARAM_INT_ARRAY);
 							$query->executeStatement();
@@ -1449,16 +1449,10 @@ class Cache implements ICache {
 			$helper->deleteItems($sourceConnection, 'filecache', 'fileid', $fileIds);
 			$helper->deleteItems($sourceConnection, 'filecache_extended', 'fileid', $fileIds);
 			$helper->deleteItems($sourceConnection, 'files_metadata', 'file_id', $fileIds);
-		} catch (\Exception $e) {
-			$targetConnection->rollback();
-			$sourceConnection->rollBack();
-			throw $e;
-		}
-
-		try {
 			$sourceConnection->commit();
 		} catch (\Exception $e) {
 			$targetConnection->rollback();
+			$sourceConnection->rollBack();
 			throw $e;
 		}
 		$targetConnection->commit();
