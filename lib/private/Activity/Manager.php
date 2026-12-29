@@ -8,10 +8,13 @@
 
 namespace OC\Activity;
 
+use OC\AppFramework\Bootstrap\Coordinator;
 use OCP\Activity\ActivitySettings;
+use OCP\Activity\Exceptions\ActivityResourceTypeNotFoundException;
 use OCP\Activity\Exceptions\FilterNotFoundException;
 use OCP\Activity\Exceptions\IncompleteActivityException;
 use OCP\Activity\Exceptions\SettingNotFoundException;
+use OCP\Activity\IActivityResourceType;
 use OCP\Activity\IBulkConsumer;
 use OCP\Activity\IConsumer;
 use OCP\Activity\IEvent;
@@ -28,6 +31,8 @@ use OCP\IUserSession;
 use OCP\RichObjectStrings\IRichTextFormatter;
 use OCP\RichObjectStrings\IValidator;
 use OCP\Server;
+use Psr\Container\ContainerExceptionInterface;
+use Psr\Log\LoggerInterface;
 
 class Manager implements IManager {
 
@@ -305,6 +310,87 @@ class Manager implements IManager {
 		}
 
 		throw new SettingNotFoundException($id);
+	}
+
+	/** @var array<non-empty-string, IActivityResourceType>|null */
+	private ?array $activityResourceTypes = null;
+
+	#[\Override]
+	public function getActivityResourceTypes(): array {
+		if ($this->activityResourceTypes !== null) {
+			return $this->activityResourceTypes;
+		}
+
+		$context = Server::get(Coordinator::class)->getRegistrationContext();
+		if ($context === null) {
+			return [];
+		}
+
+		$logger = Server::get(LoggerInterface::class);
+		$types = [];
+		foreach ($context->getActivityResourceTypes() as $registration) {
+			try {
+				$type = Server::get($registration->getService());
+			} catch (ContainerExceptionInterface $e) {
+				$logger->error('Could not load activity resource type ' . $registration->getService(), [
+					'app' => $registration->getAppId(),
+					'exception' => $e,
+				]);
+				continue;
+			}
+
+			if (!$type instanceof IActivityResourceType) {
+				$logger->error('Activity resource type ' . $registration->getService() . ' does not implement ' . IActivityResourceType::class, [
+					'app' => $registration->getAppId(),
+				]);
+				continue;
+			}
+
+			$error = $this->validateActivityResourceType($type);
+			if ($error === null && isset($types[$type->getId()])) {
+				$error = 'Activity resource type ' . $type->getId() . ' is already registered';
+			}
+			if ($error !== null) {
+				$logger->error($error, ['app' => $registration->getAppId()]);
+				continue;
+			}
+
+			$types[$type->getId()] = $type;
+		}
+
+		return $this->activityResourceTypes = $types;
+	}
+
+	#[\Override]
+	public function getActivityResourceType(string $id): IActivityResourceType {
+		return $this->getActivityResourceTypes()[$id] ?? throw new ActivityResourceTypeNotFoundException($id);
+	}
+
+	/**
+	 * @return ?string the reason the type is invalid, null if it is valid
+	 */
+	private function validateActivityResourceType(IActivityResourceType $type): ?string {
+		$id = $type->getId();
+		if (!$this->isValidIdentifier($id) || $type->getObjectType() === '') {
+			return 'Invalid activity resource type ' . $id;
+		}
+
+		$joinTable = $type->getJoinTable();
+		$joinColumn = $type->getJoinColumn();
+		if (($joinTable === null) !== ($joinColumn === null)
+			|| ($joinTable !== null && (!$this->isValidIdentifier($joinTable) || !$this->isValidIdentifier($joinColumn)))
+			|| !$this->isValidIdentifier($type->getFilterColumn())) {
+			return 'Invalid join definition for activity resource type ' . $id;
+		}
+
+		return null;
+	}
+
+	/**
+	 * Table and column names end up in SQL queries, so only plain identifiers are allowed.
+	 */
+	private function isValidIdentifier(?string $identifier): bool {
+		return $identifier !== null && preg_match('/^[a-z0-9_]+\z/', $identifier) === 1;
 	}
 
 	/**
