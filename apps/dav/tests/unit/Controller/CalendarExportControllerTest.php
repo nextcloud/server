@@ -9,8 +9,10 @@ declare(strict_types=1);
 
 namespace OCA\DAV\Tests\unit\DAV\Controller;
 
+use OC\Lockdown\LockdownManager;
 use OCA\DAV\CalDAV\Export\ExportService;
 use OCA\DAV\Controller\CalendarExportController;
+use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\Http\StreamTraversableResponse;
 use OCP\Calendar\ICalendar;
@@ -31,6 +33,8 @@ class CalendarExportControllerTest extends TestCase {
 	private IManager&MockObject $calendarManager;
 	private ExportService&MockObject $exportService;
 	private IEventDispatcher&MockObject $eventDispatcher;
+	private IGroupManager&MockObject $groupManager;
+	private LockdownManager&MockObject $lockdownManager;
 	private CalendarExportController $controller;
 
 	protected function setUp(): void {
@@ -40,6 +44,10 @@ class CalendarExportControllerTest extends TestCase {
 		$this->calendarManager = $this->createMock(IManager::class);
 		$this->exportService = $this->createMock(ExportService::class);
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$this->groupManager = $this->createMock(IGroupManager::class);
+		$this->lockdownManager = $this->createMock(LockdownManager::class);
+		$userManager = $this->createMock(IUserManager::class);
+		$userManager->method('userExists')->willReturn(true);
 
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('alice');
@@ -49,11 +57,12 @@ class CalendarExportControllerTest extends TestCase {
 		$this->controller = new CalendarExportController(
 			$this->createMock(IRequest::class),
 			$this->userSession,
-			$this->createMock(IUserManager::class),
-			$this->createMock(IGroupManager::class),
+			$userManager,
+			$this->groupManager,
 			$this->calendarManager,
 			$this->exportService,
 			$this->eventDispatcher,
+			$this->lockdownManager,
 		);
 	}
 
@@ -90,5 +99,17 @@ class CalendarExportControllerTest extends TestCase {
 		$response = $this->controller->export('personal', 'pdf');
 
 		$this->assertInstanceOf(DataResponse::class, $response);
+	}
+
+	public function testScopedAppPasswordCannotExportForOtherUser(): void {
+		$this->groupManager->method('isAdmin')->with('alice')->willReturn(true);
+		$this->lockdownManager->method('isScoped')->willReturn(true);
+		$this->calendarManager->expects($this->never())
+			->method('getCalendarsForPrincipal');
+
+		$response = $this->controller->export('personal', 'jcal', null, 'bob');
+
+		$this->assertInstanceOf(DataResponse::class, $response);
+		$this->assertSame(Http::STATUS_UNAUTHORIZED, $response->getStatus());
 	}
 }
