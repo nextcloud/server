@@ -68,7 +68,7 @@ final class NodeResource implements InteractionResource {
 
 		$nodes = Server::get(IRootFolder::class)->getUserFolder($this->userId)->getById($this->nodeId);
 		if ($nodes === []) {
-			throw new RuntimeException('Node does not exist: ' . $this->nodeId);
+			throw new RuntimeException('Node does not exist: ' . $this->nodeId . ' for user: ' . $this->userId);
 		}
 
 		/** @var int-mask-of<Constants::PERMISSION_*> $nodePermissions */
