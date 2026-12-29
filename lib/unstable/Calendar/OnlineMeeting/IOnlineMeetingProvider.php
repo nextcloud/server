@@ -21,7 +21,7 @@ use OCP\IUser;
  */
 interface IOnlineMeetingProvider {
 	/**
-	 * A stable identifier, stored with the event's meeting link.
+	 * A stable identifier, unique among providers.
 	 *
 	 * @return non-empty-lowercase-string
 	 * @experimental 36.0.0
