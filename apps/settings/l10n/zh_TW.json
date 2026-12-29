@@ -918,6 +918,7 @@
     "Calendar (read only)" : "日曆（唯讀）",
     "Contacts (read only)" : "聯絡人（唯讀）",
     "All access without files" : "所有存取權，不包含檔案",
+    "{app} (limited)" : "{app}（受限）",
     "Other access" : "其他存取權",
     "other access" : "其他存取權",
     "No access" : "無法存取",
