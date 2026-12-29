@@ -572,6 +572,8 @@ class UserMountCache implements IUserMountCache {
 	/**
 	 * Get the mounts at any of the given mount points, every mount point is only looked up once
 	 *
+	 * Includes the mounts of unavailable storages, which have the root id -1.
+	 *
 	 * @param list<string> $mountPoints
 	 * @return array<string, ICachedMountInfo> Mounts indexed by mount point
 	 */
@@ -595,13 +597,16 @@ class UserMountCache implements IUserMountCache {
 
 		$mountPointHashes = array_map(static fn (string $mountPoint) => hash('xxh128', $mountPoint), $uncheckedMountPoints);
 		$builder = $this->connection->getQueryBuilder();
-		$query = $builder->select('storage_id', 'root_id', 'user_id', 'mount_point', 'mount_id', 'f.path', 'mount_provider_class')
+		$query = $builder->select('storage_id', 'root_id', 'user_id', 'mount_point', 'mount_id', 'f.fileid', 'f.path', 'mount_provider_class')
 			->from('mounts', 'm')
-			->innerJoin('m', 'filecache', 'f', $builder->expr()->eq('m.root_id', 'f.fileid'))
+			->leftJoin('m', 'filecache', 'f', $builder->expr()->eq('m.root_id', 'f.fileid'))
 			->where($builder->expr()->eq('user_id', $builder->createNamedParameter($userUID)))
 			->andWhere($builder->expr()->in('mount_point_hash', $builder->createNamedParameter($mountPointHashes, IQueryBuilder::PARAM_STR_ARRAY)));
 
 		foreach ($query->executeQuery()->fetchAll() as $row) {
+			if ($row['fileid'] === null && (int)$row['root_id'] !== -1) {
+				continue;
+			}
 			$mount = $this->dbRowToMountInfo($row);
 			$mounts[$mount->getMountPoint()] = $mount;
 		}

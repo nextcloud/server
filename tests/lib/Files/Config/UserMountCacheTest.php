@@ -745,6 +745,18 @@ class UserMountCacheTest extends TestCase {
 		$find();
 	}
 
+	#[\PHPUnit\Framework\Attributes\TestWith([-1, '/u1/files/a/'])]
+	#[\PHPUnit\Framework\Attributes\TestWith([999999, '/u1/'])]
+	public function testGetMountForPathOfMountWithoutRoot(int $rootId, string $expected): void {
+		$user = $this->userManager->get('u1');
+		[$storage] = $this->getStorage(10);
+		$this->cache->registerMounts($user, [new MountPoint($storage, '/u1/')]);
+		$this->cache->addMount($user, '/u1/files/a/', new CacheEntry(['storage' => -1, 'fileid' => $rootId, 'path' => '']), 'dummy');
+		$this->cache->clear();
+
+		$this->assertSame($expected, $this->cache->getMountForPath($user, '/u1/files/a/file')->getMountPoint());
+	}
+
 	public static function dataRemoveMounts(): array {
 		return [
 			'user' => [static fn (UserMountCache $cache, IUser $user) => $cache->removeUserMounts($user)],

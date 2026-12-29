@@ -602,6 +602,25 @@ class SetupManagerTest extends TestCase {
 		$this->setupManager->setupForPath($childPath, true);
 	}
 
+	public function testSetupForPathWithChildrenSetsUpUserIfAMountHasNoRoot(): void {
+		$this->userMountCache->method('getMountForPath')
+			->willReturn($this->getCachedMountInfo("/{$this->userId}/", 1, SetupManagerTestFullMountProvider::class));
+		$this->userMountCache->method('getMountsInPath')
+			->willReturn([$this->getCachedMountInfo("{$this->path}/share/", 42), $this->getCachedMountInfo("{$this->path}/unavailable/", -1)]);
+		$this->fileAccess->method('getByFileIds')->willReturn([42 => $this->createMock(CacheEntry::class)]);
+		$this->mountProviderCollection->expects($this->once())
+			->method('addMountForUser')
+			->willReturnCallback(function (IUser $user, IMountManager $mountManager, callable $providerFilter): array {
+				$this->assertTrue($providerFilter(SetupManagerTestFullMountProvider::class));
+				$this->assertTrue($providerFilter(SetupManagerTestPartialMountProvider::class));
+				return [];
+			});
+
+		$this->setupManager->setupForPath($this->path, true);
+
+		$this->assertTrue($this->setupManager->isSetupComplete($this->user));
+	}
+
 	public function testSetupForPathWithChildrenDoesNotCoverOtherFolders(): void {
 		$otherPath = "/{$this->userId}/files/other/share";
 		$homeMount = $this->getCachedMountInfo("/{$this->userId}/", 1, SetupManagerTestFullMountProvider::class);

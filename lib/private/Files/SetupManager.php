@@ -667,7 +667,7 @@ class SetupManager implements ISetupManager {
 				return;
 			}
 
-			/** @var array<class-string<IMountProvider>, ICachedMountInfo[]> $authoritativeCachedMounts */
+			/** @var array<class-string<IMountProvider>, list<ICachedMountInfo>> $authoritativeCachedMounts */
 			$authoritativeCachedMounts = [];
 			foreach ($subCachedMounts as $cachedMount) {
 				/** @var class-string<IMountProvider> $mountProvider */
@@ -709,18 +709,18 @@ class SetupManager implements ISetupManager {
 						$rootsMetadata[$id] = $fileMetadata;
 					}
 				}
+				if (array_diff($rootIds, array_keys($rootsMetadata)) !== []) {
+					$setupProviders = array_values(array_diff($setupProviders, $currentProviders));
+					$this->setupForUser($user);
+					$this->eventLogger->end('fs:setup:user:path');
+					return;
+				}
 				$this->setupMountProviderPaths[rtrim($path, '/') . '/'] = self::SETUP_WITH_CHILDREN;
 				foreach ($authoritativeCachedMounts as $providerClass => $cachedMounts) {
-					$providerArgs = array_values(array_filter(array_map(
-						static function (ICachedMountInfo $info) use ($rootsMetadata) {
-							$rootMetadata = $rootsMetadata[$info->getRootId()] ?? null;
-
-							return $rootMetadata
-								? new MountProviderArgs($info, $rootMetadata)
-								: null;
-						},
+					$providerArgs = array_map(
+						static fn (ICachedMountInfo $info): MountProviderArgs => new MountProviderArgs($info, $rootsMetadata[$info->getRootId()]),
 						$cachedMounts
-					)));
+					);
 					$authoritativeMounts[] = $this->mountProviderCollection->getUserMountsFromProviderByPath(
 						$providerClass,
 						$path,
