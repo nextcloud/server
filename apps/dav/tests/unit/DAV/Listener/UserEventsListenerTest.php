@@ -12,8 +12,11 @@ namespace OCA\DAV\Tests\unit\DAV\Listener;
 
 use OCA\DAV\BackgroundJob\UserStatusAutomation;
 use OCA\DAV\CalDAV\CalDavBackend;
+use OCA\DAV\CalDAV\Proxy\ProxyMapper;
 use OCA\DAV\CardDAV\CardDavBackend;
 use OCA\DAV\CardDAV\SyncService;
+use OCA\DAV\Db\AbsenceMapper;
+use OCA\DAV\Db\PropertyMapper;
 use OCA\DAV\Listener\UserEventsListener;
 use OCA\DAV\Service\ExampleContactService;
 use OCA\DAV\Service\ExampleEventService;
@@ -22,6 +25,8 @@ use OCP\Defaults;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\User\Events\UserConfigChangedEvent;
+use OCP\User\Events\UserDeletedEvent;
+use OCP\User\Events\UserIdUnassignedEvent;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -36,6 +41,9 @@ class UserEventsListenerTest extends TestCase {
 	private ExampleEventService&MockObject $exampleEventService;
 	private LoggerInterface&MockObject $logger;
 	private IJobList&MockObject $jobList;
+	private ProxyMapper&MockObject $proxyMapper;
+	private AbsenceMapper&MockObject $absenceMapper;
+	private PropertyMapper&MockObject $propertyMapper;
 
 	private UserEventsListener $userEventsListener;
 
@@ -51,6 +59,9 @@ class UserEventsListenerTest extends TestCase {
 		$this->exampleEventService = $this->createMock(ExampleEventService::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->jobList = $this->createMock(IJobList::class);
+		$this->proxyMapper = $this->createMock(ProxyMapper::class);
+		$this->absenceMapper = $this->createMock(AbsenceMapper::class);
+		$this->propertyMapper = $this->createMock(PropertyMapper::class);
 
 		$this->userEventsListener = new UserEventsListener(
 			$this->userManager,
@@ -62,6 +73,9 @@ class UserEventsListenerTest extends TestCase {
 			$this->exampleEventService,
 			$this->logger,
 			$this->jobList,
+			$this->proxyMapper,
+			$this->absenceMapper,
+			$this->propertyMapper,
 		);
 	}
 
@@ -136,7 +150,7 @@ class UserEventsListenerTest extends TestCase {
 
 	public function testDeleteUser(): void {
 		$user = $this->createMock(IUser::class);
-		$user->expects($this->once())->method('getUID')->willReturn('newUser');
+		$user->method('getUID')->willReturn('newUser');
 
 		$this->syncService->expects($this->once())
 			->method('deleteUser');
@@ -151,6 +165,11 @@ class UserEventsListenerTest extends TestCase {
 		$this->calDavBackend->expects($this->once())->method('deleteSubscription')->with('some-subscription');
 		$this->calDavBackend->expects($this->once())->method('deleteAllSharesByUser');
 		$this->cardDavBackend->expects($this->once())->method('deleteAllSharesByUser');
+		$this->proxyMapper->expects($this->once())->method('deleteAllByPrincipal')->with('principals/users/newUser');
+		$this->calDavBackend->expects($this->once())->method('deleteAllFederatedCalendarsByUser')->with('principals/users/newUser');
+		$this->calDavBackend->expects($this->once())->method('deleteAllSchedulingObjectsByUser')->with('principals/users/newUser');
+		$this->absenceMapper->expects($this->once())->method('deleteByUserId')->with('newUser');
+		$this->propertyMapper->expects($this->once())->method('deleteByUserId')->with('newUser');
 
 		$this->cardDavBackend->expects($this->once())->method('getUsersOwnAddressBooks')->willReturn([
 			['id' => 'personal']
@@ -158,7 +177,18 @@ class UserEventsListenerTest extends TestCase {
 		$this->cardDavBackend->expects($this->once())->method('deleteAddressBook');
 
 		$this->userEventsListener->preDeleteUser($user);
-		$this->userEventsListener->postDeleteUser('newUser');
+		$this->userEventsListener->handle(new UserDeletedEvent($user));
+	}
+
+	public function testUnassignUserIdKeepsUserData(): void {
+		$this->proxyMapper->expects($this->never())->method('deleteAllByPrincipal');
+		$this->calDavBackend->expects($this->never())->method('deleteCalendar');
+		$this->calDavBackend->expects($this->never())->method('deleteAllFederatedCalendarsByUser');
+		$this->calDavBackend->expects($this->never())->method('deleteAllSchedulingObjectsByUser');
+		$this->absenceMapper->expects($this->never())->method('deleteByUserId');
+		$this->propertyMapper->expects($this->never())->method('deleteByUserId');
+
+		$this->userEventsListener->handle(new UserIdUnassignedEvent('newUser'));
 	}
 
 	public function testDeleteUserAutomationEvent(): void {

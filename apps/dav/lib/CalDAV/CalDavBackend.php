@@ -1847,7 +1847,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 
 					$this->dispatcher->dispatchTyped(new CalendarObjectDeletedEvent($calendarId, $calendarRow, $shares, $data));
 					$this->logCalendarObjectAuditEvent('deleted', $calendarId, $calendarRow, $data, 'dav.calendar_object.deleted');
-				} else {
+				} elseif ($calendarType === self::CALENDAR_TYPE_SUBSCRIPTION) {
 					$subscriptionRow = $this->getSubscriptionById($calendarId);
 
 					$this->dispatcher->dispatchTyped(new CachedCalendarObjectDeletedEvent($calendarId, $subscriptionRow, [], $data));
@@ -3322,6 +3322,17 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	}
 
 	/**
+	 * Deletes all scheduling objects from the inbox collection of a user.
+	 */
+	public function deleteAllSchedulingObjectsByUser(string $principalUri): void {
+		$this->cachedObjects = [];
+		$query = $this->db->getQueryBuilder();
+		$query->delete('schedulingobjects')
+			->where($query->expr()->eq('principaluri', $query->createNamedParameter($principalUri)))
+			->executeStatement();
+	}
+
+	/**
 	 * Deletes all scheduling objects last modified before $modifiedBefore from the inbox collection.
 	 *
 	 * @param int $modifiedBefore
@@ -4333,6 +4344,34 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			return null;
 		}
 		return $federatedCalendar->toCalendarInfo();
+	}
+
+	/**
+	 * Deletes all federated calendars of a user, including pending invitations and the local copies
+	 * of the calendar objects.
+	 */
+	public function deleteAllFederatedCalendarsByUser(string $principalUri): void {
+		foreach ($this->federatedCalendarMapper->findByPrincipalUri($principalUri) as $federatedCalendar) {
+			$this->deleteFederatedCalendar($federatedCalendar->getId());
+		}
+	}
+
+	/**
+	 * Deletes a federated calendar including the local copies of its calendar objects. The calendar
+	 * on the remote server is not touched.
+	 */
+	public function deleteFederatedCalendar(int $id): void {
+		$this->cachedObjects = [];
+		$this->atomic(function () use ($id): void {
+			foreach (['calendarobjects', 'calendarchanges', $this->dbObjectPropertiesTable] as $table) {
+				$query = $this->db->getQueryBuilder();
+				$query->delete($table)
+					->where($query->expr()->eq('calendarid', $query->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+					->andWhere($query->expr()->eq('calendartype', $query->createNamedParameter(self::CALENDAR_TYPE_FEDERATED, IQueryBuilder::PARAM_INT)))
+					->executeStatement();
+			}
+			$this->federatedCalendarMapper->deleteById($id);
+		}, $this->db);
 	}
 
 	private function logCalendarAuditEvent(string $message, int $calendarId, array $calendarData, string $operation): void {

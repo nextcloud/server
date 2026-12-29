@@ -49,8 +49,8 @@ class FederatedCalendarTest extends TestCase {
 		$this->federationInfo->setPermissions(Constants::PERMISSION_READ);
 		$this->federationInfo->setLastSync(1234567890);
 
-		$this->federatedCalendarMapper->method('findByUri')
-			->with('principals/users/user1', 'calendar-uri')
+		$this->federatedCalendarMapper->method('find')
+			->with(10)
 			->willReturn($this->federationInfo);
 
 		$calendarInfo = [
@@ -246,8 +246,8 @@ class FederatedCalendarTest extends TestCase {
 	}
 
 	public function testDelete(): void {
-		$this->federatedCalendarMapper->expects(self::once())
-			->method('deleteById')
+		$this->caldavBackend->expects(self::once())
+			->method('deleteFederatedCalendar')
 			->with(10);
 
 		$this->federatedCalendar->delete();

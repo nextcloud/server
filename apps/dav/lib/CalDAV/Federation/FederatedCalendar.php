@@ -41,7 +41,7 @@ class FederatedCalendar implements ICalendar, IProperties, IMultiGet {
 	) {
 		$this->principalUri = $calendarInfo['principaluri'];
 		$this->calendarUri = $calendarInfo['uri'];
-		$this->federationInfo = $federatedCalendarMapper->findByUri($this->principalUri, $this->calendarUri);
+		$this->federationInfo = $federatedCalendarMapper->find((int)$calendarInfo['id']);
 	}
 
 	public function getResourceId(): int {
@@ -192,7 +192,7 @@ class FederatedCalendar implements ICalendar, IProperties, IMultiGet {
 
 	#[\Override]
 	public function delete(): void {
-		$this->federatedCalendarMapper->deleteById($this->getResourceId());
+		$this->caldavBackend->deleteFederatedCalendar($this->getResourceId());
 	}
 
 	/**

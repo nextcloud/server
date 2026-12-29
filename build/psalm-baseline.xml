@@ -562,9 +562,6 @@
     <PossiblyNullArgument>
       <code><![CDATA[$data]]></code>
     </PossiblyNullArgument>
-    <PossiblyNullPropertyAssignmentValue>
-      <code><![CDATA[$federatedCalendarMapper->findByUri($this->principalUri, $this->calendarUri)]]></code>
-    </PossiblyNullPropertyAssignmentValue>
   </file>
   <file src="apps/dav/lib/CalDAV/Federation/FederatedCalendarSyncService.php">
     <PossiblyNullArgument>
