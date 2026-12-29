@@ -15,8 +15,10 @@ use NCU\Sharing\Event\PostShareRecipientRemovedEvent;
 use NCU\Sharing\Event\PostShareSourceAddedEvent;
 use NCU\Sharing\Event\PostShareSourceRemovedEvent;
 use NCU\Sharing\Event\PostShareStateUpdatedEvent;
+use NCU\Sharing\Event\PostShareUserStatusUpdatedEvent;
 use OC\Sharing\SharingManager;
 use OCA\Sharing\Capabilities;
+use OCA\Sharing\Listener\SendFederatedShareDecisionListener;
 use OCA\Sharing\Listener\SendFederatedShareListener;
 use OCA\Sharing\Listener\SendFederatedUnshareListener;
 use OCA\Sharing\Middleware\ShareApiEnabledMiddleware;
@@ -46,6 +48,7 @@ final class Application extends App implements IBootstrap {
 		$context->registerEventListener(PostShareRecipientRemovedEvent::class, SendFederatedUnshareListener::class);
 		$context->registerEventListener(PostShareSourceRemovedEvent::class, SendFederatedUnshareListener::class);
 		$context->registerEventListener(PostShareDeletedEvent::class, SendFederatedUnshareListener::class);
+		$context->registerEventListener(PostShareUserStatusUpdatedEvent::class, SendFederatedShareDecisionListener::class);
 	}
 
 	#[\Override]

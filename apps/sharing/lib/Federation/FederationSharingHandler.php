@@ -251,7 +251,8 @@ class FederationSharingHandler {
 	}
 
 	/**
-	 * Declining any source removes the recipient from the whole share.
+	 * Unlike legacy external shares, which are deleted when declined, unified shares are kept by the remote recipient with a 'rejected' status.
+	 * If the 'shareKept' field is set, the share still exists on the remote, so the recipient is kept. Otherwise it is removed from the share.
 	 *
 	 * @throws BadRequestException
 	 * @throws ShareNotFound
@@ -262,6 +263,7 @@ class FederationSharingHandler {
 			throw new BadRequestException(['sharedSecret']);
 		}
 		$sharedSecret = $notification['sharedSecret'];
+		$shareKept = ($notification['shareKept'] ?? false) === true;
 
 		try {
 			$this->connection->beginTransaction();
@@ -269,7 +271,9 @@ class FederationSharingHandler {
 			if (!$this->matchesProviderId($providerId, $share, $recipient)) {
 				throw new ShareNotFound();
 			}
-			$this->sharingManager->removeShareRecipient(new ShareAccessContext(overrideChecks: true), $share, $recipient);
+			if (!$shareKept) {
+				$this->sharingManager->removeShareRecipient(new ShareAccessContext(overrideChecks: true), $share, $recipient);
+			}
 			$this->connection->commit();
 		} catch (Exception $exception) {
 			$this->connection->rollBack();
@@ -280,7 +284,11 @@ class FederationSharingHandler {
 			$this->sharingManager->discardPendingEvents();
 		}
 
-		$this->logger->info('Remote recipient {recipientId} declined share {shareId}', ['shareId' => $share->id, 'recipientId' => $recipient->id]);
+		if ($shareKept) {
+			$this->logger->info('Remote recipient {recipientId} rejected share {shareId}, recipient kept', ['shareId' => $share->id, 'recipientId' => $recipient->id]);
+		} else {
+			$this->logger->info('Remote recipient {recipientId} declined share {shareId}, recipient removed', ['shareId' => $share->id, 'recipientId' => $recipient->id]);
+		}
 
 		return [];
 	}

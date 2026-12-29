@@ -30,6 +30,7 @@ return array(
     'OCA\\Sharing\\Federation\\FederationSharingService' => $baseDir . '/../lib/Federation/FederationSharingService.php',
     'OCA\\Sharing\\Federation\\ShareSourceRemote' => $baseDir . '/../lib/Federation/ShareSourceRemote.php',
     'OCA\\Sharing\\Federation\\ShareSourceRemoteMapper' => $baseDir . '/../lib/Federation/ShareSourceRemoteMapper.php',
+    'OCA\\Sharing\\Listener\\SendFederatedShareDecisionListener' => $baseDir . '/../lib/Listener/SendFederatedShareDecisionListener.php',
     'OCA\\Sharing\\Listener\\SendFederatedShareListener' => $baseDir . '/../lib/Listener/SendFederatedShareListener.php',
     'OCA\\Sharing\\Listener\\SendFederatedUnshareListener' => $baseDir . '/../lib/Listener/SendFederatedUnshareListener.php',
     'OCA\\Sharing\\Middleware\\ShareApiEnabledMiddleware' => $baseDir . '/../lib/Middleware/ShareApiEnabledMiddleware.php',

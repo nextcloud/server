@@ -108,6 +108,7 @@ class ComposerStaticInit749170dad3f5e7f9ca158f5a9f04f6a2
         'NCU\\Sharing\\Event\\PostShareSourceAddedEvent' => __DIR__ . '/../../..' . '/lib/unstable/Sharing/Event/PostShareSourceAddedEvent.php',
         'NCU\\Sharing\\Event\\PostShareSourceRemovedEvent' => __DIR__ . '/../../..' . '/lib/unstable/Sharing/Event/PostShareSourceRemovedEvent.php',
         'NCU\\Sharing\\Event\\PostShareStateUpdatedEvent' => __DIR__ . '/../../..' . '/lib/unstable/Sharing/Event/PostShareStateUpdatedEvent.php',
+        'NCU\\Sharing\\Event\\PostShareUserStatusUpdatedEvent' => __DIR__ . '/../../..' . '/lib/unstable/Sharing/Event/PostShareUserStatusUpdatedEvent.php',
         'NCU\\Sharing\\Event\\SharesDefaultSetEvent' => __DIR__ . '/../../..' . '/lib/unstable/Sharing/Event/SharesDefaultSetEvent.php',
         'NCU\\Sharing\\Event\\SharesDeletedEvent' => __DIR__ . '/../../..' . '/lib/unstable/Sharing/Event/SharesDeletedEvent.php',
         'NCU\\Sharing\\Event\\SharesUpdatedEvent' => __DIR__ . '/../../..' . '/lib/unstable/Sharing/Event/SharesUpdatedEvent.php',

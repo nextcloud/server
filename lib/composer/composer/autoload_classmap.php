@@ -67,6 +67,7 @@ return array(
     'NCU\\Sharing\\Event\\PostShareSourceAddedEvent' => $baseDir . '/lib/unstable/Sharing/Event/PostShareSourceAddedEvent.php',
     'NCU\\Sharing\\Event\\PostShareSourceRemovedEvent' => $baseDir . '/lib/unstable/Sharing/Event/PostShareSourceRemovedEvent.php',
     'NCU\\Sharing\\Event\\PostShareStateUpdatedEvent' => $baseDir . '/lib/unstable/Sharing/Event/PostShareStateUpdatedEvent.php',
+    'NCU\\Sharing\\Event\\PostShareUserStatusUpdatedEvent' => $baseDir . '/lib/unstable/Sharing/Event/PostShareUserStatusUpdatedEvent.php',
     'NCU\\Sharing\\Event\\SharesDefaultSetEvent' => $baseDir . '/lib/unstable/Sharing/Event/SharesDefaultSetEvent.php',
     'NCU\\Sharing\\Event\\SharesDeletedEvent' => $baseDir . '/lib/unstable/Sharing/Event/SharesDeletedEvent.php',
     'NCU\\Sharing\\Event\\SharesUpdatedEvent' => $baseDir . '/lib/unstable/Sharing/Event/SharesUpdatedEvent.php',

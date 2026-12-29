@@ -48,6 +48,7 @@ final readonly class FederationSharingService {
 		private ISharingRegistry $registry,
 		private IUserManager $userManager,
 		private IManager $legacyManager,
+		private ShareSourceRemoteMapper $shareSourceRemoteMapper,
 		private LoggerInterface $logger,
 	) {
 	}
@@ -152,6 +153,28 @@ final readonly class FederationSharingService {
 	}
 
 	/**
+	 * Sends one OCM SHARE_ACCEPTED notification per source to the remote owner's OCM /notifications endpoint
+	 */
+	public function sendShareAccepted(Share $share): void {
+		$this->sendShareDecision($share, 'SHARE_ACCEPTED', [
+			'message' => 'Recipient accepted the share',
+		]);
+	}
+
+	/**
+	 * Sends one OCM SHARE_DECLINED notification per source to the remote owner's OCM /notifications endpoint
+	 *
+	 * Unlike legacy external shares, which are deleted when declined, unified shares are kept with a 'rejected' status.
+	 * The 'shareKept' field tells the owner that the share still exists, so the recipient is kept.
+	 */
+	public function sendShareDeclined(Share $share): void {
+		$this->sendShareDecision($share, 'SHARE_DECLINED', [
+			'message' => 'Recipient declined the share',
+			'shareKept' => true,
+		]);
+	}
+
+	/**
 	 * Format: unified:{shareId}:{recipientId}:{resourceType}:{sourceValue}
 	 *
 	 * The resource type keeps provider IDs unique when sources of different types have the same value.
@@ -182,6 +205,40 @@ final readonly class FederationSharingService {
 		}
 
 		return ['shareId' => $shareId, 'recipientId' => $recipientId, 'resourceType' => $resourceType, 'sourceValue' => $sourceValue];
+	}
+
+	/**
+	 * Sends one OCM notification per source to the remote owner's OCM /notifications endpoint
+	 *
+	 * @param array<string, mixed> $notificationData
+	 */
+	private function sendShareDecision(Share $share, string $notificationType, array $notificationData): void {
+		if (!$this->sharingManager->isApiEnabled()) {
+			$this->logger->debug('Unified sharing is disabled, not sending {notificationType} for share {shareId}', [
+				'notificationType' => $notificationType,
+				'shareId' => $share->id,
+			]);
+			return;
+		}
+
+		if ($share->owner->instance === null) {
+			return;
+		}
+
+		$remote = $this->cloudIdManager->getCloudId($share->owner->userId, $share->owner->instance)->getRemote();
+		$sourceValues = array_map(static fn (ShareSource $source): string => $source->value, $share->sources);
+		$sourceRemotes = $this->shareSourceRemoteMapper->findBySourceValues($sourceValues);
+		foreach ($sourceRemotes as $sourceRemote) {
+			$parsedProviderId = self::parseProviderId($sourceRemote->providerId);
+			if ($parsedProviderId === null) {
+				continue;
+			}
+
+			$this->sendNotification($remote, $notificationType, $parsedProviderId['resourceType'], $sourceRemote->providerId, [
+				'sharedSecret' => $sourceRemote->sharedSecret,
+				...$notificationData,
+			]);
+		}
 	}
 
 	/**
