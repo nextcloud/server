@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace NCU\User\Directory;
 
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\DB\QueryBuilder\IQueryFunction;
+
 /**
  * Central directory of the users of all user backends.
  *
@@ -84,10 +87,11 @@ interface IUserDirectory {
 	 * @param ?string $loginName The user id when null
 	 * @param ?string $externalRef Locator of the user within the backend, see {@see IDirectoryEntry::getExternalRef()}
 	 * @param ?string $home Home folder, the default location in the data directory when null
+	 * @param ?string $passwordHash Password hash, see {@see self::setPasswordHash()}
 	 * @throws AlreadyAssignedException if the user id or login name is taken, or the external id or reference is already assigned within the backend
 	 * @experimental 36.0.0
 	 */
-	public function assign(string $backendId, string $externalId, string $uid, ?string $displayName = null, ?string $loginName = null, ?string $externalRef = null, ?string $home = null): IDirectoryEntry;
+	public function assign(string $backendId, string $externalId, string $uid, ?string $displayName = null, ?string $loginName = null, ?string $externalRef = null, ?string $home = null, ?string $passwordHash = null): IDirectoryEntry;
 
 	/**
 	 * Move a user to another backend, keeping its id, user id and login name
@@ -150,13 +154,50 @@ interface IUserDirectory {
 	public function unassignAll(string $backendId): int;
 
 	/**
-	 * Users of a backend in a stable order, for paging through all of them
+	 * Users of a backend ordered by id, for paging through all of them: pass the id of the
+	 * last user of a page as $afterId to get the next page
 	 *
 	 * @param ?string $externalIdPrefix only the users whose external id starts with this prefix
 	 * @return list<IDirectoryEntry>
 	 * @experimental 36.0.0
 	 */
-	public function getByBackend(string $backendId, ?int $limit = null, ?int $offset = null, ?string $externalIdPrefix = null): array;
+	public function getByBackend(string $backendId, int $limit, ?string $afterId = null, ?string $externalIdPrefix = null): array;
+
+	/**
+	 * Copy the users of a table to the directory within the database, for backends moving
+	 * from their own table. Running it again only adds the users missing in the directory.
+	 *
+	 * Users whose user id, external id or external reference is taken are skipped, also when
+	 * the user id only differs by case. {@see self::getUnassigned()} lists them.
+	 *
+	 * @param IQueryBuilder $source query with the table and conditions but no selected column; can't be used again
+	 * @param string|IQueryFunction $uid column or expression holding the user id, which is also the login name
+	 * @param string|IQueryFunction|null $externalRefHash lowercase hexadecimal SHA-256 hash of $externalRef, required with it
+	 * @return int number of users added
+	 * @experimental 36.0.0
+	 */
+	public function importFrom(
+		string $backendId,
+		IQueryBuilder $source,
+		string|IQueryFunction $uid,
+		string|IQueryFunction $externalId,
+		string|IQueryFunction|null $displayName = null,
+		string|IQueryFunction|null $home = null,
+		string|IQueryFunction|null $passwordHash = null,
+		string|IQueryFunction|null $externalRef = null,
+		string|IQueryFunction|null $externalRefHash = null,
+	): int;
+
+	/**
+	 * User ids of a table that don't belong to a user of the backend in the directory,
+	 * like those skipped by {@see self::importFrom()}
+	 *
+	 * @param IQueryBuilder $source query with the table and conditions but no selected column; can't be used again
+	 * @param string|IQueryFunction $uid column or expression holding the user id
+	 * @return iterable<string, ?IDirectoryEntry> the user having this user id or login name, case-insensitively, by user id
+	 * @experimental 36.0.0
+	 */
+	public function getUnassigned(string $backendId, IQueryBuilder $source, string|IQueryFunction $uid): iterable;
 
 	/**
 	 * Search the users of a backend by user id, login name, display name and,

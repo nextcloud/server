@@ -15,6 +15,9 @@ use NCU\User\Directory\IUserDirectory;
 use OCP\Cache\CappedMemoryCache;
 use OCP\Config\IUserConfig;
 use OCP\DB\Exception;
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\DB\QueryBuilder\IQueryFunction;
+use OCP\Snowflake\ISnowflakeGenerator;
 use Override;
 
 final class UserDirectory implements IUserDirectory {
@@ -30,6 +33,7 @@ final class UserDirectory implements IUserDirectory {
 	public function __construct(
 		private readonly DirectoryEntryRepository $repository,
 		private readonly IUserConfig $userConfig,
+		private readonly ISnowflakeGenerator $snowflakeGenerator,
 	) {
 		$this->byUid = new CappedMemoryCache();
 		$this->byLoginName = new CappedMemoryCache();
@@ -96,8 +100,8 @@ final class UserDirectory implements IUserDirectory {
 			return null;
 		}
 
-		$entry = $this->repository->findByExternalRefHash($this->hashExternalRef($backendId, $externalRef));
-		if (!$entry instanceof DirectoryEntry || $entry->backend !== $backendId || $entry->externalRef !== $externalRef) {
+		$entry = $this->repository->findByExternalRefHash($backendId, $this->hashExternalRef($externalRef));
+		if (!$entry instanceof DirectoryEntry || $entry->externalRef !== $externalRef) {
 			return null;
 		}
 		return $entry;
@@ -108,13 +112,13 @@ final class UserDirectory implements IUserDirectory {
 		$hashes = [];
 		foreach ($externalRefs as $externalRef) {
 			if ($externalRef !== '') {
-				$hashes[] = $this->hashExternalRef($backendId, $externalRef);
+				$hashes[] = $this->hashExternalRef($externalRef);
 			}
 		}
 
 		$entries = [];
-		foreach ($this->repository->findByExternalRefHashes(array_values(array_unique($hashes))) as $entry) {
-			if ($entry->backend === $backendId && $entry->externalRef !== null) {
+		foreach ($this->repository->findByExternalRefHashes($backendId, array_values(array_unique($hashes))) as $entry) {
+			if ($entry->externalRef !== null) {
 				$entries[$entry->externalRef] = $entry;
 			}
 		}
@@ -130,36 +134,35 @@ final class UserDirectory implements IUserDirectory {
 	}
 
 	#[Override]
-	public function assign(string $backendId, string $externalId, string $uid, ?string $displayName = null, ?string $loginName = null, ?string $externalRef = null, ?string $home = null): DirectoryEntry {
+	public function assign(string $backendId, string $externalId, string $uid, ?string $displayName = null, ?string $loginName = null, ?string $externalRef = null, ?string $home = null, ?string $passwordHash = null): DirectoryEntry {
 		$loginName ??= $uid;
-		$this->assertAvailable($uid, null);
-		if (mb_strtolower($loginName) !== mb_strtolower($uid)) {
-			$this->assertAvailable($loginName, null);
-		}
-		if ($this->getByExternalId($backendId, $externalId) instanceof DirectoryEntry) {
-			throw new AlreadyAssignedException('External id ' . $externalId . ' of backend ' . $backendId . ' is already assigned');
-		}
 		$externalRef = $externalRef === '' ? null : $externalRef;
-		if ($externalRef !== null && $this->getByExternalRef($backendId, $externalRef) instanceof DirectoryEntry) {
-			throw new AlreadyAssignedException('External reference ' . $externalRef . ' of backend ' . $backendId . ' is already assigned');
+		foreach (array_unique([$uid, $loginName]) as $value) {
+			$this->assertAvailable($value);
+		}
+		if ($this->getByExternalId($backendId, $externalId) instanceof DirectoryEntry
+			|| ($externalRef !== null && $this->getByExternalRef($backendId, $externalRef) instanceof DirectoryEntry)) {
+			throw new AlreadyAssignedException('External id ' . $externalId . ' or reference of backend ' . $backendId . ' is already assigned');
 		}
 
 		$entry = new DirectoryEntry();
+		$entry->id = $this->snowflakeGenerator->nextId();
 		$entry->uid = $uid;
 		$entry->loginName = $loginName;
 		$entry->backend = $backendId;
 		$entry->externalId = $externalId;
 		$entry->externalRef = $externalRef;
-		$entry->externalRefHash = $externalRef === null ? null : $this->hashExternalRef($backendId, $externalRef);
+		$entry->externalRefHash = $externalRef === null ? null : $this->hashExternalRef($externalRef);
 		$entry->displayName = $displayName;
-		$entry->email = DirectoryEntry::normalizeEmail($this->userConfig->getValueString($uid, 'settings', 'email'));
 		$entry->home = $home === '' ? null : $home;
+		$entry->passwordHash = $passwordHash === '' ? null : $passwordHash;
+		$entry->email = DirectoryEntry::normalizeEmail($this->userConfig->getValueString($uid, 'settings', 'email'));
 
 		try {
 			$this->repository->insertEntry($entry);
 		} catch (Exception $exception) {
 			if ($exception->getReason() === Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
-				throw new AlreadyAssignedException('User id ' . $uid . ' or login name ' . $loginName . ' is already assigned', 0, $exception);
+				throw new AlreadyAssignedException('User id ' . $uid . ', login name ' . $loginName . ', external id ' . $externalId . ' or reference of backend ' . $backendId . ' is already assigned', 0, $exception);
 			}
 			throw $exception;
 		}
@@ -178,7 +181,7 @@ final class UserDirectory implements IUserDirectory {
 			}
 		}
 
-		$externalRefHash = $externalRef === null ? null : $this->hashExternalRef($targetBackendId, $externalRef);
+		$externalRefHash = $externalRef === null ? null : $this->hashExternalRef($externalRef);
 		$values = [
 			'backend' => $targetBackendId,
 			'external_id' => $externalId,
@@ -269,8 +272,73 @@ final class UserDirectory implements IUserDirectory {
 	}
 
 	#[Override]
-	public function getByBackend(string $backendId, ?int $limit = null, ?int $offset = null, ?string $externalIdPrefix = null): array {
-		return array_values($this->repository->findByBackend($backendId, $limit, $offset, $externalIdPrefix));
+	public function getByBackend(string $backendId, int $limit, ?string $afterId = null, ?string $externalIdPrefix = null): array {
+		return array_values($this->repository->findByBackend($backendId, $limit, $afterId, $externalIdPrefix));
+	}
+
+	#[Override]
+	public function importFrom(
+		string $backendId,
+		IQueryBuilder $source,
+		string|IQueryFunction $uid,
+		string|IQueryFunction $externalId,
+		string|IQueryFunction|null $displayName = null,
+		string|IQueryFunction|null $home = null,
+		string|IQueryFunction|null $passwordHash = null,
+		string|IQueryFunction|null $externalRef = null,
+		string|IQueryFunction|null $externalRefHash = null,
+	): int {
+		if (($externalRef === null) !== ($externalRefHash === null)) {
+			throw new \InvalidArgumentException('External references need their hashes');
+		}
+		$columns = [
+			'uid' => $uid,
+			'external_id' => $externalId,
+			'external_ref' => $externalRef,
+			'external_ref_hash' => $externalRefHash,
+			'display_name' => $displayName,
+			'home' => $home,
+			'password' => $passwordHash,
+		];
+		// Oracle can't compare a null without a type
+		$null = $source->expr()->castColumn($source->createFunction('NULL'), IQueryBuilder::PARAM_STR);
+		foreach ($columns as $alias => $column) {
+			$source->selectAlias($column ?? $null, $alias);
+		}
+
+		// Ids before all others of the directory are unused and, being of the past, won't be generated later
+		$idAfter = $this->repository->findSmallestId() ?? $this->snowflakeGenerator->nextId();
+		$imported = $this->repository->insertFrom($backendId, $source, $idAfter);
+		$this->clearCaches();
+
+		foreach ($this->repository->findNonAsciiUsersOf($source) as $row) {
+			try {
+				$this->assign($backendId, (string)$row['external_id'], (string)$row['uid'], $row['display_name'] === '' ? null : $row['display_name'], null, $row['external_ref'], $row['home'], $row['password']);
+				$imported++;
+			} catch (AlreadyAssignedException) {
+				// listed by getUnassigned()
+			}
+		}
+		return $imported;
+	}
+
+	#[Override]
+	public function getUnassigned(string $backendId, IQueryBuilder $source, string|IQueryFunction $uid): iterable {
+		$source->selectAlias($uid, 'uid');
+		$lastUid = '';
+		do {
+			$uids = $this->repository->findUnassignedUidsOf($backendId, $source, IQueryBuilder::MAX_IN_PARAMETERS, $lastUid);
+			$byUid = [];
+			$byLoginName = [];
+			foreach ($this->repository->findByUidsOrLoginNames($uids) as $entry) {
+				$byUid[mb_strtolower($entry->uid)] = $entry;
+				$byLoginName[mb_strtolower($entry->loginName)] = $entry;
+			}
+			foreach ($uids as $lastUid) {
+				$key = mb_strtolower($lastUid);
+				yield $lastUid => $byUid[$key] ?? $byLoginName[$key] ?? null;
+			}
+		} while (count($uids) === IQueryBuilder::MAX_IN_PARAMETERS);
 	}
 
 	#[Override]
@@ -314,19 +382,16 @@ final class UserDirectory implements IUserDirectory {
 	 *
 	 * @throws AlreadyAssignedException
 	 */
-	private function assertAvailable(string $value, ?DirectoryEntry $owner): void {
+	private function assertAvailable(string $value, ?DirectoryEntry $owner = null): void {
 		foreach ($this->repository->findByUidOrLoginName($value) as $existing) {
-			if (!$owner instanceof DirectoryEntry || $existing->getId() !== $owner->getId()) {
+			if ($existing->getId() !== $owner?->getId()) {
 				throw new AlreadyAssignedException($value . ' is already assigned to another user');
 			}
 		}
 	}
 
-	/**
-	 * External references are unique per backend, so the backend is part of the hash
-	 */
-	private function hashExternalRef(string $backendId, string $externalRef): string {
-		return hash('sha256', $backendId . "\0" . $externalRef);
+	private function hashExternalRef(string $externalRef): string {
+		return hash('sha256', $externalRef);
 	}
 
 	private function clearCaches(): void {
@@ -359,16 +424,11 @@ final class UserDirectory implements IUserDirectory {
 	}
 
 	private function getBackendEntry(string $backendId, IDirectoryEntry $entry): DirectoryEntry {
-		$entry = $this->getOwnEntry($entry);
-		if ($entry->backend !== $backendId) {
-			throw new \InvalidArgumentException('User ' . $entry->uid . ' does not belong to backend ' . $backendId);
-		}
-		return $entry;
-	}
-
-	private function getOwnEntry(IDirectoryEntry $entry): DirectoryEntry {
 		if (!$entry instanceof DirectoryEntry) {
 			throw new \InvalidArgumentException('Entry was not provided by the user directory');
+		}
+		if ($entry->backend !== $backendId) {
+			throw new \InvalidArgumentException('User ' . $entry->uid . ' does not belong to backend ' . $backendId);
 		}
 		return $entry;
 	}
