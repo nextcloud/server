@@ -301,9 +301,11 @@ class DBConfigServiceTest extends TestCase {
 	public static function mountsForPathProvider(): array {
 		return [
 			['/test/files/test/', false, ['/test']],
-			['/test/files/test/', true, ['/test/more']],
+			['/test/files/test/', true, ['/test/files/more', '/test/more']],
 			['/test/files/', false, ['/']],
-			['/test/files/', true, ['/test', '/test/more', '/test2']],
+			['/test/files/', true, ['/test', '/test/files/more', '/test/more', '/test2']],
+			['/test/files/test/files/more/', false, ['/test/files/more']],
+			['/test/files/test/files/', true, ['/test/files/more']],
 		];
 	}
 
@@ -318,6 +320,8 @@ class DBConfigServiceTest extends TestCase {
 		$this->dbConfig->addApplicable($id3, DBConfigService::APPLICABLE_TYPE_GLOBAL, null);
 		$id4 = $this->addMount('/', 'foo', 'bar', 100, DBConfigService::MOUNT_TYPE_ADMIN);
 		$this->dbConfig->addApplicable($id4, DBConfigService::APPLICABLE_TYPE_GLOBAL, null);
+		$id5 = $this->addMount('/test/files/more', 'foo', 'bar', 100, DBConfigService::MOUNT_TYPE_ADMIN);
+		$this->dbConfig->addApplicable($id5, DBConfigService::APPLICABLE_TYPE_GLOBAL, null);
 
 		$mounts = $this->dbConfig->getMountsForUserAndPath('test', [], $path, $forChildren);
 		$mountPoints = array_map(fn (array $mountInfo) => $mountInfo['mount_point'], $mounts);
