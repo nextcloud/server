@@ -9971,11 +9971,6 @@
       <code><![CDATA[$v]]></code>
     </PossiblyUndefinedArrayOffset>
   </file>
-  <file src="lib/private/Security/Signature/Model/Rfc9421IncomingSignedRequest.php">
-    <PossiblyInvalidMethodCall>
-      <code><![CDATA[getValue]]></code>
-    </PossiblyInvalidMethodCall>
-  </file>
   <file src="lib/private/Security/Signature/Rfc9421/Algorithm.php">
     <PossiblyInvalidCast>
       <code><![CDATA[$material]]></code>
