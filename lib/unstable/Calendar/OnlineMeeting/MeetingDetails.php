@@ -16,12 +16,14 @@ namespace NCU\Calendar\OnlineMeeting;
  */
 final class MeetingDetails {
 	/**
+	 * @param ?string $preset Id of one of the provider's presets, null for its default
 	 * @experimental 36.0.0
 	 */
 	public function __construct(
 		public readonly string $title,
 		public readonly ?\DateTimeImmutable $start = null,
 		public readonly ?\DateTimeImmutable $end = null,
+		public readonly ?string $preset = null,
 	) {
 	}
 }
