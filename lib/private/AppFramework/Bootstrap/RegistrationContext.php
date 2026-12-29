@@ -735,6 +735,9 @@ class RegistrationContext {
 		);
 	}
 
+	/**
+	 * @psalm-param class-string<IOnlineMeetingProvider> $class
+	 */
 	public function registerOnlineMeetingProvider(string $appId, string $class): void {
 		$this->onlineMeetingProviders[] = new ServiceRegistration($appId, $class);
 	}
