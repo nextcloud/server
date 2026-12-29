@@ -236,6 +236,15 @@ export default createAppConfig(Object.fromEntries(viteModuleEntries), {
 						const appId = apps.length === 1 ? apps[0] : 'common'
 						return `${appId}-[name]-[hash][extname]`
 					},
+					// Keep lazily loaded translation data in own chunks. Otherwise Rollup merges
+					// these side-effect free chunks into shared chunks that load on every page.
+					manualChunks(id) {
+						if (id.includes('/node_modules/@nextcloud/viewer/dist/chunks/translations.mjs')) {
+							return 'viewer-translations'
+						}
+						const videojsLocale = id.match(/\/node_modules\/@videojs\/core\/dist\/default\/i18n\/locales\/([^/]+)\.js$/)?.[1]
+						return videojsLocale ? `videojs-locale-${videojsLocale}` : undefined
+					},
 					experimentalMinChunkSize: 100 * 1024,
 					/* // with rolldown-vite:
 					advancedChunks: {
