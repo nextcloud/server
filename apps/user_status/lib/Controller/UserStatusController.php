@@ -70,6 +70,7 @@ class UserStatusController extends OCSController {
 	 * Update the status type of the current user
 	 *
 	 * @param string $statusType The new status type
+	 * @param bool $isUserDefined Whether the user set the status. Clients that set it on the user's behalf pass false, so automatic status changes can still replace it
 	 * @return DataResponse<Http::STATUS_OK, UserStatusPrivate, array{}>
 	 * @throws OCSBadRequestException The status type is invalid
 	 *
@@ -77,11 +78,13 @@ class UserStatusController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'PUT', url: '/api/v1/user_status/status')]
-	public function setStatus(string $statusType): DataResponse {
+	public function setStatus(string $statusType, bool $isUserDefined = true): DataResponse {
 		try {
-			$status = $this->service->setStatus($this->userId, $statusType, null, true);
+			$status = $this->service->setStatus($this->userId, $statusType, null, $isUserDefined);
 
-			$this->service->removeBackupUserStatus($this->userId);
+			if ($isUserDefined) {
+				$this->service->removeBackupUserStatus($this->userId);
+			}
 			return new DataResponse($this->formatStatus($status));
 		} catch (InvalidStatusTypeException $ex) {
 			$this->logger->debug('New user-status for "' . $this->userId . '" was rejected due to an invalid status type "' . $statusType . '"');
