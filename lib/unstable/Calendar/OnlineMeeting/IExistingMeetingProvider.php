@@ -30,8 +30,9 @@ interface IExistingMeetingProvider extends IOnlineMeetingProvider {
 	/**
 	 * Links of one of the user's meetings, from {@see getMeetings}
 	 *
-	 * @throws OnlineMeetingException if the meeting does not exist (anymore) or the user may not use it
+	 * @return ?OnlineMeeting null if the meeting does not exist (anymore) or the user may not use it
+	 * @throws OnlineMeetingException
 	 * @experimental 36.0.0
 	 */
-	public function getMeeting(IUser $user, string $meetingId): OnlineMeeting;
+	public function getMeeting(IUser $user, string $meetingId): ?OnlineMeeting;
 }
