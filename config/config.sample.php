@@ -2111,6 +2111,20 @@ $CONFIG = [
 	'maintenance_window_start' => 1,
 
 	/**
+	 * Deferred tasks run in the PHP process that scheduled them, after the
+	 * response was sent to the client. This is the time in seconds after which
+	 * such a process starts no further task. A task that is already running is
+	 * not interrupted. The remaining tasks are left to the task processing worker
+	 * or background job.
+	 *
+	 * The PHP process cannot serve other requests in the meantime. Set this to
+	 * ``0`` to never run tasks after the response.
+	 *
+	 * Defaults to ``60`` seconds
+	 */
+	'deferred_task_time_limit' => 60,
+
+	/**
 	 * Background job classes that are never picked up by cron, webcron, AJAX
 	 * or ``occ background-job:worker``. The jobs stay registered and can still
 	 * be run manually with ``occ background-job:execute``.
