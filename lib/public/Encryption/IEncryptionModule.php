@@ -39,7 +39,10 @@ interface IEncryptionModule {
 	 * @param string $path to the file
 	 * @param string $user who read/write the file (null for public access)
 	 * @param string $mode php stream open mode
-	 * @param array $header contains the header data read from the file
+	 * @param array $header contains the header data read from the file. On a write it
+	 *                      also holds 'previousVersion': the version a file moved from
+	 *                      another storage with its file key had there (0 otherwise), the
+	 *                      blocks have to be signed with a higher version
 	 * @param array $accessList who has access to the file contains the key 'users' and 'public'
 	 *
 	 * @return array $header contain data as key-value pairs which should be

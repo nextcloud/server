@@ -147,6 +147,9 @@ class Encryption implements IEncryptionModule {
 			|| $mode === 'wb+'
 		) {
 			$this->isWriteOperation = true;
+			// a file moved here from another storage keeps its file key, so it
+			// continues from the version it had there
+			$this->version = max($this->version, (int)($header['previousVersion'] ?? 0));
 			if (empty($this->fileKey)) {
 				$this->fileKey = $this->crypt->generateFileKey();
 			}
