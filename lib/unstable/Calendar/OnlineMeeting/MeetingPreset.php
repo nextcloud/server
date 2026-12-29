@@ -16,7 +16,7 @@ namespace NCU\Calendar\OnlineMeeting;
  */
 final class MeetingPreset {
 	/**
-	 * @param non-empty-string $id Stable: kept when the preset is renamed or edited
+	 * @param non-empty-string $id Must not change when the preset is renamed or edited
 	 * @param non-empty-string $name
 	 * @param ?MeetingVisibility $visibility Who can join, null if the provider cannot guarantee either
 	 * @experimental 36.0.0
