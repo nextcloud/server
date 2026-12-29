@@ -14,6 +14,7 @@ use OCA\Circles\Model\Circle;
 use OCA\Circles\Model\Member;
 use OCA\Circles\Model\Probes\CircleProbe;
 use OCP\IURLGenerator;
+use OCP\IUserManager;
 use OCP\Server;
 use OCP\Teams\ITeamFolderProvider;
 use OCP\Teams\ITeamManager;
@@ -31,9 +32,13 @@ class TeamManager implements ITeamManager {
 		private Coordinator $bootContext,
 		private IURLGenerator $urlGenerator,
 		private ?CirclesManager $circlesManager,
+		private IUserManager $userManager,
 	) {
 	}
 
+	/**
+	 * @psalm-assert-if-true CirclesManager $this->circlesManager
+	 */
 	#[\Override]
 	public function hasTeamSupport(): bool {
 		return $this->circlesManager !== null;
@@ -50,7 +55,12 @@ class TeamManager implements ITeamManager {
 		}
 
 		$this->providers = [];
-		foreach ($this->bootContext->getRegistrationContext()->getTeamResourceProviders() as $providerRegistration) {
+		$context = $this->bootContext->getRegistrationContext();
+		if ($context === null) {
+			return [];
+		}
+
+		foreach ($context->getTeamResourceProviders() as $providerRegistration) {
 			try {
 				/** @var ITeamResourceProvider $provider */
 				$provider = Server::get($providerRegistration->getService());
@@ -134,14 +144,18 @@ class TeamManager implements ITeamManager {
 		return array_map($this->circleToTeam(...), $this->getTeams($provider->getTeamsForResource($resourceId), $userId));
 	}
 
-	private function getTeamInternal(string $teamId, string $userId, ?CircleProbe $probe = null): ?Circle {
+	private function getTeamInternal(string $teamId, ?string $userId, ?CircleProbe $probe = null): ?Circle {
 		if (!$this->hasTeamSupport()) {
 			return null;
 		}
 
+		if ($userId !== null) {
+			$this->circlesManager->startSession($this->circlesManager->getLocalFederatedUser($userId));
+		} else {
+			$this->circlesManager->startSuperSession();
+		}
+
 		try {
-			$federatedUser = $this->circlesManager->getFederatedUser($userId, Member::TYPE_USER);
-			$this->circlesManager->startSession($federatedUser);
 			return $this->circlesManager->getCircle($teamId, $probe);
 		} catch (CircleNotFoundException) {
 			return null;
@@ -154,7 +168,7 @@ class TeamManager implements ITeamManager {
 	 * @return array<string, string> userId => displayName
 	 */
 	#[\Override]
-	public function getMembersOfTeam(string $teamId, string $userId): array {
+	public function getMembersOfTeam(string $teamId, ?string $userId): array {
 		$team = $this->getTeamInternal($teamId, $userId);
 		if ($team === null) {
 			return [];
@@ -167,7 +181,24 @@ class TeamManager implements ITeamManager {
 		return $result;
 	}
 
+	#[\Override]
+	public function getLocalMembersOfTeam(string $teamId, ?string $userId): array {
+		$team = $this->getTeamInternal($teamId, $userId);
+		if ($team === null) {
+			return [];
+		}
+		$members = $team->getInheritedMembers();
+		$result = [];
+		foreach ($members as $member) {
+			if ($member->getUserType() === Member::TYPE_USER && $member->isLocal()) {
+				$result[] = $this->userManager->getExistingUser($member->getUserId(), $member->getDisplayName());
+			}
+		}
+		return $result;
+	}
+
 	/**
+	 * @psalm-suppress UndefinedDocblockClass
 	 * @return Circle[]
 	 */
 	private function getTeams(array $teams, string $userId): array {
@@ -189,7 +220,7 @@ class TeamManager implements ITeamManager {
 		$federatedUser = $this->circlesManager->getFederatedUser($userId, Member::TYPE_USER);
 		$this->circlesManager->startSession($federatedUser);
 
-		return array_map($this->circleToTeam(...), $this->circlesManager->probeCircles());
+		return array_values(array_map($this->circleToTeam(...), $this->circlesManager->probeCircles()));
 	}
 
 	#[\Override]

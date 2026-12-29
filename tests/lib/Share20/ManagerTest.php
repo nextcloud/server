@@ -876,6 +876,7 @@ class ManagerTest extends \Test\TestCase {
 
 		$date = new \DateTime();
 		$date->setTime(0, 0, 0);
+		$date->sub(new \DateInterval('P1D'));
 
 		$share = $this->manager->newShare();
 		$share->setExpirationDate($date)
@@ -1558,9 +1559,6 @@ class ManagerTest extends \Test\TestCase {
 		$future->add(new \DateInterval('P2D'));
 		$future->setTime(1, 2, 3);
 
-		$expected = clone $future;
-		$expected->setTime(23, 59, 59);
-
 		$share = $this->manager->newShare();
 		$share->setShareType($shareType);
 		$share->setExpirationDate($future);
@@ -1589,7 +1587,7 @@ class ManagerTest extends \Test\TestCase {
 
 		self::invokePrivate($this->manager, 'validateExpirationDateInternal', [$share]);
 
-		$this->assertEquals($expected, $share->getExpirationDate());
+		$this->assertEquals($future, $share->getExpirationDate());
 	}
 
 	#[DataProvider('validateExpirationDateInternalProvider')]
@@ -1598,22 +1596,19 @@ class ManagerTest extends \Test\TestCase {
 		$date->add(new \DateInterval('P5D'));
 		$date->setTime(1, 2, 3);
 
-		$expected = clone $date;
-		$expected->setTime(23, 59, 59);
-
 		$share = $this->manager->newShare();
 		$share->setShareType($shareType);
 		$share->setExpirationDate($date);
 
 		$hookListener = $this->createMock(DummyShareManagerListener::class);
 		Util::connectHook('\OC\Share', 'verifyExpirationDate', $hookListener, 'listener');
-		$hookListener->expects($this->once())->method('listener')->with($this->callback(function ($data) use ($expected) {
-			return $data['expirationDate'] == $expected && $data['passwordSet'] === false;
+		$hookListener->expects($this->once())->method('listener')->with($this->callback(function ($data) use ($date) {
+			return $data['expirationDate'] == $date && $data['passwordSet'] === false;
 		}));
 
 		self::invokePrivate($this->manager, 'validateExpirationDateInternal', [$share]);
 
-		$this->assertEquals($expected, $share->getExpirationDate());
+		$this->assertEquals($date, $share->getExpirationDate());
 	}
 
 	#[DataProvider('validateExpirationDateInternalProvider')]
@@ -1676,9 +1671,6 @@ class ManagerTest extends \Test\TestCase {
 		$future->add(new \DateInterval('P5D'));
 		$future->setTime(1, 2, 3);
 
-		$expected = clone $future;
-		$expected->setTime(23, 59, 59);
-
 		$share = $this->manager->newShare();
 		$share->setShareType($shareType);
 		$share->setExpirationDate($future);
@@ -1701,13 +1693,13 @@ class ManagerTest extends \Test\TestCase {
 
 		$hookListener = $this->createMock(DummyShareManagerListener::class);
 		Util::connectHook('\OC\Share', 'verifyExpirationDate', $hookListener, 'listener');
-		$hookListener->expects($this->once())->method('listener')->with($this->callback(function ($data) use ($expected) {
-			return $data['expirationDate'] == $expected;
+		$hookListener->expects($this->once())->method('listener')->with($this->callback(function ($data) use ($future) {
+			return $data['expirationDate'] == $future;
 		}));
 
 		self::invokePrivate($this->manager, 'validateExpirationDateInternal', [$share]);
 
-		$this->assertEquals($expected, $share->getExpirationDate());
+		$this->assertEquals($future, $share->getExpirationDate());
 	}
 
 	#[DataProvider('validateExpirationDateInternalProvider')]
@@ -1905,9 +1897,6 @@ class ManagerTest extends \Test\TestCase {
 		$future->add(new \DateInterval('P2D'));
 		$future->setTime(1, 2, 3);
 
-		$expected = clone $future;
-		$expected->setTime(23, 59, 59);
-
 		$share = $this->manager->newShare();
 		$share->setExpirationDate($future);
 
@@ -1930,7 +1919,7 @@ class ManagerTest extends \Test\TestCase {
 
 		self::invokePrivate($this->manager, 'validateExpirationDateLink', [$share]);
 
-		$this->assertEquals($expected, $share->getExpirationDate());
+		$this->assertEquals($future, $share->getExpirationDate());
 	}
 
 	public function testValidateExpirationDateNoDefault(): void {
@@ -1939,7 +1928,6 @@ class ManagerTest extends \Test\TestCase {
 		$date->setTime(1, 2, 3);
 
 		$expected = clone $date;
-		$expected->setTime(23, 59, 59);
 		$expected->setTimezone(new \DateTimeZone(date_default_timezone_get()));
 
 		$share = $this->manager->newShare();
@@ -2008,7 +1996,6 @@ class ManagerTest extends \Test\TestCase {
 		$future->setTime(1, 2, 3);
 
 		$expected = clone $future;
-		$expected->setTime(23, 59, 59);
 		$expected->setTimezone(new \DateTimeZone(date_default_timezone_get()));
 
 		$share = $this->manager->newShare();
@@ -2044,7 +2031,6 @@ class ManagerTest extends \Test\TestCase {
 
 		$expected = clone $future;
 		$expected->setTimezone($this->timezone);
-		$expected->setTime(23, 59, 59);
 		$expected->setTimezone(new \DateTimeZone(date_default_timezone_get()));
 
 		$share = $this->manager->newShare();
@@ -2078,7 +2064,6 @@ class ManagerTest extends \Test\TestCase {
 		$nextWeek->add(new \DateInterval('P7D'));
 
 		$save = clone $nextWeek;
-		$save->setTime(23, 59, 59);
 		$save->sub(new \DateInterval('P2D'));
 		$save->setTimezone(new \DateTimeZone(date_default_timezone_get()));
 
@@ -3317,7 +3302,10 @@ class ManagerTest extends \Test\TestCase {
 		$share->expects($this->once())
 			->method('setShareOwner')
 			->with('shareOwner');
-		$share->expects($this->once())
+		$share->expects($this->exactly(2))
+			->method('getTarget')
+			->willReturn('');
+		$share->expects($this->exactly(2))
 			->method('setTarget')
 			->with('/target');
 
@@ -3447,7 +3435,10 @@ class ManagerTest extends \Test\TestCase {
 		$share->expects($this->once())
 			->method('setShareOwner')
 			->with('shareOwner');
-		$share->expects($this->once())
+		$share->expects($this->exactly(2))
+			->method('getTarget')
+			->willReturn('');
+		$share->expects($this->exactly(2))
 			->method('setTarget')
 			->with('/target');
 
@@ -3833,7 +3824,10 @@ class ManagerTest extends \Test\TestCase {
 		$share->expects($this->once())
 			->method('setShareOwner')
 			->with('shareOwner');
-		$share->expects($this->once())
+		$share->expects($this->exactly(2))
+			->method('getTarget')
+			->willReturn('');
+		$share->expects($this->exactly(2))
 			->method('setTarget')
 			->with('/target');
 
@@ -3992,16 +3986,17 @@ class ManagerTest extends \Test\TestCase {
 			$shares[] = $share;
 		}
 
-		$today = new \DateTime();
-		$today->setTime(0, 0, 0);
+		$yesterday = new \DateTime();
+		$yesterday->setTime(0, 0, 0);
+		$yesterday->sub(new \DateInterval('P1D'));
 
 		/*
 		 * Set the expiration date to today for some shares
 		 */
-		$shares[2]->setExpirationDate($today);
-		$shares[3]->setExpirationDate($today);
-		$shares[4]->setExpirationDate($today);
-		$shares[5]->setExpirationDate($today);
+		$shares[2]->setExpirationDate($yesterday);
+		$shares[3]->setExpirationDate($yesterday);
+		$shares[4]->setExpirationDate($yesterday);
+		$shares[5]->setExpirationDate($yesterday);
 
 		/** @var IShare[] $i */
 		$shares2 = [];
@@ -4045,7 +4040,7 @@ class ManagerTest extends \Test\TestCase {
 		$this->assertEquals(1, $shares2[1]->getId());
 		$this->assertEquals(6, $shares2[2]->getId());
 		$this->assertEquals(7, $shares2[3]->getId());
-		$this->assertSame($today, $shares[3]->getExpirationDate());
+		$this->assertSame($yesterday, $shares[3]->getExpirationDate());
 	}
 
 	public function testGetShareByToken(): void {
@@ -4226,6 +4221,7 @@ class ManagerTest extends \Test\TestCase {
 
 		$date = new \DateTime();
 		$date->setTime(0, 0, 0);
+		$date->sub(new \DateInterval('P1D'));
 		$share = $this->manager->newShare();
 		$share->setExpirationDate($date);
 
@@ -6042,6 +6038,50 @@ class ManagerTest extends \Test\TestCase {
 		$share2 = $manager->updateShare($share2);
 
 		$this->assertNotEquals($share1->getToken(), $share2->getToken());
+	}
+
+	public static function isExpiredData(): array {
+		return [
+			['P2D', false, false],
+			['P2D', true, true],
+			['PT5M', false, false],
+			['PT5M', true, true],
+		];
+	}
+
+	#[DataProvider('isExpiredData')]
+	public function testIsExpired(string $duration, bool $past, bool $expired): void {
+		$date = new \DateTime();
+		$date->setTime(0, 0, 0);
+		if ($past) {
+			$date->sub(new \DateInterval($duration));
+		} else {
+			$date->add(new \DateInterval($duration));
+		}
+		$share = $this->manager->newShare();
+		$share->setExpirationDate($date);
+
+		$manager = $this->createManagerMock()
+			->onlyMethods(['deleteShare'])
+			->getMock();
+
+		$this->defaultProvider->expects($this->once())
+			->method('getShareById')
+			->with('42')
+			->willReturn($share);
+
+		if ($expired) {
+			$manager->expects($this->once())
+				->method('deleteShare')
+				->with($share);
+			$this->expectException(ShareNotFound::class);
+		}
+
+		$res = $manager->getShareById('default:42');
+
+		if (!$expired) {
+			$this->assertSame($share, $res);
+		}
 	}
 }
 
