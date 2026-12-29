@@ -7,7 +7,7 @@ import type { IFileAction, INode, IView } from '@nextcloud/files'
 import type { FileStat, ResponseDataDetailed } from 'webdav'
 
 import ArrowDownSvg from '@mdi/svg/svg/arrow-down.svg?raw'
-import { getRequestToken } from '@nextcloud/auth'
+import { fetchRequestToken } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
@@ -265,12 +265,15 @@ async function downloadNodes(nodes: INode[]) {
 		// try to see if the resource is still available
 		await axios.head(url.href)
 
+		// A form cannot retry with a new token, and an outdated one would end the session
+		const requesttoken = await fetchRequestToken()
+
 		// Pass the parameters in the body as POST requests with query parameters are not supported by all DAV plugins
 		url.search = ''
 		submitDownloadForm(url.href, {
 			accept: 'zip',
 			files: JSON.stringify(filenames),
-			requesttoken: getRequestToken() ?? '',
+			requesttoken,
 		})
 		return
 	}

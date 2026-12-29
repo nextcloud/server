@@ -5,6 +5,7 @@
 
 import type { IView } from '@nextcloud/files'
 
+import { fetchRequestToken } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
 import * as dialogs from '@nextcloud/dialogs'
 import * as eventBus from '@nextcloud/event-bus'
@@ -12,6 +13,7 @@ import { DefaultType, File, Folder, Permission } from '@nextcloud/files'
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { action } from './downloadAction.ts'
 
+vi.mock('@nextcloud/auth', { spy: true })
 vi.mock('@nextcloud/axios')
 vi.mock('@nextcloud/dialogs')
 vi.mock('@nextcloud/event-bus')
@@ -148,6 +150,7 @@ describe('Download action execute tests', () => {
 	 */
 	function mockFormSubmit() {
 		vi.mocked(document.createElement).mockRestore()
+		vi.mocked(fetchRequestToken).mockResolvedValue('fresh-token')
 		const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {})
 		const form = () => submit.mock.contexts[0] as HTMLFormElement | undefined
 		return {
@@ -286,8 +289,7 @@ describe('Download action execute tests', () => {
 		expect(form()!.action).toBe('https://cloud.domain.com/remote.php/dav/files/admin/Dir/')
 		expect(form()!.target).toBe(iframe()!.name)
 		const fields = Object.fromEntries(new FormData(form()!))
-		expect(fields).toMatchObject({ accept: 'zip', files: '["foo.txt","bar.txt"]' })
-		expect(fields).toHaveProperty('requesttoken')
+		expect(fields).toMatchObject({ accept: 'zip', files: '["foo.txt","bar.txt"]', requesttoken: 'fresh-token' })
 		expect(form()!.isConnected).toBe(false)
 		expect(iframe()!.isConnected).toBe(true)
 		iframe()!.remove()
