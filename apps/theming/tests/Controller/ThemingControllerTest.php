@@ -832,54 +832,16 @@ class ThemingControllerTest extends TestCase {
 		$this->assertEquals($response, $this->themingController->getManifest('core'));
 	}
 
-	/**
-	 * @param list<array{name: string, content: string}> $meta
-	 */
-	private function getThemeStylesheet(array $meta, bool $plain, int $type = ITheme::TYPE_THEME): string {
+	public function testGetThemeStylesheetReturnsThemeStylesheet(): void {
 		$theme = $this->createMock(ITheme::class);
-		$theme->method('getType')->willReturn($type);
-		$theme->method('getCSSVariables')->willReturn(['--color-main-background' => '#000', '--font-face' => 'sans-serif']);
-		$theme->method('getCustomCss')->willReturn('');
-		$theme->method('getMeta')->willReturn($meta);
+		$theme->expects($this->once())
+			->method('getStylesheet')
+			->with(false)
+			->willReturn('body{color:red}');
 		$this->themesService->method('getThemes')->willReturn(['dark' => $theme]);
 
-		return $this->themingController->getThemeStylesheet('dark', $plain)->render();
-	}
+		$response = $this->themingController->getThemeStylesheet('dark', false);
 
-	public function testGetThemeStylesheetSetsColorScheme(): void {
-		$css = $this->getThemeStylesheet([['name' => 'color-scheme', 'content' => 'dark']], true);
-
-		$this->assertMatchesRegularExpression('/^:root \{[^}]*color-scheme:dark;[^}]*\}/', $css);
-	}
-
-	public function testGetThemeStylesheetSetsColorSchemeOnRootForScopedTheme(): void {
-		$css = $this->getThemeStylesheet([['name' => 'color-scheme', 'content' => 'dark']], false);
-
-		$this->assertMatchesRegularExpression('/\[data-theme-dark\] \{[^}]*color-scheme:dark;[^}]*\}/', $css);
-		$this->assertStringContainsString(':root:has(> body[data-theme-dark]) { color-scheme:dark; }', $css);
-	}
-
-	public function testGetThemeStylesheetWithoutColorScheme(): void {
-		$css = $this->getThemeStylesheet([], false);
-
-		$this->assertStringNotContainsString('color-scheme', $css);
-	}
-
-	public function testGetThemeStylesheetKeepsFontFaceOnRoot(): void {
-		$css = $this->getThemeStylesheet([], true);
-
-		$this->assertStringContainsString('--font-face:sans-serif;', $css);
-	}
-
-	public function testGetThemeStylesheetOmitsFontFaceForScopedColorTheme(): void {
-		$css = $this->getThemeStylesheet([], false);
-
-		$this->assertStringNotContainsString('--font-face', $css);
-	}
-
-	public function testGetThemeStylesheetKeepsFontFaceForScopedFontTheme(): void {
-		$css = $this->getThemeStylesheet([], false, ITheme::TYPE_FONT);
-
-		$this->assertStringContainsString('--font-face:sans-serif;', $css);
+		$this->assertSame('body{color:red}', $response->render());
 	}
 }

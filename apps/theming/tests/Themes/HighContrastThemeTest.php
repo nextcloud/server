@@ -10,12 +10,12 @@ namespace OCA\Theming\Tests\Themes;
 
 use OCA\Theming\AppInfo\Application;
 use OCA\Theming\ImageManager;
-use OCA\Theming\ITheme;
 use OCA\Theming\Service\BackgroundService;
 use OCA\Theming\Themes\HighContrastTheme;
 use OCA\Theming\ThemingDefaults;
 use OCA\Theming\Util;
 use OCP\App\IAppManager;
+use OCP\Config\IUserConfig;
 use OCP\Files\IAppData;
 use OCP\IConfig;
 use OCP\IL10N;
@@ -97,6 +97,7 @@ class HighContrastThemeTest extends AccessibleThemeTestCase {
 			$this->urlGenerator,
 			$this->imageManager,
 			$this->config,
+			$this->createMock(IUserConfig::class),
 			$this->l10n,
 			$this->appManager,
 			null,
@@ -105,27 +106,4 @@ class HighContrastThemeTest extends AccessibleThemeTestCase {
 		parent::setUp();
 	}
 
-	public function testGetId(): void {
-		$this->assertEquals('light-highcontrast', $this->theme->getId());
-	}
-
-	public function testGetType(): void {
-		$this->assertEquals(ITheme::TYPE_THEME, $this->theme->getType());
-	}
-
-	public function testGetTitle(): void {
-		$this->assertEquals('High contrast mode', $this->theme->getTitle());
-	}
-
-	public function testGetEnableLabel(): void {
-		$this->assertEquals('Enable high contrast mode', $this->theme->getEnableLabel());
-	}
-
-	public function testGetDescription(): void {
-		$this->assertEquals('A high contrast mode to ease your navigation. Visual quality will be reduced but clarity will be increased.', $this->theme->getDescription());
-	}
-
-	public function testGetMediaQuery(): void {
-		$this->assertEquals('(prefers-contrast: more)', $this->theme->getMediaQuery());
-	}
 }

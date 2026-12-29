@@ -291,7 +291,7 @@ describe('Inline system tags action colors', () => {
 			root: '/files/admin',
 		})
 
-		document.body.setAttribute('data-themes', 'theme-dark')
+		document.body.setAttribute('data-themes', 'dark')
 
 		const result = await action.renderInline!({
 			nodes: [file],

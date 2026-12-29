@@ -13,12 +13,8 @@ use OCA\Theming\ITheme;
 use OCA\Theming\Service\BackgroundService;
 use OCA\Theming\Service\ThemesService;
 use OCA\Theming\Settings\Personal;
-use OCA\Theming\Themes\DarkHighContrastTheme;
-use OCA\Theming\Themes\DarkTheme;
 use OCA\Theming\Themes\DefaultTheme;
 use OCA\Theming\Themes\DyslexiaFont;
-use OCA\Theming\Themes\HighContrastTheme;
-use OCA\Theming\Themes\LightTheme;
 use OCA\Theming\ThemingDefaults;
 use OCA\Theming\Util;
 use OCP\App\IAppManager;
@@ -73,14 +69,9 @@ class PersonalTest extends TestCase {
 		return [
 			['', [
 				'default',
-				'light',
-				'dark',
-				'light-highcontrast',
-				'dark-highcontrast',
 				'opendyslexic',
 			]],
 			['dark', [
-				'dark',
 				'opendyslexic',
 			]],
 		];
@@ -103,13 +94,15 @@ class PersonalTest extends TestCase {
 			->willReturnMap([
 				['admin', 'core', 'apporder', '[]', '[]'],
 				['admin', 'theming', 'background_image', BackgroundService::BACKGROUND_DEFAULT],
+				['admin', 'theming', 'color_schema', 'default', 'default'],
+				['admin', 'theming', 'high_contrast', 'no', 'no'],
 			]);
 
 		$this->navigationManager->expects($this->once())
 			->method('getDefaultEntryIdForUser')
 			->willReturn('forced_id');
 
-		$this->initialStateService->expects($this->exactly(8))
+		$this->initialStateService->expects($this->exactly(10))
 			->method('provideInitialState')
 			->willReturnMap([
 				['shippedBackgrounds', BackgroundService::SHIPPED_BACKGROUNDS],
@@ -117,6 +110,8 @@ class PersonalTest extends TestCase {
 				['enableBlurFilter', ''],
 				['userBackgroundImage'],
 				['themes', $themesState],
+				['colorSchema', 'default'],
+				['highContrast', 'no'],
 				['enforceTheme', $enforcedTheme],
 				['isUserThemingDisabled', false],
 				['navigationBar', ['userAppOrder' => [], 'enforcedDefaultApp' => 'forced_id']],
@@ -164,60 +159,9 @@ class PersonalTest extends TestCase {
 				$appManager,
 				null,
 			),
-			'light' => new LightTheme(
-				$util,
-				$themingDefaults,
-				$userSession,
-				$urlGenerator,
-				$imageManager,
-				$config,
-				$l10n,
-				$appManager,
-				null,
-			),
-			'dark' => new DarkTheme(
-				$util,
-				$themingDefaults,
-				$userSession,
-				$urlGenerator,
-				$imageManager,
-				$config,
-				$l10n,
-				$appManager,
-				null,
-			),
-			'light-highcontrast' => new HighContrastTheme(
-				$util,
-				$themingDefaults,
-				$userSession,
-				$urlGenerator,
-				$imageManager,
-				$config,
-				$l10n,
-				$appManager,
-				null,
-			),
-			'dark-highcontrast' => new DarkHighContrastTheme(
-				$util,
-				$themingDefaults,
-				$userSession,
-				$urlGenerator,
-				$imageManager,
-				$config,
-				$l10n,
-				$appManager,
-				null,
-			),
 			'opendyslexic' => new DyslexiaFont(
-				$util,
-				$themingDefaults,
-				$userSession,
-				$urlGenerator,
-				$imageManager,
-				$config,
 				$l10n,
-				$appManager,
-				null,
+				$urlGenerator,
 			),
 		];
 	}

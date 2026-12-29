@@ -9,9 +9,10 @@ declare(strict_types=1);
 namespace OCA\Theming\Themes;
 
 use OCA\Theming\ITheme;
+use OCA\Theming\IThemeVariant;
 use OCP\IL10N;
 
-class ReducedMotion implements ITheme {
+class ReducedMotion extends BaseTheme implements IThemeVariant {
 
 	public function __construct(
 		private IL10N $l,

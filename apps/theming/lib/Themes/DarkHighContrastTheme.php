@@ -8,34 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Theming\Themes;
 
-use OCA\Theming\ITheme;
-
-class DarkHighContrastTheme extends DarkTheme implements ITheme {
-
-	#[\Override]
-	public function getId(): string {
-		return 'dark-highcontrast';
-	}
-
-	#[\Override]
-	public function getTitle(): string {
-		return $this->l->t('Dark theme with high contrast mode');
-	}
-
-	#[\Override]
-	public function getEnableLabel(): string {
-		return $this->l->t('Enable dark high contrast mode');
-	}
-
-	#[\Override]
-	public function getDescription(): string {
-		return $this->l->t('Similar to the high contrast mode, but with dark colours.');
-	}
-
-	#[\Override]
-	public function getMediaQuery(): string {
-		return '(prefers-color-scheme: dark) and (prefers-contrast: more)';
-	}
+class DarkHighContrastTheme extends DarkTheme {
 
 	/**
 	 * Keep this consistent with other HighContrast Themes

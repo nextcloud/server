@@ -9,11 +9,12 @@ declare(strict_types=1);
 namespace OCA\Theming\Tests\Themes;
 
 use OCA\Theming\ITheme;
+use OCA\Theming\IThemeVariant;
 use OCA\Theming\Util;
 use Test\TestCase;
 
 class AccessibleThemeTestCase extends TestCase {
-	protected ITheme $theme;
+	protected ITheme|IThemeVariant $theme;
 	protected Util $util;
 
 	/**

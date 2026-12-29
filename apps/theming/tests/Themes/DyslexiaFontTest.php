@@ -10,81 +10,35 @@ namespace OCA\Theming\Tests\Service;
 
 use OC\Route\Router;
 use OC\URLGenerator;
-use OCA\Theming\ImageManager;
 use OCA\Theming\ITheme;
 use OCA\Theming\Themes\DyslexiaFont;
-use OCA\Theming\ThemingDefaults;
-use OCA\Theming\Util;
-use OCP\App\IAppManager;
-use OCP\Files\IAppData;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IURLGenerator;
 use OCP\IUserSession;
-use OCP\ServerVersion;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
 class DyslexiaFontTest extends TestCase {
-	private ThemingDefaults&MockObject $themingDefaults;
-	private IUserSession&MockObject $userSession;
 	private IURLGenerator $urlGenerator;
-	private ImageManager&MockObject $imageManager;
 	private IConfig&MockObject $config;
 	private IL10N&MockObject $l10n;
-	private IAppManager&MockObject $appManager;
 
 	private DyslexiaFont $dyslexiaFont;
 
 	protected function setUp(): void {
-		$this->themingDefaults = $this->createMock(ThemingDefaults::class);
-		$this->userSession = $this->createMock(IUserSession::class);
-		$this->imageManager = $this->createMock(ImageManager::class);
 		$this->config = $this->createMock(IConfig::class);
 		$this->l10n = $this->createMock(IL10N::class);
-		$this->appManager = $this->createMock(IAppManager::class);
 
-		$util = new Util(
-			$this->createMock(ServerVersion::class),
-			$this->config,
-			$this->appManager,
-			$this->createMock(IAppData::class),
-			$this->imageManager
-		);
-
-		$userSession = $this->createMock(IUserSession::class);
-		$cacheFactory = $this->createMock(ICacheFactory::class);
-		$request = $this->createMock(IRequest::class);
-		$router = $this->createMock(Router::class);
 		$this->urlGenerator = new URLGenerator(
 			$this->config,
-			$userSession,
-			$cacheFactory,
-			$request,
-			$router
+			$this->createMock(IUserSession::class),
+			$this->createMock(ICacheFactory::class),
+			$this->createMock(IRequest::class),
+			$this->createMock(Router::class),
 		);
-
-		$this->themingDefaults
-			->expects($this->any())
-			->method('getColorPrimary')
-			->willReturn('#0082c9');
-
-		$this->themingDefaults
-			->expects($this->any())
-			->method('getDefaultColorPrimary')
-			->willReturn('#0082c9');
-
-		$this->themingDefaults
-			->expects($this->any())
-			->method('getColorBackground')
-			->willReturn('#0082c9');
-
-		$this->themingDefaults
-			->expects($this->any())
-			->method('getDefaultColorBackground')
-			->willReturn('#0082c9');
 
 		$this->l10n
 			->expects($this->any())
@@ -94,15 +48,8 @@ class DyslexiaFontTest extends TestCase {
 			});
 
 		$this->dyslexiaFont = new DyslexiaFont(
-			$util,
-			$this->themingDefaults,
-			$this->userSession,
-			$this->urlGenerator,
-			$this->imageManager,
-			$this->config,
 			$this->l10n,
-			$this->appManager,
-			null,
+			$this->urlGenerator,
 		);
 
 		parent::setUp();

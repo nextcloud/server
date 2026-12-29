@@ -8,9 +8,9 @@ declare(strict_types=1);
 
 namespace OCA\Theming\Themes;
 
-use OC\AppFramework\Http\Request;
 use OCA\Theming\ImageManager;
 use OCA\Theming\ITheme;
+use OCA\Theming\IThemeVariant;
 use OCA\Theming\ThemingDefaults;
 use OCA\Theming\Util;
 use OCP\App\IAppManager;
@@ -19,12 +19,9 @@ use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IURLGenerator;
 use OCP\IUserSession;
+use OCP\Server;
 
-class DefaultTheme implements ITheme {
-	use CommonThemeTrait;
-
-	public string $defaultPrimaryColor;
-	public string $primaryColor;
+class DefaultTheme extends BaseTheme {
 
 	public function __construct(
 		public Util $util,
@@ -37,8 +34,6 @@ class DefaultTheme implements ITheme {
 		public IAppManager $appManager,
 		private ?IRequest $request,
 	) {
-		$this->defaultPrimaryColor = $this->themingDefaults->getDefaultColorPrimary();
-		$this->primaryColor = $this->themingDefaults->getColorPrimary();
 	}
 
 	#[\Override]
@@ -80,207 +75,96 @@ class DefaultTheme implements ITheme {
 		]];
 	}
 
+	/**
+	 * Every color appearance of the default theme.
+	 *
+	 * Plain: variables on :root, followed by the system preference media queries.
+	 * Not plain: variables on the data-theme-* body attributes for pinned appearances.
+	 * The plain sheet is loaded first, so the attribute rules override it.
+	 */
 	#[\Override]
-	public function getCSSVariables(): array {
-		$colorMainText = '#222222';
-		// Color that still provides enough contrast for text, so we need a ratio of 4.5:1 on main background AND hover
-		$colorTextMaxcontrast = '#6b6b6b'; // 4.5 : 1 for hover background and background dark
-		$colorMainBackground = '#ffffff';
-		$colorMainBackgroundRGB = join(',', $this->util->hexToRGB($colorMainBackground));
-		$colorBoxShadow = $this->util->darken($colorMainBackground, 70);
-		$colorBoxShadowRGB = join(',', $this->util->hexToRGB($colorBoxShadow));
+	public function getStylesheet(bool $plain = false): string {
+		$baseTheme = Server::get(DefaultThemeVariant::class);
+		$lightTheme = Server::get(LightTheme::class);
+		$darkTheme = Server::get(DarkTheme::class);
+		$lightHighContrastTheme = Server::get(HighContrastTheme::class);
+		$darkHighContrastTheme = Server::get(DarkHighContrastTheme::class);
 
-		/*
-		colorX: The background color for e.g. buttons and note-card
-		colorXText: The text color on that background
-		colorXElement: When that color needs to have element contrast like borders
-		*/
-		$colorError = '#FFE7E7';
-		$colorErrorText = '#8A0000';
-		$colorErrorElement = '#c90000';
-		$colorWarning = '#FFEEC5';
-		$colorWarningText = '#664700';
-		$colorWarningElement = '#BF7900';
-		$colorSuccess = '#D8F3DA';
-		$colorSuccessText = '#005416';
-		$colorSuccessElement = '#099f05';
-		$colorInfo = '#D5F1FA';
-		$colorInfoText = '#0066AC';
-		$colorInfoElement = '#0077C7';
+		if ($plain) {
+			$css = $this->plainRule($baseTheme, 'light');
+			$css .= $this->mediaRule('(prefers-color-scheme: light)', $lightTheme, 'light');
+			$css .= $this->mediaRule('(prefers-color-scheme: dark)', $darkTheme, 'dark');
+			$css .= $this->mediaRule('(prefers-contrast: more)', $lightHighContrastTheme, 'light');
+			$css .= $this->mediaRule('(prefers-color-scheme: dark) and (prefers-contrast: more)', $darkHighContrastTheme, 'dark');
 
-		$user = $this->userSession->getUser();
-		// Chromium based browsers currently (2024) have huge performance issues with blur filters
-		$isChromium = $this->request !== null && $this->request->isUserAgent([Request::USER_AGENT_CHROME, Request::USER_AGENT_MS_EDGE]);
-		// Ignore MacOS because they always have hardware accelartion
-		$isChromium = $isChromium && !$this->request->isUserAgent(['/Macintosh/']);
-		// Allow to force the blur filter
-		$forceEnableBlur = $user === null ? false : $this->config->getUserValue(
-			$user->getUID(),
-			'theming',
-			'force_enable_blur_filter',
-		);
-		$workingBlur = match($forceEnableBlur) {
-			'yes' => true,
-			'no' => false,
-			default => !$isChromium
-		};
+			return $css;
+		}
 
-		$variables = [
-			'--color-main-background' => $colorMainBackground,
-			'--color-main-background-rgb' => $colorMainBackgroundRGB,
-			'--color-main-background-translucent' => 'rgba(var(--color-main-background-rgb), .97)',
-			'--color-main-background-blur' => 'rgba(var(--color-main-background-rgb), .8)',
-			'--filter-background-blur' => $workingBlur ? 'blur(25px)' : 'none',
+		$css = $this->scopedRule('light', $lightTheme, 'light');
+		$css .= $this->scopedRule('dark', $darkTheme, 'dark');
+		$css .= $this->scopedRule('light-highcontrast', $lightHighContrastTheme, 'light');
+		$css .= $this->scopedRule('dark-highcontrast', $darkHighContrastTheme, 'dark');
 
-			// to use like this: background-image: linear-gradient(0, var('--gradient-main-background));
-			'--gradient-main-background' => 'var(--color-main-background) 0%, var(--color-main-background-translucent) 85%, transparent 100%',
+		// System appearance with high contrast pinned. It follows the OS color scheme.
+		$css .= $this->scopedRule('highcontrast', $lightHighContrastTheme, 'light');
+		$css .= '@media (prefers-contrast: more) {';
+		$css .= $this->pinnedContrastRule('light', $lightHighContrastTheme, 'light');
+		$css .= $this->pinnedContrastRule('dark', $darkHighContrastTheme, 'dark');
+		$css .= '}';
+		$css .= '@media (prefers-color-scheme: dark) {' . $this->scopedRule('highcontrast', $darkHighContrastTheme, 'dark') . '}';
 
-			// used for different active/hover/focus/disabled states
-			'--color-background-hover' => $this->util->darken($colorMainBackground, 4),
-			'--color-background-dark' => $this->util->darken($colorMainBackground, 7),
-			'--color-background-darker' => $this->util->darken($colorMainBackground, 14),
-
-			'--color-placeholder-light' => $this->util->darken($colorMainBackground, 10),
-			'--color-placeholder-dark' => $this->util->darken($colorMainBackground, 20),
-
-			// max contrast for WCAG compliance
-			'--color-main-text' => $colorMainText,
-			'--color-text-maxcontrast' => $colorTextMaxcontrast,
-			'--color-text-maxcontrast-default' => $colorTextMaxcontrast,
-			'--color-text-maxcontrast-background-blur' => $this->util->darken($colorTextMaxcontrast, 7),
-			'--color-text-error' => $this->util->darken($colorErrorElement, 2),
-			'--color-text-success' => $this->util->darken($colorSuccessElement, 10),
-
-			// border colors
-			'--color-border' => $this->util->darken($colorMainBackground, 7),
-			'--color-border-dark' => $this->util->darken($colorMainBackground, 14),
-			'--color-border-maxcontrast' => $this->util->darken($colorMainBackground, 51),
-			'--color-border-error' => 'var(--color-element-error)',
-			'--color-border-success' => 'var(--color-element-success)',
-
-			// special colors for elements (providing corresponding contrast) e.g. icons
-			'--color-element-error' => $colorErrorElement,
-			'--color-element-info' => $colorInfoElement,
-			'--color-element-success' => $colorSuccessElement,
-			'--color-element-warning' => $colorWarningElement,
-
-			// error/warning/success/info feedback colors
-			'--color-error' => $colorError,
-			'--color-error-hover' => $this->util->darken($colorError, 7),
-			'--color-error-text' => $colorErrorText,
-			'--color-warning' => $colorWarning,
-			'--color-warning-hover' => $this->util->darken($colorWarning, 7),
-			'--color-warning-text' => $colorWarningText,
-			'--color-success' => $colorSuccess,
-			'--color-success-hover' => $this->util->darken($colorSuccess, 7),
-			'--color-success-text' => $colorSuccessText,
-			'--color-info' => $colorInfo,
-			'--color-info-hover' => $this->util->darken($colorInfo, 7),
-			'--color-info-text' => $colorInfoText,
-			'--color-favorite' => '#A37200',
-			'--color-mark' => '#fff0c7',
-			'--color-background-selection' => 'rgb(from var(--color-primary-element) r g b / 0.2)',
-			'--color-text-selection' => 'var(--color-main-text)',
-			// deprecated
-			'--color-error-rgb' => join(',', $this->util->hexToRGB($colorError)),
-			'--color-warning-rgb' => join(',', $this->util->hexToRGB($colorWarning)),
-			'--color-success-rgb' => join(',', $this->util->hexToRGB($colorSuccess)),
-			'--color-info-rgb' => join(',', $this->util->hexToRGB($colorInfo)),
-
-			// used for the icon loading animation
-			'--color-loading-light' => '#cccccc',
-			'--color-loading-dark' => '#444444',
-
-			// Scrollbar
-			'--color-scrollbar' => 'var(--color-border-maxcontrast) transparent',
-
-			// Box shadow of elements
-			'--color-box-shadow-rgb' => $colorBoxShadowRGB,
-			'--color-box-shadow' => 'rgba(var(--color-box-shadow-rgb), 0.5)',
-
-			// Assistant colors (marking AI generated content)
-			'--color-background-assistant' => '#F6F5FF', // Background for AI generated content
-			'--color-border-assistant' => 'linear-gradient(125deg, #7398FE 50%, #6104A4 125%)', // Border for AI generated content
-			'--color-element-assistant' => 'linear-gradient(214deg, #A569D3 12%, #00679E 39%, #422083 86%)', // Background of primary buttons to interact with the Assistant (e.g. generate content)
-			'--color-element-assistant-icon' => 'linear-gradient(214deg, #9669D3 15%, #00679E 40%, #492083 80%)', // The color used for the Assistant icon
-
-			'--font-face' => "system-ui, -apple-system, 'Segoe UI', Roboto, Oxygen-Sans, Cantarell, Ubuntu, 'Helvetica Neue', 'Noto Sans', 'Liberation Sans', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji'",
-			'--default-font-size' => '15px',
-			'--font-size-small' => '13px',
-			// Default text font weight
-			'--font-weight-default' => '400',
-			// Font weight for interactive elements
-			'--font-weight-element' => '500',
-			// Weight for titles and headings
-			'--font-weight-heading' => '600',
-			// 1.5 * font-size for accessibility
-			'--default-line-height' => '1.5',
-
-			// TODO: support "(prefers-reduced-motion)"
-			'--animation-quick' => '100ms',
-			'--animation-slow' => '200ms',
-
-			// Default variables --------------------------------------------
-			// Border width for input elements such as text fields and selects
-			'--border-width-input' => '1px',
-			'--border-width-input-focused' => '2px',
-
-			// Border radii (new values)
-			'--border-radius-small' => '4px', // For smaller elements
-			'--border-radius-element' => '8px', // For interactive elements such as buttons, input, navigation and list items
-			'--border-radius-container' => '12px', // For smaller containers like action menus
-			'--border-radius-container-large' => '16px', // For bigger containers like body or modals
-
-			// Border radii (deprecated)
-			'--border-radius' => 'var(--border-radius-small)',
-			'--border-radius-large' => 'var(--border-radius-element)',
-			'--border-radius-rounded' => '28px',
-			'--border-radius-pill' => '100px',
-
-			'--default-clickable-area' => '34px',
-			'--clickable-area-large' => '48px',
-			'--clickable-area-small' => '24px',
-
-			'--default-grid-baseline' => '4px',
-
-			// header / navigation bar
-			'--header-height' => '44px',
-			'--header-menu-item-height' => '34px',
-			/* An alpha mask to be applied to all icons on the navigation bar (header menu).
-			 * Icons are have a size of 20px but usually we use MDI which have a content of 16px so 2px padding top bottom,
-			 * for better gradient we must at first begin at those 2px (10% of height) as start and stop positions.
-			 */
-			'--header-menu-icon-mask' => 'linear-gradient(var(--color-background-plain-text) 25%, color-mix(in srgb, var(--color-background-plain-text), 55% transparent) 90%) alpha',
-
-			// various structure data
-			'--navigation-width' => '300px',
-			'--sidebar-min-width' => '300px',
-			'--sidebar-max-width' => '500px',
-
-			// Border radius of the body container
-			'--body-container-radius' => 'var(--border-radius-container-large)',
-			// Margin of the body container
-			'--body-container-margin' => 'calc(var(--default-grid-baseline) * 2)',
-			// Height of the body container to fully fill the view port
-			'--body-height' => 'calc(100% - env(safe-area-inset-bottom) - var(--header-height) - var(--body-container-margin))',
-
-			// mobile. Keep in sync with core/src/init.js
-			'--breakpoint-mobile' => '1024px',
-			'--background-invert-if-dark' => 'no',
-			'--background-invert-if-bright' => 'invert(100%)',
-			'--background-image-invert-if-bright' => 'no',
-		];
-
-		// Primary variables
-		$variables = array_merge($variables, $this->generatePrimaryVariables($colorMainBackground, $colorMainText));
-		$variables = array_merge($variables, $this->generateGlobalBackgroundVariables());
-		$variables = array_merge($variables, $this->generateUserBackgroundVariables());
-
-		return $variables;
+		return $css;
 	}
 
-	#[\Override]
-	public function getCustomCss(): string {
-		return '';
+	/**
+	 * plain=1: the browser applies the whole sheet, variables live on :root,
+	 * and custom CSS stays unscoped.
+	 */
+	private function plainRule(IThemeVariant $theme, string $colorScheme): string {
+		return ':root { ' . $this->declarations($theme, true) . 'color-scheme:' . $colorScheme . '; }' . $theme->getCustomCss();
+	}
+
+	private function mediaRule(string $query, IThemeVariant $theme, string $colorScheme): string {
+		return '@media ' . $query . ' {' . $this->plainRule($theme, $colorScheme) . '}';
+	}
+
+	/**
+	 * plain=0: variables live on the body attribute. The viewport follows :root,
+	 * so color-scheme is repeated there. Font face stays on the plain :root rule.
+	 */
+	private function scopedRule(string $themeId, IThemeVariant $theme, string $colorScheme): string {
+		$css = '[data-theme-' . $themeId . '] { ' . $this->declarations($theme, false) . 'color-scheme:' . $colorScheme . '; ' . $theme->getCustomCss() . '}';
+		$css .= ' :root:has(> body[data-theme-' . $themeId . ']) { color-scheme:' . $colorScheme . '; }';
+
+		return $css;
+	}
+
+	/**
+	 * High contrast for a pinned light or dark appearance.
+	 * The viewport follows :root, so the same palette is set there too.
+	 */
+	private function pinnedContrastRule(string $themeId, IThemeVariant $theme, string $colorScheme): string {
+		$declarations = $this->declarations($theme, false) . 'color-scheme:' . $colorScheme . '; ';
+		$css = '[data-theme-' . $themeId . '] { ' . $declarations . $theme->getCustomCss() . '}';
+		$css .= ' :root:has(> body[data-theme-' . $themeId . ']) { ' . $declarations . '}';
+
+		return $css;
+	}
+
+	/**
+	 * @return string CSS declarations without a selector
+	 */
+	private function declarations(IThemeVariant $theme, bool $includeFontFace): string {
+		$variables = $theme->getCSSVariables();
+		if (!$includeFontFace) {
+			unset($variables['--font-face']);
+		}
+
+		$css = '';
+		foreach ($variables as $variable => $value) {
+			$css .= $variable . ':' . $value . '; ';
+		}
+
+		return $css;
 	}
 }

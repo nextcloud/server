@@ -35,9 +35,9 @@ p($theme->getTitle());
 		<?php emit_script_loading_tags($_); ?>
 		<?php print_unescaped($_['headers']); ?>
 	</head>
-	<body id="<?php p($_['bodyid']);?>" <?php foreach ($_['enabledThemes'] as $themeId) {
+	<body id="<?php p($_['bodyid']);?>" <?php foreach ($_['themeAttributeIds'] as $themeId) {
 		p("data-theme-$themeId ");
-	}?> data-themes="<?php p(join(',', $_['enabledThemes'])) ?>">
+	}?> data-themes="<?php p(join(',', $_['themeAttributeIds'])) ?>">
 		<?php include 'layout.noscript.warning.php'; ?>
 		<?php include 'layout.initial-state.php'; ?>
 		<div class="wrapper">

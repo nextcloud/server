@@ -9,42 +9,46 @@ namespace OCA\Theming\Service;
 
 use OCA\Theming\AppInfo\Application;
 use OCA\Theming\ITheme;
-use OCA\Theming\Themes\DarkHighContrastTheme;
-use OCA\Theming\Themes\DarkTheme;
 use OCA\Theming\Themes\DefaultTheme;
 use OCA\Theming\Themes\DyslexiaFont;
-use OCA\Theming\Themes\HighContrastTheme;
-use OCA\Theming\Themes\LightTheme;
 use OCA\Theming\Themes\ReducedMotion;
+use OCP\Config\IUserConfig;
 use OCP\IConfig;
 use OCP\IUser;
 use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
 class ThemesService {
+	/**
+	 * enforce_theme values that pin a color appearance of the default theme,
+	 * mapped to their color schema and high contrast preferences.
+	 *
+	 * @var array<string, array{string, bool}>
+	 */
+	private const array ENFORCED_APPEARANCES = [
+		'light' => ['light', false],
+		'dark' => ['dark', false],
+		'light-highcontrast' => ['light', true],
+		'dark-highcontrast' => ['dark', true],
+		'highcontrast' => ['default', true],
+	];
+
 	/** @var ITheme[] */
 	private array $themesProviders;
 
 	public function __construct(
 		private IUserSession $userSession,
 		private IConfig $config,
+		private IUserConfig $userConfig,
 		private LoggerInterface $logger,
 		private DefaultTheme $defaultTheme,
-		LightTheme $lightTheme,
-		private DarkTheme $darkTheme,
-		HighContrastTheme $highContrastTheme,
-		DarkHighContrastTheme $darkHighContrastTheme,
 		DyslexiaFont $dyslexiaFont,
 		ReducedMotion $motionSickness,
 	) {
 
-		// Register themes
+		// Color appearances are variants inside the default stylesheet, not themes.
 		$this->themesProviders = [
 			$defaultTheme->getId() => $defaultTheme,
-			$lightTheme->getId() => $lightTheme,
-			$darkTheme->getId() => $darkTheme,
-			$highContrastTheme->getId() => $highContrastTheme,
-			$darkHighContrastTheme->getId() => $darkHighContrastTheme,
 			$dyslexiaFont->getId() => $dyslexiaFont,
 			$motionSickness->getId() => $motionSickness,
 		];
@@ -57,23 +61,21 @@ class ThemesService {
 	 */
 	public function getThemes(): array {
 		// Enforced theme if configured
-		$enforcedTheme = $this->config->getSystemValueString('enforce_theme', '');
+		$enforcedTheme = $this->getEnforcedThemeId();
 		if ($enforcedTheme !== '') {
-			if (!isset($this->themesProviders[$enforcedTheme])) {
-				$this->logger->error('Enforced theme not found', ['theme' => $enforcedTheme]);
-				return $this->themesProviders;
-			}
 
 			$defaultTheme = $this->themesProviders[$this->defaultTheme->getId()];
-			$darkTheme = $this->themesProviders[$this->darkTheme->getId()];
-			$theme = $this->themesProviders[$enforcedTheme];
+			$theme = $this->themesProviders[$enforcedTheme] ?? null;
+
+			if ($theme === null) {
+				return [
+					$defaultTheme->getId() => $defaultTheme,
+				];
+			}
+
 			return [
 				// Leave the default theme as a fallback
 				$defaultTheme->getId() => $defaultTheme,
-				// Make sure we also have the dark theme to allow apps
-				// to scope sections of their UI to the dark theme
-				$darkTheme->getId() => $darkTheme,
-				// Finally, the enforced theme
 				$theme->getId() => $theme,
 			];
 		}
@@ -98,7 +100,7 @@ class ThemesService {
 		// for other types then supplementary themes we need to filter out themes with the same type
 		if ($theme->getType() !== ITheme::TYPE_SUPPLEMENTARY) {
 			$allThemes = $this->getThemes();
-			$enabledThemeIds = array_filter($enabledThemeIds, fn (string $themeId) => $allThemes[$themeId]->gettype() !== $theme->gettype());
+			$enabledThemeIds = array_filter($enabledThemeIds, fn (string $themeId) => isset($allThemes[$themeId]) && $allThemes[$themeId]->getType() !== $theme->getType());
 		}
 
 		$enabledThemeIds[] = $theme->getId();
@@ -147,7 +149,7 @@ class ThemesService {
 	 * @return list<string>
 	 */
 	public function getEnabledThemes() {
-		$enforcedTheme = $this->config->getSystemValueString('enforce_theme', '');
+		$enforcedTheme = $this->getEnforcedThemeId();
 		$user = $this->userSession->getUser();
 		if ($user === null) {
 			if ($enforcedTheme !== '') {
@@ -159,7 +161,7 @@ class ThemesService {
 		/** @var list<string> */
 		$enabledThemes = json_decode($this->config->getUserValue($user->getUID(), Application::APP_ID, 'enabled-themes', '["default"]'));
 		if ($enforcedTheme !== '') {
-			return array_merge([$enforcedTheme], $enabledThemes);
+			return array_values(array_unique(array_merge([$enforcedTheme], $enabledThemes)));
 		}
 
 		try {
@@ -167,6 +169,114 @@ class ThemesService {
 		} catch (\Exception $e) {
 			return [];
 		}
+	}
+
+	/**
+	 * Ids for the data-themes attribute.
+	 * The enabled default theme is replaced by the color schema and high contrast value.
+	 *
+	 * @return list<string>
+	 */
+	public function getThemeAttributeIds(): array {
+		$ids = [];
+		foreach ($this->getEnabledThemes() as $themeId) {
+			if ($themeId !== 'default') {
+				$ids[] = $themeId;
+			}
+		}
+
+		$appearance = $this->getAppearanceAttributes();
+		if ($appearance !== []) {
+			array_unshift($ids, substr($appearance[0], strlen('data-theme-')));
+		}
+
+		return $ids;
+	}
+
+	/**
+	 * The body attribute selected by the color schema and high contrast preferences.
+	 * Guests get none and follow the :root stylesheet, unless an appearance is enforced.
+	 *
+	 * @return list<string>
+	 */
+	public function getAppearanceAttributes(): array {
+		if ($this->getEnforcedAppearance() === null && !$this->userSession->getUser() instanceof IUser) {
+			return [];
+		}
+
+		return ['data-theme-' . $this->appearanceId($this->getColorSchema(), $this->isHighContrast())];
+	}
+
+	/**
+	 * Color schema of the current user: light, dark or default (follow the system).
+	 * An appearance enforced by enforce_theme takes precedence over the user preference.
+	 */
+	public function getColorSchema(): string {
+		$enforced = $this->getEnforcedAppearance();
+		if ($enforced !== null) {
+			return $enforced[0];
+		}
+
+		$user = $this->userSession->getUser();
+		if (!$user instanceof IUser) {
+			return 'default';
+		}
+
+		return $this->userConfig->getValueString($user->getUID(), Application::APP_ID, 'color_schema', 'default');
+	}
+
+	/**
+	 * Whether high contrast is on for the current user.
+	 * An appearance enforced by enforce_theme takes precedence over the user preference.
+	 */
+	public function isHighContrast(): bool {
+		$enforced = $this->getEnforcedAppearance();
+		if ($enforced !== null) {
+			return $enforced[1];
+		}
+
+		$user = $this->userSession->getUser();
+		if (!$user instanceof IUser) {
+			return false;
+		}
+
+		return $this->userConfig->getValueString($user->getUID(), Application::APP_ID, 'high_contrast', 'no') === 'yes';
+	}
+
+	/**
+	 * Color schema and high contrast pinned by enforce_theme, if it names an appearance.
+	 *
+	 * @return array{string, bool}|null
+	 */
+	private function getEnforcedAppearance(): ?array {
+		return self::ENFORCED_APPEARANCES[$this->config->getSystemValueString('enforce_theme', '')] ?? null;
+	}
+
+	/**
+	 * Id of the enforced theme. An enforced appearance belongs to the default theme.
+	 */
+	private function getEnforcedThemeId(): string {
+		$enforcedTheme = $this->config->getSystemValueString('enforce_theme', '');
+		if (isset(self::ENFORCED_APPEARANCES[$enforcedTheme])) {
+			return $this->defaultTheme->getId();
+		}
+
+		return $enforcedTheme;
+	}
+
+	/**
+	 * Suffix of the single data-theme attribute for this pair of preferences.
+	 * Anything other than light or dark follows the system appearance.
+	 */
+	private function appearanceId(string $colorSchema, bool $highContrast): string {
+		if ($colorSchema === 'light') {
+			return $highContrast ? 'light-highcontrast' : 'light';
+		}
+		if ($colorSchema === 'dark') {
+			return $highContrast ? 'dark-highcontrast' : 'dark';
+		}
+
+		return $highContrast ? 'highcontrast' : 'default';
 	}
 
 	/**
