@@ -259,7 +259,13 @@ class ConverterTest extends TestCase {
 
 	public static function providesNames(): array {
 		return [
-			['Sauron;;;;', 'Sauron'],
+			[';Sauron;;;', 'Sauron'],
+			[';Sauron;;;', '  Sauron  '],
+			[';Sauron;;;Jr.', 'Sauron, Jr.'],
+			['Sauron;;;Dr.;', 'Dr. Sauron'],
+			['Müller;;;Herr;', 'Herr Müller'],
+			[';;;;', ''],
+			[';;;;', '   '],
 			['Baggins;Bilbo;;;', 'Bilbo Baggins'],
 			['Tolkien;John;Ronald Reuel;;', 'John Ronald Reuel Tolkien'],
 			['Doe;Jane;;;MD', 'Jane Doe, MD'],

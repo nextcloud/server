@@ -248,7 +248,7 @@ class Converter {
 			$result[0] = $nameWords[1];
 			$result[1] = $nameWords[0];
 		} elseif (count($nameWords) === 1) {
-			$result[0] = $nameWords[0];
+			$result[$prefix === [] ? 1 : 0] = $nameWords[0];
 		}
 
 		$result[3] = implode(' ', $prefix);
