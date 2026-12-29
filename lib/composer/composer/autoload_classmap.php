@@ -812,6 +812,7 @@ return array(
     'OCP\\Mail\\EMailDetails' => $baseDir . '/lib/public/Mail/EMailDetails.php',
     'OCP\\Mail\\EMailDetailsRow' => $baseDir . '/lib/public/Mail/EMailDetailsRow.php',
     'OCP\\Mail\\Events\\BeforeMessageSent' => $baseDir . '/lib/public/Mail/Events/BeforeMessageSent.php',
+    'OCP\\Mail\\Exception\\ConnectionException' => $baseDir . '/lib/public/Mail/Exception/ConnectionException.php',
     'OCP\\Mail\\Headers\\AutoSubmitted' => $baseDir . '/lib/public/Mail/Headers/AutoSubmitted.php',
     'OCP\\Mail\\IAttachment' => $baseDir . '/lib/public/Mail/IAttachment.php',
     'OCP\\Mail\\IEMailTemplate' => $baseDir . '/lib/public/Mail/IEMailTemplate.php',

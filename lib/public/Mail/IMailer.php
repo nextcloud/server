@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace OCP\Mail;
 
+use OCP\Mail\Exception\ConnectionException;
+
 /**
  * Class IMailer provides some basic functions to create a mail message that can be used in combination with
  * \OC\Mail\Message.
@@ -79,13 +81,17 @@ interface IMailer {
 	 * if no-one has been passed.
 	 *
 	 * @param IMessage $message Message to send
+	 * @param bool $throwOnConnectionFailure Throw instead of returning all recipients when the SMTP server
+	 *                                       cannot be reached
 	 * @return string[] Array with failed recipients. Be aware that this depends on the used mail backend and
 	 *                  therefore should be considered
 	 * @throws \Exception In case it was not possible to send the message. (for example if an invalid mail address
 	 *                    has been supplied.)
+	 * @throws ConnectionException If the SMTP server cannot be reached and $throwOnConnectionFailure is set
 	 * @since 8.1.0
+	 * @since 36.0.0 Added the `throwOnConnectionFailure` argument
 	 */
-	public function send(IMessage $message): array;
+	public function send(IMessage $message, bool $throwOnConnectionFailure = false): array;
 
 	/**
 	 * @param string $email Email address to be validated

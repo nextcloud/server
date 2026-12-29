@@ -26,6 +26,7 @@ use OCA\DAV\DAV\Sharing\SharingMapper;
 use OCA\DAV\Events\CalendarDeletedEvent;
 use OCA\DAV\Exception\UidConflict;
 use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IConfig;
 use OCP\IL10N;
 use OCP\IUser;
@@ -3051,5 +3052,33 @@ EOD;
 
 		// Clean up
 		$this->backend->deleteCalendar($calendars[0]['id'], true);
+	}
+
+	public function testUpdateSchedulingStatus(): void {
+		$calendarId = $this->createTestCalendar();
+		$uri = static::getUniqueID('calobj');
+		$data = implode("\r\n", [
+			'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Test//EN', 'BEGIN:VEVENT', 'UID:scheduling-status',
+			'DTSTAMP:20260101T000000Z', 'DTSTART:20300101T100000Z', 'DTEND:20300101T110000Z',
+			'ORGANIZER:mailto:alice@example.com', 'ATTENDEE;SCHEDULE-STATUS=1.1:mailto:bob@example.com',
+			'END:VEVENT', 'END:VCALENDAR', '',
+		]);
+		$etag = $this->backend->createCalendarObject($calendarId, $uri, $data);
+		$syncToken = $this->backend->getChangesForCalendar($calendarId, '', 1)['syncToken'];
+		$updated = str_replace('SCHEDULE-STATUS=1.1', 'SCHEDULE-STATUS=5.0', $data);
+
+		// Not a change made by a user, so it must not end up in activities
+		$dispatcher = $this->createMock(IEventDispatcher::class);
+		$dispatcher->expects($this->never())->method('dispatchTyped');
+		self::invokePrivate($this->backend, 'dispatcher', [$dispatcher]);
+
+		$this->assertFalse($this->backend->updateSchedulingStatus($calendarId, $uri, $updated, '"outdated"'));
+		$this->assertSame($data, $this->backend->getCalendarObject($calendarId, $uri)['calendardata']);
+
+		$this->assertTrue($this->backend->updateSchedulingStatus($calendarId, $uri, $updated, $etag));
+		$object = $this->backend->getCalendarObject($calendarId, $uri);
+		$this->assertSame($updated, $object['calendardata']);
+		$this->assertNotSame($etag, $object['etag']);
+		$this->assertSame([$uri], $this->backend->getChangesForCalendar($calendarId, $syncToken, 1)['modified']);
 	}
 }

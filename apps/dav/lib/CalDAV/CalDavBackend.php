@@ -1714,6 +1714,41 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	}
 
 	/**
+	 * Store calendar data in which only the scheduling status was changed
+	 *
+	 * No event is dispatched, as this is not a change made by a user that
+	 * should end up in activities and notifications.
+	 *
+	 * @param string $etag expected current etag of the object
+	 * @return bool false when the object was changed or deleted in the meantime
+	 */
+	public function updateSchedulingStatus(int $calendarId, string $objectUri, string $calendarData, string $etag): bool {
+		$this->cachedObjects = [];
+		$extraData = $this->getDenormalizedData($calendarData);
+
+		return $this->atomic(function () use ($calendarId, $objectUri, $calendarData, $etag, $extraData): bool {
+			$query = $this->db->getQueryBuilder();
+			$updated = $query->update('calendarobjects')
+				->set('calendardata', $query->createNamedParameter($calendarData, IQueryBuilder::PARAM_LOB))
+				->set('lastmodified', $query->createNamedParameter(time()))
+				->set('etag', $query->createNamedParameter($extraData['etag']))
+				->set('size', $query->createNamedParameter($extraData['size']))
+				->where($query->expr()->eq('calendarid', $query->createNamedParameter($calendarId)))
+				->andWhere($query->expr()->eq('uri', $query->createNamedParameter($objectUri)))
+				->andWhere($query->expr()->eq('calendartype', $query->createNamedParameter(self::CALENDAR_TYPE_CALENDAR)))
+				->andWhere($query->expr()->eq('etag', $query->createNamedParameter(trim($etag, '"'))))
+				->andWhere($query->expr()->isNull('deleted_at'))
+				->executeStatement();
+			if ($updated === 0) {
+				return false;
+			}
+
+			$this->addChanges($calendarId, [$objectUri], 2);
+			return true;
+		}, $this->db);
+	}
+
+	/**
 	 * Moves a calendar object from calendar to calendar.
 	 *
 	 * @param string $sourcePrincipalUri
