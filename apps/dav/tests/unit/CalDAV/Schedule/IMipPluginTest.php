@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\DAV\Tests\unit\CalDAV\Schedule;
 
 use OC\URLGenerator;
+use OCA\DAV\CalDAV\Schedule\DeferredInvitationsPlugin;
 use OCA\DAV\CalDAV\Schedule\IMipPlugin;
 use OCA\DAV\CalDAV\Schedule\IMipService;
 use OCP\Accounts\IAccount;
@@ -26,6 +27,7 @@ use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\L10N\IFactory as L10NFactory;
+use OCP\Mail\Exception\ConnectionException;
 use OCP\Mail\IAttachment;
 use OCP\Mail\IEMailTemplate;
 use OCP\Mail\IMailer;
@@ -827,6 +829,66 @@ class IMipPluginTest extends TestCase {
 			->method('error');
 		$this->plugin->schedule($message);
 		$this->assertEquals('5.0', $message->getScheduleStatus());
+	}
+
+	private function createInvitation(): Message {
+		$calendar = new VCalendar();
+		$event = new VEvent($calendar, 'one', [
+			'UID' => 'uid-1234',
+			'SEQUENCE' => 1,
+			'SUMMARY' => 'Fellowship meeting',
+			'DTSTART' => new \DateTime('2016-01-01 00:00:00'),
+		]);
+		$event->add('ORGANIZER', 'mailto:gandalf@wiz.ard');
+		$attendee = $event->add('ATTENDEE', 'mailto:frodo@hobb.it');
+		$message = new Message();
+		$message->method = 'REQUEST';
+		$message->message = $calendar;
+		$message->sender = 'mailto:gandalf@wiz.ard';
+		$message->senderName = 'Mr. Wizard';
+		$message->recipient = 'mailto:frodo@hobb.it';
+
+		$this->service->method('getLastOccurrence')->willReturn(1496912700);
+		$this->service->method('eventInstances')->willReturn([$event]);
+		$this->service->method('getCurrentAttendee')->willReturn($attendee);
+		$this->service->method('buildRequestEmail')->willReturn($this->emailTemplate);
+
+		return $message;
+	}
+
+	public function testHandsOverInvitationInsteadOfSending(): void {
+		$message = $this->createInvitation();
+		$deferredInvitations = $this->createMock(DeferredInvitationsPlugin::class);
+		$deferredInvitations->expects(self::once())->method('add')->with($message, null);
+		$this->mailer->expects(self::never())->method('send');
+
+		$this->plugin->deferTo($deferredInvitations);
+		$this->plugin->schedule($message);
+
+		$this->assertEquals('1.1', $message->getScheduleStatus());
+	}
+
+	public function testReportsUnreachableMailServer(): void {
+		$message = $this->createInvitation();
+		$this->mailer->method('send')->willThrowException(new ConnectionException());
+
+		$this->plugin->schedule($message);
+
+		$this->assertEquals('5.1', $message->getScheduleStatus());
+	}
+
+	public function testUsesTheGivenUserInsteadOfTheSessionUser(): void {
+		$message = $this->createInvitation();
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('gandalf');
+		$this->config->method('getValueBool')->willReturnCallback(static fn (string $app): bool => $app === 'core');
+		$this->mailManager->expects(self::once())
+			->method('findServiceByAddress')
+			->with('gandalf', 'gandalf@wiz.ard')
+			->willReturn(null);
+
+		$this->plugin->setUser($user);
+		$this->plugin->schedule($message);
 	}
 
 	public function testMailProviderSend(): void {

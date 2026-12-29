@@ -63,6 +63,7 @@ use OCA\DAV\Listener\ClearPhotoCacheListener;
 use OCA\DAV\Listener\DavAdminSettingsListener;
 use OCA\DAV\Listener\OutOfOfficeListener;
 use OCA\DAV\Listener\SabrePluginAuthInitListener;
+use OCA\DAV\Listener\SendInvitationsTaskListener;
 use OCA\DAV\Listener\SubscriptionListener;
 use OCA\DAV\Listener\TrustedServerRemovedListener;
 use OCA\DAV\Listener\UserEventsListener;
@@ -74,6 +75,8 @@ use OCA\DAV\Settings\Admin\SystemAddressBookSettings;
 use OCA\DAV\SetupChecks\NeedsSystemAddressBookSync;
 use OCA\DAV\SetupChecks\SystemAddressBookSize;
 use OCA\DAV\SetupChecks\WebdavEndpoint;
+use OCA\DAV\TaskProcessing\SendInvitationsProvider;
+use OCA\DAV\TaskProcessing\SendInvitationsTaskType;
 use OCA\DAV\UserMigration\CalendarMigrator;
 use OCA\DAV\UserMigration\ContactsMigrator;
 use OCP\Accounts\UserUpdatedEvent;
@@ -101,6 +104,7 @@ use OCP\IUserSession;
 use OCP\Server;
 use OCP\Settings\Events\DeclarativeSettingsGetValueEvent;
 use OCP\Settings\Events\DeclarativeSettingsSetValueEvent;
+use OCP\TaskProcessing\Events\TaskSuccessfulEvent;
 use OCP\User\Events\BeforeUserDeletedEvent;
 use OCP\User\Events\BeforeUserIdUnassignedEvent;
 use OCP\User\Events\OutOfOfficeChangedEvent;
@@ -151,10 +155,14 @@ class Application extends App implements IBootstrap {
 		$context->registerAccountScopedSearchProvider(ContactAccountScopedSearchProvider::class);
 		$context->registerAccountScopedSearchProvider(CalendarAccountScopedSearchProvider::class);
 
+		$context->registerTaskProcessingTaskType(SendInvitationsTaskType::class);
+		$context->registerTaskProcessingProvider(SendInvitationsProvider::class);
+
 		/**
 		 * Register event listeners
 		 */
 		$context->registerEventListener(AddMissingIndicesEvent::class, AddMissingIndicesListener::class);
+		$context->registerEventListener(TaskSuccessfulEvent::class, SendInvitationsTaskListener::class);
 
 		$context->registerEventListener(CalendarCreatedEvent::class, ActivityUpdaterListener::class);
 		$context->registerEventListener(CalendarDeletedEvent::class, ActivityUpdaterListener::class);

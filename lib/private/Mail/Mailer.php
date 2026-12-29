@@ -17,6 +17,7 @@ use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\L10N\IFactory;
 use OCP\Mail\Events\BeforeMessageSent;
+use OCP\Mail\Exception\ConnectionException;
 use OCP\Mail\IAttachment;
 use OCP\Mail\IEMailTemplate;
 use OCP\Mail\IEmailValidator;
@@ -26,6 +27,7 @@ use OCP\Server;
 use OCP\Util;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
 use Symfony\Component\Mailer\Mailer as SymfonyMailer;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mailer\Transport\NullTransport;
@@ -171,7 +173,7 @@ class Mailer implements IMailer {
 	 * @return string[] $failedRecipients
 	 */
 	#[\Override]
-	public function send(IMessage $message): array {
+	public function send(IMessage $message, bool $throwOnConnectionFailure = false): array {
 		$debugMode = $this->config->getSystemValueBool('mail_smtpdebug', false);
 
 		if (!($message instanceof Message)) {
@@ -217,6 +219,9 @@ class Mailer implements IMailer {
 			if ($debugMode) {
 				$this->logger->debug($e->getDebug(), ['app' => 'core']);
 			}
+			if ($throwOnConnectionFailure && $this->isConnectionFailure($e)) {
+				throw new ConnectionException($e->getMessage(), previous: $e);
+			}
 			$recipients = array_merge($message->getTo(), $message->getCc(), $message->getBcc());
 			$failedRecipients = [];
 
@@ -236,6 +241,15 @@ class Mailer implements IMailer {
 		$this->logger->debug($logMessage, ['app' => 'core']);
 
 		return [];
+	}
+
+	/**
+	 * Symfony sets a code when the SMTP server answered, e.g. to reject a recipient
+	 */
+	private function isConnectionFailure(TransportExceptionInterface $e): bool {
+		return $e->getCode() === 0
+			&& !$e instanceof UnexpectedResponseException
+			&& $this->config->getSystemValueString('mail_smtpmode', 'smtp') === 'smtp';
 	}
 
 	/**

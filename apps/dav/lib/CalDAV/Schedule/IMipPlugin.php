@@ -16,6 +16,7 @@ use OCP\Defaults;
 use OCP\IAppConfig;
 use OCP\IUser;
 use OCP\IUserSession;
+use OCP\Mail\Exception\ConnectionException;
 use OCP\Mail\IEmailValidator;
 use OCP\Mail\IMailer;
 use OCP\Mail\Provider\Address;
@@ -50,10 +51,14 @@ use Sabre\VObject\Reader;
 class IMipPlugin extends SabreIMipPlugin {
 
 	private ?VCalendar $vCalendar = null;
+	private ?IUser $user = null;
+	private ?DeferredInvitationsPlugin $deferredInvitations = null;
 	public const MAX_DATE = '2038-01-01';
 	public const METHOD_REQUEST = 'request';
 	public const METHOD_REPLY = 'reply';
 	public const METHOD_CANCEL = 'cancel';
+	public const STATUS_DELIVERY_FAILED = '5.0';
+	public const STATUS_CONNECTION_FAILED = '5.1';
 
 	public function __construct(
 		private IAppConfig $config,
@@ -238,6 +243,14 @@ class IMipPlugin extends SabreIMipPlugin {
 			$iTipMessage->scheduleStatus = '1.0;We got the message, but it\'s not significant enough to warrant an email';
 			return;
 		}
+
+		if ($this->deferredInvitations !== null) {
+			$this->deferredInvitations->add($iTipMessage, $oldObjects);
+			// Corrected in the event when the delivery fails
+			$iTipMessage->scheduleStatus = '1.1; Scheduling message is sent via iMip';
+			return;
+		}
+
 		$this->imipService->setL10nFromAttendee($attendee);
 
 		$sender = substr($iTipMessage->sender, 7);
@@ -268,7 +281,7 @@ class IMipPlugin extends SabreIMipPlugin {
 		try {
 			if ($this->config->getValueBool('core', 'mail_providers_enabled', true)) {
 				// retrieve user object
-				$user = $this->userSession->getUser();
+				$user = $this->getUser();
 				if ($user !== null) {
 					// retrieve appropriate service with the same address as sender
 					$mailService = $this->mailManager->findServiceByAddress($user->getUID(), $sender);
@@ -321,7 +334,7 @@ class IMipPlugin extends SabreIMipPlugin {
 					'event.ics',
 					$contentType,
 				);
-				$failed = $this->mailer->send($message);
+				$failed = $this->mailer->send($message, throwOnConnectionFailure: true);
 			}
 
 			$iTipMessage->scheduleStatus = '1.1; Scheduling message is sent via iMip';
@@ -329,6 +342,9 @@ class IMipPlugin extends SabreIMipPlugin {
 				$this->logger->error('Unable to deliver message to {failed}', ['app' => 'dav', 'failed' => implode(', ', $failed)]);
 				$iTipMessage->scheduleStatus = '5.0; EMail delivery failed';
 			}
+		} catch (ConnectionException $ex) {
+			$this->logger->error($ex->getMessage(), ['app' => 'dav', 'exception' => $ex]);
+			$iTipMessage->scheduleStatus = self::STATUS_CONNECTION_FAILED . '; Mail server not reachable';
 		} catch (\Exception $ex) {
 			$this->logger->error($ex->getMessage(), ['app' => 'dav', 'exception' => $ex]);
 			$iTipMessage->scheduleStatus = '5.0; EMail delivery failed';
@@ -341,7 +357,7 @@ class IMipPlugin extends SabreIMipPlugin {
 	 * theirs.
 	 */
 	private function getSenderNameFor(string $sender): ?string {
-		$user = $this->userSession->getUser();
+		$user = $this->getUser();
 		if ($user !== null && $this->isAddressOfUser($sender, $user)) {
 			return trim($user->getDisplayName()) ?: null;
 		}
@@ -368,6 +384,24 @@ class IMipPlugin extends SabreIMipPlugin {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Hand mails over instead of sending them during the request
+	 */
+	public function deferTo(DeferredInvitationsPlugin $deferredInvitations): void {
+		$this->deferredInvitations = $deferredInvitations;
+	}
+
+	/**
+	 * Send on behalf of this user instead of the session user
+	 */
+	public function setUser(?IUser $user): void {
+		$this->user = $user;
+	}
+
+	private function getUser(): ?IUser {
+		return $this->user ?? $this->userSession->getUser();
 	}
 
 	/**

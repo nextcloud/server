@@ -19,11 +19,15 @@ use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\L10N\IFactory;
 use OCP\Mail\Events\BeforeMessageSent;
+use OCP\Mail\Exception\ConnectionException;
 use OCP\Mail\IEmailValidator;
 use OCP\Server;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
 use Symfony\Component\Mailer\Mailer as SymfonyMailer;
+use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mailer\Transport\SendmailTransport;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Symfony\Component\Mime\Email;
@@ -226,6 +230,39 @@ class MailerTest extends TestCase {
 			->willReturn(new Email());
 
 		$this->mailer->send($message);
+	}
+
+	public static function dataTransportFailures(): array {
+		$connectionFailure = new TransportException('Connection could not be established');
+		$rejected = new UnexpectedResponseException('Expected response code "250" but got code "550"', 550);
+		return [
+			'server not reachable' => [$connectionFailure, 'smtp', true, true],
+			'server not reachable, not requested' => [$connectionFailure, 'smtp', false, false],
+			'recipient rejected' => [$rejected, 'smtp', true, false],
+			'authentication failed' => [new TransportException('Failed to authenticate', 535), 'smtp', true, false],
+			'sendmail failed' => [$connectionFailure, 'sendmail', true, false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataTransportFailures')]
+	public function testConnectionFailure(TransportException $failure, string $mode, bool $throw, bool $expectException): void {
+		$this->config->method('getSystemValueString')->willReturnCallback(
+			static fn (string $key, string $default = ''): string => $key === 'mail_smtpmode' ? $mode : $default
+		);
+		$symfonyMailer = $this->createMock(MailerInterface::class);
+		$symfonyMailer->method('send')->willThrowException($failure);
+		self::invokePrivate($this->mailer, 'instance', [$symfonyMailer]);
+
+		$message = $this->createMock(Message::class);
+		$message->method('getFrom')->willReturn(['alice@example.com' => 'Alice']);
+		$message->method('getTo')->willReturn(['bob@example.com' => 'Bob']);
+		$message->method('getCc')->willReturn([]);
+		$message->method('getBcc')->willReturn([]);
+
+		if ($expectException) {
+			$this->expectException(ConnectionException::class);
+		}
+		$this->assertSame(['bob@example.com'], $this->mailer->send($message, $throw));
 	}
 
 	public function testCreateEMailTemplate(): void {

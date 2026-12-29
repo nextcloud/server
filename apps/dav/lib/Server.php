@@ -18,6 +18,7 @@ use OCA\DAV\CalDAV\BirthdayService;
 use OCA\DAV\CalDAV\DefaultCalendarValidator;
 use OCA\DAV\CalDAV\ICSExportPlugin\ICSExportPlugin;
 use OCA\DAV\CalDAV\Publishing\PublishPlugin;
+use OCA\DAV\CalDAV\Schedule\DeferredInvitationsPlugin;
 use OCA\DAV\CalDAV\Schedule\IMipPlugin;
 use OCA\DAV\CalDAV\Schedule\IMipService;
 use OCA\DAV\CalDAV\Security\RateLimitingPlugin;
@@ -359,7 +360,7 @@ class Server {
 					$userSession
 				));
 				if (\OCP\Server::get(IAppConfig::class)->getValueBool(Application::APP_ID, ConfigLexicon::SEND_INVITATIONS)) {
-					$this->server->addPlugin(new IMipPlugin(
+					$imipPlugin = new IMipPlugin(
 						\OCP\Server::get(IAppConfig::class),
 						\OCP\Server::get(IMailer::class),
 						\OCP\Server::get(LoggerInterface::class),
@@ -370,7 +371,14 @@ class Server {
 						\OCP\Server::get(\OCP\Mail\Provider\IManager::class),
 						\OCP\Server::get(IEmailValidator::class),
 						\OCP\Server::get(IAccountManager::class),
-					));
+					);
+					$this->server->addPlugin($imipPlugin);
+
+					$deferredInvitationsPlugin = \OCP\Server::get(DeferredInvitationsPlugin::class);
+					if ($deferredInvitationsPlugin->isAvailable()) {
+						$imipPlugin->deferTo($deferredInvitationsPlugin);
+						$this->server->addPlugin($deferredInvitationsPlugin);
+					}
 				}
 				$this->server->addPlugin(new \OCA\DAV\CalDAV\Search\SearchPlugin());
 				if ($view !== null) {
