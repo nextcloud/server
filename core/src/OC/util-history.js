@@ -40,6 +40,7 @@ export default {
 	/**
 	 * Push a history entry and change the visible URL
 	 *
+	 * @deprecated 36.0.0 - Use your app's router or `window.history.pushState()` with an explicit URL and state.
 	 * @param {object | string} [params] History state; also used to build the default query string
 	 * @param {string} [url] URL to use; defaults to the current path with params as the query string
 	 */
@@ -50,6 +51,7 @@ export default {
 	/**
 	 * Replace the current history entry and change the visible URL.
 	 *
+	 * @deprecated 36.0.0 - Use your app's router or `window.history.replaceState()` with an explicit URL and state.
 	 * @param {object | string} [params] History state; also used to build the default query string
 	 * @param {string} [url] URL to use; defaults to the current path with params as the query string
 	 */
@@ -60,6 +62,8 @@ export default {
 	/**
 	 * Add a popstate handler
 	 *
+	 * @deprecated 36.0.0 - Use your app's router or listen for `popstate` directly.
+	 * Native listeners receive a `PopStateEvent`, not resolved parameters.
 	 * @param {Function} handler Callback that receives the resolved history parameters
 	 */
 	addOnPopStateHandler(handler) {
@@ -87,6 +91,9 @@ export default {
 	 * Parse parameters from the URL hash and query string.
 	 * Query-string parameters take precedence.
 	 *
+	 * @deprecated 36.0.0 - Use `URLSearchParams` for the query string. If fragment
+	 * parameters are needed, parse them separately and let query-string
+	 * parameters take precedence.
 	 * @return {object} map of parameters
 	 */
 	parseUrlQuery() {
