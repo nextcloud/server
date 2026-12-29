@@ -9,6 +9,7 @@
 namespace Test;
 
 use OC\AllConfig;
+use OCP\Config\IUserConfig;
 use OCP\IDBConnection;
 use OCP\PreConditionNotMetException;
 use OCP\Server;
@@ -363,6 +364,33 @@ class AllConfigTest extends \Test\TestCase {
 
 		// cleanup
 		$this->clearPreferences();
+	}
+
+	#[Group('DB')]
+	public function testGetAllUserValuesReturnsTypedValuesAsStored(): void {
+		$config = $this->getConfig();
+		$userConfig = Server::get(IUserConfig::class);
+
+		$userConfig->setValueString('userFetchAll', 'appFetchAll', 'string', 'value');
+		$userConfig->setValueInt('userFetchAll', 'appFetchAll', 'int', 42);
+		$userConfig->setValueBool('userFetchAll', 'appFetchAll', 'true', true);
+		$userConfig->setValueBool('userFetchAll', 'appFetchAll', 'false', false);
+		$userConfig->setValueArray('userFetchAll', 'appFetchAll', 'array', ['a' => 1, 'b' => ['c']]);
+		$userConfig->setValueArray('userFetchAll', 'appFetchAll', 'emptyArray', []);
+
+		$this->assertSame([
+			'appFetchAll' => [
+				'string' => 'value',
+				'int' => '42',
+				'true' => '1',
+				'false' => '0',
+				'array' => '{"a":1,"b":["c"]}',
+				'emptyArray' => '[]',
+			],
+		], $config->getAllUserValues('userFetchAll'));
+
+		// cleanup
+		$userConfig->deleteAllUserConfig('userFetchAll');
 	}
 
 	#[Group('DB')]
