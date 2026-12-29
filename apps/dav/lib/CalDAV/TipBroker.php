@@ -428,14 +428,16 @@ class TipBroker extends Broker {
 	 * duration, significant properties and attendees as the master.
 	 */
 	protected function withoutPartstatOnlyInstances(VCalendar $calendar, array $eventInfo, array $oldEventInfo): array {
-		if (!isset($eventInfo['instances']['master'], $oldEventInfo['instances']['master'])) {
+		$instances = $eventInfo['instances'] ?? null;
+		$oldInstances = $oldEventInfo['instances'] ?? null;
+		if (!is_array($instances) || !is_array($oldInstances) || !isset($oldInstances['master'])) {
 			return $eventInfo;
 		}
-		$newInstances = array_diff_key($eventInfo['instances'], $oldEventInfo['instances']);
-		if ($newInstances === []) {
+		$master = $instances['master'] ?? null;
+		$newInstances = array_diff_key($instances, $oldInstances);
+		if (!$master instanceof VEvent || $newInstances === []) {
 			return $eventInfo;
 		}
-		$master = $eventInfo['instances']['master'];
 		$masterReader = new EventReader($master);
 		$masterDuration = $masterReader->endDateTime()->getTimestamp() - $masterReader->startDateTime()->getTimestamp();
 		$properties = array_diff($this->significantChangeProperties, ['DTSTART', 'DTEND', 'DURATION', 'DUE', 'RRULE', 'RDATE', 'EXDATE']);
@@ -443,6 +445,9 @@ class TipBroker extends Broker {
 
 		$partstatOnlyInstances = [];
 		foreach ($newInstances as $instanceId => $instance) {
+			if (!$instance instanceof VEvent) {
+				continue;
+			}
 			$reader = new EventReader($instance);
 			$recurrenceKey = $this->getRecurrenceKey($instance);
 			if ($reader->startDateTime()->getTimestamp() === $recurrenceKey
