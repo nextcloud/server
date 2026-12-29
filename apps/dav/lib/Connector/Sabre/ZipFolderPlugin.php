@@ -170,13 +170,14 @@ class ZipFolderPlugin extends ServerPlugin {
 			return null;
 		}
 
-		$query = $request->getQueryParameters();
 		// POST requests pass the parameters in the request body,
 		// as other plugins do not support query parameters on POST requests
-		$params = $request->getMethod() === 'POST' ? $request->getPostData() : $query;
+		$isPost = $request->getMethod() === 'POST';
+		$params = $isPost ? $request->getPostData() : $request->getQueryParameters();
 
 		// Get accept header - or if set overwrite with accept parameter
-		$accept = $request->getHeaderAsArray('Accept');
+		// POST requires the parameter, to not conflict with other plugins handling POST requests
+		$accept = $isPost ? [] : $request->getHeaderAsArray('Accept');
 		$acceptParam = $params['accept'] ?? '';
 		if (!is_string($acceptParam)) {
 			return null;
