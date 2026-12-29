@@ -769,6 +769,10 @@ class PrincipalTest extends TestCase {
 			->method('allowEnumerationFullMatch')
 			->willReturn(true);
 
+		$this->shareManager->expects($this->once())
+			->method('matchDisplayName')
+			->willReturn(true);
+
 		$user2 = $this->createMock(IUser::class);
 		$user2->method('getUID')->willReturn('user2');
 		$user2->method('getDisplayName')->willReturn('User 2');
@@ -1015,6 +1019,8 @@ class PrincipalTest extends TestCase {
 		$this->shareManager->method('limitEnumerationToGroups')->willReturn($limitGroup);
 		$this->shareManager->method('limitEnumerationToPhone')->willReturn($limitPhone);
 		$this->shareManager->method('allowEnumerationFullMatch')->willReturn($fullMatch);
+		$this->shareManager->method('matchDisplayName')->willReturn(true);
+		$this->shareManager->method('matchEmail')->willReturn(true);
 		$this->shareManager->method('shareWithGroupMembersOnly')->willReturn(false);
 
 		$alice = $this->createSearchUser('alice', 'alice');
@@ -1035,6 +1041,35 @@ class PrincipalTest extends TestCase {
 			[$carol, ['group1']],
 			[$dave, ['group2']],
 		]);
+
+		$this->assertEquals($expected, $this->connector->searchPrincipals('principals/users', [$property => 'dave']));
+	}
+
+	public static function searchPrincipalFullMatchFieldsDataProvider(): array {
+		$cases = [];
+		foreach ([false, true] as $allowEnumeration) {
+			$cases[] = ['{DAV:}displayname', $allowEnumeration, true, false, ['principals/users/dave']];
+			$cases[] = ['{DAV:}displayname', $allowEnumeration, false, true, []];
+			$cases[] = ['{http://sabredav.org/ns}email-address', $allowEnumeration, false, true, ['principals/users/dave']];
+			$cases[] = ['{http://sabredav.org/ns}email-address', $allowEnumeration, true, false, []];
+		}
+		return $cases;
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'searchPrincipalFullMatchFieldsDataProvider')]
+	public function testSearchPrincipalOnlyFullMatchesAllowedFields(string $property, bool $allowEnumeration, bool $matchDisplayName, bool $matchEmail, array $expected): void {
+		$this->shareManager->method('shareAPIEnabled')->willReturn(true);
+		$this->shareManager->method('allowEnumeration')->willReturn($allowEnumeration);
+		$this->shareManager->method('limitEnumerationToGroups')->willReturn(true);
+		$this->shareManager->method('allowEnumerationFullMatch')->willReturn(true);
+		$this->shareManager->method('matchDisplayName')->willReturn($matchDisplayName);
+		$this->shareManager->method('matchEmail')->willReturn($matchEmail);
+
+		$dave = $this->createSearchUser('dave', 'dave');
+		$this->userSession->method('getUser')->willReturn($this->createSearchUser('alice', 'alice'));
+		$this->userManager->method('searchDisplayName')->with('dave')->willReturn([$dave]);
+		$this->userManager->method('getByEmail')->with('dave')->willReturn([$dave]);
+		$this->groupManager->method('getUserGroupIds')->willReturn([]);
 
 		$this->assertEquals($expected, $this->connector->searchPrincipals('principals/users', [$property => 'dave']));
 	}

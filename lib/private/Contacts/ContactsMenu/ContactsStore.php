@@ -150,7 +150,8 @@ class ContactsStore implements IContactsStore {
 	/**
 	 * Filters the contacts. Applied filters:
 	 *  1. if the `shareapi_allow_share_dialog_user_enumeration` config option is
-	 * enabled it will filter all local users
+	 * enabled it will filter all local users, except for a full match on a field
+	 * the `shareapi_restrict_user_enumeration_full_match*` config options allow
 	 *  2. if sharing is disabled for the current user by the `shareapi_exclude_groups`
 	 * config option it will filter all local users.
 	 *  3. if the `shareapi_only_share_with_group_members` config option is
@@ -161,17 +162,21 @@ class ContactsStore implements IContactsStore {
 	 * belonging to the same group.
 	 *
 	 * @param Entry[] $entries
+	 * @param bool $isUserIdLookup Whether $filter is the id of a known user rather than a search term
 	 * @return Entry[] the filtered contacts
 	 */
 	private function filterContacts(
 		IUser $self,
 		array $entries,
 		?string $filter,
+		bool $isUserIdLookup = false,
 	): array {
 		$disallowEnumeration = $this->config->getAppValue('core', 'shareapi_allow_share_dialog_user_enumeration', 'yes') !== 'yes';
 		$restrictEnumerationGroup = $this->config->getAppValue('core', 'shareapi_restrict_user_enumeration_to_group', 'no') === 'yes';
 		$restrictEnumerationPhone = $this->config->getAppValue('core', 'shareapi_restrict_user_enumeration_to_phone', 'no') === 'yes';
 		$allowEnumerationFullMatch = $this->config->getAppValue('core', 'shareapi_restrict_user_enumeration_full_match', 'yes') === 'yes';
+		$matchEmail = $this->config->getAppValue('core', 'shareapi_restrict_user_enumeration_full_match_email', 'yes') === 'yes';
+		$matchUserId = $isUserIdLookup || $this->config->getAppValue('core', 'shareapi_restrict_user_enumeration_full_match_user_id', 'yes') === 'yes';
 
 		// whether to filter out local users
 		$skipLocal = $this->shareDisableChecker->sharingDisabledForUser($self->getUID());
@@ -188,7 +193,7 @@ class ContactsStore implements IContactsStore {
 
 		$selfUID = $self->getUID();
 
-		return array_values(array_filter($entries, function (IEntry $entry) use ($skipLocal, $ownGroupsOnly, $selfGroups, $selfUID, $disallowEnumeration, $restrictEnumerationGroup, $restrictEnumerationPhone, $allowEnumerationFullMatch, $filter) {
+		return array_values(array_filter($entries, function (IEntry $entry) use ($skipLocal, $ownGroupsOnly, $selfGroups, $selfUID, $disallowEnumeration, $restrictEnumerationGroup, $restrictEnumerationPhone, $allowEnumerationFullMatch, $matchEmail, $matchUserId, $filter) {
 			if ($entry->getProperty('isLocalSystemBook')) {
 				if ($skipLocal) {
 					return false;
@@ -204,7 +209,7 @@ class ContactsStore implements IContactsStore {
 
 					$filterOutUser = true;
 
-					$mailAddresses = $entry->getEMailAddresses();
+					$mailAddresses = $matchEmail ? $entry->getEMailAddresses() : [];
 					foreach ($mailAddresses as $mailAddress) {
 						if ($mailAddress === $filter) {
 							$filterOutUser = false;
@@ -212,7 +217,7 @@ class ContactsStore implements IContactsStore {
 						}
 					}
 
-					if ($entry->getProperty('UID') && $entry->getProperty('UID') === $filter) {
+					if ($matchUserId && $entry->getProperty('UID') && $entry->getProperty('UID') === $filter) {
 						$filterOutUser = false;
 					}
 
@@ -296,7 +301,7 @@ class ContactsStore implements IContactsStore {
 		}
 
 		if ($match) {
-			$match = $this->filterContacts($user, [$this->contactArrayToEntry($match)], $shareWith);
+			$match = $this->filterContacts($user, [$this->contactArrayToEntry($match)], $shareWith, $shareType !== 4);
 			if (count($match) === 1) {
 				$match = $match[0];
 			} else {
