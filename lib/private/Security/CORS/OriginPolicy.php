@@ -17,6 +17,7 @@ use OCP\IRequest;
  */
 class OriginPolicy {
 	public const CONFIG_ALLOWED_ORIGINS = 'cors_allowed_origins';
+	public const CONFIG_PUBLIC_SHARES = 'cors_public_shares';
 
 	private const ORIGIN_PATTERN = '#^https?://([a-z0-9.-]+|\[[0-9a-f:.]+\])(:\d{1,5})?$#';
 	private const SUBDOMAIN_PATTERN = '#^[a-z0-9-]+(\.[a-z0-9-]+)*$#';
@@ -47,8 +48,7 @@ class OriginPolicy {
 
 	public function isAllowed(string $origin): bool {
 		$origin = strtolower($origin);
-		// Also keeps `null` and browser extension origins out of `*`
-		if (!preg_match(self::ORIGIN_PATTERN, $origin)) {
+		if (!$this->isValidOrigin($origin)) {
 			return false;
 		}
 
@@ -62,6 +62,23 @@ class OriginPolicy {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Public shares need no login, so without listed origins any origin may access them once enabled
+	 */
+	public function isAllowedForPublicShares(string $origin): bool {
+		if (!$this->appConfig->getValueBool('core', self::CONFIG_PUBLIC_SHARES)) {
+			return false;
+		}
+		return $this->isConfigured() ? $this->isAllowed($origin) : $this->isValidOrigin($origin);
+	}
+
+	/**
+	 * Keeps `null` and browser extension origins out, also for `*`
+	 */
+	private function isValidOrigin(string $origin): bool {
+		return preg_match(self::ORIGIN_PATTERN, strtolower($origin)) === 1;
 	}
 
 	/**

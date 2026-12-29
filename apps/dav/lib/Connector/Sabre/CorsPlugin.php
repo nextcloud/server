@@ -21,7 +21,7 @@ use Sabre\HTTP\ResponseInterface;
 
 /**
  * Answers cross-origin requests from the allowed origins.
- * Logged-in cross-origin requests need an app password with scopes.
+ * Logged-in cross-origin requests need an app password with scopes, except on public share endpoints.
  */
 class CorsPlugin extends ServerPlugin {
 	private const EXPOSED_HEADERS = 'Content-Disposition, Content-Length, Content-Location, Content-Range, DAV, ETag, Last-Modified, Location, '
@@ -35,13 +35,15 @@ class CorsPlugin extends ServerPlugin {
 		private IRequest $request,
 		private IUserSession $userSession,
 		private LockdownManager $lockdownManager,
+		private bool $publicShares = false,
 	) {
 	}
 
 	#[\Override]
 	public function initialize(Server $server): void {
 		$origin = $this->originPolicy->crossOrigin($this->request);
-		if ($origin === null || !$this->originPolicy->isAllowed($origin)) {
+		if ($origin === null
+			|| !($this->publicShares ? $this->originPolicy->isAllowedForPublicShares($origin) : $this->originPolicy->isAllowed($origin))) {
 			return;
 		}
 
@@ -49,8 +51,10 @@ class CorsPlugin extends ServerPlugin {
 		$this->origin = $origin;
 		// Before the anonymous OPTIONS plugin (9) and authentication (10), so errors carry the headers too
 		$server->on('beforeMethod:*', $this->addHeaders(...), 5);
-		// After authentication (10), before the token scope plugin (15)
-		$server->on('beforeMethod:*', $this->requireScopedToken(...), 12);
+		if (!$this->publicShares) {
+			// After authentication (10), before the token scope plugin (15)
+			$server->on('beforeMethod:*', $this->requireScopedToken(...), 12);
+		}
 		// Handlers like PROPFIND replace the Vary header
 		$server->on('afterMethod:*', $this->addVary(...));
 	}
