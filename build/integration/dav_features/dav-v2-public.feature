@@ -93,6 +93,21 @@ Feature: dav-v2-public
 		When Downloading public zip file for entries '"text.txt"' using POST
 		Then the HTTP status code should be "401"
 
+	Scenario: Listing a public share without ajax header and disabled s2s share
+		Given using new dav path
+		And As an "admin"
+		And user "user1" exists
+		And As an "user1"
+		And user "user1" created a folder "/testshare"
+		And as "user1" creating a share with
+		  | path | testshare |
+		  | shareType | 3 |
+		  | permissions | 1 |
+		And parameter "outgoing_server2server_share_enabled" of app "files_sharing" is set to "no"
+		Given using new public dav path
+		When Listing public folder with OCS-APIRequest header
+		Then the HTTP status code should be "401"
+
 	Scenario: Finalizing a public chunked upload with COPY is not allowed
 		Given using new dav path
 		And user "user0" exists

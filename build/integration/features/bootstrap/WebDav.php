@@ -319,6 +319,17 @@ trait WebDav {
 		]);
 	}
 
+	#[When('Listing public folder with OCS-APIRequest header')]
+	public function listingPublicFolderWithOcsApiRequestHeader(): void {
+		$token = $this->lastShareData->data->token;
+		$fullUrl = substr($this->baseUrl, 0, -4) . "public.php/dav/files/$token/";
+
+		$this->response = (new GClient())->request('PROPFIND', $fullUrl, [
+			'headers' => ['OCS-APIRequest' => 'true'],
+			'http_errors' => false,
+		]);
+	}
+
 	private function sendPublicZipDownloadPost(string $entries, array $formParams): void {
 		$token = $this->lastShareData->data->token;
 		$fullUrl = substr($this->baseUrl, 0, -4) . "public.php/dav/files/$token/";

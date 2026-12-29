@@ -98,7 +98,8 @@ $server = $serverFactory->createServer(true, $baseuri, $requestUri, $authPlugin,
 		// from a form with a valid request token (e.g. Zip downloads via POST) or when Server2Server is allowed
 		$isAjax = in_array('XMLHttpRequest', explode(',', $_SERVER['HTTP_X_REQUESTED_WITH'] ?? ''), true);
 		$federatedShareProvider = Server::get(FederatedShareProvider::class);
-		if ($federatedShareProvider->isOutgoingServer2serverShareEnabled() === false && $isAjax === false && !$request->passesCSRFCheck()) {
+		$isFormSubmit = $request->getMethod() === 'POST' && $request->passesCSRFCheck();
+		if ($federatedShareProvider->isOutgoingServer2serverShareEnabled() === false && $isAjax === false && $isFormSubmit === false) {
 			// this is what is thrown when trying to access a non-existing share
 			throw new NotAuthenticated();
 		}
