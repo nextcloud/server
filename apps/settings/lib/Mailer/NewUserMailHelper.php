@@ -136,6 +136,9 @@ class NewUserMailHelper {
 		$message->setFrom([$this->fromAddress => $this->themingDefaults->getName()]);
 		$message->useTemplate($emailTemplate);
 		$message->setAutoSubmitted(AutoSubmitted::VALUE_AUTO_GENERATED);
-		$this->mailer->send($message);
+		$failedRecipients = $this->mailer->send($message);
+		if (!empty($failedRecipients)) {
+			throw new \Exception('Could not send the welcome email to ' . implode(', ', $failedRecipients));
+		}
 	}
 }

@@ -512,4 +512,28 @@ EOF;
 
 		$this->newUserMailHelper->sendMail($user, $emailTemplate);
 	}
+
+	public function testSendMailThrowsOnFailedRecipients(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getEMailAddress')
+			->willReturn('recipient@example.com');
+		$user->method('getDisplayName')
+			->willReturn('John Doe');
+		$emailTemplate = $this->createMock(IEMailTemplate::class);
+		$message = $this->createMock(Message::class);
+		$this->defaults->method('getName')
+			->willReturn('TestCloud');
+		$this->mailer->method('createMessage')
+			->willReturn($message);
+		$this->mailer
+			->expects($this->once())
+			->method('send')
+			->with($message)
+			->willReturn(['recipient@example.com']);
+
+		$this->expectException(\Exception::class);
+		$this->expectExceptionMessage('Could not send the welcome email to recipient@example.com');
+
+		$this->newUserMailHelper->sendMail($user, $emailTemplate);
+	}
 }
