@@ -920,6 +920,7 @@ OC.L10N.register(
     "Calendar (read only)" : "Egutegia (irakurtzeko soilik)",
     "Contacts (read only)" : "Kontaktuak (irakurtzeko soilik)",
     "All access without files" : "Sarbide osoa fitxategiak izan ezik",
+    "{app} (limited)" : "{app} (mugatuta)",
     "Other access" : "Beste sarbide bat",
     "other access" : "beste sarbide bat",
     "No access" : "Sarbiderik ez",
