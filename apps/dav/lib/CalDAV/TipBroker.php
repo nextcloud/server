@@ -20,6 +20,8 @@ use Sabre\VObject\Property\Boolean;
 use Sabre\VObject\Property\ICalendar\CalAddress;
 use Sabre\VObject\Property\ICalendar\DateTime;
 use Sabre\VObject\Recur\EventIterator;
+use Sabre\VObject\Recur\MaxInstancesExceededException;
+use Sabre\VObject\Recur\NoInstancesException;
 
 class TipBroker extends Broker {
 	public const INVITATION_FORWARDING_PROPERTY = 'X-NC-INVITATION-FORWARDING';
@@ -422,8 +424,8 @@ class TipBroker extends Broker {
 	 * Returns the event info without new recurrence instances that only store participation status,
 	 * such as the instance created when a reply to a single occurrence is processed.
 	 *
-	 * Such an instance starts at its recurrence id and has the same duration, significant properties
-	 * and attendees as the master.
+	 * Such an instance is an occurrence of the master, starts at its recurrence id and has the same
+	 * duration, significant properties and attendees as the master.
 	 */
 	protected function withoutPartstatOnlyInstances(VCalendar $calendar, array $eventInfo, array $oldEventInfo): array {
 		if (!isset($eventInfo['instances']['master'], $oldEventInfo['instances']['master'])) {
@@ -437,14 +439,17 @@ class TipBroker extends Broker {
 		$masterReader = new EventReader($master);
 		$masterDuration = $masterReader->endDateTime()->getTimestamp() - $masterReader->startDateTime()->getTimestamp();
 		$properties = array_diff($this->significantChangeProperties, ['DTSTART', 'DTEND', 'DURATION', 'DUE', 'RRULE', 'RDATE', 'EXDATE']);
+		$masterAttendees = $this->getAttendeesWithoutReplyParameters($master);
 
 		$partstatOnlyInstances = [];
 		foreach ($newInstances as $instanceId => $instance) {
 			$reader = new EventReader($instance);
-			if ($reader->startDateTime()->getTimestamp() === $this->getRecurrenceKey($instance)
+			$recurrenceKey = $this->getRecurrenceKey($instance);
+			if ($reader->startDateTime()->getTimestamp() === $recurrenceKey
 				&& $reader->endDateTime()->getTimestamp() - $reader->startDateTime()->getTimestamp() === $masterDuration
 				&& $this->getPropertyValues($instance, $properties) === $this->getPropertyValues($master, $properties)
-				&& $this->getAttendeeAddresses($instance) === $this->getAttendeeAddresses($master)) {
+				&& $this->getAttendeesWithoutReplyParameters($instance) === $masterAttendees
+				&& $this->isOccurrence($master, $recurrenceKey)) {
 				$partstatOnlyInstances[$instanceId] = true;
 			}
 		}
@@ -476,17 +481,40 @@ class TipBroker extends Broker {
 	}
 
 	/**
-	 * @return list<string>
+	 * Returns the attendees and their parameters, without the parameters that processing a reply changes.
+	 *
+	 * @return list<array{0: string, 1: array<string, string|null>}>
 	 */
-	protected function getAttendeeAddresses(VEvent $vevent): array {
-		$addresses = [];
+	protected function getAttendeesWithoutReplyParameters(VEvent $vevent): array {
+		$attendees = [];
 		foreach ($vevent->select('ATTENDEE') as $attendee) {
 			if ($attendee instanceof CalAddress) {
-				$addresses[] = $attendee->getNormalizedValue();
+				$parameters = [];
+				foreach ($attendee->parameters() as $name => $parameter) {
+					$parameters[$name] = $parameter->getValue();
+				}
+				unset($parameters['PARTSTAT'], $parameters['RSVP'], $parameters['SCHEDULE-STATUS']);
+				ksort($parameters);
+				$attendees[] = [$attendee->getNormalizedValue(), $parameters];
 			}
 		}
-		sort($addresses);
-		return $addresses;
+		sort($attendees);
+		return $attendees;
+	}
+
+	/**
+	 * Whether the recurrence of the master produces an occurrence that starts at the given timestamp.
+	 */
+	protected function isOccurrence(VEvent $master, int $timestamp): bool {
+		try {
+			$iterator = new EventIterator($master);
+			while ($iterator->valid() && $iterator->getDtStart()->getTimestamp() < $timestamp) {
+				$iterator->next();
+			}
+			return $iterator->valid() && $iterator->getDtStart()->getTimestamp() === $timestamp;
+		} catch (MaxInstancesExceededException|NoInstancesException) {
+			return false;
+		}
 	}
 
 	/**

@@ -754,6 +754,93 @@ class TipBrokerTest extends TestCase {
 		$this->assertTrue($messages[1]->significantChange);
 	}
 
+	/**
+	 * Tests a new instance that only forces a request to an attendee of a single occurrence
+	 */
+	public function testParseEventForOrganizerCreatedInstanceForceSendIsSignificant(): void {
+		$originalCalendar = $this->createRecurringCalendarWithTwoAttendees();
+		$originalEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$originalCalendar]);
+		$mutatedCalendar = clone $originalCalendar;
+		$mutatedInstance = $this->createInstance($mutatedCalendar, '20240715T080000');
+		$mutatedInstance->ATTENDEE[0]['SCHEDULE-FORCE-SEND'] = 'REQUEST';
+		$mutatedEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$mutatedCalendar]);
+		// test iTip generation
+		$messages = $this->invokePrivate($this->broker, 'parseEventForOrganizer', [$mutatedCalendar, $mutatedEventInfo, $originalEventInfo]);
+		$this->assertCount(2, $messages);
+		$this->assertEquals('mailto:attendee1@example.org', $messages[0]->recipient);
+		$this->assertTrue($messages[0]->significantChange);
+		$this->assertTrue($messages[1]->significantChange);
+	}
+
+	/**
+	 * Tests a new instance that lets the server schedule a single occurrence for an attendee the client schedules
+	 */
+	public function testParseEventForOrganizerCreatedInstanceScheduleAgentServerIsSignificant(): void {
+		$originalCalendar = $this->createRecurringCalendarWithTwoAttendees();
+		$originalCalendar->VEVENT->ATTENDEE[1]['SCHEDULE-AGENT'] = 'CLIENT';
+		$originalEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$originalCalendar]);
+		$mutatedCalendar = clone $originalCalendar;
+		$mutatedInstance = $this->createInstance($mutatedCalendar, '20240715T080000');
+		unset($mutatedInstance->ATTENDEE[1]['SCHEDULE-AGENT']);
+		$mutatedEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$mutatedCalendar]);
+		// test iTip generation
+		$messages = $this->invokePrivate($this->broker, 'parseEventForOrganizer', [$mutatedCalendar, $mutatedEventInfo, $originalEventInfo]);
+		$this->assertCount(2, $messages);
+		$this->assertTrue($messages[0]->significantChange);
+		$this->assertEquals('mailto:attendee2@example.org', $messages[1]->recipient);
+		$this->assertTrue($messages[1]->significantChange);
+	}
+
+	/**
+	 * Tests a new instance for an excluded occurrence that is otherwise a copy of the master
+	 */
+	public function testParseEventForOrganizerCreatedInstanceForExcludedOccurrenceIsSignificant(): void {
+		$originalCalendar = $this->createRecurringCalendarWithTwoAttendees();
+		$originalCalendar->VEVENT->add('EXDATE', '20240715T080000', ['TZID' => 'America/Toronto']);
+		$originalEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$originalCalendar]);
+		$mutatedCalendar = clone $originalCalendar;
+		$this->createInstance($mutatedCalendar, '20240715T080000');
+		$mutatedEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$mutatedCalendar]);
+		// test iTip generation
+		$messages = $this->invokePrivate($this->broker, 'parseEventForOrganizer', [$mutatedCalendar, $mutatedEventInfo, $originalEventInfo]);
+		$this->assertCount(2, $messages);
+		$this->assertTrue($messages[0]->significantChange);
+		$this->assertTrue($messages[1]->significantChange);
+	}
+
+	/**
+	 * Tests a new instance for an excluded first occurrence, where the recurrence id equals the master start
+	 */
+	public function testParseEventForOrganizerCreatedInstanceForExcludedFirstOccurrenceIsSignificant(): void {
+		$originalCalendar = $this->createRecurringCalendarWithTwoAttendees();
+		$originalCalendar->VEVENT->add('EXDATE', '20240701T080000', ['TZID' => 'America/Toronto']);
+		$originalEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$originalCalendar]);
+		$mutatedCalendar = clone $originalCalendar;
+		$this->createInstance($mutatedCalendar, '20240701T080000');
+		$mutatedEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$mutatedCalendar]);
+		// test iTip generation
+		$messages = $this->invokePrivate($this->broker, 'parseEventForOrganizer', [$mutatedCalendar, $mutatedEventInfo, $originalEventInfo]);
+		$this->assertCount(2, $messages);
+		$this->assertTrue($messages[0]->significantChange);
+		$this->assertTrue($messages[1]->significantChange);
+	}
+
+	/**
+	 * Tests a new instance for a day the recurrence rule does not produce
+	 */
+	public function testParseEventForOrganizerCreatedInstanceOutsideRecurrenceIsSignificant(): void {
+		$originalCalendar = $this->createRecurringCalendarWithTwoAttendees();
+		$originalEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$originalCalendar]);
+		$mutatedCalendar = clone $originalCalendar;
+		$this->createInstance($mutatedCalendar, '20240716T080000');
+		$mutatedEventInfo = $this->invokePrivate($this->broker, 'parseEventInfo', [$mutatedCalendar]);
+		// test iTip generation
+		$messages = $this->invokePrivate($this->broker, 'parseEventForOrganizer', [$mutatedCalendar, $mutatedEventInfo, $originalEventInfo]);
+		$this->assertCount(2, $messages);
+		$this->assertTrue($messages[0]->significantChange);
+		$this->assertTrue($messages[1]->significantChange);
+	}
+
 	private function createRecurringCalendarWithTwoAttendees(): VCalendar {
 		$calendar = clone $this->vCalendar2a;
 		$calendar->VEVENT->add('ATTENDEE', 'mailto:attendee2@example.org', [
@@ -772,6 +859,7 @@ class TipBrokerTest extends TestCase {
 	private function createInstance(VCalendar $calendar, string $recurrenceId): VEvent {
 		$instance = clone $calendar->VEVENT;
 		$instance->remove('RRULE');
+		$instance->remove('EXDATE');
 		$instance->add('RECURRENCE-ID', $recurrenceId, ['TZID' => 'America/Toronto']);
 		$instance->SEQUENCE->setValue(0);
 		$instance->DTSTART->setValue($recurrenceId);
