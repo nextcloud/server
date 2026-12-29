@@ -79,7 +79,7 @@ abstract class StoragesController extends Controller {
 		?array $applicableGroups = null,
 		?int $priority = null,
 	) {
-		$canCreateNewLocalStorage = $this->config->getSystemValue('files_external_allow_create_new_local', true);
+		$canCreateNewLocalStorage = $this->config->getSystemValue('files_external_allow_create_new_local', false);
 		if (!$canCreateNewLocalStorage && $this->backendService->getBackend($backend) instanceof Local) {
 			return new DataResponse(
 				[

@@ -47,7 +47,7 @@ class UserStoragesControllerTest extends StoragesControllerTestCase {
 
 		$config = $this->createMock(IConfig::class);
 		$config->method('getSystemValue')
-			->with('files_external_allow_create_new_local', true)
+			->with('files_external_allow_create_new_local', false)
 			->willReturn($allowCreateLocal);
 
 		return new UserStoragesController(
