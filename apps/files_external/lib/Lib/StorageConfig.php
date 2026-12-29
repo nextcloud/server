@@ -436,7 +436,7 @@ class StorageConfig implements \JsonSerializable {
 	}
 
 	public function getMountPointForUser(IUser $user): string {
-		return '/' . $user->getUID() . '/files/' . trim($this->mountPoint, '/') . '/';
+		return rtrim('/' . $user->getUID() . '/files/' . trim($this->mountPoint, '/'), '/') . '/';
 	}
 
 	public function __clone() {
