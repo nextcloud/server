@@ -650,6 +650,45 @@ EOD;
 		$assertAvailableToOthers(true);
 	}
 
+	public static function dataCalendarSharedByDisabledOwner(): array {
+		return [
+			'owner enabled' => [true, true, true],
+			'owner disabled' => [false, true, false],
+			'owner disabled, hiding turned off' => [false, false, true],
+		];
+	}
+
+	/**
+	 * @dataProvider dataCalendarSharedByDisabledOwner
+	 */
+	public function testCalendarSharedByDisabledOwner(bool $ownerEnabled, bool $hideDisabledUserShares, bool $available): void {
+		$this->userManager->method('userExists')->willReturn(true);
+		$this->principal->method('findByUri')->willReturn(self::UNIT_TEST_USER1);
+		$owner = $this->createMock(IUser::class);
+		$owner->method('isEnabled')->willReturn($ownerEnabled);
+		$this->userManager->method('get')->willReturnMap([['caldav-unit-test', $owner]]);
+		$this->appConfig->method('getValueBool')
+			->willReturnMap([['files_sharing', 'hide_disabled_user_shares', true, false, $hideDisabledUserShares]]);
+
+		$calendarId = (int)$this->createTestCalendar();
+		$calendar = new Calendar($this->backend, $this->backend->getCalendarById($calendarId), $this->createMock(IL10N::class), $this->createMock(IConfig::class), new NullLogger());
+		$this->backend->updateShares($calendar, [
+			['href' => 'principal:' . self::UNIT_TEST_USER1, 'readOnly' => false],
+		], []);
+		$deletedUri = $this->createEvent($calendarId);
+		$deletedId = (int)$this->backend->getCalendarObject($calendarId, $deletedUri)['id'];
+		$this->backend->deleteCalendarObject($calendarId, $deletedUri);
+
+		$isThisCalendar = static fn (array $c): bool => (int)$c['id'] === $calendarId;
+		$isDeletedObject = static fn (array $o): bool => (int)$o['id'] === $deletedId;
+
+		$this->assertCount($available ? 1 : 0, array_filter($this->backend->getCalendarsForUser(self::UNIT_TEST_USER1), $isThisCalendar));
+
+		// the owner keeps their own calendar and trash bin
+		$this->assertCount(1, array_filter($this->backend->getCalendarsForUser(self::UNIT_TEST_USER), $isThisCalendar));
+		$this->assertCount(1, array_filter($this->backend->getDeletedCalendarObjectsByPrincipal(self::UNIT_TEST_USER), $isDeletedObject));
+	}
+
 	public function testSubscriptions(): void {
 		$id = $this->backend->createSubscription(self::UNIT_TEST_USER, 'Subscription', [
 			'{http://calendarserver.org/ns/}source' => new Href('test-source'),
@@ -1155,6 +1194,7 @@ EOD;
 			new NullLogger(),
 			$this->dispatcher,
 			$this->createMock(IConfig::class),
+			$this->appConfig,
 			$this->sharingBackend,
 		);
 		$calendarId = $calendarType === CalDavBackend::CALENDAR_TYPE_CALENDAR ? $this->createTestCalendar() : $this->createTestSubscription();

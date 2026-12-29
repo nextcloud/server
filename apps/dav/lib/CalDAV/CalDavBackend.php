@@ -44,6 +44,7 @@ use OCP\Calendar\Exceptions\CalendarException;
 use OCP\DB\Exception;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IUserManager;
@@ -210,6 +211,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 		private LoggerInterface $logger,
 		private IEventDispatcher $dispatcher,
 		private IConfig $config,
+		private IAppConfig $appConfig,
 		private Sharing\Backend $calendarSharingBackend,
 		private bool $legacyEndpoint = false,
 	) {
@@ -405,7 +407,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			$readOnlyPropertyName = '{' . \OCA\DAV\DAV\Sharing\Plugin::NS_OWNCLOUD . '}read-only';
 			while ($row = $results->fetch()) {
 				$row['principaluri'] = (string)$row['principaluri'];
-				if ($row['principaluri'] === $principalUri) {
+				if ($row['principaluri'] === $principalUri || $this->isHiddenDisabledUserShare($row['principaluri'])) {
 					continue;
 				}
 
@@ -1141,6 +1143,24 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 		$stmt->closeCursor();
 
 		return $result;
+	}
+
+	/**
+	 * Whether a calendar shared by the given owner has to be hidden from its
+	 * sharees, because the owner account is disabled and the
+	 * `files_sharing/hide_disabled_user_shares` setting is enabled.
+	 */
+	private function isHiddenDisabledUserShare(string $ownerPrincipalUri): bool {
+		if (!$this->appConfig->getValueBool('files_sharing', 'hide_disabled_user_shares', true)) {
+			return false;
+		}
+
+		[$prefix, $name] = Uri\split($ownerPrincipalUri);
+		if ($prefix !== 'principals/users') {
+			return false;
+		}
+
+		return $this->userManager->get((string)$name)?->isEnabled() === false;
 	}
 
 	/**
