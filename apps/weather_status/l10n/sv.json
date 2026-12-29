@@ -5,7 +5,7 @@
     "Error" : "Fel",
     "Weather status" : "Väderstatus",
     "Weather status in your dashboard" : "Väderstatus på instrumentpanelen",
-    "Weather status integrated in the Dashboard app.\n    The geographic location can be automatically determined or manually defined. A 6 hours forecast is then displayed.\n    This status can also be integrated in other places like the Calendar app." : "Väderstatus integrerad i appen Instrumentpanel.\nDen geografiska platsen kan fastställas automatiskt eller anges manuellt. Därefter visas en sex timmars prognos.\nVäderstatusen kan även integreras på andra platser, till exempel i appen Kalender.",
+    "Weather status integrated in the Dashboard app.\n    The geographic location can be automatically determined or manually defined. A 6 hours forecast is then displayed.\n    This status can also be integrated in other places like the Calendar app." : "Väderstatus integrerad i appen Instrumentpanel.\n    Den geografiska platsen kan fastställas automatiskt eller anges manuellt. Därefter visas en prognos för sex timmar.\n    Väderstatusen kan även integreras på andra platser, till exempel i appen Kalender.",
     "{temperature} {unit} clear sky later today" : "{temperature} {unit} och klar himmel senare idag",
     "{temperature} {unit} clear sky" : "{temperature} {unit} och klar himmel",
     "{temperature} {unit} cloudy later today" : "{temperature} {unit} och mulet senare idag",
