@@ -8,6 +8,7 @@ import type { IToken } from '../store/authtoken.ts'
 import { createTestingPinia } from '@pinia/testing'
 import { getByRole } from '@testing-library/vue'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { useQRCode } from '@vueuse/integrations/useQRCode'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
@@ -25,7 +26,7 @@ vi.mock('@nextcloud/initial-state', () => ({
 
 vi.mock('@vueuse/integrations/useQRCode', async () => {
 	const { computed, toValue } = await import('vue')
-	return { useQRCode: (text: string) => computed(() => `qr:${toValue(text)}`) }
+	return { useQRCode: vi.fn((text: string) => computed(() => `qr:${toValue(text)}`)) }
 })
 
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
@@ -239,7 +240,11 @@ describe('AuthToken action labels', () => {
 })
 
 describe('AuthTokenSetupDialog QR code', () => {
-	it('renders the login credentials as QR code', async () => {
+	beforeEach(() => {
+		vi.mocked(useQRCode).mockClear()
+	})
+
+	it('only generates the login QR code when requested', async () => {
 		const wrapper = mount(AuthTokenSetupDialog, {
 			props: { token: { token: 'app-password', loginName: 'admin', deviceToken: makeToken() } },
 			global: {
@@ -250,8 +255,10 @@ describe('AuthTokenSetupDialog QR code', () => {
 			},
 		})
 
+		expect(useQRCode).not.toHaveBeenCalled()
+
 		getByRole(wrapper.element, 'button', { name: 'Show QR code for mobile apps' }).click()
-		await nextTick()
+		await vi.waitFor(() => expect(wrapper.find('img').exists()).toBe(true))
 
 		expect(wrapper.find('img').attributes('src')).toBe('qr:nc://login/user:admin&password:app-password&server:http://nextcloud.local')
 	})
@@ -269,7 +276,7 @@ describe('AuthTokenSetupDialog QR code', () => {
 		})
 
 		getByRole(wrapper.element, 'button', { name: 'Show QR code for mobile apps' }).click()
-		await nextTick()
+		await vi.waitFor(() => expect(wrapper.find('img').exists()).toBe(true))
 
 		expect(wrapper.find('img').element).toHaveAttribute('alt', '')
 	})
