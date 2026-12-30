@@ -13,6 +13,7 @@ use OC\Authentication\Token\IProvider as TokenProvider;
 use OCP\Authentication\Exceptions\InvalidTokenException;
 use OCP\Authentication\Token\IToken;
 use OCP\Authentication\TwoFactorAuth\IChallengeRequester;
+use OCP\Config\IUserConfig;
 use OCP\ISession;
 use OCP\IURLGenerator;
 use OCP\IUser;
@@ -26,6 +27,7 @@ final readonly class ChallengeRequester implements IChallengeRequester {
 		private IURLGenerator $urlGenerator,
 		private IUserSession $userSession,
 		private TokenProvider $tokenProvider,
+		private IUserConfig $userConfig,
 	) {
 	}
 
@@ -51,13 +53,18 @@ final readonly class ChallengeRequester implements IChallengeRequester {
 		}
 
 		$session = $this->getSession();
-		$id = $session->getId();
-		$reopened = $session->reopen();
+		$reopened = false;
 		try {
-			if ($session->getId() === $id && !$session->exists(Manager::SESSION_UID_KEY)) {
-				$remember = $this->tokenProvider->getToken($id)->getRemember() === IToken::REMEMBER;
+			$id = $session->getId();
+			$token = $this->tokenProvider->getToken($id);
+			$reopened = $session->reopen();
+			if ($session->getId() !== $id) {
+				if (!$this->isChallengePendingSince($user, $token)) {
+					throw new \LogicException('The session was replaced by another request');
+				}
+			} elseif (!$session->exists(Manager::SESSION_UID_KEY)) {
 				$session->remove(Manager::SESSION_UID_DONE);
-				$this->getManager()->prepareTwoFactorLogin($user, $remember);
+				$this->getManager()->prepareTwoFactorLogin($user, $token->getRemember() === IToken::REMEMBER);
 				$session->close();
 				$session->regenerateId(true, true);
 			}
@@ -70,7 +77,7 @@ final readonly class ChallengeRequester implements IChallengeRequester {
 		}
 
 		return $this->urlGenerator->linkToRoute('core.TwoFactorChallenge.selectChallenge', [
-			'redirect_url' => $redirectUrl,
+			'redirect_url' => urlencode($redirectUrl),
 		]);
 	}
 
@@ -85,6 +92,16 @@ final readonly class ChallengeRequester implements IChallengeRequester {
 		} catch (InvalidTokenException|SessionNotAvailableException) {
 			return false;
 		}
+	}
+
+	/**
+	 * Whether the second factor is pending for the session token or for one
+	 * that is newer, like the token that replaced it in another request.
+	 */
+	private function isChallengePendingSince(IUser $user, IToken $token): bool {
+		$this->userConfig->clearCache($user->getUID());
+		$pending = array_map(intval(...), $this->userConfig->getKeys($user->getUID(), 'login_token_2fa'));
+		return $pending !== [] && max($pending) >= $token->getId();
 	}
 
 	/**

@@ -43,7 +43,7 @@ interface IChallengeRequester {
 	 * @param IUser $user the user of the current session
 	 * @param string $redirectUrl the path on this instance to go to after the challenge was solved, as IURLGenerator::linkToRoute() returns it
 	 * @return string the URL of the challenge
-	 * @throws \LogicException if the session cannot be challenged, see isAvailable()
+	 * @throws \LogicException if the session cannot be challenged, see isAvailable(), or if another request replaced it in the meantime without requesting a challenge
 	 * @since 36.0.0
 	 */
 	public function requestChallenge(IUser $user, string $redirectUrl): string;

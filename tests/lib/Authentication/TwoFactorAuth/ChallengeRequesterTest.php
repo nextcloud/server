@@ -16,6 +16,7 @@ use OC\Authentication\TwoFactorAuth\ProviderSet;
 use OCP\Authentication\Exceptions\InvalidTokenException;
 use OCP\Authentication\Token\IToken;
 use OCP\Authentication\TwoFactorAuth\IProvider;
+use OCP\Config\IUserConfig;
 use OCP\ISession;
 use OCP\IURLGenerator;
 use OCP\IUser;
@@ -32,6 +33,7 @@ final class ChallengeRequesterTest extends TestCase {
 	private IURLGenerator&MockObject $urlGenerator;
 	private IUserSession&MockObject $userSession;
 	private TokenProvider&MockObject $tokenProvider;
+	private IUserConfig&MockObject $userConfig;
 	private IUser&MockObject $user;
 	private ChallengeRequester $requester;
 
@@ -45,9 +47,10 @@ final class ChallengeRequesterTest extends TestCase {
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->tokenProvider = $this->createMock(TokenProvider::class);
+		$this->userConfig = $this->createMock(IUserConfig::class);
 		$this->user = $this->createMock(IUser::class);
 		$this->user->method('getUID')->willReturn('alice');
-		$this->requester = new ChallengeRequester($this->container, $this->urlGenerator, $this->userSession, $this->tokenProvider);
+		$this->requester = new ChallengeRequester($this->container, $this->urlGenerator, $this->userSession, $this->tokenProvider, $this->userConfig);
 	}
 
 	private function withSession(
@@ -61,7 +64,6 @@ final class ChallengeRequesterTest extends TestCase {
 		bool $remembered = false,
 		bool $hasId = true,
 		bool $replaced = false,
-		bool $revoked = false,
 	): void {
 		$sessionUser = null;
 		if ($sessionUid !== null) {
@@ -103,17 +105,12 @@ final class ChallengeRequesterTest extends TestCase {
 				->willThrowException(new InvalidTokenException());
 		} else {
 			$token = $this->createMock(IToken::class);
+			$token->method('getId')->willReturn(42);
 			$token->method('getUID')->willReturn($tokenUid);
 			$token->method('getRemember')->willReturn($remembered ? IToken::REMEMBER : IToken::DO_NOT_REMEMBER);
-			$lookups = 0;
 			$this->tokenProvider->method('getToken')
 				->with('session-id')
-				->willReturnCallback(static function () use (&$lookups, $token, $revoked): IToken {
-					if ($revoked && $lookups++ > 0) {
-						throw new InvalidTokenException();
-					}
-					return $token;
-				});
+				->willReturn($token);
 		}
 		$this->manager->method('isTwoFactorAuthenticated')
 			->with($this->user)
@@ -186,12 +183,15 @@ final class ChallengeRequesterTest extends TestCase {
 			});
 		$this->urlGenerator->expects($this->once())
 			->method('linkToRoute')
-			->with('core.TwoFactorChallenge.selectChallenge', ['redirect_url' => '/apps/settings/user/security'])
-			->willReturn('/index.php/login/selectchallenge?redirect_url=%2Fapps%2Fsettings%2Fuser%2Fsecurity');
+			->with(
+				'core.TwoFactorChallenge.selectChallenge',
+				$this->callback(static fn (array $parameters): bool => urldecode($parameters['redirect_url']) === '/apps/files/?dir=/R%26D'),
+			)
+			->willReturn('/index.php/login/selectchallenge?redirect_url=url');
 
 		$this->assertSame(
-			'/index.php/login/selectchallenge?redirect_url=%2Fapps%2Fsettings%2Fuser%2Fsecurity',
-			$this->requester->requestChallenge($this->user, '/apps/settings/user/security'),
+			'/index.php/login/selectchallenge?redirect_url=url',
+			$this->requester->requestChallenge($this->user, '/apps/files/?dir=/R%26D'),
 		);
 		$this->assertSame($expectedCalls, $calls);
 	}
@@ -228,6 +228,12 @@ final class ChallengeRequesterTest extends TestCase {
 
 	public function testRequestChallengeKeepsTheChallengeOfARequestThatReplacedTheId(): void {
 		$this->withSession(replaced: true);
+		$this->userConfig->expects($this->once())
+			->method('clearCache')
+			->with('alice');
+		$this->userConfig->method('getKeys')
+			->with('alice', 'login_token_2fa')
+			->willReturn(['7', '43']);
 		$this->session->expects($this->once())
 			->method('close');
 		$this->session->expects($this->never())
@@ -243,13 +249,29 @@ final class ChallengeRequesterTest extends TestCase {
 		);
 	}
 
-	public function testRequestChallengeRefusesASessionThatIsRevokedMeanwhile(): void {
-		$this->withSession(revoked: true);
-		$this->session->method('reopen')->willReturn(true);
+	public function testRequestChallengeRefusesASessionThatIsReplacedWithoutAChallenge(): void {
+		$this->withSession(replaced: true);
+		$this->userConfig->method('getKeys')
+			->with('alice', 'login_token_2fa')
+			->willReturn(['7']);
 		$this->session->expects($this->once())
 			->method('close');
 		$this->manager->expects($this->never())
 			->method('prepareTwoFactorLogin');
+
+		$this->expectException(\LogicException::class);
+		$this->requester->requestChallenge($this->user, '/');
+	}
+
+	public function testRequestChallengeRefusesASessionThatIsRevokedMeanwhile(): void {
+		$this->withSession();
+		$this->session->method('reopen')->willReturn(true);
+		$this->session->expects($this->once())
+			->method('close');
+		$this->session->expects($this->never())
+			->method('regenerateId');
+		$this->manager->method('prepareTwoFactorLogin')
+			->willThrowException(new InvalidTokenException());
 
 		$this->expectException(\LogicException::class);
 		$this->requester->requestChallenge($this->user, '/');
