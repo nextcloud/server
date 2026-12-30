@@ -32,11 +32,6 @@
       <code><![CDATA[$jsonResponse]]></code>
     </PossiblyFalseArgument>
   </file>
-  <file src="apps/cloud_federation_api/lib/Controller/OCMRequestController.php">
-    <PossiblyNullArgument>
-      <code><![CDATA[preg_replace('@/+@', '/', $ocmPath)]]></code>
-    </PossiblyNullArgument>
-  </file>
   <file src="apps/cloud_federation_api/lib/Controller/RequestHandlerController.php">
     <ArgumentTypeCoercion>
       <code><![CDATA[$status]]></code>
