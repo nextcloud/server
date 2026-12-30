@@ -783,6 +783,88 @@ class StorageTest extends \Test\TestCase {
 		$this->assertEquals('bar', $this->rootView->file_get_contents($this->user . '/files_trashbin/files/test.txt.d1001'));
 	}
 
+	public function testSequentialTrashbinCollision(): void {
+		$this->userView->file_put_contents('test.txt', 'foo');
+		$this->userView->file_put_contents('folder/test.txt', 'bar');
+		$timeFactory = $this->createMock(ITimeFactory::class);
+		$timeFactory->method('getTime')->willReturn(1000);
+		$this->overwriteService(ITimeFactory::class, $timeFactory);
+		$this->refreshTrashbin();
+
+		$this->assertTrue($this->userView->unlink('test.txt'));
+		$this->assertTrue($this->userView->unlink('folder/test.txt'));
+
+		$rows = $this->metadataMapper->findAllForUser($this->user);
+		$this->assertCount(2, $rows);
+		$locations = [];
+		foreach ($rows as $row) {
+			$locations[$row->getTimestamp()] = $row->location;
+		}
+		ksort($locations);
+		$this->assertSame([1000 => '.', 1001 => 'folder'], $locations);
+
+		$trash = '/' . $this->user . '/files_trashbin/files/';
+		$this->assertTrue($this->trashbin->restore($this->rootFolder->get($trash . 'test.txt.d1000'), 1000));
+		$this->assertTrue($this->trashbin->restore($this->rootFolder->get($trash . 'test.txt.d1001'), 1001));
+		$this->assertSame('foo', $this->userView->file_get_contents('test.txt'));
+		$this->assertSame('bar', $this->userView->file_get_contents('folder/test.txt'));
+	}
+
+	public function testManySequentialTrashbinCollisions(): void {
+		$timeFactory = $this->createMock(ITimeFactory::class);
+		$timeFactory->method('getTime')->willReturn(1000);
+		$this->overwriteService(ITimeFactory::class, $timeFactory);
+		$this->refreshTrashbin();
+
+		for ($i = 0; $i < 12; $i++) {
+			$this->userView->mkdir('collision-' . $i);
+			$this->userView->file_put_contents('collision-' . $i . '/test.txt', 'content ' . $i);
+			$this->assertTrue($this->userView->unlink('collision-' . $i . '/test.txt'));
+		}
+
+		$trash = '/' . $this->user . '/files_trashbin/files/';
+		$this->assertCount(12, $this->metadataMapper->findAllForUser($this->user));
+		for ($i = 0; $i < 12; $i++) {
+			$this->assertSame('content ' . $i, $this->rootView->file_get_contents($trash . 'test.txt.d' . (1000 + $i)));
+			$this->assertTrue($this->trashbin->restore($this->rootFolder->get($trash . 'test.txt.d' . (1000 + $i)), 1000 + $i));
+			$this->assertSame('content ' . $i, $this->userView->file_get_contents('collision-' . $i . '/test.txt'));
+		}
+	}
+
+	public function testTrashbinLockLimitPreservesSource(): void {
+		$timeFactory = $this->createMock(ITimeFactory::class);
+		$timeFactory->method('getTime')->willReturn(1000);
+		$this->overwriteService(ITimeFactory::class, $timeFactory);
+		$this->refreshTrashbin();
+
+		$this->assertTrue($this->userView->unlink('test.txt'));
+		$trash = '/' . $this->user . '/files_trashbin/files/';
+		$this->userView->file_put_contents('test.txt', 'bar');
+
+		[$trashStorage] = $this->rootView->resolvePath($trash . 'test.txt.d1001');
+		$lockingProvider = Server::get(ILockingProvider::class);
+		$lockedPaths = [];
+		try {
+			for ($timestamp = 1001; $timestamp <= 1010; $timestamp++) {
+				[, $path] = $this->rootView->resolvePath($trash . 'test.txt.d' . $timestamp);
+				$trashStorage->acquireLock($path, ILockingProvider::LOCK_EXCLUSIVE, $lockingProvider);
+				$lockedPaths[] = $path;
+			}
+			try {
+				$this->userView->unlink('test.txt');
+				$this->fail('Expected trash path reservation to fail');
+			} catch (\RuntimeException $e) {
+				$this->assertStringContainsString('Unable to reserve a unique trash path', $e->getMessage());
+			}
+		} finally {
+			foreach ($lockedPaths as $path) {
+				$trashStorage->releaseLock($path, ILockingProvider::LOCK_EXCLUSIVE, $lockingProvider);
+			}
+		}
+		$this->assertSame('bar', $this->userView->file_get_contents('test.txt'));
+		$this->assertSame('foo', $this->rootView->file_get_contents($trash . 'test.txt.d1000'));
+	}
+
 	public function testMoveFromStoragePreserveFileId(): void {
 		$this->userView->file_put_contents('test.txt', 'foo');
 		$fileId = $this->userView->getFileInfo('test.txt')->getId();
