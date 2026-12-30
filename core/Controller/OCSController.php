@@ -7,6 +7,7 @@
 
 namespace OC\Core\Controller;
 
+use OC\AppFramework\Http\Attributes\NoTokenScopeRequired;
 use OC\CapabilitiesManager;
 use OC\Security\IdentityProof\Manager;
 use OCP\AppFramework\Http;
@@ -61,6 +62,7 @@ final class OCSController extends \OCP\AppFramework\OCSController {
 	 * 200: Capabilities returned
 	 */
 	#[PublicPage]
+	#[NoTokenScopeRequired]
 	#[ApiRoute(verb: 'GET', url: '/capabilities', root: '/cloud')]
 	public function getCapabilities(): DataResponse {
 		$result = [];

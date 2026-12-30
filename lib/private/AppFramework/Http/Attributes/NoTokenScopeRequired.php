@@ -13,7 +13,7 @@ use Attribute;
 
 /**
  * Opens a controller method to every app password, whatever its scopes, over a TokenScope
- * on its class. For what a token does to itself, such as revoking it.
+ * on its class. For what every client needs, such as capabilities or revoking its own token.
  */
 #[Attribute(Attribute::TARGET_METHOD)]
 class NoTokenScopeRequired {

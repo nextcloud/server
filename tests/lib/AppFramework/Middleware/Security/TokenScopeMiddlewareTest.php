@@ -19,6 +19,7 @@ use OC\Authentication\Token\TokenScopes;
 use OC\Core\Controller\AutoCompleteController;
 use OC\Core\Controller\ContactsMenuController;
 use OC\Core\Controller\HoverCardController;
+use OC\Core\Controller\OCSController;
 use OC\Core\Controller\PreviewController;
 use OC\Core\Controller\ProfileApiController;
 use OC\Core\Controller\UnifiedSearchController;
@@ -43,6 +44,7 @@ use OCA\Files_Sharing\Controller\ShareAPIController;
 use OCA\Files_Sharing\Controller\ShareController;
 use OCA\Files_Sharing\Controller\ShareesAPIController;
 use OCA\Files_Sharing\TokenScopes as SharingTokenScopes;
+use OCA\Provisioning_API\Controller\UsersController;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
@@ -147,6 +149,14 @@ class TokenScopeMiddlewareTest extends TestCase {
 		$this->addToAssertionCount(1);
 	}
 
+	public function testCapabilitiesAreOpenToEveryToken(): void {
+		$controller = (new \ReflectionClass(OCSController::class))->newInstanceWithoutConstructor();
+		$this->reflector->reflect($controller, 'getCapabilities');
+
+		$this->middleware([])->beforeController($controller, 'getCapabilities');
+		$this->addToAssertionCount(1);
+	}
+
 	public function testPageRenderIsRefused(): void {
 		$response = $this->middleware(self::FILES)
 			->afterController(new TokenScopeTestController('test', $this->request), 'anyToken', new TemplateResponse('files', 'index'));
@@ -202,6 +212,8 @@ class TokenScopeMiddlewareTest extends TestCase {
 			'federated share' => [RemoteController::class, 'getShare'],
 			'external shares' => [ExternalSharesController::class, 'index'],
 			'deleted shares' => [DeletedShareAPIController::class, 'index'],
+			'own account' => [UsersController::class, 'getCurrentUser'],
+			'account by id' => [UsersController::class, 'getUser'],
 		]);
 	}
 
