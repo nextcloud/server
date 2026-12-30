@@ -70,22 +70,26 @@ class ObjectStorePreviewStorageTest extends TestCase {
 
 	public function testMigratePreviewsWithMultibucketDistribution(): void {
 		$storage = $this->createStorage(multibucket: true, distribution: true);
-		// md5('1') and md5('2') start with 'c', md5('3') with 'e'
+		// The legacy bucket suffix is the first two hex digits of the file ID hash.
 		$previews = [self::createPreview(1), self::createPreview(2), self::createPreview(3)];
 
-		$this->previewMapper->expects($this->exactly(2))
+		$this->previewMapper->expects($this->exactly(3))
 			->method('getLocationId')
-			->willReturnMap([
-				['nc-preview-204', 'default', '1'],
-				['nc-preview-238', 'default', '2'],
-			]);
+			->willReturnCallback(static fn (string $bucket, string $objectStore): string => match ([$bucket, $objectStore]) {
+				['nc-preview-196', 'default'] => '1',
+				['nc-preview-200', 'default'] => '2',
+				['nc-preview-236', 'default'] => '3',
+				default => 'unexpected-location',
+			});
 
 		$storage->migratePreviews($previews);
 
+		$this->assertSame('nc-preview-196', $previews[0]->getBucketName());
+		$this->assertSame('nc-preview-200', $previews[1]->getBucketName());
+		$this->assertSame('nc-preview-236', $previews[2]->getBucketName());
 		$this->assertSame('1', $previews[0]->getLocationId());
-		$this->assertSame('1', $previews[1]->getLocationId());
-		$this->assertSame('2', $previews[2]->getLocationId());
-		$this->assertSame('nc-preview-238', $previews[2]->getBucketName());
+		$this->assertSame('2', $previews[1]->getLocationId());
+		$this->assertSame('3', $previews[2]->getLocationId());
 	}
 
 	/**

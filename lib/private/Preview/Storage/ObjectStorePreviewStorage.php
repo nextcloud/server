@@ -162,8 +162,7 @@ class ObjectStorePreviewStorage implements IPreviewStorage {
 		if ($config['arguments']['multibucket']) {
 			if ($this->isMultibucketPreviewDistributionEnabled) {
 				// Spread the previews on different buckets depending on their corresponding fileId
-				$oldLocationArray = str_split(substr(md5((string)$preview->getFileId()), 0, 2));
-				$bucketNumber = hexdec('0x' . $oldLocationArray[0]) * 16 + hexdec('0x' . $oldLocationArray[0]);
+				$bucketNumber = hexdec(substr(md5((string)$preview->getFileId()), 0, 2));
 				$bucketName .= '-preview-' . $bucketNumber;
 			} else {
 				// Put all previews in the root (0) bucket
