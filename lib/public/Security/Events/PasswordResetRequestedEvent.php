@@ -37,6 +37,10 @@ class PasswordResetRequestedEvent extends Event {
 	 * The login name or email address that was entered, or the user ID of the
 	 * account that a user backend maps it to
 	 *
+	 * When no backend maps an email address, it is returned as it was entered, so
+	 * one account can appear under several spellings of its address. Use
+	 * IUserManager::getByEmail() to find the account in that case.
+	 *
 	 * @since 36.0.0
 	 */
 	public function getInput(): string {
