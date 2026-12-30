@@ -52,6 +52,7 @@ function mountEntry() {
 				t: (_app: string, text: string) => text,
 			},
 			stubs: {
+				AsyncComponentWrapper: false,
 				ShareQRCode: false,
 				NcActions: { template: '<div><slot /></div>' },
 				NcActionButton: { template: '<button @click="$emit(\'click\', $event)"><slot /></button>' },
@@ -71,10 +72,10 @@ describe('SharingEntryLink QR code', () => {
 		await button.trigger('click')
 
 		await vi.waitFor(() => {
-			expect(wrapper.find('.qr-code-dialog__img').exists()).toBe(true)
+			const img = wrapper.find('img.qr-code-dialog__img')
+			expect(img.exists()).toBe(true)
+			expect(img.attributes('src')).toBe('qr:http://nextcloud.local/index.php/s/share-token')
+			expect(img.attributes('alt')).toBe('')
 		})
-		const img = wrapper.find('.qr-code-dialog__img')
-		expect(img.attributes('src')).toBe('qr:http://nextcloud.local/index.php/s/share-token')
-		expect(img.attributes('alt')).toBe('')
 	})
 })
