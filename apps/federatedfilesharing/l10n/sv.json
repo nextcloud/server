@@ -44,7 +44,7 @@
     "Trusted federation" : "Betrodd federation",
     "Automatically accept shares from trusted federated accounts and groups by default" : "Acceptera automatiskt delningar från betrodda federerade konton och grupper som standard",
     "Share with me through my #Nextcloud Federated Cloud ID, see {url}" : "Dela med mig via mitt federerade moln-ID för #Nextcloud, se {url}",
-    "Share with me through my #Nextcloud Federated Cloud ID" : "Dela med mig med mitt federerade moln-ID för #Nextcloud",
+    "Share with me through my #Nextcloud Federated Cloud ID" : "Dela med mig via mitt federerade moln-ID för #Nextcloud",
     "Share with me via Nextcloud" : "Dela med mig via Nextcloud",
     "Cloud ID copied" : "Moln-ID:t har kopierats",
     "Copy" : "Kopiera",
