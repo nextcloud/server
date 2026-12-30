@@ -390,7 +390,8 @@ class CheckerTest extends TestCase {
 
 		$x509 = new X509();
 		$x509->loadX509(file_get_contents(\OC::$SERVERROOT . '/tests/data/integritycheck/SomeApp.crt'));
-		$rsa = RSA::loadPrivateKey(file_get_contents(\OC::$SERVERROOT . '/tests/data/integritycheck/SomeApp.key'));
+		$rsa = new RSA();
+		$rsa->loadKey(file_get_contents(\OC::$SERVERROOT . '/tests/data/integritycheck/SomeApp.key'));
 		$this->checker->writeAppSignature($appPath, $x509, $rsa);
 		$this->assertSame([], $this->checker->verifyAppSignature('SomeApp', $appPath));
 
