@@ -133,4 +133,28 @@ class ImportServiceTest extends \Test\TestCase {
 			$this->assertSame(ImportDisposition::Created, $event->disposition);
 		}
 	}
+
+	public function testCardDAVValidationRejectsVCard21(): void {
+		// Pass parsed objects directly to validation, independent of format conversion.
+		$generator = static function (): \Generator {
+			yield new VCard(['VERSION' => '2.1', 'UID' => 'legacy', 'FN' => 'Legacy Contact', 'N' => 'Contact;Legacy;;;'], false);
+			yield new VCard(['VERSION' => '3.0', 'UID' => 'modern', 'FN' => 'Modern Contact', 'N' => 'Contact;Modern;;;'], false);
+		};
+		$options = new ContactsImportOptions();
+		$options->setValidate(ContactsImportOptions::VALIDATE_SKIP);
+
+		$this->addressBook->method('getKey')->willReturn('1');
+		$this->backend->expects($this->once())->method('getCardByUID')->with(1, 'modern')->willReturn(null);
+		$this->backend->expects($this->once())->method('createCard')->willReturn('etag');
+
+		$result = iterator_to_array($this->service->importProcess(null, $this->addressBook, $options, $generator), false);
+
+		$this->assertCount(2, $result);
+		$this->assertSame(ImportDisposition::Error, $result[0]->disposition);
+		$this->assertSame('legacy', $result[0]->identifier);
+		$this->assertStringContainsString('vCard 2.1', implode(' ', $result[0]->errors));
+		$this->assertSame(ImportDisposition::Created, $result[1]->disposition);
+		$this->assertSame('modern', $result[1]->identifier);
+	}
+
 }
