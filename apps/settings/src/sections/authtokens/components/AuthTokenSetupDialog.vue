@@ -10,13 +10,14 @@ import { mdiCheck, mdiContentCopy } from '@mdi/js'
 import { showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import { getRootUrl } from '@nextcloud/router'
-import { useQRCode } from '@vueuse/integrations/useQRCode'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, useTemplateRef, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import logger from '../../../logger.ts'
+
+const AuthTokenQRCode = defineAsyncComponent(() => import('./AuthTokenQRCode.vue'))
 
 const props = withDefaults(defineProps<{
 	/** The newly created token, `null` while the dialog is closed */
@@ -60,7 +61,6 @@ const qrUrl = computed(() => {
 	const server = window.location.protocol + '//' + window.location.host + getRootUrl()
 	return `nc://login/user:${loginName.value}&password:${appPassword.value}&server:${server}`
 })
-const qrCode = useQRCode(qrUrl)
 
 const copyPasswordLabel = computed(() => {
 	if (isPasswordCopied.value) {
@@ -166,7 +166,7 @@ async function copyLoginName() {
 			<NcButton v-if="!showQRCode" @click="showQRCode = true">
 				{{ t('settings', 'Show QR code for mobile apps') }}
 			</NcButton>
-			<img v-else :src="qrCode" alt="">
+			<AuthTokenQRCode v-else :url="qrUrl" />
 		</div>
 	</NcDialog>
 </template>
