@@ -8,6 +8,7 @@
 
 namespace Test;
 
+use OC\Lockdown\LockdownManager;
 use OC\SubAdmin;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Group\Events\SubAdminAddedEvent;
@@ -17,7 +18,9 @@ use OCP\IGroup;
 use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\IUserSession;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 #[\PHPUnit\Framework\Attributes\Group('DB')]
 class SubAdminTest extends \Test\TestCase {
@@ -246,6 +249,34 @@ class SubAdminTest extends \Test\TestCase {
 		$this->groupManager->get('admin')->addUser($this->users[1]);
 
 		$this->assertFalse($subAdmin->isUserAccessible($this->users[0], $this->users[1]));
+	}
+
+	public static function tokens(): array {
+		return [
+			'current user, full access' => [0, false, true],
+			'current user, scoped' => [0, true, false],
+			'another user, scoped' => [1, true, true],
+		];
+	}
+
+	#[DataProvider('tokens')]
+	public function testScopedToken(int $user, bool $scoped, bool $expected): void {
+		$subAdmin = new SubAdmin($this->userManager, $this->groupManager, $this->dbConn, $this->eventDispatcher);
+		$subAdmin->createSubAdmin($this->users[$user], $this->groups[0]);
+		$userSession = $this->createMock(IUserSession::class);
+		$userSession->method('getUser')->willReturn($this->users[0]);
+		$this->overwriteService(IUserSession::class, $userSession);
+		$lockdownManager = $this->createMock(LockdownManager::class);
+		$lockdownManager->method('isScoped')->willReturn($scoped);
+		$this->overwriteService(LockdownManager::class, $lockdownManager);
+
+		$isSubAdmin = $subAdmin->isSubAdmin($this->users[$user]);
+		$isSubAdminOfGroup = $subAdmin->isSubAdminOfGroup($this->users[$user], $this->groups[0]);
+		// tearDown() deletes the users, which needs the real services
+		$this->restoreAllServices();
+
+		$this->assertSame($expected, $isSubAdmin);
+		$this->assertSame($expected, $isSubAdminOfGroup);
 	}
 
 	public function testPostDeleteUser(): void {

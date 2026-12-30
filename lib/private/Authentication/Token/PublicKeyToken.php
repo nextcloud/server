@@ -191,6 +191,12 @@ class PublicKeyToken extends Entity implements INamedToken, IWipeableToken {
 	#[\Override]
 	public function getScopeAsArray(): array {
 		$scope = json_decode($this->getScope(), true);
+		if (!is_array($scope) && $this->getScope() !== '') {
+			return [
+				IToken::SCOPE_FILESYSTEM => false,
+				TokenScopes::KEY => [],
+			];
+		}
 		if (!$scope) {
 			return [
 				IToken::SCOPE_FILESYSTEM => true
@@ -202,7 +208,7 @@ class PublicKeyToken extends Entity implements INamedToken, IWipeableToken {
 	#[\Override]
 	public function setScope(array|string|null $scope): void {
 		if (is_array($scope)) {
-			parent::setScope(json_encode($scope));
+			parent::setScope(json_encode($scope, JSON_THROW_ON_ERROR));
 		} else {
 			parent::setScope((string)$scope);
 		}

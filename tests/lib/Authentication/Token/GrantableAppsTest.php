@@ -29,7 +29,7 @@ class GrantableAppsTest extends TestCase {
 		$l10nFactory = $this->createMock(IFactory::class);
 		$l10nFactory->method('findLanguage')->willReturn('de');
 		$appManager = $this->createMock(IAppManager::class);
-		$appManager->method('getEnabledAppsForUser')->with($user)->willReturn(['files', 'spreed', 'dav', 'app_api', 'assistant', 'circles', 'deck', 'files_sharing', 'activity']);
+		$appManager->method('getEnabledAppsForUser')->with($user)->willReturn(['files', 'spreed', 'dav', 'app_api', 'assistant', 'circles', 'deck', 'files_sharing', 'sharing', 'activity']);
 		$appManager->method('getAppInfo')->willReturnCallback(static fn (string $app, bool $path, ?string $lang): ?array => $lang === 'de' ? match ($app) {
 			'spreed' => ['name' => 'Talk'],
 			'circles' => ['name' => 'Teams'],
