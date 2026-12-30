@@ -14,7 +14,7 @@
     "An email address is required, to send a password link to the user." : "Es requereix una adreça de correu electrònic per enviar un enllaç de contrasenya a l'usuari.",
     "Required email address was not provided" : "No s'ha proporcionat l'adreça electrònica obligatòria",
     "User creation failed" : "No s'ha pogut crear l'usuari",
-    "Cannot change display name for this user" : "No es pot canviar el nom de visualització d'aquest usuari",
+    "Cannot change display name for this user" : "No es pot canviar el nom visible d'aquest usuari",
     "Invalid email address" : "L'adreça de correu no és vàlida",
     "Language change is not allowed on this instance" : "En aquesta instància no es permet canviar la llengua",
     "Invalid language" : "La llengua no és vàlida",
