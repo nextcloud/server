@@ -241,9 +241,10 @@ export default defineComponent({
 			this.backgroundLoaded = true
 		},
 
-		onBackgroundError(event) {
-			// Do not fail if we just reset the background
-			if (event.target?.src === '') {
+		onBackgroundError(event: Event) {
+			// Do not fail if we just reset the background. The `src` property
+			// resolves an empty attribute to the page URL, so check the attribute.
+			if ((event.target as HTMLImageElement | null)?.getAttribute('src') === '') {
 				return
 			}
 			this.backgroundFailed = true
