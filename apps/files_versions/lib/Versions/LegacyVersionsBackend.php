@@ -126,7 +126,7 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 				$versions['db'] = new VersionEntity();
 				$versions['db']->setFileId($fileId);
 				$versions['db']->setTimestamp((int)$versions['fs']['version']);
-				$versions['db']->setSize((int)$versions['fs']['size']);
+				$versions['db']->setSize($versions['fs']['size']);
 				$versions['db']->setMimetype($this->mimeTypeLoader->getId($versions['fs']['mimetype']));
 				$versions['db']->setMetadata([]);
 				$this->versionsMapper->insert($versions['db']);
@@ -135,11 +135,17 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 				continue;
 			}
 
+			// The latest revision mirrors the current file, so trust its live
+			// size even when the stored row still holds a truncated value.
+			$size = ($versions['fs']['version'] === $currentVersion['version'])
+				? $currentVersion['size']
+				: $versions['db']->getSize();
+
 			$version = new Version(
 				$versions['db']->getTimestamp(),
 				$versions['db']->getTimestamp(),
 				$file->getName(),
-				$versions['db']->getSize(),
+				$size,
 				$this->mimeTypeLoader->getMimetypeById($versions['db']->getMimetype()),
 				$userFolder->getRelativePath($file->getPath()),
 				$file,

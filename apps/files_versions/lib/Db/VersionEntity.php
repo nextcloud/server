@@ -12,6 +12,7 @@ namespace OCA\Files_Versions\Db;
 use JsonSerializable;
 use OCP\AppFramework\Db\Entity;
 use OCP\DB\Types;
+use OCP\Util;
 
 /**
  * @method int getFileId()
@@ -19,7 +20,7 @@ use OCP\DB\Types;
  * @method int getTimestamp()
  * @method void setTimestamp(int $timestamp)
  * @method int|float getSize()
- * @method void setSize(int|float $size)
+ * @method void setSize(int|float|string $size)
  * @method int getMimetype()
  * @method void setMimetype(int $mimetype)
  * @method array|null getMetadata()
@@ -28,7 +29,7 @@ use OCP\DB\Types;
 class VersionEntity extends Entity implements JsonSerializable {
 	protected ?int $fileId = null;
 	protected ?int $timestamp = null;
-	protected ?int $size = null;
+	protected int|float|null $size = null;
 	protected ?int $mimetype = null;
 	protected ?array $metadata = null;
 
@@ -36,9 +37,28 @@ class VersionEntity extends Entity implements JsonSerializable {
 		$this->addType('id', Types::INTEGER);
 		$this->addType('file_id', Types::INTEGER);
 		$this->addType('timestamp', Types::INTEGER);
-		$this->addType('size', Types::INTEGER);
+		$this->addType('size', Types::BIGINT);
 		$this->addType('mimetype', Types::INTEGER);
 		$this->addType('metadata', Types::JSON);
+	}
+
+	/**
+	 * File sizes can exceed PHP_INT_MAX on 32-bit systems, where casting
+	 * to int silently truncates them (e.g. 8589934592 becomes 0). Keep the
+	 * value as int|float and declare the column as bigint, which binds it
+	 * as a string, so the exact size reaches the database.
+	 */
+	#[\Override]
+	protected function setter(string $name, array $args): void {
+		if ($name === 'size' && $args[0] !== null) {
+			$value = Util::numericToNumber($args[0]);
+			if ($value !== $this->size) {
+				$this->markFieldUpdated('size');
+				$this->size = $value;
+			}
+			return;
+		}
+		parent::setter($name, $args);
 	}
 
 	#[\Override]
