@@ -220,10 +220,11 @@ class User implements IUser {
 		$this->userConfig->setValueString($this->uid, 'settings', 'primary_email', $mailAddress);
 	}
 
-	private function ensureAccountManager() {
+	private function ensureAccountManager(): IAccountManager {
 		if (!$this->accountManager instanceof IAccountManager) {
 			$this->accountManager = Server::get(IAccountManager::class);
 		}
+		return $this->accountManager;
 	}
 
 	/**
@@ -456,8 +457,7 @@ class User implements IUser {
 	 */
 	#[\Override]
 	public function canEditProperty(string $property): bool {
-		$this->ensureAccountManager();
-		if (!$this->accountManager->isPropertyEnabled($property)) {
+		if (!$this->ensureAccountManager()->isPropertyEnabled($property)) {
 			return false;
 		}
 		if ($this->backend instanceof IPropertyPermissionBackend) {
@@ -556,8 +556,7 @@ class User implements IUser {
 	#[\Override]
 	public function getPrimaryEMailAddress(): ?string {
 		// The primary address is always one of the additional addresses
-		$this->ensureAccountManager();
-		if (!$this->accountManager->isPropertyEnabled(IAccountManager::COLLECTION_EMAIL)) {
+		if (!$this->ensureAccountManager()->isPropertyEnabled(IAccountManager::COLLECTION_EMAIL)) {
 			return null;
 		}
 		$email = $this->userConfig->getValueString($this->uid, 'settings', 'primary_email', '');

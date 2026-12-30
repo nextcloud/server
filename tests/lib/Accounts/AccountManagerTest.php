@@ -1237,6 +1237,7 @@ class AccountManagerTest extends TestCase {
 		$this->assertSame('', $account->getProperty(IAccountManager::PROPERTY_WEBSITE)->getValue());
 	}
 
+	#[\PHPUnit\Framework\Attributes\Group('DB')]
 	public function testSearchUsersForDisabledProperty(): void {
 		$this->disableProperties([IAccountManager::PROPERTY_PHONE]);
 		$accountManager = $this->getInstance([]);

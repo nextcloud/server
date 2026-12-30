@@ -15,15 +15,17 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@nextcloud/initial-state', () => ({
-	loadState: (app: string, key: string) => (key === 'accountParameters'
-		? { emailChangeSupported: true }
-		: {
-				emailMap: {
-					primaryEmail: { name: 'email', value: 'primary@example.com', scope: 'v2-local' },
-					additionalEmails: [{ value: 'second@example.com', scope: 'v2-local', locallyVerified: '1' }],
-					notificationEmail: 'second@example.com',
-				},
-			}),
+	loadState: (app: string, key: string) => ({
+		accountParameters: { emailChangeSupported: true },
+		disabledAccountProperties: [],
+		personalInfoParameters: {
+			emailMap: {
+				primaryEmail: { name: 'email', value: 'primary@example.com', scope: 'v2-local' },
+				additionalEmails: [{ value: 'second@example.com', scope: 'v2-local', locallyVerified: '1' }],
+				notificationEmail: 'second@example.com',
+			},
+		},
+	}[key]),
 }))
 vi.mock('../../../../service/PersonalInfo/EmailService.js', () => ({
 	removeAdditionalEmail: mocks.removeAdditionalEmail,
