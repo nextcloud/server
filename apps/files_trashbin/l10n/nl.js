@@ -22,7 +22,7 @@ OC.L10N.register(
     "You" : "Jij",
     "List of files that have been deleted." : "Lijst met verwijderde bestanden.",
     "No deleted files" : "Geen verwijderde bestanden",
-    "Files and folders you have deleted will show up here" : "Bestanden en mappen die je hebt verwijderd, worden hier weergegeven",
+    "Files and folders you have deleted will show up here" : "Bestanden en mappen die je hebt verwijderd, verschijnen hier",
     "All files have been permanently deleted" : "Alle bestanden zijn definitief verwijderd",
     "Failed to empty deleted files" : "Kan de verwijderde bestanden niet definitief verwijderen"
 },
