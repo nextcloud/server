@@ -160,6 +160,14 @@ class DatabaseTest extends Backend {
 		$this->assertCount(2, $result);
 	}
 
+	public function testSearchWithOffsetAsNumericString(): void {
+		$this->backend->createUser($this->getUser(), 'pass1');
+		$this->backend->createUser($this->getUser(), 'pass1');
+
+		$this->assertCount(2, $this->backend->getDisplayNames('', 10, '0'));
+		$this->assertCount(1, $this->backend->getDisplayNames('', 10, '1'));
+	}
+
 	public function testUserCount(): void {
 		$base = $this->backend->countUsers() ?: 0;
 		$users = $this->backend->getUsers();

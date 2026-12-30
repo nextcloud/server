@@ -12,6 +12,7 @@ namespace OC\User;
 use InvalidArgumentException;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\Cache\CappedMemoryCache;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IConfig;
 use OCP\IDBConnection;
@@ -286,32 +287,59 @@ class Database extends ABackend implements
 	 */
 	#[\Override]
 	public function getDisplayNames($search = '', $limit = null, $offset = null) {
-		$limit = $this->fixLimit($limit);
+		return $this->fetchDisplayNames($this->getSearchQuery($search, $this->fixLimit($limit), (int)$offset));
+	}
 
+	/**
+	 * Same as getDisplayNames(), but only for the members of a group.
+	 * Only memberships that are stored in the database are known here.
+	 *
+	 * @return array<array-key, string> Display names as stored, indexed by user id
+	 */
+	public function getDisplayNamesInGroup(string $gid, string $search, ?int $limit = null): array {
+		$query = $this->getSearchQuery($search, $this->fixLimit($limit));
+		$query->innerJoin('u', 'group_user', 'g', $query->expr()->eq('g.uid', 'u.uid'))
+			->andWhere($query->expr()->eq('g.gid', $query->createNamedParameter($gid)));
+
+		return $this->fetchDisplayNames($query);
+	}
+
+	private function getSearchQuery(string $search, ?int $limit, int $offset = 0): IQueryBuilder {
 		$dbConn = $this->getDbConnection();
 		$query = $dbConn->getQueryBuilder();
+		$pattern = '%' . $dbConn->escapeLikeParameter($search) . '%';
 
-		$query->select('uid', 'displayname')
+		$query->select('u.uid', 'u.displayname')
 			->from($this->table, 'u')
 			->leftJoin('u', 'preferences', 'p', $query->expr()->andX(
-				$query->expr()->eq('userid', 'uid'),
-				$query->expr()->eq('appid', $query->expr()->literal('settings')),
-				$query->expr()->eq('configkey', $query->expr()->literal('email')))
+				$query->expr()->eq('p.userid', 'u.uid'),
+				$query->expr()->eq('p.appid', $query->expr()->literal('settings')),
+				$query->expr()->eq('p.configkey', $query->expr()->literal('email')))
 			)
 			// sqlite doesn't like re-using a single named parameter here
-			->where($query->expr()->iLike('uid', $query->createPositionalParameter('%' . $dbConn->escapeLikeParameter($search) . '%')))
-			->orWhere($query->expr()->iLike('displayname', $query->createPositionalParameter('%' . $dbConn->escapeLikeParameter($search) . '%')))
-			->orWhere($query->expr()->iLike('configvalue', $query->createPositionalParameter('%' . $dbConn->escapeLikeParameter($search) . '%')))
-			->orderBy($query->func()->lower('displayname'), 'ASC')
-			->addOrderBy('uid_lower', 'ASC')
+			->where($query->expr()->orX(
+				$query->expr()->iLike('u.uid', $query->createNamedParameter($pattern)),
+				$query->expr()->iLike('u.displayname', $query->createNamedParameter($pattern)),
+				$query->expr()->iLike('p.configvalue', $query->createNamedParameter($pattern)),
+			))
+			->orderBy($query->func()->lower('u.displayname'), 'ASC')
+			->addOrderBy('u.uid_lower', 'ASC')
 			->setMaxResults($limit)
 			->setFirstResult($offset);
 
+		return $query;
+	}
+
+	/**
+	 * @return array<array-key, string>
+	 */
+	private function fetchDisplayNames(IQueryBuilder $query): array {
 		$result = $query->executeQuery();
 		$displayNames = [];
 		while ($row = $result->fetchAssociative()) {
 			$displayNames[(string)$row['uid']] = (string)$row['displayname'];
 		}
+		$result->closeCursor();
 
 		return $displayNames;
 	}

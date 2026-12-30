@@ -302,6 +302,13 @@ class Group implements IGroup {
 	}
 
 	/**
+	 * Whether the database is the only backend that knows this group
+	 */
+	public function isDatabaseGroup(): bool {
+		return count($this->backends) === 1 && $this->backends[0]::class === Database::class;
+	}
+
+	/**
 	 * Delete the group
 	 *
 	 * @return bool
