@@ -19,6 +19,7 @@
 				v-for="(action) in enabledMenuActions"
 				:key="action.id"
 				:ref="`action-batch-${action.id}`"
+				class="files-list__action-menu-item"
 				:class="{
 					[`files-list__row-actions-batch-${action.id}`]: true,
 					[`files-list__row-actions-batch--menu`]: isValidMenu(action),
@@ -39,7 +40,7 @@
 			<!-- Submenu actions list-->
 			<template v-if="openedSubmenu && enabledSubmenuActions[openedSubmenu?.id]">
 				<!-- Back to top-level button -->
-				<NcActionButton class="files-list__row-actions-batch-back" data-cy-files-list-selection-action="menu-back" @click="onBackToMenuClick(openedSubmenu)">
+				<NcActionButton class="files-list__row-actions-batch-back files-list__action-menu-item" data-cy-files-list-selection-action="menu-back" @click="onBackToMenuClick(openedSubmenu)">
 					<template #icon>
 						<ArrowLeftIcon />
 					</template>
@@ -52,7 +53,7 @@
 					v-for="action in enabledSubmenuActions[openedSubmenu?.id]"
 					:key="action.id"
 					:class="`files-list__row-actions-batch-${action.id}`"
-					class="files-list__row-actions-batch--submenu"
+					class="files-list__row-actions-batch--submenu files-list__action-menu-item"
 					closeAfterClick
 					:data-cy-files-list-selection-action="action.id"
 					:aria-label="action.displayName(actionContext) + ' ' + t('files', '(selected)') /** TRANSLATORS: Selected like 'selected files and folders' */"

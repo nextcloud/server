@@ -340,7 +340,7 @@ export default defineComponent({
 				return
 			}
 
-			for (const popper of root.querySelectorAll<HTMLElement>('.v-popper__popper')) {
+			for (const popper of root.querySelectorAll<HTMLElement>('.v-popper__popper:has(.files-list__action-menu-item)')) {
 				// A menu is still visible during its hide transition
 				const style = getComputedStyle(popper)
 				const visible = style.visibility !== 'hidden' && style.opacity !== '0'

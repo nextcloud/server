@@ -36,7 +36,7 @@
 				v-for="action, index in renderedNonDestructiveActions"
 				:key="action.id"
 				:ref="`action-${action.id}`"
-				class="files-list__row-action"
+				class="files-list__row-action files-list__action-menu-item"
 				:class="{
 					[`files-list__row-action-${action.id}`]: true,
 					'files-list__row-action--inline': index < enabledInlineActions.length,
@@ -65,7 +65,7 @@
 					v-for="action, index in renderedDestructiveActions"
 					:key="action.id"
 					:ref="`action-${action.id}`"
-					class="files-list__row-action files-list__row-action--destructive"
+					class="files-list__row-action files-list__row-action--destructive files-list__action-menu-item"
 					:class="{
 						[`files-list__row-action-${action.id}`]: true,
 						'files-list__row-action--inline': index < enabledInlineActions.length,
@@ -91,7 +91,7 @@
 			<!-- Submenu actions list-->
 			<template v-if="openedSubmenu && enabledSubmenuActions[openedSubmenu?.id]">
 				<!-- Back to top-level button -->
-				<NcActionButton class="files-list__row-action-back" data-cy-files-list-row-action="menu-back" @click="onBackToMenuClick(openedSubmenu)">
+				<NcActionButton class="files-list__row-action-back files-list__action-menu-item" data-cy-files-list-row-action="menu-back" @click="onBackToMenuClick(openedSubmenu)">
 					<template #icon>
 						<ArrowLeftIcon />
 					</template>
@@ -104,7 +104,7 @@
 					v-for="action in enabledSubmenuActions[openedSubmenu?.id]"
 					:key="action.id"
 					:class="`files-list__row-action-${action.id}`"
-					class="files-list__row-action--submenu"
+					class="files-list__row-action--submenu files-list__action-menu-item"
 					closeAfterClick
 					:data-cy-files-list-row-action="action.id"
 					:aria-label="action.title?.(actionContext)"
@@ -421,10 +421,9 @@ export default defineComponent({
 </script>
 
 <style lang="scss">
-// Allow right click to define the position of the menu
-// only if defined, a closing menu keeps its own copy of the position
-main.app-content[style*="mouse-pos-x"] .v-popper__popper,
-main.app-content .v-popper__popper[style*="mouse-pos-x"] {
+// A closing file action menu keeps its own copy of the cursor position.
+main.app-content[style*="mouse-pos-x"] .v-popper__popper:has(.files-list__action-menu-item),
+main.app-content .v-popper__popper[style*="mouse-pos-x"]:has(.files-list__action-menu-item) {
 	transform: translate3d(var(--mouse-pos-x), var(--mouse-pos-y), 0px) !important;
 
 	// If the menu is too close to the bottom, its bottom edge is aligned with the cursor
