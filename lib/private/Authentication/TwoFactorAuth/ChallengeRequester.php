@@ -22,6 +22,9 @@ use OCP\Session\Exceptions\SessionNotAvailableException;
 use Psr\Container\ContainerInterface;
 
 final readonly class ChallengeRequester implements IChallengeRequester {
+	private const string CONFIG_APP = 'core';
+	private const string CONFIG_KEY = 'two_factor_challenged_token';
+
 	public function __construct(
 		private ContainerInterface $container,
 		private IURLGenerator $urlGenerator,
@@ -53,18 +56,20 @@ final readonly class ChallengeRequester implements IChallengeRequester {
 		}
 
 		$session = $this->getSession();
+		$pending = $session->exists(Manager::SESSION_UID_KEY);
 		$reopened = false;
 		try {
 			$id = $session->getId();
 			$token = $this->tokenProvider->getToken($id);
 			$reopened = $session->reopen();
 			if ($session->getId() !== $id) {
-				if (!$this->isChallengePendingSince($user, $token)) {
+				if (!$pending && !$this->wasChallenged($user, $token)) {
 					throw new \LogicException('The session was replaced by another request');
 				}
 			} elseif (!$session->exists(Manager::SESSION_UID_KEY)) {
 				$session->remove(Manager::SESSION_UID_DONE);
 				$this->getManager()->prepareTwoFactorLogin($user, $token->getRemember() === IToken::REMEMBER);
+				$this->userConfig->setValueInt($user->getUID(), self::CONFIG_APP, self::CONFIG_KEY, $token->getId(), lazy: true);
 				$session->close();
 				$session->regenerateId(true, true);
 			}
@@ -95,13 +100,12 @@ final readonly class ChallengeRequester implements IChallengeRequester {
 	}
 
 	/**
-	 * Whether the second factor is pending for the session token or for one
-	 * that is newer, like the token that replaced it in another request.
+	 * Whether another request challenged the session while it had the given
+	 * session token. Only the last challenge of the user is known.
 	 */
-	private function isChallengePendingSince(IUser $user, IToken $token): bool {
+	private function wasChallenged(IUser $user, IToken $token): bool {
 		$this->userConfig->clearCache($user->getUID());
-		$pending = array_map(intval(...), $this->userConfig->getKeys($user->getUID(), 'login_token_2fa'));
-		return $pending !== [] && max($pending) >= $token->getId();
+		return $this->userConfig->getValueInt($user->getUID(), self::CONFIG_APP, self::CONFIG_KEY, lazy: true) === $token->getId();
 	}
 
 	/**

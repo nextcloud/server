@@ -152,8 +152,8 @@ final class ChallengeRequesterTest extends TestCase {
 
 	public static function dataSessionState(): array {
 		return [
-			'closed session' => [true, ['prepareTwoFactorLogin', 'close', 'regenerateId', 'close']],
-			'session opened by the caller' => [false, ['prepareTwoFactorLogin', 'close', 'regenerateId']],
+			'closed session' => [true, ['prepareTwoFactorLogin', 'setValueInt', 'close', 'regenerateId', 'close']],
+			'session opened by the caller' => [false, ['prepareTwoFactorLogin', 'setValueInt', 'close', 'regenerateId']],
 		];
 	}
 
@@ -180,6 +180,13 @@ final class ChallengeRequesterTest extends TestCase {
 			->with($this->user, false)
 			->willReturnCallback(static function () use (&$calls): void {
 				$calls[] = 'prepareTwoFactorLogin';
+			});
+		$this->userConfig->expects($this->once())
+			->method('setValueInt')
+			->with('alice', 'core', 'two_factor_challenged_token', 42, true)
+			->willReturnCallback(static function () use (&$calls): bool {
+				$calls[] = 'setValueInt';
+				return true;
 			});
 		$this->urlGenerator->expects($this->once())
 			->method('linkToRoute')
@@ -231,9 +238,9 @@ final class ChallengeRequesterTest extends TestCase {
 		$this->userConfig->expects($this->once())
 			->method('clearCache')
 			->with('alice');
-		$this->userConfig->method('getKeys')
-			->with('alice', 'login_token_2fa')
-			->willReturn(['7', '43']);
+		$this->userConfig->method('getValueInt')
+			->with('alice', 'core', 'two_factor_challenged_token')
+			->willReturn(42);
 		$this->session->expects($this->once())
 			->method('close');
 		$this->session->expects($this->never())
@@ -249,11 +256,36 @@ final class ChallengeRequesterTest extends TestCase {
 		);
 	}
 
-	public function testRequestChallengeRefusesASessionThatIsReplacedWithoutAChallenge(): void {
+	public function testRequestChallengeKeepsAPendingChallengeWhenTheIdIsReplaced(): void {
+		$this->withSession(pending: true, replaced: true);
+		$this->manager->expects($this->never())
+			->method('prepareTwoFactorLogin');
+		$this->urlGenerator->method('linkToRoute')
+			->willReturn('/index.php/login/selectchallenge?redirect_url=%2F');
+
+		$this->assertSame(
+			'/index.php/login/selectchallenge?redirect_url=%2F',
+			$this->requester->requestChallenge($this->user, '/'),
+		);
+	}
+
+	public static function dataChallengedToken(): array {
+		return [
+			'no challenge' => [0],
+			'older session' => [7],
+			'newer session' => [43],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataChallengedToken')]
+	public function testRequestChallengeRefusesASessionThatIsReplacedWithoutAChallenge(int $challengedToken): void {
 		$this->withSession(replaced: true);
+		$this->userConfig->method('getValueInt')
+			->with('alice', 'core', 'two_factor_challenged_token')
+			->willReturn($challengedToken);
 		$this->userConfig->method('getKeys')
 			->with('alice', 'login_token_2fa')
-			->willReturn(['7']);
+			->willReturn(['7', '43']);
 		$this->session->expects($this->once())
 			->method('close');
 		$this->manager->expects($this->never())
