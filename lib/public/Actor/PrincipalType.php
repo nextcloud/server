@@ -28,7 +28,8 @@ enum PrincipalType: string {
 	 */
 	case User = 'user';
 	/**
-	 * No account: anonymous user, public link visitor, Talk guest, email participant.
+	 * Not identified by an account, local or remote:
+	 * public link visitor, Talk guest, email participant, recipient of a federated share.
 	 *
 	 * @since 36.0.0
 	 */
