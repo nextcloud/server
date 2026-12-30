@@ -352,9 +352,8 @@ class Trashbin implements IEventListener {
 				$sizeDifference = $sourceInfo->getSize();
 				if ($sizeDifference < 0) {
 					$sizeDifference = null;
-				} else {
-					$sizeDifference = (int)$sizeDifference;
 				}
+				/** @psalm-suppress InvalidScalarArgument The implementation accepts float sizes on 32-bit PHP */
 				$trashStorage->getUpdater()->update($trashInternalPath, null, $sizeDifference);
 			}
 		} catch (\Exception $e) {

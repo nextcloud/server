@@ -65,8 +65,9 @@ class Updater implements IUpdater {
 		$this->propagator->propagateChange($path, $time);
 	}
 
+	// Sizes beyond PHP_INT_MAX arrive as float (exact up to 2^53) on 32-bit PHP.
 	#[Override]
-	public function update(string $path, ?int $time = null, ?int $sizeDifference = null): void {
+	public function update(string $path, ?int $time = null, int|float|null $sizeDifference = null): void {
 		if (!$this->enabled || Scanner::isPartialFile($path)) {
 			return;
 		}
@@ -90,6 +91,7 @@ class Updater implements IUpdater {
 			$this->cache->correctFolderSize($path, $data);
 		}
 		$this->correctParentStorageMtime($path, $data['parent'] ?? null);
+		/** @psalm-suppress InvalidScalarArgument The implementation accepts float sizes on 32-bit PHP */
 		$this->propagator->propagateChange($path, $time, $sizeDifference ?? 0);
 	}
 
