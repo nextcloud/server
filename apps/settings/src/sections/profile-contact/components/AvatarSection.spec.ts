@@ -299,6 +299,7 @@ describe('AvatarSection', () => {
 		const wrapper = await mountAvatarSection()
 
 		await click(wrapper, 'Choose from Nextcloud Files')
+		await vi.waitFor(() => expect(mocks.Cropper).toHaveBeenCalledOnce())
 
 		expect(croppedPicture()).toBe('data:image/png;base64,')
 		expect(isCropperShown(wrapper)).toBe(true)
