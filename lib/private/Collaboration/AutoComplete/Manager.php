@@ -29,14 +29,24 @@ class Manager implements IManager {
 	#[\Override]
 	public function runSorters(array $sorters, array &$sortArray, array $context): void {
 		$sorterInstances = $this->getSorters();
-		while ($sorter = array_shift($sorters)) {
+		// The IDs usually come straight from the request: run each sorter only once
+		// (its last run decides the order) and log the unknown ones in a single entry
+		$sorters = array_reverse(array_unique(array_reverse($sorters)));
+		$unknownSorters = [];
+		foreach ($sorters as $sorter) {
+			if ($sorter === '') {
+				continue;
+			}
 			if (isset($sorterInstances[$sorter])) {
 				$sorterInstances[$sorter]->sort($sortArray, $context);
 			} else {
-				$this->logger->warning('No sorter for ID "{id}", skipping', [
-					'app' => 'core', 'id' => $sorter
-				]);
+				$unknownSorters[] = $sorter;
 			}
+		}
+		if ($unknownSorters !== []) {
+			$this->logger->warning('No sorter for IDs "{ids}", skipping', [
+				'app' => 'core', 'ids' => implode('", "', $unknownSorters)
+			]);
 		}
 	}
 
