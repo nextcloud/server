@@ -13,8 +13,10 @@ use OC\AppFramework\Bootstrap\Coordinator;
 use OC\AppFramework\Bootstrap\RegistrationContext;
 use OC\AppFramework\Bootstrap\ServiceRegistration;
 use OC\Notification\Manager;
+use OCP\DB\Exception as DBException;
 use OCP\ICache;
 use OCP\ICacheFactory;
+use OCP\IDBConnection;
 use OCP\IUserManager;
 use OCP\Lockdown\ILockdownManager;
 use OCP\Notification\AlreadyProcessedException;
@@ -131,6 +133,7 @@ class ManagerTest extends TestCase {
 				$this->getAutoMock(Coordinator::class),
 				$this->getAutoMock(IRichTextFormatter::class),
 				$this->getAutoMock(ILockdownManager::class),
+				$this->getAutoMock(IDBConnection::class),
 			])
 			->onlyMethods(['getApps'])
 			->getMock();
@@ -163,6 +166,7 @@ class ManagerTest extends TestCase {
 				$this->getAutoMock(Coordinator::class),
 				$this->getAutoMock(IRichTextFormatter::class),
 				$this->getAutoMock(ILockdownManager::class),
+				$this->getAutoMock(IDBConnection::class),
 			])
 			->onlyMethods(['getApps'])
 			->getMock();
@@ -187,6 +191,7 @@ class ManagerTest extends TestCase {
 				$this->getAutoMock(Coordinator::class),
 				$this->getAutoMock(IRichTextFormatter::class),
 				$this->getAutoMock(ILockdownManager::class),
+				$this->getAutoMock(IDBConnection::class),
 			])
 			->onlyMethods(['getApps'])
 			->getMock();
@@ -278,6 +283,53 @@ class ManagerTest extends TestCase {
 		$manager->notifyUsers($this->getValidNotification(), ['user1']);
 	}
 
+	public static function dataFlushFailure(): array {
+		return [
+			'other failure' => [new \RuntimeException(), false],
+			'other failure in a transaction' => [new \RuntimeException(), true],
+			'database failure' => [new DBException(), false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataFlushFailure')]
+	public function testFlushFailure(\Exception $exception, bool $inTransaction): void {
+		$this->getAutoMock(IDBConnection::class)->method('inTransaction')
+			->willReturn($inTransaction);
+		$app = $this->createMock(IDeferrableApp::class);
+		$app->expects($this->once())
+			->method('flush');
+		$failingApp = $this->createMock(IDeferrableApp::class);
+		$failingApp->expects($this->once())
+			->method('flush')
+			->willThrowException($exception);
+		$this->getAutoMock(LoggerInterface::class)->expects($this->once())
+			->method('error');
+
+		$manager = $this->getManagerWithApps([$app, $failingApp]);
+		$this->assertTrue($manager->defer());
+		$manager->flush();
+		$this->assertTrue($manager->defer());
+	}
+
+	public function testFlushDatabaseFailureInTransaction(): void {
+		$this->getAutoMock(IDBConnection::class)->method('inTransaction')
+			->willReturn(true);
+		$exception = new DBException();
+		$app = $this->createMock(IDeferrableApp::class);
+		$app->method('flush')
+			->willThrowException($exception);
+
+		$manager = $this->getManagerWithApps([$app]);
+		$this->assertTrue($manager->defer());
+		try {
+			$manager->flush();
+			$this->fail('The database failure was not passed on');
+		} catch (DBException $e) {
+			$this->assertSame($exception, $e);
+		}
+		$this->assertTrue($manager->defer());
+	}
+
 	public function testNotifyUsersNobody(): void {
 		$app = $this->createMock(IBulkApp::class);
 		$app->expects($this->never())
@@ -327,6 +379,7 @@ class ManagerTest extends TestCase {
 				$this->getAutoMock(Coordinator::class),
 				$this->getAutoMock(IRichTextFormatter::class),
 				$this->getAutoMock(ILockdownManager::class),
+				$this->getAutoMock(IDBConnection::class),
 			])
 			->onlyMethods(['getApps'])
 			->getMock();
@@ -354,6 +407,7 @@ class ManagerTest extends TestCase {
 				$this->getAutoMock(Coordinator::class),
 				$this->getAutoMock(IRichTextFormatter::class),
 				$this->getAutoMock(ILockdownManager::class),
+				$this->getAutoMock(IDBConnection::class),
 			])
 			->onlyMethods(['getApps'])
 			->getMock();
@@ -416,6 +470,7 @@ class ManagerTest extends TestCase {
 				$this->getAutoMock(Coordinator::class),
 				$this->getAutoMock(IRichTextFormatter::class),
 				$this->getAutoMock(ILockdownManager::class),
+				$this->getAutoMock(IDBConnection::class),
 			])
 			->onlyMethods(['getNotifiers', 'markProcessed'])
 			->getMock();

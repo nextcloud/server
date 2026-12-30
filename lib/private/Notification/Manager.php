@@ -11,8 +11,10 @@ namespace OC\Notification;
 
 use OC\AppFramework\Bootstrap\Coordinator;
 use OCA\Notifications\App;
+use OCP\DB\Exception as DBException;
 use OCP\ICache;
 use OCP\ICacheFactory;
+use OCP\IDBConnection;
 use OCP\IUserManager;
 use OCP\Lockdown\ILockdownManager;
 use OCP\Notification\AlreadyProcessedException;
@@ -65,6 +67,7 @@ class Manager implements IManager {
 		private Coordinator $coordinator,
 		private IRichTextFormatter $richTextFormatter,
 		private ILockdownManager $lockdownManager,
+		private IDBConnection $connection,
 	) {
 		$this->cache = $cacheFactory->createDistributed('notifications');
 
@@ -260,24 +263,34 @@ class Manager implements IManager {
 	}
 
 	/**
+	 * Failures while sending are logged and not passed on
+	 *
+	 * @throws DBException When the database fails inside a transaction
 	 * @since 20.0.0
 	 */
 	#[\Override]
 	public function flush(): void {
 		$apps = array_reverse($this->getApps());
 
-		foreach ($apps as $app) {
-			if (!$app instanceof IDeferrableApp) {
-				continue;
-			}
+		try {
+			foreach ($apps as $app) {
+				if (!$app instanceof IDeferrableApp) {
+					continue;
+				}
 
-			try {
-				$app->flush();
-			} catch (\InvalidArgumentException $e) {
+				try {
+					$app->flush();
+				} catch (\InvalidArgumentException $e) {
+				} catch (\Throwable $e) {
+					if ($e instanceof DBException && $this->connection->inTransaction()) {
+						throw $e;
+					}
+					$this->logger->error('Failed to send the deferred notifications of ' . get_class($app), ['exception' => $e]);
+				}
 			}
+		} finally {
+			$this->deferPushing = false;
 		}
-
-		$this->deferPushing = false;
 	}
 
 	/**
