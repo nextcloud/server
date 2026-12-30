@@ -34,6 +34,8 @@ interface IProvider {
 	 *
 	 * Nothing is deleted when the token belongs to another user.
 	 * A token that is marked for remote wipe is deleted as well, which cancels the pending wipe.
+	 * A session token is replaced by one with another id when the session is renewed, e.g. by a remember-me login.
+	 * The previous id does not exist any more then, although the session is still logged in.
 	 *
 	 * @param string $uid the user the token has to belong to, see IToken::getUID()
 	 * @param int $id the token's database id, see IToken::getId()
