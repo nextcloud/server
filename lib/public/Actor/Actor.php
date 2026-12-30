@@ -51,7 +51,7 @@ use Override;
  * $actor = Actor::of(Principal::user('bob', 'cloud.example'));
  *
  * // 7. A public visitor acting as itself
- * $actor = Actor::of(Principal::anonymous('public-share-token', 'files_sharing:visitor'));
+ * $actor = Actor::of(Principal::anonymous('ocinternal:42', 'files_sharing:visitor'));
  * ```
  *
  * @psalm-import-type PrincipalData from Principal

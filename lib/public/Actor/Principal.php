@@ -96,9 +96,13 @@ final readonly class Principal implements JsonSerializable {
 	/**
 	 * Identifies an anonymous user, e.g. a public visitor of a public share.
 	 *
-	 * @param non-empty-string $scope - what the anonymous user was granted access through, e.g. a share token, a Talk room token or a form hash
+	 * The scope and the visitor id are public identifiers, as `Principal::key()` may be logged or stored:
+	 * knowing them must not be enough to get access.
+	 * For requests authenticated by a share token use `\OCP\Share\IManager::getTokenPrincipal()`.
+	 *
+	 * @param non-empty-string $scope - identifier of what the anonymous user was granted access through, e.g. the full id of a share
 	 * @param non-empty-string $source - app-namespaced kind of anonymous user, e.g. `files_sharing:visitor` or `spreed:guest`
-	 * @param ?non-empty-string $visitorId - stable id of the visitor within the scope, e.g. a Talk guest id or a session id; never the nickname
+	 * @param ?non-empty-string $visitorId - stable id of the visitor within the scope, e.g. a Talk guest id; never the nickname
 	 * @throws InvalidArgumentException - if the source is not of the form `appid:kind`
 	 * @since 36.0.0
 	 */
@@ -146,8 +150,8 @@ final readonly class Principal implements JsonSerializable {
 	 * Stable key for logs and cache keys
 	 *
 	 * e.g. a federated user: `user|bob@cloud.example`
-	 * an anonymous visitor of a public share: `anonymous|sharetoken|files_sharing:visitor`
-	 * a Talk guest: `anonymous|roomtoken@guestid|spreed:guest`
+	 * an anonymous visitor of a public share: `anonymous|ocinternal:42|files_sharing:visitor`
+	 * a Talk guest: `anonymous|roomid@guestid|spreed:guest`
 	 * or a system component: `system|retention|files_versions`
 	 *
 	 * The delimiters `|`, `@` and `#` are percent-encoded within the parts,

@@ -230,6 +230,38 @@ class ManagerTest extends \Test\TestCase {
 		return $folder;
 	}
 
+	private function createTokenShare(int $shareType): IShare {
+		return $this->manager->newShare()
+			->setProviderId('provider')
+			->setId('42')
+			->setShareType($shareType)
+			->setToken('secrettoken');
+	}
+
+	public static function dataGetTokenPrincipal(): array {
+		return [
+			'link' => [IShare::TYPE_LINK, 'anonymous|provider:42|files_sharing:visitor'],
+			'email' => [IShare::TYPE_EMAIL, 'anonymous|provider:42|files_sharing:visitor'],
+			'team' => [IShare::TYPE_CIRCLE, 'anonymous|provider:42|files_sharing:visitor'],
+			'room' => [IShare::TYPE_ROOM, 'anonymous|provider:42|files_sharing:visitor'],
+			'federated user' => [IShare::TYPE_REMOTE, 'anonymous|provider:42|federatedfilesharing:recipient'],
+			'federated group' => [IShare::TYPE_REMOTE_GROUP, 'anonymous|provider:42|federatedfilesharing:recipient'],
+		];
+	}
+
+	#[DataProvider('dataGetTokenPrincipal')]
+	public function testGetTokenPrincipal(int $shareType, string $expectedKey): void {
+		$principal = $this->manager->getTokenPrincipal($this->createTokenShare($shareType));
+
+		$this->assertSame($expectedKey, $principal->key());
+	}
+
+	public function testGetTokenPrincipalForShareWithoutTokenAccess(): void {
+		$this->expectException(\InvalidArgumentException::class);
+
+		$this->manager->getTokenPrincipal($this->createTokenShare(IShare::TYPE_USER));
+	}
+
 	public function testDeleteNoShareId(): void {
 		$this->expectException(\InvalidArgumentException::class);
 
