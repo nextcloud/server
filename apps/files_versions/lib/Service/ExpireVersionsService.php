@@ -168,10 +168,9 @@ class ExpireVersionsService {
 	 * get list of files we want to expire
 	 *
 	 * @param array<string, VersionInfo> $versions list of versions
-	 * @param bool $quotaExceeded is versions storage limit reached
 	 * @return array{0: array<string, string>, 1: int|float} the paths of the versions to delete by key, and their size
 	 */
-	protected function getExpireList(int $time, array $versions, bool $quotaExceeded = false): array {
+	protected function getExpireList(int $time, array $versions): array {
 
 		if ($this->expiration->shouldAutoExpire()) {
 			// Exclude versions that are newer than the minimum age from the auto expiration logic.
@@ -193,7 +192,7 @@ class ExpireVersionsService {
 				$this->logger->error('Found a non-numeric timestamp version', ['app' => 'files_versions', 'version' => $version]);
 				continue;
 			}
-			if ($this->expiration->isExpired((int)($version['version']), $quotaExceeded) && !isset($toDelete[$key])) {
+			if ($this->expiration->isExpired((int)($version['version'])) && !isset($toDelete[$key])) {
 				$size = $this->addSize($size, $version['size']);
 				$toDelete[$key] = $version['path'] . '.v' . $version['version'];
 			}
@@ -331,7 +330,7 @@ class ExpireVersionsService {
 			[$allVersions, $versionEntities] = $this->withoutNamedVersions($uid, $this->versionsService->getVersions($uid, $filename));
 
 			$time = time();
-			[$toDelete, $sizeOfDeletedVersions] = $this->getExpireList($time, $allVersions, $availableSpace <= 0);
+			[$toDelete, $sizeOfDeletedVersions] = $this->getExpireList($time, $allVersions);
 
 			// if still not enough free space we rearrange the versions from all files
 			if ($availableSpace + (float)$sizeOfDeletedVersions <= 0) {
@@ -344,7 +343,7 @@ class ExpireVersionsService {
 				$toDelete = [];
 				$sizeOfDeletedVersions = 0;
 				foreach ($versionsByFile as $versions) {
-					[$toDeleteNew, $size] = $this->getExpireList($time, $versions, true);
+					[$toDeleteNew, $size] = $this->getExpireList($time, $versions);
 					$toDelete = array_merge($toDelete, $toDeleteNew);
 					$sizeOfDeletedVersions = $this->addSize($sizeOfDeletedVersions, $size);
 				}

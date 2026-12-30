@@ -21,6 +21,7 @@ use OCA\Files_Versions\Expiration;
 use OCA\Files_Versions\Service\ExpireVersionsService;
 use OCA\Files_Versions\Service\VersionsService;
 use OCA\Files_Versions\Versions\IVersionManager;
+use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\FileInfo;
@@ -30,6 +31,7 @@ use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
 use OCP\Files\NotFoundException;
 use OCP\Files\Storage\IStorage;
+use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IUserManager;
 use OCP\IUserSession;
@@ -67,6 +69,18 @@ class VersionsServiceTest extends TestCase {
 			->willReturnCallback(fn () => $this->expirationEnabled);
 		$expiration->method('isExpired')
 			->willReturnCallback(fn (int $timestamp) => $timestamp < $this->expiredBefore);
+		$this->createServices($expiration);
+
+		\OC::$server->boot();
+
+		$this->createUser('version_test', '');
+		$this->loginAsUser('version_test');
+		/** @var IRootFolder $root */
+		$root = Server::get(IRootFolder::class);
+		$this->userFolder = $root->getUserFolder('version_test');
+	}
+
+	private function createServices(Expiration $expiration): void {
 		// Not registered as a service: the shared services keep the dependencies they were created with
 		$this->versionsService = new VersionsService(
 			Server::get(IRootFolder::class),
@@ -89,14 +103,6 @@ class VersionsServiceTest extends TestCase {
 			$expiration,
 			Server::get(LoggerInterface::class),
 		);
-
-		\OC::$server->boot();
-
-		$this->createUser('version_test', '');
-		$this->loginAsUser('version_test');
-		/** @var IRootFolder $root */
-		$root = Server::get(IRootFolder::class);
-		$this->userFolder = $root->getUserFolder('version_test');
 	}
 
 	protected function createPastFile(string $path, int $mtime): void {
@@ -227,6 +233,35 @@ class VersionsServiceTest extends TestCase {
 		], $events);
 		$this->assertEqualsCanonicalizing(['/folder/file.txt.v1000', '/folder/file.txt.v2000'], self::$deletedVersionPaths);
 		$this->assertSame(['4000', '3000'], array_column($this->versionsService->getVersions('version_quota_test', '/folder/file.txt'), 'version'));
+	}
+
+	public function testExpireOverQuotaOnlyFreesTheNeededSpace(): void {
+		$config = $this->createMock(IConfig::class);
+		$config->method('getSystemValue')
+			->with('versions_retention_obligation', 'auto')
+			->willReturn('auto');
+		$this->createServices(new Expiration($config, Server::get(ITimeFactory::class), Server::get(LoggerInterface::class)));
+
+		$this->createUser('version_auto_quota_test', '');
+		$this->loginAsUser('version_auto_quota_test');
+		Server::get(IUserManager::class)->get('version_auto_quota_test')->setQuota('4 KB');
+
+		$userFolder = Server::get(IRootFolder::class)->getUserFolder('version_auto_quota_test');
+		$userFolder->newFile('file.txt', 'content');
+		$userFolder->newFile('other.txt', 'other');
+		$versionsFolder = $userFolder->getParent()->newFolder('files_versions');
+		$now = time();
+		// Far enough apart that no version is thinned out
+		$timestamps = array_map(fn (int $days): int => $now - $days * 86400, [2, 4, 6, 8]);
+		foreach ($timestamps as $timestamp) {
+			$versionsFolder->newFile('file.txt.v' . $timestamp, str_repeat('a', 300));
+			$versionsFolder->newFile('other.txt.v' . ($timestamp - 3600), str_repeat('a', 300));
+		}
+
+		// 2042 bytes are available for the 2400 bytes of versions, so the two oldest ones have to go
+		$this->assertSame(1800, $this->expireVersionsService->expire('/file.txt', 'version_auto_quota_test'));
+		$this->assertCount(3, $this->versionsService->getVersions('version_auto_quota_test', '/file.txt'));
+		$this->assertCount(3, $this->versionsService->getVersions('version_auto_quota_test', '/other.txt'));
 	}
 
 	public function testExpireOverQuotaKeepsNamedVersionsOfOtherFiles(): void {
