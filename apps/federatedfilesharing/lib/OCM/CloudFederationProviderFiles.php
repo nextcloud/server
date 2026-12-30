@@ -51,6 +51,7 @@ use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IManager;
 use OCP\Share\IProviderFactory;
 use OCP\Share\IShare;
+use OCP\Share\IShareProvider;
 use Override;
 use Psr\Log\LoggerInterface;
 use SensitiveParameter;
@@ -586,6 +587,8 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 			// the recipient of the initial share is now the initiator for the re-share
 			$share->setSharedBy($share->getSharedWith());
 			$share->setSharedWith($shareWith);
+			// the re-share needs its own token instead of the one of the share it is based on
+			$share->setToken('');
 			$result = $this->federatedShareProvider->create($share);
 			$this->federatedShareProvider->storeRemoteId($result->getId(), $senderId);
 			return ['token' => $result->getToken(), 'providerId' => $result->getId()];
@@ -713,25 +716,53 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 		array $payload,
 	): string {
 		$provider = $this->shareProviderFactory->getProviderForType(IShare::TYPE_REMOTE);
-		try {
-			$share = $provider->getShareByToken($sharedSecret);
-		} catch (ShareNotFound) {
-			// Maybe we're dealing with a share federated from another server
-			$share = $this->externalShareManager->getShareByToken($sharedSecret);
-			if ($share === false) {
-				return '';
-			}
+		$share = $this->getShareByIdAndToken($provider, $payload['providerId'] ?? null, $sharedSecret);
+		if ($share === null) {
+			try {
+				$share = $provider->getShareByToken($sharedSecret);
+			} catch (ShareNotFound) {
+				// Maybe we're dealing with a share federated from another server
+				$share = $this->externalShareManager->getShareByToken($sharedSecret);
+				if ($share === false) {
+					return '';
+				}
 
-			return $share->getUser() . '@' . $share->getRemote();
+				return $share->getUser() . '@' . $share->getRemote();
+			}
 		}
 
-		// if uid_owner is a local account, the request comes from the recipient
+		// if uid_owner is a local account, the request comes from the recipient,
+		// or from the re-sharer when it withdraws its re-share
 		// if not, request comes from the instance that owns the share and recipient is the re-sharer
 		if ($this->userManager->get($share->getShareOwner()) !== null) {
+			if (($payload['notificationType'] ?? null) === 'RESHARE_UNDO'
+				&& $this->userManager->get($share->getSharedBy()) === null) {
+				return $share->getSharedBy();
+			}
 			return $share->getSharedWith();
 		} else {
 			return $share->getShareOwner();
 		}
+	}
+
+	/**
+	 * Several shares can have the same token, so prefer the share the notification
+	 * is about, as long as the token matches it
+	 */
+	private function getShareByIdAndToken(IShareProvider $provider, mixed $id, string $token): ?IShare {
+		// The ID can come from the remote, so reject values that do not fit into the id column
+		$id = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+		if ($id === false) {
+			return null;
+		}
+
+		try {
+			$share = $provider->getShareById((string)$id);
+		} catch (ShareNotFound) {
+			return null;
+		}
+
+		return hash_equals((string)$share->getToken(), $token) ? $share : null;
 	}
 
 	/**
