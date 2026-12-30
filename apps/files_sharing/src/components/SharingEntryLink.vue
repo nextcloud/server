@@ -247,7 +247,7 @@
 			:close-on-click-outside="true"
 			@close="showQRCode = false">
 			<div class="qr-code-dialog">
-				<img :src="qrCode" alt="" class="qr-code-dialog__img">
+				<ShareQRCode :link="shareLink" class="qr-code-dialog__img" />
 			</div>
 		</NcDialog>
 	</li>
@@ -261,8 +261,7 @@ import { formatRelativeTime, t } from '@nextcloud/l10n'
 import { generateUrl, getBaseUrl } from '@nextcloud/router'
 import { ShareType } from '@nextcloud/sharing'
 import { getSidebarInlineActions } from '@nextcloud/sharing/ui'
-import { useQRCode } from '@vueuse/integrations/useQRCode'
-import { computed, ref, toRaw } from 'vue'
+import { computed, defineAsyncComponent, ref, toRaw } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionCheckbox from '@nextcloud/vue/components/NcActionCheckbox'
 import NcActionInput from '@nextcloud/vue/components/NcActionInput'
@@ -313,7 +312,7 @@ export default {
 		CheckIcon,
 		CloseIcon,
 		PlusIcon,
-		SharingEntryQuickShareSelect,
+		ShareQRCode: defineAsyncComponent(() => import('./ShareQRCode.vue')),
 		ShareExpiryTime,
 		SidebarTabExternalActionLegacy,
 	},
@@ -336,12 +335,10 @@ export default {
 		// tracks whether modal should be opened or not
 		const showQRCode = ref(false)
 		const shareLink = computed(() => generateUrl('/s/{token}', { token: props.share?.token }, { baseURL: getBaseUrl() }))
-		const qrCode = useQRCode(() => showQRCode.value ? shareLink.value : '')
 
 		return {
 			mdiCheck,
 			mdiContentCopy,
-			qrCode,
 			shareLink,
 			showQRCode,
 		}
