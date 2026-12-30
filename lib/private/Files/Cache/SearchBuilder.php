@@ -269,7 +269,7 @@ class SearchBuilder {
 			'tagname' => ['eq', 'like'],
 			'systemtag' => ['eq', 'like'],
 			'favorite' => ['eq'],
-			'fileid' => ['eq', 'in'],
+			'fileid' => ['eq', 'gt', 'in'],
 			'parent' => ['eq', 'in'],
 			'storage' => ['eq', 'in'],
 			'share_with' => ['eq'],

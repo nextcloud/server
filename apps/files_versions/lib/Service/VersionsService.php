@@ -12,6 +12,7 @@ use OC\Files\Filesystem;
 use OC\Files\ObjectStore\ObjectStoreStorage;
 use OC\Files\Search\SearchBinaryOperator;
 use OC\Files\Search\SearchComparison;
+use OC\Files\Search\SearchOrder;
 use OC\Files\Search\SearchQuery;
 use OCA\Files_Sharing\SharedMount;
 use OCA\Files_Versions\BackgroundJob\ExpireFileVersions;
@@ -23,6 +24,7 @@ use OCA\Files_Versions\Expiration;
 use OCA\Files_Versions\Versions\IVersionManager;
 use OCP\BackgroundJob\IJobList;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\Cache\IPropagator;
 use OCP\Files\File;
 use OCP\Files\FileInfo;
@@ -34,6 +36,7 @@ use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\Files\Search\ISearchBinaryOperator;
 use OCP\Files\Search\ISearchComparison;
+use OCP\Files\Search\ISearchOrder;
 use OCP\Files\Storage\ISharedStorage;
 use OCP\Files\Storage\IWriteStreamStorage;
 use OCP\IDBConnection;
@@ -53,6 +56,8 @@ class VersionsService {
 	public const bool DEFAULTENABLED = true;
 
 	public const string VERSIONS_ROOT = 'files_versions/';
+
+	private const int BATCH_SIZE = 1000;
 
 	/**
 	 * Owner and owner path of files for which we can remove the versions after the delete operation was successful
@@ -550,57 +555,102 @@ class VersionsService {
 	 * @return array<string, array{version: string, path: string, size: int|float}> versions by version path
 	 */
 	public function getAllVersions(string $uid): array {
-		return $this->findVersions($uid);
+		$versions = [];
+		foreach ($this->getAllVersionsInBatches($uid) as $batch) {
+			$versions += $batch;
+		}
+		return $this->sortNewestFirst($versions);
 	}
 
 	/**
-	 * Find the versions of one file, or of all files of a user, newest first
+	 * Get the versions of all files of a user in batches, in no particular order
 	 *
-	 * The file cache is searched directly, as loading a node for each version is several times slower.
+	 * The versions of a batch can be deleted before the next one is read.
 	 *
-	 * @param ?string $filename normalized path of the file relative to the files folder of $uid, null for all files
-	 * @return array<string, array{version: string, path: string, size: int|float}> versions by version path
+	 * @param positive-int $batchSize
+	 * @return \Generator<int, array<string, array{version: string, path: string, size: int|float}>> versions by version path
 	 */
-	private function findVersions(string $uid, ?string $filename = null): array {
-		try {
-			$folder = $this->rootFolder->get(Filesystem::normalizePath('/' . $uid . '/' . self::VERSIONS_ROOT . ($filename === null ? '' : dirname($filename))));
-		} catch (NotFoundException) {
-			return [];
-		}
+	public function getAllVersionsInBatches(string $uid, int $batchSize = self::BATCH_SIZE): \Generator {
+		$folder = $this->getVersionsFolder($uid, '');
 		if (!$folder instanceof Folder) {
-			return [];
+			return;
 		}
 
-		$storagePath = $folder->getInternalPath();
-		$storagePrefix = $storagePath === '' ? '' : $storagePath . '/';
-		// path of the folder relative to the versions folder
-		$folderPath = $filename === null ? '' : rtrim(dirname($filename), '/');
-
-		if ($filename === null) {
+		$cache = $folder->getStorage()->getCache();
+		$lastFileId = 0;
+		while (true) {
 			$search = new SearchBinaryOperator(ISearchBinaryOperator::OPERATOR_AND, [
-				new SearchComparison(ISearchComparison::COMPARE_LIKE, 'path', $this->connection->escapeLikeParameter($storagePrefix) . '%'),
+				new SearchComparison(ISearchComparison::COMPARE_GREATER_THAN, 'fileid', $lastFileId),
+				new SearchComparison(ISearchComparison::COMPARE_LIKE, 'path', $this->connection->escapeLikeParameter($this->getStoragePrefix($folder)) . '%'),
 				new SearchBinaryOperator(ISearchBinaryOperator::OPERATOR_NOT, [
 					new SearchComparison(ISearchComparison::COMPARE_EQUAL, 'mimetype', FileInfo::MIMETYPE_FOLDER),
 				]),
 			]);
-		} else {
-			$search = new SearchBinaryOperator(ISearchBinaryOperator::OPERATOR_AND, [
-				new SearchComparison(ISearchComparison::COMPARE_EQUAL, 'parent', $folder->getId()),
-				new SearchComparison(ISearchComparison::COMPARE_LIKE, 'name', $this->connection->escapeLikeParameter(basename($filename) . '.v') . '%'),
-			]);
+			$entries = $cache->searchQuery(new SearchQuery($search, $batchSize, 0, [new SearchOrder(ISearchOrder::DIRECTION_ASCENDING, 'fileid')]));
+			$lastEntry = end($entries);
+			if ($lastEntry === false) {
+				return;
+			}
+			$lastFileId = $lastEntry->getId();
+			yield $this->getVersionsFromEntries($entries, $folder, '');
 		}
+	}
+
+	/**
+	 * Find the versions of one file, newest first
+	 *
+	 * The file cache is searched directly, as loading a node for each version is several times slower.
+	 *
+	 * @param string $filename normalized path of the file relative to the files folder of $uid
+	 * @return array<string, array{version: string, path: string, size: int|float}> versions by version path
+	 */
+	private function findVersions(string $uid, string $filename): array {
+		$folder = $this->getVersionsFolder($uid, dirname($filename));
+		if (!$folder instanceof Folder) {
+			return [];
+		}
+
+		$search = new SearchBinaryOperator(ISearchBinaryOperator::OPERATOR_AND, [
+			new SearchComparison(ISearchComparison::COMPARE_EQUAL, 'parent', $folder->getId()),
+			new SearchComparison(ISearchComparison::COMPARE_LIKE, 'name', $this->connection->escapeLikeParameter(basename($filename) . '.v') . '%'),
+		]);
 		$entries = $folder->getStorage()->getCache()->searchQuery(new SearchQuery($search, 0, 0, []));
 
+		$versions = $this->getVersionsFromEntries($entries, $folder, rtrim(dirname($filename), '/'));
+		// the database can compare names case-insensitively, and the name of another file can start with the same name
+		$versions = array_filter($versions, fn (array $version): bool => $version['path'] === $filename);
+		return $this->sortNewestFirst($versions);
+	}
+
+	/**
+	 * @param string $path path relative to the versions folder of $uid
+	 */
+	private function getVersionsFolder(string $uid, string $path): ?Folder {
+		try {
+			$folder = $this->rootFolder->get(Filesystem::normalizePath('/' . $uid . '/' . self::VERSIONS_ROOT . $path));
+		} catch (NotFoundException) {
+			return null;
+		}
+		return $folder instanceof Folder ? $folder : null;
+	}
+
+	private function getStoragePrefix(Folder $folder): string {
+		$storagePath = $folder->getInternalPath();
+		return $storagePath === '' ? '' : $storagePath . '/';
+	}
+
+	/**
+	 * @param ICacheEntry[] $entries file cache entries inside of $folder
+	 * @param string $folderPath path of $folder relative to the versions folder
+	 * @return array<string, array{version: string, path: string, size: int|float}> versions by version path
+	 */
+	private function getVersionsFromEntries(array $entries, Folder $folder, string $folderPath): array {
+		$storagePrefix = $this->getStoragePrefix($folder);
 		$versions = [];
 		foreach ($entries as $entry) {
 			$versionPath = $folderPath . '/' . substr($entry->getPath(), strlen($storagePrefix));
 			$versionsBegin = strrpos($versionPath, '.v');
 			if ($versionsBegin === false) {
-				continue;
-			}
-			$path = substr($versionPath, 0, $versionsBegin);
-			// the database can compare names case-insensitively, and the name of another file can start with the same name
-			if ($filename !== null && $path !== $filename) {
 				continue;
 			}
 			$revision = substr($versionPath, $versionsBegin + 2);
@@ -610,11 +660,18 @@ class VersionsService {
 			}
 			$versions[$versionPath] = [
 				'version' => $revision,
-				'path' => $path,
+				'path' => substr($versionPath, 0, $versionsBegin),
 				'size' => $entry->getUnencryptedSize(),
 			];
 		}
+		return $versions;
+	}
 
+	/**
+	 * @param array<string, array{version: string, path: string, size: int|float}> $versions
+	 * @return array<string, array{version: string, path: string, size: int|float}>
+	 */
+	private function sortNewestFirst(array $versions): array {
 		uasort($versions, fn (array $a, array $b): int => (int)$b['version'] <=> (int)$a['version']);
 		return $versions;
 	}

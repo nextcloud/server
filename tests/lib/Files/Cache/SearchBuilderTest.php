@@ -216,4 +216,13 @@ class SearchBuilderTest extends TestCase {
 
 		$this->assertEquals($fileIds, $results);
 	}
+
+	public function testFileIdGreaterThan(): void {
+		$first = $this->addCacheEntry(['path' => 'first', 'mtime' => 100, 'size' => 50, 'mimetype' => 'image/jpg']);
+		$second = $this->addCacheEntry(['path' => 'second', 'mtime' => 100, 'size' => 50, 'mimetype' => 'image/jpg']);
+
+		$results = $this->search(new SearchComparison(ISearchComparison::COMPARE_GREATER_THAN, 'fileid', $first));
+
+		$this->assertEquals([$second], $results);
+	}
 }

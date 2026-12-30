@@ -209,6 +209,28 @@ class VersionsServiceTest extends TestCase {
 		$this->assertCount(1, $this->versionsService->getVersions('version_test', '/existing.txt'));
 	}
 
+	public function testVersionsCanBeDeletedWhileReadingBatches(): void {
+		$this->createUser('version_batch_test', '');
+		/** @var Folder $versionsFolder */
+		$versionsFolder = Server::get(IRootFolder::class)->getUserFolder('version_batch_test')->getParent()->newFolder('files_versions');
+		$versionsFolder->newFolder('folder');
+		$paths = ['/a.txt.v100', '/a.txt.v200', '/folder/b.txt.v100', '/folder/b.txt.v200', '/c.txt.v100'];
+		foreach ($paths as $path) {
+			$versionsFolder->newFile(ltrim($path, '/'), 'version');
+		}
+
+		$batches = [];
+		foreach ($this->versionsService->getAllVersionsInBatches('version_batch_test', 2) as $batch) {
+			$batches[] = array_keys($batch);
+			// Keep one version of each batch, so that the next one can neither skip nor repeat versions
+			$versionsFolder->get(ltrim((string)array_key_first($batch), '/'))->delete();
+		}
+
+		$this->assertSame([2, 2, 1], array_map(count(...), $batches));
+		$this->assertEqualsCanonicalizing($paths, array_merge(...$batches));
+		$this->assertCount(2, $this->versionsService->getAllVersions('version_batch_test'));
+	}
+
 	public function testExpireDeletesOldestVersionsWhenOverQuota(): void {
 		$this->expirationEnabled = true;
 		$this->createUser('version_quota_test', '');

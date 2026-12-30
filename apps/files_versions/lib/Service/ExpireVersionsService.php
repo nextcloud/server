@@ -150,17 +150,19 @@ class ExpireVersionsService {
 			return;
 		}
 
-		[$versions, $versionEntities, $deletedFiles] = $this->withoutNamedVersions($uid, $this->versionsService->getAllVersions($uid));
-		$versions = array_filter($versions, fn (array $version): bool => (int)$version['version'] < $threshold || isset($deletedFiles[$version['path']]));
-
 		$propagator = $this->versionsService->getUserStoragePropagator($uid);
-		$propagator?->beginBatch();
-		try {
-			foreach (array_keys($versions) as $versionPath) {
-				$this->deleteExpiredVersion($uid, $versionPath, $versionEntities[$versionPath] ?? null, VersionDeletionTrigger::Retention);
+		foreach ($this->versionsService->getAllVersionsInBatches($uid) as $batch) {
+			[$versions, $versionEntities, $deletedFiles] = $this->withoutNamedVersions($uid, $batch);
+			$versions = array_filter($versions, fn (array $version): bool => (int)$version['version'] < $threshold || isset($deletedFiles[$version['path']]));
+
+			$propagator?->beginBatch();
+			try {
+				foreach (array_keys($versions) as $versionPath) {
+					$this->deleteExpiredVersion($uid, $versionPath, $versionEntities[$versionPath] ?? null, VersionDeletionTrigger::Retention);
+				}
+			} finally {
+				$propagator?->commitBatch();
 			}
-		} finally {
-			$propagator?->commitBatch();
 		}
 	}
 
