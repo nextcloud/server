@@ -2001,7 +2001,7 @@ class ShareAPIControllerTest extends TestCase {
 			->getMock();
 
 		[$userFolder, $path] = $this->getNonSharedUserFile();
-		$this->rootFolder->expects($this->exactly(2))
+		$this->rootFolder->expects($this->once())
 			->method('getUserFolder')
 			->with('currentUser')
 			->willReturn($userFolder);
@@ -2010,7 +2010,9 @@ class ShareAPIControllerTest extends TestCase {
 			->method('get')
 			->with('valid-path')
 			->willReturn($path);
-		$userFolder->method('getById')
+		$userFolder->expects($this->once())
+			->method('getById')
+			->with(42)
 			->willReturn([]);
 
 		$this->userManager->method('userExists')->with('validUser')->willReturn(true);
@@ -2288,7 +2290,7 @@ class ShareAPIControllerTest extends TestCase {
 			->getMock();
 
 		[$userFolder, $path] = $this->getNonSharedUserFile();
-		$this->rootFolder->expects($this->exactly(2))
+		$this->rootFolder->expects($this->once())
 			->method('getUserFolder')
 			->with('currentUser')
 			->willReturn($userFolder);
@@ -2360,7 +2362,7 @@ class ShareAPIControllerTest extends TestCase {
 			->getMock();
 
 		[$userFolder, $path] = $this->getNonSharedUserFile();
-		$this->rootFolder->expects($this->exactly(2))
+		$this->rootFolder->expects($this->once())
 			->method('getUserFolder')
 			->with('currentUser')
 			->willReturn($userFolder);
@@ -2406,7 +2408,7 @@ class ShareAPIControllerTest extends TestCase {
 		$this->shareManager->method('newShare')->willReturn($share);
 
 		[$userFolder, $path] = $this->getNonSharedUserFile();
-		$this->rootFolder->expects($this->exactly(2))
+		$this->rootFolder->expects($this->once())
 			->method('getUserFolder')
 			->with('currentUser')
 			->willReturn($userFolder);
@@ -2579,7 +2581,7 @@ class ShareAPIControllerTest extends TestCase {
 			->getMock();
 
 		$userFolder = $this->createMock(IUserFolder::class);
-		$this->rootFolder->expects($this->exactly(2))
+		$this->rootFolder->expects($this->once())
 			->method('getUserFolder')
 			->with('currentUser')
 			->willReturn($userFolder);

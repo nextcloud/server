@@ -182,6 +182,36 @@ class ApiTest extends TestCase {
 		$ocs->cleanup();
 	}
 
+	public function testCreateReshareInheritsDownloadRestriction(): void {
+		$ocs = $this->createOCS(self::TEST_FILES_SHARING_API_USER1);
+		$parent = $ocs->createShare(
+			$this->folder,
+			Constants::PERMISSION_ALL,
+			IShare::TYPE_USER,
+			self::TEST_FILES_SHARING_API_USER2,
+			attributes: '[{"scope":"permissions","key":"download","value":false}]',
+		)->getData();
+		$ocs->cleanup();
+		$parentShare = $this->shareManager->getShareById('ocinternal:' . $parent['id']);
+		$this->shareManager->acceptShare($parentShare, self::TEST_FILES_SHARING_API_USER2);
+
+		self::loginHelper(self::TEST_FILES_SHARING_API_USER2);
+		$ocs = $this->createOCS(self::TEST_FILES_SHARING_API_USER2);
+		$reshare = $ocs->createShare(
+			$this->folder . $this->filename,
+			Constants::PERMISSION_READ,
+			IShare::TYPE_USER,
+			self::TEST_FILES_SHARING_API_USER3,
+		)->getData();
+		$ocs->cleanup();
+
+		$this->assertSame(1, $reshare['hide_download']);
+		$this->assertStringContainsString('"key":"download","value":false', $reshare['attributes']);
+
+		$this->shareManager->deleteShare($this->shareManager->getShareById('ocinternal:' . $reshare['id']));
+		$this->shareManager->deleteShare($parentShare);
+	}
+
 	public function testCreateShareGroupFile(): void {
 		$ocs = $this->createOCS(self::TEST_FILES_SHARING_API_USER1);
 		$result = $ocs->createShare($this->filename, Constants::PERMISSION_ALL, IShare::TYPE_GROUP, self::TEST_FILES_SHARING_API_GROUP1);

@@ -825,7 +825,7 @@ class ShareAPIController extends OCSController {
 		}
 
 		$share->setShareType($shareType);
-		$this->checkInheritedAttributes($share);
+		$this->checkInheritedAttributes($share, $nodes);
 
 		if ($note !== '') {
 			$share->setNote($note);
@@ -2057,7 +2057,10 @@ class ShareAPIController extends OCSController {
 		return $share;
 	}
 
-	private function checkInheritedAttributes(IShare $share): void {
+	/**
+	 * @param ?Node[] $nodes All nodes through which the sharer can access the file, looked up if not given
+	 */
+	private function checkInheritedAttributes(IShare $share, ?array $nodes = null): void {
 		if (!$share->getSharedBy()) {
 			return; // Probably in a test
 		}
@@ -2066,8 +2069,7 @@ class ShareAPIController extends OCSController {
 		$hideDownload = true;
 		$userExplicitlySetHideDownload = $share->getHideDownload(); // Capture user's explicit choice
 
-		$userFolder = $this->rootFolder->getUserFolder($share->getSharedBy());
-		$nodes = $userFolder->getById($share->getNodeId());
+		$nodes ??= $this->rootFolder->getUserFolder($share->getSharedBy())->getById($share->getNodeId());
 		foreach ($nodes as $node) {
 			// Owner always can download it - so allow it, but respect their explicit choice about hiding downloads
 			if ($node->getOwner()?->getUID() === $share->getSharedBy()) {
