@@ -18,6 +18,7 @@ use OCP\Actor\Actor;
 use OCP\Actor\PrincipalType;
 use OCP\Constants;
 use OCP\Files\IRootFolder;
+use OCP\Files\Mount\ISystemMountPoint;
 use OCP\Files\Node;
 use OCP\Files\Storage\ISharedStorage;
 use OCP\L10N\IFactory;
@@ -96,11 +97,24 @@ final readonly class NodeResourceType implements IGovernanceResourceType {
 
 			$permissionIds = $this->getGrantedPermissionIds($node);
 			if ($permissionIds !== []) {
-				$access[$resource->key()] = [new AccessEntry(AccessEntry::RECIPIENT_USER, $principal->id, $permissionIds)];
+				$access[$resource->key()] = [new AccessEntry(
+					AccessEntry::RECIPIENT_USER,
+					$principal->id,
+					$permissionIds,
+					isOwner: $this->isOwner($node, $principal->id),
+				)];
 			}
 		}
 
 		return $access;
+	}
+
+	/**
+	 * System mounts, e.g. team folders, have no single owner: getOwner() returns the user accessing them.
+	 */
+	private function isOwner(Node $node, string $userId): bool {
+		return !($node->getMountPoint() instanceof ISystemMountPoint)
+			&& $node->getOwner()?->getUID() === $userId;
 	}
 
 	/**

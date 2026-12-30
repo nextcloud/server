@@ -455,7 +455,7 @@ final class PermissionManager implements IPermissionManager {
 	 */
 	private function hashEntries(array $entries): string {
 		return hash('xxh128', json_encode(
-			array_map(static fn (AccessEntry $entry): array => [$entry->recipientKind, $entry->recipientId, $entry->permissionIds], $entries),
+			array_map(static fn (AccessEntry $entry): array => [$entry->recipientKind, $entry->recipientId, $entry->permissionIds, $entry->isOwner], $entries),
 			JSON_THROW_ON_ERROR,
 		));
 	}
