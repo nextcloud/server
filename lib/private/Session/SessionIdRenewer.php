@@ -25,10 +25,17 @@ final readonly class SessionIdRenewer implements ISessionIdRenewer {
 	) {
 	}
 
+	/**
+	 * The path of the lock that is held while the id of a session is renewed
+	 */
+	public static function getLockPath(string $sessionId): string {
+		return 'session-id/' . md5($sessionId);
+	}
+
 	#[\Override]
 	public function renewSessionId(): bool {
 		$session = $this->userSession->getSession();
-		$lock = 'session-id/' . md5($session->getId());
+		$lock = self::getLockPath($session->getId());
 		try {
 			$this->lockingProvider->acquireLock($lock, ILockingProvider::LOCK_EXCLUSIVE, 'Session id renewal');
 		} catch (LockedException) {

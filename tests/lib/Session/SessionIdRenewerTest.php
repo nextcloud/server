@@ -117,12 +117,14 @@ final class SessionIdRenewerTest extends TestCase {
 			->method('renewMagicSessionId')
 			->with(self::OLD_ID)
 			->willReturnCallback(function () use (&$calls): void {
+				$this->assertTrue($this->lockingProvider->isLocked(SessionIdRenewer::getLockPath(self::OLD_ID), ILockingProvider::LOCK_EXCLUSIVE));
 				$calls[] = 'cookie';
 			});
 
 		(new SessionIdRenewer($this->userSession, $provider, $this->lockingProvider))->renewSessionId();
 
 		$this->assertSame(['rotate', 'forget', 'cookie'], $calls);
+		$this->assertFalse($this->lockingProvider->isLocked(SessionIdRenewer::getLockPath(self::OLD_ID), ILockingProvider::LOCK_EXCLUSIVE));
 	}
 
 	public function testRenewsTheIdOfASessionWithoutToken(): void {

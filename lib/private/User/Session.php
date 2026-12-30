@@ -22,6 +22,7 @@ use OC\Hooks\Emitter;
 use OC\Hooks\PublicEmitter;
 use OC\Http\CookieHelper;
 use OC\Security\CSRF\CsrfTokenManager;
+use OC\Session\SessionIdRenewer;
 use OCA\DAV\Connector\Sabre\Auth;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\TTransactional;
@@ -37,6 +38,7 @@ use OCP\IRequest;
 use OCP\ISession;
 use OCP\IUser;
 use OCP\IUserSession;
+use OCP\Lock\ILockingProvider;
 use OCP\Lockdown\ILockdownManager;
 use OCP\Security\Bruteforce\IThrottler;
 use OCP\Security\ISecureRandom;
@@ -1026,12 +1028,22 @@ class Session implements IUserSession, Emitter {
 
 	/**
 	 * perform login using the magic cookie (remember login)
+	 *
+	 * Fails without using up the remember-me token while another request renews the id of the old session.
 	 */
 	public function loginWithCookie(string $uid, string $currentToken, string $oldSessionId): bool {
 		$this->dispatcher->dispatchTyped(new BeforeUserLoggedInWithCookieEvent($uid));
 		$user = $this->manager->get($uid);
 		if (is_null($user)) {
 			// user does not exist
+			return false;
+		}
+
+		if (Server::get(ILockingProvider::class)->isLocked(SessionIdRenewer::getLockPath($oldSessionId), ILockingProvider::LOCK_EXCLUSIVE)) {
+			$this->logger->debug('Another request renews the session id, not using the remember-me token', [
+				'app' => 'core',
+				'user' => $uid,
+			]);
 			return false;
 		}
 

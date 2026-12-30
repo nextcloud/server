@@ -18,6 +18,7 @@ use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\PublicKeyToken;
 use OC\Security\CSRF\CsrfTokenManager;
 use OC\Session\Memory;
+use OC\Session\SessionIdRenewer;
 use OC\User\LoginException;
 use OC\User\Manager;
 use OC\User\Session;
@@ -36,6 +37,7 @@ use OCP\IRequest;
 use OCP\IRequestId;
 use OCP\ISession;
 use OCP\IUser;
+use OCP\Lock\ILockingProvider;
 use OCP\Lockdown\ILockdownManager;
 use OCP\Security\Bruteforce\IThrottler;
 use OCP\Security\ISecureRandom;
@@ -64,6 +66,7 @@ class SessionTest extends TestCase {
 	private LoggerInterface&MockObject $logger;
 	private IEventDispatcher&MockObject $dispatcher;
 	private RememberLoginTokenMapper&MockObject $rememberLoginTokenMapper;
+	private ILockingProvider&MockObject $lockingProvider;
 
 	#[\Override]
 	protected function setUp(): void {
@@ -87,6 +90,8 @@ class SessionTest extends TestCase {
 		$this->dispatcher = $this->createMock(IEventDispatcher::class);
 		$this->rememberLoginTokenMapper = $this->createMock(RememberLoginTokenMapper::class);
 		$this->overwriteService(RememberLoginTokenMapper::class, $this->rememberLoginTokenMapper);
+		$this->lockingProvider = $this->createMock(ILockingProvider::class);
+		$this->overwriteService(ILockingProvider::class, $this->lockingProvider);
 		$this->userSession = $this->getMockBuilder(Session::class)
 			->setConstructorArgs([
 				$this->manager,
@@ -1332,6 +1337,27 @@ class SessionTest extends TestCase {
 			->method('setMagicInCookie');
 
 		$this->assertFalse($userSession->loginWithCookie('foo', $token, $oldSessionId));
+	}
+
+	public function testRememberLoginKeepsTheTokenWhileTheSessionIdIsRenewed(): void {
+		$this->lockingProvider->method('isLocked')
+			->with(SessionIdRenewer::getLockPath('sess321'), ILockingProvider::LOCK_EXCLUSIVE)
+			->willReturn(true);
+		$this->manager->method('get')
+			->with('foo')
+			->willReturn($this->createMock(IUser::class));
+		$storedToken = new RememberLoginToken();
+		$storedToken->uid = 'foo';
+		$this->rememberLoginTokenMapper->method('findByToken')
+			->willReturn($storedToken);
+		$this->tokenProvider->method('getToken')
+			->willThrowException(new InvalidTokenException());
+		$this->rememberLoginTokenMapper->expects($this->never())
+			->method('deleteByToken');
+		$this->session->expects($this->never())
+			->method('regenerateId');
+
+		$this->assertFalse($this->userSession->loginWithCookie('foo', 'goodToken', 'sess321'));
 	}
 
 	public function testRememberLoginLegacyToken(): void {
