@@ -52,6 +52,8 @@ function mountEntry() {
 				t: (_app: string, text: string) => text,
 			},
 			stubs: {
+				AsyncComponentWrapper: false,
+				ShareQRCode: false,
 				NcActions: { template: '<div><slot /></div>' },
 				NcActionButton: { template: '<button @click="$emit(\'click\', $event)"><slot /></button>' },
 				NcDialog: { template: '<div class="dialog"><slot /></div>' },
@@ -64,15 +66,16 @@ describe('SharingEntryLink QR code', () => {
 	it('shows the public share link as QR code', async () => {
 		const wrapper = mountEntry()
 		expect(wrapper.find('.qr-code-dialog__img').exists()).toBe(false)
-		// the QR code is only generated once the dialog is opened
-		const qrCodeText = vi.mocked(useQRCode).mock.calls[0]![0] as () => string
-		expect(qrCodeText()).toBe('')
+		expect(useQRCode).not.toHaveBeenCalled()
 
 		const button = wrapper.findAll('button').filter((button) => button.text() === 'Generate QR code').at(0)
 		await button.trigger('click')
 
-		const img = wrapper.find('.qr-code-dialog__img')
-		expect(img.attributes('src')).toBe('qr:http://nextcloud.local/index.php/s/share-token')
-		expect(img.attributes('alt')).toBe('')
+		await vi.waitFor(() => {
+			const img = wrapper.find('img.qr-code-dialog__img')
+			expect(img.exists()).toBe(true)
+			expect(img.attributes('src')).toBe('qr:http://nextcloud.local/index.php/s/share-token')
+			expect(img.attributes('alt')).toBe('')
+		})
 	})
 })
