@@ -13,6 +13,7 @@ use OC\Authentication\Token\IProvider as TokenProvider;
 use OCP\Authentication\Exceptions\InvalidTokenException;
 use OCP\Authentication\Token\IToken;
 use OCP\Authentication\TwoFactorAuth\IChallengeRequester;
+use OCP\Config\Exceptions\UnknownKeyException;
 use OCP\Config\IUserConfig;
 use OCP\ISession;
 use OCP\IURLGenerator;
@@ -69,7 +70,7 @@ final readonly class ChallengeRequester implements IChallengeRequester {
 			} elseif (!$session->exists(Manager::SESSION_UID_KEY)) {
 				$session->remove(Manager::SESSION_UID_DONE);
 				$this->getManager()->prepareTwoFactorLogin($user, $token->getRemember() === IToken::REMEMBER);
-				$this->userConfig->setValueInt($user->getUID(), self::CONFIG_APP, self::CONFIG_KEY, $token->getId(), lazy: true);
+				$this->rememberChallenge($user, $token);
 				$session->close();
 				$session->regenerateId(true, true);
 			}
@@ -96,6 +97,19 @@ final readonly class ChallengeRequester implements IChallengeRequester {
 			return $this->tokenProvider->getToken($session->getId())->getUID() === $user->getUID();
 		} catch (InvalidTokenException|SessionNotAvailableException) {
 			return false;
+		}
+	}
+
+	/**
+	 * Remembers the session token as the one that was challenged last. The
+	 * write is repeated if another session of the user added the value first.
+	 */
+	private function rememberChallenge(IUser $user, IToken $token): void {
+		try {
+			$this->userConfig->setValueInt($user->getUID(), self::CONFIG_APP, self::CONFIG_KEY, $token->getId(), lazy: true);
+		} catch (UnknownKeyException) {
+			$this->userConfig->clearCache($user->getUID());
+			$this->userConfig->setValueInt($user->getUID(), self::CONFIG_APP, self::CONFIG_KEY, $token->getId(), lazy: true);
 		}
 	}
 

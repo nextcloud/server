@@ -16,6 +16,7 @@ use OC\Authentication\TwoFactorAuth\ProviderSet;
 use OCP\Authentication\Exceptions\InvalidTokenException;
 use OCP\Authentication\Token\IToken;
 use OCP\Authentication\TwoFactorAuth\IProvider;
+use OCP\Config\Exceptions\UnknownKeyException;
 use OCP\Config\IUserConfig;
 use OCP\ISession;
 use OCP\IURLGenerator;
@@ -201,6 +202,28 @@ final class ChallengeRequesterTest extends TestCase {
 			$this->requester->requestChallenge($this->user, '/apps/files/?dir=/R%26D'),
 		);
 		$this->assertSame($expectedCalls, $calls);
+	}
+
+	public function testRequestChallengeReplacesTheIdWhenAnotherSessionIsChallengedFirst(): void {
+		$this->withSession();
+		$cleared = false;
+		$this->userConfig->method('clearCache')
+			->willReturnCallback(static function () use (&$cleared): void {
+				$cleared = true;
+			});
+		$this->userConfig->expects($this->exactly(2))
+			->method('setValueInt')
+			->with('alice', 'core', 'two_factor_challenged_token', 42, true)
+			->willReturnCallback(static function () use (&$cleared): bool {
+				return $cleared ?: throw new UnknownKeyException();
+			});
+		$this->session->expects($this->once())
+			->method('regenerateId')
+			->with(true, true);
+		$this->urlGenerator->method('linkToRoute')
+			->willReturn('/index.php/login/selectchallenge?redirect_url=%2F');
+
+		$this->requester->requestChallenge($this->user, '/');
 	}
 
 	public function testRequestChallengeKeepsARememberedSessionRemembered(): void {
