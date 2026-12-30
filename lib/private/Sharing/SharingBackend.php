@@ -923,7 +923,8 @@ final readonly class SharingBackend implements ISharingBackend {
 					'sr.initiator_instance_id',
 				)
 				->from('sharing_share_recipients', 'sr')
-				->where($qb->expr()->in('sr.share_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_STR_ARRAY)));
+				->where($qb->expr()->in('sr.share_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_STR_ARRAY)))
+				->orderBy('id', \SortDirection::Ascending);
 
 			/** @var array{id: int|string, share_id: int|string, recipient_class_id: int|string, recipient_value: non-empty-string, recipient_instance_id: int|string, recipient_secret: non-empty-string, initiator_user_id: non-empty-string, initiator_instance_id: int|string} $row */
 			foreach ($qb->executeQuery()->fetchAll() as $row) {
