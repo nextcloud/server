@@ -17,8 +17,6 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import logger from '../../../logger.ts'
 
-const AuthTokenQRCode = defineAsyncComponent(() => import('./AuthTokenQRCode.vue'))
-
 const props = withDefaults(defineProps<{
 	/** The newly created token, `null` while the dialog is closed */
 	token?: ITokenResponse | null
@@ -30,6 +28,8 @@ const emit = defineEmits<{
 	/** The dialog was closed */
 	close: []
 }>()
+
+const AuthTokenQRCode = defineAsyncComponent(() => import('./AuthTokenQRCode.vue'))
 
 const passwordField = useTemplateRef('passwordField')
 
