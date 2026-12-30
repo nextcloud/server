@@ -206,6 +206,60 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$this->assertEquals($expirationDate, $share->getExpirationDate());
 	}
 
+	public function testCreateWithoutTarget(): void {
+		// Shares by mail never get a target; "Add to your Nextcloud" passes them in as they are.
+		// A federated share mounted under the node's name must not turn it into a reshare.
+		$qb = $this->connection->getQueryBuilder();
+		$qb->insert('share_external')
+			->values([
+				'id' => $qb->createNamedParameter(1000, IQueryBuilder::PARAM_INT),
+				'remote' => $qb->createNamedParameter('https://remote.test'),
+				'remote_id' => $qb->createNamedParameter('10'),
+				'refresh_token' => $qb->createNamedParameter('remoteToken'),
+				'name' => $qb->createNamedParameter('/myFile'),
+				'owner' => $qb->createNamedParameter('remoteOwner'),
+				'user' => $qb->createNamedParameter('shareOwner'),
+				'mountpoint' => $qb->createNamedParameter('/myFile'),
+				'mountpoint_hash' => $qb->createNamedParameter(md5('/myFile')),
+				'accepted' => $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT),
+			])
+			->executeStatement();
+
+		$share = $this->shareManager->newShare();
+
+		$node = $this->createMock(File::class);
+		$node->method('getId')->willReturn(42);
+		$node->method('getName')->willReturn('myFile');
+
+		$share->setSharedWith('user@server.com')
+			->setSharedBy('sharedBy')
+			->setShareOwner('shareOwner')
+			->setPermissions(19)
+			->setShareType(IShare::TYPE_REMOTE)
+			->setNode($node);
+
+		$this->tokenHandler->method('generateToken')->willReturn('token');
+		$this->addressHandler->method('generateRemoteURL')
+			->willReturn('http://localhost/');
+
+		$this->notifications->expects($this->never())
+			->method('requestReShare');
+		$this->notifications->expects($this->once())
+			->method('sendRemoteShare')
+			->willReturn(true);
+
+		$this->rootFolder->expects($this->never())->method($this->anything());
+
+		try {
+			$share = $this->provider->create($share);
+		} finally {
+			$this->connection->getQueryBuilder()->delete('share_external')->executeStatement();
+		}
+
+		$this->assertEquals('shareOwner', $share->getShareOwner());
+		$this->assertEquals('token', $share->getToken());
+	}
+
 	public function testCreateSameNameAsMountedFederatedShare(): void {
 		// shareOwner has a federated share mounted at /myFile, but the shared node is another one with the same name
 		$qb = $this->connection->getQueryBuilder();

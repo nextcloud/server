@@ -128,7 +128,9 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 		$share->setSharedWith($cloudId->getId());
 
 		try {
-			$remoteShare = $this->getShareFromExternalShareTable($share->getShareOwner(), $share->getTarget());
+			// Shares by mail have no target, so there is no mountpoint to look up
+			$target = $share->getTarget() ?? throw new ShareNotFound('share has no target');
+			$remoteShare = $this->getShareFromExternalShareTable($share->getShareOwner(), $target);
 			// The target only carries the name of the node, make sure the node is the mounted federated share
 			$mountedShare = $this->rootFolder->getUserFolder($share->getShareOwner())->get($remoteShare['mountpoint']);
 			if ($mountedShare->getId() !== $itemSource) {
