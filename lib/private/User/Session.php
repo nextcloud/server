@@ -245,6 +245,10 @@ class Session implements IUserSession, Emitter {
 		}
 
 		if ($this->validateToken($token, checkOwner: true) === null) {
+			if ($this->wasSessionReplaced()) {
+				$this->activeUser = null;
+				return;
+			}
 			// Session was invalidated
 			$this->logout();
 		}
@@ -253,6 +257,18 @@ class Session implements IUserSession, Emitter {
 		if ($this->isLoggedIn()) {
 			$this->getUser()->updateLastLoginTimestamp();
 		}
+	}
+
+	/**
+	 * Read the session again and check whether another request gave it a new id or ended it
+	 */
+	private function wasSessionReplaced(): bool {
+		$reopened = $this->session->reopen();
+		$replaced = $this->session->get('user_id') === null;
+		if ($reopened) {
+			$this->session->close();
+		}
+		return $replaced;
 	}
 
 	/**

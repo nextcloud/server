@@ -1807,6 +1807,43 @@ class SessionTest extends TestCase {
 		$this->userSession->renewMagicSessionId('old');
 	}
 
+	public static function invalidSessionTokenData(): array {
+		return [
+			'token was invalidated' => ['storedUserId' => 'foo', 'expectLogout' => true],
+			'another request replaced the session' => ['storedUserId' => null, 'expectLogout' => false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'invalidSessionTokenData')]
+	public function testInvalidSessionToken(?string $storedUserId, bool $expectLogout): void {
+		$userId = 'foo';
+		$this->session->method('getId')
+			->willReturn('sess123');
+		$this->session->method('get')
+			->willReturnCallback(function (string $key) use (&$userId): ?string {
+				return $key === 'user_id' ? $userId : null;
+			});
+		$this->session->method('reopen')
+			->willReturnCallback(function () use (&$userId, $storedUserId): bool {
+				$userId = $storedUserId;
+				return true;
+			});
+		$this->manager->method('get')
+			->with('foo')
+			->willReturn($this->createMock(IUser::class));
+		$this->tokenProvider->method('getToken')
+			->willThrowException(new InvalidTokenException());
+		$this->session->expects($expectLogout ? $this->atLeastOnce() : $this->never())
+			->method('clear')
+			->willReturnCallback(function () use (&$userId): void {
+				$userId = null;
+			});
+		$this->userSession->expects($expectLogout ? $this->once() : $this->never())
+			->method('unsetMagicInCookie');
+
+		$this->assertNull($this->userSession->getUser());
+	}
+
 	public function testEndInactiveSessionKeepsTheRememberMeCookies(): void {
 		$this->mockRequestCookies(['nc_username' => 'foo', 'nc_token' => 'fooToken', 'nc_session_id' => 'sess123']);
 		$this->userSession->setVolatileActiveUser($this->createMock(IUser::class));
