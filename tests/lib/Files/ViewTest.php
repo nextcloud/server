@@ -8,6 +8,7 @@
 
 namespace Test\Files;
 
+use OC\Files\Cache\QuerySearchHelper;
 use OC\Files\Cache\Scanner;
 use OC\Files\Cache\Watcher;
 use OC\Files\Filesystem;
@@ -436,6 +437,47 @@ class ViewTest extends \Test\TestCase {
 
 		$this->assertCount(6, $rootView->searchByMime('text'));
 		$this->assertCount(3, $folderView->searchByMime('text'));
+	}
+
+	public function testHiddenMountIsNotDiscoveredButRemainsAccessible(): void {
+		$root = $this->getTestStorage();
+		$hidden = $this->getTestStorage();
+		Filesystem::mount($root, [], '/');
+		$mount = new MountPoint($hidden, '/ciphertext', mountOptions: ['hide_from_files' => true]);
+		Server::get(IMountManager::class)->addMount($mount);
+
+		$view = new View('');
+		$this->assertNotContains('ciphertext', array_map(
+			static fn (FileInfo $file): string => $file->getName(),
+			$view->getDirectoryContent('/'),
+		));
+		$this->assertNotContains('/ciphertext/foo.txt', array_map(
+			static fn (FileInfo $file): string => $file->getPath(),
+			$view->search('foo'),
+		));
+		$this->assertNotContains('/ciphertext/foo.txt', array_map(
+			static fn (FileInfo $file): string => $file->getPath(),
+			$view->searchRaw('foo.txt'),
+		));
+		$this->assertSame(
+			'/ciphertext/foo.txt',
+			$view->getFileInfo('/ciphertext/foo.txt')->getPath(),
+		);
+		$this->assertCount(3, $view->getDirectoryContent('/ciphertext'));
+	}
+
+	public function testSearchExcludesHiddenMountCache(): void {
+		$root = new MountPoint($this->getTestStorage(), '/root');
+		$visible = new MountPoint($this->getTestStorage(), '/root/visible');
+		$hidden = new MountPoint($this->getTestStorage(), '/root/ciphertext', mountOptions: ['hide_from_files' => true]);
+		$folder = $this->createMock(IRootFolder::class);
+		$folder->method('getMount')->willReturn($root);
+		$folder->method('getMountsIn')->willReturn([$visible, $hidden]);
+
+		[$caches, $mounts] = Server::get(QuerySearchHelper::class)
+			->getCachesAndMountPointsForSearch($folder, '/root');
+		$this->assertSame(['', 'visible/'], array_keys($caches));
+		$this->assertSame(['', 'visible/'], array_keys($mounts));
 	}
 
 	public function testWatcher(): void {
