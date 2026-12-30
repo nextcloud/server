@@ -46,26 +46,27 @@ final readonly class ChallengeRequester implements IChallengeRequester {
 
 	#[\Override]
 	public function requestChallenge(IUser $user, string $redirectUrl): string {
+		if (!$this->isAvailable($user)) {
+			throw new \LogicException('The second factor cannot be requested for this session');
+		}
+
 		$session = $this->getSession();
+		$id = $session->getId();
 		$reopened = $session->reopen();
 		try {
-			if (!$this->isAvailable($user)) {
-				throw new \LogicException('The second factor cannot be requested for this session');
-			}
-
-			$pending = $session->exists(Manager::SESSION_UID_KEY);
-			if (!$pending) {
-				$remember = $this->tokenProvider->getToken($session->getId())->getRemember() === IToken::REMEMBER;
+			if ($session->getId() === $id && !$session->exists(Manager::SESSION_UID_KEY)) {
+				$remember = $this->tokenProvider->getToken($id)->getRemember() === IToken::REMEMBER;
 				$session->remove(Manager::SESSION_UID_DONE);
 				$this->getManager()->prepareTwoFactorLogin($user, $remember);
+				$session->close();
+				$session->regenerateId(true, true);
 			}
+		} catch (InvalidTokenException $e) {
+			throw new \LogicException('The session was revoked by another request', 0, $e);
 		} finally {
 			if ($reopened) {
 				$session->close();
 			}
-		}
-		if (!$pending) {
-			$session->regenerateId(true, true);
 		}
 
 		return $this->urlGenerator->linkToRoute('core.TwoFactorChallenge.selectChallenge', [
