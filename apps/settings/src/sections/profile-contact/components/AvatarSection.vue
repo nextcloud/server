@@ -4,6 +4,7 @@
 -->
 
 <script setup lang="ts">
+import type Cropper from 'cropperjs'
 import type { IAccountProperty } from '../../../constants/AccountPropertyConstants.ts'
 
 import { mdiFolder, mdiTrashCanOutline, mdiTrayArrowUp } from '@mdi/js'
@@ -14,7 +15,6 @@ import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
-import Cropper from 'cropperjs'
 import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
@@ -77,16 +77,23 @@ onBeforeUnmount(() => {
  * @param src URL of the picture
  */
 async function startCropping(src: string) {
-	// The cropper measures its container, so it must be visible before the picture loads
-	showCropper.value = true
-	cropperReady.value = false
-	await nextTick()
-
-	cropper?.destroy()
-	cropperImage.value!.src = src
-	const currentCropper = new Cropper(cropperImage.value!, { template: CROPPER_TEMPLATE })
-	cropper = currentCropper
+	let currentCropper: Cropper
 	try {
+		const { default: CropperJS } = await import('cropperjs')
+
+		// The cropper measures its container, so it must be visible before the picture loads
+		showCropper.value = true
+		cropperReady.value = false
+		await nextTick()
+
+		if (!cropperImage.value) {
+			return
+		}
+
+		cropper?.destroy()
+		cropperImage.value.src = src
+		currentCropper = new CropperJS(cropperImage.value, { template: CROPPER_TEMPLATE })
+		cropper = currentCropper
 		await currentCropper.getCropperImage()!.$ready()
 	} catch (error) {
 		logger.error('Could not load the profile picture', { error })
