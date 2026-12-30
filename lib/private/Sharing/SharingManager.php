@@ -418,10 +418,16 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 			throw new RuntimeException('The recipient type is not registered: ' . $recipient->class);
 		}
 
-		if (!$recipientType->validateRecipient($recipient->value)) {
+		if (!$recipientType->validateRecipient($recipient->value, $recipient->instance)) {
+			if ($recipient->instance !== null) {
+				$hint = $this->l10n->t('The recipient is not a valid Federated Cloud ID.');
+			} else {
+				$hint = $this->l10n->t('The recipient does not exist.');
+			}
+
 			throw new ShareInvalidException(
 				'Invalid recipient: ' . $recipient->value . ' ' . $recipient->class . ' ' . ($recipient->instance ?? 'local'),
-				$this->l10n->t('The recipient does not exist.')
+				$hint
 			);
 		}
 
@@ -1017,11 +1023,11 @@ final readonly class SharingManager implements ISharingManager, IEventListener {
 				throw new RuntimeException('The recipient type is not registered: ' . $recipient->class);
 			}
 
-			if (!$recipientType->validateRecipient($recipient->value)) {
+			if (!$recipientType->validateRecipient($recipient->value, $recipient->instance)) {
 				continue;
 			}
 
-			$receivers[] = $recipientType->getRecipientInteractionReceiver($recipient->value);
+			$receivers[] = $recipientType->getRecipientInteractionReceiver($recipient->value, $recipient->instance);
 		}
 
 		foreach ($usersToCheck as $userToCheck) {

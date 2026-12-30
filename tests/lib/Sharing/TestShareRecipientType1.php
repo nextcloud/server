@@ -38,7 +38,7 @@ class TestShareRecipientType1 implements IShareRecipientType, IShareRecipientTyp
 	}
 
 	#[\Override]
-	public function validateRecipient(string $recipient): bool {
+	public function validateRecipient(string $recipient, ?string $instance): bool {
 		return array_key_exists($recipient, $this->validRecipients);
 	}
 
@@ -77,7 +77,7 @@ class TestShareRecipientType1 implements IShareRecipientType, IShareRecipientTyp
 	}
 
 	#[\Override]
-	public function getRecipientInteractionReceiver(string $recipient): InteractionReceiver {
+	public function getRecipientInteractionReceiver(string $recipient, ?string $instance): InteractionReceiver {
 		return new TestInteractionReceiver($recipient);
 	}
 

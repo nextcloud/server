@@ -25,7 +25,7 @@ final class TestShareRecipientTypeArguments implements IShareRecipientType {
 	}
 
 	#[\Override]
-	public function validateRecipient(string $recipient): bool {
+	public function validateRecipient(string $recipient, ?string $instance): bool {
 		return true;
 	}
 
@@ -54,7 +54,7 @@ final class TestShareRecipientTypeArguments implements IShareRecipientType {
 	}
 
 	#[\Override]
-	public function getRecipientInteractionReceiver(string $recipient): InteractionReceiver {
+	public function getRecipientInteractionReceiver(string $recipient, ?string $instance): InteractionReceiver {
 		return new TestInteractionReceiver($recipient);
 	}
 }

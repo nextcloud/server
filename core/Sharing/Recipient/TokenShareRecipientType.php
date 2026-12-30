@@ -33,7 +33,11 @@ final readonly class TokenShareRecipientType implements IShareRecipientType, ISh
 	}
 
 	#[\Override]
-	public function validateRecipient(string $recipient): bool {
+	public function validateRecipient(string $recipient, ?string $instance): bool {
+		if ($instance !== null) {
+			return false;
+		}
+
 		return strlen($recipient) >= 32 && strlen($recipient) <= 255;
 	}
 
@@ -58,7 +62,7 @@ final readonly class TokenShareRecipientType implements IShareRecipientType, ISh
 	}
 
 	#[\Override]
-	public function getRecipientInteractionReceiver(string $recipient): InteractionReceiver {
+	public function getRecipientInteractionReceiver(string $recipient, ?string $instance): InteractionReceiver {
 		return new LinkReceiver();
 	}
 
