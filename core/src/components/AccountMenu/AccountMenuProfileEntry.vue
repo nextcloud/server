@@ -20,7 +20,6 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
-import AccountQrLoginDialog from './AccountQRLoginDialog.vue'
 
 defineProps<{
 	id: string
@@ -51,6 +50,8 @@ onBeforeUnmount(() => {
  * Create a one-time app password and show it as QR code for the mobile apps.
  */
 async function handleQrCodeClick() {
+	const { default: AccountQrLoginDialog } = await import('./AccountQRLoginDialog.vue')
+
 	const { data } = await axios.post<ITokenResponse>(
 		generateUrl('/settings/personal/authtokens'),
 		{ qrcodeLogin: true },
