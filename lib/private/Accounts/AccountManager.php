@@ -282,6 +282,38 @@ class AccountManager implements IAccountManager {
 		}
 	}
 
+	/**
+	 * Remove the stored values of all disabled properties of a user.
+	 *
+	 * The other properties are left untouched and are not validated, so that
+	 * an outdated value among them can't prevent the removal.
+	 *
+	 * @return bool whether there was anything to remove
+	 */
+	public function purgeDisabledProperties(IUser $user): bool {
+		$storedData = $this->getUser($user, false);
+		$data = [];
+		$purged = false;
+		foreach ($storedData as $property) {
+			if (($property['value'] ?? '') === '' || $this->isPropertyEnabled($property['name'])) {
+				$data[] = $property;
+				continue;
+			}
+			$purged = true;
+			if (!$this->isCollection($property['name'])) {
+				$property['value'] = '';
+				$property['verified'] = self::NOT_VERIFIED;
+				$data[] = $property;
+			}
+		}
+
+		if ($purged) {
+			$this->updateUser($user, $data, $storedData);
+			$this->internalCache->remove($user->getUID());
+		}
+		return $purged;
+	}
+
 	#[\Override]
 	public function searchUsers(string $property, array $values): array {
 		if (!$this->isPropertyEnabled($property)) {

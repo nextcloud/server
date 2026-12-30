@@ -9,77 +9,61 @@ declare(strict_types=1);
 
 namespace OC\Core\Command\User;
 
-use OC\Core\Command\Base;
+use OC\Accounts\AccountManager;
+use OC\KnownUser\KnownUserService;
 use OCP\Accounts\IAccountManager;
-use OCP\Accounts\UserUpdatedEvent;
-use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Console\Attribute\AsCommand;
+use OCP\Console\ExitCode;
+use OCP\Console\IOutput;
+use OCP\Console\Verbosity;
 use OCP\IUser;
 use OCP\IUserManager;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Output\OutputInterface;
 
 /**
  * Removes the stored values of account properties that are not listed in
  * the `profile_enabled_properties` system config.
  */
-class PurgeDisabledAccountProperties extends Base {
+#[AsCommand(
+	name: 'user:profile:purge-disabled',
+	description: 'Delete the stored values of all account properties not listed in profile_enabled_properties',
+)]
+class PurgeDisabledAccountProperties {
 	public function __construct(
-		protected IUserManager $userManager,
-		protected IAccountManager $accountManager,
-		protected IEventDispatcher $eventDispatcher,
+		private readonly IUserManager $userManager,
+		private readonly AccountManager $accountManager,
+		private readonly KnownUserService $knownUserService,
 	) {
-		parent::__construct();
 	}
 
-	#[\Override]
-	protected function configure(): void {
-		$this
-			->setName('user:profile:purge-disabled')
-			->setDescription('Delete the stored values of all account properties not listed in profile_enabled_properties');
-	}
-
-	#[\Override]
-	protected function execute(InputInterface $input, OutputInterface $output): int {
+	public function __invoke(IOutput $output): ExitCode {
 		$disabled = $this->accountManager->getDisabledProperties();
 		if ($disabled === []) {
 			$output->writeln('No account properties are disabled, nothing to purge.');
-			return self::SUCCESS;
+			return ExitCode::Success;
 		}
 		$output->writeln('Purging disabled account properties: ' . implode(', ', $disabled));
 
-		$updatedUids = [];
-		$listener = static function (UserUpdatedEvent $event) use (&$updatedUids): void {
-			$updatedUids[$event->getUser()->getUID()] = true;
-		};
+		$purgeAdditionalEmails = in_array(IAccountManager::COLLECTION_EMAIL, $disabled, true);
+		$purgePhone = in_array(IAccountManager::PROPERTY_PHONE, $disabled, true);
 
-		$failed = 0;
-		$this->eventDispatcher->addListener(UserUpdatedEvent::class, $listener);
-		try {
-			$this->userManager->callForAllUsers(function (IUser $user) use ($output, &$failed): void {
-				try {
-					// getAccount() returns disabled properties empty, updateAccount() writes
-					// the account back when the stored data still holds a value for them
-					$this->accountManager->updateAccount($this->accountManager->getAccount($user));
-					if (!$this->accountManager->isPropertyEnabled(IAccountManager::COLLECTION_EMAIL)) {
-						// The primary (notification) address is one of the additional addresses
-						$user->setPrimaryEMailAddress('');
-					}
-				} catch (\InvalidArgumentException $e) {
-					$failed++;
-					$output->writeln('<error>' . $user->getUID() . ' - could not update account data: invalid ' . $e->getMessage() . '</error>');
-				}
-			});
-		} finally {
-			$this->eventDispatcher->removeListener(UserUpdatedEvent::class, $listener);
-		}
-
-		if ($output->isVerbose()) {
-			foreach (array_keys($updatedUids) as $uid) {
-				$output->writeln($uid . ' - purged');
+		$purged = 0;
+		$this->userManager->callForAllUsers(function (IUser $user) use ($output, $purgeAdditionalEmails, $purgePhone, &$purged): void {
+			if ($this->accountManager->purgeDisabledProperties($user)) {
+				$purged++;
+				$output->writeln($user->getUID() . ' - purged', Verbosity::Verbose);
 			}
-		}
-		$output->writeln('Purged account data of ' . count($updatedUids) . ' user(s).');
+			if ($purgeAdditionalEmails) {
+				// The primary (notification) address is one of the additional addresses
+				$user->setPrimaryEMailAddress('');
+			}
+			if ($purgePhone) {
+				// Users matched by their phone number may see fields with private scope
+				$this->knownUserService->deleteByContactUserId($user->getUID());
+			}
+		});
 
-		return $failed === 0 ? self::SUCCESS : self::FAILURE;
+		$output->writeln('Purged account data of ' . $purged . ' user(s).');
+
+		return ExitCode::Success;
 	}
 }

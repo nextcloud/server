@@ -242,7 +242,7 @@ if ($config->getSystemValueBool('installed', false)) {
 	$application->addCommand(Server::get(ResetPassword::class));
 	$application->addCommand(Server::get(Setting::class));
 	$application->addCommand(Server::get(Profile::class));
-	$application->addCommand(Server::get(Command\User\PurgeDisabledAccountProperties::class));
+	$application->addCommand(new CommandAdapter(Command\User\PurgeDisabledAccountProperties::class, null, \OC::$server));
 	$application->addCommand(Server::get(Command\User\ListCommand::class));
 	$application->addCommand(Server::get(ClearGeneratedAvatarCacheCommand::class));
 	$application->addCommand(Server::get(Info::class));
