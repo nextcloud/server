@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SharingDetailsTab from './SharingDetailsTab.vue'
 import SharesMixin from '../mixins/SharesMixin.js'
+import Share from '../models/Share.ts'
 import Config from '../services/ConfigService.ts'
 
 type Ctx = ReturnType<typeof buildContext>
@@ -347,5 +348,95 @@ describe('SharingDetailsTab.hasExpirationDate — default remote expiration', ()
 
 		expect(() => SharingDetailsTab.computed.hasExpirationDate.set.call({ ...ctx, defaultExpiryDate } as never, true)).not.toThrow()
 		expect(ctx.share.expireDate).toBe('2026-01-08')
+	})
+})
+
+describe('SharingDetailsTab.initializeAttributes — download permission on reshare', () => {
+	/**
+	 * @param options share and parent permission flags
+	 * @param options.isNewShare whether this is a new share
+	 * @param options.parentCanDownload whether the parent share allows downloads
+	 * @param options.canShowDownloadPermission whether the download checkbox is shown
+	 */
+	function buildDownloadContext({
+		isNewShare = true,
+		parentCanDownload = true,
+		canShowDownloadPermission = true,
+	} = {}) {
+		const share = new Share({ id: isNewShare ? null : 42, type: 0, permissions: 1, expireDate: '' })
+		const ctx = {
+			isNewShare,
+			isPublicShare: false,
+			isRemoteShare: false,
+			canShowDownloadPermission,
+			advancedSectionAccordionExpanded: false,
+			writeNoteToRecipientIsChecked: false,
+			isExpiryDateEnforced: false,
+			config: {
+				enableLinkPasswordByDefault: false,
+				isDefaultExpireDateEnabled: false,
+				isDefaultRemoteExpireDateEnabled: false,
+				isDefaultInternalExpireDateEnabled: false,
+			},
+			fileInfo: {
+				canDownload: () => parentCanDownload,
+			},
+			share,
+			isValidShareAttribute: (v: unknown) => typeof v === 'string' && v.length > 0,
+			getShareAttribute: SharingDetailsTab.methods.getShareAttribute,
+		}
+		return ctx
+	}
+
+	it('disables and locks download on a new reshare when the parent share disallows downloads', async () => {
+		const ctx = buildDownloadContext({ isNewShare: true, parentCanDownload: false })
+
+		await SharingDetailsTab.methods.initializeAttributes.call(ctx as never)
+
+		const canDownload = SharingDetailsTab.computed.canDownload.get.call(ctx as never)
+		const canSetDownload = SharingDetailsTab.computed.canSetDownload.call({ ...ctx, canDownload } as never)
+
+		expect(ctx.share.hasDownloadPermission).toBe(false)
+		expect(ctx.share.attributes).toEqual([{ scope: 'permissions', key: 'download', value: false }])
+		expect(canDownload).toBe(false)
+		expect(canSetDownload).toBe(false)
+	})
+
+	it('keeps download enabled on a new share when the parent share allows downloads', async () => {
+		const ctx = buildDownloadContext({ isNewShare: true, parentCanDownload: true })
+
+		await SharingDetailsTab.methods.initializeAttributes.call(ctx as never)
+
+		const canDownload = SharingDetailsTab.computed.canDownload.get.call(ctx as never)
+		const canSetDownload = SharingDetailsTab.computed.canSetDownload.call({ ...ctx, canDownload } as never)
+
+		expect(ctx.share.hasDownloadPermission).toBe(true)
+		expect(canDownload).toBe(true)
+		expect(canSetDownload).toBe(true)
+	})
+
+	it('keeps download revocable on an existing reshare when the parent later revoked downloads', async () => {
+		const ctx = buildDownloadContext({ isNewShare: false, parentCanDownload: false })
+
+		await SharingDetailsTab.methods.initializeAttributes.call(ctx as never)
+
+		const canDownload = SharingDetailsTab.computed.canDownload.get.call(ctx as never)
+		const canSetDownload = SharingDetailsTab.computed.canSetDownload.call({ ...ctx, canDownload } as never)
+
+		expect(ctx.share.hasDownloadPermission).toBe(true)
+		expect(canDownload).toBe(true)
+		expect(canSetDownload).toBe(true)
+	})
+
+	it('does not set the download attribute when the download permission checkbox is hidden', async () => {
+		const ctx = buildDownloadContext({
+			isNewShare: true,
+			parentCanDownload: false,
+			canShowDownloadPermission: false,
+		})
+
+		await SharingDetailsTab.methods.initializeAttributes.call(ctx as never)
+
+		expect(ctx.share.attributes).toEqual([])
 	})
 })

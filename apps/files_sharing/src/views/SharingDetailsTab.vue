@@ -1048,6 +1048,10 @@ export default {
 
 		async initializeAttributes() {
 			if (this.isNewShare) {
+				if (this.canShowDownloadPermission && !this.fileInfo.canDownload()) {
+					// eslint-disable-next-line vue/no-mutating-props
+					this.share.hasDownloadPermission = false
+				}
 				if ((this.config.enableLinkPasswordByDefault || this.isPasswordEnforced) && this.isPublicShare) {
 					this.passwordProtectedState = true
 					const generatedPassword = await GeneratePassword(true)
