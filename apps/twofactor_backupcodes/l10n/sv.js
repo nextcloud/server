@@ -8,7 +8,7 @@ OC.L10N.register(
     "Backup code" : "Reservkod",
     "Use backup code" : "Använd reservkod",
     "Two factor backup codes" : "Reservkoder för tvåfaktorsautentisering",
-    "A two-factor auth backup codes provider" : "En leverantör av reservkoder för tvåfaktorsautentisering",
+    "A two-factor auth backup codes provider" : "Leverantör av reservkoder för tvåfaktorsautentisering",
     "New backup codes" : "Nya reservkoder",
     "List of backup codes" : "Lista över reservkoder",
     "These are your backup codes. Please save and/or print them as you will not be able to read the codes again later." : "Det här är dina reservkoder. Spara och/eller skriv ut dem eftersom du inte kommer att kunna visa dem igen senare.",
