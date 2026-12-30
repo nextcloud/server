@@ -110,6 +110,14 @@ if [ "$INSTALLED" == "true" ]; then
     $OCC app:disable files_external user_ldap
 fi
 
+if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+    python3 test-check-nextcloud-log.py && python3 check-nextcloud-log.py "${NC_DATADIR}/nextcloud.log"
+    LOG_RESULT=$?
+    if [ "$RESULT" -eq 0 ] && [ "$LOG_RESULT" -ne 0 ]; then
+        RESULT=$LOG_RESULT
+    fi
+fi
+
 if [ -z $HIDE_OC_LOGS ]; then
 	tail "${NC_DATADIR}/nextcloud.log"
 fi
