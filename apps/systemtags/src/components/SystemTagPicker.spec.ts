@@ -1,17 +1,17 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { VueWrapper } from '@vue/test-utils'
 import type { INode } from '@nextcloud/files'
+import type { VueWrapper } from '@vue/test-utils'
 import type { TagWithId } from '../types.ts'
 
 import { showError } from '@nextcloud/dialogs'
 import { flushPromises, shallowMount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fetchTags, updateTag } from '../services/api.ts'
 import SystemTagPicker from './SystemTagPicker.vue'
+import { fetchTags, updateTag } from '../services/api.ts'
 
 const mocks = vi.hoisted(() => ({
 	getCurrentUser: vi.fn(() => ({ uid: 'admin', isAdmin: true })),
