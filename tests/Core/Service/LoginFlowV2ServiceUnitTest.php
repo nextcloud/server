@@ -492,16 +492,17 @@ class LoginFlowV2ServiceUnitTest extends TestCase {
 		$this->mapper->method('getByLoginToken')->willReturn($flow);
 		$this->tokenProvider->expects($this->never())->method('generateToken');
 		$this->mapper->expects($this->never())->method('complete');
+		$this->eventDispatcher->expects($this->never())->method('dispatchTyped');
 
 		$this->assertFalse($this->subjectUnderTest->flowDone('login-token', 'session-id', 'server', 'user'));
-		$this->assertFalse($this->subjectUnderTest->flowDoneWithAppPassword('login-token', 'server', 'user', 'password'));
+		$this->assertFalse($this->subjectUnderTest->flowDoneWithAppPassword('login-token', 'server', $this->createMock(IToken::class), 'password'));
 	}
 
 	public function testAppPasswordCannotCompleteMissingRequest(): void {
 		$this->mapper->method('getByLoginToken')->willThrowException(new DoesNotExistException(''));
 		$this->mapper->expects($this->never())->method('complete');
 
-		$this->assertFalse($this->subjectUnderTest->flowDoneWithAppPassword('login-token', 'server', 'user', 'password'));
+		$this->assertFalse($this->subjectUnderTest->flowDoneWithAppPassword('login-token', 'server', $this->createMock(IToken::class), 'password'));
 	}
 
 	public static function appPasswordCompletionProvider(): array {
@@ -513,13 +514,22 @@ class LoginFlowV2ServiceUnitTest extends TestCase {
 		[,, $publicKey] = $this->getOpenSSLEncryptedPublicAndPrivateKey('password');
 		$flow = new LoginFlowV2();
 		$flow->setPublicKey($publicKey);
+		$flow->setClientIp('198.51.100.7');
+		$flow->setTimestamp(1700000000);
+		$token = $this->createMock(IToken::class);
+		$token->method('getLoginName')->willReturn('user');
 		$this->mapper->method('getByLoginToken')->willReturn($flow);
 		$this->mapper->expects($this->once())->method('complete')
 			->with($this->callback(fn (LoginFlowV2 $data): bool => $data->getServer() === 'server' && $data->getLoginName() === 'user' && $data->getAppPassword() !== null))
 			->willReturn($completed);
 		$this->tokenProvider->expects($this->never())->method('invalidateTokenById');
+		$this->eventDispatcher->expects($completed ? $this->once() : $this->never())
+			->method('dispatchTyped')
+			->with($this->callback(fn (LoginFlowV2GrantedEvent $event): bool => $event->getToken() === $token
+				&& $event->getInitiatorIp() === '198.51.100.7'
+				&& $event->getStartedAt() === 1700000000));
 
-		$this->assertSame($completed, $this->subjectUnderTest->flowDoneWithAppPassword('login-token', 'server', 'user', 'password'));
+		$this->assertSame($completed, $this->subjectUnderTest->flowDoneWithAppPassword('login-token', 'server', $token, 'password'));
 	}
 
 	/*

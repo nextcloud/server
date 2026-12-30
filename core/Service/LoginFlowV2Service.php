@@ -23,6 +23,7 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Authentication\Events\LoginFlowV2GrantedEvent;
 use OCP\Authentication\Exceptions\InvalidTokenException;
+use OCP\Authentication\Token\IToken as OCPIToken;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IConfig;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
@@ -202,7 +203,13 @@ class LoginFlowV2Service {
 		return $completed;
 	}
 
-	public function flowDoneWithAppPassword(string $loginToken, string $server, string $loginName, string $appPassword): bool {
+	/**
+	 * Completes a flow with an existing app password.
+	 *
+	 * @param OCPIToken $token the token that belongs to $appPassword
+	 * @return bool true if the flow was successfully completed false otherwise
+	 */
+	public function flowDoneWithAppPassword(string $loginToken, string $server, OCPIToken $token, string $appPassword): bool {
 		try {
 			$data = $this->mapper->getByLoginToken($loginToken);
 		} catch (DoesNotExistException $e) {
@@ -213,13 +220,17 @@ class LoginFlowV2Service {
 			return false;
 		}
 
-		$data->setLoginName($loginName);
+		$data->setLoginName($token->getLoginName());
 		$data->setServer($server);
 
 		// Properly encrypt
 		$data->setAppPassword($this->encryptPassword($appPassword, $data->getPublicKey()));
 
-		return $this->mapper->complete($data);
+		$completed = $this->mapper->complete($data);
+		if ($completed) {
+			$this->eventDispatcher->dispatchTyped(new LoginFlowV2GrantedEvent($token, $data->getClientIp(), $data->getTimestamp()));
+		}
+		return $completed;
 	}
 
 	public function createTokens(string $userAgent, string $clientIp): LoginFlowV2Tokens {

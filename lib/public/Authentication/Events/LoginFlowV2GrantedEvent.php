@@ -14,7 +14,7 @@ use OCP\EventDispatcher\Event;
 
 /**
  * Dispatched when a user granted a login flow v2 request, after the app
- * password for the new client was created.
+ * password for the new client was stored for it to collect.
  *
  * The request that grants the flow may come from another address than the
  * one that started it, e.g. when someone sends the user a link to a flow
@@ -35,7 +35,8 @@ class LoginFlowV2GrantedEvent extends Event {
 	}
 
 	/**
-	 * The app password created for the client
+	 * The app password handed to the client, either created for it or an
+	 * existing one that the user entered
 	 *
 	 * @since 36.0.0
 	 */

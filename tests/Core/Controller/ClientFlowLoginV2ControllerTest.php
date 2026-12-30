@@ -512,7 +512,7 @@ class ClientFlowLoginV2ControllerTest extends TestCase {
 		$provider->method('getToken')->with('existing-password')->willReturn($token);
 		$this->overwriteService(IProvider::class, $provider);
 		$this->loginFlowV2Service->expects($this->once())->method('flowDoneWithAppPassword')
-			->with('loginToken', 'https://server', 'user', 'existing-password')->willReturn($completed);
+			->with('loginToken', 'https://server', $token, 'existing-password')->willReturn($completed);
 		$this->urlGenerator->method('linkToRouteAbsolute')
 			->with('settings.PersonalSettings.index', ['section' => 'security'])->willReturn('https://server/settings/user/security');
 		$providedState = [];
