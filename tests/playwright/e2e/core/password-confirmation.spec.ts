@@ -39,5 +39,6 @@ test.describe('core: Password confirmation handler', () => {
 		await awaitPasswordGuardedRequest(page, created)
 
 		expect(passwordEntries).toBe(1)
+		await expect(page.getByRole('dialog', { name: 'Scan QR code to log in' })).toBeVisible()
 	})
 })
