@@ -18,6 +18,8 @@ use OCP\App\IAppManager;
 use OCP\IAppConfig;
 use OCP\ICacheFactory;
 use OCP\IConfig;
+use OCP\ITempManager;
+use OCP\Server;
 use OCP\ServerVersion;
 use phpseclib3\Crypt\RSA;
 use phpseclib3\File\X509;
@@ -374,6 +376,58 @@ class CheckerTest extends TestCase {
 			],
 		];
 		$this->assertSame($expected, $this->checker->verifyAppSignature('SomeApp', \OC::$SERVERROOT . '/tests/data/integritycheck/appWithInvalidData/'));
+	}
+
+	public function testVerifyAppSignatureReportsAllFilesWithIdenticalContent(): void {
+		$this->serverVersion
+			->method('getChannel')
+			->willReturn('stable');
+		$this->config
+			->method('getSystemValueBool')
+			->with('integrity.check.disabled', false)
+			->willReturn(false);
+
+		$appPath = Server::get(ITempManager::class)->getTemporaryFolder();
+		file_put_contents($appPath . 'first.php', 'first');
+		file_put_contents($appPath . 'second.php', 'second');
+
+		$signatureData = '';
+		$this->fileAccessHelper
+			->method('file_put_contents')
+			->willReturnCallback(function (string $filename, string $data) use (&$signatureData): int {
+				$signatureData = $data;
+				return strlen($data);
+			});
+		$this->fileAccessHelper
+			->method('file_get_contents')
+			->willReturnCallback(function (string $filename) use (&$signatureData): string {
+				return str_ends_with($filename, '/signature.json')
+					? $signatureData
+					: file_get_contents(\OC::$SERVERROOT . '/tests/data/integritycheck/root.crt');
+			});
+
+		$x509 = new X509();
+		$x509->loadX509(file_get_contents(\OC::$SERVERROOT . '/tests/data/integritycheck/SomeApp.crt'));
+		$rsa = RSA::loadPrivateKey(file_get_contents(\OC::$SERVERROOT . '/tests/data/integritycheck/SomeApp.key'));
+		$this->checker->writeAppSignature($appPath, $x509, $rsa);
+		$this->assertSame([], $this->checker->verifyAppSignature('SomeApp', $appPath));
+
+		file_put_contents($appPath . 'first.php', '');
+		file_put_contents($appPath . 'second.php', '');
+		file_put_contents($appPath . 'extra1.php', 'extra');
+		file_put_contents($appPath . 'extra2.php', 'extra');
+
+		$expected = [
+			'INVALID_HASH' => [
+				'first.php' => ['expected' => hash('sha512', 'first'), 'current' => hash('sha512', '')],
+				'second.php' => ['expected' => hash('sha512', 'second'), 'current' => hash('sha512', '')],
+			],
+			'EXTRA_FILE' => [
+				'extra1.php' => ['expected' => '', 'current' => hash('sha512', 'extra')],
+				'extra2.php' => ['expected' => '', 'current' => hash('sha512', 'extra')],
+			],
+		];
+		$this->assertEquals($expected, $this->checker->verifyAppSignature('SomeApp', $appPath));
 	}
 
 	public function testVerifyAppWithDifferentScope(): void {
