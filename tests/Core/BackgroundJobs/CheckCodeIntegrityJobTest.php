@@ -12,6 +12,7 @@ namespace Tests\Core\BackgroundJobs;
 use OC\Core\AppInfo\ConfigLexicon;
 use OC\Core\BackgroundJobs\CheckCodeIntegrityJob;
 use OC\IntegrityCheck\Checker;
+use OC\L10N\L10N;
 use OC\Notification\Notification;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IAppConfig;
@@ -51,6 +52,7 @@ class CheckCodeIntegrityJobTest extends TestCase {
 	private IMailer&MockObject $mailer;
 	private IEMailTemplate&MockObject $template;
 	private IL10N&MockObject $l10n;
+	private IURLGenerator&MockObject $urlGenerator;
 	/** @var list<string> recipients collected by expectAdminNotifications() */
 	private array $users = [];
 	private CheckCodeIntegrityJob $job;
@@ -64,6 +66,8 @@ class CheckCodeIntegrityJobTest extends TestCase {
 		$this->groupManager = $this->createMock(IGroupManager::class);
 		$this->notificationManager = $this->createMock(INotificationManager::class);
 		$this->mailer = $this->createMock(IMailer::class);
+		$this->urlGenerator = $this->createMock(IURLGenerator::class);
+		$this->urlGenerator->method('getAbsoluteURL')->with('/')->willReturn('https://cloud.example.com/');
 
 		$this->config->method('getSystemValueBool')
 			->with('integrity.check.scheduled', true)
@@ -71,7 +75,9 @@ class CheckCodeIntegrityJobTest extends TestCase {
 		$this->checker->method('isCodeCheckEnforced')->willReturn(true);
 
 		$this->l10n = $this->createMock(IL10N::class);
-		$this->l10n->method('t')->willReturnArgument(0);
+		$this->l10n->method('t')->willReturnCallback(
+			fn (string $text, array $parameters = []): string => vsprintf($text, $parameters)
+		);
 		$this->l10n->method('getLanguageCode')->willReturn('de');
 		$this->l10n->method('n')->willReturnCallback(
 			fn (string $singular, string $plural, int $count, array $parameters = []): string
@@ -104,7 +110,7 @@ class CheckCodeIntegrityJobTest extends TestCase {
 			$this->notificationManager,
 			$this->mailer,
 			$l10nFactory,
-			$this->createMock(IURLGenerator::class),
+			$this->urlGenerator,
 			$this->createMock(LoggerInterface::class),
 		);
 	}
@@ -185,7 +191,8 @@ class CheckCodeIntegrityJobTest extends TestCase {
 		$this->notificationManager->expects($this->never())->method('markProcessed');
 		$this->expectAdminNotifications($fingerprint, ['files' => 1, 'unverified' => []]);
 		$this->mailer->expects($this->once())->method('send');
-		$this->template->expects($this->never())->method('addBodyText');
+		$this->template->expects($this->once())->method('setSubject')
+			->with('The code integrity check result has changed on cloud.example.com');
 		$this->template->expects($this->once())->method('addBodyNote')->with(
 			'1 file does not match the signed release. It may have been modified or added without authorization.',
 			'',
@@ -228,22 +235,91 @@ class CheckCodeIntegrityJobTest extends TestCase {
 		self::invokePrivate($this->job, 'run', [null]);
 	}
 
-	public function testMailPutsEverySentenceInOneWarningNote(): void {
+	public function testMailLayout(): void {
 		$this->mockAdmins();
 		$results = self::FAILED_RESULT;
 		$results['files'] = ['EXCEPTION' => ['class' => \Exception::class, 'message' => 'Signature data not found.']];
 		$this->checker->method('getResults')->willReturn($results);
 		$this->appConfig->method('getValueString')->willReturn('');
 
+		$calls = [];
 		$this->template->expects($this->once())->method('setLanguage')->with('de');
-		$this->template->expects($this->once())->method('addBodyNote')->with(
-			"1 file does not match the signed release. It may have been modified or added without authorization.\n"
-			. 'The signature of files is missing or invalid, so it could not be verified.',
-			'',
-			IEMailTemplate::NOTE_WARNING,
+		$this->template->method('addBodyNote')->willReturnCallback(function (string $text, string $label, string $type) use (&$calls): void {
+			$calls[] = ['note', $text, $type];
+		});
+		$this->template->method('addBodyListItem')->willReturnCallback(function (string $text, string $metaInfo) use (&$calls): void {
+			$calls[] = ['item', $text, $metaInfo];
+		});
+		$this->template->method('addBodyText')->willReturnCallback(function (string $text) use (&$calls): void {
+			$calls[] = ['text', $text];
+		});
+
+		self::invokePrivate($this->job, 'run', [null]);
+
+		$this->assertSame([
+			['text', 'Instance: https://cloud.example.com/'],
+			['note', '1 file does not match the signed release. It may have been modified or added without authorization.', IEMailTemplate::NOTE_WARNING],
+			['text', 'Extra files'],
+			['item', 'core/extra.php', ''],
+			['note', '1 component could not be verified because its signature is missing or invalid: files', IEMailTemplate::NOTE_WARNING],
+		], $calls);
+	}
+
+	public function testMailGroupsFilesByTypeSortedWithAppPrefix(): void {
+		$this->mockAdmins();
+		$this->checker->method('getResults')->willReturn([
+			'myapp' => ['INVALID_HASH' => ['lib/Changed.php' => ['current' => 'a']], 'FILE_MISSING' => ['appinfo/info.xml' => ['current' => '']]],
+			'files' => ['EXCEPTION' => ['class' => 'X', 'message' => 'Signature data not found.']],
+			'core' => ['EXTRA_FILE' => ['core/extra.php' => ['current' => 'b']], 'INVALID_HASH' => ['lib/base.php' => ['current' => 'c']]],
+		]);
+		$this->appConfig->method('getValueString')->willReturn('');
+
+		$calls = [];
+		$this->template->method('addBodyText')->willReturnCallback(function (string $text) use (&$calls): void {
+			$calls[] = ['text', $text];
+		});
+		$this->template->method('addBodyListItem')->willReturnCallback(
+			function (string $text, string $metaInfo, string $icon, $plainText, $plainMetaInfo) use (&$calls): void {
+				$calls[] = ['item', $text, $metaInfo, $plainMetaInfo];
+			}
 		);
 
 		self::invokePrivate($this->job, 'run', [null]);
+
+		$this->assertSame([
+			['text', 'Instance: https://cloud.example.com/'],
+			['text', 'Modified files'],
+			['item', 'lib/base.php', '', false],
+			['item', 'myapp/lib/Changed.php', '', false],
+			['text', 'Missing files'],
+			['item', 'myapp/appinfo/info.xml', '', false],
+			['text', 'Extra files'],
+			['item', 'core/extra.php', '', false],
+		], $calls);
+	}
+
+	public function testMailCapsFilesAcrossGroups(): void {
+		$this->mockAdmins();
+		$modified = [];
+		for ($i = 0; $i < 24; $i++) {
+			$modified[sprintf('lib/changed%02d.php', $i)] = ['current' => (string)$i];
+		}
+		$this->checker->method('getResults')->willReturn(['core' => [
+			'INVALID_HASH' => $modified,
+			'FILE_MISSING' => ['lib/a.php' => ['current' => ''], 'lib/b.php' => ['current' => '']],
+			'EXTRA_FILE' => ['lib/extra.php' => ['current' => 'x']],
+		]]);
+		$this->appConfig->method('getValueString')->willReturn('');
+
+		$this->template->expects($this->exactly(25))->method('addBodyListItem');
+		$bodyTexts = [];
+		$this->template->method('addBodyText')->willReturnCallback(function (string $text) use (&$bodyTexts): void {
+			$bodyTexts[] = $text;
+		});
+
+		self::invokePrivate($this->job, 'run', [null]);
+
+		$this->assertSame(['Instance: https://cloud.example.com/', 'Modified files', 'Missing files', 'And 2 more files.'], $bodyTexts);
 	}
 
 	public function testClearsNotificationWhenCheckPassesAgain(): void {
@@ -308,10 +384,10 @@ class CheckCodeIntegrityJobTest extends TestCase {
 	public static function dataFormatSummary(): array {
 		return [
 			'files only' => [['files' => 2, 'unverified' => []], ['2 files do not match the signed release. They may have been modified or added without authorization.']],
-			'unverified only' => [['files' => 0, 'unverified' => ['core']], ['The signature of core is missing or invalid, so it could not be verified.']],
+			'unverified only' => [['files' => 0, 'unverified' => ['core']], ['1 component could not be verified because its signature is missing or invalid: core']],
 			'both' => [['files' => 1, 'unverified' => ['core', 'files']], [
 				'1 file does not match the signed release. It may have been modified or added without authorization.',
-				'The 2 signatures of core, files are missing or invalid, so they could not be verified.',
+				'2 components could not be verified because their signatures are missing or invalid: core, files',
 			]],
 			'missing parameters' => [[], []],
 		];
@@ -320,5 +396,25 @@ class CheckCodeIntegrityJobTest extends TestCase {
 	#[DataProvider('dataFormatSummary')]
 	public function testFormatSummary(array $summary, array $expected): void {
 		$this->assertSame($expected, CheckCodeIntegrityJob::formatSummary($this->l10n, $summary));
+	}
+
+	public function testFormatSummaryWithPluralTranslations(): void {
+		$translationFile = tempnam(sys_get_temp_dir(), 'l10n');
+		file_put_contents($translationFile, json_encode([
+			'translations' => [
+				'_%n component could not be verified because its signature is missing or invalid: %s_::_%n components could not be verified because their signatures are missing or invalid: %s_' => [
+					'%n Komponente konnte nicht überprüft werden: %s',
+					'%n Komponenten konnten nicht überprüft werden: %s',
+				],
+			],
+			'pluralForm' => 'nplurals=2; plural=(n != 1);',
+		], JSON_THROW_ON_ERROR));
+		$l = new L10N($this->createMock(IFactory::class), 'core', 'de', 'de_DE', [$translationFile]);
+		unlink($translationFile);
+
+		$this->assertSame(
+			['2 Komponenten konnten nicht überprüft werden: core, files'],
+			CheckCodeIntegrityJob::formatSummary($l, ['files' => 0, 'unverified' => ['core', 'files']]),
+		);
 	}
 }

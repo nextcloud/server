@@ -60,7 +60,7 @@ class CoreNotifierTest extends TestCase {
 		$this->assertSame('The code integrity check result has changed', $notification->getParsedSubject());
 		$this->assertSame(
 			"1 file does not match the signed release. It may have been modified or added without authorization.\n"
-			. "The signature of core is missing or invalid, so it could not be verified.\n"
+			. "1 component could not be verified because its signature is missing or invalid: core\n"
 			. 'Review the results in the administration overview.',
 			$notification->getParsedMessage(),
 		);

@@ -34,6 +34,7 @@ use Psr\Log\LoggerInterface;
  */
 class CheckCodeIntegrityJob extends TimedJob {
 	public const NOTIFICATION_OBJECT_TYPE = 'code_integrity';
+	private const MAX_MAILED_FILES = 25;
 
 	public function __construct(
 		ITimeFactory $time,
@@ -78,7 +79,7 @@ class CheckCodeIntegrityJob extends TimedJob {
 		}
 
 		if ($fingerprint !== '') {
-			$this->notifyAdmins($fingerprint, $this->summarize($results));
+			$this->notifyAdmins($fingerprint, $this->summarize($results), $this->listFiles($results));
 		}
 
 		$this->appConfig->setValueString('core', ConfigLexicon::INTEGRITY_CHECK_NOTIFIED_RESULT, $fingerprint, lazy: true);
@@ -133,6 +134,32 @@ class CheckCodeIntegrityJob extends TimedJob {
 	}
 
 	/**
+	 * Failed files grouped by result type, modified first, each group sorted
+	 * by path. App paths are prefixed with the app id since the checker
+	 * reports them relative to the app folder.
+	 *
+	 * @return array<string, list<string>> paths by result type, without empty groups
+	 */
+	private function listFiles(array $results): array {
+		$files = ['INVALID_HASH' => [], 'FILE_MISSING' => [], 'EXTRA_FILE' => []];
+		foreach ($results as $scope => $scopeResult) {
+			foreach ($scopeResult as $type => $entries) {
+				if (!isset($files[$type])) {
+					continue;
+				}
+				foreach ($entries as $file => $hashes) {
+					$files[$type][] = $scope === 'core' ? (string)$file : $scope . '/' . $file;
+				}
+			}
+		}
+		foreach ($files as $type => $paths) {
+			sort($paths, SORT_STRING);
+			$files[$type] = $paths;
+		}
+		return array_filter($files);
+	}
+
+	/**
 	 * Human readable sentences for a summary, shared by the notification and the email
 	 *
 	 * @param array{files?: int, unverified?: list<string>} $summary
@@ -152,8 +179,8 @@ class CheckCodeIntegrityJob extends TimedJob {
 		}
 		if ($unverified !== []) {
 			$sentences[] = $l->n(
-				'The signature of %s is missing or invalid, so it could not be verified.',
-				'The %n signatures of %s are missing or invalid, so they could not be verified.',
+				'%n component could not be verified because its signature is missing or invalid: %s',
+				'%n components could not be verified because their signatures are missing or invalid: %s',
 				count($unverified),
 				[implode(', ', $unverified)],
 			);
@@ -163,8 +190,9 @@ class CheckCodeIntegrityJob extends TimedJob {
 
 	/**
 	 * @param array{files: int, unverified: list<string>} $summary
+	 * @param array<string, list<string>> $files paths by result type
 	 */
-	private function notifyAdmins(string $fingerprint, array $summary): void {
+	private function notifyAdmins(string $fingerprint, array $summary, array $files): void {
 		$admins = $this->groupManager->get('admin')?->getUsers() ?? [];
 		if ($admins === []) {
 			return;
@@ -179,27 +207,61 @@ class CheckCodeIntegrityJob extends TimedJob {
 		foreach ($admins as $admin) {
 			$notification->setUser($admin->getUID());
 			$this->notificationManager->notify($notification);
-			$this->sendMail($admin, $summary);
+			$this->sendMail($admin, $summary, $files);
 		}
 	}
 
 	/**
 	 * @param array{files: int, unverified: list<string>} $summary
+	 * @param array<string, list<string>> $files paths by result type
 	 */
-	private function sendMail(IUser $admin, array $summary): void {
+	private function sendMail(IUser $admin, array $summary, array $files): void {
 		$email = $admin->getEMailAddress();
 		if ($email === null || $email === '') {
 			return;
 		}
 
 		$l = $this->l10nFactory->get('core', $this->l10nFactory->getUserLanguage($admin));
+		$instanceUrl = $this->urlGenerator->getAbsoluteURL('/');
+		$instanceHost = parse_url($instanceUrl, PHP_URL_HOST) ?: $instanceUrl;
 
 		$template = $this->mailer->createEMailTemplate('core.CodeIntegrityChanged', $summary);
 		$template->setLanguage($l->getLanguageCode());
-		$template->setSubject($l->t('The code integrity check result has changed'));
+		$template->setSubject($l->t('The code integrity check result has changed on %s', [$instanceHost]));
 		$template->addHeader();
 		$template->addHeading($l->t('The code integrity check result has changed'));
-		$template->addBodyNote(implode("\n", self::formatSummary($l, $summary)), '', IEMailTemplate::NOTE_WARNING);
+		$template->addBodyText($l->t('Instance: %s', [$instanceUrl]));
+		foreach (self::formatSummary($l, ['files' => $summary['files']]) as $sentence) {
+			$template->addBodyNote($sentence, '', IEMailTemplate::NOTE_WARNING);
+		}
+
+		$typeLabels = [
+			// TRANSLATORS Heading above a list of files whose content differs from the signed release
+			'INVALID_HASH' => $l->t('Modified files'),
+			// TRANSLATORS Heading above a list of files that are part of the signed release but do not exist on the server
+			'FILE_MISSING' => $l->t('Missing files'),
+			// TRANSLATORS Heading above a list of files that exist on the server but are not part of the signed release
+			'EXTRA_FILE' => $l->t('Extra files'),
+		];
+		$listed = 0;
+		foreach ($files as $type => $paths) {
+			$paths = array_slice($paths, 0, self::MAX_MAILED_FILES - $listed);
+			if ($paths === []) {
+				break;
+			}
+			$template->addBodyText($typeLabels[$type]);
+			foreach ($paths as $path) {
+				$template->addBodyListItem($path, plainMetaInfo: false);
+			}
+			$listed += count($paths);
+		}
+		$remaining = $summary['files'] - $listed;
+		if ($remaining > 0) {
+			$template->addBodyText($l->n('And %n more file.', 'And %n more files.', $remaining));
+		}
+		foreach (self::formatSummary($l, ['unverified' => $summary['unverified']]) as $sentence) {
+			$template->addBodyNote($sentence, '', IEMailTemplate::NOTE_WARNING);
+		}
 		$template->addBodyButton(
 			$l->t('Review integrity check results'),
 			$this->urlGenerator->linkToRouteAbsolute('settings.AdminSettings.index', ['section' => 'overview']),
