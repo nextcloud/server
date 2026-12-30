@@ -588,6 +588,10 @@ class MailPluginTest extends TestCase {
 				return [];
 			});
 
+		// Without a restriction to groups there is no need to look them up
+		$this->groupManager->expects($this->never())
+			->method('getUserGroupIds');
+
 		$moreResults = $this->plugin->search($searchTerm, 2, 0, $this->searchResult);
 		$result = $this->searchResult->asArray();
 
