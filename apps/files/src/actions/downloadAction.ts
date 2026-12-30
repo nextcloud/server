@@ -7,6 +7,7 @@ import type { IFileAction, INode, IView } from '@nextcloud/files'
 import type { FileStat, ResponseDataDetailed } from 'webdav'
 
 import ArrowDownSvg from '@mdi/svg/svg/arrow-down.svg?raw'
+import { fetchRequestToken } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
@@ -132,6 +133,64 @@ async function getDirectDownloadUrl(node: INode): Promise<string | null> {
 }
 
 /**
+ * Trigger a download by submitting a POST form, so the request parameters
+ * are sent in the body and the browser streams the response to disk.
+ *
+ * The form targets a hidden iframe: an attachment response is downloaded without
+ * navigating it, while an error response loads in the iframe instead of replacing the page.
+ *
+ * @param action The url to send the form to
+ * @param fields The form fields to send
+ */
+function submitDownloadForm(action: string, fields: Record<string, string>) {
+	const iframe = document.createElement('iframe')
+	iframe.name = `download-${Date.now()}-${Math.random().toString(36).slice(2)}`
+	iframe.style.display = 'none'
+	document.body.appendChild(iframe)
+	iframe.addEventListener('load', () => {
+		if (getFrameLocation(iframe) === 'about:blank') {
+			return
+		}
+		showError(t('files', 'The requested files could not be downloaded.'))
+		logger.error('Downloading the requested files failed.', { response: iframe.contentDocument?.body?.textContent })
+		iframe.remove()
+	})
+
+	const form = document.createElement('form')
+	form.method = 'POST'
+	form.action = action
+	form.target = iframe.name
+	form.style.display = 'none'
+	for (const [name, value] of Object.entries(fields)) {
+		const input = document.createElement('input')
+		input.type = 'hidden'
+		input.name = name
+		input.value = value
+		form.appendChild(input)
+	}
+	document.body.appendChild(form)
+	try {
+		form.submit()
+	} finally {
+		form.remove()
+	}
+}
+
+/**
+ * Get the location of the document loaded in the iframe.
+ *
+ * @param iframe The iframe
+ * @return The location, or null if it is not accessible
+ */
+function getFrameLocation(iframe: HTMLIFrameElement): string | null {
+	try {
+		return iframe.contentWindow?.location.href ?? null
+	} catch {
+		return null
+	}
+}
+
+/**
  * Find the longest common path prefix of both input paths
  *
  * @param first The first path
@@ -164,6 +223,7 @@ function longestCommonPath(first: string, second: string): string {
  */
 async function downloadNodes(nodes: INode[]) {
 	let url: URL
+	let filenames: string[] | undefined
 
 	if (!nodes[0]) {
 		throw new Error('No nodes to download')
@@ -185,7 +245,6 @@ async function downloadNodes(nodes: INode[]) {
 			return
 		} else {
 			url = new URL(nodes[0].encodedSource)
-			url.searchParams.append('accept', 'zip')
 		}
 	} else {
 		url = new URL(nodes[0].encodedSource)
@@ -195,17 +254,32 @@ async function downloadNodes(nodes: INode[]) {
 		}
 		url.pathname = base
 
-		// The URL contains the path encoded so we need to decode as the query.append will re-encode it
-		const filenames = nodes.map((node) => decodeURIComponent(node.encodedSource.slice(url.href.length + 1)))
-		url.searchParams.append('accept', 'zip')
-		url.searchParams.append('files', JSON.stringify(filenames))
+		// The files are sent as JSON, so the encoded path needs to be decoded
+		filenames = nodes.map((node) => decodeURIComponent(node.encodedSource.slice(url.href.length + 1)))
 	}
 
 	if (url.pathname.at(-1) !== '/') {
 		url.pathname = `${url.pathname}/`
 	}
+	url.searchParams.append('accept', 'zip')
 
+	// try to see if the resource is still available
 	await axios.head(url.href)
+
+	if (filenames) {
+		// A form cannot retry with a new token, and an outdated one would end the session
+		const requesttoken = await fetchRequestToken()
+
+		// Pass the parameters in the body as POST requests with query parameters are not supported by all DAV plugins
+		url.search = ''
+		submitDownloadForm(url.href, {
+			accept: 'zip',
+			files: JSON.stringify(filenames),
+			requesttoken,
+		})
+		return
+	}
+
 	triggerDownload(url.href)
 }
 

@@ -388,6 +388,32 @@ class ZipFolderPluginTest extends TestCase {
 		}
 	}
 
+	public static function dataPostRequestIsNotHandled(): array {
+		return [
+			'only accept header' => [['files' => '["allowed.txt"]']],
+			'no form data' => [[]],
+			'accept is a list' => [['accept' => ['zip']]],
+			'files is a list' => [['accept' => 'zip', 'files' => ['allowed.txt']]],
+		];
+	}
+
+	/*
+	 * Tests that a POST request is left to other plugins unless its body
+	 * asks for an archive with valid parameters.
+	 */
+	#[DataProvider(methodName: 'dataPostRequestIsNotHandled')]
+	public function testPostRequestIsNotHandled(array $postData): void {
+		$plugin = $this->createPlugin(true);
+		$this->tree->method('getNodeForPath')
+			->willReturn($this->createDirectoryNode($this->createFolderNode('/user/files/folder', [])));
+		$this->eventDispatcher->expects($this->never())->method('dispatchTyped');
+
+		$request = new Request('POST', '/user/files/folder', ['Accept' => 'application/zip']);
+		$request->setPostData($postData);
+
+		$this->assertNull($plugin->handleDownload($request, $this->response));
+	}
+
 	private function createPlugin(bool $reportMissingFiles): ZipFolderPlugin {
 		$this->config->method('getSystemValueBool')
 			->with('archive_report_missing_files', true)
