@@ -8,6 +8,7 @@
 
 namespace OCP\Share;
 
+use OCP\Actor\Principal;
 use OCP\AppFramework\Attribute\Consumable;
 use OCP\Files\Folder;
 use OCP\Files\Node;
@@ -537,4 +538,16 @@ interface IManager {
 	 * @since 33.0.0
 	 */
 	public function getUsersForShare(IShare $share): iterable;
+
+	/**
+	 * Get the principal for a request authenticated by the token of a share
+	 *
+	 * The principal is always anonymous, as the token does not prove the identity of a federated user.
+	 * Its scope is the full id of the share.
+	 *
+	 * @throws \InvalidArgumentException If shares of this type are not accessed by token
+	 * @throws \UnexpectedValueException If the share has no full id, e.g. because it is not saved yet
+	 * @since 36.0.0
+	 */
+	public function getTokenPrincipal(IShare $share): Principal;
 }

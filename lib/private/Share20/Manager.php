@@ -21,6 +21,7 @@ use OCA\Files_Sharing\AppInfo\Application;
 use OCA\Files_Sharing\SharedStorage;
 use OCA\Files_Sharing\ViewOnly;
 use OCA\ShareByMail\ShareByMailProvider;
+use OCP\Actor\Principal;
 use OCP\Constants;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\Event;
@@ -2144,5 +2145,22 @@ class Manager implements IManager {
 		} else {
 			return [];
 		}
+	}
+
+	#[Override]
+	public function getTokenPrincipal(IShare $share): Principal {
+		$source = match ($share->getShareType()) {
+			IShare::TYPE_LINK,
+			IShare::TYPE_EMAIL,
+			IShare::TYPE_CIRCLE,
+			IShare::TYPE_ROOM => 'files_sharing:visitor',
+			IShare::TYPE_REMOTE,
+			IShare::TYPE_REMOTE_GROUP => 'federatedfilesharing:recipient',
+			default => throw new \InvalidArgumentException('Shares of type ' . $share->getShareType() . ' are not accessed by token'),
+		};
+
+		/** @var non-empty-string $fullId */
+		$fullId = $share->getFullId();
+		return Principal::anonymous($fullId, $source);
 	}
 }
