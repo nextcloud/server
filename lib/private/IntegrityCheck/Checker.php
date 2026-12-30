@@ -335,7 +335,7 @@ class Checker {
 		$currentInstanceHashes = $this->generateHashes($this->getFolderIterator($basePath), $basePath);
 		$differencesA = array_diff_assoc($expectedHashes, $currentInstanceHashes);
 		$differencesB = array_diff_assoc($currentInstanceHashes, $expectedHashes);
-		$differences = array_unique(array_merge($differencesA, $differencesB));
+		$differences = array_merge($differencesA, $differencesB);
 		$differenceArray = [];
 		foreach ($differences as $filename => $hash) {
 			// Check if file should not exist in the new signature table
