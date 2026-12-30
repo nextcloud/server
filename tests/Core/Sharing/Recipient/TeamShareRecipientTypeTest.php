@@ -123,8 +123,12 @@ final class TeamShareRecipientTypeTest extends TestCase {
 	/** @psalm-suppress UnevaluatedCode Test is skipped */
 	public function testValidateRecipient(): void {
 		$this->markTestSkipped('This test is broken if run together with other test suites because circles 🤷‍♀️');
-		$this->assertTrue($this->recipientType->validateRecipient($this->team1->getId()));
-		$this->assertFalse($this->recipientType->validateRecipient('invalid'));
+		$this->assertTrue($this->recipientType->validateRecipient($this->team1->getId(), null));
+		$this->assertFalse($this->recipientType->validateRecipient('invalid', null));
+	}
+
+	public function testValidateRemoteRecipient(): void {
+		$this->assertFalse($this->recipientType->validateRecipient($this->team1->getId(), 'example.com'));
 	}
 
 	public function testGetRecipients(): void {

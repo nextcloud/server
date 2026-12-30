@@ -33,7 +33,6 @@ class CalendarUnpublishedEvent extends Event {
 	}
 
 	/**
-	 * @return int
 	 * @since 20.0.0
 	 */
 	public function getCalendarId(): int {
@@ -41,7 +40,6 @@ class CalendarUnpublishedEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 20.0.0
 	 */
 	public function getCalendarData(): array {

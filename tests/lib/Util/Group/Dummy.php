@@ -23,11 +23,11 @@ class Dummy extends ABackend implements ICreateGroupBackend, IDeleteGroupBackend
 	private $groups = [];
 	/**
 	 * Try to create a new group
-	 * @param string $gid The name of the group to create
-	 * @return bool
 	 *
 	 * Tries to create a new group. If the group name already exists, false will
 	 * be returned.
+	 *
+	 * @param string $gid The name of the group to create
 	 */
 	#[\Override]
 	public function createGroup(string $gid): bool {
@@ -41,10 +41,10 @@ class Dummy extends ABackend implements ICreateGroupBackend, IDeleteGroupBackend
 
 	/**
 	 * delete a group
-	 * @param string $gid gid of the group to delete
-	 * @return bool
 	 *
 	 * Deletes a group and removes it from the group_user-table
+	 *
+	 * @param string $gid gid of the group to delete
 	 */
 	#[\Override]
 	public function deleteGroup(string $gid): bool {
@@ -75,11 +75,11 @@ class Dummy extends ABackend implements ICreateGroupBackend, IDeleteGroupBackend
 
 	/**
 	 * Add a user to a group
-	 * @param string $uid Name of the user to add to group
-	 * @param string $gid Name of the group in which add the user
-	 * @return bool
 	 *
 	 * Adds a user to a group.
+	 *
+	 * @param string $uid Name of the user to add to group
+	 * @param string $gid Name of the group in which add the user
 	 */
 	#[\Override]
 	public function addToGroup(string $uid, string $gid): bool {
@@ -97,11 +97,11 @@ class Dummy extends ABackend implements ICreateGroupBackend, IDeleteGroupBackend
 
 	/**
 	 * Removes a user from a group
-	 * @param string $uid Name of the user to remove from group
-	 * @param string $gid Name of the group from which remove the user
-	 * @return bool
 	 *
 	 * removes the user from a group.
+	 *
+	 * @param string $uid Name of the user to remove from group
+	 * @param string $gid Name of the group from which remove the user
 	 */
 	#[\Override]
 	public function removeFromGroup(string $uid, string $gid): bool {
@@ -210,7 +210,6 @@ class Dummy extends ABackend implements ICreateGroupBackend, IDeleteGroupBackend
 	 * @param string $search
 	 * @param int $limit
 	 * @param int $offset
-	 * @return int
 	 */
 	#[\Override]
 	public function countUsersInGroup(string $gid, string $search = ''): int {

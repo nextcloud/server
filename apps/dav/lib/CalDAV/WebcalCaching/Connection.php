@@ -103,7 +103,6 @@ class Connection {
 	 * 'webcal' or 'webcals' protocol scheme
 	 *
 	 * @param string $url
-	 * @return string|null
 	 */
 	private function cleanURL(string $url): ?string {
 		$parsed = parse_url($url);

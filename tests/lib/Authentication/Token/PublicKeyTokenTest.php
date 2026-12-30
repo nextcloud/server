@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Test\Authentication\Token;
 
 use OC\Authentication\Token\PublicKeyToken;
+use OC\Authentication\Token\TokenScopes;
 use OCP\Authentication\Token\IToken;
 use Test\TestCase;
 
@@ -25,6 +26,19 @@ class PublicKeyTokenTest extends TestCase {
 		$scope = [IToken::SCOPE_FILESYSTEM => true];
 		$token = new PublicKeyToken();
 		$this->assertEquals($scope, $token->getScopeAsArray());
+	}
+
+	public function testUnreadableScopeIsNotFullAccess(): void {
+		$token = PublicKeyToken::fromRow(['scope' => '{"scopes":["dav:cal']);
+
+		$this->assertSame([IToken::SCOPE_FILESYSTEM => false, TokenScopes::KEY => []], $token->getScopeAsArray());
+	}
+
+	public function testUnencodableScopeIsNotStored(): void {
+		$token = new PublicKeyToken();
+
+		$this->expectException(\JsonException::class);
+		$token->setScope([TokenScopes::KEY => ["x:\xff"]]);
 	}
 
 	public function testSetNameScrubsInvalidUtf8(): void {

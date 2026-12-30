@@ -319,8 +319,6 @@ class UserConfigTest extends TestCase {
 
 	/**
 	 * @param array $preLoading preload the 'fast' cache for a list of users)
-	 *
-	 * @return IUserConfig
 	 */
 	private function generateUserConfig(array $preLoading = []): IUserConfig {
 		$userConfig = new UserConfig(

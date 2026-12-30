@@ -130,7 +130,6 @@ class StatusService {
 	/**
 	 * @param int|null $limit
 	 * @param int|null $offset
-	 * @return array
 	 */
 	public function findAllRecentStatusChanges(?int $limit = null, ?int $offset = null): array {
 		// Return empty array if user enumeration is disabled or limited to groups
@@ -147,7 +146,6 @@ class StatusService {
 
 	/**
 	 * @param string $userId
-	 * @return UserStatus
 	 * @throws DoesNotExistException
 	 */
 	public function findByUserId(string $userId): UserStatus {
@@ -169,7 +167,6 @@ class StatusService {
 	 * @param string $status
 	 * @param int|null $statusTimestamp
 	 * @param bool $isUserDefined
-	 * @return UserStatus
 	 * @throws InvalidStatusTypeException
 	 */
 	public function setStatus(string $userId,
@@ -208,7 +205,6 @@ class StatusService {
 	 * @param string $userId
 	 * @param string $messageId
 	 * @param int|null $clearAt
-	 * @return UserStatus
 	 * @throws InvalidMessageIdException
 	 * @throws InvalidClearAtException
 	 */
@@ -353,7 +349,6 @@ class StatusService {
 	 * @param string|null $statusIcon
 	 * @param string|null $message
 	 * @param int|null $clearAt
-	 * @return UserStatus
 	 * @throws InvalidClearAtException
 	 * @throws InvalidStatusIconException
 	 * @throws StatusMessageTooLongException
@@ -400,7 +395,6 @@ class StatusService {
 
 	/**
 	 * @param string $userId
-	 * @return bool
 	 */
 	public function clearStatus(string $userId): bool {
 		try {
@@ -420,7 +414,6 @@ class StatusService {
 
 	/**
 	 * @param string $userId
-	 * @return bool
 	 */
 	public function clearMessage(string $userId): bool {
 		try {
@@ -442,7 +435,6 @@ class StatusService {
 
 	/**
 	 * @param string $userId
-	 * @return bool
 	 */
 	public function removeUserStatus(string $userId): bool {
 		try {
@@ -473,7 +465,6 @@ class StatusService {
 	 * up to date and provides translated default status if needed
 	 *
 	 * @param UserStatus $status
-	 * @return UserStatus
 	 */
 	private function processStatus(UserStatus $status): UserStatus {
 		$clearAt = $status->getClearAt();

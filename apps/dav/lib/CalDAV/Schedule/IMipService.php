@@ -89,7 +89,6 @@ class IMipService {
 	/**
 	 * @param string|null $senderName
 	 * @param string $default
-	 * @return string
 	 */
 	public function getFrom(?string $senderName, string $default): string {
 		if ($senderName === null) {
@@ -267,7 +266,6 @@ class IMipService {
 	/**
 	 * @param VEvent $vEvent
 	 * @param VEvent|null $oldVEvent
-	 * @return array
 	 */
 	public function buildBodyData(VEvent $vEvent, ?VEvent $oldVEvent): array {
 		// construct event reader
@@ -303,7 +301,6 @@ class IMipService {
 
 	/**
 	 * @param VEvent $vEvent
-	 * @return array
 	 */
 	public function buildReplyBodyData(VEvent $vEvent): array {
 		// construct event reader
@@ -330,8 +327,6 @@ class IMipService {
 	 * @since 30.0.0
 	 *
 	 * @param EventReader $er
-	 *
-	 * @return string
 	 */
 	public function generateWhenString(EventReader $er): string {
 		return match ($er->recurs()) {
@@ -346,8 +341,6 @@ class IMipService {
 	 * @since 30.0.0
 	 *
 	 * @param EventReader $er
-	 *
-	 * @return string
 	 */
 	public function generateWhenStringSingular(EventReader $er): string {
 		// initialize
@@ -462,8 +455,6 @@ class IMipService {
 	 * @since 30.0.0
 	 *
 	 * @param EventReader $er
-	 *
-	 * @return string
 	 */
 	public function generateWhenStringRecurring(EventReader $er): string {
 		return match ($er->recurringPrecision()) {
@@ -481,8 +472,6 @@ class IMipService {
 	 * @since 30.0.0
 	 *
 	 * @param EventReader $er
-	 *
-	 * @return string
 	 */
 	public function generateWhenStringRecurringDaily(EventReader $er): string {
 
@@ -532,8 +521,6 @@ class IMipService {
 	 * @since 30.0.0
 	 *
 	 * @param EventReader $er
-	 *
-	 * @return string
 	 */
 	public function generateWhenStringRecurringWeekly(EventReader $er): string {
 
@@ -587,8 +574,6 @@ class IMipService {
 	 * @since 30.0.0
 	 *
 	 * @param EventReader $er
-	 *
-	 * @return string
 	 */
 	public function generateWhenStringRecurringMonthly(EventReader $er): string {
 
@@ -656,8 +641,6 @@ class IMipService {
 	 * @since 30.0.0
 	 *
 	 * @param EventReader $er
-	 *
-	 * @return string
 	 */
 	public function generateWhenStringRecurringYearly(EventReader $er): string {
 
@@ -729,8 +712,6 @@ class IMipService {
 	 * @since 30.0.0
 	 *
 	 * @param EventReader $er
-	 *
-	 * @return string
 	 */
 	public function generateWhenStringRecurringFixed(EventReader $er): string {
 		// initialize
@@ -762,8 +743,6 @@ class IMipService {
 	 * @since 30.0.0
 	 *
 	 * @param EventReader $er
-	 *
-	 * @return string|null
 	 */
 	public function generateOccurringString(EventReader $er): ?string {
 		// initialize
@@ -934,7 +913,6 @@ class IMipService {
 
 	/**
 	 * @param VEvent $vEvent
-	 * @return array
 	 */
 	public function buildCancelledBodyData(VEvent $vEvent): array {
 		// construct event reader
@@ -1233,7 +1211,6 @@ class IMipService {
 
 	/**
 	 * @param Message $iTipMessage
-	 * @return null|Property
 	 */
 	public function getCurrentAttendee(Message $iTipMessage): ?Property {
 		/** @var VEvent $vevent */
@@ -1255,7 +1232,6 @@ class IMipService {
 	 * @param Message $iTipMessage
 	 * @param VEvent $vevent
 	 * @param int $lastOccurrence
-	 * @return string
 	 */
 	public function createInvitationToken(Message $iTipMessage, VEvent $vevent, int $lastOccurrence): string {
 		$token = $this->random->generate(60, ISecureRandom::CHAR_ALPHANUMERIC);
@@ -1407,8 +1383,6 @@ class IMipService {
 	 * Localizes week day names to another language
 	 *
 	 * @param string $value
-	 *
-	 * @return string
 	 */
 	public function localizeDayName(string $value): string {
 		return match ($value) {
@@ -1426,8 +1400,6 @@ class IMipService {
 	 * Localizes month names to another language
 	 *
 	 * @param string $value
-	 *
-	 * @return string
 	 */
 	public function localizeMonthName(string $value): string {
 		return match ($value) {
@@ -1450,8 +1422,6 @@ class IMipService {
 	 * Localizes relative position names to another language
 	 *
 	 * @param string $value
-	 *
-	 * @return string
 	 */
 	public function localizeRelativePositionName(string $value): string {
 		return match ($value) {

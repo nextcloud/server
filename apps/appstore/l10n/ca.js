@@ -40,7 +40,7 @@ OC.L10N.register(
     "Deploy Daemon" : "Dimoni de desplegament",
     "Type" : "Tipus",
     "Name" : "Nom",
-    "Display Name" : "Nom de visualització",
+    "Display Name" : "Nom visible",
     "GPUs support" : "Suport de GPU",
     "Compute device" : "Dispositiu de computació",
     "Advanced deploy options" : "Opcions de desplegament avançades",

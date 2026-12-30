@@ -29,9 +29,6 @@ class RecommendedAppsController extends Controller {
 		parent::__construct('core', $request);
 	}
 
-	/**
-	 * @return Response
-	 */
 	#[NoCSRFRequired]
 	#[FrontpageRoute(verb: 'GET', url: '/core/apps/recommended')]
 	public function index(): Response {

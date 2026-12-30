@@ -898,7 +898,6 @@ class TaskProcessingApiController extends OCSController {
 
 	/**
 	 * @param resource $data
-	 * @return int
 	 * @throws NotPermittedException
 	 */
 	private function setFileContentsInternal($data, string $ext = ''): int {
@@ -916,7 +915,6 @@ class TaskProcessingApiController extends OCSController {
 	/**
 	 * @param array $taskTypeIds
 	 * @param array $providerIds
-	 * @return array
 	 */
 	private function intersectTaskTypesAndProviders(array $taskTypeIds, array $providerIds): array {
 		$providerIdsBasedOnTaskTypesWithNull = array_unique(array_map(function ($taskTypeId) {

@@ -87,7 +87,7 @@ class TokenScopes {
 			throw new \InvalidArgumentException('Too many scopes');
 		}
 		foreach ($scopes as $scope) {
-			if (!is_string($scope) || $scope === '' || strlen($scope) > self::MAX_SCOPE_LENGTH) {
+			if (!is_string($scope) || $scope === '' || strlen($scope) > self::MAX_SCOPE_LENGTH || !mb_check_encoding($scope, 'UTF-8')) {
 				throw new \InvalidArgumentException('Invalid scope');
 			}
 			// A scope without a colon grants a whole app

@@ -52,7 +52,6 @@ class Event extends Base {
 
 	/**
 	 * @param array $eventData
-	 * @return array
 	 */
 	protected function generateObjectParameter(array $eventData, string $affectedUser): array {
 		if (!isset($eventData['id']) || !isset($eventData['name'])) {

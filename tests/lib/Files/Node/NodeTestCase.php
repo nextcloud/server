@@ -133,9 +133,6 @@ abstract class NodeTestCase extends \Test\TestCase {
 	 */
 	abstract protected function getNonExistingNodeClass(): string;
 
-	/**
-	 * @return string
-	 */
 	abstract protected function getViewDeleteMethod(): string;
 
 	protected function getMockStorage(): IStorage&MockObject {

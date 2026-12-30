@@ -2,7 +2,7 @@ OC.L10N.register(
     "files_versions",
     {
     "Block file versioning" : "Blockera skapandet av filversioner",
-    "Automatic tag based blocking of file version creation." : "Automatisk blockering av skapandet av filversioner baserad på taggar.",
+    "Automatic tag based blocking of file version creation." : "Blockera automatiskt skapandet av filversioner utifrån taggar.",
     "No rule given" : "Ingen regel angiven",
     "A new version is created" : "En ny version skapas",
     "Versions" : "Versioner",
@@ -12,7 +12,7 @@ OC.L10N.register(
     "Initial version" : "Första versionen",
     "You" : "Du",
     "Actions for version from {versionHumanExplicitDate}" : "Åtgärder för version från {versionHumanExplicitDate}",
-    "Name this version" : "Namnge den här versionen",
+    "Name this version" : "Ge den här versionen ett namn",
     "Edit version name" : "Ändra namnet på versionen",
     "Compare to current version" : "Jämför med den aktuella versionen",
     "Restore version" : "Återställ version",

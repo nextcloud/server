@@ -176,8 +176,6 @@ class TimeZoneFactory {
 	 * @since 31.0.0
 	 *
 	 * @param string $name time zone name
-	 *
-	 * @return bool
 	 */
 	public static function isMS(string $name): bool {
 		return isset(self::MS2IANA[$name]);
@@ -202,8 +200,6 @@ class TimeZoneFactory {
 	 * @since 31.0.0
 	 *
 	 * @param string $name time zone name
-	 *
-	 * @return DateTimeZone|null
 	 */
 	public function fromName(string $name): ?DateTimeZone {
 		// if zone name is MS convert to IANA, otherwise just assume the zone is IANA

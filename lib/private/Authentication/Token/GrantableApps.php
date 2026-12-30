@@ -23,7 +23,7 @@ class GrantableApps {
 	 *
 	 * AppAPI and Assistant hand work to ExApps, which call back as the user without the app password's scopes
 	 */
-	private const EXCLUDED = ['app_api', 'assistant', 'calendar', 'contacts', 'dav', 'files', 'files_sharing', 'files_trashbin', 'files_versions', 'notifications', 'tasks'];
+	private const EXCLUDED = ['app_api', 'assistant', 'calendar', 'contacts', 'dav', 'files', 'files_sharing', 'files_trashbin', 'files_versions', 'notifications', 'sharing', 'tasks'];
 
 	public function __construct(
 		private IAppManager $appManager,

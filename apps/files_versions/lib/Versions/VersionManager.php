@@ -52,7 +52,6 @@ class VersionManager implements IVersionManager, IDeletableVersionBackend, INeed
 
 	/**
 	 * @param IStorage $storage
-	 * @return IVersionBackend
 	 * @throws BackendNotFoundException
 	 */
 	#[\Override]
@@ -195,7 +194,6 @@ class VersionManager implements IVersionManager, IDeletableVersionBackend, INeed
 	 * to let them handle the conflict.
 	 *
 	 * @param callable $callback function to run with app locks handled
-	 * @return bool|null
 	 * @throws ManuallyLockedException
 	 *
 	 */

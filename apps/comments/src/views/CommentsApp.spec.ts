@@ -94,3 +94,33 @@ describe('CommentsApp read marker', () => {
 		expect(markCommentsAsRead).not.toHaveBeenCalled()
 	})
 })
+
+describe('CommentsApp loading', () => {
+	beforeEach(() => {
+		getComments.mockReset()
+		markCommentsAsRead.mockReset()
+	})
+
+	it('does not show an error when a pending request is replaced by a new one', async () => {
+		getComments.mockImplementationOnce((_data, { signal }: { signal: AbortSignal }) => new Promise((_resolve, reject) => {
+			signal.addEventListener('abort', () => reject(signal.reason))
+		}))
+		getComments.mockResolvedValueOnce({ data: [] })
+		const wrapper = mountCommentsApp()
+
+		await wrapper.vm.update(42)
+		await flushPromises()
+
+		expect(getComments).toHaveBeenCalledTimes(2)
+		expect(wrapper.find('.comments__error').exists()).toBe(false)
+		expect(wrapper.find('.comments__empty').exists()).toBe(true)
+	})
+
+	it('shows an error when the comments could not be loaded', async () => {
+		getComments.mockRejectedValue(new Error('Network error'))
+		const wrapper = mountCommentsApp()
+		await flushPromises()
+
+		expect(wrapper.find('.comments__error').exists()).toBe(true)
+	})
+})

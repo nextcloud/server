@@ -151,7 +151,6 @@ EOF;
 
 	/**
 	 * @param string $user
-	 * @return null|array
 	 */
 	public function getStatusList(string $user): ?array {
 		$fullUrl = $this->baseUrl . "v{$this->apiVersion}.php/apps/user_status/api/v1/statuses";

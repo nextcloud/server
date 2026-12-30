@@ -31,7 +31,6 @@ class Util {
 	/**
 	 * Should we invert the text on this background color?
 	 * @param string $color rgb color value
-	 * @return bool
 	 */
 	public function invertTextColor(string $color): bool {
 		return $this->colorContrast($color, '#ffffff') < 4.5;
@@ -49,7 +48,6 @@ class Util {
 	/**
 	 * Is this color too bright ?
 	 * @param string $color rgb color value
-	 * @return bool
 	 */
 	public function isBrightColor(string $color): bool {
 		$l = $this->calculateLuma($color);
@@ -148,7 +146,6 @@ class Util {
 
 	/**
 	 * @param string $color rgb color value
-	 * @return float
 	 */
 	public function calculateLuminance(string $color): float {
 		[$red, $green, $blue] = $this->hexToRGB($color);
@@ -160,7 +157,6 @@ class Util {
 	 * Calculate the Luma according to WCAG 2
 	 * http://www.w3.org/TR/WCAG20/#relativeluminancedef
 	 * @param string $color rgb color value
-	 * @return float
 	 */
 	public function calculateLuma(string $color): float {
 		$rgb = $this->hexToRGB($color);

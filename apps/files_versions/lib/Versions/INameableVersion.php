@@ -17,7 +17,6 @@ interface INameableVersion {
 	/**
 	 * Get the user created label
 	 * @deprecated 29.0.0
-	 * @return string
 	 * @since 26.0.0
 	 */
 	public function getLabel(): string;

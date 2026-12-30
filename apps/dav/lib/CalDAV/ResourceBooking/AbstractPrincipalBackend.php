@@ -187,7 +187,6 @@ abstract class AbstractPrincipalBackend implements BackendInterface {
 	/**
 	 * @param string $path
 	 * @param PropPatch $propPatch
-	 * @return int
 	 */
 	#[\Override]
 	public function updatePrincipal($path, PropPatch $propPatch): int {
@@ -296,7 +295,6 @@ abstract class AbstractPrincipalBackend implements BackendInterface {
 
 	/**
 	 * @param string $key
-	 * @return IQueryBuilder
 	 */
 	private function getMetadataQuery(string $key): IQueryBuilder {
 		$query = $this->db->getQueryBuilder();
@@ -393,7 +391,6 @@ abstract class AbstractPrincipalBackend implements BackendInterface {
 	/**
 	 * @param string $uri
 	 * @param string $principalPrefix
-	 * @return null|string
 	 * @throws Exception
 	 */
 	#[\Override]
@@ -473,7 +470,6 @@ abstract class AbstractPrincipalBackend implements BackendInterface {
 	/**
 	 * @param array $row
 	 * @param array $userGroups
-	 * @return bool
 	 */
 	private function isAllowedToAccessResource(array $row, array $userGroups): bool {
 		if (!isset($row['group_restrictions'])

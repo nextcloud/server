@@ -26,9 +26,10 @@ final class TokenShareRecipientTypeTest extends TestCase {
 	}
 
 	public function testValidateRecipient(): void {
-		$this->assertTrue($this->recipientType->validateRecipient(str_repeat('a', 32)));
-		$this->assertFalse($this->recipientType->validateRecipient(str_repeat('a', 32 - 1)));
-		$this->assertTrue($this->recipientType->validateRecipient(str_repeat('a', 255)));
-		$this->assertFalse($this->recipientType->validateRecipient(str_repeat('a', 255 + 1)));
+		$this->assertTrue($this->recipientType->validateRecipient(str_repeat('a', 32), null));
+		$this->assertFalse($this->recipientType->validateRecipient(str_repeat('a', 32 - 1), null));
+		$this->assertTrue($this->recipientType->validateRecipient(str_repeat('a', 255), null));
+		$this->assertFalse($this->recipientType->validateRecipient(str_repeat('a', 255 + 1), null));
+		$this->assertFalse($this->recipientType->validateRecipient(str_repeat('a', 32), 'example.com'));
 	}
 }

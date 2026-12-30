@@ -16,6 +16,7 @@ use NCU\Sharing\ISharingManager;
 use NCU\Sharing\Recipient\AShareRecipientTypeSearchCollaborator;
 use NCU\Sharing\Recipient\ShareRecipient;
 use NCU\Sharing\Recipient\TShareRecipientTypeDisplayNameAddressBook;
+use NCU\Sharing\Recipient\TShareRecipientTypeValidateRemote;
 use NCU\Sharing\ShareAccessContext;
 use OC\Core\AppInfo\Application;
 use OCP\EventDispatcher\Event;
@@ -26,6 +27,7 @@ use OCP\IDBConnection;
 use OCP\IGroupManager;
 use OCP\Interaction\InteractionReceiver;
 use OCP\Interaction\Receivers\GroupReceiver;
+use OCP\Interaction\Receivers\RemoteGroupReceiver;
 use OCP\IUser;
 use OCP\L10N\IFactory;
 use OCP\Share\IShare;
@@ -35,6 +37,7 @@ use OCP\Share\IShare;
  */
 final class GroupShareRecipientType extends AShareRecipientTypeSearchCollaborator implements IEventListener {
 	use TShareRecipientTypeDisplayNameAddressBook;
+	use TShareRecipientTypeValidateRemote;
 
 	public function __construct(
 		IEventDispatcher $eventDispatcher,
@@ -50,7 +53,11 @@ final class GroupShareRecipientType extends AShareRecipientTypeSearchCollaborato
 	}
 
 	#[\Override]
-	public function validateRecipient(string $recipient): bool {
+	public function validateRecipient(string $recipient, ?string $instance): bool {
+		if ($instance !== null) {
+			return $this->validateRemoteRecipient($recipient, $instance);
+		}
+
 		return $this->groupManager->groupExists($recipient);
 	}
 
@@ -88,7 +95,11 @@ final class GroupShareRecipientType extends AShareRecipientTypeSearchCollaborato
 	}
 
 	#[\Override]
-	public function getRecipientInteractionReceiver(string $recipient): InteractionReceiver {
+	public function getRecipientInteractionReceiver(string $recipient, ?string $instance): InteractionReceiver {
+		if ($instance !== null) {
+			return new RemoteGroupReceiver($recipient . '@' . $instance);
+		}
+
 		return new GroupReceiver($recipient);
 	}
 

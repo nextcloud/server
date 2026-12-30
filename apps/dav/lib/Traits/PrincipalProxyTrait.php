@@ -184,7 +184,6 @@ trait PrincipalProxyTrait {
 
 	/**
 	 * @param string $principalUri
-	 * @return bool
 	 */
 	private function isProxyPrincipal(string $principalUri):bool {
 		[$realPrincipalUri, $proxy] = \Sabre\Uri\split($principalUri);
@@ -203,7 +202,6 @@ trait PrincipalProxyTrait {
 
 	/**
 	 * @param string $principalUri
-	 * @return bool
 	 */
 	private function isReadProxyPrincipal(string $principalUri):bool {
 		[, $proxy] = \Sabre\Uri\split($principalUri);
@@ -212,7 +210,6 @@ trait PrincipalProxyTrait {
 
 	/**
 	 * @param string $principalUri
-	 * @return bool
 	 */
 	private function isWriteProxyPrincipal(string $principalUri):bool {
 		[, $proxy] = \Sabre\Uri\split($principalUri);
@@ -221,7 +218,6 @@ trait PrincipalProxyTrait {
 
 	/**
 	 * @param string $principalUri
-	 * @return string
 	 */
 	private function getPrincipalUriFromProxyPrincipal(string $principalUri):string {
 		[$realPrincipalUri, ] = \Sabre\Uri\split($principalUri);

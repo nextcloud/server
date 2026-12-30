@@ -1115,7 +1115,6 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 	 * @param mixed $addressBookId
 	 * @param string $objectUri
 	 * @param int $operation 1 = add, 2 = modify, 3 = delete
-	 * @return void
 	 */
 	protected function addChange(int $addressBookId, string $objectUri, int $operation): void {
 		$this->atomic(function () use ($addressBookId, $objectUri, $operation): void {
@@ -1245,7 +1244,6 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 	 * @param string $pattern
 	 * @param array $searchProperties
 	 * @param array $options
-	 * @return array
 	 */
 	public function searchPrincipalUri(string $principalUri,
 		string $pattern,
@@ -1275,7 +1273,6 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 	 *   until?: DateTimeFilter|null,
 	 *   person?: string
 	 * } $options
-	 * @return array
 	 */
 	private function searchByAddressBookIds(
 		array $addressBookIds,

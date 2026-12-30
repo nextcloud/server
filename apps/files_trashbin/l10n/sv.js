@@ -10,7 +10,7 @@ OC.L10N.register(
     "Not enough free space to restore the file/folder" : "Det finns inte tillräckligt med ledigt utrymme för att återställa filen eller mappen",
     "Empty deleted files" : "Töm papperskorgen",
     "Confirm permanent deletion" : "Bekräfta permanent radering",
-    "Are you sure you want to permanently delete all files and folders in the trash? This cannot be undone." : "Är du säker på att du vill radera alla filer och mappar i papperskorgen permanent? Åtgärden kan inte ångras.",
+    "Are you sure you want to permanently delete all files and folders in the trash? This cannot be undone." : "Är du säker på att du vill ta bort alla filer och mappar i papperskorgen permanent? Åtgärden kan inte ångras.",
     "Cancel" : "Avbryt",
     "Original location" : "Ursprunglig plats",
     "Deleted by" : "Borttagen av",
@@ -23,7 +23,7 @@ OC.L10N.register(
     "List of files that have been deleted." : "Lista över filer som har tagits bort.",
     "No deleted files" : "Inga borttagna filer",
     "Files and folders you have deleted will show up here" : "Filer och mappar som du har tagit bort visas här",
-    "All files have been permanently deleted" : "Alla filer har raderats permanent",
+    "All files have been permanently deleted" : "Alla filer har tagits bort permanent",
     "Failed to empty deleted files" : "Det gick inte att tömma papperskorgen"
 },
 "nplurals=2; plural=(n != 1);");

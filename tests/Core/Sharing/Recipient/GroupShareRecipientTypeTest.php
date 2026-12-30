@@ -25,10 +25,13 @@ use OCP\Federation\ICloudFederationProviderManager;
 use OCP\IDBConnection;
 use OCP\IGroup;
 use OCP\IGroupManager;
+use OCP\Interaction\Receivers\GroupReceiver;
+use OCP\Interaction\Receivers\RemoteGroupReceiver;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Test\TestCase;
 
@@ -106,8 +109,43 @@ final class GroupShareRecipientTypeTest extends TestCase {
 	}
 
 	public function testValidateRecipient(): void {
-		$this->assertTrue($this->recipientType->validateRecipient('group1'));
-		$this->assertFalse($this->recipientType->validateRecipient('invalid'));
+		$this->assertTrue($this->recipientType->validateRecipient('group1', null));
+		$this->assertFalse($this->recipientType->validateRecipient('invalid', null));
+	}
+
+	/**
+	 * @return list<array{non-empty-string, non-empty-string, bool}>
+	 */
+	public static function dataValidateRemoteRecipient(): array {
+		return [
+			['unknown', 'https://example.com', true],
+			['unknown', 'example.com', true],
+			['group1', 'example.com', true],
+			['unknown/x', 'example.com', false],
+			['unknown:x', 'example.com', false],
+			['unknown', '@', false],
+			['unknown', 'localhost', false],
+			['unknown', 'https://localhost', false],
+			['unknown', 'http://localhost', false],
+			['unknown', 'LOCALHOST', false],
+			['unknown', 'localhost/', false],
+		];
+	}
+
+	#[DataProvider(methodName: 'dataValidateRemoteRecipient')]
+	public function testValidateRemoteRecipient(string $recipient, string $instance, bool $expected): void {
+		/** @psalm-suppress ArgumentTypeCoercion */
+		$this->assertSame($expected, $this->recipientType->validateRecipient($recipient, $instance));
+	}
+
+	public function testGetRecipientInteractionReceiver(): void {
+		$receiver = $this->recipientType->getRecipientInteractionReceiver('group1', null);
+		$this->assertInstanceOf(GroupReceiver::class, $receiver);
+		$this->assertSame('group1', $receiver->getID());
+
+		$receiver = $this->recipientType->getRecipientInteractionReceiver('group1', 'example.com');
+		$this->assertInstanceOf(RemoteGroupReceiver::class, $receiver);
+		$this->assertSame('group1@example.com', $receiver->getID());
 	}
 
 	public function testGetRecipients(): void {

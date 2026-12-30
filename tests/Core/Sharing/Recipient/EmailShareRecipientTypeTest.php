@@ -59,11 +59,12 @@ final class EmailShareRecipientTypeTest extends TestCase {
 	}
 
 	public function testValidateRecipient(): void {
-		$this->assertTrue($this->recipientType->validateRecipient('example@example.com'));
-		$this->assertFalse($this->recipientType->validateRecipient('example'));
-		$this->assertFalse($this->recipientType->validateRecipient('example@example'));
-		$this->assertFalse($this->recipientType->validateRecipient('example.com'));
-		$this->assertFalse($this->recipientType->validateRecipient('@'));
+		$this->assertTrue($this->recipientType->validateRecipient('example@example.com', null));
+		$this->assertFalse($this->recipientType->validateRecipient('example', null));
+		$this->assertFalse($this->recipientType->validateRecipient('example@example', null));
+		$this->assertFalse($this->recipientType->validateRecipient('example.com', null));
+		$this->assertFalse($this->recipientType->validateRecipient('@', null));
+		$this->assertFalse($this->recipientType->validateRecipient('example@example.com', 'example.com'));
 	}
 
 	public function testGetRecipientDisplayName(): void {

@@ -80,7 +80,6 @@ class RefreshWebcalJob extends Job {
 	 * get total number of seconds from DateInterval object
 	 *
 	 * @param DateInterval $interval
-	 * @return int
 	 */
 	private function getIntervalFromDateInterval(DateInterval $interval):int {
 		return $interval->s

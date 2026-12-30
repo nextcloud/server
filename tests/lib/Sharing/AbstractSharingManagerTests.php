@@ -1108,6 +1108,32 @@ abstract class AbstractSharingManagerTests extends TestCase {
 		$eventDispatcher->removeListener(RestrictInteractionEvent::class, $listener);
 	}
 
+	/**
+	 * @return list<array{ShareRecipient, non-empty-string}>
+	 */
+	public static function dataAddShareRecipientInvalid(): array {
+		return [
+			[new ShareRecipient(TestShareRecipientType1::class, 'invalid', null), 'The recipient does not exist.'],
+			[new ShareRecipient(TestShareRecipientType1::class, 'invalid', 'https://example.com'), 'The recipient is not a valid Federated Cloud ID.'],
+		];
+	}
+
+	#[DataProvider(methodName: 'dataAddShareRecipientInvalid')]
+	public function testAddShareRecipientInvalid(ShareRecipient $recipient, string $hint): void {
+		$accessContext = new ShareAccessContext($this->owner);
+
+		$this->dbConnection->beginTransaction();
+		$share = $this->manager->createShare($accessContext);
+		$this->dbConnection->commit();
+
+		try {
+			$this->addShareRecipient($accessContext, $share, $recipient);
+			$this->fail('Invalid recipient added.');
+		} catch (HintException $hintException) {
+			$this->assertEquals($hint, $hintException->getHint());
+		}
+	}
+
 	public function testAddShareRecipientByRemoteInitiator(): void {
 		$accessContext = new ShareAccessContext($this->owner);
 

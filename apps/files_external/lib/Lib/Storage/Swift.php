@@ -552,7 +552,6 @@ class Swift extends Common {
 	/**
 	 * Returns the initialized object store container.
 	 *
-	 * @return Container
 	 * @throws StorageAuthException
 	 * @throws StorageNotAvailableException
 	 */

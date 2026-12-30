@@ -39,7 +39,6 @@ class Notifier implements INotifier {
 	/**
 	 * Identifier of the notifier, only use [a-z0-9_]
 	 *
-	 * @return string
 	 * @since 17.0.0
 	 */
 	#[\Override]
@@ -50,7 +49,6 @@ class Notifier implements INotifier {
 	/**
 	 * Human readable name describing the notifier
 	 *
-	 * @return string
 	 * @since 17.0.0
 	 */
 	#[\Override]
@@ -61,7 +59,6 @@ class Notifier implements INotifier {
 	/**
 	 * @param INotification $notification
 	 * @param string $languageCode The code of the language that should be used to prepare the notification
-	 * @return INotification
 	 * @throws UnknownNotificationException
 	 */
 	#[\Override]
@@ -174,7 +171,6 @@ class Notifier implements INotifier {
 	 * Try to find the user in the contacts
 	 *
 	 * @param ICloudId $cloudId
-	 * @return string
 	 */
 	protected function getDisplayName(ICloudId $cloudId): string {
 		$server = $cloudId->getRemote();

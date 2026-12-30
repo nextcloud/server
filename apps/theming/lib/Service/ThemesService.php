@@ -128,8 +128,6 @@ class ThemesService {
 	/**
 	 * Check whether a theme is enabled or not
 	 * for the logged-in user
-	 *
-	 * @return bool
 	 */
 	public function isEnabled(ITheme $theme): bool {
 		$user = $this->userSession->getUser();
