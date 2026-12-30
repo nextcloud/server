@@ -116,7 +116,8 @@ export function interceptRequests() {
 				options = {}
 			}
 			if (!options.headers) {
-				options.headers = new Headers()
+				// Headers in the options replace the headers of a Request object, so they need to be kept
+				options.headers = new Headers(resource.headers)
 			}
 
 			if (options.headers instanceof Headers && !options.headers.has('X-Requested-With')) {
