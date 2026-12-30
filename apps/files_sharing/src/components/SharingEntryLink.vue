@@ -312,6 +312,7 @@ export default {
 		CheckIcon,
 		CloseIcon,
 		PlusIcon,
+		SharingEntryQuickShareSelect,
 		ShareQRCode: defineAsyncComponent(() => import('./ShareQRCode.vue')),
 		ShareExpiryTime,
 		SidebarTabExternalActionLegacy,
