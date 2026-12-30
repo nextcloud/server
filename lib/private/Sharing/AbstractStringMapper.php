@@ -22,10 +22,10 @@ abstract class AbstractStringMapper {
 	private bool $loaded = false;
 
 	public function __construct(
-		private readonly IDBConnection $connection,
-		private readonly string $mappingTable,
-		private readonly string $stringColumn,
-		private readonly string $idColumn,
+		protected readonly IDBConnection $connection,
+		protected readonly string $mappingTable,
+		protected readonly string $stringColumn,
+		protected readonly string $idColumn,
 	) {
 	}
 
@@ -71,7 +71,7 @@ abstract class AbstractStringMapper {
 		return null;
 	}
 
-	private function loadFromDbById(int $id): ?string {
+	protected function loadFromDbById(int $id): ?string {
 		$query = $this->connection->getTypedQueryBuilder();
 		$query->selectColumns($this->idColumn, $this->stringColumn)
 			->from($this->mappingTable)
