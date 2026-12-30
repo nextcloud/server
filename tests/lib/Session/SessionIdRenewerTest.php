@@ -202,6 +202,37 @@ final class SessionIdRenewerTest extends TestCase {
 		$this->assertFalse((new SessionIdRenewer($this->userSession, $provider, $this->lockingProvider))->renewSessionId());
 	}
 
+	public static function missingTokenData(): array {
+		return [
+			'another request moved the token' => ['appPassword' => null, 'expected' => false],
+			'login with an app password' => ['appPassword' => 'app-password', 'expected' => true],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'missingTokenData')]
+	public function testOpenSessionOfAUserWithoutToken(?string $appPassword, bool $expected): void {
+		$this->userSession->method('getUser')
+			->willReturn($this->createMock(IUser::class));
+		$this->session->method('reopen')
+			->willReturn(false);
+		$this->session->method('get')
+			->willReturnMap([
+				['user_id', 'renew-user'],
+				['app_password', $appPassword],
+			]);
+		$this->session->expects($expected ? $this->once() : $this->never())
+			->method('regenerateId')
+			->willReturnCallback(function (): void {
+				$this->currentId = self::NEW_ID;
+			});
+		$provider = $this->createMock(IProvider::class);
+		$provider->method('getToken')
+			->with(self::OLD_ID, false)
+			->willThrowException(new InvalidTokenException());
+
+		$this->assertSame($expected, (new SessionIdRenewer($this->userSession, $provider, $this->lockingProvider))->renewSessionId());
+	}
+
 	public static function openSessionData(): array {
 		return [
 			'session is closed' => ['open' => false],

@@ -111,9 +111,9 @@ class Manager implements IProvider, OCPIProvider {
 	 * @return OCPIToken
 	 */
 	#[\Override]
-	public function getToken(string $tokenId): OCPIToken {
+	public function getToken(string $tokenId, bool $allowReadFromCache = true): OCPIToken {
 		try {
-			return $this->publicKeyTokenProvider->getToken($tokenId);
+			return $this->publicKeyTokenProvider->getToken($tokenId, $allowReadFromCache);
 		} catch (WipeTokenException $e) {
 			throw $e;
 		} catch (ExpiredTokenException $e) {

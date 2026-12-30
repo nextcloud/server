@@ -12,6 +12,7 @@ namespace OC\Session;
 use OC\Authentication\Token\IProvider;
 use OC\User\Session as UserSession;
 use OCP\Authentication\Exceptions\InvalidTokenException;
+use OCP\Authentication\Token\IToken;
 use OCP\ISession;
 use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
@@ -45,7 +46,8 @@ final readonly class SessionIdRenewer implements ISessionIdRenewer {
 		$reopened = false;
 		try {
 			$reopened = $session->reopen();
-			return !$this->wasReplaced($session) && $this->moveToNewId($session);
+			$token = $this->findToken($session->getId());
+			return !$this->wasReplaced($session, $token) && $this->moveToNewId($session, $token);
 		} finally {
 			if ($reopened) {
 				$session->close();
@@ -54,24 +56,30 @@ final readonly class SessionIdRenewer implements ISessionIdRenewer {
 		}
 	}
 
+	private function findToken(string $sessionId): ?IToken {
+		try {
+			return $this->tokenProvider->getToken($sessionId, allowReadFromCache: false);
+		} catch (InvalidTokenException) {
+			return null;
+		}
+	}
+
 	/**
 	 * Whether another request renewed or ended the session of the current user
+	 *
+	 * A session that was open already may still hold the data from before that. It has no auth token
+	 * any more then, which only a login with an app password can do without.
 	 */
-	private function wasReplaced(ISession $session): bool {
-		return $this->userSession->getUser() !== null && $session->get('user_id') === null;
+	private function wasReplaced(ISession $session, ?IToken $token): bool {
+		return $this->userSession->getUser() !== null
+			&& ($session->get('user_id') === null || ($token === null && $session->get('app_password') === null));
 	}
 
 	/**
 	 * Give the session a new id and continue with the data that is stored under it
 	 */
-	private function moveToNewId(ISession $session): bool {
+	private function moveToNewId(ISession $session, ?IToken $token): bool {
 		$oldId = $session->getId();
-		try {
-			$token = $this->tokenProvider->getToken($oldId);
-		} catch (InvalidTokenException) {
-			$token = null;
-		}
-
 		$session->close();
 		$session->regenerateId(true, false);
 		$session->close();
