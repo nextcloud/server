@@ -28,6 +28,7 @@ use OCP\AppFramework\Db\TTransactional;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Authentication\Exceptions\ExpiredTokenException;
 use OCP\Authentication\Exceptions\InvalidTokenException;
+use OCP\Authentication\Exceptions\WipeTokenException;
 use OCP\DB\Exception;
 use OCP\EventDispatcher\GenericEvent;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -360,11 +361,20 @@ class Session implements IUserSession, Emitter {
 	 */
 	protected function loginWithCredentials(string $uid, string $password): bool {
 		$this->session->regenerateId();
-		$dbToken = $this->validateToken($password, $uid);
-		if ($dbToken !== null) {
-			return $this->loginWithToken($dbToken, $this->getTokenLoginPassword($dbToken, $password));
+		try {
+			$dbToken = $this->tokenProvider->getToken($password);
+		} catch (ExpiredTokenException|WipeTokenException) {
+			// A token that can no longer be used is never a login password
+			return false;
+		} catch (InvalidTokenException) {
+			return $this->loginWithPassword($uid, $password);
 		}
-		return $this->loginWithPassword($uid, $password);
+
+		// Retrying a rejected token as password would only add a failed login at the user backend
+		if (!$this->isTokenUsable($dbToken, $password, $uid)) {
+			return false;
+		}
+		return $this->loginWithToken($dbToken, $this->getTokenLoginPassword($dbToken, $password));
 	}
 
 	/**
@@ -842,12 +852,24 @@ class Session implements IUserSession, Emitter {
 			return null;
 		}
 
+		return $this->isTokenUsable($dbToken, $token, $user, $checkOwner) ? $dbToken : null;
+	}
+
+	/**
+	 * Performs login name, owner, password and user-enabled checks on a loaded token
+	 *
+	 * Invalidates the token if checks fail
+	 *
+	 * @param ?string $user The login name
+	 * @param bool $checkOwner Whether the token must belong to the session user
+	 */
+	private function isTokenUsable(\OCP\Authentication\Token\IToken $dbToken, #[\SensitiveParameter] string $token, ?string $user = null, bool $checkOwner = false): bool {
 		if (!is_null($user) && !$this->validateTokenLoginName($user, $dbToken)) {
-			return null;
+			return false;
 		}
 
 		if ($checkOwner && !$this->validateTokenOwner($dbToken)) {
-			return null;
+			return false;
 		}
 
 		$reason = [];
@@ -858,7 +880,7 @@ class Session implements IUserSession, Emitter {
 				'token name' => $dbToken->getName(),
 				...$reason,
 			]);
-			return null;
+			return false;
 		}
 
 		// Update token scope
@@ -866,7 +888,7 @@ class Session implements IUserSession, Emitter {
 
 		$this->tokenProvider->updateTokenActivity($dbToken);
 
-		return $dbToken;
+		return true;
 	}
 
 	/**
