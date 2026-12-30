@@ -13,10 +13,15 @@ use OC\Authentication\Exceptions\InvalidTokenException;
 use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\PublicKeyToken;
 use OC\Authentication\Token\PublicKeyTokenProvider;
+use OC\Session\CryptoSessionData;
+use OC\Session\Memory;
 use OC\Session\SessionIdRenewer;
 use OC\User\Session as UserSession;
 use OCP\Authentication\Token\IToken;
 use OCP\ISession;
+use OCP\IUser;
+use OCP\Lock\ILockingProvider;
+use OCP\Security\ICrypto;
 use OCP\Server;
 use OCP\Session\Exceptions\SessionNotAvailableException;
 use OCP\Session\ISessionIdRenewer;
@@ -30,6 +35,7 @@ final class SessionIdRenewerTest extends TestCase {
 
 	private UserSession&MockObject $userSession;
 	private ISession&MockObject $session;
+	private ILockingProvider $lockingProvider;
 	private string $currentId = self::OLD_ID;
 
 	#[\Override]
@@ -43,6 +49,7 @@ final class SessionIdRenewerTest extends TestCase {
 		$this->userSession = $this->createMock(UserSession::class);
 		$this->userSession->method('getSession')
 			->willReturn($this->session);
+		$this->lockingProvider = Server::get(ILockingProvider::class);
 	}
 
 	#[\Override]
@@ -74,7 +81,7 @@ final class SessionIdRenewerTest extends TestCase {
 			->method('renewMagicSessionId')
 			->with(self::OLD_ID);
 
-		$this->assertTrue((new SessionIdRenewer($this->userSession, $provider))->renewSessionId());
+		$this->assertTrue((new SessionIdRenewer($this->userSession, $provider, $this->lockingProvider))->renewSessionId());
 
 		$renewed = $provider->getToken(self::NEW_ID);
 		$this->assertSame($token->getId(), $renewed->getId());
@@ -113,7 +120,7 @@ final class SessionIdRenewerTest extends TestCase {
 				$calls[] = 'cookie';
 			});
 
-		(new SessionIdRenewer($this->userSession, $provider))->renewSessionId();
+		(new SessionIdRenewer($this->userSession, $provider, $this->lockingProvider))->renewSessionId();
 
 		$this->assertSame(['rotate', 'forget', 'cookie'], $calls);
 	}
@@ -127,7 +134,7 @@ final class SessionIdRenewerTest extends TestCase {
 		$provider->expects($this->never())->method('invalidateToken');
 		$this->userSession->expects($this->never())->method('renewMagicSessionId');
 
-		$this->assertTrue((new SessionIdRenewer($this->userSession, $provider))->renewSessionId());
+		$this->assertTrue((new SessionIdRenewer($this->userSession, $provider, $this->lockingProvider))->renewSessionId());
 
 		$this->assertSame(self::NEW_ID, $this->currentId);
 	}
@@ -140,7 +147,7 @@ final class SessionIdRenewerTest extends TestCase {
 			->with(true, false);
 		$this->userSession->expects($this->never())->method('renewMagicSessionId');
 
-		$this->assertFalse((new SessionIdRenewer($this->userSession, $provider))->renewSessionId());
+		$this->assertFalse((new SessionIdRenewer($this->userSession, $provider, $this->lockingProvider))->renewSessionId());
 
 		$kept = $provider->getToken(self::OLD_ID);
 		$this->assertSame($token->getId(), $kept->getId());
@@ -158,7 +165,96 @@ final class SessionIdRenewerTest extends TestCase {
 		$provider->expects($this->never())->method('invalidateToken');
 		$this->userSession->expects($this->never())->method('renewMagicSessionId');
 
-		$this->assertTrue((new SessionIdRenewer($this->userSession, $provider))->renewSessionId());
+		$this->assertTrue((new SessionIdRenewer($this->userSession, $provider, $this->lockingProvider))->renewSessionId());
+	}
+
+	public function testOnlyOneOfTwoOverlappingRequestsRenewsTheId(): void {
+		$provider = $this->createMock(IProvider::class);
+		$provider->method('getToken')
+			->willReturn($this->createMock(PublicKeyToken::class));
+		$provider->expects($this->once())->method('rotate');
+		$renewer = new SessionIdRenewer($this->userSession, $provider, $this->lockingProvider);
+		$overlapping = null;
+		$this->session->expects($this->once())
+			->method('regenerateId')
+			->willReturnCallback(function () use ($renewer, &$overlapping): void {
+				$overlapping = $renewer->renewSessionId();
+				$this->currentId = self::NEW_ID;
+			});
+
+		$this->assertTrue($renewer->renewSessionId());
+
+		$this->assertFalse($overlapping);
+	}
+
+	public function testDoesNotRenewASessionThatAnotherRequestReplaced(): void {
+		$this->userSession->method('getUser')
+			->willReturn($this->createMock(IUser::class));
+		$this->session->method('get')
+			->with('user_id')
+			->willReturn(null);
+		$this->session->expects($this->never())->method('regenerateId');
+		$provider = $this->createMock(IProvider::class);
+		$provider->expects($this->never())->method('rotate');
+
+		$this->assertFalse((new SessionIdRenewer($this->userSession, $provider, $this->lockingProvider))->renewSessionId());
+	}
+
+	public static function openSessionData(): array {
+		return [
+			'session is closed' => ['open' => false],
+			'session is open' => ['open' => true],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'openSessionData')]
+	public function testKeepsWhatAnotherRequestStoredInTheSession(bool $open): void {
+		$stored = new class(self::OLD_ID, self::NEW_ID) extends Memory {
+			public ?\Closure $otherRequest = null;
+
+			public function __construct(
+				private string $id,
+				private readonly string $nextId,
+			) {
+			}
+
+			#[\Override]
+			public function getId(): string {
+				return $this->id;
+			}
+
+			#[\Override]
+			public function regenerateId(bool $deleteOldSession = true, bool $updateToken = false): void {
+				($this->otherRequest)();
+				$this->id = $this->nextId;
+				$this->sessionClosed = false;
+			}
+		};
+		$crypto = Server::get(ICrypto::class);
+		$session = new CryptoSessionData($stored, $crypto, 'passphrase');
+		$session->set('user_id', 'renew-user');
+		$session->close();
+		$stored->otherRequest = function () use ($stored, $crypto): void {
+			$request = new CryptoSessionData($stored, $crypto, 'passphrase');
+			$request->set('other', 'value');
+			$request->close();
+		};
+		if ($open) {
+			$session->reopen();
+		}
+		$userSession = $this->createMock(UserSession::class);
+		$userSession->method('getSession')->willReturn($session);
+		$provider = $this->createMock(IProvider::class);
+		$provider->method('getToken')
+			->willThrowException(new InvalidTokenException());
+
+		$this->assertTrue((new SessionIdRenewer($userSession, $provider, $this->lockingProvider))->renewSessionId());
+		$session->set('confirmed', true);
+		$session->close();
+
+		$nextRequest = new CryptoSessionData($stored, $crypto, 'passphrase');
+		$this->assertSame('value', $nextRequest->get('other'));
+		$this->assertTrue($nextRequest->get('confirmed'));
 	}
 
 	public function testWithoutSessionNothingChanges(): void {
@@ -172,6 +268,6 @@ final class SessionIdRenewerTest extends TestCase {
 		$provider->expects($this->never())->method('rotate');
 
 		$this->expectException(SessionNotAvailableException::class);
-		(new SessionIdRenewer($userSession, $provider))->renewSessionId();
+		(new SessionIdRenewer($userSession, $provider, $this->lockingProvider))->renewSessionId();
 	}
 }

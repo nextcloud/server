@@ -27,8 +27,9 @@ interface ISessionIdRenewer {
 	 * stored password and is moved to the new session id. A remember-me
 	 * cookie that points to the old session id is updated as well.
 	 *
-	 * @return bool Whether the session has a new id. If not, the session keeps
-	 *              its id and its auth token.
+	 * @return bool Whether this call gave the session a new id. If not, the
+	 *              session keeps its id and its auth token, or another request
+	 *              renews or ended the session at the same time.
 	 * @throws SessionNotAvailableException if there is no session
 	 * @since 36.0.0
 	 */
