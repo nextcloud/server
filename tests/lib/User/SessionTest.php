@@ -1799,10 +1799,44 @@ class SessionTest extends TestCase {
 
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'renewMagicSessionIdData')]
 	public function testRenewMagicSessionId(array $cookies, bool $expectRenewal): void {
+		$this->rememberLoginTokenMapper->method('findByToken')
+			->willThrowException(new DoesNotExistException(''));
 		$this->userSession->expects($expectRenewal ? $this->once() : $this->never())
 			->method('setMagicInCookie')
 			->with('u', 't');
 		$this->mockRequestCookies($cookies);
+
+		$this->userSession->renewMagicSessionId('old');
+	}
+
+	public static function renewMagicSessionIdTokenData(): array {
+		return [
+			'own remember-me token is replaced' => ['owner' => 'u', 'expectedToken' => 'new'],
+			'token of another user is kept' => ['owner' => 'other', 'expectedToken' => 't'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'renewMagicSessionIdTokenData')]
+	public function testRenewMagicSessionIdReplacesTheRememberMeToken(string $owner, string $expectedToken): void {
+		$storedToken = new RememberLoginToken();
+		$storedToken->uid = $owner;
+		$storedToken->token = 't';
+		$this->rememberLoginTokenMapper->method('findByToken')
+			->with('t')
+			->willReturn($storedToken);
+		$replaced = $expectedToken !== 't';
+		$this->random->method('generate')
+			->willReturn('new');
+		$this->rememberLoginTokenMapper->expects($replaced ? $this->once() : $this->never())
+			->method('insert')
+			->with($this->callback(fn (RememberLoginToken $token): bool => $token->uid === 'u' && $token->token === 'new'));
+		$this->rememberLoginTokenMapper->expects($replaced ? $this->once() : $this->never())
+			->method('deleteByToken')
+			->with('t');
+		$this->userSession->expects($this->once())
+			->method('setMagicInCookie')
+			->with('u', $expectedToken);
+		$this->mockRequestCookies(['nc_username' => 'u', 'nc_token' => 't', 'nc_session_id' => 'old']);
 
 		$this->userSession->renewMagicSessionId('old');
 	}

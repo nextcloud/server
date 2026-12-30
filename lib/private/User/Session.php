@@ -1261,6 +1261,9 @@ class Session implements IUserSession, Emitter {
 	/**
 	 * Point the remember-me cookie at the regenerated session id, so cookie
 	 * login can still find the token that was renewed along with it.
+	 *
+	 * The remember-me token is replaced as well, the old one stops working.
+	 * Legacy tokens from the user preferences are kept.
 	 */
 	public function renewMagicSessionId(string $oldSessionId): void {
 		$request = Server::get(IRequest::class);
@@ -1269,6 +1272,15 @@ class Session implements IUserSession, Emitter {
 		$sessionId = $request->getCookie('nc_session_id');
 		if (!is_string($username) || !is_string($token) || $sessionId !== $oldSessionId) {
 			return;
+		}
+		$mapper = $this->getRememberLoginTokenMapper();
+		try {
+			if ($mapper->findByToken($token)->uid === $username) {
+				$newToken = $this->createRememberLoginToken($username);
+				$mapper->deleteByToken($token);
+				$token = $newToken;
+			}
+		} catch (DoesNotExistException) {
 		}
 		$this->setMagicInCookie($username, $token);
 	}
