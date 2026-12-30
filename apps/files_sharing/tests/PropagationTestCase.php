@@ -9,7 +9,6 @@
 namespace OCA\Files_Sharing\Tests;
 
 use OC\Files\View;
-use OCA\Files_Sharing\Helper;
 use OCP\Files\FileInfo;
 use OCP\IUserSession;
 use OCP\Server;
@@ -22,11 +21,6 @@ abstract class PropagationTestCase extends TestCase {
 	/** @var array<string, array<string, FileInfo> */
 	protected array $fileInfos = []; // [$user=>[$path=>$info]]
 	protected $fileEtags = []; // [$id=>$etag]
-
-	public static function setUpBeforeClass(): void {
-		parent::setUpBeforeClass();
-		Helper::registerHooks();
-	}
 
 	protected function setUp(): void {
 		parent::setUp();

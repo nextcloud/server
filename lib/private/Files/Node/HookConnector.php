@@ -35,6 +35,8 @@ use Psr\Log\LoggerInterface;
 class HookConnector {
 	/** @var FileInfo[] */
 	private array $deleteMetaCache = [];
+	/** Node of the last create hook, reused by the write hook the View sends right after it */
+	private ?Node $createdNode = null;
 
 	public function __construct(
 		private IRootFolder $root,
@@ -67,7 +69,7 @@ class HookConnector {
 	}
 
 	public function write($arguments) {
-		$node = $this->getNodeForPath($arguments['path']);
+		$node = $this->getNodeForWrite($arguments['path']);
 		$this->dispatcher->dispatch('\OCP\Files::preWrite', new GenericEvent($node));
 
 		$event = new BeforeNodeWrittenEvent($node);
@@ -75,7 +77,7 @@ class HookConnector {
 	}
 
 	public function postWrite($arguments) {
-		$node = $this->getNodeForPath($arguments['path']);
+		$node = $this->getNodeForWrite($arguments['path']);
 		$this->root->emit('\OC\Files', 'postWrite', [$node]);
 		$this->dispatcher->dispatch('\OCP\Files::postWrite', new GenericEvent($node));
 
@@ -85,6 +87,7 @@ class HookConnector {
 
 	public function create($arguments) {
 		$node = $this->getNodeForPath($arguments['path']);
+		$this->createdNode = $node;
 		$this->dispatcher->dispatch('\OCP\Files::preCreate', new GenericEvent($node));
 
 		$event = new BeforeNodeCreatedEvent($node);
@@ -93,6 +96,7 @@ class HookConnector {
 
 	public function postCreate($arguments) {
 		$node = $this->getNodeForPath($arguments['path']);
+		$this->createdNode = $node;
 		$this->dispatcher->dispatch('\OCP\Files::postCreate', new GenericEvent($node));
 
 		$event = new NodeCreatedEvent($node);
@@ -190,6 +194,15 @@ class HookConnector {
 
 		$event = new BeforeNodeReadEvent($node);
 		$this->dispatcher->dispatchTyped($event);
+	}
+
+	private function getNodeForWrite(string $path): Node {
+		$node = $this->createdNode;
+		$this->createdNode = null;
+		if ($node !== null && $node->getPath() === Filesystem::getView()?->getAbsolutePath($path)) {
+			return $node;
+		}
+		return $this->getNodeForPath($path);
 	}
 
 	private function getNodeForPath(string $path, bool $isDir = false): Node {

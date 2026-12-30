@@ -155,6 +155,35 @@ class HookConnectorTest extends TestCase {
 		];
 	}
 
+	public function testWriteHooksReuseNodeOfCreateHooks(): void {
+		$connector = new HookConnector($this->root, $this->view, $this->eventDispatcher, $this->logger);
+		$connector->viewToNode();
+
+		$nodes = [];
+		$listeners = [];
+		foreach ([BeforeNodeCreatedEvent::class, BeforeNodeWrittenEvent::class, NodeCreatedEvent::class, NodeWrittenEvent::class] as $eventClass) {
+			$listeners[$eventClass] = function (AbstractNodeEvent $event) use (&$nodes, $eventClass): void {
+				$nodes[$eventClass][] = $event->getNode();
+			};
+			$this->eventDispatcher->addListener($eventClass, $listeners[$eventClass]);
+		}
+
+		Filesystem::file_put_contents('test.txt', 'asd');
+		Filesystem::file_put_contents('test.txt', 'longer content');
+
+		foreach ($listeners as $eventClass => $listener) {
+			$this->eventDispatcher->removeListener($eventClass, $listener);
+		}
+
+		$this->assertSame($nodes[BeforeNodeCreatedEvent::class][0], $nodes[BeforeNodeWrittenEvent::class][0]);
+		$this->assertSame($nodes[NodeCreatedEvent::class][0], $nodes[NodeWrittenEvent::class][0]);
+		$this->assertSame(3, $nodes[NodeWrittenEvent::class][0]->getSize());
+
+		$this->assertCount(1, $nodes[NodeCreatedEvent::class]);
+		$this->assertNotSame($nodes[NodeWrittenEvent::class][0], $nodes[NodeWrittenEvent::class][1]);
+		$this->assertSame(14, $nodes[NodeWrittenEvent::class][1]->getSize());
+	}
+
 	#[\PHPUnit\Framework\Attributes\DataProvider('viewToNodeProvider')]
 	public function testViewToNode(callable $operation, string $expectedLegacyEvent, string $expectedEvent): void {
 		$connector = new HookConnector($this->root, $this->view, $this->eventDispatcher, $this->logger);

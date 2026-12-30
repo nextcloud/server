@@ -13,13 +13,8 @@ use OC\Files\View;
 use OCA\Files_Sharing\AppInfo\Application;
 use OCP\IConfig;
 use OCP\Server;
-use OCP\Util;
 
 class Helper {
-	public static function registerHooks(): void {
-		Util::connectHook('OC_Filesystem', 'post_delete', '\OCA\Files_Sharing\Hooks', 'unshareChildren');
-	}
-
 	/**
 	 * check if file name already exists and generate unique target
 	 *

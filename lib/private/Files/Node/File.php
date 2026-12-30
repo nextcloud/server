@@ -99,7 +99,7 @@ class File extends Node implements \OCP\Files\File {
 		if ($this->checkPermissions($requiredPermissions)) {
 			$this->sendHooks($preHooks);
 			$result = $this->view->fopen($this->path, $mode);
-			$this->sendHooks($postHooks);
+			$this->sendHooks($postHooks, sentByView: false);
 			return $result;
 		} else {
 			throw new NotPermittedException();

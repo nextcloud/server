@@ -88,17 +88,24 @@ class Node implements INode {
 	 * Send the hooks for an operation on nodes inside the files folder of a user
 	 *
 	 * Like the hooks of the View, no hooks are sent for other folders, such as
-	 * the versions or the trash bin of a user.
+	 * the versions or the trash bin of a user. Hooks that the View operation
+	 * already sends for all the paths are skipped, so listeners get them once.
 	 *
 	 * @param string[] $hooks
 	 * @param INode[]|null $args
+	 * @param bool $sentByView whether the View operation sends the same hooks
 	 */
-	protected function sendHooks($hooks, ?array $args = null) {
+	protected function sendHooks($hooks, ?array $args = null, bool $sentByView = true) {
 		$args = !empty($args) ? $args : [$this];
 		foreach ($args as $node) {
-			if (preg_match('#^/[^/]+/files(/|$)#', $node->getPath()) !== 1) {
+			$path = $node->getPath();
+			if (preg_match('#^/[^/]+/files(/|$)#', $path) !== 1) {
 				return;
 			}
+			$sentByView = $sentByView && $this->view->shouldEmitHooks($path);
+		}
+		if ($sentByView) {
+			return;
 		}
 
 		/** @var IEventDispatcher $dispatcher */
@@ -485,7 +492,7 @@ class Node implements INode {
 
 			$nonExisting = $this->createNonExistingNode($targetPath);
 			$this->sendHooks(['preRename'], [$this, $nonExisting]);
-			$this->sendHooks(['preWrite'], [$nonExisting]);
+			$this->sendHooks(['preWrite'], [$nonExisting], sentByView: false);
 			if (!$this->view->rename($this->path, $targetPath)) {
 				throw new NotPermittedException('Could not move ' . $this->path . ' to ' . $targetPath);
 			}
@@ -500,7 +507,7 @@ class Node implements INode {
 
 			$targetNode = $this->root->get($targetPath);
 			$this->sendHooks(['postRename'], [$this, $targetNode]);
-			$this->sendHooks(['postWrite'], [$targetNode]);
+			$this->sendHooks(['postWrite'], [$targetNode], sentByView: false);
 			$this->path = $targetPath;
 			return $targetNode;
 		} else {

@@ -411,19 +411,13 @@ class Root extends Folder implements IRootFolder, Emitter {
 		// the mount cache will only hold a single entry for the storage
 		// this can lead to issues as the different ways the user has access to a storage can have different permissions
 		//
-		// so instead of using the cached entries directly, we instead filter the current mounts by the rootid of the cache entry
+		// so instead of using the cached entries directly, we instead filter the current mounts by the mount point of the cache entry
 
-		$mountRootIds = array_map(function ($mount) {
-			return $mount->getRootId();
-		}, $mountInfosContainingFiles);
-		$mountRootPaths = array_map(function ($mount) {
-			return $mount->getRootInternalPath();
-		}, $mountInfosContainingFiles);
 		$mountProviders = array_unique(array_map(function ($mount) {
 			return $mount->getMountProvider();
 		}, $mountInfosContainingFiles));
 		$mountPoints = array_map(fn (ICachedMountInfo $mountInfo) => $mountInfo->getMountPoint(), $mountInfosContainingFiles);
-		$mountRoots = array_combine($mountRootIds, $mountRootPaths);
+		$mountRoots = array_combine($mountPoints, array_map(fn (ICachedMountInfo $mountInfo) => $mountInfo->getRootInternalPath(), $mountInfosContainingFiles));
 
 		$mounts = $this->mountManager->getMountsByMountProvider($path, $mountProviders);
 		$mountsContainingFile = array_filter($mounts, fn (IMountPoint $mount) => in_array($mount->getMountPoint(), $mountPoints, true));
@@ -460,7 +454,7 @@ class Root extends Folder implements IRootFolder, Emitter {
 		}
 
 		$nodes = array_map(function (IMountPoint $mount) use ($id, $mountRoots) {
-			$rootInternalPath = $mountRoots[$mount->getStorageRootId()];
+			$rootInternalPath = $mountRoots[$mount->getMountPoint()];
 			$cacheEntry = $mount->getStorage()->getCache()->get($id);
 			if (!$cacheEntry) {
 				return null;
