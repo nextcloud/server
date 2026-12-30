@@ -552,6 +552,8 @@ export default {
 				} else {
 					this.apiWidgetItems = widgetItems
 				}
+			} catch (error) {
+				logger.error('Failed to fetch dashboard widget items', { error, widgetIds })
 			} finally {
 				this.loadingItems = false
 			}
