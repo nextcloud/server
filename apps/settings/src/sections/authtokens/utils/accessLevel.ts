@@ -64,6 +64,9 @@ export const PRESET_GRANTS: Record<'files' | 'readOnly' | 'calendarContacts', Gr
 
 export const AREAS = Object.keys(AREA_OPTIONS) as Area[]
 
+/** Must match the editors the server checks */
+const EDITORS = ['richdocuments', 'text']
+
 /** Restoring writes into the files, so it only works with editing */
 const NEEDS: Partial<Record<Grant, Grant>> = {
 	filesTrash: 'filesEdit',
@@ -158,6 +161,14 @@ export function appState(apps: string[], app: IGrantableApp): AreaState {
 		return 'none'
 	}
 	return held === app.scopes.length ? 'all' : 'partial'
+}
+
+/**
+ * @param selection What the picker shows
+ */
+export function blockedEditor(selection: Selection): IGrantableApp | undefined {
+	const readOnly = selection.grants.includes('files') && !selection.grants.includes('filesEdit')
+	return readOnly ? GRANTABLE_APPS.find(({ id }) => EDITORS.includes(id) && selection.apps.includes(id)) : undefined
 }
 
 /**

@@ -9,9 +9,11 @@ declare(strict_types=1);
 
 namespace OCA\Files\Tests\Controller;
 
+use OC\Lockdown\LockdownManager;
 use OCA\Files\Controller\TransferOwnershipController;
 use OCA\Files\Db\TransferOwnership;
 use OCA\Files\Db\TransferOwnershipMapper;
+use OCA\Files\TokenScopes;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
@@ -40,6 +42,7 @@ final class TransferOwnershipControllerTest extends TestCase {
 	private IUserManager&MockObject $userManager;
 	private IRootFolder&MockObject $rootFolder;
 	private IEventDispatcher&MockObject $eventDispatcher;
+	private bool $filesWrite = true;
 	private TransferOwnershipMapper $mapper;
 	private TransferOwnershipController $controller;
 
@@ -53,6 +56,9 @@ final class TransferOwnershipControllerTest extends TestCase {
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->rootFolder = $this->createMock(IRootFolder::class);
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$lockdownManager = $this->createMock(LockdownManager::class);
+		$lockdownManager->method('hasScope')->with(TokenScopes::FILES_WRITE)
+			->willReturnCallback(fn (): bool => $this->filesWrite);
 		$this->mapper = Server::get(TransferOwnershipMapper::class);
 		$this->resetDB();
 
@@ -66,6 +72,7 @@ final class TransferOwnershipControllerTest extends TestCase {
 			$this->userManager,
 			$this->rootFolder,
 			$this->eventDispatcher,
+			$lockdownManager,
 		);
 	}
 
@@ -156,6 +163,21 @@ final class TransferOwnershipControllerTest extends TestCase {
 
 		$response = $this->controller->accept($this->createUser(self::TARGET_USER), $transfer->id);
 		$this->assertSame(Http::STATUS_OK, $response->getStatus());
+	}
+
+	public function testReadOnlyAppPasswordCannotTransfer(): void {
+		$this->filesWrite = false;
+
+		$response = $this->controller->transfer($this->createUser(self::SOURCE_USER), self::TARGET_USER, '/folder');
+		$this->assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
+	}
+
+	public function testReadOnlyAppPasswordCannotAccept(): void {
+		$this->filesWrite = false;
+		$transfer = $this->insertTransfer();
+
+		$response = $this->controller->accept($this->createUser(self::TARGET_USER), $transfer->id);
+		$this->assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
 	}
 
 	public function testAcceptByOtherUserDoesNotLog(): void {

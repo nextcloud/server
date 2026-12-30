@@ -12,7 +12,7 @@ import { computed, useTemplateRef, watch } from 'vue'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
-import { appState, AREA_OPTIONS, AREAS, areaState, BASE_LABELS, GRANT_LABELS, GRANTABLE_APPS, hasAppScope, PRESET_GRANTS, SERVICES, setApp, setAppScope, setBase, setGrant, toScopes } from '../utils/accessLevel.ts'
+import { appState, AREA_OPTIONS, AREAS, areaState, BASE_LABELS, blockedEditor, GRANT_LABELS, GRANTABLE_APPS, hasAppScope, PRESET_GRANTS, SERVICES, setApp, setAppScope, setBase, setGrant, toScopes } from '../utils/accessLevel.ts'
 
 /** What the app password can reach */
 const selection = defineModel<Selection>({ required: true })
@@ -42,7 +42,15 @@ const preset = computed({
 // Custom needs something to save, a ticked box or the kept scopes
 watch([() => selection.value, areas], () => {
 	const empty = toScopes(selection.value, props.kept)?.length === 0
-	areas.value?.querySelector('input')?.setCustomValidity(empty ? t('settings', 'Choose at least one option') : '')
+	const editor = blockedEditor(selection.value)
+	let message = ''
+	if (empty) {
+		message = t('settings', 'Choose at least one option')
+	} else if (editor) {
+		// TRANSLATORS {app} is an app name such as Text, {option} is the checkbox "Can edit files"
+		message = t('settings', '{app} needs "{option}"', { app: editor.name, option: GRANT_LABELS.filesEdit }, undefined, { escape: false })
+	}
+	areas.value?.querySelector('input')?.setCustomValidity(message)
 }, { flush: 'post', immediate: true })
 
 /**

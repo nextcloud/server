@@ -22,6 +22,7 @@ vi.mock('@nextcloud/initial-state', () => ({
 		? [
 				{ id: 'spreed', name: 'Talk', icon: '', scopes: [{ id: 'spreed:rooms:read', name: 'Read conversations' }, { id: 'spreed:rooms:write', name: 'Send messages' }] },
 				{ id: 'deck', name: 'Deck', icon: '', scopes: [{ id: 'deck:cards:read', name: 'Read cards' }] },
+				{ id: 'text', name: 'Text', icon: '', scopes: [] },
 			]
 		: fallback,
 }))
@@ -132,6 +133,35 @@ describe('AuthTokenAccessDialog', () => {
 
 		expect(checkbox(dialog, 'Files').validity.valid).toBe(false)
 		expect(store.setTokenScopes).not.toHaveBeenCalled()
+	})
+
+	it('needs editable files for an editor', async () => {
+		const dialog = mountDialog(makeToken({ filesystem: true, scopes: ['files:files:read', 'files:dav:read', 'deck'] }))
+		const store = useAuthTokenStore()
+
+		await fireEvent.click(checkbox(dialog, 'Text'))
+		await fireEvent.click(button(dialog, 'Save'))
+		await flushPromises()
+
+		expect(checkbox(dialog, 'Files').validationMessage).toBe('Text needs "Can edit files"')
+		expect(store.setTokenScopes).not.toHaveBeenCalled()
+
+		await fireEvent.click(checkbox(dialog, 'Can edit files'))
+		await fireEvent.click(button(dialog, 'Save'))
+		await flushPromises()
+
+		expect(store.setTokenScopes).toHaveBeenCalledOnce()
+	})
+
+	it('allows an editor without files', async () => {
+		const dialog = mountDialog(makeToken({ filesystem: false, scopes: ['deck'] }))
+		const store = useAuthTokenStore()
+
+		await fireEvent.click(checkbox(dialog, 'Text'))
+		await fireEvent.click(button(dialog, 'Save'))
+		await flushPromises()
+
+		expect(store.setTokenScopes).toHaveBeenCalledOnce()
 	})
 
 	it('saves the new scopes and keeps the ones it can not show', async () => {
