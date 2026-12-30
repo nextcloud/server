@@ -24,6 +24,7 @@ use Icewind\SMB\Native\NativeServer;
 use Icewind\SMB\Options;
 use Icewind\SMB\ServerFactory;
 use Icewind\SMB\Wrapped\Server;
+use Icewind\SMB\Native\NativeWriteStream;
 use Icewind\Streams\CallbackWrapper;
 use Icewind\Streams\CountWrapper;
 use Icewind\Streams\IteratorDirectory;
@@ -449,21 +450,26 @@ class SMB extends Common implements INotifyStorage {
 				case 'w':
 				case 'wb':
 					$source = $this->share->write($fullPath);
+					if (!is_resource($source)) {
+						return false;
+					}
+					$native = (stream_get_meta_data($source)['wrapper_data'] ?? null) instanceof NativeWriteStream;
+					$callbackWrapper = $native ? NativeSmbWriteCallback::class : CallbackWrapper::class;
 					// the share's write stream reports its delivery failure
 					// only as a stream_close result the stream layer ignores,
 					// so the bytes the server actually holds are verified
 					// against the accepted count once the upload is done
 					$written = null;
-					return CallBackWrapper::wrap(CountWrapper::wrap($source,
+					return $callbackWrapper::wrap(CountWrapper::wrap($source,
 						/** @param int $read the number of bytes read through the stream
 						 * @param int|float $write the number of bytes accepted for the upload, a float once it leaves the int range
 						 */
 						static function ($read, $write) use (&$written): void {
 							$written = $write;
 						}
-					), null, null, function () use ($fullPath, &$written): void {
+						), null, null, function () use ($fullPath, &$written, $native): void {
 						unset($this->statCache[$fullPath]);
-						$this->verifyStreamDelivery($fullPath, $written);
+							$this->verifyStreamDelivery($fullPath, $written, $native);
 					});
 				case 'a':
 				case 'ab':
@@ -534,13 +540,17 @@ class SMB extends Common implements INotifyStorage {
 	 * PHP_INT_MAX and both int wraps — negative and positive — land inside
 	 * the range looking exact (Parser::parseStat casts a decimal string to
 	 * int). The check stays silent there and the transport verdict and the
-	 * caller's own byte accounting remain the only proof.
+	 * caller's own byte accounting remain the only proof. Native streams
+	 * cannot surface a close failure, so those require an exact size.
 	 */
-	private function verifyStreamDelivery(string $fullPath, int|float|null $written): void {
+	private function verifyStreamDelivery(string $fullPath, int|float|null $written, bool $requireExactSize): void {
 		if ($written === null) {
 			return;
 		}
 		if ($written > PHP_INT_MAX) {
+			if ($requireExactSize) {
+				throw new \RuntimeException("Failed to verify the size of $fullPath on SMB storage");
+			}
 			// no server size can be told from a saturated or wrapped one
 			// at this count: comparing would reject honest uploads whose
 			// size is reported as int-max or as a wrap artifact
@@ -552,6 +562,9 @@ class SMB extends Common implements INotifyStorage {
 			throw new \RuntimeException("Failed to write $fullPath on SMB storage, the server size cannot be checked", 0, $e);
 		}
 		if ($serverSize < 0) {
+			if ($requireExactSize) {
+				throw new \RuntimeException("Failed to verify the size of $fullPath on SMB storage");
+			}
 			// a negative size is a wrapped reading on 32-bit PHP: it cannot
 			// be compared reliably, so the check stays silent
 			return;
@@ -562,6 +575,9 @@ class SMB extends Common implements INotifyStorage {
 			// the count inside the range both readings prove a short
 			// delivery, at the boundary they cannot be told apart
 			if ($written >= PHP_INT_MAX) {
+				if ($requireExactSize) {
+					throw new \RuntimeException("Failed to verify the size of $fullPath on SMB storage");
+				}
 				return;
 			}
 			throw new \RuntimeException("Failed to write $fullPath on SMB storage, the server holds $serverSize of $written bytes");

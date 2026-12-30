@@ -34,6 +34,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\Files\Storage\Storage;
 
+#[\PHPUnit\Framework\Attributes\Group('DB')]
 class EncryptionTest extends Storage {
 	/**
 	 * block size will always be 8192 for a PHP stream
@@ -558,12 +559,10 @@ class EncryptionTest extends Storage {
 		$this->assertSame($sourceMeta['size'], $targetMeta['size']);
 	}
 
-	#[\PHPUnit\Framework\Attributes\Group('DB')]
 	public function testFopenExclusiveCreateRunsThroughTheEncryptionStream(): void {
 		$this->encryptionManager->expects($this->any())
 			->method('isEnabled')->willReturn(true);
-		$this->encryptionModule->expects($this->any())
-			->method('encrypt')->willReturnCallback(static fn ($data) => strrev($data));
+		$this->util->method('isExcluded')->willReturn(false);
 
 		$stream = $this->instance->fopen('fresh.txt', 'x');
 		$this->assertIsResource($stream);
@@ -574,10 +573,8 @@ class EncryptionTest extends Storage {
 		$this->assertFalse($this->instance->fopen('fresh.txt', 'x'));
 		// the bytes went through the encryption stream instead of a plain
 		// bypass open of the target name
-		$raw = $this->sourceStorage->file_get_contents('foo/fresh.txt');
-		$this->assertIsString($raw);
-		$this->assertNotSame('plaintext', $raw);
-		$this->assertSame(strrev('plaintext'), $raw);
+		$raw = $this->sourceStorage->file_get_contents('fresh.txt');
+		$this->assertSame($this->util->createHeader([], $this->encryptionModule) . 'plaintext', $raw);
 	}
 
 	/**

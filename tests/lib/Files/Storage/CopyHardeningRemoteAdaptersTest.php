@@ -26,6 +26,7 @@ use OC\Files\Storage\Wrapper\Jail as StorageJail;
 use OC\Files\Storage\Wrapper\Wrapper as StorageWrapper;
 use OCA\Files_External\Lib\Storage\FTP;
 use OCA\Files_External\Lib\Storage\FtpConnection;
+use OCA\Files_External\Lib\Storage\NativeSmbWriteCallback;
 use OCA\Files_External\Lib\Storage\SMB;
 use OCP\Files\Storage\IWriteStreamStorage;
 use OCP\ITempManager;
@@ -505,6 +506,13 @@ class FakeSmbShare implements IShare {
 	}
 }
 
+class SmbStreamWithoutFlush extends CallbackWrapper {
+	#[\Override]
+	public function stream_flush(): bool {
+		return false;
+	}
+}
+
 class FakeSmbAuth implements IAuth {
 	public function getUsername(): ?string {
 		return 'fake';
@@ -858,6 +866,30 @@ class CopyHardeningRemoteAdaptersTest extends TestCase {
 		$this->assertTrue($storage->copy('src.bin', 'dst.bin'));
 		$this->assertSame('NEW', $share->files['/dst.bin']['content']);
 		$this->assertSame(['/src.bin', '/dst.bin'], array_keys($share->files));
+	}
+
+	public function testNativeSmbWriteChecksDeliveryOnClose(): void {
+		$source = fopen('php://temp', 'w+b');
+		$this->assertIsResource($source);
+		$delivered = '';
+		$native = SmbStreamWithoutFlush::wrap($source, preClose: static function ($stream) use (&$delivered): void {
+			rewind($stream);
+			$delivered = stream_get_contents($stream);
+		});
+		$this->assertIsResource($native);
+		$this->assertFalse(fflush($native));
+
+		$checked = false;
+		$stream = NativeSmbWriteCallback::wrap($native, close: function () use (&$checked, &$delivered): void {
+			$this->assertSame('new content', $delivered);
+			$checked = true;
+		});
+		$this->assertIsResource($stream);
+		$this->assertSame(11, fwrite($stream, 'new content'));
+		$this->assertTrue(fflush($stream));
+		$this->assertFalse($checked);
+		$this->assertTrue(fclose($stream));
+		$this->assertTrue($checked);
 	}
 
 	public function testSmbCopyReplaceRestoresOldBytesWhenSizeLies(): void {
