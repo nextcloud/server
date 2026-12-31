@@ -116,7 +116,12 @@ class AbsenceService {
 			return;
 		}
 		$this->absenceMapper->delete($absence);
-		$this->jobList->remove(OutOfOfficeEventDispatcherJob::class);
+		foreach ([OutOfOfficeEventDispatcherJob::EVENT_START, OutOfOfficeEventDispatcherJob::EVENT_END] as $event) {
+			$this->jobList->remove(OutOfOfficeEventDispatcherJob::class, [
+				'id' => $absence->getId(),
+				'event' => $event,
+			]);
+		}
 		$eventData = $absence->toOutOufOfficeData(
 			$user,
 			$this->timezoneService->getUserTimezone($user->getUID()) ?? $this->timezoneService->getDefaultTimezone(),
