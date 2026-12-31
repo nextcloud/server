@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\ShareByMail\Settings;
 
+use OCP\IAppConfig;
 use OCP\IConfig;
 
 class SettingsManager {
@@ -19,6 +20,7 @@ class SettingsManager {
 
 	public function __construct(
 		private IConfig $config,
+		private IAppConfig $appConfig,
 	) {
 	}
 
@@ -36,5 +38,12 @@ class SettingsManager {
 	public function replyToInitiator(): bool {
 		$replyToInitiator = $this->config->getAppValue('sharebymail', 'replyToInitiator', $this->replyToInitiatorDefault);
 		return $replyToInitiator === 'yes';
+	}
+
+	/**
+	 * should share mails be sent from the initiator's own mail account if available
+	 */
+	public function sendFromInitiator(): bool {
+		return $this->appConfig->getValueBool('sharebymail', 'sendFromInitiator', true);
 	}
 }

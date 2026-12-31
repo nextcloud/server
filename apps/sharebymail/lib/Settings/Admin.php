@@ -30,6 +30,7 @@ class Admin implements IDelegatedSettings {
 	public function getForm() {
 		$this->initialState->provideInitialState('sendPasswordMail', $this->settingsManager->sendPasswordByMail());
 		$this->initialState->provideInitialState('replyToInitiator', $this->settingsManager->replyToInitiator());
+		$this->initialState->provideInitialState('sendFromInitiator', $this->settingsManager->sendFromInitiator());
 
 		Util::addScript('sharebymail', 'admin-settings');
 		return new TemplateResponse('sharebymail', 'settings-admin', [], '');
@@ -66,6 +67,7 @@ class Admin implements IDelegatedSettings {
 			'sharebymail' => [
 				'sendpasswordmail',
 				'replyToInitiator',
+				'sendFromInitiator',
 			],
 		];
 	}
