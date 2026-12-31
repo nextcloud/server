@@ -11,12 +11,15 @@ namespace OC\Notification;
 
 use OC\AppFramework\Bootstrap\Coordinator;
 use OCA\Notifications\App;
+use OCP\DB\Exception as DBException;
 use OCP\ICache;
 use OCP\ICacheFactory;
+use OCP\IDBConnection;
 use OCP\IUserManager;
 use OCP\Lockdown\ILockdownManager;
 use OCP\Notification\AlreadyProcessedException;
 use OCP\Notification\IApp;
+use OCP\Notification\IBulkApp;
 use OCP\Notification\IDeferrableApp;
 use OCP\Notification\IDismissableNotifier;
 use OCP\Notification\IManager;
@@ -64,6 +67,7 @@ class Manager implements IManager {
 		private Coordinator $coordinator,
 		private IRichTextFormatter $richTextFormatter,
 		private ILockdownManager $lockdownManager,
+		private IDBConnection $connection,
 	) {
 		$this->cache = $cacheFactory->createDistributed('notifications');
 
@@ -259,24 +263,34 @@ class Manager implements IManager {
 	}
 
 	/**
+	 * Failures while sending are logged and not passed on
+	 *
+	 * @throws DBException When the database fails inside a transaction
 	 * @since 20.0.0
 	 */
 	#[\Override]
 	public function flush(): void {
 		$apps = array_reverse($this->getApps());
 
-		foreach ($apps as $app) {
-			if (!$app instanceof IDeferrableApp) {
-				continue;
-			}
+		try {
+			foreach ($apps as $app) {
+				if (!$app instanceof IDeferrableApp) {
+					continue;
+				}
 
-			try {
-				$app->flush();
-			} catch (\InvalidArgumentException $e) {
+				try {
+					$app->flush();
+				} catch (\InvalidArgumentException $e) {
+				} catch (\Throwable $e) {
+					if ($e instanceof DBException && $this->connection->inTransaction()) {
+						throw $e;
+					}
+					$this->logger->error('Failed to send the deferred notifications of ' . get_class($app), ['exception' => $e]);
+				}
 			}
+		} finally {
+			$this->deferPushing = false;
 		}
-
-		$this->deferPushing = false;
 	}
 
 	/**
@@ -307,16 +321,60 @@ class Manager implements IManager {
 			throw new IncompleteNotificationException('The given notification is invalid');
 		}
 
-		$apps = $this->getApps();
+		foreach ($this->getApps() as $app) {
+			$this->notifyApp($app, $notification);
+		}
+	}
 
-		foreach ($apps as $app) {
-			try {
-				$app->notify($notification);
-			} catch (IncompleteNotificationException) {
-			} catch (\InvalidArgumentException $e) {
-				// todo 39.0.0 Log as error
-				$this->logger->warning(get_class($app) . '::notify() threw \InvalidArgumentException which is deprecated. Throw \OCP\Notification\IncompleteNotificationException when the notification is incomplete for your app and otherwise handle all \InvalidArgumentException yourself.');
+	/**
+	 * {@inheritDoc}
+	 */
+	#[\Override]
+	public function notifyUsers(INotification $notification, array $userIds): void {
+		$userIds = array_values(array_unique(array_map(strval(...), $userIds)));
+		if ($userIds === []) {
+			return;
+		}
+
+		$notification = clone $notification;
+		foreach ($userIds as $userId) {
+			$notification->setUser($userId);
+		}
+		if (!$notification->isValid()) {
+			throw new IncompleteNotificationException('The given notification is invalid');
+		}
+
+		$shouldFlush = $this->defer();
+		try {
+			foreach ($this->getApps() as $app) {
+				if ($app instanceof IBulkApp) {
+					try {
+						$app->notifyUsers(clone $notification, $userIds);
+					} catch (IncompleteNotificationException) {
+					} catch (\InvalidArgumentException $e) {
+						$this->logger->error(get_class($app) . '::notifyUsers() threw \InvalidArgumentException. Throw \OCP\Notification\IncompleteNotificationException when the notification is incomplete for your app and otherwise handle all \InvalidArgumentException yourself.', ['exception' => $e]);
+					}
+					continue;
+				}
+
+				foreach ($userIds as $userId) {
+					$this->notifyApp($app, (clone $notification)->setUser($userId));
+				}
 			}
+		} finally {
+			if ($shouldFlush) {
+				$this->flush();
+			}
+		}
+	}
+
+	private function notifyApp(IApp $app, INotification $notification): void {
+		try {
+			$app->notify($notification);
+		} catch (IncompleteNotificationException) {
+		} catch (\InvalidArgumentException $e) {
+			// todo 39.0.0 Log as error
+			$this->logger->warning(get_class($app) . '::notify() threw \InvalidArgumentException which is deprecated. Throw \OCP\Notification\IncompleteNotificationException when the notification is incomplete for your app and otherwise handle all \InvalidArgumentException yourself.');
 		}
 	}
 
