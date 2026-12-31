@@ -132,7 +132,7 @@ OC.L10N.register(
     "{temperature} {unit} heavy snow showers and thunder" : "{temperature} {unit}, kraftiga snöbyar och åska",
     "{temperature} {unit} heavy snow showers, thunder and polar twilight later today" : "{temperature} {unit}, kraftiga snöbyar, åska och polarskymning senare idag",
     "{temperature} {unit} heavy snow showers, thunder and polar twilight" : "{temperature} {unit}, kraftiga snöbyar, åska och polarskymning",
-    "More weather for {adr}" : "Mer väder för {adr}",
+    "More weather for {adr}" : "Mer väderinformation för {adr}",
     "Loading weather" : "Läser in väder",
     "Set location for weather" : "Ange plats för väderprognosen",
     "Remove from favorites" : "Ta bort från favoriter",

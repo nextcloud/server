@@ -45,7 +45,7 @@ OC.L10N.register(
     "4 hours" : "4 hores",
     "Today" : "Avui",
     "This week" : "Aquesta setmana",
-    "Mute all notifications" : "Silencieu totes les notificacions",
+    "Mute all notifications" : "Silencia totes les notificacions",
     "Appear offline" : "Apareixeu fora de línia"
 },
 "nplurals=2; plural=(n != 1);");

@@ -334,6 +334,7 @@
     "A file or folder with that name already exists in this folder" : "此資料夾中已存在同名的檔案或資料夾",
     "The files are locked" : "檔案已被上鎖",
     "The file does not exist anymore" : "檔案已不存在",
+    "The operation timed out but may still complete on the server. Check the destination folder later." : "操作已逾時，但仍可能在伺服器上完成。請稍後檢查目標資料夾。",
     "Moving \"{source}\" to \"{destination}\" …" : "正在移動「{source}」至「{destination}」 ……",
     "_Moving %n file to \"{destination}\" …_::_Moving %n files to \"{destination}\" …_" : ["正在將 %n 個檔案移動到「{destination}」 …"],
     "Copying \"{source}\" to \"{destination}\" …" : "正在複製「{source}」至「{destination}」 ……",
