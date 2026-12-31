@@ -430,6 +430,23 @@ class AppConfigIntegrationTest extends TestCase {
 		);
 	}
 
+	public function testGetAllValuesWithSensitiveValues(): void {
+		$config = $this->generateAppConfig();
+		$config->setValueInt('feed', 'int', 42, sensitive: true);
+		$config->setValueFloat('feed', 'float', 3.14, sensitive: true);
+		$config->setValueBool('feed', 'bool', true);
+		$config->setValueArray('feed', 'array', ['test' => 1], sensitive: true);
+
+		$this->assertEquals(
+			['int' => 42, 'float' => 3.14, 'bool' => true, 'array' => ['test' => 1]],
+			$config->getAllValues('feed')
+		);
+		$this->assertEquals(
+			['int' => IConfig::SENSITIVE_VALUE, 'float' => IConfig::SENSITIVE_VALUE, 'bool' => true, 'array' => IConfig::SENSITIVE_VALUE],
+			$config->getAllValues('feed', filtered: true)
+		);
+	}
+
 	public function testGetAllValuesWithEmptyApp(): void {
 		$config = $this->generateAppConfig();
 		$this->expectException(InvalidArgumentException::class);

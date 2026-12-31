@@ -84,6 +84,15 @@ class LexiconTest extends TestCase {
 		$this->assertSame('abcde', $this->appConfig->getValueString(TestLexicon_E::APPID, 'key1', 'default'));
 	}
 
+	#[Group('DB')]
+	public function testAppLexiconSensitiveArrayKeepsItsType(): void {
+		$this->appConfig->setValueArray(TestLexicon_E::APPID, 'key4', ['value']);
+
+		$this->assertTrue($this->appConfig->isSensitive(TestLexicon_E::APPID, 'key4'));
+		$this->assertSame(IAppConfig::VALUE_ARRAY, $this->appConfig->getValueType(TestLexicon_E::APPID, 'key4'));
+		$this->assertSame(['key4' => ['value']], $this->appConfig->getAllValues(TestLexicon_E::APPID));
+	}
+
 	public function testAppLexiconSetIncorrectValueType() {
 		$this->expectException(AppConfigTypeConflictException::class);
 		$this->appConfig->setValueInt(TestLexicon_E::APPID, 'key1', -1);

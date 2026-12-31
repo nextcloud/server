@@ -268,15 +268,15 @@ class AppConfig implements IAppConfig {
 		// if we want to filter values, we need to get sensitivity
 		$this->loadConfig($app, true);
 		// array_merge() will remove numeric keys (here config keys), so addition arrays instead
-		$values = $this->formatAppValues($app, ($this->fastCache[$app] ?? []) + ($this->lazyCache[$app] ?? []));
 		$values = array_filter(
-			$values,
+			($this->fastCache[$app] ?? []) + ($this->lazyCache[$app] ?? []),
 			function (string $key) use ($prefix): bool {
 				return str_starts_with($key, $prefix); // filter values based on $prefix
 			}, ARRAY_FILTER_USE_KEY
 		);
 
 		if (!$filtered) {
+			// an encrypted value cannot be converted to its type, so decrypt first
 			foreach ($values as $key => $value) {
 				$sensitive = $this->isSensitive($app, $key, null);
 				if ($sensitive && is_string($value) && str_starts_with($value, self::ENCRYPTION_PREFIX)) {
@@ -284,8 +284,10 @@ class AppConfig implements IAppConfig {
 				}
 			}
 
-			return $values;
+			return $this->formatAppValues($app, $values);
 		}
+
+		$values = $this->formatAppValues($app, $values);
 
 		/**
 		 * Using the old (deprecated) list of sensitive values.
@@ -620,7 +622,7 @@ class AppConfig implements IAppConfig {
 		$this->matchAndApplyLexiconDefinition($app, $key, $ignorable, $type);
 		if ($type !== self::VALUE_MIXED) {
 			// a modified $type means config key is set in Lexicon
-			return $type;
+			return $type & ~self::VALUE_SENSITIVE;
 		}
 
 		$this->assertParams($app, $key);
