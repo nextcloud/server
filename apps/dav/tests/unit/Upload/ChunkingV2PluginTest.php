@@ -28,6 +28,8 @@ use OCP\ICacheFactory;
 use OCP\IConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use Sabre\DAV\Exception\BadRequest;
+use Sabre\DAV\Exception\InsufficientStorage;
 use Sabre\DAV\Exception\MethodNotAllowed;
 use Sabre\DAV\Exception\NotFound;
 use Sabre\DAV\Server;
@@ -251,6 +253,50 @@ class ChunkingV2PluginTest extends TestCase {
 		$this->assertFalse($this->createPlugin()->beforePut($this->request, $this->response));
 	}
 
+	public static function dataBeforeMoveVerifiesTotalLength(): array {
+		return [
+			'all chunks uploaded' => ['totalLength' => '6291456', 'mismatch' => false],
+			'no OC-Total-Length header' => ['totalLength' => null, 'mismatch' => false],
+			'one chunk missing' => ['totalLength' => '7340032', 'mismatch' => true],
+			'one chunk too many' => ['totalLength' => '5242880', 'mismatch' => true],
+			'not a number' => ['totalLength' => 'abc', 'mismatch' => true],
+			'leading zero' => ['totalLength' => '06291456', 'mismatch' => true],
+		];
+	}
+
+	/**
+	 * The final MOVE must be rejected when the uploaded parts do not add up to
+	 * OC-Total-Length, like on the v1 path, so a missing chunk does not create
+	 * an incomplete file.
+	 *
+	 * The destination has no space left, so a request that passes the size
+	 * check stops right after it with InsufficientStorage instead of
+	 * assembling the file.
+	 */
+	#[DataProvider(methodName: 'dataBeforeMoveVerifiesTotalLength')]
+	public function testBeforeMoveVerifiesTotalLength(?string $totalLength, bool $mismatch): void {
+		$objectStore = $this->createMock(S3::class);
+		$objectStore->method('getMultipartUploads')
+			->with('urn:oid:42', 'upload-token')
+			->willReturn([['PartNumber' => 1, 'Size' => 5242880], ['PartNumber' => 2, 'Size' => 1048576]]);
+		$storage = $this->createChunkedWriteStorage($objectStore);
+		$storage->method('getURN')->with(42)->willReturn('urn:oid:42');
+		$storage->expects($this->never())->method('completeChunkedWrite');
+
+		$this->mockTree($this->createUploadFolder($storage), $this->createExistingTarget($storage), $this->createDestinationParent(1));
+		$this->mockRequest('uploads/admin/upload-id/.file', $totalLength === null ? [] : ['OC-Total-Length' => $totalLength]);
+
+		if ($mismatch) {
+			$this->expectException(BadRequest::class);
+			$this->expectExceptionMessage("Chunks on server do not sum up to $totalLength but to 6291456 bytes");
+		} else {
+			$this->expectException(InsufficientStorage::class);
+			$this->expectExceptionMessage('Insufficient space in files/admin/dir/f.bin');
+		}
+
+		$this->createPlugin()->beforeMove('uploads/admin/upload-id/.file', 'files/admin/dir/f.bin');
+	}
+
 	private function createPlugin(): ChunkingV2Plugin {
 		$config = $this->createMock(IConfig::class);
 		$config->method('getSystemValue')
@@ -271,12 +317,12 @@ class ChunkingV2PluginTest extends TestCase {
 		return $plugin;
 	}
 
-	private function createChunkedWriteStorage(): ObjectStoreStorage&MockObject {
+	private function createChunkedWriteStorage(?S3 $objectStore = null): ObjectStoreStorage&MockObject {
 		$storage = $this->createMock(ObjectStoreStorage::class);
 		$storage->method('getId')->willReturn('object::user:admin');
 		$storage->method('instanceOfStorage')
 			->willReturnCallback(static fn (string $class): bool => in_array($class, [IChunkedFileWrite::class, ObjectStoreStorage::class], true));
-		$storage->method('getObjectStore')->willReturn($this->createMock(S3::class));
+		$storage->method('getObjectStore')->willReturn($objectStore ?? $this->createMock(S3::class));
 		return $storage;
 	}
 
@@ -294,13 +340,14 @@ class ChunkingV2PluginTest extends TestCase {
 
 		$target = $this->createMock(File::class);
 		$target->method('getNode')->willReturn($node);
+		$target->method('getId')->willReturn(42);
 		$target->method('getInternalPath')->willReturn('files/dir/f.bin');
 		return $target;
 	}
 
-	private function createDestinationParent(): Directory&MockObject {
+	private function createDestinationParent(int|float $freeSpace = FileInfo::SPACE_UNLIMITED): Directory&MockObject {
 		$folder = $this->createMock(Folder::class);
-		$folder->method('getFreeSpace')->willReturn(FileInfo::SPACE_UNLIMITED);
+		$folder->method('getFreeSpace')->willReturn($freeSpace);
 
 		$parent = $this->createMock(Directory::class);
 		$parent->method('getNode')->willReturn($folder);
