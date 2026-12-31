@@ -17,6 +17,7 @@ use GuzzleHttp\Middleware;
 use OC\Http\Client\BodySizeLimitMiddleware;
 use OC\Http\Client\Client;
 use OC\Http\Client\ClientService;
+use OC\Http\Client\ClientTlsMiddleware;
 use OC\Http\Client\DnsPinMiddleware;
 use OCP\Diagnostics\IEventLogger;
 use OCP\ICertificateManager;
@@ -48,11 +49,13 @@ class ClientServiceTest extends \Test\TestCase {
 		$eventLogger = $this->createMock(IEventLogger::class);
 		$logger = $this->createMock(LoggerInterface::class);
 		$serverVersion = $this->createMock(ServerVersion::class);
+		$clientTlsMiddleware = new ClientTlsMiddleware($config, $logger);
 
 		$clientService = new ClientService(
 			$config,
 			$certificateManager,
 			$dnsPinMiddleware,
+			$clientTlsMiddleware,
 			$remoteHostValidator,
 			$eventLogger,
 			$logger,
@@ -62,6 +65,7 @@ class ClientServiceTest extends \Test\TestCase {
 		$handler = new CurlHandler();
 		$stack = HandlerStack::create($handler);
 		$stack->push($dnsPinMiddleware->addDnsPinning());
+		$stack->push($clientTlsMiddleware);
 		$stack->push(new BodySizeLimitMiddleware());
 		$stack->push(Middleware::tap(function (RequestInterface $request) use ($eventLogger): void {
 			$eventLogger->start('http:request', $request->getMethod() . ' request to ' . $request->getRequestTarget());
@@ -101,11 +105,13 @@ class ClientServiceTest extends \Test\TestCase {
 		$eventLogger = $this->createMock(IEventLogger::class);
 		$logger = $this->createMock(LoggerInterface::class);
 		$serverVersion = $this->createMock(ServerVersion::class);
+		$clientTlsMiddleware = new ClientTlsMiddleware($config, $logger);
 
 		$clientService = new ClientService(
 			$config,
 			$certificateManager,
 			$dnsPinMiddleware,
+			$clientTlsMiddleware,
 			$remoteHostValidator,
 			$eventLogger,
 			$logger,
@@ -114,6 +120,7 @@ class ClientServiceTest extends \Test\TestCase {
 
 		$handler = new CurlHandler();
 		$stack = HandlerStack::create($handler);
+		$stack->push($clientTlsMiddleware);
 		$stack->push(new BodySizeLimitMiddleware());
 		$stack->push(Middleware::tap(function (RequestInterface $request) use ($eventLogger): void {
 			$eventLogger->start('http:request', $request->getMethod() . ' request to ' . $request->getRequestTarget());
