@@ -68,6 +68,27 @@ class OCMSignatoryManagerRotationTest extends TestCase {
 		);
 	}
 
+	public function testLocalSignatoryGeneratesKeyWithExpectedOptions(): void {
+		$key = new Key('public key', 'private key');
+
+		$this->identityProofManager->expects($this->once())
+			->method('generateAppKey')
+			->with('core', 'ocm_external', [
+				'algorithm' => 'sha512',
+				'bits' => 2048,
+				'type' => OPENSSL_KEYTYPE_RSA,
+			])
+			->willReturnCallback(function () use ($key): Key {
+				$this->appKeyStore['core/ocm_external'] = $key;
+				return $key;
+			});
+
+		$signatory = $this->signatoryManager->getLocalSignatory();
+
+		$this->assertSame('public key', $signatory->getPublicKey());
+		$this->assertSame('private key', $signatory->getPrivateKey());
+	}
+
 	public function testJwksBootstrapsActiveKeyOnFirstFetch(): void {
 		// Fresh instance: first JWKS hit must provision the active key.
 		$jwks = $this->signatoryManager->getLocalJwks();

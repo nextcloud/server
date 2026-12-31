@@ -131,9 +131,9 @@ class OCMSignatoryManager implements IJwkResolvingSignatoryManager {
 
 		if (!$this->identityProofManager->hasAppKey('core', self::APPKEY_CAVAGE)) {
 			$this->identityProofManager->generateAppKey('core', self::APPKEY_CAVAGE, [
-				'algorithm' => 'rsa',
-				'private_key_bits' => 2048,
-				'private_key_type' => OPENSSL_KEYTYPE_RSA,
+				'algorithm' => 'sha512',
+				'bits' => 2048,
+				'type' => OPENSSL_KEYTYPE_RSA,
 			]);
 		}
 		$keyPair = $this->identityProofManager->getAppKey('core', self::APPKEY_CAVAGE);
