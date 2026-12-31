@@ -367,7 +367,7 @@ export default {
 		},
 
 		externalShareInputPlaceholder() {
-			if (!this.isLinkSharingAllowed) {
+			if (!this.config.isMailShareAllowed) {
 				// TRANSLATORS: Type as in with a keyboard
 				return this.config.isFederationEnabled ? t('files_sharing', 'Type a federated cloud ID') : ''
 			}
