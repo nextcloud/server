@@ -46,6 +46,11 @@ class Version2006Date20240905111627 implements IMigrationStep {
 
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options) {
+		return null;
+	}
+
+	#[\Override]
+	public function postSchemaChange(IOutput $output, Closure $schemaClosure, array $options): void {
 		$this->restoreSystemColors($output);
 
 		$userThemingEnabled = $this->appConfig->getValueBool('theming', 'disable-user-theming') === false;
@@ -53,11 +58,6 @@ class Version2006Date20240905111627 implements IMigrationStep {
 			$this->restoreUserColors($output);
 		}
 
-		return null;
-	}
-
-	#[\Override]
-	public function postSchemaChange(IOutput $output, Closure $schemaClosure, array $options): void {
 		$output->info('Initialize restoring of background colors for custom background images');
 		// This is done in a background job as this can take a lot of time for large instances
 		$this->jobList->add(RestoreBackgroundImageColor::class, ['stage' => RestoreBackgroundImageColor::STAGE_PREPARE]);
