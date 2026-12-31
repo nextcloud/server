@@ -771,6 +771,36 @@ class DefaultShareProviderTest extends \Test\TestCase {
 		);
 	}
 
+	public static function dataCreateMailSend(): array {
+		return [
+			[null, true],
+			[true, true],
+			[false, false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataCreateMailSend')]
+	public function testCreatePersistsMailSend(?bool $mailSend, bool $expected): void {
+		$path = $this->createMock(File::class);
+		$path->method('getId')->willReturn(100);
+
+		$share = new Share($this->rootFolder, $this->userManager);
+		$share->setShareType(IShare::TYPE_USER);
+		$share->setSharedWith('sharedWith');
+		$share->setSharedBy('sharedBy');
+		$share->setShareOwner('shareOwner');
+		$share->setNode($path);
+		$share->setPermissions(1);
+		$share->setTarget('/target');
+		$share->setMailSend($mailSend);
+
+		$created = $this->provider->create($share);
+		$this->assertSame($expected, $created->getMailSend());
+
+		$fetched = $this->provider->getShareById($created->getId());
+		$this->assertSame($expected, $fetched->getMailSend());
+	}
+
 	public function testCreateGroupShare(): void {
 		$share = new Share($this->rootFolder, $this->userManager);
 
@@ -1934,6 +1964,7 @@ class DefaultShareProviderTest extends \Test\TestCase {
 		$share->setShareOwner('user5');
 		$share->setNode($file2);
 		$share->setPermissions(1);
+		$share->setMailSend(true);
 
 		$share2 = $this->provider->update($share);
 
@@ -1950,6 +1981,7 @@ class DefaultShareProviderTest extends \Test\TestCase {
 		$this->assertSame('user4', $share2->getSharedBy());
 		$this->assertSame('user5', $share2->getShareOwner());
 		$this->assertSame(1, $share2->getPermissions());
+		$this->assertTrue($share2->getMailSend());
 	}
 
 	public function testUpdateLink(): void {
@@ -1994,6 +2026,7 @@ class DefaultShareProviderTest extends \Test\TestCase {
 		$share->setShareOwner('user5');
 		$share->setNode($file2);
 		$share->setPermissions(1);
+		$share->setMailSend(true);
 
 		$share2 = $this->provider->update($share);
 
@@ -2014,6 +2047,7 @@ class DefaultShareProviderTest extends \Test\TestCase {
 		$this->assertSame('user4', $share2->getSharedBy());
 		$this->assertSame('user5', $share2->getShareOwner());
 		$this->assertSame(1, $share2->getPermissions());
+		$this->assertTrue($share2->getMailSend());
 	}
 
 	public function testUpdateLinkRemovePassword(): void {
@@ -2136,6 +2170,7 @@ class DefaultShareProviderTest extends \Test\TestCase {
 		$share->setShareOwner('user5');
 		$share->setNode($file2);
 		$share->setPermissions(1);
+		$share->setMailSend(true);
 
 		$share2 = $this->provider->update($share);
 
@@ -2154,6 +2189,7 @@ class DefaultShareProviderTest extends \Test\TestCase {
 		$this->assertSame('user4', $share2->getSharedBy());
 		$this->assertSame('user5', $share2->getShareOwner());
 		$this->assertSame(1, $share2->getPermissions());
+		$this->assertTrue($share2->getMailSend());
 	}
 
 	public function testUpdateGroupSubShares(): void {

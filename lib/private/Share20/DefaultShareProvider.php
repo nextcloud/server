@@ -197,6 +197,10 @@ class DefaultShareProvider implements
 		$qb->setValue('stime', $qb->createNamedParameter($shareTime->getTimestamp()));
 		$share->setShareTime($shareTime);
 
+		$mailSendValue = $share->getMailSend();
+		$share->setMailSend(($mailSendValue === null) ? true : $mailSendValue);
+		$qb->setValue('mail_send', $qb->createNamedParameter((int)$share->getMailSend(), IQueryBuilder::PARAM_INT));
+
 		// insert the data and fetch the id of the share
 		$qb->executeStatement();
 
@@ -204,9 +208,6 @@ class DefaultShareProvider implements
 		$id = $qb->getLastInsertId();
 		$share->setId((string)$id);
 		$share->setProviderId($this->identifier());
-
-		$mailSendValue = $share->getMailSend();
-		$share->setMailSend(($mailSendValue === null) ? true : $mailSendValue);
 
 		return $share;
 	}
@@ -250,6 +251,7 @@ class DefaultShareProvider implements
 				->set('note', $qb->createNamedParameter($share->getNote()))
 				->set('accepted', $qb->createNamedParameter($share->getStatus()))
 				->set('reminder_sent', $qb->createNamedParameter($share->getReminderSent(), IQueryBuilder::PARAM_BOOL))
+				->set('mail_send', $qb->createNamedParameter((int)$share->getMailSend(), IQueryBuilder::PARAM_INT))
 				->executeStatement();
 		} elseif ($share->getShareType() === IShare::TYPE_GROUP) {
 			$qb = $this->dbConn->getQueryBuilder();
@@ -263,6 +265,7 @@ class DefaultShareProvider implements
 				->set('file_source', $qb->createNamedParameter($share->getNode()->getId()))
 				->set('expiration', $qb->createNamedParameter($expirationDate, IQueryBuilder::PARAM_DATETIME_MUTABLE))
 				->set('note', $qb->createNamedParameter($share->getNote()))
+				->set('mail_send', $qb->createNamedParameter((int)$share->getMailSend(), IQueryBuilder::PARAM_INT))
 				->executeStatement();
 
 			/*
@@ -314,6 +317,7 @@ class DefaultShareProvider implements
 				->set('note', $qb->createNamedParameter($share->getNote()))
 				->set('label', $qb->createNamedParameter($share->getLabel()))
 				->set('hide_download', $qb->createNamedParameter($share->getHideDownload() ? 1 : 0, IQueryBuilder::PARAM_INT))
+				->set('mail_send', $qb->createNamedParameter((int)$share->getMailSend(), IQueryBuilder::PARAM_INT))
 				->executeStatement();
 		}
 

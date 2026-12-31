@@ -222,7 +222,7 @@ Feature: sharing
       | expiration | +3 days |
       | token | A_TOKEN |
       | storage | A_NUMBER |
-      | mail_send | 0 |
+      | mail_send | 1 |
       | uid_owner | user0 |
       | storage_id | home::user0 |
       | file_parent | A_NUMBER |
@@ -310,7 +310,7 @@ Feature: sharing
       | stime | A_NUMBER |
       | token | A_TOKEN |
       | storage | A_NUMBER |
-      | mail_send | 0 |
+      | mail_send | 1 |
       | uid_owner | user0 |
       | storage_id | home::user0 |
       | file_parent | A_NUMBER |
@@ -343,7 +343,7 @@ Feature: sharing
       | stime | A_NUMBER |
       | token | A_TOKEN |
       | storage | A_NUMBER |
-      | mail_send | 0 |
+      | mail_send | 1 |
       | uid_owner | user0 |
       | storage_id | home::user0 |
       | file_parent | A_NUMBER |
@@ -375,7 +375,7 @@ Feature: sharing
       | stime | A_NUMBER |
       | token | A_TOKEN |
       | storage | A_NUMBER |
-      | mail_send | 0 |
+      | mail_send | 1 |
       | uid_owner | user0 |
       | storage_id | home::user0 |
       | file_parent | A_NUMBER |
@@ -407,7 +407,7 @@ Feature: sharing
       | stime | A_NUMBER |
       | token | A_TOKEN |
       | storage | A_NUMBER |
-      | mail_send | 0 |
+      | mail_send | 1 |
       | uid_owner | user0 |
       | storage_id | home::user0 |
       | file_parent | A_NUMBER |

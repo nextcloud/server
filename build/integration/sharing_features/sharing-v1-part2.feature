@@ -198,13 +198,65 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | permissions | 19 |
       | stime | A_NUMBER |
       | storage | A_NUMBER |
-      | mail_send | 0 |
+      | mail_send | 1 |
       | uid_owner | user0 |
       | storage_id | home::user0 |
       | file_parent | A_NUMBER |
       | share_with_displayname | user1 |
       | displayname_owner | user0 |
       | mimetype          | text/plain |
+
+  Scenario: mail_send of a share is the same when created, read and updated
+    Given user "user0" exists
+    And user "user1" exists
+    And As an "user0"
+    When creating a share with
+      | path | /textfile0.txt |
+      | shareType | 0 |
+      | shareWith | user1 |
+      | sendMail | true |
+    Then the OCS status code should be "100"
+    And Share fields of last share match with
+      | share_with | user1 |
+      | mail_send | 1 |
+    When Getting info of last share
+    Then Share fields of last share match with
+      | share_with | user1 |
+      | mail_send | 1 |
+    And As an "user1"
+    And accepting last share
+    When Getting info of last share
+    Then Share fields of last share match with
+      | share_with | user1 |
+      | mail_send | 1 |
+    And As an "user0"
+    When Updating last share with
+      | sendMail | false |
+    Then the OCS status code should be "100"
+    When Getting info of last share
+    Then Share fields of last share match with
+      | share_with | user1 |
+      | mail_send | 0 |
+
+  @enable_share_mail
+  Scenario: mail_send is 0 when share mails are disabled and sendMail is not given
+    Given As an "admin"
+    And invoking occ with "config:system:set sharing.enable_share_mail --value false --type boolean"
+    And user "user0" exists
+    And user "user1" exists
+    And As an "user0"
+    When creating a share with
+      | path | /textfile0.txt |
+      | shareType | 0 |
+      | shareWith | user1 |
+    Then the OCS status code should be "100"
+    And Share fields of last share match with
+      | share_with | user1 |
+      | mail_send | 0 |
+    When Getting info of last share
+    Then Share fields of last share match with
+      | share_with | user1 |
+      | mail_send | 0 |
 
   Scenario: getting share info of a group share
     Given user "user0" exists
@@ -228,7 +280,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | permissions | 19 |
       | stime | A_NUMBER |
       | storage | A_NUMBER |
-      | mail_send | 0 |
+      | mail_send | 1 |
       | uid_owner | user0 |
       | storage_id | home::user0 |
       | file_parent | A_NUMBER |
@@ -252,7 +304,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | permissions | 19 |
       | stime | A_NUMBER |
       | storage | A_NUMBER |
-      | mail_send | 0 |
+      | mail_send | 1 |
       | uid_owner | user0 |
       | storage_id | shared::/textfile0 (2).txt |
       | file_parent | A_NUMBER |
@@ -542,7 +594,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | permissions | 1 |
       | stime | A_NUMBER |
       | storage | A_NUMBER |
-      | mail_send | 0 |
+      | mail_send | 1 |
       | uid_owner | user0 |
       | storage_id | home::user0 |
       | file_parent | A_NUMBER |
@@ -562,7 +614,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | permissions | 1 |
       | stime | A_NUMBER |
       | storage | A_NUMBER |
-      | mail_send | 0 |
+      | mail_send | 1 |
       | uid_owner | user0 |
       | storage_id | shared::/FOLDER/textfile0.txt |
       | file_parent | A_NUMBER |
@@ -924,7 +976,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | permissions | 17 |
       | stime | A_NUMBER |
       | storage | A_NUMBER |
-      | mail_send | 0 |
+      | mail_send | 1 |
       | uid_owner | user1 |
       | storage_id | shared::/textfile0 (2).txt |
       | file_parent | A_NUMBER |
@@ -965,7 +1017,7 @@ Scenario: getting all shares of a file with a received share after revoking the 
       | permissions | 19 |
       | stime | A_NUMBER |
       | storage | A_NUMBER |
-      | mail_send | 0 |
+      | mail_send | 1 |
       | uid_owner | user0 |
       | storage_id | shared::/textfile0 (2).txt |
       | file_parent | A_NUMBER |
