@@ -30,6 +30,9 @@ use Sabre\DAV\Exception\MethodNotAllowed;
 use Sabre\DAV\Exception\NotFound;
 use Sabre\DAV\INode;
 use Sabre\DAV\MkCol;
+use Sabre\DAVACL\PrincipalBackend\BackendInterface as PrincipalBackendInterface;
+use Sabre\VObject\Component\VCalendar;
+use Sabre\VObject\Reader;
 
 class CalendarHome extends \Sabre\CalDAV\CalendarHome {
 
@@ -52,6 +55,7 @@ class CalendarHome extends \Sabre\CalDAV\CalendarHome {
 		private LoggerInterface $logger,
 		private FederatedCalendarFactory $federatedCalendarFactory,
 		private bool $returnCachedSubscriptions,
+		private PrincipalBackendInterface $principalBackend,
 	) {
 		parent::__construct($caldavBackend, $principalInfo);
 		$this->l10n = Server::get(IFactory::class)->get('dav');
@@ -231,5 +235,69 @@ class CalendarHome extends \Sabre\CalDAV\CalendarHome {
 	public function calendarSearch(array $filters, $limit = null, $offset = null) {
 		$principalUri = $this->principalInfo['uri'];
 		return $this->caldavBackend->calendarSearch($principalUri, $filters, $limit, $offset);
+	}
+
+	/**
+	 * @param string $uid
+	 * @return string|null
+	 */
+	#[\Override]
+	public function getCalendarObjectByUID($uid) {
+		$path = parent::getCalendarObjectByUID($uid);
+		if ($path !== null || !$this->caldavBackend instanceof CalDavBackend) {
+			return $path;
+		}
+
+		// events organized by this user may be stored in a writable calendar shared with them
+		$addresses = $this->getPrincipalAddresses($this->principalInfo);
+		$attendeePath = null;
+		foreach ($this->caldavBackend->getCalendarsForUser($this->principalInfo['uri']) as $calendar) {
+			if ($calendar['{http://owncloud.org/ns}owner-principal'] === $this->principalInfo['uri']
+				|| !empty($calendar['{http://owncloud.org/ns}read-only'])) {
+				continue;
+			}
+
+			$object = $this->caldavBackend->findCalendarObjectByUid((int)$calendar['id'], $uid);
+			if ($object === null || $object['classification'] === CalDavBackend::CLASSIFICATION_PRIVATE) {
+				continue;
+			}
+
+			$vCalendar = Reader::read($object['calendardata']);
+			$event = $vCalendar instanceof VCalendar ? $vCalendar->getBaseComponent() : null;
+			$organizer = $event?->ORGANIZER;
+			if ($organizer === null || !in_array(strtolower($organizer->getNormalizedValue()), $addresses, true)) {
+				continue;
+			}
+
+			$path = $calendar['uri'] . '/' . $object['uri'];
+			$owner = $this->principalBackend->getPrincipalByPath($calendar['{http://owncloud.org/ns}owner-principal']) ?: [];
+			$ownerAddresses = $this->getPrincipalAddresses($owner);
+			$ownerIsAttendee = false;
+			foreach ($event->ATTENDEE ?? [] as $attendee) {
+				if (in_array(strtolower($attendee->getNormalizedValue()), $ownerAddresses, true)) {
+					$ownerIsAttendee = true;
+					break;
+				}
+			}
+			if (!$ownerIsAttendee) {
+				return $path;
+			}
+
+			// may only be the attendee's own copy, so keep looking for the organizer's event
+			$attendeePath ??= $path;
+		}
+
+		return $attendeePath;
+	}
+
+	/**
+	 * @return list<string>
+	 */
+	private function getPrincipalAddresses(array $principalInfo): array {
+		$addresses = $principalInfo['{DAV:}alternate-URI-set'] ?? [];
+		if (isset($principalInfo['{http://sabredav.org/ns}email-address'])) {
+			$addresses[] = 'mailto:' . $principalInfo['{http://sabredav.org/ns}email-address'];
+		}
+		return array_map('strtolower', $addresses);
 	}
 }
