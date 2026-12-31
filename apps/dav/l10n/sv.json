@@ -349,7 +349,7 @@
     "Failed to delete the custom example event" : "Det gick inte att ta bort den anpassade exempelhändelsen",
     "Custom example event was deleted successfully" : "Den anpassade exempelhändelsen har tagits bort",
     "Import calendar event" : "Importera kalenderhändelse",
-    "Uploading a new event will overwrite the existing one." : "Om du laddar upp en ny händelse kommer den att skriva över den befintliga.",
+    "Uploading a new event will overwrite the existing one." : "Om du laddar upp en ny händelse skrivs den befintliga över.",
     "Upload event" : "Ladda upp händelse",
     "Also install the {calendarappstoreopen}Calendar app{linkclose}, or {calendardocopen}connect your desktop & mobile for syncing ↗{linkclose}." : "Installera även {calendarappstoreopen}appen Kalender{linkclose} eller {calendardocopen}anslut datorn och mobilen för synkronisering ↗{linkclose}.",
     "Please make sure to properly set up {emailopen}the email server{linkclose}." : "Kontrollera att {emailopen}e-postservern{linkclose} är korrekt konfigurerad.",

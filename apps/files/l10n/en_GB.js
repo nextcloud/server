@@ -336,6 +336,7 @@ OC.L10N.register(
     "A file or folder with that name already exists in this folder" : "A file or folder with that name already exists in this folder",
     "The files are locked" : "The files are locked",
     "The file does not exist anymore" : "The file does not exist anymore",
+    "The operation timed out but may still complete on the server. Check the destination folder later." : "The operation timed out but may still complete on the server. Check the destination folder later.",
     "Moving \"{source}\" to \"{destination}\" …" : "Moving \"{source}\" to \"{destination}\" …",
     "_Moving %n file to \"{destination}\" …_::_Moving %n files to \"{destination}\" …_" : ["Moving %n file to \"{destination}\" …","Moving %n files to \"{destination}\" …"],
     "Copying \"{source}\" to \"{destination}\" …" : "Copying \"{source}\" to \"{destination}\" …",

@@ -82,6 +82,7 @@ OC.L10N.register(
     "Global credentials can be used to authenticate with multiple external storages that have the same credentials." : "Las credenciales globales se pueden usar para autenticarse con múltiples almacenamientos externos que tienen las mismas credenciales.",
     "Saving …" : "Guardando...",
     "Save" : "Guardar",
+    "Open in Files" : "Abrir en Archivos",
     "External mount error" : "Error de montaje externo",
     "Open settings" : "Abrir configuraciones",
     "Ignore" : "Ignorar",

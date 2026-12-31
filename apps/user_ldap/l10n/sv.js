@@ -3,7 +3,7 @@ OC.L10N.register(
     {
     "Password change rejected. Hint: %s" : "Lösenordsändringen avvisades. Tips: %s",
     "Mandatory field \"%s\" left empty" : "Det obligatoriska fältet \"%s\" lämnades tomt",
-    "A password is given, but not an LDAP agent" : "Ett lösenord har angetts, men ingen LDAP-agent",
+    "A password is given, but not an LDAP agent" : "Ett lösenord har angetts, men ingen LDAP-agent har angetts",
     "No password is given for the user agent" : "Inget lösenord har angetts för användaragenten",
     "No LDAP base DN was given" : "Inget LDAP-bas-DN har angetts",
     "Login filter does not contain %s placeholder." : "Inloggningsfiltret innehåller inte platshållaren %s.",
@@ -137,7 +137,7 @@ OC.L10N.register(
     "Other Attributes:" : "Övriga attribut:",
     "Defines the filter to apply, when login is attempted. `{placeholder}` replaces the username in the login action. Example: `uid={placeholder}`" : "Filter som används vid inloggningsförsök. `{placeholder}` ersätter användarnamnet. Exempel: `uid={placeholder}`",
     "Attempts to receive a DN for the given login name and the current login filter" : "Försöker hämta ett DN för det angivna inloggningsnamnet med det aktuella inloggningsfiltret",
-    "Test Login name" : "Testa inloggningsnamn",
+    "Test Login name" : "Testa inloggningsnamnet",
     "Verify settings" : "Verifiera inställningar",
     "No object found in the given Base DN. Please revise." : "Inget objekt hittades i det angivna bas-DN:t. Granska inställningen.",
     "More than 1,000 directory entries available." : "Fler än 1 000 katalogposter är tillgängliga.",
