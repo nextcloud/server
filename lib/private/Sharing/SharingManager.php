@@ -16,6 +16,7 @@ use NCU\Sharing\Event\PostShareRecipientRemovedEvent;
 use NCU\Sharing\Event\PostShareSourceAddedEvent;
 use NCU\Sharing\Event\PostShareSourceRemovedEvent;
 use NCU\Sharing\Event\PostShareStateUpdatedEvent;
+use NCU\Sharing\Event\PostShareUserStatusUpdatedEvent;
 use NCU\Sharing\Event\SharesDefaultSetEvent;
 use NCU\Sharing\Event\SharesDeletedEvent;
 use NCU\Sharing\Event\SharesUpdatedEvent;
@@ -350,6 +351,8 @@ final class SharingManager implements ISharingManager, IEventListener {
 			'userStatus' => $userStatus->value,
 			'user' => $currentUser->getUID(),
 		], 'unified_sharing.share.user_status_updated');
+
+		$this->pendingEvents[] = new PostShareUserStatusUpdatedEvent($share, $currentUser->getUID(), $userStatus);
 
 		return $share;
 	}
