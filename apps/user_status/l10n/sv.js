@@ -2,9 +2,9 @@ OC.L10N.register(
     "user_status",
     {
     "Recent statuses" : "Senaste statusar",
-    "No recent status changes" : "Inga senaste statusändringar",
+    "No recent status changes" : "Inga nyliga statusändringar",
     "In a meeting" : "På ett möte",
-    "Commuting" : "På väg",
+    "Commuting" : "På väg till eller från jobbet",
     "Out sick" : "Sjuk",
     "Vacationing" : "På semester",
     "Out of office" : "Frånvarande",

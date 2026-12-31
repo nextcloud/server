@@ -29,7 +29,7 @@ OC.L10N.register(
     "Invalid quota value: %1$s" : "Ogiltigt kvotvärde: %1$s",
     "Invalid quota value. %1$s is exceeding the maximum quota" : "Ogiltigt kvotvärde. %1$s överskrider den högsta tillåtna kvoten",
     "Unlimited quota is forbidden on this instance" : "Obegränsad kvot är inte tillåten på den här instansen",
-    "Setting the password is not supported by the users backend" : "Användarens bakända stöder inte att lösenordet ställs in",
+    "Setting the password is not supported by the users backend" : "Användarens bakände stöder inte att lösenordet ställs in",
     "Invalid locale" : "Ogiltigt språkområde",
     "Invalid timezone" : "Ogiltig tidszon",
     "Invalid first day of week" : "Ogiltig första veckodag",

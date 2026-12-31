@@ -334,6 +334,7 @@
     "A file or folder with that name already exists in this folder" : "En fil eller mappe med det navn findes allerede i denne mappe",
     "The files are locked" : "Filerne er låste",
     "The file does not exist anymore" : "Filen findes ikke længere",
+    "The operation timed out but may still complete on the server. Check the destination folder later." : "Handlingen tog for lang tid, men bliver måske stadig fuldført på serveren. Tjek destinationsmappen senere.",
     "Moving \"{source}\" to \"{destination}\" …" : "Flytter \"{source}\" til \"{destination}\" …",
     "_Moving %n file to \"{destination}\" …_::_Moving %n files to \"{destination}\" …_" : ["Flytter %n fil til \"{destination}\" …","Flytter %n filer til \"{destination}\" …"],
     "Copying \"{source}\" to \"{destination}\" …" : "Kopierer \"{source}\" til \"{destination}\" …",

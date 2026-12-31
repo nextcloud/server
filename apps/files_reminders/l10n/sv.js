@@ -12,7 +12,7 @@ OC.L10N.register(
     "**📣 File reminders**\n\nSet file reminders.\n\nNote: to use the `File reminders` app, ensure that the `Notifications` app is installed and enabled. The `Notifications` app provides the necessary APIs for the `File reminders` app to work correctly." : "**📣 Filpåminnelser**\n\nStäll in påminnelser för filer.\n\nObs! För att använda appen `Filpåminnelser` måste appen `Aviseringar` vara installerad och aktiverad. Appen `Aviseringar` tillhandahåller de API:er som krävs för att appen `Filpåminnelser` ska fungera korrekt.",
     "We reminded you of this file {relativeDueDate}" : "Vi påminde dig om filen {relativeDueDate}",
     "We will remind you of this file {relativeDueDate}" : "Vi kommer att påminna dig om den här filen {relativeDueDate}",
-    "Please choose a valid date & time" : "Välj ett giltigt datum och en giltig tid",
+    "Please choose a valid date & time" : "Välj ett giltigt datum och klockslag",
     "Reminder set for \"{fileName}\"" : "Påminnelsen har ställts in för ”{fileName}”",
     "Failed to set reminder" : "Det gick inte att ställa in påminnelsen",
     "Reminder cleared for \"{fileName}\"" : "Påminnelsen för ”{fileName}” har tagits bort",
