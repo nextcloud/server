@@ -84,6 +84,9 @@ class TemplateLayout {
 
 				$this->initialState->provideInitialState('core', 'active-app', $this->navigationManager->getActiveEntry());
 				$this->initialState->provideInitialState('core', 'apps', array_values($this->navigationManager->getAll()));
+				// Configured default app, ignoring the user's app order and the built-in fallbacks. Empty when none is configured.
+				$this->initialState->provideInitialState('core', 'enforcedDefaultApp', $this->navigationManager->getDefaultEntryIdForUser(null, false));
+				$this->initialState->provideInitialState('core', 'hasCustomAppOrder', $this->userHasCustomAppOrder());
 				$this->initialState->provideInitialState('core', 'navigationActions', array_values($this->navigationManager->getAll(INavigationManager::TYPE_ACTION)));
 				$this->initialState->provideInitialState('core', 'appStoreLinkShown', Server::get(AppStoreLinkVisibility::class)->isShownToUsers());
 
@@ -412,6 +415,19 @@ class TemplateLayout {
 			return end($pathParts);
 		}
 		return false;
+	}
+
+	/**
+	 * Whether the current user has a saved custom navigation order.
+	 */
+	private function userHasCustomAppOrder(): bool {
+		$user = Server::get(IUserSession::class)->getUser();
+		if ($user === null) {
+			return false;
+		}
+
+		$userAppOrder = json_decode($this->config->getUserValue($user->getUID(), 'core', 'apporder', '[]'), true, flags: JSON_THROW_ON_ERROR);
+		return is_array($userAppOrder) && $userAppOrder !== [];
 	}
 
 	private function findJavascriptFiles(array $scripts): array {

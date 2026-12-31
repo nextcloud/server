@@ -6,6 +6,7 @@
 import type { INavigationEntry } from '../../../types/navigation.d.ts'
 
 import { mount } from '@vue/test-utils'
+import Sortable from 'sortablejs'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 // Hoisted so mocks exist before the SFC's imports run.
@@ -18,6 +19,14 @@ const auth = vi.hoisted(() => ({
 	getCurrentUser: vi.fn(() => ({ isAdmin: false })),
 }))
 vi.mock('@nextcloud/auth', () => auth)
+
+vi.mock('@nextcloud/axios', () => ({
+	default: {
+		post: vi.fn(),
+		delete: vi.fn(),
+		get: vi.fn(),
+	},
+}))
 
 const eventBus = vi.hoisted(() => {
 	const handlers: Record<string, Array<(payload: unknown) => void>> = {}
@@ -39,6 +48,7 @@ vi.mock('@nextcloud/event-bus', () => eventBus)
 // Stub @nextcloud/router so we don't need a webroot for the moreApps URL.
 vi.mock('@nextcloud/router', () => ({
 	generateUrl: (path: string) => path,
+	generateOcsUrl: (path: string) => path,
 	imagePath: (app: string, file: string) => `/${app}/img/${file}`,
 }))
 
@@ -141,6 +151,11 @@ afterEach(() => {
 function gridLabels(): string[] {
 	return Array.from(document.querySelectorAll('.app-menu__grid [role="menuitem"]'))
 		.map((el) => el.querySelector('.app-item__label')?.textContent?.trim() ?? '')
+}
+
+function appMenuSortable(): Sortable | null {
+	const grid = document.querySelector<HTMLElement>('.app-menu__grid')
+	return grid ? Sortable.get(grid) : null
 }
 
 // Click the waffle trigger and poll until the teleported menuitems are in the
@@ -481,6 +496,172 @@ describe('core: AppMenu', () => {
 			vi.advanceTimersByTime(500)
 
 			expect(wrapper.vm.opened).toBe(false)
+		})
+	})
+
+	describe('app order editing', () => {
+		it('shows an edit button in the open app menu', async () => {
+			const wrapper = mount(AppMenu, { attachTo: document.body })
+			await openPopover(wrapper)
+
+			const editButton = document.querySelector('.app-menu__edit')
+			expect(editButton?.getAttribute('aria-label')).toBe('Edit app order')
+			expect(document.querySelector('.app-menu__save')).toBeNull()
+			expect(document.querySelector('.app-menu__cancel')).toBeNull()
+		})
+
+		it('shows Save and Cancel after the edit button is pressed', async () => {
+			const wrapper = mount(AppMenu, { attachTo: document.body })
+			await openPopover(wrapper)
+
+			expect(document.querySelector('.app-menu__reset')).toBeNull()
+			document.querySelector<HTMLButtonElement>('.app-menu__edit')?.click()
+
+			await vi.waitFor(() => {
+				expect(document.querySelector('.app-menu__save')?.textContent).toContain('Save')
+				expect(document.querySelector('.app-menu__cancel')?.textContent).toContain('Cancel')
+			})
+			expect(document.querySelector('.app-menu__edit')).toBeNull()
+
+			const actions = document.querySelector('.app-menu__footer-actions')!
+			const reset = actions.querySelector('.app-menu__reset')!
+			expect(reset.getAttribute('aria-label')).toBe('Reset default app order')
+			expect(reset.textContent?.trim()).toBe('')
+			expect(reset.querySelector('svg')).not.toBeNull()
+			expect(reset.nextElementSibling?.classList.contains('app-menu__cancel')).toBe(true)
+		})
+
+		it('holds the cell of the utility tile while editing', async () => {
+			const wrapper = mount(AppMenu, { attachTo: document.body })
+			await openPopover(wrapper)
+
+			const grid = document.querySelector<HTMLElement>('.app-menu__grid')!
+			expect(grid.classList.contains('app-menu__grid--placeholder')).toBe(false)
+			document.querySelector<HTMLButtonElement>('.app-menu__edit')?.click()
+			await vi.waitFor(() => {
+				expect(grid.classList.contains('app-menu__grid--placeholder')).toBe(true)
+			})
+
+			document.querySelector<HTMLButtonElement>('.app-menu__cancel')?.click()
+			await vi.waitFor(() => {
+				expect(grid.classList.contains('app-menu__grid--placeholder')).toBe(false)
+			})
+		})
+
+		it('holds no extra cell while editing without a utility tile', async () => {
+			initialState.loadState.mockImplementation(stateFor({ apps: fakeApps(), appStoreLinkShown: false }))
+			const wrapper = mount(AppMenu, { attachTo: document.body })
+			await openPopover(wrapper)
+
+			document.querySelector<HTMLButtonElement>('.app-menu__edit')?.click()
+			await vi.waitFor(() => {
+				expect(document.querySelector('.app-menu__cancel')).not.toBeNull()
+			})
+			expect(document.querySelector('.app-menu__grid')!.classList.contains('app-menu__grid--placeholder')).toBe(false)
+		})
+
+		it('makes the app menu draggable while editing', async () => {
+			const wrapper = mount(AppMenu, { attachTo: document.body })
+			await openPopover(wrapper)
+
+			await vi.waitFor(() => {
+				expect(appMenuSortable()?.option('disabled')).toBe(true)
+			})
+
+			document.querySelector<HTMLButtonElement>('.app-menu__edit')?.click()
+
+			await vi.waitFor(() => {
+				expect(appMenuSortable()?.option('disabled')).toBe(false)
+			})
+		})
+
+		describe('moveApp', () => {
+			async function beginEditing() {
+				const wrapper = mount(AppMenu, { attachTo: document.body })
+				await openPopover(wrapper)
+				document.querySelector<HTMLButtonElement>('.app-menu__edit')?.click()
+				await vi.waitFor(() => {
+					expect(document.querySelector('.app-menu__save')).not.toBeNull()
+				})
+				return wrapper
+			}
+
+			/**
+			 * @param wrapper - Mounted app menu, already in edit mode
+			 * @param name - App to move
+			 * @param direction - -1 moves toward the start, 1 toward the end
+			 */
+			function moveApp(wrapper: ReturnType<typeof mount>, name: string, direction: -1 | 1) {
+				const item = wrapper.findAllComponents({ name: 'AppMenuItem' })
+					.find((component) => (component.props('app') as INavigationEntry).name === name)
+				expect(item, name).toBeTruthy()
+				item!.vm.$emit(direction < 0 ? 'moveForward' : 'moveBackward')
+			}
+
+			it('swaps an app with the previous one', async () => {
+				const wrapper = await beginEditing()
+
+				moveApp(wrapper, 'Mail', -1)
+				await wrapper.vm.$nextTick()
+
+				expect(gridLabels()).toEqual(['Mail', 'Files', 'Calendar'])
+				expect(document.querySelector('.app-menu__grid [role="menuitem"][tabindex="0"]')?.textContent).toContain('Mail')
+			})
+
+			it('swaps an app with the next one', async () => {
+				const wrapper = await beginEditing()
+
+				moveApp(wrapper, 'Mail', 1)
+				await wrapper.vm.$nextTick()
+
+				expect(gridLabels()).toEqual(['Files', 'Calendar', 'Mail'])
+				expect(document.querySelector('.app-menu__grid [role="menuitem"][tabindex="0"]')?.textContent).toContain('Mail')
+			})
+
+			it('does not move an app past either end of the list', async () => {
+				const wrapper = await beginEditing()
+
+				moveApp(wrapper, 'Files', -1)
+				moveApp(wrapper, 'Calendar', 1)
+				await wrapper.vm.$nextTick()
+
+				expect(gridLabels()).toEqual(['Files', 'Mail', 'Calendar'])
+			})
+
+			it('does not move the configured default app or place another app ahead of it', async () => {
+				initialState.loadState.mockImplementation(stateFor({
+					apps: fakeApps(),
+					enforcedDefaultApp: 'files',
+				}))
+				const wrapper = await beginEditing()
+
+				moveApp(wrapper, 'Files', 1)
+				moveApp(wrapper, 'Mail', -1)
+				await wrapper.vm.$nextTick()
+
+				expect(gridLabels()).toEqual(['Files', 'Mail', 'Calendar'])
+
+				moveApp(wrapper, 'Mail', 1)
+				await wrapper.vm.$nextTick()
+
+				expect(gridLabels()).toEqual(['Files', 'Calendar', 'Mail'])
+			})
+		})
+
+		it('shows the default app note in the footer while editing', async () => {
+			initialState.loadState.mockImplementation(stateFor({
+				apps: fakeApps(),
+				enforcedDefaultApp: 'files',
+			}))
+			const wrapper = mount(AppMenu, { attachTo: document.body })
+			await openPopover(wrapper)
+			expect(document.querySelector('.app-menu__enforced-note')).toBeNull()
+
+			document.querySelector<HTMLButtonElement>('.app-menu__edit')?.click()
+			await vi.waitFor(() => {
+				expect(document.querySelector('.app-menu__enforced-note')).not.toBeNull()
+			})
+			expect(document.querySelector('.app-menu__footer .app-menu__enforced-note')).not.toBeNull()
 		})
 	})
 
