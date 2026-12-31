@@ -37,7 +37,6 @@ use OCP\Files\Config\IRootMountProvider;
 use OCP\Files\Config\IUserMountCache;
 use OCP\Files\Config\MountProviderArgs;
 use OCP\Files\Events\BeforeFileSystemSetupEvent;
-use OCP\Files\Events\InvalidateMountCacheEvent;
 use OCP\Files\Events\Node\BeforeNodeRenamedEvent;
 use OCP\Files\Events\Node\FilesystemTornDownEvent;
 use OCP\Files\Events\UserHomeSetupEvent;
@@ -49,8 +48,6 @@ use OCP\Files\Mount\ISharedMountPoint;
 use OCP\Files\NotFoundException;
 use OCP\Files\Storage\IStorage;
 use OCP\Files\Storage\IStorageFactory;
-use OCP\Group\Events\UserAddedEvent;
-use OCP\Group\Events\UserRemovedEvent;
 use OCP\HintException;
 use OCP\IAppConfig;
 use OCP\ICache;
@@ -59,7 +56,6 @@ use OCP\IConfig;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
-use OCP\Share\Events\ShareCreatedEvent;
 use Override;
 use Psr\Log\LoggerInterface;
 use function array_key_exists;
@@ -501,14 +497,14 @@ class SetupManager implements ISetupManager {
 			return null;
 		} elseif (str_starts_with($path, '/__groupfolders')) {
 			return null;
+		} elseif (str_starts_with($path, '/appdata_' . \OC_Util::getInstanceId()) || str_starts_with($path, '/files_external/')) {
+			return null;
 		} elseif (substr_count($path, '/') < 2) {
 			if ($user = $this->userSession->getUser()) {
 				return $user;
 			} else {
 				return null;
 			}
-		} elseif (str_starts_with($path, '/appdata_' . \OC_Util::getInstanceId()) || str_starts_with($path, '/files_external/')) {
-			return null;
 		} else {
 			[, $userId] = explode('/', $path);
 		}
@@ -823,18 +819,6 @@ class SetupManager implements ISetupManager {
 	}
 
 	private function setupListeners(): void {
-		// note that this event handling is intentionally pessimistic
-		// clearing the cache to often is better than not enough
-
-		$this->eventDispatcher->addListener(UserAddedEvent::class, function (UserAddedEvent $event): void {
-			$this->cache->remove($event->getUser()->getUID());
-		});
-		$this->eventDispatcher->addListener(UserRemovedEvent::class, function (UserRemovedEvent $event): void {
-			$this->cache->remove($event->getUser()->getUID());
-		});
-		$this->eventDispatcher->addListener(ShareCreatedEvent::class, function (ShareCreatedEvent $event): void {
-			$this->cache->remove($event->getShare()->getSharedWith());
-		});
 		$this->eventDispatcher->addListener(BeforeNodeRenamedEvent::class, function (BeforeNodeRenamedEvent $event): void {
 			// update cache information that is cached by mount point
 			$from = rtrim($event->getSource()->getPath(), '/') . '/';
@@ -845,26 +829,17 @@ class SetupManager implements ISetupManager {
 				unset($this->setupMountProviderPaths[$from]);
 			}
 		});
-		$this->eventDispatcher->addListener(InvalidateMountCacheEvent::class, function (InvalidateMountCacheEvent $event,
-		): void {
-			if ($user = $event->getUser()) {
-				$this->cache->remove($user->getUID());
-			} else {
-				$this->cache->clear();
-			}
-		});
+	}
 
-		$genericEvents = [
-			'OCA\Circles\Events\CreatingCircleEvent',
-			'OCA\Circles\Events\DestroyingCircleEvent',
-			'OCA\Circles\Events\AddingCircleMemberEvent',
-			'OCA\Circles\Events\RemovingCircleMemberEvent',
-		];
-
-		foreach ($genericEvents as $genericEvent) {
-			$this->eventDispatcher->addListener($genericEvent, function ($event): void {
-				$this->cache->clear();
-			});
+	/**
+	 * Require the next setup for the given user, or for all users if null,
+	 * to refresh the cached mounts of non-authoritative mount providers.
+	 */
+	public function invalidateMountCache(?string $userId = null): void {
+		if ($userId === null) {
+			$this->cache->clear();
+		} else {
+			$this->cache->remove($userId);
 		}
 	}
 
