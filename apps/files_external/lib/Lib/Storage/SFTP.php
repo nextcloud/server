@@ -13,9 +13,9 @@ use Icewind\Streams\CountWrapper;
 use Icewind\Streams\IteratorDirectory;
 use Icewind\Streams\RetryWrapper;
 use OC\Files\Storage\Common;
-use OC\Files\View;
 use OCP\Cache\CappedMemoryCache;
 use OCP\Constants;
+use OCP\Files\File;
 use OCP\Files\FileInfo;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Server;
@@ -201,44 +201,50 @@ class SFTP extends Common {
 			return $view->getLocalFile('ssh_hostKeys');
 		} catch (\Exception $e) {
 		}
-		return false;
+
+		try {
+			$node = Server::get(IRootFolder::class)->get('/' . $userId . '/files_external/ssh_hostKeys');
+		} catch (NotFoundException) {
+			return null;
+		}
+
+		return $node instanceof File ? $node : null;
 	}
 
 	protected function writeHostKeys(array $keys): bool {
 		try {
-			$keyPath = $this->hostKeysPath();
-			if ($keyPath && file_exists($keyPath)) {
-				$fp = fopen($keyPath, 'w');
-				foreach ($keys as $host => $key) {
-					fwrite($fp, $host . '::' . $key . "\n");
-				}
-				fclose($fp);
-				return true;
+			$file = $this->getHostKeysFile();
+			if ($file === null) {
+				return false;
 			}
-		} catch (\Exception $e) {
+
+			$content = '';
+			foreach ($keys as $host => $key) {
+				$content .= $host . '::' . $key . "\n";
+			}
+			$file->putContent($content);
+			return true;
+		} catch (\Exception) {
 		}
 		return false;
 	}
 
 	protected function readHostKeys(): array {
 		try {
-			$keyPath = $this->hostKeysPath();
-			if (file_exists($keyPath)) {
-				$hosts = [];
-				$keys = [];
-				$lines = file($keyPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-				if ($lines) {
-					foreach ($lines as $line) {
-						$hostKeyArray = explode('::', $line, 2);
-						if (count($hostKeyArray) === 2) {
-							$hosts[] = $hostKeyArray[0];
-							$keys[] = $hostKeyArray[1];
-						}
-					}
-					return array_combine($hosts, $keys);
+			$file = $this->getHostKeysFile();
+			if ($file === null) {
+				return [];
+			}
+
+			$keys = [];
+			foreach (explode("\n", $file->getContent()) as $line) {
+				$hostKeyArray = explode('::', $line, 2);
+				if (count($hostKeyArray) === 2) {
+					$keys[$hostKeyArray[0]] = $hostKeyArray[1];
 				}
 			}
-		} catch (\Exception $e) {
+			return $keys;
+		} catch (\Exception) {
 		}
 		return [];
 	}
