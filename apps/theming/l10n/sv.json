@@ -95,7 +95,7 @@
     "You can configure the app order used for the navigation bar. The first entry will be the default app, opened after login or when clicking on the logo." : "Du kan konfigurera appordningen som används för navigeringsfältet. Den första posten kommer att vara standardappen, som öppnas efter inloggning eller när du klickar på logotypen.",
     "The default app can not be changed because it was configured by the administrator." : "Standardappen kan inte ändras eftersom den konfigurerades av administratören.",
     "The app order was changed, to see it in action you have to reload the page." : "Appordningen har ändrats. Ladda om sidan för att se ändringen.",
-    "Reset default app order" : "Återställ standardappordningen",
+    "Reset default app order" : "Återställ apparnas standardordning",
     "Select a background from your files" : "Välj en bakgrund från dina filer",
     "Select background" : "Välj bakgrund",
     "The background can be set to an image from the default set, a custom uploaded image, or a plain color." : "Bakgrunden kan vara en bild från standarduppsättningen, en egen uppladdad bild eller en enhetlig färg.",

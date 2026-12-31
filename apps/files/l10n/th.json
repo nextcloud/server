@@ -334,6 +334,7 @@
     "A file or folder with that name already exists in this folder" : "มีไฟล์หรือโฟลเดอร์ชื่อนี้อยู่แล้วในโฟลเดอร์นี้",
     "The files are locked" : "ไฟล์ถูกล็อกอยู่",
     "The file does not exist anymore" : "ไม่มีไฟล์นี้แล้ว",
+    "The operation timed out but may still complete on the server. Check the destination folder later." : "การดำเนินการหมดเวลา แต่อาจยังดำเนินการต่อจนเสร็จบนเซิร์ฟเวอร์ โปรดตรวจสอบโฟลเดอร์ปลายทางในภายหลัง",
     "Moving \"{source}\" to \"{destination}\" …" : "กำลังย้าย \"{source}\" ไปยัง \"{destination}\" …",
     "_Moving %n file to \"{destination}\" …_::_Moving %n files to \"{destination}\" …_" : ["กำลังย้าย %n ไฟล์ไปยัง \"{destination}\" …"],
     "Copying \"{source}\" to \"{destination}\" …" : "กำลังคัดลอก \"{source}\" ไปยัง \"{destination}\" …",

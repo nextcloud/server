@@ -32,7 +32,7 @@ OC.L10N.register(
     "> 1000 groups found" : "> 1000 grups trobats",
     "> 1000 users found" : "> 1000 usuaris trobats",
     "_%n user found_::_%n users found_" : ["S'ha trobat %n usuari","S’han trobat %n usuaris"],
-    "Could not detect user display name attribute. Please specify it yourself in advanced LDAP settings." : "No s'ha pogut detectar l'atribut del nom visible de l'usuari. Si us plau, especifiqueu-vos als paràmetres de LDAP avançats.",
+    "Could not detect user display name attribute. Please specify it yourself in advanced LDAP settings." : "No s'ha pogut detectar l'atribut del nom visible de l'usuari. Especifiqueu-lo als paràmetres avançats de l’LDAP.",
     "Could not find the desired feature" : "La característica desitjada no s'ha trobat",
     "Invalid Host" : "Servidor no vàlid",
     "LDAP user and group backend" : "Usuari LDAP i grup de rerefons",

@@ -30,8 +30,8 @@ OC.L10N.register(
     "_1 new comment_::_{unread} new comments_" : ["1 ny kommentar","{unread} nya kommentarer"],
     "Comment" : "Kommentar",
     "An error occurred while trying to edit the comment" : "Ett fel uppstod vid redigering av kommentaren",
-    "Comment deleted" : "Kommentar borttagen",
-    "An error occurred while trying to delete the comment" : "Ett fel uppstod vid borttagning av kommentaren",
-    "An error occurred while trying to create the comment" : "Ett fel uppstod vid skapande av kommentaren"
+    "Comment deleted" : "Kommentaren har tagits bort",
+    "An error occurred while trying to delete the comment" : "Ett fel uppstod när kommentaren skulle tas bort",
+    "An error occurred while trying to create the comment" : "Ett fel uppstod när kommentaren skulle skapas"
 },
 "nplurals=2; plural=(n != 1);");
