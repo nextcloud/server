@@ -393,4 +393,50 @@ class DecryptAllTest extends TestCase {
 			$this->invokePrivate($instance, 'decryptFile', [$path])
 		);
 	}
+
+	public static function dataDecryptFileFailedCopy(): array {
+		return [
+			'partial target' => [true],
+			'no target' => [false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataDecryptFileFailedCopy')]
+	public function testDecryptFileKeepsSourceIfCopyFails(bool $targetExists): void {
+		$path = 'test.txt';
+
+		/** @var DecryptAll&MockObject $instance */
+		$instance = $this->getMockBuilder('OC\Encryption\DecryptAll')
+			->setConstructorArgs(
+				[
+					$this->encryptionManager,
+					$this->userManager,
+					$this->view,
+					$this->setupManager,
+				]
+			)
+			->onlyMethods(['getTimestamp'])
+			->getMock();
+		$instance->method('getTimestamp')->willReturn(42);
+
+		$fileInfo = $this->createMock(FileInfo::class);
+		$fileInfo->method('isEncrypted')->willReturn(true);
+		$this->view->method('getFileInfo')->willReturn($fileInfo);
+
+		$this->view->expects($this->once())
+			->method('copy')
+			->with($path, $path . '.decrypted.42')
+			->willReturn(false);
+		$this->view->method('file_exists')
+			->with($path . '.decrypted.42')
+			->willReturn($targetExists);
+		$this->view->expects($targetExists ? $this->once() : $this->never())
+			->method('unlink')
+			->with($path . '.decrypted.42');
+		$this->view->expects($this->never())->method('touch');
+		$this->view->expects($this->never())->method('rename');
+
+		$this->expectExceptionMessage('Copy failed for test.txt');
+		$this->invokePrivate($instance, 'decryptFile', [$path]);
+	}
 }
