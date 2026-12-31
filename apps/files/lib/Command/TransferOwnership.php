@@ -56,6 +56,12 @@ class TransferOwnership {
 		bool $forceIncludeExternalStorage = false,
 		#[Option(name: 'use-user-id', description: 'use user ID instead of display name in the transferred folder name')]
 		bool $useUserId = false,
+		#[Option(name: 'destination-path', description: 'folder of the destination user to put the files in, instead of a new "Transferred from" folder')]
+		string $destinationPath = '',
+		#[Option(name: 'destination-path-shares', description: 'folder in the home of the destination user to put the shares received by the source user in in case they do not fit in the directory set with --destination-path')]
+		string $destinationPathShares = '',
+		#[Option(name: 'force-destination-path', description: "don't ask for confirmation when the destination path is outside the home folder of the destination user (ie Team Folders), or before creating the destination folders that do not exist")]
+		bool $forceDestinationPath = false,
 	): ExitCode {
 		/**
 		 * Check if source and destination users are same. If they are same then just ignore the transfer.
@@ -76,6 +82,66 @@ class TransferOwnership {
 		if (!$destinationUserObject instanceof IUser) {
 			$output->writeln('<error>Unknown destination user ' . $destinationUser . '</error>');
 			return ExitCode::Failure;
+		}
+
+		if ($destinationPathShares !== '' && $destinationPath === '') {
+			$output->writeln('<error>--destination-path-shares can only be used with --destination-path</error>');
+			return ExitCode::Failure;
+		}
+
+		$createMissingFolders = false;
+		if ($destinationPath !== '') {
+			if ($move) {
+				$output->writeln('<error>--destination-path and --move cannot be used together</error>');
+				return ExitCode::Failure;
+			}
+
+			try {
+				$inHome = $this->transferService->isLocalDestination($destinationUserObject, $destinationPath);
+			} catch (TransferOwnershipException $e) {
+				$output->writeln('<error>' . $e->getMessage() . '</error>');
+				return ExitCode::Failure;
+			}
+			if ($inHome && $destinationPathShares !== '') {
+				$output->writeln('<error>--destination-path-shares can only be used when the destination path is outside the home folder of ' . $destinationUser . '</error>');
+				return ExitCode::Failure;
+			}
+
+			try {
+				$missingFolders = $this->transferService->getMissingFolders($destinationUserObject, $destinationPath, $destinationPathShares !== '' ? $destinationPathShares : null);
+			} catch (TransferOwnershipException $e) {
+				$output->writeln('<error>' . $e->getMessage() . '</error>');
+				return ExitCode::Failure;
+			}
+
+			// in case of team folders, we display a notice. ask for confirmation if needed
+			if (!$inHome) {
+				$output->writeln('<info>' . $destinationPath . '</info> is not in the home folder of ' . $destinationUser . ':');
+				$output->writeln('  - shares created by ' . $sourceUser . ' on the transferred files will be owned by ' . $destinationUser . ', and are only kept if ' . $destinationUser . ' is allowed to share there');
+				if ($destinationPathShares === '') {
+					$output->writeln('  - <comment>shares received by ' . $sourceUser . ' will not be transferred and stay with ' . $sourceUser . '. Use --destination-path-shares to put them in a folder of the home of ' . $destinationUser . '</comment>');
+				} else {
+					$output->writeln('  - shares received by ' . $sourceUser . ' will be put in <info>' . $destinationPathShares . '</info> in the home folder of ' . $destinationUser);
+				}
+				$output->writeln('');
+				if (!$forceDestinationPath
+					&& !$input->confirm('Are you sure you want to transfer the files outside the home folder of ' . $destinationUser . '? (y/N) ', false)) {
+					return ExitCode::Failure;
+				}
+			}
+
+			if ($missingFolders !== []) {
+				$output->writeln('These folders do not exist and will be created for ' . $destinationUser . ':');
+				foreach ($missingFolders as $folder) {
+					$output->writeln('  - <info>' . $folder . '</info>');
+				}
+				$output->writeln('');
+				if (!$forceDestinationPath
+					&& !$input->confirm('Are you sure you want to create them? (y/N) ', false)) {
+					return ExitCode::Failure;
+				}
+				$createMissingFolders = true;
+			}
 		}
 
 		$normalizedPath = ltrim($path, '/');
@@ -109,6 +175,9 @@ class TransferOwnership {
 				false,
 				$includeExternalStorage,
 				$useUserId,
+				$destinationPath !== '' ? $destinationPath : null,
+				$destinationPathShares !== '' ? $destinationPathShares : null,
+				$createMissingFolders,
 			);
 		} catch (TransferOwnershipException $e) {
 			$output->writeln('<error>' . $e->getMessage() . '</error>');
