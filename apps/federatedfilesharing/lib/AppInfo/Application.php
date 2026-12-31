@@ -9,9 +9,11 @@
 namespace OCA\FederatedFileSharing\AppInfo;
 
 use Closure;
+use NCU\Sharing\ISharingRegistry;
 use OCA\FederatedFileSharing\Listeners\LoadAdditionalScriptsListener;
 use OCA\FederatedFileSharing\Notifier;
 use OCA\FederatedFileSharing\OCM\CloudFederationProviderFiles;
+use OCA\FederatedFileSharing\Sharing\Source\RemoteNodeShareSourceType;
 use OCA\Files\Event\LoadAdditionalScriptsEvent;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
@@ -32,6 +34,8 @@ class Application extends App implements IBootstrap {
 	public function register(IRegistrationContext $context): void {
 		$context->registerEventListener(LoadAdditionalScriptsEvent::class, LoadAdditionalScriptsListener::class);
 		$context->registerNotifierService(Notifier::class);
+
+		Server::get(ISharingRegistry::class)->registerSourceType(Server::get(RemoteNodeShareSourceType::class));
 	}
 
 	#[\Override]

@@ -16,6 +16,7 @@ use OCA\FederatedFileSharing\OCM\CloudFederationProviderFiles;
 use OCA\Federation\TrustedServers;
 use OCA\Files_Sharing\External\ExternalShareMapper;
 use OCA\Files_Sharing\External\Manager;
+use OCA\Sharing\Federation\FederationSharingHandler;
 use OCP\Activity\IEvent;
 use OCP\Activity\IManager as IActivityManager;
 use OCP\App\IAppManager;
@@ -86,6 +87,7 @@ class CloudFederationProviderFilesTest extends TestCase {
 	private OCMSignatoryManager&MockObject $signatoryManager;
 	private IAppConfig&MockObject $appConfig;
 	private IRootFolder&MockObject $rootFolder;
+	private FederationSharingHandler&MockObject $federationSharingHandler;
 
 	private CloudFederationProviderFiles $provider;
 
@@ -117,6 +119,7 @@ class CloudFederationProviderFilesTest extends TestCase {
 		$this->signatoryManager = $this->createMock(OCMSignatoryManager::class);
 		$this->appConfig = $this->createMock(IAppConfig::class);
 		$this->rootFolder = $this->createMock(IRootFolder::class);
+		$this->federationSharingHandler = $this->createMock(FederationSharingHandler::class);
 
 		$this->provider = new CloudFederationProviderFiles(
 			$this->appManager,
@@ -144,6 +147,7 @@ class CloudFederationProviderFilesTest extends TestCase {
 			$this->signatoryManager,
 			$this->appConfig,
 			$this->rootFolder,
+			$this->federationSharingHandler,
 		);
 	}
 

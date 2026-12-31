@@ -15,6 +15,7 @@ use NCU\Sharing\Permission\ISharePermissionType;
 use NCU\Sharing\Property\ISharePropertyType;
 use NCU\Sharing\Recipient\IShareRecipientType;
 use NCU\Sharing\Source\IShareSourceType;
+use NCU\Sharing\Source\IShareSourceTypeRemote;
 use RuntimeException;
 
 final class SharingRegistry implements ISharingRegistry {
@@ -76,6 +77,22 @@ final class SharingRegistry implements ISharingRegistry {
 
 		if (isset($this->sourceTypes[$class])) {
 			throw new RuntimeException('Share source type ' . $class . ' is already registered');
+		}
+
+		if ($sourceType instanceof IShareSourceTypeRemote) {
+			foreach ($this->sourceTypes as $registeredSourceType) {
+				if (!$registeredSourceType instanceof IShareSourceTypeRemote) {
+					continue;
+				}
+
+				if ($registeredSourceType->getResourceType() === $sourceType->getResourceType()) {
+					throw new RuntimeException('Share source type ' . $registeredSourceType::class . ' is already registered for resource type ' . $sourceType->getResourceType());
+				}
+
+				if ($registeredSourceType->getLocalSourceTypeClass() === $sourceType->getLocalSourceTypeClass()) {
+					throw new RuntimeException('Share source type ' . $registeredSourceType::class . ' is already registered for local source type ' . $sourceType->getLocalSourceTypeClass());
+				}
+			}
 		}
 
 		$this->sourceTypes[$class] = $sourceType;
