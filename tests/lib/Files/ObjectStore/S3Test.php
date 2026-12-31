@@ -82,6 +82,39 @@ class S3Test extends ObjectStoreTestCase {
 		$this->assertEquals(substr($data, 210, 100), fread($read, 100));
 	}
 
+	public function testReadAfterSeekFailsWhenObjectIsGone(): void {
+		$this->cleanupAfter('seek');
+
+		$data = file_get_contents(__FILE__);
+
+		$instance = $this->getInstance();
+		$instance->writeObject('seek', $this->stringToStream($data));
+
+		$read = $instance->readObject('seek');
+		$this->assertSame(substr($data, 0, 100), fread($read, 100));
+
+		$instance->deleteObject('seek');
+		fseek($read, 10);
+
+		$warnings = [];
+		set_error_handler(
+			function (int $errno, string $errstr) use (&$warnings): void {
+				if ($errno === E_DEPRECATED || $errno === E_USER_DEPRECATED) {
+					return;
+				}
+				$warnings[] = $errstr;
+			},
+		);
+		$this->expectException(\Exception::class);
+		$this->expectExceptionMessage('Failed to reopen the stream at offset 10');
+		try {
+			fread($read, 100);
+		} finally {
+			restore_error_handler();
+			$this->assertOnlyExpectedWarnings($warnings);
+		}
+	}
+
 	public function assertNoUpload($objectUrn) {
 		/** @var S3 */
 		$s3 = $this->getInstance();
