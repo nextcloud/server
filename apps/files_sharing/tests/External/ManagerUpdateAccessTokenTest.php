@@ -18,6 +18,7 @@ use OCP\DB\Exception;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Federation\ICloudFederationFactory;
 use OCP\Federation\ICloudFederationProviderManager;
+use OCP\Federation\ICloudIdManager;
 use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
 use OCP\Http\Client\IClientService;
@@ -26,6 +27,8 @@ use OCP\IGroupManager;
 use OCP\IUserSession;
 use OCP\Notification\IManager as INotificationManager;
 use OCP\OCS\IDiscoveryService;
+use OCP\Share\IManager as IShareManager;
+use OCP\Share\IProviderFactory;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -59,6 +62,9 @@ class ManagerUpdateAccessTokenTest extends TestCase {
 			$this->createMock(ISetupManager::class),
 			$this->externalShareMapper,
 			$this->createMock(IJobList::class),
+			$this->createMock(ICloudIdManager::class),
+			$this->createMock(IShareManager::class),
+			$this->createMock(IProviderFactory::class),
 		);
 	}
 

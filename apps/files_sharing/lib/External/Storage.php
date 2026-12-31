@@ -262,7 +262,14 @@ class Storage extends DAV implements ISharedStorage, IDisableEncryptionStorage, 
 
 	#[\Override]
 	public function getId(): string {
-		return 'shared::' . md5($this->token . '@' . $this->getRemote());
+		return self::getIdForShare($this->token, $this->cloudId);
+	}
+
+	/**
+	 * Storage id of the federated share with the given token from the owner's server
+	 */
+	public static function getIdForShare(string $token, ICloudId $ownerCloudId): string {
+		return 'shared::' . md5($token . '@' . $ownerCloudId->getRemote());
 	}
 
 	#[\Override]

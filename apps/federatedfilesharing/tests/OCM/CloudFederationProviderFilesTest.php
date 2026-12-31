@@ -14,6 +14,7 @@ use OCA\FederatedFileSharing\AddressHandler;
 use OCA\FederatedFileSharing\FederatedShareProvider;
 use OCA\FederatedFileSharing\OCM\CloudFederationProviderFiles;
 use OCA\Federation\TrustedServers;
+use OCA\Files_Sharing\External\ExternalShare;
 use OCA\Files_Sharing\External\ExternalShareMapper;
 use OCA\Files_Sharing\External\Manager;
 use OCP\Activity\IEvent;
@@ -537,5 +538,47 @@ class CloudFederationProviderFilesTest extends TestCase {
 			->willReturnSelf();
 		$this->activityManager->method('generateEvent')->willReturn($event);
 		$this->activityManager->expects($this->once())->method('publish')->with($event);
+	}
+
+	public function testUnshareSchedulesTheCleanupOfTheReShares(): void {
+		$externalShare = $this->mockReceivedShare();
+
+		$this->externalShareManager->expects($this->once())
+			->method('scheduleReShareCleanup')
+			->with($externalShare);
+		$this->externalShareMapper->expects($this->once())
+			->method('delete')
+			->with($externalShare);
+
+		$this->provider->notificationReceived('SHARE_UNSHARED', '42', ['sharedSecret' => 'refresh-token-abc']);
+	}
+
+	public function testUnshareKeepsTheShareWhenItsCleanupCannotBeScheduled(): void {
+		$this->mockReceivedShare();
+
+		$this->externalShareManager->method('scheduleReShareCleanup')
+			->willThrowException(new \RuntimeException('Database not reachable'));
+		$this->externalShareMapper->expects($this->never())->method('delete');
+
+		$this->expectException(\RuntimeException::class);
+		$this->provider->notificationReceived('SHARE_UNSHARED', '42', ['sharedSecret' => 'refresh-token-abc']);
+	}
+
+	private function mockReceivedShare(): ExternalShare {
+		$this->enableS2S();
+
+		$externalShare = new ExternalShare();
+		$externalShare->generateId();
+		$externalShare->setRemote('https://example.test/');
+		$externalShare->setOwner('owner');
+		$externalShare->setUser('localuser');
+		$externalShare->setMountpoint('/SharedFolder');
+		$externalShare->setShareType(IShare::TYPE_USER);
+		$externalShare->setAccepted(IShare::STATUS_ACCEPTED);
+		$this->externalShareMapper->method('getShareByRemoteIdAndToken')
+			->with('42', 'refresh-token-abc')
+			->willReturn($externalShare);
+
+		return $externalShare;
 	}
 }
