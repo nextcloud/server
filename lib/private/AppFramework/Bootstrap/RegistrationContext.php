@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OC\AppFramework\Bootstrap;
 
 use Closure;
+use NCU\Calendar\OnlineMeeting\IOnlineMeetingProvider;
 use NCU\Resource\IResourceType;
 use NCU\Resource\Permission\IPermission;
 use NCU\Resource\Permission\IRestrictionProvider;
@@ -80,6 +81,9 @@ class RegistrationContext {
 
 	/** @var ServiceRegistration<IRoomBackend>[] */
 	private $calendarRoomBackendRegistrations = [];
+
+	/** @var ServiceRegistration<IOnlineMeetingProvider>[] */
+	private array $onlineMeetingProviders = [];
 
 	/** @var ServiceRegistration<IUserMigrator>[] */
 	private $userMigrators = [];
@@ -451,6 +455,14 @@ class RegistrationContext {
 			}
 
 			#[\Override]
+			public function registerOnlineMeetingProvider(string $class): void {
+				$this->context->registerOnlineMeetingProvider(
+					$this->appId,
+					$class
+				);
+			}
+
+			#[\Override]
 			public function registerUserMigrator(string $migratorClass): void {
 				$this->context->registerUserMigrator(
 					$this->appId,
@@ -721,6 +733,13 @@ class RegistrationContext {
 			$appId,
 			$class,
 		);
+	}
+
+	/**
+	 * @psalm-param class-string<IOnlineMeetingProvider> $class
+	 */
+	public function registerOnlineMeetingProvider(string $appId, string $class): void {
+		$this->onlineMeetingProviders[] = new ServiceRegistration($appId, $class);
 	}
 
 	/**
@@ -1159,6 +1178,13 @@ class RegistrationContext {
 	 */
 	public function getCalendarRoomBackendRegistrations(): array {
 		return $this->calendarRoomBackendRegistrations;
+	}
+
+	/**
+	 * @return ServiceRegistration<IOnlineMeetingProvider>[]
+	 */
+	public function getOnlineMeetingProviders(): array {
+		return $this->onlineMeetingProviders;
 	}
 
 	/**
