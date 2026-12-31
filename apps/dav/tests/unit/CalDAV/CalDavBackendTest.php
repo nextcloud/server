@@ -727,6 +727,38 @@ EOD;
 		$this->assertEqualsCanonicalizing($expectedEventsInResult, $result);
 	}
 
+	public function testCalendarQueryAndSearchWithASeries(): void {
+		$calendarId = $this->createTestCalendar();
+		$uri = static::getUniqueID('calobj');
+		$this->backend->createCalendarObject($calendarId, $uri, <<<'EOD'
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:ownCloud Calendar
+BEGIN:VEVENT
+UID:weekly-since-2018
+DTSTAMP:20180301T000000Z
+SUMMARY:Test Event
+DTSTART:20180305T090000Z
+DTEND:20180305T100000Z
+RRULE:FREQ=WEEKLY
+END:VEVENT
+END:VCALENDAR
+EOD);
+		$query = fn (string $start, string $end): array => $this->backend->calendarQuery($calendarId, [
+			'name' => 'VCALENDAR',
+			'prop-filters' => [],
+			'comp-filters' => [['name' => 'VEVENT', 'is-not-defined' => false, 'comp-filters' => [], 'prop-filters' => [], 'time-range' => ['start' => new DateTimeImmutable($start), 'end' => new DateTimeImmutable($end)]]],
+		]);
+
+		$this->assertSame([$uri], $query('20261207T000000Z', '20261208T000000Z'));
+		$this->assertSame([], $query('20261208T000000Z', '20261214T000000Z'));
+
+		$calendarInfo = ['id' => $calendarId, 'principaluri' => self::UNIT_TEST_USER, '{http://owncloud.org/ns}owner-principal' => self::UNIT_TEST_USER];
+		$result = $this->backend->search($calendarInfo, '', [], ['timerange' => ['start' => new DateTimeImmutable('20261207T000000Z'), 'end' => new DateTimeImmutable('20261220T000000Z')]], null, null);
+		$starts = array_map(static fn (array $object): string => $object['DTSTART'][0]->format('Y-m-d H:i'), $result[0]['objects']);
+		$this->assertSame(['2026-12-07 09:00', '2026-12-14 09:00'], $starts);
+	}
+
 	public function testGetCalendarObjectByUID(): void {
 		$calendarId = $this->createTestCalendar();
 		$uri = static::getUniqueID('calobj');
