@@ -284,6 +284,40 @@ class DispatcherTest extends \Test\TestCase {
 		$this->assertEquals($out, $response[3]);
 	}
 
+	public function testAfterControllerExceptionCallsAfterException(): void {
+		$exception = new \Exception('Reached maximum delay');
+		$this->middlewareDispatcher->expects($this->once())
+			->method('beforeController');
+		$this->controller->expects($this->once())
+			->method($this->controllerMethod)
+			->willReturn($this->response);
+		$this->middlewareDispatcher->expects($this->exactly(2))
+			->method('afterController')
+			->willReturnCallback(function () use ($exception) {
+				static $calls = 0;
+				if (++$calls === 1) {
+					throw $exception;
+				}
+				return $this->response;
+			});
+		$this->middlewareDispatcher->expects($this->once())
+			->method('afterException')
+			->with($this->equalTo($this->controller),
+				$this->equalTo($this->controllerMethod),
+				$this->equalTo($exception))
+			->willReturn($this->response);
+		$this->response->method('render')->willReturn('');
+		$this->response->method('getStatus')->willReturn(Http::STATUS_TOO_MANY_REQUESTS);
+		$this->response->method('getHeaders')->willReturn([]);
+		$this->response->method('getCookies')->willReturn([]);
+		$this->http->method('getStatusHeader')->willReturn('HTTP/1.1 429');
+		$this->middlewareDispatcher->method('beforeOutput')->willReturn('');
+
+		$response = $this->dispatcher->dispatch($this->controller, $this->controllerMethod);
+
+		$this->assertSame($this->response, $response[4]);
+	}
+
 	public function testExceptionThrowsIfCanNotBeHandledByAfterException(): void {
 		$out = 'yo';
 		$httpHeaders = 'Http';
