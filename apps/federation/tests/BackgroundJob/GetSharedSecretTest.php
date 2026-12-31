@@ -111,9 +111,10 @@ class GetSharedSecretTest extends TestCase {
 
 		if ($retainBackgroundJob) {
 			$this->jobList->expects($this->once())
-				->method('add')
+				->method('scheduleAfter')
 				->with(
 					GetSharedSecret::class,
+					642,
 					[
 						'url' => 'url',
 						'token' => 'token',
@@ -121,8 +122,9 @@ class GetSharedSecretTest extends TestCase {
 					]
 				);
 		} else {
-			$this->jobList->expects($this->never())->method('add');
+			$this->jobList->expects($this->never())->method('scheduleAfter');
 		}
+		$this->jobList->expects($this->never())->method('add');
 
 		$getSharedSecret->start($this->jobList);
 	}

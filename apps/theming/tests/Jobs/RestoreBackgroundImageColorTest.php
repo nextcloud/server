@@ -51,6 +51,7 @@ class RestoreBackgroundImageColorTest extends TestCase {
 	private LoggerInterface&MockObject $logger;
 	private BackgroundService&MockObject $service;
 	private ISimpleFile&MockObject $stateFile;
+	private ITimeFactory&MockObject $time;
 	private IUserConfig $userConfig;
 	private RestoreBackgroundImageColor $job;
 
@@ -62,6 +63,7 @@ class RestoreBackgroundImageColorTest extends TestCase {
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->service = $this->createMock(BackgroundService::class);
 		$this->stateFile = $this->createMock(ISimpleFile::class);
+		$this->time = $this->createMock(ITimeFactory::class);
 		$this->userConfig = Server::get(IUserConfig::class);
 		$folder = $this->createMock(ISimpleFolder::class);
 		$folder->method('fileExists')->willReturn(true);
@@ -69,7 +71,7 @@ class RestoreBackgroundImageColorTest extends TestCase {
 		$appData = $this->createMock(IAppData::class);
 		$appData->method('getFolder')->with('global')->willReturn($folder);
 		$this->job = new RestoreBackgroundImageColor(
-			$this->createMock(ITimeFactory::class),
+			$this->time,
 			$this->config,
 			$appData,
 			$this->jobList,
@@ -125,6 +127,19 @@ class RestoreBackgroundImageColorTest extends TestCase {
 			[self::CUSTOM_IMAGE, self::SHIPPED_IMAGE, self::COLOR_OF_OTHER_APP, self::LONG_IMAGE],
 			array_intersect($storedUserIds, self::USERS),
 		);
+	}
+
+	public function testFailedPreparationIsTriedAgainAfterAnHour(): void {
+		$exception = new \RuntimeException();
+		$this->stateFile->method('putContent')->willThrowException($exception);
+		$this->time->method('getTime')->willReturn(1000);
+		$this->jobList->expects($this->once())
+			->method('scheduleAfter')
+			->with(RestoreBackgroundImageColor::class, 4600, ['stage' => RestoreBackgroundImageColor::STAGE_PREPARE]);
+		$this->jobList->expects($this->never())->method('add');
+		$this->expectExceptionObject($exception);
+
+		$this->runStage(RestoreBackgroundImageColor::STAGE_PREPARE);
 	}
 
 	public function testExecutionContinuesAfterAFailure(): void {
