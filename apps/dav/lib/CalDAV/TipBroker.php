@@ -20,6 +20,8 @@ use Sabre\VObject\Property\Boolean;
 use Sabre\VObject\Property\ICalendar\CalAddress;
 use Sabre\VObject\Property\ICalendar\DateTime;
 use Sabre\VObject\Recur\EventIterator;
+use Sabre\VObject\Recur\MaxInstancesExceededException;
+use Sabre\VObject\Recur\NoInstancesException;
 
 class TipBroker extends Broker {
 	public const INVITATION_FORWARDING_PROPERTY = 'X-NC-INVITATION-FORWARDING';
@@ -334,6 +336,7 @@ class TipBroker extends Broker {
 				}
 			}
 		}
+		$significanceEventInfo = $this->withoutPartstatOnlyInstances($calendar, $eventInfo, $oldEventInfo);
 		// detect attendee mutations
 		$attendees = array_unique(
 			array_merge(
@@ -401,13 +404,13 @@ class TipBroker extends Broker {
 			// determine if this attendee needs to be notified of the change, based on whether
 			// a significant property changed on the event, or the set of instances they are part of changed
 			$oldAttendeeInstances = isset($oldEventInfo['attendees'][$attendee]) ? array_keys($oldEventInfo['attendees'][$attendee]['instances']) : [];
-			$newAttendeeInstances = array_keys($eventInfo['attendees'][$attendee]['instances']);
+			$newAttendeeInstances = array_keys($significanceEventInfo['attendees'][$attendee]['instances'] ?? []);
 
 			$significantChange
 				= $eventInfo['attendees'][$attendee]['forceSend'] === 'REQUEST'
 				|| count($oldAttendeeInstances) !== count($newAttendeeInstances)
 				|| count(array_diff($oldAttendeeInstances, $newAttendeeInstances)) > 0
-				|| $oldEventInfo['significantChangeHash'] !== $eventInfo['significantChangeHash'];
+				|| $oldEventInfo['significantChangeHash'] !== $significanceEventInfo['significantChangeHash'];
 
 			$messages[] = $this->generateMessage(
 				$instances, $organizerHref, $organizerName, $eventInfo['attendees'][$attendee], $objectId, $objectType, $objectSequence, 'REQUEST', $template, $significantChange
@@ -415,6 +418,108 @@ class TipBroker extends Broker {
 		}
 
 		return $messages;
+	}
+
+	/**
+	 * Returns the event info without new recurrence instances that only store participation status,
+	 * such as the instance created when a reply to a single occurrence is processed.
+	 *
+	 * Such an instance is an occurrence of the master, starts at its recurrence id and has the same
+	 * duration, significant properties and attendees as the master.
+	 */
+	protected function withoutPartstatOnlyInstances(VCalendar $calendar, array $eventInfo, array $oldEventInfo): array {
+		$instances = $eventInfo['instances'] ?? null;
+		$oldInstances = $oldEventInfo['instances'] ?? null;
+		if (!is_array($instances) || !is_array($oldInstances) || !isset($oldInstances['master'])) {
+			return $eventInfo;
+		}
+		$master = $instances['master'] ?? null;
+		$newInstances = array_diff_key($instances, $oldInstances);
+		if (!$master instanceof VEvent || $newInstances === []) {
+			return $eventInfo;
+		}
+		$masterReader = new EventReader($master);
+		$masterDuration = $masterReader->endDateTime()->getTimestamp() - $masterReader->startDateTime()->getTimestamp();
+		$properties = array_diff($this->significantChangeProperties, ['DTSTART', 'DTEND', 'DURATION', 'DUE', 'RRULE', 'RDATE', 'EXDATE']);
+		$masterAttendees = $this->getAttendeesWithoutReplyParameters($master);
+
+		$partstatOnlyInstances = [];
+		foreach ($newInstances as $instanceId => $instance) {
+			if (!$instance instanceof VEvent) {
+				continue;
+			}
+			$reader = new EventReader($instance);
+			$recurrenceKey = $this->getRecurrenceKey($instance);
+			if ($reader->startDateTime()->getTimestamp() === $recurrenceKey
+				&& $reader->endDateTime()->getTimestamp() - $reader->startDateTime()->getTimestamp() === $masterDuration
+				&& $this->getPropertyValues($instance, $properties) === $this->getPropertyValues($master, $properties)
+				&& $this->getAttendeesWithoutReplyParameters($instance) === $masterAttendees
+				&& $this->isOccurrence($master, $recurrenceKey)) {
+				$partstatOnlyInstances[$instanceId] = true;
+			}
+		}
+		if ($partstatOnlyInstances === []) {
+			return $eventInfo;
+		}
+
+		$significanceCalendar = clone $calendar;
+		foreach ($significanceCalendar->select('VEVENT') as $vevent) {
+			if (isset($vevent->{'RECURRENCE-ID'}) && isset($partstatOnlyInstances[$vevent->{'RECURRENCE-ID'}->getValue()])) {
+				$significanceCalendar->remove($vevent);
+			}
+		}
+		return $this->parseEventInfo($significanceCalendar);
+	}
+
+	/**
+	 * @param string[] $propertyNames
+	 * @return array<string, list<string>>
+	 */
+	protected function getPropertyValues(VEvent $vevent, array $propertyNames): array {
+		$values = [];
+		foreach ($propertyNames as $propertyName) {
+			foreach ($vevent->select($propertyName) as $property) {
+				$values[$propertyName][] = $property->getValue();
+			}
+		}
+		return $values;
+	}
+
+	/**
+	 * Returns the attendees and their parameters, without the parameters that processing a reply changes.
+	 *
+	 * @return list<array{0: string, 1: array<string, string|null>}>
+	 */
+	protected function getAttendeesWithoutReplyParameters(VEvent $vevent): array {
+		$attendees = [];
+		foreach ($vevent->select('ATTENDEE') as $attendee) {
+			if ($attendee instanceof CalAddress) {
+				$parameters = [];
+				foreach ($attendee->parameters() as $name => $parameter) {
+					$parameters[$name] = $parameter->getValue();
+				}
+				unset($parameters['PARTSTAT'], $parameters['RSVP'], $parameters['SCHEDULE-STATUS']);
+				ksort($parameters);
+				$attendees[] = [$attendee->getNormalizedValue(), $parameters];
+			}
+		}
+		sort($attendees);
+		return $attendees;
+	}
+
+	/**
+	 * Whether the recurrence of the master produces an occurrence that starts at the given timestamp.
+	 */
+	protected function isOccurrence(VEvent $master, int $timestamp): bool {
+		try {
+			$iterator = new EventIterator($master);
+			while ($iterator->valid() && $iterator->getDtStart()->getTimestamp() < $timestamp) {
+				$iterator->next();
+			}
+			return $iterator->valid() && $iterator->getDtStart()->getTimestamp() === $timestamp;
+		} catch (MaxInstancesExceededException|NoInstancesException) {
+			return false;
+		}
 	}
 
 	/**
