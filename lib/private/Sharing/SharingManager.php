@@ -506,6 +506,45 @@ final class SharingManager implements ISharingManager, IEventListener {
 	}
 
 	#[\Override]
+	public function removeShareSourceFromRemote(ShareAccessContext $accessContext, Share $share, ShareSource $source): Share {
+		if (!$accessContext->overrideChecks) {
+			throw new RuntimeException('Only possible if checks are overridden.');
+		}
+
+		if ($share->owner->instance === null) {
+			throw new RuntimeException('Only possible for shares with a remote owner.');
+		}
+
+		$time = $this->getTime();
+		$this->backend->setLastUpdated([$share->id], $time);
+
+		$this->backend->removeShareSource($share->id, $source);
+
+		$sources = array_values(array_filter($share->sources, static fn (ShareSource $shareSource): bool => !$shareSource->equals($source)));
+		$share = new Share(
+			$share->id,
+			$share->owner,
+			$time,
+			$share->state,
+			$share->userStatus,
+			$sources,
+			$share->recipients,
+			$share->properties,
+			$share->permissions,
+		);
+
+		[$share] = $this->processShareUpdates([$share]);
+
+		$this->audit('Share "%s": source %s "%s" was unshared by the remote owner', [
+			'shareId' => $share->id,
+			'sourceClass' => $source->class,
+			'sourceValue' => $source->value,
+		], 'unified_sharing.source.remote_removed');
+
+		return $share;
+	}
+
+	#[\Override]
 	public function onSourceDeleted(ShareAccessContext $accessContext, ShareSource $source): void {
 		if (!$accessContext->overrideChecks) {
 			throw new RuntimeException('Only possible if checks are overridden.');
