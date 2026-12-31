@@ -183,6 +183,23 @@ class Database extends ABackend implements
 		return $return;
 	}
 
+	/**
+	 * Remove the stored password so that no password can be used to log in
+	 */
+	public function clearPassword(string $uid): bool {
+		if (!$this->userExists($uid)) {
+			return false;
+		}
+
+		$return = $this->updatePassword($uid, '');
+
+		if ($return) {
+			$this->cache[$uid]['password'] = '';
+		}
+
+		return $return;
+	}
+
 	#[\Override]
 	public function getPasswordHash(string $userId): ?string {
 		if (!$this->userExists($userId)) {

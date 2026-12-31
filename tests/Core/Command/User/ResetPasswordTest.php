@@ -12,10 +12,13 @@ namespace Tests\Core\Command\User;
 use OC\Core\Command\User\ResetPassword;
 use OC\Core\Events\BeforePasswordResetEvent;
 use OC\Core\Events\PasswordResetEvent;
+use OC\User\User;
 use OCP\App\IAppManager;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IUser;
 use OCP\IUserManager;
+use Symfony\Component\Console\Helper\HelperSet;
+use Symfony\Component\Console\Helper\QuestionHelper;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Test\TestCase;
@@ -67,8 +70,10 @@ class ResetPasswordTest extends TestCase {
 			->with('user')
 			->willReturn('alice');
 		$input->method('getOption')
-			->with('password-from-env')
-			->willReturn(true);
+			->willReturnMap([
+				['password-from-env', true],
+				['no-password', false],
+			]);
 
 		$output = $this->createMock(OutputInterface::class);
 		$output->expects(self::once())
@@ -96,6 +101,105 @@ class ResetPasswordTest extends TestCase {
 
 		self::assertSame($expectedExitCode, $exitCode);
 		self::assertSame($expectedSequence, $sequence);
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('clearPasswordResults')]
+	public function testNoPasswordClearsPassword(
+		bool $clearSucceeds,
+		int $expectedExitCode,
+		string $expectedOutput,
+	): void {
+		$user = $this->createMock(User::class);
+		$user->expects(self::once())
+			->method('clearPassword')
+			->willReturn($clearSucceeds);
+		$user->expects(self::never())
+			->method('setPassword');
+
+		$userManager = $this->createMock(IUserManager::class);
+		$userManager->method('get')
+			->with('alice')
+			->willReturn($user);
+
+		$input = $this->createMock(InputInterface::class);
+		$input->method('getArgument')
+			->with('user')
+			->willReturn('alice');
+		$input->method('getOption')
+			->willReturnMap([
+				['password-from-env', false],
+				['no-password', true],
+			]);
+		$input->method('isInteractive')
+			->willReturn(true);
+
+		$questionHelper = $this->createMock(QuestionHelper::class);
+		$questionHelper->expects(self::once())
+			->method('ask')
+			->willReturn(true);
+
+		$output = $this->createMock(OutputInterface::class);
+		$output->expects(self::once())
+			->method('writeln')
+			->with($expectedOutput);
+
+		$command = new ResetPassword(
+			$userManager,
+			$this->createStub(IAppManager::class),
+			$this->createStub(IEventDispatcher::class),
+		);
+		$command->setHelperSet(new HelperSet(['question' => $questionHelper]));
+
+		$exitCode = self::invokePrivate($command, 'execute', [$input, $output]);
+		self::assertSame($expectedExitCode, $exitCode);
+	}
+
+	public function testNoPasswordFailsForUnsupportedUser(): void {
+		$user = $this->createMock(IUser::class);
+		$user->expects(self::never())
+			->method('setPassword');
+
+		$userManager = $this->createMock(IUserManager::class);
+		$userManager->method('get')
+			->with('alice')
+			->willReturn($user);
+
+		$input = $this->createMock(InputInterface::class);
+		$input->method('getArgument')
+			->with('user')
+			->willReturn('alice');
+		$input->method('getOption')
+			->willReturnMap([
+				['password-from-env', false],
+				['no-password', true],
+			]);
+		$input->method('isInteractive')
+			->willReturn(true);
+
+		$questionHelper = $this->createMock(QuestionHelper::class);
+		$questionHelper->method('ask')
+			->willReturn(true);
+
+		$output = $this->createMock(OutputInterface::class);
+		$output->expects(self::once())
+			->method('writeln')
+			->with('<error>Error while resetting password!</error>');
+
+		$command = new ResetPassword(
+			$userManager,
+			$this->createStub(IAppManager::class),
+			$this->createStub(IEventDispatcher::class),
+		);
+		$command->setHelperSet(new HelperSet(['question' => $questionHelper]));
+
+		self::assertSame(1, self::invokePrivate($command, 'execute', [$input, $output]));
+	}
+
+	public static function clearPasswordResults(): array {
+		return [
+			'success' => [true, 0, '<info>Successfully reset password for alice</info>'],
+			'failure' => [false, 1, '<error>Error while resetting password!</error>'],
+		];
 	}
 
 	public static function passwordResetResults(): array {
