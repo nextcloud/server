@@ -48,6 +48,20 @@ use function time;
  */
 #[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class CalDavBackendTest extends AbstractCalDavBackend {
+	private const TRASHBIN_EVENT = <<<'EOD'
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:Nextcloud Calendar
+BEGIN:VEVENT
+UID:trashbin-event
+DTSTAMP:20130910T125139Z
+DTSTART:20130912T130000Z
+DTEND:20130912T140000Z
+SUMMARY:Test Event
+END:VEVENT
+END:VCALENDAR
+EOD;
+
 	public function testCalendarOperations(): void {
 		$calendarId = $this->createTestCalendar();
 
@@ -411,6 +425,48 @@ END:VCALENDAR
 EOD;
 		$this->expectException(Forbidden::class);
 		$this->backend->createCalendarObject($calendarId, $trashbinUri, $calData);
+	}
+
+	public static function trashbinUriProvider(): array {
+		return [
+			'ics extension' => ['event.ics', 'event-deleted.ics'],
+			'no extension' => ['event', 'event-deleted'],
+			'other extension' => ['event@example.com', 'event@example-deleted.com'],
+			'falsy extension' => ['event.0', 'event.0-deleted'],
+			'suffix in original name' => ['event-deleted.ics', 'event-deleted-deleted.ics'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('trashbinUriProvider')]
+	public function testRestoreCalendarObjectRestoresOriginalUri(string $uri, string $trashbinUri): void {
+		$calendarId = $this->createTestCalendar();
+		$this->backend->createCalendarObject($calendarId, $uri, self::TRASHBIN_EVENT);
+		$this->backend->deleteCalendarObject($calendarId, $uri);
+		$trashedObject = $this->backend->getCalendarObject($calendarId, $trashbinUri);
+		$this->assertNotNull($trashedObject);
+		$syncToken = $this->backend->getChangesForCalendar($calendarId, null, 1)['syncToken'];
+
+		$this->backend->restoreCalendarObject($trashedObject);
+
+		$this->assertNotNull($this->backend->getCalendarObject($calendarId, $uri));
+		$this->assertNull($this->backend->getCalendarObject($calendarId, $trashbinUri));
+		$this->assertSame([$uri], $this->backend->getChangesForCalendar($calendarId, $syncToken, 1)['added']);
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('trashbinUriProvider')]
+	public function testRestoreChangesReportsOriginalUriOfTrashedObject(string $uri): void {
+		$calendarId = $this->createTestCalendar();
+		$this->backend->createCalendarObject($calendarId, $uri, self::TRASHBIN_EVENT);
+		$syncToken = $this->backend->getChangesForCalendar($calendarId, null, 1)['syncToken'];
+		$this->backend->deleteCalendarObject($calendarId, $uri);
+		$deleteChanges = $this->db->getQueryBuilder();
+		$deleteChanges->delete('calendarchanges')
+			->where($deleteChanges->expr()->eq('calendarid', $deleteChanges->createNamedParameter($calendarId)));
+		$deleteChanges->executeStatement();
+
+		$this->backend->restoreChanges($calendarId);
+
+		$this->assertSame([$uri], $this->backend->getChangesForCalendar($calendarId, $syncToken, 1)['deleted']);
 	}
 
 	public function testMoveCalendarObjectToCollectionWithSameUID(): void {

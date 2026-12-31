@@ -424,13 +424,9 @@
       <code><![CDATA[null]]></code>
     </NullableReturnStatement>
     <PossiblyInvalidArgument>
-      <code><![CDATA[$restoreUri]]></code>
       <code><![CDATA[$value]]></code>
       <code><![CDATA[$value]]></code>
     </PossiblyInvalidArgument>
-    <PossiblyInvalidCast>
-      <code><![CDATA[$restoreUri]]></code>
-    </PossiblyInvalidCast>
     <PossiblyNullArgument>
       <code><![CDATA[$calendarData]]></code>
       <code><![CDATA[$calendarData]]></code>
