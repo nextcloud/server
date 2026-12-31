@@ -29,12 +29,16 @@ class ProfileTest extends TestCase {
 	protected IDBConnection&MockObject $connection;
 	protected InputInterface&MockObject $consoleInput;
 	protected OutputInterface&MockObject $consoleOutput;
+	/** @var list<string> */
+	protected array $disabledProperties = [];
 
 	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
 
 		$this->accountManager = $this->createMock(IAccountManager::class);
+		$this->accountManager->method('isPropertyEnabled')
+			->willReturnCallback(fn (string $property): bool => !in_array($property, $this->disabledProperties, true));
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->connection = $this->createMock(IDBConnection::class);
 		$this->consoleInput = $this->createMock(InputInterface::class);
@@ -316,6 +320,38 @@ class ProfileTest extends TestCase {
 			->with($mocks['accountMock']);
 
 		$this->assertEquals(0, $this->invokePrivate($command, 'execute', [$this->consoleInput, $this->consoleOutput]));
+	}
+
+	public function testExecuteSetDisabledProfileProperty(): void {
+		$this->disabledProperties = ['address'];
+		$command = $this->getCommand([
+			'writeArrayInOutputFormat',
+			'checkInput',
+		]);
+
+		$this->consoleInput->expects($this->atLeast(3))
+			->method('getArgument')
+			->willReturnMap([
+				['uid', 'username'],
+				['key', 'address'],
+				['value', 'Barcelona'],
+			]);
+
+		$mocks = $this->setupProfilePropertiesMock(['address' => '']);
+
+		$command->expects($this->once())
+			->method('checkInput')
+			->willReturn($mocks['userMock']);
+
+		$mocks['profilePropertiesMocks'][0]->expects($this->never())
+			->method('setValue');
+		$this->accountManager->expects($this->never())
+			->method('updateAccount');
+		$this->consoleOutput->expects($this->once())
+			->method('writeln')
+			->with('<error>The property "address" is not enabled in profile_enabled_properties.</error>');
+
+		$this->assertEquals(Command::FAILURE, $this->invokePrivate($command, 'execute', [$this->consoleInput, $this->consoleOutput]));
 	}
 
 	public static function dataExecuteGet(): array {

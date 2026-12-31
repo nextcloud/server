@@ -27,6 +27,9 @@ import TwitterSection from './components/TwitterSection.vue'
 import WebsiteSection from './components/WebsiteSection.vue'
 
 const profileEnabledGlobally = loadState('settings', 'profileEnabledGlobally', true)
+// Account properties left out of the `profile_enabled_properties` system config
+const disabledProperties = new Set(loadState<string[]>('settings', 'disabledAccountProperties', []))
+const isEnabled = (property: string) => !disabledProperties.has(property)
 </script>
 
 <template>
@@ -35,17 +38,17 @@ const profileEnabledGlobally = loadState('settings', 'profileEnabledGlobally', t
 			<ProfileSection v-if="profileEnabledGlobally" />
 			<AvatarSection />
 			<DisplayNameSection />
-			<PronounsSection />
-			<LocationSection />
-			<BirthdaySection />
+			<PronounsSection v-if="isEnabled('pronouns')" />
+			<LocationSection v-if="isEnabled('address')" />
+			<BirthdaySection v-if="isEnabled('birthdate')" />
 			<template v-if="profileEnabledGlobally">
-				<HeadlineSection />
-				<BiographySection />
-				<h3 :class="$style.subheading">
+				<HeadlineSection v-if="isEnabled('headline')" />
+				<BiographySection v-if="isEnabled('biography')" />
+				<h3 v-if="isEnabled('organisation') || isEnabled('role')" :class="$style.subheading">
 					{{ t('settings', 'Organization') }}
 				</h3>
-				<OrganisationSection />
-				<RoleSection />
+				<OrganisationSection v-if="isEnabled('organisation')" />
+				<RoleSection v-if="isEnabled('role')" />
 			</template>
 
 			<h3 :class="$style.subheading">
@@ -55,11 +58,11 @@ const profileEnabledGlobally = loadState('settings', 'profileEnabledGlobally', t
 				{{ t('settings', 'Notifications and password reset requests will be sent to your primary email') }}
 			</p>
 			<EmailSection />
-			<PhoneSection />
-			<WebsiteSection />
-			<FediverseSection />
-			<BlueskySection />
-			<TwitterSection />
+			<PhoneSection v-if="isEnabled('phone')" />
+			<WebsiteSection v-if="isEnabled('website')" />
+			<FediverseSection v-if="isEnabled('fediverse')" />
+			<BlueskySection v-if="isEnabled('bluesky')" />
+			<TwitterSection v-if="isEnabled('twitter')" />
 			<DetailsSection />
 		</NcSettingsSection>
 	</SettingsColumn>
