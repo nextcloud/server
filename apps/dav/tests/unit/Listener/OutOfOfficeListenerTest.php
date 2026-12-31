@@ -205,8 +205,10 @@ class OutOfOfficeListenerTest extends TestCase {
 				if ($vevent === null || !($vevent instanceof VEvent)) {
 					throw new InvalidArgumentException('Calendar data should contain a VEVENT');
 				}
-				self::assertSame('Europe/Prague', $vevent->DTSTART['TZID']?->getValue());
-				self::assertSame('Europe/Prague', $vevent->DTEND['TZID']?->getValue());
+				// 2023-12-12 00:00 UTC is 01:00 in Prague: an all-day event of the 12th and 13th
+				self::assertSame('DATE', $vevent->DTSTART['VALUE']?->getValue());
+				self::assertSame('20231212', $vevent->DTSTART->getValue());
+				self::assertSame('20231214', $vevent->DTEND->getValue());
 			});
 		$event = new OutOfOfficeScheduledEvent($data);
 
@@ -355,8 +357,9 @@ class OutOfOfficeListenerTest extends TestCase {
 				if ($vevent === null || !($vevent instanceof VEvent)) {
 					throw new InvalidArgumentException('Calendar data should contain a VEVENT');
 				}
-				self::assertSame('Europe/Berlin', $vevent->DTSTART['TZID']?->getValue());
-				self::assertSame('Europe/Berlin', $vevent->DTEND['TZID']?->getValue());
+				self::assertSame('DATE', $vevent->DTSTART['VALUE']?->getValue());
+				self::assertSame('20231212', $vevent->DTSTART->getValue());
+				self::assertSame('20231215', $vevent->DTEND->getValue());
 			});
 		$event = new OutOfOfficeChangedEvent($data);
 
