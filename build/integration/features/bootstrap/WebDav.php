@@ -754,6 +754,30 @@ trait WebDav {
 		}
 	}
 
+	#[When('/^user "([^"]*)" uploads a file of "(\d+)" bytes with mtime "([^"]*)" to "([^"]*)"$/')]
+	public function userUploadsAFileOfBytesWithMtimeTo($user, $bytes, $mtime, $destination) {
+		$this->userUploadsAFileWithContentAndMtimeTo($user, str_repeat('a', (int)$bytes), $mtime, $destination);
+	}
+
+	/**
+	 * Restores a specific version of a file through the versions DAV endpoint:
+	 *   MOVE remote.php/dav/versions/<user>/versions/<fileid>/<revision>
+	 *   to remote.php/dav/versions/<user>/restore/target
+	 */
+	#[When('/^user "([^"]*)" restores version "([^"]*)" of file "([^"]*)"$/')]
+	public function userRestoresVersionOfFile($user, $revision, $path) {
+		$fileId = $this->getFileIdForPath($user, $path);
+		$versionPath = '/' . $user . '/versions/' . $fileId . '/' . $revision;
+		$destination = substr($this->baseUrl, 0, -4) . $this->davPath . '/versions/' . $user . '/restore/target';
+		try {
+			$this->response = $this->makeDavRequest($user, 'MOVE', $versionPath, ['Destination' => $destination], null, 'versions');
+		} catch (\GuzzleHttp\Exception\ServerException $e) {
+			$this->response = $e->getResponse();
+		} catch (\GuzzleHttp\Exception\ClientException $e) {
+			$this->response = $e->getResponse();
+		}
+	}
+
 	/**
 	 * Downloads a specific version (identified by its revision/timestamp) of a
 	 * file through the versions DAV endpoint:
