@@ -10,12 +10,17 @@ declare(strict_types=1);
 namespace OCA\Files_Versions\Tests\Versions;
 
 use OC\Files\Storage\Local;
+use OCA\Files_Versions\Db\VersionEntity;
+use OCA\Files_Versions\Events\VersionCreatedEvent;
 use OCA\Files_Versions\Events\VersionRestoredEvent;
+use OCA\Files_Versions\Versions\INeedSyncVersionBackend;
 use OCA\Files_Versions\Versions\IVersion;
 use OCA\Files_Versions\Versions\IVersionBackend;
 use OCA\Files_Versions\Versions\VersionManager;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\File;
 use OCP\Files\Storage\IStorage;
+use OCP\IUser;
 use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
@@ -140,5 +145,32 @@ class VersionManagerTest extends TestCase {
 		$manager = new VersionManager($dispatcherMock);
 
 		$this->assertFalse($manager->rollback($versionMock));
+	}
+
+	public function testCreateVersionEntityDispatchesTheCreatedVersionOfOtherBackends(): void {
+		$versionEntity = new VersionEntity();
+		$versionEntity->setTimestamp(200);
+		$olderVersion = $this->createMock(IVersion::class);
+		$olderVersion->method('getRevisionId')->willReturn(100);
+		$createdVersion = $this->createMock(IVersion::class);
+		$createdVersion->method('getRevisionId')->willReturn(200);
+
+		$backend = $this->createMockForIntersectionOfInterfaces([IVersionBackend::class, INeedSyncVersionBackend::class]);
+		$backend->method('useBackendForStorage')->willReturn(true);
+		$backend->method('createVersionEntity')->willReturn($versionEntity);
+		$backend->method('getVersionsForFile')->willReturn([$olderVersion, $createdVersion]);
+
+		$file = $this->createMock(File::class);
+		$file->method('getStorage')->willReturn($this->getStorage(Local::class));
+		$file->method('getOwner')->willReturn($this->createMock(IUser::class));
+
+		$dispatcher = $this->createMock(IEventDispatcher::class);
+		$dispatcher->expects($this->once())
+			->method('dispatchTyped')
+			->with($this->callback(fn (VersionCreatedEvent $event): bool => $event->getVersion() === $createdVersion));
+		$manager = new VersionManager($dispatcher);
+		$manager->registerBackend(IStorage::class, $backend);
+
+		$manager->createVersionEntity($file);
 	}
 }

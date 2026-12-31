@@ -10,6 +10,7 @@ namespace OCA\Files_Versions\Tests\BackgroundJob;
 
 use OCA\Files_Versions\BackgroundJob\ExpireVersions;
 use OCA\Files_Versions\Expiration;
+use OCA\Files_Versions\Service\ExpireVersionsService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\Files\ISetupManager;
@@ -50,7 +51,7 @@ class ExpireVersionsTest extends TestCase {
 			->with()
 			->willReturn(999999999);
 
-		$job = new ExpireVersions($this->config, $this->userManager, $this->expiration, $this->createMock(ISetupManager::class), $timeFactory);
+		$job = new ExpireVersions($this->config, $this->userManager, $this->expiration, $this->createMock(ISetupManager::class), $this->createMock(ExpireVersionsService::class), $timeFactory);
 		$job->start($this->jobList);
 	}
 }

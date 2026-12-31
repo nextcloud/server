@@ -50,6 +50,6 @@
 	</sabre>
 
 	<versions>
-		<backend for="OCP\Files\Storage\IStorage">OCA\Files_Versions\Versions\LegacyVersionsBackend</backend>
+		<backend for="OCP\Files\Storage\IStorage">OCA\Files_Versions\Versions\VersionsBackend</backend>
 	</versions>
 </info>

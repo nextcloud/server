@@ -16,6 +16,8 @@ use OC\Files\Storage\Wrapper\Jail;
 use OCA\AdminAudit\IAuditLogger;
 use OCA\AdminAudit\Listener\FileEventListener;
 use OCA\Files_Sharing\SharedStorage;
+use OCA\Files_Versions\Events\VersionDeletedEvent;
+use OCA\Files_Versions\Events\VersionDeletionTrigger;
 use OCA\Files_Versions\Events\VersionRestoredEvent;
 use OCA\Files_Versions\Versions\IVersion;
 use OCP\Files\Events\Node\BeforeNodeDeletedEvent;
@@ -119,6 +121,11 @@ class FileEventListenerTest extends TestCase {
 			->with('Version "1700000000" of "/a.txt" was restored.', ['app' => 'admin_audit', 'operation' => 'versions.version.restored', 'params' => ['version' => 1700000000, 'path' => '/a.txt']]);
 
 		$this->listener->handle(new VersionRestoredEvent($version));
+	}
+
+	public function testVersionDeleted(): void {
+		$this->expectInfo('Version "/a.txt.v1700000000" was deleted.', 'versions.version.deleted', ['path' => '/a.txt.v1700000000']);
+		$this->listener->handle(new VersionDeletedEvent('alice', '/a.txt', 1700000000, VersionDeletionTrigger::Deleted));
 	}
 
 	private function expectInfo(string $message, string $operation, array $params): void {
