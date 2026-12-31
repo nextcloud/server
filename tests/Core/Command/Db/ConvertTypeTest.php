@@ -14,7 +14,9 @@ use OC\DB\Connection;
 use OC\DB\ConnectionAdapter;
 use OC\DB\ConnectionFactory;
 use OC\DB\MySqlTools;
+use OC\SystemConfig;
 use OCP\App\IAppManager;
+use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IURLGenerator;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -92,6 +94,79 @@ class ConvertTypeTest extends TestCase {
 		$this->assertStringContainsString('does not support 4-byte characters', $display);
 		$this->assertStringContainsString('https://docs.example.com/mysql_4byte_support', $display);
 		$this->assertStringContainsString('--skip-utf8mb4-check', $display);
+	}
+
+	public static function hostnameProvider(): array {
+		// source dbhost, target type, target hostname, --port option,
+		// expected final host, port and socket after the factory merge
+		return [
+			'host with port' => ['source.example', 'pgsql', 'db.example:5433', null, 'db.example', 5433, null],
+			'host with socket' => ['source.example', 'pgsql', 'localhost:/run/postgresql', null, 'localhost', null, '/run/postgresql'],
+			'plain host' => ['source.example', 'pgsql', 'db.example', null, 'db.example', null, null],
+			'port option overrides hostname port' => ['source.example', 'pgsql', 'db.example:5433', '6543', 'db.example', '6543', null],
+			'target without port does not inherit source port' => ['source.example:5433', 'pgsql', 'target.example', null, 'target.example', null, null],
+			'target with port does not inherit source socket' => ['localhost:/run/source.sock', 'mysql', 'target.example:3306', null, 'target.example', 3306, null],
+			'port option does not keep source socket' => ['localhost:/run/source.sock', 'mysql', 'target.example', '3307', 'target.example', '3307', null],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('hostnameProvider')]
+	public function testHostnamePortAndSocketAreParsed(string $sourceHost, string $type, string $hostname, ?string $portOption, string $expectedHost, int|string|null $expectedPort, ?string $expectedSocket): void {
+		$systemConfig = $this->createMock(SystemConfig::class);
+		$systemConfig->method('getValue')->willReturnCallback(
+			static fn (string $key, mixed $default = null): mixed => $key === 'dbhost' ? $sourceHost : $default
+		);
+		$connectionFactory = $this->getMockBuilder(ConnectionFactory::class)
+			->setConstructorArgs([$systemConfig, $this->createMock(ICacheFactory::class)])
+			->onlyMethods(['getConnection'])
+			->getMock();
+
+		// Run the same final merge getConnection() performs, so the
+		// assertions cover the parameters handed to Doctrine, including
+		// any port/socket re-read from the source config.
+		$finalParams = null;
+		$toDB = $this->toDB;
+		$connectionFactory->expects($this->once())
+			->method('getConnection')
+			->willReturnCallback(static function (string $connectionType, array $params) use (&$finalParams, $connectionFactory, $toDB) {
+				$finalParams = $connectionFactory->createConnectionParams('', $params, $connectionType);
+				return $toDB;
+			});
+
+		$command = new ConvertType(
+			$this->createMock(IConfig::class),
+			$connectionFactory,
+			$this->createMock(IAppManager::class),
+			$this->urlGenerator,
+			$this->mySqlTools,
+		);
+
+		$this->input->method('getArgument')->willReturnMap([
+			['type', $type],
+			['hostname', $hostname],
+			['username', 'nextcloud'],
+			['database', 'nextcloud'],
+		]);
+		$this->input->method('getOption')->willReturnMap([
+			['password', 'secret'],
+			['port', $portOption],
+		]);
+
+		self::invokePrivate($command, 'getToDBConnection', [$this->input, $this->output]);
+
+		foreach ([$finalParams, $finalParams['primary'], $finalParams['replica'][0]] as $params) {
+			$this->assertSame($expectedHost, $params['host']);
+			if ($expectedPort === null) {
+				$this->assertArrayNotHasKey('port', $params);
+			} else {
+				$this->assertSame($expectedPort, $params['port']);
+			}
+			if ($expectedSocket === null) {
+				$this->assertArrayNotHasKey('unix_socket', $params);
+			} else {
+				$this->assertSame($expectedSocket, $params['unix_socket']);
+			}
+		}
 	}
 
 	public function testMysqlTargetWithout4ByteSupportSkipped(): void {
