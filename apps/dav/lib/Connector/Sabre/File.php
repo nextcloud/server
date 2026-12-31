@@ -496,6 +496,14 @@ class File extends Node implements IFile {
 				}
 			}
 
+			// Without read locks the path can already point to a newer file, so the
+			// opened file decides if its size is known. Some streams report 0 instead,
+			// and streams of encrypted files report the encrypted size.
+			$openedSize = is_resource($res) ? (fstat($res)['size'] ?? 0) : 0;
+			if ($openedSize !== 0 && !$this->info->isEncrypted() && $openedSize === $this->getSize()) {
+				return $res;
+			}
+
 			$logger = Server::get(LoggerInterface::class);
 			// comparing current file size with the one in DB
 			// if different, fix DB and refresh cache.
@@ -507,8 +515,26 @@ class File extends Node implements IFile {
 			} elseif ($this->getSize() !== $fsSize) {
 				$logger->warning('fixing cached size of file id=' . $this->getId() . ', cached size was ' . $this->getSize() . ', but the filesystem reported a size of ' . $fsSize);
 
-				$this->getFileInfo()->getStorage()->getUpdater()->update($this->getFileInfo()->getInternalPath());
-				$this->refreshInfo();
+				$reopen = !Server::get(IConfig::class)->getSystemValueBool('filelocking.read_locks', true);
+				if ($reopen) {
+					fclose($res);
+				}
+				$this->acquireLock(ILockingProvider::LOCK_SHARED);
+				try {
+					$this->getFileInfo()->getStorage()->getUpdater()->update($this->getFileInfo()->getInternalPath());
+					$this->refreshInfo();
+					if ($reopen) {
+						// The opened file can already be replaced. The storage does not
+						// emit the read hooks again, which count downloads.
+						$res = $this->getFileInfo()->getStorage()->fopen($this->getFileInfo()->getInternalPath(), 'r');
+					}
+				} finally {
+					$this->releaseLock(ILockingProvider::LOCK_SHARED);
+				}
+
+				if ($res === false) {
+					throw new StorageNotAvailable($this->l10n->t('Could not open file: %1$s (%2$d), file does seem to exist', [$path, $this->info->getId()]));
+				}
 			}
 
 			return $res;
