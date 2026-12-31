@@ -223,7 +223,8 @@ class Trashbin implements IEventListener {
 					$trashStorage->getUpdater()->renameFromStorage($sourceStorage, $sourceInternalPath, $trashInternalPath);
 				} else {
 					$size = $sourceNode->getSize();
-					$trashStorage->getUpdater()->update($trashInternalPath, null, $size < 0 ? null : (int)$size);
+					/** @psalm-suppress InvalidScalarArgument The implementation accepts float sizes on 32-bit PHP */
+					$trashStorage->getUpdater()->update($trashInternalPath, null, $size < 0 ? null : $size);
 				}
 			} catch (\Exception $e) {
 				$moveSuccessful = false;
