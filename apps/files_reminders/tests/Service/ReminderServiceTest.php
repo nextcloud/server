@@ -163,8 +163,9 @@ class ReminderServiceTest extends TestCase {
 	 */
 	public function testUpdateAfterPreloadIsReturned(): void {
 		$this->allowNodeAccess();
-		$this->preloadFolder(600, [$this->createReminder(300, new DateTime('+1 day'))]);
-		$this->reminderMapper->expects($this->once())->method('update');
+		$storedReminder = $this->createReminder(300, new DateTime('+1 day'));
+		$this->preloadFolder(600, [$storedReminder]);
+		$this->reminderMapper->expects($this->once())->method('update')->with($this->identicalTo($storedReminder));
 
 		$dueDate = new DateTime('+5 days');
 		$this->assertFalse($this->service->createOrUpdate($this->user, 300, $dueDate));
