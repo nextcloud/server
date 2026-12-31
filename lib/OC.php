@@ -1209,7 +1209,8 @@ class OC {
 						// trying to log them in would fail, so the login
 						// exception is ignored for the themed stylesheets and
 						// images.
-						if ($request->getRawPathInfo() !== '/apps/theming/theme/default.css'
+						if ($request->getRawPathInfo() !== '/apps/theming/themes/combined.css'
+							&& $request->getRawPathInfo() !== '/apps/theming/theme/default.css'
 							&& $request->getRawPathInfo() !== '/apps/theming/theme/light.css'
 							&& $request->getRawPathInfo() !== '/apps/theming/theme/dark.css'
 							&& $request->getRawPathInfo() !== '/apps/theming/theme/light-highcontrast.css'

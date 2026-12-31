@@ -7,88 +7,76 @@
 
 namespace OCA\Theming\Service;
 
-use OCA\Theming\ITheme;
-use OCA\Theming\Themes\DefaultTheme;
-use OCA\Theming\Util;
-use OCP\IConfig;
+use OCP\ISession;
 use OCP\IURLGenerator;
+use OCP\IUser;
+use OCP\IUserManager;
 use OCP\IUserSession;
+use OCP\Util;
 
 class ThemeInjectionService {
-
-	private ?string $userId;
 
 	public function __construct(
 		private IURLGenerator $urlGenerator,
 		private ThemesService $themesService,
-		private DefaultTheme $defaultTheme,
-		private Util $util,
-		private IConfig $config,
-		IUserSession $userSession,
+		private ThemeStylesheetService $themeStylesheetService,
+		private IUserSession $userSession,
+		private ISession $session,
+		private IUserManager $userManager,
 	) {
-		if ($userSession->getUser() !== null) {
-			$this->userId = $userSession->getUser()->getUID();
-		} else {
-			$this->userId = null;
-		}
-	}
-
-	public function injectHeaders(): void {
-		$themes = $this->themesService->getThemes();
-		$defaultTheme = $themes[$this->defaultTheme->getId()];
-		$mediaThemes = array_filter($themes, function ($theme) {
-			// Check if the theme provides a media query
-			return (bool)$theme->getMediaQuery();
-		});
-
-		// Default theme fallback
-		$this->addThemeHeaders($defaultTheme);
-
-		// Themes applied by media queries
-		foreach ($mediaThemes as $theme) {
-			$this->addThemeHeaders($theme, true, $theme->getMediaQuery());
-		}
-
-		// Themes
-		foreach ($this->themesService->getThemes() as $theme) {
-			// Ignore default theme as already processed first
-			if ($theme->getId() === $this->defaultTheme->getId()) {
-				continue;
-			}
-			$this->addThemeHeaders($theme, false);
-		}
-
-		// Meta headers
-		$this->addThemeMetaHeaders($themes);
 	}
 
 	/**
-	 * Inject theme header into rendered page
-	 *
-	 * @param ITheme $theme the theme
-	 * @param bool $plain request the :root syntax
-	 * @param string $media media query to use in the <link> element
+	 * Inject the theme stylesheet and the theme meta headers into the rendered page
 	 */
-	private function addThemeHeaders(ITheme $theme, bool $plain = true, ?string $media = null): void {
-		$linkToCSS = $this->urlGenerator->linkToRoute('theming.Theming.getThemeStylesheet', [
-			'themeId' => $theme->getId(),
-			'plain' => $plain,
-			'v' => $this->util->getCacheBuster(),
-		]);
-		\OCP\Util::addHeader('link', [
+	public function injectHeaders(): void {
+		Util::addHeader('link', [
 			'rel' => 'stylesheet',
-			'media' => $media,
-			'href' => $linkToCSS,
-			'class' => 'theme'
+			'href' => $this->urlGenerator->linkToRoute('theming.Theming.getCombinedStylesheet', [
+				'v' => $this->getStylesheetVersion(),
+			]),
+			'class' => 'theme',
 		]);
+
+		$this->addThemeMetaHeaders();
+	}
+
+	/**
+	 * Get the hash of the stylesheet that the browser will receive for its session
+	 *
+	 * The stylesheet is requested with the session of the browser, also by pages
+	 * that are rendered in incognito mode, like public shares, or for another user.
+	 * While an upgrade is pending every request ignores the session.
+	 */
+	private function getStylesheetVersion(): string {
+		if (Util::needUpgrade()) {
+			return $this->themeStylesheetService->getCombinedCssHash();
+		}
+
+		$incognitoMode = $this->userSession->isIncognitoMode();
+		$this->userSession->setIncognitoMode(false);
+		try {
+			$activeUser = $this->userSession->getUser();
+			$this->userSession->setVolatileActiveUser($this->getSessionUser());
+			try {
+				return $this->themeStylesheetService->getCombinedCssHash();
+			} finally {
+				$this->userSession->setVolatileActiveUser($activeUser);
+			}
+		} finally {
+			$this->userSession->setIncognitoMode($incognitoMode);
+		}
+	}
+
+	private function getSessionUser(): ?IUser {
+		$userId = $this->session->get('user_id');
+		return $userId === null ? null : $this->userManager->get($userId);
 	}
 
 	/**
 	 * Inject meta headers into rendered page
-	 *
-	 * @param ITheme[] $themes the theme
 	 */
-	private function addThemeMetaHeaders(array $themes): void {
+	private function addThemeMetaHeaders(): void {
 		$metaHeaders = [];
 
 		// Meta headers
@@ -108,7 +96,7 @@ class ThemeInjectionService {
 		}
 
 		foreach ($metaHeaders as $name => $content) {
-			\OCP\Util::addHeader('meta', [
+			Util::addHeader('meta', [
 				'name' => $name,
 				'content' => join(' ', array_unique($content)),
 			]);

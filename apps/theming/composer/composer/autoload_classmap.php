@@ -27,6 +27,7 @@ return array(
     'OCA\\Theming\\Service\\BackgroundService' => $baseDir . '/../lib/Service/BackgroundService.php',
     'OCA\\Theming\\Service\\JSDataService' => $baseDir . '/../lib/Service/JSDataService.php',
     'OCA\\Theming\\Service\\ThemeInjectionService' => $baseDir . '/../lib/Service/ThemeInjectionService.php',
+    'OCA\\Theming\\Service\\ThemeStylesheetService' => $baseDir . '/../lib/Service/ThemeStylesheetService.php',
     'OCA\\Theming\\Service\\ThemesService' => $baseDir . '/../lib/Service/ThemesService.php',
     'OCA\\Theming\\Settings\\Admin' => $baseDir . '/../lib/Settings/Admin.php',
     'OCA\\Theming\\Settings\\AdminSection' => $baseDir . '/../lib/Settings/AdminSection.php',
