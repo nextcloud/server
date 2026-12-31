@@ -14,6 +14,7 @@ use OC\Files\View;
 use OCA\Federation\TrustedServers;
 use OCA\Files_Sharing\Controller\ShareAPIController;
 use OCA\Files_Sharing\External\Storage;
+use OCA\Files_Sharing\MountProvider;
 use OCA\Files_Sharing\SharedMount;
 use OCA\Files_Sharing\SharedStorage;
 use OCP\App\IAppManager;
@@ -28,6 +29,7 @@ use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Files\IUserFolder;
 use OCP\Files\Mount\IMountPoint;
 use OCP\Files\Mount\IShareOwnerlessMount;
@@ -108,6 +110,7 @@ class ShareAPIControllerTest extends TestCase {
 	private IMailer&MockObject $mailer;
 	private ITagManager&MockObject $tagManager;
 	private TrustedServers&MockObject $trustedServers;
+	private ISetupManager&MockObject $setupManager;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -149,6 +152,7 @@ class ShareAPIControllerTest extends TestCase {
 		$this->mailer = $this->createMock(IMailer::class);
 		$this->tagManager = $this->createMock(ITagManager::class);
 		$this->trustedServers = $this->createMock(TrustedServers::class);
+		$this->setupManager = $this->createMock(ISetupManager::class);
 
 		$this->ocs = new ShareAPIController(
 			$this->appName,
@@ -171,6 +175,7 @@ class ShareAPIControllerTest extends TestCase {
 			$this->mailer,
 			$this->tagManager,
 			$this->getEmailValidatorWithStrictEmailCheck(),
+			$this->setupManager,
 			$this->trustedServers,
 			$this->currentUser,
 		);
@@ -200,6 +205,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->mailer,
 				$this->tagManager,
 				$this->getEmailValidatorWithStrictEmailCheck(),
+				$this->setupManager,
 				$this->trustedServers,
 				$this->currentUser,
 			])->onlyMethods(['formatShare'])
@@ -921,6 +927,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->mailer,
 				$this->tagManager,
 				$this->getEmailValidatorWithStrictEmailCheck(),
+				$this->setupManager,
 				$this->trustedServers,
 				$this->currentUser,
 			])
@@ -1626,6 +1633,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->mailer,
 				$this->tagManager,
 				$this->getEmailValidatorWithStrictEmailCheck(),
+				$this->setupManager,
 				$this->trustedServers,
 				$this->currentUser,
 			])
@@ -1686,6 +1694,44 @@ class ShareAPIControllerTest extends TestCase {
 		);
 
 		$this->assertEquals($expected, $result->getData());
+	}
+
+	#[DataProvider('dataGetSharedWithMeSetsUpMounts')]
+	public function testGetSharedWithMeSetsUpMounts(int $receivedShares, int $ownShares, string $path, int $expectedSetups): void {
+		$shares = [];
+		for ($i = 0; $i < $receivedShares + $ownShares; $i++) {
+			$shares[] = $this->newShare()
+				->setId((string)$i)
+				->setShareType(IShare::TYPE_USER)
+				->setSharedWith($this->currentUser)
+				->setSharedBy($i < $receivedShares ? 'owner' : $this->currentUser)
+				->setShareOwner($i < $receivedShares ? 'owner' : $this->currentUser)
+				->setPermissions(Constants::PERMISSION_READ);
+		}
+		$this->shareManager->method('getSharedWith')
+			->willReturnCallback(fn (string $userId, int $shareType): array => $shareType === IShare::TYPE_USER ? $shares : []);
+		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->method('get')->willReturn($this->createMock(File::class));
+		$this->rootFolder->method('getUserFolder')->willReturn($userFolder);
+
+		$this->setupManager->expects($this->exactly($expectedSetups))
+			->method('setupForProvider')
+			->with('/currentUser/files', [MountProvider::class]);
+
+		$ocs = $this->mockFormatShare();
+		$ocs->method('formatShare')->willReturnCallback(static fn (IShare $share): array => ['id' => $share->getId()]);
+
+		$this->assertCount($receivedShares, $ocs->getShares('true', path: $path)->getData());
+	}
+
+	public static function dataGetSharedWithMeSetsUpMounts(): array {
+		return [
+			'no share' => [0, 0, '', 0],
+			'single share' => [1, 0, '', 0],
+			'only one share of somebody else' => [1, 2, '', 0],
+			'several shares' => [3, 0, '', 1],
+			'several shares of one path' => [3, 0, 'path', 0],
+		];
 	}
 
 	public function testCanAccessShareAsOwner(): void {
@@ -1995,6 +2041,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->mailer,
 				$this->tagManager,
 				$this->getEmailValidatorWithStrictEmailCheck(),
+				$this->setupManager,
 				$this->trustedServers,
 				$this->currentUser,
 			])->onlyMethods(['formatShare'])
@@ -2282,6 +2329,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->mailer,
 				$this->tagManager,
 				$this->getEmailValidatorWithStrictEmailCheck(),
+				$this->setupManager,
 				$this->trustedServers,
 				$this->currentUser,
 			])->onlyMethods(['formatShare'])
@@ -2354,6 +2402,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->mailer,
 				$this->tagManager,
 				$this->getEmailValidatorWithStrictEmailCheck(),
+				$this->setupManager,
 				$this->trustedServers,
 				$this->currentUser,
 			])->onlyMethods(['formatShare'])
@@ -2573,6 +2622,7 @@ class ShareAPIControllerTest extends TestCase {
 				$this->mailer,
 				$this->tagManager,
 				$this->getEmailValidatorWithStrictEmailCheck(),
+				$this->setupManager,
 				$this->trustedServers,
 				$this->currentUser,
 			])->onlyMethods(['formatShare'])

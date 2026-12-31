@@ -144,6 +144,7 @@ class ApiTest extends TestCase {
 			$mailer,
 			$tagManager,
 			$this->getEmailValidatorWithStrictEmailCheck(),
+			$this->setupManager,
 			$trustedServers,
 			$userId,
 		);
@@ -540,6 +541,41 @@ class ApiTest extends TestCase {
 
 		$this->shareManager->deleteShare($share1);
 		$this->shareManager->deleteShare($share2);
+	}
+
+	public function testGetSharedWithMe(): void {
+		$shareNode = function (string $path, int $status): IShare {
+			$share = $this->shareManager->newShare();
+			$share->setNode($this->userFolder->get($path))
+				->setSharedBy(self::TEST_FILES_SHARING_API_USER1)
+				->setSharedWith(self::TEST_FILES_SHARING_API_USER2)
+				->setShareType(IShare::TYPE_USER)
+				->setPermissions(Constants::PERMISSION_READ);
+			$share = $this->shareManager->createShare($share);
+			$share->setStatus($status);
+			return $this->shareManager->updateShare($share);
+		};
+		$folder = $shareNode($this->folder . $this->subfolder, IShare::STATUS_ACCEPTED);
+		$fileInFolder = $shareNode($this->folder . $this->subfolder . $this->filename, IShare::STATUS_ACCEPTED);
+		$this->userFolder->get($this->folder)->newFile('rejected.txt', 'rejected');
+		$rejected = $shareNode($this->folder . '/rejected.txt', IShare::STATUS_REJECTED);
+
+		self::loginHelper(self::TEST_FILES_SHARING_API_USER2);
+		$ocs = $this->createOCS(self::TEST_FILES_SHARING_API_USER2);
+		$data = array_column($ocs->getShares('true')->getData(), null, 'id');
+		$ocs->cleanup();
+
+		$this->assertEqualsCanonicalizing([$folder->getId(), $fileInFolder->getId()], array_keys($data));
+		$this->assertSame($folder->getNodeId(), $data[$folder->getId()]['item_source']);
+		$this->assertSame($this->subfolder, $data[$folder->getId()]['path']);
+		// The file is mounted on its own and reachable through the folder
+		$this->assertSame($fileInFolder->getNodeId(), $data[$fileInFolder->getId()]['item_source']);
+		$this->assertSame($this->filename, $data[$fileInFolder->getId()]['file_target']);
+		$this->assertSame($this->subfolder . $this->filename, $data[$fileInFolder->getId()]['path']);
+
+		foreach ([$folder, $fileInFolder, $rejected] as $share) {
+			$this->shareManager->deleteShare($share);
+		}
 	}
 
 	#[\PHPUnit\Framework\Attributes\Depends(methodName: 'testCreateShareUserFile')]

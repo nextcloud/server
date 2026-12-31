@@ -60,6 +60,7 @@ class SetupManagerTest extends TestCase {
 	private string $userId;
 	private string $path;
 	private string $mountPoint;
+	private bool $canAccessFilesystem = true;
 
 	#[\Override]
 	protected function setUp(): void {
@@ -106,7 +107,7 @@ class SetupManagerTest extends TestCase {
 		$appManager = $this->createMock(IAppManager::class);
 		$this->fileAccess = $this->createMock(FileAccess::class);
 
-		$this->lockdownManager->method('canAccessFilesystem')->willReturn(true);
+		$this->lockdownManager->method('canAccessFilesystem')->willReturnCallback(fn (): bool => $this->canAccessFilesystem);
 
 		$this->setupManager = new SetupManager(
 			$eventLogger,
@@ -722,6 +723,18 @@ class SetupManagerTest extends TestCase {
 
 		$this->setupManager->setupForProvider($this->path,
 			[SetupManagerTestFullMountProvider::class]);
+	}
+
+	public function testSetupForProviderWithoutFilesystemAccess(): void {
+		$this->canAccessFilesystem = false;
+
+		$this->mountProviderCollection->expects($this->never())
+			->method('getUserMountsForProviderClasses');
+
+		$this->setupManager->setupForProvider($this->path,
+			[SetupManagerTestFullMountProvider::class]);
+
+		$this->assertTrue($this->setupManager->isSetupComplete($this->user));
 	}
 
 	private function getAddMountCheckCallback(InvokedCount $invokedCount, $expectations): \Closure {
