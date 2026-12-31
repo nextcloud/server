@@ -950,13 +950,19 @@ class UsersController extends AUserDataOCSController {
 						throw new OCSException('', 101);
 					}
 				}
+				$previousScope = $mailCollection->getPropertyByValue($key)?->getScope();
 				$mailCollection->removePropertyByValue($key);
 				if ($value !== '') {
 					$mailCollection->addPropertyWithDefaults($value);
 					$property = $mailCollection->getPropertyByValue($value);
-					if ($isAdminOrSubadmin && $property && $targetUser->getUID() !== $currentLoggedInUser->getUID()) {
-						// mails set by an admin for another user are auto-verified
-						$property->setLocallyVerified(IAccountManager::VERIFIED);
+					if ($property !== null) {
+						if ($previousScope !== null) {
+							$property->setScope($previousScope);
+						}
+						if ($isAdminOrSubadmin && $targetUser->getUID() !== $currentLoggedInUser->getUID()) {
+							// mails set by an admin for another user are auto-verified
+							$property->setLocallyVerified(IAccountManager::VERIFIED);
+						}
 					}
 				}
 				$this->accountManager->updateAccount($userAccount);

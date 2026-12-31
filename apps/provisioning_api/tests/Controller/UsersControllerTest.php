@@ -9,6 +9,8 @@
 namespace OCA\Provisioning_API\Tests\Controller;
 
 use Exception;
+use OC\Accounts\AccountProperty;
+use OC\Accounts\AccountPropertyCollection;
 use OC\Authentication\Token\RemoteWipe;
 use OC\Group\DisplayNameCache as GroupDisplayNameCache;
 use OC\Group\Manager;
@@ -3861,6 +3863,61 @@ class UsersControllerTest extends TestCase {
 		$this->expectException(OCSException::class);
 		$this->expectExceptionCode(101);
 		$this->api->editUserMultiValue('bob', IAccountManager::COLLECTION_EMAIL, 'old@example.com', 'Existing@example.com ');
+	}
+
+	public static function dataEditUserMultiValuePreservesScope(): array {
+		return [
+			'federated scope preserved' => [IAccountManager::SCOPE_FEDERATED, 'old@example.com', 'new@example.com', IAccountManager::SCOPE_FEDERATED],
+			'published scope preserved' => [IAccountManager::SCOPE_PUBLISHED, 'old@example.com', 'new@example.com', IAccountManager::SCOPE_PUBLISHED],
+			'private scope preserved' => [IAccountManager::SCOPE_PRIVATE, 'old@example.com', 'new@example.com', IAccountManager::SCOPE_PRIVATE],
+			'unknown key defaults to local scope' => [IAccountManager::SCOPE_FEDERATED, 'missing@example.com', 'new@example.com', IAccountManager::SCOPE_LOCAL],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataEditUserMultiValuePreservesScope')]
+	public function testEditUserMultiValuePreservesScope(
+		string $initialScope,
+		string $key,
+		string $newValue,
+		string $expectedScope,
+	): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('bob');
+		$user->method('canEditProperty')->willReturn(true);
+		$this->userSession->method('getUser')->willReturn($user);
+		$this->userManager->method('get')->with('bob')->willReturn($user);
+		$this->groupManager->method('isAdmin')->willReturn(false);
+		$this->groupManager->method('isDelegatedAdmin')->willReturn(false);
+		$this->groupManager->method('getSubAdmin')->willReturn($this->createMock(ISubAdmin::class));
+
+		$existing = new AccountProperty(
+			IAccountManager::COLLECTION_EMAIL,
+			'old@example.com',
+			$initialScope,
+			IAccountManager::NOT_VERIFIED,
+			'',
+		);
+		$existing->setLocallyVerified(IAccountManager::VERIFIED);
+
+		$collection = new AccountPropertyCollection(IAccountManager::COLLECTION_EMAIL);
+		$collection->addProperty($existing);
+
+		$account = $this->createMock(IAccount::class);
+		$account->method('getPropertyCollection')
+			->with(IAccountManager::COLLECTION_EMAIL)
+			->willReturn($collection);
+		$this->accountManager->method('getAccount')->with($user)->willReturn($account);
+		$this->accountManager->expects($this->once())->method('updateAccount')->with($account);
+
+		$this->api->editUserMultiValue('bob', IAccountManager::COLLECTION_EMAIL, $key, $newValue);
+
+		$updated = $collection->getPropertyByValue($newValue);
+		$this->assertNotNull($updated);
+		$this->assertSame($expectedScope, $updated->getScope());
+		$this->assertSame(IAccountManager::NOT_VERIFIED, $updated->getLocallyVerified());
+		if ($key === 'old@example.com') {
+			$this->assertNull($collection->getPropertyByValue('old@example.com'));
+		}
 	}
 
 	public function testEditUserPasswordByAdminIsNotAuditedAsAccountUpdate(): void {
