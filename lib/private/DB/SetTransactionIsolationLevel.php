@@ -13,7 +13,6 @@ use Doctrine\Common\EventSubscriber;
 use Doctrine\DBAL\Connections\PrimaryReadReplicaConnection;
 use Doctrine\DBAL\Event\ConnectionEventArgs;
 use Doctrine\DBAL\Events;
-use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\TransactionIsolationLevel;
 
 class SetTransactionIsolationLevel implements EventSubscriber {
@@ -25,9 +24,6 @@ class SetTransactionIsolationLevel implements EventSubscriber {
 		$connection = $args->getConnection();
 		if ($connection instanceof PrimaryReadReplicaConnection && $connection->isConnectedToPrimary()) {
 			$connection->setTransactionIsolation(TransactionIsolationLevel::READ_COMMITTED);
-			if ($connection->getDatabasePlatform() instanceof MySQLPlatform) {
-				$connection->executeStatement('SET SESSION AUTOCOMMIT=1');
-			}
 		}
 	}
 
